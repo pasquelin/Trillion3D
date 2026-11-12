@@ -29,19 +29,19 @@ import {
  * - `sampledLightsTexturedRectLights` (on): the sampled lights shade the rectangle lights that name a texture with it.
  */
 export const RECT_LIGHT_ATLAS_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    integer('rectLightAtlasMaxResolution', 4096, [64, 16384]),
-    flag('rectLightAtlasDebug', false),
-    integer('rectLightAtlasDebugMipLevel', 0, [0, 15]),
-    flag('rectLightAtlasForceUpdate', false),
-    flag('rectLightAtlasResetOnChange', false),
-    flag('rectLightAtlasClear', false),
-    flag('rectLightAtlasDebugClear', false),
-    integer('rectLightAtlasFilterQuality', 0, [0, 1]),
-    integer('rectLightAtlasMaxTextureRatio', 2, [1, 16]),
-    integer('rectLightAtlasFormat', 0, [0, 1]),
-    flag('sampledLightsTexturedRectLights', true),
-  ] as const))()
+  rulesOf({
+    rectLightAtlasMaxResolution: integer('rectLightAtlasMaxResolution', 4096, [64, 16384]),
+    rectLightAtlasDebug: flag('rectLightAtlasDebug', false),
+    rectLightAtlasDebugMipLevel: integer('rectLightAtlasDebugMipLevel', 0, [0, 15]),
+    rectLightAtlasForceUpdate: flag('rectLightAtlasForceUpdate', false),
+    rectLightAtlasResetOnChange: flag('rectLightAtlasResetOnChange', false),
+    rectLightAtlasClear: flag('rectLightAtlasClear', false),
+    rectLightAtlasDebugClear: flag('rectLightAtlasDebugClear', false),
+    rectLightAtlasFilterQuality: integer('rectLightAtlasFilterQuality', 0, [0, 1]),
+    rectLightAtlasMaxTextureRatio: integer('rectLightAtlasMaxTextureRatio', 2, [1, 16]),
+    rectLightAtlasFormat: integer('rectLightAtlasFormat', 0, [0, 1]),
+    sampledLightsTexturedRectLights: flag('sampledLightsTexturedRectLights', true),
+  }))()
 
 /** The field of one setting of the rectangle lights' atlas. */
 export type RectLightAtlasField = keyof typeof RECT_LIGHT_ATLAS_RULES

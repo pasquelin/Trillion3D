@@ -70,22 +70,22 @@ export const LIGHTMAP_BAKE_UNITS_PER_METRE = 100
 
 /** The bake's settings with their defaults, the reference's. */
 export const LIGHTMAP_BAKE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    numberSetting('detailCellSize', 2, [0.01, 200]),
-    integerSetting('qualityMultiplier', 4, [1, 256]),
-    integerSetting('giSamples', 512, [32, 65536]),
-    integerSetting('maxRefinementLevels', 3, [1, 4]),
-    flagSetting('irradianceCaching', true),
-    integerSetting('irradianceCacheQuality', 128, [4, 65536]),
-    numberSetting('irradianceCacheSpacing', 0.32, [0.04, 10.24]),
-    numberSetting('irradianceCacheCornerRejection', 1, [0, 8]),
-    numberSetting('automaticVolumeExpand', 5, atLeast(0)),
-    positiveSetting('automaticVolumeLimit', 100, 'a number above 0'),
-    numberSetting('maximumBrickMemory', 30, [1, 65536]),
-    numberSetting('sphericalHarmonicSmoothing', 0.02, [0, 1000]),
-    numberSetting('loadingCellSize', 32, [0, 100000]),
-    numberSetting('minBrickError', 0.01, [0, 1000]),
-  ]))()
+  rulesOf({
+    detailCellSize: numberSetting('detailCellSize', 2, [0.01, 200]),
+    qualityMultiplier: integerSetting('qualityMultiplier', 4, [1, 256]),
+    giSamples: integerSetting('giSamples', 512, [32, 65536]),
+    maxRefinementLevels: integerSetting('maxRefinementLevels', 3, [1, 4]),
+    irradianceCaching: flagSetting('irradianceCaching', true),
+    irradianceCacheQuality: integerSetting('irradianceCacheQuality', 128, [4, 65536]),
+    irradianceCacheSpacing: numberSetting('irradianceCacheSpacing', 0.32, [0.04, 10.24]),
+    irradianceCacheCornerRejection: numberSetting('irradianceCacheCornerRejection', 1, [0, 8]),
+    automaticVolumeExpand: numberSetting('automaticVolumeExpand', 5, atLeast(0)),
+    automaticVolumeLimit: positiveSetting('automaticVolumeLimit', 100, 'a number above 0'),
+    maximumBrickMemory: numberSetting('maximumBrickMemory', 30, [1, 65536]),
+    sphericalHarmonicSmoothing: numberSetting('sphericalHarmonicSmoothing', 0.02, [0, 1000]),
+    loadingCellSize: numberSetting('loadingCellSize', 32, [0, 100000]),
+    minBrickError: numberSetting('minBrickError', 0.01, [0, 1000]),
+  }))()
 
 /** The fields of `LIGHTMAP_BAKE_RULES`, in order. */
 export const LIGHTMAP_BAKE_SETTINGS = /* @__PURE__ */ ruleFields(LIGHTMAP_BAKE_RULES)
@@ -94,12 +94,12 @@ export const LIGHTMAP_BAKE_SETTINGS = /* @__PURE__ */ ruleFields(LIGHTMAP_BAKE_R
  *  sky of intensity 1 over a black lower hemisphere, casting shadows). A colour is linear, and the
  *  sky's radiance — the cube times the colour times the intensity — is held at 0 or more. */
 export const LIGHTMAP_BAKE_SKY_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    SKY_LIGHT_RULES.intensity,
-    SKY_LIGHT_RULES.color,
-    SKY_LIGHT_RULES.lowerHemisphereColor,
-    SKY_LIGHT_RULES.castShadows,
-  ]))()
+  rulesOf({
+    intensity: SKY_LIGHT_RULES.intensity,
+    color: SKY_LIGHT_RULES.color,
+    lowerHemisphereColor: SKY_LIGHT_RULES.lowerHemisphereColor,
+    castShadows: SKY_LIGHT_RULES.castShadows,
+  }))()
 
 /** The fields of `LIGHTMAP_BAKE_SKY_RULES`, in order. */
 export const LIGHTMAP_BAKE_SKY_SETTINGS = /* @__PURE__ */ ruleFields(LIGHTMAP_BAKE_SKY_RULES)

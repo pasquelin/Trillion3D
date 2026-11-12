@@ -80,38 +80,87 @@ const WATER_VELOCITY_PASSES = ['depthPrepass', 'none', 'basePass'] as const
 
 /** The water's run-time settings by field, each with the reference's default. */
 export const SINGLE_LAYER_WATER_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('singleLayerWater', true),
-    choice('singleLayerWaterReflection', 'enabled', WATER_REFLECTIONS),
-    integer('singleLayerWaterReflectionDownsample', 1, [1, 2]),
-    flag('singleLayerWaterReflectionCheckerboard', false),
-    flag('singleLayerWaterReflectionReconstruction', false),
-    flag('singleLayerWaterReflectionDenoising', false),
-    flag('singleLayerWaterReflectionTemporal', true),
-    flag('singleLayerWaterTiledComposite', true),
-    flag('singleLayerWaterTiledSceneColorCopy', true),
-    flag('singleLayerWaterWaveOps', true),
-    flag('singleLayerWaterDepthPrepass', true),
-    flag('singleLayerWaterOptimizedClear', true),
-    flag('singleLayerWaterUnderwaterFogWhenCameraIsAboveWater', false),
-    flag('singleLayerWaterUnderwaterTest', true),
-    nonNegative('singleLayerWaterUnderwaterTraceDistance', 1),
-    nonNegative('singleLayerWaterUnderwaterPreciseTraceDistance', 0.1),
-    choice('singleLayerWaterVelocityOutputPass', 'depthPrepass', WATER_VELOCITY_PASSES),
-    flag('singleLayerWaterShadersSupportDistanceFieldShadow', true),
-    flag('singleLayerWaterDistanceFieldShadow', true),
-    flag('singleLayerWaterShadersSupportVsmFiltering', false),
-    flag('singleLayerWaterVsmFiltering', false),
-    flag('singleLayerWaterCloudShadow', false),
-    integer('singleLayerWaterRefractionDownsample', 1, [1, 2]),
-    flag('singleLayerWaterRefractionCulling', false),
-    nonNegative('singleLayerWaterRefractionDistanceCulling', 0),
-    nonNegative('singleLayerWaterRefractionDistanceCullingFadeRange', 4),
-    number('singleLayerWaterRefractionFresnelCulling', 0, [0, 1]),
-    nonNegative('singleLayerWaterRefractionFresnelCullingFadeRange', 0.2),
-    nonNegative('singleLayerWaterRefractionDepthCulling', 0),
-    nonNegative('singleLayerWaterRefractionDepthCullingFadeRange', 1),
-  ] as const))()
+  rulesOf({
+    singleLayerWater: flag('singleLayerWater', true),
+    singleLayerWaterReflection: choice('singleLayerWaterReflection', 'enabled', WATER_REFLECTIONS),
+    singleLayerWaterReflectionDownsample: integer(
+      'singleLayerWaterReflectionDownsample',
+      1,
+      [1, 2],
+    ),
+    singleLayerWaterReflectionCheckerboard: flag('singleLayerWaterReflectionCheckerboard', false),
+    singleLayerWaterReflectionReconstruction: flag(
+      'singleLayerWaterReflectionReconstruction',
+      false,
+    ),
+    singleLayerWaterReflectionDenoising: flag('singleLayerWaterReflectionDenoising', false),
+    singleLayerWaterReflectionTemporal: flag('singleLayerWaterReflectionTemporal', true),
+    singleLayerWaterTiledComposite: flag('singleLayerWaterTiledComposite', true),
+    singleLayerWaterTiledSceneColorCopy: flag('singleLayerWaterTiledSceneColorCopy', true),
+    singleLayerWaterWaveOps: flag('singleLayerWaterWaveOps', true),
+    singleLayerWaterDepthPrepass: flag('singleLayerWaterDepthPrepass', true),
+    singleLayerWaterOptimizedClear: flag('singleLayerWaterOptimizedClear', true),
+    singleLayerWaterUnderwaterFogWhenCameraIsAboveWater: flag(
+      'singleLayerWaterUnderwaterFogWhenCameraIsAboveWater',
+      false,
+    ),
+    singleLayerWaterUnderwaterTest: flag('singleLayerWaterUnderwaterTest', true),
+    singleLayerWaterUnderwaterTraceDistance: nonNegative(
+      'singleLayerWaterUnderwaterTraceDistance',
+      1,
+    ),
+    singleLayerWaterUnderwaterPreciseTraceDistance: nonNegative(
+      'singleLayerWaterUnderwaterPreciseTraceDistance',
+      0.1,
+    ),
+    singleLayerWaterVelocityOutputPass: choice(
+      'singleLayerWaterVelocityOutputPass',
+      'depthPrepass',
+      WATER_VELOCITY_PASSES,
+    ),
+    singleLayerWaterShadersSupportDistanceFieldShadow: flag(
+      'singleLayerWaterShadersSupportDistanceFieldShadow',
+      true,
+    ),
+    singleLayerWaterDistanceFieldShadow: flag('singleLayerWaterDistanceFieldShadow', true),
+    singleLayerWaterShadersSupportVsmFiltering: flag(
+      'singleLayerWaterShadersSupportVsmFiltering',
+      false,
+    ),
+    singleLayerWaterVsmFiltering: flag('singleLayerWaterVsmFiltering', false),
+    singleLayerWaterCloudShadow: flag('singleLayerWaterCloudShadow', false),
+    singleLayerWaterRefractionDownsample: integer(
+      'singleLayerWaterRefractionDownsample',
+      1,
+      [1, 2],
+    ),
+    singleLayerWaterRefractionCulling: flag('singleLayerWaterRefractionCulling', false),
+    singleLayerWaterRefractionDistanceCulling: nonNegative(
+      'singleLayerWaterRefractionDistanceCulling',
+      0,
+    ),
+    singleLayerWaterRefractionDistanceCullingFadeRange: nonNegative(
+      'singleLayerWaterRefractionDistanceCullingFadeRange',
+      4,
+    ),
+    singleLayerWaterRefractionFresnelCulling: number(
+      'singleLayerWaterRefractionFresnelCulling',
+      0,
+      [0, 1],
+    ),
+    singleLayerWaterRefractionFresnelCullingFadeRange: nonNegative(
+      'singleLayerWaterRefractionFresnelCullingFadeRange',
+      0.2,
+    ),
+    singleLayerWaterRefractionDepthCulling: nonNegative(
+      'singleLayerWaterRefractionDepthCulling',
+      0,
+    ),
+    singleLayerWaterRefractionDepthCullingFadeRange: nonNegative(
+      'singleLayerWaterRefractionDepthCullingFadeRange',
+      1,
+    ),
+  }))()
 /** The field of one setting of the water. */
 export type SingleLayerWaterField = keyof typeof SINGLE_LAYER_WATER_RULES
 /** The water's settings as a host writes them, by their fields: each its value, or nothing for its

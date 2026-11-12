@@ -241,11 +241,11 @@ function switchRule<K extends SwitchKey>(
  *  the switches' checks (`ruledSwitch`) and published with the node's fields (`FIELD_RANGES`); the
  *  capsule shadow's own are its options' (`OBJECT_CAPSULE_SHADOW_RULES`). */
 export const OBJECT_SWITCH_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegativeSetting('worldPositionOffsetDisableDistance', 0),
-    CUSTOM_DEPTH_STENCIL_VALUE_RULE,
-    nonNegativeSetting('maxDrawDistance', 0),
-  ]))()
+  rulesOf({
+    worldPositionOffsetDisableDistance: nonNegativeSetting('worldPositionOffsetDisableDistance', 0),
+    customDepthStencilValue: CUSTOM_DEPTH_STENCIL_VALUE_RULE,
+    maxDrawDistance: nonNegativeSetting('maxDrawDistance', 0),
+  }))()
 
 /** The switch `key` held to `rule`: a value the rule refuses is refused, in its words. */
 const ruledSwitch = <K extends SwitchKey>(key: K, rule: SettingRule) =>

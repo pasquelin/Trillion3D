@@ -23,12 +23,15 @@ import { LIGHT_PROFILE_SLICES } from '../scene/light/contracts.ts'
  *   `light-profile-atlas`), and its figures as text.
  */
 export const LIGHT_PROFILE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    integer('lightProfileAtlasResolution', 256, [16, 4096]),
-    integer('lightProfileAtlasMaxProfiles', 32, [1, LIGHT_PROFILE_SLICES]),
-    flag('lightProfileAtlasForceUpdate', false),
-    flag('lightProfileAtlasDebug', false),
-  ] as const))()
+  rulesOf({
+    lightProfileAtlasResolution: integer('lightProfileAtlasResolution', 256, [16, 4096]),
+    lightProfileAtlasMaxProfiles: integer('lightProfileAtlasMaxProfiles', 32, [
+      1,
+      LIGHT_PROFILE_SLICES,
+    ]),
+    lightProfileAtlasForceUpdate: flag('lightProfileAtlasForceUpdate', false),
+    lightProfileAtlasDebug: flag('lightProfileAtlasDebug', false),
+  }))()
 
 /** The field of one setting of the light profiles' atlas. */
 export type LightProfileField = keyof typeof LIGHT_PROFILE_RULES

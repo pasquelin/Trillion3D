@@ -24,11 +24,11 @@ import {
  *   scales smaller layers up that way.
  */
 export const SEPARATE_TRANSLUCENCY_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    number('translucencyScreenPercentage', 100, [0, 100]),
-    integer('translucencyScreenPercentageBasis', 0, [0, 1]),
-    integer('translucencyUpsampleMode', 1, [0, 1]),
-  ] as const))()
+  rulesOf({
+    translucencyScreenPercentage: number('translucencyScreenPercentage', 100, [0, 100]),
+    translucencyScreenPercentageBasis: integer('translucencyScreenPercentageBasis', 0, [0, 1]),
+    translucencyUpsampleMode: integer('translucencyUpsampleMode', 1, [0, 1]),
+  }))()
 
 /** The field of one setting of the resolution of the translucent layers. */
 export type SeparateTranslucencyField = keyof typeof SEPARATE_TRANSLUCENCY_RULES

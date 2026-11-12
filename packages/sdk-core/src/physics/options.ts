@@ -247,20 +247,24 @@ export const DEFAULT_PHYSICS_BUDGET: Readonly<PhysicsBudget> = Object.freeze({
  *  every write (`physicsBudgetValue`) and published with the field
  *  (`OBJECT_DEFAULTS_SCHEMA.fields.PhysicsFields.budget`). */
 export const PHYSICS_BUDGET_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    integerSetting('bodies', DEFAULT_PHYSICS_BUDGET.bodies, [1, BODY_INDEX]),
-    countSetting('decorative', DEFAULT_PHYSICS_BUDGET.decorative, 0),
-    countSetting('ragdolls', DEFAULT_PHYSICS_BUDGET.ragdolls, 0),
-    integerSetting('memoryBytes', DEFAULT_PHYSICS_BUDGET.memoryBytes, [
+  rulesOf({
+    bodies: integerSetting('bodies', DEFAULT_PHYSICS_BUDGET.bodies, [1, BODY_INDEX]),
+    decorative: countSetting('decorative', DEFAULT_PHYSICS_BUDGET.decorative, 0),
+    ragdolls: countSetting('ragdolls', DEFAULT_PHYSICS_BUDGET.ragdolls, 0),
+    memoryBytes: integerSetting('memoryBytes', DEFAULT_PHYSICS_BUDGET.memoryBytes, [
       PHYSICS_MODULE_BYTES,
       2 ** 32,
     ]),
-    countSetting('bodyPairs', DEFAULT_PHYSICS_BUDGET.bodyPairs, 1),
-    countSetting('contactConstraints', DEFAULT_PHYSICS_BUDGET.contactConstraints, 1),
-    countSetting('contactEvents', DEFAULT_PHYSICS_BUDGET.contactEvents, 1),
-    countSetting('threads', DEFAULT_PHYSICS_BUDGET.threads, 1),
-    countSetting('softVertices', DEFAULT_PHYSICS_BUDGET.softVertices, 0),
-  ]))()
+    bodyPairs: countSetting('bodyPairs', DEFAULT_PHYSICS_BUDGET.bodyPairs, 1),
+    contactConstraints: countSetting(
+      'contactConstraints',
+      DEFAULT_PHYSICS_BUDGET.contactConstraints,
+      1,
+    ),
+    contactEvents: countSetting('contactEvents', DEFAULT_PHYSICS_BUDGET.contactEvents, 1),
+    threads: countSetting('threads', DEFAULT_PHYSICS_BUDGET.threads, 1),
+    softVertices: countSetting('softVertices', DEFAULT_PHYSICS_BUDGET.softVertices, 0),
+  }))()
 
 /** `value` as the budget `key` (`PHYSICS_BUDGET_RULES`), refused by name before anything reads it:
  *  `TypeError` for no number, `RangeError` past its bounds. */

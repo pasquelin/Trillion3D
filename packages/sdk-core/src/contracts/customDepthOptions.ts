@@ -18,10 +18,10 @@ import {
  * setting here: the custom depth is a view of its own, drawn before the main view's, and WebGPU clears by no fast path.
  */
 export const CUSTOM_DEPTH_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    integer('customDepth', 1, [0, 3]),
-    flag('customDepthTemporalAAJitter', true),
-  ] as const))()
+  rulesOf({
+    customDepth: integer('customDepth', 1, [0, 3]),
+    customDepthTemporalAAJitter: flag('customDepthTemporalAAJitter', true),
+  }))()
 
 /** The custom depth setting `field` of a runtime's context (`contextReader`): its default where the context holds none. */
 export const readCustomDepthSetting = /* @__PURE__ */ contextReader(CUSTOM_DEPTH_RULES)

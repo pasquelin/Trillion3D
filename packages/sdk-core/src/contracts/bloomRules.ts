@@ -52,13 +52,13 @@ export const BLOOM_QUALITY_STAGES: Readonly<Record<Exclude<BloomQualityLevel, 'o
  *   kernel, its size and the image's size hold; off, it is made again at every image.
  */
 export const BLOOM_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    choice('bloomQuality', 'highest', BLOOM_QUALITY_LEVELS),
-    number('bloomCross', 0, ANY_NUMBER),
-    nonNegative('bloomScreenPercentage', 50),
-    flag('bloomApplyLocalExposure', true),
-    flag('bloomCacheKernel', true),
-  ] as const))()
+  rulesOf({
+    bloomQuality: choice('bloomQuality', 'highest', BLOOM_QUALITY_LEVELS),
+    bloomCross: number('bloomCross', 0, ANY_NUMBER),
+    bloomScreenPercentage: nonNegative('bloomScreenPercentage', 50),
+    bloomApplyLocalExposure: flag('bloomApplyLocalExposure', true),
+    bloomCacheKernel: flag('bloomCacheKernel', true),
+  }))()
 /** The field of one setting of how the bloom is drawn. */
 export type BloomField = keyof typeof BLOOM_RULES
 /** The settings of how the bloom is drawn as a host writes them, by their fields: each its value,

@@ -190,33 +190,36 @@ export interface ResolvedHeightFog {
  * the kinds the schema publishes (`../../llm/skySchema.ts`).
  */
 export const HEIGHT_FOG_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    colourSetting('color', [0, 0, 0]),
-    nonNegativeSetting('baseDensity', 0.002),
-    nonNegativeSetting('falloff', 0.02),
-    numberSetting('baseHeight', 0, ANY_NUMBER),
-    numberSetting('maxOpacity', 1, [0, 1]),
-    nonNegativeSetting('startDistance', 0),
-    nonNegativeSetting('cutoffDistance', 0),
-    linearRgbSetting('skyContribution', [1, 1, 1], atLeast(0)),
-    nonNegativeSetting('horizontalLimit', 0),
-    flagSetting('inMainView', true),
-    flagSetting('inSkyCapture', true),
-    flagSetting('inReflectionCaptures', true),
-    flagSetting('holdout', false),
-  ] as const))()
+  rulesOf({
+    color: colourSetting('color', [0, 0, 0]),
+    baseDensity: nonNegativeSetting('baseDensity', 0.002),
+    falloff: nonNegativeSetting('falloff', 0.02),
+    baseHeight: numberSetting('baseHeight', 0, ANY_NUMBER),
+    maxOpacity: numberSetting('maxOpacity', 1, [0, 1]),
+    startDistance: nonNegativeSetting('startDistance', 0),
+    cutoffDistance: nonNegativeSetting('cutoffDistance', 0),
+    skyContribution: linearRgbSetting('skyContribution', [1, 1, 1], atLeast(0)),
+    horizontalLimit: nonNegativeSetting('horizontalLimit', 0),
+    inMainView: flagSetting('inMainView', true),
+    inSkyCapture: flagSetting('inSkyCapture', true),
+    inReflectionCaptures: flagSetting('inReflectionCaptures', true),
+    holdout: flagSetting('holdout', false),
+  }))()
 
 /** The fog's sun lobe by rule (`SceneFogDirectional`). */
 export const FOG_DIRECTIONAL_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    positiveSetting('exponent', 4),
-    nonNegativeSetting('startDistance', 100),
-    colourSetting('color', [0, 0, 0]),
-  ] as const))()
+  rulesOf({
+    exponent: positiveSetting('exponent', 4),
+    startDistance: nonNegativeSetting('startDistance', 100),
+    color: colourSetting('color', [0, 0, 0]),
+  }))()
 
 /** The fog's sky light scattering by rule (`SceneSkyLightScattering`). */
 export const FOG_SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
-  rulesOf([nonNegativeSetting('strength', 0), numberSetting('roughness', 0.15, [0, 1])] as const))()
+  rulesOf({
+    strength: nonNegativeSetting('strength', 0),
+    roughness: numberSetting('roughness', 0.15, [0, 1]),
+  }))()
 
 /** The defaults of a height fog: its rules', and no second layer. The fog of the sky module's level
  *  is another object, placed lower and denser (`HEIGHT_FOG_LEVEL`); this one is the default of every

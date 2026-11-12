@@ -88,30 +88,30 @@ const CM = CENTIMETRES_PER_METRE
  *   `./rayTracedAmbientOcclusionOptions.ts`.
  */
 export const AMBIENT_OCCLUSION_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('ambientOcclusion', true),
-    number('ambientOcclusionIntensity', 0.5, [0, 1]),
-    number('ambientOcclusionStaticFraction', 1, [0, 1]),
-    number('ambientOcclusionRadius', 200 / CM, atLeast(0.1 / CM)),
-    flag('ambientOcclusionRadiusInWorldSpace', false),
-    nonNegative('ambientOcclusionFadeDistance', 8000 / CM),
-    nonNegative('ambientOcclusionFadeRadius', 5000 / CM),
-    number('ambientOcclusionPower', 2, atLeast(0.1)),
-    nonNegative('ambientOcclusionBias', 3),
-    number('ambientOcclusionQuality', 50, atLeast(0)),
-    number('ambientOcclusionMipBlend', 0.6, atLeast(0.1)),
-    number('ambientOcclusionMipScale', 1.7, atLeast(0.5)),
-    nonNegative('ambientOcclusionMipThreshold', 0.01),
-    integer('ambientOcclusionLevels', -1, [-1, 3]),
-    number('ambientOcclusionMaxQuality', 100, [-100, 100]),
-    number('ambientOcclusionMipLevelFactor', 0.4, [0, 100]),
-    number('ambientOcclusionRadiusScale', 1, [0.1, 15]),
-    flag('ambientOcclusionWithScreenProbes', false),
-    integer('ambientOcclusionCompute', 0, [0, 3]),
-    flag('ambientOcclusionComputeSmooth', true),
+  rulesOf({
+    ambientOcclusion: flag('ambientOcclusion', true),
+    ambientOcclusionIntensity: number('ambientOcclusionIntensity', 0.5, [0, 1]),
+    ambientOcclusionStaticFraction: number('ambientOcclusionStaticFraction', 1, [0, 1]),
+    ambientOcclusionRadius: number('ambientOcclusionRadius', 200 / CM, atLeast(0.1 / CM)),
+    ambientOcclusionRadiusInWorldSpace: flag('ambientOcclusionRadiusInWorldSpace', false),
+    ambientOcclusionFadeDistance: nonNegative('ambientOcclusionFadeDistance', 8000 / CM),
+    ambientOcclusionFadeRadius: nonNegative('ambientOcclusionFadeRadius', 5000 / CM),
+    ambientOcclusionPower: number('ambientOcclusionPower', 2, atLeast(0.1)),
+    ambientOcclusionBias: nonNegative('ambientOcclusionBias', 3),
+    ambientOcclusionQuality: number('ambientOcclusionQuality', 50, atLeast(0)),
+    ambientOcclusionMipBlend: number('ambientOcclusionMipBlend', 0.6, atLeast(0.1)),
+    ambientOcclusionMipScale: number('ambientOcclusionMipScale', 1.7, atLeast(0.5)),
+    ambientOcclusionMipThreshold: nonNegative('ambientOcclusionMipThreshold', 0.01),
+    ambientOcclusionLevels: integer('ambientOcclusionLevels', -1, [-1, 3]),
+    ambientOcclusionMaxQuality: number('ambientOcclusionMaxQuality', 100, [-100, 100]),
+    ambientOcclusionMipLevelFactor: number('ambientOcclusionMipLevelFactor', 0.4, [0, 100]),
+    ambientOcclusionRadiusScale: number('ambientOcclusionRadiusScale', 1, [0.1, 15]),
+    ambientOcclusionWithScreenProbes: flag('ambientOcclusionWithScreenProbes', false),
+    ambientOcclusionCompute: integer('ambientOcclusionCompute', 0, [0, 3]),
+    ambientOcclusionComputeSmooth: flag('ambientOcclusionComputeSmooth', true),
     ...AMBIENT_OCCLUSION_HORIZON_RULES,
     ...RAY_TRACED_AMBIENT_OCCLUSION_RULES,
-  ] as const))()
+  }))()
 /** The field of one setting of the ambient occlusion. */
 export type AmbientOcclusionField = keyof typeof AMBIENT_OCCLUSION_RULES
 /** The settings as a host writes them, by their fields: each its value, or nothing for its default. */

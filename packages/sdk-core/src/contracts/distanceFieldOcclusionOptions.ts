@@ -48,25 +48,48 @@ import {
  *   for the meshes that reach it.
  */
 export const DISTANCE_FIELD_OCCLUSION_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('distanceFieldOcclusion', true),
-    integer('distanceFieldOcclusionQuality', 2, [0, 2]),
-    flag('distanceFieldOcclusionObjects', true),
-    nonNegative('distanceFieldOcclusionStepExponentScale', 0.5),
-    nonNegative('distanceFieldOcclusionMaxViewDistance', 20000),
-    number('distanceFieldOcclusionViewFadeDistanceScale', 0.7, [0, 0.999999]),
-    integer('distanceFieldOcclusionSampleSet', 1, [0, 1]),
-    flag('distanceFieldOcclusionJitterConeDirections', false),
-    flag('distanceFieldOcclusionUseJitter', true),
-    flag('distanceFieldOcclusionTraverseMips', true),
-    flag('distanceFieldOcclusionUseHistory', true),
-    flag('distanceFieldOcclusionHistoryStabilityPass', true),
-    nonNegative('distanceFieldOcclusionHistoryWeight', 0.85),
-    nonNegative('distanceFieldOcclusionHistoryDistanceThreshold', 30),
-    integer('distanceFieldOcclusionSpecularMode', 1, [0, 1]),
-    nonNegative('skyLightSpecularOcclusionStrength', 1),
-    count('distanceFieldOcclusionObjectsPerCullTile', 512, 1),
-  ] as const))()
+  rulesOf({
+    distanceFieldOcclusion: flag('distanceFieldOcclusion', true),
+    distanceFieldOcclusionQuality: integer('distanceFieldOcclusionQuality', 2, [0, 2]),
+    distanceFieldOcclusionObjects: flag('distanceFieldOcclusionObjects', true),
+    distanceFieldOcclusionStepExponentScale: nonNegative(
+      'distanceFieldOcclusionStepExponentScale',
+      0.5,
+    ),
+    distanceFieldOcclusionMaxViewDistance: nonNegative(
+      'distanceFieldOcclusionMaxViewDistance',
+      20000,
+    ),
+    distanceFieldOcclusionViewFadeDistanceScale: number(
+      'distanceFieldOcclusionViewFadeDistanceScale',
+      0.7,
+      [0, 0.999999],
+    ),
+    distanceFieldOcclusionSampleSet: integer('distanceFieldOcclusionSampleSet', 1, [0, 1]),
+    distanceFieldOcclusionJitterConeDirections: flag(
+      'distanceFieldOcclusionJitterConeDirections',
+      false,
+    ),
+    distanceFieldOcclusionUseJitter: flag('distanceFieldOcclusionUseJitter', true),
+    distanceFieldOcclusionTraverseMips: flag('distanceFieldOcclusionTraverseMips', true),
+    distanceFieldOcclusionUseHistory: flag('distanceFieldOcclusionUseHistory', true),
+    distanceFieldOcclusionHistoryStabilityPass: flag(
+      'distanceFieldOcclusionHistoryStabilityPass',
+      true,
+    ),
+    distanceFieldOcclusionHistoryWeight: nonNegative('distanceFieldOcclusionHistoryWeight', 0.85),
+    distanceFieldOcclusionHistoryDistanceThreshold: nonNegative(
+      'distanceFieldOcclusionHistoryDistanceThreshold',
+      30,
+    ),
+    distanceFieldOcclusionSpecularMode: integer('distanceFieldOcclusionSpecularMode', 1, [0, 1]),
+    skyLightSpecularOcclusionStrength: nonNegative('skyLightSpecularOcclusionStrength', 1),
+    distanceFieldOcclusionObjectsPerCullTile: count(
+      'distanceFieldOcclusionObjectsPerCullTile',
+      512,
+      1,
+    ),
+  }))()
 
 /** The fields of the distance-field occlusion's settings. */
 export type DistanceFieldOcclusionField = keyof typeof DISTANCE_FIELD_OCCLUSION_RULES

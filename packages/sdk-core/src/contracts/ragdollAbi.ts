@@ -40,15 +40,15 @@ export const RAGDOLL_VERTEX_WEIGHTS = ['dominant', 'any'] as const
 
 /** The ragdoll's settings with their defaults. */
 export const RAGDOLL_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    numberSetting('minBoneSize', 0.07, [0, 10]),
-    numberSetting('minWeldSize', 0.000001, [0, 10]),
-    integerSetting('minVertices', 8, [1, 1000000]),
-    choiceSetting('vertexWeight', 'dominant', RAGDOLL_VERTEX_WEIGHTS),
-    flagSetting('bodyForAll', false),
-    numberSetting('radiusPercentile', 0.9, [0.5, 1]),
-    numberSetting('mass', 75, [0.001, 100000]),
-  ]))()
+  rulesOf({
+    minBoneSize: numberSetting('minBoneSize', 0.07, [0, 10]),
+    minWeldSize: numberSetting('minWeldSize', 0.000001, [0, 10]),
+    minVertices: integerSetting('minVertices', 8, [1, 1000000]),
+    vertexWeight: choiceSetting('vertexWeight', 'dominant', RAGDOLL_VERTEX_WEIGHTS),
+    bodyForAll: flagSetting('bodyForAll', false),
+    radiusPercentile: numberSetting('radiusPercentile', 0.9, [0.5, 1]),
+    mass: numberSetting('mass', 75, [0.001, 100000]),
+  }))()
 
 /** The fields of `RAGDOLL_RULES`, in order. */
 export const RAGDOLL_SETTINGS = /* @__PURE__ */ ruleFields(RAGDOLL_RULES)

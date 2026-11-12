@@ -23,7 +23,8 @@ export type BloomDirtImage = HostImage
 
 /** The dirt mask's scalar settings: its strength, 0 or more, 0 the reference's default — no dirt,
  *  and the dirt added to the glow is linear in it. */
-const BLOOM_DIRT_RULES = /* @__PURE__ */ (() => rulesOf([nonNegative('intensity', 0)] as const))()
+const BLOOM_DIRT_RULES = /* @__PURE__ */ (() =>
+  rulesOf({ intensity: nonNegative('intensity', 0) }))()
 
 /** What a page may pass to `effect.bloom({ dirtMask })`. */
 export interface BloomDirtMaskOptions extends SettingOptions<typeof BLOOM_DIRT_RULES> {

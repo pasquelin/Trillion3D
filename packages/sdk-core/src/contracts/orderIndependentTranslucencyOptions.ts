@@ -33,17 +33,17 @@ import { clamp } from '../../../math/src/scalar/reals.ts'
  * The settings that take a number are held to their ranges where they are read.
  */
 export const ORDER_INDEPENDENT_TRANSLUCENCY_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('oitSortedPixels', false),
-    flag('oitSortedPixelsEnable', true),
-    integer('oitPassType', 3, [0, 3]),
-    integer('oitMaxSampleCount', 4, [1, 16]),
-    integer('oitMethod', 1, [0, 1]),
-    number('oitTransmittanceThreshold', 0.05, [0, 1]),
-    integer('oitDebug', 0, [0, 3]),
-    integer('oitDebugCursorX', -1, [-1, 65535]),
-    integer('oitDebugCursorY', -1, [-1, 65535]),
-  ] as const))()
+  rulesOf({
+    oitSortedPixels: flag('oitSortedPixels', false),
+    oitSortedPixelsEnable: flag('oitSortedPixelsEnable', true),
+    oitPassType: integer('oitPassType', 3, [0, 3]),
+    oitMaxSampleCount: integer('oitMaxSampleCount', 4, [1, 16]),
+    oitMethod: integer('oitMethod', 1, [0, 1]),
+    oitTransmittanceThreshold: number('oitTransmittanceThreshold', 0.05, [0, 1]),
+    oitDebug: integer('oitDebug', 0, [0, 3]),
+    oitDebugCursorX: integer('oitDebugCursorX', -1, [-1, 65535]),
+    oitDebugCursorY: integer('oitDebugCursorY', -1, [-1, 65535]),
+  }))()
 
 /** The field of one setting of the sorted translucency. */
 export type OrderIndependentTranslucencyField = keyof typeof ORDER_INDEPENDENT_TRANSLUCENCY_RULES

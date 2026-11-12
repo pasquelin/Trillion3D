@@ -45,25 +45,48 @@ import {
  *   `meshDistanceFieldTraceCullGridZScale` (`...CullGridDistributionZScale`, 4): how the depth is cut into slices.
  */
 export const MESH_DISTANCE_FIELD_TRACE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('meshDistanceFieldTrace', false),
-    flag('meshDistanceFieldTraceAllow', true),
-    flag('meshDistanceFieldDetailTraces', true),
-    flag('screenProbeMeshDistanceFieldTrace', true),
-    flag('reflectionMeshDistanceFieldTrace', true),
-    flag('directLightingMeshDistanceFieldTrace', true),
-    nonNegative('meshDistanceFieldTraceDistance', 180),
-    nonNegative('meshDistanceFieldTraceEndDistance', 4000),
-    count('meshDistanceFieldTraceAverageCulledCount', 512, 1),
-    nonNegative('meshDistanceFieldTraceRadiusThreshold', 30),
-    nonNegative('meshDistanceFieldTraceNotCoveredExpandSurfaceScale', 0.6),
-    nonNegative('meshDistanceFieldTraceNotCoveredMinStepScale', 32),
-    nonNegative('meshDistanceFieldTraceDitheredTransparencyStepThreshold', 0.1),
-    count('meshDistanceFieldTraceCullGridPixelSize', 64, 1),
-    positive('meshDistanceFieldTraceCullGridLogZScale', 0.01),
-    nonNegative('meshDistanceFieldTraceCullGridLogZOffset', 1),
-    nonNegative('meshDistanceFieldTraceCullGridZScale', 4),
-  ] as const))()
+  rulesOf({
+    meshDistanceFieldTrace: flag('meshDistanceFieldTrace', false),
+    meshDistanceFieldTraceAllow: flag('meshDistanceFieldTraceAllow', true),
+    meshDistanceFieldDetailTraces: flag('meshDistanceFieldDetailTraces', true),
+    screenProbeMeshDistanceFieldTrace: flag('screenProbeMeshDistanceFieldTrace', true),
+    reflectionMeshDistanceFieldTrace: flag('reflectionMeshDistanceFieldTrace', true),
+    directLightingMeshDistanceFieldTrace: flag('directLightingMeshDistanceFieldTrace', true),
+    meshDistanceFieldTraceDistance: nonNegative('meshDistanceFieldTraceDistance', 180),
+    meshDistanceFieldTraceEndDistance: nonNegative('meshDistanceFieldTraceEndDistance', 4000),
+    meshDistanceFieldTraceAverageCulledCount: count(
+      'meshDistanceFieldTraceAverageCulledCount',
+      512,
+      1,
+    ),
+    meshDistanceFieldTraceRadiusThreshold: nonNegative('meshDistanceFieldTraceRadiusThreshold', 30),
+    meshDistanceFieldTraceNotCoveredExpandSurfaceScale: nonNegative(
+      'meshDistanceFieldTraceNotCoveredExpandSurfaceScale',
+      0.6,
+    ),
+    meshDistanceFieldTraceNotCoveredMinStepScale: nonNegative(
+      'meshDistanceFieldTraceNotCoveredMinStepScale',
+      32,
+    ),
+    meshDistanceFieldTraceDitheredTransparencyStepThreshold: nonNegative(
+      'meshDistanceFieldTraceDitheredTransparencyStepThreshold',
+      0.1,
+    ),
+    meshDistanceFieldTraceCullGridPixelSize: count(
+      'meshDistanceFieldTraceCullGridPixelSize',
+      64,
+      1,
+    ),
+    meshDistanceFieldTraceCullGridLogZScale: positive(
+      'meshDistanceFieldTraceCullGridLogZScale',
+      0.01,
+    ),
+    meshDistanceFieldTraceCullGridLogZOffset: nonNegative(
+      'meshDistanceFieldTraceCullGridLogZOffset',
+      1,
+    ),
+    meshDistanceFieldTraceCullGridZScale: nonNegative('meshDistanceFieldTraceCullGridZScale', 4),
+  }))()
 
 /** The fields of the meshes' fields trace's settings. */
 export type MeshDistanceFieldTraceField = keyof typeof MESH_DISTANCE_FIELD_TRACE_RULES

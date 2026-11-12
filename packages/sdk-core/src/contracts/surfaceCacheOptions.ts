@@ -21,158 +21,324 @@ export const MAX_LIGHTS_PER_TILE = 32
 
 /** The cards the atlas keeps and the resolutions they are kept at. */
 const ATLAS_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    count('surfaceCacheAtlasSize', 4096, 1),
-    number('surfaceCacheResolution', 1, [0.5, 1]),
-    number('surfaceCacheSceneDetail', 1, [0.125, 8]),
-    nonNegative('surfaceCacheCardTexelDensityScale', 100),
-    count('surfaceCacheCardMinResolution', 2, 0),
-    count('surfaceCacheOrthographicCardMinResolution', 1, 0),
-    integer('surfaceCacheCardMaxResolution', 512, [1, 2048]),
-    nonNegative('surfaceCacheCardMaxTexelDensity', 0.2),
-    number('surfaceCacheCardFixedDebugResolution', -1, ANY),
-    nonNegative('surfaceCacheMeshCardsMinSize', 10),
-    flag('surfaceCacheMeshCardsCullFaces', true),
-    flag('runtimeMeshCards', true),
-  ] as const))()
+  rulesOf({
+    surfaceCacheAtlasSize: count('surfaceCacheAtlasSize', 4096, 1),
+    surfaceCacheResolution: number('surfaceCacheResolution', 1, [0.5, 1]),
+    surfaceCacheSceneDetail: number('surfaceCacheSceneDetail', 1, [0.125, 8]),
+    surfaceCacheCardTexelDensityScale: nonNegative('surfaceCacheCardTexelDensityScale', 100),
+    surfaceCacheCardMinResolution: count('surfaceCacheCardMinResolution', 2, 0),
+    surfaceCacheOrthographicCardMinResolution: count(
+      'surfaceCacheOrthographicCardMinResolution',
+      1,
+      0,
+    ),
+    surfaceCacheCardMaxResolution: integer('surfaceCacheCardMaxResolution', 512, [1, 2048]),
+    surfaceCacheCardMaxTexelDensity: nonNegative('surfaceCacheCardMaxTexelDensity', 0.2),
+    surfaceCacheCardFixedDebugResolution: number('surfaceCacheCardFixedDebugResolution', -1, ANY),
+    surfaceCacheMeshCardsMinSize: nonNegative('surfaceCacheMeshCardsMinSize', 10),
+    surfaceCacheMeshCardsCullFaces: flag('surfaceCacheMeshCardsCullFaces', true),
+    runtimeMeshCards: flag('runtimeMeshCards', true),
+  }))()
 
 /** How the cards' surface is captured into the atlas, kept and given up. */
 const CAPTURE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    number('surfaceCacheCardCaptureMargin', 0, ANY),
-    positive('surfaceCacheCaptureLodScaleFactor', 1),
-    count('surfaceCacheNumFramesToKeepUnusedPages', 256, 0),
-    integer('surfaceCacheCompress', 1, [0, 2]),
-    count('surfaceCacheCardCapturesPerFrame', 300, 0),
-    integer('surfaceCacheCardCaptureFactor', 64, [1, 1024]),
-    count('surfaceCacheRemovesPerFrame', 512, 0),
-    flag('surfaceCacheGpuDrivenUpdate', false),
-    count('surfaceCacheViewOriginDistanceThreshold', 100, 0),
-    flag('surfaceCacheUpdateViewOrigin', true),
-    number('surfaceCacheCardCaptureRefreshFraction', 0.125, [0, 1]),
-    flag('surfaceCacheCardCaptureEnableInvalidation', true),
-    flag('surfaceCacheAllowCardSharing', true),
-    flag('surfaceCacheAllowCardDownsampleFromSelf', true),
-    flag('surfaceCacheResampleLighting', true),
-    integer('surfaceCacheDilationMode', 0, [0, 2]),
-    number('surfaceCacheDiffuseColorBoost', 1, [1, 4]),
-    flag('surfaceCacheFastCameraMode', false),
-    flag('surfaceCacheRecaptureEveryFrame', false),
-    flag('surfaceCacheReset', false),
-    count('surfaceCacheResetEveryNthFrame', 0, 0),
-    flag('surfaceCacheForceEvictHiResPages', false),
-  ] as const))()
+  rulesOf({
+    surfaceCacheCardCaptureMargin: number('surfaceCacheCardCaptureMargin', 0, ANY),
+    surfaceCacheCaptureLodScaleFactor: positive('surfaceCacheCaptureLodScaleFactor', 1),
+    surfaceCacheNumFramesToKeepUnusedPages: count('surfaceCacheNumFramesToKeepUnusedPages', 256, 0),
+    surfaceCacheCompress: integer('surfaceCacheCompress', 1, [0, 2]),
+    surfaceCacheCardCapturesPerFrame: count('surfaceCacheCardCapturesPerFrame', 300, 0),
+    surfaceCacheCardCaptureFactor: integer('surfaceCacheCardCaptureFactor', 64, [1, 1024]),
+    surfaceCacheRemovesPerFrame: count('surfaceCacheRemovesPerFrame', 512, 0),
+    surfaceCacheGpuDrivenUpdate: flag('surfaceCacheGpuDrivenUpdate', false),
+    surfaceCacheViewOriginDistanceThreshold: count(
+      'surfaceCacheViewOriginDistanceThreshold',
+      100,
+      0,
+    ),
+    surfaceCacheUpdateViewOrigin: flag('surfaceCacheUpdateViewOrigin', true),
+    surfaceCacheCardCaptureRefreshFraction: number(
+      'surfaceCacheCardCaptureRefreshFraction',
+      0.125,
+      [0, 1],
+    ),
+    surfaceCacheCardCaptureEnableInvalidation: flag(
+      'surfaceCacheCardCaptureEnableInvalidation',
+      true,
+    ),
+    surfaceCacheAllowCardSharing: flag('surfaceCacheAllowCardSharing', true),
+    surfaceCacheAllowCardDownsampleFromSelf: flag('surfaceCacheAllowCardDownsampleFromSelf', true),
+    surfaceCacheResampleLighting: flag('surfaceCacheResampleLighting', true),
+    surfaceCacheDilationMode: integer('surfaceCacheDilationMode', 0, [0, 2]),
+    surfaceCacheDiffuseColorBoost: number('surfaceCacheDiffuseColorBoost', 1, [1, 4]),
+    surfaceCacheFastCameraMode: flag('surfaceCacheFastCameraMode', false),
+    surfaceCacheRecaptureEveryFrame: flag('surfaceCacheRecaptureEveryFrame', false),
+    surfaceCacheReset: flag('surfaceCacheReset', false),
+    surfaceCacheResetEveryNthFrame: count('surfaceCacheResetEveryNthFrame', 0, 0),
+    surfaceCacheForceEvictHiResPages: flag('surfaceCacheForceEvictHiResPages', false),
+  }))()
 
 /** The feedback with which the rays that read the cards ask for finer pages. */
 const FEEDBACK_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('surfaceCacheFeedback', true),
-    integer('surfaceCacheFeedbackTileSize', 16, [1, 256]),
-    nonNegative('surfaceCacheFeedbackMinPageHits', 1),
-    integer('surfaceCacheFeedbackUniqueElements', 1024, [1, 16384]),
-    number('surfaceCacheFeedbackResLevelBias', -0.5, ANY),
-    number('surfaceCacheFeedbackHiResLevelBias', 1, ANY),
-  ] as const))()
+  rulesOf({
+    surfaceCacheFeedback: flag('surfaceCacheFeedback', true),
+    surfaceCacheFeedbackTileSize: integer('surfaceCacheFeedbackTileSize', 16, [1, 256]),
+    surfaceCacheFeedbackMinPageHits: nonNegative('surfaceCacheFeedbackMinPageHits', 1),
+    surfaceCacheFeedbackUniqueElements: integer(
+      'surfaceCacheFeedbackUniqueElements',
+      1024,
+      [1, 16384],
+    ),
+    surfaceCacheFeedbackResLevelBias: number('surfaceCacheFeedbackResLevelBias', -0.5, ANY),
+    surfaceCacheFeedbackHiResLevelBias: number('surfaceCacheFeedbackHiResLevelBias', 1, ANY),
+  }))()
 
 /** How much of the cache's light an image updates, and which part of it first. */
 const UPDATE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    integer('surfaceCacheDirectLightingUpdateFactor', 32, [1, 1024]),
-    integer('surfaceCacheRadiosityUpdateFactor', 64, [1, 1024]),
-    number('surfaceCacheLightingUpdateSpeed', 1, [0.5, 16]),
-    number('surfaceCacheLightingQuality', 1, [0.5, 6]),
-    flag('surfaceCacheLightingForceFullUpdate', false),
-    flag('surfaceCacheFreeze', false),
-    integer('surfaceCacheFreezeUpdateFrame', 0, INT32_RANGE),
-    number('surfaceCacheLightingMaxDistanceFromFrustumToPrioritize', 500, ANY),
-    flag('surfaceCacheLightingFeedback', true),
-    flag('surfaceCachePropagateGlobalLightingChange', true),
-  ] as const))()
+  rulesOf({
+    surfaceCacheDirectLightingUpdateFactor: integer(
+      'surfaceCacheDirectLightingUpdateFactor',
+      32,
+      [1, 1024],
+    ),
+    surfaceCacheRadiosityUpdateFactor: integer('surfaceCacheRadiosityUpdateFactor', 64, [1, 1024]),
+    surfaceCacheLightingUpdateSpeed: number('surfaceCacheLightingUpdateSpeed', 1, [0.5, 16]),
+    surfaceCacheLightingQuality: number('surfaceCacheLightingQuality', 1, [0.5, 6]),
+    surfaceCacheLightingForceFullUpdate: flag('surfaceCacheLightingForceFullUpdate', false),
+    surfaceCacheFreeze: flag('surfaceCacheFreeze', false),
+    surfaceCacheFreezeUpdateFrame: integer('surfaceCacheFreezeUpdateFrame', 0, INT32_RANGE),
+    surfaceCacheLightingMaxDistanceFromFrustumToPrioritize: number(
+      'surfaceCacheLightingMaxDistanceFromFrustumToPrioritize',
+      500,
+      ANY,
+    ),
+    surfaceCacheLightingFeedback: flag('surfaceCacheLightingFeedback', true),
+    surfaceCachePropagateGlobalLightingChange: flag(
+      'surfaceCachePropagateGlobalLightingChange',
+      true,
+    ),
+  }))()
 
 /** The direct light of the cache's texels, its shadows traced through the global field or the scene's triangles. */
 const DIRECT_LIGHT_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('surfaceCacheDirectLighting', true),
-    integer('surfaceCacheDirectLightingMaxLightsPerTile', 8, [1, MAX_LIGHTS_PER_TILE]),
-    flag('surfaceCacheDirectLightingCullToTileDepthRange', true),
-    integer('surfaceCacheDirectLightingBatchShadows', 2, [0, 2]),
-    nonNegative('surfaceCacheDirectLightingGlobalSdfShadowRayBias', 1),
+  rulesOf({
+    surfaceCacheDirectLighting: flag('surfaceCacheDirectLighting', true),
+    surfaceCacheDirectLightingMaxLightsPerTile: integer(
+      'surfaceCacheDirectLightingMaxLightsPerTile',
+      8,
+      [1, MAX_LIGHTS_PER_TILE],
+    ),
+    surfaceCacheDirectLightingCullToTileDepthRange: flag(
+      'surfaceCacheDirectLightingCullToTileDepthRange',
+      true,
+    ),
+    surfaceCacheDirectLightingBatchShadows: integer(
+      'surfaceCacheDirectLightingBatchShadows',
+      2,
+      [0, 2],
+    ),
+    surfaceCacheDirectLightingGlobalSdfShadowRayBias: nonNegative(
+      'surfaceCacheDirectLightingGlobalSdfShadowRayBias',
+      1,
+    ),
     // Off, where the reference's is on: a mesh's coarse field shadows the mesh's own surface under a low sun, and the street then loses half of its bounce (declared, 2026-11-01).
-    flag('surfaceCacheDirectLightingOffscreenShadowingTraceMeshSdfs', false),
-    nonNegative('surfaceCacheDirectLightingMeshSdfShadowRayBias', 2),
-    flag('surfaceCacheDirectLightingCloudTransmittance', true),
+    surfaceCacheDirectLightingOffscreenShadowingTraceMeshSdfs: flag(
+      'surfaceCacheDirectLightingOffscreenShadowingTraceMeshSdfs',
+      false,
+    ),
+    surfaceCacheDirectLightingMeshSdfShadowRayBias: nonNegative(
+      'surfaceCacheDirectLightingMeshSdfShadowRayBias',
+      2,
+    ),
+    surfaceCacheDirectLightingCloudTransmittance: flag(
+      'surfaceCacheDirectLightingCloudTransmittance',
+      true,
+    ),
     // Off, where the reference's is on: WebGPU traces the triangles by a tree walked in compute,
     // many times the field's march, which a project asks for (as the reflections' mirror rays).
-    gatedFlag('surfaceCacheDirectLightingHardwareRayTracing', false, 'rayTracingEnable'),
-    nonNegative('surfaceCacheDirectLightingHardwareRayTracingShadowRayBias', 1),
-    nonNegative('surfaceCacheDirectLightingHardwareRayTracingEndBias', 1),
-    flag('surfaceCacheDirectLightingHardwareRayTracingAdaptiveShadowTracing', true),
-    flag('surfaceCacheDirectLightingHardwareRayTracingForceTwoSided', false),
-    flag('surfaceCacheDirectLightingStochastic', false),
-    flag('surfaceCacheDirectLightingStochasticTemporal', true),
-    nonNegative('surfaceCacheDirectLightingStochasticTemporalMaxFramesAccumulated', 12),
-    nonNegative('surfaceCacheDirectLightingStochasticTemporalNeighborhoodClampScale', 2),
-    integer('surfaceCacheDirectLightingStochasticSamplePerTexel', 1, [1, 4]),
-    nonNegative('surfaceCacheDirectLightingStochasticMinWeight', 0.001),
-    count('surfaceCacheHardwareRayTracingMaxIterations', 8192, 1),
-  ] as const))()
+    surfaceCacheDirectLightingHardwareRayTracing: gatedFlag(
+      'surfaceCacheDirectLightingHardwareRayTracing',
+      false,
+      'rayTracingEnable',
+    ),
+    surfaceCacheDirectLightingHardwareRayTracingShadowRayBias: nonNegative(
+      'surfaceCacheDirectLightingHardwareRayTracingShadowRayBias',
+      1,
+    ),
+    surfaceCacheDirectLightingHardwareRayTracingEndBias: nonNegative(
+      'surfaceCacheDirectLightingHardwareRayTracingEndBias',
+      1,
+    ),
+    surfaceCacheDirectLightingHardwareRayTracingAdaptiveShadowTracing: flag(
+      'surfaceCacheDirectLightingHardwareRayTracingAdaptiveShadowTracing',
+      true,
+    ),
+    surfaceCacheDirectLightingHardwareRayTracingForceTwoSided: flag(
+      'surfaceCacheDirectLightingHardwareRayTracingForceTwoSided',
+      false,
+    ),
+    surfaceCacheDirectLightingStochastic: flag('surfaceCacheDirectLightingStochastic', false),
+    surfaceCacheDirectLightingStochasticTemporal: flag(
+      'surfaceCacheDirectLightingStochasticTemporal',
+      true,
+    ),
+    surfaceCacheDirectLightingStochasticTemporalMaxFramesAccumulated: nonNegative(
+      'surfaceCacheDirectLightingStochasticTemporalMaxFramesAccumulated',
+      12,
+    ),
+    surfaceCacheDirectLightingStochasticTemporalNeighborhoodClampScale: nonNegative(
+      'surfaceCacheDirectLightingStochasticTemporalNeighborhoodClampScale',
+      2,
+    ),
+    surfaceCacheDirectLightingStochasticSamplePerTexel: integer(
+      'surfaceCacheDirectLightingStochasticSamplePerTexel',
+      1,
+      [1, 4],
+    ),
+    surfaceCacheDirectLightingStochasticMinWeight: nonNegative(
+      'surfaceCacheDirectLightingStochasticMinWeight',
+      0.001,
+    ),
+    surfaceCacheHardwareRayTracingMaxIterations: count(
+      'surfaceCacheHardwareRayTracingMaxIterations',
+      8192,
+      1,
+    ),
+  }))()
 
 /** Which placements the rays through the scene's triangles can meet in an image: those not culled by distance and solid angle. */
 const RAY_CULLING_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    integer('rayTracingCulling', 3, [0, 3]),
-    nonNegative('rayTracingCullingRadius', 30000),
-    nonNegative('rayTracingCullingAngle', 1),
-    flag('rayTracingCullingUseMinDrawDistance', true),
-    flag('rayTracingCullingUseDistanceToBox', true),
-    flag('rayTracingExcludeSky', true),
-  ] as const))()
+  rulesOf({
+    rayTracingCulling: integer('rayTracingCulling', 3, [0, 3]),
+    rayTracingCullingRadius: nonNegative('rayTracingCullingRadius', 30000),
+    rayTracingCullingAngle: nonNegative('rayTracingCullingAngle', 1),
+    rayTracingCullingUseMinDrawDistance: flag('rayTracingCullingUseMinDrawDistance', true),
+    rayTracingCullingUseDistanceToBox: flag('rayTracingCullingUseDistanceToBox', true),
+    rayTracingExcludeSky: flag('rayTracingExcludeSky', true),
+  }))()
 
 /** The indirect light: the probes, their rays through the global field or the scene's triangles, their filter and their
  *  blend over the images. */
 const RADIOSITY_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('surfaceCacheRadiosity', true),
-    integer('surfaceCacheRadiosityProbeSpacing', 4, [1, 8]),
-    integer('surfaceCacheRadiosityHemisphereProbeResolution', 4, [1, 16]),
-    flag('surfaceCacheRadiositySpatialFilterProbes', true),
-    integer('surfaceCacheRadiositySpatialFilterProbesKernelSize', 1, [0, 2]),
-    flag('surfaceCacheRadiosityProbePlaneWeighting', true),
-    number('surfaceCacheRadiosityProbePlaneWeightingDepthScale', -100, ANY),
-    flag('surfaceCacheRadiosityProbeOcclusion', false),
-    number('surfaceCacheRadiosityProbeOcclusionStrength', 0.5, ANY),
-    number('surfaceCacheRadiosityMaxRayIntensity', 40, [0, 1000000]),
-    number('surfaceCacheRadiosityDistanceFieldSurfaceBias', 10, [0, 1000]),
-    number('surfaceCacheRadiosityDistanceFieldSurfaceSlopeBias', 5, [0, 1000]),
+  rulesOf({
+    surfaceCacheRadiosity: flag('surfaceCacheRadiosity', true),
+    surfaceCacheRadiosityProbeSpacing: integer('surfaceCacheRadiosityProbeSpacing', 4, [1, 8]),
+    surfaceCacheRadiosityHemisphereProbeResolution: integer(
+      'surfaceCacheRadiosityHemisphereProbeResolution',
+      4,
+      [1, 16],
+    ),
+    surfaceCacheRadiositySpatialFilterProbes: flag(
+      'surfaceCacheRadiositySpatialFilterProbes',
+      true,
+    ),
+    surfaceCacheRadiositySpatialFilterProbesKernelSize: integer(
+      'surfaceCacheRadiositySpatialFilterProbesKernelSize',
+      1,
+      [0, 2],
+    ),
+    surfaceCacheRadiosityProbePlaneWeighting: flag(
+      'surfaceCacheRadiosityProbePlaneWeighting',
+      true,
+    ),
+    surfaceCacheRadiosityProbePlaneWeightingDepthScale: number(
+      'surfaceCacheRadiosityProbePlaneWeightingDepthScale',
+      -100,
+      ANY,
+    ),
+    surfaceCacheRadiosityProbeOcclusion: flag('surfaceCacheRadiosityProbeOcclusion', false),
+    surfaceCacheRadiosityProbeOcclusionStrength: number(
+      'surfaceCacheRadiosityProbeOcclusionStrength',
+      0.5,
+      ANY,
+    ),
+    surfaceCacheRadiosityMaxRayIntensity: number(
+      'surfaceCacheRadiosityMaxRayIntensity',
+      40,
+      [0, 1000000],
+    ),
+    surfaceCacheRadiosityDistanceFieldSurfaceBias: number(
+      'surfaceCacheRadiosityDistanceFieldSurfaceBias',
+      10,
+      [0, 1000],
+    ),
+    surfaceCacheRadiosityDistanceFieldSurfaceSlopeBias: number(
+      'surfaceCacheRadiosityDistanceFieldSurfaceSlopeBias',
+      5,
+      [0, 1000],
+    ),
     // Off, where the reference's is on: the triangles' walk in compute, asked for by a project.
-    gatedFlag('surfaceCacheRadiosityHardwareRayTracing', false, 'rayTracingEnable'),
-    nonNegative('surfaceCacheRadiosityHardwareRayTracingBias', 0.1),
-    nonNegative('surfaceCacheRadiosityHardwareRayTracingNormalBias', 0.1),
-    integer('surfaceCacheHardwareRayTracingAvoidSelfIntersections', 3, [0, 3]),
-    nonNegative('surfaceCacheHardwareRayTracingSkipBackFaceHitDistance', 5),
-    nonNegative('surfaceCacheHardwareRayTracingSkipTwoSidedHitDistance', 1),
-    flag('surfaceCacheHardwareRayTracingMeshSectionVisibilityTest', true),
-    nonNegative('surfaceCacheHardwareRayTracingMinTraceDistanceToSampleSurfaceCache', 10),
-    nonNegative('surfaceCacheHardwareRayTracingSurfaceCacheSamplingDepthBias', 10),
-    flag('surfaceCacheRadiosityTemporal', true),
-    integer('surfaceCacheRadiosityTemporalMaxFramesAccumulated', 4, [1, 255]),
-    integer('surfaceCacheRadiosityTemporalFixedJitterIndex', -1, [-1, INT32_RANGE[1]]),
-  ] as const))()
+    surfaceCacheRadiosityHardwareRayTracing: gatedFlag(
+      'surfaceCacheRadiosityHardwareRayTracing',
+      false,
+      'rayTracingEnable',
+    ),
+    surfaceCacheRadiosityHardwareRayTracingBias: nonNegative(
+      'surfaceCacheRadiosityHardwareRayTracingBias',
+      0.1,
+    ),
+    surfaceCacheRadiosityHardwareRayTracingNormalBias: nonNegative(
+      'surfaceCacheRadiosityHardwareRayTracingNormalBias',
+      0.1,
+    ),
+    surfaceCacheHardwareRayTracingAvoidSelfIntersections: integer(
+      'surfaceCacheHardwareRayTracingAvoidSelfIntersections',
+      3,
+      [0, 3],
+    ),
+    surfaceCacheHardwareRayTracingSkipBackFaceHitDistance: nonNegative(
+      'surfaceCacheHardwareRayTracingSkipBackFaceHitDistance',
+      5,
+    ),
+    surfaceCacheHardwareRayTracingSkipTwoSidedHitDistance: nonNegative(
+      'surfaceCacheHardwareRayTracingSkipTwoSidedHitDistance',
+      1,
+    ),
+    surfaceCacheHardwareRayTracingMeshSectionVisibilityTest: flag(
+      'surfaceCacheHardwareRayTracingMeshSectionVisibilityTest',
+      true,
+    ),
+    surfaceCacheHardwareRayTracingMinTraceDistanceToSampleSurfaceCache: nonNegative(
+      'surfaceCacheHardwareRayTracingMinTraceDistanceToSampleSurfaceCache',
+      10,
+    ),
+    surfaceCacheHardwareRayTracingSurfaceCacheSamplingDepthBias: nonNegative(
+      'surfaceCacheHardwareRayTracingSurfaceCacheSamplingDepthBias',
+      10,
+    ),
+    surfaceCacheRadiosityTemporal: flag('surfaceCacheRadiosityTemporal', true),
+    surfaceCacheRadiosityTemporalMaxFramesAccumulated: integer(
+      'surfaceCacheRadiosityTemporalMaxFramesAccumulated',
+      4,
+      [1, 255],
+    ),
+    surfaceCacheRadiosityTemporalFixedJitterIndex: integer(
+      'surfaceCacheRadiosityTemporalFixedJitterIndex',
+      -1,
+      [-1, INT32_RANGE[1]],
+    ),
+  }))()
 
 /** The surface cache's own debug tables and boxes, over the image. */
 const DEBUG_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    integer('surfaceCacheLightingStats', 0, [0, 3]),
-    flag('surfaceCacheSceneStats', false),
-    flag('surfaceCacheVisualizePrimitiveGroups', false),
-    flag('surfaceCacheViewCards', false),
-    flag('surfaceCacheViewTiles', false),
-    flag('surfaceCacheCursorCard', false),
-    integer('surfaceCacheCursorCardLayer', 3, [0, 4]),
-    flag('surfaceCacheRadiosityVisualizeProbes', false),
-    nonNegative('surfaceCacheRadiosityVisualizeProbeRadius', 10),
-    flag('surfaceCacheRadiosityVisualizeProbesShowInvalid', false),
-  ] as const))()
+  rulesOf({
+    surfaceCacheLightingStats: integer('surfaceCacheLightingStats', 0, [0, 3]),
+    surfaceCacheSceneStats: flag('surfaceCacheSceneStats', false),
+    surfaceCacheVisualizePrimitiveGroups: flag('surfaceCacheVisualizePrimitiveGroups', false),
+    surfaceCacheViewCards: flag('surfaceCacheViewCards', false),
+    surfaceCacheViewTiles: flag('surfaceCacheViewTiles', false),
+    surfaceCacheCursorCard: flag('surfaceCacheCursorCard', false),
+    surfaceCacheCursorCardLayer: integer('surfaceCacheCursorCardLayer', 3, [0, 4]),
+    surfaceCacheRadiosityVisualizeProbes: flag('surfaceCacheRadiosityVisualizeProbes', false),
+    surfaceCacheRadiosityVisualizeProbeRadius: nonNegative(
+      'surfaceCacheRadiosityVisualizeProbeRadius',
+      10,
+    ),
+    surfaceCacheRadiosityVisualizeProbesShowInvalid: flag(
+      'surfaceCacheRadiosityVisualizeProbesShowInvalid',
+      false,
+    ),
+  }))()
 
 /**
  * The surface cache: the cards each mesh carries (flat boxes along its faces, built by the compiler),

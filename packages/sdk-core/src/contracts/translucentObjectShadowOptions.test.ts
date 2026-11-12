@@ -13,7 +13,7 @@ import { SHADOW_RULES } from './shadowOptions.ts'
 
 test('the project switch is off and part of the view shadow settings', () => {
   assert.equal(SHADOW_RULES.translucentObjectShadows.default, false)
-  for (const { field } of TRANSLUCENT_OBJECT_SHADOW_RULES) {
+  for (const { field } of Object.values(TRANSLUCENT_OBJECT_SHADOW_RULES)) {
     assert.ok(TRANSLUCENT_OBJECT_SHADOW_MEANINGS[field].length > 20, field)
     assert.doesNotMatch(TRANSLUCENT_OBJECT_SHADOW_MEANINGS[field], /reference/i, field)
   }

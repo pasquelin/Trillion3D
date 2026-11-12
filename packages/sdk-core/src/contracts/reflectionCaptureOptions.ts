@@ -25,15 +25,15 @@ import { floorPow2 } from '../../../math/src/scalar/integers.ts'
  *   evaluated from nine harmonics summed from the cube.
  */
 export const REFLECTION_CAPTURE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('reflectionCaptures', true),
-    integer('reflectionCaptureResolution', 128, [16, 1024]),
-    integer('reflectionCaptureSupersample', 1, [1, 8]),
-    positive('reflectionCaptureNearPlane', 0.05),
-    flag('reflectionCaptureLightFunctions', false),
-    flag('reflectionCaptureDiffuse', false),
-    flag('reflectionCaptureDiffuseReference', true),
-  ] as const))()
+  rulesOf({
+    reflectionCaptures: flag('reflectionCaptures', true),
+    reflectionCaptureResolution: integer('reflectionCaptureResolution', 128, [16, 1024]),
+    reflectionCaptureSupersample: integer('reflectionCaptureSupersample', 1, [1, 8]),
+    reflectionCaptureNearPlane: positive('reflectionCaptureNearPlane', 0.05),
+    reflectionCaptureLightFunctions: flag('reflectionCaptureLightFunctions', false),
+    reflectionCaptureDiffuse: flag('reflectionCaptureDiffuse', false),
+    reflectionCaptureDiffuseReference: flag('reflectionCaptureDiffuseReference', true),
+  }))()
 
 /** The field of one reflection capture setting. */
 export type ReflectionCaptureField = keyof typeof REFLECTION_CAPTURE_RULES

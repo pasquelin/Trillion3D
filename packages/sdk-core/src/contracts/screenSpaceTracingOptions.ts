@@ -64,37 +64,45 @@ export type ScreenSpaceMethod = (typeof SCREEN_SPACE_METHODS)[number]
 
 /** The settings of the screen-space traces by field, each with the reference's default. */
 export const SCREEN_SPACE_TRACING_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    choice('reflectionMethod', 'scene', SCREEN_SPACE_METHODS),
-    choice('globalIlluminationMethod', 'scene', SCREEN_SPACE_METHODS),
-    integer('screenReflectionLevel', 3, [0, 4]),
-    number('screenReflectionQuality', 50, [0, 100]),
+  rulesOf({
+    reflectionMethod: choice('reflectionMethod', 'scene', SCREEN_SPACE_METHODS),
+    globalIlluminationMethod: choice('globalIlluminationMethod', 'scene', SCREEN_SPACE_METHODS),
+    screenReflectionLevel: integer('screenReflectionLevel', 3, [0, 4]),
+    screenReflectionQuality: number('screenReflectionQuality', 50, [0, 100]),
     /** The share of the light the screen reflections bring back, from 0 to 100: below 1 the
      *  trace is skipped. */
-    number('screenReflectionIntensity', 100, [0, 100]),
-    number('screenReflectionMaxRoughness', 0.6, [0.01, 1]),
-    flag('visualizeScreenReflections', false),
-    flag('screenReflectionHalfResColor', false),
-    flag('screenReflectionTemporal', false),
-    number('screenReflectionFilterSize', 1, [0.01, 100]),
-    flag('screenReflectionCatmullRom', false),
-    flag('screenReflectionDenoiser', false),
-    integer('screenReflectionDenoiserSamples', 8, [1, 56]),
-    integer('screenReflectionDenoiserPreConvolution', 1, [0, 4]),
-    flag('screenReflectionDenoiserTemporal', true),
-    flag('screenReflectionStencil', false),
-    flag('screenReflectionCompute', false),
-    flag('screenReflectionTiles', false),
-    number('screenReflectionTilesMaxRoughness', -1, ANY_NUMBER),
-    number('screenReflectionTilesMinSpecular', 0, [-0.001, 1.001]),
-    flag('screenReflectionTilesShow', false),
-    integer('screenGiLevel', 4, INT32_RANGE),
-    number('screenGiSkyDistance', 100000, [0, ANY_NUMBER[1]]),
-    flag('diffuseIndirectHalfRes', true),
-    flag('screenGiDenoiser', true),
-    integer('screenGiDenoiserSamples', 8, [1, 56]),
-    flag('screenGiDenoiserTemporal', true),
-  ] as const))()
+    screenReflectionIntensity: number('screenReflectionIntensity', 100, [0, 100]),
+    screenReflectionMaxRoughness: number('screenReflectionMaxRoughness', 0.6, [0.01, 1]),
+    visualizeScreenReflections: flag('visualizeScreenReflections', false),
+    screenReflectionHalfResColor: flag('screenReflectionHalfResColor', false),
+    screenReflectionTemporal: flag('screenReflectionTemporal', false),
+    screenReflectionFilterSize: number('screenReflectionFilterSize', 1, [0.01, 100]),
+    screenReflectionCatmullRom: flag('screenReflectionCatmullRom', false),
+    screenReflectionDenoiser: flag('screenReflectionDenoiser', false),
+    screenReflectionDenoiserSamples: integer('screenReflectionDenoiserSamples', 8, [1, 56]),
+    screenReflectionDenoiserPreConvolution: integer(
+      'screenReflectionDenoiserPreConvolution',
+      1,
+      [0, 4],
+    ),
+    screenReflectionDenoiserTemporal: flag('screenReflectionDenoiserTemporal', true),
+    screenReflectionStencil: flag('screenReflectionStencil', false),
+    screenReflectionCompute: flag('screenReflectionCompute', false),
+    screenReflectionTiles: flag('screenReflectionTiles', false),
+    screenReflectionTilesMaxRoughness: number('screenReflectionTilesMaxRoughness', -1, ANY_NUMBER),
+    screenReflectionTilesMinSpecular: number(
+      'screenReflectionTilesMinSpecular',
+      0,
+      [-0.001, 1.001],
+    ),
+    screenReflectionTilesShow: flag('screenReflectionTilesShow', false),
+    screenGiLevel: integer('screenGiLevel', 4, INT32_RANGE),
+    screenGiSkyDistance: number('screenGiSkyDistance', 100000, [0, ANY_NUMBER[1]]),
+    diffuseIndirectHalfRes: flag('diffuseIndirectHalfRes', true),
+    screenGiDenoiser: flag('screenGiDenoiser', true),
+    screenGiDenoiserSamples: integer('screenGiDenoiserSamples', 8, [1, 56]),
+    screenGiDenoiserTemporal: flag('screenGiDenoiserTemporal', true),
+  }))()
 
 /** The field of one setting of the screen-space traces. */
 export type ScreenSpaceTracingField = keyof typeof SCREEN_SPACE_TRACING_RULES

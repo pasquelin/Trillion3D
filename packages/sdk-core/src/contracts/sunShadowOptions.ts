@@ -6,6 +6,7 @@ import {
   nonNegativeSetting as nonNegative,
   numberSetting as number,
   positiveSetting as positive,
+  rulesOf,
 } from './settingRules.ts'
 
 /**
@@ -44,17 +45,24 @@ import {
  * The distance a ray goes toward the sun and the share of a pixel's depth it starts off the surface by are the light's own (`lightShadowOptions.ts`).
  */
 export const SUN_SHADOW_RULES = /* @__PURE__ */ (() =>
-  [
+  rulesOf({
     /** The factor on every light's `distanceFieldShadowDistance`: how far the sun's distance-field
      *  cascade reaches, which is laid only where that is past its near levels. */
-    number('distanceFieldDistanceScale', 1, [0.0001, 10000]),
-    flag('distanceFieldShadowing', true),
-    integer('distanceFieldShadowQuality', 3, [0, 3]),
-    positive('distanceFieldShadowTileSize', 2, 'a finite number of metres above 0'),
-    nonNegative('distanceFieldShadowTwoSidedBias', 1),
-    count('distanceFieldShadowObjectsPerTile', 128, 1),
-    flag('distanceFieldShadowCompactTiles', true),
-    integer('distanceFieldShadowSnapResolution', 2048, [32, INT32_MAX]),
-    flag('distanceFieldShadowFullResolution', false),
-    number('distanceFieldFarTransitionScale', 1, [0, 1]),
-  ] as const)()
+    distanceFieldDistanceScale: number('distanceFieldDistanceScale', 1, [0.0001, 10000]),
+    distanceFieldShadowing: flag('distanceFieldShadowing', true),
+    distanceFieldShadowQuality: integer('distanceFieldShadowQuality', 3, [0, 3]),
+    distanceFieldShadowTileSize: positive(
+      'distanceFieldShadowTileSize',
+      2,
+      'a finite number of metres above 0',
+    ),
+    distanceFieldShadowTwoSidedBias: nonNegative('distanceFieldShadowTwoSidedBias', 1),
+    distanceFieldShadowObjectsPerTile: count('distanceFieldShadowObjectsPerTile', 128, 1),
+    distanceFieldShadowCompactTiles: flag('distanceFieldShadowCompactTiles', true),
+    distanceFieldShadowSnapResolution: integer('distanceFieldShadowSnapResolution', 2048, [
+      32,
+      INT32_MAX,
+    ]),
+    distanceFieldShadowFullResolution: flag('distanceFieldShadowFullResolution', false),
+    distanceFieldFarTransitionScale: number('distanceFieldFarTransitionScale', 1, [0, 1]),
+  }))()

@@ -39,33 +39,56 @@ import {
  * - `rayTracedShadowsDenoiserHistoryConvolutionSamples` (1, from 1 to 56): the samples of the convolution of the accumulated history; 1 runs none.
  */
 export const RAY_TRACED_SHADOW_RULES = /* @__PURE__ */ (() =>
-  [
-    flag('rayTracedShadows', false),
-    flag('rayTracedShadowsDirectionalLights', true),
-    flag('rayTracedShadowsPointLights', true),
-    flag('rayTracedShadowsSpotLights', true),
-    flag('rayTracedShadowsRectLights', true),
-    integer('rayTracedShadowsSamplesPerPixel', -1, [-1, INT32_MAX]),
-    nonNegative('rayTracedShadowsNormalBias', 0.1),
-    nonNegative('rayTracedShadowsAvoidSelfIntersectionTraceDistance', 1),
-    flag('rayTracedShadowsTwoSidedGeometry', true),
-    flag('rayTracedShadowsAcceptFirstHit', true),
-    nonNegative('rayTracedShadowsLODTransitionStart', 4000),
-    nonNegative('rayTracedShadowsLODTransitionEnd', 5000),
-    number('rayTracedShadowsDirectionalLightTraceDistance', 10000, [1000, 1000000]),
-    flag('rayTracedShadowsDenoiser', true),
-    integer('rayTracedShadowsDenoiserReconstructionSamples', 8, [1, 56]),
-    integer('rayTracedShadowsDenoiserPreConvolution', 1, [0, 4]),
-    flag('rayTracedShadowsDenoiserTemporalAccumulation', true),
-    integer('rayTracedShadowsDenoiserHistoryConvolutionSamples', 1, [1, 56]),
-  ] as const)()
+  rulesOf({
+    rayTracedShadows: flag('rayTracedShadows', false),
+    rayTracedShadowsDirectionalLights: flag('rayTracedShadowsDirectionalLights', true),
+    rayTracedShadowsPointLights: flag('rayTracedShadowsPointLights', true),
+    rayTracedShadowsSpotLights: flag('rayTracedShadowsSpotLights', true),
+    rayTracedShadowsRectLights: flag('rayTracedShadowsRectLights', true),
+    rayTracedShadowsSamplesPerPixel: integer('rayTracedShadowsSamplesPerPixel', -1, [
+      -1,
+      INT32_MAX,
+    ]),
+    rayTracedShadowsNormalBias: nonNegative('rayTracedShadowsNormalBias', 0.1),
+    rayTracedShadowsAvoidSelfIntersectionTraceDistance: nonNegative(
+      'rayTracedShadowsAvoidSelfIntersectionTraceDistance',
+      1,
+    ),
+    rayTracedShadowsTwoSidedGeometry: flag('rayTracedShadowsTwoSidedGeometry', true),
+    rayTracedShadowsAcceptFirstHit: flag('rayTracedShadowsAcceptFirstHit', true),
+    rayTracedShadowsLODTransitionStart: nonNegative('rayTracedShadowsLODTransitionStart', 4000),
+    rayTracedShadowsLODTransitionEnd: nonNegative('rayTracedShadowsLODTransitionEnd', 5000),
+    rayTracedShadowsDirectionalLightTraceDistance: number(
+      'rayTracedShadowsDirectionalLightTraceDistance',
+      10000,
+      [1000, 1000000],
+    ),
+    rayTracedShadowsDenoiser: flag('rayTracedShadowsDenoiser', true),
+    rayTracedShadowsDenoiserReconstructionSamples: integer(
+      'rayTracedShadowsDenoiserReconstructionSamples',
+      8,
+      [1, 56],
+    ),
+    rayTracedShadowsDenoiserPreConvolution: integer(
+      'rayTracedShadowsDenoiserPreConvolution',
+      1,
+      [0, 4],
+    ),
+    rayTracedShadowsDenoiserTemporalAccumulation: flag(
+      'rayTracedShadowsDenoiserTemporalAccumulation',
+      true,
+    ),
+    rayTracedShadowsDenoiserHistoryConvolutionSamples: integer(
+      'rayTracedShadowsDenoiserHistoryConvolutionSamples',
+      1,
+      [1, 56],
+    ),
+  }))()
 
-/** The same rules by their field. */
-export const RAY_TRACED_SHADOW_VIEW_RULES = /* @__PURE__ */ rulesOf(RAY_TRACED_SHADOW_RULES)
 /** The field of one ray-traced shadow setting of the view. */
-export type RayTracedShadowField = (typeof RAY_TRACED_SHADOW_RULES)[number]['field']
+export type RayTracedShadowField = keyof typeof RAY_TRACED_SHADOW_RULES
 /** The ray-traced shadow settings of the view, every field set. */
-export type RayTracedShadowSettings = SettingValues<typeof RAY_TRACED_SHADOW_VIEW_RULES>
+export type RayTracedShadowSettings = SettingValues<typeof RAY_TRACED_SHADOW_RULES>
 
 /** What a light asks of the ray-traced shadows: none, the view's setting, or always (`castRayTracedShadow`). */
 export const CAST_RAY_TRACED_SHADOW_CHOICES = ['disabled', 'useProjectSetting', 'enabled'] as const

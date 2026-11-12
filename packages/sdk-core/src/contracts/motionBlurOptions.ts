@@ -83,18 +83,18 @@ export const MOTION_BLUR_SAMPLES: Readonly<Record<MotionBlurRunningLevel, number
  *   −1 leaves the pass's.
  */
 export const MOTION_BLUR_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    choiceSetting('motionBlurQuality', 'veryHigh', MOTION_BLUR_LEVELS),
-    flagSetting('motionBlurHalfResGather', false),
-    flagSetting('motionBlurHalfResInput', true),
-    flagSetting('motionBlurSeparable', false),
-    flagSetting('motionBlurScatter', false),
-    integerSetting('motionBlurDirections', 1, [1, 2]),
-    numberSetting('motionBlurScale', 1, [0, 50]),
-    numberSetting('motionBlurAmountOverride', -1, atLeast(-1)),
-    numberSetting('motionBlurMaxOverride', -1, atLeast(-1)),
-    integerSetting('motionBlurTargetFpsOverride', -1, [-1, 120]),
-  ] as const))()
+  rulesOf({
+    motionBlurQuality: choiceSetting('motionBlurQuality', 'veryHigh', MOTION_BLUR_LEVELS),
+    motionBlurHalfResGather: flagSetting('motionBlurHalfResGather', false),
+    motionBlurHalfResInput: flagSetting('motionBlurHalfResInput', true),
+    motionBlurSeparable: flagSetting('motionBlurSeparable', false),
+    motionBlurScatter: flagSetting('motionBlurScatter', false),
+    motionBlurDirections: integerSetting('motionBlurDirections', 1, [1, 2]),
+    motionBlurScale: numberSetting('motionBlurScale', 1, [0, 50]),
+    motionBlurAmountOverride: numberSetting('motionBlurAmountOverride', -1, atLeast(-1)),
+    motionBlurMaxOverride: numberSetting('motionBlurMaxOverride', -1, atLeast(-1)),
+    motionBlurTargetFpsOverride: integerSetting('motionBlurTargetFpsOverride', -1, [-1, 120]),
+  }))()
 /** The field of one setting of how the motion blur is drawn. */
 export type MotionBlurField = keyof typeof MOTION_BLUR_RULES
 /** The settings of how the motion blur is drawn as a host writes them, by their fields: each its
@@ -135,12 +135,12 @@ export const MOTION_BLUR_PRESET_LEVELS = {
  *   on the screen.
  */
 export const MOTION_BLUR_PASS_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    numberSetting('amount', 0.05, [0, 1]),
-    numberSetting('max', 5, [0, 100]),
-    integerSetting('targetFps', 30, [0, 120]),
-    flagSetting('cameraMotion', true),
-  ] as const))()
+  rulesOf({
+    amount: numberSetting('amount', 0.05, [0, 1]),
+    max: numberSetting('max', 5, [0, 100]),
+    targetFps: integerSetting('targetFps', 30, [0, 120]),
+    cameraMotion: flagSetting('cameraMotion', true),
+  }))()
 
 /** What a page may pass to `effect.motionBlur`: each setting of the pass (`MOTION_BLUR_PASS_RULES`)
  *  or none for its default. */

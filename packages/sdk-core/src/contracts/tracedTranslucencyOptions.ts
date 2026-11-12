@@ -4,6 +4,7 @@ import {
   flagSetting as flag,
   integerSetting as integer,
   nonNegativeSetting as nonNegative,
+  rulesOf,
 } from './settingRules.ts'
 
 /**
@@ -35,28 +36,50 @@ const TRANSLUCENCY_TYPES = ['raster', 'rayTraced'] as const
 /** The tri-state of a switch the scene can also decide: it follows the scene (the first name), is off, or is on. */
 const FOLLOW_OR = <const F extends string>(follow: F) => [follow, 'off', 'on'] as const
 /** The traced translucency's settings by field, each with the reference's default. */
-export const TRACED_TRANSLUCENCY_RULES = [
-  choice('translucencyType', 'raster', TRANSLUCENCY_TYPES),
-  choice('rayTracedTranslucency', 'translucencyType', FOLLOW_OR('translucencyType')),
-  flag('rayTracedTranslucencyForceOpaque', false),
-  choice(
+export const TRACED_TRANSLUCENCY_RULES = /* @__PURE__ */ rulesOf({
+  translucencyType: choice('translucencyType', 'raster', TRANSLUCENCY_TYPES),
+  rayTracedTranslucency: choice(
+    'rayTracedTranslucency',
+    'translucencyType',
+    FOLLOW_OR('translucencyType'),
+  ),
+  rayTracedTranslucencyForceOpaque: flag('rayTracedTranslucencyForceOpaque', false),
+  rayTracedTranslucencyRefraction: choice(
     'rayTracedTranslucencyRefraction',
     'translucencyRefraction',
     FOLLOW_OR('translucencyRefraction'),
   ),
-  flag('translucencyRefraction', false),
-  flag('rayTracedTranslucencySampleTranslucentReflectionInReflections', true),
-  nonNegative('rayTracedTranslucencyPathThroughputThreshold', 0.001),
-  integer('rayTracedTranslucencyDownsampleFactor', 1, [1, 2]),
-  integer('rayTracedTranslucencyMaxPrimaryHitEvents', -1, [-1, 64]),
-  integer('translucencyMaxPrimaryHitEvents', 4, [1, 64]),
-  integer('rayTracedTranslucencyMaxSecondaryHitEvents', -1, [-1, 64]),
-  integer('translucencyMaxSecondaryHitEvents', 2, [0, 64]),
-  nonNegative('rayTracedTranslucencyMaxRayIntensity', 1000),
-] as const
+  translucencyRefraction: flag('translucencyRefraction', false),
+  rayTracedTranslucencySampleTranslucentReflectionInReflections: flag(
+    'rayTracedTranslucencySampleTranslucentReflectionInReflections',
+    true,
+  ),
+  rayTracedTranslucencyPathThroughputThreshold: nonNegative(
+    'rayTracedTranslucencyPathThroughputThreshold',
+    0.001,
+  ),
+  rayTracedTranslucencyDownsampleFactor: integer(
+    'rayTracedTranslucencyDownsampleFactor',
+    1,
+    [1, 2],
+  ),
+  rayTracedTranslucencyMaxPrimaryHitEvents: integer(
+    'rayTracedTranslucencyMaxPrimaryHitEvents',
+    -1,
+    [-1, 64],
+  ),
+  translucencyMaxPrimaryHitEvents: integer('translucencyMaxPrimaryHitEvents', 4, [1, 64]),
+  rayTracedTranslucencyMaxSecondaryHitEvents: integer(
+    'rayTracedTranslucencyMaxSecondaryHitEvents',
+    -1,
+    [-1, 64],
+  ),
+  translucencyMaxSecondaryHitEvents: integer('translucencyMaxSecondaryHitEvents', 2, [0, 64]),
+  rayTracedTranslucencyMaxRayIntensity: nonNegative('rayTracedTranslucencyMaxRayIntensity', 1000),
+})
 
 /** The fields of `TRACED_TRANSLUCENCY_RULES`. */
-export type TracedTranslucencyField = (typeof TRACED_TRANSLUCENCY_RULES)[number]['field']
+export type TracedTranslucencyField = keyof typeof TRACED_TRANSLUCENCY_RULES
 
 /** The values of the settings above, as the reflections' resolved values hold them. */
 export interface TracedTranslucencyValues {
