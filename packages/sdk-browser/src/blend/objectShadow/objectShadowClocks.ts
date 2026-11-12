@@ -1,5 +1,5 @@
-import { programsOf } from '../../materials/graph/surfaceProgram.ts'
 import { timeReadOf } from '../../materials/graph/clocks.ts'
+import type { SurfaceProgram } from '../../materials/graph/surfaceProgram.ts'
 
 /**
  * THE CLOCKS THE TRANSLUCENT OBJECT SHADOW'S ATLASES MOVE WITH: those read by the outputs of a blended graph its depth stage reads
@@ -10,20 +10,13 @@ import { timeReadOf } from '../../materials/graph/clocks.ts'
  */
 const SHADOW_OUTPUTS: ReadonlySet<string> = new Set(['opacity', 'worldPositionOffset'])
 
-/** The clocks the outputs of the transparent pass's program of id `id` that the shadow reads (`SHADOW_OUTPUTS`) read, 0 for none or no program. */
-function shadowClocksOf(id: number) {
-  const outputs = programsOf('blend')[id - 1]?.compiled.outputs
+/** The clocks the outputs the translucent object shadow reads (`SHADOW_OUTPUTS`) of `programs` read, 0 for none: worked out as a set of
+ *  blend programs is built, over the graphs it is built with (`graphProgramsOf`), and kept with it (`BlendModePipelines.shadowClocks`),
+ *  so that an image reads one word — where one moved since the view's last image (`clockMoves`), what its atlases hold has moved. */
+export function objectShadowClocks(programs: readonly Pick<SurfaceProgram, 'compiled'>[]) {
   let read = 0
-  if (outputs)
-    for (const output of outputs)
+  for (const { compiled } of programs)
+    for (const output of compiled.outputs)
       if (SHADOW_OUTPUTS.has(output.name)) read |= timeReadOf(output.uses)
-  return read
-}
-
-/** The clocks the outputs the translucent object shadow reads of the programs among `ids` (`BlendPipelines.graphs`) read, 0 for none:
- *  where one moved since the view's last image (`clockMoves`), what its atlases hold has moved. Nothing is allocated. */
-export function objectShadowClocks(ids: readonly number[] | undefined) {
-  let read = 0
-  if (ids) for (const id of ids) read |= shadowClocksOf(id)
   return read
 }
