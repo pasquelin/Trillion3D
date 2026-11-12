@@ -67,9 +67,10 @@ export function createSessionRuntime(session: ExplorerSession, inputs: Inputs) {
     /** The session's one engine, the WebGPU page raster. */
     engine,
     /** What the next frame waits for — the families it draws with on their way, a wait for pages
-     *  drawing its images —, `undefined` once nothing is: a frame that waits is neither drawn nor
-     *  stepped (`familyUse.ts`). */
-    frameWaits: () => frameWaits(options, barrier),
+     *  drawing its images, a capture drawing aside (`Engine.captureDrawing`) —, `undefined` once
+     *  nothing is: a frame that waits is neither drawn nor stepped (`familyUse.ts`), a page's
+     *  `render()` meanwhile drawn once it can, never refused. */
+    frameWaits: () => frameWaits(options, barrier) ?? engine.captureDrawing(),
     pendingFrame: pendingFrameOf(options, state, engine, frame),
     ...engineReads(engine, check, camera),
     setDiagnostic: (mode: SessionState['diagnostic']) => {

@@ -15,7 +15,7 @@ import { settledImage } from './settledImage.fixture.ts'
 import { deepCoarseQuadsEngine } from './coarseQuads.fixture.ts'
 import type { Engine } from '../../session/engine/types.ts'
 
-test('a surface capture blocks external renders while its own view is drawn, and not after', async () => {
+test('an external render while a surface capture draws its own view draws nothing and is never refused, and one after it draws', async () => {
   installGpuGlobals()
   const { device } = fakeDevice(BACKEND)
   const fixture = quadScene()
@@ -44,7 +44,8 @@ test('a surface capture blocks external renders while its own view is drawn, and
     const surface = await backend.captureSurfaceView!(camera(), { width: 16, height: 16 })
     capturing = false
     surface.dispose()
-    assert.match(String(blocked), /SURFACE_CAPTURE_BUSY/)
+    // Held and owed (`captureDrawing`): drawn by the first frame after the capture.
+    assert.equal(blocked, false, 'never refused')
     // The main view never left its targets: it draws at once, nothing to restore.
     backend.render(main)
     assert.equal(backend.metrics().submittedTriangles, 2)
