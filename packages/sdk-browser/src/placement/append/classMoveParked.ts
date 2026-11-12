@@ -10,8 +10,10 @@
  * written blended and opaque again N times holds one generation per class and blended surface,
  * never N, and the tables, the catalogue and the transparent pass's walk stop growing with the
  * writes. One is taken back only while it covers every row its source's live one reads, at the same
- * rows, with an item per blended root: rows grown since have roots it lacks. The source let go
- * (`webgpuRelease.ts`), its parked generations let go of their pages' bytes with it.
+ * rows, with an item per blended root: rows grown since have roots it lacks, and one none can take
+ * back any more — parked before they grew, or left without the items the pass refused — lets go of
+ * its pages' bytes at its source's next park (`keep`). The source let go (`webgpuRelease.ts`), its
+ * parked generations let go of their pages' bytes with it.
  */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
@@ -91,9 +93,37 @@ function dropBytes(roots: readonly Ranked[]) {
   for (const { root } of roots) for (const rec of root.pages) rec.array = undefined
 }
 
+/** Whether `generation` can ever be drawn again (`takesBack`): it covers every row of the rows it
+ *  reads — one parked before they grew lacks the new rows' roots for good —, with an item a root
+ *  where it blends — one the pass refused items to never gains them. */
+function comesBack({ roots, items }: Parked) {
+  const first = roots[0]?.root
+  return (
+    !!first &&
+    roots.length === (first.placement?.rows.capacity ?? 0) &&
+    (!rootBlends(first) || items.length === roots.length)
+  )
+}
+
+/** `generation` kept by `source` for the move back, unless none can draw it again; those it kept
+ *  that none can draw again any more — parked before its rows grew — let go of their pages' bytes
+ *  and are kept no more. What a parked generation holds besides — its roots, records, items and
+ *  transparent entries — stays at its ranks: the tables a rank names only grow, as a released
+ *  source's roots stay (`webgpuRelease.ts`). */
+function keep(rt: WebgpuPagesRuntime, source: DrawSource, generation: Parked) {
+  const list = parkedOf(rt, source)
+  let kept = 0
+  for (const held of list)
+    if (comesBack(held)) list[kept++] = held
+    else dropBytes(held.roots)
+  list.length = kept
+  if (comesBack(generation)) list.push(generation)
+  else dropBytes(generation.roots)
+}
+
 /** `leaving` leave for good: parked and read by no row, their copies out of the table keyed by
  *  their views, their deformation records and their items no frame's; each kept by its source for
- *  the move back — one whose source left lets go of its pages' bytes at once. */
+ *  the move back (`keep`) — one whose source left lets go of its pages' bytes at once. */
 export function retire(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
   const flip = flipWorld(rt),
     { setup, layout } = rt
@@ -109,7 +139,7 @@ export function retire(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
   const generations = retireItems(rt, leaving)
   rt.blendState.retireRevision++
   leaving.forEach(({ source, roots }, k) => {
-    if (source) parkedOf(rt, source).push(generations[k])
+    if (source) keep(rt, source, generations[k])
     else dropBytes(roots)
   })
 }
