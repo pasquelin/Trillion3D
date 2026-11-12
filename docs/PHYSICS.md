@@ -124,7 +124,8 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
 - **Group.** `group.physics` is a mesh's, its shape declared: a group has no geometry to take one
   from. Box, sphere, capsule, cylinder, `{ type: 'compound', parts }` or height field: one body, its
   children posed with it, its contacts heard as a mesh's. No shape, `'hull'`, `'triangles'` or a
-  soft body: `PHYSICS_FAILED` naming the group, at the write — never in a frame; a sphere, capsule
+  soft body: `PHYSICS_FAILED` naming the group, at the write — never in a frame —, a spline mesh or
+  a terrain (groups too) told of its own `collision`; a sphere, capsule
   or cylinder its scale stretches, at the frame that would make it. Matter the default unless set
   on the body; a clone holds none (`groupPhysics.test.ts`).
 - **Mass, matter.** `mass` in kg, else material density × shape volume. Material `physics: 'wood' |
