@@ -18,6 +18,7 @@ import {
 } from './restGrid.fixture.ts'
 import { imagesToRest } from './restGridHorizons.fixture.ts'
 import { REST_TICKS, assertGrid, gridRow, observe, type GridRow } from './restGridRows.fixture.ts'
+import { gridTest } from './restGridRun.fixture.ts'
 import { changeRow, clockRow, noOpRow, openedRow } from './restGridCases.fixture.ts'
 import { judgeChange } from './restGridJudges.fixture.ts'
 import { TWO_HALVES, gridDevice, judgePool } from './restGridPool.fixture.ts'
@@ -129,8 +130,7 @@ async function smallPoolRows(rows: GridRow[]) {
 }
 
 test('the rest grid, R4: R1 to R3 hold with two views of two sizes, a parked view, a view on its own canvas and one looking elsewhere; a page view added, resized, parked and removed at rest; two views past the smallest pool rest, the resolution bias stepping once', async (t) => {
-  t.mock.method(console, 'warn', () => {})
-  t.mock.method(console, 'info', () => {})
+  gridTest(t)
   const rows: GridRow[] = []
   for (const name of Object.keys(LAYOUTS)) await layoutRows(rows, name)
   const grid = await opened()
@@ -141,5 +141,5 @@ test('the rest grid, R4: R1 to R3 hold with two views of two sizes, a parked vie
     await grid.engine.dispose()
   }
   await smallPoolRows(rows)
-  assertGrid('R4, views', rows)
+  assertGrid('restGridViews: R4, views', rows)
 })

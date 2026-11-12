@@ -11,6 +11,7 @@ import test from 'node:test'
 import { MAIN_KEY, openGrid, type GridOptions } from './restGrid.fixture.ts'
 import { imagesToRest } from './restGridHorizons.fixture.ts'
 import { assertGrid, gridRow, observe, type GridRow } from './restGridRows.fixture.ts'
+import { gridTest } from './restGridRun.fixture.ts'
 import { judgeMoving, judgeStood } from './restGridJudges.fixture.ts'
 import { clockRow, openedRow } from './restGridCases.fixture.ts'
 import {
@@ -103,13 +104,10 @@ async function clockedScene(rows: GridRow[], output: ClockedOutput) {
 }
 
 test('the rest grid, R1: a settled world draws nothing past K images on one view, its clock standing or running, scene by scene', async (t) => {
-  t.mock.method(console, 'warn', () => {})
-  // Each session closed names the stand-ins made once on its device that its handle sweeps
-  // (`sessionSweep.ts`): an engine's line by design, no row of this table.
-  t.mock.method(console, 'info', () => {})
+  gridTest(t)
   const rows: GridRow[] = []
   for (const name of Object.keys(STILL_SCENES)) await stillScene(rows, name)
   for (const output of ['baseColor', 'opacityMask', 'worldPositionOffset'] as const)
     await clockedScene(rows, output)
-  assertGrid('R1, one view', rows)
+  assertGrid('restGridRest: R1, one view', rows)
 })
