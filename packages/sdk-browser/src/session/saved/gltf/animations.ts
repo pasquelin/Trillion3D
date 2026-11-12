@@ -222,8 +222,8 @@ function animationOf(context: ExportContext, inputs: Inputs, { clip, channels }:
     targets: Channel[] = []
   const add = ([sampler, target]: Made) =>
     targets.push({ sampler: samplers.push(sampler) - 1, target })
-  // The clip's length as the compiler reads it back: its end, else the last key it wrote.
-  let lasting = end ?? 0
+  // Whether the compiler reads the clip back with a length: its end, else a key it wrote past 0.
+  let lasts = end !== null
   for (const channel of channels) {
     const made = written(context, inputs, clip, channel, end)
     if (!made) {
@@ -232,10 +232,10 @@ function animationOf(context: ExportContext, inputs: Inputs, { clip, channels }:
     }
     add(made)
     const times = channel.track.times
-    if (end === null) lasting = Math.max(lasting, times[times.length - 1])
+    lasts ||= times[times.length - 1] > 0
   }
   if (!targets.length) add(lengthChannel(context, inputs, end))
-  const events = eventsOf(context, clip, lasting > 0)
+  const events = eventsOf(context, clip, lasts)
   return {
     ...(clip.name && { name: clip.name }),
     samplers,
