@@ -71,10 +71,18 @@ export type DecodedBanks = {
 }
 
 /** The scene's banks and the clock its tracks play by (`createBankClock`). */
-export type AnimationBanks = DecodedBanks & { readonly clock: BankClock }
+export type AnimationBanks = DecodedBanks & {
+  /** The clock the tracks play by, made by `createBankClock`. */
+  readonly clock: BankClock
+}
 
 /** A bank's track of `item` as a placement plays it: the banks, and the item's rank in them. */
-export type BankTrack = { readonly banks: AnimationBanks; readonly item: number }
+export type BankTrack = {
+  /** The banks the item is in. */
+  readonly banks: AnimationBanks
+  /** The item's rank in those banks. */
+  readonly item: number
+}
 
 /** Each banks' tracks, by item, made on first ask (`bankTrack`). */
 const tracksOf = new WeakMap<AnimationBanks, BankTrack[]>()

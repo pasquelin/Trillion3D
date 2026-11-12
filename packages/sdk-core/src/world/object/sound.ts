@@ -9,7 +9,14 @@ export interface SoundBuffer {
 
 /** A start a sound was asked for that no voice plays yet: the offset into its buffer, and the fade
  *  it comes in with (0 seconds: at once) up to `level`. */
-export type SoundStart = { offset: number; fade: number; level: number }
+export type SoundStart = {
+  /** Seconds into the sound's buffer it starts at. */
+  offset: number
+  /** Seconds the fade in takes; 0 starts at once. */
+  fade: number
+  /** The level it fades up to: a finite number of 0 or more. */
+  level: number
+}
 
 /** A sound's playback as the world plays it (the audio family's voice): its time read on the clock. */
 export interface SoundVoiceState {
