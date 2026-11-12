@@ -174,7 +174,7 @@ async function settle(world: World, canvas: HTMLCanvasElement): Promise<Image> {
     world.render()
     return lastFrameOf(world)
   })
-  if (!held) throw new Error("the view did not hold within the proofs' settle budget")
+  if (!held) throw new Error(`the view never held, drawn for ${lastFrameOf(world)?.drawnBecause}`)
   await world.awaitPages()
   return { pixels: Uint8Array.from(await sessionOf(world).capture()), width: canvas.width }
 }
