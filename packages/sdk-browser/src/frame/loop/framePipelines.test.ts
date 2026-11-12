@@ -13,7 +13,7 @@ import { askBounce, setWebgpuBounce } from '../prepare/bounce.ts'
 import { unsettledMask, unsettledReasons } from './unsettled.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { drawFinalImage } from './hold.fixture.ts'
-import { armed } from './framePipelines.fixture.ts'
+import { armed, preparedAhead } from './framePipelines.fixture.ts'
 
 test('a frame entry holds the image while a pipeline its frame binds compiles, and draws once it landed', async () => {
   const { rt, device, compiled, land } = armed()
@@ -36,7 +36,8 @@ test('a frame entry holds the image while a pipeline its frame binds compiles, a
 })
 
 test('a stable scene whose pipelines are compiled stays held across the frame entries: asking costs nothing and moves nothing', async () => {
-  const { rt, device, compiled, land } = armed()
+  const armedRt = armed(),
+    { rt, device, compiled, land } = armedRt
   const pipeline = preparedPipeline(device, {
     label: 'test pipeline',
     layout: 'auto',
@@ -44,6 +45,9 @@ test('a stable scene whose pipelines are compiled stays held across the frame en
   }).ask()
   await land()
   assert.equal(pipeline.ready, true)
+  // Then what no frame waits for, as prepare leaves it before any frame: started once a session,
+  // never by a still view's entry.
+  await preparedAhead(armedRt)
   drawFinalImage(rt, device)
   const frame = rt.run.frame,
     made = compiled.async

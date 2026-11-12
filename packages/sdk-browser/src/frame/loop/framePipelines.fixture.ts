@@ -1,5 +1,6 @@
 // The runtime, census and class helpers the frame-pipeline tests share.
 import { keepWebgpuFrame } from './hold.ts'
+import { startProgramsAhead } from './framePipelines.ts'
 import { settledRt } from './hold.fixture.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { createWebgpuShadePipelines } from '../../visibility/passes/shadePipelines.ts'
@@ -18,6 +19,14 @@ export function armed() {
     keepWebgpuFrame(rt)
   }
   return { ...gpu, rt }
+}
+
+/** `armed`'s runtime as a page's is past prepare: what no frame waits for started as prepare's end
+ *  starts it (`startProgramsAhead`, `finishPreparation`) — the composition's kernels, every
+ *  session's — and landed, so that what a frame entry starts or asks is the entry's own. */
+export async function preparedAhead({ rt, land }: ReturnType<typeof armed>) {
+  startProgramsAhead(rt)
+  await land()
 }
 
 /** A census whose classes and emission the test sets, taken anew once moved: no class a displaced
