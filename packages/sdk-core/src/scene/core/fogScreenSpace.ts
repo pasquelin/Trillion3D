@@ -11,6 +11,7 @@
  */
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { objectOf, rangedFields, type FogRange } from './fogChecks.ts'
+import { nonNegativeSetting, numberSetting, rulesOf } from '../../contracts/settingRules.ts'
 
 /** The screen-space scattering of a height fog (`SceneHeightFog.screenSpaceScattering`). */
 export interface SceneFogScreenSpaceScattering {
@@ -69,6 +70,38 @@ const SCREEN_SPACE_RANGES = {
   spreadScale: [0, Infinity],
   blurControl: [0, 1],
 } as const satisfies Record<string, FogRange>
+
+/** The scattering's settings by rule (`SceneFogScreenSpaceScattering`): their defaults
+ *  (`FOG_SCREEN_SPACE_DEFAULTS`) and their ranges (`SCREEN_SPACE_RANGES`), what the sky's schema
+ *  publishes (`../../llm/skySchema.ts`). */
+export const FOG_SCREEN_SPACE_RULES = /* @__PURE__ */ (() =>
+  rulesOf({
+    /** Share of the lit image injected into the blur, at least 0: 0 scatters the fog's light alone,
+     *  1 the fog's and the image's, above 1 more of the image where the fog is thin. Takes a finite
+     *  number of at least 0. @defaultValue 1 */
+    sceneColorScatteringAmountScale: nonNegativeSetting(
+      'sceneColorScatteringAmountScale',
+      FOG_SCREEN_SPACE_DEFAULTS.sceneColorScatteringAmountScale,
+    ),
+    /** Power on the amount of the image scattered once the scale has set it, at least 0: below 1
+     *  scatters more where the fog is thin. Takes a finite number of at least 0. @defaultValue 1 */
+    sceneColorScatteringAmountPower: nonNegativeSetting(
+      'sceneColorScatteringAmountPower',
+      FOG_SCREEN_SPACE_DEFAULTS.sceneColorScatteringAmountPower,
+    ),
+    /** Scale of the spread, at least 0: the level of the blurred texture a pixel reads; higher
+     *  makes the scene and the thick fog fuzzier, too high leaves halos at depth edges. Takes a
+     *  finite number of at least 0. @defaultValue 0.1 */
+    spreadScale: nonNegativeSetting('spreadScale', FOG_SCREEN_SPACE_DEFAULTS.spreadScale),
+    /** How much of the blurrier levels is injected back into the sharper ones as the blurred
+     *  texture is built, 0 to 1: 1 makes the scattering one average colour. Takes a number from 0
+     *  to 1. @defaultValue 0.5 */
+    blurControl: numberSetting(
+      'blurControl',
+      FOG_SCREEN_SPACE_DEFAULTS.blurControl,
+      SCREEN_SPACE_RANGES.blurControl,
+    ),
+  }))()
 
 /** A screen-space scattering option checked: `true`, `false`, or an object whose numbers lie in their
  *  ranges; a copy. */
