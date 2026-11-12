@@ -39,7 +39,8 @@ interface CopyIndex {
 /** Each model's instances' index, made by their first query. */
 const indices = new WeakMap<ModelInstances, CopyIndex>()
 
-/** Scratch: a copy's matrix and its box; the walk's stack, as deep as the deepest tree built. */
+/** Scratch: a copy's matrix and its box; the walk's stack, as deep as the deepest tree built — its
+ *  own, a copy's visit walking the tiles' trees on theirs (`surfaceTree.ts`). */
 const copy = new Float64Array(16),
   placed = new Float64Array(6)
 let stack = new Int32Array(64)
@@ -102,9 +103,9 @@ function indexOf(model: ModelInstances, surface: Float64Array) {
   return index
 }
 
-/** The tree's copies whose boxes `meets` — every node's on the way —, `leaf(copy)` called until it
- *  answers `true`; whether one did. */
-function walked(tree: BoxTree, meets: Meets, leaf: (copy: number) => boolean) {
+/** The tree's copies whose boxes `meets` — every node's on the way —, each handed to `leaf` until
+ *  it answers `true`; whether one did. */
+function walked(tree: BoxTree, meets: Meets) {
   const { boxes, left, right, first, size, ranks } = tree
   let top = 0
   stack[top++] = 0
@@ -170,7 +171,7 @@ export function eachCopy(
   walking.kept = kept
   walking.meets = meets
   walking.visit = visit
-  let done = index.tree !== null && walked(index.tree, meets, leaf)
+  let done = index.tree !== null && walked(index.tree, meets)
   for (let k = 0; !done && k < index.listed; k++) {
     const at = index.moved[k]
     done = copyDrawn(at, count, kept) && visit(at)

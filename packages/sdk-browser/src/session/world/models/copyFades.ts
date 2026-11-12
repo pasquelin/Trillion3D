@@ -23,7 +23,7 @@ type Group = {
 }
 
 const byKey = new Map<string, Group>(),
-  groups: (readonly [number, number] | undefined)[] = [undefined],
+  groups: (Group | undefined)[] = [undefined],
   free: number[] = [],
   held = new WeakMap<ModelInstances, Group>()
 /** Moves with each group made or let go: the table is written again then. */
@@ -71,8 +71,9 @@ export function fadeGroupOf(model: ModelInstances) {
       tellFull()
       return 0
     }
-    groups[index] = [start, end]
-    byKey.set(key, (group = { index, key, start, end, holders: 0 }))
+    group = { index, key, start, end, holders: 0 }
+    groups[index] = group
+    byKey.set(key, group)
     version++
   }
   group.holders++
@@ -99,8 +100,8 @@ export function fadeTable(scale: number, session: object) {
   for (let index = 0; index < groups.length; index++) {
     const group = groups[index]
     if (!group) continue
-    const start = group[0] * scale,
-      end = group[1] * scale
+    const start = group.start * scale,
+      end = group.end * scale
     words[index] = (toHalf(start) | (toHalf(end > start ? 1 / (end - start) : 1) << 16)) >>> 0
   }
   made.set(session, { version, scale, words })

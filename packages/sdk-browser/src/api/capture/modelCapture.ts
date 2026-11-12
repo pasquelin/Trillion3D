@@ -17,7 +17,8 @@ type Boxed = Object3D & {
 
 /** What `capture.model` may be told; every field is optional. */
 export interface ModelCaptureOptions {
-  /** The image's width and height in pixels: 256 a side by default, the height the width's. */
+  /** The image's width and height in pixels, whole numbers from 1 (`INVALID_CAPTURE` else): 256 a
+   *  side by default, the height the width's. */
   width?: number
   height?: number
   /** The way the camera looks, in the world: by default the reference's thumbnail orbit, 11.25°

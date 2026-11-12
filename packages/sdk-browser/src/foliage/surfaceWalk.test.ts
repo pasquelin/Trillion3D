@@ -1,7 +1,8 @@
 // A surface query's walk makes nothing, whatever the models, copies and tiles it meets: a box walked
 // to a copy and its tiles, a ray through the copies' tree, ten thousand times each. A file of its
-// own: what a process has run decides what V8 has seen, and the read count of `surfaceCopies.test.ts`
-// hands the copies' matrices to every reader through a proxy, which a page never does.
+// own: what a process has run decides what the optimiser has seen, and the read count of
+// `surfaceCopies.test.ts` hands the copies' matrices to every reader through a proxy, which a page
+// never does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { leastHeapGrowth } from '../../../sdk-core/src/runtime/collect.fixture.ts'

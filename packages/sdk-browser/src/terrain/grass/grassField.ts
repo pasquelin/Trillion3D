@@ -36,18 +36,18 @@ export function createField(
   world: FieldWorld,
 ): GrassField {
   const pieces = piecesOf(terrain.data, grass, density),
-    { componentsX, componentsZ } = terrain.data.grid
+    byRank = byRankOf(terrain.data, pieces)
   return {
     terrain,
     grass,
     node,
     world,
     pieces,
-    byRank: byRankOf(terrain.data, pieces),
+    byRank,
     standing: [],
     cursor: 0,
     laps: 0,
-    walked: new Uint32Array(componentsX * componentsZ),
+    walked: new Uint32Array(byRank.length),
     search: 0,
     placed: -1,
     scale: 1,

@@ -83,10 +83,8 @@ const keptAt = (copies: Drawn, at: number) =>
 /**
  * What a write of `model`'s copies gives each (`modelInstanceRows.ts`): its random number
  * (`randomsOf`), its object's fade group (`copyFades.ts`), whether it is drawn at its world's
- * foliage density (`copyDensity.ts`) — always where the object scales with none, never at 0, else
- * where its number is not above it, as the reference's cluster build keeps an instance
- * (`FClusterBuilder::Init`) —, and the centre of the copy's box in a mesh's frame (`centreIn`),
- * found once a mesh of a write.
+ * foliage density (`copyDensity.ts`, `keptAt`; always where the object scales with none), and the
+ * centre of the copy's box in a mesh's frame (`centreIn`), found once a mesh of a write.
  */
 export function copyData(model: ModelInstances) {
   const random = randomsOf(model),

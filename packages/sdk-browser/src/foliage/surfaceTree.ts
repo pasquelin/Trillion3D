@@ -84,8 +84,8 @@ export function surfaceTree(positions: Float32Array, indices: Uint32Array): Surf
 }
 
 /** Scratch: the entry `rayEnters` found, read before its next call; the `t` of the nearest
- *  triangle `rayHit` found so far, the end its walk tests against. Numbers handed on through slots,
- *  never a call's value nor its argument. */
+ *  triangle `rayHit` found so far, the end its walk tests against. Numbers handed on through slots
+ *  (docs/engine/rules-across-files.md, "No garbage in a frame"). */
 const entered = new Float64Array(1)
 export const nearest = new Float64Array(1)
 /** Scratch: the range a triangle is tested within, from 0 to the best `t` (`rayTriangleWithin`). */
@@ -143,7 +143,7 @@ export function rayHit(
     if (left[node] < 0) {
       for (let slot = first[node]; slot < first[node] + size[node]; slot++) {
         span[1] = nearest[0]
-        // Kept when nearer than the best: a NaN parameter never is, as before.
+        // Kept when nearer than the best: a NaN parameter never is.
         if (!rayTriangleWithin(origin, direction, corners, 9 * slot, span)) continue
         if (!(span[1] < nearest[0])) continue
         nearest[0] = span[1]

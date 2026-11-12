@@ -26,7 +26,7 @@ const range = new Float64Array(2)
  * `rayTriangle` of the range `range[0]` (near) to `range[1]` (far): whether the ray meets the
  * triangle there, its parameter then written over `range[1]` — `range` left as it was on a miss.
  * Its bits are `rayTriangle`'s, the one body of both: the form a frame's path calls, no number
- * handed to the call nor back (V8 boxes one a call it does not inline takes or returns).
+ * handed to the call nor back (docs/engine/rules-across-files.md, "No garbage in a frame").
  */
 export function rayTriangleWithin(
   origin: ArrayLike<number>,

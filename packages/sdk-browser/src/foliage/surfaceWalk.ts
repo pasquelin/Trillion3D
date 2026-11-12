@@ -7,6 +7,7 @@ import { ModelInstances } from '../session/world/models/modelInstances.ts'
 import { isHelper } from '../session/world/helperMark.ts'
 import { heldSurface, type HeldSurface } from './modelSurface.ts'
 import { eachCopy, type Meets } from './copyIndex.ts'
+import type { SurfaceQueryOptions } from './surfaceQueries.ts'
 
 /**
  * THE WALK BOTH QUERIES OF THE SURFACES MAKE (`surfaceQueries.ts`, `surfaceOverlap.ts`): the models
@@ -20,12 +21,8 @@ import { eachCopy, type Meets } from './copyIndex.ts'
  *  iterator. */
 export type Models = { forEach(visit: (model: Model) => void): void }
 
-/** What of a query's options picks the models it tests (`SurfaceQueryOptions`). */
-type Picks = {
-  readonly objects?: readonly Object3D[]
-  readonly skip?: readonly Object3D[]
-  readonly helpers?: boolean
-}
+/** What of a query's options picks the models it tests. */
+type Picks = Pick<SurfaceQueryOptions, 'objects' | 'skip' | 'helpers'>
 
 /** Whether `node` or a node above it is one of `list`. */
 function under(node: Object3D, list: readonly Object3D[]) {
