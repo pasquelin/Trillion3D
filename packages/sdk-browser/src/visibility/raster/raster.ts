@@ -126,11 +126,15 @@ function rasterEncoders(
       pass: RasterPass,
       steps: BinningSteps,
     ) => encodeBinning(r, encoder, input, pass, steps),
-    /** The software depth of `pass`'s list, after its hardware slots' — on a device without the
-     *  64-bit word their depth seeded into the plane first (`./depthSeed.ts`), from the image
-     *  `input` —: steps of the run `steps`. Returns the number of compute dispatches encoded. */
-    encodeDepth: (steps: ComputeRun, pass: RasterPass, input: GpuRasterInput) =>
-      encodeMode(r, steps, pass === RASTER_PASS_MAIN ? MAIN_ONLY : POST_ONLY, MODE_DEPTH, input),
+    /** The software depth of `pass`'s list, after its hardware slots' — the main pass's, on a
+     *  device without the 64-bit word, their depth seeded into the plane first (`./depthSeed.ts`),
+     *  from the image `input` —: steps of the run `steps`. Returns the number of compute
+     *  dispatches encoded. */
+    encodeDepth(steps: ComputeRun, pass: RasterPass, input: GpuRasterInput) {
+      const main = pass === RASTER_PASS_MAIN
+      const passes = main ? MAIN_ONLY : POST_ONLY
+      return encodeMode(r, steps, passes, MODE_DEPTH, main ? input : undefined)
+    },
     /** The depth both rasters wrote so far, exported into the pyramid's level zero in a dispatch of
      *  its own: for a build that reads level zero (the primed pyramid's); the image's own build
      *  reads the buffer itself (`GpuHiz.encodeFromWork`). Returns the dispatches encoded. */
@@ -349,17 +353,17 @@ function rasterPipelinesOf(device: GPUDevice, rasters: GraphRasters) {
 /** The indirect dispatch of the software raster of a mode for each of `passes`, in a single compute
  *  pass: two consecutive passes already see each other's writes, so every cluster of both passes
  *  has written its depth before any chooses an identifier — one chosen before a cluster wrote its
- *  depth would name a losing triangle. A depth pass first seeds the plane with the hardware half's
- *  depth of the image `input`, where the raster has a seed. */
+ *  depth would name a losing triangle. Given the image `seeding`, the pass first seeds the plane
+ *  with its hardware depth, where the raster has a seed. */
 function encodeMode(
   r: Raster,
   steps: ComputeRun,
   passes: readonly RasterPass[],
   mode: number,
-  input?: GpuRasterInput,
+  seeding?: GpuRasterInput,
 ) {
   const compute = steps.pass(MODE_PASSES[mode]![passes[0]!]!)
-  const seeded = input && r.seed ? r.seed.encode(compute, input) : 0
+  const seeded = seeding && r.seed ? r.seed.encode(compute, seeding) : 0
   compute.setBindGroup(0, r.group!)
   for (const pass of passes) {
     const pipeline = r.raster[pass]![mode]!.get()

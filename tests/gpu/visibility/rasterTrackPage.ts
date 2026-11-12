@@ -59,7 +59,7 @@ const REWRITES: Record<RasterVariant, readonly Rewrite[]> = {
   unseeded: [
     {
       label: DEPTH_SEED_LABEL,
-      lot: 'work[at]=max(work[at],bitcast<u32>(textureLoad(hwDepth,vec2i(p),0))&0x7fffffffu);',
+      lot: 'work[pixelOffset(p)]=bitcast<u32>(textureLoad(hwDepth,vec2i(p),0))&0x7fffffffu;',
       before: '',
     },
   ],

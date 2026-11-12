@@ -20,33 +20,36 @@ export const DEPTH_SEED_LABEL = 'Trillion3D software depth seed'
 const SEED_ENTRY = 'seedDepth',
   SEED_SIDE = 8
 
-/** Pixel `p`'s key raised to the hardware raster's depth there, its bits' sign cleared: a negative
+/** Pixel `p`'s key: the bits of the hardware raster's depth there, their sign cleared — a negative
  *  zero is the far plane's key, never the greatest. */
 const SEED_PIXEL_WGSL = wgslFn(
   'seedPixel',
   [pixelOffset],
   `fn seedPixel(p:vec2u){
- let at=pixelOffset(p);
- work[at]=max(work[at],bitcast<u32>(textureLoad(hwDepth,vec2i(p),0))&0x7fffffffu);
+ work[pixelOffset(p)]=bitcast<u32>(textureLoad(hwDepth,vec2i(p),0))&0x7fffffffu;
 }`,
 )
 
 /**
- * THE HARDWARE RASTER'S DEPTH SEEDS THE SOFTWARE RASTER'S, on a device without the 64-bit word,
- * after each hardware half and before the software depth of its pass: each pixel's key becomes the
- * greater of the key the plane holds and the bits of the depth the hardware raster stored there
- * (`hwDepth`), by a plain store — nothing else writes the plane in that dispatch. A software
- * fragment of a cutout row behind a hardware surface then leaves at its depth phase's test
- * (`visPasses`) before its mask, as it did behind a software one.
+ * THE HARDWARE RASTER'S DEPTH SEEDS THE SOFTWARE RASTER'S, on a device without the 64-bit word:
+ * once the main pass's hardware half is drawn, before any software key is written — the plane just
+ * cleared to the far plane's —, each pixel's key becomes the bits of the depth the hardware raster
+ * stored there (`hwDepth`), by a plain store: the greater of the two, nothing else writing the
+ * plane in that dispatch. A software fragment of a cutout row behind a hardware surface then leaves
+ * at its depth phase's test (`visPasses`) before its mask, as it did behind a software one.
  *
- * The image's words are the same. Where the software raster is the nearer or ties, the plane holds
- * the key it held. Where the hardware raster is the nearer, the plane holds the hardware's bits,
- * which no software key reaches, so no software identifier is written there and the export, finding
- * both depths equal, takes the greater identifier, the hardware's — what it took when the hardware
- * was the nearer (`exportWgsl.ts`). The export compares a software key with the depth the hardware
- * raster stored, the very value seeded: a fragment of coplanar layer 0, whose key the rasterizer's
- * depth stands for within one unit (`../shader/visWgsl.ts`), ties, wins or loses as before. The
- * pyramid reads the nearer of the two, which the seed does not move.
+ * The image's words are the same: the seed is a depth `s` the hardware raster's final one `h`
+ * never falls below (the post pass's half only draws nearer). Where the software keys' greatest
+ * `k` is not below `h`, the plane ends at `k` as before. Where `h` is the nearer, the plane ends at
+ * the greater of `k` and `s`, no greater than `h`: no software key equals it unless the plane holds
+ * `k` itself, a key whose identifier the export drops for the nearer hardware raster's as before; at
+ * `h` itself — the seed's bits, no software key reaching them —, no software identifier is written
+ * and the export, finding both depths equal, takes the greater identifier, the hardware's
+ * (`exportWgsl.ts`). The export compares a software key with the depth the hardware raster stored,
+ * the very value seeded: a fragment of coplanar layer 0, whose key the rasterizer's depth stands for
+ * within one unit (`../shader/visWgsl.ts`), ties, wins or loses as before. The pyramid reads the
+ * nearer of the two, which the seed does not move. The post pass's half is not seeded: its clusters
+ * are the few the main pass's pyramid showed anew, not worth a second walk of the image.
  */
 export const depthSeedSource = () =>
   wgslProgram(
