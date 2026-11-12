@@ -244,6 +244,9 @@ export interface BlendModePipelines extends RankedPipelines {
   /** The ids of the graph programs its modules hold the functions of (`programOf`, `blendGraphs`): a
    *  surface whose graph is none of them is drawn by a program built again (`grantGraphs`). */
   readonly graphs?: readonly number[]
+  /** The clocks the outputs of those graphs the translucent object shadow's depth stage reads move with (`objectShadowClocks`), worked
+   *  out as they are built: an image reads this word, never the programs. */
+  readonly shadowClocks?: number
   /** What its modules' vertex stage reads (`VertexReads`): the clouds' shade and, for the surfaces whose
    *  material has `cloudFog`, the cloud image, and the fog per vertex (`fogVertexOf`): a surface of
    *  that kind drawn by a program that does not read it is drawn by one built again (`grantGraphs`). */
