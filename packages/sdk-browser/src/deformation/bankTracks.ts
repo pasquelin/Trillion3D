@@ -28,7 +28,7 @@ import {
   type AnimationBanks,
   type BankTrack,
 } from '../../../sdk-core/src/scene/core/animationBanks.ts'
-import type { EngineCamera } from '../camera/engineCamera.ts'
+import { hasBit } from '../../../math/src/scalar/bits.ts'
 import type { ClusterRoot, DeformationOutput, PageRec } from '../geometry/selection/types.ts'
 import { IDENTITY_WORLD } from '../session/host/matrixElements.ts'
 import { animates, boundsReach } from './bankScreen.ts'
@@ -186,31 +186,42 @@ function keepPoses(t: TrackTable) {
     tracks[i].posed = tracks[i].banks.clock.time[tracks[i].item]
 }
 
-/** Whether `root` playing `track` animates for one of the views `cams` (`animates`): the finest any
- *  of them asks. It is the one state every view draws the root in and every shadow holds of it: the
- *  root's rows read one record, the camera's rasters and the shadows' alike, in every image. The
- *  reference also poses a skinned mesh once a frame, at the finest level its views ask. */
+/** A view a banked root's state is decided for (`play`): its eye, the square of its projection's
+ *  screen multiple (`animates`), and the bits of the roots it does not draw (`castersFilter`), none
+ *  where it draws them all. A view votes for the roots it draws, and only for those. */
+export type BankVoter = {
+  eye: ArrayLike<number>
+  multiple2: number
+  hidden: Uint32Array | undefined
+}
+
+/** Whether root `rank`, `root`, playing `track` animates for one of the `voters` that draw it
+ *  (`animates`): the finest any of them asks. It is the one state every view draws the root in and
+ *  every shadow holds of it: the root's rows read one record, the camera's rasters and the shadows'
+ *  alike, in every image. The reference also poses a skinned mesh once a frame, at the finest level
+ *  its views ask. */
 function animatesForAny(
   root: ClusterRoot<PageRec>,
+  rank: number,
   track: BankTrack,
-  cams: readonly EngineCamera[],
+  voters: readonly BankVoter[],
   minScreenSize: number,
 ) {
-  for (let k = 0; k < cams.length; k++) {
-    const p = cams[k].projection,
-      multiple = Math.max(p[0], p[5])
-    if (animates(root, track, multiple * multiple, cams[k].eye, minScreenSize)) return true
+  for (let k = 0; k < voters.length; k++) {
+    const { eye, multiple2, hidden } = voters[k]
+    if (hidden && hasBit(hidden, rank)) continue
+    if (animates(root, track, multiple2, eye, minScreenSize)) return true
   }
   return false
 }
 
-/** What one banked root reads this frame, decided for the views `cams` (`createBankTracks`.`play`). */
+/** What one banked root reads this frame, decided for the views `voters` (`createBankTracks`.`play`). */
 function playRoot(
   banked: BankedRoot,
   t: TrackTable,
   frame: DeformationFrame,
   shared: SharedOutputs,
-  cams: readonly EngineCamera[],
+  voters: readonly BankVoter[],
   minScreenSize: number,
 ) {
   const { root } = banked,
@@ -221,7 +232,7 @@ function playRoot(
   if (track && at >= 0) {
     outputs = shared.get(root.pages)?.get(track)
     reads = REST
-    if (outputs && animatesForAny(root, track, cams, minScreenSize)) reads = at
+    if (outputs && animatesForAny(root, banked.rank, track, voters, minScreenSize)) reads = at
   }
   if (reads >= 0) {
     t.table[reads * BANK_TRACK.words + BANK_TRACK.used] = 1
@@ -329,18 +340,18 @@ export function createBankTracks(frame: DeformationFrame) {
       return all
     },
     write: (timeScale: number, blend: boolean) => writeTrackTable(t, timeScale, blend),
-    /** What each banked root reads this frame, decided for the views `cams` under the run-time
+    /** What each banked root reads this frame, decided for the views `voters` under the run-time
      *  setting `minScreenSize` (`playRoots`). */
-    play: (cams: readonly EngineCamera[], minScreenSize: number) =>
-      playRoots(t, roots, frame, shared, cams, minScreenSize),
+    play: (voters: readonly BankVoter[], minScreenSize: number) =>
+      playRoots(t, roots, frame, shared, voters, minScreenSize),
   }
 }
 
 /**
- * What each banked root of `roots` reads this frame, decided for the views `cams` under the
- * run-time setting `minScreenSize` (the header's rule): the track while it animates for one of them
- * (`animatesForAny`), so that its state depends on no view drawn last and changes only where a view
- * crosses its screen size; its `reads`, its `reach` and whether that moved; a root
+ * What each banked root of `roots` reads this frame, decided for the views `voters` under the
+ * run-time setting `minScreenSize` (the header's rule): the track while it animates for one of
+ * those that draw it (`animatesForAny`), so that its state depends on no view drawn last and changes
+ * only where a view crosses its screen size; its `reads`, its `reach` and whether that moved; a root
  * whose `reads` changed (`flipped`) reads its results anew (`ClusterRoot.deformationOutputs`), its
  * rows to be pointed at them (`rowWord`). Whether what a root draws moved (`BankedRoot.moved`, the
  * change its shadows are told of, `followReach`) and whether any did (`TrackTable.moved`) are
@@ -355,12 +366,12 @@ function playRoots(
   roots: readonly BankedRoot[],
   frame: DeformationFrame,
   shared: SharedOutputs,
-  cams: readonly EngineCamera[],
+  voters: readonly BankVoter[],
   minScreenSize: number,
 ) {
   let moved = false
   for (let k = 0; k < roots.length; k++) {
-    playRoot(roots[k], t, frame, shared, cams, minScreenSize)
+    playRoot(roots[k], t, frame, shared, voters, minScreenSize)
     moved ||= roots[k].moved
   }
   keepPoses(t)
