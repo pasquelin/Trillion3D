@@ -52,9 +52,9 @@ export function fixedEngine(
 /** One image drawn as a page draws it, in an animation frame of the page — the device's answers
  *  land between two, and no compile is awaited —: its centre, the see-through meshes it drew, the
  *  images held empty so far and by the answer each waited for, and the compiles asked since the
- *  first image, the last by its label. A held image's capture is the last one read back, or, where
- *  its targets were made again, theirs, which no image drew yet — the canvas keeps showing the last
- *  one presented. */
+ *  first image, the last by its label. A held image's capture is the last one read back; so is that
+ *  of targets made again which no frame composed into yet, the one the canvas keeps showing
+ *  (`shownImage`). */
 export async function frame(backend: Engine, camera = cameraFace()) {
   await animationFrame()
   backend.render(camera)

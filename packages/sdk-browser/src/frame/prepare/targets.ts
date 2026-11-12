@@ -88,7 +88,7 @@ export function releaseTargets(rt: WebgpuPagesRuntime, keepHistory = false) {
   releaseSet(gpu, vis)
   // The targets go, and with them the buffers the sorted layers were collected in, given back whole only here.
   if (gpu.device) disposeOit(gpu.device, gpu)
-  forgetCapturedImage(capture)
+  forgetCapturedImage(capture, rt.run.imageRevision)
   if (!keepHistory) gpu.temporal?.release()
 }
 
@@ -316,8 +316,7 @@ function makeTranslucencyTargets(rt: WebgpuPagesRuntime, device: GPUDevice, size
   // Compiled before the frame that makes them for layers that joined (`prepareGrantedTranslucency`):
   // asked here, they hold no image.
   const { active, reduced } = gpu.translucency
-  for (const program of translucencyPrograms(device, active, !!reduced, late))
-    program.ask()
+  for (const program of translucencyPrograms(device, active, !!reduced, late)) program.ask()
 }
 
 /**
