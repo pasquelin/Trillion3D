@@ -56,9 +56,13 @@ test('the kept requests name the streaming pages the table rebuilt from the whol
   const world = requestWorld(),
     { kept, rebuilt, take } = bothTables(world)
   let before: number[] = [],
-    moved = 0
+    moved = 0,
+    prefetched = 0
   for (const [f, frame] of requestFrames(world, 300).entries()) {
     take(frame)
+    // Every page a prefetch asks for is counted, since the requests were made (`prefetched`).
+    prefetched += frame.prefetch?.pages.length ?? 0
+    assert.equal(kept.counters.prefetched, prefetched, `frame ${f}: prefetched`)
     const requested = requestedOf(kept)
     assert.deepEqual(
       requested,
