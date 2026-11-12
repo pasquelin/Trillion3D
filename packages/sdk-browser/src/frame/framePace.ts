@@ -8,6 +8,7 @@ import {
   measure,
   push,
   raise,
+  SAMPLE_MS,
   shift,
   sinceRise,
   slide,
@@ -112,6 +113,9 @@ export function createFramePace() {
      *  carried by it to the last frame begun before the next cost is known (`carry`). */
     reading: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
     trend: { slope: 0, falls: false, every: 0 } as Trend,
+    /** When the costs last read a rise or a fall, ms: a turn that only saves a refresh of latency
+     *  waits for them to read neither for the sample time (`turned`). */
+    stirred: -Infinity,
     coming: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
     /** The reading moved by its noise, either way (`turned`), then the costs to come raised by it
      *  (`within`). */
@@ -153,6 +157,7 @@ export function resetPace(p: FramePace) {
   p.late = false
   p.trend.slope = p.trend.every = 0
   p.trend.falls = false
+  p.stirred = -Infinity
   clearRing(p.frames)
   clearRing(p.costs)
 }
@@ -207,19 +212,20 @@ export function paceFrame(
   slide(p.frames, now)
   const own = p.slotted && Math.abs(gap - p.interval * period) < 0.5 * period
   p.ahead = own ? p.ahead + p.spacing - p.interval : 0
-  repace(p, period, gap)
+  repace(p, now, period, gap)
   p.interval = nextInterval(p)
 }
 
 /** The pace judged on a window that spans the sample time and holds a cost (`createFramePace`), at a
- *  frame begun `gap` ms after the last. */
-function repace(p: FramePace, period: number, gap: number) {
+ *  frame begun at `now`, `gap` ms after the last. */
+function repace(p: FramePace, now: number, period: number, gap: number) {
   const { frames, costs, reading, fit } = p
   if (!costs.count || !spansSample(frames)) return
   const late = frames.sums[WORK],
     most = Math.max(p.spacing, slowest(period)),
     held = p.slotted && p.alone
   trendOf(costs, p.trend)
+  if (p.trend.slope > 0 || p.trend.falls) p.stirred = now
   if (late > LATE_SHARE * frames.count) {
     if (most === p.spacing) return
     measure(costs, firstSince(costs, firstLate(frames)), reading)
@@ -241,7 +247,7 @@ function repace(p: FramePace, period: number, gap: number) {
     measure(costs, 0, reading)
   const noise = SURE * errorOf(costs),
     coming = comingOf(p, period),
-    to = turned(p, noise, period, held, most, late),
+    to = turned(p, noise, period, held, most, late, now - p.stirred >= SAMPLE_MS),
     by = delayOf(p) - to,
     waits = by > 0 && p.spacing < 2 && gap < (by + 0.5) * period
   within(p, waits ? delayOf(p) : to, coming, noise, period, held, most, late)
@@ -275,7 +281,12 @@ function comingOf(p: FramePace, period: number) {
  * - Under an earlier delay's edge, with no frame of the window late and no rise read — a delay
  *   turned down on a rise would turn back as it goes on: the reading raised by its noise as the
  *   schedule at a delay is sized on it (`raise`: its high as filed), the margin kept, at the delay
- *   the law takes for it (`choose`) where it is earlier — and past no upper edge of its own.
+ *   the law takes for it (`choose`) where it is earlier — and past no upper edge of its own. Where
+ *   it shows fewer images than the schedule in force, a refresh of latency its only gain, once the
+ *   costs read neither a rise nor a fall for the sample time (`still`): a cost that drifts through
+ *   such an edge and back would turn twice for no image — 25 ms behind 2 ms of script at 60 Hz
+ *   drifting ±20 % turned from 1.322 at delay 3 to 1.333 at delay 2 at its trough, and back as it
+ *   rose.
  */
 function turned(
   p: FramePace,
@@ -284,6 +295,7 @@ function turned(
   held: boolean,
   most: number,
   late: number,
+  still: boolean,
 ) {
   const { reading, moved, fit, slotted } = p,
     delay = delayOf(p)
@@ -291,7 +303,7 @@ function turned(
   if (late > 0 || p.trend.slope > 0) return delay
   raise(reading, noise, false, moved)
   const to = delayOf(choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit))
-  if (!(to < delay)) return delay
+  if (!(to < delay) || (!still && !better(fit, p))) return delay
   return upward(p, to, noise, period, held, most) ? delay : to
 }
 

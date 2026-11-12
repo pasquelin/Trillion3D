@@ -3,7 +3,7 @@
 
 /** The span of drawn frames the pace is judged over, ms: `FRAME_DURATION_SAMPLE_SECONDS` of the
  *  frame pacer the reference ships for its mobile RHIs. */
-const SAMPLE_MS = 2000
+export const SAMPLE_MS = 2000
 /** The entries a window holds: two seconds of frames up to 500 Hz, the fastest display sought
  *  (`refreshClock.ts`); past it the oldest go first. */
 export const CAPACITY = 1024
