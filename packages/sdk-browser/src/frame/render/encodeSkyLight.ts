@@ -1,5 +1,8 @@
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { skyLightCubeWidth } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
+import {
+  skyLightCubeWidth,
+  skyLightSource,
+} from '../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { cloudSeparatesAir } from '../../../../sdk-core/src/modules/sky/clouds.ts'
 import { cloudsInView } from '../../modules/sky/clouds/cloudModes.ts'
 import { airlessAirOf } from '../../lighting/atmosphere/airless.ts'
@@ -172,8 +175,10 @@ export function encodeSkyCapture(
       const owed = capture.owed
       capture.encode(encoder, input)
       // The cube shows the sky meshes that moved: what the light reaches forgets what it held of the last
-      // one. The drawn view's alone: a face drawn for it would move the meshes again.
-      if (owed && !capture.owed) {
+      // one. The drawn view's alone: a face drawn for it would move the meshes again. A real-time cube's
+      // alone: a cubemap's, a picture's or a captured scene's tells its own as it lands (`landed`), and an
+      // image drawn once more for a program landing shows none.
+      if (owed && !capture.owed && skyLightSource(input.part) === 'realTime') {
         rt.run.gate.breakView(CAUSE.skyCaptureShown)
         rt.bounce.skyEpoch++
       }
