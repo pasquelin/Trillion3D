@@ -5,8 +5,9 @@
 import { alignUp } from '../../../../math/src/scalar/integers.ts'
 import { createSpanAllocator } from '../../../../math/src/sequence/spanAllocator.ts'
 
-/** A range of an arena's room: its first unit and its units. */
-export type Range = { start: number; size: number }
+/** A range of an arena's room: its first unit, its units, and whether it lay past every unit a
+ *  range held before it was taken — no pool wrote it, its buffer's zeros as made. */
+export type Range = { start: number; size: number; fresh: boolean }
 
 /**
  * A room of units handed out in ranges: `take(size)` the first free range that holds `size` — one
@@ -20,14 +21,14 @@ export function createArenaSpace(align = 1) {
   const spans = createSpanAllocator()
   // One past the last unit a range ever held: the room past it was never handed out.
   let reach = 0
-  const space = {
+  return {
     /** A range of `size` units: the first free one that holds it, else from the end. */
     take(size: number): Range {
       const units = alignUp(Math.max(size, 1), align),
-        start = spans.allocate(units)
-      space.fresh = start >= reach
+        start = spans.allocate(units),
+        fresh = start >= reach
       reach = Math.max(reach, start + units)
-      return { start, size: units }
+      return { start, size: units, fresh }
     },
     /** Gives `range` back: joined with the free ones it touches, the end drawn back to the last
      *  range in use. */
@@ -35,9 +36,5 @@ export function createArenaSpace(align = 1) {
       spans.release(range.start, range.size)
       spans.consolidate()
     },
-    /** Whether the last range taken lies past every unit a range held before it: no pool wrote
-     *  it, its buffer's zeros as made. */
-    fresh: false,
   }
-  return space
 }
