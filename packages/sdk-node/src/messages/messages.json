@@ -75,9 +75,9 @@
       "id": "T3D-E009",
       "code": "UNSUPPORTED_FORMAT",
       "level": "error",
-      "message": "The source folder's `manifest.json` has a format version this compiler does not read.",
-      "cause": "Source `manifest.json` not ready, wrong format version, or files changed since it was written",
-      "action": "Write the source folder again with this version of Trillion3D."
+      "message": "A manifest has a format version this compiler does not read: the source folder's `manifest.json`, or a binary manifest another compiler left in the cache folder.",
+      "cause": "Source `manifest.json` written by another version of Trillion3D, or a cache folder's binary manifest written by another compiler and met when the cache is pruned",
+      "action": "Write the source folder again with this version of Trillion3D, or compile into an empty cache folder."
     },
     {
       "id": "T3D-E010",
@@ -244,7 +244,7 @@
       "code": "UNSUPPORTED_VERSION",
       "level": "error",
       "message": "The glTF document is of a version the reader does not take.",
-      "cause": "An `asset.minVersion` above 2.0, or an `asset.version` below 2.0 with no `minVersion`.",
+      "cause": "An `asset.minVersion` above 2.0, an `asset.version` below 2.0 with no `minVersion`, or a GLB container whose header version is not 2.",
       "action": "Export the model again as glTF 2.0."
     },
     {
