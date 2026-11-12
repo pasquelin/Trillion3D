@@ -22,6 +22,10 @@ export type {
   TerminalProgressOptions,
 } from '../sdk-core/src/contracts/compilerJob.ts'
 export { CANCEL_GRACE_MS } from '../sdk-core/src/runtime/compilerRun.ts'
+export type {
+  CollectionValue,
+  ParameterCollection,
+} from '../sdk-core/src/world/material/graph/collections.ts'
 export { COMPILER_LINE_LIMIT } from '../sdk-core/src/runtime/compilerLines.ts'
 export { createBatchProgress, createTerminalProgress } from '../sdk-node/src/cli/progress.mts'
 export { createCompilationJob, listNodes, prepare, prepareMany } from '../sdk-node/src/index.mts'
@@ -36,8 +40,28 @@ export type {
   ObjectSettingsWire,
   SkinnedInstanceWire,
 } from '../sdk-core/src/contracts/objectAbi.ts'
+export type {
+  FrozenNodeWire,
+  GraphBakeWire,
+  GraphMaterial,
+  GraphTextureFile,
+  GraphTextureWire,
+  GraphVariantWire,
+  GraphWrap,
+} from '../sdk-core/src/contracts/graphBakeAbi.ts'
+export type {
+  FunctionData,
+  FunctionInputOptions,
+  FunctionInputType,
+  FunctionOutput,
+  MaterialFunction,
+} from '../sdk-core/src/world/material/graph/functions.ts'
 export { getSdkProvenance } from '../sdk-node/src/compiler/provenance.mts'
-export type { GraphMaterial, GraphTextureFile } from '../sdk-core/src/contracts/graphBakeAbi.ts'
+export type {
+  GraphData,
+  GraphNode,
+  ParameterValue,
+} from '../sdk-core/src/world/material/graph/graph.ts'
 export type {
   HlodApproximation,
   HlodSimplifySettings,
@@ -76,6 +100,7 @@ export type {
   LightmapBakeVolume,
   LightmapBakeWire,
 } from '../sdk-core/src/contracts/lightmapBakeAbi.ts'
+export type { MaterialGraph } from '../sdk-core/src/world/material/graph/api.ts'
 export {
   resolveMaterials,
   resolveResponsive,
@@ -97,7 +122,20 @@ export type {
   MeshBuildSettings,
 } from '../sdk-core/src/contracts/meshBuildOptions.ts'
 export type { MeshDistanceFieldSettingsWire } from '../sdk-core/src/contracts/distanceFieldAbi.ts'
+export type {
+  MipMode,
+  NoiseOptions,
+  PannerOptions,
+  RotatorOptions,
+  TextureSampleOptions,
+  VectorNoiseOptions,
+} from '../sdk-core/src/world/material/graph/inputs.ts'
 export type { NameMatch, NamePattern } from '../sdk-core/src/contracts/nameMatch.ts'
+export type {
+  NodeKind,
+  NodeProp,
+  VectorNoiseFunction,
+} from '../sdk-core/src/world/material/graph/nodeSpecs.ts'
 export { resolveObjectSettings } from '../sdk-core/src/contracts/objectOptions.ts'
 export type {
   ObjectRule,
@@ -121,6 +159,7 @@ export type {
   PartitionHlodGrid,
   PartitionHlodLayerGrid,
 } from '../sdk-core/src/contracts/partitionGridOptions.ts'
+export type { PartitionScheme } from '../sdk-core/src/contracts/partitionAbi.ts'
 export { resolvePartitionScheme } from '../sdk-core/src/contracts/partitionOptions.ts'
 export type { PartitionSchemeOption } from '../sdk-core/src/contracts/partitionOptions.ts'
 export type { RagdollOption, RagdollWire } from '../sdk-core/src/contracts/ragdollAbi.ts'
