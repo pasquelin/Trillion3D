@@ -93,7 +93,7 @@ test('WebGPU: another capacity keeps the newest live particles at the slots thei
   assert.deepEqual(
     gpu.copies.slice(copied).map(({ size }) => size / PARTICLE_BYTES),
     [5, 2, 3],
-    'five slots carried out in one run, in in two: no ring wraps inside a run',
+    'five slots carried out in one run, back in two: no ring wraps inside a run',
   )
   assert.deepEqual(
     gpu.clears.slice(cleared).map(({ offset, size }) => [offset, size]),
