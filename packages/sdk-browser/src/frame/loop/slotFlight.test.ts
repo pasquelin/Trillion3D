@@ -8,11 +8,14 @@ import { awayCamera } from '../backend/drawnQuad.fixture.ts'
 import { slottedQuad } from './slot.fixture.ts'
 
 /** The quad with its image of refresh 0 sent and still on the device past its slot (a spike): the
- *  device's answer for it not come. */
+ *  device's answer for it not come. The kit's device answers at once: its answer is let land first,
+ *  then the image is held on the device — set before it, the count was lowered by that answer as
+ *  the test awaited the quad, and no tick ever saw the image running. */
 async function spiked() {
   const quad = await slottedQuad(4)
   quad.tick(0, false)
   renderWebgpuPages(quad.rt, awayCamera())
+  await new Promise((done) => setImmediate(done))
   quad.rt.run.gpuFramesInFlight = 1
   for (let k = 1; k <= 4; k++) quad.tick(k, true)
   return quad
