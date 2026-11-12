@@ -16,17 +16,23 @@ import { createCloudTracePass } from './trace.ts'
 import { createCloudEmptySpacePass } from './emptySpace.ts'
 import { cloudTraceKeyText, type CloudTraceKey } from './traceExtraLayout.ts'
 import type { CloudFramePlan } from './reconstruct.ts'
+import { askedPipelines } from '../skyLight/askedPipelines.ts'
 
 /**
  * THE VIEW'S CLOUD PROGRAMS, made once for a device and a shape of the air and kept: the scene's
  * depth range passes, the tracing (one pipeline for each key of its options) with the pass that
  * builds its empty-space table, the haze pass, the
  * reconstruction (which lays the fog on the image for the translucent surfaces where the setup asks)
- * and the composition. Each is asked when first wanted,
- * off the frame, and a frame that finds it not compiled draws no cloud and is held on it. The
- * description of each is its module's (`depthRange.ts`, `trace.ts`, `traceHaze.ts`,
- * `reconstruct.ts`, `compose.ts`); nothing is decided here.
+ * and the composition. Each is made when first wanted, off the frame: asked before the session's
+ * first image, the first image waiting for it, started after it, no frame held
+ * (`askedPipelines`' `swaps`, `compiling`): an image that finds one not compiled draws its clouds
+ * with the programs the view last drew them with, or none, and the view is drawn on until it lands
+ * (`cloudDrawnWith`). The description of each is its module's (`depthRange.ts`, `trace.ts`,
+ * `traceHaze.ts`, `reconstruct.ts`, `compose.ts`); nothing is decided here.
  */
+
+/** How a program is compiled: asked before the first image, started after it (`askedPipelines`). */
+type Compiled = ReturnType<typeof askedPipelines>['compiled']
 
 /** A fullscreen pass: its layout and its pipeline. */
 interface DrawnPass {
@@ -65,24 +71,31 @@ const NOMINAL_PLAN = (setup: CloudSetup, history: boolean) =>
     history: history ? { texture: SIZE, view: SIZE } : null,
   }) as unknown as CloudFramePlan
 
-function drawnPass(device: GPUDevice, label: string, d: DrawnDescription): ReconstructPass {
+function drawnPass(
+  device: GPUDevice,
+  compiled: Compiled,
+  label: string,
+  d: DrawnDescription,
+): ReconstructPass {
   const layout = device.createBindGroupLayout({ label, entries: d.entries })
   const air = d.air && device.createBindGroupLayout({ entries: d.air })
   const module = device.createShaderModule({ label, code: d.code })
   return {
     air,
     layout,
-    pipeline: preparedPipeline(
-      device,
-      fullscreenDescriptor(
+    pipeline: compiled(
+      preparedPipeline(
         device,
-        module,
-        air ? [air, layout] : layout,
-        d.fragmentEntry,
-        d.targets,
-        label,
+        fullscreenDescriptor(
+          device,
+          module,
+          air ? [air, layout] : layout,
+          d.fragmentEntry,
+          d.targets,
+          label,
+        ),
       ),
-    ).ask(),
+    ),
   }
 }
 
@@ -93,9 +106,9 @@ const composeKey = (s: CloudSetup, kind: ComposeKind) =>
   `${s.direct}|${s.upsampling}|${s.minMaxDepth}|${kind}`
 
 /** The pass of the scene's depth range that writes `pass`'s texture. */
-function depthRangePass(device: GPUDevice, pass: DepthRangePass) {
+function depthRangePass(device: GPUDevice, compiled: Compiled, pass: DepthRangePass) {
   const d = describeDepthRange(pass, SIZE, SIZE)
-  return drawnPass(device, `Trillion3D cloud depth ${pass}`, {
+  return drawnPass(device, compiled, `Trillion3D cloud depth ${pass}`, {
     code: d.code,
     fragmentEntry: d.fragmentEntry,
     entries: d.entries,
@@ -107,13 +120,14 @@ function depthRangePass(device: GPUDevice, pass: DepthRangePass) {
  *  for a setup that does not reconstruct. */
 function reconstructPass(
   device: GPUDevice,
+  compiled: Compiled,
   setup: CloudSetup,
   history: boolean,
   localFog: boolean,
 ) {
   const d = describeReconstruct(NOMINAL_PLAN(setup, history), localFog)
   if (!d) return undefined
-  return drawnPass(device, 'Trillion3D cloud reconstruction', {
+  return drawnPass(device, compiled, 'Trillion3D cloud reconstruction', {
     code: d.code,
     fragmentEntry: d.fragmentEntry,
     entries: d.entries,
@@ -126,6 +140,7 @@ function reconstructPass(
  *  images'. */
 function composePass(
   device: GPUDevice,
+  compiled: Compiled,
   setup: CloudSetup,
   localFog: boolean,
   kind: ComposeKind,
@@ -137,10 +152,12 @@ function composePass(
   return {
     air,
     layout,
-    pipeline: preparedPipeline(
-      device,
-      fullscreenDescriptor(device, module, [air, layout], d.fragmentEntry, [d.target]),
-    ).ask(),
+    pipeline: compiled(
+      preparedPipeline(
+        device,
+        fullscreenDescriptor(device, module, [air, layout], d.fragmentEntry, [d.target]),
+      ),
+    ),
   }
 }
 
@@ -155,32 +172,37 @@ function createCloudViewPrograms(
   const reconstructions = new Map<string, ReconstructPass | undefined>()
   const compositions = new Map<string, ComposePass>()
   let haze: ReturnType<typeof createCloudHazePass> | undefined
+  const { compiled, compiling } = askedPipelines(device, failed, true)
   return {
     shape,
+    /** Whether a program made after the session's first image still compiles: the view that waits
+     *  for it is drawn on (`cloudDrawnWith`). */
+    compiling,
     /** The linear, clamped sampler the reconstruction and the composition read the images through. */
     sampler: postSamplers(device).clamped,
-    depthRange: (pass: DepthRangePass) => entryOf(ranges, pass, () => depthRangePass(device, pass)),
+    depthRange: (pass: DepthRangePass) =>
+      entryOf(ranges, pass, () => depthRangePass(device, compiled, pass)),
     /** The tracing of the options `key`. */
     trace: (key: CloudTraceKey) =>
       entryOf(traces, cloudTraceKeyText(key), () =>
-        createCloudTracePass(device, failed, key, shape),
+        createCloudTracePass(device, compiled, key, shape),
       ),
     /** The pass that builds the empty-space table, with the corners option `corners`. */
     emptySpace: (corners: boolean) =>
       entryOf(emptySpaces, String(corners), () =>
-        createCloudEmptySpacePass(device, failed, corners, shape),
+        createCloudEmptySpacePass(device, compiled, corners, shape),
       ),
     /** The haze pass. */
     get haze() {
-      return (haze ??= createCloudHazePass(device, failed, shape))
+      return (haze ??= createCloudHazePass(device, compiled, shape))
     },
     reconstruct: (setup: CloudSetup, history: boolean) =>
       entryOf(reconstructions, reconstructKey(setup, history), () =>
-        reconstructPass(device, setup, history, shape.localFog),
+        reconstructPass(device, compiled, setup, history, shape.localFog),
       ),
     compose: (setup: CloudSetup, kind: ComposeKind = 'over') =>
       entryOf(compositions, composeKey(setup, kind), () =>
-        composePass(device, setup, shape.localFog, kind),
+        composePass(device, compiled, setup, shape.localFog, kind),
       ),
   }
 }

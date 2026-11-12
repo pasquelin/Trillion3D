@@ -205,7 +205,8 @@ function encodeCompose(
 }
 
 /** The image `shown` laid over the scene copy behind the water, `target` of `width` by `height` texels, `depth` its linear depth, `factor` times fewer pixels a side
- *  than the image (`VolumetricComposeOverScene` under the water): the clouds the water refracts. Nothing while its program compiles. */
+ *  than the image (`VolumetricComposeOverScene` under the water): the clouds the water refracts. Nothing while its program compiles,
+ *  which the draw never asks: no frame waits for it (`cloudProgramsReady`). */
 function encodeComposeBehindWater(
   f: CloudViewFrame,
   shown: CloudImages,
@@ -220,7 +221,7 @@ function encodeComposeBehindWater(
   drawFullscreenTriangle(
     f.encoder,
     cloudPass('Trillion3D cloud composition behind water', [target], true),
-    pass.pipeline.get(),
+    pass.pipeline.ready ? pass.pipeline.get() : undefined,
     [
       composeAirGroup(f, pass.air, 'compose air behind water'),
       imagesGroup(f, pass.layout, block, shown, noWater(f.device), 'compose behind water', depth),
@@ -230,10 +231,11 @@ function encodeComposeBehindWater(
   )
 }
 
-/** Whether every program an image of `setup` needs is compiled, asked of the device where it is not;
- *  `hazed` says that the haze is laid by a pass of its own, and `corners` that the empty-space table
- *  (the key's) reads the corners of its cells. With `water` (the image is shaded over by single-layer water), the composition behind the
- *  water is asked ahead too, without being waited for: an image never waits on it, it is only compiled by the time a camera needs it. */
+/** Whether every program an image of `setup` needs is compiled, each made where it is not — asked
+ *  before the session's first image, started after it (`cloudViewProgramsOf`) —; `hazed` says that
+ *  the haze is laid by a pass of its own, and `corners` that the empty-space table (the key's) reads
+ *  the corners of its cells. With `water` (the image is shaded over by single-layer water), the composition behind the
+ *  water is made ahead too, without being waited for: an image never waits on it, it is only compiled by the time a camera needs it. */
 export function cloudProgramsReady(
   programs: CloudViewFrame['programs'],
   setup: CloudViewFrame['setup'],
@@ -242,17 +244,17 @@ export function cloudProgramsReady(
   corners: boolean,
   water = false,
 ) {
-  const ask = (pass: { pipeline: { ask(): { ready: boolean } } }) => pass.pipeline.ask().ready
-  const ready = [ask(programs.trace(key)), ask(programs.compose(setup, composeKindOf(setup, key)))]
-  if (key.holdout) ready.push(ask(programs.compose(setup, 'holdout')))
-  if (key.emptySpace) ready.push(ask(programs.emptySpace(corners)))
+  const made = (pass: { pipeline: { readonly ready: boolean } }) => pass.pipeline.ready
+  const ready = [made(programs.trace(key)), made(programs.compose(setup, composeKindOf(setup, key)))]
+  if (key.holdout) ready.push(made(programs.compose(setup, 'holdout')))
+  if (key.emptySpace) ready.push(made(programs.emptySpace(corners)))
   if (setup.depth === 'range')
-    ready.push(ask(programs.depthRange('depth')), ask(programs.depthRange('range')))
-  if (setup.depth === 'checkerboard') ready.push(ask(programs.depthRange('checkerboard')))
-  if (hazed) ready.push(ask(programs.haze))
-  if (water) ask(programs.compose(setup, 'behindWater'))
+    ready.push(made(programs.depthRange('depth')), made(programs.depthRange('range')))
+  if (setup.depth === 'checkerboard') ready.push(made(programs.depthRange('checkerboard')))
+  if (hazed) ready.push(made(programs.haze))
+  if (water) programs.compose(setup, 'behindWater')
   if (setup.mode.reconstructs)
-    ready.push(ask(programs.reconstruct(setup, false)!), ask(programs.reconstruct(setup, true)!))
+    ready.push(made(programs.reconstruct(setup, false)!), made(programs.reconstruct(setup, true)!))
   return ready.every(Boolean)
 }
 

@@ -3,7 +3,8 @@ import {
   computeStorageTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { askedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { stageOver } from '../../../gpu/core/computeStages.ts'
+import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { airLayoutEntries } from '../../../lighting/atmosphere/programs.ts'
 import { DEFAULT_AIR_SHAPE, type AirShape } from '../../../lighting/atmosphere/shape.ts'
 import {
@@ -39,12 +40,13 @@ export const CLOUD_EMPTY_SPACE_DISPATCH = {
   z: 1,
 } as const
 
-/** The pass's layouts and its pipeline, asked now, off the frame, with the corners option (the
- *  froxel's corners are read as well as its centre), the air's programs written for `shape`;
- *  `failed` hears a failure to compile. */
+/** The pass's layouts and its pipeline, compiled now off the frame as `compiled` says (the view's
+ *  programs: asked before the session's first image, started after it, `viewPrograms.ts`), with the
+ *  corners option (the froxel's corners are read as well as its centre), the air's programs
+ *  written for `shape`. */
 export function createCloudEmptySpacePass(
   device: GPUDevice,
-  failed: (error: unknown) => void,
+  compiled: <P extends PreparedPipeline<unknown>>(pipeline: P) => P,
   corners: boolean,
   shape: AirShape = DEFAULT_AIR_SHAPE,
 ) {
@@ -52,13 +54,14 @@ export function createCloudEmptySpacePass(
     entries: airLayoutEntries(CLOUD_TRACE_AIR, COMPUTE, shape),
   })
   const cloud = device.createBindGroupLayout({ entries: cloudEmptySpaceLayoutEntries() })
-  const pipeline = askedComputeStage(
-    device,
-    [air, cloud],
-    emptySpaceProgram(corners, shape).code,
-    CLOUD_EMPTY_SPACE_ENTRY,
-    'Trillion3D cloud empty space',
-    failed,
+  const pipeline = compiled(
+    stageOver(
+      device,
+      [air, cloud],
+      emptySpaceProgram(corners, shape).code,
+      CLOUD_EMPTY_SPACE_ENTRY,
+      'Trillion3D cloud empty space',
+    ),
   )
   return { air, cloud, pipeline }
 }

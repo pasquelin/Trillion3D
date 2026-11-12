@@ -202,18 +202,13 @@ export function createSkyLightPipelines(
       ...faceDraws(device, draw, layouts, shape),
       ...filterStages(device, compute, layouts, shape),
     },
-    cloudTrace: cloudTraces(device, failed, shape, compiled),
+    cloudTrace: cloudTraces(device, shape, compiled),
   }
 }
 
 /** The clouds' tracing of a key, made when first wanted as the capture's other programs
  *  (`compiled`): the faces draw no cloud until it is compiled, the capture keeping its cube. */
-function cloudTraces(
-  device: GPUDevice,
-  failed: (error: unknown) => void,
-  shape: AirShape,
-  compiled: Asked['compiled'],
-) {
+function cloudTraces(device: GPUDevice, shape: AirShape, compiled: Asked['compiled']) {
   const traces = new Map<string, ReturnType<typeof createCloudTracePass>>()
   /** The tracing of each key object asked: a frame's readers hold one key, and join its text once. */
   const byKey = new WeakMap<CloudTraceKey, ReturnType<typeof createCloudTracePass>>()
@@ -223,7 +218,7 @@ function cloudTraces(
     const text = cloudTraceKeyText(key)
     pass = traces.get(text)
     if (!pass)
-      traces.set(text, (pass = createCloudTracePass(device, failed, key, shape, compiled)))
+      traces.set(text, (pass = createCloudTracePass(device, compiled, key, shape)))
     byKey.set(key, pass)
     return pass
   }

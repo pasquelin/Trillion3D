@@ -1,7 +1,6 @@
 import { heldColour } from '../../../gpu/core/heldAttachment.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { drawFullscreenTriangle } from '../../../gpu/shader/fullscreenTriangle.ts'
-import { cloudHazeInSecondPass } from './traceOptions.ts'
 import { DEPTH_RANGE_VIEW, type DepthRangePass } from './depthRangeWgsl.ts'
 import { depthRangeSizes, writeDepthRangeView } from './depthRange.ts'
 import { CLOUD_HAZE_BINDING as H } from './traceHazeProgram.ts'
@@ -95,7 +94,7 @@ export const cloudSteps = new ComputeRun()
 /** The empty-space table written from the trace's block `block`, which the tracing of the same image
  *  reads next. */
 function encodeEmptySpace(f: CloudViewFrame, block: GPUBuffer) {
-  const pass = f.programs.emptySpace(f.part.quality.cloudEmptySpaceSkippingCorners)
+  const pass = f.programs.emptySpace(f.corners)
   const pipeline = pass.pipeline.get()
   if (!pipeline) return
   const table = f.gpu.emptySpaceTable.view
@@ -119,8 +118,7 @@ export function encodeTrace(f: CloudViewFrame, range: CloudDepthRange | undefine
   const pass = programs.trace(f.key)
   const texture = plan.sizes.traced.texture
   const traced = gpu.traced(texture, setup.minMaxDepth)
-  const hazed = cloudHazeInSecondPass(f.part.quality, f.image.airPresent)
-  const raw = hazed ? gpu.raw(texture, setup.minMaxDepth) : undefined
+  const raw = f.hazed ? gpu.raw(texture, setup.minMaxDepth) : undefined
   const out = raw ?? traced
   const block = gpu.block('trace', CLOUD_TRACE_LAYOUT.words)
   writeCloudTrace(traceWords, f.image, plan, f.part)
