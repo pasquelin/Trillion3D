@@ -1,13 +1,14 @@
-// Rule (f) of the frame pace (`paceGridRows.fixture.ts`): a display whose rate changes mid-session —
-// 120 Hz falling to 60, a browser giving the page every other refresh, a tick a third of a refresh
-// late or run twice, a hidden page given no tick for five seconds — is followed again within about a
-// second of the change: from then on one delay, the two whole intervals about the spacing and (c) at
-// the ticks the page is given, the pace never turning again (no cycle), never slotting a frame on a
-// refresh it has not measured nor on one the display no longer refreshes at.
+// Rule (f) of the frame pace (`paceGrid.fixture.ts`, `paceGridTable.fixture.ts`): a display whose rate
+// changes mid-session — 120 Hz falling to 60, a browser giving the page every other refresh, a tick
+// a third of a refresh late or run twice, a hidden page given no tick for five seconds — is followed
+// again within about a second of the change: from then on one delay, the two whole intervals about
+// the spacing and (c) at the ticks the page is given (listed under it down to (d)'s floor), the pace
+// never turning again (no cycle), never slotting a frame on a refresh it has not measured nor on one
+// the display no longer refreshes at.
 import { createStage, play } from './paceGrid.fixture.ts'
 import { display, type Events } from './paceGridQueue.fixture.ts'
-import { broken, floors, judge, shows } from './paceGridRule.fixture.ts'
-import { FOLLOW_MS, row, table, TAIL_MS } from './paceGridRows.fixture.ts'
+import { broken, floors, judge, shows, underC } from './paceGridRule.fixture.ts'
+import { FOLLOW_MS, row, table, TAIL_MS } from './paceGridTable.fixture.ts'
 
 /** A display's change: its name, the display's refresh before it, the run's length, what the
  *  display does, when the change is complete (ms), the ticks a second the page is then given, the
@@ -92,6 +93,7 @@ async function changeRow(change: Change, cost: number, lead: number) {
     head,
     `from ${FOLLOW_MS} ms after it ${shows(j)}; ${floors(change.rate, cost)}`,
     breaks,
+    underC(j, change.rate, cost),
   )
 }
 

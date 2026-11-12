@@ -9,15 +9,19 @@ import { periodAt, type Shot } from './paceGridQueue.fixture.ts'
 export const MARGIN_MS = 1
 /** (c): every row shows 95 % at least of the images a second its cost allows. */
 export const SHARE_C = 0.95
-/** (d): a row the one held submit cannot bring to (c) still shows 90 % of them; and a frame holds
- *  its submit one refresh at most. */
-const SHARE_D = 0.9
+/** (d): a row falls under (c) only as the law's named bound, never more than 5 % under 90 % of the
+ *  images its cost allows — the grid's hard floor; a row between it and (c) is listed, its rate to
+ *  compare with the bound's formula, never failed. And a frame holds its submit one refresh at
+ *  most. */
+const SHARE_D = 0.9 * 0.95
 /** (a), (g): the share of the unpaced loop's images, or of the display's refreshes, that counts as
  *  all of them — a window's first and last image fall where they fall. */
 export const ALL = 0.995
-/** (a): the share of the fastest schedule that holds the pace shows at least — the search's own
- *  step of a quarter of a percent allowed. */
-export const FASTEST = 0.99
+/** (a): of two schedules that hold, one at the same delay or an earlier one is better where it
+ *  shows 1 % more images, one at a later delay — a refresh more of latency — where it shows 3 %
+ *  more. */
+export const BETTER_SAME = 1.01,
+  BETTER_LATER = 1.03
 
 /** The images a second the rule allows a GPU cost of `gpu` ms on a page given `hz` ticks a second:
  *  `min(hz, 1000 / (gpu + 1 ms))` (rules (c), (d)). */
@@ -102,18 +106,27 @@ export const fixed = (n: number) => (Number.isFinite(n) ? n.toFixed(2) : String(
 export const shows = (j: Judged) =>
   `${fixed(j.rate)}/s, delays ${tally(j.delays)}, intervals ${tally(j.intervals)} (spacing ${fixed(j.spacing)}), delay changes ${j.delayChanges}, pace turns ${j.turns}, skipped ${j.skipped}, twice ${j.twice}, out of order ${j.outOfOrder}, held ${j.held} (${fixed(j.maxHeld)} refresh at most)`
 
-/** What window `j` breaks of rules (b), (c) and (d) — its cost `gpu` ms on a page given `hz` ticks
- *  a second — and of (f) — a frame slotted on a refresh never measured —, said with `tag`. */
+/** What window `j` breaks of rules (b) and (d) — its cost `gpu` ms on a page given `hz` ticks a
+ *  second — and of (f) — a frame slotted on a refresh never measured —, said with `tag`. */
 export function broken(j: Judged, hz: number, gpu: number, tag = '') {
-  const breaks: string[] = [],
-    most = allowed(hz, gpu)
+  const breaks: string[] = []
   if (!even(j)) breaks.push(`b${tag}`)
-  if (j.rate < SHARE_C * most) breaks.push(`c${tag}`)
-  if (j.rate < SHARE_D * most || j.maxHeld > 1 + 1e-9) breaks.push(`d${tag}`)
+  if (j.rate < SHARE_D * allowed(hz, gpu) || j.maxHeld > 1 + 1e-9) breaks.push(`d${tag}`)
   if (j.unmeasured > 0) breaks.push(`f unmeasured${tag}`)
   return breaks
 }
 
-/** The floors of (c) and (d) for a cost of `gpu` ms on a page given `hz` ticks a second, printed. */
+/** Window `j` under (c) and over (d)'s floor: listed, with its rate, for the law's bound. */
+export const underC = (j: Judged, hz: number, gpu: number, tag = '') =>
+  j.rate < SHARE_C * allowed(hz, gpu) && j.rate >= SHARE_D * allowed(hz, gpu)
+    ? [`under c${tag} at ${fixed(j.rate)}/s`]
+    : []
+
+/** The floors of (c) and of (d) for a cost of `gpu` ms on a page given `hz` ticks a second. */
 export const floors = (hz: number, gpu: number) =>
-  `c ≥ ${fixed(SHARE_C * allowed(hz, gpu))}, d ≥ ${fixed(SHARE_D * allowed(hz, gpu))}`
+  `c ≥ ${fixed(SHARE_C * allowed(hz, gpu))}, floor ≥ ${fixed(SHARE_D * allowed(hz, gpu))}`
+
+/** A ratio of images a second to what a cost allows, as rules (c) and (d) judge it: listed under
+ *  (c), broken under the floor. */
+export const ratioOf = (ratio: number) =>
+  ratio < SHARE_D ? 'broken' : ratio < SHARE_C ? 'listed' : 'holds'

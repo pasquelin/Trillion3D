@@ -2,8 +2,9 @@
 // (`paceGridQueue.fixture.ts`), for the pace grid (`paceGrid*.test.ts`): a runtime reduced to what
 // the loop reads (`loop/hold.fixture.ts` `settledRt`) on the kit's device, presenting into a canvas
 // that counts the textures taken from it, as the slot's own units run it
-// (`loop/holdPresent.test.ts`). At each tick the display gives, the main thread free, the loop runs
-// as the scheduler calls it: its admission, its pace and its slot (`loop/interactiveFrame.ts`
+// (`loop/holdPresent.test.ts`). At each tick the display gives — as the main thread frees where it
+// is still busy, its timestamp the refresh's; none where it is busy past the next refresh —, the
+// loop runs as the scheduler calls it: its admission, its pace and its slot (`loop/interactiveFrame.ts`
 // `skipsWebgpuFrame`, `holdsWebgpuFrame`), then a frame — the image's entry ticks the main view's
 // scale control as `countMainImage` does on a device with GPU timestamps, its composition asks its
 // target (`render/encoder.ts` `waitsForSlot`), and its submit is the loop's (`loop/slot.ts`
@@ -149,10 +150,12 @@ export async function play(stage: Stage, shown: Display, load: Load, pacer?: Pac
       deliver(s, shown.vsyncs[k])
       const ticks = shown.ticks[k]
       for (let again = 0; again < ticks.length; again++) {
-        // The main thread still busy at the refresh: its animation frame waits for the next one.
-        if (again === 0 && ticks[0] < s.clock.busy - 1e-9) break
+        // The main thread still busy at the refresh: its animation frame runs as the thread frees,
+        // its timestamp the refresh's — a late start —, or not at all once the next refresh came.
+        const now = Math.max(ticks[again], s.clock.busy)
+        if (again === 0 && now >= (shown.vsyncs[k + 1] ?? Infinity) - 1e-9) break
         timeline.currentTime = ticks[again]
-        tick(s, k, ticks[again], Math.max(ticks[again], s.clock.busy))
+        tick(s, k, ticks[again], now)
       }
     }
   } finally {
