@@ -1,8 +1,9 @@
 // A pool's steps of an image planned (`webgpuParticles.ts`): its state made or brought to its
 // modules where it moves, its pipelines landed, the image's depth where it collides; each step taken
 // kept among the image's records (`stepRecords.ts`) — laid and encoded with every other pool's of
-// its arena and its set of modules (`roundLayout.ts`, `stepEncode.ts`) —, and its count asked where
-// the page reads it.
+// its arena and its set of modules (`roundLayout.ts`, `stepEncode.ts`) —, its window and its slots
+// emptied where its time ahead skipped what leaves nothing alive, and its count asked where the page
+// reads it.
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 import { emptyWindow, uncounted } from './poolBuffers.ts'
 import { refreshModules, type PoolState } from './poolModules.ts'
@@ -10,6 +11,7 @@ import { planSteps, type ParticleStep, type PoolSteps } from './poolStep.ts'
 import type { createStepPipelines, CommonPipelines, StepPipelines } from './particleStep.ts'
 import type { createPoolCounts } from './poolCount.ts'
 import type { createStepRecords, StepRecord } from './stepRecords.ts'
+import type { Arenas } from './arenas.ts'
 
 /** What the step reads of the image, beside what the draw reads (`ParticleView`): the world's
  *  view-projection, the eye and the world's clock in seconds, which the culling reads, and the
@@ -25,11 +27,12 @@ export type SeenView = {
   world?: ArrayLike<number>
 }
 
-/** What plans the steps: the device, the step's pipelines, each pool's state (`of`), whether an
- *  arena binds a pool, the image's records, its counts and its view, and what readies a state made
- *  this image (`ready`). */
+/** What plans the steps: the device, the arenas, the step's pipelines, each pool's state (`of`),
+ *  whether an arena binds a pool, the image's records, its counts and its view, and what readies a
+ *  state made this image (`ready`). */
 export type PlanScope = {
   device: GPUDevice
+  arenas: Arenas
   pipelines: ReturnType<typeof createStepPipelines>
   of: (pool: ParticlePool) => PoolState
   holds: (pool: ParticlePool) => boolean
@@ -92,7 +95,12 @@ export function createStepPlanner(scope: PlanScope) {
     pool = planned
     set = pipelines
     last = undefined
-    if (planSteps(pool, kept.ring, step, took, steps).emptied) emptyWindow(scope.device, pool, kept)
+    if (planSteps(pool, kept.ring, step, took, steps).emptied) {
+      emptyWindow(scope.device, pool, kept)
+      // Its particles lie in its slots as the skip found them, alive by their age: a window that
+      // spans them again would step them. Cleared, they are dead, as the skipped steps leave them.
+      scope.arenas.empty(kept)
+    }
     if (!steps.taken) return
     // Every particle dead at the image's end, counted or not: none alive, whatever came before.
     if (pool.liveFor <= 0) uncounted(pool, kept)

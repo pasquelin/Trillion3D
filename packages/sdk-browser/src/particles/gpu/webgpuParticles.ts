@@ -72,9 +72,10 @@ type ImageScope = {
  * sorted pools' sorts (`poolSort.ts`). The dispatches grow with the arenas and their sets of
  * modules, not with the pools. Every step's words are an entry of one buffer, written once an image
  * (`roundLayout.ts`). A pool restarted, or whose time ahead skipped what leaves nothing alive, has
- * its window emptied by the queue first. A pool's place is taken in an arena the first time it moves
- * — one past what one arena binds is refused by name (`PARTICLE_CAPACITY`), told once —, none while
- * the view culls it to clear (`ParticlePool.cleared`), given back then. The births are drawn on the
+ * its window emptied by the queue first — the latter its slots cleared too, ahead of the pass. A
+ * pool's place is taken in an arena the first time it moves — one past what one arena binds is
+ * refused by name (`PARTICLE_CAPACITY`), told once —, none while the view culls it to clear
+ * (`ParticlePool.cleared`), given back then. The births are drawn on the
  * GPU from their numbers: the processor writes the steps' words alone, and the modules' words when
  * the page changed them (`poolModules.ts`). The pipelines compile in the background; until a pool's
  * arrive it is not taken, so its births and its time ahead wait. `fail` hears a pipeline that could
@@ -112,7 +113,7 @@ export function createWebgpuParticles(
     depth: depthGroup(device, layouts.depthLayout),
     ...{ reframed: [], reframeSlots: [] },
     plan: createStepPlanner({
-      ...{ device, pipelines, records, counts, of: made.of },
+      ...{ device, arenas, pipelines, records, counts, of: made.of },
       seen: () => scope.seen,
       holds: (pool) => binds(pool) && sharesHold(pool, fail),
       ready: (pool, kept) => readyPool(scope, pool, kept),

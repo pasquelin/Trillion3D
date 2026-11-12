@@ -3,7 +3,7 @@
 // arena left by its last pool given back. A pool given another capacity takes a room of that size in
 // its arena, else a member and a room in another, its newest live particles carried there
 // (`poolReshape.ts`). A pool's slots, which another pool may have held, are cleared before its next
-// step.
+// step; so are a pool's whose time ahead skipped what leaves nothing alive (`poolStep.ts`).
 import { alignDown } from '../../../../math/src/scalar/integers.ts'
 import { WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
@@ -80,7 +80,7 @@ function carryRuns(encoder: GPUCommandEncoder, carry: Carry, buffer: GPUBuffer, 
 }
 
 /** What the arenas keep: the device, the most slots one arena binds, the arenas, and since the last
- *  image the places to clear, the carries and the slots they carry. */
+ *  image the places to clear, the carries and the slots they carry, and the places to empty. */
 type Held = {
   device: GPUDevice
   most: number
@@ -88,6 +88,7 @@ type Held = {
   clears: Placement[]
   carries: Carry[]
   carried: number
+  empties: Placement[]
 }
 
 /** Clears in `encoder` the slots of each of `places` whose arena is among `list`. */
@@ -175,9 +176,10 @@ function reshape(
 
 /** Encodes in `encoder` `held`'s carries out of the slots they leave, then the clears of the slots
  *  placed or reshaped since the last image, then the carries into the slots they take, through one
- *  buffer of the image; nothing where none is due. */
+ *  buffer of the image, then the clears of the places emptied, a carry into one of them cleared
+ *  with it; nothing where none is due. */
 function prepare(held: Held, encoder: GPUCommandEncoder) {
-  const { device, list, clears, carries, carried } = held
+  const { device, list, clears, carries, carried, empties } = held
   const buffer =
     carried > 0
       ? device.createBuffer({
@@ -189,21 +191,23 @@ function prepare(held: Held, encoder: GPUCommandEncoder) {
   for (let at = 0; at < carries.length; at++) carryRuns(encoder, carries[at], buffer!, true)
   clearAll(encoder, list, clears)
   for (let at = 0; at < carries.length; at++) carryRuns(encoder, carries[at], buffer!, false)
+  clearAll(encoder, list, empties)
   if (buffer) retire(device, buffer)
-  clears.length = carries.length = held.carried = 0
+  clears.length = carries.length = empties.length = held.carried = 0
 }
 
 /**
  * The arenas on `device`, each binding `most` slots at the most: `place` gives a pool of `capacity`
  * its place — none where one arena cannot bind it —, `leave` gives a place back, an arena left
  * empty given back with it; `reshape` gives a place the room of another capacity, its newest live
- * particles carried. `prepare` encodes, ahead of the image's pass, every carry out of the slots it
- * leaves, then the clears of the slots placed or reshaped since the last image — a slot another
- * pool held is dead to the one that takes it —, then every carry into the slots it takes: an image
- * that places and reshapes nothing encodes and makes nothing.
+ * particles carried; `empty` asks a place's slots cleared, every particle it held gone. `prepare`
+ * encodes, ahead of the image's pass, every carry out of the slots it leaves, then the clears of the
+ * slots placed or reshaped since the last image — a slot another pool held is dead to the one that
+ * takes it —, then every carry into the slots it takes, then the clears of the places emptied: an
+ * image that places, reshapes and empties nothing encodes and makes nothing.
  */
 export function createArenas(device: GPUDevice, most: number) {
-  const held: Held = { device, most, list: [], clears: [], carries: [], carried: 0 }
+  const held: Held = { device, most, list: [], clears: [], carries: [], carried: 0, empties: [] }
   return {
     list: held.list,
     place(capacity: number) {
@@ -219,6 +223,7 @@ export function createArenas(device: GPUDevice, most: number) {
     },
     reshape: (kept: Placement, was: number, now: number, born: number, count: number) =>
       reshape(held, kept, was, now, born, count),
+    empty: (kept: Placement) => void held.empties.push(kept),
     prepare: (encoder: GPUCommandEncoder) => prepare(held, encoder),
     dispose() {
       for (const arena of held.list) freeArena(arena)

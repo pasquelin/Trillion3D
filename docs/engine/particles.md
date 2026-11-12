@@ -27,14 +27,15 @@ The processor counts what the page asks of a pool — bursts, the world's time t
 `timeScale`, time asked ahead (`advance`, `warmup`), restarts — and the renderer turns it into the
 image's steps (`particles/gpu/poolStep.ts`): the rate's births counted at each, one step a frame, or
 as many steps of a fifteenth as time asked ahead needs (64 an image at most, Niagara's seek spread
-over images), the seconds that leave nothing alive skipped and their births numbered without a step.
-The ring's slots, birth numbers and clock are the renderer's: a restart numbers the births from 0
-again and empties the pool's window by the queue, so a restart and an advance replay the same
-effect. Every step's words are an entry of one buffer written once an image, a round's sets' heads
-then their entries bound from a set's first at a dynamic offset (`stepSlots.ts`, `roundLayout.ts`);
-the steps go round after round in the one pass, an arena's rounds after one another
-(`stepEncode.ts`). A paused pool is drawn as it stands and neither steps nor keeps the image from
-being held.
+over images), the seconds that leave nothing alive skipped and their births numbered without a step,
+the pool's window emptied and its slots cleared ahead of the pass: births that wrap over the slots
+of before the skip find them dead, as stepping through those seconds leaves them. The ring's slots,
+birth numbers and clock are the renderer's: a restart numbers the births from 0 again and empties
+the pool's window by the queue, so a restart and an advance replay the same effect. Every step's
+words are an entry of one buffer written once an image, a round's sets' heads then their entries
+bound from a set's first at a dynamic offset (`stepSlots.ts`, `roundLayout.ts`); the steps go round
+after round in the one pass, an arena's rounds after one another (`stepEncode.ts`). A paused pool is
+drawn as it stands and neither steps nor keeps the image from being held.
 
 A pool is reshaped while it lives (`particles/gpu/poolReshape.ts`, as Niagara reallocates an
 emitter's data in place): another capacity takes a room of that size in its arena — in another
