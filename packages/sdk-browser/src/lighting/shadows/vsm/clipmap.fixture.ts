@@ -20,7 +20,12 @@ export const LEVELS = vsmSunLevels(SHADOWS)
 
 /** The settings `changes` write over the defaults, at scene frame `frame`. */
 export const mapsOf = (changes: Partial<typeof VSM_DEFAULT_SHADOWS>, frame = 0) =>
-  ({ ...VSM_DEFAULT_MAPS, shadows: { ...SHADOWS, ...changes }, frame }) as VsmMapSettings
+  ({
+    ...VSM_DEFAULT_MAPS,
+    shadows: { ...SHADOWS, ...changes },
+    frame,
+    sceneFrame: frame,
+  }) as VsmMapSettings
 
 export function frame(
   cache: VsmCacheManager,

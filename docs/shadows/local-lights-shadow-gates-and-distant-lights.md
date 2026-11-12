@@ -32,10 +32,12 @@ A local light whose finest needed mip is the last (map fits one page) is distant
 (`shadowDistantLightMode`, `1`; `2` every local light, `0` none; `vsm/distantLights.ts`). It takes
 the last mip alone, page always marked (whatever `shadowMarkCoarsePagesLocal` says). Drawn once,
 then kept (caster invalidations skip it); redrawn on its turn or when its key changes (moved,
-turned, resized). Each frame `shadowMaxDistantUpdatePerFrame` (`1`) distant
-lights with a whole cache, longest-waiting first, get a turn (`-1` all, `0` none: key change only).
-Turns go once per scene frame, whatever the view count. A turn redraws its light only where what the
-map would draw changed since it was drawn (`vsm/distantWorld.ts`): the gate's scene or resources
+turned, resized). A turn is given only to a light that owes one — what its map would draw changed
+since it was drawn — and only by a plan that draws it: each view's plan, once per scene frame (the
+main view's image), gives `shadowMaxDistantUpdatePerFrame` (`1`) of its own lights a turn,
+longest-waiting first (`-1` all, `0` none: key change only); a light two views see is drawn by the
+first. A light owes a turn where what its map would draw changed since it was drawn
+(`vsm/distantWorld.ts`): the gate's scene or resources
 revision, a page or a texture tile landed, the pool's resolution bias, a deformation, the casts'
 diff asked, a change box, a cut not yet taken under the view's poses, a moving clock read by a
 raster output of a resident caster's graph (an offset, a cutout, a depth offset or a height, a
@@ -44,10 +46,10 @@ bank's crowd posed otherwise than by the image
 before (a track playing or looping, a crowd switched to its rest pages or back; never a track
 finished, paused or stopped), the view's own revision and camera
 (each view against its own last plan, so two views drawn in turn rest), or the light's own bias and
-flags. A still world's turns draw nothing, so a still view rests; while the world changes, the
-schedule is the one above. A lamp in view left stale by a change is owed its turn, and a still view
-is not held before that turn has drawn it, whatever turns go first to lamps drawn since (`0` gives
-none, and none is waited for).
+flags. A still world owes no turn, so a still view rests; while the world changes, every light owes
+one and the turns go round. A lamp in view left stale by a change is owed its turn, and a still
+view is not held before a turn of its own view's plans has drawn it (`0` gives none, and none is
+waited for).
 
 ```js
 world.shadows = { shadowDistantLightMode: 0 } // no light is distant: every local light follows its casters

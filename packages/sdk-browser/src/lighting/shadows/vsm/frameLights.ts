@@ -25,6 +25,7 @@ import {
   type VsmLocalLightSetup,
 } from './localLight.ts'
 import type { VsmLightCache } from './lightCache.ts'
+import { giveDistantTurns } from './distantLights.ts'
 import type { VsmMapIds } from './mapIds.ts'
 import type { VsmFrameState } from './frameState.ts'
 import type { VsmFrameLight, VsmLightAllocation } from './frameSetup.ts'
@@ -173,7 +174,8 @@ function allocateLightIds(state: VsmFrameState) {
   return lightIds
 }
 
-/** The casting lights' maps set up and their ids claimed: the allocator, and where each landed. */
+/** The casting lights' maps set up, the distant ones the plan draws given their turns
+ *  (`giveDistantTurns`), and their ids claimed: the allocator, and where each landed. */
 export function allocateFrameLights(
   state: VsmFrameState,
   casting: readonly VsmFrameLight[],
@@ -183,5 +185,8 @@ export function allocateFrameLights(
   suns.length = clipmaps.length = locals.length = setups.length = 0
   setupDirectionalLights(state, casting, camera, viewport)
   setupLocalLights(state, casting, camera, viewport)
+  const { shadows, sceneFrame } = state.maps
+  const turns = shadows.shadowMaxDistantUpdatePerFrame
+  giveDistantTurns(state.cache, setups, turns, sceneFrame, camera.viewId ?? '')
   return allocateLightIds(state)
 }

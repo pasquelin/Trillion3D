@@ -57,7 +57,7 @@ function twoViews() {
   const shadows = { ...VSM_DEFAULT_MAPS.shadows, shadowDistantLightMode: 0 }
   let frame = 0
   const image = (viewId: string) => {
-    state.maps = { ...VSM_DEFAULT_MAPS, shadows, frame: ++frame }
+    state.maps = { ...VSM_DEFAULT_MAPS, shadows, frame: ++frame, sceneFrame: frame }
     const lights = [{ light: SUN }, { light: SPOT }]
     const plan = planVirtualShadowFrame(
       state,

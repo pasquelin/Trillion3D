@@ -177,8 +177,7 @@ export class VsmLightCache {
    *  with the entry, rewritten in place every frame, made anew with a new entry. */
   clipmap?: VsmClipmap
   localSetup?: VsmLocalLightSetup
-  /** The scene frame the distant lights' schedule last picked it for an update
-   *  (`scheduleDistantUpdates`); -1 never. */
+  /** The scene frame a plan last gave it a turn in (`giveDistantTurns`); -1 never. */
   scheduledFrame = -1
 
   readonly lightId: string
@@ -211,8 +210,8 @@ export class VsmLightCache {
   get distant() {
     return this.wasDistant === true
   }
-  /** A distant light that was drawn: all its pages are mapped and drawn, and nothing but its turn
-   *  in the schedule (`scheduleDistantUpdates`) or a change of its key draws them again. */
+  /** A distant light that was drawn: all its pages are mapped and drawn, and nothing but a turn
+   *  (`giveDistantTurns`) or a change of its key draws them again. */
   isFullyCached() {
     return this.distant && this.renderedFrame >= 0
   }
@@ -240,7 +239,8 @@ export class VsmLightCache {
   }
   /** Whether it is owed its turn: a distant light kept, its pages drawn before the world last
    *  changed at `worldChangedAt` or before its record did — what its map shows is stale until its
-   *  turn draws it again (`scheduleDistantUpdates`). One that this frame draws is owed nothing. */
+   *  turn draws it again (`giveDistantTurns`, which gives turns to these alone). One that this frame
+   *  draws is owed nothing. */
   owesTurn(worldChangedAt: number) {
     return this.isFullyCached() && !this.drawnSince(worldChangedAt)
   }

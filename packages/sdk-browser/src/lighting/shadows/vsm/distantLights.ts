@@ -3,10 +3,12 @@
  * needed by the view is the last (`vsmLocalMipLevel`) — takes one page, the last mip's, whatever
  * its size, always marked. A distant light is drawn once and then kept, whatever moves: the
  * invalidations of the casters leave it alone (`VsmLightCache.mayHoldCachedPages`), and it is drawn
- * again only on its turn in a schedule, `shadowMaxDistantUpdatePerFrame` lights a frame, the ones
- * left longest first — or at once where its own key changes: it moved, was turned, was resized, or
- * stopped being distant. Its turn draws it only where what it would draw changed since it was drawn
- * (`distantWorld.ts`): a still world's turns draw nothing, and a still view rests.
+ * again only on a turn, or at once where its own key changes: it moved, was turned, was resized, or
+ * stopped being distant. A turn is given only to a light that owes one — kept, drawn before what it
+ * would draw last changed (`VsmLightCache.owesTurn`, `distantWorld.ts`) — and only by a plan that
+ * draws it: each view's plan gives turns to its own lights, `shadowMaxDistantUpdatePerFrame` a
+ * scene frame, the ones left longest first (`giveDistantTurns`). A still world owes none, and a
+ * still view rests; a light seen by two views is drawn by the first plan that gives it its turn.
  */
 import { VSM_MIPS } from './constants.ts'
 import type { VsmCacheManager } from './cacheManager.ts'
@@ -17,31 +19,34 @@ import type { VsmLightCache } from './lightCache.ts'
 export const vsmDistantOf = (mode: number, finestMip: number) =>
   mode === 2 || (mode === 1 && finestMip === VSM_MIPS - 1)
 
-// The schedule's picks and their ages, a handful at most, kept across frames.
+// The turns' picks and their ages, a handful at most, rewritten by each plan.
 const picked: VsmLightCache[] = []
 const ages: number[] = []
 
 /**
- * The frame's distant updates, before the lights are set up: of the fully cached distant lights
- * (`VsmLightCache.isFullyCached`), the `maxPerFrame` left longest unscheduled are marked scheduled
- * at the scene frame `sceneFrame` (`VsmLightCache.markScheduled`), and `addVsmLocalLightShadow` draws
- * them again. A negative `maxPerFrame` picks them all, 0 none — then no distant light is drawn again
- * until its key changes —; nothing is picked while the cache is off. The schedule turns once a scene
- * frame, as the reference's does for the scene render: the views set up in it, or a view set up
- * twice, pick none after the first (the distant lights' maps are shared by every view, and the first
- * view drew the ones picked).
+ * The distant lights' turns of the plan of `view`, once its local lights are set up (`setups`, each
+ * its entry) and before their ids are claimed: of the lights the plan draws that owe a turn
+ * (`VsmLightCache.owesTurn`), the `maxPerFrame` left longest without one are drawn again — marked
+ * at the scene frame `sceneFrame` (`markScheduled`), invalidated, their maps' records told so
+ * (`VsmMapCache.update`). A negative `maxPerFrame` gives every one a turn, 0 none — then no distant
+ * light is drawn again until its key changes —; none is given while the cache is off. Each view's
+ * plan gives turns once a scene frame: a view set up twice in one gives none the second time. A
+ * light owed in a plan therefore takes its turn within as many of that view's scene frames as it
+ * has lights owed, never waiting on another view's plan; one the first view drew is owed nothing
+ * to the second.
  */
-export function scheduleDistantUpdates(
+export function giveDistantTurns(
   cache: VsmCacheManager,
+  setups: readonly { readonly cacheEntry: VsmLightCache }[],
   maxPerFrame: number,
   sceneFrame: number,
+  view: string,
 ) {
   const most = maxPerFrame < 0 ? Infinity : maxPerFrame
-  if (most === 0 || !cache.cacheEnabled || cache.distantRotatedAt === sceneFrame) return
-  cache.distantRotatedAt = sceneFrame
+  if (most === 0 || !cache.cacheEnabled || !cache.takeTurns(view, sceneFrame)) return
   picked.length = ages.length = 0
-  for (const entry of cache.entries.values()) {
-    if (!entry.isFullyCached()) continue
+  for (const { cacheEntry: entry } of setups) {
+    if (!entry.owesTurn(cache.world.changedAt)) continue
     const age = sceneFrame - entry.scheduledFrame
     if (picked.length < most) {
       picked.push(entry)
@@ -56,5 +61,9 @@ export function scheduleDistantUpdates(
       ages[least] = age
     }
   }
-  for (const entry of picked) entry.markScheduled(sceneFrame)
+  for (const entry of picked) {
+    entry.markScheduled(sceneFrame)
+    entry.invalidate()
+    for (const map of entry.mapCaches) map.update(entry)
+  }
 }

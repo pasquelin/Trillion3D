@@ -26,7 +26,6 @@ import type { VsmCameraInput, VsmClipmap, VsmViewport } from './clipmap.ts'
 import type { VsmLocalLightSetup } from './localLight.ts'
 import type { VsmMapIds } from './mapIds.ts'
 import { dropRemovedLights, type VsmFrameState } from './frameState.ts'
-import { scheduleDistantUpdates } from './distantLights.ts'
 import { allocateFrameLights } from './frameLights.ts'
 import { uploadFilterableHistory, uploadNextMaps, uploadProjectionData } from './frameUploads.ts'
 import { vsmShadowed } from './seenLights.ts'
@@ -197,8 +196,7 @@ export function planVirtualShadowFrame(
   cache.shadows = state.maps.shadows
   cache.beginFrame(state.frameStamp, camera.viewId)
   cache.poolPages = layout.poolPages
-  const { shadows, frame } = state.maps
-  scheduleDistantUpdates(cache, shadows.shadowMaxDistantUpdatePerFrame, frame)
+  const { shadows } = state.maps
   const casting = castingScratch
   casting.length = 0
   for (const l of lights) if (vsmShadowed(l)) casting.push(l)
