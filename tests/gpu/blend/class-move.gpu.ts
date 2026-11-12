@@ -6,8 +6,9 @@
 //  - every image between a write and the one it settles in shows the quad once: its old class until
 //    the image its new records join, its new one from then on — never the ground alone (`missing`),
 //    never anything else (`other`): the quad twice, the additive copy over the opaque one, is
-//    brighter than either; a capture of targets made again that no image drew yet is black; the
-//    old class after the new one is a flicker back — each `other` printed with its centre;
+//    brighter than either; an image no frame composed is black — targets made again that none
+//    composed into yet answer the image the canvas keeps showing (`shownImage`) —; the old class
+//    after the new one is a flicker back — each `other` printed with its centre;
 //  - no image is held empty meanwhile: the new pass's programs compile while the old one draws —
 //    a held one printed by the answer it waited for (`heldOn`), beside the compiles asked late;
 //  - blended, the image is the image of a session opened on the quad blended at 0.5, to the bit,

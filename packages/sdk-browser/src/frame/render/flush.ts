@@ -5,6 +5,7 @@ import { awaitedPages } from '../../geometry/rows/page/pageSlots.ts'
 import { outputColorDiagnostic } from '../../diagnostic/events/presentationDiagnostic.ts'
 import { directLightingState } from './encodeLights.ts'
 import { bounceState } from '../backend/state/bounce.ts'
+import { shownImage } from '../backend/state/capture.ts'
 import { renderWebgpuPages } from './render.ts'
 import { freshDisplay } from '../io/displayRead.ts'
 import { settlePose } from '../../materials/virtual/converge.ts'
@@ -48,15 +49,23 @@ function reportProgress(rt: WebgpuPagesRuntime) {
 }
 
 /** The settled image read back, one read per revision: whoever asks while the current image's read
- *  is under way waits for it. Kept for the revision it was read at. */
+ *  is under way waits for it. Kept for the revision it was read at. Targets made again that no
+ *  frame composed into yet hold no image (`freshDisplay`) and are never read: the image the canvas
+ *  keeps showing answers for them (`shownImage`). */
 export function readbackImage(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
   const { run, gpu, capture, signal } = rt
   if (capture.capturePending && capture.pendingRevision === run.imageRevision)
     return capture.capturePending
-  freshDisplay(rt)
-  const revision = run.imageRevision,
+  const composed = freshDisplay(rt),
+    revision = run.imageRevision,
     [width, height] = gpu.displaySize,
     texture = gpu.displayTexture!
+  const shown = composed ? undefined : shownImage(capture, revision, width, height)
+  if (shown) {
+    capture.capturedPixels = shown
+    capture.capturedRevision = revision
+    return Promise.resolve(shown)
+  }
   const pending = readGpuImage(gpuDevice, texture, width, height, signal)
     .then((pixels) => {
       if (run.lost || revision !== run.imageRevision) return pixels

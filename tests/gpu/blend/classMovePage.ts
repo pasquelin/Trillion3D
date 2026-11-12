@@ -84,8 +84,8 @@ type Colours = { before: number[]; after: number[]; ground: number[] }
 /** The images from `mode` written on `surface` until eight show its settled colour, within the time
  *  the proof gives compiles (`compilesDeadline`): each centre the quad's `before` — until the first
  *  `after` —, its `after`, the ground's alone (`missing`), or none of them (`other`: the additive
- *  quad twice is brighter than either, a capture of targets no image drew yet is black, the old
- *  class after the new one is a flicker back), each `other` with its image and centre; the images
+ *  quad twice is brighter than either, an image no frame composed is black, the old class after
+ *  the new one is a flicker back), each `other` with its image and centre; the images
  *  held empty meanwhile, by the answer each waited for (`heldOn`); and the compiles asked
  *  meanwhile, the last by its label. */
 async function move(

@@ -127,7 +127,7 @@ export function swapAsideTargets(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // Hi-Z dropped meanwhile: the pyramid made for it goes too.
   if (aside.hiz) (vis.gpuHiz ? vis.gpuHiz.swap(aside.hiz) : aside.hiz)?.destroy()
   releaseSet(old.gpu, old.vis)
-  forgetCapturedImage(rt.capture)
+  forgetCapturedImage(rt.capture, run.imageRevision)
   // The shadows' mask is a frame target: made with them, as a grant makes it.
   makeVsmMask(rt, device)
   if (resized) {
