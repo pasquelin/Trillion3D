@@ -1,5 +1,15 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
+/** What sends a frame holding its submit before the display colour is read
+ *  (`../loop/slot.ts` `releaseHeld`), which registers it as it loads (`readsAfterHeld`): no frame
+ *  holds before that module runs. */
+let heldSent: (rt: WebgpuPagesRuntime) => void = () => {}
+
+/** `send` runs before every read of the display colour (`freshDisplay`). */
+export function readsAfterHeld(send: (rt: WebgpuPagesRuntime) => void) {
+  heldSent = send
+}
+
 /**
  * Makes the display texture the image last shown before a reader copies it or the canvas is given
  * it again. An image composed straight onto the canvas (`canvasOnly`) left it behind: it is
@@ -12,9 +22,11 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
  * and the pixels are those the canvas got. Returns whether the display texture holds an image:
  * targets just made hold none until a frame composes for them (`composedDisplay`) — the device
  * granted them while the frames were held —, and are never presented, the canvas keeping the image
- * it shows.
+ * it shows. A frame holding its submit for its slot is sent first (`heldSent`): its image is the one
+ * drawn last, and what it composes is its own work's.
  */
 export function freshDisplay(rt: WebgpuPagesRuntime) {
+  heldSent(rt)
   const { gpu, run } = rt
   const { canvasOnly: kept, device, deferred, displayView } = gpu
   if (!gpu.displayTexture || gpu.composedDisplay !== gpu.displayTexture) return false
