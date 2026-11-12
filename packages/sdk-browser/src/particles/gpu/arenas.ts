@@ -39,8 +39,8 @@ type Carry = {
   at: number
 }
 
-/** The slots a pool of `capacity` takes in its arena: a workgroup's multiple, its partial windows
- *  then a workgroup's two a workgroup of slots (`partialsAt`). */
+/** The slots a pool of `capacity` takes in its arena: `capacity` rounded up to a workgroup's
+ *  multiple, so its partial windows, two a workgroup of its slots, start whole (`partialsAt`). */
 export const slotsOf = (capacity: number) =>
   Math.ceil(capacity / WORKGROUP_THREADS) * WORKGROUP_THREADS
 
@@ -104,8 +104,11 @@ function clearAll(
   }
 }
 
-/** Frees `arena` where it holds no pool, out of `held`'s. */
-function release(held: Held, arena: Arena) {
+/** Gives `slots` and `member` back to `arena`, the arena freed, out of `held`'s, where it then
+ *  holds no pool. */
+function vacate(held: Held, arena: Arena, member: number, slots: Range) {
+  arena.slots.give(slots)
+  giveMember(arena, member)
   if (arena.held) return
   freeArena(arena)
   held.list.splice(held.list.indexOf(arena), 1)
@@ -135,9 +138,7 @@ function resize(held: Held, kept: Placement, capacity: number) {
     kept.slots = slots
     return false
   }
-  arena.slots.give(slots)
-  giveMember(arena, kept.member)
-  release(held, arena)
+  vacate(held, arena, kept.member, slots)
   Object.assign(kept, placed(held, capacity))
   return true
 }
@@ -216,11 +217,7 @@ export function createArenas(device: GPUDevice, most: number) {
       held.clears.push(made)
       return made
     },
-    leave({ arena, member, slots }: Placement) {
-      arena.slots.give(slots)
-      giveMember(arena, member)
-      release(held, arena)
-    },
+    leave: ({ arena, member, slots }: Placement) => vacate(held, arena, member, slots),
     reshape: (kept: Placement, was: number, now: number, born: number, count: number) =>
       reshape(held, kept, was, now, born, count),
     empty: (kept: Placement) => void held.empties.push(kept),

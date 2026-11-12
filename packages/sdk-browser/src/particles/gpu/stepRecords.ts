@@ -2,9 +2,10 @@
 // the order the pass runs them (`roundLayout.ts`): by arena, by round, by set of modules, the pools of
 // one set in the order they came. Nothing is allocated once the lists have grown.
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
+import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import type { PoolState } from './poolModules.ts'
 import type { StepPipelines } from './particleStep.ts'
-import type { ParticleStep } from './poolStep.ts'
+import { MOST_STEPS, type ParticleStep } from './poolStep.ts'
 import type { Arena } from './arena.ts'
 import { NO_TALLY } from './stateWgsl.ts'
 
@@ -26,15 +27,16 @@ export type StepRecord = {
 }
 
 /** The rounds, sets a round and records an image holds at most before their order's fields
- *  overflow: 64 steps a pool (`MOST_STEPS`), 4,096 sets of modules ever seen, 2^24 records. */
+ *  overflow: a pool's steps of an image (`MOST_STEPS`), 4,096 sets of modules ever seen, 2^24
+ *  records. */
 const RECORD_BITS = 24,
   SET_BITS = 12,
-  ROUNDS = 64,
+  ROUNDS = MOST_STEPS,
   SETS = 2 ** SET_BITS,
   RECORDS = 2 ** RECORD_BITS
 
 /** A record not taken yet: every field named, a number one from the start — every record one
- *  shape. */
+ *  shape (docs/engine/rules-across-files.md, "No garbage in a frame"). */
 const fresh = (): StepRecord =>
   ({
     kept: undefined,
@@ -95,9 +97,10 @@ export function createStepRecords() {
       record.from.set(step.from)
       return record
     },
-    /** The records' keys in the pass's order, `arenas` the renderer's in their order. */
+    /** The records' keys in the pass's order, `arenas` the renderer's in their order: a view of the
+     *  keys' list, read by the image's layout (`layRounds`) before the next image orders again. */
     ordered(arenas: readonly Arena[]) {
-      if (keys.length < count) keys = new Float64Array(Math.max(count, keys.length * 2))
+      if (keys.length < count) keys = new Float64Array(grownLength(keys.length, count))
       if (sorted.length !== count || sorted.buffer !== keys.buffer) sorted = keys.subarray(0, count)
       for (let at = 0; at < count; at++) {
         const record = records[at],

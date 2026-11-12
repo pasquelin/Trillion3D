@@ -71,8 +71,8 @@ export class ParticlePool {
   liveFor = 0
   /** Seconds of the effect asked ahead of the next image, stepped then whatever `paused` says: its
    *  `warmup` at creation and at each `restart`, and each `ParticleHandle.advance`. A number from
-   *  its construction, as every number field: one left to the constructor holds `undefined` first,
-   *  and V8 then boxes every fraction written into it, an allocation each write. */
+   *  its construction, as every number field (docs/engine/rules-across-files.md, "No garbage in a
+   *  frame"). */
   ahead = 0
   /** Times the pool was emptied (`restart`): the renderer clears its window when it changes. */
   restarts = 0

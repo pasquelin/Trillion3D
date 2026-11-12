@@ -65,7 +65,7 @@ export function stepLayouts(device: GPUDevice) {
 /** The step's pipelines: `bound`'s, `plan`'s and `reframe`'s once, and each set of modules' once,
  *  compiled off the thread — folded by subgroup where the device has them, through workgroup memory
  *  elsewhere. `of` gives a set's pipelines once they landed, nothing while they compile, `null` when
- *  they could not be made (`fail` heard why); `bound` the same for `bound`, `plan` and `reframe`
+ *  they could not be made (`fail` heard why); `common` the same for `bound`, `plan` and `reframe`
  *  together: no pool is stepped, so none holds a particle, before a switch of its space can be
  *  re-expressed. */
 export function createStepPipelines(
@@ -113,9 +113,10 @@ export function createStepPipelines(
       .catch((error) => (sets.set(key, null), fail(error)))
   }
   return {
-    bound: () => common,
-    /** The pipelines of `modules`, whose key (`moduleKey`) is `key`. It defines no function: one
-     *  that reads its arguments makes V8 allocate a context at every call, every image. */
+    /** The pipelines every arena runs (`CommonPipelines`) once they landed. */
+    common: () => common,
+    /** The pipelines of `modules`, whose key (`moduleKey`) is `key`. It defines no function,
+     *  `compile` does (docs/engine/rules-across-files.md, "No garbage in a frame"). */
     of(key: string, modules: StepModules) {
       if (!sets.has(key)) compile(key, modules)
       return sets.get(key)
