@@ -7,8 +7,9 @@ import type { TextureInfo } from './textureRules.ts'
  * writes a texture, as the kit's devices check them (`validation.ts`): a mapped buffer copies
  * only (MAP_READ beside COPY_DST alone, MAP_WRITE beside COPY_SRC alone), a buffer mapped at
  * creation is a whole number of words, a copy's source holds COPY_SRC and its destination
- * COPY_DST, offsets and sizes are words, a texture's rows in a buffer are 256-byte aligned. A
- * resource the kit did not make (a test's own) is `undefined` here: only its numbers are checked.
+ * COPY_DST, offsets and sizes are words, a texture's rows in a buffer are 256-byte aligned, a
+ * resolve's queries lie in their set and its bytes in its buffer. A resource the kit did not make
+ * (a test's own) is `undefined` here: only its numbers are checked.
  */
 
 export type BufferInfo = { label?: string; size: number; usage: number }
@@ -131,10 +132,26 @@ export function checkCopyTextures(from: TextureInfo | undefined, to: TextureInfo
     throw new Error(`${where}: ${from.format} and ${to.format} do not copy into one another`)
 }
 
-/** A query set resolved into a buffer: QUERY_RESOLVE in its usage, at an offset that is a multiple
- *  of 256 bytes (0 among them). */
-export function checkResolve(info: BufferInfo | undefined, offset: number) {
+/** `count` queries of a query set from `first` resolved into a buffer: its first query and its range
+ *  within the set's `count` — every set carries it, the kit's as a device's —, QUERY_RESOLVE in the
+ *  buffer's usage, at an offset that is a multiple of 256 bytes (0 among them), the 8 bytes of each
+ *  query within the buffer. */
+export function checkResolve(
+  querySet: { count?: number } | undefined,
+  first: number,
+  count: number,
+  info: BufferInfo | undefined,
+  offset: number,
+) {
   const where = `[ResolveQuerySet into ${name(info)}]`
+  const queries = querySet?.count
+  if (queries !== undefined && first >= queries)
+    throw new Error(`${where}: first query ${first} exceeds the ${queries} queries of its set`)
+  if (queries !== undefined && count > queries - first)
+    throw new Error(
+      `${where}: the query range (first ${first}, count ${count}) exceeds the ${queries} queries of its set`,
+    )
   needs(where, info, BUFFER.QUERY_RESOLVE, 'QueryResolve')
   if (offset % 256) throw new Error(`${where}: offset ${offset} is not a multiple of 256`)
+  within(where, info, offset, 8 * count)
 }

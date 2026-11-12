@@ -135,6 +135,25 @@ test('a copy reads COPY_SRC into COPY_DST, rows 256-byte aligned; a write moves 
   device.queue.writeBuffer(target, 0, new Uint8Array(8))
 })
 
+test('a resolve reads queries of its set into QUERY_RESOLVE at a multiple of 256 bytes, its bytes within: refused before it is recorded, whatever its set holds', () => {
+  const f = fakeDevice()
+  const set = f.device.createQuerySet({ type: 'timestamp', count: 4 })
+  const destination = f.device.createBuffer({ size: 272, usage: B().QUERY_RESOLVE })
+  const encoder = f.device.createCommandEncoder()
+  const resolve = (first: number, count: number, offset: number, into = destination) =>
+    encoder.resolveQuerySet(set, first, count, into, offset)
+  assert.throws(() => resolve(4, 0, 0), /first query 4 exceeds the 4 queries/)
+  assert.throws(() => resolve(3, 2, 0), /query range \(first 3, count 2\) exceeds the 4 queries/)
+  assert.throws(() => resolve(0, 4, 256), /256\+32 past the buffer's 272 bytes/)
+  assert.throws(() => resolve(0, 2, 16), /offset 16 is not a multiple of 256/)
+  const plain = f.device.createBuffer({ size: 256, usage: B().COPY_SRC })
+  assert.throws(() => resolve(0, 2, 0, plain), /lacks QueryResolve/)
+  assert.deepEqual(f.resolves, [], 'none refused is recorded')
+  resolve(0, 4, 0)
+  resolve(2, 2, 256)
+  assert.equal(f.resolves.length, 2)
+})
+
 test('a pipeline layout binds no more a stage than the limits: their defaults, or those granted', () => {
   const stage = (kind: object, count: number, visibility: number) => ({
     entries: Array.from({ length: count }, (_, binding) => ({ binding, visibility, ...kind })),

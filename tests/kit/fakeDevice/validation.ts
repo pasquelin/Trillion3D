@@ -96,8 +96,8 @@ function guardEncoder(encoder: Owner, features: Features) {
   guard(
     encoder,
     'resolveQuerySet',
-    (_set: GPUQuerySet, _first: number, _count: number, destination: GPUBuffer, offset: number) =>
-      checkResolve(known(buffers, destination), offset),
+    (set: GPUQuerySet, first: number, count: number, destination: GPUBuffer, offset: number) =>
+      checkResolve(set, first, count, known(buffers, destination), offset),
   )
   guard(encoder, 'beginRenderPass', (descriptor?: GPURenderPassDescriptor) => {
     const attachments = [

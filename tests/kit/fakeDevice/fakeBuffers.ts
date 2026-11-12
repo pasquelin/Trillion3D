@@ -53,9 +53,9 @@ export function stamp(querySet: GPUQuerySet, first: number, values: readonly big
 }
 
 /** The write of a resolve of `count` slots of `querySet` from `first` into `destination` at byte
- *  `offset`, run when the device runs it: the slots a test laid (`stamp`), the range checked now
- *  as a device checks it — inside the set and the destination —; nothing for a set none laid in,
- *  whose destination a test plants itself (`plant`). */
+ *  `offset`, run when the device runs it: the slots a test laid (`stamp`); nothing for a set none
+ *  laid in, whose destination a test plants itself (`plant`). Its range is the device's rules'
+ *  (`checkResolve`), refused before the resolve is recorded. */
 export function resolveStamped(
   querySet: GPUQuerySet,
   first: number,
@@ -66,8 +66,6 @@ export function resolveStamped(
   const slots = (querySet as StampedQuerySet).stamped
   if (!slots) return () => {}
   const target = (destination as unknown as FakeBuffer).data
-  if (first + count > slots.length || offset + count * 8 > target.length)
-    throw new Error(`A resolve of ${count} slots from ${first} past its query set or destination`)
   const bytes = new Uint8Array(slots.buffer, first * 8, count * 8)
   return () => target.set(bytes, offset)
 }
