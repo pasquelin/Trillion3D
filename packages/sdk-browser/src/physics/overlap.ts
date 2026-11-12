@@ -15,6 +15,7 @@ import {
   OVERLAP_WORDS,
 } from '../../../sdk-core/src/physics/layout.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
+import type { RagdollPartControl } from './ragdoll/ragdollTypes.ts'
 import { ignoredWord, writeShapeExtents, type OverlapShape } from './raycast.ts'
 import type { PhysicsSession } from './session/session.ts'
 
@@ -45,12 +46,14 @@ export interface OverlapOptions {
   ignore?: Object3D
 }
 
-/** A body a shape met: its object, whether it blocks the query (else it overlaps it), and the glTF
- *  material of the cooked triangle met (`-1` for a body's own shape). */
+/** A body a shape met: its object, whether it blocks the query (else it overlaps it), the glTF
+ *  material of the cooked triangle met (`-1` for a body's own shape) and, for a ragdoll's body, the
+ *  part met: a ragdoll gives one hit a part the shape meets, each naming its root. */
 export interface OverlapHit {
   object: Object3D
   blocking: boolean
   material: number
+  part?: RagdollPartControl
 }
 
 /** What a shape met: the bodies in the order of their engine ids, and whether one blocks. */
@@ -102,12 +105,14 @@ export async function physicsOverlap(
   const hits: OverlapHit[] = []
   for (let i = 0; i < reply.length; i += OVERLAP_HIT_WORDS) {
     const object = session.objectOf(reply[i])
-    if (object)
-      hits.push({
-        object,
-        blocking: (reply[i + 1] & OVERLAP_HIT.blocking) !== 0,
-        material: session.materialOf(reply[i]),
-      })
+    if (!object) continue
+    const part = session.partOf(reply[i])
+    hits.push({
+      object,
+      blocking: (reply[i + 1] & OVERLAP_HIT.blocking) !== 0,
+      material: session.materialOf(reply[i]),
+      ...(part && { part }),
+    })
   }
   return { hits, blocking: hits.some((hit) => hit.blocking) }
 }
