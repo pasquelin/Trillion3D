@@ -92,11 +92,11 @@ export function solesOf(ragdoll: Ragdoll) {
 /** How high over the ground a sole is up — a step on its way —, and how near the ground it is
  *  down again, metres. */
 export const LIFT = 0.02
-export const TOUCH = 0.01
+const TOUCH = 0.01
 
 /** A sole's step: its part's rank, the frames it went up and came back down (none: still up),
  *  and its capsule's centre then. */
-export interface SoleStep {
+interface SoleStep {
   sole: number
   up: number
   from: Vector3
@@ -188,7 +188,7 @@ function built(world: World, need: RagdollNeed): { stand?: number; object?: Mesh
 }
 
 /** Runs `world` until `done`, `most` seconds at most; whether it came. */
-export function until(world: World, done: () => boolean, most: number) {
+function until(world: World, done: () => boolean, most: number) {
   for (let f = 0; f < most / STEP && !done(); f++) world.run(1)
   return done()
 }
