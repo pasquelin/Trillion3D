@@ -14,7 +14,8 @@ import {
   takesText,
   withComments,
 } from './rule-comments.ts'
-import { declarationOf } from './rule-pairings.ts'
+import ts from 'typescript'
+import { declarationOf, keyedBy } from './rule-pairings.ts'
 import {
   ANY_NUMBER,
   choiceSetting,
@@ -135,4 +136,18 @@ test('the declaration of a published field and of a member of its set of numbers
     /^packages\/sdk-core\/src\/physics\/options\.ts:\d+$/,
   )
   assert.equal(declarationOf('Bloom', ['noSuchField']), null)
+})
+
+test("a meanings table typed by its rules' keys names its table, read only or partial", () => {
+  const typeOf = (text: string) => {
+    const source = ts.createSourceFile('m.ts', `const M: ${text} = {}`, ts.ScriptTarget.ESNext)
+    const statement = source.statements[0] as ts.VariableStatement
+    return keyedBy(statement.declarationList.declarations[0]!.type)?.text ?? null
+  }
+  assert.equal(typeOf('Record<keyof typeof SHAPE_RULES, string>'), 'SHAPE_RULES')
+  assert.equal(typeOf('Readonly<Record<keyof typeof SHAPE_RULES, string>>'), 'SHAPE_RULES')
+  assert.equal(typeOf('Readonly<Partial<Record<keyof typeof SHAPE_RULES, string>>>'), 'SHAPE_RULES')
+  assert.equal(typeOf('Readonly<Record<keyof SceneFog, string>>'), null)
+  assert.equal(typeOf('Readonly<Record<keyof typeof SHAPE_RULES, number>>'), null)
+  assert.equal(typeOf('Readonly<Record<ShapeField, string>>'), null)
 })
