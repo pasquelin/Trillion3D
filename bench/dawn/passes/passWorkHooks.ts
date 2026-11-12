@@ -7,7 +7,9 @@ import { hookAfter, onMade, type Proto } from '../page/hook.ts'
 import { describeTexture, describeView, textures, views, workgroupSize } from './passSizes.ts'
 
 /** What one pass encoded. `calls`: direct dispatches and draws of some size. `indirect`: indirect
- *  ones, whose size only the GPU knows. `unsized`: encodings whose size is not known at all —
+ *  ones, and render bundles executed, whose size only the GPU knows — the bench reads no bundle's
+ *  draws, and the engine's draw only counts the GPU writes (`RenderBundles`): like an indirect
+ *  call, a bundle may draw nothing. `unsized`: encodings whose size is not known at all —
  *  those, a render bundle, a workgroup size or a texture format the bench cannot read — so the
  *  floors of the pass are lower bounds only. `boundBytes`: every distinct buffer and texture it bound,
  *  whole — an upper bound of what it reads. `attachBytes`: its attachments' pixels it stores. */
@@ -144,7 +146,7 @@ export function installWorkHooks(
     const work = lookup(self)
     const held = bundles as { length?: number; size?: number }
     if (work && (held.length ?? held.size ?? 1) > 0) {
-      work.calls++
+      work.indirect++
       work.unsized++
     }
   })

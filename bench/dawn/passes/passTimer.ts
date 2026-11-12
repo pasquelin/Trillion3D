@@ -50,7 +50,8 @@ function unwrittenAsZero(stamps: BigInt64Array, stale: Stale) {
 /** The label of the first pass of `passes` that encoded direct work and holds one timestamp of this
  *  frame and not the other in `stamps` (`unwrittenAsZero`'s), none where none does: it ran, its
  *  time is unknown, and the frame's union is no more than a lower bound — the engine's `invalid`
- *  pair (`sample.ts`). A pass of indirect work alone may have run nothing: it reads `unknown`
+ *  pair (`sample.ts`). A pass of indirect work alone (indirect calls or render bundles,
+ *  `PassWork.indirect`) may have run nothing: it reads `unknown`
  *  (`readPasses`) and voids nothing, as when it wrote neither stamp; one that encoded nothing reads
  *  zero. So a pass empty every frame never voids every frame. */
 function halfWritten(stamps: BigInt64Array, passes: Window['passes']) {
