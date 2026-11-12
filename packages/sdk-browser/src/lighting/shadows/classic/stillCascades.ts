@@ -3,22 +3,25 @@
  * show: they are drawn whole again on each frame anything they show moved, and kept as drawn on a
  * frame nothing did, so a still view at rest draws them no more. What they show is the view's
  * cascades (its eye, its turn, its projection, its target and its size), the sun's resolution bias
- * (the screen's and its own moves'), its far shadow's edge, the lights, the settings and the casters
+ * (the screen's and its own moves'), its far shadow's edge, its own light's record, the lights added
+ * and removed, the settings, the casters and the texture tiles a masked caster's cutout reads
  * (`VsmMapSettings.moves`); its direction and its own shadow settings are its cache key
- * (`VsmLightCache.updateClipmap`). Each sun's entry holds the inputs it was last drawn whole under.
+ * (`VsmLightCache.updateClipmap`). A change of another light moves none of them. Each sun's entry
+ * holds the inputs it was last drawn whole under.
  */
 import { sameRange } from '../../../../../math/src/matrix/matrixElements.ts'
-import type { VsmMapSettings, VsmShadowMoves } from '../vsm/mapSettings.ts'
+import type { VsmMapSettings, VsmMovedLights, VsmShadowMoves } from '../vsm/mapSettings.ts'
 
 /** Where the inputs are held: the view and the projection, 16 words each, the eye and the view's
  *  target, 3 each, then the camera's kind, the view's size, its floor width, the sun's resolution
- *  bias, its far shadow's edge, the lights' epoch and the settings' revision, one word each. */
+ *  bias, its far shadow's edge, its light's revision, the lights added and removed, the settings'
+ *  revision and the texture tiles landed, one word each. */
 const VIEW_AT = 0,
   PROJECTION_AT = 16,
   EYE_AT = 32,
   TARGET_AT = 35,
   WORDS_AT = 38,
-  WORDS = 46
+  WORDS = 48
 
 /** The camera as the cascades read it (`VsmCameraInput`). */
 interface CascadeCamera {
@@ -41,8 +44,15 @@ const now = new Float64Array(WORDS)
 /** The inputs each sun's cache entry was last drawn whole under. */
 const drawnUnder = new WeakMap<object, Float64Array>()
 
-/** This frame's inputs into `now`. */
+/** The revision of the light `id` in the store `lights`: -1 where it holds none. */
+function revisionOf(lights: VsmMovedLights, id: string) {
+  const slot = lights.slotOf(id)
+  return slot < 0 ? -1 : lights.revision[slot]
+}
+
+/** This frame's inputs of the sun `lightId` into `now`. */
 function readInputs(
+  lightId: string,
   camera: CascadeCamera,
   viewport: CascadeViewport,
   edge: number,
@@ -63,19 +73,21 @@ function readInputs(
   now[WORDS_AT + 3] = viewport.minScreenWidth ?? 0
   now[WORDS_AT + 4] = levelBias
   now[WORDS_AT + 5] = edge
-  now[WORDS_AT + 6] = moves.lights
-  now[WORDS_AT + 7] = moves.settings
+  now[WORDS_AT + 6] = revisionOf(moves.lights, lightId)
+  now[WORDS_AT + 7] = moves.lights.membersEpoch
+  now[WORDS_AT + 8] = moves.settings
+  now[WORDS_AT + 9] = moves.tiles
 }
 
 /**
  * Whether the classic sun of the cache entry `entry` is drawn whole this frame: a caster changed, or
  * an input differs from those it was last drawn whole under — the `camera`, the `viewport`, its far
- * shadow's `edge`, its resolution bias `levelBias`, the lights' epoch or the shadow settings'
- * revision —, or no plan says what moved (`maps.moves` absent). Nothing is allocated but an entry's
- * record, once.
+ * shadow's `edge`, its resolution bias `levelBias`, its light's revision, the lights added and
+ * removed, the shadow settings' revision or the texture tiles landed —, or no plan says what moved
+ * (`maps.moves` absent). Nothing is allocated but an entry's record, once.
  */
 export function classicSunMoved(
-  entry: object,
+  entry: { readonly lightId: string },
   camera: CascadeCamera,
   viewport: CascadeViewport,
   edge: number,
@@ -84,7 +96,7 @@ export function classicSunMoved(
 ) {
   const { moves } = maps
   if (!moves) return true
-  readInputs(camera, viewport, edge, levelBias, moves)
+  readInputs(entry.lightId, camera, viewport, edge, levelBias, moves)
   let held = drawnUnder.get(entry)
   if (!held) drawnUnder.set(entry, (held = new Float64Array(WORDS).fill(Number.NaN)))
   if (!moves.casters && sameRange(held, now, WORDS)) return false
