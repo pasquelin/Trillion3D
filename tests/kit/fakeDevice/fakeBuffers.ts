@@ -47,8 +47,9 @@ type Mapping = { from: number; to: number; writes: boolean; handed: [number, Arr
  * destruction cuts short rejects with `AbortError`. A buffer is mapped once its mapping lands
  * (`mapAsync(mode, offset, size)`), or at its creation (`mappedAtCreation`): `getMappedRange` hands
  * a copy of the bytes it asks, which must lie in the mapped range (`OperationError` otherwise), and
- * `unmap` writes back what a write mapping wrote there, as a device does. A buffer not mapped hands
- * its whole store, in place: the fake's writers fill it so before a flush. Every mapping settles with `mapping`; `failMap` refuses every one but the
+ * `unmap` writes back what a write mapping wrote there, then detaches every range handed, as a
+ * device does: a reader that kept one reads nothing. A buffer not mapped hands its whole store, in
+ * place: the fake's writers fill it so before a flush. Every mapping settles with `mapping`; `failMap` refuses every one but the
  * explicit capture's. A destroyed buffer is the one `destroyed` lists.
  */
 export function fakeBuffers(
@@ -89,8 +90,10 @@ export function fakeBuffers(
         return range
       },
       unmap: () => {
-        for (const [at, range] of mapped?.handed ?? [])
+        for (const [at, range] of mapped?.handed ?? []) {
           if (mapped!.writes) buffer.data.set(new Uint8Array(range), at)
+          structuredClone(range, { transfer: [range] })
+        }
         mapped = undefined
       },
     }
