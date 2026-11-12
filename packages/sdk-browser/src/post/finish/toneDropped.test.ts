@@ -4,7 +4,8 @@
 // before. What the frame recorded of its bake and of the view's grade is the table's and the view's
 // only once it is submitted (`commitOnSubmit`): the next image bakes again, and a view at rest is drawn
 // again in its grade — never held on the grade before, alone or beside a view of another grade that
-// bakes the session's one table for itself.
+// bakes the session's one table for itself. An image composed again meanwhile reads the table baked
+// back as the last bake submitted left it (`restore`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -94,4 +95,21 @@ test('two views of two grades bake the one table: a frame of one dropped after i
   assert.equal(toneMoving(rt), false, 'the pane’s image stands in its grade')
   image(true)
   assert.equal(bakes(), 5, 'its next image bakes its own again')
+})
+
+test('a table a frame dropped baked at another size is baked back at its size for an image composed again, once', async () => {
+  const { rt, lut, bakes, image } = await toned()
+  image(true)
+  const side = lut.side
+  lut.restore()
+  assert.equal(bakes(), 1, 'no bake dropped: nothing to put back')
+  write(rt.context, { lutSize: side / 2 })
+  image(false)
+  assert.equal(lut.side, side / 2, 'the frame dropped made the texture again')
+  lut.restore()
+  assert.equal(bakes(), 3, 'baked back, submitted on its own')
+  assert.equal(lut.side, side, 'at the size the image submitted read')
+  lut.restore()
+  assert.equal(bakes(), 3, 'nothing more to put back')
+  assert.equal(toneMoving(rt), true, 'the view is drawn again in its new grade')
 })

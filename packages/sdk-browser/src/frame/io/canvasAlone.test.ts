@@ -37,7 +37,7 @@ function canvasAlone() {
   }
   Object.assign(rt.gpu, {
     device,
-    deferred: { compose },
+    deferred: { compose, toneLut: { restore: () => undefined }, uniform: {} },
     displayTexture: display,
     displayView: display.createView(),
   })
