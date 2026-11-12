@@ -5,18 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { validateFogCubemap } from './fogCubemap.ts'
-
-/** `numbers` behind a view that counts each element read (`reads`). */
-function counted(numbers: number[]) {
-  const reads = { count: 0 }
-  const view = new Proxy(numbers, {
-    get(target, key, receiver) {
-      if (typeof key === 'string' && /^\d+$/.test(key)) reads.count++
-      return Reflect.get(target, key, receiver)
-    },
-  })
-  return { view, reads }
-}
+import { counted } from '../../../../../tests/kit/assert/counted.ts'
 
 test('a fog cube is read through once while its texels array is the same; another array is read, and refused where a number is below zero', () => {
   const { view, reads } = counted(new Array<number>(6 * 2 * 2 * 3).fill(0.5))
