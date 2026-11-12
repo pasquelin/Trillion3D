@@ -5,8 +5,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ragdollWorld } from './ragdoll.fixture.ts'
+import { withElbowCones } from './elbowCones.fixture.ts'
 import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
-import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 
 /** The push at the wrist each frame, N·s — over a limp joint's friction —, and for how many
@@ -19,15 +19,6 @@ const WRIST = 0.22
  *  twist axis is `x`, along the arm. */
 const AXES = { plane: [0, 1, 0], normal: [0, 0, 1] } as const
 
-/** The humanoid with its right elbow's cones `normal` and `plane`. */
-const elbow = (asset: RagdollAsset, normal: number, plane: number): RagdollAsset => ({
-  parts: asset.parts.map((part) =>
-    part.role === 'lowerArm' && part.side === 1
-      ? { ...part, joint: { ...part.joint, normalHalfCone: normal, planeHalfCone: plane } }
-      : part,
-  ),
-})
-
 /**
  * The right forearm of a limp humanoid in no gravity, its elbow's cones `normal` and `plane`,
  * pushed at its wrist `FRAMES` frames to turn about its elbow's `about` axis: its turn from its
@@ -37,7 +28,7 @@ async function pushed(normal: number, plane: number, about: keyof typeof AXES) {
   const world = await ragdollWorld()
   world.writer.gravity([0, 0, 0])
   const { ragdoll, asset } = world.place()
-  ragdoll.setAsset(elbow(asset, normal, plane))
+  ragdoll.setAsset(withElbowCones(asset, normal, plane))
   ragdoll.reflexes = NO_REFLEXES
   ragdoll.fall()
   world.run(2)

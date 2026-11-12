@@ -1,9 +1,9 @@
-import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
 import { rayTriangle } from '../../../math/src/geometry/rayTriangle.ts'
 import { saturate } from '../../../math/src/scalar/reals.ts'
-import { transformAffinePoint, transformDirectionRow } from '../../../math/src/vector/vector.ts'
+import { transformAffinePoint } from '../../../math/src/vector/vector.ts'
 import type { Ray } from '../../../sdk-core/src/world/math/volumes.ts'
 import type { GuidePiece } from './guideObject.ts'
+import { origin, rayInto, through } from './rayInFrame.ts'
 import { guideOf, guidesHeld, type GuideHandle, type Guides, type HeldEntry } from './guideSet.ts'
 import {
   elementCount,
@@ -43,10 +43,7 @@ const best = {
   index: 0,
   t: 0,
 }
-const inverse = new Float64Array(16),
-  origin = new Float64Array(3),
-  through = new Float64Array(3),
-  ends = new Float64Array(9)
+const ends = new Float64Array(9)
 /** The point last found nearest the ray (`segmentNear`), then its squared distance from it. */
 const near = new Float64Array(4)
 
@@ -88,15 +85,6 @@ function keep(
   best.piece = piece
   best.index = index
   best.t = t
-}
-
-/** The ray taken into the frame `matrix` places its guide in (`origin`, `through`): its parameter
- *  is the world ray's. */
-function rayInto(matrix: Float64Array, ray: Ray) {
-  invertMatrix4(inverse, matrix)
-  const { origin: o, direction: d } = ray
-  transformAffinePoint(origin, inverse, o.x, o.y, o.z)
-  for (let r = 0; r < 3; r++) through[r] = transformDirectionRow(inverse, r, d.x, d.y, d.z)
 }
 
 /** The ray parameter of the point of the segment of `ends` from corner `a` to corner `b` nearest

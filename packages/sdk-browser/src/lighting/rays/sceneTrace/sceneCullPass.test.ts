@@ -7,7 +7,8 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
 import { createCullGroups, encodeSceneCull } from './sceneCullPass.ts'
 
-test('the words and the boxes are written each image, none before the kernel lands', async () => {
+/** A fake device, the culling pass's bound buffers and views on it, and its groups. */
+function cullPass() {
   const gpu = fakeDevice()
   const { device } = gpu
   const buffer = (usage: number) => device.createBuffer({ size: 256, usage })
@@ -16,7 +17,11 @@ test('the words and the boxes are written each image, none before the kernel lan
     table: buffer(GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST),
     views: { nodes: {}, frames: {}, worlds: {}, tree: {} } as unknown as DagReadTables,
   }
-  const groups = createCullGroups()
+  return { gpu, device, bound, groups: createCullGroups() }
+}
+
+test('the words and the boxes are written each image, none before the kernel lands', async () => {
+  const { gpu, device, bound, groups } = cullPass()
   const encode = (placements = 3) =>
     encodeSceneCull(device, device.createCommandEncoder(), groups, bound, placements)
   assert.equal(encode(), false, 'the first call starts the compile, no pass until it lands')
@@ -28,15 +33,7 @@ test('the words and the boxes are written each image, none before the kernel lan
 })
 
 test('a table that holds the copies’ words is culled by the copies’ kernel once it landed, by the plain one meanwhile; one without them by the plain one', async () => {
-  const gpu = fakeDevice()
-  const { device } = gpu
-  const buffer = (usage: number) => device.createBuffer({ size: 256, usage })
-  const bound = {
-    params: buffer(GPUBufferUsage.UNIFORM),
-    table: buffer(GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST),
-    views: { nodes: {}, frames: {}, worlds: {}, tree: {} } as unknown as DagReadTables,
-  }
-  const groups = createCullGroups()
+  const { gpu, device, bound, groups } = cullPass()
   let swaps = 0
   const swapped = () => void swaps++
   const encode = (copies: boolean) =>

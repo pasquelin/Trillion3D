@@ -14,14 +14,23 @@ import { createPawnCameraControls } from '../../../camera/pawn/pawnControls.ts'
 import type { Pawn } from '../../../camera/pawn/pawn.ts'
 import { handWorld, linked, respawning, told } from './controlsHand.fixture.ts'
 
-test('a pawn whose body leaves the world is let go of: told, no more driven, the controls given back', () => {
-  const { controls, frame } = handWorld()
+type HandWorld = ReturnType<typeof handWorld>
+
+/** A pawn whose body stands in a linked scene, possessed and driven for one frame; `heard` lists
+ *  what it was told and driven. */
+function possessedInScene(controls: HandWorld['controls'], frame: () => void) {
   const heard: string[] = []
   const scene = linked()
   const pawn: Pawn = { ...told(heard, 'P'), drive: () => void heard.push('drive') }
   scene.add(pawn.body)
   controls.possess(pawn)
   frame()
+  return { heard, scene, pawn }
+}
+
+test('a pawn whose body leaves the world is let go of: told, no more driven, the controls given back', () => {
+  const { controls, frame } = handWorld()
+  const { heard, scene, pawn } = possessedInScene(controls, frame)
   scene.remove(pawn.body)
   frame()
   frame()
@@ -38,12 +47,7 @@ test('a pawn whose body leaves the world is let go of: told, no more driven, the
 
 test('a pawn whose body left the world is let go of though a new camera made its controller again', () => {
   const { view, controls, frame } = handWorld()
-  const heard: string[] = []
-  const scene = linked()
-  const pawn: Pawn = { ...told(heard, 'P'), drive: () => void heard.push('drive') }
-  scene.add(pawn.body)
-  controls.possess(pawn)
-  frame()
+  const { heard, scene, pawn } = possessedInScene(controls, frame)
   // Its body taken out, then a death camera before the next frame: the pawn's controller is new.
   scene.remove(pawn.body)
   view.camera = new Camera('perspective')

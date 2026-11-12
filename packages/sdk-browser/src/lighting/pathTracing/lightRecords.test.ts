@@ -8,6 +8,7 @@ import {
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { brightnessOf } from '../../../../sdk-core/src/scene/light/fields.ts'
+import { rectLight } from './rectLight.fixture.ts'
 import { buildPathTracingLights, PT_LIGHT, PT_LIGHT_AT, PT_LIGHT_FLOATS } from './lightRecords.ts'
 
 const sun: SceneLight = {
@@ -40,18 +41,7 @@ const spot: SceneLight = {
   outerConeAngle: 0.5,
   castsShadow: true,
 }
-const rect: SceneLight = {
-  id: 'rect',
-  kind: 'rect',
-  position: [0, 0, 5],
-  direction: [0, 0, -1],
-  right: [1, 0, 0],
-  size: [2, 1],
-  color: [1, 1, 1],
-  intensity: 1,
-  range: 20,
-  castsShadow: false,
-}
+const rect = rectLight()
 
 function made(lights: SceneLight[], eye: [number, number, number] = [0, 0, 0], sky = false) {
   const store = createSceneLightStore()

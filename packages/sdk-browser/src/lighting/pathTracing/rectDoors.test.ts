@@ -6,8 +6,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { rectLight } from './rectLight.fixture.ts'
 import { buildPathTracingLights, PT_LIGHT, PT_LIGHT_AT, PT_LIGHT_FLOATS } from './lightRecords.ts'
 import { PT_LIGHTS_WGSL, PT_T_MAX } from './lightsWgsl.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
@@ -54,20 +54,8 @@ const unit = (v: number[]): Vec3 => {
 
 test('the record carries a rect’s door lanes, zero where its doors shade nothing', () => {
   const store = createSceneLightStore()
-  const rect = (id: string): SceneLight => ({
-    id,
-    kind: 'rect',
-    position: [0, 0, 5],
-    direction: [0, 0, -1],
-    right: [1, 0, 0],
-    size: [2, 1],
-    color: [1, 1, 1],
-    intensity: 1,
-    range: 20,
-    castsShadow: false,
-  })
-  store.add({ ...rect('doors'), barnDoorAngle: 30, barnDoorLength: 0.3 })
-  store.add(rect('flat'))
+  store.add({ ...rectLight('doors'), barnDoorAngle: 30, barnDoorLength: 0.3 })
+  store.add(rectLight('flat'))
   const { data } = buildPathTracingLights(store, [0, 0, 0], false)
   const lane = (rank: number, at: number) => data[rank * PT_LIGHT_FLOATS + at]!
   assert.equal(lane(0, PT_LIGHT_AT.barnDoorCosine), Math.fround(Math.cos(30 * DEG2RAD)))

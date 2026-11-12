@@ -12,16 +12,12 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { createPlacementRows, rowDrawDistance } from '../../placement/rows/rows.ts'
 import { followPlacementRows } from '../../placement/update.ts'
 import { createWorldPoses } from './poses/poses.ts'
-import { noModels } from './models/models.fixture.ts'
 import { eachRun } from './poses/rowRuns.fixture.ts'
 import { sceneWithLoads } from '../saved/savedScene.fixture.ts'
 import type { Seat } from './batches.ts'
 import type { ClusterRoot } from '../../geometry/selection/types.ts'
-import { createWorldModels } from './models/models.ts'
-import { loadedModel } from './models/models.fixture.ts'
+import { noModels, twoPlacements } from './models/models.fixture.ts'
 import { writeModelNode } from './models/modelNodes.ts'
-import { placeModel } from './models/loadedModel.ts'
-import { createWorldRanks } from './ranks.ts'
 
 const box = () => object.mesh(geometry.box(1, 1, 1))
 
@@ -129,13 +125,7 @@ test('an instanced mesh’s instances are each drawn within its distance, a chan
 })
 
 test('a loaded model’s node takes a draw distance into its placement’s row of the mesh alone', () => {
-  const models = createWorldModels(createWorldRanks()),
-    { loaded, drawn } = loadedModel([{ meshes: 0 }])
-  const other = placeModel(loaded)
-  const draws = models.drawsOf(loaded)
-  models.place(other)
-  drawn[0].name = 'mesh'
-  const node = loaded.getObjectByName('mesh')!
+  const { models, loaded, drawn, other, draws, node } = twoPlacements()
   node.maxDrawDistance = 60
   writeModelNode(node)
   models.pose(loaded, true)

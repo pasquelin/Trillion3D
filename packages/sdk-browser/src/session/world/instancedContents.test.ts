@@ -12,7 +12,7 @@ import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
 import type { Batch } from './batches.ts'
 import { createWorldContents } from './contents.ts'
-import { createWorldLink } from './link.ts'
+import { contentsLinked } from './contentsLinked.fixture.ts'
 import type { ModelSession } from './models/modelJoin.ts'
 import { noModels } from './models/models.fixture.ts'
 
@@ -22,14 +22,7 @@ test('the opening writes every placement; one written after reaches its row by t
   for (let at = 0; at < 3; at++) trees.setMatrixAt(at, new Matrix4().makeTranslation(at, 0, 0))
   trees.position.y = 5
   scene.add(trees)
-  const contents = createWorldContents(scene, createWorldNotices())
-  const lights = { boundsMoved() {}, held: null, holds: () => false }
-  const asked = { frames: 0 }
-  const link = createWorldLink({
-    ...{ contents, lights: lights as never, relight() {}, repicture() {}, schedule() {}, sky() {} },
-    notices: { say() {} },
-    invalidate: () => void asked.frames++,
-  })
+  const { contents, asked, link } = contentsLinked(scene)
   contents.changed(scene)
   await contents.resolve()
   contents.seat()

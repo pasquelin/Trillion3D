@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ragdollWorld } from './ragdoll.fixture.ts'
+import { withElbowCones } from './elbowCones.fixture.ts'
 import { made } from './ragdollBehaviour.fixture.ts'
 import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
@@ -16,15 +17,8 @@ const PUSH = 3
 const FRAMES = 60
 
 /** The humanoid with its right elbow's cones `normal` and `plane`. */
-const elbow =
-  (normal: number, plane: number) =>
-  (asset: RagdollAsset): RagdollAsset => ({
-    parts: asset.parts.map((part) =>
-      part.role === 'lowerArm' && part.side === 1
-        ? { ...part, joint: { ...part.joint, normalHalfCone: normal, planeHalfCone: plane } }
-        : part,
-    ),
-  })
+const elbow = (normal: number, plane: number) => (asset: RagdollAsset) =>
+  withElbowCones(asset, normal, plane)
 
 /**
  * The right forearm of a limp humanoid in no gravity, its elbow's cones `normal` and `plane`,

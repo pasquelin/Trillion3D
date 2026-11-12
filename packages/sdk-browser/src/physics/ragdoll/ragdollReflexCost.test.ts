@@ -3,9 +3,8 @@ import assert from 'node:assert/strict'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
   FELLS,
-  FNV_SEED,
-  foldPoses,
   NO_REFLEXES,
+  plainActiveDigest,
   shove,
   standing,
 } from './ragdollReflexes.fixture.ts'
@@ -25,20 +24,9 @@ test('every reflex at 0 drives a ragdoll bit for bit as the plain active ragdoll
   b.reflexes = NO_REFLEXES
   const visits = world.jolt.raw.exports.jolt_reflex_visits as () => number,
     before = visits()
-  world.run(2)
-  a.mode = b.mode = 'active'
-  b.hold = 0.5
-  world.run(30)
-  a.hit(a.part('lowerArm', -1).position, { x: 0, y: 0, z: -20 })
-  b.hit(b.part('chest').position, { x: 30, y: 0, z: 0 })
-  let hash = FNV_SEED
-  for (let f = 0; f < 200; f++) {
-    world.run(1)
-    if (f === 100) b.fall()
-    hash = foldPoses([a, b], hash)
-  }
+  const hash = plainActiveDigest(world, a, b)
   assert.equal(visits(), before, 'no reflex ran: the plain drive alone')
-  assert.equal(hash.toString(16), PLAIN_ACTIVE)
+  assert.equal(hash, PLAIN_ACTIVE)
 })
 
 test('a ragdoll the level of detail let go of runs no reflex', async () => {

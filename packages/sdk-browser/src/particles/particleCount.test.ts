@@ -7,14 +7,12 @@ import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { ParticleEmitter } from '../../../sdk-core/src/fluids/emitter.ts'
-import type { ParticlePool } from '../../../sdk-core/src/fluids/particles.ts'
 import { createWebgpuParticles } from './gpu/webgpuParticles.ts'
 import { STEP } from './gpu/stepLayout.ts'
 import { lastEntries } from './gpu/batchedWorld.fixture.ts'
 import { NO_TALLY } from './gpu/stateWgsl.ts'
-import { createParticleSet } from './emitterSet.ts'
+import { particleSetOf } from './particleSet.fixture.ts'
 import { PARTICLES_PASS } from '../diagnostic/time/stage/passLabels.ts'
-import { WorldClock } from '../session/world/frames/worldClock.ts'
 
 /** Two pools stepping on the fake device, the first counted, their pipelines landed. */
 async function counting() {
@@ -194,14 +192,7 @@ test('a pool nobody counts costs no clear and no copy', async () => {
 })
 
 test('reading a handle’s live particles counts its pool from then on', () => {
-  const pools: ParticlePool[] = []
-  const set = createParticleSet(pools, {
-    quality: { get: () => 'max' },
-    clock: new WorldClock(() => 0),
-    beforeFrame: () => () => {},
-    onFrame: () => () => {},
-    invalidate: () => {},
-  })
+  const { pools, set } = particleSetOf()
   const handle = set.add({ capacity: 8 })
   assert.equal(pools[0].counted, false)
   pools[0].alive = 5

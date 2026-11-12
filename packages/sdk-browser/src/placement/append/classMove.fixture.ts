@@ -92,19 +92,32 @@ export async function imagesUntil(
   assert.ok(done(), 'what the session was handed landed')
 }
 
+/** The calls `rt`'s deformation record is told to retire or write again, as `[rank, retired]` in
+ *  order; `restore` puts its own back. */
+export function retiresHeard(rt: WebgpuPagesRuntime) {
+  const deformation = rt.vis.deformation!,
+    retire = deformation.retire
+  const told: [number, boolean][] = []
+  deformation.retire = (rank: number, retired: boolean) => {
+    told.push([rank, retired])
+    retire(rank, retired)
+  }
+  return {
+    told,
+    restore: () => {
+      deformation.retire = retire
+    },
+  }
+}
+
 /** No move in flight, no root waiting to join. */
 export const still = (rt: WebgpuPagesRuntime) =>
   !pendingClassMoves(rt)?.size && !rt.growth?.roots.length && !rt.growth?.copies.length
 
-/** A session opened on nothing that `sources` joined, each drawn by its rows, a root a row. One
- *  primitive for them all, as one resource's batches share one. `options`, the session's;
- *  `device`, its mock's. */
-export async function movingSession(
-  sources: readonly DrawSource[],
-  options: Partial<EngineContext> = {},
-  device?: FakeDeviceOptions,
-) {
-  const { rt, gpu, events } = await drawnQuad(
+/** A session on the quad's scene emptied — no node, no primitive, no draw —, its page index ready
+ *  for the page a source brings. `options`, the session's; `device`, its mock's. */
+export const emptySession = (options: Partial<EngineContext> = {}, device?: FakeDeviceOptions) =>
+  drawnQuad(
     { maxResidentPages: 64, ...options },
     {
       ...quadScene(),
@@ -117,6 +130,16 @@ export async function movingSession(
     } as unknown as ReturnType<typeof quadScene>,
     device,
   )
+
+/** A session opened on nothing that `sources` joined, each drawn by its rows, a root a row. One
+ *  primitive for them all, as one resource's batches share one. `options`, the session's;
+ *  `device`, its mock's. */
+export async function movingSession(
+  sources: readonly DrawSource[],
+  options: Partial<EngineContext> = {},
+  device?: FakeDeviceOptions,
+) {
+  const { rt, gpu, events } = await emptySession(options, device)
   const drawn = primitive(7, 'held')
   for (const source of sources)
     assert.equal(await addWebgpuPlacements(rt, source, drawn), undefined, 'joined')

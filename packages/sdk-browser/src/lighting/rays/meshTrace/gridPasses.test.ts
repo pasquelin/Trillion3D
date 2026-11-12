@@ -8,6 +8,7 @@ import {
 } from '../../../../../sdk-core/src/contracts/meshDistanceFieldTraceOptions.ts'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import { hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
+import { resourcesOn } from './bindResources.fixture.ts'
 import { sceneLayoutEntries } from '../../distanceField/sceneBindings.ts'
 import { gridCellCount, meshGridShape } from './gridParams.ts'
 import { gridCellBytes } from './layout.ts'
@@ -23,16 +24,7 @@ function grid(view: [number, number] = [256, 256], binding = 2 ** 30) {
   })
   const device = gpu.device as GPUDevice
   const held: MeshGridHeld = { view: undefined, why: undefined }
-  const texture = device.createTexture({ size: [64, 64], format: 'rgba8unorm', usage: 4 })
-  const resources = (entries: GPUBindGroupLayoutEntry[]) =>
-    entries.map(({ binding, buffer, sampler }) => ({
-      binding,
-      resource: buffer
-        ? { buffer: device.createBuffer({ size: 256, usage: 64 | 128 }) }
-        : sampler
-          ? device.createSampler()
-          : texture.createView(),
-    }))
+  const resources = resourcesOn(device)
   const depth = { resources: resources(hizDepthEntries(0, 2)).map((e) => e.resource) }
   const inputs = (): MeshGridInputs => ({
     depth: depth as never,

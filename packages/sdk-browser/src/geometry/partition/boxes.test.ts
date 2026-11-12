@@ -11,9 +11,8 @@ function world() {
   return { root, core }
 }
 
-test('a page of the index holds its cells wherever the parents moved since the declaration', () => {
-  const { root, core } = world()
-  const boxes = createCellBoxes([0], root, [core])
+/** A page of one parent declared at 5 km, its cells read once and found as declared. */
+function declaredPage(boxes: ReturnType<typeof createCellBoxes>) {
   const page = {
     declared: [5000, 0, 0, 5001, 1, 1],
     parents: [0],
@@ -22,6 +21,13 @@ test('a page of the index holds its cells wherever the parents moved since the d
   }
   boxes.refresh()
   assert.deepEqual([...boxes.around(page)], [5000, 0, 0, 5001, 1, 1], 'as declared')
+  return page
+}
+
+test('a page of the index holds its cells wherever the parents moved since the declaration', () => {
+  const { root, core } = world()
+  const boxes = createCellBoxes([0], root, [core])
+  const page = declaredPage(boxes)
   core.position.set(-5000, 0, 0)
   boxes.refresh()
   // Its cells may hang under the parent moved, or under the root that did not.
@@ -37,14 +43,7 @@ test('a page holds its cells where a placement poses their parent, the graph’s
   const boxes = createCellBoxes([0], root, [core], (parent) =>
     parent === core ? posed.core : undefined,
   )
-  const page = {
-    declared: [5000, 0, 0, 5001, 1, 1],
-    parents: [0],
-    box: new Float64Array(6),
-    written: -1,
-  }
-  boxes.refresh()
-  assert.deepEqual([...boxes.around(page)], [5000, 0, 0, 5001, 1, 1], 'as declared')
+  const page = declaredPage(boxes)
   // The placement moves the core node 5 km back; the graph's node stands where its file put it.
   posed.core = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -5000, 0, 0, 1])
   boxes.refresh()

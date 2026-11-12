@@ -9,16 +9,14 @@ import { storageBufferCount, withinDefaults } from '../../../gpu/core/stageLimit
 import { wgslComputeLayout } from '../../../gpu/core/wgslBindings.fixture.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { limitOf } from '../../../../../../tests/kit/fakeDevice/limitRules.ts'
-import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { dispatchedEntries } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { VSM_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
-import { pipelinesSettled } from '../../deferred/compileLedger.ts'
 import { vsmFilterableKernels } from './filterableWgsl.ts'
 import { vsmPageManagementKernels } from './pageManagementWgsl.ts'
 import { vsmPageManagementPipes } from './pageManagementPass.ts'
-import { encodeVsmAfterRaster } from './pageManagementEncode.ts'
 import { vsmPhysicalPageKernels } from './physicalPagesWgsl.ts'
-import { createVsmResources, vsmBindGroupLayoutEntries } from './resources.ts'
+import { afterRasterTwice } from './afterRaster.fixture.ts'
+import { vsmBindGroupLayoutEntries } from './resources.ts'
 import {
   VSM_FILTER_ARGS_BORDER,
   VSM_FILTER_ARGS_MERGE,
@@ -72,25 +70,11 @@ test('the filters are registered with the page management’s kernels only in a 
 })
 
 test('the chain: X, Y, the border, the merge down, the merged border, each by its arguments', async () => {
-  const fake = fakeDevice({
-    limits: { maxStorageBuffersPerShaderStage: 10, maxStorageBufferBindingSize: 1 << 27 },
-  })
-  const res = createVsmResources(fake.device, { ...MAPS, prefilteredDistant: true })
-  res.filterable!.active = true
-  const options = { stats: false, lruAllocation: false, fullClears: false }
-  const frame = {
-    ...{ device: fake.device, mapCount: 3 },
-    options: { ...options, skipDynamicInvalidation: false },
-  }
-  const encode = () => {
-    const steps = new ComputeRun().begin(fake.device.createCommandEncoder())
-    encodeVsmAfterRaster(steps, res, frame)
-    steps.end()
-  }
-  // The first frame asks the pipelines, which compile before the next.
-  encode()
-  await pipelinesSettled(fake.device)
-  encode()
+  const { fake, res } = await afterRasterTwice(
+    { ...MAPS, prefilteredDistant: true },
+    3,
+    (made) => void (made.filterable!.active = true),
+  )
   // The kit’s untimed encoder runs the steps in one pass, ended for the clear and begun again.
   assert.deepEqual(fake.commands.slice(-3), [
     `compute ${VSM_PASS_PREFIX}afterRaster`,

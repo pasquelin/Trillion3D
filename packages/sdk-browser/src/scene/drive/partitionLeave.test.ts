@@ -10,7 +10,7 @@ import {
   frameRef,
   recording,
   standIn,
-  streamer,
+  pendingStreamer,
   frameOn,
 } from './partitionFrame.fixture.ts'
 
@@ -68,12 +68,7 @@ test('partitions left together are each let go, whatever one close throws', () =
 })
 
 test('a walk a frame cuts short lets no read go and leaves what blocks as told', () => {
-  const unpinned: string[] = []
-  const port = {
-    ...streamer().port,
-    readBytes: () => new Promise(() => {}),
-    unpin: (url: string) => void unpinned.push(url),
-  } as ReturnType<typeof streamer>['port']
+  const { port, unpinned } = pendingStreamer()
   let throws = false
   const thrower = standIn({
     frame: () => {

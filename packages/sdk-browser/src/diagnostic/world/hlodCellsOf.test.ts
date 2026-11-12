@@ -3,22 +3,15 @@
 // objects the actor poured and every cell above them, each as `hlodCell` shows it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CHAIN_ACTOR } from '../../../../sdk-core/src/manifest/worldRoots.ts'
 import { cellsOfActor, hlodCellsOf } from './hlodCellInfo.ts'
+import { CELL_CHAIN } from './hlodChain.fixture.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import { drawnWorldRoots } from '../../geometry/hlod/drawnChain.ts'
 
-/** HLOD 0 cells 0, 1 and 2, the first two's HLOD 1 lying in cell 3, the last's and cell 3's in
- *  cell 4, a top cell of HLOD 2 actors none is built of. The house poured objects into cells 0
- *  and 1, the tree into cell 1, the well into cell 2. */
-const { built } = CHAIN_ACTOR
+/** The house poured objects into cells 0 and 1, the tree into cell 1, the well into cell 2, over
+ *  the cell chain of `CELL_CHAIN`. */
 const roots = {
-  chain: {
-    parent: Int32Array.of(3, 3, 4, 4, -1),
-    level: Uint8Array.of(0, 0, 0, 1, 2),
-    actorLevel: Uint16Array.of(1, 1, 1, 2, 3),
-    actor: Uint8Array.of(built, built, built, built, 0),
-  },
+  chain: CELL_CHAIN,
   objects: {
     nodeStart: Uint32Array.of(0, 1, 3, 4, 4, 4),
     nodes: Uint32Array.of(0, 1, 2, 3),

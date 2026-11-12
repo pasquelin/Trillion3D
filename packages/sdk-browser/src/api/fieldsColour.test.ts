@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import { light } from '../../../sdk-core/src/world/light/light.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
-import type { Material } from '../../../sdk-core/src/world/material/material.ts'
 import { MATERIAL_COLOURS } from '../../../sdk-core/src/world/material/material.ts'
 import { Color } from '../../../sdk-core/src/world/math/color.ts'
 import { UNSET_FIELDS } from '../../../sdk-core/src/world/fields/fieldTables.ts'
 import { fields, type Fields } from './fieldsFamily.ts'
+import { heard } from './fieldsHeard.fixture.ts'
 
 // A colour by name: given to its member as it came, set in place where the member has no setter,
 // held to its rule, unset where the object may leave it unset.
@@ -16,14 +16,6 @@ let byName: Fields
 before(async () => {
   byName = await fields()
 })
-
-/** A material of `kind` and the writes its wearers hear. */
-function heard(make: () => Material = material.meshStandard) {
-  const made = make()
-  const told = { writes: 0 }
-  made._listeners.subscribe(() => void told.writes++)
-  return { made, told }
-}
 
 test('a colour by name is given to the member as it came: a material holds a colour given it, as its typed member does', () => {
   const [typed, named] = [material.meshStandard(), material.meshStandard()]

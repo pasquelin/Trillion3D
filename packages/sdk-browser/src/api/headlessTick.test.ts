@@ -18,22 +18,7 @@ import { frameQueue } from '../frame/schedule/frameQueue.fixture.ts'
 import { createWorld, type World } from '../session/world/world.ts'
 import { controlsLoop } from '../session/world/controls/controlsHandle.ts'
 import { headless } from './headlessFamily.ts'
-
-/** Each frame lives 10 ms, whatever the wall clock. */
-const STEP_MS = 10
-
-/** A world that draws: `createWorld` on a mock device, its page leading it, disposed after `t`. */
-function drawingWorld(t: TestContext) {
-  t.mock.method(console, 'error', () => {})
-  t.mock.method(console, 'warn', () => {})
-  installGpuGlobals()
-  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
-  const gpu = fakeDevice(BACKEND)
-  const options = { interactive: false, device: gpu.device, fixedTimeStep: STEP_MS }
-  const world = createWorld(canvasOf(gpu.device), options)
-  t.after(() => world.dispose())
-  return world
-}
+import { drawingWorld, framed, STEP_MS } from '../session/world/drawingWorld.fixture.ts'
 
 /** `world`'s scene given a box sliding 10 m a second on a clip, and its hooks heard: what each
  *  frame lives, in order — the time ahead of it, then its delta, time, number and the box's place. */
@@ -51,15 +36,6 @@ function scripted(world: World) {
   world.beforeFrame(({ delta, time }) => log.push(['before', delta, time, box.position.x]))
   world.onFrame(({ delta, time, frame }) => log.push(['after', delta, time, frame, box.position.x]))
   return log
-}
-
-/** One frame asked of `world`, waited for until its hooks heard it: a world that draws may draw it
- *  once its session can. */
-async function framed(world: World, log: unknown[]) {
-  const heard = log.length
-  world.render()
-  for (let turn = 0; log.length === heard && turn < 500; turn++) await new Promise(setImmediate)
-  assert.ok(log.length > heard, 'the frame was lived')
 }
 
 test('a headless world’s render lives a frame at once, as a world that draws lives it: the same hooks, deltas, times and clip', async (t) => {

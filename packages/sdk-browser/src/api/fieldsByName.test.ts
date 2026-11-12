@@ -3,26 +3,18 @@ import { before, test } from 'node:test'
 import { geometry } from '../../../sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../sdk-core/src/world/light/light.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
-import type { Material } from '../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import { Color } from '../../../sdk-core/src/world/math/color.ts'
 import { FIELD_KINDS } from '../../../sdk-core/src/world/fields/fieldTables.ts'
 import type { FieldTarget } from '../../../sdk-core/src/world/fields/fieldTypes.ts'
 import { fields, type Fields } from './fieldsFamily.ts'
+import { heard } from './fieldsHeard.fixture.ts'
 
 /** The fields by name, loaded once: every call below checked and written at once. */
 let byName: Fields
 before(async () => {
   byName = await fields()
 })
-
-/** A material of `kind` and the writes its wearers hear. */
-function heard(make: () => Material = material.meshStandard) {
-  const made = make()
-  const told = { writes: 0 }
-  made._listeners.subscribe(() => void told.writes++)
-  return { made, told }
-}
 
 test('the fields by name load once: every call answers the same object', async () => {
   assert.equal(await fields(), byName)

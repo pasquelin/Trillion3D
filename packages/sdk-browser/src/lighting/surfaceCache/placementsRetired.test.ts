@@ -4,31 +4,10 @@
 // back hands it to the generation drawn again, its number and cards kept.
 import test, { afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { SURFACE_CACHE_RULES } from '../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
-import { createSurfaceCache } from '../../../../sdk-core/src/lighting/surfaceCache/state.ts'
-import type { MeshCards } from '../../../../sdk-core/src/lighting/meshCardsFile.ts'
 import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
-import { createCardPlacements, type CardRoot } from './placements.ts'
-
-const cards = {
-  mesh: 7,
-  hlodCell: false,
-  mostlyTwoSided: false,
-  min: [-1, -1, -1],
-  max: [1, 1, 1],
-  cards: [
-    {
-      origin: [0, 0, 0],
-      extent: [1, 1, 0.1],
-      axisX: [1, 0, 0],
-      axisY: [0, 1, 0],
-      axisZ: [0, 0, 1],
-      direction: 5,
-    },
-  ],
-} satisfies MeshCards
+import type { CardRoot } from './placements.ts'
+import { cacheOf, disposeMade, MESH_SEVEN, placementsOf } from './placements.fixture.ts'
 
 type Root = { -readonly [K in keyof CardRoot]: CardRoot[K] }
 
@@ -42,16 +21,12 @@ const primitive = (elements: Float64Array, retired = false): Root => ({
   worn: { surface: { version: 0, transparent: false, emissive: [0, 0, 0] } },
 })
 
-const made: ReturnType<typeof createCardPlacements>[] = []
-afterEach(() => {
-  for (const placements of made.splice(0)) placements.dispose()
-})
+afterEach(disposeMade)
 
 /** The placements over `roots`, synced by `sync`. */
 function placed(roots: readonly Root[]) {
-  const cache = createSurfaceCache(resolveSettings(SURFACE_CACHE_RULES, {}))
-  const placements = createCardPlacements([cards])
-  made.push(placements)
+  const cache = cacheOf()
+  const placements = placementsOf([MESH_SEVEN])
   const sync = () => placements.sync(cache, roots, 0, () => 1, false, 0)
   sync()
   const [id] = cache.placements.keys()

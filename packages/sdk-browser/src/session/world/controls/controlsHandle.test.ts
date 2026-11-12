@@ -8,6 +8,7 @@ import { fixtureDrag, fixtureSurface } from '../../../camera/controls/controls.f
 import { facing } from '../../../camera/controls/steering.fixture.ts'
 import { worldControlsHandle } from './controlsHandle.ts'
 import { floorPhysics } from '../characterSource.fixture.ts'
+import { onFloor } from './controlsOnFloor.fixture.ts'
 
 test('`world.controls` hands its limits to the orbit it drives, and keeps them for the next', () => {
   const camera = new Camera('perspective')
@@ -114,21 +115,7 @@ test('`world.controls.autoForward` cruises flight alone, kept across kinds, and 
 })
 
 test('`world.controls` as a character falls onto the physics, walks, jumps, and rests still', () => {
-  const camera = new Camera('perspective')
-  camera.position.set(0, 3, 0)
-  const surface = fixtureSurface(400)
-  let redraws = 0
-  const controls = worldControlsHandle(
-    'character',
-    () => camera,
-    surface.element,
-    () => redraws++,
-    floorPhysics(),
-  )
-  const live = (seconds: number) => {
-    for (let t = 0; t < seconds - 1e-9; t += 1 / 60) controls.update(1 / 60)
-  }
-  live(2)
+  const { camera, surface, controls, live, redraws } = onFloor()
   assert.equal(controls.onGround, true)
   assert.ok(Math.abs(camera.position.y - controls.eyeHeight) < 1e-6)
   surface.key('keydown', { code: 'KeyW' })
@@ -137,9 +124,9 @@ test('`world.controls` as a character falls onto the physics, walks, jumps, and 
   assert.ok(camera.position.z < -2.5 && controls.velocity.z < -3, `walked to ${camera.position.z}`)
   surface.key('keyup', { code: 'KeyW' })
   live(2)
-  const before = redraws
+  const before = redraws()
   live(1)
-  assert.equal(redraws, before, 'a character at rest asks for no frame')
+  assert.equal(redraws(), before, 'a character at rest asks for no frame')
   let jumps = 0
   controls.onJump = () => jumps++
   surface.key('keydown', { code: 'Space' })

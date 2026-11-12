@@ -7,10 +7,9 @@
  * CPU: a few dozen shapes; nothing allocated but the answer.
  */
 import { rayTriangle } from '../../../../math/src/geometry/rayTriangle.ts'
-import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
-import { transformAffinePoint, transformDirectionRow } from '../../../../math/src/vector/vector.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { origin, rayInto, through } from '../../guides/rayInFrame.ts'
 import type { RagdollPick, RagdollPickKind } from './ragdollTypes.ts'
 
 /** What a pick reads of one part's guides: its capsule's mesh, half height and radius along its
@@ -22,20 +21,6 @@ export interface PickedPart {
   radius: number
   cone: Object3D | null
   triangles: Float64Array
-}
-
-/** The ray in the frame of the guide read now: its origin and its direction, as long as the
- *  world's unit one — its parameter the world's distance in a frame of no scale. */
-const inverse = new Float64Array(16),
-  origin = new Float64Array(3),
-  through = new Float64Array(3)
-
-/** `ray` taken into `node`'s frame as it stands (`origin`, `through`). */
-function into(node: Object3D, ray: Ray) {
-  invertMatrix4(inverse, node.matrixWorld.elements)
-  const { origin: o, direction: d } = ray
-  transformAffinePoint(origin, inverse, o.x, o.y, o.z)
-  for (let r = 0; r < 3; r++) through[r] = transformDirectionRow(inverse, r, d.x, d.y, d.z)
 }
 
 /** The ray parameter where the ray first meets the sphere of `radius` centred at `y` on the y
@@ -102,7 +87,7 @@ export function pickGuides(
   for (let k = 0; k < parts.length; k++) {
     const { capsule, cone, half, radius, triangles } = parts[k]
     if (shown(capsule, root)) {
-      into(capsule, ray)
+      rayInto(capsule.matrixWorld.elements, ray)
       const t = capsuleAhead(half, radius)
       if (t < best) {
         best = t
@@ -111,7 +96,7 @@ export function pickGuides(
       }
     }
     if (!cone || !shown(cone, root)) continue
-    into(cone, ray)
+    rayInto(cone.matrixWorld.elements, ray)
     const t = trianglesAhead(triangles, best)
     if (t < best) {
       best = t

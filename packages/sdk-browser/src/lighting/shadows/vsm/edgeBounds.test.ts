@@ -5,17 +5,13 @@
 // the merge's.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
-import { pipelinesSettled } from '../../deferred/compileLedger.ts'
-import { encodeVsmAfterRaster } from './pageManagementEncode.ts'
-import { createVsmResources } from './resources.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
 import { f32Bits, fromF32Bits } from '../../../../../math/src/float/bits.ts'
 import { maxOf, minOf } from '../../../../../math/src/sequence/lists.ts'
 import { vsmPhysicalPageKernels } from './physicalPagesWgsl.ts'
+import { afterRasterTwice } from './afterRaster.fixture.ts'
 import { vsmLayout } from './layout.ts'
 import { VSM_EDGE_ARGS_WORD } from './edgeBoundsWgsl.ts'
 
@@ -157,25 +153,8 @@ test('a word never written is no bound, nor is a tile holding a word that is no 
 /** The indirect dispatches a frame's post render (`encodeVsmAfterRaster`) reads from the clears' arguments, on a set of
  *  `classic` maps or not, once its pipelines are compiled: each kernel's entry and the byte its arguments start at. */
 async function afterRaster(classic: boolean) {
-  const fake = fakeDevice({
-    limits: { maxStorageBuffersPerShaderStage: 10, maxStorageBufferBindingSize: 1 << 27 },
-  })
   const layout = { coverMode: 'suns', fullMapCapacity: 1, poolPages: 256, classic } as const
-  const res = createVsmResources(fake.device, layout)
-  const options = { stats: false, lruAllocation: false, fullClears: false }
-  const frame = {
-    ...{ device: fake.device, mapCount: 1 },
-    options: { ...options, skipDynamicInvalidation: false },
-  }
-  const encode = () => {
-    const steps = new ComputeRun().begin(fake.device.createCommandEncoder())
-    encodeVsmAfterRaster(steps, res, frame)
-    steps.end()
-  }
-  // The first frame asks the pipelines, which compile before the next.
-  encode()
-  await pipelinesSettled(fake.device)
-  encode()
+  const { fake, res } = await afterRasterTwice(layout, 1)
   return fake.dispatches
     .filter(({ buffer }) => buffer === res.clearArgs)
     .map(({ entryPoint, offset }) => [entryPoint, offset])
