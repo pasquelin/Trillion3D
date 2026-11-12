@@ -1,0 +1,122 @@
+// Where the animated caster's ways differ from the fresh lamp, read part by part (`animatedCasterPage.ts`), once one
+// of them differs. The plays again hold the ways that differed and the mixer, whose clip the others follow (`replayed`):
+// a way not replayed is named by no reading. Each reading names a candidate cause of the difference:
+//   - `late`: the ways replayed and the fresh lamp played again and drawn on past their hold, then held again. A
+//     difference that goes is a history the view was held on before it had forgotten the motion (a settle too short
+//     somewhere in the chain the image reads); one that stays is a state the engine never draws again (a cache that
+//     keeps the light or the shadow of a pose the lamp left). Its second fresh lamp is the floor: two worlds of one
+//     history differ by it, and no count at or under it is a trail.
+//   - `cuts`: the ways played again with one part of the engine cut at a time, each against its own fresh lamp (`CUTS`):
+//     the part whose cut leaves no difference holds what the lamp left.
+import {
+  WAYS,
+  against,
+  located,
+  whereDiffers,
+  type CutReading,
+  type Late,
+  type Played,
+  type Reading,
+  type Way,
+  type Where,
+} from './animatedCasterReading.ts'
+
+/** What a world leaves out: settings of its own (`world`), the room spot's shadow (`roomShadow` false). */
+export type SceneCut = { world?: Record<string, unknown>; roomShadow?: boolean }
+
+/** The page's play of the ways under a cut (`playWays`): the mixer always, the ways of `ways`, the fresh lamp; with
+ *  `late`, the worlds drawn on past their hold and a second fresh lamp. */
+type Play = (cut: SceneCut, ways: readonly Way[], late?: boolean) => Promise<Played>
+
+/** The indirect light, cut whole: the screen probes (and the world's probes they read), the reflections, the occlusion. */
+const INDIRECT_OFF = { screenProbes: false, reflectionQuality: 'off', ambientOcclusionIntensity: 0 }
+
+/**
+ * The parts a residue is looked for in, each cut alone, and the names they answer to:
+ * - the shadow maps: their cache off — every light drawn whole each frame, so no page holds a pose the lamp left —
+ *   (`shadowCache`), the stale of a box hidden in the last depth pyramid made all the same (`staleHiddenBox`), the room
+ *   spot's shadow at all (`roomShadow`);
+ * - the indirect light whole (`indirect`), then each of its parts alone: the screen probes (`screenProbes`), the
+ *   reflections (`reflections`), the occlusion (`occlusion`), the surface cache's radiosity (`radiosity`), and the
+ *   cache's light with every tile lit at every update (`cacheFullUpdate`), so that its settle blends each tile as many
+ *   times as it runs — a residue it takes away is the cache held with tiles its updates had not reached enough times;
+ * - what stays with the indirect light cut, attributed: to the shadow maps' cache (`indirectShadowCache`), to the room
+ *   spot's shadow at all (`indirectRoomShadow`; a count left there is the direct image: the bulb's spot, the lamp's cut).
+ */
+const CUTS: Record<string, SceneCut> = {
+  shadowCache: { world: { shadowCache: false } },
+  staleHiddenBox: { world: { shadowCacheInvalidateUseHzb: false } },
+  roomShadow: { roomShadow: false },
+  indirect: { world: INDIRECT_OFF },
+  screenProbes: { world: { screenProbes: false } },
+  reflections: { world: { reflectionQuality: 'off' } },
+  occlusion: { world: { ambientOcclusionIntensity: 0 } },
+  radiosity: { world: { surfaceCacheRadiosity: false } },
+  cacheFullUpdate: { world: { surfaceCacheLightingForceFullUpdate: true } },
+  indirectShadowCache: { world: { ...INDIRECT_OFF, shadowCache: false } },
+  indirectRoomShadow: { world: INDIRECT_OFF, roomShadow: false },
+}
+
+/** The ways a play holds, in their order. */
+const playedWays = ({ cases }: Played) => WAYS.filter((way) => cases[way])
+
+/** Each way of a play under a cut, against that play's fresh lamp. */
+function cutReading(played: Played): CutReading {
+  const reading: CutReading = {}
+  const fresh = played.cases.fresh!.image.pixels
+  for (const way of playedWays(played)) reading[way] = located(played.cases[way]!.image, fresh)
+  return reading
+}
+
+/** What the late play (`Late`) reads: its worlds at the hold and drawn on past it. */
+function lateOf(played: Played): Late {
+  const { mixer, fresh, fresh2 } = played.cases
+  const late: Late = {
+    freshAgainstFresh: against(fresh2!.image.pixels, fresh!.image.pixels),
+    held: {},
+    after: {},
+    mixerMoved: against(mixer!.late!.pixels, mixer!.image.pixels),
+    freshMoved: against(fresh!.late!.pixels, fresh!.image.pixels),
+  }
+  for (const way of playedWays(played)) {
+    const { image, late: after } = played.cases[way]!
+    late.held[way] = against(image.pixels, fresh!.image.pixels).differing
+    late.after[way] = against(after!.pixels, fresh!.late!.pixels)
+  }
+  return late
+}
+
+/** What `read` reads of a play, or the error that refused the play. */
+async function readOr<T>(played: Promise<Played>, read: (played: Played) => T) {
+  try {
+    return read(await played)
+  } catch (error) {
+    return String(error)
+  }
+}
+
+/** Where the ways of the first play (`first`) differ from its fresh lamp (`differing`, each way's count), the mixer
+ *  against the script, and the plays again of the ways that differed — the mixer always, whose clip the others follow —:
+ *  the late play and the plays under each cut (`CUTS`), each reading or the error that refused it. */
+export async function residueOf(
+  first: Played,
+  differing: Record<Way, { differing: number }>,
+  play: Play,
+): Promise<NonNullable<Reading['residue']>> {
+  const { cases } = first
+  const fresh = cases.fresh!.image
+  const where: Partial<Record<Way, Where>> = {}
+  for (const way of WAYS) where[way] = whereDiffers(cases[way]!.image, fresh.pixels)
+  const ways = WAYS.filter((way) => way === 'mixer' || differing[way].differing > 0)
+  const late = await readOr(play({}, ways, true), lateOf)
+  const cuts: Record<string, CutReading | string> = {}
+  for (const [name, cut] of Object.entries(CUTS))
+    cuts[name] = await readOr(play(cut, ways), cutReading)
+  return {
+    mixerAgainstScript: against(cases.mixer!.image.pixels, cases.script!.image.pixels),
+    where,
+    replayed: ways,
+    late,
+    cuts,
+  }
+}
