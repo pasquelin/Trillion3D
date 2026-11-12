@@ -74,7 +74,7 @@ test('a held frame composes the image the canvas alone got with its finishing, a
 
 /** The words of a view's uniform the lighting writes (`update`), its exposure shown at `shown`. */
 const wordsShownAt = (shown: number) => {
-  const direct = [...ZERO_DIRECT]
+  const direct: number[] = [...ZERO_DIRECT]
   direct[DIRECT_AT.shown] = shown
   return direct
 }
