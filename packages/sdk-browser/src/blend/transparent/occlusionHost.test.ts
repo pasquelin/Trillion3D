@@ -2,12 +2,18 @@
 // (`entryCorners.ts`, the shipped WGSL the fake device runs), word for word the CPU oracle's. A new
 // age sends every entry's inputs and the never-culled bits; a page bounded elsewhere sends its own
 // entry's inputs alone; a moving glass derives its own entries again and sends no input — never
-// every entry of the table.
+// every entry of the table. A transparent first brought after the first image holds no frame on
+// the entries kernel: it is drawn untested until the kernel lands.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { refreshTransparentCorners } from './occlusionHost.ts'
 import { askEntryCorners } from './entryCorners.ts'
-import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import {
+  heldCompiles,
+  noteFirstImage,
+  pipelinesSettled,
+} from '../../lighting/deferred/compileLedger.ts'
+import { COMPOSE_ROWS_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { CORNER_VALUES } from '../../gpu/core/boxProjectWgsl.ts'
 import { packPageCorners } from '../../visibility/passes/corners.fixture.ts'
 import { moveRootRows } from '../../frame/render/movedRoot.ts'
@@ -121,6 +127,21 @@ test('a new age derives every entry; a page bounded elsewhere sends its own entr
   assert.deepEqual(inputs(), [[2, 1]], 'its entry’s inputs alone')
   assert.equal(unculled(), 1, 'the never-culled bits are kept')
   assert.deepEqual(blendState.occlusionMoved, { from: Infinity, to: -1 })
+  assert.deepEqual(held(), oracle())
+})
+
+test('a transparent first brought after the first image holds no frame: its entries kernel is started, every entry drawn untested until it lands', async () => {
+  const { rt, held, oracle, image, inputs } = runtime()
+  const device = rt.gpu.device!
+  noteFirstImage(device)
+  const waited = () => heldCompiles(device).filter((label) => label === COMPOSE_ROWS_PASS)
+  askEntryCorners(rt, device)
+  assert.deepEqual(waited(), [], 'the frame’s entry asks it of no frame')
+  assert.equal(image(), 0, 'compiling: nothing derived, the test reads no corner')
+  assert.deepEqual(inputs(), [], 'nothing sent meanwhile')
+  assert.deepEqual(waited(), [], 'nor does the image wait for it')
+  await pipelinesSettled(device)
+  assert.equal(image(), 1, 'landed: every entry derived')
   assert.deepEqual(held(), oracle())
 })
 

@@ -12,7 +12,8 @@ import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { chainReady } from '../../lighting/deferred/fullscreen.ts'
+import { chainCompiled } from '../../lighting/deferred/fullscreen.ts'
+import { askedWhileLoading } from '../../lighting/deferred/compileLedger.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { liveBuffer } from '../../gpu/bind/liveEntries.ts'
 import { COMPOSE_ROWS_PASS } from '../../diagnostic/time/stage/passLabels.ts'
@@ -53,14 +54,17 @@ function grownPageBox(into: Float64Array, o: number, rec: PageRec, rootReach?: n
 /** The entries kernel, once a device, compiled off the thread (`askEntryCorners`). */
 const entryKernel = autoKernel(COMPOSE_ROWS_PASS, ENTRY_CORNERS_WGSL, ENTRY_CORNERS_ENTRY)
 
-/** Asks the entries kernel at a frame's entry once the scene holds a transparent table. */
+/** The entries kernel at a frame's entry once the scene holds a transparent table: asked before
+ *  the session's first image, that image waiting for it; started after it, no frame held
+ *  (`askedWhileLoading`) — a transparent first brought then is drawn untested until it lands. */
 export function askEntryCorners(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (rt.blendState.table) entryKernel(device).ask()
+  if (rt.blendState.table) askedWhileLoading(device, entryKernel(device))
 }
 
 /** Whether the entries kernel is compiled: the test reads the corners it derives, so the whole
- *  chain (inputs sent, test, compaction's verdict) waits for it (`refreshTransparentCorners`). */
-export const entryCornersReady = (device: GPUDevice) => chainReady(entryKernel(device))
+ *  chain (inputs sent, test, compaction's verdict) waits for it (`refreshTransparentCorners`) —
+ *  started where it was not, never asked: the frames meanwhile strip no entry, none held. */
+export const entryCornersReady = (device: GPUDevice) => chainCompiled(entryKernel(device))
 
 export function createEntryCorners() {
   return {
