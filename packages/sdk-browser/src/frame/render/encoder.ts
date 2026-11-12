@@ -24,7 +24,7 @@ import { viewProj } from '../backend/helpers.ts'
 import { enginePose } from '../../camera/world.ts'
 import { composesOffscreen } from '../../diagnostic/experiments/gpuVariant.ts'
 import type { WebgpuPagesCore } from '../backend/runtime.ts'
-import { letShownDisplayGo } from '../io/displayRead.ts'
+import { displaySubmitted } from '../io/displayRead.ts'
 import { queueSubmits, rawEncoder } from '../../gpu/core/sessionHandle.ts'
 import { distanceFieldsSubmitted } from '../../lighting/distanceField/frame.ts'
 import { hzbOcclusionSubmitted } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
@@ -210,8 +210,9 @@ export function abandonFrameEncoder(rt: WebgpuPagesCore) {
   const dropped = timing.frameEncoder
   if (!dropped) return
   timing.frameEncoder = undefined
-  // Nothing it composed reaches the display: held frames do not present it (`freshDisplay`).
-  rt.gpu.composedDisplay = undefined
+  // Nothing it composed reaches the display, which keeps the image last submitted into it
+  // (`displaySubmitted`).
+  rt.gpu.composingDisplay = rt.gpu.composingCanvas = undefined
   // Each release runs whatever another threw; the first error is thrown once all ran.
   runAll([
     () => cardCaptureDropped(rt.run),
@@ -435,10 +436,9 @@ function countInFlight(run: WebgpuPagesCore['run'], device: GPUDevice) {
 
 /** The image the queue took, closed: the timed image as soon as the queue is confirmed to have taken
  *  it, before anything that reads back, inspects or traces — its number is the timing samples' own —,
- *  then its readbacks, the inspection asked, its revision, the display kept for the image before
- *  it let go where it composed into the display (`letShownDisplayGo`), and its trace. Each step
- *  runs whatever another threw, so a closing that throws strands no readback; the first error is
- *  thrown once all ran. */
+ *  then its readbacks, the inspection asked, its revision with the display's state where it was
+ *  composed for the display (`displaySubmitted`), and its trace. Each step runs whatever another
+ *  threw, so a closing that throws strands no readback; the first error is thrown once all ran. */
 function closeSubmitted(
   rt: WebgpuPagesCore,
   encoder: GPUCommandEncoder,
@@ -456,8 +456,10 @@ function closeSubmitted(
     () => {
       if (main && !capture.capturing) run.inspect?.()
     },
-    () => void run.imageRevision++,
-    () => letShownDisplayGo(rt.gpu),
+    () => {
+      run.imageRevision++
+      displaySubmitted(rt)
+    },
     () => traceSubmit(rt, width, height),
   ])
 }

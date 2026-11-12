@@ -368,8 +368,9 @@ function composeImage(
   const shown = difference || atlas ? undefined : presentation
   run.gpuDrawCalls++
   const writesDisplay = writesDisplayOf(rt, shown, filter)
-  gpu.canvasOnly = writesDisplay ? undefined : { clear, composed, asIs, source }
-  gpu.composedDisplay = gpu.displayTexture
+  // The display's state once this image is submitted (`displaySubmitted`); dropped, it is not.
+  gpu.composingCanvas = writesDisplay ? undefined : { clear, composed, asIs, source }
+  gpu.composingDisplay = gpu.displayTexture
   // The linear image the materials in the place of the tone mapper read.
   noteToneSource(rt, composed?.color ?? gpu.hdrView!, !!accumulated)
   gpu.deferred!.compose(

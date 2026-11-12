@@ -48,10 +48,11 @@ function reportProgress(rt: WebgpuPagesRuntime) {
 }
 
 /** The settled image read back, one read per revision: whoever asks while the current image's read
- *  is under way waits for it. Kept for the revision it was read at. Targets made again that no
- *  frame composed into yet hold no image (`freshDisplay`) and are never read: the display the
- *  targets before held, which the canvas keeps showing, is read in their place (`shownDisplay`).
- *  None where none is kept — another display size, no image composed yet —: nothing to read. */
+ *  is under way waits for it. Kept for the revision it was read at. A frame dropped leaves the
+ *  display holding the image before it, which is read. Targets made again that no image was
+ *  submitted into yet hold none (`freshDisplay`) and are never read: the display the targets
+ *  before held, which the canvas keeps showing, is read in their place (`shownDisplay`). None where
+ *  none is kept — another display size, no image submitted yet —: nothing to read. */
 export function readbackImage(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
   const { run, gpu, capture, signal } = rt
   if (capture.capturePending && capture.pendingRevision === run.imageRevision)
