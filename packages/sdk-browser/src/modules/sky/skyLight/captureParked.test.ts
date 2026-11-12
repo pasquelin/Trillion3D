@@ -1,7 +1,7 @@
 // The FPS rule over the backdrop: a real-time capture whose sky is the backdrop is made again only as
 // what its faces read moves — the picture, the fog, the clouds, the sun, the place —, never as the
 // camera moves (counted: nothing drawn, nothing dispatched), nor as the world's clock runs under
-// clouds that neither drift nor storm; and a picture written into a specified
+// clouds that neither drift nor storm or that it keeps out; and a picture written into a specified
 // cubemap given no cube (a film) is made again on the capture's slices, the ready cube read meanwhile.
 // Made whole at each image, a look that moves at each begins the bounce's light at none of them.
 import test from 'node:test'
@@ -9,7 +9,10 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { resolveCloudPart, type CloudPart } from '../../../../../sdk-core/src/modules/sky/clouds.ts'
 import { DEFAULT_SKY_QUALITY } from '../../../../../sdk-core/src/modules/sky/quality.ts'
+import { airlessAirOf } from '../../../lighting/atmosphere/airless.ts'
 import { DEFAULT_AIR_SHAPE } from '../../../lighting/atmosphere/shape.ts'
+import { createFogStandIns } from '../../../lighting/fog/read.ts'
+import { materialEntries } from '../clouds/materialEntries.fixture.ts'
 import { createSkyLightCapture } from './capture.ts'
 import type { SkyLightBackdrop, SkyLightInputs } from './captureInputs.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
@@ -122,46 +125,79 @@ test('made whole at each image over the backdrop, a real-time cube tells the pic
   capture.dispose()
 })
 
-// Clouds that neither drift nor storm are the same at every time (`cloudMaterialReadsTime`): the
-// world's clock moving at each image moves nothing the faces read, so a still view comes to rest,
-// sliced or made whole at each image; clouds that drift or storm are made again as the clock moves.
-test('over the backdrop, clouds that neither drift nor storm are captured no more as the world’s clock runs; drifting or storming, they are followed', async () => {
+/** The label of the pass that traces a face's clouds (`captureFaces.ts`). */
+const TRACED = 'Trillion3D sky light clouds'
+const WHITE = [1, 1, 1]
+
+/** The clouds part of `fields`, at the default quality. */
+const cloudsOf = (fields: Readonly<Record<string, unknown>>) =>
+  resolveCloudPart(fields, DEFAULT_SKY_QUALITY)
+
+/** What a frame hands of the clouds of `part` at the world's `time`, over `base`'s device: the
+ *  material's bindings, a blue noise and the air they are told of, with the fog and the volumes of
+ *  the haze, so that the capture traces them where the part keeps them in it (`capturedClouds`). */
+function cloudsOver(device: GPUDevice, base: SkyLightInputs) {
+  const { material } = materialEntries(device)
+  const blueNoise = device
+    .createTexture({
+      size: { width: 4, height: 4 },
+      format: 'rgba16float',
+      usage: GPUTextureUsage.TEXTURE_BINDING,
+    })
+    .createView()
+  const air = { ...base.air!, volumes: airlessAirOf(device).volumes }
+  const fog = createFogStandIns(device).read
+  const told = { airPresent: true, lightScales: [WHITE, WHITE] }
+  return (part: CloudPart, time: number) =>
+    ({ air, fog, clouds: { part, material, blueNoise, time, air: told } }) as never
+}
+
+// The clouds' time moves the faces only where the capture draws the clouds and they drift or storm
+// (`capturedClouds`, `cloudMaterialReadsTime`): clouds that stand, or that the capture keeps out,
+// let a still view come to rest as the world's clock runs, sliced or made whole at each image;
+// switched into the capture, drifting clouds are made again once, then as the clock moves.
+test('over the backdrop, clouds that stand or that the capture keeps out are captured no more as the world’s clock runs; drifting or storming in it, they are followed', async () => {
   for (const sliced of [true, false]) {
     let landings = 0
-    const { capture, frame, work } = capturing(
+    const { kit, capture, frame, work, base } = capturing(
       { realTimeCapture: true },
       { sliced, landed: () => landings++ },
     )
+    const over = cloudsOver(kit.device, base)
     let time = 0
     /** An image of the clouds of `part`, the world's clock moved by an image unless `paused`. */
     const image = (part: CloudPart, paused = false) =>
-      frame(undefined, { clouds: { part, time: paused ? time : (time += 1 / 60) } as never })
-    const partOf = (fields: Readonly<Record<string, unknown>>) =>
-      resolveCloudPart(fields, DEFAULT_SKY_QUALITY)
-    const drifting = partOf({})
-    for (let tries = 0; tries < 40 && !capture.ready; tries++) await image(drifting, true)
-    // A wind of no scale, then one along no axis: neither carries the clouds.
-    for (const wind of [
-      [1, 1, 0.5, 0],
-      [0, 0, 0, 0.333333],
-    ]) {
-      const still = partOf({ wind })
-      for (let at = 0; at < 60; at++) await image(still)
-      assert.equal(capture.owed, false, 'still clouds: their cubes made whole as the clock runs')
+      frame(undefined, over(part, paused ? time : (time += 1 / 60)))
+    const traces = () => kit.computePasses.filter(({ label }) => label === TRACED).length
+    const stills = [
+      ['no wind scale', cloudsOf({ wind: [1, 1, 0.5, 0] })],
+      ['no wind axis', cloudsOf({ wind: [0, 0, 0, 0.333333] })],
+      ['kept out of the capture', cloudsOf({ inSkyCapture: false })],
+    ] as const
+    for (let tries = 0; tries < 40 && !capture.ready; tries++) await image(stills[0][1], true)
+    for (const [name, part] of stills) {
+      for (let at = 0; at < 60; at++) await image(part)
+      assert.equal(capture.owed, false, `${name}: its cubes made whole as the clock runs`)
       const before = work(),
         rested = landings
-      for (let at = 0; at < 30; at++) await image(still)
-      assert.equal(work(), before, 'the clock runs, the clouds stand: nothing captured')
-      assert.equal(landings, rested, 'the bounce’s light begun at none of the images')
+      for (let at = 0; at < 30; at++) await image(part)
+      assert.equal(work(), before, `${name}: the clock runs, nothing captured`)
+      assert.equal(landings, rested, `${name}: the bounce’s light begun at none of the images`)
     }
+    assert.ok(traces() > 0, 'the clouds that stand in the capture traced in its faces')
     const timed = [
-      ['drift', drifting],
-      ['storm', partOf({ wind: [0, 0, 0, 0], stormAmount: 1 })],
+      ['drift', cloudsOf({})],
+      ['storm', cloudsOf({ wind: [0, 0, 0, 0], stormAmount: 1 })],
     ] as const
     for (const [name, part] of timed) {
+      const switched = work()
+      await image(part, true)
+      assert.ok(work() > switched, `${name}: switched into the capture, captured again`)
       for (let at = 0; at < 60; at++) await image(part, true)
       assert.equal(capture.owed, false, `${name}, a paused world: its cubes made whole`)
       const stood = work()
+      for (let at = 0; at < 30; at++) await image(part, true)
+      assert.equal(work(), stood, `${name}, a paused world: captured once`)
       await image(part)
       assert.ok(work() > stood, `${name}: the clock moved, the clouds with it: captured again`)
       assert.equal(capture.owed, sliced, `${name}: sliced, drawn on until its cubes show it`)

@@ -47,8 +47,9 @@ the program to compile (`cloudsCompiled`).
 with no world). A held image is redrawn (`cloudsMoved`) when the world clock moved while wind drifts
 clouds, a storm flashes, or a cut leaves rebuilding unfinished; not for the wall clock alone.
 The sky light's capture over a backdrop holds the time by the same rule
-(`cloudMaterialReadsTime`): clouds that neither drift nor storm never make its cube again as the
-clock runs.
+(`cloudMaterialReadsTime`), and only for clouds it draws (`capturedClouds`): clouds that neither
+drift nor storm, or that it keeps out (`inSkyCapture` off), never make its cube again as the clock
+runs.
 
 **Clouds' programs.** A view's cloud programs (`modules/sky/clouds/viewPrograms.ts`) are made when
 first wanted: asked before the session's first image, started after it, never a frame held
