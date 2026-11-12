@@ -11,6 +11,7 @@ import { engineCamera } from '../../camera/camera.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { transparentOcclusionShader } from '../../gpu/core/transparentOcclusionWgsl.ts'
 import { refreshTransparentCorners } from '../../blend/transparent/occlusionHost.ts'
+import { askEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createWebgpuBlendState } from '../../blend/state.ts'
 import { prepareWebgpuBlend } from '../../blend/prepare.ts'
@@ -80,8 +81,9 @@ test('the transparent occlusion test rejects no entry a constant-size sprite hol
       placement: identityRoots().placement,
     },
   } as unknown as WebgpuPagesRuntime
-  // The first image asks the kernel and derives nothing; the next derives the corners.
-  refreshTransparentCorners(rt, device.createCommandEncoder())
+  // The frame's entry asks the kernel, the first image waiting for it; that image derives the
+  // corners.
+  askEntryCorners(rt, device)
   await pipelinesSettled(device, true)
   refreshTransparentCorners(rt, device.createCommandEncoder())
   // Odd entries hold the constant-size sprite: bits 1, 3, …, 33.
