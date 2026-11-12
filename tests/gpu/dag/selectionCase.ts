@@ -15,7 +15,6 @@ import { primitiveFrameWords } from '../../../packages/sdk-browser/src/geometry/
 import type { PackedDag } from '../../../packages/sdk-browser/src/geometry/dag/types.ts'
 import { dagWorkLayout } from '../../../packages/sdk-browser/src/geometry/dag/shader/floorWgsl.ts'
 import { dagGroupEntries } from '../../../packages/sdk-browser/src/geometry/dag/shader/bindings.ts'
-import { createDagResidencyUpload } from '../../../packages/sdk-browser/src/geometry/dag/residencyUpload.ts'
 import {
   cameraCutBuffers,
   readoutRow,
@@ -29,7 +28,7 @@ import { FRAME_TABLE } from '../../../packages/sdk-browser/src/geometry/dag/fram
 import { selectionListCap } from '../../../packages/sdk-browser/src/geometry/dag/layout.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { DEFAULT_STREAMING_MIN_REQUESTS } from '../../../packages/sdk-core/src/contracts/streamingOptions.ts'
-import { pageResidency } from '../../../packages/sdk-browser/src/geometry/dag/readiness.fixture.ts'
+import { uploadResidency } from '../../../packages/sdk-browser/src/geometry/dag/readiness.fixture.ts'
 import { writeHostStretches } from '../../../packages/sdk-browser/src/geometry/dag/hostStretches.fixture.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
@@ -62,9 +61,7 @@ export function posedSelection(
  *  the cut rule's two residency bit sets, a bit a share's cluster record, and the world's stand-in
  *  flags, a copy. */
 function withResidency(packed: PackedDag, resident: ArrayLike<number>) {
-  // The writes go nowhere: the host copy is what the kernel reads.
-  const upload = createDagResidencyUpload({ packed, cold: () => {} })
-  upload(pageResidency(resident))
+  uploadResidency(packed, resident)
   const { buffer, byteOffset, length } = packed.coldWords
   return new Uint32Array(buffer, byteOffset, length).slice()
 }

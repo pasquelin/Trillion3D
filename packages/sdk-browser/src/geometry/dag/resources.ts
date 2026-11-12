@@ -130,13 +130,12 @@ function cutSetup(device: GPUDevice, admit: CutAdmission, share: number) {
  *
  * `listCap`: the readout's ranks, held for its life when given; else the least the settings allow
  * within the pages its roots hold (`listCapFor`), then what the cut asks of it (`requestSize.ts`).
- * `share`: the most the cut's tables may hold
- * (`../../session/memory/cutTableBytes.ts`). `admit`: the session's budget asked for each buffer
- * before it is made (`ActiveGpuMemory.cutTables`); it throws, by its own name, when it cannot fund
- * it. `steps`: each sub-step named as it begins, timed (`cut/cutSteps.ts`). `lists`: the caps its
- * lists are laid out for (`lists/cutListCaps.ts`), the session's settings. `requests`: the least
- * and the most ranks the readout holds, the session's settings. `clipPlane`: the project switch,
- * the cut culls by a view's clip plane.
+ * `share`: the most the cut's tables may hold (`../../session/memory/cutTableBytes.ts`). `admit`:
+ * the session's budget asked for each buffer before it is made (`ActiveGpuMemory.cutTables`); it
+ * throws, by its own name, when it cannot fund it. `steps`: each sub-step named as it begins, timed
+ * (`cut/cutSteps.ts`). `lists`: the caps its lists are laid out for (`lists/cutListCaps.ts`), the
+ * session's settings. `requests`: the least and the most ranks the readout holds, the session's
+ * settings. `clipPlane`: the project switch, the cut culls by a view's clip plane.
  */
 export async function createDagResources(
   device: GPUDevice,

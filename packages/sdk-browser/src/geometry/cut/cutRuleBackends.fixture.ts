@@ -80,10 +80,9 @@ export const oracleBackend = (dag: RuleDag, threshold: number) => kernelBackend(
  * residency reads `isResident(n)` and `childResident(n)` — `n` the page's cluster record, its page
  * array's (`infoOf`) — on the bit sets the host uploaded into the cold words' record table —
  * `coldWord(r,0u).x`, word `r` of the packing, as the table's texel load returns it —, and the rule
- * itself. Only the projection and its two comparisons are the
- * model's: they are passed where the kernel makes them (`clusterRule`, `rule.x` the error the
- * cluster replaces shows, `rule.y` its own does not), and `dagWanted`'s call site,
- * `drawsCompared(…)`, decides on them.
+ * itself. Only the projection and its two comparisons are the model's: they are passed where the
+ * kernel makes them (`clusterRule`, `rule.x` the error the cluster replaces shows, `rule.y` its own
+ * does not), and `dagWanted`'s call site, `drawsCompared(…)`, decides on them.
  */
 export function wgslBackend(dag: RuleDag, threshold: number, source = DAG_SELECTION_SHADER) {
   const site = /if\(!(drawsCompared\(.+?\))\)\{return;\}/.exec(source)

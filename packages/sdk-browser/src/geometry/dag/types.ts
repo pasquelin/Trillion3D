@@ -100,11 +100,10 @@ export type DagCutLinks = {
   nodeBase: number
   nodeCount: number
 }
-/** A share's first placement (`DagPackShared.firstOf`): its page base and record base, the first of
- *  its cluster records (`info/clusterInfoLayout.ts`) — one for each page, shared by every
- *  placement of it — and its root-cluster count. */
+/** A share's first placement (`DagPackShared.firstOf`): its record base, the first of its cluster
+ *  records (`info/clusterInfoLayout.ts`) — one for each page, shared by every placement of it —
+ *  and its root-cluster count. */
 export type DagShareFirst = {
-  pageBase: number
   recordBase: number
   infoBase: number
   rootClusters: number
@@ -112,7 +111,7 @@ export type DagShareFirst = {
 
 /** What placing a root reads again for the next placement of its primitive (`pack/pack.ts`): per node
  *  array its level sizes and its pages' depths, and per page array on a node array — a share — its
- *  first placement's page base, record base, cluster records and root-cluster count. */
+ *  first placement's record base, cluster records and root-cluster count. */
 export type DagPackShared = {
   levelSizesOf: Map<Float64Array, readonly number[]>
   /** Per node array, the levels its pages need reached once resident (`pageDepths`). */

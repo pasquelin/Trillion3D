@@ -111,11 +111,10 @@ export function leafOpen(
   w: number,
   childReady?: ArrayLike<number>,
 ) {
-  const base = n * DAG_NODE_FLOATS,
-    first = ints[base + NODE_FIRST_PAGE]
+  const base = n * DAG_NODE_FLOATS
   if (!childReady || ints[base + NODE_CHILD_COUNT] > 0) return false
-  for (let k = first; k < first + ints[base + NODE_PAGE_COUNT]; k++)
-    if (!childReady[packed.pageIndex.baseOfRoot[w] + k]) return true
+  const first = packed.pageIndex.baseOfRoot[w] + ints[base + NODE_FIRST_PAGE]
+  for (let k = 0; k < ints[base + NODE_PAGE_COUNT]; k++) if (!childReady[first + k]) return true
   return false
 }
 

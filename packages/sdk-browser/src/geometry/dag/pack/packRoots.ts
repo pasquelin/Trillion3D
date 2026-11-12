@@ -133,7 +133,7 @@ function placeMark(p: Packing, root: DagRoot, w: number) {
  * Root `root` packed as placement `w`, behind the live pages: its world, root node — its
  * primitive's, shared — and mark, its links, its pages' placement words, and the shifts that lead
  * its pages to their records, the first record `recordBase` gives for its owner nodes, and to their
- * cluster records, the first of its page array's own.
+ * cluster records, the first of its share's own (`PackedDag.shares`).
  */
 export function placeRoot(
   p: Packing,
@@ -167,7 +167,6 @@ export function placeRoot(
     ofPages.set(
       culling.nodes,
       (first = {
-        pageBase,
         recordBase: recordBase(culling, owner, nodeBase),
         infoBase: p.live.infos,
         rootClusters: rootClusterCount(root),
@@ -176,8 +175,7 @@ export function placeRoot(
     p.shares.push(w)
     p.live.infos += count
   }
-  const base = first.recordBase
-  p.recordShift[w] = (base - pageBase) >>> 0
+  p.recordShift[w] = (first.recordBase - pageBase) >>> 0
   p.infoShift[w] = (first.infoBase - pageBase) >>> 0
   p.pageIndex.baseOfRoot[w] = pageBase
   p.rootClusters += first.rootClusters

@@ -13,16 +13,14 @@ import { engineCamera } from '../../camera/camera.fixture.ts'
 import { scenePages, sceneRoots } from './cut/cutFrontierScene.fixture.ts'
 import { packedWorldsToRenderOrigin } from './pack/pack.fixture.ts'
 import { evaluateDagSelectionKernel } from './oracle/oracle.fixture.ts'
-import { residentFlags } from './layout.fixture.ts'
-import { childBase, coldBase } from './layout.ts'
+import { coldBase } from './layout.ts'
 import { CAND_WORDS, POST_WORDS, dagFlagShape, flagShapeWords } from './flagSections.ts'
 import { cutListCaps } from './lists/cutListCaps.ts'
-import { createDagResidencyUpload } from './residencyUpload.ts'
 import { treeNodeCount } from './placement/placementTree.ts'
 import { DAG_NODE_FLOATS, type DagRoot, type PackedDag } from './types.ts'
 import { packed } from './selection/selectionHelpers.fixture.ts'
 import { dagFixture } from '../selection/dag.fixture.ts'
-import { pageResidency } from './readiness.fixture.ts'
+import { ruleResidency } from './readiness.fixture.ts'
 
 const pages = scenePages(1024, 6)
 
@@ -53,17 +51,6 @@ test('the node table holds each primitive once, from one placement to ten thousa
   }
 })
 
-/** The cut rule's residency the host uploads for `resident`, into `packed`: the bit sets the
- *  oracle reads, a flag a packed page at its share's cluster record. */
-function residency(packed: PackedDag, resident: ArrayLike<number>) {
-  createDagResidencyUpload({ packed, cold: () => {} })(pageResidency(resident))
-  const bits = new Uint32Array(packed.coldWords.buffer, packed.coldWords.byteOffset)
-  return {
-    ready: residentFlags(bits, packed, 0),
-    childReady: residentFlags(bits, packed, childBase(packed.pageCount)),
-  }
-}
-
 /** The oracle's cut of `roots` packed together — or each placement packed alone, its pages put at
  *  its rank — under `camera`, `resident` per page. */
 function cut(
@@ -75,7 +62,8 @@ function cut(
   const uniforms = cameraSelectionUniforms(engineCamera(camera), 1, [1280, 720])
   const of = (group: DagRoot[], first: number) => {
     const packed = packedWorldsToRenderOrigin(packDagSelection(group), group, uniforms.cameraWorld)
-    const held = residency(packed, resident.subarray(first, first + packed.pageCount))
+    // The cut rule's residency the host uploads, a flag a packed page at its share's record.
+    const held = ruleResidency(packed, resident.subarray(first, first + packed.pageCount))
     const result = evaluateDagSelectionKernel(packed, uniforms, held)
     const shift = (ids: readonly number[] | undefined) => (ids ?? []).map((id) => id + first)
     return { wanted: shift(result.pageIds), drawn: shift(result.drawablePageIds) }

@@ -57,7 +57,8 @@ const VIEW_FIELDS = [
   ['treeTop', 'u32'],
   ['cellBase', 'u32'],
   ['worldLinks', 'u32'],
-  // Two spare words, always 0: the words behind them keep their place, and the block its size.
+  // Two spare words, always 0: the words past them lie where every program that reads the block
+  // reads them.
   ['spareA', 'u32'],
   ['spareB', 'u32'],
   // The candidates hold `candCap` entries (`shader/listsWgsl.ts`, `../flagSections.ts`).

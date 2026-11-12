@@ -25,13 +25,12 @@ export const pageResidency = (values: ArrayLike<number>): PageResidency => ({
 export function ruleResidency(packed: PackedDag, resident: ArrayLike<number> | PageResidency) {
   uploadResidency(packed, resident)
   const bits = new Uint32Array(
-      packed.coldWords.buffer,
-      packed.coldWords.byteOffset,
-      packed.coldWords.length,
-    ),
-    pageCount = packed.pageCount
+    packed.coldWords.buffer,
+    packed.coldWords.byteOffset,
+    packed.coldWords.length,
+  )
   return {
     ready: residentFlags(bits, packed, 0),
-    childReady: residentFlags(bits, packed, childBase(pageCount)),
+    childReady: residentFlags(bits, packed, childBase(packed.pageCount)),
   }
 }
