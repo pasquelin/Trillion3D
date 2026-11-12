@@ -9,8 +9,10 @@ import {
 import {
   PART_POSE_WORDS,
   RAGDOLL_ACT_WORDS,
+  RAGDOLL_COLLISION_WORDS,
   RAGDOLL_DRIVE_PART_WORDS,
   RAGDOLL_DRIVE_WORDS,
+  RAGDOLL_JOINT_POSE_WORDS,
   RAGDOLL_LIMITS_PART_WORDS,
   RAGDOLL_LIMITS_WORDS,
   RAGDOLL_PART_WORDS,
@@ -47,13 +49,17 @@ const LENGTHS: Record<number, (w: Uint32Array) => number> = {
   [OP.ragdollTune]: (w) => RAGDOLL_TUNE_WORDS + w[2],
   [OP.ragdollLimits]: (w) => RAGDOLL_LIMITS_WORDS + w[2] * RAGDOLL_LIMITS_PART_WORDS,
   [OP.ragdollAct]: () => RAGDOLL_ACT_WORDS,
+  [OP.ragdollJointPose]: () => RAGDOLL_JOINT_POSE_WORDS,
+  [OP.ragdollCollision]: (w) => RAGDOLL_COLLISION_WORDS + w[2],
 }
 
 /** The commands `writer` wrote since it was last taken, in order, taken: an opcode none of
  *  `LENGTHS`' throws. */
-export function taken(writer: CommandWriter): Written[] {
-  const all = writer.take(),
-    found: Written[] = []
+export const taken = (writer: CommandWriter) => commandsOf(writer.take())
+
+/** The commands of the words `all` a writer gave, in order: an opcode none of `LENGTHS`' throws. */
+export function commandsOf(all: Uint32Array): Written[] {
+  const found: Written[] = []
   for (let at = 0; at < all.length;) {
     const length = LENGTHS[all[at]]
     if (!length) throw new Error(`No reader for opcode ${all[at]} at word ${at}.`)

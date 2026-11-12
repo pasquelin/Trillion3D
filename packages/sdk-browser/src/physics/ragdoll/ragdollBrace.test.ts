@@ -1,9 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { bareTerrain } from '../../terrain/terrainFrame.fixture.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
+import { armAlone, ragdollWorld } from './ragdoll.fixture.ts'
 import { personJoints } from './ragdollPerson.fixture.ts'
-import { contactsOver, heard, NO_REFLEXES, shove } from './ragdollReflexes.fixture.ts'
+import {
+  contactsOver,
+  FELLS,
+  heard,
+  NO_REFLEXES,
+  shove,
+  standing,
+} from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -12,17 +19,11 @@ const forearms = (ragdoll: Ragdoll) =>
   ragdoll.parts.filter((p) => p.role === 'lowerArm').map((p) => p.index)
 
 test('falling forward, its hands reach the ground before its chest and stay on it as it comes down onto them', async () => {
-  const world = await ragdollWorld()
-  const { ragdoll } = world.place()
   // A person's shoulders and elbows: the humanoid's 45° cones hold its arms out to its sides, stiff
   // struts at their limits that touch only once its chest is down to them, the trunk pivoting on
   // them and lifting them; a person's arm reaches under its shoulder and bends at the elbow.
-  ragdoll.setAsset(personJoints(ragdoll.asset))
-  const told = heard(ragdoll)
-  world.run(2)
-  ragdoll.mode = 'active'
-  world.run(20)
-  shove(ragdoll, [0, 0, -1], 180)
+  const { world, ragdoll, told } = await standing({ asset: personJoints, frames: 20 })
+  shove(ragdoll, [0, 0, -1], FELLS)
   const chest = ragdoll.part('chest').index
   const { first, heights } = contactsOver(world, ragdoll, 150, chest)
   const hand = minOf(forearms(ragdoll).map((k) => first[k]))
@@ -79,15 +80,8 @@ test('a head-first fall keeps the head from striking first when protectHead is o
 test('a ragdoll whose root is a limb falls limp with its brace, every part finite and whole', async () => {
   const world = await ragdollWorld()
   const { ragdoll } = world.place()
-  const { parts } = ragdoll.asset
-  const [upper, lower] = [ragdoll.part('upperArm', -1), ragdoll.part('lowerArm', -1)]
   // An arm alone: its upper arm the root, the reach of its brace hanging from no part.
-  ragdoll.setAsset({
-    parts: [
-      { ...parts[upper.index], parent: -1 },
-      { ...parts[lower.index], parent: 0 },
-    ],
-  })
+  ragdoll.setAsset(armAlone(ragdoll.asset, -1))
   world.run(2)
   ragdoll.fall()
   world.run(120)

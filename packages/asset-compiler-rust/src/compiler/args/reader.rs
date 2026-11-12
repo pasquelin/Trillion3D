@@ -2,7 +2,8 @@
 //! number within its bounds, none where the map holds none, a refusal naming the setting and what
 //! it takes (`INVALID_OPTIONS`) where it does not read. The one reader set of the job's own maps:
 //! a mesh build's (`mesh_build.rs`, `mesh_build/voxels.rs`), an object's draw distance
-//! (`objects/draw_distance.rs`) and a partition grid's (`partition.rs`, `partition/settings.rs`).
+//! (`objects/draw_distance.rs`) and a partition grid's (`partition.rs`, `partition/settings.rs`);
+//! `number` and `whole` read one into the field it sets (a lightmap bake's, a ragdoll's).
 use crate::compiler::args::name_match::present;
 use crate::compiler::validate::OPTIONS;
 use crate::Result;
@@ -75,6 +76,21 @@ pub(crate) fn number(
     if let Some(value) = present(map.get(key)) {
         let takes = format!("a number from {} to {}", range.0, range.1);
         *into = OPTIONS.bounded(value, key, range, &takes)?;
+    }
+    Ok(())
+}
+
+/// The whole number setting `key` of `map` within `range`, left as it is where the map holds none.
+pub(crate) fn whole(
+    map: &Map<String, Value>,
+    key: &str,
+    range: (u32, u32),
+    into: &mut u32,
+) -> Result<()> {
+    if let Some(value) = present(map.get(key)) {
+        let takes = format!("a whole number from {} to {}", range.0, range.1);
+        let bounds = (i64::from(range.0), i64::from(range.1));
+        *into = OPTIONS.whole(value, key, bounds, &takes)? as u32;
     }
     Ok(())
 }

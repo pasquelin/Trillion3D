@@ -1,11 +1,17 @@
 /**
  * The ragdoll a page holds (`Ragdoll`, `ragdollTypes.ts`): what it asks — its mode, strengths,
- * blends, reflexes, damping and tuning, a recovery, a hit or a shot, where its head and hands reach
+ * blends, poses, reflexes, damping and tuning, a recovery, a hit or a shot, where its head and hands reach
  * (`ragdollReach.ts`) — and what the simulation told it — its parts' frames, fallen, settled,
  * gripping, demoted. The world's physics session reads what it asks each frame and makes it in the
  * module (`ragdollSession.ts`); every live ragdoll is listed in `liveRagdolls` for it to find.
  */
-import type { CollisionOptions } from '../../../../sdk-core/src/physics/collisionChannels.ts'
+import {
+  objectTypeWords,
+  resolveCollision,
+  type CollisionChannel,
+  type CollisionOptions,
+  type ResolvedCollision,
+} from '../../../../sdk-core/src/physics/collisionChannels.ts'
 import type {
   RagdollAsset,
   RagdollRole,
@@ -15,7 +21,10 @@ import type {
   RagdollState,
   RagdollStimulus,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
-import { refuseRagdollProblems } from '../../../../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
+import {
+  checkRagdollAsset,
+  refuseRagdollProblems,
+} from '../../../../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
 import {
   boundedControl,
   RAGDOLL_CONTROLS,
@@ -26,19 +35,20 @@ import {
 import type { RagdollActName } from '../../../../sdk-core/src/physics/ragdoll/ragdollActs.ts'
 import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type {
-  RagdollMeasures,
+  RagdollBodyMeasures,
   RagdollTuningPatch,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { families } from '../../session/host/families.ts'
 import { ActControl } from './ragdollAct.ts'
 import { bindAsset } from './ragdollBind.ts'
 import { frozenCopy } from './ragdollFrozen.ts'
-import { createGetUp } from './ragdollGetUp.ts'
-import { frameOnAnimation, measuresOf } from './ragdollMake.ts'
-import { partsOf, type PartControl } from './ragdollParts.ts'
-import { performBehaviour, ragdollIs, showBehaviour } from './ragdollPerform.ts'
+import { createGetUp, pageRise } from './ragdollGetUp.ts'
+import { apartOf, frameOnAnimation, measuresOf } from './ragdollMake.ts'
+import { bitAt, partsOf, resolvedOf, type PartControl } from './ragdollParts.ts'
+import { performBehaviour, ragdollIs, SETTLED, showBehaviour } from './ragdollPerform.ts'
 import type { RagdollPose } from './ragdollPose.ts'
 import { ReachControl } from './ragdollReach.ts'
 import { DampingControl, ReflexControl } from './ragdollReflexes.ts'
@@ -62,6 +72,9 @@ import type {
   RagdollPerformParams,
   RagdollReflexes,
   RagdollShotReactions,
+  RagdollStaged,
+  RagdollStageOptions,
+  RagdollStageWorld,
   RagdollTuning,
   RagdollWeapon,
 } from './ragdollTypes.ts'
@@ -75,8 +88,6 @@ export interface RagdollSessionLink {
   invalidate(): void
 }
 
-/** The status bits of a body at rest: asleep, or at rest after its fall (its reflexes'). */
-const RESTING = RAGDOLL_STATUS.asleep | RAGDOLL_STATUS.rested
 /** The status bits whose rise is told, and the event each tells, in the order a fall goes: a step,
  *  held back at the edge, the balance lost. */
 const TOLD: readonly (readonly [number, RagdollEvent])[] = [
@@ -121,16 +132,27 @@ export class RagdollHandle implements Ragdoll {
   readonly #damping = new DampingControl(() => this._asked())
   /** Where its head and hands reach (`ragdollReach.ts`), what it is asked to do (`ragdollAct.ts`),
    *  and its tuning (`ragdollTune.ts`): each written by the frame that follows a change. */
-  readonly _reach = new ReachControl(() => this._session?.invalidate())
-  readonly _acts = new ActControl(() => this._session?.invalidate())
+  readonly _reach = new ReachControl(() => this._woke())
+  readonly _acts = new ActControl(() => this._woke())
   readonly _tuning: TuningControl
-  readonly #events = new Map(RAGDOLL_EVENTS.map((event) => [event, createListeners()]))
+  /** What hears each event, a part torn off told its part (`on('torn')`), a blow its part and
+   *  what struck it (`on('struck')`). */
+  readonly #events = new Map(
+    RAGDOLL_EVENTS.map((event) => [
+      event,
+      createListeners<[part: RagdollPartControl, by: Object3D | null]>(),
+    ]),
+  )
   getUpClips: RagdollGetUpClips | null = null
-  /** Each part's strength and blend, made again with its parts (`setAsset`). */
+  /** Each part's strength, blend and pose, made again with its parts (`setAsset`): its poses none
+   *  until one is asked (`RagdollPartControl.pose`). */
   _strengths: Float32Array
   _blends: Float32Array
-  /** Counts what it asks: the drive (mode, strengths, blends, hold), and the asset. */
+  _poses: Float32Array | null = null
+  /** Counts what it asks: the drive (mode, strengths, blends, hold), its parts' poses, and the
+   *  asset. */
   _asks = 0
+  _poseChanges = 0
   _remakes = 0
   /** Counts its joints' limits changed in place (`_limit`): written to its made ragdoll at the
    *  next frame. */
@@ -155,17 +177,30 @@ export class RagdollHandle implements Ragdoll {
   _engines: readonly number[] | null = null
   _scale = 1
   _status = 0
-  /** Its parts whose joint is broken, a bit a part by its rank, as the simulation last told
-   *  (`RagdollPartControl.broken`). */
+  /** What it was asked since the simulation last answered: 2 asked and not yet written, 1 written
+   *  and not yet answered, 0 neither. While it is above 0 it is settled no more (`is('settled')`):
+   *  what it asked may wake it. Written, the page's waking message its asks went in
+   *  (`SessionState.wakes`, `_wokenAt`): only the answer of a tick that had heard it answers them —
+   *  one of a tick run before, late on a busy worker, says nothing of them. */
+  _woken = 0
+  _wokenAt = 0
+  /** Its parts whose joint is broken, and its parts torn off, a bit a part by its rank, as the
+   *  simulation last told (`RagdollPartControl.broken`, `torn`). */
   _broken = 0
+  _torn = 0
   _demoted = false
   /** As its last made ragdoll was let go of (`dropMade`): where the animation held its root
-   *  (world, metres), and whether the level of detail had let it go — its bodies asleep for that,
-   *  not at rest. What its next make is measured against (`makeMade`). */
-  readonly _dropped = { root: new Float32Array(3), demoted: false }
+   *  (world, metres), whether the level of detail had let it go — its bodies asleep for that, not
+   *  at rest —, and, let go of to be made again, the engine id of its body at each bone (`null`
+   *  for good): what its next make is measured against and goes on from (`makeMade`). */
+  readonly _dropped = {
+    root: new Float32Array(3),
+    demoted: false,
+    bodies: null as ReadonlyMap<number, number> | null,
+  }
   /** Its body's measures as it was made (`measures`); `null` before its make, when each read
    *  measures it as it stands — its root may be scaled until then. */
-  _measures: RagdollMeasures | null = null
+  _measures: RagdollBodyMeasures | null = null
   /** Whether a hand grips (`gripping`), and whether a grip it had when it was made again waits to
    *  be told by its new bodies: while they reach for it (`RAGDOLL_STATUS.reaching`), their status
    *  saying none tells nothing. */
@@ -176,19 +211,33 @@ export class RagdollHandle implements Ragdoll {
   _shown = false
 
   readonly model: Object3D
-  /** What its parts are to the other bodies (`RagdollOptions.collision`). */
-  readonly collision: CollisionOptions
+  /** What its parts are to the other bodies (`RagdollOptions.collision`, `collision`), what that
+   *  resolves to — the one object a frame's writer finds its filter by, resolved once — and the key
+   *  of that filter once set (`filterKey`), whether they meet each other, and whose blows its
+   *  stagger answers and their two words (`objectTypeWords`; none: every type's); the count of
+   *  their changes, written at the next frame (`writeCollision`). */
+  #collision: CollisionOptions
+  #resolved: ResolvedCollision | null = null
+  #filter: string | null = null
+  #selfCollision = true
+  /** The pairs of its parts its make keeps apart, by rank (`partsApart`): read at the first ask
+   *  of an asset. */
+  #apart: readonly (readonly [number, number])[] | null = null
+  #struckBy: readonly (CollisionChannel | number)[] | null = null
+  _struckWords: readonly [number, number] | null = null
+  _collisions = 0
   constructor(model: Object3D, asset: RagdollAsset, collision: CollisionOptions) {
     refuseSecond(model)
     this.model = model
-    this.collision = collision
+    this.#collision = collision
     this._given = this.#asset = frozenAsset(model, asset)
     ;({
       parts: this.#parts,
       strengths: this._strengths,
       blends: this._blends,
+      poses: this._poses,
     } = partsOf(this, this.#asset))
-    this._tuning = new TuningControl(this.#asset)
+    this._tuning = new TuningControl(this.#asset, () => this._session?.invalidate())
     liveRagdolls.add(this)
     this._remade()
   }
@@ -250,14 +299,77 @@ export class RagdollHandle implements Ragdoll {
     return this._tuning.values
   }
   set tuning(patch: RagdollTuningPatch) {
-    const was = this._tuning.changes
     this._tuning.set(patch)
-    if (this._tuning.changes !== was) this._session?.invalidate()
+  }
+  get collision() {
+    return this.#collision
+  }
+  set collision(options: CollisionOptions) {
+    if (options === this.#collision) return
+    // Refused before it is kept: one that does not resolve leaves the one held.
+    const { resolved, filter } = resolvedOf(options)
+    this.#collision = options
+    this.#resolved = resolved
+    // The same filter as it held: nothing the module holds changes.
+    if (filter === this.#filter) return
+    this.#filter = filter
+    this._collided()
+  }
+  /** What `collision` resolves to, resolved once (`resolveCollision`). */
+  get _resolved() {
+    return (this.#resolved ??= resolveCollision(this.#collision, 'Ragdoll'))
+  }
+  get selfCollision() {
+    return this.#selfCollision
+  }
+  set selfCollision(meet: boolean) {
+    if (meet === this.#selfCollision) return
+    this.#selfCollision = meet
+    this._collided()
+  }
+  get partsApart() {
+    const parts = this.#parts
+    // A part torn off meets the body it left (`ragdollTear.cpp` meetTorn): apart from what tore
+    // off with it alone.
+    const apart = (one: PartControl, other: PartControl) => one.torn === other.torn
+    // None meeting, every pair; else its make's, read once an asset (`apartOf`).
+    if (!this.#selfCollision)
+      return parts.flatMap((one, a) =>
+        parts
+          .slice(a + 1)
+          .filter((other) => apart(one, other))
+          .map((other) => [one, other] as const),
+      )
+    return (this.#apart ??= apartOf(this))
+      .filter(([a, b]) => apart(parts[a], parts[b]))
+      .map(([a, b]) => [parts[a], parts[b]] as const)
+  }
+  get struckBy() {
+    return this.#struckBy
+  }
+  set struckBy(types: readonly (CollisionChannel | number)[] | null) {
+    // Each channel checked before the list is kept; a copy, frozen: the page's list is its own.
+    const words = types && objectTypeWords(types)
+    this.#struckBy = types && Object.freeze(types.slice())
+    // The same object types as it held: nothing the module holds changes.
+    const held = this._struckWords
+    if (words?.[0] === held?.[0] && words?.[1] === held?.[1]) return
+    this._struckWords = words
+    this._collided()
+  }
+  /** What its parts collide with changed: compared and written at the next frame. */
+  _collided() {
+    this._collisions++
+    this._session?.invalidate()
   }
   resetTuning() {
-    const was = this._tuning.changes
     this._tuning.forget(this.#asset)
-    if (this._tuning.changes !== was) this._session?.invalidate()
+  }
+  resetReflexes() {
+    this.#reflexes.reset()
+  }
+  resetDamping() {
+    this.#damping.reset()
   }
   get measures() {
     return this._measures ?? measuresOf(this)
@@ -266,10 +378,10 @@ export class RagdollHandle implements Ragdoll {
     return this._gripping
   }
   get fallen() {
-    return (this._status & RAGDOLL_STATUS.fallen) !== 0
+    return this.is('fallen')
   }
   get settled() {
-    return (this._status & RESTING) !== 0
+    return this.is('settled')
   }
   get demoted() {
     return this._demoted
@@ -277,13 +389,37 @@ export class RagdollHandle implements Ragdoll {
   is(state: RagdollState) {
     // A recovery asked of a made ragdoll begins at its next frame: it is on its way already.
     const recovering = this._recovering || (!!this._session && !!this._recover)
-    return ragdollIs(this._status, this.#mode, state, recovering)
+    // Asked what may wake it, it is settled no more until the simulation answers.
+    const status = this._woken ? this._status & ~SETTLED : this._status
+    return ragdollIs(status, this.#mode, state, recovering)
   }
   perform(id: RagdollBehaviourId, params?: RagdollPerformParams) {
-    performBehaviour(this, id, params)
+    return performBehaviour(this, id, params)
   }
-  show(id: RagdollBehaviourId, params?: RagdollPerformParams, stimulus?: RagdollStimulus) {
-    showBehaviour(this, id, params, stimulus)
+  show(
+    id: RagdollBehaviourId,
+    params?: RagdollPerformParams,
+    stimulus?: RagdollStimulus,
+  ): RagdollPartControl | undefined
+  show(
+    id: RagdollBehaviourId,
+    params: RagdollPerformParams | undefined,
+    stimulus: RagdollStimulus | undefined,
+    world: RagdollStageWorld,
+    options?: RagdollStageOptions,
+  ): Promise<RagdollStaged>
+  show(
+    id: RagdollBehaviourId,
+    params?: RagdollPerformParams,
+    stimulus?: RagdollStimulus,
+    world?: RagdollStageWorld,
+    options?: RagdollStageOptions,
+  ): RagdollPartControl | undefined | Promise<RagdollStaged> {
+    if (!world) return showBehaviour(this, id, params, stimulus)
+    // Staged first: its code a family of its own, fetched by the first staging.
+    return families.ragdollStage
+      .load()
+      .then((stage) => stage.showStaged(this, id, params, stimulus, world, options))
   }
   part(which: number | RagdollRole, side?: -1 | 0 | 1): RagdollPartControl {
     const found =
@@ -338,18 +474,18 @@ export class RagdollHandle implements Ragdoll {
     for (let k = 0; k < this.#parts.length; k++) if (this.#parts[k]._framed) return
     frameOnAnimation(this)
   }
-  /** Queues a strike at `point` of `impulse` on the part of rank `part`, written by the next frame
-   *  of its made ragdoll after its drive (`writeStrikes`); returns that part. Not made, it keeps
-   *  the last `STRIKES_UNMADE`. */
+  /** Queues a strike at `point` of `impulse` on the part of rank `part` — `null`, a push at its
+   *  centre of mass, no blow —, written by the next frame of its made ragdoll after its drive
+   *  (`writeStrikes`); returns that part. Not made, it keeps the last `STRIKES_UNMADE`. */
   _strike(
     part: number,
-    point: readonly number[],
+    point: readonly number[] | null,
     impulse: readonly number[],
     shot: Strike['shot'],
   ) {
     if (!this._session && this._strikes.length >= STRIKES_UNMADE) this._strikes.shift()
     this._strikes.push({ part, point, impulse, shot })
-    this._session?.invalidate()
+    this._woke()
     return this.#parts[part]
   }
   lookAt(point: XYZLike | null) {
@@ -370,7 +506,9 @@ export class RagdollHandle implements Ragdoll {
     if (!this._reach.grabbing) this._regrip = false
   }
   act(name: RagdollActName, options: RagdollActOptions | null = {}) {
-    this._acts.act(name, options, this.#parts.length)
+    this._acts.act(name, options, this.#parts)
+    // A rise asked is its get-up's own: ended and told as one it asks itself.
+    if (name === 'rise') pageRise(this._getUp, options !== null)
   }
   acting(name: RagdollActName) {
     return this._acts.acting(name)
@@ -383,21 +521,45 @@ export class RagdollHandle implements Ragdoll {
     this.mode = 'animated'
     this._recover = time
   }
-  on(event: RagdollEvent, listener: () => void) {
+  on(event: RagdollEvent, listener: (part: RagdollPartControl, by: Object3D | null) => void) {
     const heard = this.#events.get(event)
     if (!heard) throw new RangeError(`A ragdoll tells ${RAGDOLL_EVENTS.join(', ')}, not ${event}.`)
-    return heard.subscribe(listener)
+    const stop = heard.subscribe(listener)
+    if (event !== 'struck') return stop
+    // Its first listener asks the module for its blows (RAGDOLL_COLLISION's `struck`), its last
+    // one gone asks it no more: a ragdoll none hears has none written.
+    this._collided()
+    return () => {
+      stop()
+      this._collided()
+    }
+  }
+  /** Whether a page hears its blows (`on('struck')`): what its RAGDOLL_COLLISION asks. */
+  get _tellsBlows() {
+    return this.#events.get('struck')!.size > 0
+  }
+  /** The module told a blow its reflexes answered on its part of engine id `id`, struck by `by`
+   *  (`EVENT.struck`): told to its listeners, but for a part its bodies no longer hold. */
+  _struck(id: number, by: Object3D | null) {
+    const part = this._partOf(id)
+    if (part) this._emit('struck', part, by)
   }
   setAsset(asset: RagdollAsset) {
     this._given = this.#asset = frozenAsset(this.model, asset)
     // The strikes not yet written name the parts it had; its body is measured again.
     this._strikes.length = 0
     this._measures = null
+    this.#apart = null
     this._tuning.reset(this.#asset)
+    // Made again whole: nothing is torn or broken until its new bodies tell it.
+    this.#unframeTorn()
+    this._torn = this._broken = 0
+    this._status &= ~(RAGDOLL_STATUS.torn | RAGDOLL_STATUS.broken)
     ;({
       parts: this.#parts,
       strengths: this._strengths,
       blends: this._blends,
+      poses: this._poses,
     } = partsOf(this, this.#asset, this.#parts))
     this._remade()
   }
@@ -406,7 +568,9 @@ export class RagdollHandle implements Ragdoll {
    *  (RAGDOLL_LIMITS) — its bodies and their motion, its grips and the strikes asked kept —, at its
    *  make while it is not made; the asset the page gave it kept (`_given`). */
   _limit(asset: RagdollAsset) {
-    this.#asset = frozenAsset(this.model, asset)
+    // Its bones those it is bound to already: the asset checked, no skeleton read again.
+    refuseRagdollProblems(checkRagdollAsset(asset))
+    this.#asset = frozenCopy(asset)
     this._limits++
     this._session?.invalidate()
   }
@@ -420,6 +584,17 @@ export class RagdollHandle implements Ragdoll {
   /** What it asks changed: sent at the next frame. */
   _asked() {
     this._asks++
+    this._woke()
+  }
+  /** What may wake its body was asked — its drive, an act, a reach, a strike —: sent at the next
+   *  frame, and it is settled no more until the simulation answers (`_woken`). */
+  _woke() {
+    this._woken = 2
+    this._session?.invalidate()
+  }
+  /** A part's pose changed: written at the next frame (`writePoses`). */
+  _posed() {
+    this._poseChanges++
     this._session?.invalidate()
   }
   /** What it is made of, or whether it is, changed: its world's physics makes it again. The link
@@ -434,14 +609,21 @@ export class RagdollHandle implements Ragdoll {
   /** The simulation told `status`: the events of the bits that rose are told, in the order a fall
    *  goes; settled once, asleep or at rest; each hand's grip that fell marked opened on its reach
    *  (`ReachControl.opened`); a grip begun or the last one let go (`_regrip`). `broken`: its
-   *  parts whose joint is broken, a bit a part. */
-  _told(status: number, broken = 0) {
+   *  parts whose joint is broken, a bit a part; `torn`: its parts torn off, each one newly torn
+   *  told by its part (`on('torn')`). What it was asked and written is answered (`_woken`) by a
+   *  tick that had `heard` the page's waking message it went in (`PhysicsResults.heard`) — by
+   *  default, told by the page itself, every one. */
+  _told(status: number, broken = 0, torn = 0, heard = Infinity) {
     const was = this._status,
-      rose = status & ~was
+      rose = status & ~was,
+      lost = torn & ~this._torn
     this._status = status
     this._broken = broken
+    this._torn = torn
+    if (this._woken === 1 && heard >= this._wokenAt) this._woken = 0
+    for (let k = 0; k < 32 && lost >>> k; k++) if (bitAt(lost, k)) this._emit('torn', this.#parts[k])
     for (let i = 0; i < TOLD.length; i++) if (rose & TOLD[i][0]) this._emit(TOLD[i][1])
-    if (status & RESTING && !(was & RESTING) && this.#mode !== 'animated') this._emit('settled')
+    if (status & SETTLED && !(was & SETTLED) && this.#mode !== 'animated') this._emit('settled')
     this._reach.opened(was & ~status)
     const grips = (status & RAGDOLL_STATUS.gripping) !== 0
     // Its new bodies grip, or reach for nothing: the grip a remake held is told as it stands.
@@ -450,15 +632,24 @@ export class RagdollHandle implements Ragdoll {
     this._gripping = grips
     this._emit(grips ? 'grabbed' : 'released')
   }
-  /** Its bodies let go of — to be made `again`, or for good —: for good, its status is none and a
-   *  grip it had told let go; made again, what it was told holds until its new bodies tell
+  /** Its bodies let go of — to be made `again`, or for good —: for good, its status is none, its
+   *  tears forgotten — a part torn off framed by none (`#unframeTorn`) — and a grip it had told let
+   *  go; made again, what it was told holds until its new bodies tell
    *  otherwise — a bit is told again once it dropped —, a grip it had waiting for them. */
   _unmade(again: boolean) {
     this._regrip = again && this._gripping
-    if (!again) this._told(0)
+    if (again) return
+    this.#unframeTorn()
+    this._told(0)
   }
-  /** Tells `event`. */
-  _emit(event: RagdollEvent) {
-    this.#events.get(event)!.emit()
+  /** Its parts torn off framed by none, as it forgets its tears: made again whole, each one's new
+   *  body hangs from its parent as the animation holds it, never joined across the gap its free
+   *  limb lies at (`framesNow`). */
+  #unframeTorn() {
+    for (const part of this.#parts) if (part.torn) part._framed = false
+  }
+  /** Tells `event` — a part torn off, its `part`; a blow, its `part` and what struck it, `by`. */
+  _emit(event: RagdollEvent, part?: RagdollPartControl, by: Object3D | null = null) {
+    this.#events.get(event)!.emit(part!, by)
   }
 }

@@ -5,6 +5,7 @@
  */
 import { TAU } from '../../../../math/src/constants.ts'
 import { length2 } from '../../../../math/src/vector/vector.ts'
+import { RAGDOLL_PART_AT } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { circle } from '../../api/helperLines.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
@@ -44,14 +45,17 @@ export function capsuleLines(radius: number, half: number) {
 export type ConeRim = { apex: Vector3; rim: Vector3[] }
 
 /** The cone a joint keeps its twist axis in, from its frame at `o` of `f` (`RAGDOLL_PART_AT`'s
- *  joint frame: apex, twist axis, plane axis; its limits 18 words on): apex at the joint, along the
- *  twist, the swing's half angles about the plane's normal and the plane axis, `length` long. */
+ *  joint frame on its parent: apex, twist axis, plane axis; its limits `RAGDOLL_PART_AT.limits`):
+ *  apex at the joint, along the twist, the swing's half angles about the plane's normal and the
+ *  plane axis, `length` long. */
 export function coneRim(f: Float32Array, o: number, length: number): ConeRim {
   const apex = new Vector3(f[o], f[o + 1], f[o + 2]),
     twist = new Vector3(f[o + 3], f[o + 4], f[o + 5]),
     plane = new Vector3(f[o + 6], f[o + 7], f[o + 8]),
     normal = new Vector3().crossVectors(twist, plane)
-  const [normalHalf, planeHalf] = [f[o + 18], f[o + 19]]
+  const limits = o - RAGDOLL_PART_AT.jointOnParent + RAGDOLL_PART_AT.limits
+  const normalHalf = f[limits],
+    planeHalf = f[limits + 1]
   const rim = Array.from({ length: SIDES + 1 }, (_, i) => {
     const phi = (i / SIDES) * TAU,
       c = Math.cos(phi),

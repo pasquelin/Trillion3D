@@ -2,9 +2,12 @@ import type { CommandWriter } from '../commands.ts'
 import { OP } from '../layout.ts'
 import {
   PART_POSE_WORDS,
+  RAGDOLL_COLLISION_FLAG,
+  RAGDOLL_COLLISION_WORDS,
   RAGDOLL_DRIVE_FLOATS,
   RAGDOLL_ACT_WORDS,
   RAGDOLL_DRIVE_PART_WORDS,
+  RAGDOLL_JOINT_POSE_WORDS,
   RAGDOLL_LIMITS_PART_WORDS,
   RAGDOLL_PART_WORDS,
   RAGDOLL_SHOT_WORDS,
@@ -19,8 +22,8 @@ import {
 const HEAD_WORDS = 4
 const made = new Uint32Array(RAGDOLL_WORDS)
 const head = new Uint32Array(HEAD_WORDS)
-/** A target's, a weapon's, a shot's and an act's whole words, filled in place through their float
- *  views. */
+/** A target's, a weapon's, a shot's, an act's and a joint pose's whole words, filled in place
+ *  through their float views. */
 const target = new Uint32Array(RAGDOLL_TARGET_WORDS),
   targetFloats = new Float32Array(target.buffer)
 const weapon = new Uint32Array(RAGDOLL_WEAPON_WORDS),
@@ -29,6 +32,8 @@ const shot = new Uint32Array(RAGDOLL_SHOT_WORDS),
   shotFloats = new Float32Array(shot.buffer)
 const act = new Uint32Array(RAGDOLL_ACT_WORDS),
   actFloats = new Float32Array(act.buffer)
+const jointPose = new Uint32Array(RAGDOLL_JOINT_POSE_WORDS),
+  jointPoseFloats = new Float32Array(jointPose.buffer)
 /** The support of a weapon no other hand holds. */
 const NO_SUPPORT: readonly number[] = [0, 0, 0]
 /** The reactions' slots of RAGDOLL_SHOT, between its impulse and its arms. */
@@ -194,4 +199,45 @@ export function writeRagdollAct(
   actFloats[9] = weight
   actFloats[10] = value
   writer.put(act)
+}
+
+/** The pose part `part` of ragdoll `id` is asked (`ragdollLayout.ts` RAGDOLL_JOINT_POSE): its turns
+ *  about its joint's plane axis, its normal and its twist axis, radians, the three of `turns`
+ *  from `at`. */
+export function writeRagdollJointPose(
+  writer: CommandWriter,
+  id: number,
+  part: number,
+  turns: ArrayLike<number>,
+  at: number,
+) {
+  jointPose[0] = OP.ragdollJointPose
+  jointPose[1] = id
+  jointPose[2] = part
+  for (let i = 0; i < 3; i++) jointPoseFloats[3 + i] = turns[at + i]
+  writer.put(jointPose)
+}
+
+/** Writes into the head of RAGDOLL_COLLISION `words` (`ragdollLayout.ts`) whether its parts meet
+ *  each other as its make lets them (`self`) and whether the blows its reflexes answer are written
+ *  (`struck`: a page listens, `Ragdoll.on('struck')`), and the two words of the object types whose
+ *  bodies' blows its reflexes answer (`objectTypeWords`). */
+export function collisionHead(
+  words: Uint32Array,
+  self: boolean,
+  struckBy: readonly [number, number],
+  struck: boolean,
+) {
+  words[3] = (self ? RAGDOLL_COLLISION_FLAG.self : 0) | (struck ? RAGDOLL_COLLISION_FLAG.struck : 0)
+  words[4] = struckBy[0]
+  words[5] = struckBy[1]
+}
+
+/** What ragdoll `id`'s parts collide with (`ragdollLayout.ts` RAGDOLL_COLLISION): `words` holds its
+ *  head's own words (`collisionHead`), then each part's filter id, which the caller wrote. */
+export function writeRagdollCollision(writer: CommandWriter, id: number, words: Uint32Array) {
+  words[0] = OP.ragdollCollision
+  words[1] = id
+  words[2] = words.length - RAGDOLL_COLLISION_WORDS
+  writer.put(words)
 }

@@ -82,13 +82,15 @@ function fail(error: unknown) {
 const live = () => active > 0 || leaves || queued.length > 0 || character.moving()
 
 /** Runs the queued commands and one step from the page's step `at`, timed (`step/stepTimes.ts`); each
- *  fixed step's time steers the threads the next ones split over (`createThreadTuner`). */
+ *  fixed step's time steers the threads the next ones split over (`createThreadTuner`). The page's
+ *  commands run at the first step of the advance they came before: a kinematic move among them
+ *  reaches its node over the steps still `owing` then, the frame's, and stops there. */
 function run(dt: number) {
   const move = dt > 0 ? character.command(dt, jolt!.active() > 0) : null
   if (move) queued.push(move)
   const words = queued.length ? joinedWords(queued.splice(0)) : null
   clock.start()
-  const count = water.step(jolt!, words, dt, at)
+  const count = water.step(jolt!, words, dt, at, owing)
   const ms = clock.stop(dt > 0)
   if (dt > 0 && tuner) jolt!.concurrency(tuner.step(ms))
   for (const buffer of received) spent.push(buffer)
@@ -170,8 +172,8 @@ function handle(message: ToPhysics) {
 }
 
 /** Runs the page's messages in its order, until one waits for room, then posts. The commands wait
- *  for the next step, so a kinematic move is a move over a step (pushing what it meets), never a
- *  teleport. */
+ *  for the next step, so a kinematic move is a move over the frame's steps (pushing what it
+ *  meets), never a teleport. */
 function pump() {
   if (!jolt) return
   try {

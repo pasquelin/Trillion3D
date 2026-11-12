@@ -120,7 +120,8 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
   ([terrain](sdk/terrain.md#collision)). Unbuildable shape, or stretched/mirrored compound:
   `PHYSICS_FAILED` (mesh named).
 - **Place.** Dynamic body = direct scene child (`PHYSICS_NESTED`). `position.set` teleports dynamic,
-  drives kinematic there, pushing what it meets.
+  drives kinematic there over the frame's fixed steps, pushing what it meets, and stops it there: a
+  node that stops moving leaves its body still (`cookedMove.test.ts`).
 - **Mass, matter.** `mass` in kg, else material density × shape volume. Material `physics: 'wood' |
 'metal' | 'rubber' | 'ice' | 'stone' | 'glass'`, own `density`, `friction`, `restitution`; body
   `friction`, `restitution` override. `damping: { linear, angular }` = share
@@ -153,8 +154,11 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
   through the centre of mass wakes nothing, through a point it does, as there
   (`restingPushes.test.ts`).
 - **Events.** `on('contact' | 'enter' | 'leave')` gives other object — as a scene query names it:
-  the model for its cooked or ragdoll bodies (`contactsNamed.test.ts`) —, impulse estimate, point;
-  merged in body pair key order (`contactThreads.test.ts`).
+  the model for its cooked or ragdoll bodies (`contactsNamed.test.ts`), and a ragdoll's `part` met —,
+  impulse estimate, point;
+  merged in body pair key order (`contactThreads.test.ts`). `contact` is a real touch: a pair that
+  passes through each other — a sensor, or channels that `overlap` — tells `enter` and `leave`
+  alone, at no impulse (`touching.test.ts`, `ragdollCollision.test.ts`).
 
 ## Collision channels and responses
 
@@ -343,29 +347,30 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
 | `strength`                                                              | every part's muscle at once (Unreal's strength multiplier)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 1                                  | outside 0–4: `RangeError`                                                                                                                                     |
 | `hold`                                                                  | in `'active'`, how firmly parts are held at the clip's place in the world (1 stands as animated; 0 muscles alone: it keeps its shape, not its balance)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 1                                  | outside 0–1                                                                                                                                                   |
 | `parts[i].strength` / `.blend`                                          | a part's muscle (1 holds its limb out against three times its weight) / how much of its body is drawn (0 the clip exactly; in `'active'` a part of blend 0 is kinematic and holds its children, which alone react)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 1 / 1                              | outside 0–4 / 0–1                                                                                                                                             |
+| `parts[i].pose`                                                         | a part's own pose over what drives it (`{ plane, normal, twist }`, radians about its joint's plane axis, its normal `twistAxis × planeAxis` and its twist axis; the row `jointPose`; its law: **A part's own pose** below); `null` gives it back; kept over `setAsset`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `null`                             | the root, a turn outside −π–π or none of the three: `RangeError`                                                                                              |
 | `parts[i].position`, `.quaternion`                                      | where the part's body stands now (the clip's place when `'animated'`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | —                                  | read only                                                                                                                                                     |
 | `part(i)`, `part(role, side?)`, `below(part)`                           | a part, the parts hanging from it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | —                                  | none: `RangeError`                                                                                                                                            |
 | `hit(point, impulse, part?)`                                            | pushes the part nearest `point` — or `part`, named, or its rank — (N·s, world); returns it; an `'animated'` part takes none, nor a demoted ragdoll. Asked before the ragdoll is made, or in the frame its mode changes, it lands once its bodies are simulated — the last 16 asked before it is made                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | —                                  | a number not finite: `RangeError`                                                                                                                             |
-| `shot(point, impulse, reactions?, part?)`                               | a bullet: `hit` — on `part` when one is named —, and the body reacts as a shot one: `{ snap, spin, guts, knees, look }` each 0–1 — a flinch (the struck joint twitches some ten degrees, peaking 0.05 s in: `tuning.shot.snapAngle`, `snapTime`), a turn about its height for a hit off its axis, its balance off as well (its legs' through a foot on the ground, its stance turned back to the clip's heading after at `tuning.shot.turnBack`; in the air the bullet's own push alone), doubling over a belly hit, down on its knees before it goes limp and falls on (`'kneeled'`: shins folded back under it, hips over its knees, held by its hips and knees against the ground so a hard shove topples it, trunk sagging, `tuning.shot.kneel…`; an `'active'` one's, whatever its balance reflex), its head to the wound then to where the shot came from (below 1, that share of the way there from where the page's look holds it, else from the clip's) —, `arms`, a reaction time after the bullet, in and out over a moment: `'wound'` (a hand on the wound, none for one on the back of its trunk), `'brace'` (both held out toward where it falls), `'windmill'`, `'aim'` (kept on their aim), `'none'`; a hand that holds a weapon, grips, reaches for a grab or is held by a joint the page made keeps to it, and falling they give way to the brace. Taken in the very frame of the `fall()` that lets it go; an `'animated'` or demoted one takes none; returns the part                      | 1, 0.5, 1, 0, 1, `'wound'`         | outside 0–1, a name or arms none, a number not finite                                                                                                         |
+| `shot(point, impulse, reactions?, part?)`                               | a bullet: `hit` — on `part` when one is named —, and the body reacts as a shot one: `{ snap, spin, guts, knees, look }` each 0–1 — a flinch (the struck joint twitches some ten degrees, peaking 0.05 s in: `tuning.shot.snapAngle`, `snapTime`), a turn about its height for a hit off its axis, its balance off as well (its legs' through a foot on the ground, its stance turned back to the clip's heading after at `tuning.shot.turnBack`; off its feet the bullet's own push alone), doubling over a belly hit, down on its knees before it goes limp and falls on (`'kneeled'`: shins folded back under it, hips over its knees, held by its hips and knees against the ground so a hard shove topples it, trunk sagging, `tuning.shot.kneel…`; an `'active'` one's, whatever its balance reflex), its head to the wound then to where the shot came from (below 1, that share of the way there from where the page's look holds it, else from the clip's) —, `arms`, a reaction time after the bullet, in and out over a moment: `'wound'` (a hand on the wound, none for one on the back of its trunk), `'brace'` (both held out toward where it falls), `'windmill'`, `'aim'` (kept on their aim), `'none'`; a hand that holds a weapon, grips, reaches for a grab or is held by a joint the page made keeps to it, and falling they give way to the brace. Taken in the very frame of the `fall()` that lets it go; an `'animated'` or demoted one takes none; returns the part                      | 1, 0.5, 1, 0, 1, `'wound'`         | outside 0–1, a name or arms none, a number not finite                                                                                                         |
 | `lookAt(point \| null)`                                                 | `'active'`: the head turned toward a point of the world as a neck turns it — aside at most `tuning.look.most`, up or down `tuning.look.pitch` of that, a point within `tuning.look.behind` of straight behind keeping the side it turned to —, within its neck's limits, until `null`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | —                                  | not finite                                                                                                                                                    |
 | `weapon(side, weapon \| null)`                                          | what the hand on `side` (-1, 1) aims with: `{ object, muzzle?, direction?, support? }` in the object's frame — a simulated object the page joined to the hand; `support`, where the other hand holds it. Until its body is simulated it waits; given what the hand holds already, nothing changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | bare hand                          | a side not ±1, a direction of no length                                                                                                                       |
 | `aim(point \| null, side?)`                                             | `'active'`: the arm on `side` (0 both) points its weapon's line of fire — a bare hand, its hand — at the point, each arm at its own (`aim(p, -1)` then `aim(q, 1)`), the other hand on the support, until `null`, sweeping there at `tuning.aim.speed`, up to it and slowing over `tuning.aim.rise`; a point nearer than the hand draws it in, the arm never turns behind the back, a side with no arm takes none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | —                                  | a side none, not finite                                                                                                                                       |
-| `grab(point, { object?, hands?, strength?, pull? })` / `release(side?)` | `'active'` or `'limp'`: the hands reach for the point and grip it once one touches, each hand its own grip, held by a joint until `release`, or a pull past `strength` N (a hand holding fast counts its twist too, as the pull it makes at the fingers) — asked again then, the hand reaches anew —; on `object` the point is in its frame and carried by it — named each frame where the object carries it, nothing changes, and a gripping hand asked anew within `tuning.grab.near` of its grip keeps it —; left out, on the static body it stands in, if any; a free body no heavier than the ragdoll, held by no joint of the page's, is gripped fast and carried, weighed in its balance, anything else by a point the hand turns about; a reaching hand lays its end on the surface its way from the shoulder to the point meets of what it grabs, slowing onto it, never pressing into it, and grips where its end touches — anywhere on `object`; on the static scenery within its hand's length, its end's radius and `tuning.grab.near` of the point —, the end of its arm then passing into what it grips, closed around it; `pull` 0 keeps each arm as it gripped (it hangs at arm's length), 1 a pull-up; two hands on one point take it `tuning.grab.apart` apart — a hand asked beside its other hand's grip, alone or with it, `tuning.grab.apart` from that grip —; hanging, its free arm neither braces nor circles; moved at once to another place it lets go and reaches again / lets go | `hands` 0, 0, 0                    | outside its bound, a side none                                                                                                                                |
+| `grab(point, { object?, hands?, strength?, pull? })` / `release(side?)` | `'active'` or `'limp'`: the hands reach for the point and grip it once one touches, each hand its own grip, held by a joint until `release`, or a pull past `strength` N — as its body's strength and its hand's endurance leave it once `tuning.grip.load` is above 0, whole as made — or past what the hand holds (`tuning.grip`: as made, whatever it grips; **By its hands** below) (a hand holding fast counts its twist too, as the pull it makes at the fingers) — asked again then, the hand reaches anew —; on `object` the point is in its frame and carried by it — named each frame where the object carries it, nothing changes, and a gripping hand asked anew within `tuning.grab.near` of its grip keeps it —; left out, on the static body it stands in, if any; a free body — dynamic, held by no joint of the page's, no ragdoll's part — no heavier than the ragdoll is gripped fast and carried, weighed in its balance as far as its arms' strength bears it (**With an object in its hands**), a heavier one, as anything else, by a point the hand turns about, the body hanging from it; a reaching hand lays its end on the surface its way from the shoulder to the point meets of what it grabs, slowing onto it, never pressing into it, and grips where its end touches — anywhere on `object`; on the static scenery within its hand's length, its end's radius and `tuning.grab.near` of the point —, the end of its arm then passing into what it grips, closed around it; `pull` 0 keeps each arm as it gripped (it hangs at arm's length), 1 a pull-up, its muscles `tuning.grab.hang` of the page's (8 as made: a pull-up stops short at the elbows; a person's some 12); two hands on one point take it `tuning.grab.apart` apart — a hand asked beside its other hand's grip, alone or with it, `tuning.grab.apart` from that grip —; hanging, its free arm neither braces nor circles; moved at once to another place it lets go and reaches again / lets go | `hands` 0, 0, 0                    | outside its bound, a side none                                                                                                                                |
 | `gripping`                                                              | a hand grips (`'grabbed'`), until the last lets go (`'released'`); made again, a grip it had is told on while its new bodies reach for it, let go once they reach for none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | —                                  | read only                                                                                                                                                     |
 | `damping`                                                               | `{ linear, angular, tumble, tumbleAbove }`, live: each part's body's (Unreal's), and the whole body's spin past `tumbleAbove` rad/s (a somersault, a cartwheel)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 0.05, 0.05, 0, 0                   | outside 0–100, a name none                                                                                                                                    |
 | `tuning`                                                                | what fits its behaviours to its body, by behaviour then value (`RAGDOLL_TUNING`); set, the values given replace theirs, kept over `setAsset`; read only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | the table's, the asset's over them | past a value's bounds, a name none                                                                                                                            |
-| `resetTuning()`                                                         | its tuning as its asset gives it: every value set on it since forgotten                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | —                                  | —                                                                                                                                                             |
+| `resetTuning()` / `resetReflexes()` / `resetDamping()`                  | its tuning as its asset gives it: every value set on it since forgotten / its reflexes, its damping at their defaults again                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | —                                  | —                                                                                                                                                             |
 | `measures`                                                              | `{ height, leg, arm }` at rest, metres: what the tuning's lengths are counted in                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | —                                  | read only                                                                                                                                                     |
 | `fall()` / `recover(seconds)`                                           | `'limp'` (its fall's reflexes on unless set to 0; it stays down) / back to `'animated'`, the drawn pose blended into the clip's, eased, exactly the clip's at the end; where the model stands (move it to `parts[0].position` to get up where it lies)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | — / 0.5 s                          | `seconds` outside 0–60                                                                                                                                        |
 | `reflexes`                                                              | `{ balance, brace, protectHead, writhe, getUp, stagger, teeter, overWall, windmill }`, live; set whole, the fields given replace theirs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 1, 1, 1, 0.5, 1, 1, 1, 1, 1        | outside 0–1, a name none: `RangeError`                                                                                                                        |
-| `getUpClips`                                                            | `{ faceUp?, faceDown? }`: the clips `getUp` plays, from their first frame, lying as the body does; none: up in place                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `null`                             | —                                                                                                                                                             |
-| `fallen`, `settled`                                                     | root dropped below half its standing height under its target — not while its balance holds it on its feet, however far under its model it landed —, or come to lie after a fall — on the ground, or still across a wall or a rail however high — (until back within a quarter and no longer lying, or `'animated'`); every part at rest (asleep, or rested after its fall)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | —                                  | —                                                                                                                                                             |
-| `on(event, fn)`                                                         | `'stumbled'` (a step to catch its balance, once a stagger), `'lostBalance'`, `'braced'` (a hand down in the fall), `'fallen'`, `'settled'`, `'gotUp'`, `'teetering'` (held at a drop's edge), `'overWall'`, `'grabbed'`, `'released'`, `'kneeled'` (on its knees after a shot); made again, it tells nothing it told already                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | —                                  | other: `RangeError`                                                                                                                                           |
+| `getUpClips`                                                            | `{ faceUp?, faceDown? }`: the clips `getUp` plays, from their first frame, lying as the body does; none: up by its own muscles (`act('rise')`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `null`                             | —                                                                                                                                                             |
+| `fallen`, `settled`                                                     | root dropped `tuning.fall.fallen` (half) of its standing height under its target — not while its balance holds it on its feet, however far under its model it landed, nor while it rides on its legs what gives under them (`act('bounce')`) —, or lying after a fall as the writhe reads it (**Reflexes** below) — until back within `tuning.fall.risen` (a quarter) and no longer lying, or `'animated'`; every part at rest (asleep, or rested after its fall)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | —                                  | —                                                                                                                                                             |
+| `on(event, fn)`                                                         | `'stumbled'` (a step to catch its balance, once a stagger), `'lostBalance'`, `'braced'` (a hand down in the fall), `'fallen'`, `'settled'`, `'gotUp'`, `'teetering'` (held at a drop's edge), `'overWall'`, `'grabbed'`, `'released'`, `'kneeled'` (on its knees after a shot), `'torn'` (a part torn off, `tuning.tear`: `fn(part)` told each part as it is torn), `'struck'` (a moving body's blow its reflexes answered: `fn(part, by)`, the part and what struck it); made again, it tells nothing it told already                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | —                                  | other: `RangeError`                                                                                                                                           |
 | `demoted`                                                               | let go by the level of detail                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | —                                  | —                                                                                                                                                             |
-| `perform(id, params?)` / `show(id, params?, stimulus?)`                 | a behaviour of the catalogue (`RAGDOLL_BEHAVIOURS`, 96 rows by family: its trigger, params, tuning, the events it tells, the state it ends in): started by its trigger — a reflex's weight, a shot with one reaction, a call, a setting, an act, a group of the tuning —, each param at the row's default unless given, a push counted in the body's legs a second and a point by the body, so a row does the same on any body — its hit or shot strikes the part of its role on its capsule's side the push comes from, and its joints' limits scale from the asset last given, however often, set in place on its live joints (its bodies, their motion, its grips and the hits asked kept; a body at rest stays at rest, the limits holding once it wakes, as Unreal's; asked again as they stand, nothing is sent) / shown whole: the reflexes its row sets, its trigger, then what its row does to the body (a shove, a hit) — or `stimulus`, given in its place (`{ kind: 'none' }`, a shove another way or harder) — a gallery's or an editor's preview                                                                                                                                                                                                                                                                                                                                                                                                                                                 | the row's                          | an id or a param none, a param past its bounds, a part or a role the body lacks, `'attach'` (a joint the page adds): `RangeError`, the ragdoll left as it was |
-| `act(name, options?)` / `acting(name)`                                  | what it is asked to do beyond its reflexes (`RAGDOLL_ACTS`, 32 acts, each with its summary, what it takes and its own number's unit and bounds): leans (`'lean'`, `'hipsLean'`, `'forceLean'`), postures (`'crouch'`, `'curl'`, `'pedal'`, `'circleArms'`), conditions (`'shiver'`, `'spasm'`, `'flail'`, `'sway'`, `'health'`, `'fatigue'`, `'injuredArm'`, `'injuredLeg'`, `'giveWay'`, `'avoid'`, `'friction'`, `'weightless'`, `'afloat'` in water), its arms held (`'guard'` up, `'clutch'` at a part of its own), reactions over by themselves (`'flinch'`, `'dodge'`, `'recoil'`, `'blast'`, `'yank'`, `'strike'` — a punch, a shove) and forces held (`'force'`, `'drag'`, `'lift'` — at no speed, a part pinned where it is —, `'stream'`); several run at once, each by its `weight`; `options` are what the act takes — `toward` a way, `at` a point, `object` what it is about (its point then in the object's frame, carried by it), `random` a way of its own, `part` — with `twin`, the same part of the other side too: both wrists, both ankles — and `side`, `value` its own number, a length or a speed in the body's legs —; a held act asked again as it stands writes nothing, `null` lets go of it, one over by itself starts anew each time; an `'active'` ragdoll's, a `'limp'` one taking what asks no balance of it; what pushes or draws it for as long as it is held (`'forceLean'`, `'force'`, `'stream'`, `'drag'`) its steps follow, however many / whether the act is held    | the act's (`RAGDOLL_ACTS[name]`)   | an act none, an option the act takes not, a number past its bounds, a way of no length, a part the body lacks: `RangeError`, the ragdoll left as it was       |
-| `is(state)`                                                             | whether it is in a state of `RAGDOLL_STATES` as the simulation last told: `'standing'` (neither limp, fallen, its balance lost, nor on its knees), `'stumbling'`, `'teetering'`, `'lostBalance'`, `'braced'`, `'kneeling'`, `'overWall'`, `'fallen'`, `'faceDown'`, `'settled'`, `'gripping'`, `'acting'` (an act that moves it at work), `'floating'` (nothing weighing on it), `'hanging'` (lifted off its feet by a part), `'pulled'` (a rope of a `yank`, a `drag` or a `lift` holds a part of it), `'broken'` (a joint of it broken, `tuning.fracture`; `part.broken` says which), `'animated'` (the animation's alone: its mode `'animated'`, no `recover` still blending)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | —                                  | a state none: `RangeError`                                                                                                                                    |
-| `setAsset(asset)`                                                       | the editor's live edit, one call an undoable edit: the whole asset swapped, bodies and joints made again where it stands; a part on a bone a part moved is that part still, its frame, strength and blend kept, one on another bone hangs from the part above it as the clip holds it; one at rest lies on at rest, nothing told again — one the level of detail let go of in its fall falls on —; an `'active'` one whose model was moved more than a metre since (`RAGDOLL_TELEPORT`) is made on the clip there, as a teleport puts it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | —                                  | as `ragdoll.make`, the ragdoll left as it was                                                                                                                 |
+| `perform(id, params?)` / `show(id, params?, stimulus?)`                 | a behaviour of the catalogue (`RAGDOLL_BEHAVIOURS`, 96 rows by family: its trigger, params, tuning, the events it tells, the state it ends in): started by its trigger — a reflex's weight, a shot with one reaction, a call, a setting, an act — a row of a gait setting its group of the tuning, its params, first —, a group of the tuning —, each param at the row's default unless given, a push counted in the body's legs a second and a point by the body, so a row does the same on any body — its hit or shot strikes the part of its role on its capsule's side the push comes from, and its joints' limits scale from the asset last given, however often, set in place on its live joints (its bodies, their motion, its grips and the hits asked kept; a body at rest stays at rest, the limits holding once it wakes, as Unreal's; asked again as they stand, nothing is sent; a row of a group of the tuning sets the values given and those it sets of its own, no other; a row that strikes the body strikes the part nearest `params.at` when given; the part struck returned) / played on the body as it stands — the state it starts from (`from`) and the scene it needs (`needs`) are the caller's to stage first, or `show(id, params, stimulus, world, options?)` stages them itself (its scene built about the body's place and heading, sized by its measures and `RAGDOLL_STAGING` — `options.staging` —, the body brought to its start, each other body made on `options.another()`, its code fetched on first use; resolved once shown with a `RagdollStaged`: its `object`, `about`, `others`, `nodes`, the `part` struck, `dispose()`) —: the reflexes its row sets, its trigger, then what its row does to the body (a shove, a hit, its object thrown at it) — or `stimulus`, given in its place (`{ kind: 'none' }`, a shove another way or harder) — a gallery's or an editor's preview; what a row sets (reflexes, damping, tuning) stays set                                                                                                                                                                                                                                                                                                                                                                                                                                                 | the row's                          | an id or a param none, a param past its bounds, a part or a role the body lacks, `'attach'` (a joint the page adds): `RangeError`, the ragdoll left as it was; staged, rejected with a `RangeError` for a staging value past its bounds, a model in no scene, a row with other bodies given no `another`, a start not reached within its wait (its scene taken away) |
+| `act(name, options?)` / `acting(name)`                                  | what it is asked to do beyond its reflexes (`RAGDOLL_ACTS`, 48 acts, each with its summary, what it takes and its own number's unit and bounds): leans (`'lean'`, `'hipsLean'`, `'forceLean'`), postures (`'crouch'`, `'curl'`, `'pedal'`, `'circleArms'`), conditions (`'shiver'`, `'spasm'`, `'flail'`, `'sway'`, `'health'`, `'fatigue'`, `'injuredArm'`, `'injuredLeg'`, `'giveWay'`, `'avoid'`, `'friction'`, `'weightless'`, `'afloat'` in the world's water), its arms held (`'guard'` up, `'clutch'` at a part of its own), reactions over by themselves (`'flinch'`, `'dodge'`, `'recoil'`, `'blast'`, `'yank'`, `'strike'` — a punch, a shove) and forces held (`'force'`, `'drag'`, `'lift'` — at no speed, a part pinned where it is —, `'stream'`), on its feet (`'oneLeg'`, `'hop'`, `'staggerWalk'` — a gait with no clip —, `'beam'`: **On its feet** below), by its hands (`'dangle'`, `'mantle'` up a ledge, `'ladder'`: **By its hands** below), with an object in its hands (`'carry'`, `'pushPull'`, `'throwObject'`, `'catchObject'`, `'swing'`: **With an object in its hands** below), by a wall (`'wallSlide'` down it to sit, `'wallPush'` its hands on it: **By a wall** below), on the ground (`'rise'` up with no clip, `'crawl'`: **On the ground** below), with another body (`'carried'`, `'holdHands'`, `'carryBody'`, `'grabAndThrow'`, `'crowd'`: **With another body** below), in a medium (`'swim'` afloat, `'bounce'` on what gives under its feet: **In a medium** below), in a vehicle (`'ride'` seated in it, `'belt'` strapped to it: **In a vehicle** below); several run at once, each by its `weight`; `options` are what the act takes — `toward` a way, `at` a point, `object` what it is about (its point then in the object's frame, carried by it) — another ragdoll's part for an act with another body —, `random` a way of its own, `part` — with `twin`, the same part of the other side too: both wrists, both ankles — and `side`, `value` its own number, a length or a speed in the body's legs —; an act not asked runs nothing and casts nothing, a held act asked again as it stands writes nothing, `null` lets go of it, one over by itself starts anew each time; an `'active'` ragdoll's, a `'limp'` one taking what asks no balance of it; what pushes or draws it for as long as it is held (`'forceLean'`, `'force'`, `'stream'`, `'drag'`) its steps follow, however many / whether the act is held    | the act's (`RAGDOLL_ACTS[name]`)   | an act none, an option the act takes not, a number past its bounds, a way of no length, a part the body lacks: `RangeError`, the ragdoll left as it was       |
+| `is(state)`                                                             | whether it is in a state of `RAGDOLL_STATES` as the simulation last told: `'standing'` (neither limp, fallen, its balance lost, on its knees, carried, seated nor hanging), `'stumbling'`, `'teetering'`, `'lostBalance'`, `'braced'`, `'kneeling'`, `'overWall'`, `'fallen'`, `'faceDown'`, `'settled'`, `'gripping'`, `'gripLeft'`, `'gripRight'` (that hand gripping, each while its own grip holds), `'acting'` (an act that moves it at work), `'floating'` (nothing weighing on it), `'hanging'` (off its feet, lifted by a part or hanging by its grips from what they hold — never from what it holds fast or an act took to bear —, held by a belt's straps, or letting itself down into a seat till it is in it), `'pulled'` (a rope of a `yank`, a `drag` or a `lift` holds a part of it), `'broken'` (a joint of it broken, `tuning.fracture`; `part.broken` says which), `'passive'` (nothing to stand on: no balance), `'carried'` (borne off its feet, `act('carried')`: never fallen then), `'seated'` (its pelvis in the seat it rides in, `act('ride')`: never fallen nor standing then), `'torn'` (a part torn off, `tuning.tear`; `part.torn` says which), `'animated'` (the animation's alone: its mode `'animated'`, no `recover` still blending)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | —                                  | a state none: `RangeError`                                                                                                                                    |
+| `setAsset(asset)`                                                       | the editor's live edit, one call an undoable edit: the whole asset swapped, bodies and joints made again where it stands; a part on a bone a part moved is that part still, its frame, strength, blend and pose kept, one on another bone hangs from the part above it as the clip holds it; one at rest lies on at rest, nothing told again — one the level of detail let go of in its fall falls on —; one in motion goes on as it moved, each part at its body's speed and spin, a part on a bone new to it as its parent there, its reflexes' phase and status kept, nothing told again; an `'active'` one whose model was moved farther than its `tuning.body.teleport` since is made on the clip there, as a teleport puts it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | —                                  | as `ragdoll.make`, the ragdoll left as it was                                                                                                                 |
 | `dispose()`                                                             | out of the physics, bones back to the clip                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | —                                  | —                                                                                                                                                             |
 
 - **Pose.** Bones are posed through their own nodes — a model's (`model.bone`), or the joints of a
@@ -393,10 +398,12 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   point, on the ground found there (down a kerb, up one), from a foot on the ground — the leg in
   the air of a body on one foot —, a reaction time (`tuning.body.reaction`) after its feet no
   longer hold it, the next steps of a row at once; past a step's reach, four steps, no foot down (a step on its
-  way or not: no step in the air, no push from a ground it is off) for longer than a fall of
-  `tuning.fall.land` lasts — from less it lands on its feet, its legs giving, and stands on the
-  ground it landed on, however far under its model: a step down, a kerb, a low wall jumped off;
-  thrown up faster than such a fall lands, it waits for no landing, and in the
+  way or not: no step in the air, no push from a ground it is off) for longer than its flight
+  lasts, up at the speed it left the ground at and down from its top by `tuning.fall.land` —
+  from less it lands on its feet, its legs giving, and stands on the ground it landed on, however
+  far under its model: a step down, a kerb, a low wall jumped off, a hop; thrown up past
+  `fall.land` over where it left, it waits for no landing; legs that push no more than its weight
+  give way under the landing; and in the
   air its holds keep its shape and push its centre nowhere —, a trunk tilted 60° or a pelvis
   dropped a third of a leg, the holds let go: `'lostBalance'`, a fall. Fallen with its balance off
   or on legs the animation moves, its fall begins all the same, and its reflexes after. _Brace_: the chest's ballistic path is
@@ -413,11 +420,18 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   its muscle, over `tuning.writhe.time`), its muscles fading with it, then relaxed, a limb let down
   where its weight takes it, its swing damped; at rest it is `settled`, face up or down, until it is
   stirred for good — moved fast, or for as long as it took to rest: a tap leaves it at rest. _Get up_ (the page's, `ragdollGetUp.ts`): an `'active'` ragdoll at rest is turned and moved
-  so that `getUpClips`' clip of its side, else its animation, lies where its body does — down on
+  so that `getUpClips`' clip of its side lies where its body does — down on
   the ground it lies on: fallen off a ledge, it rises where it landed —, blended in
   as `recover` does — a bone the clip turns and the model's animation does not blends back to the
   animation's value, never to the pose the ragdoll drew it lying in, as Unreal's anim graph tops up
-  from the reference pose —; then `'active'` again, `'gotUp'`. _Stagger_: a hit makes the struck
+  from the reference pose —; then `'active'` again, `'gotUp'`. With no clip for that side it rises
+  by its own muscles where it lies (`act('rise')`, **On the ground** below), no blend: on its feet,
+  it is let go of, its model set where it stands, facing as it does, `'gotUp'`; lain back too weak,
+  it rests — asleep if nothing stirs it — and tries again after `tuning.getUp.wait`, doubled for
+  each try lain back in a row (stirred meanwhile, after its plain wait); a body with no two arms to
+  push on rises by the blend into its animation, as with a clip. A rise its page asks
+  (`act('rise')`) is the get-up's own, ended and told as one — asked of a body on its feet, it lasts
+  until the body has been down and is up again: no `'gotUp'` for a body that never fell. _Stagger_: a hit makes the struck
   part and those below it yield, the balance stepping to catch the push; a moving body or vehicle
   striking a part is one once its blow would move what it struck at `tuning.stagger.struck` of a
   full yield's `tuning.stagger.speed` — a quarter: 0.5 m/s on an adult — (as Unreal's physical
@@ -430,15 +444,449 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   _Over wall_: its balance lost against a wall between its knees and its chest, it goes over, trunk
   bent across the top, legs lifted after, carried no faster than it came. _Windmill_: a fall with
   more than 1.15 times a standing fall's time before the chest lands (√(2h/g), h the chest's
-  height: some 0.6 s for an adult), or held at an edge, the arms circle the way it turns — at an
-  edge, the way it would tip over it
-  —, from where they are, coming up to speed and through rest to turn back, taking its spin. What
+  height: some 0.6 s for an adult), or held at an edge, the arms circle in the plane it tips in —
+  about the axis across its trunk it turns about; at an edge, the one it would tip over it about, to
+  its front or to its side —, the way it turns, from where they are, coming up to speed and through
+  rest to turn back, taking its spin; circling across its body (about its front) the second arm
+  runs half a turn behind the first, so the two never meet. Asked — none of it by default; a
+  person's `right` some 4, `legs` 0.5, `tuck` 0.6, `trunkTwist` 0.7, as the rows `highFall`,
+  `catRight` and `smartFall` set them —, in the air its trunk is turned upright
+  too — the arms asked `tuning.windmill.right` rad/s of turn per radian it tilts, the other way —,
+  its legs pedal with them about its hips (`legs` of their rate, as `act('pedal')` pedals) and its
+  hips and knees fold `tuck` while it tilts a quarter turn, straight again as it comes upright.
+  Where that turn lies more than 20° off the plane its arms circle in — let go on its side —, it
+  first twists about its length as a falling cat does, cycle after cycle (`trunkTwist`, `twistTime`,
+  `apart`): its upper body turned against its hips through its spine with its hands in at its
+  chest and its legs apart, then turned back with its arms out and its legs together — each cycle
+  turns the whole body its way about its length —, until it can circle and fold in that plane:
+  its own limbs turn it, its whole turning what it was let go with, so what it rights depends on
+  how long it falls (`catRight`: on its side, trained, from a height a landing on its feet takes,
+  righted, landed and standing; `highFall`: four heights, pitching at 1.2 rad/s, its trunk some
+  0.3 rad nearer upright as it lands than a body circling nothing). _Its reactions as one_: `tuning.fall.reactions` scales the brace, the
+  head's guard, the windmill and its legs, the writhe and the fall's muscle together, each reflex's
+  own strength on top — 0 a dead fall, slack; 1, the default, each as strong as its own (the row
+  `fallReaction`; read as a strength or the tuning changes, never at a step). What
   a body holds — an object jointed to a part, a weapon — is never its ground, its edge or its wall. The balance's feet stand on ground alone: a sole's end
   with nothing under it carries no weight, so a body pushed past a ledge loses its balance there;
   its hips bend its trunk no faster than `tuning.balance.hipSpeed`, `tuning.balance.hipSide` as
   far to its side and `tuning.balance.hipBack` as far back as forward, its legs reach their ankles
   within `tuning.balance.legReach` of their length; in a world with no gravity
   there is no balance to keep and the pose alone is held.
+- **A trained landing** (`ragdollRoll.cpp`, law 16 of `ragdollReflexes.h`; `tuning.roll.skill`
+  over 0, an `'active'` body with its balance on and two legs — at 0, the default, none of it
+  runs, nor in a dead fall, `fall.reactions` 0; its legs' and curl's muscle as strong as it reacts). Falling, it reads from its chest's predicted impact
+  (the brace's own cast, made for it when no other reflex asks it; none for a body on its feet)
+  the speed it will land at and how it takes the ground: on its feet while its legs, pushing at
+  most `brake` times its weight, stop it within `absorb` of a leg and it runs slower than `run`
+  along the ground — a drop of absorb × (brake − 1), 1 m on an adult —; rolling out of it up to
+  `up` (some 8 m/s, a drop of 3.5 m); past that its arms and legs meet the ground together, its
+  windmill turning its trunk level rather than upright, its chin tucked, and it rolls with the
+  impact and stays down (`absorb` and `up` as `skill` of a trained person's). Feet first, its arms
+  circle on through the impact rather than brace — what they took of its turning they keep — and
+  `ready` before it its legs come down under it. Down on a sole — on a surface at the impact's
+  height or under it, not one hanging beside a wall, a table or a ledge its chest's path meets —,
+  upright — within `upright` (some 30°) for its feet, 60° to roll —: on its feet it stands again at once, its holds carrying each part on as it moves, its knees and hips giving at the speed it came down at, braked at its legs'
+  strongest push past its weight, then rising over `rise`, no faster than that push lifts it
+  (as any landing's legs give way); past them it rolls along its way (its front with none)
+  over the shoulder on that side — curled (`act('curl')`'s fold, its chin to its chest), its trunk
+  turned `twist` about its length that shoulder forward, its hands to the ground —, the turn its
+  momentum makes over its round back the ground's alone, and once round past half a turn,
+  upright again on a sole, it rises from where its pelvis is; past `time`, or stilled first, it
+  lies. The rows `landRoll` (a height, moving on 1 leg a second: rolls and stands) and `smartFall`
+  (one and a half heights, let go tilted forward: rights itself, lands, rolls and stands; from four
+  it meets the ground with its hands and stays down). A row's drop may let it go tilted (`tilt`
+  radians toward `toward`), turning (`spin` rad/s that way) or moving on (`run` legs a second):
+  tilted or turning, its balance is lost as it leaves, its clip upright.
+- **On its feet** (`ragdollActsStand.cpp`, law 10 of `ragdollActs.h`; acts of an `'active'`
+  ragdoll on its feet, through the balance's own stance and steps — no clip, no second stepper).
+  They read what the balance read at its last step — its capture point, on a moving floor or under
+  a push as it reads it; the support each sole gives —, are asked after every other act (reading
+  what those leave of its legs), take what each starts from as it first stands asked, and ask
+  nothing off its feet or of a body with no two legs; several at once combine whatever their
+  order (the points they bring its weight over by their shares, a leg held up as far as the most
+  asks, their steps' multiples multiplied).
+  `act('oneLeg', { side })`: on the leg named (with none, the one its weight is over), its weight
+  brought over that foot first — the other lifts once its capture point stands over it, some
+  half a second on —, the other held up (`tuning.oneLeg.hip` at the hip, `knee` at the knee: its
+  foot a quarter of a leg up behind) and its arms spread (`arms`); a light shove is taken by its
+  ankle and hips, a harder one steps the foot in the air down, lifted again once it is steady; let
+  go of, the foot comes down and stands. `act('hop', { side, toward })`: again and again while
+  held, on both feet or on the one named, the other held up — crouched `tuning.hop.depth` over
+  `crouch`, its legs straightened against the ground at a constant push that would take it off at
+  √(2·g·`height`) — no higher than `tuning.fall.land` —, no faster than their strongest push past
+  its weight gives over that crouch (`tuning.roll.brake` times its weight under standard gravity
+  as its strength and its weaker leg's leave it, less its weight where it stands: a weak or hurt
+  body hops lower, one on the Moon as hard as on Earth, one whose legs carry
+  no more than its weight not at all), led along its way at the pace `reach` over its flight
+  asks; it leaves the ground at the speed its legs gave it — nothing pushes it from outside —,
+  and its balance waits its flight out, never reading it as a fall; its feet kept where they left the ground under it,
+  drawn up `tuck` at the top and let down to land under its capture point; landed, its knees give
+  as a landing on its feet's do (braked at its legs' strongest push from the speed it came down
+  at, rising over `tuning.roll.rise`), and once risen it hops again.
+  `act('staggerWalk', { toward })`: walks along its way with no clip — its capture point led
+  `tuning.gait.lead` ahead of its centre of mass, past its feet, its steps catching it, drawn
+  along: a walk is a fall its steps catch —, upright (its trunk takes none of its momentum, its
+  feet alone answer), its gait the numbers of `tuning.gait`: `swing` (its steps' time, a multiple of `step.time`'s),
+  `lift` (its feet's, of `step.lift`'s), `base` (how far apart its feet land), `sway` (its weight
+  across its way, on `sway.period`), `irregular` (each step's lead and time at random), `slow`
+  (late corrections), `bow` (its trunk); on a leg weaker than the other — by what its acts leave of
+  its strength, `act('injuredLeg')` — it limps, its stance on that leg short. A drunk's gait is the
+  defaults; rows carry the others' numbers as their params, set on its tuning before the act
+  (`staggerWalk`, `exhaustedWalk`), and a row asks other acts along with it, each taking the row's
+  params it names (its `with`): `exhaustedWalk` asks `fatigue`, `limpWalk` `injuredLeg`. To a point
+  (`at`, `object`) it is led no farther than the point, and stops there. `act('beam')`: its steps
+  land in line, its arms spread (`tuning.beam.arms`), its feet brought one after the other onto the
+  line along its front under where its ankles' middle stood as it was asked, heel to toe; its
+  support is what stands under its soles' rims — a cast to either side of a foot's end, four
+  about a calf's round end, through the static scene on static ground, made only while it is asked
+  and as a sole comes down somewhere new or what stands still changes (on a floor that moves, each
+  step it is awake): on a beam narrower than its soles it holds its weight over what is there, never over the
+  air beside it —; a light shove across is taken on the beam, a step to its side kept on it by the
+  teeter, its arms circling (`windmill`), and past what that holds it goes over the side.
+- **Under its feet** (`ragdollGround.cpp`, law 14 of `ragdollReflexes.h`; an `'active'` ragdoll's
+  balance, no act asked). Each planted sole knows what it stands on — the body, its friction there
+  (a height field's quad's material's), its normal, whether it moves — from the cast that planted
+  it, the proof of its ground, or the cast that looked for it anew as the sole moved on or what
+  stands still changed, no cast more; a friction changed (a material, `act('friction')`) is read
+  anew, no ground looked for. _Grip_: the ground's force on the body — its weight held up and the
+  balance's push — leans off each planted sole's ground's normal no further than their contact's
+  friction (whatever share of it a sole bears, that share leans as the whole), the sole's friction
+  as its body has it and the ground's met as the world meets two bodies (their mean); past it the
+  sole slides, bearing its share as the pressure stands between two planted soles, the ground
+  giving the body that friction alone and the leg's push past it
+  throwing the foot over the ground (the body's mass over the leg's) until friction stops it: on ice
+  (a floor of 0.03, its contact 0.12) a shove a plain floor (0.45) holds slides its feet, on a slope
+  steeper than its grip (tan θ past μ) its soles go down it. What the body pushes itself by — its
+  balance's push, a dodge, a flail on its feet — is that ground's reaction: a force on each part
+  it moves by its mass, never a speed written, one budget a step the stance draws on first, no
+  harder than its planted legs push together (`tuning.roll.brake` times its weight under standard
+  gravity as its strength and its weaker leg leave it) nor, an act's, than their grip holds, its
+  opposite pressed into what gives under its soles (a bed, a crate), nothing on still ground. Once a sole slides it is wary of its
+  footing over its reaction, and calm again over `tuning.slip.calm`: `crouch` lower, its arms
+  spread `arms`, its steps `quick` as long and `lift` as high, each landed no farther across from
+  its centre of mass than its grip lets a leg lean (μ·h, h that centre's height): short quick
+  steps, and past what they catch, it falls (the rows `iceSlip`, `slopeAndStep`). _A floor that
+  moves_ — a sole planted on a body that is not static, a kinematic deck, a vehicle, a crate —
+  carries its plant, its turn and the step on its way at the floor's velocity under it (cast for at
+  each step it is awake, no ground proved; asleep, nothing cast), and the balance is kept in the
+  frame of what it stands on — each sole's floor counted by what that sole bears, still ground as
+  none, so a foot set on a platform carries it only as its weight goes there —: its capture point
+  from its velocity over that frame, the frame's acceleration felt a reaction behind and leaned into
+  as a steady push is, no further than `tuning.lean.into` — past it, it steps; past its grip, its
+  feet slide —: a floor's steady speed asks nothing (the row `movingFloor`: a deck gathering
+  1.2 legs a second each second to 2 legs a second). _A slope_: a planted foot lies on the ground
+  under it, turned from the animation's upright onto the ground's normal as far as its ankle
+  joint's own limits let it turn on its calf; a step up lands on what its sole's far end stands on
+  as high or higher (looked for as its ankle's ground was, the teeter's cast there reused): a
+  kerb, a stair, a slope (the row `stepUp`), and over a lip narrower than its sole the step goes on
+  level, to be stopped by it. _A foot caught_: a swinging foot behind its aim along its step by
+  `tuning.trip.lag` that goes on along it no more — one that lags as it goes casts nothing — is
+  held back by what of the scene stands in its way along the path its step aims it on, which
+  climbs what it steps onto — felt for once a swing, by a cast from its ankle to its aim's toes;
+  its own other leg, a slope or a kerb it steps onto are no obstacle — is caught, as a person who
+  did not see what was there: it comes down where it was stopped over
+  `lower`, and the other leg answers at once, its step `quick` as long, its foot lifted `lift`
+  times as high, risen early as over a kerb before it is carried on; over what caught the other
+  it recovers, and caught
+  again, out of reach or of steps, it falls forward, bracing (the row `tripLow`: a lip 0.055 of its
+  height, 0.1 m on the test humanoid, over the 0.07 m a step lifts its foot and under the 0.13 m
+  its answer lifts it). On still, level ground that holds its soles, with nothing in a step's way,
+  none of it changes the stance by a bit nor casts once more.
+- **By its hands** (`ragdollActsHang.cpp`, law 11 of `ragdollActs.h`; acts of a person's body, its
+  hands the grab's own grips — no second grip —, its limbs posed by their muscles at what a
+  person's give, never carried by a hold; the rows start `'hanging'`: stood under a bar or a
+  platform's edge it takes hold overhead, a hand under each shoulder, and once both grip the ground
+  goes `RAGDOLL_STAGING.start.hangDrop` of its height lower. Their scenes measure from its soles —
+  the point `measures.stand` under its root part —: a bar (`needs` `'bar'`) across its way `up`
+  heights above them and `front` heights ahead, the row's param `at`; a ladder (`'ladder'`) of
+  `rungs` rungs `width` heights wide, the k-th's top k `spacing` heights above them, their line
+  `front` heights ahead, its foot the row's param `at`). `act('dangle', { value })`: hanging by
+  its grips from what
+  holds them — a bar, a hook, a moving carrier it was asked to grab on (`grab(point, { object })`:
+  its grips go with it, and it swings as a pendulum of its own build under the carrier's
+  accelerations and a shove) —, every part but the arms it hangs by at `tuning.dangle.tone` of its
+  muscle (0 limp, 2 tense), it stills its swing as a person does: its legs drawn up (`hips`,
+  `knees`) while its centre comes down its swing — read in the carrier's frame, gravity less the
+  carrier's acceleration — and let down while it rises, a pendulum lengthened at its bottom and
+  shortened at its ends giving up its swing each half (the opposite of pumping a swing), less for
+  a swing under `swing`; `value` seconds its legs kick (the `pedal` law, fading) once its feet have
+  left the ground. Unlike `holdBar` (a bar taken from its feet, which still bear it) and
+  `hangWrists` (hauled up by ropes, passive), it hangs by its own hands and works against its
+  swing. `act('mantle', { side })`: hanging by both hands from a ledge — asked, or come to hang
+  anew while asked —, its hands' pull brought from the page's to whole over `tuning.mantle.pull`
+  (a pull-up's 1 to 2 s), its arms pulling by the grab's own pull law (`tuning.grab.hang`: 8 as
+  made, which stops short at the elbows; the row `ledgeHang` sets a person's 12, who does a few
+  pull-ups), its chest up to its hands; the ledge then found from the line of its two grips —
+  the edge they hold — by a cast down onto the top `reach` across it, the way the body faces
+  first, else the other (a bar has none either way: it gives up); its shoulders pressed over its
+  hands over `press`, its trunk leant `lean` over the edge, the leg named (the right with none) set
+  on the top `reach` in, knee over the edge, then the other; both soles on the top and its centre
+  of mass past the edge, it lets go (`'released'`) and stands up there from the crouch it is in,
+  as out of a roll, its model left where it was. Too weak for it (its `strength`, its acts' share
+  of its muscles) it rises short; its shoulders and its lower sole come no further up for `give`,
+  it gives up and hangs, its hands' pull the page's again. Every grip (`tuning.grip`) holds
+  whatever it grips as made; with `load` set, it opens once its pull times `load` passes its weight
+  (a person's 0.9: a hand holds a little past its weight) — and past the page's `strength` when
+  set — as its body's strength leaves it (its acts' share of its muscles, its arm's own: hurt, worn out,
+  knocked out — limp too — it holds the less), times what is left of that hand's endurance, which
+  tires once `tire` is set (0 as made: its hands never tire, and a body hanging at rest sleeps):
+  drained by r·(f − f₀) / (1 − f₀) a second — r `tire`, f its pull times `load` over its weight,
+  f₀ `light` — and rested over `rest` bearing little or gripping nothing. A person's `tire` is some
+  0.03 (with a person's `load`): half its strength held some 40 s, by both hands some 50 s, by one some 3 s; a light hold —
+  its feet on the ground, a crate in its hands — never tires; past what it holds, a hand opens
+  (`'released'`), the other bears it all and gives the faster, and it falls (the row
+  `gripFatigue`: a person's `load`, `tire` 0.2). A body whose hand drains does not sleep: it tires.
+  `act('ladder', { at, value })`: the ladder's foot at `at`, under its lowest rung's middle, its
+  rungs found up from there by two casts each (up to a rung's bottom, down onto its top) as
+  the climb needs them, while it is asked alone. On its feet, asked up, its hands take the highest
+  rung within `tuning.ladder.reach` over its shoulders, `apart` apart (not both gripping within
+  three moves' time and six reactions, it lets go and takes to it no more till asked anew), and
+  once both grip it leaves its feet for its hands (its balance never lost); then one limb at a time, `pace` after the last began (some 0.3 m/s up
+  at 0.5 s and a speed of 1), each only while the other three hold — a hand its grip, a foot its
+  rung — in turn (up: right hand, left foot, left hand, right foot), of each pair the lower going
+  over the other up, the higher under it down, its hands as many rungs over its feet as it took to
+  the ladder with: up it stops at the top, its hands on the top rung; down on the ground with both
+  feet it lets go and stands. A foot comes over its rung `lift` up and back, then down, the ball of
+  its foot on the rung; its hips are held `stand` of its leg over its feet and `close` behind the
+  rungs, its legs at what a leg bearing `strength` of its weight gives — a foot come over the other
+  pushes it up. A foot stands on its rung — or on the ground where it stood — while its sole is on
+  that height and its ankle near its place, read with no cast. A rung broken or missing: the limb
+  that loses its hold reaches for it again, and finding none in three moves' time and six
+  reactions, the rung is there if another limb holds it (the limb takes the one under), else it is
+  struck from the ladder and the limb takes the one under: it hangs by its hands while its feet
+  search. While it climbs its hands are the ladder's; let go of, or off the ladder, it lets go of
+  the rungs its hands took.
+- **With an object in its hands** (`ragdollActsObjects.cpp`, law 12 of `ragdollActs.h`; acts of
+  a person's body through the grab's own grips — no second grip, no second carry —). What a hand
+  grips fast it carries: it passes through the whole ragdoll as an attached object does, its
+  weight counted in the balance as far as the grips bear it — their pull up summed, a grip pressing
+  it onto its stand bearing less than none —, and that weight borne at each hand by its arm's
+  shoulder and elbow, each joint's muscle what gives the weight's torque about it, no more than
+  the page's and as its strength leaves it: past what its arms give, they sink with the load. A
+  grip an act takes to bear a load — `carry`, `pushPull`, `catch`, `carryBody`, `grabAndThrow`,
+  `holdHands` — holds a free body fast whatever it weighs — a crate heavier than the body too —:
+  its arms' strength says what of it moves, and it never counts as hanging. A page's `grab`, and
+  the hang, ledge and ladder grips, hold fast only a free body no heavier than the ragdoll; from a
+  heavier one the body hangs (`'hanging'`). What its held hands' grips bear across up while it pushes, pulls,
+  throws, catches or swings is felt on its trunk — a hand its joints alone drive passes it on
+  through them —, and its balance leans into it as into any push. `act('carry', { object, value })`:
+  out of reach it walks to the object; its hands taken to its sides `tuning.carry.hold` of its
+  height under its top, it comes down to them
+  — from a crouch, its trunk near upright, for one past `tuning.carry.heavy` of its mass, stooped
+  for a lighter one, no deeper than `squat` nor more stooped than `stoop` —, and once both grip,
+  however apart they closed, it rises over `lift` with it, held before its trunk `gap` off it at
+  `value` heights over its soles; it walks with it as `'staggerWalk'` asked beside it walks it; at
+  a height of 0 it lets it down where it stands and lets go once its grips bear under a quarter of
+  its weight; too heavy — its grips bearing what its arms give at most while the object lags its
+  rise by `lag` —, it strains `strain` seconds and lets go; let go of, it drops it. `act('pushPull', { object,
+  value })`: its hands on the object's near face — at its chest's height to push, at its top to
+  pull —, come down to them as to a carry, it walks it along at `value` legs a second — away from
+  itself, or back toward itself below 0 —, its capture point led less far as what its grips bear
+  nears `tuning.pushPull.strength` of its weight: a heavier or rougher crate is leaned into
+  further, in shorter steps, and one it cannot move is strained on, its feet sliding only past
+  their grip (law 14). `act('throwObject', { at | toward | object, side })`, over by itself: what
+  its hands hold, one-handed overarm for one of `tuning.throwing.oneHand` of its mass or less (the
+  other hand let go), else a two-handed heave; drawn back `draw` over `windUp`, its trunk turned
+  `twist` back and its weight `lean` back, then driven by its joints alone, a whip from the body
+  out — its hips, trunk and weight first, its shoulder, then its elbow, then its wrist snapped along
+  the throw —, no hold on its arm, its muscles at `tone` of the page's as strong as its body is:
+  what its joints give the object is all its speed — some 10 m/s for 1 kg, 5 for 10 kg —; let go
+  once it goes as fast as the ballistic path to the point at `arc` (or steeper) asks, else once its
+  wrist is past its release point — too heavy, it falls short —, followed through over `follow`;
+  what it carried it does not take up again. `act('catchObject', { object })`: it reads the flying
+  object's path under gravity — no search, the act names it — anew only once it leaves the path it
+  was read on; a reaction after it is asked (`tuning.body.reaction`) its hands are swept at the
+  arm's speed, as an aim sweeps them, to where it first comes within `tuning.catching.reach` of its
+  shoulders, `inside` of a hand's radius within it; each hand closes on it as it touches however
+  fast they meet, holding what its hand holds (`tuning.grip`; the row `catchObject` sets a
+  person's `load`), and gives with it `give` toward its chest over `absorb`; its momentum is felt on
+  the trunk — a step back, or knocked over —, and a strain past its grips drops it.
+  `act('swing', { at | toward | object, side })`, over by itself: what a hand holds — by its grip,
+  or jointed by the page — swung on an arc about its shoulder through the point, tilted
+  `tuning.swing.tilt` from level (0 a bat, π/2 a sword's chop), drawn back `back` over `windUp`,
+  its trunk turned `twist` back, then driven through by its joints alone as a throw is, its arm at
+  `tuning.strike.tone` toward its arc a quarter turn ahead of its wrist, on through `through` at the
+  most, its weight `strike.lean` behind the blow, and back over `recover`; a blow that lands — its
+  wrist slowed under half the fastest it went — stops it, yields its arm by `give`, and jars what
+  holds the weapon: a grip, past what its hand holds, opens. Their rows' scenes: a crate (`needs` `'crate'`: a cube `size` heights wide, `mass` of the
+  body's own, `ahead` legs before its soles' front, on a stand `high` heights tall), a row starting
+  `'carrying'` (its crate taken up by `act('carry')` first), and the stimulus `'throw'` (its object
+  thrown at its chest at `speed` legs a second across the ground). A body that holds nothing pays
+  nothing for the carry.
+- **By a wall** (`ragdollActsWall.cpp`, law 13 of `ragdollActs.h`; acts of an `'active'` person's
+  body on its feet, its muscles against the wall and the ground, no push of its own). Its wall is
+  found by the over-wall reflex's own cast, along its centre's velocity from its chest, only while
+  it is asked and driven across the ground faster than `tuning.wallSlide.driven` — once as it is driven,
+  again once it has gone its reach on: a stagger casts once or twice, a body standing still none.
+  `act('wallSlide')`: driven back, a wall within `tuning.wallSlide.reach` behind it; once its back
+  touches it, it gives its balance up to the wall and, off its feet, holds its trunk along it
+  (`tone`), its head bowed `chin` off it, while its hips and knees fold toward a seat (`hips`,
+  `knees`) over `time` at the muscle that carries `give` of its weight on each leg: they give, and
+  it slides down as far as the friction of its back on the wall and its soles on the ground lets
+  it — sat knees up, or its legs out where its feet slip —, fallen there while it is asked.
+  `act('wallPush')`: driven toward a wall within `tuning.wallPush.reach` arms ahead, a reaction
+  later (`tuning.body.reaction`) each free hand reaches its whole arm toward it, each joint no
+  stronger than `strength` of its weight on its bone: short of the wall its arms reach out; on it,
+  no hold on its arms — their muscles alone push —, the wall stops its hands, its elbows give under what its body brings on and, it stopped,
+  straighten and push it back over its feet — its balance feels the wall's push while a hand bears
+  on it, as any steady push —, and it lets the wall go. Met at v faster than its arms stop it over
+  `give` (v² > 2·a·`give`, a its arms' `strength` of g each), it takes the wall on its forearms, its
+  guard up and its head turned `turn` away: the rows `wallSlide` (a wall a third of a leg behind
+  it, a shove back) and `wallPush` (three quarters of a leg ahead, a shove forward). A scene's
+  wall (`needs` `'wall'`) stands behind the body for a negative `ahead`.
+- **On the ground** (`ragdollRise.cpp`, `ragdollCrawl.cpp`, law 14 of `ragdollActs.h`; acts of a
+  person's body lying, a reaction after its fall landed, through its joints' motors alone — each
+  no stronger than its share of the body's weight on its bone's length — and what its hands, knees
+  and feet press on the ground: no hold, no lift, no push of its own; not at rest while it moves).
+  `act('rise', { side })`, an `'active'` body's: over onto its front toward `side` (the right with
+  none) — its trunk turned `tuning.rise.twist`, the other knee and arm across —, till its front is
+  within `prone` of straight down; up on its arms, its hands `hand` ahead of its shoulders, till they
+  stand `arms` up; its knees under it (`kneel`) till its pelvis stands `hips` up; its leading foot
+  forward (`lunge`) till it is down `foot` ahead of its hip; its trunk up till it stands within
+  `upright` of upright: then its balance takes it the rest of the way up, as out of a trained
+  landing's roll (`tuning.roll.rise`). Each move eases in over `pace` — a whole rise some 2 to 4 s —,
+  each limb's joints bearing `strength` of its weight; a move not through within `give` lays it
+  back, too weak — weakened (`'health'`, `'fatigue'`), it rises slower, or not. Face down it skips
+  the turn. On a slope its moves are about the world's up, its hands and knees holding what their
+  friction holds; against a wall, a limb the wall stops comes no further and it lies back. It is
+  what `getUp` does with no clip for the side it lies on — and asked by the page, what it does
+  whatever the clips. `act('crawl', { toward })`, an `'active'` body's, as a rise is: turned onto its front first, then
+  stroke after stroke of `tuning.crawl.cadence`, each side in turn: for `reaching` of it an arm
+  reaches `reach` of its length from its shoulder — between where its head lies and its way, so it
+  turns toward a way aside as it goes — while the other side's knee is drawn up `knee` and out
+  `out`; then the hand, pressed on the ground, pulls back under its shoulder as the knee pushes
+  back, each joint bearing `strength` of its weight; its trunk held low, a few tenths of a metre a
+  second; a limb an injury spares (`'injuredArm'`, `'injuredLeg'`) drags; let go of, it lies where
+  it is. The rows `riseUnaided` (knocked down, its get-up off) and `crawl` (from lying).
+- **With another body** (`ragdollActsBodies.cpp`, law 15 of `ragdollActs.h`; acts of a person's
+  body about another ragdoll's part — `object: other.part('hand', -1)` —, through the grab's own
+  grips: a hand on another ragdoll's part holds it by a point joint, one joint between the two
+  bodies whichever closed it, weighed in its balance as a load from its first grip and leaned into,
+  across the ground, as any steady push; the other answers what reaches it through that joint by
+  its own laws; the other's part is a load, never a weapon it swings). `act('carried', { value })`:
+  borne by what carries it, `value` how awake (0 limp, 1 holding on) — borne while what bears it
+  holds it up past half its weight and is another's hand gripping it, a joint of the page's on its
+  trunk, or moves it faster than `tuning.carried.moving` (a stretcher, a cart); lifted off its feet
+  so, it leaves them, no balance lost, and borne it fights for no
+  balance, neither lands nor braces, and is `'carried'`, never `'fallen'`. Limp, each joint holds
+  the turn it hangs in at `limp` of its muscle: its head and limbs swing with each step, damped;
+  awake, it holds its trunk and head (`tone`), gathers its hips and knees (`hips`, `knees`) and,
+  held by another's hand, takes that one's far shoulder with its nearer hand and draws itself in
+  (`hug` of its grip's pull), its free hand on its chest. Set down — nothing bearing it — it lies
+  as it falls, or, awake past `stand` and set on its feet, stands there by the balance's own
+  hand-over to standing; held, it does not get up. `act('holdHands', { object, side })`: a reaction
+  after it is asked on its feet, its hand — `side`, else the one on that part's side — takes the
+  part and holds it, its wrist held toward it `tuning.holdHands.reach` of its arm from its
+  shoulder at `tone` of its arm's muscle and no hold: pulled further, the arm gives as an arm does,
+  and both bodies feel the pull; a partner falling hangs on it as far as its footing holds, and it
+  lets go only past what its hand holds (`tuning.grip.load`; the default hands never open by load).
+  `act('carryBody', { object, value })`: the
+  part names the hold — a hand or forearm its wrists, a foot or calf its ankles, its pelvis or a
+  thigh up in its arms (under its back and its nearer knee), else under its arms —; out of reach it
+  walks there, each hand takes the handle on its side as they lie when it first comes, kept, and it
+  comes down to them as to a carry's object, as low as `tuning.carry.squat` and `stoop` let it (the
+  row's person squats full, 0.55 legs and 1.3 rad). Both gripping, it lifts the other in its arms
+  if it weighs no more than `tuning.carryBody.lift` of its own mass as its strength leaves it — up
+  by its legs and back over `carry.lift`, its arms drawing it in at `pull` of their grips' pull;
+  straining as a carry's lift strains — its grips bearing what its arms bear while the other drops
+  further under its chest —, its rise waits, and past `carry.strain` it takes it under the arms;
+  risen, it carries it ahead at `value` legs a second —; else it drags it, bowed `bow` over its
+  hands, walking backwards at `value` as `pushPull` walks a crate. A grip given, it takes it again. `act('grabAndThrow', { object, side })`,
+  over by itself: a reaction after it is asked it walks within reach of the other's chest and,
+  within `tuning.grabThrow.seize`, takes its collar (its chest at its neck) with the hand of `side`
+  (the right with none) and its belt (its pelvis) with the other; over `throwing.windUp` its arms
+  draw it in by `pull` of their grips' pull as its trunk turns `throwing.twist` back and its weight
+  `throwing.lean` back — the other drawn off its support —; then over `drive` its trunk turns
+  through toward its side and its weight goes along the throw, its steps following, its wrists
+  held where they closed at `throwing.tone` of its arms' muscle, carrying the other round; it lets
+  go once, past half its drive, the other's momentum turns within `along` of the throw's way, or at
+  the drive's end, and follows through over `throwing.follow`. The other falls as a thrown body
+  does; a heavier or braced one is only shoved, or drags the thrower down. `act('crowd', { side,
+  toward })`: it looks for no other body — what presses it is what its contacts give, as its
+  balance reads its capture point carried past where it means it, its own walk none of it —; on
+  its feet its forearms held before its chest (`tuning.crowd.guard` of its arm ahead, its elbows
+  out), its trunk turned up to `turn` to set a shoulder — `side`, else the nearer — toward where
+  the press comes from, wholly once its capture point stands `felt` off, its steps `shuffle` as
+  long and `lift` as high, upright while the pushes balance, carried along when they do not; along
+  `toward` it presses itself, its weight led `press` ahead; down, its hands guard its head as a
+  guard does. Their rows' scenes: other ragdolls of its own asset
+  (`needs` `'character'`: `count` of them, the first `ahead` legs before its place and `aside` to
+  its right, each next `around` radians on about its place, facing its front or it, standing or —
+  `from` `'lying'` — let fall there and at rest, each asked `asked` toward its place once staged,
+  the row's object the first one's part `about`), and for `carried` a platform that sets off
+  under it lying (`'mover'`); `perform` and `show` take that part as `object`. A body no other's
+  hand holds reads no other body, and a crowd of N bodies pressed together casts no more than N
+  apart.
+- **In a medium** (`ragdollActsMedia.cpp`, law 16 of `ragdollActs.h`). What moves it is the
+  medium's own forces on its own parts and what gives under it, through its muscles, its steps and
+  the landing law; nothing pushed on it from outside. The ragdoll has no water of its own: the
+  world's (`world.physics.water`, `buoyancy.cpp`) alone bears each part up by the water it
+  displaces, slows it and, a medium that yields — mud: the water's own `yield` and `suction`, Pa
+  (`WaterSpec`), which sink and hold any body, not only a ragdoll —, holds it; the water's pass
+  tells the ragdoll each part's share under it at each step, at no cost to a body out of it.
+  `act('afloat')`, taking no point and no value, behaves as a body in it: with
+  `weightless.floats` of its mass under, it floats as one nothing weighs on — no balance, no
+  landing, its limbs the weightless body's posture —; with no engine water there, nothing bears
+  it. On its feet in it with `water.wade` set (none as made: it steps as on dry ground), it
+  wades: each step lifts its foot `wade` over the surface and lasts as much longer as that way is,
+  its arms out as when wary of its footing (`slip.arms`); a planted leg the medium holds past
+  `water.pull` of its weight, as its strength leaves it, takes no step — held by both, it stays
+  there. `act('swim', { toward })` floats as `afloat` does, with no `afloat` asked: a head-up
+  breaststroke along `toward` — with none, straight up:
+  it treads water —, its arms pulling for `swim.power` of each `swim.stroke` and its legs kicking
+  half a stroke later, each stroking joint bearing `swim.strength` of its weight, its way rising
+  `swim.climb` over level to bear its head up, its head turned to face along its way to breathe,
+  tipped back to the sky as it goes under; the water's drag on its own limbs carries it — a fast
+  pull and a slow recovery. `swim.skill` 0, as made: its strokes as long both ways, it struggles
+  and, heavier than the water, sinks; weakened or worn out (`act('fatigue')`), it keeps up the less.
+  `act('bounce', { value })` on what gives under its feet — a body that moves: a trampoline's bed
+  —, as trained as its landing (`roll.skill`): landed on its feet by the landing law it rides the
+  bed on its legs rather than standing on it — standing on one, it leaves its stance for it —, its
+  trunk upright (`bounce.tone`), its legs bearing `bounce.strength` of its weight, its feet kept
+  under it, its arms spread `bounce.arms`; flown lower than `value` (heights, its centre's rise), it
+  drives the bed down at the bottom, its knees bending `bounce.pump` as it comes down and
+  straightening as it rises; higher, it gives to it; a landing missed falls as any fall; `value` 0
+  or let go of, it lands and stands on the bed. Their rows' scenes: `'water'`, the world's water
+  still, its surface `up` heights over its soles, `lift` times as dense as the body; a pool of mud
+  (`needs` `'mud'`: a platform `height` heights tall it stands on, its edge `ahead` legs before
+  its soles, the pool its drop, the world's water at its level of `density`, `yield` and
+  `suction`); a trampoline (`'trampoline'`: a bed
+  `height` heights over the ground on a slider whose stop is a spring — `joint.slider`'s `spring`
+  —, the body's weight pressing it `give` legs, giving a body on it back `bounce` of its speed),
+  the body let go over it by a `'drop'` counted from the ground. One out of water pays nothing for
+  swimming, and one bouncing casts two rays a step.
+- **In a vehicle** (`ragdollActsRide.cpp`, law 17 of `ragdollActs.h`). What shakes it is what
+  moves its seat — the seat, the floor, the frame and the straps, through their contacts and the
+  straps' own joints —; no force, impulse or velocity of its own: braked or crashed, it goes on as
+  it moved until they stop it. `act('ride', { object, at?, value })` seats it in `object` — a
+  vehicle (**Vehicles** above), any body —, its seat the point `at` on it (the object's origin with
+  none): its pelvis within `tuning.ride.seat` (0.35 legs) of it, it is `'seated'`; asked away from
+  it, it lets itself down into it within `ride.sit`, `'hanging'` till it is in it; asked about
+  another object — another vehicle, or the one it waited for come —, it takes its seat anew.
+  Riding, it is borne off its feet: no balance, landing nor brace, never `'fallen'` nor
+  `'hanging'` while seated; each joint toward the
+  animation's pose on its parent, its hips and knees folded `ride.hips` and `ride.knees`, its free
+  hands on its thighs, its muscle from `ride.relaxed` of the page's (0.4: unaware, its head and
+  limbs loll with each jolt) to `ride.tense` of it (2: braced) by `value`. Its pelvis past
+  `ride.seat` of its seat, its seat gone, or not in it within `ride.sit`, it is thrown out for as
+  long as it is asked — no longer `'seated'` —: its fall begins anew and its fall's own reflexes
+  take it, its hands out, its head guarded, a roll if trained. `act('belt', { object })` straps its
+  pelvis and chest to `object` (the world at `at` with none) as a lap and a shoulder belt, buckled
+  where they stand as it is first asked: each a distance joint from its anchor a radius behind its
+  part — down behind the pelvis, up behind the chest — to the part's front, as long as it lies plus
+  `belt.slack` (0.03 legs); it holds the part no farther and never pushes it; past its length it
+  stretches, half the body's mass ringing on it at `belt.hertz` (6 Hz), damped `belt.damping`
+  (0.5) of critical, and past `belt.strength` (10) of the weight it holds — half the body's — by the
+  act's weight it pays out, a load limiter; off its feet — thrown out of its seat — it hangs in its
+  straps (`'hanging'`); asked about another object, its straps let go of the old one and buckle
+  where it then sits; its straps leave with the body they hold to, and wait
+  while the level of detail pauses it. The rows' scene (`needs` `'vehicle'`, start `'riding'`): a
+  car of the engine's on a road, an open cabin about its seat sized by the body, its seat's point
+  its origin; the body stood on its floor before its seat and let down into it, the car driven at
+  full throttle to `speed` legs a second and held there till it strikes a wall that stood `ahead`
+  legs before its front. Measured on the test humanoid at 12 legs a second: strapped, its chest
+  stays in its seat where unstrapped it is thrown out over the front, braces as it comes down and
+  lies beyond the car (`ragdollBehaviourActsMediaVehicle.test.ts`).
 - **Tuning** (`RAGDOLL_TUNING`, `ragdollTuning.ts`; its per-character parameters). Every
   length, time, angle and rate of the behaviours, by behaviour then value, each with its default,
   bounds and unit; a length counted in the body's own `measures` — legs, arms, heights —, so one
@@ -457,6 +905,29 @@ rifle, { collide: false })` puts an object in a hand, handcuffs are a `distance`
   both hands does not strike the forearms. The joint holds while the ragdoll is made
   (`part._engine`), its frame read from where the part stands, and is made again with it after
   `setAsset` or a lost body; until then it waits, as for a body not simulated.
+- **A part's own pose** (`parts[i].pose`, the row `jointPose`, `ragdollJointPose.cpp`). Written
+  on change (`RAGDOLL_JOINT_POSE`, its part and its three turns), it turns the part's target —
+  the animation's — about its joint's own axes and carries every part below it, so its muscles,
+  its holds, its balance and its acts all take the posed body for the animation (an arm held
+  forward moves its weight, which its stance takes over its feet). Standing, the balance holds it
+  on every part it takes from the animation — trunk, head, arms, a leg off the ground —, and a leg
+  that carries the body yields it to its plant: its sole stays where it stands, its hip and knee
+  reaching it, its knee bending the way the posed leg bends — how far, its plant decides. What
+  the pose adds is held within the joint's own limits
+  (Jolt's swing-twist clamp: an elbow asked backward stays straight; a joint the clip holds past
+  them turns on from there, as smoothly as the pose comes and goes) and reached at
+  `tuning.pose.speed`, its target moving no faster. A part the clip moves takes none; that part
+  alone, given back, turns to its pose anew. A ragdoll asked none holds and runs none of it.
+- **Bodies that are no person.** The roles `tail`, `wing`, `foreLeg` and `hindLeg` are a
+  creature's limbs, each a chain of parts of its role from the body out, which the asset compiler
+  finds by the tree — a quadruped's four legs, a bird's legs and wings, a tail — and gives its
+  kind's joints (stifles and carpi bending back, hocks and elbows forward, a tail of cones, wings
+  folding: `docs/compiler/ragdoll.md`). Each reflex and act asks for the parts it drives, found by
+  role when the body is made, never from the pose it is made in: a body with nothing to stand on —
+  no thigh and calf on a side — is `is('passive')`, never balances nor gets up, and is driven by
+  its muscles and holds toward its clip, with its soft limits, its fall's reflexes where its limbs
+  have them, a look where it has a head, an aim or a grab where it has arms, and every act on the
+  parts it has; the row `otherSkeletons` lets one fall.
 - **Joint limits.** A joint's swing cone may be centred off the rest pose: `planeCentre`, then
   `normalCentre` (`R(planeAxis, planeCentre) · R(twistAxis × planeAxis, normalCentre)`), a knee's
   cone in its bend, as Unreal's `AngularRotationOffset`; its twist counted from there. `soft`
@@ -472,10 +943,79 @@ rifle, { collide: false })` puts an object in a hand, handcuffs are a `distance`
   body on its feet, its balance is lost. `ragdoll.is('broken')` and each part's `broken` tell it
   (the state's fourth word, a bit a part, its first 32); `strength` set to 0 makes it whole again,
   and so does making it again (a new asset, the level of detail letting it go). Measured on the
-  test humanoid: at 0.25 a blow of 0.45 legs a second on a hand breaks its elbow and it stands on,
+  test humanoid: at 0.25 a blow of 0.45 legs a second across its forearm breaks its elbow and it stands on,
   a fall breaks its legs; at 1 a fall from standing breaks nothing; at 2 a body gone limp on its
   feet breaks its knees as it folds on them, and so does a 2 m fall; at 4, neither, nor a 4 m
-  fall. What pulls a joint apart is not read: a limb is not torn off.
+  fall. What pulls a joint apart is the tear's (**Torn off** below). With `density` set (a
+  person's, some 1000 kg/m³; none at the default) the beam's radius is the bone's, not the
+  flesh's: a part's capsule radius, narrowed by √(ρ / `density`) where its capsule holds its
+  asset's mass more thinly than that — a heavier build, a coat or armour fitted round the same
+  masses holds no thicker bone, nor a light hand on a wide capsule —, so one `strength`, a
+  material's, breaks the same joint of a thin body and of a thick one; the row `fracture` sets it
+  (`ragdollFractureThick.test.ts`).
+- **Torn off** (`tuning.tear`, `ragdollTear.cpp`; none until `strength` is set). The pull a joint
+  holds — what a page's joint breaks by (`breakForce`) — is read each step and evened over
+  `fracture.time`; past `strength · π r²` — the section of the thinner of the two parts it joins,
+  `r` as the fracture reads a bone's, `strength` in megapascals: a person's flesh, skin and tendons
+  stand some 1 to 3, a wrist several kilonewtons — the joint is gone for good, the most strained
+  one first, one a step. The part and all that hangs from it are a free body of their own mass and
+  inertia, drawn where they go; the ragdoll's laws read them no more: no muscle, no hold, never the
+  animation's, no mass in its centre, spin or loads, no hit felt on them, no act on them, and the
+  limb they were of gone from its reflexes — an arm lets go of what its hand held and reaches, grips
+  and braces with nothing; a leg lost, it has nothing to stand on (`'passive'`) and falls; its head
+  lost, it looks at nothing; what it stands on, its trunk's turning moments, its chest's height and
+  its fall's reflexes are read anew, and a kneel or any pose on two legs ends with a leg gone.
+  `on('torn', fn)` tells each part as it goes (`fn(part)`), and `ragdoll.is('torn')` and each
+  part's `torn` tell it (the state's fifth word, a bit a part, its first 32). The part is removed
+  for good: given back to the animation or paused by the level of detail and taken again, it
+  stays torn, told once; `tear.strength` or `fracture` set to 0 does not put it back — only the
+  ragdoll made anew is whole again. The row `breakable` sets a person's 2 MPa:
+  a crash's blow on its hand, as a car's bumper meets it, tears the hand off at its wrist and the
+  body flung by it goes on a hand less, where the same blow on flesh that never tears
+  (`strength` 0) leaves it whole (`ragdollBehaviourActsMediaTear.test.ts`).
+- **Collisions while it lives** (`collision`, `part.collision`, `selfCollision`, `struckBy`;
+  RAGDOLL_COLLISION). `ragdoll.collision` takes the engine's `CollisionOptions` (profile, object
+  type, responses, enabled) at run time, a part's `collision` its own over it (`null`: the
+  ragdoll's); set, its parts collide so from the next step, what they now pass through or what lay
+  on them woken, as Unreal's `SetCollisionResponseToChannel`; set as they stand, nothing is sent.
+  `selfCollision` false lets none of its parts meet another (true: each but its parent and those it
+  overlaps at rest, as made); `partsApart` reads those pairs, from its asset on its skeleton at rest
+  (every pair with `selfCollision` false). A part meeting another of its own body is told to no
+  listener: hearing it would ask every contact the world makes whether both sides are one body's.
+  `struckBy` lists the object types whose moving bodies' blows its stagger answers (`null`: every
+  one; `[]`: none, its parts colliding all the same). `on('struck', fn)` tells each such blow its
+  reflexes answer, `fn(part, by)` — the part struck and what struck it —, through the step's event
+  words; while none listens the module writes none (RAGDOLL_COLLISION's `struck` flag). Row
+  `collisions`: a crate thrown at it passes through a body set to ignore its channel, and is
+  stopped once set to block it.
+- **Bullets** (`tuning.bullet`, row `bullets`; none of it at the defaults). Past its push and the
+  shot's reactions, a bullet WOUNDS: the struck part and all hanging from it give `give` as a
+  hit's stagger gives, whatever the push, for `weak`, then gather over `recover`; it WEARS the
+  whole body by `wear` — what every grip, lift, drag and throw has of its strength —; each hit adds
+  to what the last left by `adds` (0 the larger, 1 its share of what was left whole: a burst lands
+  on a body already yielding and brings it down); struck on a bone — the pelvis, the chest, a
+  shoulder, the neck, the head — its muscles' snap is `bone` times as strong and its wound as many
+  times less, its push and its turn the bullet's own; and it STARTLES: `act('flinch')` at `flinch`
+  of its weight from where the bullet came — its guard up, its trunk bent away, its knees dipped
+  (it is `'acting'` meanwhile). A showing's
+  stimulus `{ kind: 'shot', role, side, toward, speed }` is a bullet with the shot's own reactions.
+  A burst is the page's: one `shot` after another.
+- **Bumps** (`tuning.bump`, `struckBy`, row `bump`). A moving body striking a part counts as a hit
+  past `stagger.struck` — a static body never —, felt `bump.felt` as strongly: the stagger's own
+  law, fed by the contacts the module reports, nothing a step. With `bump.share` (none at the
+  default: the whole blow, whoever moved; the row sets 1) it is felt by the share of the blow the
+  striking body brings — its own speed into the part over the floor the ragdoll stands on, over
+  the speed the two closed at —: all of it for a crate thrown at a body standing, none for a crate
+  the body walks into, on a moving deck as on the ground. A contact's event names the part it met
+  (`event.part`, the one `hit` and `shot` take).
+- **A leg swept** (`tuning.slip.sweep`, row `legSweep`, law 14; none at the default: the leg
+  takes the blow). A blow past a touch on a planted leg's shin or foot is, by `sweep`, what the
+  ground must hold that sole against over the step beside its share of the body's weight — the
+  ground's own friction cone, a blow lifting the sole pressing it the less —: past it, the sole is
+  thrown off its plant, its leg's mass moved, and slides on as a slipping sole until friction stops
+  it: across the leg it stands on, its support goes from under it and it falls to that side, unless
+  a step of the other catches it; the same blow on its trunk only staggers it; a leg that bears
+  nothing keeps its sole.
 - **Level of detail.** `budget.physics.ragdolls` (8) are simulated at once, the nearest the eye
   within `simulationRange`; the others are `demoted`: `'active'` ones follow the clip kinematically,
   `'limp'` ones sleep where they lie, until they are among the nearest again, running no reflex:
@@ -512,8 +1052,9 @@ ragdoll.fitPart(root, bone, { source, asset })`: the part it fits to `bone` (a r
   editor draws raw — its skinned meshes built in the page, so an edit shows at once — simulates as
   its compiled model does: `ragdoll.make(root, asset)`, its skins ranked as its file ranks them.
 - **Schema.** `RAGDOLL_SCHEMA` (`trillion3d/llm`): every field of a part and joint, every control,
-  the damping, a shot's reactions, a grab's and a weapon's options, the tuning by behaviour and the
-  measures, kind, default, bounds and meaning.
+  the damping, a shot's reactions, a grab's and a weapon's options, the tuning by behaviour, the
+  staging of a showing (`RAGDOLL_STAGING`) by group and the measures, kind, default, bounds, unit
+  and meaning — each value its own sentence.
 
 ## Soft bodies
 

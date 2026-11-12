@@ -5,17 +5,29 @@
  * (`../physics/ragdoll/ragdollSpec.ts`, `ragdollTuning.ts`, `DEFAULT_PHYSICS_BUDGET`), as
  * `SKY_SCHEMA` and `STRUCTURED_FIELDS_SCHEMA` publish theirs.
  */
+import { collisionProperty } from './bodyCollisionSchema.ts'
 import type { SettingUnit } from './fieldUnits.ts'
 import type { JsonSchemaProperty } from './types.ts'
 import { ragdollFormOption } from './ragdollOptionSchema.ts'
+import { RAGDOLL_STAGING_DOCS, RAGDOLL_TUNING_DOCS } from './ragdollTuningDocs.ts'
 import { withUnits } from './schemaParts.ts'
+import { COLLISION_CHANNELS } from '../physics/collisionChannels.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../physics/options.ts'
-import { RAGDOLL_ACT_NAMES } from '../physics/ragdoll/ragdollActs.ts'
-import { RAGDOLL_BEHAVIOURS, RAGDOLL_STATES } from '../physics/ragdoll/ragdollBehaviours.ts'
 import {
+  RAGDOLL_ACT_NAMES,
+  RAGDOLL_ACT_OPTIONS,
+  RAGDOLL_ACT_READS,
+  RAGDOLL_ACTS,
+  type RagdollActSpec,
+} from '../physics/ragdoll/ragdollActs.ts'
+import { RAGDOLL_BEHAVIOURS, RAGDOLL_STATES } from '../physics/ragdoll/ragdollBehaviours.ts'
+import { RAGDOLL_STAGING } from '../physics/ragdoll/ragdollStaging.ts'
+import {
+  RAGDOLL_ACT_WEIGHT,
   RAGDOLL_CENTRE_BOUNDS,
   RAGDOLL_CONTROLS,
   RAGDOLL_DAMPING,
+  RAGDOLL_EVENT_MEANINGS,
   RAGDOLL_EVENTS,
   RAGDOLL_GRIP,
   RAGDOLL_GUIDE_COLOURS,
@@ -84,6 +96,7 @@ const UNITS: Record<RagdollTuningUnit, string> = {
   megapascals: 'megapascals',
   radians: 'radians',
   radiansPerSecond: 'radians a second',
+  radiansPerSecondSquared: 'radians a second each second',
   legs: "the body's legs (measures.leg)",
   arms: "the body's arms (measures.arm)",
   heights: "the body's heights (measures.height)",
@@ -91,7 +104,8 @@ const UNITS: Record<RagdollTuningUnit, string> = {
 }
 
 /** The unit a form shows beside a tuning value: a time's, a rate's, an angle's or a density's; a
- *  plain number, a count and a length of the body's own carry none. */
+ *  plain number, a count, a pressure (megapascals, a unit forms have none for) and a length or a
+ *  speed of the body's own carry none. */
 const SHOWN: Partial<Record<RagdollTuningUnit, SettingUnit>> = {
   seconds: 'seconds',
   hertz: 'hertz',
@@ -100,30 +114,84 @@ const SHOWN: Partial<Record<RagdollTuningUnit, SettingUnit>> = {
   radiansPerSecond: 'radiansPerSecond',
 }
 
-/** Each behaviour of `RAGDOLL_TUNING` and its values, each by its unit and bounds. */
-const TUNING = Object.fromEntries(
-  Object.entries(RAGDOLL_TUNING as Record<string, Record<string, RagdollTuningSpec>>).map(
-    ([group, values]) => [
-      group,
-      {
-        type: 'object',
-        description: `The values fitting ${group} to the body.`,
-        properties: Object.fromEntries(
-          Object.entries(values).map(([name, { default: value, minimum, maximum, unit }]) => [
-            name,
-            {
-              ...number(
-                { default: value, minimum, maximum },
-                `${group}.${name}, in ${UNITS[unit]}: lengths scaled to the body it drives.`,
-              ),
-              ...(SHOWN[unit] && { unit: SHOWN[unit] }),
-            },
-          ]),
-        ),
-      } satisfies JsonSchemaProperty,
-    ],
+/** The units of the body's own: a value in one is scaled to the body it drives. */
+const BODY_UNITS: readonly RagdollTuningUnit[] = ['legs', 'arms', 'heights', 'legsPerSecond']
+
+/** A number of `spec` — a tuning value, an act's own number — meaning `means`: its default,
+ *  bounds and the unit a form shows, its meaning naming its unit. */
+const valued = (
+  { default: value, minimum, maximum, unit }: RagdollTuningSpec,
+  means: string,
+): JsonSchemaProperty => ({
+  ...number(
+    { default: value, minimum, maximum },
+    `${means} In ${UNITS[unit]}${BODY_UNITS.includes(unit) ? ', scaled to the body it drives' : ''}.`,
   ),
-)
+  ...(SHOWN[unit] && { unit: SHOWN[unit] }),
+})
+
+/** Each group of `table` and its values, each by its unit and bounds, its meaning its own
+ *  documentation in the table (`docs`, by `group` and `group.name`) — a value's names the lengths
+ *  and times of a person it stands for (a hop's 5 to 10 cm), which no unit of its own counts. */
+const groupsOf = (table: object, docs: Readonly<Record<string, string>>) =>
+  Object.fromEntries(
+    Object.entries(table as Record<string, Record<string, RagdollTuningSpec>>).map(
+      ([group, values]) => [
+        group,
+        {
+          type: 'object',
+          description: docs[group],
+          properties: Object.fromEntries(
+            Object.entries(values).map(([name, spec]) => [
+              name,
+              valued(spec, docs[`${group}.${name}`]),
+            ]),
+          ),
+        } satisfies JsonSchemaProperty,
+      ],
+    ),
+  )
+
+/** Each behaviour of `RAGDOLL_TUNING` and its values (`groupsOf`). */
+const TUNING = groupsOf(RAGDOLL_TUNING, RAGDOLL_TUNING_DOCS)
+/** How a row of the catalogue is staged (`RAGDOLL_STAGING`, `RagdollStageOptions.staging`): each
+ *  group and its values (`groupsOf`). */
+const STAGING = groupsOf(RAGDOLL_STAGING, RAGDOLL_STAGING_DOCS)
+
+/** Each option of `Ragdoll.act` (`RagdollActOptions`), its kind, bounds and meaning
+ *  (`RAGDOLL_ACT_OPTIONS`); an act's own number apart (`actOptions`). */
+const ACT_OPTION: Record<Exclude<keyof typeof RAGDOLL_ACT_OPTIONS, 'value'>, JsonSchemaProperty> = {
+  weight: number(RAGDOLL_ACT_WEIGHT, RAGDOLL_ACT_OPTIONS.weight),
+  toward: vector(RAGDOLL_ACT_OPTIONS.toward),
+  at: { ...vector(RAGDOLL_ACT_OPTIONS.at), unit: 'metres' },
+  object: { type: 'object', description: RAGDOLL_ACT_OPTIONS.object },
+  random: { type: 'boolean', default: false, description: RAGDOLL_ACT_OPTIONS.random },
+  part: { type: 'integer', minimum: 0, description: RAGDOLL_ACT_OPTIONS.part },
+  twin: { type: 'boolean', default: false, description: RAGDOLL_ACT_OPTIONS.twin },
+  side: { type: 'integer', enum: [-1, 0, 1], default: 0, description: RAGDOLL_ACT_OPTIONS.side },
+}
+
+/** The options the act `name` takes (`RAGDOLL_ACT_READS` of its `takes`), its own number among
+ *  them with its default, bounds, unit and meaning (`RAGDOLL_ACTS[name].value`). */
+function actOptions(name: (typeof RAGDOLL_ACT_NAMES)[number]): Record<string, JsonSchemaProperty> {
+  const { takes, value } = RAGDOLL_ACTS[name] as RagdollActSpec
+  const options: Record<string, JsonSchemaProperty> = { weight: ACT_OPTION.weight }
+  for (const take of takes) for (const key of RAGDOLL_ACT_READS[take]) options[key] = ACT_OPTION[key]
+  if (value) options.value = valued(value, `${RAGDOLL_ACT_OPTIONS.value} It is ${value.means}.`)
+  return options
+}
+
+/** Every act (`RAGDOLL_ACTS`): what it does, how long it lasts, and the options it takes. */
+const ACTS = Object.fromEntries(
+  RAGDOLL_ACT_NAMES.map((name) => {
+    const { summary, lasts } = RAGDOLL_ACTS[name] as RagdollActSpec
+    const held = lasts === 'held' ? 'Held until let go of.' : 'Over by itself once started.'
+    return [
+      name,
+      { type: 'object', description: `${summary} ${held}`, properties: actOptions(name) },
+    ] as const
+  }),
+) as Record<string, JsonSchemaProperty>
 
 /** The joint of a part to its parent part (`RagdollJoint`). */
 const JOINT: Record<string, JsonSchemaProperty> = {
@@ -277,6 +345,34 @@ export const RAGDOLL_SCHEMA = {
       'hold',
       "In 'active', how firmly its parts are held at the animation's place in the world: 1 stands as animated, 0 leaves the muscles alone, which keep its shape but not its balance.",
     ),
+    collision: {
+      ...collisionProperty(),
+      description:
+        "What its parts are to the other bodies and the queries while it lives, each part not given its own (partControl.collision) from the next step, what it now passes through or lay on it woken; the 'Ragdoll' profile as made: the physics body channel, the pawn and the visibility channel ignored.",
+    },
+    selfCollision: {
+      type: 'boolean',
+      default: true,
+      description:
+        'Whether its parts meet each other — each but its parent and those it overlaps at rest, as it is made: the pairs ragdoll.partsApart reads —; false, none of them does: a body folded, carried or crowded through itself. Either way, a part torn off is a body of its own: it meets every part it no longer hangs from, and the body’s own casts (its ground, a grab) meet it; partsApart lists no pair of a part torn off and one it left.',
+    },
+    struckBy: {
+      type: 'array',
+      items: {
+        anyOf: [
+          { type: 'string', enum: COLLISION_CHANNELS, description: 'A channel by its name.' },
+          {
+            type: 'integer',
+            minimum: 0,
+            maximum: COLLISION_CHANNELS.length - 1,
+            description: 'A channel by its rank.',
+          },
+        ],
+        description: 'An object type.',
+      },
+      description:
+        "The object types of the moving bodies whose blows its stagger answers as hits — a thrown crate, a car (tuning.bump), each told (on('struck')) —; left out or null, every moving body's; an empty list, none: no moving body's blow counts, its parts still colliding as collision says. A static body's never is.",
+    },
   },
   /** A part's own controls: its muscle strength and how much of its simulation is drawn. */
   partControl: {
@@ -288,6 +384,27 @@ export const RAGDOLL_SCHEMA = {
       'blend',
       "How much of a part's simulation is drawn, 0 the animation alone, 1 its body alone; in 'active', a part of blend 0 is moved by the animation and holds its children.",
     ),
+    pose: {
+      type: 'object',
+      description:
+        "A part's own pose over what drives it, null for none: its joint turned so much more than its animation and acts turn it, every part below carried along, turned to at tuning.pose.speed and held within its joint's limits. A simulated part's; the root, which no joint holds, takes none.",
+      properties: {
+        plane: {
+          ...control('pose', "Its turn about its joint's planeAxis: a compiled asset's flexion."),
+          unit: 'radians',
+        },
+        normal: {
+          ...control('pose', "Its turn about its joint's normal, twistAxis × planeAxis."),
+          unit: 'radians',
+        },
+        twist: { ...control('pose', "Its turn about its joint's twistAxis."), unit: 'radians' },
+      },
+    },
+    collision: {
+      ...collisionProperty(),
+      description:
+        "What a part's body is to the other bodies and the queries over its ragdoll's (ragdoll.collision) — a limb that passes through what the body meets —, from the next step; null, its ragdoll's.",
+    },
   },
   /** How a ragdoll that is recovered blends its drawn pose back into the animation. */
   recover: {
@@ -301,7 +418,7 @@ export const RAGDOLL_SCHEMA = {
   reflexes: {
     balance: reflex(
       'balance',
-      "'active', its legs simulated: keeps the centre of mass over the feet as a linear inverted pendulum — the centre of pressure set at the capture point plus its error to the animation's centre, held within the planted feet's polygon, then the hips' reach (4 cm at 1), the trunk bending away —; past that, a step lands the ankle at the capture point; a step longer than 0.8 leg × balance, four in a row, no foot down, the trunk tilted past 60° or the pelvis dropped a third of a leg lose the balance: it falls.",
+      "'active', its legs simulated: keeps the centre of mass over the feet as a linear inverted pendulum — the centre of pressure set at the capture point plus its error to the animation's centre, held within the planted feet's polygon, then the hips' reach (4 cm at 1), the trunk bending away —; past that, a step lands the ankle at the capture point; a step longer than tuning.step.reach × balance, tuning.step.most in a row, no foot down, the trunk tilted past 60° or the pelvis dropped a third of a leg lose the balance: it falls.",
     ),
     brace: reflex(
       'brace',
@@ -317,7 +434,7 @@ export const RAGDOLL_SCHEMA = {
     ),
     getUp: reflex(
       'getUp',
-      "'active', at rest after a fall of its own: after (1 − getUp) × tuning.getUp.wait, the model is turned and moved so that the get-up clip of its side (getUpClips), else its animation, lies where its body does, and the pose blends into it over tuning.getUp.blend; then it is 'active' again.",
+      "'active', at rest after a fall of its own: after (1 − getUp) × tuning.getUp.wait, the model is turned and moved so that the get-up clip of its side (getUpClips) lies where its body does, and the pose blends into it over tuning.getUp.blend; then it is 'active' again. With no clip for that side, it rises by its own muscles where it lies (the act rise, tuning.rise), its model set where it stands once up; too weak, it lies back and tries again after its wait.",
     ),
     stagger: reflex(
       'stagger',
@@ -397,7 +514,7 @@ export const RAGDOLL_SCHEMA = {
     strength: {
       ...number(
         RAGDOLL_GRIP.strength,
-        'The pull, newtons, past which a gripping hand lets go — one holding fast what it carries counts its twist too, as the pull it makes at the fingers —; 0 never lets go.',
+        'The pull, newtons, past which a gripping hand lets go: as given while tuning.grip.load is 0, the default; with a load set, less as the body’s strength and the hand’s endurance leave it. 0 sets none: the hand holds what tuning.grip lets it (as made, whatever it grips). A grab on a free body heavier than the ragdoll hangs from it; only the acts that bear a load (carry, pushPull, catchObject, carryBody, grabAndThrow, holdHands) hold fast at any weight.',
       ),
       unit: 'newtons',
     },
@@ -421,6 +538,8 @@ export const RAGDOLL_SCHEMA = {
     ),
   },
   tuning: TUNING,
+  /** The values a staged showing builds its scene by (`RAGDOLL_STAGING`), each with its doc. */
+  staging: STAGING,
   /** The body's lengths in metres that its tuning is counted in: its height, leg and arm. */
   measures: withUnits(
     {
@@ -445,13 +564,13 @@ export const RAGDOLL_SCHEMA = {
       type: 'string',
       enum: RAGDOLL_BEHAVIOURS.map((row) => row.id),
       description:
-        "A behaviour of the catalogue (RAGDOLL_BEHAVIOURS): ragdoll.perform(id, params?) starts it by its trigger — a reflex's weight, a shot with one reaction, a call, a setting, an act, a group of the tuning —, each param at its row's default unless given; ragdoll.show(id, params?) plays it whole — the reflexes its row sets, its trigger, then what its row does to the body. 'attach' is a joint the page adds to the world: both refuse it.",
+        "A behaviour of the catalogue (RAGDOLL_BEHAVIOURS): ragdoll.perform(id, params?) starts it by its trigger — a reflex's weight, a shot with one reaction, a call, a setting, an act (a gait's row setting its group of the tuning, its params, first; the acts its row asks along with it after it, each at its weight with the params it takes: a limp's injured leg, a worn-out walk's fatigue), a group of the tuning: the values given and those the row sets, no other —, each param at its row's default unless given, a row that strikes the body at params.at when given, the part it struck returned; ragdoll.show(id, params?) plays it on the body as it stands — the reflexes its row sets, its trigger, then what its row does to the body —: the state it starts from (from) and the scene it needs (needs) are the caller's to stage first — or, given the world, ragdoll.show(id, params, stimulus, world, { staging, another }) stages them itself first (its scene built about the body's place and heading, sized by its measures and RAGDOLL_STAGING; the body put on it and brought to its start: lying, gripping, aiming, hanging, carrying, seated, let go in the air) and resolves once shown, with what it built and dispose(). What a row sets — reflexes, damping, tuning — stays set (resetReflexes, resetDamping, resetTuning); a held act runs until act(name, null). 'attach' is a joint the page adds to the world: both refuse it.",
     },
     state: {
       type: 'string',
       enum: RAGDOLL_STATES,
       description:
-        "What ragdoll.is(state) reads, as the simulation last told: 'standing' on its feet — neither limp, fallen, its balance lost, nor on its knees —, else what its reflexes tell. A row's `ends` is the state its showing ends in.",
+        "What ragdoll.is(state) reads, as the simulation last told: 'standing' on its feet — neither limp, fallen, its balance lost, on its knees, carried, seated nor hanging —, 'gripLeft' and 'gripRight' each hand's own grip, 'settled' at rest and asked nothing since that may wake it, else what its reflexes and acts tell. A row's `ends` is the state its showing ends in.",
     },
   },
   /** The acts an 'active' ragdoll is asked to do, by their name. */
@@ -460,7 +579,13 @@ export const RAGDOLL_SCHEMA = {
       type: 'string',
       enum: RAGDOLL_ACT_NAMES,
       description:
-        "An act of the table (RAGDOLL_ACTS, each with its summary): ragdoll.act(name, options?) asks it of an 'active' ragdoll — a 'limp' one takes what asks no balance of it —, options what the act takes (RAGDOLL_ACTS[name].takes): toward a way, at a point, object what it is about, random a way of its own, part and side, weight from 0 to 1, value its own number in the unit and bounds RAGDOLL_ACTS[name].value gives; several run at once. ragdoll.act(name, null) lets go of a held one, one over by itself starts anew each time it is asked; ragdoll.acting(name) reads whether it is held.",
+        "An act of the table (RAGDOLL_ACTS, each with its summary): ragdoll.act(name, options?) asks it of an 'active' ragdoll — a 'limp' one takes what asks no balance of it —, options what the act takes (acts.options[name]: RAGDOLL_ACTS[name].takes): toward a way, at a point, object what it is about — one about its object's body waits for that body —, random a way of its own, part, twin the part's twin of the other side too, and side, weight from 0 to 1, value its own number in the unit and bounds RAGDOLL_ACTS[name].value gives; several run at once. ragdoll.act(name, null) lets go of a held one, one over by itself starts anew each time it is asked; ragdoll.acting(name) reads whether it is held.",
+    },
+    options: {
+      type: 'object',
+      description:
+        'Each act by name: what it does, how long it lasts, and each option it takes with its kind, default, bounds, unit and meaning.',
+      properties: ACTS,
     },
   },
   /** The clips a ragdoll gets up by from its back or from its front. */
@@ -468,12 +593,12 @@ export const RAGDOLL_SCHEMA = {
     faceUp: {
       type: 'object',
       description:
-        'The clip a ragdoll lying on its back gets up by, played once from its first frame, which lies as the body does; none: it gets up in place.',
+        'The clip a ragdoll lying on its back gets up by, played once from its first frame, which lies as the body does; none: it gets up by its own muscles (the act rise).',
     },
     faceDown: {
       type: 'object',
       description:
-        'The clip a ragdoll lying on its front gets up by, played once from its first frame; none: it gets up in place.',
+        'The clip a ragdoll lying on its front gets up by, played once from its first frame; none: it gets up by its own muscles (the act rise).',
     },
   },
   /** The events a ragdoll reports to the page, by their name. */
@@ -481,8 +606,7 @@ export const RAGDOLL_SCHEMA = {
     event: {
       type: 'string',
       enum: RAGDOLL_EVENTS,
-      description:
-        "What a ragdoll tells: 'stumbled' a step to catch its balance (once a stagger), 'lostBalance', 'braced' a hand on the ground in its fall, 'fallen' its root below half its standing height, 'settled' every part at rest, 'gotUp' up again after its get-up, 'teetering' held back at a drop's edge, 'overWall' going over a low wall, 'grabbed' a hand gripping what grab reached for, 'released' the last grip let go, 'kneeled' down on its knees after a shot.",
+      description: `What a ragdoll tells: ${RAGDOLL_EVENTS.map((event) => `'${event}' ${RAGDOLL_EVENT_MEANINGS[event]}`).join(', ')}.`,
     },
   },
   /** The settings a ragdoll is fitted with at run time, from a compile's ragdoll option. */

@@ -63,6 +63,9 @@ struct Slot {
    *  `World::viewEpoch` is `farEpoch` (the eye came no nearer than it travelled; `report.cpp`). */
   double farUntil = -1;
   uint32_t farEpoch = 0;
+  /** The steps its last MOVE_KINEMATIC still runs after the last one taken: one count a body,
+   *  whatever moves the page wrote it since (`World::moving`); 0, it is driven by none. */
+  uint32_t moveLeft = 0;
   JPH::Vec3 linear = JPH::Vec3::sZero(), angular = JPH::Vec3::sZero();
 };
 
@@ -75,6 +78,13 @@ struct View {
   float range = 0;
   /** cos and sin of `halfCone`, for the cone test without inverse trigonometry (`report.cpp`). */
   float cosHalf = 1, sinHalf = 0;
+};
+
+/** A kinematic body on its way to the pose a MOVE_KINEMATIC gave it, by its slot, which counts the
+ *  steps its move still runs (`Slot::moveLeft`, `World::moving`). */
+struct KinematicMove {
+  JPH::BodyID id;
+  uint32_t slot = 0;
 };
 
 class Listener final : public JPH::ContactListener,
@@ -122,6 +132,10 @@ struct World {
    *  written — and of up (gravity): the ground proved under the ragdolls' soles stands while it
    *  does not move on (`Leg::proved`). A body added only adds to what a cast meets. */
   uint32_t staticEpoch = 1;
+  /** The bodies whose friction changed (MATERIAL) since the ragdolls last read their grips: what a
+   *  planted sole on one of them grips by is read anew (`Leg::grip`), no ground looked for again —
+   *  no other sole read. */
+  std::vector<JPH::BodyID> frictionChanged;
   /** Touching pairs by engine ids: sub-shape contacts counted, `ENTERED` once the page was told;
    *  a soft body's with the step that last saw it touch (`softContacts.cpp`). */
   PairIndex pairs;
@@ -142,7 +156,16 @@ struct World {
    *  speed, m/s, below which a contact does not bounce: that threshold times the fixed step. */
   float restitutionThreshold = 0, restitutionSpeed = 0;
   bool stepping = false;
+  /** The fixed steps of the page's frame this run's kinematic moves reach their node over
+   *  (`jolt_step`): at least 1, the next step for a run without one. */
+  uint32_t frameSteps = 1;
+  /** The kinematic bodies a MOVE_KINEMATIC drives, each listed once however often it is moved, its
+   *  slot counting the steps its last move still runs (`Slot::moveLeft`): stopped at its node once
+   *  none is left (`stopKinematic`). A body not moved is never listed. */
+  std::vector<KinematicMove> moving;
   float elapsed() const { return stepping ? fixedStep : 0.0f; }
+  /** The seconds the world has advanced, each run's `elapsed`: a paused run's none. */
+  double time = 0;
 };
 
 World &world();
@@ -155,13 +178,23 @@ inline Slot *slotOf(uint32_t engine) {
   return index < slots.size() && slots[index].used && slots[index].engine == engine ? &slots[index] : nullptr;
 }
 
+/// The index of the slot of the simulated body `id` (valid).
+inline uint32_t slotIndexOf(JPH::BodyID id) { return world().engineOf[id.GetIndex()] & INDEX_MASK; }
+
 /// Executes `words` command words; returns false (with `world().error` set) on the first failure.
 bool runCommands(const uint32_t *words, uint32_t count);
+/// After a step: each kinematic move counts it, and a body whose move it ended stops where its
+/// node stands — its speed was that move's alone (`World::moving`). Nothing for a world that moved
+/// none.
+void stopKinematic();
 /// The page's leave for every pair a body being removed was in; its later removal is ignored.
 void leaveAll(uint32_t engine);
 /// Takes the body in slot `index` out of the simulation: its pairs left, its joints and vehicles;
 /// `wakes`, it leaves the world for good and what rested on it asleep is woken (`REMOVE_WAKES`).
 void removeBody(uint32_t index, bool wakes = false);
+/// Wakes what stands within `about` and a contact's reach of it — what rested on a body that leaves
+/// or that it now passes through —, but the parts of a ragdoll the level of detail paused.
+void wakeAbout(JPH::AABox about);
 /// The shape an ADD command (`w`, from its opcode) describes, or null when refused.
 JPH::RefConst<JPH::Shape> shapeOf(const uint32_t *w);
 /// An ADD command's mass frame — a primitive's 3 or 12 data words, a cooked shape's past its handle:
@@ -228,12 +261,32 @@ bool ragdollCommand(const uint32_t *w, uint32_t &words);
 /// Takes out the ragdoll whose part is in slot `index`, every part with it (`removeBody`).
 void dropRagdollOf(uint32_t index);
 /// The ragdoll whose part is in slot `index` was pushed by `impulse` (N·s, world): its stagger and
-/// its head guard (`ragdollReflexes.cpp`). Struck by a body (`contacts.cpp`), a blow too light to
-/// move it (`stagger.struck` of `stagger.speed`) is none.
-void noteRagdollHit(uint32_t index, JPH::Vec3 impulse, bool struckByBody = false);
-/// Whether slot `index` is a part of a ragdoll whose reflexes run: what a blow on it is noted for.
-/// Read during the step, from any thread: nothing written.
-bool ragdollReacts(uint32_t index);
+/// its head guard (`ragdollReflexes.cpp`), and a planted sole swept past what its friction holds
+/// (`ragdollGround.cpp`). Struck by a body (`contacts.cpp`) moving at `striker` m/s into the part
+/// along `impulse` as they met, one too light to move it (`stagger.struck` of `stagger.speed`) is
+/// none, and its reflexes feel `bump.felt` of the share that body brought (`bump.share`); a blow
+/// they answer is written for a ragdoll that asks it (`EVENT_STRUCK`), naming that body, engine id
+/// `by`.
+void noteRagdollHit(uint32_t index, JPH::Vec3 impulse, bool struckByBody = false, float striker = 0,
+                    uint32_t by = MISS);
+/// Whether slot `index` is a part of a ragdoll whose reflexes run and answer the blows of a body
+/// whose filter is `by` — its channel one of the ragdoll's `struckBy` (RAGDOLL_COLLISION): what a
+/// blow on it is noted for. Read during the step, from any thread: nothing written.
+bool ragdollReacts(uint32_t index, JPH::ObjectLayer by);
+/// Whether slot `index` is a part of a ragdoll whose acts read the water (`noteRagdollWater`): one
+/// asked none is borne up by the water alone, nothing of it noted.
+bool ragdollReadsWater(uint32_t index);
+/// The water reaches the ragdoll's part in slot `index` at this step (`buoyancy.cpp`), one whose
+/// acts read it (`ragdollReadsWater`): `share` of its volume under the surface, which stands `level`
+/// high along up over it, the water a medium of `yield` and `suction` Pa (none: water) — what its
+/// acts in a medium read (`ragdollActsMedia.cpp`), noted before the ragdolls are driven; a part the
+/// water does not reach is noted nothing.
+void noteRagdollWater(uint32_t index, float share, float level, float yield, float suction);
+/// What a medium that yields — mud: `yield` Pa against a motion through it, `suction` Pa against a
+/// rise out of it, each over the area `body`'s bounds show along that way (`areaSeen`), by `share`
+/// of it under — holds `body` by as it starts to rise along `rise` (a length 1) out of it, N: the
+/// medium's own hold (`buoyancy.cpp` holdInMud) at a rise, what a leg must pull its foot out with.
+float mudHold(const JPH::Body &body, JPH::Vec3Arg rise, float share, float yield, float suction);
 /// Whether slot `index` is a part of a ragdoll the level of detail paused (`RAGDOLL_ASLEEP`): it
 /// waits asleep as it is until its drive wakes it (`ragdoll.cpp`).
 bool ragdollPaused(uint32_t index);

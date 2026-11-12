@@ -1,3 +1,4 @@
+use super::super::roles::UP;
 use super::*;
 
 /// The body's facing, `+Z`, and its left, `+X`.
@@ -14,9 +15,13 @@ fn joint_of(role: Role, side: i8, twist: [f64; 3], parent: [f64; 3]) -> Joint {
         palm: None,
         share: [1.0; 3],
         twisting: false,
+        hinge: None,
     };
-    joint(&at, BODY)
+    joint(&at, BODY, &RagdollLaws::default())
 }
+
+/// How far inside its limits a rest pose is held as made (`restMargin`): a degree, radians.
+const MARGIN: f64 = PI / 180.0;
 
 /// `v` made unit.
 fn along(v: [f64; 3]) -> [f64; 3] {
@@ -46,10 +51,8 @@ fn jolt(j: &Joint, d: [f64; 3]) -> f64 {
 /// holds the rest as Jolt tests a swing — a billionth over for the rounding of another sum —, its
 /// twist, counted from the cone's middle, within the twist limits.
 fn sound(j: &Joint) -> bool {
-    let (centres, cones) = (
-        [j.plane_centre, j.normal_centre],
-        [j.plane_cone, j.normal_cone],
-    );
+    let centres = [j.plane_centre, j.normal_centre];
+    let cones = [j.plane_cone, j.normal_cone];
     let within = (centres.iter().zip(cones)).all(|(c, h)| c.abs() + h <= PI);
     let (a, b) = (j.plane_centre / 2.0, j.normal_centre / 2.0);
     let rest = -2.0 * (a.sin() * b.sin()).atan2(a.cos() * b.cos());
@@ -97,7 +100,7 @@ fn a_t_posed_shoulder_is_one_shoulder_whatever_noise_its_arm_carries() {
 #[test]
 fn a_shoulder_an_elbow_a_hip_and_a_knee_are_a_persons_whatever_pose_the_model_rests_in() {
     // An arm in an A-pose or in a T-pose, its elbow straight: one shoulder — an ellipse of 95°
-    // across and 120° up and down —, hanging the circle of 117° (`anatomy::SHOULDER`); one elbow,
+    // across and 120° up and down —, hanging the circle of 117° (`shoulderCone`); one elbow,
     // a hinge of 148° with 5° of side play, its cone's middle 71° into its flexion.
     let s = std::f64::consts::FRAC_1_SQRT_2;
     let degree = |angle: f64, want: f64| (angle.to_degrees() - want).abs() < 0.01;
@@ -167,16 +170,15 @@ fn a_twist_part_is_held_straight_on_its_segment_turning_its_share_of_the_twist()
         palm: None,
         share: [0.0, 0.0, 0.5],
         twisting: true,
+        hinge: None,
     };
-    let j = joint(&at, BODY);
+    let j = joint(&at, BODY, &RagdollLaws::default());
     let twist = [j.twist_min, j.twist_max].map(f64::to_degrees);
     let what = format!("{}, twist {twist:?}°", degrees(&j));
     let locked = j.plane_cone <= 1.001 * MARGIN && j.normal_cone <= 1.001 * MARGIN;
     assert!(locked && sound(&j), "{what}");
-    assert!(
-        (twist[0] + 45.0).abs() < 1e-9 && (twist[1] - 35.0).abs() < 1e-9,
-        "{what}"
-    );
+    let shared = (twist[0] + 45.0).abs() < 1e-9 && (twist[1] - 35.0).abs() < 1e-9;
+    assert!(shared, "{what}");
 }
 
 #[test]
@@ -188,7 +190,7 @@ fn a_cone_holds_its_rest_as_jolt_tests_a_swing_wherever_its_middle_lies() {
     let halves = [(150.0_f64, 40.0_f64), (40.0, 150.0), (100.0, 60.0)];
     for (alpha, beta) in turns.iter().flat_map(|&a| turns.map(|b| (a, b))) {
         for (plane, normal) in halves {
-            let (a, b, p, n) = cone(alpha, beta, (plane.to_radians(), normal.to_radians()));
+            let (a, b, p, n) = cone(alpha, beta, (plane.to_radians(), normal.to_radians()), MARGIN);
             let j = Joint {
                 twist: [1.0, 0.0, 0.0],
                 plane: [0.0, 1.0, 0.0],

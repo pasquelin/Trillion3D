@@ -6,24 +6,23 @@
 // and keeps standing still while looking.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mean } from '../../../../math/src/scalar/quantile.ts'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
   angleOf,
   centreOf,
   dot,
   FRONT,
-  made,
   minus,
+  once,
   personJoints,
   STEP,
   turnAbout,
-  watch,
   wayOf,
 } from './ragdollBehaviour.fixture.ts'
 import { at, DEG, deg, faceOf, n, rankOf, tuned, wayTo } from './ragdollBehaviourBody.fixture.ts'
+import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 
 /** How far the points are from the eyes, m. */
@@ -35,20 +34,17 @@ const BACK = 1
 const SETTLE = 30
 
 /**
- * The humanoid standing, balance on, looking `LOOK` s at the point `FAR` along `way` from its
- * eyes — along `then` from half way on, when given —, then let go `BACK` s: frame by frame its
- * face's angle to the point and to the face it had before, its face's turn from its chest's front,
- * aside about the chest's up (signed, to its right) and up from across it, the face's angular
- * speed, rad/s, and its pelvis's distance from where it stood; its status bits' rises; the frame it
- * was let go; the angle to the point it started from.
+ * The humanoid standing, balance on, looking `LOOK` s at the point `FAR` along the way `aside` and
+ * `up` radians from its front (`wayTo`) from its eyes — along `then`'s from half way on, when given
+ * —, then let go `BACK` s: frame by frame its face's angle to the point and to the face it had
+ * before, its face's turn from its chest's front, aside about the chest's up (signed, to its right)
+ * and up from across it, the face's angular speed, rad/s, and its pelvis's distance from where it
+ * stood; its status bits' rises; the frame it was let go; the angle to the point it started from.
+ * One run a process each.
  */
-async function looking(way: Vector3, then?: Vector3) {
-  const world = await ragdollWorld()
-  const { ragdoll, id } = made(world, [0, 0, 0], { asset: personJoints })
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  const run = watch(world, id)
-  run.run(SETTLE)
+const looking = once(async (aside: number, up: number, after?: readonly [number, number]) => {
+  const [way, then] = [wayTo(aside, up), after && wayTo(...after)]
+  const { ragdoll, run } = await standingBody({ settle: SETTLE })
   const head = rankOf(ragdoll, 'head'),
     chest = rankOf(ragdoll, 'chest')
   const eye = centreOf(ragdoll, head)
@@ -90,7 +86,7 @@ async function looking(way: Vector3, then?: Vector3) {
   ragdoll.lookAt(null)
   run.run(Math.round(BACK / STEP), sample)
   return { frames, release, run, start }
-}
+})
 
 /** The first frame from `from` where `ok` holds and keeps holding up to `to`; -1 for none. */
 function settledFrom(ok: (f: number) => boolean, from: number, to: number) {
@@ -107,7 +103,7 @@ for (const [name, aside, up] of [
   ['45° up', 0, Math.PI / 4],
 ] as const)
   test(`a point ${name} at eye height: the head turns to it at most at look.speed, steadily, within 5° by 0.6 s + angle / speed`, async () => {
-    const { frames, release, start: angle } = await looking(wayTo(aside, up))
+    const { frames, release, start: angle } = await looking(aside, up)
     const look = frames.slice(0, release)
     const fastest = look.reduce((m, frame) => Math.max(m, frame.speed), 0)
     assert.ok(
@@ -116,7 +112,7 @@ for (const [name, aside, up] of [
     )
     const half = look.findIndex((frame) => frame.toPoint <= angle / 2)
     const mid = look.slice(Math.max(0, half - 1), half + 2)
-    const midSpeed = mid.reduce((sum, frame) => sum + frame.speed, 0) / Math.max(1, mid.length)
+    const midSpeed = mean(mid.map((frame) => frame.speed))
     assert.ok(
       half >= 0 && midSpeed >= 0.5 * SPEED,
       `half way (${at(half)}) its face turned at ${n(midSpeed)} rad/s, at least ${n(0.5 * SPEED)} asked`,
@@ -131,7 +127,7 @@ for (const [name, aside, up] of [
   })
 
 test('a point behind it (150°): the head stops at look.most from its chest and holds it still', async () => {
-  const { frames, release } = await looking(wayTo((5 * Math.PI) / 6, 0))
+  const { frames, release } = await looking((5 * Math.PI) / 6, 0)
   const most = tuned('look.most')
   const last = frames.slice(release - Math.round(1 / STEP), release)
   for (const frame of last)
@@ -144,7 +140,7 @@ test('a point behind it (150°): the head stops at look.most from its chest and 
 })
 
 test('let go, the head is back on the animation within 5° in 0.6 s', async () => {
-  const { frames, release } = await looking(wayTo(Math.PI / 3, 0))
+  const { frames, release } = await looking(Math.PI / 3, 0)
   const by = release + Math.round(0.6 / STEP)
   const near = 5 * DEG
   const back = settledFrom((f) => frames[f].toRest <= near, release, frames.length)
@@ -156,7 +152,7 @@ test('let go, the head is back on the animation within 5° in 0.6 s', async () =
 
 test('looking aside 3 s, it stands as it stood: no stumble, its pelvis within 2 cm', async () => {
   for (const aside of [Math.PI / 3, (5 * Math.PI) / 6]) {
-    const { frames, release, run } = await looking(wayTo(aside, 0))
+    const { frames, release, run } = await looking(aside, 0)
     const drift = frames.slice(0, release).reduce((m, frame) => Math.max(m, frame.drift), 0)
     const stumbled = run.rose.get(S.stumbling)
     assert.ok(
@@ -172,7 +168,7 @@ const BEHIND = 175 * DEG
 const ABOVE = 15 * DEG
 
 test('a point behind it, 15° up, crossing from its right to its left: the head turned aside as far as a neck turns it, raised as the point is, never thrown back, keeping its side', async () => {
-  const { frames, release } = await looking(wayTo(BEHIND, ABOVE), wayTo(-BEHIND, ABOVE))
+  const { frames, release } = await looking(BEHIND, ABOVE, [-BEHIND, ABOVE])
   const [widest, half] = [tuned('look.most'), Math.round(LOOK / 2 / STEP)]
   const raised = frames.slice(0, release).reduce((m, frame) => Math.max(m, Math.abs(frame.up)), 0)
   assert.ok(raised <= ABOVE + 0.05, `its face ${deg(raised)} up or down at most, the point 15° up`)
@@ -199,11 +195,12 @@ const necked = (asset: RagdollAsset): RagdollAsset => ({
 })
 
 test('falling, a body with a neck looking 1.5 rad aside: its face turns from its trunk as far as look.most, no further', async () => {
-  const world = await ragdollWorld()
-  const { ragdoll, id } = made(world, [0, ALOFT, 0], { asset: necked })
-  ragdoll.reflexes = { ...NO_REFLEXES, balance: 1 }
-  ragdoll.mode = 'active'
-  const run = watch(world, id)
+  const { ragdoll, run } = await standingBody({
+    at: [0, ALOFT, 0],
+    asset: necked,
+    reflexes: { ...NO_REFLEXES, balance: 1 },
+    settle: 0,
+  })
   const [head, spine] = [rankOf(ragdoll, 'head'), rankOf(ragdoll, 'spine')]
   let [least, most, frame] = [Infinity, 0, 0]
   run.run(Math.round(FALLING / STEP), () => {

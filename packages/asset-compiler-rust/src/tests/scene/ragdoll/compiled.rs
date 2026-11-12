@@ -37,9 +37,9 @@ pub(super) fn same(a: &Value, b: &Value) -> bool {
 
 #[test]
 fn a_compiled_skinned_model_carries_its_ragdoll_in_its_tables() {
-    let tables = compiled(Rig::Mixamo, None);
+    let tables = compiled(Rig::Namespaced, None);
     assert_eq!(tables["version"], json!(12));
-    let expected = ragdoll_of(&humanoid(Rig::Mixamo), &RagdollSettings::default());
+    let expected = ragdoll_of(&humanoid(Rig::Namespaced), &RagdollSettings::default());
     assert!(
         same(&tables["ragdoll"], &expected),
         "the tables carry the ragdoll fitted to the skin"

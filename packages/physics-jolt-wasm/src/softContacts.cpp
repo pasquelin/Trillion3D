@@ -74,7 +74,7 @@ void Listener::OnSoftBodyContactAdded(const Body &soft, const SoftBodyManifold &
     // The pairs are only read during the step: a touch the soft pairs already hold is stamped
     // again when the records are replayed (`replayContacts`), a new one sends its enter then.
     if (world().pairs.isSoft(pairKey(ia, t.engine))) {
-      deferContact({ContactRecord::SOFT, ia, t.engine, 0.0f, Float3(0, 0, 0), 0});
+      deferContact({ContactRecord::SOFT, ia, t.engine, 0.0f, Float3(0, 0, 0), false, 0});
       continue;
     }
     Vec3 point = t.count > 0 ? Vec3(com * (t.point / t.count)) : Vec3(com.GetTranslation());
@@ -98,7 +98,8 @@ void Listener::OnSoftBodyContactAdded(const Body &soft, const SoftBodyManifold &
     }
     Float3 at;
     point.StoreFloat3(&at);
-    deferContact({ContactRecord::SOFT, ia, t.engine, impulse, at, 0});
+    // No vertex touched it: a sensor's presence (`OnSoftBodyContactValidate`), no real touch.
+    deferContact({ContactRecord::SOFT, ia, t.engine, impulse, at, t.count == 0, 0});
   }
 }
 

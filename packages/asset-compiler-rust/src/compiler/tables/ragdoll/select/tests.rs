@@ -12,14 +12,8 @@ fn grow(
     let point = |k: usize| -> [f64; 3] {
         std::array::from_fn(|e| origin[e] + reach[e] * k as f64 / count as f64)
     };
-    bones.push(Bone {
-        node: at,
-        name: name.to_string(),
-        parent,
-        origin,
-        axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-        points: (0..count).map(point).collect(),
-    });
+    let points = (0..count).map(point).collect();
+    bones.push(super::super::tests::bone((at, name), (parent, origin), points));
     at
 }
 

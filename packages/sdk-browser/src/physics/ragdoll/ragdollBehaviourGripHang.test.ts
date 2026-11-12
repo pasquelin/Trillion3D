@@ -5,27 +5,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
-import { block, HUMANOID, made, personJoints, STEP, tipOf } from './ragdollBehaviour.fixture.ts'
+import { BAR, HUMANOID, tipOf } from './ragdollBehaviour.fixture.ts'
 import {
   at,
   circleAngle,
+  frames,
   jointOf,
   n,
   rankOf,
-  reader,
   swept,
 } from './ragdollBehaviourBody.fixture.ts'
-import { offBar, TOUCH } from './ragdollGrip.fixture.ts'
+import { GRIP_BAR, offBar, TOUCH, underBar } from './ragdollGrip.fixture.ts'
 
-/** The bar: across the body, 0.35 m above its shoulders and 0.25 m ahead of them — 0.43 m from
- *  each, within its 0.53 m arm —, 3 cm thick. */
-const BAR = new Vector3(0, 1.9, -0.25)
-const THICK = 0.03
-/** Frames it stands first, then reaches; seconds it hangs. */
-const SETTLE = 30
+/** The bar's thickness, m. */
+const THICK = BAR[1]
+/** Frames it reaches; seconds it hangs. */
 const REACH = 60
 const HANG = 2
 /** How far its end may stand off the bar's line beyond its radius, metres: hanging from its grip
@@ -42,27 +36,20 @@ const CIRCLED = 1
 const STRAIGHTENS = 0.3
 
 test('hanging by its right hand at pull 0, brace and windmill 1: that arm straight from the bar, its end on it; its free arm neither braced nor circling', async () => {
-  const world = await ragdollWorld()
-  const { ragdoll, id } = made(world, [0, 0, 0], { asset: personJoints })
-  ragdoll.reflexes = { getUp: 0, brace: 1, windmill: 1 }
-  ragdoll.mode = 'active'
-  const run = reader(world, id)
-  run.run(SETTLE)
-  block(world, [1.2, THICK, THICK], BAR.toArray())
-  ragdoll.grab(BAR, { hands: 1 })
+  const { world, ragdoll, run } = await underBar({ reflexes: { brace: 1, windmill: 1 } })
+  ragdoll.grab(GRIP_BAR, { hands: 1 })
   run.run(REACH)
   assert.ok(run.has(S.gripping), 'it never gripped the bar')
-  const ground = world.scene.children.find((c) => c instanceof Mesh && c.position.y === -0.5)!
-  world.scene.remove(ground)
+  world.scene.remove(world.ground)
   world.touch()
   const [upper, lower] = [rankOf(ragdoll, 'upperArm', 1), rankOf(ragdoll, 'lowerArm', 1)]
   const [freeUpper, freeLower] = [rankOf(ragdoll, 'upperArm', -1), rankOf(ragdoll, 'lowerArm', -1)]
   const circle: number[] = []
   let [off, shortest] = [0, Infinity]
-  const straight = run.frame + Math.round(STRAIGHTENS / STEP)
-  run.run(Math.round(HANG / STEP), (frame) => {
+  const straight = run.frame + frames(STRAIGHTENS)
+  run.run(frames(HANG), (frame) => {
     const tip = tipOf(ragdoll, lower)
-    off = Math.max(off, offBar(ragdoll, lower, BAR))
+    off = Math.max(off, offBar(ragdoll, lower, GRIP_BAR))
     if (frame > straight) shortest = Math.min(shortest, tip.distanceTo(jointOf(ragdoll, upper)))
     circle.push(circleAngle(ragdoll, jointOf(ragdoll, freeUpper), tipOf(ragdoll, freeLower)))
   })

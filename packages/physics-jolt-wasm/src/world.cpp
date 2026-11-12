@@ -102,15 +102,20 @@ void removeBody(uint32_t index, bool wakes) {
   // A static body gone changes what stands still (`World::staticEpoch`).
   if (bodies.GetMotionType(id) == EMotionType::Static) ++instance.staticEpoch;
   // Gone for good (`wakes`), what rested on it asleep stands on nothing: woken, where Jolt wakes
-  // none of itself — the bodies about it, by its bounds a contact's reach wider. A part of a
-  // ragdoll the level of detail paused waits as it is: woken, its whole ragdoll would fall with
-  // nothing to drive it. One that only leaves the simulation wakes nothing, for its return.
+  // none of itself (`wakeAbout`). One that only leaves the simulation wakes nothing, for its return.
   AABox about = bodies.GetTransformedShape(id).GetWorldSpaceBounds();
-  about.ExpandBy(Vec3::sReplicate(2 * instance.system->GetPhysicsSettings().mSpeculativeContactDistance));
   bodies.RemoveBody(id);
   bodies.DestroyBody(id);
+  if (wakes) wakeAbout(about);
+}
+
+void wakeAbout(AABox about) {
+  // The bodies about it, by its bounds a contact's reach wider. A part of a ragdoll the level of
+  // detail paused waits as it is: woken, its whole ragdoll would fall with nothing to drive it.
+  about.ExpandBy(Vec3::sReplicate(2 * instance.system->GetPhysicsSettings().mSpeculativeContactDistance));
   AllHitCollisionCollector<CollideShapeBodyCollector> near;
-  if (wakes) instance.system->GetBroadPhaseQuery().CollideAABox(about, near);
+  instance.system->GetBroadPhaseQuery().CollideAABox(about, near);
+  BodyInterface &bodies = instance.system->GetBodyInterfaceNoLock();
   for (const BodyID &other : near.mHits)
     if (!ragdollPaused(instance.engineOf[other.GetIndex()] & INDEX_MASK)) bodies.ActivateBody(other);
 }
@@ -182,7 +187,7 @@ uint32_t jolt_init(uint32_t maxBodies, uint32_t bodyPairs, uint32_t contactConst
   // the restitution speed of approach to rebound at all.
   // A terrain's quad meets at its layer's material (`terrain.cpp`), any other body at its own.
   w.system->SetCombineFriction([](const Body &a, const SubShapeID &sa, const Body &b, const SubShapeID &sb) {
-    return 0.5f * (trillion::frictionAt(a, sa) + trillion::frictionAt(b, sb));
+    return trillion::combinedFriction(trillion::frictionAt(a, sa), trillion::frictionAt(b, sb));
   });
   w.system->SetCombineRestitution([](const Body &a, const SubShapeID &sa, const Body &b, const SubShapeID &sb) {
     return 0.5f * (trillion::restitutionAt(a, sa) + trillion::restitutionAt(b, sb));
@@ -209,15 +214,21 @@ uint32_t *jolt_buffer(uint32_t which, uint32_t words) {
 }
 
 /// Runs `commandWords` words of commands, then, when `dt` is above 0, advances by one fixed step
-/// (`jolt_init`'s, the only one the page steps by) in one collision step. Returns the pose count,
-/// or 0xFFFFFFFF on failure (`jolt_error`).
-uint32_t jolt_step(uint32_t commandWords, float dt) {
+/// (`jolt_init`'s, the only one the page steps by) in one collision step; the commands' kinematic
+/// moves reach their node over `frameSteps` steps, the page's frame's (`World::frameSteps`).
+/// Returns the pose count, or 0xFFFFFFFF on failure (`jolt_error`).
+uint32_t jolt_step(uint32_t commandWords, float dt, uint32_t frameSteps) {
   trillion::World &w = world();
   w.eventWords = w.dropped = w.updateError = 0;
   w.refused.clear();
   w.diverged.clear();
+  // The last run took a step: the kinematic moves it ended stop before this run's commands drive
+  // their bodies anew (`stopKinematic`).
+  if (w.stepping) trillion::stopKinematic();
   w.stepping = dt > 0;
+  w.frameSteps = std::max(frameSteps, 1u);
   dt = w.elapsed();
+  w.time += dt;
   ++w.step;
   trillion::sendOwedLeaves();
   trillion::prunePrimitives();

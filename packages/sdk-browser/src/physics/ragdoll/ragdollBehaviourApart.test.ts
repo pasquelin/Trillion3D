@@ -8,17 +8,18 @@ import assert from 'node:assert/strict'
 import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
+import { block, centreOf, minus, tipOf, withPerson } from './ragdollBehaviour.fixture.ts'
 import {
-  block,
-  centreOf,
-  made,
-  minus,
-  personJoints,
-  STEP,
-  tipOf,
-  withHands,
-} from './ragdollBehaviour.fixture.ts'
-import { AHEAD, armsForward, DOWN, n, rankOf, reader } from './ragdollBehaviourBody.fixture.ts'
+  AHEAD,
+  armsForward,
+  DOWN,
+  frames,
+  n,
+  rankOf,
+  reader,
+} from './ragdollBehaviourBody.fixture.ts'
+import { betweenHands } from './ragdollBehaviourObjects.fixture.ts'
+import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 
 /** No ragdoll's id: a reader of bodies alone. */
 const NO_RAGDOLL = -1
@@ -53,7 +54,7 @@ test('two boxes jointed with collide false rest overlapping, never pushed apart;
   )
   const meshes: Mesh[] = [a, b, ...dropped]
   const run = reader(world, NO_RAGDOLL, meshes)
-  run.run(Math.round(1 / STEP))
+  run.run(frames(1))
   const [pa, pb, pc, pd] = run.poses.map((pose) => pose.position)
   const apart = pa.distanceTo(pb)
   assert.ok(apart <= GAP + PARTED, `the jointed boxes ${n(apart)} m apart, ${GAP} at rest`)
@@ -71,8 +72,7 @@ const MASS = 10
 const HEIGHT = 0.3
 const SHORT = 0.2
 const INTO = 0.05
-/** The hands' radius (`withHands`); frames the arms take to their pose; seconds it holds. */
-const HAND_RADIUS = 0.035
+/** Frames the arms take to their pose; seconds it holds. */
 const SETTLE = 60
 const HOLD = 2
 /** How far the chest may stand from the short box's run, metres; and the hand, which the long
@@ -85,29 +85,21 @@ const HAND_SAME = INTO / 2
  *  welded to both hands with collide false — `long`, reaching back into its chest, else short —,
  *  `HOLD` s: its chest's centre, its right hand's tip in its chest's frame, and the box's depth. */
 async function boxWelded(long: boolean) {
-  const world = await ragdollWorld()
-  const { ragdoll, model, id } = made(world, [0, 0, 0], {
-    asset: (a) => withHands(personJoints(a)),
+  const { world, ragdoll, run, animate } = await standingBody({
+    asset: withPerson,
+    animate: (model) => armsForward(model, DOWN, AHEAD),
+    settle: SETTLE,
   })
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  const animate = armsForward(model, DOWN, AHEAD)
-  const run = reader(world, id)
-  run.run(SETTLE, undefined, animate)
   const hands = [rankOf(ragdoll, 'hand', -1), rankOf(ragdoll, 'hand', 1)]
   const chest = rankOf(ragdoll, 'chest')
-  const [l, r] = hands.map((k) =>
-    ragdoll.parts[k].position.clone().add(tipOf(ragdoll, k)).multiplyScalar(0.5),
-  )
-  const middle = l.clone().add(r).multiplyScalar(0.5)
+  const { middle, gap: width } = betweenHands(ragdoll, hands)
   // Its chest's front along its own (−z): its centre less its radius.
   const front = centreOf(ragdoll, chest).z - ragdoll.asset.parts[chest].radius
   const depth = long ? 2 * (front + INTO - middle.z) : SHORT
-  const width = l.distanceTo(r) - 2 * HAND_RADIUS
   const box = block(world, [width, HEIGHT, depth], middle.toArray(), MASS)
   for (const k of hands) world.wanted.add(joint.fixed(ragdoll.part(k), box, { collide: false }))
   world.touch()
-  run.run(Math.round(HOLD / STEP), undefined, animate)
+  run.run(frames(HOLD), undefined, animate)
   const at = ragdoll.parts[chest]
   const hand = minus(tipOf(ragdoll, hands[1]), at.position).applyQuaternion(
     at.quaternion.clone().invert(),

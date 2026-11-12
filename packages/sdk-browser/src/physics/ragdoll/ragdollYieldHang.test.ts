@@ -2,9 +2,8 @@
 // out hangs while it yields, it does not float where the hit left it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import type { Ragdoll } from './ragdollTypes.ts'
+import { centreOf, tipOf } from './ragdollBehaviour.fixture.ts'
 
 /** The blow along the left arm, into its shoulder, N·s: no swing of its own, a yield of some 0.78
  *  of its upper arm and forearm (10.3 kg as the module evens them; full at 2 m/s), never a whole
@@ -14,14 +13,6 @@ const BLOW = 16
  *  three quarters let go of for a third of a second, it swings down some 0.05 to 0.1 m; its
  *  weight still carried, it stays level. */
 const HANG = 0.03
-
-/** Where part `k`'s far end stands now: twice its capsule's centre along it, from its joint — a
- *  forearm's, the humanoid's hand. */
-const tipOf = (ragdoll: Ragdoll, k: number) =>
-  new Vector3(...ragdoll.asset.parts[k].center)
-    .multiplyScalar(2)
-    .applyQuaternion(ragdoll.parts[k].quaternion)
-    .add(ragdoll.parts[k].position)
 
 test('an arm struck and yielding hangs: what its hold lets go of weighs again', async () => {
   const world = await ragdollWorld()
@@ -34,11 +25,9 @@ test('an arm struck and yielding hangs: what its hold lets go of weighs again', 
   world.run(40)
   const upper = ragdoll.part('upperArm', -1),
     lower = ragdoll.part('lowerArm', -1).index
+  // The forearm's tip: the humanoid's hand.
   const level = tipOf(ragdoll, lower).y
-  const middle = new Vector3(...ragdoll.asset.parts[upper.index].center)
-    .applyQuaternion(upper.quaternion)
-    .add(upper.position)
-  ragdoll.hit(middle, { x: -upper.side * BLOW, y: 0, z: 0 })
+  ragdoll.hit(centreOf(ragdoll, upper.index), { x: -upper.side * BLOW, y: 0, z: 0 })
   let sank = 0
   for (let f = 0; f < 30; f++) {
     world.run(1)

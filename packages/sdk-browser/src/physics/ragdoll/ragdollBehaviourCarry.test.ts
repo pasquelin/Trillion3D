@@ -9,70 +9,26 @@ import assert from 'node:assert/strict'
 import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
+import { block, FRONT, once, STEP, tipOf } from './ragdollBehaviour.fixture.ts'
+import { armsForward, at, DOWN, n, rankOf, turnBetween } from './ragdollBehaviourBody.fixture.ts'
+import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 import {
-  block,
-  FRONT,
-  HUMANOID,
-  made,
-  personJoints,
-  STEP,
-  tipOf,
-  withHands,
-} from './ragdollBehaviour.fixture.ts'
-import {
-  AHEAD,
-  armsForward,
-  at,
-  DOWN,
-  n,
-  rankOf,
-  reader,
-  turnBetween,
-} from './ragdollBehaviourBody.fixture.ts'
+  betweenHands,
+  crateBetweenHands,
+  holding,
+  SETTLE,
+} from './ragdollBehaviourObjects.fixture.ts'
 import { shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 
-/** Frames the arms take to their pose before anything is held. */
-const SETTLE = 60
 /** Forearms 25° inward: the wrists 0.15 m apart. */
 const INWARD = [-0.42, 0, -0.906]
-/** The humanoid with hands is tuned for its own arm, to its hand's tip: `withHands`' hands are
- *  0.18 m long. */
-const HANDED = { ...HUMANOID, arm: HUMANOID.arm + 0.18 }
-
-/** The humanoid with hands standing, balance on, its arms held before its chest; a reader of its
- *  status and of the bodies put in `meshes`. */
-async function holding() {
-  const world = await ragdollWorld()
-  const { ragdoll, model, id } = made(world, [0, 0, 0], {
-    asset: (a) => withHands(personJoints(a)),
-    measures: HANDED,
-  })
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  const animate = armsForward(model, DOWN, AHEAD)
-  const meshes: Mesh[] = []
-  const run = reader(world, id, meshes)
-  run.run(SETTLE, undefined, animate)
-  const hands = [rankOf(ragdoll, 'hand', -1), rankOf(ragdoll, 'hand', 1)]
-  return { world, ragdoll, model, run, animate, hands, meshes }
-}
-
-/** Between the hands' middles now, and the gap between their inner faces, m. */
-function betweenHands(ragdoll: Ragdoll, hands: readonly number[]) {
-  const [l, r] = hands.map((k) =>
-    ragdoll.parts[k].position.clone().add(tipOf(ragdoll, k)).multiplyScalar(0.5),
-  )
-  return { middle: l.clone().add(r).multiplyScalar(0.5), gap: l.distanceTo(r) - 2 * 0.035 }
-}
 
 /** Standing 3 s holding its arms forward, with or without a 10 kg box welded to both hands: its
- *  pelvis's `z` at the end, its status, and the hands' fastest turn over the last second. */
-async function boxHeld(box: boolean) {
+ *  pelvis's `z` at the end, its status, and the hands' fastest turn over the last second. One run
+ *  a process each. */
+const boxHeld = once(async (box: boolean) => {
   const { world, ragdoll, run, animate, hands } = await holding()
   if (box) {
     const { middle, gap } = betweenHands(ragdoll, hands)
@@ -88,13 +44,14 @@ async function boxHeld(box: boolean) {
     (frame) => {
       const now = hands.map((k) => new Quaternion().copy(ragdoll.parts[k].quaternion))
       if (frame > SETTLE + frames - Math.round(1 / STEP))
-        for (const [h, q] of now.entries()) spin = Math.max(spin, turnBetween(before[h], q) / STEP)
+        for (const [h, q] of now.entries())
+          spin = Math.max(spin, turnBetween(before[h].elements, q.elements) / STEP)
       before = now
     },
     animate,
   )
   return { z: ragdoll.parts[0].position.z, run, spin }
-}
+})
 
 test('a 10 kg box welded to both hands: it stands 3 s, no stumble, its pelvis further back than without, the arms steady', async () => {
   const bare = await boxHeld(false)
@@ -113,13 +70,10 @@ test('a 10 kg box welded to both hands: it stands 3 s, no stumble, its pelvis fu
 })
 
 test('cuffed wrists (a distance joint of 0.15 m): they never part past 0.16 m as it topples and braces', async () => {
-  const world = await ragdollWorld()
-  const { ragdoll, model, id } = made(world, [0, 0, 0], { asset: personJoints })
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  const animate = armsForward(model, DOWN, INWARD)
-  const run = reader(world, id)
-  run.run(SETTLE, undefined, animate)
+  const { world, ragdoll, run, animate } = await standingBody({
+    animate: (model) => armsForward(model, DOWN, INWARD),
+    settle: SETTLE,
+  })
   const lowers = [rankOf(ragdoll, 'lowerArm', -1), rankOf(ragdoll, 'lowerArm', 1)]
   const wrists = lowers.map((k) => tipOf(ragdoll, k))
   const cuffs = joint.distance(ragdoll.part(lowers[0]), ragdoll.part(lowers[1]), {
@@ -150,34 +104,20 @@ interface Holder {
 
 /**
  * A crate of `mass` kg (5 by default) on a stand before its chest, gripped at its sides by `hands`
- * (both by default) at `strength`, then `frames` frames moved by `move(frame)` (counted from the
- * grip): frame by frame how far the crate has left its place in the right hand's frame, and its
- * height; its status's rises and falls. Its sides stand 5 mm from the hands' faces, half of what a
- * hand closes across: both hands close on it the step they are asked, however the body stands.
+ * (both by default) at `strength` (`crateBetweenHands`), then `frames` frames moved by
+ * `move(frame)` (counted from the grip): frame by frame how far the crate has left its place in the
+ * right hand's frame, and its height; its status's rises and falls. Its sides stand 5 mm from the
+ * hands' faces, half of what a hand closes across: both hands close on it the step they are asked,
+ * however the body stands.
  */
 async function crateHeld(
   move: (frame: number, holder: Holder) => void,
   frames: number,
   { mass = 5, hands = [-1, 1] as readonly (-1 | 1)[], strength = 0 } = {},
 ) {
-  const { world, ragdoll, run, animate, hands: parts, meshes } = await holding()
-  const { middle, gap } = betweenHands(ragdoll, parts)
-  const side = gap - 0.01,
-    high = middle.y - side / 2
-  const stand = block(world, [side, high, side], [middle.x, high / 2, middle.z])
-  meshes.push(block(world, [side, side, side], middle.toArray(), mass))
-  for (const s of hands)
-    ragdoll.grab(middle.clone().add(new Vector3((s * side) / 2, 0, 0)), {
-      object: meshes[0],
-      hands: s,
-      strength,
-    })
-  const unstand = () => {
-    world.scene.remove(stand)
-    world.touch()
-  }
-  run.run(Math.round(0.6 / STEP), undefined, animate)
-  const hand = ragdoll.parts[parts[1]]
+  const held = await crateBetweenHands(mass, { hands, strength })
+  const { ragdoll, run, animate, side, unstand } = held
+  const hand = ragdoll.parts[held.hands[1]]
   const inHand = () =>
     run.poses[0].position
       .clone()
@@ -189,8 +129,8 @@ async function crateHeld(
   run.run(
     frames,
     () => samples.push({ off: inHand().distanceTo(start), y: run.poses[0].position.y }),
-    () => {
-      animate()
+    (f) => {
+      animate(f)
       move(frame++, { ragdoll, unstand })
     },
   )

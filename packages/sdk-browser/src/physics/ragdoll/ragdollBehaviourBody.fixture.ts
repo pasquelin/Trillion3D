@@ -13,11 +13,14 @@ import {
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
   centreOf,
   cross,
   FRONT,
+  made,
   minus,
+  personJoints,
   statusOf,
   STEP,
   turnAbout,
@@ -25,12 +28,10 @@ import {
   wayOf,
   type World,
 } from './ragdollBehaviour.fixture.ts'
-import { centreOf as massCentreOf } from './ragdollReflexes.fixture.ts'
+import { FNV_SEED, foldPoses, massCentre, shove, STEPS_ONCE } from './ragdollReflexes.fixture.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
-
-export { massCentreOf }
 
 /** A tuning value's default by its `group.name`, read from the table by name so a row renamed
  *  elsewhere leaves this one; `fallback` when the table has no such row yet. */
@@ -43,9 +44,12 @@ export function tuned(name: string, fallback?: number) {
   return fallback
 }
 
-/** The rank of `ragdoll`'s part of `role` on `side`. */
-export const rankOf = (ragdoll: Ragdoll, role: RagdollRole, side?: -1 | 0 | 1) =>
-  ragdoll.part(role, side).index
+/** The rank of `ragdoll`'s part of `role` on `side`, its side left out for a role the body has on
+ *  its middle alone (a chest, a head). */
+export function rankOf(ragdoll: Ragdoll, role: RagdollRole, side?: -1 | 0 | 1) {
+  const sided = ragdoll.parts.some((part) => part.role === role && part.side !== 0)
+  return ragdoll.part(role, sided ? side : undefined).index
+}
 
 /** The way its face looks now: its head's front. */
 export const faceOf = (ragdoll: Ragdoll) => wayOf(ragdoll, rankOf(ragdoll, 'head'), FRONT)
@@ -67,7 +71,7 @@ export const jointOf = (ragdoll: Ragdoll, k: number) =>
   new Vector3().copy(ragdoll.parts[k].position)
 
 /** The rotation vector (axis times angle, the shorter way) of the unit `q`. */
-function rotationOf(q: Quaternion) {
+export function rotationOf(q: Quaternion) {
   const sign = q.w < 0 ? -1 : 1
   const v = new Vector3(q.x * sign, q.y * sign, q.z * sign)
   const half = v.length()
@@ -85,11 +89,15 @@ export function twitchOf(a: Ragdoll, b: Ragdoll, k: number) {
   return rotationOf(by).applyQuaternion(a.parts[parent].quaternion)
 }
 
+/** Its trunk now: from its pelvis's capsule centre to its chest's, m. */
+export const trunkOf = (ragdoll: Ragdoll) =>
+  minus(centreOf(ragdoll, rankOf(ragdoll, 'chest')), centreOf(ragdoll, rankOf(ragdoll, 'pelvis')))
+
 /** The signed angle about the shoulders' axis from the trunk (pelvis to chest) to the way from
  *  the shoulder `shoulder` to `tip`; NaN while that way lies within `least` of the axis. */
 export function circleAngle(ragdoll: Ragdoll, shoulder: XYZLike, tip: XYZLike, least = 0.1) {
   const axis = acrossOf(ragdoll)
-  const trunk = minus(centreOf(ragdoll, rankOf(ragdoll, 'chest')), centreOf(ragdoll, 0))
+  const trunk = trunkOf(ragdoll)
   const way = minus(tip, shoulder)
   if (cross(way, axis).length() < least) return Number.NaN
   return turnAbout(trunk, way, axis)
@@ -119,7 +127,7 @@ export function setMotion(
   drift: readonly number[],
   spin: readonly number[],
 ) {
-  const c = massCentreOf(ragdoll),
+  const c = massCentre(ragdoll),
     w = new Vector3(spin[0], spin[1], spin[2])
   ragdoll.parts.forEach((part, k) => {
     const turning = cross(w, minus(centreOf(ragdoll, k), c))
@@ -131,6 +139,8 @@ export function setMotion(
 
 /** Seconds of `frames` frames. */
 export const seconds = (frames: number) => frames * STEP
+/** The frames of `time` seconds, the nearest whole count. */
+export const frames = (time: number) => Math.round(time / STEP)
 /** `frames` as seconds for a message. */
 export const at = (frame: number | undefined) =>
   frame === undefined ? 'never' : `${(frame * STEP).toFixed(3)} s`
@@ -138,8 +148,8 @@ export const at = (frame: number | undefined) =>
 export const n = (value: number, digits = 3) => value.toFixed(digits)
 /** Degrees of `radians`, for a message. */
 export const deg = (radians: number) => `${((radians * 180) / Math.PI).toFixed(1)}°`
-/** Radians of a degree. */
-export const DEG = Math.PI / 180
+/** Radians of a degree: the engine's `DEG2RAD`. */
+export { DEG2RAD as DEG } from '../../../../math/src/constants.ts'
 
 /** A body's pose as a step reports it. */
 export interface BodyPose {
@@ -200,6 +210,40 @@ export function reader(world: World, id: number, meshes: readonly Mesh[] = []) {
       }
     },
     has: (bit: number) => (status & bit) !== 0,
+    /** Frames until `done`, `most` seconds at most, `animate` as `run`'s; whether it came. */
+    until(done: () => boolean, most: number, animate?: (frame: number) => void) {
+      for (let f = 0; f < frames(most) && !done(); f++) this.run(1, undefined, animate)
+      return done()
+    },
+  }
+}
+
+/** The frames run after the shove: the step and its standing still after. */
+const AFTER = 90
+
+/** The humanoid on flat ground, balance on, `setup` done to it once made, shoved into a step by
+ *  `push` (0: left standing): the scene's casts (`jolt_scene_cast_visits`) and the digest of its
+ *  poses over the frames after the shove, and the frames it stepped and lost its balance at. */
+export async function stepCasts(
+  setup: (ragdoll: Ragdoll, world: World, id: number) => void,
+  push = STEPS_ONCE,
+) {
+  const world = await ragdollWorld()
+  const { ragdoll, id } = made(world, [0, 0, 0], { asset: personJoints })
+  setup(ragdoll, world, id)
+  ragdoll.mode = 'active'
+  const run = reader(world, id)
+  run.run(30)
+  const casts = world.jolt.raw.exports.jolt_scene_cast_visits as () => number
+  const before = casts()
+  if (push > 0) shove(ragdoll, FRONT, push)
+  let hash = FNV_SEED
+  run.run(AFTER, () => void (hash = foldPoses([ragdoll], hash)))
+  return {
+    casts: casts() - before,
+    digest: hash.toString(16),
+    stepped: run.rose.get(RAGDOLL_STATUS.stumbling),
+    lost: run.rose.get(RAGDOLL_STATUS.lost),
   }
 }
 
@@ -207,9 +251,22 @@ export function reader(world: World, id: number, meshes: readonly Mesh[] = []) {
 export const placed = (pose: BodyPose, local: XYZLike) =>
   new Vector3(local.x, local.y, local.z).applyQuaternion(pose.quaternion).add(pose.position)
 
-/** The angle, rad, a unit turn moved between `a` and `b`. */
-export const turnBetween = (a: Readonly<Quaternion>, b: Readonly<Quaternion>) =>
-  2 * Math.acos(Math.min(1, Math.abs(a.dot(b))))
+/** The right elbow's turn now: its forearm's frame in its upper arm's, its `w` kept positive. */
+export function elbowTurn(ragdoll: Ragdoll) {
+  const upper = ragdoll.part('upperArm', 1).index,
+    lower = ragdoll.part('lowerArm', 1).index
+  const q = ragdoll.parts[upper].quaternion
+    .clone()
+    .invert()
+    .multiply(ragdoll.parts[lower].quaternion)
+  return q.w < 0 ? q.set(-q.x, -q.y, -q.z, -q.w) : q
+}
+/** An elbow turn's swing about its plane axis, forward, radians: 0 straight, below 0 bent back. */
+export const forward = (q: Quaternion) => 2 * Math.atan2(q.y, q.w)
+
+/** The angle, rad, a unit turn moved between `a` and `b`, each its four numbers (`x, y, z, w`). */
+export const turnBetween = (a: ArrayLike<number>, b: ArrayLike<number>) =>
+  2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3])))
 
 /** The arms' bones (`ragdoll.fixture.ts` BONES) by side: upper arm, forearm. */
 const ARM_BONES = { [-1]: [4, 5], [1]: [7, 8] } as const

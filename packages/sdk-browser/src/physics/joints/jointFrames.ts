@@ -42,8 +42,9 @@ const SIX_DOF_AXES: readonly SixDofAxis[] = ['x', 'y', 'z', 'turnX', 'turnY', 't
 /** A six-DOF's axis as the MOTOR command names it. */
 export const sixDofAxis = (axis: SixDofAxis | undefined) => SIX_DOF_AXES.indexOf(axis ?? 'x')
 
-/** Where the body of `end` stands in the world: a node's, or a ragdoll's part's as it was shown. */
-const poseOf = (end: JointEnd) =>
+/** Where the body of `end` stands in the world: a node's, or a ragdoll's part's as it was shown —
+ *  what a joint, and an act about another ragdoll (`ragdollAct.ts`), read its frame from. */
+export const endPoseOf = (end: JointEnd) =>
   isJointPart(end)
     ? { position: end.position.elements, quaternion: end.quaternion.elements }
     : worldPoseOf(end)
@@ -51,7 +52,7 @@ const poseOf = (end: JointEnd) =>
 /** A world frame (`point, axis, normal`) in the frame of `end`'s body; the world's as it is. */
 function frameIn(end: JointEnd | null, point: Vec, axis: Vec, normal: Vec) {
   if (!end) return [...point, ...axis, ...normal]
-  const { position: p, quaternion: q } = poseOf(end)
+  const { position: p, quaternion: q } = endPoseOf(end)
   const back = conjugateQuaternion<number[]>([0, 0, 0, 0], q)
   const local = turn(back, subVector3<Vec>([0, 0, 0], point, p))
   return [...local, ...turn(back, axis), ...turn(back, normal)]
@@ -61,7 +62,7 @@ function frameIn(end: JointEnd | null, point: Vec, axis: Vec, normal: Vec) {
  *  distance's or a pulley's rope; `extra`, the kind's own words. */
 export function framesOf(joint: Joint) {
   const { a, b, kind, options: o } = joint
-  const origin = (end: JointEnd) => Array.from(poseOf(end).position) as Vec
+  const origin = (end: JointEnd) => Array.from(endPoseOf(end).position) as Vec
   const anchor = o.anchor ? readVec3(o.anchor) : origin(a)
   const ends = kind === 'distance' || kind === 'pulley'
   const other = !ends ? anchor : o.anchorB ? readVec3(o.anchorB) : b ? origin(b) : anchor

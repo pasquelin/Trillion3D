@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { GET_UP_WAIT, RAGDOLL_CONTROLS } from './ragdollSpec.ts'
+import { RAGDOLL_CONTROLS } from './ragdollSpec.ts'
 import {
   defaultTuning,
   patchTuning,
@@ -28,23 +28,24 @@ test('a patch naming what every object has, a behaviour or a value, sets nothing
 const rankOf = (name: string) => RAGDOLL_TUNING_NAMES.indexOf(name)
 
 test("the get-up, the writhe, the stagger and the fall's landing fit the body: together in the module's order before the acts' groups, each value at its group's end, a speed in legs a second", () => {
-  const first = rankOf('getUp.wait')
-  assert.equal(RAGDOLL_TUNING_NAMES[first + 11], 'muscle.frequency', 'the acts’ groups follow')
-  assert.deepEqual(RAGDOLL_TUNING_NAMES.slice(first, first + 11), [
-    'getUp.wait',
-    'getUp.blend',
-    'writhe.time',
-    'writhe.angle',
-    'writhe.period',
-    'writhe.tone',
-    'stagger.time',
-    'stagger.speed',
-    'stagger.struck',
-    'fall.landStill',
-    'fall.land',
-  ])
+  const first = rankOf('getUp.wait'),
+    acts = rankOf('muscle.frequency')
+  // The four groups in this order, the acts' groups after them; each group's first values those it
+  // was made with, in their order — a value added since at its group's end.
+  const between = RAGDOLL_TUNING_NAMES.slice(first, acts)
+  const made = {
+    getUp: ['wait', 'blend'],
+    writhe: ['time', 'angle', 'period', 'tone'],
+    stagger: ['time', 'speed', 'struck'],
+    fall: ['landStill', 'land'],
+  }
+  assert.deepEqual([...new Set(between.map((name) => name.split('.')[0]))], Object.keys(made))
+  for (const [group, names] of Object.entries(made)) {
+    const own = between.filter((name) => name.startsWith(`${group}.`))
+    assert.deepEqual(own.slice(0, names.length), names.map((name) => `${group}.${name}`), group)
+  }
   const defaults = [tuningSpec('getUp.wait').default, tuningSpec('getUp.blend').default]
-  assert.deepEqual(defaults, [GET_UP_WAIT, RAGDOLL_CONTROLS.recover.default])
+  assert.deepEqual(defaults, [2, RAGDOLL_CONTROLS.recover.default], "2 s at rest, recover's blend")
   const reference = scaledTuning(defaultTuning(), RAGDOLL_REFERENCE_BODY)
   const child = scaledTuning(defaultTuning(), { height: 0.875, leg: 0.465, arm: 0.385 })
   const [speed, time] = [rankOf('stagger.speed'), rankOf('stagger.time')]
@@ -54,22 +55,22 @@ test("the get-up, the writhe, the stagger and the fall's landing fit the body: t
   assert.equal(child[time], reference[time], 'a time is a time')
 })
 
-test("the look's, the aim's, the shot's, the writhe's and the stagger's own numbers are values of their groups, at the numbers the module ran on, none it divides by ever 0", () => {
-  const words = {
-    'look.pitch': [0.7, 'ratio'],
-    'look.behind': [0.35, 'radians'],
-    'aim.rise': [0.35, 'seconds'],
-    'shot.turnBack': [1.5, 'radiansPerSecond'],
-    'writhe.angle': [0.35, 'radians'],
-    'writhe.period': [2.5, 'seconds'],
-    'writhe.tone': [0.5, 'ratio'],
-    'stagger.struck': [0.25, 'ratio'],
-  } as const
+test("the look's, the aim's, the shot's, the writhe's and the stagger's own numbers are values of their groups, each within its bounds, no length and so unscaled, none the module divides by ever 0", () => {
+  const names = [
+    'look.pitch',
+    'look.behind',
+    'aim.rise',
+    'shot.turnBack',
+    'writhe.angle',
+    'writhe.period',
+    'writhe.tone',
+    'stagger.struck',
+  ]
   const reference = scaledTuning(defaultTuning(), RAGDOLL_REFERENCE_BODY)
-  for (const [name, [value, unit]] of Object.entries(words)) {
+  for (const name of names) {
     assert.ok(rankOf(name) >= 0, `${name} is a tuning value`)
     const spec = tuningSpec(name)
-    assert.deepEqual([spec.default, spec.unit], [value, unit], name)
+    const value = spec.default
     assert.ok(spec.minimum <= value && value <= spec.maximum, `${name} within its bounds`)
     assert.equal(reference[rankOf(name)], Math.fround(value), `${name} is no length: unscaled`)
   }

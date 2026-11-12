@@ -6,11 +6,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { at, n, rankOf, tuned, twitchOf } from './ragdollBehaviourBody.fixture.ts'
-import { after, BULLET, fire, shotBody } from './ragdollBehaviourShot.fixture.ts'
+import { after, ARM_FRONT, fire, FROM_FRONT, shotBody } from './ragdollBehaviourShot.fixture.ts'
 
-/** The right upper arm's front, in its bone's frame, and a bullet from in front. */
-const ARM_FRONT = [0.14, 0, -0.05]
-const FROM_FRONT = [0, 0, BULLET]
 /** Its fall's reflexes: the brace alone poses its arms. */
 const BRACED = { brace: 1, protectHead: 0, windmill: 0 }
 const SNAP_ANGLE = tuned('shot.snapAngle', 0.2)

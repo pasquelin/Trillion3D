@@ -10,10 +10,12 @@ test('two ragdolls on two placements of one model move apart, each posing its ow
   const world = await ragdollWorld()
   const standing = world.place(-1, 0),
     falling = world.place(1, 0, standing.model)
-  assert.equal(falling.model.record, standing.model.record, 'one model, placed twice')
+  // Compared by identity: a record told whole by a failed `equal` is its scene printed.
+  assert.ok(falling.model.record === standing.model.record, 'one model, placed twice')
   world.run(2)
   falling.ragdoll.fall()
-  world.run(300)
+  // Within 2 s a limp humanoid lies (`ragdollCollision.test.ts`).
+  world.run(120)
   const [stands, lies] = [standing, falling].map(({ ragdoll }) => ragdoll.parts[0].position.y)
   assert.ok(Math.abs(stands - 1) < 1e-3, `the animated one stands (${stands})`)
   assert.ok(lies < 0.3, `the limp one lies (${lies.toFixed(3)} m)`)

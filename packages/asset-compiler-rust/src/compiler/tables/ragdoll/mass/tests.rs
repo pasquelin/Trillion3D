@@ -2,15 +2,8 @@ use super::*;
 
 /// A part whose vertices reach from `low` to `high` along the model's up.
 fn part(low: f64, high: f64) -> Part {
-    Part {
-        bone: 0,
-        parent: None,
-        points: vec![[0.0, low, 0.0], [0.0, high, 0.0]],
-        mean: [0.0, (low + high) / 2.0, 0.0],
-        forced: false,
-        role: Role::Other,
-        side: 0,
-    }
+    let points = vec![[0.0, low, 0.0], [0.0, high, 0.0]];
+    super::super::tests::part((0, None), (points, [0.0, (low + high) / 2.0, 0.0]))
 }
 
 /// A capsule 30 cm long, 10 cm wide.
@@ -49,7 +42,8 @@ fn weighed(others: &[(f64, f64)]) -> Vec<f64> {
     let sides: Vec<i8> = (BODY.iter().map(|b| b.1))
         .chain(others.iter().map(|_| 0))
         .collect();
-    masses(&parts, &vec![CAPSULE; parts.len()], (&roles, &sides), 75.0)
+    let s = RagdollSettings::default();
+    masses(&parts, &vec![CAPSULE; parts.len()], (&roles, &sides), &s)
 }
 
 #[test]

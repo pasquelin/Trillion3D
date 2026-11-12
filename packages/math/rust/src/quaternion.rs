@@ -8,12 +8,34 @@ use crate::scalar::acos::acos;
 use crate::scalar::js::{compensated_squares, hypot, js_min};
 use crate::scalar::real::Real;
 use crate::scalar::trig;
-use crate::vector::vecn::dot;
+use crate::vector::vec3::cross;
+use crate::vector::vecn::{add, dot, scale};
 
 /// The squared length `normalize` takes unscaled between these two, `2^-900` and `2^900`
 /// (`SQUARED_MIN`, `SQUARED_MAX` of `packages/math/src/quaternion/quaternion.ts`).
 pub const SQUARED_MIN: f64 = f64::from_bits(0x07B0_0000_0000_0000);
 pub const SQUARED_MAX: f64 = f64::from_bits(0x7830_0000_0000_0000);
+
+/// The Hamilton product `a · b`: `b` turned, then `a`. Each part sums its terms in this order, the
+/// one the HLOD unwrap's frames are pinned by bit for bit (`hlod/flatten/uv/unwrap/frame.rs`).
+#[inline]
+pub fn multiply(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
+    let ([ax, ay, az, aw], [bx, by, bz, bw]) = (a, b);
+    [
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by + ay * bw + az * bx - ax * bz,
+        aw * bz + az * bw + ax * by - ay * bx,
+        aw * bw - ax * bx - ay * by - az * bz,
+    ]
+}
+
+/// `v` turned by the unit quaternion `q`: `v + w t + u × t`, `u` its vector part, `t = 2 u × v`.
+#[inline]
+pub fn rotate(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
+    let u = [q[0], q[1], q[2]];
+    let t = scale(cross(u, v), 2.0);
+    add(add(v, scale(t, q[3])), cross(u, t))
+}
 
 /// Each part divided by `k`: not a product by `1 / k`, which rounds once more.
 #[inline]
