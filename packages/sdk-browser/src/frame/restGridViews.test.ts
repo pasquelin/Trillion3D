@@ -4,18 +4,23 @@
 // views that show it and no other; a write of what is held, or a change of what a parked view alone
 // would show, draws nothing. Then a page view's life at rest: added, resized, parked, its camera moved
 // while parked, drawn again, removed. Opaque members under a sun, a member behind the main view.
+// Then two views whose shadows ask more than the smallest pool: both rest, the resolution bias
+// stepping once, never to and fro.
 import test from 'node:test'
 import {
   MAIN_KEY,
   addSide,
+  imagesToRest,
   openGrid,
   removeSide,
   sideKey,
   type Grid,
   type GridSide,
 } from './restGrid.fixture.ts'
-import { assertGrid, type GridRow } from './restGridRows.fixture.ts'
+import { REST_TICKS, assertGrid, gridRow, observe, type GridRow } from './restGridRows.fixture.ts'
 import { changeRow, clockRow, noOpRow, openedRow } from './restGridCases.fixture.ts'
+import { judgeChange } from './restGridJudges.fixture.ts'
+import { judgePool, smallPoolDevice } from './restGridPool.fixture.ts'
 import { MEMBERS, SUN, backCamera, gridScene, memberOf } from './restGridScenes.fixture.ts'
 
 /** The world every layout opens on: the floor, the caster, a member behind the main view. */
@@ -89,7 +94,42 @@ async function lifeRows(rows: GridRow[], grid: Grid) {
   await changeRow(rows, grid, 'a page view on its own canvas added', own, SIDE)
 }
 
-test('the rest grid, R4: R1 to R3 hold with two views of two sizes, a parked view, a view on its own canvas and one looking elsewhere; a page view added, resized, parked and removed at rest', async (t) => {
+/** The smallest pool the settings allow (`shadowMaxPhysicalPages` 1: one row of the pool's pages). */
+const SMALL_POOL = { shadowMaxPhysicalPages: 1 }
+
+/** Two views whose shadows together ask more than the smallest pool, under one sun: the main view
+ *  opened alone fits it; a page view looking at the other half of the scene added, both rest, and
+ *  the resolution bias steps once, never to and fro (`judgePool`; the asks are the device double's
+ *  model, `restGridPool.fixture.ts`). */
+async function smallPoolRows(rows: GridRow[]) {
+  const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), MEMBERS.behind()])
+  const pool = smallPoolDevice(scene)
+  const grid = await openGrid(scene, { lights: [SUN], settings: SMALL_POOL, device: pool.device })
+  pool.watch(grid)
+  const name = 'the smallest pool'
+  try {
+    await openedRow(rows, grid, `${name}: one view opened, its shadows under the load`)
+    const id = `${name}: a page view on the other half added, the two views' shadows past the pool`
+    let from = 0
+    const added = () => {
+      from = pool.biases.length
+      return addSide(grid, { eye: backCamera() })
+    }
+    await gridRow(
+      rows,
+      id,
+      async () => {
+        const seen = await observe(grid, added, REST_TICKS)
+        return judgePool(judgeChange(id, seen, imagesToRest(grid), 'all'), pool.biases, from)
+      },
+      grid,
+    )
+  } finally {
+    await grid.engine.dispose()
+  }
+}
+
+test('the rest grid, R4: R1 to R3 hold with two views of two sizes, a parked view, a view on its own canvas and one looking elsewhere; a page view added, resized, parked and removed at rest; two views past the smallest pool rest, the resolution bias stepping once', async (t) => {
   t.mock.method(console, 'warn', () => {})
   t.mock.method(console, 'info', () => {})
   const rows: GridRow[] = []
@@ -101,5 +141,6 @@ test('the rest grid, R4: R1 to R3 hold with two views of two sizes, a parked vie
   } finally {
     await grid.engine.dispose()
   }
+  await smallPoolRows(rows)
   assertGrid('R4, views', rows)
 })
