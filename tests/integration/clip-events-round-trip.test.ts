@@ -2,9 +2,10 @@
 // `extras.events` (`scene.exportGltf`), compiled by this checkout's native compiler into the scene
 // tables (`compiler/tables/motion/events.rs`), read back by the loader into the clip the model
 // plays (`Clip.events`), and told by an action playing it — the clip's length kept past its last
-// key, so the events after it are told too; a clip of events alone kept as long, its length held
-// by no track, so a walk played beside it keeps its whole travel. Skips where the native compiler
-// is not built (`world-partition.fixture.ts`).
+// key, so the events after it are told too; one past the clip's end moved onto it by the compiler
+// and told there as the page's own clip tells it, the two clamps on one value; a clip of events
+// alone kept as long, its length held by no track, so a walk played beside it keeps its whole
+// travel. Skips where the native compiler is not built (`world-partition.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
@@ -39,6 +40,7 @@ test(
       { name: 'foot_right', time: 0.75 },
       { name: 'land', time: 1.1 },
       { name: 'end', time: 1.2 },
+      { name: 'late', time: 1.5 },
     ]
     const moves = [animation.vectorTrack('hip.position', [0, 1], [0, 0, 0, 0, 1, 0])]
     const walk = animation.clip('walk', 1.2, moves, { events })
@@ -63,17 +65,26 @@ test(
         geometryOf: () => new Geometry(),
         materialOf: () => Promise.resolve(standardSurface()),
       })
-      assert.deepEqual(clips[0].events, events, 'read back as written')
+      const atEnd = { name: 'late', time: 1.2 }
+      assert.deepEqual(
+        clips[0].events,
+        [...events.slice(0, -1), atEnd],
+        'read back as written, the one past the end at it',
+      )
       assert.equal(clips[0].duration, 1.2, 'its length, past its last key')
       installRich() // A listener asks the rich update, its family come.
-      const heard: string[] = []
-      const action = animation.createMixer(loaded).clipAction(clips[0])
-      action.onEvent = (name) => void heard.push(name)
-      action.onEventEnd = (name) => void heard.push(`/${name}`)
-      action.play()
-      for (let i = 0; i < 6; i++) action.mixer.update(0.25)
-      const lap = ['foot_left', 'swing', '/swing', 'foot_right', 'land', 'end']
-      assert.deepEqual(heard, [...lap, 'foot_left'], 'a lap told whole, then the next')
+      const heardOf = (clip: typeof walk) => {
+        const heard: string[] = []
+        const action = animation.createMixer(loaded).clipAction(clip)
+        action.onEvent = (name) => void heard.push(name)
+        action.onEventEnd = (name) => void heard.push(`/${name}`)
+        action.play()
+        for (let i = 0; i < 6; i++) action.mixer.update(0.25)
+        return heard
+      }
+      const lap = ['foot_left', 'swing', '/swing', 'foot_right', 'land', 'end', 'late']
+      assert.deepEqual(heardOf(clips[0]), [...lap, 'foot_left'], 'a lap told whole, then the next')
+      assert.deepEqual(heardOf(walk), [...lap, 'foot_left'], 'the page’s clip told alike')
       assert.deepEqual(
         [clips[1].duration, clips[1].tracks.length],
         [1.2, 0],
