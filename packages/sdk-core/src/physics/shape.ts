@@ -126,22 +126,30 @@ function recipeShape(geometry: Geometry): PhysicsShape | null {
  * The collision shape of a body: the declared one, else the primitive its geometry was built as
  * (box, sphere, capsule, cylinder — exact), else its triangles when static, else the convex hull of
  * its vertices, computed in the worker. Triangles have no volume, hence no mass: a dynamic body
- * declared as triangles is refused (`PHYSICS_FAILED`); its shape is a hull.
+ * declared as triangles is refused (`PHYSICS_FAILED`); its shape is a hull. A body of no geometry
+ * (a group's, `Group.physics`) stands on its declared shape alone: one its scale stretches is
+ * refused, named, never read from vertices it does not have.
  */
 export function resolveShape(
-  geometry: Geometry,
+  geometry: Geometry | undefined,
   scale: XYZLike,
   type: PhysicsType,
   declared?: PhysicsShape,
   /** The mesh's name, in a refusal. */
   name = '',
 ): ResolvedShape {
-  const wanted = declared ?? recipeShape(geometry)
+  const wanted = declared ?? (geometry ? recipeShape(geometry) : null)
   if (wanted?.type === 'compound') return compound(wanted.parts, scale, name)
   if (wanted?.type === 'heightField') return heightFieldShape(wanted, scale, type, name)
   const exact = wanted && wanted.type !== 'triangles' && wanted.type !== 'hull'
   const found = exact ? primitive(wanted, scale) : null
   if (found) return found
+  if (!geometry)
+    throw new EngineError(
+      'PHYSICS_FAILED',
+      `The body "${name}" has no geometry to take a shape from, and its ${wanted?.type ?? 'shape'} is not made at a scale of ${scale.x}, ${scale.y}, ${scale.z}: declare a box, or scale it alike on all axes.`,
+      { name },
+    )
   if (wanted?.type === 'triangles' && type === 'dynamic')
     throw new EngineError(
       'PHYSICS_FAILED',

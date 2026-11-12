@@ -191,8 +191,9 @@ function linkPhysics(s: PhysicsState) {
     entered: (node) => s.session?.entered(node),
     content: (node) => (hear(node), s.session?.content(node)),
     pose: (node) => (hear(node), s.session?.pose(node)),
-    // A model's cook read again or let go of, as the scene is reconciled: at a frame asked now,
-    // so a resting world lets its bodies go (and its rays through them) without another redraw.
+    // A model's cook or a group's body read again or let go of, as the scene is reconciled: at a
+    // frame asked now, so a resting world lets its bodies go (and its rays through them) without
+    // another redraw.
     collision: (node) => s.session && (s.session.collision(node), s.invalidate()),
   })
 }
