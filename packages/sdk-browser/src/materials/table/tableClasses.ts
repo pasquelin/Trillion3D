@@ -49,8 +49,10 @@ export const sessionClasses = (rt: WebgpuPagesRuntime): TableClasses => ({
     const classes = rt.vis.shadeClasses
     if (!classes) return true
     let landed = classesLanded(classes, waits.keys, rt.surfaceCache ? classes.cards() : undefined)
-    if (waits.displaced.length && readTessellationSetting(rt, 'tessellation'))
-      for (const key of waits.displaced) if (classes.displaced(key).start().pending) landed = false
+    const { displaced } = waits
+    if (displaced.length && readTessellationSetting(rt, 'tessellation'))
+      for (let at = 0; at < displaced.length; at++)
+        if (classes.displaced(displaced[at]).start().pending) landed = false
     return landed
   },
 })
