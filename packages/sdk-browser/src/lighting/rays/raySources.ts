@@ -29,8 +29,8 @@ export function raySourcesOf(rt: WebgpuPagesRuntime, records: RayRecords): RaySo
     tables = selection?.cutTables(),
     pageTable = vis.pageTable,
     geometry = gpu.cache?.buffer,
-    // A scene without float geometry, or without blended entries, binds the zero words in their
-    // place.
+    // A scene without float geometry, or without blended entries, and a batch before the
+    // placements' records are made, binds the zero words in their place: a record long at least.
     zero = vis.zeroRows,
     positions = vis.concatPos ?? zero,
     compaction = blendState.compaction,
