@@ -165,7 +165,7 @@ test('the why tab counts by view role, the counted names first, the others greye
   stop()
 })
 
-test("the why tab shows the main view's images held empty by answer, the answer holding it, and the programs asked late with the last one's label", async () => {
+test("the why tab shows the main view's images held empty by answer, the answer holding it, the programs asked late with the last one's label, and the images cut at their fills with their parts", async () => {
   const { world, frame } = instrumentedWorld()
   const { collector, stop } = collectorOver(world, frame)
   frame(false, {
@@ -173,6 +173,8 @@ test("the why tab shows the main view's images held empty by answer, the answer 
     heldOn: 'pipelines',
     programsAskedLate: 2,
     lastProgramAskedLate: 'a shape program',
+    imagesCut: 3,
+    imageCutParts: 10,
   })
   collector.report(true, 'why')
   await opening()
@@ -188,6 +190,7 @@ test("the why tab shows the main view's images held empty by answer, the answer 
     [2, '2 (a shape program)'],
     'the count shown with the label, never replaced by it',
   )
+  assert.deepEqual([row('why.imagesCut').value, row('why.imageCutParts').value], [3, 10])
   stop()
 })
 
