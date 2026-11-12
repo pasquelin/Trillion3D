@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { Texture } from '../world/texture/texture.ts'
 import { defineModule } from './descriptor.ts'
 import { createModuleManager } from './manager.ts'
+import { counted } from '../../../../tests/kit/assert/counted.ts'
 
 const PICTURED = defineModule({
   name: 'pictured',
@@ -37,18 +38,6 @@ test('a texture of a part is a change by itself, never by what it holds', () => 
   manager.apply(undefined)
   assert.equal(updates.length, 2, 'another picture: a change')
 })
-
-/** `numbers` behind a view that counts each element read (`reads`). */
-function counted<T extends object>(numbers: T) {
-  const reads = { count: 0 }
-  const view = new Proxy(numbers, {
-    get(target, key, receiver) {
-      if (typeof key === 'string' && /^\d+$/.test(key)) reads.count++
-      return Reflect.get(target, key, receiver)
-    },
-  })
-  return { view, reads }
-}
 
 // A field the module declares as data — a sky light's cube given as numbers — is a change by itself
 // too, a typed array or a plain one (a saved world's): a write of the module beside a 256-side cube
