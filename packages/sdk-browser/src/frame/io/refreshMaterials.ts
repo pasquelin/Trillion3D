@@ -1,35 +1,64 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import {
-  blendMoves,
   isAssignment,
   type AlphaChange,
   type SurfaceAssignment,
 } from '../../placement/engineSceneUpdates.ts'
-import { recordsOfMeshes, wearDeclaration, type PageSurface } from '../../geometry/pages/surface.ts'
+import {
+  recordsOfMeshes,
+  sourceSurface,
+  wearDeclaration,
+  type PageSurface,
+} from '../../geometry/pages/surface.ts'
 import { shadowsFollowSurfaces } from '../../lighting/shadows/casters/followChanges.ts'
-import type { PageRec } from '../../geometry/selection/types.ts'
 import type { PageMaterials } from '../../geometry/pages/pageMesh.ts'
+import type { DrawSource } from '../../geometry/selection/drawSource.ts'
+import { pagesBlend } from '../../geometry/selection/collectBlend.ts'
+import { blendRefusal } from '../../blend/growth.ts'
+import { NO_ROWS } from '../../placement/append/webgpuAppend.ts'
+import {
+  classMoveWearers,
+  movesPasses,
+  moveWebgpuClasses,
+} from '../../placement/append/classMove.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+
+/** What `source`'s pass reads of the surface it wears once `alpha` is written: the one an
+ *  assignment gives it, or its own in the mode `alpha` moves it to. */
+function surfaceAfter(alpha: AlphaChange, source: DrawSource) {
+  if (isAssignment(alpha)) return alpha.meshes.get(source) as PageSurface
+  const { transmission, water } = sourceSurface(source)
+  return { transparent: alpha.to === 'blend', transmission, water }
+}
 
 /**
  * Opaque and masked clusters are drawn by the same visibility passes, told apart by the flag and
- * cutoff the cluster records' writer rereads off the surface (`../../geometry/clusters/infoWrite.ts`), a resolve class a
- * material changed into compiled before the image that draws it (`../loop/framePipelines.ts`):
- * a material moves between them in place. Blended clusters are laid out at open — after the opaque
- * ones in the cluster catalogue, in the transparent table and its forward copies — and no cluster
- * enters or leaves them inside the session, nor takes another surface.
+ * cutoff the cluster records' writer rereads off the surface (`../../geometry/clusters/infoWrite.ts`),
+ * a resolve class a material changed into compiled before the image that draws it
+ * (`../loop/framePipelines.ts`): a material moves between them in place. A drawable moved into or
+ * out of the blended pass — or, drawn blended, given another surface, which its copies wear —
+ * joins the session again in its new class (`../../placement/append/classMove.ts`), the old class
+ * drawn until the new one has joined. Refused by name, before any write: a drawable no rows place,
+ * which no join takes (`NO_ROWS`), and one moved into the blended pass of a session whose blend
+ * pass was refused (`blendRefusal`). A drawable whose primitive the session does not draw yet joins
+ * in what it wears when it comes.
  */
-export const webgpuMaterialClassRefusal = (alpha: AlphaChange, pages: readonly PageRec[]) =>
-  (isAssignment(alpha) ? assignsBlended(alpha, pages) : blendMoves(alpha))
-    ? 'its blended clusters are laid out in their forward pass when the session opens'
-    : undefined
-
-/** An assignment into or out of blended, or onto a drawable whose clusters are drawn blended
- *  whatever their surface (`clustered-blend`). */
-const assignsBlended = (assignment: SurfaceAssignment, pages: readonly PageRec[]) =>
-  assignment.from === 'blend' ||
-  assignment.to === 'blend' ||
-  recordsOfMeshes(pages, assignment.meshes).some((rec) => rec.transparent)
+export function webgpuMaterialClassRefusal(rt: WebgpuPagesRuntime, alpha: AlphaChange) {
+  if (!movesPasses(alpha)) return undefined
+  const { collector } = rt.setup
+  for (const source of classMoveWearers(alpha, rt.context.draws)) {
+    const primitive = collector.primitiveOf({ meshes: source.mesh, primitives: source.primitives })
+    if (!primitive) continue
+    const now = pagesBlend(primitive, sourceSurface(source)),
+      then = pagesBlend(primitive, surfaceAfter(alpha, source))
+    // Out of the blended pass before and after, or in it, its surface written in place.
+    if ((!now && !then) || (now && then && !isAssignment(alpha))) continue
+    if (!source.rows) return NO_ROWS
+    const blend = then && blendRefusal(rt)
+    if (blend) return blend
+  }
+  return undefined
+}
 
 /**
  * Surface records rewritten in place. When their values moved, the next frame writes their records
@@ -43,6 +72,8 @@ const assignsBlended = (assignment: SurfaceAssignment, pages: readonly PageRec[]
  * whose size changed takes a new slot there (`pictureSizes.ts`). Surfaces whose alpha moved (`alpha`) — between opaque and masked, or to another
  * cutoff — cut their shadow otherwise. Their clusters' records, or those of the meshes given
  * another surface (an assignment), are written again at the next frame: a record names its surface.
+ * The drawables moved into or out of the blended pass join again in their new class
+ * (`moveWebgpuClasses`).
  */
 export function refreshWebgpuMaterials(rt: WebgpuPagesRuntime, values = true, alpha?: AlphaChange) {
   if (alpha) {
@@ -51,6 +82,7 @@ export function refreshWebgpuMaterials(rt: WebgpuPagesRuntime, values = true, al
     // Every resident cluster's record is written again: it names its surface.
     rt.layout.clusters.infoEpoch++
     rt.vis.shadeCensus?.moved()
+    moveWebgpuClasses(rt, alpha)
   }
   // The scene revision moved: the next image follows the rewritten surfaces' records.
   if (values) rt.run.gate.movedInPlace(CAUSE.materialChanged)

@@ -12,14 +12,20 @@ import type { ViewHidden } from '../frame/render/viewHidden.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 
 /** A see-through draw — a blend item — as visibility reads it: hidden with its source node, or
- *  parked with its row. Whether its row's HLOD 0 cell draws its placements is read on the GPU, from
- *  the very state word the descent gates an opaque placement by (`../blend/verdict/verdictWgsl.ts`):
- *  every primitive of a source shows and hides with its cell, a blended one too. */
-export type SeeThrough = { hidden?: boolean; readonly placement?: PlacementOf }
+ *  parked with its row, or for good once a class move replaced its generation (`retired`). Whether
+ *  its row's HLOD 0 cell draws its placements is read on the GPU, from the very state word the
+ *  descent gates an opaque placement by (`../blend/verdict/verdictWgsl.ts`): every primitive of a
+ *  source shows and hides with its cell, a blended one too. */
+export type SeeThrough = {
+  hidden?: boolean
+  retired?: boolean
+  readonly placement?: PlacementOf
+}
 
 /** True when `entry` is not drawn as the host sees it: its source node is hidden or its row
- *  parked. */
-export const notDrawn = (entry: SeeThrough) => !!entry.hidden || rowParked(entry.placement)
+ *  parked — or its generation retired (`./append/classMoveSettle.ts`). */
+export const notDrawn = (entry: SeeThrough) =>
+  !!entry.retired || !!entry.hidden || rowParked(entry.placement)
 
 /** The scene node a root draws, the one resolver of it: its first page's mesh, or, for a root an
  *  instance row places — a world's batch, a loaded model's mesh —, the mesh that row belongs to
@@ -37,10 +43,10 @@ export const rootSource = <T extends { drawSource?: { node?: Object3D } }>(
 export const castsWhileHidden = (root: { mark?: number }) =>
   ((root.mark ?? 0) & (HIDDEN_SHADOW_ROOT | SHADOWLESS_ROOT)) === HIDDEN_SHADOW_ROOT
 
-/** Root `root` (rank `rank`) parked as the one rule says — its source hidden and not casting while
- *  hidden, or its row parked —, `flip` hearing it when that flipped or when its shadow bit did
- *  (`cast`). The views hear it too (`views`): whether it is hidden and casts, and whether it stands for
- *  a first-person object. Whether it flipped. */
+/** Root `root` (rank `rank`) parked as the one rule says — its generation retired by a class move,
+ *  its source hidden and not casting while hidden, or its row parked —, `flip` hearing it when that
+ *  flipped or when its shadow bit did (`cast`). The views hear it too (`views`): whether it is
+ *  hidden and casts, and whether it stands for a first-person object. Whether it flipped. */
 export function settleRoot<T>(
   root: ClusterRoot<T>,
   rank: number,
@@ -49,7 +55,10 @@ export function settleRoot<T>(
   views?: ViewHidden,
 ) {
   views?.note(rank, root)
-  const parked = (!!root.hidden && !castsWhileHidden(root)) || rowParked(root.placement),
+  const parked =
+      !!root.retired ||
+      (!!root.hidden && !castsWhileHidden(root)) ||
+      rowParked(root.placement),
     flipped = parked !== !!root.parked
   if (!flipped && !cast) return false
   root.parked = parked
