@@ -45,10 +45,10 @@ import { stepLayouts } from '../../../packages/sdk-browser/src/particles/gpu/par
 import { stepRun } from '../../../packages/sdk-browser/src/particles/gpu/stepRun.fixture.ts'
 import {
   ARENA_HEAD_BYTES,
-  ARENA_MEMBERS,
   NO_TALLY,
 } from '../../../packages/sdk-browser/src/particles/gpu/stateWgsl.ts'
 import {
+  ARGS_BYTES,
   PARTICLE_BYTES,
   partialsAt,
   SET_ARGS_FIRST,
@@ -130,7 +130,7 @@ async function step({ programs, capacity, images }: Steps) {
         STORAGE | INDIRECT | COPY_DST | COPY_SRC,
       ),
       partials = buffer(partialsAt(slotsOf(capacity)) * 8, STORAGE),
-      args = buffer(2 * ARENA_MEMBERS * 16, STORAGE | INDIRECT | COPY_DST),
+      args = buffer(ARGS_BYTES, STORAGE | INDIRECT | COPY_DST),
       tables = buffer(16, STORAGE),
       counts = buffer(16, STORAGE)
     device.queue.writeBuffer(state, 0, new Uint32Array([DISC_VERTICES]))
