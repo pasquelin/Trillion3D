@@ -2,12 +2,13 @@
 // layers lit from the volume that a session gains compile them before they join
 // (`prepareTranslucencyVolume`), so that the volume the image they join in makes asks none still
 // compiling, and no frame is held on it. Before, each volume made its own stages and asked them
-// where it was made: the image the first lit glass joined in held the next one.
+// where it was made: the image the first lit glass joined in held the next one. The injection lit
+// from the sampled lighting's samples, which the plain one stands in for, holds no frame either.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { askVolumeStages, prepareTranslucencyVolume } from './volumePrograms.ts'
-import { pipelinesCompiling } from '../deferred/compileLedger.ts'
+import { pipelinesCompiling, pipelinesSettled } from '../deferred/compileLedger.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -48,6 +49,15 @@ test('a layer that is not lit from the volume, or a session with the volume off,
   assert.equal(prepareTranslucencyVolume(rt, layers(G.basicSurface())), undefined, 'unlit')
   const off = session({ translucencyVolume: false })
   assert.equal(prepareTranslucencyVolume(off.rt, layers(G.standardSurface())), undefined, 'off')
+})
+
+test('the injection lit from the sampled lighting’s samples is started at its first call, no frame held: the plain one serves until it lands', async () => {
+  const { device } = session()
+  const stages = askVolumeStages(device, refused)
+  await pipelinesSettled(device)
+  const sampled = stages.sampledInject()
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
+  assert.ok(sampled.inject.pipeline.pending, 'its compile is started')
 })
 
 test('the marked cells’ stages are compiled too where the settings mark them', async () => {
