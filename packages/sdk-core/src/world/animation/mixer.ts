@@ -41,6 +41,7 @@ import {
 } from './mixerLog.ts'
 import { Vector3 } from '../math/vector3.ts'
 import { Quaternion } from '../math/quaternion.ts'
+import { objectEdits } from '../../scene/core/nodeEdits.ts'
 
 /** Every mixer with an action playing: what a world's loop advances each frame. */
 const playing = new Set<Mixer>()
@@ -89,13 +90,15 @@ export const laysOver = (action: Action) => action.layer || action.bones || acti
 const asksRich = (action: Action) =>
   laysOver(action) || walksClip(action) || action.onFinished || action._blendOut >= 0
 
-/** `path` = `node.property[.property…]`; an empty node is the mixer's root. */
+/** `path` = `node.property[.property…]`; an empty node is the mixer's root. `undefined` where no
+ *  node under `root` bears that name, `null` where the node holds no such property. */
 function resolve(root: Object3D, path: string) {
   const [node, ...fields] = path.split('.')
   const target = node ? root.getObjectByName(node) : root
+  if (!target) return undefined
   let owner = target as unknown as Record<string, unknown>
   for (const field of fields.slice(0, -1)) owner = owner?.[field] as Record<string, unknown>
-  return owner && target ? { owner, field: fields[fields.length - 1], target } : null
+  return owner ? { owner, field: fields[fields.length - 1], target } : null
 }
 
 /** One clip playing on a mixer's root. */
@@ -141,6 +144,11 @@ export class Action {
   /** Each binding's track, the node it writes into and the track's place in the clip, to tell one
    *  that was destroyed or taken off the root: an array walked by its index, which makes nothing. */
   private readonly targets: { track: Track; node: Object3D; at: number }[] = []
+  /** Each track whose node no name under the root bore, and the count of the scene's names and
+   *  parents (`objectEdits`) it was looked up at: looked up again once a node was added, removed
+   *  or renamed, never at each update — a clip naming a bone its model lacks walks no skeleton a
+   *  frame. Made on the first such track. */
+  #missed: Map<Track, number> | undefined
   constructor(mixer: Mixer, clip: Clip) {
     this.mixer = mixer
     this.clip = clip
@@ -287,12 +295,18 @@ export class Action {
     for (const target of this.targets) if (target.track === tr) return target.node
     return undefined
   }
-  /** What `tr`, the clip's track `at`, writes, resolved until its node goes; null while its target is not under the root. */
+  /** What `tr`, the clip's track `at`, writes, resolved until its node goes; null while its target
+   *  is not under the root — looked up by name again only once the scene's names or parents
+   *  changed (`#missed`). */
   bindingOf(tr: Track, at?: number) {
     let bound = this.bindings.get(tr)
     if (bound) return bound
+    const edits = objectEdits()
+    if (this.#missed?.get(tr) === edits) return null
     const found = resolve(this.mixer.root, tr.name)
+    if (found === undefined) (this.#missed ??= new Map()).set(tr, edits)
     if (!found) return null
+    this.#missed?.delete(tr)
     const { target, ...place } = found
     const value = new Float64Array(trackWidth(tr))
     this.bindings.set(tr, (bound = { ...place, key: 0, value }))
