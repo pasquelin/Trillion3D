@@ -240,7 +240,7 @@ function repace(p: FramePace, period: number) {
     measure(costs, 0, reading)
   const noise = SURE * errorOf(costs),
     coming = comingOf(p, period),
-    delay = turned(p, coming, noise, period, held, most, late)
+    delay = turned(p, noise, period, held, most, late)
   within(p, delay, coming, noise, period, held, most, late)
 }
 
@@ -255,21 +255,21 @@ function comingOf(p: FramePace, period: number) {
  * stay within its band — on the reading alone, never on the rise it carries (`comingOf`), which
  * comes and goes with a few costs. The band's two edges are a margin apart — the delay in force kept
  * while it holds a schedule with none, an earlier one taken only where it holds one with it — and
- * moved apart again by the reading's noise, `noise` ms (`errorOf`), so that a reading that crosses
- * one of them and back within its noise turns nothing: one turn a crossing. (Out of its reach, the
- * schedule leaves it at once: `within`.)
+ * moved apart again by the reading's noise, `noise` ms (`errorOf`): the upper one by all of it, the
+ * earlier's by its mean's share, so that a reading that crosses one of them and back within its
+ * noise turns nothing: one turn a crossing. (Out of its reach, the schedule leaves it at once:
+ * `within`.)
  *
  * - Past its upper edge: the reading lowered by its noise shows `LATER_GAIN` more images at a later
  *   delay than its least here with no margin (`better`); to that delay.
- * - Under the earlier's edge, with no frame of the window late: the reading raised by its noise
- *   shows as many images at an earlier delay as its least here, or as the schedule in force, a
- *   heavier one a cost that fell leaves; to that delay — where it holds `coming`, the costs to come,
- *   raised by their noise, with the margin at that spacing too: a rise kept, never turned there and
- *   back.
+ * - Under the earlier's edge, with no frame of the window late and no rise read — a delay turned
+ *   down on a rise would turn back as it goes on: the reading raised by its noise as the schedule
+ *   at a delay is sized on it (`raise`: its high as filed), so that the earlier's edge is where that
+ *   schedule leaves its fraction, shows as many images at an earlier delay as its least here, or as
+ *   the schedule in force, a heavier one a cost that fell leaves; to that delay.
  */
 function turned(
   p: FramePace,
-  coming: Reading,
   noise: number,
   period: number,
   held: boolean,
@@ -282,16 +282,11 @@ function turned(
   choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit)
   stay(delay, moved, period, 0, slotted, held, same)
   if (fit.spacing <= most && delayOf(fit) > delay && better(fit, same)) return delayOf(fit)
-  if (late > 0) return delay
-  shift(reading, noise, moved)
+  if (late > 0 || p.trend.slope > 0) return delay
+  raise(reading, noise, false, moved)
   choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit)
   stay(delay, moved, period, FRAME_MARGIN_MS, slotted, held, same)
-  if (!(delayOf(fit) < delay && (better(fit, same) || better(fit, p)))) return delay
-  const to = delayOf(fit)
-  shift(coming, noise, moved)
-  return stay(to, moved, period, FRAME_MARGIN_MS, slotted, held, same).spacing <= fit.spacing + 1e-9
-    ? to
-    : delay
+  return delayOf(fit) < delay && (better(fit, same) || better(fit, p)) ? delayOf(fit) : delay
 }
 
 /** Whether `spacing` is a fraction of refreshes: neither whole nor none (Infinity). */
