@@ -16,10 +16,13 @@ import { createVsmEngineStats } from './vsmStats.ts'
 import type { EngineVsm } from './engineVsm.ts'
 import { finishVsmFrame } from './vsmFrameEnd.ts'
 
+/** The views the feedback copies of the frame ends were tagged with, in turn. */
+const tagged: string[] = []
+
 /** A set that kept a frame of its sun's maps and projected its mask from it, then planned another
- *  frame and recorded its end into `encoder` — `throws`: the end's own encode threw midway (its
- *  stats' accumulation) —; what the next frame finds of the cache. */
-function endedFrame(encoder: GPUCommandEncoder, throws = false) {
+ *  frame of the view named `active` and recorded its end into `encoder` — `throws`: the end's own
+ *  encode threw midway (its stats' accumulation) —; what the next frame finds of the cache. */
+function endedFrame(encoder: GPUCommandEncoder, throws = false, active = '') {
   const cache = new VsmCacheManager()
   const sun = cache.lightEntryFor('sun', 1)
   sun.markRendered(1)
@@ -37,7 +40,10 @@ function endedFrame(encoder: GPUCommandEncoder, throws = false) {
     renderedPlan: plan,
     state: { cache, maps: { shadows } },
     res: { layout: { cacheEnabled: true }, prevFrameKept: true, swapFrames: () => void swaps++ },
-    feedback: { encode() {} },
+    feedback: {
+      encode: (_encoder: unknown, _feedback: unknown, _stats: unknown, view: string) =>
+        void tagged.push(view),
+    },
     accumulate: {
       encode() {
         if (throws) throw new Error('ACCUMULATE_ENCODE')
@@ -49,7 +55,7 @@ function endedFrame(encoder: GPUCommandEncoder, throws = false) {
     overflow: { drain() {} },
     projectionHold: hold,
   } as unknown as EngineVsm
-  const views = { main: { id: '' }, active: { id: '' }, persistent: [] }
+  const views = { main: { id: '' }, active: { id: active }, persistent: [] }
   const rt = { lights: { vsm }, run: { frame: 2 }, views, diag: { engineDiagnostic() {} } }
   const end = () => finishVsmFrame(rt as never, encoder)
   if (throws) assert.throws(end, /ACCUMULATE_ENCODE/)
@@ -74,6 +80,14 @@ test('a frame end the queue takes is kept: its frame is the previous one, its pa
     held: true,
     swaps: 1,
   })
+})
+
+test("a frame end tags its pool feedback with the view whose plan it measures: a page view's frame, its own name", () => {
+  tagged.length = 0
+  const encoder = {} as GPUCommandEncoder
+  endedFrame(encoder, false, 'view3')
+  commitSubmitted(encoder)
+  assert.deepEqual(tagged, ['view3'])
 })
 
 /** A cache whose main view kept a frame of its sun's and a lamp's maps, then a mirrored view
