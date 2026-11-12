@@ -3,10 +3,11 @@
  * `release`, `weapon`): kept on the ragdoll — each hand its own aim, grip and weapon —, each change
  * marked, and written to the module (`ragdollLayout.ts` RAGDOLL_TARGET, RAGDOLL_WEAPON) by the next
  * frame of its made ragdoll, after its drive, two hands asked one same thing in one write; made —
- * again too —, all it holds is written anew but a grip the simulation opened. An object a weapon or a grab names is told by its
- * body's engine id: until that body is simulated, what names it waits, and it is written again
- * when its body is made again. A grab's point on an object is kept and written in the object's
- * frame, its body's (`RAGDOLL_HAND.local`): the module carries it with the body's newest pose, and
+ * again too —, all it holds is written anew but a grip the simulation opened and has not closed
+ * again. An object a weapon or a grab names is told by its body's engine id: until that body is
+ * simulated, what names it waits, and it is written again when its body is made again. A grab's
+ * point on an object is kept and written in the object's frame, its body's (`RAGDOLL_HAND.local`):
+ * the module carries it with the body's newest pose, and
  * a point less than `KEPT` from it there is the one kept, as a page naming each frame where the
  * object carries it rounds it. A call asking what is held already changes nothing — but for a grip
  * the simulation told opened (its hand's bit of RAGDOLL_STATUS fell: let go, pulled past its
@@ -291,7 +292,8 @@ export class ReachControl {
     this.#mark(WEAPON[s])
   }
   /** Its ragdoll is made — again too —: all it holds is written anew by the next frame, but for a
-   *  grip the simulation opened (`opened`), which only a grab asking it again writes. */
+   *  grip the simulation opened and has not closed again (`opened`), which only a grab asking it
+   *  again writes. */
   remade() {
     const looks = this.#looking ? LOOK : 0,
       aims = this.#aims ? AIM : 0,
@@ -302,9 +304,13 @@ export class ReachControl {
     this.#grabsNamed = this.#grabs & ~this.#opened
   }
   /** The simulation told the grips whose bits of `RAGDOLL_STATUS` are in `fell` opened — let go,
-   *  pulled past their strength —: a grab asking one again is written anew. */
-  opened(fell: number) {
-    for (let s = 0; s < 2; s++) if (fell & GRIPS[s]) this.#opened |= HANDS[s]
+   *  pulled past their strength —: a grab asking one again is written anew; and those in `rose`
+   *  closed again — a hand whose grip parted, or a teleport opened, reaches on and grips by
+   *  itself (`ragdollGrab.cpp` holdGrip, `ragdoll.cpp` pose) —: opened no more. */
+  opened(fell: number, rose: number) {
+    for (let s = 0; s < 2; s++)
+      if (fell & GRIPS[s]) this.#opened |= HANDS[s]
+      else if (rose & GRIPS[s]) this.#opened &= ~HANDS[s]
   }
   /** Writes what changed for the made ragdoll `id`, which last wrote `sent`, an object named by its
    *  body's engine id (`idOf`). */
