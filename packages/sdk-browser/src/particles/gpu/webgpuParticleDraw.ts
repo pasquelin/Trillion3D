@@ -140,7 +140,7 @@ function askLookRouted(made: Made) {
 }
 const askLookHoldout = (made: Made) => made.holdout().ask()
 
-/** What the draw draws with: its device, group layout, the word bound where a pool has no table,
+/** What the draw draws with: its device, group layout, the word bound where a pool has no list,
  *  each pool's state and its look's pipelines, the words written for each pool and the order the
  *  pools are drawn in, kept from image to image. */
 type DrawScope = {
@@ -175,13 +175,7 @@ function drawPools(scope: DrawScope, pools: readonly ParticlePool[], view: Parti
     const listed = kept?.look.sorted ? kept.sortList : kept?.arena.state
     if (!kept || !pipeline || !listed || (pool.spawn.flipbook && !kept.picture)) continue
     writeDrawWords(words, pool, view.viewProj, view.clipPlane, kept.ring.born)
-    writePlaceDraw(
-      words,
-      kept.member,
-      kept.slots.start,
-      kept.curveRows?.start ?? 0,
-      kept.cornerRows?.start ?? 0,
-    )
+    writePlaceDraw(words, kept)
     // A pool drawn twice in one image — the layers' alpha holdout after them — reads each draw's
     // own words: the queue writes both before the image runs.
     const slot = DRAW_SLOTS[view.holdout ? 1 : 0]
@@ -200,14 +194,14 @@ function drawPools(scope: DrawScope, pools: readonly ParticlePool[], view: Parti
   return draws
 }
 
-/** The WebGPU particle draw: one pass over the translucency target, one indirect instanced draw per live
- *  pool — its instances the window of live slots its step wrote, its member's of its arena's
- *  (`arena.ts`) —, the opaque depth read for the soft edge. Its pipelines compile in the background, once a look (`DrawModules`), the first pool
- *  of a look starting them; a pool is drawn once its look's pipeline of its blend has arrived;
- *  those routed through the display layers are asked by the frame entry that draws such an image
- *  (`askRouted`), the frame held until they land. `fail` hears a pipeline not made; the pools of
- *  that look are then `refused`. `empty`, the step's one word bound where a pool has nothing to
- *  bind, given back with it. */
+/** The WebGPU particle draw: one pass over the translucency target, one indirect instanced draw
+ *  per live pool — its instances the window of live slots its step wrote, its member's of its
+ *  arena's (`arena.ts`) —, the opaque depth read for the soft edge. Its pipelines compile in the
+ *  background, once a look (`DrawModules`), the first pool of a look starting them; a pool is drawn
+ *  once its look's pipeline of its blend has arrived; those routed through the display layers are
+ *  asked by the frame entry that draws such an image (`askRouted`), the frame held until they land.
+ *  `fail` hears a pipeline not made; the pools of that look are then `refused`. `empty`, the step's
+ *  one word bound where a pool has nothing to bind, given back with it. */
 export function createWebgpuParticleDraw(
   device: GPUDevice,
   stateOf: (pool: ParticlePool) => DrawState | undefined,

@@ -7,7 +7,7 @@ import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 import type { ParticleMeshDraw } from '../../../../sdk-core/src/fluids/particleModules.ts'
 import { DISC_VERTICES } from './particlesWgsl.ts'
 import type { PoolState } from './poolModules.ts'
-import { headAt, roomForRows } from './arena.ts'
+import { headAt, roomForRows, rowAt } from './arena.ts'
 
 /** `mesh`'s corners, three a triangle, `x, y, z, 1` each, its indices read where it has them. */
 function meshCorners(mesh: ParticleMeshDraw) {
@@ -39,7 +39,7 @@ export function refreshCorners(device: GPUDevice, kept: PoolState, pool: Particl
       const corners = meshCorners(mesh)
       kept.cornerRows = arena.rows.take(corners.length / 4)
       roomForRows(arena, kept.cornerRows.start + kept.cornerRows.size)
-      device.queue.writeBuffer(arena.tables, kept.cornerRows.start * 16, corners)
+      device.queue.writeBuffer(arena.tables, rowAt(kept.cornerRows.start), corners)
     }
   }
   const vertices = mesh ? (mesh.indices?.length ?? mesh.positions.length / 3) : DISC_VERTICES

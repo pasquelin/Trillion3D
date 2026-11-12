@@ -129,21 +129,24 @@ function uintsOf(out: Float32Array) {
   return uints
 }
 
-/** Writes into `out` where a pool lies in its arena (`gpu/arena.ts`): its `member`, the first of its
- *  slots (`base`), and the first rows of its `curves` and of its mesh's `corners` among the arena's
+/** Where a pool lies in its arena (`gpu/arena.ts`), as its draw's state holds it: its member, its
+ *  slots, and the rows of its curves and of its mesh's corners among the arena's tables, if any. */
+type Place = {
+  member: number
+  slots: { start: number }
+  curveRows?: { start: number }
+  cornerRows?: { start: number }
+}
+
+/** Writes into `out` where a pool lies in its arena, `place`: its member, the first of its slots
+ *  (`base`), and the first rows of its `curves` and of its mesh's `corners` among the arena's
  *  tables, 0 for none — nothing reads them. */
-export function writePlaceDraw(
-  out: Float32Array,
-  member: number,
-  base: number,
-  curves: number,
-  corners: number,
-) {
+export function writePlaceDraw(out: Float32Array, place: Place) {
   const words = uintsOf(out)
-  words[DRAW.at.member] = member
-  words[DRAW.at.base] = base
-  words[DRAW.at.curves] = curves
-  words[DRAW.at.corners] = corners
+  words[DRAW.at.member] = place.member
+  words[DRAW.at.base] = place.slots.start
+  words[DRAW.at.curves] = place.curveRows?.start ?? 0
+  words[DRAW.at.corners] = place.cornerRows?.start ?? 0
 }
 
 /** Writes the words a slot's particle draws its picture's frame and its mesh's tumble by: the ring's
