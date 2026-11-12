@@ -17,6 +17,28 @@
   perspective, a reach in orthographic), as Unreal reads its hit proxies around the pointer: a lamp
   body's outline taken a few pixels off; `normal` facing the ray; a point is hit on its dot, as wide
   as its material's `size`.
+- `{ guides: true }`, or a list of guide handles, meets `world.guides` too, on the CPU at once, as
+  the view draws them — at a canvas point alone, a `Ray` passing them by: the guide under the point
+  (a face the ray meets, a line or a dot within half its width), else the one nearest it within
+  `linePixels` CSS pixels of its drawn edge, as Unreal reads its hit proxies around the pointer. One
+  of the foreground answers before anything of the scene, and no ray is traced; one of the scene's
+  layer answers where it stands nearer along the ray than what the scene draws there. A hidden
+  guide, one drawn for another camera's views (`camera`) or another world's, is never met; nor
+  is one past `reach`. The hit is then a `GuideIntersection`: `guide` (the handle), `object` (the
+  node of the object `guides.add` drew whose mesh was met, `null` for `lines` and `points`),
+  `index` (the segment, dot or triangle met), `point` and `distance`. Paid when asked, never per
+  frame; a guide whose box stands farther than the tolerance is passed by unread.
+- `{ view }`, a view the world added (`world.addView`), reads the canvas point in its rectangle
+  through its camera and measures every pixel there (`linePixels`, `guides`): each of four views
+  on one canvas picks in its own. The world's main view unset.
+
+```js
+// Bones drawn as guides, picked at a click in whichever view of the quad it falls in.
+const at = { x: e.offsetX, y: e.offsetY }
+const hit = await world.raycast(at, { view, guides: bones, linePixels: 8 })
+if (hit && 'guide' in hit) select(boneOfGuide.get(hit.guide))
+```
+
 - Sprites, hidden objects and `helper` marks are passed by (`{ helpers: true }` meets marks).
   `{ objects }` limits the subtrees, `{ skip }` passes subtrees by, `{ reach }` bounds the distance
   (0 or more, `INVALID_RAYCAST_REACH` else).
@@ -79,11 +101,13 @@ step.
   whole while the view looks down its axis (`halfRings`); an octahedron at the centre that moves
   on the plane facing the view (`centerMove`). Drawn as guides of the foreground (`world.guides`),
   never in the scene: whole over the image, an arrow inside a wall included, as Unreal's widget.
-- The handle under the pointer is picked on the handles alone, at once, and lit (`active`), a
-  plane square with the two axes it moves along; met by none, the handle nearest the pointer
-  within `pickTolerance` CSS pixels (5, Unreal's hit proxy size; 0 under the pointer alone). A press
-  on one takes it before the camera controller hears it, whatever of the world stands in front, as
-  Unreal's widget wins before the world. A touch picks at its press.
+- The handle under the pointer is picked at once and lit (`active`), a plane square with the two
+  axes it moves along, by the guides' own pick — the one `world.raycast` meets `guides` with — on
+  the control's guides alone: met by none, the handle nearest the pointer within `pickTolerance`
+  CSS pixels (5, Unreal's hit proxy size; 0 under the pointer alone); a handle not drawn (no room
+  under the guides' ceiling) is not taken. A press on one takes it before the camera controller
+  hears it, whatever of the world stands in front, as Unreal's widget wins before the world. A
+  touch picks at its press.
 - The handles are sized and drawn for the host's camera alone, in the views that look through it,
   and the pointer is read in the host's `viewport` rectangle (a `WorldView`'s, `world.viewport`):
   four views on one canvas each carry a control of their own, as each Unreal viewport draws its own
