@@ -1,6 +1,6 @@
 import { wantsSubsurface } from '../../materials/surface/subsurface.ts'
 import { forgetCapturedImage } from '../backend/state/capture.ts'
-import { keepShownDisplay } from '../io/displayRead.ts'
+import { dropShownDisplay, keepShownDisplay } from '../io/displayRead.ts'
 import { wantsPhysicalLobes } from './lobesTarget.ts'
 import {
   DEPTH_FORMAT,
@@ -41,6 +41,7 @@ import {
   translucencyExtentOf,
 } from './targetAllocation.ts'
 import { BUDGET_EXCEEDED, GpuBudgetExceeded } from '../../gpu/core/ledgerBooks.ts'
+import { ledgerRoom } from '../../gpu/core/deviceLedger.ts'
 
 /** True when the drawn view's frame targets in place are those of `size`, both sizes alike. */
 export function targetsFit(rt: WebgpuPagesRuntime, size: FrameSize) {
@@ -121,7 +122,10 @@ export function makeFeedbackTarget(
 /**
  * Makes the frame targets of `size`, of `targetBytes` before the history: what `targetGrant.ts`
  * runs under the device's out-of-memory check, the targets in place released first, the view's
- * Hi-Z pyramid brought to the render size. Returns what releases them again, and what they cost
+ * Hi-Z pyramid brought to the render size. The display kept for the image the canvas shows
+ * (`keepShownDisplay`) is the device's while it lives: kept only where the budget's room holds
+ * these targets beside it, else let go — a capture then draws first —, never the targets refused
+ * nor the scale stepped down for it. Returns what releases them again, and what they cost
  * (`frame-allocation`).
  */
 export function makeTargets(
@@ -136,6 +140,7 @@ export function makeTargets(
     rt,
     !!gpu.hdrTexture && gpu.displaySize[0] === size.width && gpu.displaySize[1] === size.height,
   )
+  if (ledgerRoom(device) < targetBytes) dropShownDisplay(rt)
   buildTargets(rt, device, size, targetBytes)
   // The view's pyramid is one of its targets (#1483): refused, the targets are, for memory.
   if (vis.gpuHiz && !vis.gpuHiz.resize(device, width, height))
