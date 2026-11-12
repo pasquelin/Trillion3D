@@ -54,7 +54,7 @@ export function copiesWriter(
     if (!moved) {
       // Another list, another table of fade groups, or the marks let go: every root's words, from
       // the mark that stands now.
-      mark = read.moved(Infinity)?.mark ?? mark
+      mark = read.moved(Infinity)?.reach ?? mark
       for (let rank = 0; rank < placed; rank++) rewrite(list[rank]!, read, rank)
       // A list that holds fewer roots holds no word past them.
       if (length > placed) {
@@ -63,7 +63,7 @@ export function copiesWriter(
       }
     } else {
       const { ranks } = moved
-      mark = moved.mark
+      mark = moved.reach
       for (let k = moved.from; k < ranks.length; k++)
         if (ranks[k]! < placed) rewrite(list[ranks[k]!]!, read, ranks[k]!)
       for (let rank = length; rank < placed; rank++) rewrite(list[rank]!, read, rank)

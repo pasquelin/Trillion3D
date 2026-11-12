@@ -17,17 +17,18 @@ export interface CopyMoves {
 }
 
 /** The ranks noted past a mark: those of `ranks` from `from` on, read at once — the next note or
- *  question writes over them —, and the mark they reach. */
+ *  question writes over them —, and the mark they reach (`reach`, the reader's next mark: a name
+ *  of its own, no root's `mark`). */
 export interface CopyMovesSince {
   readonly ranks: readonly number[]
   readonly from: number
-  readonly mark: number
+  readonly reach: number
 }
 
 /** No rank moved. */
 export function createCopyMoves(): CopyMoves {
   const ranks: number[] = []
-  return { ranks, base: 0, since: { ranks, from: 0, mark: 0 } }
+  return { ranks, base: 0, since: { ranks, from: 0, reach: 0 } }
 }
 
 /** The notes a session holds at most before they are let go: a growth of many copies is written
@@ -47,9 +48,9 @@ export function noteCopyMoved(moves: CopyMoves, rank: number) {
  *  over); none where the notes past it were let go. A mark at or past the last reads no rank. */
 export function copyMovesSince(moves: CopyMoves, mark: number): CopyMovesSince | undefined {
   if (mark < moves.base) return undefined
-  const since = moves.since as { from: number; mark: number },
+  const since = moves.since as { from: number; reach: number },
     end = moves.base + moves.ranks.length
   since.from = Math.min(mark, end) - moves.base
-  since.mark = end
+  since.reach = end
   return moves.since
 }
