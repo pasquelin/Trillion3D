@@ -82,7 +82,7 @@ import {
   vsmDescentPeakNodes,
 } from '../traversal/requests.ts'
 import type { VsmThrottleState } from '../throttle.ts'
-import { flagSectionStart, viewsNodeBudget } from '../../../../geometry/dag/flagSections.ts'
+import { viewsNodeBudget } from '../../../../geometry/dag/flagSections.ts'
 import { viewWord } from '../../../../geometry/dag/viewLayout.ts'
 
 /**
@@ -256,7 +256,7 @@ export function encodeVsmRender(
     lists.args,
     { passes: passes.length, mostMaps, lights, throttle },
     empty,
-    { descent, info: scene.descent.info, lights, views, viewBase: bound.viewBase },
+    { descent, info: scene.descent.info, lights, views },
     occlusionOf(res, device, scene),
     frame.atlas && {
       raster: (ctx.atlas ??= createAtlasRaster(device, ctx.layout, scene.pageLayout, ctx.held)),
@@ -351,7 +351,7 @@ function bindFrame(
   const lists = vsmEnsureLists(ctx, RENDER_LABEL, sizes)
   vsmWriteLights(device, lists.lights, frame.lights)
   const groups = renderGroups(ctx, res, scene, lists)
-  const { descent, viewBase } = prepareVsmDescent(
+  const descent = prepareVsmDescent(
     res,
     device,
     scene.descent,
@@ -362,10 +362,8 @@ function bindFrame(
   )
   // The candidates read the pages the descent listed behind its queue (`candBase`).
   const lights = frame.lights.length
-  const { queueCap } = descent,
-    { candCap, nodeBudget } = at.descentSizes
   Object.assign(layout, {
-    listedBase: flagSectionStart(1, { queueWords: queueCap, candCap, nodeBudget }),
+    listedBase: descent.listedBase,
     casterCap: at.room,
     lights,
   })
@@ -375,7 +373,7 @@ function bindFrame(
   vsmWriteRenderParams(device, scene, layout, lists.params, ctx.slots)
   const listed = descent.flags!.view
   const world = vsmWorldGroup(device, ctx.world, ctx.candidates.groups[1], scene.world, listed)
-  return { lists, groups, descent, viewBase, world }
+  return { lists, groups, descent, world }
 }
 
 /** The descent's lists for `lights` lights: every view's queue 0, a view a map and a mip of it that
