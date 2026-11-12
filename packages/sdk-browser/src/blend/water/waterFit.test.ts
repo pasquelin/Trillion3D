@@ -2,13 +2,15 @@
 // what it reads: the shading and the composite their part of the blend group (`waterBlendLayout`), of the reflection's and of the water's
 // own (`waterGroupEntries`), the depth pass the volumes' table alone. Before, every pass bound the whole blend group past the reflection's
 // and the whole water group: the shading 23 sampled textures in its fragment stage on WebGPU's 16, 29 on the engine's 26 — the device
-// refused the layout, was lost, and the world never opened.
+// refused the layout, was lost, and the world never opened. And the shading draws every fragment the depth pass draws: both keep
+// theirs by the water's one test (`waterKeeps`), pure water included.
 import test, { mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { limitOf, stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
 import { blendLayoutEntriesOf, blendLayoutsFor } from '../groupLayouts.ts'
 import { blendShader } from '../shader.ts'
+import { reachedFunctions } from '../../materials/texture/shaderRule.fixture.ts'
 import {
   grantsTranslucentReflection,
   translucentReflectionLight,
@@ -33,25 +35,27 @@ const DEVICES: Record<number, Record<string, number>> = {
   },
 }
 
-/** The blend module of a scene with water on `device`, every lane the programs may hold on: the fog and clouds a vertex lays, the
- *  translucency volume, the local fog volumes, the rectangle lights' pictures, the scene's reflection where the device grants it. */
+/** The text of the blend module of a scene with water on `device`, every lane the programs may hold on: the fog and clouds a vertex
+ *  lays, the translucency volume, the local fog volumes, the rectangle lights' pictures, the scene's reflection where the device grants it. */
+const waterModuleCode = (device: GPUDevice, exclusion: boolean) =>
+  blendShader(
+    {},
+    {
+      water: waterWgsl({}, undefined, { clouds: true, fog: true }, false, undefined, exclusion),
+      waterExcludes: exclusion,
+      reads: { clouds: true, fog: true },
+      localFog: true,
+      translucencyVolume: true,
+      rectPictures: true,
+      reflectScene: grantsTranslucentReflection(device)
+        ? translucentReflectionLight(device)
+        : undefined,
+    },
+  )
+
+/** That module, made on `device`. */
 const waterModule = (device: GPUDevice, exclusion: boolean) =>
-  device.createShaderModule({
-    code: blendShader(
-      {},
-      {
-        water: waterWgsl({}, undefined, { clouds: true, fog: true }, false, undefined, exclusion),
-        waterExcludes: exclusion,
-        reads: { clouds: true, fog: true },
-        localFog: true,
-        translucencyVolume: true,
-        rectPictures: true,
-        reflectScene: grantsTranslucentReflection(device)
-          ? translucentReflectionLight(device)
-          : undefined,
-      },
-    ),
-  })
+  device.createShaderModule({ code: waterModuleCode(device, exclusion) })
 
 test('the water is drawn on a device of 16, 26 and 48 sampled textures a stage, and none of its passes binds past the device', async () => {
   for (const [sampled, limits] of Object.entries(DEVICES))
@@ -77,6 +81,22 @@ test('the water is drawn on a device of 16, 26 and 48 sampled textures a stage, 
           assert.ok(count <= max, `${where}: ${count} ${kind}, past ${max}`)
         }
     }
+})
+
+test('pure water, no base material over it (opacity 0), is shaded wherever its depth is drawn: both keep their fragments by one test', () => {
+  // A blend layer's prologue drops a fragment of no opacity (`blendClear`): a shading that took it would drop every pixel of pure water
+  // while its depth is drawn and handed over, the scene behind left as it was.
+  const { device } = fakeDevice()
+  for (const exclusion of [false, true]) {
+    const code = waterModuleCode(device, exclusion)
+    const reached = { shading: ['fsWater'], depth: ['fsWaterDepth'] }
+    for (const [stage, entry] of Object.entries(reached)) {
+      const text = reachedFunctions(code, entry, {}),
+        where = `exclusion ${exclusion}: the ${stage}`
+      assert.doesNotMatch(text, /\bblendClear\(/, `${where} drops a fragment of no opacity`)
+      assert.match(text, /if\(!waterKeeps\(/, `${where} keeps by the water's test`)
+    }
+  }
 })
 
 /** The sampled textures the fragment stage of a pipeline over `groups` binds. */

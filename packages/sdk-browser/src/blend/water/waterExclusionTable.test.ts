@@ -37,7 +37,7 @@ function excludedOnTexture(held: HeldTable) {
   ).waterExcluded
 }
 
-/** The text less what the variant adds: the table's block, the rank and cut functions, the cut's two tests and the label. */
+/** The text less what the variant adds: the table's block, the rank and cut functions, the cut in the keep test and the label. */
 function without(code: string) {
   const lines = code.split('\n'),
     from = lines.findIndex((l) => l.includes('var waterExclusions:')),
@@ -46,7 +46,7 @@ function without(code: string) {
   return lines
     .filter((l) => l !== '' && !l.startsWith('fn waterBodyRank') && !l.startsWith('fn waterCut'))
     .join('\n')
-    .replaceAll('||waterCut(in)', '')
+    .replaceAll('&&!waterCut(in)', '')
     .replace(', exclusion volumes', '')
 }
 
@@ -135,7 +135,9 @@ test('the default texts hold nothing of the volumes; the variant adds the cut an
   for (const word of ['waterExclusions', 'waterExcluded', 'waterCut', 'waterBodyRank'])
     assert.ok(!plain.includes(word), word)
   assert.equal(without(variant), without(plain))
-  assert.equal((variant.match(/waterCut\(in\)\)\{discard/g) ?? []).length, 2, 'colour and depth')
+  // The cut lies in the one test the colour and the depth keep their fragments by (`waterKeeps`).
+  assert.equal((variant.match(/&&!waterCut\(in\);\}/g) ?? []).length, 1, 'the keep test')
+  assert.equal((variant.match(/if\(!waterKeeps\(/g) ?? []).length, 2, 'colour and depth')
   // A texture of words read by load: no storage buffer past the eight the blend group's fragment stage holds.
   const bound = declaredBindings(variant).find((b) => b.name === 'waterExclusions')!
   assert.deepEqual(
