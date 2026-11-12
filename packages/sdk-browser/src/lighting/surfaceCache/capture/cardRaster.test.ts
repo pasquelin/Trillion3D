@@ -83,7 +83,7 @@ const lacking = ({ run, vis, gpu, rootWorlds }: WebgpuPagesRuntime) =>
 const bindingsOf = (entries: Iterable<{ binding: number }>) =>
   [...entries].map(({ binding }) => binding).sort((a, b) => a - b)
 
-test('a card capture draws through the engine’s path, each group binding what its layout holds', async () => {
+test('a card capture draws through the engine’s path, each group binding what its layout holds', async (t) => {
   // The kit's doubles run the world's kernels; the capture's buffers hold no cluster to replay.
   let capturing = false
   const gpu = fakeDevice({ kernel: () => (capturing ? () => {} : undefined) })
@@ -96,6 +96,12 @@ test('a card capture draws through the engine’s path, each group binding what 
     await new Promise((settle) => setTimeout(settle, 0))
   assert.equal(raster.failure, undefined, 'every pipeline of the capture compiles')
   assert.ok(raster.ready(0), 'the placement the cut holds can be drawn')
+  // Compiled, its readiness lists its pipes no more: three frames asked, no list made.
+  const lists = t.mock.method(Array.prototype, 'map')
+  for (let frame = 0; frame < 3; frame++) raster.ready(0)
+  const listed = lists.mock.callCount()
+  lists.mock.restore()
+  assert.equal(listed, 0, 'no list of the pipes once all are compiled')
 
   capturing = true
   const encoder = gpu.device.createCommandEncoder()
