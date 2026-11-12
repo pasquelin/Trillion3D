@@ -4,7 +4,6 @@
 // timed on the GPU, a command buffer the engine submitted late, the main thread's busy time.
 import { performance as loop, type EventLoopUtilization } from 'node:perf_hooks'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
-import type { GpuPassTimings } from '../../../packages/sdk-core/src/contracts/metrics.ts'
 import type { TimeHandle, TimeWindow } from '../../../packages/sdk-core/src/diagnostic/frameTime.ts'
 import { READER_EVERY } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/cadence.ts'
 import type { BenchGpu, Counts } from '../machine/device.ts'
@@ -12,7 +11,7 @@ import type { BenchBrowser } from '../page/dom.ts'
 import type { FrameGpu } from '../passes/passSpans.ts'
 import { watchedOf } from '../page/watched.ts'
 import { settleWorkers } from '../../kit/worker.ts'
-import { engineNumbers, imageNumber } from './imageNumbers.ts'
+import { engineNumbers, imageNumber, sampleOf, type EngineSample } from './imageNumbers.ts'
 
 /** The display interval the bench's clock advances by, ms: a 120 Hz display. */
 export const REFRESH_MS = 1000 / 120
@@ -25,7 +24,7 @@ export const REFRESH_MS = 1000 / 120
  * `null` for a frame held or with none. `engine…`: the engine's own numbers of that image, read from
  * its frame time instrument (`world.diagnostic.time`) by its number: its GPU time `null` where its
  * sample had not landed by the read. `sample`: the last image the engine's timer sampled, its
- * passes.
+ * passes and the device's idle before it (`EngineSample`).
  */
 export type FrameRecord = {
   drawn: boolean
@@ -37,7 +36,7 @@ export type FrameRecord = {
   counts: Counts
   engineCpuMs: number | null
   engineGpuMs: number | null
-  sample: GpuPassTimings | null
+  sample: EngineSample | null
   /** The watched engine counters at the frame's image (`../page/watched.ts`). */
   counters: Record<string, number>
   /** The answer the frame was held empty on (`FrameMetrics.heldOn`), `null` drawn or held still. */
@@ -191,7 +190,7 @@ export async function runFrames(
     drew: false,
     at: 0,
     frame: null as number | null,
-    sample: null as GpuPassTimings | null,
+    sample: null as EngineSample | null,
     counters: {} as Record<string, number>,
     heldOn: null as string | null,
   }
@@ -202,7 +201,7 @@ export async function runFrames(
     image.drew = true
     image.at = performance.now()
     image.frame = imageNumber(metrics)
-    image.sample = metrics.gpuPassMs ?? null
+    image.sample = sampleOf(metrics)
     image.counters = watchedOf(metrics as unknown as Record<string, unknown>)
     image.heldOn = metrics.heldOn ?? null
   })
