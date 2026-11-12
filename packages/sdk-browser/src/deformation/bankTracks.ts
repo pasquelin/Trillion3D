@@ -186,14 +186,14 @@ function keepPoses(t: TrackTable) {
 }
 
 /** A view a banked root's state is decided for (`play`): its eye, the square of its projection's
- *  screen multiple (`animates`), the bits of the roots its cut leaves out (`castersFilter`), none
- *  where it keeps them all, and whether it draws sky surfaces alone (`skyAlone`: a face of the sky
- *  meshes' capture, `ViewOverrides.skyMeshCapture`). A view votes for the roots it draws, and only
- *  for those (`votesFor`). */
+ *  screen multiple (`animates`), the bits of the roots its cut leaves out (`leftOut`, its lists'
+ *  `castersFilter`), none where it keeps them all, and whether it draws sky surfaces alone
+ *  (`skyAlone`: a face of the sky meshes' capture, `ViewOverrides.skyMeshCapture`). A view votes for
+ *  the roots it draws, and only for those (`votesFor`). */
 export type BankVoter = {
   eye: ArrayLike<number>
   multiple2: number
-  hidden: Uint32Array | undefined
+  leftOut: Uint32Array | undefined
   skyAlone: boolean
 }
 
@@ -201,7 +201,7 @@ export type BankVoter = {
  *  wears — a view of sky surfaces alone draws a root that wears one (`RootWorn`), no other, whatever
  *  its cut keeps (all of it where a sky surface has no node, `skyOpen`). */
 export const votesFor = (voter: BankVoter, root: ClusterRoot<PageRec>, rank: number) =>
-  !(voter.hidden && hasBit(voter.hidden, rank)) &&
+  !(voter.leftOut && hasBit(voter.leftOut, rank)) &&
   (!voter.skyAlone || root.worn?.surface.sky === true)
 
 /** Whether root `rank`, `root`, playing `track` animates for one of the `voters` that draw it
