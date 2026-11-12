@@ -178,27 +178,8 @@ function casterTiers(device: GPUDevice, module: GPUShaderModule, layout: GPUPipe
   })
 }
 
-/** The atlas's pipelines for `layout` on the shadow page group `pageLayout`, its cutouts and offsets the session's (`held`). */
-export function createAtlasRaster(
-  device: GPUDevice,
-  layout: VsmLayout,
-  pageLayout: GPUBindGroupLayout,
-  held: GraphRasters = NO_RASTERS,
-): AtlasRaster {
-  const raster1 = device.createBindGroupLayout({
-    label: `${LABEL}.raster1`,
-    entries: [
-      computeBufferEntry(0, 'read-only-storage', GPUShaderStage.VERTEX),
-      ...vsmBindGroupLayoutEntries(VSM_RENDER_RASTER_VERTEX_SPECS, GPUShaderStage.VERTEX),
-      ...vsmBindGroupLayoutEntries(VSM_RENDER_RASTER_SHARED_SPECS, vertexFragment()),
-      computeBufferEntry(ATLAS_RASTER_BINDING, 'read-only-storage', vertexFragment()),
-    ],
-  })
-  const rasterModule = device.createShaderModule({
-    label: `${LABEL}.raster`,
-    code: vsmAtlasRasterWgsl(layout, shadowMasks(held), shadowWpo(held)),
-  })
-  const rasterLayout = device.createPipelineLayout({ bindGroupLayouts: [pageLayout, raster1] })
+/** The copy in's group layout and its pipelines for `layout`, a layer each (`ATLAS_STATIC`): the cached depths copied into the tiles. */
+function copyInPipes(device: GPUDevice, layout: VsmLayout) {
   const copyGroup = device.createBindGroupLayout({
     label: `${LABEL}.copy`,
     entries: [
@@ -226,6 +207,31 @@ export function createAtlasRaster(
       depthStencil: { format: ATLAS_DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
     }),
   )
+  return { copyGroup, copyIn }
+}
+
+/** The atlas's pipelines for `layout` on the shadow page group `pageLayout`, its cutouts and offsets the session's (`held`). */
+export function createAtlasRaster(
+  device: GPUDevice,
+  layout: VsmLayout,
+  pageLayout: GPUBindGroupLayout,
+  held: GraphRasters = NO_RASTERS,
+): AtlasRaster {
+  const raster1 = device.createBindGroupLayout({
+    label: `${LABEL}.raster1`,
+    entries: [
+      computeBufferEntry(0, 'read-only-storage', GPUShaderStage.VERTEX),
+      ...vsmBindGroupLayoutEntries(VSM_RENDER_RASTER_VERTEX_SPECS, GPUShaderStage.VERTEX),
+      ...vsmBindGroupLayoutEntries(VSM_RENDER_RASTER_SHARED_SPECS, vertexFragment()),
+      computeBufferEntry(ATLAS_RASTER_BINDING, 'read-only-storage', vertexFragment()),
+    ],
+  })
+  const rasterModule = device.createShaderModule({
+    label: `${LABEL}.raster`,
+    code: vsmAtlasRasterWgsl(layout, shadowMasks(held), shadowWpo(held)),
+  })
+  const rasterLayout = device.createPipelineLayout({ bindGroupLayouts: [pageLayout, raster1] })
+  const { copyGroup, copyIn } = copyInPipes(device, layout)
   const atlas: AtlasRaster = {
     device,
     layout,
