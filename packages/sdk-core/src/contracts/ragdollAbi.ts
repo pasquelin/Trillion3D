@@ -20,8 +20,10 @@
  * - `bodyForAll`: every bone with a vertex makes a part, none joined (Unreal's `bBodyForAll`).
  * - `radiusPercentile`: the share of a part's vertices its capsule's radius reaches around its
  *   axis: a robust radius, never the farthest vertex's.
- * - `mass`: the mass, in kilograms, of a body 1.8 m tall; a body of height `h` weighs
- *   `mass × (h / 1.8)³`, shared by its parts in proportion to their volumes.
+ * - `mass`: the mass, in kilograms, of a body 1.8 m tall; a human body of height `h` — read from
+ *   its skeleton, its shoulders' joints to its ankles' — weighs `mass × (h / 1.8)³`, shared by its
+ *   segments as a human's is (a segment's share by its parts' volumes); any other body weighs its
+ *   volume at a human's density, `mass` per 0.075 m³.
  */
 import {
   choiceSetting,

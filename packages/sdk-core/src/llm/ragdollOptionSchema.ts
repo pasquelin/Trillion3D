@@ -31,7 +31,7 @@ const settings: Record<keyof RagdollWire, JsonSchemaProperty> = /* @__PURE__ */ 
   ),
   mass: ruleSchema(
     rules.mass,
-    `The mass, in kilograms, of a body 1.8 m tall; a body of height h weighs mass × (h / 1.8)³, its parts sharing it in proportion to their volumes (default ${rules.mass.default}).`,
+    `The mass, in kilograms, of a body 1.8 m tall; a human body of height h — read from its skeleton, its shoulders' joints to its ankles' — weighs mass × (h / 1.8)³, shared by its segments as a human's is (a segment's share by its parts' volumes); any other body weighs its volume at a human's density, mass per 0.075 m³ (default ${rules.mass.default}).`,
   ),
 }))()
 
