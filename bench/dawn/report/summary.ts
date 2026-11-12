@@ -117,12 +117,28 @@ export function countsPerFrame(frames: readonly FrameRecord[]) {
 const kindMs = (frame: FrameRecord, kind: 'compute' | 'render') =>
   frame.gpu!.passes.reduce((sum, pass) => sum + (pass.kind === kind ? pass.ms : 0), 0)
 
-/** One segment's frame numbers. GPU: the union of every pass on the bench's timer. CPU: the main
- *  thread's busy time over each frame's window. A hitch: a frame whose window lasted twice the
- *  segment's median. */
+/** The drawn frames of `drawn` whose union is not their GPU time (`FrameGpu.notWhole`), by why:
+ *  `engine` those holding a pass the engine timed — its own sampled images —, `half` by pass
+ *  (`passKey`) those where it wrote one timestamp of its two. */
+function notWholeOf(drawn: readonly FrameRecord[]) {
+  const half = new Map<string, number>()
+  let engine = 0
+  for (const { gpu } of drawn) {
+    const why = gpu?.notWhole
+    if (!why) continue
+    if (why.cause === 'engine') engine++
+    else countBy(half, passKey(why.pass), 1)
+  }
+  return { engine, half: Object.fromEntries(half) }
+}
+export type NotWholeFrames = ReturnType<typeof notWholeOf>
+
+/** One segment's frame numbers. GPU: the union of every pass on the bench's timer, over the frames
+ *  read whole. CPU: the main thread's busy time over each frame's window. A hitch: a frame whose
+ *  window lasted twice the segment's median. */
 export function roundNumbers(frames: readonly FrameRecord[]) {
   const drawn = frames.filter((frame) => frame.drawn)
-  const complete = drawn.filter((frame) => frame.gpu?.complete)
+  const complete = drawn.filter((frame) => frame.gpu?.notWhole === null)
   const gpu = complete.map((frame) => frame.gpu!.unionMs)
   const wall = spread(drawn.map((frame) => frame.wallMs))?.median ?? Infinity
   /** The frames whose window lasted twice the median, each with what it made or sent — a
@@ -149,6 +165,9 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
   return {
     frames: frames.length,
     drawn: drawn.length,
+    /** The drawn frames not read whole, by why (`notWholeOf`): left out of `gpuMs` and of the
+     *  times split from it, and counted, never silently. */
+    notWhole: notWholeOf(drawn),
     gpuMs: spread(gpu),
     /** The frame's GPU time split by the kind of pass: compute shaders, and drawing. */
     computeMs: spread(complete.map((frame) => kindMs(frame, 'compute'))),
@@ -180,6 +199,8 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
     programsAsked: frames.flatMap((frame) => frame.programs),
   }
 }
+
+export type RoundNumbers = ReturnType<typeof roundNumbers>
 
 /** The frames of `frames` held empty, counted by the answer each was held on. */
 function heldEmptyOf(frames: readonly FrameRecord[]) {

@@ -21,7 +21,7 @@ import { pageAddress, readPage, runPage } from '../page/page.ts'
 import { createPlayer } from './scenario.ts'
 import { VARIANT_SETTLE, applyVariant, baselineOf, readVariants, type Variant } from './variants.ts'
 import { runTrack } from './trackFrames.ts'
-import { benchPasses, passTotals } from '../passes/benchPasses.ts'
+import { benchPasses, passTotals, timerStates } from '../passes/benchPasses.ts'
 import { timerDoubts } from '../report/trust.ts'
 import { countsPerFrame, passTimes, roundNumbers, spread } from '../report/summary.ts'
 
@@ -210,11 +210,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
       passes: passTimes(frames),
       benchPasses: bench,
       passTotals: passTotals(frames),
-      doubts: timerDoubts({
-        passes: bench,
-        frame: numbers.gpuMs,
-        engineFrame: numbers.engineFrameGpuMs,
-      }),
+      doubts: timerDoubts({ passes: bench, timers: timerStates(frames), numbers }),
       counts: countsPerFrame(frames),
       image,
       shots: shots.map((shot) => shot.path),
