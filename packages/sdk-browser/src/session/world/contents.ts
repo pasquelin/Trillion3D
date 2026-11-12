@@ -113,6 +113,10 @@ function contentsTables(state: ContentsState) {
     instances: poses.instances,
     /** The row each seated mesh holds. */
     seats: batches.seats,
+    /** The meshes moving to a row that waits on its pages, and whether one still does: what a wait
+     *  for the world's image waits for (`readiness.ts`, `handingOf`). */
+    handing: batches.handing,
+    waitsOnHandOver: batches.waitsOnHandOver,
     poses,
     /** The meshes wearing a volume material: no surface of theirs is drawn. */
     volumes: members.volumes,

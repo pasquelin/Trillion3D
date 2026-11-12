@@ -13,7 +13,14 @@ import { watchFirstFrame } from '../openWatch.ts'
 import { worldReopens } from './reopen.ts'
 import { followPageCamera } from './camera.ts'
 import { namedMove } from './sceneMethods.ts'
-import { drawableOf, firstOpening, openedOf, settledOf } from './readiness.ts'
+import {
+  drawableOf,
+  firstOpening,
+  handingOf,
+  openedOf,
+  settledOf,
+  type ImageWait,
+} from './readiness.ts'
 import type { WorldRuntimeInputs } from './runtimeInputs.ts'
 import { askedFrame } from './frames/askedFrame.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
@@ -233,6 +240,8 @@ function runtimeHandle(
     /** The session once it reflects every change made so far, one opened if need be; null when
      *  none can open (`drawableOf`). What every wait for the world's image goes through. */
     drawable: () => drawableOf(parts, reopens, () => beforeFrame()),
+    /** Whether `wait`, its view's pages drawn, still waits on a mesh's hand-over (`handingOf`). */
+    handing: (wait: ImageWait) => handingOf(parts, wait),
     /** A frame, `ahead` stepping first: drawn now, or once the world can (`frames/askedFrame.ts`). */
     render: askedRender(parts, reopens, draw),
     dispose: () => (unwatch(), disposeRuntime(parts)),

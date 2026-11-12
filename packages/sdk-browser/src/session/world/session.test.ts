@@ -8,6 +8,7 @@ import type { World } from './world.ts'
 import { ParticleEmitter } from '../../../../sdk-core/src/fluids/emitter.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 import { WorldClock } from './frames/worldClock.ts'
+import type { ImageWait } from './readiness.ts'
 
 test('world.awaitPages says the view opens, waits for it, then for pages alone, never an image', async () => {
   const steps: unknown[] = []
@@ -16,12 +17,34 @@ test('world.awaitPages says the view opens, waits for it, then for pages alone, 
   } as unknown as MeasuredWorld
   const runtime = {
     drawable: async () => void steps.push('drawable'),
+    handing: () => false,
     ended: () => new Promise<void>(() => {}), // the session stays
     models: [],
   }
   const onProgress = (event: JobProgress) => void steps.push(event.phase)
   await awaitViewPages(runtime, () => session, onProgress)
   assert.deepEqual(steps, ['session', 'drawable', { image: false, onProgress }])
+})
+
+// A mesh moving to a new row is handed over by a pass of the world's readiness once that row's
+// pages landed (`handingOf`): the wait passes again, its images landing them, until none waits —
+// the one wait it keeps across its passes.
+test('world.awaitPages passes again while a mesh waits on its hand-over, then ends', async () => {
+  const steps: unknown[] = []
+  const session = {
+    awaitPages: async () => void steps.push('pages'),
+  } as unknown as MeasuredWorld
+  const waits = new Set<ImageWait>()
+  let handing = 2
+  const runtime = {
+    drawable: async () => void steps.push('drawable'),
+    handing: (wait: ImageWait) => (waits.add(wait), handing-- > 0),
+    ended: () => new Promise<void>(() => {}),
+    models: [],
+  }
+  await awaitViewPages(runtime, () => session)
+  assert.deepEqual(steps, ['drawable', 'pages', 'drawable', 'pages', 'drawable', 'pages'])
+  assert.equal(waits.size, 1, 'one wait across its passes')
 })
 
 test('attachParticles gives the pool to every session and the frames the world draws', () => {
