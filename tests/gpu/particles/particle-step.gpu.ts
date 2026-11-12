@@ -1,7 +1,9 @@
 // The engine's particle step (#420) on a real GPU: the committed programs compile — an arena's
 // `plan`, the step of a set of modules and `bound` —, a pool's newborns are drawn on the GPU from
-// their birth numbers and move as the shipped program says when the processor runs it
-// (`stepRun.fixture.ts`), slot for slot to float precision, ten kilometres from the world origin too;
+// their birth numbers and move as the shipped program says when the processor runs it, in 32 bits
+// as the GPU's arithmetic (`stepRun.fixture.ts`, `F32`), slot for slot to float precision, ten
+// kilometres from the world origin too — a minute's fall under a drag settling at the speed the
+// drag allows, whatever the GPU's exponential rounds (`moveText`);
 // a slot nobody gave birth into stays untouched; a 60 s life dies after 60 s of 144 Hz steps and
 // ages no more (#759). After each image the window the draw reads its indirect arguments from holds
 // the live slots' span: four vertices, as many instances as from the first live slot to the last,
@@ -9,7 +11,13 @@
 // Both folds of a workgroup's lanes, by subgroup where the device has them and through workgroup
 // memory, give the same state. The pool is the one member of its arena, its slots the arena's first
 // (`arena.ts`); the words are the engine's (`writeParams`, `writeStepWords`, `writePlaceWords`'s
-// place); only this proof reads the state back.
+// place); only this proof reads the state back. Each image takes the steps the processor took, with
+// the words of its last: a frame once every particle died and none is born takes none.
+//
+// Its mutant, seen red on a GPU: `planWgsl.ts`'s start of a pool among its set's workgroups written
+// `carry + inclusive` for `carry + inclusive - groups` — the pool's start then its own window's
+// workgroups, past every workgroup `main` runs, so its live particles neither age nor move from
+// the second image on.
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -51,12 +59,12 @@ import { WORDS_PAST } from '../../../packages/sdk-browser/src/particles/gpu/step
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 
-/** One image: the modules' words, the step's, its births' workgroups, the times it is taken. */
+/** One image: the modules' words, its last step's, its births' workgroups, the steps it takes. */
 type Image = { params: number[]; step: number[]; births: number; times: number }
 /** The step's program of each fold, by array then by subgroup, and the images. */
 type Steps = { programs: string[]; capacity: number; images: Image[] }
-/** An image of a script: the emitter changed, its births asked, its step of `dt` taken `times`
- *  times — once where it has births. */
+/** An image of a script: the emitter changed, its births asked, `times` frames of `dt` — one where
+ *  it has births —, each a step of `dt` while the pool moves. */
 type Planned = [patch: ParticleSpawn, births: number, dt: number, times: number]
 
 /** Bytes of a slot of the image's words: the round's set's head, then the pool's entry. */
@@ -183,7 +191,7 @@ async function step({ programs, capacity, images }: Steps) {
  *  shipped program runs on the processor (`stepRun`). */
 function script(spec: ParticleEmitterSpec, plan: Planned[]) {
   const emitter = new ParticleEmitter(spec),
-    model = stepRun(emitter.pool)
+    model = stepRun(emitter.pool, undefined, undefined, true)
   const images: Image[] = [],
     slots: number[][] = []
   for (const [patch, births, dt, times] of plan) {
@@ -193,12 +201,18 @@ function script(spec: ParticleEmitterSpec, plan: Planned[]) {
       new Float32Array(new ArrayBuffer(PARAMS.words * 4)),
       emitter.pool.spawn,
     )
-    let words: number[] = []
+    let words: number[] = [],
+      steps = 0
     for (let n = 0; n < times; n++) {
       emitter.pool.advance(dt)
-      words = model.step()[0] ?? []
+      const taken = model.step()
+      // A frame once every particle died and none is born takes no step (`ParticlePool.moving`):
+      // the GPU takes the steps taken, with the words of the last.
+      if (!taken.length) continue
+      words = taken[taken.length - 1]
+      steps += taken.length
     }
-    images.push({ params: [...params], step: words, births: particleGroups(births), times })
+    images.push({ params: [...params], step: words, births: particleGroups(births), times: steps })
     slots.push(
       model.particles.flatMap((p) => [...p.position, ...p.velocity, ...p.shape, ...p.color]),
     )
