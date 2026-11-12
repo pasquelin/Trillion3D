@@ -57,7 +57,7 @@ test('pools of a set are planned, then step their windows, their records and the
   const [steps] = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' steps'))
   const words = new Uint32Array(new Uint8Array(written(steps)).buffer)
   const entry = (slot: number, field: keyof typeof STEP.at) =>
-    words[(1 + slot) * 64 + STEP.at[field]]
+    words[(1 + slot) * STEP.words + STEP.at[field]]
   assert.deepEqual(
     groups.map((_, slot) => [entry(slot, 'groups'), entry(slot, 'emitStart')]),
     [

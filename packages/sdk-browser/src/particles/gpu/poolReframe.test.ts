@@ -14,14 +14,15 @@ import {
 } from '../../../../math/src/quaternion/quaternion.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
-import { ARENA_HEAD_BYTES } from './stateWgsl.ts'
+import { ARENA_HEAD_BYTES, WINDOW_BYTES } from './stateWgsl.ts'
 import { REFRAME, reframeWgsl } from './reframeWgsl.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 type Bound = { entries: { resource: { buffer: { data: Uint8Array } } }[] }
 const floatsOf = ({ data }: { data: Uint8Array }) =>
   new Float32Array(data.buffer, data.byteOffset, data.byteLength / 4)
-const HEAD = ARENA_HEAD_BYTES / 4
+const HEAD = ARENA_HEAD_BYTES / 4,
+  WINDOW_WORDS = WINDOW_BYTES / 4
 
 /** `reframe` dispatched with `bind` at `offsets`, run by the shipped program on the bytes the group
  *  binds: its words at their offset among the image's, the pool's window its member's head of its
@@ -32,7 +33,8 @@ function reframeKernel(bind: Bound, [offset]: readonly number[]) {
     placed = new Uint32Array(framed.buffer, framed.byteOffset, REFRAME.words),
     member = placed[REFRAME.at.member],
     floats = floatsOf(state),
-    head = new Uint32Array(state.data.buffer, state.data.byteOffset, HEAD)
+    head = new Uint32Array(state.data.buffer, state.data.byteOffset, HEAD),
+    windowAt = member * WINDOW_WORDS
   const vec = (at: number) => Array.from(floats.subarray(at, at + 4))
   const particles = Array.from({ length: (floats.length - HEAD) / PARTICLE_FLOATS }, (_, slot) => {
     const at = HEAD + slot * PARTICLE_FLOATS
@@ -43,7 +45,7 @@ function reframeKernel(bind: Bound, [offset]: readonly number[]) {
     framing: { rows, member, base: placed[REFRAME.at.base] },
     state: {
       heads: Object.assign([], {
-        [member]: { first: head[member * 8 + 4], instances: head[member * 8 + 1] },
+        [member]: { first: head[windowAt + 4], instances: head[windowAt + 1] },
       }),
       particles,
     },

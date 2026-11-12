@@ -16,6 +16,7 @@ import { PARTICLE_BYTES, slotAt } from './arena.ts'
 import { STEP } from './stepLayout.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
+import { lastEntries } from './batchedWorld.fixture.ts'
 
 type Gpu = ReturnType<typeof fakeDevice>
 
@@ -82,12 +83,6 @@ const windowOf = (gpu: Gpu) => {
   return [head[4], head[1], ...new Uint32Array(writtenBytes(args!).slice().buffer)]
 }
 
-/** The words of the last image's step of the pool: the entry after its round's sets' heads. */
-function stepped(gpu: Gpu) {
-  const steps = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(' steps')).at(-1)!
-  return new Uint32Array(writtenBytes(steps).slice().buffer).subarray(STEP.words)
-}
-
 test('WebGPU: another capacity keeps the newest live particles at the slots their births name', async () => {
   const { gpu, emitter, frame, heard } = await bornPool(8, 13)
   assert.deepEqual(births(gpu, 8), [8, 9, 10, 11, 12, 5, 6, 7], 'thirteen born, the ring wrapped')
@@ -116,7 +111,8 @@ test('WebGPU: another capacity keeps the newest live particles at the slots thei
   assert.deepEqual(windowOf(gpu), [0, 12, 1, 1, 1], 'wrapped round the larger ring')
   emitter.burst(2)
   frame()
-  const words = stepped(gpu)
+  // The pool's entry, the only one of the image.
+  const words = lastEntries(gpu)
   assert.deepEqual(
     [words[STEP.at.first], words[STEP.at.count], words[STEP.at.capacity], words[STEP.at.born]],
     [1, 2, 12, 13],
