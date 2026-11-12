@@ -56,7 +56,7 @@ export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
   const at = frameStart(),
     slotted = !placedOver(rt.views),
     alone = rt.views.persistent.length === 0,
-    skips = deviceSaturated(rt) || rt.views.main.scale.skips(at, slotted)
+    skips = deviceSaturated(rt) || rt.views.main.scale.skips(at, slotted, alone)
   presentAtSlot(rt, at, skips, slotted, alone)
   return skips
 }
