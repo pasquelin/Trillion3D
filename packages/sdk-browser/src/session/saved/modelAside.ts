@@ -11,7 +11,7 @@ import { log } from '../../diagnostic/events/log.ts'
 
 /** A node set aside, as a saved scene keeps it: its rank in its file, and its name there (`''`
  *  for a node that bears none). */
-export type SavedAside = { rank: number; name: string }
+export type SavedAside = { /** Its rank in its file. */ rank: number; name: string }
 
 /** The name of the node of rank `rank` of `record`'s file; `''` for one that bears none, or none
  *  of the file's scene (a cell's). */
