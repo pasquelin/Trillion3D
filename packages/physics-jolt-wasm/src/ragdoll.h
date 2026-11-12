@@ -33,6 +33,13 @@ struct RagdollPartState {
   /// 1), and whether the animation moves it.
   float muscle = 0, hold = 0;
   bool kinematic = true;
+  /// Whether its joint is broken (`ragdollFracture.cpp`), and whether it hangs loose — it, or a
+  /// part it hangs from, broken —: its `muscle` and `hold` none until it is whole again, whatever
+  /// the page asks (`askMuscle`, `askHold`, kept for then).
+  bool broken = false, loose = false;
+  float askMuscle = 0, askHold = 0;
+  /// The torque its joint's limits hold, N·m, evened over `fracture.time`: what breaks it.
+  float strain = 0;
   /// This step's drive, the controller's: the motor's target turn of the part in its parent part's
   /// frame, its strength, the hold, and whether the part is moved by the animation.
   JPH::Quat local = JPH::Quat::sIdentity();
@@ -144,6 +151,8 @@ struct Rig {
   std::vector<Carried> carried;
   /// What fits its behaviours to its body (RAGDOLL_TUNE, `RagdollTune`): lengths in metres.
   float tuned[TUNE_COUNT] = {};
+  /// How many of its joints are broken (`ragdollFracture.cpp`).
+  uint32_t broken = 0;
 };
 
 /// The body's reaction time now, seconds: `body.reaction`, as many times longer as its acts slow
@@ -157,6 +166,15 @@ Rig *rigAt(uint32_t index);
 void followPose(Rig &rig, float dt);
 /// Applies the rig's drive for a step of `dt` seconds: motion types, motors, holds, kinematic moves.
 void applyDrive(Rig &rig, float dt);
+/// Sets the limits of `part`'s joint on its live constraint: its own, each opened `give` radians,
+/// its frames and its cone's middle kept.
+void setLimits(RagdollPartState &part, float give);
+/// Breaks each joint of `rig` whose limits held more than its bone stands over the last step, of
+/// `dt` seconds (`ragdollFracture.cpp`); with no `fracture.strength`, nothing is read.
+void breakParts(Rig &rig, float dt);
+/// Takes `rig`'s `fracture` tuning as it now stands: each broken joint open by its `give`; with no
+/// `strength`, every one whole again — its limits its own, its muscles the page's.
+void tuneBreaks(Rig &rig);
 /// Moves the rig's targets one step on (`at` toward `to`, `before` where it stood), the steps left
 /// counted down.
 void stepTargets(Rig &rig);

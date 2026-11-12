@@ -15,14 +15,15 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { GET_UP_WAIT, RAGDOLL_CONTROLS } from './ragdollSpec.ts'
 
 /** What a tuning value is counted in: a plain number; a whole number of things; seconds; hertz;
- *  radians; radians a second; kilograms a cubic metre; a length of the body's own — legs, arms,
- *  heights (`RagdollMeasures`) —; or a speed, in its legs a second. */
+ *  radians; radians a second; kilograms a cubic metre; megapascals; a length of the body's own —
+ *  legs, arms, heights (`RagdollMeasures`) —; or a speed, in its legs a second. */
 export type RagdollTuningUnit =
   | 'ratio'
   | 'count'
   | 'seconds'
   | 'hertz'
   | 'kilogramsPerCubicMetre'
+  | 'megapascals'
   | 'radians'
   | 'radiansPerSecond'
   | 'legs'
@@ -79,6 +80,7 @@ const ratio = spec('ratio'),
   seconds = spec('seconds'),
   hertz = spec('hertz'),
   density = spec('kilogramsPerCubicMetre'),
+  megapascals = spec('megapascals'),
   radians = spec('radians'),
   perSecond = spec('radiansPerSecond'),
   legs = spec('legs'),
@@ -486,6 +488,19 @@ export const RAGDOLL_TUNING = {
     tone: ratio(6, 0, 40),
     /** How far its weight goes behind the blow. */
     lean: legs(0.06, 0, 0.5),
+  },
+  /** Its joints breaking: none does until `strength` is set. */
+  fracture: {
+    /** The bending its joints stand, as the stress in a round beam as thick as the thinner of the
+     *  two parts a joint joins (radius `r`): a joint whose limits hold more than
+     *  `strength · π r³ / 4` over `time` breaks — at 2, an adult's elbow near 100 N·m, its knee
+     *  near 200, its hip near 800. 0: none breaks, and what was broken is whole again. */
+    strength: megapascals(0, 0, 1000),
+    /** How far past each of its limits a broken joint turns. */
+    give: radians(1, 0, Math.PI),
+    /** How long a joint takes a blow over: what its limits hold is evened over it, a hard stop's
+     *  one step read as the flesh's twentieth of a second, whatever the step. */
+    time: seconds(0.05, 0, 1),
   },
 } as const satisfies Record<string, Record<string, RagdollTuningSpec>>
 

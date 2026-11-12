@@ -166,6 +166,7 @@ const PROOFS: Readonly<Record<string, Proof>> = {
   shotRelax: proof(sooner, 1, { shown: { seconds: 0.2 }, plain: { seconds: 4 } }),
   friction: proof(travels('pelvis'), 0.1, { shown: { scale: 0 }, plain: { scale: 10 } }),
   landJump: proof(is('standing'), 1, { plain: { land: 0 } }),
+  fracture: proof(ends('hand', 'down'), 0.15, { plain: { strength: 0 } }),
   stiffness: proof(reaches('lowerArm', 'front', -1), 0.02, {
     shown: { frequency: 1 },
     plain: { frequency: 12 },

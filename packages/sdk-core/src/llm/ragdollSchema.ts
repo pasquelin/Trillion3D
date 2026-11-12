@@ -81,6 +81,7 @@ const UNITS: Record<RagdollTuningUnit, string> = {
   seconds: 'seconds',
   hertz: 'hertz',
   kilogramsPerCubicMetre: 'kg/m³',
+  megapascals: 'megapascals',
   radians: 'radians',
   radiansPerSecond: 'radians a second',
   legs: "the body's legs (measures.leg)",

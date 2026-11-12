@@ -144,7 +144,8 @@ void applyPassive(Rig &rig, float dt) {
   const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
   for (size_t i = 1; i < rig.parts.size(); ++i) {
     const RagdollPartState &part = rig.parts[i];
-    if (part.softMargin <= 0 || part.driveKinematic) continue;
+    // A broken joint's limits are open past where its soft limit would turn it back.
+    if (part.softMargin <= 0 || part.driveKinematic || part.broken) continue;
     BodyLockWrite child(locks, rig.ragdoll->GetBodyID(int(i))), parent(locks, rig.ragdoll->GetBodyID(part.parent));
     if (!child.Succeeded() || !parent.Succeeded() || !child.GetBody().IsActive()) continue;
     softLimit(parent.GetBody(), child.GetBody(), part, dt);

@@ -155,6 +155,9 @@ export class RagdollHandle implements Ragdoll {
   _engines: readonly number[] | null = null
   _scale = 1
   _status = 0
+  /** Its parts whose joint is broken, a bit a part by its rank, as the simulation last told
+   *  (`RagdollPartControl.broken`). */
+  _broken = 0
   _demoted = false
   /** As its last made ragdoll was let go of (`dropMade`): where the animation held its root
    *  (world, metres), and whether the level of detail had let it go — its bodies asleep for that,
@@ -415,11 +418,13 @@ export class RagdollHandle implements Ragdoll {
   }
   /** The simulation told `status`: the events of the bits that rose are told, in the order a fall
    *  goes; settled once, asleep or at rest; each hand's grip that fell marked opened on its reach
-   *  (`ReachControl.opened`); a grip begun or the last one let go (`_regrip`). */
-  _told(status: number) {
+   *  (`ReachControl.opened`); a grip begun or the last one let go (`_regrip`). `broken`: its
+   *  parts whose joint is broken, a bit a part. */
+  _told(status: number, broken = 0) {
     const was = this._status,
       rose = status & ~was
     this._status = status
+    this._broken = broken
     for (let i = 0; i < TOLD.length; i++) if (rose & TOLD[i][0]) this._emit(TOLD[i][1])
     if (status & RESTING && !(was & RESTING) && this.#mode !== 'animated') this._emit('settled')
     this._reach.opened(was & ~status)
