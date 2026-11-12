@@ -29,6 +29,7 @@ import {
   askOitBuffers,
   oitBuffersLanding,
   oitBuffersOf,
+  oitGrantLanded,
   oitCombineLanding,
   oitCombinePipelines,
   oitCombineCompiled,
@@ -113,12 +114,14 @@ export function askOit(rt: WebgpuPagesRuntime, device: GPUDevice) {
 const nothing = () => undefined
 /** A compile a barrier waits for, whose refusal fails no barrier: the image is then drawn as it was. */
 const landing = (compile: Promise<unknown> | undefined) => compile?.then(nothing, nothing)
+/** What a barrier awaits for buffers that landed before it began: nothing, the pose then drawn. */
+const LANDED = Promise.resolve()
 
 /**
  * What the image's sorting still waits for that holds no frame — after the session's first image, its combination or the pass that folds the depth into
- * the packed table compiling, the view's first buffers in flight —, where the image will sort (`sorts`): a barrier (`flushWebgpuPages`) waits for it and
- * draws the pose again, so the image a `flush()` or an `awaitPages` ends on holds the layers sorted. None once each landed or was refused: the layers then
- * stay blended, as the frames draw them.
+ * the packed table compiling, the view's first buffers in flight, or granted already and taken by no image yet (`oitGrantLanded`) —, where the image will
+ * sort (`sorts`): a barrier (`flushWebgpuPages`) waits for it and draws the pose again, so the image a `flush()` or an `awaitPages` ends on holds the layers
+ * sorted. None once each landed and was taken, or was refused: the layers then stay blended, as the frames draw them.
  */
 export function oitLanding(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device
@@ -126,7 +129,8 @@ export function oitLanding(rt: WebgpuPagesRuntime) {
   return (
     landing(oitCombineLanding(device)) ??
     (foldsDepth(rt) ? landing(depthFoldLanding(device)) : undefined) ??
-    oitBuffersLanding(rt.gpu)
+    oitBuffersLanding(rt.gpu) ??
+    (oitGrantLanded(rt.gpu) ? LANDED : undefined)
   )
 }
 
