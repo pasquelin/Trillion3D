@@ -22,8 +22,8 @@ const HEAD_WORDS = ARENA_HEAD_BYTES / 4,
  * the program `code` its pipeline runs, over the words its kernels read — the pool's window its
  * member's head of its arena's state, its slots from its first —: the live window's key range
  * folded as `sortRange` folds it, each slot ranked by the program's own `poolSlotRank`, the highest
- * first (`sortPool`), the list's head as its own `poolPlaced` leaves it, then its slots — a ribbon's
- * birth order as a sort's.
+ * first (`sortPool`), the list's head as its own `poolPlaced` leaves it, then each place's slot as
+ * its own `poolEmit` writes it — a ribbon's birth order as a sort's.
  */
 export function fakeParticleSort(
   code: string,
@@ -60,7 +60,8 @@ export function fakeParticleSort(
     sortKey: (j: number) => number
     poolSlotRank: (j: number) => number
     poolPlaced: (total: number) => void
-  }>(code, ['sortAlive', 'sortKey', 'poolSlotRank', 'poolPlaced'], {
+    poolEmit: (at: number, j: number) => void
+  }>(code, ['sortAlive', 'sortKey', 'poolSlotRank', 'poolPlaced', 'poolEmit'], {
     state: { heads: Object.assign([], { [member]: { first, instances } }), particles },
     sortStep,
     sorted,
@@ -75,9 +76,6 @@ export function fakeParticleSort(
   const { queue, total } = sortPool(instances, program.poolSlotRank, sortStep.capacity)
   // The draw's arguments as the program's places leave them: a sort's instances, a ribbon's vertices.
   program.poolPlaced(total)
+  for (let at = 0; at < queue.length; at++) program.poolEmit(at, queue[at])
   list.set(sorted)
-  list.set(
-    queue.map((j) => first + j),
-    SORTED_HEAD,
-  )
 }
