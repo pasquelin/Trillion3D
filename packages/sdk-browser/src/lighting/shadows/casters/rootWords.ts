@@ -5,6 +5,7 @@ import { CAST_STATE_WORDS } from './castChanges.ts'
 import { ROOT_SECTION, rootWordsLength } from './rootWordsWgsl.ts'
 import { pagesDisplacementReach } from '../../../visibility/tessellation/numbers.ts'
 import { noteWords, walkEvery } from './castDiffList.ts'
+import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 
 /**
  * What `mobility.writeRoots` reads of the roots, built once per runtime and kept on its lights
@@ -148,7 +149,7 @@ export function uploadRootWords(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }, source)
   if (!made && source.count === mobility.count) return wrote
   // The placements between the count held and the one written read their words, or none, from now on.
-  const from = Math.max(0, Math.min(source.count, mobility.count))
+  const from = clampLowWins(mobility.count, 0, source.count)
   if (!made) noteWords(lights.casts, from, Math.max(source.count, mobility.count) - from)
   source.count = countWord[0] = mobility.count
   device.queue.writeBuffer(lights.rootWords!, size - 4, countWord)
