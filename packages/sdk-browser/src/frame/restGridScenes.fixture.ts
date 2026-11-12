@@ -168,3 +168,8 @@ const spot = (
 export const FRONT_LAMP = spot('front', [0, 0, 1.5], [0, 0, -1])
 /** A lamp over the member behind the main view, in a page view looking back alone. */
 export const BACK_LAMP = spot('back', [0, 0, 6.5], [0, 0, 1])
+/** The lamps' shadows taken at the grid's size, for a row that is about them: on views 32 pixels
+ *  wide a lamp's shadow is some 17 texels across, under the fade's least (`shadowMinResolution`,
+ *  32), and the local lights' gate takes it away (`vsmLocalShadowGate`): no map, no turn of it, a
+ *  row on it testing nothing. With no fade every size is whole. */
+export const LAMP_SHADOWS = { shadowFadeResolution: 0 }
