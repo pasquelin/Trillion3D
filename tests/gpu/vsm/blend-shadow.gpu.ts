@@ -2,6 +2,9 @@
 // the virtual shadow maps, evaluated by the projection pass for an opaque pixel and by the fragment
 // for a blended one (`vsmTraceFactor`). The same receiver square, under the same wide sun and slats
 // (`penumbraScene.ts`), drawn opaque, then blended at full opacity: the two images shade alike.
+// The sun traces its disk by rays (`shadowRayCountDirectional`): with none, the default, its map
+// is read through a filter of a few texels, a shadow with no penumbra, which shades a third of the
+// receiver; and no bounced light reaches either receiver (`blendShadowPage.ts`).
 //
 //   node bench/dawn/proofs.ts tests/gpu/vsm/blend-shadow.gpu.ts
 import test from 'node:test'
