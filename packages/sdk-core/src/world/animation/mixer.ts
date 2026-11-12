@@ -38,8 +38,10 @@ import {
   moveHeld,
   openGroup,
   stepFades,
+  told,
   walksClip,
 } from './mixerLog.ts'
+import { drop, flush, hold } from './actionTell.ts'
 import { Vector3 } from '../math/vector3.ts'
 import { Quaternion } from '../math/quaternion.ts'
 
@@ -161,7 +163,8 @@ export class Action {
    *  update), is scrubbed (`Mixer.evaluate`), falls to a weight that counts for nothing — its clock
    *  moving or held — or loses its listener in a graph: Unreal's `NotifyEnd`. A close an update
    *  makes is told once it ended, with its events and laps, before its ends (`onFinished`); one a
-   *  page makes — a stop, a seek, a scrub — at once.
+   *  page makes — a stop, a seek, a scrub, a stop of all — before that call returns, once the
+   *  actions stand where it put them: a seek's or a scrub's pose written, all of them stopped.
    *  @defaultValue null */
   onEventEnd: ((name: string, action: Action) => void) | null = null
   /** Told each lap its time starts again: a repeat's start, a ping-pong's turn. */
@@ -424,15 +427,15 @@ export class Action {
    *  Unreal's `SetPosition`. Only while the update of layers and masks is on its way and a playing
    *  action of the mixer lays a layer above the base or a mask (`layer`, `bones`, `trackWeights`)
    *  is the pose written once it arrived, the world's next frame waiting for it. The windows of its
-   *  clip it held open that do not hold `time` close (`onEventEnd`); one it lands in stays open,
-   *  told nothing. */
+   *  clip it held open that do not hold `time` close (`onEventEnd`) once it stands there, its pose
+   *  written: a listener's seek or stop holds. One it lands in stays open, told nothing. */
   seek(time: number) {
-    leaveWindows(this, time, this._timeScale < 0)
     const was = this.playingNow
     this.time = time
     this.playingNow = true
     stepMixer(this.mixer, 0, true)
     this.playingNow = was && this.playingNow
+    leaveWindows(this, time, this._timeScale < 0)
     return this
   }
   /** Where in the clip the action stands, by its loop mode. */
@@ -614,13 +617,27 @@ export class Mixer {
     boundOf.delete(action)
   }
   /** Stops every action; a mixer a driver holds, or whose seeks or updates logged wait for the
-   *  update of layers and masks (`Action.seek`, `_log`), stays in the world's loop. */
+   *  update of layers and masks (`Action.seek`, `_log`), stays in the world's loop. The windows the
+   *  stops close are held (`hold`) and told once all of them stopped (`onEventEnd`): a listener
+   *  that lets an action go, plays one or stops them all again changes no list under the walk, and
+   *  is undone by none of it; a throw drops them, untold, as an update's. */
   stopAll() {
-    const actions = this.#actions
-    for (let i = 0; i < actions.length; i++) actions[i].stop()
-    if (this._drivers.length > 0 || this._pending) return
-    dropPlaying(this)
-    this.#resting = true
+    const actions = this.#actions,
+      from = told.count,
+      was = hold(true)
+    try {
+      for (let i = 0; i < actions.length; i++) actions[i].stop()
+    } catch (thrown) {
+      drop(from)
+      throw thrown
+    } finally {
+      hold(was)
+    }
+    if (this._drivers.length === 0 && !this._pending) {
+      dropPlaying(this)
+      this.#resting = true
+    }
+    flush(from)
   }
   /** Advances every playing action by `seconds`, then writes each property the weighted blend of
    *  its actions' samples over its rest value — unless the view of its scene keeps the pose last
@@ -637,18 +654,28 @@ export class Mixer {
    * holds: a pose held, a graph's, whose clocks the graph moves, or a sequence's section, whose
    * track writes its time itself (`animationTrack.ts`) and never calls this. A page's or an
    * editor's scrub of the mixer's own timeline: the windows an action it moves held open close
-   * (`Action.onEventEnd`).
+   * (`Action.onEventEnd`), held as `stopAll`'s are and told once the pose is written.
    */
   evaluate(time: number) {
-    const actions = this.#actions
-    for (let i = 0; i < actions.length; i++) {
-      const action = actions[i]
-      if (!action.playingNow || action._timeScale === 0) continue
-      leaveWindows(action)
-      handed[GOAL] = (time - action.startTime) * action._timeScale
-      action._timeTo()
+    const actions = this.#actions,
+      from = told.count,
+      was = hold(true)
+    try {
+      for (let i = 0; i < actions.length; i++) {
+        const action = actions[i]
+        if (!action.playingNow || action._timeScale === 0) continue
+        leaveWindows(action)
+        handed[GOAL] = (time - action.startTime) * action._timeScale
+        action._timeTo()
+      }
+      stepMixer(this, 0, true)
+    } catch (thrown) {
+      drop(from)
+      throw thrown
+    } finally {
+      hold(was)
     }
-    stepMixer(this, 0, true)
+    flush(from)
     return this
   }
   /** @internal An action's time, weight, speed or fade was written while the mixer rested: it

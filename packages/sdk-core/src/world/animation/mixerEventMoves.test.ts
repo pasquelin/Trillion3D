@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 // When a move of an action's clock tells what it passed, as Unreal's
 // `UAnimInstance::DispatchQueuedAnimEvents` dispatches a tick's notifies once the tick advanced:
 // all of it once the update ended, so a listener's stop or restart finds the move whole; a page's
-// stop tells the windows it closes before it returns; an update a throw ends drops what it passed,
+// stop tells the windows it closes before it returns, a seek and a stop of all once the actions
+// stand where the page put them, so a listener's seek, stop or play holds and a listener that lets
+// an action go moves none out from under the stop; an update a throw ends drops what it passed,
 // untold; a pause between two updates closes the windows its action held open, as Unreal ends a
 // paused montage's notify states, and so does a clock standing still whose action tells no more; a
 // move or a seek onto a lap's seam stands in the lap its pose reads; an update made while the rich
@@ -12,7 +14,7 @@ import { animation } from './family.ts'
 import { Mixer } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
 import { installRich } from './mixerRich.ts'
-import { heard } from './mixerEvents.fixture.ts'
+import { SWING, clip, heard } from './mixerEvents.fixture.ts'
 import { lateAndLoadedOf } from './mixerSeek.fixture.ts'
 import { told as queue } from './mixerLog.ts'
 
@@ -200,4 +202,72 @@ test('a move or a seek onto a seam stands in the lap its pose reads: its window 
   sought.mixer.update(0.3)
   sought.action.seek(to)
   assert.deepEqual([sought.told, sought.action._opened], [['w'], 1], 'sought there')
+})
+
+/** Three actions of one mixer, each inside its window, the close of the one of rank `listener`
+ *  heard by a listener that lets it go (`_forget`, as a graph disposed), stops them all or plays
+ *  the second; what each close told, by its action's name. */
+function three(listener: number, does: 'forget' | 'stopAll' | 'play') {
+  const mixer = new Mixer(new Object3D()),
+    told: string[] = []
+  const actions = ['a', 'b', 'c'].map((name, rank) => {
+    const action = mixer.clipAction(clip(SWING, name))
+    action.onEventEnd = () => {
+      told.push(`/${name}`)
+      if (rank !== listener) return
+      if (does === 'forget') mixer._forget(action)
+      else if (does === 'stopAll') mixer.stopAll()
+      else actions[1].play()
+    }
+    return action.play()
+  })
+  mixer.update(0.5)
+  return { mixer, actions, told }
+}
+
+test('a stop of all or a scrub tells its closes once its walk ended: a listener moves no action out of it', () => {
+  for (const [listener, does] of [
+    [0, 'forget'],
+    [2, 'forget'],
+    [0, 'stopAll'],
+    [0, 'play'],
+  ] as const) {
+    const { mixer, actions, told } = three(listener, does)
+    mixer.stopAll()
+    const playing = does === 'play' ? [false, true, false] : [false, false, false]
+    assert.deepEqual(
+      [actions.map((action) => action.playingNow), mixer._playing, told],
+      [playing, does === 'play', ['/a', '/b', '/c']],
+      `${does} from ${'abc'[listener]}: each stopped, each close told once`,
+    )
+  }
+  // A scrub alike: the actions after the one let go set at the scrub's time, their closes told.
+  const { mixer, actions, told } = three(0, 'forget')
+  mixer.evaluate(0.9)
+  assert.deepEqual(
+    [actions.map((action) => [action.playingNow, action.time]), told],
+    [
+      [
+        [false, 0],
+        [true, 0.9],
+        [true, 0.9],
+      ],
+      ['/a', '/b', '/c'],
+    ],
+  )
+})
+
+test("a seek's closes are told once it stands at its time: a listener's seek or stop holds", () => {
+  const sought = heard()
+  sought.action.play()
+  sought.mixer.update(0.5)
+  sought.action.onEventEnd = () => void sought.action.seek(0.1)
+  sought.action.seek(0.9)
+  assert.deepEqual([sought.action.time, sought.action.playingNow], [0.1, true], 'sought again')
+  const stopped = heard()
+  stopped.action.play()
+  stopped.mixer.update(0.5)
+  stopped.action.onEventEnd = () => void stopped.action.stop()
+  stopped.action.seek(0.9)
+  assert.deepEqual([stopped.action.time, stopped.action.playingNow], [0, false], 'stopped at 0')
 })
