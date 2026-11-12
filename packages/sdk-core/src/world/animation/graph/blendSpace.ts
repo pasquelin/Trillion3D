@@ -4,7 +4,6 @@
 // reading, by its barycentric coordinates, and outside them the nearest point of their hull
 // (`GetSamples2D`). Both read the samples in their box made unit, as Unreal normalises its axes.
 // The triangulation is made once; a reading makes nothing.
-import { saturate } from '../../../../../math/src/scalar/reals.ts'
 import { maxOf, minOf } from '../../../../../math/src/sequence/lists.ts'
 
 /** A sample's place: along x, and along y in two dimensions. */
@@ -159,7 +158,9 @@ export function blendWeights(
   weights.fill(0)
   const px = ((x >= 0 ? values[x] : 0) - run.low[0]) / run.size[0],
     py = ((y >= 0 ? values[y] : 0) - run.low[1]) / run.size[1]
-  if (inTriangle(run, px, py, weights)) return weights
+  reading[0] = px
+  reading[1] = py
+  if (inTriangle(run, weights)) return weights
   const { at, edges } = run
   let best = Infinity,
     bestEdge = 0,
@@ -170,8 +171,11 @@ export function blendWeights(
       dx = at[2 * b] - at[2 * a],
       dy = at[2 * b + 1] - at[2 * a + 1],
       length2 = dx * dx + dy * dy
+    // `saturate`'s clamp, as the optimiser's own operations: no call to hand the fraction to.
     const t =
-      length2 > 0 ? saturate(((px - at[2 * a]) * dx + (py - at[2 * a + 1]) * dy) / length2) : 0
+      length2 > 0
+        ? Math.min(1, Math.max(0, ((px - at[2 * a]) * dx + (py - at[2 * a + 1]) * dy) / length2))
+        : 0
     const ex = at[2 * a] + t * dx - px,
       ey = at[2 * a + 1] + t * dy - py,
       d = ex * ex + ey * ey
@@ -186,10 +190,15 @@ export function blendWeights(
   return weights
 }
 
-/** Whether `(px, py)` falls in a triangle of `run`, the last one found first; its barycentric
- *  coordinates written into `weights` when it does. */
-function inTriangle(run: BlendSpaceRun, px: number, py: number, weights: Float64Array) {
+/** The reading `blendWeights` places in the space, handed to `inTriangle` in place. */
+const reading = new Float64Array(2)
+
+/** Whether the reading (`reading`) falls in a triangle of `run`, the last one found first; its
+ *  barycentric coordinates written into `weights` when it does. */
+function inTriangle(run: BlendSpaceRun, weights: Float64Array) {
   const { at, triangles } = run,
+    px = reading[0],
+    py = reading[1],
     count = triangles.length / 3
   for (let k = 0; k < count; k++) {
     const t = ((run.last + k) % count) * 3,

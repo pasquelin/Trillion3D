@@ -26,6 +26,14 @@ export function flush(from: number) {
   if (!holding) dispatch(from)
 }
 
+/** Drops what `told` holds from `from` on, untold, its slots kept emptied: the end of a dispatch,
+ *  and of an update a throw ended (`writeRich`), whose calls go with it as a dispatch's past the
+ *  listener that threw do. */
+export function drop(from: number) {
+  told.calls.fill(null, from, told.count)
+  told.count = from
+}
+
 /**
  * Tells what `told` holds from `from` on — each to its action's listener as it stands now, a
  * close to the one it had when that changed —, then drops it: the end of an update of the rich
@@ -55,8 +63,7 @@ export function dispatch(from: number) {
           }
         }
   } finally {
-    calls.fill(null, from, told.count)
-    told.count = from
+    drop(from)
     hold(was)
   }
 }
