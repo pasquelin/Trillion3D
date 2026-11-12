@@ -5,13 +5,30 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { WORLD_TIME } from '../../../../materials/graph/clocks.ts'
+import { material } from '../../../../../../sdk-core/src/world/material/index.ts'
+import type { GraphOutput } from '../../../../../../sdk-core/src/world/material/graph/outputs.ts'
+import {
+  graphRastersOf,
+  NO_RASTERS,
+  type GraphRasters,
+} from '../../../../materials/graph/graphRasters.ts'
+import type { GraphSurface } from '../../../../materials/graph/surfaceProgram.ts'
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import { VsmCacheManager } from '../cacheManager.ts'
 import { followDistantWorld } from './distantFollow.ts'
 
 /** A deformation as the read sees it: its records' revision and its banks' tracks. */
 type Deformation = { frame: { revision: number }; tracks: { count: number } }
+
+/** The graph outputs of a session whose one surface — `surface` — wears a graph whose `output`
+ *  swings on the world's clock, or on the real one where `real`, its colour still. */
+function swinging(output: GraphOutput, surface: Omit<GraphSurface, 'graph'> = {}, real = false) {
+  const g = material.graph('surface')
+  g.output('baseColor', g.constant(1, 0, 0))
+  const swing = g.sine(g.time(undefined, real), 2)
+  g.output(output, output === 'worldPositionOffset' ? g.multiply(g.vertexNormal(), swing) : swing)
+  return graphRastersOf([{ graph: g, ...surface }])
+}
 
 /** A still world as the read sees it, its parts each case moves: the gate, the clocks, what landed,
  *  the deformation, the change boxes, the cut and the active view. */
@@ -30,7 +47,7 @@ function stillWorld() {
       drawnTime: 1,
     },
     context: { worldClock: () => clock.now },
-    vis: { graphsAnimated: 0, deformation: undefined as Deformation | undefined },
+    vis: { rasters: NO_RASTERS as GraphRasters, deformation: undefined as Deformation | undefined },
     services: { residency: { arrivals: 0 } },
     lights: { changes },
     views: { active: { id: '' } },
@@ -91,13 +108,26 @@ test('a change that lasts moves the stamp at every plan it lasts; one read by th
   const { world, clock } = stillWorld()
   const { plan } = plans(world, new Float64Array(16))
   plan()
+  /** A surface whose graph `output` swings on a clock, every class of caster the shadow rasters
+   *  draw: the session's graph outputs hold it while `on`. */
+  const graph = (rasters: GraphRasters) => (on: boolean) =>
+    void (world.vis.rasters = on ? rasters : NO_RASTERS)
   const lasting: [string, (on: boolean) => void, boolean][] = [
     ['change boxes', (on) => void (world.lights.changes.boxes = on ? 1 : 0), false],
     ['a cut not taken under the poses', (on) => void (world.run.cutPosesHeld = !on), false],
+    ['an opaque offset', graph(swinging('worldPositionOffset')), true],
+    ['a cutout', graph(swinging('opacityMask')), true],
+    ['a depth offset', graph(swinging('pixelDepthOffset')), true],
+    ['a height a tessellated caster is displaced by', graph(swinging('displacement')), true],
     [
-      'a graph on the world clock',
-      (on) => void (world.vis.graphsAnimated = on ? WORLD_TIME : 0),
+      'a frosted blended offset',
+      graph(swinging('worldPositionOffset', { transparent: true, transmission: 1 })),
       true,
+    ],
+    [
+      'a cutout on the real clock, which a pause leaves running',
+      graph(swinging('opacityMask', {}, true)),
+      false,
     ],
     [
       'a bank track',
