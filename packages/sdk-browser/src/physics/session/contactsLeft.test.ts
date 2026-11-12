@@ -1,8 +1,10 @@
 // What a listening body's handlers hear of its pairs as its body leaves the simulation
 // (`contacts.ts`): every event of its body told to the `physics` it was made with — the one that
-// heard `enter` —, whatever its mesh holds since, `null` or another; the tick that names it and
-// the frame that lets it go end whole. Realism: an object picked up the moment it is touched —
-// its body let go of in its own `enter` handler — is told it left what it touched, once.
+// heard `enter` —, whatever its mesh holds since, `null` or another; its leaves told once the walk
+// or the page's write that let it go is done — at the end of the frame, at the next tick —, so a
+// handler that changes the scene or ends the session is safe; the tick that names it and the frame
+// that lets it go end whole. Realism: an object picked up the moment it is touched — its body let
+// go of in its own `enter` handler — is told it left what it touched, once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EVENT } from '../../../../sdk-core/src/physics/layout.ts'
@@ -97,6 +99,74 @@ test('a body the worker refuses after its mesh’s physics was cleared is retire
     assert.equal(world.physics.handle.error?.code, 'PHYSICS_FAILED', 'told to the page')
     world.frame(1 / 60)
     assert.equal(world.physics.handle.stats.bodies, 0, 'its slot let go')
+  } finally {
+    world.restore()
+  }
+})
+
+test('a leave told as its body goes, once the frame is done: a body its handler takes out or makes again, walked already, is brought in line at the next frame', async () => {
+  const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
+  try {
+    // `b` and `d` in the slots below `a`'s: the reconcile walks them before it.
+    const [b, d, a] = [crate(world), crate(world), crate(world)]
+    a.physics!.on('enter', () => {})
+    a.physics!.on('leave', () => {
+      world.scene.remove(b)
+      d.physics!.mass = 3
+    })
+    world.frame(1 / 60)
+    const session = world.physics.session()!
+    const was = session.engineIdOf(d)
+    meet(world, a, b)
+    world.scene.remove(a)
+    world.frame(1 / 60)
+    world.frame(1 / 60)
+    assert.equal(session.engineIdOf(b), -1, 'taken out')
+    const now = session.engineIdOf(d)
+    assert.ok(now !== -1 && now !== was, `made again for its mass: ${was} → ${now}`)
+  } finally {
+    world.restore()
+  }
+})
+
+test('a leave handler that writes the budget — its session ends and opens again — leaves no body of that frame to the ended session', async () => {
+  const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
+  try {
+    const { physics } = world
+    const [a, b] = [crate(world), crate(world)]
+    a.physics!.on('enter', () => {})
+    a.physics!.on('leave', () => void (physics.handle.budget.bodies = 16))
+    world.frame(1 / 60)
+    meet(world, a, b)
+    world.scene.remove(a)
+    // Come into the scene in the frame that lets `a` go.
+    const c = crate(world)
+    world.frame(1 / 60)
+    world.ready()
+    world.frame(1 / 60)
+    const opened = physics.session()!
+    assert.notEqual(opened.engineIdOf(c), -1, 'made by the session opened again')
+    assert.notEqual(opened.engineIdOf(b), -1)
+  } finally {
+    world.restore()
+  }
+})
+
+test('a listening body made again at a new scale while it touches hears its leave at the next frame, never inside the page’s write', async () => {
+  const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
+  try {
+    const [a, b] = [crate(world), crate(world)]
+    const heard: string[] = []
+    a.physics!.on('enter', () => heard.push('enter'))
+    a.physics!.on('leave', () => heard.push('leave'))
+    world.frame(1 / 60)
+    const was = world.physics.session()!.engineIdOf(a)
+    meet(world, a, b)
+    a.scale.setScalar(2)
+    assert.notEqual(world.physics.session()!.engineIdOf(a), was, 'made again at its new scale')
+    assert.deepEqual(heard, ['enter'], 'nothing told inside the write')
+    world.frame(1 / 60)
+    assert.deepEqual(heard, ['enter', 'leave'])
   } finally {
     world.restore()
   }

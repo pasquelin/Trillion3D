@@ -26,7 +26,7 @@ function countedParts(drawn: { step: number; owed: number }, draws: string[]) {
     ragdolls: null,
     pushes: { write() {} },
     character: { flush() {} },
-    bodies: {},
+    bodies: { left: [] },
     ...{ poses: counted('bodies'), vehicles: counted('wheels'), soft: counted('soft') },
   } as unknown as SessionParts
 }

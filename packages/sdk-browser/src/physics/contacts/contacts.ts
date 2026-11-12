@@ -12,6 +12,10 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
  *  body none listens to is never listed; one that touched, until then, with none open. */
 export type Touching = Map<ObjectPhysics, Set<number>>
 
+/** A pair whose body left the session, the other side named as it left: told `leave` by
+ *  `tellLeft`. */
+export type Left = { physics: ObjectPhysics; other: Object3D | null }
+
 /** Lists `self`'s pair with `other` as `name` opens or closes it: a body's set kept, empty, while
  *  its body is in the session, so one that touches and leaves again makes none anew. */
 function track(touching: Touching, self: ObjectPhysics, other: number, name: ContactEventName) {
@@ -39,29 +43,45 @@ const emit = (
 
 /** What a session's contacts are told through: `physicsOf` names the `physics` an engine id's body
  *  was made with, whose handlers hear it — whatever its mesh holds since, `null` or another —;
- *  `objectOf` what the other side is told; `touching` the pairs open. */
+ *  `objectOf` what the other side is told; `touching` the pairs open; `left` the leaves of the
+ *  bodies let go of, waiting to be told (`tellLeft`). */
 type ContactParts = {
   physicsOf: (id: number) => ObjectPhysics | null
   objectOf: (id: number) => Object3D | null
   touching: Touching
+  left: Left[]
 }
 
-/** Each pair `self` still has open told `leave` — at rest, no impulse, as the module's own
- *  leave —, its list let go of: its body leaves the session, and the module's own leaves will name
- *  an engine id that names no body. Put back and met again, it hears `enter` once. */
-export function leaveOf(self: ObjectPhysics, c: Pick<ContactParts, 'objectOf' | 'touching'>) {
+/** The parts a body's leaves go through (`leaveOf`, `leaveAll`). */
+type LeaveParts = Pick<ContactParts, 'objectOf' | 'touching' | 'left'>
+
+/** Each pair `self` still has open queued in `left`, the other side named now, its list let go of:
+ *  its body leaves the session, and the module's own leaves will name an engine id that names no
+ *  body. Told by `tellLeft`, never inside the walk or the page's write that lets the body go. Put
+ *  back and met again, it hears `enter` once. */
+export function leaveOf(self: ObjectPhysics, c: LeaveParts) {
   const others = c.touching.get(self)
   if (!others) return
   c.touching.delete(self)
-  for (const other of others)
-    self._emit('leave', { other: c.objectOf(other), impulse: 0, point: { x: 0, y: 0, z: 0 } })
+  for (const other of others) c.left.push({ physics: self, other: c.objectOf(other) })
 }
 
-/** Every pair still open told `leave` (`leaveOf`) before its session ends: a session opened again
- *  on new envelopes tells `enter` again of each pair it finds, so the handlers hear each pair open
- *  and close in turn, never twice open. */
-export function leaveAll(c: Pick<ContactParts, 'objectOf' | 'touching'>) {
+/** The leaves `leaveOf` queued told, in order — at rest, no impulse, as the module's own leave —:
+ *  at the end of the frame (`sessionFrame.ts`), at the next tick before its events
+ *  (`emitContacts`), or as the session ends (`leaveAll`). A handler may change the scene, or end
+ *  the session, safely. */
+export function tellLeft(left: Left[]) {
+  // Each taken off before it is told: a handler that ends the session tells the rest itself.
+  for (let next = left.shift(); next; next = left.shift())
+    next.physics._emit('leave', { other: next.other, impulse: 0, point: { x: 0, y: 0, z: 0 } })
+}
+
+/** Every pair still open told `leave` before its session ends, after the leaves queued already: a
+ *  session opened again on new envelopes tells `enter` again of each pair it finds, so the
+ *  handlers hear each pair open and close in turn, never twice open. */
+export function leaveAll(c: LeaveParts) {
   for (const self of c.touching.keys()) leaveOf(self, c)
+  tellLeft(c.left)
 }
 
 /**
@@ -71,6 +91,9 @@ export function leaveAll(c: Pick<ContactParts, 'objectOf' | 'touching'>) {
  * for its inner capsule —; either `null` once that body left.
  */
 export function emitContacts(words: Uint32Array, first: number, count: number, c: ContactParts) {
+  // The leaves queued since — a body let go of by this tick's poses, a rescale — first: put back
+  // and met again, a body hears its `leave` before its `enter`.
+  tellLeft(c.left)
   const { physicsOf } = c
   const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
   for (let r = 0; r < count; r++) {

@@ -74,8 +74,8 @@ function receiveRefused(c: SessionParts, data: Message<'error'>) {
 export function listenToWorker(c: SessionParts) {
   // A body asleep or diverged for good breaks its joints.
   const posed = { ...c.bodies, retire: (index: number) => c.retire(index, true) }
-  const { physicsOf, objectOf, touching } = c.bodies
-  const contacts: Contacts = { physicsOf, objectOf, touching }
+  const { physicsOf, objectOf, touching, left } = c.bodies
+  const contacts: Contacts = { physicsOf, objectOf, touching, left }
   c.worker.onmessage = ({ data }: MessageEvent<FromPhysics>) => {
     if (data.type === 'ready') {
       c.s.told = true

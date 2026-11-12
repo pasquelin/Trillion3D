@@ -24,7 +24,7 @@ test('no body listens: no pair listed, whatever the events', () => {
   const [a, b] = [bodyOf(1), bodyOf(2)]
   const touching: Touching = new Map()
   const physicsOf = (id: number) => (id === 1 ? a.physics : id === 2 ? b.physics : null)
-  const parts = { physicsOf, objectOf: () => null, touching }
+  const parts = { physicsOf, objectOf: () => null, touching, left: [] }
   for (let n = 0; n < 100; n++) {
     emitContacts(words([EVENT.begin, 1, 2]), 0, 1, parts)
     emitContacts(words([EVENT.end, 1, 2]), 0, 1, parts)
@@ -39,7 +39,10 @@ test('a listening body’s pairs open and close with its events, each told leave
   a.physics.on('leave', ({ other }) => a.heard.push(`leave ${String(other)}`))
   const touching: Touching = new Map()
   const bodies = [null, a.physics, b.physics, c.physics]
-  const parts = { physicsOf: (id: number) => bodies[id], objectOf: (id: number) => id, touching }
+  const parts = {
+    ...{ physicsOf: (id: number) => bodies[id], objectOf: (id: number) => id },
+    ...{ touching, left: [] },
+  }
   emitContacts(words([EVENT.begin, 1, 2], [EVENT.begin, 3, 1]), 0, 2, parts as never)
   assert.deepEqual([...touching.get(a.physics)!], [2, 3])
   assert.equal(touching.has(b.physics), false, 'b listens to nothing')

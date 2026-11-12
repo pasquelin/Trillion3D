@@ -2,6 +2,7 @@ import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { MAX_CATCH_UP_STEPS } from '../../../../sdk-core/src/physics/options.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
+import { tellLeft } from '../contacts/contacts.ts'
 import { viewWorld } from '../view.ts'
 import type { SessionParts } from './sessionParts.ts'
 import { ragdollSessions } from './ragdollHook.ts'
@@ -66,7 +67,7 @@ export function createSessionFrame(c: SessionParts) {
      *  owes. The tiles stream around the view target's `eyes` where the controls give them — the
      *  pawn in hand, drawn at this frame's time, as Unreal's streaming source is —, else around the
      *  camera. Whether a body is still on its way or the worker steps on (and asks for the next
-     *  frame). */
+     *  frame). The leaves of the bodies let go of are told last (`tellLeft`). */
     frame(
       camera: Camera,
       range: number | null,
@@ -96,6 +97,9 @@ export function createSessionFrame(c: SessionParts) {
       // clock standing still, what was sent runs in place.
       if (s.ready && (s.owed > 0 ? s.live : clock.paused && s.sent)) link.advance(s.owed)
       s.owed = 0
+      // The leaves of the bodies let go of — by its reconcile, a rescale, a tick — told once its
+      // work is done: a handler may change the scene, read at the next frame, or end the session.
+      tellLeft(c.bodies.left)
       // Paused, the time drawn stands still: no frame draws anything new but for steps asked.
       return (!clock.paused && (s.moving || s.live || posing)) || clock.asked > 0
     },

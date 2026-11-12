@@ -187,8 +187,8 @@ export function createSessionControls(c: SessionParts) {
 }
 
 /** The session's end: every query not answered yet refused (`ended`) — but for one opened again
- *  in its place (`next`), which its queries go on with —, every pair its contacts opened left
- *  (`leaveAll`), every kind of body let go — the ragdolls' before the bodies whose slots their
+ *  in its place (`next`), which its queries go on with —, the leaves queued and every pair its
+ *  contacts opened told (`leaveAll`), every kind of body let go — the ragdolls' before the bodies whose slots their
  *  parts hold —, the commands written dropped and the worker stopped, once it answered the carry
  *  asked of it and the queries asked of it if any (`awaitCarry`); the carry it waited for, if not
  *  handed on, let go. */
@@ -202,7 +202,7 @@ function dispose(c: SessionParts, next: SessionParts['next'] = null) {
     c.casts.clear()
   }
   c.onEnded(error)
-  leaveAll(c)
+  leaveAll(c.bodies)
   c.tiles.clear()
   c.joints.clear()
   c.vehicles.clear()
