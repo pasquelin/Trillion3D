@@ -256,6 +256,18 @@ test('images of 3.8 to 4.1 refreshes in turn are each shown the refreshes after 
   assert.deepEqual(intervals(steady.shown), intervals(steady.begun), 'shown as begun')
 })
 
+test('costs that sway from frame to frame are spaced by their spread, never by their mean alone', () => {
+  const control = createScaleControl(undefined)
+  // 12 and 23 ms in turn, 17.5 on average: spaced 2.22 refreshes as their mean is, a 23-ms image
+  // two after another would end 26.3 ms on, past three refreshes. Read at their spread: three.
+  let images = 0
+  const cost = () => (images++ % 2 ? 23 : 12)
+  const settled = run(control, 5, cost)
+  const steady = run(control, 2, cost, settled.at)
+  assert.deepEqual(cadence(steady.begun), new Set([3]))
+  assert.deepEqual(intervals(steady.shown), intervals(steady.begun), 'shown as begun')
+})
+
 test('the pace wants the GPU times of the images while a frame comes late or it paces, else none', () => {
   const control = createScaleControl(undefined)
   let { at } = run(control, 1, () => 5)
