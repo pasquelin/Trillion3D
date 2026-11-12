@@ -6,7 +6,7 @@
 // the trace loses, and its `dark` share says whether it loses them whole or in part of the images it accumulates.
 // Beside it, where on a front surface the trace leaves its pixels dark (`darkPattern`): which rule leaves them.
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
-import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { srgbToLinear } from '../../../packages/math/src/color/color.ts'
 
 /** The image's outer band, in device coordinates, where a screen hit is answered by chance (`screenEdgeVignette`: past 0.8). */
@@ -40,11 +40,47 @@ function ringOf(x: number, y: number, size: [number, number], inside: (p: number
   return 3
 }
 
+/** The noise turns of the reflections' per-pixel noise (`NOISE_FRAMES`, viewWrite.ts). */
+const TURNS = 8
+
+/** The trace's per-pixel noise at the texel (x, y) and the image's turn (`reflectionEdgeNoise`, rayLightWgsl.ts: the interleaved
+ *  gradient noise at the texel's centre), which the hit's vignette and its test against the kept depth are drawn against. */
+function edgeNoise(x: number, y: number, turn: number) {
+  const fract = (value: number) => value - Math.floor(value)
+  const [u, v] = [x + 0.5 + turn * 47 * 0.695, y + 0.5 + turn * 17 * 0.695]
+  return fract(52.9829189 * fract(u * 0.06711056 + v * 0.00583715))
+}
+
+/** A pixel of a front surface the pattern reads: its place and whether the trace left it dark. */
+type Cell = { x: number; y: number; dark: number }
+
+/** For each turn of the noise, the mean noise of the dark pixels less the lit ones': far from zero at a turn says a rule the
+ *  per-pixel noise gates (the vignette refuses where the noise passes it, the depth test where a low noise narrows it). */
+const noiseGap = (cells: Cell[]) =>
+  Array.from({ length: TURNS }, (_, turn) => {
+    const at = (dark: number) =>
+      cells.filter((c) => c.dark === dark).map((c) => edgeNoise(c.x, c.y, turn))
+    return mean(at(1)) - mean(at(0))
+  })
+
+/** The cells over their bounding box, a row of characters each, the top first (`#` dark, `.` lit, a space where no pair lies), and
+ *  the image pixel of its first character: where on the surface the dark pixels lie. */
+function mapOf(cells: Cell[]) {
+  const [xs, ys] = [cells.map((c) => c.x), cells.map((c) => c.y)]
+  const [x0, y0] = [minOf(xs), minOf(ys)]
+  const rows = Array.from({ length: maxOf(ys) - y0 + 1 }, () =>
+    Array<string>(maxOf(xs) - x0 + 1).fill(' '),
+  )
+  for (const c of cells) rows[c.y - y0][c.x - x0] = c.dark ? '#' : '.'
+  return { at: [x0, y0], rows: rows.map((row) => row.join('')) }
+}
+
 /**
  * Where the trace leaves a front surface dark (traced under `DARK`) among the pixels of `pairs` (`rgb`, the layer's traced radiance):
  * the share dark, by the pixel's place in its 2 × 2 block (`parity`: x even y even, x odd, y odd, both odd) and by its depth inside the
  * surface (`border`: `ringOf` 1, 2, 3) — dark pixels on one place of the block say a rule of the half-resolution grids or the reuse's
- * disc, on the silhouette a rule at the surface's edge (the resolve's or the filter's neighbours), spread evenly a per-pixel refusal.
+ * disc, on the silhouette a rule at the surface's edge (the resolve's or the filter's neighbours), spread evenly a per-pixel refusal —,
+ * the gap of their noise (`noiseGap`: a rule the noise gates) and their map (`mapOf`: where on the surface they lie).
  */
 export function darkPattern(
   pairs: [number, number][],
@@ -54,10 +90,12 @@ export function darkPattern(
   tracedAt: Traced,
 ) {
   const parity = [0, 1, 2, 3].map(() => [0, 0]),
-    border = [1, 2, 3].map(() => [0, 0])
+    border = [1, 2, 3].map(() => [0, 0]),
+    cells: Cell[] = []
   for (const [p] of pairs) {
     const [x, y] = [p % size[0], Math.floor(p / size[0])]
     const dark = maxOf(tracedAt(rgb, p)) < DARK ? 1 : 0
+    cells.push({ x, y, dark })
     for (const bin of [parity[(x % 2) + 2 * (y % 2)], border[ringOf(x, y, size, inside) - 1]]) {
       bin[0] += dark
       bin[1]++
@@ -65,7 +103,10 @@ export function darkPattern(
   }
   const shares = (bins: number[][]) => bins.map(([dark, all]) => (all ? dark / all : null))
   const dark = parity.reduce((sum, [d]) => sum + d, 0) / Math.max(pairs.length, 1)
-  return { dark, parity: shares(parity), border: shares(border) }
+  return {
+    ...{ dark, parity: shares(parity), border: shares(border) },
+    ...{ noiseGap: noiseGap(cells), map: mapOf(cells) },
+  }
 }
 
 /** B alone's pairs (`seesFloor`) by class: how many, the trace's mean radiance at B (`traced`, the channels' mean), the image's
