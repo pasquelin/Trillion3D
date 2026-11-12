@@ -26,6 +26,7 @@ import { joinDeformation, placeDeformation } from '../deformation/growth.ts'
 import { followPlacementMobility } from '../frame/render/followMobility.ts'
 import { replayRewrites } from '../frame/render/movedGeometry.ts'
 import { landedClassMoves, settleClassMoves } from './append/classMoveSettle.ts'
+import { askLanded } from './append/classMoves.ts'
 
 /**
  * The roots that joined since the last image join the cut, between two images: a cut made beside
@@ -101,6 +102,8 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
   // And the vertices they draw as the host rewrote them meanwhile: bounded where they lie now.
   replayRewrites(rt, added)
   announceGrowth(rt, added, firstRank)
+  // A source a material write reached while it joined moves now where the last write asks it.
+  askLanded(rt)
   return true
 }
 

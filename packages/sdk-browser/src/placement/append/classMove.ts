@@ -30,12 +30,15 @@ import {
 } from '../engineSceneUpdates.ts'
 import { shut } from '../growth/growthOf.ts'
 import { joinWebgpuSource, LET_GO } from './webgpuAppend.ts'
+import { blendRefusal } from '../../blend/growth.ts'
 import {
+  askAtLanding,
   classMovesOf,
   drawsAsWanted,
   liveRoot,
   pendingClassMoves,
   sameWant,
+  sourcesJoining,
   tellClassKept,
   wantOf,
   type ClassMove,
@@ -46,30 +49,39 @@ import {
  *  nor a cutoff. */
 export const movesPasses = (alpha: AlphaChange) => isAssignment(alpha) || blendMoves(alpha)
 
-/** The sources a change that `movesPasses` reaches: those an assignment dresses, or those of
- *  `draws` wearing a surface it writes. */
-export const classMoveWearers = (alpha: AlphaChange, draws: readonly DrawSource[]) =>
-  isAssignment(alpha)
-    ? ([...alpha.meshes.keys()] as DrawSource[])
-    : draws.filter((draw) => wearsOneOf(draw, alpha.surfaces))
+/** The sources a change that `movesPasses` reaches: those an assignment dresses, or those of the
+ *  session wearing a surface it writes — drawn, or their first join on its way
+ *  (`sourcesJoining`). */
+export function classMoveWearers(rt: WebgpuPagesRuntime, alpha: AlphaChange) {
+  if (isAssignment(alpha)) return [...alpha.meshes.keys()] as DrawSource[]
+  const wearers = rt.context.draws.filter((draw) => wearsOneOf(draw, alpha.surfaces))
+  for (const draw of sourcesJoining(rt)) if (wearsOneOf(draw, alpha.surfaces)) wearers.push(draw)
+  return wearers
+}
 
 /** Each source `alpha` moves joins again in the class its surface draws in now (`askClassMove`);
  *  nothing is walked for a change that moves none. */
 export function moveWebgpuClasses(rt: WebgpuPagesRuntime, alpha: AlphaChange) {
   if (!movesPasses(alpha)) return
-  for (const source of classMoveWearers(alpha, rt.context.draws)) askClassMove(rt, source)
+  for (const source of classMoveWearers(rt, alpha)) askClassMove(rt, source)
 }
 
 /**
  * `source` joins again in the class it asks now, unless a join of it is in flight — which reads
- * what it asks when it ends: the last write wins —, it draws so already, or it is not drawn yet —
- * no row, or a join of its own still on its way, which collects what it wears then.
+ * what it asks when it ends: the last write wins —, or it draws so already. One not drawn yet — a
+ * first join on its way, which may have collected its records before the write — is asked again
+ * in the step its roots join (`askAtLanding`). One the blend pass cannot take keeps its class,
+ * said by name.
  */
 function askClassMove(rt: WebgpuPagesRuntime, source: DrawSource) {
   if (!source.rows || shut(rt) || !rt.gpu.device || pendingClassMoves(rt)?.has(source)) return
   const want = wantOf(rt, source),
     drawn = liveRoot(rt, source.rows)
-  if (!want || !drawn || drawsAsWanted(drawn, want)) return
+  if (!want) return
+  if (!drawn) return askAtLanding(rt, source, () => askClassMove(rt, source))
+  if (drawsAsWanted(drawn, want)) return
+  const refused = want.blend && blendRefusal(rt)
+  if (refused) return tellClassKept(rt, source, refused)
   const move: ClassMove = { want, left: false, again: () => askClassMove(rt, source) }
   classMovesOf(rt).set(source, move)
   void joinGeneration(rt, rt.gpu.device, source, move)
