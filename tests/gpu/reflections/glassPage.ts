@@ -42,7 +42,10 @@ type Parts = { pane: boolean; base: boolean; a?: boolean; paneColor?: number; ba
 
 /** The kinds of transparent surface the chain meets: a blended pane, a transmissive one, and the
  *  engine's water (a transmissive one that carries a volume). Each is a half-transparent polished
- *  metal, so that what it reflects is what the proof reads. */
+ *  metal, so that what it reflects is what the proof reads. A material made in code is lit as a
+ *  medium by default, which reflects nothing (`DEFAULT_TRANSLUCENCY_LIGHTING`): the blended pane
+ *  names the forward lighting, as a page's glass does; the transmissive ones keep the default, which
+ *  their own stage does not read (`ownLayerText`). */
 export type GlassKind = 'blend' | 'transmission' | 'water'
 
 const glass = (color: number, kind: GlassKind) => {
@@ -50,7 +53,8 @@ const glass = (color: number, kind: GlassKind) => {
     ...{ color, metalness: 1, roughness: 0.04, transparent: true },
     side: G.DOUBLE_SIDE,
   }
-  if (kind === 'blend') return G.standardSurface({ ...surface, opacity: 0.5 })
+  if (kind === 'blend')
+    return G.standardSurface({ ...surface, opacity: 0.5, translucencyLighting: 'forward' })
   const water = kind === 'water'
   return G.physicalSurface({
     ...surface,
