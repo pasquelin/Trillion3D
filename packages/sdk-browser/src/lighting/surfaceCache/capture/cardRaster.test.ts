@@ -4,7 +4,10 @@
 // lacks is refused here. Defect this test catches: the raster's group of the cards built with the
 // camera's final depth (binding 17), which no program of the capture declares — the device of the
 // GPU proofs was lost at the first image ("In entries[16], binding index 17 not present in the bind
-// group layout").
+// group layout"). Over captures in a row, each descent block is the main view's with the capture's
+// own caps, its queue the one its flags' shape holds, and the bytes counted hold the descent's room
+// of nodes whatever the counts before: a shape or a block written from what another capture or
+// count left fails here.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -17,7 +20,12 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { MODE_DEPTH, MODE_ID, rasterEntry } from '../../../visibility/raster/contract.ts'
 import { CAPTURE_FORMATS } from '../layout.ts'
 import { cardRasterPipes } from './cardPipes.ts'
-import { createCardRaster } from './cardRaster.ts'
+import { cardRasterBytes, createCardRaster } from './cardRaster.ts'
+import { CARD_DESCENT_SHAPE } from './cardDescentWgsl.ts'
+import { entryWords } from '../../../geometry/dag/shader/descentShape.ts'
+import { flagShapeWords, VIEWS_NODE_ROOM } from '../../../geometry/dag/flagSections.ts'
+import { viewWord } from '../../../geometry/dag/viewLayout.ts'
+import { writtenBytes, type FakeWrite } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import '../../../wasm/sdkWasm.fixture.ts'
 
 /** One page of the capture atlas, drawn whole from the identity's view of placement 0. */
@@ -106,6 +114,70 @@ test('a card capture draws through the engine’s path, each group binding what 
     gpu.dispatches.filter((d) => d.pass === rasterPass).map((d) => d.entryPoint),
     [rasterEntry(MODE_DEPTH), rasterEntry(MODE_ID)],
   )
+  // Three captures more: each descent block is the main view's, with this capture's caps.
+  for (let frame = 0; frame < 3; frame++) {
+    const next = gpu.device.createCommandEncoder()
+    raster.draw(next, targets(gpu.device), [PAGE], [VIEW])
+    next.finish()
+  }
+  const main = rt.run.gpuSelection!.cutTables()!.descent.block
+  const blocks = descentBlocks(gpu.writes)
+  assert.equal(blocks.length, 4, 'a block a capture')
+  for (const block of blocks) assertCaptureBlock(block, main)
   raster.dispose()
   await opened.close()
+})
+
+/** The words of a capture's descent block that are its own, not the main view's. */
+const CAPTURE_WORDS = [
+  'listCap',
+  'queueCap',
+  'candCap',
+  'nodeBudget',
+  'occlusion',
+  'cullOff',
+  'filterBase',
+  'treeTop',
+  'alwaysCount',
+  'worldCount',
+] as const
+
+/** The words of the capture descent's uniform blocks `writes` sent, in order. */
+const descentBlocks = (writes: readonly FakeWrite[]) =>
+  writes
+    .filter(({ buffer }) => buffer.label === 'Trillion3D card capture descent uniform')
+    .map((write) => {
+      const bytes = writtenBytes(write)
+      return new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4)
+    })
+
+/** A capture's descent block: the main view's `main` but for the capture's own words, its queue the
+ *  one its views (one row) and node budget take. */
+function assertCaptureBlock(block: Uint32Array, main: Uint32Array) {
+  const W = viewWord
+  const own = new Set(CAPTURE_WORDS.map((name) => W(name)))
+  for (let k = 0; k < block.length; k++) if (!own.has(k)) assert.equal(block[k], main[k], `${k}`)
+  const nodeBudget = block[W('nodeBudget')]!
+  assert.ok(nodeBudget >= 1 && block[W('candCap')]! >= 1, 'caps of one at least')
+  assert.equal(block[W('queueCap')], entryWords(CARD_DESCENT_SHAPE) * (1 + nodeBudget))
+}
+
+test('the bytes a capture holds count its descent’s room of nodes, alike in any order', () => {
+  const room = (views: number) =>
+    4 *
+    flagShapeWords({
+      queueWords: entryWords(CARD_DESCENT_SHAPE) * (views + VIEWS_NODE_ROOM),
+      candCap: 0,
+      nodeBudget: VIEWS_NODE_ROOM,
+    })
+  const counts = [1, 4, 16]
+  const first = counts.map((views) => cardRasterBytes(64, views))
+  counts.forEach((views, k) =>
+    assert.ok(first[k]! > room(views), `${views} views: the room counted`),
+  )
+  assert.deepEqual(
+    [...counts].reverse().map((views) => cardRasterBytes(64, views)),
+    [...first].reverse(),
+    'each count read alike after another',
+  )
 })

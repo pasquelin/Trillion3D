@@ -20,6 +20,7 @@ import {
   flagShapeWords,
   VIEWS_NODE_ROOM,
   viewsNodeBudget,
+  type FlagShape,
 } from '../../../geometry/dag/flagSections.ts'
 import { stagedOutputBytes } from '../../../geometry/dag/layout.ts'
 import { viewWord } from '../../../geometry/dag/viewLayout.ts'
@@ -105,8 +106,19 @@ const storage = () => GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
 /** The rows the capture holds room for, `views` views at most. */
 const rowsFor = (views: number) => clamp(views * ROWS_PER_VIEW, LEAST_ROWS, MOST_ROWS)
 
+/** The flags of the descent's room of nodes for some views (`roomFlagWords`): its queue written at
+ *  each count, the rest fixed. */
+const roomShape: FlagShape = { queueWords: 0, candCap: 0, nodeBudget: VIEWS_NODE_ROOM }
+
+/** The words of the flags of the descent's room of nodes for `views` views. */
+function roomFlagWords(views: number) {
+  roomShape.queueWords = entryWords(CARD_DESCENT_SHAPE) * (views + VIEWS_NODE_ROOM)
+  return flagShapeWords(roomShape)
+}
+
 /** The bytes the capture holds beside the atlases for a capture atlas of `side` texels and `views`
- *  views a frame: the visibility buffer, the table of views, the rows and the descent's room of nodes. */
+ *  views a frame: the visibility buffer, the table of views, the rows and the descent's room of nodes.
+ *  Counted at each image the cache draws (`../frame.ts`, `ensureGpu`): nothing is made. */
 export function cardRasterBytes(side: number, views: number) {
   const rows = rowsFor(views)
   return (
@@ -116,12 +128,7 @@ export function cardRasterBytes(side: number, views: number) {
     rows * PAGE_BYTES +
     4 * (DEFORM.at + DEFORM.list + rows) +
     CARD_REQUEST_BYTES +
-    4 *
-      flagShapeWords({
-        queueWords: entryWords(CARD_DESCENT_SHAPE) * (views + VIEWS_NODE_ROOM),
-        candCap: 0,
-        nodeBudget: VIEWS_NODE_ROOM,
-      })
+    4 * roomFlagWords(views)
   )
 }
 
@@ -177,6 +184,8 @@ type Buffers = ReturnType<typeof createBuffers>
 /** The descent's buffers, which follow the cut they read: its uniform block, its lists, its readout. */
 interface Descent {
   readonly block: Uint32Array<ArrayBuffer>
+  /** The shape of its flags this capture, written at each (`prepareDescent`). */
+  readonly shape: FlagShape
   readonly uniform: GPUBuffer
   readonly args: GPUBuffer
   out?: GPUBuffer
@@ -197,6 +206,7 @@ function createDescent(device: GPUDevice): Descent {
   device.queue.writeBuffer(args, 0, DAG_ARGS_INITIAL)
   return {
     block: new Uint32Array(DAG_UNIFORM_BYTES / 4),
+    shape: { queueWords: 0, candCap: 0, nodeBudget: 0 },
     uniform: device.createBuffer({
       label: 'Trillion3D card capture descent uniform',
       size: DAG_UNIFORM_BYTES,
@@ -299,14 +309,16 @@ function prepareDescent(
 ) {
   const { descent: info } = tables
   const most = b.views * MOST_VIEWS
-  const nodeBudget = viewsNodeBudget(
+  // The flags' shape this capture, into the one the descent holds.
+  const { shape } = d
+  shape.nodeBudget = viewsNodeBudget(
     nodes,
     Math.min(info.block[viewWord('nodeBudget')]!, most),
     Math.min(info.caps.nodes, most),
   )
-  const candCap = Math.max(1, Math.min(info.caps.candidates, pageCount, most))
-  const queueCap = entryWords(CARD_DESCENT_SHAPE) * (b.views + nodeBudget)
-  const flagWords = flagShapeWords({ queueWords: queueCap, candCap, nodeBudget })
+  shape.candCap = Math.max(1, Math.min(info.caps.candidates, pageCount, most))
+  shape.queueWords = entryWords(CARD_DESCENT_SHAPE) * (b.views + shape.nodeBudget)
+  const flagWords = flagShapeWords(shape)
   const listCap = cardRequestRanks(info.listCap)
   d.out = sizedBuffer(
     device,
@@ -331,21 +343,28 @@ function prepareDescent(
       GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     )
   }
-  const W = viewWord
-  d.block.set(info.block.subarray(0, d.block.length))
-  d.block[W('listCap')] = listCap
-  d.block[W('queueCap')] = queueCap
-  d.block[W('candCap')] = candCap
-  d.block[W('nodeBudget')] = nodeBudget
-  // No pyramid, no filter, no placement tree, one root a view (`cardDescentWgsl.ts`).
-  d.block[W('occlusion')] = 0
-  d.block[W('cullOff')] = 0
-  d.block[W('filterBase')] = 0
-  d.block[W('treeTop')] = 0
-  d.block[W('alwaysCount')] = 0
-  d.block[W('worldCount')] = 1
-  device.queue.writeBuffer(d.uniform, 0, d.block)
+  writeDescentBlock(device, d, info.block, listCap)
   return listCap
+}
+
+/** The descent's uniform block: the main view's `main`, word by word — no view of it is made —, with
+ *  the capture's readout ranks `listCap` and the caps of its flags' shape. */
+function writeDescentBlock(device: GPUDevice, d: Descent, main: Uint32Array, listCap: number) {
+  const W = viewWord,
+    { block, shape } = d
+  for (let k = 0, words = Math.min(block.length, main.length); k < words; k++) block[k] = main[k]!
+  block[W('listCap')] = listCap
+  block[W('queueCap')] = shape.queueWords
+  block[W('candCap')] = shape.candCap
+  block[W('nodeBudget')] = shape.nodeBudget
+  // No pyramid, no filter, no placement tree, one root a view (`cardDescentWgsl.ts`).
+  block[W('occlusion')] = 0
+  block[W('cullOff')] = 0
+  block[W('filterBase')] = 0
+  block[W('treeTop')] = 0
+  block[W('alwaysCount')] = 0
+  block[W('worldCount')] = 1
+  device.queue.writeBuffer(d.uniform, 0, block)
 }
 
 /** The groups the kernels of the descent, the cull and the rows bind, their resources written in place. */
