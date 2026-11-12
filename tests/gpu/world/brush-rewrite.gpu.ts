@@ -45,11 +45,20 @@ function assertStroke({ reds, sessions, apart }: Stroked, name: string) {
 for (const [name, method] of [
   ['declared dynamic as it joins', 'runJoined'],
   ['declared dynamic once drawn', 'runBecomes'],
-  ['left static and cut again', 'runRecut'],
 ])
   test(`a chunk ${name} is drawn in every frame of a stroke`, async () => {
     assertStroke(await run(method), name)
   })
+
+test('a chunk left static and cut again is drawn in every frame of a stroke, its last cut handed over on its one level then on its refined levels inside the play', async (t) => {
+  const stroked = (await run('runRecut')) as Stroked & { handOvers: number[]; refinedAfter: number }
+  t.diagnostic(`hand-overs at ${stroked.handOvers}, reds ${stroked.reds}`)
+  assertStroke(stroked, 'left static and cut again')
+  // The play draws on past the last dab until both hand-overs of its cut fell, and as many frames
+  // again: none of them may lose the chunk.
+  const last = stroked.handOvers.filter((frame) => frame > stroked.refinedAfter)
+  assert.ok(last.length >= 2, `handed over at [${stroked.handOvers}]: the refined row never was`)
+})
 
 test('a chunk edited once as it joins draws the edit', async () => {
   for (const stroked of (await run('runEditedOnce')).cases!)
