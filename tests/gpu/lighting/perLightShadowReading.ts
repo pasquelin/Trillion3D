@@ -1,5 +1,6 @@
 // What the per-light shadow page reads out of its images (`perLightShadowPage.ts`): the reading's shape, the timeline of each world, and the counts of pixels that differ.
 import { luminance } from '../../../packages/math/src/color/luminance.fixture.ts'
+import { locateDiffering } from '../../kit/device/differingPixels.ts'
 
 /** How a world's timeline ran before its capture: the images it drew (a held frame draws none) and the image the GPU timings last described. */
 export type Timeline = {
@@ -101,24 +102,12 @@ export const beyondNoiseOf = (
   const darkened = (image: Uint8Array, i: number) =>
     luminance(open[i], open[i + 1], open[i + 2]) - luminance(image[i], image[i + 1], image[i + 2]) >
     40
-  for (let i = 0; i < onePass.length; i += 4) {
-    const most = Math.max(
-      Math.abs(perLight[i] - onePass[i]),
-      Math.abs(perLight[i + 1] - onePass[i + 1]),
-      Math.abs(perLight[i + 2] - onePass[i + 2]),
-    )
-    if (most <= NOISE_LEVELS) continue
-    const [x, y] = [(i / 4) % width, Math.floor(i / 4 / width)]
+  found.box = locateDiffering(perLight, onePass, width, NOISE_LEVELS, (i, x, y, rank) => {
     found.count++
-    const box = (found.box ??= [x, y, x, y])
-    box[0] = Math.min(box[0], x)
-    box[1] = Math.min(box[1], y)
-    box[2] = Math.max(box[2], x)
-    box[3] = Math.max(box[3], y)
     if (darkened(onePass, i) || darkened(perLight, i)) found.inShadow++
     if (luminance(open[i], open[i + 1], open[i + 2]) > CONE_LUMINANCE) found.inCone++
     // Every few-th pixel found, so that the samples spread over the pixels rather than sit at the first row.
-    if (found.samples.length < SAMPLES && found.count % 50 === 1)
+    if (found.samples.length < SAMPLES && rank % 50 === 0)
       found.samples.push({
         x,
         y,
@@ -126,6 +115,6 @@ export const beyondNoiseOf = (
         perLight: rgb(perLight, i),
         open: rgb(open, i),
       })
-  }
+  })
   return found
 }
