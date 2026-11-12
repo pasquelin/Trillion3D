@@ -4,9 +4,15 @@
 //
 //  - steady intervals: the images are shown at one interval, the display's refresh or a steady
 //    divisor of it (`frame/cadence.ts`), never one refresh and two in turn;
-//  - smooth motion on screen: each image steps the world by the very time it is shown for (the
-//    world's time on the display's grid, `frames/frameGrid.ts`), and the car's speed read from frame
-//    to frame does not jump;
+//  - smooth motion: the world's time is the display's — every frame steps the world by the
+//    refreshes from the frame before's start to its own, a whole number of them (the display's
+//    grid, `frames/frameGrid.ts`) —, so an image steps the world by the very time it is shown for
+//    wherever the display shows the images at one delay after their start. An image the GPU makes
+//    late is shown a refresh late with its frame's time, as is the next, and the frame after the
+//    refresh the display then leaves out steps two: one refresh of motion held, then caught up —
+//    no engine knows ahead that an image will miss its refresh (its GPU time is read once it is
+//    drawn; a page is never told when an image is presented), and the pace makes it rare
+//    (`frame/framePace.ts`). The car's speed read from frame to frame does not jump;
 //  - the chase camera aims at the car as the frame draws it: written in `world.beforeFrame`, it
 //    reads the pose this frame draws, never the last one's.
 //
@@ -23,8 +29,15 @@ import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The display time the car takes to get under way from the world's first frame, refreshes of 120 Hz: two seconds. */
 const UNDER_WAY = 240
-/** The share of the images that must keep the one interval, and the world's step its time. */
+/** The share of the intervals that must be the one, and of the car's speeds that must not jump. */
 const STEADY = 0.95
+
+/** How many times each value of `values` comes. */
+function tally(values: readonly number[]) {
+  const counts = new Map<number, number>()
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1)
+  return counts
+}
 
 for (const pixelRatio of [1, 3])
   test(`a car driven over a terrain at a ratio of ${pixelRatio} is shown at a steady interval, moving smoothly`, async (t) => {
@@ -58,14 +71,16 @@ for (const pixelRatio of [1, 3])
     assert.ok(result.speed! > 5, `driven: ${result.speed} m/s`)
     // Steady: one interval between the images shown.
     const intervals = frames.slice(1).map((frame, i) => Math.round(frame.shown - frames[i].shown))
-    const counts = new Map<number, number>()
-    for (const interval of intervals) counts.set(interval, (counts.get(interval) ?? 0) + 1)
+    const counts = tally(intervals)
     const [mode, kept] = [...counts].sort((a, b) => b[1] - a[1])[0]
+    // The refreshes from each frame's start to its image shown: one more for an image made late.
+    const delays = tally(frames.map((frame) => Math.round(frame.shown - frame.drawn)))
     console.log(
       JSON.stringify({
         pixelRatio,
         opening: result.opening,
         intervals: Object.fromEntries(counts),
+        delays: Object.fromEntries(delays),
         answerMs: quantileOf(
           frames.map((frame) => frame.answer),
           0.5,
@@ -80,15 +95,17 @@ for (const pixelRatio of [1, 3])
       kept >= STEADY * intervals.length,
       `steady at ${mode}: ${kept} of ${intervals.length}: ${JSON.stringify(result.timer)}`,
     )
-    // Smooth: the world steps by the time each image is shown, to the display's grid.
-    let matched = 0
+    // Smooth: every frame steps the world by the display's time from the frame before's start to
+    // its own; how late the display shows each image is the display's (`delays`).
+    let strayed = 0
     for (let i = 1; i < frames.length; i++) {
-      const shownFor = (frames[i].shown - frames[i - 1].shown) * REFRESH
-      if (Math.abs(frames[i].delta * 1000 - shownFor) < 1e-6) matched++
+      const lived = (frames[i].drawn - frames[i - 1].drawn) * REFRESH
+      if (Math.abs(frames[i].delta * 1000 - lived) >= 1e-6) strayed++
     }
-    assert.ok(
-      matched >= STEADY * (frames.length - 1),
-      `the world's step is the time shown: ${matched} of ${frames.length - 1}`,
+    assert.equal(
+      strayed,
+      0,
+      `the world's step is the display's time from frame to frame: ${strayed} of ${frames.length - 1} strayed`,
     )
     // The car's speed from frame to frame does not jump: a tenth at most from one image to the next.
     const speeds = frames.slice(1).map((frame, i) => {
