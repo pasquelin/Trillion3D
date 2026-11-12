@@ -69,8 +69,8 @@ export async function captureAside<T>(
   overrides: ViewOverrides = NO_OVERRIDES,
 ) {
   const { capture } = rt
-  // Every slot taken as passed, as a tick left out puts them on (`presentAtSlot`): while a capture
-  // holds the loop's frames no tick reaches them (`skipsWebgpuFrame`).
+  // Each paced image's present slot counted as passed, as a tick the loop leaves out puts them on
+  // (`presentAtSlot`): while a capture holds the loop's frames no tick reaches them.
   presentAtSlot(rt, Infinity, true, false, false)
   // The capture asks no shadow memory of its own: the frames make the virtual shadow maps they
   // draw (`../../lighting/shadows/vsm/frame/vsmEncode.ts`), and the capture waits for them to settle

@@ -214,8 +214,8 @@ function dueFor(rt: WebgpuPagesRuntime) {
 
 /** The main view's image was submitted: the reflection captures and a captured scene are looked at,
  *  and what is due is drawn aside between two images (`startDue`), never from a capture's own
- *  image. One sent while a capture draws — a frame held for its slot, sent as that capture draws its
- *  first image — is looked at again once the slot is let go (`captureSlotFree`). */
+ *  image. One sent while a capture draws is looked at again once the slot is let go
+ *  (`captureSlotFree`): a capture sends the frame held for its slot as it takes it, before. */
 export function skyLightSubmitted(rt: WebgpuPagesRuntime) {
   if (rt.views.active !== rt.views.main) return
   if (rt.capture.capturing) return void captureSlotFree(rt)
