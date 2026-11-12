@@ -150,6 +150,16 @@ for (const [key, fields] of published) {
       `${key} ${entries.get(key)!.field}: ${made.length} declarations (${fields.map(({ at }) => at).join(', ')})`,
     )
 }
+// A rule still undescribed takes the sentence of the options interface written beside its table.
+const fromFields = text.size - meanings
+for (const [key, { description }] of besideTables) {
+  const { file, table, field } = entries.get(key)!
+  const reading =
+    !text.has(key) && description && table !== null && tableReadings.get(`${file}#${table}`)
+  if (reading)
+    text.set(key, commentText(description, (await valueOf(reading))[field] as SettingRule))
+}
+
 const edits = new Map<string, CommentEdit[]>()
 const handwritten: string[] = []
 /** Puts the comment `comment` (or none) above `node` of `file`. */
@@ -171,16 +181,6 @@ for (const [key, { file, source, node, field }] of entries)
 for (const [property, key] of renames) {
   const source = property.getSourceFile()
   place(rel(source.fileName), source, property, text.get(key), property.name.getText())
-}
-
-// A rule still undescribed takes the sentence of the options interface written beside its table.
-const fromFields = text.size - meanings
-for (const [key, { description }] of besideTables) {
-  const { file, table, field } = entries.get(key)!
-  const reading =
-    !text.has(key) && description && table !== null && tableReadings.get(`${file}#${table}`)
-  if (reading)
-    text.set(key, commentText(description, (await valueOf(reading))[field] as SettingRule))
 }
 
 const report = process.argv.indexOf('--report')
