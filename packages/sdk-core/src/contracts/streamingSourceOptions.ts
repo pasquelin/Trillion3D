@@ -28,6 +28,7 @@ export type StreamingSourceTarget = 'activated' | 'loaded'
  *  highest, 255 the lowest), the cells activated, every grid targeted (`include` of none). */
 export const STREAMING_SOURCE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Its name, for a page's own lists: the node's name unless one is given. @defaultValue '' */
     name: text('name', ''),
     /** Whether it streams. @defaultValue true */
     enabled: flag('enabled', true),
@@ -46,12 +47,24 @@ export const STREAMING_SOURCE_RULES = /* @__PURE__ */ (() =>
  *  of 100 m otherwise, a whole sphere, at the source, opening along its forward (`-z`). */
 export const STREAMING_SHAPE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Whether its radius is each grid's loading range times `rangeScale`; `false`, `radius` for
+     *  every grid. @defaultValue true */
     useGridRange: flag('useGridRange', true),
+    /** The scale of each grid's loading range its radius takes, from 0. Takes a finite number of at
+     *  least 0. @defaultValue 1 */
     rangeScale: nonNegative('rangeScale', 1),
+    /** Its radius in metres for every grid while it takes no grid's range, from 0. Takes a finite
+     *  number of at least 0. @defaultValue 100 */
     radius: nonNegative('radius', 100),
+    /** Whether only a sector of it streams, around its axis. @defaultValue false */
     sector: flag('sector', false),
+    /** The sector's angle in degrees, 0 to 360. Takes a number from 0 to 360. @defaultValue 360 */
     sectorAngle: number('sectorAngle', 360, [0, 360]),
+    /** Its centre in the frame of the source's node, metres. Takes an array of 3 finite numbers.
+     *  @defaultValue [0, 0, 0] */
     location: vector('location', [0, 0, 0]),
+    /** The way its sector opens in the frame of the source's node: its forward, `-z`, by default.
+     *  Takes an array of 3 finite numbers. @defaultValue [0, 0, -1] */
     axis: vector('axis', [0, 0, -1]),
   }))()
 
