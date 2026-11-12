@@ -1,11 +1,13 @@
 //! The skin the fit reads (`skinned.rs`, `skeleton.rs`, `frames.rs`), on the humanoid of the scene
 //! tests: a crowd's skin read once, its other skeletons left unread, no node off the skeleton
-//! composed, and nothing walked for a model with no skin published.
+//! composed, nothing walked for a model with no skin published, a joint bound where it stands
+//! skinning the file's own vertices, and one posed a little off its bind keeping its offset.
 use super::skinned::{read, Bone};
 use super::*;
 use crate::compiler::source::node_transform::world_matrices;
 use crate::tests::scene::ragdoll::body::Rig;
 use crate::tests::scene::ragdoll::build::{humanoid, Humanoid};
+use trillion3d_math::vector::vecn::{length, sub};
 
 /// The bones `body`'s skin gives the fit, its mesh published, each vertex counted for its dominant
 /// joint.
@@ -23,6 +25,37 @@ fn held(bones: &[Bone]) -> usize {
 /// The vertices of `body`'s mesh.
 fn vertices(body: &Humanoid) -> usize {
     body.tubes.iter().map(|(_, points)| points.len()).sum()
+}
+
+/// How far each vertex the bone of `key` holds, `bones` read from `body`, lies from where its file
+/// has it.
+fn drifts(body: &Humanoid, bones: &[Bone], key: &str) -> Vec<f64> {
+    let bone = (bones.iter())
+        .find(|bone| bone.node == body.nodes[key])
+        .expect(key);
+    let file: Vec<[f64; 3]> = (body.tubes.iter())
+        .filter(|(owner, _)| owner == key)
+        .flat_map(|(_, points)| points.iter().map(|p| p.map(|e| f64::from(e as f32))))
+        .collect();
+    assert_eq!(bone.points.len(), file.len(), "{key}");
+    (bone.points.iter().zip(&file))
+        .map(|(&skinned, &stored)| length(sub(skinned, stored)))
+        .collect()
+}
+
+/// `body`'s node transforms rounded to `f32`, as an exporter writes them, the binds it took from
+/// the unrounded ones kept.
+fn rounded(body: &mut Humanoid) {
+    for node in body.gltf["nodes"].as_array_mut().expect("nodes") {
+        for key in ["translation", "rotation", "scale"] {
+            if let Some(numbers) = node.get_mut(key) {
+                let stored: Vec<f64> = (numbers.as_array().expect(key).iter())
+                    .map(|n| f64::from(n.as_f64().expect("a number") as f32))
+                    .collect();
+                *numbers = json!(stored);
+            }
+        }
+    }
 }
 
 /// `ranks`, each node rank moved by `by`.
@@ -102,4 +135,34 @@ fn a_model_with_no_skinned_mesh_published_is_answered_before_its_hierarchy_is_wa
     let published = BTreeMap::from([(0, 0)]);
     let bones = read((&g, &[]), (&published, &[]), false).expect("no walk");
     assert!(bones.is_empty());
+}
+
+#[test]
+fn a_joint_bound_where_it_stands_skins_its_vertices_where_the_file_has_them() {
+    // Its transforms rounded to `f32` after its binds were taken, as an exporter writes both: a
+    // quarter turn's quaternion rounded leaves 3e-8 where the turn has a zero, and the armature's
+    // scale of 0.01 has no exact `f32`. Only the weights brought to a sum of one round a vertex.
+    for rig in [Rig::Mannequin, Rig::Mixamo] {
+        let mut body = humanoid(rig);
+        rounded(&mut body);
+        let bones = bones(&body);
+        for key in body.nodes.keys() {
+            let most = drifts(&body, &bones, key).into_iter().fold(0.0, f64::max);
+            assert!(most <= 1e-12, "{rig:?} {key}: {most} m");
+        }
+    }
+}
+
+#[test]
+fn a_joint_posed_a_tenth_of_a_millimetre_off_its_bind_keeps_its_offset() {
+    // The head moved 0.1 mm after its bind was taken, three times the 30 µm the rounding of its
+    // eight nodes and its bind may move a point of a figure reaching 1.72 m.
+    const OFFSET: f64 = 1e-4;
+    let mut body = humanoid(Rig::Mannequin);
+    let x = &mut body.gltf["nodes"][body.nodes["head"]]["translation"][0];
+    *x = json!(x.as_f64().expect("x") + OFFSET);
+    let head = drifts(&body, &bones(&body), "head");
+    let least = head.into_iter().fold(f64::INFINITY, f64::min);
+    // Its first ring weighs 0.6 on it, its other vertices all.
+    assert!(least > OFFSET / 2.0, "{least} m");
 }
