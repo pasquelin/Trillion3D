@@ -42,7 +42,7 @@ test('the rays move the surface where the camera and its own motion put it, and 
   const rays = code('rays')
   assert.match(
     rays,
-    /let px=ndcToPixel\(spMotionOf\(vec2i\(pixel\),P,clip\.xy\/clip\.w\)\.ndc,size\);/,
+    /let px=ndcToPixel\(spMotionOf\(vec2i\(pixel\),P,stillPast\(clip\)\)\.ndc,size\);/,
   )
   // The last image's whole rectangle counts, its edge included: a position is out only past it.
   assert.match(rays, /if\(any\(px<vec2f\(0\.0\)\)\|\|any\(px>size\)\)\{return out;\}/)
