@@ -104,8 +104,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
     const world = sdk.createWorld(canvas, { physics: true, pixelRatio, renderScale: 1 })
     try {
       await world.ready
-      const inflight = () => runtime?.run.gpuFramesInFlight ?? 0,
-        watch = watchSubmits(caught.device!, canvas, inflight)
+      const watch = watchSubmits(caught.device!, canvas, () => runtime)
       world.scene.background = sdk.math.color('#9cc3d9')
       world.camera.far = 600
       const sun = sdk.light.directional({ intensity: 3, color: '#fff4e2', castShadow: true })
