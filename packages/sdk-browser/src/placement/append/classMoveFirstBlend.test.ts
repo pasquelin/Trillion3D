@@ -4,10 +4,14 @@
 // `layersCompiled`), and so are the programs of the translucency targets the session is granted for
 // it (`prepareGrantedTranslucency`), the grant made once they are: the frame that makes those
 // targets asks them made; the programs a layer that marks its responsiveness reaches are compiled
-// responsive (`joinsResponsive`). The old class is drawn every image meanwhile, and the swap
-// happens in one image, the stage found made. Before, the stage was started at the entry of the image the move
-// landed in and asked by that same image, the next one held on it; then the targets were granted
-// before their compositions were compiled, and the frame that made them was held on those.
+// responsive (`joinsResponsive`); the temporal pass's steps that read smaller layers
+// (`prepareTaaReduced`) and the translucency lighting volume's stages a lit glass is lit from
+// (`prepareTranslucencyVolume`) are compiled too. The old class is drawn every image meanwhile,
+// and the swap happens in one image, the stage found made. Before, the stage was started at the
+// entry of the image the move landed in and asked by that same image, the next one held on it;
+// then the targets were granted before their compositions were compiled, and the frame that made
+// them was held on those; and the image the move landed in asked the volume's stages, and the
+// temporal steps that read smaller layers, still compiling.
 // The test plays the device: it holds those compiles back and lets them land one at a time, as late
 // as a slow device, every image checked (`landOneByOne`). The join asks them in turns — the front
 // stage with the blend programs the copies' surfaces have them built again with (`grantGraphs`), the
@@ -44,9 +48,13 @@ async function image(rt: WebgpuPagesRuntime) {
 
 /** The compiles the test holds back, by their module's label: the front stages, the programs of the
  *  translucency targets — their compositions, the smaller layers' depth, responsiveness, feedback
- *  and upsample, the late composition —, and the temporal pass's steps that read smaller layers. */
-const HELD_BACK =
-  /front stage|translucency (compose|upsample|depth|responsive|feedback|late)|^TAA_\w+ reduced$/
+ *  and upsample, the late composition —, the temporal pass's steps that read smaller layers, and
+ *  the translucency lighting volume's stages. */
+const HELD_BACK = [
+  /front stage/,
+  /translucency (compose|upsample|depth|responsive|feedback|late|volume)/,
+  /^TAA_\w+ reduced$/,
+]
 
 /** The entry of the blend programs' responsiveness pass, whose compiles the test holds back too. */
 const RESPONSIVE_PASS = 'fsBlendResponsive'
@@ -57,7 +65,7 @@ const RESPONSIVE_PASS = 'fsBlendResponsive'
 function heldName(stage: GPUProgrammableStage | undefined) {
   if (stage?.entryPoint === RESPONSIVE_PASS) return RESPONSIVE_PASS
   const label = (stage?.module.label ?? '').replace(/ @t3d:\d+$/, '')
-  return HELD_BACK.test(label) ? label : undefined
+  return HELD_BACK.some((held) => held.test(label)) ? label : undefined
 }
 
 /** A compile held back: what it compiles, and its landing. */
@@ -182,4 +190,14 @@ test('the first move into the blend pass of a layer that marks its responsivenes
   }
   const landed = await firstMove(G.basicSurface(marking), { temporalAntialiasing: true })
   landedBefore(landed, RESPONSIVE_PASS)
+})
+
+test('the first move into the blend pass of a lit glass holds no image: the stages of the translucency lighting volume it is lit from are compiled before it joins', async () => {
+  const glass = G.standardSurface({ color: 0x00ff00, side: G.DOUBLE_SIDE })
+  const landed = await firstMove(glass)
+  landedBefore(
+    landed,
+    'Trillion3D translucency volume inject',
+    'Trillion3D translucency volume filter',
+  )
 })

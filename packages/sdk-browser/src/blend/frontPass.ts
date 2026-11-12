@@ -17,6 +17,7 @@ import { blendFrontLit } from './frontStageWgsl.ts'
 import type { BlendedSurface } from './pipelines.ts'
 import { translucencyPassBit } from './translucencyPasses.ts'
 import { prepareGrantedTranslucency } from '../frame/prepare/translucencyPrograms.ts'
+import { prepareTranslucencyVolume } from '../lighting/translucency/volumePrograms.ts'
 
 /** The front pass's runs: no reflection read, near to far — the depth it writes rejects early
  *  what lies behind (`BlendRuns`). */
@@ -72,10 +73,11 @@ function frontOutputsFor(rt: WebgpuPagesRuntime, lit: boolean, stage: FrontOutpu
 /**
  * What the first image of the blended `layers` about to join the pass binds that a frame starts only
  * once they joined (`startProgramsAhead`) and that image then asks — the front stages they make the
- * scene's transparents reach (`frontOutputsOf`), the water's cut set too, and the depth stage of the
- * translucent object shadows where the programs cast them (`startObjectShadowStage`) —, and the
- * programs of the translucency targets that hold them (`prepareGrantedTranslucency`), which the
- * frame making those targets asks, compiled before they join (`layersCompiled`, `growth.ts`) and,
+ * scene's transparents reach (`frontOutputsOf`), the water's cut set too, the depth stage of the
+ * translucent object shadows where the programs cast them (`startObjectShadowStage`), and the
+ * translucency lighting volume's stages where one is lit from it (`prepareTranslucencyVolume`) —,
+ * and the programs of the translucency targets that hold them (`prepareGrantedTranslucency`), which
+ * the frame making those targets asks, compiled before they join (`layersCompiled`, `growth.ts`) and,
  * for a session's first layers, before their targets are granted: no frame waits, the old class is
  * drawn meanwhile, and the image they join in finds them made. The view's front layer itself is
  * made full size before they join (`waitsForFrontDepth`).
@@ -98,6 +100,7 @@ export function prepareJoiningStages(rt: WebgpuPagesRuntime, layers: readonly Bl
     front && pipelines.water?.exclusion && pipelines.front(outputs!, true).prepare(),
     pipelines.world.objectShadow && pipelines.objectShadow.prepare(),
     prepareGrantedTranslucency(rt, passes),
+    prepareTranslucencyVolume(rt, drawn),
   ])
 }
 
