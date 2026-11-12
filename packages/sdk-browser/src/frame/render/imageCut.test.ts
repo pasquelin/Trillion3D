@@ -17,6 +17,8 @@ import {
 } from './encoder.ts'
 import { nothingOpen, submitting } from './encoder.fixture.ts'
 import { cutAtFill, shadowsFill } from './imageCut.ts'
+import { heldFrame } from '../loop/holdMetrics.fixture.ts'
+import { metricsOf } from '../io/metrics.ts'
 
 /** A device whose encoders are named by the order they were made (`part 0`, `part 1`, …) and whose
  *  queue takes every submit but the attempts `refused` names (counted from 0), listing each it took
@@ -116,6 +118,23 @@ test('a part the queue does not take stops the image there: the parts after it n
   assert.deepEqual(counted(rt), [1, 1], 'the image counts the one part the queue took')
   assert.equal(rt.timing.frameEncoder, undefined)
   assert.equal(nothingOpen(device), true)
+})
+
+test('a cut image whose first part the queue does not take counts nothing', () => {
+  const { device, sent } = partsDevice([0])
+  const { rt, first } = openedFrame(device)
+  cutAtEveryFill(rt, device)
+  submitColorCopy(rt, device, imagePart(rt, first), 1, 1, true)
+  assert.deepEqual(sent, [])
+  assert.deepEqual(counted(rt), [0, 0])
+  assert.equal(nothingOpen(device), true)
+})
+
+test('the images cut and their parts are the frame’s metrics, as the run counts them', () => {
+  const { rt } = heldFrame()
+  Object.assign(rt.run, { imagesCut: 2, imageCutParts: 7 })
+  const metrics = metricsOf(rt)
+  assert.deepEqual([metrics.imagesCut, metrics.imageCutParts], [2, 7])
 })
 
 test('an image abandoned after its cuts drops every part: none leaves, none stays open, none counts', () => {
