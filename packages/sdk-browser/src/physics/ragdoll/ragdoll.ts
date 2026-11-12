@@ -388,16 +388,18 @@ export class RagdollHandle implements Ragdoll {
     this._framer = null
     this.model._link?.collision?.(this.model)
   }
-  /** The simulation told `status`: the events of the bits that rose are told, in the order a fall
-   *  goes; settled once, asleep or at rest; each hand's grip that fell marked opened on its reach
-   *  (`ReachControl.opened`); a grip begun or the last one let go (`_regrip`). */
-  _told(status: number) {
+  /** Its status is `status`: the events of the bits that rose are told, in the order a fall goes;
+   *  settled once, asleep or at rest; a grip begun or the last one let go (`_regrip`). `reported`
+   *  by the simulation, each hand's grip that fell is marked opened on its reach
+   *  (`ReachControl.opened`): the module let go of it. A status cleared on the page — given back to
+   *  the animation, let go of for good — opens no grip: its grabs are asked anew as they stand. */
+  _told(status: number, reported = true) {
     const was = this._status,
       rose = status & ~was
     this._status = status
     for (let i = 0; i < TOLD.length; i++) if (rose & TOLD[i][0]) this._emit(TOLD[i][1])
     if (status & RESTING && !(was & RESTING) && this.#mode !== 'animated') this._emit('settled')
-    this._reach.opened(was & ~status)
+    if (reported) this._reach.opened(was & ~status)
     const grips = (status & RAGDOLL_STATUS.gripping) !== 0
     // Its new bodies grip, or reach for nothing: the grip a remake held is told as it stands.
     if (grips || !(status & RAGDOLL_STATUS.reaching)) this._regrip = false
@@ -410,7 +412,7 @@ export class RagdollHandle implements Ragdoll {
    *  otherwise — a bit is told again once it dropped —, a grip it had waiting for them. */
   _unmade(again: boolean) {
     this._regrip = again && this._gripping
-    if (!again) this._told(0)
+    if (!again) this._told(0, false)
   }
   /** Tells `event`. */
   _emit(event: RagdollEvent) {
