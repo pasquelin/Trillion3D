@@ -29,6 +29,29 @@ test('a better schedule at another delay is taken once the window has held it ha
   assert.ok(now - fell >= 2400 && now - fell <= 2700, `${now - fell} ms`)
 })
 
+test('a cost and its margin of three refreshes to the bit hold them whatever the last bit of the measured refresh: 30-ms costs falling to 24 at 120 Hz turn to every third refresh within the window and its dwell', () => {
+  // The refresh as a clock measures it, a last bit over or under its length from frame to frame;
+  // 24 ms and the margin are three refreshes at either, each image three on.
+  const pace = createFramePace()
+  let now = 0,
+    frames = 0
+  const frame = (cost: number, refreshes = pace.interval) => {
+    const period = HZ120 + (frames++ % 2 ? 1e-12 : -1e-12)
+    now += refreshes * period
+    paceCost(pace, now, cost, 0)
+    paceFrame(pace, now, refreshes * period, period, pace.interval)
+  }
+  while (pace.spacing === 1 && now < 4000) frame(30, 4)
+  while (now < 6000) frame(30)
+  assert.ok(pace.spacing > 3, `${pace.spacing} refreshes`)
+  const fell = now,
+    three = () => pace.spacing === 3 && presentsAfter(pace) === 2
+  while (!three() && now < fell + 5000) frame(24)
+  assert.ok(now - fell <= 2700, `${now - fell} ms, ${pace.spacing} refreshes`)
+  for (const end = now + 2000; now < end;) frame(24)
+  assert.ok(three(), `${pace.spacing} refreshes, ${presentsAfter(pace)} after`)
+})
+
 /** A present's own GPU time, ms. */
 const PRESENT = 0.25
 const page = { present: PRESENT }
