@@ -323,7 +323,7 @@ export function slerpOnArcUnit(
 }
 
 /** The numbers `rotateByQuaternion` turns, as `rotateVectorByQuaternion` reads them. */
-const handed = new Float64Array(3)
+const handed = /* @__PURE__ */ new Float64Array(3)
 
 /** Rotates `(x, y, z)` by the unit quaternion `q` into `out` (`rotateVectorByQuaternion`). */
 export function rotateByQuaternion(

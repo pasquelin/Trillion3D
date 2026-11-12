@@ -20,7 +20,7 @@ export function rayTriangle(
 }
 
 /** Scratch: the range `rayTriangle` hands on, and the hit written over its far end. */
-const range = new Float64Array(2)
+const range = /* @__PURE__ */ new Float64Array(2)
 
 /**
  * `rayTriangle` of the range `range[0]` (near) to `range[1]` (far): whether the ray meets the
