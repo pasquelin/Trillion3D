@@ -47,9 +47,7 @@ import { composeItems } from '../placement/compose/gpuCompose.ts'
 import { mountBlendResources, prepareBlendKernels } from './resources.ts'
 import { lobedSurface } from './items.ts'
 import { activeResponsive } from '../frame/prepare/responsiveTarget.ts'
-import { keyFor, worldVariant } from '../frame/prepare/contractLight.ts'
-import { wantsContractLighting } from '../frame/prepare/lit.ts'
-import { FULL_CONTRACT } from '../lighting/deferred/contractCuts.ts'
+import { pickKeyOf, worldVariant } from '../frame/prepare/contractLight.ts'
 import { sameVariant, type BlendVariant } from './variant.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
 
@@ -258,16 +256,17 @@ function mountTransparent(rt: WebgpuPagesRuntime, device: GPUDevice) {
 
 /**
  * THE ENTRY OF A LAYER: the copies do not join the pass before the programs that draw them are compiled, as a render proxy is not created while its pipeline states precache.
- * The lights' key the frame will light them with is read as `askBlendReach` reads it, their lobes from their surfaces (`lobedSurface`); the program of that key is made, then
+ * The lights' key the frame will light them with is the one they are drawn with, read as `askBlendReach` reads it (`pickKeyOf`, kept over the waits), their lobes from
+ * their surfaces (`lobedSurface`); the program of that key is made, then
  * it is widened by the scope the copies bring (`reachedBy`, their modes and what they need: the display layers, the holdout, the responsiveness, the transmission) and
  * everything that scope reaches is compiled with no frame waiting (`BlendModePipelines.prepare`). The frames then find it made when the scene's reach widens (`reach`).
  */
-async function layersCompiled(rt: WebgpuPagesRuntime, copies: readonly BlendCopy[]) {
+export async function layersCompiled(rt: WebgpuPagesRuntime, copies: readonly BlendCopy[]) {
   const { blendPipelines } = rt.vis
   if (!blendPipelines) return
   const lobed =
       rt.blendState.lobed || copies.some((copy) => lobedSurface(copy.surface, limitOf(rt.vis))),
-    key = wantsContractLighting(rt) ? keyFor('blend', rt) : FULL_CONTRACT
+    key = { ...pickKeyOf(rt) }
   await blendPipelines.litAwaited(key, lobed)
   // Its own once landed; where it and its stand-in were refused, the one the pass draws with.
   const program = blendPipelines.lit(key, lobed)

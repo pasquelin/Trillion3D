@@ -39,8 +39,9 @@ export type SwappedProgram = {
  * lobes (`lobed`, read off its items), lent a ready program that serves it alone — one that leaves
  * out no code the frame needs —, none while its own compiles (`pick`). The pass draws with that one,
  * else with the program it drew with last (`drawnWith`): what the frame needs and no ready program
- * serves — a shadowed lamp added, a rectangle, a lobe — is swapped in (`swapped`, asked at the
- * frame's entry by `askBlendReach` through `compiledOrSwapped` on `device`): held for before the
+ * serves — a shadowed lamp added, a rectangle, a lobe — is swapped in (`swapped`, asked on the key
+ * the layers are drawn with, at the frame's entry by `askBlendReach` and at the draw by
+ * `litBlendPipelines`, through `compiledOrSwapped` on `device`): held for before the
  * session's first image alone, started after it, no frame held, the layers lit meanwhile without the
  * code the new light needs, and the view drawn again once it lands. The first program's failure falls
  * to the twin, whose own is the pass's (thrown where nothing lights in its place); every other

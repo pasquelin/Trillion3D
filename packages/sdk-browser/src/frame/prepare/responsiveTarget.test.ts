@@ -15,6 +15,7 @@ import {
   mountDevice,
   prepared,
   replay,
+  SERVED,
   targets,
   writesOf,
 } from '../../blend/translucentScene.fixture.ts'
@@ -92,6 +93,7 @@ test('the responsiveness pass is drawn under the temporal pass alone, into the r
     lit() {
       return this
     },
+    litSwapped: () => SERVED,
     reach: () => undefined,
   } as unknown as WebgpuPagesRuntime['vis']['blendPipelines']
   rt.blendState.responsive = true

@@ -144,8 +144,15 @@ export function targets(gpu: WebgpuGpuState) {
     },
   })
 }
+/** The program of a key as a program swapped in (`litSwapped`) where a ready one serves it: nothing to ask. */
+export const SERVED = { ready: true }
 /** The pipelines of every rank and every key a replayed pass draws with. */
-const anyPipelines = (): unknown => ({ at: () => ({}), lit: anyPipelines, reach: () => undefined })
+const anyPipelines = (): unknown => ({
+  at: () => ({}),
+  lit: anyPipelines,
+  litSwapped: () => SERVED,
+  reach: () => undefined,
+})
 /** The views pass `pass` writes, slot by slot (an empty one undefined). */
 export const writesOf = (pass: FakePass) => pass.colors.map((color) => color?.view)
 /**
