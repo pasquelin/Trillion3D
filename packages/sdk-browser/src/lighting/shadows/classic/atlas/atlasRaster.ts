@@ -16,7 +16,7 @@ import { NO_RASTERS, type GraphRasters } from '../../../../materials/graph/graph
 import { shadowMasks } from '../../../../visibility/shader/maskSets.ts'
 import { shadowWpo } from '../../../../visibility/shader/wpoSets.ts'
 import { preparedPipeline, type PreparedPipeline } from '../../../deferred/fullscreen.ts'
-import { vsmBufferGroup, vsmComputePipe, type VsmComputePipe } from '../../vsm/passKit.ts'
+import { vsmComputePipe, type VsmComputePipe } from '../../vsm/passKit.ts'
 import {
   VSM_RENDER_RASTER_SHARED_SPECS,
   VSM_RENDER_RASTER_VERTEX_SPECS,
@@ -32,7 +32,9 @@ import type { VsmLayout } from '../../vsm/layout.ts'
 import {
   vsmBindGroupEntries,
   vsmBindGroupLayoutEntries,
+  vsmFrameSetHeld,
   vsmSpecGroup,
+  type VsmPerFrameSet,
   type VsmResources,
 } from '../../vsm/resources.ts'
 import { atlasTileAt, type AtlasPlan } from './atlasPlan.ts'
@@ -63,6 +65,15 @@ const LABEL = `${RENDER_LABEL}.atlas`
 const CALLS = { first: `${LABEL}.raster`, second: `${LABEL}.rasterSecond` }
 /** Which raster call of a view pass draws into the atlas (`CALLS`). */
 export type AtlasCall = keyof typeof CALLS
+/** The compute passes of each call, the second sort's and the copy out's: one descriptor each, read at each frame. */
+const SORT_PASSES: Record<AtlasCall, GPUComputePassDescriptor> = {
+  first: { label: `${CALLS.first}.sort` },
+  second: { label: `${CALLS.second}.sort` },
+}
+const OUT_PASSES: Record<AtlasCall, GPUComputePassDescriptor> = {
+  first: { label: `${CALLS.first}.out` },
+  second: { label: `${CALLS.second}.out` },
+}
 /** The stages of the vertex and the fragment, read where a layout is made (the GPU globals do not exist at load). */
 const vertexFragment = () => GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT
 
@@ -115,7 +126,25 @@ export interface AtlasRaster {
   /** The copy out's pipe by the layers it joins (its text is assembled once). */
   copyOut: Map<number, VsmComputePipe>
   texture?: AtlasTexture
+  /** What a frame of the atlas works with, one object written again at each frame (`beginAtlas`). */
+  passes?: AtlasPasses
+  /** The groups a frame binds, made again only when what they bind moved, the two frame sets in turn each held
+   *  (`atlasGroups`). */
+  groups: VsmPerFrameSet<AtlasGroups>
+  /** The render passes' descriptors by layer — the clear's and each raster call's (`CALLS`) —, made the first time a
+   *  layer is drawn, the layer's view set at each frame. */
+  descriptors: Record<'clear' | AtlasCall, GPURenderPassDescriptor[]>
   destroy(): void
+}
+
+/** The groups a frame of the atlas binds (`atlasGroups`): the copy in's, the casters' group 1, the copy out's two and
+ *  the second sort's. */
+interface AtlasGroups {
+  copyIn: GPUBindGroup
+  raster1: GPUBindGroup
+  out0: GPUBindGroup
+  out1: GPUBindGroup
+  sort: GPUBindGroup
 }
 
 /** The casters' pipelines: a tier a pipeline, the one-sided rows' culling the back faces, the two-sided rows' none. */
@@ -206,6 +235,8 @@ export function createAtlasRaster(
     sort: new Map(),
     copyIn,
     copyOut: new Map(),
+    groups: vsmFrameSetHeld<AtlasGroups>(),
+    descriptors: { clear: [], first: [], second: [] },
     destroy() {
       atlas.texture?.texture.destroy()
       atlas.texture = undefined
@@ -328,70 +359,71 @@ export interface AtlasFrame {
   cached: boolean
 }
 
-/** Frame state between the clear/copy in and the draws: the groups over the frame's tables. */
+/** What a frame of the atlas works with between the clear and copy in and the draws, held by the atlas (`passes`) and
+ *  written again at each frame (`beginAtlas`), as the raster's own work is (`VsmRasterWork`). */
 export interface AtlasPasses {
   atlas: AtlasRaster
   frame: AtlasFrame
   /** The tiers the draws bind (`atlasTiers` of the frame's), every one compiled (`beginAtlas`). */
   tiers: readonly number[]
+  /** The atlas's layers a page: 2 where the static layer is kept. */
+  layers: number
   texture: AtlasTexture
   /** The second sort's buffers: the second list the draws read, the counts, the draw arguments. */
   sort: NonNullable<AtlasRaster['sortBuffers']>
-  /** The cull's sorted list, which the second sort reads. */
+  /** The cull's sorted list, which the second sort reads, and the raster's arguments it dispatches on. */
   sorted: GPUBuffer
-  raster1: GPUBindGroup
-  out: { pipeline: GPUComputePipeline; group0: GPUBindGroup; group1: GPUBindGroup }
+  args: GPUBuffer
+  groups: AtlasGroups
+  /** The copy out's pipeline for the frame's layers. */
+  out: GPUComputePipeline
 }
 
-/** The tiles of a plan that were placed: map id, corner and side in the atlas. */
-function placedTiles({ words }: Pick<AtlasPlan, 'words'>, mapCount: number) {
-  const tiles: { map: number; x: number; y: number; side: number; page: number }[] = []
-  for (let map = 0; map < mapCount; map++) {
-    const at = atlasTileAt(map)
-    if (words[at + 3])
-      tiles.push({
-        map,
-        x: words[at]! & 0xffff,
-        y: words[at]! >>> 16,
-        side: words[at + 1]!,
-        page: words[at + 7]!,
-      })
-  }
-  return tiles
-}
+/** The clear's render pass of layer `at`, its view set at each frame. */
+const clearPass = (at: number): GPURenderPassDescriptor => ({
+  label: `${LABEL}.clear ${at}`,
+  colorAttachments: [],
+  depthStencilAttachment: {
+    view: undefined as never,
+    depthClearValue: 0,
+    depthLoadOp: 'clear',
+    depthStoreOp: 'store',
+  },
+})
 
-/** Each of the atlas's layers (`views`, `copyIns.length` a page) cleared to zero in a render pass of
- *  its own, and a triangle drawn over each of its page's `tiles` by its copy pipeline (the cached
- *  depths copied in, `copyIn` bound). */
-function clearAtlas(
-  encoder: GPUCommandEncoder,
-  views: readonly GPUTextureView[],
-  tiles: ReturnType<typeof placedTiles>,
-  [copyIns, copyIn]: readonly [readonly (GPURenderPipeline | undefined)[], GPUBindGroup],
-) {
-  const layers = copyIns.length
-  views.forEach((view, at) => {
+/** A raster call's render pass of layer `at`, labelled `label`, its view set at each frame. */
+const rasterPass = (label: string, at: number): GPURenderPassDescriptor => ({
+  label: `${label} ${at}`,
+  colorAttachments: [],
+  depthStencilAttachment: { view: undefined as never, depthLoadOp: 'load', depthStoreOp: 'store' },
+})
+
+/** Each of the atlas's layers (`layers` a page) cleared to zero in a render pass of its own, and a
+ *  triangle drawn over each tile of its page the plan placed by its copy pipeline (the cached depths
+ *  copied in). */
+function clearAtlas(encoder: GPUCommandEncoder, passes: AtlasPasses) {
+  const { atlas, frame, texture, layers, groups } = passes
+  const { words } = frame.plan
+  for (let at = 0; at < texture.layers.length; at++) {
     const page = Math.floor(at / layers)
-    const pass = encoder.beginRenderPass({
-      label: `${LABEL}.clear ${at}`,
-      colorAttachments: [],
-      depthStencilAttachment: {
-        view,
-        depthClearValue: 0,
-        depthLoadOp: 'clear',
-        depthStoreOp: 'store',
-      },
-    })
-    pass.setPipeline(copyIns[at % layers]!)
-    pass.setBindGroup(0, copyIn)
-    for (const t of tiles) {
-      if (t.page !== page) continue
-      pass.setViewport(t.x, t.y, t.side, t.side, 0, 1)
-      pass.setScissorRect(t.x, t.y, t.side, t.side)
-      pass.draw(3, 1, 0, t.map)
+    const descriptor = (atlas.descriptors.clear[at] ??= clearPass(at))
+    descriptor.depthStencilAttachment!.view = texture.layers[at]!
+    const pass = encoder.beginRenderPass(descriptor)
+    pass.setPipeline(atlas.copyIn[at % layers]!.get()!)
+    pass.setBindGroup(0, groups.copyIn)
+    for (let map = 0; map < frame.mapCount; map++) {
+      // A tile's words: its corner (x | y << 16), its side, whether it was placed, the atlas page it lies in.
+      const tile = atlasTileAt(map)
+      if (!words[tile + 3] || words[tile + 7] !== page) continue
+      const x = words[tile]! & 0xffff,
+        y = words[tile]! >>> 16,
+        side = words[tile + 1]!
+      pass.setViewport(x, y, side, side, 0, 1)
+      pass.setScissorRect(x, y, side, side)
+      pass.draw(3, 1, 0, map)
     }
     pass.end()
-  })
+  }
 }
 
 /** Whether every pipeline a frame of the atlas binds is compiled — the copy in of each of its `layers`, the copy out, the second sort's
@@ -411,42 +443,70 @@ function atlasCompiled(
 
 /**
  * The atlas cleared and filled from the pool, before the frame's view passes: each layer a render pass that clears its layer to zero and draws a triangle over each tile (the cached
- * depths copied in). Returns the passes' state for the draws of `tiers` and the copy out, none while a pipeline they bind still compiles (`atlasCompiled`):
- * the frame draws every row the pool raster's way then, for no tile, and none is left out.
+ * depths copied in). Returns the passes' state for the draws of `tiers` and the copy out — the atlas's own object (`passes`), written again —, none
+ * while a pipeline they bind still compiles (`atlasCompiled`): the frame draws every row the pool raster's way then, for no tile, and none is left out.
+ * `buffers` are the raster's lists: the cull's `sorted` list and the `args` the second sort reads.
  */
 export function beginAtlas(
   encoder: GPUCommandEncoder,
   atlas: AtlasRaster,
   res: VsmResources,
   frame: AtlasFrame,
-  sorted: GPUBuffer,
+  buffers: Partial<Record<'sorted' | 'args', GPUBuffer>>,
   tiers: readonly number[],
 ): AtlasPasses | undefined {
-  const { device } = atlas
+  const sorted = buffers.sorted!,
+    args = buffers.args!
   const layers = frame.cached ? 2 : 1
   const total = layers * frame.plan.pages
   const sort = sortBuffersFor(atlas, sorted.size, total)
   if (!atlasCompiled(atlas, layers, sort.buckets, tiers)) return undefined
-  const copyIns = atlas.copyIn.slice(0, layers).map((p) => p.get())
-  const outPipe = copyOutPipe(atlas, layers)
-  const texture = atlasTexture(atlas, frame.plan.width, frame.plan.height, total)
+  const passes = (atlas.passes ??= {
+    ...{ atlas, frame, tiers, layers, sort, sorted, args },
+    // Written below, as every field, at each frame.
+    ...{ texture: undefined as never, groups: undefined as never, out: undefined as never },
+  })
+  passes.frame = frame
+  passes.tiers = tiers
+  passes.layers = layers
+  passes.texture = atlasTexture(atlas, frame.plan.width, frame.plan.height, total)
+  passes.sort = sort
+  passes.sorted = sorted
+  passes.args = args
+  passes.out = copyOutPipe(atlas, layers).pipeline!
+  passes.groups = atlasGroups(passes, res)
+  clearAtlas(encoder, passes)
+  return passes
+}
+
+/** The groups `passes` bind this frame, held by its atlas: made again only when what they bind moved — the frame set's
+ *  tables and the pool, the atlas buffer, the cull's list and the arguments, the second sort's buffers, the texture, the
+ *  layers —, the two frame sets in turn each held (`vsmFrameSetHeld`, the engine's bind cache). */
+function atlasGroups(passes: AtlasPasses, res: VsmResources) {
+  const { identity, slots } = passes.atlas.groups
+  const next = identity.next
+  next[0] = res.current
+  next[1] = res.pagePool
+  next[2] = passes.frame.buffer
+  next[3] = passes.sorted
+  next[4] = passes.args
+  next[5] = passes.sort
+  next[6] = passes.texture
+  next[7] = passes.layers
+  if (identity.moved()) slots[identity.slot] = makeGroups(passes, res)
+  return slots[identity.slot]!
+}
+
+/** The groups of `passes` over the tables of `res.current` (`atlasGroups`). */
+function makeGroups(passes: AtlasPasses, res: VsmResources): AtlasGroups {
+  const { atlas, frame, sort, sorted, args, texture, layers } = passes
+  const { device } = atlas
   const atlasEntry = { binding: ATLAS_COPY_ATLAS_BINDING, resource: { buffer: frame.buffer } }
-  const copyIn = vsmSpecGroup(
-    device,
-    atlas.copyGroup,
-    res,
-    atlasCopySpecs('read'),
-    `${LABEL}.copyIn`,
-    [atlasEntry],
-  )
-  clearAtlas(encoder, texture.layers, placedTiles(frame.plan, frame.mapCount), [copyIns, copyIn])
+  const outPipe = copyOutPipe(atlas, layers)
+  const read = atlasCopySpecs('read'),
+    atomic = atlasCopySpecs('atomic')
   return {
-    atlas,
-    frame,
-    tiers,
-    texture,
-    sort,
-    sorted,
+    copyIn: vsmSpecGroup(device, atlas.copyGroup, res, read, `${LABEL}.copyIn`, [atlasEntry]),
     raster1: device.createBindGroup({
       label: `${LABEL}.raster1`,
       layout: atlas.raster1,
@@ -457,22 +517,24 @@ export function beginAtlas(
         { binding: ATLAS_RASTER_BINDING, resource: { buffer: frame.buffer } },
       ],
     }),
-    out: {
-      pipeline: outPipe.pipeline!,
-      group0: vsmSpecGroup(
-        device,
-        outPipe.groups[0]!,
-        res,
-        atlasCopySpecs('atomic'),
-        `${LABEL}.out0`,
-        [atlasEntry],
-      ),
-      group1: device.createBindGroup({
-        label: `${LABEL}.out1`,
-        layout: outPipe.groups[1]!,
-        entries: [{ binding: 0, resource: texture.array }],
-      }),
-    },
+    out0: vsmSpecGroup(device, outPipe.groups[0]!, res, atomic, `${LABEL}.out0`, [atlasEntry]),
+    out1: device.createBindGroup({
+      label: `${LABEL}.out1`,
+      layout: outPipe.groups[1]!,
+      entries: [{ binding: 0, resource: texture.array }],
+    }),
+    sort: device.createBindGroup({
+      label: `${LABEL}.sort`,
+      layout: sortPipes(atlas, sort.buckets, layers)[0]!.groups[0]!,
+      entries: sequentialEntries([
+        { buffer: frame.buffer },
+        { buffer: args },
+        { buffer: sorted },
+        { buffer: sort.counts },
+        { buffer: sort.sorted },
+        { buffer: sort.draws },
+      ]),
+    }),
   }
 }
 
@@ -485,25 +547,16 @@ export function drawAtlas(
   passes: AtlasPasses,
   call: AtlasCall,
   pageGroup: GPUBindGroup,
-  args: GPUBuffer,
 ) {
   const { atlas, frame, texture, sort } = passes
-  const layers = frame.cached ? 2 : 1
-  const buckets = texture.layers.length
-  sortRecords(encoder, passes, call, args, layers)
-  for (let at = 0; at < buckets; at++) {
-    const pass = encoder.beginRenderPass({
-      label: `${CALLS[call]} ${at}`,
-      colorAttachments: [],
-      depthStencilAttachment: {
-        view: texture.layers[at]!,
-        depthLoadOp: 'load',
-        depthStoreOp: 'store',
-      },
-    })
+  sortRecords(encoder, passes, call)
+  for (let at = 0; at < texture.layers.length; at++) {
+    const descriptor = (atlas.descriptors[call][at] ??= rasterPass(CALLS[call], at))
+    descriptor.depthStencilAttachment!.view = texture.layers[at]!
+    const pass = encoder.beginRenderPass(descriptor)
     pass.setViewport(0, 0, frame.plan.width, frame.plan.height, 0, 1)
     pass.setBindGroup(0, pageGroup)
-    pass.setBindGroup(1, passes.raster1)
+    pass.setBindGroup(1, passes.groups.raster1)
     for (const t of passes.tiers) {
       pass.setPipeline(atlas.tiers[t]!.get()!)
       // The tiers the atlas draws are the first of the list (`ATLAS_BIN_TIERS`), so a tier's number is its place.
@@ -513,42 +566,32 @@ export function drawAtlas(
   }
 }
 
-/** The records of `args`' draws sorted by (tier, tile layer) into the second list, in a compute pass: clear the counts, count, lay the offsets and the draw arguments, scatter. */
+/** The records of the raster's draws (`args`) sorted by (tier, tile layer) into the second list, in a compute pass: clear the counts, count, lay the offsets and the draw arguments, scatter. */
 function sortRecords(
   encoder: GPUCommandEncoder,
-  { atlas, sort, sorted, frame }: AtlasPasses,
+  { atlas, sort, layers, args, groups }: AtlasPasses,
   call: AtlasCall,
-  args: GPUBuffer,
-  layers: number,
 ) {
-  const [count, offsets, scatter] = sortPipes(atlas, sort.buckets, layers)
-  encoder.clearBuffer(sort.counts, 0, atlasBinCountWords(sort.buckets) * 4)
-  const group = vsmBufferGroup(atlas.device, count!.groups[0]!, [
-    { buffer: frame.buffer },
-    args,
-    sorted,
-    sort.counts,
-    sort.sorted,
-    sort.draws,
-  ])
-  const pass = encoder.beginComputePass({ label: `${CALLS[call]}.sort` })
-  pass.setBindGroup(0, group)
   // Compiled, as the atlas's every pipeline, before the frame's passes were begun (`atlasCompiled`).
-  pass.setPipeline(count!.pipeline!)
+  const pipes = sortPipes(atlas, sort.buckets, layers)
+  encoder.clearBuffer(sort.counts, 0, atlasBinCountWords(sort.buckets) * 4)
+  const pass = encoder.beginComputePass(SORT_PASSES[call])
+  pass.setBindGroup(0, groups.sort)
+  pass.setPipeline(pipes[0]!.pipeline!)
   pass.dispatchWorkgroupsIndirect(args, VSM_RENDER_ARGS_BIN * 4)
-  pass.setPipeline(offsets!.pipeline!)
+  pass.setPipeline(pipes[1]!.pipeline!)
   pass.dispatchWorkgroups(1)
-  pass.setPipeline(scatter!.pipeline!)
+  pass.setPipeline(pipes[2]!.pipeline!)
   pass.dispatchWorkgroupsIndirect(args, VSM_RENDER_ARGS_BIN * 4)
   pass.end()
 }
 
 /** The tiles joined to the pool, in a compute pass: once an image after the last draw, or after each raster call that the occlusion pyramid is built over (it reads the pool). */
 export function copyOutAtlas(encoder: GPUCommandEncoder, passes: AtlasPasses, call: AtlasCall) {
-  const out = encoder.beginComputePass({ label: `${CALLS[call]}.out` })
-  out.setPipeline(passes.out.pipeline)
-  out.setBindGroup(0, passes.out.group0)
-  out.setBindGroup(1, passes.out.group1)
+  const out = encoder.beginComputePass(OUT_PASSES[call])
+  out.setPipeline(passes.out)
+  out.setBindGroup(0, passes.groups.out0)
+  out.setBindGroup(1, passes.groups.out1)
   out.dispatchWorkgroups(ATLAS_COPY_GROUPS_ACROSS, passes.frame.mapCount)
   out.end()
 }
