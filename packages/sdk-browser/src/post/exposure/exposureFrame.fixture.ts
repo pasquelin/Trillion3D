@@ -40,8 +40,9 @@ export function viewOf(
   } as unknown as WebgpuPagesRuntime
 }
 
-/** What an image of the view is drawn from: its size, the image metered and the scene's chain. */
-type ImageParts = { size?: number[]; view?: GPUTextureView; scene?: SceneChain }
+/** What an image of the view is drawn from: its size, the image metered and the scene's chain —
+ *  `null` for none, an image the meter measures nothing of. */
+export type ImageParts = { size?: number[]; view?: GPUTextureView; scene?: SceneChain | null }
 
 /** One image of the view at wall time `wall` ms encoded into `encoder`: the clocks taken as the
  *  frame takes them, the pre-exposure begun, the exposure encoded. */
@@ -59,7 +60,7 @@ export function encodedImage(
   takeGraphClocks(rt.run.graphClocks, rt.context.worldClock, wall)
   const pre = beginPreExposure(rt, encoder)
   const settings = resolveSettings(EXPOSURE_RULES, rt.context)
-  encodeExposure(rt, device, encoder, scene, view, size, false, settings, pre)
+  encodeExposure(rt, device, encoder, scene ?? undefined, view, size, false, settings, pre)
   return pre
 }
 
