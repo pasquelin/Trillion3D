@@ -63,6 +63,9 @@ function mergeSegment(plays: readonly BenchPlay[], name: string) {
     /** Each play's programs asked during the segment, by label in the order asked. */
     programsAsked: of.map((segment) => segment.numbers.programsAsked),
     drawn: of.map((segment) => `${segment.numbers.drawn}/${segment.numbers.frames}`),
+    /** Each play's drawn frames not read whole, by why (`notWholeCounts`): left out of its times,
+     *  none for a play of a run file older than the count. */
+    notWhole: of.map((segment) => segment.numbers.notWhole),
     /** The middle play's passes and commands: the play whose time is the median. */
     passes: mid.passes,
     benchPasses: mid.benchPasses,
