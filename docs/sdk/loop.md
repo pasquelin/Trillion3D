@@ -4,6 +4,9 @@ The world draws a frame on every display tick while the page shows. A hidden pag
 and the frames' own cost space them: a scene the device cannot draw on every tick is begun every
 `s` ticks on average, `s` its frames' cost and 1 ms, on the whole ticks around it in the evenest
 order (2.25 ticks: 2, 2, 2, 3), each image shown a fixed number of ticks after its frame began.
+The 1 ms of margin assumes an image is shown at the first vsync after its work and its present's
+copy end on the device — no compositor deadline before that vsync, the copy within the margin; a
+device proof that sees images a tick late on time by this rule says the margin is too short.
 The pace takes the least spacing whose every image is shown on time at one delay: `ceil(s)` ticks
 on, or a tick later — at the next frame's tick for a whole spacing; for a fraction, a frame begun
 before the last image went on the canvas holding its work till that present, while the main view
