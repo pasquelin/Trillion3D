@@ -16,7 +16,7 @@
 // from it: before it, the world opens (an `auto` world decides its quality by the hardware
 // benchmark, its programs compile), seconds of the page's own time, which the display plays at its
 // period and the run does not count (`OPENING`). The run lasts `seconds` past it, and on until
-// `JUDGED` frames were drawn under way, at a heavy load as at a light one.
+// `JUDGED` images drawn under way were shown (`timedFrom`), at a heavy load as at a light one.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
@@ -25,6 +25,7 @@ import * as played from './playedDisplay.ts'
 // The engine's own source modules: the same instances the measured world runs, so the ledger of compiles in flight is the world's.
 import { heldCompiles } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { families } from '../../../packages/sdk-browser/src/session/host/families.ts'
+import { holdsImage } from '../../../packages/sdk-browser/src/frame/loop/slot.ts'
 import {
   createWebgpuPagesRuntime,
   type WebgpuPagesRuntime,
@@ -92,8 +93,8 @@ const height = (x: number, z: number) => 0.4 * Math.sin(x / 13) * Math.sin(z / 1
 
 /**
  * Drives the car on a canvas drawn at `pixelRatio` (the GPU's load: a ratio of 3 draws nine times
- * the pixels of 1) for `seconds` of the display's time, and on until `JUDGED` frames were drawn
- * under way (`UNDER_WAY`), and reads every frame drawn.
+ * the pixels of 1) for `seconds` of the display's time, and on until `JUDGED` images drawn under
+ * way (`UNDER_WAY`) were shown, and reads every frame drawn.
  */
 export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: number }) {
   return runOnDevice<CadenceReading>(async (_device, _events, result) => {
@@ -246,26 +247,25 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       })
       const refreshes = Math.round((seconds * 1000) / played.REFRESH)
       const images = played.playImages<Omit<CadenceFrame, 'shown'>>()
-      let drawnUnderWay = 0
       for (k = 0; k < (first.at ?? 0) + OPENING; k++) {
-        if (k - (first.at ?? k) >= refreshes && drawnUnderWay >= played.JUDGED) break
+        const judged = images.timedFrom(played.UNDER_WAY)
+        if (k - (first.at ?? k) >= refreshes && judged >= played.JUDGED) break
         if (display.waiting && images.queued(k) < QUEUED) {
           last.frame = undefined
           display.refresh(k)
           const takes = canvasTakes.read(),
-            drawn = last.frame as Omit<CadenceFrame, 'shown' | 'gpu' | 'answer'> | undefined
+            drawn = last.frame as Omit<CadenceFrame, 'shown' | 'gpu' | 'answer'> | undefined,
+            holds = !!runtime && holdsImage(runtime)
           if (!drawn || !caught.device) images.refresh(k, takes)
           else {
             // The image's work alone on the GPU, then its time: the display places it by it.
             const start = performance.now()
             await caught.device.queue.onSubmittedWorkDone()
             const answer = performance.now() - start
-            images.refresh(k, takes, { ...drawn, gpu: drawn.timer ?? answer, answer })
-            if (drawn.drawn >= played.UNDER_WAY) drawnUnderWay++
+            images.refresh(k, takes, { ...drawn, gpu: drawn.timer ?? answer, answer }, holds)
           }
         }
-        // The engine's answers, the physics worker's ticks and the pages land between refreshes;
-        // while the world opens, a refresh of the page's own time.
+        // Answers, physics ticks and pages land between refreshes; opening, the page's own time.
         await new Promise((done) => setTimeout(done, first.at === undefined ? played.REFRESH : 0))
         if (world.physics.error) throw new Error(String(world.physics.error))
       }
