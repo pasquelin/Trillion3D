@@ -64,9 +64,10 @@ picture handed, written, turned, scaled or taken back
 owes the view the cube that shows it (`oweCubes`), the rays restarted once, as the last cube it owes
 is whole (`landed`); what its faces
 read over it — the light's part and place, the pre-exposure, the scene's lights (`LightStore.epoch`:
-the sun, the fog, the atmosphere), the fog, the clouds and, where they drift or storm, their time
-(`cloudMaterialReadsTime`: clouds that do neither are the same at every time), the sky meshes'
-image — is held from frame to frame while a backdrop is shown (`captureLook.ts`; a world without
+the sun, the fog, the atmosphere), the fog, the clouds and, where the capture draws them
+(`capturedClouds`) and they drift or storm (`cloudMaterialReadsTime`), their time — clouds that do
+neither, or that it keeps out, are the same in its cube at every time —, the sky meshes' image — is
+held from frame to frame while a backdrop is shown (`captureLook.ts`; a world without
 one reads none of it), its move owing the cubes too — the rays restarted once a cube under way holds
 it, where the capture is sliced; a cube made whole at each image follows a look that moves at each
 (the clouds' drift, the eye's adaptation) as a light without a backdrop follows its sky, the rays
