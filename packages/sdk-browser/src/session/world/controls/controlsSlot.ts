@@ -94,8 +94,9 @@ export const controlState = (kind: WorldControls): ControlState => ({
   ...{ hands: null, pawn: null, before: null, seen: false },
 })
 
-/** The settings of the spring arm: a possessed pawn's own while one is in hand. */
-const ARM: ReadonlySet<string> = new Set(Object.keys(CHARACTER_ARM_DEFAULTS))
+/** The settings of the spring arm: a possessed pawn's own while one is in hand, and what the
+ *  controller in place works its arm out of again at a write (`PawnHands.heard`). */
+export const ARM_SETTINGS: ReadonlySet<string> = new Set(Object.keys(CHARACTER_ARM_DEFAULTS))
 
 /** Whether the controller in place moves on its own — cruising, a stick input held, a turn, a
  *  character's input asking a walk, a jump or a crouch — or a setting changed moves the camera of
@@ -150,7 +151,7 @@ export function controllerSlot(
   /** The arm a write of `name` reaches: the pawn's in hand, from the call that took it — its
    *  controller made or not —, else the kept settings. */
   const holder = (name: string): Record<string, unknown> =>
-    state.pawn && ARM.has(name) ? (armOf(state.pawn) as never) : settings
+    state.pawn && ARM_SETTINGS.has(name) ? (armOf(state.pawn) as never) : settings
   /** Hands every kept setting to the controller in place, where it has them; an arm works its
    *  plan out of them. */
   const bound = (live: Controller) => {
