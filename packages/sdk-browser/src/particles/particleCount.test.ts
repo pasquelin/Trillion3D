@@ -6,11 +6,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { writtenBytes } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ParticleEmitter } from '../../../sdk-core/src/fluids/emitter.ts'
 import type { ParticlePool } from '../../../sdk-core/src/fluids/particles.ts'
 import { createWebgpuParticles } from './gpu/webgpuParticles.ts'
 import { STEP } from './gpu/stepLayout.ts'
+import { lastEntries } from './gpu/batchedWorld.fixture.ts'
 import { NO_TALLY } from './gpu/stateWgsl.ts'
 import { createParticleSet } from './emitterSet.ts'
 import { PARTICLES_PASS } from '../diagnostic/time/stage/passLabels.ts'
@@ -47,12 +47,6 @@ async function counting() {
 const stagingOf = (gpu: ReturnType<typeof fakeDevice>) =>
   gpu.buffers.find(({ usage, label }) => usage & 1 && label?.endsWith('counts'))!
 
-/** The words of the last image's steps: its round's sets' heads, then each pool's entry. */
-const entriesOf = (gpu: ReturnType<typeof fakeDevice>) => {
-  const steps = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' steps')).at(-1)!
-  return new Uint32Array(writtenBytes(steps).slice().buffer).subarray(STEP.words)
-}
-
 test('WebGPU: a counted pool is counted by its step, its words cleared ahead and copied after the pass', async () => {
   const { gpu, frame } = await counting()
   const { commands, entries, dispatches, windows } = frame()
@@ -66,7 +60,7 @@ test('WebGPU: a counted pool is counted by its step, its words cleared ahead and
     'the two pools’ plan, windows, births and bound, no count of its own',
   )
   assert.deepEqual(entries, ['plan', 'main', 'emit', 'bound'], 'no count after the steps')
-  const words = entriesOf(gpu)
+  const words = lastEntries(gpu)
   assert.deepEqual(
     [words[STEP.at.tally], words[STEP.words + STEP.at.tally]],
     [0, NO_TALLY],
@@ -78,7 +72,7 @@ test('WebGPU: two counted pools have a word each, in their own steps’ words', 
   const { gpu, pools, frame } = await counting()
   pools[1].counted = true
   assert.deepEqual(frame().entries, ['plan', 'main', 'emit', 'bound'])
-  const words = entriesOf(gpu)
+  const words = lastEntries(gpu)
   assert.deepEqual([words[STEP.at.tally], words[STEP.words + STEP.at.tally]], [0, 1])
 })
 

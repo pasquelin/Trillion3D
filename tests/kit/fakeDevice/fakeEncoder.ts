@@ -7,10 +7,10 @@ import type {
   FakeResolve,
   FakeTextureBufferCopy,
   FakeTextureCopy,
+  KernelGroups,
 } from './fakeRecords.ts'
 import { renderPass, type FakeDraw, type FakePass, type PassCommands } from './fakeRenderPass.ts'
 import { copyTexels } from './fakeResources.ts'
-import type { KernelGroups } from './fakeRecords.ts'
 import { taking } from './takenArgs.ts'
 import {
   TIMED_APART,

@@ -181,14 +181,11 @@ export type FakeDeviceOptions = {
 /** The groups a compute pass has set, by index, each with its dynamic offsets. */
 export type KernelGroups = Array<{ bind: unknown; offsets?: number[] } | undefined>
 
-/** A dispatch as a test's double reads it (`FakeDeviceOptions.kernel`). */
-export type KernelCall = {
-  direct?: number
-  rows?: number
-  buffer?: GPUBuffer
-  offset?: number
+/** A dispatch as a test's double reads it (`FakeDeviceOptions.kernel`): its grid or its arguments'
+ *  buffer (`FakeDispatch`), every group set, and its pipeline — its module's code among it. */
+export type KernelCall = Omit<FakeDispatch, 'pass' | 'entryPoint'> & {
   groups: KernelGroups
-  pipeline?: { entryPoint: string }
+  pipeline?: { entryPoint: string; module?: { code?: string } }
 }
 
 /** A pages backend run whole on the device: a MiB a buffer and a binding, its pipelines built at

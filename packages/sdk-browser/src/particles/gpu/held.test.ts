@@ -13,11 +13,11 @@ import {
   type ParticleEmitterSpec,
 } from '../../../../sdk-core/src/fluids/emitter.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
-import { writtenBytes } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { createWebgpuParticles, type SeenView } from './webgpuParticles.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { STEP } from './stepLayout.ts'
 import { CURVE_ROWS } from './curveTable.ts'
+import { lastEntries } from './batchedWorld.fixture.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const TRIANGLE = [0, 0, 0, 1, 0, 0, 0, 1, 0]
@@ -104,12 +104,8 @@ test('one empty word for the draw, given back with it', async () => {
 
 /** The first row of its mesh shape's triangles among its arena's tables, `entry`'s of the last
  *  image's steps, the entries after their round's sets' heads: 0 for none. */
-function meshRow(gpu: ReturnType<typeof fakeDevice>, entry: number) {
-  const steps = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' steps')).at(-1)!
-  return new Uint32Array(writtenBytes(steps).slice().buffer)[
-    (1 + entry) * STEP.words + STEP.at.mesh
-  ]
-}
+const meshRow = (gpu: ReturnType<typeof fakeDevice>, entry: number) =>
+  lastEntries(gpu)[entry * STEP.words + STEP.at.mesh]
 
 test('a mesh shape’s triangles take rows of its arena’s tables, given back once the shape is another', async () => {
   const { gpu, frame } = stepper()

@@ -7,12 +7,15 @@ import {
 } from '../../../packages/sdk-browser/src/particles/gpu/depthSortWgsl.ts'
 import { PARTICLE_FLOATS } from '../../../packages/sdk-core/src/fluids/particles.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
-import { ARENA_HEAD_BYTES } from '../../../packages/sdk-browser/src/particles/gpu/stateWgsl.ts'
+import {
+  ARENA_HEAD_BYTES,
+  WINDOW_BYTES,
+} from '../../../packages/sdk-browser/src/particles/gpu/stateWgsl.ts'
 
-/** Words of an arena's state before its particles (`ARENA_HEAD_BYTES`): its members' windows, eight
- *  words each. */
+/** Words of an arena's state before its particles (`ARENA_HEAD_BYTES`): its members' windows,
+ *  `WINDOW_BYTES` each. */
 const HEAD_WORDS = ARENA_HEAD_BYTES / 4,
-  WINDOW_WORDS = 8
+  WINDOW_WORDS = WINDOW_BYTES / 4
 
 /**
  * A sorted pool's list (`depthSortWgsl.ts`), replayed on the sort's last dispatch (`poolScatter`) by

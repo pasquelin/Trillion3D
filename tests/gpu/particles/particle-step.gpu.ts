@@ -43,6 +43,7 @@ import {
 import {
   PARTICLE_BYTES,
   partialsAt,
+  SET_ARGS_FIRST,
   setArgsAt,
 } from '../../../packages/sdk-browser/src/particles/gpu/arena.ts'
 import { slotsOf } from '../../../packages/sdk-browser/src/particles/gpu/arenas.ts'
@@ -59,7 +60,7 @@ type Steps = { programs: string[]; capacity: number; images: Image[] }
 type Planned = [patch: ParticleSpawn, births: number, dt: number, times: number]
 
 /** Bytes of a slot of the image's words: the round's set's head, then the pool's entry. */
-const SLOT = 256
+const SLOT = STEP.words * 4
 
 /** The image's words: its round's one set's head — its entry the first, one of it, its starts the
  *  first, its dispatch the first set's —, then the pool's entry, `step` with its place: member 0,
@@ -67,7 +68,7 @@ const SLOT = 256
  *  its set's first workgroup. */
 function roundWords(step: readonly number[]) {
   const words = new Uint32Array((2 * SLOT) / 4)
-  words.set([0, 1, 0, ARENA_MEMBERS], SET_HEAD.at.first)
+  words.set([0, 1, 0, SET_ARGS_FIRST], SET_HEAD.at.first)
   const entry = words.subarray(SLOT / 4)
   entry.set(step)
   const at = STEP.at

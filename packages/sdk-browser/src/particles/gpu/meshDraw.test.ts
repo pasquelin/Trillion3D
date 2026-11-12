@@ -52,7 +52,6 @@ function program(spec: Partial<ParticleEmitterSpec>, velocity: number[], rotatio
     drawScope(
       { ...structOf(DRAW, words.buffer), clip: new Mat(IDENTITY) },
       [particle, particle, particle, particle],
-      { first: 0 },
       { tables: [0, 1, 2].map((c) => CORNERS.slice(c * 4, c * 4 + 4)) },
     ),
   )

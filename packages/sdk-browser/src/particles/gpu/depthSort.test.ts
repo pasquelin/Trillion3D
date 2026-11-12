@@ -142,14 +142,9 @@ test('a sort is none, viewDepth or viewDistance; its draw reads the list where i
   const { vs } = shaderRun<{ vs: (v: number, i: number) => { local: number[] } }>(
     particleDrawShader(drawModules(pool.spawn)),
     ['vs'],
-    drawScope(
-      { ...structOf(DRAW, words.buffer), ...axes },
-      particles,
-      { first: 0 },
-      {
-        sorted: { slots: [2, 0, 1] },
-      },
-    ),
+    drawScope({ ...structOf(DRAW, words.buffer), ...axes }, particles, {
+      sorted: { slots: [2, 0, 1] },
+    }),
   )
   assert.deepEqual([vs(0, 0).local[2], vs(0, 1).local[2]], [-3, -1], 'slot 2, then slot 0')
 })

@@ -1,9 +1,14 @@
-// The world the arenas' proofs run (`batched.test.ts`, `arenas.test.ts`): pools on the fake device,
-// their step kernels replayed through the shipped programs where it runs them
-// (`fakeParticleStep.ts`), each image stepped and drawn, and the bytes a pool holds in its arena.
+// The world the arenas' proofs run (`batched.test.ts`, `arenas.test.ts`, `skippedTime.test.ts`,
+// `stepAllocation.test.ts`): pools on the fake device, their step kernels replayed through the
+// shipped programs where it runs them (`fakeParticleStep.ts`), each image stepped and drawn; the
+// pools the batched step's proofs run, here and on a GPU (`batched-step.gpu.ts`); the bytes a pool
+// holds in its arena; and the entries of the last image's step words.
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import type { FakeDeviceOptions } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import {
+  writtenBytes,
+  type FakeDeviceOptions,
+} from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { particleKernel } from '../../../../../tests/kit/fakeDevice/fakeParticleStep.ts'
 import {
   ParticleEmitter,
@@ -13,10 +18,44 @@ import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
 import { ARENA_HEAD_BYTES, WINDOW_BYTES } from './stateWgsl.ts'
 import { PARTICLE_BYTES } from './arena.ts'
+import { STEP } from './stepLayout.ts'
 
 /** The view every image of the world sees: the identity, from the origin. */
-export const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const SEEN = { viewProj: IDENTITY, eye: [0, 0, 0], time: 0, world: IDENTITY }
+
+/** Emitters of several sets of modules — a drag and a wind, a curl noise, a speed curve, a mesh
+ *  shape —, rates, bursts and a warm-up of many steps; their slots fit one arena's first room. */
+export const BATCHED: readonly ParticleEmitterSpec[] = [
+  { capacity: 100, rate: 300, lifetime: 0.3, seed: 1 },
+  { capacity: 70, rate: 200, lifetime: [0.1, 0.4], drag: 2, wind: {}, seed: 2 },
+  { capacity: 130, rate: 500, lifetime: 0.2, curlNoise: { strength: 3 }, seed: 3 },
+  { capacity: 64, lifetime: 1, seed: 4 },
+  {
+    capacity: 90,
+    rate: 100,
+    lifetime: 0.5,
+    warmup: 0.4,
+    speedOverLife: [{ at: 1, value: 0 }],
+    seed: 5,
+  },
+  {
+    capacity: 50,
+    rate: 150,
+    lifetime: 0.25,
+    shape: { kind: 'mesh', positions: [0, 0, 0, 1, 0, 0, 0, 1, 0] },
+    seed: 6,
+  },
+]
+
+/** A pool of 64 that fills and wraps its ring within a few images, seeded `seed`, `more` its own. */
+export const busy = (
+  seed: number,
+  more: Partial<ParticleEmitterSpec> = {},
+): ParticleEmitterSpec => ({
+  ...{ capacity: 64, rate: 600, lifetime: 0.5, seed },
+  ...more,
+})
 
 /** A world of `specs` on a fake device of `limits` whose particle kernels run (`particleKernel`)
  *  where it `runs`: `frame(burst, order)` steps and draws an image — a burst given each pool of no
@@ -49,20 +88,39 @@ export function world(
   }
   const states = () =>
     gpu.buffers
-      .filter((held) => held.label.endsWith(' arena state') && !gpu.destroyed.includes(held))
+      .filter((held) => held.label?.endsWith(' arena state') && !gpu.destroyed.includes(held))
       .map((held) => (held as unknown as { data: Uint8Array }).data)
   const state = () => states().at(-1)!
   return { gpu, particles, emitters, pools, frame, state, states }
 }
 
-/** `pool`'s window and slots among `bytes`, its arena's state, as member `member` from slot
- *  `base`. */
-export const placeOf = (bytes: Uint8Array, pool: ParticlePool, member: number, base: number) => ({
-  window: Array.from(bytes.subarray(member * WINDOW_BYTES, member * WINDOW_BYTES + 20)),
+/** A world of pools on the fake device (`world`). */
+export type World = ReturnType<typeof world>
+
+/** The window and the slots of a pool of `capacity` among `bytes`, its arena's state, as member
+ *  `member` from slot `base`: the bytes of each. */
+export const placeOf = (
+  bytes: Uint8Array | readonly number[],
+  capacity: number,
+  member: number,
+  base: number,
+) => ({
+  window: Array.from(bytes.slice(member * WINDOW_BYTES, member * WINDOW_BYTES + 20)),
   slots: Array.from(
-    bytes.subarray(
+    bytes.slice(
       ARENA_HEAD_BYTES + base * PARTICLE_BYTES,
-      ARENA_HEAD_BYTES + (base + pool.capacity) * PARTICLE_BYTES,
+      ARENA_HEAD_BYTES + (base + capacity) * PARTICLE_BYTES,
     ),
   ),
 })
+
+/** The instances a window holds, from its bytes `window` (`placeOf`): its live slots' span. */
+export const instancesOf = (window: readonly number[]) =>
+  new Uint32Array(Uint8Array.from(window).buffer)[1]
+
+/** The words of the last image's steps on `gpu` past its first round's sets' heads: each pool's
+ *  entry, `STEP.words` apart. */
+export function lastEntries(gpu: ReturnType<typeof fakeDevice>) {
+  const steps = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(' steps')).at(-1)!
+  return new Uint32Array(writtenBytes(steps).slice().buffer).subarray(STEP.words)
+}

@@ -14,34 +14,15 @@ import {
   type ParticleEmitterSpec,
 } from '../../../packages/sdk-core/src/fluids/emitter.ts'
 import { createWebgpuParticles } from '../../../packages/sdk-browser/src/particles/gpu/webgpuParticles.ts'
-import {
-  ARENA_HEAD_BYTES,
-  WINDOW_BYTES,
-} from '../../../packages/sdk-browser/src/particles/gpu/stateWgsl.ts'
-import { PARTICLE_BYTES } from '../../../packages/sdk-browser/src/particles/gpu/arena.ts'
 import { slotsOf } from '../../../packages/sdk-browser/src/particles/gpu/arenas.ts'
+import {
+  BATCHED,
+  instancesOf,
+  placeOf,
+} from '../../../packages/sdk-browser/src/particles/gpu/batchedWorld.fixture.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 
-/** Emitters of several sets of modules — a drag and a wind, a curl noise, a speed curve, a mesh
- *  shape —, rates, bursts and a warm-up of many steps; their slots fit one arena's first room. */
-const SPECS: ParticleEmitterSpec[] = [
-  { capacity: 100, rate: 300, lifetime: 0.3, seed: 1 },
-  { capacity: 70, rate: 200, lifetime: [0.1, 0.4], drag: 2, wind: {}, seed: 2 },
-  { capacity: 130, rate: 500, lifetime: 0.2, curlNoise: { strength: 3 }, seed: 3 },
-  { capacity: 64, lifetime: 1, seed: 4 },
-  {
-    ...{ capacity: 90, rate: 100, lifetime: 0.5, warmup: 0.4 },
-    ...{ speedOverLife: [{ at: 1, value: 0 }], seed: 5 },
-  },
-  {
-    capacity: 50,
-    rate: 150,
-    lifetime: 0.25,
-    shape: { kind: 'mesh', positions: [0, 0, 0, 1, 0, 0, 0, 1, 0] },
-    seed: 6,
-  },
-]
 const IMAGES = 40
 
 /** The engine's step of `specs` on `device`: a burst for each first, stepped once every program
@@ -84,36 +65,27 @@ async function stepped(device: GPUDevice, specs: readonly ParticleEmitterSpec[])
   return { bytes: Array.from(bytes), failures }
 }
 
-/** The pools stepped together, then each alone, on one device. */
+/** The pools of `BATCHED` stepped together, then each alone, on one device. */
 async function together() {
   const gpu = await openGpuDevice()
   if (!gpu) throw new Error('no WebGPU adapter')
-  const all = await stepped(gpu.device, SPECS)
+  const all = await stepped(gpu.device, BATCHED)
   const alone = []
-  for (const spec of SPECS) alone.push(await stepped(gpu.device, [spec]))
+  for (const spec of BATCHED) alone.push(await stepped(gpu.device, [spec]))
   const adapter = (await gpu.fermer()).court
   return { adapter, all, alone, errors: gpu.errors }
 }
-
-/** A pool of `capacity`'s window and slots among `bytes`, as member `member` from slot `base`. */
-const placeOf = (bytes: readonly number[], capacity: number, member: number, base: number) => ({
-  window: bytes.slice(member * WINDOW_BYTES, member * WINDOW_BYTES + 20),
-  slots: bytes.slice(
-    ARENA_HEAD_BYTES + base * PARTICLE_BYTES,
-    ARENA_HEAD_BYTES + (base + capacity) * PARTICLE_BYTES,
-  ),
-})
 
 test('pools stepped together in one dispatch a set end as each stepped alone, bit for bit', async () => {
   const { adapter, all, alone, errors } = await runOnDawn(together, undefined)
   const failed = [...errors, ...all.failures, ...alone.flatMap(({ failures }) => failures)]
   assert.deepEqual(failed, [], `WebGPU errors on ${adapter}`)
   let base = 0
-  SPECS.forEach(({ capacity }, member) => {
+  BATCHED.forEach(({ capacity }, member) => {
     const got = placeOf(all.bytes, capacity, member, base),
       want = placeOf(alone[member].bytes, capacity, 0, 0)
     assert.deepEqual(got.window, want.window, `pool ${member}'s window on ${adapter}`)
-    assert.ok(new Uint32Array(Uint8Array.from(got.window).buffer)[1] > 0 || member === 3)
+    assert.ok(instancesOf(got.window) > 0 || member === 3)
     assert.deepEqual(got.slots, want.slots, `pool ${member}'s slots on ${adapter}`)
     base += slotsOf(capacity)
   })

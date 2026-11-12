@@ -1,8 +1,7 @@
 // The records a frame reads by name keep V8's fast properties: a struct's words (`fieldLayout`), a
 // session's layout and its cluster state, a surface's record, a readback ring, the card raster and a
 // guide packing's vertex pair. Each was a dictionary — members given one by one past a few, an
-// accessor in a literal —, every read of it a lookup by name. The particles' scene depth is no
-// record: the step's layout reads the image's view from fields of its own (`roundLayout.ts`).
+// accessor in a literal —, every read of it a lookup by name.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dictionaries, saturateEmptyShape } from '../../../../math/src/fastProperties.fixture.ts'

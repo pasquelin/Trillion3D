@@ -15,9 +15,8 @@ import { ARENA_HEAD_BYTES } from './stateWgsl.ts'
 import { PARTICLE_BYTES } from './arena.ts'
 import { DEPTH_GROUP } from './collisionWgsl.ts'
 import type { SeenView } from './stepPlan.ts'
-import { world } from './batchedWorld.fixture.ts'
+import { busy, world, type World } from './batchedWorld.fixture.ts'
 
-type World = ReturnType<typeof world>
 type Look = ReturnType<typeof look>
 
 /** The image's view: a camera turned about the vertical and moved off the origin, a projection
@@ -30,12 +29,6 @@ const SEEN: SeenView = {
   depth: {} as GPUTextureView,
   drawn: [8, 8],
 }
-
-/** A pool of 64 that fills and wraps its ring within a few images, seeded `seed`. */
-const busy = (seed: number, more: Partial<ParticleEmitterSpec> = {}): ParticleEmitterSpec => ({
-  ...{ capacity: 64, rate: 600, lifetime: 0.5, seed },
-  ...more,
-})
 
 /** The seed of the pool the page counts. */
 const COUNTED = 8

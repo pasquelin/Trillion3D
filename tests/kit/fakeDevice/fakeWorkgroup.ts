@@ -4,9 +4,10 @@
 // every lane, then handed back in the next, the buffers each run wrote restored between, until a
 // run learns what it was handed.
 import { shaderRun } from '../../../packages/sdk-browser/src/materials/texture/shaderRun.fixture.ts'
+import { WORKGROUP_THREADS } from '../../../packages/sdk-browser/src/gpu/dispatch/grid.ts'
 
-/** The lanes of the engine's one-dimensional workgroup (`WORKGROUP_THREADS`). */
-const LANES = 64
+/** The lanes of the engine's one-dimensional workgroup. */
+const LANES = WORKGROUP_THREADS
 
 type Ref = { get: () => number }
 type Span = number[]
@@ -76,7 +77,7 @@ export function runWorkgroup(
   scope: object,
   [wg, n]: [number[], number[]],
   held: readonly Uint8Array[],
-  shared: Record<string, number> = {},
+  shared: Record<string, number>,
 ) {
   const before = held.map((bytes) => bytes.slice())
   let taught: Learnt | undefined

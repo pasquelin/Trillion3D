@@ -25,7 +25,7 @@ test('a pool whose time ahead was skipped ends as one stepped through it: none o
   const both = [skipped, stepped]
   // Six born, slots 0 to 5, the programs landed.
   for (let i = 0; i < 4; i++, await tick()) for (const made of both) made.frame(i ? 0 : 6)
-  const born = placeOf(skipped.state(), skipped.pools[0], 0, 0).slots
+  const born = placeOf(skipped.state(), spec.capacity, 0, 0).slots
   for (let slot = 0; slot < 6; slot++) assert.ok(particle(born, slot).alive, `slot ${slot} born`)
   // Thirty seconds: skipped at once, or stepped a second an image, too short to skip.
   skipped.emitters[0].advance(30)
@@ -45,7 +45,7 @@ test('a pool whose time ahead was skipped ends as one stepped through it: none o
   // step over it.
   for (const made of both) made.frame(4)
   for (const made of both) made.frame()
-  const [got, want] = both.map((made) => placeOf(made.state(), made.pools[0], 0, 0))
+  const [got, want] = both.map((made) => placeOf(made.state(), spec.capacity, 0, 0))
   assert.deepEqual(got.window, want.window, 'the window')
   const live = []
   for (let slot = 0; slot < spec.capacity; slot++) {

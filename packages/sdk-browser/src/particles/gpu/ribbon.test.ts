@@ -75,14 +75,9 @@ function vertex(spec: Partial<ParticleEmitterSpec>, particles: ReturnType<typeof
   const { vs } = shaderRun<{ vs: (v: number, i: number) => Out }>(
     particleDrawShader(drawModules(pool.spawn)),
     ['vs'],
-    drawScope(
-      { ...structOf(DRAW, words.buffer), ...view },
-      particles,
-      { first: 0 },
-      {
-        sorted: { head: [2 * total, 1, 0, 0, 0, 0, 0, 0], slots: particles.map((_, i) => i) },
-      },
-    ),
+    drawScope({ ...structOf(DRAW, words.buffer), ...view }, particles, {
+      sorted: { head: [2 * total, 1, 0, 0, 0, 0, 0, 0], slots: particles.map((_, i) => i) },
+    }),
   )
   const out = vs(v, 0)
   const round = (x: number[]) => x.map((n) => Math.round(n * 1e5) / 1e5 + 0)

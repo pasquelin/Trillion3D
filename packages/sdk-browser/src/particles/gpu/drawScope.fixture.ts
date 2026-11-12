@@ -4,18 +4,14 @@
 
 /**
  * The scope of the one pool whose words are `draw` — its member, first slot and table rows 0 unless
- * given —, its window `window` its arena's first head, `particles` its arena's slots, and the rest
- * of `more` (its arena's `tables`, a sorted pool's list): the scope its vertex stage reads (`vs`).
+ * given —, its window from slot 0 its arena's first head, `particles` its arena's slots, and the
+ * rest of `more` (its arena's `tables`, a sorted pool's list, the depth and a picture): the scope
+ * its vertex and fragment stages read.
  */
-export function drawScope(
-  draw: object,
-  particles: readonly unknown[],
-  window: object = { first: 0 },
-  more: object = {},
-) {
+export function drawScope(draw: object, particles: readonly unknown[], more: object = {}) {
   return {
     draw: { member: 0, base: 0, curves: 0, corners: 0, ...draw },
-    state: { heads: [window], particles },
+    state: { heads: [{ first: 0 }], particles },
     tables: [],
     ...more,
   }
