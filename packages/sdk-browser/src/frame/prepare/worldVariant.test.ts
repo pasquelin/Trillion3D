@@ -11,6 +11,7 @@ import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { SceneLink } from '../../../../sdk-core/src/world/object/sceneLink.ts'
 import { WaterExclusionVolume } from '../../../../sdk-core/src/world/object/waterExclusionVolume.ts'
 import { worldVariant } from './contractLight.ts'
+import { BLEND_SAMPLED_TEXTURES_ASKED } from '../../gpu/core/stageStorage.ts'
 
 test('frame entries at rest make no variant of the world; a setting written makes one, then it is kept again', async () => {
   const { rt, gpu } = await drawnQuad()
@@ -49,8 +50,16 @@ test('a water exclusion volume placed at rest, no setting written, asks the cut;
 })
 
 test('a device lost or given, no setting written, asks the sorting by what the device binds', async () => {
-  // The kit's device, binding the ten storage buffers a fragment stage the sorting asks (`grantsOit`).
-  const grants = { ...BACKEND, limits: { ...BACKEND.limits, maxStorageBuffersPerShaderStage: 10 } }
+  // The kit's device, binding the ten storage buffers a fragment stage the sorting asks and the sampled textures the engine asks of an
+  // adapter, the collect's depth among them (`grantsOit`).
+  const grants = {
+    ...BACKEND,
+    limits: {
+      ...BACKEND.limits,
+      maxStorageBuffersPerShaderStage: 10,
+      maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ASKED,
+    },
+  }
   const { rt, gpu } = await drawnQuad({}, undefined, grants)
   Object.assign(rt.context, { oitSortedPixels: true })
   trackSettings(rt.context)

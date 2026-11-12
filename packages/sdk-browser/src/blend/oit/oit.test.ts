@@ -33,6 +33,7 @@ import {
 import { oitDebugLines, OIT_PIXEL_BYTES, readOitPixel } from './oitDebug.ts'
 import { oitPipelineSet, oitRank } from './oitPipelines.ts'
 import { grantsOit } from './oitResources.ts'
+import { BLEND_SAMPLED_TEXTURES_ASKED } from '../../gpu/core/stageStorage.ts'
 
 test('the settings are the reference defaults', () => {
   const defaults = Object.fromEntries(Object.entries(RULES).map(([k, r]) => [k, r.default]))
@@ -175,10 +176,21 @@ test('the pass that blends leaves the ranks the sorted pass has a pipeline for t
   )
 })
 
-test('a device grants the sorted translucency from ten storage buffers a fragment stage', () => {
-  assert.ok(!grantsOit({ limits: { maxStorageBuffersPerShaderStage: 9 } } as GPUDevice))
-  assert.ok(!grantsOit({ limits: { maxStorageBuffersPerShaderStage: 8 } } as GPUDevice))
-  assert.ok(grantsOit({ limits: { maxStorageBuffersPerShaderStage: 10 } } as GPUDevice))
+test('a device grants the sorted translucency from ten storage buffers a fragment stage, and the collect’s depth beside the blends’ textures', () => {
+  // The sampled textures the engine asks of an adapter (`WEBGPU_REQUIRED_LIMITS`): the collect's depth among them.
+  const textures = { maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ASKED }
+  const device = (limits: Record<string, number>) => ({ limits }) as unknown as GPUDevice
+  assert.ok(!grantsOit(device({ maxStorageBuffersPerShaderStage: 9, ...textures })))
+  assert.ok(!grantsOit(device({ maxStorageBuffersPerShaderStage: 8, ...textures })))
+  assert.ok(grantsOit(device({ maxStorageBuffersPerShaderStage: 10, ...textures })))
   const own = { maxStorageBuffersPerShaderStage: 10, maxStorageBuffersInFragmentStage: 8 }
-  assert.ok(!grantsOit({ limits: own } as unknown as GPUDevice))
+  assert.ok(!grantsOit(device({ ...own, ...textures })))
+  // WebGPU's sixteen: the blends' group holds sixteen, the collect's depth would be a seventeenth — unless the object shadow's read folds
+  // it into its packed table (`foldsDepth`).
+  const sixteen = device({
+    maxStorageBuffersPerShaderStage: 10,
+    maxSampledTexturesPerShaderStage: 16,
+  })
+  assert.ok(!grantsOit(sixteen), 'the buffers granted, the depth not: nothing sorts')
+  assert.ok(grantsOit(sixteen, true), 'the depth folded into the packed table')
 })
