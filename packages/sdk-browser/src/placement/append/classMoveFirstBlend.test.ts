@@ -1,0 +1,62 @@
+// The first move of a session into the blend pass (`classMove.ts`), in a session that never held a
+// blended drawable: what the image it lands in binds and a frame would only start once it landed —
+// the front stage, here — is compiled before it lands, no frame waiting (`prepareJoiningStages`,
+// `layersCompiled`); the old class is drawn every image meanwhile, and the swap happens in one image,
+// the stage found made. Before, the stage was started at the entry of the image the move landed in
+// and asked by that same image, the next one held on it.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  census,
+  imagesUntil,
+  movingSession,
+  rowSource,
+  still,
+  surfaceOf,
+  writeMode,
+} from './classMove.fixture.ts'
+import { renderWebgpuPages } from '../../frame/render/render.ts'
+import { flushWebgpuPages } from '../../frame/render/flush.ts'
+import { camera } from '../../frame/backend/testScenes.fixture.ts'
+import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+
+/** The images the main view held on compiles so far (`heldEmptyByAnswer`). */
+const heldOnPipelines = (rt: WebgpuPagesRuntime) => rt.run.heldEmptyByAnswer.pipelines ?? 0
+
+/** One image drawn as the page draws it, what landed meanwhile joining at its entry. */
+async function image(rt: WebgpuPagesRuntime) {
+  renderWebgpuPages(rt, camera())
+  await rt.growth?.making
+  await flushWebgpuPages(rt)
+}
+
+test('the first move into the blend pass holds no image: the old class is drawn until the front stage it binds is compiled, then swapped in one image', async () => {
+  const surface = surfaceOf()
+  const source = rowSource(surface)
+  // A view whose depth pyramid folds the transparents in: the front pass runs once one is drawn.
+  const { rt, gpu } = await movingSession([source], { hizFoldTransparents: true }, {
+    ...BACKEND,
+    asyncPipelines: true,
+  })
+  // From now on the front stages compile when the test lets them; every other pipeline as asked.
+  const late: (() => void)[] = []
+  const compile = gpu.device.createRenderPipelineAsync.bind(gpu.device)
+  gpu.device.createRenderPipelineAsync = (descriptor) =>
+    descriptor.fragment?.module.label?.includes('front stage')
+      ? new Promise<GPURenderPipeline>((made) => late.push(() => made(compile(descriptor))))
+      : compile(descriptor)
+  const held = heldOnPipelines(rt)
+  assert.equal(writeMode(rt, [surface], 'blend', 0.5), undefined, 'taken')
+  for (let at = 0; at < 40 && !late.length; at++) await image(rt)
+  assert.ok(late.length > 0, 'the front stage the move reaches is compiled')
+  assert.equal(census(rt).blended, 0, 'compiled before the move lands: the old class drawn')
+  for (let at = 0; at < 8; at++) {
+    await image(rt)
+    assert.deepEqual([census(rt).live, census(rt).blended], [1, 0], 'the old class, every image')
+  }
+  assert.equal(heldOnPipelines(rt), held, 'no image held while it compiles')
+  for (const land of late.splice(0)) land()
+  await imagesUntil(rt, () => still(rt) && census(rt).blended === 1)
+  assert.equal(heldOnPipelines(rt), held, 'none held at the swap: the stage found made')
+})

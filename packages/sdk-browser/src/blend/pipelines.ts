@@ -592,11 +592,11 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
     water?.prepare(),
   ]
   // What the program is built with is awaited here; what the scene reaches later is asked, the
-  // frames waiting for it.
-  reach.onChange(() => {
-    blendsCatchUp.ask()
-    const compiling = Promise.all(others())
-    track(device, compiling, true, 'blend mode programs')
+  // frames waiting for it — or, for a layer that has not joined, started, the layer waiting for it.
+  reach.onChange((held) => {
+    const catchUp = held ? blendsCatchUp.ask() : blendsCatchUp.prepare()
+    const compiling = Promise.all([catchUp, ...others()])
+    track(device, compiling, held, 'blend mode programs')
     return compiling
   })
   await Promise.all([blendsCatchUp.prepare(), ...others()])
@@ -619,9 +619,9 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
     reach: reach.reach,
     prepare: (next) => {
       // The scope a layer about to join widens this program's by, taken without telling the programs (the frames wait for none): everything it reaches is compiled here,
-      // the routed modes, the display program, the holdout, the responsive, the transmission, the double passes and the water included.
+      // the routed modes, the display program, the holdout, the responsive, the transmission, the double passes and the water included; then in the other programs, awaited too.
       reach.reach(next, true)
-      return Promise.all([blendsCatchUp.prepare(), ...others()]).finally(reach.announce)
+      return Promise.all([blendsCatchUp.prepare(), ...others()]).finally(() => reach.announce())
     },
     lit: (frame, lobed) => setup.programs().pick(frame, lobed)?.pipelines,
     litAwaited: (frame, lobed) => setup.programs().awaited(frame, lobed),
