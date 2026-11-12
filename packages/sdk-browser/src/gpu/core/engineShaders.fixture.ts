@@ -53,6 +53,7 @@ import { HAIR_SHADERS } from './engineShaders.hair.fixture.ts'
 import { HETEROGENEOUS_VOLUME_SHADERS } from './engineShaders.heterogeneousVolumes.fixture.ts'
 import { CAPSULE_SHADOW_SHADERS } from './engineShaders.capsuleShadows.fixture.ts'
 import { PATH_TRACING_SHADERS } from './engineShaders.pathTracing.fixture.ts'
+import { copyShaders } from './engineShaders.copies.fixture.ts'
 import { RECT_LIGHT_ATLAS_SHADERS } from './engineShaders.rectLightAtlas.fixture.ts'
 import { TOON_SHADERS } from './engineShaders.toon.fixture.ts'
 import { HIT_LIGHTING_SHADERS } from './engineShaders.hitLighting.fixture.ts'
@@ -256,6 +257,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   ...HETEROGENEOUS_VOLUME_SHADERS,
   ...CAPSULE_SHADOW_SHADERS,
   ...PATH_TRACING_SHADERS,
+  ...copyShaders(),
   ...RECT_LIGHT_ATLAS_SHADERS,
   ...TOON_SHADERS,
   ...HIT_LIGHTING_SHADERS,

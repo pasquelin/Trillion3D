@@ -56,6 +56,7 @@ import { AMBIENT_OCCLUSION_RULES } from '../../../../sdk-core/src/contracts/ambi
 import { AMBIENT_CUBEMAP_RULES } from '../../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
 import { REFLECTION_CAPTURE_RULES } from '../../../../sdk-core/src/contracts/reflectionCaptureOptions.ts'
 import { LIGHT_FUNCTION_RULES } from '../../../../sdk-core/src/contracts/lightFunctionOptions.ts'
+import { FOLIAGE_RULES } from '../../../../sdk-core/src/contracts/foliageOptions.ts'
 import { SAMPLED_LIGHTS_RULES } from '../../../../sdk-core/src/contracts/sampledLightsOptions.ts'
 import { PATH_TRACING_RULES } from '../../../../sdk-core/src/contracts/pathTracingOptions.ts'
 import { LIGHT_PROFILE_RULES } from '../../../../sdk-core/src/contracts/lightProfileOptions.ts'
@@ -164,6 +165,8 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   // The ambient cubemap: a white tint at an intensity of 1, the cube none.
   ...resolveSettings(AMBIENT_CUBEMAP_RULES, {}),
   ...resolveSettings(REFLECTION_CAPTURE_RULES, {}),
+  // The foliage: every copy drawn and the grass at its own density, the reference's level 3.
+  ...resolveSettings(FOLIAGE_RULES, {}),
   // The light functions: the reference's atlas defaults, the translucent layers off.
   ...resolveSettings(LIGHT_FUNCTION_RULES, {}),
   // The light profiles' atlas: the reference's 256 texels a slice and 32 profiles.

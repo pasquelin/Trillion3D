@@ -5,6 +5,8 @@
 // Clips that loop only: a marker passed at the end of a lap is the one before the next lap's
 // first. Nothing is made: the markers are read where they lie.
 import type { Clip, ClipMoment } from '../clip.ts'
+import { clockOf, type Clocked } from '../actionSlots.ts'
+import { CLIP_AT, handed } from '../handOver.ts'
 
 /** Refuses `clip` when its markers are not by time: a lap is read in their order. `what` names
  *  the state that plays it. */
@@ -18,12 +20,13 @@ export function markersByTime(clip: Clip, what: string) {
 /** Which marker names count: those every clip of the blend holds. */
 export type MarkerNames = (name: string) => boolean
 
-/** Where a lap of `clip` stands at its time `t` by its markers `valid` names: the time of the
+/** Where a lap of `clip` stands at its time `out.at` by its markers `valid` names: the time of the
  *  marker before (`from`, one lap back if none), of the one after (`to`, one lap on if none) and
- *  their ranks; `false` when no marker counts. */
-function between(clip: Clip, t: number, valid: MarkerNames, out: Span) {
+ *  their ranks; `false` when no marker counts. The time handed in the record (`handOver.ts`). */
+function between(clip: Clip, valid: MarkerNames, out: Span) {
   const markers = clip.markers ?? [],
-    d = clip.duration
+    d = clip.duration,
+    t = out.at
   let before = -1,
     after = -1,
     first = -1,
@@ -42,8 +45,8 @@ function between(clip: Clip, t: number, valid: MarkerNames, out: Span) {
   out.to = after >= 0 ? markers[after].time : markers[first].time + d
   return true
 }
-type Span = { before: number; after: number; from: number; to: number }
-const leading: Span = { before: 0, after: 0, from: 0, to: 0 }
+type Span = { at: number; before: number; after: number; from: number; to: number }
+const leading: Span = { at: 0, before: 0, after: 0, from: 0, to: 0 }
 
 /** The next marker of `markers` after rank `i` whose name counts, its rank; laps round. */
 function nextValid(markers: readonly ClipMoment[], i: number, valid: MarkerNames) {
@@ -54,9 +57,6 @@ function nextValid(markers: readonly ClipMoment[], i: number, valid: MarkerNames
   return i
 }
 
-/** A clip at a time: an action. */
-type Timed = { readonly clip: Clip; clipTime(): number }
-
 /** Where `markerSync` puts the follower: a number kept, never one a call returns, which V8 would
  *  box each update. */
 export const synced = { time: 0 }
@@ -64,14 +64,18 @@ export const synced = { time: 0 }
 /**
  * Whether `follower` has a time matching where `leader` stands, by the markers `valid` names — put
  * in `synced.time`; `false` when they share none, or the follower holds no pair of the leader's two.
- * Of several pairs, the one nearest where the follower stands.
+ * Of several pairs, the one nearest where the follower stands. Each clip time read in place
+ * (`clockOf`).
  */
-export function markerSync(leaderAt: Timed, followerAt: Timed, valid: MarkerNames): boolean {
+export function markerSync(leaderAt: Clocked, followerAt: Clocked, valid: MarkerNames): boolean {
   const leader = leaderAt.clip,
-    follower = followerAt.clip,
-    t = leaderAt.clipTime(),
-    at = followerAt.clipTime()
-  if (!between(leader, t, valid, leading)) return false
+    follower = followerAt.clip
+  clockOf(leaderAt)
+  const t = handed[CLIP_AT]
+  clockOf(followerAt)
+  const at = handed[CLIP_AT]
+  leading.at = t
+  if (!between(leader, valid, leading)) return false
   const lead = leader.markers!,
     fraction = leading.to > leading.from ? (t - leading.from) / (leading.to - leading.from) : 0
   const markers = follower.markers ?? [],

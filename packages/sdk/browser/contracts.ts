@@ -23,9 +23,11 @@ export type {
   CompiledNodeList,
   CompiledNodeSettings,
   CompilerEvent,
+  CompilerWarning,
   PrepareOptions,
   ProgressPointer,
   ReusedFolder,
+  TablesWarning,
 } from '../../sdk-core/src/contracts/compilerJob.ts'
 export type {
   DepthOfFieldOptions,
@@ -37,7 +39,11 @@ export type {
   DisplacementMapWire,
   MeshDisplacementBakeSettingsWire,
 } from '../../sdk-core/src/contracts/displacementBakeAbi.ts'
-export type { GraphMaterial, GraphTextureFile } from '../../sdk-core/src/contracts/graphBakeAbi.ts'
+export type {
+  GraphMaterial,
+  GraphTextureFile,
+  GraphWrap,
+} from '../../sdk-core/src/contracts/graphBakeAbi.ts'
 export type {
   HlodApproximation,
   HlodSimplifySettings,

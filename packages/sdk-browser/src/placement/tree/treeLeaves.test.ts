@@ -42,6 +42,7 @@ test('a root taken in place has its leaf written on the frame the cut takes it',
     nodes: view(),
     frames: view(),
     parented: false,
+    copies: false,
   }
   // The leaves kernel, compiled off the frame before the frame encodes.
   leafKernel(false)(device).ask()
@@ -56,4 +57,20 @@ test('a root taken in place has its leaf written on the frame the cut takes it',
   assert.equal(listed, 1, 'one leaf named')
   assert.ok(2 < rootCount, `rank 2 is under the pass's ${rootCount} roots: its leaf is written`)
   assert.equal(rootCount, rt.rootWorlds!.held, 'the roots the tables hold, the one count')
+})
+
+test('the leaves of copies that fade hold no frame: their kernel starts at the first ask and is taken once it landed', async () => {
+  const { device } = fakeDevice()
+  const rt = {
+    gpu: { device },
+    vis: { fadesCopies: true, placementGpu: { buffer: {} } },
+  } as unknown as WebgpuPagesRuntime
+  const leaves = treeLeaves(rt)
+  assert.equal(leaves.copies!(false), false, 'its kernel compiles: the plain leaves meanwhile')
+  assert.ok(!heldCompiles(device).includes(TREE_LEAVES_PASS), 'no frame waits for it')
+  await pipelinesSettled(device)
+  assert.equal(leaves.copies!(false), true, 'landed: the next fit writes the copies’ leaves')
+  assert.equal(leaves.copies!(true), true, 'the other width landed too: a tree remade at it')
+  rt.vis.fadesCopies = false
+  assert.equal(leaves.copies!(false), false, 'a session whose copies do not fade: the plain ones')
 })

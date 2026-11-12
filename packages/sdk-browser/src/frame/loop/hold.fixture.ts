@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { holdWebgpuFrame, keepWebgpuFrame } from './hold.ts'
 import { NO_RASTERS } from '../../materials/graph/graphRasters.ts'
 import type { GuideSet } from '../../guides/guideSet.ts'
@@ -15,7 +16,6 @@ import type { createDeferredLighting } from '../../lighting/deferred/deferred.ts
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { WebgpuEffects } from '../../post/effects/webgpuEffects.ts'
 import { createKindSettings } from '../../post/effects/kindSettings.ts'
-import { deferredLightingHarness } from './deferredHarness.fixture.ts'
 import type { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
@@ -169,7 +169,8 @@ export function settledRt() {
 /** The image the frame entry ends on (`../render/gpuCut.ts`): its number moves on, the world's time it was drawn at is stamped (`WebgpuRun.drawnTime`, none without a world), the frame is kept. */
 export function keptImage(rt: WebgpuPagesRuntime) {
   rt.run.frame++
-  rt.run.drawnTime = rt.context.worldClock?.() ?? Number.NaN
+  const clock = rt.context.worldClock
+  rt.run.drawnTime = clock ? clock[0] : Number.NaN
   keepWebgpuFrame(rt)
 }
 

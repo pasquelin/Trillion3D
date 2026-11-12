@@ -55,15 +55,21 @@ function renderRecorder() {
 }
 
 const view = {} as GPUTextureView,
-  // A pool's step state: the draw reads its instances from the window its step wrote there; its
-  // look, the plain one.
+  // A pool's step state, the first member of its arena: the draw reads its instances from the window
+  // its step wrote in its arena's state; its look, the plain one.
   kept = () =>
     ({
-      state: states.createBuffer({
-        label: 'state',
-        size: 64,
-        usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.STORAGE,
-      }),
+      arena: {
+        state: states.createBuffer({
+          label: 'state',
+          size: 64,
+          usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.STORAGE,
+        }),
+        tables: states.createBuffer({ label: 'tables', size: 16, usage: GPUBufferUsage.STORAGE }),
+        generation: 0,
+      },
+      member: 0,
+      slots: { start: 0, size: 64 },
       look: PLAIN_LOOK,
       lookKey: '',
       ring: { born: 0 },

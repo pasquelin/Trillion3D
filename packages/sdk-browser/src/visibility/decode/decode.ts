@@ -9,8 +9,9 @@ import { decodePlanSource, decodeSource } from './decodeWgsl.ts'
 
 /** What the decode reads and writes, buffer by buffer in the bindings' order (`DECODE_BINDING`):
  *  the list of visible clusters and the cluster records the cut holds, the roots' worlds, the
- *  placements' records and results, the decoded clusters, and the work buffer; and the dispatch
- *  arguments the plan writes (`args`, `DECODE_ARGS_BYTES`). */
+ *  placements' records and results, the decoded clusters, the work buffer and, for the copies'
+ *  variant alone, the copies' fade groups (`fades`); and the dispatch arguments the plan writes
+ *  (`args`, `DECODE_ARGS_BYTES`). */
 export type DecodeInputs = {
   visible: GPUBuffer
   info: GPUBuffer
@@ -19,11 +20,12 @@ export type DecodeInputs = {
   outputs: GPUBuffer
   pages: GPUBuffer
   work: GPUBuffer
+  fades?: GPUBuffer
   args: GPUBuffer
 }
 
 /** The decode's bindings' kinds, in their order: the writable ones the decoded clusters and the work
- *  buffer. */
+ *  buffer; the last, the copies' fade groups, the copies' variant's alone. */
 const KINDS = [
   'read-only-storage',
   'read-only-storage',
@@ -32,6 +34,7 @@ const KINDS = [
   'read-only-storage',
   'storage',
   'storage',
+  'read-only-storage',
 ] as const satisfies readonly GPUBufferBindingType[]
 /** The plan's: the list read, the work buffer and the arguments written. */
 const PLAN_KINDS = [
@@ -40,11 +43,12 @@ const PLAN_KINDS = [
   'storage',
 ] as const satisfies readonly GPUBufferBindingType[]
 
-/** The decode's stages, per pass, compiled off the thread. */
+/** The decode's stages, per pass, compiled off the thread; the copies' variant's with `copies`. */
 function createDecodeStages(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
   planLayout: GPUBindGroupLayout,
+  copies: boolean,
 ) {
   const constants = groupWidthConstants(groupWidth(device.limits))
   const planModule = device.createShaderModule({
@@ -52,8 +56,8 @@ function createDecodeStages(
     code: decodePlanSource(),
   })
   const decodeModule = device.createShaderModule({
-    label: 'Trillion3D visible cluster decode',
-    code: decodeSource(),
+    label: `Trillion3D visible cluster decode${copies ? ' of copies' : ''}`,
+    code: decodeSource(copies),
   })
   const planPipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [planLayout] })
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
@@ -71,11 +75,13 @@ function createDecodeStages(
   return stages
 }
 
-/** The groups of the plan and of the decode, each made again when a buffer it names moved. */
+/** The groups of the plan and of the decode, each made again when a buffer it names moved: the
+ *  decode's `kinds` buffers (the fade groups the copies' variant's alone). */
 function createDecodeGroups(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
   planLayout: GPUBindGroupLayout,
+  kinds: number,
 ) {
   const held = heldGroup(),
     heldPlan = heldGroup()
@@ -88,19 +94,12 @@ function createDecodeGroups(
     next[4] = inputs.outputs
     next[5] = inputs.pages
     next[6] = inputs.work
-    next.length = KINDS.length
+    next[7] = inputs.fades
+    next.length = kinds
     if (held.identity.moved())
       held.group = device.createBindGroup({
         layout,
-        entries: bufferEntries([
-          inputs.visible,
-          inputs.info,
-          inputs.rootWorlds,
-          inputs.placements,
-          inputs.outputs,
-          inputs.pages,
-          inputs.work,
-        ]),
+        entries: bufferEntries(next.slice(0, kinds) as GPUBuffer[]),
       })
     return held.group!
   }
@@ -127,13 +126,16 @@ function createDecodeGroups(
  * `inputs.pages` from the index they hold in the list of visible clusters, and the clusters whose
  * vertices a deformation moves are listed in the work buffer (`DEFORM`). The plan's group and the
  * decode's are set in turn at index 0: the decode's dispatch reads its arguments from a buffer
- * only the plan's group binds.
+ * only the plan's group binds. With `copies`, the variant of a session that draws copies of models'
+ * instances (`decodeSource`), which binds the copies' fade groups (`DecodeInputs.fades`) too: a
+ * session that draws none runs the decode of seven buffers.
  */
-export function createGpuDecode(device: GPUDevice) {
-  const layout = device.createBindGroupLayout({ entries: computeBufferEntries(KINDS) })
+export function createGpuDecode(device: GPUDevice, copies = false) {
+  const kinds = KINDS.slice(0, copies ? KINDS.length : KINDS.length - 1)
+  const layout = device.createBindGroupLayout({ entries: computeBufferEntries(kinds) })
   const planLayout = device.createBindGroupLayout({ entries: computeBufferEntries(PLAN_KINDS) })
-  const stages = createDecodeStages(device, layout, planLayout)
-  const { group, planGroup } = createDecodeGroups(device, layout, planLayout)
+  const stages = createDecodeStages(device, layout, planLayout, copies)
+  const { group, planGroup } = createDecodeGroups(device, layout, planLayout, kinds.length)
   return joined({
     /** Whether every stage is compiled. */
     get ready() {

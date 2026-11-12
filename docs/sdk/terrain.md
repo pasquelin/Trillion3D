@@ -65,7 +65,7 @@ turn or scale it as any node.
 | `blendLayers(g, inputs, heights?)`                                    | Mixes one wire a layer in a material graph by the painted weights.                                    |
 | `physicalMaterial`, `setComponentPhysicalMaterial(x, z, material)`    | What quads no layer dominates are made of, terrain-wide and by component.                             |
 | `surfaceAt(x, z)`                                                     | The quad under a local point, the layer dominating it and what it is made of.                         |
-| `dispose()`                                                           | Lets every component go and leaves the world.                                                         |
+| `dispose()`                                                           | Lets every component go and leaves the world; `destroy()` leaves it alike.                            |
 
 A write outside the terrain, with values of another length, or with a height or an offset that is no
 finite number, is refused (`INVALID_TERRAIN`) and writes nothing; so are such heights at `create`.
@@ -163,6 +163,75 @@ draws the level it wears until the one the views ask is built whole: a camera cu
 frame, and the image converges to the levels the views ask. A write over a level being built lands
 in it.
 
+## Grass
+
+`terrain.grass(world, land, options)` grows grass where a layer is painted, as the reference's
+landscape grass type (`ULandscapeGrassType`, fed by the layer's weight). Its code is a family of
+its own (`terrainGrass`), fetched by the first call; a world without grass steps nothing more.
+
+```ts
+const meadow = await terrain.grass(world, land, {
+  layer: 'grass', // by name or rank
+  varieties: [
+    { model: blades, density: 400, endCullDistance: 60, startCullDistance: 40, scaleX: [0.8, 1.2] },
+    { model: flowers, density: 20, useGrid: false, alignToSurface: false, castShadow: false },
+  ],
+})
+meadow.instanceCount // the copies grown now
+world.foliage = { grassDensityScale: 0.5 } // grown anew at half the density
+meadow.dispose()
+```
+
+Each variety (`FGrassVariety`) names a compiled model and the reference's fields, with its
+defaults: `density` copies per 100 m² where the layer weighs 1 (400, at most 1000), `useGrid` a
+jittered grid (`true`; `false`, a Halton sequence) and its `placementJitter` (1), the
+`startCullDistance` its copies' fade begins at and the `endCullDistance` past which they are not
+drawn (100 m each), the `allowedDensityRange` of weights it grows at (`[0, 1]`), its `scaling`
+(`'uniform'`, `'free'` or `'lockXZ'` — the reference's `LockXY`, its z up) and `scaleX`, `scaleY`
+(up), `scaleZ` ranges, `randomRotation` and `alignToSurface` (`true`) and `castShadow` (`true`).
+Any other value — out of its range, or of another kind: a range that is no list of two numbers, a
+flag that is not `true` or `false`, a `name` that is no text — is refused by name with its option
+(`INVALID_GRASS`) before it is read; a model streamed by cells as `object.instances` refuses it
+(`INVALID_INSTANCES`). The grass keeps its own copy of each range: the page's list written later
+changes nothing. `enableDensityScaling` (`true`) makes the grass follow
+`world.foliage.grassDensityScale` (`grass.DensityScale`, the foliage quality group).
+
+Grown as the reference's builder grows a grass component: each variety over each component, cut
+into subsections a side past 65 536 copies, `⌈√(area · density / 100)⌉` cells a side; each cell's
+point jittered by two numbers of the piece's `FRandomStream` (its seed the grass's name, the
+component's place, its subsection's and its variety's rank), kept where the layer's weight —
+bilinear between the four samples about it — lies in the range and is not below the next number
+drawn, never over a hole; set on the triangle of its quad as drawn, then scaled, turned about its
+up and its up laid along the triangle's normal, in the reference's order of draws. On the grid: an
+offset moves the drawn surface, not the grass, as it moves no collision. Each piece is one model's
+instances (`object.instances`) under `meadow.node`, a child of the terrain: drawn, culled and faded
+per copy on the GPU (`perInstanceRandom`, `perInstanceFadeAmount`), decoration, passed by a pick
+and a query (`world.raycast`, `world.raycastNow`; `helpers` meets it) as the reference's grass is
+neither selectable nor collides, never saved — a page grows its grass again.
+
+A piece grows once a view's eye comes within 1.3 times its variety's end cull distance and its
+component is drawn, and is let go past 1.4 times (`grass.GuardBandMultiplier`,
+`grass.GuardBandDiscardMultiplier`). The nearest grows first: a search for it, then one column of
+its grid, each a step in the world's terrain budget ([Builds over frames](#builds-over-frames)),
+and it is placed once whole. A write of heights, weights or holes over a component grows its pieces
+again, written into the copies they had where those hold them, as the reference's instanced mesh
+updates its instances; outgrown, made anew with a quarter more room, the copies before drawn until
+the new ones are: never an image without them.
+
+A frame the terrain works — an eye moved, a write — walks the components within the farthest grow
+band of each eye, each once, and begins a lap of the pieces whose copies stand: 64 of them looked
+at a frame, those past their band let go, the frames asked until the lap ends (a world draws on
+demand). A piece past its band a few frames longer costs memory alone: its copies past their end
+cull distance are drawn by none. A still camera over grown grass walks nothing and allocates
+nothing; a moving one allocates nothing.
+
+A variety whose model can be copied no more — destroyed, or found to stream by cells once its one
+cell was read — is told once on the world's notices (`grass-variety-left-out`: `grass`, `variety`,
+`reason`) and left out, its copies let go; the rest of the grass grows on. `meadow.dispose()` lets
+every copy go, those standing and the outgrown ones waiting, and destroys `meadow.node`; a second
+call does nothing. Its terrain disposed or destroyed, or its node destroyed, the grass disposes
+itself at the next frame.
+
 ## Costs
 
 Measured in Node on an Apple M-series, a terrain of 8 × 8 components of 256 quads, 4 km²:
@@ -174,3 +243,8 @@ percentile), 0.3 µs a still frame; building a level costs up to 53 ms for a com
 busy as the machine is), spread over frames, their collision about 0.1 s of it with 4 layers — 34
 MB of ADD words for the physics worker, packed in 25 to 60 ms; a dab then sends it 1.9 KB (0.02 to
 0.03 ms).
+
+Grass, in Node on the same machine: a piece of 16 384 cells (a 64 m component at 400 a 100 m²)
+grows in 3.3 ms (203 ns a cell), 13 µs a step; with every piece grown, a still frame costs 0.2 µs
+and a moving eye's 3.5 µs for 64 pieces. Each copy is one row of its model's batch, as an
+instanced static mesh's: no node, no placement, no light nor body of its own.

@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createDeferredLighting } from '../../lighting/deferred/deferred.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { deferredLightingHarness } from './deferredHarness.fixture.ts'
+import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 installGpuGlobals()
 

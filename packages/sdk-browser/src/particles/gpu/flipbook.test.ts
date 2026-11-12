@@ -15,6 +15,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { structOf } from './stepRun.fixture.ts'
+import { drawScope } from './drawScope.fixture.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const PICTURE = { width: 64, height: 32 }
@@ -49,13 +50,11 @@ function program(book: Partial<ParticleFlipbook> | undefined, ages: number[], bo
   return shaderRun<Program>(
     particleDrawShader(drawModules(pool.spawn)),
     book ? ['vs', 'shade', 'birthOf'] : ['vs', 'shade'],
-    {
-      draw,
-      state: { window: { first: 0 }, particles },
+    drawScope(draw, particles, {
       depth: { load: () => 1 },
       picture: { sample: (uv: number[]) => [uv[0], uv[1], 0.5, 0.25] },
       pictureSampler: {},
-    },
+    }),
   )
 }
 

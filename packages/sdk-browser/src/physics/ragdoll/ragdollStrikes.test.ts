@@ -5,7 +5,13 @@ import {
   RAGDOLL_SHOT_ARMS,
   RAGDOLL_SHOT_WORDS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { ragdollPage } from './ragdoll.fixture.ts'
+import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
+import { physicsOverlap } from '../overlap.ts'
+import { physicsRaycast } from '../raycast.ts'
+import type { PhysicsSession } from '../session/session.ts'
+import { ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
+import { centreOf } from './ragdollBehaviour.fixture.ts'
 import { ofOp, taken, type Written } from './ragdollWords.fixture.ts'
 
 /** The ranks of the first command of each of `ops` among `written`. */
@@ -60,6 +66,37 @@ test('let go by the level of detail, a limp ragdoll takes no hit: none written, 
   page.view.reach = 1000
   page.frame()
   assert.deepEqual(ofOp(taken(page.writer), OP.impulseAt), [], 'none kept')
+})
+
+test('a hit or a shot on a part named strikes that part, wherever its point is nearest; a part not its own is refused', () => {
+  const page = ragdollPage()
+  const { ragdoll } = page.place()
+  ragdoll.mode = 'limp'
+  page.frame()
+  page.writer.take()
+  // Inside the chest's capsule: the chest is the nearest, the head the one named.
+  const point = { x: 0, y: 1.5, z: 0 },
+    head = ragdoll.part('head')
+  assert.equal(ragdoll.hit(point, { x: 0, y: 0, z: -40 }).role, 'chest')
+  assert.equal(ragdoll.hit(point, { x: 0, y: 0, z: -40 }, head), head)
+  assert.equal(ragdoll.hit(point, { x: 0, y: 0, z: -40 }, head.index), head)
+  page.frame()
+  const struck = ofOp(taken(page.writer), OP.impulseAt).map(({ words }) => words[1])
+  const [chest, named] = [ragdoll.part('chest'), head].map((part) => part._engine & BODY_INDEX)
+  assert.deepEqual(struck, [chest, named, named])
+  assert.equal(ragdoll.shot(point, { x: 0, y: 0, z: -40 }).role, 'chest')
+  assert.equal(ragdoll.shot(point, { x: 0, y: 0, z: -40 }, { snap: 1 }, head), head)
+  page.frame()
+  const shots = ofOp(taken(page.writer), OP.ragdollShot).map(({ words }) => words[2])
+  assert.deepEqual(shots, [ragdoll.part('chest').index, head.index], "each shot's part")
+  const other = ragdollPage().place().ragdoll.part('head')
+  for (const part of [other, 99, -1, 0.5]) {
+    assert.throws(() => ragdoll.hit(point, { x: 0, y: 0, z: -40 }, part), RangeError, String(part))
+    assert.throws(() => ragdoll.shot(point, { x: 0, y: 0, z: -40 }, {}, part), RangeError)
+  }
+  page.frame()
+  const queued = taken(page.writer)
+  assert.deepEqual(ofOp(queued, OP.impulseAt).concat(ofOp(queued, OP.ragdollShot)), [], 'none')
 })
 
 test('a hit refuses a point or an impulse that is not finite, nothing queued', () => {
@@ -117,4 +154,55 @@ test("a shot refuses a reaction past 0 to 1 or none of a shot's, arms none of it
   assert.throws(() => ragdoll.shot({ x: 0, y: Infinity, z: 0 }, at), RangeError)
   page.frame()
   assert.deepEqual(ofOp(taken(page.writer), OP.ragdollShot), [], 'nothing queued')
+})
+
+test('a physics ray names the part of a ragdoll it meets, an overlap each part met, the ground none', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll, model } = world.place()
+  ragdoll.mode = 'active'
+  world.run(2)
+  const { jolt, bodies } = world
+  // The queries of a session, answered by the module in place of its worker.
+  const session = {
+    cast: async (query: Uint32Array) => jolt.cast(query),
+    overlap: async (query: Uint32Array) => jolt.overlap(query),
+    objectOf: bodies.slots.objectOf,
+    partOf: bodies.slots.partOf,
+    engineIdOf: () => -1,
+    materialOf: () => -1,
+  } as unknown as PhysicsSession
+  // A ragdoll's bodies ignore the visibility channel: a ray asks for them by their object type.
+  const BODIES = { exact: true, objectTypes: ['physicsBody'] } as const
+  const toward = (at: { x: number; y: number; z: number }) =>
+    new Ray(new Vector3(at.x, at.y, at.z + 5), new Vector3(0, 0, -1))
+  for (const part of [
+    ragdoll.part('head'),
+    ragdoll.part('calf', -1),
+    ragdoll.part('lowerArm', 1),
+  ]) {
+    const hit = await physicsRaycast(session, toward(centreOf(ragdoll, part.index)), BODIES, 20)
+    // Compared by identity: a node told whole by a failed `equal` is the scene printed.
+    const met = hit ? (hit.part?.role ?? 'a body of no ragdoll') : 'nothing'
+    assert.ok(hit?.object === model && hit.part === part, `${part.role}: it met ${met}`)
+    // What a click hands a shot: the part struck is the part the ray met.
+    assert.ok(ragdoll.shot(hit.point, { x: 0, y: 0, z: -1 }, {}, hit.part) === part)
+  }
+  const ground = await physicsRaycast(
+    session,
+    toward({ x: 3, y: -0.25, z: 0 }),
+    { exact: true },
+    20,
+  )
+  assert.ok(ground && !('part' in ground), 'the ground names no part')
+  const { hits } = await physicsOverlap(
+    session,
+    { type: 'sphere', radius: 0.12 },
+    { at: ragdoll.part('head').position },
+  )
+  const met = hits.filter((hit) => hit.object === model).map((hit) => hit.part?.role)
+  assert.ok(met.includes('head') && !met.includes('calf'), `met ${met}`)
+  assert.ok(
+    met.every((role) => role !== undefined),
+    'each of its bodies met names its part',
+  )
 })

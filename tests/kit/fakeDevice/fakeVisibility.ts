@@ -33,7 +33,8 @@ const BIN_BINDING: Record<string, number> = (() => {
 const bytesAt = (bind: ComputeBind, binding: number) =>
   boundResource(bind.entries, binding).buffer.data
 
-/** The decode's buffers: the plan's group binds three of them, the decode's seven. */
+/** The decode's buffers: the plan's group binds three of them, the decode's seven — eight in the
+ *  copies' variant, which binds the copies' fade groups. */
 function decodeBytes(bind: ComputeBind, plan: boolean): DecodeBytes {
   const empty = new Uint8Array(0)
   if (plan)
@@ -55,6 +56,9 @@ function decodeBytes(bind: ComputeBind, plan: boolean): DecodeBytes {
     outputs: bytesAt(bind, DECODE_BINDING.outputs),
     pages: bytesAt(bind, DECODE_BINDING.pages),
     work: bytesAt(bind, DECODE_BINDING.work),
+    fades: bind.entries.some(({ binding }) => binding === DECODE_BINDING.fades)
+      ? bytesAt(bind, DECODE_BINDING.fades)
+      : undefined,
     args: empty,
   }
 }
