@@ -59,6 +59,11 @@ function centreIn(model: ModelInstances, local: ArrayLike<number>) {
   return centre
 }
 
+/** Whether a copy whose random number is `random` is drawn at the foliage density `scale`: always
+ *  at 1 or more, never at 0, else where its number is not above it, as the reference's cluster
+ *  build keeps an instance (`FClusterBuilder::Init`). */
+const keptAt = (random: number, scale: number) => scale >= 1 || (scale > 0 && random <= scale)
+
 /**
  * What a write of `model`'s copies gives each (`modelInstanceRows.ts`): its random number
  * (`randomsOf`), its object's fade group (`copyFades.ts`), whether it is drawn at its world's
@@ -74,7 +79,7 @@ export function copyData(model: ModelInstances) {
   return {
     random,
     group,
-    kept: (at: number) => scale >= 1 || (scale > 0 && random[at] <= scale),
+    kept: (at: number) => keptAt(random[at], scale),
     /** The centre of the whole copy in the frame of a mesh posed by `local` within the model. */
     centreIn: (local: ArrayLike<number>) => centreIn(model, local),
     /** Copy `at`'s random number and fade group seated in row `row` of `rows`, the copy's centre
@@ -86,6 +91,15 @@ export function copyData(model: ModelInstances) {
 
 /** What a write of a model's copies gives each (`copyData`). */
 export type CopyData = ReturnType<typeof copyData>
+
+/** Whether each copy of `model` is drawn at its world's foliage density, by the rule its rows are
+ *  (`CopyData.kept`): what a query of the copies' surface reads apart from a write
+ *  (`../../../foliage/copyIndex.ts`). */
+export function keptCopies(model: ModelInstances): Pick<CopyData, 'kept'> {
+  const random = randomsOf(model),
+    scale = densityOf(model)
+  return { kept: (at: number) => keptAt(random[at], scale) }
+}
 
 /** No copy's centre: the origin. */
 const ORIGIN = [0, 0, 0] as const

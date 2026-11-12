@@ -218,8 +218,9 @@ export class LoadedModel extends Object3D {
    * collider at each node that places it, in its own frame — a mesh's collision cut, within its
    * tolerance of what is drawn —, read once for every placement of its model and held from then on
    * for `world.raycastNow` and `world.overlapNow`, which test it at once. Its code is a family of its
-   * own, fetched on the first call. Refused (`MODEL_SURFACE`) for a model compiled with no cook or
-   * cooked before its tiles held their surfaces.
+   * own, fetched on the first call. Refused (`MODEL_SURFACE`) for a model compiled with no cook,
+   * cooked before its tiles held their surfaces, or whose every placement was destroyed before the
+   * read was through.
    * @example const { positions, indices } = await rock.surface() // the triangles a fill covers
    */
   surface(): Promise<ModelSurface> {
@@ -528,11 +529,12 @@ export class LoadedModel extends Object3D {
    *  that draws it is told — each lets it go once what its change list brought draws, its cells
    *  hidden then (`ModelJoins.told`) —; none did, its cells stand hidden now and its rank is given
    *  back at once. The last of its record's models to stand gives its images back to their cooked
-   *  chains (`resetImage`). */
+   *  chains (`resetImage`), and lets its surface go — a read of it on its way stops (`surface()`). */
   protected override _destroying() {
     const left = modelsStanding(this.record) - 1
     standing.set(this.record, left)
     if (!left && families.modelImages.arrived) families.modelImages.get()!.releaseModelImages(this)
+    if (!left && families.modelSurface.arrived) families.modelSurface.get()!.releaseSurface(this)
     this.#frozen = Float64Array.from(resolveCameraWorld(this).worldMatrix)
     this.#owed = 0
     for (const gone of this.#watchers) if (gone(this)) this.#owed++

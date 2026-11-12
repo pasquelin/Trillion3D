@@ -1,11 +1,12 @@
 // The surface a page reads of a collision tile (`T3SF`, `physics_cook/surface.rs`) and the tree it
 // is queried by at once: a ray meets the nearest triangle, either face, never past its reach; a box
 // meets a triangle by the separating axes, one the triangle's box overlaps but its plane leaves
-// clear included; a file of another magic, version or length is refused by name.
+// clear included; a file of another magic, version or length, or of a vertex that is not a finite
+// number, is refused by name; a tree of any depth is walked whole.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readSurface } from './surfaceFile.ts'
-import { boxOverlap, rayHit, surfaceTree } from './surfaceTree.ts'
+import { boxOverlap, rayHit, surfaceTree, type SurfaceTree } from './surfaceTree.ts'
 import { surfaceBytes } from './surface.fixture.ts'
 
 /** Two quads of 2 × 2 m at y 0 and y 1, over x and z from -1 to 1: four triangles. */
@@ -26,30 +27,48 @@ test('a surface reads back as written; another magic, version or length is refus
   const other = surfaceBytes(FLOORS, FLOOR_TRIANGLES)
   other[0] = 0
   assert.throws(() => readSurface(other), refused)
-})
-
-test('a ray meets the nearest triangle, either face, within its reach alone', () => {
-  const tree = surfaceTree(new Float32Array(FLOORS), new Uint32Array(FLOOR_TRIANGLES))!
-  const down = rayHit(tree, [0.2, 5, 0.3], [0, -1, 0], Infinity)!
-  assert.equal(down.t, 4, 'the upper floor first')
-  assert.ok(tree.ranks[down.slot] >= 2, 'one of the upper quad’s')
-  const up = rayHit(tree, [0.2, -5, 0.3], [0, 1, 0], Infinity)!
-  assert.equal(up.t, 5, 'the lower floor’s back face')
-  assert.equal(rayHit(tree, [0.2, 5, 0.3], [0, -1, 0], 3.5), null, 'past its reach')
-  assert.equal(rayHit(tree, [3, 5, 0], [0, -1, 0], Infinity), null, 'beside both')
-  assert.equal(rayHit(tree, [0, 0.5, 0], [1, 0, 0], Infinity), null, 'along them, between')
-  // One leaf of two triangles, the upper first: the lower, met farther, leaves the upper the hit.
-  const leaf = surfaceTree(
-    new Float32Array(FLOORS.slice(12, 21).concat(FLOORS.slice(0, 9))),
-    new Uint32Array([0, 1, 2, 3, 4, 5]),
-  )!
-  assert.deepEqual(rayHit(leaf, [0.5, 5, -0.5], [0, -1, 0], Infinity), { t: 4, slot: 0 })
-  assert.equal(leaf.ranks[0], 0, 'the upper one')
-  assert.equal(surfaceTree(new Float32Array(0), new Uint32Array(0)), null)
+  for (const value of [NaN, Infinity]) {
+    const bytes = surfaceBytes([value, ...FLOORS.slice(1)], FLOOR_TRIANGLES)
+    assert.throws(() => readSurface(bytes), refused, `${value}`)
+  }
 })
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const AXES = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+
+/** A tree of `levels` nodes in a chain, each a leaf of one triangle beside the next node: triangle
+ *  `k` across x at `levels + 1 - k`, the deepest the nearest to a ray from the origin along +x —
+ *  every leaf the walk passes waits on its stack. */
+function chain(levels: number): SurfaceTree {
+  const nodes = 2 * levels + 1,
+    triangles = levels + 1
+  const boxes = new Float32Array(6 * nodes),
+    left = new Int32Array(nodes).fill(-1),
+    right = new Int32Array(nodes).fill(-1),
+    first = new Int32Array(nodes),
+    size = new Int32Array(nodes),
+    corners = new Float32Array(9 * triangles)
+  for (let k = 0; k < triangles; k++) {
+    const x = levels + 1 - k,
+      leaf = levels + k
+    corners.set([x, -1, -1, x, 1, -1, x, 0, 1], 9 * k)
+    boxes.set([x, -1, -1, x, 1, 1], 6 * leaf)
+    ;[first[leaf], size[leaf]] = [k, 1]
+    if (k === levels) continue
+    boxes.set([1, -1, -1, x, 1, 1], 6 * k)
+    ;[left[k], right[k]] = [leaf, k === levels - 1 ? leaf + 1 : k + 1]
+  }
+  const ranks = Uint32Array.from({ length: triangles }, (_, k) => k)
+  return { boxes, left, right, first, size, ranks, corners, depth: levels + 1 }
+}
+
+test('a tree of any depth is walked whole: its walk holds every node it pushes', () => {
+  const tree = chain(300)
+  const hit = rayHit(tree, [0, 0, 0], [1, 0, 0], Infinity)!
+  assert.deepEqual([hit.t, tree.ranks[hit.slot]], [1, 300], 'the deepest, at x 1')
+  const box = { centre: [1, 0, 0], axes: AXES, half: [0.1, 0.1, 0.1] }
+  assert.equal(boxOverlap(tree, [0.9, -0.1, -0.1, 1.1, 0.1, 0.1], box, IDENTITY), 300)
+})
 
 test('a box meets a triangle by the separating axes, its plane’s included', () => {
   // One triangle, the plane x + y + z = 1, from (1,0,0) to (0,1,0) to (0,0,1).

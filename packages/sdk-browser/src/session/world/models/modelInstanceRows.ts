@@ -92,8 +92,9 @@ const copyDataOf = (model: ModelInstances) =>
   families.modelCopies.arrived ? families.modelCopies.get()?.copyData(model) : undefined
 
 /** Whether copy `at` of a write is drawn: among the `count`, and kept at its world's foliage density
- *  where the copies' data is in (`CopyData.kept`), every copy before. */
-const copyDrawn = (at: number, count: number, data: CopyData | undefined) =>
+ *  where the copies' data is in (`CopyData.kept`), every copy before; the rule a query of the
+ *  copies' surface meets them by (`../../../foliage/copyIndex.ts`). */
+export const copyDrawn = (at: number, count: number, data: Pick<CopyData, 'kept'> | undefined) =>
   at < count && (data?.kept(at) ?? true)
 
 /**
