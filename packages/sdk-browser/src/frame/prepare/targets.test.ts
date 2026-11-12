@@ -20,6 +20,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
 import { createResidentSurfaces } from '../../geometry/clusters/surfaces.ts'
 import { shownDisplay } from '../io/displayRead.ts'
+import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 
 /** Both sizes of a frame drawn at the display's. */
 const native = (width: number, height: number) => ({
@@ -257,4 +258,32 @@ test('targets made again at the same display keep the display holding the image;
   make(128)
   assert.equal(rt.gpu.shownDisplay, undefined, 'another display size: none kept')
   assert.equal(shownDisplay(rt), undefined, 'nothing to read before a frame composes')
+})
+
+// The display kept is the device's while it lives: under a page's GPU total it is kept only where
+// the room holds the next targets beside it; else it goes, and they are made as they were before
+// it was kept, never refused for it (a refusal steps the render scale down).
+test('a display kept for the image shown is let go where the budget has no room for the next targets beside it, never refusing them', () => {
+  const { rt } = runtime()
+  Object.assign(rt, { vis: {}, capture: { capturing: false } })
+  const device = rt.gpu.device!,
+    // No total yet: the ledger counts, refusing nothing.
+    box: { limit?: number } = {},
+    ledger = installGpuDeviceLedger(device, { limit: () => box.limit })
+  const at = { width: 64, height: 32, renderWidth: 32, renderHeight: 16, apart: true }
+  const make = () => makeTargets(rt, device, at, frameTargetAllocation(rt, at))
+  make()
+  rt.gpu.composedDisplay = rt.gpu.displayTexture
+  // A total that holds the targets in place and no more: made again at the display's size, they fit
+  // without the display kept, never beside it.
+  box.limit = ledger.bytes
+  make()
+  assert.equal(rt.gpu.shownDisplay, undefined, 'no room beside them: none kept')
+  assert.equal(ledger.refusal, undefined)
+  assert.ok(ledger.bytes <= box.limit, 'the targets made within the total')
+  // Room for them beside it: it stays.
+  rt.gpu.composedDisplay = rt.gpu.displayTexture
+  box.limit = undefined
+  make()
+  assert.ok(rt.gpu.shownDisplay, 'room beside them: kept')
 })
