@@ -1,5 +1,5 @@
 // The stable sort orders as the built-in: ties in their order, the tail past the count untouched,
-// over arrays and typed arrays.
+// over arrays and typed arrays, and over indices by the keys they name.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mulberry32 } from './random.ts'
@@ -26,6 +26,26 @@ test('a list sorts as the built-in sorts it, ties in their order, in lists of ev
         assert.deepEqual(list.slice(count), items.slice(count), 'the tail past the count untouched')
       }
     }
+  }
+})
+
+test('indices sorted by the keys they name keep the order they were listed in where their keys tie', () => {
+  // As the surface cache sorts the placements it judged by the order they were made (`placementCull.ts`).
+  const random = mulberry32(1571)
+  for (const count of [0, 1, 2, 17, 40, 333]) {
+    const keys = Float64Array.from({ length: count }, () => Math.floor(random() * 4))
+    const byKey = (a: number, b: number) => keys[a] - keys[b]
+    const list = Int32Array.from({ length: count + 2 }, (_, at) =>
+      at < count ? count - 1 - at : -1,
+    )
+    const expected = Array.from(list.subarray(0, count)).sort(byKey)
+    sortStable(list, count, byKey, new Int32Array(count))
+    assert.deepEqual(Array.from(list.subarray(0, count)), expected, `${count} indices, 4 keys`)
+    assert.deepEqual(
+      Array.from(list.subarray(count)),
+      [-1, -1],
+      'the tail past the count untouched',
+    )
   }
 })
 

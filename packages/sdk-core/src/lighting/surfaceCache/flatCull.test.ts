@@ -246,6 +246,7 @@ test('an image grows no list of the cull or the law once they hold the most it l
       culling.adds.list,
       culling.removes.list,
       culling.due.list,
+      culling.sorting,
       culling.nearest,
       culling.table.boxes,
       culling.table.flags,
