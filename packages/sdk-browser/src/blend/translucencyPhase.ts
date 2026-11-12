@@ -1,6 +1,6 @@
 import { countsBlendOverdraw } from '../diagnostic/experiments/gpuVariant.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
-import { effectsShown, stagePlan } from '../post/effects/stagePlan.ts'
+import { drawnDepthOfField } from '../post/effects/stagePlan.ts'
 import { poolPasses, translucencyPassBit } from './translucencyPasses.ts'
 
 /**
@@ -22,12 +22,13 @@ export const imagePasses = ({
 }: Pick<WebgpuPagesRuntime, 'blendState' | 'context'>) =>
   blendState.translucencyPasses | poolPasses(context.particles)
 
-/** @internal Whether this image splits its layers by pass: the depth of field is drawn on it, and the counting
- *  variant does not measure the pass whole. Else every layer of the passes before the motion blur is
- *  drawn at once and composed after the depth of field's place, where there is none. */
+/** @internal Whether this image splits its layers by pass: the depth of field is drawn on it
+ *  (`drawnDepthOfField`: not while its programs compile), and the counting variant does not measure
+ *  the pass whole. Else every layer of the passes before the motion blur is drawn at once and
+ *  composed after the depth of field's place, where there is none. */
 export function splitsTranslucency(rt: WebgpuPagesRuntime) {
-  if (!effectsShown(rt) || countsBlendOverdraw(rt.context?.diagnosticGpuVariant)) return false
-  return !!stagePlan(rt, 'before-resolve')?.passes.some((pass) => pass.kind === 'depthOfField')
+  if (countsBlendOverdraw(rt.context?.diagnosticGpuVariant)) return false
+  return !!drawnDepthOfField(rt)
 }
 
 /** One draw of the image's layers, by its rank `at` (0 the layers of the pass before the depth of field, 1 the others, 2 the pass after
