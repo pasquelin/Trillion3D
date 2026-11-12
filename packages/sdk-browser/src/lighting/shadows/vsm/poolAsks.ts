@@ -4,7 +4,8 @@
  * the free list only the pages requested in that frame (`pmKeepPage`) —, so each view's plan
  * measures its own asks: views drawn in turn, a planar reflection's plan, a capture's. The band is
  * kept per view: one view asking less is no change of another's asks. Made when the view is first
- * seen, refilled in place by each of its feedbacks, gone with the view.
+ * seen, refilled in place by each of its own feedbacks, whatever other views plan, gone with the
+ * view.
  */
 import { VSM_PRESSURE_MARGIN } from './constants.ts'
 
@@ -13,8 +14,6 @@ import { VSM_PRESSURE_MARGIN } from './constants.ts'
 const NONE = -1
 
 export interface VsmViewAsks {
-  /** The plan stamp its last feedback landed at (`VsmCacheManager.frameStamp`). */
-  frame: number
   /** The least bias a fall may take for this view, never NaN: while its last overflow holds, the
    *  bias that overflow raised the bias to — the least of it and the overflow's own target —, where
    *  its frames were drawn next; else the bias where its last feedback's asks take a margin under the
@@ -30,8 +29,8 @@ export interface VsmViewAsks {
 
 /** A view seen, of which no feedback has said anything yet: it needs nothing. */
 export const vsmViewAsks = (): VsmViewAsks => ({
-  ...{ frame: 0, need: 0 },
-  ...{ edgeBias: NONE, edgeShare: 0, needShare: NONE },
+  ...{ need: 0, edgeBias: NONE },
+  ...{ edgeShare: 0, needShare: NONE },
 })
 
 /** The view's frame drawn at `bias` asked `share` of the pool, past its load, and the bias was
@@ -41,11 +40,6 @@ export function noteOverflow(asks: VsmViewAsks, share: number, bias: number, nee
   asks.edgeShare = share
   asks.need = need
   asks.needShare = NONE
-}
-
-/** The view's last overflow forgotten: a demand anew. */
-export function forgetOverflow(asks: VsmViewAsks) {
-  asks.edgeBias = NONE
 }
 
 /** The view's frame drawn at `bias` asked `share` of the pool, under its load, which its asks take
@@ -58,7 +52,7 @@ export function noteFit(asks: VsmViewAsks, share: number, bias: number, target: 
     if (bias === asks.need && asks.needShare === NONE) asks.needShare = share
     if (!asksLess(asks, share, bias)) return
   }
-  forgetOverflow(asks)
+  asks.edgeBias = NONE
   asks.need = target
 }
 

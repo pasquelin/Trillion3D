@@ -8,7 +8,10 @@
 // need, which overflowed again, every move drawing every view again (`noteBias`). A real change
 // starts one run of moves that ends, each move a quantum at least or onto its target
 // (`VSM_PRESSURE_BIAS_STEP`): red where a fall went a tenth of the gap at each feedback until the
-// f32 stalled, a still view drawn at each of hundreds of moves.
+// f32 stalled, a still view drawn at each of hundreds of moves. A view inside its band bounds a fall
+// where it rested: red where it stopped every fall, the bias left at another view's peak. Its record
+// lives with it: red where it aged in every view's plans, a still view losing its band beside a view
+// drawn on, and a small page age turning the band off.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VSM_POOL_PAGES, VSM_PRESSURE_BIAS_STEP, VSM_PRESSURE_CALM_FRAMES } from './constants.ts'
@@ -257,23 +260,32 @@ test('a real fall from the limit, the view that overflowed it released: at most 
   )
 })
 
-test('the larger view drawn no more: its record holds the bias for the pool’s page age, then lets it fall; back with less to ask, a demand anew', () => {
-  const age = 40
-  // Its last plan at frame GONE - 1, the main view's after it; from GONE one plan a frame: its
-  // record stops holding at the main view's plan `age` frames on.
-  const lets = GONE - 1 + age,
-    back = lets + 5
+test('the larger view held at rest beside the main view drawn on: its record holds the bias past the pool’s page age in the other’s plans; drawn again asking less there, a real change, it falls', () => {
+  // From GONE it plans nothing — its image held — for twice the page age in the main view's plans.
+  const age = 40,
+    back = GONE + 2 * age
   const larger = (bias: number, frame: number) =>
     frame < GONE ? heavy(bias) : frame < back ? undefined : SMALL
   const shadows = { ...VSM_DEFAULT_SHADOWS, shadowCacheMaxPageAgeSinceLastRequest: age }
   const { biases } = run(pair(larger), undefined, shadows)
-  const held = biases[lets - 2]
+  const held = biases[GONE - 2]
   assert.ok(held >= 1, `risen a level: ${held}`)
   assert.equal(
-    biases.slice(GONE - 1, lets - 1).every((bias) => bias === held),
+    biases.slice(GONE - 1, back - 1).every((bias) => bias === held),
     true,
-    'held',
+    'no move while it rests',
   )
-  assert.equal(fallsFrom(biases, lets), true, 'it falls once the record no longer holds')
-  assert.ok(biases.at(-1)! < biases[back - 1], 'back, its old overflow no longer holds the bias')
+  assert.equal(fallsFrom(biases, back), true, 'back asking less at the bias it held: it falls')
+})
+
+test('a page age under the plans between one view’s own feedbacks — none, or one with two views — leaves its band on: the bias moves once', () => {
+  for (const age of [0, 1]) {
+    const shadows = { ...VSM_DEFAULT_SHADOWS, shadowCacheMaxPageAgeSinceLastRequest: age }
+    const { moves } = run(
+      pair((bias) => (bias < 0.05 ? 0.87 : 0.5)),
+      undefined,
+      shadows,
+    )
+    assert.equal(moves.length, 1, `age ${age}: the bias moved ${moves.length} times`)
+  }
 })

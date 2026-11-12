@@ -20,7 +20,7 @@ import type { VsmMapIds } from './mapIds.ts'
 import { VsmWorldWatch } from './distantWorld.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { VSM_DEFAULT_SHADOWS, type VsmLightMove } from './mapSettings.ts'
-import { forgetOverflow, noteFit, noteOverflow, vsmViewAsks, type VsmViewAsks } from './poolAsks.ts'
+import { noteFit, noteOverflow, vsmViewAsks, type VsmViewAsks } from './poolAsks.ts'
 
 interface VsmCacheManagerOptions {
   /** Whether the cache is on, default 1. */
@@ -264,8 +264,11 @@ export class VsmCacheManager {
    * that views whose asks sit at the load never sway across it, each move drawing every view again:
    * the bias rises while a view's plan asks past the pool's load, toward the bias where its asks take
    * a margin under it (`fit`, `VSM_PRESSURE_MARGIN`), never lower; it falls, after the calm frames,
-   * toward the coarsest of the needs of the views whose record holds (`holds`, `VsmViewAsks.need`):
-   * the pool is shared, the bias serves the view that needs it most. A view whose last overflow
+   * toward the coarsest of the views' needs (`VsmViewAsks.need`): the pool is shared, the bias
+   * serves the view that needs it most. A view's record lives as long as the view, refilled by its
+   * own feedbacks alone, whatever other views plan: a view held at rest, or drawn no more for now —
+   * a planar reflection parked —, keeps its need until it is drawn again or released (`dropView`),
+   * and no page age reads into it. A view whose last overflow
    * holds needs the bias that overflow raised the bias to, where it rested, until it asks a margin
    * less than measured before at one bias (`noteFit`); any other its target. So a view inside its
    * band bounds the fall where it rested, and stops none above it: another view's rise taken back,
@@ -305,9 +308,6 @@ export class VsmCacheManager {
     const fit = Math.fround(load * (1 - VSM_PRESSURE_MARGIN))
     const allocationRatio = Math.fround(currentAllocation / fit)
     const targetBias = Math.fround(Math.max(0, bias + Math.log2(allocationRatio)))
-    // Back after its record stopped holding: a demand anew, its last overflow forgotten.
-    if (!this.holds(asks, frameStamp)) forgetOverflow(asks)
-    asks.frame = frameStamp
     if (currentAllocation > load) {
       this.lastFrameOverBudget = frameStamp
       // A frame drawn before another view's rise landed may aim under the bias already.
@@ -321,26 +321,16 @@ export class VsmCacheManager {
     }
     noteFit(asks, currentAllocation, drawn, targetBias)
     if ((frameStamp - this.lastFrameOverBudget) >>> 0 <= VSM_PRESSURE_CALM_FRAMES) return
-    const aim = this.fallAim(frameStamp)
+    const aim = this.fallAim()
     if (aim < this.pressureBias)
       this.pressureBias = stepToward(this.pressureBias, aim, VSM_PRESSURE_FALL)
   }
 
-  /** The bias a fall aims at: the coarsest need of the views whose record holds, 0 with none. */
-  private fallAim(frameStamp: number) {
+  /** The bias a fall aims at: the coarsest of the views' needs, 0 with none. */
+  private fallAim() {
     let aim = 0
-    for (const asks of this.asked.values())
-      if (this.holds(asks, frameStamp)) aim = Math.max(aim, asks.need)
+    for (const asks of this.asked.values()) aim = Math.max(aim, asks.need)
     return aim
-  }
-
-  /** Whether a view's record still holds the bias: its last feedback landed within the age the pool
-   *  keeps a page no frame asks (`shadowCacheMaxPageAgeSinceLastRequest`, in plans). Past it, the
-   *  pages that view asked have been emptied (`pmKeepPage`), and a view drawn no more — a planar
-   *  reflection parked, a page view the page stopped drawing — holds the bias up no longer. A still
-   *  view held at rest gives no feedback either: beside a view drawn on, it holds as long. */
-  private holds(asks: VsmViewAsks, frameStamp: number) {
-    return (frameStamp - asks.frame) >>> 0 <= this.shadows.shadowCacheMaxPageAgeSinceLastRequest
   }
 }
 
