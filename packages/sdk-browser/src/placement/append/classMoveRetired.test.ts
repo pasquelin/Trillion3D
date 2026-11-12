@@ -14,6 +14,8 @@ import {
 } from './classMove.fixture.ts'
 import { readsVolume } from '../../materials/surface/blendLightSource.ts'
 import { retire } from './classMoveParked.ts'
+import { disposeWebgpuPages } from '../../frame/io/metrics.ts'
+import { transparentCounts } from '../../frame/backend/state/transparentCounts.ts'
 
 /** A lit glass: a blended surface of the default lit model, which the volume lights. */
 const litGlass = () =>
@@ -39,6 +41,16 @@ test('a lit glass moved out of the blend pass is no reader of the translucency v
   assert.equal(writeMode(rt, [surface], 'blend', 0.5), undefined, 'taken')
   await imagesUntil(rt, () => still(rt) && census(rt).blended === 1)
   assert.equal(table.volumeReaders, 1, 'drawn again: read again')
+})
+
+test('a session closed while a blended item is retired counts no transparent, none below zero', async () => {
+  const surface = litGlass()
+  const { rt } = await movingSession([rowSource(surface)])
+  assert.equal(writeMode(rt, [surface], 'opaque'), undefined, 'taken')
+  await imagesUntil(rt, () => still(rt) && census(rt).blended === 0)
+  await disposeWebgpuPages(rt)
+  const { candidates, visibleMeshes } = transparentCounts(rt)
+  assert.deepEqual([candidates, visibleMeshes], [0, 0])
 })
 
 // The rows the deformed transparent clusters read are written again at a park, without the parked
