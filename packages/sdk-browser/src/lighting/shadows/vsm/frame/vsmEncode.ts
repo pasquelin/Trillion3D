@@ -3,7 +3,7 @@ import {
   sampledMarkingSamples,
 } from '../../../manyLightsSampled/frame.ts'
 import { vsmViewToShifted } from '../froxel/froxelView.ts'
-import { VSM_POOL_SLICES, VSM_PRESSURE_BIAS_NONE } from '../constants.ts'
+import { VSM_POOL_SLICES } from '../constants.ts'
 import { vsmLightGridFor, vsmProjectionReserve } from '../projection/projectionStore.ts'
 import { LIGHT_SETTINGS } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 // The frame's shadow-map work on the GPU, from the change boxes to the mask the lighting reads.
@@ -165,9 +165,7 @@ function encodeVsmChanges(
   stats.lights = plan.lights.length
   stats.maps = plan.claimedCount
   stats.tableBlocks = plan.tableBlocks
-  // Published as the bias the maps see: one under `VSM_PRESSURE_BIAS_NONE`, where its fall stalls, is none.
-  const { pressureBias } = vsm.state.cache
-  stats.pressureBiasStat = pressureBias < VSM_PRESSURE_BIAS_NONE ? 0 : pressureBias
+  stats.pressureBiasStat = vsm.state.cache.pressureBias
   stats.render = undefined
   stats.projectionPasses = 0
   if (vsm.pendingDiff) encodeCastDiff(rt, device, steps, vsm.pendingDiff)

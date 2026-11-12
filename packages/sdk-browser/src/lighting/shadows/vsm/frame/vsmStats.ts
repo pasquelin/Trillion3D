@@ -167,8 +167,8 @@ export function vsmFrameMetrics(
   // How far the shadows draw coarser than they ask because of their page pool, what the
   // reference mode's `assertFullShadowPool` refuses above 0: the halvings the GPU budget took
   // off the full pool (`ShadowMemory.bias`, `vsmGrant.ts`), plus the levels the pool's fill
-  // raised every map's resolution bias by (`VsmCacheManager.readPoolFeedback`; published as 0
-  // once under `VSM_PRESSURE_BIAS_NONE`, where its fall stalls). 0 when the full pool draws
+  // raised every map's resolution bias by (`VsmCacheManager.readPoolFeedback`, 0 once its fall
+  // ends: it lands on none). 0 when the full pool draws
   // every page at the level asked.
   out.shadowResolutionBias = s ? rt.lights.memory.bias + s.pressureBiasStat : null
   out.shadowVsmLights = s?.lights ?? null
