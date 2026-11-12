@@ -21,10 +21,14 @@ import {
 } from './restGridScenes.fixture.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 
+/** The lamp's shadow taken at the grid's size: on views 32 pixels wide its shadow is some 17 texels
+ *  across, under the fade's least (`shadowMinResolution`, 32), and the local lights' gate takes it
+ *  away (`vsmLocalShadowGate`) — no map, no turn of it to watch. With no fade every size is whole. */
+const LAMP_SHADOW = { shadowFadeResolution: 0 }
 /** Every lamp distant: its plans read the casters' clocks too. */
-const DISTANT = { shadowDistantLightMode: 2 }
+const DISTANT = { ...LAMP_SHADOW, shadowDistantLightMode: 2 }
 /** No lamp distant: every map kept page by page. */
-const KEPT = { shadowDistantLightMode: 0 }
+const KEPT = { ...LAMP_SHADOW, shadowDistantLightMode: 0 }
 /** Ticks past the slowest convergence a change could draw the view for. */
 const PAST = 30
 
