@@ -1,14 +1,23 @@
 /** The diagnostic views of the heterogeneous volumes' voxel grids, each by the debug mode (1 to 9, `heterogeneousVolumesDebug`) that finds the
  *  transmittance through the grids the way it names: they replace the volumes' image while the grids are built (`heterogeneousVolumesShadowsPipeline` 1). */
 export const HETEROGENEOUS_VOLUME_GRID_VIEWS = {
+  /** The debug mode 1: the transmittance walked cell by cell through the voxel grids. */
   'heterogeneous-volumes-dda-marching': 1,
+  /** The debug mode 2: the transmittance by samples, a voxel apart, along each ray. */
   'heterogeneous-volumes-sample-marching': 2,
+  /** The debug mode 3: the samples' transmittance, each with the majorant of its cell. */
   'heterogeneous-volumes-sample-majorant': 3,
+  /** The debug mode 4: the samples' transmittance, each with the grid's greatest majorant. */
   'heterogeneous-volumes-sample-max-majorant': 4,
+  /** The debug mode 5: the samples' transmittance, the majorant grid's cells walked in turn. */
   'heterogeneous-volumes-sample-majorant-dda': 5,
+  /** The debug mode 6: the transmittance by spectral weighted delta tracking. */
   'heterogeneous-volumes-delta-tracking': 6,
+  /** The debug mode 7: the transmittance by ratio tracking. */
   'heterogeneous-volumes-ratio-tracking': 7,
+  /** The debug mode 8: the transmittance by spectral ratio tracking. */
   'heterogeneous-volumes-spectral-ratio-tracking': 8,
+  /** The debug mode 9: the transmittance by delta tracking, the majorant grid's cells walked. */
   'heterogeneous-volumes-tracking-majorant-dda': 9,
 } as const
 /** The name of a view of the heterogeneous volumes' voxel grids (`HETEROGENEOUS_VOLUME_GRID_VIEWS`),
@@ -16,15 +25,25 @@ export const HETEROGENEOUS_VOLUME_GRID_VIEWS = {
 export type HeterogeneousVolumeGridView = keyof typeof HETEROGENEOUS_VOLUME_GRID_VIEWS
 /** The virtual shadow map views drawn from the last ray of each pixel, each by the mode id (a bit) the projection writes it with. */
 export const VIRTUAL_SHADOW_MAP_VIEWS = {
+  /** The share of light reaching each surface, as the bit 1 of the mode id. */
   'virtual-shadow-map-shadow-factor': 1,
+  /** The clipmap or mip level each ray read, as the bit 2 of the mode id. */
   'virtual-shadow-map-clipmap-or-mip': 2,
+  /** The virtual page each pixel reads, as the bit 4 of the mode id. */
   'virtual-shadow-map-virtual-page': 4,
+  /** Whether the page each pixel reads is kept from the last image, as the bit 8. */
   'virtual-shadow-map-cached-page': 8,
+  /** The rays traced for each pixel against the most, as the bit 16 of the mode id. */
   'virtual-shadow-map-ray-count': 16,
+  /** The distance to the occluder each pixel meets, as the bit 64 of the mode id. */
   'virtual-shadow-map-general-debug': 64,
+  /** The page each pixel reads where its static layer was drawn, as the bit 128. */
   'virtual-shadow-map-dirty-page': 128,
+  /** The page each pixel reads where its static layer was invalidated, as the bit 256. */
   'virtual-shadow-map-gpu-invalidated-page': 256,
+  /** The page each pixel reads where its static layer was merged, as the bit 512. */
   'virtual-shadow-map-merged-page': 512,
+  /** How many times the shadow raster drew the texel each pixel reads, as the bit 1024. */
   'virtual-shadow-map-overdraw': 1024,
 } as const
 /** The name of a view the shadow projection draws (`VIRTUAL_SHADOW_MAP_VIEWS`), as `world.diagnostic.mode` takes it. */
@@ -281,16 +300,23 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  *   through the voxels, from green to red, or the first page that holds voxels (`hairVoxelDebugDrawPages`).
  * @property heterogeneous-volumes-dda-marching - Instead of the heterogeneous volumes, the transmittance through their voxel grids, found by walking the
  *   rays cell by cell, as grey in the alpha and the opacity left in the colour; the grids are built while `heterogeneousVolumesShadowsPipeline` is 1.
- * @property heterogeneous-volumes-sample-marching, heterogeneous-volumes-sample-majorant, heterogeneous-volumes-sample-max-majorant, heterogeneous-volumes-sample-majorant-dda -
- *   The same by samples along each ray: steps of a voxel, the majorant of the cell under each step, the greatest majorant of the grid, the cells of the majorant grid in turn.
- * @property heterogeneous-volumes-delta-tracking, heterogeneous-volumes-ratio-tracking, heterogeneous-volumes-spectral-ratio-tracking, heterogeneous-volumes-tracking-majorant-dda -
- *   The same by tracking, one random walk a pixel with the grid's greatest majorant as its step (the last walks the majorant grid cell by cell).
+ * @property heterogeneous-volumes-sample-marching - As `heterogeneous-volumes-dda-marching`, the transmittance found by samples along each ray, a voxel apart.
+ * @property heterogeneous-volumes-sample-majorant - As `heterogeneous-volumes-dda-marching`, the transmittance found by samples along each ray, each with the majorant of the cell under it.
+ * @property heterogeneous-volumes-sample-max-majorant - As `heterogeneous-volumes-dda-marching`, the transmittance found by samples along each ray, each with the greatest majorant of the grid.
+ * @property heterogeneous-volumes-sample-majorant-dda - As `heterogeneous-volumes-dda-marching`, the transmittance found by samples along each ray, the cells of the majorant grid walked in turn.
+ * @property heterogeneous-volumes-delta-tracking - As `heterogeneous-volumes-dda-marching`, the transmittance found by spectral weighted delta tracking, one random walk a pixel with the grid's greatest majorant as its step.
+ * @property heterogeneous-volumes-ratio-tracking - As `heterogeneous-volumes-dda-marching`, the transmittance found by ratio tracking, one random walk a pixel with the grid's greatest majorant as its step.
+ * @property heterogeneous-volumes-spectral-ratio-tracking - As `heterogeneous-volumes-dda-marching`, the transmittance found by spectral ratio tracking, one random walk a pixel with the grid's greatest majorant as its step.
+ * @property heterogeneous-volumes-tracking-majorant-dda - As `heterogeneous-volumes-dda-marching`, the transmittance found by delta tracking, one random walk a pixel that walks the majorant grid cell by cell.
  * @property sampled-lights-overview - Over the image, the shadow casters and the shadow caster quality views side by side in tiles, as the numbered views 2 and 3 show them; the rest of the image as it is.
  * @property sampled-lights-shadow-casters - The surface the shadow rays of the sampled lighting meet from the eye at each pixel, one colour per object, lit by a fixed light, the sky where nothing is hit.
  * @property sampled-lights-shadow-caster-quality - Where the surface the shadow rays meet lies behind the drawn one by more than `sampledLightsVisualizeShadowCasterMissingDistance` (orange to red, a caster missing) or in front of it by more than `…PoorDistance` (blue, mismatching).
- * @property sampled-lights-complexity-opaque, sampled-lights-complexity-hair-strands, sampled-lights-complexity-front-layer, sampled-lights-complexity-volume, sampled-lights-complexity-translucency-volume -
- *   The light complexity view of one input (`sampledLightsVisualizeLightComplexity` 1 to 5): for the pixel under the debug cursor (`sampledLightsDebugCursorX` / `…Y`) or the fog cell on its ray, the lights of its cell with their share of the sampling weight,
- *   whether they were seen in the image before, their kind and name, each drawn as a line and a symbol from the pixel, the one under the mouse in orange; the first three also paint a heat map of the cost of sampling every pixel (`sampledLightsVisualizeLightComplexityMaxCost`).
+ * @property sampled-lights-complexity-opaque - The light complexity view of the surfaces (`sampledLightsVisualizeLightComplexity` 1): for the pixel under the debug cursor (`sampledLightsDebugCursorX` / `…Y`), the lights of its cell with their share of the sampling weight,
+ *   whether they were seen in the image before, their kind and name, each drawn as a line and a symbol from the pixel, the one under the mouse in orange, over a heat map of the cost of sampling every pixel (`sampledLightsVisualizeLightComplexityMaxCost`).
+ * @property sampled-lights-complexity-hair-strands - The light complexity view of the hair strands (`sampledLightsVisualizeLightComplexity` 2): not drawn yet, only the surfaces' and the nearest translucent layer's are.
+ * @property sampled-lights-complexity-front-layer - The light complexity view of the nearest translucent layer (`sampledLightsVisualizeLightComplexity` 3), drawn as the surfaces' is; needs `sampledLightsFrontLayer`.
+ * @property sampled-lights-complexity-volume - The light complexity view of the fog volume (`sampledLightsVisualizeLightComplexity` 4): not drawn yet, only the surfaces' and the nearest translucent layer's are.
+ * @property sampled-lights-complexity-translucency-volume - The light complexity view of the translucency lighting volume (`sampledLightsVisualizeLightComplexity` 5): not drawn yet, only the surfaces' and the nearest translucent layer's are.
  * @property subsurface-profiles - The subsurface profile of each pixel over the middle of the image, one colour and one character per profile (the default skin buff, then red, green, blue, magenta, cyan, yellow; 100 dark green, 255 white), faded where the scattering is narrower than a pixel, with the title and the list of profiles.
  * @property virtual-shadow-map-shadow-casters - Over the image, the edges of the box of every placement the shadows keep as invalidating or that may (green static and still, red static and deforming, cyan dynamic and still, purple dynamic and moving or deforming, blue dynamic whose offset may invalidate, grey casting none), whatever lies before them, with the legend of the classes at the lower left.
  * @property virtual-shadow-map-clipmap-virtual-space - Over the image in grey, a square that shows the pages the first sun's clipmap has mapped, level by level from the finest to the coarsest, each in the colour of its address and level, zoomed so that the finest level's pages fill it; needs shadows.

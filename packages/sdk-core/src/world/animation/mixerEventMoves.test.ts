@@ -100,7 +100,7 @@ test("an update's closes are told once its pose is written; a page's stop tells 
 test('an update a throw ends drops what it passed, untold, as a dispatch drops what follows a throw', () => {
   const { root, mixer, action, told } = heard()
   action.play()
-  const order = Object.getOwnPropertyDescriptor(root, 'renderOrder')!
+  // A page's own property of the node's render order, over the node's accessor.
   Object.defineProperty(root, 'renderOrder', {
     configurable: true,
     get: () => 0,
@@ -110,7 +110,8 @@ test('an update a throw ends drops what it passed, untold, as a dispatch drops w
   })
   assert.throws(() => mixer.update(0.5), /a page’s setter threw/)
   assert.equal(queue.count, 0, 'the window it opened dropped, untold')
-  Object.defineProperty(root, 'renderOrder', order)
+  // Taken off: the node's accessor stands again.
+  Reflect.deleteProperty(root, 'renderOrder')
   mixer.update(0.1)
   assert.deepEqual([told, queue.count], [[], 0], 'nothing told late, nothing left held')
 })

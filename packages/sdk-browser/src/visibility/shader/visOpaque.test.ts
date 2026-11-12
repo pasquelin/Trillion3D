@@ -24,14 +24,11 @@ import { cameraViewProj, pages, stages, VIS_VS_NAMES, VIS_VS_SCOPE } from './poi
 /** The raster's module on a device with the 64-bit atomic maximum: the one the model raster runs. */
 const WIDE_SHADER = visShader({ wide: true })
 
-test('the cutout footprint and test are the MASKED part of the stage alone', () => {
-  for (const [code, leave] of [
-    [WIDE_SHADER, 'return;'],
-    [VIS_SHADER, 'returnvisLeft();'],
-  ] as const) {
-    const stage = functionsOf(code, ['vis_hiz_fs']).replace(/\s+/g, '')
+test("the cutout footprint and test are the MASKED part of the stages' one cut alone", () => {
+  for (const code of [WIDE_SHADER, VIS_SHADER]) {
+    const stage = functionsOf(code, ['visCut']).replace(/\s+/g, '')
     const footprint = 'if(MASKED){gx=dpdx(in.tc.xy);gy=dpdy(in.tc.xy);}'
-    const keep = `if(MASKED&&!maskKeep(page,in.tc.xy,in.tc.z,gx,gy)){${leave}}`
+    const keep = 'if(MASKED&&!maskKeep(page,in.tc.xy,in.tc.z,gx,gy)){returnVisCut(false,gx,gy);}'
     assert.ok(stage.includes(footprint) && stage.includes(keep))
     const unmasked = stage.replace(footprint, '').replace(keep, '')
     assert.ok(!unmasked.includes('dpdx') && !unmasked.includes('maskKeep'))
@@ -254,15 +251,20 @@ test('a device that has clip distances compiles the builtin, one that has none t
   assert.ok(!native.includes('VSOutClipped(') || native.includes('struct VSOutClipped'))
   assert.ok(
     pixel.includes('@location(3) clip:f32,') &&
-      pixel.includes('if(in.clip<0.0){return;}') &&
+      pixel.includes('if(in.clip<0.0){return VisCut(false,gx,gy);}') &&
       !pixel.includes('clip_distances'),
   )
   // The derivatives the cutout reads come before the pixel may leave: the quad still runs.
-  assert.ok(pixel.indexOf('dpdx(in.tc.xy)') < pixel.indexOf('if(in.clip<0.0){return;}'))
-  // A device without the 64-bit word discards the pixel instead: its fragment returns an output.
+  assert.ok(
+    pixel.indexOf('dpdx(in.tc.xy)') < pixel.indexOf('if(in.clip<0.0){return VisCut(false,gx,gy);}'),
+  )
+  // A device without the 64-bit word discards the pixel the cut leaves instead: its stages return an output.
   const left = visShader({ clipping: 'pixel' })
-  assert.ok(left.includes('if(in.clip<0.0){return visLeft();}'))
-  assert.ok(left.indexOf('dpdx(in.tc.xy)') < left.indexOf('if(in.clip<0.0){return visLeft();}'))
+  assert.ok(left.includes('let cut=visCut(in);if(!cut.kept){return visLeft();}'))
+  assert.ok(left.includes('if(!visCut(in).kept){return visLeftId();}'))
+  assert.ok(
+    left.indexOf('dpdx(in.tc.xy)') < left.indexOf('if(in.clip<0.0){return VisCut(false,gx,gy);}'),
+  )
   assert.ok(visXrayShader('pixel').includes('if(in.clip<0.0){discard;}'))
   assert.ok(
     !visXrayShader('distance').includes('in.clip<0.0') &&

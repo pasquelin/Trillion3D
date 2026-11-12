@@ -57,10 +57,10 @@ const VIEW_FIELDS = [
   ['treeTop', 'u32'],
   ['cellBase', 'u32'],
   ['worldLinks', 'u32'],
-  // The open counts placements hold of their own (`heldOpen.ts`): the first word of their table in
-  // `out.pages`, and its slots less one.
-  ['heldBase', 'u32'],
-  ['heldMask', 'u32'],
+  // Two spare words, always 0: the words past them lie where every program that reads the block
+  // reads them.
+  ['spareA', 'u32'],
+  ['spareB', 'u32'],
   // The candidates hold `candCap` entries (`shader/listsWgsl.ts`, `../flagSections.ts`).
   ['candCap', 'u32'],
   // The scale every draw distance of an instance is multiplied by, and the one an object of its own's
@@ -86,6 +86,9 @@ const VIEW_FIELDS = [
   ['depthBuckets', 'u32'],
   ['bucketMinZ', 'f32'],
   ['bucketMaxZ', 'f32'],
+  // The rows waiting on their hand-over the camera's cut asks for and never draws, their list in
+  // `work` behind the frame counters: how many it holds, 0 for none (`asking.ts`, `shader/askingWgsl.ts`).
+  ['askCount', 'u32'],
 ] as const
 
 const LAYOUT = fieldLayout('Uniforms', VIEW_FIELDS)

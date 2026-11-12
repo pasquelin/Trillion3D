@@ -4,7 +4,6 @@
 // timed on the GPU, a command buffer the engine submitted late, the main thread's busy time.
 import { performance as loop, type EventLoopUtilization } from 'node:perf_hooks'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
-import type { GpuPassTimings } from '../../../packages/sdk-core/src/contracts/metrics.ts'
 import type { TimeHandle, TimeWindow } from '../../../packages/sdk-core/src/diagnostic/frameTime.ts'
 import { READER_EVERY } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/cadence.ts'
 import type { BenchGpu, Counts } from '../machine/device.ts'
@@ -12,7 +11,8 @@ import type { BenchBrowser } from '../page/dom.ts'
 import type { FrameGpu } from '../passes/passSpans.ts'
 import { watchedOf } from '../page/watched.ts'
 import { settleWorkers } from '../../kit/worker.ts'
-import { engineNumbers, imageNumber } from './imageNumbers.ts'
+import { engineNumbers, imageNumber, sampleOf, type EngineSample } from './imageNumbers.ts'
+import { createLoadingTracker } from './loadingTracker.ts'
 
 /** The display interval the bench's clock advances by, ms: a 120 Hz display. */
 export const REFRESH_MS = 1000 / 120
@@ -25,7 +25,7 @@ export const REFRESH_MS = 1000 / 120
  * `null` for a frame held or with none. `engine…`: the engine's own numbers of that image, read from
  * its frame time instrument (`world.diagnostic.time`) by its number: its GPU time `null` where its
  * sample had not landed by the read. `sample`: the last image the engine's timer sampled, its
- * passes.
+ * passes and the device's idle before it (`EngineSample`).
  */
 export type FrameRecord = {
   drawn: boolean
@@ -37,7 +37,7 @@ export type FrameRecord = {
   counts: Counts
   engineCpuMs: number | null
   engineGpuMs: number | null
-  sample: GpuPassTimings | null
+  sample: EngineSample | null
   /** The watched engine counters at the frame's image (`../page/watched.ts`). */
   counters: Record<string, number>
   /** The answer the frame was held empty on (`FrameMetrics.heldOn`), `null` drawn or held still. */
@@ -50,8 +50,14 @@ export type FrameRecord = {
  *  the caller read its own reader. */
 type FrameRun = FrameRecord[] & { time: TimeWindow | null }
 
-/** The parts of a bench run the frames use. */
-export type FrameRig = { browser: BenchBrowser; gpu: BenchGpu; world: World }
+/** The parts of a bench run the frames use. `between`: what a measured segment does between two
+ *  frames, before the next one's window opens, where no frame counts its cost (`watchGpu`). */
+export type FrameRig = {
+  browser: BenchBrowser
+  gpu: BenchGpu
+  world: World
+  between?: () => void
+}
 
 /** The clock and frame number the frames run on, carried from one call to the next. A `frozen` clock gives the page the same
  *  timestamp at every frame: the world's time stands still while its pages load, so that a play starts the animations, the
@@ -63,54 +69,6 @@ export type BenchClock = ReturnType<typeof createClock>
 export function tickClock(clock: BenchClock) {
   if (!clock.frozen) clock.time += clock.step
   clock.frame++
-}
-
-/** The engine counters that say the pages are still arriving: the geometry pages loaded and the texture tiles served, which only grow. */
-const LOADING_COUNTERS = ['pageLoads', 'textureTilesServed'] as const
-/** The pages in flight: while any is, the loading is not over, whatever the counters did. */
-const IN_FLIGHT = 'pagesLoading'
-
-/** One number of the metrics, or the named failure of a bench whose engine does not report it. */
-function loadingMetric(metrics: Record<string, unknown> | null | undefined, key: string) {
-  const value = metrics?.[key]
-  if (typeof value !== 'number')
-    throw new Error(
-      `BENCH_LOADING: the engine's metrics carry no number ${key}, so the loading cannot be told over`,
-    )
-  return value
-}
-
-/**
- * Says when the loading is over: no page in flight and the counters of `LOADING_COUNTERS` not moved for `quiet` images in a row — the texture tiles left out once
- * `texturesIgnored` (their discovery by the feedback trickles on in a still view: a tile a few pixels read is found late, none is evicted). `push` takes the metrics of
- * each image drawn and answers whether the loading is over; a metric the engine does not report fails the bench by name.
- */
-export function createLoadingTracker(quiet: number) {
-  let geometry = '',
-    tiles = 0,
-    flying = 0,
-    still = 0,
-    stillGeometry = 0
-  return {
-    push(metrics: Record<string, unknown> | null | undefined, texturesIgnored = false) {
-      const [pages, served] = LOADING_COUNTERS.map((key) => loadingMetric(metrics, key))
-      flying = loadingMetric(metrics, IN_FLIGHT)
-      const now = `${LOADING_COUNTERS[0]} ${pages}`
-      stillGeometry = now === geometry && !flying ? stillGeometry + 1 : 0
-      still = stillGeometry && served === tiles ? still + 1 : 0
-      geometry = now
-      tiles = served
-      return (texturesIgnored ? stillGeometry : still) >= quiet
-    },
-    /** The texture tiles served by the last image. */
-    get tiles() {
-      return tiles
-    },
-    /** The counters of the last image, named: what a loading that never ends was still doing. */
-    get last() {
-      return `${geometry}, ${LOADING_COUNTERS[1]} ${tiles}, ${IN_FLIGHT} ${flying}`
-    },
-  }
 }
 
 /** Every so many images of a loading, the bench prints its counters: a loading that never ends shows what still moves. */
@@ -191,7 +149,7 @@ export async function runFrames(
     drew: false,
     at: 0,
     frame: null as number | null,
-    sample: null as GpuPassTimings | null,
+    sample: null as EngineSample | null,
     counters: {} as Record<string, number>,
     heldOn: null as string | null,
   }
@@ -202,7 +160,7 @@ export async function runFrames(
     image.drew = true
     image.at = performance.now()
     image.frame = imageNumber(metrics)
-    image.sample = metrics.gpuPassMs ?? null
+    image.sample = sampleOf(metrics)
     image.counters = watchedOf(metrics as unknown as Record<string, unknown>)
     image.heldOn = metrics.heldOn ?? null
   })
@@ -260,6 +218,7 @@ export async function runFrames(
         heldOn: null,
         programs: [],
       }
+      rig.between?.()
       rig.gpu.timer.open(device)
       const start = performance.now()
       open = { record, start, elu: loop.eventLoopUtilization() }

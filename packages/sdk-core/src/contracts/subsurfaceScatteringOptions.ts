@@ -68,26 +68,75 @@ import {
  *   the profile map).
  */
 export const SUBSURFACE_SCATTERING_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('subsurfaceScattering', true),
-    number('subsurfaceScale', 1, atLeast(0)),
-    flag('subsurfaceHalfResolution', false),
-    flag('subsurfaceHalfResolutionSeparable', true),
-    integer('subsurfaceRecombineQuality', 1, [-1, 1]),
-    flag('subsurfaceFilter', true),
-    integer('subsurfaceSampleSet', 2, [0, 2]),
-    integer('subsurfaceCheckerboard', 2, [0, 2]),
-    flag('subsurfaceCheckerboardNeighborValidation', false),
-    integer('subsurfaceBurleyQuality', 1, [0, 1]),
-    integer('subsurfaceBurleySamples', 0, atLeast(0)),
-    flag('subsurfaceBurleyProfileIdCache', true),
-    integer('subsurfaceBurleyBilateralKernel', 1, [0, 1]),
-    integer('subsurfaceBurleyMipsMinTileCount', 4000, atLeast(0)),
-    number('subsurfaceSubpixelThreshold', 1, atLeast(0)),
-    integer('subsurfaceSamplingChannel', 1, [0, 1]),
-    number('subsurfaceColorTransmittanceDistance', 0.15, [0.05, 1]),
-    flag('subsurfaceDebugPixel', false),
-  ] as const))()
+  rulesOf({
+    /** Whether the diffuse light of the surfaces that use the subsurface-profile shading model is
+     *  scattered over their neighbours, each image; true by default. @defaultValue true */
+    subsurfaceScattering: flag('subsurfaceScattering', true),
+    /** A scale on every profile's scatter radius, from 0; 1 by default. Takes a number of at least
+     *  0. @defaultValue 1 */
+    subsurfaceScale: number('subsurfaceScale', 1, atLeast(0)),
+    /** Whether the scattering runs at half the image's size, which is faster and of lower quality;
+     *  false by default (true at smooth, balanced and fine). @defaultValue false */
+    subsurfaceHalfResolution: flag('subsurfaceHalfResolution', false),
+    /** In half resolution, whether every profile is scattered by the separable passes whatever the
+     *  profile asks for; true by default. @defaultValue true */
+    subsurfaceHalfResolutionSeparable: flag('subsurfaceHalfResolutionSeparable', true),
+    /** How the lit image is reconstructed and recombined, -1 to 1; 1 (high, sharper details) by
+     *  default. Takes a whole number from -1 to 1. @defaultValue 1 */
+    subsurfaceRecombineQuality: integer('subsurfaceRecombineQuality', 1, [-1, 1]),
+    /** Whether the scattered image is read with the bilinear filter; true by default. @defaultValue
+     *  true */
+    subsurfaceFilter: flag('subsurfaceFilter', true),
+    /** The samples of the separable passes, 0 to 2; 2 by default. Takes a whole number from 0 to 2.
+     *  @defaultValue 2 */
+    subsurfaceSampleSet: integer('subsurfaceSampleSet', 2, [0, 2]),
+    /** How the lit image holds the light of a subsurface-profile pixel, 0 to 2; 2 by default. Takes
+     *  a whole number from 0 to 2. @defaultValue 2 */
+    subsurfaceCheckerboard: integer('subsurfaceCheckerboard', 2, [0, 2]),
+    /** With the checkerboard on, whether a neighbour that is not a subsurface-profile pixel adds
+     *  nothing to the reconstruction, which sharpens the borders and reads a pixel more; false by
+     *  default. @defaultValue false */
+    subsurfaceCheckerboardNeighborValidation: flag(
+      'subsurfaceCheckerboardNeighborValidation',
+      false,
+    ),
+    /** 0 scatters every profile with the separable passes (the transmission stays the profile's
+     *  own); 1 (default) is automatic: the sampled scattering, the separable passes only in half
+     *  resolution. Takes a whole number from 0 to 1. @defaultValue 1 */
+    subsurfaceBurleyQuality: integer('subsurfaceBurleyQuality', 1, [0, 1]),
+    /** A count of samples a pixel for the sampled scattering, from 0; 0 (default) lets the pixel's
+     *  variance choose it. Takes a whole number of at least 0. @defaultValue 0 */
+    subsurfaceBurleySamples: integer('subsurfaceBurleySamples', 0, atLeast(0)),
+    /** Whether the profile of each pixel is kept in a texture of the scattering's resolution, which
+     *  the passes read in place of the surfaces; true by default. @defaultValue true */
+    subsurfaceBurleyProfileIdCache: flag('subsurfaceBurleyProfileIdCache', true),
+    /** How a sample weighs against the pixel in the sampled scattering, 0 or 1; 1 by default. Takes
+     *  a whole number from 0 to 1. @defaultValue 1 */
+    subsurfaceBurleyBilateralKernel: integer('subsurfaceBurleyBilateralKernel', 1, [0, 1]),
+    /** The count of tiles of sampled scattering from which the mip chain of the diffuse light is
+     *  made, from 0; 4000 by default. Takes a whole number of at least 0. @defaultValue 4000 */
+    subsurfaceBurleyMipsMinTileCount: integer('subsurfaceBurleyMipsMinTileCount', 4000, atLeast(0)),
+    /** The share of the scattering inside the pixel's own footprint above which a tile is not
+     *  scattered at all, from 0; 1 by default. Takes a number of at least 0. @defaultValue 1 */
+    subsurfaceSubpixelThreshold: number('subsurfaceSubpixelThreshold', 1, atLeast(0)),
+    /** Which channel of a profile steers the sampled scattering, 0 or 1; 1 by default. Takes a
+     *  whole number from 0 to 1. @defaultValue 1 */
+    subsurfaceSamplingChannel: integer('subsurfaceSamplingChannel', 1, [0, 1]),
+    /** The distance, 0.05 to 1 (0.15 by default), at which the subsurface colour of a surface that
+     *  uses the subsurface shading model is read as the transmittance of the light through it: the
+     *  nearer, the more the transmitted light shifts its hue toward the colour's own. Takes a
+     *  number from 0.05 to 1. @defaultValue 0.15 */
+    subsurfaceColorTransmittanceDistance: number(
+      'subsurfaceColorTransmittanceDistance',
+      0.15,
+      [0.05, 1],
+    ),
+    /** Whether the pixel under the debug cursor (sampledLightsDebugCursorX and Y, the middle of the
+     *  image by default) is written on the image, at full resolution only: its coordinate, its
+     *  reconstructed and recombined lighting and its profile; false by default. @defaultValue
+     *  false */
+    subsurfaceDebugPixel: flag('subsurfaceDebugPixel', false),
+  }))()
 /** The field of one setting of the subsurface scattering. */
 export type SubsurfaceScatteringField = keyof typeof SUBSURFACE_SCATTERING_RULES
 /** The settings as a host writes them, by their fields: each its value, or nothing for its default. */

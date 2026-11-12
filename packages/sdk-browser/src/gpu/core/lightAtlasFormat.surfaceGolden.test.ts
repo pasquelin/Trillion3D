@@ -30,6 +30,7 @@ import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 // Re-pinned 01/11, none of it the surface cache's word format: a box of a walk is tested from where its ray starts (`rayBoxFrom`), in every program that walks the scene's trees; the reflections' scene stage lists its mirror rays for the triangles (`trace/trace.ts`).
 // Re-pinned 10/11, none of it the surface cache's word format: a rect light's barn doors (`rectBarnDoorsWgsl.ts`, read by `rectLightWgsl.ts`, the sampled lights' `lightTraceWgsl.ts` and the ray-traced shadows' `rayTracedWgsl.ts`) and the classic filter's sharpen (`pcfWgsl.ts`), in every program that lights a hit or a texel by the scene's lights.
 // Re-pinned 12/11, none of it the surface cache's word format: a screen hit of a reflection is kept against the depth its march walked (`reflectionKeptDepth`, `lighting/reflections/past.ts`, 45b9f62e8f), so a ray that meets a pane folded into the depth shows that pane: the seven reflection traces alone.
+// Re-pinned 12/11, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` and the cache trace's light codec unmoved since 10/11): ec34fe7008 turned the cache's dither on the noise's clock (`cacheDither` reads `bounce.frame.x` in `CACHE_WORDS_WGSL`), which the cache traces list (`cacheTraceWgsl.ts`) and the translucency GI's traces through the screen probes' cache read (`spCacheRead`).
 const WORD_PROGRAMS = {
   REFLECTION_TRACE_SHADER: '17b29edf4499014d',
   REFLECTION_TRACE_STATISTICS_SHADER: '5ba38bce5a85e091',
@@ -71,15 +72,15 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_LIGHT_TILE_COMPACT: '3f284a690974065a',
   SURFACE_CACHE_COMBINE: 'ea6e1e372eb3d0e2',
   SURFACE_CACHE_COMBINE_COMPRESSED: 'a201efe327f6d6c7',
-  TRANSLUCENCY_GI_TRACE: '190cc7ed536f6d18',
-  TRANSLUCENCY_GI_TRACE_PACKED: 'd4c4fc9f18c4bd38',
+  TRANSLUCENCY_GI_TRACE: '90ac31ae217e6acd',
+  TRANSLUCENCY_GI_TRACE_PACKED: '70bf46a25e8121bc',
   REFLECTION_TRACE_HARDWARE_SHADER: '94210b7e6aa71436',
   REFLECTION_TRACE_NATIVE_SHADER: '7f928de666b9a6ec',
   REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '6ad7a669db6f0543',
   REFLECTION_TRACE_POLYFILL_SHADER: '66fb005caf6919b9',
   REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: '7be2dae055eecb26',
-  CACHE_TRACED_PROGRAM: 'c07bef3511c3aa68',
-  CACHE_TRACE_PROGRAM: 'a87b8bafc5dceb68',
+  CACHE_TRACED_PROGRAM: '44f9fbac9c45daaf',
+  CACHE_TRACE_PROGRAM: '6930cbdc7fe04ef4',
 }
 
 /** The layouts the surface cache's kernels are made with, and the textures of its atlases, recorded on a device that grants every limit. */

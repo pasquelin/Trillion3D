@@ -63,9 +63,9 @@ test('every field starts where WGSL puts it, by its own alignment', () => {
     ['treeTop', 98],
     ['cellBase', 99],
     ['worldLinks', 100],
-    // The open counts placements hold (`heldOpen.ts`) and the lists' entries.
-    ['heldBase', 101],
-    ['heldMask', 102],
+    // Two spare words, then the lists' entries.
+    ['spareA', 101],
+    ['spareB', 102],
     ['candCap', 103],
     // The two scales of the draw distances, the instances' and the objects of their own's: no word
     // behind them moves.
@@ -83,6 +83,8 @@ test('every field starts where WGSL puts it, by its own alignment', () => {
     ['depthBuckets', 124],
     ['bucketMinZ', 125],
     ['bucketMaxZ', 126],
+    // The rows the camera's cut asks for and never draws (`asking.ts`), in the word left behind.
+    ['askCount', 127],
   ]
   for (const [field, word] of asWritten) assert.equal(viewWord(field), word, field)
 })
@@ -108,9 +110,10 @@ test('the struct the kernels bind is the one the table describes, in order', () 
       'visCap:u32,nodeBudget:u32,alwaysCount:u32,cameraWorld:vec3f,' +
       'listCap:u32,perspective:f32,queueCap:u32,' +
       'treeTop:u32,cellBase:u32,worldLinks:u32,' +
-      'heldBase:u32,heldMask:u32,candCap:u32,viewDistanceScale:f32,primitiveDistanceScale:f32,' +
+      'spareA:u32,spareB:u32,candCap:u32,viewDistanceScale:f32,primitiveDistanceScale:f32,' +
       'eye:array<vec4u,2>,clipPlane:vec4f,filterBase:u32,' +
-      'hardwareEdge:f32,softwareRaster:u32,tessellation:u32,depthBuckets:u32,bucketMinZ:f32,bucketMaxZ:f32,}',
+      'hardwareEdge:f32,softwareRaster:u32,tessellation:u32,depthBuckets:u32,bucketMinZ:f32,bucketMaxZ:f32,' +
+      'askCount:u32,}',
   )
   // And the shipped shader carries that exact struct, not a copy of it.
   assert.ok(DAG_SELECTION_SHADER.includes(VIEW_UNIFORM_STRUCT))
@@ -202,7 +205,7 @@ test('a packing that names no draw distance says so, one that names any does not
 test('a view’s plane and the region of its filter reach the block, none for a view without them', () => {
   const target = new Float32Array(VIEW_BLOCK_WORDS)
   const named = plainView()
-  const at = { base: 0, mask: 0, filter: 5000 },
+  const at = { filter: 5000 },
     packed = { worldCount: 2 } as never
   const plane = () => Array.from(target.subarray(viewWord('clipPlane'), viewWord('clipPlane') + 4))
   const filter = () => new Uint32Array(target.buffer)[viewWord('filterBase')]

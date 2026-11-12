@@ -65,21 +65,59 @@ export const SHADOW_GEOMETRY_LOD_BIAS_LIMIT = 100
  *  (`CONTACT_SHADOW_RULES`), the capsule shadows' (`CAPSULE_SHADOW_RULES`), the ray-traced shadows' (`RAY_TRACED_SHADOW_RULES`), the ray-traced sky light's (`RAY_TRACED_SKY_LIGHT_RULES`) and the shadow maps' own
  *  (`SHADOW_MAP_RULES`). */
 export const SHADOW_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    number('shadowDistanceScale', 1, [0, 2]),
-    flag('farShadowCulling', true),
-    integer('shadowNearLevels', 10, [0, 10]),
-    number('shadowOverlapScale', 1, [0, 2]),
-    flag('shadowFarField', true),
-    flag('shadowMultipassViews', true),
+  rulesOf({
+    /** Factor from 0 to 2 on the shadow distance of every directional light (its shadowDistance,
+     *  400 metres by default): the quality levels write 0.6, 0.7 and 0.85 below the top one and 1
+     *  at 'cinematic'. Takes a number from 0 to 2. @defaultValue 1 */
+    shadowDistanceScale: number('shadowDistanceScale', 1, [0, 2]),
+    /** Whether a directional light has a near edge, a little farther than its shadow distance,
+     *  scaled — 427 metres at 400 — and the distance-field cascade that begins past it.
+     *  @defaultValue true */
+    farShadowCulling: flag('farShadowCulling', true),
+    /** How many near levels a directional light's shadows have, from 0 to 10, never more than the
+     *  light's own shadowCascades: they shape the edge of the far-shadow test. Takes a whole number
+     *  from 0 to 10. @defaultValue 10 */
+    shadowNearLevels: integer('shadowNearLevels', 10, [0, 10]),
+    /** Factor from 0 to 2 on the share of its span a near level overlaps into the next (the light's
+     *  shadowCascadeTransition, 0.1): it moves the edge of the far-shadow test past the shadow
+     *  distance, where a cascade follows, and the length of the distance-field cascade's fades.
+     *  Takes a number from 0 to 2. @defaultValue 1 */
+    shadowOverlapScale: number('shadowOverlapScale', 1, [0, 2]),
+    /** Whether the cascade of the distance fields follows the near levels: where it does, the edge
+     *  of the far-shadow test lies past the distance by the overlap of the last near level.
+     *  @defaultValue true */
+    shadowFarField: flag('shadowFarField', true),
+    /** Whether the shadow raster draws the lights in several passes when their maps would pass what
+     *  one pass takes: the cull runs one row of its dispatch a listed light, so a pass takes at
+     *  most the rows a dispatch has, 65 535 on any device, counted in the maps of its lights, far
+     *  more than a frame holds — the raster takes one pass for every frame of a device that grants
+     *  it; each light whole in one pass; false, every light in one pass however many maps there
+     *  are. @defaultValue true */
+    shadowMultipassViews: flag('shadowMultipassViews', true),
     // No bound but the one the shaders need (`SHADOW_GEOMETRY_LOD_BIAS_LIMIT`).
-    number('shadowGeometryLodBias', 0.5, [
+    /** The level of detail the shadow maps take of the geometry: each map's view selects its own
+     *  clusters, those whose error spans at most the scene's pixel error times two to this bias in
+     *  the map's own pixels (0.5, the default: a little past the error the scene allows), over the
+     *  geometry streaming's quality scale, so that the shadows coarsen with the main view where
+     *  residency is under pressure. Takes a number from -100 to 100. @defaultValue 0.5 */
+    shadowGeometryLodBias: number('shadowGeometryLodBias', 0.5, [
       -SHADOW_GEOMETRY_LOD_BIAS_LIMIT,
       SHADOW_GEOMETRY_LOD_BIAS_LIMIT,
     ]),
-    flag('shadowOcclusionCulling', true),
-    flag('shadowDynamicHzb', false),
-    flag('shadowOcclusionFullUpdate', false),
+    /** Whether the shadow raster leaves out the casters hidden, in a map, behind what its pages
+     *  already hold (true, the default): each map keeps a depth pyramid of its pages; a node of the
+     *  hierarchy or a caster hidden in the previous frame's pyramid waits, the visible ones are
+     *  drawn, the pyramid is built again over the pages they drew, and the nodes and casters that
+     *  waited are tested against it and drawn where visible. @defaultValue true */
+    shadowOcclusionCulling: flag('shadowOcclusionCulling', true),
+    /** Whether the shadow maps' depth pyramid holds a second layer for the dynamic casters (false,
+     *  the default): the first layer is then the static layer's alone, which static casters are
+     *  tested against, and the second the static and the dynamic slice merged, which dynamic
+     *  casters are tested against. @defaultValue false */
+    shadowDynamicHzb: flag('shadowDynamicHzb', false),
+    /** Whether the shadow maps' depth pyramid is built again over every page each frame (false, the
+     *  default: only over the pages drawn this frame). @defaultValue false */
+    shadowOcclusionFullUpdate: flag('shadowOcclusionFullUpdate', false),
     ...SUN_SHADOW_RULES,
     ...CONTACT_SHADOW_RULES,
     ...CAPSULE_SHADOW_RULES,
@@ -87,7 +125,7 @@ export const SHADOW_RULES = /* @__PURE__ */ (() =>
     ...RAY_TRACED_SHADOW_RULES,
     ...RAY_TRACED_SKY_LIGHT_RULES,
     ...SHADOW_MAP_RULES,
-  ] as const))()
+  }))()
 /** What the quality levels below the top write of the shadow settings: the sun's four rows — the
  *  scale on every sun's shadow distance, how many near levels it has, the scale on their overlap and
  *  whether the distance-field cascade follows them, which shape the edge of the far-shadow test

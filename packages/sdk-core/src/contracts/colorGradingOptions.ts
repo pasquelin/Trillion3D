@@ -83,6 +83,175 @@ const gradeDefault = (operation: GradeOperation) => (operation === 'Offset' ? 0 
 /** The number rule of the field `F`: the one type of a generated field's rule. */
 type NumberRule<F extends string> = ReturnType<typeof number<F>>
 
+/**
+ * The grade's fields as declarations, in the order of `GRADE_FIELDS`: what the colour settings,
+ * the world's `colorGrading` and a camera's post-process read each grade field's comment from — the
+ * mirror of its meaning (`GRADE_MEANINGS`), which `scripts/sdkApi/rule-meanings.ts` writes. Every
+ * field of `GradeField` is held whether it is listed here or not (the base lists them all).
+ */
+interface GradeWords extends Record<GradeField, unknown> {
+  /** saturation, all the light, red. @defaultValue 1 */
+  colorSaturationRed: unknown
+  /** saturation, all the light, green. @defaultValue 1 */
+  colorSaturationGreen: unknown
+  /** saturation, all the light, blue. @defaultValue 1 */
+  colorSaturationBlue: unknown
+  /** saturation, all the light, master. @defaultValue 1 */
+  colorSaturationMaster: unknown
+  /** contrast, all the light, red. @defaultValue 1 */
+  colorContrastRed: unknown
+  /** contrast, all the light, green. @defaultValue 1 */
+  colorContrastGreen: unknown
+  /** contrast, all the light, blue. @defaultValue 1 */
+  colorContrastBlue: unknown
+  /** contrast, all the light, master. @defaultValue 1 */
+  colorContrastMaster: unknown
+  /** gamma, all the light, red. @defaultValue 1 */
+  colorGammaRed: unknown
+  /** gamma, all the light, green. @defaultValue 1 */
+  colorGammaGreen: unknown
+  /** gamma, all the light, blue. @defaultValue 1 */
+  colorGammaBlue: unknown
+  /** gamma, all the light, master. @defaultValue 1 */
+  colorGammaMaster: unknown
+  /** gain, all the light, red. @defaultValue 1 */
+  colorGainRed: unknown
+  /** gain, all the light, green. @defaultValue 1 */
+  colorGainGreen: unknown
+  /** gain, all the light, blue. @defaultValue 1 */
+  colorGainBlue: unknown
+  /** gain, all the light, master. @defaultValue 1 */
+  colorGainMaster: unknown
+  /** offset, all the light, red. @defaultValue 0 */
+  colorOffsetRed: unknown
+  /** offset, all the light, green. @defaultValue 0 */
+  colorOffsetGreen: unknown
+  /** offset, all the light, blue. @defaultValue 0 */
+  colorOffsetBlue: unknown
+  /** offset, all the light, master. @defaultValue 0 */
+  colorOffsetMaster: unknown
+  /** saturation, dark part, red. @defaultValue 1 */
+  colorSaturationShadowsRed: unknown
+  /** saturation, dark part, green. @defaultValue 1 */
+  colorSaturationShadowsGreen: unknown
+  /** saturation, dark part, blue. @defaultValue 1 */
+  colorSaturationShadowsBlue: unknown
+  /** saturation, dark part, master. @defaultValue 1 */
+  colorSaturationShadowsMaster: unknown
+  /** contrast, dark part, red. @defaultValue 1 */
+  colorContrastShadowsRed: unknown
+  /** contrast, dark part, green. @defaultValue 1 */
+  colorContrastShadowsGreen: unknown
+  /** contrast, dark part, blue. @defaultValue 1 */
+  colorContrastShadowsBlue: unknown
+  /** contrast, dark part, master. @defaultValue 1 */
+  colorContrastShadowsMaster: unknown
+  /** gamma, dark part, red. @defaultValue 1 */
+  colorGammaShadowsRed: unknown
+  /** gamma, dark part, green. @defaultValue 1 */
+  colorGammaShadowsGreen: unknown
+  /** gamma, dark part, blue. @defaultValue 1 */
+  colorGammaShadowsBlue: unknown
+  /** gamma, dark part, master. @defaultValue 1 */
+  colorGammaShadowsMaster: unknown
+  /** gain, dark part, red. @defaultValue 1 */
+  colorGainShadowsRed: unknown
+  /** gain, dark part, green. @defaultValue 1 */
+  colorGainShadowsGreen: unknown
+  /** gain, dark part, blue. @defaultValue 1 */
+  colorGainShadowsBlue: unknown
+  /** gain, dark part, master. @defaultValue 1 */
+  colorGainShadowsMaster: unknown
+  /** offset, dark part, red. @defaultValue 0 */
+  colorOffsetShadowsRed: unknown
+  /** offset, dark part, green. @defaultValue 0 */
+  colorOffsetShadowsGreen: unknown
+  /** offset, dark part, blue. @defaultValue 0 */
+  colorOffsetShadowsBlue: unknown
+  /** offset, dark part, master. @defaultValue 0 */
+  colorOffsetShadowsMaster: unknown
+  /** saturation, middle part, red. @defaultValue 1 */
+  colorSaturationMidtonesRed: unknown
+  /** saturation, middle part, green. @defaultValue 1 */
+  colorSaturationMidtonesGreen: unknown
+  /** saturation, middle part, blue. @defaultValue 1 */
+  colorSaturationMidtonesBlue: unknown
+  /** saturation, middle part, master. @defaultValue 1 */
+  colorSaturationMidtonesMaster: unknown
+  /** contrast, middle part, red. @defaultValue 1 */
+  colorContrastMidtonesRed: unknown
+  /** contrast, middle part, green. @defaultValue 1 */
+  colorContrastMidtonesGreen: unknown
+  /** contrast, middle part, blue. @defaultValue 1 */
+  colorContrastMidtonesBlue: unknown
+  /** contrast, middle part, master. @defaultValue 1 */
+  colorContrastMidtonesMaster: unknown
+  /** gamma, middle part, red. @defaultValue 1 */
+  colorGammaMidtonesRed: unknown
+  /** gamma, middle part, green. @defaultValue 1 */
+  colorGammaMidtonesGreen: unknown
+  /** gamma, middle part, blue. @defaultValue 1 */
+  colorGammaMidtonesBlue: unknown
+  /** gamma, middle part, master. @defaultValue 1 */
+  colorGammaMidtonesMaster: unknown
+  /** gain, middle part, red. @defaultValue 1 */
+  colorGainMidtonesRed: unknown
+  /** gain, middle part, green. @defaultValue 1 */
+  colorGainMidtonesGreen: unknown
+  /** gain, middle part, blue. @defaultValue 1 */
+  colorGainMidtonesBlue: unknown
+  /** gain, middle part, master. @defaultValue 1 */
+  colorGainMidtonesMaster: unknown
+  /** offset, middle part, red. @defaultValue 0 */
+  colorOffsetMidtonesRed: unknown
+  /** offset, middle part, green. @defaultValue 0 */
+  colorOffsetMidtonesGreen: unknown
+  /** offset, middle part, blue. @defaultValue 0 */
+  colorOffsetMidtonesBlue: unknown
+  /** offset, middle part, master. @defaultValue 0 */
+  colorOffsetMidtonesMaster: unknown
+  /** saturation, bright part, red. @defaultValue 1 */
+  colorSaturationHighlightsRed: unknown
+  /** saturation, bright part, green. @defaultValue 1 */
+  colorSaturationHighlightsGreen: unknown
+  /** saturation, bright part, blue. @defaultValue 1 */
+  colorSaturationHighlightsBlue: unknown
+  /** saturation, bright part, master. @defaultValue 1 */
+  colorSaturationHighlightsMaster: unknown
+  /** contrast, bright part, red. @defaultValue 1 */
+  colorContrastHighlightsRed: unknown
+  /** contrast, bright part, green. @defaultValue 1 */
+  colorContrastHighlightsGreen: unknown
+  /** contrast, bright part, blue. @defaultValue 1 */
+  colorContrastHighlightsBlue: unknown
+  /** contrast, bright part, master. @defaultValue 1 */
+  colorContrastHighlightsMaster: unknown
+  /** gamma, bright part, red. @defaultValue 1 */
+  colorGammaHighlightsRed: unknown
+  /** gamma, bright part, green. @defaultValue 1 */
+  colorGammaHighlightsGreen: unknown
+  /** gamma, bright part, blue. @defaultValue 1 */
+  colorGammaHighlightsBlue: unknown
+  /** gamma, bright part, master. @defaultValue 1 */
+  colorGammaHighlightsMaster: unknown
+  /** gain, bright part, red. @defaultValue 1 */
+  colorGainHighlightsRed: unknown
+  /** gain, bright part, green. @defaultValue 1 */
+  colorGainHighlightsGreen: unknown
+  /** gain, bright part, blue. @defaultValue 1 */
+  colorGainHighlightsBlue: unknown
+  /** gain, bright part, master. @defaultValue 1 */
+  colorGainHighlightsMaster: unknown
+  /** offset, bright part, red. @defaultValue 0 */
+  colorOffsetHighlightsRed: unknown
+  /** offset, bright part, green. @defaultValue 0 */
+  colorOffsetHighlightsGreen: unknown
+  /** offset, bright part, blue. @defaultValue 0 */
+  colorOffsetHighlightsBlue: unknown
+  /** offset, bright part, master. @defaultValue 0 */
+  colorOffsetHighlightsMaster: unknown
+}
+
 /** The grade's twenty vectors of four numbers, one number a field (`GradeField`). */
 const GRADE_RULES = /* @__PURE__ */ (() =>
   Object.fromEntries(
@@ -90,7 +259,10 @@ const GRADE_RULES = /* @__PURE__ */ (() =>
       field,
       number(field, gradeDefault(operation), ANY),
     ]),
-  ) as { readonly [F in GradeField]: NumberRule<F> })()
+  ) as {
+    // Over the described fields' own keys, never the names alone: each keeps its comment there.
+    readonly [F in keyof GradeWords as F extends GradeField ? F : never]-?: NumberRule<F>
+  })()
 
 /**
  * The colour settings by field, each with the reference's default.
@@ -158,35 +330,105 @@ const GRADE_RULES = /* @__PURE__ */ (() =>
  * with a table of 64 texels a side: `COLOR_GRADING_PRESET_LEVELS`).
  */
 export const COLOR_GRADING_RULES = /* @__PURE__ */ (() => ({
-  ...rulesOf([
-    choice('tonemappingMethod', 'filmic', TONEMAPPING_METHODS),
-    nonNegative('acesSceneColorMultiplier', 1.5),
-    integer('acesVersion', 2, [1, 2]),
-    number('acesGamutCompression', 0, [0, 1]),
-    nonZero('filmSlope', 0.88, 'a number but 0'),
-    number('filmToe', 0.55, ANY),
-    number('filmShoulder', 0.26, ANY),
-    number('filmBlackClip', 0, ANY),
-    number('filmWhiteClip', 0.04, ANY),
-    number('blueCorrection', 0.6, [0, 1]),
-    nonNegative('expandGamut', 1),
-    nonNegative('toneCurveAmount', 1),
-    choice('temperatureType', 'whiteBalance', TEMPERATURE_TYPES),
-    number('whiteTemperature', 6500, ANY),
-    number('whiteTint', 0, ANY),
-    number('colorCorrectionShadowsMax', 0.09, ANY),
-    number('colorCorrectionHighlightsMin', 0.5, ANY),
-    number('colorCorrectionHighlightsMax', 1, ANY),
-    number('colorMin', 0, [-10, 10]),
-    number('colorMid', 0.5, [-10, 10]),
-    number('colorMax', 1, [-10, 10]),
-    flag('applyColorGrading', true),
-    positive('displayGamma', 2.2, 'a number above 0'),
-    nonNegative('tonemapperGamma', 0),
-    choice('sdrInverseEotf', 'default', SDR_EOTFS),
-    integer('lutSize', 32, [2, INT32_RANGE[1]]),
-    choice('lutShaper', 'log', LUT_SHAPERS),
-  ] as const),
+  ...rulesOf({
+    /** How the scene's 'filmic' display curve turns light into colour: 'filmic' (default), the film
+     *  curve; or 'standardAces', the standard output transform of the film industry's colour
+     *  system, which the film curve's settings, the correction's polynomial and the display gamma's
+     *  ratio do not shape. Takes one of 'filmic', 'standardAces'. @defaultValue "filmic" */
+    tonemappingMethod: choice('tonemappingMethod', 'filmic', TONEMAPPING_METHODS),
+    /** The factor the light is multiplied by before the standard output transform, from 0 (default
+     *  1.5); only the method 'standardAces' reads it. Takes a finite number of at least 0.
+     *  @defaultValue 1.5 */
+    acesSceneColorMultiplier: nonNegative('acesSceneColorMultiplier', 1.5),
+    /** The version of the standard output transform, 1 or 2 (default 2): 2 works on the colour's
+     *  hue, colourfulness and lightness; 1, the earlier one, on its three channels, with the tone
+     *  scale of a 1000-nit display cut at the 100 an sRGB display shows. Takes a whole number from
+     *  1 to 2. @defaultValue 2 */
+    acesVersion: integer('acesVersion', 2, [1, 2]),
+    /** How much of a compression of the colours past the gamut's edge version 1 of the standard
+     *  output transform applies first, from 0 to 1 (default 0, none); version 2 does not read it.
+     *  Takes a number from 0 to 1. @defaultValue 0 */
+    acesGamutCompression: number('acesGamutCompression', 0, [0, 1]),
+    /** The film curve's slope in log luminance, the steepness of its straight run, any number but 0
+     *  (default 0.88). Takes a number but 0. @defaultValue 0.88 */
+    filmSlope: nonZero('filmSlope', 0.88, 'a number but 0'),
+    /** How much of the range the film curve's toe bends over, the dark end (default 0.55); above
+     *  0.8 middle grey lies on the straight run. @defaultValue 0.55 */
+    filmToe: number('filmToe', 0.55, ANY),
+    /** How much of the range the film curve's shoulder bends over, the bright end (default 0.26).
+     *  @defaultValue 0.26 */
+    filmShoulder: number('filmShoulder', 0.26, ANY),
+    /** How far the film curve lifts its black (default 0). @defaultValue 0 */
+    filmBlackClip: number('filmBlackClip', 0, ANY),
+    /** How far the film curve lifts its white above 1 (default 0.04). @defaultValue 0.04 */
+    filmWhiteClip: number('filmWhiteClip', 0.04, ANY),
+    /** How far saturated blues are pulled toward the centre of the working gamut before the film
+     *  curve and given back after it, from 0 to 1 (default 0.6). Takes a number from 0 to 1.
+     *  @defaultValue 0.6 */
+    blueCorrection: number('blueCorrection', 0.6, [0, 1]),
+    /** How far a bright saturated colour is carried toward a wider gamut before the film curve,
+     *  from 0: 0 expands none (default 1). Takes a finite number of at least 0. @defaultValue 1 */
+    expandGamut: nonNegative('expandGamut', 1),
+    /** How much of the film curve is mixed into the colour, from 0 (default 1); 0, with expandGamut
+     *  0, takes the curve away. Takes a finite number of at least 0. @defaultValue 1 */
+    toneCurveAmount: nonNegative('toneCurveAmount', 1),
+    /** How whiteTemperature and whiteTint are read: 'whiteBalance' (default), the white the scene
+     *  was lit by, which is taken to white; or 'colorTemperature', the colour of the light the
+     *  image is turned toward. Takes one of 'whiteBalance', 'colorTemperature'. @defaultValue
+     *  "whiteBalance" */
+    temperatureType: choice('temperatureType', 'whiteBalance', TEMPERATURE_TYPES),
+    /** The white balance's temperature in kelvins (default 6500, which with a tint of 0 leaves the
+     *  light as it is). @defaultValue 6500 */
+    whiteTemperature: number('whiteTemperature', 6500, ANY),
+    /** The white balance's tint, from -1, green, to 1, magenta (default 0). @defaultValue 0 */
+    whiteTint: number('whiteTint', 0, ANY),
+    /** The luminance up to which the light is dark for the grade (default 0.09): the dark part
+     *  fades out to nothing there. @defaultValue 0.09 */
+    colorCorrectionShadowsMax: number('colorCorrectionShadowsMax', 0.09, ANY),
+    /** The luminance from which the light starts to be bright for the grade (default 0.5).
+     *  @defaultValue 0.5 */
+    colorCorrectionHighlightsMin: number('colorCorrectionHighlightsMin', 0.5, ANY),
+    /** The luminance from which the light is wholly bright for the grade (default 1); it should be
+     *  over colorCorrectionHighlightsMin. @defaultValue 1 */
+    colorCorrectionHighlightsMax: number('colorCorrectionHighlightsMax', 1, ANY),
+    /** Where 0 is taken to after the film curve, in the display's linear light, from -10 to 10
+     *  (default 0): above 0 a grey is added to the darks, below it more dark values become black.
+     *  Takes a number from -10 to 10. @defaultValue 0 */
+    colorMin: number('colorMin', 0, [-10, 10]),
+    /** Where 0.5 is taken to after the film curve, from -10 to 10 (default 0.5): like a gamma,
+     *  lower darkens the middle tones, higher brightens them. Takes a number from -10 to 10.
+     *  @defaultValue 0.5 */
+    colorMid: number('colorMid', 0.5, [-10, 10]),
+    /** Where 1 is taken to after the film curve, from -10 to 10 (default 1): lower darkens the
+     *  highlights, higher carries more colours to white. Takes a number from -10 to 10.
+     *  @defaultValue 1 */
+    colorMax: number('colorMax', 1, [-10, 10]),
+    /** Whether the white balance, the grade, the film curve's settings and the correction apply
+     *  (default true); false shows them at their defaults. @defaultValue true */
+    applyColorGrading: flag('applyColorGrading', true),
+    /** The gamma the display is taken to have (default 2.2): its ratio to 2.2 is a power on the
+     *  film curve's colour; 2.2 changes nothing. Takes a number above 0. @defaultValue 2.2 */
+    displayGamma: positive('displayGamma', 2.2, 'a number above 0'),
+    /** A gamma the colour is shown through in place of the sRGB curve (default 0, which keeps the
+     *  transfer); a number under 1 is read as 1, no transfer at all. Takes a finite number of at
+     *  least 0. @defaultValue 0 */
+    tonemapperGamma: nonNegative('tonemapperGamma', 0),
+    /** The curve that takes the display-linear colour to its value: 'default' (default), the
+     *  method's own — sRGB for the film curve, the power 2.4 for 'standardAces' —, 'srgb', or
+     *  'bt1886', the power 2.4 of a studio display. Takes one of 'default', 'srgb', 'bt1886'.
+     *  @defaultValue "default" */
+    sdrInverseEotf: choice('sdrInverseEotf', 'default', SDR_EOTFS),
+    /** The texels a side of the cube the colour is baked into once and every pixel reads (default
+     *  32), a whole number from 2: a larger cube follows the curve more closely, costs more to bake
+     *  and holds 4 bytes a texel of the view's memory (8 where the device has no storage textures
+     *  of a 10-bit format), up to the largest 3D texture the device makes. Takes a whole number
+     *  from 2 to 2147483647. @defaultValue 32 */
+    lutSize: integer('lutSize', 32, [2, INT32_RANGE[1]]),
+    /** How a light addresses the cube: 'log' (default), by its logarithm, or 'pq', by the
+     *  perceptual quantizer of a high-range display. Takes one of 'log', 'pq'. @defaultValue
+     *  "log" */
+    lutShaper: choice('lutShaper', 'log', LUT_SHAPERS),
+  }),
   ...GRADE_RULES,
 }))()
 /** What the quality levels write of the colour settings: only `cinematic` does, a table of 64 texels a

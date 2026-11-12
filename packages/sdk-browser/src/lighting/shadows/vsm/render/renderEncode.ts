@@ -73,7 +73,7 @@ import {
   poolTiers,
   type AtlasFrame,
   type AtlasCall,
-  type AtlasRaster,
+  type AtlasPasses,
 } from '../../classic/atlas/atlasRaster.ts'
 import { ATLAS_RASTER_BINDING } from '../../classic/atlas/atlasTileWgsl.ts'
 import { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
@@ -187,11 +187,91 @@ export interface RasterTables {
   cull0: GPUBindGroup
   bin0: GPUBindGroup
   raster1: GPUBindGroup
+  /** The pool raster's group 1 of a classic frame, over the atlas buffer `bias` (`classicRaster1`):
+   *  made the first classic frame of the set, again when the atlas buffer is. */
+  classic?: { bias: GPUBuffer; raster1: GPUBindGroup }
   /** The software half's group 1 (`renderSoftwareWgsl.ts`): over the pool's slice 0, and over its
    *  static slice where the set has one. */
   software: [all: GPUBindGroup, staticLayer?: GPUBindGroup]
   occlusion?: [first: GPUBindGroup, second: GPUBindGroup]
 }
+
+/**
+ * WHAT A SET'S RASTER WORKS WITH AT A FRAME (`vsmRasterWork`), held on its context as the set's frames
+ * hold theirs (`frameScratch`, `../frame/vsmEncode.ts`): one object a context, written again at each
+ * frame and read only while that frame is encoded. `encodeVsmRender` (`renderPass.ts`) writes the
+ * frame: the set, its groups (`renderGroups`), the camera cut's group, the scene, the lists'
+ * arguments, the view passes and the most maps one holds, the lights and views the descent is encoded
+ * for (it is their extent, `VsmDescentExtent`), the throttle, whether no caster is drawn, the descent
+ * and its cut, the occlusion's context with whether its pyramid is built anew and whether the previous
+ * frame's is kept, a classic frame's atlas. `vsmEncodeRaster` writes, on a frame it draws, what it
+ * derives of them: whether the culls are two, their pipelines, the tessellation, the software half's
+ * page rows, the views laid, the tiers drawn, the pool raster's group and the atlas's passes.
+ */
+export interface VsmRasterWork {
+  ctx: VsmRenderContext
+  res: VsmResources
+  /** The raster's groups at the frame (`renderGroups`): over the scene's rows and the lists, over the
+   *  VSM tables of the frame set. */
+  groups: { lists: RenderListGroups; tables: RasterTables }
+  world: GPUBindGroup
+  scene: Pick<
+    VsmRenderScene,
+    'pageGroup' | 'decode' | 'tiers' | 'tessellation' | 'pageCompute' | 'hardwareEdge'
+  >
+  args: GPUBuffer
+  passes: number
+  mostMaps: number
+  lights: number
+  views: number
+  throttle: VsmThrottleState | undefined
+  empty: boolean
+  descent: VsmDescent
+  info: VsmDescentScene['info']
+  occlusion: VsmOcclusionContext | undefined
+  fullUpdate: boolean
+  keptPyramid: boolean
+  atlas: AtlasFrame | undefined
+  twoPass: boolean
+  culls: VsmRenderCullPipes
+  tessellation: VsmShadowTessellation | undefined
+  pageCompute: GPUBindGroup | undefined
+  lay: number
+  drawn: readonly number[]
+  poolBias: GPUBindGroup
+  atlasPasses: AtlasPasses | undefined
+}
+
+/** The raster's work of `ctx` (`VsmRasterWork`), made at its first frame. */
+export const vsmRasterWork = (ctx: VsmRenderContext): VsmRasterWork =>
+  (ctx.work ??= {
+    ctx,
+    res: undefined as never,
+    groups: { lists: undefined as never, tables: undefined as never },
+    world: undefined as never,
+    scene: undefined as never,
+    args: undefined as never,
+    passes: 0,
+    mostMaps: 0,
+    lights: 0,
+    views: 0,
+    throttle: undefined,
+    empty: false,
+    descent: undefined as never,
+    info: undefined as never,
+    occlusion: undefined,
+    fullUpdate: false,
+    keptPyramid: false,
+    atlas: undefined,
+    twoPass: false,
+    culls: undefined as never,
+    tessellation: undefined,
+    pageCompute: undefined,
+    lay: 0,
+    drawn: [],
+    poolBias: undefined as never,
+    atlasPasses: undefined,
+  })
 
 /** Whether what the list groups bind moved since they were made: the scene's rows, the lists
  *  `b` and the `stats` buffer. `ctx.bound` compares them alone, and holds them after. */
@@ -348,8 +428,9 @@ function poolRasterGroup(ctx: VsmRenderContext, res: VsmResources, bias: GPUBuff
   })
 }
 
-/** The raster's groups this frame: those over the scene's rows and the lists made again only when
- *  one of them moved, those over the VSM tables once a frame set. */
+/** The raster's groups this frame, written into its work's (`VsmRasterWork.groups`): those over the
+ *  scene's rows and the lists made again only when one of them moved, those over the VSM tables once
+ *  a frame set. */
 export function renderGroups(
   ctx: VsmRenderContext,
   res: VsmResources,
@@ -358,33 +439,25 @@ export function renderGroups(
 ) {
   if (rowsMoved(ctx, scene, lists, res.stats) || !ctx.groups)
     ctx.groups = listGroups(ctx, scene, lists, res.stats)
-  const tables = vsmPerFrameSet(ctx.tables, res, rasterTables, ctx, ctx.groups)
-  return { lists: ctx.groups, tables }
-}
-
-/** What the raster's first pass descends: the shadow views' descent (`../traversal/`), its cut's
- *  levels and queue 0, and the frame's lights and the views they list at most. */
-interface VsmRasterDescent {
-  descent: VsmDescent
-  info: VsmDescentScene['info']
-  lights: number
-  views: number
+  const { groups } = vsmRasterWork(ctx)
+  groups.lists = ctx.groups
+  groups.tables = vsmPerFrameSet(ctx.tables, res, rasterTables, ctx, ctx.groups)
+  return groups
 }
 
 /** The shadow views' descent (`encodeVsmDescent`) under the occlusion group `occlusion`, the
  *  candidates' kernel over the pages it listed — dispatched on the argument it armed —, then the
- *  kernel that closes their list, in `pass`: the groups `lists`, the camera cut's tables `world`, the
- *  first slot's parameters. */
+ *  kernel that closes their list, in `pass`: the work's groups and camera cut's tables, the first
+ *  slot's parameters. */
 function encodeCandidates(
   pass: GPUComputePassEncoder,
-  ctx: VsmRenderContext,
-  lists: RenderListGroups,
-  world: GPUBindGroup,
-  { descent, info, lights, views }: VsmRasterDescent,
+  work: VsmRasterWork,
   occlusion: GPUBindGroup,
 ) {
-  encodeVsmDescent(pass, descent, info, { lights, views }, occlusion)
-  encodeCasters(pass, ctx, lists, world, descent, ctx.candidatesDone)
+  const { ctx, groups, world, descent } = work
+  // The frame's lights and views are the extent the descent is encoded for.
+  encodeVsmDescent(pass, descent, work.info, work, occlusion)
+  encodeCasters(pass, ctx, groups.lists, world, descent, ctx.candidatesDone)
 }
 
 /** @internal The candidates' kernel over the pages the descent listed — dispatched on the argument
@@ -597,7 +670,8 @@ const RASTER: GPURenderPassDescriptor = {
 function encodeRaster(
   encoder: GPUCommandEncoder,
   label: string,
-  [tiers, drawn]: readonly [readonly PreparedPipeline<GPURenderPipeline>[], readonly number[]],
+  tiers: readonly PreparedPipeline<GPURenderPipeline>[],
+  drawn: readonly number[],
   target: GPUTextureView,
   pageGroup: GPUBindGroup,
   raster1: GPUBindGroup,
@@ -619,15 +693,10 @@ function encodeRaster(
 
 /** The descent and the candidates alone, in a compute pass of their own: what counts the casters
  *  of a frame that has room for none, the descent with no occlusion to judge by (a blank group). */
-function encodeCountOnly(
-  encoder: GPUCommandEncoder,
-  ctx: VsmRenderContext,
-  { lists, tables }: ReturnType<typeof renderGroups>,
-  world: GPUBindGroup,
-  descent: VsmRasterDescent,
-) {
+function encodeCountOnly(encoder: GPUCommandEncoder, work: VsmRasterWork) {
+  const { ctx } = work
   const pass = encoder.beginComputePass(ctx.passes.pass(0).cull)
-  encodeCandidates(pass, ctx, lists, world, descent, mainSight(ctx, tables, false))
+  encodeCandidates(pass, work, mainSight(ctx, work.groups.tables, false))
   pass.end()
 }
 
@@ -641,63 +710,18 @@ function clearPassCounts(encoder: GPUCommandEncoder, counts: GPUBuffer) {
   )
 }
 
-/** The occlusion culling of a frame (`vsmEncodeRaster`): the set's pyramid build, whether every page
- *  is built again (`shadowOcclusionFullUpdate`), and whether the previous frame's pyramid and tables
- *  are there to test against — without, one cull a view pass. */
-interface VsmRasterOcclusion {
-  ctx: VsmOcclusionContext
-  res: VsmResources
-  fullUpdate: boolean
-  twoPass: boolean
-}
-
-/** What a view pass of the raster works with: the frame's groups and lists, the cull pipelines and the half-passes' resources. */
-interface ViewPassWork {
-  readonly ctx: VsmRenderContext
-  readonly groups: ReturnType<typeof renderGroups>
-  readonly world: GPUBindGroup
-  readonly scene: Pick<VsmRenderScene, 'decode'>
-  readonly args: GPUBuffer
-  readonly lights: number
-  readonly descent: VsmRasterDescent & { viewBase: number }
-  readonly occlusion?: VsmRasterOcclusion
-  readonly culls: VsmRenderCullPipes
-  readonly tessellation: VsmRenderScene['tessellation']
-  readonly pageCompute: GPUBindGroup | undefined
-  readonly lay: number
-  readonly twoPass: boolean
-  readonly raster: (label: string, call: AtlasCall) => void
-}
-
 /** The view pass `p`: its cull and bin in one compute pass, its raster, the software half and, with the occlusion's two culls, the second half. */
-function encodeOneViewPass(encoder: GPUCommandEncoder, work: ViewPassWork, p: number) {
-  const {
-    ctx,
-    groups,
-    world,
-    scene,
-    args,
-    lights,
-    descent,
-    occlusion,
-    culls,
-    tessellation,
-    pageCompute,
-    lay,
-    twoPass,
-    raster,
-  } = work
-  const { counts } = groups.lists
+function encodeOneViewPass(encoder: GPUCommandEncoder, work: VsmRasterWork, p: number) {
+  const { ctx, groups, scene, args, tessellation, pageCompute, twoPass } = work
   const each = ctx.passes.pass(p)
-  if (p) clearPassCounts(encoder, counts)
+  if (p) clearPassCounts(encoder, groups.lists.counts)
   tessellation?.begin(encoder, false)
   const pass = encoder.beginComputePass(each.cull)
   if (!p) {
-    const sight = mainSight(ctx, groups.tables, twoPass)
-    encodeCandidates(pass, ctx, groups.lists, world, descent, sight)
+    encodeCandidates(pass, work, mainSight(ctx, groups.tables, twoPass))
     scene.decode(pass, RASTER_PASS_MAIN)
   }
-  encodeViewPass(pass, ctx, groups, args, each.offset, lights, twoPass, culls, lay)
+  encodeViewPass(pass, ctx, groups, args, each.offset, work.lights, twoPass, work.culls, work.lay)
   // The records the pass listed are cut into patches, to be rastered by the software half's pass.
   tessellation?.compute(
     pass,
@@ -707,7 +731,7 @@ function encodeOneViewPass(encoder: GPUCommandEncoder, work: ViewPassWork, p: nu
     mainSight(ctx, groups.tables, twoPass),
   )
   pass.end()
-  raster(each.raster, 'first')
+  rasterCall(encoder, work, each.raster, 'first')
   // The software half after the hardware raster, over the same sorted records.
   if (pageCompute)
     encodeSoftwarePass(
@@ -721,123 +745,96 @@ function encodeOneViewPass(encoder: GPUCommandEncoder, work: ViewPassWork, p: nu
       false,
       tessellation,
     )
-  if (twoPass)
-    encodeSecondHalf(encoder, ctx, groups, args, each, occlusion!, {
-      ...{ pageCompute, tessellation, raster, culls },
-      ...{ world, decode: scene.decode, descent },
-    })
+  if (twoPass) encodeSecondHalf(encoder, work, each)
 }
 
-/**
- * The raster calls of a frame's view passes (`ViewPassWork.raster`, a view pass's first or second:
- * `AtlasCall`), each over the records its cull kept: into the pool; or, on a classic frame (`atlas`), into the atlas (`beginAtlas`), its voxel rows
- * and every row while the atlas pipelines compile into the pool, its depth biased by the atlas
- * buffer's words — the patches' windows read the same. The atlas's tiles join the pool after each
- * call the occlusion pyramid is built over (`twoPass`), else once, at the frame's end (`finish`).
- */
-function rasterCalls(
-  encoder: GPUCommandEncoder,
-  ctx: VsmRenderContext,
-  groups: ReturnType<typeof renderGroups>,
-  scene: Pick<VsmRenderScene, 'pageGroup' | 'tiers' | 'tessellation'>,
-  args: GPUBuffer,
-  atlas: { raster: AtlasRaster; res: VsmResources; frame: AtlasFrame } | undefined,
-  twoPass: boolean,
-) {
-  const tiers = [ctx.raster.tiers, vsmRenderTiersDrawn(scene.tiers)] as const
-  const biasBuffer = atlas ? atlas.frame.buffer : ctx.noBias
-  const poolBias = atlas ? poolRasterGroup(ctx, atlas.res, biasBuffer) : groups.tables.raster1
+/** What the raster calls of a frame read (`rasterCall`), written into `work`: the tiers drawn, the
+ *  pool raster's group — its depth biased by the atlas buffer's words on a classic frame, as the
+ *  patches' windows read them —, and a classic frame's atlas passes over the atlas's tiers of those
+ *  (`beginAtlas`), none while one of its pipelines compiles. */
+function beginRaster(encoder: GPUCommandEncoder, work: VsmRasterWork) {
+  const { ctx, scene, atlas } = work
+  work.drawn = vsmRenderTiersDrawn(scene.tiers)
+  const { tables } = work.groups
+  const biasBuffer = atlas ? atlas.buffer : ctx.noBias
+  work.poolBias = atlas ? classicRaster1(ctx, work.res, tables, biasBuffer) : tables.raster1
   scene.tessellation?.bias(biasBuffer)
-  const poolRaster = (label: string, drawn: readonly number[]) => {
-    const { pageGroup } = scene
-    encodeRaster(encoder, label, [tiers[0], drawn], ctx.target, pageGroup, poolBias, args)
-  }
-  const atlasPasses =
-    atlas && beginAtlas(encoder, atlas.raster, atlas.res, atlas.frame, ctx.buffers.sorted!)
-  const raster = (label: string, call: AtlasCall) => {
-    if (!atlasPasses) {
-      poolRaster(label, tiers[1])
-      return
-    }
-    drawAtlas(encoder, atlasPasses, call, atlasTiers(tiers[1]), scene.pageGroup, args)
-    if (twoPass) copyOutAtlas(encoder, atlasPasses, call)
-    const voxels = poolTiers(tiers[1])
-    if (voxels.length) poolRaster(label, voxels)
-  }
-  const finish = () => {
-    if (atlasPasses && !twoPass) copyOutAtlas(encoder, atlasPasses, 'first')
-  }
-  return { raster, finish }
+  work.atlasPasses =
+    atlas && beginAtlas(encoder, ctx.atlas!, work.res, atlas, ctx.buffers, atlasTiers(work.drawn))
+}
+
+/** The pool raster's group 1 of a classic frame, its depth bias read from the atlas buffer `bias`:
+ *  held with the frame set's tables (`RasterTables.classic`), made again when the atlas buffer is. */
+function classicRaster1(
+  ctx: VsmRenderContext,
+  res: VsmResources,
+  tables: RasterTables,
+  bias: GPUBuffer,
+) {
+  if (tables.classic?.bias !== bias)
+    tables.classic = { bias, raster1: poolRasterGroup(ctx, res, bias) }
+  return tables.classic!.raster1
 }
 
 /**
- * The frame's raster: the counters cleared, the shadow views' descent (`descent`) and the
- * candidates over the pages it listed, the camera cut's tables bound by `world`, the list of casters
- * they close decoded by `scene.decode`; then each of the `passes` view passes — one at least, the
- * maps being some —, its views, cull and bin in one compute pass and its draws in one raster pass,
- * the counters of a pass cleared before it (`VSM_RENDER_COUNT_PASS` on); with the occlusion's two
- * culls (`occlusion`), the pyramid built after its first raster, then the descent's post pass, the
- * casters it finds, its second cull and bin and raster. With no caster (`empty`), the descent and
- * the candidates in a pass of their own, which count them, and nothing else. `throttle`: the cull
- * also counts the clusters per map.
+ * A raster call of a frame's view pass (its first or second: `AtlasCall`), over the records its cull
+ * kept: into the pool; or, on a classic frame, into the atlas (`beginAtlas`), its voxel rows — and
+ * every row while the atlas pipelines compile — into the pool. The atlas's tiles join the pool after
+ * each call the occlusion pyramid is built over (`twoPass`), else once, at the frame's end.
  */
-export function vsmEncodeRaster(
+function rasterCall(
   encoder: GPUCommandEncoder,
-  ctx: VsmRenderContext,
-  groups: ReturnType<typeof renderGroups>,
-  world: GPUBindGroup,
-  scene: Pick<
-    VsmRenderScene,
-    'pageGroup' | 'decode' | 'tiers' | 'tessellation' | 'pageCompute' | 'hardwareEdge'
-  >,
-  args: GPUBuffer,
-  {
-    passes,
-    mostMaps,
-    lights,
-    throttle,
-  }: { passes: number; mostMaps: number; lights: number; throttle?: VsmThrottleState },
-  empty: boolean,
-  descent: VsmRasterDescent & { viewBase: number },
-  occlusion?: VsmRasterOcclusion,
-  atlas?: { raster: AtlasRaster; res: VsmResources; frame: AtlasFrame },
+  work: VsmRasterWork,
+  label: string,
+  call: AtlasCall,
 ) {
-  const { counts } = groups.lists
-  const twoPass = !!occlusion?.twoPass && !!groups.tables.occlusion
-  // The throttle's counts are the frame's: cleared here, kept by every pass.
-  encoder.clearBuffer(counts, 0, vsmCountWords(throttle?.feedbackWords) * 4)
-  clearVsmDescent(encoder, descent.descent, descent.viewBase)
-  if (empty) {
-    encodeCountOnly(encoder, ctx, groups, world, descent)
+  const { ctx, scene, args, drawn, poolBias, atlasPasses } = work
+  const { tiers } = ctx.raster
+  if (!atlasPasses) {
+    encodeRaster(encoder, label, tiers, drawn, ctx.target, scene.pageGroup, poolBias, args)
     return
   }
-  const culls = renderCulls(ctx, !!throttle)
-  const tessellation = scene.tessellation
-  // The patches are judged by the pyramid the cull judges the casters by, where the frame keeps one.
-  if (twoPass) tessellation?.sight()
-  const pageCompute = scene.pageCompute?.group
-  // The views the software raster reads, laid where it draws a record and binds no projection data.
-  const lay =
-    pageCompute && (scene.hardwareEdge ?? 0) > 0 && vsmViewsLaid(ctx.device) ? mostMaps : 0
-  const { raster, finish } = rasterCalls(encoder, ctx, groups, scene, args, atlas, twoPass)
-  const work: ViewPassWork = {
-    ctx,
-    groups,
-    world,
-    scene,
-    args,
-    lights,
-    descent,
-    occlusion,
-    culls,
-    tessellation,
-    pageCompute,
-    lay,
-    twoPass,
-    raster,
+  drawAtlas(encoder, atlasPasses, call, scene.pageGroup)
+  if (work.twoPass) copyOutAtlas(encoder, atlasPasses, call)
+  const voxels = poolTiers(drawn)
+  if (voxels.length)
+    encodeRaster(encoder, label, tiers, voxels, ctx.target, scene.pageGroup, poolBias, args)
+}
+
+/**
+ * The frame's raster, over the set's `work` as the frame wrote it: the counters cleared, the shadow
+ * views' descent and the candidates over the pages it listed, the camera cut's tables bound by its
+ * group, the list of casters they close decoded by the scene's decode; then each of its view passes
+ * — one at least, the maps being some —, its views, cull and bin in one compute pass and its draws in
+ * one raster pass, the counters of a pass cleared before it (`VSM_RENDER_COUNT_PASS` on); with the
+ * occlusion's two culls (its context, the previous frame's pyramid kept), the pyramid built after its
+ * first raster, then the descent's post pass, the casters it finds, its second cull and bin and
+ * raster. With no caster (`empty`), the descent and the candidates in a pass of their own, which
+ * count them, and nothing else. The throttle: the cull also counts the clusters per map.
+ */
+export function vsmEncodeRaster(encoder: GPUCommandEncoder, work: VsmRasterWork) {
+  const { ctx, groups, scene, throttle } = work
+  work.twoPass = !!work.occlusion && work.keptPyramid && !!groups.tables.occlusion
+  // The throttle's counts are the frame's: cleared here, kept by every pass.
+  encoder.clearBuffer(groups.lists.counts, 0, vsmCountWords(throttle?.feedbackWords) * 4)
+  clearVsmDescent(encoder, work.descent)
+  if (work.empty) {
+    encodeCountOnly(encoder, work)
+    return
   }
-  for (let p = 0; p < passes; p++) encodeOneViewPass(encoder, work, p)
-  finish()
+  work.culls = renderCulls(ctx, !!throttle)
+  work.tessellation = scene.tessellation
+  // The patches are judged by the pyramid the cull judges the casters by, where the frame keeps one.
+  if (work.twoPass) work.tessellation?.sight()
+  work.pageCompute = scene.pageCompute?.group
+  // The views the software raster reads, laid where it draws a record and binds no projection data.
+  work.lay =
+    work.pageCompute && (scene.hardwareEdge ?? 0) > 0 && vsmViewsLaid(ctx.device)
+      ? work.mostMaps
+      : 0
+  beginRaster(encoder, work)
+  for (let p = 0; p < work.passes; p++) encodeOneViewPass(encoder, work, p)
+  if (work.atlasPasses && !work.twoPass) copyOutAtlas(encoder, work.atlasPasses, 'first')
 }
 
 const secondRun = new ComputeRun()
@@ -845,55 +842,36 @@ const secondRun = new ComputeRun()
 /** The labels and parameter offset of one view pass (`VsmRenderContext.passes`). */
 type ViewPassLabels = ReturnType<VsmRenderContext['passes']['pass']>
 
-/** What a view pass's second half works with beside the frame's groups. */
-interface SecondHalfWork {
-  culls: VsmRenderCullPipes
-  pageCompute: GPUBindGroup | undefined
-  tessellation: VsmShadowTessellation | undefined
-  raster: (label: string, call: AtlasCall) => void
-  world: GPUBindGroup
-  decode: VsmRenderScene['decode']
-  descent: VsmRasterDescent
-}
-
 /** The second half of a view pass `each` with the occlusion's two culls: the pyramid built over what
  *  its first raster drew, then, in a compute pass of their own, the descent's post pass and the
  *  casters it finds (`encodePostCasters`), the second cull, the post cull and the bin — and the
- *  tessellation of what they stored —, and `work.raster` over their records. */
-function encodeSecondHalf(
-  encoder: GPUCommandEncoder,
-  ctx: VsmRenderContext,
-  groups: ReturnType<typeof renderGroups>,
-  args: GPUBuffer,
-  each: ViewPassLabels,
-  occlusion: VsmRasterOcclusion,
-  work: SecondHalfWork,
-) {
-  prepareVsmPyramid(encoder, occlusion.res, occlusion.ctx, occlusion.fullUpdate)
-  work.tessellation?.begin(encoder, true)
+ *  tessellation of what they stored —, and the second raster call over their records. */
+function encodeSecondHalf(encoder: GPUCommandEncoder, work: VsmRasterWork, each: ViewPassLabels) {
+  const { ctx, groups, args, res, tessellation, pageCompute } = work
+  const occlusion = work.occlusion!
+  prepareVsmPyramid(encoder, res, occlusion, work.fullUpdate)
+  tessellation?.begin(encoder, true)
   // The build and the second cull follow one another: one compute pass, but on a frame timed per pass.
   const steps = secondRun.begin(encoder)
-  encodeVsmPyramid(steps, occlusion.res, occlusion.ctx)
+  encodeVsmPyramid(steps, res, occlusion)
   const second = steps.pass(each.second)
-  encodePostCasters(second, ctx, groups, work, each.offset)
+  encodePostCasters(second, work, each.offset)
   encodeSecondCull(second, ctx, groups, args, each.offset, work.culls)
-  work.tessellation?.compute(second, true, groups.lists, each.offset, groups.tables.occlusion![1])
+  tessellation?.compute(second, true, groups.lists, each.offset, groups.tables.occlusion![1])
   steps.end()
-  work.raster(each.rasterSecond, 'second')
-  if (work.pageCompute) {
-    const { tables } = groups
+  rasterCall(encoder, work, each.rasterSecond, 'second')
+  if (pageCompute)
     encodeSoftwarePass(
       encoder,
       each.softwareSecond,
       ctx,
-      tables,
+      groups.tables,
       args,
       each.offset,
-      work.pageCompute,
+      pageCompute,
       true,
-      work.tessellation,
+      tessellation,
     )
-  }
 }
 
 /** The casters the pyramid just built shows the main pass was wrong to hold back, in `pass`: the
@@ -902,12 +880,10 @@ function encodeSecondHalf(
  *  closes their list, and their decode. */
 function encodePostCasters(
   pass: GPUComputePassEncoder,
-  ctx: VsmRenderContext,
-  { lists, tables }: ReturnType<typeof renderGroups>,
-  { descent, world, decode }: SecondHalfWork,
+  { ctx, groups, world, descent, info, scene }: VsmRasterWork,
   offset: readonly number[],
 ) {
-  encodeVsmDescentPost(pass, descent.descent, descent.info, tables.occlusion![1], offset)
-  encodeCasters(pass, ctx, lists, world, descent.descent, ctx.candidatesPostDone)
-  decode(pass, RASTER_PASS_POST)
+  encodeVsmDescentPost(pass, descent, info, groups.tables.occlusion![1], offset)
+  encodeCasters(pass, ctx, groups.lists, world, descent, ctx.candidatesPostDone)
+  scene.decode(pass, RASTER_PASS_POST)
 }

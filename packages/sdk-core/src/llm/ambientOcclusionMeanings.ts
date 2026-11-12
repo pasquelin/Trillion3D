@@ -31,15 +31,15 @@ export const AMBIENT_OCCLUSION_MEANINGS: Readonly<Record<AmbientOcclusionField, 
       'The exponent the occlusion is raised to: more makes the occluded corners darker and the rest lighter.',
     ambientOcclusionBias:
       'How far a point is lifted off its surface along its normal before the search, in thousandths of its depth: more avoids self-occlusion on slopes and shows less of a crease.',
-    ambientOcclusionQuality: `The quality the search runs at, from 0 to 100: it picks how many resolutions the disc search runs at (1 below 35, 2 below 70, 3 over) and how many samples a pixel takes, the steps of the horizon search's directions. The ceiling ambientOcclusionMaxQuality holds it down, ambientOcclusionLevels sets the resolutions itself.`,
+    ambientOcclusionQuality: `The quality the search runs at, used from 0 to 100 (the ceiling ambientOcclusionMaxQuality, 100 at most, holds a higher value down): it picks how many resolutions the disc search runs at (1 below 35, 2 below 70, 3 over) and how many samples a pixel takes, the steps of the horizon search's directions. The ceiling ambientOcclusionMaxQuality holds it down, ambientOcclusionLevels sets the resolutions itself.`,
     ambientOcclusionMipBlend:
-      'How much of the coarser resolution is blended into the finer one, from 0.1 to 1.',
+      'How much of the coarser resolution is blended into the finer one, from 0.1 to 1 (a value above 1 is used as written and extrapolates past the coarser result).',
     ambientOcclusionMipScale:
       'How the radius grows over each coarser resolution, a factor of at least 0.5; larger spreads the occlusion wider at the coarser levels.',
     ambientOcclusionMipThreshold:
       "The depth step, per centimetre and over the resolution, under which the neighbours that the coarser levels' setup halves count as one surface.",
     ambientOcclusionLevels: `The resolutions the search runs at: 1 to 3, 0 none (no occlusion); -1 follows the quality. The quality levels write ${written('ambientOcclusionLevels')}.`,
-    ambientOcclusionMaxQuality: `A ceiling on the quality, from 0 to 100; 100 holds none, and a negative value forces the quality its absolute value names. The quality levels write ${written('ambientOcclusionMaxQuality')}.`,
+    ambientOcclusionMaxQuality: `A ceiling on the quality, from -100 to 100; 100 holds none, and a negative value forces the quality its absolute value names. The quality levels write ${written('ambientOcclusionMaxQuality')}.`,
     ambientOcclusionMipLevelFactor: `How fast the samples of the search climb the depth pyramid's coarser levels along the search; 0 reads the finest level only, and 1 or less never leaves it. The quality levels write ${written('ambientOcclusionMipLevelFactor')}.`,
     ambientOcclusionRadiusScale: `A scale on the radius, from 0.1 to 15. The quality levels write ${written('ambientOcclusionRadiusScale')}.`,
     ambientOcclusionWithScreenProbes:

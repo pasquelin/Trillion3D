@@ -4,8 +4,11 @@ import type { ColorInput } from '../../../../sdk-core/src/world/math/color.ts'
 /** The colours of a transform control's handles: each axis's, the centre's, the outer ring's, and
  *  the handle's under the pointer or being dragged. */
 export interface TransformColours {
+  /** The colour of the X axis's handles. */
   x?: ColorInput
+  /** The colour of the Y axis's handles. */
   y?: ColorInput
+  /** The colour of the Z axis's handles. */
   z?: ColorInput
   /** The centre: the cube that scales on every axis, the octahedron that moves on the view's plane
    *  (`centerMove`), the ring of the free turn (`screenRings`). */

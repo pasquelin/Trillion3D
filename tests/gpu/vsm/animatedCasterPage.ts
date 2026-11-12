@@ -12,7 +12,8 @@
 // what it drew before its lamp first moved (`Opening`) and what its hold drew for after the motion
 // (`Tail`). Where a way differs, the page reads where, and plays the ways again — drawn on past
 // their hold, and with one part of the engine cut at a time — (`animatedCasterResidue.ts`): each
-// reading names a candidate cause.
+// reading names a candidate cause. Each world is read as its view held (`animatedCasterWorld.ts`): the
+// lamp's pose and world matrices, the pixels it covers, and its local lights' shadow mask.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
@@ -25,7 +26,6 @@ import { settleBy } from '../world/proofWorld.ts'
 import { drawnPixels } from '../../kit/device/sceneImageProof.ts'
 import {
   WAYS,
-  against,
   followOpening,
   tailOf,
   type Case,
@@ -35,6 +35,7 @@ import {
   type Way,
 } from './animatedCasterReading.ts'
 import { residueOf, type SceneCut } from './animatedCasterResidue.ts'
+import { apartOnLamp, atReadOf, maskOf, masksApart, readWorld } from './animatedCasterWorld.ts'
 
 /** Frames the lamp moves. */
 const MOVE_FRAMES = 240
@@ -124,33 +125,48 @@ const frame = async (world: World) => {
   world.render()
 }
 
-/** The view held (`settleBy`, the proofs' own wait), then its pages resident and the image read: a lamp that is still turning static is no settled view. */
-async function settle(world: World, canvas: HTMLCanvasElement): Promise<Image> {
+/** The view held (`settleBy`, the proofs' own wait), then its pages resident and the image read with the calls the hold
+ *  took: a lamp that is still turning static is no settled view (its dynamic pages are drawn again each image, the maps
+ *  unsettled). */
+async function settle(world: World, canvas: HTMLCanvasElement) {
+  let calls = 0
   const held = await settleBy(sessionOf(world).gpuDevice, () => {
     world.render()
+    calls++
     return lastFrameOf(world)
   })
   if (!held) throw new Error(`the view never held, drawn for ${lastFrameOf(world)?.drawnBecause}`)
   await world.awaitPages()
-  return { pixels: Uint8Array.from(await sessionOf(world).capture()), width: canvas.width }
+  const pixels = Uint8Array.from(await sessionOf(world).capture())
+  const image: Image = { pixels, width: canvas.width }
+  return { image, calls }
 }
 
-/** The motion over, the image read once the view holds and what the hold drew for (`tailOf`); with `late`, the world
- *  drawn on for `LATE_IMAGES` images past its hold (a reader that draws a still view, `drawStill`: every history the
- *  image reads runs on as in a view that moves), and its image read once it holds again. */
-async function settleCase(world: World, canvas: HTMLCanvasElement, late: boolean): Promise<Case> {
+/** The motion over, the image read once the view holds, what the hold drew for (`tailOf`) and the world as it held —
+ *  `hero`'s pose and matrices, the local lights' shadow mask the frame left (`readWorld`), none of no size under a cut
+ *  of the room spot's shadow (`cut.roomShadow`, no lamp then draws a local shadow); with `late`, the world drawn on
+ *  for `LATE_IMAGES` images past its hold (a reader that draws a still view, `drawStill`: every history the image reads
+ *  runs on as in a view that moves), and its image read once it holds again. */
+async function settleCase(
+  world: World,
+  canvas: HTMLCanvasElement,
+  hero: Object3D,
+  { late, cut }: { late: boolean; cut: SceneCut },
+): Promise<Case> {
   const why = await world.diagnostic.why.open()
   try {
-    const image = await settle(world, canvas)
+    const { image, calls } = await settle(world, canvas)
     const tail = tailOf(why.read())
-    if (!late) return { image, tail }
+    const masks = await maskOf(sessionOf(world).gpuDevice!, cut.roomShadow !== false)
+    const read = readWorld(image.pixels, image.width, hero, world.camera, calls, masks)
+    if (!late) return { image, tail, read }
     const drawing = await world.diagnostic.time.open({ drawStill: true })
     try {
       for (let i = 0; i < LATE_IMAGES; i++) await frame(world)
     } finally {
       drawing.close()
     }
-    return { image, tail, late: await settle(world, canvas) }
+    return { image, tail, read, late: (await settle(world, canvas)).image }
   } finally {
     why.close()
   }
@@ -184,7 +200,8 @@ async function runCase(
       steps.observe?.(hero, i)
     }
     steps.after?.(hero)
-    return { ...(await settleCase(world, canvas, steps.late === true)), opening: opening.read() }
+    const settled = await settleCase(world, canvas, hero, { late: steps.late === true, cut })
+    return { ...settled, opening: opening.read() }
   } finally {
     world.dispose()
     canvas.remove()
@@ -228,15 +245,30 @@ export async function run(): Promise<Reading> {
   const first = await playWays({}, WAYS)
   const { trajectory, cases } = first
   const image = (way: Way | 'fresh') => cases[way]!.image.pixels
+  // Each world as its view held, against the fresh lamp's.
+  const read = (way: Way | 'fresh') => cases[way]!.read
+  const fresh = read('fresh')
   const reading: Reading = {
     errors: [],
     finalPose: trajectory[trajectory.length - 1],
     firstPose: trajectory[0],
     midPose: trajectory[trajectory.length >> 1],
     against: {
-      mixer: against(image('mixer'), image('fresh')),
-      script: against(image('script'), image('fresh')),
-      jump: against(image('jump'), image('fresh')),
+      mixer: apartOnLamp(read('mixer'), fresh),
+      script: apartOnLamp(read('script'), fresh),
+      jump: apartOnLamp(read('jump'), fresh),
+    },
+    masks: {
+      mixer: masksApart(read('mixer').masks, fresh.masks),
+      script: masksApart(read('script').masks, fresh.masks),
+      jump: masksApart(read('jump').masks, fresh.masks),
+    },
+    atRead: {
+      mixer: atReadOf(read('mixer'), fresh),
+      script: atReadOf(read('script'), fresh),
+      jump: atReadOf(read('jump'), fresh),
+      fresh: atReadOf(fresh, fresh),
+      freshMatrices: fresh.matrices,
     },
     drawn: {
       mixer: drawnPixels(image('mixer')),

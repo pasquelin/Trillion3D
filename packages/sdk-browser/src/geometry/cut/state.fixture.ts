@@ -40,8 +40,8 @@ export interface SelectionState<T extends PageRecord> {
   /** How far this root's GPU deformation moves a vertex this frame, in its units: every
    *  box and every sphere the cut reads of it grows by it; zero at rest. */
   flatReach: number
-  /** The cut rule's residency of this root's pages (`./held.fixture.ts`), with the open count of each of
-   *  its culling nodes; absent when nothing is held, every page then deemed resident. */
+  /** The cut rule's residency of this root's pages (`./held.fixture.ts`); absent when nothing is held,
+   *  every page then deemed resident. */
   flatHeld?: CutReadiness
   /** This root declares that each of its pages carries its box: under a node entirely inside
    *  the frustum, the per-cluster path then reads neither `min` nor `max`. */

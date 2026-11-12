@@ -23,7 +23,11 @@ import { createWorldPhysics } from '../../../packages/sdk-browser/src/physics/wo
 import { WORLD_PHYSICS_RULES } from '../../../packages/sdk-browser/src/physics/worldPhysicsOptions.ts'
 import { partitionOf } from '../../../packages/sdk-browser/src/api/partitionCode.ts'
 import { STREAMING_SOURCE_RULES } from '../../../packages/sdk-core/src/contracts/streamingSourceOptions.ts'
-import { LISTENER_RULES, WorldListener } from '../../../packages/sdk-browser/src/audio/listener.ts'
+import {
+  LISTENER_RULES,
+  MIX_RULES,
+  WorldListener,
+} from '../../../packages/sdk-browser/src/audio/listener.ts'
 import {
   WORLD_CLOCK_RULES,
   WorldClock,
@@ -278,7 +282,8 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
     make: () => ({ object: new WorldClock(() => 0), release() {} }),
     ranges: [WORLD_CLOCK_RULES],
   },
-  SoundClassMix: settings(audio.MIX),
+  // A mix's fields are held to the rules a class's mix is checked by (`mixClass`).
+  SoundClassMix: { ...settings(audio.MIX), ranges: [MIX_RULES] },
   CharacterSettings: spread(HUMAN_BODY),
   HeadSettings: spread(HEAD_DEFAULTS),
   CharacterArmSettings: spread(ARM_DEFAULTS),

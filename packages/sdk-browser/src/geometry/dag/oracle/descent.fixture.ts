@@ -3,25 +3,29 @@ import {
   dagNodeFloor,
   dagNodeVerdict,
   dagTreeVerdict,
+  leafOpen,
   outsideRootDrawDistance,
 } from './nodeVerdict.fixture.ts'
 import { drawDistanceAt } from '../drawDistance.ts'
 import { NODE_FIRST_CHILD, NODE_KIND, NODE_MAX, NODE_MIN } from '../nodeLayout.ts'
 import { drawnAlways, TREE_GROUP, type PlacementTree } from '../placement/placementTree.ts'
 import type { DagViewFrames } from './math.fixture.ts'
+import type { PlacementIndex } from '../../selection/placements.ts'
 
 /** The eye of the render frame, whose worlds have it taken off. */
 const AT_THE_EYE = [0, 0, 0]
 
 /** One view's verdict on node `n` read by placement `w`: `-1` rejected — outside, too fine or too
- *  coarse —, else its children. `open`, the placement's open count there (`dagNodeFloor`). A node of
- *  the placement tree is read in the tree (`treeNode`). */
+ *  coarse —, else its children. A leaf is open when a cluster of it waits for its finer group, by
+ *  `childReady` (`leafOpen`, `dagNodeFloor`). A node of the placement tree is read in the tree
+ *  (`treeNode`). */
 function keeps(
   frames: DagViewFrames,
   packed: Descended,
   nodeInts: Uint32Array,
   n: number,
   w: number,
+  childReady: ArrayLike<number> | undefined,
 ) {
   const { nodes } = packed,
     t = treeNode(packed, n)
@@ -46,7 +50,7 @@ function keeps(
   }
   const children = dagNodeVerdict(frames, nodes, nodeInts, n, w)
   if (children < 0) return -1
-  const open = packed.heldOpen?.get(w, n)
+  const open = leafOpen(packed, nodeInts, n, w, childReady)
   return dagNodeFloor(frames, nodes, nodeInts, n, w, open) > frames.pixelError ? -1 : children
 }
 
@@ -83,7 +87,7 @@ type Descended = {
   worlds?: Float32Array
   drawDistance?: Float32Array
   placementTree?: PlacementTree
-  heldOpen?: { get(w: number, node: number): number | undefined }
+  pageIndex: PlacementIndex
 }
 
 /** Node `n` of the descent as a node of the placement tree — past the placements' own nodes, from
@@ -142,10 +146,14 @@ function placementRoot(packed: Descended, w: number, covers: Covers) {
  * nothing.
  *
  * Top-down pruning drops a leaf whose least own error is above the threshold, unless the leaf is
- * open — it holds the nearest resident ancestor of something missing (`../shader/floorWgsl.ts`).
+ * open — it holds the nearest resident ancestor of something missing (`../shader/floorWgsl.ts`):
+ * by `childReady`, a flag a packed page, none open when none is given (`leafOpen`).
  *
  * `levels`: the levels the cut dispatches (`levelsDispatched`, `../encode.ts`): an entry deposited
  * at a later level is never read, as on the device, and its node keeps no verdict.
+ *
+ * `asking`: the rows waiting on their hand-over the camera's cut walks (`../shader/askingWgsl.ts`),
+ * a placement then its root node each, their roots named in `packed` (`evaluateDagSelectionKernel`).
  *
  * Split from `oracle.fixture.ts`: it is a whole step, it has its own WGSL mirror.
  */
@@ -154,6 +162,8 @@ export function dagOracleDescent(
   frames: DagViewFrames,
   covers: Covers = () => false,
   levels = Infinity,
+  asking: readonly number[] = [],
+  childReady?: ArrayLike<number>,
 ) {
   const nodeInts = new Uint32Array(packed.nodes.buffer),
     tree = packed.placementTree
@@ -164,12 +174,15 @@ export function dagOracleDescent(
   const opened = tree ? always : packed.rootNodes.keys()
   for (const w of opened)
     if (placementRoot(packed, w, covers) >= 0) frontier.push(packed.rootNodes[w], w, 0)
+  // The rows waiting on their hand-over, behind them (`openAsked`): among the placements' roots
+  // without a tree — `packed` names theirs —, behind its entries with one.
+  if (tree) for (let k = 0; k < asking.length; k += 2) frontier.push(asking[k + 1], asking[k], 0)
   const top = tree?.levels[0]
   for (let c = 0; c < (top?.count ?? 0); c++) frontier.push(tree!.cellBase + top!.base + c, 0, 0)
   // The entries each level's queue holds, as the kernel counts them: queue 0 a slot a root (a
-  // placement's without a tree, the top nodes and the world DAG's with one).
+  // placement's without a tree, the top nodes and the world DAG's with one), then the rows asking.
   const work = {
-    levels: [tree ? (top?.count ?? 0) + always.length : packed.worldCount],
+    levels: [(tree ? (top?.count ?? 0) + always.length : packed.worldCount) + asking.length / 2],
   }
   while (frontier.length) {
     const level = frontier.pop() as number
@@ -182,7 +195,7 @@ export function dagOracleDescent(
       ;({ w, root: n } = member)
     }
     if (treeNode(packed, n) < 0) nodeFlags.read(w)
-    const children = keeps(frames, packed, nodeInts, n, w)
+    const children = keeps(frames, packed, nodeInts, n, w, childReady)
     if (children < 0) {
       nodeFlags.set(w, n, 2)
       continue

@@ -13,7 +13,11 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { growPlacementRows } from '../../placement/rows/rows.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import { settledAll } from '../../../../sdk-core/src/runtime/deferred.ts'
-import { refusalOf, type PlacementGrowth } from '../../placement/engineSceneUpdates.ts'
+import {
+  refusalOf,
+  type EngineSceneUpdates,
+  type PlacementGrowth,
+} from '../../placement/engineSceneUpdates.ts'
 import type { Cut } from './cuts.ts'
 import type { MaterialEntry } from './materials/materials.ts'
 import { drawnTwoSided } from '../../../../sdk-core/src/physics/soft/soft.ts'
@@ -24,6 +28,7 @@ import {
   dropBatch,
   handAllOver,
   handOver,
+  movesOf,
   own,
   rowsOf,
   seatIn,
@@ -32,9 +37,11 @@ import {
   takeEmptied,
   takeRows,
   unseat,
+  waitsOnHandOver,
   type Batch,
   type BatchState,
   type BatchWear,
+  type Seat,
 } from './seats.ts'
 
 export type { Batch, Seat } from './seats.ts'
@@ -91,27 +98,37 @@ function joinBatches(state: BatchState, seated: (mesh: Mesh) => void, grow?: Pla
 
 /** What a world's batches hold before any mesh is seated (`createWorldBatches`). */
 const newBatchState = (
-  ...[touched, wear, ranks, refused, landed]: Parameters<typeof createWorldBatches>
+  ...[touched, wear, ranks, refused, landed, hidden, released]: Parameters<
+    typeof createWorldBatches
+  >
 ): BatchState => ({
   ...{ touched, wear, ranks, refused: refused ?? (() => {}), landed: landed ?? (() => {}) },
+  hidden: hidden ?? (() => {}),
+  released: released ?? (() => {}),
   ...{ refusals: new Set(), flights: new Set(), made: 0, batches: new Map(), seats: new Map() },
   ...{ next: new Map(), short: new Set(), joining: new Set(), emptied: new Set() },
 })
 
 /** The batches of a world and the seats of its meshes, each run of rows taken or parked told to
  *  `touched`, each batch the session refuses said by `refused`, each join that settles with meshes
- *  waiting for rows told to `landed`. */
+ *  waiting for rows told to `landed`, each row a mesh moves to told to `hidden` as it is taken and
+ *  to `released` as it is let go before its hand-over. */
 export function createWorldBatches(
   touched: (batch: Batch, from: number, to: number) => void,
   wear: BatchWear,
   ranks: WorldRanks,
   refused?: (what: string, reason: string) => void,
   landed?: () => void,
+  hidden?: (mesh: Mesh, seat: Seat) => void,
+  released?: (seat: Seat) => void,
 ) {
-  const state = newBatchState(touched, wear, ranks, refused, landed)
+  const state = newBatchState(touched, wear, ranks, refused, landed, hidden, released)
   const { seats } = state
   return joined({
     seats,
+    /** The seats `mesh` moves to while it is drawn from another, oldest first, hidden until one
+     *  draws (`seats.ts`, `handOver`). */
+    movesOf: (mesh: Mesh): readonly Seat[] => movesOf(state, mesh),
     unseat: (mesh: Mesh) => unseat(state, mesh),
     seat: (mesh: Mesh, cut: Cut, entry: MaterialEntry) =>
       seatOn(state, mesh, batchOf(state, cut, entry, mesh)),
@@ -125,7 +142,8 @@ export function createWorldBatches(
       seated: (mesh: Mesh) => void,
       resident: PlacementGrowth['sourceResident'],
       dt: number,
-    ) => handOver(state, seated, resident, dt),
+      asked?: EngineSceneUpdates['sourceAsked'],
+    ) => handOver(state, seated, resident, dt, asked),
     /** How far `mesh` draws from its seat (`seats.ts`, `seatArrival`). */
     arrival: (mesh: Mesh, resident: PlacementGrowth['sourceResident']) =>
       seatArrival(state, mesh, resident),
@@ -140,22 +158,28 @@ export function createWorldBatches(
     get moving() {
       return state.next.size > 0
     },
+    /** The meshes moving to a row that waits on its pages (`seats.ts`, `waitsOnHandOver`). */
+    handing: () => [...state.next.keys()].filter((mesh) => waitsOnHandOver(state, mesh)),
+    /** Whether `mesh` moves to a row that waits on its pages. */
+    waitsOnHandOver: (mesh: Mesh) => waitsOnHandOver(state, mesh),
     /** Settles once the batches handed to the session have been taken or refused; none, nothing. */
     get flying() {
       return settledAll(state.flights)
     },
-    /** The batches the next session opens with, each sized and seated by `fit`, every moving mesh
-     *  on the seat it moved to last; one no mesh wears any more is dropped with its rows. */
-    reopen() {
-      state.refusals.clear()
-      handAllOver(state)
-      for (const batch of allBatches(state)) {
-        if (!batch.wearers.size) dropBatch(state, batch)
-        else fit(state, batch)
-      }
-      return allBatches(state).sort((a, b) => a.order - b.order)
-    },
+    reopen: () => reopenBatches(state),
   })
+}
+
+/** The batches the next session opens with, each sized and seated by `fit`, every moving mesh on
+ *  the seat it moved to last; one no mesh wears any more is dropped with its rows. */
+function reopenBatches(state: BatchState) {
+  state.refusals.clear()
+  handAllOver(state)
+  for (const batch of allBatches(state)) {
+    if (!batch.wearers.size) dropBatch(state, batch)
+    else fit(state, batch)
+  }
+  return allBatches(state).sort((a, b) => a.order - b.order)
 }
 
 /** The batch of `cut` worn with `entry` the way `mesh` wears it, made at its first wearer. */
@@ -259,7 +283,8 @@ function size(state: BatchState, batch: Batch, grow?: PlacementGrowth) {
 }
 
 /** Sizes `batch` (`size`) and seats every waiting wearer: one drawn from no row is handed to
- *  `seated`, one drawn from another batch's row moves once this one draws (`handOver`). */
+ *  `seated`, one drawn from another batch's row moves once this one draws (`handOver`), its row
+ *  written hidden at its pose meanwhile (`BatchState.hidden`). */
 function fit(
   state: BatchState,
   batch: Batch,
@@ -274,6 +299,7 @@ function fit(
     seat.row = takeRows(batch, mesh)
     own(mesh, seat)
     if (state.seats.get(mesh) === seat) seated?.(mesh)
+    else state.hidden(mesh, seat)
   }
   state.short.delete(batch)
   return before

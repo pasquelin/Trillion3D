@@ -100,14 +100,26 @@ const STORAGE_LISTS: readonly VsmListName[] = [
 /** The lists of `ctx` under `label`, grown to `sizes`: the context's own buffers, every one made,
  *  returned. A frame allocates nothing past them. */
 export function vsmEnsureLists(ctx: VsmRenderContext, label: string, sizes: VsmListSizes) {
-  const ensure = (name: VsmListName, usage: GPUBufferUsageFlags) => {
-    const bytes = Math.max(sizes[name], LIST_FLOOR)
-    ctx.buffers[name] = sizedBuffer(ctx.device, ctx.buffers[name], bytes, usage, `${label}.${name}`)
-  }
-  ensure('params', GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST)
-  for (const name of STORAGE_LISTS) ensure(name, STORAGE())
-  ensure('args', STORAGE() | GPUBufferUsage.INDIRECT)
+  ensureList(ctx, label, sizes, 'params', GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST)
+  for (let k = 0; k < STORAGE_LISTS.length; k++)
+    ensureList(ctx, label, sizes, STORAGE_LISTS[k]!, STORAGE())
+  ensureList(ctx, label, sizes, 'args', STORAGE() | GPUBufferUsage.INDIRECT)
   return ctx.buffers as Record<VsmListName, GPUBuffer>
+}
+
+/** List `name` of `ctx` grown to its size in `sizes` (`sizedBuffer`): its label made only for a
+ *  buffer made anew. */
+function ensureList(
+  ctx: VsmRenderContext,
+  label: string,
+  sizes: VsmListSizes,
+  name: VsmListName,
+  usage: GPUBufferUsageFlags,
+) {
+  const bytes = Math.max(sizes[name], LIST_FLOOR),
+    held = ctx.buffers[name]
+  if (held && held.size >= bytes) return
+  ctx.buffers[name] = sizedBuffer(ctx.device, held, bytes, usage, `${label}.${name}`)
 }
 
 /** Bytes the raster's context of a set holds on the device: its lists and its dummy target. */

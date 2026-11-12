@@ -70,7 +70,8 @@ function refuseSizes(
     fail('a wheel has no bounds: give wheelRadius and wheelWidth, or a wheel with a geometry')
 }
 
-/** Throws through `fail` on an engine and gearbox the module cannot run, past Jolt's own bounds
+/** Throws through `fail` on an engine and gearbox the module cannot run, past the physics
+ *  module's own bounds
  *  (`WheeledVehicleController`'s constructor): a ratio not above 0 (the reverse's is given
  *  positive, the module negates it), a redline not above 0, an idle below 0 or past the redline, a
  *  shift down not above 0 nor below the shift up, a shift up not below the redline, a shift time

@@ -224,7 +224,7 @@ fn cacheLitDirect(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workg
  if(at>=litList.count){return;}
  ${LIT_ENTRY}
  let ray=cacheLitRayAt(place);
- let rng=ptRandCreateDiffused(ray.coord,bounce.frame.z,directLights.count,directLights.count+1u);
+ let rng=ptRandCreateDiffused(ray.coord,bounce.frame.x,directLights.count,directLights.count+1u);
  litPath(at*LIT_FIRST_VECS,LitStart(ray.direction,LitRay(queuedPosition(ray.queued),found+0.01,ST_SKIP_TRANSLUCENT)),found,rng);
 }`,
     ),

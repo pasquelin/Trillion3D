@@ -29,7 +29,9 @@ export type StreamingCellState = 'loaded' | 'unloaded' | 'shown' | 'hidden'
 export type StreamingCellEvent<Model = object> = {
   /** The model whose cell it is: the one `scene.load` gave, or a placement of it. */
   readonly model: Model
+  /** Whether the cell loaded, unloaded, showed or hid (`StreamingCellState`). */
   readonly state: StreamingCellState
+  /** `'cell'` for a cell file of a main grid, `'hlod'` for the HLOD actor standing for a cell. */
   readonly kind: 'cell' | 'hlod'
   /** Its rank: a cell file's in the partition (`HlodCellInfo.objects`' cells), an HLOD cell's in
    *  the chain (`world.diagnostic.hlodCell`). */

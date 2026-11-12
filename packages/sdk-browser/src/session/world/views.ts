@@ -24,9 +24,13 @@ import { measureView, sameRect, shapeOf } from './viewShape.ts'
 
 /** A rectangle of the world's canvas, CSS pixels from its top left. */
 export interface ViewRect {
+  /** The left edge, in CSS pixels from the world canvas's left. */
   x: number
+  /** The top edge, in CSS pixels from the world canvas's top. */
   y: number
+  /** The width, in CSS pixels. */
   width: number
+  /** The height, in CSS pixels. */
   height: number
 }
 
@@ -423,18 +427,29 @@ export function createWorldViews(world: WorldOfViews) {
 /** A view of the world (`world.addView`): its own camera, canvas or rectangle, render scale,
  *  temporal antialiasing and frame cap, over the world's one scene. */
 export interface WorldView extends JoinedObject {
+  /** The canvas the view draws into. */
   readonly canvas: HTMLCanvasElement
   /** The world's guides (`world.guides`): a guide given this view's `camera` (`GuideLayer.camera`)
    *  is drawn in it alone — what makes a view a host of `controls.transform`, its handles sized for
    *  it and drawn in it alone. */
   readonly guides: Guides
+  /** The camera the view looks through. */
   camera: Camera
+  /** The rectangle of the world canvas the view is drawn over; `undefined` when the view has its
+   *  own canvas. */
   viewport: ViewRect | undefined
+  /** The render scale the view draws at, as `ViewOptions.renderScale`; set it to change it. */
   get renderScale(): number
   set renderScale(scale: RenderScale)
+  /** The temporal antialiasing level of the view, as `ViewOptions.temporalAntialiasing`. */
   get temporalAntialiasing(): TemporalAntialiasingLevel
   set temporalAntialiasing(option: TemporalAntialiasingOption | null | undefined)
+  /** The most frames a second the view is drawn, as `ViewOptions.maxFrameRate`; `Infinity`
+   *  where no cap is set. */
   maxFrameRate: number
+  /** Runs `hook` after each frame the view draws, with its frame info; returns a function that
+   *  removes the hook. */
   onFrame(hook: (info: ViewFrameInfo) => void): () => void
+  /** Removes the view from the world. */
   dispose(): void
 }

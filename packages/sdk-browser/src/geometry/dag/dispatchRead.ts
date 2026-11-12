@@ -1,12 +1,13 @@
 import type { SelectionUniforms } from '../../gpu/core/selection.ts'
 import { stampMatches } from './owner/cutOwner.ts'
 import type { DagRuntimeState } from './runtime/runtimeState.ts'
-import { readDagSlot } from './readbackSlot.ts'
+import { readDagSlot, slotRead } from './readbackSlot.ts'
 import { unlessRefused } from '../../gpu/core/readbackRing.ts'
 import { behind } from '../../gpu/core/behind.ts'
 import type { MainCut } from './dispatch.ts'
 import { countWord, priorityWord } from './readoutWords.ts'
 import { askListCap } from './queueGrowth.ts'
+import { stampAsked } from './asking.ts'
 
 // The readback side of the main view's dispatch (`dispatch.ts`): a buffer of its ring taken, the
 // copy read behind the reads in flight, parsed and adopted when it may be.
@@ -17,13 +18,16 @@ export const readFor = (state: DagRuntimeState, next: SelectionUniforms) =>
 
 /** What a main readback was copied from: the cut `serial` under `captured`, and — stamped at its
  *  submit (`readMain`) — the poses and the withdrawals in place
- *  (`DagRuntimeState.withdrawnRevision`); `cut`, the main view's it lands in. */
+ *  (`DagRuntimeState.withdrawnRevision`) and the list of rows the camera asks for (`asking.ts`): a
+ *  row that enters it makes the next cut another, so a copy is never of a cut made before;
+ *  `cut`, the main view's it lands in. */
 export type MainCopy = {
   cut: MainCut
   captured: SelectionUniforms
   serial: number
   world: number
   withdrawn: number
+  asked: number
 }
 
 /** A copy taken: the ring's buffer (`resources.readbacks`) and what it is copied from. */
@@ -33,7 +37,7 @@ export type Copy = { buffer: GPUBuffer; tag: MainCopy }
  *  none when the ring has none. */
 export function takeCopy(cut: MainCut, captured: SelectionUniforms, serial = -1): Copy | undefined {
   const { resources } = cut,
-    tag: MainCopy = { cut, captured, serial, world: 0, withdrawn: 0 }
+    tag: MainCopy = { cut, captured, serial, world: 0, withdrawn: 0, asked: -1 }
   const buffer = resources.readbacks.take(tag, resources.readbackBytes)
   return buffer && { buffer, tag }
 }
@@ -43,6 +47,7 @@ export function takeCopy(cut: MainCut, captured: SelectionUniforms, serial = -1)
 export function readMain(cut: MainCut, { buffer, tag }: Copy) {
   tag.world = cut.state.worldRevision
   tag.withdrawn = cut.state.withdrawnRevision
+  tag.asked = cut.resources.asking.revision
   cut.resources.readbacks.submitted(buffer)
 }
 
@@ -59,23 +64,21 @@ export function chainMain(read: () => Promise<void>, { cut: { state } }: MainCop
   )
 }
 
+/** Where a main readback's lists lie, written at each landing and read within it. */
+const mainSlot = slotRead()
+
 /** A main readback mapped (the ring's `read`): parsed into the arrays of its turn and adopted when
  *  it may be. */
 export function landMain(range: ArrayBuffer, _staging: GPUBuffer, read: MainCopy) {
   const { cut } = read,
     { resources, state, scratch } = cut
-  const { outputBytes, readbackBytes: copied, listCap, listFeedback, listCaps } = resources
-  const { parsed, demand } = readDagSlot(
-    range,
-    {
-      bytes: copied,
-      drawnWordOffset: outputBytes / 4,
-      priorityWordOffset: priorityWord(listCap),
-      countWordOffset: countWord(listCap),
-      scratch: scratch[cut.reads++ % scratch.length],
-    },
-    { feedback: listFeedback, caps: listCaps },
-  )
+  const { listCap } = resources
+  mainSlot.bytes = resources.readbackBytes
+  mainSlot.drawnWordOffset = resources.outputBytes / 4
+  mainSlot.priorityWordOffset = priorityWord(listCap)
+  mainSlot.countWordOffset = countWord(listCap)
+  mainSlot.scratch = scratch[cut.reads++ % scratch.length]
+  const { parsed, demand } = readDagSlot(range, mainSlot, resources)
   // What the cut asked of its lists moves the readout's ranks and the visible list's room, made
   // again before the next cut.
   if (!state.disposed) askListCap(resources, state, demand, parsed?.peaks)
@@ -83,5 +86,6 @@ export function landMain(range: ArrayBuffer, _staging: GPUBuffer, read: MainCopy
   // only make the cut a frame late, as a camera's.
   if (parsed && read.withdrawn === state.withdrawnRevision) {
     state.last = { uniforms: read.captured, result: parsed, worldRevision: read.world }
+    stampAsked(state.last, read.asked)
   } else if (!parsed) state.readback = undefined
 }

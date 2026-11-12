@@ -149,8 +149,10 @@ test('the casters take the draw distances when the cut holds one, at the view’
   const session = (context: object) => ({ context }) as unknown as WebgpuPagesRuntime
   const holds = { drawDistances: true },
     none = { drawDistances: false }
-  assert.deepEqual(casterDrawDistance(session({}), holds), { scale: 1, instances: true })
-  assert.deepEqual(casterDrawDistance(session({ cutViewDistanceScale: 2.5 }), holds), {
+  // The object the scene holds, written at each frame.
+  const into = { scale: 0, instances: false }
+  assert.deepEqual(casterDrawDistance(session({}), holds, into), { scale: 1, instances: true })
+  assert.deepEqual(casterDrawDistance(session({ cutViewDistanceScale: 2.5 }), holds, into), {
     scale: 2.5,
     instances: true,
   })
@@ -158,13 +160,13 @@ test('the casters take the draw distances when the cut holds one, at the view’
   const secondary = { cutViewDistanceApplySecondaryScale: true, cutViewDistanceSecondaryScale: 2 }
   const wide = { cutViewDistanceFovMaxAngleScale: 4, cutViewDistanceFovMinAngleScale: 4 }
   assert.deepEqual(
-    casterDrawDistance(session({ cutViewDistanceScale: 2.5, ...secondary, ...wide }), holds),
+    casterDrawDistance(session({ cutViewDistanceScale: 2.5, ...secondary, ...wide }), holds, into),
     { scale: 5, instances: true },
   )
-  assert.equal(casterDrawDistance(session({}), none), undefined, 'no placement names one')
-  assert.equal(casterDrawDistance(session({}), null), undefined, 'no cut')
+  assert.equal(casterDrawDistance(session({}), none, into), undefined, 'no placement names one')
+  assert.equal(casterDrawDistance(session({}), null, into), undefined, 'no cut')
   // The host's switch is the instances': an object of its own is still tested.
-  assert.deepEqual(casterDrawDistance(session({ cutDrawDistanceCulling: false }), holds), {
+  assert.deepEqual(casterDrawDistance(session({ cutDrawDistanceCulling: false }), holds, into), {
     scale: 1,
     instances: false,
   })

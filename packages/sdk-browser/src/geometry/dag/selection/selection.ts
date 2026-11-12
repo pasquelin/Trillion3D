@@ -20,7 +20,6 @@ import { createDagResources } from '../resources.ts'
 import { createDagRuntime } from '../runtime/runtime.ts'
 import type { RootsOnGpu } from '../runtime/runtimeOps.ts'
 import { dagDeviceRefusal } from '../deviceRefusal.ts'
-import { cutHeldSlots } from '../lists/listCap.ts'
 import type { CutAdmission } from '../cut/cutBuffers.ts'
 import type { ListNote } from '../resources.ts'
 import type { CutListCaps } from '../lists/cutListCaps.ts'
@@ -35,8 +34,6 @@ type GpuDagSelectionOptions = {
    *  them (`RootsOnGpu`): the stretch's one writer — a cut without it projects every cluster to
    *  nothing —, so never optional. */
   roots: RootsOnGpu
-  /** The clusters the visible list holds room for: the open counts placements hold follow them. */
-  rows?: number
   /** The most its tables may hold (`../../../session/memory/cutTableBytes.ts`): past it, refused. */
   share?: number
   /** The session's budget, asked before each buffer of its tables is made (`CutAdmission`). */
@@ -78,14 +75,6 @@ export async function createGpuDagSelection(
     selectionRepeat(options.diagnosticGpuVariant),
     undefined,
     (reason) => (why = reason),
-    options.rows === undefined
-      ? undefined
-      : cutHeldSlots(
-          device.limits,
-          packed.live?.pages ?? packed.pageCount,
-          options.rows,
-          requests.min,
-        ),
     options.share,
     options.admit,
     steps,

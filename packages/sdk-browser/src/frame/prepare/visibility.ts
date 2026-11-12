@@ -5,6 +5,7 @@ import { createWebgpuVisibilityShaders } from '../../visibility/passes/shaders.t
 import { NO_RASTERS, graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { grantsVertexTextures } from '../../gpu/core/vertexTextures.ts'
 import { cameraMasks } from '../../visibility/shader/maskSets.ts'
+import { maskMovesDepth } from '../../materials/graph/maskProgram.ts'
 import { visibilityWpo } from '../../visibility/shader/wpoSets.ts'
 import { visUniformSlots } from '../../visibility/passes/uniforms.ts'
 import { MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
@@ -92,7 +93,7 @@ async function prepareOpaquePrograms(
   const [, , classes] = await sideBySide<[void, void, OpaquePrograms['classes'], void]>([
     // The transparent occlusion borrows the pyramid.
     () => createHizFor(rt, gpuDevice).then(() => prepareTransparentOcclusion(rt, gpuDevice)),
-    () => prepareRasterPipelines(rt, gpuDevice, shaders, variant),
+    () => prepareRasterPipelines(rt, gpuDevice, shaders, variant, maskMovesDepth(masks)),
     () => prepareShadeClasses(rt, gpuDevice, shaders, variant),
     () => prepareDrawPath(rt, gpuDevice),
   ])

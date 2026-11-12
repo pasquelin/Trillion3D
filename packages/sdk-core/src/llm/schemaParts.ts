@@ -100,17 +100,18 @@ export const ruleSchema = (rule: SettingRule, description: string): JsonSchemaPr
       rule.default.length,
       num(
         rule.format ? 'A linear channel.' : 'One component.',
-        low,
+        low !== undefined && low > -Number.MAX_VALUE ? low : undefined,
         high !== undefined && high < Number.MAX_SAFE_INTEGER ? high : undefined,
       ),
       `${description} Takes ${rule.format ? VECTOR_WORDS[rule.format] : ''}${settingTakes(rule)}.`,
     )
   }
+  // No bound where the range has none (`ANY_NUMBER`), as `ruleBounds` reads it.
   const [minimum, maximum] = rule.range
   return bounded(
     rule.kind === 'int' ? 'integer' : 'number',
     description,
-    minimum,
+    minimum > -Number.MAX_VALUE ? minimum : undefined,
     maximum < Number.MAX_SAFE_INTEGER ? maximum : undefined,
   )
 }

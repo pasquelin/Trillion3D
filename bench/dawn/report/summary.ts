@@ -46,7 +46,9 @@ export const passKey = (name: string) =>
     '',
   )
 
-/** The engine's timing samples of `frames`, each once: a sample is read again until the next. */
+/** The engine's timing samples of `frames`, each once: a sample is read again until the next, the
+ *  last frame's kept, whose idle holds the corrections of the work between the images timed after
+ *  it was read. */
 function samplesOf(frames: readonly FrameRecord[]) {
   const seen = new Map<number, NonNullable<FrameRecord['sample']>>()
   for (const { sample } of frames) if (sample) seen.set(sample.frame, sample)
@@ -164,6 +166,7 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
   const drawn = frames.filter((frame) => frame.drawn)
   const complete = drawn.filter((frame) => frame.gpu?.notWhole === null)
   const gpu = complete.map((frame) => frame.gpu!.unionMs)
+  const samples = samplesOf(drawn)
   const wallMs = spread(drawn.map((frame) => frame.wallMs))
   const hitches = hitchesOf(frames, wallMs?.median ?? Infinity)
   const lastDrawn = frames.findLastIndex((frame) => frame.drawn)
@@ -188,7 +191,10 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
     cpuMs: spread(drawn.map((frame) => frame.cpuMs)),
     wallMs,
     loopMs: spread(drawn.map((frame) => frame.loopMs)),
-    engineGpuMs: spread(samplesOf(drawn).map(sampleTotal)),
+    engineGpuMs: spread(samples.map(sampleTotal)),
+    /** The device's idle before each image the engine sampled, at most (`EngineSample.idleMs`):
+     *  `null` where the engine published none, never 0. */
+    engineGpuIdleMs: spread(samples.map((sample) => sample.idleMs ?? Number.NaN)),
     engineFrameGpuMs: spread(drawn.map((frame) => frame.engineGpuMs ?? NaN)),
     engineCpuMs: spread(drawn.map((frame) => frame.engineCpuMs ?? NaN)),
     worstGpuMs: Math.max(0, maxOf(gpu)),

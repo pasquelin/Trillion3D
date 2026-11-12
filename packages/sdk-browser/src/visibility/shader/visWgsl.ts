@@ -45,6 +45,9 @@ import {
  *  (`../passes/pipelines.ts`). */
 export const VIS_FRAGMENT = 'vis_hiz_fs'
 export const VIS_UNMASKED = { MASKED: 0 }
+/** The fragment stage of a device without the 64-bit word that writes no depth, the rasterizer's
+ *  own standing for its key (`VIS_OWN_DEPTH_STAGE`): it writes the identifier alone. */
+export const VIS_OWN_DEPTH_FRAGMENT = 'vis_own_depth_fs'
 
 /** The hardware raster's second group, on a device with the 64-bit atomic maximum: the visibility
  *  buffer both rasters write (`../raster/bindings.ts`, `hardwareWorkLayout`). */
@@ -60,7 +63,9 @@ export const VIS_OUT_WGSL = wgslBlock(
   [],
   `struct VisOut{@location(0) id:u32,@builtin(frag_depth) depth:f32,}
 /** A fragment that leaves: discarded, its output never written. */
-fn visLeft()->VisOut{discard;return VisOut(0u,0.0);}`,
+fn visLeft()->VisOut{discard;return VisOut(0u,0.0);}
+/** The same, of the stage that writes no depth: its identifier never written. */
+fn visLeftId()->u32{discard;return 0u;}`,
 )
 
 /** The members of the raster's vertex output, as the struct both stages share (`VSOut`). */
@@ -160,44 +165,76 @@ ${visClipTest(clipping, 'discard;')} let coverage=wireframeEdge(in.tc,max(fwidth
 `,
   )
 
-/** The raster's fragment stage: the cutout's footprint taken while every lane of the quad still
- *  runs; the pixel behind the view's plane leaves (`visClipTest`); the cutout test, compiled out for
- *  a slot that holds no cutout row (`MASKED`); then the pair into the buffer's word (`wide`) or the
- *  identifier and the depth key out. */
+/** What the raster's fragment stages share, each calling it first (`visCut`): the cutout's footprint,
+ *  taken while every lane of the quad still runs; the pixel behind the view's plane leaves
+ *  (`visClipTest`); the cutout test, compiled out for a slot that holds no cutout row (`MASKED`). It
+ *  hands the footprint on, which a row's `pixelDepthOffset` reads (`offsetDepth`). */
+const visCutWgsl = (clipping: Clipping | undefined, graphPixel: boolean) => {
+  const keep = graphPixel
+    ? 'maskKeepAt(page,in.tc.xy,in.tc.z,gx,gy,in.position.xy)'
+    : 'maskKeep(page,in.tc.xy,in.tc.z,gx,gy)'
+  return `struct VisCut{kept:bool,gx:vec2f,gy:vec2f,}
+fn visCut(in:VSOut)->VisCut{
+ var gx=vec2f(0.0);var gy=vec2f(0.0);
+ if(MASKED){gx=dpdx(in.tc.xy);gy=dpdy(in.tc.xy);}
+${visClipTest(clipping, 'return VisCut(false,gx,gy);')} let page=pages[in.instance];
+ if(MASKED&&!${keep}){return VisCut(false,gx,gy);}
+ return VisCut(true,gx,gy);
+}`
+}
+
+/** The raster's fragment stage: its cut (`visCut`), then the pair into the buffer's word (`wide`) or
+ *  the identifier and the depth key out — and, without the 64-bit word, the stage of the rows that
+ *  need no depth of their own (`VIS_OWN_DEPTH_STAGE`). */
 const visFragment = (
   wide: boolean,
   clipping: Clipping | undefined,
   graphPixel: boolean,
   moves: boolean,
 ) => {
-  const keep = graphPixel
-    ? 'maskKeepAt(page,in.tc.xy,in.tc.z,gx,gy,in.position.xy)'
-    : 'maskKeep(page,in.tc.xy,in.tc.z,gx,gy)'
-  const head = ` var gx=vec2f(0.0);var gy=vec2f(0.0);
- if(MASKED){gx=dpdx(in.tc.xy);gy=dpdy(in.tc.xy);}
+  const head = ` let cut=visCut(in);if(!cut.kept){return${wide ? '' : ' visLeft()'};}
+ let page=pages[in.instance];
 `
   // The depth the fragment is written at: its own, or, a row whose surface wires a `pixelDepthOffset`,
   // the one that output moves it to (`offsetDepth`), its clip w the reciprocal of the fragment's w.
   const depth = moves
     ? ` var z=in.position.z;
  if(MASKED&&(page.flags&${FLAG_DEPTH_OFFSET}u)!=0u){
-  z=offsetDepth(z,1.0/in.position.w,depthOffsetValue(materialAt(page.material),in.tc.xy,gx,gy),in.position.xy);
+  z=offsetDepth(z,1.0/in.position.w,depthOffsetValue(materialAt(page.material),in.tc.xy,cut.gx,cut.gy),in.position.xy);
  }
 `
     : ''
   const z = moves ? 'z' : 'in.position.z'
+  const cut = visCutWgsl(clipping, graphPixel)
   if (wide)
-    return `@fragment fn ${VIS_FRAGMENT}(in:VSOut){
-${head}${visClipTest(clipping, 'return;')} let page=pages[in.instance];
- if(MASKED&&!${keep}){return;}
-${depth} visWrite(pixelOffset(vec2u(in.position.xy)),visKey(${z},page.depthBias),in.id,false);
+    return `${cut}
+@fragment fn ${VIS_FRAGMENT}(in:VSOut){
+${head}${depth} visWrite(pixelOffset(vec2u(in.position.xy)),visKey(${z},page.depthBias),in.id,false);
 }`
-  return `@fragment fn ${VIS_FRAGMENT}(in:VSOut)->VisOut{
-${head}${visClipTest(clipping, 'return visLeft();')} let page=pages[in.instance];
- if(MASKED&&!${keep}){return visLeft();}
-${depth} return VisOut(in.id,bitcast<f32>(visKey(${z},page.depthBias)));
-}`
+  return `${cut}
+@fragment fn ${VIS_FRAGMENT}(in:VSOut)->VisOut{
+${head}${depth} return VisOut(in.id,bitcast<f32>(visKey(${z},page.depthBias)));
 }
+${VIS_OWN_DEPTH_STAGE}`
+}
+
+/**
+ * The split stage of a row that needs no depth of its own: a row of coplanar layer 0
+ * (`page.depthBias` zero) whose surface wires no `pixelDepthOffset`, whose key `visKey(z,0)` would be
+ * the bits of `saturate(z)`, `z` in [0, 1] (no unclipped depth). The depth is the rasterizer's own:
+ * the fixed function's interpolation, not the fragment's `position.z` — on Apple's GPU the two
+ * differ by one unit in the last place on 0.4–1.9 % of the pixels, the rasterizer's the farther,
+ * whatever the pipeline (`tests/gpu/visibility/own-depth.gpu.ts`: the identifiers the same on every
+ * pixel but where two surfaces of one plane with no layer between them fight, as they did before,
+ * their winner unspecified; the depth within that unit). A stage that writes no depth lets the GPU
+ * test a fragment before it runs: a hidden opaque fragment never runs (a tile-based GPU's
+ * hidden-surface removal), a hidden cutout one never samples its alpha. The cut of `vis_hiz_fs`
+ * (`visCut`), the identifier alone written (`../passes/pipelines.ts`, its twins).
+ */
+const VIS_OWN_DEPTH_STAGE = `@fragment fn ${VIS_OWN_DEPTH_FRAGMENT}(in:VSOut)->@location(0) u32{
+ if(!visCut(in).kept){return visLeftId();}
+ return in.id;
+}`
 
 /**
  * Hardware raster of the visibility buffer, for the clusters the cut's cull leaves it (`rasteredInHardware`, `../../geometry/dag/shader/visibleWgsl.ts`):
@@ -208,7 +245,8 @@ ${depth} return VisOut(in.id,bitcast<f32>(visKey(${z},page.depthBias)));
  *   the depth plus its row's coplanar units — taken in by the maximum.
  * - **Without it** the fragments write a colour attachment, their identifier, and the fragment's
  *   depth, the depth key (`VIS_OUT_WGSL`): the hardware depth test keeps the nearest, and the
- *   export merges the two rasters (`../raster/exportWgsl.ts`).
+ *   export merges the two rasters (`../raster/exportWgsl.ts`). A row that needs no depth of its own,
+ *   the identifier alone (`VIS_OWN_DEPTH_FRAGMENT`, `VIS_OWN_DEPTH_STAGE`).
  * With `wpo`, a row whose surface wires a `worldPositionOffset` has each vertex moved by it
  * (`pagePosition`, `wpoGraphWgsl.ts`); with `masks`, one that wires a `pixelDepthOffset` has each
  * fragment written at the depth that output gives it (`offsetDepth`, `../raster/pixelWgsl.ts`).

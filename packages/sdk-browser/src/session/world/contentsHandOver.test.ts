@@ -2,7 +2,8 @@
 // entry, and the mesh moves to the copy's batch. Through that move, as through a switch written
 // (`side`), the mesh is drawn in every frame: from the row it holds, with what it wore, until the
 // session draws its new row with every page resident, then from the new row alone. The mesh it
-// shared the entry with keeps it and its row.
+// shared the entry with keeps it and its row. The row it moves to holds its pose from its take and
+// follows it while it waits, hidden; let go before its hand-over, it is told so at once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -15,6 +16,7 @@ import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import type { Batch, Seat } from './batches.ts'
 import { createWorldContents } from './contents.ts'
 import type { ModelSession } from './models/modelJoin.ts'
+import { eachRun } from './poses/rowRuns.fixture.ts'
 
 /** The scene of the editor's first level: a cube and a floor, painted alike by two materials. */
 async function cubeAndFloor() {
@@ -38,7 +40,7 @@ async function cubeAndFloor() {
     addPlacements: async (source) => void handed.push(source as Batch),
     sourceResident: (rows) => drawn.has(rows),
   }
-  return { contents, cube, floor, cubePaint, drawn, handed, session }
+  return { contents, scene, cube, floor, cubePaint, floorPaint, drawn, handed, session }
 }
 
 /** Whether `seat`'s row is drawn. */
@@ -94,5 +96,86 @@ test('a switch written moves its mesh without a frame that draws it nowhere', as
   contents.handOver(session)
   assert.equal(contents.seats.get(cube)!.batch, moving)
   assert.equal(rowsDrawn(cube, [held.batch, moving]), 1)
+  contents.cuts.dispose()
+})
+
+/** Where row `row` of `batch` stands on x. */
+const xOf = ({ batch, row }: Seat) => batch.rows!.matrices[row * 16 + 12]
+
+// Written at once, the camera's cut walks it for the pages its view asks before its hand-over, where
+// a fresh row's zeros covered no pixel and asked nothing.
+test('the row a mesh moves to is written at the pose it stands at as it is taken, hidden, before any hand-over', async () => {
+  const { contents, cube, cubePaint, handed, session } = await cubeAndFloor()
+  // Moved since the session opened, its world brought up to date by no frame.
+  cube.position.set(3, 0, 0)
+  cubePaint.roughness = 0.2
+  contents.stale(cube)
+  await contents.resolve()
+  contents.seat(session)
+  const [copy] = handed
+  const next = { batch: copy, row: copy.owners.indexOf(cube) }
+  assert.ok(next.row >= 0, 'its row taken as its batch is sized')
+  const world = [...copy.rows!.matrices.subarray(next.row * 16, next.row * 16 + 16)]
+  cube.updateWorldMatrix(true, false)
+  assert.deepEqual(world, [...cube.matrixWorld.elements], 'its world')
+  assert.deepEqual([xOf(next), live(next)], [3, false], 'where it stands now, hidden')
+  assert.ok(live(contents.seats.get(cube)!), 'drawn from the row it holds meanwhile')
+  contents.cuts.dispose()
+})
+
+// The camera's cut walks the row a mesh moves to where the mesh stands (`webgpuSourceAsked`), and
+// the poses the last image drew follow it: its first image on it moves it a frame's way.
+test('the row a mesh moves to follows it while it waits, hidden, sent at each frame it moves', async () => {
+  const { contents, scene, cube, cubePaint, handed, session } = await cubeAndFloor()
+  cubePaint.roughness = 0.2
+  contents.stale(cube)
+  await contents.resolve()
+  contents.seat(session)
+  const [copy] = handed
+  const next = { batch: copy, row: copy.owners.indexOf(cube) }
+  for (const x of [2, 4]) {
+    cube.position.set(x, 0, 0)
+    contents.moved(cube)
+    const sent: number[] = []
+    const send = eachRun((rows, from, to) => void (rows === copy.rows && sent.push(from, to)))
+    contents.poses.apply(scene, contents.seats, contents.models, send)
+    assert.deepEqual([xOf(next), live(next)], [x, false], `at ${x}: where it stands, hidden`)
+    assert.ok(sent[0] <= next.row && next.row <= sent[1], `at ${x}: sent`)
+    assert.equal(xOf(contents.seats.get(cube)!), x, `at ${x}: drawn there from the row it holds`)
+    assert.equal(contents.handOver(session), true, 'its new row waits on its pages')
+  }
+  contents.cuts.dispose()
+})
+
+// The camera's cut walks a row a mesh waits on for the pages its view asks (`sourceAsked`): one the
+// mesh lets go leaves that walk at once, told before any row is asked for — a mesh that takes it
+// again is asked for anew, never on a readback cut for the one that let it go.
+test('a mesh removed while its new row waits lets that row go before any row is asked for', async () => {
+  const { contents, scene, cube, floor, cubePaint, floorPaint, handed, session } =
+    await cubeAndFloor()
+  cubePaint.side = floorPaint.side = 'double'
+  for (const mesh of [cube, floor]) contents.stale(mesh)
+  await contents.resolve()
+  contents.seat(session)
+  const rowOf = (mesh: Mesh) => {
+    const batch = handed.find((each) => each.wearers.has(mesh))!
+    return [batch.rows, batch.owners.indexOf(mesh)]
+  }
+  const [cubeRow, floorRow] = [rowOf(cube), rowOf(floor)]
+  const told: unknown[][] = []
+  const telling: ModelSession = {
+    ...session,
+    sourceAsked: (rows, row) => (told.push(['asked', rows, row]), 'waiting' as const),
+    sourceLetGo: (rows, row) => void told.push(['let go', rows, row]),
+  }
+  assert.equal(contents.handOver(telling), true, 'both wait')
+  told.length = 0
+  scene.remove(cube)
+  contents.changed(scene)
+  contents.handOver(telling)
+  assert.deepEqual(told, [
+    ['let go', ...cubeRow],
+    ['asked', ...floorRow],
+  ])
   contents.cuts.dispose()
 })

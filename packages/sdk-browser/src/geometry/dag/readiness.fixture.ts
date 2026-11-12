@@ -4,18 +4,11 @@ import type { PackedDag } from './types.ts'
 import type { PageResidency } from '../../gpu/core/selection.ts'
 import { residentFlags } from './layout.fixture.ts'
 
-/** A device that takes the writes and keeps nothing: the host copy is what the kernel would read. */
-const NO_DEVICE = { queue: { writeBuffer() {} } } as unknown as GPUDevice
-
 /** Runs the kernel's residency upload (`residencyUpload.ts`) on `packed`, as its host does: the
- *  rule's two bit sets land in `packed.coldWords`, the open counts the placements hold in
- *  `packed.heldOpen`. */
+ *  rule's two bit sets land in `packed.coldWords`. */
 export function uploadResidency(packed: PackedDag, resident: ArrayLike<number> | PageResidency) {
-  const upload = createDagResidencyUpload({
-    device: NO_DEVICE,
-    packed,
-    cold: () => {},
-  })
+  // The writes go nowhere: the host copy is what the kernel would read.
+  const upload = createDagResidencyUpload({ packed, cold: () => {} })
   upload('flag' in resident ? resident : pageResidency(resident))
   return upload
 }
@@ -27,17 +20,17 @@ export const pageResidency = (values: ArrayLike<number>): PageResidency => ({
 })
 
 /** The cut rule's residency the kernel's host uploads for per-page residency `resident`, read
- *  back from the bit sets it wrote into `packed`: what the oracle is handed. */
+ *  back from the bit sets it wrote into `packed` at each packed page's cluster record: what the
+ *  oracle is handed, a flag a packed page. */
 export function ruleResidency(packed: PackedDag, resident: ArrayLike<number> | PageResidency) {
   uploadResidency(packed, resident)
   const bits = new Uint32Array(
-      packed.coldWords.buffer,
-      packed.coldWords.byteOffset,
-      packed.coldWords.length,
-    ),
-    pageCount = packed.pageCount
+    packed.coldWords.buffer,
+    packed.coldWords.byteOffset,
+    packed.coldWords.length,
+  )
   return {
-    ready: residentFlags(bits, pageCount, 0),
-    childReady: residentFlags(bits, pageCount, childBase(pageCount)),
+    ready: residentFlags(bits, packed, 0),
+    childReady: residentFlags(bits, packed, childBase(packed.pageCount)),
   }
 }

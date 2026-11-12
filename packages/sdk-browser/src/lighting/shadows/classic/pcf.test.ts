@@ -12,10 +12,11 @@ import {
 import { CLASSIC_PCF_WGSL } from './pcfWgsl.ts'
 
 test('a texel in front of the receiver by more than the ramp shadows it, one behind lights it, the ramp between', () => {
-  assert.equal(transitionVisibility(0.5, 0.6, 60), 0)
-  assert.equal(transitionVisibility(0.6, 0.5, 60), 1)
+  // In reversed depth: a texel nearer the light holds the greater depth.
+  assert.equal(transitionVisibility(0.6, 0.5, 60), 0)
+  assert.equal(transitionVisibility(0.5, 0.6, 60), 1)
   assert.equal(transitionVisibility(0.5, 0.5, 60), 1)
-  assert.ok(Math.abs(transitionVisibility(0.5 - 0.5 / 60, 0.5, 60) - 0.5) < 1e-9)
+  assert.ok(Math.abs(transitionVisibility(0.5 + 0.5 / 60, 0.5, 60) - 0.5) < 1e-9)
 })
 
 test('the window weighs its edge texels by the fraction and its whole by a twenty-fifth', () => {

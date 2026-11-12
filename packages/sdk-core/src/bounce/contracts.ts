@@ -37,10 +37,15 @@ export const BOUNCE_SETTINGS = {
 /** What a cache of probes is shaped by: the levels, their cells, the first level's reach and the pool of probes. `BOUNCE_SETTINGS` is the
  *  shape of the world's probes; a cache of its own shapes itself by its own values (`translucencyGiRadianceCache*`). */
 export interface BounceShape {
+  /** The number of levels of probes. */
   readonly cascadeLevels: number
+  /** The cells along an axis of a level. */
   readonly cascadeSize: number
+  /** Half the extent of the first level, in metres, from the eye to a side of its cube. */
   readonly cascadeHalfExtentMetres: number
+  /** The growth of a level's cell over the level before it. */
   readonly cascadeBase: number
+  /** The probes alive at once, whatever the scene and the view. */
   readonly probePool: number
 }
 

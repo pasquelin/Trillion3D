@@ -55,6 +55,7 @@ import {
 } from '../constants.ts'
 import type { VsmResourceOptions } from '../layout.ts'
 import type { VsmFrameScratch } from './vsmEncode.ts'
+import type { VsmRasterHeld } from './vsmRasterScene.ts'
 import { destroyMask, type VsmMask } from './vsmMask.ts'
 import { releaseVsmThrottle } from '../throttle.ts'
 import { sunMapsOf } from './vsmLightMaps.ts'
@@ -115,6 +116,8 @@ export interface EngineVsm {
   /** Whether the queue took the part of the image that carries its last frame end, and the hooks
    *  that part's encoder runs (`./vsmFrameEnd.ts`), made at its first frame end. */
   frameEnd?: VsmFrameEnd
+  /** What its raster writes again at each frame (`./vsmRasterScene.ts`), made at its first raster. */
+  rasterScene?: VsmRasterHeld
   /** Diagnostics of the last frame. */
   stats: VsmEngineStats
 }
