@@ -20,6 +20,7 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createPlacementRows } from '../placement/rows/rows.ts'
 import { seatInstanceData } from '../session/world/models/copyData.ts'
+import { families } from '../session/host/families.ts'
 
 const RECORD = BLEND_ITEM_WORDS * 4
 
@@ -133,6 +134,39 @@ test('a copy’s random number or fade group moved, or the groups’ table, writ
   refreshBlendScene(rt, device, 'proxies')
   assert.deepEqual(writes.spans(), [{ offset: record, size: record }], 'a new table')
   assert.deepEqual(words(1), [0.75, 9])
+})
+
+test('a copy whose fade went measures its offset to its object’s centre again, as its whole record does', () => {
+  const COPY = blendItemWords(true)
+  const { items, blendState, device, rt } = scene(COPY)
+  blendState.copyFades = Uint32Array.of(0, 7)
+  const rows = createPlacementRows(2)
+  seatInstanceData(rows, 1, 0.3, 0)
+  items[1].placement = { rows, index: 1 }
+  refreshBlendScene(rt, device)
+  // The copies' record: the centre in words 24 to 26.
+  const centreOf = () => Array.from(blendState.itemPacked.subarray(COPY + 24, COPY + 27))
+  const own = centreOf()
+  seatInstanceData(rows, 1, 0.3, 1, [5, 6, 7])
+  refreshBlendScene(rt, device, 'proxies')
+  assert.deepEqual(centreOf(), [5, 6, 7], 'its whole copy’s while it fades')
+  seatInstanceData(rows, 1, 0.3, 0)
+  refreshBlendScene(rt, device, 'proxies')
+  assert.deepEqual(centreOf(), own, 'its object’s once its fade went')
+})
+
+test('a session whose first copy is translucent writes its copy’s words at its first whole write', async () => {
+  await families.modelCopies.load()
+  const COPY = blendItemWords(true)
+  const { items, blendState, device, rt } = scene(COPY)
+  Object.assign(rt, { context: {} })
+  const rows = createPlacementRows(2)
+  seatInstanceData(rows, 1, 0.3, 0)
+  items[1].placement = { rows, index: 1 }
+  refreshBlendScene(rt, device)
+  assert.equal(rt.vis.drawsCopies, true)
+  assert.ok(blendState.copyFades, 'the groups’ table taken in the same write')
+  assert.equal(blendState.itemPacked[COPY + 23], Math.fround(0.3), 'its random number, at once')
 })
 
 test('records of 28 words — programs whose graphs read no copy — carry no copy word, whatever the table', () => {
