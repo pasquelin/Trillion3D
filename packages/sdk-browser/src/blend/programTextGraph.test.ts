@@ -75,7 +75,7 @@ test('a graph that picks its shading model per pixel gives the blend fragment an
   assert.match(text, /let flags=blendGraphFlags\(in\.ids\.y,g\.graph\);/)
   assert.match(
     blendFrontShader(1, undefined, [program]),
-    /frontReflects\(blendGraphFlags\(in\.ids\.y,g\.graph\)\)/,
+    /frontReflects\(blendGraphFlags\(in\.ids\.y,g\.graph\),own\)/,
   )
   // A module whose graphs pick none keeps the item's flags whole, and the blend without graphs reads its own.
   const plain = blendShader({}, { graphs: [translucentProgram()] })

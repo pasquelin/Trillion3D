@@ -19,7 +19,7 @@ import { BLEND_BINDINGS } from '../gpu/bind/bindLayout.ts'
 import { FACING_MATERIAL_MASK } from './facing.ts'
 import { WORDS } from './vertexReadsWgsl.ts'
 import { BLEND_LOBELESS_WGSL } from './physicalWgsl.ts'
-import { BLEND_FRAGMENT_KEPT_WGSL } from './frontStageWgsl.ts'
+import { BLEND_FRAGMENT_KEPT_WGSL, ownLayerText } from './frontStageWgsl.ts'
 
 /** The group the radiance mark's resources are bound in, and where its depth pyramid's three bindings begin in it. */
 export const RADIANCE_MARK_GROUP = 1
@@ -34,7 +34,8 @@ export const VOLUME_MARK_TEXTURE_BINDING = VOLUME_MARK_FRAME_BINDING + 1
  * reads, no light and no target. A fragment is marked unless the opaque surfaces hide it (the farthest depth of the pyramid's level `hizMip`
  * at its place being nearer than it, compared as device depths, the reverse of a view depth's order, so handed over negated), the blend would
  * not keep it (`blendFragmentKept`: the cutout, the line dash, a thin layer always kept), or its surface is lit as a medium
- * (`translucencyMedium`: a medium reads the translucency lighting volume, not the cache). The same fragment marks the cells of the
+ * (`translucencyMedium`: a medium reads the translucency lighting volume, not the cache) and not by a stage of its own (`ownLayerText`: a
+ * transmissive layer and the water read the cache whatever their mode). The same fragment marks the cells of the
  * translucency lighting volume the surface reads (`translucencyVolumeMarkVoxels`, `translucencyVolumeMarkWgsl`), mediums included, as the reference
  * marks both in one pass. Its bindings: the parameters, the levels' uniform and the bitmap (`TRANSLUCENT_MARK_BINDINGS`), then the depth pyramid
  * (`hizDepthWgsl`), then the volume's frame and marks, in the group after the blend's.
@@ -66,13 +67,14 @@ fn markFarthest(uv:vec2f)->f32{
  let g=blendGrads(in);
  if(translucentMarkHidden(-in.position.z,-markFarthest(translucentMarkUv(in.position.xy)))){discard;return;}
  let thin=materialAt(in.${WORDS.material}&${FACING_MATERIAL_MASK}u).transmission>0.0;
+ let own=${ownLayerText(graphs)};
  let flags=${graphs.length ? 'blendGraphFlags(in.ids.y,g.graph)' : 'in.ids.y'};
  // The base map is sampled only where the cutout asks its alpha: a thin layer is kept whole, a cutout of 0 passes any alpha.
  var base=vec4f(1.0);
  if(!thin&&in.alphaAo.x>0.0){base=blendBase(in,g);}
  if(!blendFragmentKept(in,base,thin,front)){discard;return;}
  if(tv.marks.x!=0u){markVolumeVoxels(in.view);}
- if(translucencyMedium(flags)){return;}
+ if(!own&&translucencyMedium(flags)){return;}
  markTranslucent(in.position.xy,in.view);
 }`,
   )

@@ -171,12 +171,14 @@ test('the stage binds what it reads of the blend group alone: its two layouts ke
     assert.ok(read.has(binding), `binding ${binding} is declared but not in the layout`)
 })
 
-test('the same fragment marks the translucency volume before a medium returns, and the radiance cache after', () => {
+test('the same fragment marks the translucency volume before a medium returns, and the radiance cache after; a layer its own stage lights is never a medium', () => {
   const code = blendRadianceMarkShader()
   const stage = code.slice(code.indexOf('@fragment fn fsRadianceMark'))
+  // A transmissive layer reads the cache whatever lighting mode it names (`surfaceReflection`): its stage reads none.
+  assert.match(stage, /let own=thin;/)
   const kept = stage.indexOf('blendFragmentKept(')
   const volume = stage.indexOf('if(tv.marks.x!=0u){markVolumeVoxels(in.view);}')
-  const medium = stage.indexOf('if(translucencyMedium(flags)){return;}')
+  const medium = stage.indexOf('if(!own&&translucencyMedium(flags)){return;}')
   const cache = stage.indexOf('markTranslucent(in.position.xy,in.view)')
   assert.ok(kept >= 0 && kept < volume && volume < medium && medium < cache, 'in this order')
   for (const binding of [VOLUME_MARK_FRAME_BINDING, VOLUME_MARK_TEXTURE_BINDING])
