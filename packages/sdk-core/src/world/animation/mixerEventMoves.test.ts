@@ -4,9 +4,10 @@ import assert from 'node:assert/strict'
 // `UAnimInstance::DispatchQueuedAnimEvents` dispatches a tick's notifies once the tick advanced:
 // all of it once the update ended, so a listener's stop or restart finds the move whole; a page's
 // stop tells the windows it closes before it returns; a pause between two updates closes the
-// windows its action held open, as Unreal ends a paused montage's notify states; a move or a seek
-// onto a lap's seam stands in the lap its pose reads; an update made while the rich update was on
-// its way is told once it arrived as it was passed.
+// windows its action held open, as Unreal ends a paused montage's notify states, and so does a
+// clock standing still whose action tells no more; a move or a seek onto a lap's seam stands in the
+// lap its pose reads; an update made while the rich update was on its way is told once it arrived
+// as it was passed.
 import { animation } from './family.ts'
 import { Mixer } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
@@ -100,6 +101,20 @@ test("a pause between two updates closes the windows its action held open, by it
   action.playingNow = false
   mixer.update(0.1)
   assert.deepEqual([told, action._opened], [['swing', '/swing'], 0])
+})
+
+test('a clock standing still closes the windows its action tells no more: its weight gone, its listeners gone', () => {
+  for (const gone of ['weight', 'listeners'] as const) {
+    const { mixer, action, told } = heard()
+    action.play()
+    mixer.update(0.5)
+    action.timeScale = 0
+    if (gone === 'weight') action.weight = 0
+    else action.onEvent = action.onEventEnd = null
+    mixer.update(0.1)
+    const closed = gone === 'weight' ? ['swing', '/swing'] : ['swing']
+    assert.deepEqual([told, action._opened], [closed, 0], `its ${gone} gone`)
+  }
 })
 
 test('windows a late update passed are told once the rich update arrived, as a world that had it told them', () => {
