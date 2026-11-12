@@ -9,6 +9,7 @@ import { renderWebgpuPages } from '../render/render.ts'
 import { awayCamera } from '../backend/drawnQuad.fixture.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
 import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
+import { surfaceRewritePipeline } from '../../lighting/deferred/surfaceOverride.ts'
 import { slottedQuad } from '../loop/slot.fixture.ts'
 import { holdsImage, owesPresent } from '../loop/slot.ts'
 import { captureColorView } from './colorCapture.ts'
@@ -27,6 +28,18 @@ test('an engine capture that takes the slot puts the image owed at its slot on t
   assert.equal(rt.run.imageRevision, revision + 1)
   assert.ok(!owesPresent(rt), 'owed no more')
   await drawing
+})
+
+// A capture's program landing — the surfaces' rewrite, compiled after the first image — moves
+// nothing of the slot: the paced image drawn after it waits for its slot like any other.
+test('a paced frame drawn after a capture’s program landed takes no canvas texture before its slot, one at it', async () => {
+  const { rt, tick, takes } = await slottedQuad(4)
+  await surfaceRewritePipeline(rt.gpu.device!).prepare()
+  tick(0, false)
+  renderWebgpuPages(rt, awayCamera())
+  assert.deepEqual(takes, [], 'nothing on the canvas with its frame')
+  for (let k = 1; k < 4; k++) assert.deepEqual(tick(k, true), [], `nothing at refresh ${k}`)
+  assert.equal(tick(4, true).length, 1, 'on the canvas at its slot, refresh 4')
 })
 
 test('a page capture that takes the slot puts the image owed on the canvas, then sends the frame held behind it and puts its image on as well', async () => {
