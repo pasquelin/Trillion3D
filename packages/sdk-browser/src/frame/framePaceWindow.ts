@@ -6,7 +6,7 @@
 const SAMPLE_MS = 2000
 /** The entries a window holds: two seconds of frames up to 500 Hz, the fastest display sought
  *  (`refreshClock.ts`); past it the oldest go first. */
-const CAPACITY = 1024
+export const CAPACITY = 1024
 /** What each entry of a ring holds: a frame's work — the larger of its GPU and CPU times, or a
  *  frame's lateness, 1 or 0 —, its GPU time and its CPU time, ms. */
 export const WORK = 0
