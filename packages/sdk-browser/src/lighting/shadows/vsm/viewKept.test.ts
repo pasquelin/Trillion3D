@@ -59,14 +59,16 @@ function sunViews() {
       { width: 800, height: 600 },
     )
   /** One image of `viewId`, planned and committed, ended as `ending` says: whether its maps fill,
-   *  read where the image cut reads it (`encodeDirectLights`). */
+   *  read where the image cut reads it (`encodeDirectLights`). The lights are marked rendered as
+   *  the raster is about to draw them (`encodeRasterWork`), before the raster is skipped or the
+   *  cache emptied past it: a skipped one only leaves the frame not drawn (`renderedPlan`). */
   function image(viewId: string, ending: Ending = 'drawn') {
     const planned = plan(viewId)
     assert.equal(planned.overflow, false, 'the tables hold the plan')
     commitVirtualShadowFrame(state, planned)
     const vsm = { state, plan: planned } as unknown as Parameters<typeof shadowsFill>[0]
     const filled = shadowsFill(vsm, viewId)
-    if (ending !== 'skipped') markVirtualShadowRendered(planned, planned.lights)
+    markVirtualShadowRendered(planned, planned.lights)
     if (ending === 'emptied') state.cache.invalidate()
     finishVirtualShadowFrame(state, planned, ending !== 'skipped')
     return filled
