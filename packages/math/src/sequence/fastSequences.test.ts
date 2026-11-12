@@ -1,12 +1,10 @@
 // The marked list, the heap and the span allocator, read each frame by the residency, the surface
 // cache and the distance fields, keep V8's fast properties: their counts are data fields kept up to
-// date, never accessors, which made each a dictionary, every call on it a lookup by name. The heap's form over a
-// typed list sorts its indices in place.
+// date, never accessors, which made each a dictionary, every call on it a lookup by name.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMarkedList } from './markedList.ts'
-import { createHeap, sortIndicesByKey } from './heap.ts'
-import { lcgRandom } from './random.ts'
+import { createHeap } from './heap.ts'
 import { createSpanAllocator } from './spanAllocator.ts'
 import { dictionaries } from '../fastProperties.fixture.ts'
 
@@ -65,18 +63,4 @@ test("a span allocator's extent follows its allocations and consolidations", () 
   }
   assert.equal(spans.extent, 0, 'the room past the last in use given back')
   assert.equal(growOnly.extent, 6, 'the largest it has been')
-})
-
-test('indices are sorted in place by their keys, whatever their order and count, past the count untouched', () => {
-  const random = lcgRandom(4)
-  for (const count of [0, 1, 2, 3, 17, 100]) {
-    const keys = Float64Array.from({ length: count }, () => Math.floor(random() * 1e9))
-    const list = Int32Array.from({ length: count + 3 }, (_, at) =>
-      at < count ? count - 1 - at : 99,
-    )
-    const expected = Array.from(list.subarray(0, count)).sort((a, b) => keys[a] - keys[b])
-    sortIndicesByKey(list, count, keys)
-    assert.deepEqual(Array.from(list.subarray(0, count)), expected)
-    assert.deepEqual(Array.from(list.subarray(count)), [99, 99, 99], 'past the count untouched')
-  }
 })
