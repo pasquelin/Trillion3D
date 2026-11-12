@@ -89,6 +89,30 @@ function heldCopy(own: Landed, staging: GPUBuffer, copy: Copy) {
   own.copies.set(staging, copy)
 }
 
+/** Reads `own`'s copy landed in `mapped`, tagged `copy`: its peak raises the owner's mark, and its cut becomes the one the
+ *  owner asks for, unless with `holdImages` it asks nothing. */
+function landCopy(own: Landed, mapped: ArrayBuffer, copy: Copy, holdImages: number) {
+  const { listCap } = copy
+  // One view of the words the copy holds, for its reads and the parse: its peak and its count lie
+  // within them (`copiedWords`), so they read as over the whole buffer.
+  const words = new Uint32Array(mapped, 0, copiedWords(listCap))
+  own.peak = Math.max(own.peak, words[listWords(listCap) + PEAK_NODES] ?? 0)
+  if (holdImages && !words[OUT_COUNT]) return
+  own.cut = landedCut(mapped, words, listCap, own.scratches[own.turn], own.lists)
+  own.turn ^= 1
+  own.at = copy.frame
+}
+
+/** The rise of `own`'s mark since its owner last followed it, and the mark before, written into its one record (`rise`);
+ *  none where it did not rise. */
+function peakRiseOf(own: Landed | undefined) {
+  if (!own || own.peak <= own.followed) return undefined
+  const { rise } = own
+  rise.from = own.followed
+  rise.to = own.followed = own.peak
+  return rise
+}
+
 /** The cut `own` asks for at image `frame`: with `holdImages`, its last that asked anything, that many images at most. */
 const landedOf = (own: Landed | undefined, frame: number, holdImages: number) =>
   own?.cut && (!holdImages || frame - own.at <= holdImages) ? own.cut : undefined
@@ -111,16 +135,7 @@ export function descentRequests(label: string, holdImages = 0) {
   const rings = ownedReadbacks<Landed, Copy>(
     { label, bytes: 4, count: REQUESTS_IN_FLIGHT },
     landedNone,
-    (own, mapped, { listCap, frame }) => {
-      // One view of the words the copy holds, for its reads and the parse: its peak and its count lie
-      // within them (`copiedWords`), so they read as over the whole buffer.
-      const words = new Uint32Array(mapped, 0, copiedWords(listCap))
-      own.peak = Math.max(own.peak, words[listWords(listCap) + PEAK_NODES] ?? 0)
-      if (holdImages && !words[OUT_COUNT]) return
-      own.cut = landedCut(mapped, words, listCap, own.scratches[own.turn], own.lists)
-      own.turn ^= 1
-      own.at = frame
-    },
+    (own, mapped, copy) => landCopy(own, mapped, copy, holdImages),
   )
   return {
     /** The copy of the owner's readout `out` of `listCap` ranks at image `frame`, on `device`: another device, a new ring. */
@@ -153,14 +168,7 @@ export function descentRequests(label: string, holdImages = 0) {
     peakNodes: (owner: object) => rings.peek(owner)?.peak ?? 0,
     /** That mark where it rose since the last call, and the mark before: the owner's one record, written at each rise and
      *  read by the caller at once (`followPeak`). */
-    peakRise(owner: object) {
-      const own = rings.peek(owner)
-      if (!own || own.peak <= own.followed) return undefined
-      const { rise } = own
-      rise.from = own.followed
-      rise.to = own.followed = own.peak
-      return rise
-    },
+    peakRise: (owner: object) => peakRiseOf(rings.peek(owner)),
     /** The cut the owner asks for at image `frame`, as the streaming reads a cut's. */
     landed: (owner: object, frame = 0) => landedOf(rings.peek(owner), frame, holdImages),
     /** The views' readbacks `handed` with the cut the owner asks for at image `frame` behind them, written into the list the
