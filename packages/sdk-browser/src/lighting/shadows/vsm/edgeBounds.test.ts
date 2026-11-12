@@ -1,9 +1,15 @@
 // The edge bounds of the pool (`edgeBoundsWgsl.ts`), run from the shipped WGSL: the selection lists the
 // pages of a sun's maps whose slice 0 the frame cleared, drew or merged, and no other; the build keeps the
 // nearest and the farthest word of every 4×4 texels of each, read back as their depths; a word never
-// written, or one that is no depth, is no bound.
+// written, or one that is no depth, is no bound. The frame dispatches the build by its own arguments, behind
+// the merge's.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
+import { pipelinesSettled } from '../../deferred/compileLedger.ts'
+import { encodeVsmAfterRaster } from './pageManagementEncode.ts'
+import { createVsmResources } from './resources.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
@@ -146,4 +152,40 @@ test('a word never written is no bound, nor is a tile holding a word that is no 
     [read.vsmEdgeNearest(bounds.get(next)!), fromF32Bits(bounds.get(next + 1)!)],
     [0.5, 0.5],
   )
+})
+
+/** The indirect dispatches a frame's post render (`encodeVsmAfterRaster`) reads from the clears' arguments, on a set of
+ *  `classic` maps or not, once its pipelines are compiled: each kernel's entry and the byte its arguments start at. */
+async function afterRaster(classic: boolean) {
+  const fake = fakeDevice({
+    limits: { maxStorageBuffersPerShaderStage: 10, maxStorageBufferBindingSize: 1 << 27 },
+  })
+  const layout = { coverMode: 'suns', fullMapCapacity: 1, poolPages: 256, classic } as const
+  const res = createVsmResources(fake.device, layout)
+  const options = { stats: false, lruAllocation: false, fullClears: false }
+  const frame = {
+    ...{ device: fake.device, mapCount: 1 },
+    options: { ...options, skipDynamicInvalidation: false },
+  }
+  const encode = () => {
+    const steps = new ComputeRun().begin(fake.device.createCommandEncoder())
+    encodeVsmAfterRaster(steps, res, frame)
+    steps.end()
+  }
+  // The first frame asks the pipelines, which compile before the next.
+  encode()
+  await pipelinesSettled(fake.device)
+  encode()
+  return fake.dispatches
+    .filter(({ buffer }) => buffer === res.clearArgs)
+    .map(({ entryPoint, offset }) => [entryPoint, offset])
+}
+
+test('the merge reads the first set of the clears’ arguments, the build the set the selection counts its pages in', async () => {
+  // The selection counts the build's pages at `VSM_EDGE_ARGS_WORD + 1` (the first test): its groups' y.
+  assert.deepEqual(await afterRaster(false), [
+    ['vsmMergePages', 0],
+    ['vsmEdgeBuild', 4 * VSM_EDGE_ARGS_WORD],
+  ])
+  assert.deepEqual(await afterRaster(true), [['vsmMergePages', 0]], 'classic maps: no bound built')
 })
