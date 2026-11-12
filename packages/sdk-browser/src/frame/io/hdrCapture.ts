@@ -8,6 +8,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import {
   assertCaptureReady,
   captureAside,
+  drawLanded,
   drawResidentCut,
   renderForCapture,
 } from './captureAside.ts'
@@ -71,6 +72,7 @@ export async function captureHdrViews(rt: WebgpuPagesRuntime, job: HdrViewsJob) 
           }
           await renderForCapture(rt, camera, 1)
           await drawResidentCut(rt, camera, 1)
+          await drawLanded(rt, () => renderForCapture(rt, camera, 1))
           // The aside targets are drawn into again by the next camera.
           await device.queue.onSubmittedWorkDone()
           // An image never drawn leaves nothing to take: the capture is refused, not made blank, and

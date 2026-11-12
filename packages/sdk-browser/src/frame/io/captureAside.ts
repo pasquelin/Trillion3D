@@ -1,5 +1,6 @@
 import type { ViewCamera } from '../../camera/world.ts'
 import { renderWebgpuPages } from '../render/render.ts'
+import { barrierAnswer } from '../render/barrierAnswer.ts'
 import { frameTargetsAwaited, grantFrameTargets } from '../prepare/targetGrant.ts'
 import { poolFundingPending } from '../prepare/targetFunding.ts'
 import { deviceAnswer } from '../loop/deviceAnswer.ts'
@@ -139,6 +140,22 @@ export async function drawCaptureImages(
 ) {
   for (let image = 1; image < images; image++)
     await draw(images >= ACCUMULATING_IMAGES || image < images - 1)
+}
+
+/**
+ * What the capture's images swapped in and no frame waits for — its view's sorted buffers, the
+ * programs built again for a switch, a compile — waited for, the image read drawn again after each
+ * with `draw` (`barrierAnswer`, as a flush does): it holds the layers sorted however few images,
+ * however close, the capture drew. Bounded: a grant refused for good settles, the image keeps the
+ * layers blended and the pool says the refusal by name (`gpu-out-of-memory`); past `CAPTURE_ROUNDS`
+ * answers the capture is refused by name (`CAPTURE_LANDINGS_UNENDING`), never a wait for ever.
+ */
+export async function drawLanded(rt: WebgpuPagesRuntime, draw: () => Promise<void>) {
+  for (let round = 0, answer = barrierAnswer(rt); answer; answer = barrierAnswer(rt), round++) {
+    if (round >= CAPTURE_ROUNDS) throw new Error('CAPTURE_LANDINGS_UNENDING')
+    await answer
+    await draw()
+  }
 }
 
 /** Turns the capture view's temporal pass off for its next image (`drawCaptureImages`' `draw`). */
