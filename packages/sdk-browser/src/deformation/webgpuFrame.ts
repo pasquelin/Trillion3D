@@ -22,10 +22,28 @@ function followReach(rt: WebgpuPagesRuntime, rank: number, reach: number, moved:
   if (moved || grew) noteDeformed(rt, rank, Math.max(before, reach) * worldStretch(root))
 }
 
+/** The cameras a banked root's state is decided for (`createBankTracks().play`), rewritten each
+ *  image: the drawn view's `cam` — a capture's too, for its own image — and the last camera of every
+ *  view kept on screen, the main one and each persistent one that draws (not `parked`). Each view's
+ *  camera is its own (`WebgpuView.cam`, the gate's while it is drawn). */
+const voters: EngineCamera[] = []
+function votersOf(rt: WebgpuPagesRuntime, cam: EngineCamera) {
+  const { main, persistent } = rt.views
+  voters.length = 0
+  voters.push(cam)
+  if (main.cam !== cam) voters.push(main.cam)
+  for (let k = 0; k < persistent.length; k++) {
+    const view = persistent[k]
+    if (!view.parked && view.cam !== cam) voters.push(view.cam)
+  }
+  return voters
+}
+
 /** The tracks of the animation banks this frame (`bankTracks.ts`): their table written from the
- *  clocks under the run-time settings, each banked root's state taken for the view `cam`, the rows
- *  of a root whose state changed pointed at what it reads now, and every banked root's reach
- *  followed. */
+ *  clocks under the run-time settings, each banked root's state taken for the views on screen
+ *  (`votersOf`) — the finest any asks, so that two views on either side of a root's screen size do
+ *  not switch it at each image —, the rows of a root whose state changed pointed at what it reads
+ *  now, and every banked root's reach followed. */
 function playTracks(rt: WebgpuPagesRuntime, deformation: SessionDeformation, cam: EngineCamera) {
   const { tracks } = deformation
   if (!tracks.count) return
@@ -33,7 +51,7 @@ function playTracks(rt: WebgpuPagesRuntime, deformation: SessionDeformation, cam
     readAnimationSetting(rt, 'animationBankTimeScale'),
     readAnimationSetting(rt, 'animationBankInterpolation'),
   )
-  tracks.play(cam, readAnimationSetting(rt, 'animationMinScreenSize'))
+  tracks.play(votersOf(rt, cam), readAnimationSetting(rt, 'animationMinScreenSize'))
   const { roots } = tracks
   for (let k = 0; k < roots.length; k++) {
     const { rank, root, flipped, reach, moved } = roots[k]
@@ -53,7 +71,8 @@ function playTracks(rt: WebgpuPagesRuntime, deformation: SessionDeformation, cam
  * (`followReach`); each page the waves alone carry bounded where they carry it (`wavePages.ts`).
  * Every record deforms, whatever its root's size on screen. The roots that can play a track of
  * the animation banks follow theirs (`playTracks`): the GPU poses the tracks' records
- * (`bankWgsl.ts`), and such a root rests under its screen size. Returns whether a record moved.
+ * (`bankWgsl.ts`), and such a root rests while it is under its screen size for every view on
+ * screen. Returns whether a record moved.
  */
 export function updateWebgpuDeformation(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   const deformation = rt.vis.deformation,
