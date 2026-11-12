@@ -7,7 +7,7 @@
 import { ownedReadbacks } from '../../gpu/core/ownedReadback.ts'
 import { createSelectionUniforms, type GpuCut } from '../../gpu/core/selection.ts'
 import { OUT_COUNT, stagedOutputBytes } from '../dag/layout.ts'
-import { countWord, listWords, PEAK_NODES, priorityWord } from '../dag/readoutWords.ts'
+import { copiedWords, countWord, listWords, PEAK_NODES, priorityWord } from '../dag/readoutWords.ts'
 import { createDagOutputScratch, parseDagOutput, type DagOutputScratch } from '../dag/uniforms.ts'
 import { writeCuts, type ViewReadbacks } from './queueState.ts'
 
@@ -28,13 +28,14 @@ type ListsAt = { drawn: number; priorities: number; counts: number; requestsOnly
  *  image, and the revision the oldest, as a cut that holds none. */
 function landedCut(
   mapped: ArrayBuffer,
+  words: Uint32Array,
   listCap: number,
   scratch: DagOutputScratch,
   at: ListsAt,
 ): GpuCut {
   at.priorities = priorityWord(listCap)
   at.counts = countWord(listCap)
-  const parsed = parseDagOutput(mapped, 0, stagedOutputBytes(listCap), at, scratch)
+  const parsed = parseDagOutput(mapped, 0, stagedOutputBytes(listCap), at, scratch, words)
   return {
     uniforms: NO_UNIFORMS,
     worldRevision: 0,
@@ -111,11 +112,12 @@ export function descentRequests(label: string, holdImages = 0) {
     { label, bytes: 4, count: REQUESTS_IN_FLIGHT },
     landedNone,
     (own, mapped, { listCap, frame }) => {
-      // One view of the landed words for both of its reads.
-      const words = new Uint32Array(mapped)
+      // One view of the words the copy holds, for its reads and the parse: its peak and its count lie
+      // within them (`copiedWords`), so they read as over the whole buffer.
+      const words = new Uint32Array(mapped, 0, copiedWords(listCap))
       own.peak = Math.max(own.peak, words[listWords(listCap) + PEAK_NODES] ?? 0)
       if (holdImages && !words[OUT_COUNT]) return
-      own.cut = landedCut(mapped, listCap, own.scratches[own.turn], own.lists)
+      own.cut = landedCut(mapped, words, listCap, own.scratches[own.turn], own.lists)
       own.turn ^= 1
       own.at = frame
     },
