@@ -26,6 +26,8 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 
 /** The pass that folds the depth into the packed table, by its label. */
 const FOLD = 'Trillion3D translucent object shadow depth fold'
+/** A frame gate nothing reads: what a landing tells it is `oitLanding.test.ts`'s. */
+const GATE = { resourcesChanged() {} }
 
 test('a project that sorts its translucency starts its combination, and the depth fold where the device folds the depth into the table, no frame waiting', async () => {
   const fake = fakeDevice(),
@@ -65,7 +67,7 @@ test('the first buffers asked after the session’s first image hold no frame: t
     noteFirstImage(s.gpu.device)
     const encoder = s.encode()
     assert.equal(
-      oitBuffersOf(s.gpu.device, s.owner, encoder, PIXELS, SAMPLES, s.diagnose),
+      oitBuffersOf(s.gpu.device, s.owner, encoder, PIXELS, SAMPLES, s.host),
       undefined,
       'asked: none yet, the layers drawn blended',
     )
@@ -82,13 +84,13 @@ test('the combination asked after the session’s first image holds no frame: th
   const { device } = fakeDevice()
   noteFirstImage(device)
   const waited = () => heldCompiles(device).filter((label) => label === OIT_COMBINE_PASS)
-  assert.equal(oitCombineCompiled(device), false, 'compiling: nothing composed')
+  assert.equal(oitCombineCompiled(device, GATE), false, 'compiling: nothing composed')
   assert.deepEqual(waited(), [], 'no frame waits for it')
   await pipelinesSettled(device)
-  assert.equal(oitCombineCompiled(device), true, 'landed')
+  assert.equal(oitCombineCompiled(device, GATE), true, 'landed')
   // Before a session's first image it is asked, that image waiting for it, sorted.
   const loading = fakeDevice().device
-  assert.equal(oitCombineCompiled(loading), false)
+  assert.equal(oitCombineCompiled(loading, GATE), false)
   assert.ok(
     heldCompiles(loading).some((label) => label === OIT_COMBINE_PASS),
     'the first image waits for it',
@@ -99,7 +101,7 @@ test('the combination asked after the session’s first image holds no frame: th
 test('the combination compiled is only read: a drawn frame starts and asks none of its pipelines', async () => {
   const { device } = fakeDevice()
   noteFirstImage(device)
-  oitCombineCompiled(device)
+  oitCombineCompiled(device, GATE)
   await pipelinesSettled(device)
   const calls: string[] = []
   for (const pipeline of oitCombinePipelines(device)) {
@@ -109,7 +111,7 @@ test('the combination compiled is only read: a drawn frame starts and asks none 
       ask: () => (calls.push('ask'), ask()),
     })
   }
-  for (let frame = 0; frame < 3; frame++) assert.equal(oitCombineCompiled(device), true)
+  for (let frame = 0; frame < 3; frame++) assert.equal(oitCombineCompiled(device, GATE), true)
   assert.deepEqual(calls, [], 'compiled: nothing asked of the ledger')
 })
 
@@ -118,10 +120,7 @@ test('the first buffers are waited for by the frame while they are asked, and no
   try {
     assert.equal(oitBuffersAwaited(s.owner), undefined)
     const encoder = s.encode()
-    assert.equal(
-      oitBuffersOf(s.gpu.device, s.owner, encoder, PIXELS, SAMPLES, s.diagnose),
-      undefined,
-    )
+    assert.equal(oitBuffersOf(s.gpu.device, s.owner, encoder, PIXELS, SAMPLES, s.host), undefined)
     const pending = oitBuffersAwaited(s.owner)
     assert.ok(pending)
     await pending
@@ -170,14 +169,11 @@ test('a view given back during its ask destroys what lands, counts no refusal, s
   try {
     const heads = headsOf(s)
     const encoder = s.encode()
-    assert.equal(
-      oitBuffersOf(s.gpu.device, s.owner, encoder, PIXELS, SAMPLES, s.diagnose),
-      undefined,
-    )
+    assert.equal(oitBuffersOf(s.gpu.device, s.owner, encoder, PIXELS, SAMPLES, s.host), undefined)
     disposeOit(s.gpu.device, s.owner)
     // The view asks again at once: the ask in flight is waited for, no second one is made.
     const again = s.encode()
-    assert.equal(oitBuffersOf(s.gpu.device, s.owner, again, PIXELS, SAMPLES, s.diagnose), undefined)
+    assert.equal(oitBuffersOf(s.gpu.device, s.owner, again, PIXELS, SAMPLES, s.host), undefined)
     assert.equal(oitBuffersAwaited(s.owner), undefined)
     assert.equal(heads.made(), 1)
     await settle()
@@ -192,7 +188,7 @@ test('a view given back during its ask destroys what lands, counts no refusal, s
   const refused = session(0)
   try {
     const encoder = refused.encode()
-    oitBuffersOf(refused.gpu.device, refused.owner, encoder, PIXELS, SAMPLES, refused.diagnose)
+    oitBuffersOf(refused.gpu.device, refused.owner, encoder, PIXELS, SAMPLES, refused.host)
     disposeOit(refused.gpu.device, refused.owner)
     await settle()
     assert.equal(refused.warnings.length, 0)

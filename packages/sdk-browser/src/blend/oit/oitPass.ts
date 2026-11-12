@@ -1,7 +1,11 @@
 import { layersDepth, layersSize } from '../reducedView.ts'
 import { foldOitDepth, foldedDepthPublished } from '../objectShadow/objectShadowSelf.ts'
 import { foldsDepth as readFoldsDepth } from '../../gpu/core/objectShadowRead.ts'
-import { depthFoldReady, startDepthFold } from '../objectShadow/objectShadowDepthFold.ts'
+import {
+  depthFoldReady,
+  followDepthFold,
+  startDepthFold,
+} from '../objectShadow/objectShadowDepthFold.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
@@ -83,22 +87,17 @@ export function startOitStages(rt: WebgpuPagesRuntime, device: GPUDevice) {
 /**
  * At a frame's entry, the sorted translucency's first buffers asked of the device where the image will sort (`prepareOit`'s conditions that are known before the draw: the setting, the
  * stage compiled, a layer among the items, the targets made), so that before the session's first image the frame that discovers the need is held on the answer (`deviceAnswer`)
- * like those after it; after it no frame is held, the layers drawn blended until the combination and the buffers landed (`oitCombineCompiled`, `oitBuffersAwaited`). The display
+ * like those after it; after it no frame is held, the layers drawn blended until the combination and the buffers landed (`oitCombineCompiled`, `oitBuffersAwaited`), each
+ * landing drawing the view again, a still one too. The display
  * filter is known at the draw alone: the buffers asked for an image it filters are kept for the next one that sorts.
  */
 export function askOit(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu } = rt
   if (!oitAsked(rt) || !rt.vis.blendPipelines?.oit || !rt.blendState.blendGpu.length) return
-  if (!gpu.translucency || !oitCombineCompiled(device)) return
+  if (!gpu.translucency || !oitCombineCompiled(device, rt.run.gate)) return
   const [width, height] = gpu.translucency.extent
   if (width * height <= 1) return
-  askOitBuffers(
-    device,
-    gpu,
-    width * height,
-    oitSampleCount(read(rt, 'oitMaxSampleCount')),
-    rt.diag.engineDiagnostic,
-  )
+  askOitBuffers(device, gpu, width * height, oitSampleCount(read(rt, 'oitMaxSampleCount')), rt)
 }
 
 /**
@@ -118,12 +117,15 @@ export function prepareOit(
     disposeOit(device, rt.gpu)
     return undefined
   }
-  if (!oit || filtered || !oitCombineCompiled(device)) return undefined
+  if (!oit || filtered || !oitCombineCompiled(device, rt.run.gate)) return undefined
   // The depth lies in the packed table: the layers are collected only once the pass that writes it is compiled (asked before the session's first image, which waits for
   // it; started after it, the layers blended until it lands: `depthFoldReady`) and the table of the image holds its rows
-  // (the same predicate `encodeOit` folds by), never without their depth test: else the layers stay in the blends' pass, none is lost.
-  if (foldsDepth(rt) && !(depthFoldReady(device) && foldedDepthPublished(rt, device)))
+  // (the same predicate `encodeOit` folds by), never without their depth test: else the layers stay in the blends' pass, none is lost, and the pass's
+  // landing draws the view again (`followDepthFold`).
+  if (foldsDepth(rt) && !(depthFoldReady(device) && foldedDepthPublished(rt, device))) {
+    followDepthFold(device, rt.run.gate)
     return undefined
+  }
   const [width] = layersSize(rt.gpu)
   // Laid out for the targets' extent: an image drawn smaller keeps the buffer, its pitch the width it draws at.
   const [extentWidth, extentHeight] = rt.gpu.translucency!.extent
@@ -133,7 +135,7 @@ export function prepareOit(
     encoder,
     extentWidth * extentHeight,
     oitSampleCount(read(rt, 'oitMaxSampleCount')),
-    rt.diag.engineDiagnostic,
+    rt,
   )
   if (!buffers) return undefined
   const threshold = clamp(read(rt, 'oitTransmittanceThreshold'), 0, 1)

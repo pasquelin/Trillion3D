@@ -1,7 +1,13 @@
 // The compiles in flight on a device and whether its frames wait for each: a compile the frames wait for holds them, a prepared one does not.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { heldCompiles, pipelinesCompiling, pipelinesSettled, track } from './compileLedger.ts'
+import {
+  followLanding,
+  heldCompiles,
+  pipelinesCompiling,
+  pipelinesSettled,
+  track,
+} from './compileLedger.ts'
 
 const deferred = () => {
   let settle!: () => void
@@ -48,4 +54,21 @@ test('a compile asked again as a wait it already is adds nothing; a weaker ask d
   compile.settle()
   await turns()
   assert.equal(pipelinesCompiling(device), false)
+})
+
+test('a landing followed tells its gate once, however often it is followed; a refused compile tells nothing, nor one compiled', async () => {
+  const causes: number[] = []
+  const gate = { resourcesChanged: (cause: number) => void causes.push(cause) }
+  const landing = deferred()
+  const compiling = { pending: true, prepare: () => landing.promise }
+  followLanding(compiling, gate, 7)
+  followLanding(compiling, gate, 7)
+  assert.deepEqual(causes, [], 'told nothing while it compiles')
+  landing.settle()
+  await turns()
+  assert.deepEqual(causes, [7], 'told once as it lands')
+  followLanding({ pending: true, prepare: () => Promise.reject(new Error('refused')) }, gate, 8)
+  followLanding({ pending: false, prepare: () => Promise.resolve() }, gate, 9)
+  await turns()
+  assert.deepEqual(causes, [7], 'the image stays as it was drawn')
 })

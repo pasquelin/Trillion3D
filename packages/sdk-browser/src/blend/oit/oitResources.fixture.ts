@@ -4,14 +4,20 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { dropSubmitted, openEncoder } from '../../gpu/core/frameRetire.ts'
 import { BUDGET_EXCEEDED } from '../../gpu/core/ledgerBooks.ts'
 import { oitPoolWords } from './oitLayout.ts'
-import { disposeOit, oitBuffersOf } from './oitResources.ts'
+import { disposeOit, oitBuffersOf, type OitHost } from './oitResources.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 
 export const PIXELS = 10_000
 export const SAMPLES = 4
 const POOL = 'Trillion3D sorted translucency pool'
 
-/** A device whose pool buffers above `limit` bytes are refused, as `how` says; the warnings it is told of are counted. */
-export function session(limit: number, how: 'oom' | 'throw' | 'budget' = 'oom') {
+/** A device whose pool buffers above `limit` bytes are refused, as `how` says; the warnings it is told of are counted, and the causes its answers
+ *  draw the view again by, unless they go to `gate`. */
+export function session(
+  limit: number,
+  how: 'oom' | 'throw' | 'budget' = 'oom',
+  gate?: LandingGate,
+) {
   const refusing = { limit }
   const gpu = fakeDevice({
     refuse: (descriptor) =>
@@ -33,7 +39,11 @@ export function session(limit: number, how: 'oom' | 'throw' | 'budget' = 'oom') 
   }
   const warnings: string[] = []
   const diagnostics: string[] = []
-  const diagnose = (phase: string) => void diagnostics.push(phase)
+  const causes: number[] = []
+  const host = {
+    diag: { engineDiagnostic: (phase: string) => void diagnostics.push(phase) },
+    run: { gate: gate ?? { resourcesChanged: (cause: number) => void causes.push(cause) } },
+  } as OitHost
   const warn = console.warn
   console.warn = (text: string) => void warnings.push(text)
   const owner = {}
@@ -41,7 +51,7 @@ export function session(limit: number, how: 'oom' | 'throw' | 'budget' = 'oom') 
   /** One image: a new encoder, the buffers asked for it, the answers of the device awaited. */
   const image = async () => {
     const encoder = encode()
-    const buffers = oitBuffersOf(gpu.device, owner, encoder, PIXELS, SAMPLES, diagnose)
+    const buffers = oitBuffersOf(gpu.device, owner, encoder, PIXELS, SAMPLES, host)
     for (let wait = 0; wait < 6; wait++) await new Promise((resolve) => setImmediate(resolve))
     dropSubmitted(encoder)
     return buffers
@@ -50,7 +60,7 @@ export function session(limit: number, how: 'oom' | 'throw' | 'budget' = 'oom') 
     console.warn = warn
     disposeOit(gpu.device, owner)
   }
-  return { gpu, owner, warnings, diagnostics, diagnose, refusing, image, encode, finish }
+  return { gpu, owner, warnings, diagnostics, causes, host, refusing, image, encode, finish }
 }
 
 export const poolBytes = (nodes: number) => oitPoolWords(PIXELS, SAMPLES, SAMPLES, nodes) * 4

@@ -1,0 +1,112 @@
+// What the sorted translucency swaps in after the session's first image — its first buffers, its combination, the pass that folds the depth into
+// the packed table — holds no frame, the layers drawn blended meanwhile; its landing draws the view again, a still one too, once, and the view rests.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { HOLD_WITHIN, establishedRt, keptImage } from '../../frame/loop/hold.fixture.ts'
+import { holdWebgpuFrame } from '../../frame/loop/hold.ts'
+import { openWhy } from '../../diagnostic/why/window.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
+import { dropSubmitted } from '../../gpu/core/frameRetire.ts'
+import { noteFirstImage, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import {
+  oitBuffersOf,
+  oitCombineCompiled,
+  oitCombinePipelines,
+  startOitCombine,
+} from './oitResources.ts'
+import { prepareOit } from './oitPass.ts'
+import { PIXELS, SAMPLES, session, settle, started } from './oitResources.fixture.ts'
+
+installGpuGlobals()
+
+/** A frame gate that keeps the causes it is told. */
+function told() {
+  const causes: number[] = []
+  return { causes, gate: { resourcesChanged: (cause: number) => void causes.push(cause) } }
+}
+
+test('a still view is drawn again once its first sorted buffers, asked after its first image, land, and rests again', async () => {
+  const { rt, device, why } = establishedRt()
+  const s = session(Infinity, 'oom', rt.run.gate)
+  try {
+    const reader = openWhy(why)
+    noteFirstImage(s.gpu.device)
+    const encoder = s.encode()
+    assert.equal(
+      oitBuffersOf(s.gpu.device, s.owner, encoder, PIXELS, SAMPLES, s.host),
+      undefined,
+      'asked: the layers drawn blended',
+    )
+    assert.equal(holdWebgpuFrame(rt, device), true, 'still while they are in flight')
+    await settle()
+    dropSubmitted(encoder)
+    assert.equal(holdWebgpuFrame(rt, device), false, 'landed: the still view drawn again')
+    assert.ok(await s.image(), 'that image takes them: the layers sorted')
+    keptImage(rt)
+    let images = 0
+    for (; images < HOLD_WITHIN && !holdWebgpuFrame(rt, device); images++) keptImage(rt)
+    assert.ok(images < HOLD_WITHIN, 'and held again: never drawn for ever')
+    const named = reader.read()!.images.filter(({ causes }) => causes.includes('sortedBuffers'))
+    assert.equal(named.length, 1, 'one image drawn for the landing')
+  } finally {
+    s.finish()
+  }
+})
+
+test('a refusal of the first buffers draws the view again, asked anew with fewer samples; a pool refused beside the buffers held does not', async () => {
+  const refused = session(0)
+  try {
+    noteFirstImage(refused.gpu.device)
+    assert.equal(await refused.image(), undefined)
+    assert.deepEqual(refused.causes, [CAUSE.sortedBuffers], 'the next image asks fewer samples')
+  } finally {
+    refused.finish()
+  }
+  const grown = session(Infinity)
+  try {
+    const buffers = await started(grown)
+    assert.deepEqual(grown.causes, [CAUSE.sortedBuffers], 'granted: the next image takes them')
+    buffers.own.nodes = 400_000
+    grown.refusing.limit = 0
+    await grown.image()
+    await grown.image()
+    assert.deepEqual(grown.causes, [CAUSE.sortedBuffers], 'a growth refused moves no image')
+  } finally {
+    grown.finish()
+  }
+})
+
+test('a combination an image wanted after the first image draws the view again as it lands, told once however many frames wanted it', async () => {
+  const { device } = fakeDevice()
+  noteFirstImage(device)
+  const { causes, gate } = told()
+  for (let frame = 0; frame < 3; frame++) assert.equal(oitCombineCompiled(device, gate), false)
+  assert.deepEqual(causes, [], 'nothing told while it compiles')
+  await pipelinesSettled(device)
+  const each = oitCombinePipelines(device).map(() => CAUSE.blendPipelines)
+  assert.deepEqual(causes, each, 'each pipeline told once as it landed')
+  assert.equal(oitCombineCompiled(device, gate), true)
+  assert.deepEqual(causes, each, 'compiled: nothing more')
+})
+
+test('the depth fold an image that sorts wanted after the first image draws the view again as it lands', async () => {
+  const { device } = fakeDevice()
+  noteFirstImage(device)
+  startOitCombine(device)
+  await pipelinesSettled(device)
+  const { causes, gate } = told()
+  const rt = {
+    context: {},
+    run: { gate },
+    vis: { blendPipelines: { oit: {}, objectShadowRead: 'foldedDepth' } },
+    gpu: {},
+  } as never as WebgpuPagesRuntime
+  const sorted = prepareOit(rt, device, {} as GPUCommandEncoder, {} as never, false)
+  assert.equal(sorted, undefined, 'the fold compiling: the layers drawn blended')
+  assert.deepEqual(causes, [])
+  await pipelinesSettled(device)
+  assert.deepEqual(causes, [CAUSE.blendPipelines], 'its landing draws the view again')
+})

@@ -2727,6 +2727,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.renderScale': word('render scale', 'The render scale changed.'),
   'cause.worldCells': word('world cells', "The world's cells changed."),
   'cause.blendPipelines': word('blend pipelines', 'Blend pipelines were made.'),
+  'cause.sortedBuffers': word(
+    'sorted buffers',
+    "The device answered the sorted translucency's buffers: the image takes them, or asks again with fewer samples.",
+  ),
   'cause.shadowSetLost': word('shadow set lost', 'A set of shadow pages was lost.'),
   'cause.shadowNodes': word(
     'shadow nodes',

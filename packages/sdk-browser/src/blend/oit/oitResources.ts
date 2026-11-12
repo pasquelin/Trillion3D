@@ -17,7 +17,13 @@ import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { wordViews } from '../../gpu/core/wordViews.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
-import { askedWhileLoading, firstImageShown } from '../../lighting/deferred/compileLedger.ts'
+import {
+  askedWhileLoading,
+  firstImageShown,
+  followLanding,
+  type LandingGate,
+} from '../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { COLOUR_ONLY } from '../../materials/surface/materialBlending.ts'
 import { OIT_COMBINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { OIT_COMBINE_DUAL_WGSL, OIT_COMBINE_WGSL } from './oitWgsl.ts'
@@ -126,9 +132,10 @@ export const oitCombinePipelines = oncePerDevice((device: GPUDevice) => {
 /** Whether every combination pipeline is compiled: none while any of them compiles. One that is not
  *  is asked while the session drawing on `device` has not shown its first image — that image waits
  *  for it, sorted —, started after it, no frame held (`askedWhileLoading`): the layers are drawn
- *  blended until they land. Read by index, a compiled one only read: nothing allocated, and nothing
- *  asked of the ledger once all landed — twice a drawn frame where the project sorts. */
-export function oitCombineCompiled(device: GPUDevice) {
+ *  blended until they land, and their landing draws the view again (`gate`, `followLanding`), a
+ *  still one too. Read by index, a compiled one only read: nothing allocated, and nothing asked of
+ *  the ledger once all landed — twice a drawn frame where the project sorts. */
+export function oitCombineCompiled(device: GPUDevice, gate: LandingGate) {
   const pipelines = oitCombinePipelines(device)
   let compiled = true
   for (let k = 0; k < pipelines.length; k++) {
@@ -136,6 +143,7 @@ export function oitCombineCompiled(device: GPUDevice) {
     if (pipeline.ready) continue
     compiled = false
     askedWhileLoading(device, pipeline)
+    followLanding(pipeline, gate, CAUSE.blendPipelines)
   }
   return compiled
 }
@@ -316,6 +324,14 @@ export function oitPassGroups(
 
 type Diagnose = Parameters<typeof grantedPool>[0]['diagnose']
 
+/** What the asks of a view's buffers tell — its runtime: the diagnostics of a refused pool
+ *  (`grantedPool`), and the frame gate an answer that changes the next image draws the view again
+ *  by (`CAUSE.sortedBuffers`). */
+export interface OitHost {
+  readonly diag: { readonly engineDiagnostic: Diagnose }
+  readonly run: { readonly gate: LandingGate }
+}
+
 /** The warnings of a device, each said once. */
 const said = { samples: new WeakSet<GPUDevice>(), memory: new WeakSet<GPUDevice>() }
 function sayOnce(device: GPUDevice, kind: keyof typeof said, text: string) {
@@ -407,7 +423,7 @@ function madeBuffers(device: GPUDevice, shape: Ask, draw: OitPoolDraw): Grant {
  * a pitch of its own width, and moves nothing) keeping `samples` fragments each, made again when either changes. `encoder` is the image's: the first
  * pass prepared on an encoder starts the image. Every buffer comes from the engine's budget API: asked of the device apart from the frame, under its
  * out-of-memory scope and tentatively on the memory budget, and adopted at the start of an image once granted, never used before; until the first
- * buffers are granted the layers are blended in drawing order. The pool, sized by the demand the last images counted, is bounded to what a pixel's
+ * buffers are granted the layers are blended in drawing order, the device's answer drawing the view again (`ask`, through `host`). The pool, sized by the demand the last images counted, is bounded to what a pixel's
  * list can ask (`oitPoolCeiling`) and to the device's binding limit; it grows when the demand reaches it and shrinks to twice the demand once the demand
  * has stayed under a quarter of it for 60 frames. A refusal is absorbed: the pool is asked at half the bytes again down to the floor (`oitPoolDraws`,
  * the rule of the other pools), the pool in place is kept where no larger one is granted, the cap lowered to what was granted, and the samples are
@@ -423,7 +439,7 @@ export function oitBuffersOf(
   encoder: GPUCommandEncoder,
   pixels: number,
   asked: number,
-  diagnose: Diagnose,
+  host: OitHost,
 ): OitBuffers | undefined {
   const own = demands.of(device, owner)
   const first = own.encoder?.deref() !== encoder
@@ -465,14 +481,13 @@ export function oitBuffersOf(
     } else grant.destroy()
   }
   if (!current) {
-    askFirstBuffers(device, owner, own, pixels, asked, diagnose)
+    askFirstBuffers(device, owner, own, pixels, asked, host)
     return undefined
   }
   if (first) {
     const quiet = own.nodes * 4 < current.nodes && current.nodes > oitPoolMinimum(pixels)
     own.quiet = quiet ? own.quiet + 1 : 0
-    if (!moreSamples(device, owner, own, current, diagnose))
-      growth(device, owner, own, current, diagnose)
+    if (!moreSamples(device, owner, own, current, host)) growth(device, owner, own, current, host)
   }
   return current
 }
@@ -484,14 +499,14 @@ function askFirstBuffers(
   own: OwnedOit,
   pixels: number,
   asked: number,
-  diagnose: Diagnose,
+  host: OitHost,
 ) {
   const bind = storageBufferCap(device.limits)
   const samples = oitSamplesFitting(pixels, Math.min(asked, own.maxSamples), bind)
   if (samples === 0) return
   if (samples < asked) sayFewSamples(device, bind, asked, pixels, samples)
   if (asks.has(owner) || own.granted) return
-  ask(device, owner, own, wholeShape(own, pixels, asked, samples, bind, undefined), diagnose)
+  ask(device, owner, own, wholeShape(own, pixels, asked, samples, bind, undefined), host)
 }
 
 /**
@@ -504,12 +519,12 @@ export function askOitBuffers(
   owner: object,
   pixels: number,
   asked: number,
-  diagnose: Diagnose,
+  host: OitHost,
 ) {
   if (held.get(owner) || asks.has(owner)) return
   const own = demands.of(device, owner)
   if (own.granted || own.refusal) return
-  askFirstBuffers(device, owner, own, pixels, asked, diagnose)
+  askFirstBuffers(device, owner, own, pixels, asked, host)
 }
 
 const sayFewSamples = (
@@ -564,7 +579,7 @@ function moreSamples(
   owner: object,
   own: OwnedOit,
   current: OitBuffers,
-  diagnose: Diagnose,
+  host: OitHost,
 ) {
   if (own.refusal || current.samples >= current.asked) return false
   const bind = storageBufferCap(device.limits)
@@ -576,7 +591,7 @@ function moreSamples(
     owner,
     own,
     wholeShape(own, current.pixels, current.asked, samples, bind, current),
-    diagnose,
+    host,
   )
   return true
 }
@@ -606,7 +621,7 @@ function growth(
   owner: object,
   own: OwnedOit,
   current: OitBuffers,
-  diagnose: Diagnose,
+  host: OitHost,
 ) {
   if (asks.has(owner) || own.granted) return
   const { pixels, samples, low, fitting } = current
@@ -636,7 +651,7 @@ function growth(
         wanted: nodes,
         shrinking: nodes < current.nodes,
       },
-      diagnose,
+      host,
     )
 }
 
@@ -645,27 +660,19 @@ function growth(
  * out-of-memory scope, the budget's tentative admission, the `gpu-out-of-memory` diagnostic). The answer lands in `own.granted`; a refusal lowers what
  * the view may ask for (`own.cap`, `own.maxSamples`), starts the clock of its retry (`own.refusal`) and is said once per device; a failure of the ask itself is a
  * refusal too. One ask at a time for a view; the grant of a view given back meanwhile (`disposeOit`) is destroyed and counts for nothing. Where the view holds
- * no buffers the frames wait for the answer (`oitBuffersAwaited`), before the session's first image alone (`Flight.awaited`).
+ * no buffers the frames wait for the answer (`oitBuffersAwaited`), before the session's first image alone (`Flight.awaited`). An answer that changes the
+ * view's next image — buffers to adopt, or its first ones refused, asked again with fewer samples — draws the view again, a still one too (`CAUSE.sortedBuffers`):
+ * no frame asks the device meanwhile.
  */
-function ask(device: GPUDevice, owner: object, own: OwnedOit, shape: Ask, diagnose: Diagnose) {
+function ask(device: GPUDevice, owner: object, own: OwnedOit, shape: Ask, host: OitHost) {
   if (asks.has(owner)) return
   const flight: Flight = { dead: false, grant: undefined, awaited: !firstImageShown(device) }
   asks.set(owner, flight)
-  const refuse = (nodes: number | undefined) => {
-    own.refusal = { pixels: shape.pixels, frame: own.frame }
-    if (shape.current) {
-      if (shape.shrinking) own.quiet = 0
-      else own.cap = nodes ?? shape.current.nodes
-    } else if (nodes === undefined) own.maxSamples = squareBelow(shape.samples)
-    else own.cap = nodes
-    const holds = shape.current ?? shape.upgrading
-    sayOnce(
-      device,
-      'memory',
-      nodes === undefined
-        ? `the device refused ${shape.current ? 'a pool' : 'the buffers'} of ${shape.pixels} pixels and ${shape.samples} samples, down to the floor; ${holds ? `the ${shape.current ? 'pool stays at' : 'buffers stay at'} ${shape.current ? `${shape.current.nodes} nodes` : `${holds.samples} samples`}, the fragments past it are summed` : 'the pixels keep fewer samples, or none'}`
-        : `the device granted a pool of ${nodes} nodes of the ${shape.wanted} asked; the fragments past it are summed`,
-    )
+  // The view's first buffers: it holds none.
+  const first = !shape.current && !shape.upgrading
+  const refuse = (nodes: number | undefined) => refused(device, own, shape, nodes)
+  const answered = (adoptable: boolean) => {
+    if (adoptable || first) host.run.gate.resourcesChanged(CAUSE.sortedBuffers)
   }
   const floor = shape.shrinking ? shape.wanted : (shape.current?.nodes ?? shape.floor)
   const { draw, bytes } = oitPoolDrawer(shape.pixels, shape.samples, shape.low, shape.wanted, floor)
@@ -680,30 +687,53 @@ function ask(device: GPUDevice, owner: object, own: OwnedOit, shape: Ask, diagno
     budgetBytes: bytes,
     draw,
     make: (pool) => madeBuffers(device, shape, pool),
-    diagnose,
+    diagnose: host.diag.engineDiagnostic,
   }).then(
     (granted) => {
       const grant = granted?.made
       let adoptable = false
       try {
         if (over()) return
-        if (!grant) return refuse(undefined)
-        if (grant.pool) {
+        if (!grant) refuse(undefined)
+        else if (grant.pool) {
           own.granted = grant
           adoptable = true
         }
-        if (!shape.shrinking && grant.nodes < shape.wanted) refuse(grant.nodes)
+        if (grant && !shape.shrinking && grant.nodes < shape.wanted) refuse(grant.nodes)
+        answered(adoptable)
       } finally {
         if (grant && !adoptable) grant.destroy()
       }
     },
     () => {
-      if (!over()) refuse(undefined)
+      if (over()) return
+      refuse(undefined)
+      answered(false)
     },
   )
   // Buffers made whole where none is held: before the session's first image the frames wait for them, the unsorted image never shown
   // (`Flight.awaited`); after it the layers are drawn blended until they land.
-  if (!shape.current && !shape.upgrading) flight.grant = startGrant(work)
+  if (first) flight.grant = startGrant(work)
+}
+
+/** What a refusal of `shape` lowers for the view — the pool it may ask (`own.cap`), its samples (`own.maxSamples`) where not even the floor of
+ *  buffers made whole is granted (`nodes` none), the count of a shrink begun again (`own.quiet`) —, the clock of its retry (`own.refusal`), said
+ *  once per device. */
+function refused(device: GPUDevice, own: OwnedOit, shape: Ask, nodes: number | undefined) {
+  own.refusal = { pixels: shape.pixels, frame: own.frame }
+  if (shape.current) {
+    if (shape.shrinking) own.quiet = 0
+    else own.cap = nodes ?? shape.current.nodes
+  } else if (nodes === undefined) own.maxSamples = squareBelow(shape.samples)
+  else own.cap = nodes
+  const holds = shape.current ?? shape.upgrading
+  sayOnce(
+    device,
+    'memory',
+    nodes === undefined
+      ? `the device refused ${shape.current ? 'a pool' : 'the buffers'} of ${shape.pixels} pixels and ${shape.samples} samples, down to the floor; ${holds ? `the ${shape.current ? 'pool stays at' : 'buffers stay at'} ${shape.current ? `${shape.current.nodes} nodes` : `${holds.samples} samples`}, the fragments past it are summed` : 'the pixels keep fewer samples, or none'}`
+      : `the device granted a pool of ${nodes} nodes of the ${shape.wanted} asked; the fragments past it are summed`,
+  )
 }
 
 /** The sorted translucency's buffers `owner` waits for the device to grant while it holds none, for the frame loop to hold the frame on (`deviceAnswer`): asked before the
