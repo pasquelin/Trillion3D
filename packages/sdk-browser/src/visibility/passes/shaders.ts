@@ -19,6 +19,7 @@ import {
   variesVisibility,
 } from '../../diagnostic/experiments/gpuGeometry.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
+import { PLACEMENT_INFO_BYTES } from '../../geometry/dag/info/placementInfoLayout.ts'
 import type { DiagnosticGpuVariant } from '../../diagnostic/experiments/gpuVariant.ts'
 import {
   computeBufferEntry,
@@ -31,9 +32,11 @@ import { BLUE_NOISE_FORMAT } from '../../gpu/noise/blueNoiseTextures.ts'
 import { graphFrameEntry } from '../shader/graphFrameWgsl.ts'
 
 /** Zeros, bound where a pass has nothing to read: the direct path's instance and slot lists
- *  (`./bindings.ts`), a ray batch's missing geometry. A read past it is zero as well. */
+ *  (`./bindings.ts`), a ray batch's missing geometry and placements' records. A read past it is zero
+ *  as well. One placement's record long (`PLACEMENT_INFO_BYTES`), the widest element of an array it
+ *  stands in for — the others are words —: a binding shorter than one element is refused. */
 const zeroRowsBuffer = (device: GPUDevice) =>
-  device.createBuffer({ size: 16, usage: GPUBufferUsage.STORAGE })
+  device.createBuffer({ size: PLACEMENT_INFO_BYTES, usage: GPUBufferUsage.STORAGE })
 
 /** The visibility raster's group 0, entry by entry: what every pass drawing decoded clusters binds. */
 export function visLayoutEntries(vertexTextures = false): GPUBindGroupLayoutEntry[] {

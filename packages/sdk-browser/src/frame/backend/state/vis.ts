@@ -123,8 +123,8 @@ export interface WebgpuVisState {
   drawLayerSlots: number
   visBindGroupLayout: GPUBindGroupLayout | undefined
   visUniform: GPUBuffer | undefined
-  /** Zeros, bound where a pass has nothing to read (`../../../visibility/passes/shaders.ts`): a read
-   *  past it is zero as well. */
+  /** Zeros, bound where a pass has nothing to read (`../../../visibility/passes/shaders.ts`), one
+   *  placement's record long, the widest element it stands in for: a read past it is zero as well. */
   zeroRows: GPUBuffer | undefined
   // The textured forward pipelines share the visibility path's atlases and fall with it.
   blendBindGroupLayout: GPUBindGroupLayout | undefined
