@@ -251,8 +251,8 @@ fn a_channel_of_no_node_keeps_the_clip_length_and_is_no_channel() {
 }
 
 // A key time that is no number, in a channel that moves a node, refuses the job by the name of what
-// it read — the sampler's key times —, where it was told as a vertex position; no clip is tabled
-// whose length would read 0 and pull its events there.
+// it read — the sampler's key times (`NONFINITE_ATTRIBUTE`, `sampler.input`), not a vertex
+// position —; no clip is tabled whose length would read 0 and pull its events there.
 #[test]
 fn a_key_time_that_is_no_number_is_refused_by_its_name() {
     let (root, mut options) = fixture();
