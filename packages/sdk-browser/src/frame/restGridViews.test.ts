@@ -17,7 +17,6 @@ import {
 import { assertGrid, type GridRow } from './restGridRows.fixture.ts'
 import { changeRow, clockRow, noOpRow, openedRow } from './restGridCases.fixture.ts'
 import { MEMBERS, SUN, backCamera, gridScene, memberOf } from './restGridScenes.fixture.ts'
-import { resizeWebgpuView } from './backend/state/persistentView.ts'
 
 /** The world every layout opens on: the floor, the caster, a member behind the main view. */
 const opened = () =>
@@ -74,18 +73,12 @@ async function lifeRows(rows: GridRow[], grid: Grid) {
   await changeRow(rows, grid, 'a page view added', added, SIDE)
   const side = made.side
   if (!side) return
-  const view = side.view,
-    within = { x: 2, y: 2, width: 20, height: 10 }
-  await changeRow(
-    rows,
-    grid,
-    'the page view resized',
-    () => resizeWebgpuView(view, 0, 0, within),
-    SIDE,
-  )
-  await noOpRow(rows, grid, 'the page view resized to its size', () =>
-    resizeWebgpuView(view, 0, 0, within),
-  )
+  // As the world measures a view over a rectangle of its canvas (`measurePlaced`): the rectangle's
+  // size, then the rectangle, through the view's handle.
+  const within = { x: 2, y: 2, width: 20, height: 10 }
+  const resized = () => side.handle.resize(within.width, within.height, within)
+  await changeRow(rows, grid, 'the page view resized', resized, SIDE)
+  await noOpRow(rows, grid, 'the page view resized to its size', resized)
   const parked = side
   await noOpRow(rows, grid, 'the page view parked', () => (parked.drawn = false))
   await noOpRow(rows, grid, "the parked view's camera moved", nudged(parked, 0.2))
