@@ -8,10 +8,12 @@
 // cutout strip and an opaque one laid exactly on the floor, a cutout sheet laid exactly on the wall —, where a fragment of each
 // raster meets the other's at the same depth; three cutout sheets one before the other (stripes of three widths, so each lets the
 // ones behind it through), an opaque sheet through them, a sheet whose graph pushes its depth through the nearest one; the
-// own-depth proof's tie, the pushed sheet on a sheet of its plane; and a coarse cutout sheet near the camera that the hardware
-// raster draws. The depth buckets are spread over the scene's few metres (the default span starts at ten: every sheet would share
-// the first bucket). Each world is drawn until its cut is at rest, then its targets and the cut its held image shows are read back
-// (`heldTargets`).
+// own-depth proof's tie, the pushed sheet on a sheet of its plane; a coarse cutout sheet near the camera that the hardware raster
+// draws; and one continuous surface both rasters draw, along edges its halves share (`seamSheet.ts`: a relief the cut keeps, the
+// software raster's, beside a fan of long flat triangles, the hardware raster's), where each world counts what each raster won and
+// the cracks between them (`seamCounts`). The depth buckets are spread over the scene's few metres (the default span starts at
+// ten: every sheet would share the first bucket). Each world is drawn until its cut is at rest, then its targets and the cut its
+// held image shows are read back (`heldTargets`).
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
@@ -21,6 +23,7 @@ import { heldTargets, inWorld, raised, type CutReading } from './ownDepthPage.ts
 import { mosaic, place, pushed, strip, surface } from './ownDepthScene.ts'
 import type { TargetReading } from './readings.ts'
 import { restTerms, type RestTerms } from './restTerms.ts'
+import { SEAM_AT, seamBox, seamCounts, seamSheet, type SeamCounts } from './seamSheet.ts'
 
 /** A world's variant: drawn as the lots draw (`lot`), or without one of their steps: the cutout
  *  clusters unordered (`unordered`), an opaque row's depth read before its write (`readsOpaque`),
@@ -30,12 +33,14 @@ import { restTerms, type RestTerms } from './restTerms.ts'
 export type RasterVariant =
   'lot' | 'unordered' | 'readsOpaque' | 'atomicIds' | 'unseeded' | 'before'
 
-/** What a world read: its targets, the cut its held image shows and what it rests on (`restTerms`); how many modules of the
- *  software raster its device made, how many rewrites took and the ones whose step's text a module lacked; how many times a compute
- *  pass set the hardware depth's seed; its errors. */
+/** What a world read: its targets, the cut its held image shows and what it rests on (`restTerms`), what each raster won about
+ *  the seam of the surface both draw and its cracks (`seamCounts`); how many modules of the software raster its device made, how
+ *  many rewrites took and the ones whose step's text a module lacked; how many times a compute pass set the hardware depth's
+ *  seed; its errors. */
 export type RasterReading = TargetReading & {
   cut: CutReading
   rest: RestTerms
+  seam: SeamCounts
   modules: number
   rewritten: number
   missing: string[]
@@ -149,6 +154,7 @@ export function populateCutouts(world: ReturnType<typeof createWorld>, unordered
   place(world, geometry.plane(1.4, 1.4), surface('#e040e0'), ...TIE)
   place(world, geometry.plane(1.4, 1.4), pushed(), ...TIE)
   place(world, geometry.plane(1.2, 0.8), stripes(3), [0.6, 0.3, 1.2], [0.1, -0.3, 0])
+  place(world, seamSheet(), surface('#a0c060'), SEAM_AT)
   world.scene.add(light.hemisphere({ color: '#ffffff', groundColor: '#404040', intensity: 1 }))
   world.camera.set({ position: [0.3, 0.4, 3], target: [-0.1, 0, -1], fov: 50 })
 }
@@ -164,7 +170,9 @@ export async function shot(variant: RasterVariant): Promise<RasterReading> {
       populateCutouts(world, UNORDERED.includes(variant))
       const { ids, depth, visibility, size, cut } = await heldTargets(world)
       const rest = restTerms(world)
-      return { ids, depth, visibility, size, cut, rest, ...tally, errors: raised.slice(errors) }
+      const seam = seamCounts({ ids, depth, visibility, size }, seamBox(world, size))
+      const made = { ...tally, errors: raised.slice(errors) }
+      return { ids, depth, visibility, size, cut, rest, seam, ...made }
     })
   } finally {
     rewriting = []
