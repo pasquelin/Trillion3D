@@ -35,7 +35,7 @@ export type {
   LightmapBakeVolume,
   LightmapBakeWire,
 } from './lightmapBakeAbi.ts'
-export type { GraphMaterial, GraphTextureFile } from './graphBakeAbi.ts'
+export type { GraphMaterial, GraphTextureFile, GraphWrap } from './graphBakeAbi.ts'
 export type {
   MaterialSettings,
   MaterialsOption,
