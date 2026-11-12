@@ -58,16 +58,21 @@ export interface BloomLevelOptions {
 }
 /** What a page may pass to `effect.bloom`. */
 export interface BloomOptions {
-  /** How the glow is made: `'gaussian'` (the default) or `'convolution'`. */
+  /** How the glow is made: `'gaussian'` or `'convolution'`. Takes one of 'gaussian', 'convolution'.
+   *  @defaultValue 'gaussian' */
   method?: BloomMethod
-  /** Multiplier of the whole glow: 0 is off, 1 adds the glow at the tints' own strength. */
+  /** Multiplier of the whole glow, 0 or more; 0 is off, 1 adds the glow at the tints' own strength.
+   *  Takes a finite number of at least 0. @defaultValue 0.675 */
   intensity?: number
-  /** Multiplier of the Gaussian glow alone, at 1 by default; 0 turns that method off. */
+  /** Multiplier of the Gaussian glow alone, 0 or more; 0 turns that method off. Takes a finite
+   *  number of at least 0. @defaultValue 1 */
   gaussianIntensity?: number
-  /** The luminance, in the image's exposed radiance, past which a pixel glows; −1 lets every pixel
-   *  glow, in proportion to its radiance. */
+  /** The luminance, in the image's exposed radiance, past which a pixel glows, −1 or more; −1 lets
+   *  every pixel glow, in proportion to its radiance. Takes a finite number of at least -1.
+   *  @defaultValue -1 */
   threshold?: number
-  /** Multiplier of every level's `size`. */
+  /** Multiplier of every level's size, 0 or more. Takes a finite number of at least 0.
+   *  @defaultValue 4 */
   sizeScale?: number
   /** The six levels' settings; a level or a field left out keeps its default. */
   levels?: readonly BloomLevelOptions[]
@@ -130,14 +135,15 @@ export const BLOOM_PASS_RULES = /* @__PURE__ */ (() =>
     /** How the glow is made: `'gaussian'` or `'convolution'`. Takes one of 'gaussian',
      *  'convolution'. @defaultValue 'gaussian' */
     method: choiceSetting('method', 'gaussian', BLOOM_METHODS),
-    /** Multiplier of the whole glow, 0 or more; 0 is off. Takes a finite number of at least 0.
-     *  @defaultValue 0.675 */
+    /** Multiplier of the whole glow, 0 or more; 0 is off, 1 adds the glow at the tints' own
+     *  strength. Takes a finite number of at least 0. @defaultValue 0.675 */
     intensity: nonNegative('intensity', 0.675),
     /** Multiplier of the Gaussian glow alone, 0 or more; 0 turns that method off. Takes a finite
      *  number of at least 0. @defaultValue 1 */
     gaussianIntensity: nonNegative('gaussianIntensity', 1),
-    /** The luminance past which a pixel glows, −1 or more; −1 lets every pixel glow. Takes a finite
-     *  number of at least -1. @defaultValue -1 */
+    /** The luminance, in the image's exposed radiance, past which a pixel glows, −1 or more; −1
+     *  lets every pixel glow, in proportion to its radiance. Takes a finite number of at least -1.
+     *  @defaultValue -1 */
     threshold: {
       ...numberSetting('threshold', -1, atLeast(-1)),
       takes: 'a finite number of at least -1',

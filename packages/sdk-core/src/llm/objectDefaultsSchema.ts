@@ -1043,7 +1043,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       extinction: {
         type: 'number',
         description:
-          "A volume material's extinction: the fraction of light a metre of it takes away.",
+          "A volume material's extinction: the fraction of light a metre of it takes away, 0 or more, held to 65 000 where it is read; 0, the default, adds no medium.",
         minimum: 0,
         nullable: true,
       },
@@ -2795,7 +2795,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       enabled: { type: 'boolean', description: 'Whether it streams.' },
       priority: {
         type: 'integer',
-        description: 'Its priority, 0 (the highest) to 255 (the lowest).',
+        description:
+          'Its priority, 0 (the highest) to 255 (the lowest): a cell several sources wish ranks by the highest of theirs, before its level and its distance.',
         minimum: 0,
         maximum: 255,
       },
@@ -2807,7 +2808,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       targetBehavior: {
         type: 'string',
         enum: ['include', 'exclude'],
-        description: 'How `targetGrids` reads (`StreamingSourceOptions.targetBehavior`).',
+        description:
+          'How `targetGrids` reads: `include` streams the grids it names, every grid where it names none; `exclude`, every grid but those.',
       },
     },
     Sound: {
@@ -4046,7 +4048,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       intensity: {
         type: 'number',
-        description: 'Multiplier of the whole glow, 0 or more; 0 is off.',
+        description:
+          "Multiplier of the whole glow, 0 or more; 0 is off, 1 adds the glow at the tints' own strength.",
         minimum: 0,
       },
       gaussianIntensity: {
@@ -4057,7 +4060,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       threshold: {
         type: 'number',
         description:
-          'The luminance past which a pixel glows, −1 or more; −1 lets every pixel glow.',
+          "The luminance, in the image's exposed radiance, past which a pixel glows, −1 or more; −1 lets every pixel glow, in proportion to its radiance.",
         minimum: -1,
       },
       sizeScale: {

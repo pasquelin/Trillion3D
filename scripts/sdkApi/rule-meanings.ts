@@ -6,8 +6,8 @@
 // its module does not export is exposed for this reading alone —; else, where the kit publishes
 // the rule as a field of one of its objects (`objectMakers.ts`), that field's declaration's comment
 // — the one in the rule's own file where several fields publish it —; else the comment of its
-// field in the options interface written beside its table, which mirrors the meaning where the rule
-// has one. `rule-comments.ts` makes the comment.
+// field in the options interface written beside its table, which mirrors the rule's sentence where
+// it comes from a meaning or a published field. `rule-comments.ts` makes the comment.
 //
 //   node scripts/sdkApi/rule-meanings.ts           writes the comments
 //   node scripts/sdkApi/rule-meanings.ts --check   fails where one differs, or one is by hand, or a
@@ -160,6 +160,8 @@ for (const [key, fields] of published) {
 }
 // A rule still undescribed takes the sentence of the options interface written beside its table.
 const fromFields = text.size - meanings
+/** The entries whose sentence is a published field's declaration. */
+const fielded = new Set([...text.keys()].filter((key) => !meant.has(key)))
 for (const [key, { description }] of besideTables) {
   const { file, table, field } = entries.get(key)!
   const reading =
@@ -211,10 +213,11 @@ function place(
 }
 for (const [key, { file, source, node, field }] of entries)
   place(file, source, node, text.get(key), field)
-// The options interface beside a table mirrors each rule's meaning on its field: one sentence, one
-// source, the interface's comment never written by hand where the rule has a meaning.
+// The options interface beside a table mirrors each rule's sentence on its field where the
+// sentence is a meaning or a published field's declaration: one sentence, one source, the
+// interface's comment never a second copy by hand.
 for (const [key, { node, source, at }] of besideTables)
-  if (meant.has(key))
+  if (meant.has(key) || fielded.has(key))
     place(at.split(':')[0]!, source, node, text.get(key), node.name.getText(source))
 for (const [property, key] of renames) {
   const source = property.getSourceFile()

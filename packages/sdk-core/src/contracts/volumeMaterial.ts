@@ -38,8 +38,9 @@ export const VOLUME_FADE_START = 0.6
  *  (`resolveVolumeMaterial`) hold it to. */
 export const VOLUME_MATERIAL_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** A volume material's extinction: the fraction of light a metre of it takes away. Takes a
-     *  finite number of at least 0. @defaultValue 0 */
+    /** A volume material's extinction: the fraction of light a metre of it takes away, 0 or more,
+     *  held to 65 000 where it is read; 0, the default, adds no medium. Takes a finite number of at
+     *  least 0. @defaultValue 0 */
     extinction: nonNegativeSetting('extinction', 0),
   }))()
 
@@ -48,8 +49,9 @@ export interface VolumeMaterialOptions {
   /** The share of the light each channel scatters, linear, in [0, 1] (held to it); white by
    *  default. */
   albedo?: LinearRgb
-  /** The fraction of light a metre of the object takes away, 0 or more (held to 65 000); 0 by
-   *  default, so an object that names none adds no medium. */
+  /** A volume material's extinction: the fraction of light a metre of it takes away, 0 or more,
+   *  held to 65 000 where it is read; 0, the default, adds no medium. Takes a finite number of at
+   *  least 0. @defaultValue 0 */
   extinction?: number
   /** The light the object gives off per metre, linear, 0 or more (held to 65 000); black by
    *  default. */

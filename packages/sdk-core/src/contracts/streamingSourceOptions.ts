@@ -35,14 +35,16 @@ export const STREAMING_SOURCE_RULES = /* @__PURE__ */ (() =>
     name: text('name', ''),
     /** Whether it streams. @defaultValue true */
     enabled: flag('enabled', true),
-    /** Its priority, 0 (the highest) to 255 (the lowest). Takes a whole number from 0 to 255.
+    /** Its priority, 0 (the highest) to 255 (the lowest): a cell several sources wish ranks by the
+     *  highest of theirs, before its level and its distance. Takes a whole number from 0 to 255.
      *  @defaultValue 128 */
     priority: integer('priority', 128, [0, 255]),
     /** What it asks of the cells it reaches. Takes one of 'activated', 'loaded'. @defaultValue
      *  'activated' */
     targetState: choice('targetState', 'activated', ['activated', 'loaded']),
-    /** How `targetGrids` reads (`StreamingSourceOptions.targetBehavior`). Takes one of 'include',
-     *  'exclude'. @defaultValue 'include' */
+    /** How `targetGrids` reads: `include` streams the grids it names, every grid where it names
+     *  none; `exclude`, every grid but those. Takes one of 'include', 'exclude'. @defaultValue
+     *  'include' */
     targetBehavior: choice('targetBehavior', 'include', ['include', 'exclude']),
   }))()
 
@@ -112,15 +114,17 @@ export interface StreamingSourceOptions {
   /** Whether it streams. @defaultValue true */
   enabled?: boolean
   /** Its priority, 0 (the highest) to 255 (the lowest): a cell several sources wish ranks by the
-   *  highest of theirs, before its level and its distance. @defaultValue 128 */
+   *  highest of theirs, before its level and its distance. Takes a whole number from 0 to 255.
+   *  @defaultValue 128 */
   priority?: number
-  /** What it asks of the cells it reaches (`StreamingSourceTarget`). @defaultValue "activated" */
+  /** What it asks of the cells it reaches. Takes one of 'activated', 'loaded'. @defaultValue
+   *  'activated' */
   targetState?: StreamingSourceTarget
   /** The grids it streams, by their names (`StreamingGrid.name`, `WorldPartition.grids`), told
    *  apart without regard to case, as `targetBehavior` reads them. @defaultValue [] */
   targetGrids?: readonly string[]
-  /** `include`: it streams the grids `targetGrids` names, every grid where it names none;
-   *  `exclude`: every grid but those. @defaultValue "include" */
+  /** How `targetGrids` reads: `include` streams the grids it names, every grid where it names none;
+   *  `exclude`, every grid but those. Takes one of 'include', 'exclude'. @defaultValue 'include' */
   targetBehavior?: 'include' | 'exclude'
   /** Its shapes; none, one sphere of each grid's loading range. @defaultValue [] */
   shapes?: readonly StreamingSourceShape[]
