@@ -1,5 +1,6 @@
 // What the sorted translucency swaps in after the session's first image — its first buffers, its combination, the pass that folds the depth into
 // the packed table — holds no frame, the layers drawn blended meanwhile; its landing draws the view again, a still one too, once, and the view rests.
+// A barrier waits for it (`oitLanding`, `flushWebgpuPages`), so the image it ends on holds the layers sorted.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -12,12 +13,14 @@ import { dropSubmitted } from '../../gpu/core/frameRetire.ts'
 import { noteFirstImage, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
+  disposeOit,
   oitBuffersOf,
   oitCombineCompiled,
   oitCombinePipelines,
   startOitCombine,
 } from './oitResources.ts'
-import { prepareOit } from './oitPass.ts'
+import { askOit, oitLanding, prepareOit } from './oitPass.ts'
+import { depthFoldReady } from '../objectShadow/objectShadowDepthFold.ts'
 import { PIXELS, SAMPLES, session, settle, started } from './oitResources.fixture.ts'
 
 installGpuGlobals()
@@ -26,6 +29,22 @@ installGpuGlobals()
 function told() {
   const causes: number[] = []
   return { causes, gate: { resourcesChanged: (cause: number) => void causes.push(cause) } }
+}
+
+/** A session past its first image whose project sorts, its translucent `layers`, on a device that reads the depth from `objectShadowRead`. */
+function sorting(layers: object[], objectShadowRead?: string) {
+  const { device } = fakeDevice()
+  noteFirstImage(device)
+  const { causes, gate } = told()
+  const rt = {
+    context: {},
+    diag: { engineDiagnostic() {} },
+    run: { gate },
+    vis: { blendPipelines: { oit: {}, objectShadowRead } },
+    blendState: { blendGpu: layers },
+    gpu: { device, translucency: { extent: [10, 10] } },
+  } as never as WebgpuPagesRuntime
+  return { device, causes, rt }
 }
 
 test('a still view is drawn again once its first sorted buffers, asked after its first image, land, and rests again', async () => {
@@ -109,4 +128,38 @@ test('the depth fold an image that sorts wanted after the first image draws the 
   assert.deepEqual(causes, [])
   await pipelinesSettled(device)
   assert.deepEqual(causes, [CAUSE.blendPipelines], 'its landing draws the view again')
+})
+
+test('a barrier waits for what the sorting swapped in — its combination compiling, then its first buffers in flight —, for nothing once they landed, nor where nothing sorts', async () => {
+  const layers: object[] = []
+  const { device, causes, rt } = sorting(layers)
+  try {
+    oitCombineCompiled(device, rt.run.gate)
+    assert.equal(oitLanding(rt), undefined, 'no layer to sort: nothing waited for')
+    layers.push({})
+    askOit(rt, device)
+    const compiling = oitLanding(rt)
+    assert.ok(compiling, 'the combination compiling: waited for')
+    await compiling
+    assert.equal(oitLanding(rt), undefined, 'landed, no buffers asked yet')
+    askOit(rt, device)
+    const granting = oitLanding(rt)
+    assert.ok(granting, 'the first buffers in flight: waited for')
+    await granting
+    assert.equal(oitLanding(rt), undefined, 'granted: the image the barrier draws next takes them')
+    assert.deepEqual(causes.at(-1), CAUSE.sortedBuffers)
+  } finally {
+    disposeOit(device, rt.gpu)
+  }
+})
+
+test('a barrier waits for the depth fold an image that sorts with the depth in the table swapped in', async () => {
+  const { device, rt } = sorting([{}], 'foldedDepth')
+  startOitCombine(device)
+  await pipelinesSettled(device)
+  assert.equal(depthFoldReady(device), false)
+  const folding = oitLanding(rt)
+  assert.ok(folding, 'the fold compiling: waited for')
+  await folding
+  assert.equal(oitLanding(rt), undefined, 'landed')
 })
