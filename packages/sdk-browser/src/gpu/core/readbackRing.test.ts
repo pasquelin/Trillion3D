@@ -3,23 +3,42 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import type { FakeBuffer } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { createReadbackRing, ReadbackRefused, watchRingGrowth } from './readbackRing.ts'
 
 const settled = () => new Promise((resolve) => setImmediate(resolve))
 
 test('a buffer maps after its submit, is read in place and returns to the ring', async () => {
   const { device, buffers } = fakeDevice()
-  const seen: ArrayBuffer[] = []
-  const ring = createReadbackRing(device, { label: 'r', bytes: 16, count: 2 }, (m) => seen.push(m))
+  // Each read: the range handed, and its first bytes as the read saw them.
+  const seen: [range: ArrayBuffer, bytes: number[]][] = []
+  const ring = createReadbackRing(
+    device,
+    { label: 'r', bytes: 16, count: 2 },
+    (m) => void seen.push([m, [...new Uint8Array(m, 0, 4)]]),
+  )
   const a = ring.take()!
+  ;(a as unknown as FakeBuffer).data.set([1, 2, 3, 4])
   ring.submitted()
   const b = ring.take()!
+  ;(b as unknown as FakeBuffer).data.set([5, 6, 7, 8])
   ring.submitted()
   assert.notEqual(a, b)
   assert.equal(ring.take(), undefined, 'both in flight: nothing this frame')
   await settled()
-  assert.equal(seen.length, 2)
-  assert.equal(seen[0]!.byteLength, 0, 'read in place: the mapped range itself, detached at unmap')
+  assert.deepEqual(
+    seen.map(([, bytes]) => bytes),
+    [
+      [1, 2, 3, 4],
+      [5, 6, 7, 8],
+    ],
+    "each read sees its own buffer's bytes, in the order submitted",
+  )
+  assert.deepEqual(
+    seen.map(([range]) => range.byteLength),
+    [0, 0],
+    'read in place: the mapped range itself, detached at unmap, never a copy the ring kept',
+  )
   assert.ok(ring.take(), 'a mapped buffer is free again')
   assert.equal(buffers.length, 2, 'two buffers made in all')
 })
@@ -33,7 +52,7 @@ test('a copy whose frame was never submitted is taken over, not leaked', () => {
   ring.destroy()
 })
 
-test('a read that throws still returns its buffer to the ring', () => {
+test('a read that throws still returns its buffer to the ring', async () => {
   const { device, buffers } = fakeDevice()
   let reads = 0
   const ring = createReadbackRing(device, { label: 'r', bytes: 4, count: 1 }, () => {
@@ -41,10 +60,14 @@ test('a read that throws still returns its buffer to the ring', () => {
     throw new Error('read failed')
   })
   const thrown: unknown[] = []
+  let map: (() => Promise<void>) | undefined
   for (let k = 0; k < 3; k++) {
     const buffer = ring.take()
     assert.ok(buffer, `frame ${k}: the single buffer is free again`)
-    // Settle the mapping synchronously and keep the callback's exception for the assertion.
+    // Mapped as the device maps it, then its mapping settled synchronously, the callback's
+    // exception kept for the assertion.
+    map ??= buffer.mapAsync.bind(buffer, GPUMapMode.READ)
+    await map()
     ;(buffer as unknown as { mapAsync(): unknown }).mapAsync = () => ({
       then(ok: () => void) {
         try {
