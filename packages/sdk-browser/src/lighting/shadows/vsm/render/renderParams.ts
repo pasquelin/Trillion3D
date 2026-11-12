@@ -137,7 +137,8 @@ function vsmRenderParams(
   const { f, u } = image
   const { at } = VSM_RENDER_PARAMS
   for (let a = 0; a < 3; a++) writeSplitDouble(eye, a, 4 + a, camera.eye[a])
-  frame.passes.forEach((pass, p) => {
+  for (let p = 0; p < frame.passes.length; p++) {
+    const pass = frame.passes[p]!
     const o = p * slotWords
     for (let a = 0; a < 3; a++) {
       f[o + at.eyeHigh + a] = eye[a]
@@ -160,7 +161,7 @@ function vsmRenderParams(
     u[o + at.tessellated] = tessellation?.kinds ?? 0
     // No software half without its page rows: every cluster the hardware raster's.
     f[o + at.hardwareEdge] = pageCompute ? (hardwareEdge ?? 0) : 0
-  })
+  }
 }
 
 // The frame's scratch of the raster's parameters, rewritten each frame (what reaches a buffer is
@@ -208,10 +209,11 @@ export function vsmWriteLights(
   const words = lights.length * 4
   if (lightImage.length < words)
     lightImage = new Uint32Array(new ArrayBuffer(grownLength(lightImage.length, words) * 4))
-  lights.forEach(({ firstId, count, channels }, k) => {
+  for (let k = 0; k < lights.length; k++) {
+    const { firstId, count, channels } = lights[k]!
     lightImage[4 * k] = firstId
     lightImage[4 * k + 1] = count
     lightImage[4 * k + 2] = channels ?? DEFAULT_LIGHTING_CHANNELS_MASK
-  })
+  }
   writeChanged(device, buffer, lightImage, 0, words)
 }
