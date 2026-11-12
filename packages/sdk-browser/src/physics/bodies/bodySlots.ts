@@ -86,6 +86,12 @@ export function createBodySlots(size: number) {
       const owner = of(id)
       return owner && 'mesh' in owner ? owner.mesh : null
     },
+    /** The `physics` the mesh's body an engine id names was made with, or `null`: the one its
+     *  events are told to, whatever the mesh holds since — `null`, or another not made yet. */
+    physicsOf(id: number) {
+      const owner = of(id)
+      return owner && 'mesh' in owner ? owner.physics : null
+    },
     /** The model whose cooked tile or body an engine id names — a ragdoll's root for one of its
      *  parts —, or `null`. */
     modelOf(id: number) {

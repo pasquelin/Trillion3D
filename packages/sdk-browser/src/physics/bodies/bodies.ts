@@ -81,12 +81,13 @@ function addCommand(
 /** The character's capsule, by its engine id, and the eye it carries (`SessionParts.touched`). */
 type Capsule = { readonly id: number; readonly eye: Object3D | null }
 
-/** The contact pairs open, by listening body (`emitContacts`), and what their handlers are told an
- *  engine id is: the character's capsule the eye it carries, any other its slot's node. */
+/** The contact pairs open, by the `physics` each listening body was made with (`emitContacts`),
+ *  whose handlers hear its events (`physicsOf`), and what they are told an engine id is: the
+ *  character's capsule the eye it carries, any other its slot's node. */
 function bodyContacts(slots: BodySlots, capsule: Capsule) {
   const touching: Touching = new Map()
   const objectOf = (id: number) => (id === capsule.id ? capsule.eye : slots.objectOf(id))
-  return { touching, objectOf }
+  return { touching, objectOf, physicsOf: slots.physicsOf }
 }
 
 /** What the claims read: the slots, what they count, the soft bodies' vertex maps, the contacts. */
@@ -97,8 +98,9 @@ type ClaimParts = {
 } & ReturnType<typeof bodyContacts>
 
 /** How a slot is held, claimed against the budget, released and removed: a mesh's body released
- *  tells its handlers `leave` of each pair it has open first (`leaveOf`) — the module's own leaves
- *  name its engine id, which names no mesh once released. */
+ *  tells the handlers of the `physics` it was made with — whatever the mesh holds since — `leave`
+ *  of each pair it has open first (`leaveOf`): the module's own leaves name its engine id, which
+ *  names no mesh once released. */
 function createBodyClaims(
   writer: CommandWriter,
   parts: ClaimParts,
@@ -142,8 +144,8 @@ function createBodyClaims(
   }
   /** A slot's body removed — `made`, it reached the module —, and the slot freed for the next. */
   const release = (index: number, made = true) => {
-    const mesh = slots.meshes[index]
-    if (mesh) leaveOf(mesh, parts)
+    const p = slots.physicsAt(index)
+    if (p) leaveOf(p, parts)
     if (made) writer.remove(index)
     slots.release(index)
     count.bodies--
