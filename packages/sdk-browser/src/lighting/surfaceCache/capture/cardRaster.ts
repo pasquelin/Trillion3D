@@ -710,6 +710,25 @@ function disposeHeld(held: RasterHeld) {
   held.buffers = held.descent = undefined
 }
 
+/** Whether every stage of the raster on `device` is compiled, as a function: its pipes asked at its first call, a failure
+ *  handed to `failed`; read no more, nor any list of them made, once all are compiled, a pipeline made staying made
+ *  (`PreparedPipeline.ready`). */
+function cardPipesCompiled(device: GPUDevice, failed: (error: unknown) => void) {
+  let asked = false
+  let pipes: ReturnType<typeof askCardPipes> = []
+  let compiledAll = false
+  return () => {
+    if (compiledAll) return true
+    if (!asked) {
+      asked = true
+      pipes = askCardPipes(device, failed)
+    }
+    // Every stage is asked, each missing one now: the capture draws only once all are compiled.
+    compiledAll = chainReady(...pipes.map((pipe) => pipe.prepared)) && cardDecode(device).ready
+    return compiledAll
+  }
+}
+
 /**
  * The raster of the cards' views of the session `rt` on `device`. `ranksOf` is the ranks, in the cut's
  * tables, of the roots a placement of the cache stands for, one for each primitive of its mesh, none where the cut holds none.
@@ -720,27 +739,13 @@ export function createCardRaster(
   ranksOf: (placement: number) => readonly number[],
 ): CardRaster {
   let failure: unknown
-  let asked = false
-  let pipes: ReturnType<typeof askCardPipes> = []
   const held: RasterHeld = {}
   const rasterGroup = createRasterGroup(device)
   const sources: CardViewSource[] = []
   const order: number[] = []
   const drawn: number[] = []
   const session = {} as Session
-  /** Once every stage is compiled: a pipeline made stays made (`PreparedPipeline.ready`). */
-  let compiledAll = false
-  /** The pipes, asked once; read no more, nor any list of them made, once all are compiled. */
-  const compiled = () => {
-    if (compiledAll) return true
-    if (!asked) {
-      asked = true
-      pipes = askCardPipes(device, (error) => void (failure ??= error))
-    }
-    // Every stage is asked, each missing one now: the capture draws only once all are compiled.
-    compiledAll = chainReady(...pipes.map((pipe) => pipe.prepared)) && cardDecode(device).ready
-    return compiledAll
-  }
+  const compiled = cardPipesCompiled(device, (error) => void (failure ??= error))
   compiled()
 
   return joined({
