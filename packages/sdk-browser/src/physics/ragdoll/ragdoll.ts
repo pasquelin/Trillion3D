@@ -393,7 +393,8 @@ export class RagdollHandle implements Ragdoll {
   /** Its status is `status`: the events of the bits that rose are told, in the order a fall goes;
    *  settled once, asleep or at rest; a grip begun or the last one let go (`_regrip`). `reported`
    *  by the simulation, each hand's grip that fell is marked opened on its reach
-   *  (`ReachControl.opened`): the module let go of it. A status cleared on the page — given back to
+   *  (`ReachControl.opened`): the module let go of it — but while its new bodies reach for the grip
+   *  a remake held (`_regrip`), which they have not taken yet. A status cleared on the page — given back to
    *  the animation, let go of for good — opens no grip: its grabs are asked anew as they stand.
    *  `'animated'` on the page, a record its bodies wrote before the module took the mode changes
    *  nothing: what they told before is kept, read as none and told no more, until the frame that
@@ -406,7 +407,8 @@ export class RagdollHandle implements Ragdoll {
     this._status = status
     for (let i = 0; i < TOLD.length; i++) if (rose & TOLD[i][0]) this._emit(TOLD[i][1])
     if (status & RESTING && !(was & RESTING)) this._emit('settled')
-    if (reported) this._reach.opened(was & ~status, rose)
+    // New bodies still reaching for the grip a remake held (`_regrip`) let go of nothing.
+    if (reported && !this._regrip) this._reach.opened(was & ~status, rose)
     const grips = (status & RAGDOLL_STATUS.gripping) !== 0
     // Its new bodies grip, or reach for nothing: the grip a remake held is told as it stands.
     if (grips || !(status & RAGDOLL_STATUS.reaching)) this._regrip = false

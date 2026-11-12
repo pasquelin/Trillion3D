@@ -2,7 +2,7 @@
 // grip is told by its own bit (`RAGDOLL_STATUS.leftGripping`, `rightGripping`); a hand whose grip
 // the simulation opened — pulled past its strength — is asked again by the next grab of the same
 // point, the other hand, still holding, is not — made again too, the opened one waits to be asked,
-// unless it gripped again by itself;
+// unless it gripped again by itself; new bodies still reaching for a grip let go of none;
 // a status the page cleared (taken out of the world, given back to the animation) opens none —; a
 // grip a remake held is told on while the new bodies reach for it, and let go once they reach for
 // none. Realism: a hand a jolt tore off a bar closes on it again while it is still asked to hold
@@ -109,6 +109,18 @@ test('made again, a hand whose grip opened and closed again by itself — its en
   tick(gripping | leftGripping | rightGripping)
   ragdoll.setAsset(asset)
   assert.deepEqual(grabs(), [left | right | on], 'both hands grip again, in one write')
+})
+
+test('made again twice while its new bodies still reach for the grip the first held: both hands reach for it again, none taken for opened (no module)', () => {
+  const { ragdoll, asset, tick, remake, grabs } = gripper()
+  ragdoll.grab(BAR, GRIP)
+  grabs()
+  tick(gripping | leftGripping | rightGripping)
+  remake()
+  // Its new bodies reach for the bar: no grip taken yet, none let go.
+  tick(reaching)
+  ragdoll.setAsset(asset)
+  assert.deepEqual(grabs(), [left | right | on], 'both hands on the bar again, in one write')
 })
 
 test('taken out of the world while it grips and put back, both hands reach for their grip again: a status cleared on the page opens no grip (no module)', () => {
