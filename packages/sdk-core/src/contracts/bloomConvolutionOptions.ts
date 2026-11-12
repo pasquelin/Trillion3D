@@ -46,17 +46,39 @@ export interface BloomKernelImage {
   readonly pixels: Float32Array
 }
 
-/** What a page may pass to `effect.bloom({ convolution })` besides the kernel, by field. */
-const BLOOM_CONVOLUTION_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegative('intensity', 1),
-    nonNegative('scatterDispersion', 1),
-    nonNegative('size', 1),
-    number('preFilterMin', 7, ANY_NUMBER),
-    number('preFilterMax', 15000, ANY_NUMBER),
-    number('preFilterMult', 15, ANY_NUMBER),
-    nonNegative('bufferScale', 0.133),
-  ] as const))()
+/** What a page may pass to `effect.bloom({ convolution })` besides the kernel, by field: what the
+ *  LLM kit publishes (`../llm/bloomSchema.ts`). */
+export const BLOOM_CONVOLUTION_RULES = /* @__PURE__ */ (() =>
+  rulesOf({
+    /** Factor, 0 or more, on the share of the image's energy the convolution moves into the glow,
+     *  with scatterDispersion and the bloom's intensity: the image is dimmed by as much, so the
+     *  glow moves light and adds none; 0 turns the convolution off. Takes a finite number of at
+     *  least 0. @defaultValue 1 */
+    intensity: nonNegative('intensity', 1),
+    /** Factor, 0 or more, on the kernel's scatter, the energy it holds outside its centre, which
+     *  sets with intensity and the bloom's intensity the share of the image's energy spread into
+     *  the glow; 0 spreads nothing. Takes a finite number of at least 0. @defaultValue 1 */
+    scatterDispersion: nonNegative('scatterDispersion', 1),
+    /** The kernel's width as a share of the image's width, used from 0 to 1, a value above 1
+     *  clamped to 1: a larger kernel spreads the glow farther and costs a larger transform. Takes a
+     *  finite number of at least 0. @defaultValue 1 */
+    size: nonNegative('size', 1),
+    /** The luminance of the exposed image above which a pixel is boosted before the transform, so
+     *  that a lamp or a sun throws a halo and a lit wall does not; a preFilterMax under it turns
+     *  the boost off. @defaultValue 7 */
+    preFilterMin: number('preFilterMin', 7, ANY_NUMBER),
+    /** The most luminance the boost raises a pixel to; under preFilterMin, it turns the boost off.
+     *  @defaultValue 15000 */
+    preFilterMax: number('preFilterMax', 15000, ANY_NUMBER),
+    /** Factor on a boosted pixel's luminance above preFilterMin: it becomes preFilterMult ×
+     *  (luminance − preFilterMin) + preFilterMin, no more than preFilterMax. @defaultValue 15 */
+    preFilterMult: number('preFilterMult', 15, ANY_NUMBER),
+    /** The padding added around the image before the transform, a share of the image's width, 0 or
+     *  more (0.133 by default, 6.7 % each side): enough lets a halo cross the image's edge without
+     *  wrapping to the other side, and more costs a larger transform. Takes a finite number of at
+     *  least 0. @defaultValue 0.133 */
+    bufferScale: nonNegative('bufferScale', 0.133),
+  }))()
 
 /** What a page may pass to `effect.bloom({ convolution })`. Each field left out is its default,
  *  the reference's own (`BLOOM_CONVOLUTION_RULES`):
@@ -79,6 +101,8 @@ export interface BloomConvolutionOptions extends SettingOptions<typeof BLOOM_CON
 
 /** The convolution as the engine reads it: every field set. */
 export interface ResolvedBloomConvolution extends SettingValues<typeof BLOOM_CONVOLUTION_RULES> {
+  /** The kernel the glow is made with, a picture of `4 × width × height` values; `undefined`
+   *  where none is set. */
   readonly kernel: BloomKernelImage | undefined
 }
 

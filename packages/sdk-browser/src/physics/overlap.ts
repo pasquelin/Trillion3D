@@ -50,14 +50,19 @@ export interface OverlapOptions {
  *  material of the cooked triangle met (`-1` for a body's own shape) and, for a ragdoll's body, the
  *  part met: a ragdoll gives one hit a part the shape meets, each naming its root. */
 export interface OverlapHit {
+  /** The object of the body met. */
   object: Object3D
+  /** Whether the body blocks the query; false, it overlaps it. */
   blocking: boolean
+  /** The glTF material index of the cooked triangle met, `-1` for a body's own shape. */
   material: number
+  /** The ragdoll part met, for a ragdoll's body; absent otherwise. */
   part?: RagdollPartControl
 }
 
 /** What a shape met: the bodies in the order of their engine ids, and whether one blocks. */
 export interface OverlapResult {
+  /** The bodies met, in the order of their engine ids. */
   hits: OverlapHit[]
   /** Whether any body met blocks the query. */
   blocking: boolean

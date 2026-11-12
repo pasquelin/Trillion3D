@@ -49,30 +49,71 @@ const TRACING_MODES = ['layerEntry', 'eye'] as const
  * - `alphaHole` (false): the clouds hold their light out, drawing black and laying their coverage on the image's alpha, where the alpha holdout is in effect (`../../contracts/filmOptions.ts`); `inMainView` (true), `inSkyCapture` (true).
  */
 export const CLOUD_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    number('baseAltitudeKm', 5, ANY),
-    number('thicknessKm', 10, atLeast(0.1)),
-    number('farthestEntryKm', 350, atLeast(1)),
-    nonNegative('nearestStartKm', 0),
-    choice('marchLengthFrom', 'layerEntry', TRACING_MODES),
-    number('marchLengthKm', 50, atLeast(0.1)),
-    number('planetRadiusKm', 6360, [0.1, 10000]),
-    colour('groundAlbedo', [0.4019778, 0.4019778, 0.4019778]),
-    flag('sunTintPerSample', false),
-    number('viewSamplesScale', 1, atLeast(0.05)),
-    number('reflectionSamplesScale', 1, atLeast(0.05)),
-    number('shadowSamplesScale', 1, atLeast(0.05)),
-    number('reflectionShadowSamplesScale', 1, atLeast(0.05)),
-    number('shadowRayLengthKm', 15, atLeast(0.01)),
-    number('opaqueBelow', 0.005, [0, 1]),
-    nonNegative('hazeRayleighStartKm', 0),
-    nonNegative('hazeRayleighFadeKm', 0),
-    nonNegative('hazeMieStartKm', 0),
-    nonNegative('hazeMieFadeKm', 0),
-    flag('alphaHole', false),
-    flag('inMainView', true),
-    flag('inSkyCapture', true),
-  ] as const))()
+  rulesOf({
+    /** Altitude in kilometres of the bottom of the layer above the ground. @defaultValue 5 */
+    baseAltitudeKm: number('baseAltitudeKm', 5, ANY),
+    /** Thickness of the layer in kilometres, from 0.1. Takes a number of at least 0.1.
+     *  @defaultValue 10 */
+    thicknessKm: number('thicknessKm', 10, atLeast(0.1)),
+    /** Distance in kilometres past which a ray entering the layer is not traced, from 1. Takes a
+     *  number of at least 1. @defaultValue 350 */
+    farthestEntryKm: number('farthestEntryKm', 350, atLeast(1)),
+    /** Nearest distance in kilometres a ray starts at, at least 0; a pixel nearer takes no cloud.
+     *  Takes a finite number of at least 0. @defaultValue 0 */
+    nearestStartKm: nonNegative('nearestStartKm', 0),
+    /** Where the longest path traced is measured from: 'layerEntry', where the ray enters the
+     *  layer, or 'eye'. Takes one of 'layerEntry', 'eye'. @defaultValue "layerEntry" */
+    marchLengthFrom: choice('marchLengthFrom', 'layerEntry', TRACING_MODES),
+    /** Longest path in kilometres a ray is traced over, from 0.1. Takes a number of at least 0.1.
+     *  @defaultValue 50 */
+    marchLengthKm: number('marchLengthKm', 50, atLeast(0.1)),
+    /** Radius of the planet in kilometres, 0.1 to 10000; read only where no atmosphere gives one.
+     *  Takes a number from 0.1 to 10000. @defaultValue 6360 */
+    planetRadiusKm: number('planetRadiusKm', 6360, [0.1, 10000]),
+    /** Colour of the ground's light the clouds bounce. Takes an array of 3 finite numbers, each of
+     *  at least 0. @defaultValue [0.4019778, 0.4019778, 0.4019778] */
+    groundAlbedo: colour('groundAlbedo', [0.4019778, 0.4019778, 0.4019778]),
+    /** Whether the sun's colour through the air is taken at each sample of a ray, not once per ray.
+     *  @defaultValue false */
+    sunTintPerSample: flag('sunTintPerSample', false),
+    /** Factor on the samples a view ray takes (96 at 1, at most the quality cap), from 0.05. Takes
+     *  a number of at least 0.05. @defaultValue 1 */
+    viewSamplesScale: number('viewSamplesScale', 1, atLeast(0.05)),
+    /** Factor on the samples of a ray in a reflection, from 0.05. Takes a number of at least 0.05.
+     *  @defaultValue 1 */
+    reflectionSamplesScale: number('reflectionSamplesScale', 1, atLeast(0.05)),
+    /** Factor on the samples of a shadow ray (10 at 1, at most the quality cap), from 0.05. Takes a
+     *  number of at least 0.05. @defaultValue 1 */
+    shadowSamplesScale: number('shadowSamplesScale', 1, atLeast(0.05)),
+    /** Factor on the samples of a shadow ray in a reflection, from 0.05. Takes a number of at least
+     *  0.05. @defaultValue 1 */
+    reflectionShadowSamplesScale: number('reflectionShadowSamplesScale', 1, atLeast(0.05)),
+    /** How far in kilometres a shadow ray goes toward a light, from 0.01. Takes a number of at
+     *  least 0.01. @defaultValue 15 */
+    shadowRayLengthKm: number('shadowRayLengthKm', 15, atLeast(0.01)),
+    /** Transmittance, 0 to 1, under which a ray ends: what lies behind is taken as hidden. Takes a
+     *  number from 0 to 1. @defaultValue 0.005 */
+    opaqueBelow: number('opaqueBelow', 0.005, [0, 1]),
+    /** Distance in kilometres where the air's Rayleigh scattering starts to tint the cloud. Takes a
+     *  finite number of at least 0. @defaultValue 0 */
+    hazeRayleighStartKm: nonNegative('hazeRayleighStartKm', 0),
+    /** Distance in kilometres over which that tint comes in. Takes a finite number of at least 0.
+     *  @defaultValue 0 */
+    hazeRayleighFadeKm: nonNegative('hazeRayleighFadeKm', 0),
+    /** Distance in kilometres where the air's Mie scattering starts to tint the cloud. Takes a
+     *  finite number of at least 0. @defaultValue 0 */
+    hazeMieStartKm: nonNegative('hazeMieStartKm', 0),
+    /** Distance in kilometres over which that tint comes in. Takes a finite number of at least 0.
+     *  @defaultValue 0 */
+    hazeMieFadeKm: nonNegative('hazeMieFadeKm', 0),
+    /** Whether the clouds hold their light out: drawn black, their coverage laid on the image's
+     *  alpha, where the alpha holdout is in effect. @defaultValue false */
+    alphaHole: flag('alphaHole', false),
+    /** Whether the clouds are drawn in the view the camera sees. @defaultValue true */
+    inMainView: flag('inMainView', true),
+    /** Whether the clouds are drawn in the sky light's capture. @defaultValue true */
+    inSkyCapture: flag('inSkyCapture', true),
+  }))()
 
 /** The samples of a view ray and of a shadow ray at a scale of 1. */
 const VIEW_SAMPLES = 96

@@ -21,7 +21,6 @@ import type {
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 import type {
   RagdollMeasures,
-  RagdollTuningGroup,
   RagdollTuningPatch,
   RagdollTuningValues,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
@@ -112,7 +111,7 @@ export interface RagdollDamping {
 /** A ragdoll's tuning as it reads (`Ragdoll.tuning`): every value of `RAGDOLL_TUNING`, by
  *  behaviour then by name, in its unit, read only. */
 export type RagdollTuning = {
-  readonly [G in RagdollTuningGroup]: Readonly<RagdollTuningValues[G]>
+  readonly [G in keyof RagdollTuningValues]: Readonly<RagdollTuningValues[G]>
 }
 
 /** What a bullet makes a body do (`Ragdoll.shot`), each from 0 (off) to 1: a shot's
@@ -223,12 +222,17 @@ export interface RagdollActOptions {
  *  the `object` its scene holds for it (a weapon, what an anchor is on). */
 export type RagdollPerformParams = Readonly<
   Record<string, number | string | XYZLike | Object3D | undefined>
-> & { readonly object?: Object3D }
+> & {
+  /** The behaviour's scene object, such as a weapon. */
+  readonly object?: Object3D
+}
 
 /** The clips a ragdoll gets up by (`Ragdoll.getUpClips`), each played once from its first frame,
  *  which lies as the body does: from lying on its back, and from lying on its front. */
 export interface RagdollGetUpClips {
+  /** The clip that gets up from lying on the back. */
   faceUp?: Clip
+  /** The clip that gets up from lying on the front. */
   faceDown?: Clip
 }
 
@@ -310,6 +314,8 @@ export interface RagdollPartControl {
    *  `'animated'` ragdoll —: its bone's frame without its scale. Read only, rewritten each frame.
    */
   readonly position: Readonly<Vector3>
+  /** Its body's rotation in the world now, from the same bone frame as `position`. Read only,
+   *  rewritten each frame. */
   readonly quaternion: Readonly<Quaternion>
   /** Whether its joint to its parent is broken, as the simulation last told (`tuning.fracture`,
    *  `is('broken')`): it turns past its limits and hangs loose, with all below it, until

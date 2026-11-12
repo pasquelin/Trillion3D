@@ -32,22 +32,43 @@ export type ListenerNeeds = Pick<AudioNeeds, 'camera' | 'frames' | 'clock'> & {
  *  more, and two switches —: its setters' one rule, a write by name's too, and the bounds the LLM
  *  kit publishes of it. */
 export const LISTENER_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegativeSetting('volume', 1),
-    flagSetting('paused', false),
-    nonNegativeSetting('timeScale', 1),
-    nonNegativeSetting('maxVoices', 32),
-    nonNegativeSetting('occlusionTraces', 8),
-    flagSetting('hrtf', false),
-  ]))()
+  rulesOf({
+    /** The level of everything the world plays, 0 or more. Takes a finite number of at least 0.
+     *  @defaultValue 1 */
+    volume: nonNegativeSetting('volume', 1),
+    /** Whether every sound of the world is held where it stands in its buffer, to go on from there
+     *  once set back, the sounds marked `ui` excepted: the sounds alone. @defaultValue false */
+    paused: flagSetting('paused', false),
+    /** The pace of every sound of the world but the `ui` ones, its pitch with it, times the world's
+     *  clock's dilation (`world.clock.timeDilation`): 0.5 is a slow motion an octave down, 0 stands
+     *  still like `paused`. Takes a finite number of at least 0. @defaultValue 1 */
+    timeScale: nonNegativeSetting('timeScale', 1),
+    /** How many sounds the world plays at once: past it, the quietest of the lowest priority are
+     *  held silent, their time running on, and come back where they would be once they rank again.
+     *  Takes a finite number of at least 0. @defaultValue 32 */
+    maxVoices: nonNegativeSetting('maxVoices', 32),
+    /** How many occlusion traces the world asks a frame at most, the sounds due taken in turn.
+     *  Takes a finite number of at least 0. @defaultValue 8 */
+    occlusionTraces: nonNegativeSetting('occlusionTraces', 8),
+    /** Whether the sounds are placed round the head by its response (HRTF), finer and dearer,
+     *  rather than by equal power. @defaultValue false */
+    hrtf: flagSetting('hrtf', false),
+  }))()
 /** What a class's mix takes (`mixClass`): a level, a pitch and a fade, each a finite number of 0 or
- *  more. */
-const MIX_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegativeSetting('volume', 1),
-    nonNegativeSetting('pitch', 1),
-    nonNegativeSetting('fadeTime', 0),
-  ]))()
+ *  more — the rules the LLM kit publishes for a mix's fields (`SoundClassMix`,
+ *  `scripts/build/shared-rules/objectMakers.ts`). */
+export const MIX_RULES = /* @__PURE__ */ (() =>
+  rulesOf({
+    /** The level's multiplier of every sound of the class, 0 or more. Takes a finite number of at
+     *  least 0. @defaultValue 1 */
+    volume: nonNegativeSetting('volume', 1),
+    /** The pitch's and speed's multiplier of every sound of the class, 0.125 to 4. Takes a finite
+     *  number of at least 0. @defaultValue 1 */
+    pitch: nonNegativeSetting('pitch', 1),
+    /** Seconds the level eases over to its new value. Takes a finite number of at least 0.
+     *  @defaultValue 0 */
+    fadeTime: nonNegativeSetting('fadeTime', 0),
+  }))()
 /** The fields of a class's mix (`MIX_RULES`), each checked where a mix names it. */
 const MIX_FIELDS = /* @__PURE__ */ ruleFields(MIX_RULES)
 

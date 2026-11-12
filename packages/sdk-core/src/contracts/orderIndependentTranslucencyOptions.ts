@@ -33,17 +33,39 @@ import { clamp } from '../../../math/src/scalar/reals.ts'
  * The settings that take a number are held to their ranges where they are read.
  */
 export const ORDER_INDEPENDENT_TRANSLUCENCY_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('oitSortedPixels', false),
-    flag('oitSortedPixelsEnable', true),
-    integer('oitPassType', 3, [0, 3]),
-    integer('oitMaxSampleCount', 4, [1, 16]),
-    integer('oitMethod', 1, [0, 1]),
-    number('oitTransmittanceThreshold', 0.05, [0, 1]),
-    integer('oitDebug', 0, [0, 3]),
-    integer('oitDebugCursorX', -1, [-1, 65535]),
-    integer('oitDebugCursorY', -1, [-1, 65535]),
-  ] as const))()
+  rulesOf({
+    /** The project switch that lets the translucent layers of blending normal or additive be
+     *  collected per pixel and composed front to back, so that layers that cross are ordered right
+     *  at every pixel; read once when the session opens; false by default. @defaultValue false */
+    oitSortedPixels: flag('oitSortedPixels', false),
+    /** The run-time switch, read each image, of the sorting the programs oitSortedPixels made
+     *  allow; true by default. @defaultValue true */
+    oitSortedPixelsEnable: flag('oitSortedPixelsEnable', true),
+    /** The passes sorted, as bits: 1 the standard translucency, 2 the separate translucency; 3 by
+     *  default. Takes a whole number from 0 to 3. @defaultValue 3 */
+    oitPassType: integer('oitPassType', 3, [0, 3]),
+    /** The fragments a pixel keeps, from 1 to 16, rounded down to a square (4 by default): 8 keeps
+     *  4, 16 keeps 16. Takes a whole number from 1 to 16. @defaultValue 4 */
+    oitMaxSampleCount: integer('oitMaxSampleCount', 4, [1, 16]),
+    /** The name the debug text gives the method, 1 by default the multi-layer alpha blending, 0 the
+     *  k-buffer. Takes a whole number from 0 to 1. @defaultValue 1 */
+    oitMethod: integer('oitMethod', 1, [0, 1]),
+    /** From 0 to 1, 0.05 by default: a fragment behind the last one stored, whose merged
+     *  transmittance is under it in every channel, adds nothing. Takes a number from 0 to 1.
+     *  @defaultValue 0.05 */
+    oitTransmittanceThreshold: number('oitTransmittanceThreshold', 0.05, [0, 1]),
+    /** The figures of the pixel under oitDebugCursorX and oitDebugCursorY (method, samples, each
+     *  fragment depth, colour and transmittance) written over the image: 0 off, 1 the standard
+     *  translucency (the engine has none), 2 the separate translucency; 0 by default. Takes a whole
+     *  number from 0 to 3. @defaultValue 0 */
+    oitDebug: integer('oitDebug', 0, [0, 3]),
+    /** The column of the pixel oitDebug writes the figures of, from the left of the image; -1, the
+     *  default, none. Takes a whole number from -1 to 65535. @defaultValue -1 */
+    oitDebugCursorX: integer('oitDebugCursorX', -1, [-1, 65535]),
+    /** The row of the pixel oitDebug writes the figures of, from the top of the image; -1, the
+     *  default, none. Takes a whole number from -1 to 65535. @defaultValue -1 */
+    oitDebugCursorY: integer('oitDebugCursorY', -1, [-1, 65535]),
+  }))()
 
 /** The field of one setting of the sorted translucency. */
 export type OrderIndependentTranslucencyField = keyof typeof ORDER_INDEPENDENT_TRANSLUCENCY_RULES

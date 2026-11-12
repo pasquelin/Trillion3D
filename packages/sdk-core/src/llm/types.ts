@@ -46,6 +46,7 @@ export interface JsonSchemaProperty {
   items?: JsonSchemaProperty
   /** Fewest and most items of an array. */
   minItems?: number
+  /** The most items an array may hold. */
   maxItems?: number
   /** The shape of each field. */
   properties?: Record<string, JsonSchemaProperty>

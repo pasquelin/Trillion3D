@@ -116,6 +116,7 @@ export interface RagdollPart {
   /** The capsule's turn in the bone's frame at rest, a unit quaternion (x, y, z, w): its axis is
    *  the turned y. */
   readonly rotation: readonly number[]
+  /** The capsule's radius in metres. */
   readonly radius: number
   /** Half the length of the capsule's cylinder, its caps excluded; 0 makes a sphere. */
   readonly halfHeight: number
@@ -128,6 +129,8 @@ export interface RagdollPart {
 /** A model's ragdoll: its parts, parents first, the root first of all, and what fits its
  *  behaviours to this body where it differs from the defaults (`RAGDOLL_TUNING`). */
 export interface RagdollAsset {
+  /** The body's parts, parents first, the root first of all. */
   readonly parts: readonly RagdollPart[]
+  /** The changes to the default tuning this body needs, where it differs from the defaults. */
   readonly tuning?: RagdollTuningPatch
 }

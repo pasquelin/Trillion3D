@@ -128,10 +128,16 @@ export type ObjectSettings = {
 
 /** A rule of `objects`: the objects it names — a node's name (exact), a regular expression on it,
  *  or a match on what the glTF carries (`NameMatch`) — and the settings it sets for them. */
-export type ObjectRule = ObjectSettings & { match: NamePattern | NameMatch }
+export type ObjectRule = ObjectSettings & {
+  /** The objects the rule names: a node's name, a regular expression, or a glTF match. */
+  match: NamePattern | NameMatch
+}
 
 /** The object settings: the scene's, and the rules setting them by object, the first wins. */
-export type ObjectSettingsOption = ObjectSettings & { objects?: readonly ObjectRule[] }
+export type ObjectSettingsOption = ObjectSettings & {
+  /** Rules setting the settings of named objects; the first matching rule wins. */
+  objects?: readonly ObjectRule[]
+}
 
 /** What a distance, or a position in a clip, takes. */
 const NON_NEGATIVE: [string, (v: unknown) => boolean] = [

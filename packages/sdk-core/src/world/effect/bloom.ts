@@ -78,7 +78,8 @@ export class Bloom extends EffectPass {
   set method(value: BloomMethod) {
     this.put(this.written({ method: value }))
   }
-  /** Multiplier of the whole glow, 0 or more; 0 is off. @defaultValue 0.675 */
+  /** Multiplier of the whole glow, 0 or more; 0 is off, 1 adds the glow at the tints' own
+   *  strength. @defaultValue 0.675 */
   get intensity() {
     return this.held.intensity
   }
@@ -93,7 +94,8 @@ export class Bloom extends EffectPass {
   set gaussianIntensity(value: number) {
     this.put(this.written({ gaussianIntensity: value }))
   }
-  /** The luminance past which a pixel glows, −1 or more; −1 lets every pixel glow.
+  /** The luminance, in the image's exposed radiance, past which a pixel glows, −1 or more; −1 lets
+   *  every pixel glow, in proportion to its radiance.
    *  @defaultValue -1 */
   get threshold() {
     return this.held.threshold

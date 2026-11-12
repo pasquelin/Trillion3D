@@ -58,16 +58,21 @@ export interface BloomLevelOptions {
 }
 /** What a page may pass to `effect.bloom`. */
 export interface BloomOptions {
-  /** How the glow is made: `'gaussian'` (the default) or `'convolution'`. */
+  /** How the glow is made: `'gaussian'` or `'convolution'`. Takes one of 'gaussian', 'convolution'.
+   *  @defaultValue "gaussian" */
   method?: BloomMethod
-  /** Multiplier of the whole glow: 0 is off, 1 adds the glow at the tints' own strength. */
+  /** Multiplier of the whole glow, 0 or more; 0 is off, 1 adds the glow at the tints' own strength.
+   *  Takes a finite number of at least 0. @defaultValue 0.675 */
   intensity?: number
-  /** Multiplier of the Gaussian glow alone, at 1 by default; 0 turns that method off. */
+  /** Multiplier of the Gaussian glow alone, 0 or more; 0 turns that method off. Takes a finite
+   *  number of at least 0. @defaultValue 1 */
   gaussianIntensity?: number
-  /** The luminance, in the image's exposed radiance, past which a pixel glows; −1 lets every pixel
-   *  glow, in proportion to its radiance. */
+  /** The luminance, in the image's exposed radiance, past which a pixel glows, −1 or more; −1 lets
+   *  every pixel glow, in proportion to its radiance. Takes a finite number of at least -1.
+   *  @defaultValue -1 */
   threshold?: number
-  /** Multiplier of every level's `size`. */
+  /** Multiplier of every level's size, 0 or more. Takes a finite number of at least 0.
+   *  @defaultValue 4 */
   sizeScale?: number
   /** The six levels' settings; a level or a field left out keeps its default. */
   levels?: readonly BloomLevelOptions[]
@@ -78,18 +83,28 @@ export interface BloomOptions {
 }
 /** A level as the engine reads it: every field set. */
 export interface ResolvedBloomLevel {
+  /** The blur's diameter, in percent of the level's width before `sizeScale`; 0 leaves it out. */
   readonly size: number
+  /** The level's share of the glow, per channel. */
   readonly tint: readonly [number, number, number]
 }
 /** The bloom as the engine reads it: every field set. */
 export interface ResolvedBloom {
+  /** The way the glow is made: `'gaussian'` or `'convolution'`. */
   readonly method: BloomMethod
+  /** The multiplier of the whole glow; 0 is off. */
   readonly intensity: number
+  /** The multiplier of the Gaussian glow alone, 1 by default. */
   readonly gaussianIntensity: number
+  /** The luminance past which a pixel glows; −1 lets every pixel glow. */
   readonly threshold: number
+  /** The multiplier of every level's `size`. */
   readonly sizeScale: number
+  /** The six levels, from the finest to the widest. */
   readonly levels: readonly ResolvedBloomLevel[]
+  /** The convolution's settings, read when `method` is `'convolution'`. */
   readonly convolution: ResolvedBloomConvolution
+  /** The dirt mask that modulates the glow, none by default. */
   readonly dirtMask: ResolvedBloomDirtMask
 }
 
@@ -116,13 +131,27 @@ export const BLOOM_LEVEL_COUNT = 6
  *   four was fixed in the filter.
  */
 export const BLOOM_PASS_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    choiceSetting('method', 'gaussian', BLOOM_METHODS),
-    nonNegative('intensity', 0.675),
-    nonNegative('gaussianIntensity', 1),
-    { ...numberSetting('threshold', -1, atLeast(-1)), takes: 'a finite number of at least -1' },
-    nonNegative('sizeScale', 4),
-  ] as const))()
+  rulesOf({
+    /** How the glow is made: `'gaussian'` or `'convolution'`. Takes one of 'gaussian',
+     *  'convolution'. @defaultValue "gaussian" */
+    method: choiceSetting('method', 'gaussian', BLOOM_METHODS),
+    /** Multiplier of the whole glow, 0 or more; 0 is off, 1 adds the glow at the tints' own
+     *  strength. Takes a finite number of at least 0. @defaultValue 0.675 */
+    intensity: nonNegative('intensity', 0.675),
+    /** Multiplier of the Gaussian glow alone, 0 or more; 0 turns that method off. Takes a finite
+     *  number of at least 0. @defaultValue 1 */
+    gaussianIntensity: nonNegative('gaussianIntensity', 1),
+    /** The luminance, in the image's exposed radiance, past which a pixel glows, −1 or more; −1
+     *  lets every pixel glow, in proportion to its radiance. Takes a finite number of at least -1.
+     *  @defaultValue -1 */
+    threshold: {
+      ...numberSetting('threshold', -1, atLeast(-1)),
+      takes: 'a finite number of at least -1',
+    },
+    /** Multiplier of every level's size, 0 or more. Takes a finite number of at least 0.
+     *  @defaultValue 4 */
+    sizeScale: nonNegative('sizeScale', 4),
+  }))()
 
 /**
  * The levels, finest to widest: sizes 0.3, 1, 2, 10, 30 and 64, tints 0.3465, 0.138, 0.1176,

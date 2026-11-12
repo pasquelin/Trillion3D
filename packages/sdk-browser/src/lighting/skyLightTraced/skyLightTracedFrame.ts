@@ -1,5 +1,5 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { RAY_TRACED_SHADOW_VIEW_RULES } from '../../../../sdk-core/src/contracts/rayTracedShadowOptions.ts'
+import { RAY_TRACED_SHADOW_RULES } from '../../../../sdk-core/src/contracts/rayTracedShadowOptions.ts'
 import type { RayTracedSkyLightSettings } from '../../../../sdk-core/src/contracts/rayTracedSkyLightOptions.ts'
 import { contextReader } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -71,7 +71,7 @@ const CM = 0.01
 const LEAST_BIAS_CM = 0.01
 const LEAST_START = 0.0001
 
-const readShadow = contextReader(RAY_TRACED_SHADOW_VIEW_RULES)
+const readShadow = contextReader(RAY_TRACED_SHADOW_RULES)
 
 /** What an image lights the sky by rays with, found once the lighting made its scene trace: that trace and the compiled stage of the rays over the graph masks it holds. */
 interface SkyLightTracedPlan {

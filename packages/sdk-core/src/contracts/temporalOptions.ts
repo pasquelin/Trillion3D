@@ -116,47 +116,192 @@ export const THIN_GEOMETRY_SHADING_RANGES = ['foliage', 'foliageAndHair', 'all',
  *  neither draws; `'high'` has the chain's pass draw it alone, four filtered samples of the 4 × 4
  *  pixels around a texel. */
 export const TEMPORAL_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    choice('temporalResurrection', 'level', FOLLOWS_LEVEL),
-    choice('temporalReprojectionField', 'level', FOLLOWS_LEVEL),
-    choice('temporalShadingRejectionFlickering', 'level', FOLLOWS_LEVEL),
-    choice('temporalShadingRejectionMode', 'stability', SHADING_REJECTION_MODES),
-    flag('temporalThinGeometry', false),
-    count('temporalResurrectionFrames', 2, 1),
-    count('temporalResurrectionInterval', 31, 1),
-    nonNegative('temporalReprojectionFieldSpeed', 0.125),
-    flag('temporalWaveOps', true),
-    integer('temporalWaveSize', 0, [0, 64]),
-    flag('temporalHalfPrecision', true),
-    flag('temporalHistoryPacked', true),
-    number('temporalHistorySampleCount', 16, [8, 32]),
-    nonNegative('temporalShadingRejectionSampleCount', 2),
-    nonNegative('temporalVelocityWeightClampingSampleCount', 4),
-    positive(
+  rulesOf({
+    /** Whether the temporal anti-aliasing keeps older frames to bring a pixel's detail back after a
+     *  disocclusion: 'level' (the default) as the level of temporalAntialiasing says (medium and
+     *  above), 'on' or 'off' whatever the level. Takes one of 'level', 'on', 'off'. @defaultValue
+     *  "level" */
+    temporalResurrection: choice('temporalResurrection', 'level', FOLLOWS_LEVEL),
+    /** Whether the temporal anti-aliasing reprojects its history by a field — a vector, its
+     *  jacobian and a boundary — rather than by the dilated vector alone, so a fast geometric edge
+     *  is not extruded: 'level' (the default) as the level of temporalAntialiasing says (high and
+     *  above), 'on' or 'off' whatever the level. Takes one of 'level', 'on', 'off'. @defaultValue
+     *  "level" */
+    temporalReprojectionField: choice('temporalReprojectionField', 'level', FOLLOWS_LEVEL),
+    /** Whether the temporal anti-aliasing widens its shading rejection by the flicker measure, so a
+     *  texel that oscillates is let ghost to steady the image: 'level' (the default) as the level
+     *  of temporalAntialiasing says (high and above), 'on' or 'off' whatever the level. Takes one
+     *  of 'level', 'on', 'off'. @defaultValue "level" */
+    temporalShadingRejectionFlickering: choice(
+      'temporalShadingRejectionFlickering',
+      'level',
+      FOLLOWS_LEVEL,
+    ),
+    /** How the temporal anti-aliasing's flicker measure sets its clamp: 'stability' (the default)
+     *  is steadier and controls the rejection better but ghosts more; 'responsive' widens the clamp
+     *  by the blur of the lesser total variation of the input's change and of the input, so it
+     *  rejects less and ghosts less, with blockier artifacts. Takes one of 'responsive',
+     *  'stability'. @defaultValue "stability" */
+    temporalShadingRejectionMode: choice(
+      'temporalShadingRejectionMode',
+      'stability',
+      SHADING_REJECTION_MODES,
+    ),
+    /** Whether the temporal anti-aliasing looks for geometry thinner than a pixel — a wire, a rail
+     *  — and relaxes its history there, so it flickers less; off by default, the finding costing
+     *  every image some work. @defaultValue false */
+    temporalThinGeometry: flag('temporalThinGeometry', false),
+    /** How many older frames the temporal anti-aliasing keeps for good, beside the last two, to
+     *  bring a pixel's detail back after a disocclusion (rounded up to an even count, 2 by
+     *  default); each costs the bytes of a history. Takes a whole number of at least 1.
+     *  @defaultValue 2 */
+    temporalResurrectionFrames: count('temporalResurrectionFrames', 2, 1),
+    /** How many images pass between two frames the temporal anti-aliasing stores for good for its
+     *  resurrection (made odd, 31 by default). Takes a whole number of at least 1. @defaultValue
+     *  31 */
+    temporalResurrectionInterval: count('temporalResurrectionInterval', 31, 1),
+    /** The speed, in display pixels an image, from which the temporal anti-aliasing's reprojection
+     *  field anti-aliases its dilation by the depth, so a fast geometric edge is not extruded
+     *  (0.125 by default). Takes a finite number of at least 0. @defaultValue 0.125 */
+    temporalReprojectionFieldSpeed: nonNegative('temporalReprojectionFieldSpeed', 0.125),
+    /** Whether the temporal anti-aliasing's programs that gather over a tile (the half-size image
+     *  of its update) run through the lanes of a subgroup instead of workgroup memory, where the
+     *  device grants subgroups and runs them at 16, 32 or 64 lanes (true by default); the image is
+     *  the same either way. @defaultValue true */
+    temporalWaveOps: flag('temporalWaveOps', true),
+    /** The lanes a subgroup holds in the temporal anti-aliasing's wave programs: 16, 32 or 64 where
+     *  the device runs that size, 0 (the default) the device's smallest size from 16. Takes a whole
+     *  number from 0 to 64. @defaultValue 0 */
+    temporalWaveSize: integer('temporalWaveSize', 0, [0, 64]),
+    /** Whether the temporal anti-aliasing's programs that have a 16-bit float variant (its spatial
+     *  anti-aliaser) compute in it, where the device grants 16-bit shader floats (true by default);
+     *  false, or a device without them, computes in 32 bits. @defaultValue true */
+    temporalHalfPrecision: flag('temporalHalfPrecision', true),
+    /** Whether the temporal anti-aliasing's history keeps its colour in the 11-11-10 format where
+     *  the device stores to it, four bytes a pixel (true by default); false keeps half floats,
+     *  eight bytes a pixel, a finer blue and shadows: the cinematic preset's value. @defaultValue
+     *  true */
+    temporalHistoryPacked: flag('temporalHistoryPacked', true),
+    /** The most samples a display pixel's history holds in the temporal anti-aliasing, 8 to 32 (16
+     *  by default): higher is steadier on highlights of a still image but ghosts more on fireflies.
+     *  Takes a number from 8 to 32. @defaultValue 16 */
+    temporalHistorySampleCount: number('temporalHistorySampleCount', 16, [8, 32]),
+    /** The most samples a display pixel's history keeps after a total shading rejection (2 by
+     *  default): lower is clearer after a rejection but less steady while the pixel accumulates its
+     *  new details. Takes a finite number of at least 0. @defaultValue 2 */
+    temporalShadingRejectionSampleCount: nonNegative('temporalShadingRejectionSampleCount', 2),
+    /** The samples a history pixel keeps once its pixel moves at
+     *  temporalVelocityWeightClampingPixelSpeed (4 by default): higher is steadier on a movement at
+     *  the cost of blur from each resampling of the history. Takes a finite number of at least 0.
+     *  @defaultValue 4 */
+    temporalVelocityWeightClampingSampleCount: nonNegative(
+      'temporalVelocityWeightClampingSampleCount',
+      4,
+    ),
+    /** The speed, in half display pixels an image (the motion vector spans two per image), at which
+     *  temporalVelocityWeightClampingSampleCount holds (1 by default); a slower pixel is clamped
+     *  less, in proportion. Takes a finite number of half display pixels an image above 0.
+     *  @defaultValue 1 */
+    temporalVelocityWeightClampingPixelSpeed: positive(
       'temporalVelocityWeightClampingPixelSpeed',
       1,
       'a finite number of half display pixels an image above 0',
     ),
-    nonNegative('temporalFlickeringPeriod', 2),
-    flag('temporalFlickeringAdjustToFrameRate', true),
-    positive('temporalFlickeringFrameRateCap', 60, 'a finite number of hertz above 0'),
-    positive(
+    /** The period, in images, at which a luma oscillation, or a faster one, is taken for a flicker
+     *  the temporal anti-aliasing lets ghost to steady the image (2 by default); 0 runs no flicker
+     *  measure. Takes a finite number of at least 0. @defaultValue 2 */
+    temporalFlickeringPeriod: nonNegative('temporalFlickeringPeriod', 2),
+    /** Whether temporalFlickeringPeriod shortens in proportion where the frame rate falls below
+     *  temporalFlickeringFrameRateCap, so an effect animated in time is not taken for a flicker at
+     *  a low frame rate (true by default). @defaultValue true */
+    temporalFlickeringAdjustToFrameRate: flag('temporalFlickeringAdjustToFrameRate', true),
+    /** The frame rate, in hertz, below which temporalFlickeringPeriod is adjusted to the frame rate
+     *  (60 by default). Takes a finite number of hertz above 0. @defaultValue 60 */
+    temporalFlickeringFrameRateCap: positive(
+      'temporalFlickeringFrameRateCap',
+      60,
+      'a finite number of hertz above 0',
+    ),
+    /** The parallax speed, in pixels of a 1080p image at temporalFlickeringFrameRateCap, past which
+     *  a texel is taken for moving, not flickering, as the window interiors a material fakes by
+     *  parallax (10 by default). Takes a finite number of 1080p pixels an image above 0.
+     *  @defaultValue 10 */
+    temporalFlickeringMaxParallaxVelocity: positive(
       'temporalFlickeringMaxParallaxVelocity',
       10,
       'a finite number of 1080p pixels an image above 0',
     ),
-    number('temporalShadingExposureOffset', 0, [-20, 20]),
-    nonNegative('temporalThinGeometryErrorMultiplier', 200),
-    number('temporalThinGeometryMinKeepLineContrast', 0.3, [0, 1]),
-    number('temporalThinGeometryLineFadeRate', 0.1, [0, 1]),
-    number('temporalThinGeometryLineFadeRateInsideRegion', 0.03, [0, 1]),
-    number('temporalThinGeometryLineWeight', 0.6, [0, 1]),
-    number('temporalThinGeometryMaxRelaxationWeight', 0.037, [0, 1]),
-    number('temporalThinGeometryRejectTranslucency', 0.6, [0, 1]),
-    choice('temporalThinGeometryShadingRange', 'varying', THIN_GEOMETRY_SHADING_RANGES),
-    flag('temporalThinGeometryAntiFlickering', true),
-    choice('temporalDownsampleQuality', 'low', ['low', 'high']),
-  ] as const))()
+    /** Stops added to the exposure the temporal anti-aliasing's shading rejection measures the
+     *  colours at, -20 to 20 (0 by default): higher lifts the shadows, so the rejection sees
+     *  subtler changes there and fewer in the highlights. Takes a number from -20 to 20.
+     *  @defaultValue 0 */
+    temporalShadingExposureOffset: number('temporalShadingExposureOffset', 0, [-20, 20]),
+    /** The depth step, in pixel depth errors taken at a twentieth of this number (200 by default,
+     *  ten errors), past which a texel stands out as a thin line for the thin geometry detection;
+     *  lower finds thinner steps. Takes a finite number of at least 0. @defaultValue 200 */
+    temporalThinGeometryErrorMultiplier: nonNegative('temporalThinGeometryErrorMultiplier', 200),
+    /** The luma contrast, 0 to 1 (0.3 by default), past which a texel stands out as a thin line of
+     *  light for the thin geometry detection. Takes a number from 0 to 1. @defaultValue 0.3 */
+    temporalThinGeometryMinKeepLineContrast: number(
+      'temporalThinGeometryMinKeepLineContrast',
+      0.3,
+      [0, 1],
+    ),
+    /** How often a high contrast line the thin geometry detection does not see again fades, outside
+     *  a cluster hole region, 0 never to 1 at once (0.1 by default). Takes a number from 0 to 1.
+     *  @defaultValue 0.1 */
+    temporalThinGeometryLineFadeRate: number('temporalThinGeometryLineFadeRate', 0.1, [0, 1]),
+    /** How often a high contrast line the thin geometry detection does not see again fades inside a
+     *  cluster hole region, 0 never to 1 at once (0.03 by default). Takes a number from 0 to 1.
+     *  @defaultValue 0.03 */
+    temporalThinGeometryLineFadeRateInsideRegion: number(
+      'temporalThinGeometryLineFadeRateInsideRegion',
+      0.03,
+      [0, 1],
+    ),
+    /** The weight by which the thin geometry detection relaxes the history near a high contrast
+     *  line where no cluster relaxes it, 0 to 1 (0.6 by default). Takes a number from 0 to 1.
+     *  @defaultValue 0.6 */
+    temporalThinGeometryLineWeight: number('temporalThinGeometryLineWeight', 0.6, [0, 1]),
+    /** The greatest weight, 0 to 1 (0.037 by default), by which the thin geometry detection relaxes
+     *  the history on a cluster hole region, before a 3×3 average spreads it to the neighbouring
+     *  texels; higher relaxes the history clamp more on thin geometry. Takes a number from 0 to 1.
+     *  @defaultValue 0.037 */
+    temporalThinGeometryMaxRelaxationWeight: number(
+      'temporalThinGeometryMaxRelaxationWeight',
+      0.037,
+      [0, 1],
+    ),
+    /** The share of the luma of a texel that the translucent layers make, 0 to 1 (0.6 by default),
+     *  past which the thin geometry detection rejects its thin geometry in the next image; 0 never.
+     *  Takes a number from 0 to 1. @defaultValue 0.6 */
+    temporalThinGeometryRejectTranslucency: number(
+      'temporalThinGeometryRejectTranslucency',
+      0.6,
+      [0, 1],
+    ),
+    /** The shading models the thin geometry detection counts as thin geometry: 'foliage' the
+     *  two-sided foliage alone, 'foliageAndHair' it and the hair, 'all' every lit surface,
+     *  'varying' (the default) every lit surface, the foliage relaxed with the dilation and the
+     *  other surfaces by their edge alone. Takes one of 'foliage', 'foliageAndHair', 'all',
+     *  'varying'. @defaultValue "varying" */
+    temporalThinGeometryShadingRange: choice(
+      'temporalThinGeometryShadingRange',
+      'varying',
+      THIN_GEOMETRY_SHADING_RANGES,
+    ),
+    /** Whether the flicker measure considers the relaxation the thin geometry detection gives the
+     *  history (true by default), since the detection can fail to find some thin geometry; false
+     *  measures the flicker as if the history were not relaxed. @defaultValue true */
+    temporalThinGeometryAntiFlickering: flag('temporalThinGeometryAntiFlickering', true),
+    /** How the half-size image the exposure and the bloom read is made: 'low' (the default) has the
+     *  temporal anti-aliasing and the motion blur write it beside their own image, one filtered
+     *  sample of the four pixels a texel covers, and the chain's own pass only where neither draws;
+     *  'high' has the chain's own pass draw it from the image, four filtered samples of the 4 × 4
+     *  pixels around a texel, which keeps a bright pixel steadier as it moves, at the cost of that
+     *  pass. Takes one of 'low', 'high'. @defaultValue "low" */
+    temporalDownsampleQuality: choice('temporalDownsampleQuality', 'low', ['low', 'high']),
+  }))()
 /** The temporal pass setting `field` of a runtime's context (`contextReader`): its default where the
  *  context holds none. */
 export const readTemporalSetting = /* @__PURE__ */ contextReader(TEMPORAL_RULES)
