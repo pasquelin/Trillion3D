@@ -189,8 +189,9 @@ interface OitOwn {
   refusal: OitRefusal | undefined
   cap: number
   maxSamples: number
-  /** What the device granted, adopted at the start of the next image. */
+  /** What the device granted, adopted at the start of the next image; the grant last offered to a barrier (`oitGrantLanded`). */
   granted: Grant | undefined
+  offered: Grant | undefined
 }
 /** What the device granted: a pool, with the head buffer where the buffers are made whole, for the shape named; no pool where the device grants none larger than the one held (a growth). */
 interface Grant {
@@ -230,6 +231,7 @@ const demands = ownedReadbacks<OitOwn>(
     cap: Infinity,
     maxSamples: Infinity,
     granted: undefined,
+    offered: undefined,
   }),
   (own, mapped) => {
     own.nodes = new Uint32Array(mapped, 0, 1)[0]!
@@ -764,6 +766,16 @@ export const oitBuffersAwaited = (gpu: ViewGpu) => {
 
 /** The first buffers of the view drawn with `gpu` in flight, whether the frames wait for them or not: what a barrier waits for (`oitLanding`). */
 export const oitBuffersLanding = (gpu: ViewGpu) => firstGrant(asks.get(viewKey(gpu)))
+
+/** Whether the view drawn with `gpu` holds buffers the device granted that no image took yet, told once a grant: a barrier that began after
+ *  they landed draws the image that takes them (`oitLanding`), and one that cannot take them — filtered, or drawing no layer — is drawn no
+ *  more for them. */
+export function oitGrantLanded(gpu: ViewGpu) {
+  const own = demands.peek(viewKey(gpu))
+  if (!own?.granted || own.offered === own.granted) return false
+  own.offered = own.granted
+  return true
+}
 /**
  * After the image's fragments are composed: the largest count of nodes the passes asked of the pool, kept in the head buffer by the combination, is
  * copied to be read a few images late (each pass copies it, the last copy being the largest), then the pass's own count is cleared for the next pass.

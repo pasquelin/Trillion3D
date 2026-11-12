@@ -122,7 +122,7 @@ test('the depth fold an image that sorts wanted after the first image draws the 
   assert.deepEqual(causes, [CAUSE.blendPipelines], 'its landing draws the view again')
 })
 
-test('a barrier waits for what the sorting swapped in — its combination compiling, then its first buffers in flight —, for nothing once they landed, nor where nothing sorts', async () => {
+test('a barrier waits for what the sorting swapped in — its combination compiling, its first buffers in flight, then granted and taken by no image —, for nothing once offered, nor where nothing sorts', async () => {
   const layers: object[] = []
   const { device, causes, rt } = sorting(layers)
   try {
@@ -138,8 +138,16 @@ test('a barrier waits for what the sorting swapped in — its combination compil
     const granting = oitLanding(rt)
     assert.ok(granting, 'the first buffers in flight: waited for')
     await granting
-    assert.equal(oitLanding(rt), undefined, 'granted: the image the barrier draws next takes them')
     assert.deepEqual(causes.at(-1), CAUSE.sortedBuffers)
+    assert.ok(
+      oitLanding(rt),
+      'granted, taken by no image yet: the barrier draws the image that takes them',
+    )
+    assert.equal(
+      oitLanding(rt),
+      undefined,
+      'offered once: an image that took none is not drawn again for them',
+    )
   } finally {
     disposeOit(device, rt.gpu)
   }
