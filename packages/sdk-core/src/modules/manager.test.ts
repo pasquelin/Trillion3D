@@ -79,3 +79,36 @@ test('a data field of a part is a change by itself, none of its elements read, w
     assert.equal(numbers.reads.count, 0, 'no element read to key the parts')
   }
 })
+
+// A write of one module merges and keys that module's parts alone: another one running, which no
+// source wrote since, holds the parts it had — a drag of the sky's backdrop leaves the stats as they
+// are, read through at no write of theirs.
+test('a write of one module leaves the parts of another running unread, and one written since is read again', () => {
+  const OTHER = defineModule({ name: 'other', enabledByDefault: true, requires: [], parts: ['p'] })
+  const updates: string[] = []
+  const hooks = (name: string) => ({
+    start: () => ({}),
+    stop: () => {},
+    update: () => void updates.push(name),
+  })
+  const manager = createModuleManager([PICTURED, OTHER], {
+    pictured: hooks('pictured'),
+    other: hooks('other'),
+  })
+  let reads = 0
+  const fields = {
+    get value() {
+      reads++
+      return 1
+    },
+  }
+  manager.set('page', 'other', { p: fields })
+  manager.apply(undefined)
+  const started = reads
+  manager.set('page', 'pictured', { backdrop: { rotation: 90 } })
+  manager.apply(undefined)
+  assert.deepEqual([reads, updates], [started, ['pictured']], 'the other running: not read')
+  manager.set('page', 'other', { p: { value: 2 } })
+  manager.apply(undefined)
+  assert.deepEqual(updates, ['pictured', 'other'], 'written: read again, and told')
+})

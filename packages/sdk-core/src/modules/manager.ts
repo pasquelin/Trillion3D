@@ -153,6 +153,9 @@ export function createModuleManager<Name extends string, Context, Instance>(
   ) as Layers<Name>
   // In start order: a Map keeps its insertion order.
   const running = new Map<Name, { instance: Instance; parts: string }>()
+  // The modules a source wrote since the last apply: a module's parts are its own layers' alone
+  // (`partsOf`), so one running that none wrote holds the parts it had, never merged nor keyed again.
+  const written = new Set<Name>()
   const descriptorOf = (name: Name) => byName.get(name) ?? (missing([name]) as never)
   const partsOf = (name: Name) =>
     mergeModuleParts(
@@ -171,6 +174,7 @@ export function createModuleManager<Name extends string, Context, Instance>(
       const decision = resolveModuleOption(descriptorOf(name), value)
       if (decision === undefined) layers[source].delete(name)
       else layers[source].set(name, decision)
+      written.add(name)
     },
     clear: (source, name) => manager.set(source, name, null),
     state(name) {
@@ -183,9 +187,11 @@ export function createModuleManager<Name extends string, Context, Instance>(
       const enabled = enabledModules(descriptors, byName, layers)
       stopAll([...running.keys()].filter((name) => !enabled.has(name)))
       for (const name of startOrder(descriptors, byName, enabled)) {
+        const entry = running.get(name)
+        if (entry && !written.has(name)) continue
+        written.delete(name)
         const parts = partsOf(name),
-          key = partsKey(descriptorOf(name), parts),
-          entry = running.get(name)
+          key = partsKey(descriptorOf(name), parts)
         if (!entry) running.set(name, { instance: hooks[name].start(context, parts), parts: key })
         else if (entry.parts !== key) {
           hooks[name].update?.(entry.instance, parts)
