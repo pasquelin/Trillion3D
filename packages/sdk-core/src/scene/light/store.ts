@@ -166,11 +166,12 @@ function lightReaders(table: LightTable, simple: SimpleLights) {
 /** What changes the table. */
 function writers(table: LightTable, simple: SimpleLights) {
   return {
-    /** Sets what the host asks to see. */
+    /** Sets what the host asks to see; whether it changed. */
     setView(next: SceneLightingView) {
-      if (table.view === next) return
+      if (table.view === next) return false
       table.view = next
       table.epoch++
+      return true
     },
     add: (light: SceneLight) => addLight(table, light),
     set: (id: string, patch: Partial<Omit<SceneLight, 'id'>>) => setLight(table, id, patch),
