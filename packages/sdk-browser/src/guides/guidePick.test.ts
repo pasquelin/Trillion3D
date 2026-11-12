@@ -13,6 +13,7 @@ import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import { Material } from '../../../sdk-core/src/world/material/material.ts'
 import { object } from '../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../sdk-core/src/world/geometry/index.ts'
+import { collectUntil } from '../../../sdk-core/src/runtime/collect.fixture.ts'
 import { createGuideSet, guideOf, type Guides } from './guideSet.ts'
 import { pickGuides, type GuidePickAsk } from './guidePick.ts'
 import type { PickView } from './guidePickView.ts'
@@ -147,6 +148,19 @@ test('a line through the near plane is met where it is drawn, from that plane on
   const dot = scene()
   dot.guides.points({ positions: [0, 0, 9.95], size: 6, foreground: true })
   assert.equal(dot.at(200, 200), null)
+})
+
+test('a pick keeps none of the guides it walked once it answered', async () => {
+  // A guide met, then removed, its set and its handle let go: nothing of the pick holds it.
+  const metOnce = () => {
+    const { guides, at } = scene()
+    const line = bone(guides)
+    assert.equal(at(220, 200)?.entry.handle, line)
+    line.remove()
+    return new WeakRef(guideOf(line)!)
+  }
+  const entry = metOnce()
+  assert.ok(await collectUntil(() => entry.deref() === undefined), 'the guide walked let go of')
 })
 
 test('a hit names the mesh its piece was drawn from, and the segment, triangle or dot met', () => {
