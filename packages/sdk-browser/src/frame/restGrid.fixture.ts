@@ -108,6 +108,8 @@ export async function openGrid(scene: GridScene, options: GridOptions = {}) {
     why: openWhy(record),
     sides,
     camera: mainCamera(),
+    /** The other worlds of the page each tick draws after this one's (`drawBeside`). */
+    beside: [] as { draw(): void }[],
   }
 }
 
@@ -138,12 +140,6 @@ export async function removeSide(grid: Grid, side: GridSide) {
 export const MAIN_KEY = 'main:0'
 export const sideKey = (index: number) => `pageView:${index}`
 
-/** The keys of the views `grid` draws at each tick: the main one, then each page view drawn. */
-export const drawnKeys = (grid: Grid) => [
-  MAIN_KEY,
-  ...grid.sides.flatMap((side, index) => (side.drawn ? [sideKey(index)] : [])),
-]
-
 /** One tick of the world, as a session's frame draws it (`createDrawFrame`,
  *  `../schedule/draw.ts`): its clocks step, the main view's image, each page view due drawn at its
  *  index, the CPU frame closed; then the device's answers land, as between two display frames. No
@@ -151,6 +147,14 @@ export const drawnKeys = (grid: Grid) => [
  *  (`../render/flush.ts`), never a step of a world's loop. Returns the images it recorded, every
  *  view's. */
 export async function tick(grid: Grid) {
+  drawFrame(grid)
+  for (const other of grid.beside) other.draw()
+  for (let turn = 0; turn < ANSWER_TURNS; turn++) await new Promise((next) => setTimeout(next, 0))
+  return grid.why.read()?.images ?? []
+}
+
+/** The images of one tick of `grid`, its answers not waited for. */
+function drawFrame(grid: Grid) {
   const { clock } = grid
   clock.real += STEP_S
   if (clock.runs) clock.world += STEP_S
@@ -159,8 +163,17 @@ export async function tick(grid: Grid) {
     if (side.drawn) renderWebgpuView(grid.rt, side.view, side.camera, index)
   })
   grid.engine.cpuFrameEnd()
-  for (let turn = 0; turn < ANSWER_TURNS; turn++) await new Promise((next) => setTimeout(next, 0))
-  return grid.why.read()?.images ?? []
+}
+
+/** `other`, a second world of the page, drawn in each tick of `grid` after its own images, as a
+ *  page draws its worlds in one display frame; what it records is its own. */
+export function drawBeside(grid: Grid, other: Grid) {
+  grid.beside.push({
+    draw() {
+      drawFrame(other)
+      other.why.read()
+    },
+  })
 }
 
 /** The session image number each view of `grid` last changed at, by key: the engine's own record
