@@ -122,18 +122,49 @@ test('a light scene behind a CPU lead of 6 ms at 120 Hz is shown at one image ev
   assert.deepEqual(new Set(delaysOf(steady)), new Set([3]), 'each shown three refreshes on')
 })
 
-test('beside a view the loop draws too, the images go back to the whole refreshes, none shown before its slot', () => {
+test('beside a view the loop draws too, the images go back to the whole refreshes at the same delay, none shown before its slot', () => {
   // The light scene, paced at its fraction a refresh later; from 7.5 s a view drawn beside it,
-  // whose image would go to the device ahead of a frame holding its submit.
+  // whose image would go to the device ahead of a frame holding its submit: two refreshes apart,
+  // each image still shown three on, its present on the next frame's tick, no submit held.
   const control = createScaleControl(undefined),
     beside = Math.round(7500 / HZ120)
   const ran = run(control, 10, lightGpu, undefined, { cpu: leadCpu, beside })
-  const delays = delaysOf(ran),
-    from = ran.begun.findIndex((when) => when >= 6000),
+  const from = ran.begun.findIndex((when) => when >= 6000),
     to = ran.begun.findIndex((when) => when >= beside * HZ120)
-  assert.deepEqual(new Set(delays.slice(from, to)), new Set([3]), 'alone: three refreshes on')
-  assert.deepEqual(new Set(delays.slice(to)), new Set([2]), 'beside it: two')
-  assert.deepEqual(cadence(ran.begun.slice(to)), new Set([2]), 'every other refresh')
+  assert.deepEqual(new Set(delaysOf(ran).slice(from)), new Set([3]), 'three refreshes on')
+  assert.deepEqual(cadence(ran.begun.slice(from, to)), new Set([1, 2]), 'alone: its fraction')
+  assert.deepEqual(cadence(ran.begun.slice(to)), new Set([2]), 'beside it: every other refresh')
+})
+
+/**
+ * The three loads of the vehicle cadence proof on a 120 Hz display (`tests/gpu/frame`, 228df4c30a:
+ * GPU 8.87, 17.99 and 32.74 ms behind 7.18, 7.41 and 6.33 ms of script), each script time swaying
+ * 1.5 ms either way: the spacing, the refreshes each image is shown after, and the least images a
+ * second, by the bound that holds it. A script time read high and its margin past a refresh begins
+ * no frame a refresh after another: the light load is every other refresh, its CPU and GPU times
+ * past two, so each image three on. The middle one holds its frames' submits past a 9-ms script
+ * (`spacingFor`, a refresh or the script time, the later); the heavy one too.
+ */
+const LOADS = [
+  { gpu: 8.87, cpu: 7.18, spacing: [2, 2], delay: 3, rate: 60 },
+  { gpu: 17.99, cpu: 7.41, spacing: [2, 3], delay: 4, rate: 0.95 * (1000 / 18.99) },
+  { gpu: 32.74, cpu: 6.33, spacing: [4, 5], delay: 6, rate: 0.95 * (1000 / 33.74) },
+] as const
+
+test('the proof’s three loads behind a script time that sways 1.5 ms either way are each shown at one delay, two whole refreshes apart at most, at the rate their bound allows', () => {
+  for (const { gpu, cpu, spacing, delay, rate } of LOADS) {
+    const control = createScaleControl(undefined),
+      page = { cpu: (k: number) => spread(k, cpu - 1.5, 3) },
+      at = `${gpu} ms of GPU behind ${cpu} ms of script`
+    const settled = run(control, 7, () => gpu, undefined, page)
+    const steady = run(control, 3, () => gpu, settled.at, page)
+    assert.deepEqual(new Set(delaysOf(steady)), new Set([delay]), `${at}: each shown ${delay} on`)
+    for (const n of cadence(steady.begun))
+      assert.ok(n >= spacing[0] && n <= spacing[1], `${at}: ${n} refreshes apart`)
+    assert.deepEqual(intervals(steady.shown), intervals(steady.begun), `${at}: shown as begun`)
+    const shown = imagesPerSecond(steady.begun)
+    assert.ok(shown >= rate - 0.5, `${at}: ${shown} a second, ${rate} the bound's`)
+  }
 })
 
 test("a page's frame cap stays the floor: frames on time under it leave the pace at every refresh", () => {
