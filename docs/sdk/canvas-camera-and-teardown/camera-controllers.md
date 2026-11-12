@@ -222,11 +222,14 @@ hand; `kind = 'pawn'` with none throws `NO_PAWN`, a target with no node `body` `
 character's and the pawns' controllers are a family of its own, fetched by the first world that
 plays one (`controlsPawn.test.ts`): a `possess` before it has come is taken at the call as after —
 `world.controls.pawn` reads it, an arm written then is that pawn's —, its controller made at the
-first frame once the family has come. No frame waits for it: the world draws on meanwhile, the
-camera where it stands; only a session opening while the controls wait for it loads it with its
-scene. A family that failed is told once on `world.diagnostic.error` (`FAMILY_LOAD_FAILED`) and
-asked again only as the page sets its controls again; a world that never plays one fetches and
-steps none of it.
+first frame once the family has come, a frame asked as it comes. No frame waits for it nor asks
+it: the world draws on meanwhile, the camera where it stands; a session opening while the controls
+wait for it loads it with its scene. A try that fails is told on `world.diagnostic.error`
+(`FAMILY_LOAD_FAILED`), once a try, and the controls wait on. The family is tried again, ten
+seconds after the failure at the soonest, as the page asks for the character or a pawn again —
+`kind`, `possess`, `unpossess` —, as it sets `world.camera` while the controls wait, or as a
+session opens while they do; possessing the one in hand again changes nothing. A world that never
+plays one fetches and steps none of it.
 
 ```js
 const car = vehicle.car(chassis, { wheels })
