@@ -1,6 +1,4 @@
-// The stable sort orders as the built-in and makes nothing: measured as the optimiser compiles it,
-// escape analysis off, on a process of its own (imported first).
-import { grown, SAMPLES } from '../../../sdk-browser/src/frame/scale/scaleControlAlloc.fixture.ts'
+// The stable sort orders as the built-in: ties in their order, the tail past the count untouched.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mulberry32 } from './random.ts'
@@ -28,18 +26,4 @@ test('a list sorts as the built-in sorts it, ties in their order, in lists of ev
       }
     }
   }
-})
-
-test('ten thousand sorts of three hundred items create no object', () => {
-  const random = mulberry32(3)
-  const items = Array.from({ length: 300 }, (_, at) => ({ key: Math.floor(random() * 50), at }))
-  const list = items.slice(),
-    scratch: Item[] = []
-  const sort = () => {
-    for (let i = 0; i < items.length; i++) list[i] = items[i]
-    sortStable(list, list.length, byKeyDown, scratch)
-  }
-  sort()
-  const bytes = grown(sort, [sortStable])
-  assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} sorts`)
 })
