@@ -121,8 +121,9 @@ const asksRich = (action: Action) =>
 /** Closes the windows of `action`'s clip it holds open that do not hold its clock at `to` seconds
  *  of its time, going `back` there or forward — all of them for no time —, told to `onEventEnd`:
  *  through the rich update (`richUpdate.leave`), which opened them, so an action holding none asks
- *  nothing of it; `to` handed to it in place (`handOver.ts`). */
-function leaveWindows(action: Action, to = NaN, back = false) {
+ *  nothing of it; `to` handed to it in place (`handOver.ts`), where `actionEvents.ts`'s
+ *  `leaveWindows`, which it reaches, reads it. */
+function leaveWindowsAt(action: Action, to = NaN, back = false) {
   if (!action._opened) return
   handed[UNTIL] = to
   richUpdate.leave!(action, back)
@@ -411,7 +412,7 @@ export class Action {
     // Its pose is kept until a playing action writes over it: nothing to draw, no frame asked.
     this._time = 0
     this._endFade()
-    leaveWindows(this)
+    leaveWindowsAt(this)
     return this
   }
   /** @internal Ends its fade and a montage's blend out, as a stop does and its clock taking a
@@ -435,7 +436,7 @@ export class Action {
     this.playingNow = true
     stepMixer(this.mixer, 0, true)
     this.playingNow = was && this.playingNow
-    leaveWindows(this, time, this._timeScale < 0)
+    leaveWindowsAt(this, time, this._timeScale < 0)
     return this
   }
   /** Where in the clip the action stands, by its loop mode. */
@@ -604,7 +605,7 @@ export class Mixer {
     ghost._blendOut = action._blendOut
     ghost.play()
   }
-  /** @internal Lets go of `action`, as three's `uncacheAction`: stopped, no longer walked nor
+  /** @internal Lets go of `action`, as an uncache of a cached action: stopped, no longer walked nor
    *  handed out by `clipAction`, its bindings dropped — what a graph or a sequence disposed does
    *  with the actions it made, so that one made again and again leaves the mixer as it found it. */
   _forget(action: Action) {
@@ -664,7 +665,7 @@ export class Mixer {
       for (let i = 0; i < actions.length; i++) {
         const action = actions[i]
         if (!action.playingNow || action._timeScale === 0) continue
-        leaveWindows(action)
+        leaveWindowsAt(action)
         handed[GOAL] = (time - action.startTime) * action._timeScale
         action._timeTo()
       }

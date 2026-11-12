@@ -16,12 +16,12 @@
  * the compiler would leave out is told (`animation-event`).
  */
 import {
+  isWindow,
   trackWidth,
   type Clip,
   type ClipEvent,
   type Track,
 } from '../../../../../sdk-core/src/world/animation/clip.ts'
-import { isWindow } from '../../../../../sdk-core/src/world/animation/actionEvents.ts'
 import { sample } from '../../../../../sdk-core/src/world/animation/sample.ts'
 import {
   CHANNEL_INTERPOLATIONS,
@@ -187,16 +187,21 @@ const isSeconds = (value: unknown) => isFiniteNumber(value) && value >= 0
 
 /** `clip`'s events as the animation's `extras` lays them — a name, a time, a window's `duration`
  *  —, each the compiler would leave out (`events.rs`: no name, a time or a duration that is not a
- *  number of 0 s or more) told and left out; a `duration` of `null` is none, as the compiler reads
- *  it. */
+ *  number of 0 s or more, an entry that is no object) told and left out; a `duration` of `null` is
+ *  none, as the compiler reads it. The two sides read one table of entries in their tests
+ *  (tests/fixtures/clip-events/inputs.json). */
 function eventsOf(context: ExportContext, clip: Clip) {
   const events: ClipEvent[] = []
   clip.events?.forEach((event, at) => {
-    const { name, time, duration } = event,
+    // A clip read from JSON may hold an entry that is no object: one with no name.
+    const { name, time, duration } = (event as Partial<ClipEvent> | null) ?? {},
       read = typeof name === 'string' && name && isSeconds(time)
     if (!read || !(duration == null || isSeconds(duration)))
       skip(context, clip, 'animation-event', `events[${at}]`)
-    else events.push(isWindow(event) ? { name, time, duration: event.duration } : { name, time })
+    else
+      events.push(
+        isWindow(event) ? { name, time: time!, duration: event.duration } : { name, time: time! },
+      )
   })
   return events
 }

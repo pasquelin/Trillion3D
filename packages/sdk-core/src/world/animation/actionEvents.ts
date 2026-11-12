@@ -22,13 +22,10 @@
 // never shrunk: a clip with none makes nothing, nor does a close. The core mixer reaches the closes
 // through `richUpdate.leave`: only this family opens a window.
 import type { Action } from './mixer.ts'
-import type { Clip, ClipEvent, ClipWindow } from './clip.ts'
+import { isWindow, type Clip } from './clip.ts'
 import { ENDS, EVENTS, PINGPONG, REPEAT, modeOf, tell, told } from './mixerLog.ts'
 import { flush } from './actionTell.ts'
 import { COUNTED, START, STOP, UNTIL, handed } from './handOver.ts'
-
-/** Whether `event` is a window (a notify state): it lasts, its `duration` above 0. */
-export const isWindow = (event: ClipEvent): event is ClipWindow => (event.duration ?? 0) > 0
 
 /** The weight by its fade an action tells its events from: Unreal's `ZERO_ANIMWEIGHT_THRESH`, a
  *  notify's default `TriggerWeightThreshold`, which a notify passes at that weight and above
