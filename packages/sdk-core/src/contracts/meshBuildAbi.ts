@@ -198,6 +198,8 @@ export const MESH_BUILD_RULES = /* @__PURE__ */ (() =>
      *  that level or above is voxels (default 0). Takes a whole number from -2147483648 to
      *  2147483647. @defaultValue 0 */
     voxelLevel: integerSetting('voxelLevel', 0, INT32_RANGE),
+    /** How far back, in voxel sides, each ray of a voxel starts before it: a ray whose nearest hit
+     *  lies in that stretch counts neither as a hit nor as a miss. @defaultValue 0 */
     voxelBackUp: numberSetting('voxelBackUp', 0, ANY_NUMBER),
     /** Whether the rays of a voxel run along its three axes alone, each through one face and a hit
      *  counting only within the voxel's depth, the voxel covered whole where every ray along an
