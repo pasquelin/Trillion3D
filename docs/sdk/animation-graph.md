@@ -60,8 +60,10 @@ action also has, as Unreal's animation system has them:
   its update: a listener that seeks, stops or updates the mixer finds that update whole — a stop
   leaves the laps and the root motion of the move it stopped told and taken, and a `'once'` action
   its listener plays again at its end is told that end all the same. A close a page makes
-  (`action.stop()`, `action.seek()`, `mixer.evaluate()`, a graph disposed) is told before that
-  call returns; one a listener makes, after what the update passed.
+  (`action.stop()`, `action.seek()`, `mixer.evaluate()`, `mixer.stopAll()`, a graph disposed) is
+  told before that call returns, once the actions stand where it put them — a seek's or a scrub's
+  pose written, every action stopped —, so a listener's seek, stop or play holds; one a listener
+  makes, after what the update passed.
 - **Root motion**: `mixer.rootBone` names the bone that carries the character's move (best at its
   feet, Unreal's root bone). An action with `rootMotion` has that bone held at its clip's first key,
   and its move — each stretch its clock passes, read from where the bone stood, so a turn turns the
