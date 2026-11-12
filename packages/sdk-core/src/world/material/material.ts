@@ -4,7 +4,6 @@ import { alphaModeOf, type Material as EngineMaterial } from '../../contracts/ma
 import {
   resolveVolumeMaterial,
   VOLUME_MATERIAL_KIND,
-  VOLUME_MATERIAL_RULES,
   type MaterialDomain,
   type VolumeMaterial,
 } from '../../contracts/volumeMaterial.ts'
@@ -33,20 +32,26 @@ import { MaterialGraph } from './graph/api.ts'
 import type { GraphData } from './graph/graph.ts'
 import { graphError } from './graph/valueType.ts'
 import { EngineError } from '../../contracts/cache.ts'
-import { resolveSetting, type SettingRule } from '../../contracts/settingRules.ts'
 import { DECLARED_MAPS, KIND_FAMILIES, unreadMapRefusal } from './surfaceFamily.ts'
-
-/** The rules a material's numbers are held to, by field: its translucent shadow's and a volume's
- *  extinction — the ones its member, a write by name and the LLM kit's schema read
- *  (`FIELD_RANGES.Material`). */
-export const MATERIAL_RULES: Readonly<Record<string, SettingRule>> = {
-  ...MATERIAL_TRANSLUCENT_SHADOW_RULES,
-  ...VOLUME_MATERIAL_RULES,
-}
+import { checkedColour, checkValue, defineStore, fieldKind } from '../fields/fieldCheck.ts'
+import { FIELD_KINDS } from '../fields/fieldTables.ts'
+import { startsOf } from './materialKinds.ts'
 
 /** The family a kind is drawn as, for the maps it reads: a kind outside `KIND_FAMILIES` is a standard
  *  or physical surface, both read every map. */
 const familyOfKind = (kind: string) => KIND_FAMILIES[kind] ?? 'standard'
+
+/** The material each graph was last given to: what a refusal of the graph's program names and is
+ *  said once for (`graphWearer`). */
+const wearers = new WeakMap<MaterialGraph, Material>()
+
+/** Makes `material` the one `graph` stands for: the material wearing it, or the one a world's copy
+ *  of a material copies (`heldMaterialCopy`). */
+export const wearGraph = (graph: MaterialGraph, material: Material) =>
+  void wearers.set(graph, material)
+
+/** The material `graph` was last given to (`wearGraph`); none for a graph no material wears. */
+export const graphWearer = (graph: MaterialGraph) => wearers.get(graph)
 
 /** The fields whose value is a colour: written through `Color`, whatever the page passes. Every
  *  surface and table that carries a colour reads this list. */
@@ -90,6 +95,40 @@ export const MATERIAL_BOOKKEEPING: ReadonlySet<string> = new Set([
   '_listeners',
   'heard',
 ])
+
+/** The fields a material takes by name (`FIELD_KINDS.Material`, the one table of its fields) that
+ *  its class does not start — its kinds' parameters (`ior`, `size`), the fields it only declares
+ *  (`density`) —: read off the first material made, each later one holding every one of them unset
+ *  from the start. */
+let unheld: readonly string[] | undefined
+
+/** The material itself behind the proxy its constructor gives back: what a held write
+ *  (`Material[HOLD]`) writes, past the check of a page's write. */
+const SELF: unique symbol = Symbol('material')
+
+/** The key of a material's held write (`Material[HOLD]`), the engine's alone: what a copy, a
+ *  world's repaint and an animation write past the check every write of a page passes, as Unreal's
+ *  own code sets a property without its editor's metadata. */
+export const HOLD: unique symbol = Symbol('hold')
+
+/** Each parameter `material` has, as `[name, value]`: its own fields but its kind and its
+ *  bookkeeping, one it leaves unset too (every material has each field it takes by name from the
+ *  start). What its copy and a repaint read. */
+export function* materialParameters(material: Material): Generator<[name: string, value: unknown]> {
+  for (const name of Object.keys(material))
+    if (name !== 'kind' && !MATERIAL_BOOKKEEPING.has(name)) yield [name, material[name]]
+}
+
+/** Each parameter `material` holds (`materialParameters`), none it leaves unset: `undefined`, or a
+ *  map or any field outside the check written `null`, which holds none as a field of none does.
+ *  What its key and its save read: one made with `{ map: null }`, one made bare and one whose map
+ *  was written `null` are one material. */
+export function* heldParameters(material: Material): Generator<[name: string, value: unknown]> {
+  for (const name of Object.keys(material)) {
+    const value = material[name]
+    if (value != null && name !== 'kind' && !MATERIAL_BOOKKEEPING.has(name)) yield [name, value]
+  }
+}
 
 /**
  * The matter alone: the parameters of one material kind. The engine lights every kind with its
@@ -198,44 +237,94 @@ export class Material {
     this._listeners.emit(values)
   }
 
+  /** The material itself, behind the proxy its constructor gives back. */
+  private readonly [SELF] = this
   /** The kind the material was made as: `'meshStandard'`, `'meshBasic'`… */
   readonly kind: string
-  constructor(
-    kind: string,
-    parameters: MaterialParameters = {},
-    defaults: Partial<MaterialParameters> = {},
-  ) {
+  /**
+   * @param kind - The kind it is made as: `'meshStandard'`, `'meshBasic'`…; it starts from the
+   *   values of its kind (`material.meshPhysical()`'s `ior` of 1.5), as its member makes it.
+   * @param parameters - Its values by name, each field checked as a write by name checks it, with its
+   *   very error, before anything is made (`material.roughness: must be a finite number, got NaN`); a
+   *   field of none (`undefined`, `null`) left out, at its default for the kind.
+   */
+  constructor(kind: string, parameters: MaterialParameters = {}) {
     this.kind = kind
+    // Every field held from the start, unset where nothing writes it, as Unreal's material holds
+    // each of its properties: one made with options and one written after share one V8 map.
+    unheld ??= Object.keys(FIELD_KINDS.Material).filter((field) => !(field in this))
+    for (const field of unheld) this[field] = undefined
     const changed = this.heard
     listen(this.color, changed)
     listen(this.emissive, changed)
     listen(this.subsurfaceColor, changed)
-    for (const [key, value] of Object.entries({ ...defaults, ...parameters }))
-      if (value !== undefined) this.assign(key, value)
+    const given = parameters as Readonly<Record<string, unknown>>
+    const starts = startsOf(kind)
+    if (starts)
+      for (const key of Object.keys(starts)) if (given[key] == null) this.assign(key, starts[key])
+    // A page's values are checked first, by the check of a write by name, nothing outside the
+    // material hearing it until all are.
+    const kept = this.checked(given)
+    for (const key of Object.keys(kept)) this.assign(key, kept[key])
     // Every field written from here on is a change the meshes wearing it must see.
     return new Proxy(this, {
       set(target, key, value) {
-        if (typeof key === 'string' && key !== 'version') target.assign(key, value)
+        if (typeof key === 'string' && key !== 'version') target.write(key, value)
         else Reflect.set(target, key, value)
         if (key !== 'version') changed()
         return true
       },
     })
   }
-  private assign(key: string, value: unknown) {
-    if (key === 'graph') return this.assignGraph(value)
-    // A map the kind's surface never reads is refused here, the material unchanged: never by the
-    // world that would draw it. Any other field is no map: nothing asked of it.
-    const unread =
-      value && (DECLARED_MAPS as readonly string[]).includes(key)
-        ? unreadMapRefusal(familyOfKind(this.kind), { [key]: value })
-        : undefined
+  /** The `parameters` a page makes it with that are still to write, each field checked as a write
+   *  by name checks it (`checkValue`) and every map its kind never reads refused, before any is held:
+   *  a parameter of none left out — a field at its default for the kind, a map none —; a colour written as a value read once,
+   *  straight into the material's own. */
+  private checked(parameters: Readonly<Record<string, unknown>>) {
+    for (const key of DECLARED_MAPS) this.refuseUnread(key, parameters[key])
+    const kept: Record<string, unknown> = {}
+    for (const key of Object.keys(parameters)) {
+      const value = parameters[key]
+      if (value == null) continue
+      const kind = fieldKind('Material', key)
+      if (kind === undefined) kept[key] = value
+      else {
+        const held = checkValue('Material', key, kind, value)
+        if (kind === 'color' && !(value instanceof Color)) this.assign(key, value, true)
+        else kept[key] = held
+      }
+    }
+    return kept
+  }
+  /** A map the kind's surface never reads, refused naming it: never by the world that would draw
+   *  it. */
+  private refuseUnread(key: string, value: unknown) {
+    const unread = value ? unreadMapRefusal(familyOfKind(this.kind), { [key]: value }) : undefined
     if (unread)
       throw new EngineError('INVALID_MATERIAL', unread, { kind: this.kind, parameter: key })
-    // A number held to a rule is refused past it, naming the field, the material unchanged; none
-    // unsets one (`resolveSetting`).
-    const rule = MATERIAL_RULES[key]
-    if (rule) resolveSetting(rule, value as never)
+  }
+  /** A page's write (`material.roughness = 0.4`): a field checked as a write by name checks it, with
+   *  its very error (`checkValue`), a map its kind never reads refused, the material unchanged; then
+   *  held. */
+  private write(key: string, value: unknown) {
+    const kind = fieldKind('Material', key)
+    if (kind !== undefined) value = checkValue('Material', key, kind, value)
+    else if ((DECLARED_MAPS as readonly string[]).includes(key)) this.refuseUnread(key, value)
+    this.assign(key, value, kind === 'color')
+  }
+  /** @internal Holds `value` as `key` as a copy holds what its material holds: never checked again
+   *  — it was when written, or its animation's keys when bound —, a map its kind never reads never
+   *  asked of; `heard`, the wearers told, as a page's write tells them. The engine's own write
+   *  (`HOLD`): a copy's (`copyMaterial`), a world's repaint of its own copy, an animation's. */
+  [HOLD](key: string, value: unknown, heard = true) {
+    const self = this[SELF]
+    self.assign(key, value)
+    if (heard) self.heard()
+  }
+  /** Holds `value` as `key`, heard where it may change in place; `read` where the check just read
+   *  it as a colour (`checkedColour`), copied from there. */
+  private assign(key: string, value: unknown, read = false) {
+    if (key === 'graph') return this.assignGraph(value)
     const current = this[key]
     if (
       MATERIAL_COLOURS.has(key) &&
@@ -244,8 +333,9 @@ export class Material {
     ) {
       // A colour written as a value: into the held `Color`, or a new one heard like the others;
       // none clears one that may be unset, the held one released below.
-      if (current instanceof Color) current.set(value as ColorInput)
-      else listen((this[key] = new Color(value as ColorInput)), this.heard)
+      const colour = (read ? checkedColour : value) as ColorInput
+      if (current instanceof Color) current.set(colour)
+      else listen((this[key] = new Color(colour)), this.heard)
       return
     }
     if (current !== value) this.release(key, current)
@@ -256,8 +346,8 @@ export class Material {
     const sampled = value as Heard | null
     if (sampled?.isTexture) sampled._listeners?.subscribe(this.heard)
   }
-  /** Holds the graph `value` (a `MaterialGraph`, or its saved data), heard like a texture; none
-   *  clears it. */
+  /** Holds the graph `value` (a `MaterialGraph`, or its saved data), heard like a texture, and
+   *  stands for it where its program is refused (`wearGraph`); none clears it. */
   private assignGraph(value: unknown) {
     const next =
       value === undefined || value === null
@@ -269,8 +359,10 @@ export class Material {
       throw graphError(`a ${next.domain} graph cannot be worn by a ${this.domain} material`)
     this.graph?._listeners.unsubscribe(this.heard)
     next?._listeners.subscribe(this.heard)
-    if (next) this.graph = next
-    else delete this.graph
+    if (next) {
+      wearGraph(next, this)
+      this.graph = next
+    } else delete this.graph
   }
   /** Stops hearing what `key` held, unless another field of this material still holds it. */
   private release(key: string, held: unknown) {
@@ -340,11 +432,19 @@ export class Material {
   }
 }
 
+// Each field a material takes by name held, unchecked, by its held write (`HOLD`): what an
+// animation whose keys were checked when it was bound writes (`storeOf`).
+for (const field of Object.keys(FIELD_KINDS.Material))
+  defineStore(Material.prototype, field, function (this: Material, value: unknown) {
+    this[HOLD](field, value)
+  })
+
 /** A new material of the kind of `material`, each of its parameters made its own by
- *  `copy` (`ownCopy`: what `clone` gives). */
+ *  `copy` (`ownCopy`: what `clone` gives), a field it leaves unset too: what it holds, held as it
+ *  is (`HOLD`), never checked as a page's values are — it was when written. */
 export function copyMaterial(material: Material, copy: (value: unknown) => unknown = ownCopy) {
-  const parameters: MaterialParameters = {}
-  for (const [key, value] of Object.entries(material))
-    if (key !== 'kind' && !MATERIAL_BOOKKEEPING.has(key)) parameters[key] = copy(value)
-  return new Material(material.kind, parameters)
+  const made = new Material(material.kind)
+  const hold = made[HOLD]
+  for (const [key, value] of materialParameters(material)) hold.call(made, key, copy(value), false)
+  return made
 }

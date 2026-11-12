@@ -51,27 +51,30 @@ test('the tips are as wide, and the scale cubes as large, as asked apart from th
     assert.throws(() => buildTransformHandles(style), { code: 'INVALID_TRANSFORM_HANDLES' })
 })
 
-test('the arms on the negative side of each axis, when asked, point out and drag their axis', () => {
+test('the ends on the negative side of each axis, when asked, point out and drag their axis', () => {
   const sides = (style: TransformStyle, mode: string) =>
     handles(style)(mode, 'x').map((mesh) => Math.sign(mesh.position.x))
   assert.deepEqual(sides({}, 'translate'), [1, 1], 'the positive side alone by default')
-  assert.deepEqual(sides({ bothSides: true }, 'translate'), [1, 1, -1, -1], 'an arrow each side')
-  assert.deepEqual(sides({ bothSides: true }, 'scale'), [1, 1, -1, -1], 'a scale arm each side')
+  // As three.js draws them: a shaft on the positive side alone, the tip or the cube on both.
+  assert.deepEqual(sides({ bothSides: true }, 'translate'), [1, 1, -1], 'a tip each side')
+  assert.deepEqual(sides({ bothSides: true }, 'scale'), [1, 1, -1], 'a cube each side')
   // Each tip points away from the centre: its apex, built at `+y`, turned onto its own side.
   const look = handles({ bothSides: true })
   for (const axis of ['x', 'y', 'z'] as const) {
     const apex = look('translate', axis)
-      .filter((_, i) => i % 2)
+      .slice(1)
       .map((tip) => {
         const point = new Vector3(0, 1, 0).applyQuaternion(tip.quaternion)[axis]
         return Math.round(point * Math.sign(tip.position[axis]))
       })
     assert.deepEqual(apex, [1, 1], `${axis}: outward`)
   }
-  // The negative x shaft, 43 px left of the centre, dragged 40 px right.
-  const moved = dragged({ bothSides: true }, 'translate', 157, 200)(40, 0)
+  // Where the negative x shaft would stand, 43 px left of the centre: nothing to take.
+  assert.ok(dragged({ bothSides: true }, 'translate', 157, 200)(40, 0).orbited, 'no shaft there')
+  // The negative x tip, 90 px left of the centre, dragged 40 px right.
+  const moved = dragged({ bothSides: true }, 'translate', 110, 200)(40, 0)
   assert.ok(near(moved.box.position.x, 40 * unit) && !moved.orbited, 'the box followed')
-  const none = dragged({}, 'translate', 157, 200)(40, 0)
+  const none = dragged({}, 'translate', 110, 200)(40, 0)
   assert.ok(none.box.position.x === 0 && none.orbited, 'none there by default: the orbit turns')
   // The negative x cube, 90 px left of the centre, dragged out: the box grows along x alone.
   const [x, y, z] = dragged({ bothSides: true }, 'scale', 110, 200)(-20, 0).box.scale.toArray()

@@ -163,10 +163,8 @@ function drawFrameInputs(
   pixelError: number,
   cam: WebgpuPagesRuntime['run']['gate']['cam'],
 ) {
-  const { run, gpu, blendState } = rt,
+  const { run, blendState } = rt,
     marks = rt.timing.marks
-  // This frame is drawn: the canvas holds its display colour only once the frame presents it.
-  gpu.presenter?.forget()
   run.diagnosticPixelError = pixelError
   // Nothing is held by default: only adoption of an already-read readback declares it, and every
   // path that does not go through it — a pending image, a view's first cut — remakes everything.

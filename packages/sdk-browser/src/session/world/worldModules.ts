@@ -1,4 +1,4 @@
-import { createModuleManager } from '../../../../sdk-core/src/modules/manager.ts'
+import { createModuleManager, type ModuleHooks } from '../../../../sdk-core/src/modules/manager.ts'
 import type { ModuleOption, ModuleState } from '../../../../sdk-core/src/modules/descriptor.ts'
 import {
   checkSkyOption,
@@ -37,6 +37,14 @@ type Context = { world: StatsSource | undefined; panel: HTMLElement | undefined 
 const skyRun = (parts: ModuleState['parts']): SkyRun => {
   const resolved = resolveSky(parts, DEFAULT_SKY_QUALITY)
   return { resolved, lights: skyLights(resolved) }
+}
+
+/** The stats module's start and stop: a collector that watches the context's world, its panel shown
+ *  in the context's panel. */
+const STATS_HOOKS: ModuleHooks<Context, Run> = {
+  start: ({ world, panel }, parts) =>
+    startStats(world, { parts: statsParts(parts), parent: panel }),
+  stop: (run) => (run as StatsHandle).stop(),
 }
 
 /** Hears the backdrop's picture while the sky runs, `pictured` told at each of its writes, heard as
@@ -91,14 +99,9 @@ export function createWorldModules(host: {
         hearing.follow(Object.assign(run as SkyRun, skyRun(parts)))
       },
     },
-    stats: {
-      start: ({ world, panel }, parts) =>
-        startStats(world, { parts: statsParts(parts), parent: panel }),
-      stop: (run) => (run as StatsHandle).stop(),
-    },
+    stats: STATS_HOOKS,
   })
   const write = (source: RenderSettingSource, name: ModuleName, value: ModuleOption) => {
-    if (name === 'sky') checkSkyOption(value)
     manager.set(source, name, value)
     context.panel = host.canvas.parentElement ?? undefined
     manager.apply(context)
@@ -109,12 +112,16 @@ export function createWorldModules(host: {
     get sky(): WorldSky {
       return sky ?? NO_SKY
     },
-    /** The scene's word on the sky module (`scene.sky`). */
+    /** The scene's word on the sky module (`scene.sky`), which the scene checked as it took it. */
     scene: (value: ModuleOption) => write('scene', 'sky', value),
-    /** The page's words (`world.modules`): they hold over the scene's. */
+    /** The page's words (`world.modules`): they hold over the scene's. A sky option no source could
+     *  hold is refused before it is written, and nothing changes. */
     page: {
-      /** Sets the page's value of module `name`; it holds over the scene's. */
-      set: (name: ModuleName, value: ModuleOption) => write('page', name, value),
+      /** Sets module `name`'s page value, over the scene's; a sky option is checked first. */
+      set(name: ModuleName, value: ModuleOption) {
+        if (name === 'sky') checkSkyOption(value)
+        write('page', name, value)
+      },
       /** Clears the page's value of module `name`, so the scene's word, if any, holds again. */
       clear: (name: ModuleName) => write('page', name, null),
       /** Whether module `name` runs now and who decided, with each part off or its merged fields. */

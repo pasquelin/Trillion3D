@@ -7,6 +7,7 @@ import { UNIT_EXPOSURE } from '../../../../sdk-core/src/contracts/exposureOption
 import { heldExposureOf } from './applied.ts'
 import { exposureSettings } from './frame.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
+import { commitOnSubmit } from '../../gpu/core/frameRetire.ts'
 
 /**
  * THE PRE-EXPOSURE OF AN IMAGE: the number every light the image holds is multiplied by as it is
@@ -20,8 +21,8 @@ import { viewKey } from '../../frame/backend/state/viewKey.ts'
 export interface PreExposure {
   /** The number every light of this image is multiplied by. */
   now: number
-  /** The number of the image before, which what is kept from it (the temporal pass's history, the
-   *  fog volume, the clouds, the reflections' image) was written with: 1 before any. */
+  /** The number of the image before submitted, which what is kept from it (the temporal pass's
+   *  history, the fog volume, the clouds, the reflections' image) was written with: 1 before any. */
   previous: number
   /** The exposure the CPU knows over `now`: what the composition multiplies the image by until the
    *  GPU has measured the image's own (`encodeExposure`). */
@@ -45,7 +46,28 @@ const UNIT: PreExposure = Object.freeze({
 /** The least pre-exposure: the product of an exposure and a tint stays above it. */
 const LEAST = 1e-6
 
-const states = new WeakMap<object, PreExposure>()
+/** A view's pre-exposure: its image's (`PreExposure`), and the number of its last image submitted
+ *  (`drawn`), which the next image's `previous` is — a frame dropped wrote nothing what is kept
+ *  holds —, kept by `keep` once that image is submitted (`commitOnSubmit`). */
+type PreState = PreExposure & { drawn: number; keep: () => void }
+const states = new WeakMap<object, PreState>()
+
+/** The pre-exposure state of the view keyed `key`, made at its first image. */
+function stateOf(key: object) {
+  const held = states.get(key)
+  if (held) return held
+  const state: PreState = {
+    now: 1,
+    previous: 1,
+    shown: 1,
+    exposure: 1,
+    held: undefined,
+    drawn: 1,
+    keep: () => void (state.drawn = state.now),
+  }
+  states.set(key, state)
+  return state
+}
 
 /** The luminance of the scene colour tint, the working space's weights (the reference's too). */
 function tintLuminance(rt: WebgpuPagesRuntime) {
@@ -74,23 +96,20 @@ export const preExposureOf = (rt: Pick<WebgpuPagesRuntime, 'gpu'>): PreExposure 
   states.get(viewKey(rt.gpu)) ?? UNIT
 
 /**
- * Fixes the pre-exposure of the image about to be encoded, once, before any pass writes light: the
- * last one becomes the image before's. Every writer and every reader of what is kept reads it from
+ * Fixes the pre-exposure of the image about to be encoded into `encoder`, once, before any pass
+ * writes light: the image before is the last one submitted (`PreState.drawn`), and this one is,
+ * once `encoder` is submitted. Every writer and every reader of what is kept reads it from
  * `preExposureOf` for the whole image.
  */
-export function beginPreExposure(rt: WebgpuPagesRuntime) {
-  let state = states.get(viewKey(rt.gpu))
-  if (!state)
-    states.set(
-      viewKey(rt.gpu),
-      (state = { now: 1, previous: 1, shown: 1, exposure: 1, held: undefined }),
-    )
-  state.previous = state.now
+export function beginPreExposure(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder): PreExposure {
+  const state = stateOf(viewKey(rt.gpu))
+  state.previous = state.drawn
   // A reference's samples keep the pre-exposure and the exposure their first was drawn at (`ViewOverrides.mean`).
   if (rt.views.active.overrides.mean) return state
   state.held = heldExposureOf(rt)
   state.exposure = state.held ? state.held.exposure : rt.gpu.exposure?.last || UNIT_EXPOSURE
   state.now = preExposureNow(rt, state)
   state.shown = state.exposure / state.now
+  commitOnSubmit(encoder, state.keep)
   return state
 }

@@ -6,6 +6,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { opened } from '../../gpu/core/frameRetire.fixture.ts'
+import { standInPresenter } from '../../gpu/core/presenter.fixture.ts'
 
 function runtime() {
   const announced: Array<{ phase: string; details: Record<string, unknown> }> = []
@@ -15,7 +16,7 @@ function runtime() {
       frameHeld: true,
       lostCause: undefined as string | undefined,
     },
-    gpu: { presenter: { canvas: {}, disposed: 0, dispose() {} } },
+    gpu: { presenter: { ...standInPresenter(), disposed: 0 } },
     diag: {
       engineDiagnostic: (phase: string, _message: string, details: Record<string, unknown>) => {
         announced.push({ phase, details })

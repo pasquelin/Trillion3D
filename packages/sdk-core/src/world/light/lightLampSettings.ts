@@ -1,10 +1,9 @@
 import type { SceneLight } from '../../scene/light/contracts.ts'
 import { LIGHT_SETTINGS } from '../../scene/light/contracts.ts'
-import { DEFAULT_LIGHT_UNITS, LIGHT_UNITS, type LightUnits } from '../../scene/light/lightUnits.ts'
-import { EngineError } from '../../contracts/cache.ts'
+import { DEFAULT_LIGHT_UNITS, type LightUnits } from '../../scene/light/lightUnits.ts'
 import { lightFlag } from './lightFlags.ts'
 import { LOCAL_NUMBERS } from '../../scene/light/validateLamp.ts'
-import { lightChanged } from './lightNumbers.ts'
+import { defineLightField } from './lightNumbers.ts'
 import type { Light } from './light.ts'
 import type { LightParameters } from './lightParameters.ts'
 
@@ -17,16 +16,8 @@ const inverseSquared = lightFlag('inverseSquared', true)
  *  few, so a map and not a field every light would carry. */
 const UNITS = new WeakMap<Light, LightUnits>()
 
-/** Holds `units` for `light`, refused unless one of `LIGHT_UNITS`. */
+/** Holds `units` for `light`, checked already: by its accessor or by its maker (`fieldCheck.ts`). */
 function setUnits(light: Light, units: LightUnits) {
-  if (!LIGHT_UNITS.includes(units))
-    throw new EngineError(
-      'INVALID_SCENE_LIGHT',
-      `${light.name || 'light'}: unknown intensityUnits`,
-      {
-        units,
-      },
-    )
   if (units === DEFAULT_LIGHT_UNITS) UNITS.delete(light)
   else UNITS.set(light, units)
 }
@@ -47,19 +38,16 @@ export function copyLamp(light: Light, source: Light) {
   setUnits(light, source.intensityUnits)
 }
 
-/** Defines `inverseSquared` and `intensityUnits` as accessors of `proto`: a write is noted on the
- *  light and reaches the world at once. */
+/** Defines `inverseSquared` and `intensityUnits` as accessors of `proto`, each checked as a write by
+ *  name checks it: a write is noted on the light and reaches the world at once. */
 export function defineLampSettings(proto: Light) {
   inverseSquared.define(proto)
-  Object.defineProperty(proto, 'intensityUnits', {
-    get(this: Light) {
-      return UNITS.get(this) ?? DEFAULT_LIGHT_UNITS
-    },
-    set(this: Light, units: LightUnits) {
-      setUnits(this, units)
-      lightChanged(this)
-    },
-  })
+  defineLightField(
+    proto,
+    'intensityUnits',
+    (light) => UNITS.get(light) ?? DEFAULT_LIGHT_UNITS,
+    setUnits,
+  )
 }
 
 /** Writes into `record` the unit a point, spot or rect `light` writes its intensity in, only where

@@ -48,6 +48,7 @@ export function releaseSet(gpu: TargetSet['gpu'], vis: TargetSet['vis']) {
   gpu.colorTexture = gpu.depthTexture = gpu.hdrTexture = gpu.feedbackTexture = undefined
   gpu.colorView = gpu.depthView = gpu.hdrView = gpu.feedbackView = undefined
   gpu.displayTexture = gpu.displayView = gpu.canvasOnly = gpu.composedDisplay = undefined
+  gpu.composingDisplay = gpu.composingCanvas = undefined
   gpu.targetBytes = 0
   disposeCloudView(gpu)
   vis.visTexture = undefined

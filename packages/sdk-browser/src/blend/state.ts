@@ -47,6 +47,9 @@ export type BlendGpuItem = {
   /** True while the host hides the source mesh or one of its ancestors: skipped as a parked
    *  row's item is (`placement/hidden.ts`). */
   hidden?: boolean
+  /** True on the item of a generation a class move replaced: skipped for good, whatever its row
+   *  says (`placement/append/classMoveSettle.ts`). */
+  retired?: boolean
   drawSource?: DrawSource
   sourceGeometry: Geometry
   /** Its local box, six bounds flat: what its pages lie in (`BlendCopy.localBox`), read
@@ -89,6 +92,13 @@ export function createWebgpuBlendState(context: SkyQualityOptions = {}) {
     /** Whether the translucent programs read the clouds' shade at each vertex. */
     cloudShade: readSetting(SKY_QUALITY_RULES, context, 'cloudShadowOnTranslucent'),
     blendGpu,
+    /** How many of `blendGpu` a class move retired (`BlendGpuItem.retired`): the others are those
+     *  the pass draws (`drawnItems.ts`). */
+    retiredItems: 0,
+    /** Moves at each park and each move back of a class move (`classMoveParked.ts`): what the walks
+     *  that skip retired items and roots are found again by (the object shadows' casters and ranges),
+     *  where a count stays the same through a swap. */
+    retireRevision: 0,
     /** The draws' index by node, its slots made at its first read (`../frame/render/movedNode.ts`). */
     blendIndex: { revision: 0 } as NodeIndex,
     visibleBlend,

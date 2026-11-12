@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { drawing, framed } from './encodeEffects.fixture.ts'
+import { drawing, encoder, framed } from './encodeEffects.fixture.ts'
 import { finishedGroup } from '../../post/finish/frame.ts'
 import { FINISH } from '../../post/finish/finishLayout.ts'
 import { fillDirectParams } from './encodeLights.ts'
@@ -24,7 +24,7 @@ test('the finishing and the lighting take the vignette and sharpening of the dra
   }
   const { environment } = rt.lights.store
   const sharpness = () => (
-    fillDirectParams(rt, rt.run.gate.cam, environment),
+    fillDirectParams(rt, rt.run.gate.cam, environment, encoder),
     directParams[DIRECT_AT.sharpness]
   )
   finishedGroup(rt, framed(rt, device), undefined)

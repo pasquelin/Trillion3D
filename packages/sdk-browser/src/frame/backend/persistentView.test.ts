@@ -24,6 +24,7 @@ import { raiseOutOfMemory } from '../../../../../tests/kit/fakeDevice/fakeWebgpu
 import { createGuideSet } from '../../guides/guideSet.ts'
 import { guidesMoved, guidesShown } from '../render/encodeGuides.ts'
 import { useWebgpuView } from './state/viewSwitch.ts'
+import { standInPresenter } from '../../gpu/core/presenter.fixture.ts'
 
 // The effects' code, which a frame that draws them waits for (`familyUse.ts`), arrived.
 await families.effects.load()
@@ -216,11 +217,9 @@ test('a view presents its bars on the main canvas, and clears a canvas of its ow
   const { rt } = await drawnQuad()
   const { view } = await addWebgpuView(rt, { rect: RECT })
   const presented: unknown[][] = []
-  view.gpu.presenter = {
+  view.gpu.presenter = standInPresenter({
     present: (...args: unknown[]) => (presented.push(args.slice(4)), true),
-    forget() {},
-    holds: () => false,
-  } as unknown as typeof view.gpu.presenter
+  })
   const picture = { x: 8, y: 4, width: 8, height: 8 }
   resizeWebgpuView(view, 0, 0, picture, RECT)
   for (let i = 0; i < 3 && !presented.length; i++) {
@@ -239,6 +238,23 @@ test('a view presents its bars on the main canvas, and clears a canvas of its ow
   assert.deepEqual(presented.at(-1), [picture, true, undefined], 'its own canvas cleared around it')
   view.gpu.presenter = undefined
   await removeWebgpuView(rt, view)
+})
+
+// A view placed on the main canvas puts the main view's image back from its display in a task the
+// main view takes no texture (`mainCanvasImage`): an image the main view composed onto the canvas
+// alone before is written into its display as the view is added, never composed again inside that
+// view's frame, from that view's words.
+test('a view placed on the main canvas has the main view’s image composed onto the canvas alone written into its display as it is added', async (t) => {
+  const { rt } = await drawnQuad()
+  const { gpu } = rt
+  gpu.composedDisplay = gpu.displayTexture
+  gpu.canvasOnly = gpu.images.canvas[0]
+  gpu.canvasOnly.composed.color = gpu.hdrView!
+  const compose = t.mock.method(gpu.deferred!, 'compose', () => {})
+  const { view: side } = await addWebgpuView(rt, { rect: RECT })
+  assert.equal(compose.mock.callCount(), 1, 'composed into the display as the view is added')
+  assert.equal(gpu.canvasOnly, undefined, 'the display holds the main view’s image')
+  await removeWebgpuView(rt, side)
 })
 
 test('each view keeps the change of the guides it last drew: one drawing them holds no other on it', async () => {

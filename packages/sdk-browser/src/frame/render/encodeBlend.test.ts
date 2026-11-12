@@ -17,7 +17,9 @@ import {
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { drawing } from './encodeEffects.fixture.ts'
 import { assertCalledInOrder } from './callOrder.fixture.ts'
-import { encodeBlend } from './encodeBlend.ts'
+import { encodeBlend, prepareBlend } from './encodeBlend.ts'
+import { drawSkySurfaces } from './encodeSkyMeshFace.ts'
+import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
 import { frontStamp } from '../../lighting/reflections/frontLayer.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -191,14 +193,9 @@ test('the lists of the lights are made before the surface cache is updated, and 
   )
 })
 
-test('the front pass drawn for this image is not drawn again', () => {
-  const rt = {
-    run: { frame: 7 },
-    gpu: { reflection: { front: { wanted: true, drawn: frontStamp(7) } }, depthTexture: {} },
-    vis: { gpuHiz: {}, blendPipelines: {} },
-    blendState: { runCount: 1 },
-  } as unknown as WebgpuPagesRuntime
-  const unused = new Proxy(
+/** An encoder any use of which throws. */
+const unusedEncoder = () =>
+  new Proxy(
     {},
     {
       get: () => {
@@ -206,5 +203,49 @@ test('the front pass drawn for this image is not drawn again', () => {
       },
     },
   ) as GPUCommandEncoder
-  assert.equal(encodeFrontPass(rt, {} as GPUDevice, unused), undefined)
+
+test('the front pass drawn for this image is not drawn again', () => {
+  const rt = {
+    run: { frame: 7 },
+    gpu: { reflection: { front: { wanted: true, drawn: frontStamp(7) } }, depthTexture: {} },
+    vis: { gpuHiz: {}, blendPipelines: {} },
+    blendState: { runCount: 1 },
+  } as unknown as WebgpuPagesRuntime
+  assert.equal(encodeFrontPass(rt, {} as GPUDevice, unusedEncoder()), undefined)
+})
+
+/** A session whose pass holds every resource, and one item, which a class move retired. */
+function retiredOnly() {
+  const made = {}
+  const vis = ['blendBindGroupLayout', 'blendPipelines', 'textures', 'mapsSampler']
+  const buffers = ['itemBuffer', 'viewBuffer', 'argsBuffer', 'expandedBuffer']
+  const held = (names: string[]) => Object.fromEntries(names.map((name) => [name, made]))
+  return {
+    run: { frame: 3 },
+    timing: { transparentPrepareMs: 0 },
+    gpu: held(['hdrView', 'depthView', 'zeroUv']),
+    vis: held([...vis, 'concatPos', 'concatUv', 'concatNrm']),
+    blendState: {
+      blendGpu: [{ retired: true }],
+      retiredItems: 1,
+      preparedFrame: -1,
+      ...held(buffers),
+    },
+  } as unknown as WebgpuPagesRuntime
+}
+
+test('a session whose every blend item a class move retired encodes nothing of the pass, as one that never held a blend', () => {
+  const rt = retiredOnly()
+  assert.equal(prepareBlend(rt, unusedEncoder(), {} as EngineCamera), false, 'not prepared')
+  assert.equal(rt.blendState.preparedFrame, -1, 'no image prepared it')
+  assert.equal(rt.timing.transparentPrepareMs, 0, 'no time spent')
+})
+
+test('a face of the sky meshes whose plan holds only retired items is empty, never waiting image after image', () => {
+  const rt = retiredOnly()
+  assert.equal(
+    drawSkySurfaces(rt, {} as GPUDevice, unusedEncoder(), false, false),
+    'empty',
+    'the cube keeps the atmosphere, as with no blend',
+  )
 })

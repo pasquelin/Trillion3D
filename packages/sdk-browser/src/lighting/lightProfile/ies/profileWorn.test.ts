@@ -64,7 +64,7 @@ test('a lamp wearing a profile read names it in its record with the profile’s 
   lights.sync(api)
   const [kept] = [...api.records.values()].filter((each) => each.kind === 'spot')
   assert.deepEqual([kept.iesProfile, kept.iesBrightness], [profile.id, 200], 'its id written back')
-  assert.throws(() => (named.iesProfile = {} as never), { code: 'INVALID_SCENE_LIGHT' })
+  assert.throws(() => (named.iesProfile = {} as never), TypeError)
 })
 
 /** The brightness the record of `light`, alone in a scene, carries. */

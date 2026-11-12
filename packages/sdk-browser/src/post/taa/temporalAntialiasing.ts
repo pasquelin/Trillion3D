@@ -220,6 +220,8 @@ function passMembers(
     askFused: analysis.askFused,
     /** Starts the steps that read translucency drawn smaller than the image (`TaaAnalysis.startReduced`). */
     startReduced: analysis.startReduced,
+    /** Compiles them, its caller waiting for them (`TaaAnalysis.prepareReduced`). */
+    prepareReduced: analysis.prepareReduced,
     /** Whether every program of the pass's chain is compiled — the analysis of `work`, the update
      *  and the resolve (`encode`'s arguments) —, each missing one asked: a pass whose steps read
      *  what the ones before wrote runs whole or not at all. */
