@@ -24,7 +24,9 @@ function rig(jolt: Module) {
   const box = { ...body(id(1), 2, 1, 0.5), friction: 0, restitution: 1, damping: [0, 0] as const }
   writer.add({ ...box, mass: 10 })
   jolt.step(writer.take(), 0)
-  /** The box put 0.5 mm into the floor, falling at `SPEED`, one step taken: its speed up after. */
+  /** The box put 0.5 mm into the floor, falling at `SPEED`, one step taken: its speed up after, to
+   *  the centimetre a second. A dead landing leaves it a float's rounding from rest on either side,
+   *  which rounds to 0 or -0: both read 0, a speed's sign meaning nothing at rest. */
   return () => {
     writer.teleport(1, [0, 0.4995, 0], [0, 0, 0, 1])
     writer.velocity(1, [0, -SPEED, 0])
@@ -35,7 +37,7 @@ function rig(jolt: Module) {
       (r) => (words[r] & BODY_INDEX) === 1,
     )
     assert.ok(at !== undefined, 'the box is posed')
-    return Math.round(floats[at + 9] * 100) / 100
+    return Math.round(floats[at + 9] * 100) / 100 + 0
   }
 }
 
