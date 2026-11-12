@@ -55,6 +55,51 @@ test('a narrow scene is lit by the narrow program, a wide one never is', async (
   lighting.dispose()
 })
 
+test('a narrow scene whose lamp comes to take a shadow, or whose capture lands, is lit by the wide twin while its own program compiles: the main view’s image never unlit, a page view drawn after it in the tick waiting for nothing', async () => {
+  const gpu = fakeDevice(),
+    { device } = gpu
+  const lighting = await createDeferredLighting(device)
+  const { labels, draw } = recorder(gpu, lighting)
+  const lights = {} as GPUBuffer
+  // A shadowed sun, no local light, no capture made: the narrow program of that key, its wide twin beside it.
+  const sun = { narrow: true, localless: true, captureless: true, lobeless: true }
+  draw(sun)
+  await lighting.settle()
+  draw(sun)
+  /** One tick of two views on the shared lighting: the main view's image, then whether the page
+   *  view's hold waits for a program (`litProgramPending`: the main view's bind left none lit, or
+   *  the program of the key still compiles with none to lend) and its image. */
+  const tick = (key: typeof sun) => [
+    draw(key),
+    !lighting.usesContract || !!lighting.awaited({ lights, ...key }),
+    draw(key),
+  ]
+  // A shadowed lamp added: its key leaves out no local light's shadow code.
+  const lamp = { ...sun, localless: false }
+  assert.deepEqual(tick(lamp), [true, false, true], 'the lamp’s tick: both views lit, none held')
+  await lighting.settle()
+  draw(lamp)
+  // A reflection capture made: its key reads the captures.
+  const captured = { ...lamp, captureless: false }
+  assert.deepEqual(tick(captured), [true, false, true], 'the capture’s tick: the same')
+  await lighting.settle()
+  draw(captured)
+  assert.deepEqual(
+    labels().map((label) => (label.startsWith('DIRECT_NARROW') ? 'narrow' : label)),
+    [
+      'narrow',
+      'DIRECT_LOBELESS',
+      'DIRECT_LOBELESS',
+      'narrow',
+      'DIRECT_LOBELESS',
+      'DIRECT_LOBELESS',
+      'narrow',
+    ],
+    'each key’s own narrow program once it lands, the wide twin in the tick before',
+  )
+  lighting.dispose()
+})
+
 test('a scene with no shadow slot is lit with no shadow code, a shadowed one never is (#1249)', async () => {
   const unshadowed = contractLightingShader(false, { unshadowed: true, lobeless: true })
   assert.doesNotMatch(unshadowed, /shade=shadowFactor\(/, 'no shadow read')
