@@ -122,12 +122,15 @@ function partsOf(world: Awaited<ReturnType<typeof ragdollWorld>>) {
   })
 }
 
-/** A world of one humanoid let fall limp from 2 m up, made by its first frame. */
+/** A world of one humanoid let fall limp from 2 m up, made by its first frame: its fall's reflexes
+ *  off, their state being the module's own, which no carry hands on (docs/PHYSICS.md, "Not
+ *  carried") — a fresh module begins them anew, its arms a few cm/s off the ended one's. */
 async function falling() {
   const world = await ragdollWorld()
   const { model, ragdoll } = world.place()
   model.position.y = 2
   ragdoll.fall()
+  ragdoll.reflexes = { brace: 0, protectHead: 0, windmill: 0 }
   world.frame()
   return world
 }
