@@ -8,6 +8,10 @@
 // happens in one image, the stage found made. Before, the stage was started at the entry of the image the move
 // landed in and asked by that same image, the next one held on it; then the targets were granted
 // before their compositions were compiled, and the frame that made them was held on those.
+// The test plays the device: it holds those compiles back and lets them land one at a time, as late
+// as a slow device, every image checked (`landOneByOne`). The join asks them in turns — the front
+// stage with the blend programs the copies' surfaces have them built again with (`grantGraphs`), the
+// translucency targets' programs once those landed —: none may be let land before it is asked.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
@@ -38,14 +42,82 @@ async function image(rt: WebgpuPagesRuntime) {
   await flushWebgpuPages(rt)
 }
 
-/** Whether a pipeline of the module `label` compiles only when the test lets it: the front stages
- *  and the translucency's compositions. */
-const gated = (label = '') =>
-  label.includes('front stage') || label.includes('translucency compose')
+/** The compiles the test holds back, by their module's label: the front stages, and the programs of
+ *  the translucency targets — their compositions, the smaller layers' depth, responsiveness,
+ *  feedback and upsample, the late composition. */
+const HELD_BACK = /front stage|translucency (compose|upsample|depth|responsive|feedback|late)/
 
-/** `surface`'s drawable moved into the blend pass of a session opened opaque with `options`, its
- *  front stage and the compositions of its translucency targets compiling until the test lets them:
- *  no image held before the swap nor at it. */
+/** The entry of the blend programs' responsiveness pass, whose compiles the test holds back too. */
+const RESPONSIVE_PASS = 'fsBlendResponsive'
+
+/** The name a compile of `stage` is held back by (`HELD_BACK`, `RESPONSIVE_PASS`): its module's
+ *  label as the engine wrote it, without the session's tag (`sessionHandle.ts`); none for one that
+ *  compiles as asked. */
+function heldName(stage: GPUProgrammableStage | undefined) {
+  if (stage?.entryPoint === RESPONSIVE_PASS) return RESPONSIVE_PASS
+  const label = (stage?.module.label ?? '').replace(/ @t3d:\d+$/, '')
+  return HELD_BACK.test(label) ? label : undefined
+}
+
+/** A compile held back: what it compiles, and its landing. */
+type Held = { name: string; land: () => void }
+
+/** From now on the compiles of `device` the test names (`heldName`) wait in `late` until it lets
+ *  each land; every other one compiles as asked. */
+function holdBack(device: GPUDevice, late: Held[]) {
+  const render = device.createRenderPipelineAsync.bind(device),
+    compute = device.createComputePipelineAsync.bind(device)
+  const held = <P>(name: string | undefined, compile: () => Promise<P>) =>
+    name === undefined
+      ? compile()
+      : new Promise<P>((made) => late.push({ name, land: () => made(compile()) }))
+  device.createRenderPipelineAsync = (descriptor) =>
+    held(heldName(descriptor.fragment), () => render(descriptor))
+  device.createComputePipelineAsync = (descriptor) =>
+    held(heldName(descriptor.compute), () => compute(descriptor))
+}
+
+/** The images a compile is held through before it lands: a frame that waits for it is held. */
+const STEP = 2
+
+/**
+ * The compiles held back (`late`) let land one at a time, the first asked first, each once `STEP`
+ * images were drawn while one is held — those the join asks once others landed included —, every
+ * image checked: none held (`held`, the count before the move); the drawable drawn once, in its old
+ * class until the move is swapped in — never while a compile asked before that image is held —, in
+ * its new one from then on; and, the swap past, `STEP` images more with none held back. The names
+ * of the compiles landed before the swap.
+ */
+async function landOneByOne(rt: WebgpuPagesRuntime, late: Held[], held: number) {
+  const landed: string[] = []
+  let swapped: number | undefined,
+    waited = 0
+  for (let drawn = 1; drawn <= 200; drawn++) {
+    const holding = late.length > 0
+    await image(rt)
+    assert.equal(heldOnPipelines(rt), held, 'no image held while the programs land one by one')
+    const { live, blended } = census(rt)
+    if (swapped === undefined && blended) {
+      assert.ok(!holding, 'swapped in only once every program asked before landed')
+      swapped = drawn
+    }
+    assert.deepEqual([live, blended], [1, Number(swapped !== undefined)], 'one class, every image')
+    waited = holding ? waited + 1 : 0
+    if (waited === STEP) {
+      const { name, land } = late.shift()!
+      if (swapped === undefined) landed.push(name)
+      land()
+      waited = 0
+    }
+    if (swapped !== undefined && drawn - swapped >= STEP && !late.length && still(rt))
+      return landed
+  }
+  return assert.fail('the move swapped in and settled once its programs landed')
+}
+
+/** `surface`'s drawable moved into the blend pass of a session opened opaque with `options`, the
+ *  compiles the test names held back until it lets them land one by one (`landOneByOne`): no image
+ *  held before the swap nor at it. The names of the compiles landed before the swap. */
 async function firstMove(surface: PageSurface, options: Partial<EngineContext> = {}) {
   const source = rowSource(surface)
   // A view whose depth pyramid folds the transparents in: the front pass runs once one is drawn.
@@ -54,13 +126,9 @@ async function firstMove(surface: PageSurface, options: Partial<EngineContext> =
     { hizFoldTransparents: true, ...options },
     { ...BACKEND, asyncPipelines: true },
   )
-  // From now on those compile when the test lets them (`gated`); every other pipeline as asked.
-  const late: (() => void)[] = []
-  const compile = gpu.device.createRenderPipelineAsync.bind(gpu.device)
-  gpu.device.createRenderPipelineAsync = (descriptor) =>
-    gated(descriptor.fragment?.module.label)
-      ? new Promise<GPURenderPipeline>((made) => late.push(() => made(compile(descriptor))))
-      : compile(descriptor)
+  // From now on those compile when the test lets them (`heldName`); every other pipeline as asked.
+  const late: Held[] = []
+  holdBack(gpu.device, late)
   const held = heldOnPipelines(rt)
   assert.equal(writeMode(rt, [surface], 'blend', 0.5), undefined, 'taken')
   for (let at = 0; at < 40 && !late.length; at++) await image(rt)
@@ -71,22 +139,34 @@ async function firstMove(surface: PageSurface, options: Partial<EngineContext> =
     assert.deepEqual([census(rt).live, census(rt).blended], [1, 0], 'the old class, every image')
   }
   assert.equal(heldOnPipelines(rt), held, 'no image held while it compiles')
-  for (const land of late.splice(0)) land()
+  const landed = await landOneByOne(rt, late, held)
   await imagesUntil(rt, () => still(rt) && census(rt).blended === 1)
   assert.equal(heldOnPipelines(rt), held, 'none held at the swap: the stage found made')
+  return landed
 }
 
+/** Each of `names` landed before the swap (`landOneByOne`), as `heldName` names it. */
+const landedBefore = (landed: readonly string[], ...names: string[]) =>
+  assert.deepEqual(
+    names.filter((name) => !landed.includes(name)),
+    [],
+    `compiled before the swap, of ${landed.join(', ')}`,
+  )
+
 test('the first move into the blend pass holds no image: the old class is drawn until the front stage it binds is compiled, then swapped in one image', async () => {
-  await firstMove(surfaceOf())
+  const landed = await firstMove(surfaceOf())
+  landedBefore(landed, 'Trillion3D front stage', 'Trillion3D translucency compose')
 })
 
 test('the first move into the blend pass of a session whose translucency is drawn smaller than the image holds no image: the programs of the smaller targets are compiled before they are made', async () => {
-  await firstMove(surfaceOf(), { translucencyScreenPercentage: 50 })
+  const landed = await firstMove(surfaceOf(), { translucencyScreenPercentage: 50 })
+  landedBefore(landed, 'Trillion3D translucency upsample', 'Trillion3D translucency depth')
 })
 
 test('the first move into the blend pass of a layer drawn after the motion blur holds no image: the late composition is compiled before the targets add its set', async () => {
   const late = { color: 0x00ff00, side: G.DOUBLE_SIDE, translucencyPass: 'afterMotionBlur' }
-  await firstMove(G.basicSurface(late))
+  const landed = await firstMove(G.basicSurface(late))
+  landedBefore(landed, 'Trillion3D translucency late')
 })
 
 test('the first move into the blend pass of a layer that marks its responsiveness, on a view the temporal pass draws, holds no image: the programs it reaches are compiled responsive before it joins', async () => {
@@ -94,5 +174,6 @@ test('the first move into the blend pass of a layer that marks its responsivenes
     ...{ color: 0x00ff00, side: G.DOUBLE_SIDE },
     ...{ translucencyPass: 'beforeDepthOfField', responsive: 'full' },
   }
-  await firstMove(G.basicSurface(marking), { temporalAntialiasing: true })
+  const landed = await firstMove(G.basicSurface(marking), { temporalAntialiasing: true })
+  landedBefore(landed, RESPONSIVE_PASS)
 })
