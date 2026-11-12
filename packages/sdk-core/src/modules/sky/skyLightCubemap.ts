@@ -6,13 +6,13 @@ import { isRecord, type Refuse } from '../../contracts/nameMatch.ts'
  * the fog's cubemap's: `size` texels across a face and `texels`, the six faces in the order `+x, −x,
  * +y, −y, +z, −z` of a cube texture looked up by the scene's own direction (+y up), each row by row
  * from its top-left corner, three linear numbers a texel — radiance, as much as the light holds. The
- * data is not copied, and a cube is its `texels` array: a write of the sky that holds the same
- * array is the same cube, none of its numbers read again — a write of another field beside it costs
- * the sky's settings, never the cube's size —, so numbers written into it after it is set are not seen;
- * another array is another cube, read through and made again. A page that changes a cube gives a
- * new array (the ambient cubemap's switch, given its cube again, reads it again:
- * `renewSkyLightCubemap`). The engine makes the texture of it, and keeps it while the cube is the
- * same.
+ * data is not copied, and a cube is its `texels` array, a typed array or a plain one alike: a write
+ * of the sky that holds the same array is the same cube, none of its numbers read again — a write of
+ * another field beside it costs the sky's settings, never the cube's size (`SKY_MODULE.data`) —, so
+ * numbers written into it after it is set are not seen; another array is another cube, read through
+ * and made again. A page that changes a cube gives a new array (the ambient cubemap's switch, given
+ * its cube again, reads it again: `renewSkyLightCubemap`). The engine makes the texture of it, and
+ * keeps it while the cube is the same.
  *
  * A blend (`SkyLightCubemapBlend`) mixes the source with a second cube by `fraction`, for a sky
  * lighting that moves between two times of the day: 0 is the source alone, 1 the destination alone,

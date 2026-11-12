@@ -25,6 +25,11 @@ export interface ModuleDescriptor<Name extends string = string> {
   readonly requires: readonly string[]
   /** Its sub-features, each switched alone. */
   readonly parts: readonly string[]
+  /** The fields of its parts that hold data the module reads by identity, never by value — a cube
+   *  given as numbers —, by their paths from the part (`skyLight.cubemap.texels`): whatever holds
+   *  them, a typed array or a plain one, a write that holds the same one again is no change and
+   *  another one a change, its elements never read to tell (`./manager.ts`). None by default. */
+  readonly data?: readonly string[]
 }
 
 /** What a source decided for a module: off, or on with the parts it switched or set. */
@@ -40,17 +45,21 @@ export interface ModuleState {
   readonly parts: Readonly<Record<string, false | ModulePartFields>>
 }
 
-/** Freezes `descriptor` after checking that its part names are unique and that it does not require
- *  itself. */
+/** Freezes `descriptor` after checking that its part names are unique, that it does not require
+ *  itself and that each data field it declares is in one of its parts. */
 export function defineModule<const D extends ModuleDescriptor>(descriptor: D): Readonly<D> {
-  const { name, parts, requires } = descriptor
+  const { name, parts, requires, data = [] } = descriptor
   if (new Set(parts).size !== parts.length)
     throw new TypeError(`Module ${name} declares a part name twice: ${parts.join(', ')}`)
   if (requires.includes(name)) throw new TypeError(`Module ${name} requires itself`)
+  for (const path of data)
+    if (!parts.includes(path.split('.')[0]!) || !path.includes('.'))
+      throw new TypeError(`Module ${name} declares data in no field of its parts: ${path}`)
   return Object.freeze({
     ...descriptor,
     requires: Object.freeze([...requires]),
     parts: Object.freeze([...parts]),
+    data: Object.freeze([...data]),
   })
 }
 
