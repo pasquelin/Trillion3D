@@ -56,6 +56,14 @@ let copiesKernels: ReturnType<typeof leafKernels> | undefined
 const leafCopiesKernel = (parented: boolean) =>
   (copiesKernels ??= leafKernels(TREE_LEAVES_PASS, treeLeavesWgsl(true)))(parented)
 
+/** Whether the copies' leaves kernel of width `parented` is compiled on `device`, the other width's
+ *  started too: a tree made again at the other width (a growth that repacks it) fits the copies'
+ *  leaves at once, while the cut's variant for copies runs on. */
+function copiesCompiled(device: GPUDevice, parented: boolean) {
+  leafCopiesKernel(!parented)(device).start()
+  return chainCompiled(leafCopiesKernel(parented)(device))
+}
+
 /** What the pass's groups read live while it binds them: the frame words and the nodes of the cut
  *  whose tree it writes the leaves of, its leaves, the composed roots they are owed and the
  *  placements' records the kernel of copies reads. */
@@ -168,12 +176,12 @@ export function treeLeaves(rt: WebgpuPagesRuntime): TreeLeaves {
       !!rt.gpu.device &&
       chainCompiled(leafKernel(parented)(rt.gpu.device)),
     // A session that draws copies that fade, its records sent: their kernel once compiled — started
-    // here, no frame waiting for it —, the plain leaves until then: never a fit held.
+    // here, both widths, no frame waiting for them —, the plain leaves until then: never a fit held.
     copies: (parented) =>
       rt.vis.fadesCopies &&
       !!rt.vis.placementGpu &&
       !!rt.gpu.device &&
-      chainCompiled(leafCopiesKernel(parented)(rt.gpu.device)),
+      copiesCompiled(rt.gpu.device, parented),
     encode: (encoder, tables, named) => encodeLeaves(rt, encoder, tables, named),
   }
 }
