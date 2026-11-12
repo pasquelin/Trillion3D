@@ -1,6 +1,7 @@
 import { smallBindEntries, type SmallBindResources } from '../../gpu/bind/bindEntries.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
-import { liveResources } from '../../gpu/bind/liveEntries.ts'
+import { liveResources, resourceEntry } from '../../gpu/bind/liveEntries.ts'
+import { RASTER_FINAL_DEPTH } from './contract.ts'
 import { computeBufferEntry } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import type { GpuRasterInput } from './types.ts'
@@ -14,9 +15,15 @@ export const hardwareWorkLayout = oncePerDevice((device: GPUDevice) =>
   }),
 )
 
-/** The software raster's entries over the image `current()` reads, `work` and the pass lists `lists`. */
-const rasterEntries = (current: () => GpuRasterInput, work: GPUBuffer, lists: () => GPUBuffer) =>
-  smallBindEntries(
+/** The software raster's entries over the image `current()` reads, `work` and the pass lists `lists`;
+ *  without the 64-bit word (`wide`), the image's final depth too, the pyramid's level 0. */
+const rasterEntries = (
+  current: () => GpuRasterInput,
+  work: GPUBuffer,
+  lists: () => GPUBuffer,
+  wide: boolean,
+) => [
+  ...smallBindEntries(
     liveResources<SmallBindResources>({
       indices: () => current().indices,
       positions: () => current().positions,
@@ -32,7 +39,9 @@ const rasterEntries = (current: () => GpuRasterInput, work: GPUBuffer, lists: ()
       frame: () => current().frame,
       noise: () => current().noise,
     }),
-  )
+  ),
+  ...(wide ? [] : [resourceEntry(RASTER_FINAL_DEPTH, () => current().hizView)]),
+]
 
 /**
  * The raster's groups, each made again when a resource it names moved: the software raster's
@@ -60,7 +69,7 @@ export function createRasterBindings(
     hardware,
     raster(input: GpuRasterInput) {
       current = input
-      const entries = (rasterIdentity.entries[0] ??= rasterEntries(read, work, lists))
+      const entries = (rasterIdentity.entries[0] ??= rasterEntries(read, work, lists, wide))
       if (rasterIdentity.entriesMoved(layouts.raster)) rasterGroup = undefined
       return (rasterGroup ??= device.createBindGroup({ layout: layouts.raster, entries }))
     },

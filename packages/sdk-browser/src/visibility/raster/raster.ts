@@ -4,6 +4,7 @@ import {
   LIST_DISPATCH,
   MODE_DEPTH,
   MODE_ID,
+  RASTER_FINAL_DEPTH,
   RASTER_PASSES,
   RASTER_PASS_MAIN,
   RASTER_PASS_POST,
@@ -315,7 +316,11 @@ function rasterPipelinesOf(device: GPUDevice, rasters: GraphRasters) {
   const wide = hasWideAtomics(device)
   // The masks and the offsets the session's surfaces wear, held at its open.
   const wpo = visibilityWpo(rasters)
-  const rasterLayout = device.createBindGroupLayout({ entries: rasterLayoutEntries() })
+  // Without the 64-bit word, the image's final depth its identifier phase reads.
+  const finalDepth = wide ? [] : [computeTextureEntry(RASTER_FINAL_DEPTH, 'unfilterable-float')]
+  const rasterLayout = device.createBindGroupLayout({
+    entries: [...rasterLayoutEntries(), ...finalDepth],
+  })
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [rasterLayout] })
   const { native, tag } = nativeOrPolyfill(gpuCapsOf(device), 'subgroups')
   const label = `Trillion3D software raster (${tag})`
