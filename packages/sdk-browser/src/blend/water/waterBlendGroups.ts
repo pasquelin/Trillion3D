@@ -1,6 +1,6 @@
 import { BLEND_BINDINGS } from '../../gpu/bind/bindLayout.ts'
 import { blendLayoutEntriesOf } from '../groupLayouts.ts'
-import { blendEntries, blendGroupsOf } from '../identity.ts'
+import { blendGroupsOf, keptBlendGroup } from '../identity.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /** The water's passes drawn over a part of the blend group (group 0): its shading (`fsWater`) and its composite (`fsWaterComposite`). */
@@ -46,7 +46,7 @@ function waterBlendEntry(
   return visibility ? { ...entry, visibility } : undefined
 }
 
-/** The entries of the layout of the water's `pass` over the blend group's `entries` (`waterBlendEntry`). */
+/** @internal The entries of the layout of the water's `pass` over the blend group's `entries` (`waterBlendEntry`). */
 export const waterBlendEntries = (
   pass: WaterBlendPass,
   entries: readonly GPUBindGroupLayoutEntry[],
@@ -82,19 +82,20 @@ export function waterBlendLayout(
  *  made once an identity slot as the shared group is, and voided with it (`voidStaleBlendGroups`). */
 export function waterBlendGroup(rt: WebgpuPagesRuntime, device: GPUDevice, pass: WaterBlendPass) {
   const { identity, waterGroups } = blendGroupsOf(rt)
-  return (waterGroups[pass][identity.slot] ??= keptGroup(rt, device, pass))
+  return (waterGroups[pass][identity.slot] ??= waterPassGroup(rt, device, pass))
 }
 
-/** The group of the water's `pass` over the image's blend layout: the image's entries of the bindings its layout holds, all of them where
- *  that layout is the blend layout itself. */
-function keptGroup(rt: WebgpuPagesRuntime, device: GPUDevice, pass: WaterBlendPass) {
+/** The group of the water's `pass` over the image's blend layout (`keptBlendGroup`): the image's entries of the bindings its layout
+ *  holds, all of them where that layout is the blend layout itself. */
+function waterPassGroup(rt: WebgpuPagesRuntime, device: GPUDevice, pass: WaterBlendPass) {
   const blend = rt.vis.blendBindGroupLayout!,
     known = blendLayoutEntriesOf(blend)
   const kept = known && new Set(waterBlendEntries(pass, known).map((entry) => entry.binding))
-  const entries = (blendGroupsOf(rt).identity.entries[0] ??= blendEntries(rt))
-  return device.createBindGroup({
-    label: `Trillion3D water ${pass} blend`,
-    layout: waterBlendLayout(device, blend, pass),
-    entries: kept ? entries.filter((entry) => kept.has(entry.binding)) : entries,
-  })
+  return keptBlendGroup(
+    rt,
+    device,
+    waterBlendLayout(device, blend, pass),
+    (entry) => !kept || kept.has(entry.binding),
+    `Trillion3D water ${pass} blend`,
+  )
 }
