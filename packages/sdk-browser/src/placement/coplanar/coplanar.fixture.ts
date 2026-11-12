@@ -13,8 +13,8 @@ export type Placed = {
   over?: boolean
 }
 
-/** A detector over `placed`, by rank, its placements' worlds translations; `flush` gives every placement's layer, `changes`
- *  the placements told changed, `last` what the last flush did. */
+/** A detector over `placed`, by rank, its placements' worlds translations; `flush` gives every placement's layer — the
+ *  compiled primitives' deepest own layer `compiled` —, `changes` the placements told changed, `last` what the last flush did. */
 export function placedWorld(placed: Placed[]) {
   const matrix = (p: Placed) => {
     const [x, y, z] = p.at ?? [0, 0, 0]
@@ -29,8 +29,8 @@ export function placedWorld(placed: Placed[]) {
   })
   const changes: number[] = []
   let last: CoplanarFlush = { deepest: 0, clamped: 0, walked: 0, laid: 0 }
-  const flush = () => {
-    last = layers.flush((r) => changes.push(r))
+  const flush = (compiled = 0) => {
+    last = layers.flush((r) => changes.push(r), compiled)
     return placed.map((_, r) => layers.layerOf(r))
   }
   return { layers, flush, changes, last: () => last }
