@@ -6,6 +6,7 @@ import {
   firstImageShown,
   followLanding,
   heldCompiles,
+  lastProgramAsked,
   noteFirstImage,
   pipelinesCompiling,
   pipelinesSettled,
@@ -112,6 +113,26 @@ test('a program swapped in is waited for by a page’s read until it lands, by n
   assert.ok(swapsSettled(device))
   known.settle()
   await drained()
+  assert.equal(swapsSettled(device), undefined)
+})
+
+test('a program swapped in through a follow of its own — a promise made at each follow, over compiles asked as they started — counts no ask, and the last asked stays the program’s', async () => {
+  const device = {} as GPUDevice
+  const own = deferred()
+  track(device, own.promise, false, 'BLEND program')
+  const asked = programsAsked(device)
+  const prepare = async () => void (await own.promise)
+  followLanding(
+    device,
+    { pending: true, label: 'blend lit program', prepare },
+    { resourcesChanged() {} },
+    1,
+  )
+  assert.equal(programsAsked(device), asked, 'one program, counted once, as it was asked')
+  assert.equal(lastProgramAsked(device), 'BLEND program', 'named as the program, not its follow')
+  assert.ok(swapsSettled(device), 'a page’s read waits for it')
+  own.settle()
+  await new Promise((next) => setImmediate(next))
   assert.equal(swapsSettled(device), undefined)
 })
 
