@@ -23,8 +23,15 @@ import type { TargetReading } from './readings.ts'
 /** A world's variant: drawn as the lots draw (`lot`), or without one of their steps: the cutout
  *  clusters unordered (`unordered`), an opaque row's depth read before its write (`readsOpaque`),
  *  the identifier phase's test an atomic load of the plane of keys (`atomicIds`), the plane of keys
- *  not seeded with the hardware raster's depth (`unseeded`: the seed's kernel writes nothing). */
-export type RasterVariant = 'lot' | 'unordered' | 'readsOpaque' | 'atomicIds' | 'unseeded'
+ *  not seeded with the hardware raster's depth (`unseeded`: the seed's kernel writes nothing); or
+ *  without them all at once, as before the lots (`before`). */
+export type RasterVariant =
+  | 'lot'
+  | 'unordered'
+  | 'readsOpaque'
+  | 'atomicIds'
+  | 'unseeded'
+  | 'before'
 
 /** What a world read: its targets and the cut its held image shows; how many modules of the software raster its device made, how
  *  many rewrites took and the ones whose step's text a module lacked; how many times a compute pass set the hardware depth's seed;
@@ -45,32 +52,36 @@ type Rewrite = { label: string; lot: string; before: string }
 const RASTER_MODULE = 'Trillion3D software raster',
   DEPTH_SEED_LABEL = 'Trillion3D software depth seed'
 
-/** Each variant's rewrites: none for the lots themselves, nor for the unordered world, which turns a setting off. */
+/** The steps a module's text holds, each given back the text it replaced: an opaque row's blind write, the identifier phase's
+ *  read of level 0, the seed's store. */
+const READS_OPAQUE: Rewrite = {
+    label: RASTER_MODULE,
+    lot: '(ids||cutout)&&!rasterPasses(offset,pixel,key,ids)',
+    before: '!rasterPasses(offset,pixel,key,ids)',
+  },
+  ATOMIC_IDS: Rewrite = {
+    label: RASTER_MODULE,
+    lot: 'if(ids){return textureLoad(finalDepth,pixel,0).r==bitcast<f32>(key);}',
+    before: '',
+  },
+  UNSEEDED: Rewrite = {
+    label: DEPTH_SEED_LABEL,
+    lot: 'work[pixelOffset(p)]=bitcast<u32>(textureLoad(hwDepth,vec2i(p),0))&0x7fffffffu;',
+    before: '',
+  }
+
+/** Each variant's rewrites: none for the lots themselves, nor for the unordered world, which turns a setting off; every one for
+ *  the world as before the lots, which turns that setting off too. */
 const REWRITES: Record<RasterVariant, readonly Rewrite[]> = {
   lot: [],
   unordered: [],
-  readsOpaque: [
-    {
-      label: RASTER_MODULE,
-      lot: '(ids||cutout)&&!rasterPasses(offset,pixel,key,ids)',
-      before: '!rasterPasses(offset,pixel,key,ids)',
-    },
-  ],
-  atomicIds: [
-    {
-      label: RASTER_MODULE,
-      lot: 'if(ids){return textureLoad(finalDepth,pixel,0).r==bitcast<f32>(key);}',
-      before: '',
-    },
-  ],
-  unseeded: [
-    {
-      label: DEPTH_SEED_LABEL,
-      lot: 'work[pixelOffset(p)]=bitcast<u32>(textureLoad(hwDepth,vec2i(p),0))&0x7fffffffu;',
-      before: '',
-    },
-  ],
+  readsOpaque: [READS_OPAQUE],
+  atomicIds: [ATOMIC_IDS],
+  unseeded: [UNSEEDED],
+  before: [READS_OPAQUE, ATOMIC_IDS, UNSEEDED],
 }
+/** The variants whose cutout clusters are drawn unordered (`depthBucketing` off). */
+const UNORDERED: readonly RasterVariant[] = ['unordered', 'before']
 
 /** The rewrites of the world opening now, and what its device made and set. */
 let rewriting: readonly Rewrite[] = []
@@ -154,7 +165,7 @@ export async function shot(variant: RasterVariant): Promise<RasterReading> {
   rewriting = REWRITES[variant]
   try {
     return await inWorld(false, async (world) => {
-      populateCutouts(world, variant === 'unordered')
+      populateCutouts(world, UNORDERED.includes(variant))
       const { ids, depth, visibility, size, cut } = await heldTargets(world)
       return { ids, depth, visibility, size, cut, ...tally, errors: raised.slice(errors) }
     })
