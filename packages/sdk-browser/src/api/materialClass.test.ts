@@ -1,6 +1,7 @@
 // A material moved between opaque, masked and blended inside the session: its surfaces
 // are drawn as the open draws that class, each engine is told to move its drawables, and an engine
-// that lays the class out at open refuses by name before any write.
+// whose drawables cannot join their new pass — on WebGPU, a node no rows place — refuses by name
+// before any write.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { scene } from './materialApi.fixture.ts'
@@ -33,7 +34,7 @@ test('each of the six class changes lands in every surface, and the engines move
   assert.equal(api.material('0').alphaMode, 'opaque', 'a cutoff never masks an opaque material')
 })
 
-test('WebGPU moves a material between opaque and masked, and refuses blended by name', async () => {
+test('WebGPU moves a material between opaque and masked, and refuses blended by name for drawables no rows place', async () => {
   const { api, floor, refreshes } = await scene()
   const version = floor[0].version
   for (const [id, patch] of [

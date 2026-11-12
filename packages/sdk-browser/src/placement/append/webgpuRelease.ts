@@ -17,21 +17,14 @@ import { coverPagesOf } from '../../frame/prepare/rootCover.ts'
 import { pageAddress } from '../../geometry/rows/page/pageSlots.ts'
 import { pageRequestUrl } from '../../geometry/selection/requests.ts'
 import { dropPage } from '../../frame/io/pageApi.ts'
-import { rootRankOfRow } from '../update.ts'
+import { rootsOfRows } from '../update.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { shut } from '../growth/growthOf.ts'
+import { pendingClassMoves } from './classMoves.ts'
 
 /** The roots that read a row of `source`, one per row a root reads. */
-function rootsOf(rt: WebgpuPagesRuntime, source: DrawSource) {
-  const roots = rt.layout.selectionRoots,
-    rows = source.rows,
-    found: ClusterRoot<PageRec>[] = []
-  for (let row = 0; rows && row < rows.capacity; row++) {
-    const root = roots[rootRankOfRow(roots, rows, row)]
-    if (root) found.push(root)
-  }
-  return found
-}
+const rootsOf = (rt: WebgpuPagesRuntime, { rows }: DrawSource) =>
+  rows ? rootsOfRows(rt.layout.selectionRoots, rows).map(({ root }) => root) : []
 
 /** The pages `roots` read, each once: their placements share their records. */
 function recordsOf(roots: readonly ClusterRoot<PageRec>[]) {
@@ -62,13 +55,17 @@ function unpool(rt: WebgpuPagesRuntime, address: string) {
 }
 
 /** The session draws `source` no more, nor any other source of its primitive: the pages its roots
- *  read are let go (see the module's note). Nothing on a session that holds no GPU cut. */
+ *  read are let go (see the module's note), and a class move of it in flight with them — let go
+ *  before the catalogue takes its new generation, or that generation left out as it lands
+ *  (`classMove.ts`). Nothing on a session that holds no GPU cut. */
 export function releaseWebgpuPlacements(rt: WebgpuPagesRuntime, source: DrawSource) {
   if (shut(rt) || !rt.run.gpuSelection) return
   // No longer among what the session draws: its materials leave the scene's table.
   const { draws } = rt.context
   const listed = draws.indexOf(source)
   if (listed >= 0) draws.splice(listed, 1)
+  const move = pendingClassMoves(rt)?.get(source)
+  if (move) move.left = true
   const roots = rootsOf(rt, source)
   if (!roots.length) return
   uncover(rt, roots)
