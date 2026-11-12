@@ -249,3 +249,20 @@ fn of_parts_read_alike_the_first_of_each_side_are_twins() {
     let faced = named_faces(&named);
     assert!(near(faced, [1.0, 0.0, 0.0]), "faces {faced:?}");
 }
+
+#[test]
+fn parts_named_alike_twin_only_the_parts_of_their_role() {
+    // A body facing `+Z` whose rig names each limb's bones alike (`arm_l`), its roles the tree's:
+    // its left forearm a bone asked, kept apart, its right one merged into its upper arm. Its
+    // upper arms twin, its hands twin, its left forearm nothing, and it faces `+Z`; paired with no
+    // regard to their roles, the left forearm took the left hand's place and turned it 4°.
+    let faced = named_faces(&[
+        ("hips", ((Role::Pelvis, 0), [0.0, 1.0, 0.0])),
+        ("arm_l", ((Role::UpperArm, -1), [0.18, 1.48, 0.0])),
+        ("arm_l", ((Role::LowerArm, -1), [0.46, 1.48, 0.05])),
+        ("arm_l", ((Role::Hand, -1), [0.72, 1.48, 0.15])),
+        ("arm_r", ((Role::UpperArm, 1), [-0.18, 1.48, 0.0])),
+        ("arm_r", ((Role::Hand, 1), [-0.72, 1.48, 0.15])),
+    ]);
+    assert!(near(faced, [0.0, 0.0, 1.0]), "faces {faced:?}");
+}
