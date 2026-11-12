@@ -180,8 +180,7 @@ export function createAtmosphereBlock() {
   let atmosphere: ResolvedAtmosphere | undefined,
     held: number[] = [],
     tints: Rgb[] = ATMOSPHERE_SUN_INDICES.map(() => NO_AIR),
-    version = 0,
-    written = 0
+    version = 0
   return {
     /** The block as the GPU reads it. */
     packed,
@@ -192,11 +191,6 @@ export function createAtmosphereBlock() {
     /** Bumped when the air changes: what its lookup tables are made from. */
     get version() {
       return version
-    },
-    /** Bumped at each write of the block: the air, or a light of the air — added, removed, turned,
-     *  its colour or intensity (`sunValues`). */
-    get written() {
-      return written
     },
     /** The transmittance of the air toward each light, by index, one while there is no air or no
      *  light. */
@@ -214,7 +208,6 @@ export function createAtmosphereBlock() {
       const values = suns.flatMap((sun, index) => sunValues(sun, slots[index]))
       if (!airChanged && sameValues(values, held)) return false
       if (airChanged) version++
-      written++
       atmosphere = next
       held = values
       const toward = suns.map((sun) =>

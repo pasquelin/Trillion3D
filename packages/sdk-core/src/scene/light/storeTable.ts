@@ -63,6 +63,10 @@ export interface LightTable extends LightLanes {
   airOn: boolean
   /** The epoch's bumps that moved no light transport: a fog alone, a shadow slice alone. */
   notTransport: number
+  /** The epoch's bumps that wrote nothing a capture of the sky reads (`publish`): a light the sky
+   *  reads none of (`SunBlocks.reads`) added, changed, removed, or given a slice, a function, a
+   *  profile or an atlas slot; the draw ranges folded with the view; the lighting view. */
+  notSky: number
   /** How many lights wear a light function: the atlas plans nothing at 0. */
   wearing: number
   /** The view's contact shadow settings the lights' lanes are folded with (`writeContactShadow`). */
@@ -162,6 +166,18 @@ function writeSlot(
   writeDrawRange(table.draw, slot, light, table.rangeView)
 }
 
+/** Publishes a change of the lights: the epoch moves, and the change is counted apart (`notSky`)
+ *  where it wrote nothing a capture of the sky reads (`sky` false). Every other bump of the epoch
+ *  moves the sky's key (`skyInputsEpoch`): a change the writer does not prove foreign to the sky
+ *  makes its cube again. */
+function publish(table: LightTable, sky: boolean) {
+  table.epoch++
+  if (!sky) table.notSky++
+}
+
+/** Whether a capture of the sky reads the light of `slot` (`SunBlocks.reads`). */
+const skyReadsSlot = (table: LightTable, slot: number) => table.suns.reads(table.ids[slot])
+
 export function createLightTable(): LightTable {
   const contactView = { ...NO_CONTACT_SHADOW_VIEW }
   const shadowView = { ...NO_LIGHT_SHADOW_VIEW }
@@ -183,6 +199,7 @@ export function createLightTable(): LightTable {
     epoch: 1,
     airOn: true,
     notTransport: 0,
+    notSky: 0,
     wearing: 0,
     contactView,
     shadowView,
@@ -200,7 +217,7 @@ export function createLightTable(): LightTable {
     header: () => table.header,
     environment: () => table.environment.current,
     atmosphere: () => (table.airOn ? table.environment.current?.atmosphere : undefined),
-    writeFogSun: table.environment.writeFogSun,
+    environmentPacked: table.environment.packed,
     write: (slot, light) => writeSlot(table, slot, light),
   })
   return table
@@ -228,8 +245,7 @@ export function addLight(table: LightTable, light: SceneLight) {
   // A new slot is zero in the buffer; without a slice, the published value is −1.
   writeSlice(table, slot, -1)
   table.header[0] = table.ids.length
-  table.suns.added(validated)
-  table.epoch++
+  publish(table, table.suns.added(validated))
   return slot
 }
 
@@ -248,8 +264,7 @@ function setContactShadow(
   table.kinds.tally(merged, 1)
   table.records.set(merged.id, merged)
   writeContactGi(table.packed, baseOf(slot), merged, table.contactView)
-  table.suns.changed(current, merged)
-  table.epoch++
+  publish(table, table.suns.changed(current, merged))
   if (
     contactShadowOfLight(current).indirectLightingIntensity ===
     contactShadowOfLight(merged).indirectLightingIntensity
@@ -292,8 +307,7 @@ export function setLight(table: LightTable, id: string, patch: Partial<Omit<Scen
     renamed ? 0 : undefined,
     reshaped ? NO_RECT_ATLAS_SLOT : undefined,
   )
-  table.suns.changed(current, merged)
-  table.epoch++
+  publish(table, table.suns.changed(current, merged))
   return true
 }
 
@@ -332,8 +346,7 @@ export function removeLight(table: LightTable, id: string) {
   table.packed.fill(0, baseOf(last), baseOf(last + 1))
   table.draw.fill(0, last * DRAW_LANES, (last + 1) * DRAW_LANES)
   table.header[0] = ids.length
-  table.suns.removed(removed)
-  table.epoch++
+  publish(table, table.suns.removed(removed))
 }
 
 /** Sets the environment; whether it changed. */
@@ -359,12 +372,14 @@ export function setTableAir(table: LightTable, on: boolean) {
  * Folds the lights with the view's settings `view`, the fields `held` carries (the others of `view` are not the lights'): when any differs
  * from what the lights were folded with, `held` takes them, `rewrite` writes the lanes that depend on them again for every light, `after`
  * (the counts that depend on them) runs and the epoch is published, as a change of the air is (`setTableAir`); no light moved, no
- * shadow page is staled, and no light transport changed.
+ * shadow page is staled, and no light transport changed. A capture of the sky reads the fold where `gpu` says the lanes rewritten are
+ * the GPU's and a light it reads is among them (`SunBlocks.reads`).
  */
 function foldView<V extends object>(
   table: LightTable,
   held: V,
   view: V,
+  gpu: boolean,
   rewrite: (slot: number, light: SceneLight) => void,
   after?: () => void,
 ) {
@@ -373,7 +388,7 @@ function foldView<V extends object>(
   for (const field of fields) held[field] = view[field]
   for (const [slot, id] of table.ids.entries()) rewrite(slot, table.records.get(id)!)
   after?.()
-  table.epoch++
+  publish(table, gpu && table.ids.some(table.suns.reads))
   table.notTransport++
 }
 
@@ -384,6 +399,7 @@ export function setTableContactView(table: LightTable, view: ContactShadowView) 
     table,
     table.contactView,
     view,
+    true,
     (slot, light) => writeContactGi(table.packed, baseOf(slot), light, table.contactView),
     () => table.kinds.recountContacts(table.records.values()),
   )
@@ -396,14 +412,16 @@ export function setTableShadowView(table: LightTable, view: LightShadowView) {
     table,
     table.shadowView,
     view,
+    true,
     (slot, light) => writeKind(table, slot, light),
     () => table.kinds.recountContacts(table.records.values()),
   )
 }
 
-/** Folds the lights' draw ranges with the view's settings (`writeDrawRange`): the draw lanes of every light are written again. */
+/** Folds the lights' draw ranges with the view's settings (`writeDrawRange`): the draw lanes of every light are written again, the CPU's
+ *  alone. */
 export function setTableRangeView(table: LightTable, view: LightRangeView) {
-  foldView(table, table.rangeView, view, (slot, light) =>
+  foldView(table, table.rangeView, view, false, (slot, light) =>
     writeDrawRange(table.draw, slot, light, table.rangeView),
   )
 }
@@ -413,7 +431,7 @@ export function setTableRangeView(table: LightTable, view: LightRangeView) {
 export function assignLightFunction(table: LightTable, slot: number, index: number) {
   if (lightFunctionOf(table, slot) === index) return
   writeKind(table, slot, table.records.get(table.ids[slot])!, index)
-  table.epoch++
+  publish(table, skyReadsSlot(table, slot))
   table.notTransport++
 }
 
@@ -422,7 +440,7 @@ export function assignLightFunction(table: LightTable, slot: number, index: numb
 export function assignLightProfile(table: LightTable, slot: number, slice: number) {
   if (lightProfileSliceOf(table, slot) === slice) return
   writeKind(table, slot, table.records.get(table.ids[slot])!, undefined, profileLaneOf(slice))
-  table.epoch++
+  publish(table, skyReadsSlot(table, slot))
   table.notTransport++
 }
 
@@ -433,7 +451,7 @@ export function assignLightProfile(table: LightTable, slot: number, slice: numbe
 export function assignSlice(table: LightTable, slot: number, slice: number) {
   if (sliceOf(table, slot) === slice) return
   writeSlice(table, slot, slice)
-  table.epoch++
+  publish(table, skyReadsSlot(table, slot))
   table.notTransport++
 }
 
@@ -449,6 +467,6 @@ export function assignRectAtlasSlot(table: LightTable, slot: number, atlas: Rect
   )
     return
   writeRectAtlasSlot(table.packed, baseOf(slot), atlas)
-  table.epoch++
+  publish(table, skyReadsSlot(table, slot))
   table.notTransport++
 }

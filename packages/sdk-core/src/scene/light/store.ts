@@ -36,22 +36,12 @@ import {
 } from './storeTable.ts'
 
 /** The atmosphere's block as the GPU reads it, behind the environment's (`atmospherePack.ts`), and
- *  its versions. */
-const airReads = (
-  air: ReturnType<typeof createSunBlocks>['air'],
-  environment: LightTable['environment'],
-) => ({
+ *  its version. */
+const airReads = (air: ReturnType<typeof createSunBlocks>['air']) => ({
   atmospherePacked: air.packed,
   /** Bumped when the air changes: what its lookup tables are made from. */
   get atmosphereVersion() {
     return air.version
-  },
-  /** Bumped when what a sky is drawn from is written again: the air, a light of the air — added,
-   *  removed, turned, its colour or intensity —, the environment, or the sun its fog scatters.
-   *  Never by a lamp, a shadow slice or the view's settings, which `epoch` counts too: what keys a
-   *  capture of the sky (`encodeSkyLight.ts`). */
-  get skyInputsEpoch() {
-    return air.written + environment.written
   },
 })
 
@@ -115,6 +105,16 @@ function layoutReaders(table: LightTable) {
     get transportEpoch() {
       return table.epoch - table.notTransport
     },
+    /** Bumped with the epoch, except by a change that writes nothing a capture of the sky reads:
+     *  a light that is neither held for an index of the air nor the sun the fog scatters — a lamp —
+     *  added, changed or removed, the last light taking its slot included, or given a slice, a
+     *  function, a profile or an atlas slot; the draw ranges folded with the view; the lighting
+     *  view. Every change of a light the sky reads moves it, whichever field, its slice and the
+     *  view's settings folded into its lanes, and so do the environment and the air: what keys a
+     *  capture of the sky over its backdrop (`encodeSkyLight.ts`). */
+    get skyInputsEpoch() {
+      return table.epoch - table.notSky
+    },
   }
 }
 
@@ -171,6 +171,8 @@ function writers(table: LightTable, simple: SimpleLights) {
       if (table.view === next) return false
       table.view = next
       table.epoch++
+      // No capture of the sky reads the lighting view (`skyInputsEpoch`).
+      table.notSky++
       return true
     },
     add: (light: SceneLight) => addLight(table, light),
@@ -236,6 +238,6 @@ export function createSceneLightStore() {
     },
     writers(table, simple),
     table.kinds.counts,
-    airReads(table.suns.air, table.environment),
+    airReads(table.suns.air),
   )
 }
