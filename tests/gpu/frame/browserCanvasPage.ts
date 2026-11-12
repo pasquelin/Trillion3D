@@ -27,7 +27,7 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import { canvasImage } from '../../kit/device/patternImage.ts'
 import { latestMade, listenToWorldDevices } from '../../kit/device/worldErrors.ts'
-import { frame, type World } from '../world/appendProof.ts'
+import type { World } from '../world/appendProof.ts'
 import { settleBy } from '../world/proofWorld.ts'
 import { FACING, FIXED_EXPOSURE, openFacingWorld } from './facingWorld.ts'
 
@@ -125,7 +125,32 @@ function glassWorld() {
     material.meshStandard({ color: 0xb8ae96 }),
   )
   world.scene.add(sun, light.ambient({ intensity: 0.6 }), ground)
+  world.camera.position.set(0, 6, 9)
+  world.camera.lookAt(0, 0, 0)
+  world.camera.updateMatrixWorld(true)
   return { world, canvas }
+}
+
+/** `world` drawn, a frame an animation frame, until it holds (`settleBy`: a frame held within its
+ *  bound of frames, none drawn while a program compiles): `null` once held; else why it was still
+ *  drawing at the bound, as the engine records it (`world.diagnostic.why`) — its last image (its
+ *  verdict, the reason it was drawn by, the work unsettled, the term, the causes), the main view's
+ *  convergence, and the main view's images counted by each of those names. */
+async function unheld(world: World) {
+  const why = await world.diagnostic.why.open()
+  try {
+    await world.awaitPages()
+    const device = () => (lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
+    const held = await settleBy(device, () => {
+      world.render()
+      return lastFrameOf(world)
+    })
+    if (held) return null
+    const seen = why.read()
+    return { last: seen?.images.at(-1), progress: seen?.progress, counts: seen?.counts.main }
+  } finally {
+    why.close()
+  }
 }
 
 /** A pane of blue glass, half opaque, that asks its shadow, standing in the sun in the middle of
@@ -172,7 +197,8 @@ export async function glass() {
   const tableMade = () => latestMade(textures, (label) => TABLE_LABEL.test(label)) !== undefined
   const { world, canvas } = glassWorld()
   try {
-    await frame(world)
+    const drawing = await unheld(world)
+    if (drawing) throw new Error(`the glass world never held: ${JSON.stringify(drawing)}`)
     const before = tableMade()
     world.scene.add(glassPane())
     return { before, ...(await glassPlay(world, tableMade)), errors }
