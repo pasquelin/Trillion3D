@@ -83,6 +83,29 @@ const gradeDefault = (operation: GradeOperation) => (operation === 'Offset' ? 0 
 /** The number rule of the field `F`: the one type of a generated field's rule. */
 type NumberRule<F extends string> = ReturnType<typeof number<F>>
 
+/**
+ * What each number of the grade does, by its field: the one place a grade field is described, read
+ * wherever the field is held — the colour settings, the world's `colorGrading`, a camera's
+ * post-process. Every field of `GradeField` is held whether it is listed here or not (the base
+ * lists them all); one listed here is held with its comment. The grade runs in the working gamut,
+ * zone by zone (`toneBakeWgsl.ts`): a part's vector is multiplied by the whole light's — the
+ * offset added to it —, its four numbers a share for the red, the green and the blue and one for
+ * all three.
+ */
+interface GradeWords extends Record<GradeField, unknown> {
+  /** How saturated the red channel of all the light is: the share of the way from the pixel's
+   *  luminance to its red, 1 leaving it, 0 the luminance. It multiplies each part's own
+   *  (`colorSaturationShadowsRed`, …), and `colorSaturationMaster` multiplies it. */
+  colorSaturationRed: unknown
+  /** The factor on the three channels of the dark part of the light, after its contrast and gamma:
+   *  1 leaves it. It multiplies each channel's own (`colorGainShadowsRed`, …), and the whole
+   *  light's (`colorGainMaster`) multiplies it. */
+  colorGainShadowsMaster: unknown
+  /** What is added to the blue channel of the bright part of the light, last: 0 adds nothing. The
+   *  whole light's (`colorOffsetBlue`) and `colorOffsetHighlightsMaster` are added to it. */
+  colorOffsetHighlightsBlue: unknown
+}
+
 /** The grade's twenty vectors of four numbers, one number a field (`GradeField`). */
 const GRADE_RULES = /* @__PURE__ */ (() =>
   Object.fromEntries(
@@ -90,7 +113,10 @@ const GRADE_RULES = /* @__PURE__ */ (() =>
       field,
       number(field, gradeDefault(operation), ANY),
     ]),
-  ) as { readonly [F in GradeField]: NumberRule<F> })()
+  ) as {
+    // Over the described fields' own keys, never the names alone: each keeps its comment there.
+    readonly [F in keyof GradeWords as F extends GradeField ? F : never]-?: NumberRule<F>
+  })()
 
 /**
  * The colour settings by field, each with the reference's default.
