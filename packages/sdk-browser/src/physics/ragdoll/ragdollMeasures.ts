@@ -10,6 +10,7 @@
  * make: nothing here runs per frame.
  */
 import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
+import { sum } from '../../../../math/src/scalar/quantile.ts'
 import { distanceVector3, dotVector3 } from '../../../../math/src/vector/vector.ts'
 import type {
   RagdollAsset,
@@ -86,7 +87,7 @@ function limbs(
 
 /** The mean of `values`; `fallback` for none. */
 const mean = (values: readonly number[], fallback: number) =>
-  values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : fallback
+  values.length ? sum(values) / values.length : fallback
 
 /** The joint of part `k` at rest. */
 const jointOf = (body: Body, k: number) => placed(body, k, body.parts[k].joint.position)
