@@ -61,6 +61,12 @@ export const MODE_DEPTH = 0,
 /** Entry-point name of the software raster in a mode: one rule, both sides read it. */
 export const rasterEntry = (mode: number) => (mode === MODE_ID ? 'clusterIds' : 'clusterDepth')
 
+/** The camera raster's binding of the image's final depth — the pyramid's level 0, which the
+ *  identifier phase reads (`rasterPasses`, `./pixelWgsl.ts`) on a device without the 64-bit word —:
+ *  past the numbers of the small triangles' group (`SMALL_BINDINGS`), which the cards' raster binds
+ *  too without it. */
+export const RASTER_FINAL_DEPTH = 17
+
 /**
  * A pass's lists of clusters in the lists buffer, written by the bins (`../bins/binsWgsl.ts`). The
  * buffer opens with the two passes' headers, one after the other (`headerWord`), then holds the

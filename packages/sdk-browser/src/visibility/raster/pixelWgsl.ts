@@ -163,6 +163,33 @@ export const visWorkDeclaration = (wide: boolean, binding: number, group = 0, bu
   }>>;`
 
 /**
+ * Whether a software fragment of key `key` at pixel `pixel` — `offset` in the planes — can still
+ * change it (`visPasses`), as the camera raster asks it. Without the 64-bit word the identifier
+ * phase reads the image's final depth in the pyramid's level 0 (`finalDepth`, `RASTER_FINAL_DEPTH`),
+ * not the plane of keys: no thread writes either in that phase, but the plane shares its buffer with
+ * the identifiers the phase writes, so it is bound writable and read by an atomic load, where level
+ * 0 is a texture read through the cache. Level 0 holds the nearer of both rasters' depths
+ * (`depthAt`: the image's last build of the pyramid wrote it before the phase), so a fragment behind
+ * a hardware surface leaves here too, before its mask, its identifier being one the export would
+ * drop for the hardware raster's (`exportWgsl.ts`); where the software key is the nearer or ties,
+ * level 0 is that key's float, equal to a fragment's key exactly where the plane was.
+ */
+const RASTER_PASSES_SPLIT = wgslFn(
+  'rasterPasses',
+  [],
+  `fn rasterPasses(offset:u32,pixel:vec2i,key:u32,ids:bool)->bool{
+ if(ids){return textureLoad(finalDepth,pixel,0).r==bitcast<f32>(key);}
+ return visPasses(offset,key,ids);
+}`,
+)
+/** The same with the 64-bit word, whose raster has no identifier phase: the write's own test. */
+const RASTER_PASSES_WIDE = wgslFn(
+  'rasterPasses',
+  [],
+  'fn rasterPasses(offset:u32,pixel:vec2i,key:u32,ids:bool)->bool{return visPasses(offset,key,ids);}',
+)
+
+/**
  * What a software-rastered pixel receives (`RASTER_TRI_WGSL`'s setup, `clusterWgsl.ts`'s loops):
  * covered when none of its three edge constants `c` is negative, at the depth of the triangle's
  * plane there; a masked row's cutout read at the perspective-correct weights — the edge constants
@@ -185,6 +212,7 @@ export const rasterPixelWgsl = (masks: MaskSet = NO_MASKS, wide = false) => {
       RASTER_TRI_WGSL,
       maskKeepWgsl(maskAlphaWgsl(false), masks),
       visWriteWgsl(wide),
+      wide ? RASTER_PASSES_WIDE : RASTER_PASSES_SPLIT,
       pixelOffset,
       visTriangle,
       ...(moves ? [OFFSET_DEPTH_WGSL] : []),
@@ -217,7 +245,7 @@ fn writePixel(t:Tri,pixel:vec2i,c:vec3f,mode:u32){
  let offset=pixelOffset(vec2u(pixel));
  let ids=mode==${MODE_ID}u;
  let cutout=(page.flags&${FLAG_MASK}u)!=0u;
-${moves ? ` let moved=(page.flags&${FLAG_DEPTH_OFFSET}u)!=0u;\n` : ''} if(${moves ? '!moved&&' : ''}(ids||cutout)&&!visPasses(offset,key,ids)){return;}
+${moves ? ` let moved=(page.flags&${FLAG_DEPTH_OFFSET}u)!=0u;\n` : ''} if(${moves ? '!moved&&' : ''}(ids||cutout)&&!rasterPasses(offset,pixel,key,ids)){return;}
  if(cutout){
   let cut=triCutout(t,c);
   let tc=cut.at;let ddx=cut.ddx;let ddy=cut.ddy;
@@ -233,6 +261,6 @@ ${
 `
     : ''
 } }
-${moves ? ' if(moved&&!visPasses(offset,key,ids)){return;}\n' : ''} visWrite(offset,key,page.packedBase|visTriangle(t.triangle),ids);
+${moves ? ' if(moved&&!rasterPasses(offset,pixel,key,ids)){return;}\n' : ''} visWrite(offset,key,page.packedBase|visTriangle(t.triangle),ids);
 }
 `

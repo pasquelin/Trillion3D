@@ -18,8 +18,9 @@ import { place, pushed, surface } from './ownDepthScene.ts'
 import type { TargetReading } from './readings.ts'
 
 /** A world's variant: drawn as the lots draw (`lot`), or without one of their steps: the cutout
- *  clusters unordered (`unordered`), an opaque row's depth read before its write (`readsOpaque`). */
-export type RasterVariant = 'lot' | 'unordered' | 'readsOpaque'
+ *  clusters unordered (`unordered`), an opaque row's depth read before its write (`readsOpaque`),
+ *  the identifier phase's test an atomic load of the plane of keys (`atomicIds`). */
+export type RasterVariant = 'lot' | 'unordered' | 'readsOpaque' | 'atomicIds'
 
 /** What a world read: its targets; how many modules of the software raster its device made, how many rewrites took and the ones
  *  whose step's text a module lacked; its errors. */
@@ -42,8 +43,15 @@ const REWRITES: Record<RasterVariant, readonly Rewrite[]> = {
   readsOpaque: [
     {
       label: RASTER_MODULE,
-      lot: '(ids||cutout)&&!visPasses(offset,key,ids)',
-      before: '!visPasses(offset,key,ids)',
+      lot: '(ids||cutout)&&!rasterPasses(offset,pixel,key,ids)',
+      before: '!rasterPasses(offset,pixel,key,ids)',
+    },
+  ],
+  atomicIds: [
+    {
+      label: RASTER_MODULE,
+      lot: 'if(ids){return textureLoad(finalDepth,pixel,0).r==bitcast<f32>(key);}',
+      before: '',
     },
   ],
 }
