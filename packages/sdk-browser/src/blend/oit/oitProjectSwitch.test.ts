@@ -8,6 +8,7 @@ import { drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
 import { flushWebgpuPages } from '../../frame/render/flush.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { blendWorldLanding } from '../growth.ts'
+import { buildBlendPipelines } from '../../frame/prepare/visibilitySteps.ts'
 
 /** The kit's device, binding the ten storage buffers a fragment stage the sorting asks (`grantsOit`). */
 const GRANTS = { ...BACKEND, limits: { ...BACKEND.limits, maxStorageBuffersPerShaderStage: 10 } }
@@ -38,6 +39,15 @@ test('the project switch written while the session runs builds the programs agai
   await blendWorldLanding(rt)
   assert.notEqual(rt.vis.blendPipelines, sorting)
   assert.equal(rt.vis.blendPipelines?.oit, undefined, 'turned off: built again without it')
+})
+
+test('programs built for another cause while the switch waits — a grant, a feedback variant — keep the verdict of those in place, whose layout is bound', async () => {
+  const { rt, gpu } = await drawnQuad({}, undefined, GRANTS)
+  Object.assign(rt.context, { oitSortedPixels: true })
+  const built = await buildBlendPipelines(rt, gpu.device, rt.blendState.blendGpu)
+  assert.ok(built, 'built')
+  assert.equal(built.blendPipelines.world.oit, false, 'the verdict in place')
+  assert.equal(built.blendPipelines.oit, undefined, 'no stage that collects')
 })
 
 test('a barrier after the switch is written waits for the programs built for it', async () => {
