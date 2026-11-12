@@ -2,13 +2,16 @@
 // (`shadowVirtualEnable` off), drawn into the atlas and joined to the pool.
 // - The scene: a wall, four still casters and a mover before it, under a shadowed sun, a shadowed point lamp and a
 //   shadowed spot. The point lamp's six faces and the spot's map are drawn each frame beside the sun's cascades.
-// - The play is the same on two engines, each on a device of its own: the view held; the mover's steps; a step in
-//   which its surface turns two-sided, so the table holds a two-sided row from then on and the tiers drawn change; more
-//   steps, two still frames, and the view held again.
+// - The play is the same on two engines, each on a device of its own: the view drawn steady (a fixed count of frames:
+//   a classic view never rests, `STEADY_FRAMES`); the mover's steps; a step in which its surface turns two-sided, so the
+//   table holds a two-sided row from then on and the tiers drawn change; more steps, two still frames, and the view
+//   drawn steady again.
 // - Both engines draw on one fixed exposure and one phase of the noise.
+// - Every wait is bounded in frames and named: a frame waits for the compiles in flight `COMPILE_FRAMES` frames at most,
+//   then the play fails naming them and the refused ones. A line is printed as each step starts and ends.
 // After each step the page reads the image, the suns' and the local lights' masks (word for word), the CPU ray test's
-// count of them (`classicAtlasRays.ts`), and the casters' pipelines bound in the last frame that drew shadows: the
-// atlas's tiers and the pool raster's, known by their labels.
+// count of them (`classicAtlasRays.ts`), whether the engine held the frame (and the hold's reasons where a steady step
+// did not), and the casters' pipelines bound in the last frame that drew shadows (`classicAtlasTiers.ts`).
 import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
 import { createSceneLightStore } from '../../../packages/sdk-core/src/scene/light/store.ts'
 import { Matrix4 } from '../../../packages/sdk-core/src/world/math/matrix4.ts'
@@ -17,11 +20,18 @@ import type { Camera } from '../../../packages/sdk-core/src/world/camera/camera.
 import { createHash } from 'node:crypto'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
-import { HELD_WITHIN, image, untilHeld } from '../../kit/device/sceneImageProof.ts'
-import { runtimeKeepingEngine } from '../../kit/device/pagesRuntime.ts'
+import { animationFrame } from '../../kit/device/frame.ts'
+import { runtimeKeepingEngine, whyRecorder } from '../../kit/device/pagesRuntime.ts'
+import type { Engine } from '../../../packages/sdk-browser/src/session/engine/types.ts'
+import {
+  heldCompiles,
+  lastProgramAsked,
+  pipelinesSettled,
+  takeRefusals,
+} from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
 import * as K from '../../kit/device/sharedSceneProof.ts'
-import { untag } from '../../kit/fakeDevice/fakeWebgpuDevice.ts'
+import { namingTiers, takeTiers, watchingPasses, type Tiers } from './classicAtlasTiers.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import {
   readRays,
@@ -89,39 +99,6 @@ function sceneLights() {
   return lights
 }
 
-/** The casters' pipelines by their tier — the atlas's (`vsm.render.atlas.raster.<t>`) and the pool raster's
- *  (`vsm.render.raster<t>`) —, and the tiers a render pass bound one since they were last taken. */
-const TIER_LABEL = /^vsm\.render\.(atlas\.raster\.|raster)(\d+)$/
-const tierOf = new WeakMap<GPURenderPipeline, { atlas: boolean; tier: number }>()
-const bound = { atlas: new Set<number>(), pool: new Set<number>() }
-type Tiers = { atlas: number[]; pool: number[] }
-
-/** `device`'s render pipelines named by their tier as they are made, known by their label without the session's tag. */
-function namingTiers(device: GPUDevice) {
-  const name = (descriptor: GPURenderPipelineDescriptor, made: GPURenderPipeline) => {
-    const match = TIER_LABEL.exec(untag(descriptor.label) ?? '')
-    if (match) tierOf.set(made, { atlas: match[1] !== 'raster', tier: Number(match[2]) })
-    return made
-  }
-  const make = device.createRenderPipeline.bind(device)
-  device.createRenderPipeline = (descriptor) => name(descriptor, make(descriptor))
-  const makeAsync = device.createRenderPipelineAsync.bind(device)
-  device.createRenderPipelineAsync = async (descriptor) =>
-    name(descriptor, await makeAsync(descriptor))
-}
-
-/** Every render pass's pipeline noted (`bound`) until the returned call gives the prototype back. */
-function watchingPasses() {
-  const pass = GPURenderPassEncoder.prototype
-  const set = pass.setPipeline
-  pass.setPipeline = function (this: GPURenderPassEncoder, pipeline: GPURenderPipeline) {
-    const known = tierOf.get(pipeline)
-    if (known) (known.atlas ? bound.atlas : bound.pool).add(known.tier)
-    return set.call(this, pipeline)
-  }
-  return () => void (pass.setPipeline = set)
-}
-
 const CHANNELS = { r32uint: 1, rg32uint: 2, rgba32uint: 4 } as const
 
 /** The words of every texel of `texture`'s first layer, `channels` a texel, read by a kernel (the masks hold no copy). */
@@ -167,19 +144,59 @@ const digest = (...words: ArrayLike<number>[]) => {
 }
 
 /** What a step left: its image's digest, its masks', the tiers its last frame bound, the test's count of its masks. */
-export type Step = { image: string; masks: string; tiers: Tiers } & Rays
+export type Step = { image: string; masks: string; tiers: Tiers } & Rays & {
+    /** Whether the engine held the step's frame, and, at a steady step it did not, the hold's reasons. */
+    held: boolean
+    why?: unknown
+  }
 
-const byNumber = (p: number, q: number) => p - q
-
-/** The engine's context of a play: classic shadows, the view at one fixed exposure and one phase of the noise. */
-const engineOptions = () =>
+/** The engine's context of a play: classic shadows, the view at one fixed exposure and one phase of the noise, its
+ *  reasons for drawing each image recorded (`why`). */
+const engineOptions = (why: ReturnType<typeof whyRecorder>['why']) =>
   ({
     ...{ sceneLights: sceneLights(), pixelError: 1, maxResidentPages: 64 },
     ...{ viewport: [...VIEWPORT], renderScale: 1, shadowVirtualEnable: false },
-    // One exposure and one phase of the noise on both engines, whenever each holds.
+    // One exposure and one phase of the noise on both engines, at whatever image each is read.
     ...{ exposureMethod: 'manual', exposureApplyPhysicalCamera: false },
-    freezeTemporalSequences: true,
+    ...{ freezeTemporalSequences: true, why },
   }) as Parameters<typeof K.engine>[3]
+
+/** The animation frames a frame waits, at most, for the compiles in flight on its device, refused ones retried
+ *  included: past them the play fails naming them. */
+const COMPILE_FRAMES = 600
+/**
+ * The frames a still view is drawn before it is read. A classic view never rests: its maps are drawn again each
+ * image, so its shadows never count as settled (`vsmUnsettled`, `landedRendered`). So the proof reads it after a
+ * fixed count of frames, the same on both devices: past the sixty or so images the histories forget a change in
+ * (`HELD_WITHIN`'s reason). Whether the view held is printed, with the hold's reasons where it did not.
+ */
+const STEADY_FRAMES = 72
+
+/** A frame of `backend` drawn in an animation frame once no compile is in flight on `device`, `COMPILE_FRAMES` at
+ *  most (`step` names the wait that failed): its pixels where `read` (none kept otherwise) and whether the engine held
+ *  it. */
+async function drawn(
+  backend: Engine,
+  device: GPUDevice,
+  camera: Camera,
+  step: string,
+  read: boolean,
+) {
+  for (let k = 0; ; k++) {
+    await animationFrame()
+    if (!pipelinesSettled(device)) break
+    if (k === COMPILE_FRAMES) {
+      const refused = takeRefusals(device)
+      const flight = { held: heldCompiles(device), last: lastProgramAsked(device), refused }
+      throw new Error(`${step}: compiles in flight for ${k} frames: ${JSON.stringify(flight)}`)
+    }
+  }
+  backend.render(camera)
+  backend.cpuFrameEnd()
+  await backend.flush({ image: read })
+  const held = !!backend.metrics().frameHeld
+  return { pixels: read ? await backend.capture() : new Uint8Array(0), held }
+}
 
 /** What a play on `device` keeps of each step (`keep`: its image, the masks `runtime` left, the mover now at x = `now`,
  *  before its step at `before`), and `taken`, run after each frame: the tiers of a frame that drew shadows, the sets
@@ -187,48 +204,56 @@ const engineOptions = () =>
 function stepsOn(device: GPUDevice, runtime: () => WebgpuPagesRuntime | undefined, camera: Camera) {
   const steps: Record<string, Step> = {}
   let last: Tiers = { atlas: [], pool: [] }
-  const taken = () => {
-    if (bound.atlas.size + bound.pool.size > 0)
-      last = { atlas: [...bound.atlas].sort(byNumber), pool: [...bound.pool].sort(byNumber) }
-    bound.atlas.clear()
-    bound.pool.clear()
-  }
-  const keep = async (name: string, pixels: ArrayLike<number>, now: number, before?: number) => {
+  const taken = () => void (last = takeTiers() ?? last)
+  const keep = async (name: string, frame: Drawn, now: number, before?: number) => {
     taken()
     const masks = await masksOf(device, runtime())
     const then = before === undefined ? undefined : casters(before)
     const rays = readRays(masks, camera, VIEWPORT, LIGHTS, casters(now), then)
-    const [shot, masked] = [digest(pixels), digest(masks.suns, masks.locals)]
-    steps[name] = { image: shot, masks: masked, tiers: last, ...rays }
+    const [shot, masked] = [digest(frame.pixels), digest(masks.suns, masks.locals)]
+    steps[name] = { image: shot, masks: masked, tiers: last, held: frame.held, ...rays }
   }
   return { steps, taken, keep }
 }
 
-/** One play on `device`: the view held, the mover's steps (its surface turned two-sided at `SWITCH`), the still frames,
- *  the view held again. */
-async function play(device: GPUDevice, events: unknown[]) {
+type Drawn = Awaited<ReturnType<typeof drawn>>
+
+/** One play on `device` (`name`): the view drawn steady, the mover's steps (its surface turned two-sided at `SWITCH`),
+ *  the still frames, the view drawn steady again. A line is printed as each step starts and ends, naming the play. */
+async function play(device: GPUDevice, events: unknown[], name: string) {
   namingTiers(device)
   const { prepared, surface } = scene()
   const { factory, runtime } = runtimeKeepingEngine()
-  const { backend, canvas } = K.engine(
-    prepared,
-    device,
-    (e) => void events.push(e),
-    engineOptions(),
-    factory,
-  )
+  const { why, whyNotHeld } = whyRecorder()
+  const options = engineOptions(why)
+  const hear = (e: unknown) => void events.push(e)
+  const { backend, canvas } = K.engine(prepared, device, hear, options, factory)
   const camera = K.cameraFace()
   const { steps, taken, keep } = stepsOn(device, runtime, camera)
-  let at = MOVER.from
-  const held = async (name: string) => {
-    const frame = await untilHeld(backend, camera, taken, HELD_WITHIN)
-    if (!frame.held) throw new Error(`${name}: the view never held`)
-    await keep(name, frame.settled, at)
+  const say = (step: string, when: string) => console.log(`[classic-atlas] ${name} ${step} ${when}`)
+  const frame = async (step: string, read = true) => {
+    const made = await drawn(backend, device, camera, `${name} ${step}`, read)
+    taken()
+    return made
   }
-  const shot = async () => (await image(backend, camera)).pixels
+  let at = MOVER.from
+  const steady = async (step: string) => {
+    say(step, 'starts')
+    for (let k = 1; k < STEADY_FRAMES; k++) await frame(step, false)
+    const last = await frame(step)
+    await keep(step, last, at)
+    if (!last.held) steps[step]!.why = whyNotHeld()
+    say(step, 'ends')
+  }
+  const step = async (label: string, before?: number) => {
+    say(label, 'starts')
+    await keep(label, await frame(label), at, before)
+    say(label, 'ends')
+  }
   try {
+    say('prepare', 'starts')
     await backend.prepare()
-    await held('opened')
+    await steady('opened, steady')
     for (let k = 1; k <= MOVES; k++) {
       // The step the table first holds a two-sided row in: the mover drawn by both faces from now on.
       if (k === SWITCH) G.sided(surface, G.DOUBLE_SIDE)
@@ -236,10 +261,10 @@ async function play(device: GPUDevice, events: unknown[]) {
       at = MOVER.from + k * MOVER.step
       const move = new Matrix4().makeTranslation(at, MOVER.y, MOVER.z)
       backend.setTransform!('mover', K.toApiMatrix(move))
-      await keep(k === SWITCH ? 'switched' : `moved ${k}`, await shot(), at, before)
+      await step(k === SWITCH ? 'switched' : `moved ${k}`, before)
     }
-    for (let k = 1; k <= STILL_FRAMES; k++) await keep(`still ${k}`, await shot(), at)
-    await held('stopped, held')
+    for (let k = 1; k <= STILL_FRAMES; k++) await step(`still ${k}`)
+    await steady('stopped, steady')
     return { steps }
   } finally {
     await K.release(backend, canvas, prepared)
@@ -257,8 +282,8 @@ export const run = () =>
     const other = await openGpuDevice()
     try {
       if (!other) throw new Error('no second device')
-      result.first = await play(device, events)
-      result.again = await play(other.device, events)
+      result.first = await play(device, events, 'first')
+      result.again = await play(other.device, events, 'again')
     } finally {
       restore()
       await other?.fermer()
