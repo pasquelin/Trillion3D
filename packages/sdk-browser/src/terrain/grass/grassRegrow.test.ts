@@ -50,7 +50,10 @@ async function meadow(weight: number) {
     { layer: 0, varieties: [{ model: loaded, density: 25, endCullDistance: 10 }] },
     terrain.layers,
   )
-  const field = createField(state, grass, 1, node, (copies) => joins.shown(copies))
+  const field = createField(state, grass, 1, node, {
+    drawn: (copies) => joins.shown(copies),
+    leftOut: () => assert.fail('every variety grows'),
+  })
   const clock = createFrameBudget(Infinity)
   /** The copies the rows draw now, of every model's instances under the node: the rows read as
    *  they stand, grown with each placement. */

@@ -255,11 +255,20 @@ export class Terrain extends Group {
   /** Leaves its world: every component let go — its meshes, resources and bodies —, its frames no
    *  longer followed. */
   dispose() {
+    this.#leave()
+    this.removeFromParent()
+  }
+  /** Destroyed, alone or with a node above it (`destroy`): it leaves its world as `dispose` makes
+   *  it leave, never a frame of it on a node destroyed; what grows on it goes at its next frame. */
+  protected override _destroying() {
+    this.#leave()
+  }
+  /** Every component let go, its frames no longer followed. */
+  #leave() {
     const state = stateOf(this)
     for (const held of state.held) if (held) unload(state, held)
     state.detach?.()
     state.detach = null
-    this.removeFromParent()
   }
   /** @internal What a saved scene writes of it (`../session/saved/write.ts`, `savedTerrain`). */
   _saved() {

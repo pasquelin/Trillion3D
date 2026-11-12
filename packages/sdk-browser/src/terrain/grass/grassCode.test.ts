@@ -2,7 +2,7 @@
 // components its views' eyes come within 1.3 times a variety's end cull distance of, let go past
 // 1.4 times — kept between the two —, grown again where the terrain is written, anew at a new
 // `world.foliage.grassDensityScale` unless it scales with none, the same copies in every world
-// built alike; its terrain disposed takes it with it.
+// built alike; its terrain disposed or destroyed takes it with it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
@@ -172,7 +172,7 @@ test('the grass follows the world’s grass density unless it scales with none',
   assert.equal(fixed.grass.instanceCount, 128)
 })
 
-test('its terrain disposed takes its grass with it; a layer it does not paint is refused', () => {
+test('its terrain disposed or destroyed takes its grass with it; a layer it does not paint is refused', () => {
   const { land, grass, frame, steps } = meadow()
   frame()
   const hooks = steps.size
@@ -186,6 +186,15 @@ test('its terrain disposed takes its grass with it; a layer it does not paint is
     'the terrains’ clock, the terrain’s step and the grass’s gone',
   )
   assert.throws(() => meadow({ layer: 'rock' }), { code: 'INVALID_GRASS' })
+  // Destroyed as any node is, a terrain leaves its world as a disposed one: no frame of it, nor of
+  // its grass, runs on a node destroyed.
+  const destroyed = meadow()
+  destroyed.frame()
+  assert.ok(destroyed.grass.instanceCount > 0)
+  destroyed.land.destroy()
+  destroyed.frame()
+  assert.deepEqual([destroyed.steps.size, destroyed.grass.instanceCount], [0, 0])
+  assert.equal(destroyed.grass.node._alive, false, 'its grass’s node went with it')
   const { world } = meadow()
   for (const ground of [land, {}, null]) {
     const options = { layer: 0, varieties: [] }
