@@ -71,7 +71,10 @@ A sky light with a specified cubemap (`realTimeCapture: false`, `sourceType: 'sp
 lit by data in the part: `cubemap`, `{ size, texels }`. `size`: texels across a face, 1 to 1024.
 `texels`: six faces in order +x, −x, +y, −y, +z, −z (looked up by scene direction, +y up), each row by
 row from top-left, three linear numbers ≥ 0 per texel (`6 · size² · 3` numbers; typed array or
-array). Data is not copied: do not write it after setting. `cubemapBlend`,
+array). Data is not copied, and a cube is its `texels` array: a write of the sky holding the same
+array reads none of its numbers again, so a write of another field beside a large cube (the
+backdrop's `rotation`, a blend's `fraction`) costs the sky's settings, never the cube's size; numbers
+written into the array after it is set are not seen. To change a cube, give a new array. `cubemapBlend`,
 `{ destination: { size, texels }, fraction }`, mixes source and destination by `fraction` (0 source,
 1 destination, beyond held to them); write the part again to move it. Saved worlds keep both (typed
 array saved as array of numbers). A malformed field is refused with `TypeError` naming it
