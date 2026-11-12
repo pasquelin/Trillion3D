@@ -136,9 +136,12 @@ over the skinned vertices, then a few over the bones; the runtime reads it once,
    2.8 %, forearm 1.6 %, hand 0.6 %, thigh 10 %, shank 4.65 %, foot 1.45 %), a segment's share
    split between its parts by their capsules' volumes; a hand or a foot merged by its size into
    its forearm or shank gives that part its share. Its `other` parts weigh their capsules' volume
-   at the body's mean density. Any other body — a dog, a snake — weighs its capsules' volume at a
-   human's density (`mass` per 0.075 m³), as Unreal weighs a body by its volume at its material's
-   density.
+   at the body's mean density, its human volume read from the segments that hold their own skin
+   alone — the trunk and the limbs but a head, a hand or a foot, and but a segment holding the
+   one below it the body lacks (a forearm its merged hand) —, so a hat worn or a staff held never
+   makes them lighter. Any
+   other body — a dog, a snake — weighs its capsules' volume at a human's density (`mass` per
+   0.075 m³), as Unreal weighs a body by its volume at its material's density.
 
 | Setting            | Meaning                                                                                        | Default    |
 | ------------------ | ---------------------------------------------------------------------------------------------- | ---------- |

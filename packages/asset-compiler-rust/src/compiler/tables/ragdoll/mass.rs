@@ -12,10 +12,11 @@
 //! a foot merged by its size into the forearm or the shank — gives its share to the segment above
 //! it on its limb and side, which holds its vertices; the shares of the segments still missing
 //! are spread over those it has. Its `other` parts weigh their capsules' volume at the body's mean
-//! density. So a helmet or a backpack never makes a head or a chest heavy. Any other body — a
-//! dog, a snake — weighs its capsules' volume at a human's density, `mass / 0.075 m³` (1000 kg/m³
-//! by default, as Unreal weighs a body by its volume at its material's density): never a mass
-//! from its height alone.
+//! density, its human volume read from its own skin alone (`own_volume`): so a helmet or a
+//! backpack never makes a head or a chest heavy, and a staff held never makes them lighter. Any
+//! other body — a dog, a snake — weighs its capsules' volume at a human's density, `mass / 0.075
+//! m³` (1000 kg/m³ by default, as Unreal weighs a body by its volume at its material's density):
+//! never a mass from its height alone.
 use super::capsule::Capsule;
 use super::names::{read, role_in, Role};
 use super::select::Part;
@@ -63,6 +64,29 @@ fn limb_end(k: u8) -> u8 {
         5..=7 => 7,
         _ => k,
     }
+}
+
+/// The segments of a head, a hand and a foot (`segment`): each takes what is worn or held on it
+/// (`Role::extremity`).
+const ENDS: [u8; 3] = [1, 4, 7];
+
+/// A human segment of a body: its rank in `SHARES` and its side, its share of the body — with
+/// those of the segments below it on its limb that the body lacks —, and its parts' volume.
+type Segment = ((u8, i8), f64, f64);
+
+/// The volume of the human body `segments` make, as the segments of its own skin alone give it —
+/// the trunk's and the limbs' but the ends (`ENDS`), which take a hat worn or a prop held, and but
+/// a segment holding one the body lacks, which takes its vertices —, scaled to the whole body by
+/// their shares; none where they have no volume.
+fn own_volume(segments: &[Segment]) -> Option<f64> {
+    let own = |&((k, side), ..): &Segment| {
+        let below = || segments.iter().any(|s| s.0 == (k + 1, side));
+        !ENDS.contains(&k) && (k == limb_end(k) || below())
+    };
+    let (share, volume) = (segments.iter().filter(|&s| own(s)))
+        .fold((0.0, 0.0), |(share, volume), s| (share + s.1, volume + s.2));
+    let shares: f64 = segments.iter().map(|s| s.1).sum();
+    (volume > 0.0).then(|| volume * shares / share)
 }
 
 /// The mean joint of the segments of role `role` among `count` joints — `of(at)` the role, the
@@ -149,10 +173,9 @@ pub(super) fn masses(
     }
     let h = height(parts, bones, roles);
     let body = mass * (h * h * h) / (REFERENCE_HEIGHT * REFERENCE_HEIGHT * REFERENCE_HEIGHT);
-    let density = body / total;
     // Each segment — by its rank and side —, its share and the volume of its parts.
     let key = |at: usize| segment(roles[at]).map(|k| (k, sides[at]));
-    let mut segments: Vec<((u8, i8), f64, f64)> = Vec::new();
+    let mut segments: Vec<Segment> = Vec::new();
     for (at, &volume) in volumes.iter().enumerate() {
         let Some(k) = key(at) else {
             continue;
@@ -171,6 +194,13 @@ pub(super) fn masses(
             below += 1;
         }
     }
+    // The body's mean density: its mass over its volume, its human part's read from its own skin
+    // (`own_volume`), so a staff held never makes its `other` parts lighter.
+    let others_volume: f64 = (volumes.iter().enumerate())
+        .filter(|&(at, _)| key(at).is_none())
+        .map(|(_, volume)| volume)
+        .sum();
+    let density = body / own_volume(&segments).map_or(total, |own| own + others_volume);
     let others: f64 = (volumes.iter().enumerate())
         .filter(|&(at, _)| key(at).is_none())
         .map(|(_, volume)| volume * density)
