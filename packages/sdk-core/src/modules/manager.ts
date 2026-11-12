@@ -98,14 +98,44 @@ function startOrder<Name extends string>(
   return order
 }
 
+/** The platform's makers of values that hold numbers in bulk, besides the views on a buffer: a
+ *  buffer, one shared, and the pixels of a picture, where the platform has them. */
+const BULK_MAKERS = ['ArrayBuffer', 'SharedArrayBuffer', 'ImageData', 'ImageBitmap'].flatMap(
+  (name) => {
+    const made = (globalThis as Record<string, unknown>)[name]
+    return typeof made === 'function' ? [made as new (...args: never[]) => object] : []
+  },
+)
+
+/** Whether `value` holds numbers in bulk: any typed array or view on a buffer, a buffer, the pixels
+ *  of a picture. */
+const isBulk = (value: object) =>
+  ArrayBuffer.isView(value) || BULK_MAKERS.some((made) => value instanceof made)
+
+/** The number each bulk value is named by in a key (`partsKey`), given at its first key. */
+const bulkNames = new WeakMap<object, number>()
+let bulkNamed = 0
+
+/** `value`, a bulk value, named by its identity: its elements are never read. */
+function bulkName(value: object) {
+  let name = bulkNames.get(value)
+  if (name === undefined) bulkNames.set(value, (name = ++bulkNamed))
+  return `bulk ${name}`
+}
+
 /** `parts` as one string, its fields' keys sorted: two mergings of the same values read alike
  *  whatever order the sources gave their fields in. A texture (a backdrop's picture) is keyed by its
  *  identity (`Texture.id`, one a record for the session), not by what it holds: the frame follows
- *  its writes by its version. */
+ *  its writes by its version. A bulk value (`isBulk`), however deep in a part — a sky light's cube
+ *  given as data, its `texels` —, is keyed by its identity too, its elements never read: another
+ *  array is a change, the same one written again none, whatever was written into it, as the module
+ *  reads a cube by its array (`./sky/skyLightCubemap.ts`). A write costs the parts'
+ *  settings, never the data they hold. */
 const partsKey = (parts: ModuleState['parts']) =>
   JSON.stringify(parts, (_, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return value
     if (isTexture(value)) return `texture ${value.id}`
+    if (isBulk(value)) return bulkName(value)
     return Object.fromEntries(
       Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
     )
