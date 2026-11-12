@@ -273,7 +273,10 @@ export interface FrameMetrics
    *  of its view's (each view's first, a mirror's and a second pane's too) — is cut at its fills, so
    *  that no command buffer holds the GPU past the system's watchdog, each part a submit of its own.
    *  A world that has composited its field and drawn its shadows once in each of its views cuts none
-   *  until its field is composited whole again or its shadows' cache begins again. */
+   *  until its field is composited whole again or its shadows' cache begins again — every image that
+   *  composites a clipmap under a debug setting that composites it whole at each turn
+   *  (`globalDistanceFieldPartialUpdates` off, `globalDistanceFieldForceFullUpdate`,
+   *  `globalDistanceFieldForceRecacheOnStreaming`). */
   imagesCut?: number | null
   /** The parts the queue took of those images, each a submit: `imageCutParts - imagesCut` is the
    *  submits the cuts added. */

@@ -218,7 +218,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'why.imagesCut': word(
     'Images cut',
-    "Images of the session's views sent in parts since it opened, so that no command buffer holds the GPU past the system's watchdog: an image whose distance field is composited whole, or whose shadow maps fill a cache that holds no frame of its view's. A world settled in every view cuts none.",
+    "Images of the session's views sent in parts since it opened, so that no command buffer holds the GPU past the system's watchdog: an image whose distance field is composited whole, or whose shadow maps fill a cache that holds no frame of its view's. A world settled in every view cuts none, but under a debug setting of the field that composites it whole at each turn.",
   ),
   'why.imageCutParts': word(
     'Parts of images cut',

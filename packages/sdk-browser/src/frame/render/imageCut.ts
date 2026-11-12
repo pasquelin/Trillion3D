@@ -26,8 +26,12 @@ import { cutImage } from './encoder.ts'
  * frame —, and an image fills again only where the field is composited whole or the shadows' cache
  * began again (a setting of the pages, a set made anew, a frame that shadowed nothing, an image
  * dropped after its plan): the image of each view once, the next one keeping what it drew
- * (`keepFrameForNext`). An image that fills nothing pays the walk of its clipmaps' plans, a few
- * reads of its shadow plan and one look-up of its view in the cache: no encoder, no allocation.
+ * (`keepFrameForNext`). The field's debug settings that composite a clipmap whole at each of its
+ * turns — `globalDistanceFieldPartialUpdates` off, `globalDistanceFieldForceFullUpdate`,
+ * `globalDistanceFieldForceRecacheOnStreaming` — make every image that composites one a fill, cut
+ * after it: a submit more an image, beside the whole clipmap's work the setting asks of it. An image
+ * that fills nothing pays the walk of its clipmaps' plans, a few reads of its shadow plan and one
+ * look-up of its view in the cache: no encoder, no allocation.
  */
 
 /** Whether this image's shadow plan fills its maps: it draws maps into a cache that holds no frame of

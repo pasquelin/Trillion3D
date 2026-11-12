@@ -46,6 +46,9 @@ not take stops the image there; an image abandoned drops all its parts. The cut 
 encoded, not the view's state: an image that fills nothing — a view still loading or not — is one
 command buffer, and a world that has composited its field and drawn its shadows once in each of its
 views submits one an image, whatever its sun does (a sun that turns draws its own maps again, the
-cache keeping its frame). `FrameMetrics.imagesCut` and `imageCutParts` count the images cut and
-their parts. The reference splits a command list past a count of commands for the same reason
+cache keeping its frame). The field's debug settings that composite a clipmap whole at each of its
+turns (`globalDistanceFieldPartialUpdates` off, `globalDistanceFieldForceFullUpdate`,
+`globalDistanceFieldForceRecacheOnStreaming`) make every image that composites one a fill, cut
+after it: a submit more an image, beside the whole clipmap's work the setting asks.
+`FrameMetrics.imagesCut` and `imageCutParts` count the images cut and their parts. The reference splits a command list past a count of commands for the same reason
 (`D3D12.MaxCommandsPerCommandList`, "too many commands in a single command list can cause TDRs").
