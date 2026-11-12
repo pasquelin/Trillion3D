@@ -10,6 +10,7 @@ import {
   COPY_PANORAMA_ENTRY,
   COPY_SCENE_ENTRY,
 } from './copyWgsl.ts'
+import { surfaceRewritePipeline } from '../../../lighting/deferred/surfaceOverride.ts'
 import { askedPipelines, lazily } from './askedPipelines.ts'
 import { SKY_LIGHT_CUBE_FORMAT } from './layout.ts'
 
@@ -50,7 +51,8 @@ function cubemapLayouts(device: GPUDevice) {
  * the first one is captured, each pipeline when it is first wanted (`ask`) and not before: the
  * copy of the host's cube into the faces of the captured cube (`copyFaceMain`), the copy of the
  * scene's lit image into a face (`copySceneFaceMain`) and the copy of the sky module's backdrop
- * into the faces of a specified cubemap given no cube (`copyPanoramaFaceMain`): a world compiles
+ * into the faces of a specified cubemap given no cube (`copyPanoramaFaceMain`), with the rewrite of
+ * the surfaces the scene's faces draw rough (`surfaceRewritePipeline`): a world compiles
  * the copies its light reads alone, asked before the session's first image, started after it
  * (`askedPipelines`' `swaps`; `compiling`, whether one started still compiles, `landed`, whether
  * one landed since it was last asked). Nothing of them is
@@ -58,7 +60,7 @@ function cubemapLayouts(device: GPUDevice) {
  */
 export function createCubemapPipelines(device: GPUDevice, failed: (error: unknown) => void) {
   const layouts = cubemapLayouts(device)
-  const { draw, compiling, landed } = askedPipelines(device, failed, true)
+  const { draw, compiled, compiling, landed } = askedPipelines(device, failed, true)
   let module: GPUShaderModule | undefined
   const copy = (groups: GPUBindGroupLayout[], entry: string, label: string) =>
     lazily(() =>
@@ -85,6 +87,9 @@ export function createCubemapPipelines(device: GPUDevice, failed: (error: unknow
       COPY_SCENE_ENTRY,
       'Trillion3D sky light scene copy',
     ),
+    /** The rewrite of the surfaces a scene's faces draw rough (`surfaceRewritePipeline`, one for
+     *  the device), compiled with the scene's copy. */
+    rewrite: lazily(() => compiled(surfaceRewritePipeline(device))),
     /** The copy of a backdrop's picture. */
     copyPanorama: copy(
       [layouts.panorama, layouts.block],

@@ -8,8 +8,9 @@ import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { REFLECTION_CAPTURE_RULES } from '../../../../sdk-core/src/contracts/reflectionCaptureOptions.ts'
 import { resolveReflectionCapture } from '../../../../sdk-core/src/scene/reflectionCapture/contracts.ts'
-import { gatedDevice } from '../deferred/gatedDevice.fixture.ts'
+import { gatedDevice, holdApart } from '../deferred/gatedDevice.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../deferred/compileLedger.ts'
+import { surfaceRewritePipeline } from '../deferred/surfaceOverride.ts'
 import { createReflectionCaptures } from './capture.ts'
 
 const run = {
@@ -50,5 +51,30 @@ test('made while the session loads, a capture’s programs are asked: the first 
   assert.equal(pipelinesCompiling(device), true, 'the frames wait')
   for (let tries = 0; tries < 5 && pipelinesCompiling(device); tries++) await land()
   assert.equal(told, 0, 'the first image is drawn with them: nothing to tell')
+  captures.dispose()
+})
+
+// The rewrite of the surfaces a capture's views draw rough is one of its programs: no capture takes
+// the slot to wait for its compile, nor holds a frame for it.
+test('the surface rewrite a capture draws with is one of its programs: started with them, the capture not due before it landed, the view told once it did', async () => {
+  const { device, land } = gatedDevice()
+  const release = holdApart(device, 'Trillion3D surface rewrite')
+  noteFirstImage(device)
+  let told = 0
+  const captures = createReflectionCaptures(device, {
+    failed: () => {},
+    landed: () => told++,
+    captured: () => {},
+    due: () => {},
+  })
+  assert.equal(surfaceRewritePipeline(device).pending, true, 'its compile started with theirs')
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits')
+  for (let tries = 0; tries < 5; tries++) await land()
+  assert.equal(captures.due(run), false, 'its own landed, the rewrite not: not due')
+  assert.equal(told, 0, 'nothing told before all landed')
+  release()
+  for (let tries = 0; tries < 5 && told === 0; tries++) await land()
+  assert.equal(told, 1, 'told once, the rewrite landed')
+  assert.equal(captures.due(run), true, 'due once it landed')
   captures.dispose()
 })

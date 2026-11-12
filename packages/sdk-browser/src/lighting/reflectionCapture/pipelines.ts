@@ -11,6 +11,7 @@ import {
   cubeFilterStages,
 } from '../../modules/sky/skyLight/cubeFilterPipelines.ts'
 import { askedPipelines } from '../../modules/sky/skyLight/askedPipelines.ts'
+import { surfaceRewritePipeline } from '../deferred/surfaceOverride.ts'
 import { SKY_LIGHT_CUBE_FORMAT } from '../../modules/sky/skyLight/layout.ts'
 import {
   CAPTURE_COPY_CODE,
@@ -49,7 +50,8 @@ function captureLayouts(device: GPUDevice) {
 
 /**
  * THE PIPELINES OF A REFLECTION CAPTURE'S OWN PASSES, compiled off the frame: the face copy and the three diffuse programs
- * (`captureWgsl.ts`), and the cube passes every capture shares with the sky light's (`cubeFilterStages`): the mips, the roughness filter and the harmonics' sum.
+ * (`captureWgsl.ts`), the cube passes every capture shares with the sky light's (`cubeFilterStages`): the mips, the roughness filter and the harmonics' sum,
+ * and the rewrite of the surfaces its views draw rough (`surfaceRewritePipeline`, one for the device).
  * Made while the session loads, they are asked — its first image waits for them —; made after it, a capture added later, they are started, no frame held
  * (`askedPipelines`' `swaps`): no capture is drawn while one of them (`all`) compiles (`ReflectionCaptures.due`), the surfaces reading the stand-in of no
  * capture meanwhile, and `landed` is called once they all settled (`askedPipelines`' `settled`), the view drawn again — its image submitted, the capture made.
@@ -59,7 +61,7 @@ export function createReflectionCapturePipelines(
   failed: (error: unknown) => void,
   landed: () => void,
 ) {
-  const { draw, compute } = askedPipelines(device, failed, true, landed)
+  const { draw, compute, compiled } = askedPipelines(device, failed, true, landed)
   const layouts = captureLayouts(device)
   const copyModule = device.createShaderModule({
     label: 'Trillion3D reflection capture copy',
@@ -88,9 +90,17 @@ export function createReflectionCapturePipelines(
       'Trillion3D reflection capture irradiance',
     ),
     halve: diffuse(CAPTURE_DIFFUSE_ENTRIES.halve, 'Trillion3D reflection capture halve'),
+    rewrite: compiled(surfaceRewritePipeline(device)),
   }
   // Every pipeline a capture is drawn with: none is drawn before they are all compiled.
-  const all = [own.copy, own.sh, own.reference, own.halve, ...Object.values(own.cube.pipelines)]
+  const all = [
+    own.copy,
+    own.sh,
+    own.reference,
+    own.halve,
+    own.rewrite,
+    ...Object.values(own.cube.pipelines),
+  ]
   return { ...own, all }
 }
 

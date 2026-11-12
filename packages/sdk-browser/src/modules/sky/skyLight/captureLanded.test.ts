@@ -5,12 +5,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { DEFAULT_AIR_SHAPE } from '../../../lighting/atmosphere/shape.ts'
+import { gatedDevice, holdApart } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
 import { createSkyLightCapture } from './capture.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import type { SkyLightBackdrop } from './captureInputs.ts'
 
-function capturing(sourceType: string) {
-  const gpu = fakeDevice()
+function capturing(sourceType: string, gpu = fakeDevice()) {
   const { device } = gpu
   let landed = 0
   const capture = createSkyLightCapture(
@@ -65,6 +66,27 @@ test('a scene capture asks its host to draw in the step that starts it, before a
   const drawing = capture.captureScene({ captureHdrViews: async () => void asked++ }, input)
   assert.equal(asked, 1, 'asked in the step of the look that found the slot free')
   await drawing
+  capture.dispose()
+})
+
+// The rewrite of the surfaces the scene's faces draw rough is one of the scene's programs
+// (`createCubemapPipelines`): asked with its copy at the first look that wants them, started after
+// the first image — no frame waits for it, nor does a capture take the slot to wait for it —, and the
+// scene is due once both landed.
+test('a captured scene is not due while the surface rewrite its faces draw with compiles; it is once that landed, no frame held meanwhile', async () => {
+  const kit = gatedDevice()
+  const release = holdApart(kit.device, 'Trillion3D surface rewrite')
+  const { device, capture, input } = capturing('capturedScene', kit)
+  for (let tries = 0; tries < 5 && !capture.ready; tries++) await kit.land()
+  await kit.land()
+  noteFirstImage(device)
+  assert.equal(capture.sceneDue(input), false, 'its programs asked at this look: not due yet')
+  assert.equal(pipelinesCompiling(device), false, 'started after the first image: no frame waits')
+  for (let tries = 0; tries < 5; tries++) await kit.land()
+  assert.equal(capture.sceneDue(input), false, 'its copy landed, the rewrite not: not due')
+  release()
+  for (let tries = 0; tries < 5 && !capture.sceneDue(input); tries++) await kit.land()
+  assert.equal(capture.sceneDue(input), true, 'due once the rewrite landed')
   capture.dispose()
 })
 

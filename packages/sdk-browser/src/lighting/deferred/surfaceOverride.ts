@@ -1,6 +1,5 @@
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { createCheckedShaderModule } from '../../gpu/core/shaderModule.ts'
 import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import { FLAGS_VIEW, SURFACE_COLOURS_FORMAT } from '../../materials/surface/surfaceOutputs.ts'
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
@@ -42,10 +41,11 @@ interface Held {
   readonly group: GPUBindGroup
   readonly targets: readonly GPURenderPassColorAttachment[]
 }
-const REWRITERS = new WeakMap<GPUDevice, Promise<Rewriter>>()
-const MADE = new WeakMap<GPUDevice, Rewriter>()
+const REWRITERS = new WeakMap<GPUDevice, Rewriter>()
 
-function createRewriter(device: GPUDevice) {
+/** The rewrite's program and what it binds, made for `device`; its pipeline compiled by no one
+ *  here (`surfaceRewritePipeline`). */
+function createRewriter(device: GPUDevice): Rewriter {
   const layout = device.createBindGroupLayout({
     entries: [
       {
@@ -61,48 +61,50 @@ function createRewriter(device: GPUDevice) {
       { binding: 2, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
     ],
   })
-  return createCheckedShaderModule(device, REWRITE_CODE, 'Trillion3D surface rewrite').then(
-    (module) => {
-      const target: GPUColorTargetState = { format: SURFACE_COLOURS_FORMAT }
-      const pipeline = preparedPipeline(
+  const module = device.createShaderModule({
+    label: 'Trillion3D surface rewrite',
+    code: REWRITE_CODE,
+  })
+  const target: GPUColorTargetState = { format: SURFACE_COLOURS_FORMAT }
+  return {
+    pipeline: preparedPipeline(
+      device,
+      fullscreenDescriptor(
         device,
-        fullscreenDescriptor(
-          device,
-          module,
-          layout,
-          'rewriteSurface',
-          [target, target],
-          'Trillion3D surface rewrite',
-        ),
-      )
-      return pipeline.prepare().then(() => {
-        const made: Rewriter = {
-          pipeline,
-          layout,
-          block: device.createBuffer({
-            label: 'Trillion3D surface rewrite block',
-            size: WORDS * 4,
-            usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-          }),
-          words: new Float32Array(new ArrayBuffer(WORDS * 4)),
-        }
-        MADE.set(device, made)
-        return made
-      })
-    },
-  )
+        module,
+        layout,
+        'rewriteSurface',
+        [target, target],
+        'Trillion3D surface rewrite',
+      ),
+    ),
+    layout,
+    block: device.createBuffer({
+      label: 'Trillion3D surface rewrite block',
+      size: WORDS * 4,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    }),
+    words: new Float32Array(new ArrayBuffer(WORDS * 4)),
+  }
 }
 
-/** Compiles the rewrite once, ahead of the images that encode it. */
-export function prepareSurfaceRewrite(device: GPUDevice) {
+/**
+ * The program of the views that rewrite their surfaces, made once for `device` and compiled by the
+ * captures that draw such views, with their own programs — a reflection capture's
+ * (`createReflectionCapturePipelines`), a captured scene's (`createCubemapPipelines`): asked before
+ * the session's first image, started after it, no frame held (`askedPipelines`' `compiled`). A
+ * capture is not due before it landed, and a capture asked before refuses itself at its call
+ * (`captureHdrViews`): no image ever waits for its compile.
+ */
+export function surfaceRewritePipeline(device: GPUDevice) {
   let made = REWRITERS.get(device)
   if (!made) REWRITERS.set(device, (made = createRewriter(device)))
-  return made.then(() => undefined)
+  return made.pipeline
 }
 
 /** Gives back the copy of the surfaces last rewritten: the view they belonged to is released. */
 export function releaseSurfaceRewrite(device: GPUDevice) {
-  const made = MADE.get(device)
+  const made = REWRITERS.get(device)
   if (made?.held) retire(device, made.held.copy)
   if (made) made.held = undefined
 }
@@ -133,15 +135,15 @@ function heldOf(device: GPUDevice, made: Rewriter, surfaces: SurfaceBuffer) {
 }
 
 /** The roughness and the diffuse colour of `surfaces` rewritten as `overrides` say, ahead of the
- *  lighting; `prepareSurfaceRewrite` having landed. */
+ *  lighting; its program having landed (`surfaceRewritePipeline`). */
 export function encodeSurfaceRewrite(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   surfaces: SurfaceBuffer,
   overrides: ViewOverrides,
 ) {
-  const made = MADE.get(device)
-  if (!made) throw new Error('SURFACE_REWRITE_NOT_PREPARED')
+  const made = REWRITERS.get(device)
+  if (!made?.pipeline.ready) throw new Error('SURFACE_REWRITE_NOT_PREPARED')
   const held = heldOf(device, made, surfaces)
   const { roughness, diffuse } = overrides
   REWRITE.colorAttachments = held.targets
