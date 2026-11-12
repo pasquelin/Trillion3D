@@ -16,6 +16,7 @@ import { addSoftBody } from '../soft/softBodies.ts'
 import { createBodyLedger } from './bodyLedger.ts'
 import type { Pace } from '../step/stepClock.ts'
 import { createBodySlots, type SlotOwner } from './bodySlots.ts'
+import type { Touching } from '../contacts/contacts.ts'
 
 /** A body's flag bits as its settings ask; a hidden mesh's decorative body is out of view, its
  *  soft body sends no vertices (its rigid body moves for game code as any other). */
@@ -77,14 +78,20 @@ function addCommand(
   }
 }
 
-/** How a slot is held, claimed against the budget, released and removed. */
+/** How a slot is held, claimed against the budget, released and removed: a mesh's body removed
+ *  takes its contact pairs out of `touching`, which no event of its own names any more. */
 function createBodyClaims(
   writer: CommandWriter,
-  parts: { slots: BodySlots; ledger: BodyLedger; softMaps: (Uint32Array | null)[] },
+  parts: {
+    slots: BodySlots
+    ledger: BodyLedger
+    softMaps: (Uint32Array | null)[]
+    touching: Touching
+  },
   host: PhysicsHost,
   state: NonNullable<ObjectPhysics['_state']>,
 ) {
-  const { slots, ledger, softMaps } = parts
+  const { slots, ledger, softMaps, touching } = parts
   const { count } = ledger
   /** The bodies made once in this simulation, by their physics. */
   const made = new WeakSet<Bodied['physics']>()
@@ -130,6 +137,8 @@ function createBodyClaims(
   const removeAt = (index: number) => {
     const p = slots.physicsAt(index)
     if (!p) return
+    // Its pairs' leaves name its engine id, which names no mesh once released: dropped here.
+    touching.delete(slots.meshes[index]!)
     release(index)
     if (p.decorative) count.decorative--
     p._detach()
@@ -280,7 +289,9 @@ export function createPhysicsBodies(
   const softMaps: (Uint32Array | null)[] = []
   /** Meshes in the scene whose body was refused, tried again at each reconcile, as they came. */
   const waiting = new Set<Object3D>()
-  const claims = createBodyClaims(writer, { slots, ledger, softMaps }, host, state)
+  /** The contact pairs each listening body's handlers heard open (`emitContacts`). */
+  const touching: Touching = new Map()
+  const claims = createBodyClaims(writer, { slots, ledger, softMaps, touching }, host, state)
   const { claim, release, removeAt } = claims
   const add = createBodyAdder(writer, root, pace, { ledger, softMaps, claims })
   const edit = { removeAt, add }
@@ -296,6 +307,8 @@ export function createPhysicsBodies(
     removeAt,
     /** The mesh an engine id names, or `null` once that body left its slot. */
     meshOf: slots.meshOf,
+    /** The contact pairs open, by listening body (`Touching`), each body's let go of with it. */
+    touching,
     /** Who holds each slot, by engine id (`createBodySlots`). */
     slots,
     /** Each geometry vertex's simulated vertex, for the soft body in slot `index`. */
