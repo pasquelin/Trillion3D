@@ -112,3 +112,23 @@ fn the_height_is_the_skeletons_to_the_knees_where_the_feet_joined_the_shanks() {
         assert!((total - want).abs() < 1e-9, "{} parts: {total} kg", body.len());
     }
 }
+
+#[test]
+fn a_twist_part_kept_apart_leaves_the_shoulders_where_they_stand() {
+    // The left upper arm's twist part kept apart under it, an A-posed arm's, its joint 30 cm
+    // lower and farther out: the height is read at the segments' first parts, the body still
+    // 1.8 m and 75 kg.
+    let mut parts: Vec<Part> = BODY.iter().map(|_| part(0.0, 1.8)).collect();
+    parts.push(Part {
+        parent: Some(2),
+        ..part(0.0, 1.8)
+    });
+    let mut joints: Vec<[f64; 3]> = BODY.iter().map(|&b| joint(b, 1.8)).collect();
+    joints.push([-0.5, SHOULDER * 1.8 - 0.3, 0.0]);
+    let roles: Vec<Role> = (BODY.iter().map(|b| b.0)).chain([Role::UpperArm]).collect();
+    let sides: Vec<i8> = (BODY.iter().map(|b| b.1)).chain([-1]).collect();
+    let capsules = vec![CAPSULE; parts.len()];
+    let each = masses((&parts, &joints), &capsules, (&roles, &sides), 75.0);
+    let total: f64 = each.iter().sum();
+    assert!((total - 75.0).abs() < 1e-9, "{total} kg");
+}
