@@ -10,7 +10,10 @@
 // most, as a compositor shows it. The GPU time is the engine's own timer's (`gpuFrameMs`, the last
 // image it timed), the very time the cadence judges: the device's answer comes later than the work
 // ends, by the time its event takes to reach the page, which no display waits for. The display's
-// time runs as the frames need, so a machine whose main thread is slow plays the same display.
+// time runs as the frames need, so a machine whose main thread is slow plays the same display —
+// from the world's first frame: before it, the world opens (an `auto` world decides its quality by
+// the hardware benchmark, its programs compile), seconds of the page's own time, which the display
+// plays at its period and the run does not count (`OPENING`).
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
@@ -44,10 +47,12 @@ family.get = () => {
 
 /** The images the display queues at most. */
 const QUEUED = 2
+/** The refreshes the world is given to draw its first frame, played at the display's period: a minute. */
+const OPENING = 7200
 
 /** One drawn frame, as the page read it in `world.onFrame`. */
 export type CadenceFrame = {
-  /** The refresh it was drawn at, and the one its image was shown at. */
+  /** The refresh it was drawn at, and the one its image was shown at, counted from the world's first frame. */
   drawn: number
   shown: number
   /** The world's seconds the frame stepped (`FrameInfo.delta`). */
@@ -64,11 +69,13 @@ export type CadenceFrame = {
   answer: number
 }
 
-/** What the page reads: the frames drawn, the refreshes played, the car's last speed, and
- *  whether the world's device was granted GPU timestamps (`timestamp-query`), which the engine's
- *  timer, and the cadence with it, read the GPU time by. */
+/** What the page reads: the frames drawn, the refreshes the world took to draw its first frame and
+ *  the ones played from it, the car's last speed, and whether the world's device was granted GPU
+ *  timestamps (`timestamp-query`), which the engine's timer, and the cadence with it, read the GPU
+ *  time by. */
 export type CadenceReading = {
   frames: CadenceFrame[]
+  opening: number
   refreshes: number
   speed: number
   timestampQuery: boolean
@@ -164,6 +171,8 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       // cadence, its samples read as they land (a frame reads one at most).
       const time = await world.diagnostic.time.open({ every: READER_EVERY })
       let k = 0
+      /** The refresh of the world's first frame, the run's first: none while it opens. */
+      const first: { at?: number } = {}
       const forward = sdk.math.vector3()
       world.onFrame(({ delta, metrics }) => {
         timer = time.read()?.gpu.frame?.mean ?? timer
@@ -221,7 +230,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         const cos =
           (to[0] * forward.x + to[1] * forward.y + to[2] * forward.z) / length3(to[0], to[1], to[2])
         last.frame = {
-          drawn: k,
+          drawn: k - (first.at ??= k),
           delta,
           aim: Math.acos(Math.min(1, cos)),
           at: [position.x, position.y, position.z],
@@ -231,7 +240,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       const refreshes = Math.round((seconds * 1000) / REFRESH)
       const shown: number[] = []
       let free = 0
-      for (k = 0; k < refreshes; k++) {
+      for (k = 0; first.at === undefined ? k < OPENING : k < first.at + refreshes; k++) {
         const time = k * REFRESH
         const queued = shown.filter((at) => at > time + 1e-6).length
         if (display.waiting && queued < QUEUED) {
@@ -249,16 +258,20 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
             const after = shown.length ? shown[shown.length - 1] / REFRESH + 1 : 0
             const at = Math.max(Math.ceil(free / REFRESH - 1e-9), after) * REFRESH
             shown.push(at)
-            frames.push({ ...drawn, shown: at / REFRESH, gpu, answer })
+            frames.push({ ...drawn, shown: at / REFRESH - (first.at ?? 0), gpu, answer })
           }
         }
-        // The engine's answers, the physics worker's ticks and the pages land between refreshes.
-        await new Promise((done) => setTimeout(done, 0))
+        // The engine's answers, the physics worker's ticks and the pages land between refreshes;
+        // while the world opens, a refresh of the page's own time.
+        await new Promise((done) => setTimeout(done, first.at === undefined ? REFRESH : 0))
         if (world.physics.error) throw new Error(String(world.physics.error))
       }
+      if (first.at === undefined)
+        throw new Error(`the world drew no frame in ${OPENING} refreshes of its opening`)
       why.close()
       time.close()
       result.frames = frames
+      result.opening = first.at
       result.refreshes = refreshes
       result.speed = car.speed
       result.timestampQuery = !!caught.device?.features.has('timestamp-query')
