@@ -37,7 +37,12 @@ export type TranslucentObjectShadowField = keyof typeof TRANSLUCENT_OBJECT_SHADO
 
 /** The object's setting: whether it casts a volumetric translucent shadow. */
 export const OBJECT_TRANSLUCENT_SHADOW_RULES = /* @__PURE__ */ (() =>
-  rulesOf({ castVolumetricTranslucentShadow: flag('castVolumetricTranslucentShadow', false) }))()
+  rulesOf({
+    /** Whether the object casts a volumetric translucent shadow, a shadow of its translucent
+     *  surfaces' opacity into the classic shadow maps of the lights that let translucent surfaces
+     *  cast (`translucentObjectShadows`); `false` by default. @defaultValue false */
+    castVolumetricTranslucentShadow: flag('castVolumetricTranslucentShadow', false),
+  }))()
 
 /** @internal The light's setting: whether it lets translucent surfaces cast into its shadow; on. */
 export const LIGHT_TRANSLUCENT_SHADOW_DEFAULT = true

@@ -513,8 +513,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
     },
     { type: 'PartitionSourceFields', field: 'enabled', default: true },
-    { type: 'PartitionSourceFields', field: 'targetState', default: 'activated' },
     { type: 'PartitionSourceFields', field: 'priority', default: 128 },
+    { type: 'PartitionSourceFields', field: 'targetState', default: 'activated' },
     { type: 'PartitionSourceFields', field: 'targetBehavior', default: 'include' },
     { type: 'Sound', field: 'type', default: 'Sound' },
     { type: 'Sound', field: 'autoplay', default: true },
@@ -2793,16 +2793,16 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     },
     PartitionSourceFields: {
       enabled: { type: 'boolean', description: 'Whether it streams.' },
-      targetState: {
-        type: 'string',
-        enum: ['activated', 'loaded'],
-        description: 'What it asks of the cells it reaches.',
-      },
       priority: {
         type: 'integer',
         description: 'Its priority, 0 (the highest) to 255 (the lowest).',
         minimum: 0,
         maximum: 255,
+      },
+      targetState: {
+        type: 'string',
+        enum: ['activated', 'loaded'],
+        description: 'What it asks of the cells it reaches.',
       },
       targetBehavior: {
         type: 'string',
@@ -3639,12 +3639,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       paused: {
         type: 'boolean',
         description:
-          "Whether the world's time stands still (Unreal's `SetGamePaused`): no material graph's `time`, clip, sequence, particle, physics step, pawn's controller step or sound of the world moves — a sound marked `ui` plays on —; the world is still drawn, its camera moved.",
+          "Whether the world's time stands still (the reference's `SetGamePaused`): no material graph's `time`, clip, sequence, particle, physics step, pawn's controller step or sound of the world moves — a sound marked `ui` plays on —; the world is still drawn, its camera moved.",
       },
       timeDilation: {
         type: 'number',
         description:
-          "How fast the world's time runs against the real time, a factor of no unit, as Unreal's (`AWorldSettings::TimeDilation`): 0.25 is a slow motion, every clocked part of the world slowed with it — a sound's pitch too —, 2 twice as fast; a finite number from 0.0001 to 20, Unreal's global bounds.",
+          "How fast the world's time runs against the real time, a factor of no unit, as the reference's (`AWorldSettings::TimeDilation`): 0.25 is a slow motion, every clocked part of the world slowed with it — a sound's pitch too —, 2 twice as fast; a finite number from 0.0001 to 20, the reference's global bounds.",
         minimum: 0.0001,
         maximum: 20,
       },
@@ -3653,16 +3653,19 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       volume: {
         type: 'number',
         description: "The level's multiplier of every sound of the class, 0 or more.",
+        minimum: 0,
         nullable: true,
       },
       pitch: {
         type: 'number',
         description: "The pitch's and speed's multiplier of every sound of the class, 0.125 to 4.",
+        minimum: 0,
         nullable: true,
       },
       fadeTime: {
         type: 'number',
         description: 'Seconds the level eases over to its new value.',
+        minimum: 0,
         unit: 'seconds',
         nullable: true,
       },
