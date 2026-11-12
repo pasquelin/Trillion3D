@@ -17,8 +17,9 @@ type CaptureSession = Awaited<ReturnType<typeof readySessionOf>>
 
 /** `width × height` checked at a capture's door: whole numbers of pixels, 1 or more, else refused by
  *  name (`INVALID_CAPTURE`) before anything is waited for or drawn. A side past what the device
- *  makes is refused by the same name once the session is ready, by the engine that knows the
- *  device (`../../frame/io/colorCapture.ts`, `checkedSide`). */
+ *  makes, or an image whose read-back buffer is larger than one it makes, is refused by the same
+ *  name once the session is ready, by the engine that knows the device
+ *  (`../../frame/io/colorCapture.ts`, `checkedDeviceSize`). */
 function checkedSize(width: number, height: number) {
   for (const [name, pixels] of [
     ['width', width],
