@@ -151,7 +151,11 @@ async function readTargets(
 }
 
 /** A world opened on a device without the 64-bit word, drawn as before the stage (`kept`) or with it, on a black background, handed
- *  to `body`, then disposed. */
+ *  to `body`, then disposed. Its cut is the one its view asks: the pool's pressure never coarsens it (`streamingQualityMinScale`
+ *  1). That scale is the one term of the cut's threshold a world's history moves — it falls while the requests pass the pool's
+ *  high mark and holds anywhere between its two marks
+ *  (`../../../packages/sdk-browser/src/geometry/residency/poolPressure.ts`) —, so a world opened under another load could come
+ *  to rest on a coarser level of a surface than the world it is compared with, which another raster then draws. */
 export async function inWorld<T>(
   kept: boolean,
   body: (world: ReturnType<typeof createWorld>) => Promise<T>,
@@ -167,6 +171,7 @@ export async function inWorld<T>(
     pixelRatio: 1,
     temporalAntialiasing: false,
     renderScale: 1,
+    streamingQualityMinScale: 1,
   })
   try {
     await world.ready
@@ -200,7 +205,8 @@ const cutShown = (m: FrameMetrics) =>
  * once more and the next image held still on the same cut. A count of still images alone is not a rest: the first world of a scene
  * was counted still and read with a surface at a coarser level, drawn by the hardware raster, where the next worlds of the scene
  * drew its finer one in software. A world that never comes to rest, or whose page budget holds its cut coarser than
- * it asks, is no image to compare: refused by name.
+ * it asks, is no image to compare: refused by name. A rest is the world's own: that two worlds rest on one cut is the comparing
+ * proof's to hold (`inWorld` takes away the one term of the threshold their history moves).
  */
 async function cutAtRest(world: ReturnType<typeof createWorld>, device: GPUDevice) {
   const start = performance.now()
