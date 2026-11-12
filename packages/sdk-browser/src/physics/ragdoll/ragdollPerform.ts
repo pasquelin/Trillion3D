@@ -21,6 +21,8 @@ import type {
   RagdollSoftLimit,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
+  RAGDOLL_STIMULI,
+  RAGDOLL_WAYS,
   ragdollBehaviour,
   type RagdollBehaviour,
   type RagdollBodyPoint,
@@ -35,6 +37,7 @@ import type {
   RagdollTuningPatch,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import {
+  RAGDOLL_ROLES,
   RAGDOLL_SHOT,
   type RagdollMode,
   type RagdollShotArms,
@@ -69,14 +72,22 @@ const BITS = {
   floating: RAGDOLL_STATUS.floating,
   hanging: RAGDOLL_STATUS.hanging,
   pulled: RAGDOLL_STATUS.pulled,
-} as const satisfies Record<Exclude<RagdollState, 'standing'>, number>
+} as const satisfies Record<Exclude<RagdollState, 'standing' | 'animated'>, number>
 /** What a body on its feet is not. */
 const DOWN = RAGDOLL_STATUS.fallen | RAGDOLL_STATUS.lost | RAGDOLL_STATUS.kneeling
 
 /** Whether a ragdoll of `mode` whose simulation last told `status` is in `state`: on its feet
- *  unless limp, fallen, its balance lost or on its knees — an `'animated'` one always. */
-export function ragdollIs(status: number, mode: RagdollMode, state: RagdollState) {
+ *  unless limp, fallen, its balance lost or on its knees — an `'animated'` one always —; the
+ *  animation's alone once its mode is `'animated'` and it is not `recovering`, its pose still
+ *  blending back into it. */
+export function ragdollIs(
+  status: number,
+  mode: RagdollMode,
+  state: RagdollState,
+  recovering = false,
+) {
   if (state === 'standing') return mode !== 'limp' && (status & DOWN) === 0
+  if (state === 'animated') return mode === 'animated' && !recovering
   if (!Object.hasOwn(BITS, state))
     throw new RangeError(`A ragdoll is in no state '${String(state)}'.`)
   return (status & BITS[state]) !== 0
@@ -272,9 +283,10 @@ function withJoints(asset: RagdollAsset, change: JointChange): RagdollAsset {
   }
 }
 
-/** Whether `b` is joint `a`'s soft limit, field by field. */
-const sameSoft = ({ soft: a }: RagdollJoint, b: RagdollSoftLimit) =>
-  !!a && a.margin === b.margin && a.frequency === b.frequency && a.damping === b.damping
+/** Whether `b` is joint `a`'s soft limit, field by field — or neither has one. */
+const sameSoft = ({ soft: a }: RagdollJoint, b: RagdollSoftLimit | undefined) =>
+  a === b ||
+  (!!a && !!b && a.margin === b.margin && a.frequency === b.frequency && a.damping === b.damping)
 
 /** Whether `change` leaves every joint of `asset` as it stands: each field it gives the joint's
  *  own. */
@@ -283,7 +295,7 @@ function unchanged(asset: RagdollAsset, change: JointChange) {
     if (part.parent < 0) return true
     const given = change(part, k)
     return (Object.keys(given) as (keyof RagdollJoint)[]).every((key) =>
-      key === 'soft' ? sameSoft(part.joint, given.soft!) : part.joint[key] === given[key],
+      key === 'soft' ? sameSoft(part.joint, given.soft) : part.joint[key] === given[key],
     )
   })
 }
@@ -334,7 +346,11 @@ function set(ragdoll: RagdollHandle, row: RagdollBehaviour, path: string, values
     limitJoints(ragdoll, scaled)
   } else if (path === 'softLimits') {
     const soft = { margin: values.margin, frequency: values.frequency, damping: values.damping }
-    limitJoints(ragdoll, () => ({ soft: soft as RagdollSoftLimit }))
+    // No margin: each joint's own soft limit again, as the asset the page gave has it.
+    const given = ragdoll._given.parts
+    limitJoints(ragdoll, (_, k) => ({
+      soft: soft.margin === 0 ? given[k].joint.soft : (soft as RagdollSoftLimit),
+    }))
   } else throw new RangeError(`'${row.id}': no setting '${path}'.`)
 }
 
@@ -489,15 +505,40 @@ function stimulusBlows(
   return trunk.map((part) => blowOn(ragdoll, part, push))
 }
 
+/** `stimulus` as a page gave it: one of `RAGDOLL_STIMULI`, its way one of `RAGDOLL_WAYS`, its
+ *  number finite and not below 0, its role one of `RAGDOLL_ROLES`; else a `RangeError`. */
+function checkedStimulus(stimulus: RagdollStimulus) {
+  const { kind } = stimulus
+  if (!RAGDOLL_STIMULI.includes(kind))
+    throw new RangeError(
+      `A ragdoll is shown by ${RAGDOLL_STIMULI.join(', ')}, not '${String(kind)}'.`,
+    )
+  if (kind === 'none') return stimulus
+  const amount = kind === 'tip' ? stimulus.past : stimulus.speed
+  if (!RAGDOLL_WAYS.includes(stimulus.toward) || !(Number.isFinite(amount) && amount >= 0))
+    throw new RangeError(
+      `A ragdoll's '${kind}' goes one of ${RAGDOLL_WAYS.join(', ')}, by 0 or more.`,
+    )
+  if (kind === 'hit' && !RAGDOLL_ROLES.includes(stimulus.role))
+    throw new RangeError(`A ragdoll's hit is on a part of ${RAGDOLL_ROLES.join(', ')}.`)
+  return stimulus
+}
+
 /** Shows the behaviour `id` on `ragdoll` (`Ragdoll.show`): the reflexes its row sets, its trigger,
- *  then what is done to the body — all of it found before anything changes. */
+ *  then what is done to the body — its row's stimulus, or the one given in its place —, all of it
+ *  found before anything changes. */
 export function showBehaviour(
   ragdoll: RagdollHandle,
   id: string,
   given: RagdollPerformParams = {},
+  stimulus?: RagdollStimulus,
 ) {
   const row = started(ragdoll, id, given),
-    blows = stimulusBlows(ragdoll, row.measures, row.row.stimulus)
+    blows = stimulusBlows(
+      ragdoll,
+      row.measures,
+      stimulus ? checkedStimulus(stimulus) : row.row.stimulus,
+    )
   ragdoll.reflexes = row.row.reflexes
   start(ragdoll, row, given.object)
   for (const blow of blows) strike(ragdoll, blow, null)

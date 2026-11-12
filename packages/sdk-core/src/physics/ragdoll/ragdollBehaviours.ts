@@ -55,8 +55,9 @@ export type RagdollFamily = (typeof RAGDOLL_FAMILIES)[number]
  *  to catch it; held back at a drop's edge; its balance lost; a hand braced on the ground, until
  *  it lies; down on its knees; going over a wall; fallen; lying on its front; every part at rest;
  *  a hand gripping; an act at work (`Ragdoll.act`); floating, nothing weighing on it; hanging by
- *  the part that lifts it; pulled, a rope of a yank, a drag or a lift holding a part of it.
- *  Several hold at once. */
+ *  the part that lifts it; pulled, a rope of a yank, a drag or a lift holding a part of it; the
+ *  animation's alone (`'animated'`), its mode `'animated'` and no recovery still blending its
+ *  pose back. Several hold at once. */
 export const RAGDOLL_STATES = [
   'standing',
   'stumbling',
@@ -73,6 +74,7 @@ export const RAGDOLL_STATES = [
   'floating',
   'hanging',
   'pulled',
+  'animated',
 ] as const
 /** A state a ragdoll is in (`RAGDOLL_STATES`). */
 export type RagdollState = (typeof RAGDOLL_STATES)[number]
@@ -440,7 +442,7 @@ export const RAGDOLL_BEHAVIOURS = [
     reflexes: {},
     stimulus: NOTHING,
     events: [],
-    ends: 'standing',
+    ends: 'animated',
     within: 1,
   },
   {
@@ -456,7 +458,7 @@ export const RAGDOLL_BEHAVIOURS = [
     reflexes: {},
     stimulus: NOTHING,
     events: [],
-    ends: 'standing',
+    ends: 'animated',
     within: 0.5,
   },
   {
@@ -535,10 +537,10 @@ export const RAGDOLL_BEHAVIOURS = [
     id: 'softLimits',
     family: 'config',
     summary:
-      'Springs every joint back before its limit: a limb slows into the end of its range where it struck it.',
+      'Springs every joint back before its limit: a limb slows into the end of its range where it struck it; with no margin, each joint’s own soft limit again, as its asset has it.',
     trigger: { kind: 'setting', path: 'softLimits' },
     params: {
-      margin: number({ default: 0.3, minimum: 0.01, maximum: Math.PI }, 'radians'),
+      margin: number({ default: 0.3, minimum: 0, maximum: Math.PI }, 'radians'),
       frequency: number({ default: 4, minimum: 0.1, maximum: 30 }, 'hertz'),
       damping: number({ default: 1, minimum: 0, maximum: 4 }),
     },
