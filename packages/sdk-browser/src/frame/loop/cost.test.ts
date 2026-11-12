@@ -85,14 +85,26 @@ test('queued page arrivals are integrated by the next render without a second GP
   try {
     await backend.prepare()
     const view = camera()
+    /** The command buffers the next image of `view` leaves in. */
+    const image = () => {
+      mock.submits.length = 0
+      backend.render(view)
+      return mock.submits.length
+    }
     backend.render(view)
     mock.submits.length = 0
     const arrivals = createArrivalQueue(64, createFrameBudget(2))
     arrivals.queue(backend, '0', fixture.indices.get('0')!)
     assert.equal(arrivals.drain(), 1)
     assert.equal(mock.submits.length, 0, 'accepting bytes must not render an image')
-    backend.render(view)
-    assert.equal(mock.submits.length, 1)
+    // The view still loads, its first image's cut not read back: its images are withheld, each cut
+    // at its heavy stages into command buffers of its own (`../render/imageCut.ts`). The image that
+    // takes the arrivals in leaves in as many as the next, which takes none: its own parts, and no
+    // buffer of the arrivals'.
+    const integrating = image(),
+      alone = image()
+    assert.equal(backend.initialLoad(), true, 'witness: both images withheld, so cut alike')
+    assert.equal(integrating, alone, 'one image, its parts alone')
     // The image's counts come back with its readback, adopted by the drain (#1483).
     await backend.flush()
     assert.equal(backend.metrics().selectedTriangles, 2)
