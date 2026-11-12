@@ -3,8 +3,8 @@
 // engines round after round — A B, B A, A B… — so what the machine drifts by between rounds falls on
 // both. Each play is a fresh process; each round's difference is B − A; the verdict reads its
 // interval (`abStats.ts`), on the frame's GPU time of every measured segment, a round where either
-// side held a frame of it empty, or read none of its frames whole, left out and named in its row
-// (`roundsCell`).
+// side held a frame of it empty, read none of its frames whole, or drew none of it, left out and
+// named in its row (`roundsCell`).
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { measureOutput } from '../../core/paths.ts'
@@ -42,11 +42,13 @@ function play(options: BenchOptions, page: string, root: string, report: string,
 
 /** A segment's comparison, or why it has none — a verdict lost on one segment is not the others' —;
  *  the rounds it read, and the plays of each side, A's then B's, that held a frame of it empty,
- *  then those that read none of its frames whole, their rounds left out. */
+ *  then those that read none of its frames whole, then those that drew none of it, their rounds
+ *  left out. */
 type SegmentResult = ((Comparison & { name: string }) | { name: string; failed: string }) & {
   read: number
   held: [a: number, b: number]
   unread: [a: number, b: number]
+  still: [a: number, b: number]
 }
 
 /** A play's numbers of a segment, none where it has no such segment. */
@@ -67,11 +69,21 @@ const heldPlays = (numbers: readonly Numbers[]) =>
 const unreadPlays = (numbers: readonly Numbers[]) =>
   numbers.filter((one) => one && !heldAny(one.heldEmpty) && one.drawn > 0 && !one.gpuMs).length
 
+/** How many of a side's plays drew no frame of the segment and held none empty: its still image
+ *  held from before it (`heldFrom`), or no such segment — no time to read. */
+const stillPlays = (numbers: readonly Numbers[]) =>
+  numbers.filter((one) => !heldAny(one?.heldEmpty) && !one?.drawn).length
+
 /** The rounds a segment's verdict read of the `played`, then the plays each side held a frame of it
- *  empty in, then those that read none of its frames whole, whose rounds it left out: a verdict on
- *  fewer rounds than played says why. */
+ *  empty in, then those that read none of its frames whole, then those that drew none of it, whose
+ *  rounds it left out: a verdict on fewer rounds than played says why. */
 export function roundsCell(
-  { read, held: [heldA, heldB], unread: [unreadA, unreadB] }: SegmentResult,
+  {
+    read,
+    held: [heldA, heldB],
+    unread: [unreadA, unreadB],
+    still: [stillA, stillB],
+  }: SegmentResult,
   played: number,
 ) {
   const why = [
@@ -79,6 +91,8 @@ export function roundsCell(
     heldB ? `B held ${heldB}` : '',
     unreadA ? `A no whole frame ${unreadA}` : '',
     unreadB ? `B no whole frame ${unreadB}` : '',
+    stillA ? `A drew none ${stillA}` : '',
+    stillB ? `B drew none ${stillB}` : '',
   ].filter(Boolean)
   return `${read} of ${played}${why.length ? ` (${why.join(', ')})` : ''}`
 }
@@ -104,7 +118,8 @@ export function compareRounds(a: readonly BenchPlay[], b: readonly BenchPlay[], 
       const read = timesA.filter(both).length
       const held: [number, number] = [heldPlays(numbersA), heldPlays(numbersB)]
       const unread: [number, number] = [unreadPlays(numbersA), unreadPlays(numbersB)]
-      const counted = { name: segment.name, read, held, unread }
+      const still: [number, number] = [stillPlays(numbersA), stillPlays(numbersB)]
+      const counted = { name: segment.name, read, held, unread, still }
       try {
         return { ...counted, ...compare(timesA, timesB, least) }
       } catch (error) {
