@@ -93,7 +93,7 @@ function settledImage(
 ): SettledImage | undefined {
   const multiple = supportsMultipleClosures(rt)
   // The hits carry a copy's words where the session draws copies and a graph reads them: a session of no copy runs the plain tracer.
-  const copies = rt.vis.drawsCopies && classesReadCopies()
+  const copies = rt.vis.drawsCopies && classesReadCopies(rt.vis)
   const shade = shadePipelinesFor(device, multiple, copies)
   const state = stateOn(rt, device)
   const settings = fittedToDevice(
