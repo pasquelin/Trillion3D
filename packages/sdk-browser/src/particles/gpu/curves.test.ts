@@ -74,7 +74,6 @@ function drawn(spawn: ParticleSpawn, life: number, corner = 3) {
       ending: [0, 0, 0, 0],
     },
     [particle],
-    { first: 0 },
     {
       tables: Array.from({ length: CURVE_FLOATS / 4 }, (_, i) => [
         ...table.subarray(i * 4, i * 4 + 4),

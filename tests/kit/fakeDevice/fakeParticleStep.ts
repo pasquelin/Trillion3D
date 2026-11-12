@@ -8,13 +8,17 @@ import {
   SET_HEAD,
   STEP,
 } from '../../../packages/sdk-browser/src/particles/gpu/stepLayout.ts'
-import { ARENA_HEAD_BYTES } from '../../../packages/sdk-browser/src/particles/gpu/stateWgsl.ts'
+import {
+  ARENA_HEAD_BYTES,
+  WINDOW_BYTES,
+} from '../../../packages/sdk-browser/src/particles/gpu/stateWgsl.ts'
+import { PARTICLE_FLOATS } from '../../../packages/sdk-core/src/fluids/particles.ts'
 import { vectors, words } from './fakeBuffers.ts'
 import type { KernelCall } from './fakeRecords.ts'
 import { runWorkgroup } from './fakeWorkgroup.ts'
 
-const WINDOW_WORDS = 8,
-  PARTICLE_WORDS = 16
+/** Words of a member's window in its arena's state. */
+const WINDOW_WORDS = WINDOW_BYTES / 4
 
 type Resource = { buffer: { data: Uint8Array }; offset?: number }
 type Bind = { entries: Array<{ binding: number; resource: Resource }> }
@@ -76,7 +80,7 @@ function stateOf(held: Uint32Array) {
     heads: elements(held, WINDOW_WORDS, (at) => windowAt(held, at)),
     particles: elements<Particle>(
       held,
-      PARTICLE_WORDS,
+      PARTICLE_FLOATS,
       (at) => ({
         position: vec(slots + at),
         velocity: vec(slots + at + 4),
@@ -139,8 +143,7 @@ function gridOf(call: KernelCall) {
 }
 
 /** The program a pipeline runs, as the fake device kept its module. */
-const codeOf = (call: KernelCall) =>
-  (call.pipeline as { module?: { code?: string } } | undefined)?.module?.code ?? ''
+const codeOf = (call: KernelCall) => call.pipeline?.module?.code ?? ''
 
 const KERNELS = new Set(['plan', 'main', 'emit', 'bound'])
 
