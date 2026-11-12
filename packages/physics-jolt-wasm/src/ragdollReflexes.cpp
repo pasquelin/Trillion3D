@@ -274,8 +274,9 @@ void resetReflexes(Rig &rig) {
   r.impactTime = r.headTime = -1;
   r.edged = r.circling = r.circled = false;
   r.backed = r.circle = r.reacting = 0;
-  r.wallTime = r.shot.time = r.shot.kneel = r.shot.held = -1;
-  r.shot.limp = false;
+  r.wallTime = -1;
+  // No shot goes on, nor turns its stance from the animation's heading (`Shot::turned`).
+  r.shot = Shot{};
   r.hips = r.taken = Vec3::sZero();
   // What its head and arms swept toward is where they stood then: asked again, they start anew.
   r.targets.aiming[0] = r.targets.aiming[1] = false;
