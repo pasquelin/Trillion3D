@@ -72,7 +72,9 @@ fn bone(origin: [f64; 3]) -> Bone {
 /// The masses of `parts`, of the roles and sides `body` gives them, each a `CAPSULE` on the bone
 /// of its rank in `bones` (those past them joined into a part).
 fn weigh(mut parts: Vec<Part>, bones: &[Bone], body: &[(Role, i8)]) -> Vec<f64> {
-    parts.iter_mut().enumerate().for_each(|(at, part)| part.bone = at);
+    for (at, part) in parts.iter_mut().enumerate() {
+        part.bone = at;
+    }
     let roles: Vec<Role> = body.iter().map(|b| b.0).collect();
     let sides: Vec<i8> = body.iter().map(|b| b.1).collect();
     let capsules = vec![CAPSULE; parts.len()];
