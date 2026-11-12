@@ -137,17 +137,23 @@ export function modelRowsWritten(
 }
 
 /**
- * The links of `children` when each is a seated leaf mesh, else null: each child's own local
- * matrix, whose product by the parent's world is the child's world as the transform tree
- * composes it (`refreshNode`), the same factors in the same order.
+ * The links of `children` when each is a seated leaf mesh moving to no other row, else null: each
+ * child's own local matrix, whose product by the parent's world is the child's world as the
+ * transform tree composes it (`refreshNode`), the same factors in the same order.
  */
-function linksOf(children: readonly Object3D[], seats: ReadonlyMap<Mesh, Seat>) {
+function linksOf(
+  children: readonly Object3D[],
+  seats: ReadonlyMap<Mesh, Seat>,
+  movesOf: PoseState['movesOf'],
+) {
   const links = []
   for (const child of children) {
     const seat = seats.get(child as Mesh)
     if (!seat || !seat.batch.rows || seat.row < 0 || child.children.length) return null
-    // A sprite's row is no product of a world, an instanced mesh's are its placements'.
+    // A sprite's row is no product of a world, an instanced mesh's are its placements'; the rows a
+    // mesh moves to follow it, and its parent, on the CPU till its hand-over (`writeMoves`).
     if ((child as Mesh).primitive === 'sprite' || isInstancedNode(child)) return null
+    if (movesOf(child as Mesh).length) return null
     // A leaf the session composes is not walked by the pass: its pose is brought to its local
     // matrix by this read, the one the link carries.
     void child.worldMatrix
@@ -163,7 +169,7 @@ export function linkChildren(
   drawn: boolean,
   { seats, composer }: PoseFrame,
 ) {
-  const links = node.children.length ? linksOf(node.children, seats) : null
+  const links = node.children.length ? linksOf(node.children, seats, state.movesOf) : null
   if (links && composer) {
     composer.link(node, node.matrixWorld.elements, links, true)
     state.composed.set(node, drawn)
@@ -186,7 +192,7 @@ export function composeEnded(parent: Object3D) {
 export function followParent(state: PoseState, node: Object3D, drawn: boolean, frame: PoseFrame) {
   const { seats, composer } = frame
   const children = state.movedUnder.get(node) ?? NONE
-  const links = state.composed.get(node) === drawn ? linksOf(children, seats) : null
+  const links = state.composed.get(node) === drawn ? linksOf(children, seats, state.movesOf) : null
   if (composer && links) {
     composer.link(node, node.matrixWorld.elements, links, false)
     for (const child of children)
