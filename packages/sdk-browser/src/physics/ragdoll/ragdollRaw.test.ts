@@ -13,7 +13,7 @@ import { ragdoll as ragdolls } from '../../api/ragdollFamily.ts'
 import { families } from '../../session/host/families.ts'
 import { gap, localOf, ragdollWorld } from './ragdoll.fixture.ts'
 import { centreOf } from './ragdollBehaviour.fixture.ts'
-import { heard } from './ragdollReflexes.fixture.ts'
+import { assertStandsActive, heard } from './ragdollReflexes.fixture.ts'
 import { compiledFigure, rawFigure } from './ragdollRaw.fixture.ts'
 
 /** The raw figure standing in a ragdoll world, its compile's ragdoll made on it and run a moment:
@@ -42,13 +42,7 @@ test('a raw skinned figure made limp falls onto the ground within 3 s', async (t
 
 test('a raw skinned figure made active stands: no balance lost in 2 s without a hit', async (t) => {
   const { world, ragdoll } = await figureWorld(t)
-  const standing = ragdoll.parts[0].position.y
-  ragdoll.mode = 'active'
-  const told = heard(ragdoll)
-  world.run(120)
-  assert.ok(!told.includes('lostBalance') && !ragdoll.fallen, `it stands (${told})`)
-  const pelvis = ragdoll.parts[0].position.y
-  assert.ok(pelvis > standing - 0.1, `its pelvis where it stood (${pelvis.toFixed(3)} m)`)
+  assertStandsActive(world, ragdoll)
 })
 
 test('hit on its chest, an active raw figure staggers: it steps to catch the blow, and stands', async (t) => {

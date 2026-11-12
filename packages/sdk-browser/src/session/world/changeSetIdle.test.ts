@@ -25,6 +25,7 @@ import { createWorldContents } from './contents.ts'
 import type { ModelSession } from './models/modelJoin.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { running, type World } from './restyle.fixture.ts'
+import { bytesPerCall } from '../../../../../tests/kit/assert/bytesPerCall.ts'
 
 /** The functions counted, each by the file that declares it. */
 const COUNTED: readonly (readonly [file: string, name: string])[] = [
@@ -136,19 +137,6 @@ test('an idle frame, a pure add and a pure remove make no change set, fetch no f
 
 test('meshes refined meanwhile: a pure add and a pure remove make no change set and fetch no family', (t) =>
   pureChanges(t, true))
-
-/** Bytes allocated per call of `fn`: the median heap growth of 9 runs of 10,000 calls, without a
- *  forced collection — the median drops a run a scavenge crossed (`watchedSources.test.ts`). */
-function bytesPerCall(fn: () => void, calls = 10_000) {
-  for (let i = 0; i < 1000; i++) fn()
-  const runs: number[] = []
-  for (let run = 0; run < 9; run++) {
-    const before = process.memoryUsage().heapUsed
-    for (let i = 0; i < calls; i++) fn()
-    runs.push((process.memoryUsage().heapUsed - before) / calls)
-  }
-  return runs.sort((a, b) => a - b)[4]!
-}
 
 /** A session as a frame hands it over: one that lets a source go and joins what landed, every
  *  page resident. */

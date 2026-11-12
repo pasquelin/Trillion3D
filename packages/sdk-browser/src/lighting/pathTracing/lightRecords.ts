@@ -1,4 +1,5 @@
 import { length3 } from '../../../../math/src/vector/vector.ts'
+import { cross } from '../../../../math/src/vector/vectorTuple.ts'
 import {
   LIGHT_FLAG,
   LIGHT_KIND,
@@ -74,11 +75,6 @@ const airLightOf = (air: Float32Array, slot: number) => {
 }
 
 const lanes = (p: Float32Array, at: number): Vector => [p[at]!, p[at + 1]!, p[at + 2]!]
-const cross = (a: Vector, b: Vector): Vector => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-]
 
 /** The lanes of light slot `slot` of the table `p` (its words `words`) every kind holds, into its record at `at` of `data`: its colour times its
  *  strength — a light of the traced air's (`air`) the colour the air's block holds outside the air, and whether it casts the clouds' shadows

@@ -2,37 +2,15 @@
 import '../../../camera/pawn/pawnFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import { fixtureDrag, fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
-import { worldControlsHandle } from './controlsHandle.ts'
-import { floorPhysics } from '../characterSource.fixture.ts'
-
-/** A character standing on the floor fixture, its redraws counted, and `live(seconds)` at 60 Hz. */
-function standing() {
-  const camera = new Camera('perspective')
-  camera.position.set(0, 3, 0)
-  const surface = fixtureSurface(400)
-  let redraws = 0
-  const controls = worldControlsHandle(
-    'character',
-    () => camera,
-    surface.element,
-    () => redraws++,
-    floorPhysics(),
-  )
-  const live = (seconds: number) => {
-    for (let t = 0; t < seconds - 1e-9; t += 1 / 60) controls.update(1 / 60)
-  }
-  live(2)
-  return { camera, surface, controls, live, redraws: () => redraws }
-}
+import { fixtureDrag } from '../../../camera/controls/controls.fixture.ts'
+import { onFloor } from './controlsOnFloor.fixture.ts'
 
 /** The body's horizontal velocity, rounded to the millimetre per second. */
-const walk = (controls: ReturnType<typeof standing>['controls']) =>
+const walk = (controls: ReturnType<typeof onFloor>['controls']) =>
   [controls.velocity.x, controls.velocity.z].map((v) => Math.round(v * 1000) / 1000 + 0)
 
 test('`input` walks the body in place of the keys: a stick along the head, a wish along the world', () => {
-  const { surface, controls, live } = standing()
+  const { surface, controls, live } = onFloor()
   controls.input = { forward: 0.5 }
   surface.key('keydown', { code: 'KeyW' })
   live(0.5)
@@ -57,7 +35,7 @@ test('`input` walks the body in place of the keys: a stick along the head, a wis
 })
 
 test('`input.jump` jumps as it goes from false to true, once a press; Space is unheard meanwhile', () => {
-  const { surface, controls, live } = standing()
+  const { surface, controls, live } = onFloor()
   let jumps = 0
   controls.onJump = () => jumps++
   const input = { jump: false }
@@ -78,7 +56,7 @@ test('`input.jump` jumps as it goes from false to true, once a press; Space is u
 })
 
 test('setting an `input` that asks for anything wakes a still world, one that asks nothing does not', () => {
-  const { controls, live, redraws } = standing()
+  const { controls, live, redraws } = onFloor()
   live(1)
   const still = redraws()
   controls.input = { forward: 0, jump: false }

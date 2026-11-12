@@ -10,6 +10,7 @@ import { renderWebgpuPages } from './render.ts'
 import { flushWebgpuPages } from './flush.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
 import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
+import { bytesPerCall } from '../../../../../tests/kit/assert/bytesPerCall.ts'
 
 async function withRuntime(body: (rt: WebgpuPagesRuntime) => Promise<void> | void) {
   const { rt } = await drawnQuad()
@@ -45,19 +46,6 @@ test('every image hands the frame gate the runtime watched-sources closure, neve
     assert.deepStrictEqual(listed, perImage(rt)(), 'the nodes the per-image closure listed')
   })
 })
-
-/** Bytes allocated per call of `fn`: the median heap growth of 9 runs of 10,000 calls
- * (`allocPerCall`, without a forced collection; the median drops a run a scavenge crossed). */
-function bytesPerCall(fn: () => void, calls = 10_000) {
-  for (let i = 0; i < 1000; i++) fn()
-  const runs: number[] = []
-  for (let run = 0; run < 9; run++) {
-    const before = process.memoryUsage().heapUsed
-    for (let i = 0; i < calls; i++) fn()
-    runs.push((process.memoryUsage().heapUsed - before) / calls)
-  }
-  return runs.sort((a, b) => a - b)[4]
-}
 
 test('renderClosure_bytesPerCall: the watched-sources hand-over allocates nothing per image', async () => {
   await withRuntime((rt) => {

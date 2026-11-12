@@ -9,6 +9,7 @@ import {
   census,
   imagesUntil,
   movingSession,
+  retiresHeard,
   rowSource,
   still,
   surfaceOf,
@@ -79,13 +80,7 @@ test('a move overtaken once its records joined lands left out: the old class dra
   const source = rowSource(surface)
   const { rt } = await movingSession([source])
   const before = census(rt)
-  const deformation = rt.vis.deformation!,
-    retire = deformation.retire
-  const told: [number, boolean][] = []
-  deformation.retire = (rank: number, retired: boolean) => {
-    told.push([rank, retired])
-    retire(rank, retired)
-  }
+  const { told, restore } = retiresHeard(rt)
   try {
     writeMode(rt, [surface], 'blend', 0.5)
     // No image drawn: its join runs until its roots wait to join, past the catalogue.
@@ -95,7 +90,7 @@ test('a move overtaken once its records joined lands left out: the old class dra
     writeMode(rt, [surface], 'opaque')
     await imagesUntil(rt, () => still(rt))
   } finally {
-    deformation.retire = retire
+    restore()
   }
   // The landed generation alone rests: the opened one, drawn throughout, is never parked and
   // written again cold — an animated drawable would lose its last pose.

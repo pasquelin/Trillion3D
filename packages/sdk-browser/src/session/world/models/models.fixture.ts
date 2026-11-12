@@ -4,7 +4,7 @@ import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts
 import { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { createPlacementRows } from '../../../placement/rows/rows.ts'
-import { LoadedModel } from './loadedModel.ts'
+import { LoadedModel, placeModel } from './loadedModel.ts'
 import { createWorldModels } from './models.ts'
 import { createWorldRanks } from '../ranks.ts'
 
@@ -39,4 +39,17 @@ export function loadedModel(
     scene: { source, associations, partitions, textureCaches } as never,
   })
   return { loaded, drawn, source }
+}
+
+/** A model of one mesh placed twice, the second placement `other`: the graph's mesh named `mesh`,
+ *  and its node. */
+export function twoPlacements() {
+  const models = createWorldModels(createWorldRanks()),
+    { loaded, drawn } = loadedModel([{ meshes: 0 }])
+  const other = placeModel(loaded)
+  const draws = models.drawsOf(loaded)
+  models.place(other)
+  drawn[0].name = 'mesh'
+  const node = loaded.getObjectByName('mesh')!
+  return { models, loaded, drawn, other, draws, node }
 }

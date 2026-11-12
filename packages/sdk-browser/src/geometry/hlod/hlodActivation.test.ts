@@ -9,7 +9,6 @@ import {
   resolveWorldStreaming,
   type WorldStreaming,
 } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
-import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createHlodCells } from './hlodCells.ts'
 import { createHlodPulls, type HlodPulls } from './hlodPulls.ts'
 import { createCellHolds } from '../partition/cellHolds.ts'
@@ -17,6 +16,7 @@ import { createCoarserPulls } from '../partition/coarser.ts'
 import { createLoadSlots } from '../partition/loadSlots.ts'
 import { createStreamingSource } from '../partition/source.ts'
 import { createSourceSet } from '../partition/sourceSet.ts'
+import { sourceAt } from '../partition/sourceAt.fixture.ts'
 import type { LeafWish } from '../partition/plan.ts'
 import type { SourceRecord } from '../partition/sourceFeed.ts'
 import { CELL_TOLD } from '../dag/worlds/worldFollow.ts'
@@ -30,16 +30,6 @@ const grid = (range: number, level: number) => ({
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 /** An eye far from every cell. */
 const FAR = [1e6, 0, 0]
-
-/** A page's source at `(x, 0, 0)` asking the cells `targetState`. */
-function sourceAt(x: number, targetState: SourceRecord['targetState']): SourceRecord {
-  const object = new Object3D()
-  object.position.set(x, 0, 0)
-  return {
-    ...{ object, enabled: true, priority: 128, targetState },
-    ...{ targetGrids: [], targetBehavior: 'include', shapes: [] },
-  }
-}
 
 /** The camera at `eye`, asking `view` — or under the settings `view` —, and the page's `sources`:
  *  their set, posed. */

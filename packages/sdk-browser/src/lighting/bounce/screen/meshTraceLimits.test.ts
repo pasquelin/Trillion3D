@@ -12,6 +12,7 @@ import { reflectionTraceShader } from '../../reflections/trace/trace.ts'
 import { traceLayouts } from '../../reflections/trace/traceBindings.ts'
 import { reflectionLayout, reflectionSceneLayout } from '../../reflections/reflectionPipelines.ts'
 import { hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
+import { resourcesOn } from '../../rays/meshTrace/bindResources.fixture.ts'
 import { sceneLayoutEntries } from '../../distanceField/sceneBindings.ts'
 import {
   meshStageKernel,
@@ -129,16 +130,7 @@ test('a grid whose cells fill a binding leaves the rays to the global field and 
   const { device } = fakeDevice({
     limits: { maxStorageBuffersPerShaderStage: 16, maxStorageBufferBindingSize: 100_000 },
   })
-  const texture = device.createTexture({ size: [64, 64], format: 'rgba8unorm', usage: 4 })
-  const resources = (entries: GPUBindGroupLayoutEntry[]) =>
-    entries.map(({ binding, buffer, sampler }) => ({
-      binding,
-      resource: buffer
-        ? { buffer: device.createBuffer({ size: 256, usage: 64 | 128 }) }
-        : sampler
-          ? device.createSampler()
-          : texture.createView(),
-    }))
+  const resources = resourcesOn(device)
   const told: string[] = []
   const matrix = new Float32Array(16)
   const rt = {

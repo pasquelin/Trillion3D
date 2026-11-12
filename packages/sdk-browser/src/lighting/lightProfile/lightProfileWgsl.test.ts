@@ -4,6 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import { cross } from '../../../../math/src/vector/vectorTuple.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../materials/texture/shaderRule.fixture.ts'
 import {
@@ -27,11 +28,6 @@ const unit = (a: V3): V3 => {
   const length = Math.hypot(...a)
   return [a[0] / length, a[1] / length, a[2] / length]
 }
-const cross = (a: V3, b: V3): V3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-]
 
 /** The coordinates by definition, in double precision: the frame (direction, bitangent, tangent),
  *  the vertical coordinate from the arcsine of the direction's share of the unit vector toward the

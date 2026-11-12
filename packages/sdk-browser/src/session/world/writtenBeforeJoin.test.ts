@@ -12,10 +12,10 @@ import type { PlacementRows } from '../../placement/rows/rows.ts'
 import type { PlacementLink } from '../../placement/compose/gpuCompose.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
-import { Scene } from './scene.ts'
+import { changingRuntime } from './changingRuntime.fixture.ts'
 import { placeModel } from './models/loadedModel.ts'
 import { loadedModel, meshLinks } from './models/models.fixture.ts'
-import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
+import { sessionStandIn, type Open } from './runtime.fixture.ts'
 
 /** A partition's cells that keep, per placement, the pose its world hands them of their core
  *  parents (`PartitionCells.pose`, `CellFrame.parentWorld`). */
@@ -72,14 +72,7 @@ async function runningWorld() {
     },
   })
   const open = (async () => session) as unknown as Open
-  const scene = new Scene(() => Promise.reject(new Error('no loader')))
-  const runtime = runtimeOf(scene, Promise.resolve(), (error) => assert.fail(String(error)), open)
-  const change = async (apply: () => void) => {
-    apply()
-    await runtime.settled()
-    runtime.beforeFrame()
-    await runtime.settled()
-  }
+  const { scene, runtime, change } = changingRuntime(open)
   await change(() => scene.add(object.mesh(geometry.box())))
   const composed = (rows: PlacementRows, row: number) => {
     const world = worlds.get(rows)?.get(row)

@@ -12,10 +12,7 @@ import type { SceneLink } from '../../../../sdk-core/src/world/object/sceneLink.
 import { createPlacementRows, growPlacementRows } from '../../placement/rows/rows.ts'
 import { createWorldPoses } from './poses/poses.ts'
 import { writeModelNode } from './models/modelNodes.ts'
-import { placeModel } from './models/loadedModel.ts'
-import { createWorldModels } from './models/models.ts'
-import { loadedModel } from './models/models.fixture.ts'
-import { createWorldRanks } from './ranks.ts'
+import { twoPlacements } from './models/models.fixture.ts'
 import {
   holdPrimitiveGroup,
   nodeCasting,
@@ -58,13 +55,7 @@ test("a mesh's castShadow reaches its world once per change, and its row carries
 })
 
 test("a model node's flags reach its placement's rows of the mesh, the graph and others left", () => {
-  const models = createWorldModels(createWorldRanks()),
-    { loaded, drawn } = loadedModel([{ meshes: 0 }])
-  const other = placeModel(loaded)
-  const draws = models.drawsOf(loaded)
-  models.place(other)
-  drawn[0].name = 'mesh'
-  const node = loaded.getObjectByName('mesh')!
+  const { models, loaded, drawn, other, draws, node } = twoPlacements()
   assert.equal(node.castShadow, true, "a node copies the graph's flag")
   node.castShadow = false
   writeModelNode(node)
@@ -190,13 +181,7 @@ test('a mesh whose every primitive leaves the shadow maps casts none into them, 
 })
 
 test("a model node's castsShadowMaps reaches its placement's rows of the mesh alone", () => {
-  const models = createWorldModels(createWorldRanks()),
-    { loaded, drawn } = loadedModel([{ meshes: 0 }])
-  const other = placeModel(loaded)
-  const draws = models.drawsOf(loaded)
-  models.place(other)
-  drawn[0].name = 'mesh'
-  const node = loaded.getObjectByName('mesh')!
+  const { models, loaded, drawn, other, draws, node } = twoPlacements()
   assert.equal(node.castsShadowMaps, true, "a node copies the graph's flag")
   node.castsShadowMaps = false
   writeModelNode(node)

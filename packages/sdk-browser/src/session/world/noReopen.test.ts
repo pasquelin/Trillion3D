@@ -10,6 +10,7 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { worldNoticeListeners } from '../../diagnostic/world/worldNotices.ts'
 import type { ReopenCause } from './reopen.ts'
+import { changingRuntime } from './changingRuntime.fixture.ts'
 import { Scene } from './scene.ts'
 import { loadedModel, meshLinks } from './models/models.fixture.ts'
 import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
@@ -41,15 +42,7 @@ test('meshes, materials, rows, models and partitions join and leave one session,
   })
   let opened = 0
   const open = (async () => (opened++, session)) as unknown as Open
-  const scene = new Scene(() => Promise.reject(new Error('no loader')))
-  const runtime = runtimeOf(scene, Promise.resolve(), (error) => assert.fail(String(error)), open)
-  // What the scene changed is resolved, applied before the frame, and handed to the session.
-  const change = async (apply: () => void) => {
-    apply()
-    await runtime.settled()
-    runtime.beforeFrame()
-    await runtime.settled()
-  }
+  const { scene, runtime, change } = changingRuntime(open)
   const paint = material.meshStandard({ color: 0x336699 })
   const first = object.mesh(geometry.box(), paint)
   await change(() => scene.add(first))

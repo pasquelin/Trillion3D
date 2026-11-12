@@ -5,31 +5,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
-import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
-import { camera, quadScene } from '../../frame/backend/testScenes.fixture.ts'
-import { QUAD_MANIFEST, triangleGeometry } from '../../session/engine/pagesEngineScenes.fixture.ts'
+import { camera } from '../../frame/backend/testScenes.fixture.ts'
+import { triangleGeometry } from '../../session/engine/pagesEngineScenes.fixture.ts'
 import { renderWebgpuPages } from '../../frame/render/render.ts'
 import { flushWebgpuPages } from '../../frame/render/flush.ts'
 import { createPlacementRows } from '../rows/rows.ts'
 import { drawSourceOf } from '../../geometry/selection/drawSource.ts'
 import { addWebgpuPlacements } from './webgpuAppend.ts'
 import { primitive } from './appendSession.fixture.ts'
+import { emptySession } from './classMove.fixture.ts'
 import { SESSION_CLOSED } from '../engineSceneUpdates.ts'
 import { backendSetters } from '../../frame/backend/backendApi.ts'
-
-/** A session on the quad's scene emptied — no node, no primitive, no draw —, its page index ready
- *  for the page a source brings. */
-const emptySession = () =>
-  drawnQuad({ maxResidentPages: 64 }, {
-    ...quadScene(),
-    source: new Group(),
-    pages: [],
-    metadata: { ...QUAD_MANIFEST, primitives: [] },
-    indices: new Map([['held', new Uint32Array([0, 1, 2])]]),
-    associations: new Map(),
-    draws: [],
-  } as unknown as ReturnType<typeof quadScene>)
 
 /** A source of one green triangle drawn by one row, at rank 7. */
 function triangleSource() {
