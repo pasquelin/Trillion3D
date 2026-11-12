@@ -8,9 +8,11 @@ export type { ControlsLoop } from './controlsSlot.ts'
 /**
  * The loop of the controls in `state` (`ControlsLoop`): any controller stepped whole, as a world
  * with no pawn steps it; a pawn's — the character's included — by the pawn family's halves
- * (`PawnHands.fit`, `pawnSteps.ts`), advanced then placed. `rebuild` makes the controller a family
- * on its way waited for, in the first frame once it has come — what it throws the frame's, never a
- * rejection.
+ * (`PawnHands.fit`, `pawnSteps.ts`), advanced then placed. While the pawn family is on its way no
+ * frame waits for it: each draws on with no controller, the camera where it stands, and `rebuild`
+ * makes the controller in the first frame once it has come — what it throws the frame's, never a
+ * rejection. A frame never asks the family itself: a round that failed is told once, on the world's
+ * `diagnostic.error`, and the next is the page's to ask, setting its controls again.
  */
 export function createControlsLoop(
   state: ControlState,
@@ -21,9 +23,10 @@ export function createControlsLoop(
   const whole = (delta: number) => {
     if (state.enabled) state.current?.update?.(delta)
   }
-  /** None while the pawn family is on its way; made once it has come, then stepped. */
+  /** None while the pawn family is on its way; made once it has come, then stepped. Read, never
+   *  asked: a frame starts no round of it. */
   const waiting = (delta: number) => {
-    if (!families.pawn.get()) return
+    if (!families.pawn.arrived) return
     rebuild()
     if (!state.waiting) loop.update(delta)
   }

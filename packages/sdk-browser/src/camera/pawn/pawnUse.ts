@@ -4,8 +4,9 @@ import { families } from '../../session/host/families.ts'
 /** Whether the controller of `kind` is the pawn family's: the character, a possessed pawn. */
 export const pawnKind = (kind: WorldControls) => kind === 'character' || kind === 'pawn'
 
-/** Asks for the pawn family (`pawnCode.ts`), `through` once its round is — come or failed, its
- *  refusal told on the world's `diagnostic.error`: the frames of a world whose controls wait for it
- *  wait for it too, as for any family they draw with (`session/frameFamilies.ts`), and ask it again
- *  after a round that failed. */
-export const fetchPawns = (through: () => void) => void families.pawn.load().then(through, through)
+/** Asks for the pawn family (`pawnCode.ts`), `arrived` once it has come. No frame waits for it
+ *  meanwhile (`session/frameFamilies.ts`); a round that failed is told once by the family itself, on
+ *  the world's `diagnostic.error`, and neither held nor asked again here: the next is the page's,
+ *  setting its controls again. */
+export const fetchPawns = (arrived: () => void) =>
+  void families.pawn.load().then(arrived, () => {})
