@@ -10,26 +10,48 @@ type Message<T extends FromPhysics['type']> = Extract<FromPhysics, { type: T }>
 /** What a tick's contacts are told through (`emitContacts`): made once a session. */
 type Contacts = Parameters<typeof emitContacts>[3]
 
-/** The states one tick delivered: the poses, the contacts, the character, the wheels, and the
- *  counts a frame reads; the buffer goes back to the worker. */
+/** The states one tick delivered (`readResults`); the buffer goes back to the worker and the
+ *  frame is asked for whatever its handlers do: one that throws in the tick's events stops the
+ *  rest of that tick, as a throw does, never the worker, which would wait for its buffer for
+ *  ever. */
 function receiveResults(
   c: SessionParts,
   posed: SessionParts['bodies'],
   contacts: Contacts,
   m: PhysicsResults,
 ) {
-  const { s, stats, bodies, worker, writer } = c,
-    began = cpuNow(),
+  const { s, worker, writer } = c,
+    began = cpuNow()
+  let changed = true
+  try {
+    changed = readResults(c, posed, contacts, m)
+  } finally {
+    worker.postMessage({ type: 'buffer', buffer: m.buffer }, [m.buffer])
+    writer.recycle(m.spent)
+    s.received += msSince(began)
+    if (changed) c.invalidate()
+  }
+}
+
+/** What one tick delivered, read: the poses, the contacts, the character, the wheels, and the
+ *  counts a frame reads; whether it changed what a frame shows. */
+function readResults(
+  c: SessionParts,
+  posed: SessionParts['bodies'],
+  contacts: Contacts,
+  m: PhysicsResults,
+) {
+  const { s, stats, bodies } = c,
     words = new Uint32Array(m.buffer)
   // A step ran: the world carried in is the module's now, and this session's to hand on.
   c.carried = null
   s.reached = Math.max(s.reached, m.step)
   const moved = c.poses.receive(words, m.poses, posed, m.steps) + c.soft.receive(m.soft, m.steps)
+  s.redraw = true
   emitContacts(words, eventsAt(c.budget), m.events, contacts)
   c.character.hear?.(m.character, m.feet, m.steps)
   c.vehicles.receive(m.vehicles, m.steps)
   const ragdolls = c.ragdolls?.receive(m.ragdolls, m.steps) ?? false
-  s.redraw = true
   // The world a scene query tells moves with a body that moved and with the page's commands the
   // tick ran (`spent`: a body added, moved or removed, a tile streamed in), which a query asked
   // before they ran did not see; a tick of neither leaves it, and one that rests says so itself.
@@ -47,10 +69,7 @@ function receiveResults(
     stats.stepMs = m.stepMs / m.steps
     stats.stepMaxMs = m.stepMaxMs
   }
-  worker.postMessage({ type: 'buffer', buffer: m.buffer }, [m.buffer])
-  writer.recycle(m.spent)
-  s.received += msSince(began)
-  if (changed) c.invalidate()
+  return changed
 }
 
 /** The worker refused or lost bodies: refused shapes leave, tiles and cooked soft bodies by their

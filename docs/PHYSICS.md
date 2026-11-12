@@ -174,8 +174,10 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
   a body goes to the `physics` it was made with — the one that heard `enter` —, whatever its mesh
   holds since: `physics` cleared or replaced, even in its own `enter` handler, those handlers hear
   the rest of that tick and its `leave`, and the tick and the frame go on whole
-  (`contactsLeft.test.ts`). Until the frame lets it go, every other reader takes that `physics`
-  too: whether its pose retires it decorative, the water's wake, its flags sent, a session opened
+  (`contactsLeft.test.ts`). A handler that throws stops the rest of its tick's events, never the
+  worker: the tick's buffer goes back to it all the same. Until the frame lets it go, every other
+  reader takes that `physics` too: whether its pose retires it decorative, the water's wake, its
+  flags sent, a session opened
   again on new envelopes (which carries none of its world: the new one starts afresh), a soft
   body's `vertices` (`slotPhysics.test.ts`, `softPage.test.ts`).
 

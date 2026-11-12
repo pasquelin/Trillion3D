@@ -84,6 +84,27 @@ test('a listening body whose own enter handler clears its physics: the tick ends
   }
 })
 
+test('a handler that throws inside a tick hands that tick’s buffer back all the same, tick after tick: the worker, holding two, never waits for one lost, and the frames go on', async () => {
+  const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
+  try {
+    const [a, b] = [crate(world), crate(world)]
+    a.physics!.on('enter', () => {
+      throw new Error('the page’s own')
+    })
+    world.frame(1 / 60)
+    for (let tick = 0; tick < 3; tick++) {
+      const before = world.handed()
+      assert.throws(() => meet(world, a, b), /the page’s own/, `tick ${tick}: the page hears it`)
+      assert.equal(world.handed(), before + 1, `tick ${tick}: its buffer handed back`)
+      contacts(world, [[EVENT.end, a, b]])
+    }
+    world.frame(1 / 60)
+    assert.equal(world.physics.handle.error, null)
+  } finally {
+    world.restore()
+  }
+})
+
 // Each record names its bodies afresh (`physicsOf`): the second of the tick is read after the
 // first one's handlers ran, so it alone tells "the physics its body was made with" from "the
 // mesh's physics now".
