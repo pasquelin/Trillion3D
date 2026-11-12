@@ -4,7 +4,8 @@ import { Scene } from '../world/scene.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import type { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { Object3D, type Group } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { light } from '../../../../sdk-core/src/world/light/light.ts'
 import type { PhysicsOption } from '../../../../sdk-core/src/physics/options.ts'
 import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { ANGULAR_DAMPING, LINEAR_DAMPING } from '../../../../sdk-core/src/physics/layout.ts'
@@ -87,6 +88,15 @@ test("a saved scene keeps a group's body as it was declared — a box, a compoun
   }
   assert.equal(read[0].children.length, 2, 'its pieces with it')
   assert.equal(read[2].physics, null)
+})
+
+test('a page’s own data under `physics` on a node that holds no body — a light, a bare node — saves as no body, and the scene saves', () => {
+  const scene = noModel()
+  const [lamp, bare] = [light.point({ intensity: 2 }), new Object3D()]
+  for (const node of [lamp, bare]) Object.assign(node, { physics: { mass: 3 } })
+  scene.add(lamp, bare)
+  const json = scene.toJSON()
+  assert.deepEqual(json.children.map((node) => node.physics), [undefined, undefined])
 })
 
 /** A body's saved declaration as the file holds it: JSON, what is unset left out. */
