@@ -29,6 +29,7 @@ import { createWebgpuRunState } from './state/runState.ts'
 import type { WebgpuRunState } from './state/run.ts'
 import { createWebgpuCaptureState, type WebgpuCaptureState } from './state/capture.ts'
 import { createWebgpuViews, type WebgpuViews } from './state/view.ts'
+import { followDrawnDiagnostic } from './state/viewOverrides.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { createWebgpuTimingState, type WebgpuTimingState } from './state/timing.ts'
@@ -192,5 +193,6 @@ export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRun
       ...blendState.blendGpu,
     ],
   }
+  followDrawnDiagnostic(run, core.views)
   return { ...core, services: createWebgpuPagesServices(core) }
 }
