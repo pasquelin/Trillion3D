@@ -24,6 +24,7 @@ import { raiseOutOfMemory } from '../../../../../tests/kit/fakeDevice/fakeWebgpu
 import { createGuideSet } from '../../guides/guideSet.ts'
 import { guidesMoved, guidesShown } from '../render/encodeGuides.ts'
 import { useWebgpuView } from './state/viewSwitch.ts'
+import { standInPresenter } from '../../gpu/core/presenter.fixture.ts'
 
 // The effects' code, which a frame that draws them waits for (`familyUse.ts`), arrived.
 await families.effects.load()
@@ -216,11 +217,9 @@ test('a view presents its bars on the main canvas, and clears a canvas of its ow
   const { rt } = await drawnQuad()
   const { view } = await addWebgpuView(rt, { rect: RECT })
   const presented: unknown[][] = []
-  view.gpu.presenter = {
+  view.gpu.presenter = standInPresenter({
     present: (...args: unknown[]) => (presented.push(args.slice(4)), true),
-    forget() {},
-    holds: () => false,
-  } as unknown as typeof view.gpu.presenter
+  })
   const picture = { x: 8, y: 4, width: 8, height: 8 }
   resizeWebgpuView(view, 0, 0, picture, RECT)
   for (let i = 0; i < 3 && !presented.length; i++) {
