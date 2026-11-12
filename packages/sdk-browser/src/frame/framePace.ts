@@ -200,8 +200,9 @@ function repace(p: FramePace, period: number) {
   measure(costs, 0, reading)
   choose(reading, period, FRAME_MARGIN_MS, p.slotted, held, most, fit)
   if (!holds(p, reading, period, p.slotted, held)) {
-    // A loop on time at every refresh is never slowed on its costs alone.
-    if (p.spacing === 1 && !p.late && late === 0 && !(fit.spacing <= 1)) return
+    // A loop on time at every refresh is never slowed on its costs alone, nor turned at every
+    // refresh: its images keep the delay their work gives them, one spike moving nothing.
+    if (p.spacing === 1 && !p.late && (late === 0 || fit.spacing <= 1)) return
     take(p, fit, most, period)
   } else if (late === 0 && better(fit, p)) take(p, fit, most, period)
 }
