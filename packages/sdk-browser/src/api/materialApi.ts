@@ -158,9 +158,22 @@ function setMaterial(
   if (drawn && moved) engine.refreshMaterials(true, alpha)
 }
 
-/** Whether each drawable of `meshes` wears the surface it would be given already. */
-function wornAlready(meshes: ReadonlyMap<DrawSource, PageSurface>) {
-  for (const [draw, surface] of meshes) if (draw.declaration !== surface) return false
+/** Whether `declaration` is one of the surfaces of created material `made`. */
+function ofMade(made: ReadonlyMap<string, PageSurface>, declaration: DrawSource['declaration']) {
+  for (const surface of made.values()) if (surface === declaration) return true
+  return false
+}
+
+/** Whether each drawable of `drawn` wears created material `id` already — counted among its
+ *  wearers, dressed in one of its surfaces —: asked before any variant or assignment is made. */
+function wornAlready(
+  { wearing }: Writes,
+  drawn: ReadonlySet<DrawSource>,
+  id: string,
+  made: ReadonlyMap<string, PageSurface>,
+) {
+  for (const mesh of drawn)
+    if (wearing.get(mesh) !== id || !ofMade(made, mesh.declaration)) return false
   return true
 }
 
@@ -177,12 +190,12 @@ function assignMaterial(writes: Writes, primitive: string, id: string) {
     throw new EngineError('UNKNOWN_SCENE_NODE', `the scene draws no primitive ${primitive}`, {
       primitive,
     })
+  // Worn already by every drawable the primitive names: nothing to wear, no engine told.
+  if (wornAlready(writes, drawn, id, made)) return
   // A variant built for this drawable is kept only once nothing refused it.
   const variants = new Map(made)
   const alpha = assignment(variants, drawn)
   refuseClass(engine, id, alpha)
-  // Worn already by every drawable the primitive names: nothing to wear, no engine told.
-  if (wornAlready(alpha.meshes)) return
   created.set(id, variants)
   for (const mesh of drawn) wear(writes, mesh, id)
   for (const [draw, surface] of alpha.meshes) draw.wear(surface)
