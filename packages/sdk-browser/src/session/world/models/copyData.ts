@@ -13,6 +13,7 @@ import { placementIndex, placementRows } from './loadedModel.ts'
 import type { RecordDraws } from './models.ts'
 import { eachCellRow } from './modelInstanceCell.ts'
 import { fadeGroupOf, forgetFadeGroup } from './copyFades.ts'
+import { COPY_RANDOM_PARTS } from '../../../materials/graph/instanceWgsl.ts'
 import { densityOf, forgetDensity, scalingSettings } from './copyDensity.ts'
 import type { ModelInstances } from './modelInstances.ts'
 
@@ -27,6 +28,13 @@ const seedOf = (model: ModelInstances) =>
   model.instancingRandomSeed ||
   (fnv1a(model.record.manifestUrl) ^ Math.imul(placementIndex(model), GOLDEN_U32)) | 0 ||
   42
+
+/** @internal A drawn number held to the part of `COPY_RANDOM_PARTS` it lies in, at the part's middle:
+ *  exact in single precision, and the one value every pass reads of a copy — the translucent one's
+ *  lane holds no finer (`../../../blend/copyLane.ts`) —, under 1. What a row carries for the
+ *  passes alone (`seat`): which copies a density keeps is read from the number drawn (`keptAt`). */
+export const copyRandomOf = (drawn: number) =>
+  (Math.floor(drawn * COPY_RANDOM_PARTS) + 0.5) / COPY_RANDOM_PARTS
 
 /** The random number of each copy of `model`, copy `i`'s at `i`: the `i`-th of the sequence its seed
  *  starts (`seedOf`, the reference's `FRandomStream`), drawn once a seed. The seed it was given
@@ -91,10 +99,11 @@ export function copyData(model: ModelInstances) {
     kept: (at: number): boolean => keptAt(data, at),
     /** The centre of the whole copy in the frame of a mesh posed by `local` within the model. */
     centreIn: (local: ArrayLike<number>) => centreIn(model, local),
-    /** Copy `at`'s random number and fade group seated in row `row` of `rows`, the copy's centre
-     *  `centre` in that row's mesh frame (`centreIn`). */
+    /** Copy `at`'s random number, held to its part for the passes (`copyRandomOf`), and fade group
+     *  seated in row `row` of `rows`, the copy's centre `centre` in that row's mesh frame
+     *  (`centreIn`). */
     seat: (rows: PlacementRows, row: number, at: number, centre: ArrayLike<number>) =>
-      seatInstanceData(rows, row, random[at] ?? 0, group, centre),
+      seatInstanceData(rows, row, copyRandomOf(random[at] ?? 0), group, centre),
   }
   return data
 }

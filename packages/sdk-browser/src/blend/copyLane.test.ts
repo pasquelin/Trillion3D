@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
+import { copyRandomOf } from '../session/world/models/copyData.ts'
 import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
 import { toHalf } from '../../../math/src/float/half.ts'
 import { BLEND_COPY_LANE_WGSL, BLEND_COPY_OF_WGSL, withCopies } from './copyLane.ts'
@@ -49,6 +50,9 @@ test('the fragment reads back the random number and the share faded away, whole 
     assert.ok(Math.abs(fadeOut! - 0.75) <= 3.5 / 511, `fade ${fadeOut} at ${noise}`)
   }
   assert.deepEqual(lane(0, 30), [0.5 / 16384, 0], 'nearer than its start: nothing taken away')
+  // A copy's number, drawn at a part's middle, reads back as itself: the opaque passes' value.
+  const held = copyRandomOf(0.618034)
+  for (const noise of [-3, 0, 3]) assert.equal(lane(held, 55, noise)[0], held, `at ${noise}`)
   // The last part of the random numbers reads back under 1, as the reference's draws are.
   for (const last of [0.99999, 1]) {
     const [random, fadeOut] = lane(last, 500, 3)
