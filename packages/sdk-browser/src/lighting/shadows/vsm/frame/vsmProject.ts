@@ -362,6 +362,7 @@ function takePerLightPath(
     forceClear:
       readShadowSetting(rt, 'shadowForcePerLightMaskClear') ||
       !readShadowSetting(rt, 'shadowVirtualEnable'),
+    landed: rt.run.gate,
     afterMask:
       mask &&
       afterBoth(

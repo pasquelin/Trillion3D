@@ -324,9 +324,9 @@ function litCalls(p: LitState) {
     },
     hairGroup: (masks: HairMasks) => p.held?.hair(masks),
     hairSkyGroup: () => p.held?.indirect,
-    /** Whether the pipelines of the per-light path are compiled (`createPerLightProgram`), those of the draws that read the packed mask where `packed`;
-     *  the frames wait for them otherwise. */
-    perLightReady: (packed: boolean) => p.perLight.ready(packed),
+    /** The per-light path's pipelines (`createPerLightProgram`): whether they are compiled, read by the draw (`ready`), swapped in by
+     *  the frame's entry (`swappedIn`). */
+    perLight: p.perLight,
     /**
      * Records the shading furnace test (`furnaceWgsl.ts`) into `pass`, a pass over the lit image as it stands: the surfaces' pixels
      * replaced over the tiles `draws` lists, the others over one triangle, `samples` samples of each set. Its pipelines are made at the
@@ -1023,8 +1023,8 @@ function drawLit(
     // A draw of a kind of light the scene has none of would read every pixel to add nothing.
     case 'suns':
       return held.suns ? draw(held.sun, p.sun.pipelines) : 0
-    // The shadowed lights the per-light draws light are left out of the batch, whether those draws are ready or not: a frame
-    // that cannot light them yet is drawn again once it can, and reads no mask that was not projected.
+    // The shadowed lights the per-light draws light are left out of the batch; a frame whose per-light draws cannot draw yet is
+    // given none (`drawLights`), and the whole loop lights every local light.
     case 'locals':
       return held.locals
         ? draw(held.local, perLight ? p.perLight.unbatchedLocal() : p.local.pipelines)

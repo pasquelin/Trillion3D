@@ -109,6 +109,22 @@ export function followLanding(pipeline: Compiling, gate: LandingGate, cause: num
   if (followCompile(pipeline, ended)) followed.add(pipeline)
 }
 
+/**
+ * Whether `pipeline` is compiled; one that is not is swapped in: asked while `device`'s session has not shown its first image — that image
+ * waits for it —, started after it, no frame held (`askedWhileLoading`), and `gate` told `cause` once it lands (`followLanding`). The caller
+ * draws without it meanwhile. A compiled one is only read: nothing allocated, nothing asked of the ledger.
+ */
+export function compiledOrSwapped(
+  device: GPUDevice,
+  pipeline: Compiling & { readonly ready: boolean; ask(): unknown; start(): unknown },
+  gate: LandingGate,
+  cause: number,
+) {
+  if (pipeline.ready) return true
+  if (askedWhileLoading(device, pipeline)) followLanding(pipeline, gate, cause)
+  return false
+}
+
 /** `retry` called once, `ms` from now, off the frame — a view at rest tries a refused compile again as well, and a frame's entry does no work for it —, unless it was collected meanwhile: it is held weakly, so a pipeline nothing names takes its retry with it, and `lost` is called in its place (whoever waits for the retry is not left waiting for ever).
  *  A timer waits no process out (`unref`, where the host has one). */
 export function retryAfter(retry: () => void, ms: number, lost: () => void) {

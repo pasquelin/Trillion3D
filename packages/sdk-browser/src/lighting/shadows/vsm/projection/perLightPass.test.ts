@@ -4,7 +4,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { commandArgs } from '../../../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
-import { pipelinesSettled } from '../../../deferred/compileLedger.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  pipelinesSettled,
+} from '../../../deferred/compileLedger.ts'
 import { fakeHizDepth } from '../hizDepth.fixture.ts'
 import { beginPerLightFrame } from './perLightPass.ts'
 import { PER_LIGHT_RECORD_AT } from './perLightRecord.ts'
@@ -67,6 +71,7 @@ function perLightKit(
     view: texture.createView({ dimension: '2d-array' }),
     layers: Array.from({ length: layers }, () => texture.createView({ dimension: '2d' })),
   }
+  const landed = { told: 0, resourcesChanged: () => void landed.told++ }
   const begin = () =>
     beginPerLightFrame({
       device: kit.device,
@@ -76,8 +81,9 @@ function perLightKit(
       mask,
       ranks,
       forceClear,
+      landed,
     })
-  return { ...kit, frame, begin }
+  return { ...kit, frame, begin, landed }
 }
 
 /** A frame of the lights, its pipelines compiled. */
@@ -98,6 +104,21 @@ test('a light’s mask is one compute pass: its projection writes the layer whol
   kit.commands.length = 0
   lights.encodeMask(kit.encoder, 0)
   assert.deepEqual(kit.commands, ['compute vsm.projection.perLight.project'])
+})
+
+test('after the session’s first image the projection is swapped in: no frame waits for it, and its landing tells the frame gate', async () => {
+  const kit = perLightKit([sun, point(-5)], [0, 3])
+  noteFirstImage(kit.device)
+  const lights = kit.begin()!
+  assert.equal(
+    lights.ready(),
+    false,
+    'compiling: the lighting lights the frame by its batched loop',
+  )
+  assert.equal(pipelinesCompiling(kit.device), false, 'no frame waits for it')
+  await pipelinesSettled(kit.device)
+  assert.equal(lights.ready(), true)
+  assert.equal(kit.landed.told, 1, 'its landing draws the view again')
 })
 
 test('shadowForcePerLightMaskClear clears the light’s layer to 0 before the projection, and only then', async () => {

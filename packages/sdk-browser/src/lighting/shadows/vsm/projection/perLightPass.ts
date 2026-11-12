@@ -16,7 +16,8 @@
  */
 import { vsmPerFrameSet, type VsmResources } from '../resources.ts'
 import { VSM_PROJECTION_GROUP_SIZE } from '../constants.ts'
-import { chainReady } from '../../../deferred/fullscreen.ts'
+import { compiledOrSwapped, type LandingGate } from '../../../deferred/compileLedger.ts'
+import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { writeChangedSlots } from '../../../../gpu/core/writeChanged.ts'
 import { sizedBuffer } from '../../../../gpu/core/sizedBuffer.ts'
@@ -67,8 +68,8 @@ export interface PerLightLights {
   /** The mask the lights write in turn and their draws read: its array view. Absent where the lights are projected in the one pass: their
    *  draws read their lanes of the packed mask, and there is no projection to encode. */
   readonly mask: GPUTextureView | undefined
-  /** Whether the pipelines of the steps are compiled; the frames wait for them otherwise
-   *  (`chainReady`). */
+  /** Whether the pipelines of the steps are compiled; one that is not is swapped in (`compiledOrSwapped`), no frame held, the frame
+   *  gate told once it lands (`PerLightInputs.landed`): the lighting lights the frame by its batched loop meanwhile (`drawLights`). */
   ready(): boolean
   /** Encodes light `i`'s projection into its layer of the mask, unless the layers hold it already. */
   encodeMask(encoder: GPUCommandEncoder, i: number): void
@@ -89,6 +90,8 @@ export interface PerLightInputs {
   ranks: ArrayLike<number>
   /** `shadowForcePerLightMaskClear`. */
   forceClear: boolean
+  /** The frame gate, told once a pipeline the frame was drawn without lands (`ready`). */
+  landed: LandingGate
   /** The shadow the hair strands cast on the surfaces: a layer a light of the frame (`VsmProjectionTarget.hairShadow`); absent, the passes are the ones without it. */
   hairShadow?: GPUTextureView
   /** Told of each light once its projection is encoded, with its layer of the mask and the rectangle of pixels it reaches (the first column and
@@ -169,11 +172,10 @@ class PerLightFrame implements PerLightLights {
   }
 
   ready() {
-    const { device, res, mask } = this.inputs
+    const { device, res, mask, hairShadow, landed } = this.inputs
     if (!mask) return true
-    return chainReady(
-      perLightPipelinesOf(pipelinesFor(device, res.layout), !!this.inputs.hairShadow).projection,
-    )
+    const { projection } = perLightPipelinesOf(pipelinesFor(device, res.layout), !!hairShadow)
+    return compiledOrSwapped(device, projection, landed, CAUSE.litProgram)
   }
 
   encodeMask(encoder: GPUCommandEncoder, i: number) {

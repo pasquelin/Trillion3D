@@ -17,7 +17,7 @@ import { createHeightFogPass, type FogPassResources } from '../fog/fogPass.ts'
 import { createVolumetricLightPass } from './volumetricLightPass.ts'
 import { createToonDataTargets, type ToonDataViews } from './toonData.ts'
 import { HDR_COMPOSITION_PASS, HDR_PRESENT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { onRetryLanded } from './compileLedger.ts'
+import { onRetryLanded, type LandingGate } from './compileLedger.ts'
 
 /** Whether these resources light with the bounce program. */
 const bounceOf = ({ bounceGrid }: DirectLightResources) => !!bounceGrid
@@ -69,6 +69,8 @@ type LightingParts = {
   variants: ContractVariants
   statics: Statics
   litReady: Promise<void>
+  /** Who hears a lit program land (the frame gate's revision of the resources, `createDeferredLighting`). */
+  onReady?: () => void
 }
 
 /** The passes that need no program of a key: the surfaces' classification into tiles, the lit image's
@@ -208,7 +210,7 @@ export async function createDeferredLighting(
       lazy.release()
     },
   }
-  return lightingOf({ view, placeholders, tone, variants, statics, litReady })
+  return lightingOf({ view, placeholders, tone, variants, statics, litReady, onReady })
 }
 
 /** The calls that set a term of the view uniform. */
@@ -239,8 +241,10 @@ function viewSetters(state: LightingState, view: DeferredView) {
   }
 }
 
-/** The lighting's calls that ask the lit programs of a variant table for what a frame lit with some resources needs. */
-function variantAsks(variants: ContractVariants) {
+/** The lighting's calls that ask the lit programs of a variant table for what a frame lit with some resources needs; `onReady`, told
+ *  once a pipeline swapped in lands, as when a lit program does. */
+function variantAsks(variants: ContractVariants, onReady?: () => void) {
+  const landing: LandingGate = { resourcesChanged: () => onReady?.() }
   // The program a frame is lent with the probes named, as the bind will pick it (`litResolver`): the table of its capsule shadows and of the toon choice, no sky occlusion with a bounce.
   const bounceProgram = (
     direct: DirectLightResources,
@@ -265,15 +269,16 @@ function variantAsks(variants: ContractVariants) {
      *  are `awaited` and `bind`). */
     bounceReady: (direct: DirectLightResources) =>
       !!direct.bounceGrid && !!bounceProgram(direct, false, variants.peek)?.bounce,
-    /** Asks the per-light path's pipelines (`PerLightProgram.ready`) of the one program a frame lit with these resources binds (the one it is lent, else the toon program about to be lent, else the exact one), once the exact program is compiled. Their compile holds the
-     *  frames, so that no image is drawn without the lights they draw (and advances no history) while they compile. Returns the compile of the program of the key itself while it is pending: the frames wait for it too. */
+    /** Swaps in the per-light path's pipelines (`PerLightProgram.swappedIn`) of the one program a frame lit with these resources binds (the one it is lent, else the toon program about to be lent, else the exact one), once the exact program is compiled:
+     *  asked before the session's first image, which waits for them, started after it, no frame held — the frames meanwhile light every local light by the batched loop (`drawLights`) — and the view drawn again once they land (`landing`).
+     *  Returns the compile of the program of the key itself while it is pending: the caller holds the frames on it before the first image, and its landing draws the view again after it (`onReady`). */
     askPerLight: (direct: DirectLightResources, packed: boolean) => {
-      // The frame waits for the program the image will bind once compiled, never only for the one lent while it compiles: what it waits for follows the lights' configuration, not which compile happened to land first.
+      // The path follows the program the image will bind once compiled, never the one lent while it compiles: what it compiles follows the lights' configuration, not which compile happened to land first.
       const { program, asking, exact } = variants.resolve(...litKeyOf(direct))
       if (!exact.program) return exact.pending
       // Its pipelines are asked for the one program the frame binds, once: the one it is lent (from another table where the toon or sky table is not ready), else a toon program about to be lent (`asking`), else this one. The other is
-      // not asked (it waits for its turn, when it is the one lent), so that no stand-in's pipelines are compiled and awaited for nothing.
-      ;(program ?? asking ?? exact.program).perLightReady(packed)
+      // not asked (it waits for its turn, when it is the one lent), so that no stand-in's pipelines are compiled for nothing.
+      ;(program ?? asking ?? exact.program).perLight.swappedIn(packed, landing)
     },
   }
 }
@@ -326,7 +331,8 @@ function compositionCalls(
 }
 
 /** The lighting's calls over its parts (`LightingParts`). */
-function lightingOf({ view, placeholders, tone, variants, statics, litReady }: LightingParts) {
+function lightingOf(parts: LightingParts) {
+  const { view, placeholders, tone, variants, statics, litReady, onReady } = parts
   const state: LightingState = {
     active: undefined,
     direct: {},
@@ -360,7 +366,7 @@ function lightingOf({ view, placeholders, tone, variants, statics, litReady }: L
     /** Select and lazily compile the active lighting program. */
     bind: programBind(state, variants, statics, composerOf),
     settle: () => variants.settle(),
-    ...variantAsks(variants),
+    ...variantAsks(variants, onReady),
     /** Asks for the fog pass, made at the first lit image: its compile holds the frames. */
     askFog: () => statics.askFog(),
     /** Draws the lit image's light (`lightPass`). */
@@ -520,9 +526,12 @@ const perLightOf = (lightView: number, direct: DirectLightResources) =>
  * (`shadowOnePassProjection` false) the pass is ended before each light's draw and begun again over the image as it stands
  * (`resume`), the light's mask encoded between them (`PerLightLights.encodeMask`): the lights are drawn in the order of their
  * records, after the indirect light's draw, which the first pass holds with the sun's and the local lights' and followed, where the toon diffuse is unified, by its step (lights that read the packed mask of the one-pass
- * projection, `clusteredDeferredShading` false, have none to encode: their draws stay in the pass). While the path's pipelines compile
- * (`ready`) the local lights' step still leaves the shadowed lights out and no per-light step is drawn: no light reads a mask that
- * was not projected, and the frame is drawn again once they are compiled (`chainReady`). Returns the draws made.
+ * projection, `clusteredDeferredShading` false, have none to encode: their draws stay in the pass). While the path's pipelines compile —
+ * read here, swapped in by the frame's entry (`askPerLight`), no frame held — the image is lit as the batched path lights it: the local
+ * lights' step lights every local light by the whole loop, the shadowed ones by their lanes of the packed mask — the image
+ * `clusteredDeferredShading` true draws —, no per-light step is drawn and no mask encoded. With masks of their own
+ * (`shadowOnePassProjection` false) no packed mask is projected: the loop reads the lighting's stand-in, the shadowed lights left dark
+ * there, never a mask that was not written. Their landing draws the view again, with the path. Returns the draws made.
  */
 function drawLights(
   colour: Statics['colour'],
@@ -536,23 +545,24 @@ function drawLights(
   [width, height]: readonly number[],
   toon: ToonDataViews | undefined,
 ) {
-  const ready = !!lights && lights.ready() && active.perLightReady(!lights.mask)
+  // The lights drawn one by one: none while the path cannot draw them, the batched loop lighting them all.
+  const perLight = lights?.ready() && active.perLight.ready(!lights.mask) ? lights : undefined
   let pass = first,
     made = 0
-  for (const step of litSteps(lightView, ready ? lights.count : 0)) {
+  for (const step of litSteps(lightView, perLight ? perLight.count : 0)) {
     // The lights that read the packed mask have no mask to encode between their draws: the pass goes on.
-    if (typeof step === 'number' && lights!.mask) {
+    if (typeof step === 'number' && perLight!.mask) {
       pass.end()
-      lights!.encodeMask(encoder, step)
+      perLight!.encodeMask(encoder, step)
       pass = colour.resume(encoder, hdr, width, height, toon)
     }
-    made += active.drawStep(pass, draws, step, lights)
+    made += active.drawStep(pass, draws, step, perLight)
   }
   // The toon data the lights added, in a pass of the lit image's one target: the pass that wrote it cannot read it.
   if (toon) {
     pass.end()
     pass = colour.resume(encoder, hdr, width, height)
-    made += active.drawStep(pass, draws, 'toon', lights, toon)
+    made += active.drawStep(pass, draws, 'toon', perLight, toon)
   }
   pass.end()
   return made
