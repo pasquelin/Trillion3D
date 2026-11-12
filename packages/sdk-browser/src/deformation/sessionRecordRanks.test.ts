@@ -93,3 +93,17 @@ test('a frame follows each root with a record, and stops at the roots its cut ha
   updateWebgpuDeformation(rt, { eye: [0, 0, 0] } as never)
   assert.deepEqual(followed, [1, 4])
 })
+
+test('a root a class move parked has its reach followed by no frame, nothing of it walked', () => {
+  const roots = rootsOf(2, [0, 1])
+  const session = createSessionDeformation(roots)
+  const { rt } = deformationRuntime(new Matrix4(), session.frame, roots)
+  Object.assign(rt.vis, { deformation: session })
+  rt.layout.selectionRoots = roots
+  session.frame.update(0)
+  roots[1].retired = true
+  session.retire(1, true)
+  roots[1].deformReach = -1
+  updateWebgpuDeformation(rt, { eye: [0, 0, 0] } as never)
+  assert.equal(roots[1].deformReach, -1, 'its reach held by none')
+})
