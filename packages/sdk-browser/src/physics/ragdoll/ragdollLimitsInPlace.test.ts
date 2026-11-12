@@ -1,6 +1,6 @@
 // A role's joints' limits and every joint's soft limit set by a behaviour (`perform('limits')`,
-// `'softLimits'`) are set in place on the made ragdoll's joints (RAGDOLL_LIMITS), as Euphoria's
-// configureLimits acts on a live character: its bodies, their motion and the hits asked are kept,
+// `'softLimits'`) are set in place on the made ragdoll's joints (RAGDOLL_LIMITS), on a live
+// character: its bodies, their motion and the hits asked are kept,
 // and a joint bent past a narrower limit comes back within it.
 import test from 'node:test'
 import assert from 'node:assert/strict'

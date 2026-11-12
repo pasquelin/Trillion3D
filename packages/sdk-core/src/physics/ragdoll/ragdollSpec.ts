@@ -79,8 +79,8 @@ export const RAGDOLL_REFLEXES = {
 export type RagdollReflexName = keyof typeof RAGDOLL_REFLEXES
 
 /**
- * A ragdoll's damping (`Ragdoll.damping`), Unreal's body instance damping and Euphoria's character
- * damping: each part's body loses `linear` of its speed and `angular` of its spin a second; the
+ * A ragdoll's damping (`Ragdoll.damping`), Unreal's body instance damping and a whole body's
+ * tumble damping: each part's body loses `linear` of its speed and `angular` of its spin a second; the
  * whole body's spin about its centre of mass — a somersault, a cartwheel — loses `tumble` of what
  * it has past `tumbleAbove` rad/s a second.
  */
@@ -90,7 +90,7 @@ export const RAGDOLL_DAMPING = {
   /** The share of its spin each part's body loses a second (Unreal's angular damping). */
   angular: { default: 0.05, minimum: 0, maximum: 100 },
   /** The share a second the whole body loses of its spin about its centre of mass past
-   *  `tumbleAbove` (Euphoria's character damping); 0 lets it tumble freely. */
+   *  `tumbleAbove`; 0 lets it tumble freely. */
   tumble: { default: 0, minimum: 0, maximum: 100 },
   /** The spin, rad/s, a tumble is damped above. */
   tumbleAbove: { default: 0, minimum: 0, maximum: 100 },
@@ -100,7 +100,7 @@ export const RAGDOLL_DAMPING = {
 export type RagdollDampingName = keyof typeof RAGDOLL_DAMPING
 
 /**
- * What a bullet makes a body do (`Ragdoll.shot`), Euphoria's shot behaviours, each a strength from
+ * What a bullet makes a body do (`Ragdoll.shot`), a shot's behaviours, each a strength from
  * 0 (off) to 1 with its default: `snap`, the flinch of its joints as the bullet lands; `spin`, the
  * turn a hit off its axis gives it; `guts`, doubling over a hit in the belly; `knees`, dropping to
  * its knees before it falls when the shot loses its balance; `look`, its head turned to the wound,

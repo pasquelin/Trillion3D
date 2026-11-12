@@ -1,11 +1,9 @@
 // The catalogue of a ragdoll's behaviours holds true names only (`ragdollBehaviours.ts`): every
-// reflex, shot reaction, tuning group, event and Euphoria message a row cites exists, every one the
-// engine has is cited by a row, each closed list holds what the rows use and nothing more, and the
-// Euphoria messages no row answers yet are the ones named here — a row added or lost changes it.
+// reflex, shot reaction, tuning group and event a row cites exists, every one the engine has is
+// cited by a row, and each closed list holds what the rows use and nothing more.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  EUPHORIA_MESSAGES,
   RAGDOLL_BEHAVIOURS,
   RAGDOLL_CALLS,
   RAGDOLL_FAMILIES,
@@ -27,59 +25,6 @@ const used = (pick: (row: RagdollBehaviour) => readonly string[]) =>
   [...new Set(rows.flatMap(pick))].sort()
 const sorted = (list: readonly string[]) => [...list].sort()
 
-/** The Euphoria messages no row answers yet: done by a page, or not at all. */
-const UNANSWERED = [
-  'setStiffness',
-  'setMuscleStiffness',
-  'setCharacterHealth',
-  'configureSelfAvoidance',
-  'setCharacterCollisions',
-  'setFrictionScale',
-  'custom',
-  'configureBalance',
-  'configureBalanceReset',
-  'balancerCollisionsReaction',
-  'leanInDirection',
-  'leanRandom',
-  'leanToPosition',
-  'leanTowardsObject',
-  'hipsLeanInDirection',
-  'hipsLeanRandom',
-  'hipsLeanToPosition',
-  'hipsLeanTowardsObject',
-  'forceLeanInDirection',
-  'forceLeanRandom',
-  'forceLeanToPosition',
-  'forceLeanTowardsObject',
-  'braceForImpact',
-  'highFall',
-  'smartFall',
-  'setFallingReaction',
-  'rollDownStairs',
-  'armsWindmill',
-  'pedalLegs',
-  'bodyFoetal',
-  'bodyRollUp',
-  'injuredOnGround',
-  'upperBodyFlinch',
-  'forceToBodyPart',
-  'configureBullets',
-  'configureBulletsExtra',
-  'shotFromBehind',
-  'shotRelax',
-  'configureShotInjuredArm',
-  'configureShotInjuredLeg',
-  'pointGunExtra',
-  'fireWeapon',
-  'dangle',
-  'carried',
-  'yanked',
-  'buoyancy',
-  'setCharacterUnderwater',
-  'electrocute',
-  'onFire',
-]
-
 test('each row has its own id, one sentence, and a time to end by', () => {
   const ids = rows.map((row) => row.id)
   assert.deepEqual(
@@ -94,18 +39,6 @@ test('each row has its own id, one sentence, and a time to end by', () => {
     assert.equal(ragdollBehaviour(row.id), row)
   }
   assert.throws(() => ragdollBehaviour('levitate'), RangeError)
-})
-
-test('Euphoria has 84 messages; a row answers ones it has, and those none answers are the named ones', () => {
-  assert.equal(EUPHORIA_MESSAGES.length, 84)
-  assert.equal(new Set(EUPHORIA_MESSAGES).size, 84, 'each once')
-  const answered = new Set<string>(rows.flatMap((row) => row.euphoria))
-  for (const message of answered)
-    assert.ok((EUPHORIA_MESSAGES as readonly string[]).includes(message), `${message} is one`)
-  assert.deepEqual(
-    EUPHORIA_MESSAGES.filter((message) => !answered.has(message)),
-    UNANSWERED,
-  )
 })
 
 test('every reflex, shot reaction, tuning group and event the engine has is a row’s, and a row cites no other', () => {
