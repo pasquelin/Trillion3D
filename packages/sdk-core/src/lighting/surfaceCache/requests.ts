@@ -105,10 +105,11 @@ export function viewOriginOf(
 /** The most views the cache keeps an origin for: one image's streaming origins fill the list up to it. */
 const MAX_VIEW_ORIGINS = 2
 
-/** Whether `origin` lies `squared`'s root or more from every origin `origins` holds. */
+/** Whether `origin` lies `squared`'s root or more from every origin `origins` holds: never for an origin whose distance
+ *  is no number, one that is not a point. */
 function apart(origins: readonly Vec3[], origin: Vec3, squared: number) {
   for (let at = 0; at < origins.length; at++)
-    if (distanceSqVector3(origin, origins[at]) < squared) return false
+    if (!(distanceSqVector3(origin, origins[at]) >= squared)) return false
   return true
 }
 
