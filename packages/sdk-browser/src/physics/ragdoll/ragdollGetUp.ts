@@ -4,12 +4,12 @@
  * told at rest after a fall of its own waits `1 - getUp` of its tuning's `getUp.wait`, then rises.
  * Its model is turned about up and moved across it so that its animation's pelvis — the get-up
  * clip of the side it lies on (`getUpClips`) posed at its first frame, else the animation it has —
- * lies where its body's lies, turned by the yaw between them; its pose is drawn from its bodies
- * there, kept, and blended into the animation as `recover` blends it, over its tuning's
- * `getUp.blend`. The clip plays as Unreal's get-up
- * montage, over the model's own animation, and blends out into it at its end. Once the blend is
- * done and the clip has played, it is `'active'` again and tells `'gotUp'`. Nothing per frame
- * allocates.
+ * lies where its body's lies, turned by the yaw between them, and set on the ground it lies on —
+ * its body's lowest point: fallen off a ledge, it rises where it landed, not toward a model left
+ * up there —; its pose is drawn from its bodies there, kept, and blended into the animation as
+ * `recover` blends it, over its tuning's `getUp.blend`. The clip plays as a get-up montage, over
+ * the model's own animation, and blends out into it at its end. Once the blend is done and the
+ * clip has played, it is `'active'` again and tells `'gotUp'`. Nothing per frame allocates.
  */
 import {
   conjugateQuaternion,
@@ -51,9 +51,27 @@ function startClip(made: Made, faceDown: boolean) {
   return getUp.mixer.playMontage(clip, { blendIn: 0, blendOut: 0 }).seek(0)
 }
 
-/** Turns `made`'s model about up and moves it across up, in its parent's frame, so that its
- *  animation's pelvis (the root part) lies on its body's: by the twist about up of the turn
- *  between them. */
+/** The height of the lowest point of `made`'s body now, along up: the ground it lies on. */
+function groundOf(made: Made) {
+  const { pose, ragdoll } = made,
+    { parts } = ragdoll.asset
+  let low = Infinity
+  for (let k = 0; k < parts.length; k++) {
+    const { p, q } = pose.part(k, true),
+      { center, rotation, halfHeight, radius } = parts[k]
+    rotateByQuaternion(out, q, center[0], center[1], center[2])
+    const centre = p[1] + out[1]
+    // Its capsule's line: up as its own turn stands it in its body's frame, then in the world.
+    rotateByQuaternion(out, rotation, 0, 1, 0)
+    rotateByQuaternion(out, q, out[0], out[1], out[2])
+    low = Math.min(low, centre - Math.abs(out[1]) * halfHeight - radius)
+  }
+  return low
+}
+
+/** Turns `made`'s model about up and moves it, in its parent's frame, so that its animation's
+ *  pelvis (the root part) lies over its body's — by the twist about up of the turn between them —
+ *  and the model stands on the ground its body lies on (`groundOf`). */
 function placeModel(made: Made) {
   const { pose, ragdoll } = made,
     { model } = ragdoll
@@ -63,6 +81,7 @@ function placeModel(made: Made) {
   const norm = length2(turn[1], turn[3]) || 1
   yaw.set([0, turn[1] / norm, 0, turn[3] / norm])
   const [ox, oy, oz] = worldPoseOf(model).position
+  const my = groundOf(made) - oy
   rotateByQuaternion(out, yaw, clip.p[0] - ox, clip.p[1] - oy, clip.p[2] - oz)
   const mx = body.p[0] - ox - out[0],
     mz = body.p[2] - oz - out[2]
@@ -78,7 +97,7 @@ function placeModel(made: Made) {
   multiplyQuaternion(turn, yaw, parentTurn)
   multiplyQuaternion(turn, inverse, turn)
   multiplyQuaternion(turn, turn, model.quaternion.elements)
-  rotateByQuaternion(out, inverse, mx, 0, mz)
+  rotateByQuaternion(out, inverse, mx, my, mz)
   const { x, y, z } = model.position
   model.position.set(x + out[0] / scale.x, y + out[1] / scale.y, z + out[2] / scale.z)
   model.quaternion.set(turn[0], turn[1], turn[2], turn[3])

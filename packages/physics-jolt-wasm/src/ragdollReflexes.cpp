@@ -166,7 +166,7 @@ void measureParts(Rig &rig) {
   rig.asleep = asleep;
   r.own = r.centre = sum / r.mass;
   r.ownVelocity = r.velocity = momentum / r.mass;
-  r.aloft = false;
+  r.aloft = r.balanced = false;
   // What it carries moves its centre of mass: the balance stands under both. A body jointed to
   // it twice — a rifle in both hands — weighs once; one its hands hold fast, as much as they bear.
   float mass = r.mass, weight = rig.carried.empty() ? 0.0f : world().system->GetGravity().Length() * world().fixedStep;
@@ -281,13 +281,14 @@ void resetReflexes(Rig &rig) {
   // What its head and arms swept toward is where they stood then: asked again, they start anew.
   r.targets.aiming[0] = r.targets.aiming[1] = false;
   r.targets.lookYaw = r.targets.lookPitch = 0;
-  // Where it is put, its feet stand anew and how far its animation holds them over the ground is
-  // read again.
+  // Where it is put, its feet stand anew — at its animation's level — and how far its animation
+  // holds them over the ground is read again.
   for (Leg &leg : r.legs) {
     leg.planted = false;
     leg.hang = 1;
   }
   r.clear = -1;
+  r.level = 0;
   for (RagdollPartState &part : rig.parts) part.yield = 0;
   rig.aimed = false;
 }
