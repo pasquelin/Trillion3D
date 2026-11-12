@@ -404,9 +404,10 @@ function createRasterGroup(device: GPUDevice) {
   return (b: Buffers, s: Session, ids: GPUTextureView) => {
     if (bindingsOf[0] !== b.work || bindingsOf[1] !== b.table) {
       bindingsOf = [b.work, b.table]
+      const pipes = cardRasterPipes(device)
       bindings = createRasterBindings(
         device,
-        { raster: cardRasterPipes(device).depth.groups[0]! },
+        { layout: pipes.depth.groups[0]!, entries: pipes.entries },
         b.work,
         () => b.table,
         false,

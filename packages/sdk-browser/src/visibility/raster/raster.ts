@@ -20,7 +20,7 @@ import { NO_RASTERS, type GraphRasters } from '../../materials/graph/graphRaster
 import { graphFrameEntry } from '../shader/graphFrameWgsl.ts'
 import { BLUE_NOISE_FORMAT } from '../../gpu/noise/blueNoiseTextures.ts'
 import { SMALL_BINDINGS, atlasLayoutEntries } from '../../gpu/bind/bindLayout.ts'
-import { createRasterBindings } from './bindings.ts'
+import { createRasterBindings, type RasterLayout } from './bindings.ts'
 import { createRasterExport } from './export.ts'
 import { createDepthSeed } from './depthSeed.ts'
 import type { GpuRasterInput } from './types.ts'
@@ -70,9 +70,9 @@ export function createGpuRaster(
   const wide = hasWideAtomics(device)
   const { targetBytes, work, lists } = rasterBuffers(device, width, height, capacity)
   const hardware = wide ? undefined : hardwareTarget(device, width, height)
-  const { layouts, ...pipelines } = rasterPipelines(device, rasters)
+  const { layout, ...pipelines } = rasterPipelines(device, rasters)
   // The lists are read live: a growth puts another buffer in place.
-  const bindings = createRasterBindings(device, layouts, work, () => r.lists, wide)
+  const bindings = createRasterBindings(device, layout, work, () => r.lists, wide)
   const r: Raster = {
     ...{ work, lists, capacity, targetBytes, wide, ...pipelines },
     seed: wide ? undefined : createDepthSeed(device, work, width, height),
@@ -241,7 +241,7 @@ const closeRun = new ComputeRun()
 /** The binning's decode, the deformation of the clusters decoded and the bins. */
 const binningRun = new ComputeRun()
 
-type Raster = Omit<ReturnType<typeof rasterPipelines>, 'layouts'> & {
+type Raster = Omit<ReturnType<typeof rasterPipelines>, 'layout'> & {
   work: GPUBuffer
   /** The hardware depth's seed of the plane of keys, on a device without the 64-bit word. */
   seed: ReturnType<typeof createDepthSeed> | undefined
@@ -294,12 +294,15 @@ function hardwareTarget(device: GPUDevice, width: number, height: number) {
 }
 
 /** The software raster's group, its entries in binding order: the geometry, the page rows, the pass's
- *  lists, the uniform, the colour atlas and the maps' records, the visibility buffer. The camera's
- *  raster (`rasterPipelines`) and the raster of the surface cache's cards
- *  (`../../lighting/surfaceCache/capture/cardRaster.ts`) are made over it. */
-export function rasterLayoutEntries(): GPUBindGroupLayoutEntry[] {
+ *  lists, the uniform, the colour atlas and the maps' records, the visibility buffer, then, with
+ *  `finalDepth`, the image's final depth its identifier phase reads (`RASTER_FINAL_DEPTH`). The
+ *  camera's raster (`rasterPipelines`) and the raster of the surface cache's cards
+ *  (`../../lighting/surfaceCache/capture/cardPipes.ts`) are made over it, each group binding what its
+ *  layout holds (`createRasterBindings`). */
+export function rasterLayoutEntries(finalDepth: boolean): GPUBindGroupLayoutEntry[] {
   const b = SMALL_BINDINGS
   const compute = COMPUTE
+  const final = finalDepth ? [computeTextureEntry(RASTER_FINAL_DEPTH, 'unfilterable-float')] : []
   return [
     computeBufferEntry(b.indices, 'read-only-storage', compute),
     computeBufferEntry(b.positions, 'read-only-storage', compute),
@@ -314,6 +317,7 @@ export function rasterLayoutEntries(): GPUBindGroupLayoutEntry[] {
     computeTextureEntry(b.normals, 'unfilterable-float', '2d-array', compute),
     graphFrameEntry(b.frame, compute),
     { binding: b.noise, visibility: compute, ...storageTextureLayout(BLUE_NOISE_FORMAT) },
+    ...final,
   ]
 }
 
@@ -326,10 +330,8 @@ function rasterPipelinesOf(device: GPUDevice, rasters: GraphRasters) {
   // The masks and the offsets the session's surfaces wear, held at its open.
   const wpo = visibilityWpo(rasters)
   // Without the 64-bit word, the image's final depth its identifier phase reads.
-  const finalDepth = wide ? [] : [computeTextureEntry(RASTER_FINAL_DEPTH, 'unfilterable-float')]
-  const rasterLayout = device.createBindGroupLayout({
-    entries: [...rasterLayoutEntries(), ...finalDepth],
-  })
+  const entries = rasterLayoutEntries(!wide)
+  const rasterLayout = device.createBindGroupLayout({ entries })
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [rasterLayout] })
   const { native, tag } = nativeOrPolyfill(gpuCapsOf(device), 'subgroups')
   const label = `Trillion3D software raster (${tag})`
@@ -347,7 +349,8 @@ function rasterPipelinesOf(device: GPUDevice, rasters: GraphRasters) {
       }).ask(),
     ),
   )
-  return { layouts: { raster: rasterLayout }, raster }
+  const layout: RasterLayout = { layout: rasterLayout, entries }
+  return { layout, raster }
 }
 
 /** The indirect dispatch of the software raster of a mode for each of `passes`, in a single compute
