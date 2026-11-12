@@ -5,8 +5,8 @@ import type { BenchPass } from '../passes/benchPasses.ts'
 import type { Spread } from './summary.ts'
 
 /** The most the frame time (the union of the passes' spans) may leave the sum of the passes' booked
- *  times, and the engine's own timer, ms: a span that is no pass's work (a stale stamp) shows
- *  here. */
+ *  times, and the engine's own timer, ms: a stretch booked to no pass (a pass encoded late ran in
+ *  an idle an earlier end left) shows against the sum. */
 const UNION_LEEWAY_MS = 0.5
 /** The most the middle half of the frames may span, as a share of their median. */
 const DISPERSION_LIMIT = 0.25
