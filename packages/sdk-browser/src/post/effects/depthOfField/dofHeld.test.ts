@@ -87,6 +87,7 @@ test('the bokeh tables a frame dropped was to fill are filled by the next image'
   assert.equal(held.targets.tablesStale(bokeh), true, 'the tables of its blades made, unfilled')
   const dropped = {} as GPUCommandEncoder
   held.targets.tablesBuilt(dropped, bokeh)
+  assert.equal(held.targets.tablesStale(bokeh), false, 'filled for the passes after them')
   dropSubmitted(dropped)
   assert.equal(held.targets.tablesStale(bokeh), true, 'no pass filled them: filled again')
   const submitted = {} as GPUCommandEncoder
