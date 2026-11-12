@@ -4,10 +4,12 @@ import { surfaceJournals } from '../../geometry/pages/surfaceWrites.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import type { TrackedRoot } from '../distanceField/objectTracker.ts'
 
-/** What a sync polls: no placement, those of the roots written since the last poll, or all. */
+/** What a sync polls: no placement, or all. */
 export const POLL_NONE = 0,
-  POLL_WRITTEN = 1,
   POLL_ALL = 2
+/** What a sync polls where roots alone were written: the placements of those written since the
+ *  last poll, what a caller reads as neither of the others. */
+const POLL_WRITTEN = 1
 
 /**
  * What the placements last read, so that a sync does again only what may have changed: the roots' list, read as a
