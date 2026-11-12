@@ -143,6 +143,7 @@ export function createWorldCuts(notices?: WorldNotices, clock?: () => number) {
     superseded: new Set(),
     refinedOf: new WeakMap(),
     pending: Promise.resolve(),
+    refining: 0,
     counts,
     dynamic: createWorldDynamic(notices, counts, clock),
     disposed: false,
@@ -166,6 +167,11 @@ export function createWorldCuts(notices?: WorldNotices, clock?: () => number) {
     leave: (mesh: Mesh) => leave(state, mesh),
     /** Settles once the refinements asked so far are done (`refine`). */
     refined: () => state.pending,
+    /** What settles once the refinements on their way are done, none where none is: a mesh drawn
+     *  on its one level is not the image the world will draw (`readiness.ts`). */
+    get refining(): Promise<unknown> | undefined {
+      return state.refining ? state.pending : undefined
+    },
     /** A session reads `cut`'s pages, or no longer does. */
     hold: (cut: Cut, held: boolean) => hold(state, cut, held),
     /** `cut` is let go once no mesh draws it and no session reads it. */
@@ -205,6 +211,8 @@ type CutsState = {
   refinedOf: WeakMap<Cut, Cut>
   /** The refinements, one after another (`refine`, `behind`). */
   pending: Promise<unknown>
+  /** The refinements asked whose turn is not over: waiting behind the others, or cutting. */
+  refining: number
   counts: { duplicates: number; cuts: number }
   dynamic: ReturnType<typeof createWorldDynamic>
   /** The world is gone (`dispose`): nothing is cut nor worn any more. */
@@ -262,43 +270,48 @@ const refinable = (drawn: DrawnTriangles, blended: boolean) =>
  * lights hear nothing, no triangle of it having changed —; the first is let go once its meshes left
  * it (`superseded`). One no mesh draws by its turn — a session holding it alone — waits, refined
  * once a mesh wears it again (`unrefined`); one of a single cluster, which builds no level, keeps the
- * first and takes its roots, what a run-time assembly climbs from (`assemblies/cells.ts`).
+ * first and takes its roots, what a run-time assembly climbs from (`assemblies/cells.ts`). Each is on
+ * its way from its ask till its turn is over (`refining`): a wait for the world's image waits for it.
  */
 function refine(state: CutsState, first: Cut, pending: Promise<Cut | null>) {
-  const current = () => state.byKey.get(first.key) === pending
-  const wait = () => void (current() && state.unrefined.add(first))
-  void behind(state, async () => {
-    if (!current()) return
-    if (!first.users.size) return wait()
-    // A refinement that fails keeps the first; the swap below hides no error.
-    const runtime = await cutRuntimePrimitive(
-      packDrawn(first.drawn, false, true),
-      first.drawn,
-    ).catch(() => null)
-    if (!runtime) return
-    const stale = !current() || !first.users.size
-    if (stale || !runtime.primitive.structure?.groups.length) {
-      served.release(runtime.urls)
-      if (stale) return wait()
-      if (!runtime.roots) return
-      first.runtime.roots = runtime.roots
-      for (const mesh of first.users) state.rooted(mesh)
-      return
-    }
-    const { rayTracing } = first.runtime.primitive
-    if (rayTracing) runtime.primitive.rayTracing = rayTracing
-    const refined = newResource(
-      { ...first, key: `${first.key}/levels`, content: first.key },
-      runtime,
-    )
-    state.superseded.add(first)
-    state.refinedOf.set(first, refined)
-    state.byKey.set(first.key, Promise.resolve(refined))
-    for (const mesh of first.users) state.reread(mesh)
-    // A swap that fails is said, the chain left settled for the next refinement.
-  }).catch(
+  // On its way from now until its turn is over: counted down before the chain settles, so a wait
+  // the chain ends reads none left (`refining`).
+  state.refining++
+  const turn = () => refinement(state, first, pending).finally(() => void state.refining--)
+  // A swap that fails is said, the chain left settled for the next refinement.
+  void behind(state, turn).catch(
     (error) => state.notices && noticeRefused(state.notices, 'the levels of a mesh', `${error}`),
   )
+}
+
+/** `first` cut again with its coarser levels at its turn (`refine`), `pending` the cut its key
+ *  named when it was asked: none where another resource took the key since. */
+async function refinement(state: CutsState, first: Cut, pending: Promise<Cut | null>) {
+  const current = () => state.byKey.get(first.key) === pending
+  const wait = () => void (current() && state.unrefined.add(first))
+  if (!current()) return
+  if (!first.users.size) return wait()
+  // A refinement that fails keeps the first; the swap below hides no error.
+  const runtime = await cutRuntimePrimitive(packDrawn(first.drawn, false, true), first.drawn).catch(
+    () => null,
+  )
+  if (!runtime) return
+  const stale = !current() || !first.users.size
+  if (stale || !runtime.primitive.structure?.groups.length) {
+    served.release(runtime.urls)
+    if (stale) return wait()
+    if (!runtime.roots) return
+    first.runtime.roots = runtime.roots
+    for (const mesh of first.users) state.rooted(mesh)
+    return
+  }
+  const { rayTracing } = first.runtime.primitive
+  if (rayTracing) runtime.primitive.rayTracing = rayTracing
+  const refined = newResource({ ...first, key: `${first.key}/levels`, content: first.key }, runtime)
+  state.superseded.add(first)
+  state.refinedOf.set(first, refined)
+  state.byKey.set(first.key, Promise.resolve(refined))
+  for (const mesh of first.users) state.reread(mesh)
 }
 
 /** The resource of a content, cut when the table holds none; a geometry object that is not
