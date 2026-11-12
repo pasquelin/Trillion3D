@@ -1,10 +1,9 @@
 /**
  * THE CATALOGUE OF A RAGDOLL'S BEHAVIOURS (`RAGDOLL_BEHAVIOURS`): one row for each thing a ragdoll
- * does — what it is, which of NaturalMotion's Euphoria messages it answers (`EUPHORIA_MESSAGES`),
- * how a page starts it (`trigger`, `params`), what fits it to a body (`tuning`, the groups of
- * `RAGDOLL_TUNING`), and how to show it: the state the body starts in (`from`), what the scene
- * holds (`needs`), what is done to the body (`stimulus`), what it then tells (`events`) and the
- * state it is in `within` seconds (`ends`).
+ * does — what it is, how a page starts it (`trigger`, `params`), what fits it to a body (`tuning`,
+ * the groups of `RAGDOLL_TUNING`), and how to show it: the state the body starts in (`from`), what
+ * the scene holds (`needs`), what is done to the body (`stimulus`), what it then tells (`events`)
+ * and the state it is in `within` seconds (`ends`).
  *
  * One table a page lists the behaviours from, an editor builds its panel from, and a test runs each
  * row from: `ragdoll.perform(id, params)` starts a row, `ragdoll.is(state)` reads where it ends.
@@ -31,97 +30,6 @@ import {
   type RagdollShotName,
 } from './ragdollSpec.ts'
 import type { RagdollTuningGroup } from './ragdollTuning.ts'
-
-/** NaturalMotion's Euphoria messages, in the order of its reference: what a character there is
- *  asked. A row names the ones it answers (`RagdollBehaviour.euphoria`). */
-export const EUPHORIA_MESSAGES = [
-  'activePose',
-  'animPose',
-  'incomingTransforms',
-  'bodyRelax',
-  'setStiffness',
-  'setMuscleStiffness',
-  'setCharacterStrength',
-  'setCharacterHealth',
-  'setCharacterDamping',
-  'configureLimits',
-  'configureSoftLimit',
-  'configureSelfAvoidance',
-  'setCharacterCollisions',
-  'setFrictionScale',
-  'custom',
-  'stopAllBehaviours',
-  'bodyBalance',
-  'configureBalance',
-  'configureBalanceReset',
-  'stayUpright',
-  'staggerFall',
-  'teeter',
-  'balancerCollisionsReaction',
-  'leanInDirection',
-  'leanRandom',
-  'leanToPosition',
-  'leanTowardsObject',
-  'hipsLeanInDirection',
-  'hipsLeanRandom',
-  'hipsLeanToPosition',
-  'hipsLeanTowardsObject',
-  'forceLeanInDirection',
-  'forceLeanRandom',
-  'forceLeanToPosition',
-  'forceLeanTowardsObject',
-  'catchFall',
-  'braceForImpact',
-  'highFall',
-  'smartFall',
-  'setFallingReaction',
-  'rollDownStairs',
-  'fallOverWall',
-  'armsWindmill',
-  'armsWindmillAdaptive',
-  'pedalLegs',
-  'bodyFoetal',
-  'bodyRollUp',
-  'bodyWrithe',
-  'injuredOnGround',
-  'upperBodyFlinch',
-  'applyImpulse',
-  'applyBulletImpulse',
-  'forceToBodyPart',
-  'configureBullets',
-  'configureBulletsExtra',
-  'shot',
-  'shotNewBullet',
-  'shotConfigureArms',
-  'shotFallToKnees',
-  'shotFromBehind',
-  'shotHeadLook',
-  'shotInGuts',
-  'shotRelax',
-  'shotShockSpin',
-  'shotSnap',
-  'configureShotInjuredArm',
-  'configureShotInjuredLeg',
-  'headLook',
-  'pointArm',
-  'pointGun',
-  'pointGunExtra',
-  'registerWeapon',
-  'setWeaponMode',
-  'fireWeapon',
-  'grab',
-  'defineAttachedObject',
-  'configureConstraints',
-  'dangle',
-  'carried',
-  'yanked',
-  'buoyancy',
-  'setCharacterUnderwater',
-  'electrocute',
-  'onFire',
-] as const
-/** One of Euphoria's messages. */
-export type EuphoriaMessage = (typeof EUPHORIA_MESSAGES)[number]
 
 /** What a behaviour is about: how the body is posed and driven, its balance on its feet, its
  *  fall, a hit and what it answers, a bullet's reactions, its head and arms, what is held to it,
@@ -283,8 +191,6 @@ export interface RagdollBehaviour {
   readonly family: RagdollFamily
   /** What it does, one sentence. */
   readonly summary: string
-  /** The Euphoria messages it answers; none, a behaviour Euphoria has not. */
-  readonly euphoria: readonly EuphoriaMessage[]
   readonly trigger: RagdollTrigger
   /** What `Ragdoll.perform` takes for it, by name, each with its default. */
   readonly params: Readonly<Record<string, RagdollParam>>
@@ -351,7 +257,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'pose',
     summary:
       'Drives every part toward the animation by its muscles: it looks animated, gives under what strikes it and comes back.',
-    euphoria: ['activePose', 'incomingTransforms'],
     trigger: { kind: 'setting', path: 'mode' },
     params: { mode: option('active', RAGDOLL_MODES) },
     tuning: [],
@@ -368,7 +273,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'pose',
     summary:
       'Puts the parts of a role, and those hanging from them, exactly on the animation while the rest is simulated: animated legs under a body that flinches.',
-    euphoria: ['animPose'],
     trigger: { kind: 'setting', path: 'blend' },
     params: {
       role: option('thigh', RAGDOLL_ROLES),
@@ -388,7 +292,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'pose',
     summary:
       'Lets go of every muscle: it drops as a plain ragdoll, its fall’s reflexes still its own.',
-    euphoria: ['bodyRelax'],
     trigger: { kind: 'call', method: 'fall' },
     params: {},
     tuning: [],
@@ -405,7 +308,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'pose',
     summary:
       'Blends the pose it lies in back into the animation over a time, where its model stands.',
-    euphoria: [],
     trigger: { kind: 'call', method: 'recover' },
     params: { seconds: number(RAGDOLL_CONTROLS.recover, 'seconds') },
     tuning: [],
@@ -422,7 +324,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'pose',
     summary:
       'Gives the body back to the animation at once: every part on its pose, still, nothing simulated.',
-    euphoria: ['stopAllBehaviours'],
     trigger: { kind: 'setting', path: 'mode' },
     params: { mode: option('animated', RAGDOLL_MODES) },
     tuning: [],
@@ -439,7 +340,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'config',
     summary:
       'Scales every muscle at once: weak, it sags and sways under a hit; strong, it barely gives.',
-    euphoria: ['setCharacterStrength'],
     trigger: { kind: 'setting', path: 'strength' },
     params: { strength: number(RAGDOLL_CONTROLS.strength) },
     tuning: [],
@@ -456,7 +356,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'balance',
     summary:
       'Holds every part at the animation’s place in the world: pushed, it is drawn back to where it stood.',
-    euphoria: ['stayUpright'],
     trigger: { kind: 'setting', path: 'hold' },
     params: { hold: number(RAGDOLL_CONTROLS.hold) },
     tuning: [],
@@ -473,7 +372,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'config',
     summary:
       'Slows each part’s speed and spin, and the whole body’s tumbling past a rate: a fall that neither whips nor cartwheels on.',
-    euphoria: ['setCharacterDamping'],
     trigger: { kind: 'setting', path: 'damping' },
     params: {
       linear: number(RAGDOLL_DAMPING.linear),
@@ -495,7 +393,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'config',
     summary:
       'How far each joint swings and twists is its asset’s — its cones, their middles, its twist range —; scaled for a role, its joints are tighter or looser.',
-    euphoria: ['configureLimits'],
     trigger: { kind: 'setting', path: 'limits' },
     params: {
       role: option('calf', RAGDOLL_ROLES),
@@ -515,7 +412,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'config',
     summary:
       'Springs every joint back before its limit: a limb slows into the end of its range where it struck it.',
-    euphoria: ['configureSoftLimit'],
     trigger: { kind: 'setting', path: 'softLimits' },
     params: {
       margin: number({ default: 0.3, minimum: 0.01, maximum: Math.PI }, 'radians'),
@@ -536,7 +432,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'balance',
     summary:
       'Keeps its weight over its feet — ankles, hips, then a step to where the push carries it — and stands again.',
-    euphoria: ['bodyBalance'],
     trigger: { kind: 'reflex', key: 'balance' },
     params: weight('balance'),
     tuning: ['balance', 'body'],
@@ -553,7 +448,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'balance',
     summary:
       'Gives where it is struck — the part and what hangs from it —, steps to catch the blow and gathers itself.',
-    euphoria: ['staggerFall'],
     trigger: { kind: 'reflex', key: 'stagger' },
     params: weight('stagger'),
     tuning: ['body', 'stagger'],
@@ -570,7 +464,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'balance',
     summary:
       'Pushed toward a drop at its toes, steps no foot past the edge: held back there, leaning away, arms circling, until it steadies.',
-    euphoria: ['teeter'],
     trigger: { kind: 'reflex', key: 'teeter' },
     params: weight('teeter'),
     tuning: ['teeter', 'balance', 'body', 'windmill'],
@@ -587,7 +480,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'fall',
     summary:
       'At rest after a fall of its own, gets up by the clip of the side it lies on and stands, active again.',
-    euphoria: [],
     trigger: { kind: 'reflex', key: 'getUp' },
     params: weight('getUp'),
     tuning: ['getUp'],
@@ -603,7 +495,6 @@ export const RAGDOLL_BEHAVIOURS = [
     id: 'brace',
     family: 'fall',
     summary: 'Falling, reaches its hands for where it will strike, elbows giving as they land.',
-    euphoria: ['catchFall'],
     trigger: { kind: 'reflex', key: 'brace' },
     params: weight('brace'),
     tuning: ['body', 'fall'],
@@ -620,7 +511,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'reaction',
     summary:
       'Struck on the head, or falling head first, brings its arms up beside it and drops its chin.',
-    euphoria: [],
     trigger: { kind: 'reflex', key: 'protectHead' },
     params: weight('protectHead'),
     tuning: ['body'],
@@ -637,7 +527,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'fall',
     summary:
       'Its balance lost against a rail or a low wall, folds over the top and is carried across, legs after.',
-    euphoria: ['fallOverWall'],
     trigger: { kind: 'reflex', key: 'overWall' },
     params: weight('overWall'),
     tuning: ['overWall', 'fall'],
@@ -654,7 +543,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'fall',
     summary:
       'In a long fall, or held back at an edge, its arms circle the way its body turns — at an edge, the way it would tip over it —, taking its spin, until they reach for the ground.',
-    euphoria: ['armsWindmillAdaptive'],
     trigger: { kind: 'reflex', key: 'windmill' },
     params: weight('windmill'),
     tuning: ['windmill'],
@@ -671,7 +559,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'fall',
     summary:
       'Lying after its fall, moves weakly about where it fell for a few seconds, then lets go.',
-    euphoria: ['bodyWrithe'],
     trigger: { kind: 'reflex', key: 'writhe' },
     params: weight('writhe'),
     tuning: ['writhe', 'fall'],
@@ -687,7 +574,6 @@ export const RAGDOLL_BEHAVIOURS = [
     id: 'hit',
     family: 'reaction',
     summary: 'Pushes the part struck at a point: a punch, a thrown object, a bullet’s plain push.',
-    euphoria: ['applyImpulse', 'applyBulletImpulse'],
     trigger: { kind: 'call', method: 'hit' },
     params: {
       role: option('chest', RAGDOLL_ROLES),
@@ -709,7 +595,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'shot',
     summary:
       'A bullet: its push, and the body answers as a shot one — flinch, turn, a hand to the wound, its head to it.',
-    euphoria: ['shot', 'shotNewBullet'],
     trigger: { kind: 'call', method: 'shot' },
     params: bullet('chest'),
     tuning: ['shot', 'body'],
@@ -726,7 +611,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'shot',
     summary:
       'The flinch as the bullet lands: the struck joint twitches away some ten degrees and back, each joint up to the pelvis less.',
-    euphoria: ['shotSnap'],
     trigger: { kind: 'shot', key: 'snap' },
     params: reaction('snap', 'upperArm'),
     tuning: ['shot'],
@@ -743,7 +627,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'shot',
     summary:
       'A bullet off the body’s axis turns it about its height, more the farther off, less with both feet down.',
-    euphoria: ['shotShockSpin'],
     trigger: { kind: 'shot', key: 'spin' },
     params: reaction('spin', 'upperArm'),
     tuning: ['shot'],
@@ -760,7 +643,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'shot',
     summary:
       'Struck in the belly from the front, doubles over: spine and neck bent forward, knees giving.',
-    euphoria: ['shotInGuts'],
     trigger: { kind: 'shot', key: 'guts' },
     params: reaction('guts', 'spine'),
     tuning: ['shot'],
@@ -777,7 +659,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'shot',
     summary:
       'Shot, drops to its knees — shins folded under it, hips over its knees, trunk sagging — and stays a moment before it falls on.',
-    euphoria: ['shotFallToKnees'],
     trigger: { kind: 'shot', key: 'knees' },
     params: reaction('knees', 'chest'),
     tuning: ['shot'],
@@ -793,7 +674,6 @@ export const RAGDOLL_BEHAVIOURS = [
     id: 'shotLook',
     family: 'shot',
     summary: 'Its head turns to the wound, then to where the shot came from.',
-    euphoria: ['shotHeadLook'],
     trigger: { kind: 'shot', key: 'look' },
     params: reaction('look', 'upperArm'),
     tuning: ['shot', 'look', 'body'],
@@ -810,7 +690,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'shot',
     summary:
       'What a shot body’s arms do: a hand pressed on the wound, both out as for a fall, circling, or kept on their aim.',
-    euphoria: ['shotConfigureArms'],
     trigger: { kind: 'shot', key: 'arms' },
     params: { arms: option(RAGDOLL_SHOT_ARMS_DEFAULT, RAGDOLL_SHOT_ARM_MODES), ...bullet('spine') },
     tuning: ['shot', 'body'],
@@ -826,7 +705,6 @@ export const RAGDOLL_BEHAVIOURS = [
     id: 'lookAt',
     family: 'arms',
     summary: 'Turns its head toward a point, as far and as fast as a neck does, and follows it.',
-    euphoria: ['headLook'],
     trigger: { kind: 'call', method: 'lookAt' },
     params: { at: point(1, 0.9, 1) },
     tuning: ['look'],
@@ -843,7 +721,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'arms',
     summary:
       'Points an arm at a point — its hand, or the line of fire of what it holds, the other hand on its support.',
-    euphoria: ['pointArm', 'pointGun'],
     trigger: { kind: 'call', method: 'aim' },
     params: { at: point(0.4, 0.8, 2), side: option(1, [-1, 0, 1]) },
     tuning: ['aim'],
@@ -860,7 +737,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'arms',
     summary:
       'Names what a hand holds and its line of fire — one hand, both hands on one, one in each —, which its aim then points.',
-    euphoria: ['registerWeapon', 'setWeaponMode'],
     trigger: { kind: 'call', method: 'weapon' },
     params: { at: point(0.2, 0.8, 2), side: option(1, [-1, 1]) },
     tuning: ['aim'],
@@ -877,7 +753,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'arms',
     summary:
       'Reaches for a point with its hands and grips it once one touches: held there until released or pulled past its grip.',
-    euphoria: ['grab'],
     trigger: { kind: 'call', method: 'grab' },
     params: {
       at: point(0, 0.75, 0.22),
@@ -898,7 +773,6 @@ export const RAGDOLL_BEHAVIOURS = [
     id: 'release',
     family: 'arms',
     summary: 'Lets go of what a hand grips or reaches for.',
-    euphoria: [],
     trigger: { kind: 'call', method: 'release' },
     params: { side: option(0, [-1, 0, 1]) },
     tuning: [],
@@ -915,7 +789,6 @@ export const RAGDOLL_BEHAVIOURS = [
     family: 'attach',
     summary:
       'Holds an object to a part by a joint of the world: a prop in a hand, a hat on a head, cuffs between two wrists, a body hung from a hook.',
-    euphoria: ['defineAttachedObject', 'configureConstraints'],
     trigger: { kind: 'joint' },
     params: {},
     tuning: [],

@@ -320,7 +320,7 @@ export const RAGDOLL_SCHEMA = {
     ),
     tumble: number(
       RAGDOLL_DAMPING.tumble,
-      "The share a second the whole body loses of its spin about its centre of mass past tumbleAbove — a somersault, a cartwheel —, Euphoria's character damping; 0 tumbles freely.",
+      'The share a second the whole body loses of its spin about its centre of mass past tumbleAbove — a somersault, a cartwheel —; 0 tumbles freely.',
     ),
     tumbleAbove: number(RAGDOLL_DAMPING.tumbleAbove, 'The spin, rad/s, a tumble is damped above.'),
   },
