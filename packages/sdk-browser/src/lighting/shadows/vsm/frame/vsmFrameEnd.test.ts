@@ -10,7 +10,7 @@ import { commitSubmitted, dropSubmitted } from '../../../../gpu/core/frameRetire
 import { abandonFrameEncoder, openFrameEncoder } from '../../../../frame/render/encoder.ts'
 import { makerDevice, submitting } from '../../../../frame/render/encoder.fixture.ts'
 import { VsmCacheManager } from '../cacheManager.ts'
-import { createVsmSettle } from '../../../../frame/backend/state/vsmSettle.ts'
+import { createVsmViewSettles } from '../../../../frame/backend/state/vsmSettle.ts'
 import { createVsmProjectionHold } from './vsmProjectionHold.ts'
 import { createVsmEngineStats } from './vsmStats.ts'
 import type { EngineVsm } from './engineVsm.ts'
@@ -29,6 +29,7 @@ function endedFrame(encoder: GPUCommandEncoder, throws = false) {
   hold.held(mask)
   hold.keep()
   let swaps = 0
+  const settles = createVsmViewSettles(() => '')
   const plan = { projectionCount: 4, sunBase: 0, overflow: false, lights: [], uncachedDrawn: false }
   const shadows = { shadowAccumulateStats: 0, shadowPrefilteredDistantHistoryBlendFactor: 0 }
   const vsm = {
@@ -43,12 +44,13 @@ function endedFrame(encoder: GPUCommandEncoder, throws = false) {
       },
     },
     countersOn: false,
-    settle: createVsmSettle(),
+    ...{ settles, settle: settles.current },
     stats: createVsmEngineStats(),
     overflow: { drain() {} },
     projectionHold: hold,
   } as unknown as EngineVsm
-  const rt = { lights: { vsm }, run: { frame: 2 }, diag: { engineDiagnostic() {} } }
+  const views = { main: { id: '' }, active: { id: '' }, persistent: [] }
+  const rt = { lights: { vsm }, run: { frame: 2 }, views, diag: { engineDiagnostic() {} } }
   const end = () => finishVsmFrame(rt as never, encoder)
   if (throws) assert.throws(end, /ACCUMULATE_ENCODE/)
   else end()

@@ -1,4 +1,5 @@
 import type { VsmFramePlan } from '../../../lighting/shadows/vsm/frameSetup.ts'
+import { VIEW_ROLE } from '../../../diagnostic/why/names.ts'
 
 /**
  * WHETHER THE VIRTUAL SHADOW MAPS HAVE SETTLED, and their contents' version, from their own state:
@@ -141,3 +142,50 @@ export function vsmArrived(settle: VsmSettle, countersOn: boolean) {
   if (!countersOn) return settle.frame - settle.arrivalFrame >= BLIND_FRAMES
   return settle.landedFrame >= settle.arrivalFrame
 }
+
+/**
+ * THE SETTLE OF EACH VIEW, by its identity (`WebgpuView.id`): the images of a view read the settle
+ * its own plans noted (`current`, of the view `viewOf` names, the one drawn now), never another's. A
+ * view that moves, or a capture drawn aside, draws pages for its own image and keeps its own settle
+ * unsettled; a view held at rest keeps its own settled — its image is held whole and reads no page
+ * until it is drawn again, which asks again what it lacks. What every view's pages follow reaches
+ * every settle: the resolution bias the pool's feedback moves (`noteBias`), a frame with no map
+ * (`idle`). A count copy lands in the settle of the view whose frame stamped it, and the pages it
+ * drew move every settle's version (`renderedTotal`): the maps are one. A view no longer drawn
+ * leaves its settle (`keepOnly`).
+ */
+export function createVsmViewSettles(viewOf: () => string) {
+  const byView = new Map<string, VsmSettle>()
+  return {
+    get current() {
+      const view = viewOf()
+      let settle = byView.get(view)
+      if (!settle) byView.set(view, (settle = createVsmSettle()))
+      return settle
+    },
+    land(staging: GPUBuffer, rendered: number, uncached = 0) {
+      for (const settle of byView.values())
+        if (settle.stamps.has(staging)) landVsmStats(settle, staging, rendered, uncached)
+        else settle.renderedTotal += rendered + uncached
+    },
+    noteBias(lodBias: number) {
+      for (const settle of byView.values()) noteVsmBias(settle, lodBias)
+    },
+    idle(frame: number) {
+      for (const settle of byView.values()) noteVsmIdleFrame(settle, frame)
+    },
+    keepOnly(drawn: (view: string) => boolean) {
+      for (const view of byView.keys()) if (!drawn(view)) byView.delete(view)
+    },
+  }
+}
+
+/** The settles of the views (`createVsmViewSettles`). */
+export type VsmViewSettles = ReturnType<typeof createVsmViewSettles>
+
+/** The settle a view's plans note and its images read (`VsmViewSettles`): its own for a view the
+ *  page added or a capture drawn aside, whose images no other view reads; the main view's for the
+ *  main view and the engine's views drawn for its image — a planar reflection, the custom depth, a
+ *  face of the sky meshes' cube —, whose shadows reach the image it shows. */
+export const settleKeyOf = ({ role, id }: { readonly role: number; readonly id: string }) =>
+  role === VIEW_ROLE.pageView || role === VIEW_ROLE.aside ? id : ''

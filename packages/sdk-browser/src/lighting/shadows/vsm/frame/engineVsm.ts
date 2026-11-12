@@ -38,10 +38,9 @@ import { releaseVsmHairProjection } from '../projection/hairProjectionPass.ts'
 import { releaseVsmProjection } from '../projection/projectionStore.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../../gpu/core/readbackRing.ts'
 import {
-  createVsmSettle,
-  landVsmStats,
-  noteVsmIdleFrame,
+  createVsmViewSettles,
   type VsmSettle,
+  type VsmViewSettles,
 } from '../../../../frame/backend/state/vsmSettle.ts'
 import {
   VSM_COUNT_CLEARED,
@@ -106,8 +105,11 @@ export interface EngineVsm {
   accumulate: VsmStatsAccumulator
   /** Whether the page management compiles the counters (needs 9 storage buffers a stage). */
   countersOn: boolean
-  /** Whether the maps have settled, and their contents' version (`../../../../frame/backend/state/vsmSettle.ts`). */
-  settle: VsmSettle
+  /** Whether the maps have settled for the view drawn now, and their contents' version: its own
+   *  settle (`settles.current`, `../../../../frame/backend/state/vsmSettle.ts`). */
+  readonly settle: VsmSettle
+  /** The settle of each view: what its plans noted, and what reaches every view. */
+  settles: VsmViewSettles
   /** What its frames rebuild in place (`./vsmEncode.ts`), made at its first frame. */
   frameScratch?: VsmFrameScratch
   /** Whether the queue took the part of the image that carries its last frame end, and the hooks
@@ -132,9 +134,10 @@ export const engineVsmSideBytes = (limits: GPUSupportedLimits) =>
   STATS_READBACKS * VSM_COUNTERS * 4
 
 /** Lands the page counters `mapped` of the copy `staging` in `stats` (`vsmSubmitted`) and in the
- *  maps' `settle`: the pages drawn, those of the maps drawn uncached apart (`landVsmStats`). */
+ *  views' `settles`: the pages drawn, those of the maps drawn uncached apart, in the settle of the
+ *  view that stamped the copy (`VsmViewSettles.land`). */
 function readVsmStats(
-  settle: VsmSettle,
+  settles: VsmViewSettles,
   stats: EngineVsm['stats'],
   mapped: ArrayBuffer,
   staging: GPUBuffer,
@@ -148,7 +151,7 @@ function readVsmStats(
   const kept = words[VSM_COUNT_CLEARED],
     uncached = words[VSM_COUNT_CLEARED_UNCACHED]
   stats.renderedPages = kept + uncached
-  landVsmStats(settle, staging, kept, uncached)
+  settles.land(staging, kept, uncached)
 }
 
 /** The marking's light ids (`EngineVsm.lightIds`): one i32 per light slot. */
@@ -162,9 +165,14 @@ export const lightIdsBuffer = (device: GPUDevice, size: number) =>
 /** Whether `device` takes the page management's counters, a ninth storage buffer a stage. */
 export const vsmCountersOn = vsmNinthStorage
 
-/** The engine's maps of `options` (`engineVsmOptions`, at the pages `vsmPoolWithin` drew): made
- *  whole, or nothing left made (`constructGpuResources`). */
-export function createEngineVsm(device: GPUDevice, options: VsmResourceOptions): EngineVsm {
+/** The engine's maps of `options` (`engineVsmOptions`, at the pages `vsmPoolWithin` drew), their
+ *  settle kept for each view, the one drawn now named by `viewOf`: made whole, or nothing left made
+ *  (`constructGpuResources`). */
+export function createEngineVsm(
+  device: GPUDevice,
+  options: VsmResourceOptions,
+  viewOf: () => string,
+): EngineVsm {
   return constructGpuResources(device, () => {
     const res = createVsmResources(device, options)
     const state = createVsmFrameState(device, res)
@@ -176,13 +184,13 @@ export function createEngineVsm(device: GPUDevice, options: VsmResourceOptions):
     })
     const stats = createVsmEngineStats()
     const overflow = new VsmOverflowLog()
-    const settle = createVsmSettle()
+    const settles = createVsmViewSettles(viewOf)
     return {
       res,
       sunMaps: sunMapsOf(options),
       state,
       marking: createVsmMarking(device, res),
-      feedback: new VsmFeedbackReadback(device, state.cache, overflow, settle),
+      feedback: new VsmFeedbackReadback(device, state.cache, overflow, settles),
       overflow,
       lightIds,
       lightIdsData: new Uint32Array(LIGHT_SLOTS),
@@ -201,11 +209,14 @@ export function createEngineVsm(device: GPUDevice, options: VsmResourceOptions):
       statsReadback: createReadbackRing(
         device,
         { label: 'vsm.engine.statsReadback', bytes: VSM_COUNTERS * 4, count: STATS_READBACKS },
-        (mapped, staging) => readVsmStats(settle, stats, mapped, staging),
+        (mapped, staging) => readVsmStats(settles, stats, mapped, staging),
       ),
       accumulate: createStatsAccumulator(device),
       countersOn: vsmCountersOn(device),
-      settle,
+      get settle() {
+        return settles.current
+      },
+      settles,
       stats,
     }
   })
@@ -239,8 +250,8 @@ export function releaseEngineVsm(lights: WebgpuPagesRuntime['lights']) {
 /** The maps `vsm` holds are kept while no light reads a shadow, their cache dropped: the pages in
  *  the pool are no longer known to match the casters (which change unseen), so they are forgotten
  *  (`forgetVsmPages`). The plan, what it left pending and the frame's counts are forgotten: the set
- *  counts no light and no map, as a frame of no map does, and the frame `frame` settles at once
- *  (`noteVsmIdleFrame`). Every idle frame does it, and a repeat leaves the same state. */
+ *  counts no light and no map, as a frame of no map does, and the frame `frame` settles every view's
+ *  at once (`VsmViewSettles.idle`). Every idle frame does it, and a repeat leaves the same state. */
 export function dropEngineVsmCache(vsm: EngineVsm, frame: number) {
   forgetVsmPages(vsm)
   vsm.plan = undefined
@@ -249,7 +260,7 @@ export function dropEngineVsmCache(vsm: EngineVsm, frame: number) {
   vsm.pendingDiff = null
   vsm.pendingCastMaps = null
   resetVsmEngineStats(vsm.stats)
-  noteVsmIdleFrame(vsm.settle, frame)
+  vsm.settles.idle(frame)
 }
 
 /** No light reads a shadow this frame. */

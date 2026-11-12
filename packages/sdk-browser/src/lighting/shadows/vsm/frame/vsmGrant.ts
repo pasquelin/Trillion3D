@@ -28,6 +28,7 @@ import { vsmResourceBytes } from '../layoutBytes.ts'
 import { vsmPoolDraw, vsmPoolFloor, vsmPoolWithin } from '../poolDraw.ts'
 import { bytesBeside, heldListBytes } from './vsmBeside.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
+import { settleKeyOf } from '../../../../frame/backend/state/vsmSettle.ts'
 
 /** What every reason this module gives the lights for reading no shadow starts with. */
 const UNAVAILABLE = 'virtual shadow maps'
@@ -222,7 +223,7 @@ export function madeSet(
   const pages = options.poolPages ?? asked
   const made = deviceMadeNow(
     device,
-    () => createEngineVsm(device, options),
+    () => createEngineVsm(device, options, () => settleKeyOf(rt.views.active)),
     (vsm) => {
       const { lights } = rt
       if (lights.vsm !== vsm) return
