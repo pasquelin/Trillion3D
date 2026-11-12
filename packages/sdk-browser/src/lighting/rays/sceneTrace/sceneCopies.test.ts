@@ -200,6 +200,7 @@ test('a placement’s copy words are its row’s random number, its group’s wo
   noteCopyMoved(copyMoves, 2)
   assert.deepEqual(read.moved(0), { ranks: [2], mark: 1 })
   assert.deepEqual(read.moved(1), { ranks: [], mark: 1 })
+  assert.equal(read.moved(1), read.moved(Infinity), 'nothing moved since: one answer, none made')
   ;(rt.context as { cutViewDistanceScale: number }).cutViewDistanceScale = 2
   assert.notEqual(read.stamp[0], stamp[0], 'another table at another scale')
   // Past the bound the notes are let go: a mark they held reads none, the table written whole.
