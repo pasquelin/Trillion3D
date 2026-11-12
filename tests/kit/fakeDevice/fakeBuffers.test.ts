@@ -1,9 +1,11 @@
 // The kit's buffers map as a device maps them: a range asked of a mapping is those bytes alone, a
 // write mapping's and a creation's reach the buffer at `unmap`, a read mapping's never, every range
 // handed is detached at `unmap`, and what a device refuses — a range of a buffer not mapped, an
-// offset no multiple of 8, a size no multiple of 4, a range over one handed — is refused.
+// offset no multiple of 8, a size no multiple of 4, a range over one handed — is refused. What a
+// test plants before a mapping lands (`plant`) is what the mapping reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { plant } from './fakeBuffers.ts'
 import { fakeDevice } from './fakeDevice.ts'
 import type { FakeBuffer } from './fakeRecords.ts'
 
@@ -77,4 +79,17 @@ test('a mapping or a range a device refuses is refused: no multiple of 8 nor of 
   buffer.getMappedRange(8, 8)
   assert.throws(() => buffer.getMappedRange(0, 16), REFUSED, 'over a range handed')
   assert.equal(buffer.getMappedRange(16, 16).byteLength, 16, 'beside it, taken')
+})
+
+test('a readback planted before its mapping lands is what the mapping reads, where it was laid', async () => {
+  const { device } = fakeDevice()
+  const buffer = device.createBuffer({ size: 32, usage: GPUBufferUsage.MAP_READ })
+  const mapped = buffer.mapAsync(GPUMapMode.READ)
+  plant(buffer, 8, [5n, 7n])
+  plant(buffer, 24, Uint32Array.of(9))
+  await mapped
+  const read = buffer.getMappedRange()
+  assert.deepEqual([...new BigUint64Array(read, 8, 2)], [5n, 7n], 'bigints as 64-bit words')
+  assert.deepEqual([...new Uint32Array(read, 24, 2)], [9, 0], 'a typed array as its own bytes')
+  assert.deepEqual(bytes(buffer).slice(0, 8), new Array(8).fill(0), 'nothing before its offset')
 })

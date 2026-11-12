@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGpuTiming } from './timing.ts'
 import { READBACKS } from './encoder.ts'
+import { plant } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 
 /** A timed device with a timing over it, the samples it reports gathered. */
 function timingOf(supported = true) {
@@ -37,10 +38,10 @@ test('an image spanning two encoders yields one sample whose passes carry their 
     [part(0), part(PART_ALIGN)],
   )
   assert.equal(timer.isSampled(selection), true)
-  // What the device measured: 1 → 3 ms, then 4 → 7 ms.
-  const values = new BigUint64Array(f.buffers[1].getMappedRange())
-  values.set([1000000n, 3000000n], 0)
-  values.set([4000000n, 7000000n], PART_ALIGN)
+  // What the device measured, where each part's copy landed: 1 → 3 ms, then 4 → 7 ms.
+  const [selected, rendered] = f.copies
+  plant(selected.to, selected.toOffset, [1000000n, 3000000n])
+  plant(rendered.to, rendered.toOffset, [4000000n, 7000000n])
   timer.submitted(render, { submission: 7 })
   await timer.flush()
   assert.equal(samples.length, 1)
@@ -87,11 +88,7 @@ test('missing or reversed timestamps invalidate only that pass and the next imag
   encoder.beginComputePass({ label: 'empty' }).end()
   encoder.beginComputePass({ label: 'lighting' }).end()
   encoder.finish()
-  const values = new BigUint64Array(f.buffers[1].getMappedRange())
-  values[0] = 1000000n
-  values[1] = 0n
-  values[2] = 4000000n
-  values[3] = 7000000n
+  plant(f.buffers[1], 0, [1000000n, 0n, 4000000n, 7000000n])
   timer.submitted(encoder, { frame: 1 })
   await timer.flush()
   assert.equal(samples[0].passes[0].gpuMs, null)
@@ -103,8 +100,7 @@ test('missing or reversed timestamps invalidate only that pass and the next imag
   next.beginComputePass({ label: 'next' }).end()
   next.finish()
   // The device runs the next image after the last, so its timestamps follow it.
-  values[0] = 8000000n
-  values[1] = 10000000n
+  plant(f.buffers[1], 0, [8000000n, 10000000n])
   timer.submitted(next, { frame: 61 })
   await timer.flush()
   assert.equal(samples[1].totalMs, 2)

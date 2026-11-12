@@ -4,6 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MS, PART_ALIGN, timer } from './imageTimer.fixture.ts'
+import { plant } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 
 test('a part encoded and submitted while another is open is timed beside it, in submission order', async () => {
   const { f, timing, samples } = timer()
@@ -23,10 +24,9 @@ test('a part encoded and submitted while another is open is timed beside it, in 
     [`${PART_ALIGN}+2`, '0+2', `${2 * PART_ALIGN}+2`],
     'each run resolves at its own aligned offset',
   )
-  const values = new BigUint64Array(f.buffers[1].getMappedRange())
-  values.set([4n * MS, 5n * MS], 0)
-  values.set([1n * MS, 3n * MS], PART_ALIGN)
-  values.set([6n * MS, 8n * MS], 2 * PART_ALIGN)
+  plant(f.buffers[1], 0, [4n * MS, 5n * MS])
+  plant(f.buffers[1], PART_ALIGN * 8, [1n * MS, 3n * MS])
+  plant(f.buffers[1], 2 * PART_ALIGN * 8, [6n * MS, 8n * MS])
   timing.submitted(image, {})
   await timing.flush()
   const [sample] = samples
@@ -54,8 +54,7 @@ test('a part finished but never taken by the queue times nothing: the image clos
   cut.finish()
   // The queue took nothing of the cut: its timestamps were never written.
   timing.unreachedPart(cut)
-  const values = new BigUint64Array(f.buffers[1].getMappedRange())
-  values.set([1n * MS, 3n * MS], 0)
+  plant(f.buffers[1], 0, [1n * MS, 3n * MS])
   timing.submitted(cut, {})
   await timing.flush()
   assert.deepEqual(
