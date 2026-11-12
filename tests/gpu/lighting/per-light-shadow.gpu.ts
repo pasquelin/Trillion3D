@@ -10,6 +10,7 @@
 // A share of 0 or 1 is held exactly by both (0 and 15/15; 0 and 255/255), and the light term after the
 // mask is the same function (`declaredLight`) added in the same order (one light), so the images are
 // one image: the bound is 0 levels, and one level is allowed for the order of the floating-point sums.
+// The worlds draw without the masks' denoise (`shadowDenoise`), which turns every edge into shares between 0 and 1.
 // A share strictly between 0 and 1 — a soft source, many rays — differs by at most 1/15 + 1/255 of the
 // light's term, which the display curve then scales; it is the one-pass mask's four bits that set the
 // bound, not the eight of the per-light mask.
@@ -41,7 +42,11 @@ test('a shadowed spot lit by its own draw is the image the one-pass projection d
     read.darkened.perLight > 200,
     `the per-light shadow darkens pixels: ${read.darkened.perLight}`,
   )
-  assert.equal(read.darkened.perLight, read.darkened.onePass)
+  assert.equal(
+    read.darkened.perLight,
+    read.darkened.onePass,
+    `pixels darkened by one path alone: ${JSON.stringify(read.darkenedApart)}`,
+  )
   assert.ok(
     read.against.maxChannelError <= BOUND_LEVELS,
     `images differ by ${read.against.maxChannelError}`,
