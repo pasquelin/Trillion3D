@@ -36,12 +36,12 @@ import {
   mostCellsPerSide,
 } from './layout.ts'
 import {
-  INJECT_CLOUD_SHADOW,
   createTranslucencyGroups,
   createTranslucencyResources,
   madeByBlur,
   type TranslucencyGroups,
 } from './resources.ts'
+import { INJECT_CLOUD_SHADOW } from './volumePrograms.ts'
 
 /** What an image gives the volume's passes: the camera, the settings, the lights and what a light's colour is read through. */
 export interface TranslucencyInputs {
@@ -186,7 +186,8 @@ function newVolumeState(device: GPUDevice, failed: (error: unknown) => void): Vo
  * placed round the camera (`placeCascade`), the lights each reaches listed (`cullLights`), the light injected into the cells
  * (`injectWgsl.ts`) and filtered — the blend with the image before, then the blur — into the volume the surfaces read
  * (`filterWgsl.ts`), in one compute pass.
- * Its pipelines compile off the frame (the frames wait for them); the textures follow the cells a side the settings ask, within what the
+ * Its pipelines are the device's (`volumePrograms.ts`), compiled off the frame — the frames wait for those still compiling, none where
+ * the blended layers lit from it compiled them before they joined (`prepareTranslucencyVolume`) —; the textures follow the cells a side the settings ask, within what the
  * device's 3D textures hold, and the device's budget may refuse them: the surfaces then read black. One per view: the history follows
  * the camera of the view that made it.
  */

@@ -60,7 +60,8 @@ test('a matcap that declares a map is refused at its creation, not at its first 
   const matcap = material.meshMatcap({ matcap: picture, color: 0x808080 })
   assert.equal(matcap.matcap, picture, 'its picture is its `matcap`')
   assert.equal(material.meshStandard({ map: picture, normalMap: picture }).map, picture)
-  assert.equal(material.meshMatcap({ map: null }).map, null, 'no map is no refusal')
+  // A map of none is no refusal, held as none: no field of null.
+  assert.equal(material.meshMatcap({ map: null }).map, undefined, 'no map is no refusal')
 })
 
 test('a map written later is refused too, and leaves the material as it was', () => {

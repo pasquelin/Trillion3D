@@ -13,10 +13,18 @@ const MAX_TIME_DILATION = 20
 
 /** What the world's clock's fields take: a pause, a dilation within Unreal's global bounds. */
 export const WORLD_CLOCK_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flagSetting('paused', false),
-    numberSetting('timeDilation', 1, [MIN_TIME_DILATION, MAX_TIME_DILATION]),
-  ]))()
+  rulesOf({
+    /** Whether the world's time stands still (Unreal's `SetGamePaused`): no material graph's
+     *  `time`, clip, sequence, particle, physics step, pawn's controller step or sound of the world
+     *  moves — a sound marked `ui` plays on —; the world is still drawn, its camera moved.
+     *  @defaultValue false */
+    paused: flagSetting('paused', false),
+    /** How fast the world's time runs against the real time, a factor of no unit, as Unreal's
+     *  (`AWorldSettings::TimeDilation`): 0.25 is a slow motion, every clocked part of the world
+     *  slowed with it — a sound's pitch too —, 2 twice as fast; a finite number from 0.0001 to 20,
+     *  Unreal's global bounds. Takes a number from 0.0001 to 20. @defaultValue 1 */
+    timeDilation: numberSetting('timeDilation', 1, [MIN_TIME_DILATION, MAX_TIME_DILATION]),
+  }))()
 
 /** `value` as the clock's `name`, refused by name where its rule (`WORLD_CLOCK_RULES`) does not take
  *  it (`memberSetting`). */

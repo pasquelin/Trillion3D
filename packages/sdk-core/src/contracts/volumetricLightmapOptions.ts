@@ -26,14 +26,35 @@ import {
  *  `volumetricLightmapVisualizeMinScreenFraction`, 0.001 — the least share of the screen a sphere takes,
  *  measured with the projection's horizontal scale (the width), so that a far one does not alias. */
 export const VOLUMETRIC_LIGHTMAP_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('volumetricLightmap', true),
-    number('volumetricLightmapLoadingRange', 64, [1, 100000]),
-    number('volumetricLightmapBrickMemory', 30, [1, 65536]),
-    flag('volumetricLightmapVisualize', false),
-    nonNegative('volumetricLightmapVisualizeRadiusScale', 0.01),
-    nonNegative('volumetricLightmapVisualizeMinScreenFraction', 0.001),
-  ] as const))()
+  rulesOf({
+    /** Whether the precomputed indirect light of the scene (its volumetric lightmap) is read, by
+     *  the fog's static term and by the lighting of movable objects; true by default. @defaultValue
+     *  true */
+    volumetricLightmap: flag('volumetricLightmap', true),
+    /** The distance, in metres, around the view within which the cells of the lightmap's finest
+     *  bricks are loaded and kept; the others are let go (64 by default). Takes a number from 1 to
+     *  100000. @defaultValue 64 */
+    volumetricLightmapLoadingRange: number('volumetricLightmapLoadingRange', 64, [1, 100000]),
+    /** The memory, in megabytes, the loaded finest bricks of the lightmap may take (30 by default);
+     *  the cells nearest the view win it, and a cell that does not fit is not loaded. Takes a
+     *  number from 1 to 65536. @defaultValue 30 */
+    volumetricLightmapBrickMemory: number('volumetricLightmapBrickMemory', 30, [1, 65536]),
+    /** Whether a sphere is drawn over the image at every sample of the scene's volumetric lightmap
+     *  (the samples of its finest bricks; a coarser brick's samples are as large as the brick), in
+     *  the light the sample's harmonics give a surface facing outward from it, on a grey of 0.18;
+     *  false by default. @defaultValue false */
+    volumetricLightmapVisualize: flag('volumetricLightmapVisualize', false),
+    /** From 0; 0.01 by default. Takes a finite number of at least 0. @defaultValue 0.01 */
+    volumetricLightmapVisualizeRadiusScale: nonNegative(
+      'volumetricLightmapVisualizeRadiusScale',
+      0.01,
+    ),
+    /** From 0; 0.001 by default. Takes a finite number of at least 0. @defaultValue 0.001 */
+    volumetricLightmapVisualizeMinScreenFraction: nonNegative(
+      'volumetricLightmapVisualizeMinScreenFraction',
+      0.001,
+    ),
+  }))()
 /** The field of the lightmap's setting. */
 export type VolumetricLightmapField = keyof typeof VOLUMETRIC_LIGHTMAP_RULES
 /** The lightmap's setting as a host writes it: its value, or nothing for its default. */

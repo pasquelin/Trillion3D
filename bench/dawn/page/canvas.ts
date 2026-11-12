@@ -1,6 +1,17 @@
 // The bench's canvas: the display's size, and a `webgpu` context whose current texture is one GPU
 // texture of that size — the engine draws into it as into a window's canvas, and nothing is shown.
+// One texture is kept across animation frames, unless the page asks it as a browser hands it
+// (`freshTextureEachFrame`).
 import { FakeElement } from './elements.ts'
+
+/** The animation frames the page's browser has begun (`animationFrameBegins`). */
+let animationFrames = 0
+
+/** An animation frame of the page begins: the browser's frame pump says it before it runs the
+ *  frame's callbacks (`dom.ts`), and every texture taken from then until the next is that frame's.
+ *  A canvas that hands a fresh texture each frame (`freshTextureEachFrame`) hands a new one at its
+ *  next take. */
+export const animationFrameBegins = () => void animationFrames++
 
 /** A 2D context that draws nothing: the kit's sparklines keep their own numbers. */
 const noDrawing = () =>
@@ -10,10 +21,13 @@ const noDrawing = () =>
     set: (held, key, value) => ((held[key] = value), true),
   })
 
-/** A `webgpu` canvas context whose current texture is one GPU texture of the canvas's size. */
+/** A `webgpu` canvas context whose current texture is one GPU texture of the canvas's size: kept
+ *  across animation frames, or one of each frame (`FakeCanvas.freshTextureEachFrame`). */
 class TextureContext {
   #config: GPUCanvasConfiguration | null = null
   #texture: GPUTexture | null = null
+  /** The animation frame the texture was last taken in. */
+  #takenIn = -1
   readonly canvas: FakeCanvas
   constructor(canvas: FakeCanvas) {
     this.canvas = canvas
@@ -35,14 +49,19 @@ class TextureContext {
   getConfiguration() {
     return this.#config
   }
-  /** The texture the last image went to, or `null` before one. */
+  /** The texture the last image went to — what the canvas shows until a texture is taken again —,
+   *  or `null` before one. */
   get current() {
     return this.#texture
   }
   getCurrentTexture() {
     const config = this.#config!,
       { width, height } = this.canvas
-    if (this.#texture?.width !== width || this.#texture.height !== height) {
+    // The first take of an animation frame on a canvas that behaves as a browser's: the texture of
+    // the frames before is given back, and a new one made — WebGPU makes it cleared.
+    const expired = this.canvas.freshTextureEachFrame && this.#takenIn !== animationFrames
+    this.#takenIn = animationFrames
+    if (expired || this.#texture?.width !== width || this.#texture.height !== height) {
       this.#drop()
       this.#texture = config.device.createTexture({
         label: 'bench canvas',
@@ -67,6 +86,11 @@ export class FakeCanvas extends FakeElement {
   #contexts = new Map<string, unknown>()
   /** Whether the bench reads the canvas's images back (`../capture/capture.ts`). */
   readable = false
+  /** Whether its `webgpu` context hands its texture as a browser does: a new one, cleared, at the
+   *  first take of each animation frame, the same one at the later takes of that frame — a frame
+   *  that took it and drew nothing into it shows transparent black, black on an opaque canvas.
+   *  Off, one texture is kept across frames, and still holds the image before. */
+  freshTextureEachFrame = false
   readonly css: { width: number; height: number }
   constructor(ownerDocument: unknown, css: { width: number; height: number }, ratio: number) {
     super('CANVAS', ownerDocument)

@@ -8,7 +8,6 @@ import {
 } from '../../../../sdk-core/src/contracts/rayTracedSkyLightOptions.ts'
 import {
   resolveSettingsStamped,
-  rulesOf,
   settingsRecord,
   type SettingValues,
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
@@ -20,12 +19,10 @@ import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import { SKY_TRACE_STORAGE_WITH_HAIR } from './skyLightTracedWgsl.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 
-const FIELD_RULES = /* @__PURE__ */ rulesOf(RAY_TRACED_SKY_LIGHT_RULES)
-
 /** A view's settings as the last image resolved them, with the image they were resolved for. */
 interface ResolvedSettings {
   frame: number
-  values: SettingValues<typeof FIELD_RULES>
+  values: SettingValues<typeof RAY_TRACED_SKY_LIGHT_RULES>
 }
 const resolved = new WeakMap<object, ResolvedSettings>()
 
@@ -34,12 +31,12 @@ export function skyLightTracedSettings(rt: Pick<WebgpuPagesRuntime, 'context' | 
   const key = viewKey(rt.gpu)
   let held = resolved.get(key)
   if (!held) {
-    held = { frame: NaN, values: settingsRecord(FIELD_RULES) }
+    held = { frame: NaN, values: settingsRecord(RAY_TRACED_SKY_LIGHT_RULES) }
     resolved.set(key, held)
   }
   if (held.frame !== rt.run.frame) {
     // Read again only after a write (`resolveSettingsStamped`).
-    resolveSettingsStamped(FIELD_RULES, rt.context, held.values)
+    resolveSettingsStamped(RAY_TRACED_SKY_LIGHT_RULES, rt.context, held.values)
     held.frame = rt.run.frame
   }
   return held.values as RayTracedSkyLightSettings

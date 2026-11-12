@@ -25,28 +25,53 @@ import type { Object3D } from '../world/object/object3d.ts'
 export type StreamingSourceTarget = 'activated' | 'loaded'
 
 /** A source's own settings, the reference's defaults: streaming, a normal priority (0 the
- *  highest, 255 the lowest), the cells activated, every grid targeted (`include` of none). */
+ *  highest, 255 the lowest), the cells activated, every grid targeted (`include` of none).
+ *  @unpublished name: a page's label for the source, its node's name unless one is given, a member
+ *  of its own and no setting a form edits (`PartitionSourceFields`,
+ *  `packages/sdk-browser/src/api/sourceByName.ts`). */
 export const STREAMING_SOURCE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    text('name', ''),
-    flag('enabled', true),
-    integer('priority', 128, [0, 255]),
-    choice('targetState', 'activated', ['activated', 'loaded']),
-    choice('targetBehavior', 'include', ['include', 'exclude']),
-  ] as const))()
+  rulesOf({
+    /** Its name, for a page's own lists: the node's name unless one is given. @defaultValue "" */
+    name: text('name', ''),
+    /** Whether it streams. @defaultValue true */
+    enabled: flag('enabled', true),
+    /** Its priority, 0 (the highest) to 255 (the lowest): a cell several sources wish ranks by the
+     *  highest of theirs, before its level and its distance. Takes a whole number from 0 to 255.
+     *  @defaultValue 128 */
+    priority: integer('priority', 128, [0, 255]),
+    /** What it asks of the cells it reaches. Takes one of 'activated', 'loaded'. @defaultValue
+     *  "activated" */
+    targetState: choice('targetState', 'activated', ['activated', 'loaded']),
+    /** How `targetGrids` reads: `include` streams the grids it names, every grid where it names
+     *  none; `exclude`, every grid but those. Takes one of 'include', 'exclude'. @defaultValue
+     *  "include" */
+    targetBehavior: choice('targetBehavior', 'include', ['include', 'exclude']),
+  }))()
 
 /** A shape's settings, the reference's defaults: each grid's own loading range unscaled, a radius
  *  of 100 m otherwise, a whole sphere, at the source, opening along its forward (`-z`). */
 export const STREAMING_SHAPE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('useGridRange', true),
-    nonNegative('rangeScale', 1),
-    nonNegative('radius', 100),
-    flag('sector', false),
-    number('sectorAngle', 360, [0, 360]),
-    vector('location', [0, 0, 0]),
-    vector('axis', [0, 0, -1]),
-  ] as const))()
+  rulesOf({
+    /** Whether its radius is each grid's loading range times `rangeScale`; `false`, `radius` for
+     *  every grid. @defaultValue true */
+    useGridRange: flag('useGridRange', true),
+    /** The scale of each grid's loading range its radius takes, from 0. Takes a finite number of at
+     *  least 0. @defaultValue 1 */
+    rangeScale: nonNegative('rangeScale', 1),
+    /** Its radius in metres for every grid while it takes no grid's range, from 0. Takes a finite
+     *  number of at least 0. @defaultValue 100 */
+    radius: nonNegative('radius', 100),
+    /** Whether only a sector of it streams, around its axis. @defaultValue false */
+    sector: flag('sector', false),
+    /** The sector's angle in degrees, 0 to 360. Takes a number from 0 to 360. @defaultValue 360 */
+    sectorAngle: number('sectorAngle', 360, [0, 360]),
+    /** Its centre in the frame of the source's node, metres. Takes an array of 3 finite numbers.
+     *  @defaultValue [0, 0, 0] */
+    location: vector('location', [0, 0, 0]),
+    /** The way its sector opens in the frame of the source's node: its forward, `-z`, by default.
+     *  Takes an array of 3 finite numbers. @defaultValue [0, 0, -1] */
+    axis: vector('axis', [0, 0, -1]),
+  }))()
 
 /** A shape, every setting resolved. */
 export type StreamingSourceShapeValues = SettingValues<typeof STREAMING_SHAPE_RULES>
@@ -89,15 +114,17 @@ export interface StreamingSourceOptions {
   /** Whether it streams. @defaultValue true */
   enabled?: boolean
   /** Its priority, 0 (the highest) to 255 (the lowest): a cell several sources wish ranks by the
-   *  highest of theirs, before its level and its distance. @defaultValue 128 */
+   *  highest of theirs, before its level and its distance. Takes a whole number from 0 to 255.
+   *  @defaultValue 128 */
   priority?: number
-  /** What it asks of the cells it reaches (`StreamingSourceTarget`). @defaultValue "activated" */
+  /** What it asks of the cells it reaches. Takes one of 'activated', 'loaded'. @defaultValue
+   *  "activated" */
   targetState?: StreamingSourceTarget
   /** The grids it streams, by their names (`StreamingGrid.name`, `WorldPartition.grids`), told
    *  apart without regard to case, as `targetBehavior` reads them. @defaultValue [] */
   targetGrids?: readonly string[]
-  /** `include`: it streams the grids `targetGrids` names, every grid where it names none;
-   *  `exclude`: every grid but those. @defaultValue "include" */
+  /** How `targetGrids` reads: `include` streams the grids it names, every grid where it names none;
+   *  `exclude`, every grid but those. Takes one of 'include', 'exclude'. @defaultValue "include" */
   targetBehavior?: 'include' | 'exclude'
   /** Its shapes; none, one sphere of each grid's loading range. @defaultValue [] */
   shapes?: readonly StreamingSourceShape[]

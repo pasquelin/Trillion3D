@@ -133,11 +133,13 @@ pub(crate) fn parse_glb_parts(bytes: &[u8]) -> Result<(Value, std::ops::Range<us
     if magic != 0x4654_6C67 {
         return Err(invalid("Not a GLB"));
     }
+    // A container of another version is a document the reader does not take, as an `asset`
+    // version below 2.0 is (`load::check_requirements`); `UNSUPPORTED_FORMAT` names a manifest's.
     let version = word(4);
     if version != 2 {
         return Err(CompilerError::new(
-            "UNSUPPORTED_FORMAT",
-            "Only GLB version 2 is supported",
+            "UNSUPPORTED_VERSION",
+            format!("This importer reads GLB container version 2, got {version}"),
         ));
     }
     let length = word(8) as usize;

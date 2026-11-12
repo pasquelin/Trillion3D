@@ -140,9 +140,14 @@ function field(name: Field): JsonSchemaProperty {
   return { ...rest, ...given, description: `${description}${own}` }
 }
 
+/** The schema of each field of the spring arm, by name. */
+type FieldSchemas = {
+  // Over the settings' own keys, never a `Record` of them: each keeps its comment there.
+  -readonly [K in keyof SpringArmSettings]-?: JsonSchemaProperty
+}
+
 /** The spring arm's fields, by name (`SpringArmSettings`). */
-export const SPRING_ARM_SCHEMA: Record<Field, JsonSchemaProperty> = /* @__PURE__ */ (() =>
-  Object.fromEntries((Object.keys(FIELDS) as Field[]).map((name) => [name, field(name)])) as Record<
-    Field,
-    JsonSchemaProperty
-  >)()
+export const SPRING_ARM_SCHEMA: FieldSchemas = /* @__PURE__ */ (() =>
+  Object.fromEntries(
+    (Object.keys(FIELDS) as Field[]).map((name) => [name, field(name)]),
+  ) as FieldSchemas)()

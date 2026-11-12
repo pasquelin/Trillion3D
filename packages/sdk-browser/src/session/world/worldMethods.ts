@@ -62,7 +62,14 @@ export function worldMethods(parts: WorldParts) {
   const { canvas, frames, pools, state, invalidate, diagnostic, switches } = parts
   const { runtime, physics, live } = parts,
     { mainRect } = parts.views
-  const nodes = worldSceneMethods(() => state.camera, canvas, physics.queried, runtime, mainRect)
+  const nodes = worldSceneMethods(
+    () => state.camera,
+    canvas,
+    physics.queried,
+    runtime,
+    mainRect,
+    switches.guides,
+  )
   // The orbit's pivot at a press, under the pointer, from the rays cast while it hovered
   // (`pointerPivot.ts`).
   const stopPivot = trackPointerPivot(canvas, parts.controls, (at) => nodes.raycast(at))

@@ -6,8 +6,19 @@ import type { PhysicsHeightField } from './options.ts'
 
 /** What `writeHeightField` writes again: samples' heights, or quads' material ranks. */
 export type HeightFieldWritten = keyof typeof HEIGHT_FIELD_WRITTEN
-/** A region of a height field, in samples for its heights and quads for its materials. */
-export type HeightFieldRegion = { x: number; z: number; width: number; depth: number }
+/** A region of a height field, in samples for its heights and quads for its materials: `x` and `z`
+ *  are the whole numbers of its first sample (or quad) along each side, from 0; `width` and `depth`
+ *  its sizes in the same units, 1 and up. */
+export type HeightFieldRegion = {
+  /** The first sample (or quad) along x, a whole number from 0. */
+  x: number
+  /** The first sample (or quad) along z, a whole number from 0. */
+  z: number
+  /** The region's size along x, a whole number of 1 and up. */
+  width: number
+  /** The region's size along z, a whole number of 1 and up. */
+  depth: number
+}
 
 /** Whether a height field holds `height`: finite as a float32 (`FLOAT32_MAX`, no ground, too). */
 export const isFieldHeight = (height: number) => Number.isFinite(Math.fround(height))

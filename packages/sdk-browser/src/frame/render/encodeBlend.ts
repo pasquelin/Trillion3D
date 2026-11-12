@@ -7,6 +7,7 @@ import { cutSkyItems } from '../../blend/expand/expansionViews.ts'
 import { viewSky } from './skyRoots.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
 import type { BlendGpuItem } from '../../blend/state.ts'
+import { drawnBlendItems } from '../../blend/drawnItems.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { encodeBlendExpansion } from '../../blend/expand/expansionFrame.ts'
 import { orderBlendPasses } from '../../blend/order/order.ts'
@@ -44,7 +45,9 @@ const blendEye = (rt: WebgpuPagesRuntime) => (rt.run.lastCamera ? rt.run.gate.ca
 
 /**
  * The transparents of an image, selected, ordered and expanded ahead of anything that draws them:
- * `false` without the pass's resources. The compaction reads the mask this very frame's cluster cut
+ * `false` without the pass's resources, or with no item it draws (`drawnBlendItems`) — every item
+ * of the session retired by a class move: nothing of the pass is encoded, as in a session that
+ * never held a blend. The compaction reads the mask this very frame's cluster cut
  * wrote, a few commands earlier in the same buffer, and writes the instance list the runs draw from; the sky surfaces it expands are
  * those the view of `cam` draws (`viewSky`). `skyOnly`: a face of the sky meshes
  * prepares the sky view alone: no occlusion test of the main view strips its clusters, the sky view is the one expanded, the
@@ -58,7 +61,7 @@ export function prepareBlend(
 ): boolean {
   const { gpu, vis, run, timing, blendState } = rt
   const ready = !!(
-    blendState.blendGpu.length &&
+    drawnBlendItems(blendState) > 0 &&
     // The target the pass draws into (`drawBlendPass`).
     gpu.hdrView &&
     gpu.depthView &&

@@ -5,7 +5,7 @@ import type { BankTrack } from '../../../sdk-core/src/scene/core/animationBanks.
 import type { WaterSurface } from '../../../sdk-core/src/fluids/waterSurface.ts'
 import { heldInverse, wavesChanged, writeWaves } from './waveFrame.ts'
 import { writeSoftSource, type SoftSource } from './softSource.ts'
-import { appendRecords, deformationRecords, type Records } from './frameRecords.ts'
+import { appendRecords, deformationRecords, restRecord, type Records } from './frameRecords.ts'
 import type { MatrixElements } from '../session/host/matrixElements.ts'
 import {
   KIND_MORPH,
@@ -243,7 +243,10 @@ export function createDeformationFrame(placed: readonly (Deformed | null)[] = []
       const entry = r.placed[i]
       if (entry) entry.world = world
     },
-    /** Placements with a record. */
+    /** Placement `i`'s record walked by no frame while `resting`, written cold once walked again
+     *  (`restRecord`). */
+    rest: (i: number, resting: boolean) => restRecord(r, i, resting),
+    /** Placements with a record a frame walks: none resting (`rest`). */
     get deforming() {
       return r.recorded.length
     },

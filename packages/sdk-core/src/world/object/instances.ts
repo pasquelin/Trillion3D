@@ -10,7 +10,10 @@ export interface InstancesOptions {
 }
 
 /** A compiled model a world read (`scene.load`), as `object.instances` knows it. */
-export type InstancedModel = Object3D & { readonly isLoadedModel: true }
+export type InstancedModel = Object3D & {
+  /** Always `true` on a compiled model (see `isLoadedModel`). */
+  readonly isLoadedModel: true
+}
 
 /** How a compiled model is drawn at many placements (`object.instances`): set by the browser's
  *  world, which reads every compiled model (`session/world/models/modelInstances.ts`). */

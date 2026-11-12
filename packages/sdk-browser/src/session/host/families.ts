@@ -43,7 +43,7 @@ export const families = {
   deformation: family('deformation', () => import('../../deformation/deformationCode.ts')),
   /** The effect chain's passes. */
   effects: family('effects', () => import('../../post/effects/effectCode.ts')),
-  /** The guide passes. */
+  /** The guide passes, and the pick of what they draw (`world.raycast` asked its `guides`). */
   guides: family('guides', () => import('../../guides/guideCode.ts')),
   /** The transform control's body (`../../guides/transform/transformCode.ts`): its handles built,
    *  drawn, picked and dragged, behind `controls.transform`, fetched by the first control. */

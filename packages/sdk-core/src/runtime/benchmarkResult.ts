@@ -9,12 +9,19 @@ import type { QualityGroup } from './renderSettings.ts'
  *  each test's own index, the work asked and the work the graphics tests ran at
  *  (`steppedWorkScale`, `hardwareBenchmark.ts`), and the graphics multiplier. */
 export type HardwareBenchmarkResult = {
+  /** The processor index; `null` where no worker ran its tests. */
   cpuIndex: number | null
+  /** The graphics index; `null` without GPU timestamps or with a test unmeasured. */
   gpuIndex: number | null
+  /** Each processor test's own index. */
   cpuSteps: number[]
+  /** Each graphics test's own index. */
   gpuSteps: number[]
+  /** The work asked of the tests, a whole number of at least 1. */
   workScale: number
+  /** The work the graphics tests ran at, a whole number of at least 1. */
   gpuWorkScale: number
+  /** The graphics multiplier, above 0. */
   gpuMultiplier: number
 }
 

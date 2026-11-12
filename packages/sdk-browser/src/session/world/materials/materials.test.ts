@@ -83,7 +83,8 @@ test('a replaced placement vector is let go, and writing the same one back moves
 })
 
 // A dashed line's dash, gap and scale are values: written at run time, they repaint its
-// entry in place; a mesh material's copy never gains a dash field it did not declare.
+// entry in place; a mesh material's copy never gains a dash it did not hold: every material holds
+// every field from the start, one it never writes unset.
 test('a dash, a gap or a scale written at run time repaints the entry in place', () => {
   const table = createWorldMaterials()
   const ink = material.lineDashed({ dashSize: 0.3, gapSize: 0.2 })
@@ -98,11 +99,18 @@ test('a dash, a gap or a scale written at run time repaints the entry in place',
     assert.deepEqual(table.takeRepainted(), [{ entry, values: true }])
     assert.equal(entry.material[field], value)
   }
+  // A repaint writes the values the material holds: none of a field both leave unset.
+  let heard = 0
+  entry.material._listeners.subscribe(() => void heard++)
+  ink.gapSize = 0.25
+  table.entryOf(ink)
+  const held = Object.values(ink).filter((value) => value !== undefined).length
+  assert.ok(heard > 0 && heard <= held, `${heard} writes of ${held} held`)
   const paint = material.meshStandard()
   const painted = table.entryOf(paint)
   paint.roughness = 0.4
   assert.equal(table.entryOf(paint), painted)
-  assert.equal('dashSize' in painted.material, false)
+  assert.equal(painted.material.dashSize, undefined)
 })
 
 const triangle = (colors: boolean): DrawnTriangles => ({

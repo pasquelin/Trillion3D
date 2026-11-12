@@ -26,6 +26,7 @@ export interface PropertyBinding {
 /** A number written from a curve (Unreal's Float and Double tracks): `light.intensity`,
  *  `camera.focalLength`, `material.opacity`. */
 export interface NumberTrack extends PropertyBinding {
+  /** The track's kind, `'number'`: a curve of numbers. */
   readonly kind: 'number'
   /** The curve. */
   channel: CurveSpec
@@ -33,6 +34,7 @@ export interface NumberTrack extends PropertyBinding {
 
 /** A boolean held from key to key (Unreal's Bool track): `visible`, `castShadow`. */
 export interface BoolTrack extends PropertyBinding {
+  /** The track's kind, `'bool'`: a value that is true or false over time. */
   readonly kind: 'bool'
   /** The steps. */
   channel: StepSpec<boolean>
@@ -41,6 +43,7 @@ export interface BoolTrack extends PropertyBinding {
 /** One value of a list held from key to key (Unreal's Byte and Enum tracks): a property that
  *  takes a name or a number of a list. */
 export interface EnumTrack extends PropertyBinding {
+  /** The track's kind, `'enum'`: one of a fixed set of values over time. */
   readonly kind: 'enum'
   /** The values the property takes: every key holds one of them. */
   values: readonly (string | number)[]
@@ -51,6 +54,7 @@ export interface EnumTrack extends PropertyBinding {
 /** A colour of three curves (Unreal's Color track), linear: a light's or a material's `color`. A
  *  channel left out keeps the colour's own component. */
 export interface ColorTrack extends PropertyBinding {
+  /** The track's kind, `'color'`: a colour over time. */
   readonly kind: 'color'
   /** The red, green and blue curves. */
   channels: { r?: CurveSpec; g?: CurveSpec; b?: CurveSpec }
@@ -65,6 +69,7 @@ export interface AxisCurves {
 
 /** A node's place, turn and size of nine curves (Unreal's 3D Transform track). */
 export interface TransformTrack {
+  /** The track's kind, `'transform'`: the position, rotation and scale of an object over time. */
   readonly kind: 'transform'
   /** The node it moves. */
   target: Object3D
@@ -96,6 +101,7 @@ export interface SequenceEventRepeater {
 /** Events the head tells as it plays past them (Unreal's Event track, trigger and repeater
  *  sections): a key is told once each time the head sweeps over it, in the order played. */
 export interface EventTrack {
+  /** The track's kind, `'event'`: points in time at which an event fires. */
   readonly kind: 'event'
   /** The events at an instant. */
   keys: readonly SequenceEventKey[]
@@ -139,6 +145,7 @@ export interface AudioSection {
 /** Sounds played on the sequence's clock (Unreal's Audio track): heard while the head plays
  *  forwards inside a section, from the right place, again from a jump's; silent when paused. */
 export interface AudioTrack {
+  /** The track's kind, `'audio'`: a sound played over time. */
   readonly kind: 'audio'
   /** Its sounds. */
   sections: readonly AudioSection[]
@@ -193,6 +200,7 @@ export interface AnimationSection {
  * the pose depends on the head alone, so a scrub, a step and a render agree.
  */
 export interface AnimationTrack {
+  /** The track's kind, `'animation'`: an animation of an object played over time. */
   readonly kind: 'animation'
   /** The model's mixer. */
   mixer: SequenceMixer
@@ -221,6 +229,7 @@ export interface SequenceView {
 /** The cameras a view looks through (Unreal's Camera Cut track): the shot under the head, the
  *  view's own camera between shots, and given back when the sequence stops or ends. */
 export interface CameraCutTrack {
+  /** The track's kind, `'cameraCut'`: a switch to a camera at a point in time. */
   readonly kind: 'cameraCut'
   /** The view. */
   view: SequenceView
