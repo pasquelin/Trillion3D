@@ -19,7 +19,7 @@ import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { heldTargets, inWorld, raised, type CutReading } from './ownDepthPage.ts'
 import { place, pushed, surface } from './ownDepthScene.ts'
 import type { TargetReading } from './readings.ts'
-import { restTerms, type RestTerms } from './restTerms.ts'
+import { later, restTerms, type LaterTerms, type RestTerms } from './restTerms.ts'
 
 /** A world's variant: drawn as the lots draw (`lot`), or without one of their steps: the cutout
  *  clusters unordered (`unordered`), an opaque row's depth read before its write (`readsOpaque`),
@@ -29,12 +29,13 @@ import { restTerms, type RestTerms } from './restTerms.ts'
 export type RasterVariant =
   'lot' | 'unordered' | 'readsOpaque' | 'atomicIds' | 'unseeded' | 'before'
 
-/** What a world read: its targets, the cut its held image shows and what decided it (`restTerms`); how many modules of the
- *  software raster its device made, how many rewrites took and the ones whose step's text a module lacked; how many times a compute
- *  pass set the hardware depth's seed; its errors. */
+/** What a world read: its targets, the cut its held image shows and what decided it (`restTerms`), and what it drew once followed
+ *  after its reading (`later`); how many modules of the software raster its device made, how many rewrites took and the ones whose
+ *  step's text a module lacked; how many times a compute pass set the hardware depth's seed; its errors. */
 export type RasterReading = TargetReading & {
   cut: CutReading
   rest: RestTerms
+  later: LaterTerms
   modules: number
   rewritten: number
   missing: string[]
@@ -163,9 +164,11 @@ export async function shot(variant: RasterVariant): Promise<RasterReading> {
   try {
     return await inWorld(false, async (world) => {
       populateCutouts(world, UNORDERED.includes(variant))
-      const { ids, depth, visibility, size, cut } = await heldTargets(world)
-      const rest = restTerms()
-      return { ids, depth, visibility, size, cut, rest, ...tally, errors: raised.slice(errors) }
+      const { ids, depth, visibility, size, cut, device } = await heldTargets(world)
+      const rest = restTerms(world),
+        drawn = { ...tally, errors: raised.slice(errors) }
+      const after = await later(world, device, rest.meshes.refined)
+      return { ids, depth, visibility, size, cut, rest, later: after, ...drawn }
     })
   } finally {
     rewriting = []
