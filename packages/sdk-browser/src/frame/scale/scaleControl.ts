@@ -18,9 +18,10 @@ const observerOf =
     observeFrame(parts, gpuMs, scale, steered, edgeMs, vsmMs)
 
 /** Whether the loop leaves out the display frame that began at `now` (`skipsDisplayFrame`), the
- *  pace told whether its images go on the canvas at their slot (`slotPace`). */
-function skipsAt({ cap, refresh }: ScaleParts, now: number, slotted: boolean) {
-  slotPace(cap.pace, slotted)
+ *  pace told whether its images go on the canvas at their slot and whether the main view's image
+ *  is the only one drawn (`slotPace`). */
+function skipsAt({ cap, refresh }: ScaleParts, now: number, slotted: boolean, alone: boolean) {
+  slotPace(cap.pace, slotted, alone)
   return skipsDisplayFrame(cap, refresh, now)
 }
 
@@ -88,7 +89,8 @@ const askedOf = (follow: { readonly asked: RenderScale | undefined }) => ({
  * of the engine's image just drawn; `pacing`, whether the frame pace wants the GPU times of the
  * images (`../framePace.ts`), which a fixed scale then samples; `presentsAfter`, the refreshes
  * after its start the loop's image waits to be put on the canvas, the last before the next frame
- * can begin where the pace spaces the frames (`../framePace.ts`, `../loop/slot.ts` `presentAtSlot`).
+ * can begin where the pace spaces the frames, or the one after where a frame begun before it holds
+ * its submit (`../framePace.ts`, `../loop/slot.ts` `presentAtSlot`).
  */
 export function createScaleControl(option: RenderScale | undefined, maxFrameRate?: number) {
   const display = currentDisplay(),
@@ -141,7 +143,7 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
       w.images++
     },
     tick: (now: number, timed = false, withheld = false) => tickScale(parts, now, timed, withheld),
-    skips: (now: number, slotted = true) => skipsAt(parts, now, slotted),
+    skips: (now: number, slotted = true, alone = true) => skipsAt(parts, now, slotted, alone),
     get pacing() {
       return wantsCosts(cap.pace)
     },

@@ -21,14 +21,15 @@ type Page = { period?: number; steer?: boolean; cpu?: (k: number) => number; wit
  * A page for `seconds` on a display refreshing every `period` ms, from `at`: at each refresh `k` the
  * loop holds the frame while the control measures the display, else draws unless the main thread
  * still runs the last frame — its `cpu(k)` ms, the display's frame then gone —, its display frame
- * is left out (`skips`) or the device still runs `QUEUED` images (counted in `saturated` where the
- * pace would have drawn); the image costs `gpu(k, s)` ms of GPU time drawn at scale `s` — the
- * controller's where `steer`, else 1 —, begun once the main thread is done with it and the images
- * before it are. Each image goes on the canvas with its own submit, or `presentsAfter` ticks later
- * — before any frame drawn at that tick, or at the next tick drawn if it comes first —, the device
- * running that copy after all the work submitted before it, and it is shown at the first refresh
- * after its copy ends and after its tick. Returns when each image was begun — the world's time it
- * draws — and shown.
+ * is left out (`skips`) or the device still runs `QUEUED` images sent at an earlier tick (counted
+ * in `saturated` where the pace would have drawn); the image costs `gpu(k, s)` ms of GPU time drawn
+ * at scale `s` — the controller's where `steer`, else 1 —, begun once the main thread is done with
+ * it and the images before it are. Each image goes on the canvas with its own submit, or
+ * `presentsAfter` ticks later — before any frame drawn at that tick —, the device running that copy
+ * after all the work submitted before it, and it is shown at the first refresh after its copy ends
+ * and after its tick; a frame drawn while an image is owed past its tick sends its work at that
+ * image's tick, right after its copy (`loop/slot.ts`). Returns when each image was begun — the
+ * world's time it draws — and shown.
  */
 export function run(
   control: Control,
@@ -39,7 +40,7 @@ export function run(
 ) {
   const shown: number[] = [],
     begun: number[] = [],
-    ends: number[] = [],
+    sends: { sent: number; end: number }[] = [],
     late: [number, number][] = [],
     owed: { image: number; due: number }[] = [],
     end = at.refresh + Math.round((seconds * 1000) / period)
@@ -58,11 +59,13 @@ export function run(
     if (t < (at.busy ?? 0) - 1e-9) continue
     while (owed.length && owed[0].due <= k) put(k)
     if (control.skips(t)) continue
-    if (ends.filter((when) => when > t + 1e-9).length >= QUEUED) {
+    if (sends.filter(({ sent, end }) => sent < t - 1e-9 && end > t + 1e-9).length >= QUEUED) {
       saturated++
       continue
     }
-    while (owed.length) put(k)
+    // An image still owed is put on the canvas at its tick, this frame's work sent behind it.
+    const due = owed.length ? owed[0].due : k
+    while (owed.length) put(due)
     control.tick(t, true, withheld)
     const s = steer ? control.wanted() : 1,
       cost = gpu(k, s)
@@ -71,8 +74,9 @@ export function run(
       at.busy = t + ms
       control.noteCpu(ms)
     }
-    at.free = Math.max(at.free, at.busy ?? t) + cost
-    ends.push(at.free)
+    const sent = Math.max(at.busy ?? t, due * period)
+    at.free = Math.max(at.free, sent) + cost
+    sends.push({ sent, end: at.free })
     begun.push(t)
     // Shown as its work ends where its own submit takes the canvas; else rewritten at its tick (`put`).
     if (control.presentsAfter > 0)
@@ -91,6 +95,9 @@ export function run(
 /** The intervals between the images shown, or begun, in refreshes of `period`. */
 export const intervals = (times: number[], period = HZ120) =>
   times.slice(1).map((when, i) => Math.round((when - times[i]) / period))
+
+/** The set of the intervals, in refreshes, between the images of `times`. */
+export const cadence = (times: number[]) => new Set(intervals(times))
 
 /** The images a second begun, or shown, at `times`, ms. */
 export const imagesPerSecond = (times: number[]) =>
