@@ -1,0 +1,93 @@
+/**
+ * A CLASSIC SUN'S CASCADES WITHOUT `shadowCsmCaching` keep no page across a change of what they
+ * show: they are drawn whole again on each frame anything they show moved, and kept as drawn on a
+ * frame nothing did, so a still view at rest draws them no more. What they show is the view's
+ * cascades (its eye, its turn, its projection, its target and its size), the sun's resolution bias
+ * (the screen's and its own moves'), its far shadow's edge, the lights, the settings and the casters
+ * (`VsmMapSettings.moves`); its direction and its own shadow settings are its cache key
+ * (`VsmLightCache.updateClipmap`). Each sun's entry holds the inputs it was last drawn whole under.
+ */
+import { sameRange } from '../../../../../math/src/matrix/matrixElements.ts'
+import type { VsmMapSettings, VsmShadowMoves } from '../vsm/mapSettings.ts'
+
+/** Where the inputs are held: the view and the projection, 16 words each, the eye and the view's
+ *  target, 3 each, then the camera's kind, the view's size, its floor width, the sun's resolution
+ *  bias, its far shadow's edge, the lights' epoch and the settings' revision, one word each. */
+const VIEW_AT = 0,
+  PROJECTION_AT = 16,
+  EYE_AT = 32,
+  TARGET_AT = 35,
+  WORDS_AT = 38,
+  WORDS = 46
+
+/** The camera as the cascades read it (`VsmCameraInput`). */
+interface CascadeCamera {
+  readonly view: ArrayLike<number>
+  readonly projection: ArrayLike<number>
+  readonly eye: ArrayLike<number>
+  readonly perspective: boolean
+  readonly viewTarget?: ArrayLike<number>
+}
+
+/** The view's size as the cascades read it (`VsmViewport`). */
+interface CascadeViewport {
+  readonly width: number
+  readonly height: number
+  readonly minScreenWidth?: number
+}
+
+/** This frame's inputs, rewritten by each call. */
+const now = new Float64Array(WORDS)
+/** The inputs each sun's cache entry was last drawn whole under. */
+const drawnUnder = new WeakMap<object, Float64Array>()
+
+/** This frame's inputs into `now`. */
+function readInputs(
+  camera: CascadeCamera,
+  viewport: CascadeViewport,
+  edge: number,
+  levelBias: number,
+  moves: VsmShadowMoves,
+) {
+  for (let k = 0; k < 16; k++) {
+    now[VIEW_AT + k] = camera.view[k]
+    now[PROJECTION_AT + k] = camera.projection[k]
+  }
+  for (let k = 0; k < 3; k++) {
+    now[EYE_AT + k] = camera.eye[k]
+    now[TARGET_AT + k] = camera.viewTarget?.[k] ?? 0
+  }
+  now[WORDS_AT] = camera.perspective ? 1 : 0
+  now[WORDS_AT + 1] = viewport.width
+  now[WORDS_AT + 2] = viewport.height
+  now[WORDS_AT + 3] = viewport.minScreenWidth ?? 0
+  now[WORDS_AT + 4] = levelBias
+  now[WORDS_AT + 5] = edge
+  now[WORDS_AT + 6] = moves.lights
+  now[WORDS_AT + 7] = moves.settings
+}
+
+/**
+ * Whether the classic sun of the cache entry `entry` is drawn whole this frame: a caster changed, or
+ * an input differs from those it was last drawn whole under — the `camera`, the `viewport`, its far
+ * shadow's `edge`, its resolution bias `levelBias`, the lights' epoch or the settings' revision —, or
+ * no plan says what moved (`maps.moves` absent). A revision that is no number (a context whose
+ * writes are not tracked) never stands. Nothing is allocated but an entry's record, once.
+ */
+export function classicSunMoved(
+  entry: object,
+  camera: CascadeCamera,
+  viewport: CascadeViewport,
+  edge: number,
+  levelBias: number,
+  maps: VsmMapSettings,
+) {
+  const { moves } = maps
+  if (!moves) return true
+  readInputs(camera, viewport, edge, levelBias, moves)
+  let held = drawnUnder.get(entry)
+  if (!held) drawnUnder.set(entry, (held = new Float64Array(WORDS).fill(Number.NaN)))
+  if (!moves.casters && sameRange(held, now, WORDS)) return false
+  held.set(now)
+  return true
+}
