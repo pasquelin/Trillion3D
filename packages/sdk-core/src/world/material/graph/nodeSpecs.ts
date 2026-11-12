@@ -97,6 +97,8 @@ export const NODE_SPECS = {
   worldPosition: spec([], [], { cameraRelative: false }, ['rgb', 'rg', 'b']),
   cameraPosition: spec([], []),
   objectPosition: spec([], [], { cameraRelative: false }),
+  perInstanceRandom: spec([], []),
+  perInstanceFadeAmount: spec([], []),
   vertexNormal: spec([], []),
   pixelNormal: spec([], []),
   vertexColor: spec([], [], {}, ['rgb', 'r', 'g', 'b', 'a']),

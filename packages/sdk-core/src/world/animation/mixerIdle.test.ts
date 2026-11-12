@@ -176,3 +176,40 @@ test("a graph's weight or a parameter written as it stands asks no frame", () =>
   assert.deepEqual(asked, [root], 'a number become a boolean, though both count 1')
   assert.equal(graph.get('pace'), true)
 })
+
+test('a frame walks its mixers in the order they began to play; one a listener stops mid-walk, its own or one still to walk, is out of the walk from the next frame', () => {
+  const scene = new Object3D(),
+    heard: string[] = []
+  const lap = animation.clip('lap', 0.5, [animation.numberTrack('.renderOrder', [0, 0.5], [0, 1])])
+  // A mixer under `scene` whose action tells each lap it starts: one a frame of 0.6 s.
+  const looping = (name: string) => {
+    const root = new Object3D()
+    scene.add(root)
+    const mixer = new Mixer(root),
+      action = mixer.clipAction(lap)
+    action.onLoop = () => heard.push(name)
+    action.play()
+    return { mixer, action }
+  }
+  const a = looping('a'),
+    b = looping('b')
+  looping('c')
+  looping('e')
+  advanceMixers(scene, 0.6)
+  assert.deepEqual(heard.splice(0), ['a', 'b', 'c', 'e'], 'in the order they began to play')
+  // `a`'s listener, told at the end of `a`'s update, stops its own mixer and `b`'s, still to walk.
+  a.action.onLoop = () => {
+    heard.push('a')
+    a.mixer.stopAll()
+    b.mixer.stopAll()
+  }
+  advanceMixers(scene, 0.6)
+  assert.deepEqual(heard.splice(0), ['a', 'c', 'e'], '`b` walked stopped, telling nothing')
+  advanceMixers(scene, 0.6)
+  assert.deepEqual(heard.splice(0), ['c', 'e'], 'both out of the walk, the others in their order')
+  // Played again, `b` comes after the ones still playing, and a mixer new to play after it.
+  b.action.play()
+  looping('d')
+  advanceMixers(scene, 0.6)
+  assert.deepEqual(heard.splice(0), ['c', 'e', 'b', 'd'], 'the order kept as they came in')
+})

@@ -77,6 +77,9 @@ Each section lives in its own file under [`compiler/`](compiler); read only the 
 ## A sky material
 [compiler/a-sky-material.md](compiler/a-sky-material.md)
 
+## Clip events
+[compiler/clip-events.md](compiler/clip-events.md)
+
 ## Using it from Node
 [compiler/using-it-from-node.md](compiler/using-it-from-node.md)
 

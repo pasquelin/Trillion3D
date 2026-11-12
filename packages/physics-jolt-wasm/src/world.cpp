@@ -7,6 +7,7 @@
 #include <Jolt/Core/JobSystemSingleThreaded.h>
 #include <Jolt/Core/JobSystemThreadPool.h>
 #include <Jolt/Physics/Collision/BroadPhase/BroadPhaseLayer.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/RegisterTypes.h>
 
 #include <algorithm>
@@ -88,7 +89,7 @@ BoundedPool *bounded = nullptr;
 
 World &world() { return instance; }
 
-void removeBody(uint32_t index) {
+void removeBody(uint32_t index, bool wakes) {
   if (instance.slots[index].part) return dropRagdollOf(index);
   Slot &slot = instance.slots[index];
   const BodyID id = slot.id;
@@ -100,8 +101,18 @@ void removeBody(uint32_t index) {
   BodyInterface &bodies = instance.system->GetBodyInterfaceNoLock();
   // A static body gone changes what stands still (`World::staticEpoch`).
   if (bodies.GetMotionType(id) == EMotionType::Static) ++instance.staticEpoch;
+  // Gone for good (`wakes`), what rested on it asleep stands on nothing: woken, where Jolt wakes
+  // none of itself — the bodies about it, by its bounds a contact's reach wider. A part of a
+  // ragdoll the level of detail paused waits as it is: woken, its whole ragdoll would fall with
+  // nothing to drive it. One that only leaves the simulation wakes nothing, for its return.
+  AABox about = bodies.GetTransformedShape(id).GetWorldSpaceBounds();
+  about.ExpandBy(Vec3::sReplicate(2 * instance.system->GetPhysicsSettings().mSpeculativeContactDistance));
   bodies.RemoveBody(id);
   bodies.DestroyBody(id);
+  AllHitCollisionCollector<CollideShapeBodyCollector> near;
+  if (wakes) instance.system->GetBroadPhaseQuery().CollideAABox(about, near);
+  for (const BodyID &other : near.mHits)
+    if (!ragdollPaused(instance.engineOf[other.GetIndex()] & INDEX_MASK)) bodies.ActivateBody(other);
 }
 
 /// Takes out the bodies the step left with a non-finite pose or vertex: the page hears their ids

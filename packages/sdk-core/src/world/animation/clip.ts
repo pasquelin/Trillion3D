@@ -1,7 +1,7 @@
-import { wrap } from '../../../../math/src/scalar/reals.ts'
 // What a clip is: the data a mixer plays, the slot a track's samples are written into, and where
-// a clip stands at a time. It imports nothing — `sample.ts`, `wind.ts` and `mixerHold.ts` read
-// from here, and none of them needs the module that plays a clip.
+// a clip stands at a time. It imports nothing of the mixer's — `sample.ts`, `wind.ts` and
+// `mixerHold.ts` read from here, and none of them needs the module that plays a clip.
+import { CLIP_AT, handed } from './handOver.ts'
 
 /** What a track animates: a number, a vector, a rotation, a colour, or a list of numbers — a
  *  mesh's morph weights, `node.morphTargetInfluences`. */
@@ -24,12 +24,33 @@ export interface ClipMoment {
   /** Its name. */ readonly name: string
 }
 
+/** An event of a clip, Unreal's `FAnimNotifyEvent`: a named instant its actions tell
+ *  (`Action.onEvent`, a notify), or, with a `duration`, a window from its time (a notify state),
+ *  opened as a move of the clock overlaps it and closed once one leaves the clock outside it
+ *  (`Action.onEventEnd`); one past the clip's end stands at that end, as the compiler moves it. A
+ *  glTF file carries them in its animation's `extras.events`, read by the compiler and written by
+ *  `scene.exportGlb` (docs/compiler/clip-events.md). */
+export interface ClipEvent extends ClipMoment {
+  /** How long the window lasts, in seconds, above 0 (Unreal's notify state `Duration`); none for
+   *  an instant. */
+  readonly duration?: number
+}
+
+/** A window of a clip (a notify state): an event that lasts, its `duration` above 0
+ *  (`isWindow`). */
+export type ClipWindow = ClipEvent & { readonly duration: number }
+
+/** Whether `event` is a window (a notify state): it lasts, its `duration` above 0. The one reading
+ *  of an event's shape, beside it: the walk's (`actionEvents.ts`) and the glTF export's. */
+export const isWindow = (event: ClipEvent): event is ClipWindow => (event.duration ?? 0) > 0
+
 /** A named animation: tracks played together. */ export interface Clip {
   /** The clip's name. */ readonly name: string
   /** How long the clip lasts, in seconds. */ readonly duration: number
   /** The tracks it plays. */ readonly tracks: Track[]
-  /** Its events, by time: an action tells each one it passes (`Action.onEvent`). */
-  readonly events?: readonly ClipMoment[]
+  /** Its events, by time (`ClipEvent`): an action tells each one it passes (`Action.onEvent`), and
+   *  each window's close (`Action.onEventEnd`). */
+  readonly events?: readonly ClipEvent[]
   /** Its sync markers, by time: the clips of a blend line up on the names they share, the left
    *  foot of a walk on the left foot of a run (`animation.graph`). */
   readonly markers?: readonly ClipMoment[]
@@ -55,12 +76,18 @@ export function trackWidth(tr: Track) {
   return tr.values.length / tr.times.length / (tr.interpolation === 'cubic' ? 3 : 1)
 }
 
-/** Where in `clip` an action of loop mode `loop` stands `time` seconds in: held at the end, wrapped
- *  round, or played back and forth. */
-export function clipTimeOf(clip: Clip, loop: 'once' | 'repeat' | 'pingpong', time: number) {
-  const d = clip.duration || 1
-  if (loop === 'once') return Math.min(time, d)
-  if (loop === 'repeat') return wrap(time, d)
-  const phase = wrap(time, 2 * d)
-  return phase > d ? 2 * d - phase : phase
+/** Turns `handed[CLIP_AT]`, seconds of an action's time, into where in `clip` an action of loop
+ *  mode `loop` stands then, in place (`handOver.ts`): held at the end, wrapped round (`wrap`'s
+ *  `((t % n) + n) % n`), or played back and forth — what an update's samples read (`sampleAt`) and
+ *  `Action.clipTime` answers (`clockOf`). */
+export function placeInClip(clip: Clip, loop: 'once' | 'repeat' | 'pingpong') {
+  const time = handed[CLIP_AT],
+    d = clip.duration || 1
+  if (loop === 'once') handed[CLIP_AT] = Math.min(time, d)
+  else if (loop === 'repeat') handed[CLIP_AT] = ((time % d) + d) % d
+  else {
+    const lap = 2 * d,
+      phase = ((time % lap) + lap) % lap
+    handed[CLIP_AT] = phase > d ? lap - phase : phase
+  }
 }

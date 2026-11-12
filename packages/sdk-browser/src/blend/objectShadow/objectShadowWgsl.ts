@@ -8,6 +8,7 @@ import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
 import type { SurfaceProgram } from '../../materials/graph/surfaceProgram.ts'
 import { NO_VERTEX_WORDS, type CloudVertexText } from '../cloudVertexText.ts'
 import { blendVertexWgsl, cutBlendByPixel } from '../vertexWgsl.ts'
+import { withCopies } from '../copyLane.ts'
 import { BLEND_MAPS_WGSL } from '../mapsWgsl.ts'
 import { stageSurface } from '../stageOptions.ts'
 import { FACING_MATERIAL_MASK } from '../facing.ts'
@@ -119,7 +120,13 @@ export const blendObjectShadowShader = (
     : undefined
   return cutBlendByPixel(
     wgslModule(
-      blendVertexWgsl(false, clipping, words ?? OBJECT_SHADOW_VERTEX, offsets, graphs.length > 0),
+      blendVertexWgsl(
+        false,
+        clipping,
+        withCopies(words ?? OBJECT_SHADOW_VERTEX, graphs),
+        offsets,
+        graphs.length > 0,
+      ),
       BLEND_MAPS_WGSL,
       objectShadowStageWgsl(graphs, words),
       ...clipDirective(clipping),

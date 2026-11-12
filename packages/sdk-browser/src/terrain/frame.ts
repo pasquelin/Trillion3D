@@ -188,6 +188,7 @@ export function terrainFrame(
   const looked = viewsMoved(state, views),
     sourced = sourcesMoved(state, extra)
   if (!looked && !sourced && !state.pending) return
+  state.worked++
   stream(state)
   state.pending = false
   chooseLevels(state)

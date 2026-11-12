@@ -166,7 +166,9 @@ export interface ParticleBirth {
   /** Seconds of its travel a velocity-aligned sprite's length takes beside its size: a streak as
    *  long as the way it goes across the view in that time (a stretched billboard). @defaultValue 0 */
   stretch?: number
-  /** Its sprite's picture, a grid of frames it plays (`ParticleFlipbook`); none, a round disc. */
+  /** Its sprite's picture, a grid of frames it plays (`ParticleFlipbook`); none, a round disc. Read
+   *  when the emitter is made and at each `update`: written into after, with no `update`, it
+   *  changes nothing. */
   flipbook?: ParticleFlipbook
   /** The order its pool's particles are drawn in, each image (Niagara's sort mode): as they lie in
    *  the pool (`'none'`), or the farthest first along the view (`'viewDepth'`) or from the eye
@@ -260,7 +262,11 @@ export interface ParticleVortex {
 export interface ParticleForces {
   /** The share of its velocity a particle loses a second, exactly integrated. @defaultValue 0 */
   drag?: number
+  /** Air pulling the particles' velocity toward its own (`ParticleWind`). Read when the emitter is
+   *  made and at each `update`: written into after, with no `update`, it changes nothing. */
   wind?: ParticleWind
+  /** A swirling field moving the particles in eddies (`ParticleCurlNoise`). Read when the emitter
+   *  is made and at each `update`: written into after, with no `update`, it changes nothing. */
   curlNoise?: ParticleCurlNoise
   attractor?: ParticleAttractor
   vortex?: ParticleVortex

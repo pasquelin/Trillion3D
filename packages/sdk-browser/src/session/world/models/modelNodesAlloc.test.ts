@@ -1,6 +1,6 @@
 // A node's pose is read creating no object (`localPose`): measured as the optimiser compiles it,
-// escape analysis off, on a process of its own (`scaleControlAlloc.fixture.ts`, imported first).
-import { grown, SAMPLES } from '../../../frame/scale/scaleControlAlloc.fixture.ts'
+// escape analysis off, on a process of its own (`heapGrowth.fixture.ts`, imported first).
+import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'

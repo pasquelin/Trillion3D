@@ -2,7 +2,7 @@ import { sizedBuffer } from '../gpu/core/sizedBuffer.ts'
 import { resized } from '../../../math/src/sequence/resized.ts'
 import { ROW_WORDS } from '../visibility/types.ts'
 import { PAGE_INFO } from '../visibility/pageInfo.ts'
-import { BLEND_ITEM_WORDS, ITEM_FLAG_BITS, ITEM_FLAGS_WORD } from '../blend/items.ts'
+import { ITEM_FLAG_BITS, ITEM_FLAGS_WORD } from '../blend/items.ts'
 import type { WebgpuBlendState } from '../blend/state.ts'
 import type { TransparentTable } from '../blend/transparent/table.ts'
 import type { SessionDeformation } from './session.ts'
@@ -36,7 +36,7 @@ export const createDeformedEntries = (): DeformedEntries => ({
 export function writeDeformedEntries(
   held: DeformedEntries,
   table: TransparentTable,
-  { blendGpu, itemInts }: Pick<WebgpuBlendState, 'blendGpu' | 'itemInts'>,
+  { blendGpu, itemInts, itemWords }: Pick<WebgpuBlendState, 'blendGpu' | 'itemInts' | 'itemWords'>,
   session: Pick<SessionDeformation, 'wordOfWorld'>,
 ) {
   const { spans, pageOfEntry, itemRanges } = table
@@ -47,7 +47,7 @@ export function writeDeformedEntries(
     if (item.pagedIndex === undefined) continue
     const first = itemRanges[item.pagedIndex * 2],
       entries = itemRanges[item.pagedIndex * 2 + 1],
-      flags = itemInts[rank * BLEND_ITEM_WORDS + ITEM_FLAGS_WORD] & ITEM_FLAG_BITS
+      flags = itemInts[rank * itemWords + ITEM_FLAGS_WORD] & ITEM_FLAG_BITS
     let deform = -1
     const words = (held.words = resized(held.words, (held.count + entries) * ROW_WORDS))
     for (let entry = first; entry < first + entries; entry++) {

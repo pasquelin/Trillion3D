@@ -7,6 +7,7 @@ import { fdlibmAcos, fdlibmSin } from '../float/trig.ts'
 import { HALF_PI } from '../constants.ts'
 import type { NumberSink } from '../matrix/matrix4.ts'
 import { NORMAL_SQUARES, plainLength3 } from '../vector/vector.ts'
+import { rotateVectorByQuaternion } from './rotateVector.ts'
 
 /** Quaternion of a rotation of `angle` radians about a unit axis. */
 export function axisAngleQuaternion(out: Float64Array, axis: ArrayLike<number>, angle: number) {
@@ -321,7 +322,10 @@ export function slerpOnArcUnit(
   return out
 }
 
-/** Rotates `(x, y, z)` by the unit quaternion `q`. */
+/** The numbers `rotateByQuaternion` turns, as `rotateVectorByQuaternion` reads them. */
+const handed = /* @__PURE__ */ new Float64Array(3)
+
+/** Rotates `(x, y, z)` by the unit quaternion `q` into `out` (`rotateVectorByQuaternion`). */
 export function rotateByQuaternion(
   out: Float64Array,
   q: ArrayLike<number>,
@@ -329,13 +333,10 @@ export function rotateByQuaternion(
   y: number,
   z: number,
 ) {
-  const tx = 2 * (q[1] * z - q[2] * y),
-    ty = 2 * (q[2] * x - q[0] * z),
-    tz = 2 * (q[0] * y - q[1] * x)
-  out[0] = x + q[3] * tx + q[1] * tz - q[2] * ty
-  out[1] = y + q[3] * ty + q[2] * tx - q[0] * tz
-  out[2] = z + q[3] * tz + q[0] * ty - q[1] * tx
-  return out
+  handed[0] = x
+  handed[1] = y
+  handed[2] = z
+  return rotateVectorByQuaternion(out, q, handed)
 }
 
 /** Sign of the second product in each of `x, y, z, w`, by the order the three turns compose in. */

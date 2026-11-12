@@ -22,7 +22,7 @@ import { NODE_MAX, NODE_MIN } from '../nodeLayout.ts'
 import { SPRITE_UNCULLED } from '../../../visibility/shader/spriteWgsl.ts'
 import { mirrorKey } from '../../cut/adoption/denseKeys.ts'
 import { TREE_REFIT_WGSL } from './treeRefitWgsl.ts'
-import { TREE_LEAVES_WGSL } from '../../../placement/tree/treeLeavesWgsl.ts'
+import { TREE_LEAVES_WGSL, treeLeavesWgsl } from '../../../placement/tree/treeLeavesWgsl.ts'
 import { NODE_TABLE } from '../nodeTable.ts'
 import {
   DOUBLE_HELPERS,
@@ -197,8 +197,14 @@ export function treeChange(dag: PackedDag, roots: readonly { world: { elements: 
 
 /** The leaves the shipped leaves pass (`placement/tree/treeLeavesWgsl.ts`) writes over `roots`
  *  packed as `dag`, `LEAF_DOUBLES` doubles each, or the box's six where the cut is not `parented`:
- *  each placement's box and, after it, the ball and error of the group above its root. */
-export function leavesWritten(dag: PackedDag, roots: readonly DagRoot[], parented = true) {
+ *  each placement's box and, after it, the ball and error of the group above its root. With
+ *  `records`, the placements' records, the pass of a session that draws copies that fade. */
+export function leavesWritten(
+  dag: PackedDag,
+  roots: readonly DagRoot[],
+  parented = true,
+  records?: readonly { customDepth: number; wpoCentre: readonly number[] }[],
+) {
   const stride = leafStride(parented)
   const members: Pair[] = Array.from({ length: roots.length * stride }, () => [0, 0])
   // The cut's nodes as their record table holds them (`nodeTable.ts`).
@@ -208,7 +214,7 @@ export function leavesWritten(dag: PackedDag, roots: readonly DagRoot[], parente
   for (let n = 0; n < count; n++)
     nodes.set('Node', n, words.subarray(n * DAG_NODE_FLOATS, (n + 1) * DAG_NODE_FLOATS))
   const run = shaderRun<{ writeLeaf(w: number): void }>(
-    TREE_LEAVES_WGSL,
+    records ? treeLeavesWgsl(true) : TREE_LEAVES_WGSL,
     [
       ...DOUBLE_HELPERS,
       ...['dLess', 'dMin', 'dMax', 'fromF32', 'carriedBox', 'nodesNode', 'nodesWord'],
@@ -220,6 +226,7 @@ export function leavesWritten(dag: PackedDag, roots: readonly DagRoot[], parente
       frames: frameTableOf(dag),
       members,
       [LEAF_STRIDE_CONSTANT]: stride,
+      ...(records && { copyRecords: records }),
     },
   )
   for (let w = 0; w < roots.length; w++) run.writeLeaf(w)

@@ -1,8 +1,11 @@
-// The step words of every step an image takes, every pool's, in one uniform buffer read at dynamic
-// offsets (`webgpuParticles.ts`): one write a frame, however many pools and steps — a pool's warm-up
-// takes as many slots as steps —, and the groups that bind it made again only when it grows.
+// The words of every step an image takes, every pool's, in one buffer read at dynamic offsets
+// (`webgpuParticles.ts`): each arena's rounds — their sets' heads, their entries, their sights —,
+// each sort's and each re-expression's, one write a frame, however many pools and steps — a pool's
+// warm-up takes as many entries as steps —, and the groups that bind it made again only when it
+// grows.
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { uniformSlots } from '../../session/memory/pools.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { STEP } from './stepLayout.ts'
 import type { StepTarget } from './stepWords.ts'
 
@@ -11,10 +14,11 @@ const FIRST_SLOTS = 16
 
 /**
  * The image's step slots on `device`: `reserve(n)` makes room for slot `n`'s words (the processor's
- * copy doubled when it is full, its words kept), `send(n)` writes the first `n` slots to the GPU in
- * one write — the buffer made again at the processor's size when it grew, `generation` then
- * counting one more: every group that binds `buffer` is made again. `offset(n)` is slot `n`'s
- * dynamic offset, one array a slot, kept.
+ * copy doubled when it is full, its words kept), `send(n, past)` writes the first `n` slots to the
+ * GPU in one write — the buffer made again at the processor's size, `past` bytes beyond, when it
+ * grew, `generation` then counting one more: every group that binds `buffer` is made again. A
+ * binding of `past` bytes at most from a slot's offset stays within it, the arenas' runs of entries
+ * bound as storage. `offset(n)` is slot `n`'s dynamic offset, one array a slot, kept.
  */
 export function createStepSlots(device: GPUDevice) {
   const slots = uniformSlots(device.limits, 0, STEP.words, true)
@@ -39,23 +43,22 @@ export function createStepSlots(device: GPUDevice) {
     },
     base: (n: number) => n * stride,
     offset: (n: number) => slots.offset(n),
-    /** The bytes one slot's struct holds: the size every group binds the buffer with. */
-    size: STEP.words * 4,
     get buffer() {
       return made
     },
     get generation() {
       return generation
     },
-    /** Writes slots `0` to `n − 1` to the GPU; none, nothing. */
-    send(n: number) {
+    /** Writes slots `0` to `n − 1` to the GPU, `past` bytes held beyond them; none, nothing. */
+    send(n: number, past: number) {
       if (!n) return
-      if (!made || made.size < count * slots.stride) {
-        made?.destroy()
+      if (!made || made.size < count * slots.stride + past) {
+        // An encoder not yet submitted may name it: destroyed after the frame's submit.
+        if (made) retire(device, made)
         made = device.createBuffer({
           label: `${PARTICLES_PASS} steps`,
-          size: count * slots.stride,
-          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+          size: count * slots.stride + past,
+          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
         })
         generation++
       }

@@ -4,6 +4,7 @@ import {
   normalizeQuaternion,
 } from '../../../../math/src/quaternion/quaternion.ts'
 import { POSITION_VALUES, QUATERNION_VALUES } from '../../../../math/src/batch/strides.ts'
+import { WEIGHED, handed } from './handOver.ts'
 
 /** The width of each pose value of a node, by its field: a scale has a position's. */
 const POSE_WIDTHS = {
@@ -94,9 +95,11 @@ export class Blend {
     this.single = false
     this.adds = false
   }
-  /** Adds one action's sample, counted `weight`; rotations on the sum's hemisphere. A rotation
-   *  arrives unit, as `sample` gives it: alone at weight 1 it is written as it is. */
-  add(value: ArrayLike<number>, weight: number) {
+  /** Adds one action's sample, counted `handed[WEIGHED]` (`handOver.ts`); rotations on the sum's
+   *  hemisphere. A rotation arrives unit, as `sample` gives it: alone at weight 1 it is written as
+   *  it is. */
+  add(value: ArrayLike<number>) {
+    const weight = handed[WEIGHED]
     this.single = !this.filled
     if (!this.filled) {
       // Into a zero sum: no hemisphere to keep, and `0 + x` is `x`, a negative zero made positive.
@@ -112,9 +115,11 @@ export class Blend {
     for (let c = 0; c < this.sum.length; c++) this.sum[c] += sign * weight * value[c]
     this.weight += weight
   }
-  /** Adds an additive action's difference to its clip's reference pose, counted `weight`: a
-   *  vector's difference scaled, a rotation's partial turn from identity composed on. */
-  addDifference(difference: ArrayLike<number>, weight: number) {
+  /** Adds an additive action's difference to its clip's reference pose, counted
+   *  `handed[WEIGHED]`: a vector's difference scaled, a rotation's partial turn from identity
+   *  composed on. */
+  addDifference(difference: ArrayLike<number>) {
+    const weight = handed[WEIGHED]
     if (!this.adds) {
       this.added.fill(0)
       if (this.rotation) this.added[3] = 1
@@ -135,7 +140,10 @@ export class Blend {
   write() {
     // One unit sample at weight 1, nothing added on top: already unit, normalised once only.
     const unit = this.rotation && this.single && this.weight === 1 && !this.adds
-    if (this.weight < 1) this.add(this.rest, 1 - this.weight)
+    if (this.weight < 1) {
+      handed[WEIGHED] = 1 - this.weight
+      this.add(this.rest)
+    }
     const out = this.sum
     // A division by exactly 1 changes no bit.
     if (this.weight !== 1) for (let c = 0; c < out.length; c++) out[c] /= this.weight
@@ -202,13 +210,16 @@ export class Blends {
     }
     return blend
   }
-  /** Adds one action's sample to `blend` for this frame; a negative weight counts 0. */
-  add(blend: Blend, value: ArrayLike<number>, weight: number) {
-    this.touch(blend).add(value, Math.max(0, weight))
+  /** Adds one action's sample to `blend` for this frame, counted `handed[WEIGHED]`
+   *  (`handOver.ts`); a negative weight counts 0. */
+  add(blend: Blend, value: ArrayLike<number>) {
+    handed[WEIGHED] = Math.max(0, handed[WEIGHED])
+    this.touch(blend).add(value)
   }
-  /** Adds an additive action's difference to `blend` for this frame. */
-  addDifference(blend: Blend, difference: ArrayLike<number>, weight: number) {
-    this.touch(blend).addDifference(difference, Math.max(0, weight))
+  /** Adds an additive action's difference to `blend` for this frame, as `add` counts it. */
+  addDifference(blend: Blend, difference: ArrayLike<number>) {
+    handed[WEIGHED] = Math.max(0, handed[WEIGHED])
+    this.touch(blend).addDifference(difference)
   }
   /** Writes every blend touched this update, then forgets them. */ write() {
     const touched = this.touched

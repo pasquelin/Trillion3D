@@ -1,4 +1,5 @@
 import { createPlacementInfo, type PlacementInfoSource } from './placementInfo.ts'
+import type { PlacementOf } from '../../placement/rows/rows.ts'
 import type { objectOffsetRow } from '../rows/page/offsetRow.ts'
 import {
   PLACEMENT_INFO,
@@ -6,10 +7,15 @@ import {
   PLACEMENT_INFO_WORDS,
 } from '../dag/info/placementInfoLayout.ts'
 
-/** The `word` of the records the placements write for `rows`, by rank. */
+/** The `word` of the records the placements write for `rows`, by rank — the `offset`-th past it —:
+ *  each placement reading the row `copies` names for its rank, none by default, its bounds centred
+ *  at `centres[rank]` (the origin by default). */
 export function placementWords(
   rows: (ReturnType<typeof objectOffsetRow> | undefined)[],
   word: keyof typeof PLACEMENT_INFO.at,
+  copies: readonly (PlacementOf | undefined)[] = [],
+  centres: readonly (readonly number[] | undefined)[] = [],
+  offset = 0,
 ) {
   const info = createPlacementInfo()
   const source: PlacementInfoSource = {
@@ -20,6 +26,10 @@ export function placementWords(
     pageBase: () => 0,
     outputs: () => undefined,
     pageCount: () => 0,
+    row: (rank) => copies[rank],
+    centre: (rank, into) => into.set(centres[rank] ?? [0, 0, 0]),
+    drawsCopy: () => {},
+    cullMoved: () => {},
   }
   info.bind(source)
   info.markAll(rows.length)
@@ -30,7 +40,7 @@ export function placementWords(
       writeBuffer: (_: GPUBuffer, at: number, data: Uint32Array) => {
         for (let k = 0; k * PLACEMENT_INFO_WORDS < data.length; k++)
           written[at / PLACEMENT_INFO_BYTES + k] =
-            data[k * PLACEMENT_INFO_WORDS + PLACEMENT_INFO.at[word]]
+            data[k * PLACEMENT_INFO_WORDS + PLACEMENT_INFO.at[word] + offset]
       },
     },
   } as unknown as GPUDevice

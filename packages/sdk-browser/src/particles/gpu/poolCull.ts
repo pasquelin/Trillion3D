@@ -12,7 +12,7 @@ import {
   FRUSTUM_PLANE_VALUES,
 } from '../../../../math/src/geometry/frustum/frustum.ts'
 import type { PoolRing } from './poolStep.ts'
-import { rateShare } from './qualityShare.ts'
+import { shareInto } from './qualityShare.ts'
 
 /** What the culling reads of the image: the view's planes in the world, the eye, and the world's
  *  clock in seconds (a pause holds it). */
@@ -29,17 +29,16 @@ export const cullView = (): CullView => ({
   time: 0,
 })
 
-/** Writes the image's view into `view`: its planes from the world's `viewProj`, its `eye`, the
- *  world's clock `time`. */
+/** Writes the image's view `seen` into `view`: its planes from the world's `viewProj`, its `eye`,
+ *  the world's clock `time` — read here, never handed (docs/engine/rules-across-files.md, "No
+ *  garbage in a frame"). */
 export function seeView(
   view: CullView,
-  viewProj: ArrayLike<number>,
-  eye: ArrayLike<number>,
-  time: number,
+  seen: { readonly viewProj: ArrayLike<number>; readonly eye: ArrayLike<number>; time: number },
 ) {
-  frustumPlanesFromMatrix(view.planes, viewProj)
-  view.eye.set(eye)
-  view.time = time
+  frustumPlanesFromMatrix(view.planes, seen.viewProj)
+  view.eye.set(seen.eye)
+  view.time = seen.time
 }
 
 /** Whether `pool`'s `cull` culls it from `view`, the world's time it was last seen kept in `ring`
@@ -79,7 +78,7 @@ export function cullUnheld(pool: ParticlePool, view: CullView) {
 
 /**
  * Culls or wakes `pool` from `view` (`culls`): culled, its rate spawns nothing, else its share at
- * the world's effects quality (`PoolRing.share`, `rateShare`).
+ * the world's effects quality (`PoolRing.share`, `shareInto`).
  * Culled to `'asleepAndClear'`, the default, it is emptied, nothing asked ahead; woken from it,
  * started again, its warm-up asked.
  */
@@ -92,5 +91,5 @@ export function cullPool(pool: ParticlePool, ring: PoolRing, view: CullView) {
       if (culled) pool.ahead = 0
     }
   }
-  ring.share = rateShare(pool)
+  shareInto(ring, pool)
 }

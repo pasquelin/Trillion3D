@@ -155,6 +155,10 @@ export interface VsmRenderScene {
    *  placement that names one; those of the instances of an instanced mesh only while the host did not
    *  turn their cull off (`instances`, `cutDrawDistanceCulling`). */
   drawDistance?: { scale: number; instances: boolean }
+  /** The placements' records of a session that draws copies of models' instances
+   *  (`WebgpuVisState.drawsCopies`), which the candidates measure a copy that fades to its whole
+   *  copy's centre by (`renderCandidatesWgsl.ts`, `copies`); none in a session that draws none. */
+  copies?: GPUBuffer
   /** The families the frame's pipelines were compiled for (the plan's `tiers`): the raster draws
    *  no tier past them (`vsmEncodeRaster`). */
   tiers: CompiledTiers

@@ -23,6 +23,7 @@ export type {
 } from '../../sdk-browser/src/session/saved/gltf/export.ts'
 export type {
   GltfAccessor,
+  GltfAnimation,
   GltfDocument,
   GltfImage,
   GltfMesh,
@@ -30,6 +31,7 @@ export type {
   GltfPrimitive,
 } from '../../sdk-browser/src/session/saved/gltf/document.ts'
 export type {
+  GltfBoundClip,
   GltfSkipped,
   GltfSkipReason,
 } from '../../sdk-browser/src/session/saved/gltf/context.ts'

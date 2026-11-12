@@ -190,7 +190,7 @@ test('a graph made again and again on one mixer, each disposed, leaves it the ac
     const graph = createGraph(mixer, { states: { idle: { clip: idle }, walk: { clip: walk } } })
     const write = richUpdate.write!
     richUpdate.write = (on, actions, ...rest) => (
-      walked.add(actions.size),
+      walked.add(actions.length),
       write(on, actions, ...rest)
     )
     mixer.update(0.1)

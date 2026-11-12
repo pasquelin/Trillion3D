@@ -1,9 +1,9 @@
 // A moved frame of the retained ranks reserves no block of the arena and makes no list (#1580): the
 // kernel reads the tables and lists where they live, and the difference writes into lists it holds.
 // Measured as the optimiser compiles it, escape analysis off, on a process of its own
-// (`scaleControlAlloc.fixture.ts`, imported first): a block reserved, a view or a list made a frame
-// weighs sixteen bytes at least.
-import { grown, SAMPLES } from '../../frame/scale/scaleControlAlloc.fixture.ts'
+// (`heapGrowth.fixture.ts`, imported first): a block reserved, a view or a list made a frame weighs
+// sixteen bytes at least.
+import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Ranked } from './rankClosures.ts'

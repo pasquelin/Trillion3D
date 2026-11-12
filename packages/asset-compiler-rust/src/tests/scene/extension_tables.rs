@@ -7,7 +7,7 @@
 //! field it comes from.
 use super::*;
 
-use super::scene_tables::{published, published_folder};
+use super::scene_tables::{published, published_folder, with_bounds};
 
 #[test]
 fn the_cameras_are_carried_as_declared_and_the_lamps_only_by_lights_json() {
@@ -92,6 +92,52 @@ fn a_blended_surface_and_its_physical_extensions_are_carried() {
         }),
         "the host's names and defaults, nothing the material does not declare, and no sheen: the clear coat takes the surface before the cloth"
     );
+}
+
+// What a material declares and the image does not show is told on the tables' step as every
+// warning of it is (`TablesWarning`): its code, the material's rank, and words naming the
+// material — where it carried the material's name in place of its rank, and no words.
+#[test]
+fn a_material_s_extensions_the_image_does_not_show_are_told_by_rank_and_in_words() {
+    let (root, mut options) = fixture();
+    options.scope = "full".into();
+    let mut gltf = read_gltf(&options);
+    with_bounds(&mut gltf);
+    gltf["materials"] = json!([{"name": "glass", "extensions": {
+        "KHR_materials_specular": {"specularColorFactor": [1.0, 0.5, 0.5]},
+        "KHR_materials_iridescence": {"iridescenceFactor": 1.0},
+        "KHR_materials_sheen": {},
+        "KHR_materials_clearcoat": {"clearcoatFactor": 1.0},
+    }}]);
+    gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
+    write_gltf(&options, &gltf, None);
+    let told = std::sync::Mutex::new(Vec::new());
+    compile(&options, |event| {
+        if event["phase"] == "tables" {
+            let warnings = event["warnings"].as_array().cloned().unwrap_or_default();
+            told.lock().expect("told").extend(warnings);
+        }
+    })
+    .expect("compile");
+    let glass = |code: &str, what: &str| json!({"code": code, "material": 0, "message": format!("material glass: {what}")});
+    assert_eq!(
+        told.into_inner().expect("told"),
+        [
+            glass(
+                "gltf-specular-color-not-drawn",
+                "its specular colour is kept, not drawn"
+            ),
+            glass(
+                "gltf-iridescence-not-drawn",
+                "its iridescence is kept, not drawn"
+            ),
+            glass(
+                "gltf-sheen-dropped",
+                "its sheen is dropped: its coat or its transmission takes the surface",
+            ),
+        ]
+    );
+    fs::remove_dir_all(root).expect("cleanup");
 }
 
 #[test]

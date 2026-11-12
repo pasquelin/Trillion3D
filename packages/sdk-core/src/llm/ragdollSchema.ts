@@ -5,10 +5,12 @@
  * (`../physics/ragdoll/ragdollSpec.ts`, `ragdollTuning.ts`, `DEFAULT_PHYSICS_BUDGET`), as
  * `SKY_SCHEMA` and `STRUCTURED_FIELDS_SCHEMA` publish theirs.
  */
+import type { SettingUnit } from './fieldUnits.ts'
 import type { JsonSchemaProperty } from './types.ts'
 import { ragdollFormOption } from './ragdollOptionSchema.ts'
 import { withUnits } from './schemaParts.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../physics/options.ts'
+import { RAGDOLL_ACT_NAMES } from '../physics/ragdoll/ragdollActs.ts'
 import { RAGDOLL_BEHAVIOURS, RAGDOLL_STATES } from '../physics/ragdoll/ragdollBehaviours.ts'
 import {
   RAGDOLL_CENTRE_BOUNDS,
@@ -75,13 +77,27 @@ const number = (
 /** What each tuning unit counts. */
 const UNITS: Record<RagdollTuningUnit, string> = {
   ratio: 'a plain number',
+  count: 'a whole number',
   seconds: 'seconds',
+  hertz: 'hertz',
+  kilogramsPerCubicMetre: 'kg/m³',
+  megapascals: 'megapascals',
   radians: 'radians',
   radiansPerSecond: 'radians a second',
   legs: "the body's legs (measures.leg)",
   arms: "the body's arms (measures.arm)",
   heights: "the body's heights (measures.height)",
   legsPerSecond: "the body's legs a second (measures.leg)",
+}
+
+/** The unit a form shows beside a tuning value: a time's, a rate's, an angle's or a density's; a
+ *  plain number, a count and a length of the body's own carry none. */
+const SHOWN: Partial<Record<RagdollTuningUnit, SettingUnit>> = {
+  seconds: 'seconds',
+  hertz: 'hertz',
+  kilogramsPerCubicMetre: 'kilogramsPerCubicMetre',
+  radians: 'radians',
+  radiansPerSecond: 'radiansPerSecond',
 }
 
 /** Each behaviour of `RAGDOLL_TUNING` and its values, each by its unit and bounds. */
@@ -95,10 +111,13 @@ const TUNING = Object.fromEntries(
         properties: Object.fromEntries(
           Object.entries(values).map(([name, { default: value, minimum, maximum, unit }]) => [
             name,
-            number(
-              { default: value, minimum, maximum },
-              `${group}.${name}, in ${UNITS[unit]}: lengths scaled to the body it drives.`,
-            ),
+            {
+              ...number(
+                { default: value, minimum, maximum },
+                `${group}.${name}, in ${UNITS[unit]}: lengths scaled to the body it drives.`,
+              ),
+              ...(SHOWN[unit] && { unit: SHOWN[unit] }),
+            },
           ]),
         ),
       } satisfies JsonSchemaProperty,
@@ -218,6 +237,9 @@ const PART = withUnits(PART_FIELDS, {
     planeHalfCone: 'radians',
     twistMin: 'radians',
     twistMax: 'radians',
+    planeCentre: 'radians',
+    normalCentre: 'radians',
+    soft: { margin: 'radians', frequency: 'hertz' },
   },
 })
 
@@ -322,7 +344,10 @@ export const RAGDOLL_SCHEMA = {
       RAGDOLL_DAMPING.tumble,
       'The share a second the whole body loses of its spin about its centre of mass past tumbleAbove — a somersault, a cartwheel —; 0 tumbles freely.',
     ),
-    tumbleAbove: number(RAGDOLL_DAMPING.tumbleAbove, 'The spin, rad/s, a tumble is damped above.'),
+    tumbleAbove: {
+      ...number(RAGDOLL_DAMPING.tumbleAbove, 'The spin, rad/s, a tumble is damped above.'),
+      unit: 'radiansPerSecond',
+    },
   },
   shot: {
     snap: number(
@@ -360,51 +385,68 @@ export const RAGDOLL_SCHEMA = {
       default: 0,
       description: 'The hand that reaches: -1 the left, 1 the right, 0 both.',
     },
-    strength: number(
-      RAGDOLL_GRIP.strength,
-      'The pull, newtons, past which a gripping hand lets go — one holding fast what it carries counts its twist too, as the pull it makes at the fingers —; 0 never lets go.',
-    ),
+    strength: {
+      ...number(
+        RAGDOLL_GRIP.strength,
+        'The pull, newtons, past which a gripping hand lets go — one holding fast what it carries counts its twist too, as the pull it makes at the fingers —; 0 never lets go.',
+      ),
+      unit: 'newtons',
+    },
     pull: number(
       RAGDOLL_GRIP.pull,
       'How far the gripping arms bend to lift the body, from 0 (each keeps the shape it gripped with: it hangs at arm’s length) to 1 (a pull-up).',
     ),
   },
   weapon: {
-    muzzle: vector(
-      "Where the weapon's line of fire leaves it, in its object's frame, metres; [0, 0, 0] by default.",
-    ),
+    muzzle: {
+      ...vector(
+        "Where the weapon's line of fire leaves it, in its object's frame, metres; [0, 0, 0] by default.",
+      ),
+      unit: 'metres',
+    },
     direction: vector('The way its line of fire goes, in its frame; [0, 0, 1] by default.'),
     support: vector(
       "Where the other hand holds it, in its frame — a rifle's fore-end —; left out, one hand alone holds it.",
     ),
   },
   tuning: TUNING,
-  measures: {
-    height: number(
-      { exclusiveMinimum: 0 },
-      "The body at rest, metres, from its lowest capsule to the top of its head: tuning's heights.",
-    ),
-    leg: number(
-      { exclusiveMinimum: 0 },
-      "From a hip's joint to the sole — its calf's, with no foot —, metres, the legs' mean: tuning's legs; 0.53 of the height for a body with no leg.",
-    ),
-    arm: number(
-      { exclusiveMinimum: 0 },
-      "From a shoulder's joint to the hand's tip — its forearm's, with no hand —, metres, the arms' mean: tuning's arms; 0.44 of the height for a body with no arm.",
-    ),
-  },
+  measures: withUnits(
+    {
+      height: number(
+        { exclusiveMinimum: 0 },
+        "The body at rest, metres, from its lowest capsule to the top of its head: tuning's heights.",
+      ),
+      leg: number(
+        { exclusiveMinimum: 0 },
+        "From a hip's joint to the sole — its calf's, with no foot —, metres, the legs' mean: tuning's legs; 0.53 of the height for a body with no leg.",
+      ),
+      arm: number(
+        { exclusiveMinimum: 0 },
+        "From a shoulder's joint to the hand's tip — its forearm's, with no hand —, metres, the arms' mean: tuning's arms; 0.44 of the height for a body with no arm.",
+      ),
+    },
+    { height: 'metres', leg: 'metres', arm: 'metres' },
+  ),
   behaviours: {
     id: {
       type: 'string',
       enum: RAGDOLL_BEHAVIOURS.map((row) => row.id),
       description:
-        "A behaviour of the catalogue (RAGDOLL_BEHAVIOURS): ragdoll.perform(id, params?) starts it by its trigger — a reflex's weight, a shot with one reaction, a call, a setting —, each param at its row's default unless given; ragdoll.show(id, params?) plays it whole — the reflexes its row sets, its trigger, then what its row does to the body. 'attach' is a joint the page adds to the world: both refuse it.",
+        "A behaviour of the catalogue (RAGDOLL_BEHAVIOURS): ragdoll.perform(id, params?) starts it by its trigger — a reflex's weight, a shot with one reaction, a call, a setting, an act, a group of the tuning —, each param at its row's default unless given; ragdoll.show(id, params?) plays it whole — the reflexes its row sets, its trigger, then what its row does to the body. 'attach' is a joint the page adds to the world: both refuse it.",
     },
     state: {
       type: 'string',
       enum: RAGDOLL_STATES,
       description:
         "What ragdoll.is(state) reads, as the simulation last told: 'standing' on its feet — neither limp, fallen, its balance lost, nor on its knees —, else what its reflexes tell. A row's `ends` is the state its showing ends in.",
+    },
+  },
+  acts: {
+    name: {
+      type: 'string',
+      enum: RAGDOLL_ACT_NAMES,
+      description:
+        "An act of the table (RAGDOLL_ACTS, each with its summary): ragdoll.act(name, options?) asks it of an 'active' ragdoll — a 'limp' one takes what asks no balance of it —, options what the act takes (RAGDOLL_ACTS[name].takes): toward a way, at a point, object what it is about, random a way of its own, part and side, weight from 0 to 1, value its own number in the unit and bounds RAGDOLL_ACTS[name].value gives; several run at once. ragdoll.act(name, null) lets go of a held one, one over by itself starts anew each time it is asked; ragdoll.acting(name) reads whether it is held.",
     },
   },
   getUpClips: {

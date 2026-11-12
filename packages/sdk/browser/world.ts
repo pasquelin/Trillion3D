@@ -90,6 +90,7 @@ export type { CineCameraOptions } from '../../sdk-core/src/world/camera/cine/cin
 export type { CineLensField, FocusMethod } from '../../sdk-core/src/world/camera/cine/lensFields.ts'
 export type {
   Clip,
+  ClipEvent,
   ClipMoment,
   Track,
   TrackBinding,

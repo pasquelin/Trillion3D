@@ -27,6 +27,7 @@ import {
   worldOf,
 } from '../../../packages/sdk-browser/src/geometry/dag/records.fixture.ts'
 import { CLUSTER_TRANSPARENT } from '../../../packages/sdk-browser/src/geometry/dag/clusterFlags.ts'
+import { DAG_COPIES_BINDING } from '../../../packages/sdk-browser/src/geometry/dag/shader/bindings.ts'
 import { VISIBLE_RECORD_WORDS } from '../../../packages/sdk-browser/src/geometry/dag/visible/layout.ts'
 import {
   NO_SPLIT,
@@ -150,10 +151,14 @@ export function simulateComputeDispatch(
     if (!poolSort) throw new Error('a pool sort the double does not replay')
     return poolSort(computeBind.entries, offsets)
   }
-  // The selection binds one table per `DAG_SLOT` name: one missing is a validation error.
-  const slots = Object.keys(DAG_SLOT).length
-  if (computeBind.entries.length !== slots)
-    throw new Error(`dag selection bind group requires ${slots} entries`)
+  // A table at each `DAG_SLOT` number and nothing else but, in the cut of a session that draws
+  // copies, the placements' records (`DAG_COPIES_BINDING`), which the double reads not: one missing,
+  // one more or one twice is a validation error.
+  const slots = Object.values(DAG_SLOT),
+    bound = new Set(computeBind.entries.map((e) => e.binding)),
+    wanted = slots.length + (bound.has(DAG_COPIES_BINDING) ? 1 : 0)
+  if (computeBind.entries.length !== wanted || !slots.every((binding) => bound.has(binding)))
+    throw new Error(`dag selection bind group requires its ${slots.length} tables`)
   // A record table reads as its texture's words, laid as its buffer was (`dag/cut/cutTables.ts`).
   const byBinding = new Map(computeBind.entries.map((e) => [e.binding, boundData(e.resource)]))
   const boundWorlds = boundResource(computeBind.entries, DAG_SLOT.worlds),

@@ -15,6 +15,8 @@ pub(crate) mod small;
 #[cfg(test)]
 pub(crate) mod soft;
 #[cfg(test)]
+pub(crate) mod surface;
+#[cfg(test)]
 pub(crate) mod voronoi;
 use super::cut::tolerance;
 use super::declared::declared_matter;

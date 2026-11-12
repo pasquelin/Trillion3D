@@ -11,7 +11,7 @@ import { DAG_READING_WGSL } from './snapshotWgsl.ts'
 import { DAG_WANTED_WGSL } from './wantedWgsl.ts'
 import { DAG_LEVEL_WGSL } from './levelWgsl.ts'
 import { DAG_ASKING_WGSL } from './askingWgsl.ts'
-import { DAG_DRAW_DISTANCE_WGSL } from './drawDistanceWgsl.ts'
+import { DAG_DRAW_DISTANCE_COPIES_WGSL, DAG_DRAW_DISTANCE_WGSL } from './drawDistanceWgsl.ts'
 import { DAG_ROOT_PARENT_WGSL } from './rootParentWgsl.ts'
 import { DAG_CLIP_PLANE_WGSL, DAG_NO_CLIP_PLANE_WGSL } from './clipPlaneWgsl.ts'
 import { DAG_VIEW_FILTER_WGSL } from './viewFilterWgsl.ts'
@@ -99,8 +99,9 @@ fn dagPrepare(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n
 `
 
 /** The `DAG_*_WGSL` fragments are this program's parts, which it lists all (`docs/MATHS.md`, "The
- *  WGSL library"), but for the clip plane's (`dagSelectionShader`). */
-const DAG_SELECTION_PARTS = [
+ *  WGSL library"), but for the clip plane's (`dagSelectionShader`); the draw distance's of a session
+ *  that draws copies or not (`copies`). */
+const dagSelectionParts = (copies: boolean) => [
   DAG_ACCESS_WGSL,
   DAG_BINDINGS_WGSL,
   DAG_PRIMITIVE_WGSL,
@@ -115,7 +116,7 @@ const DAG_SELECTION_PARTS = [
   DAG_WANTED_WGSL,
   DAG_LEVEL_WGSL,
   DAG_ASKING_WGSL,
-  DAG_DRAW_DISTANCE_WGSL,
+  copies ? DAG_DRAW_DISTANCE_COPIES_WGSL : DAG_DRAW_DISTANCE_WGSL,
   DAG_ROOT_PARENT_WGSL,
   DAG_VIEW_FILTER_WGSL,
   DAG_LISTS_WGSL,
@@ -139,9 +140,11 @@ const DAG_SELECTION_PARTS = [
 
 /** The selection kernel; `clipPlane`, the project switch (`cutClipPlane`) is on: the cut then culls
  *  by a view's clip plane (`DAG_CLIP_PLANE_WGSL`), else its text holds none of that code
- *  (`DAG_NO_CLIP_PLANE_WGSL`). */
-export const dagSelectionShader = (clipPlane: boolean) =>
+ *  (`DAG_NO_CLIP_PLANE_WGSL`); `copies`, the session draws copies of models' instances
+ *  (`WebgpuVisState.drawsCopies`): a copy that fades is then culled at its whole copy's centre
+ *  (`DAG_DRAW_DISTANCE_COPIES_WGSL`), else the text holds no word of copies. */
+export const dagSelectionShader = (clipPlane: boolean, copies = false) =>
   wgslProgram(DAG_SELECTION_TEXT, [
-    ...DAG_SELECTION_PARTS,
+    ...dagSelectionParts(copies),
     clipPlane ? DAG_CLIP_PLANE_WGSL : DAG_NO_CLIP_PLANE_WGSL,
   ])

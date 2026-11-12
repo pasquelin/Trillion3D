@@ -1,8 +1,8 @@
 // A page that writes its source's settings and a grid's range at every frame, each the value it
 // holds, creates nothing (`partitionCode.ts`): no member made again, no frame asked — measured as
 // the optimiser compiles it, escape analysis off, on a process of its own
-// (`scaleControlAlloc.fixture.ts`, imported first).
-import { grown, SAMPLES } from '../frame/scale/scaleControlAlloc.fixture.ts'
+// (`heapGrowth.fixture.ts`, imported first).
+import { grown, SAMPLES } from '../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PartitionGrid } from '../../../sdk-core/src/scene/core/tablePartition.ts'

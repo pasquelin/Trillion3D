@@ -154,12 +154,12 @@ export class Scene extends Object3D {
   /** The scene, or the subtree `root`, as a binary glTF 2.0 file (`.glb`) another tool reads back:
    *  the nodes and their poses, each mesh's geometry from its vertex lists (an instanced mesh's
    *  placements as `EXT_mesh_gpu_instancing`), the materials as metal-rough ones with their
-   *  `KHR_materials_*` and their pictures as PNG, the lamps as `KHR_lights_punctual`, the cameras.
-   *  `helper` marks are left out. A loaded model, whose vertices live in GPU pages, is not inlined:
-   *  its node is written empty with its manifest address, and it is listed in `skipped` with
-   *  whatever else glTF cannot hold.
+   *  `KHR_materials_*` and their pictures as PNG, the lamps as `KHR_lights_punctual`, the cameras,
+   *  the clips given (`options.animations`) with their events. `helper` marks are left out. A
+   *  loaded model, whose vertices live in GPU pages, is not inlined: its node is written empty with
+   *  its manifest address, and it is listed in `skipped` with whatever else glTF cannot hold.
    *  @param root - The subtree to write, placed where the scene shows it; the whole scene unset.
-   *  @param options - A camera to write beside it (`world.camera`). */
+   *  @param options - A camera to write beside it (`world.camera`), the clips to write. */
   async exportGlb(root: Object3D = this, options?: GltfExportOptions): Promise<GlbExport> {
     const gltf = await families.gltfExport.load()
     return gltf.exportGlb(root, options)
@@ -167,7 +167,7 @@ export class Scene extends Object3D {
   /** `exportGlb`'s content as a glTF 2.0 document (`.gltf`) and the bytes of its one buffer, named
    *  `options.bufferUri` (`'scene.bin'` unset): the pictures live in that buffer too.
    *  @param root - The subtree to write; the whole scene unset.
-   *  @param options - A camera to write beside it, the buffer's address. */
+   *  @param options - A camera to write beside it, the clips to write, the buffer's address. */
   async exportGltf(root: Object3D = this, options?: GltfExportOptions): Promise<GltfExport> {
     const gltf = await families.gltfExport.load()
     return gltf.exportGltf(root, options)
