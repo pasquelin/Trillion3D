@@ -50,6 +50,11 @@ const byProgram = new Map<string, Map<number, GraphClass>>()
 const classes: (GraphClass | undefined)[] = []
 /** The censuses taken (`releaseGraphClasses`). */
 let census = 0
+/** The classes made, and those made when `copyReaders` was last read: whether a class reads what a
+ *  copy carries is read again only once one was made (`classesReadCopies`). */
+let classesMade = 0,
+  readAt = 0,
+  copyReaders = false
 /** The programs named as past the keys, once each. */
 const named = new Set<string>()
 
@@ -114,6 +119,7 @@ export function graphClassKey(program: SurfaceProgram, features: number) {
   byFeatures.set(features, made)
   byProgram.set(text, byFeatures)
   classes[slot] = made
+  classesMade++
   return made.key
 }
 
@@ -123,10 +129,17 @@ export const graphClassOf = (key: number): GraphClass | undefined =>
 
 /** Whether a class of graph the resolve holds reads what a copy of a model's instances carries
  *  (`Uses.instance`): the path tracer's hits then carry a copy's words, in a session that draws
- *  copies (`../../lighting/pathTracing/frame.ts`). */
-export const classesReadCopies = () => classes.some(readsCopy)
+ *  copies (`../../lighting/pathTracing/frame.ts`). Asked every image, the classes read once a class
+ *  was made since the last ask. */
+export function classesReadCopies() {
+  if (readAt !== classesMade) {
+    readAt = classesMade
+    copyReaders = classes.some(readsCopy)
+  }
+  return copyReaders
+}
 
-/** Whether class `made` reads what a copy carries: asked every frame, one function. */
+/** Whether class `made` reads what a copy carries. */
 const readsCopy = (made: GraphClass | undefined) => made?.program.compiled.uses.instance === true
 
 /** What tells the pipelines of a key apart over time: the class the key stands for now, since a key
