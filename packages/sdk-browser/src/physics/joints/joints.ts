@@ -10,6 +10,7 @@ import { hasBody, type Bodied } from '../bodies/bodied.ts'
 import type { createPhysicsBodies } from '../bodies/bodies.ts'
 import { framesOf, sixDofAxis } from './jointFrames.ts'
 import { createSimulatedIds, engineIdOf } from '../simulatedIds.ts'
+import { reportThrown } from '../pageThrown.ts'
 
 const motorOf = (motor: JointMotor | null) => ({
   mode: motor ? MOTOR[motor.mode] : MOTOR.off,
@@ -110,10 +111,11 @@ export function createPhysicsJoints(
    *  a joint on one breaks. */
   const gone = new WeakSet<object>()
   const out = (end: JointEnd | null) => goneEnd(gone, end)
-  /** Out of the simulation, and told it broke. */
+  /** Out of the simulation, and told it broke: what a handler throws is reported, the
+   *  session's work goes on (`reportThrown`). */
   const snap = (joint: Joint) => {
     drop(joint)
-    joint._break()
+    joint._break(reportThrown)
   }
   return {
     /** Brings the made joints in line with `joints` and with the bodies, after the bodies are;
@@ -123,7 +125,7 @@ export function createPhysicsJoints(
         if (!joints.has(joint) || idOf(joint.a) !== ends.a || idOf(joint.b) !== ends.b) drop(joint)
       for (const joint of joints) {
         if (joint.broken || made.has(joint)) continue
-        if (out(joint.a) || out(joint.b)) joint._break()
+        if (out(joint.a) || out(joint.b)) joint._break(reportThrown)
         else connect(joint)
       }
     },
