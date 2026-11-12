@@ -309,6 +309,7 @@ export const WHY_CAUSES = [
   'worldCells',
   'blendPipelines',
   'sortedBuffers',
+  'settingsWritten',
   'shadowSetLost',
   'shadowNodes',
   'skinTable',

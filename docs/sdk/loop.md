@@ -159,6 +159,11 @@ matrix)` moves a node by its `object.name`, world pose brought into its parent's
 asynchronous render failure stops automatic work, emits `INTERACTIVE_RENDER_FAILED` and is
 reported via `reportError`.
 
+A `render()` while a capture draws aside — a reflection capture, a captured-scene sky light, a
+page's own capture — is never refused either: it steps nothing, each view keeps the image it shows,
+and its frame is drawn, with its step, once the capture lets the engine go, that image drawn for the
+cause `captureDue` (`world.diagnostic.why`).
+
 ## The world's clock
 
 `world.clock` is the world's time (Unreal's `UWorld::TimeSeconds`), the one clock every clocked part
