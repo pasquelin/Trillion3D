@@ -253,7 +253,10 @@ export const resolvePartitionGrid = (
 
 /** One grid of `partitionGrids`: its name — left out, the first grid's is the default's — and the
  *  settings `partitionGrid` takes. */
-export type PartitionGridEntry = PartitionGridSettings & { name?: string }
+export type PartitionGridEntry = PartitionGridSettings & {
+  /** The grid's name; left out, the first grid is the default grid. */
+  name?: string
+}
 
 /** The streaming grids: one or more entries, the first the default grid. */
 export type PartitionGridsOption = readonly PartitionGridEntry[]
