@@ -9,6 +9,7 @@ import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { VECTOR_CODEC_WGSL } from '../../post/taa/velocityWgsl.ts'
 import { reflectionPastWgsl } from './past.ts'
+import { HIZ_FRONT_LAYER } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 
 type Vec2 = [number, number]
 type Past = { pixel: Vec2; z: number; valid: boolean }
@@ -19,22 +20,32 @@ const codec = shaderRun<{
   withDepthStep: (word: number, step: number) => number
 }>(VECTOR_CODEC_WGSL, ['encodeOwnVector', 'withDepthStep'], {})
 
-/** The texture the last image's depth is read from, as the shipped functions name it. */
-const history = {}
+/** The textures the last image's depth and this image's level 0 are read from, as the shipped functions name them. */
+const history = {},
+  level0 = {}
 
 /** A perspective looking down +z from the origin: a point's clip `w` is its depth. */
 const viewProj = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0])
 
 /** The shipped functions over a vector texel `texel` of the pixel the hit lands on, the depth the last image kept `kept`, the jitters
- *  `jitter` (this image's, then the last's) and the opaque depth of this image `current`. */
-function past(texel: number[], jitter = [0, 0, 0, 0], kept = 0.25, current = 0.75, tracedKept = 1) {
+ *  `jitter` (this image's, then the last's) and this image's level 0: its opaque depth `current` and, where `front` is above zero, the nearest
+ *  transparent surface's depth folded over it (the front word up, `hizFoldTransparents`). */
+function past(
+  texel: number[],
+  jitter = [0, 0, 0, 0],
+  kept = 0.25,
+  current = 0.75,
+  tracedKept = 1,
+  front = 0,
+) {
   return shaderRun<{
     reflectionPast: (hit: number[], S: Vec2, z: number) => Past
     reflectionPastTexel: (past: Past) => Vec2
     reflectionPastAgrees: (past: Past, noise: number, thickness: number) => boolean
+    reflectionKeptDepth: (p: Vec2) => number
   }>(
     wgslModule(reflectionPastWgsl(1)),
-    ['reflectionPast', 'reflectionPastTexel', 'reflectionPastAgrees'],
+    ['reflectionPast', 'reflectionPastTexel', 'reflectionPastAgrees', 'reflectionKeptDepth'],
     {
       reflectionView: {
         radianceViewProj: viewProj,
@@ -45,9 +56,16 @@ function past(texel: number[], jitter = [0, 0, 0, 0], kept = 0.25, current = 0.7
       view: { viewport: [SIZE[0], SIZE[1], 0, 0] },
       temporalVectors: {},
       reflectionDepthHistory: history,
+      hizDepth: level0,
+      hizPyramid: {},
+      hizLevels: { level: [[0, SIZE[0], SIZE[1], 0]], count: [1, front > 0 ? 1 : 0, 0, 0] },
       textureDimensions: () => SIZE,
-      textureLoad: (t: object) => (t === history ? [kept, 0, 0, 0] : texel),
-      hizOpaqueDepth: () => current,
+      textureLoad: (t: object, _at: number[], layer: number) =>
+        t === history
+          ? [kept, 0, 0, 0]
+          : t === level0
+            ? [layer === HIZ_FRONT_LAYER ? front : current, 0, 0, 0]
+            : texel,
     },
   )
 }
@@ -112,7 +130,7 @@ test('a hit stands where the depth the last image kept lies from the expected de
   assert.equal(agrees(0.256, 1), true, 'within twice it (0.02) at the greatest')
   assert.equal(agrees(0.275, 1), false, 'past twice it')
   assert.equal(agrees(0.25, 0.5, 1, 0.9), true, 'the depth kept, not this image’s')
-  // Where the depth held is not the last image’s, this image’s opaque depth stands in for it.
+  // Where the depth held is not the last image’s, this image’s depth stands in for it (no transparent folded: its opaque one).
   assert.equal(agrees(0.9, 0.5, 0, 0.9), true, 'this image’s depth')
   assert.equal(agrees(0.25, 0.5, 0, 0.9), false)
   assert.equal(
@@ -120,4 +138,28 @@ test('a hit stands where the depth the last image kept lies from the expected de
     false,
     'a place the last image did not hold',
   )
+})
+
+test('a hit on a pane the march met lands on what the image showed: the depth kept is the one the march walks, the pane folded over the opaque depth', () => {
+  // Level 0 holds the floor at 0.25 and, nearer (reverse-Z, the larger), a pane at 0.5; the thickness 0.01.
+  const at: Vec2 = [10, 10]
+  const place = (z: number): Past => ({ pixel: at, z, valid: true })
+  const folded = (tracedKept: number) =>
+    past([0, 0, 0, 0], [0, 0, 0, 0], 0.5, 0.25, tracedKept, 0.5)
+  assert.equal(folded(0).reflectionKeptDepth(at), 0.5, 'the pane, kept for the next image')
+  assert.equal(folded(0).reflectionPastAgrees(place(0.5), 0.5, 0.01), true, 'a hit on the pane')
+  assert.equal(
+    folded(0).reflectionPastAgrees(place(0.25), 0.5, 0.01),
+    false,
+    'the floor hidden by it',
+  )
+  // The last image kept the pane: `keepDepth` stores the same depth, and its hit on the pane stands.
+  const text = wgslModule(reflectionPastWgsl(1))
+  const keep = text.slice(text.indexOf('fn keepDepth(')).split(/\bfn /)[1]
+  assert.match(keep, /reflectionKeptDepth\(/)
+  assert.equal(folded(1).reflectionPastAgrees(place(0.5), 0.5, 0.01), true)
+  // The fold off (the front word down), the opaque depth alone, as before any pane.
+  const opaque = past([0, 0, 0, 0], [0, 0, 0, 0], 0.25, 0.25, 0, 0)
+  assert.equal(opaque.reflectionKeptDepth(at), 0.25)
+  assert.equal(opaque.reflectionPastAgrees(place(0.25), 0.5, 0.01), true)
 })
