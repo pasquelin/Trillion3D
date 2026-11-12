@@ -40,6 +40,10 @@ lies over the greatest, every tap would compare blocked: the weights are summed 
 them, no tap read — but for a subsurface receiver, which reads the occluder's distance only the
 taps give. Any other window reads its taps, as does one with a page that
 is not mapped at its own level or mip (none, or a coarser one in its place, whose texels, depths
-and lift are others); the blended surfaces' traces and the views of the maps bind no bounds and
-read every tap. Whenever the test answers, its answer is the taps', to the bit
-(`trace/edgeTest.test.ts`, `tests/gpu/lighting/shadow-edge.gpu.ts`).
+and lift are others). A blended surface's trace takes the same test on the same bounds where the
+device grants its fragment stage one storage buffer past those it binds (`blend/groupLayouts.ts:
+grantsShadowEdges`, the bounds at `BLEND_SHADOW_EDGES_BINDING`): the bounds are the pool's, a tile
+of a page's texels each, so they answer the window of a fragment in front of the opaque depth as
+they answer an opaque pixel's; elsewhere, and in the views of the maps, every tap is read. Whenever
+the test answers, its answer is the taps', to the bit (`trace/edgeTest.test.ts`,
+`tests/gpu/lighting/shadow-edge.gpu.ts`, `tests/gpu/vsm/blend-edge.gpu.ts`).

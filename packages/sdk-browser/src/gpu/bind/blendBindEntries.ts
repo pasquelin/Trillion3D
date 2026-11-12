@@ -5,6 +5,7 @@ import {
   BLEND_CLOUD_FOG_BINDINGS,
   BLEND_CLOUD_SHADE_BINDINGS,
   BLEND_RECT_BINDINGS,
+  BLEND_SHADOW_EDGES_BINDING,
   atlasLayoutEntries,
 } from './bindLayout.ts'
 import {
@@ -42,6 +43,9 @@ export type BlendLighting = {
    *  view uniform and blue noise. */
   shadowView: GPUBuffer
   shadowNoise: GPUTextureView
+  /** The pool's edge bounds a fragment's trace answers a window from (`BLEND_SHADOW_EDGES_BINDING`), or a
+   *  stand-in: bound where the layout holds them. */
+  shadowEdges: GPUBuffer
   /** The opaque surfaces' flags, or a stand-in: what a translucent surface's contact shadow ray reads of the surface it hits
    *  (`BLEND_BINDINGS.surfaceFlags`). */
   surfaceFlags: GPUTextureView
@@ -203,12 +207,14 @@ const singlesOf = (objectShadow?: ObjectShadowAtlasRead) =>
  *  `viewSize` bytes, and the vertex stage's reads of the clouds' shade (`BLEND_CLOUD_SHADE_BINDINGS`)
  *  and of the cloud image (`BLEND_CLOUD_FOG_BINDINGS`) in every layout: the programs that read them
  *  are a scene's or a setting's, which come and go while the layout stays; and, with `rectPictures` (`grantsRectPictures`), the rectangle
- *  lights' atlas and its sampler (`BLEND_RECT_BINDINGS`). */
+ *  lights' atlas and its sampler (`BLEND_RECT_BINDINGS`); with `edges` (`grantsShadowEdges`), the shadow pool's edge bounds
+ *  (`BLEND_SHADOW_EDGES_BINDING`). */
 export function blendLayoutEntries(
   viewSize: number,
   vertexTextures = false,
   rectPictures = false,
   objectShadow?: ObjectShadowAtlasRead,
+  edges = false,
 ): GPUBindGroupLayoutEntry[] {
   const stages = {
     vertex: GPUShaderStage.VERTEX,
@@ -230,6 +236,9 @@ export function blendLayoutEntries(
     ...atlasLayoutEntries(BLEND_BINDINGS.data),
     ...(rectPictures ? rectAtlasLayoutEntries(BLEND_RECT_BINDINGS, GPUShaderStage.FRAGMENT) : []),
     ...(objectShadow ? objectShadowLayoutEntries(objectShadow) : []),
+    ...(edges
+      ? [{ binding: BLEND_SHADOW_EDGES_BINDING, visibility: stages.fragment, ...STORAGE }]
+      : []),
     ...cloudShadowLayoutEntries(BLEND_CLOUD_SHADE_BINDINGS, GPUShaderStage.VERTEX),
     ...cloudFogLayoutEntries(BLEND_CLOUD_FOG_BINDINGS, GPUShaderStage.VERTEX),
   ]
@@ -287,11 +296,12 @@ const cloudFogEntries = (r: BlendBindResources): GPUBindGroupEntry[] => {
 }
 
 /** The unique entry list of the blend layout, live: each entry reads its resource from `r` when
- *  the group is made. */
+ *  the group is made; the shadow pool's edge bounds where the layout holds them (`edges`). */
 export function blendBindEntries(
   r: BlendBindResources,
   rectPictures = false,
   objectShadow?: ObjectShadowAtlasRead,
+  edges = false,
 ): GPUBindGroupEntry[] {
   const size = () => r.uniformSize
   return [
@@ -310,6 +320,7 @@ export function blendBindEntries(
         ]
       : []),
     ...(objectShadow ? objectShadowEntries(r, readsAtlasTexture(objectShadow)) : []),
+    ...(edges ? [bufferEntry(BLEND_SHADOW_EDGES_BINDING, () => r.shadowEdges)] : []),
     ...cloudShadeEntries(r),
     ...cloudFogEntries(r),
   ]

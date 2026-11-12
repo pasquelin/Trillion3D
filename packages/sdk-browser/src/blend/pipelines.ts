@@ -27,7 +27,8 @@ import {
   variantOfBlend,
   waterRank,
 } from './plan/planCull.ts'
-import { blendLayoutsFor, type blendGroupLayouts } from './groupLayouts.ts'
+import { blendLayoutsFor, holdsShadowEdges, type blendGroupLayouts } from './groupLayouts.ts'
+import { BLEND_SHADOW_EDGES_BINDING } from '../gpu/bind/bindLayout.ts'
 import { foldsDepth, type ObjectShadowAtlasRead } from '../gpu/core/objectShadowRead.ts'
 import { createRoutedPipelines } from './routedPipelines.ts'
 import { track } from '../lighting/deferred/compileLedger.ts'
@@ -101,6 +102,8 @@ type BlendProgramSetup = {
   objectShadow: ReturnType<typeof createObjectShadowStage>
   /** How the programs read their object's shadow in the volume read (`blendLayoutsFor`: the project switch `translucentObjectShadows` and a device that grants it), none else. */
   objectShadowRead?: ObjectShadowAtlasRead
+  /** Whether `layout` holds the shadow pool's edge bounds (`holdsShadowEdges`): the programs' trace answers a window from them. */
+  edges: boolean
   /** What the world asked of the programs (`BlendPipelineOptions.world`): its object shadow read asked, whatever the device grants, and the water's cut. */
   world: BlendVariant
   /** The first program's transmissive pipelines of each lobe choice, lobed then lobeless: what
@@ -309,6 +312,7 @@ export async function createWebgpuBlendPipelines(
       layout: blendBindGroupLayout,
       filtered: layouts,
       objectShadowRead: layouts.read,
+      edges: holdsShadowEdges(blendBindGroupLayout),
       transmissionCode,
       variant,
       feedback,
@@ -332,6 +336,7 @@ export async function createWebgpuBlendPipelines(
 type BlendProgramBase = Pick<
   BlendProgramSetup,
   | 'objectShadowRead'
+  | 'edges'
   | 'device'
   | 'layout'
   | 'filtered'
@@ -385,7 +390,11 @@ function blendProgramSetup(
       ? translucentReflectionLight(base.device)
       : undefined,
     translucencyVolume: translucencyVolumeOf(items),
-    translucentShadow: { ...projectShadow, materials: translucentShadowOf(items, waterSunTrace) },
+    translucentShadow: {
+      ...projectShadow,
+      materials: translucentShadowOf(items, waterSunTrace),
+      ...(base.edges && { edges: BLEND_SHADOW_EDGES_BINDING }),
+    },
     scene: { rectLights: translucentRectLights, contact: contactShadowsOf(items), sampledFront },
   }
 }
