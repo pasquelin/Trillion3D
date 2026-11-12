@@ -64,9 +64,9 @@ test("the device asks the adapter's own colour bytes per sample, above or at Web
   }
 })
 
-// The stages past WebGPU's guaranteed 16 sampled textures are granted their optional readers by the device (`BLEND_TEXTURE_FEATURES`)
-// and the water's passes are counted against it (`blend/water/waterFit.test.ts`): the device asks all its adapter offers. An ask of 26
-// left a device of 48 short of the water's shading (29, 30 with an exclusion volume), which it refused and was lost with.
+// The stages past WebGPU's guaranteed 16 sampled textures are granted their optional readers by the device's limit (`BLEND_TEXTURE_FEATURES`),
+// and every pass drawn over a part of the blend group fits each rung of those grants (`blend/water/waterFit.test.ts`): the device asks
+// all its adapter offers, which the grants spend.
 test('the device asks every sampled texture a stage its adapter offers', async () => {
   for (const offered of [48, 30, 26, 23, 17, 16]) {
     const { adapter, limitsAsked } = adapterOffering([], {

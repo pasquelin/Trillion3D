@@ -33,9 +33,9 @@ import { BLEND_BINDINGS } from '../bind/bindLayout.ts'
 import { withinDefaults } from './stageLimits.fixture.ts'
 
 test('the engine asks every sampled texture a stage its adapter offers', () => {
-  // Sixteen everywhere; past them each optional reader of a stage is granted where the device holds it (`BLEND_TEXTURE_FEATURES`, the
-  // rectangle lights' pictures, the scene's reflection, the object shadow's read) and the water's passes are counted against the grant
-  // (`blend/water/waterFit.test.ts`): an ask of its own, below a stage's need, left a device short of what its adapter offered.
+  // Sixteen everywhere; past them each optional reader of a stage is granted where the device's limit holds it (`BLEND_TEXTURE_FEATURES`,
+  // the rectangle lights' pictures, the scene's reflection, the object shadow's read), and every water pass fits each rung of those grants
+  // (`blend/water/waterFit.test.ts`): the engine asks all the adapter offers, which the grants spend.
   assert.equal(WEBGPU_REQUIRED_LIMITS.maxSampledTexturesPerShaderStage, Infinity)
 })
 
