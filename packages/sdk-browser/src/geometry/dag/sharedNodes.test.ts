@@ -80,7 +80,7 @@ function cut(
   const of = (group: DagRoot[], first: number, slots?: number) => {
     const packed = packedWorldsToRenderOrigin(packDagSelection(group), group, uniforms.cameraWorld)
     const held = residency(packed, resident.subarray(first, first + packed.pageCount), slots)
-    const result = evaluateDagSelectionKernel(packed, uniforms, held)
+    const result = evaluateDagSelectionKernel(packed, uniforms, [], held)
     const shift = (ids: readonly number[] | undefined) => (ids ?? []).map((id) => id + first)
     return { wanted: shift(result.pageIds), drawn: shift(result.drawablePageIds) }
   }

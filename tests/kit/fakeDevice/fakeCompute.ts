@@ -17,7 +17,10 @@ import {
   readDagUniforms,
 } from './fakeDag.ts'
 import { boundData, viewTexture, worldsAtEye } from './fakeWorldPose.ts'
-import { evaluateDagSelectionKernel } from '../../../packages/sdk-browser/src/geometry/dag/oracle/oracle.fixture.ts'
+import {
+  askedRows,
+  evaluateDagSelectionKernel,
+} from '../../../packages/sdk-browser/src/geometry/dag/oracle/oracle.fixture.ts'
 import {
   dagRecords,
   flagsOf,
@@ -176,6 +179,11 @@ export function simulateComputeDispatch(
   const result = evaluateDagSelectionKernel(
     { ...dag, worlds, rootNodes },
     uniforms,
+    // The rows waiting on their hand-over, walked from the list the host wrote (`askingWgsl.ts`).
+    askedRows(
+      words(byBinding.get(DAG_SLOT.work)!.data),
+      words(byBinding.get(DAG_SLOT.cutView)!.data),
+    ),
     resident,
     undefined,
     descentLevels(dag),
