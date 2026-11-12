@@ -17,9 +17,10 @@ show draws nothing: a page keeps a palette's model out of its own view by its ca
 The camera is framed once the world drew what it will draw, at the pose the model is drawn at: a
 model still loading, just added or moved meanwhile is framed where it then stands. A direction that
 is not finite or of no length, and a width or a height that is no whole number of pixels from 1, are
-refused at once (`INVALID_CAPTURE`, as is a size so for `capture.buffer`); a model with no box once
-the world is drawn is refused too. Its code is a family of its own (`modelCapture`), fetched by the
-first call.
+refused at once (`INVALID_CAPTURE`, as is a size so for `capture.buffer`); a width or a height past
+the widest texture the device makes (`maxTextureDimension2D`), and a model with no box, are refused
+by the same name once the world is drawn. Its code is a family of its own (`modelCapture`), fetched
+by the first call.
 
 Deterministic image: `world.camera.set(pose)`, then `await capture.buffer(...)`. `awaitPages()`
 rejects a requested URL that failed to load (a background load is retried three times at most); it

@@ -17,8 +17,8 @@ type Boxed = Object3D & {
 
 /** What `capture.model` may be told; every field is optional. */
 export interface ModelCaptureOptions {
-  /** The image's width and height in pixels, whole numbers from 1 (`INVALID_CAPTURE` else): 256 a
-   *  side by default, the height the width's. */
+  /** The image's width and height in pixels, whole numbers from 1 to the widest texture the device
+   *  makes (`INVALID_CAPTURE` else): 256 a side by default, the height the width's. */
   width?: number
   height?: number
   /** The way the camera looks, in the world: by default the reference's thumbnail orbit, 11.25°
@@ -59,10 +59,11 @@ function unitDirection(direction: ModelCaptureOptions['direction']) {
  * The camera a model's image is taken by: its sphere — its box placed in the world
  * (`placedSphere`) — 1.15 times as wide framed by the one framing of a sphere (`framingFromBounds`:
  * whole in the narrower side of a field of 30°, its near and far planes about it), looking along
- * the unit `direction` at its centre, as the reference frames a thumbnail; showing the model alone
+ * the unit `direction` at its centre — made unit at the door of `captureModel`, its one caller
+ * (`unitDirection`) —, as the reference frames a thumbnail; showing the model alone
  * (`Camera.showOnly`). Refused by name (`INVALID_CAPTURE`): a model with no box.
  */
-export function framingCamera(model: Boxed, aspect: number, direction: readonly number[] = ORBIT) {
+function framingCamera(model: Boxed, aspect: number, direction: readonly number[]) {
   const { min, max } = model.bounds
   const [x, y, z, radius] = placedSphere(sphere, model.matrixWorld.elements, [
     min.x,
