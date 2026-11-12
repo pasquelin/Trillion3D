@@ -41,7 +41,8 @@ test('after the first image the sky light’s programs, its backdrop’s among t
   assert.equal(capture.owed, true, 'the view drawn on until they land')
   await landAll()
   assert.equal(capture.ready, true)
-  assert.equal(capture.owed, false, 'landed: nothing owed at rest')
+  assert.equal(capture.owed, true, 'landed between two images: the image after it is drawn')
+  assert.equal(capture.owed, false, 'drawn: nothing owed at rest')
   capture.dispose()
 })
 
@@ -70,6 +71,7 @@ test('the capture’s tracing of the clouds, first wanted after the first image,
     assert.equal(made.compiling(), shown, shown ? 'the view drawn on' : 'the hold waits')
     await land()
     assert.equal(pipeline.ready, true)
-    assert.equal(compiling(), false, 'landed: nothing held, nothing owed')
+    assert.equal(made.compiling(), shown, 'landed: the image after it drawn where it was started')
+    assert.equal(compiling(), false, 'drawn: nothing held, nothing owed')
   }
 })
