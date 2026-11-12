@@ -24,7 +24,8 @@ const ATLAS_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The side in texels of the atlas that holds the captured surface of the meshes' cards (4096
      *  by default), cut into pages of 128; times surfaceCacheResolution, the pages along a side are
-     *  held between 1 and 64. Takes a whole number of at least 1. @defaultValue 4096 */
+     *  used from 1 to 64 (a count outside is clamped to it). Takes a whole number of at least 1.
+     *  @defaultValue 4096 */
     surfaceCacheAtlasSize: count('surfaceCacheAtlasSize', 4096, 1),
     /** A factor from 0.5 to 1 on the atlas's pages along a side, and on the resolutions of the
      *  cards (1 by default): a smaller one keeps the surface at lower detail in less memory. Takes
@@ -495,9 +496,10 @@ const RADIOSITY_RULES = /* @__PURE__ */ (() =>
      *  reduces leaking (off by default; it needs the radiosity's rays cast through the scene's
      *  triangles, and the scene without acceleration structures has none). @defaultValue false */
     surfaceCacheRadiosityProbeOcclusion: flag('surfaceCacheRadiosityProbeOcclusion', false),
-    /** How hard the probe occlusion cuts a probe off (0.5 by default), held from 0 to 1: 0 none, 1
-     *  attempts to stop all leaking but darkens a texel with its own surface, in between a
-     *  trade-off; used only with surfaceCacheRadiosityProbeOcclusion. @defaultValue 0.5 */
+    /** How hard the probe occlusion cuts a probe off (0.5 by default), used from 0 to 1 (a value
+     *  outside is clamped to it): 0 none, 1 attempts to stop all leaking but darkens a texel with
+     *  its own surface, in between a trade-off; used only with surfaceCacheRadiosityProbeOcclusion.
+     *  @defaultValue 0.5 */
     surfaceCacheRadiosityProbeOcclusionStrength: number(
       'surfaceCacheRadiosityProbeOcclusionStrength',
       0.5,

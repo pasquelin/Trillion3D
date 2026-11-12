@@ -23,7 +23,8 @@ export const ATMOSPHERE_MEANINGS: Readonly<Record<keyof SceneAtmosphere, string>
   rayleighScaleHeight: 'Height in kilometres over which the Rayleigh density falls by a factor e.',
   mieScattering: 'Mie scattering at the ground, per kilometre and per colour channel.',
   mieAbsorption: 'Mie absorption at the ground, per kilometre and per colour channel.',
-  mieAnisotropy: 'How much the haze keeps the light forward, from 0 to 0.999: 0 spreads it evenly.',
+  mieAnisotropy:
+    'How much the haze keeps the light forward, from -0.999 to 0.999: 0 spreads it evenly, a negative value keeps it backward.',
   mieScaleHeight: 'Height in kilometres over which the Mie density falls by a factor e.',
   ozoneAbsorption: "Ozone absorption at the layer's peak, per kilometre and per colour channel.",
   ozoneLayer: 'Where the ozone lies: its altitude, its width and its peak density.',
