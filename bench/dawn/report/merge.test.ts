@@ -32,7 +32,7 @@ const play = (notWhole: NotWholeFrames) =>
   }) as unknown as BenchPlay
 
 test("the merged report keeps each play's frames not read whole, by why", () => {
-  const counted = [
+  const counted: NotWholeFrames[] = [
     { engine: 1, half: {} },
     { engine: 0, half: { 'visibility secondary': 2 } },
   ]
