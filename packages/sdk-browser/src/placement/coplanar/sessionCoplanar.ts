@@ -1,6 +1,7 @@
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { grantDepthLayers } from '../../frame/prepare/layerGrowth.ts'
+import { depthLayerSlots } from '../../frame/prepare/visibility.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
 import { rootBlended } from '../../geometry/selection/collectBlend.ts'
 import { rootSource } from '../hidden.ts'
@@ -51,15 +52,32 @@ const drawnOver = (root: Roots[number] | undefined) =>
  * the order of their ranks, which is the order they were placed in), when a row is seated on another object (`seated`: a new
  * serial), and when its root moves, is shown or hidden, or its object's `renderOrder` changes (`looked`); the layers that changed
  * are written into the placements' records before the cut reads them (`flushCoplanarLayers`). The primitives the detector does
- * not read — compiled ones, which carry no flat-face table yet, blended or deformed surfaces — stay on layer 0; lines take the
- * deepest layer held (`drawnOver`), their own lifting them over every face.
+ * not read — compiled ones, which carry no flat-face table yet, blended or deformed surfaces — stay on layer 0, a compiled one's
+ * clusters on the layers the compiler stacked its surfaces to; lines take the deepest layer a face is drawn on, placed or
+ * compiled (`drawnOver`, `compiled`), their own lifting them over every face.
  */
 export function createSessionCoplanar(rt: WebgpuPagesRuntime) {
   let layers: CoplanarLayers = createCoplanarLayers(sourceOf(rt))
-  let known = 0
+  let known = 0,
+    compiled = 0
+  // The deepest layer of a primitive's own clusters, read once a primitive: its pages are shared by all its placements.
+  const own = new WeakMap<readonly { depthLayer: number }[], number>()
+  /** Root `rank` joined: the deepest layer its own clusters are drawn on, a line's left out — its own is over them. */
+  const ownLayer = (rank: number) => {
+    const root = rt.layout.selectionRoots[rank]
+    if (!root || drawnOver(root)) return
+    let layer = own.get(root.pages)
+    if (layer === undefined) own.set(root.pages, (layer = depthLayerSlots(root.pages) - 1))
+    compiled = Math.max(compiled, layer)
+  }
   return {
     get layers() {
       return layers
+    },
+    /** The deepest layer the compiler stacked the own surfaces of a primitive the session holds to — a decal compiled onto a
+     *  face —, which the placements drawn over the faces reach over too. */
+    get compiled() {
+      return compiled
     },
     /** Placement `rank` seated on another object: it arrives anew, above every placement before it. */
     seated: (rank: number) => layers.place(rank),
@@ -70,9 +88,12 @@ export function createSessionCoplanar(rt: WebgpuPagesRuntime) {
     layOut(count: number) {
       if (count < known) {
         layers = createCoplanarLayers(sourceOf(rt))
-        known = 0
+        known = compiled = 0
       }
-      for (let rank = known; rank < count; rank++) layers.place(rank)
+      for (let rank = known; rank < count; rank++) {
+        layers.place(rank)
+        ownLayer(rank)
+      }
       known = count
     },
   }
@@ -93,7 +114,7 @@ export function flushCoplanarLayers(rt: WebgpuPagesRuntime, device: GPUDevice) {
   coplanar.layOut(rt.layout.selectionRoots.length)
   if (!coplanar.layers.pending) return
   const { placementInfo } = rt.layout.clusters
-  const done = coplanar.layers.flush((rank) => placementInfo.mark(rank))
+  const done = coplanar.layers.flush((rank) => placementInfo.mark(rank), coplanar.compiled)
   if (done.deepest + 1 > rt.vis.drawLayerSlots)
     void grantDepthLayers(rt, device, [{ depthLayer: done.deepest }])
   if (done.clamped && !said.has(coplanar)) {

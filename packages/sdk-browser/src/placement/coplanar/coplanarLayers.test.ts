@@ -206,6 +206,23 @@ test('a line takes the deepest layer a placement holds, which its own lifts it a
   assert.equal(w.layers.deepest, 0)
 })
 
+test('a line takes the deepest layer the compiler stacked a face to too: over a decal compiled onto a wall, over a poster placed on it', () => {
+  const placed: Placed[] = [{ faces: quad(0, 0, 4, 4) }, { over: true }]
+  const w = placedWorld(placed)
+  placed.forEach((_, r) => w.layers.place(r))
+  // A compiled wall whose decal lies two layers up: the line one step over it.
+  assert.deepEqual(w.flush(2), [0, 2])
+  placed.push({ faces: quad(1, 1, 2, 2) }, { faces: quad(1.2, 1.2, 1.8, 1.8) })
+  w.layers.place(2)
+  w.layers.place(3)
+  assert.deepEqual(w.flush(2), [0, 2, 1, 2], 'the placed stack as deep: the line on it')
+  // A compiled model joins, stacked to the deepest layer a cluster takes: the line is held at the deepest a placement
+  // takes, its own step the decode's last.
+  placed.push({})
+  w.layers.place(4)
+  assert.deepEqual(w.flush(MAX_DEPTH_LAYER).slice(0, 2), [0, DEEPEST_PLACED_LAYER])
+})
+
 test('renderOrder: a page’s write is heard by the readers of the rows, its row carries it, a value not finite is refused', () => {
   const mesh = object.mesh(geometry.plane(1, 1))
   assert.equal(mesh.renderOrder, 0)
