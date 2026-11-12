@@ -69,8 +69,9 @@ const askedOf = (follow: { readonly asked: RenderScale | undefined }) => ({
  * image is drawn at, the fraction under the targets' upper bound, or the fixed one; `allocated`,
  * `capMemory`, `uncapMemory`, `memoryCapped`, `memoryRefused` and `liftMemoryCap`, the render
  * targets' scale, their memory cap and the clock its refusals are asked again by
- * (`scaleMemory.ts`); `drew(scale, steered)`, an image was drawn; `tick(now, timed)`, a frame of
- * the display began at `now`, ms, its rAF timestamp, `timed`: the device has a GPU timer
+ * (`scaleMemory.ts`); `drew(scale, steered)`, an image was drawn; `tick(now, timed, withheld)`, a
+ * frame of the display began at `now`, ms, its rAF timestamp, `timed`: the device has a GPU timer,
+ * `withheld`: its image is not shown while the view loads, and paces nothing
  * (`tickScale`); `observe(gpuMs, scale, steered, edgeMs, vsmMs)`, the GPU busy time of an image drawn at
  * `scale`, a few frames late, null where the timer read none, the time of its visibility
  * passes and the time of its shadow raster's (`NO_TIMING` where there is none to fit); `edge`, the cut's
@@ -129,7 +130,7 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
       control.steered = steered
       w.images++
     },
-    tick: (now: number, timed = false) => tickScale(parts, now, timed),
+    tick: (now: number, timed = false, withheld = false) => tickScale(parts, now, timed, withheld),
     skips: (now: number) => skipsDisplayFrame(cap, refresh, now),
     get pacing() {
       return wantsCosts(cap.pace)

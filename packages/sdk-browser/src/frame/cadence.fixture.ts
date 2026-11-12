@@ -13,8 +13,9 @@ type Control = ReturnType<typeof createScaleControl>
 /** Where a run ends: the next refresh, when the GPU is free, and when the main thread is. */
 type At = { refresh: number; free: number; busy?: number }
 /** How the page runs: the display's refresh, ms; whether the image is drawn at the controller's
- *  scale (`steer`) or at 1, a fixed one; the main thread's ms a frame at refresh `k` holds. */
-type Page = { period?: number; steer?: boolean; cpu?: (k: number) => number }
+ *  scale (`steer`) or at 1, a fixed one; the main thread's ms a frame at refresh `k` holds; whether
+ *  its images are withheld from the page while its view loads (`withheld`). */
+type Page = { period?: number; steer?: boolean; cpu?: (k: number) => number; withheld?: boolean }
 
 /**
  * A page for `seconds` on a display refreshing every `period` ms, from `at`: at each refresh `k` the
@@ -30,7 +31,7 @@ export function run(
   seconds: number,
   gpu: (k: number, s: number) => number,
   at: At = { refresh: 0, free: 0 },
-  { period = HZ120, steer = false, cpu }: Page = {},
+  { period = HZ120, steer = false, cpu, withheld = false }: Page = {},
 ) {
   const shown: number[] = [],
     begun: number[] = [],
@@ -45,7 +46,7 @@ export function run(
     }
     const queued = shown.filter((when) => when > t + 1e-9).length
     if (t < (at.busy ?? 0) - 1e-9 || control.skips(t) || queued >= QUEUED) continue
-    control.tick(t, true)
+    control.tick(t, true, withheld)
     const s = steer ? control.wanted() : 1,
       cost = gpu(k, s)
     if (cpu) {

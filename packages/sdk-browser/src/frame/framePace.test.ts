@@ -90,6 +90,86 @@ test('a GPU timer gone silent puts the pace back at every refresh', () => {
   assert.ok(cadence(free.begun).has(2), [...cadence(free.begun)].join(' '))
 })
 
+test('a cost of 31.84 ms at 120 Hz after an opening of 37 ms comes to every fourth refresh within a window', () => {
+  const control = createScaleControl(undefined)
+  // The opening's images, shown: 38 ms with the margin fit five refreshes.
+  let { at } = run(control, 4, () => 37)
+  assert.deepEqual(cadence(run(control, 0.5, () => 37, at).begun), new Set([5]), 'opening')
+  // 32.84 ms with the margin fit four (33.33 ms): reached within a window of the cost settling.
+  at = run(control, 2.2, () => 31.84, at).at
+  assert.deepEqual(cadence(run(control, 2, () => 31.84, at).begun), new Set([4]))
+})
+
+test('so at 60 Hz and at 144 Hz: a heavier opening never holds the play one refresh slower', () => {
+  // At 60 Hz 32.84 ms fit two refreshes (33.3 ms), at 144 Hz 34.2 ms fit five (34.7 ms); the
+  // opening's 38 ms fit three and six. One margin under, never two.
+  for (const [hz, cost, paced] of [
+    [60, 31.84, 2],
+    [144, 33.2, 5],
+  ] as const) {
+    const period = 1000 / hz,
+      page = { period },
+      control = createScaleControl(undefined)
+    let { at } = run(control, 4.5, () => 37, undefined, page)
+    at = run(control, 2.2, () => cost, at, page).at
+    const steady = intervals(run(control, 2, () => cost, at, page).begun, period)
+    assert.deepEqual(new Set(steady), new Set([paced]), `${hz} Hz`)
+  }
+})
+
+test('images withheld while the view loads pace nothing: the play is paced by its own cost', () => {
+  const control = createScaleControl(undefined)
+  const opening = run(control, 4, () => 37, undefined, { withheld: true })
+  // Never slowed to the five refreshes the opening fits: drawn as the device takes them, past the
+  // few images the opening's queue spaces…
+  const start = run(control, 1.5, () => 31.84, opening.at)
+  const play = cadence(start.begun.slice(4))
+  assert.ok(!play.has(5), [...play].join(' '))
+  // …until the play's own window paces it at four.
+  const { at } = run(control, 1, () => 31.84, start.at)
+  assert.deepEqual(cadence(run(control, 2, () => 31.84, at).begun), new Set([4]))
+})
+
+test('a cost that rises is followed within a window, in one step', () => {
+  const control = createScaleControl(undefined)
+  const settled = run(control, 5, () => 22)
+  // 41 ms with the margin: five refreshes, reached within a second, never through four.
+  const risen = run(control, 1, () => 40, settled.at)
+  assert.deepEqual(cadence(run(control, 1, () => 40, risen.at).begun), new Set([5]))
+})
+
+test('a cost that falls is followed within a window, as its mean falls', () => {
+  const control = createScaleControl(undefined)
+  const slow = run(control, 5, () => 30)
+  assert.deepEqual(cadence(run(control, 1, () => 30, slow.at).begun), new Set([4]))
+  const fallen = run(control, 2.2, () => 5, slow.at)
+  assert.deepEqual(cadence(run(control, 1, () => 5, fallen.at).begun), new Set([1]))
+})
+
+test('a cost a margin under three refreshes comes back to them; one of exactly three keeps its margin', () => {
+  // 24 ms and the margin are three refreshes at 120 Hz to the bit: every third refresh.
+  const under = createScaleControl(undefined)
+  let { at } = run(under, 5, () => 30)
+  at = run(under, 2.5, () => 24, at).at
+  assert.deepEqual(cadence(run(under, 2, () => 24, at).begun), new Set([3]))
+  // 25 ms leave no margin in three: every fourth.
+  const exact = createScaleControl(undefined)
+  at = run(exact, 5, () => 30).at
+  at = run(exact, 2.5, () => 25, at).at
+  assert.deepEqual(cadence(run(exact, 2, () => 25, at).begun), new Set([4]))
+})
+
+test('a cost swaying 0.3 ms about the margin under three refreshes comes to them and never sways back', () => {
+  const control = createScaleControl(undefined)
+  const { at } = run(control, 5, () => 30)
+  // 24 ± 0.3 ms over five seconds: the window's mean crosses three refreshes less the margin.
+  const sway = (k: number) => 24 + 0.3 * Math.sin((2 * Math.PI * k * HZ120) / 5000)
+  const begun = intervals(run(control, 12, sway, at).begun)
+  const third = begun.indexOf(3)
+  assert.ok(third >= 0, 'it comes to every third refresh')
+  assert.deepEqual(new Set(begun.slice(third)), new Set([3]), 'and stays there')
+})
+
 test('the pace wants the GPU times of the images while a frame comes late or it paces, else none', () => {
   const control = createScaleControl(undefined)
   let { at } = run(control, 1, () => 5)
