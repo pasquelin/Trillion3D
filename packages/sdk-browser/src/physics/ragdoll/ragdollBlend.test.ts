@@ -88,3 +88,18 @@ test('a blend changed on a body at rest is drawn at the next frame (no module)',
   page.frame()
   assert.ok(Math.abs(hips.position.y - 0.75) < 1e-6, `halfway (${hips.position.y})`)
 })
+
+// A clip may write a bone's turn and leave its place to the rig. Over a part the ragdoll draws, the
+// place left on the bone is its body's: the animation's stays the one it had.
+test("a clip that writes a part's turn alone keeps the animation's place: at blend 0 the part is shown there, not where its body fell", async () => {
+  const world = await ragdollWorld()
+  const { ragdoll, model } = world.place()
+  const pelvis = model.bone(ragdoll.part('pelvis').bone)!
+  const place = [...pelvis.position.elements]
+  ragdoll.fall()
+  world.run(240, (f) => pelvis.quaternion.set(0, Math.sin(f / 400), 0, Math.cos(f / 400)))
+  assert.ok(ragdoll.part('pelvis').position.y < 0.5, 'its body fell')
+  for (const part of ragdoll.parts) part.blend = 0
+  world.run(1, () => pelvis.quaternion.set(0, 0, 0, 1))
+  assert.deepEqual([...pelvis.position.elements], place, "its pelvis at the animation's place")
+})
