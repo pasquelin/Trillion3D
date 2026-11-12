@@ -1,0 +1,103 @@
+// What a listening body's handlers hear of its pairs as its body leaves the simulation
+// (`contacts.ts`): every event of its body told to the `physics` it was made with — the one that
+// heard `enter` —, whatever its mesh holds since, `null` or another; the tick that names it and
+// the frame that lets it go end whole. Realism: an object picked up the moment it is touched —
+// its body let go of in its own `enter` handler — is told it left what it touched, once.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { EVENT } from '../../../../sdk-core/src/physics/layout.ts'
+import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
+import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
+import { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { eventsAt, resultWords } from '../protocol.ts'
+import { idleTick } from '../worker.fixture.ts'
+import { liveOptions } from './liveOptions.fixture.ts'
+
+type World = Awaited<ReturnType<typeof liveOptions>>
+
+/** A dynamic crate added to `world`'s scene, made by its next frame. */
+function crate(world: World) {
+  const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard'))
+  mesh.physics = { type: 'dynamic', gravityScale: 0 }
+  world.scene.add(mesh)
+  return mesh
+}
+
+/** A tick of the running session's worker in which `a`'s body, as it stands, begins to touch
+ *  `b`'s. */
+function meet(world: World, a: Mesh, b: Mesh) {
+  const { physics, workers } = world
+  const session = physics.session()!
+  const words = new Uint32Array(resultWords(physics.budget))
+  words.set([EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)], eventsAt(physics.budget))
+  workers.at(-1)!.onmessage({ data: { ...idleTick, buffer: words.buffer, events: 1 } })
+}
+
+test('a listening body whose physics is cleared or replaced while it touches: the physics that heard enter hears leave, and the frames go on', async () => {
+  for (const replace of [false, true]) {
+    const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
+    try {
+      const [a, b] = [crate(world), crate(world)]
+      const heard: string[] = []
+      a.physics!.on('enter', () => heard.push('enter'))
+      a.physics!.on('leave', ({ other }) => heard.push(`leave ${other === b}`))
+      world.frame(1 / 60)
+      meet(world, a, b)
+      const replaced = replace ? new ObjectPhysics('dynamic') : null
+      replaced?.on('leave', () => heard.push('leave told the new physics'))
+      a.physics = replaced
+      // A frame that throws stops the loop for good (`frameScheduler.ts`): these go on.
+      world.frame(1 / 60)
+      world.frame(1 / 60)
+      const how = replace ? 'replaced' : 'cleared'
+      assert.deepEqual(heard, ['enter', 'leave true'], how)
+      assert.equal(world.physics.handle.error, null, how)
+    } finally {
+      world.restore()
+    }
+  }
+})
+
+test('a listening body whose own enter handler clears its physics: the tick ends whole — its contact told, its buffer handed back — and its leave comes at the next frame', async () => {
+  const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
+  try {
+    const [a, b] = [crate(world), crate(world)]
+    const heard: string[] = []
+    a.physics!.on('enter', () => {
+      heard.push('enter')
+      a.physics = null
+    })
+    a.physics!.on('contact', () => heard.push('contact'))
+    a.physics!.on('leave', () => heard.push('leave'))
+    world.frame(1 / 60)
+    /** The result buffers the page handed back to the worker. */
+    const handed = () => world.sent.filter(({ message }) => message.type === 'buffer').length
+    const before = handed()
+    meet(world, a, b)
+    assert.equal(handed(), before + 1, 'its tick’s buffer handed back')
+    assert.deepEqual(heard, ['enter', 'contact'], 'the tick told whole')
+    world.frame(1 / 60)
+    assert.deepEqual(heard, ['enter', 'contact', 'leave'])
+    assert.equal(world.physics.handle.error, null)
+  } finally {
+    world.restore()
+  }
+})
+
+test('a body the worker refuses after its mesh’s physics was cleared is retired by its slot, the refusal read whole', async () => {
+  const world = await liveOptions({ budget: { bodies: 8 } })
+  try {
+    const a = crate(world)
+    world.frame(1 / 60)
+    const id = world.physics.session()!.engineIdOf(a)
+    a.physics = null
+    const refusal = { type: 'error', code: 'PHYSICS_FAILED', message: 'refused', fatal: false }
+    world.workers[0].onmessage({ data: { ...refusal, bodies: [id] } })
+    assert.equal(world.physics.handle.error?.code, 'PHYSICS_FAILED', 'told to the page')
+    world.frame(1 / 60)
+    assert.equal(world.physics.handle.stats.bodies, 0, 'its slot let go')
+  } finally {
+    world.restore()
+  }
+})
