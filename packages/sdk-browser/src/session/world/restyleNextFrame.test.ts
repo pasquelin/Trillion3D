@@ -10,7 +10,9 @@
 // (`../../placement/append/webgpuAppend.ts`, `webgpuSourceResident`); a page of a dynamic geometry
 // whose bytes the session holds is handed them (`../../frame/io/catalogue.ts`, `takeHeldBytes`); a
 // class enters with its graph's cutouts and offsets in the session's rasters
-// (`../../placement/append/classGate.ts`). No wait on the world (`world.awaitPages`) anywhere.
+// (`../../placement/append/classGate.ts`). A value written in place that moves its rows into a class
+// to compile keeps the class and the record they wore until it landed, the image never held
+// (`../../materials/table/materialHold.ts`). No wait on the world (`world.awaitPages`) anywhere.
 // The engine's own session over the mock device, its pipelines compiling over `COMPILE_FRAMES`.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
@@ -25,6 +27,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
 import { maskOf } from '../../materials/graph/maskProgram.ts'
 import { wpoOf } from '../../materials/graph/wpoProgram.ts'
+import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import type { Seat } from './seats.ts'
 import {
@@ -144,6 +147,37 @@ test('a drawn mesh given a material of a class to compile draws the look it wore
     const worn = paint()
     const { led } = await restyled(t, shape(), (mesh) => (mesh.material = worn))
     afterCompiles(led, what)
+  }
+})
+
+test('a drawn mesh whose material is written in place into a class to compile is drawn in every image while it compiles, no frame held: static or dynamic', async (t) => {
+  for (const [what, shape] of [
+    ['static', () => geometry.box(1, 1, 1)],
+    ['dynamic', () => sheet(20)],
+  ] as const) {
+    const { world, mesh, compiles } = await drawnMesh(t, shape())
+    const worn = mesh.material as ReturnType<typeof material.meshStandard>
+    // The compiles each frame waits on, read once it ran: what a held frame names.
+    const waited: string[][] = []
+    const looks = () => {
+      waited.push(heldCompiles(world.gpu.device))
+      return { before: false, after: world.draws(mesh) }
+    }
+    // Its cutoff written in place (`repaint.ts`): the masked class, which the session never
+    // compiled, compiles while its rows and its record keep the opaque one (`materialHold.ts`).
+    const led = await ledFrames(world, () => void (worn.alphaTest = 0.5), looks, FRAMES, compiles)
+    assert.deepEqual([world.said.refused, world.said.failed], [[], []], `${what}: nothing refused`)
+    assert.ok(
+      led.some(({ compiling }) => compiling > 0),
+      `${what}: its class compiled meanwhile`,
+    )
+    assert.equal(led.at(-1)?.compiling, 0, `${what}: every compile landed`)
+    const held = heldThroughout(led, 0, what)
+    assert.deepEqual(
+      held.map((at) => [at, waited[at]]),
+      [],
+      `${what}: no frame held`,
+    )
   }
 })
 
