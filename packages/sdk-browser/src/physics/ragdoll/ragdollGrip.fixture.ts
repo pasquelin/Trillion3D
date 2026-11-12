@@ -104,7 +104,7 @@ export async function underBar(options: Parameters<typeof standingBody>[0] = {})
 
 /** A table before the right side of a body standing at the origin, its top 1 m up, and a 2 kg box
  *  on it, 0.2 m: the box's top's middle 0.46 m from the right shoulder, down and ahead. */
-export const TABLE = { size: [0.6, 1, 0.4], at: [0.18, 0.5, -0.35] }
+const TABLE = { size: [0.6, 1, 0.4], at: [0.18, 0.5, -0.35] }
 export const BOX = { side: 0.2, at: [0.18, 1.1, -0.3], mass: 2 }
 
 /** The humanoid standing (`standingBody`, `tuning` over its own), then the table and a box of

@@ -57,7 +57,7 @@ const watches = new WeakMap<
  * `frame/gate/gateState.ts`); the maps' cache follows what its pages hold on its own
  * (`followCacheContent`).
  */
-export function followShadowSettings(rt: WebgpuPagesRuntime) {
+function followShadowSettings(rt: WebgpuPagesRuntime) {
   let held = watches.get(rt)
   if (!held) watches.set(rt, (held = { watch: settingsWatch(SHADOW_RULES), revision: 0 }))
   held.watch.read(rt.context)
