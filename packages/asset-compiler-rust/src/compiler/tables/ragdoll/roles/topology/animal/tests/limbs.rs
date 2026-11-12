@@ -6,6 +6,23 @@
 //! `other` part.
 use super::*;
 
+/// Asserts a side's `[stifle, hock, elbow, carpus]` (`hinge`) are hinges, the stifle and the
+/// carpus flexing back, the hock and the elbow forward.
+fn assert_leg_hinges([stifle, hock, elbow, carpus]: [(bool, [f64; 3], [f64; 2]); 4], side: usize) {
+    assert!(
+        stifle.0 && hock.0 && elbow.0 && carpus.0,
+        "hinges, side {side}"
+    );
+    assert!(
+        stifle.1[2] < 0.0 && carpus.1[2] < 0.0,
+        "flexing back, side {side}"
+    );
+    assert!(
+        hock.1[2] > 0.0 && elbow.1[2] > 0.0,
+        "flexing forward, side {side}"
+    );
+}
+
 /// A dog's left hind leg from its hip, its femur (20 cm) shorter than its tibia (24): its stifle
 /// forward, its hock back, its metatarsus (12) down to its paw, a toe on along the ground.
 const PAW_HIND: [[f64; 3]; 6] = [
@@ -134,18 +151,7 @@ fn a_dogs_paws_toes_dewclaws_and_scapulas_shift_no_hinge_and_are_none() {
                 "a {at}'s arc, side {side}: {wide:?}"
             );
         }
-        assert!(
-            stifle.0 && hock.0 && elbow.0 && carpus.0,
-            "hinges, side {side}"
-        );
-        assert!(
-            stifle.1[2] < 0.0 && carpus.1[2] < 0.0,
-            "flexing back, side {side}"
-        );
-        assert!(
-            hock.1[2] > 0.0 && elbow.1[2] > 0.0,
-            "flexing forward, side {side}"
-        );
+        assert_leg_hinges([stifle, hock, elbow, carpus], side);
         // Its paw, its toe and its dewclaw; its scapula and its fore paw: none of its hinges.
         let none = [
             (hind[3], Role::HindLeg),
@@ -182,18 +188,7 @@ fn a_hoofed_legs_cannons_pasterns_and_hooves_shift_no_hinge_and_are_none() {
         );
         let [stifle, hock] = [1, 2].map(|k| hinge(&rows, hind[k]));
         let [elbow, carpus] = [2, 3].map(|k| hinge(&rows, fore[k]));
-        assert!(
-            stifle.0 && hock.0 && elbow.0 && carpus.0,
-            "hinges, side {side}"
-        );
-        assert!(
-            stifle.1[2] < 0.0 && carpus.1[2] < 0.0,
-            "flexing back, side {side}"
-        );
-        assert!(
-            hock.1[2] > 0.0 && elbow.1[2] > 0.0,
-            "flexing forward, side {side}"
-        );
+        assert_leg_hinges([stifle, hock, elbow, carpus], side);
         // Its pasterns, its hooves and its scapula: none of its hinges.
         for at in [hind[3], hind[4], fore[0], fore[4], fore[5]] {
             assert!(swings_30(&rows[at]), "part {at}: {}", rows[at]["joint"]);

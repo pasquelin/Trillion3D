@@ -32,7 +32,7 @@ pub(super) fn clip_events(
         ignored.push(told(animation, rank, None, "is not a list"));
         return Vec::new();
     };
-    if !(length > 0.0) && !listed.is_empty() {
+    if (length.is_nan() || length <= 0.0) && !listed.is_empty() {
         ignored.push(told(animation, rank, None, "lies on a clip of no length"));
         return Vec::new();
     }

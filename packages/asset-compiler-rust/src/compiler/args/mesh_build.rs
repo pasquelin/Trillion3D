@@ -24,7 +24,7 @@
 //! once; what does not read is the job's refusal (`INVALID_OPTIONS`, `validate_compile_options`),
 //! never the batch's — a mesh's `extras` setting that does not read included, when the meshes are
 //! resolved.
-use super::name_match::{NameMatch, NodeNames, Rules};
+use super::name_match::{NodeNames, Rules};
 use super::reader::Reader;
 use super::*;
 use crate::compiler::source::assembly::parts::inherit_builds;
@@ -81,7 +81,7 @@ pub(crate) struct MeshBuild {
 
 /// The settings one source names, each none where it names none.
 #[derive(Clone, Debug, Default)]
-struct Named {
+pub(crate) struct Named {
     stored_tangents: Option<bool>,
     kept_triangles: Option<f64>,
     trimmed_error: Option<f64>,
@@ -233,7 +233,9 @@ pub(crate) fn mesh_build_of(map: &Map<String, Value>, what: &str) -> Result<Mesh
 /// identity; none for none.
 #[derive(Clone, Debug, Default)]
 pub struct MeshBuildOptions {
-    rules: Rules<Named>,
+    /// What named the settings (`identity`, the cache key's) and the match of each rule naming
+    /// objects (`matchers`).
+    pub(crate) rules: Rules<Named>,
 }
 
 impl MeshBuildOptions {
@@ -242,19 +244,7 @@ impl MeshBuildOptions {
     pub fn read(value: Option<&Value>) -> std::result::Result<Self, String> {
         let settings: &[&str] = &MESH_BUILD_SETTINGS;
         let names = (MESH_BUILD_FIELD, settings, MESH_BUILD_OBJECTS);
-        Rules::read(value, names, Named::of)
-            .map(|rules| Self { rules })
-            .map_err(|e| e.message)
-    }
-
-    /// What named the settings, for the cache key: `None` when the job names none.
-    pub fn identity(&self) -> Option<&Value> {
-        self.rules.identity()
-    }
-
-    /// The match of each rule naming objects, in order.
-    pub(crate) fn matchers(&self) -> impl Iterator<Item = &NameMatch> {
-        self.rules.matchers()
+        Rules::read_for_job(value, names, Named::of).map(|rules| Self { rules })
     }
 
     /// The build settings of each source mesh of `g`, by its rank, by the precedence the module
