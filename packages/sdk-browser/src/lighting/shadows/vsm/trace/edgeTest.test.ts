@@ -5,11 +5,14 @@
 // the bounds of the pages they redrew were built again. The taps are the program compiled without the test
 // (`edgeProof.fixture.ts` `'taps'`); the windows the test answered are those the program that swaps its answers (`'flip'`)
 // answers otherwise. Every window the test leaves to the taps is the taps' too: the loop behind the test is theirs.
+// Both reads are those of the suns' program, which holds the test: a host that takes it for local lights too (a blended
+// surface's trace of both kinds) compiles the same local read; the local lights' projection passes take none
+// (`projectionPasses.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { mulberry32 } from '../../../../../../math/src/sequence/random.ts'
-import { vsmLocalsProjectionWgsl, vsmSunsProjectionWgsl } from '../projection/projectionWgsl.ts'
+import { vsmSunsProjectionWgsl } from '../projection/projectionWgsl.ts'
 import { edgeProofText, type EdgeProof } from './edgeProof.fixture.ts'
 import { wgslSource } from '../../../../../../math/src/wgsl/source.fixture.ts'
 import { edgeWorld, LAYOUT, LOCAL, receiverOn, SUN } from './edgeWorld.fixture.ts'
@@ -21,21 +24,12 @@ type Reads = {
   vsmLocalFiltered(...args: unknown[]): Result
 }
 
-const PROGRAMS = {
-  suns: wgslSource(vsmSunsProjectionWgsl(LAYOUT)),
-  locals: wgslSource(vsmLocalsProjectionWgsl(LAYOUT, 'rg32uint')),
-}
+const PROGRAM = wgslSource(vsmSunsProjectionWgsl(LAYOUT))
 const MODES = ['test', 'taps', 'flip'] as const
-/** The suns' and the local lights' programs under each switch `mode`. */
+/** The program under each switch `mode`. */
 const CODE = Object.fromEntries(
-  MODES.map((mode) => [
-    mode,
-    {
-      suns: edgeProofText(PROGRAMS.suns, mode),
-      locals: edgeProofText(PROGRAMS.locals, mode),
-    },
-  ]),
-) as Record<EdgeProof, typeof PROGRAMS>
+  MODES.map((mode) => [mode, edgeProofText(PROGRAM, mode)]),
+) as Record<EdgeProof, string>
 
 /** Receivers' planes: flat, gentle, at the steepest a sun's read carries (`VSM_PCF_STEEPEST`, tan 87° · 0.01). */
 const SLOPES: [number, number][] = [
@@ -54,14 +48,10 @@ type Tally = { windows: number; lit: number; umbra: number; wrong: number; apart
 function tally(world: ReturnType<typeof edgeWorld>, seed: number, into: Record<number, Tally>) {
   const random = mulberry32(seed)
   const reads = Object.fromEntries(
-    MODES.map((mode) => [
-      mode,
-      {
-        sun: shaderRun<Reads>(CODE[mode].suns, ['vsmSunFiltered'], world.scope).vsmSunFiltered,
-        local: shaderRun<Reads>(CODE[mode].locals, ['vsmLocalFiltered'], world.scope)
-          .vsmLocalFiltered,
-      },
-    ]),
+    MODES.map((mode) => {
+      const run = shaderRun<Reads>(CODE[mode], ['vsmSunFiltered', 'vsmLocalFiltered'], world.scope)
+      return [mode, { sun: run.vsmSunFiltered, local: run.vsmLocalFiltered }]
+    }),
   ) as Record<EdgeProof, { sun: Reads['vsmSunFiltered']; local: Reads['vsmLocalFiltered'] }>
   for (const map of MAPS)
     for (let k = 0; k < RECEIVERS; k++) {
@@ -147,7 +137,7 @@ test('a window the receiver’s own lift keeps lit is answered lit by the edge t
     const reads = Object.fromEntries(
       MODES.map((mode) => [
         mode,
-        shaderRun<Reads>(CODE[mode].suns, ['vsmSunFiltered'], world.scope).vsmSunFiltered,
+        shaderRun<Reads>(CODE[mode], ['vsmSunFiltered'], world.scope).vsmSunFiltered,
       ]),
     ) as Record<EdgeProof, Reads['vsmSunFiltered']>
     // Tiles inside the level's page (125, 21), off its borders: a window's first texel is its tile's (`vsmPcfEdge`).

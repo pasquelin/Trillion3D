@@ -127,8 +127,9 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
    `physicalPagesWgsl.ts:edgeBuild`, listed by `selectMerges` from the pages' drawn bits); a frame
    that wrote no page lists none and builds nothing, and a word never built reads as no bound. Then
    projection into the suns' and local lights' masks (`projection/projectionPass.ts`,
-   `projection/projectionWgsl.ts`, `trace/traceWgsl.ts`): a light of no ray answers each pixel's
-   filtered window from those bounds where they decide it, and reads its sixteen taps elsewhere
+   `projection/projectionWgsl.ts`, `trace/traceWgsl.ts`): a sun of no ray answers each pixel's
+   filtered window from those bounds where they decide it, and reads its sixteen taps elsewhere; a
+   local light of no ray reads its taps at every pixel
    ([Reading the shadow](reading-the-shadow.md#reading-the-shadow)).
 8. The lighting pass reads the masks; the frame end copies counters back a few frames late
    (`lighting/shadows/vsm/frame/vsmFrameEnd.ts`).
