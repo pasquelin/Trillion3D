@@ -107,15 +107,17 @@ function boxModel(model: Model) {
  * (`copyIndex.ts`) —, a tile whose node collides with nothing passed by; `null` for none. The box is
  * checked at its door (`boxQuery`) and tested in the world, each leaf's triangles brought there,
  * exact under any placement; no world more is looked at once one met it. The walk makes nothing:
- * what is made is the answer.
+ * what is made is the answer. No model is held past the query, one that throws included.
  */
 export function overlapNow(models: Models, query: BoxQuery): SurfaceOverlap | null {
   asked.query = query
   asked.found = null
-  models.forEach(boxModel)
-  forgetTested()
-  const found = asked.found
-  asked.query = undefined
-  asked.found = null
-  return found
+  try {
+    models.forEach(boxModel)
+    return asked.found
+  } finally {
+    forgetTested()
+    asked.query = undefined
+    asked.found = null
+  }
 }
