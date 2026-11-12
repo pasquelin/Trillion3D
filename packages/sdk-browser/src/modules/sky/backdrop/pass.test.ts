@@ -18,6 +18,7 @@ import {
   type BackdropDraw,
 } from './pass.ts'
 import { BACKDROP_LAYOUT } from './backdropWgsl.ts'
+import { pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
 
 const draw = (frame: number): BackdropDraw => ({
   inverseViewProj: new Float64Array(16),
@@ -98,12 +99,16 @@ test('within the sky pass it is drawn by the program of its targets, the feedbac
   assert.equal(alone!.length, 1, 'alone: the lit image only')
 })
 
-test('the program within a sky pass whose feedback target is bound is asked where one first draws it, the one alone at prepare', async () => {
+// The pass of its own draws the backdrop while the program within the sky pass compiles: no frame is
+// held for it (`pipelinesCompiling`), the image swaps to it once it landed.
+test('the program within a sky pass whose feedback target is bound is started where one first draws it, no frame held, the one alone asked at prepare', async () => {
   const { device, land } = gatedDevice(BACKEND)
   prepareBackdropPass(device)
+  assert.equal(pipelinesCompiling(device), true, 'alone: prepare waits for it')
   await land()
   assert.equal(backdropInPass(device, false), true, 'alone, or in a sky pass with no feedback')
-  assert.equal(backdropInPass(device, true), false, 'with feedback: asked now, compiling')
+  assert.equal(backdropInPass(device, true), false, 'with feedback: started now, compiling')
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it: the pass of its own draws')
   await land()
   assert.equal(backdropInPass(device, true), true)
 })
