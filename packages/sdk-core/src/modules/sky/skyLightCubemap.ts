@@ -1,4 +1,5 @@
 import { isRecord, type Refuse } from '../../contracts/nameMatch.ts'
+import { checkedCube, renewCube } from '../../scene/core/fogCubemap.ts'
 
 /**
  * THE SKY LIGHT'S CUBEMAP AS DATA, for a light whose source is a specified cubemap
@@ -38,13 +39,11 @@ const SKY_LIGHT_CUBEMAP_MAX_SIZE = 1024
 /** The fields of the part that carry the cubemaps, besides its settings. */
 export const SKY_LIGHT_CUBEMAP_FIELDS = ['cubemap', 'cubemapBlend'] as const
 
-/** The cube each texels array was checked into: a picture written again with a blend's fraction is
- *  not read through again, and it is one cube — what the engine makes of it is kept by it — until
- *  it is given again (`renewSkyLightCubemap`). */
-const cubes = new WeakMap<object, SkyLightCubemap>()
-
 /** A cubemap checked: a whole number of texels a face, the faces' numbers finite and ≥ 0, read
- *  through once while it is the same cube. The texels are kept, not copied. */
+ *  through once while it is the same cube (`checkedCube`, the fog's cubemap's check): a picture
+ *  written again with a blend's fraction is not read through again, and it is one cube — what the
+ *  engine makes of it is kept by it — until it is given again (`renewSkyLightCubemap`). The texels
+ *  are kept, not copied. */
 export function resolveSkyLightCubemap(
   value: unknown,
   what: string,
@@ -63,20 +62,13 @@ export function resolveSkyLightCubemap(
   if (!held || held.length !== need)
     return refuse(`${what}.texels expects ${need} numbers, six faces of ${size}² texels`)
   // The length is the size's alone: a cube of these texels is of this size.
-  const known = cubes.get(held)
-  if (known) return known
-  for (let i = 0; i < need; i++)
-    if (!Number.isFinite(held[i]) || held[i] < 0)
-      return refuse(`${what}.texels expects finite numbers ≥ 0`)
-  const cube = { size: size as number, texels: held }
-  cubes.set(held, cube)
-  return cube
+  return checkedCube(size as number, held) ?? refuse(`${what}.texels expects finite numbers ≥ 0`)
 }
 
 /** `cube` is given again, its texels written in place since: its next reading reads them through
  *  again and is another cube, so what the engine made of the old one is made again — the
  *  reference's `SetCubemap` captures its light again. */
-export const renewSkyLightCubemap = (cube: SkyLightCubemap) => void cubes.delete(cube.texels)
+export const renewSkyLightCubemap = (cube: SkyLightCubemap) => renewCube(cube.texels)
 
 /** A blend checked: its destination a cubemap, its fraction a finite number. */
 export function resolveSkyLightCubemapBlend(value: unknown, refuse: Refuse): SkyLightCubemapBlend {
