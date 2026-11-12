@@ -7,6 +7,7 @@ import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { Box3 } from '../../../packages/sdk-core/src/world/math/box3.ts'
 import { Vector3 } from '../../../packages/sdk-core/src/world/math/vector3.ts'
+import type { Mesh } from '../../../packages/sdk-core/src/world/object/mesh.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { compiledFrame } from '../../kit/device/frame.ts'
@@ -20,13 +21,13 @@ import {
   type World,
 } from './appendProof.ts'
 
-const PAINT = material.meshStandard({ color: 0xd02020, roughness: 0.8 })
+export const PAINT = material.meshStandard({ color: 0xd02020, roughness: 0.8 })
 const FLOOR = material.meshStandard({ color: 0x8090a0, roughness: 0.9 })
 
 type Shape = ReturnType<typeof geometry.plane>
 
 /** The chunk's pixels: red over the grey-blue floor. */
-function redOf({ body, w, h }: Image) {
+export function redOf({ body, w, h }: Image) {
   let red = 0
   for (let at = 0; at < w * h * 4; at += 4)
     if (body[at] > 60 && body[at] > 2 * body[at + 1] && body[at] > 2 * body[at + 2]) red++
@@ -50,7 +51,7 @@ function chunk(world: World, dynamic: boolean) {
   return shape
 }
 
-function floor(world: World) {
+export function floor(world: World) {
   const mesh = object.mesh(geometry.box(12, 0.2, 12), FLOOR)
   mesh.position.set(0, -0.1, 0)
   world.scene.add(mesh)
@@ -90,18 +91,67 @@ async function opened(shape: Shape, dynamic: boolean) {
 }
 
 /** How the chunk joins and is stroked: drawn before the stroke or not (`before`), what is done to
- *  it once the world holds an image (`then`), the frames a dab is made at (`dabs`), and whether a
- *  fresh world draws it as a dynamic geometry (`dynamic`). */
+ *  it once the world holds an image (`then`), the frames a dab is made at (`dabs`), whether a
+ *  fresh world draws it as a dynamic geometry (`dynamic`), and the frame past which the play waits
+ *  for its last cut's hand-overs — its one level, then its refined levels (`refinedAfter`). */
 type Stroke = {
   before: boolean
   then: (world: World, shape: Shape | undefined) => Shape
   dabs: (frame: number) => number | undefined
   dynamic: boolean
+  refinedAfter?: number
 }
 
-/** The red pixels of each frame of the stroke, the sessions opened, and how far the settled image
- *  lies from a fresh open's. */
-async function stroke({ before, then, dabs, dynamic }: Stroke) {
+/** The frames of a stroke; past them a play waits on hand-overs alone. */
+const STROKE = 24
+/** Frames a play draws past the last hand-over it waits on; it draws at least as many. */
+export const PLAY_AFTER = 12
+/** Frames past which a play stops whatever it waits on: its asserts then say it proved nothing. */
+const PLAY_MOST = 240
+
+/** The frames at which each of `meshes` was handed over to another row: the row it drew from
+ *  (`Scene._link.seat`, `packages/sdk-browser/src/session/world/seats.ts`) left for a new one. */
+function handOversOf(world: World, meshes: readonly Mesh[]) {
+  const seatOf = (mesh: Mesh) => world.scene._link?.seat?.(mesh) ?? null
+  const seats = meshes.map(() => null as ReturnType<typeof seatOf>),
+    at = meshes.map(() => [] as number[])
+  const note = (frame: number) =>
+    meshes.forEach((mesh, k) => {
+      const seat = seatOf(mesh),
+        last = seats[k]
+      if (last && (seat?.batch !== last.batch || seat?.row !== last.row)) at[k].push(frame)
+      seats[k] = seat
+    })
+  return { at, note }
+}
+
+/** Frames drawn as they come, the camera still, `step` run before each: `least` of them at least,
+ *  and, where `done` waits on hand-overs, until it holds and `PLAY_AFTER` more were drawn past the
+ *  last. Each frame's red pixels, and the frames each of `meshes` was handed over at. */
+export async function play(
+  world: World,
+  meshes: readonly Mesh[],
+  { least, step, done }: { least: number; step: (frame: number) => void; done?: Done },
+) {
+  const reds: number[] = [],
+    seats = handOversOf(world, meshes)
+  for (let at = 0; at < PLAY_MOST; at++) {
+    step(at)
+    reds.push(await drawn(world))
+    seats.note(at)
+    const after = at - Math.max(-1, ...seats.at.flat())
+    if (at + 1 >= least && (!done || (done(seats.at) && after >= PLAY_AFTER))) break
+  }
+  return { reds, handOvers: seats.at }
+}
+
+/** Whether the hand-overs each mesh of a play had, frame by frame, are those it waits on. */
+type Done = (handOvers: number[][]) => boolean
+
+/** The red pixels of each frame of the stroke and of the frames that wait on its hand-overs, the
+ *  frames the chunk was handed over at, the sessions opened, and how far the settled image lies
+ *  from a fresh open's. */
+async function stroke({ before, then, dabs, dynamic, refinedAfter }: Stroke) {
   const { world, close } = open()
   try {
     await world.ready
@@ -109,16 +159,23 @@ async function stroke({ before, then, dabs, dynamic }: Stroke) {
     const held = before ? chunk(world, false) : undefined
     const digest = await frame(world)
     const shape = then(world, held)
-    const reds: number[] = []
-    for (let at = 0; at < 24; at++) {
-      const step = dabs(at)
-      if (step !== undefined) dab(shape, step)
-      reds.push(await drawn(world))
-    }
+    const mesh = world.scene.children.at(-1) as Mesh
+    const { reds, handOvers } = await play(world, [mesh], {
+      least: STROKE,
+      step: (at) => {
+        const step = at < STROKE ? dabs(at) : undefined
+        if (step !== undefined) dab(shape, step)
+      },
+      done:
+        refinedAfter === undefined
+          ? undefined
+          : ([at]) => at.filter((frame) => frame > refinedAfter).length >= 2,
+    })
     await changed(world, digest)
     const settled = await imageOf(world)
     const sessions = world.diagnostic.sessions
-    return { reds, sessions, apart: apartOfImages(settled, await opened(shape, dynamic)) }
+    const apart = apartOfImages(settled, await opened(shape, dynamic))
+    return { reds, handOvers: handOvers[0], refinedAfter, sessions, apart }
   } finally {
     close()
   }
@@ -134,12 +191,17 @@ export const runJoined = () =>
 export const runBecomes = () =>
   stroke({ before: true, then: (_, shape) => declare(shape!), dabs: everyFrame, dynamic: true })
 
-/** Left static and cut again at every third frame's dab. */
+/** The frame of a recut stroke's last dab. */
+const RECUT_LAST = 21
+
+/** Left static and cut again at every third frame's dab, the last at frame 21; then played until
+ *  its last cut was handed over twice — its one level, then its refined levels (`seats.ts`). */
 export const runRecut = () =>
   stroke({
     ...{ before: true, then: (_: World, shape: Shape | undefined) => shape! },
     dabs: (frame) => (frame % 3 ? undefined : frame),
     dynamic: false,
+    refinedAfter: RECUT_LAST,
   })
 
 /** Declared dynamic as it joins, then edited once, `at` frames later — while its resource is cut,
