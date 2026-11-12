@@ -12,6 +12,7 @@ import { computeBufferEntry } from '../../../gpu/core/computeBindings.ts'
 import { VSM_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
 import {
   VSM_COUNT_CLEARED,
+  VSM_COUNT_CLEARED_UNCACHED,
   VSM_COUNT_DYNAMIC_KEPT,
   VSM_COUNT_EMPTY_PAGES,
   VSM_COUNT_GRANTED,
@@ -26,7 +27,9 @@ import { vsmBufferGroup, vsmComputePipe, type VsmComputePipe } from './passKit.t
 /** @internal The most frames one accumulation holds; the frames past it are not kept. */
 export const VSM_ACCUMULATE_MAX_FRAMES = 512 * 1024
 
-/** @internal The names of the stats buffer's words, in their order, for the CSV's header. */
+/** @internal The names of the stats buffer's words, in their order, for the CSV's header. The pages
+ *  cleared to be drawn are two words, those of the maps drawn cached and those of the maps drawn
+ *  uncached (`VSM_COUNT_CLEARED_UNCACHED`): the reference's one count is their sum. */
 export const VSM_STAT_NAMES = (() => {
   const names = new Array<string>(VSM_STATS_WORDS)
   names[VSM_COUNT_WANTED] = 'REQUESTED_THIS_FRAME_PAGES'
@@ -36,6 +39,7 @@ export const VSM_STAT_NAMES = (() => {
   names[VSM_COUNT_GRANTED] = 'ALLOCATED_NEW'
   names[VSM_COUNT_EMPTY_PAGES] = 'EMPTY_PAGES'
   names[VSM_COUNT_WPO_CONSIDERED] = 'WPO_CONSIDERED_PAGES'
+  names[VSM_COUNT_CLEARED_UNCACHED] = 'NUM_UNCACHED_PAGES_TO_CLEAR'
   names[VSM_COUNTERS] = 'OVERFLOW_FLAGS'
   return names
 })()

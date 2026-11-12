@@ -71,7 +71,7 @@ test('the extended page marks clear the page mark bits and fit in sixteen', () =
 })
 
 test('the page counters are distinct indices of the stats row', () => {
-  assert.equal(stats().length, 7)
+  assert.equal(stats().length, 8)
   assertDistinctBelow(stats(), constants.VSM_COUNTERS)
 })
 
@@ -98,7 +98,7 @@ test('the guards fail on a repeated bit, an overlap, a bit out of range or a rep
     /repeats/,
   )
   assert.throws(
-    () => assertDistinctBelow([...stats(), ['VSM_COUNT_X', 7]], constants.VSM_COUNTERS),
+    () => assertDistinctBelow([...stats(), ['VSM_COUNT_X', 8]], constants.VSM_COUNTERS),
     /not below/,
   )
 })

@@ -79,10 +79,15 @@ export const VSM_COUNT_EMPTY_PAGES = 5
 /** Held pages that an offset is allowed on, cached whole: not drawn, but their dynamic layer is
  *  considered by the raster's cull. */
 export const VSM_COUNT_WPO_CONSIDERED = 6
+/** Pages cleared to be drawn for a map drawn uncached (`VSM_MAP_UNCACHED`), counted here and not in
+ *  `VSM_COUNT_CLEARED`: the pages drawn are the two words' sum, and the maps' settle reads the first
+ *  alone (`vsmSettle.ts`) — a map that keeps nothing draws on every frame, and the first frame of
+ *  one that keeps its pages is drawn again, counted, as its maps turn cached. */
+export const VSM_COUNT_CLEARED_UNCACHED = 7
 /** The counters of the stats buffer, which the word after them follows: the frame's overflow flags
  *  (`VSM_OVERFLOW_*`), written whatever the counters say and read back every frame. A shader names
  *  that word `VSM_OVERFLOW_FLAGS` (`overflowWgsl.ts`). */
-export const VSM_COUNTERS = 7
+export const VSM_COUNTERS = 8
 /** Words of the stats buffer: the counters and the overflow flags. */
 export const VSM_STATS_WORDS = VSM_COUNTERS + 1
 /** The overflow flags, one bit each: the one-pass projection's lights past its mask, the page pool,

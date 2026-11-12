@@ -154,8 +154,9 @@ world.shadows = { shadowFirstPersonSelfShadow: null } // back to the default: of
 
 `shadowAccumulateStats` (0, none) collects the page counters over
 frames (`statsAccumulate.ts`). While not 0, each frame with shadow maps appends one row (pages
-requested, kept static and dynamic, cleared, newly granted, empty, left to the offset's cull,
-overflow flags; `vsmAccumulateStats`). Above 0 it stops after that many frames; negative goes on
+requested, kept static and dynamic, cleared for maps drawn cached, newly granted, empty, left to the
+offset's cull, cleared for maps drawn uncached, overflow flags; `vsmAccumulateStats`): the
+reference's pages to clear are the two cleared columns' sum. Above 0 it stops after that many frames; negative goes on
 until set back to 0; a new value restarts. Rows (at most 524 288) are reported as a CSV in the
 engine diagnostic `shadow-stats`. (UE: one frame short.)
 

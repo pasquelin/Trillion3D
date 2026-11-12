@@ -144,8 +144,10 @@ View settings at the reference default.
 
 - `shadowCache` (true): off, every light is drawn uncached each frame, distant lights never kept, the
   pool has no static layer (`VsmLayout.cacheEnabled`); a change makes the set again (`heldVsm`). A
-  still view is held all the same: a frame's uncached draw is its own image's, no cause of the
-  maps' settle (`VsmSettle.cached`).
+  still view is held all the same: a map that keeps no page (`VsmLightCache.keepsNothing`: the cache
+  off, a sun's first-person clipmap, `shadowPrefilteredDistant`, the forced invalidations) is drawn
+  uncached each frame for its own image, no cause of the maps' settle, its pages counted apart
+  (`VSM_COUNT_CLEARED_UNCACHED`).
 - `shadowForceInvalidateLocal` (0): local lights uncached each frame; 1 those not distant, 2 all
   (`addVsmLocalLightShadow`).
 - `shadowCacheAllocateViaLru` (true): pool order is empty pages, then the page wanted longest ago;
