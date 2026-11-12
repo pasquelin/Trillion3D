@@ -16,7 +16,12 @@ import { opensDisplayFilter } from '../../frame/render/encodeDisplayFilter.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { askedWhileLoading } from '../../lighting/deferred/compileLedger.ts'
+import {
+  askedWhileLoading,
+  followLanding,
+  type LandingGate,
+} from '../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import {
   OBJECT_SHADOW_PACKED_LAYER_ROWS as LAYER_ROWS,
   OBJECT_SHADOW_PACKED_WIDTH as WIDTH,
@@ -96,6 +101,11 @@ export function depthFoldReady(device: GPUDevice) {
 
 /** The pass started with what no frame waits for (`startOitStages`). */
 export const startDepthFold = (device: GPUDevice) => void stage(device).pipeline.start()
+
+/** Where the pass compiles still, a frame that sorts with the depth in the table having wanted it (`prepareOit`): `gate` told once it lands, the layers
+ *  drawn blended meanwhile then collected at a still view too (`followLanding`). */
+export const followDepthFold = (device: GPUDevice, gate: LandingGate) =>
+  followLanding(stage(device).pipeline, gate, CAUSE.blendPipelines)
 
 /**
  * Whether this frame sorts its translucency with the depth in the table (`prepareOit` sorts under the same conditions): the table reserves the depth's rows for such a frame alone. The layers are

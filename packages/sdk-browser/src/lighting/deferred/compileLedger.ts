@@ -65,6 +65,34 @@ export function askedWhileLoading(
   return shown
 }
 
+/** What a program's landing tells (`followLanding`): the frame gate, whose revision of the
+ *  resources draws the view again. */
+export type LandingGate = { resourcesChanged(cause: number): void }
+
+/** The compiles followed to their landing (`followLanding`), each while it compiles. */
+const followed = new WeakSet<object>()
+
+/**
+ * `gate` told `cause` once `pipeline` lands, where it compiles still: a program an image wanted and
+ * was drawn without — one its caller swaps in (`askedWhileLoading`) —, whose landing draws the view
+ * again, a still one too, as no frame asks it meanwhile. Followed once a compile: a lookup while it
+ * compiles, nothing once it landed. A refused compile tells nothing, the image staying as it was
+ * drawn; the next image that wants it follows its retry.
+ */
+export function followLanding(
+  pipeline: { readonly pending: boolean; prepare(): Promise<unknown> },
+  gate: LandingGate,
+  cause: number,
+) {
+  if (!pipeline.pending || followed.has(pipeline)) return
+  followed.add(pipeline)
+  const over = () => void followed.delete(pipeline)
+  pipeline.prepare().then(() => {
+    over()
+    gate.resourcesChanged(cause)
+  }, over)
+}
+
 /** `retry` called once, `ms` from now, off the frame — a view at rest tries a refused compile again as well, and a frame's entry does no work for it —, unless it was collected meanwhile: it is held weakly, so a pipeline nothing names takes its retry with it, and `lost` is called in its place (whoever waits for the retry is not left waiting for ever).
  *  A timer waits no process out (`unref`, where the host has one). */
 export function retryAfter(retry: () => void, ms: number, lost: () => void) {

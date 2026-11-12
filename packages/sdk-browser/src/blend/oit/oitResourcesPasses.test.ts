@@ -19,18 +19,18 @@ test('each pass of an encoder reads a uniform buffer of its own, given back when
     const buffers = await started(s)
     const { device } = s.gpu
     const first = s.encode()
-    assert.ok(oitBuffersOf(device, s.owner, first, PIXELS, SAMPLES, s.diagnose))
+    assert.ok(oitBuffersOf(device, s.owner, first, PIXELS, SAMPLES, s.host))
     const a = oitPassGroups(device, buffers, first, undefined, 100, 0.05, 0)
     copyOitDemand(first, buffers)
     // The second pass of the same image: the same image (the passes are kept), another buffer.
-    assert.ok(oitBuffersOf(device, s.owner, first, PIXELS, SAMPLES, s.diagnose))
+    assert.ok(oitBuffersOf(device, s.owner, first, PIXELS, SAMPLES, s.host))
     assert.equal(buffers.own.passes, 1)
     const b = oitPassGroups(device, buffers, first, undefined, 100, 0.05, 0)
     assert.notEqual(a.collect, b.collect)
     // The image is dropped without a submit: the next encoder is a new image, whatever the last one did.
     dropSubmitted(first)
     const second = s.encode()
-    assert.ok(oitBuffersOf(device, s.owner, second, PIXELS, SAMPLES, s.diagnose))
+    assert.ok(oitBuffersOf(device, s.owner, second, PIXELS, SAMPLES, s.host))
     assert.equal(buffers.own.passes, 0)
     const cleared = s.gpu.clears.length
     clearOitDemand(second, buffers)

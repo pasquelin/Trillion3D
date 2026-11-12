@@ -308,6 +308,7 @@ export const WHY_CAUSES = [
   'renderScale',
   'worldCells',
   'blendPipelines',
+  'sortedBuffers',
   'shadowSetLost',
   'shadowNodes',
   'skinTable',
