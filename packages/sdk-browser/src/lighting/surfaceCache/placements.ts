@@ -76,6 +76,8 @@ interface Held {
   rank: number
   version: number
   live: boolean
+  /** Whether the cache followed it when it was last told: not one too small for a card (`setPlacement`). */
+  followed: boolean
   surfaceVersion: number
   shown: number
   channels: number
@@ -219,7 +221,8 @@ const TOLD = {
 }
 
 /** Tells the cache the placement `entry` stands as its roots have it now: what its shown primitives wear, under
- *  `hardware` tracing. */
+ *  `hardware` tracing. The placements the cache holds changed where it comes, or where the cache follows it now and
+ *  did not, or no more — grown or shrunk past a card's least face, lit or put out. */
 function tell(
   state: PlacementState,
   cache: SurfaceCache,
@@ -227,7 +230,6 @@ function tell(
   channels: number,
   hardware: boolean,
 ) {
-  if (!entry.live) state.version++
   const world = worldOf(entry.root)
   TOLD.world = world
   TOLD.cards = entry.cards
@@ -235,7 +237,9 @@ function tell(
   TOLD.emissive = emitsLight(entry.roots, hardware)
   TOLD.opaqueOrMasked = opaqueOrMasked(entry.roots, hardware)
   TOLD.lightingChannels = channels
-  setPlacement(cache, entry.id, TOLD)
+  const followed = setPlacement(cache, entry.id, TOLD)
+  if (!entry.live || followed !== entry.followed) state.version++
+  entry.followed = followed
   TOLD.world = NO_WORLD
   entry.channels = channels
   entry.version = entry.root.worldAt ?? 0
@@ -285,6 +289,7 @@ function resync(state: PlacementState, cache: SurfaceCache, roots: readonly Card
       rank: -1,
       version: NaN,
       live: false,
+      followed: false,
       surfaceVersion: surfacesVersion(sharing),
       shown: shownOf(sharing, hardwareRayTracing()),
       channels: DEFAULT_LIGHTING_CHANNELS_MASK,
