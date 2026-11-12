@@ -3,6 +3,7 @@ import { readReflectionCaptureSettings } from '../../../../sdk-core/src/contract
 import { createReflectionCaptures } from '../../lighting/reflectionCapture/capture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { captureSlotFree } from '../io/captureSlot.ts'
 import { heldReflectionCaptures, reflectionCaptureHosts } from './reflectionCaptureState.ts'
 import { skyLightStateOf } from './skyLightState.ts'
 
@@ -49,16 +50,17 @@ export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
   }
   // Its programs started after the first image, no frame held: their landing draws the view again,
   // whose image submitted looks at the captures once more. A capture made between two images draws
-  // the views again too: a still one would keep the light of the cube before it.
+  // the views again too: a still one would keep the light of the cube before it; and a run that
+  // made none while another is due asks the look that starts it.
   if (!captures)
     heldReflectionCaptures.set(
       rt,
-      (captures = createReflectionCaptures(
-        device,
-        (error) => rt.diag.diagnosticFailure('reflection-capture-failed', error),
-        () => rt.run.gate.resourcesChanged(CAUSE.reflectionPrograms),
-        () => rt.run.gate.resourcesChanged(CAUSE.reflectionCaptured),
-      )),
+      (captures = createReflectionCaptures(device, {
+        failed: (error) => rt.diag.diagnosticFailure('reflection-capture-failed', error),
+        landed: () => rt.run.gate.resourcesChanged(CAUSE.reflectionPrograms),
+        captured: () => rt.run.gate.resourcesChanged(CAUSE.reflectionCaptured),
+        due: () => rt.run.gate.resourcesChanged(CAUSE.captureDue),
+      })),
     )
   if (answered.get(rt) !== store.recaptures) {
     if (answered.has(rt)) captures.recapture()
@@ -70,8 +72,9 @@ export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
     settings,
     skyDistance: skyDistanceOf(rt),
   }
+  // One due while another capture holds the slot waits for it, told as it lets go.
   if (captures.due(run)) {
     const host = reflectionCaptureHosts.get(rt)
-    if (host) void captures.run(host)
+    if (host && captureSlotFree(rt)) void captures.run(host)
   }
 }

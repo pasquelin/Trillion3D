@@ -278,6 +278,7 @@ export const WHY_CAUSES = [
   'litProgram',
   'reflectionPrograms',
   'reflectionCaptured',
+  'captureDue',
   'cloudPrograms',
   'feedbackVariant',
   'catalogueCover',

@@ -20,6 +20,7 @@ import { rigViewTemporal, setWebgpuTemporalAntialiasing } from '../../post/taa/p
 import { readCutSetting } from '../../../../sdk-core/src/contracts/cutOptions.ts'
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { growthInFlight } from '../../placement/growth/growthOf.ts'
+import { captureSlotFreed, captureSlotTaken } from './captureSlot.ts'
 
 /** Targets asked of the device, or pools funded again beside them, while a capture draws:
  *  it waits for them and draws again, never reading pages a funding moved. */
@@ -32,7 +33,7 @@ export function assertCaptureReady(rt: WebgpuPagesRuntime, unavailable = 'CAPTUR
   const { run, capture } = rt,
     device = rt.gpu.device,
     main = run.lastCamera
-  if (capture.capturing || capture.surfaceCapture)
+  if (captureSlotTaken(capture))
     throw new Error('SURFACE_CAPTURE_BUSY: dispose the previous capture first')
   if (run.lost || !device || !main) throw new Error(unavailable)
   return { device, main }
@@ -90,6 +91,7 @@ export async function captureAside<T>(
       if (drawn) await releaseSettledCapture(rt, view)
     } finally {
       capture.capturing = false
+      captureSlotFreed(rt)
     }
   }
 }

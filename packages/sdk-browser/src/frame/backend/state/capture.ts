@@ -7,6 +7,9 @@ export interface WebgpuCaptureState {
   /** A capture holds the engine: the image is rendered aside, into surfaces the host will own,
    *  so nothing presents, nothing feeds back and nothing is held until it is over. */
   capturing: boolean
+  /** An engine capture — a sky light's scene, a reflection capture — found the slot held by
+   *  another, and waits for it: its release draws the views once (`captureSlotFreed`). */
+  slotWanted: boolean
   surfaceRenderAllowed: boolean
   capturedRevision: number
   capturedPixels: Uint8Array | undefined
@@ -28,6 +31,7 @@ export function createWebgpuCaptureState(): WebgpuCaptureState {
     captureAllocationBytes: 0,
     surfaceCapture: undefined,
     capturing: false,
+    slotWanted: false,
     surfaceRenderAllowed: false,
     capturedRevision: -1,
     capturedPixels: undefined,
