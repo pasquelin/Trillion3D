@@ -291,10 +291,11 @@ function createGuideGroups() {
   }
 }
 
-/** The entries a set holds, the vertices they count, its revision and each group's packing. */
-function createGuideStore(onChange: () => void) {
+/** The entries a set holds in `groups`, the vertices they count and the set's revision: what admits
+ *  a guide against the ceiling, rewrites its piece and hears its handle (`on`), each change stamped
+ *  on its group and told to `onChange`; `stamp` alone stamps, telling no one. */
+function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChange: () => void) {
   const entries = new Set<HeldEntry>()
-  const groups = createGuideGroups()
   let vertices = 0,
     revision = 0
   const stamp = (entry: HeldEntry) => void (entry.group.stamp = entry.group.shaped = ++revision)
@@ -342,6 +343,25 @@ function createGuideStore(onChange: () => void) {
     entries,
     vertices: () => vertices,
     revision: () => revision,
+    stamp,
+    on,
+    admit,
+    rewrite,
+  }
+}
+
+/** The entries a set holds, the vertices they count, its revision and each group's packing: the
+ *  guides a page opens, those that follow a node moved with it. */
+function createGuideStore(onChange: () => void) {
+  const groups = createGuideGroups()
+  const { entries, vertices, revision, stamp, on, admit, rewrite } = createGuideEntries(
+    groups,
+    onChange,
+  )
+  return {
+    entries,
+    vertices,
+    revision,
     revisionFor: groups.revisionFor,
     open(pieces: GuidePiece[], layer: GuideLayer, node?: Object3D): GuideHandle {
       return guideHandle(admit(pieces, layer, node), entries, on)
