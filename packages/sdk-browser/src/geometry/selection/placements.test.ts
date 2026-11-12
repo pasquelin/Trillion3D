@@ -12,6 +12,7 @@ import {
 } from './placements.ts'
 import { bucketsOf, lastAtMost } from '../../../../math/src/scalar/search.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
+import { identityRoots } from './placements.fixture.ts'
 
 test('a packed rank is its root’s, empty roots skipped, past the packing none', () => {
   const next = lcgRandom(5)
@@ -117,4 +118,13 @@ test('the last root, roots of no page at either end and a bucket edge on a base'
     const roots = counts.map((n) => ({ pages: new Array(n).fill(0) }))
     assertEqualEverywhere(postPackedBases(roots), counts.join())
   }
+})
+
+test('the identity root of the tests names itself for every packed rank, past any bucket', () => {
+  // Its index has no bound on the ranks (`identityRoots`): a reader handed it — the transparent
+  // pass's entries, a Hi-Z test — finds the one root for each page, as before the buckets.
+  const { placement } = identityRoots()
+  for (const packed of [0, 1, 15, 16, 17, 1000, 2 ** 30])
+    assert.equal(rootOfPacked(placement, packed), 0, `rank ${packed}`)
+  assert.equal(rootOfPacked(placement, -1), -1, 'before the packing')
 })
