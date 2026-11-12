@@ -121,7 +121,11 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
    and local lights' masks (`projection/projectionPass.ts`, `projection/projectionWgsl.ts`,
    `trace/traceWgsl.ts`).
 8. The lighting pass reads the masks; the frame end copies counters back a few frames late
-   (`lighting/shadows/vsm/frame/vsmFrameEnd.ts`).
+   (`lighting/shadows/vsm/frame/vsmFrameEnd.ts`). The frame it keeps for the next stands once the
+   queue takes the part of the image that carries it (`EngineVsm.frameEnd`, `commitOnSubmit`): an
+   image dropped after its plan (the object shadows' table awaited, an encode thrown, a submit
+   refused) ran none of it, so its pages are forgotten as a dropped cache's are (`forgetVsmPages`) and
+   the next frame that shadows draws every light uncached, never pages that hold nothing.
 
 Across passes: every allocated valid page is drawn this frame (or next after a short list); a still scene draws nothing after its first frames; a static caster that moves redraws
 only the pages its previous and new box cover, into the dynamic slice

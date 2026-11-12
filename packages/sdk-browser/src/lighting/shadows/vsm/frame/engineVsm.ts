@@ -24,7 +24,7 @@ import { releaseVsmInvalidation } from '../invalidation/castStale.ts'
 import type { VsmCastBoxes } from '../invalidation/castBoxes.ts'
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import { releaseVsmPageManagement } from '../pageManagementPass.ts'
-import { keepVsmFrame } from '../pageManagementEncode.ts'
+import { forgetVsmPages, type VsmFrameEnd } from './vsmFrameEnd.ts'
 import { releaseVsmOcclusion } from '../occlusion/occlusionPass.ts'
 import { createVsmFrameState, type VsmFrameState } from '../frameState.ts'
 import type { VsmFramePlan } from '../frameSetup.ts'
@@ -108,6 +108,9 @@ export interface EngineVsm {
   settle: VsmSettle
   /** What its frames rebuild in place (`./vsmEncode.ts`), made at its first frame. */
   frameScratch?: VsmFrameScratch
+  /** Whether the queue took the part of the image that carries its last frame end, and the hooks
+   *  that part's encoder runs (`./vsmFrameEnd.ts`), made at its first frame end. */
+  frameEnd?: VsmFrameEnd
   /** Diagnostics of the last frame. */
   stats: VsmEngineStats
 }
@@ -223,15 +226,12 @@ export function releaseEngineVsm(lights: WebgpuPagesRuntime['lights']) {
 }
 
 /** The maps `vsm` holds are kept while no light reads a shadow, their cache dropped: the pages in
- *  the pool are no longer known to match the casters (which change unseen), so the next frame that
- *  shadows draws every light uncached, as a pool newly made is, and projects its mask again. The
- *  plan, what it left pending and the frame's counts are forgotten: the set counts no light and no
- *  map, as a frame of no map does, and the frame `frame` settles at once (`noteVsmIdleFrame`). Every
- *  idle frame does it, and a repeat leaves the same state. */
+ *  the pool are no longer known to match the casters (which change unseen), so they are forgotten
+ *  (`forgetVsmPages`). The plan, what it left pending and the frame's counts are forgotten: the set
+ *  counts no light and no map, as a frame of no map does, and the frame `frame` settles at once
+ *  (`noteVsmIdleFrame`). Every idle frame does it, and a repeat leaves the same state. */
 export function dropEngineVsmCache(vsm: EngineVsm, frame: number) {
-  vsm.state.cache.invalidate()
-  keepVsmFrame(vsm.res, 'drop')
-  vsm.projectionHold.drop()
+  forgetVsmPages(vsm)
   vsm.plan = undefined
   vsm.renderedPlan = undefined
   vsm.pendingBoxes = null
