@@ -96,8 +96,10 @@ const cubes = new WeakMap<object, CubeTexels>()
 export function checkedCube(size: number, texels: ArrayLike<number>): CubeTexels | undefined {
   const known = cubes.get(texels)
   if (known) return known
-  for (let i = 0; i < texels.length; i++)
-    if (!isFiniteNumber(texels[i]) || texels[i] < 0) return undefined
+  for (let i = 0; i < texels.length; i++) {
+    const value = texels[i]
+    if (!isFiniteNumber(value) || value < 0) return undefined
+  }
   const cube = { size, texels }
   cubes.set(texels, cube)
   return cube
