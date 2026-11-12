@@ -28,7 +28,8 @@ function rasterSettings({ switches, live }: WorldParts) {
     },
     /** The projected edge in pixels from which a cluster goes to the hardware rasterizer
      *  (`WorldOptions.hardwareRasterEdgePixels`): a finite number above zero, applied from the
-     *  next frame over the quality preset; `undefined` gives it back to it. */
+     *  next frame over the quality preset; `undefined` gives it back to it. Above 64 it draws as
+     *  64, the widest triangle the software rasterizer sets up; it reads back as written. */
     get hardwareRasterEdgePixels(): number {
       return switches.hardwareRasterEdgePixels
     },

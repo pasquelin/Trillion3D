@@ -9,6 +9,7 @@ import type { VsmRenderScene } from '../render/renderPass.ts'
 import type { EngineVsm } from './engineVsm.ts'
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { readRasterSetting } from '../../../../../../sdk-core/src/contracts/rasterOptions.ts'
+import { softwareEdgePixels } from '../../../../visibility/raster/contract.ts'
 import { casterDrawDistance } from './vsmFarShadow.ts'
 import { shadowSelectionPixelError } from './shadowLodScale.ts'
 import { encodeCasterDecode, type CasterFeed } from '../../casters/casterFeed.ts'
@@ -112,9 +113,10 @@ function rasterSettings(rt: WebgpuPagesRuntime) {
     // pixels the hardware raster's, every
     // cluster the hardware's with the software raster off, and in a classic frame, whose casters are all drawn
     // by the hardware raster into the atlas with their depth bias (`atlas/drawBias.ts`).
+    // The setting held to the widest box the triangle setup keeps (`softwareEdgePixels`).
     hardwareEdge:
       readRasterSetting(rt, 'softwareRaster') && readShadowSetting(rt, 'shadowVirtualEnable')
-        ? readRasterSetting(rt, 'hardwareRasterEdgePixels')
+        ? softwareEdgePixels(rt)
         : 0,
     // The lights whose views pass a pass's limit are drawn in several passes (`vsmViewPasses`).
     multipassViews: readShadowSetting(rt, 'shadowMultipassViews'),

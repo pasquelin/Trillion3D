@@ -83,9 +83,10 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
 
    **Software raster of the small clusters** (`softwareRaster`, `hardwareRasterEdgePixels`;
    `render/renderSoftwareWgsl.ts`). A cluster whose longest edge (`GpuSelection.edges` times its
-   placement's greatest scale) spans at most `hardwareRasterEdgePixels` pixels at the nearest
-   point of its level of detail's sphere (whole sphere where vertices move) is software, unless
-   its box crosses the map's near or far plane, it is tessellated, or it is a voxel row or a line
+   placement's greatest scale) spans at most `hardwareRasterEdgePixels` pixels (held to 64, the
+   camera's rule: `softwareEdgePixels`) at the nearest point of its level of detail's sphere
+   (whole sphere where vertices move) is software, unless its box crosses the map's near or far
+   plane, it is tessellated, or it is a voxel row or a line
    (`vsmRenderSoftware`). Its records hold a window of up to eight pages a side, page table words
    laid by the bin in the sorted list's end (four to a line; short of room the window is lost and
    the overflow flag is raised), and come first. After the bin, in the same compute pass, the
