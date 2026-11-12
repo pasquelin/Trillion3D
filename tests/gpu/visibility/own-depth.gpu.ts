@@ -11,9 +11,10 @@
 // built to tie where something separates the surfaces, the pushed sheet on a sheet of its plane, a strip cut by both rasters. Coplanar
 // sheets of the software raster over hardware ones (`fight`) are measured, not held to it: the export gives a tie to the greater
 // identifier, whose row the cull's atomic appends number, so two worlds drawn alike already differ there; it prints what two kept
-// worlds, two dropped ones and a kept and a dropped one differ by. Two different surfaces laid exactly in one plane with nothing
-// between them already fight before the stage, their winner per pixel unspecified: the second test measures them and holds only the
-// share of their overlap the earlier slot wins alike with the stage and before it.
+// worlds, two dropped ones and a kept and a dropped one differ by, and holds that two worlds drawn alike let the software
+// raster win as many pixels (a world read before its cut came to rest won half). Two different surfaces laid exactly in one plane
+// with nothing between them already fight before the stage, their winner per pixel unspecified: the second test measures them and
+// holds only the share of their overlap the earlier slot wins alike with the stage and before it.
 //
 //   node bench/dawn/proofs.ts tests/gpu/visibility/own-depth.gpu.ts
 import test from 'node:test'
@@ -67,12 +68,13 @@ test('the layer-0 slots drawn without a depth output name the same triangles on 
   SCENES.forEach((scene, k) => {
     const [kept, dropped, witness] = readings.slice(3 * k, 3 * k + 3)
     const compared = { dropped: compare(kept, dropped), witness: compare(kept, witness) }
+    // Each of the three worlds' own counts: a world read before its cut came to rest (a coarser level, another raster) shows here.
     console.log(
       JSON.stringify({
         scene,
         size: kept.size,
-        distinctHardwareIds: distinct(kept.ids),
-        softwarePixels: [software(kept), software(dropped)],
+        distinctHardwareIds: [kept, dropped, witness].map(({ ids }) => distinct(ids)),
+        softwarePixels: [kept, dropped, witness].map(software),
         ownDepth: dropped.ownDepth,
         ...compared,
       }),
@@ -127,6 +129,8 @@ test('the layer-0 slots drawn without a depth output name the same triangles on 
     }),
   )
   assert.ok(software(dropped) >= LEAST_SOFTWARE, `fight: ${software(dropped)} software pixels`)
+  assert.equal(software(kept), software(keptAgain), 'fight: kept twice, software pixels')
+  assert.equal(software(dropped), software(droppedAgain), 'fight: dropped twice, software pixels')
 })
 
 /** How far apart the shares of the overlap the earlier slot wins may lie, with the stage and before it: one in a hundred (measured,
