@@ -642,7 +642,7 @@ export function planVsmFrame(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Eng
   // frame's maps, read before the plan gives this frame its ids — the maps only when something
   // changed.
   const changes = lights.changes
-  noteShadowMoves(rt, changes.count() > 0 || !!lights.casts?.appended)
+  noteShadowMoves(rt, diff)
   const boxes = vsmCastBoxes(state.cache, changes),
     castMaps = vsmCastMaps(state.cache, boxes, lights.casts)
   changes.settled()
