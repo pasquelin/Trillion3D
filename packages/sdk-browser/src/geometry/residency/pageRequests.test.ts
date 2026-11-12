@@ -162,6 +162,35 @@ test('a request naming pages of two streaming pages gives the second its priorit
   assert.equal(kept.priorityOf(second), 1000)
 })
 
+test('an update asked for thousands of pages sorts them with no native sort, and requests what the rebuilt table does', () => {
+  const world = requestWorld(),
+    { kept, rebuilt, take } = bothTables(world)
+  // 6 000 requests, every packed page named again and again, in an order no sort gave.
+  const named = 6000,
+    pages = Array.from({ length: named }, (_, at) => (at * 7919) % world.packed.length)
+  const requests = {
+    ...{ pages, counts: pages.map(() => 1), priorities: pages.map((_, at) => 1 + (at % 4096)) },
+    count: named,
+  }
+  const typedArrays = Object.getPrototypeOf(Uint32Array.prototype) as { sort: () => unknown }
+  const sort = typedArrays.sort
+  let sorts = 0
+  typedArrays.sort = function (this: unknown, ...order: unknown[]) {
+    sorts++
+    return sort.apply(this, order as [])
+  }
+  try {
+    take({ cuts: [{ result: { requests } } as unknown as GpuCut], repeated: false })
+  } finally {
+    typedArrays.sort = sort
+  }
+  assert.equal(sorts, 0, 'the asked pages sorted by the readbacks’ radix sort, in place')
+  assert.deepEqual(
+    requestedOf(kept),
+    [...rebuilt.keys].sort((a, b) => a - b),
+  )
+})
+
 test('a page that joins the root cover stops being a request, and is one again once it leaves', () => {
   const world = requestWorld(),
     { kept, rebuilt, take } = bothTables(world)
