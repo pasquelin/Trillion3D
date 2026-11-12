@@ -47,7 +47,7 @@ import { composeItems } from '../placement/compose/gpuCompose.ts'
 import { mountBlendResources, prepareBlendKernels } from './resources.ts'
 import { prepareJoiningStages, prepareLayerStages } from './frontPass.ts'
 import { lobedSurface } from './items.ts'
-import { joinsResponsive, programsResponsive } from '../frame/prepare/responsiveTarget.ts'
+import { joinsResponsive } from '../frame/prepare/responsiveTarget.ts'
 import { keyFor, worldVariant } from '../frame/prepare/contractLight.ts'
 import { wantsContractLighting } from '../frame/prepare/lit.ts'
 import { FULL_CONTRACT } from '../lighting/deferred/contractCuts.ts'
@@ -270,8 +270,10 @@ async function layersCompiled(rt: WebgpuPagesRuntime, copies: readonly BlendCopy
       rt.blendState.lobed || copies.some((copy) => lobedSurface(copy.surface, limitOf(rt.vis))),
     key = wantsContractLighting(rt) ? keyFor('blend', rt) : FULL_CONTRACT
   await blendPipelines.litAwaited(key, lobed)
-  // Responsive where the programs are for the items held, or these mark (`joinsResponsive`).
-  const responsive = programsResponsive(rt) || joinsResponsive(rt, copies),
+  // Responsive where these mark (`joinsResponsive`): the items held, the programs are compiled for
+  // already, every build and every write of their records widening them by them
+  // (`programsResponsive`, `refreshBlendScene`).
+  const responsive = joinsResponsive(rt, copies),
     widened = reachedBy(itemsOf(rt, copies), responsive, rt.context.diagnosticGpuVariant)
   await Promise.all([
     blendPipelines.lit(key, lobed)?.prepare(widened),

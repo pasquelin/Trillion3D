@@ -11,8 +11,9 @@ import type { PageSurface } from '../../geometry/pages/surface.ts'
  * an item of the pass marks a responsiveness (`responsive`), one a class move retired included —
  * kept for the move back, which then draws its marks from its first image, no frame waiting, as
  * the stages ahead of the pass are started for it. What the programs are built and widened with
- * reads it (`buildBlendPipelines`, the feedback variant, a layer's join); what an image draws and
- * asks reads `wantsResponsive`.
+ * reads it (`buildBlendPipelines`, the feedback variant, each write of the items' records:
+ * `refreshBlendScene`), so a layer's join widens them by what it brings alone; what an image draws
+ * and asks reads `wantsResponsive`.
  */
 export const programsResponsive = (rt: WebgpuPagesRuntime) =>
   rt.blendState.blendGpu.length > 0 && rt.blendState.responsive && taaWanted(rt.gpu)
