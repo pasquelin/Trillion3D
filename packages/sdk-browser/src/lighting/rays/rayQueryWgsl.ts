@@ -59,7 +59,7 @@ fn rqAnswer(k:u32,best:RqHit){
  query[at+${RAY_HIT.at.normal}u]=bitcast<u32>(normal.x);
  query[at+${RAY_HIT.at.normal + 1}u]=bitcast<u32>(normal.y);
  query[at+${RAY_HIT.at.normal + 2}u]=bitcast<u32>(normal.z);
- // The walk compared distances its coplanar layers took down (\`rqLift\`): the hit's own is written.
+ // The walk compared the measures its coplanar layers made (\`rqLift\`): the hit's own distance is written.
  query[at+${RAY_HIT.at.distance}u]=bitcast<u32>(best.distance/best.lift);
 }
 @compute @workgroup_size(WORKGROUP_THREADS) fn traceRays(@builtin(global_invocation_id) g:vec3u,@builtin(num_workgroups) n:vec3u){
@@ -67,7 +67,8 @@ fn rqAnswer(k:u32,best:RqHit){
  if(k>=params.rays){return;}
  let ray=rqRay(k);
  rqCut=false;
- var best=RqHit(ray.reach,1.0,0u,0u,0u,vec3f(0.0),false);
+ // The reach in the walks' measure (\`rqLift\`): a hit on no layer is met within it.
+ var best=RqHit(ray.reach/rqLowest(),1.0,0u,0u,0u,vec3f(0.0),false);
 ${placementTreeCast({
   eyeXY: 'ray.eyeXY',
   eyeZ: 'ray.eyeZ',

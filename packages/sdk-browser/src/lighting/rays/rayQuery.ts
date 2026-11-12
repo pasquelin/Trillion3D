@@ -12,6 +12,7 @@ import {
   type RayBatch,
 } from './rayQueryPass.ts'
 import type { RaySources } from './raySources.ts'
+import { depthLayerUnits, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 
 /** Where a batch lies in the query's buffer, in words: the records first, kept from batch to batch,
  *  the rays and their filters, the hits, then the deformation index. */
@@ -99,10 +100,11 @@ function writeRecords(device: GPUDevice, records: RayRecords, buffer: GPUBuffer,
   writeBufferRuns(device, buffer, changed, changed.length, words, RECORD_WORDS)
 }
 
-/** The uniform of a batch (`RAY_PARAMS`). */
+/** The uniform of a batch (`RAY_PARAMS`): the most a hit is lifted by, its cluster's own layer and its
+ *  placement's summed and capped as the decode sums them, from the records as they were just written. */
 function writeParams(
   words: Uint32Array,
-  { tables, rows, entryCount }: RaySources,
+  { tables, rows, entryCount, records, placedLayer }: RaySources,
   { rays, filterWord }: RayBatch,
   at: QueryLayout,
 ) {
@@ -118,4 +120,8 @@ function writeParams(
   words[P.entries] = entryCount
   words[P.treeRoot] = tables.treeRoot
   words[P.placements] = tables.placements
+  words[P.liftUnits] = Math.min(
+    records.deepestUnits + depthLayerUnits(placedLayer),
+    depthLayerUnits(MAX_DEPTH_LAYER),
+  )
 }

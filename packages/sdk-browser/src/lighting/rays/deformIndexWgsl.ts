@@ -12,7 +12,8 @@ import { VISIBLE_LAYOUT_WGSL } from '../../geometry/dag/visible/layout.ts'
  * The ray query's parameters, one uniform its two kernels read (`rayQuery.ts`): the rays and where
  * their records, their filter lists and their hits lie in the query's buffer; where the record
  * table lies in it; where the deformation index lies and its mask, and the room of the decoded
- * clusters' table (`rows`) and the blended entries it is made over; the tree's top, none without a tree; the placements the packing holds.
+ * clusters' table (`rows`) and the blended entries it is made over; the tree's top, none without a tree; the placements the packing holds;
+ * the most depth units a coplanar layer lifts a hit of the batch by (`rqLowest`, `rayPlacementWgsl.ts`), 0 where nothing is lifted.
  */
 export const RAY_PARAMS = fieldLayout('RayParams', [
   ['rays', 'u32'],
@@ -26,6 +27,7 @@ export const RAY_PARAMS = fieldLayout('RayParams', [
   ['entries', 'u32'],
   ['treeRoot', 'u32'],
   ['placements', 'u32'],
+  ['liftUnits', 'u32'],
 ] as const)
 
 /** Words of a slot of the deformation index: the page plus one, its results' word, its cluster's
