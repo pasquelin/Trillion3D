@@ -42,21 +42,28 @@ const at = (place: number[], dead = false) => ({
   color: [0, 0, 0, 0],
 })
 
-/** The list of a sort of `particles` by `key` from `eye` along `forward`, its window from `first`:
- *  the slots in the draw's order, the instances, and the range the sort left. */
+/** The list of a sort of `particles` by `key` from `eye` along `forward`, its window from `first`,
+ *  the pool at `member` of its arena from slot `base` — each member before it a window over the
+ *  arena's slots before its, all dead —: the slots in the draw's order, the instances, and the
+ *  range the sort left. */
 function sorted(
   key: SortKey,
   particles: ReturnType<typeof at>[],
   first = 0,
   eye = [0, 0, 0],
   forward = [0, 0, -1],
+  { member, base } = { member: 0, base: 0 },
 ) {
   const capacity = particles.length,
     instances = capacity - first
-  const state = { heads: [{ first, instances }], particles }
+  const before = Array.from({ length: member }, () => ({ first: 0, instances: base }))
+  const state = {
+    heads: [...before, { first, instances }],
+    particles: [...Array.from({ length: base }, () => at([0, 0, -50], true)), ...particles],
+  }
   const list = [...SORTED_START, ...new Array<number>(capacity).fill(0)]
   const words = new Array<number>(POOL_SORT_WORDS + poolScratchWords(capacity, capacity)).fill(0)
-  const sortStep = { eye, capacity, forward, member: 0, base: 0 }
+  const sortStep = { eye, capacity, forward, member, base }
   const scope = { state, sorted: list, sortWords: words, sortStep }
   const code = depthSortWgsl(key)
   // The range, a workgroup of 64 lanes: started, every lane, then flushed — its two barriers.
@@ -108,6 +115,13 @@ test('keys alike keep slot order; a window from a later slot lists its own slots
   // An eye moved along the view keeps the order; one past them all sees them behind it, in slot order.
   assert.deepEqual(sorted('viewDepth', pool, 0, [0, 0, 10]).slots, [0, 2, 4, 1, 3])
   assert.deepEqual(sorted('viewDepth', pool, 0, [0, 0, -20]).slots, [0, 1, 2, 3, 4])
+})
+
+test('a pool at member 1 from slot 64 of its arena lists its own window’s slots, read from its own', () => {
+  const pool = [at([0, 0, -9]), at([0, 0, -4]), at([0, 0, -6], true), at([0, 0, -2])]
+  const placed = sorted('viewDepth', pool, 1, undefined, undefined, { member: 1, base: 64 })
+  assert.deepEqual(placed.slots, [1, 3], 'from slot 1, the dead one left: its own slots')
+  assert.deepEqual(placed.slots, sorted('viewDepth', pool, 1).slots, 'as the pool alone')
 })
 
 test('a hundred slots over two workgroups of the range: every live one listed, far to near', () => {
