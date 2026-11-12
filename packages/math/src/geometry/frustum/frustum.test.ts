@@ -7,6 +7,8 @@ import {
   frustumPlanesFromMatrix,
 } from './frustum.ts'
 import { HALTON_SWEEP, haltonSpan } from '../../sequence/sweep.fixture.ts'
+import { assertBits } from '../../float/bits.fixture.ts'
+import { length3 } from '../../vector/vector.ts'
 
 /** The six inward planes of the cube |x|, |y|, |z| ≤ 1, each `a, b, c, d`. */
 const CUBE = [-1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, -1, 0, 1, 0, 0, 1, 1, 0, 0, -1, 1]
@@ -90,4 +92,47 @@ test('a NaN or zero projection matrix yields NaN or infinite planes, without thr
     assert.doesNotThrow(() => frustumPlanesFromMatrix(output, m))
     assert.doesNotThrow(() => clipPlanesFromMatrix(output, m))
   }
+})
+
+/** The planes of `m` into `out` as `length3` gives each its length — the form whose components were
+ *  handed to it as numbers —: the raw planes in doubles, one division, then four products. */
+function planesByLength3(out: Float32Array | Float64Array, m: ArrayLike<number>) {
+  const raw = new Float64Array(24)
+  clipPlanesFromMatrix(raw, m)
+  for (let at = 0; at < 24; at += 4) {
+    const [a, b, c, d] = raw.subarray(at, at + 4),
+      length = length3(a, b, c),
+      reciprocal = 1 / length
+    out.set(length === 0 ? [0, 0, 0, 1] : [a, b, c, d].map((x) => x * reciprocal), at)
+  }
+  return out
+}
+
+/** A perspective of reversed depth to a far plane, an orthographic box, one of infinite far plane,
+ *  a view ten kilometres out, a matrix of no bound, of NaN, of minus zeros, of components past
+ *  either end of the length rule's band. */
+const MATRICES = [
+  [1.2071067811865475, 0, 0, 0, 0, 2.414213562373095, 0, 0, 0, 0, 1e-4, -1, 0, 0, 0.10001, 0],
+  [0.1, 0, 0, 0, 0, 0.0625, 0, 0, 0, 0, -0.001, 0, -0.25, 0.5, 0.5, 1],
+  [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0],
+  [0.8, 0, -0.6, -0.6, 0, 1, 0, 0, 0.6, 0, 0.8, 0.8, -8000, -1.5, 6000, 6000.1],
+  new Array(16).fill(0),
+  new Array(16).fill(NaN),
+  [-0, 0, -0, 0, 0, -0, 0, -0, -0, -0, -0, -0, 0, 0, 0.1, -0],
+  [1e-160, 0, 0, 0, 0, 3e-160, 0, 0, 0, 0, 0, -2e-160, 0, 0, 1e-161, 0],
+  [1e160, 0, 0, 0, 0, 3e160, 0, 0, 0, 0, 0, -2e160, 0, 0, 1e159, 0],
+  [Infinity, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0],
+]
+const BASES = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53]
+
+test('frustumPlanesFromMatrix keeps the bits of each plane made unit by length3, in both widths', () => {
+  const swept = Array.from({ length: HALTON_SWEEP }, (_, i) =>
+    BASES.map((base) => haltonSpan(i + 1, base, -4, 4)),
+  )
+  for (const [at, m] of [...MATRICES, ...swept].entries())
+    for (const width of [Float64Array, Float32Array]) {
+      const got = new width(24)
+      frustumPlanesFromMatrix(got, m)
+      assertBits(got, planesByLength3(new width(24), m), `matrix ${at}, ${width.name}`)
+    }
 })
