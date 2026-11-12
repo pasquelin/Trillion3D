@@ -97,6 +97,7 @@ export function graphClassKey(program: SurfaceProgram, features: number) {
       named.add(id)
       refuseGraph(
         `the resolve holds at most ${FEATURE_CLASS_KEYS} classes of graph programs at once: a surface past them is drawn from its parameters`,
+        program.graph,
       )
     }
     return undefined

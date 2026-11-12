@@ -41,6 +41,18 @@ import { startsOf } from './materialKinds.ts'
  *  or physical surface, both read every map. */
 const familyOfKind = (kind: string) => KIND_FAMILIES[kind] ?? 'standard'
 
+/** The material each graph was last given to: what a refusal of the graph's program names and is
+ *  said once for (`graphWearer`). */
+const wearers = new WeakMap<MaterialGraph, Material>()
+
+/** Makes `material` the one `graph` stands for: the material wearing it, or the one a world's copy
+ *  of a material copies (`heldMaterialCopy`). */
+export const wearGraph = (graph: MaterialGraph, material: Material) =>
+  void wearers.set(graph, material)
+
+/** The material `graph` was last given to (`wearGraph`); none for a graph no material wears. */
+export const graphWearer = (graph: MaterialGraph) => wearers.get(graph)
+
 /** The fields whose value is a colour: written through `Color`, whatever the page passes. Every
  *  surface and table that carries a colour reads this list. */
 export const MATERIAL_COLOURS: ReadonlySet<string> = new Set([
@@ -334,8 +346,8 @@ export class Material {
     const sampled = value as Heard | null
     if (sampled?.isTexture) sampled._listeners?.subscribe(this.heard)
   }
-  /** Holds the graph `value` (a `MaterialGraph`, or its saved data), heard like a texture; none
-   *  clears it. */
+  /** Holds the graph `value` (a `MaterialGraph`, or its saved data), heard like a texture, and
+   *  stands for it where its program is refused (`wearGraph`); none clears it. */
   private assignGraph(value: unknown) {
     const next =
       value === undefined || value === null
@@ -347,8 +359,10 @@ export class Material {
       throw graphError(`a ${next.domain} graph cannot be worn by a ${this.domain} material`)
     this.graph?._listeners.unsubscribe(this.heard)
     next?._listeners.subscribe(this.heard)
-    if (next) this.graph = next
-    else delete this.graph
+    if (next) {
+      wearGraph(next, this)
+      this.graph = next
+    } else delete this.graph
   }
   /** Stops hearing what `key` held, unless another field of this material still holds it. */
   private release(key: string, held: unknown) {
