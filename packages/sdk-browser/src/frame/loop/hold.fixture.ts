@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { pipelineLabel } from '../../lighting/deferred/compileLedger.ts'
 import { holdWebgpuFrame, keepWebgpuFrame } from './hold.ts'
 import { NO_RASTERS } from '../../materials/graph/graphRasters.ts'
 import type { GuideSet } from '../../guides/guideSet.ts'
@@ -16,7 +15,7 @@ import type { createDeferredLighting } from '../../lighting/deferred/deferred.ts
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { WebgpuEffects } from '../../post/effects/webgpuEffects.ts'
 import { createKindSettings } from '../../post/effects/kindSettings.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { deferredLightingHarness } from './deferredHarness.fixture.ts'
 import type { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
@@ -270,34 +269,3 @@ export function drawFinalImage(
   }
   return drawn
 }
-
-/**
- * A device whose `createRenderPipelineAsync` distinguishes the variant by the module name (set by
- * `createCheckedShaderModule` via `${label}_LIGHTING` / `${label}_COMPOSE`): UNLIT resolves at
- * once, DIRECT and BOUNCE stay pending until `finishCompilation()` (or `failCompilation()`) has
- * been called, exactly like a real compilation that lasts several frames.
- */
-export function deferredLightingHarness() {
-  let resolveGate: () => void, rejectGate: (error: Error) => void
-  const gate = new Promise<void>((resolve, reject) => {
-    resolveGate = resolve
-    rejectGate = reject
-  })
-  const { device } = fakeDevice()
-  const compile = device.createRenderPipelineAsync
-  device.createRenderPipelineAsync = async (descriptor) => {
-    const label = pipelineLabel(descriptor)
-    if (label.startsWith('DIRECT') || label.startsWith('BOUNCE')) await gate
-    return compile.call(device, descriptor)
-  }
-  return {
-    device,
-    finishCompilation: () => resolveGate(),
-    failCompilation: () => rejectGate(new Error('CONTRACT_COMPILE_FAILED')),
-  }
-}
-export const view = () => ({}) as GPUTextureView
-export const surface = {
-  views: () => [view(), view(), view(), view()],
-  stores: () => [view(), view()],
-} as unknown as Parameters<Awaited<ReturnType<typeof createDeferredLighting>>['bind']>[0]
