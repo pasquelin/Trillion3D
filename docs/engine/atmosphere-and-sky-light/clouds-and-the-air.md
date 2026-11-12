@@ -47,6 +47,14 @@ the program to compile (`cloudsCompiled`).
 with no world). A held image is redrawn (`cloudsMoved`) when the world clock moved while wind drifts
 clouds, a storm flashes, or a cut leaves rebuilding unfinished; not for the wall clock alone.
 
+**Clouds' programs.** A view's cloud programs (`modules/sky/clouds/viewPrograms.ts`) are made when
+first wanted: asked before the session's first image, started after it, never a frame held
+(`askedPipelines`' `swaps`). Clouds that appear later show from the image after their programs land;
+a quality, a sun's shadow or the lamps that make another key draw meanwhile with the programs the
+view last drew with — same air, same kind of trace, its lamps still given —, swapped as the new ones
+land (`cloudDrawnWith`). The view is drawn on until they do (`cloudsMoved`); a program refused owes
+nothing.
+
 **Cloud's self-shade.** Trace program has two forms (`CloudTraceKey.volumeShadowMap`): default marches
 shade toward each light (`cloudShadow`); with material `rayMarchVolumeShadow` off it reads lights'
 shadow maps in group 2 (`cloudMapShadow`, `cloudShadowDepth`); capture too.

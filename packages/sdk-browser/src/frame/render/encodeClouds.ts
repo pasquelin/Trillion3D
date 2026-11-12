@@ -16,7 +16,8 @@ import { cloudHazeInSecondPass } from '../../modules/sky/clouds/traceOptions.ts'
 import type { CloudTraceImage } from '../../modules/sky/clouds/traceLayout.ts'
 import type { CloudViewFrame } from '../../modules/sky/clouds/viewGroups.ts'
 import { cloudViewProgramsOf } from '../../modules/sky/clouds/viewPrograms.ts'
-import { cloudProgramsReady, encodeCloudView } from '../../modules/sky/clouds/viewResolve.ts'
+import { encodeCloudView } from '../../modules/sky/clouds/viewResolve.ts'
+import { cloudDrawnWith } from '../../modules/sky/clouds/viewChoice.ts'
 import { createCloudViewGpu, disposeCloudView } from '../../modules/sky/clouds/viewTargets.ts'
 import { cloudShadowStandIn } from '../../lighting/atmosphere/cloudShadowStandIn.ts'
 import { skyLightReadOf } from './skyLightState.ts'
@@ -92,9 +93,11 @@ function drawnPart(rt: WebgpuPagesRuntime): CloudPart | undefined {
 /** Whether the clouds of the last image of this view change over time with nothing else moving: they
  *  drift with the wind and a storm flashes by the world's clock — a paused world's stands: the clock
  *  must have moved since the view's last image (`clockMoves`) —, and a cut leaves the rebuilding
- *  unfinished. A held frame would freeze them. */
+ *  unfinished. A held frame would freeze them. Or the programs they are to be drawn with compile,
+ *  started after the first image: the view is drawn on until they land (`cloudDrawnWith`). */
 export function cloudsMoved(rt: WebgpuPagesRuntime) {
   const view = rt.gpu.clouds
+  if (view?.last.waits) return true
   if (!view?.last.drawn) return false
   const part = drawnPart(rt)
   if (!part) return false
@@ -176,8 +179,9 @@ function cloudsHoldOut(rt: WebgpuPagesRuntime, part: CloudPart, setup: CloudSetu
   return part.settings.alphaHole || sky || fog
 }
 
-/** The programs this image needs, compiled or asked, and the options their key says: none until
- *  all are compiled. */
+/** What this image draws its clouds with — the part, the programs and the options their key says —:
+ *  those it wants once they are compiled, or, while they compile, those the view last drew with
+ *  (`cloudDrawnWith`); none where neither serves. */
 function programsOf(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -204,8 +208,9 @@ function programsOf(
   )
   const hazed = cloudHazeInSecondPass(part.quality, !airless)
   const corners = part.quality.cloudEmptySpaceSkippingCorners
-  if (!cloudProgramsReady(programs, setup, key, hazed, corners, !!waterWanted(rt))) return undefined
-  return { setup, maps, channel, key, programs, tiles }
+  const wanted = { part, programs, setup, key, hazed, corners }
+  const made = cloudDrawnWith(viewOf(rt, device).last, wanted, !!waterWanted(rt), !!tiles)
+  return made && { ...made, maps, channel, tiles }
 }
 
 /** Whether the sky, the fog, the haze and the clouds wait for the single-layer water: it is shaded over the image and the camera is not under
@@ -341,7 +346,8 @@ function extraOf(
 
 /** What an image of `part` is made from, none where the view cannot draw the clouds yet: the
  *  material's textures not generated, the air's or the lit image's passes not ready, a program not
- *  compiled. The view's history moves on only for an image that draws. */
+ *  compiled and none the view drew with that still serves (`programsOf`). The view's history moves
+ *  on only for an image that draws. */
 function frameOf(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -377,9 +383,11 @@ function frameOf(
     encoder,
     programs: made.programs,
     gpu: view,
-    part,
+    part: made.part,
     setup: made.setup,
     key: made.key,
+    hazed: made.hazed,
+    corners: made.corners,
     plan: advanceCloudView(view.state, allocated, size, cut, made.setup),
     image: imageOf(rt, cam, state!.clock(), made.channel, airless),
     camera: cam,
@@ -404,8 +412,9 @@ function frameOf(
 /**
  * The clouds of the image over `rt`'s lit image, on `encoder`: after the sky and before the
  * transparents. Nothing is made, encoded or kept where the view draws no cloud or its atmosphere is
- * not drawn yet. The image waits (no cloud, the history untouched) for the programs it needs to be
- * compiled and for the material's textures to be generated.
+ * not drawn yet. The image waits (no cloud, the history untouched) for the material's textures to be
+ * generated, and for the programs it needs to be compiled — drawn meanwhile with those the view
+ * last drew with where they serve, never a frame held after the first image (`cloudDrawnWith`).
  */
 function encodeClouds(
   rt: WebgpuPagesRuntime,
@@ -417,8 +426,13 @@ function encodeClouds(
   const part = drawnPart(rt)
   const stands = cloudAirOf(rt, air)
   if (!part || !stands) return disposeCloudView(rt.gpu)
-  // What the translucent surfaces read of the clouds is this image's, left by its encoding.
-  if (rt.gpu.clouds) rt.gpu.clouds.shown = rt.gpu.clouds.deferred = undefined
+  // What the translucent surfaces read of the clouds is this image's, left by its encoding; the view
+  // waits for programs only where this image's say so (`cloudDrawnWith`).
+  const held = rt.gpu.clouds
+  if (held) {
+    held.shown = held.deferred = undefined
+    held.last.waits = false
+  }
   const frame = frameOf(rt, device, encoder, cam, part, stands)
   const debug = !!frame && frame.key.debugView !== 0
   // Where the single-layer water is shaded over the image and the camera is not under it, the clouds are composed after it (`composeDeferredClouds`);
