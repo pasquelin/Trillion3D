@@ -86,6 +86,18 @@ fn a_staff_held_in_one_hand_never_turns_the_body() {
 }
 
 #[test]
+fn the_sides_joints_turn_the_facing_with_the_body() {
+    // The body holding its staff, with a quiver and a pouch, turned a quarter to face `+X`, then
+    // mirrored, its left at `-X`, to face `-Z`: its joints turn its facing with it, never the
+    // quiver and the pouch, which read as twins would turn it 7°.
+    let joints: Vec<Joint> = bare().into_iter().chain([QUIVER, POUCH]).collect();
+    let quarter = faces(&joints, &[STAFF], |[x, y, z]| [z, y, -x]);
+    assert!(near(quarter, [1.0, 0.0, 0.0]), "a quarter turned: {quarter:?}");
+    let mirrored = faces(&joints, &[STAFF], |[x, y, z]| [-x, y, z]);
+    assert!(near(mirrored, [0.0, 0.0, -1.0]), "mirrored: {mirrored:?}");
+}
+
+#[test]
 fn a_part_with_no_twin_or_other_never_turns_the_body() {
     // The bare body faces exactly as it does with a shield on its left arm, an `other` part, its
     // joint 10 cm forward of the arm's; with a quiver and a pouch. Its left hand kept apart by the
