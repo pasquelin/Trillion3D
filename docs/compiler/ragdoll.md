@@ -63,7 +63,8 @@ over the skinned vertices, then a few over the bones; the runtime reads it once,
    then join it (`bodyForAll` or a bone asked keeps them: a twist part or a second neck part with
    its segment's role, a jaw under a head, a finger or a prop under a hand `other`). A part off
    the middle takes the side its name says, else the side its rest position lies on across the
-   model's facing (glTF faces `+Z`, its left `+X`; the named sides or the feet give it).
+   model's facing (glTF faces `+Z`, its left `+X`; the joints of the named sides give it — never
+   their skin, so a staff held in one hand or a shield on one arm turns nothing —, else the feet).
 4. **Capsules**, in the bone's frame at rest, its scale left out, in metres: along the bone toward its
    child where the vertices' principal axis lies within 30° of it, else that principal axis; radius
    the `radiusPercentile` share of the vertices' distances to the axis; centred on their extent
