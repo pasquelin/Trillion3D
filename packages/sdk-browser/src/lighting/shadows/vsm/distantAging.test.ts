@@ -26,9 +26,10 @@ const lamp = (id: string, z: number, x = 0) => ({
 
 /** The frames of `lights` under the settings `changes`, as the plan sets them up
  *  (`planVirtualShadowFrame`): the world read (`followDistantWorld`) — changed on the frames
- *  `changed` names, every frame by default —, the schedule, every light's setup, then the frame's
- *  end marking them rendered. Each frame's lights drawn again — their maps invalidated before the
- *  frame ended — by id. */
+ *  `changed` names, every frame by default —, the schedule, every light's setup, then the raster
+ *  marking rendered the lights it draws, those not fully cached (`rasterLights`): a light its turn
+ *  left keeps the stamp of its own last draw. Each frame's lights drawn again — their maps
+ *  invalidated before the frame ended — by id. */
 function distantFrames(
   lights: (frame: number) => (ReturnType<typeof lamp> & { movable?: boolean })[],
   changes: Parameters<typeof mapsOf>[0],
@@ -47,7 +48,7 @@ function distantFrames(
     drawn.push(now.filter((s) => s.cacheEntry.isInvalidated()).map((s) => s.cacheEntry.lightId))
     for (const [k, { cacheEntry }] of now.entries()) {
       cacheEntry.moveToMapId(6 * k)
-      cacheEntry.markRendered(n)
+      if (!cacheEntry.isFullyCached()) cacheEntry.markRendered(n)
     }
     setups.push(now)
     cache.keepFrameForNext(null)
