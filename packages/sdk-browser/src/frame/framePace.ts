@@ -260,13 +260,20 @@ function comingOf(p: FramePace, period: number) {
  *  costs before it would read the new cost low, and the schedule taken on them would not hold it,
  *  its images late till the window forgot them (`sinceRise`) —, carried by the rise read before
  *  (`comingOf`), and the least that holds them at the delay in force is taken, another delay's only
- *  where it is better (`better`). */
+ *  where it is better (`better`) and the costs as filed no longer hold the schedule in force: the
+ *  rise they carry sizes a schedule, never turns the delay alone — a slope read from a few costs
+ *  comes and goes, and the delay would turn there and back with it. */
 function rise(p: FramePace, period: number, held: boolean, most: number) {
   const { costs, reading, fit, same } = p
-  if (sinceRise(costs, reading.gpu)) measure(costs, 0, reading)
+  const crossed = !holds(p, reading, period, p.slotted, held)
+  if (crossed && sinceRise(costs, reading.gpu)) measure(costs, 0, reading)
   const r = comingOf(p, period)
-  choose(r, period, FRAME_MARGIN_MS, p.slotted, held, most, fit)
   stay(p, r, period, FRAME_MARGIN_MS, p.slotted, held, same)
+  if (!crossed) {
+    if (same.spacing <= most) take(p, same, most, period)
+    return
+  }
+  choose(r, period, FRAME_MARGIN_MS, p.slotted, held, most, fit)
   take(p, same.spacing <= most && !better(fit, same) ? same : fit, most, period)
 }
 
