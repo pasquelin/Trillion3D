@@ -11,14 +11,13 @@ import test from 'node:test'
 import { MAIN_KEY, imagesToRest, openGrid, type GridOptions } from './restGrid.fixture.ts'
 import {
   assertGrid,
-  clockRow,
   gridRow,
   judgeMoving,
   judgeStood,
   observe,
-  openedRow,
   type GridRow,
 } from './restGridRows.fixture.ts'
+import { clockRow, openedRow } from './restGridCases.fixture.ts'
 import {
   FRONT_LAMP,
   MEMBERS,
