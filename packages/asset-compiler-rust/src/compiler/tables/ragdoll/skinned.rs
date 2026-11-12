@@ -59,48 +59,55 @@ impl Bone {
     }
 }
 
-/// A joint's skinning matrix, `world · bind`; the identity when it moves no point within `reach`
-/// of the origin, along any axis, farther than the rounding of `bind` and of the `nodes`
-/// transforms composed into `world` can, `EPSILONS_PER_TRANSFORM` `f32` epsilons of `reach` each:
-/// the joint is bound where it stands.
+/// A joint's skinning matrix, `world · bind`; the identity when the joint is bound where it
+/// stands: along any axis, it moves no point within `reach` of the origin farther than the
+/// rounding of `bind` and of the `nodes` transforms composed into `world` can,
+/// `EPSILONS_PER_TRANSFORM` `f32` epsilons of `reach` each. The turn's part of a point's move grows
+/// with `reach` as the bound does, so the turn is held to those epsilons whatever the reach — on
+/// its own when every joint stands at the origin, `reach` zero, where no point's move shows it.
 fn joint_matrix(world: &Mat4, bind: &Mat4, nodes: usize, reach: f64) -> Mat4 {
     let m = multiply_matrix4_from_zero(world, bind);
     let transforms = (nodes + 1) as f64;
-    let noise = EPSILONS_PER_TRANSFORM * transforms * f64::from(f32::EPSILON) * reach;
+    let epsilons = EPSILONS_PER_TRANSFORM * transforms * f64::from(f32::EPSILON);
+    let noise = epsilons * reach;
+    // At most how far the turn and scale of `m` move a point within a unit of the origin, along
+    // axis `row`.
+    let turned = |row: usize| -> f64 {
+        (0..3)
+            .map(|column| (m[4 * column + row] - IDENTITY[4 * column + row]).abs())
+            .sum()
+    };
     // At most how far `m` moves a point within `reach`, along axis `row`, from where the identity
     // leaves it.
-    let moved = |row: usize| {
-        let turned: f64 = (0..3)
-            .map(|column| (m[4 * column + row] - IDENTITY[4 * column + row]).abs())
-            .sum();
-        turned * reach + m[12 + row].abs()
-    };
-    match (0..3).all(|row| moved(row) <= noise) {
+    let moved = |row: usize| turned(row) * reach + m[12 + row].abs();
+    // What rounding alone may do along axis `row`.
+    let rounding = |row: usize| moved(row) <= noise && (reach > 0.0 || turned(row) <= epsilons);
+    match (0..3).all(rounding) {
         true => IDENTITY,
         false => m,
     }
 }
 
-/// The skinning matrix of each of `joints`, `skin`'s (`joint_matrix`): its world at rest times its
-/// inverse bind, the identity for a skin that carries none. A joint's world composes it and each
-/// node above it, `above` giving each node's parent; the figure reaches as far from the origin as
-/// its farthest joint.
+/// The skinning matrix of each of `joints`, `skin`'s: its world at rest times its inverse bind
+/// (`joint_matrix`). A skin that carries no inverse binds holds its vertices in its joints' spaces
+/// and no bind its rest could be rounded apart from: each joint skins by its world as it is. A
+/// joint's world composes it and each node above it, `above` giving each node's parent; the figure
+/// reaches as far from the origin as its farthest joint.
 fn skinning(
     (g, bin): (&Value, &[u8]),
     skin: &Value,
     (joints, above): (&[usize], &[Option<usize>]),
     world: &[Mat4],
 ) -> Result<Vec<Mat4>> {
-    let binds = inverse_binds(g, bin, skin, joints.len())?;
+    let Some(binds) = inverse_binds(g, bin, skin, joints.len())? else {
+        return Ok(joints.iter().map(|&joint| world[joint]).collect());
+    };
     let reach = (joints.iter())
         .map(|&joint| length([world[joint][12], world[joint][13], world[joint][14]]))
         .fold(0.0, f64::max);
     let matrices = (joints.iter().enumerate())
         .map(|(k, &joint)| {
-            let bind: Mat4 = match &binds {
-                Some(binds) => std::array::from_fn(|e| f64::from(binds[16 * k + e])),
-                None => IDENTITY,
-            };
+            let bind: Mat4 = std::array::from_fn(|e| f64::from(binds[16 * k + e]));
             let nodes = std::iter::successors(Some(joint), |&at| above[at]).count();
             joint_matrix(&world[joint], &bind, nodes, reach)
         })
