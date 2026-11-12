@@ -91,8 +91,8 @@ export interface VsmTraceHost {
   classic?: boolean
   /** The trace keeps the page its last ray read last (`vsmSeen`, `traceRayWgsl.ts`), for the views of the virtual shadow maps; left out, the text is the one without. */
   visualize?: boolean
-  /** The host binds the pool's edge bounds (`vsmEdgeBoundsLoad`, `../edgeBoundsWgsl.ts`): the filtered read answers from them
-   *  a window they decide (`traceFilteredWgsl.ts`); left out, it reads every tap. */
+  /** The host binds the pool's edge bounds (`vsmEdgeBoundsLoad`, `../edgeBoundsWgsl.ts`): a sun's filtered read answers from
+   *  them a window they decide (`traceFilteredWgsl.ts`), a trace of no sun compiles no test; left out, it reads every tap. */
   edge?: boolean
 }
 
@@ -248,19 +248,21 @@ const traceLightRaysText = /* wgsl */ `
  *  where the image's depth says it stays unoccluded; it darkens nothing itself. A thin-subsurface
  *  receiver has no screen segment, nor a strand (`input` `strands`): their rays start the segment's
  *  length along. */
-export const vsmTraceWgsl = ({
-  pool,
-  noise,
-  hiz,
-  lone,
-  kinds = VSM_TRACE_KINDS_BOTH,
-  input = 'gbuffer',
-  rays,
-  classic = false,
-  visualize = false,
-  edge = false,
-}: VsmTraceHost) =>
-  wgslBlock(
+export const vsmTraceWgsl = (host: VsmTraceHost) => {
+  const {
+    pool,
+    noise,
+    hiz,
+    lone,
+    kinds = VSM_TRACE_KINDS_BOTH,
+    input = 'gbuffer',
+    rays,
+    classic = false,
+    visualize = false,
+  } = host
+  // The edge test answers a sun's window alone (`vsmPcfEdge`): a trace of no sun compiles none.
+  const edge = !!host.edge && (kinds & VSM_TRACE_KINDS_SUN) !== 0
+  return wgslBlock(
     `vsmTraceWgsl(${hiz.join(', ')}, ${lone}, ${kinds}${input === 'strands' ? ', strands' : ''}${rays === undefined ? '' : `, ${rays} rays`}${classic ? ', classic' : ''}${visualize ? ', visualize' : ''}${edge ? ', edge' : ''})`,
     [
       VSM_CONSTANTS_WGSL,
@@ -286,3 +288,4 @@ export const vsmTraceWgsl = ({
 ${traceLightSetupText(lone, rays)}${classic ? CLASSIC_TRACE_TEXT : `${traceLightTracedText(input !== 'strands')}${traceLightRaysText}`}
 `,
   )
+}

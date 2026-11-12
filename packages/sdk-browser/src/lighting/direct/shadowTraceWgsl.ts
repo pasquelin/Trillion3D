@@ -34,9 +34,10 @@ ${VSM_PROJECTION_VIEW_STRUCT}
  * subsurface pixel. Every receiver the trace reads is the light's: `facing` was tested by
  * `shadowFactor`, its range by `lampSeen`. It traces the light kinds `kinds` (`vsmTraceKindsOf`).
  * With `classic` (`shadowVirtualEnable` off) the trace is the classic filter's (`../shadows/classic/classicTraceWgsl.ts`) over the view's classic words, one filtered read in place of the rays.
- * With `edges`, the binding of the pool's edge bounds (`../shadows/vsm/edgeBoundsWgsl.ts`), the filtered read answers a window from
- * them before its taps, as the projection's does (`traceFilteredWgsl.ts`, `vsmPcfEdge`): the bounds are the pool's, a 4×4 tile of a
- * page's texels each, so they answer any receiver's window, a fragment in front of the opaque depth's as an opaque pixel's.
+ * With `edges`, the binding of the pool's edge bounds (`../shadows/vsm/edgeBoundsWgsl.ts`), a sun's filtered read answers a window
+ * from them before its taps, as the projection's does (`traceFilteredWgsl.ts`, `vsmPcfEdge`): the bounds are the pool's, a 4×4 tile
+ * of a page's texels each, so they answer any receiver's window, a fragment in front of the opaque depth's as an opaque pixel's.
+ * A local light's window reads every tap, and a trace of no sun compiles no test.
  */
 export const vsmFragmentTraceWgsl = (
   pool: number,

@@ -186,9 +186,7 @@ export const STRANDS_TILE_SLICE_WGSL = tileSliceWgsl('vsmLightGrid')
 /** What the traces of a pass of `kinds` over the pixels of `input` take; a pass of the views of the virtual shadow maps (`visualize`,
  *  `visualizeWgsl.ts`) keeps the page its last ray read, binds the tables `specs` name and reads every tap (it shows the
  *  occluder's distance). The suns' passes answer a window from the pool's edge bounds where they decide it; a pass of local
- *  lights reads every tap, as it did before the bounds: its windows, receivers near their light and often lit at a grazing
- *  angle, are seldom decided, so the test read before each one's taps cost the open world's eight lamps more than it saved
- *  (`vsm.projection` on its pebble bed, 10.8 → 12.5 ms). */
+ *  lights compiles no test and reads every tap (`vsmTraceWgsl`, `../trace/traceFilteredWgsl.ts`). */
 export const traceDeps = (
   layout: VsmLayout,
   kinds: number,
@@ -210,7 +208,7 @@ export const traceDeps = (
     kinds,
     input,
     classic: layout.classic,
-    edge: !visualize && kinds === VSM_TRACE_KINDS_SUN,
+    edge: !visualize,
   }),
 ]
 
