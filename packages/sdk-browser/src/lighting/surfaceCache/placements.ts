@@ -102,6 +102,9 @@ interface PlacementState {
   nextId: number
   /** Moves when the placements the cache holds or the roots they stand for may have changed. */
   version: number
+  /** A root a placement stands for was retired by a class move since the roots were last read: the
+   *  next sync reads them again, the generation drawn now standing for it (`pollEntry`). */
+  stale: boolean
 }
 
 /** A number for each surface met, from 0. */
@@ -193,6 +196,8 @@ function resync(state: PlacementState, cache: SurfaceCache, roots: readonly Card
   state.version++
   const wanted = new Map<string, { root: CardRoot; cards: MeshCards; roots: CardRoot[] }>()
   for (const root of roots) {
+    // A generation a class move replaced stands at its live one's key: the live one places it.
+    if (root.retired) continue
     const own = cardsOf(state, root)
     if (!own) continue
     const key = keyOf(own, root)
@@ -243,6 +248,12 @@ function pollEntry(
   hardware: boolean,
   channelsOf: (rank: number) => number,
 ) {
+  // Retired by a class move: the generation drawn now stands for it at the next read, the cards
+  // kept meanwhile.
+  if (entry.roots.some((root) => root.retired)) {
+    state.stale = true
+    return
+  }
   const shown = shownOf(entry.roots, hardware)
   if (!shown) {
     if (entry.live) {
@@ -361,6 +372,7 @@ function emptyPlacementState(cards: readonly MeshCards[]): PlacementState {
     runtimeCards: false,
     nextId: 0,
     version: 0,
+    stale: false,
   }
 }
 
@@ -487,9 +499,11 @@ export function createCardPlacements(cards: readonly MeshCards[]) {
       runtimeCards: boolean,
       channelsRevision: number,
     ) {
-      const reread = reading.changed(roots, epoch) || runtimeCards !== state.runtimeCards
+      const reread =
+        reading.changed(roots, epoch) || runtimeCards !== state.runtimeCards || state.stale
       if (reread) {
         state.runtimeCards = runtimeCards
+        state.stale = false
         resync(state, cache, roots)
         for (const entry of state.held) entry.rank = rankOfRoot(entry.root, roots)
         polls.stale(roots)

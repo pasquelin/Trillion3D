@@ -37,6 +37,9 @@ export interface TrackedRoot {
   readonly worldAt?: number
   readonly parked?: boolean
   readonly hidden?: boolean
+  /** Set on a generation a class move replaced (`ClusterRoot.retired`): parked for good beside the
+   *  live one, which places the same mesh at the same world — it places nothing. */
+  readonly retired?: boolean
   /** The root's mark (`MARK_BITS`): how it casts, whether it is the world DAG's. */
   readonly mark?: number
   readonly drawDistance?: { readonly min: number; readonly max: number }
