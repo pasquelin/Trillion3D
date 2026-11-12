@@ -1,7 +1,8 @@
 // What the hold's traces say past the record of why each image was drawn (`holdTrace.ts`): every
 // work unsettled, every term, the compiles, the temporal pass and the witness of a drawn frame; the
-// wait before targets the device refused are asked again, traced and recorded. The real bricks:
-// `holdWebgpuFrame` on a settled runtime, its traces on.
+// wait before targets the device refused are asked again, traced and recorded; the compile a frame
+// held on `pipelines` waited for, recorded by its label. The real bricks: `holdWebgpuFrame` on a
+// settled runtime, its traces on.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -13,6 +14,7 @@ import {
 } from '../../frame/loop/hold.fixture.ts'
 import { holdWebgpuFrame } from '../../frame/loop/hold.ts'
 import { refusalNow } from '../../gpu/core/refusal.ts'
+import { track } from '../../lighting/deferred/compileLedger.ts'
 import { taaForgettingImages, taaHistoryImages } from '../../post/taa/landing.ts'
 import { openWhy } from './window.ts'
 
@@ -69,10 +71,53 @@ test('a frame held on targets refused says, traced and recorded, the whole milli
   holdWebgpuFrame(rt, h.device)
   const tracedMs = tracedRetry()!
   const [inFlight, refused] = why.read()!.images
-  assert.deepEqual([inFlight.answer, inFlight.retryInMs], ['targets in flight', null])
+  assert.deepEqual(
+    [inFlight.answer, inFlight.retryInMs, inFlight.compile],
+    ['targets in flight', null, null],
+  )
   assert.equal(refused.answer, 'targets refused')
   for (const ms of [tracedMs, refused.retryInMs!])
     assert.ok(Number.isInteger(ms) && ms > 990 && ms <= 1000, `${ms} ms left of 1000`)
+})
+
+test('a frame held on compiles is recorded with the label of the last asked of those the frames wait for, the next named as it lands; a frame drawn names none, its slot of the ring written round too', async () => {
+  const h = deferredLightingHarness()
+  const rt = settledRt()
+  rt.gpu.device = h.device
+  const why = openWhy(rt.run.gate.why!)
+  const lands: (() => void)[] = []
+  const held = (label: string) =>
+    track(h.device, new Promise<void>((resolve) => lands.push(resolve)), true, label)
+  const turns = async () => {
+    await Promise.resolve()
+    await Promise.resolve()
+  }
+  held('first program')
+  track(h.device, new Promise<void>(() => {}), false, 'started, no frame waits for it')
+  holdWebgpuFrame(rt, h.device)
+  held('second program')
+  holdWebgpuFrame(rt, h.device)
+  lands[1]()
+  await turns()
+  holdWebgpuFrame(rt, h.device)
+  lands[0]()
+  await turns()
+  holdWebgpuFrame(rt, h.device)
+  assert.deepEqual(
+    why.read()!.images.map(({ verdict, answer, compile }) => [verdict, answer, compile]),
+    [
+      ['heldOnAnswer', 'pipelines', 'first program'],
+      ['heldOnAnswer', 'pipelines', 'second program'],
+      ['heldOnAnswer', 'pipelines', 'first program'],
+      ['drawn', null, null],
+    ],
+  )
+  // The ring written round: the image filed in the first one's slot, held on no answer, names no
+  // compile.
+  const { capacity } = rt.run.gate.why!.ring
+  for (let k = 4; k <= capacity; k++) holdWebgpuFrame(rt, h.device)
+  const last = why.read()!.images.at(-1)!
+  assert.deepEqual([last.answer, last.compile], [null, null])
 })
 
 test('a trace asks the terms again after the noise’s clock moved: the progress kept is the hold’s', () => {

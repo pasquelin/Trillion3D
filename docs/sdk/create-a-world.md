@@ -270,7 +270,8 @@ images from 0 again), the view's `role` (`main`, `pageView`, `planarReflection`,
 unsettled `reasons`, the `term` that drew a quiet view (its `because` then), the `answer` a held
 image waited for (`null` drawn, a capture's included; `targets refused` for targets the device
 refused, waiting to be asked again, `retryInMs` then the whole milliseconds left, `null` on any
-other image), and its `causes`, by origin, none from before a new view's first image — a page's
+other image; `pipelines` for a compile the frames wait for, `compile` then its label — the last
+asked of those in flight —, `null` on any other image), and its `causes`, by origin, none from before a new view's first image — a page's
 write (`sceneWritten`, `sceneReshaped`, `materialChanged`, …), a resource (`pageLanded`,
 `tilesServed`, `cutAdopted`, `taaRigged`, …) or the world's (`animation`, `physics`, `invalidate`),
 each named once by each view, on its first image after it arose (a page's `invalidate()` on a still

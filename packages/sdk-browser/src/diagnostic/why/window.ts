@@ -1,6 +1,7 @@
 import { rowAt } from '../rowRing.ts'
 import { openRowWindow, spanFrames, type RowSpan } from '../rowWindow.ts'
 import {
+  DEVICE_ANSWER,
   DEVICE_ANSWERS,
   DRAWN_BECAUSE,
   EVERY_IMAGE_TERMS,
@@ -10,7 +11,7 @@ import {
   WHY_CAUSES,
 } from './names.ts'
 import { bitNames, nameAt } from './naming.ts'
-import { COUNTED, ROLE_COUNTS, WHY_WORD, type WhyRecord } from './record.ts'
+import { COUNTED, heldCompileAt, ROLE_COUNTS, WHY_WORD, type WhyRecord } from './record.ts'
 import type {
   WhyCountsByName,
   WhyHandle,
@@ -20,10 +21,11 @@ import type {
   WhyWindow,
 } from './types.ts'
 
-/** The image recorded at word `at` of the ring, by name. */
-function imageAt(ring: Int32Array, at: number): WhyImage {
+/** The image recorded at word `at` of `why`'s ring, by name. */
+function imageAt(why: WhyRecord, ring: Int32Array, at: number): WhyImage {
   const because = ring[at + WHY_WORD.because],
-    retry = ring[at + WHY_WORD.retry]
+    retry = ring[at + WHY_WORD.retry],
+    answer = ring[at + WHY_WORD.answer]
   return {
     frame: ring[at + WHY_WORD.frame],
     image: ring[at + WHY_WORD.image],
@@ -36,15 +38,17 @@ function imageAt(ring: Int32Array, at: number): WhyImage {
     // A term that drew the image is its reason: the terms open `DRAWN_BECAUSE`.
     term: nameAt(EVERY_IMAGE_TERMS, because),
     causes: bitNames(WHY_CAUSES, ring, at + WHY_WORD.causes),
-    answer: nameAt(DEVICE_ANSWERS, ring[at + WHY_WORD.answer]),
+    answer: nameAt(DEVICE_ANSWERS, answer),
     retryInMs: retry >= 0 ? retry : null,
+    compile: answer === DEVICE_ANSWER.pipelines ? heldCompileAt(why, at) : null,
   }
 }
 
 /** The images of `span` still in the ring, oldest first. */
-function imagesOf({ ring }: WhyRecord, { first, count }: RowSpan) {
-  const images: WhyImage[] = []
-  for (let k = 0; k < count; k++) images.push(imageAt(ring.rows!, rowAt(ring, first + k)))
+function imagesOf(why: WhyRecord, { first, count }: RowSpan) {
+  const { ring } = why,
+    images: WhyImage[] = []
+  for (let k = 0; k < count; k++) images.push(imageAt(why, ring.rows!, rowAt(ring, first + k)))
   return images
 }
 

@@ -90,6 +90,10 @@ export type WhyRecord = {
    *  none. */
   progress: WhyProgressCounts
   progressAt: number
+  /** Beside each row of the ring, by its slot, the label of the compile an image held on
+   *  `pipelines` waited for (`noteHeldCompile`), the ledger's own string; read only for such an
+   *  image. Made at the first one, `null` before. */
+  compiles: (string | null)[] | null
 }
 
 /** A world's record of why each image was drawn or held, nothing open: its ring is made at the
@@ -101,7 +105,17 @@ export const createWhyRecord = (): WhyRecord => ({
   stamps: new Float64Array(WHY_CAUSES.length),
   progress: { sinceChange: NaN, forgetting: NaN, images: NaN, needed: NaN },
   progressAt: -1,
+  compiles: null,
 })
+
+/** The image filed at word `at` of `why`'s ring waited for the compile `label`: kept by its slot,
+ *  the slots made at the first such image. */
+export function noteHeldCompile(why: WhyRecord, at: number, label: string | null) {
+  ;(why.compiles ??= new Array<string | null>(WHY_IMAGES).fill(null))[at / WHY_WORDS] = label
+}
+
+/** The label `noteHeldCompile` kept for the image at word `at` of `why`'s ring, `null` none. */
+export const heldCompileAt = (why: WhyRecord, at: number) => why.compiles?.[at / WHY_WORDS] ?? null
 
 /** `cause` (`CAUSE`) arose for every view: stamped while a reader is open, one integer test
  *  otherwise. */

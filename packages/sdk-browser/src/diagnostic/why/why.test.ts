@@ -90,7 +90,7 @@ test('a still view records the image held as still, drawn for nothing, moved by 
       ...{ frame: rt.run.frame, image: 41, atMs: 61_234 },
       ...{ view: 0, role: 'main' },
       ...{ verdict: 'still', because: null },
-      ...{ reasons: [], term: null, causes: [], answer: null, retryInMs: null },
+      ...{ reasons: [], term: null, causes: [], answer: null, retryInMs: null, compile: null },
     },
   ])
   assert.deepEqual([window.frames, window.progress], [{ from: 0, to: 0 }, null], 'no temporal pass')

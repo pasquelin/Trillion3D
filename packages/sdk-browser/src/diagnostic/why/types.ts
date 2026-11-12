@@ -44,6 +44,10 @@ export interface WhyImage {
   /** Held on `targets refused`, the whole milliseconds before the refused size is asked again,
    *  rounded up (0 once due); `null` for any other image. */
   retryInMs: number | null
+  /** Held on `pipelines`, the label of the compile it waited for — the last asked of those the
+   *  frames wait for, its pipeline's label or the name it was asked under (`lit program per
+   *  light`, `blend lit program`, …) —: what asked it held; `null` for any other image. */
+  compile: string | null
 }
 
 /** How many images of a window had each name; names no image had are left out. */
