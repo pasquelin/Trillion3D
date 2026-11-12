@@ -1,0 +1,153 @@
+/**
+ * THE GENERATIONS A CLASS MOVE PARKED (`classMove.ts`), and the one home of `retired`. A generation
+ * that leaves — the one its rows drew, or a new one the last write or the pass left out — is parked
+ * for good and read by no row's follow any more (`ClusterRoot.retired`), its items drawn no more
+ * (`BlendGpuItem.retired`), in one walk of the items for every generation of a step, each root's
+ * write heard by the roots' readers (`rootWritten`). It is kept by its source: the move back takes
+ * it again in place of a new join, between two images, as a parked row is taken back — a material
+ * written blended and opaque again N times holds one generation per class and blended surface,
+ * never N, and the tables, the catalogue and the transparent pass's walk stop growing with the
+ * writes. One is taken back only while it covers every row its source's live one reads, at the same
+ * rows, with an item per blended root: rows grown since have roots it lacks. The source let go
+ * (`webgpuRelease.ts`), its parked generations let go of their pages' bytes with it.
+ */
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
+import type { DrawSource } from '../../geometry/selection/drawSource.ts'
+import { rootBlends } from '../../geometry/selection/collectBlend.ts'
+import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
+import { forgetRowRoots, rootsOfRows } from '../update.ts'
+import { settleRoot } from '../hidden.ts'
+import { flipWorld, updateWebgpuPlacements } from '../webgpuPlacements.ts'
+import { noteKeyRecord } from '../../blend/keyRecords.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
+import { drawsAsWanted, followBlendedRows, type ClassWant } from './classMoves.ts'
+
+/** A root and its rank among the roots the cut walks. */
+export type Ranked = { root: ClusterRoot<PageRec>; rank: number }
+
+/** A generation that leaves, and the source that keeps it parked — none for one whose source
+ *  left the session. */
+export type Leaving = { source?: DrawSource; roots: readonly Ranked[] }
+
+/** A generation parked: its roots, ranked, and the ranks of the blend items it drew. */
+type Parked = { roots: readonly Ranked[]; items: readonly number[] }
+
+const parked = new WeakMap<WebgpuPagesRuntime, Map<DrawSource, Parked[]>>()
+
+/** The generations `source` parked, the table made at the first. */
+function parkedOf(rt: WebgpuPagesRuntime, source: DrawSource) {
+  let bySource = parked.get(rt)
+  if (!bySource) parked.set(rt, (bySource = new Map()))
+  let list = bySource.get(source)
+  if (!list) bySource.set(source, (list = []))
+  return list
+}
+
+/** The items of the blend pass standing on the views of the blended roots of each of `leaving`,
+ *  drawn no more — their key records written again —, by generation: one walk of the items. */
+function retireItems(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
+  const owner = new Map<object, number>()
+  leaving.forEach(({ roots }, k) => {
+    for (const { root } of roots) if (rootBlends(root)) owner.set(root.world, k)
+  })
+  const items = leaving.map((): number[] => [])
+  if (!owner.size) return items
+  const { blendState } = rt,
+    all = blendState.blendGpu
+  for (let rank = 0; rank < all.length; rank++) {
+    const item = all[rank],
+      k = owner.get(item.matrix)
+    if (k === undefined || item.retired) continue
+    item.retired = true
+    noteKeyRecord(blendState, rank)
+    items[k].push(rank)
+  }
+  return items
+}
+
+/** The records of `roots` let go of their pages' bytes, as a released source's do. */
+function dropBytes(roots: readonly Ranked[]) {
+  for (const { root } of roots) for (const rec of root.pages) rec.array = undefined
+}
+
+/** `leaving` leave for good: parked and read by no row, their copies out of the table keyed by
+ *  their views, their items drawn no more; each kept by its source for the move back — one whose
+ *  source left lets go of its pages' bytes at once. */
+export function retire(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
+  const flip = flipWorld(rt),
+    { setup, layout } = rt
+  for (const { roots } of leaving)
+    for (const { root, rank } of roots) {
+      root.retired = true
+      rootWritten(rank)
+      settleRoot(root, rank, flip, false, layout.viewHidden)
+      setup.pagedBlendCopies.delete(root.world)
+    }
+  const items = retireItems(rt, leaving)
+  leaving.forEach(({ source, roots }, k) => {
+    if (source) parkedOf(rt, source).push({ roots, items: items[k] })
+    else dropBytes(roots)
+  })
+}
+
+/** `generation` is drawn again: its roots read by its rows — parked or taken as each says, which
+ *  the follow of its rows settles (`updateWebgpuPlacements`) —, its items drawn. */
+function revive(rt: WebgpuPagesRuntime, { roots, items }: Parked) {
+  for (const { root, rank } of roots) {
+    root.retired = false
+    rootWritten(rank)
+  }
+  const { blendState } = rt
+  for (const rank of items) {
+    const item = blendState.blendGpu[rank]
+    item.retired = false
+    noteKeyRecord(blendState, rank)
+  }
+}
+
+/** Whether `generation` stands for every row the live `live` reads, at `source`'s rows, drawn as
+ *  `want`, with an item per root where it blends. */
+const takesBack = (
+  { roots, items }: Parked,
+  source: DrawSource,
+  want: ClassWant,
+  live: readonly Ranked[],
+) =>
+  roots.length === live.length &&
+  roots[0]?.root.placement?.rows === source.rows &&
+  drawsAsWanted(roots[0].root, want) &&
+  (!rootBlends(roots[0].root) || items.length === roots.length)
+
+/**
+ * `source` drawn again in a generation it parked that draws as `want`, in place of a new join: its
+ * live generation parked in the same step, between two images — no image without it, none with it
+ * twice —, its rows followed as a parked row taken back is, the scene told. False when none it
+ * parked can be taken back.
+ */
+export function takeParked(rt: WebgpuPagesRuntime, source: DrawSource, want: ClassWant) {
+  const rows = source.rows,
+    list = parked.get(rt)?.get(source)
+  if (!rows || !list?.length) return false
+  const live = rootsOfRows(rt.layout.selectionRoots, rows).map(({ root, rank }) => ({ root, rank }))
+  const at = list.findIndex((generation) => takesBack(generation, source, want, live))
+  if (at < 0) return false
+  const [back] = list.splice(at, 1)
+  retire(rt, [{ source, roots: live }])
+  revive(rt, back)
+  forgetRowRoots(rt.layout.selectionRoots)
+  updateWebgpuPlacements(rt, rows, 0, rows.capacity - 1)
+  followBlendedRows(rt, source)
+  rt.run.gate.movedInPlace(CAUSE.materialChanged)
+  return true
+}
+
+/** `source` left the session (`webgpuRelease.ts`): the records of the generations it parked let
+ *  go of their pages' bytes, as its live ones do, and are kept no more. */
+export function releaseParked(rt: WebgpuPagesRuntime, source: DrawSource) {
+  const bySource = parked.get(rt),
+    list = bySource?.get(source)
+  if (!list) return
+  bySource!.delete(source)
+  for (const { roots } of list) dropBytes(roots)
+}
