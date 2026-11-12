@@ -5,14 +5,18 @@ import { drawnBlendItems } from '../../../blend/drawnItems.ts'
  *  class move retired (`drawnBlendItems`) —, those in view, the ones the frustum turned away, the
  *  draws and the triangles it sent. The one record the trace of the pass and the frame's metrics
  *  both read. */
-export const transparentCounts = ({
+export function transparentCounts({
   blendState,
   run,
-}: Pick<WebgpuPagesRuntime, 'blendState' | 'run'>) => ({
-  candidates: drawnBlendItems(blendState),
-  // The scene's list is the draw list (`visibleBlend`), every item of the session in it: those drawn.
-  visibleMeshes: drawnBlendItems(blendState),
-  frustumRejected: run.blendFrustumRejected,
-  drawCalls: run.blendDrawCalls,
-  submittedTriangles: run.blendSubmittedTriangles,
-})
+}: Pick<WebgpuPagesRuntime, 'blendState' | 'run'>) {
+  // The scene's list is the draw list (`visibleBlend`), every item of the session in it: those
+  // weighed are those in view, those drawn.
+  const drawn = drawnBlendItems(blendState)
+  return {
+    candidates: drawn,
+    visibleMeshes: drawn,
+    frustumRejected: run.blendFrustumRejected,
+    drawCalls: run.blendDrawCalls,
+    submittedTriangles: run.blendSubmittedTriangles,
+  }
+}
