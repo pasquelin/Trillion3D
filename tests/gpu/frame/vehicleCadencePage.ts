@@ -2,21 +2,18 @@
 // full throttle over a generated terrain, through the public SDK alone, its chase camera written in
 // `world.beforeFrame`, the world leading its own loop on a display of 120 Hz the page plays.
 //
-// The display: a refresh every `REFRESH` ms of its own time; at each, the frames the page asked
-// for run at the refresh's timestamp (the document timeline the engine reads), unless the display
-// still queues `QUEUED` images. An image drawn is run on the GPU alone — the page waits for the
-// device's answer — and its GPU time, after the work before it, places it on the display once the
-// engine took the canvas's texture for it, with its submit or at its slot (`watchCanvas`): shown at
-// the first refresh after that take and its work, one a refresh at most, as a compositor shows it
-// (`playImages`). The GPU time is the engine's own timer's, timing every image: the last image it
-// timed, a frame or two back, the very time the cadence judges; the device's answer comes later
-// than the work ends, by the time its event takes to reach the page, which no display
-// waits for. The display's time runs as the frames need, so a machine whose main thread is slow
+// The display: a refresh every `REFRESH` ms of its own time; the frames the page asked for run at
+// the refresh's timestamp, as the main thread frees in the display's time. It shows what the pace
+// grid's display and GPU queue (`playedQueue.ts`) make of every submit the page made, at its time
+// from the refresh's start (the real CPU lead, not the engine's reading of it), every canvas texture
+// taken between two submits, each frame's GPU time as the engine's timer read it — else the
+// device's answer, each image run on the GPU alone —; the loop's images in flight are the played
+// queue's. The display's time runs as the frames need, so a machine whose main thread is slow
 // plays the same display — from the world's first frame, every refresh the page reports counted
 // from it: before it, the world opens (an `auto` world decides its quality by the hardware
 // benchmark, its programs compile), seconds of the page's own time, which the display plays at its
 // period and the run does not count (`OPENING`). The run lasts `seconds` past it, and on until
-// `JUDGED` images drawn under way were shown (`timedFrom`), at a heavy load as at a light one.
+// `JUDGED` images drawn under way were shown (`handedFrom`), at a heavy load as at a light one.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
@@ -25,7 +22,7 @@ import * as played from './playedDisplay.ts'
 // The engine's own source modules: the same instances the measured world runs, so the ledger of compiles in flight is the world's.
 import { heldCompiles } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { families } from '../../../packages/sdk-browser/src/session/host/families.ts'
-import { holdsImage } from '../../../packages/sdk-browser/src/frame/loop/slot.ts'
+import { playQueue, playRefresh, ruleOf, watchSubmits } from './playedQueue.ts'
 import {
   createWebgpuPagesRuntime,
   type WebgpuPagesRuntime,
@@ -48,8 +45,6 @@ family.get = () => {
   )
 }
 
-/** The images the display queues at most. */
-const QUEUED = 2
 /** The refreshes the opening is given, and past it the judged frames: a minute each at most. */
 const OPENING = 7200
 
@@ -66,11 +61,13 @@ export type CadenceFrame = {
   at: [number, number, number]
   /** The GPU time the display placed the image by, ms (`timer`, else `answer`); the engine
    *  timer's last reading when the frame was drawn, null before its first; the time the
-   *  device took to answer the page; and the frame's CPU time (`FrameMetrics.cpuFrameMs`). */
+   *  device took to answer the page; the frame's CPU time as the engine reads it
+   *  (`FrameMetrics.cpuFrameMs`), and as the page's refresh spent it to its `onFrame` (`lead`). */
   gpu: number
   timer: number | null
   answer: number
   cpu: number
+  lead: number
 }
 
 /** What the page reads: the frames drawn, the refreshes the world took to draw its first frame and
@@ -79,11 +76,13 @@ export type CadenceFrame = {
  *  time by. */
 export type CadenceReading = {
   frames: CadenceFrame[]
-  /** The refreshes the images no take showed were drawn at (`playImages`). */ dropped: number[]
+  /** The refreshes the images the played display never showed were drawn at. */ dropped: number[]
   opening: number
   refreshes: number
   speed: number
   timestampQuery: boolean
+  /** What the played display shows of the frames under way, by the pace's rule (`ruleOf`). */
+  rule: ReturnType<typeof ruleOf>
   /** The engine's timer as the last frame reported it (`metrics.gpuTimer`: what it counted, what it skipped and why) the last error a sample carried (`metrics.gpuPassMs`) and the names of the compiles the frames waited for (`waitedFor`), said by a failure that reads no time. */
   timer: unknown
 }
@@ -102,10 +101,11 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
     const { caught, restore } = played.catchDevice()
     const display = played.playDisplay()
     const canvas = proofCanvas(`vehicle-cadence-${pixelRatio}`)
-    const canvasTakes = played.watchCanvas(canvas)
     const world = sdk.createWorld(canvas, { physics: true, pixelRatio, renderScale: 1 })
     try {
       await world.ready
+      const inflight = () => runtime?.run.gpuFramesInFlight ?? 0,
+        watch = watchSubmits(caught.device!, canvas, inflight)
       world.scene.background = sdk.math.color('#9cc3d9')
       world.camera.far = 600
       const sun = sdk.light.directional({ intensity: 3, color: '#fff4e2', castShadow: true })
@@ -144,7 +144,6 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       car.drive({ throttle: 1, brake: 0, steer: 0, handbrake: false })
       // The chase camera, ahead of each frame: the pose this frame draws (`docs/SDK.md`, Loop).
       world.beforeFrame(() => {
-        canvasTakes.began = true
         world.camera.position.set(0, 2.5, 7).applyQuaternion(body.quaternion).add(body.position)
         world.camera.lookAt(body.position)
         world.invalidate()
@@ -243,27 +242,19 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
           at: [position.x, position.y, position.z],
           timer,
           cpu: metrics.cpuFrameMs,
+          lead: watch.elapsed(),
         }
       })
       const refreshes = Math.round((seconds * 1000) / played.REFRESH)
-      const images = played.playImages<Omit<CadenceFrame, 'shown'>>()
+      const images = playQueue<Omit<CadenceFrame, 'shown'>>()
       for (k = 0; k < (first.at ?? 0) + OPENING; k++) {
-        const judged = images.timedFrom(played.UNDER_WAY)
+        const under = (first.at ?? Infinity) + played.UNDER_WAY,
+          judged = images.handedFrom(under, (frame) => frame.timer !== null)
         if (k - (first.at ?? k) >= refreshes && judged >= played.JUDGED) break
-        if (display.waiting && images.queued(k) < QUEUED) {
+        if (display.waiting && images.free(k)) {
           last.frame = undefined
-          display.refresh(k)
-          const takes = canvasTakes.read(),
-            drawn = last.frame as Omit<CadenceFrame, 'shown' | 'gpu' | 'answer'> | undefined,
-            holds = !!runtime && holdsImage(runtime)
-          if (!drawn || !caught.device) images.refresh(k, takes)
-          else {
-            // The image's work alone on the GPU, then its time: the display places it by it.
-            const start = performance.now()
-            await caught.device.queue.onSubmittedWorkDone()
-            const answer = performance.now() - start
-            images.refresh(k, takes, { ...drawn, gpu: drawn.timer ?? answer, answer }, holds)
-          }
+          const parts = { display, watch, images, runtime, device: caught.device }
+          await playRefresh(k, parts, () => last.frame)
         }
         // Answers, physics ticks and pages land between refreshes; opening, the page's own time.
         await new Promise((done) => setTimeout(done, first.at === undefined ? played.REFRESH : 0))
@@ -274,8 +265,14 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         throw new Error(`the world drew no frame in ${OPENING} refreshes of its opening`)
       why.close()
       time.close()
-      result.frames = images.shown.map(({ image, at }) => ({ ...image, shown: at - opening }))
-      result.dropped = images.dropped.map((image) => image.drawn)
+      // The images begun in the last refreshes may still be owed as the run stops: not judged.
+      result.rule = ruleOf(images.shots, opening + played.UNDER_WAY, k - 8, k)
+      result.frames = images.shots.flatMap((shot, i) =>
+        Number.isFinite(shot.shown) ? [{ ...images.infos[i], shown: shot.shown - opening }] : [],
+      )
+      result.dropped = images.shots.flatMap((shot, i) =>
+        Number.isFinite(shot.shown) ? [] : [images.infos[i].drawn],
+      )
       result.opening = opening
       result.refreshes = k - opening
       result.speed = car.speed
