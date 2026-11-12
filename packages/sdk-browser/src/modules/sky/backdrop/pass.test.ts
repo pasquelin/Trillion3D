@@ -18,7 +18,7 @@ import {
   type BackdropDraw,
 } from './pass.ts'
 import { BACKDROP_LAYOUT } from './backdropWgsl.ts'
-import { pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
+import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
 
 const draw = (frame: number): BackdropDraw => ({
   inverseViewProj: new Float64Array(16),
@@ -90,7 +90,7 @@ test('within the sky pass it is drawn by the program of its targets, the feedbac
     draw() {},
   } as unknown as GPURenderPassEncoder
   assert.equal(drawBackdrop(device, holds, pass, draw(1), true), false, 'its program compiling')
-  backdropPass(device, true)
+  backdropPass(device)
   await land()
   assert.equal(drawBackdrop(device, holds, pass, draw(1), true), true)
   assert.equal(drawBackdrop(device, holds, pass, draw(1), false), true)
@@ -103,7 +103,7 @@ test('within the sky pass it is drawn by the program of its targets, the feedbac
 // held for it (`pipelinesCompiling`), the image swaps to it once it landed.
 test('the program within a sky pass whose feedback target is bound is started where one first draws it, no frame held, the one alone asked before the first image', async () => {
   const { device, land } = gatedDevice(BACKEND)
-  backdropPass(device, true)
+  backdropPass(device)
   assert.equal(
     pipelinesCompiling(device),
     true,
@@ -148,9 +148,10 @@ test('a draw of the backdrop allocates nothing', async () => {
 // that appears then holds no frame.
 test('the program alone, asked after the first image, is started: no frame waits for it', async () => {
   const { device, land } = gatedDevice(BACKEND)
-  const pass = backdropPass(device, false)
+  noteFirstImage(device)
+  const pass = backdropPass(device)
   assert.deepEqual([pass.ready, pass.pending], [false, true], 'compiling')
   assert.equal(pipelinesCompiling(device), false, 'no frame held for it')
   await land()
-  assert.equal(backdropPass(device, false).ready, true)
+  assert.equal(backdropPass(device).ready, true)
 })

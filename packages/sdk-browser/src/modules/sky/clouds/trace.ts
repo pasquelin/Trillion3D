@@ -5,7 +5,8 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { askedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { askedComputeStage, stageOver } from '../../../gpu/core/computeStages.ts'
+import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { airLayoutEntries } from '../../../lighting/atmosphere/programs.ts'
 import { DEFAULT_AIR_SHAPE, type AirShape } from '../../../lighting/atmosphere/shape.ts'
 import { cloudMaterialLayoutEntries } from './materialWgsl.ts'
@@ -62,14 +63,18 @@ export function cloudTraceDispatch(traced: ImageSize) {
   }
 }
 
+const TRACE_LABEL = 'Trillion3D cloud view tracing'
+
 /** The pass's layouts and its pipeline for the key `key`, the air's programs written for `shape`, asked now, off the frame; `failed` hears a
- *  failure to compile. The caller releases nothing: a pipeline and its layouts are the device's.
+ *  failure to compile — or compiled as `compiled` says, where a caller swaps it in (a sky light's
+ *  capture, `askedPipelines`). The caller releases nothing: a pipeline and its layouts are the device's.
  *  `extra` is group 2, where the options bind inputs. */
 export function createCloudTracePass(
   device: GPUDevice,
   failed: (error: unknown) => void,
   key: CloudTraceKey,
   shape: AirShape = DEFAULT_AIR_SHAPE,
+  compiled?: <P extends PreparedPipeline<unknown>>(pipeline: P) => P,
 ) {
   const air = device.createBindGroupLayout({
     entries: airLayoutEntries(CLOUD_TRACE_AIR, COMPUTE, shape),
@@ -78,13 +83,10 @@ export function createCloudTracePass(
   const extra = cloudTraceHasExtra(key)
     ? device.createBindGroupLayout({ entries: cloudTraceExtraLayoutEntries(key) })
     : undefined
-  const pipeline = askedComputeStage(
-    device,
-    extra ? [air, cloud, extra] : [air, cloud],
-    cloudTraceProgram(key, shape),
-    CLOUD_TRACE_ENTRY,
-    'Trillion3D cloud view tracing',
-    failed,
-  )
+  const layouts = extra ? [air, cloud, extra] : [air, cloud],
+    code = cloudTraceProgram(key, shape)
+  const pipeline = compiled
+    ? compiled(stageOver(device, layouts, code, CLOUD_TRACE_ENTRY, TRACE_LABEL))
+    : askedComputeStage(device, layouts, code, CLOUD_TRACE_ENTRY, TRACE_LABEL, failed)
   return { air, cloud, extra, pipeline }
 }
