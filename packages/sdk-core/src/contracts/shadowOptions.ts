@@ -66,6 +66,9 @@ export const SHADOW_GEOMETRY_LOD_BIAS_LIMIT = 100
  *  (`SHADOW_MAP_RULES`). */
 export const SHADOW_RULES = /* @__PURE__ */ (() =>
   rulesOf([
+    /** The factor on every sun's shadow distance (`shadowDistance`, metres): its near levels
+     *  reach that far times it; 0 gives the far-shadow culling nothing to test against, so it
+     *  culls nothing. */
     number('shadowDistanceScale', 1, [0, 2]),
     flag('farShadowCulling', true),
     integer('shadowNearLevels', 10, [0, 10]),

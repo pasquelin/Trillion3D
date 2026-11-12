@@ -45,6 +45,8 @@ import {
  */
 export const SUN_SHADOW_RULES = /* @__PURE__ */ (() =>
   [
+    /** The factor on every light's `distanceFieldShadowDistance`: how far the sun's distance-field
+     *  cascade reaches, which is laid only where that is past its near levels. */
     number('distanceFieldDistanceScale', 1, [0.0001, 10000]),
     flag('distanceFieldShadowing', true),
     integer('distanceFieldShadowQuality', 3, [0, 3]),
