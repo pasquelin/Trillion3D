@@ -8,11 +8,12 @@ import { createEngineCamera, writeEngineCamera } from '../../camera/engineCamera
 import { ruleResidency } from '../dag/readiness.fixture.ts'
 import type { RuleDag } from './cutRule.fixture.ts'
 import { dagViewFrames } from '../dag/oracle/math.fixture.ts'
-import { dagNodeFloor } from '../dag/oracle/nodeVerdict.fixture.ts'
+import { dagNodeFloor, leafOpen } from '../dag/oracle/nodeVerdict.fixture.ts'
 import { DAG_SELECTION_SHADER } from '../dag/shader/selectionShader.fixture.ts'
 import type { CutRuleAt } from '../dag/oracle/predicates.fixture.ts'
 import type { PackedDag } from '../dag/types.ts'
 import { wgslScope } from './wgslPredicate.fixture.ts'
+import { infoOfPacked } from '../selection/placements.ts'
 import { wgslConstants } from '../../materials/texture/shaderRule.fixture.ts'
 import type { ClusterRoot, PageRec } from '../selection/types.ts'
 import { packedWorldsToRenderOrigin } from '../dag/pack/pack.fixture.ts'
@@ -76,9 +77,10 @@ export const oracleBackend = (dag: RuleDag, threshold: number) => kernelBackend(
 
 /**
  * The same model where the kernel's own text decides (`DAG_SELECTION_SHADER`), run in Node. Its
- * residency reads `isResident(i)` and `childResident(i)` on the bit sets the host uploaded into the
- * cold words' record table — `coldWord(r,0u).x`, word `r` of the packing, as the table's texel
- * load returns it —, and the rule itself. Only the projection and its two comparisons are the
+ * residency reads `isResident(n)` and `childResident(n)` — `n` the page's cluster record, its page
+ * array's (`infoOf`) — on the bit sets the host uploaded into the cold words' record table —
+ * `coldWord(r,0u).x`, word `r` of the packing, as the table's texel load returns it —, and the rule
+ * itself. Only the projection and its two comparisons are the
  * model's: they are passed where the kernel makes them (`clusterRule`, `rule.x` the error the
  * cluster replaces shows, `rule.y` its own does not), and `dagWanted`'s call site,
  * `drawsCompared(…)`, decides on them.
@@ -100,11 +102,13 @@ export function wgslBackend(dag: RuleDag, threshold: number, source = DAG_SELECT
       // The cold table's one-texel record `r`: its word in `x` (`../dag/cut/cutTables.ts`).
       coldWord: (r: number) => ({ x: cold[r] }),
     })
-    const draw = scope.expression(site[1], ['i', 'rule'])
+    const draw = scope.expression(site[1], ['n', 'rule'])
     return (_ready, parentPixels, ownPixels, _childReady, t, page) => {
       const within = Math.fround(t)
       const rule = { x: Math.fround(parentPixels) > within, y: Math.fround(ownPixels) <= within }
-      return draw({ i: page, rule }) === true
+      // A page no placement holds names no record: it draws none.
+      const n = infoOfPacked(packed.pageIndex, packed.infoShift, page)
+      return n >= 0 && draw({ n, rule }) === true
     }
   })
 }
@@ -137,12 +141,11 @@ export function placements(dag: RuleDag, copies: number, spacing = 0) {
  *  a candidate unless the rule opens its node. */
 export function floorPrunedPages(dag: RuleDag, threshold: number) {
   const { packed, uniforms } = stripUniforms(dag, threshold)
-  // Every page resident: each node's open count is the one full residency leaves.
-  ruleResidency(packed, new Uint8Array(packed.pageCount).fill(1))
+  // Every page resident: a leaf is open as full residency leaves it.
+  const { childReady } = ruleResidency(packed, new Uint8Array(packed.pageCount).fill(1))
   const frames = dagViewFrames(packed, uniforms)
   const ints = new Uint32Array(packed.nodes.buffer)
-  /** Placement 0's own count at `node`, its node's when it holds none (`heldOpen.ts`). */
-  const open = (node: number) => packed.heldOpen?.get(0, node)
+  const open = (node: number) => leafOpen(packed, ints, node, 0, childReady)
   return dag.pages
     .map((_, page) => page)
     .filter((page) => {

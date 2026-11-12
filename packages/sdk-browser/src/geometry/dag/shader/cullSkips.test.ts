@@ -84,7 +84,8 @@ function descent(culled?: string) {
     ...{ acceptNode: () => kept.push('accepted'), postNode: () => 0 },
     // A node below it.
     ...{ worldNodeHides: () => false, viewWorld: () => 0, sphereEdges: () => [1, 1] },
-    ...{ subtreeNeeded: () => true, floorPrunes: () => false, openOf: () => 0 },
+    ...{ subtreeNeeded: () => true, floorPrunes: () => false, leafClosed: () => true },
+    ...{ infoOf: () => 0, pageBaseOf: () => 0 },
     ...{ heldBack: () => false, reachOf: () => 0 },
     // A cell or group of the tree.
     ...{ cellLow: () => [0, 0, 0], cellHigh: () => [1, 1, 1], treeEntry: (t: number) => t },

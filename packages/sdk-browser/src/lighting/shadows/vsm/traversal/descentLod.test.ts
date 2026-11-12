@@ -144,7 +144,11 @@ test('a leaf the descent drops as too coarse has none of its clusters drawn in t
         params: { threshold },
         cullOff: () => false,
         pageBaseOf: () => 10,
-        childResident: () => resident.value,
+        // Its share's cluster records are its packed pages.
+        infoOf: (i: number) => i,
+        // The cold table's child bits: every one set while `resident`, none else.
+        residentWords: () => 0,
+        coldAt: () => (resident.value ? 0xffffffff : 0),
         descentHeld: {
           pd: { lightViewToClip: viewToClip },
           box: { shiftedToClip: viewToClip },
@@ -221,7 +225,9 @@ test('a leaf is kept whatever its floor where the host turned the too-coarse cul
     cullOff: (bit: number) => off && bit === C.CULL_MIN_LOD_OFF,
     params: { threshold: 1e-9 },
     pageBaseOf: () => 0,
-    childResident: () => true,
+    infoOf: (i: number) => i,
+    residentWords: () => 0,
+    coldAt: () => 0xffffffff,
     descentHeld: { pd: { lightViewToClip: ortho }, box: { shiftedToClip: ortho }, lens },
     vsmDescentBall: () => [0, 0, -50],
     framesStretchBits: () => 0x3f800000,

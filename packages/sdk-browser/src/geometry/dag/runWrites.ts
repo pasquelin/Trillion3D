@@ -11,7 +11,7 @@ export type RangeTarget = (
 ) => void
 
 /** `buffer` as a run target: each run written `baseBytes` past its offset. */
-export const bufferRangeTarget =
+const bufferRangeTarget =
   (device: GPUDevice, buffer: GPUBuffer, baseBytes = 0): RangeTarget =>
   (offset, data, dataOffset, size) =>
     device.queue.writeBuffer(buffer, baseBytes + offset, data, dataOffset, size)
