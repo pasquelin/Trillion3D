@@ -178,7 +178,9 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
   of the engine's: what it threw is said on the console and reported as an uncaught error is
   (`reportError`, the page's `error` listeners hear it, as a DOM listener's throw), and the body's
   other handlers, the tick's later events, its rest and results, every other joint and the frame
-  go on (`pageThrows.test.ts`). Until the frame lets it go, every other
+  go on (`pageThrows.test.ts`). A ragdoll's handler (`ragdoll.on`) is told outside this rule: what
+  it throws goes up through the tick, the frame or the session's end that told it. Until the frame
+  lets it go, every other
   reader takes that `physics` too: whether its pose retires it decorative, the water's wake, its
   flags sent, a session opened
   again on new envelopes (which carries none of its world: the new one starts afresh), a soft
