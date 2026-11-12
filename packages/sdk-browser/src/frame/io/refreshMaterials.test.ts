@@ -1,7 +1,7 @@
 // A surface the host rewrites in place (`setMaterial`) reaches its one record in the material table
 // at the values refresh, which its clusters and items name: an opaque one's colour writes that
 // record alone, no cluster record; a move between opaque and masked writes its clusters' records
-// again.
+// again, once the masked class landed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -121,7 +121,13 @@ test('an opaque surface turned masked cuts every cluster of its material', async
     fixture.material.alphaTest = 0.5
     surfaceWritten(fixture.material)
     backend.refreshMaterials?.(true, { surfaces: [fixture.material], from: 'opaque', to: 'mask' })
-    // The masked class is asked at the next frame entry, the image held until it compiled.
+    // The masked class compiles off the frame, never asked by it: the image is drawn with the
+    // class and the record the clusters wore (`materialHold.ts`), and the image after the class
+    // landed cuts them.
+    backend.render(camera())
+    await backend.flush()
+    assert.equal(masked(), false, 'drawn as it was while the masked class compiles')
+    await new Promise(setImmediate)
     backend.render(camera())
     await backend.flush()
     assert.equal(masked(), true, 'every cluster of the material cuts at its cutoff')
