@@ -46,6 +46,10 @@ fn classicFiltered(h:VsmHandle,clipmap:bool,mip:u32,uv:vec2f,receiver:f32,transi
  }
  return classicShaped(classicPcf5x5(fraction,values),sharpen);
 }
+/** The transition scale of a ramp \`ramp\` long, in distance, in a map whose depth moves \`depthPerDistance\` a unit of distance: the inverse of the ramp's depth, the depth difference a texel's visibility falls over (\`classicTransitionVisibility\`). The ramp is held to 0.01 mm, so the inverse is never infinite. */
+fn classicRampScale(ramp:f32,depthPerDistance:f32)->f32{
+ return 1.0/(max(ramp,0.00001)*depthPerDistance);
+}
 fn classicAccumulated(exponent:f32,index:u32,count:u32)->f32{
  if(index==0u){return 0.0;}
  var current=1.0;var taken=0.0;var total=0.0;
@@ -105,8 +109,7 @@ fn classicSun(light:VsmProjectionLight,P:vec3f,n:vec3f,axis:vec3f)->f32{
   vsmLightMapOn(&placed,h,P);
   // The ramp is the setting's times a texel of the sphere (the depth bias itself is the casters', taken off their depth where they are drawn, atlas/drawBias.ts).
   let ramp=bias.x*(radius/bias.w)*user.x;
-  let scale=vsmMapDepthScale(placed);
-  let transition=classicReceiverTransitionScale(scale/max(ramp,0.00001),bias.z,nol);
+  let transition=classicReceiverTransitionScale(classicRampScale(ramp,vsmMapDepthScale(placed)),bias.z,nol);
   let shadow=classicFiltered(h,true,0u,placed.mapPoint.xy,placed.mapPoint.z,transition,user.z);
   visible=min(visible,mix(1.0,shadow,classicCascadeBlend(depth,plane,high-plane)));
  }
@@ -196,7 +199,7 @@ fn classicSpot(light:VsmProjectionLight,P:vec3f,n:vec3f,axis:vec3f,dist:f32)->f3
  let near=0.1*CLASSIC_UNIT_PER_CM;
  // The ramp is the reference's, over the spot's depth range (its range less the near plane); the depth bias is the casters' (atlas/drawBias.ts).
  let ramp=(light.radius-near)*2.0*user.x/max(params.z,0.0001);
- let transition=classicReceiverTransitionScale(perDistance/max(ramp,0.00001),params.w,nol);
+ let transition=classicReceiverTransitionScale(classicRampScale(ramp,perDistance),params.w,nol);
  return classicFiltered(h,false,mip,ndc.xy,ndc.z,transition,user.z);
 }
 /** The classic shadow of a light at a receiver, 1 where it is lit, each kind's filter sharpened by the light's own factor before it is squared (\`classicShaped\`). */
