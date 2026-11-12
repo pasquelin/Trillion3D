@@ -112,12 +112,15 @@ const surfaceQueries = (runtime: { readonly models: ReadonlySet<LoadedModel> }) 
    * The nearest triangle a world ray meets of the surfaces the scene's models hold, at once — as
    * the reference's line trace against complex collision, which a foliage brush places by —: each
    * model shown whose surface was read (`await model.surface()`), either face, the helper marks
-   * passed by unless asked, and what the physics holds no body of (a model whose `collision` is
-   * false, a node set to collide with nothing, `setNodeCollision`); a model's instances at each
-   * copy drawn — among their `count`, kept at their world's foliage density, of a scale that is
-   * not 0 —, however far it stands from the eye; `null` for none. A model whose surface was not
-   * read is not there for the query: `null` then does not mean the ray missed it — read its
-   * surface first (`await model.surface()`). Before any surface was read, `null` at once.
+   * passed by unless asked, and what the physics holds no body of (a placement whose `collision`
+   * is false — a model's instances, which hold none, are met all the same —, a node set to collide
+   * with nothing, `setNodeCollision`); a model's instances at each copy drawn — among their
+   * `count`, kept at their world's foliage density, of a scale that is not 0 (one under about
+   * 1e-108 a side, whose volume no double holds, is one of 0) —, however far it stands from the
+   * eye; `null` for none. Of copies hit at one distance, one is named: the first the walk of their
+   * boxes reaches, not the lowest rank. A model whose surface was not read is not there for the
+   * query: `null` then does not mean the ray missed it — read its surface first
+   * (`await model.surface()`). Before any surface was read, `null` at once.
    * @param ray - The world ray; its direction need not be unit.
    * @param options - `objects`, `skip`, `reach` (0 or more) and `helpers` as `raycast` reads them.
    * @throws `INVALID_RAYCAST` for an origin that is not finite, a direction of no finite length
@@ -132,7 +135,8 @@ const surfaceQueries = (runtime: { readonly models: ReadonlySet<LoadedModel> }) 
    * The first triangle a world box meets of the surfaces the scene's models hold, at once — as
    * the reference's `OverlapBlockingTestByChannel` against complex collision, which a foliage
    * type's collision with the world tests —: each model as `raycastNow` tests it, its surface
-   * read first; `null` for none.
+   * read first; `null` for none. First in the walk, not in rank: of several copies the box meets,
+   * the one named is the first the walk of their boxes reaches.
    * @param box - Its `center`, `halfExtents` and `rotation` (a quaternion, made unit; none, the
    *   world's axes).
    * @throws `INVALID_OVERLAP` for a centre that is not finite, half extents that are no finite

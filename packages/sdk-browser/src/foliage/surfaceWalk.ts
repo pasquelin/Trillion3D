@@ -91,9 +91,10 @@ export const inverse = new Float64Array(16)
 export const OWN = -1
 
 /** `out` made the inverse of `m`; false for a matrix of no volume — a scale of 0, the way a copy is
- *  hidden — or not finite, which meets nothing: its inverse would bring every point to one. The
- *  inverse tells it — all zeros for no volume (`invertMatrix4`), a number not finite past the
- *  doubles —, no determinant handed back from a call. */
+ *  hidden, or one so small that no double holds its volume (under about 1e-108 a side, the
+ *  determinant goes to 0) — or not finite, which meets nothing: its inverse would bring every point
+ *  to one. The inverse tells it — all zeros for no volume (`invertMatrix4`), a number not finite
+ *  past the doubles —, no determinant handed back from a call. */
 function inverted(out: Float64Array, m: ArrayLike<number>) {
   invertMatrix4(out, m)
   let some = false
