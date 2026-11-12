@@ -133,6 +133,56 @@ function admitInterval(
   return n + 1
 }
 
+/** Reads the period the first `count` intervals of the window (`gaps`) hold into `clock.cadence`,
+ *  and the refresh from it into `clock.display`: at once where none was found yet or the cadence
+ *  is the refresh's or shorter, the grid no finer than the refresh once intervals of one period
+ *  were seen (`at.seen`). Nothing where the window holds no period. */
+function readPeriod(
+  gaps: Float64Array,
+  count: number,
+  at: { resolution: number; floor: number; seen: boolean },
+  clock: { display: number; cadence: number; settled: boolean },
+) {
+  at.floor = at.seen ? (1 - GRID_TOLERANCE) * clock.display : 0
+  const divisor = gridPeriod(gaps, count, at, clock)
+  if (divisor === 0) return
+  if (!clock.settled || clock.cadence <= (1 + GRID_TOLERANCE) * clock.display) {
+    clock.display = clock.cadence
+    at.seen ||= divisor === 1
+  }
+  clock.settled = true
+}
+
+/** Whether the display frame the browser gave the page at `now`, ms, the last frame's script `cpu`
+ *  ms, ends a run of gaps off the refresh held `GIVEN_MS` (`createRefreshClock`'s `given`): a gap
+ *  off the refresh joins the run of them — another run where it strays from theirs —; a pause, the
+ *  refresh itself and a gap the script outlasted end the run. `now` and `cpu` are `given`'s own
+ *  arguments, passed on as they came: no number is worked out to be passed, which a call boxes. */
+function givenRunHeld(
+  browser: { last: number; from: number; sum: number; count: number },
+  clock: { display: number; settled: boolean },
+  now: number,
+  cpu: number,
+) {
+  const gap = now - browser.last,
+    { display } = clock
+  if (!(now <= browser.last)) browser.last = now
+  if (!(gap > 0) || !clock.settled) return false
+  // A pause, the refresh itself, a gap the last frame's script outlasted: no cadence.
+  if (gap >= PAUSE_MS || samePeriod(gap, display) || (gap > display && cpu > gap - display)) {
+    browser.count = 0
+    return false
+  }
+  if (browser.count > 0 && !samePeriod(gap, browser.sum / browser.count)) browser.count = 0
+  if (browser.count === 0) {
+    browser.from = now - gap
+    browser.sum = 0
+  }
+  browser.sum += gap
+  browser.count++
+  return !(now - browser.from < GIVEN_MS)
+}
+
 /**
  * The display's refresh interval, measured on the vsync grid rAF timestamps land on: the
  * longest period nine in ten of the last second's frame intervals are a whole number of, from a
@@ -199,23 +249,7 @@ export function createRefreshClock(fallback: number) {
      *  script `cpu` ms: a gap off the refresh joins the run of them — another run where it strays
      *  from theirs —, and a run held `GIVEN_MS` is the refresh, the frames' window restarted. */
     given(now: number, cpu: number) {
-      const gap = now - browser.last,
-        { display } = clock
-      if (!(now <= browser.last)) browser.last = now
-      if (!(gap > 0) || !clock.settled) return
-      // A pause, the refresh itself, a gap the last frame's script outlasted: no cadence.
-      if (gap >= PAUSE_MS || samePeriod(gap, display) || (gap > display && cpu > gap - display)) {
-        browser.count = 0
-        return
-      }
-      if (browser.count > 0 && !samePeriod(gap, browser.sum / browser.count)) browser.count = 0
-      if (browser.count === 0) {
-        browser.from = now - gap
-        browser.sum = 0
-      }
-      browser.sum += gap
-      browser.count++
-      if (now - browser.from < GIVEN_MS) return
+      if (!givenRunHeld(browser, clock, now, cpu)) return
       clock.display = browser.sum / browser.count
       clock.cadence = Number.NaN
       at.seen = false
@@ -228,14 +262,7 @@ export function createRefreshClock(fallback: number) {
       at.resolution = resolutionAfter(now, at.resolution)
       if (!(gap > 0 && gap < PAUSE_MS)) return
       count = admitInterval(gaps, ends, count, at, clock)
-      at.floor = at.seen ? (1 - GRID_TOLERANCE) * clock.display : 0
-      const divisor = gridPeriod(gaps, count, at, clock)
-      if (divisor === 0) return
-      if (!clock.settled || clock.cadence <= (1 + GRID_TOLERANCE) * clock.display) {
-        clock.display = clock.cadence
-        at.seen ||= divisor === 1
-      }
-      clock.settled = true
+      readPeriod(gaps, count, at, clock)
     },
   }
   // Read-only to its readers: only `tick`, `given` and `reset` write it.

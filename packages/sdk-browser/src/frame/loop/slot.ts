@@ -29,7 +29,7 @@ export type OwedImage = {
 }
 
 /** Whether an image is owed at its slot while a frame drawn before it went on. */
-export const owesPresent = ({ run }: WebgpuPagesRuntime) => Number.isFinite(run.owed?.due)
+const owesPresent = ({ run }: WebgpuPagesRuntime) => Number.isFinite(run.owed?.due)
 
 /** Whether a main image waits for its slot: owed there (`owesPresent`), or drawn and due there
  *  (`presentDue`), its record made at the loop's next tick. No present outside a tick puts anything

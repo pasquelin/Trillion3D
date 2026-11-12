@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shadowsAwaited, type WebgpuLightState } from './lights.ts'
-import { createVsmSettle, landVsmStats, noteVsmFrame, stampVsmStats } from './vsmSettle.ts'
+import { createVsmViewSettles, noteVsmFrame, stampVsmStats } from './vsmSettle.ts'
 import { drainsAgain } from '../../../materials/virtual/convergeRules.ts'
 import type { VsmFramePlan } from '../../../lighting/shadows/vsm/frameSetup.ts'
 
@@ -17,14 +17,16 @@ const LATE = 2
 /** Pages the light's maps draw on the image they start uncached. */
 const FIRST_PAGES = 12
 
-/** One sun, shadowing, its maps counted on the GPU. */
+/** One sun, shadowing, its maps counted on the GPU: the one view's settle, and the settles its
+ *  counts land in. */
 function sunLights() {
-  const settle = createVsmSettle()
+  const settles = createVsmViewSettles(() => ''),
+    settle = settles.current
   const lights = {
     store: { count: 1, unlit: false },
     vsm: { settle, countersOn: true },
   } as unknown as WebgpuLightState
-  return { lights, settle }
+  return { lights, settles, settle }
 }
 
 /** One image's plan: its light drawn uncached on the first. */
@@ -37,7 +39,7 @@ const imagePlan = (first: boolean) =>
  * images later. Returns the images drawn, and whether the maps had arrived when it stopped.
  */
 function drain(pictured: boolean, staled: (image: number) => number) {
-  const { lights, settle } = sunLights()
+  const { lights, settles, settle } = sunLights()
   const counts: { copy: GPUBuffer; pages: number }[] = []
   let images = 0
   for (; images < BOUND && drainsAgain(0, 0, () => shadowsAwaited(lights, pictured)); images++) {
@@ -49,7 +51,7 @@ function drain(pictured: boolean, staled: (image: number) => number) {
     counts.push({ copy, pages })
     if (counts.length > LATE) {
       const landed = counts.shift()!
-      landVsmStats(settle, landed.copy, landed.pages)
+      settles.land(landed.copy, landed.pages)
     }
   }
   return { images, arrived: !shadowsAwaited(lights, false) }

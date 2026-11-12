@@ -17,7 +17,8 @@ import { setWebgpuTemporalAntialiasing } from './prepare.ts'
 // The effects' code, which a view's frame draws with, arrived.
 await families.effects.load()
 
-test('a page view added rigs its own temporal pass and moves no revision the main view reads', async () => {
+/** The quad drawn, every cause handed to its gate written down as well (`causes`). */
+async function quadNoted() {
   const { rt } = await drawnQuad()
   const causes: number[] = []
   const { gate } = rt.run
@@ -25,6 +26,11 @@ test('a page view added rigs its own temporal pass and moves no revision the mai
   Object.assign(gate, {
     resourcesChanged: (cause: number) => (causes.push(cause), changed(cause)),
   })
+  return { rt, causes }
+}
+
+test('a page view added rigs its own temporal pass and moves no revision the main view reads', async () => {
+  const { rt, causes } = await quadNoted()
   const { view } = await addWebgpuView(rt, { rect: { x: 4, y: 4, width: 16, height: 8 } })
   assert.ok(viewGpu(rt, view).temporal, 'the view rigged a pass of its own')
   assert.ok(!causes.includes(CAUSE.taaRigged), 'its rig moves no revision every view reads')
@@ -34,13 +40,7 @@ test('a page view added rigs its own temporal pass and moves no revision the mai
 })
 
 test('a capture of two images turns its own view’s pass off and moves no revision the main view reads', async () => {
-  const { rt } = await drawnQuad()
-  const causes: number[] = []
-  const { gate } = rt.run
-  const changed = gate.resourcesChanged.bind(gate)
-  Object.assign(gate, {
-    resourcesChanged: (cause: number) => (causes.push(cause), changed(cause)),
-  })
+  const { rt, causes } = await quadNoted()
   // Two images: the last drawn without the pass (`stopCaptureAccumulation`).
   Object.assign(rt.context, { cutViewCaptureDelay: 2 })
   await captureColorView(rt, camera(), { width: 16, height: 16 })
@@ -48,13 +48,7 @@ test('a capture of two images turns its own view’s pass off and moves no revis
 })
 
 test('a view’s level changed between two levels on counts that view’s convergence anew and moves no revision another view reads', async () => {
-  const { rt } = await drawnQuad()
-  const causes: number[] = []
-  const { gate } = rt.run
-  const changed = gate.resourcesChanged.bind(gate)
-  Object.assign(gate, {
-    resourcesChanged: (cause: number) => (causes.push(cause), changed(cause)),
-  })
+  const { rt, causes } = await quadNoted()
   const main = viewGpu(rt, rt.views.main)
   assert.ok(main.temporal && isTaaLevelOn(main.temporalLevel), 'the main view runs its pass')
   const level = main.temporalLevel === 'high' ? 'medium' : 'high'

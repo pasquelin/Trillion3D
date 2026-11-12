@@ -15,6 +15,7 @@ import { historyHorizon } from '../lighting/fog/layout.ts'
 import { forgettingImages, settlingImages } from '../lighting/ao/horizon/frame.ts'
 import { RAY_TRACED_AO_SETTLING_IMAGES } from '../lighting/ao/rayTraced/rayTracedAoDenoise.ts'
 import type { Grid } from './restGrid.fixture.ts'
+import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 /** The settings of the histories' bounds, as the session's context holds them. */
 interface HistorySettings {
@@ -28,7 +29,7 @@ interface HistorySettings {
  *  the view before it (`taaForgettingImages`), a cycle of the noise and the final image on its
  *  canonical phase (`STOCHASTIC_SLOTS`, the bound `drawFinalImage` holds an establishment to); one
  *  image where it runs no temporal pass. */
-function temporalImages(gpu: WebgpuGpuState) {
+function temporalImages(gpu: WebgpuView['gpu']) {
   const frame = gpu.temporal?.frame
   if (!frame) return 1
   return taaForgettingImages(frame, gpu.targetSize[0], gpu.displaySize[0]) + STOCHASTIC_SLOTS + 1
@@ -37,7 +38,7 @@ function temporalImages(gpu: WebgpuGpuState) {
 /** The images a view's screen probes take to forget the light before a change: their own history's
  *  (`imagesToForget` of `screenProbeMaxFramesAccumulated` as its speed scales it), where the probes
  *  light the view and keep a history (`screenProbeTemporal`). */
-function probeImages(grid: Grid, gpu: WebgpuGpuState) {
+function probeImages(grid: Grid, gpu: WebgpuView['gpu']) {
   const { rt } = grid,
     store = rt.bounce.screen
   if (!gpu.screenProbes?.indirect || !store) return 0
@@ -57,7 +58,7 @@ function occlusionImages(ao: NonNullable<WebgpuGpuState['ambientOcclusion']>) {
 
 /** The histories `view` runs, each by its name with the images its subsystem declares it draws to
  *  settle after a change (`historyImages`, `historyHorizon`, the volume's `horizon`, …). */
-export function viewHistories(grid: Grid, view: WebgpuView): [string, number][] {
+function viewHistories(grid: Grid, view: WebgpuView): [string, number][] {
   const gpu = viewGpu(grid.rt, view),
     s = grid.rt.context as unknown as HistorySettings
   const held: [string, number][] = [
@@ -95,8 +96,8 @@ const DISTANT_IMAGES = 2
  */
 export function imagesToRest(grid: Grid, distant = 0) {
   const views = [grid.rt.views.main, ...grid.sides.map((side) => side.view)]
-  const slowest = Math.max(
-    ...views.flatMap((view) => viewHistories(grid, view).map(([, images]) => images)),
+  const slowest = maxOf(
+    views.flatMap((view) => viewHistories(grid, view).map(([, images]) => images)),
   )
   return slowest + CONFIRM_IMAGES + SHADOW_IMAGES + distant * DISTANT_IMAGES
 }

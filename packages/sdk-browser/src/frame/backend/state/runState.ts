@@ -147,8 +147,8 @@ function runCut(): Pick<
   }
 }
 
-/** The frame gate, the first image's hold, the GPU frames in flight and the world upload. */
-function runLoop(
+/** The frame gate and the first image's hold. */
+function runGate(
   why: WhyRecord | undefined,
 ): Pick<
   WebgpuRunState,
@@ -166,16 +166,6 @@ function runLoop(
   | 'imageWithheld'
   | 'initialLoad'
   | 'streamingBlocks'
-  | 'presentFrom'
-  | 'presentDue'
-  | 'gpuFramesInFlight'
-  | 'submittedDone'
-  | 'submittedAt'
-  | 'textureConverging'
-  | 'feedbackWritten'
-  | 'worldUploadRevision'
-  | 'movedWorlds'
-  | 'funding'
 > &
   ReturnType<typeof newHeldCensus> {
   return {
@@ -196,6 +186,24 @@ function runLoop(
     imageWithheld: true,
     initialLoad: true,
     streamingBlocks: false,
+  }
+}
+
+/** The GPU frames in flight, the image waiting for its slot and the world upload. */
+function runFlight(): Pick<
+  WebgpuRunState,
+  | 'presentFrom'
+  | 'presentDue'
+  | 'gpuFramesInFlight'
+  | 'submittedDone'
+  | 'submittedAt'
+  | 'textureConverging'
+  | 'feedbackWritten'
+  | 'worldUploadRevision'
+  | 'movedWorlds'
+  | 'funding'
+> {
+  return {
     // No image waits for its slot: the pace is at every refresh (`../../loop/slot.ts` `presentAtSlot`).
     presentFrom: NaN,
     presentDue: NaN,
@@ -226,6 +234,7 @@ export function createWebgpuRunState(
     ...runDraws(),
     ...runPages(),
     ...runCut(),
-    ...runLoop(why),
+    ...runGate(why),
+    ...runFlight(),
   }
 }

@@ -2,6 +2,7 @@
 // reads zero with work encoded, a timer the driver never wrote, frames left out of the GPU time
 // because a pass wrote half its pair or none was read whole, passes whose sum is not the frame, a
 // bench timer the engine's own contradicts, a frame time too dispersed to give a median.
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import type { BenchPass, TimerCounts } from '../passes/benchPasses.ts'
 import type { NotWholeFrames, RoundNumbers, Spread } from './summary.ts'
 
@@ -48,7 +49,7 @@ export function timerDoubts(input: {
         `unknown: "${name}" has only indirect work and no pair of timestamps in ${unknown} frames: no size, or a lost timer`,
       )
   }
-  doubts.push(...leftOut(numbers.drawn, numbers.notWhole, frame))
+  appendAll(doubts, leftOut(numbers.drawn, numbers.notWhole, frame))
   if (frame) {
     // Means add up where medians do not: the passes' own shares are the frame's, frame by frame.
     const sum = passes.reduce((total, pass) => total + pass.mean, 0)

@@ -255,8 +255,13 @@ export async function playRefresh<T extends Read & { gpu: number; answer: number
   images.refresh(k, heard, { gpu, lead: drawn.lead, ...composed, ...slot, info })
 }
 
-/** The median of `values`. */
-const median = (values: number[]) => quantileOf(values, 0.5)
+/** The median of `values`, refused by name where there is none: a proof reads no number of no
+ *  frame. */
+function median(values: number[]) {
+  const middle = quantileOf(values, 0.5)
+  if (middle === undefined) throw new Error('no frame begun in the refreshes read: no median')
+  return middle
+}
 
 /** What the played display shows of the frames begun at refreshes `[from, to)`, the run having
  *  played to refresh `last`: the rule's reading (`judge`), its breaks of (b), (c) and (d) at the

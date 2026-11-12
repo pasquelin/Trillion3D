@@ -16,17 +16,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
-import { perspectiveProjection } from '../../../../../math/src/projection/camera.ts'
-import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import {
-  createVsmSettle,
-  landVsmStats,
+  createVsmViewSettles,
   noteVsmFrame,
   stampVsmStats,
   vsmUnsettled,
 } from '../../../frame/backend/state/vsmSettle.ts'
-import { createVsmResources } from './resources.ts'
-import { createVsmFrameState } from './frameState.ts'
+import { SPOT, SUN, sunSet } from './sunSet.fixture.ts'
 import { VSM_DEFAULT_MAPS } from './mapSettings.ts'
 import { vsmCacheKey } from './lightCache.ts'
 import {
@@ -37,15 +33,6 @@ import {
   type VsmFramePlan,
 } from './frameSetup.ts'
 
-const SUN: SceneLight = {
-  ...{ id: 'sun', kind: 'directional', direction: [0, -1, 0.2], color: [1, 1, 1] },
-  ...{ intensity: 1, castsShadow: true },
-}
-const SPOT: SceneLight = {
-  ...{ id: 'spot', kind: 'spot', position: [0, 3, -4], direction: [0, -1, 0], range: 10 },
-  ...{ outerConeAngle: 0.6, innerConeAngle: 0.2, color: [1, 1, 1] },
-  ...{ intensity: 1, castsShadow: true },
-}
 const IMAGES = 8
 
 /** The pages the raster draws for the plan's lights as the clears count them (`listClears`), a page
@@ -58,27 +45,6 @@ function countedPages(plan: VsmFramePlan) {
     if (entry.isUncached) uncached += entry.mapCaches.length
     else if (entry.isInvalidated()) kept += entry.mapCaches.length
   return { kept, uncached }
-}
-
-/** What a still view needs to be planned: a sun's set on the kit's fake device, the shadow cache on
- *  unless `cacheEnabled` is false, and the camera. */
-function viewSet(cacheEnabled: boolean) {
-  const { device } = fakeDevice({
-    limits: { maxStorageBufferBindingSize: 1 << 27, maxBufferSize: 1 << 27 },
-  })
-  const res = createVsmResources(device, {
-    coverMode: 'suns',
-    fullMapCapacity: 127,
-    sunMapCapacity: 35,
-    poolPages: 256,
-    cacheEnabled,
-  })
-  const camera = {
-    ...{ view: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -2, 0, 1]) },
-    ...{ projection: perspectiveProjection(new Float64Array(16), 60, 4 / 3, 0.1, 1) },
-    ...{ eye: [0, 2, 0], perspective: true },
-  }
-  return { state: createVsmFrameState(device, res), camera }
 }
 
 /** The lights of a view's images: the same for each, or those a function names for each. */
@@ -98,7 +64,7 @@ type ViewOptions = {
 
 /** The plan of image `image` of the view `set`, as `stillView` reads `lights` and `options`. */
 function planImage(
-  set: ReturnType<typeof viewSet>,
+  set: ReturnType<typeof sunSet>,
   lights: Lights,
   options: ViewOptions,
   image: number,
@@ -128,9 +94,10 @@ function planImage(
  *  images late and in one without counters. What each plan made a cause (`uncachedDrawn`) and owed
  *  (`distantOwed`), the pages of maps drawn uncached, and whether each settle ends settled. */
 function stillView(lights: Lights, options: ViewOptions) {
-  const set = viewSet(options.cacheEnabled ?? true),
+  const set = sunSet(options.cacheEnabled ?? true),
     { state } = set
-  const [counted, blind] = [createVsmSettle(), createVsmSettle()]
+  const countedSettles = createVsmViewSettles(() => '')
+  const [counted, blind] = [countedSettles.current, createVsmViewSettles(() => '').current]
   const inFlight: { copy: GPUBuffer; kept: number; uncached: number }[] = []
   const causes: boolean[] = [],
     owed: boolean[] = [],
@@ -151,7 +118,7 @@ function stillView(lights: Lights, options: ViewOptions) {
     finishVirtualShadowFrame(state, plan)
     if (inFlight.length > 2) {
       const landed = inFlight.shift()!
-      landVsmStats(counted, landed.copy, landed.kept, landed.uncached)
+      countedSettles.land(landed.copy, landed.kept, landed.uncached)
     }
     causes.push(plan.uncachedDrawn)
     owed.push(plan.distantOwed)

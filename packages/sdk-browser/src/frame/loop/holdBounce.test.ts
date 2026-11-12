@@ -6,11 +6,11 @@ import { unsettledMask, unsettledReasons } from './unsettled.ts'
 import { settledRt } from './hold.fixture.ts'
 import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
 import { createShadowMobility } from '../../lighting/shadows/casters/mobility.ts'
-import { createVsmSettle } from '../backend/state/vsmSettle.ts'
+import { createVsmViewSettles } from '../backend/state/vsmSettle.ts'
 
 /** Shadow maps of a previous frame, all drawn: their cache takes the invalidations that turn a caster static. */
 const mapsHeld = () => ({
-  settle: { ...createVsmSettle(), landedFrame: 0 },
+  settle: { ...createVsmViewSettles(() => '').current, landedFrame: 0 },
   countersOn: true,
   state: { cache: { acceptsInvalidations: () => true } },
 })

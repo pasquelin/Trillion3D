@@ -7,12 +7,8 @@
 // nothing in one command buffer.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
-import { perspectiveProjection } from '../../../../../math/src/projection/camera.ts'
-import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { shadowsFill } from '../../../frame/render/imageCut.ts'
-import { createVsmResources } from './resources.ts'
-import { createVsmFrameState } from './frameState.ts'
+import { SUN, sunSet } from './sunSet.fixture.ts'
 import { vsmCacheKey } from './lightCache.ts'
 import { VSM_DEFAULT_MAPS } from './mapSettings.ts'
 import {
@@ -22,34 +18,15 @@ import {
   planVirtualShadowFrame,
 } from './frameSetup.ts'
 
-const SUN: SceneLight = {
-  ...{ id: 'sun', kind: 'directional', direction: [0, -1, 0.2], color: [1, 1, 1] },
-  ...{ intensity: 1, castsShadow: true },
-}
-
 /** How an image's shadows end: drawn and kept; `skipped`, its raster skipped (the shadows'
  *  tessellation compiling, `vsmShadowTessellation`); `emptied`, the cache emptied past its raster
  *  (the descent asked past its budget, `followDescentPeak`). */
 type Ending = 'drawn' | 'skipped' | 'emptied'
 
-/** A sun's shadows on the kit's fake device, and the images of its views as the engine plans and
- *  ends them (`planVsmFrame`, `encodeVsmFrame`, `finishVsmFrame`). */
+/** A sun's shadows on the kit's fake device (`sunSet`), and the images of its views as the engine
+ *  plans and ends them (`planVsmFrame`, `encodeVsmFrame`, `finishVsmFrame`). */
 function sunViews() {
-  const { device } = fakeDevice({
-    limits: { maxStorageBufferBindingSize: 1 << 27, maxBufferSize: 1 << 27 },
-  })
-  const res = createVsmResources(device, {
-    coverMode: 'suns',
-    fullMapCapacity: 127,
-    sunMapCapacity: 35,
-    poolPages: 256,
-  })
-  const state = createVsmFrameState(device, res)
-  const camera = {
-    ...{ view: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -2, 0, 1]) },
-    ...{ projection: perspectiveProjection(new Float64Array(16), 60, 4 / 3, 0.1, 1) },
-    ...{ eye: [0, 2, 0], perspective: true },
-  }
+  const { state, camera } = sunSet()
   /** The plan of an image of `viewId`, set up and not committed. */
   const plan = (viewId: string) =>
     planVirtualShadowFrame(
