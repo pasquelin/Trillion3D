@@ -18,10 +18,10 @@ export function firstSentence(meaning: string): string {
   return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`
 }
 
-/** `value` as the default tag writes it: a number or a switch as itself, a name quoted, a vector
- *  in brackets. */
+/** `value` as the default tag writes it, a JSON literal: a number or a switch as itself, a name in
+ *  double quotes, a vector in brackets. */
 export function defaultText(value: unknown): string {
-  if (typeof value === 'string') return `'${value}'`
+  if (typeof value === 'string') return JSON.stringify(value)
   if (Array.isArray(value)) return `[${value.map(defaultText).join(', ')}]`
   return String(value)
 }
