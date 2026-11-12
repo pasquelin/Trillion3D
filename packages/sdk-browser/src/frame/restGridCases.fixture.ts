@@ -73,6 +73,14 @@ export async function noOpRow(
   await gridRow(rows, id, async () => judgeNoOp(id, await observe(grid, apply, window), rule), grid)
 }
 
+/** The primitive a page names the member `name` of `grid`'s scene by (`assignMaterial`): its
+ *  mesh's rank, its one primitive (`gridScene`'s associations). */
+export function primitiveOf(grid: Grid, name: string) {
+  const rank = grid.scene.meshes.findIndex((mesh) => mesh.name === name)
+  if (rank < 0) throw new Error(`no member ${name}`)
+  return `${rank}/0`
+}
+
 /** The ticks a change made in motion is watched. */
 const MOTION_TICKS = 30
 
