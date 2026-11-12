@@ -1,6 +1,7 @@
 import { validating } from './validation.ts'
 import { installGpuGlobals } from './globals.ts'
 import type { FakeDeviceOptions, LostInfo } from './fakeRecords.ts'
+import { taking } from './takenArgs.ts'
 
 /** One open error scope: the filter it was opened with and the first error raised under it. */
 export type ErrorScope = { filter: GPUErrorFilter; error: object | null }
@@ -41,8 +42,10 @@ export function raiseOutOfMemory(scopes: readonly ErrorScope[], message: string)
  * test raises `uncapturederror` with `raise`), a `lost` that settles on `lose`, one stack of error
  * scopes (an error raised under one is caught there, not dispatched), WebGPU's validation of every
  * creation, write and copy (`validation.ts`), and creations that refuse a
- * `this` that is not the device ("Illegal invocation"). `given` records every descriptor a
- * creation received, `labels` the label each carried at that moment.
+ * `this` that is not the device ("Illegal invocation"). Each call of `members` takes its arguments
+ * as a device does at the call, by its entry (`taking`, which refuses one with none): a creation
+ * is made of its descriptor so taken, its label as received. `given` records every descriptor a
+ * creation was handed, the caller's own, `labels` the label each carried then.
  */
 export function asWebgpuDevice(
   members: Record<string, unknown>,
@@ -53,6 +56,7 @@ export function asWebgpuDevice(
   installGpuGlobals()
   // Every call checked by WebGPU's rules before it is made (`validation.ts`).
   validating(members)
+  taking(members)
   let settle: (info: LostInfo) => void = () => {}
   const lost = new Promise<LostInfo>((resolve) => (settle = resolve))
   const given: Array<{ label?: string } | undefined> = [],

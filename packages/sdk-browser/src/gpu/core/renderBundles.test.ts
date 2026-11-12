@@ -43,7 +43,7 @@ test('a key held replays its bundle; one that moves records once more', () => {
   assert.equal(bundles.length, 1, 'recorded by the first frame alone')
   assert.equal(into.executed(), 2, 'one call a frame')
   assert.deepEqual(into.drawn, [0, 16, 0, 16], 'each frame draws the stream')
-  assert.equal(bundles[0].descriptor, LAYOUT, 'recorded for the layout the key opens with')
+  assert.deepEqual(bundles[0].descriptor, LAYOUT, 'recorded for the layout the key opens with')
   frame(0, 32)
   assert.equal(bundles.length, 2, 'an offset that moved records')
   stream.keyed({ ...LAYOUT }).push(buffer, 0, 32)
