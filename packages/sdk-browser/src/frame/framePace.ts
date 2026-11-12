@@ -91,6 +91,10 @@ export function createFramePace() {
     reading: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0 },
     /** The schedule the reading holds (`choose`), filled in place. */
     fit: { spacing: 1, late: false } as Schedule,
+    /** The last display frame the browser began, ms, and the time from the one before it
+     *  (`paceTick`); NaN before two. */
+    ticked: NaN,
+    tickGap: NaN,
   }
 }
 
@@ -143,14 +147,32 @@ export function paceCost(p: FramePace, now: number, gpuMs: number, cpuMs: number
   slide(p.costs, now)
 }
 
+/** A display frame the browser began at `now`, the loop drawing it or not (`interactiveFrame.ts`):
+ *  the time since the one before it, which tells a refresh the browser gave from one it did not. */
+export function paceTick(p: FramePace, now: number) {
+  if (now > p.ticked) p.tickGap = now - p.ticked
+  if (!(now <= p.ticked)) p.ticked = now
+}
+
 /** A frame drawn at `now`, `gap` ms after the last on a display refreshing every `period` ms, the
  *  loop drawing on every `spans`-th refresh at most (the pace's interval, or the page's frame cap):
- *  late when it began half a refresh or more past them. Begun at the pace's own interval, it
- *  carries what that left of the spacing to the next; else (late, capped) the spread starts again.
- *  A gap of a pause (`PAUSE_MS`) is no frame. Then the pace is judged again. */
-export function paceFrame(p: FramePace, now: number, gap: number, period: number, spans: number) {
+ *  late when it began half a refresh or more past them — but where the browser did not give the
+ *  refresh before it (`paceTick`) while the last frame's script, `cpu` ms, was done: a browser that
+ *  gives every other refresh (a battery saver's 30 a second) makes no frame late, a script that
+ *  outlasts a refresh does. Begun at the pace's own interval, it carries what that left of the
+ *  spacing to the next; else (late, capped) the spread starts again. A gap of a pause (`PAUSE_MS`)
+ *  is no frame. Then the pace is judged again. */
+export function paceFrame(
+  p: FramePace,
+  now: number,
+  gap: number,
+  period: number,
+  spans: number,
+  cpu = 0,
+) {
   if (!(gap > 0 && gap < PAUSE_MS)) return
-  push(p.frames, now, gap >= (spans + 0.5) * period ? 1 : 0)
+  const withheld = p.tickGap >= 1.5 * period && cpu <= gap - period
+  push(p.frames, now, !withheld && gap >= (spans + 0.5) * period ? 1 : 0)
   slide(p.frames, now)
   const own = p.slotted && Math.abs(gap - p.interval * period) < 0.5 * period
   p.ahead = own ? p.ahead + p.spacing - p.interval : 0

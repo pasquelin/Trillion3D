@@ -1,6 +1,6 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createFrameCap, skipsDisplayFrame } from '../cadence.ts'
-import { presentsAfter, slotPace, wantsCosts } from '../framePace.ts'
+import { paceTick, presentsAfter, slotPace, wantsCosts } from '../framePace.ts'
 import { createRefreshClock } from '../refreshClock.ts'
 import { renderScaleBounds, type RenderScale } from './renderScaleOption.ts'
 import { createTargetCap, currentDisplay, FALLBACK_REFRESH_MS, PERIOD } from './scaleTargets.ts'
@@ -144,6 +144,8 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
     },
     tick: (now: number, timed = false, withheld = false) => tickScale(parts, now, timed, withheld),
     skips: (now: number, slotted = true, alone = true) => skipsAt(parts, now, slotted, alone),
+    /** A display frame the browser began at `now`, drawn or not (`../framePace.ts` `paceTick`). */
+    ticked: (now: number) => paceTick(cap.pace, now),
     get pacing() {
       return wantsCosts(cap.pace)
     },

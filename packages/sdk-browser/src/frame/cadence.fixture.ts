@@ -17,7 +17,8 @@ type At = { refresh: number; free: number; busy?: number }
  *  its images are withheld from the page while its view loads (`withheld`); the refresh from which
  *  a view is drawn beside the main one (`beside`, none by default); whether its images go on the
  *  canvas at their slot (`slotted`: no view placed over the main canvas), else each with its own
- *  submit; the images whose cost the GPU times, one in `every`. */
+ *  submit; the images whose cost the GPU times, one in `every`; the refreshes the browser gives a
+ *  display frame at (`given`, every one by default — a battery saver gives every other). */
 type Page = {
   period?: number
   steer?: boolean
@@ -26,6 +27,7 @@ type Page = {
   beside?: number
   slotted?: boolean
   every?: number
+  given?: (k: number) => boolean
 }
 
 /**
@@ -52,7 +54,7 @@ export function run(
   page: Page = {},
 ) {
   const { period = HZ120, steer = false, cpu, withheld = false, beside = Infinity } = page,
-    { slotted = true, every = 1 } = page
+    { slotted = true, every = 1, given = () => true } = page
   const shown: number[] = [],
     begun: number[] = [],
     sends: { sent: number; end: number }[] = [],
@@ -74,7 +76,8 @@ export function run(
     // A script that runs past this refresh's start begins its frame that much late, the refresh's
     // own time drawn; one that runs past its whole interval loses it.
     const lateBy = Math.max(0, (at.busy ?? 0) - t)
-    if (lateBy >= period - 1e-9) continue
+    if (lateBy >= period - 1e-9 || !given(k)) continue
+    control.ticked(t)
     while (owed.length && owed[0].due <= k) put(k)
     const alone = k < beside
     if (control.skips(t, slotted, alone)) continue

@@ -61,7 +61,7 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
 function paceDrawn(p: ScaleParts, now: number, period: number, withheld: boolean) {
   const { w, cap, refresh } = p
   if (withheld || (w.bounds.auto && Math.min(w.s, w.max) > w.bounds.min)) resetPace(cap.pace)
-  else paceFrame(cap.pace, now, refresh.gap, period, spans(cap))
+  else paceFrame(cap.pace, now, refresh.gap, period, spans(cap), w.cpuMs)
 }
 
 /**

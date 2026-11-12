@@ -61,6 +61,19 @@ test('a cost that falls to fit four refreshes after an opening of 37 ms is shown
   assert.equal(control.presentsAfter, 3)
 })
 
+test('a browser that gives every other refresh from mid-play makes no frame late: one image a refresh given, one delay, never paced to and fro', () => {
+  // 5 ms at 60 Hz; from 3 s on the browser gives every other display frame (a battery saver).
+  const control = createScaleControl(undefined),
+    period = 1000 / 60
+  const { at } = run(control, 3, () => 5, undefined, { period })
+  const capped = { period, given: (k: number) => k % 2 === 0 }
+  const settled = run(control, 2, () => 5, at, capped)
+  const steady = run(control, 6, () => 5, settled.at, capped)
+  assert.deepEqual(cadence(steady.begun), new Set([2]))
+  assert.deepEqual(new Set(delaysOf(steady, period)), new Set([1]), 'each shown one on')
+  assert.equal(control.presentsAfter, 0, 'never paced')
+})
+
 test('one heavy image among sparse costs moves no schedule: 17.5 ms at 60 Hz, one in six timed, one of 40 ms', () => {
   // The GPU times one image in six, as a fixed render scale samples them; 54 a second, each image
   // two on, before the heavy one and after it — the frames its own work holds back aside.

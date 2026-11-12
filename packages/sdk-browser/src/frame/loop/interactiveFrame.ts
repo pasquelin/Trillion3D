@@ -52,8 +52,10 @@ const deviceSaturated = (rt: WebgpuPagesRuntime) => rt.run.gpuFramesInFlight >= 
  */
 export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
   if (rt.views.active !== rt.views.main || rt.capture.capturing) return false
-  const at = frameStart(),
-    slotted = !placedOver(rt.views),
+  const at = frameStart()
+  // Every display frame the browser gives, drawn or not: one it did not give makes no frame late.
+  rt.views.main.scale.ticked(at)
+  const slotted = !placedOver(rt.views),
     alone = rt.views.persistent.length === 0,
     skips = deviceSaturated(rt) || rt.views.main.scale.skips(at, slotted, alone)
   presentAtSlot(rt, at, skips, slotted, alone)
