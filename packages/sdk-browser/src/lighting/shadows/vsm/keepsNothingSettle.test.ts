@@ -157,9 +157,16 @@ test('every other map that keeps no page is no cause either: the cache off, the 
     prefiltered: stillView([SUN], { shadows: { shadowPrefilteredDistant: true } }),
     sunForced: stillView([SUN], { shadows: { shadowForceInvalidateDirectional: true } }),
     lampForced: stillView([SUN, SPOT], { shadows: { shadowForceInvalidateLocal: 2 } }),
+    // A distant lamp drawn whole on every image is never kept: owed no turn.
+    distantForced: stillView([SUN, SPOT], {
+      shadows: { shadowForceInvalidateLocal: 2, shadowDistantLightMode: 2 },
+    }),
   }
   const none = new Array<boolean>(IMAGES).fill(false)
-  const expected = { cacheOff: none, prefiltered: none, sunForced: none, lampForced: SUN_KEPT }
+  const expected = {
+    ...{ cacheOff: none, prefiltered: none, sunForced: none },
+    ...{ lampForced: SUN_KEPT, distantForced: SUN_KEPT },
+  }
   for (const [name, view] of Object.entries(views)) {
     assert.ok(
       view.uncached.every((pages) => pages > 0),
