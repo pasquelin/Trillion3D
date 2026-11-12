@@ -22,15 +22,21 @@ export function heldBox(drawn: DrawnTriangles, declared: Geometry['maxBounds'], 
   return box
 }
 
-/** Whether `next` draws the triangles `held` draws — the same corners, the same lists —, and
- *  within `box`: its vertices can then be written in place. Pages cut `collapsed`, every vertex at
- *  one point (`onePoint`), hold triangles of no area, grouped by their rank alone: they fit a
- *  `next` still collapsed, and one that spreads them is cut anew. */
+/** Whether `next` draws the triangles `held` draws — the same corners, the same lists —, at
+ *  positions the pages take (`writable`: within `box`, at one point still for pages cut
+ *  `collapsed`): its vertices can then be written in place. */
 export function fits(held: DrawnTriangles, next: DrawnTriangles, box: HeldBox, collapsed: boolean) {
   if (!sameValues(held.indices, next.indices)) return false
   for (const [list] of LISTS) if (held[list]?.length !== next[list]?.length) return false
-  if (collapsed && !onePoint(next.positions)) return false
-  return inBox(next.positions, box)
+  return writable(next.positions, box, collapsed)
+}
+
+/** Whether positions `p` can be written in place into pages bounded by `box`: within it, and, for
+ *  pages cut `collapsed` — every vertex at one point (`onePoint`), their triangles of no area
+ *  grouped by their rank alone —, still at one point: positions that spread them are cut anew.
+ *  Every vertex at the first, the first alone is measured against the box: one pass, not two. */
+function writable(p: ArrayLike<number>, box: ArrayLike<number>, collapsed: boolean) {
+  return collapsed ? onePoint(p) && inBox(p, box, Math.min(p.length, 3)) : inBox(p, box)
 }
 
 /** Whether every vertex of `p`, three numbers each, lies at one point — a geometry whose lists are
@@ -40,9 +46,9 @@ export function onePoint(p: ArrayLike<number>) {
   return true
 }
 
-/** Whether every point of `p`, three numbers each, lies within `box`. */
-function inBox(p: ArrayLike<number>, box: ArrayLike<number>) {
-  for (let i = 0; i < p.length; i += 3) {
+/** Whether every point of `p` before `end`, three numbers each, lies within `box`. */
+function inBox(p: ArrayLike<number>, box: ArrayLike<number>, end = p.length) {
+  for (let i = 0; i < end; i += 3) {
     const x = p[i],
       y = p[i + 1],
       z = p[i + 2]
@@ -103,8 +109,9 @@ function readLists(geometry: Geometry, count: number, next: DrawnTriangles) {
 }
 
 /** Reads `geometry`'s plain triangles into `into.next`, in place, when they keep the corners and
- *  lists `into` was cut from, within its `box` — at one point still, for pages cut `collapsed`
- *  (`fits`); false otherwise: the caller reads them anew. */
+ *  lists `into` was cut from, their positions writable into its pages (`writable`: within its
+ *  `box`, at one point still for pages cut `collapsed`); false otherwise: the caller reads them
+ *  anew. */
 export function readInPlace(
   geometry: Geometry,
   reading: Primitive,
@@ -117,8 +124,7 @@ export function readInPlace(
   position.readInto(next.positions, 0, 3, 0, position.count, 3, 0)
   // Missing normals are made below.
   if (!readLists(geometry, position.count, next)) return false
-  if (!inBox(next.positions, into.box)) return false
-  if (into.collapsed && !onePoint(next.positions)) return false
+  if (!writable(next.positions, into.box, into.collapsed)) return false
   if (!normal || normal.count < position.count)
     computeNormals(next.positions, next.indices, next.normals)
   return true
