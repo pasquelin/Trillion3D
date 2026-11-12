@@ -128,26 +128,7 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
   const gpu = complete.map((frame) => frame.gpu!.unionMs)
   const samples = samplesOf(drawn)
   const wall = spread(drawn.map((frame) => frame.wallMs))?.median ?? Infinity
-  /** The frames whose window lasted twice the median, each with what it made or sent — a
-   *  pipeline compiled, memory made, bytes uploaded — that the other frames did not. */
-  const hitches = frames.flatMap((frame, i) =>
-    frame.drawn && frame.wallMs > 2 * wall
-      ? [
-          {
-            frame: i,
-            wallMs: frame.wallMs,
-            cpuMs: frame.cpuMs,
-            gpuMs: frame.gpu?.unionMs ?? null,
-            pipelinesMade: frame.counts.pipelinesMade,
-            buffersMade: frame.counts.buffersMade,
-            bufferBytesMade: frame.counts.bufferBytesMade,
-            texturesMade: frame.counts.texturesMade,
-            writtenBytes: frame.counts.writtenBytes,
-            submits: frame.counts.submits,
-          },
-        ]
-      : [],
-  )
+  const hitches = hitchesOf(frames, wall)
   const lastDrawn = frames.findLastIndex((frame) => frame.drawn)
   return {
     frames: frames.length,
@@ -185,6 +166,30 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
     /** The labels of the programs the engine asked during the segment, in the order asked. */
     programsAsked: frames.flatMap((frame) => frame.programs),
   }
+}
+
+/** The frames of `frames` that drew and whose window lasted twice `wallMs`, the segment's median,
+ *  each by its index with what it made or sent — a pipeline compiled, memory made, bytes uploaded —
+ *  that the other frames did not. */
+function hitchesOf(frames: readonly FrameRecord[], wallMs: number) {
+  return frames.flatMap((frame, i) =>
+    frame.drawn && frame.wallMs > 2 * wallMs
+      ? [
+          {
+            frame: i,
+            wallMs: frame.wallMs,
+            cpuMs: frame.cpuMs,
+            gpuMs: frame.gpu?.unionMs ?? null,
+            pipelinesMade: frame.counts.pipelinesMade,
+            buffersMade: frame.counts.buffersMade,
+            bufferBytesMade: frame.counts.bufferBytesMade,
+            texturesMade: frame.counts.texturesMade,
+            writtenBytes: frame.counts.writtenBytes,
+            submits: frame.counts.submits,
+          },
+        ]
+      : [],
+  )
 }
 
 /** The frames of `frames` held empty, counted by the answer each was held on. */
