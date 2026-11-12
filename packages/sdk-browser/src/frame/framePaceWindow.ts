@@ -194,6 +194,19 @@ export function shift(reading: Reading, by: number, out: Reading) {
   return out
 }
 
+/** The costs to come, `reading` raised by its noise, `by` ms, into `out` (`shift`): the mean and the
+ *  work a run of frames sums, always; the high a single frame reaches, only where the costs rise
+ *  (`rises`), carried by a slope known to that noise. Read with no rise, the high is the spread of
+ *  the costs as filed, which bounds the next of them: the noise of their mean — that spread over the
+ *  root of their count — would count it twice, a cost swaying from frame to frame spaced past its
+ *  spread. */
+export function raise(reading: Reading, by: number, rises: boolean, out: Reading) {
+  const high = reading.gpu
+  shift(reading, by, out)
+  if (!rises) out.gpu = Math.max(out.gpuMean, high)
+  return out
+}
+
 /** The rise the costs read (`trendOf`): their GPU time's slope, ms a ms, 0 for none, and the longest
  *  time between two costs filed, ms. */
 export type Trend = { slope: number; every: number }

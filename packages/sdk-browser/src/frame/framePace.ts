@@ -8,6 +8,7 @@ import {
   firstSince,
   measure,
   push,
+  raise,
   shift,
   sinceRise,
   slide,
@@ -113,7 +114,8 @@ export function createFramePace() {
     reading: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
     trend: { slope: 0, every: 0 } as Trend,
     coming: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
-    /** The reading moved by its noise, either way (`turned`). */
+    /** The reading moved by its noise, either way (`turned`), then the costs to come raised by it
+     *  (`within`). */
     moved: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
     /** The schedule a reading holds (`choose`), and the least one holds at a delay (`stay`), filled
      *  in place. */
@@ -237,8 +239,9 @@ function repace(p: FramePace, period: number) {
   if (!holds(p, reading, period, p.slotted, held) && sinceRise(costs, reading.gpu))
     measure(costs, 0, reading)
   const noise = SURE * errorOf(costs),
-    coming = shift(comingOf(p, period), noise, p.coming)
-  within(p, turned(p, coming, noise, period, held, most, late), coming, period, held, most, late)
+    coming = comingOf(p, period),
+    delay = turned(p, coming, noise, period, held, most, late)
+  within(p, delay, coming, noise, period, held, most, late)
 }
 
 /** The reading carried by the rise the costs read to the last frame begun before the next cost is
@@ -260,8 +263,9 @@ function comingOf(p: FramePace, period: number) {
  *   delay than its least here with no margin (`better`); to that delay.
  * - Under the earlier's edge, with no frame of the window late: the reading raised by its noise
  *   shows as many images at an earlier delay as its least here, or as the schedule in force, a
- *   heavier one a cost that fell leaves; to that delay — where it holds `coming`, the costs to come
- *   and their noise, with the margin at that spacing too: a rise kept, never turned there and back.
+ *   heavier one a cost that fell leaves; to that delay — where it holds `coming`, the costs to come,
+ *   raised by their noise, with the margin at that spacing too: a rise kept, never turned there and
+ *   back.
  */
 function turned(
   p: FramePace,
@@ -284,34 +288,37 @@ function turned(
   stay(delay, moved, period, FRAME_MARGIN_MS, slotted, held, same)
   if (!(delayOf(fit) < delay && (better(fit, same) || better(fit, p)))) return delay
   const to = delayOf(fit)
-  return stay(to, coming, period, FRAME_MARGIN_MS, slotted, held, same).spacing <=
-    fit.spacing + 1e-9
+  shift(coming, noise, moved)
+  return stay(to, moved, period, FRAME_MARGIN_MS, slotted, held, same).spacing <= fit.spacing + 1e-9
     ? to
     : delay
 }
 
 /**
- * THE SCHEDULE AT `delay`, sized on `coming` — the costs to come raised by the reading's noise, so
- * that a cost a little over its reading shows no image late at a delay that stays: the least that
- * holds them with the margin (`stay`), or the costs as filed where the delay cannot hold those;
- * where it holds neither, out of its reach, the schedule `choose` takes for the costs as filed, its
- * delay with it. The schedule in force is kept while the delay stays and it holds them with no
- * margin — the band that keeps a cost swaying within it from moving the spacing —, but for a least
- * that shows more images with no frame of the window late; else the least is taken, at each
+ * THE SCHEDULE AT `delay`, sized on the costs to come raised by the reading's noise, `noise` ms
+ * (`raise`), so that a cost a little over its reading shows no image late at a delay that stays —
+ * their high raised only where they rise: a cost that reads none is spaced by its spread as filed.
+ * The least that holds them with the margin (`stay`), or the costs as filed where the delay cannot
+ * hold those; where it holds neither, out of its reach, the schedule `choose` takes for the costs as
+ * filed, its delay with it. The schedule in force is kept while the delay stays and it holds them
+ * with no margin — the band that keeps a cost swaying within it from moving the spacing —, but for
+ * a least that shows more images with no frame of the window late; else the least is taken, at each
  * judgement.
  */
 function within(
   p: FramePace,
   delay: number,
   coming: Reading,
+  noise: number,
   period: number,
   held: boolean,
   most: number,
   late: number,
 ) {
   const { same, slotted, reading } = p,
-    kept = delay === delayOf(p) && holds(p, coming, period, slotted, held)
-  stay(delay, coming, period, FRAME_MARGIN_MS, slotted, held, same)
+    raised = raise(coming, noise, p.trend.slope > 0, p.moved),
+    kept = delay === delayOf(p) && holds(p, raised, period, slotted, held)
+  stay(delay, raised, period, FRAME_MARGIN_MS, slotted, held, same)
   if (kept) {
     if (late === 0 && better(same, p)) take(p, same, most, period)
     return
