@@ -14,11 +14,11 @@ import { REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { namesOf } from './declared-names.ts'
 import type { SettingUnit } from '../../packages/sdk-core/src/llm/fieldUnits.ts'
 import {
-  CLOSED,
   meaningOf,
   membersOf,
   switchesOf,
   unitOf,
+  writable,
   type DrawnMember,
 } from './declared-parts.ts'
 
@@ -187,8 +187,7 @@ function drawnField(checker: ts.TypeChecker, symbol: ts.Symbol): DrawnField | nu
   const type = checker.getTypeOfSymbolAtLocation(symbol, declaration)
   // A type's mark (`isMaterial`, always `true`) tells it apart; a switch named so is a field.
   if (/^is[A-Z]/.test(symbol.name) && checker.typeToString(type) === 'true') return null
-  const modifiers = ts.canHaveModifiers(declaration) ? (ts.getModifiers(declaration) ?? []) : []
-  const kind = drawn(checker, type, declaration, !modifiers.some((m) => CLOSED.includes(m.kind)))
+  const kind = drawn(checker, type, declaration, writable(declaration))
   if (!kind) return null
   const tag = symbol.getJsDocTags(checker).find((t) => t.name === 'defaultValue')
   const unit = unitOf(checker, symbol)
