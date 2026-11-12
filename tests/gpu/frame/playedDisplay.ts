@@ -85,42 +85,55 @@ export function watchCanvas(canvas: HTMLCanvasElement) {
   return watch
 }
 
-/** An image drawn: its GPU time and the CPU time of its frame, ms. */
-type Drawn = { gpu: number; cpu: number }
+/** An image drawn: its GPU time and the CPU time of its frame, ms, the refresh it was drawn at and
+ *  the engine timer's reading it was placed by, null where the timer had none. */
+type Drawn = { gpu: number; cpu: number; drawn: number; timer: number | null }
 
 /**
  * The images the played display shows, in the order the device runs what the page submits: a
  * frame's work starts once the work before it ended and its commands were submitted, its frame's
  * CPU time after its refresh (the time the engine's pace reads as such); a canvas texture taken at
- * refresh `k` shows the image drawn last before it once all the work submitted before the take
- * has ended — at the first refresh after that, after `k`, and after the image before it. An image
- * no take showed before the next was drawn is dropped, never shown.
+ * refresh `k` shows the image owed first once all the work submitted before the take has ended —
+ * at the first refresh after that, after `k`, and after the image before it. An image no take
+ * showed before the next was drawn is dropped, never shown — unless that next frame `held` its
+ * submit for it (`frame/loop/slot.ts`): its work then starts at the next refresh, after the takes
+ * before that refresh's frame, and the image before it stays owed.
  */
 export function playImages<T extends Drawn>() {
   const shown: { image: T; at: number }[] = [],
-    dropped: T[] = []
+    dropped: T[] = [],
+    owed: T[] = []
   let free = 0,
     last = -Infinity,
-    owed: T | undefined
+    held: number | undefined
   const take = (k: number) => {
-    if (!owed) return
+    const image = owed.shift()
+    if (!image) return
     last = Math.max(k + 1, Math.ceil(free / REFRESH - 1e-9), last + 1)
-    shown.push({ image: owed, at: last })
-    owed = undefined
+    shown.push({ image, at: last })
   }
   return {
     shown,
     dropped,
     /** The images taken and not yet shown at refresh `k`. */
     queued: (k: number) => shown.filter(({ at }) => at > k).length,
-    /** Refresh `k` ran: its takes before its frame, its frame's image if it drew one, its takes
-     *  after (`watchCanvas`). */
-    refresh(k: number, takes: readonly boolean[], image?: T) {
+    /** The images shown that were drawn at refresh `from` or later and placed by the engine's
+     *  timer: the ones a cadence is judged on. An image drawn but still owed at its slot is
+     *  none. */
+    timedFrom: (from: number) =>
+      shown.filter(({ image }) => image.drawn >= from && image.timer !== null).length,
+    /** Refresh `k` ran: its takes before its frame, the work a frame held for them sent, its
+     *  frame's image if it drew one — its submit held till the next refresh where `holds` —, its
+     *  takes after (`watchCanvas`). */
+    refresh(k: number, takes: readonly boolean[], image?: T, holds = false) {
       for (const began of takes) if (!began) take(k)
+      if (held !== undefined) free = Math.max(free, k * REFRESH) + held
+      held = undefined
       if (image) {
-        if (owed) dropped.push(owed)
-        owed = image
-        free = Math.max(free, k * REFRESH + image.cpu) + image.gpu
+        if (!holds) dropped.push(...owed.splice(0))
+        owed.push(image)
+        if (holds) held = image.gpu
+        else free = Math.max(free, k * REFRESH + image.cpu) + image.gpu
       }
       for (const began of takes) if (began) take(k)
     },
