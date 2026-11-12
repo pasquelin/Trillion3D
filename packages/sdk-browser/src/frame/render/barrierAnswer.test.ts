@@ -79,8 +79,8 @@ test('a capture of one image right after a rectangle light is added reads the la
   // The program the capture's last image lit the layers with.
   const seen = { lit: undefined as unknown }
   const lit = programs.lit
-  programs.lit = (key, lobed) => {
-    const drawn = lit(key, lobed)
+  programs.lit = (key, lobed, gate) => {
+    const drawn = lit(key, lobed, gate)
     if (rt.capture.capturing) seen.lit = drawn
     return drawn
   }

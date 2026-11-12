@@ -624,7 +624,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
       reach.reach(next, true)
       return Promise.all([blendsCatchUp.prepare(), ...others()]).finally(reach.announce)
     },
-    lit: (frame, lobed) => setup.programs().drawnWith(frame, lobed).pipelines,
+    lit: (frame, lobed, gate) => setup.programs().drawnWith(frame, lobed, gate).pipelines,
     litSwapped: (frame, lobed) => setup.programs().swapped(frame, lobed),
     litAwaited: (frame, lobed) => setup.programs().awaited(frame, lobed),
     skyFace: createSkyFacePipelines(device, module, layout, selected, feedback),

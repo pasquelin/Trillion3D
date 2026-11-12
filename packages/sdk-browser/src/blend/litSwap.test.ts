@@ -12,6 +12,7 @@ import {
   compiledOrSwapped,
   noteFirstImage,
   pipelinesCompiling,
+  type LandingGate,
 } from '../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
 import { litBlendPipelines } from './draw.ts'
@@ -55,8 +56,8 @@ async function translucentLayers(
   const rt = {
     vis: {
       blendPipelines: {
-        lit: (key: typeof SUN, lobed: boolean) => programs.drawnWith(key, lobed),
-        litSwapped: (key: typeof SUN, lobed: boolean) => programs.swapped(key, lobed),
+        lit: (key: typeof SUN, lobed: boolean, gate: LandingGate) =>
+          programs.drawnWith(key, lobed, gate),
       },
     },
     blendState: { lobed: false },
