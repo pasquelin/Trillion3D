@@ -4,6 +4,10 @@
 // clock a busy main thread would stretch. A pass the engine times keeps its own timestamps: a frame
 // that holds one is marked, its total left out.
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
+import {
+  createSlotMemory,
+  type Stale,
+} from '../../../packages/sdk-browser/src/diagnostic/time/gpu/slotMemory.ts'
 import { readPasses, type FrameGpu, type TimedPass } from './passSpans.ts'
 import { attachmentBytes } from './passSizes.ts'
 import { emptyWork, type PassWork } from './passWorkHooks.ts'
@@ -21,13 +25,25 @@ function attachments(kind: TimedPass['kind'], descriptor: unknown) {
 /** The windows a timer keeps in turn: one, or two when frames are in flight together (`BENCH_FED`). */
 const RING = 2
 
-/** One window's timestamps and the passes they time. */
+/** One window's timestamps and the passes they time; what its slots held when it was last read,
+ *  and the number of the frame it times now. */
 type Window = {
   set: GPUQuerySet
   resolved: GPUBuffer
   slot: number
   engineTimed: boolean
   passes: ({ label: string; kind: TimedPass['kind']; at: number } & PassWork)[]
+  memory: ReturnType<typeof createSlotMemory>
+  frame: number
+}
+
+/** `stamps` with each timestamp no pass of this frame wrote set to zero, the mark `readPasses`
+ *  reads as none: a pass the driver skipped (an empty one) leaves its slots holding what the
+ *  window's last frame wrote there, a time of no pass of this frame — the engine's rule
+ *  (`slotMemory.ts`). */
+export function unwrittenAsZero(stamps: BigInt64Array, stale: Stale) {
+  for (let slot = 0; slot < stamps.length; slot++) if (stale(slot, stamps[slot]!)) stamps[slot] = 0n
+  return stamps
 }
 
 /** The pass timer of one device; `quiet` runs the bench's own commands uncounted. */
@@ -35,6 +51,7 @@ export function createPassTimer(quiet: <T>(work: () => T) => T) {
   let device: GPUDevice | null = null,
     ring: Window[] = [],
     next = 0,
+    opened = 0,
     current: Window | null = null
   /** The pass encoders being tallied, by the record of the pass they run. */
   const records = new WeakMap<object, PassWork>()
@@ -99,19 +116,22 @@ export function createPassTimer(quiet: <T>(work: () => T) => T) {
             slot: 0,
             engineTimed: false,
             passes: [],
+            memory: createSlotMemory(CAPACITY),
+            frame: 0,
           }))
         })
       current = ring[next++ % RING]
       current.slot = 0
       current.engineTimed = false
       current.passes.length = 0
+      current.frame = ++opened
       return current
     },
     /** Closes a window (the one open when none is named) once everything it encoded was submitted: reads its timestamps back. */
     async close(handle: Window | null = current): Promise<FrameGpu | null> {
       if (handle === current) current = null
       if (!device || !handle) return null
-      const { set: s, resolved: from, slot: count, engineTimed, passes } = handle
+      const { set: s, resolved: from, slot: count, engineTimed, passes, memory, frame } = handle
       if (!count) return { passes: [], unionMs: 0, gapMs: 0, windowMs: 0, complete: !engineTimed }
       const on = device
       const stamps = new BigInt64Array(
@@ -122,7 +142,7 @@ export function createPassTimer(quiet: <T>(work: () => T) => T) {
           return readGpuBuffer(on, from, count * 8)
         }))!.buffer,
       )
-      return readPasses(stamps, passes, !engineTimed)
+      return readPasses(unwrittenAsZero(stamps, memory.read(frame)), passes, !engineTimed)
     },
   }
 }
