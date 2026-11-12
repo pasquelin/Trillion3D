@@ -40,9 +40,11 @@ export const createHolds = () => ({
    *  they landed (`TableClasses`); none until the session's classes stand: no record is held
    *  then. */
   classes: undefined as TableClasses | undefined,
-  /** The records held with their wearers' rows, tried again at each `follow`, and what a source
-   *  joining a held record waits on, settled as one ends (`holdEnds`). */
-  waiting: new Set<MaterialEntry>(),
+  /** The records held with their wearers' rows, in the order they were held — a list, walked by
+   *  index, so a `follow` that tries them again allocates nothing; a record is held while it is
+   *  in it (`isHeld`) —, and what a source joining a held record waits on, settled as one ends
+   *  (`holdEnds`). */
+  waiting: [] as MaterialEntry[],
   ended: undefined as ReturnType<typeof createDeferred<void>> | undefined,
   /** The atlas slots the session gave back while a held record read them — the colour atlas's
    *  positive, the data atlas's negative —, and what gives each back once none does
@@ -85,43 +87,45 @@ export function recordWaits(p: MaterialRecords, entry: MaterialEntry, layers: Ma
 
 /** Whether the hold of `entry`'s record may end: the classes it waits on landed, and none was
  *  added since — the census counted its wearers on another geometry meanwhile —. Read at each
- *  `follow` while it is held: nothing read ahead, nothing allocated, until they landed. */
+ *  `follow` while it is held: nothing read ahead, nothing allocated, until they landed. A record is
+ *  held only once the session's classes stand and its wearers wait on a class (`recordWaits`). */
 export function holdLanded(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLayers) {
-  const { classes } = p
-  if (!classes) return true
-  if (entry.waits && !classes.landed(entry.waits)) return false
-  return !recordWaits(p, entry, layers)
+  return p.classes!.landed(entry.waits!) && !recordWaits(p, entry, layers)
 }
+
+/** Whether `entry`'s record is held with its wearers' rows (`hold`). */
+export const isHeld = (p: MaterialRecords, entry: MaterialEntry) => p.waiting.includes(entry)
 
 /** `entry`'s record held with its wearers' rows, tried again at each `follow`. */
 export function hold(p: MaterialRecords, entry: MaterialEntry) {
-  if (entry.held) return
-  entry.held = true
-  p.waiting.add(entry)
+  if (!isHeld(p, entry)) p.waiting.push(entry)
 }
 
 /** `entry`'s hold ended: what waits on one ending asks again (`holdEnds`), and the slots kept for
  *  it that no other hold reads are given back. */
 export function holdEnded(p: MaterialRecords, entry: MaterialEntry) {
-  entry.held = false
-  p.waiting.delete(entry)
+  const place = p.waiting.indexOf(entry)
+  if (place >= 0) p.waiting.splice(place, 1)
   p.ended?.resolve()
   p.ended = undefined
   for (let at = p.kept.length - 1; at >= 0; at--) {
     const code = p.kept[at],
-      colour = code > 0
-    if (heldReads(p, colour, Math.abs(code))) continue
+      colour = code > 0,
+      slot = colour ? code : -code
+    if (heldReads(p, colour, slot)) continue
     p.kept.splice(at, 1)
-    p.giveBack?.(colour ? 'color' : 'data', Math.abs(code))
+    p.giveBack?.(colour ? 'color' : 'data', slot)
   }
 }
 
 /** Settles once a hold ends where a record one of `surfaces` reads is held — asked again then —;
  *  none where none is: what a source joining wearing them waits on before its classes are read. */
 export function holdEnds(p: MaterialRecords, surfaces: Iterable<object>) {
-  if (!p.waiting.size) return undefined
-  for (const surface of surfaces)
-    if (p.entries.get(variantPlain(surface))?.held) return (p.ended ??= createDeferred()).promise
+  if (!p.waiting.length) return undefined
+  for (const surface of surfaces) {
+    const entry = p.entries.get(variantPlain(surface))
+    if (entry && isHeld(p, entry)) return (p.ended ??= createDeferred()).promise
+  }
   return undefined
 }
 
@@ -159,7 +163,7 @@ function heldReads(p: MaterialRecords, colour: boolean, slot: number) {
  *  `MaterialRecords.giveBack` once none does (`holdEnded`). Slot 0 names no texture. */
 export function keepSlot(p: MaterialRecords, kind: 'color' | 'data', slot: number) {
   const colour = kind === 'color'
-  if (!p.waiting.size || slot === 0 || !heldReads(p, colour, slot)) return false
+  if (!p.waiting.length || slot === 0 || !heldReads(p, colour, slot)) return false
   p.kept.push(colour ? slot : -slot)
   return true
 }
@@ -170,7 +174,9 @@ export function keepSlot(p: MaterialRecords, kind: 'color' | 'data', slot: numbe
  *  (`../../frame/io/drops.ts`): none is given back. */
 export function dropHolds(p: MaterialRecords) {
   p.kept.length = 0
-  for (const entry of p.waiting) {
+  // Each hold ended in the order they were held, each leaving the list.
+  while (p.waiting.length) {
+    const entry = p.waiting[0]
     for (const worn of entry.wornBy) {
       const mat = worn.deref(),
         seen = mat && p.seen.get(mat)

@@ -5,13 +5,14 @@ import type { MaterialLayers } from '../../geometry/rows/page/pageRowMaterial.ts
 import type { MaterialSurface } from './materialRecord.ts'
 import { uploadMaterials } from './materialUpload.ts'
 import { takeRank, writeEntry } from './materialWrite.ts'
-import { readAhead, summarize, type Ahead } from './materialSummary.ts'
+import { summarize } from './materialSummary.ts'
 import {
   dropHolds,
   hold,
   holdEnded,
   holdEnds,
   holdLanded,
+  isHeld,
   keepSlot,
   recordWaits,
   type TableClasses,
@@ -169,7 +170,6 @@ function recordOf(p: MaterialRecords, mat: MaterialSurface, layers: MaterialLaye
       epoch: -1,
       source: undefined,
       wornBy: [],
-      held: false,
       waits: undefined,
     }
     p.entries.set(plain, entry)
@@ -210,32 +210,32 @@ function refresh(
   if (mat.side === 'double') p.twoSided = true
   if (!checked && recordWaits(p, entry, layers)) {
     hold(p, entry)
-    if (first) wear(p, seen, mat, readAhead(mat, layers), false, true)
+    if (first) wear(p, seen, mat, layers, false, true)
     seen.version = mat.version
     seen.epoch = entry.epoch = p.epoch
     return
   }
   // A write that moves the rows back to classes they can draw ends the hold of every wearer.
-  if (!checked && entry.held) return endHold(p, entry, layers)
+  if (!checked && isHeld(p, entry)) return endHold(p, entry, layers)
   const changed = writeEntry(p, mat, entry, layers)
-  wear(p, seen, mat, readAhead(mat, layers), changed, first)
+  wear(p, seen, mat, layers, changed, first)
   seen.version = mat.version
   seen.epoch = entry.epoch = p.epoch
   if (entry.source?.deref() !== mat) entry.source = new WeakRef(mat)
 }
 
-/** What `mat` brings to its rows, read ahead (`ahead`), taken into `seen` (`summarize`): a summary
- *  moved noted for `follow`, an offset fact moved for the roots' offsets. */
+/** What `mat` brings to its rows taken into `seen` (`summarize`): a summary moved noted for
+ *  `follow`, an offset fact moved for the roots' offsets. */
 function wear(
   p: MaterialRecords,
   seen: SurfaceSeen,
   mat: MaterialSurface,
-  ahead: Readonly<Ahead>,
+  layers: MaterialLayers,
   changed: boolean,
   first: boolean,
 ) {
   const { wpo, wpoMost, graph } = seen.row
-  if (summarize(seen, mat, ahead, changed, first)) p.moved = true
+  if (summarize(seen, mat, layers, changed, first)) p.moved = true
   // A surface that wears no offset, and wore none, is no change of the roots' offsets.
   if (
     wpo !== seen.row.wpo ||
@@ -260,8 +260,12 @@ function endHold(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLayer
  *  held records first, each released once nothing its wearers move into still compiles: a surface
  *  written again since is then not written twice. */
 function follow(p: MaterialRecords, layers: MaterialLayers) {
-  if (p.waiting.size)
-    for (const entry of p.waiting) if (holdLanded(p, entry, layers)) endHold(p, entry, layers)
+  // By index, no iterator made: a hold that ended leaves the list, the next takes its place.
+  for (let at = 0; at < p.waiting.length;) {
+    const entry = p.waiting[at]
+    if (holdLanded(p, entry, layers)) endHold(p, entry, layers)
+    else at++
+  }
   const journal = (p.journal ??= surfaceJournals.open())
   for (const mat of journal) {
     const entry = p.entries.get(variantPlain(mat))
