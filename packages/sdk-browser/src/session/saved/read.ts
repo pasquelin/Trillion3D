@@ -204,7 +204,8 @@ function readMesh(
  *  whichever node holds one —, once it wears its name, which a refusal names. A node that holds
  *  none (a light, a bare node) is given none. */
 function readBody(o: Object3D, physics: SavedNode['physics']) {
-  if (physics && 'physics' in o) (o as { physics: PhysicsOption }).physics = physics
+  const holder = o as { physics?: PhysicsOption | null }
+  if (physics && 'physics' in holder) holder.physics = physics
 }
 
 /** A model or a terrain that could not be read leaves the scene as it was: every load still running
