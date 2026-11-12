@@ -2,6 +2,7 @@ import type { RayTracedSkyLightSettings } from '../../../../sdk-core/src/contrac
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { DIFFUSE_TARGETED_SAMPLES } from '../shadows/denoise/diffuseDenoiseWgsl.ts'
+import { lightingPhase } from '../surfaceCache/lighting/phase.ts'
 import { diffuseDenoiseReady, encodeDiffuseDenoise } from '../shadows/denoise/shadowDenoiseFrame.ts'
 import {
   releaseSkyLightDenoise,
@@ -70,7 +71,7 @@ export function encodeSkyLightDenoise(
       historyConvolutionSpread:
         settings.rayTracedSkyLightDenoiserHistoryConvolutionKernelSpreadFactor,
       upscale: view.upscale,
-      turn: rt.run.frame % (view.upscale * view.upscale),
+      turn: lightingPhase(rt) % (view.upscale * view.upscale),
     },
     { light: view.lightView, hits: view.openView, result },
   )

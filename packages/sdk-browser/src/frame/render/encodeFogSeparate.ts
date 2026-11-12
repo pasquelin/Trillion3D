@@ -15,6 +15,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { WebgpuGpuState } from '../backend/state/gpu.ts'
 import { fogLays } from './encodeHeightFog.ts'
 import { fogSettingsOf, sceneShownFog } from './fogSettings.ts'
+import { noiseFrame } from './noiseFrame.ts'
 
 /**
  * THE FOG DRAWN INTO TEXTURES OF ITS OWN, in the order of the image (`../../lighting/fog/separate.ts`
@@ -122,7 +123,7 @@ function temporalInput(
     shown: pre.shown,
     preExposure: pre.now,
     cut,
-    slot: run.frame & 7,
+    slot: noiseFrame(rt) & 7,
     depth: gpu.depthView,
     vectors: screenProbeVectors(rt),
     packed,

@@ -123,7 +123,7 @@ fn filterMaps(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index
    sky+=cacheSkyOf(${rawWordOf(format, 'there')})*weight;
    total+=weight;
   }
-  let noise=blueNoiseScalar(ownBase+texel,bounce.frame.z%8u);
+  let noise=blueNoiseScalar(ownBase+texel,bounce.frame.x%8u);
   textureStore(filteredOut,vec2i(outBase+texel),${lightTexel(format, 'light/total', 'noise')});
   if((cache.flags&CACHE_FLAG_SKY)!=0u){textureStore(filteredSkyOut,vec2i(outBase+texel),vec4f(sky/total,0.0,0.0,0.0));}
  }
