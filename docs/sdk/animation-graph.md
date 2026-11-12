@@ -205,9 +205,10 @@ graph.onEvent = (name, state) => (name === 'foot' ? playStep() : undefined)
   `graph.weight` takes its states' weights; `graph.state`, `graph.stateWeight(name)`,
   `graph.setState(name, seconds)` (a forced state, the ways leading on from it), `graph.onEnter`
   (each state entered, once the update that entered it ended: after its events and closes, before
-  its ends; a forced one before `setState` returns), `graph.onEvent` and `graph.onEventEnd` (the
-  leading clip's events and windows, at the weight it plays at this update; a clip that stops
-  leading or a state left closes its windows),
+  its ends; a forced one before `setState` returns when the page calls it, once the update or the
+  listener's round of calls ended when an update or a listener does), `graph.onEvent` and
+  `graph.onEventEnd` (the leading clip's events and windows, at the weight it plays at this update;
+  a clip that stops leading or a state left closes its windows),
   `graph.dispose()` (its clips' actions leave the mixer: an editor making the graph again at each
   edit leaves the mixer as it found it).
   A name it cannot read is refused by name (`RangeError`).
