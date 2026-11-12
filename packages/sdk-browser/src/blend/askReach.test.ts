@@ -1,8 +1,9 @@
 // What the transparent pass asks at a frame's entry follows the items it draws (`drawnBlendItems`):
 // with every item a class move retired, no scope is widened and no frame held for a program no item
-// draws with — the program of the frame's lights is started alone, for the move back to find it
-// made —, as in a session that never held a blend; with one drawn, the frame waits for it. The
-// counts the pass publishes are those of the items it draws.
+// draws with, as in a session that never held a blend — the program of the frame's lights and the
+// stages ahead of the pass are started, no frame waiting, for the move back to find them made —;
+// with one drawn, the frame waits for it. The counts the pass publishes are those of the items it
+// draws.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -55,7 +56,7 @@ test('the pass counts the surfaces it draws, none a class move retired', () => {
   assert.deepEqual([counts.candidates, counts.visibleMeshes], [1, 1])
 })
 
-test('every item retired, the stages ahead of the pass start nothing and no responsive target is wanted; one drawn again, they are', () => {
+test('every item retired, the stages ahead of the pass are started for the move back and no responsive target is wanted; one drawn again, the target is', () => {
   const started: string[] = []
   const stage = (name: string) => ({
     start: () => void started.push(name),
@@ -85,10 +86,10 @@ test('every item retired, the stages ahead of the pass start nothing and no resp
     startObjectShadowStage(rt)
   }
   ahead()
-  assert.deepEqual(started, [], 'nothing started for a pass that draws nothing')
+  assert.deepEqual(started, ['front', 'object shadow'], 'started for the move back')
   assert.equal(wantsResponsive(rt), false, 'no responsive target cleared each image')
   rt.blendState.retiredItems = 0
   ahead()
-  assert.deepEqual(started, ['front', 'object shadow'])
+  assert.deepEqual(started, ['front', 'object shadow', 'front', 'object shadow'])
   assert.equal(wantsResponsive(rt), true)
 })

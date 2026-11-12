@@ -29,7 +29,6 @@ import { objectShadowClipMatrix } from './objectShadowClip.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { publishObjectShadowRead, releaseObjectShadowRead } from './objectShadowSelf.ts'
 import { clockMoves } from '../../materials/graph/clocks.ts'
-import { drawnBlendItems } from '../drawnItems.ts'
 import { countCasting, forFinest } from './objectShadowCasting.ts'
 
 import {
@@ -390,11 +389,11 @@ export const atlasesAsDrawn = (
   state.drawnWater === now.water
 
 /** By each frame entry, and by prepare once the first image's programs landed (`startProgramsAhead`): the depth stage of the translucent object shadows started where the programs cast them
- *  (`BlendVariant.objectShadow`) and the scene holds transparents its pass draws (`drawnBlendItems`), never first by the image whose subject
- *  comes into view; no frame waits for it here. */
+ *  (`BlendVariant.objectShadow`) and the scene holds transparents — those a class move retired too, which the move back draws at the next
+ *  image —, never first by the image whose subject comes into view; no frame waits for it here. */
 export function startObjectShadowStage(rt: WebgpuPagesRuntime) {
   const pipelines = rt.vis.blendPipelines
-  if (!pipelines?.world.objectShadow || !drawnBlendItems(rt.blendState)) return
+  if (!pipelines?.world.objectShadow || !rt.blendState.blendGpu.length) return
   pipelines.objectShadow.start()
 }
 

@@ -3,7 +3,8 @@
 // list is reached, in a scene where each has something to start — the cards' classes, the
 // displaced classes, the lobed lit program, the front stage, the object shadows' depth stage, the
 // temporal pass's smaller translucency steps and the water's subgroup tile list —, and none holds a
-// frame.
+// frame; the transparents' stages are started where a class move retired every transparent too,
+// which the move back draws at the next image.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { startProgramsAhead } from './framePipelines.ts'
@@ -13,7 +14,9 @@ import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { waterScenePipelines } from '../../blend/water/waterSceneStages.ts'
 
-test('a frame entry starts every program the list names, each where the scene reaches it, none held', () => {
+/** A scene where each starter of the list has something to start, and the names of what was
+ *  started, in order (`… asked` for an ask). */
+function aheadScene() {
   const gpu = gatedDevice({ features: ['subgroups'] }),
     rt = settledRt()
   const started: string[] = []
@@ -53,15 +56,24 @@ test('a frame entry starts every program the list names, each where the scene re
     frontOutputs: 1,
   })
   Object.assign(rt.context, { meshCards: [{}], tessellation: true, singleLayerWaterWaveOps: true })
+  return { gpu, rt, started }
+}
+
+/** What the list starts in `aheadScene`. */
+const EVERY = ['card 5', 'displaced 4', 'lobed', 'front 1', 'object shadow', 'taa reduced']
+
+test('a frame entry starts every program the list names, each where the scene reaches it, none held', () => {
+  const { gpu, rt, started } = aheadScene()
   startProgramsAhead(rt)
-  assert.deepEqual(started, [
-    'card 5',
-    'displaced 4',
-    'lobed',
-    'front 1',
-    'object shadow',
-    'taa reduced',
-  ])
+  assert.deepEqual(started, EVERY)
   assert.equal(waterScenePipelines(gpu.device).waved()?.pending, true, 'the water’s subgroup list')
+  assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for any')
+})
+
+test('every transparent retired by a class move, a frame entry still starts the stages they bind, for the move back to find them made, none held', () => {
+  const { gpu, rt, started } = aheadScene()
+  rt.blendState.retiredItems = rt.blendState.blendGpu.length
+  startProgramsAhead(rt)
+  assert.deepEqual(started, EVERY)
   assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for any')
 })
