@@ -196,7 +196,7 @@ export function makeMade(c: RagdollParts, ids: Ids, r: RagdollHandle): Made | nu
   writeDrive(made, writer)
   r._reach.remade()
   r._scale = scale
-  r._session = { invalidate: c.invalidate }
+  r._session = made.link = { invalidate: c.invalidate }
   r._engines = engines
   // Its bodies stand: its parts are framed by them from now on.
   r._framer = null
@@ -204,15 +204,17 @@ export function makeMade(c: RagdollParts, ids: Ids, r: RagdollHandle): Made | nu
   return made
 }
 
-/** Lets go of `made`, to make it `again` or for good: what its next make is measured against kept
- *  on its ragdoll (`_dropped`), its slots freed, its id given back, its bones the animation's
- *  again. */
+/** Lets go of `made`, to make it `again` or for good: its slots freed, its id given back; what its
+ *  next make is measured against kept on its ragdoll (`_dropped`), its bones the animation's
+ *  again — but for a ragdoll another world made since (its root moved into that world's scene,
+ *  which reconciled first), whose link (`_session`), bodies, bones and status are that world's. */
 export function dropMade({ bodies }: RagdollParts, ids: Ids, made: Made, again: boolean) {
   const { ragdoll } = made
-  ragdoll._dropped.root.set(made.pose.targets.subarray(0, 3))
-  ragdoll._dropped.demoted = made.demoted
   for (const engine of made.engines) bodies.release(engine & BODY_INDEX)
   ids.release(made.id)
+  if (ragdoll._session && ragdoll._session !== made.link) return
+  ragdoll._dropped.root.set(made.pose.targets.subarray(0, 3))
+  ragdoll._dropped.demoted = made.demoted
   // A root destroyed has no bone to give back.
   if (made.ragdoll.model._alive) {
     made.pose.read()
