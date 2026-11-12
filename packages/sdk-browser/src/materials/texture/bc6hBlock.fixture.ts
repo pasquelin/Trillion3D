@@ -3,10 +3,10 @@
 import { HALF_MAX } from '../../../../math/src/constants.ts'
 import { toHalf } from '../../../../math/src/float/half.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
+import { clamp as clampTo } from '../../../../math/src/scalar/reals.ts'
 
 type Rgb = readonly [number, number, number]
 
-const clampTo = (x: number, low: number, high: number) => Math.min(Math.max(x, low), high)
 const halfBits = (x: number) => toHalf(clampTo(x, 0, HALF_MAX))
 const quantised = (c: Rgb) => c.map((x) => Math.floor((halfBits(x) * 1024) / 31744)) as number[]
 const dot = (a: Rgb, b: Rgb) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
