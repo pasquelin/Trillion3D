@@ -3,6 +3,7 @@ import { renderWebgpuPages } from '../render/render.ts'
 import { frameTargetsAwaited, grantFrameTargets } from '../prepare/targetGrant.ts'
 import { poolFundingPending } from '../prepare/targetFunding.ts'
 import { deviceAnswer } from '../loop/deviceAnswer.ts'
+import { presentAtSlot } from '../loop/slot.ts'
 import { grantPending } from '../../gpu/core/errorScope.ts'
 import { releaseViewNow } from './metrics.ts'
 import {
@@ -57,7 +58,9 @@ export const captureImages = (rt: WebgpuPagesRuntime) =>
  * history, and the canvas keeps showing it. The view is released after, whatever `work` did.
  * `overrides` are what its passes turn off or force (`../backend/state/viewOverrides.ts`). The
  * capture slot is taken as it is called, before its first await (`capturing`), and let go once the
- * view is released, whatever `work` did (`captureSlotFreed`).
+ * view is released, whatever `work` did (`captureSlotFreed`). The images the loop owes the canvas
+ * go on it as the slot is taken, the frame held behind them sent: no image drawn waits out the
+ * capture.
  */
 export async function captureAside<T>(
   rt: WebgpuPagesRuntime,
@@ -66,6 +69,9 @@ export async function captureAside<T>(
   overrides: ViewOverrides = NO_OVERRIDES,
 ) {
   const { capture } = rt
+  // Every slot taken as passed, as a tick left out puts them on (`presentAtSlot`): while a capture
+  // holds the loop's frames no tick reaches them (`skipsWebgpuFrame`).
+  presentAtSlot(rt, Infinity, true, false, false)
   // The capture asks no shadow memory of its own: the frames make the virtual shadow maps they
   // draw (`../../lighting/shadows/vsm/frame/vsmEncode.ts`), and the capture waits for them to settle
   // (`shadowsUnsettled`).
