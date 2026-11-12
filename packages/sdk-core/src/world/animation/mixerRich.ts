@@ -37,6 +37,7 @@ import {
   POSED,
   ROOT,
   TO,
+  UPDATES,
   WEIGHT,
   byLength,
   weighFaded,
@@ -495,7 +496,7 @@ function walkUpdate(mixer: Mixer, state: RichState, log: Log, head: number, end:
         handed[SINCE] = from
         handed[UNTIL] = to
         handed[COUNTED] = numberAt(log, r, WEIGHT)
-        walkStretch(action, mode, take, true)
+        walkStretch(action, mode, take, numberAt(log, r, UPDATES))
       }
       if (kind === ENDED) tell(action, END)
       weight = byLength(weight, length, numberAt(log, r, WEIGHT), long)

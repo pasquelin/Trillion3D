@@ -52,11 +52,13 @@ action also has, as Unreal's animation system has them:
   the windows it left close. A move's laps are those its pose reads (`clipTime`), whichever side of
   a seam a clock's time rounds to; one update's move past a thousand laps — a hitch — tells its
   first 999 and the one it lands in, as Unreal gathers a move's notifies over a thousand laps at
-  most, and an infinite move tells none; the updates made while the update of layers and masks was
-  on its way are told whole. An action whose weight by its fade is below 1e-5 tells nothing
-  (Unreal's `ZERO_ANIMWEIGHT_THRESH`, a notify told at it and above). `action.onLoop(action)` hears
-  each lap, `action.onFinished(action)` a `'once'` action's end or a fade out's. A clock standing
-  still tells nothing; a `'once'` action standing still at its end keeps playing its last pose.
+  most: the laps between tell nothing and move no root, so a walk's root motion falls short of
+  them; an infinite move tells none. The updates made while the update of layers and masks was on
+  its way are told as they were made, each bounded so. An action whose weight by its fade is
+  below 1e-5 tells nothing (Unreal's `ZERO_ANIMWEIGHT_THRESH`, a notify told at it and above).
+  `action.onLoop(action)` hears each lap, `action.onFinished(action)` a `'once'` action's end or a
+  fade out's. A clock standing still tells nothing; a `'once'` action standing still at its end
+  keeps playing its last pose.
   What an update passes is told once it ended — its pose written, its root motion published —:
   its events, its windows' openings and closings and its laps in the order it passed them, then its
   ends (`onFinished`, a fade out's and a `'once'` action's) in theirs, as Unreal's
