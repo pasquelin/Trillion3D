@@ -1,13 +1,13 @@
 // THE REST GRID'S DEVICE: the kit's fake device, its shadow page pool answering through a double of
 // the pool's status kernel (`vsmPoolFeedback`, `../lighting/shadows/vsm/physicalPagesWgsl.ts`). The
-// kit runs none of the pool's kernels: left alone, the status it reads back is a zeroed buffer, which
-// says no page free at bias 0 at every frame — a full pool — and the resolution bias climbs at each
-// readback until its float step stalls, each move a cause of every view's shadow settle: images no
-// GPU would draw. The pages the views ask are a model, since the kit marks none (`PoolAsks`): the
-// grid's scenes, views 32 pixels wide, ask a few pages of a pool of thousands — none counted
-// (`FEW_PAGES`); the small pool's row asks a share a view (`TWO_HALVES`). The double writes what the
-// kernel writes — the message id, the pages left (negative past the pool), the frame's bias — and the
-// engine reads it back and moves its bias as it does on a GPU (`landPoolFeedback`).
+// kit runs none of the pool's kernels: left alone, the status it reads back is a zeroed buffer,
+// which says no page free at bias 0 at every frame — a full pool — and the resolution bias climbs
+// at each readback until its float step stalls, each move a cause of every view's shadow settle:
+// images no GPU would draw. The pages the views ask are a model, since the kit marks none
+// (`PoolAsks`): the grid's scenes, views 32 pixels wide, ask a few pages of a pool of thousands —
+// none counted (`FEW_PAGES`); the small pool's row asks a share a view (`TWO_HALVES`). The double
+// writes what the kernel writes — the message id, the pages left (negative past the pool), the
+// frame's bias — and the engine reads it back and moves its bias as on a GPU (`landPoolFeedback`).
 import { BACKEND } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { plant } from '../../../../tests/kit/fakeDevice/fakeBuffers.ts'
@@ -76,6 +76,24 @@ export function gridDevice(scene: GridScene, asks: PoolAsks = FEW_PAGES) {
 
 /** A device of the grid (`gridDevice`). */
 export type GridDevice = ReturnType<typeof gridDevice>
+
+/**
+ * The logs the kit keeps of every call for a test to read, emptied: every write with its data,
+ * every pass, draw, dispatch and command with its arguments, every resource, layout, group and
+ * pipeline made. The grid reads none of them, and a session of thousands of ticks kept them all,
+ * a heap that grew with the harness's ticks, not with the engine. The list of what was destroyed
+ * stays: the kit refuses to map a buffer it lists.
+ */
+export function forgetLogs(gpu: GridDevice['gpu']) {
+  const logs: unknown[][] = [
+    ...[gpu.draws, gpu.passes, gpu.computePasses, gpu.passDescriptors, gpu.commands],
+    ...[gpu.dispatches, gpu.copies, gpu.clears, gpu.textureCopies, gpu.textureBufferCopies],
+    ...[gpu.resolves, gpu.buffers, gpu.textures, gpu.querySets, gpu.bindGroupLayouts],
+    ...[gpu.pipelineLayouts, gpu.bindGroups, gpu.renderPipelines, gpu.computePipelines],
+    ...[gpu.writes, gpu.textureWrites, gpu.imageCopies, gpu.submits],
+  ]
+  for (const log of logs) log.length = 0
+}
 
 /** The runs of moves of `biases` each in one direction: a rise then a hold is one, a rise, a fall
  *  and a rise again three; equal neighbours move nothing. */
