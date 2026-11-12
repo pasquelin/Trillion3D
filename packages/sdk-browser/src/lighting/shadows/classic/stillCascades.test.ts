@@ -177,14 +177,26 @@ test('a still classic sun lets its shadows settle once a count read back late sa
 
 test('the plan notes what moved: the light store’s epoch, the settings’ revision and a caster changed', () => {
   const context = trackSettings({})
-  const rt = { context, run: { frame: 3 }, lights: { store: { epoch: 9 } } }
-  const runtime = rt as unknown as WebgpuPagesRuntime
-  noteShadowMoves(runtime, true)
+  let boxes = 0
+  const changes = { count: () => boxes }
+  // The list's room is asked each frame (`reserveCasts`): its flag says no caster changed.
+  const lights = { store: { epoch: 9 }, changes, casts: { appended: true } }
+  const runtime = { context, run: { frame: 3 }, lights } as unknown as WebgpuPagesRuntime
+  const casters = (ask: { diff: boolean; state: boolean } | null) => {
+    noteShadowMoves(runtime, ask)
+    return vsmMapSettings(runtime).moves!.casters
+  }
+  const still = { diff: false, state: false }
+  assert.deepEqual([casters(null), casters(still)], [false, false], 'a still world')
+  assert.equal(casters({ diff: true, state: false }), true, 'the diff runs')
+  assert.equal(casters({ diff: false, state: true }), true, 'the state per view runs')
+  boxes = 1
+  assert.equal(casters(still), true, 'a box the world declared')
   const first = { ...vsmMapSettings(runtime).moves! }
   assert.equal(first.lights, 9)
   assert.ok(Number.isFinite(first.settings), 'a tracked context’s revision')
-  assert.equal(first.casters, true)
-  rt.lights.store.epoch = 10
-  noteShadowMoves(runtime, false)
+  lights.store.epoch = 10
+  boxes = 0
+  noteShadowMoves(runtime, still)
   assert.deepEqual(vsmMapSettings(runtime).moves, { ...first, lights: 10, casters: false })
 })

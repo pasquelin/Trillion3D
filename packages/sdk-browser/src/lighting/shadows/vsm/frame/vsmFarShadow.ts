@@ -22,6 +22,7 @@ import { hasDistanceFields } from '../../../distanceField/frame.ts'
 import { breakHeldFrame } from '../../../../frame/backend/state/view.ts'
 import { noDofBias } from '../dofBias.ts'
 import type { VsmMapSettings } from '../mapSettings.ts'
+import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 
 /**
@@ -76,13 +77,18 @@ export function vsmMapSettings(rt: WebgpuPagesRuntime): VsmMapSettings {
 }
 
 /** What may have moved this frame what a classic sun's cascades show (`VsmMapSettings.moves`), noted
- *  by the plan once the placements are followed and before their changes are read: the light
- *  store's epoch, the settings' revision, and whether a caster `changed`. */
-export function noteShadowMoves(rt: WebgpuPagesRuntime, changed: boolean) {
+ *  by the plan once the placements are followed (`ask`, `followRoots`) and before the world's change
+ *  boxes are read: the light store's epoch, the settings' revision, and whether a caster changed — a
+ *  box the world declared, or a run of the placements' diff or of their state per view, each of
+ *  which may append a change. The room the list is asked each frame (`reserveCasts`) is none. */
+export function noteShadowMoves(
+  rt: WebgpuPagesRuntime,
+  ask: Pick<CastDiffAsk, 'diff' | 'state'> | null,
+) {
   const { moves } = mapSettings
   moves.lights = rt.lights.store.epoch
   moves.settings = settingsRevision(rt.context)
-  moves.casters = changed
+  moves.casters = rt.lights.changes.count() > 0 || (!!ask && (ask.diff || ask.state))
 }
 
 /** Whether the suns take a first-person clipmap this frame (`shadowFirstPersonClipmap`, an object in the
