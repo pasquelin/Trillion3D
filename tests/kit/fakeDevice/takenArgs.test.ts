@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from './fakeDevice.ts'
 import { commandArgs, type PassCommands } from './fakeRenderPass.ts'
 import { asWebgpuDevice } from './fakeWebgpuDevice.ts'
+import type { FakeBuffer, FakeTexture } from './fakeRecords.ts'
 import { taking } from './takenArgs.ts'
 import { BYTES, KEPT, kept, type Calls, type Table } from './webgpuTyping.ts'
 import {
@@ -177,6 +178,43 @@ test('a call that would record bytes, and a device call with no entry, are refus
   assert.throws(() => taking({ writeBuffer() {} }, []), /would record bytes/, 'recorded bytes')
   const made = () => asWebgpuDevice({ importExternalTexture() {} })
   assert.throws(made, /no entry in CALLS/, 'no entry')
+})
+
+test('a queue write reads a SharedArrayBuffer and a DataView by their bytes, a window past the view refused', () => {
+  const kit = fakeDevice()
+  const { device } = kit
+  const buffer = device.createBuffer({ size: 16, usage: GPUBufferUsage.COPY_DST })
+  const shared = new SharedArrayBuffer(8)
+  new Uint8Array(shared).set([1, 2, 3, 4, 5, 6, 7, 8])
+  device.queue.writeBuffer(buffer, 0, shared, 4, 4)
+  device.queue.writeBuffer(buffer, 4, new DataView(shared), 4)
+  assert.deepEqual(
+    kit.writes.map((write) => [...write.data]),
+    [
+      [5, 6, 7, 8],
+      [5, 6, 7, 8],
+    ],
+  )
+  assert.deepEqual(
+    [...(buffer as unknown as FakeBuffer).data.subarray(0, 8)],
+    [5, 6, 7, 8, 5, 6, 7, 8],
+  )
+  const view = new DataView(new ArrayBuffer(16), 0, 4)
+  assert.throws(() => device.queue.writeBuffer(buffer, 8, view, 0, 8), /larger than data's size/)
+  const usage = GPUTextureUsage.COPY_DST
+  const texture = device.createTexture({ size: [2, 1], format: 'r32uint', usage })
+  const texels = new SharedArrayBuffer(8)
+  new Uint32Array(texels).set([7, 9])
+  for (const data of [texels, new DataView(texels)])
+    device.queue.writeTexture({ texture }, data, { bytesPerRow: 256 }, [2, 1])
+  assert.deepEqual([...(texture as unknown as FakeTexture).words!], [7, 9])
+  assert.deepEqual(
+    kit.textureWrites.map((write) => [...write.data]),
+    [
+      [7, 0, 0, 0, 9, 0, 0, 0],
+      [7, 0, 0, 0, 9, 0, 0, 0],
+    ],
+  )
 })
 
 // The compile-time witnesses: each line below is a mistake in WebGPU's typing as the kit writes it
