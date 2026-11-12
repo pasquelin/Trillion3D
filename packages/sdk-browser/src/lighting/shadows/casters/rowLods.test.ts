@@ -45,8 +45,9 @@ test('a memory made anew only remembers; later the diff is asked by what changed
   const { rt, device, selectionRoots } = runtime()
   const { lights } = rt
   const encode = (ask: NonNullable<ReturnType<typeof followRoots>>) => {
-    const steps = new ComputeRun().begin(device.createCommandEncoder())
-    encodeCastDiff(rt, device, steps, ask)
+    const encoder = device.createCommandEncoder()
+    const steps = new ComputeRun().begin(encoder)
+    encodeCastDiff(rt, device, steps, ask, encoder)
     steps.end()
   }
   const first = followRoots(rt, device)
@@ -79,8 +80,9 @@ test('the roots grown ask the diff, and the memory keeps the placements it held'
   const { rt, device, selectionRoots } = runtime(4)
   await prepareCastDiff(device)
   const first = followRoots(rt, device)!
-  const steps = new ComputeRun().begin(device.createCommandEncoder())
-  encodeCastDiff(rt, device, steps, first)
+  const encoder = device.createCommandEncoder()
+  const steps = new ComputeRun().begin(encoder)
+  encodeCastDiff(rt, device, steps, first, encoder)
   steps.end()
   assert.equal(followRoots(rt, device)!.diff, false)
   const memory = rt.lights.casts!.state

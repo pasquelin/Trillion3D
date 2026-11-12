@@ -24,6 +24,7 @@ import { SHADOW_CHANGE_BOXES } from '../../../../../sdk-core/src/scene/light/sha
 import { grownLength } from '../../../../../math/src/sequence/resized.ts'
 import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { grownByCopy } from '../../../gpu/core/tableGrowth.ts'
+import { createCastFollow } from './castDiffList.ts'
 
 /** Words of the header, and of a record (centre and sign, the three half axes of an oriented box,
  *  the views). */
@@ -77,17 +78,9 @@ export function createCastChanges(device: GPUDevice, records = SHADOW_CHANGE_BOX
      *  room for. */
     state: undefined as GPUBuffer | undefined,
     stateRoots: 0,
-    /** The placements and the world writes the diff last followed (`followRoots`), and whether a
-     *  word was written since: a change the diff has still to name. */
-    followedRoots: 0,
-    followedWrites: 0,
-    owed: false,
-    /** The runs the instances' state per view is still owed (`followRoots`): two after a word was
-     *  written, the placements or the views moved — the run, then the one that clears the transitions
-     *  it set —, and the placements and views it last followed. */
-    stateOwed: 0,
-    stateFollowedRoots: 0,
-    stateFollowedViews: 0,
+    /** What the CPU follows of the diff between its runs, and the placements it walks
+     *  (`castDiffList.ts`). */
+    ...createCastFollow(),
   }
 }
 export type CastChanges = ReturnType<typeof createCastChanges>
