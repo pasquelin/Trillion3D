@@ -2,10 +2,10 @@
 // grip is told by its own bit (`RAGDOLL_STATUS.leftGripping`, `rightGripping`); a hand whose grip
 // the simulation opened — pulled past its strength — is asked again by the next grab of the same
 // point, the other hand, still holding, is not — made again too, the opened one waits to be asked;
-// a status the page cleared (taken out of the world) opens none —; a grip a remake held is told on
-// while the new bodies reach for it, and let go once they reach for none. Realism: a hand a jolt
-// tore off a bar closes on it again while it is still asked to hold on, and a body made again that
-// reaches for nothing holds nothing.
+// a status the page cleared (taken out of the world, given back to the animation) opens none —; a
+// grip a remake held is told on while the new bodies reach for it, and let go once they reach for
+// none. Realism: a hand a jolt tore off a bar closes on it again while it is still asked to hold
+// on, and a body made again that reaches for nothing holds nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { OP } from '../../../../sdk-core/src/physics/layout.ts'
@@ -107,5 +107,18 @@ test('taken out of the world while it grips and put back, both hands reach for t
   page.frame()
   page.writer.take()
   page.scene.add(model)
+  assert.deepEqual(grabs(), [left | right | on])
+})
+
+test('given back to the animation, a tick its bodies told before the module took the mode opens no grip: taken from it and made again, both hands reach for their grip (no module)', () => {
+  const { ragdoll, asset, tick, grabs } = gripper()
+  ragdoll.grab(BAR, GRIP)
+  grabs()
+  tick(gripping | leftGripping | rightGripping)
+  ragdoll.mode = 'animated'
+  // Read as none while it is the animation's: cleared on the page, not let go by the simulation.
+  tick(gripping | leftGripping | rightGripping)
+  ragdoll.mode = 'active'
+  ragdoll.setAsset(asset)
   assert.deepEqual(grabs(), [left | right | on])
 })
