@@ -7,7 +7,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { commitOnSubmit } from '../../gpu/core/frameRetire.ts'
 import { VsmCacheManager } from '../../lighting/shadows/vsm/cacheManager.ts'
 import {
   abandonFrameEncoder,
@@ -18,62 +17,13 @@ import {
   submitColorCopy,
 } from './encoder.ts'
 import { nothingOpen, submitting } from './encoder.fixture.ts'
+import { counted, cutAtEveryFill, openedFrame, partsDevice } from './imageCut.fixture.ts'
 import { cutAtFill, shadowsFill } from './imageCut.ts'
 import { heldFrame } from '../loop/holdMetrics.fixture.ts'
 import { metricsOf } from '../io/metrics.ts'
-
-/** A device whose encoders are named by the order they were made (`part 0`, `part 1`, …) and whose
- *  queue takes every submit but the attempts `refused` names (counted from 0), listing each it took
- *  by the buffers it held (`sent`). */
-function partsDevice(refused: readonly number[] = []) {
-  const sent: string[] = []
-  let made = 0,
-    asked = 0,
-    submits = 0
-  const device = {
-    createCommandEncoder: () => {
-      const id = `part ${made++}`
-      return { finish: () => ({ id }) } as unknown as GPUCommandEncoder
-    },
-    queue: {
-      get submits() {
-        return submits
-      },
-      submit: (buffers: readonly { id: string }[]) => {
-        if (refused.includes(asked++)) return
-        submits++
-        sent.push(buffers.map(({ id }) => id).join(' + '))
-      },
-    },
-  } as unknown as GPUDevice
-  return { device, sent }
-}
-
-/** The frame's encoder opened with a selection riding in it, its settles listed in `settled`. */
-function openedFrame(device: GPUDevice) {
-  const rt = submitting(device)
-  const settled: boolean[] = []
-  rt.timing.frameSelection = (submitted: boolean) => void settled.push(submitted)
-  return { rt, settled, first: openFrameEncoder(rt, device) }
-}
-
-/** The images the run counts cut, and their parts the queue took. */
-const counted = ({ run }: ReturnType<typeof submitting>) => [run.imagesCut, run.imageCutParts]
-
-/** An image cut at its three edges of a fill — after the field, before and after the shadow maps —,
- *  each part marked by what it commits once submitted (`committed`). */
-function cutAtEveryFill(rt: ReturnType<typeof submitting>, device: GPUDevice) {
-  const committed: string[] = []
-  const first = rt.timing.frameEncoder!
-  commitOnSubmit(first, () => committed.push('geometry and field'))
-  const lists = cutAtFill(rt, device, first, true)
-  commitOnSubmit(lists, () => committed.push('lists and cards'))
-  const shadows = cutAtFill(rt, device, lists, true)
-  commitOnSubmit(shadows, () => committed.push('shadow maps'))
-  const last = cutAtFill(rt, device, shadows, true)
-  commitOnSubmit(last, () => committed.push('lighting'))
-  return { committed, parts: [first, lists, shadows, last], last }
-}
+import { presentAtSlot, sendImage } from '../loop/slot.ts'
+import { HZ120 } from '../scale/scaleFit.fixture.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 test('an image that fills nothing is one command buffer, one submit, as before — its view still loading too', () => {
   for (const imageWithheld of [false, true]) {
@@ -105,6 +55,29 @@ test('an image cut at its fills leaves in its parts, one submit each, in the ord
   assert.deepEqual(settled, [true], 'the selection of the first part left')
   assert.deepEqual(counted(rt), [1, 4], 'one image cut, four parts')
   assert.equal(rt.timing.frameEncoder, undefined)
+  assert.equal(nothingOpen(device), true)
+})
+
+test('a cut image held for the last image’s slot leaves there from its last part, in its parts, in the order they were opened', () => {
+  const { device, sent } = partsDevice()
+  const { rt, settled, first } = openedFrame(device)
+  const loop = rt as unknown as WebgpuPagesRuntime
+  // The image before owed at refresh 2, this frame drawn at refresh 1 (`presentAtSlot`), its own
+  // image owed at refresh 3: its submit is held (`sendImage`).
+  Object.assign(rt.run, { presentDue: 1.5 * HZ120, lost: false })
+  Object.assign(rt.gpu, { displaySize: [1, 1] })
+  presentAtSlot(loop, HZ120, false, true, true)
+  rt.run.presentDue = 2.5 * HZ120
+  const { committed, last } = cutAtEveryFill(rt, device)
+  sendImage(loop, device, imagePart(rt, first), 1, 1, true)
+  assert.deepEqual(sent, [], 'held: nothing leaves')
+  assert.equal(rt.timing.frameEncoder, undefined, 'the frame’s encoder set aside')
+  assert.notEqual(imagePart(rt, first), last, 'no frame goes on in its parts meanwhile')
+  presentAtSlot(loop, 2 * HZ120, true, true, true)
+  assert.deepEqual(sent, ['part 0', 'part 1', 'part 2', 'part 3'], 'at the slot, from its last')
+  assert.deepEqual(committed, ['geometry and field', 'lists and cards', 'shadow maps', 'lighting'])
+  assert.deepEqual(settled, [true], 'its selection left with it')
+  assert.deepEqual(counted(rt), [1, 4])
   assert.equal(nothingOpen(device), true)
 })
 
@@ -280,8 +253,10 @@ test('a field composited whole ends its part, shadow maps that fill are cut on e
     /encodeDirectLights\([^)]*\)\n[^\n]*\n\s*encoder = imagePart\(rt, encoder\)/,
   )
   assert.match(surface, /prepareLighting\([^)]*\)\n[^\n]*\n\s*encoder = imagePart\(rt, encoder\)/)
+  // The main image is sent from its last part, held for its slot or not (`../loop/slot.ts`
+  // `sendImage`, the held image's own test above).
   for (const caller of ['./encodeVis.ts', './encodeVisSetup.ts']) {
     const source = readFileSync(new URL(caller, import.meta.url), 'utf8')
-    assert.match(source, /submitColorCopy\(rt, device, imagePart\(rt, encoder\),/, caller)
+    assert.match(source, /sendImage\(rt, device, imagePart\(rt, encoder\),/, caller)
   }
 })
