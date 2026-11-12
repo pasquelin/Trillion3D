@@ -91,15 +91,6 @@ export const PT_COPY_HIT_WGSL = wgslBlock(
   hitRecordText(true),
 )
 
-/** `ptLoadHit`: the record of the hit of path `index` read from `ptHits`, which the program declares. */
-export const PT_HIT_LOAD_WGSL = wgslBlock(
-  'PT_HIT_LOAD_WGSL',
-  [PT_HIT_WGSL],
-  `fn ptLoadHit(index:u32)->PtHit{
- return ptUnpackHit(array<vec4u,6>(ptHits[index*6u],ptHits[index*6u+1u],ptHits[index*6u+2u],ptHits[index*6u+3u],ptHits[index*6u+4u],ptHits[index*6u+5u]));
-}`,
-)
-
 /** `ptCopyVec`: the `vec4u` of the hits' buffer that holds the copy words of path `index`, past every path's record (the paths a
  *  list holds, `ptView.counts.y`, which the program declares). */
 export const PT_COPY_VEC_WGSL = wgslFn(
