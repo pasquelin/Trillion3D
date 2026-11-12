@@ -33,30 +33,57 @@ fn level(v: [f64; 3]) -> Option<[f64; 3]> {
     unit(sub(v, std::array::from_fn(|e| UP[e] * dot(v, UP))))
 }
 
-/// The facing the named sides give — the body's left, from its right parts' joints to its left
-/// ones', turned a quarter about the up: the skeleton's, never the skin's, so a staff held in one
-/// hand or a shield on one arm never turns the trunk's capsules nor the joints —, else the one its
-/// feet point to, else glTF's front.
-fn facing(bones: &[Bone], parts: &[Part], roles: &[Role]) -> [f64; 3] {
-    let sided = |side: i8| -> Vec<[f64; 3]> {
-        (parts.iter().zip(roles))
-            .filter(|(part, role)| part.side == side && !role.central())
-            .map(|(part, _)| bones[part.bone].origin)
+/// The body's left the twins of the named sides give, level and unit: from the right parts'
+/// joints to the left ones', each part off the middle paired with its twin — the part of its role
+/// and of its rank among its side's parts of that role on the other side —, a part with no twin
+/// left out, and every `other` part unless `other`; none for no twin, or joints that coincide.
+fn across(bones: &[Bone], parts: &[Part], roles: &[Role], other: bool) -> Option<[f64; 3]> {
+    // How many of the first `upto` parts are of role `role` on side `side`.
+    let count = |upto: usize, (role, side): (Role, i8)| {
+        (parts[..upto].iter().zip(roles))
+            .filter(|&(part, &r)| r == role && part.side == side)
+            .count()
+    };
+    let twinned = |at: usize| {
+        let (role, side) = (roles[at], parts[at].side);
+        let read = !role.central() && (other || role != Role::Other);
+        read && count(at, (role, side)) < count(parts.len(), (role, -side))
+    };
+    let joints = |side: i8| -> Vec<[f64; 3]> {
+        (0..parts.len())
+            .filter(|&at| parts[at].side == side && twinned(at))
+            .map(|at| bones[parts[at].bone].origin)
             .collect()
     };
-    let (left, right) = (sided(-1), sided(1));
-    if !left.is_empty() && !right.is_empty() {
-        let across = sub(mean(left.iter().copied()), mean(right.iter().copied()));
-        if let Some(left) = level(across) {
-            return cross(left, UP);
-        }
+    // As many left as right: a role's twins on each side.
+    let (left, right) = (joints(-1), joints(1));
+    if left.is_empty() {
+        return None;
     }
+    level(sub(mean(left.iter().copied()), mean(right.iter().copied())))
+}
+
+/// The facing its feet point to: their vertices' mean off their joints, level; none for no foot.
+fn feet(bones: &[Bone], parts: &[Part], roles: &[Role]) -> Option<[f64; 3]> {
     let toes = (parts.iter().zip(roles))
         .filter(|(_, role)| **role == Role::Foot)
         .map(|(part, _)| sub(part.mean, bones[part.bone].origin));
     let toes: Vec<[f64; 3]> = toes.collect();
     let toward = (!toes.is_empty()).then(|| mean(toes.iter().copied()));
-    toward.and_then(level).unwrap_or(FRONT)
+    toward.and_then(level)
+}
+
+/// The facing: the body's left its sides' twins give (`across`), turned a quarter about the up —
+/// the skeleton's, never the skin's, and pairs alone, so a staff held in one hand, a shield on one
+/// arm or a hand merged into its forearm on one side only never turns the trunk's capsules nor the
+/// joints —; else the one its feet point to; else the left its twins give, `other` parts among
+/// them (a creature's, every part `other`); else glTF's front.
+fn facing(bones: &[Bone], parts: &[Part], roles: &[Role]) -> [f64; 3] {
+    let turned = |left: [f64; 3]| cross(left, UP);
+    (across(bones, parts, roles, false).map(turned))
+        .or_else(|| feet(bones, parts, roles))
+        .or_else(|| across(bones, parts, roles, true).map(turned))
+        .unwrap_or(FRONT)
 }
 
 /// Whether the roles name a body: one pelvis, a head, and an upper arm and a thigh each side.
