@@ -8,14 +8,22 @@
 //    without it follows what the ray meets, and no streak of its own pixels runs along it;
 //  - B's base, an opaque surface behind the glass, is drawn, never culled by the glass in front.
 //
+// Each kind's line prints beside them what the reflections' front layer held (`front`, `frontReading`): which
+// stage loses a pane's reflection where a claim fails.
+//
 //   node bench/dawn/proofs.ts tests/gpu/reflections/glass.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import type { GlassKind, GlassReading } from './glassPage.ts'
+import type { FrontReading } from './glassTraced.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
-import { minOf } from '../../../packages/math/src/sequence/lists.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
+import {
+  MODEL_FLAG,
+  SURFACE_MODEL_MASK,
+} from '../../../packages/sdk-browser/src/materials/surface/surfaceModelWord.ts'
 
 /** The Pearson correlation of two series, and the mean magnitude of the first. */
 function correlate(x: number[], y: number[]) {
@@ -66,6 +74,55 @@ function explained(y: number[], u: number[], v: number[]) {
 /** The half-side of the square of pixels a ray's footprint reads, around the pixel it meets. */
 const SOFT = 1
 
+/** `checkGlass`'s correlation of a change at the pixels of pairs with the change where their rays meet. */
+type Follows = (
+  pairs: [number, number][],
+  near: [number[], number[]],
+  then: [number[], number[]],
+  read: (values: number[], p: number) => number[],
+) => { r: number; mean: number }
+
+/** A pixel's radiance in the front layer's traced texture (`glassTraced.ts`), three channels a pixel. */
+const tracedAt = (rgb: number[], p: number) => [rgb[p * 3], rgb[p * 3 + 1], rgb[p * 3 + 2]]
+
+/**
+ * Where a pane's reflection is lost, read in the front layer (`glassTraced.ts`), null where the engine made none: of A's
+ * pixels that see B (the full scene) and of B's that see the floor (B alone), the share the front pass wrote as a surface
+ * that reflects (`reflecting`, the physical model's flag) and the share the trace answered with light (`answered`); whether
+ * the trace's radiance at A follows B's pane and base (`pane`, `base`) and B's follows what its ray meets (`alone`), as the
+ * image's own readings do. The first reading far from one names the stage:
+ *  - `reflecting` near 0: the front pass never wrote the pane as reflecting (`fsFront`, `blend/frontStageWgsl.ts`);
+ *  - `answered` near 0: the trace left the front surface untraced (`frame.front`, its tiles, `trace/trace.ts`);
+ *  - `pane`, `base` or `alone` r near 0: the rays do not meet what they must (the march, its refusals, the scene stage);
+ *  - those high, the image's near 0: the pane's fragment does not read the trace (`forwardFront`, `forward.ts`).
+ */
+function frontReading(reading: GlassReading, follows: Follows) {
+  const { front, images, seesPane, seesBase, seesFloor } = reading
+  const { full, tinted, rebased, alone } = front ?? {}
+  if (!full || !tinted || !rebased || !alone) return null
+  const share = (pairs: [number, number][], test: (p: number) => boolean) =>
+    pairs.filter(([p]) => test(p)).length / Math.max(pairs.length, 1)
+  const reflects = (f: FrontReading) => (p: number) =>
+    (f.flags[p] & SURFACE_MODEL_MASK) === MODEL_FLAG.physical
+  const lit = (f: FrontReading) => (p: number) => maxOf(tracedAt(f.rgb, p)) > 0
+  const sees = [...seesPane, ...seesBase]
+  // B's traced radiance against the image where its ray meets the floor: each read less nothing.
+  const none = (values: number[]) => values.map(() => 0)
+  return {
+    sizes: full.sizes,
+    reflecting: [share(sees, reflects(full)), share(seesFloor, reflects(alone))],
+    answered: [share(sees, lit(full)), share(seesFloor, lit(alone))],
+    pane: follows(seesPane, [full.rgb, tinted.rgb], [images.full, images.tinted], tracedAt),
+    base: follows(seesBase, [full.rgb, rebased.rgb], [images.full, images.rebased], tracedAt),
+    alone: follows(
+      seesFloor,
+      [alone.rgb, none(alone.rgb)],
+      [images.alone, none(images.alone)],
+      tracedAt,
+    ),
+  }
+}
+
 /** The kinds of transparent surface the one chain meets: each is a pane the others reflect. */
 const KINDS: GlassKind[] = ['blend', 'transmission', 'water']
 
@@ -90,18 +147,19 @@ function checkGlass(result: Partial<GlassReading> & { error?: string; errors?: s
       }
     return sum.map((value) => value / count)
   }
-  /** The correlation of what `near` differs from `far` at the pixels of `pairs`, with what `then`
-   *  differs from `now` at the pixel each one's ray meets. */
+  /** The correlation of what `near` differs from `far` at the pixels of `pairs` (each read by `read`: an image's
+   *  channels, or the front layer's traced radiance), with what `then` differs from `now` at the pixel each one's ray meets. */
   const follows = (
     pairs: [number, number][],
     [near, far]: [number[], number[]],
     [then, now]: [number[], number[]],
+    read: (values: number[], p: number) => number[] = pixel,
   ) => {
     const here: number[] = [],
       there: number[] = []
     for (const [p, h] of pairs) {
-      const a = pixel(near, p),
-        b = pixel(far, p),
+      const a = read(near, p),
+        b = read(far, p),
         c = pixel(then, h, SOFT),
         d = pixel(now, h, SOFT)
       for (let k = 0; k < 3; k++) {
@@ -134,6 +192,7 @@ function checkGlass(result: Partial<GlassReading> & { error?: string; errors?: s
       pane: [seesPane.length, pane],
       base: [seesBase.length, base],
       alone: [seesFloor.length, alone],
+      front: frontReading(result as GlassReading, follows),
     }),
   )
   assert.ok(seesPane.length > 300 && seesBase.length > 100 && seesFloor.length > 100)

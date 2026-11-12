@@ -24,6 +24,7 @@ import {
   rayOf,
 } from './glassView.ts'
 import type { Vec3 } from '../../../packages/math/src/vector/vectorTuple.ts'
+import { followFront, frontOf, type FrontReading } from './glassTraced.ts'
 
 /** Pane A: its centre, its half-side and its yaw (its normal is `(sin yaw, 0, cos yaw)`). */
 const A = { at: [-1.3, 0.7, -2.8] as Vec3, half: 0.7, yaw: 1.1 }
@@ -81,12 +82,13 @@ function cameraOf() {
   return camera
 }
 
-/** The held image of `parts`: RGBA bytes, the top row first. */
+/** The held image of `parts`: RGBA bytes, the top row first, and what the front layer held then (`frontOf`). */
 async function imageOf(device: GPUDevice, events: unknown[], parts: Parts, kind: GlassKind) {
   const camera = cameraOf()
+  followFront(device)
   const { backend, release } = await sunlitEngine(scene(parts, kind), device, events, {
     viewport: [WIDTH, HEIGHT],
-    // A transparent surface reads the environment alone unless its front layer is traced (`forward.ts`): `reflectionFrontLayer` (off by default), at a level that allows
+    // A transparent surface reads the environment alone unless its front layer is traced (`forward.ts`): `reflectionFrontLayer` (on by default, named here), at a level that allows
     // it (`ultra`, named so that no quality preset lowers it), and a ray meets a pane only where the trace layers hold the nearest transparent surface (`hizFoldTransparents`, off
     // by default): the chain this proof asks for needs all three.
     reflectionQuality: 'ultra',
@@ -96,11 +98,14 @@ async function imageOf(device: GPUDevice, events: unknown[], parts: Parts, kind:
   try {
     const { settled: held, rendered } = await untilHeld(backend, camera)
     const pixels = flipRows(Uint8Array.from(held ?? rendered ?? []), WIDTH)
-    return { held: held !== null, pixels: Array.from(pixels) }
+    return { held: held !== null, pixels: Array.from(pixels), front: await frontOf(device) }
   } finally {
     await release()
   }
 }
+
+/** The scenes the page draws (`run`): both of B's parts, B's pane tinted, its base another colour, B alone, no pane. */
+type ImageName = 'full' | 'tinted' | 'rebased' | 'alone' | 'bare'
 
 /** What the page reports: the held images, and for the pixels of a pane that see something (pairs
  *  of the pixel and the pixel where its exact mirror ray meets what it sees, in the open): A's
@@ -109,7 +114,9 @@ async function imageOf(device: GPUDevice, events: unknown[], parts: Parts, kind:
 export type GlassReading = {
   size: [number, number]
   held: boolean[]
-  images: Record<'full' | 'tinted' | 'rebased' | 'alone' | 'bare', number[]>
+  images: Record<ImageName, number[]>
+  /** What the reflections' front layer held for each image (`glassTraced.ts`), none where the engine made it not. */
+  front: Partial<Record<ImageName, FrontReading>>
   seesPane: [number, number][]
   seesBase: [number, number][]
   seesFloor: [number, number][]
@@ -128,10 +135,12 @@ export const run = (kind: GlassKind) =>
     result.size = [WIDTH, HEIGHT]
     result.held = []
     result.images = {} as GlassReading['images']
+    result.front = {}
     for (const [name, parts] of Object.entries(scenes) as [keyof typeof scenes, Parts][]) {
-      const { held, pixels } = await imageOf(device, events, parts, kind)
+      const { held, pixels, front } = await imageOf(device, events, parts, kind)
       result.held.push(held)
       result.images[name] = pixels
+      result.front[name] = front
     }
     result.seesPane = []
     result.seesBase = []
