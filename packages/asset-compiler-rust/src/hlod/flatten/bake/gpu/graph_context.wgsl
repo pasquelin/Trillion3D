@@ -19,10 +19,16 @@ fn rand3dPcg16(p:vec3i)->vec3u{
  v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;
  return v>>vec3u(16u);
 }
+fn mgNoiseWrap(v:vec3f,tiling:bool,repeat:f32)->vec3f{return select(v,fract(v/repeat)*repeat,tiling);}
+fn mgNoiseJitter(cell:vec3f,quality:i32)->vec3f{
+ let r=vec3f(rand3dPcg16(vec3i(cell)))/65535.0-0.5;
+ if(quality<=2){return normalize(r)*0.2588;}
+ if(quality==3){return normalize(r)*0.3090;}
+ return r;
+}
 const MG_NOISE_PRIMES=vec3f(19.0,47.0,101.0);
 const MG_NOISE_SHEAR=vec2f(17.0,89.0);
 fn mgNoiseRamp(t:vec3f)->vec3f{return t*t*t*(t*(t*6.0-15.0)+10.0);}
-fn mgNoiseWrap(v:vec3f,tiling:bool,repeat:f32)->vec3f{return select(v,fract(v/repeat)*repeat,tiling);}
 fn mgNoiseCorner(k:i32)->vec3f{return vec3f(f32(k&1),f32((k>>1)&1),f32(k>>2));}
 fn mgNoiseBlend(c:array<f32,8>,w:vec3f)->f32{
  let i=mix(mix(c[0],c[1],w.x),mix(c[2],c[3],w.x),w.y);
@@ -131,12 +137,6 @@ fn mgNoiseFast(p:vec3f)->f32{
  }
  return dot(at,sum.xyz)-sum.w;
 }
-fn mgNoiseJitter(cell:vec3f,quality:i32)->vec3f{
- let r=vec3f(rand3dPcg16(vec3i(cell)))/65535.0-0.5;
- if(quality<=2){return normalize(r)*0.2588;}
- if(quality==3){return normalize(r)*0.3090;}
- return r;
-}
 fn mgNoiseNearest(best:f32,cell:vec3f,o:vec3f,at:vec3f,quality:i32)->f32{
  let d=at-(o+mgNoiseJitter(cell,quality));
  return min(best,dot(d,d));
@@ -145,24 +145,24 @@ fn mgNoiseVoronoi(v:vec3f,quality:i32,tiling:bool,repeat:f32)->f32{
  let fv=fract(v);let fv2=fract(v+0.5);let iv=floor(v);let iv2=floor(v+0.5);
  var best=100.0;
  if(quality==3){
-  for(var k=0;k<27;k++){
-   let o=vec3f(f32(k%3-1),f32((k/3)%3-1),f32(k/9-1));
+  for(var x=-1;x<=1;x++){for(var y=-1;y<=1;y++){for(var z=-1;z<=1;z++){
+   let o=vec3f(f32(x),f32(y),f32(z));
    best=mgNoiseNearest(best,mgNoiseWrap(iv2+o,tiling,repeat),o,fv2,quality);
-  }
+  }}}
  }else{
-  for(var k=0;k<8;k++){
-   let o=mgNoiseCorner(k);
+  for(var x=0;x<=1;x++){for(var y=0;y<=1;y++){for(var z=0;z<=1;z++){
+   let o=vec3f(f32(x),f32(y),f32(z));
    best=mgNoiseNearest(best,mgNoiseWrap(iv+o,tiling,repeat),o,fv,quality);
    if(quality==2){best=mgNoiseNearest(best,mgNoiseWrap(iv2+o,tiling,repeat)+467.0,o,fv2,quality);}
-  }
+  }}}
  }
  if(quality>=4){
-  for(var k=0;k<8;k++){
-   let o=vec3f(select(-1.0,2.0,(k&1)==1),f32((k>>1)&1),f32(k>>2));
+  for(var x=-1;x<=2;x+=3){for(var y=0;y<=1;y++){for(var z=0;z<=1;z++){
+   let o=vec3f(f32(x),f32(y),f32(z));
    best=mgNoiseNearest(best,mgNoiseWrap(iv+o,tiling,repeat),o,fv,quality);
    best=mgNoiseNearest(best,mgNoiseWrap(iv+o.yzx,tiling,repeat),o.yzx,fv,quality);
    best=mgNoiseNearest(best,mgNoiseWrap(iv+o.zxy,tiling,repeat),o.zxy,fv,quality);
-  }
+  }}}
  }
  return sqrt(best)*2.0-1.0;
 }
