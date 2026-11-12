@@ -120,7 +120,7 @@ const kindMs = (frame: FrameRecord, kind: 'compute' | 'render') =>
 /** The drawn frames of `drawn` whose union is not their GPU time (`FrameGpu.notWhole`), by why:
  *  `engine` those holding a pass the engine timed — its own sampled images —, `half` by pass
  *  (`passKey`) those where it wrote one timestamp of its two. */
-function notWholeOf(drawn: readonly FrameRecord[]) {
+function notWholeCounts(drawn: readonly FrameRecord[]) {
   const half = new Map<string, number>()
   let engine = 0
   for (const { gpu } of drawn) {
@@ -131,7 +131,7 @@ function notWholeOf(drawn: readonly FrameRecord[]) {
   }
   return { engine, half: Object.fromEntries(half) }
 }
-export type NotWholeFrames = ReturnType<typeof notWholeOf>
+export type NotWholeFrames = ReturnType<typeof notWholeCounts>
 
 /** The drawn frames of `frames` whose window lasted twice the median of the drawn ones', each by
  *  its rank with what it made or sent — a pipeline compiled, memory made, bytes uploaded — that
@@ -171,9 +171,9 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
   return {
     frames: frames.length,
     drawn: drawn.length,
-    /** The drawn frames not read whole, by why (`notWholeOf`): left out of `gpuMs` and of the
-     *  times split from it, and counted, never silently. */
-    notWhole: notWholeOf(drawn),
+    /** The drawn frames not read whole, by why (`notWholeCounts`): left out of `gpuMs` and of
+     *  the times split from it, and counted, never silently. */
+    notWhole: notWholeCounts(drawn),
     gpuMs: spread(gpu),
     /** The frame's GPU time split by the kind of pass: compute shaders, and drawing. */
     computeMs: spread(complete.map((frame) => kindMs(frame, 'compute'))),
