@@ -12,23 +12,26 @@
 import assert from 'node:assert/strict'
 import { HELD_FRAME_VERDICTS } from '../../../sdk-core/src/contracts/metrics.ts'
 import type { WhyImage } from '../diagnostic/why/types.ts'
-import { imagesToRest, lastChanges, tick, type Grid } from './restGrid.fixture.ts'
+import { tick, type Grid } from './restGrid.fixture.ts'
 
 /** The ticks a settled world is stepped to prove it rests (R1). */
 export const REST_TICKS = 300
 /** The ticks a view must stay still after a change to count as resting again (R2, R3). */
 export const AFTER_TICKS = 30
-/** The images past which a view that has not rested is taken to draw for ever. */
-export const FOREVER = 120
+/** The ticks not still past which a world that has not rested is taken to draw for ever: above every
+ *  K the grid's scenes reach (125 at the main view's 32 x 32), twice over. */
+export const FOREVER = 250
 
-/** What one view drew over a row's ticks: its images, the ticks of its first and last, the ticks
- *  that drew it more than once, the session image number of each image (`WhyImage.frame`), the
- *  causes its images named, the reasons they were drawn by, and its last verdict. */
+/** What one view drew over a row's ticks: its images, the ticks of its first and last, its images
+ *  beyond the first in a tick, its frames held on an answer, the session image number of each
+ *  image (`WhyImage.frame`), the causes its images named, the reasons they were drawn by, and its
+ *  last verdict. */
 export interface ViewSeen {
   drawn: number
   first: number
   last: number
-  doubled: number
+  extra: number
+  held: number
   frames: number[]
   causes: string[]
   because: string[]
@@ -62,15 +65,18 @@ function tally(seen: Seen, at: number, images: readonly WhyImage[]) {
   for (const image of images) {
     const key = `${image.role}:${image.view}`
     const view = (seen.views[key] ??= {
-      ...{ drawn: 0, first: -1, last: -1, doubled: 0, frames: [] },
+      ...{ drawn: 0, first: -1, last: -1, extra: 0, held: 0, frames: [] },
       ...{ causes: [], because: [], verdict: '' },
     })
     view.verdict = image.verdict
     for (const cause of image.causes) added(view.causes, cause)
     if (image.verdict === 'still') continue
     still = false
-    if (HELD_FRAME_VERDICTS.has(image.verdict)) continue
-    if (view.last === at) view.doubled++
+    if (HELD_FRAME_VERDICTS.has(image.verdict)) {
+      view.held++
+      continue
+    }
+    if (view.last === at) view.extra++
     view.drawn++
     view.last = at
     view.frames.push(image.frame)
@@ -81,19 +87,21 @@ function tally(seen: Seen, at: number, images: readonly WhyImage[]) {
 }
 
 /** `change` applied to `grid` at rest, then its ticks until every view stayed still `window`
- *  ticks in a row, `limit` at most (`FOREVER` and the window). */
+ *  ticks in a row: `FOREVER` ticks not still at most, and `limit` ticks in all where given. */
 export async function observe(
   grid: Grid,
   change: () => unknown,
   window = AFTER_TICKS,
-  limit = FOREVER + window,
+  limit = Infinity,
 ): Promise<Seen> {
   await change()
   const seen: Seen = { views: {}, ticks: 0, restFrom: -1 }
-  let quiet = 0
-  while (seen.ticks < limit && quiet < window) {
+  let quiet = 0,
+    busy = 0
+  while (seen.ticks < limit && quiet < window && busy < FOREVER) {
     const still = tally(seen, ++seen.ticks, await tick(grid))
     quiet = still ? quiet + 1 : 0
+    if (!still) busy++
     if (quiet === 1) seen.restFrom = seen.ticks
   }
   if (quiet < window) seen.restFrom = -1
@@ -103,10 +111,11 @@ export async function observe(
 /** What `seen` holds, one clause a view and the rest. */
 export function described(seen: Seen) {
   const views = Object.entries(seen.views).map(([key, view]) => {
-    if (!view.drawn) return `${key} 0 images (last ${view.verdict})`
+    if (!view.drawn) return `${key} 0 images (${view.held} held on an answer, last ${view.verdict})`
     const span = `t${view.first}..t${view.last}`,
-      twice = view.doubled ? ` (${view.doubled} ticks drew it twice)` : ''
-    return `${key} ${view.drawn} images ${span}${twice} because [${view.because}] causes [${view.causes}]`
+      extra = view.extra ? `, ${view.extra} beyond one a tick` : '',
+      held = view.held ? `, ${view.held} frames held on an answer` : ''
+    return `${key} ${view.drawn} images ${span}${extra}${held}, last ${view.verdict}, because [${view.because}] causes [${view.causes}]`
   })
   const rest =
     seen.restFrom < 0 ? `never rests in ${seen.ticks} ticks` : `rests from t${seen.restFrom}`
@@ -212,56 +221,6 @@ export function judgeOpening(id: string, seen: Seen, k: number, changed: Record<
     (key) => `${key} changed last at image ${changed[key]}, ${after(key)} from it`,
   )
   return { ...made, observed: `${made.observed}; ${from.join(', ')}` }
-}
-
-/** R1 at the opening of `grid`, nothing drawn yet (`judgeOpening`, K read once it rests,
- *  `distant` lamps among its lights), then still `REST_TICKS` ticks. */
-export async function openedRow(rows: GridRow[], grid: Grid, id: string, distant = 0) {
-  await gridRow(rows, id, async () => {
-    const seen = await observe(grid, () => {}, REST_TICKS)
-    return judgeOpening(id, seen, imagesToRest(grid, distant), lastChanges(grid))
-  })
-}
-
-/** R1 with the world's clock set running at rest, nothing in view reading it: no image for
- *  `REST_TICKS` ticks. */
-export async function clockRow(rows: GridRow[], grid: Grid, id: string) {
-  await gridRow(
-    rows,
-    id,
-    async () =>
-      judgeNoOp(id, await observe(grid, () => (grid.clock.runs = true), REST_TICKS), 'R1'),
-    grid,
-  )
-}
-
-/** R2 for `apply` at rest: the views of `shows` drawn at the next tick, each resting within K
- *  (`imagesToRest`, read after the change, `distant` lamps among the lights), no other view drawn. */
-export async function changeRow(
-  rows: GridRow[],
-  grid: Grid,
-  id: string,
-  apply: () => unknown,
-  shows: readonly string[] | 'all',
-  distant = 0,
-) {
-  await gridRow(
-    rows,
-    id,
-    async () => judgeChange(id, await observe(grid, apply), imagesToRest(grid, distant), shows),
-    grid,
-  )
-}
-
-/** R3 for `apply` at rest, `rule` naming the case: no view draws an image. */
-export async function noOpRow(
-  rows: GridRow[],
-  grid: Grid,
-  id: string,
-  apply: () => unknown,
-  rule = 'R3',
-) {
-  await gridRow(rows, id, async () => judgeNoOp(id, await observe(grid, apply), rule), grid)
 }
 
 /** A row the fake device cannot play, kept in the table with its reason, never red. */
