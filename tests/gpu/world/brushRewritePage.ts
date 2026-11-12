@@ -15,6 +15,7 @@ import {
   sessionOf,
 } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { compiledFrame } from '../../kit/device/frame.ts'
+import { handedToLevels } from './handOverJudge.ts'
 import {
   apartOfImages,
   changed,
@@ -97,7 +98,7 @@ async function opened(shape: Shape, dynamic: boolean) {
 /** How the chunk joins and is stroked: drawn before the stroke or not (`before`), what is done to
  *  it once the world holds an image (`then`), the frames a dab is made at (`dabs`), whether a
  *  fresh world draws it as a dynamic geometry (`dynamic`), and the frame past which the play waits
- *  for its last cut's hand-overs — its one level, then its refined levels (`refinedAfter`). */
+ *  for its last cut's refined levels to draw it (`refinedAfter`). */
 type Stroke = {
   before: boolean
   then: (world: World, shape: Shape | undefined) => Shape
@@ -172,8 +173,9 @@ export async function play(
 type Done = (handOvers: number[][], refinedAt: number[][]) => boolean
 
 /** The red pixels of each frame of the stroke and of the frames that wait on its hand-overs, the
- *  frames the chunk was handed over at, the sessions opened, and how far the settled image lies
- *  from a fresh open's. */
+ *  frames the chunk was handed over at and those it was handed to its refined levels at, whether
+ *  the settled world draws it from the row it ended the play on, the sessions opened, and how far
+ *  the settled image lies from a fresh open's. */
 async function stroke({ before, then, dabs, dynamic, refinedAfter }: Stroke) {
   const { world, close } = open()
   try {
@@ -183,22 +185,29 @@ async function stroke({ before, then, dabs, dynamic, refinedAfter }: Stroke) {
     const digest = await frame(world)
     const shape = then(world, held)
     const mesh = world.scene.children.at(-1) as Mesh
-    const { reds, handOvers } = await play(world, [mesh], {
+    const { reds, handOvers, refinedAt, ended } = await play(world, [mesh], {
       least: STROKE,
       step: (at) => {
         const step = at < STROKE ? dabs(at) : undefined
         if (step !== undefined) dab(shape, step)
       },
+      // Its last cut's refined levels draw it: handed over to them past the last dab.
       done:
         refinedAfter === undefined
           ? undefined
-          : ([at]) => at.filter((frame) => frame > refinedAfter).length >= 2,
+          : ([at], [levels]) =>
+              (at.at(-1) ?? -1) > refinedAfter &&
+              handedToLevels({ handOvers: at, refinedAt: levels }),
     })
     await changed(world, digest)
+    const [endedOn] = ended()
     const settled = await imageOf(world)
     const sessions = world.diagnostic.sessions
     const apart = apartOfImages(settled, await opened(shape, dynamic))
-    return { reds, handOvers: handOvers[0], refinedAfter, sessions, apart }
+    return {
+      ...{ reds, handOvers: handOvers[0], refinedAt: refinedAt[0], ended: endedOn },
+      ...{ refinedAfter, sessions, apart },
+    }
   } finally {
     close()
   }
@@ -218,7 +227,8 @@ export const runBecomes = () =>
 const RECUT_LAST = 21
 
 /** Left static and cut again at every third frame's dab, the last at frame 21; then played until
- *  its last cut was handed over twice — its one level, then its refined levels (`seats.ts`). */
+ *  its last cut's refined levels draw it — handed over on its one level first, or straight to them
+ *  where both drew at one step, the newest row that draws taken (`seats.ts`, `handOver`). */
 export const runRecut = () =>
   stroke({
     ...{ before: true, then: (_: World, shape: Shape | undefined) => shape! },
