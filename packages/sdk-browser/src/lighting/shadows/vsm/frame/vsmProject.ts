@@ -16,13 +16,7 @@ import {
   vsmHairMasks,
 } from '../projection/hairProjectionPass.ts'
 import { PER_LIGHT_MASK_LAYERS } from '../projection/maskFormat.ts'
-import {
-  beginDenoiseFrame,
-  denoiseLayer,
-  denoiseProjected,
-  releaseDenoise,
-  type DenoiseView,
-} from '../denoise/denoisePass.ts'
+import { beginDenoiseFrame, denoiseProjected, releaseDenoise } from '../denoise/denoisePass.ts'
 import { encodeVsmVisualize, vsmVisualizeRequest } from '../projection/visualizePass.ts'
 import {
   encodeFirstPersonSelfShadow,
@@ -60,7 +54,12 @@ import {
 } from '../../perObject/objectShadowFrame.ts'
 import { objectShadowsOn } from '../../perObject/objectShadowFeed.ts'
 import { objectShadowContributor } from './vsmObjectShadow.ts'
-import { contributorsHoldKey, contributorsLocal, type MaskContributor } from './maskContributors.ts'
+import {
+  contributorsHoldKey,
+  perLightAfterLayer,
+  type MaskContributor,
+  type MaskDenoise,
+} from './maskContributors.ts'
 import { encodeHairSurfaceShadow } from '../../../../hair/surfaceShadowPass.ts'
 import { beginPerLightFrame } from '../projection/perLightPass.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
@@ -346,7 +345,7 @@ function takePerLightPath(
   selfShadow: GPUTextureView[] | undefined,
   traced: RayTracedPlan | undefined,
   views: GPUTextureView[],
-  denoise: { view: DenoiseView; iterations: { suns: number; locals: number } } | undefined,
+  denoise: MaskDenoise | undefined,
 ) {
   const { rt, device, vsm, plan, cam } = frame
   perLightRanks.length = context.lights.length
@@ -375,23 +374,7 @@ function takePerLightPath(
     hairShadow,
     // The shadow mask denoise (`shadowDenoise`): the layer filtered once its light's shadow is complete; the contributors' shadows, which need
     // none, laid after it.
-    afterLayer:
-      mask &&
-      afterBoth(
-        denoise?.iterations.locals
-          ? (encoder, _light, layer, rect) =>
-              denoiseLayer(
-                device,
-                encoder,
-                denoise.view,
-                denoise.iterations.locals,
-                layer,
-                [mask.texture.width, mask.texture.height],
-                rect,
-              )
-          : undefined,
-        contributors.length ? contributorsLocal(contributors) : undefined,
-      ),
+    afterLayer: perLightAfterLayer(device, mask, denoise, contributors),
   })
 }
 

@@ -1,5 +1,9 @@
+import { denoiseLayer, type DenoiseView } from '../denoise/denoisePass.ts'
+import type { PerLightInputs } from '../projection/perLightPass.ts'
 import type { VsmProjectionLight } from '../projection/projectionPass.ts'
+import type { VsmPerLightMask } from './vsmMask.ts'
 import type { VsmFrame } from './vsmProject.ts'
+import { afterBoth } from './vsmSelfShadow.ts'
 
 /**
  * A SHADOW THAT IS LAID INTO THE LIGHTS' MASKS BESIDE THE VIRTUAL MAPS' PROJECTION: the translucent object shadows today (`vsmObjectShadow.ts`). The projector walks the
@@ -34,8 +38,8 @@ export interface MaskContributor {
   readonly holdKey: number
 }
 
-/** The callback the per-light path takes of the contributors that lay a layer (`PerLightInputs.afterLayer`). */
-export const contributorsLocal =
+/** The callback the per-light path takes of the contributors that lay a layer (`perLightAfterLayer`). */
+const contributorsLocal =
   (contributors: readonly MaskContributor[]) =>
   (
     encoder: GPUCommandEncoder,
@@ -45,6 +49,39 @@ export const contributorsLocal =
   ) => {
     for (const c of contributors) c.local?.(encoder, light, layer, rect)
   }
+
+/** The shadow mask denoise of a frame (`shadowDenoise`): the camera and target its filter reconstructs pixels with, and its passes
+ *  over the suns' masks and over the local lights' (none for a kind of light that takes no ray). */
+export type MaskDenoise = { view: DenoiseView; iterations: { suns: number; locals: number } }
+
+/** The callback the per-light path takes once a light's layer of `mask` is complete (`PerLightInputs.afterLayer`): the shadow mask
+ *  denoise filters the layer over the pixels the light reaches with the local lights' passes, then the contributors lay their
+ *  shadows, which need none; none without a mask, or with neither. */
+export function perLightAfterLayer(
+  device: GPUDevice,
+  mask: VsmPerLightMask | undefined,
+  denoise: MaskDenoise | undefined,
+  contributors: readonly MaskContributor[],
+): PerLightInputs['afterLayer'] {
+  return (
+    mask &&
+    afterBoth(
+      denoise?.iterations.locals
+        ? (encoder, _light, layer, rect) =>
+            denoiseLayer(
+              device,
+              encoder,
+              denoise.view,
+              denoise.iterations.locals,
+              layer,
+              [mask.texture.width, mask.texture.height],
+              rect,
+            )
+        : undefined,
+      contributors.length ? contributorsLocal(contributors) : undefined,
+    )
+  )
+}
 
 /** The key of the contributors the held projection compares: 0 for none. */
 export function contributorsHoldKey(contributors: readonly MaskContributor[]) {
