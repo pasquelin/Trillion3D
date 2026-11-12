@@ -83,7 +83,8 @@ pub(crate) fn fallback_meshes(published: &Value) -> impl Iterator<Item = u64> + 
 /// (its binary `bin`), whose objects' settings `objects` name the nodes they stream; its nodes
 /// (`table`) and `roots`, which `split` places in the core and its cells when it makes any, with
 /// the skins and animations renumbered to the core's; the slots of the mesh pages (`by_mesh`) the
-/// core's nodes draw, its `textures`, its surfaces (`surface_tables`) and its `ragdoll`.
+/// core's nodes draw, its `textures`, its surfaces (`surface_tables`) and its `ragdoll`. The
+/// warnings told are the surfaces', then the clips' events left out (`motion/events.rs`).
 pub(super) fn write_tables(
     (g, bin, published, objects): (&Value, &[u8], &Value, &crate::ObjectSettings),
     (by_mesh, directory): (&partition::pages::MeshSlots, &Path),
@@ -92,9 +93,10 @@ pub(super) fn write_tables(
     (events, started): (&impl Fn(Value), Instant),
 ) -> Result<Product> {
     let (surfaces, document, hlod_materials) = surfaces;
+    let mut ignored = surfaces.ignored;
     let (mut skins, mut animations) = (
         motion::skin_table(g, bin)?,
-        motion::animation_table(g, bin)?,
+        motion::animation_table(g, bin, &mut ignored)?,
     );
     let (mut nodes, roots, partition, cells) = match split {
         Some(split) => {
@@ -125,8 +127,8 @@ pub(super) fn write_tables(
     });
     let written = product(directory, SCENE_TABLES_FILE, &serde_json::to_vec(&tables)?)?;
     let mut told = json!({"phase":"tables","completed":1,"total":1,"ms":shared_math::elapsed_ms(started),"counts":counts});
-    if !surfaces.ignored.is_empty() {
-        told["warnings"] = json!(surfaces.ignored);
+    if !ignored.is_empty() {
+        told["warnings"] = json!(ignored);
     }
     events(told);
     Ok(written)

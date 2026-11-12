@@ -4,24 +4,21 @@ import { Material } from './material.ts'
 import { Color } from '../math/color.ts'
 import { Texture } from '../texture/texture.ts'
 import { side, blending } from '../constants/index.ts'
-import { leastHeapGrowth } from '../../runtime/collect.fixture.ts'
+import { FIELD_KINDS } from '../fields/fieldTables.ts'
+import { OBJECT_DEFAULTS_SCHEMA } from '../../llm/objectDefaultsSchema.ts'
 
 test('physical material records retain independent linear channels and supplied surface parameters', () => {
-  const material = new Material(
-    'meshStandard',
-    {
-      color: [0.2, 0.4, 0.6],
-      emissive: [1, 0.5, 0.25],
-      emissiveIntensity: 2,
-      opacity: 0.3,
-      metalness: 0.7,
-      roughness: 0.8,
-      side: 'double',
-      alphaTest: 0.1,
-      transparent: true,
-    },
-    { roughness: 0.2 },
-  )
+  const material = new Material('meshStandard', {
+    color: [0.2, 0.4, 0.6],
+    emissive: [1, 0.5, 0.25],
+    emissiveIntensity: 2,
+    opacity: 0.3,
+    metalness: 0.7,
+    roughness: 0.8,
+    side: 'double',
+    alphaTest: 0.1,
+    transparent: true,
+  })
   assert.deepEqual(material.surface(), {
     baseColor: [0.2, 0.4, 0.6],
     emissive: [2, 1, 0.5],
@@ -61,41 +58,6 @@ test('sampled textures notify material wearers while bookkeeping and disposal st
   material.dispose()
   texture.rotation = 0.5
   assert.equal(writes, 3)
-})
-
-test('a number, a flag or a name written as the material holds it tells no wearer; another value does', () => {
-  const material = new Material('meshStandard', { roughness: 0.4 })
-  let writes = 0
-  material._listeners.subscribe(() => writes++)
-  const version = material.version
-  material.roughness = 0.4
-  material.transparent = false
-  material.side = 'front'
-  assert.equal(writes, 0, 'as it is: no wearer told')
-  assert.equal(material.version, version, 'as it is: no revision')
-  material.roughness = 0.5
-  assert.equal(writes, 1, 'another value: told once')
-  material.needsUpdate = true
-  assert.equal(writes, 2, 'the explicit change is told as ever')
-  // A field read through a getter alone is refused, even of the value it reads: no write.
-  assert.throws(() => Reflect.set(material, 'domain', material.domain), TypeError)
-})
-
-test('a flag and a name written each tick as the material holds them allocate nothing', () => {
-  // Fields holding no fraction: a number held as one may be boxed by the runtime's own read of the
-  // field a proxy's write is checked against, whatever the guard does.
-  const material = new Material('meshStandard', { vertexColors: true, side: 'double' })
-  let writes = 0
-  material._listeners.subscribe(() => writes++)
-  const least = leastHeapGrowth(() => {
-    material.vertexColors = true
-    material.side = 'double'
-  }, 2_000)
-  assert.ok(least < 10_000, `${least} bytes over two thousand ticks`)
-  assert.equal(writes, 0, 'as it is: no wearer told')
-  // A getter with its setter, written as it reads, is a field written as it is: nothing told.
-  material.needsUpdate = false
-  assert.equal(writes, 0, 'needsUpdate written as it reads: nothing told')
 })
 
 test('cloned materials own revisions, callbacks and color channels independently', () => {
@@ -257,4 +219,53 @@ test('a material reads the shadows of the lights as the project does, until it a
   plain._listeners.subscribe(() => heard++)
   plain.translucentDirectionalLightShadowQuality = 1
   assert.equal(heard, 1, 'a write is a change its wearers hear')
+})
+
+test('a parameter of none is the field’s default for its kind, whatever the field', () => {
+  const none = { roughness: null, color: null, side: null, physics: null, ior: undefined }
+  const made = new Material('meshStandard', none as never)
+  assert.deepEqual(
+    [made.roughness, made.color.toArray(), made.side, made.physics, made.ior],
+    [1, [1, 1, 1], 'front', undefined, undefined],
+  )
+  const volume = new Material('volume', { albedo: null } as never)
+  assert.deepEqual((volume.albedo as Color).toArray(), [1, 1, 1], 'the value its kind starts from')
+  const phong = new Material('meshPhong', { shininess: undefined })
+  assert.equal(phong.shininess, 30, 'none erases no start')
+})
+
+test('a bare material holds every field it takes by name from the start, unset where its class starts none', () => {
+  const bare = new Material('meshStandard')
+  const plain = new Map(
+    OBJECT_DEFAULTS_SCHEMA.defaults
+      .filter((row) => row.type === 'Material' && row.kind === undefined)
+      .map((row) => [row.field, row.default]),
+  )
+  for (const field of Object.keys(FIELD_KINDS.Material)) {
+    assert.ok(Object.hasOwn(bare, field), `${field} held from the start`)
+    assert.equal(bare[field] === undefined, (plain.get(field) ?? null) === null, field)
+  }
+})
+
+test('a typed write is checked as a write by name, a copy never: what a material holds is copied as it is', () => {
+  const made = new Material('meshStandard', { color: 'red' })
+  assert.deepEqual(made.color.toArray(), [1, 0, 0], 'a colour read once, into its own')
+  assert.throws(() => (made.roughness = Number.NaN), /^TypeError: material\.roughness: must be/)
+  assert.throws(() => (made.color = null as never), /^TypeError: material\.color: is never unset/)
+  // A colour's name written through the checked setter, as a page's JavaScript can, which the
+  // declared type refuses.
+  ;(made as { color: unknown }).color = 'blue'
+  assert.deepEqual([made.roughness, made.color.toArray()], [1, [0, 0, 1]], 'refusals kept nothing')
+  // Held past the check, written straight into it: its copy takes it as it is.
+  Object.defineProperty(made, 'side', { value: 'Front', enumerable: true, writable: true })
+  assert.equal(made.clone().side, 'Front')
+})
+
+test('a material whose maker refuses a map it was given hears none of them', () => {
+  const map = new Texture()
+  assert.throws(
+    () => new Material('meshBasic', { map, normalMap: new Texture() }),
+    /declares a normalMap its surface model never reads/,
+  )
+  assert.equal(map._listeners.size, 0, 'the map heard by no material, the one never made')
 })

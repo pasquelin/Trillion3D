@@ -1,6 +1,13 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createFrameCap, skipsDisplayFrame } from '../cadence.ts'
-import { createFlight, paceTick, presentsAfter, slotPace, wantsCosts } from '../framePace.ts'
+import {
+  createFlight,
+  paceTick,
+  presentsAfter,
+  slotPace,
+  timesEvery,
+  wantsCosts,
+} from '../framePace.ts'
 import { createRefreshClock } from '../refreshClock.ts'
 import { renderScaleBounds, type RenderScale } from './renderScaleOption.ts'
 import { createTargetCap, currentDisplay, FALLBACK_REFRESH_MS, PERIOD } from './scaleTargets.ts'
@@ -70,6 +77,9 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
   get pacing() {
     return wantsCosts(cap.pace)
   },
+  get timesEvery() {
+    return timesEvery(cap.pace)
+  },
   get presentsAfter() {
     return presentsAfter(cap.pace)
   },
@@ -121,7 +131,8 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
  * edge scale (`edgeOf`); `vsm`, the shadow raster's (`vsmOf`);
  * `rules`, the heuristic's settings, written in place by the frame; `noteCpu(ms)`, the CPU time
  * of the engine's image just drawn; `pacing`, whether the frame pace wants the GPU times of the
- * images (`../framePace.ts`), which a fixed scale then samples; `presentsAfter`, the refreshes
+ * images (`../framePace.ts`), which a fixed scale then samples; `timesEvery`, whether it wants every
+ * image's rather than one in twelve (`../framePace.ts` `timesEvery`); `presentsAfter`, the refreshes
  * after its start the loop's image waits to be put on the canvas, the last before the next frame
  * can begin where the pace spaces the frames, or the one after where a frame begun before it holds
  * its submit (`../framePace.ts`, `../loop/slot.ts` `presentAtSlot`); `flight`, when each main image

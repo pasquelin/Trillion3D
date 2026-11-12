@@ -139,12 +139,13 @@ void aimLegs(Rig &rig) {
 }
 
 /// Moves the aims so that their centre of mass is the body's own, across up — what holds the pose
-/// then gives its centre no push —: every part but the legs that reach their ankles' aims, which
-/// reach them anew from the hips as moved, lowered as far as that reach then asks, never raised;
-/// the arms whose hands are held at a point reach it anew from the shoulders as moved. A leg or an
-/// arm reaching anew carries its own centre about half as far as its hip or shoulder
-/// (`PLANTED_FOLLOWS`); what that leaves is moved once more. Returns how far it lowered the pelvis:
-/// past a planted leg's length across up, the drop that loses the balance, none made.
+/// then gives its centre no push; a part held by none counted where it stands —: every part but
+/// the legs that reach their ankles' aims, which reach them anew from the hips as moved, lowered as
+/// far as that reach then asks, never raised; the arms whose hands are held at a point reach it
+/// anew from the shoulders as moved. A leg or an arm reaching anew carries its own centre about
+/// half as far as its hip or shoulder (`PLANTED_FOLLOWS`); what that leaves is moved once more.
+/// Returns how far it lowered the pelvis: past a planted leg's length across up, the drop that
+/// loses the balance, none made.
 float centreStance(Rig &rig, Vec3 up) {
   Reflexes &r = rig.reflexes;
   std::vector<RagdollPartState> &parts = rig.parts;
@@ -152,16 +153,22 @@ float centreStance(Rig &rig, Vec3 up) {
   float lowered = 0;
   for (int pass = 0; pass < 2; ++pass) {
     Vec3 sum = Vec3::sZero();
-    float follows = 0;
+    float follows = 0, loose = 0;
+    // A part no hold draws to its aim — an arm hanging from its grip (`holdGrip`), a part the page
+    // holds by none — is pushed by none: it counts where it stands, and goes with no aim. Counted
+    // where it is aimed, what holds the others would push the body by as far as it stands from it.
+    auto unheld = [&](int i) { return parts[size_t(i)].driveHold <= 0; };
     for (size_t i = 0; i < parts.size(); ++i) {
-      sum += aimedAt(parts[i], parts[i].centre) * parts[i].mass;
-      if (reachingPart(rig, int(i))) follows += parts[i].mass;
+      sum += (unheld(int(i)) ? parts[i].nowCentre : aimedAt(parts[i], parts[i].centre)) * parts[i].mass;
+      if (unheld(int(i))) loose += parts[i].mass;
+      else if (reachingPart(rig, int(i))) follows += parts[i].mass;
     }
     for (int s = 0; s < 2; ++s)
       for (int i : {r.arms[s].upper, r.arms[s].lower, r.arms[s].hand})
-        if (held[s] && i >= 0) follows += parts[i].mass;
+        if (held[s] && i >= 0 && !unheld(i)) follows += parts[size_t(i)].mass;
     // The pose's own centre is set under the parts' own: what the body carries is no part of it.
-    Vec3 move = flat(flat(r.own, up) - sum / r.mass, up) * (r.mass / std::max(r.mass - (1 - PLANTED_FOLLOWS) * follows, 1e-3f));
+    float moved = r.mass - (1 - PLANTED_FOLLOWS) * follows - loose;
+    Vec3 move = flat(flat(r.own, up) - sum / r.mass, up) * (r.mass / std::max(moved, 1e-3f));
     if (move.LengthSq() < CENTRED * CENTRED) break;
     float drop = dropToReach(rig, up, move);
     if (drop > 1e8f) return drop;
@@ -256,16 +263,31 @@ bool plantFeet(Rig &rig, Vec3 up, Polygon &support) {
     leg.down = on != 0;
     if (!on) continue;
     if (!leg.planted) {
-      plant(rig, leg, ankleNow(rig, leg), up);
+      // Coming down from the air it is planted on the ground under it, as far over it as its
+      // soles stand (`Reflexes::clear`): planted where it still hangs, it would stand that much
+      // in the air. A sole that stands in the ground — its capsule thicker than the foot it
+      // wraps, its model set a little low — is planted on it: the ground holds it there, however
+      // far under it its animation does, and lifts it out.
+      float hangs = gap < 0 ? gap : r.unsupported > 0 ? std::max(gap - std::max(r.clear, 0.0f), 0.0f) : 0.0f;
+      plant(rig, leg, ankleNow(rig, leg) - up * hangs, up);
       if (leg.foot >= 0) leg.footTurn = rig.parts[leg.foot].nowTurn;
       least = std::min(least, gap);
     }
     footprint(rig, leg, on, up, support);
     any = true;
   }
-  // As its latest plant on its feet finds it, the first with none yet: a landing from a hop
-  // presses its soles into the ground.
-  if (least < 1e8f && (r.clear < 0 || r.unsupported <= 0)) r.clear = std::max(least, 0.0f);
+  // As its latest plant on its feet finds it: a landing presses its soles into the ground, and a
+  // foot coming down is seen over it from as far as it is looked for — neither is how far its
+  // animation holds its soles over the ground.
+  if (least < 1e8f && r.unsupported <= 0) r.clear = std::max(least, 0.0f);
+  // Its stance stands on the ground under its lowest planted sole (`Reflexes::level`).
+  float under = 1e9f, clip = 1e9f;
+  for (const Leg &leg : r.legs) {
+    const RagdollPartState &sole = rig.parts[soleOf(leg)];
+    clip = std::min(clip, lowest(sole, sole.at, sole.atTurn, up));
+    if (leg.planted) under = std::min(under, leg.plantLow);
+  }
+  if (under < 1e8f) r.level = under - clip;
   hullOf(support, up);
   return any;
 }
@@ -450,9 +472,12 @@ Quat hipBend(Rig &rig, float trunk, Vec3 front, Vec3 up, float dt) {
   r.hips += far > most ? change * (most / far) : change;
   float bent = r.hips.Length();
   Quat bend = bent < 1e-6f ? Quat::sIdentity() : Quat::sRotation(r.hips / bent, bent);
-  if (r.fold <= 0) return bend;
-  Vec3 over = up.Cross(front);
-  return over.IsNearZero() ? bend : (bend * Quat::sRotation(over.Normalized(), r.fold)).Normalized();
+  if (r.fold > 0)
+    if (Vec3 over = up.Cross(front); !over.IsNearZero()) bend = (bend * Quat::sRotation(over.Normalized(), r.fold)).Normalized();
+  // Then what an act bends it by, about its own axis across up (`Acts::bend`).
+  if (float asked = r.acts.live ? r.acts.bend.Length() : 0.0f; asked > 1e-6f)
+    bend = (Quat::sRotation(r.acts.bend / asked, asked) * bend).Normalized();
+  return bend;
 }
 
 /// The balance of a standing body over a step of `dt`: false when it is lost.
@@ -463,15 +488,34 @@ bool balance(Rig &rig, float dt) {
   Polygon support;
   // No sole down, a step on its way or not, counts toward the fall: a step leaves from a foot.
   bool touching = feetDown(rig, at.up, support, dt);
-  if (r.unsupported > UNSUPPORTED_TIME || trunkTilt(rig) < TILT_LOST) return false;
-  // Held back at an edge, it leans its weight away from it (`ragdollEdge.cpp`).
+  if (trunkTilt(rig) < TILT_LOST) return false;
+  // Held back at an edge, it leans its weight away from it (`ragdollEdge.cpp`); an act leans it
+  // its own way, and may leave it part of its weight (`Acts::lean`, `Acts::weigh`).
   float pull = world().system->GetGravity().Length();
+  if (r.acts.live) pull *= r.acts.weigh;
+  // Off the ground it still lands on its feet from a drop its legs take (`fall.land`): lost once
+  // no foot has been down for longer than a fall from that height lasts, never sooner than a hop
+  // — a hop past, at once when a lift or its own grip holds it up, it waits for no landing, nor
+  // when it was thrown up faster than a fall from that height lands: the speed it left the ground
+  // at, its speed up now and what its weight has taken of it since.
+  float land = 2 * rig.tuned[TUNE_FALL_LAND], thrown = r.velocity.Dot(at.up) + pull * r.unsupported;
+  bool waits = !r.acts.borne && !hangs(rig) && (thrown <= 0 || thrown * thrown <= land * pull);
+  if (r.unsupported > std::max(UNSUPPORTED_TIME, waits ? std::sqrt(land / std::max(pull, 1e-3f)) : 0.0f)) return false;
   Vec3 reference = pendulumOf(rig, at, pull) + teeterLean(rig), within;
+  if (r.acts.live) reference += r.acts.lean;
   // Its weight is asked no further than its feet hold it: leant past them it would never stand
   // steady, and a teeter never end.
   if (float off = outside(support, reference, at.up, within); touching && off > LEAN_WITHIN * support.pad)
     reference = within + (reference - within) * (LEAN_WITHIN * support.pad / off);
   Vec3 xi = at.centre + flat(r.velocity, at.up) / at.omega;
+  // What pushes it steadily (`Acts::push`) carries a pendulum as a centre a/ω² further along the
+  // push would be: its capture point is read there, so it leans into the push by as much — no
+  // further than `lean.into`: past it the push carries it, and it steps.
+  if (r.acts.live) {
+    Vec3 carried = r.acts.push / Square(at.omega);
+    float far = carried.Length(), most = rig.tuned[TUNE_LEAN_INTO];
+    xi += far > most ? carried * (most / far) : carried;
+  }
   // The centre of pressure: the capture point driven to the reference, within the soles; past
   // them, the line of the ground's force goes on while its trunk and arms take the momentum.
   Vec3 want = xi + (xi - reference), nearest, caught, front = facing(rig, at.up);
@@ -489,7 +533,7 @@ bool balance(Rig &rig, float dt) {
   // over it.
   bool past = r.swing < 0 && out > STEP_SLACK && out > brought(rig, held, at.omega, weight) + STEP_SLACK;
   r.reacting = past ? r.reacting + dt : 0;
-  bool steps = past && touching && (r.steps > 0 || r.reacting > rig.tuned[TUNE_BODY_REACTION]);
+  bool steps = past && touching && (r.steps > 0 || r.reacting > reactionOf(rig));
   bool answered = !past || !touching || (steps ? startStep(rig, xi, at) : canStep(rig, xi, at));
   if (!answered && !teeterHolds(rig, out)) return false;
   if (r.swing >= 0) swingStep(rig, xi, at, dt);
@@ -498,12 +542,12 @@ bool balance(Rig &rig, float dt) {
   if (touching && r.swing < 0 && out <= 0 && beyond <= support.pad)
     giveBack(rig, held, support, want, at.up, weight, dt);
   Quat bend = hipBend(rig, held.trunk, front, at.up, dt);
-  // Its pose is held about its centre: across up on its feet, whole off the ground, where
-  // nothing but its weight moves it.
+  // Its pose is held about its centre: across up on its feet, at the level they stand
+  // (`Reflexes::level`); whole off the ground, where nothing but its weight moves it.
   Vec3 shift = r.own - at.clipCentre;
   Quat turn = stanceTurn(r, at.up);
   for (Leg &leg : r.legs) readKnee(rig, leg);
-  float drop = aimStance(rig, at, touching ? flat(shift, at.up) : shift, turn, bend);
+  float drop = aimStance(rig, at, touching ? flat(shift, at.up) + at.up * r.level : shift, turn, bend);
   if (drop - r.crouch > DROP_LOST * legLength(r)) return false;
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     RagdollPartState &part = rig.parts[i];
@@ -512,6 +556,7 @@ bool balance(Rig &rig, float dt) {
   }
   // The ground pushes through the soles on it alone.
   if (touching) push(rig, (at.centre - pressure) * (at.omega * at.omega), dt);
+  r.aloft = !touching;
   return true;
 }
 
@@ -596,6 +641,8 @@ void loseBalance(Rig &rig) {
   r.swing = -1;
   r.bits = (r.bits & ~uint32_t(RAGDOLL_STATUS_STUMBLING)) | RAGDOLL_STATUS_LOST;
   for (Leg &leg : r.legs) leg.planted = leg.anchored = false;
+  // The level its feet stood at is not the one it stands up at: its model is put where it rises.
+  r.level = 0;
   r.hips = r.taken = Vec3::sZero();
   r.unbraced = r.guard = r.reacting = r.circle = 0;
   rig.aimed = false;
@@ -608,7 +655,7 @@ void stand(Rig &rig, float dt) {
   Reflexes &r = rig.reflexes;
   // Nothing weighs without gravity: there is no balance to keep, and its pendulum has no rate.
   bool balancing = r.balance > 0 && legsSimulated(rig) && world().system->GetGravity().LengthSq() > 1e-6f;
-  bool posing = r.shot.time >= 0 || targetsRun(rig);
+  bool posing = r.shot.time >= 0 || targetsRun(rig) || r.acts.live;
   // Its balance let go of — the reflex set to 0, its legs taken back by the animation —, its trunk
   // gives back no momentum it took; the step it was taking and the feet it stood on are no more:
   // it neither stumbles nor teeters.
@@ -636,6 +683,7 @@ void stand(Rig &rig, float dt) {
   }
   r.reposed = false;
   if (balancing && !balance(rig, dt)) return loseBalance(rig);
+  r.balanced = balancing;
   // Its balance off — or its legs the animation's —, a shot's spin turns what stands on its pelvis
   // all the same, about it: its hips keep the heading its legs stand at.
   if (!balancing && r.shot.turned != 0)
@@ -645,8 +693,10 @@ void stand(Rig &rig, float dt) {
   bool teetering = balancing && (r.bits & RAGDOLL_STATUS_TEETERING);
   r.circle = teetering ? std::min(1.0f, r.circle + dt / CIRCLE_RISE) : std::max(0.0f, r.circle - dt / CIRCLE_RISE);
   if (posing || r.circle > 0) {
-    // Its arms' circling, then what the page and a shot ask of its head and arms.
+    // Its arms' circling, what its acts pose, then what the page and a shot ask of its head and
+    // arms.
     windmillArms(rig, r.windmill * smooth(r.circle), dt, Pose::Aimed);
+    poseActs(rig, Pose::Aimed);
     poseTargets(rig, dt, Pose::Aimed);
     poseShot(rig, dt, Pose::Aimed);
     grabStep(rig, dt, Pose::Aimed);

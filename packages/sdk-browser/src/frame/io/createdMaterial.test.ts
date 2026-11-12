@@ -115,10 +115,14 @@ test('a drawable of blended clusters is refused another surface by name', async 
   try {
     await backend.prepare()
     const made = api.createMaterial({ alphaMode: 'blend', opacity: 0.5 }).id
+    // No class move — blended before and after —: the surface its forward copies wear, which the
+    // open laid out and no rows place to join the session again.
     assert.throws(
       () => api.assignMaterial('0/0', made),
       (error: { code?: string; message: string }) =>
-        refused(error) && /forward pass/.test(error.message),
+        refused(error) &&
+        /forward pass/.test(error.message) &&
+        !/from blend to blend/.test(error.message),
     )
   } finally {
     close()

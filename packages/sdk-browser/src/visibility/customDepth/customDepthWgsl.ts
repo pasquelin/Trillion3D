@@ -2,7 +2,7 @@ import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
 import { wgslBlock, wgslStruct } from '../../../../math/src/wgsl/decl.ts'
-import { PLACEMENT_INFO } from '../../geometry/dag/info/placementInfoLayout.ts'
+import { PLACEMENT_INFO_PLAIN } from '../../geometry/dag/info/placementInfoLayout.ts'
 import {
   CUSTOM_DEPTH_MASK_SHIFT,
   CUSTOM_DEPTH_VALUE_MASK,
@@ -13,7 +13,7 @@ import { visPageIndex, visRowIn } from '../visWords.ts'
 /** The format of the custom stencil target: two unsigned 16-bit channels, the stencil value in the second (where a combined depth and stencil texture reads it). */
 export const CUSTOM_STENCIL_FORMAT: GPUTextureFormat = 'rg16uint'
 
-const PLACEMENT_STRUCT = wgslStruct('PlacementInfo', [], PLACEMENT_INFO.wgsl)
+const PLACEMENT_STRUCT = wgslStruct('PlacementInfo', [], PLACEMENT_INFO_PLAIN.wgsl)
 
 /** What the emission reads of a drawn row: the cluster a pixel shows and the stencil its object's word writes. */
 const CUSTOM_DEPTH_READ = wgslBlock(

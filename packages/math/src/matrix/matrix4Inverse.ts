@@ -14,25 +14,29 @@
  * letters are `m` in order, a column of four at a time. Each `c` is six terms, one entry from each
  * of three rows, the two upper ones multiplied first, summed in this one fixed order: floating-point
  * addition is not associative, so the order is part of the output's bits. In one body, no loop nor
- * scratch: V8 finds each product shared between cofactors once (150 to 26 ns, measured).
+ * scratch: the optimiser finds each product shared between cofactors once (150 to 26 ns,
+ * measured). Its entries are read from one kind of array whatever its callers hold — an input of
+ * another kind than `Float64Array` read into doubles first (`doublesOf`), the same numbers —: read
+ * past four kinds, each double came back boxed.
  */
 export function invertMatrix4(out: Float64Array, input: ArrayLike<number>) {
-  const a = input[0]
-  const b = input[1]
-  const c = input[2]
-  const d = input[3]
-  const e = input[4]
-  const f = input[5]
-  const g = input[6]
-  const h = input[7]
-  const i = input[8]
-  const j = input[9]
-  const k = input[10]
-  const l = input[11]
-  const m = input[12]
-  const n = input[13]
-  const o = input[14]
-  const p = input[15]
+  const s = input instanceof Float64Array ? input : doublesOf(input)
+  const a = s[0]
+  const b = s[1]
+  const c = s[2]
+  const d = s[3]
+  const e = s[4]
+  const f = s[5]
+  const g = s[6]
+  const h = s[7]
+  const i = s[8]
+  const j = s[9]
+  const k = s[10]
+  const l = s[11]
+  const m = s[12]
+  const n = s[13]
+  const o = s[14]
+  const p = s[15]
   const c0 = j * o * h - n * k * h + n * g * l - f * o * l - j * g * p + f * k * p
   const c1 = -(j * o * d) + n * k * d - n * c * l + b * o * l + j * c * p - b * k * p
   const c2 = f * o * d - n * g * d + n * c * h - b * o * h - f * c * p + b * g * p
@@ -70,4 +74,15 @@ export function invertMatrix4(out: Float64Array, input: ArrayLike<number>) {
   out[14] = c14 * r
   out[15] = c15 * r
   return out
+}
+
+/** Scratch: an input of another kind than `Float64Array`, read as doubles (`doublesOf`). */
+const doubles = /* @__PURE__ */ new Float64Array(16)
+
+/** The sixteen first numbers of `input` in `doubles`, each as it reads — a missing one NaN —: the
+ *  one array kind the inverse reads. The input is read whole before the inverse writes, so it may
+ *  share the output's buffer. */
+function doublesOf(input: ArrayLike<number>) {
+  for (let k = 0; k < 16; k++) doubles[k] = input[k]
+  return doubles
 }

@@ -152,12 +152,14 @@ export function finishLayoutEntries(clouds: boolean) {
   ] as const
 }
 
-/** The trace of the bounces' rays and the finish of each bounce: the layouts of their two groups, the first the paths' and the sky's and lights', the second the scene trace's and the hits'; with `clouds`, the first group also binds the clouds. */
+/** The trace of the bounces' rays and the finish of each bounce: the layouts of their two groups, the first the paths' and the sky's and lights', the second the scene trace's and the hits'; with `clouds`, the first group also binds the clouds;
+ *  with `copies`, the trace writes each hit's copy words beside its record (`ptTraceProgram`). */
 function traceStages(
   device: GPUDevice,
   programs: SceneMaskPrograms,
   clouds: boolean,
   weighted: boolean,
+  copies: boolean,
 ) {
   const B = PT_TRACE_BINDINGS
   const first = PT_TRACE_SCENE.first
@@ -184,8 +186,8 @@ function traceStages(
     entries: finish1Entries,
   })
   const traceModule = device.createShaderModule({
-    label: `Trillion3D path tracer trace ${sceneMaskKey(programs)}`,
-    code: ptTraceProgram(programs, clouds),
+    label: `Trillion3D path tracer trace ${sceneMaskKey(programs)}${copies ? ' copies' : ''}`,
+    code: ptTraceProgram(programs, clouds, copies),
   })
   const finishModule = device.createShaderModule({
     label: `Trillion3D path tracer finish ${sceneMaskKey(programs)}`,
@@ -448,8 +450,9 @@ function pipelinesOf(
   }
 }
 
-/** The sets of pipelines: with the clouds traced or not, and for a view whose pixels hold several closures (`Closures`) the finish reads the weight of the closure the shade of the hits chose (`ptHitMaterialStride`). */
-export type PathTracingVariant = 'plain' | 'clouds' | 'plainClosures' | 'cloudsClosures'
+/** The sets of pipelines: with the clouds traced or not, for a view whose pixels hold several closures (`Closures`) the finish reads the weight of the closure the shade of the hits chose (`ptHitMaterialStride`),
+ *  and in a session whose hits carry a copy's words (`Copies`, `ptHitBytes`) the trace writes them. */
+export type PathTracingVariant = `${'plain' | 'clouds'}${'' | 'Closures'}${'' | 'Copies'}`
 
 /**
  * The path tracer's pipelines on `device`, each prepared off the frame: the stages that cast rays are made once for each set of graph masks `programs` the rays
@@ -460,7 +463,13 @@ const pathTracingPipelinesOver = oncePerDeviceOverPrograms(
   (device: GPUDevice, key: PathTracingVariant, programs): PathTracingPipelines =>
     pipelinesOf(
       device,
-      traceStages(device, programs, key.startsWith('clouds'), key.endsWith('Closures')),
+      traceStages(
+        device,
+        programs,
+        key.startsWith('clouds'),
+        key.includes('Closures'),
+        key.endsWith('Copies'),
+      ),
     ),
 )
 

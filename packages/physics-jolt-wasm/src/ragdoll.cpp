@@ -242,8 +242,10 @@ bool drive(Rig &rig, const uint32_t *w) {
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     const uint32_t *p = w + RAGDOLL_DRIVE_WORDS + i * RAGDOLL_DRIVE_PART_WORDS;
     RagdollPartState &part = rig.parts[i];
-    part.muscle = std::max(f32(p), 0.0f);
-    part.hold = Clamp(f32(p + 1), 0.0f, 1.0f);
+    part.askMuscle = std::max(f32(p), 0.0f);
+    part.askHold = Clamp(f32(p + 1), 0.0f, 1.0f);
+    part.muscle = part.loose ? 0.0f : part.askMuscle;
+    part.hold = part.loose ? 0.0f : part.askHold;
     part.kinematic = f32(p + 2) != 0;
   }
   setReflexes(rig, w, was);
@@ -308,14 +310,16 @@ void measureStatus(Rig &rig) {
   // Fallen past half its standing height, up again within a quarter of it; dropped to its knees
   // (`ragdollShot.cpp`) it has not fallen yet. Lying, its fall landed it — on the ground, or still
   // across what bears it off its feet, a wall, a rail, however high —: it has fallen.
-  bool kneels = rig.controller && rig.reflexes.shot.kneel >= 0;
+  // On its own feet — its balance held at this step — it has not fallen, however far under its
+  // animation it stands: down a kerb, landed from a drop.
+  bool kneels = rig.controller && rig.reflexes.shot.kneel >= 0, stands = rig.controller && rig.reflexes.balanced;
   bool lies = rig.controller && (rig.reflexes.phase == Phase::Lying || rig.reflexes.phase == Phase::Rested);
-  if (lies || (drop > 0.5f * rig.stand && !kneels)) fallen = true;
-  else if (drop < 0.25f * rig.stand) fallen = false;
+  if (lies || (drop > 0.5f * rig.stand && !kneels && !stands)) fallen = true;
+  else if (drop < 0.25f * rig.stand || stands) fallen = false;
   // Lying still, put to sleep by this step: at rest in it, told with its sleep. A rig the level of
   // detail paused keeps its phase.
   if (asleep && rig.controller && rig.mode != RAGDOLL_ASLEEP) restAsleep(rig);
-  uint32_t bits = rig.reflexes.bits | handStatus(rig);
+  uint32_t bits = rig.reflexes.bits | handStatus(rig) | actStatus(rig) | (rig.broken ? RAGDOLL_STATUS_BROKEN : 0);
   rig.status = (asleep ? RAGDOLL_STATUS_ASLEEP : 0) | (fallen ? RAGDOLL_STATUS_FALLEN : 0) | bits;
 }
 
@@ -344,6 +348,10 @@ void writeRig(Rig &rig) {
   state.push_back(rig.id);
   state.push_back(uint32_t(rig.parts.size()));
   state.push_back(rig.status);
+  // The parts whose joint is broken, a bit a part by its rank: its first 32.
+  uint32_t broken = 0;
+  for (size_t i = 0; rig.broken && i < rig.parts.size() && i < 32; ++i) broken |= uint32_t(rig.parts[i].broken) << i;
+  state.push_back(broken);
   const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     BodyLockRead lock(locks, rig.ragdoll->GetBodyID(int(i)));
@@ -384,15 +392,27 @@ uint32_t wordsOf(const uint32_t *w) {
     case RAGDOLL_WEAPON: return RAGDOLL_WEAPON_WORDS;
     case RAGDOLL_SHOT: return RAGDOLL_SHOT_WORDS;
     case RAGDOLL_LIMITS: return RAGDOLL_LIMITS_WORDS + w[2] * RAGDOLL_LIMITS_PART_WORDS;
+    case RAGDOLL_ACT: return RAGDOLL_ACT_WORDS;
     default: return RAGDOLL_TUNE_WORDS + w[2];
   }
 }
 
 /// Takes the RAGDOLL_TUNE at `w`: every tuning value at once; false when it holds another count.
+/// One that changes a value wakes the body: at rest — an arm held at its aim —, it takes its new
+/// tuning in this very step, where it kept its pose until something else woke it. The tuning a
+/// ragdoll is made with wakes none: made again where it lay, it lies on asleep (`Rig::fresh`).
+/// Its broken joints take the `fracture` it now holds (`tuneBreaks`).
 bool tune(Rig &rig, const uint32_t *w) {
   if (w[2] != TUNE_COUNT) return false;
-  for (uint32_t k = 0; k < TUNE_COUNT; ++k)
-    if (float value = f32(w + RAGDOLL_TUNE_WORDS + k); std::isfinite(value)) rig.tuned[k] = value;
+  bool changed = false;
+  for (uint32_t k = 0; k < TUNE_COUNT; ++k) {
+    float value = f32(w + RAGDOLL_TUNE_WORDS + k);
+    if (!std::isfinite(value) || value == rig.tuned[k]) continue;
+    rig.tuned[k] = value;
+    changed = true;
+  }
+  if (changed && !rig.fresh) rouseRig(rig);
+  if (changed) tuneBreaks(rig);
   return true;
 }
 
@@ -412,13 +432,7 @@ bool limit(Rig &rig, const uint32_t *w) {
     if (readLimits(part, l, l + 4)) rig.soft = true;
     bool same = was[0] == part.aboutNormal && was[1] == part.aboutPlane;
     if (same && was[2] == part.twistMin && was[3] == part.twistMax) continue;
-    SwingTwistConstraint &joint = *part.constraint;
-    joint.SetPlaneHalfConeAngle(part.aboutNormal);
-    joint.SetNormalHalfConeAngle(part.aboutPlane);
-    // Its twist opened down first: its two ends never cross between the calls.
-    joint.SetTwistMinAngle(-JPH_PI);
-    joint.SetTwistMaxAngle(part.twistMax);
-    joint.SetTwistMinAngle(part.twistMin);
+    setLimits(part, part.broken ? rig.tuned[TUNE_FRACTURE_GIVE] : 0.0f);
   }
   return true;
 }
@@ -432,6 +446,7 @@ bool run(Rig &rig, const uint32_t *w) {
     case RAGDOLL_WEAPON: return (setWeapon(rig, w), true);
     case RAGDOLL_SHOT: return (takeShot(rig, w), true);
     case RAGDOLL_LIMITS: return limit(rig, w);
+    case RAGDOLL_ACT: return setAct(rig, w);
     default: return tune(rig, w);
   }
 }
@@ -456,6 +471,7 @@ void dropRagdollOf(uint32_t index) {
   Rig *rig = rigAt(w.slots[index].rig);
   if (!rig) return;
   releaseGrips(*rig, RAGDOLL_HAND_LEFT | RAGDOLL_HAND_RIGHT);
+  dropActs(*rig);
   // It holds and carries nothing more, and no other ragdoll grips, aims with or carries its parts:
   // a grip left on one would keep a body freed with the ragdoll.
   for (Weapon &weapon : rig->reflexes.targets.weapons) {
@@ -485,6 +501,7 @@ void driveRagdolls(float dt) {
   for (Rig &rig : rigs) {
     if (!rig.ragdoll || rig.mode == RAGDOLL_ASLEEP) continue;
     stepTargets(rig);
+    breakParts(rig, dt);
     rig.measured = false;
     // Its reflexes at rest, asleep and asked nothing new — with none, the pose follower idle and
     // asked nothing new —: what they would drive stands still.

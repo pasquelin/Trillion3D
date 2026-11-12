@@ -4,6 +4,7 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { createWorldCuts, type Cut } from './cuts.ts'
 import { firstMaterial } from '../../../../sdk-core/src/contracts/material.ts'
 import { createWorldMaterials, type MaterialEntry } from './materials/materials.ts'
+import { claimGraph } from '../../materials/graph/graphSaid.ts'
 import { createWorldBatches } from './batches.ts'
 import { createWorldRanks } from './ranks.ts'
 import { createWorldModels } from './models/models.ts'
@@ -82,6 +83,8 @@ export function createWorldContents(
     changed: members.changed,
     /** A node entered the scene (`SceneLink.entered`). */
     entered: members.entered,
+    /** Whether the session draws `model`: joined and shown (`ModelJoins.shown`). */
+    modelDrawn: (model: object) => state.joins.shown(model as LoadedModel),
     /** Settles once the batches and models handed to the session have been taken or refused. */
     get joining() {
       return joining(state)
@@ -669,11 +672,13 @@ function joining(state: ContentsState) {
 }
 
 /** The world's materials, telling `notices` what of them a surface does not draw: a parameter
- *  (`noticeNotDrawn`) or a material's domain (`noticeDomainNotDrawn`). */
+ *  (`noticeNotDrawn`) or a material's domain (`noticeDomainNotDrawn`); what is said of the graph of
+ *  a copy they make is said on `notices` alone (`claimGraph`). */
 const materialsTelling = (notices: WorldNotices) =>
   createWorldMaterials(
     (parameter, reason) => noticeNotDrawn(notices, parameter, reason),
     (domain, reason) => noticeDomainNotDrawn(notices, domain, reason),
+    (graph) => claimGraph(graph, notices),
   )
 
 /** Sizes the batches and gathers what the next session opens on; marks it opened. Holds the

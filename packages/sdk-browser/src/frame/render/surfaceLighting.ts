@@ -95,6 +95,7 @@ import {
 import { reflects, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { encodeViewOverrides, finishUncomposed } from './viewOverrides.ts'
 import { encodeDecalEmission, encodeDecals } from '../../decals/decalFrame.ts'
+import { composingOnCanvas, placedOver } from '../io/displayRead.ts'
 
 /** The translucency lighting volume's compute pass, after the lit surfaces. */
 const volumeRun = new ComputeRun()
@@ -359,11 +360,12 @@ function encodeOverImage(
   encodeSceneDebug(rt, device, encoder, cam)
 }
 
-/** Whether the display colour is written beside the canvas: where something reads it, a filter
- *  or an overlay drawn over it (`canvas` false: the image is not composed onto the canvas, now or
- *  at its slot), else the canvas alone, which holds the image (`composed`) for the held frames. A
- *  reader of the display colour composes it again from what is kept (`freshDisplay`). */
-const writesDisplayOf = (
+/** @internal Whether the display colour is written beside the canvas: where something reads it, a
+ *  filter or an overlay drawn over it (`canvas` false: the image is not composed onto the canvas,
+ *  now or at its slot), or a view placed on the main view's canvas, which puts its image back from
+ *  it (`placedOver`); else the canvas alone, which holds the image (`composed`) for the held frames.
+ *  A reader of the display colour composes it again from what is kept (`freshDisplay`). */
+export const writesDisplayOf = (
   rt: WebgpuPagesRuntime,
   canvas: boolean,
   filter: ReturnType<typeof beginDisplayFilter>,
@@ -371,7 +373,8 @@ const writesDisplayOf = (
   !canvas ||
   !!filter ||
   !!rt.context.effects?.stage('after-tone-mapping').length ||
-  displayBlendablesDrawn(rt)
+  displayBlendablesDrawn(rt) ||
+  placedOver(rt.views)
 
 /** The display image composed from the image the chain left (`image`), and what follows it: the display filter,
  *  the chain's passes after tone mapping, the canvas, the guides, the transparents' maps swapped, the lit image
@@ -403,19 +406,22 @@ function composeImage(
   const own = writesDisplayOf(rt, !!shown || keeps, filter)
     ? undefined
     : viewUniformCopy(gpu, device)
-  gpu.composedDisplay = gpu.displayTexture
+  // The display's state once this image is submitted (`displaySubmitted`); dropped, it is not.
+  gpu.composingDisplay = gpu.displayTexture
   // The linear image the materials in the place of the tone mapper read.
   noteToneSource(rt, composed?.color ?? gpu.hdrView!, !!accumulated)
   // Composed onto the canvas alone at its slot, the image is kept for it, composed nothing now.
-  gpu.canvasOnly =
+  const kept =
     keeps && own
       ? gpu.deferred!.keep(encoder, clear, composed, asIs, source, own)
       : gpu.deferred!.compose(encoder, gpu.displayView!, clear, shown, composed, asIs, source, own)
+  gpu.composingCanvas = kept && composingOnCanvas(gpu, kept)
   if (filter) endDisplayFilter(rt, filter, encoder, accumulated?.filter, shown)
   // The chain's passes after tone mapping, over the display image whole: an outline's line.
   encodeOverlayEffects(rt, device, encoder, shown)
-  // Composition and filter wrote the canvas what they wrote the display colour: it holds it. The
-  // difference's canvas holds no display colour: such a view is never held (`holdWebgpuFrame`).
+  // Composition and filter write the canvas what they write the display colour: it holds it once
+  // this image is submitted (`presenter.submitted`), never if it is dropped. The difference's
+  // canvas holds no display colour: such a view is never held (`holdWebgpuFrame`).
   if (difference && presentation) difference.encode(encoder, gpu.displayTexture!, presentation)
   else if (atlas && presentation) drawAtlasView(rt, device, encoder, presentation, gpu.displaySize)
   else if (presentation)

@@ -5,9 +5,11 @@
 export type {
   CompilationResult,
   CompilerEvent,
+  CompilerWarning,
   PrepareOptions,
   ProgressPointer,
   ReusedFolder,
+  TablesWarning,
 } from './compilerJob.ts'
 export type { HlodExpert, HlodOptions, HlodSimple } from './hlodOptions.ts'
 export type { HlodExpertOf, HlodLayer, HlodSimpleOf } from './hlodLayerAbi.ts'

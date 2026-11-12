@@ -5,7 +5,7 @@
  * (`brightnessOf`, the reading the compiler gives a glTF light back), a lamp's `distance` as its
  * range and a spot's cones as it is lit (`spotAnglesOf`). glTF aims a light down its node's `-z`;
  * the engine aims a spot or a sun at its `target`: the node is turned to face it, or, where turning
- * it would move what hangs below it, a child node holds the light, turned.
+ * it would move what hangs below it or a clip moves it, a child node holds the light, turned.
  */
 import type { Light } from '../../../../../sdk-core/src/world/light/light.ts'
 import { lampRecord } from '../../../../../sdk-core/src/world/light/lightRecord.ts'
@@ -52,10 +52,12 @@ function localAim(light: Light) {
   return light.worldToLocal(aim.add(eye)).normalize()
 }
 
-/** Whether `light`'s node may be turned to aim it: nothing exported below it, a pose written by
- *  its parts, and one scale on every axis (a turn then aims the light where it points). */
-const turnable = (light: Light, node: GltfNode, children: number) =>
+/** Whether `light`'s node may be turned to aim it: nothing exported below it, no clip moving it
+ *  (a channel's rotation would lose the aim), a pose written by its parts, and one scale on every
+ *  axis (a turn then aims the light where it points). */
+const turnable = (context: ExportContext, light: Light, node: GltfNode, children: number) =>
   children === 0 &&
+  !context.animated.has(light) &&
   !node.matrix &&
   light.scale.x > 0 &&
   light.scale.x === light.scale.y &&
@@ -76,7 +78,7 @@ export function writeLight(context: ExportContext, light: Light, node: GltfNode,
     return undefined
   }
   const turn = new Quaternion().setFromUnitVectors(FORWARD, local)
-  if (!turnable(light, node, children)) {
+  if (!turnable(context, light, node, children)) {
     const aimed: GltfNode = { rotation: turn.toArray(), extensions: cited }
     return { ...(light.name && { name: light.name }), ...aimed }
   }

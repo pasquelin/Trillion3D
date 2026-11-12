@@ -195,6 +195,9 @@ export type ClusterRoot<T> = {
   parked?: boolean
   /** True while the host hides the source node or one of its ancestors (`placement/hidden.ts`). */
   hidden?: boolean
+  /** True on a generation a class move replaced (`placement/append/classMoveSettle.ts`): parked
+   *  for good, whatever its row says, read by no row's follow, cloned for no new row. */
+  retired?: boolean
   /** Its mark, absent when 0: its surface's sprite bits (`spriteMark`), set at collection, and its
    *  casting bits (`castingMark.ts`) while its mesh or row casts no shadow or casts far ones
    *  (`followPlacementRows`, `followHostVisibility`). */

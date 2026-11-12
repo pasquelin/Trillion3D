@@ -11,7 +11,8 @@ import type { NodeKind } from '../world/material/graph/nodeSpecs.ts'
 export const MATERIAL_NODE_DESCRIPTIONS: Readonly<Record<NodeKind, string>> = {
   constant: 'A constant of one to four numbers.',
   scalarParameter: 'A scalar parameter, named, with its default value.',
-  vectorParameter: 'A vector or colour parameter, named, with its default value.',
+  vectorParameter:
+    'A vector or colour parameter of two to four numbers, named, with its default value: the wire it gives is its whole value (`rg`, `rgb` or `rgba`, a float of its count), and `set` takes as many numbers.',
   textureObject: 'A texture as an object, to wire into the `texture` input of samples.',
   textureParameter: 'A texture object that a parameter of this name replaces (`set`).',
   textureSample:
@@ -29,6 +30,10 @@ export const MATERIAL_NODE_DESCRIPTIONS: Readonly<Record<NodeKind, string>> = {
   worldPosition: 'The world position of the point shaded.',
   cameraPosition: 'The position of the camera.',
   objectPosition: 'The position of the object (of the light, in a light function).',
+  perInstanceRandom:
+    "The random number in `[0, 1)` of the copy of a model's instances drawn, each copy its own and the same at every image and in every pass, opaque or translucent — held to one of 16 384 parts, at its middle (the reference's `PerInstanceRandom`); 0 on any other object.",
+  perInstanceFadeAmount:
+    "How much of the copy of a model's instances drawn is left by its fade: 1 nearer than its start cull distance, falling to 0 at its end (the reference's `PerInstanceFadeAmount`); 1 on any other object.",
   vertexNormal: 'The normal of the vertex, in the world.',
   pixelNormal: 'The normal of the pixel, in the world.',
   vertexColor:

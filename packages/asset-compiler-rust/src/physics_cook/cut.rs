@@ -11,8 +11,9 @@
 //!
 //! Tiles follow the culling hierarchy: a node whose collision triangles fit `TILE_TRIANGLES` is
 //! one tile, a larger one hands its children down. Each tile is a Jolt `MeshShape` in object space,
-//! stored under the SHA-256 of its bytes like a page.
-use super::{hausdorff, height, mesh_shape};
+//! stored under the SHA-256 of its bytes like a page, beside the surface the page reads of the same
+//! triangles (`surface.rs`).
+use super::{hausdorff, height, mesh_shape, surface};
 use crate::dag::DagCluster;
 use crate::{Options, Result};
 use rayon::prelude::*;
@@ -106,18 +107,34 @@ pub(crate) fn store_shape(o: &Options, bytes: &[u8]) -> Result<Value> {
     Ok(crate::compiler::cache::storage::store_descriptor(o, bytes)?.0)
 }
 
-/// One tile: its triangles gathered, their vertices compacted, cooked and stored.
-fn tile(o: &Options, pos: &[f32], triangles: &[u32]) -> Result<Value> {
+/// The vertices `triangles` names in `pos`, each once in the order first named, and the
+/// triangles over them.
+fn compacted(pos: &[f32], triangles: &[u32]) -> (Vec<f32>, Vec<u32>) {
     let (used, indices) = first_use(triangles.iter().copied());
     let mut vertices = Vec::with_capacity(used.len() * 3);
     for source in used {
         let at = source as usize * 3;
         vertices.extend_from_slice(&pos[at..at + 3]);
     }
+    (vertices, indices)
+}
+
+/// The surface the page reads of the triangles `triangles` names in `pos` (`surface.rs`): its
+/// descriptor.
+fn surface_of(o: &Options, pos: &[f32], triangles: &[u32]) -> Result<Value> {
+    let (vertices, indices) = compacted(pos, triangles);
+    surface::store_surface(o, &vertices, &indices)
+}
+
+/// One tile: its triangles gathered, their vertices compacted, cooked and stored, with the surface
+/// the page reads of them.
+fn tile(o: &Options, pos: &[f32], triangles: &[u32]) -> Result<Value> {
+    let (vertices, indices) = compacted(pos, triangles);
     let (min, max) = aabb_of_f32(vertices.as_chunks::<3>().0.iter().copied());
     let mut descriptor = store_shape(o, &mesh_shape(&vertices, &indices)?)?;
     descriptor["triangles"] = json!(indices.len() / 3);
     descriptor["bounds"] = json!([min, max].concat());
+    descriptor["surface"] = surface::store_surface(o, &vertices, &indices)?;
     Ok(descriptor)
 }
 
@@ -218,8 +235,9 @@ pub(crate) fn collision_cut(
     (tiles_of(&flat, &ends), hausdorff)
 }
 
-/// The collision of one primitive: a height field when its triangles are a regular grid, else the
-/// collision cut in tiles. `source` is level 0, the triangles as drawn.
+/// The collision of one primitive: a height field when its triangles are a regular grid, its tile's
+/// surface the grid as drawn, else the collision cut in tiles. `source` is level 0, the triangles
+/// as drawn.
 pub(crate) fn cook_primitive(
     o: &Options,
     dag: &[DagCluster],
@@ -229,7 +247,9 @@ pub(crate) fn cook_primitive(
     source: &[u32],
 ) -> Result<Value> {
     if let Some(grid) = height::detect(pos, source) {
-        return height::cook(o, &grid);
+        let mut cooked = height::cook(o, &grid)?;
+        cooked["tiles"][0]["surface"] = surface_of(o, pos, source)?;
+        return Ok(cooked);
     }
     let t = tolerance(dag);
     let (gathered, error) = collision_cut(dag, order, culling, pos, source, t);

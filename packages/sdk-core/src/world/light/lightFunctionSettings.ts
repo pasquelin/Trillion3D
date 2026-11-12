@@ -5,7 +5,7 @@ import type { Material } from '../material/material.ts'
 import { Vector3 } from '../math/vector3.ts'
 import { listen } from '../observed.ts'
 import type { Light } from './light.ts'
-import { lightChanged } from './lightNumbers.ts'
+import { defineLightField, lightChanged } from './lightNumbers.ts'
 
 /** What a page may pass to a light about its light function. */
 export interface LightFunctionParameters {
@@ -161,13 +161,10 @@ export function define(proto: Light) {
     },
   })
   for (const name of SCALARS)
-    Object.defineProperty(proto, name, {
-      get(this: Light) {
-        return stateOf(this)[FIELD_OF[name]]
-      },
-      set(this: Light, value: number) {
-        stateOf(this)[FIELD_OF[name]] = value
-        lightChanged(this)
-      },
-    })
+    defineLightField(
+      proto,
+      name,
+      (light) => stateOf(light)[FIELD_OF[name]],
+      (light, value: number) => (stateOf(light)[FIELD_OF[name]] = value),
+    )
 }

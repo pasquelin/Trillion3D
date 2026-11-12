@@ -3,6 +3,7 @@ import type { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysi
 import type { Bodied } from './bodied.ts'
 import type { CookedMadeBody, NodeMove } from '../cooked/cookedBodies.ts'
 import type { CookedMade } from '../soft/cookedSoft.ts'
+import type { RagdollPartControl } from '../ragdoll/ragdollTypes.ts'
 import { createSimulatedIds } from '../simulatedIds.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Model, Placed } from '../tiles/tilePlace.ts'
@@ -11,7 +12,7 @@ import type { Model, Placed } from '../tiles/tilePlace.ts'
  *  it was made at, a dynamic one with the reach its tiles are loaded around (`reachOf`); a cooked
  *  tile of a model; a cooked soft body of one; a body one declares; or a part of a ragdoll
  *  (`../ragdoll/ragdollSession.ts`), which its contacts and the scene queries name its root by — a
- *  model, or any node holding skinned meshes. */
+ *  model, or any node holding skinned meshes —, the queries its part too (`partOf`). */
 export type SlotOwner =
   | {
       mesh: Bodied
@@ -22,7 +23,7 @@ export type SlotOwner =
   | { model: Model; tile: Placed }
   | { model: Model; soft: CookedMade }
   | { model: Model; body: CookedMadeBody }
-  | { model: Object3D; ragdoll: object }
+  | { model: Object3D; ragdoll: { _partOf(id: number): RagdollPartControl | null } }
 
 /** The node a slot's owner stands for: a page's mesh, or the model of a cooked or ragdoll body. */
 const nodeOf = (owner: SlotOwner) => ('mesh' in owner ? owner.mesh : owner.model)
@@ -63,6 +64,11 @@ function namedBy(of: SlotIds['of']) {
     objectOf(id: number) {
       const owner = of(id)
       return owner ? nodeOf(owner) : null
+    },
+    /** The part of a ragdoll an engine id names, or `null` for any other body. */
+    partOf(id: number) {
+      const owner = of(id)
+      return owner && 'ragdoll' in owner ? owner.ragdoll._partOf(id) : null
     },
   }
 }

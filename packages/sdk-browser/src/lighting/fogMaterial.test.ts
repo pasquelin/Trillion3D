@@ -142,7 +142,7 @@ test('the objects of a volume write their graph word, and their values one block
   assert.deepEqual([...words.slice(at(1), at(1) + 2)], [1, 0])
   assert.deepEqual([...words.slice(at(2), at(2) + 2)], [1, 2])
   assert.deepEqual([...new Float32Array(values.words.buffer, 0, 3)], [0.5, 0.25, 1])
-  a.graph!.set('albedo', [0.1, 0.2, 0.3])
+  a.graph!.set('albedo', [0.1, 0.2, 0.3, 1])
   values.reset()
   values.add(a, set, () => undefined)
   assert.deepEqual(
@@ -158,7 +158,7 @@ test('an object of the store changes with its graph: a write to the graph is a n
   const before = store.revision
   store.set('smoke', { graph })
   assert.equal(store.revision, before, 'the same graph at the same version changes nothing')
-  graph.set('albedo', [1, 1, 1])
+  graph.set('albedo', [1, 1, 1, 1])
   store.set('smoke', { graph })
   assert.equal(store.revision, before + 1, 'a value written to it does')
   assert.throws(

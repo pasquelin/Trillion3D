@@ -1,5 +1,5 @@
 import { EngineError } from '../../contracts/cache.ts'
-import { LIGHT_KIND, type AtmosphereSunIndex, type SceneLight } from './contracts.ts'
+import { LIGHT_KIND, type SceneLight } from './contracts.ts'
 import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
 import {
   internLightingChannels,
@@ -57,10 +57,6 @@ function validateIntensity(light: SceneLight, validated: SceneLight) {
     throw new EngineError('INVALID_SCENE_LIGHT', `${id}: intensity must be >= 0`, { intensity })
   validated.intensity = intensity
 }
-/** The index of the air's light a directional light is a candidate for: 0 or 1, no other — the air
- *  holds two (`LIGHT_NUMBER_RULES`). */
-export const validateAtmosphereSunIndex = (value: unknown, who: string) =>
-  ruledValue(LIGHT_NUMBER_RULES.atmosphereSunIndex, value, who) as AtmosphereSunIndex
 /** A switch of a light: a boolean when given. */
 function validateSwitch(
   light: SceneLight,

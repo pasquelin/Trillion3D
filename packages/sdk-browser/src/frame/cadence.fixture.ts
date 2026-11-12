@@ -19,7 +19,8 @@ type At = { refresh: number; free: number; busy?: number }
  *  a view is drawn beside the main one (`beside`, none by default); whether its images go on the
  *  canvas at their slot (`slotted`: no view placed over the main canvas), else each with its own
  *  submit; the images whose cost the GPU times, one in `every` and the next as the engine's timer
- *  reads them (`../diagnostic/time/gpu/admission.ts`), each filed `LAG` images on; the refreshes
+ *  reads them (`../diagnostic/time/gpu/admission.ts`) — every one while the pace asks it
+ *  (`timesEvery`, `prepare/timing.ts`) —, each filed `LAG` images on; the refreshes
  *  the browser gives a display frame at (`given`, every one by default — a battery saver gives every other); the GPU
  *  time of an image put on the canvas at its slot, its present's own submit (`present`, none by
  *  default). */
@@ -126,8 +127,9 @@ export function run(
       owed.push({ image: shown.length, due: k + control.presentsAfter })
     shown.push(Math.max(Math.ceil(at.free / period - 1e-9), k + 1) * period)
     control.drew(s, steer)
-    const image = begun.length - 1
-    if (image % every < Math.min(2, every)) late.push([cost, s, image])
+    const image = begun.length - 1,
+      timed = control.timesEvery ? 1 : every
+    if (image % timed < Math.min(2, timed)) late.push([cost, s, image])
     while (late.length && image - late[0][2] >= LAG) {
       const [gpuMs, scale] = late.shift()!
       control.observe(gpuMs, scale, steer)

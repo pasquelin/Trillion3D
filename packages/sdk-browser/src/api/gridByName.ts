@@ -5,7 +5,7 @@ import type { StreamingGrid } from './partitionFamily.ts'
  *  their declarations type and say them (`world.partition()`, `grids`). Its compiled shape — its
  *  rank, level, cell size and priority — is read only, none of them. */
 export type PartitionGridFields = Pick<StreamingGrid, 'loadingRange'>
-/** A field of a grid a form names. */
+/** A field of a grid a form names (`PartitionGridFields`). */
 export type PartitionGridField = keyof PartitionGridFields
 /** What field `N` holds; any field's value where the name is read at run time. */
 export type PartitionGridFieldValue<N extends string> = N extends PartitionGridField

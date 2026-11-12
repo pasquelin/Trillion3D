@@ -53,7 +53,7 @@ export function scaledRigOf(r: Pick<RagdollHandle, 'model' | 'asset'>) {
 }
 
 /** `r`'s rig (`scaledRigOf`) and the pose it is read, targeted and drawn by. */
-export function rigOf(r: Pick<RagdollHandle, 'model' | 'asset'>) {
+function rigOf(r: Pick<RagdollHandle, 'model' | 'asset'>) {
   const { scale, rig } = scaledRigOf(r)
   return { scale, rig, pose: createRagdollPose(rig, r.model) }
 }
@@ -195,6 +195,7 @@ export function makeMade(c: RagdollParts, ids: Ids, r: RagdollHandle): Made | nu
   writeTune(made, writer)
   writeDrive(made, writer)
   r._reach.remade()
+  r._acts.remade()
   r._scale = scale
   r._session = made.link = { invalidate: c.invalidate }
   r._engines = engines

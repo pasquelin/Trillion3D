@@ -80,6 +80,8 @@ function sessionQueries(c: SessionParts) {
     revision: () => s.revision,
     /** The node an engine id names (`SessionParts.objectOf`). */
     objectOf: c.objectOf,
+    /** The ragdoll part an engine id names, `null` for any other body (`BodySlots.partOf`). */
+    partOf: bodies.slots.partOf,
     /** The engine id of `node`'s body, the character's inner capsule for the camera it carries; -1
      *  while it is not simulated. */
     engineIdOf(node: Object3D) {

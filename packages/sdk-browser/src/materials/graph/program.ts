@@ -15,6 +15,7 @@ import { Slots } from './layout.ts'
 import { guarded, type GraphCheck } from './graphCheck.ts'
 import { blendStruct } from './closureBlend.ts'
 import { NOISE_WGSL, VECTOR_NOISE_WGSL } from './noiseWgsl.ts'
+import { GRAPH_INSTANCE_WGSL } from './instanceWgsl.ts'
 import { sampleRequest } from './nodesTexture.ts'
 import {
   noUses,
@@ -271,6 +272,8 @@ export interface BlockParts {
   readonly noise?: boolean
   /** Whether a node of the graph calls the vector noise functions. */
   readonly vectorNoise?: boolean
+  /** Whether a node of the graph reads what a copy carries (`GRAPH_INSTANCE_WGSL`). */
+  readonly instance?: boolean
 }
 
 /** The block that declares the values a graph reads, the functions of its outputs and, when it reads
@@ -281,7 +284,8 @@ export function programBlock(parts: BlockParts): WgslDecl {
   const blends = functions.some((f) => f.name === 'closureBlend')
   const text = `struct ${valuesStruct(suffix)}{v:array<vec4f,${Math.max(slots.vectors.length, 1)}>,t:array<vec4u,${slots.textureRows}>,}${blends ? `\n${blendStruct(suffix)}` : ''}
 ${functions.map((f) => outputText(f, suffix)).join('\n')}${ask ? `\n${askText(ask.body, suffix)}` : ''}`
-  return wgslBlock(`materialGraph(${hash}${suffix})`, dependencies(parts), text)
+  const instance = functions.some((f) => f.uses.instance)
+  return wgslBlock(`materialGraph(${hash}${suffix})`, dependencies({ ...parts, instance }), text)
 }
 
 /** The structure of the values a graph reads, alone: what a pass that evaluates some outputs of the
@@ -312,6 +316,7 @@ export const outputBlock = (
         sample: output.uses.textures ? sample : undefined,
         noise: output.uses.noise,
         vectorNoise: output.uses.vectorNoise,
+        instance: output.uses.instance,
       }),
     ],
     outputText(output, suffix),
@@ -324,9 +329,11 @@ function dependencies({
   sample,
   noise,
   vectorNoise,
-}: Pick<BlockParts, 'derivatives' | 'ask' | 'sample' | 'noise' | 'vectorNoise'>) {
+  instance,
+}: Pick<BlockParts, 'derivatives' | 'ask' | 'sample' | 'noise' | 'vectorNoise' | 'instance'>) {
   return [
     GRAPH_CONTEXT,
+    ...(instance ? [GRAPH_INSTANCE_WGSL] : []),
     ...(derivatives === 'neighbours' ? [NEIGHBOURS_WGSL] : []),
     ...(sample ? [sample, sampleLevelWgsl(sample)] : []),
     ...(ask ? [ask.request] : []),

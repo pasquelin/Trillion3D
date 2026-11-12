@@ -27,6 +27,7 @@ import { NO_VERTEX_WORDS, type CloudVertexText } from './cloudVertexText.ts'
 import { withWaterBody } from './water/waterBodyLane.ts'
 import { WATER_EXCLUSION_WGSL } from './water/waterExclusionTable.ts'
 import { blendVertexWgsl, cutBlendByPixel } from './vertexWgsl.ts'
+import { withCopies } from './copyLane.ts'
 import { clipDirective, type Clipping } from '../gpu/core/clipDistances.ts'
 import { BLEND_MAPS_WGSL } from './mapsWgsl.ts'
 import { blendLit } from './shaderSurface.ts'
@@ -219,7 +220,7 @@ export const blendFrontShader = (
     ? withWaterBody(NO_VERTEX_WORDS, { clouds: false, fog: false }, false)
     : NO_VERTEX_WORDS
   const code = wgslModule(
-    blendVertexWgsl(outputs >= 2, clipping, words, offsets, graphs.length > 0),
+    blendVertexWgsl(outputs >= 2, clipping, withCopies(words, graphs), offsets, graphs.length > 0),
     BLEND_MAPS_WGSL,
     frontStageWgsl(outputs, graphs, cut ? words : undefined),
     ...clipDirective(clipping),

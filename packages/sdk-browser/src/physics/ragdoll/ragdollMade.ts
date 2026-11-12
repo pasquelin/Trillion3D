@@ -250,8 +250,8 @@ export function showParts(made: Made) {
 }
 
 /** `made`'s frame: its get-up and recovery begun, the animation read, the targets of the frame's
- *  `steps`, its tuning, its joints' limits and its drive sent, then where its head and hands reach
- *  and the hits and shots asked since — on its bodies as the drive left them —, its bones drawn — a
+ *  `steps`, its tuning, its joints' limits and its drive sent, then where its head and hands reach,
+ *  what it is asked to do and the hits and shots asked since — on its bodies as the drive left them —, its bones drawn — a
  *  recovery moved on by `seconds` —, its parts shown; whether a recovery or a get-up goes on. */
 export function frameMade(made: Made, writer: CommandWriter, steps: number, seconds: number) {
   const gettingUp = getUpFrame(made, seconds)
@@ -264,13 +264,15 @@ export function frameMade(made: Made, writer: CommandWriter, steps: number, seco
   writeLimits(made, writer)
   writeDrive(made, writer, mode)
   made.ragdoll._reach.write(writer, made.id, made.reachSent, made.idOf)
+  made.ragdoll._acts.write(writer, made.id, made.measures, made.idOf)
   // Let go by the level of detail, it takes no strike: its bodies sleep or follow the animation.
   if (made.demoted) made.ragdoll._strikes.length = 0
   else writeStrikes(made.ragdoll._strikes, writer, made.id, made.engines)
   // Given back to the animation, it has neither fallen nor settled.
-  if (mode === RAGDOLL_MODE.animated && made.ragdoll._status) made.ragdoll._told(0, false)
+  if (mode === RAGDOLL_MODE.animated && made.ragdoll._status) made.ragdoll._told(0, 0, false)
   const shown = moved || made.moved || mode !== was
   const recovering = drawMade(made, moved, seconds)
+  made.ragdoll._recovering = recovering
   if (shown) showParts(made)
   return recovering || gettingUp
 }

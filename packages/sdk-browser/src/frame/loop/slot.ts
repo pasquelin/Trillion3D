@@ -6,7 +6,7 @@ import { onView } from '../backend/state/viewSwitch.ts'
 import { frameTargetsAwaited } from '../prepare/targetGrant.ts'
 import { abandonFrameEncoder, submitColorCopy } from '../render/encoder.ts'
 import { readsAfterHeld } from '../io/displayRead.ts'
-import type { KeptComposition } from '../../lighting/deferred/deferred.ts'
+import type { CanvasOnly } from '../backend/state/gpu.ts'
 import { flightSent } from '../framePace.ts'
 import { presentHeld } from './present.ts'
 
@@ -16,7 +16,7 @@ export type OwedImage = {
   /** When the image goes on the canvas, ms on the frames' clock (`presentDue`); NaN, none owed. */
   due: number
   /** What it was composed into: the canvas alone (`canvasOnly`) or the display colour. */
-  kept: KeptComposition | undefined
+  kept: CanvasOnly | undefined
   display: GPUTexture | undefined
   /** The held image: its last part, the selection riding in it, the size it was drawn at, and what
    *  follows its submit (`afterImage`). None while no frame holds its submit; its image waits for
@@ -112,7 +112,7 @@ function release(rt: WebgpuPagesRuntime, owed: OwedImage) {
  *  held since composed — into the same display colour where the owed one was copied from it. */
 function presentOwed(
   rt: WebgpuPagesRuntime,
-  kept: KeptComposition | undefined,
+  kept: CanvasOnly | undefined,
   display: GPUTexture | undefined,
   heldSince: boolean,
 ) {
@@ -126,7 +126,8 @@ function presentOwed(
   } finally {
     gpu.canvasOnly = canvasOnly
     gpu.composedDisplay = composedDisplay
-    if (composedSince) gpu.presenter?.forget()
+    // A frame composed since rewrote that display: the canvas is not known to hold its image.
+    if (composedSince) gpu.presenter?.submitted(gpu.displayTexture)
   }
 }
 

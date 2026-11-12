@@ -12,8 +12,8 @@ test('a node casts no capsule shadow until it asks, and a refused write changes 
   assert.deepEqual([body.castCapsuleDirectShadow, body.castCapsuleIndirectShadow], [false, false])
   assert.equal(body.capsuleIndirectShadowMinVisibility, 0.1)
   assert.deepEqual(body.shadowCapsules, [])
-  assert.throws(() => (body.castCapsuleDirectShadow = 1 as never), RangeError)
-  assert.throws(() => (body.capsuleIndirectShadowMinVisibility = 2), RangeError)
+  assert.throws(() => (body.castCapsuleDirectShadow = 1 as never), TypeError)
+  assert.throws(() => (body.capsuleIndirectShadowMinVisibility = 2), TypeError)
   assert.throws(() => (body.shadowCapsules = [{ ...SPHERE, radius: 0 }]), RangeError)
   assert.throws(
     () =>

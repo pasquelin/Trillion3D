@@ -166,6 +166,7 @@ void measureParts(Rig &rig) {
   rig.asleep = asleep;
   r.own = r.centre = sum / r.mass;
   r.ownVelocity = r.velocity = momentum / r.mass;
+  r.aloft = r.balanced = false;
   // What it carries moves its centre of mass: the balance stands under both. A body jointed to
   // it twice — a rifle in both hands — weighs once; one its hands hold fast, as much as they bear.
   float mass = r.mass, weight = rig.carried.empty() ? 0.0f : world().system->GetGravity().Length() * world().fixedStep;
@@ -207,7 +208,7 @@ Vec3 bodySpin(Rig &rig) {
 
 bool reflexesRun(const Reflexes &r, uint32_t mode) {
   bool falls = r.brace > 0 || r.protectHead > 0 || r.writhe > 0 || r.windmill > 0 || r.overWall > 0;
-  bool asked = r.targets.grabs != 0 || r.shot.time >= 0;
+  bool asked = r.targets.grabs != 0 || r.shot.time >= 0 || r.acts.live != 0;
   if (mode == RAGDOLL_LIMP) return falls || asked;
   // A head still turned from a look let go of turns back first, at its speed.
   bool posed = r.targets.looks || r.targets.aims != 0 || r.targets.lookTurned();
@@ -228,8 +229,8 @@ bool reflexesAtRest(const Rig &rig) {
   // A shot's reactions run on; so does a body held back at an edge, over a wall or on its knees.
   if (r.shot.time >= 0 || r.wallTime >= 0 || (r.bits & (RAGDOLL_STATUS_TEETERING | RAGDOLL_STATUS_KNEELING))) return false;
   // Its head or a hand still on its way to what the page asked, or a hand reaching for a body that
-  // moves.
-  if (!r.targets.settled || grabMoves(rig)) return false;
+  // moves; an act that moves it.
+  if (!r.targets.settled || grabMoves(rig) || actsMove(rig)) return false;
   // Fallen while it stood, its fall has yet to begin (`reflexControl`).
   bool fallen = rig.status & RAGDOLL_STATUS_FALLEN;
   bool steady = r.phase == Phase::Standing && !(r.bits & RAGDOLL_STATUS_STUMBLING) && !fallen;
@@ -281,13 +282,14 @@ void resetReflexes(Rig &rig) {
   // What its head and arms swept toward is where they stood then: asked again, they start anew.
   r.targets.aiming[0] = r.targets.aiming[1] = false;
   r.targets.lookYaw = r.targets.lookPitch = 0;
-  // Where it is put, its feet stand anew and how far its animation holds them over the ground is
-  // read again.
+  // Where it is put, its feet stand anew — at its animation's level — and how far its animation
+  // holds them over the ground is read again.
   for (Leg &leg : r.legs) {
     leg.planted = false;
     leg.hang = 1;
   }
   r.clear = -1;
+  r.level = 0;
   for (RagdollPartState &part : rig.parts) part.yield = 0;
   rig.aimed = false;
 }
@@ -338,7 +340,7 @@ void noteRagdollHit(uint32_t index, Vec3 impulse, bool struckByBody) {
   if (r.protectHead > 0 && (parts[struck].role == ROLE_HEAD || parts[struck].role == ROLE_NECK)) {
     // A guard up or coming up stays up; else it comes a reaction after the first hit, however many
     // follow before it is up.
-    if (r.headHit <= HEAD_HIT_TIME) r.headHit = HEAD_HIT_TIME + (r.guard > 0 || r.headHit > 0 ? 0.0f : rig->tuned[TUNE_BODY_REACTION]);
+    if (r.headHit <= HEAD_HIT_TIME) r.headHit = HEAD_HIT_TIME + (r.guard > 0 || r.headHit > 0 ? 0.0f : reactionOf(*rig));
     r.hitFrom = -impulse.NormalizedOr(Vec3::sZero());
   }
 }
@@ -360,20 +362,30 @@ void reflexControl(Rig &rig, float dt) {
   r.circling = false;
   r.fold = r.crouch = 0;
   if (r.shot.time >= 0) shotStep(rig, dt);
+  // What it is asked to do beyond its reflexes (`ragdollActs.h`): what its acts ask of this step.
+  bool acting = r.acts.live != 0;
+  if (acting) actsBegin(rig, dt);
   // A limp ragdoll falls; so does one fallen while it stood — its balance off, or its legs the
   // animation's —: its fall's reflexes run, then it lies, rests and may get up.
   bool down = rig.mode == RAGDOLL_LIMP || (rig.status & RAGDOLL_STATUS_FALLEN);
   if (r.phase == Phase::Standing && down) loseBalance(rig);
-  if (r.phase == Phase::Standing) stand(rig, dt);
-  // The step its balance is lost its fall begins: nothing holds it to the animation it left.
-  if (r.phase == Phase::Falling) fall(rig, dt);
-  else if (r.phase != Phase::Standing) {
-    lie(rig, dt, rig.asleep);
-    // Lying, its head and hands reach for nothing: what was asked waits for it to stand.
-    r.targets.settled = true;
+  // Weightless, it neither stands, lands nor lies: it floats.
+  if (r.acts.floats) floatBody(rig);
+  else {
+    if (r.phase == Phase::Standing) stand(rig, dt);
+    // The step its balance is lost its fall begins: nothing holds it to the animation it left.
+    if (r.phase == Phase::Falling) fall(rig, dt);
+    else if (r.phase != Phase::Standing) {
+      lie(rig, dt, rig.asleep);
+      // Lying, its head and hands reach for nothing: what was asked waits for it to stand.
+      r.targets.settled = true;
+    }
+    // Off its feet, its acts pose it over the fall's own and the pose it lies in.
+    if (acting && r.phase != Phase::Standing) poseActs(rig, Pose::Loose);
   }
   // Its aims let go of, a part the animation moves goes back onto its target, then stops there.
   if (r.aimedLast && !rig.aimed) rig.moving = std::max(rig.moving, 2u);
+  if (acting) actsEnd(rig, dt);
   yieldHits(rig, dt);
 }
 

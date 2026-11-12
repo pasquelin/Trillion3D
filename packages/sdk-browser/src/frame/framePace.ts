@@ -116,6 +116,9 @@ export function createFramePace() {
     /** When the costs last read a rise or a fall, ms: a turn that only saves a refresh of latency
      *  waits for them to read neither for the sample time (`turned`). */
     stirred: -Infinity,
+    /** Whether the schedule in force, with no margin, no longer holds the reading raised by the
+     *  margin and its noise (`repace`): every image's cost is then timed (`timesEvery`). */
+    dense: false,
     coming: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
     /** The reading moved by its noise, either way (`turned`), then the costs to come raised by it
      *  (`within`). */
@@ -136,6 +139,13 @@ export type FramePace = ReturnType<typeof createFramePace>
 /** Whether the pace wants its frames' cost: it paces, or a frame of its window came late. A loop
  *  on time at every refresh needs none, and the GPU times no image for it. */
 export const wantsCosts = (p: FramePace) => p.spacing > 1 || p.late || p.frames.sums[WORK] > 0
+
+/** Whether the pace wants every image's cost, not one in twelve: it spaces its frames at a schedule
+ *  with less room over its reading than the margin and the reading's noise (`dense`) — a fraction
+ *  whose chain spends its margin on its presents, a schedule kept in its band. A rise its costs
+ *  would show half a second apart shows its images late before it is read: 37 ms at 120 Hz is
+ *  4.56 refreshes at delay 5, the frame after a short interval 0.25 ms to spare. */
+export const timesEvery = (p: FramePace) => p.dense && (p.spacing > 1 || p.late)
 
 /** The refreshes after its start the loop's image waits to be put on the canvas, 0 for with its own
  *  submit: `ceil(spacing) − 1`, the last refresh before the next frame can begin, so that each
@@ -158,6 +168,7 @@ export function resetPace(p: FramePace) {
   p.trend.slope = p.trend.every = 0
   p.trend.falls = false
   p.stirred = -Infinity
+  p.dense = false
   clearRing(p.frames)
   clearRing(p.costs)
 }
@@ -258,6 +269,9 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
   // several refreshes, at once: the frame it would wait for would be as far apart as the delay it
   // leaves, a pause at the slowest, which the pace never spaces.
   if (waits) p.ahead = Math.max(p.ahead, by + 1 - p.spacing)
+  // The schedule taken, with no margin, against the reading raised by the margin and its noise: a
+  // rise filed one image in twelve would take that room before it is read (`timesEvery`).
+  p.dense = !holds(p, shift(reading, FRAME_MARGIN_MS + noise, p.moved), period, p.slotted, held)
 }
 
 /** The reading carried by the rise the costs read to the last frame begun before the next cost is

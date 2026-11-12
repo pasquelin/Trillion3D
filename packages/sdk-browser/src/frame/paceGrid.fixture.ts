@@ -199,7 +199,7 @@ function simOn(stage: Stage, shown: Display, load: Load, pacer?: ScaleControl): 
   rt.run.imageRevision = 1
   Object.assign(rt.diag, { diagnosticFailure: (code: string) => void failures.push(code) })
   if (pacer) rt.views.main.scale = pacer
-  stage.presenter.forget()
+  stage.presenter.submitted()
   return {
     rt,
     stage,
@@ -261,7 +261,7 @@ function frame(s: Sim, k: number, ts: number, now: number) {
   s.shots.push(shot)
   // Its composition: a display colour the canvas does not hold yet, put on the canvas with the
   // frame's submit or at its slot, whose due the slot records (`presentDue`).
-  s.stage.presenter.forget()
+  s.stage.presenter.submitted()
   rt.gpu.composedDisplay = s.stage.image
   const slot = waitsForSlot(rt)
   if (slot) shot.due = rt.run.presentDue
@@ -283,10 +283,11 @@ function frame(s: Sim, k: number, ts: number, now: number) {
 }
 
 /** Whether image `i` is sampled: while the pace wants costs, `READER_EVERY` images after the last
- *  sampled, or the one right after it (`diagnostic/time/gpu/admission.ts`). */
+ *  sampled, or the one right after it (`diagnostic/time/gpu/admission.ts`) — every one while the
+ *  pace asks it (`timesEvery`, `prepare/timing.ts`). */
 function sampled(s: Sim, i: number) {
   if (!s.pacer.pacing) return false
-  if (i - s.clock.sampled >= READER_EVERY) {
+  if (s.pacer.timesEvery || i - s.clock.sampled >= READER_EVERY) {
     s.clock.sampled = i
     return true
   }

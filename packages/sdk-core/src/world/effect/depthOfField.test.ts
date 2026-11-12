@@ -23,7 +23,7 @@ test('the swirl’s box is written whole, a pair each of the box’s own range, 
   for (const box of [[0.5], 5, [0.5, 2], [0.5, Number.NaN], [0.5, 0.5, 0.5], '01'])
     assert.throws(
       () => (dof.petzvalExclusionBox = box as never),
-      /^TypeError: petzvalExclusionBox: must be an array of 2 finite numbers, each from 0 to 1, got/,
+      /^TypeError: depthOfField\.petzvalExclusionBox: must be (2 finite numbers|an array of 2 finite numbers, each from 0 to 1), got/,
       String(box),
     )
   for (const none of [null, undefined])

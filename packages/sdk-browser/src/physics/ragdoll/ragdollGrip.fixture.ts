@@ -8,15 +8,28 @@ import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { centreOf, dot, minus } from './ragdollBehaviour.fixture.ts'
+import { tuned } from './ragdollBehaviourBody.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 /** How far apart the module still counts an end touching what it grabs (`ragdollGrab.cpp`
  *  TOUCH). */
 export const TOUCH = 0.01
 
+/** Seconds an arm takes to sweep `angle` rad about its shoulder to what it reaches for
+ *  (`ragdollAim.cpp` sweepArm): its speed comes up to `aim.speed` over `aim.rise` and slows as
+ *  fast. */
+export function sweepTime(angle: number) {
+  const [speed, rise] = [tuned('aim.speed'), tuned('aim.rise')]
+  const ramps = speed * rise
+  return angle >= ramps ? 2 * rise + (angle - ramps) / speed : 2 * Math.sqrt((angle * rise) / speed)
+}
+/** Seconds a standing body's end takes at most, its arm swept there, to come down on what it
+ *  reaches for and close on it (`ragdollGrab.cpp` LAND_TIME, and its hold's own 0.1 s). */
+export const LANDS = 0.35
+
 /** Part `k`'s capsule's axis now: the centres of its caps, the one by its joint, then the one by
  *  its tip. */
-export function axisOf(ragdoll: Ragdoll, k: number): [Vector3, Vector3] {
+function axisOf(ragdoll: Ragdoll, k: number): [Vector3, Vector3] {
   const part = ragdoll.asset.parts[k]
   const centre = centreOf(ragdoll, k)
   const way = new Vector3(0, 1, 0)

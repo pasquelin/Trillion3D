@@ -2,7 +2,8 @@
 // brought to the page's last change at every image, stepped or not; no state where the view culls
 // it from its birth, and its state given back where the view culls it to clear, as Niagara frees a
 // culled instance's data; one empty word for every binding with nothing to bind, given back with
-// the step; a mesh shape's triangles given back once the shape is another.
+// the step; a mesh shape's triangles in rows of its arena's tables, given back once the shape is
+// another.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
@@ -14,12 +15,16 @@ import {
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 import { createWebgpuParticles, type SeenView } from './webgpuParticles.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { STEP } from './stepLayout.ts'
+import { CURVE_ROWS } from './curveTable.ts'
+import { lastEntries } from './batchedWorld.fixture.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const TRIANGLE = [0, 0, 0, 1, 0, 0, 0, 1, 0]
 
 /** The fake device's step, and `frame(pools, seen)`: the world's frame of each pool, then its image
- *  seen from `seen` where given; returns the labels of the buffers the queue wrote. */
+ *  seen from `seen` where given; returns the labels of the buffers the queue wrote. `states` are the
+ *  draw words of each state made, one a state. */
 function stepper() {
   const gpu = fakeDevice()
   const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
@@ -31,7 +36,7 @@ function stepper() {
       .slice(from)
       .map(({ buffer }) => buffer.label.replace(`${PARTICLES_PASS} `, ''))
   }
-  const states = () => gpu.buffers.filter(({ label }) => label?.endsWith(' state'))
+  const states = () => gpu.buffers.filter(({ label }) => label?.endsWith(' draw'))
   return { gpu, particles, frame, states }
 }
 
@@ -47,7 +52,7 @@ test('a look changed while its pool does not step is written at the next image a
     emitter.pool.culled = 'cull' in still
     assert.equal(emitter.pool.moving, false, 'its clock stands')
     emitter.update({ sizeOverLife: [{ at: 0, value: 2 }] })
-    assert.deepEqual(frame([emitter.pool]), ['curves', 'params'], JSON.stringify(still))
+    assert.deepEqual(frame([emitter.pool]), ['arena tables', 'arena params'], JSON.stringify(still))
     assert.deepEqual(frame([emitter.pool]), [], 'once')
   }
 })
@@ -77,7 +82,7 @@ test('a pool the view culls from its birth holds no state; culled to clear, it g
   assert.ok(asleep.pool.culled && !gpu.destroyed.includes(kept), 'asleep: held')
 })
 
-test('one empty word for the step and the draw, given back with them', async () => {
+test('one empty word for the draw, given back with it', async () => {
   const { gpu, particles, frame } = stepper()
   const pool = emitterOf().pool
   for (let i = 0; i < 3; i++, await tick()) frame([pool])
@@ -97,16 +102,21 @@ test('one empty word for the step and the draw, given back with them', async () 
   assert.ok(gpu.destroyed.includes(empty[0]))
 })
 
-test('a mesh shape’s triangles are given back once the shape is another, its step binding none', async () => {
+/** The first row of its mesh shape's triangles among its arena's tables, `entry`'s of the last
+ *  image's steps, the entries after their round's sets' heads: 0 for none. */
+const meshRow = (gpu: ReturnType<typeof fakeDevice>, entry: number) =>
+  lastEntries(gpu)[entry * STEP.words + STEP.at.mesh]
+
+test('a mesh shape’s triangles take rows of its arena’s tables, given back once the shape is another', async () => {
   const { gpu, frame } = stepper()
-  const emitter = emitterOf({ shape: { kind: 'mesh', positions: TRIANGLE } })
+  const curved = { speedOverLife: [{ at: 1, value: 0 }] }
+  const emitter = emitterOf({ ...curved, shape: { kind: 'mesh', positions: TRIANGLE } })
   for (let i = 0; i < 3; i++, await tick()) frame([emitter.pool])
-  const [mesh] = gpu.buffers.filter(({ label }) => label?.endsWith(' mesh'))
-  assert.ok(mesh, 'its triangles uploaded')
+  assert.equal(meshRow(gpu, 0), CURVE_ROWS, 'its triangles after its curves')
   emitter.update({ shape: { kind: 'sphere' } })
   for (let i = 0; i < 3; i++, await tick()) frame([emitter.pool])
-  assert.ok(gpu.destroyed.includes(mesh), 'given back')
-  const group = gpu.bindGroups.filter(({ label }) => label === PARTICLES_PASS).at(-1)!
-  const bound = [...group.entries].map(({ resource }) => (resource as GPUBufferBinding).buffer)
-  assert.ok(!bound.includes(mesh as never), 'its step binds the empty word in its place')
+  assert.equal(meshRow(gpu, 0), 0, 'none read')
+  const next = emitterOf({ seed: 5, shape: { kind: 'mesh', positions: TRIANGLE } })
+  for (let i = 0; i < 3; i++, await tick()) frame([emitter.pool, next.pool])
+  assert.equal(meshRow(gpu, 1), CURVE_ROWS, 'the rows given back, the next mesh’s')
 })

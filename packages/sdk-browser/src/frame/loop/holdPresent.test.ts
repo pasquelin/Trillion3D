@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { holdWebgpuFrame } from './hold.ts'
-import { placedOver } from './present.ts'
+import { placedOver } from '../io/displayRead.ts'
 import { presentAtSlot } from './slot.ts'
 import { HZ120 } from '../scale/scaleFit.fixture.ts'
 import { display, presentedWhole } from './presentedWhole.fixture.ts'
@@ -124,8 +124,9 @@ test('S13: after its canvas is sized, or a view presented on it, a held frame pr
   assert.deepEqual([canvas.width, rt.run.imageRevision, rt.run.gpuDrawCalls], [4, 2, 1])
   holdWebgpuFrame(rt, device)
   assert.deepEqual(spent(), [0, 0], 'presented again, it holds the image')
-  // A frame was drawn (`forget`): the canvas is not known to hold the image any more.
-  presenter.forget()
+  // A frame drew its display again and was submitted without presenting it: the canvas is not
+  // known to hold the image any more.
+  presenter.submitted(image)
   holdWebgpuFrame(rt, device)
   assert.deepEqual(spent(), [1, 1])
   // A persistent view drew its rectangle over it: the canvas no longer shows the image whole.
@@ -135,6 +136,7 @@ test('S13: after its canvas is sized, or a view presented on it, a held frame pr
     width: 2,
     height: 2,
   })
+  presenter.submitted()
   spent()
   holdWebgpuFrame(rt, device)
   assert.deepEqual(spent(), [1, 1])
@@ -154,8 +156,8 @@ test('S13: after its canvas is sized, or a view presented on it, a held frame pr
 })
 
 test('S13: a capture copies the display image once, never presents nor takes the canvas', async () => {
-  const { rt, presenter, spent } = await presented()
-  presenter.forget()
+  const { rt, presenter, image, spent } = await presented()
+  presenter.submitted(image)
   // A frame was drawn: the camera it was drawn from is kept.
   Object.assign(rt.run, { lastCamera: {} })
   const draw = (camera: ViewCamera) => renderWebgpuPages(rt, camera)
@@ -182,7 +184,8 @@ async function paced(after: number) {
    *  submit took. */
   const draw = (k: number) => {
     presentAtSlot(parts.rt, k * HZ120, false, !placedOver(parts.rt.views), false)
-    parts.presenter.forget()
+    // The frame drew its display again: the canvas is not known to hold the image any more.
+    parts.presenter.submitted(parts.image)
     parts.spent()
     const slot = waitsForSlot(parts.rt)
     submitColorCopy(parts.rt, parts.device, parts.device.createCommandEncoder(), 4, 4, slot)

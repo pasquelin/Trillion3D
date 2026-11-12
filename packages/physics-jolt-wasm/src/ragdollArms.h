@@ -95,6 +95,8 @@ inline JPH::Vec3 shoulderOf(const Rig &rig, const Arm &arm, Pose pose) {
 inline JPH::Vec3 wristFrom(Rig &rig, const Arm &arm, JPH::Vec3 shoulder, JPH::Vec3 goal, JPH::Vec3 pole, Pose pose,
                            float most = ARM_REACH) {
   RagdollPartState &upper = rig.parts[arm.upper], &lower = rig.parts[arm.lower];
+  // Asked to keep its hands out of its own body (`Acts::avoid`), the goal is moved clear of it.
+  if (rig.reflexes.acts.avoid > 0) goal = clearOfBody(rig, arm, goal, pose);
   if (pose == Pose::Loose) {
     const RagdollPartState &parent = rig.parts[upper.parent];
     JPH::Quat upperTurn = (parent.nowTurn * parent.atTurn.Conjugated() * upper.atTurn).Normalized();

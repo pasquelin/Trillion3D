@@ -1,8 +1,8 @@
 // The sources' frame with the camera alone — the world's feed empty or none, no listener — creates
 // no object the camera's own frame does not (`sourceSet.ts`): measured as the optimiser compiles
-// it, escape analysis off, on a process of its own (`scaleControlAlloc.fixture.ts`, imported
-// first), against the same asks of the camera's source alone.
-import { grown, SAMPLES } from '../../frame/scale/scaleControlAlloc.fixture.ts'
+// it, escape analysis off, on a process of its own (`heapGrowth.fixture.ts`, imported first),
+// against the same asks of the camera's source alone.
+import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'

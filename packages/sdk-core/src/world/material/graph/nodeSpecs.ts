@@ -23,6 +23,11 @@ const unary = spec(['input'], ['input'])
 const pair = (constA: number, constB: number) => spec(['a', 'b'], [], { constA, constB })
 const both = spec(['a', 'b'], ['a', 'b'])
 const COLOUR = ['rgb', 'r', 'g', 'b', 'a', 'rgba']
+/** The pins of a vector parameter: the reference's — its rgb first, its rgba last —, then its first
+ *  two components, the whole value of a parameter of two numbers. Each reads its slot of four —
+ *  zeros past two numbers, an alpha of 1 after three —, a wire made by rank included; a page's call
+ *  for a pin past the numbers it holds is refused (`declaredWidth`). */
+const PARAMETER = [...COLOUR, 'rg']
 
 /** The modes of a sparse volume read's level: the computed one, an absolute one, the computed plus a
  *  bias, or the one the coordinate's derivatives give (`ETextureMipValueMode`,
@@ -63,7 +68,7 @@ export type VectorNoiseFunction = (typeof VECTOR_NOISE_FUNCTIONS)[number]
 export const NODE_SPECS = {
   constant: spec([], [], { value: [0] }),
   scalarParameter: spec([], [], { name: '', value: 0 }),
-  vectorParameter: spec([], [], { name: '', value: [0, 0, 0, 1] }, COLOUR),
+  vectorParameter: spec([], [], { name: '', value: [0, 0, 0, 1] }, PARAMETER),
   textureObject: spec([], []),
   textureParameter: spec([], [], { name: '' }),
   textureSample: spec(
@@ -97,6 +102,8 @@ export const NODE_SPECS = {
   worldPosition: spec([], [], { cameraRelative: false }, ['rgb', 'rg', 'b']),
   cameraPosition: spec([], []),
   objectPosition: spec([], [], { cameraRelative: false }),
+  perInstanceRandom: spec([], []),
+  perInstanceFadeAmount: spec([], []),
   vertexNormal: spec([], []),
   pixelNormal: spec([], []),
   vertexColor: spec([], [], {}, ['rgb', 'r', 'g', 'b', 'a']),
@@ -192,7 +199,7 @@ const callOutputs = (count: NodeProp) =>
     : 0
 
 /** The component masks of the outputs of a node: a constant's whole value then its channels, a
- *  call's every output whole, a collection's vector as a vector parameter's. */
+ *  call's every output whole, a collection's vector the pins of a colour (rgb, r, g, b, a, rgba). */
 export function outputMasks(kind: NodeKind, props: Readonly<Record<string, NodeProp>>) {
   if (kind === 'call') return Array.from({ length: callOutputs(props.outputs) }, () => '')
   if (kind === 'collectionParameter')
@@ -202,3 +209,12 @@ export function outputMasks(kind: NodeKind, props: Readonly<Record<string, NodeP
   const whole = 'rgba'.slice(0, Math.max(width, 1))
   return width === 1 ? [''] : [whole, ...'rgba'.slice(0, width), ...(width === 4 ? ['rgb'] : [])]
 }
+
+/** The numbers the value of a node holds where its making says it: a vector parameter's, its
+ *  default's count; none for another kind, whose width its compile finds. */
+export const declaredWidth = (kind: NodeKind, props: Readonly<Record<string, NodeProp>>) =>
+  kind === 'vectorParameter' ? (props.value as readonly number[]).length : undefined
+
+/** The rank of the pin of a vector parameter of `width` numbers, two to four, that is its whole
+ *  value: `rg`, `rgb` or `rgba`. */
+export const wholePin = (width: number) => PARAMETER.indexOf('rgba'.slice(0, width))

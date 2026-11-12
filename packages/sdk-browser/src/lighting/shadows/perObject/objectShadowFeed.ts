@@ -73,9 +73,10 @@ interface Held {
   roots: unknown
   length: number
   switches: number
-  /** The blend items the translucent nodes were read from: the list and its count. */
+  /** The blend items the translucent nodes were read from: the list, its count and the class moves' parks and moves back (`retireRevision`). */
   blend: unknown
   items: number
+  retires: number
   /** The volumetric shadows' switch the roots were walked under: with it off and no surface that asks, they are not walked. */
   volumetric: boolean
   /** The roots whose nodes switch the volumetric translucent shadow on and hold a box, scanned again only when the above moved. */
@@ -158,6 +159,7 @@ function heldOf(rt: WebgpuPagesRuntime): Held {
         switches: -1,
         blend: undefined,
         items: -1,
+        retires: -1,
         volumetric: false,
         candidates: [],
         casters: [],
@@ -176,7 +178,8 @@ function heldOf(rt: WebgpuPagesRuntime): Held {
 
 /** The candidates of `roots` (`translucentCastersOf`) into `h`, found again: the roots whose
  *  blended item asks its shadow, or whose object switches the volumetric shadow on
- *  (`volumetric`). */
+ *  (`volumetric`) — none a class move retired, nor read off an item it retired: a node casts by
+ *  the surface it wears, once. */
 function findCandidates(
   h: ReturnType<typeof heldOf>,
   roots: WebgpuPagesRuntime['layout']['selectionRoots'],
@@ -189,7 +192,7 @@ function findCandidates(
   h.asking.clear()
   for (const item of items) {
     const node = itemNode(item)
-    if (!node) continue
+    if (!node || item.retired) continue
     h.translucent.add(node)
     if (asksTransparentShadow(item.surface)) h.asking.add(node)
   }
@@ -198,7 +201,7 @@ function findCandidates(
     roots.forEach((root, rank) => {
       const node = rootSource(root)
       const box = root.localBox
-      if (!node || !box || !(box[3]! >= box[0]!)) return
+      if (!node || !box || root.retired || !(box[3]! >= box[0]!)) return
       const asked = h.asking.has(node)
       const switched =
         objectHoldsSwitches(node) && switchesOfObject(node).castVolumetricTranslucentShadow
@@ -208,7 +211,7 @@ function findCandidates(
 
 /**
  * The casters of the cut: the roots whose blended surface asks its shadow or whose nodes switch the volumetric translucent shadow on,
- * found again when the roots, any node's switches or the blend items (the list, its count) moved; of those, the ones whose node casts
+ * found again when the roots, any node's switches or the blend items (the list, its count, a class move's park or move back) moved; of those, the ones whose node casts
  * now, chosen each call from the two flags and, for a volumetric one, `volumetric` (`volumetricShadowsOn`), a compare per candidate,
  * and handed back as the same list while the choice stands.
  */
@@ -216,7 +219,7 @@ export function translucentCastersOf(
   rt: WebgpuPagesRuntime,
   volumetric: boolean,
 ): readonly TranslucentCaster[] {
-  const { blendGpu } = rt.blendState
+  const { blendGpu, retireRevision } = rt.blendState
   const h = heldOf(rt)
   const roots = rt.layout.selectionRoots
   const switches = offsetSwitchEdits()
@@ -226,6 +229,7 @@ export function translucentCastersOf(
     h.switches !== switches ||
     h.blend !== blendGpu ||
     h.items !== blendGpu.length ||
+    h.retires !== retireRevision ||
     h.volumetric !== volumetric
   ) {
     h.roots = roots
@@ -233,6 +237,7 @@ export function translucentCastersOf(
     h.switches = switches
     h.blend = blendGpu
     h.items = blendGpu.length
+    h.retires = retireRevision
     h.volumetric = volumetric
     findCandidates(h, roots, blendGpu, volumetric)
   }

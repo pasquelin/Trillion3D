@@ -81,11 +81,11 @@ const SHAPE_TEXT: Record<ShapeKind, string> = {
  let count = u32(params.shape.x);
  let pick = u.w * f32(count);
  let slot = min(u32(pick), count - 1u);
- let head = mesh[slot * 3u];
- let t = select(slot, bitcast<u32>(mesh[slot * 3u + 1u].w), fract(pick) >= head.w);
- let a = mesh[t * 3u].xyz;
- let b = mesh[t * 3u + 1u].xyz;
- let c = mesh[t * 3u + 2u].xyz;
+ let head = tables[meshBase + slot * 3u];
+ let t = select(slot, bitcast<u32>(tables[meshBase + slot * 3u + 1u].w), fract(pick) >= head.w);
+ let a = tables[meshBase + t * 3u].xyz;
+ let b = tables[meshBase + t * 3u + 1u].xyz;
+ let c = tables[meshBase + t * 3u + 2u].xyz;
  // Uniform over the triangle: the root of one share along the median.
  let s = sqrt(u.x);
  let normal = cross(b - a, c - a);
@@ -93,10 +93,10 @@ const SHAPE_TEXT: Record<ShapeKind, string> = {
 }`,
 }
 
-/** The text that binds a mesh shape's triangles at `binding`: three `vec4f` a triangle, its corners,
- *  the first's `w` its share of the alias slot, the second's its alias (`meshShape.ts`). */
-export const meshBinding = (binding: number) =>
-  `@group(0) @binding(${binding}) var<storage, read> mesh: array<vec4f>;`
+/** Where a mesh shape's triangles start among its arena's tables (`Step.mesh`), set by the step
+ *  from the pool's words: three `vec4f` a triangle, its corners, the first's `w` its share of the
+ *  alias slot, the second's its alias (`meshShape.ts`). */
+export const MESH_BASE_TEXT = `var<private> meshBase: u32 = 0u;`
 
 /** The newborn of birth number `n` at share `t` of the step: its shape's place turned by the
  *  emitter's orientation from where the emitter stood at `t` — between where the last step left it

@@ -87,8 +87,8 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
  * the image by until the GPU has measured the image's own (`../../post/exposure/meter.ts`) and
  * copied it over.
  */
-function writeExposureWords(rt: WebgpuPagesRuntime) {
-  const pre = beginPreExposure(rt)
+function writeExposureWords(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
+  const pre = beginPreExposure(rt, encoder)
   directParams[3] = pre.exposure
   directParams[DIRECT_AT.preExposure] = pre.now
   directParams[DIRECT_AT.shown] = pre.shown
@@ -141,14 +141,16 @@ function drawnSurface(rt: WebgpuPagesRuntime, device: GPUDevice, prepared: boole
   return drawn
 }
 
-/** The parameters deferred resolve rereads, but for the light count and the grid's tiles. */
+/** The parameters deferred resolve rereads, but for the light count and the grid's tiles, of the
+ *  image encoded into `encoder`. */
 export function fillDirectParams(
   rt: WebgpuPagesRuntime,
   cam: EngineCamera,
   environment: WebgpuPagesRuntime['lights']['store']['environment'],
+  encoder: GPUCommandEncoder,
 ) {
   directParams.fill(0)
-  writeExposureWords(rt)
+  writeExposureWords(rt, encoder)
   directParams[4] = environmentCurve(environment)
   // The eye itself, under any projection: an orthographic camera's view point is a direction.
   directParams.set(cam.eye, 5)
@@ -300,7 +302,8 @@ export function encodeDirectLights(
   // composited whole, a fill, ends the image's part (`imageCut.ts`).
   const whole = encodeDistanceFields(rt, device, encoder, cam, heldSkyLight(rt))
   encoder = cutAtFill(rt, device, encoder, whole)
-  fillDirectParams(rt, cam, store.environment)
+  // The exposure words of the image, in the part it goes on in (`beginPreExposure`).
+  fillDirectParams(rt, cam, store.environment, encoder)
   // The unlit view reads neither light lists nor a shadow map: it therefore encodes none of them.
   // The world's change boxes wait: the first lit frame's invalidation stales its pages.
   // A view that is not lit (`ViewOverrides.lighting`) lists none either.

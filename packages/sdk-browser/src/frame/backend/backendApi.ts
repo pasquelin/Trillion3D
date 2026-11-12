@@ -130,7 +130,7 @@ export function backendSetters(rt: WebgpuPagesRuntime) {
     },
     ...webgpuVertexApi(rt),
     refreshMaterials: (values, alpha) => materials.refreshWebgpuMaterials(rt, values, alpha),
-    materialClassRefusal: (alpha) => materials.webgpuMaterialClassRefusal(alpha, rt.setup.allPages),
+    materialClassRefusal: (alpha) => materials.webgpuMaterialClassRefusal(rt, alpha),
     wearSurface: (assignment) => materials.wearWebgpuSurface(rt, assignment),
     setMemoryBudgets: (budgets) => setWebgpuMemoryBudgets(rt, budgets),
     stopped: () => stopped(rt),

@@ -65,7 +65,7 @@ function crowd(looping: boolean, read = true) {
     for (const seconds of steps) advanceBankClocks(scene, seconds)
     tracks.write(settings.scale, settings.blend)
     tracks.play(VOTERS, settings.minScreenSize)
-    return tracks.roots.some((banked) => banked.moved)
+    return tracks.playing.some((banked) => banked.moved)
   }
   return { image, owner, mesh, settings, track }
 }

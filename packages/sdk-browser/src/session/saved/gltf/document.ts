@@ -8,6 +8,8 @@
  * geometry: the document's ranks never wait for an encoder.
  */
 import { alignUp } from '../../../../../math/src/scalar/integers.ts'
+import type { ClipEvent } from '../../../../../sdk-core/src/world/animation/clip.ts'
+import type { TableChannel } from '../../../../../sdk-core/src/scene/core/tableMotion.ts'
 
 /** One node of the document: its name, local transform and what it carries. */
 export interface GltfNode {
@@ -63,6 +65,23 @@ export interface GltfImage {
   mimeType?: string
 }
 
+/** One animation (`animations.ts`): a sampler and a channel per track written, and its clip's
+ *  events (`extras.events`, `Clip.events`'s layout: a name, a time and a window's `duration`). */
+export interface GltfAnimation {
+  /** Its clip's name (`Clip.name`); none for a clip of no name. */
+  name?: string
+  /** One sampler a channel: the accessors of its key times (`input`, in seconds) and of its values
+   *  (`output`), and how a value goes from one key to the next. */
+  samplers: { input: number; output: number; interpolation: TableChannel['interpolation'] }[]
+  /** What each sampler moves: the node (its rank) and the part of it a track drives; none for the
+   *  one that only keeps the clip's length — a clip of events alone —, which moves nothing: the
+   *  compiler keeps its last key as the clip's length, other readers skip it. */
+  channels: { sampler: number; target: { node?: number; path: TableChannel['path'] } }[]
+  /** Its clip's events, by the clip's order (`Clip.events`), which the compiler reads back; none
+   *  for a clip without any. */
+  extras?: { events: ClipEvent[] }
+}
+
 /** A glTF 2.0 document as an export writes it (`exportGltf`): plain JSON. */
 export interface GltfDocument {
   asset: { version: '2.0'; generator: string }
@@ -76,6 +95,7 @@ export interface GltfDocument {
   samplers?: { magFilter?: number; minFilter?: number; wrapS: number; wrapT: number }[]
   skins?: { joints: number[]; inverseBindMatrices: number }[]
   cameras?: Record<string, unknown>[]
+  animations?: GltfAnimation[]
   accessors?: GltfAccessor[]
   bufferViews?: { buffer: 0; byteOffset: number; byteLength: number; target?: number }[]
   buffers?: { byteLength: number; uri?: string }[]
@@ -128,6 +148,7 @@ export class GltfWriter {
     samplers: [],
     skins: [],
     cameras: [],
+    animations: [],
     accessors: [],
     bufferViews: [],
   }

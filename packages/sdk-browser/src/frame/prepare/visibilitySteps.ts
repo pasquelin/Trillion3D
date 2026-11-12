@@ -12,7 +12,7 @@ import { SURFACE_BYTES_PER_PIXEL, SURFACE_FORMATS } from '../../materials/surfac
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { isCancelled } from '../../session/engine/common.ts'
 import { families } from '../../session/host/families.ts'
-import { wantsResponsive } from './responsiveTarget.ts'
+import { programsResponsive } from './responsiveTarget.ts'
 import { blendContext } from './contractLight.ts'
 import type { BlendVariant } from '../../blend/variant.ts'
 
@@ -37,7 +37,7 @@ export async function buildBlendPipelines(
       rt.context.diagnosticGpuVariant,
       vis.writesFeedback,
       layout,
-      wantsResponsive(rt),
+      programsResponsive(rt),
       {
         ...blendContext(rt),
         ...(holdsTransmission === undefined ? undefined : { holdsTransmission }),

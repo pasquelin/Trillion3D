@@ -14,17 +14,21 @@ import type {
 import {
   boundedControl,
   RAGDOLL_CONTROLS,
+  type RagdollMode,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { RagdollPartControl } from './ragdollTypes.ts'
 
 /** What a part reads of its ragdoll: its asks by index, the call that sends them, its parts' engine
- *  ids while it is made (`null` otherwise), and its parts now, by rank. */
+ *  ids while it is made (`null` otherwise), its parts whose joint is broken, a bit a part, its
+ *  mode, and its parts now, by rank. */
 export interface PartOwner {
   readonly _strengths: Float32Array
   readonly _blends: Float32Array
   readonly _engines: readonly number[] | null
+  readonly _broken: number
+  readonly mode: RagdollMode
   readonly parts: readonly { readonly bone: number }[]
   _asked(): void
 }
@@ -88,6 +92,13 @@ export class PartControl implements RagdollPartControl {
         `A ragdoll's part ${this.index} on bone ${this.bone} is gone: its asset was swapped (setAsset); take the part again (ragdoll.part).`,
       )
     return this.index
+  }
+  // `'animated'`: none, at once, as its ragdoll's `is('broken')` reads.
+  get broken() {
+    const { _broken: broken, mode } = this.owner
+    return (
+      mode !== 'animated' && this.#held() && this.index < 32 && ((broken >>> this.index) & 1) === 1
+    )
   }
   /** Its body's engine id while its ragdoll is made, else -1 — a part gone with an asset swapped
    *  too: a joint on it holds no body. */

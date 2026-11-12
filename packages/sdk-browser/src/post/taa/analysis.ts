@@ -24,6 +24,7 @@ import {
 import type { AnalysisLayouts } from './analysisLayouts.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 import type { BlurVariant } from '../effects/motionBlur/motionBlurLayout.ts'
+import { createReduced } from './analysisReduced.ts'
 
 /** The analysis's pipelines (`createAnalysisPipelines`). */
 type Pipelines = Awaited<ReturnType<typeof createAnalysisPipelines>>
@@ -320,21 +321,6 @@ function createFusedAsk(device: GPUDevice, programs: Pipelines) {
   }
 }
 
-/** The analysis's `startReduced`, which keeps what was started ahead, one bit an execution, whether
- *  the thin geometry detection runs and whether its history resurrects, as `createFusedAsk` does. */
-function createReducedStart(programs: Pipelines) {
-  let startedReduced = 0
-  return (run: TaaExecution, resurrects: boolean, thin: boolean) => {
-    const variant = variantOf(run),
-      asked = 1 << (4 * variant + 2 * Number(thin) + Number(resurrects))
-    if (startedReduced & asked) return
-    startedReduced |= asked
-    if (thin) programs.reduced('relaxation', false, variant).start()
-    programs.reduced('reject', false, variant).start()
-    if (resurrects) programs.reduced('reject', true, variant).start()
-  }
-}
-
 /** The encoding of the measures taken before the translucency is composed onto an image: false, none
  *  encoded, before the targets are made. */
 function createMeasureEncoding(
@@ -421,11 +407,9 @@ export async function createTaaAnalysis(
     /** Asks the nearest velocity that also flattens the motion of a blur of `variant`, where the
      *  device binds what it writes, the frames held until it lands (`fusedDispatch`). */
     askFused: createFusedAsk(device, programs),
-    /** Starts the compile of the steps that read translucency drawn smaller than the image
-     *  (`reduced`), as `run` executes them, of a history that resurrects where `resurrects`, the thin
-     *  geometry's relaxation where its detection runs (`thin`, `stagesOf`): what the first image of a
-     *  scene whose layers are drawn apart binds, compiled ahead of it, and nothing it does not. */
-    startReduced: createReducedStart(programs),
+    /** Starts, or compiles for a caller that waits, the steps that read translucency drawn smaller
+     *  than the image (`createReduced`). */
+    ...createReduced(programs),
     /** The programs the analysis of `work` runs for an image (`stagesOf`): the chain's, each step
      *  reading what the one before wrote. */
     stages: (work: AnalysisWork, resurrects: boolean, run: TaaExecution, reduced: boolean) =>

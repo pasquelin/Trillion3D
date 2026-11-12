@@ -27,15 +27,17 @@ const GIVEN_MS = 500
 
 /** How far an interval may stray from a whole number of `period`s, a timer rounded to
  *  `resolution` ms. */
-export const slack = (period: number, resolution: number) =>
-  Math.max(GRID_TOLERANCE * period, resolution)
+const slack = (period: number, resolution: number) => Math.max(GRID_TOLERANCE * period, resolution)
 /** The timer's rounding once a timestamp `now` was read: whole milliseconds (`COARSE_MS`) until a
  *  timestamp shows a fraction, none after. */
 export const resolutionAfter = (now: number, resolution: number) => (now % 1 !== 0 ? 0 : resolution)
 /** Whether `gap` is a whole number of `period`s, one at least, within `tolerance`. */
-export const onGrid = (gap: number, period: number, tolerance: number) =>
+const onGrid = (gap: number, period: number, tolerance: number) =>
   Math.abs(gap - Math.max(1, Math.round(gap / period)) * period) <= tolerance
-/** Whether `period` is `reference`'s, within the share of it a timer strays (`GRID_TOLERANCE`). */
+/** Whether `period` is `reference`'s, within the share of it a timer strays (`GRID_TOLERANCE`).
+ *  The world's frames write `slack`, `onGrid` and this test out on their own fields, never calling
+ *  them: a call would box the numbers it is handed (`../session/world/frames/frameGrid.ts`). A
+ *  change to one of them here is made there too. */
 export const samePeriod = (period: number, reference: number) =>
   Math.abs(period - reference) <= GRID_TOLERANCE * reference
 

@@ -1,5 +1,6 @@
 import { wantsSubsurface } from '../../materials/surface/subsurface.ts'
 import { forgetCapturedImage } from '../backend/state/capture.ts'
+import { dropShownDisplay, keepShownDisplay } from '../io/displayRead.ts'
 import { wantsPhysicalLobes } from './lobesTarget.ts'
 import {
   DEPTH_FORMAT,
@@ -16,11 +17,8 @@ import {
   disposeTranslucency,
   translucencyBytes,
 } from '../../blend/translucency.ts'
-import {
-  askComposePipelines,
-  askLatePipeline,
-  upsamplePipelinesOf,
-} from '../../blend/translucencyCompose.ts'
+import { upsamplePipelinesOf } from '../../blend/translucencyCompose.ts'
+import { sizeInPlace, translucencyPrograms } from './translucencyPrograms.ts'
 import { disposeOit } from '../../blend/oit/oitResources.ts'
 import { chainCompiled } from '../../lighting/deferred/fullscreen.ts'
 import { readSeparateTranslucencySetting } from '../../../../sdk-core/src/contracts/separateTranslucencyOptions.ts'
@@ -33,7 +31,7 @@ import { dropAside, releaseSet } from './targetsSet.ts'
 import { ensureTaaTargets } from '../../post/taa/prepare.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { displayApart, type FrameSize } from '../backend/state/renderScale.ts'
-import { makeResponsive, wantsResponsive } from './responsiveTarget.ts'
+import { makeResponsive, programsResponsive } from './responsiveTarget.ts'
 import {
   drawsLateTranslucency,
   drawsTranslucency,
@@ -43,6 +41,7 @@ import {
   translucencyExtentOf,
 } from './targetAllocation.ts'
 import { BUDGET_EXCEEDED, GpuBudgetExceeded } from '../../gpu/core/ledgerBooks.ts'
+import { ledgerRoom } from '../../gpu/core/deviceLedger.ts'
 
 /** True when the drawn view's frame targets in place are those of `size`, both sizes alike. */
 export function targetsFit(rt: WebgpuPagesRuntime, size: FrameSize) {
@@ -83,11 +82,14 @@ export function targetsHold(rt: WebgpuPagesRuntime, apart: boolean) {
 
 /** Releases the frame targets in place: none is drawn into or presented until the next are made.
  *  The view's temporal history goes with them — a capture draws in a view of its own —, unless
- *  `keepHistory`: the display's size stays, only the render size changes. Targets made
- *  aside for this view go too (`targetsAside.ts`): those in place are what they were to replace. */
+ *  `keepHistory`: the display's size stays, only the render size changes, and the display holding
+ *  the image the canvas shows is kept until a frame composes into the next (`keepShownDisplay`).
+ *  Targets made aside for this view go too (`targetsAside.ts`): those in place are what they were
+ *  to replace. */
 export function releaseTargets(rt: WebgpuPagesRuntime, keepHistory = false) {
   const { gpu, vis, capture } = rt
   dropAside(rt)
+  keepShownDisplay(rt, keepHistory)
   releaseSet(gpu, vis)
   // The targets go, and with them the buffers the sorted layers were collected in, given back whole only here.
   if (gpu.device) disposeOit(gpu.device, gpu)
@@ -120,7 +122,10 @@ export function makeFeedbackTarget(
 /**
  * Makes the frame targets of `size`, of `targetBytes` before the history: what `targetGrant.ts`
  * runs under the device's out-of-memory check, the targets in place released first, the view's
- * Hi-Z pyramid brought to the render size. Returns what releases them again, and what they cost
+ * Hi-Z pyramid brought to the render size. The display kept for the image the canvas shows
+ * (`keepShownDisplay`) is the device's while it lives: kept only where the budget's room holds
+ * these targets beside it, else let go — a capture then draws first —, never the targets refused
+ * nor the scale stepped down for it. Returns what releases them again, and what they cost
  * (`frame-allocation`).
  */
 export function makeTargets(
@@ -135,6 +140,7 @@ export function makeTargets(
     rt,
     !!gpu.hdrTexture && gpu.displaySize[0] === size.width && gpu.displaySize[1] === size.height,
   )
+  if (ledgerRoom(device) < targetBytes) dropShownDisplay(rt)
   buildTargets(rt, device, size, targetBytes)
   // The view's pyramid is one of its targets (#1483): refused, the targets are, for memory.
   if (vis.gpuHiz && !vis.gpuHiz.resize(device, width, height))
@@ -193,7 +199,7 @@ function makeRenderTargets(
     lobes: wantsPhysicalLobes(rt),
     closures: viewClosureMax(rt),
   })
-  if (wantsResponsive(rt)) makeResponsive(rt, device, width, height)
+  if (programsResponsive(rt)) makeResponsive(rt, device, width, height)
 }
 
 /** The display's texture and the views of the display, depth and HDR targets. */
@@ -277,13 +283,7 @@ export function followTranslucency(rt: WebgpuPagesRuntime) {
   scratch[7] = gpu.displaySize[1]
   const last = followed.get(old)
   if (last && last.every((value, at) => value === scratch[at])) return
-  const size = {
-    renderWidth: gpu.allocatedSize[0],
-    renderHeight: gpu.allocatedSize[1],
-    width: gpu.displaySize[0],
-    height: gpu.displaySize[1],
-    apart: displayApart(gpu),
-  } satisfies FrameSize
+  const size = sizeInPlace(gpu)
   const extent = translucencyExtentOf(rt, size)
   if (translucencyFits(old, extent)) return void followed.set(old, [...scratch])
   if (extent.scaled && !reducedCompiled(device, !!old.late)) return
@@ -322,13 +322,10 @@ function makeTranslucencyTargets(rt: WebgpuPagesRuntime, device: GPUDevice, size
     late ? lateImageSize(size) : undefined,
     translucencyExtentOf(rt, size),
   )
-  const scaled = !!gpu.translucency.reduced
-  if (gpu.translucency.active) askComposePipelines(device, scaled)
-  if (scaled) {
-    translucencyDepthPipelines(device).forEach((pipeline) => pipeline.ask())
-    upsampleResponsivePipelines(device).forEach((pipeline) => pipeline.ask())
-  }
-  if (late) askLatePipeline(device, scaled)
+  // Compiled before the frame that makes them for layers that joined (`prepareGrantedTranslucency`):
+  // asked here, they hold no image.
+  const { active, reduced } = gpu.translucency
+  for (const program of translucencyPrograms(device, active, !!reduced, late)) program.ask()
 }
 
 /**

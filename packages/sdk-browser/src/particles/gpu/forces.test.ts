@@ -6,7 +6,7 @@ import {
   ParticleEmitter,
   type ParticleEmitterSpec,
 } from '../../../../sdk-core/src/fluids/emitter.ts'
-import { stepRun } from './stepRun.fixture.ts'
+import { F32, stepRun } from './stepRun.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { stepWgsl } from './stepWgsl.ts'
 import { stepModules } from './moduleSet.ts'
@@ -14,9 +14,13 @@ import { stepModules } from './moduleSet.ts'
 const DT = 1 / 64
 
 /** One particle of `spec` born still at the origin then stepped `steps` times of `DT`, where the
- *  first step's birth takes no time, its arithmetic in 32 bits with `f32` as the GPU's: its place
- *  and velocity after each step. */
-function path(spec: Partial<ParticleEmitterSpec>, steps: number, f32 = false) {
+ *  first step's birth takes no time, its arithmetic in 32 bits with `f32` as the GPU's (`stepRun`):
+ *  its place and velocity after each step. */
+function path(
+  spec: Partial<ParticleEmitterSpec>,
+  steps: number,
+  f32: boolean | Partial<typeof F32> = false,
+) {
   const emitter = new ParticleEmitter({
     capacity: 1,
     lifetime: 100,
@@ -75,6 +79,93 @@ test('a small drag under gravity moves as exactly in 32 bits as the GPU steps it
     const { x, v: speed } = steps[63]
     assert.ok(Math.abs(speed[1] / v - 1) < 0.01, `drag ${k}: velocity ${speed[1]} vs ${v}`)
     assert.ok(Math.abs(x[1] / y - 1) < 0.01, `drag ${k}: place ${x[1]} vs ${y}`)
+  }
+})
+
+/** `y`, a 32-bit float of (0, 1), `units` units of its last place above. */
+const above = (y: number, units: number) =>
+  Math.fround(y + units * 2 ** (Math.floor(Math.log2(y)) - 23))
+
+test('a drag below k·dt = 0.1 reads no exponential: one three units of its last place off moves the same', () => {
+  // WGSL lets a GPU's `exp` be three units of its last place off near 0; the velocity once settled
+  // 1/(k·dt) times as far from the pull over the drag. Past k·dt = 0.1 the move reads it: the same
+  // exponential off moves the particle otherwise — the step does call it.
+  const run = (drag: number) => {
+    const spec: Partial<ParticleEmitterSpec> = {
+      drag,
+      acceleration: [0, -9.8, 0],
+      direction: [1, 0, 0],
+      speed: 3,
+    }
+    const off = { ...F32, exp: (x: never) => above(Math.fround(Math.exp(x)), 3) }
+    return [path(spec, 64, true), path(spec, 64, off)]
+  }
+  const [exact, off] = run(2)
+  assert.deepEqual(off, exact, 'k·dt = 0.031')
+  const [large, largeOff] = run(8)
+  assert.notDeepEqual(largeOff, large, 'k·dt = 0.125')
+})
+
+test('a drag past what 32 bits tell of a step stops the particle in one, at the pull over the drag, the place it coasts exact', () => {
+  // At k·dt = 2^25 a step's share `shed/dt` taken as 1 less a number near 1 is 0: no drag at all;
+  // at k·dt = 7·2^20 it is a few units of 2^-24 off, and `v + (f·dt − v·k·dt)·shed/dt` keeps a unit
+  // of the velocity's last place where `v·e^(−k·dt)` keeps none.
+  const spec = { acceleration: [0, -9.8, 0], direction: [1, 0, 0], speed: 1.75 } as const
+  for (const drag of [2 ** 31, 7 * 2 ** 26]) {
+    const steps = path({ ...spec, drag }, 2, true)
+    assert.ok(near(steps[0].x[0] * drag, 1.75, 1e-6), `drag ${drag}: coasted ${steps[0].x[0]}`)
+    for (const { v } of steps)
+      assert.ok(v[0] === 0 && near(v[1] * drag, -9.8, 1e-5), `drag ${drag}: velocity ${v}`)
+  }
+})
+
+/** The velocity after each of `steps` steps, in 32 bits, of a particle born at 3 m/s along x under
+ *  gravity along y, its drag k·dt = `kt`: the first reads `v_x = 3 − 3·kt·early` and `v_y =
+ *  g·dt·early`, `early` the share of the step's pull the move gives. */
+const thrown = (kt: number, steps = 1) =>
+  path(
+    { acceleration: [0, -9.8, 0], direction: [1, 0, 0], speed: 3, drag: kt / DT },
+    steps,
+    true,
+  ).map(({ v }) => v)
+
+/** The gravity as 32 bits hold it, and the most a rounding to 32 bits moves a number, as a share
+ *  of it. */
+const G = Math.fround(-9.8),
+  U = 2 ** -24
+
+test('a drag of k·dt from 0.1 to 16 keeps e^(−k·dt) of the velocity and gives (1 − e^(−k·dt))/(k·dt) of the pull, to its 32-bit roundings', () => {
+  // Each of the exponential, 1 less it, that over k·dt, its product by the pull or the velocity and
+  // the velocity's sum rounds once, by U of itself at most; 1 less the exponential grows the
+  // exponential's by e^(−k·dt)/(1 − e^(−k·dt)), 1.6 at most here: `early` within 5 U, v_x within
+  // 5 U of 3 m/s. At k·dt = 12, `early` taken as 1 − k·dt·late is 15 U off.
+  for (const kt of [0.5, 4, 12]) {
+    const [v] = thrown(kt)
+    const early = -Math.expm1(-kt) / kt,
+      read = v[1] / (G * DT)
+    assert.ok(Math.abs(read / early - 1) <= 5 * U, `k·dt ${kt}: early ${read} vs ${early}`)
+    assert.ok(Math.abs(v[0] - 3 * Math.exp(-kt)) <= 5 * U * 3, `k·dt ${kt}: velocity ${v[0]}`)
+  }
+})
+
+test('a drag past k·dt = 16 rests the velocity at the pull over the drag in one step, and keeps e^(−k·dt) of the one it had', () => {
+  // The rest: 1/(k·dt) and its product by the pull each round once, within 2 U of it; what is left
+  // of 3 m/s, below 10^-42, is nothing beside it. At k·dt = 100, `early` taken as 1 − k·dt·late
+  // is 16 U off.
+  for (const kt of [100, 1e4]) {
+    const rest = G / (kt / DT)
+    for (const [x, y, z] of thrown(kt, 2))
+      assert.ok(
+        Math.abs(y / rest - 1) <= 2 * U && Math.abs(x) < 1e-42 && z === 0,
+        `k·dt ${kt}: ${[x, y, z]}`,
+      )
+  }
+  // What it keeps of 3 m/s, 3·e^(−k·dt), within two roundings, the exponential's and its product's:
+  // 3 U. `v + (f·dt − v·k·dt)·early` would leave a whole number of 2^-22, the last unit of 3,
+  // where 3·e^(−k·dt) is far less than one such unit: 0 at these steps.
+  for (const kt of [20, 64]) {
+    const [v] = thrown(kt)
+    assert.ok(Math.abs(v[0] / (3 * Math.exp(-kt)) - 1) <= 3 * U, `k·dt ${kt}: kept ${v[0]}`)
   }
 })
 

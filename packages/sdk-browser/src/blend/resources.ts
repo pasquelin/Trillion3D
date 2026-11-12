@@ -1,6 +1,6 @@
 import { BLEND_VIEW_SIZE } from './viewLayout.ts'
 import { REDUCED_WORDS_BYTES } from './reducedView.ts'
-import { BLEND_ITEM_WORDS } from './items.ts'
+import { blendItemWords } from './items.ts'
 import { refreshBlendScene } from './sceneRefresh.ts'
 import { buildBlendStatics, needsMoreBlocks, needsMoreSides } from './statics.ts'
 import { mountBlendExpand } from './expand/expand.ts'
@@ -59,7 +59,7 @@ export function mountBlendResources(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // with a zero instance count, and the readbacks keep naming the scene's items.
   blendState.visibleBlend.length = 0
   for (const item of items) blendState.visibleBlend.push(item)
-  allocateBlendRecords(blendState, device)
+  allocateBlendRecords(blendState, device, blendItemWords(vis.blendPipelines?.copies))
   // The two outputs of expansion: the instance list the shader reads at the rank the vertex index
   // gives it, and one indirect argument per slot, for each view (`expansionViews.ts`). They belong to the scene.
   const entries = blendState.maxPlanEntries
@@ -116,16 +116,28 @@ export function followBlendScene(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (needsMoreBlocks(blendState) && blendState.itemBuffer) mountBlendResources(rt, device)
 }
 
-/** The item records, host side and on the device, and the view uniform: one scene buffer, one
- *  frame buffer. */
-function allocateBlendRecords(blendState: WebgpuPagesRuntime['blendState'], device: GPUDevice) {
+/** Whether the item records are laid out for another record than the programs in place read
+ *  (`BlendModePipelines.copies`, `blendItemWords`): they are then laid out again, whole. */
+export const followsItemLayout = ({ blendState, vis }: WebgpuPagesRuntime) =>
+  !!blendState.itemBuffer &&
+  !!vis.blendPipelines &&
+  blendState.itemWords !== blendItemWords(vis.blendPipelines.copies)
+
+/** The item records, `words` each (the programs in place's, `blendItemWords`), host side and on the
+ *  device, and the view uniform: one scene buffer, one frame buffer. */
+function allocateBlendRecords(
+  blendState: WebgpuPagesRuntime['blendState'],
+  device: GPUDevice,
+  words: number,
+) {
   const count = blendState.blendGpu.length
-  blendState.itemPacked = new Float32Array(count * BLEND_ITEM_WORDS)
+  blendState.itemWords = words
+  blendState.itemPacked = new Float32Array(count * words)
   blendState.itemInts = new Uint32Array(blendState.itemPacked.buffer)
   blendState.itemBuffer = sizedBuffer(
     device,
     blendState.itemBuffer,
-    count * BLEND_ITEM_WORDS * 4,
+    count * words * 4,
     GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     'Trillion3D blend item records',
   )

@@ -5,10 +5,11 @@ Unwired inputs use the node's constant (default in brackets).
 | Group | Calls |
 | - | - |
 | Constants | `constant(x)` to `constant(x, y, z, w)`; `channel(wire, 'rgb' \| 'r' \| 'a'…)` picks an output (sample: rgb, r, g, b, a, rgba) |
-| Parameters | `scalarParameter(name, 0)`, `vectorParameter(name, [0, 0, 0, 1])`, `textureParameter(name, texture)`; `g.set(name, value)` |
+| Parameters | `scalarParameter(name, 0)`, `vectorParameter(name, [0, 0, 0, 1])` (two to four numbers: its wire is a float2, float3 or float4, its outputs rgb, r, g, b, a, rgba, rg), `textureParameter(name, texture)`; `g.set(name, value)` |
 | Textures | `textureSample(texture, { uv, texture, mip, mipMode: 'none' \| 'level' \| 'bias', constCoordinate: 0, name })`, `textureObject(texture)` |
 | Coordinates | `texCoord(index = 0, uTiling = 1, vTiling = 1)`, `time(period?, ignorePause = false)` (`period` 0 holds it still), `panner({ speed: [u, v], coordinate, time, fractionalPart })`, `rotator({ centerX: 0.5, centerY: 0.5, speed: 0.25, coordinate, time })` |
 | World | `worldPosition(cameraRelative)`, `cameraPosition()`, `objectPosition()`, `vertexNormal()`, `pixelNormal()`, `cameraVector()` (unit, to camera), `vertexColor()` (rgb, r, g, b, a: the geometry's colours, white where it has none; carried by the opaque resolve and the transparent pass, refused by a raster's output) |
+| Instances | `perInstanceRandom()` (a copy's random number in `[0, 1)`, 0 on any other object), `perInstanceFadeAmount()` (1 down to 0 across a copy's fade, 1 on any other object): see "Copies of a model's instances" |
 | Arithmetic | `add(a, b)` (0, 1), `subtract` (1, 1), `multiply` (0, 1), `divide` (1, 2), `power(base, exponent = 2)`, `abs`, `min` (0, 1), `max` (0, 1), `clamp(x, min = 0, max = 1, mode)`, `saturate`, `lerp(a, b, alpha)` (0, 1, 0.5), `oneMinus`, `frac`, `floor`, `ceil`, `round`, `sign`, `fmod(a, b)`, `sqrt`, `exp`, `exp2`, `log`, `log2(x)`, `log10(x)` |
 | Waves | `sine(x, period = 1)`, `cosine(x, period = 1)`, `tangent(x, period = 1)`: `x` in turns of `period` above 0, radians otherwise; `arctangent2(y, x)` |
 | Vectors | `dot`, `cross` (float3), `normalize`, `length`, `appendVector(a, b)` (four components at most), `componentMask(x, 'rg')` |
@@ -19,6 +20,16 @@ Unwired inputs use the node's constant (default in brackets).
 A number for a wire is that node's constant: `g.multiply(tex, 2)`, `g.lerp(a, b, 0.25)`.
 `mipMode` `'level'` reads level `mip` (0 full size), `'bias'` adds `mip` to the footprint's level.
 
+- **Vector parameters.** A vector parameter is as wide as the numbers it is made with, two to four:
+  `vectorParameter('wet', [0.2, 0.4, 0.6, 1])` is a float4, and `componentMask(wet, 'ba')` reads its
+  third and fourth. Its outputs keep their ranks (rgb is the first); `channel` and `componentMask`
+  refuse one past its numbers at the call (`INVALID_MATERIAL`, "Not enough components in float3 for
+  component mask ba"). A wire made by rank (`addNode`, a saved graph) reads the parameter's slot of
+  four: zeros past two numbers, an alpha of 1 after three.
+  `g.set(name, value)` and an instance's values take as many numbers as the parameter holds; another
+  count, a number or a texture is refused, naming it ("parameter 'wet' takes 4 numbers, not 3").
+  A saved graph is read back with the ranks and values it was saved with: the program and the
+  image it was saved with.
 - **Footprints.** A read takes its footprint from its coordinate at the pixels beside and below; a
   read whose coordinate holds another read takes the other's footprint at the pixel itself.
 - **Texture coordinates.** First set `texCoord(0)`; `texCoord(1)` to `texCoord(3)` read where the
@@ -45,6 +56,19 @@ A number for a wire is that node's constant: `g.multiply(tex, 2)`, `g.lerp(a, b,
 - **Fresnel.** `fresnel` is `pow(1 - max(0, n · v), exponent) × (1 - base) + base`, `n` the pixel normal (or wire
   `normal`), `v` = `cameraVector`; the power's base is at least 0.0001. `desaturation` moves a
   colour towards `dot(colour, luminance)`, sRGB weights (0.2126, 0.7152, 0.0722), by `fraction`.
+- **Copies of a model's instances.** `perInstanceRandom` is the reference's `PerInstanceRandom`:
+  copy `i` of `object.instances(model)` reads the `i`-th number of the sequence its
+  `instancingRandomSeed` starts, the same at every image and in every view.
+  `perInstanceFadeAmount` is its `PerInstanceFadeAmount`: `1 − saturate((d − start) / (end −
+start))`, `d` the eye's distance to the centre of the whole copy's bounds — one point for every
+  mesh of the copy (`LocalBoundsCenter`) —, from
+  `instanceStartCullDistance` to `maxDrawDistance`, both at the view distance's scale
+  (`cutViewDistanceScale`); with no end, 1. The opaque resolve, the offset (`worldPositionOffset`,
+  its shadows and its velocity included), a raster's mask (`opacityMask`: masked foliage fades as the
+  reference's does), the transparent pass (the random number to a part in 16 383, the fade to a part
+  in 511) and the path tracer read them; the traced rays' hits read 0 and 1, as for
+  `objectPosition`. In a decal, post-process, volume or light function they are the constants 0 and 1,
+  and so in a graph's HLOD bake, as Unreal bakes a mesh that is no instance.
 - **Not read.** Front material, surface thickness, customized texture coordinates `0` to `7`, packed material
   attributes (`displacement`, `pixelDepthOffset`, `shadingModel`: outputs,
   [Pixel depth offset and displacement](depth-and-displacement.md)). Translucent:

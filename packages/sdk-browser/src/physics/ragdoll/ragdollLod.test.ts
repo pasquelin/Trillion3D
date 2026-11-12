@@ -138,6 +138,31 @@ test('paused by the level of detail, a 1 kg box welded to its hand struck: the b
   assert.ok(moved <= 0.001, `its box struck asleep, a part moved ${moved.toFixed(4)} m`)
 })
 
+// Realism: a body taken out of the world wakes what rested on it (`removeBody`), but not a body the
+// level of detail paused beside it — woken, it would fall with nothing to drive it.
+test('paused by the level of detail, a block beside its hand taken out of the world: the body sleeps on where it stood', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll } = world.place()
+  world.run(2)
+  ragdoll.mode = 'active'
+  world.run(30)
+  const hand = ragdoll.part('lowerArm', 1)
+  const tip = new Vector3(...ragdoll.asset.parts[hand.index].center)
+    .multiplyScalar(2)
+    .applyQuaternion(hand.quaternion)
+    .add(hand.position)
+  const beside = block(world, [0.1, 0.1, 0.1], [tip.x + RAIL_PAST, tip.y, tip.z])
+  world.run(30)
+  ragdoll.fall()
+  world.view.reach = 3
+  world.run(10)
+  assert.ok(ragdoll.demoted, 'beyond the simulation range, it was let go of')
+  world.scene.remove(beside)
+  world.touch()
+  const moved = stirred(world, ragdoll, 60)
+  assert.ok(moved <= 0.001, `the block gone, a part moved ${moved.toFixed(4)} m`)
+})
+
 /** Where the other ragdoll stands: its right forearm before the first's right shoulder. The eye
  *  3 m past the first, on the line from the other through it, 0.5 m up — as far from each one's
  *  root as from its pelvis —, seeing `SEEN` m: the first simulated, the other let go of. */

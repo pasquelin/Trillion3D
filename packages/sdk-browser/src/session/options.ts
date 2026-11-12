@@ -49,18 +49,21 @@ export interface MeasuredWorldOptions extends SettingOptions {
   partition?: import('../geometry/partition/sourceFeed.ts').PartitionFeed
   /** Called after every frame the session draws, with that frame's metrics. */
   onFrame?: (metrics: import('../../../sdk-core/src/contracts/metrics.ts').FrameMetrics) => void
-  /** The world's time, in seconds, read at each image (`world.clock.time`): the seconds the world's
-   *  clips and controllers integrated, a pause of the loop counted as one running interval, none
-   *  while the world's clock is paused, each scaled by its dilation; what the automatic exposure
-   *  adapts on and the `time` of a material graph reads — what the world did not live, a frame the
-   *  loop slept through, they do not either. Set by the world that draws the session; absent, the
-   *  engine runs on its own image clock (a bench or a test with no world). */
-  worldClock?: () => number
-  /** The real seconds the world's frames lived, read at each image: `worldClock` before its pause
-   *  and dilation (`world.clock`), what the image's own clock reads on a fixed time step or in
-   *  reference mode (`EngineContext.worldImageClock`), running on while the world is paused. Set
-   *  by the world that draws the session; absent, the wall clock. */
-  realClock?: () => number
+  /** The world's time, in seconds, in its slot `[0]`, read at each image (`world.clock.time`): the
+   *  seconds the world's clips and controllers integrated, a pause of the loop counted as one
+   *  running interval, none while the world's clock is paused, each scaled by its dilation; what the
+   *  automatic exposure adapts on and the `time` of a material graph reads — what the world did not
+   *  live, a frame the loop slept through, they do not either. Set by the world that draws the
+   *  session, whose frames write it at each step (`createWorldFrames().clock`): read in place, never
+   *  a number a call returns, which is boxed wherever the optimiser does not inline the call.
+   *  Absent, the engine runs on its own image clock (a bench or a test with no world). */
+  worldClock?: Float64Array
+  /** The real seconds the world's frames lived, in its slot `[0]`, read at each image: `worldClock`
+   *  before its pause and dilation (`world.clock`), what the image's own clock reads on a fixed time
+   *  step or in reference mode (`EngineContext.worldImageClock`), running on while the world is
+   *  paused. Set by the world that draws the session, written as `worldClock` is
+   *  (`createWorldFrames().real`); absent, the wall clock. */
+  realClock?: Float64Array
   /** The world's record of why each image was drawn or held (`world.diagnostic.why`), the same one
    *  across the sessions the world opens; absent, nothing is recorded. */
   why?: WhyRecord

@@ -98,8 +98,13 @@ not sliced). A backdrop's picture
 is reduced by the device's shared programs, which no session's frames wait for: the picture shown
 stays until the next is built. A quality write that changes the shape
 of the air makes the capture again and keeps the last one, its cube lighting the scene, until the
-new one has a cube (`replaceCapture`, `settleCaptures`). A part holds its texture by its identity (`partsKey`, `Texture.id`): its
-writes reach the frame by its version, and the world hears that texture's writes alone for a frame
+new one has a cube (`replaceCapture`, `settleCaptures`). A part holds its texture by its identity
+(`partsKey`, `Texture.id`), and every field the module declares as data (`SKY_MODULE.data`: the
+texels of the sky light's cube, of its blend's destination and of the height fog's cube) by its own,
+a typed array or a plain one, none of its elements read, so a write of the backdrop's `rotation`
+beside a large cube costs the sky's settings alone; every other field is keyed by its value. A saved
+world reads a cube back as a `Float32Array` made once (`withModuleData`). The texture's writes reach
+the frame by its version, and the world hears that texture's writes alone for a frame
 while the sky runs, the sky's start, update and stop owning the hearing (`createWorldModules`'s
 `pictured`, `textureJournals.hear`), which a disposal leaves heard. A picture barred — refused, or
 disposed — holds nothing and owes no image (`skyBackdropPending`) until it is written again. Without a

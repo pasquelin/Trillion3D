@@ -29,10 +29,12 @@ bool resting(const Rig &rig, float times = 1) {
   return true;
 }
 
-/// What is left of `rig`'s writhe, from 1 as it lies down to 0 once it has faded.
+/// What is left of `rig`'s writhe, from 1 as it lies down to 0 once it has faded; none of one
+/// knocked out.
 float writhing(const Rig &rig) {
   const Reflexes &r = rig.reflexes;
-  float span = rig.tuned[TUNE_WRITHE_TIME] * r.writhe;
+  // Its muscles gone (`Acts::out`), it writhes not.
+  float span = r.acts.out ? 0.0f : rig.tuned[TUNE_WRITHE_TIME] * r.writhe;
   return span > 0 ? std::max(0.0f, 1 - r.time / span) : 0.0f;
 }
 

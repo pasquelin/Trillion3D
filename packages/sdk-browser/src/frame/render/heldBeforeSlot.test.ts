@@ -33,7 +33,7 @@ async function paced(after: number) {
   }
   const draw = (k: number) => {
     presentAtSlot(rt, k * HZ120, false, true, true)
-    presenter.forget()
+    presenter.submitted()
     taken()
     const slot = waitsForSlot(rt)
     submitColorCopy(rt, device, device.createCommandEncoder(), 4, 4, slot)

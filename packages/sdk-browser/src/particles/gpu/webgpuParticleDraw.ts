@@ -1,5 +1,12 @@
 import { PARTICLE_BLENDS, type ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
-import { DRAW, DRAW_FLOATS, DRAW_SLOTS, writeDrawWords, writeViewAxes } from '../drawWords.ts'
+import {
+  DRAW,
+  DRAW_FLOATS,
+  DRAW_SLOTS,
+  writeDrawWords,
+  writePlaceDraw,
+  writeViewAxes,
+} from '../drawWords.ts'
 import { drawOrder } from '../drawOrder.ts'
 import type { DisplayFilter } from '../../blend/display/displayFilter.ts'
 import type { DrawModules } from './moduleSet.ts'
@@ -7,61 +14,38 @@ import type { Clipping } from '../../gpu/core/clipDistances.ts'
 import { buildPipelines, type DrawPipelines } from './drawPipelines.ts'
 import { DIRECT_AT } from '../../lighting/deferred/view.ts'
 import { PARTICLE_DRAW_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import {
-  sequentialEntries,
-  computeBufferEntry,
-  computeSamplerEntry,
-  computeTextureEntry,
-  computeUniformEntry,
-} from '../../gpu/core/computeBindings.ts'
 import { createParticlePictures, type ParticlePictures, type PictureHold } from './pictures.ts'
-import { filterPrograms } from '../../post/filters/filterPrograms.ts'
-import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { PoolRing } from './poolStep.ts'
 import type { ParticleMeshDraw } from '../../../../sdk-core/src/fluids/particleModules.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import type { Placement } from './arenas.ts'
+import type { Range } from './arenaSpace.ts'
+import { headAt } from './arena.ts'
+import { drawGroup, drawLayout } from './drawGroups.ts'
 
-/** What the draw keeps in a pool's step state: its words, its group and the depth it was made on
- *  (none: made again at the next draw — a new table or picture forgets it), its curves' table, the modules its look compiles
- *  and their key (`poolModules.ts`), its ring — whose next birth number gives each slot its
- *  particle's —, and its picture (`pictures.ts`). */
-export type DrawState = PictureHold & {
-  state: GPUBuffer
-  draw: GPUBuffer
-  drawn?: GPUBindGroup
-  depth?: GPUTextureView
-  curves?: GPUBuffer
-  look: DrawModules
-  lookKey: string
-  ring: PoolRing
-  /** A sorted pool's list: the draw's arguments, then the slots it draws (`poolSort.ts`). */
-  sortList?: GPUBuffer
-  /** A mesh's corners, the mesh they were made from, and the vertices a particle its heads hold —
-   *  a mesh's corners, a disc's four (`meshDraw.ts`). */
-  corners?: GPUBuffer
-  cornersOf?: ParticleMeshDraw
-  vertices: number
-}
-
-/** The draw's group layout: its words — the slot of the image's draw at a dynamic offset
- *  (`DRAW_SLOTS`) —, the pool's state, the opaque depth, the curves' table, a flipbook's picture and
- *  its sampler, a sorted pool's list, and a mesh's corners. */
-const drawLayout = (device: GPUDevice) => {
-  const { VERTEX, FRAGMENT } = GPUShaderStage
-  return device.createBindGroupLayout({
-    label: PARTICLE_DRAW_PASS,
-    entries: [
-      computeUniformEntry(0, { hasDynamicOffset: true }, VERTEX | FRAGMENT),
-      computeBufferEntry(1, 'read-only-storage', VERTEX),
-      computeTextureEntry(2, 'depth', '2d', FRAGMENT),
-      computeBufferEntry(3, 'read-only-storage', VERTEX),
-      computeTextureEntry(4, 'float', '2d', FRAGMENT),
-      computeSamplerEntry(5, 'filtering', FRAGMENT),
-      computeBufferEntry(6, 'read-only-storage', VERTEX),
-      computeBufferEntry(7, 'read-only-storage', VERTEX),
-    ],
-  })
-}
+/** What the draw keeps in a pool's step state: its place in its arena (`Placement`), its words, its
+ *  group with the depth and its arena's stamp it was made on (none: made again at the next
+ *  draw — a new picture or list, or another place, forgets it), its curves' rows among its arena's
+ *  tables, the modules its look compiles and their key (`poolModules.ts`), its ring — whose next
+ *  birth number gives each slot its particle's —, and its picture (`pictures.ts`). */
+export type DrawState = PictureHold &
+  Placement & {
+    draw: GPUBuffer
+    drawn?: GPUBindGroup
+    depth?: GPUTextureView
+    drawnOn?: number
+    curveRows?: Range
+    look: DrawModules
+    lookKey: string
+    ring: PoolRing
+    /** A sorted pool's list: the draw's arguments, then the slots it draws (`poolSort.ts`). */
+    sortList?: GPUBuffer
+    /** A mesh's corners' rows among its arena's tables, the mesh they were made from, and the
+     *  vertices a particle its heads hold — a mesh's corners, a disc's four (`meshDraw.ts`). */
+    cornerRows?: Range
+    cornersOf?: ParticleMeshDraw
+    vertices: number
+  }
 
 const drawTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
 const drawTargets: GPURenderPassColorAttachment[] = [drawTarget]
@@ -87,32 +71,12 @@ function beginDraw(
   return pass
 }
 
-/** The pool's group on `scope`'s layout, made again only when the depth target, its table, its
- *  picture or its list changed (`kept.depth` forgotten); `empty` bound where it has no table or no
- *  list, an empty image where it has no picture. */
-function drawGroup(scope: DrawScope, kept: DrawState, depth: GPUTextureView) {
-  if (kept.depth !== depth) {
-    const { device, layout, empty } = scope
-    const picture = kept.picture ?? filterPrograms(device).empty
-    const entries = sequentialEntries([
-      { buffer: kept.draw, size: DRAW_FLOATS * 4 },
-      { buffer: kept.state },
-      depth,
-      { buffer: kept.curves ?? empty },
-      picture,
-      postSamplers(device).mipped,
-      { buffer: kept.sortList ?? empty },
-      { buffer: kept.corners ?? empty },
-    ])
-    kept.drawn = device.createBindGroup({ label: PARTICLE_DRAW_PASS, layout, entries })
-    kept.depth = depth
-  }
-  return kept.drawn!
-}
-
 /** How the image shows a pool, after its own words: `tone`'s scale and curve (1 and 0 without
- *  one) and pre-exposure (1), the tone table's baking words `bake`, whether it is `unlit`, and the
- *  `width × height` the image draws in. */
+ *  one, or one too short to hold them) and pre-exposure (1), the tone table's baking words `bake`,
+ *  whether it is `unlit`, and the `width × height` the image draws in. A tone's word is read only
+ *  where `tone` holds it, never merged with an `undefined`, which boxes the number, and the baking
+ *  words are copied one at a time: nothing allocated (docs/engine/rules-across-files.md, "No
+ *  garbage in a frame"). */
 function writeShowWords(
   words: Float32Array,
   tone: ArrayLike<number> | undefined,
@@ -121,13 +85,15 @@ function writeShowWords(
   width: number,
   height: number,
 ) {
-  words[DRAW.at.exposure] = tone?.[DIRECT_AT.shown] ?? 1
-  words[DRAW.at.curve] = tone?.[4] ?? 0
+  const toned = tone ? tone.length : 0
+  words[DRAW.at.exposure] = DIRECT_AT.shown < toned ? tone![DIRECT_AT.shown] : 1
+  words[DRAW.at.curve] = 4 < toned ? tone![4] : 0
   words[DRAW.at.unlit] = unlit ? 1 : 0
   words[DRAW.at.drawn] = width
   words[DRAW.at.drawn + 1] = height
-  words[DRAW.at.preExposure] = tone?.[DIRECT_AT.preExposure] ?? 1
-  if (bake) words.set(bake, DRAW.at.bake)
+  words[DRAW.at.preExposure] = DIRECT_AT.preExposure < toned ? tone![DIRECT_AT.preExposure] : 1
+  const baked = bake ? bake.length : 0
+  for (let at = 0; at < baked; at++) words[DRAW.at.bake + at] = bake![at]
 }
 
 /** What an image draws the pools with: `encoder`, the translucency `target` of `size` — the size the
@@ -179,9 +145,9 @@ function askLookRouted(made: Made) {
 }
 const askLookHoldout = (made: Made) => made.holdout().ask()
 
-/** What the draw draws with: its device, group layout, the word bound where a pool has no table,
+/** What the draw draws with: its device, group layout, the word bound where a pool has no list,
  *  each pool's state and its look's pipelines, the words written for each pool and the order the
- *  pools are drawn in, kept from image to image. */
+ *  pools are drawn in — its first the count `drawOrder` gives —, kept from image to image. */
 type DrawScope = {
   device: GPUDevice
   layout: GPUBindGroupLayout
@@ -197,20 +163,25 @@ type DrawScope = {
  *  the draws encoded. */
 function drawPools(scope: DrawScope, pools: readonly ParticlePool[], view: ParticleView) {
   const { device, words } = scope,
-    { encoder, filter } = view,
-    [width, height] = view.size
+    { encoder, filter, size } = view,
+    width = size[0],
+    height = size[1]
   // The same for every pool, beside the words each pool writes (`writeDrawWords`).
   writeShowWords(words, view.tone, filter && view.bake, view.unlit ?? false, width, height)
   writeViewAxes(words, view.world)
   let pass: GPURenderPassEncoder | undefined,
     draws = 0
-  for (const pool of drawOrder(pools, view.eye, scope.order, view.passes)) {
-    const kept = scope.stateOf(pool),
+  const order = scope.order,
+    ordered = drawOrder(pools, view.eye, order, view.passes)
+  for (let at = 0; at < ordered; at++) {
+    const pool = order[at],
+      kept = scope.stateOf(pool),
       pipeline = kept && pipelineOf(pool, scope.madeOf(kept), view)
     // A flipbook's pool waits for its picture (`picture`), a sorted pool for its first list.
-    const listed = kept?.look.sorted ? kept.sortList : kept?.state
+    const listed = kept?.look.sorted ? kept.sortList : kept?.arena.state
     if (!kept || !pipeline || !listed || (pool.spawn.flipbook && !kept.picture)) continue
     writeDrawWords(words, pool, view.viewProj, view.clipPlane, kept.ring.born)
+    writePlaceDraw(words, kept)
     // A pool drawn twice in one image — the layers' alpha holdout after them — reads each draw's
     // own words: the queue writes both before the image runs.
     const slot = DRAW_SLOTS[view.holdout ? 1 : 0]
@@ -219,24 +190,24 @@ function drawPools(scope: DrawScope, pools: readonly ParticlePool[], view: Parti
     pass ??= beginDraw(encoder, view.holdout ?? view.target, routes, width, height)
     if (routes) pass.setBindGroup(1, routes.maskGroup)
     pass.setPipeline(pipeline)
-    pass.setBindGroup(0, drawGroup(scope, kept, view.depth), slot)
-    // The live slots' span the step wrote (`particlesWgsl`): no slot past it is drawn; a sorted
-    // pool's live slots its sort listed.
-    pass.drawIndirect(listed, 0)
+    pass.setBindGroup(0, drawGroup(device, scope.layout, scope.empty, kept, view.depth), slot)
+    // The live slots' span the step wrote, its member's window (`particlesWgsl`): no slot past it is
+    // drawn; a sorted pool's live slots its sort listed.
+    pass.drawIndirect(listed, kept.look.sorted ? 0 : headAt(kept.member))
     draws++
   }
   pass?.end()
   return draws
 }
 
-/** The WebGPU particle draw: one pass over the translucency target, one indirect instanced draw per live
- *  pool — its instances the window of live slots its step wrote —, the opaque depth read for the
- *  soft edge. Its pipelines compile in the background, once a look (`DrawModules`), the first pool
- *  of a look starting them; a pool is drawn once its look's pipeline of its blend has arrived;
- *  those routed through the display layers are asked by the frame entry that draws such an image
- *  (`askRouted`), the frame held until they land. `fail` hears a pipeline not made; the pools of
- *  that look are then `refused`. `empty`, the step's one word bound where a pool has nothing to
- *  bind, given back with it. */
+/** The WebGPU particle draw: one pass over the translucency target, one indirect instanced draw
+ *  per live pool — its instances the window of live slots its step wrote, its member's of its
+ *  arena's (`arena.ts`) —, the opaque depth read for the soft edge. Its pipelines compile in the
+ *  background, once a look (`DrawModules`), the first pool of a look starting them; a pool is drawn
+ *  once its look's pipeline of its blend has arrived; those routed through the display layers are
+ *  asked by the frame entry that draws such an image (`askRouted`), the frame held until they land.
+ *  `fail` hears a pipeline not made; the pools of that look are then `refused`. `empty`, the step's
+ *  one word bound where a pool has nothing to bind, given back with it. */
 export function createWebgpuParticleDraw(
   device: GPUDevice,
   stateOf: (pool: ParticlePool) => DrawState | undefined,
@@ -255,8 +226,8 @@ export function createWebgpuParticleDraw(
   }
   /** Runs `asking` on the pipelines of each look of `pools` that has a state: nothing made. */
   const ask = (pools: readonly ParticlePool[], asking: (made: Made) => void) => {
-    for (const pool of pools) {
-      const kept = stateOf(pool)
+    for (let at = 0; at < pools.length; at++) {
+      const kept = stateOf(pools[at])
       if (kept) asking(madeOf(kept))
     }
   }

@@ -2,16 +2,8 @@
 // slot (`hold.ts`, `slot.ts`) —: composed onto the canvas from what it kept, or its display colour
 // copied.
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { freshDisplay } from '../io/displayRead.ts'
+import { freshDisplay, placedOver } from '../io/displayRead.ts'
 import type { KeptComposition } from '../../lighting/deferred/deferred.ts'
-
-/** Whether the main view is drawn and a view is placed at a rectangle of its canvas (`world.addView({ rect })`): that view's present draws over what the
- *  main view's took that frame, and keeps nothing of it the frame after (`presentOn`), so the main view presents at each frame, held or drawn. */
-export function placedOver({ active, main, persistent }: WebgpuPagesRuntime['views']) {
-  if (active !== main) return false
-  for (let at = 0; at < persistent.length; at++) if (!persistent[at]!.ownsCanvas) return true
-  return false
-}
 
 /** Whether the held image was presented again: nothing is shown while nothing is drawn yet, targets are not granted or hold no image yet (`freshDisplay`: granted
  *  while the frames were held, the canvas keeping the one it shows), or the image is withheld — till the view has loaded, or while a load blocks on slow streaming
@@ -51,6 +43,8 @@ export function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: 
         active.frame,
       )
   device.queue.submit([encoder.finish()])
+  // Submitted: what it drew is what the canvas holds (`canvasRecord`).
+  presenter.submitted()
   run.imageRevision++
   return presented
 }

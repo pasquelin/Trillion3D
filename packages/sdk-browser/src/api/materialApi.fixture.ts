@@ -12,7 +12,7 @@ import type { Engine } from '../session/engine/types.ts'
 import type { AlphaChange } from '../placement/engineSceneUpdates.ts'
 import { createExplorerMaterialApi } from './materialApi.ts'
 import { webgpuMaterialClassRefusal } from '../frame/io/refreshMaterials.ts'
-import type { PageRec } from '../geometry/selection/types.ts'
+import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { drawSourceOf, graphDraws } from '../geometry/selection/drawSource.ts'
 
@@ -58,10 +58,10 @@ export const entry = (overrides: Partial<TableMaterial>): TableMaterial => ({
 
 /** Rank 0 opaque with its own map, worn in two geometry variants; rank 1 masked; ranks 2 and 3
  *  share one map; rank 4 blended; rank 5 worn by no source the session opened with: `bark`, the
- *  source of a model joining it later. */
-export async function scene(
-  materialClassRefusal: typeof webgpuMaterialClassRefusal = webgpuMaterialClassRefusal,
-) {
+ *  source of a model joining it later. Every source is a node of the graph, which no rows place:
+ *  the WebGPU refusal (`webgpuMaterialClassRefusal`), unless `materialClassRefusal` stands for
+ *  it, refuses moving it between the passes. */
+export async function scene(materialClassRefusal?: (alpha: AlphaChange) => string | undefined) {
   const textures = [new Texture(), new Texture()]
   const materialOf = preparedMaterials(
     [
@@ -89,16 +89,19 @@ export async function scene(
   }
   // One entry per refresh: the alpha change it carried, `undefined` for values alone.
   const refreshes: (AlphaChange | undefined)[] = []
-  // One page record per mesh, as the open collects them: the glass one drawn blended.
+  // Each drawn from a primitive of its own, blended as its surface says — the glass one —, in a
+  // session whose blend pass stands.
   const draws = graphDraws(source, associations)
-  const pages = draws.map((drawSource, at) => ({
-    drawSource,
-    transparent: at === 5,
-  })) as unknown as PageRec[]
+  const session = {
+    context: { draws },
+    setup: { collector: { primitiveOf: () => ({}) } },
+    vis: { blendPipelines: {} },
+  } as unknown as WebgpuPagesRuntime
   const backend = {
     id: 'webgpu-page-raster',
     signal: new AbortController().signal,
-    materialClassRefusal: (alpha: AlphaChange) => materialClassRefusal(alpha, pages),
+    materialClassRefusal:
+      materialClassRefusal ?? ((alpha: AlphaChange) => webgpuMaterialClassRefusal(session, alpha)),
     refreshMaterials: (_: boolean, alpha?: AlphaChange) => void refreshes.push(alpha),
     wearSurface: () => {},
   } as unknown as Engine

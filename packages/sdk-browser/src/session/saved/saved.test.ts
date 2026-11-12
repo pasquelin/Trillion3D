@@ -15,6 +15,7 @@ import { helper } from '../../api/helperFamily.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import { sceneWithLoads } from './savedScene.fixture.ts'
 import { SCENE_FORMAT_VERSION } from './format.ts'
+import { materialKey } from '../world/repaint.ts'
 
 test('what a page placed under a loaded model is saved, what its file carried is not', async () => {
   const scene = sceneWithLoads([])
@@ -147,7 +148,7 @@ test('a shape written by hand comes back in its array type, normalized or not', 
   assert.ok(back.array instanceof Uint8Array && back.normalized)
 })
 
-test('a parameter cleared to null is read back null, not an empty object', async () => {
+test('a parameter cleared to null is saved as none and read back none, not an empty object', async () => {
   const cleared = material.meshStandard({ color: 0x00ff00 })
   cleared.map = null
   const scene = sceneWithLoads([])
@@ -155,8 +156,9 @@ test('a parameter cleared to null is read back null, not an empty object', async
   scene.add(box)
   const saved = JSON.parse(JSON.stringify(scene.toJSON()))
   const again = sceneWithLoads([])
+  assert.equal(Object.hasOwn(saved.materials[0].parameters, 'map'), false, 'none is saved as none')
   await again.fromJSON(saved)
-  assert.equal((again.children[0] as typeof box).material.map, null)
+  assert.equal((again.children[0] as typeof box).material.map ?? null, null)
 })
 
 test('a saved file with no background key is read back with no background, not refused', async () => {
@@ -195,4 +197,20 @@ test('a saved sprite is read back a sprite, with its centre and its turn', async
   assert.deepEqual([back.center.x, back.center.y], [0.5, 0])
   assert.equal((back.material as Material).rotation, 0.6)
   assert.deepEqual(again.toJSON(), saved)
+})
+
+test('a saved material that names none of its kind’s values reads back with them, as its member makes it', async () => {
+  const scene = sceneWithLoads([])
+  scene.add(object.points(geometry.box(1, 1, 1), material.points({ size: 2 })))
+  const saved = JSON.parse(JSON.stringify(scene.toJSON()))
+  // A file that holds none of them: the kind's values are what it reads back.
+  for (const kept of saved.materials as { parameters: Record<string, unknown> }[]) {
+    delete kept.parameters.size
+    delete kept.parameters.sizeAttenuation
+  }
+  const again = sceneWithLoads([])
+  await again.fromJSON(saved)
+  const back = (again.children[0] as ReturnType<typeof object.points>).material as Material
+  assert.deepEqual([back.size, back.sizeAttenuation], [1, true])
+  assert.equal(materialKey(back), materialKey(material.points()))
 })

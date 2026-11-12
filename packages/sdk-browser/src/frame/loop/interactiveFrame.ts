@@ -6,7 +6,7 @@ import { queueSubmits } from '../../gpu/core/sessionHandle.ts'
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
 import { overdue } from '../framePace.ts'
 import { PAUSE_MS } from '../refreshClock.ts'
-import { placedOver } from './present.ts'
+import { placedOver } from '../io/displayRead.ts'
 import { presentAtSlot } from './slot.ts'
 
 /**

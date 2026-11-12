@@ -6,12 +6,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import {
-  deferredLightingHarness,
-  establishedRt,
-  settledRt,
-  temporalRt,
-} from '../../frame/loop/hold.fixture.ts'
+import { establishedRt, settledRt, temporalRt } from '../../frame/loop/hold.fixture.ts'
+import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { holdWebgpuFrame } from '../../frame/loop/hold.ts'
 import { refusalNow } from '../../gpu/core/refusal.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'

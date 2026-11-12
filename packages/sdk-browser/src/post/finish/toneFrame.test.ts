@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { encodeToneTable, toneMoving } from './toneFrame.ts'
+import { commitSubmitted } from '../../gpu/core/frameRetire.ts'
 import { settingsWritten, trackSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
@@ -36,7 +37,13 @@ function toned() {
   return { rt, table }
 }
 
-const encoder = {} as GPUCommandEncoder
+/** An image of the drawn view, its table encoded, then submitted: what the encoder recorded is the
+ *  view's (`commitOnSubmit`). */
+function submitted(rt: WebgpuPagesRuntime) {
+  const encoder = {} as GPUCommandEncoder
+  encodeToneTable(rt, encoder)
+  commitSubmitted(encoder)
+}
 /** A grade of the view's own, a session's context of `kelvins`. */
 const graded = (kelvins: number) =>
   trackSettings({ whiteTemperature: kelvins }) as unknown as WebgpuPagesRuntime['context']
@@ -47,19 +54,19 @@ test('a view holds the image it graded, whatever table another view baked since'
     first = rt.views.active,
     second = {} as typeof first
   const other = graded(9000)
-  encodeToneTable(rt, encoder)
+  submitted(rt)
   assert.equal(toneMoving(rt), false, 'the main view drew its grade')
   // Another view, its camera's grade over the world's, draws: the table is baked for it.
   Object.assign(rt, { context: other, views: { active: second } })
   assert.equal(toneMoving(rt), true, 'never drawn with its grade')
-  encodeToneTable(rt, encoder)
+  submitted(rt)
   assert.equal(table.bakes, 2)
   Object.assign(rt, { context: main, views: { active: first } })
   assert.equal(toneMoving(rt), false, 'the main view’s image stands: held')
   // Its camera given another grade: another context, no setting of the session's written.
   rt.context = other
   assert.equal(toneMoving(rt), true, 'drawn again in its new grade')
-  encodeToneTable(rt, encoder)
+  submitted(rt)
   assert.equal(table.bakes, 2, 'the table already holds it: none baked')
   assert.equal(toneMoving(rt), false, 'and drawn with it: held')
   rt.context = main
@@ -70,14 +77,14 @@ test('a view holds the image it graded, whatever table another view baked since'
 
 test('a view is drawn again once the display curve moves, and while its table compiles', () => {
   const { rt, table } = toned()
-  encodeToneTable(rt, encoder)
+  submitted(rt)
   assert.equal(toneMoving(rt), false)
   Object.assign(rt.lights.store, { environment: { toneMapping: 'none' } })
   assert.equal(toneMoving(rt), true, 'another curve')
   table.compiling = true
-  encodeToneTable(rt, encoder)
+  submitted(rt)
   assert.equal(toneMoving(rt), true, 'not baked yet: its image is not what it asks')
   table.compiling = false
-  encodeToneTable(rt, encoder)
+  submitted(rt)
   assert.equal(toneMoving(rt), false)
 })

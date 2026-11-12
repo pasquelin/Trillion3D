@@ -6,6 +6,8 @@ import {
   DRAW_NEAR_WORD,
 } from '../frameTable.ts'
 import { TREE_DRAW_FAR, TREE_DRAW_NEAR } from '../nodeLayout.ts'
+import { copyRecordsWgsl } from './copyCullWgsl.ts'
+import { DAG_COPIES_BINDING } from './bindings.ts'
 
 /**
  * THE DRAW DISTANCE: an object that names the distances it is drawn at (`DagRoot.drawDistance`,
@@ -76,10 +78,25 @@ export const DRAW_SPHERE_RADIUS_WGSL = wgslFn(
 }`,
 )
 
-export const DAG_DRAW_DISTANCE_WGSL = wgslBlock(
-  'DAG_DRAW_DISTANCE_WGSL',
-  [OUTSIDE_DRAW_DISTANCES_WGSL, DRAW_SPHERE_RADIUS_WGSL],
-  `/** Whether placement \`w\`, its mark word \`mark\` and its root's bounds \`node\`'s, is out of its draw
+/** The centre of placement `w`'s root's box at its pose at the eye; in the cut of a session that
+ *  draws copies that fade, a copy that fades is culled at its whole copy's (`copyCullCentre`). */
+const BOX_CENTRE = '(pose*vec4f(0.5*(node.minimum+node.maximum),1.0)).xyz'
+
+/** The draw distance's tests of the camera's cut, as a session that draws no copy of a model's
+ *  instances that fades runs them, or (`copies`) one that draws some: there, a copy that fades is
+ *  measured to the centre of its whole copy (`copyCullCentre`, `copyCullWgsl.ts`), its fade's point.
+ *  A group of the placement tree is tested the same in both: its leaves hold that point in their
+ *  boxes (`../../../placement/tree/treeLeavesWgsl.ts`'s `copies`), so its box holds every point its
+ *  placements are measured to — the variant runs only once they do (`../cutCopies.ts`). */
+const drawDistanceBlock = (copies: boolean) =>
+  wgslBlock(
+    copies ? 'DAG_DRAW_DISTANCE_COPIES_WGSL' : 'DAG_DRAW_DISTANCE_WGSL',
+    [
+      OUTSIDE_DRAW_DISTANCES_WGSL,
+      DRAW_SPHERE_RADIUS_WGSL,
+      ...(copies ? [copyRecordsWgsl(0, DAG_COPIES_BINDING)] : []),
+    ],
+    `/** Whether placement \`w\`, its mark word \`mark\` and its root's bounds \`node\`'s, is out of its draw
  *  distance: the sphere of its bounds, at its pose at the eye — its centre alone for an instance, or
  *  where the host turned the sphere's edge off. None for a placement whose mark says it names none,
  *  or an instance when the host turned the instances' cull off. */
@@ -88,7 +105,7 @@ fn outsideDrawDistance(w:u32,mark:u32,node:CullNode)->bool{
  let instance=(mark&${DRAW_INSTANCE_MARK}u)!=0u;
  if(instance&&cullOff(CULL_DRAW_DISTANCE_OFF)){return false;}
  let pose=preparedPose(w);
- let centre=(pose*vec4f(0.5*(node.minimum+node.maximum),1.0)).xyz;
+ let centre=${copies ? `copyCullCentre(w,pose,${BOX_CENTRE})` : BOX_CENTRE};
  let edge=!instance&&!cullOff(CULL_SPHERE_EDGE_OFF);
  let radius=select(0.0,drawSphereRadius(pose,0.5*(node.maximum-node.minimum)),edge);
  let scale=select(cutView.primitiveDistanceScale,cutView.viewDistanceScale,instance);
@@ -110,4 +127,10 @@ fn outsideGroupDrawDistance(t:u32,low:vec3f,high:vec3f)->bool{
  return outsideDrawDistances(centre,slack,0.0,far,max(scales.x,scales.y))||outsideDrawDistances(centre,slack,near,0.0,min(scales.x,scales.y));
 }
 `,
-)
+  )
+
+/** The draw distance's tests of the camera's cut in a session that draws no copy that fades
+ *  (`drawDistanceBlock`). */
+export const DAG_DRAW_DISTANCE_WGSL = drawDistanceBlock(false)
+/** The same tests in the programs of a session that draws copies that fade (`drawDistanceBlock`). */
+export const DAG_DRAW_DISTANCE_COPIES_WGSL = drawDistanceBlock(true)

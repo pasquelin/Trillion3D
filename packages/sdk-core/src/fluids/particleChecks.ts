@@ -14,14 +14,15 @@ function need(ok: boolean, code: string, message: string) {
 }
 
 /** Whether `values`, when given, are `length` finite numbers in any array — an array, a typed
- *  array — (a range: one, or two). */
+ *  array —, one a number alone, never in an array (a range: one, or two). */
 const finite = (values: unknown, length: number) =>
   values === undefined ||
-  (length === 1 && Number.isFinite(values)) ||
-  (typeof values === 'object' &&
-    values !== null &&
-    (values as ArrayLike<unknown>).length === length &&
-    Array.prototype.every.call(values, Number.isFinite))
+  (length === 1
+    ? Number.isFinite(values)
+    : typeof values === 'object' &&
+      values !== null &&
+      (values as ArrayLike<unknown>).length === length &&
+      Array.prototype.every.call(values, Number.isFinite))
 
 const AXES = ['x', 'y', 'z', 'w'] as const
 
@@ -60,7 +61,8 @@ export function checkPlace(origin: unknown, orientation: unknown) {
   )
 }
 
-const range = (value: unknown) => finite(value, 1) || finite(value, 2)
+/** Whether `value`, when given, is a range (`ParticleRange`): a finite number, or two in an array. */
+export const finiteRange = (value: unknown) => finite(value, 1) || finite(value, 2)
 
 function checkShape(shape: ParticleShape) {
   const code = 'PARTICLE_SHAPE'
@@ -213,7 +215,7 @@ function checkFlipbook(book: ParticleSpawn['flipbook']) {
       isImageSize(grid[0], grid[1]) &&
       isImageSize(frames, grid[0] * grid[1] - frames + 1) &&
       floored(book.rate, 'flipbook.rate') &&
-      range(book.startFrame) &&
+      finiteRange(book.startFrame) &&
       [undefined, 'life', 'rate', 'random'].includes(book.mode),
     'PARTICLE_FLIPBOOK',
     'a picture, a whole grid and frames within it, a rate of 0 or more, a start, a mode life, rate or random',
@@ -232,7 +234,7 @@ export function checkModules(spawn: ParticleSpawn) {
     'a colour is four finite numbers, linear RGB and opacity, or two of them',
   )
   need(
-    [spawn.rotation, spawn.spin, spawn.normalSpeed].every(range) &&
+    [spawn.rotation, spawn.spin, spawn.normalSpeed].every(finiteRange) &&
       floored(spawn.aspect, 'aspect') &&
       finite(spawn.inheritVelocity, 1) &&
       floored(spawn.stretch, 'stretch') &&

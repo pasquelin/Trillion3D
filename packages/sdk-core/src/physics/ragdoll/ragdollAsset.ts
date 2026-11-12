@@ -77,7 +77,7 @@ export interface RagdollJoint {
    *  `planeCentre`'s (`R(planeAxis, planeCentre) · R(n, normalCentre)`). From -π to π, the cone
    *  within a half turn of the rest pose. @defaultValue 0 */
   readonly normalCentre?: number
-  /** Its soft limit, Unreal's soft constraint and Euphoria's soft limit: left out, the limits
+  /** Its soft limit, Unreal's soft constraint: left out, the limits
    *  alone stop it, hard. */
   readonly soft?: RagdollSoftLimit
 }

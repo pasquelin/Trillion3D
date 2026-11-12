@@ -92,7 +92,8 @@ test('an assignment is refused by name before any write, and builds nothing', as
   const blended = api.createMaterial({ alphaMode: 'blend', opacity: 0.5 }).id,
     opaque = api.createMaterial().id
   const worn = meshes(source).map((mesh) => mesh.material)
-  // WebGPU lays its blended clusters out at open: none enters, none takes another surface.
+  // WebGPU joins no node of the graph again — no rows place it —: none enters the blended pass,
+  // none drawn blended takes another surface.
   assert.throws(() => api.assignMaterial('0/0', blended), refusal('MATERIAL_CLASS_CHANGE'))
   assert.throws(() => api.assignMaterial('5/0', opaque), refusal('MATERIAL_CLASS_CHANGE'))
   assert.throws(() => api.assignMaterial('0/0', '0'), refusal('UNKNOWN_MATERIAL'))

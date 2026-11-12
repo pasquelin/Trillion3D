@@ -13,6 +13,8 @@ import { unload } from './frame.ts'
 import { writeLayerWeights } from './layers.ts'
 import { weightsMoved } from './layerTextures.ts'
 import type { TerrainState } from './state.ts'
+import type { TerrainSamples } from './samples.ts'
+import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import { colliderHeightsMoved, colliderQuadsMoved } from './collision.ts'
 
 const met = new Float64Array(4)
@@ -53,6 +55,23 @@ function samplesMoved(state: TerrainState, region: readonly [number, number, num
   state.pending = true
 }
 
+/** Each component whose samples `[x0, x1] × [z0, z1]` meet — its quads, for `quads` — counts one
+ *  write more, and the terrain one (`TerrainSamples.revisions`): a border sample is two
+ *  components', or four. O(the components met). */
+function revised(
+  data: TerrainSamples,
+  [x0, z0, x1, z1]: readonly [number, number, number, number],
+  quads = false,
+) {
+  const { grain, componentsX, componentsZ } = data.grid
+  const first = (at: number) => Math.max(0, quads ? Math.floor(at / grain) : ceilDiv(at, grain) - 1)
+  const lastX = Math.min(componentsX - 1, Math.floor(x1 / grain)),
+    lastZ = Math.min(componentsZ - 1, Math.floor(z1 / grain))
+  for (let z = first(z0); z <= lastZ; z++)
+    for (let x = first(x0); x <= lastX; x++) data.revisions[z * componentsX + x]++
+  data.revision++
+}
+
 /** The samples a region of samples covers, as `[x0, z0, x1, z1]`. */
 const spanOf = ({ x, z, width, depth }: TerrainRegion) =>
   [x, z, x + width - 1, z + depth - 1] as const
@@ -73,6 +92,7 @@ export function writeHeights(
     for (let i = 0; i < region.width; i++)
       own[(region.z + j) * grid.samplesX + region.x + i] = heights[j * region.width + i]
   const span = spanOf(region)
+  revised(state.data, span)
   samplesMoved(state, span)
   for (const held of state.held)
     if (held?.collider) colliderHeightsMoved(state.data, held.collider, held.x, held.z, span)
@@ -124,6 +144,7 @@ export function writeHoles(state: TerrainState, region: TerrainRegion, holes: Ar
   // Quads (x, z) to (x + w - 1, z + d - 1) span samples up to one past them.
   const span = [region.x, region.z, region.x + region.width, region.z + region.depth] as const
   const quads = [span[0], span[1], span[2] - 1, span[3] - 1] as const
+  revised(data, quads, true)
   for (const held of state.held) {
     // Its own quads alone: a neighbour sharing the border samples has none of them.
     if (!held || !meets(state, held, quads, 0, true)) continue
@@ -145,6 +166,7 @@ export function writeWeights(
 ) {
   writeLayerWeights(state.data, layer, region, weights)
   const span = spanOf(region)
+  revised(state.data, span)
   // A sample's weight weighs in the four quads about it (`dominantLayer`).
   const quads = [span[0] - 1, span[1] - 1, span[2], span[3]] as const
   for (const held of state.held) {
