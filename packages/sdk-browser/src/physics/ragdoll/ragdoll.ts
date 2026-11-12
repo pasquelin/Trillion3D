@@ -13,6 +13,7 @@ import type {
 import type {
   RagdollBehaviourId,
   RagdollState,
+  RagdollStimulus,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import { refuseRagdollProblems } from '../../../../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
 import {
@@ -139,6 +140,8 @@ export class RagdollHandle implements Ragdoll {
   /** A recovery asked and not yet begun: its seconds. A mode set asks one of none: a recovery or a
    *  get-up going on ends at once. */
   _recover: number | null = null
+  /** Whether a recovery goes on: its pose still blending back into the animation (`frameMade`). */
+  _recovering = false
   /** The hits and shots asked and not yet written (`ragdollStrikes.ts`). */
   readonly _strikes: Strike[] = []
   /** The pose its parts are framed on the animation by while none of its bodies stood
@@ -200,6 +203,7 @@ export class RagdollHandle implements Ragdoll {
       throw new RangeError(`A ragdoll's mode is one of ${RAGDOLL_MODES.join(', ')}, not ${mode}.`)
     // Any mode set ends a recovery going on; the drive is asked again for a change alone.
     this._recover = 0
+    this._recovering = false
     if (mode === this.#mode) return
     this.#mode = mode
     this._asked()
@@ -263,13 +267,15 @@ export class RagdollHandle implements Ragdoll {
     return this._demoted
   }
   is(state: RagdollState) {
-    return ragdollIs(this._status, this.#mode, state)
+    // A recovery asked of a made ragdoll begins at its next frame: it is on its way already.
+    const recovering = this._recovering || (!!this._session && !!this._recover)
+    return ragdollIs(this._status, this.#mode, state, recovering)
   }
   perform(id: RagdollBehaviourId, params?: RagdollPerformParams) {
     performBehaviour(this, id, params)
   }
-  show(id: RagdollBehaviourId, params?: RagdollPerformParams) {
-    showBehaviour(this, id, params)
+  show(id: RagdollBehaviourId, params?: RagdollPerformParams, stimulus?: RagdollStimulus) {
+    showBehaviour(this, id, params, stimulus)
   }
   part(which: number | RagdollRole, side?: -1 | 0 | 1): RagdollPartControl {
     const found =
@@ -288,10 +294,14 @@ export class RagdollHandle implements Ragdoll {
     this.#asset.parts.forEach((p, k) => p.parent >= 0 && under.has(p.parent) && under.add(k))
     return this.parts.filter(({ index }) => under.has(index) && (includeSelf || index !== top))
   }
-  hit(point: XYZLike, impulse: XYZLike): RagdollPartControl {
+  hit(point: XYZLike, impulse: XYZLike, part?: RagdollPartControl | number): RagdollPartControl {
     const at = finiteXyz('hit point', point),
       push = finiteXyz('hit impulse', impulse)
-    return this._strike(this.#nearest(at), at, push, null)
+    if (part === undefined) return this._strike(this.#nearest(at), at, push, null)
+    const rank = typeof part === 'number' ? part : part.index
+    if (this.#parts[rank] === undefined || (typeof part !== 'number' && this.#parts[rank] !== part))
+      throw new RangeError(`A ragdoll's hit is on one of its parts, not ${rank}.`)
+    return this._strike(rank, at, push, null)
   }
   shot(point: XYZLike, impulse: XYZLike, reactions?: Partial<RagdollShotReactions>) {
     const at = finiteXyz('shot point', point),
