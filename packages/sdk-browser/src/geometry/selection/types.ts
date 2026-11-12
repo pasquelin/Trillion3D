@@ -136,7 +136,10 @@ export type DrawDistance = Readonly<Required<DrawDistanceSettings>>
  *  the placement only while that error shows at the ball's distance: far away the group's own
  *  clusters draw in its stead. */
 export type RootParent = Readonly<{
+  /** The screen error of the group that stands in for the root. */
   error: number
+  /** The ball the group is projected through: its centre, then its radius, in the placement's
+   *  primitive space. */
   sphere: readonly [number, number, number, number]
 }>
 export type ClusterRoot<T> = {
