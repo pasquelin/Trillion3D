@@ -111,6 +111,15 @@ test('a held frame composes the main view’s image with its own exposure, image
   assert.equal(uniform, own, 'read through its own copy of the view uniform')
   const words = floats((uniform as unknown as { data: Uint8Array }).data)
   assert.equal(words[VIEW_LAYOUT.at.preExposure + 1], 2, 'its own exposure')
+  // Its next image writes the display colour beside the canvas: read through the lighting's uniform,
+  // the group over its copy not taken for it.
+  lighting.bind(main.surface, view(), main.hdr, true, lit)
+  gpu.passes.length = 0
+  lighting.compose(encoder, view(), clear, view(), undefined, true, source)
+  const [shown] = gpu.passes
+  const [, both] = commandArgs(shown.commands, 'setBindGroup')[0] as [number, GPUBindGroup]
+  const read = ((both as unknown as GPUBindGroupDescriptor).entries as GPUBindGroupEntry[])[1]
+  assert.equal((read.resource as GPUBufferBinding).buffer, lighting.uniform, 'the lighting’s')
   lighting.dispose()
 })
 
