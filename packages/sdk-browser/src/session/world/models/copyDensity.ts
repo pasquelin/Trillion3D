@@ -22,10 +22,16 @@ function settingsOf(node: Object3D) {
   return world && worldPartsOf(world)?.switches.settings
 }
 
+/** The settings whose density `model`'s copies are drawn at: its world's where it scales with it,
+ *  none else. */
+export const scalingSettings = (model: ModelInstances): WorldSettings | undefined =>
+  model.enableDensityScaling ? settingsOf(model) : undefined
+
 /** The density `model`'s copies are drawn at, 1 where it scales with none or stands in no world —
- *  a new value then writes it no more. */
+ *  a new value then writes it no more —: what a write of its rows reads, which follows it from then
+ *  on (a query reads it with `scalingSettings` and follows nothing). */
 export function densityOf(model: ModelInstances) {
-  const settings = model.enableDensityScaling ? settingsOf(model) : undefined
+  const settings = scalingSettings(model)
   if (!settings) {
     forgetDensity(model)
     return 1
