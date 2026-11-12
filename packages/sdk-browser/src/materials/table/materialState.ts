@@ -25,10 +25,9 @@ export type MaterialEntry = {
    *  whose values are one —, each noted at its first read, held weakly: a write in place holds the
    *  record with the rows of all of them, or of none (`materialHold.ts`). */
   wornBy: WeakRef<MaterialSurface>[]
-  /** Whether the record and its wearers' rows keep what they wore (`materialHold.ts`), and the
-   *  classes their rows move into, which the hold waits on: made at the record's first hold, kept
-   *  and refilled after. */
-  held: boolean
+  /** The classes its wearers' rows move into while the record and their rows keep what they wore
+   *  (`materialHold.ts`), which the hold waits on: made at the record's first hold, kept and
+   *  refilled after. */
   waits: ClassKeys | undefined
 }
 
