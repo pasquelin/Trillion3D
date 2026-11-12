@@ -50,10 +50,9 @@ action also has, as Unreal's animation system has them:
   enters them (forward at their start, backward at their end); the move done, the windows it left
   close. A move's laps are those its pose reads (`clipTime`), whichever side of a seam a clock's
   time rounds to. An action whose weight by its fade is below 1e-5 tells nothing (Unreal's
-  `ZERO_ANIMWEIGHT_THRESH`, a notify told at it and above). Only an action whose clip has a window
-  keeps a list of the open ones. `action.onLoop(action)` hears each lap, `action.onFinished(action)`
-  a `'once'` action's end or a fade out's. A clock standing still tells nothing; a `'once'` action
-  standing still at its end keeps playing its last pose.
+  `ZERO_ANIMWEIGHT_THRESH`, a notify told at it and above). `action.onLoop(action)` hears each lap,
+  `action.onFinished(action)` a `'once'` action's end or a fade out's. A clock standing still tells
+  nothing; a `'once'` action standing still at its end keeps playing its last pose.
   What an update passes is told once it ended — its pose written, its root motion published —:
   its events, its windows' openings and closings and its laps in the order it passed them, then its
   ends (`onFinished`, a fade out's and a `'once'` action's) in theirs, as Unreal's
@@ -199,8 +198,8 @@ graph.onEvent = (name, state) => (name === 'foot' ? playStep() : undefined)
   `graph.setState(name, seconds)` (a forced state, the ways leading on from it), `graph.onEnter`,
   `graph.onEvent` and `graph.onEventEnd` (the leading clip's events and windows, at the weight it
   plays at this update; a clip that stops leading or a state left closes its windows),
-  `graph.dispose()` (its clips' actions leave the mixer, as three's
-  `uncacheAction`: an editor making the graph again at each edit leaves the mixer as it found it).
+  `graph.dispose()` (its clips' actions leave the mixer: an editor making the graph again at each
+  edit leaves the mixer as it found it).
   A name it cannot read is refused by name (`RangeError`).
 
 An update of the graph, ahead of the mixer's, reads its parameters, takes its ways, moves its fades,

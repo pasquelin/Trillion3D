@@ -87,14 +87,15 @@ lists are left out of the document, as glTF requires.
   child. The clip keeps its `duration`, glTF's length being its last key: a track ending earlier is
   held to it (a cubic spline's last out-tangent flattened, as the engine holds it), keys past it
   are cut there (a cubic spline's key there taking the curve's value and slope, a turn's before
-  the engine makes it unit, so its last segment bends as it did), and a clip none of whose tracks is written — one of events alone — keeps its length on
-  a translation channel of no node from 0 to its end (glTF's `target.node` undefined), which moves
-  nothing: the compiler keeps its last key as the clip's length and makes no track of it, three.js
-  (`GLTFLoader`) and Blender skip it. A node a clip moves posed by a matrix that shears, which no parts
-  hold, is written by the parts read from it and told (`matrix-shear`); a mirror is a negative
-  scale, kept. The clip's events are the animation's `extras.events`, `{ name, time }` and a
-  window's `duration` ([Clip events](../compiler/clip-events.md#clip-events)), which the compiler
-  reads back into `Clip.events`.
+  the engine makes it unit, so its last segment bends as it did), and a clip none of whose tracks
+  is written — one of events alone — keeps its length on a translation channel of no node from 0 to
+  its end (glTF's `target.node` undefined), which moves nothing: the compiler keeps its last key as
+  the clip's length and makes no track of it, other glTF readers skip it. A node a clip moves posed
+  by a matrix that shears, which no parts hold, is written by the parts read from it and told
+  (`matrix-shear`); a mirror is a negative scale, kept. The clip's events are the animation's
+  `extras.events`, `{ name, time }` and a window's `duration` ([Clip
+  events](../compiler/clip-events.md#clip-events)), which the compiler reads back into
+  `Clip.events`.
 
 Each mapping is the inverse of the reading the compiler gives glTF
 (`asset-compiler-rust/src/compiler/tables/materials.rs`, `physical.rs`, `compiler/lights.rs`,
