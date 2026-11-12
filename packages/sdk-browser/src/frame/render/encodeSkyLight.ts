@@ -1,8 +1,5 @@
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import {
-  skyLightCubeWidth,
-  skyLightSource,
-} from '../../../../sdk-core/src/modules/sky/skyLight.ts'
+import { skyLightCubeWidth } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { cloudSeparatesAir } from '../../../../sdk-core/src/modules/sky/clouds.ts'
 import { cloudsInView } from '../../modules/sky/clouds/cloudModes.ts'
 import { airlessAirOf } from '../../lighting/atmosphere/airless.ts'
@@ -147,7 +144,10 @@ function captureOf(rt: WebgpuPagesRuntime, state: SkyLightState, device: GPUDevi
     device,
     (error) => rt.diag.diagnosticFailure('sky-light-capture-failed', error),
     shape,
-    // Between two images, for a captured scene: a still world draws for it.
+    // THE ONE PLACE a cube moves the sky's epoch: the cube the light reads made whole with a light
+    // the rays have not read, or let go — in the image that shows it, or between two images for a
+    // captured scene —, told once by the capture (`landed`). The bounce begins its light again
+    // (`restartOnLightChange`), and every view is drawn with it, a still one too.
     () => {
       rt.bounce.skyEpoch++
       rt.run.gate.resourcesChanged(CAUSE.skyCubeLanded)
@@ -171,18 +171,8 @@ export function encodeSkyCapture(
     const capture = input && captureOf(rt, state, device)
     // The program the light reads a backdrop with compiles while its picture goes up, not once it is built.
     if (capture && skyBackdropWanted(rt)) capture.prepareBackdrop(input.part)
-    if (input && capture?.ready) {
-      const owed = capture.owed
-      capture.encode(encoder, input)
-      // The cube shows the sky meshes that moved: what the light reaches forgets what it held of the last
-      // one. The drawn view's alone: a face drawn for it would move the meshes again. A real-time cube's
-      // alone: a cubemap's, a picture's or a captured scene's tells its own as it lands (`landed`), and an
-      // image drawn once more for a program landing shows none.
-      if (owed && !capture.owed && skyLightSource(input.part) === 'realTime') {
-        rt.run.gate.breakView(CAUSE.skyCaptureShown)
-        rt.bounce.skyEpoch++
-      }
-    }
+    // A cube it makes whole with a new light is told by the capture itself (`captureOf`'s hearer).
+    if (input && capture?.ready) capture.encode(encoder, input)
     // A capture made again for another shape of the air: the last one let go once it has a cube.
     settleCaptures(state)
   }

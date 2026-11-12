@@ -31,7 +31,8 @@ function drawerOf(h: CubemapHolds) {
  * in its frame and lands (`landed`: a light the rays have not read); a write of the same picture (its
  * version: a film's frame, `writeRows`) owes the cubes that show it, made over the frames on the
  * capture's slices while the ready one is read — sliced where the light asks it and no blend reads
- * the other cube —; at rest nothing is done. Whether its cube is read (`h.done`).
+ * the other cube —, and lands once the last of them is made: its light too is one the rays have not
+ * read. At rest nothing is done, nothing told. Whether its cube is read (`h.done`).
  */
 export function encodePicture(
   h: CubemapHolds,
@@ -52,10 +53,12 @@ export function encodePicture(
   h.version = picture.version
   const state = h.sliced!
   if (state.complete && state.owed === 0) return
+  const owing = state.owed > 0
   const drawer = drawerOf(h)
   drawer.picture = picture
   const timeSlice = input.part.quality.skyLightTimeSlicing && !input.blend
   encodeRealTime(shared.filters, drawer, state, encoder, t, input, timeSlice)
   h.done = state.complete
-  if (landing) shared.landed()
+  // Another picture, or a write of it whose owed cubes are all made: the cube read shows it whole.
+  if (landing || (owing && state.owed === 0)) shared.landed()
 }

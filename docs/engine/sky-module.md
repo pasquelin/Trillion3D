@@ -61,8 +61,8 @@ slices — one state machine, `schedule.ts` —, each filtered cube keeping the 
 drawn at, its light carried to the intensity of now where it is read (`readCaptured`'s `scale`: a drag
 same-frame, exact at rest, as Unreal's `SkyLight` intensity is applied where the cube is read); a
 picture handed, written, turned, scaled or taken back
-owes the view the cube that shows it (`oweCubes`), another picture restarting the rays once, as that
-cube lands; what its faces
+owes the view the cube that shows it (`oweCubes`), the rays restarted once, as the last cube it owes
+is whole (`landed`); what its faces
 read over it — the light's part and place, the pre-exposure, the scene's lights (`LightStore.epoch`:
 the sun, the fog, the atmosphere), the fog, the clouds and their time, the sky meshes' image — is held
 from frame to frame while a backdrop is shown (`captureLook.ts`; a world without one reads none of it),
@@ -74,7 +74,10 @@ turn, a write (a film's frame) over the frames on the slices, the ready cube rea
 intensity carried by the light's colour from the frame it moves in (`skyLightColorScale`, as Unreal's
 `GetEffectiveLightColor` reads the light's intensity), read alike by the programs, the fog, the rays'
 restart and the bounce's big change of the lighting; another picture or turn lands (`skyEpoch`), a
-write of it does not. A captured scene draws it in its faces and is captured again for another picture
+write of it once the last cube it owes is whole, the picture taken back as its cube is let go: each
+cube the light reads made whole with a light the rays have not read, or let go, is told by the
+capture once (`SkyLightCapture`'s `landed`), the one place the sky's epoch moves for a cube, and
+never at rest. A captured scene draws it in its faces and is captured again for another picture
 alone, not as it turns, scales or plays (`captureSceneSchedule.ts`), as Unreal dirties a capture by the
 light's own setters only. Each program is made where it is wanted and not before (`backdropSky`,
 `createCubemapPipelines`' copies), its light's as soon as the part appears (`prepareBackdrop`). Known
