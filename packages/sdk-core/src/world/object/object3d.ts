@@ -16,7 +16,13 @@ import type { ObjectMobility } from '../../contracts/objectAbi.ts'
 import type { LightingChannels } from '../../contracts/lightingChannelsAbi.ts'
 import type { CustomDepthStencilWriteMask } from '../../contracts/customDepthAbi.ts'
 import type { ShadowCapsuleBody } from '../../contracts/capsuleShadowOptions.ts'
-import { defineStore, nodeChecker, nodeType, switchChecker } from '../fields/fieldCheck.ts'
+import {
+  defineBacked,
+  defineStore,
+  nodeChecker,
+  nodeType,
+  switchChecker,
+} from '../fields/fieldCheck.ts'
 
 /** The checks of a node's fields its accessors below run, each kind read once: a write of a light or
  *  a mesh is checked as a write by name of it checks it (`fieldCheck.ts`). */
@@ -446,12 +452,11 @@ export class Object3D extends TransformNode {
       node.affectDistanceFieldLighting = !on
     })
   }
-  // Each checked field's unchecked store (`defineStore`): what a copy and a bound animation write.
+  // Each checked field's unchecked store (`defineStore`): what a copy and a bound animation write;
+  // the render order's is its plain field (`defineBacked`), which an animation writes straight.
   static {
     const proto = Object3D.prototype
-    defineStore(proto, 'renderOrder', function (this: Object3D, value: number) {
-      this._renderOrder = value
-    })
+    defineBacked(proto, 'renderOrder', '_renderOrder')
     defineStore(proto, 'visible', function (this: Object3D, value: boolean) {
       this.holdVisible(value)
     })
