@@ -182,9 +182,11 @@ function restart(held: CaptureHeld) {
 /** Whether a program the capture started after the session's first image still compiles; one that
  *  landed since the last read begins the cube under way again with it (`restartCube`), the capture
  *  stepping it from the next frame on: the landing is the capture's state from then on, the same
- *  answer to every reader, until that cube is whole. */
+ *  answer to every reader, until that cube is whole. A capture whose own programs are not all
+ *  compiled steps nothing — one of them refused, never —: the landing that completes them begins
+ *  its cube, and none owes a frame before. */
 function heard(held: CaptureHeld) {
-  if (held.parts.landed()) {
+  if (held.parts.landed() && held.parts.ready()) {
     restartCube(held.state)
     held.stepped = true
   }

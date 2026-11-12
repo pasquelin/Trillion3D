@@ -160,6 +160,18 @@ test('a program landing on a sliced capture owes the view one whole cube made wi
   capture.dispose()
 })
 
+// A capture whose own programs are refused is never encoded: one of them landing owes no cube, or the
+// view would be drawn for ever for a cube that never comes.
+test('a capture after the first image some of whose programs land and the rest are refused owes no frame', async () => {
+  const kit = gatedDevice({ failCompute: true })
+  noteFirstImage(kit.device)
+  const capture = createSkyLightCapture(kit.device, () => {}, DEFAULT_AIR_SHAPE, () => {})
+  for (let tries = 0; tries < 3; tries++) await kit.land()
+  assert.equal(capture.ready, false, 'its filters refused: never ready, never encoded')
+  assert.equal(capture.owed, false, 'its face draws landed: nothing to step, no frame owed')
+  capture.dispose()
+})
+
 // An image reads whether the capture is owed more than once — the hold, then the step before and after
 // (`encodeSkyCapture`), whose answers differing say a cube was shown —: a landing is the capture's
 // state, the same answer to each, never one taken by the first reader.
