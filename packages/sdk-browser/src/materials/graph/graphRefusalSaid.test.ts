@@ -18,6 +18,7 @@ import { worldDiagnostic } from '../../session/world/handles.ts'
 import { isProgram, programOf } from './surfaceProgram.ts'
 import { maskOf } from './maskProgram.ts'
 import { isRefusal, takeGraphRefusals } from './kept.ts'
+import { hearGraphs, sayRefusal, type GraphSaid } from './graphSaid.ts'
 
 const turn = () => new Promise((wake) => setTimeout(wake, 10))
 
@@ -40,6 +41,14 @@ function masked(spare = false) {
 function unlike() {
   const g = material.graph('surface')
   g.output('baseColor', g.add(g.constant(1, 2), g.constant(1, 2, 3)))
+  return g
+}
+
+/** A graph whose cutout reads the world position, which no raster evaluates: its cutout alone is
+ *  dropped. */
+function cutout() {
+  const g = material.graph('surface')
+  g.output('opacityMask', g.componentMask(g.worldPosition(), 'r'))
   return g
 }
 
@@ -147,9 +156,7 @@ test('a graph refused in its transparent pass and compiled in its opaque pass sa
 test('a raster output refused alone names the output dropped: the rest of the graph is drawn', async (t) => {
   const warned = warnings(t)
   const [refused] = openWorld(t, 'material-graph-refused')
-  const g = material.graph('surface')
-  g.output('opacityMask', g.componentMask(g.worldPosition(), 'r'))
-  const program = programOf({ graph: named('Leaf', g).copy() })
+  const program = programOf({ graph: named('Leaf', cutout()).copy() })
   assert.ok(isProgram(program), 'its program compiles')
   assert.equal(maskOf(program), undefined, 'its cutout dropped')
   assert.match(
@@ -185,6 +192,52 @@ test('a refusal is said by the world whose table copied the material, once; a wo
     'a world opened after says it on its own channel',
   )
   assert.equal(warned().length, 1, 'the console once a page')
+})
+
+test('a raster output dropped is said by each world that draws the material, and by a world opened after', async (t) => {
+  const warned = warnings(t)
+  const { heard, stop } = heardOn('material-graph-refused')
+  const first = worldDiagnostic(() => null)
+  const second = worldDiagnostic(() => null)
+  t.after(() => {
+    stop()
+    second.close()
+    takeGraphRefusals()
+  })
+  const { worn } = named('Leaf', cutout())
+  const drop = async (notices: WorldNotices) => {
+    const program = programOf({ graph: await drawnIn(notices, worn) })
+    assert.ok(isProgram(program))
+    assert.equal(maskOf(program), undefined, 'its cutout dropped')
+  }
+  await drop(first.notices)
+  await drop(second.notices)
+  await turn()
+  assert.deepEqual(
+    heard.map(({ output }) => output),
+    ['opacityMask', 'opacityMask'],
+    'one notice from each world that draws it',
+  )
+  first.close()
+  const later = worldDiagnostic(() => null)
+  t.after(() => later.close())
+  await drop(later.notices)
+  await turn()
+  assert.equal(heard.length, 3, 'a world opened after says it on its own channel')
+  assert.equal(warned().length, 1, 'the console once a page')
+})
+
+test('an ear let go, and a world closed, hear nothing more', (t) => {
+  warnings(t)
+  const heard: GraphSaid[] = []
+  hearGraphs({}, (said) => void heard.push(said))()
+  const world = worldDiagnostic(() => null)
+  let told = 0
+  world.notices.say = () => void told++
+  world.close()
+  sayRefusal(material.graph('surface'), new Error('said to every world open'))
+  assert.deepEqual(heard, [], 'the ear let go')
+  assert.equal(told, 0, 'the world closed')
 })
 
 test('a graph two materials wear is said, for each copy, as the material the copy is of', (t) => {
