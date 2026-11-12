@@ -4,8 +4,10 @@
  * bone (`boneName`) moves the one bone of that name, whatever its rank there — a file saved again
  * ranks its nodes anew —, its `bone` that bone's rank; of several bones of that name, the one of
  * its rank, which tells them apart; a part naming none moves the bone of its rank, as before
- * names. Its problems told by part and field as the check tells them (`checkRagdollAsset`): a name
- * no bone bears, or several none of its rank, then the bound asset's own. O(parts).
+ * names. A name is the one the bone's file gives it, as the compiler writes it, whatever the
+ * loader made of it for its clips' paths (`RagdollSkeleton.named`). Its problems told by part and
+ * field as the check tells them (`checkRagdollAsset`): a name no bone bears, or several none of
+ * its rank, then the bound asset's own. O(parts).
  */
 import type {
   RagdollAsset,
