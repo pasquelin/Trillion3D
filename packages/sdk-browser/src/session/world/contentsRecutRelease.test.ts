@@ -89,3 +89,37 @@ test('the old pages are let go only once the new row draws, and are drawn till t
     pages.stop()
   }
 })
+
+// A recut a newer one passed is never drawn: the camera's cut walks its row no more from the frame
+// it is passed (`sourceLetGo`), before its pages leave with its source, where it walked it, asking
+// its released pages, for up to `ASK_IDLE_CUTS` cuts.
+test('the rows of recuts a newer one passed are let go in the frame it is handed over, each before its source', async () => {
+  let passed: Batch[] = []
+  const toldFirst: boolean[] = []
+  const world = await terrain(1, (source) => {
+    if (passed.includes(source)) toldFirst.push(world.letGone.includes(source.rows!))
+  })
+  const [chunk] = world.chunks
+  const held = world.contents.seats.get(chunk)!.batch
+  for (const vertex of [40, 41]) {
+    raise(chunk, vertex, 0.5)
+    world.contents.stale(chunk)
+    await world.frame()
+  }
+  const waiting = [...world.batches].filter((b) => b !== held && b.wearers.has(chunk))
+  passed = waiting.slice(0, -1)
+  assert.ok(passed.length > 0, `cut again twice, each waits: ${keysOf(waiting)}`)
+  world.resident.add(waiting.at(-1)!.rows!)
+  await world.frame()
+  assert.equal(world.contents.seats.get(chunk)!.batch, waiting.at(-1), 'handed over to the newest')
+  assert.deepEqual(
+    passed.map((batch) => world.letGone.includes(batch.rows!)),
+    passed.map(() => true),
+    'each one passed let go',
+  )
+  assert.ok(
+    toldFirst.length > 0 && toldFirst.every((first) => first),
+    `before its source: ${toldFirst}`,
+  )
+  world.contents.cuts.dispose()
+})

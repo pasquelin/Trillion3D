@@ -8,9 +8,10 @@ import { ASK_ROWS } from './shader/floorWgsl.ts'
  * `webgpuSourceAsked`), with its root node, in a list of `ASK_ROWS` the host writes into `work` as a
  * row enters or leaves, never each frame. The camera's descent walks each listed row for the pages
  * its view asks, so the hand-over waits on those, not on every page of the primitive. A row leaves
- * the list as it is shown (`parkRoot`), and when no hand-over asked for it over `ASK_IDLE_CUTS` cuts:
- * its mover went without being handed over. One past the room waits its turn, asked again until a
- * row leaves. Each readback of the camera's carries the list's revision it was cut on
+ * the list as it is shown (`parkRoot`), as its mover lets it go before its hand-over (`askRoot`,
+ * `webgpuSourceLetGo`) — a mover that takes it again enters it anew —, and when no hand-over asked
+ * for it over `ASK_IDLE_CUTS` cuts. One past the room waits its turn, asked again until a row
+ * leaves. Each readback of the camera's carries the list's revision it was cut on
  * (`askedUnder`): a row is asked by a readback cut after it entered, and after its pages last landed
  * — the descent reaches one level past the pages resident (`encode.ts`, `levelsDispatched`;
  * `hierarchy.ts`, `pageDepths`), so a readback cut before they landed asks nothing past them.
