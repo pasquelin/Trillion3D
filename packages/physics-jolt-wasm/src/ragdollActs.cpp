@@ -24,7 +24,7 @@ constexpr uint32_t QUIET = bit(ACT_HEALTH) | bit(ACT_FATIGUE) | bit(ACT_INJURED_
 /// The acts that keep the body moving while they are on: its reflexes are not at rest.
 constexpr uint32_t MOVING = bit(ACT_FORCE_LEAN) | bit(ACT_PEDAL) | bit(ACT_CIRCLE_ARMS) | bit(ACT_SHIVER) | bit(ACT_SPASM) |
                             bit(ACT_FLAIL) | bit(ACT_SWAY) | bit(ACT_FLINCH) | bit(ACT_DODGE) | bit(ACT_FORCE) | bit(ACT_YANK) |
-                            bit(ACT_DRAG) | bit(ACT_LIFT) | bit(ACT_BLAST) | bit(ACT_STREAM) | bit(ACT_RECOIL);
+                            bit(ACT_DRAG) | bit(ACT_LIFT) | bit(ACT_BLAST) | bit(ACT_STREAM) | bit(ACT_RECOIL) | bit(ACT_AFLOAT);
 /// The pulls, each with a rope.
 constexpr uint32_t PULLS = bit(ACT_YANK) | bit(ACT_DRAG) | bit(ACT_LIFT);
 
@@ -296,8 +296,14 @@ void reel(Rig &rig, uint32_t kind, const Act &act, float w, float dt) {
   world().system->GetBodyInterfaceNoLock().ActivateBody(id);
 }
 
-/// A stream's push on each part of `rig`: as its side's area and the square of the stream's speed
-/// past it, no more in a step than brings it to that speed; returns the whole of it, N.
+/// What a fluid of `density`, kg/m³, going `past` `part` pushes it by, N: as its side's area and
+/// the square of that speed, no more in a step of `dt` than brings it to the fluid's own.
+Vec3 fluidOn(const RagdollPartState &part, Vec3 past, float density, float dt) {
+  float area = 2 * part.radius * ((part.endA - part.endB).Length() + 2 * part.radius);
+  return past * std::min(0.5f * density * area * past.Length(), part.mass / dt);
+}
+
+/// A stream's push on each part of `rig` (`fluidOn`); returns the whole of it, N.
 Vec3 streamOn(Rig &rig, const Act &act, float w, float dt) {
   Vec3 stream = act.at.NormalizedOr(Vec3::sZero()) * act.value, all = Vec3::sZero();
   float density = rig.tuned[TUNE_STREAM_DENSITY] * w;
@@ -305,9 +311,45 @@ Vec3 streamOn(Rig &rig, const Act &act, float w, float dt) {
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     const RagdollPartState &part = rig.parts[i];
     if (part.driveKinematic) continue;
-    Vec3 past = stream - part.speed;
-    float area = 2 * part.radius * ((part.endA - part.endB).Length() + 2 * part.radius);
-    Vec3 force = past * std::min(0.5f * density * area * past.Length(), part.mass / dt);
+    Vec3 force = fluidOn(part, stream - part.speed, density, dt);
+    bodies.AddForce(rig.ragdoll->GetBodyID(int(i)), force);
+    all += force;
+  }
+  return all;
+}
+
+/// The share of `part` under a surface `level` high along `up`: of its capsule's height there.
+float under(const RagdollPartState &part, float level, Vec3 up) {
+  float a = nowAt(part, part.endA).Dot(up), b = nowAt(part, part.endB).Dot(up);
+  float low = std::min(a, b) - part.radius, high = std::max(a, b) + part.radius;
+  return Clamp((level - low) / std::max(high - low, 1e-4f), 0.0f, 1.0f);
+}
+
+/// The share of `rig`'s mass under the water `act` names — the surface through its point, level
+/// across `up` —; none once what bears that point has left the world.
+float sunk(const Rig &rig, const Act &act, Vec3 up) {
+  Vec3 point;
+  if (!pointOf(act, point)) return 0;
+  float level = point.Dot(up), mass = 0;
+  for (const RagdollPartState &part : rig.parts) mass += part.mass * under(part, level, up);
+  return mass / rig.reflexes.mass;
+}
+
+/// Water's lift and drag on each part of `rig`, by the share of it under the surface (`under`):
+/// borne up by `act.value` of its weight as gravity weighs on it — the water it displaces over its
+/// own mass —, and slowed as still water of `water.density` slows what moves through it
+/// (`fluidOn`); returns the whole of it, N.
+Vec3 waterOn(Rig &rig, const Act &act, float w, float dt) {
+  Vec3 point, up = upward(), all = Vec3::sZero();
+  if (!pointOf(act, point)) return all;
+  float level = point.Dot(up), density = rig.tuned[TUNE_WATER_DENSITY] * w;
+  float lift = act.value * w * rig.reflexes.acts.weigh * world().system->GetGravity().Length();
+  BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
+  for (size_t i = 0; i < rig.parts.size(); ++i) {
+    const RagdollPartState &part = rig.parts[i];
+    float share = part.driveKinematic ? 0.0f : under(part, level, up);
+    if (share <= 0) continue;
+    Vec3 force = up * (lift * part.mass * share) + fluidOn(part, -part.speed, density * share, dt);
     bodies.AddForce(rig.ragdoll->GetBodyID(int(i)), force);
     all += force;
   }
@@ -388,10 +430,11 @@ void ask(Rig &rig, uint32_t kind, Act &act, Vec3 up, float dt) {
       break;
     }
     case ACT_FLINCH:
+    case ACT_GUARD:
     case ACT_DODGE:
     case ACT_BLAST: {
-      // Its guard goes up toward what comes; it bends away from it and ducks. A dodge's way is
-      // where it goes.
+      // Its guard goes up toward what comes; it bends away from it and ducks — a guard held bends
+      // and ducks none. A dodge's way is where it goes.
       bool dodge = kind == ACT_DODGE;
       Vec3 from = toward(act, r.head >= 0 ? rig.parts[r.head].nowCentre : chest.nowCentre);
       Vec3 away = flat(from, up).NormalizedOr(Vec3::sZero()) * (dodge ? 1.0f : -1.0f);
@@ -404,7 +447,7 @@ void ask(Rig &rig, uint32_t kind, Act &act, Vec3 up, float dt) {
         r.hitFrom = from;
         if (r.headHit <= HEAD_HIT_TIME) r.headHit = std::max(r.headHit, 2 * dt);
       }
-      if (kind == ACT_BLAST) break;
+      if (kind == ACT_BLAST || kind == ACT_GUARD) break;
       a.bend += up.Cross(away) * (rig.tuned[dodge ? TUNE_DODGE_BEND : TUNE_FLINCH_BEND] * w);
       r.crouch += rig.tuned[dodge ? TUNE_DODGE_DUCK : TUNE_FLINCH_DUCK] * w;
       float push = std::max(rig.tuned[TUNE_DODGE_PUSH], dt);
@@ -422,6 +465,10 @@ void ask(Rig &rig, uint32_t kind, Act &act, Vec3 up, float dt) {
       a.floats = w >= 0.5f;
       if (act.kept.GetX() != a.weigh || starts) weigh(rig, a.weigh);
       act.kept = Vec3(a.weigh, 0, 0);
+      break;
+    case ACT_AFLOAT:
+      // More than half under, the water bears it: it floats as one nothing weighs on.
+      a.floats = a.floats || sunk(rig, act, up) * w >= 0.5f;
       break;
     case ACT_RECOIL: {
       if (starts) kick(rig, act, up);
@@ -561,6 +608,19 @@ void beatArms(Rig &rig, float time, float w, Pose pose) {
   }
 }
 
+/// Brings the free hands asked of `act` to the front of the part it is on — the chest with none
+/// —, each as a hand goes to a wound (`reachWound`); an arm holds no part of its own.
+void clutch(Rig &rig, const Act &act, float w, Pose pose) {
+  int on = partOf(rig, act);
+  const RagdollPartState &part = rig.parts[on];
+  Vec3 up = upward(), at = posedAt(part, part.centre, pose) + frontAs(rig, pose) * part.radius;
+  for (int s = 0; s < 2; ++s) {
+    const Arm &arm = rig.reflexes.arms[s];
+    bool own = on == arm.upper || on == arm.lower || on == arm.hand;
+    if (sided(act, s) && !own && armFree(rig, s)) reachWound(rig, s, at, w, up, pose);
+  }
+}
+
 /// Curls a body off its feet up: spine, neck, hips and knees folded from the animation's pose, the
 /// free hands at the chest or, by the act's value, about the knees.
 void curlUp(Rig &rig, const Act &act, float w) {
@@ -693,11 +753,7 @@ bool setAct(Rig &rig, const uint32_t *w) {
     a.live |= bit(kind);
   }
   // Asked or let go of at rest, it answers in this very step.
-  if (rig.mode != RAGDOLL_ASLEEP && rig.mode != RAGDOLL_ANIMATED) {
-    const Array<BodyID> &ids = rig.ragdoll->GetBodyIDs();
-    world().system->GetBodyInterfaceNoLock().ActivateBodies(ids.data(), int(ids.size()));
-  }
-  wakeRig(rig);
+  rouseRig(rig);
   return true;
 }
 
@@ -752,6 +808,7 @@ void poseActs(Rig &rig, Pose pose) {
   if (float w = shareOf(a, ACT_PEDAL); w > 0 && loose) pedalLegs(rig, a.all[ACT_PEDAL], w);
   if (float w = shareOf(a, ACT_CIRCLE_ARMS); w > 0) circleArms(rig, a.all[ACT_CIRCLE_ARMS], w, pose);
   if (float w = shareOf(a, ACT_FLAIL); w > 0) beatArms(rig, a.all[ACT_FLAIL].time, w, pose);
+  if (float w = shareOf(a, ACT_CLUTCH); w > 0) clutch(rig, a.all[ACT_CLUTCH], w, pose);
   // Dazed, its head hangs, its neck slack.
   if (float w = shareOf(a, ACT_SWAY); w > 0 && r.head >= 0) {
     bowHead(rig, rig.tuned[TUNE_SWAY_DROOP] * w, 0);
@@ -799,6 +856,7 @@ void actsEnd(Rig &rig, float dt) {
         break;
       }
       case ACT_STREAM: held += streamOn(rig, act, w, dt); break;
+      case ACT_AFLOAT: held += waterOn(rig, act, w, dt); break;
       default: break;
     }
   }
@@ -814,7 +872,7 @@ void floatBody(Rig &rig) {
   r.phase = Phase::Falling;
   r.time = r.slow = 0;
   r.bits &= ~uint32_t(RAGDOLL_STATUS_BRACED | RAGDOLL_STATUS_RESTED | RAGDOLL_STATUS_FACE_DOWN);
-  float w = shareOf(r.acts, ACT_WEIGHTLESS);
+  float w = std::max(shareOf(r.acts, ACT_WEIGHTLESS), shareOf(r.acts, ACT_AFLOAT));
   float muscle = r.acts.out ? 0.0f : rig.tuned[TUNE_WEIGHTLESS_TONE];
   for (RagdollPartState &part : rig.parts) {
     part.driveMuscle = part.muscle * muscle;

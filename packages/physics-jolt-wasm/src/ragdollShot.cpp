@@ -246,9 +246,8 @@ void blendArm(Rig &rig, const Arm &arm, float weight, Posing posing) {
   }
 }
 
-/// Reaches arm `s`'s hand for `wound`, by `weight`: its elbow down, out and ahead of the trunk, as
-/// a hand comes to the body's front from below — to its other side as well, the trunk not in the
-/// way. `up` is the world's (`upward`).
+}  // namespace
+
 void reachWound(Rig &rig, int s, Vec3 wound, float weight, Vec3 up, Pose pose) {
   const Reflexes &r = rig.reflexes;
   const Arm &arm = r.arms[s];
@@ -263,6 +262,8 @@ void reachWound(Rig &rig, int s, Vec3 wound, float weight, Vec3 up, Pose pose) {
     toneArm(rig, arm, WOUND_TONE, WOUND_TONE);
   });
 }
+
+namespace {
 
 /// Holds both arms out, by `weight`, toward where the shot body falls: from each shoulder at arm's
 /// length along its way across `up` — the bullet's push while it is not yet on its way — and down,

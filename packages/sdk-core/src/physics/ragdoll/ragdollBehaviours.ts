@@ -193,7 +193,11 @@ export const RAGDOLL_TRIGGERS = [
  * its near face `ahead` legs in front of the body's own place — where its model stands, between
  * its ankles, not its soles' front —; a fixed point to take hold of (the row's param `at`); a
  * simulated object within reach; a weapon — a simulated object jointed to its right hand; a drop —
- * nothing under its soles for `height` heights, where a row that starts `'falling'` is let go.
+ * nothing under its soles for `height` heights, where a row that starts `'falling'` is let go; a
+ * flight of `steps` stairs going down in front of it from the landing it stands on, each `rise`
+ * heights lower and `run` legs deep, the first's edge `ahead` legs in front of its soles' front;
+ * a fixed bar across its way to take hold of, `up` heights above the point under its pelvis a
+ * leg down and `front` heights ahead of it (the row's param `at`).
  */
 export type RagdollNeed =
   | { readonly kind: 'floor' }
@@ -203,6 +207,14 @@ export type RagdollNeed =
   | { readonly kind: 'object' }
   | { readonly kind: 'weapon' }
   | { readonly kind: 'drop'; readonly height: number }
+  | {
+      readonly kind: 'stairs'
+      readonly steps: number
+      readonly rise: number
+      readonly run: number
+      readonly ahead: number
+    }
+  | { readonly kind: 'bar'; readonly up: number; readonly front: number }
 /** Every kind of thing a row's scene holds. */
 export const RAGDOLL_NEEDS = [
   'floor',
@@ -212,6 +224,8 @@ export const RAGDOLL_NEEDS = [
   'object',
   'weapon',
   'drop',
+  'stairs',
+  'bar',
 ] as const
 
 /**
@@ -658,6 +672,22 @@ export const RAGDOLL_BEHAVIOURS = [
     within: 4,
   },
   {
+    id: 'rollDownStairs',
+    family: 'fall',
+    summary:
+      'Shoved at the top of a flight of stairs, it goes down them step after step, its arms about its head, to the ground below.',
+    trigger: { kind: 'reflex', key: 'protectHead' },
+    params: weight('protectHead'),
+    tuning: ['fall'],
+    from: 'standing',
+    needs: [{ kind: 'stairs', steps: 8, rise: 0.1, run: 0.3, ahead: 0.3 }],
+    reflexes: STAYS,
+    stimulus: FELL,
+    events: ['lostBalance', 'fallen'],
+    ends: 'fallen',
+    within: 6,
+  },
+  {
     id: 'writhe',
     family: 'fall',
     summary:
@@ -694,12 +724,49 @@ export const RAGDOLL_BEHAVIOURS = [
     within: 3,
   },
   {
+    id: 'punch',
+    family: 'reaction',
+    summary:
+      'A blow to the head: it goes with it, its neck giving and its trunk after it, and it comes back on its feet.',
+    trigger: { kind: 'call', method: 'hit' },
+    params: {
+      role: option('head', RAGDOLL_ROLES),
+      side: option(1, [-1, 1]),
+      toward: option('left', RAGDOLL_WAYS),
+      speed: push(0.2),
+    },
+    tuning: ['stagger'],
+    from: 'standing',
+    needs: FLOOR,
+    reflexes: {},
+    stimulus: NOTHING,
+    events: [],
+    ends: 'standing',
+    within: 3,
+  },
+  {
     id: 'shot',
     family: 'shot',
     summary:
       'A bullet: its push, and the body answers as a shot one — flinch, turn, a hand to the wound, its head to it.',
     trigger: { kind: 'call', method: 'shot' },
     params: bullet('chest'),
+    tuning: ['shot', 'body'],
+    from: 'standing',
+    needs: FLOOR,
+    reflexes: {},
+    stimulus: NOTHING,
+    events: [],
+    ends: 'standing',
+    within: 3,
+  },
+  {
+    id: 'shotFromBehind',
+    family: 'shot',
+    summary:
+      'A bullet in the back: it is thrown forward and arches over it, no hand reaching a wound behind it.',
+    trigger: { kind: 'call', method: 'shot' },
+    params: bullet('chest', 'front'),
     tuning: ['shot', 'body'],
     from: 'standing',
     needs: FLOOR,
@@ -836,6 +903,22 @@ export const RAGDOLL_BEHAVIOURS = [
     within: 1.5,
   },
   {
+    id: 'aimSettings',
+    family: 'config',
+    summary:
+      'Sets how an arm aims: how far out its hand is held, alone or with the other hand on what it holds, how fast it sweeps there and how soon it is up to that speed.',
+    trigger: { kind: 'tuning', group: 'aim' },
+    params: RAGDOLL_TUNING.aim,
+    tuning: ['aim'],
+    from: 'aiming',
+    needs: FLOOR,
+    reflexes: {},
+    stimulus: NOTHING,
+    events: [],
+    ends: 'standing',
+    within: 1.5,
+  },
+  {
     id: 'weapon',
     family: 'arms',
     summary:
@@ -866,6 +949,27 @@ export const RAGDOLL_BEHAVIOURS = [
     tuning: ['grab'],
     from: 'standing',
     needs: [{ kind: 'floor' }, { kind: 'anchor' }],
+    reflexes: {},
+    stimulus: NOTHING,
+    events: ['grabbed'],
+    ends: 'gripping',
+    within: 2,
+  },
+  {
+    id: 'holdBar',
+    family: 'arms',
+    summary:
+      'Takes hold of a bar with both hands, each laid on it where its arm meets it, and grips: a rail, a pole, handlebars.',
+    trigger: { kind: 'call', method: 'grab' },
+    params: {
+      at: point(0, 1.01, 0.148),
+      hands: option(0, [-1, 0, 1]),
+      strength: number(RAGDOLL_GRIP.strength, 'newtons'),
+      pull: number(RAGDOLL_GRIP.pull),
+    },
+    tuning: ['grab', 'aim'],
+    from: 'standing',
+    needs: [{ kind: 'floor' }, { kind: 'bar', up: 1.01, front: 0.148 }],
     reflexes: {},
     stimulus: NOTHING,
     events: ['grabbed'],
@@ -1162,6 +1266,24 @@ export const RAGDOLL_BEHAVIOURS = [
     },
   ),
   acted(
+    'parry',
+    'reaction',
+    'guard',
+    'Holds its forearms up between its head and what comes at it, for as long as it is asked: a block, a parry.',
+    {
+      params: way('front'),
+    },
+  ),
+  acted(
+    'clutch',
+    'reaction',
+    'clutch',
+    'Brings its free hands to a part of its own body and holds them there: its heart, its throat.',
+    {
+      params: { ...SHARE, ...on('chest') },
+    },
+  ),
+  acted(
     'force',
     'force',
     'force',
@@ -1245,6 +1367,33 @@ export const RAGDOLL_BEHAVIOURS = [
     'Takes its weight off: it floats, no balance and no landing, its limbs in the posture nothing weighs on.',
     {
       tuning: ['weightless'],
+      ends: 'floating',
+    },
+  ),
+  acted(
+    'buoyancy',
+    'force',
+    'afloat',
+    'Bears it up in water over its head, each part by the share of it under the surface, and slows what moves through it: it floats up off its feet.',
+    {
+      value: 'lift',
+      params: { ...SHARE, at: point(0, 1.2, 0), lift: amount('afloat') },
+      tuning: ['water', 'weightless'],
+      ends: 'floating',
+      within: 3,
+    },
+  ),
+  acted(
+    'underwater',
+    'force',
+    'afloat',
+    'Sinks through deep water it is heavier than, slowed all the way down, its limbs afloat.',
+    {
+      value: 'lift',
+      params: { ...SHARE, at: point(0, 3, 0), lift: amount('afloat', 0.9) },
+      tuning: ['water', 'weightless'],
+      from: 'falling',
+      needs: DROP,
       ends: 'floating',
     },
   ),

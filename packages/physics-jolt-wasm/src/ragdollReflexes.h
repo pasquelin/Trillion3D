@@ -602,6 +602,9 @@ void countHeld(JPH::BodyID body, bool on);
 /// Has `rig`'s controller chosen anew and run at the next step, whatever rest it was at; with none
 /// left, its holds and kinematic parts go back from the reflexes' aims to the animation's targets.
 void wakeRig(Rig &rig);
+/// Wakes `rig`'s bodies, where its drive simulates them, and its controller (`wakeRig`): what is
+/// asked of a body at rest — an act, a tuning — it answers in this very step.
+void rouseRig(Rig &rig);
 /// The arm's bit of `RagdollHand`: 0 the left, 1 the right.
 constexpr uint32_t handBit(int s) { return s ? 2u : 1u; }
 
@@ -613,6 +616,11 @@ void takeShot(Rig &rig, const uint32_t *w);
 void shotStep(Rig &rig, float dt);
 /// Poses the shot body's trunk, head and arms, as `pose`.
 void poseShot(Rig &rig, float dt, Pose pose);
+/// Reaches arm `s`'s hand for `wound`, a point of its own body, by `weight`: its elbow down, out
+/// and ahead of the trunk, as a hand comes to the body's front from below — to its other side as
+/// well, the trunk not in the way. `up` is the world's (`upward`). A shot's hand on its wound; a
+/// hand asked to a part (`act('clutch')`).
+void reachWound(Rig &rig, int s, JPH::Vec3 wound, float weight, JPH::Vec3 up, Pose pose);
 /// Whether the balance just lost drops the shot body to its knees; then it kneels.
 bool beginKneel(Rig &rig);
 /// On its knees for a step of `dt`; false once it falls on, or is let go of (no longer active).
