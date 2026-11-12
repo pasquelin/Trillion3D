@@ -18,8 +18,10 @@ import { liveOptions } from './liveOptions.fixture.ts'
 
 type World = Awaited<ReturnType<typeof liveOptions>>
 
-/** What the page sets on the mesh after the frame that made its body: none, or another physics. */
-const NEXT: (PhysicsOption | null)[] = [null, { type: 'dynamic', sensor: true }]
+/** What the page sets on the mesh after the frame that made its body: none, or another physics —
+ *  static, so a reader that took the mesh's physics now for the body's would read another motion
+ *  as well as another flag. */
+const NEXT: (PhysicsOption | null)[] = [null, { type: 'static', sensor: true }]
 
 /** How a case is named in a failure. */
 const howOf = (next: PhysicsOption | null) => (next ? 'replaced' : 'cleared')
