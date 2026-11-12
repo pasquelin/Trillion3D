@@ -1,5 +1,6 @@
 // The sorted translucency buffers asked of the device: awaited by the frame, refused, given back during the ask. After the session's first image
-// neither they nor the combination's pipelines hold a frame: the layers are drawn blended until they land.
+// neither they, the combination's pipelines nor the depth fold hold a frame: the layers are drawn blended until they land. A project that sorts
+// starts the combination, and the depth fold where the device folds the depth into the table, with what no frame waits for.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dropSubmitted } from '../../gpu/core/frameRetire.ts'
@@ -8,8 +9,12 @@ import {
   oitBuffersAwaited,
   oitBuffersOf,
   oitCombineCompiled,
+  oitCombinePipelines,
   type OitBuffers,
 } from './oitResources.ts'
+import { startOitStages } from './oitPass.ts'
+import { depthFoldReady } from '../objectShadow/objectShadowDepthFold.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { PIXELS, SAMPLES, headsOf, session, settle, started } from './oitResources.fixture.ts'
 import {
   heldCompiles,
@@ -18,6 +23,41 @@ import {
 } from '../../lighting/deferred/compileLedger.ts'
 import { OIT_COMBINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+
+/** The pass that folds the depth into the packed table, by its label. */
+const FOLD = 'Trillion3D translucent object shadow depth fold'
+
+test('a project that sorts its translucency starts its combination, and the depth fold where the device folds the depth into the table, no frame waiting', async () => {
+  const fake = fakeDevice(),
+    { device } = fake
+  const rt = {
+    vis: { blendPipelines: { oit: {}, objectShadowRead: 'foldedDepth' } },
+  } as never as WebgpuPagesRuntime
+  startOitStages(rt, device)
+  assert.deepEqual(heldCompiles(device), [], 'no frame waits for them')
+  await pipelinesSettled(device)
+  assert.ok(
+    oitCombinePipelines(device).every((pipeline) => pipeline.ready),
+    'the combination compiled',
+  )
+  assert.ok(
+    fake.computePipelines.some(({ label }) => label === FOLD),
+    'the depth fold compiled',
+  )
+})
+
+test('the depth fold asked after the session’s first image holds no frame: the layers are drawn blended until it lands', async () => {
+  const { device } = fakeDevice()
+  noteFirstImage(device)
+  assert.equal(depthFoldReady(device), false, 'compiling: nothing collected')
+  assert.deepEqual(
+    heldCompiles(device).filter((label) => label === FOLD),
+    [],
+    'no frame waits for it',
+  )
+  await pipelinesSettled(device)
+  assert.equal(depthFoldReady(device), true, 'landed')
+})
 
 test('the first buffers asked after the session’s first image hold no frame: the layers are drawn blended until they land', async () => {
   const s = session(Infinity)
