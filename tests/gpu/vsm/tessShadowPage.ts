@@ -72,6 +72,11 @@ function plane(baked: boolean) {
   return shape.rotateX(-HALF_PI)
 }
 
+/** A world of the proof. Its subject is the shadow, so its worlds carry no noise that is not the shadow's. Every image is drawn on one
+ *  phase of the noise (`freezeTemporalSequences`). No bounced light, occlusion or reflections: their histories hold as many images as
+ *  the world drew before it rested, which wall-clock readbacks decide, so two worlds of one scene would rest on other residues of
+ *  them. The shadow's path is a page's: the same maps, the same filtering (with the temporal antialiasing off, nothing of it
+ *  integrates over the images), the same sun and spot, at the held image's phase. */
 async function open(canvas: HTMLCanvasElement) {
   const world = createWorld(canvas, {
     interactive: false,
@@ -80,8 +85,12 @@ async function open(canvas: HTMLCanvasElement) {
     renderScale: 1,
     exposureMethod: 'manual',
     exposureApplyPhysicalCamera: false,
+    freezeTemporalSequences: true,
+    ambientOcclusionIntensity: 0,
+    reflectionQuality: 'off',
   } as Parameters<typeof createWorld>[1])
   await world.ready
+  world.bounce = false
   world.exposure = 1
   world.scene.background = math.color('#15171d')
   return world
