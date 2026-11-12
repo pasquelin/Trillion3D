@@ -32,7 +32,7 @@ test('a ray meets the nearest triangle, either face, within its reach alone', ()
   const tree = surfaceTree(new Float32Array(FLOORS), new Uint32Array(FLOOR_TRIANGLES))!
   const down = rayHit(tree, [0.2, 5, 0.3], [0, -1, 0], Infinity)!
   assert.equal(down.t, 4, 'the upper floor first')
-  assert.ok(down.triangle >= 2, 'one of the upper quad’s')
+  assert.ok(tree.ranks[down.slot] >= 2, 'one of the upper quad’s')
   const up = rayHit(tree, [0.2, -5, 0.3], [0, 1, 0], Infinity)!
   assert.equal(up.t, 5, 'the lower floor’s back face')
   assert.equal(rayHit(tree, [0.2, 5, 0.3], [0, -1, 0], 3.5), null, 'past its reach')
@@ -43,11 +43,8 @@ test('a ray meets the nearest triangle, either face, within its reach alone', ()
     new Float32Array(FLOORS.slice(12, 21).concat(FLOORS.slice(0, 9))),
     new Uint32Array([0, 1, 2, 3, 4, 5]),
   )!
-  assert.deepEqual(rayHit(leaf, [0.5, 5, -0.5], [0, -1, 0], Infinity), {
-    t: 4,
-    triangle: 0,
-    slot: 0,
-  })
+  assert.deepEqual(rayHit(leaf, [0.5, 5, -0.5], [0, -1, 0], Infinity), { t: 4, slot: 0 })
+  assert.equal(leaf.ranks[0], 0, 'the upper one')
   assert.equal(surfaceTree(new Float32Array(0), new Uint32Array(0)), null)
 })
 

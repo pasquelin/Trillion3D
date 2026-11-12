@@ -1,10 +1,10 @@
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { multiplyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
-import { length3 } from '../../../math/src/vector/vector.ts'
+import { rotationMatrix4 } from '../../../math/src/matrix/matrix4Compose.ts'
+import { length3, transformAffinePoint } from '../../../math/src/vector/vector.ts'
 import type { Model } from '../physics/tiles/tilePlace.ts'
 import {
   eachWorld,
-  point,
   tested,
   type OverlapBox,
   type SurfaceOverlap,
@@ -19,18 +19,9 @@ function orientedOf(box: OverlapBox): OrientedBox & { corners: number[][] } {
   const half = [h.x, h.y, h.z]
   if (!half.every((x) => x >= 0 && Number.isFinite(x)))
     throw new EngineError('INVALID_OVERLAP', 'a box has finite half extents of 0 or more', { half })
-  const { x, y, z, w } = q
-  const axes = [
-    1 - 2 * (y * y + z * z),
-    2 * (x * y + w * z),
-    2 * (x * z - w * y),
-    2 * (x * y - w * z),
-    1 - 2 * (x * x + z * z),
-    2 * (y * z + w * x),
-    2 * (x * z + w * y),
-    2 * (y * z - w * x),
-    1 - 2 * (x * x + y * y),
-  ]
+  // Its axes: the columns of its turn.
+  const turn = rotationMatrix4(new Float64Array(16), [q.x, q.y, q.z, q.w])
+  const axes = [turn[0], turn[1], turn[2], turn[4], turn[5], turn[6], turn[8], turn[9], turn[10]]
   const centre = [c.x, c.y, c.z]
   const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((k) =>
     [0, 1, 2].map(
@@ -44,21 +35,29 @@ function orientedOf(box: OverlapBox): OrientedBox & { corners: number[][] } {
   return { centre, axes, half, corners }
 }
 
-/** The box of the points `corners`, each taken by `m`. */
+/** Scratch: the box `boundsOf` makes, read before its next call, and a corner taken by a matrix. */
+const bounds = [0, 0, 0, 0, 0, 0],
+  corner = [0, 0, 0]
+
+/** The box of the points `corners`, each taken by `m`, into `bounds`. */
 function boundsOf(corners: number[][], m: ArrayLike<number>) {
-  const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity],
-    p = [0, 0, 0]
-  for (const corner of corners) {
-    point(p, m, corner)
-    for (let a = 0; a < 3; a++)
-      [box[a], box[3 + a]] = [Math.min(box[a], p[a]), Math.max(box[3 + a], p[a])]
+  bounds.fill(Infinity, 0, 3).fill(-Infinity, 3)
+  for (let k = 0; k < corners.length; k++) {
+    const c = corners[k]
+    transformAffinePoint(corner, m, c[0], c[1], c[2])
+    for (let a = 0; a < 3; a++) {
+      bounds[a] = Math.min(bounds[a], corner[a])
+      bounds[3 + a] = Math.max(bounds[3 + a], corner[a])
+    }
   }
-  return box
+  return bounds
 }
 
-/** Whether two boxes, six numbers each, meet. */
-const meet = (a: ArrayLike<number>, b: ArrayLike<number>) =>
-  [0, 1, 2].every((k) => a[k] <= b[3 + k] && b[k] <= a[3 + k])
+/** Whether two boxes, six numbers each, meet: a NaN bound meets nothing. */
+function meet(a: ArrayLike<number>, b: ArrayLike<number>) {
+  for (let k = 0; k < 3; k++) if (!(a[k] <= b[3 + k] && b[k] <= a[3 + k])) return false
+  return true
+}
 
 /**
  * The first triangle of the surfaces the scene's models hold the box meets, at once
@@ -78,11 +77,18 @@ export function overlapNow(
     toWorld = new Float64Array(16)
   // A copy whose sphere lies past the sphere about the box is passed by.
   const reach = length3(oriented.half[0], oriented.half[1], oriented.half[2])
-  const near = ([x, y, z, r]: number[]) =>
-    length3(x - oriented.centre[0], y - oriented.centre[1], z - oriented.centre[2]) <= r + reach
+  // Once a triangle is found, no copy more is looked at: a model's visit is never made after it.
+  const near = (sphere: number[]) =>
+    !found &&
+    length3(
+      sphere[0] - oriented.centre[0],
+      sphere[1] - oriented.centre[1],
+      sphere[2] - oriented.centre[2],
+    ) <=
+      sphere[3] + reach
   for (const { model, held, collides } of tested(models, options)) {
     eachWorld(model, held.box, near, (index, back, placed) => {
-      if (found || !meet(boundsOf(oriented.corners, back), held.box)) return
+      if (!meet(boundsOf(oriented.corners, back), held.box)) return
       for (const tile of held.tiles) {
         if (collides && !collides.holds(tile.node)) continue
         multiplyMatrix4(toTile, tile.inverse as Float64Array, back)
