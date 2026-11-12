@@ -20,7 +20,6 @@ test('public resize sizes the page canvas the engine presents into, once it show
   const api = createExplorerViewportApi({
     check: () => {},
     engine: {} as never,
-    setCapturingSurface: () => {},
     camera: camera as never,
     canvas,
     viewport,
@@ -50,7 +49,6 @@ test('the main view over a rectangle of its canvas is drawn at its size and shap
   const api = createExplorerViewportApi({
     check: () => {},
     engine: { placeMain: (rect: unknown) => placed.push(rect) } as never,
-    setCapturingSurface: () => {},
     camera: camera as never,
     canvas,
     viewport,
@@ -92,7 +90,6 @@ test('captureSurfaceView hands the backend a finite view aimed at the pose targe
   const api = createExplorerViewportApi({
     check: () => {},
     engine: backend,
-    setCapturingSurface: () => {},
     camera,
     canvas: { width: 8, height: 8 } as HTMLCanvasElement,
     viewport: [8, 8],
