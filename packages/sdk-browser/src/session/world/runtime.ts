@@ -215,6 +215,11 @@ function runtimeHandle(
     get holdsSession() {
       return state.explorer !== null || reopens.running !== null
     },
+    /** Whether a session read the world's settings: the one open, or one opening past its read
+     *  (`openSession`). A switch decided at the open is refused from then on (`ruledSwitches`). */
+    get settingsRead() {
+      return state.settingsRead
+    },
     /** Settles once `session` has closed: what waited on it carries on with the next one. */
     ended: track.ended,
     /** Exposure or curve changed: written with the lights before the next frame. */

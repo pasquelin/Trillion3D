@@ -1,7 +1,8 @@
 // A world opens its sessions on its own device alone (`worldRuntime.ts`): a device lost while the
 // opening waits — a model still loading, the session's code on its way — is asked again and read
 // once granted, never handed to the session as none, which would ask a device of its own, in the
-// page's place or beside the engine's.
+// page's place or beside the engine's. And with what its page wrote until it read its settings: a
+// switch decided at the open is refused once a session read them, never while one waits before.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
@@ -14,6 +15,7 @@ import { Scene } from './scene.ts'
 import type { WorldDevice } from './sharedDevice.ts'
 import { createWorldModules } from './worldModules.ts'
 import { worldRuntimeOf } from './worldRuntime.ts'
+import { worldSwitches } from './switches.ts'
 
 /** Turns of the event loop until `done`, a hundred at most. */
 async function until(done: () => boolean) {
@@ -48,32 +50,44 @@ function regrantedDevice() {
 const FRAMES = { clock: () => 0, real: () => 0, quietClock: undefined, dispatch() {}, last: null }
 
 /** The runtime of a world of nothing on `device`, the models it waits for given by `loading`, and
- *  the device each session it opens is handed, and its options. */
-function worldOn(device: WorldDevice, loading: () => Promise<unknown> | undefined) {
+ *  the device each session it opens is handed, and its options. `switched`: the world's own
+ *  switches (`worldSwitches`), what its page writes read by each opening; `failed` hears an
+ *  opening that failed. */
+function worldOn(
+  device: WorldDevice,
+  loading: () => Promise<unknown> | undefined,
+  { switched = false, failed = assert.fail as (error: unknown) => void } = {},
+) {
   const canvas = { width: 1, height: 1 } as HTMLCanvasElement
   const handed: unknown[] = [],
     given: MeasuredWorldOptions[] = []
-  const { session } = sessionStandIn()
+  // Every setter a session has that the stand-in lacks does nothing: the switches write some.
+  const session = new Proxy(sessionStandIn().session, {
+    get: (target, key) => (key in target || key === 'then' ? Reflect.get(target, key) : () => {}),
+  })
   const openMeasuredWorld = async (_canvas: unknown, options: MeasuredWorldOptions) => {
     handed.push(options.gpuDevice?.label ?? 'none')
     given.push(options)
     return session
   }
-  const runtime = worldRuntimeOf({
+  const switches = switched
+    ? worldSwitches({}, () => runtime, FRAMES as never)
+    : {
+        ...{ held: { effects: new EffectChain() }, ruled: () => ({}) },
+        ...{ decided: async () => {}, apply() {} },
+      }
+  const runtime: ReturnType<typeof worldRuntimeOf> = worldRuntimeOf({
     ...{ canvas, device, scene: new Scene(), options: {}, invalidate() {}, step() {} },
     state: { camera: new Camera('perspective'), animating: false, disposed: false },
     frames: FRAMES,
-    switches: {
-      ...{ held: { effects: new EffectChain() }, ruled: () => ({}) },
-      ...{ decided: async () => {}, apply() {} },
-    },
+    switches,
     pools: { geometryPool: 0, texturePool: 0 },
-    diagnostic: { notices: createWorldNotices(), failed: assert.fail, opening() {}, apply() {} },
+    diagnostic: { notices: createWorldNotices(), failed, opening() {}, apply() {} },
     views: { list: [], attach() {}, drawnIn() {}, dispatch() {} },
     modules: createWorldModules({ canvas, changed: () => {} }),
     ...{ loading, flying: () => undefined },
   } as never)
-  return { runtime, handed, given, openMeasuredWorld }
+  return { runtime, switches, handed, given, openMeasuredWorld }
 }
 
 test('a device lost while a model loads for the opening is granted again before the session opens on it', async (t) => {
@@ -130,5 +144,74 @@ test('a session reads the world’s time on its clock, and the image’s own on 
   const [options] = world.given
   assert.equal(options.worldClock, FRAMES.clock, 'a material graph’s time: the world’s clock')
   assert.equal(options.realClock, FRAMES.real, 'the image’s own: what the frames lived, unpaused')
+  world.runtime.dispose()
+})
+
+test('a switch decided at the open is taken until a session reads the settings, refused once one read them; a reopen, a lost device and a failed opening read them again', async (t) => {
+  const held = regrantedDevice()
+  const failures: unknown[] = []
+  const world = worldOn(held.device, () => undefined, {
+    switched: true,
+    failed: (error) => void failures.push(error),
+  })
+  // The session reads its options (`world.given`), then arrives once `arrival` settles, or fails.
+  let arrival = Promise.resolve(),
+    arrive = () => {},
+    failing = false
+  t.mock.method(families.session, 'load', async () => ({
+    openMeasuredWorld: async (canvas: unknown, options: MeasuredWorldOptions) => {
+      const session = await world.openMeasuredWorld(canvas, options)
+      await arrival
+      if (failing) throw new Error('the session refused to open')
+      return session
+    },
+  }))
+  const warned = t.mock.method(console, 'warn', () => {})
+  const said = () =>
+    warned.mock.calls
+      .map(({ arguments: [text] }) => String(text))
+      .filter((text) => text.includes('cutClipPlane'))
+  const { cut } = (world.switches as ReturnType<typeof worldSwitches>).families
+  // Opening, before its read: the device is waited for (a scene resolving, a hidden page alike).
+  held.lose()
+  world.runtime.ask()
+  assert.equal(world.runtime.holdsSession, true, 'an opening is under way')
+  cut.set({ cutClipPlane: true })
+  assert.deepEqual(said(), [], 'no session read it yet: taken, nothing said')
+  arrival = new Promise<void>((done) => (arrive = done))
+  held.grant()
+  await until(() => world.given.length === 1)
+  assert.equal(world.given[0]!.cutClipPlane, true, 'the session opens with it')
+  // Read, the session not there yet: refused once, by name, the value left.
+  cut.set({ cutClipPlane: false })
+  assert.equal(said().length, 1)
+  assert.match(
+    said()[0]!,
+    /cutClipPlane: decided when the world opens; the write is refused, the value stays true$/,
+  )
+  assert.equal(cut.get('cutClipPlane'), true)
+  arrive()
+  await until(() => world.runtime.explorer !== null)
+  // The device lost: the session closes, the next opening waits for it before its read.
+  held.lose()
+  world.runtime.renew('device-lost')
+  assert.equal(world.runtime.explorer, null, 'closed')
+  cut.set({ cutClipPlane: false })
+  assert.equal(said().length, 1, 'between a close and the next read: taken, nothing more said')
+  held.grant()
+  await until(() => world.given.length === 2)
+  assert.equal(world.given[1]!.cutClipPlane, false, 'the session opened again reads it')
+  await until(() => world.runtime.explorer !== null)
+  // An opening that fails after its read: what is written then is the next opening's.
+  failing = true
+  world.runtime.renew('option')
+  await until(() => failures.length === 1)
+  assert.equal(world.given.length, 3, 'it read the settings before it failed')
+  failing = false
+  cut.set({ cutClipPlane: true })
+  assert.equal(said().length, 1, 'after a failed opening: taken, nothing more said')
+  world.runtime.renew('option')
+  await until(() => world.given.length === 4)
+  assert.equal(world.given[3]!.cutClipPlane, true, 'the next opening reads it')
   world.runtime.dispose()
 })

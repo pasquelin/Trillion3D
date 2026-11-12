@@ -130,8 +130,9 @@ export const flagSetting = <F extends string>(field: F, value: boolean) =>
 
 /**
  * `rule` DECIDED WHEN THE WORLD OPENS: a project switch the session reads once, as it opens, its programs made with it, which no
- * off-frame rebuild follows. A write of it after the open is refused by name, said once, and the value stays as it was, so that
- * reading it back tells the truth (`atOpenVerdict`). With `part`, the words of what keeps the verdict of the open, the session follows
+ * off-frame rebuild follows. A write of it after the open — once a session read the settings; one still waiting before its read
+ * (the scene, a hidden page, the device) opens with the write — is refused by name, said once, and the value stays as it was, so
+ * that reading it back tells the truth (`atOpenVerdict`). With `part`, the words of what keeps the verdict of the open, the session follows
  * the switch but in part: the write is applied and that part said, once.
  */
 export const atOpen = <R extends SettingRule>(rule: R, part?: string) =>

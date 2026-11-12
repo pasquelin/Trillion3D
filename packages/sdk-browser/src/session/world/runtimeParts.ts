@@ -31,6 +31,7 @@ export const startingRuntimeState = (): WorldRuntimeState => ({
   disposed: false,
   closed: 'the scene has not been read yet',
   asked: false,
+  settingsRead: false,
 })
 
 /** What a world runtime holds between frames: its session, the mirror it was opened on, and what
@@ -46,6 +47,9 @@ export type WorldRuntimeState = {
   closed: string
   /** An opening was asked once: a frame the page asks opens the first alone (`runtime.ts`). */
   asked: boolean
+  /** A session read the world's settings: the one open, or one opening past its read
+   *  (`openSession`); none once it closes or fails. What it read once is decided from then. */
+  settingsRead: boolean
 }
 
 /** What the steps of a world runtime share (`runtime.ts`). */
@@ -90,6 +94,7 @@ function closeForPlan(parts: WorldRuntimeParts) {
   track.closing(state.explorer)
   state.explorer?.dispose()
   state.explorer = null
+  state.settingsRead = false // the next session reads them as it opens
   plan.release()
   lights.reset()
   volumes.reset()
@@ -131,6 +136,8 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
     // again, and the session opens on what is granted, or fails — never with none, which would
     // have it ask a device of its own.
     await inputs.ready()
+    // Read here, once: a switch decided at the open is taken until this line, refused after.
+    state.settingsRead = true
     const options: MeasuredWorldOptions = {
       ...inputs.options(),
       scope,
@@ -152,6 +159,7 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
     }))
     return { explorer, options }
   } catch (error) {
+    state.settingsRead = false // what it read opened nothing: the next opening reads it again
     state.closed = 'its session failed to open'
     if (!state.disposed) inputs.diagnostic.failed(error) // cut short by disposal, it failed nothing
     return undefined

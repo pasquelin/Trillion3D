@@ -60,14 +60,15 @@ function warned(run: () => void) {
 
 type Family = { get(field: string): unknown; set(options: Record<string, unknown>): void }
 
-/** A world's switches whose runtime holds a session or none (`holds`), the session recording what reaches it. */
+/** A world's switches whose session read the settings, open (`holds`), or which holds none, the
+ *  session recording what reaches it. An opening still before its read: `worldRuntime.test.ts`. */
 function world(holds: boolean) {
   const reached: string[] = []
   const explorer = new Proxy(
     {},
     { get: (_, setter) => (field: string) => void reached.push(`${String(setter)} ${field}`) },
   ) as MeasuredWorld
-  const runtime = { explorer: holds ? explorer : null, holdsSession: holds, invalidate() {} }
+  const runtime = { explorer: holds ? explorer : null, settingsRead: holds, invalidate() {} }
   const switches = worldSwitches({}, () => runtime, { last: null })
   return { families: switches.families as unknown as Record<string, Family>, reached }
 }
