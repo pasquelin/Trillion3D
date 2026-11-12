@@ -75,11 +75,13 @@ export interface CaptureRun {
 /** Whether a pipeline is compiled: a module's predicate, a look at the captures making none. */
 const isCompiled = (pipeline: { readonly ready: boolean }) => pipeline.ready
 
-/** `landed`: the capture's pipelines, started after the first image, settled (`createReflectionCapturePipelines`). */
+/** `landed`: the capture's pipelines, started after the first image, settled (`createReflectionCapturePipelines`). `captured`: a
+ *  capture made, between two images, its record written: the views are drawn again with it, a still one too. */
 export function createReflectionCaptures(
   device: GPUDevice,
   failed: (error: unknown) => void,
   landed: () => void,
+  captured: () => void,
 ) {
   const own = createReflectionCapturePipelines(device, failed, landed)
   const stage: FilterStage = createFilterStage(device, own.cube.pipelines)
@@ -287,6 +289,7 @@ export function createReflectionCaptures(
   const retryable = (error: unknown) =>
     error instanceof Error && /^(SURFACE_CAPTURE_BUSY|CAPTURE_NOT_READY)/.test(error.message)
 
+  /** Draws the capture `c` aside and makes its cube; whether it made it. */
   async function capture(host: SceneCaptureHost, c: ResolvedReflectionCapture, run: CaptureRun) {
     const side = reflectionCaptureSide(run.settings)
     const t = targets!
@@ -304,18 +307,19 @@ export function createReflectionCaptures(
         },
       })
       // The cube array was made again while the faces were drawn: this capture's layer is another's now.
-      if (!disposed && targets === t && held.get(c.id) === at) {
-        finish(t, at.layer, run)
-        at.key = key
-        at.done = true
-        version++
-      }
+      if (disposed || targets !== t || held.get(c.id) !== at) return false
+      finish(t, at.layer, run)
+      at.key = key
+      at.done = true
+      version++
+      return true
     } catch (error) {
       if (!retryable(error)) {
         at.key = key
         version++
         failed(error)
       }
+      return false
     }
   }
 
@@ -352,7 +356,7 @@ export function createReflectionCaptures(
       }
       return !running && dueCount > 0 && ready()
     },
-    /** Draws the first capture that is due, aside, and makes its cube; awaited after the frame is submitted. */
+    /** Draws the first capture that is due, aside, and makes its cube, then tells `captured`; awaited after the frame is submitted. */
     async run(host: SceneCaptureHost) {
       if (!latest || running) return
       const next = latest
@@ -363,9 +367,12 @@ export function createReflectionCaptures(
       if (!first || !targets) return
       running = true
       try {
-        await capture(host, first, next)
+        const made = await capture(host, first, next)
+        if (disposed) return
         // The records follow the captures as they are now, not as they were when this one started.
-        if (!disposed) writeRecords(latest ?? next)
+        writeRecords(latest ?? next)
+        // Made between two images, which nothing else may draw again: the view is, lit with it.
+        if (made) captured()
       } finally {
         running = false
       }
