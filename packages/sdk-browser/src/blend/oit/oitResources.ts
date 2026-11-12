@@ -186,13 +186,6 @@ export function oitCombineCompiled(device: GPUDevice, gate: LandingGate) {
   return compiled
 }
 
-/** The compile of a combination pipeline still compiling: what a barrier waits for (`oitLanding`); none once each landed or was refused. */
-export function oitCombineLanding(device: GPUDevice) {
-  const pipelines = oitCombinePipelines(device)
-  for (let k = 0; k < pipelines.length; k++) if (pipelines[k].pending) return pipelines[k].prepare()
-  return undefined
-}
-
 /** The combination's pipelines started with what no frame waits for (`startOitStages`), by index. */
 export function startOitCombine(device: GPUDevice) {
   const pipelines = oitCombinePipelines(device)
