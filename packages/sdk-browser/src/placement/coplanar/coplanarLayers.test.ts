@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { LINE_DEPTH_LAYER, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { flatFaces } from './flatFaces.ts'
 import { boxTriangles, placedWorld, quad, type Placed } from './coplanar.fixture.ts'
+import { DEEPEST_PLACED_LAYER } from './coplanarLayers.ts'
 import { objectOffsetRow } from '../../geometry/rows/page/offsetRow.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -152,16 +153,27 @@ test('every order of arrival gives the same layers: placed one by one, at once, 
   }
 })
 
-test('a stack deeper than the layers is held at the last and counted', () => {
+test('a stack deeper than the layers is held at the last and counted, a line lying on it still drawn over it', () => {
   const placed: Placed[] = []
   for (let k = 0; k < MAX_DEPTH_LAYER + 3; k++)
     placed.push({ faces: quad(k * 0.01, 0, 1 + k * 0.01, 1) })
+  placed.push({ over: true })
   const w = placedWorld(placed)
   placed.forEach((_, r) => w.layers.place(r))
   const layers = w.flush()
-  assert.deepEqual(layers.slice(0, MAX_DEPTH_LAYER + 1), [...Array(MAX_DEPTH_LAYER + 1).keys()])
-  assert.deepEqual(layers.slice(MAX_DEPTH_LAYER + 1), [MAX_DEPTH_LAYER, MAX_DEPTH_LAYER])
-  assert.deepEqual([w.last().deepest, w.last().clamped], [MAX_DEPTH_LAYER, 2])
+  const faces = layers.slice(0, -1),
+    line = layers.at(-1)!
+  const top = DEEPEST_PLACED_LAYER
+  assert.deepEqual(faces.slice(0, top + 1), [...Array(top + 1).keys()])
+  assert.ok(faces.slice(top + 1).every((layer) => layer === top), 'the others share the last')
+  assert.deepEqual([w.last().deepest, w.last().clamped], [top, faces.length - top - 1])
+  // The layer the decode draws a cluster on: its own and its placement's, capped at the deepest.
+  const drawn = (layer: number, own: number) => Math.min(own + layer, MAX_DEPTH_LAYER)
+  const over = drawn(line, LINE_DEPTH_LAYER)
+  assert.ok(
+    faces.every((layer) => over > drawn(layer, 0)),
+    `the line on ${over}, over every face, the deepest's too`,
+  )
 })
 
 test('a line takes the deepest layer a placement holds, which its own lifts it above: over a poster on a wall, over a poster on that one, back down with them', () => {

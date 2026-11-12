@@ -1,11 +1,15 @@
-import { MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { grantDepthLayers } from '../../frame/prepare/layerGrowth.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
 import { rootBlended } from '../../geometry/selection/collectBlend.ts'
 import { rootSource } from '../hidden.ts'
-import { createCoplanarLayers, type CoplanarLayers, type CoplanarSource } from './coplanarLayers.ts'
+import {
+  createCoplanarLayers,
+  DEEPEST_PLACED_LAYER,
+  type CoplanarLayers,
+  type CoplanarSource,
+} from './coplanarLayers.ts'
 import { flatFacesOf } from './flatFaces.ts'
 
 type Roots = WebgpuPagesRuntime['layout']['selectionRoots']
@@ -96,8 +100,8 @@ export function flushCoplanarLayers(rt: WebgpuPagesRuntime, device: GPUDevice) {
     said.add(coplanar)
     rt.diag.engineDiagnostic(
       'coplanar-layers-clamped',
-      `Objects stacked in one plane past ${MAX_DEPTH_LAYER} layers share the last`,
-      { kind: 'warning', clamped: done.clamped, layers: MAX_DEPTH_LAYER },
+      `Objects stacked in one plane past ${DEEPEST_PLACED_LAYER} layers share the last`,
+      { kind: 'warning', clamped: done.clamped, layers: DEEPEST_PLACED_LAYER },
     )
   }
 }
