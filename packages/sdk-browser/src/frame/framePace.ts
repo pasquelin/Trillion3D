@@ -6,6 +6,7 @@ import {
   firstSince,
   measure,
   push,
+  sinceRise,
   slide,
   spansSample,
   WORK,
@@ -59,7 +60,9 @@ const slowest = (period: number) => Math.max(1, Math.floor((PAUSE_MS - 1e-6) / p
  *   late one hold where it is slower, else the next whole number of refreshes — what made them late
  *   is not read; the frames are judged anew;
  * - slower: the schedule in force no longer holding its costs, to the one they hold — but a loop on
- *   time at every refresh, which the pace never slows on its costs alone;
+ *   time at every refresh, which the pace never slows on its costs alone —, read from the rise on:
+ *   the costs before the oldest at their high left out (`sinceRise`), which would read a cost that
+ *   rose low for two seconds, a schedule taken on them too short for it and its images late;
  * - never past a pause apart (`slowest`): a few heavy images may ask any spacing, and frames drawn a
  *   pause apart (`PAUSE_MS`) would never be judged again, the pace never coming back;
  * - faster: no frame late and a better schedule holding the window (`better`) for `DWELL_MS` —
@@ -215,6 +218,12 @@ function repace(p: FramePace, now: number, period: number) {
     // A loop on time at every refresh is never slowed on its costs alone, nor turned at every
     // refresh: its images keep the delay their work gives them, one spike moving nothing.
     if (p.spacing === 1 && !p.late && (late === 0 || fit.spacing <= 1)) return
+    // A rise: the costs before it would read the new cost low, and the schedule taken on them
+    // would not hold it — its images late till the window forgot them.
+    if (sinceRise(costs, reading.gpu)) {
+      measure(costs, 0, reading)
+      choose(reading, period, FRAME_MARGIN_MS, p.slotted, held, most, fit)
+    }
     take(p, fit, most, period)
   } else if (late > 0 || !better(fit, p)) p.betterSince = Number.NaN
   else dwell(p, now, most, period)
