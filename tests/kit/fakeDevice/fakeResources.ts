@@ -4,6 +4,7 @@ import { textureExtent } from '../../../packages/sdk-browser/src/gpu/core/textur
 import { texelBytesOf } from '../../../packages/sdk-browser/src/gpu/core/textureBytes.ts'
 import type { FakeDeviceOptions, FakeTexture } from './fakeRecords.ts'
 import { raiseOutOfMemory, untag, type ErrorScope } from './fakeWebgpuDevice.ts'
+import { bytesOf } from './globals.ts'
 
 /** What a creation that refuses leaves, by `refuse`: a throw, or an out-of-memory error in the
  *  innermost scope open. */
@@ -35,7 +36,7 @@ export function textureWords(texture: FakeTexture) {
  *  (`../../../packages/sdk-browser/src/gpu/core/recordTexture.ts`). Another format keeps none. */
 export function writeTexels(
   destination: GPUTexelCopyTextureInfo,
-  data: BufferSource,
+  data: GPUAllowSharedBufferSource,
   layout: GPUTexelCopyBufferLayout,
   size: GPUExtent3D,
 ) {
@@ -43,10 +44,7 @@ export function writeTexels(
   if (!RECORD_FORMATS.has(texture.format)) return
   const channels = channelsOf(texture),
     held = textureWords(texture)
-  const bytes =
-    data instanceof ArrayBuffer
-      ? new Uint8Array(data)
-      : new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+  const bytes = bytesOf(data)
   const [x, y, z] = originOf(destination.origin)
   const [width, rows, layers] = textureExtent(size)
   const rowBytes = layout.bytesPerRow ?? width * channels * 4,

@@ -1,6 +1,7 @@
 import { bytesOf, installGpuGlobals } from './globals.ts'
 import {
   copyOf,
+  numbersOf,
   windowOf,
   type FakeDeviceOptions,
   type FakeTexture,
@@ -130,15 +131,12 @@ export function fakeDevice(options: FakeDeviceOptions = {}) {
       writeBuffer(
         buffer: GPUBuffer,
         offset: number,
-        data: BufferSource,
+        data: GPUAllowSharedBufferSource,
         dataOffset = 0,
         size?: number,
       ) {
         // A window past the data is refused as the device refuses it.
-        const length =
-          data instanceof ArrayBuffer
-            ? data.byteLength
-            : (data as unknown as ArrayLike<number>).length
+        const { length } = numbersOf(data)
         if (dataOffset + (size ?? length - dataOffset) > length)
           throw new RangeError("size + dataOffset is larger than data's size")
         writes.push({
@@ -156,7 +154,7 @@ export function fakeDevice(options: FakeDeviceOptions = {}) {
       },
       writeTexture(
         destination: GPUTexelCopyTextureInfo,
-        data: BufferSource,
+        data: GPUAllowSharedBufferSource,
         layout: GPUTexelCopyBufferLayout,
         size: GPUExtent3D,
       ) {
