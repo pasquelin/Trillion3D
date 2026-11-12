@@ -9,6 +9,7 @@ import { liveResources } from '../gpu/bind/liveEntries.ts'
 import { BLEND_VIEW_SIZE } from './viewLayout.ts'
 import type { ObjectShadowAtlasRead } from '../gpu/core/objectShadowRead.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import { holdsShadowEdges } from './groupLayouts.ts'
 
 /** The groups of the transparents in one view: what they currently name, the group every item shares and the one of the display-filtered
  *  pipelines (their layout is another where `blendGroupLayouts` says so), each by identity slot. */
@@ -18,6 +19,8 @@ export type BlendViewGroups = {
   filteredGroups: (GPUBindGroup | undefined)[]
   /** How the programs the entries were listed for read their object's shadow: the list is made again when the programs in place read it otherwise (`followBlendWorld`). */
   read?: ObjectShadowAtlasRead
+  /** Whether the layout the entries were listed for holds the shadow pool's edge bounds (`holdsShadowEdges`): likewise. */
+  edges?: boolean
 }
 
 /** @internal The identities each view holds. */
@@ -37,6 +40,7 @@ export function blendGroupsOf(rt: WebgpuPagesRuntime) {
         identity: createWebgpuBindIdentity(BLEND_IDENTITY_DEPTH),
         sharedGroups: [],
         filteredGroups: [],
+        edges: false,
       }),
     )
   return groups
@@ -65,6 +69,7 @@ export function blendEntries(rt: WebgpuPagesRuntime) {
       shadowPool: () => rt.blendState.lighting?.shadowPool,
       shadowView: () => rt.blendState.lighting?.shadowView,
       shadowNoise: () => rt.blendState.lighting?.shadowNoise,
+      shadowEdges: () => rt.blendState.lighting?.shadowEdges,
       tileLights: () => rt.blendState.lighting?.tileLights,
       frontTraced: () => rt.blendState.lighting?.frontTraced,
       surfaceFlags: () => rt.blendState.lighting?.surfaceFlags,
@@ -90,6 +95,8 @@ export function blendEntries(rt: WebgpuPagesRuntime) {
     true,
     // The object shadow read's bindings, in the layouts of the programs in place when they read it on a device that grants it.
     rt.vis.blendPipelines?.objectShadowRead,
+    // The shadow pool's edge bounds, in a layout made with them (`grantsShadowEdges`).
+    holdsShadowEdges(rt.vis.blendBindGroupLayout),
   )
 }
 
@@ -100,8 +107,10 @@ export function voidStaleBlendGroups(rt: WebgpuPagesRuntime, lighting: BlendLigh
     groups = blendGroupsOf(rt),
     { identity, sharedGroups, filteredGroups } = groups
   blendState.lighting = lighting
-  if (groups.read !== vis.blendPipelines?.objectShadowRead) {
+  const edges = holdsShadowEdges(vis.blendBindGroupLayout)
+  if (groups.read !== vis.blendPipelines?.objectShadowRead || groups.edges !== edges) {
     groups.read = vis.blendPipelines?.objectShadowRead
+    groups.edges = edges
     identity.entries.length = 0
   }
   identity.entries[0] ??= blendEntries(rt)

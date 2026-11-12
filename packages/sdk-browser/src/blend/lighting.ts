@@ -45,6 +45,8 @@ export function blendLightResources(
   // What a fragment traces with past the maps: the projection's view and noise (`vsmTraceFactor`).
   into.shadowView = vsm.view
   into.shadowNoise = vsm.noise
+  // The pool's edge bounds the trace answers a window from, where the layout holds them (`grantsShadowEdges`).
+  into.shadowEdges = vsm.edges
   into.tileLights = contract.tiles ?? placeholders.tiles
   // The opaque surfaces' flags, which a translucent surface's contact shadow ray reads at the surface it hits.
   into.surfaceFlags = rt.gpu.surfaces?.views()[FLAGS_VIEW] ?? placeholders.surfaceFlags

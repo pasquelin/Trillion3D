@@ -10,6 +10,8 @@ const consumer = {} as {
   pool: GPUBuffer
   view: GPUBuffer
   noise: GPUTextureView
+  /** The pool's edge bounds (`../edgeBoundsWgsl.ts`), which a fragment's trace answers a window from. */
+  edges: GPUBuffer
 }
 
 /** The engine's maps when this frame projects some, else none. */
@@ -31,6 +33,7 @@ export function vsmConsumerResources(rt: WebgpuPagesRuntime) {
   consumer.pool = vsm.res.pagePool[0]
   consumer.view = shared.view
   consumer.noise = shared.noise
+  consumer.edges = vsm.res.edgeBounds
   return consumer
 }
 
@@ -49,6 +52,8 @@ export function vsmOrStandIns(
   standIns.pool = vsm?.pool ?? placeholders.vsmPool
   standIns.view = vsm?.view ?? placeholders.vsmProjectionView
   standIns.noise = vsm?.noise ?? placeholders.vsmBlueNoise
+  // No map projected, no trace reads the bounds: the pool's stand-in, any storage buffer, holds their place.
+  standIns.edges = vsm?.edges ?? placeholders.vsmPool
   return standIns
 }
 
