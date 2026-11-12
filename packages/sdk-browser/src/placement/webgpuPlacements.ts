@@ -33,9 +33,25 @@ export const flipWorld =
     // parked leaves its cache state: a placement that takes its row later starts static.
     if (root.parked) rt.lights.mobility.park(rank)
     rt.lights.mobility.touch(rank)
+    // Shown or hidden, it lies in one plane with others or no longer does.
+    rt.vis.coplanar?.looked(rank)
     // A row parked or taken lies in its cell, or in none, from now on (`worldRoot.ts`).
     linkWorldCell(rt, rank)
   }
+
+/** Weighs a root's pose once (`followPlacementRows`' `posed`): a pose that moved is taken as a move;
+ *  one within a float32 step — a parked body posed again — is none: the world sent is the one drawn.
+ *  A move may lay it in one plane with others, or take it out of one (`coplanar/`). */
+const posedWorld = (rt: WebgpuPagesRuntime) => (rank: number, world: ArrayLike<number>) => {
+  const { mobility } = rt.lights
+  const move = !mobility.sized(rank)
+    ? mobility.move(rank, world)
+    : mobility.holds(rank, world, rt.layout.selectionRoots[rank]?.localBox)
+      ? MOVE_NONE
+      : mobility.move(rank, world, true)
+  if (move !== MOVE_NONE) rt.vis.coplanar?.looked(rank)
+  return move
+}
 
 /**
  * Rows of an instance buffer the WebGPU page raster was opened with were written. The roots read
@@ -71,20 +87,16 @@ export function updateWebgpuPlacementRuns(
   // Each moved root's pose is the mobility's to weigh: a moving caster only once it was moving
   // already (`../lighting/shadows/casters/mobility.ts`); a root shown or hidden, or turned to cast
   // or not, in place, is handed on by `flipWorld`.
-  const flip = flipWorld(rt)
-  // Weighed once: a pose that moved is taken as a move; one within a float32 step — a parked
-  // body posed again — is none: the world sent is the one drawn.
-  const posed = (rank: number, world: ArrayLike<number>) =>
-    !mobility.sized(rank)
-      ? mobility.move(rank, world)
-      : mobility.holds(rank, world, layout.selectionRoots[rank]?.localBox)
-        ? MOVE_NONE
-        : mobility.move(rank, world, true)
+  const flip = flipWorld(rt),
+    posed = posedWorld(rt)
   // A copy's data changed where nothing moved: the image is drawn again all the same.
   let seated = false
   const follow = (rank: number, distant: boolean, reseated: boolean) => {
-    // A row seated on another mesh is another primitive: it arrives anew (`mobility.reseat`).
-    if (reseated) mobility.reseat(rank)
+    // A row seated on another mesh is another primitive: it arrives anew (`mobility.reseat`), placed after every other.
+    if (reseated) {
+      mobility.reseat(rank)
+      rt.vis.coplanar?.seated(rank)
+    }
     moveRootRows(rt, layout.selectionRoots[rank], rank)
     if (distant) shadowsFollowDrawDistance(rt, rank)
     if (remakeCopy(rt, rows, rank)) seated = true

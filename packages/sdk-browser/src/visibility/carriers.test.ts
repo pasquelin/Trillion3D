@@ -21,11 +21,14 @@ import {
 } from '../../../sdk-core/src/scene/light/contracts.ts'
 import { kindLane } from '../../../sdk-core/src/scene/light/lanes.fixture.ts'
 import {
+  PLACEMENT_CAPSULE_INDIRECT_CASTER,
   PLACEMENT_CHANNELS_MASK,
   PLACEMENT_EVALUATE,
   PLACEMENT_FIRST_PERSON,
   PLACEMENT_HLOD_SHIFT,
   PLACEMENT_HOLDOUT,
+  PLACEMENT_LAYER_MASK,
+  PLACEMENT_LAYER_SHIFT,
   PLACEMENT_NO_CONTACT_SHADOW,
   PLACEMENT_OBJECT_BITS,
   PLACEMENT_PAGE_MARKS,
@@ -77,7 +80,7 @@ function disjoint(carrier: string, fields: Record<string, number>) {
   }
 }
 
-test('a placement’s switches: the object’s bits, then the HLOD index above them', () => {
+test('a placement’s switches: the object’s bits, its coplanar layer, then the HLOD index above them', () => {
   disjoint('placement switches', {
     evaluate: PLACEMENT_EVALUATE,
     velocity: PLACEMENT_VELOCITY,
@@ -85,6 +88,8 @@ test('a placement’s switches: the object’s bits, then the HLOD index above t
     holdout: PLACEMENT_HOLDOUT,
     noContact: PLACEMENT_NO_CONTACT_SHADOW,
     channels: PLACEMENT_CHANNELS_MASK,
+    capsuleCaster: PLACEMENT_CAPSULE_INDIRECT_CASTER,
+    layer: PLACEMENT_LAYER_MASK * 2 ** PLACEMENT_LAYER_SHIFT,
     hlod: 0xf * 2 ** PLACEMENT_HLOD_SHIFT,
   })
   assert.equal(PLACEMENT_OBJECT_BITS & (PLACEMENT_EVALUATE | PLACEMENT_VELOCITY), 0)

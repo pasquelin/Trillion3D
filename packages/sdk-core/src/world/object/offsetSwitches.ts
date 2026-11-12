@@ -174,6 +174,14 @@ let edits = 0
  *  it again when the count moves. */
 export const offsetSwitchEdits = () => edits
 
+/** A page wrote a field of `node` its rows carry beside its switches, held in a field of its own
+ *  (`Object3D.renderOrder`, which an animation plays straight into that field): noted, and the count
+ *  of edits moved, as a switch's write notes and moves them — the readers of the rows read it again. */
+export function noteRowField(node: { readonly index: number }) {
+  noteNodeWrite(node)
+  edits++
+}
+
 /** The switches of `node`: the defaults for a node that set none. */
 export const offsetSwitchesOf = (node: object): Readonly<OffsetSwitches> =>
   held.get(node) ?? DEFAULTS

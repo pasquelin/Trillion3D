@@ -20,6 +20,11 @@ import {
   ROOT_WORD,
 } from '../../geometry/dag/frameTable.ts'
 import { RAY_PAGE_WGSL } from './rayPageWgsl.ts'
+import {
+  PLACEMENT_INFO_STRUCT_WGSL,
+  PLACEMENT_LAYER_WGSL,
+} from '../../geometry/dag/info/placementInfoLayout.ts'
+import { DEPTH_LAYER_BIAS_UNITS, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { FILTER_INCLUDE } from './rayRecord.ts'
 import { rayQueryBindingsWgsl } from './deformIndexWgsl.ts'
 import { WORLD_ROOT_MARK } from '../../geometry/dag/worlds/worldLinks.ts'
@@ -34,14 +39,31 @@ const DAG_STEPS = 4096,
  * them, at its bindings and under its names (`../../geometry/dag/shader/bindings.ts`,
  * `DAG_READ_TABLES_WGSL`): its nodes, every placement's frame words and world, and the placement
  * tree, its nodes and its member order. Group 1 binds the query's uniform and buffer
- * (`rayQueryBindingsWgsl`), the geometry pool's words and the float pool: three storage buffers and
- * four sampled textures, whatever the world's size — one dispatch a batch.
+ * (`rayQueryBindingsWgsl`), the geometry pool's words, the float pool and the placements' records:
+ * four storage buffers and four sampled textures, whatever the world's size — one dispatch a batch.
+ *
+ * A placement's coplanar layer (`placementLayer` of its switches, `../../placement/coplanar/`) takes the
+ * distance of its hits down by `rqLift`: one layer, 16 units of 2⁻²³ of it, as the rasters lift its
+ * depth by 16 last bits — two surfaces of one plane are met at one distance to rounding, and the one
+ * the image shows is the one a ray names. A walk compares those lifted distances; the answer gives
+ * the hit's own (`rqAnswer`).
  */
 const RAY_TABLES_WGSL = wgslBlock(
   'RAY_TABLES_WGSL',
-  [DAG_READ_TABLES_WGSL, rayQueryBindingsWgsl(1, false)],
+  [
+    DAG_READ_TABLES_WGSL,
+    rayQueryBindingsWgsl(1, false),
+    PLACEMENT_INFO_STRUCT_WGSL,
+    PLACEMENT_LAYER_WGSL,
+  ],
   `@group(1) @binding(2) var<storage,read> indices:array<u32>;
-@group(1) @binding(3) var<storage,read> positions:array<f32>;`,
+@group(1) @binding(3) var<storage,read> positions:array<f32>;
+@group(1) @binding(4) var<storage,read> rqPlacements:array<PlacementInfo>;
+/** What placement \`w\`'s coplanar layer multiplies the distance of its hits by: 1 on layer 0. */
+fn rqLift(w:u32)->f32{
+ if(w>=arrayLength(&rqPlacements)){return 1.0;}
+ return 1.0-f32(min(placementLayer(rqPlacements[w].switches),${MAX_DEPTH_LAYER}u)*${DEPTH_LAYER_BIAS_UNITS}u)*${2 ** -23};
+}`,
 )
 
 /** The boxes and children of a placement's hierarchy's nodes, each box grown by its deformation's

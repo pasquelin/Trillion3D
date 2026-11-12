@@ -11,6 +11,7 @@ const asksAlways = (row: RootOffsetRow | undefined) => row?.cache === 'always'
 const same = (a: RootOffsetRow, b: RootOffsetRow) =>
   a.bits === b.bits &&
   a.customDepth === b.customDepth &&
+  a.order === b.order &&
   a.evaluate === b.evaluate &&
   a.velocity === b.velocity &&
   a.disable === b.disable &&

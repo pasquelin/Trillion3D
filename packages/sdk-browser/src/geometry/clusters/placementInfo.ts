@@ -11,6 +11,8 @@ import {
   PLACEMENT_INFO,
   PLACEMENT_INFO_BYTES,
   PLACEMENT_INFO_WORDS,
+  PLACEMENT_LAYER_MASK,
+  PLACEMENT_LAYER_SHIFT,
   PLACEMENT_OBJECT_BITS,
   PLACEMENT_VELOCITY,
 } from '../dag/info/placementInfoLayout.ts'
@@ -47,6 +49,9 @@ export type PlacementInfoSource = {
    *  copy that took or left its fade group, or whose copy's centre moved — the tree's leaf that
    *  holds that point is written again (`GpuSelection.cullPointMoved`). */
   cullMoved(rank: number): void
+  /** The coplanar layer of placement `rank` among the placed objects it shares a plane with
+   *  (`../../placement/coplanar/coplanarLayers.ts`), in its switches from `PLACEMENT_LAYER_SHIFT`. */
+  layer(rank: number): number
 }
 
 /** What the tables hold: the records' words and floats, the results, and what is to be sent. */
@@ -108,6 +113,7 @@ const make = (s: InfoTables, rank: number) => {
     (evaluate ? PLACEMENT_EVALUATE : 0) |
     (velocity ? PLACEMENT_VELOCITY : 0) |
     ((object?.bits ?? 0) & PLACEMENT_OBJECT_BITS) |
+    ((source.layer(rank) & PLACEMENT_LAYER_MASK) << PLACEMENT_LAYER_SHIFT) |
     (source.hlod(rank) << PLACEMENT_HLOD_SHIFT)
   floats[base + at.wpoDisableSq] = (object?.disable ?? 0) ** 2
   floats[base + at.wpoMost] = object?.most ?? 0
