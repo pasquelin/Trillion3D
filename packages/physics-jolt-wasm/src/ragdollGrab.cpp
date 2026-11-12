@@ -211,11 +211,15 @@ void holdGrip(Rig &rig, int s, Vec3 shoulder, Vec3 pole, float dt, Pose pose) {
   Targets &t = rig.reflexes.targets;
   const Arm &arm = rig.reflexes.arms[s];
   // Its two ends parted — moved apart while it waited paused or asleep, or one put elsewhere at
-  // once —, it opens and the hand reaches again, rather than the joint yanking them together.
+  // once —, it opens and the hand reaches again, rather than the joint yanking them together; what
+  // the ragdolls hold is read anew (`noteHeld`).
   const TwoBodyConstraint &joint = *t.grip[s];
   RVec3 on = joint.GetBody1()->GetCenterOfMassTransform() * joint.GetConstraintToBody1Matrix().GetTranslation();
   RVec3 at = joint.GetBody2()->GetCenterOfMassTransform() * joint.GetConstraintToBody2Matrix().GetTranslation();
-  if (joint.GetEnabled() && Vec3(on - at).Length() > 2 * rig.tuned[TUNE_GRAB_NEAR]) return openGrips(rig, handBit(s));
+  if (joint.GetEnabled() && Vec3(on - at).Length() > 2 * rig.tuned[TUNE_GRAB_NEAR]) {
+    openGrips(rig, handBit(s));
+    return noteHeld();
+  }
   bool fast = gripsFast(t, s);
   if (t.grabStrength[s] > 0) {
     float felt = dt / std::max(rig.tuned[TUNE_BODY_REACTION], dt);
@@ -278,12 +282,17 @@ void releaseGrips(Rig &rig, uint32_t hands) {
   Targets &t = rig.reflexes.targets;
   bool held = false;
   for (int s = 0; s < 2; ++s) {
-    if (!(hands & handBit(s)) || !(t.grabs & handBit(s))) continue;
+    if (!(hands & handBit(s))) continue;
+    // What its grip closed on — a point of the world's grips the static body it touched —, counted
+    // held as it closed (`countHeld`).
+    held = held || (t.grip[s] && !t.grip[s]->GetBody2()->GetID().IsInvalid());
+    if (!(t.grabs & handBit(s))) continue;
     held = held || !t.grabBody[s].IsInvalid();
     t.grabs &= ~handBit(s);
   }
   openGrips(rig, hands);
-  // A grab let go of on a body: whether a ragdoll still holds, grabs or carries one.
+  // A grab let go of on a body, or a grip on one: whether a ragdoll still holds, grabs or carries
+  // one.
   if (held) noteHeld();
 }
 
