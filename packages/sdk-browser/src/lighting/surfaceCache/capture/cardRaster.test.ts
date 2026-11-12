@@ -170,7 +170,7 @@ function assertGroupsName(
     [B.info, cut.info],
   ] as const
   for (const [binding, resource] of expected)
-    assert.equal(descent.get(binding), resource, `${binding}`)
+    assert.equal(descent.get(binding), resource, `the descent's binding ${binding}`)
   const end = cardEndPipes(gpu.device)
   const ids = lastGroup(gpu, end.clearIds.groups[0]!),
     surfaces = lastGroup(gpu, end.clearSurfaces.groups[0]!),
