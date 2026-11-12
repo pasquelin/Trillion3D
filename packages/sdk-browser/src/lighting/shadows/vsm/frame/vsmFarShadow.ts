@@ -1,7 +1,4 @@
-import {
-  resolveSettingsStamped,
-  settingsWatch,
-} from '../../../../../../sdk-core/src/contracts/settingRules.ts'
+import { resolveSettingsStamped } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   readCutSetting,
   viewDistanceFactor,
@@ -18,10 +15,8 @@ import { shadowOfLight } from '../../../../../../sdk-core/src/scene/light/lightS
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { hasDistanceFields } from '../../../distanceField/frame.ts'
-import { breakHeldFrame } from '../../../../frame/backend/state/view.ts'
 import { noDofBias } from '../dofBias.ts'
 import type { VsmMapSettings } from '../mapSettings.ts'
-import { CAUSE } from '../../../../diagnostic/why/names.ts'
 
 /**
  * The draw distances the casters take (`VsmRenderScene.drawDistance`): the view's factor, the
@@ -37,26 +32,10 @@ export const casterDrawDistance = (
     ? { scale: viewDistanceFactor(rt), instances: readCutSetting(rt, 'cutDrawDistanceCulling') }
     : undefined
 
-/** The watch of each session's shadow settings (`followShadowSettings`). */
-const watches = new WeakMap<object, ReturnType<typeof settingsWatch<typeof SHADOW_RULES>>>()
-
-/**
- * Follows the shadow settings at the frame's entry, before the frame is held: the settings are the
- * view's quality (a host sets them in the context, read live), so a change of any of them - the
- * gate that turns every shadow on or off, the pool, the traces - is a change of the view, and the
- * revision that names it moves where it is read (`breakView`): a frame held on the settings
- * of the one before would never plan the set the new ones ask. The first reading moves it once. The maps' cache follows what its pages hold
- * on its own (`followCacheContent`). A session's writes reach every view through the gate already (`followSettings`, which reads the
- * revision its writers move); this watch reads the values, for a host that writes a context nothing tracks in place (an engine's own).
- */
-export function followShadowSettings(rt: WebgpuPagesRuntime) {
-  let watch = watches.get(rt)
-  if (!watch) watches.set(rt, (watch = settingsWatch(SHADOW_RULES)))
-  watch.read(rt.context)
-  if (watch.moved) breakHeldFrame(rt, rt.views.active, CAUSE.shadowSettings)
-}
-
-/** The shadow settings the session holds, resolved into the one object each call rewrites. */
+/** The shadow settings the session holds, resolved into the one object each call rewrites. A write of
+ *  them at a still view draws every view again, as a write of any setting does (`followSettings`,
+ *  `frame/gate/gateState.ts`); the maps' cache follows what its pages hold on its own
+ *  (`followCacheContent`). */
 const shadows = {} as ShadowValues
 const mapSettings = { shadows, frame: 0, dof: noDofBias(), firstPerson: { active: false } }
 

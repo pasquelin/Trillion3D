@@ -23,7 +23,6 @@ import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
 import { askFramePipelines } from '../loop/framePipelines.ts'
 import { joinLandedRoots } from '../../placement/webgpuGrownCut.ts'
 import { imageTimeMs, takeGraphClocks } from '../../materials/graph/clocks.ts'
-import { followShadowSettings } from '../../lighting/shadows/vsm/frame/vsmFarShadow.ts'
 import { followSkyQuality } from './airState.ts'
 import { followOffsets } from './offsetReach.ts'
 import { beginTimingFrame } from '../prepare/timing.ts'
@@ -143,8 +142,6 @@ function followSceneInputs(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
     followBlendScene(rt, gpuDevice)
   }
   followLiveTextures(rt)
-  // The shadow settings are the view's quality: a change moves the view's revision before the hold.
-  followShadowSettings(rt)
   followSkyQuality(rt)
   // The lights' contact shadows folded with them, before the hold asks the lit program their key.
   followContactShadows(rt)
