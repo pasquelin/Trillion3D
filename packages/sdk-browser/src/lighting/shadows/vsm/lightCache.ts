@@ -157,6 +157,11 @@ export class VsmLightCache {
   prevMapId = -1
   mapId = -1
   isUncached = false
+  /** Whether its maps keep no page from one frame to the next, as its last setup asked: drawn whole,
+   *  uncached, on every frame for the image that shows them — the cache off, a sun's first-person
+   *  clipmap, `shadowPrefilteredDistant`, the forced invalidations. Their draw is no cause of the
+   *  maps' settle (`markVirtualShadowRendered`). */
+  keepsNothing = false
   useCover = false
   seenThisFrame = false
   lastSeenFrame = 0
@@ -224,10 +229,12 @@ export class VsmLightCache {
     this.mapId = next
   }
 
-  /** Invalidates the entry for a changed key, a forced invalidation or a cover turned on or off;
-   *  a cached <-> uncached transition invalidates too. */
+  /** Invalidates the entry for a changed key, a forced invalidation — a setup whose maps keep
+   *  nothing (`keepsNothing`) — or a cover turned on or off; a cached <-> uncached transition
+   *  invalidates too. */
   private updateCommon(keyChanged: boolean, forceInvalidate: boolean, useCover: boolean) {
     if (forceInvalidate || keyChanged || useCover !== this.useCover) this.renderedFrame = -1
+    this.keepsNothing = forceInvalidate
     this.useCover = useCover
     // An invalidated light renders the next frame uncached; uncached <-> cached transitions invalidate.
     const newIsUncached = this.renderedFrame < 0

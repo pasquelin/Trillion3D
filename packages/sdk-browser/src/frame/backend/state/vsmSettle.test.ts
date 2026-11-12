@@ -102,29 +102,34 @@ test('without counters the maps arrive the frames a cause waits after the last c
   assert.equal(frame, 1 + 4, 'four frames after the light was drawn uncached, whatever moved since')
 })
 
-test('maps that keep no page settle once a count lands, though every frame draws its light uncached', () => {
+test('the pages of maps drawn uncached, counted apart, are no cause: maps that keep nothing settle once a count lands, and the version still counts them', () => {
   const settle = createVsmSettle()
   const copies: GPUBuffer[] = []
-  // The cache off (`cached` false): each frame draws the light uncached, whole, and counts its
-  // pages, each count read back two frames late.
+  // Maps that keep nothing (the cache off, a first-person clipmap): each frame draws them uncached,
+  // whole, no cause of its plan (`markVirtualShadowRendered`), and counts their pages apart, each
+  // count read back two frames late.
   for (let frame = 1; frame <= 6; frame++) {
-    noteVsmFrame(settle, frame, planOf(true), 0, 0, true, false)
+    noteVsmFrame(settle, frame, planOf(), 0, 0, true)
     const copy = {} as GPUBuffer
     stampVsmStats(settle, copy, frame)
     copies.push(copy)
-    if (copies.length > 2) landVsmStats(settle, copies.shift()!, 4)
+    if (copies.length > 2) landVsmStats(settle, copies.shift()!, 0, 4)
   }
   assert.ok(!vsmUnsettled(settle, true), 'a still view is held: what each frame drew it showed')
   assert.ok(vsmArrived(settle, true))
-  noteVsmFrame(settle, 7, planOf(true), 0, 1, true, false)
+  assert.equal(settle.renderedTotal, 16, 'four counts of four pages: the version moves with them')
+  // A map that keeps its pages draws some beside them: unsettled until a count says it drew none.
+  for (const [frame, kept] of [
+    [7, 2],
+    [8, 0],
+  ]) {
+    const copy = {} as GPUBuffer
+    noteVsmFrame(settle, frame, planOf(), 0, 0, true)
+    stampVsmStats(settle, copy, frame)
+    landVsmStats(settle, copy, kept, 4)
+    assert.equal(vsmUnsettled(settle, true), kept > 0, `frame ${frame}: ${kept} kept pages drawn`)
+  }
+  assert.equal(settle.renderedTotal, 16 + 6 + 4)
+  noteVsmFrame(settle, 9, planOf(), 0, 1, true)
   assert.ok(vsmUnsettled(settle, true), 'the resolution bias moved: still a cause')
-})
-
-test('without counters maps that keep no page settle the frames a cause waits after the last cause', () => {
-  const settle = createVsmSettle()
-  let frame = 1
-  noteVsmFrame(settle, frame, planOf(true), 0, 0, true, false)
-  while (vsmUnsettled(settle, false) && frame < 64)
-    noteVsmFrame(settle, ++frame, planOf(true), 0, 0, true, false)
-  assert.equal(frame, 1 + 4, 'four frames after the bias was first set, whatever each frame drew')
 })
