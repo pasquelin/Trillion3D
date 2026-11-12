@@ -2,12 +2,14 @@
 // once — lands read at the ranks and the image it was taken at, though the tags they fly with are the owner's records,
 // written again as the ring's buffers come round; the rise of the nodes asked past the budget is one record written at
 // each rise. Defect this test catches: a tag written into while its copy flies (a landing read at another copy's
-// ranks or image), or a record made at each copy or rise.
+// ranks or image), a record made at each rise, or a landing read past its copy in a buffer made larger for an
+// earlier one (requests the counter names past its ranks read from that copy's words).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { countedRequests } from '../../gpu/core/selection.fixture.ts'
 import { listWords, PEAK_NODES } from '../dag/readoutWords.ts'
+import { OUT_COUNT } from '../dag/layout.ts'
 import { askingReadout } from './descentRequests.fixture.ts'
 import { descentRequests } from './descentRequests.ts'
 
@@ -94,5 +96,24 @@ test('the rise of the nodes asked past the budget is one record, written at each
   await tick()
   assert.equal(requests.peakRise(owner), rise, 'the same record')
   assert.deepEqual(rise, { from: 30, to: 45 }, 'written with the new rise')
+  requests.release(owner)
+})
+
+test('a copy landed in a buffer made for more ranks reads its own words alone, its counter past its ranks', async () => {
+  const device = fakeDevice().device as unknown as GPUDevice
+  const requests = descentRequests('test descent bound'),
+    owner = {}
+  // A copy of 32 ranks makes the ring's buffer; it lands, and the next copy, of 8, is taken into it.
+  copy(requests, owner, device, [readout(device, 32, 1, 0), 32, 0])
+  await tick()
+  // Its kernel counted 20 requests past its 8 ranks, as it counts past a cap: 8 written, and the
+  // buffer's words past the copy are the first copy's.
+  const short = readout(device, 8, 5, 0)
+  new Uint32Array((short as unknown as { data: Uint8Array }).data.buffer)[OUT_COUNT] = 20
+  copy(requests, owner, device, [short, 8, 1])
+  await tick()
+  const landed = requests.landed(owner)!.result.requests
+  assert.equal(landed.count, 8, 'its ranks bound what it reads')
+  assert.equal(countedRequests(landed)[0]![0], 5, 'its own first request')
   requests.release(owner)
 })
