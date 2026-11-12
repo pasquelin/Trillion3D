@@ -2443,9 +2443,9 @@
       "id": "T3D-E101",
       "code": "NONFINITE_ATTRIBUTE",
       "level": "error",
-      "message": "A vertex attribute is not a finite number.",
-      "cause": "A normal, tangent, texture coordinate or colour component that is NaN or infinite, in the source or once a spline bent the mesh (the message names the attribute, and the node for a spline).",
-      "action": "Clean the mesh in its authoring tool (remove NaN or infinite values) and export again."
+      "message": "A vertex attribute, or a skin's or an animation's number, is not finite.",
+      "cause": "A normal, tangent, texture coordinate, colour, joint or weight component, a skin's inverse bind matrix or an animation's key time or value that is NaN or infinite, in the source or once a spline bent the mesh (the message names the attribute or the field read, `sampler.input` for key times, and the node for a spline).",
+      "action": "Clean the mesh or the animation in its authoring tool (remove NaN or infinite values) and export again."
     },
     {
       "id": "T3D-W225",

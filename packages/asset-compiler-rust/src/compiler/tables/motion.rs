@@ -76,9 +76,9 @@ pub(super) fn short(value: f32) -> Value {
     json!(text.parse::<f64>().unwrap_or(f64::from(value)))
 }
 
-/// The floats accessor `id` holds, `name` naming it in a refusal.
+/// The floats accessor `id` holds, `name` naming it in a refusal, one of a value not finite too.
 pub(super) fn f32s(g: &Value, bin: &[u8], id: &Value, name: &str) -> Result<Vec<f32>> {
-    accessor(g, bin, required_index(Some(id), name)?, None)?.collect_f32()
+    accessor(g, bin, required_index(Some(id), name)?, None)?.collect_f32_of(name)
 }
 
 /// `values` written out as numbers, each its shortest decimal (`short`).
@@ -210,7 +210,7 @@ fn channels(g: &Value, bin: &[u8], animation: &Value, nodes: usize) -> Result<Ch
 fn last_key(g: &Value, bin: &[u8], samplers: &[Value], channel: &Value) -> Option<f32> {
     let sampler = samplers.get(crate::support::json::as_usize(channel.get("sampler")?)?)?;
     let times = f32s(g, bin, sampler.get("input")?, "sampler.input").ok()?;
-    times.last().copied().filter(|time| time.is_finite())
+    times.last().copied()
 }
 
 fn clip_channel(

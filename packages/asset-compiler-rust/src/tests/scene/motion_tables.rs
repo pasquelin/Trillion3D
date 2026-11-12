@@ -240,3 +240,29 @@ fn a_channel_of_no_node_keeps_the_clip_length_and_is_no_channel() {
     assert_eq!(moving["events"], events);
     fs::remove_dir_all(root).expect("cleanup");
 }
+
+// A key time that is no number, in a channel that moves a node, refuses the job by the name of what
+// it read — the sampler's key times —, where it was told as a vertex position; no clip is tabled
+// whose length would read 0 and pull its events there.
+#[test]
+fn a_key_time_that_is_no_number_is_refused_by_its_name() {
+    let (root, mut options) = fixture();
+    options.scope = "full".into();
+    let mut bin = fs::read(options.source.join("mesh.bin")).expect("read bin");
+    let mut gltf = read_gltf(&options);
+    let times = push(&mut gltf, &mut bin, &[0.0, f32::INFINITY], "SCALAR", 2);
+    let moves = push(&mut gltf, &mut bin, &[0.0; 6], "VEC3", 2);
+    gltf["buffers"][0]["byteLength"] = json!(bin.len());
+    fs::write(options.source.join("mesh.bin"), &bin).expect("write bin");
+    gltf["animations"] = json!([{"name": "walk", "samplers": [{"input": times, "output": moves}],
+        "channels": [{"sampler": 0, "target": {"node": 0, "path": "translation"}}],
+        "extras": {"events": [{"name": "land", "time": 1}]}}]);
+    write_gltf(&options, &gltf, Some(&bin));
+    let error = compile(&options, |_| {}).expect_err("a key time of no number");
+    assert_eq!(error.code, "NONFINITE_ATTRIBUTE", "{error:?}");
+    assert!(
+        error.message.contains("sampler.input is not finite"),
+        "{error:?}"
+    );
+    fs::remove_dir_all(root).expect("cleanup");
+}
