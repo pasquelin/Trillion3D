@@ -19,7 +19,7 @@ import { encodeHzbOcclusion } from '../../visibility/hzbOcclusion/hzbOcclusion.t
 
 /** The visibility-buffer image: the decode and the bins of the clusters the cut listed, main and
  *  post raster passes, material surfaces, lighting and presentation, all in the image's command
- *  buffer — a cold image's in the parts it is cut into at its heavy stages (`imageCut.ts`). */
+ *  buffer — an image that fills in the parts it is cut into at its fills (`imageCut.ts`). */
 export function encodeVis(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) {
   const { gpu, vis, run, layout } = rt
   if (
@@ -71,7 +71,7 @@ export function encodeVis(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Engine
     // The translucent object shadows' packed table the records need is asked at the publication, once the shadow maps know their rows: the image that found it too small drew its
     // layers with stand-ins, so it is dropped unsubmitted (the previous image stays shown) and the next frames are held on the device's answer (`deviceAnswer`).
     if (objectShadowTableAwaited(rt)) return abandonFrameEncoder(rt)
-    // A cold image is submitted from its last part, the parts it was cut into ahead of it (`imageCut.ts`).
+    // An image cut at its fills is submitted from its last part, the parts it was cut into ahead of it (`imageCut.ts`).
     submitColorCopy(rt, device, imagePart(rt, encoder), height, width, presented)
   })
   // A captured scene that is due is drawn between this image and the next.

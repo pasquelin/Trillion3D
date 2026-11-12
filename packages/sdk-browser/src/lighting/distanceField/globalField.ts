@@ -151,7 +151,18 @@ function encodeFrame(
   })
 }
 
-/** Updates the field for `frame` on `encoder`: planned, encoded and its view block written. */
+/** Whether `plan` composites a clipmap whole (`ClipmapPlan.reason`): its first composite, its
+ *  resources made anew, its settings or extent changed, too many regions. Walked by index: no
+ *  iterator, no closure. */
+function composesWhole({ caches }: RegionPlan) {
+  for (let cache = 0; cache < caches.length; cache++)
+    for (let at = 0; at < caches[cache].length; at++) if (caches[cache][at].reason) return true
+  return false
+}
+
+/** Updates the field for `frame` on `encoder`: planned, encoded and its view block written. Returns
+ *  whether a clipmap was composited whole (`composesWhole`): a fill, which the image's cut ends its
+ *  part after (`../../frame/render/imageCut.ts`). */
 function updateField(
   state: FieldState,
   encoder: GPUCommandEncoder,
@@ -165,13 +176,13 @@ function updateField(
     release(state)
     writeGdfView(viewWords, 0, settings, [], frame.origin, 0, NO_ATLAS)
     device.queue.writeBuffer(viewBuffer, 0, viewWords)
-    return
+    return false
   }
   if (frame.grid) pipelines.wantObjectGrid()
   // The regions this frame named are taken whatever happens: a field composited before has them all composited at its next update.
   if (!pipelines.ready) {
     if (state.res && mesh.modified.some((boxes) => boxes.length)) state.region.forcedOnce = true
-    return
+    return false
   }
   const reallocated = ensure(state, settings, mesh, frame.traced, frame.grid)
   const plan = planFrame(state, mesh, frame, settings, clipmaps, reallocated)
@@ -187,6 +198,7 @@ function updateField(
     state.res!,
   )
   device.queue.writeBuffer(viewBuffer, 0, viewWords)
+  return encoded && composesWhole(plan)
 }
 
 /** The uniform buffer of the view block. */
@@ -229,7 +241,7 @@ export function createGlobalField(device: GPUDevice, pipelines: GlobalPipelines)
     /**
      * Updates the field for the frame `frame` on `encoder`: planned, encoded and its view block
      * written. `mesh` is the meshes' scene as the frame left it. Nothing is encoded while the field
-     * is off or its pipelines are compiling.
+     * is off or its pipelines are compiling. Returns whether a clipmap was composited whole.
      */
     update(
       encoder: GPUCommandEncoder,
@@ -237,7 +249,7 @@ export function createGlobalField(device: GPUDevice, pipelines: GlobalPipelines)
       frame: GlobalFieldFrame,
       settings: GlobalDistanceFieldSettings,
     ) {
-      updateField(state, encoder, mesh, frame, settings)
+      return updateField(state, encoder, mesh, frame, settings)
     },
     /** The bind group entries of the reads from `first`, over the resources now, none while off. */
     readEntries: (first: number, none: ReadResources) =>
