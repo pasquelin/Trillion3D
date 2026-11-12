@@ -3,6 +3,7 @@
 //! part (`forced`) made one, whatever its name or its size, the other parts as the compile makes
 //! them — Unreal's Physics Asset editor regenerating its bodies, or adding one to a bone.
 use super::compiled::{compiled, same};
+use super::fitted::TALL;
 use super::*;
 use crate::compiler::tables::ragdoll::fitted_table;
 use std::collections::BTreeSet;
@@ -45,8 +46,8 @@ fn bones(ragdoll: &Value) -> BTreeSet<u64> {
 #[test]
 fn the_fit_a_host_asks_is_the_ragdoll_its_compile_publishes() {
     // The job's settings reach both: every bone with a vertex a part — the mannequin's 18, its
-    // second neck bone and its 4 twist bones —, and a body 1.82 m tall weighing
-    // `mass × (1.82 / 1.8)³`.
+    // second neck bone and its 4 twist bones —, and a body 1.797 m tall by its skeleton
+    // (`fitted::TALL`) weighing `mass × (1.797 / 1.8)³`.
     let every = json!({"bodyForAll": true, "mass": 60});
     for (rig, job, (parts, mass)) in [
         (Rig::Mixamo, None, (None, 75.0)),
@@ -63,7 +64,7 @@ fn the_fit_a_host_asks_is_the_ragdoll_its_compile_publishes() {
         let total: f64 = (made.iter())
             .map(|part| part["mass"].as_f64().expect("a mass"))
             .sum();
-        let human = mass * (1.82f64 / 1.8).powi(3);
+        let human = mass * (TALL / 1.8).powi(3);
         assert!((total - human).abs() < 0.05, "{rig:?}: {total} kg");
     }
     assert_eq!(

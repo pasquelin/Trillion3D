@@ -1,6 +1,6 @@
 //! What the ragdoll fits to the humanoid: capsules that hold their vertices, joints bending about
 //! the axes a body bends about within a human's ranges, and a human's mass shared as a human's.
-use super::build::rotate;
+use super::build::{humanoid_wearing, rotate};
 use super::*;
 use crate::compiler::source::node_transform::world_matrices;
 
@@ -145,25 +145,55 @@ fn joints_bend_about_the_axes_a_body_bends_about_within_human_ranges() {
     }
 }
 
+/// The humanoid's height as its skeleton gives it (`mass.rs`'s `height`): its shoulders' joints
+/// 1.40 m above its ankles', 0.818 − 0.039 of a human's height; its skin reaches 1.82 m.
+pub(super) const TALL: f64 = (1.48 - 0.08) / (0.818 - 0.039);
+
+/// The mass of each part of `parts`, by its bone's key, and their sum.
+fn masses(parts: &[(String, Value)]) -> (BTreeMap<String, f64>, f64) {
+    let each: BTreeMap<String, f64> = (parts.iter())
+        .map(|(key, p)| (key.clone(), p["mass"].as_f64().expect("a mass")))
+        .collect();
+    let total = each.values().sum();
+    (each, total)
+}
+
 #[test]
 fn the_body_weighs_what_a_human_of_its_height_weighs() {
     for rig in RIGS {
         let parts = parts(&humanoid(rig));
-        let mass = |key: &str| {
-            parts.iter().find(|(k, _)| k == key).expect(key).1["mass"]
-                .as_f64()
-                .expect("mass")
-        };
-        let total: f64 = parts
-            .iter()
-            .map(|(_, p)| p["mass"].as_f64().expect("mass"))
-            .sum();
-        // 1.82 m tall: 75 × (1.82 / 1.8)³ kg.
-        assert!((total - 77.5).abs() < 0.1, "{rig:?}: {total} kg");
+        let (each, total) = masses(&parts);
+        let mass = |key: &str| each[key];
+        // 1.797 m tall by its skeleton: 75 × (1.797 / 1.8)³ kg.
+        let human = 75.0 * (TALL / 1.8).powi(3);
+        assert!((total - human).abs() < 0.01, "{rig:?}: {total} kg");
         assert!(parts.iter().all(|(_, p)| p["mass"].as_f64() > Some(0.0)));
         // Each segment its human share (Winter), an `other` clavicle aside: a thigh 10 %, a hand
         // 0.6 %.
         assert!((mass("thigh_l") / total - 0.1).abs() < 0.003, "{rig:?}");
         assert!((mass("hand_l") / total - 0.006).abs() < 0.0005, "{rig:?}");
+    }
+}
+
+#[test]
+fn a_hat_or_a_staff_held_never_makes_the_body_heavier() {
+    // A top hat 40 cm tall skinned to the head, then a staff from the knee to 2.4 m skinned to the
+    // left hand: the body weighs what it weighs bare, every segment its share — the head and the
+    // neck together, the hat's vertices growing the head's capsule within their share.
+    let hat = ("head".to_string(), [0.0, 1.82, 0.01], [0.0, 2.22, 0.01], [0.11, 0.11]);
+    let staff = ("hand_l".to_string(), [0.76, 0.6, 0.0], [0.76, 2.4, 0.0], [0.015, 0.015]);
+    for rig in [Rig::Mixamo, Rig::Mannequin] {
+        let (bare, total) = masses(&parts(&humanoid(rig)));
+        for worn in [hat.clone(), staff.clone()] {
+            let key = worn.0.clone();
+            let (dressed, worn_total) = masses(&parts(&humanoid_wearing(rig, &[worn])));
+            assert!((worn_total - total).abs() < 1e-3, "{rig:?} {key}: {worn_total} kg");
+            let head = |m: &BTreeMap<String, f64>| m["head"] + m["neck"];
+            assert!((head(&dressed) - head(&bare)).abs() < 1e-4, "{rig:?} {key}");
+            let rest = bare.iter().filter(|(part, _)| !matches!(part.as_str(), "head" | "neck"));
+            for (part, mass) in rest {
+                assert!((dressed[part] - mass).abs() < 1e-4, "{rig:?} {key}: {part}");
+            }
+        }
     }
 }
