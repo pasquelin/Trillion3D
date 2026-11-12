@@ -18,8 +18,9 @@ type At = { refresh: number; free: number; busy?: number }
  *  its images are withheld from the page while its view loads (`withheld`); the refresh from which
  *  a view is drawn beside the main one (`beside`, none by default); whether its images go on the
  *  canvas at their slot (`slotted`: no view placed over the main canvas), else each with its own
- *  submit; the images whose cost the GPU times, one in `every`; the refreshes the browser gives a
- *  display frame at (`given`, every one by default — a battery saver gives every other); the GPU
+ *  submit; the images whose cost the GPU times, one in `every` and the next as the engine's timer
+ *  reads them (`../diagnostic/time/gpu/admission.ts`), each filed `LAG` images on; the refreshes
+ *  the browser gives a display frame at (`given`, every one by default — a battery saver gives every other); the GPU
  *  time of an image put on the canvas at its slot, its present's own submit (`present`, none by
  *  default). */
 type Page = {
@@ -65,7 +66,7 @@ export function run(
     begun: number[] = [],
     afters: number[] = [],
     sends: { sent: number; end: number; late: number }[] = [],
-    late: [number, number][] = [],
+    late: [number, number, number][] = [],
     owed: { image: number; due: number }[] = [],
     end = at.refresh + Math.round((seconds * 1000) / period)
   let saturated = 0,
@@ -125,8 +126,12 @@ export function run(
       owed.push({ image: shown.length, due: k + control.presentsAfter })
     shown.push(Math.max(Math.ceil(at.free / period - 1e-9), k + 1) * period)
     control.drew(s, steer)
-    if ((begun.length - 1) % every === 0) late.push([cost, s])
-    if (late.length > LAG) control.observe(...late.shift()!, steer)
+    const image = begun.length - 1
+    if (image % every < Math.min(2, every)) late.push([cost, s, image])
+    while (late.length && image - late[0][2] >= LAG) {
+      const [gpuMs, scale] = late.shift()!
+      control.observe(gpuMs, scale, steer)
+    }
   }
   // The images still owed go on the canvas at their tick, no work after them.
   while (owed.length) put(owed[0].due, false)
