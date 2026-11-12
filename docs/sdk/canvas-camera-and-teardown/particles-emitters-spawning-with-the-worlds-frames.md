@@ -46,9 +46,10 @@ fire.update({ active: false }) // stops the rate; a burst still spawns
 fire.dispose() // its particles go with it
 ```
 
-A field is read when the emitter is made and at each `update`, a module's object as well — its
-`cull`, `wind`, `curlNoise`, `flipbook` or `qualityShare`: one the page writes into after, with no
-`update`, changes nothing; `update` with it again takes what it holds.
+A field is read when the emitter is made and at each `update`, a module's object and the arrays
+in it as well — its `cull`, `wind`, `curlNoise`, `flipbook` or `qualityShare`, an `acceleration`
+or a `fade`: one the page writes into after, with no `update`, changes nothing; `update` with it
+again takes what it holds.
 
 ## The place and the frame
 

@@ -256,3 +256,31 @@ test('a culling, a wind, a curl noise and a flipbook are read when made and at e
     'given again by an update: followed',
   )
 })
+
+test('an array the page writes into after the pool read it changes nothing until an update', () => {
+  const velocity: [number, number, number] = [1, 0, 0],
+    pan: [number, number, number] = [0.5, 0, 0],
+    grid: [number, number] = [2, 2],
+    startFrame: [number, number] = [0, 1],
+    acceleration: [number, number, number] = [0, -2, 0],
+    fade: [number, number, number, number] = [1, 1, 1, 0]
+  const image = { width: 4, height: 4 }
+  const spec = {
+    ...{ capacity: 4, acceleration, fade, wind: { velocity } },
+    ...{ curlNoise: { strength: 1, pan }, flipbook: { image, grid, startFrame } },
+  }
+  const emitter = new ParticleEmitter(spec)
+  const seen = () => {
+    const { spawn } = emitter.pool,
+      start = spawn.flipbook?.startFrame as readonly number[]
+    return [
+      ...[spawn.wind?.velocity?.[0], spawn.curlNoise?.pan?.[0], spawn.flipbook?.grid?.[0]],
+      ...[start[1], spawn.acceleration[1], spawn.fade?.[3]],
+    ]
+  }
+  assert.deepEqual(seen(), [1, 0.5, 2, 1, -2, 0])
+  ;[velocity[0], pan[0], grid[0], startFrame[1], acceleration[1], fade[3]] = [3, 0.25, 4, 2, -5, 1]
+  assert.deepEqual(seen(), [1, 0.5, 2, 1, -2, 0], 'written into, no update: as read')
+  emitter.update(spec)
+  assert.deepEqual(seen(), [3, 0.25, 4, 2, -5, 1], 'given again by an update: followed')
+})

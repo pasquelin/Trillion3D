@@ -5,18 +5,32 @@
  * the renderer reads them at every image, every pool (docs/engine/rules-across-files.md, "No
  * garbage in a frame"). The type checker holds every literal whole (`satisfies`): an option added
  * to the spawn cannot be left out of it.
- * Every record is copied: the spawn is read when the pool is made and at each `update`, never from a
- * record the page writes into after.
+ * Those records are copied, and so is every array of them and every array an image reads — the
+ * acceleration, the fade —: the spawn is read when the pool is made and at each `update`, never
+ * from a record or an array the page writes into after. The rest an image never reads: what the
+ * GPU's words take of it is written at `update` (`ParticlePool.revision`).
  */
 import { GRAVITY_PRESETS } from '../physics/options.ts'
 import type { ParticleSpawn } from './emitter.ts'
 import type {
+  ParticleColor,
   ParticleCulling,
   ParticleCurlNoise,
   ParticleFlipbook,
   ParticleQualityShare,
+  ParticleRange,
+  ParticleVector,
   ParticleWind,
 } from './particleModules.ts'
+
+/** A vector's, a colour's, a pair's numbers in an array of their own, none where it has none; a
+ *  range's where it is a pair. */
+const vectorOf = (v: ParticleVector | undefined) => v && ([v[0], v[1], v[2]] as const),
+  colorOf = (c: ParticleColor | undefined) => c && ([c[0], c[1], c[2], c[3]] as const),
+  pairOf = (p: readonly [number, number] | undefined) => p && ([p[0], p[1]] as const),
+  rangeOf = (r: ParticleRange | undefined) => (typeof r === 'object' ? pairOf(r) : r)
+/** The Earth's gravity, the acceleration of a spawn that names none. */
+const EARTH = [0, -GRAVITY_PRESETS.earth, 0] as const
 
 /** `cull` as one shape. */
 const cullOf = (cull: ParticleCulling) =>
@@ -30,7 +44,7 @@ const cullOf = (cull: ParticleCulling) =>
 /** `wind` as one shape. */
 const windOf = (wind: ParticleWind) =>
   ({
-    velocity: wind.velocity,
+    velocity: vectorOf(wind.velocity),
     resistance: wind.resistance,
   }) satisfies Record<keyof ParticleWind, unknown>
 
@@ -39,7 +53,7 @@ const noiseOf = (noise: ParticleCurlNoise) =>
   ({
     strength: noise.strength,
     frequency: noise.frequency,
-    pan: noise.pan,
+    pan: vectorOf(noise.pan),
     seed: noise.seed,
   }) satisfies Record<keyof ParticleCurlNoise, unknown>
 
@@ -47,11 +61,11 @@ const noiseOf = (noise: ParticleCurlNoise) =>
 const bookOf = (book: ParticleFlipbook) =>
   ({
     image: book.image,
-    grid: book.grid,
+    grid: pairOf(book.grid),
     frames: book.frames,
     mode: book.mode,
     rate: book.rate,
-    startFrame: book.startFrame,
+    startFrame: rangeOf(book.startFrame),
     blend: book.blend,
   }) satisfies Record<keyof ParticleFlipbook, unknown>
 
@@ -99,9 +113,9 @@ export function spawnRecord(spec: ParticleSpawn, softness: number, most: number)
     active: spec.active,
     origin: undefined,
     orientation: undefined,
-    acceleration: spec.acceleration ?? ([0, -GRAVITY_PRESETS.earth, 0] as const),
+    acceleration: vectorOf(spec.acceleration) ?? EARTH,
     blend: spec.blend ?? 'additive',
-    fade: spec.fade,
+    fade: colorOf(spec.fade),
     softness,
     translucencyPass: spec.translucencyPass ?? 'afterDepthOfField',
     killVolume: spec.killVolume,
