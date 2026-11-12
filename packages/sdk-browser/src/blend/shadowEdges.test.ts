@@ -1,5 +1,5 @@
 // The blends' trace answers a window from the shadow pool's edge bounds where the device grants their fragment stage a
-// storage buffer past those their pipelines bind (`groupLayouts.ts`, `grantsShadowEdges`): the layouts hold the bounds then,
+// storage buffer past those their pipelines bind (`groupLayouts.ts`): the layouts hold the bounds then,
 // the groups bind them, the programs declare them and take the edge test (`vsmFragmentTraceWgsl`); elsewhere none of it,
 // every tap read.
 import test from 'node:test'
@@ -8,7 +8,7 @@ import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { stageBindingCounts } from '../../../../tests/kit/fakeDevice/limitRules.ts'
 import { BLEND_SHADOW_EDGES_BINDING } from '../gpu/bind/bindLayout.ts'
 import { blendBindEntries } from '../gpu/bind/blendBindEntries.ts'
-import { blendLayoutsFor, grantsShadowEdges, holdsShadowEdges } from './groupLayouts.ts'
+import { blendLayoutsFor, holdsShadowEdges } from './groupLayouts.ts'
 import { blendShader } from './shader.ts'
 import { reflectedGroups } from './stagePipelines.ts'
 import { waterGroupLayout } from './water/waterPipelines.ts'
@@ -27,7 +27,7 @@ const edgesOf = (layout: GPUBindGroupLayout) =>
 
 test('the layouts hold the edge bounds where the device grants a storage buffer past those the pipelines bind', () => {
   const grantedTo = (n: number) =>
-    [false, true].map((sorts) => grantsShadowEdges(deviceOf(n), sorts))
+    [false, true].map((sorts) => holdsShadowEdges(blendLayoutsFor(deviceOf(n), false, sorts).full))
   assert.deepEqual([8, 9, 10, 11].map(grantedTo), [
     [false, false],
     [false, false],
