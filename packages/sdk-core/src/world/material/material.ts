@@ -92,9 +92,13 @@ export const MATERIAL_BOOKKEEPING: ReadonlySet<string> = new Set([
 ])
 
 /** Whether a write of the field `key` of `target` stores a value — a field, or a getter with its
- *  setter —: not a getter alone, whose write is refused even of the value it reads. */
+ *  setter —: not a getter alone, whose write is refused even of the value it reads. A material's
+ *  own fields are data — its class's and those `assign` writes; its accessors live on its class —,
+ *  so one of its own is answered with no descriptor made: a page writing it each tick allocates
+ *  nothing. */
 function storesPlainly(target: object, key: PropertyKey) {
-  for (let at: object | null = target; at; at = Object.getPrototypeOf(at)) {
+  if (Object.hasOwn(target, key)) return true
+  for (let at: object | null = Object.getPrototypeOf(target); at; at = Object.getPrototypeOf(at)) {
     const field = Object.getOwnPropertyDescriptor(at, key)
     if (field) return !field.get || !!field.set
   }
