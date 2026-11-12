@@ -14,6 +14,7 @@ import { Vector3 } from '../math/vector3.ts'
 import { noteNodeWrite, noteObjectEdit } from '../../scene/core/nodeEdits.ts'
 import { keepNumbers } from '../../../../math/src/vector/vector.ts'
 import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
+import { defineStore, nodeChecker } from '../fields/fieldCheck.ts'
 
 // `matrix` and `matrixWorld` are views of the node's slot of the transform tree, whose flags answer
 // `matrixAutoUpdate` and `matrixWorldNeedsUpdate`; `updateMatrixWorld(force)` follows the engine's
@@ -24,6 +25,9 @@ import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 // node's slot, which a collected node gives to another. Its bare `elements`, kept alone, carry no
 // such guarantee.
 const owners = new WeakMap<Matrix4, TransformNode>()
+/** The check of a node's name, a light's and a mesh's kind read once (`fieldCheck.ts`). */
+const checkName = nodeChecker('name')
+
 /** Scratch values of the world reads below: none of them allocates. */
 const inverse = new Matrix4(),
   at = new Float64Array(4)
@@ -36,9 +40,20 @@ export class TransformNode extends SceneNode {
   get name() {
     return this.#name
   }
-  set name(value: string) {
+  set name(written: string) {
+    // A light's or a mesh's name is checked as a write by name checks it.
+    this.holdName(checkName(this, written) as string)
+  }
+  /** Holds `value`, checked already: by the accessor, or by the node it is copied from. */
+  private holdName(value: string) {
     if (value !== this.#name) noteObjectEdit()
     this.#name = value
+  }
+  // The name's unchecked store (`defineStore`): what a copy writes.
+  static {
+    defineStore(TransformNode.prototype, 'name', function (this: TransformNode, value: string) {
+      this.holdName(value)
+    })
   }
   private readonly local = this.owned(new Matrix4())
   private readonly world = this.owned(new Matrix4())

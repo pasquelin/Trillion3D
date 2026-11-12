@@ -150,9 +150,12 @@ export function settledRt() {
     },
     // No effect chain and no guides unless a test gives them (`world.effects`, `world.guides`).
     context: {} as { effects?: EffectChain; guides?: GuideSet },
-    // No transparent: the frame entry asks no share seed (`askFramePipelines`).
+    // No transparent: the frame entry asks no share seed (`askFramePipelines`). None retired by a
+    // class move either, as a session's blend state opens (`../../blend/state.ts`): a test that
+    // gives it items has them drawn (`drawnBlendItems`).
     blendState: {
       blendGpu: [] as unknown[],
+      retiredItems: 0,
       waterItems: [] as unknown[],
       blendIndex: { revision: 0 },
       channelled: false,
@@ -267,9 +270,3 @@ export function drawFinalImage(
   }
   return drawn
 }
-
-export const view = () => ({}) as GPUTextureView
-export const surface = {
-  views: () => [view(), view(), view(), view()],
-  stores: () => [view(), view()],
-} as unknown as Parameters<Awaited<ReturnType<typeof createDeferredLighting>>['bind']>[0]

@@ -273,6 +273,7 @@ export interface WorldImageSettings extends WorldPathTracingSettings {
    *  replaces the one held in the running world, its mip chain filtered over the next images, and every session opened later takes
    *  it — the one held named again, its texels written in place, is checked and filtered again —; `null` takes the light away. A cube that is not one, or a setting it does not take, is refused, nothing changed. */
   get ambientCubemap(): FamilyValues<'ambientCubemap'> & {
+    /** The cube as the running world holds it, `null` when none is held. */
     readonly ambientCubemap: NonNullable<AmbientCubemapOptions['ambientCubemap']> | null
   }
   set ambientCubemap(options: AmbientCubemapOptions)

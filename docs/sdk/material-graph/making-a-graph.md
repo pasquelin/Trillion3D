@@ -5,11 +5,11 @@ import { material, light, Texture } from 'trillion3d'
 
 const g = material.graph('lightFunction') // 'surface' | 'lightFunction' | 'volume'
 const clouds = g.textureSample(new Texture(cloudImage), { uv: g.panner({ speed: [0.02, 0] }) })
-const tint = g.vectorParameter('tint', [1, 0.9, 0.7, 1]) // named, given values with g.set
-g.output('emissive', g.multiply(g.channel(clouds, 'rgb'), g.channel(tint, 'rgb')))
+const tint = g.vectorParameter('tint', [1, 0.9, 0.7]) // a float3, named, given values with g.set
+g.output('emissive', g.multiply(g.channel(clouds, 'rgb'), tint))
 
 lamp.lightFunction = material.lightFunction({ graph: g }) // the light shines through moving clouds
-g.set('tint', [1, 0.5, 0.2]) // the next image
+g.set('tint', [1, 0.5, 0.2]) // the next image: three numbers, as the parameter holds
 ```
 
 A material wears a graph of its own domain (`material.lightFunction({ graph })`,

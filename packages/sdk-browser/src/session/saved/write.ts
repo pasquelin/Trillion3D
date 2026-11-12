@@ -3,7 +3,7 @@ import { offsetSwitchesSet } from '../../../../sdk-core/src/world/object/offsetS
 import { jsonCopy } from '../../../../sdk-core/src/runtime/jsonCopy.ts'
 import { DEFAULT_LIGHT_UNITS } from '../../../../sdk-core/src/scene/light/lightUnits.ts'
 import type { ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
-import { MATERIAL_BOOKKEEPING } from '../../../../sdk-core/src/world/material/material.ts'
+import { heldParameters } from '../../../../sdk-core/src/world/material/material.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -87,12 +87,12 @@ function saveGeometry(g: Geometry): SavedGeometry {
   return { attributes, index, groups, owner: g._owner === 'host' ? 'host' : undefined }
 }
 
-/** The matter: its kind and each parameter; a texture or a shader cannot be stored. */
+/** The matter: its kind and each parameter it holds, none it leaves unset (`undefined`, or a map
+ *  written `null`); a texture or a shader cannot be stored. */
 function saveMaterial(m: Material): SavedMaterial {
   if (m.kind === 'shader') notSavable('a shader material')
   const parameters: Record<string, unknown> = {}
-  for (const [name, value] of Object.entries(m)) {
-    if (name === 'kind' || MATERIAL_BOOKKEEPING.has(name)) continue
+  for (const [name, value] of heldParameters(m)) {
     if (isTexture(value)) notSavable('a texture', { parameter: name })
     parameters[name] = (value as { isColor?: boolean } | null)?.isColor
       ? rgb(value as Color)

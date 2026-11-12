@@ -7,7 +7,6 @@
 //   packages/sdk-core/src/world/effect/motionBlur.ts
 //   packages/sdk-core/src/world/effect/outline.ts
 //   packages/sdk-core/src/world/material/materialParameters.ts
-//   packages/sdk-core/src/llm/worldOptionPlaces.ts
 //   scripts/build/shared-rules/fieldTables.ts
 // Edit the source, then run `pnpm run generate:shared-rules`.
 
@@ -18,10 +17,12 @@
  * The fields each type takes by name (`Fields.set` and `Fields.get`) — a material, a light, a
  * mesh, an effect pass —, read from its declarations: each its kind — `'color'`, `'boolean'`,
  * `'number'`, `'string'` —, the names a word takes, `{ numbers }`, a list of so many
- * numbers, or `{ switches }`, an object of those switches, each true or false; a material's
- * own, then its kinds' parameters. The LLM kit publishes the same fields
- * (`OBJECT_DEFAULTS_SCHEMA.fields`). Read by the fields family alone (`fieldsCode.ts`): the
- * core names them as types, never as values.
+ * numbers, `{ switches }`, an object of those switches, each true or false, `{ brand }`, a
+ * word or the object of that brand its setter takes too (a light profile read), or
+ * `{ switchOr }`, a value or a switch its rule reads (`true` its default, `false` none); a
+ * material's own, then its kinds' parameters. The LLM kit publishes the same fields
+ * (`OBJECT_DEFAULTS_SCHEMA.fields`). The one check of a value (`fieldCheck.ts`) reads it,
+ * whether a maker is given it (`light.spot({ ... })`) or it is written by name (`Fields.set`).
  */
 export const FIELD_KINDS = {
   Material: {
@@ -179,7 +180,7 @@ export const FIELD_KINDS = {
     barnDoorLength: 'number',
     maxDistanceFadeRange: 'number',
     lightingChannels: { switches: ['channel0', 'channel1', 'channel2'] },
-    iesProfile: 'string',
+    iesProfile: { brand: 'isLightProfile' },
     useIesBrightness: 'boolean',
     iesBrightnessScale: 'number',
     iesBrightness: 'number',
@@ -210,12 +211,12 @@ export const FIELD_KINDS = {
     cloudShadowResolutionScale: 'number',
     cloudShadowRaySamplesScale: 'number',
     cloudScatteredLuminanceScale: 'color',
-    shadowDistance: 'number',
+    shadowDistance: { switchOr: 'number' },
     shadowCascades: 'number',
     shadowCascadeExponent: 'number',
     shadowCascadeTransition: 'number',
     distanceFieldShadows: 'boolean',
-    distanceFieldShadowDistance: 'number',
+    distanceFieldShadowDistance: { switchOr: 'number' },
     distanceFieldShadowTraceDistance: 'number',
     distanceFieldShadowRayStartOffsetDepthScale: 'number',
     shadowDistanceFadeoutFraction: 'number',
@@ -388,31 +389,4 @@ export const UNSET_FIELDS = {
   DepthOfField: [],
   MotionBlur: [],
   Outline: [],
-} as const
-
-/** The world options read once, when the world is made (`WORLD_OPTION_PLACES`' `readOnce`):
- *  `createWorld`'s, which `Fields.settings` refuses by name on a live world. */
-export const WORLD_READ_ONCE = [
-  'interactive',
-  'reference',
-  'manifestUrl',
-  'scope',
-  'maxTextureUploadMsPerFrame',
-  'exposureCurve',
-  'localExposureHighlightContrastCurve',
-  'localExposureShadowContrastCurve',
-  'importedLights',
-  'preload',
-  'stageProfile',
-  'diagnosticDetail',
-  'replicaCount',
-  'clearColor',
-] as const
-
-/** The world options a world member writes live beside the families, by the member's path
- *  (`WORLD_OPTION_PLACES`' `member`): a pool's size, `world.budget`'s, which `Fields.settings`
- *  refuses by name, naming the member. */
-export const WORLD_OPTION_MEMBERS = {
-  geometryPoolBytes: 'budget.geometryPool',
-  texturePoolBytes: 'budget.texturePool',
 } as const

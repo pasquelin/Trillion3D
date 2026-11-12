@@ -32,7 +32,8 @@ function rowRoots<T>(roots: readonly ClusterRoot<T>[], rows: PlacementRows) {
     index = new Map()
     for (let rank = 0; rank < roots.length; rank++) {
       const placement = roots[rank].placement
-      if (!placement) continue
+      // A generation a class move replaced reads no row: its row's root is the live one's.
+      if (!placement || roots[rank].retired) continue
       let list = index.get(placement.rows)
       if (!list) index.set(placement.rows, (list = []))
       list[placement.index] = { root: roots[rank], rank }
@@ -67,6 +68,10 @@ export const rootRankOfRow = <T>(
   rows: PlacementRows,
   index: number,
 ) => rowRoots(roots, rows)[index]?.rank ?? -1
+
+/** The root that reads each row of `rows` a root reads, with its rank, in row order. */
+export const rootsOfRows = <T>(roots: readonly ClusterRoot<T>[], rows: PlacementRows) =>
+  rowRoots(roots, rows).filter((entry) => !!entry)
 
 /** A root list's rows were rebound or extended (`growth/growth.ts`): its index is built again
  *  at the next follow. */

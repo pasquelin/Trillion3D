@@ -18,7 +18,8 @@
  *   `assignDeformationOutputs`, `DeformationOutput.shared`); while it plays one under its screen
  *   size, its rest pages, drawn at its world — its skin's frame, the space the bake's palette is
  *   in: it is skinned in no view where it does not animate; while it plays none, its own record and
- *   results, those of its rows' moving sources, or nothing.
+ *   results, those of its rows' moving sources, or nothing. A root a class move parked plays
+ *   nothing (`bankedRoots.ts`).
  *
  * The screen size rule is `bankScreen.ts`'s, the tracks a root can play `rootTracks.ts`'s.
  */
@@ -28,11 +29,12 @@ import {
   type BankTrack,
 } from '../../../sdk-core/src/scene/core/animationBanks.ts'
 import type { EngineCamera } from '../camera/engineCamera.ts'
-import type { ClusterRoot, DeformationOutput, PageRec } from '../geometry/selection/types.ts'
+import type { DeformationOutput, PageRec } from '../geometry/selection/types.ts'
 import { IDENTITY_WORLD } from '../session/host/matrixElements.ts'
 import { animates, boundsReach } from './bankScreen.ts'
-import type { Deformed, DeformedMesh, DeformationFrame } from './frame.ts'
+import type { Deformed, DeformationFrame } from './frame.ts'
 import { RECORD_HEAD } from './layout.ts'
+import { createBankedRoots, OWN, REST, type BankedRoot } from './bankedRoots.ts'
 
 /** Words of a track's row in the table the bank pass reads (`bankWgsl.ts`), in this order: its
  *  record's palette — its first float in the deformation block, which the pass's record places in
@@ -59,32 +61,6 @@ export type SharedOutputs = WeakMap<
   readonly PageRec[],
   Map<BankTrack, (DeformationOutput | undefined)[] | undefined>
 >
-
-/** What a banked root reads (`BankedRoot.reads`) when it is no track's rank: its own record and
- *  results, or nothing. */
-const OWN = -2,
-  REST = -1
-
-/** A root that can play a bank's track, and what it reads this frame. */
-type BankedRoot = {
-  /** Its rank in the cut. */
-  readonly rank: number
-  readonly root: ClusterRoot<PageRec>
-  /** What it plays by (`placementDeformation`): its track now is `mesh.bank`. */
-  readonly mesh: DeformedMesh
-  /** Its own record's rank in the frame — none there for a root with no record —, its own
-   *  results, and which of `OWN` and `REST` it reads while it plays no track. */
-  readonly entry: number
-  readonly own: (DeformationOutput | undefined)[] | undefined
-  readonly idle: number
-  /** The track's rank it reads, `OWN` or `REST`. */
-  reads: number
-  /** This frame: whether `reads` changed, how far its pages reach past their rest boxes, and
-   *  whether what it draws moved — what it reads moved, or it reads another. */
-  flipped: boolean
-  reach: number
-  moved: boolean
-}
 
 /** No joint reach and no target: a track's record moves no placement of its own. */
 const NO_REACH = { joints: [], targets: [] }
@@ -204,46 +180,6 @@ function playRoot(
   root.deformationOutputs = outputs
 }
 
-/** The banked roots, in the order they joined, and by rank: how one is added, whether it plays
- *  a track and the record its rows name. */
-function createBankedRoots(frame: DeformationFrame, t: TrackTable) {
-  const roots: BankedRoot[] = [],
-    byRank: (BankedRoot | undefined)[] = []
-  return {
-    roots,
-    /** Root `rank` can play a track, `mesh` naming the one it plays (`DeformedMesh.bank`), its own
-     *  record at `entry` of the frame and its own results those it holds now. */
-    add(rank: number, root: ClusterRoot<PageRec>, mesh: DeformedMesh, entry: number) {
-      const own = root.deformationOutputs,
-        idle = own || frame.bases[entry] ? OWN : REST
-      const banked: BankedRoot = {
-        rank,
-        root,
-        mesh,
-        entry,
-        own,
-        idle,
-        reads: idle,
-        flipped: false,
-        reach: 0,
-        moved: false,
-      }
-      roots.push(banked)
-      byRank[rank] = banked
-    },
-    /** Whether root `rank` can play a track. */
-    plays: (rank: number) => byRank[rank] !== undefined,
-    /** The record the rows of root `rank` name now, -1 for none, while it can play a track;
-     *  `undefined` for any other root, whose rows name its own. */
-    named(rank: number) {
-      const banked = byRank[rank]
-      if (!banked) return undefined
-      if (banked.reads >= 0) return t.tracks[banked.reads].entry
-      return banked.reads === OWN ? banked.entry : -1
-    },
-  }
-}
-
 /** The tracks of a session whose records are `frame`'s (the header). */
 export function createBankTracks(frame: DeformationFrame) {
   const t: TrackTable = {
@@ -252,12 +188,15 @@ export function createBankTracks(frame: DeformationFrame) {
     ...{ table: new Uint32Array(0), tableFloats: new Float32Array(0) },
   }
   const shared: SharedOutputs = new WeakMap()
-  const { roots, add, plays, named } = createBankedRoots(frame, t)
+  const banked = createBankedRoots(frame, t),
+    { add, rest, plays, named } = banked
   return {
     /** The result blocks the roots playing each track share (`assignDeformationOutputs`). */
     shared,
-    /** The banked roots, in the order they joined. */
-    roots: roots as readonly BankedRoot[],
+    /** The banked roots a frame plays, in the order they joined: none a class move parked. */
+    get playing(): readonly BankedRoot[] {
+      return banked.playing
+    },
     /** The tracks held: the rows of the table. */
     get count() {
       return t.tracks.length
@@ -275,7 +214,7 @@ export function createBankTracks(frame: DeformationFrame) {
       return t.interpolate
     },
     join: (banks: AnimationBanks) => joinBanks(t, frame, banks),
-    ...{ add, plays, named },
+    ...{ add, rest, plays, named },
     /** Every banks' floats end to end, each from where its tracks' rows say: what the bank pass
      *  reads, made again when one joins (`revision`). */
     pool() {
@@ -285,16 +224,17 @@ export function createBankTracks(frame: DeformationFrame) {
     },
     write: (timeScale: number, blend: boolean) => writeTrackTable(t, timeScale, blend),
     /**
-     * What each banked root reads this frame, seen by `cam` under the run-time setting
+     * What each banked root a frame plays reads this frame, seen by `cam` under the run-time setting
      * `minScreenSize` (the header's rule): its `reads`, its `reach` and whether that moved; a root
      * whose `reads` changed (`flipped`) reads its results anew (`ClusterRoot.deformationOutputs`),
      * its rows to be pointed at them (`rowWord`). Nothing is allocated.
      */
     play(cam: EngineCamera, minScreenSize: number) {
       const p = cam.projection,
-        multiple = Math.max(p[0], p[5])
-      for (let k = 0; k < roots.length; k++)
-        playRoot(roots[k], t, frame, shared, cam, multiple, minScreenSize)
+        multiple = Math.max(p[0], p[5]),
+        { playing } = banked
+      for (let k = 0; k < playing.length; k++)
+        playRoot(playing[k], t, frame, shared, cam, multiple, minScreenSize)
     },
   }
 }

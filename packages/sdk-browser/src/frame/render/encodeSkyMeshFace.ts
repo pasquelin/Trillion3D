@@ -3,6 +3,7 @@ import { litBlendPipelines } from '../../blend/draw.ts'
 import { skyPass } from '../../blend/skyDraw.ts'
 import { skyViewOf } from '../../blend/expand/expansionViews.ts'
 import { writeBlendView } from '../../blend/uniforms.ts'
+import { drawnBlendItems } from '../../blend/drawnItems.ts'
 import { bindSkySurfaces, prepareBlend } from './encodeBlend.ts'
 import { submitColorCopy, withRenderEncoder } from './encoder.ts'
 import { fillDirectParams } from './encodeLights.ts'
@@ -57,7 +58,7 @@ export function encodeSkyMeshFace(rt: WebgpuPagesRuntime, device: GPUDevice, cam
   rt.run.noOccluderHistory = false
   withRenderEncoder(rt, device, (encoder) => {
     // The pre-exposure of one the cube layer is kept at (`SkyMeshes.drawFace` multiplies it by the capture's), the tiles none.
-    fillDirectParams(rt, cam, lights.store.environment)
+    fillDirectParams(rt, cam, lights.store.environment, encoder)
     const state = drawSkySurfaces(
       rt,
       device,
@@ -85,9 +86,9 @@ export function encodeSkyMeshFace(rt: WebgpuPagesRuntime, device: GPUDevice, cam
  *  not made), or no sky surface in the plan to draw. */
 type FaceState = 'drawn' | 'waiting' | 'empty'
 
-/** The sky surfaces drawn into the face's targets, `depthBuffer` writing their depth. `prepared`: the plan was prepared; it is not
- *  where the plan holds no item at all. */
-function drawSkySurfaces(
+/** @internal The sky surfaces drawn into the face's targets, `depthBuffer` writing their depth. `prepared`: the plan was prepared; it
+ *  is not where the plan holds no item it draws (`drawnBlendItems`), which leaves the face empty, never waiting. */
+export function drawSkySurfaces(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
@@ -96,7 +97,7 @@ function drawSkySurfaces(
 ): FaceState {
   const { gpu, blendState } = rt
   if (!gpu.hdrView || !gpu.depthView) return 'waiting'
-  if (!prepared) return blendState.blendGpu.length ? 'waiting' : 'empty'
+  if (!prepared) return drawnBlendItems(blendState) > 0 ? 'waiting' : 'empty'
   const view = skyViewOf(blendState, true)
   if (view < 0) return 'empty'
   // The pipelines first, as the sky pass does (`encodeSkyPass`): the groups are bound once the program that serves them is ready. The face

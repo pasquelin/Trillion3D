@@ -4,8 +4,11 @@ import type { ColorInput } from '../../../../sdk-core/src/world/math/color.ts'
 /** The colours of a transform control's handles: each axis's, the centre's, the outer ring's, and
  *  the handle's under the pointer or being dragged. */
 export interface TransformColours {
+  /** The colour of the X axis's handles. */
   x?: ColorInput
+  /** The colour of the Y axis's handles. */
   y?: ColorInput
+  /** The colour of the Z axis's handles. */
   z?: ColorInput
   /** The centre: the cube that scales on every axis, the octahedron that moves on the view's plane
    *  (`centerMove`), the ring of the free turn (`screenRings`). */
@@ -32,7 +35,7 @@ export interface TransformStyle {
   /** The scale cubes alone, the centre one included, as a share of the ones `tipScale` gives;
    *  a scale shaft ends where its cube begins, so a cube is shorter than the arm. @defaultValue 1 */
   cubeScale?: number
-  /** Each axis's arms on its negative side too — an arrow to move, a shaft and cube to scale —, as
+  /** Each axis's ends on its negative side too — a tip to move, a cube to scale, no shaft —, as
    *  three.js draws them; Unreal's widget draws the positive side alone. @defaultValue false */
   bothSides?: boolean
   /** Plane squares in scale mode too, scaling along their two axes, as three.js draws them.

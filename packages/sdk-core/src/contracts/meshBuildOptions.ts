@@ -219,10 +219,16 @@ export type MeshBuildSettings = {
 
 /** A rule of `objects`: the objects it names — a node's name (exact), a regular expression on it,
  *  or a match on what the glTF carries (`NameMatch`) — and the settings it sets for their meshes. */
-export type MeshBuildRule = MeshBuildSettings & { match: NamePattern | NameMatch }
+export type MeshBuildRule = MeshBuildSettings & {
+  /** The objects the rule names: a node's name, a regular expression, or a glTF match. */
+  match: NamePattern | NameMatch
+}
 
 /** The mesh build settings: the scene's, and the rules setting them by object, the first wins. */
-export type MeshBuildOption = MeshBuildSettings & { objects?: readonly MeshBuildRule[] }
+export type MeshBuildOption = MeshBuildSettings & {
+  /** Rules setting the mesh settings of named objects; the first matching rule wins. */
+  objects?: readonly MeshBuildRule[]
+}
 
 /** A whole number of `field` from `low` to `high`: a rule read for what it takes alone, its
  *  default — left out, the position precision follows the mesh's density, the others take the page

@@ -1,7 +1,12 @@
 /** Where a page lies in its STREAMING PAGE — the unit one pool slot holds, whole
  *  (`placement.ts`) —: that page's name, and the page's first byte in it. An address the pool is
  *  told none of is a streaming page alone, at its start. */
-export type PageUnit = { unit: string; offset: number }
+export type PageUnit = {
+  /** The name of the streaming page. */
+  unit: string
+  /** The first byte of the address in that streaming page. */
+  offset: number
+}
 /** Each address's streaming page, as the pool reads it (`../../rows/page/pageSlots.ts`, the census's
  *  `units`): live, a source added to the session joining it in place. */
 export type PageUnitsOf = (address: string) => PageUnit | undefined

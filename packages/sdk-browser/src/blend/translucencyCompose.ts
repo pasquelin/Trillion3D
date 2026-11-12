@@ -162,12 +162,10 @@ export const upsamplePipelinesOf = (device: GPUDevice, late: boolean) => [
   ...(late ? [latePipeline(device).upsample] : []),
 ]
 
-/** Asks the compositions' pipelines to compile, off the frame; where the targets are smaller (`scaled`) those of the reduced layers too,
- *  an image drawing them at the image's size composing with the others. */
-export function askComposePipelines(device: GPUDevice, scaled = false) {
-  composePipelines(device).forEach((pipeline) => pipeline.ask())
-  if (scaled) upsamplePipelines(device).forEach((pipeline) => pipeline.ask())
-}
+/** The compositions' pipelines; where the targets are smaller (`scaled`) those of the reduced layers too, an image drawing them at
+ *  the image's size composing with the others (`../frame/prepare/translucencyPrograms.ts`). */
+export const composePipelinesOf = (device: GPUDevice, scaled: boolean) =>
+  scaled ? [...composePipelines(device), ...upsamplePipelines(device)] : composePipelines(device)
 
 /** The farthest distance the nearest depth neighbour compares, in world units (the reference's 2,000,000 cm at `VSM_CM_PER_UNIT` a unit):
  *  past it the sky pixels would be taken for point samples by the relative test. */
@@ -372,11 +370,10 @@ const latePipeline = oncePerDevice((device: GPUDevice) => {
   }
 })
 
-/** Asks the late composition's pipelines to compile, off the frame; the reduced layers' too where the targets are smaller. */
-export const askLatePipeline = (device: GPUDevice, scaled = false) => {
+/** The late composition's pipelines; the reduced layers' too where the targets are smaller (`scaled`). */
+export const latePipelinesOf = (device: GPUDevice, scaled: boolean) => {
   const made = latePipeline(device)
-  made.pipeline.ask()
-  if (scaled) made.upsample.ask()
+  return scaled ? [made.pipeline, made.upsample] : [made.pipeline]
 }
 
 /**
