@@ -121,6 +121,7 @@ export function depthFoldLanding(device: GPUDevice) {
 export const sortsFoldedDepth = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
   !!rt.vis.blendPipelines?.oit &&
   !opensDisplayFilter(rt) &&
+  readOit(rt, 'oitSortedPixels') &&
   readOit(rt, 'oitSortedPixelsEnable') &&
   (readOit(rt, 'oitPassType') & OIT_PASS_SEPARATE) !== 0 &&
   depthFoldReady(device)

@@ -37,7 +37,7 @@ function sorting(layers: object[], objectShadowRead?: string) {
   noteFirstImage(device)
   const { causes, gate } = told()
   const rt = {
-    context: {},
+    context: { oitSortedPixels: true },
     diag: { engineDiagnostic() {} },
     run: { gate },
     vis: { blendPipelines: { oit: {}, objectShadowRead } },

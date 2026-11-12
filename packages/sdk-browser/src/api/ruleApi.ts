@@ -109,7 +109,8 @@ export interface ExplorerRuleApi {
    *  fade, the distance and the delay that stagger the fade in, and the opacity; read by the next image. */
   setLightShape: FamilyWriter<'lightShape'>
   /** Writes the per-pixel sorted translucency setting `field` (`orderIndependentTranslucencyOptions.ts`): which layers are collected per pixel, how many
-   *  fragments a pixel keeps, the method, the transmittance threshold and the debug figures; read by the next image (the project switch `oitSortedPixels` when the session opens). */
+   *  fragments a pixel keeps, the method, the transmittance threshold and the debug figures; read by the next image (the project switch `oitSortedPixels` too: the
+   *  programs are built again for it, the layers drawn blended until they land). */
   setOrderIndependentTranslucency: FamilyWriter<'orderIndependentTranslucency'>
   /** Writes the setting `field` of the resolution of the translucent layers (`separateTranslucencyOptions.ts`): the share of the resolution they are drawn at,
    *  the resolution it is of and how the smaller targets are scaled up; read by the next image. */

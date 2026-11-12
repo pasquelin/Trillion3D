@@ -82,7 +82,7 @@ async function buildGranted(
   let built: Awaited<ReturnType<typeof buildBlendPipelines>>, feedback: boolean
   do {
     feedback = vis.writesFeedback
-    // Programs built for another verdict of the object shadow switch are made on the layouts of that verdict, not the session's.
+    // Programs built for another verdict of the object shadow or the sorting switch are made on the layouts of that verdict, not the session's.
     built = await buildBlendPipelines(
       rt,
       device,
@@ -104,6 +104,7 @@ const appliedVariant = (rt: WebgpuPagesRuntime): BlendVariant | undefined => {
   return {
     exclusion: programs.water ? programs.water.exclusion : world.exclusion,
     objectShadow: programs.world.objectShadow,
+    oit: !!programs.world.oit,
   }
 }
 
@@ -114,22 +115,31 @@ const followsExclusion = (rt: WebgpuPagesRuntime) => {
   return !water || water.exclusion === worldVariant(rt).exclusion
 }
 
-/** Whether the programs in place are the variant the world asks, one key comparison: the water's cut and the object shadow read; true where there are no programs. */
+/** Whether the programs in place are the variant the world asks, one key comparison: the water's cut, the object shadow read and the sorting stage; true where there are no programs. */
 const followsWorld = (rt: WebgpuPagesRuntime) => {
   const applied = appliedVariant(rt)
   return !applied || variantKey(applied) === variantKey(worldVariant(rt))
 }
 
-/** The runtimes whose programs are being built again for the world, and the variant a refused build was made for (not
- *  made again until the plan or the verdict changes). */
-const following = new WeakSet<WebgpuPagesRuntime>()
+/** The runtimes whose programs are being built again for the world, by the build in flight (what a barrier waits for, `blendWorldLanding`),
+ *  and the variant a refused build was made for (not made again until the plan or the verdict changes). */
+const following = new WeakMap<WebgpuPagesRuntime, Promise<void>>()
 const refusedFor = new WeakMap<WebgpuPagesRuntime, { key: string; plan: number }>()
+
+/** The programs the world asks built again for it (`followBlendWorld`, started here where no image has yet), for a barrier to wait for: the
+ *  image it ends on is drawn with them — the layers the sorting switch turned on sorts, sorted. None where those in place follow the world. */
+export function blendWorldLanding(rt: WebgpuPagesRuntime) {
+  const device = rt.gpu.device
+  if (device) followBlendWorld(rt, device)
+  return following.get(rt)
+}
 
 /**
  * Keeps the programs in step with the world, at an image's entry: a water exclusion volume that appears or goes while the session runs, or the switch
- * `translucentObjectShadows` turned on or off, asks the programs built again over the items the session holds (`buildGranted`), off the frame, the
- * transmissive stages it holds kept. A change of the switch builds the group layouts again with them (the read's bindings are in the layouts of the programs that
- * read), and the groups are listed again (`voidStaleBlendGroups`). They land only if nothing replaced the programs meanwhile (a feedback variant, a grant,
+ * `translucentObjectShadows` or `oitSortedPixels` turned on or off, asks the programs built again over the items the session holds (`buildGranted`), off the
+ * frame, the transmissive stages it holds kept, the programs in place drawing meanwhile (no frame is held: the layers sorted by a switch turned off are drawn
+ * blended at once, `oitAsked`). A change of either switch builds the group layouts again with them (the read's bindings are in the layouts of the programs that
+ * read, their form following the sorting's), and the groups are listed again (`voidStaleBlendGroups`). They land only if nothing replaced the programs meanwhile (a feedback variant, a grant,
  * a drop): else they are asked again at the next image, and the image is drawn again once they are in place.
  * The feedback variant compiling aside waits for its install, which carries the verdict it was built for (`followFeedback`).
  */
@@ -142,13 +152,14 @@ export function followBlendWorld(rt: WebgpuPagesRuntime, device: GPUDevice) {
     plan = blendState.planPass,
     refused = refusedFor.get(rt)
   if (refused?.key === key && refused.plan === plan) return
-  following.add(rt)
-  void buildGranted(
+  const work = buildGranted(
     rt,
     device,
     blendState.blendGpu,
     !!before.transmission,
-    before.world.objectShadow === asks.objectShadow ? undefined : asks,
+    before.world.objectShadow === asks.objectShadow && !!before.world.oit === !!asks.oit
+      ? undefined
+      : asks,
   )
     .then((built) => {
       if (!built) refusedFor.set(rt, { key, plan })
@@ -160,6 +171,7 @@ export function followBlendWorld(rt: WebgpuPagesRuntime, device: GPUDevice) {
       if (built) rt.run.gate.resourcesChanged(CAUSE.blendPipelines)
     })
     .finally(() => following.delete(rt))
+  following.set(rt, work)
 }
 
 /**
