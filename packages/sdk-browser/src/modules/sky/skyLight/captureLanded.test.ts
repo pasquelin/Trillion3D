@@ -57,6 +57,20 @@ test('a scene captured says it landed once its faces are in the cube, and at eac
   capture.dispose()
 })
 
+// The capture begun again for another side (`restart`) lets the scene's cube go with its targets:
+// the light it gave is gone at that look, not when the recapture lands.
+test('a captured scene begun again for another side tells the light it gave is gone, once', async () => {
+  const { capture, input, landings } = capturing('capturedScene')
+  capture.sceneDue(input)
+  await capture.captureScene({ captureHdrViews: async () => {} } as never, input)
+  assert.equal(landings(), 1)
+  capture.sceneDue({ ...input, width: 32 })
+  assert.equal(landings(), 2, 'its cube gone with its targets: told')
+  capture.sceneDue({ ...input, width: 32 })
+  assert.equal(landings(), 2, 'nothing in the cube, at rest: nothing more')
+  capture.dispose()
+})
+
 // The start that found the capture slot free starts the scene in its own step (`skyLightSubmitted`'s
 // `startDue`), and the drawing takes the slot at its call (`captureHdrViews`): an await between the
 // two would leave the slot free for another capture started with it.

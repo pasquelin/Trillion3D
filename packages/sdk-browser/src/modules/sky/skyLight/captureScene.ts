@@ -206,7 +206,12 @@ export function createSceneCapture(
     due: (input: SkyLightInputs) => lookAtScene(h.state, input) && sceneProgramsReady(pipelines()),
     run: (host: SceneCaptureHost, input: SkyLightInputs) => drawScene(h, host, input),
     recapture: () => recaptureScene(h.state),
-    forget: () => forgetScene(h.state),
+    forget() {
+      // The cube the light read goes: a light gone the rays have not read, told once (`landed`),
+      // as a specified cubemap's is (`captureCubemap.ts` `reset`); the recapture tells its own.
+      if (h.state.done) h.landed()
+      forgetScene(h.state)
+    },
     get done() {
       return h.state.done
     },
