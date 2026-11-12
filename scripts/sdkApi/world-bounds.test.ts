@@ -1,8 +1,9 @@
 // Every bound the LLM kit publishes of a world's numbers (`OBJECT_DEFAULTS_SCHEMA.fields`) is one
 // its members hold: the physics world's options and running fields (`WORLD_PHYSICS_RULES`, the
-// physics budget's `PHYSICS_BUDGET_RULES`), the world's clock and listener, each taking a value at
-// each bound, or just inside an open one, and refusing one just past it (`object-bounds.fixture.ts`).
-// An object's bounds are `object-bounds.test.ts`'.
+// physics budget's `PHYSICS_BUDGET_RULES`), the world's clock and listener, and the spring arm a pawn
+// is possessed with or `world.controls` is written (`SPRING_ARM_RULES`, `ARM_CHECKS`), each taking a
+// value at each bound, or just inside an open one, and refusing one just past it
+// (`object-bounds.fixture.ts`). An object's bounds are `object-bounds.test.ts`'.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { OBJECT_DEFAULTS_SCHEMA } from '../../packages/sdk-core/src/llm/objectDefaultsSchema.ts'
@@ -13,6 +14,8 @@ import { DEFAULT_PHYSICS_BUDGET } from '../../packages/sdk-core/src/physics/opti
 import { Object3D } from '../../packages/sdk-core/src/world/object/object3d.ts'
 import { WorldClock } from '../../packages/sdk-browser/src/session/world/frames/worldClock.ts'
 import { WorldListener } from '../../packages/sdk-browser/src/audio/listener.ts'
+import { checkTarget } from '../../packages/sdk-browser/src/session/world/controls/armChecks.ts'
+import { controlSettingAccessors } from '../../packages/sdk-browser/src/session/world/controls/controlsAccessors.ts'
 import {
   bounded,
   passes,
@@ -68,6 +71,28 @@ test('the world clock’s and listener’s published bounds are the ones their m
     ),
     [],
   )
+})
+
+test('the spring arm’s published bounds are the ones a possessed pawn’s arm and a write of the controls are held to', () => {
+  assert.deepEqual(
+    bounded('SpringArmSettings').map(([field]) => field),
+    [
+      'armLength',
+      'armProbeRadius',
+      'armLagSpeed',
+      'armLagMaxDistance',
+      'armRotationLagSpeed',
+      'armLagMaxTimeStep',
+    ],
+    'Unreal’s ClampMin, and the sub-step’s floor',
+  )
+  const body = new Object3D()
+  const possessed = (field: string) => (value: number) =>
+    passes(() => checkTarget({ body, arm: { [field]: value } }))
+  assert.deepEqual(wrongProbes('SpringArmSettings', possessed), [])
+  // `world.controls.armLength = -3` and the like, through the handle's accessors.
+  const controls = () => controlSettingAccessors(() => undefined, () => {})
+  assert.deepEqual(wrongProbes('SpringArmSettings', (field) => switchTakes(controls, field)), [])
 })
 
 test('the physics budget is published whole, each envelope its default and the bounds its writes hold', () => {

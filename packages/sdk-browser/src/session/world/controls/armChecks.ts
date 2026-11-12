@@ -6,6 +6,12 @@ import {
   type CollisionChannel,
 } from '../../../../../sdk-core/src/physics/collisionChannels.ts'
 import type { SpringArmSettings } from '../../../../../sdk-core/src/collision/springArmSettings.ts'
+import { SPRING_ARM_RULES } from '../../../../../sdk-core/src/collision/springArmDefaults.ts'
+import {
+  settingFits,
+  settingTakes,
+  type SettingRule,
+} from '../../../../../sdk-core/src/contracts/settingRules.ts'
 
 /** The spring arm's points: `[x, y, z]` metres, `armPivot` also `null`. */
 const POINTS: Readonly<Partial<Record<keyof SpringArmSettings, boolean>>> = {
@@ -28,12 +34,31 @@ function checkPoint(name: string, value: unknown, refuse: Refuse) {
   if (!finite) refuse(`${name} must be three finite numbers [x, y, z], got ${String(value)}`)
 }
 
+/** A check of one of the arm's settings: refuses `value` by name, or takes it. */
+type ArmCheck = (value: unknown, refuse: Refuse) => void
+
+/** Holds the arm's number `rule` names to it: anything it does not take — below its bound, not
+ *  finite, not a number — refused by name. */
+const numberCheck =
+  (rule: SettingRule): ArmCheck =>
+  (value, refuse) => {
+    if (!settingFits(rule, value))
+      refuse(`${rule.field} must be ${settingTakes(rule)}, got ${String(value)}`)
+  }
+
+/** The arm's numbers held to their rules (`SPRING_ARM_RULES`), the bounds the LLM kit publishes of
+ *  them, one table: a length, the probe's radius and the lags' speeds and distance of at least 0, a
+ *  lag's sub-step of at least 1/200 s. */
+const NUMBER_CHECKS = Object.fromEntries(
+  Object.values(SPRING_ARM_RULES).map((rule) => [rule.field, numberCheck(rule)] as const),
+)
+
 /** The arm's settings a write is checked for before anything takes them, each refused by name: what
  *  a frame reads where a wrong value would throw far from the write — a point that is none, a parent
- *  that is not a node, a probe channel that is no channel (`COLLISION_CHANNEL`). */
-export const ARM_CHECKS: Readonly<
-  Partial<Record<keyof SpringArmSettings, (value: unknown, refuse: Refuse) => void>>
-> = {
+ *  that is not a node, a probe channel that is no channel (`COLLISION_CHANNEL`) —, and a number past
+ *  the bound the arm publishes (`NUMBER_CHECKS`). */
+export const ARM_CHECKS: Readonly<Partial<Record<keyof SpringArmSettings, ArmCheck>>> = {
+  ...NUMBER_CHECKS,
   armOffset: (value, refuse) => checkPoint('armOffset', value, refuse),
   armTargetOffset: (value, refuse) => checkPoint('armTargetOffset', value, refuse),
   armPivot: (value, refuse) => checkPoint('armPivot', value, refuse),
