@@ -55,7 +55,8 @@ test('on a floor that sets off it rides it: its weight leant into the floor’s 
   // The floor as its scene drives it, along its front (−z).
   const [deck] = stagingOf(world)!.nodes.get('mover') as Mesh[]
   const start = deck.position.z
-  let [speed, gone, leaned, over, last] = [0, 0, 0, 0, pelvis.z]
+  let speed: number
+  let [gone, leaned, over, last] = [0, 0, 0, pelvis.z]
   ragdoll.show('movingFloor')
   for (let f = 0; f < frames(row.within); f++) {
     const was = deck.position.z

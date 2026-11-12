@@ -27,6 +27,8 @@ import type {
 import type { RagdollStagingValues } from '../../../../sdk-core/src/physics/ragdoll/ragdollStaging.ts'
 import type { RagdollBodyMeasures } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import { vehicle, type Vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
+import { HALF_PI, TAU } from '../../../../math/src/constants.ts'
+import { length2, length3 } from '../../../../math/src/vector/vector.ts'
 import { box, plane } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
@@ -214,7 +216,7 @@ function layWater(
 ) {
   if (s.waterWas === undefined) s.waterWas = s.world.physics.water
   s.world.physics.water = spec
-  const surface = drawn(s, kind, plane(wide, deep).rotateX(-Math.PI / 2))
+  const surface = drawn(s, kind, plane(wide, deep).rotateX(-HALF_PI))
   // A surface casts no shadow: what is under it is lit through it.
   surface.castShadow = false
   surface.position.copy(worldAt(s, 0, spec.level - s.at.y, z))
@@ -260,10 +262,10 @@ function bedOf(s: Scenery, { height, give, bounce }: Need<'trampoline'>) {
     for (const z of [-1, 1])
       boxOf(s, 'trampoline', [p, low, p], [(x * (w + p)) / 2, low / 2, (z * (w + p)) / 2], null)
   const { x, y, z } = s.world.physics.gravity
-  const stiffness = (body * Math.hypot(x, y, z)) / (give * leg)
-  const ratio = bounce > 0 ? -Math.log(bounce) / Math.hypot(Math.PI, Math.log(bounce)) : 1
+  const stiffness = (body * length3(x, y, z)) / (give * leg)
+  const ratio = bounce > 0 ? -Math.log(bounce) / length2(Math.PI, Math.log(bounce)) : 1
   const spring = {
-    frequency: Math.sqrt(stiffness / m) / (2 * Math.PI),
+    frequency: Math.sqrt(stiffness / m) / TAU,
     damping: Math.min(1, ratio * Math.sqrt((m + body) / m)),
   }
   add(s, joint.slider(bed, null, { axis: [0, 1, 0], limits: { min: 0, max: 0 }, spring }))

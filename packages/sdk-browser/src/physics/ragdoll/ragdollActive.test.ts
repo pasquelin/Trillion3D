@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 import { sphere } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
@@ -30,7 +31,10 @@ async function struck(protectHead: number) {
   let nearest = Infinity
   for (let f = 0; f < 60; f++) {
     world.run(1)
-    nearest = Math.min(nearest, ...handsOf(ragdoll).map((hand) => hand.distanceTo(head.position)))
+    nearest = Math.min(
+      nearest,
+      minOf(handsOf(ragdoll).map((hand) => hand.distanceTo(head.position))),
+    )
   }
   return nearest
 }

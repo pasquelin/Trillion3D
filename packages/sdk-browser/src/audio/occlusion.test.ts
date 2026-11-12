@@ -46,8 +46,8 @@ const muffled = {
   occlusionInterpolation: 0.3,
 }
 
-test('a sound behind a wall is lowered and muffled once its trace answers, eased only after the first', async () => {
-  const { engine, rays } = engineAnswering({ object: wall, distance: 4 })
+/** A world on `engine` with a looping muffled sound 10 m ahead, its first frame lived. */
+async function firstFrame(engine: Engine) {
   const world = audioWorld({ engine })
   const sound = object.sound(seconds(4), { loop: true, attenuation: muffled })
   sound.position.set(0, 0, -10)
@@ -55,6 +55,12 @@ test('a sound behind a wall is lowered and muffled once its trace answers, eased
   await world.settled()
   world.frame()
   await settle()
+  return { world, sound }
+}
+
+test('a sound behind a wall is lowered and muffled once its trace answers, eased only after the first', async () => {
+  const { engine, rays } = engineAnswering({ object: wall, distance: 4 })
+  const { world, sound } = await firstFrame(engine)
   assert.equal(rays.length, 1)
   const { level, filter } = nodesOf(sound)
   assert.equal(level.gain.value, (1 - 6 / 36) * 0.25)
@@ -70,13 +76,7 @@ test('a sound behind a wall is lowered and muffled once its trace answers, eased
 
 test('a pane of glass lets the line through: the next cast starts past it', async () => {
   const { engine, rays } = engineAnswering({ object: pane, distance: 3 }, null)
-  const world = audioWorld({ engine })
-  const sound = object.sound(seconds(4), { loop: true, attenuation: muffled })
-  sound.position.set(0, 0, -10)
-  world.add(sound)
-  await world.settled()
-  world.frame()
-  await settle()
+  const { sound } = await firstFrame(engine)
   assert.equal(rays.length, 2)
   assert.ok(Math.abs(rays[1].origin[2] - (-10 + 3.001)) < 1e-9, 'past the pane')
   assert.equal(nodesOf(sound).filter.frequency.value, 20000)
