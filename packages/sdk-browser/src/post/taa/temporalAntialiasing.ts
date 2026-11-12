@@ -208,16 +208,20 @@ function createChainReady(
 }
 
 /** The pass's `swapTo`: how the programs an image of an analysis asks of the history made stand,
- *  'compiled', 'refused' or 'compiling' (`drawnWork`). */
+ *  'compiled', 'refused' or 'compiling' (`drawnWork`): those of translucency drawn at the image's
+ *  size, and of translucency drawn smaller too where `reduced`. */
 function createSwapTo({ analysis, history }: Pick<Targets, 'analysis' | 'history'>) {
   return (work: AnalysisWork, reduced: boolean, run: TaaExecution) => {
     const { sequence } = history.shape!
     const shaped = analysis.shapeStages({ sequence, step: analysisStepOf(work) })
     for (const stage of shaped) stage?.start()
-    const chain = [
-      ...analysis.stages(work, false, run, reduced),
-      ...(sequence.storage > 1 ? analysis.stages(work, true, run, reduced) : []),
+    // The chain of an image whose translucency is drawn `smaller` or not, resurrecting too where
+    // the history does.
+    const chainOf = (smaller: boolean) => [
+      ...analysis.stages(work, false, run, smaller),
+      ...(sequence.storage > 1 ? analysis.stages(work, true, run, smaller) : []),
     ]
+    const chain = reduced ? [...chainOf(false), ...chainOf(true)] : chainOf(false)
     if (chainCompiled(...chain) && !chainPending(...shaped)) return 'compiled'
     return chain.some((stage) => stage?.unavailable) ? 'refused' : 'compiling'
   }
@@ -266,7 +270,7 @@ function passMembers(
      *  where it was not and none asked, no frame waiting for them: those its targets ask where they
      *  are made for its step (`shapeStages`) settled — a twin the image never runs may be refused,
      *  its ask waits for nothing —, those it runs (`stages`) as `run` executes it compiled, of a
-     *  history that resurrects too where this one does, of translucency drawn smaller where
+     *  history that resurrects too where this one does, of translucency drawn smaller too where
      *  `reduced` (`chainCompiled`); else one of these the device refused for good, or compiling. The
      *  analysis an image swaps to once they are (`drawnWork`). */
     swapTo: createSwapTo(targets),

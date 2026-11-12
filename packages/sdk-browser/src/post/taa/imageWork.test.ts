@@ -51,9 +51,11 @@ test('the analysis made at a step has its programs asked with its targets: its f
 })
 
 /** What the device of a pass is made with: its translucency drawn smaller than the image
- *  (`reduced`), its features and subgroups (`waves`), the pipelines its driver refuses for good. */
+ *  (`reduced`), shown by every image, or by none before the image the step swaps at (`'atSwap'`,
+ *  its targets made smaller all along), its features and subgroups (`waves`), the pipelines its
+ *  driver refuses for good. */
 interface Device {
-  reduced?: boolean
+  reduced?: true | 'atSwap'
   waves?: boolean
   refuses?: (descriptor: GPUComputePipelineDescriptor) => boolean
 }
@@ -68,13 +70,13 @@ async function afterThinTurnedOn({ reduced, waves, refuses }: Device = {}) {
   if (refuses) refusePipelines(device, refuses)
   const temporal = await createTemporalAntialiasing(device, createVelocity(device))
   rt.gpu.temporal = temporal as never
-  if (reduced)
-    rt.gpu.translucency = {
-      phase: 'shown',
-      colorView: {},
-      reduced: { apart: true },
-      drawn: [32, 16],
-    } as never
+  const translucency = {
+    phase: reduced === 'atSwap' ? 'idle' : 'shown',
+    colorView: {},
+    reduced: { apart: true },
+    drawn: [32, 16],
+  }
+  if (reduced) rt.gpu.translucency = translucency as never
   const size: FrameSize = { width: 64, height: 32, renderWidth: 64, renderHeight: 32, apart: false }
   ensureTaaTargets(rt, size)
   // The images before: their programs made, the translucency's smaller ones of a history that
@@ -92,6 +94,8 @@ async function afterThinTurnedOn({ reduced, waves, refuses }: Device = {}) {
   for (let image = 0; image < 8; image++) {
     measureBeforeTranslucency(rt, device.createCommandEncoder(), {} as GPUTextureView)
     const measured = temporal.shading.step
+    // Its layers shown smaller from the image the step swaps at, its swap decided before them.
+    if (measured === 1) translucency.phase = 'shown'
     frame(true)
     assert.equal(temporal.shading.step, measured, `image ${image}: measured on the pass's targets`)
     assert.equal(encoded, image + 1, `image ${image} drawn`)
@@ -130,6 +134,13 @@ test('the thin geometry detection turned on at run time holds no image: the step
 // (`reduced`) are compiled before the swap too.
 test('turned on while translucency is drawn smaller, the swap waits for its programs too', async () => {
   swappedOnce(await afterThinTurnedOn({ reduced: true }))
+})
+
+// The same where no image showed the smaller layers before the very image of the swap: that image
+// binds their programs of the step asked, which its swap, decided before it composed them, waited
+// for too — the targets were made smaller.
+test('translucency drawn smaller first shown at the swap holds no image', async () => {
+  swappedOnce(await afterThinTurnedOn({ reduced: 'atSwap' }))
 })
 
 // A twin the driver refuses (a wave rejection on the render texels) is no program the image runs

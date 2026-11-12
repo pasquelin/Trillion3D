@@ -77,10 +77,12 @@ type Swap = ReturnType<TemporalAntialiasing['swapTo']>
 /** How the swap of `temporal` to the analysis `asked` stands (`swapTo`): told once an image — the
  *  image's measure before translucency and its pass draw the same —, and never again once the
  *  device refused it for good: no image builds its programs' lists twice, nor for ever. The
- *  programs depend on the analysis, the smaller translucency and the history's resurrection: a
- *  change of any is told again. */
+ *  programs depend on the analysis, the history's resurrection and the translucency targets: made
+ *  smaller than the image (`TranslucencyTargets.reduced`), any image may compose its layers
+ *  smaller, which it knows only once it composed them, after the swap is decided, so the swap waits
+ *  for the programs of both sizes. A change of any is told again. */
 function swapOf(rt: WebgpuPagesRuntime, temporal: TemporalAntialiasing, asked: AnalysisWork) {
-  const reduced = !!temporal.inputs.reducedTranslucency,
+  const reduced = !!rt.gpu.translucency?.reduced,
     resurrects = (temporal.shape?.sequence.storage ?? 1) > 1,
     at = rt.run.frame
   let last = swaps.get(temporal)
