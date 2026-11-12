@@ -13,12 +13,12 @@ import { createSceneLightStore } from '../../../sdk-core/src/scene/light/store.t
 import type { SceneLight } from '../../../sdk-core/src/scene/light/contracts.ts'
 import { createSceneReflectionCaptureStore } from '../../../sdk-core/src/scene/reflectionCapture/store.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { SHADOW_LIMITS, camera, packedOf } from './backend/testScenes.fixture.ts'
+// The device first: the kit's device loads the SDK module before any engine module.
+import { gridDevice, type GridDevice } from './restGridPool.fixture.ts'
+import { camera } from './backend/testScenes.fixture.ts'
 import { createWebgpuPagesRuntime } from './backend/runtime.ts'
 import { webgpuPagesEngine } from './backend/pages.ts'
-import { viewGpu, type WebgpuView } from './backend/state/view.ts'
+import type { WebgpuView } from './backend/state/view.ts'
 import type { PresentRect } from '../gpu/core/presentAt.ts'
 import { resolvedFamilies } from '../session/engine/familySettings.ts'
 import type { EngineContext, EngineView } from '../session/engine/types.ts'
@@ -29,9 +29,6 @@ import { createTextureCaches } from '../materials/texture/textureCaches.ts'
 import { createPageCache } from '../geometry/streaming/pageCache.ts'
 import { createWhyRecord } from '../diagnostic/why/record.ts'
 import { openWhy } from '../diagnostic/why/window.ts'
-import { taaForgettingImages } from '../post/taa/landing.ts'
-import { STOCHASTIC_SLOTS } from '../post/taa/frameState.ts'
-import { imagesToForget } from '../lighting/bounce/screen/historyReady.ts'
 import type { GridScene } from './restGridScenes.fixture.ts'
 
 /** The seconds a tick lives: a 60 Hz display's frame. */
@@ -55,13 +52,14 @@ export interface GridSide {
 }
 
 /** How a grid opens: its lights, the settings it opens with beside every family's default, its
- *  main view's temporal antialiasing (the world's option, on unless `temporal` is false), and the
- *  device of a session already open on it (a second world on the device). */
+ *  main view's temporal antialiasing (the world's option, on unless `temporal` is false), and its
+ *  device (`gridDevice`): a session's already open on it (a second world on the device), or one
+ *  whose pool answers other asks; a device of its own otherwise. */
 export interface GridOptions {
   lights?: readonly SceneLight[]
   settings?: Record<string, unknown>
   temporal?: boolean
-  device?: ReturnType<typeof fakeDevice>
+  device?: GridDevice
 }
 
 /** The main camera: the scene's front view, every member in it. */
@@ -79,8 +77,8 @@ function sideCamera() {
  *  standing at 0 until a test runs it (`clock.runs`). */
 export async function openGrid(scene: GridScene, options: GridOptions = {}) {
   installGpuGlobals()
-  const gpu =
-    options.device ?? fakeDevice({ ...BACKEND, packed: packedOf(scene), limits: SHADOW_LIMITS })
+  const device = options.device ?? gridDevice(scene),
+    { gpu } = device
   const lights = createSceneLightStore()
   for (const light of options.lights ?? []) lights.add(light)
   const clock = { world: 0, real: 0, runs: false }
@@ -103,12 +101,15 @@ export async function openGrid(scene: GridScene, options: GridOptions = {}) {
   }) as EngineContext
   const rt = createWebgpuPagesRuntime(context)
   const engine = webgpuPagesEngine(context, rt)
-  await prepared(engine, said)
-  said.length = 0
   const sides: GridSide[] = [],
     eye = mainCamera()
+  // The pool's status answered for this world from its first frame (`gridDevice`).
+  device.watch({ rt, sides })
+  await prepared(engine, said)
+  said.length = 0
   return {
     scene,
+    device,
     gpu,
     clock,
     context,
@@ -225,50 +226,4 @@ export function lastChanges(grid: Grid) {
     changed[sideKey(index)] = side.view.hold?.hold.noise.changedAt ?? -Infinity
   })
   return changed
-}
-
-/** The images that make an image of `view` final after a change: its temporal history forgetting
- *  the view before it (`taaForgettingImages`), a cycle of the noise and the final image on its
- *  canonical phase (`STOCHASTIC_SLOTS`, the bound `drawFinalImage` holds an establishment to); one
- *  image where it runs no temporal pass. */
-function temporalImages(grid: Grid, view: WebgpuView) {
-  const gpu = viewGpu(grid.rt, view),
-    frame = gpu.temporal?.frame
-  if (!frame) return 1
-  return taaForgettingImages(frame, gpu.targetSize[0], gpu.displaySize[0]) + STOCHASTIC_SLOTS + 1
-}
-
-/** The images `view`'s screen probes take to forget the light before a change, beside its temporal
- *  history: their own history's (`imagesToForget` of `screenProbeMaxFramesAccumulated` as its speed
- *  scales it), where the probes light the view and keep a history (`screenProbeTemporal`). */
-function probeImages(grid: Grid, view: WebgpuView) {
-  const { rt } = grid,
-    store = rt.bounce.screen
-  if (!viewGpu(rt, view).screenProbes?.indirect || !store) return 0
-  const settings = store.read(rt.context)
-  return settings.values.screenProbeTemporal ? imagesToForget(settings.maxFramesAccumulated) : 0
-}
-
-/** The image that confirms a change once kept (`confirming`) and the cut read back one image after
- *  the image that asked it. */
-const CONFIRM_IMAGES = 2
-/** The shadow maps' counts read back two images late, and a settle without counters waiting four
- *  images after its last cause (`vsmSettle.ts`): what the maps take to say they rest. */
-const SHADOW_IMAGES = 4
-/** A distant lamp left stale by a change is drawn on its turn, one lamp a plan
- *  (`shadowMaxDistantUpdatePerFrame` 1), uncached and then cached where it was made anew. */
-const DISTANT_IMAGES = 2
-
-/**
- * K, the images a view of `grid` may draw after a change before it rests: the slowest view's
- * history — its temporal convergence (`temporalImages`) or its screen probes' (`probeImages`),
- * which run side by side —, the confirming image and the late cut, the shadow counts, and each of
- * the `distant` lamps' turns. Read after the change: a resize or a setting reshapes the histories.
- */
-export function imagesToRest(grid: Grid, distant = 0) {
-  const views = [grid.rt.views.main, ...grid.sides.map((side) => side.view)]
-  const history = (view: WebgpuView) =>
-    Math.max(temporalImages(grid, view), probeImages(grid, view))
-  const slowest = views.reduce((most, view) => Math.max(most, history(view)), 0)
-  return slowest + CONFIRM_IMAGES + SHADOW_IMAGES + distant * DISTANT_IMAGES
 }
