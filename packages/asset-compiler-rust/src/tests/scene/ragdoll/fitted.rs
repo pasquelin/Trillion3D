@@ -180,17 +180,32 @@ fn a_hat_or_a_staff_held_never_makes_the_body_heavier() {
     // A top hat 40 cm tall skinned to the head, then a staff from the knee to 2.4 m skinned to the
     // left hand: the body weighs what it weighs bare, every segment its share — the head and the
     // neck together, the hat's vertices growing the head's capsule within their share.
-    let hat = ("head".to_string(), [0.0, 1.82, 0.01], [0.0, 2.22, 0.01], [0.11, 0.11]);
-    let staff = ("hand_l".to_string(), [0.76, 0.6, 0.0], [0.76, 2.4, 0.0], [0.015, 0.015]);
+    let hat = (
+        "head".to_string(),
+        [0.0, 1.82, 0.01],
+        [0.0, 2.22, 0.01],
+        [0.11, 0.11],
+    );
+    let staff = (
+        "hand_l".to_string(),
+        [0.76, 0.6, 0.0],
+        [0.76, 2.4, 0.0],
+        [0.015, 0.015],
+    );
     for rig in [Rig::Mixamo, Rig::Mannequin] {
         let (bare, total) = masses(&parts(&humanoid(rig)));
         for worn in [hat.clone(), staff.clone()] {
             let key = worn.0.clone();
             let (dressed, worn_total) = masses(&parts(&humanoid_wearing(rig, &[worn])));
-            assert!((worn_total - total).abs() < 1e-3, "{rig:?} {key}: {worn_total} kg");
+            assert!(
+                (worn_total - total).abs() < 1e-3,
+                "{rig:?} {key}: {worn_total} kg"
+            );
             let head = |m: &BTreeMap<String, f64>| m["head"] + m["neck"];
             assert!((head(&dressed) - head(&bare)).abs() < 1e-4, "{rig:?} {key}");
-            let rest = bare.iter().filter(|(part, _)| !matches!(part.as_str(), "head" | "neck"));
+            let rest = bare
+                .iter()
+                .filter(|(part, _)| !matches!(part.as_str(), "head" | "neck"));
             for (part, mass) in rest {
                 assert!((dressed[part] - mass).abs() < 1e-4, "{rig:?} {key}: {part}");
             }
