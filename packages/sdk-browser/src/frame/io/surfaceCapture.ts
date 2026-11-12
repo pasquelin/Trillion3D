@@ -16,6 +16,7 @@ import type { ViewCamera } from '../../camera/world.ts'
 import {
   assertCaptureReady,
   captureAside,
+  drawLanded,
   drawResidentCut,
   renderForCapture,
 } from './captureAside.ts'
@@ -199,12 +200,12 @@ export async function captureSurfaceView(
         admitted: () => requirePagesResident(rt),
         beforeEncode: throwIfAborted,
       })
+      await drawLanded(rt, () => renderForCapture(rt, camera, aspect))
       result = copySurfaces(rt, gpuDevice, options, reserve)
       await gpuDevice.queue.onSubmittedWorkDone()
       throwIfAborted()
       if (run.lost) throw new Error('WEBGPU_LOST')
-      // Kept before the drawing lets the slot go: the result holds it from then on, never free
-      // between the two (`captureSlot.ts`).
+      // Kept before the drawing lets the slot go, never free between the two (`captureSlot.ts`).
       capture.surfaceCapture = result
     })
     // Closed or aborted as the drawing let its view go: refused, never a result handed disposed.

@@ -5,6 +5,7 @@ import {
   captureAside,
   captureImages,
   drawCaptureImages,
+  drawLanded,
   drawResidentCut,
   renderForCapture,
   startCaptureAccumulation,
@@ -42,6 +43,7 @@ export async function captureColorView(
       if (!accumulates) stopCaptureAccumulation(rt)
       return renderForCapture(rt, camera, aspect)
     })
+    await drawLanded(rt, () => renderForCapture(rt, camera, aspect))
     if (!gpu.displayTexture) throw new Error('CAPTURE_NOT_READY')
     return readGpuImage(gpuDevice, gpu.displayTexture, size.width, size.height, context.signal)
   })
