@@ -160,17 +160,9 @@ export function lightRayTraced(
   cast: CastRayTracedShadow,
 ) {
   const allowed = {
-    /** Whether directional lights may cast ray-traced shadows (true, the default), whatever they or
-     *  rayTracedShadows ask. @defaultValue true */
     directional: settings.rayTracedShadowsDirectionalLights,
-    /** Whether point lights may cast ray-traced shadows (true, the default), whatever they or
-     *  rayTracedShadows ask. @defaultValue true */
     point: settings.rayTracedShadowsPointLights,
-    /** Whether spot lights may cast ray-traced shadows (true, the default), whatever they or
-     *  rayTracedShadows ask. @defaultValue true */
     spot: settings.rayTracedShadowsSpotLights,
-    /** Whether rect lights may cast ray-traced shadows (true, the default), whatever they or
-     *  rayTracedShadows ask. @defaultValue true */
     rect: settings.rayTracedShadowsRectLights,
   }[kind]
   return (

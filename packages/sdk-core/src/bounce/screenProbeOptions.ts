@@ -1605,71 +1605,23 @@ const gatherResolutionOf = (scale: number, tracingResolution: number) =>
 /** The irradiance field's numbers from the settings. */
 function irradianceFieldOf(values: ScreenProbeValues): IrradianceFieldSettings {
   return {
-    /** The levels of probes of the irradiance field, from 1 (4 by default); each is wider than the
-     *  one before by irradianceFieldClipmapDistributionBase. Takes a whole number from 1 to 6.
-     *  @defaultValue 4 */
     clipmaps: values.irradianceFieldNumClipmaps,
-    /** The extent of the first level of the irradiance field, in metres (50 by default). Takes a
-     *  number from 0.01 to 1000000. @defaultValue 50 */
     worldExtent: values.irradianceFieldClipmapWorldExtent,
-    /** The base of the power that sizes each next level of the irradiance field against the first
-     *  (2 by default). Takes a number from 1 to 16. @defaultValue 2 */
     distributionBase: values.irradianceFieldClipmapDistributionBase,
-    /** The probes of the irradiance field traced each image, in the cost of a whole map each (100
-     *  by default). Takes a whole number of at least 0. @defaultValue 100 */
     budget: values.irradianceFieldNumProbesToTraceBudget,
-    /** The cells a side of a level of the irradiance field's probe placement grid, from 1 to 256
-     *  (64 by default). Takes a whole number from 1 to 256. @defaultValue 64 */
     gridResolution: values.irradianceFieldGridResolution,
-    /** The texels a side of a probe's radiance map in the irradiance field, 8 to 64 (16 by
-     *  default): the rays traced for a probe are its square. Takes a whole number from 8 to 64.
-     *  @defaultValue 16 */
     probeResolution: values.irradianceFieldProbeResolution,
-    /** The texels a side of a probe's irradiance map in the irradiance field (6 by default). Takes
-     *  a whole number from 1 to 32. @defaultValue 6 */
     irradianceResolution: values.irradianceFieldIrradianceProbeResolution,
-    /** The texels a side of a probe's occlusion map in the irradiance field (16 by default). Takes
-     *  a whole number from 1 to 64. @defaultValue 16 */
     occlusionResolution: values.irradianceFieldOcclusionProbeResolution,
-    /** The levels of detail of the radiance maps of the irradiance field, 1 to 3 (3 by default).
-     *  Takes a whole number from 1 to 3. @defaultValue 3 */
     mipmaps: values.irradianceFieldNumMipmaps,
-    /** The probes along a side of the irradiance field's atlas, 1 to 255 (128 by default): the
-     *  memory the field holds; past it the cells go unanswered. Takes a whole number from 1 to 255.
-     *  @defaultValue 128 */
     atlasProbes: values.irradianceFieldProbeAtlasResolutionInProbes,
-    /** The bias off the surface, along its normal and toward the viewer, the occlusion of a probe
-     *  is read at to avoid self-occlusion, as a share of three quarters of a cell (0.8 by default).
-     *  Takes a number from 0 to 100. @defaultValue 0.8 */
     occlusionBias: values.irradianceFieldProbeOcclusionBias,
-    /** The radius of the short-range occlusion the irradiance field gathers with, in pixels (32 by
-     *  default). Takes a number from 0 to 4096. @defaultValue 32 */
     shortRangeRadius: values.irradianceFieldShortRangeAORadius,
-    /** The reduction the irradiance field is interpolated and shaded at, 1 or 2 (2 by default).
-     *  Takes a whole number from 1 to 2. @defaultValue 2 */
     interpolateDownsample: values.irradianceFieldInterpolateDownsampleFactor,
-    /** The reduction, on top of the interpolation's, the pixels mark the irradiance field's probes
-     *  at, 1 to 8 (2 by default): too high and small geometry flickers black. Takes a whole number
-     *  from 1 to 8. @defaultValue 2 */
     markDownsample: values.irradianceFieldMarkProbesDownsampleFactor,
-    /** Whether the irradiance field places probes where an interpolation fails for want of an
-     *  unoccluded one (false by default). @defaultValue false */
     adaptivePlacement: values.irradianceFieldAdaptivePlacement,
-    /** One pixel in every tile of this many pixels a side reports the interpolation failures of the
-     *  adaptive placement, 1 to 256 (8 by default). Takes a whole number from 1 to 256.
-     *  @defaultValue 8 */
     feedbackTile: values.irradianceFieldAdaptivePlacementFeedbackTileSize,
-    /** How the irradiance field's probes are moved off the surfaces they stand too near before they
-     *  are traced: gbuffer (the default), toward the ideal place the image's pixels near the probe
-     *  show (a fifth along their normal, four fifths toward the eye, a quarter of a cell off the
-     *  surface), averaged, within a quarter of a cell of the cell's centre; globalDistanceField, to
-     *  the best of 64 places within a quarter of a cell round a probe that stands within a
-     *  twentieth of a cell of a surface of the global distance field; none, probes stay on their
-     *  cell's centre. Takes one of 'none', 'gbuffer', 'globalDistanceField'. @defaultValue
-     *  'gbuffer' */
     probeOffsetMode: values.radianceCacheIrradianceProbeOffsetMode,
-    /** The roughness past which a pixel of the irradiance field takes its diffuse light as its
-     *  rough specular (0.8 by default). @defaultValue 0.8 */
     maxRoughnessToEvaluateRoughSpecular: values.irradianceFieldMaxRoughnessToEvaluateRoughSpecular,
   }
 }

@@ -237,18 +237,37 @@ function namedEntry(initializer: ts.Expression): string | null {
   return key && entries.has(key) ? key : null
 }
 
-/** The properties of renamed tables — objects of the tables' files whose every property names a
- *  rule entry (`maxLoadingCells: WORLD_STREAMING_RULES.worldStreamingMaxLoadingCells`) —, each
- *  with the entry it names. */
+/** Whether `node` names a constant of a module's top level (a table), never a parameter nor a
+ *  local value. */
+function namesConstant(node: ts.Expression): boolean {
+  let symbol = checker.getSymbolAtLocation(node)
+  if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol)
+  const declaration = symbol?.declarations?.[0]
+  return (
+    !!declaration &&
+    ts.isVariableDeclaration(declaration) &&
+    ts.isSourceFile(declaration.parent.parent.parent)
+  )
+}
+
+/** The properties of renamed tables — objects that are a whole constant's value in the tables'
+ *  files, whose every property names a table's entry
+ *  (`maxLoadingCells: WORLD_STREAMING_RULES.worldStreamingMaxLoadingCells`) —, each with the entry
+ *  it names; never an object of values read from the settings. */
 function renamed(): Map<ts.PropertyAssignment, string> {
   const found = new Map<ts.PropertyAssignment, string>()
+  const names = (property: ts.ObjectLiteralElementLike) =>
+    ts.isPropertyAssignment(property) &&
+    ts.isPropertyAccessExpression(bare(property.initializer)) &&
+    namesConstant((bare(property.initializer) as ts.PropertyAccessExpression).expression)
+      ? namedEntry(property.initializer)
+      : null
   for (const file of new Set(tables.map((table) => table.file))) {
     const visit = (node: ts.Node) => {
       if (ts.isObjectLiteralExpression(node) && node.properties.length) {
-        const named = node.properties.map((p) =>
-          ts.isPropertyAssignment(p) ? namedEntry(p.initializer) : null,
-        )
-        if (named.every(Boolean) && !entries.has(`${file}:${node.properties[0]!.getStart()}`))
+        const named = node.properties.map(names)
+        const table = entries.has(`${file}:${node.properties[0]!.getStart()}`)
+        if (named.every(Boolean) && !table && holderOf(node)?.kind === 'constant')
           node.properties.forEach((p, i) => found.set(p as ts.PropertyAssignment, named[i]!))
       }
       ts.forEachChild(node, visit)
