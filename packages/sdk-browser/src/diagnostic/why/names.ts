@@ -269,6 +269,7 @@ export const WHY_CAUSES = [
   'reflectionRecapture',
   // The resources revision.
   'skyQuality',
+  'skyModule',
   'skyCubeLanded',
   'blueNoiseLanded',
   'taaLevel',
