@@ -1,12 +1,12 @@
 use super::*;
 use std::convert::identity;
 
-/// A part of role `role` on the side `side` its name says, on a bone of its own of rank `at` whose
-/// joint stands at `origin`, its vertices' mean at its joint.
-fn part(at: usize, (role, side): (Role, i8), origin: [f64; 3]) -> (Bone, Part) {
+/// A part of role `role` on the side `side` its name says, on a bone of its own of rank `at` named
+/// `name`, whose joint stands at `origin`, its vertices' mean at its joint.
+fn part(at: usize, name: String, (role, side): (Role, i8), origin: [f64; 3]) -> (Bone, Part) {
     let bone = Bone {
         node: at,
-        name: String::new(),
+        name,
         parent: None,
         origin,
         axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
@@ -51,15 +51,40 @@ const STAFF: (usize, [f64; 3]) = (3, [0.75, 1.88, 0.3]);
 const QUIVER: Joint = ((Role::Other, -1), [0.15, 1.3, -0.15]);
 const POUCH: Joint = ((Role::Other, 1), [-0.15, 1.0, 0.12]);
 
-/// The facing of the body of `joints`, each part on a bone of its own, its vertices' mean at its
-/// joint but where `means` sets it by rank, every joint and mean carried by `turn`.
+/// The facing of the body of `joints`, each part on a bone of its own named as a rig names a part
+/// of its role and side (`upperArm_l`, `pelvis`), its vertices' mean at its joint but where `means`
+/// sets it by rank, every joint and mean carried by `turn`.
 fn faces(
     joints: &[Joint],
     means: &[(usize, [f64; 3])],
     turn: fn([f64; 3]) -> [f64; 3],
 ) -> [f64; 3] {
-    let (mut bones, mut parts): (Vec<Bone>, Vec<Part>) = (joints.iter().enumerate())
-        .map(|(at, &(named, origin))| part(at, named, origin))
+    let named = |&((role, side), _): &Joint| {
+        format!("{}{}", role.name(), ["_l", "", "_r"][(side + 1) as usize])
+    };
+    facing_of(joints.iter().map(named).collect(), joints, means, turn)
+}
+
+/// The facing of the body of `named` — each part's bone's name, its role, the side its name says
+/// and its joint —, each part on a bone of its own, its vertices' mean at its joint.
+fn named_faces(named: &[(&str, Joint)]) -> [f64; 3] {
+    let joints: Vec<Joint> = named.iter().map(|&(_, joint)| joint).collect();
+    let names = named.iter().map(|&(name, _)| name.to_string()).collect();
+    facing_of(names, &joints, &[], identity)
+}
+
+/// The facing of the body of `joints`, each part on a bone of its own named by `names`, its
+/// vertices' mean at its joint but where `means` sets it by rank, every joint and mean carried by
+/// `turn`.
+fn facing_of(
+    names: Vec<String>,
+    joints: &[Joint],
+    means: &[(usize, [f64; 3])],
+    turn: fn([f64; 3]) -> [f64; 3],
+) -> [f64; 3] {
+    let named = joints.iter().zip(names).enumerate();
+    let (mut bones, mut parts): (Vec<Bone>, Vec<Part>) = named
+        .map(|(at, (&(role, origin), name))| part(at, name, role, origin))
         .unzip();
     for &(at, mean) in means {
         parts[at].mean = mean;
@@ -144,5 +169,83 @@ fn a_creature_faces_the_way_its_other_twins_say() {
         joints.push(((Role::Other, 1), [x, 0.5, 0.15]));
     }
     let faced = faces(&joints, &[], identity);
+    assert!(near(faced, [1.0, 0.0, 0.0]), "faces {faced:?}");
+}
+
+#[test]
+fn a_creature_pairs_its_legs_by_name_whatever_one_side_keeps() {
+    // The creature facing `+X`, its bones named, with a left fore paw kept apart after its left
+    // fore leg — a prop it grips keeps it, where its right one merged into its leg —: the paw
+    // twins nothing, fore twins fore and hind twins hind, and it faces `+X`. Paired by rank, the
+    // paw beside the right hind leg turned it 45°.
+    let faced = named_faces(&[
+        ("root", ((Role::Other, 0), [0.0, 0.6, 0.0])),
+        ("fore_l", ((Role::Other, -1), [0.3, 0.5, -0.15])),
+        ("fore_paw_l", ((Role::Other, -1), [0.3, 0.1, -0.15])),
+        ("fore_r", ((Role::Other, 1), [0.3, 0.5, 0.15])),
+        ("hind_l", ((Role::Other, -1), [-0.3, 0.5, -0.15])),
+        ("hind_r", ((Role::Other, 1), [-0.3, 0.5, 0.15])),
+    ]);
+    assert!(near(faced, [1.0, 0.0, 0.0]), "faces {faced:?}");
+}
+
+#[test]
+fn a_hunched_biped_holding_a_sword_faces_as_its_limbs_say() {
+    // A biped hunched forward, which the tree takes for no standing body (every part `other`), its
+    // bones numbered down each limb (`arm1_l` its left shoulder, `leg3_r` its right ankle), a sword
+    // gripped in its left hand kept apart: the sword twins nothing, each limb's part its mirror,
+    // and it faces `+Z`. Paired by rank, the sword took the left ankle's place and turned it 13°.
+    let faced = named_faces(&[
+        ("hips", ((Role::Other, 0), [0.0, 1.0, 0.0])),
+        ("arm1_l", ((Role::Other, -1), [0.18, 1.35, 0.15])),
+        ("arm2_l", ((Role::Other, -1), [0.25, 1.1, 0.35])),
+        ("arm3_l", ((Role::Other, -1), [0.28, 0.9, 0.45])),
+        ("sword_l", ((Role::Other, -1), [0.28, 0.85, 0.5])),
+        ("arm1_r", ((Role::Other, 1), [-0.18, 1.35, 0.15])),
+        ("arm2_r", ((Role::Other, 1), [-0.25, 1.1, 0.35])),
+        ("arm3_r", ((Role::Other, 1), [-0.28, 0.9, 0.45])),
+        ("leg1_l", ((Role::Other, -1), [0.1, 0.95, 0.0])),
+        ("leg2_l", ((Role::Other, -1), [0.1, 0.5, 0.1])),
+        ("leg3_l", ((Role::Other, -1), [0.1, 0.08, 0.0])),
+        ("leg1_r", ((Role::Other, 1), [-0.1, 0.95, 0.0])),
+        ("leg2_r", ((Role::Other, 1), [-0.1, 0.5, 0.1])),
+        ("leg3_r", ((Role::Other, 1), [-0.1, 0.08, 0.0])),
+    ]);
+    assert!(near(faced, [0.0, 0.0, 1.0]), "faces {faced:?}");
+}
+
+#[test]
+fn a_one_armed_body_faces_as_its_legs_say() {
+    // A body with its right arm alone, which neither its names nor the tree take for a human
+    // (every part `other`), the arm hanging a little forward: its legs twin their mirrors, its arm
+    // nothing, and it faces `+Z`. Paired by rank, its left leg's thigh, calf and foot twinned the
+    // right arm's upper arm, forearm and hand and turned it 12.5°.
+    let faced = named_faces(&[
+        ("pelvis", ((Role::Other, 0), [0.0, 1.0, 0.0])),
+        ("upperarm_r", ((Role::Other, 1), [-0.18, 1.45, 0.0])),
+        ("lowerarm_r", ((Role::Other, 1), [-0.2, 1.2, 0.05])),
+        ("hand_r", ((Role::Other, 1), [-0.22, 0.95, 0.15])),
+        ("thigh_l", ((Role::Other, -1), [0.1, 0.95, 0.0])),
+        ("calf_l", ((Role::Other, -1), [0.1, 0.52, 0.0])),
+        ("foot_l", ((Role::Other, -1), [0.1, 0.08, 0.0])),
+        ("thigh_r", ((Role::Other, 1), [-0.1, 0.95, 0.0])),
+        ("calf_r", ((Role::Other, 1), [-0.1, 0.52, 0.0])),
+        ("foot_r", ((Role::Other, 1), [-0.1, 0.08, 0.0])),
+    ]);
+    assert!(near(faced, [0.0, 0.0, 1.0]), "faces {faced:?}");
+}
+
+#[test]
+fn of_parts_read_alike_the_first_of_each_side_are_twins() {
+    // A creature facing `+X`, its legs named alike (`leg_l`, `leg_r`), four on its left and three
+    // on its right, its right hind leg merged into its body: the first three of each side twin,
+    // its left hind leg nothing, and it faces `+X`.
+    let mut named = vec![("body", ((Role::Other, 0), [0.0, 0.6, 0.0]))];
+    for x in [0.3, 0.1, -0.1] {
+        named.push(("leg_l", ((Role::Other, -1), [x, 0.5, -0.15])));
+        named.push(("leg_r", ((Role::Other, 1), [x, 0.5, 0.15])));
+    }
+    named.push(("leg_l", ((Role::Other, -1), [-0.3, 0.5, -0.15])));
+    let faced = named_faces(&named);
     assert!(near(faced, [1.0, 0.0, 0.0]), "faces {faced:?}");
 }
