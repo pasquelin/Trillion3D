@@ -43,9 +43,10 @@ export type BlendLighting = {
    *  view uniform and blue noise. */
   shadowView: GPUBuffer
   shadowNoise: GPUTextureView
-  /** The pool's edge bounds a fragment's trace answers a window from (`BLEND_SHADOW_EDGES_BINDING`), or a
-   *  stand-in: bound where the layout holds them. */
-  shadowEdges: GPUBuffer
+  /** The pool's edge bounds a fragment's trace answers a window from (`BLEND_SHADOW_EDGES_BINDING`), or the
+   *  pool's stand-in: present exactly where the layout holds them (`holdsShadowEdges`), which the group then
+   *  binds (`blendBindEntries`' `edges`); absent elsewhere. */
+  shadowEdges?: GPUBuffer
   /** The opaque surfaces' flags, or a stand-in: what a translucent surface's contact shadow ray reads of the surface it hits
    *  (`BLEND_BINDINGS.surfaceFlags`). */
   surfaceFlags: GPUTextureView

@@ -1,6 +1,7 @@
 import { directLightResources } from '../frame/prepare/contractLight.ts'
 import type { BlendLighting } from '../gpu/bind/blendBindEntries.ts'
-import { vsmOrStandIns } from '../lighting/shadows/vsm/frame/vsmConsumers.ts'
+import { vsmEdgesOrStandIn, vsmOrStandIns } from '../lighting/shadows/vsm/frame/vsmConsumers.ts'
+import { holdsShadowEdges } from './groupLayouts.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { lightFunctionResources } from '../lighting/lightFunction/frame.ts'
 import { cloudVertexStandIns, translucentCloudVertex } from './cloudVertex.ts'
@@ -45,8 +46,11 @@ export function blendLightResources(
   // What a fragment traces with past the maps: the projection's view and noise (`vsmTraceFactor`).
   into.shadowView = vsm.view
   into.shadowNoise = vsm.noise
-  // The pool's edge bounds the trace answers a window from, where the layout holds them (`grantsShadowEdges`).
-  into.shadowEdges = vsm.edges
+  // The pool's edge bounds the trace answers a window from, the bound pool's own, where the layout holds them
+  // (`holdsShadowEdges`): none elsewhere, where the group binds none (`blendEntries`).
+  into.shadowEdges = holdsShadowEdges(rt.vis.blendBindGroupLayout)
+    ? vsmEdgesOrStandIn(contract.vsm, placeholders)
+    : undefined
   into.tileLights = contract.tiles ?? placeholders.tiles
   // The opaque surfaces' flags, which a translucent surface's contact shadow ray reads at the surface it hits.
   into.surfaceFlags = rt.gpu.surfaces?.views()[FLAGS_VIEW] ?? placeholders.surfaceFlags
