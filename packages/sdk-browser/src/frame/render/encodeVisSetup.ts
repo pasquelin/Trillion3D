@@ -139,7 +139,7 @@ function rasterStages(
   return {
     occluders(encoder: GPUCommandEncoder, steps: ComputeRun) {
       encodeHardwareRaster(rt, device, encoder, VISIBILITY_PRIMARY_PASS, false)
-      run.gpuComputeDispatches += raster.encodeDepth(steps, RASTER_PASS_MAIN)
+      run.gpuComputeDispatches += raster.encodeDepth(steps, RASTER_PASS_MAIN, input)
     },
     rest(encoder: GPUCommandEncoder, steps: ComputeRun) {
       // Called once the cut's post pass returned: its clusters are in the list. Their decode and
@@ -151,7 +151,7 @@ function rasterStages(
         binningSteps(rt, RASTER_PASS_POST),
       )
       encodeHardwareRaster(rt, device, encoder, VISIBILITY_SECONDARY_PASS, true)
-      run.gpuComputeDispatches += raster.encodeDepth(steps, RASTER_PASS_POST)
+      run.gpuComputeDispatches += raster.encodeDepth(steps, RASTER_PASS_POST, input)
     },
     /** The depth so far, exported into the pyramid's level zero, for the primed pyramid's build,
      *  which reads it there. */

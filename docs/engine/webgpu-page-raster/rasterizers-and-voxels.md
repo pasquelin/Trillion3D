@@ -86,7 +86,12 @@ visible-cluster list): the nearest wins, a tie goes to the greater identifier.
   identifier phase tests a key against the image's final depth, the pyramid's level 0 the last build
   wrote (`rasterPasses`): the nearer of both rasters' depths, read through the cache where the plane
   of keys, bound writable beside the identifiers, would take an atomic load; a fragment behind a
-  hardware surface leaves there before its mask, its identifier one the export would drop.
+  hardware surface leaves there before its mask, its identifier one the export would drop. Before the
+  software depth of each pass, one dispatch seeds the plane of keys with the hardware half's depth
+  (`visibility/raster/depthSeed.ts`: each key the greater of its own and the hardware depth's bits), so
+  a cutout fragment behind a hardware surface also leaves at the depth phase's read; the export compares
+  a software key with that same stored depth, so no winner moves, the layer-0 unit included. Its
+  pipeline compiles off the frame; until it lands the plane is not seeded.
 
 Difference: fragments of different identifiers at the same depth from the hardware raster alone go to
 the later draw (depth test greater or equal). The host switch

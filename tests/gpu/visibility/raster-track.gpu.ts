@@ -15,7 +15,14 @@ import type { RasterReading, RasterVariant } from './rasterTrackPage.ts'
 import { compareReadings, softwarePixels } from './readings.ts'
 
 /** The lots' world, then each variant, the witness among them. */
-const VARIANTS: RasterVariant[] = ['lot', 'lot', 'unordered', 'readsOpaque', 'atomicIds']
+const VARIANTS: RasterVariant[] = [
+  'lot',
+  'lot',
+  'unordered',
+  'readsOpaque',
+  'atomicIds',
+  'unseeded',
+]
 /** The variants that turn a setting off instead of giving a module back its text. */
 const SETTINGS: readonly RasterVariant[] = ['lot', 'unordered']
 /** The fewest pixels the software raster must win: a scene of few would prove little of its steps. */
