@@ -26,11 +26,11 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
  * fields are (`../distanceField/hlodObjects.ts`), the very roots the distance fields' scene placed
  * (`MeshFieldScene.roots`), while the cut draws their actors. A placement is told to the cache
  * (`setPlacement`) when it appears, moves or is shown again, and forgotten (`removePlacement`) when
- * its root is gone or hidden; one whose material was written since is invalidated, its pages captured
- * again. Each placement has a number — a small whole number, kept while it stands — that names it to
- * the tables and to the raster of the cards; it is held under the key of the world it stands at now
- * (`keyOf`, the distance fields' too), so a placement that moved is the same one when the roots are
- * read again as a whole.
+ * its root is gone or hidden; one whose material was written since is told again what it wears and
+ * invalidated, its pages captured again. Each placement has a number — a small whole number, kept
+ * while it stands — that names it to the tables and to the raster of the cards; it is held under the
+ * key of the world it stands at now (`keyOf`, the distance fields' too), so a placement that moved is
+ * the same one when the roots are read again as a whole.
  *
  * The roots are read as they are, never changed. The whole table is walked again only when the roots'
  * list changed shape; an image otherwise polls the placements it holds, and only when what a poll reads
@@ -295,9 +295,10 @@ function resync(state: PlacementState, cache: SurfaceCache, roots: readonly Card
 }
 
 /** Brings the placement `entry` to the state of its roots: moved, shown or hidden, its object's
- *  lighting channels changed (`channelsOf`, by the placement), its material written. A placement
- *  none of whose roots was written since it was last brought there, its channels, the rays and the
- *  surfaces as they were, is left as it is. */
+ *  lighting channels changed (`channelsOf`, by the placement), its material written — told again what
+ *  it wears, which a write in place may change (its emission, its alpha mode), and its pages captured
+ *  again. A placement none of whose roots was written since it was last brought there, its channels,
+ *  the rays and the surfaces as they were, is left as it is. */
 function pollEntry(
   state: PlacementState,
   cache: SurfaceCache,
@@ -316,19 +317,14 @@ function pollEntry(
   }
   const version = entry.root.worldAt ?? 0
   const channels = channelsOf(entry.rank)
-  if (
-    !entry.live ||
-    version !== entry.version ||
-    channels !== entry.channels ||
-    shown !== entry.shown
-  )
-    tell(state, cache, entry, channels, hardware)
   const surfaceVersion = surfacesVersion(entry.roots)
-  if (surfaceVersion !== entry.surfaceVersion || shown !== entry.shown) {
-    entry.surfaceVersion = surfaceVersion
-    entry.shown = shown
-    invalidatePlacement(cache, entry.id)
-  }
+  const worn = surfaceVersion !== entry.surfaceVersion || shown !== entry.shown
+  if (worn || !entry.live || version !== entry.version || channels !== entry.channels)
+    tell(state, cache, entry, channels, hardware)
+  if (!worn) return
+  entry.surfaceVersion = surfaceVersion
+  entry.shown = shown
+  invalidatePlacement(cache, entry.id)
 }
 
 /** Brings each placement held to the state of its roots (`pollEntry`). */
