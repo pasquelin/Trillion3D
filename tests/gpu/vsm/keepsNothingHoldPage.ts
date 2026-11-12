@@ -54,12 +54,13 @@ export type CaseName = keyof typeof CASES
 type World = ReturnType<typeof createWorld>
 
 /** What a case's world did: whether it held, the images it drew before, why the last was drawn,
- *  and the shadow maps of its last frame. */
+ *  the shadow maps of its last frame, and, with a view beside, the images that view drew. */
 export interface HoldReading {
   held: boolean
   drawn: number
   lastBecause: string | null
   maps: number | null
+  sideImages?: number
 }
 
 /** The device of the world's session, once the first frames have opened it. */
@@ -162,7 +163,7 @@ async function holding(world: World, device: GPUDevice): Promise<HoldReading> {
 
 /** A second view of the scene beside the main one (`world.addView`), in a canvas of its own and
  *  through a camera of its own, from the other side: drawn in turn with the main view, each with its
- *  own view revision. What takes its canvas away. */
+ *  own view revision. The images it drew so far (its `onFrame`), and what takes its canvas away. */
 function addSideView(world: World) {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'width:160px;height:90px;display:block'
@@ -171,24 +172,28 @@ function addSideView(world: World) {
   camera.position.set(-4, 3.5, 6)
   camera.lookAt(0, 0.3, 0)
   camera.updateMatrixWorld(true)
-  world.addView({ canvas, camera, renderScale: 1, temporalAntialiasing: false })
-  return () => canvas.remove()
+  const view = world.addView({ canvas, camera, renderScale: 1, temporalAntialiasing: false })
+  let images = 0
+  view.onFrame(() => images++)
+  return { images: () => images, remove: () => canvas.remove() }
 }
 
 /** One case in a fresh world, drawn until its view holds or the proofs' settle budget is spent;
- *  `distantTwoViews` draws a second view beside (`addSideView`). */
+ *  `distantTwoViews` draws a second view beside (`addSideView`), the images it drew before the hold
+ *  was read in its reading (`sideImages`). */
 async function holdOf(name: CaseName): Promise<HoldReading> {
   const { settings, lamp, standIn } = CASES[name]
   const { world, close } = openWorld(settings)
-  let side = () => {}
+  let side: ReturnType<typeof addSideView> | undefined
   try {
     await world.ready
     furnish(world, lamp, standIn)
     if (name === 'distantTwoViews') side = addSideView(world)
-    return await holding(world, await openedDevice(world))
+    const reading = await holding(world, await openedDevice(world))
+    return side ? { ...reading, sideImages: side.images() } : reading
   } finally {
     close()
-    side()
+    side?.remove()
   }
 }
 

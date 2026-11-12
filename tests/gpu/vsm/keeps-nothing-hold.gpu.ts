@@ -43,6 +43,11 @@ test('a still world whose maps draw on without anything moving is held: a first-
       true,
       `${name}: drawn ${reading.drawn} images, the last for ${reading.lastBecause}`,
     )
+  // The view beside drew before the hold was read: the two views were drawn in turn.
+  assert.ok(
+    (readings.distantTwoViews.sideImages ?? 0) > 0,
+    `the side view drew ${readings.distantTwoViews.sideImages} images`,
+  )
   // The distant spot's box moved: held again, its shadow the fresh one.
   const { still, moved, freshHeld, againstBefore, againstFresh } = distantMoved
   assert.deepEqual([still.held, moved.held, freshHeld.held], [true, true, true])
