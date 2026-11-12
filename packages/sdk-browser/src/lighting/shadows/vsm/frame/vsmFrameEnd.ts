@@ -8,10 +8,59 @@ import { keepFilterableHistory, keepVsmFrame } from '../pageManagementEncode.ts'
 import { noteVsmFrame, stampVsmStats } from '../../../../frame/backend/state/vsmSettle.ts'
 import type { EngineVsm } from './engineVsm.ts'
 import { vsmDescentRequestsSubmitted } from '../traversal/requests.ts'
+import { commitOnSubmit, onSettled } from '../../../../gpu/core/frameRetire.ts'
+
+/** The pages the pool of `vsm` holds are no longer known to be those its cache kept: the next frame
+ *  that shadows draws every light uncached, as a pool newly made is, reads no previous frame's
+ *  buffers and projects its mask again. */
+export function forgetVsmPages(vsm: EngineVsm) {
+  vsm.state.cache.invalidate()
+  keepVsmFrame(vsm.res, 'drop')
+  vsm.projectionHold.drop()
+}
+
+/** What a set follows of its last frame end: whether the queue took the part of the image that
+ *  carries it, and the hooks that part's encoder runs — at its submit (`commitOnSubmit`), and once
+ *  it is settled, submitted or dropped (`onSettled`). Made once a set: a frame makes none. */
+export interface VsmFrameEnd {
+  taken: boolean
+  readonly submitted: () => void
+  readonly settled: () => void
+}
+
+/** The frame end `vsm` follows (`EngineVsm.frameEnd`), made at its first. */
+function frameEndOf(vsm: EngineVsm) {
+  if (vsm.frameEnd) return vsm.frameEnd
+  const end: VsmFrameEnd = {
+    taken: true,
+    submitted: () => void (end.taken = true),
+    settled: () => {
+      if (end.taken) return
+      end.taken = true
+      forgetVsmPages(vsm)
+    },
+  }
+  return (vsm.frameEnd = end)
+}
+
+/**
+ * The frame end of `vsm`, recorded at once, stands only once the queue takes `encoder`, the part of
+ * the image that carries it: a part dropped unsubmitted — its image abandoned after the plan
+ * (`objectShadowTableAwaited`), its encode thrown, the queue refusing it or a part before it — ran
+ * none of the frame, so the pages the cache would keep from it, and the previous frame's buffers it
+ * swapped in, are forgotten as it is settled (`forgetVsmPages`): the next frame that shadows draws
+ * every light uncached, never pages that hold nothing or another frame's depths.
+ */
+function holdFrameEnd(vsm: EngineVsm, encoder: GPUCommandEncoder) {
+  const end = frameEndOf(vsm)
+  end.taken = false
+  commitOnSubmit(encoder, end.submitted)
+  onSettled(encoder, end.settled)
+}
 
 /** Frame end: the feedback copy, the uncached mark of a skipped raster and the frame data extraction
  *  (the frame's buffers become the previous frame's; a frame with no map leaves the previous one in
- *  place). */
+ *  place), all of it standing once the queue takes `encoder` (`holdFrameEnd`). */
 export function finishVsmFrame(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
   const vsm = rt.lights.vsm,
     plan = vsm?.plan
@@ -19,6 +68,7 @@ export function finishVsmFrame(rt: WebgpuPagesRuntime, encoder: GPUCommandEncode
   if (vsm?.frameScratch) vsm.frameScratch.projecting = false
   if (!vsm || !plan) return
   vsm.plan = undefined
+  holdFrameEnd(vsm, encoder)
   const hasData = plan.projectionCount > 0
   if (hasData) vsm.feedback.encode(encoder, vsm.res.feedback, vsm.res.stats)
   if (hasData && vsm.countersOn) {
