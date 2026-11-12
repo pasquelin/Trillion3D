@@ -1,6 +1,6 @@
 import { CallGraph, assertSavable } from './calls.ts'
 import { functionsFromJSON, functionsToJSON } from './functions.ts'
-import type { GraphData, Pin } from './graph.ts'
+import { ownParameter, type GraphData, type Pin } from './graph.ts'
 import { flattenClosures } from './closureFlatten.ts'
 import { MAX_CLOSURES, assertClosureTree, type ClosureOutput, type Operand } from './closures.ts'
 import { isGraphDomain } from './outputs.ts'
@@ -91,7 +91,8 @@ export class MaterialGraph extends CallGraph {
     for (const [name, pin] of Object.entries(this.outputs)) graph.output(name, pin)
     if (this.closureRoot !== undefined)
       graph.restoreClosures({ nodes: this.closureNodes, root: this.closureRoot })
-    for (const [name, value] of this.values) graph.set(name, value)
+    // Its own numbers: a vector the page writes in place is not written in the copy.
+    for (const [name, value] of this.values) graph.set(name, ownParameter(value))
     graph.signedAs(this)
     return graph
   }
