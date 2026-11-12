@@ -12,6 +12,7 @@ import { lightsFrontLayer } from '../lighting/manyLightsSampled/frame.ts'
 import { tracesTranslucent } from '../lighting/shadows/vsm/frame/vsmGates.ts'
 import { tracedTranslucencyTraced } from '../lighting/reflections/translucency/stage.ts'
 import { frontStageOf } from './frontStage.ts'
+import { drawnBlendItems } from './drawnItems.ts'
 import { blendFrontLit } from './frontStageWgsl.ts'
 import type { BlendedSurface } from './pipelines.ts'
 
@@ -28,7 +29,8 @@ const frontRead = { outputs: 0 as FrontOutputs, traced: false }
 /**
  * What the front pass of the scene's transparents writes (`FrontOutputs`), read off the scene and the
  * settings, never off the image's runs, into `frontRead` (`traced`: the trace answers the layer): none
- * where the scene holds no transparent, the view wants no front layer, or no feature reads what it
+ * where the scene holds no transparent its pass draws (`drawnBlendItems`: none a class move retired),
+ * the view wants no front layer, or no feature reads what it
  * writes (`encodeFrontPass`). The reflecting surface is written only where the trace answers the
  * front layer (`ReflectionSettings.frontLayer`) or the sampled lighting lights it
  * (`sampledLightsFrontLayer`, which also takes its base colour, of every lit model): else the
@@ -37,7 +39,8 @@ const frontRead = { outputs: 0 as FrontOutputs, traced: false }
  */
 function frontOutputsOf(rt: WebgpuPagesRuntime) {
   const { gpu, blendState } = rt
-  if (!gpu.reflection?.front.wanted || !rt.vis.blendPipelines || !blendState.blendGpu.length) return
+  if (!gpu.reflection?.front.wanted || !rt.vis.blendPipelines || !drawnBlendItems(blendState))
+    return
   return frontOutputsFor(rt, blendState.frontLit, blendState.frontOutputs)
 }
 

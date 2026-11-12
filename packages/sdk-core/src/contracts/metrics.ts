@@ -199,7 +199,8 @@ export interface FrameMetrics
    * material included; `transparentSubmittedTriangles` counts the triangles of the transparent cut
    * once each, whatever the number of passes that rasterise them — the per-pass multiplication is
    * the GPU's own, since the instance counts are written by the compaction and never read back.
-   * Null when unavailable.
+   * `transparentMeshes` counts the see-through meshes the pass draws, none a material moved out of
+   * the blend pass left behind. Null when unavailable.
    */
   transparentMeshes?: number | null
   /** See-through clusters outside the view. */ transparentFrustumRejected?: number | null
