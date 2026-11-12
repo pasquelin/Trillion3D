@@ -24,7 +24,7 @@ export interface CoplanarSource {
   /** Its object's `renderOrder`. */
   order(rank: number): number
   /** Whether it is drawn over the faces it lies on, by a layer of its own (lines, `LINE_DEPTH_LAYER`): it takes the deepest
-   *  layer a placement holds, which its own lifts it above (`layerOf`). */
+   *  layer a face is drawn on, a placement's or a compiled primitive's own, which its own lifts it above (`layerOf`). */
   drawnOver(rank: number): boolean
 }
 
@@ -79,7 +79,7 @@ interface Detector {
   /** How many placements hold each layer above 0: the deepest is the last counted. */
   readonly holding: Int32Array
   /** The placements drawn over the faces they lie on (`CoplanarSource.drawnOver`), and the layer they take: the deepest a
-   *  placement held at the last flush. */
+   *  face was drawn on at the last flush, a placement's or a compiled primitive's own. */
   overRanks: Int32Array
   overCount: number
   overLayer: number
@@ -298,8 +298,8 @@ function holdOver(s: Detector, r: number, changed: Changed) {
   changed(r)
 }
 
-/** Placement `r`'s layer: the one found for it, or for a placement drawn over the faces it lies on, the deepest one held — its
- *  own layer (`LINE_DEPTH_LAYER`) lifts it above every face, whichever it lies on. */
+/** Placement `r`'s layer: the one found for it, or for a placement drawn over the faces it lies on, the deepest a face is drawn
+ *  on — its own layer (`LINE_DEPTH_LAYER`) lifts it above every face, whichever it lies on. */
 const layerOf = (s: Detector, r: number) =>
   r >= s.ranks.layer.length ? 0 : s.ranks.over[r] ? s.overLayer : s.ranks.layer[r]
 
@@ -335,8 +335,9 @@ export const FLUSH_COST = 768
 /** The marked placements looked at again until `FLUSH_COST` is spent — those that kept their pose since the flush before
  *  first, a pile come to rest taking its layers before the bodies still in flight, then those moving, each kind oldest marked
  *  first —, then the layers of those they reach found in order: what it did, in the detector's one answer (`done`), read before
- *  the next flush. */
-function flush(s: Detector, changed: Changed): CoplanarFlush {
+ *  the next flush. `compiled` is the deepest layer a face the detector lays out none of is drawn on, a compiled primitive's own
+ *  stack (`sessionCoplanar.ts`): the placements drawn over the faces reach over it too. */
+function flush(s: Detector, changed: Changed, compiled: number): CoplanarFlush {
   const out = s.done
   out.deepest = out.clamped = out.walked = out.laid = 0
   if (!s.dirtyCount) return out
@@ -361,9 +362,11 @@ function flush(s: Detector, changed: Changed): CoplanarFlush {
   s.queue.close()
   for (let layer = DEEPEST_PLACED_LAYER; layer > 0 && !out.deepest; layer--)
     if (s.holding[layer] > 0) out.deepest = layer
-  // The placements drawn over the faces take the deepest layer: each told when it moves.
-  if (out.deepest !== s.overLayer) {
-    s.overLayer = out.deepest
+  // The placements drawn over the faces take the deepest layer a face is drawn on, placed or compiled, their own step left
+  // free above it: each told when it moves.
+  const over = Math.min(Math.max(out.deepest, compiled), DEEPEST_PLACED_LAYER)
+  if (over !== s.overLayer) {
+    s.overLayer = over
     for (let i = 0; i < s.overCount; i++) changed(s.overRanks[i])
   }
   return out
@@ -378,8 +381,9 @@ function flush(s: Detector, changed: Changed): CoplanarFlush {
  * two equal orders, the later placed is one layer up; a poster on a wall holding another, two up; a wall holding many posters
  * that do not overlap each other lifts each of them one. A placement that overlaps nothing stays on layer 0. The layers are a
  * function of the placements' faces, orders and serials alone: every order of arrival gives the same. A placement drawn over
- * the faces it lies on by a layer of its own — a line, a guide — takes the deepest layer a placement holds, so that its own
- * shows it over every face, layered or not (`CoplanarSource.drawnOver`).
+ * the faces it lies on by a layer of its own — a line, a guide — takes the deepest layer a face is drawn on, a placement's or
+ * the one the compiler stacked a primitive's own surfaces to (a decal compiled onto a face), so that its own shows it over
+ * every face, layered or not (`CoplanarSource.drawnOver`).
  *
  * Run when a placement is placed, moved, shown, hidden or ordered again (`place`, `move`, then `flush`), never per image:
  * a placement's neighbours are the entries of the plane map's buckets its faces reach — those of one plane, shown one way, in
@@ -412,11 +416,13 @@ export function createCoplanarLayers(source: CoplanarSource) {
     get pending() {
       return s.dirtyCount > 0
     },
-    /** The placements marked looked at again, and those their change moves; `changed` told of each whose layer changed. */
-    flush: (changed: Changed) => flush(s, changed),
+    /** The placements marked looked at again, and those their change moves; `changed` told of each whose layer changed;
+     *  `compiled`, the deepest layer a compiled primitive's own clusters are drawn on (`flush`). */
+    flush: (changed: Changed, compiled = 0) => flush(s, changed, compiled),
     /** Placement `r`'s layer (`layerOf`). */
     layerOf: (r: number) => layerOf(s, r),
-    /** The deepest layer a placement holds as the last flush left it: the one the placements drawn over the faces take. */
+    /** The deepest layer a placement holds as the last flush left it: the one the placements drawn over the faces take, a
+     *  face's under them, placed or compiled. */
     get deepest() {
       return s.overLayer
     },
