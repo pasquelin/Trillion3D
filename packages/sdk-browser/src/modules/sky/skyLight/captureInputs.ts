@@ -41,9 +41,9 @@ export interface SkyLightInputs {
   readonly preExposure: number
   /** The frame's index (the clouds' noise) and the time in seconds. */
   readonly frame: number
-  /** The revision of the scene's lights and environment the faces are lit by (`LightStore.epoch`:
-   *  the sun, the atmosphere, the fog): a capture over the backdrop is made again as it moves
-   *  (`captureLook.ts`). */
+  /** The revision of what the faces read of the scene's lights (`LightStore.skyInputsEpoch`: the
+   *  air, the lights of the air, the environment, the fog's sun — no lamp): a capture over the
+   *  backdrop is made again as it moves (`captureLook.ts`). */
   readonly lit?: number
   /** Where the sky light stands, in the scene, metres. */
   readonly position: readonly [number, number, number]
