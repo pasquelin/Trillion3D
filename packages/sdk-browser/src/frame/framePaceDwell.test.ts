@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
-import { delaysOf, run, turnsOf } from './cadence.fixture.ts'
+import { delaysOf, intervals, run, turnsOf } from './cadence.fixture.ts'
 import { createFramePace, paceCost, paceFrame, presentsAfter } from './framePace.ts'
 import { allowed, SHARE_C } from './paceGridRule.fixture.ts'
 import { FALL_MS, FOLLOW_MS } from './paceGridTable.fixture.ts'
@@ -53,6 +53,18 @@ test('a cost and its margin of three refreshes to the bit hold them whatever the
   assert.ok(now - fell <= 2700, `${now - fell} ms, ${pace.spacing} refreshes`)
   for (const end = now + 2000; now < end;) frame(24)
   assert.ok(three(), `${pace.spacing} refreshes, ${presentsAfter(pace)} after`)
+})
+
+test('a cost that falls from a refresh and a fraction into one turns its delay at a frame begun two refreshes after the last, never putting an image on the canvas at the tick of the one before: 8.4 ms to 5 at 120 Hz', () => {
+  // 8.4 ms: 1.13 refreshes, each image two on. Fallen to 5, the frames are begun at every refresh,
+  // each image still two on, till the costlier leave the window; a frame begun a refresh after the
+  // last at a delay of one would show its image with the last one's, that one never seen.
+  const control = createScaleControl(undefined),
+    { at } = run(control, 6, () => 8.4)
+  assert.equal(control.presentsAfter, 1, 'each image two on')
+  const fell = run(control, 4, () => 5, at)
+  assert.equal(control.presentsAfter, 0, 'the delay turned')
+  assert.ok(!intervals(fell.shown).includes(0), 'an image shown with the next')
 })
 
 /** A present's own GPU time, ms. */

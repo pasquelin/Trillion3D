@@ -93,7 +93,8 @@ export function createFramePace() {
      *  more. */
     spacing: 1,
     /** What the frames begun so far left of their spacing, refreshes, in [−½, ½): the next frame
-     *  is begun the whole refreshes nearest the spacing and it after the last. */
+     *  is begun the whole refreshes nearest the spacing and it after the last. More for one frame
+     *  where a turn to an earlier delay waits for a frame begun far enough on (`repace`). */
     ahead: 0,
     /** Whether the loop's images go on the canvas at their slot (`presentsAfter`): no view is
      *  placed over the main canvas. Else each is shown as its work ends, and only a whole spacing
@@ -211,12 +212,13 @@ export function paceFrame(
   slide(p.frames, now)
   const own = p.slotted && Math.abs(gap - p.interval * period) < 0.5 * period
   p.ahead = own ? p.ahead + p.spacing - p.interval : 0
-  repace(p, period)
+  repace(p, period, gap)
   p.interval = nextInterval(p)
 }
 
-/** The pace judged on a window that spans the sample time and holds a cost (`createFramePace`). */
-function repace(p: FramePace, period: number) {
+/** The pace judged on a window that spans the sample time and holds a cost (`createFramePace`), at a
+ *  frame begun `gap` ms after the last. */
+function repace(p: FramePace, period: number, gap: number) {
   const { frames, costs, reading, fit } = p
   if (!costs.count || !spansSample(frames)) return
   const late = frames.sums[WORK],
@@ -246,8 +248,14 @@ function repace(p: FramePace, period: number) {
     measure(costs, 0, reading)
   const noise = SURE * errorOf(costs),
     coming = comingOf(p, period),
-    delay = turned(p, noise, period, held, most, late)
-  within(p, delay, coming, noise, period, held, most, late)
+    to = turned(p, noise, period, held, most, late),
+    by = delayOf(p) - to,
+    waits = by > 0 && gap < (by + 0.5) * period
+  within(p, waits ? delayOf(p) : to, coming, noise, period, held, most, late)
+  // A frame begun within the refreshes an earlier delay saves of the last would put its image on
+  // the canvas at the last one's tick or before it, that one never seen: the turn waits for the
+  // next frame, begun that many refreshes and one after this one at least, where it is judged again.
+  if (waits) p.ahead = Math.max(p.ahead, by + 1 - p.spacing)
 }
 
 /** The reading carried by the rise the costs read to the last frame begun before the next cost is
