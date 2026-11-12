@@ -1,5 +1,10 @@
 import { wgslBlock, wgslFn } from '../../../../math/src/wgsl/decl.ts'
 
+/** The parts a copy's random number is held to (`copyRandomOf`, `../../session/world/models/copyData.ts`):
+ *  its row carries it at a part's middle, the one value every pass reads — the translucent pass
+ *  hands it over in a lane that holds no finer (`../../blend/copyLane.ts`). */
+export const COPY_RANDOM_PARTS = 16384
+
 /**
  * The share of a copy of a model's instances its fade takes away at `eye`
  * (`mgInstance.y`, one less the reference's `PerInstanceFadeAmount`), from the drawn

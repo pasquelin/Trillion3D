@@ -1,5 +1,5 @@
 import { wgslBlock, wgslFn } from '../../../math/src/wgsl/decl.ts'
-import { INSTANCE_FADE_WGSL } from '../materials/graph/instanceWgsl.ts'
+import { COPY_RANDOM_PARTS, INSTANCE_FADE_WGSL } from '../materials/graph/instanceWgsl.ts'
 import type { SurfaceProgram } from '../materials/graph/surfaceProgram.ts'
 import type { CloudVertexText } from './cloudVertexText.ts'
 
@@ -11,16 +11,17 @@ import type { CloudVertexText } from './cloudVertexText.ts'
  * (`VSOut.bary`), as the reference hands its `PerInstanceParams` over (`LocalVertexFactory.ush`). It
  * is the one lane every blend stage has free, the extras holding seven at most
  * (`water/waterBodyLane.ts`): the random number is held to the part of 16 384 it lies in, read back
- * at the part's middle — under 1, as the reference's draws are —, above the fade to a part in 511
- * and a guard of 256 between them. The lane is the same at the three corners, so the interpolation
- * leaves it whole up to a rounding the guard takes in.
+ * at the part's middle — under 1, as the reference's draws are, and the very number every other
+ * pass reads, a copy's row carrying it at a part's middle (`COPY_RANDOM_PARTS`) —, above the fade to
+ * a part in 511 and a guard of 256 between them. The lane is the same at the three corners, so the
+ * interpolation leaves it whole up to a rounding the guard takes in.
  */
 export const BLEND_COPY_LANE_WGSL = wgslBlock(
   'BLEND_COPY_LANE_WGSL',
   [INSTANCE_FADE_WGSL],
   `fn blendCopyLane(it:BlendItem)->f32{
  let fadeOut=mgInstanceFadeOut(it.fade,(it.world*vec4f(it.wpoCentre,1.0)).xyz,uni.eye);
- return min(floor(saturate(it.random)*16384.0),16383.0)*1024.0+256.0+round(saturate(fadeOut)*511.0);
+ return min(floor(saturate(it.random)*${COPY_RANDOM_PARTS}.0),${COPY_RANDOM_PARTS - 1}.0)*1024.0+256.0+round(saturate(fadeOut)*511.0);
 }`,
 )
 
@@ -30,7 +31,7 @@ export const BLEND_COPY_OF_WGSL = wgslFn(
   [],
   `fn blendCopyOf(lane:f32)->vec2f{
  let part=floor(lane/1024.0);
- return vec2f((part+0.5)/16384.0,saturate((lane-part*1024.0-256.0)/511.0));
+ return vec2f((part+0.5)/${COPY_RANDOM_PARTS}.0,saturate((lane-part*1024.0-256.0)/511.0));
 }`,
 )
 

@@ -140,7 +140,8 @@ export class InputGraph extends MathGraph {
     return this.addNode('objectPosition', { cameraRelative })
   }
   /** The random number in `[0, 1)` of the copy of a model's instances drawn, each copy its own and
-   *  the same at every image (the reference's `PerInstanceRandom`); 0 on any other object. */
+   *  the same at every image and in every pass, opaque or translucent — held to one of 16 384 parts,
+   *  at its middle (the reference's `PerInstanceRandom`); 0 on any other object. */
   perInstanceRandom() {
     return this.addNode('perInstanceRandom')
   }

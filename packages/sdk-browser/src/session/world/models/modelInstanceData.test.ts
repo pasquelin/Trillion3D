@@ -12,7 +12,7 @@ import { placedCopies } from './modelCopies.fixture.ts'
 import { ModelInstances } from './modelInstances.ts'
 import { families } from '../../host/families.ts'
 import { fadeTable } from './copyFades.ts'
-import { copyData } from './copyData.ts'
+import { copyData, copyRandomOf } from './copyData.ts'
 import { rowSwitches } from './placedRows.ts'
 
 await families.modelCopies.load()
@@ -34,10 +34,12 @@ const dataAt = (rows: PlacementRows, row: number) => [
 
 test('copy i draws the i-th number of the sequence its seed starts, the same in every world built alike', () => {
   const { grass, rows } = copies()
-  const drawn = [1, 2, 3].map((row) => dataAt(rows, row)[0]!)
-  assert.deepEqual(drawn, [...copyData(grass).random], 'copy i at rank 1 + i')
+  const carried = [1, 2, 3].map((row) => dataAt(rows, row)[0]!),
+    drawn = [...copyData(grass).random]
+  // A row carries its number held to its part, the value every pass reads (`copyRandomOf`).
+  assert.deepEqual(carried, drawn.map(copyRandomOf), 'copy i at rank 1 + i')
   assert.ok(drawn.every((r) => r >= 0 && r < 1))
-  assert.equal(new Set(drawn).size, 3, 'a number a copy')
+  assert.equal(new Set(carried).size, 3, 'a number a copy')
   assert.equal(dataAt(rows, 0)[0], 0, 'the model’s own placement carries none')
   // Seeded anew (0, the reference's default): the same in a world built alike, another placement's
   // its own.
@@ -61,7 +63,7 @@ test('a seed written draws another sequence and writes every copy again; 0 seeds
   const next = lcgFractions(7)
   assert.deepEqual(
     [1, 2, 3].map((row) => dataAt(rows, row)[0]),
-    [next(), next(), next()].map(Math.fround),
+    [next(), next(), next()].map((drawn) => copyRandomOf(Math.fround(drawn))),
   )
   grass.instancingRandomSeed = 7
   assert.equal(told.length, 1, 'the same seed writes nothing')
