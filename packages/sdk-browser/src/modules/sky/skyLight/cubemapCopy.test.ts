@@ -69,6 +69,9 @@ test('a picture turned about the up axis is copied turned: each face’s block c
     Array(CUBE_FACES).fill(COPY_PANORAMA_ENTRY),
     'each face copied by the panorama program',
   )
+  // The program's read of the picture, its arguments up to the statement's end: one of them is the
+  // block's turn, whatever calls stand before it.
   const program = COPY_CODE.slice(COPY_CODE.indexOf(`fn ${COPY_PANORAMA_ENTRY}`))
-  assert.match(program, /backdropCubeRead\([^)]*copy\.rotation\.xy/, 'which reads its turn there')
+  const read = /backdropCubeRead\(([\s\S]*?)\);/.exec(program)?.[1] ?? ''
+  assert.match(read, /(^|,)\s*copy\.rotation\.xy\s*(,|$)/, `which reads its turn there: ${read}`)
 })
