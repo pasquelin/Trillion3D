@@ -99,6 +99,45 @@ function tilingOf(
   return { listed, tiledCopy: listed && prepass && copiesTiled, tiledComposite: compositeTiled }
 }
 
+/** The forward sun's shadows on the water of the image, refilled at each image (`writeWaterSun`). */
+const waterSun: Pick<WaterFrame, 'sunLayer' | 'fieldSunLayer' | 'fieldSun'> = {
+  sunLayer: -1,
+  fieldSunLayer: -1,
+  fieldSun: undefined,
+}
+
+/** The forward sun's shadows on the water, where the sun is kept apart (`separated`), into `waterSun`: the layer of the projection's
+ *  mask that holds it, the classic distance-field cascade's (the water's sun mask let go where the water uses none); the water's
+ *  parameters written with the one layer both masks are read at. Whether the refraction is masked (`writeWaterParams`). */
+function writeWaterSun(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  targets: WaterTargets,
+  settings: WaterSettings,
+  separated: boolean,
+) {
+  // The sun's shadow is projected over the listed tiles (from the water's depth, before or after the shading).
+  const sunLayer = separated && waterFiltersSun(settings) ? waterSunLayer(rt, device) : -1
+  const fieldSun =
+    separated && waterFiltersField(settings, !!rt.distanceFields)
+      ? forwardFieldSun(rt, device)
+      : undefined
+  // Both masks are read at the one layer of the water's uniform (`filters.z`): the field cascade is traced into the layer the projection's mask holds the forward sun at,
+  // else the sun's own rank in the frame's projected suns, so a cascade whose rank differs from the projection's is still laid.
+  const fieldSunLayer = fieldSun ? (sunLayer >= 0 ? sunLayer : fieldSun.entry.layer) : -1
+  // The water's sun mask lives only while the water uses the field shadow.
+  if (!fieldSun) releaseFieldWaterMask(rt.gpu)
+  waterSun.sunLayer = sunLayer
+  waterSun.fieldSunLayer = fieldSunLayer
+  waterSun.fieldSun = fieldSun
+  // Both masks have a layer a sun of the frame, so the one layer names the forward sun in either. Only the projection of the shadow maps
+  // replaces the water's own shadow of the sun: the distance-field mask is multiplied on top of the water's own cascades.
+  return writeWaterParams(rt, device, targets, settings, separated, {
+    layer: fieldSunLayer >= 0 ? fieldSunLayer : sunLayer,
+    projected: sunLayer >= 0,
+  })
+}
+
 /** The frame of water of this image, or none where the image draws no water or lacks what it needs. */
 export function openWaterFrame(
   rt: WebgpuPagesRuntime,
@@ -116,29 +155,28 @@ export function openWaterFrame(
     releaseFieldWaterMask(gpu)
     return undefined
   }
+  return waterFrameOf(rt, device, encoder, pipelines, gpu.hdrView, gpu.depthView, gpu.depthTexture)
+}
+
+/** The frame of water of an image that draws water with `pipelines` over the scene's colour `hdrView` and depth: its targets, the
+ *  settings read once and the choices they make. */
+function waterFrameOf(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  pipelines: WaterPipelines,
+  hdrView: GPUTextureView,
+  depthView: GPUTextureView,
+  depthTexture: GPUTexture,
+): WaterFrame {
   const targets = waterTargetsOf(rt, device)
   // The settings of the image, one reading; the sun kept apart where the programs hold it and a setting asks.
   const settings = targets.watch.read(rt.context)
   const separated = pipelines.separate && !!waterSeparated(settings, !!rt.distanceFields)
   const prepass = settings.singleLayerWaterDepthPrepass
-  // The sun's shadow is projected over the listed tiles (from the water's depth, before or after the shading).
-  const sunLayer = separated && waterFiltersSun(settings) ? waterSunLayer(rt, device) : -1
-  const fieldSun =
-    separated && waterFiltersField(settings, !!rt.distanceFields)
-      ? forwardFieldSun(rt, device)
-      : undefined
-  // Both masks are read at the one layer of the water's uniform (`filters.z`): the field cascade is traced into the layer the projection's mask holds the forward sun at,
-  // else the sun's own rank in the frame's projected suns, so a cascade whose rank differs from the projection's is still laid.
-  const fieldSunLayer = fieldSun ? (sunLayer >= 0 ? sunLayer : fieldSun.entry.layer) : -1
-  // The water's sun mask lives only while the water uses the field shadow.
-  if (!fieldSun) releaseFieldWaterMask(rt.gpu)
-  // Both masks have a layer a sun of the frame, so the one layer names the forward sun in either. Only the projection of the shadow maps
-  // replaces the water's own shadow of the sun: the distance-field mask is multiplied on top of the water's own cascades.
-  const masked = writeWaterParams(rt, device, targets, settings, separated, {
-    layer: fieldSunLayer >= 0 ? fieldSunLayer : sunLayer,
-    projected: sunLayer >= 0,
-  })
-  const [width, height] = gpu.targetSize
+  const masked = writeWaterSun(rt, device, targets, settings, separated)
+  const { sunLayer, fieldSunLayer, fieldSun } = waterSun
+  const [width, height] = rt.gpu.targetSize
   const reflects = settings.singleLayerWaterReflection !== 'disabled'
   const tiling = tilingOf(
     settings,
@@ -151,14 +189,14 @@ export function openWaterFrame(
     rt,
     device,
     encoder,
-    hdrView: gpu.hdrView,
-    depthView: gpu.depthView,
-    depthTexture: gpu.depthTexture,
+    hdrView,
+    depthView,
+    depthTexture,
     pipelines,
     exclusions: pipelines.exclusion ? waterExclusionsOf(rt, device, targets) : undefined,
     targets,
     stages: waterScenePipelines(device),
-    scene: waterSceneGroups(device, targets, gpu.hdrView, gpu.depthView),
+    scene: waterSceneGroups(device, targets, hdrView, depthView),
     settings,
     width,
     height,

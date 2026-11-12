@@ -17,6 +17,7 @@ import { REFLECTION_GROUP } from '../viewLayout.ts'
 import { encodeClosureFlags } from '../closureFlags.ts'
 import type { SurfaceBuffer } from '../../../materials/surface/surfaceBuffer.ts'
 import type { ClosureSide } from '../closureSides.ts'
+import type { ReflectionGrids } from '../grids.ts'
 import type { ClosureTiles } from '../../../visibility/closureTiles/closureTiles.ts'
 import { classifyGroups } from '../tiles.ts'
 import type { MeshStageRun } from '../../bounce/screen/meshStage.ts'
@@ -293,6 +294,257 @@ function dispatchHardwareScene(
   pass.dispatchWorkgroupsIndirect(over, 0)
 }
 
+type Kernel = (typeof KERNELS)[number]
+
+/** The stage that casts the opaque surface's rays through the scene's triangles, and its groups for the image (`hardwareTraceGroups`). */
+interface TracedScene {
+  stage: HardwareStage
+  groups: ReturnType<typeof hardwareTraceGroups>
+}
+
+/** One image's trace as its passes read it (`encodeReflectionTrace`). */
+interface TraceRun {
+  reflection: TraceResources
+  stages: TraceStages
+  inputs: TraceInputs
+  /** The trace's groups 0 (`traceGroups`). */
+  groups: ReturnType<typeof traceGroups>
+  depthGroup: GPUBindGroup
+  size: readonly [number, number]
+  block: readonly [number, number]
+  frontBlock: readonly [number, number]
+  grid: readonly [number, number]
+  reconstruct: readonly [boolean, boolean]
+  /** The surfaces the image traces. */
+  sides: typeof OPAQUE | typeof BOTH
+  /** The history's parity of the image. */
+  parity: number
+  /** The trace through the scene's triangles, where the image has one. */
+  traced: TracedScene | undefined
+  meshes: MeshStageRun | undefined
+  cache: RadianceCacheStage | undefined
+  lit: HitLightingRun | undefined
+  closures: ClosureInputs | undefined
+  /** The kernels of a closure's classification, where a closure past the first is traced (`closureClassifyKernels`). */
+  classifier: ReturnType<typeof closureClassifyKernels>
+  /** The ranks of the closure sides traced this image (`closuresTraced`). */
+  past: readonly number[]
+}
+
+/** The image's trace as its passes read it, refilled at each image: an image allocates none. */
+const traceRun = {} as TraceRun
+/** The image's trace through the scene's triangles, refilled at each image. */
+const tracedScene = {} as TracedScene
+
+/** `hardware` and its groups over the image's scene rays `rays`, its hits' buffers sized on `grid`. */
+function tracedSceneOf(
+  reflection: TraceResources,
+  inputs: TraceInputs,
+  rays: NonNullable<TraceInputs['rays']>,
+  hardware: HardwareStage,
+  grid: readonly [number, number],
+) {
+  tracedScene.stage = hardware
+  tracedScene.groups = hardwareTraceGroups(reflection, inputs, rays, hardware.light, {
+    lit: hardware.lit,
+    grid,
+  })
+  return tracedScene
+}
+
+/** The hit lighting's lists emptied as the image starts them, the opaque surface's and those of the closure sides traced this image, where the image lights hits again. */
+function resetLitSides(encoder: GPUCommandEncoder, run: TraceRun) {
+  const { lit, reflection, inputs } = run
+  if (!lit || !run.traced) return
+  litScratch.length = 0
+  for (const at of run.past) litScratch.push(litSideOf(reflection.closureSides!.sides[at]!, inputs))
+  resetHitLighting(encoder, reflection, run.grid, lit.vertices, litScratch)
+}
+
+/** The kernels `kernels` of the surface `side` over its lists `grids`: the clear of the unused tracing tiles only where its resolve reads a texel of another tile; for the
+ *  opaque surface, the radiance cache's limits before the screen stage, the meshes' fields stage before the scene stage and the trace through the triangles after it. */
+function dispatchSurfaceKernels(
+  pass: GPUComputePassEncoder,
+  run: TraceRun,
+  kernels: readonly Kernel[],
+  side: 'opaque' | 'front',
+  grids: ReflectionGrids,
+) {
+  const { reflection, stages, groups, parity, meshes, traced } = run
+  const opaque = side === 'opaque'
+  for (const kernel of kernels) {
+    if (
+      kernel === 'clearTracing' &&
+      !readsNeighbours(side, run.block, run.frontBlock, run.reconstruct)
+    )
+      continue
+    if (kernel === 'screen' && opaque) run.cache?.limits(pass, grids.tracing)
+    if (kernel === 'scene' && opaque && meshes)
+      dispatchReflectionMeshes(pass, groups.opaque, parity, meshes, reflection.grids)
+    pass.setPipeline(stages[side][kernel])
+    pass.setBindGroup(0, groups[side][kernel][parity])
+    pass.dispatchWorkgroupsIndirect(grids[LISTS[kernel]], 0)
+    if (kernel === 'scene' && opaque && traced)
+      dispatchHardwareScene(pass, traced, traced.groups.hits, traced.groups.opaque, grids.refined)
+  }
+}
+
+/** What the pass `label` runs for the surface `side`: its tiles classified over the grid of this image's blocks in the trace pass, the opaque surface's hits lit
+ *  again in the hit lighting pass, its kernels `kernels`, and the opaque surface's reads of the radiance cache in the scene pass. */
+function encodeSurface(
+  pass: GPUComputePassEncoder,
+  run: TraceRun,
+  label: string,
+  kernels: readonly Kernel[],
+  side: 'opaque' | 'front',
+) {
+  const { reflection, inputs, lit, traced } = run
+  const opaque = side === 'opaque'
+  const grids = opaque ? reflection.grids : reflection.front.grids
+  if (label === REFLECTION_TRACE_PASS) {
+    pass.setPipeline(run.stages[side].classify)
+    pass.setBindGroup(0, run.groups[side].classify[run.parity])
+    const [x, y] = classifyGroups(run.size, opaque ? run.block : run.frontBlock, classifying)
+    pass.dispatchWorkgroups(x, y)
+  }
+  if (label === REFLECTION_HIT_LIGHTING_PASS && opaque && lit && traced && inputs.rays)
+    encodeHitLighting(
+      pass,
+      lit,
+      reflection,
+      inputs,
+      inputs.rays,
+      'opaque',
+      traced.groups,
+      run.grid,
+      run.depthGroup,
+    )
+  dispatchSurfaceKernels(pass, run, kernels, side, grids)
+  // The rays that met nothing within the distance the cache shortened them to, given the cache's light (`../radianceCache/wgsl.ts`).
+  if (label === REFLECTION_SCENE_PASS && opaque) run.cache?.reads(pass, grids.tracing)
+}
+
+/** The tiles of the closure `side`'s overflow tiles alone: their tracing tiles marked, listed, and classified (`closureClassify.ts`). */
+function classifyClosure(pass: GPUComputePassEncoder, run: TraceRun, side: ClosureSide) {
+  const classifier = run.classifier!
+  const tiles = run.closures!.tiles!
+  const tiled = closureClassifyGroups(
+    run.reflection.device,
+    classifier.layouts,
+    side,
+    run.inputs.closureNormals![side.closure - 1]!,
+    side.lobesView,
+    tiles,
+  )
+  pass.setPipeline(classifier.mark)
+  pass.setBindGroup(0, tiled.mark)
+  pass.dispatchWorkgroupsIndirect(tiles.args, closureArgsAt(side.closure))
+  pass.setPipeline(classifier.list)
+  pass.setBindGroup(0, tiled.list)
+  pass.dispatchWorkgroups(listGroups(run.grid))
+  pass.setPipeline(classifier.classify)
+  pass.setBindGroup(0, tiled.classify)
+  pass.dispatchWorkgroupsIndirect(side.marked, 0)
+}
+
+/** The kernels `kernels` of the closure side of rank `at`, the opaque surface's over the closure's own groups and lists, its scene path the opaque surface's: the
+ *  meshes' fields stage, the radiance cache's limits, the triangles' trace. */
+function dispatchClosureKernels(
+  pass: GPUComputePassEncoder,
+  run: TraceRun,
+  kernels: readonly Kernel[],
+  side: ClosureSide,
+  at: number,
+) {
+  const { reflection, stages, parity, meshes, traced } = run
+  const own = run.groups.closures[at]!
+  const { grids } = side
+  for (const kernel of kernels) {
+    if (
+      kernel === 'clearTracing' &&
+      !readsNeighbours('opaque', run.block, run.frontBlock, run.reconstruct)
+    )
+      continue
+    if (kernel === 'screen') run.cache?.limits(pass, grids.tracing)
+    if (kernel === 'scene' && meshes) {
+      const listed = reflectionMeshLists(stages.layouts, reflection.device, grids.meshRays!)
+      if (listed) dispatchReflectionMeshes(pass, own, parity, meshes, grids, listed)
+    }
+    pass.setPipeline(stages.opaque[kernel])
+    pass.setBindGroup(0, own[kernel][parity])
+    pass.dispatchWorkgroupsIndirect(grids[LISTS[kernel]], 0)
+    if (kernel === 'scene' && traced) {
+      const answer = traced.groups.closures[at]
+      if (answer) dispatchHardwareScene(pass, traced, answer.hits, answer.surface, grids.refined)
+    }
+  }
+}
+
+/** What the pass `label` runs for the closure side of rank `at`: its tiles classified over its overflow tiles in the trace pass, its hits lit again in the hit
+ *  lighting pass, its kernels `kernels`, and its reads of the radiance cache in the scene pass. */
+function encodeClosure(
+  pass: GPUComputePassEncoder,
+  run: TraceRun,
+  label: string,
+  kernels: readonly Kernel[],
+  at: number,
+) {
+  const { reflection, inputs, lit, traced } = run
+  const side = reflection.closureSides!.sides[at]!
+  if (label === REFLECTION_TRACE_PASS) classifyClosure(pass, run, side)
+  if (label === REFLECTION_HIT_LIGHTING_PASS && lit && traced && inputs.rays)
+    encodeHitLighting(
+      pass,
+      lit,
+      reflection,
+      inputs,
+      inputs.rays,
+      litSideOf(side, inputs),
+      traced.groups,
+      run.grid,
+      run.depthGroup,
+    )
+  dispatchClosureKernels(pass, run, kernels, side, at)
+  if (label === REFLECTION_SCENE_PASS) run.cache?.reads(pass, side.grids.tracing)
+}
+
+/** The pass `label` of the image's trace (`PASSES`) on `encoder`: opened, its kernels `kernels` run for each surface then each closure side traced, the depth
+ *  kept in the last, and ended. The hit lighting pass exists only for an image that lights hits again. */
+function encodeTracePass(
+  encoder: GPUCommandEncoder,
+  run: TraceRun,
+  label: string,
+  kernels: readonly Kernel[],
+) {
+  if (label === REFLECTION_HIT_LIGHTING_PASS && !(run.lit && run.traced && run.inputs.rays)) return
+  const pass = encoder.beginComputePass({ label })
+  // The depth pyramid's group, every kernel's: set once, kept across their pipelines.
+  pass.setBindGroup(REFLECTION_GROUP, run.depthGroup)
+  for (const side of run.sides) encodeSurface(pass, run, label, kernels, side)
+  for (const at of run.past) encodeClosure(pass, run, label, kernels, at)
+  // The depth this image's march walked (`reflectionKeptDepth`, `../past.ts`: the opaque one, the nearest transparent folded over it where the image folds the transparents), kept after every kernel that reads the last image's, for the next image's hits.
+  if (label === REFLECTION_KEEP_DEPTH_PASS) {
+    pass.setPipeline(run.stages.keepDepth)
+    pass.setBindGroup(0, run.groups.keepDepth)
+    pass.dispatchWorkgroups(
+      ceilDiv(run.size[0], REFLECTION_SIDE),
+      ceilDiv(run.size[1], REFLECTION_SIDE),
+    )
+  }
+  pass.end()
+}
+
+/** A closure whose layers no trace wrote yet reads the first closure's, which the trace just wrote; one traced has its own from then on. Where no surface has the
+ *  closure (`closures` none) no pixel reads its layers: nothing is copied. */
+function copyUnwrittenClosures(encoder: GPUCommandEncoder, run: TraceRun) {
+  const closureSides = run.closures ? run.reflection.closureSides?.sides : undefined
+  for (let at = 0; closureSides && at < closureSides.length; at++) {
+    const side = closureSides[at]!
+    if (run.past.includes(at)) side.written = true
+    else if (!side.written) side.copyFirst(encoder)
+  }
+}
+
 /**
  * The reflections of the pixels of `size` in the trace's three passes on `encoder` (`PASSES`), each
  * opened, filled and ended in turn (`trace.ts`): for the opaque surface — and, with `front`, the image's
@@ -333,152 +585,35 @@ export function encodeReflectionTrace(
   lit?: HitLightingRun,
   closures?: ClosureInputs,
 ) {
-  const groups = traceGroups(reflection, stages, stages.layouts, inputs)
-  const traced =
+  const run = traceRun
+  run.reflection = reflection
+  run.stages = stages
+  run.inputs = inputs
+  run.depthGroup = depthGroup
+  run.size = size
+  run.block = block
+  run.frontBlock = frontBlock
+  run.grid = grid
+  run.reconstruct = reconstruct
+  run.meshes = meshes
+  run.cache = cache
+  run.lit = lit
+  run.closures = closures
+  run.groups = traceGroups(reflection, stages, stages.layouts, inputs)
+  run.traced =
     hardware && inputs.rays
-      ? {
-          stage: hardware,
-          groups: hardwareTraceGroups(reflection, inputs, inputs.rays, hardware.light, {
-            lit: hardware.lit,
-            grid,
-          }),
-        }
+      ? tracedSceneOf(reflection, inputs, inputs.rays, hardware, grid)
       : undefined
-  const parity = (reflection.trace.parity ^= 1)
-  const sides = front ? BOTH : OPAQUE
-  resetHeads(encoder, reflection, sides)
-  const classifier =
+  reflection.trace.parity ^= 1
+  run.parity = reflection.trace.parity
+  run.sides = front ? BOTH : OPAQUE
+  resetHeads(encoder, reflection, run.sides)
+  run.classifier =
     closures && reflection.closureSides?.sides.length
       ? closureClassifyKernels(reflection.device, stages.group)
       : undefined
-  const past = closuresTraced(encoder, reflection, groups.closures, closures, classifier)
-  if (lit && traced) {
-    litScratch.length = 0
-    for (const at of past) litScratch.push(litSideOf(reflection.closureSides!.sides[at]!, inputs))
-    resetHitLighting(encoder, reflection, grid, lit.vertices, litScratch)
-  }
-  for (const { label, kernels } of PASSES) {
-    // The hit lighting pass exists only for an image that lights hits again.
-    if (label === REFLECTION_HIT_LIGHTING_PASS && !(lit && traced && inputs.rays)) continue
-    const pass = encoder.beginComputePass({ label })
-    // The depth pyramid's group, every kernel's: set once, kept across their pipelines.
-    pass.setBindGroup(REFLECTION_GROUP, depthGroup)
-    for (const side of sides) {
-      const grids = side === 'opaque' ? reflection.grids : reflection.front.grids
-      if (label === REFLECTION_TRACE_PASS) {
-        pass.setPipeline(stages[side].classify)
-        pass.setBindGroup(0, groups[side].classify[parity])
-        const [x, y] = classifyGroups(size, side === 'opaque' ? block : frontBlock, classifying)
-        pass.dispatchWorkgroups(x, y)
-      }
-      if (
-        label === REFLECTION_HIT_LIGHTING_PASS &&
-        side === 'opaque' &&
-        lit &&
-        traced &&
-        inputs.rays
-      )
-        encodeHitLighting(
-          pass,
-          lit,
-          reflection,
-          inputs,
-          inputs.rays,
-          side,
-          traced.groups,
-          grid,
-          depthGroup,
-        )
-      for (const kernel of kernels) {
-        if (kernel === 'clearTracing' && !readsNeighbours(side, block, frontBlock, reconstruct))
-          continue
-        if (kernel === 'screen' && side === 'opaque') cache?.limits(pass, grids.tracing)
-        if (kernel === 'scene' && side === 'opaque' && meshes)
-          dispatchReflectionMeshes(pass, groups.opaque, parity, meshes, reflection.grids)
-        pass.setPipeline(stages[side][kernel])
-        pass.setBindGroup(0, groups[side][kernel][parity])
-        pass.dispatchWorkgroupsIndirect(grids[LISTS[kernel]], 0)
-        if (kernel === 'scene' && side === 'opaque' && traced)
-          dispatchHardwareScene(
-            pass,
-            traced,
-            traced.groups.hits,
-            traced.groups.opaque,
-            grids.refined,
-          )
-      }
-      // The rays that met nothing within the distance the cache shortened them to, given the cache's light (`../radianceCache/wgsl.ts`).
-      if (label === REFLECTION_SCENE_PASS && side === 'opaque') cache?.reads(pass, grids.tracing)
-    }
-    for (const at of past) {
-      const side = reflection.closureSides!.sides[at]!
-      const own = groups.closures[at]!
-      const { grids } = side
-      if (label === REFLECTION_TRACE_PASS) {
-        // The tiles of the closure's overflow tiles alone: their tracing tiles marked, listed, and classified (`closureClassify.ts`).
-        const tiled = closureClassifyGroups(
-          reflection.device,
-          classifier!.layouts,
-          side,
-          inputs.closureNormals![side.closure - 1]!,
-          side.lobesView,
-          closures!.tiles!,
-        )
-        pass.setPipeline(classifier!.mark)
-        pass.setBindGroup(0, tiled.mark)
-        pass.dispatchWorkgroupsIndirect(closures!.tiles!.args, closureArgsAt(side.closure))
-        pass.setPipeline(classifier!.list)
-        pass.setBindGroup(0, tiled.list)
-        pass.dispatchWorkgroups(listGroups(grid))
-        pass.setPipeline(classifier!.classify)
-        pass.setBindGroup(0, tiled.classify)
-        pass.dispatchWorkgroupsIndirect(side.marked, 0)
-      }
-      if (label === REFLECTION_HIT_LIGHTING_PASS && lit && traced && inputs.rays)
-        encodeHitLighting(
-          pass,
-          lit,
-          reflection,
-          inputs,
-          inputs.rays,
-          litSideOf(side, inputs),
-          traced.groups,
-          grid,
-          depthGroup,
-        )
-      // The scene path of the closure is the opaque surface's: the meshes' fields stage, the radiance cache's limits and reads, the triangles' trace.
-      for (const kernel of kernels) {
-        if (kernel === 'clearTracing' && !readsNeighbours('opaque', block, frontBlock, reconstruct))
-          continue
-        if (kernel === 'screen') cache?.limits(pass, grids.tracing)
-        if (kernel === 'scene' && meshes) {
-          const listed = reflectionMeshLists(stages.layouts, reflection.device, grids.meshRays!)
-          if (listed) dispatchReflectionMeshes(pass, own, parity, meshes, grids, listed)
-        }
-        pass.setPipeline(stages.opaque[kernel])
-        pass.setBindGroup(0, own[kernel][parity])
-        pass.dispatchWorkgroupsIndirect(grids[LISTS[kernel]], 0)
-        if (kernel === 'scene' && traced) {
-          const answer = traced.groups.closures[at]
-          if (answer)
-            dispatchHardwareScene(pass, traced, answer.hits, answer.surface, grids.refined)
-        }
-      }
-      if (label === REFLECTION_SCENE_PASS) cache?.reads(pass, grids.tracing)
-    }
-    // The depth this image's march walked (`reflectionKeptDepth`, `../past.ts`: the opaque one, the nearest transparent folded over it where the image folds the transparents), kept after every kernel that reads the last image's, for the next image's hits.
-    if (label === REFLECTION_KEEP_DEPTH_PASS) {
-      pass.setPipeline(stages.keepDepth)
-      pass.setBindGroup(0, groups.keepDepth)
-      pass.dispatchWorkgroups(ceilDiv(size[0], REFLECTION_SIDE), ceilDiv(size[1], REFLECTION_SIDE))
-    }
-    pass.end()
-  }
-  // A closure whose layers no trace wrote yet reads the first closure's, which the trace just wrote; one traced has its own from then on. Where no surface has the closure (`closures` none) no pixel reads its layers: nothing is copied.
-  const closureSides = closures ? reflection.closureSides?.sides : undefined
-  for (let at = 0; closureSides && at < closureSides.length; at++) {
-    const side = closureSides[at]!
-    if (past.includes(at)) side.written = true
-    else if (!side.written) side.copyFirst(encoder)
-  }
+  run.past = closuresTraced(encoder, reflection, run.groups.closures, closures, run.classifier)
+  resetLitSides(encoder, run)
+  for (const { label, kernels } of PASSES) encodeTracePass(encoder, run, label, kernels)
+  copyUnwrittenClosures(encoder, run)
 }

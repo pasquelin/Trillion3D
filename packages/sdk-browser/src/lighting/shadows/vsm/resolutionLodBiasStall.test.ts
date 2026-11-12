@@ -47,7 +47,9 @@ test('after an overload the bias falls to none in at most one move a quantum, 33
   }
   for (let n = 0; n < VSM_PRESSURE_CALM_FRAMES; n++) assert.equal(step(), 2, 'the wait holds it')
   let moves = 0
-  for (let last = bias; bias !== 0 && frame < 2000; last = bias) if (step() !== last) moves++
+  // The fall is read on `last`, the bias the last move left: `bias` stays the 2 asserted above to the compiler.
+  for (let last: number = bias; last !== 0 && frame < 2000; last = bias)
+    if (step() !== last) moves++
   assert.equal(bias, 0, `none at frame ${frame}`)
   assert.ok(moves <= MOST_MOVES, `${moves} moves`)
   for (let n = 0; n < 100; n++) {

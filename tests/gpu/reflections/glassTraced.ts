@@ -6,6 +6,7 @@
 // pane, or answered and not read by the pane's own fragment (`glass.gpu.ts`).
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { FRONT_TRACED_FORMAT } from '../../../packages/sdk-browser/src/lighting/reflections/frontLayer.ts'
 import { SURFACE_FORMATS } from '../../../packages/sdk-browser/src/materials/surface/surfaceBuffer.ts'
 import { HEIGHT, WIDTH } from './glassView.ts'
@@ -48,7 +49,7 @@ async function wordsOf(device: GPUDevice, texture: GPUTexture) {
     device,
     device.createComputePipeline(autoKernel(module)),
     width * height * 16,
-    [Math.ceil(width / 8), Math.ceil(height / 8)],
+    [ceilDiv(width, 8), ceilDiv(height, 8)],
     { inputs: [texture.createView()], words: 'u32' },
   )
 }
