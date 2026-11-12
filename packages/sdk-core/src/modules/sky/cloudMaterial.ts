@@ -106,3 +106,11 @@ export const CLOUD_MATERIAL_RULES = /* @__PURE__ */ (() =>
 
 /** The material's settings as resolved. */
 export type CloudMaterial = SettingValues<typeof CLOUD_MATERIAL_RULES>
+
+/** Whether the clouds of `material` change with the world's time, the one way the material reads
+ *  it (`cloudMaterialStart`, `cloudStormEmissive`): the wind carries their noise — it blows along
+ *  an axis, at a scale other than 0 — or a storm flashes in them. Where neither, a cloud is the
+ *  same at every time: a held image keeps it (`cloudsMoved`), and the sky light's capture is not
+ *  made again for the time alone (`createSkyLook`). */
+export const cloudMaterialReadsTime = ({ wind, stormAmount }: CloudMaterial) =>
+  ((wind[0] !== 0 || wind[1] !== 0 || wind[2] !== 0) && wind[3] !== 0) || stormAmount !== 0
