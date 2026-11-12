@@ -2,9 +2,9 @@
 // costs it carries to the frames to come (`framePace.ts` `comingOf`).
 import { CAPACITY, gpuOf, SURE, timeOf, type Reading, type Ring } from './framePaceWindow.ts'
 
-/** The rise the costs read (`trendOf`): their GPU time's slope, ms a ms, 0 for none, and the longest
- *  time between two costs filed, ms. */
-export type Trend = { slope: number; every: number }
+/** The rise the costs read (`trendOf`): their GPU time's slope, ms a ms, 0 for none; whether they
+ *  read a fall instead; and the longest time between two costs filed, ms. */
+export type Trend = { slope: number; falls: boolean; every: number }
 
 /** What a row of `sums` holds of the costs from one to the newest, the costliest left out: their
  *  count, their times and their GPU times (as `trendOf` reads them), the squares of each and their
@@ -37,9 +37,9 @@ const fitted = { slope: 0, spread: 0, residual: 0 }
  * them before it, reads it some ten times low and under its noise; a step's first costs, their
  * newest left out, never read as a line from the cost before it, which the costs to come would
  * carry on. Else the line through them all. The slope where it stands `SURE` standard errors over
- * none, else 0 — a cost that falls, sways about its mean or holds reads none —, and the longest
- * time between two costs filed, as long as the next may take to be known. Fewer costs keep
- * `trend`: a ring a rise has just cut reads the rise before.
+ * none, else 0 — a cost that falls, sways about its mean or holds reads none —; a fall where it
+ * stands as far under none; and the longest time between two costs filed, as long as the next may
+ * take to be known. Fewer costs keep `trend`: a ring a rise has just cut reads the rise before.
  */
 export function trendOf(costs: Ring, trend: Trend) {
   const n = costs.count
@@ -76,6 +76,7 @@ export function trendOf(costs: Ring, trend: Trend) {
     error = Math.sqrt(least / (m - 4) / after.spread)
   }
   trend.slope = rise > SURE * error ? rise : 0
+  trend.falls = rise < -SURE * error
   trend.every = every
 }
 
