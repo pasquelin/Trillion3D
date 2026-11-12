@@ -15,6 +15,7 @@ import { prepared } from '../../frame/backend/state/prepared.ts'
 import { presentClassKeys, type PresentClasses } from '../../gpu/core/presentClasses.ts'
 import { FEATURE_CLASS_KEYS } from '../shader/materialClass.ts'
 import { CLASS_FEATURE } from '../shader/classWords.ts'
+import { graphClassOf } from '../../materials/graph/surfaceClasses.ts'
 
 /** The kind of rows bin `bin` of a half holds (`BIN_KIND`). */
 const binKind = (bin: number) => Math.floor(bin / CULL_BINS) as BinKind
@@ -38,17 +39,19 @@ function classPresent(rt: WebgpuPagesRuntime, wears: (key: number) => boolean, s
 }
 const voxelsSeen: FeatureSeen = new WeakMap(),
   cutoutsSeen: FeatureSeen = new WeakMap()
-/** A voxel's class; a class that may cut its pixels out: a cutout's (`HAS_MASK`) or a graph's, whose
- *  mask its key does not say. */
+/** A voxel's class; a class whose rows may cut their pixels out (`FLAG_MASK`, which sets `HAS_MASK`
+ *  among its features: `materialClassKey`), a graph's read off the features its rows are worn on
+ *  (`GraphClass.features`): a graph whose surface masks nothing cuts nothing. */
 const voxelClass = (key: number) => key < FEATURE_CLASS_KEYS && (key & CLASS_FEATURE.VOXEL) !== 0,
-  cutoutClass = (key: number) => key >= FEATURE_CLASS_KEYS || (key & CLASS_FEATURE.HAS_MASK) !== 0
+  cutoutClass = (key: number) =>
+    ((graphClassOf(key)?.features ?? key) & CLASS_FEATURE.HAS_MASK) !== 0
 
 /** Whether the scene holds a voxel cluster: a class of the resident clusters is a voxel's. The voxel
  *  slots are walked only then. */
 export const voxelsPresent = (rt: WebgpuPagesRuntime) => classPresent(rt, voxelClass, voxelsSeen)
 
-/** Whether the scene may hold a cutout cluster (`cutoutClass`): the software raster's plane of keys
- *  is seeded with the hardware depth only then (`../raster/depthSeed.ts`). */
+/** Whether the scene holds a cutout cluster (`cutoutClass`): the software raster's plane of keys is
+ *  seeded with the hardware depth only then (`../raster/depthSeed.ts`). */
 export const cutoutsPresent = (rt: WebgpuPagesRuntime) => classPresent(rt, cutoutClass, cutoutsSeen)
 
 /** Whether bin `bin` of a half is walked: a voxel bin only while the scene holds a voxel cluster,
