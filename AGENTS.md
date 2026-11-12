@@ -28,12 +28,12 @@ never taken.
 **Sub-agents** write code and tests in the mission's worktree, commit, and hand back the commands
 to run (rule 2). Ten at most, one bounded lot each with its files named; none for what the lead
 does in a few steps, none to wait; they launch none (a review skill's own reviewer excepted).
-Every launch names the model: `opus` for code and its reviews; `sonnet` for research, wording and
-mechanical work (a rebase, a fix already described); `haiku` for translations and small tasks
-that judge no code. Never the lead's top model (`fable`), so never a fork, nor a forking skill
-called by the lead. Each agent touches only its files and commits them by path
-(`git commit -m … -- <paths>`, a new file after `git add -N`); none stages, amends, stashes,
-resets, switches or rebases.
+Every launch names the model: `opus` for code and its reviews; `sonnet` for research, mechanical
+work (a rebase, a fix already described) and every word a person reads, wording and translations;
+`haiku` only for small tasks that judge nothing (a list, a count, a sort). Never the lead's top
+model (`fable`), so never a fork, nor a forking skill called by the lead. Each agent touches only
+its files and commits them by path (`git commit -m … -- <paths>`, a new file after `git add -N`);
+none stages, amends, stashes, resets, switches or rebases.
 
 1. **No image loss**, even declared (CONTRIBUTING.md "Image and fidelity"); only fluids may lower
    their own quality to hold budget. No frame-time loss either: a cure that costs speed ships with
