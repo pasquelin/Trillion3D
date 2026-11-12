@@ -12,6 +12,9 @@ const LATE_SHARE = 0.1
 /** The slowest interval the pace slows to on its own, ms: 20 frames a second
  *  (`mAutoSwapIntervalThreshold`); past it the frames are too slow for any pace to smooth. */
 const SLOWEST_MS = 50
+/** The most refreshes of `period` ms the pace spaces the frames by: `SLOWEST_MS` and the margin, so
+ *  that every frame it spaces is judged, none a pause (`PAUSE_MS`). */
+const slowest = (period: number) => Math.max(1, Math.floor((SLOWEST_MS + FRAME_MARGIN_MS) / period))
 /** A cost this far past a whole number of refreshes still fits it, ms (`REFRESH_RATE_MARGIN`). */
 const ROUNDING_MS = 0.0005
 /** The entries a window holds: two seconds of frames up to 500 Hz, the fastest display sought
@@ -72,8 +75,9 @@ const newest = (ring: Ring) => ring.at[slot(ring, ring.count - 1)]
  * time, at interval `n`:
  *
  * - slower: more than `LATE_SHARE` of its frames late, to the interval the cost of the frames since
- *   the first late one fits (`costSince`), `n + 1` at least, while `n` refreshes are not past
- *   `SLOWEST_MS`;
+ *   the first late one fits (`costSince`), `n + 1` at least, never past `SLOWEST_MS` (`slowest`):
+ *   a few heavy images may ask any interval, and frames drawn a pause apart (`PAUSE_MS`) would no
+ *   longer be judged, the pace never coming back;
  * - faster: no frame late and the window's mean cost fitting fewer refreshes, to those — judged
  *   again at each frame, so a cost that falls is followed as the mean falls, never past it.
  *
@@ -170,8 +174,8 @@ function repace(p: FramePace, period: number) {
   const late = frames.sum
   let next = p.interval
   if (late > LATE_SHARE * frames.count) {
-    if (period * p.interval <= SLOWEST_MS + FRAME_MARGIN_MS)
-      next = Math.max(refreshesFor(costSince(costs, firstLate(frames)), period), p.interval + 1)
+    const asked = refreshesFor(costSince(costs, firstLate(frames)), period)
+    next = Math.min(Math.max(asked, p.interval + 1), Math.max(p.interval, slowest(period)))
   } else if (late === 0) next = Math.min(p.interval, refreshesFor(costs.sum / costs.count, period))
   if (next === p.interval) return
   // Slower, the frames are judged anew: those late at the faster pace would slow it again.

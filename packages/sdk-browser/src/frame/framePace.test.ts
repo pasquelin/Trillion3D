@@ -7,6 +7,7 @@ import { createScaleControl } from './scale/scaleControl.ts'
 import { HISTORY } from './scale/scaleTargets.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
 import { intervals, run } from './cadence.fixture.ts'
+import { createFramePace, paceCost, paceFrame } from './framePace.ts'
 
 /** The set of the intervals, in refreshes, between the images of `times`. */
 const cadence = (times: number[]) => new Set(intervals(times))
@@ -136,6 +137,24 @@ test('a cost that rises is followed within a window, in one step', () => {
   // 41 ms with the margin: five refreshes, reached within a second, never through four.
   const risen = run(control, 1, () => 40, settled.at)
   assert.deepEqual(cadence(run(control, 1, () => 40, risen.at).begun), new Set([5]))
+})
+
+test('a burst of heavy costs spaces the frames 50 ms apart at most, and the pace comes back after it', () => {
+  // On the pace alone: 2.2 s of light frames on time at every refresh, then late frames 50 ms apart
+  // whose costs are 150 ms — they fit 19 refreshes, a gap of 158 ms, which a pause (`PAUSE_MS`)
+  // would hide from the pace for good —, then 5 s of 5-ms costs at the gaps the pace allows.
+  const pace = createFramePace()
+  let now = 0
+  const frame = (gap: number, cost: number) => {
+    now += gap
+    paceCost(pace, now, cost, 0)
+    paceFrame(pace, now, gap, HZ120, pace.interval)
+  }
+  while (now < 2200) frame(HZ120, 5)
+  for (let i = 0; i < 20; i++) frame(50, 150)
+  assert.ok(pace.interval > 1 && pace.interval <= 6, `slowed to ${pace.interval}: 50 ms at most`)
+  for (const end = now + 5000; now < end;) frame(pace.interval * HZ120, 5)
+  assert.equal(pace.interval, 1, 'back at every refresh')
 })
 
 test('a cost that falls is followed within a window, as its mean falls', () => {
