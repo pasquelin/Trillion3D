@@ -108,5 +108,18 @@ export function engineWorld(
       !!rows && rows.live[seat.row] === 1 && !!runtime.explorer?.sourceResident?.(rows, seat.row)
     )
   }
-  return { gpu, scene, runtime, said, seatOf, draws }
+  /** Whether the last image the mock device drew holds `seat`'s row: live, at least one cluster
+   *  drawn from its pages (`sourceSpan`), and every page it drew from resident at that image
+   *  (`FakeImage`) — no hole, not an empty cut. What it merely asks says nothing. */
+  const seatInImage = (seat: Seat | null | undefined) => {
+    const rows = seat?.batch.rows
+    if (!seat || !rows || rows.live[seat.row] !== 1) return false
+    const span = runtime.explorer?.sourceSpan?.(rows, seat.row),
+      image = gpu.images.at(-1)
+    if (!span || !image) return false
+    const within = (page: number) => page >= span.base && page < span.base + span.count
+    return image.drawn.some(within) && !image.missing.some(within)
+  }
+  const inImage = (mesh: Mesh) => seatInImage(seatOf(mesh))
+  return { gpu, scene, runtime, said, seatOf, draws, inImage, seatInImage }
 }

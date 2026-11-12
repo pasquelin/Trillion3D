@@ -40,6 +40,7 @@ import {
   webgpuSourceResident,
   webgpuSourcePages,
   webgpuSourceAsked,
+  webgpuSourceSpan,
 } from '../../placement/append/webgpuAppend.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import { addWebgpuWorldRoots } from '../../placement/append/webgpuAppendWorld.ts'
@@ -142,6 +143,7 @@ export function backendSetters(rt: WebgpuPagesRuntime) {
     sourceResident: (rows, row) => webgpuSourceResident(rt, rows, row),
     sourcePages: (rows, row) => webgpuSourcePages(rt, rows, row),
     sourceAsked: (rows, row) => webgpuSourceAsked(rt, rows, row),
+    sourceSpan: (rows, row) => webgpuSourceSpan(rt, rows, row),
     joinLanded: () => joinLandedRoots(rt),
     ...runtimeMaterialApi(rt),
     setClearColor: (hex) => setWebgpuClearColor(rt, hex),
