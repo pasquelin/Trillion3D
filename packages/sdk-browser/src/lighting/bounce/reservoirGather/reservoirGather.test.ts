@@ -3,11 +3,40 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
+import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
+import { VECTOR_CODEC_WGSL } from '../../../post/taa/velocityWgsl.ts'
 import { imageEntries, imageProgram, IMAGE_ENTRIES } from './imageWgsl.ts'
 import { PARAM_SLOT, PARAM_SLOT_BYTES, RESERVOIR_PARAMS } from './params.ts'
 import { RESAMPLE_ENTRIES, resampleEntries, resampleProgram } from './resampleWgsl.ts'
 import { RESERVOIR_TRACE_ENTRY, reservoirTraceProgram } from './traceWgsl.ts'
-import { RESERVOIR_BINDINGS } from './commonWgsl.ts'
+import { RESERVOIR_BINDINGS, RESERVOIR_PAST_WGSL } from './commonWgsl.ts'
+
+type Vec2 = [number, number]
+const SIZE: Vec2 = [64, 32]
+const near = (a: readonly number[], b: readonly number[], what: string) =>
+  a.forEach((v, k) => assert.ok(Math.abs(v - b[k]) < 5e-3, `${what}: ${a} against ${b}`))
+
+/** Where `rsPast` puts the surface at the world point (1, 0.5, 2), seen at the pixel `S`, over the vector texel `texel`, under the
+ *  jitters `jitter` (this image's, then the last's, which the last view-projection carries: looking down +z, a point's clip `w` its depth). */
+function stood(texel: number[], jitter: number[], S: Vec2) {
+  const { rsPast } = shaderRun<{ rsPast: (P: number[], S: Vec2, z: number) => { pixel: Vec2 } }>(
+    RESERVOIR_PAST_WGSL,
+    ['rsPast'],
+    {
+      reflectionView: {
+        radianceViewProj: new Mat([1, 0, 0, 0, 0, 1, 0, 0, jitter[2], jitter[3], 1, 1, 0, 0, 0, 0]),
+        radiance: [SIZE[0], SIZE[1], 0, 1],
+        jitter,
+      },
+      view: { viewport: [SIZE[0], SIZE[1], 0, 0] },
+      sceneVectors: {},
+      textureDimensions: () => SIZE,
+      textureLoad: () => texel,
+    },
+  )
+  return rsPast([1, 0.5, 2], S, 0.4).pixel
+}
 
 test('a slot of parameters is the 256 bytes of a dynamic offset', () => {
   assert.equal(RESERVOIR_PARAMS.words * 4, PARAM_SLOT_BYTES)
@@ -73,4 +102,24 @@ test('the occlusion trace is a fraction of half the screen’s height with a tol
 test('the reservoir programs hold none of the reference’s names', () => {
   for (const code of [reservoirTraceProgram(), resampleProgram(), imageProgram()])
     assert.doesNotMatch(code, /unreal|epic|lumen|nanite|substrate|megalights|restir/i)
+})
+
+test('a reservoir’s surface is read in the last image at the pixel it is seen at, whatever the jitter of either image, as a screen hit is', () => {
+  // The point at the device position (0.5, 0.25) unjittered: the last image, drawn with the jitter (0.03, 0.04), put it at
+  // (0.53, 0.29); this one, with (0.02, -0.01), at (0.52, 0.24), the pixel it is seen at.
+  const jitter = [0.02, -0.01, 0.03, 0.04]
+  const seen: Vec2 = [(0.52 * 0.5 + 0.5) * SIZE[0], (0.5 - 0.24 * 0.5) * SIZE[1]]
+  near(stood([0, 0, 0, 0], jitter, seen), seen, 'still')
+  // A surface that moves by itself, at that pixel less its vector.
+  const moving: Vec2 = [0.125, -0.0625]
+  const { encodeOwnVector } = shaderRun<{ encodeOwnVector: (v: Vec2, own: boolean) => number }>(
+    VECTOR_CODEC_WGSL,
+    ['encodeOwnVector'],
+    {},
+  )
+  near(
+    stood([encodeOwnVector(moving, true), 0, 0, 0], jitter, seen),
+    [seen[0] - moving[0] * 0.5 * SIZE[0], seen[1] + moving[1] * 0.5 * SIZE[1]],
+    'moving',
+  )
 })

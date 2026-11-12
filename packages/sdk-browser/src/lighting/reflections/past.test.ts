@@ -1,7 +1,7 @@
 // Where a screen hit stood in the last image (`reflectionPast`) and whether that image showed it there (`reflectionPastAgrees`), run in
 // JavaScript by `shaderRun`: a still surface where the last view-projection puts it, a surface that moves by itself where its vector says it
-// stood and at the depth its depth step says, neither image's jitter read as a motion; the depth the last image kept against the depth the hit
-// is expected at, within a thickness dithered by the pixel's vote.
+// stood and at the depth its depth step says, either read at the pixel it was found at whatever the jitter of either image; the depth the last
+// image kept against the depth the hit is expected at, within a thickness dithered by the pixel's vote.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -24,12 +24,13 @@ const codec = shaderRun<{
 const history = {},
   level0 = {}
 
-/** A perspective looking down +z from the origin: a point's clip `w` is its depth. */
-const viewProj = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0])
+/** A perspective looking down +z from the origin, shifted by the device offset `x, y`: a point's clip `w` is its depth. */
+const viewProj = (x = 0, y = 0) => new Mat([1, 0, 0, 0, 0, 1, 0, 0, x, y, 1, 1, 0, 0, 0, 0])
 
 /** The shipped functions over a vector texel `texel` of the pixel the hit lands on, the depth the last image kept `kept`, the jitters
- *  `jitter` (this image's, then the last's) and this image's level 0: its opaque depth `current` and, where `front` is above zero, the nearest
- *  transparent surface's depth folded over it (the front word up, `hizFoldTransparents`). */
+ *  `jitter` (this image's, then the last's, which the last image's view-projection carries) and this image's level 0: its opaque depth
+ *  `current` and, where `front` is above zero, the nearest transparent surface's depth folded over it (the front word up,
+ *  `hizFoldTransparents`). */
 function past(
   texel: number[],
   jitter = [0, 0, 0, 0],
@@ -48,7 +49,7 @@ function past(
     ['reflectionPast', 'reflectionPastTexel', 'reflectionPastAgrees', 'reflectionKeptDepth'],
     {
       reflectionView: {
-        radianceViewProj: viewProj,
+        radianceViewProj: viewProj(jitter[2], jitter[3]),
         radiance: [SIZE[0], SIZE[1], 0, 1],
         jitter,
         traced: [1, tracedKept, 0, 0],
@@ -85,7 +86,16 @@ test('a still surface stood where the last view-projection puts its point, at it
   assert.equal(past([0, 0, 0, 0]).reflectionPast([1, 0.5, -2], S, 0.4).valid, false)
 })
 
-test('a surface that moves by itself stood where its vector says, at the depth its step says; the jitters of both images are no motion', () => {
+test('a still hit is read at the pixel it was found at, whatever the jitter of either image', () => {
+  // This image drew the hit's point, at (0.5, 0.25) unjittered, at (0.52, 0.24); the last, at (0.53, 0.29).
+  const jitter = [0.02, -0.01, 0.03, 0.04]
+  const found: Vec2 = [(0.52 * 0.5 + 0.5) * SIZE[0], (0.5 - 0.24 * 0.5) * SIZE[1]]
+  const result = past([0, 0, 0, 0], jitter).reflectionPast(hit, found, 0.4)
+  near(result.pixel, found, 'the pixel it was found at')
+  near([result.z], [1], 'clip depth')
+})
+
+test('a surface that moves by itself stood where its vector says, at the depth its step says, whatever the jitter of either image', () => {
   const moving: Vec2 = [0.125, -0.0625]
   const word = codec.encodeOwnVector(moving, true)
   const flags = codec.withDepthStep(0, 0.125)
@@ -98,10 +108,9 @@ test('a surface that moves by itself stood where its vector says, at the depth i
   near(result.pixel, expectedPixel([0, 0]), 'stood')
   near([result.z], [0.4 - 0.125], 'the depth less its step')
   assert.equal(result.valid, true)
-  // This image's jitter is taken off the position the vector is read from, the last image's put back on the position it names.
+  // Neither image's jitter moves it: it is read where the pixel it was found at stood.
   const jittered = past([word, flags, 0, 0], [0.02, -0.01, 0.03, 0.04]).reflectionPast(hit, S, 0.4)
-  const withJitter = expectedPixel([0.03 - 0.02, 0.04 + 0.01])
-  near(jittered.pixel, withJitter, 'jittered')
+  near(jittered.pixel, expectedPixel([0, 0]), 'jittered')
   // Even behind the last camera, a surface that moves by itself stood where its vector says.
   assert.equal(past([word, flags, 0, 0]).reflectionPast([1, 0.5, -2], S, 0.4).valid, true)
 })
