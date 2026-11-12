@@ -24,6 +24,7 @@ import {
   releaseGraphClasses,
 } from '../../materials/graph/surfaceClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
+import { hearGraphs, type GraphSaid } from '../../materials/graph/graphSaid.ts'
 
 const RECORDS = 100
 
@@ -197,5 +198,18 @@ test('the classes of the graphs no worn surface needs give their keys back; more
   )
   assert.equal(graphClassKey(stand(1000 + FEATURE_CLASS_KEYS), 2), undefined)
   assert.deepEqual(takeGraphRefusals(), [], 'named once')
+  // Another entry of that program — a world's copy of its material — is told it, once.
+  const heard: GraphSaid[] = []
+  const stopHearing = hearGraphs({}, (said) => void heard.push(said))
+  const copy: SurfaceProgram = {
+    ...stand(1000 + FEATURE_CLASS_KEYS),
+    graph: material.graph('surface'),
+  }
+  graphClassKey(copy, 2)
+  graphClassKey(copy, 2)
+  stopHearing()
+  assert.equal(heard.length, 1)
+  assert.match(String(heard[0]?.reason), /at most \d+ classes of graph programs at once/)
+  assert.deepEqual(takeGraphRefusals(), [], 'named once with the frame’s refusals')
   for (const key of live) if (key !== undefined) assert.ok(key >= FEATURE_CLASS_KEYS)
 })
