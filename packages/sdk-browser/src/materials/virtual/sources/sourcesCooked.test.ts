@@ -54,6 +54,8 @@ function sourcesOver(map: Texture, held: TexturePreview | null = chain) {
       [map],
       () => (held ? { preview: held, read: undefined } : undefined),
       encoding,
+      // The atlas's own kind, as the session lays each atlas out (`textureSteps.ts`).
+      'color',
     ),
     poolOf: () => pool,
   } as unknown as WebgpuTileAtlas
