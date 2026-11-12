@@ -3,6 +3,7 @@ import { boxTransform } from '../../../math/src/geometry/box.ts'
 import { families } from '../session/host/families.ts'
 import type { ModelInstances } from '../session/world/models/modelInstances.ts'
 import { copyDrawn } from '../session/world/models/modelInstanceRows.ts'
+import type { CopyData } from '../session/world/models/copyData.ts'
 import { boxTree, type BoxTree } from './surfaceTree.ts'
 
 /**
@@ -125,11 +126,33 @@ function walked(tree: BoxTree, meets: Meets, leaf: (copy: number) => boolean) {
  *  corner, then its high one). */
 export type Meets = (boxes: ArrayLike<number>, at: number) => boolean
 
+/** The walk `eachCopy` runs now: its index, the copies drawn, the rule keeping them, its test and
+ *  its visit — one record, written over at each walk, read by `leaf`, none made a walk. */
+const walking: {
+  index: CopyIndex | undefined
+  count: number
+  kept: Pick<CopyData, 'kept'> | undefined
+  meets: Meets
+  visit: (copy: number) => boolean
+} = { index: undefined, count: 0, kept: undefined, meets: () => false, visit: () => false }
+
+/** Whether the walk's copy `at`, a leaf of its tree, is drawn, met and visited to its end. */
+function leaf(at: number) {
+  const index = walking.index!
+  return (
+    !index.stale[at] &&
+    copyDrawn(at, walking.count, walking.kept) &&
+    walking.meets(index.boxes, 6 * at) &&
+    walking.visit(at)
+  )
+}
+
 /**
  * Each copy of `model` drawn — among the `count`, kept at its world's foliage density — whose box
  * in the object's frame `meets`, `visit(copy)` called until it answers `true`: the tree's copies
  * whose boxes meet, then those written since it was built, whose boxes their visit tests itself.
- * `surface` is the box of the model's surface in its own frame (`HeldSurface.box`).
+ * `surface` is the box of the model's surface in its own frame (`HeldSurface.box`). One walk at a
+ * time: a visit walks no copies itself.
  */
 export function eachCopy(
   model: ModelInstances,
@@ -138,15 +161,20 @@ export function eachCopy(
   visit: (copy: number) => boolean,
 ) {
   const index = indexOf(model, surface),
-    { count } = model
+    count = model.count
   const kept = families.modelCopies.arrived
     ? families.modelCopies.get()!.keptCopies(model)
     : undefined
-  const leaf = (at: number) =>
-    !index.stale[at] && copyDrawn(at, count, kept) && meets(index.boxes, 6 * at) && visit(at)
-  if (index.tree && walked(index.tree, meets, leaf)) return
-  for (let k = 0; k < index.listed; k++) {
+  walking.index = index
+  walking.count = count
+  walking.kept = kept
+  walking.meets = meets
+  walking.visit = visit
+  let done = index.tree !== null && walked(index.tree, meets, leaf)
+  for (let k = 0; !done && k < index.listed; k++) {
     const at = index.moved[k]
-    if (copyDrawn(at, count, kept) && visit(at)) return
+    done = copyDrawn(at, count, kept) && visit(at)
   }
+  // Nothing of the copies held past their walk.
+  walking.index = walking.kept = undefined
 }

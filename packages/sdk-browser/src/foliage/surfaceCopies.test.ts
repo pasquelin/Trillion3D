@@ -4,48 +4,19 @@
 // drawn met, the copy named: among the `count`, kept at the world's foliage density, of a scale
 // that is not 0 —; found by the index of the copies' boxes (`copyIndex.ts`), which reads the
 // matrices of the copies a query meets alone and follows every run written since it was built.
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
-import { Ray } from '../../../sdk-core/src/world/math/volumes.ts'
-import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
-import { ModelInstances } from '../session/world/models/modelInstances.ts'
-import { loadedModel, meshLinks } from '../session/world/models/models.fixture.ts'
 import { families } from '../session/host/families.ts'
 import { createWorldSettings } from '../session/world/settings.ts'
 import { registerWorld } from '../session/world/session.ts'
 import type { WorldParts } from '../session/world/worldParts.ts'
-import { modelSurface } from './modelSurface.ts'
 import { raycastNow } from './surfaceQueries.ts'
 import { overlapNow } from './surfaceOverlap.ts'
-import { boxQuery, rayQuery } from './surfaceInputs.ts'
-import { floorAt, served } from './surface.fixture.ts'
+import { floorAt } from './surface.fixture.ts'
+import { boxAt, copiesOf, down } from './surfaceCopies.fixture.ts'
 
 await families.modelCopies.load()
-
-/** `count` copies of a model of one floor collider — placed by `instances`, by default 2 and 4 up —
- *  in a scene, copy `k` `20 k` metres along x, their surface read. */
-async function copiesOf(t: TestContext, count: number, instances?: ReturnType<typeof floorAt>[]) {
-  served(t, { instances })
-  const { loaded } = loadedModel(meshLinks(1))
-  const copies = new ModelInstances(loaded, count)
-  const matrices = new Float32Array(16 * count)
-  for (let k = 0; k < count; k++)
-    matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20 * k, 0, 0, 1], 16 * k)
-  copies.setMatrices(matrices)
-  const scene = new Object3D()
-  scene.add(copies)
-  scene.updateMatrixWorld(true)
-  await modelSurface(copies)
-  return { copies, scene }
-}
-
-/** A ray straight down from 10 up at `x`, through its door. */
-const down = (x: number) => rayQuery(new Ray(new Vector3(x, 10, 0), new Vector3(0, -1, 0)))
-/** A box of half a metre a side about `(x, y, 0)`, `wide` times as long along x. */
-const boxAt = (x: number, y: number, wide = 1) =>
-  boxQuery({ center: { x, y, z: 0 }, halfExtents: { x: 0.25 * wide, y: 0.25, z: 0.25 } })
 
 test('a model’s instances are met at each copy drawn, the copy named, though they collide with nothing', async (t) => {
   const { copies } = await copiesOf(t, 3)

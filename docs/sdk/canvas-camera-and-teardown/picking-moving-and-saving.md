@@ -90,18 +90,22 @@ at each copy drawn (`instanceId` the copy): among its `count`, kept at its world
 (`enableDensityScaling`), of a scale that is not 0 — a copy hidden by a scale of 0, past the count
 or left out by the density is not met, one past its `maxDrawDistance` is, as its surface stands
 whatever the eye. A model's instances are met though they collide with nothing (`collision` is
-always `false` for them): they are what a brush places and erases by. A model whose surface was not
-read is passed by, and so are the helper marks — a light's helper, a terrain's grass — unless
-`helpers` is set, as `world.raycast` passes them; before any surface was read, both answer `null`
-and fetch nothing. What the physics holds no body of is passed by as its own queries pass it: a
-model whose `collision` is `false`, and a node set to collide with nothing
-(`model.setNodeCollision(node, false)`) or that no placed cell of the model draws, met again once it
-collides. A read of a surface stops, refused (`MODEL_SURFACE`), when every placement of its model is
-destroyed meanwhile. Cost: a surface, one file a tile read once a model, and a tree a tile built a
-task at a time on the page (`O(n log n)`); a model's instances, a tree of their copies' boxes built
-at their first query (`O(n log n)`), the copies written since kept in a list beside it until it
-outgrows `4 √n`; a query, a box test a world — for a model's instances, the nodes of their tree and
-the copies whose boxes it meets —, and a walk of each tile's tree whose box it meets.
+always `false` for them): they are what a brush places and erases by. A query meets only the
+surfaces already read: a model whose surface was not read (`await model.surface()`) is not there for
+it, so `null` does not mean the ray or the box missed that model — read its surface first. Before
+any surface was read, both answer `null` and fetch nothing. The helper marks — a light's helper, a
+terrain's grass — are passed by unless `helpers` is set, as `world.raycast` passes them. What the
+physics holds no body of is passed by as its own queries pass it: a model whose `collision` is
+`false`, and a node set to collide with nothing (`model.setNodeCollision(node, false)`) or that no
+placed cell of the model draws, met again once it collides. A read of a surface stops, refused
+(`MODEL_SURFACE`), when every placement of its model is destroyed meanwhile. Cost: a surface, one
+file a tile read once a model, and a tree a tile built a task at a time on the page
+(`O(n log n)`); a model's instances, a tree of their copies' boxes built at their first query
+(`O(n log n)`), the copies written since kept in a list beside it until it outgrows `4 √n`; a
+query, a box test a world — for a model's instances, the nodes of their tree and the copies whose
+boxes it meets —, and a walk of each tile's tree whose box it meets. A query's walk makes nothing,
+whatever the models, copies and tiles it meets: what a call makes is its checked input and its
+answer.
 
 ```js
 const rock = await world.scene.load('assets/rock/manifest.json')

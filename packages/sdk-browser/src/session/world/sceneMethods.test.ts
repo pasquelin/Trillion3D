@@ -100,6 +100,7 @@ test('the queries of the surfaces fetch no code and answer none before a surface
       return new Set<LoadedModel>()
     },
     opened: async () => false,
+    leftBehind: () => undefined,
   }
   const camera = new Camera('perspective')
   const canvas = {} as HTMLCanvasElement
