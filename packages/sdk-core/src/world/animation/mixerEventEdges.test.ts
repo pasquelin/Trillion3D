@@ -5,8 +5,9 @@ import assert from 'node:assert/strict'
 // clock arrives there, as one played forward tells the one at its end; one update's move past a
 // thousand laps tells its first 999 and the one it lands in, as Unreal gathers a move's notifies
 // over a thousand laps at most, made live or while the rich update was on its way, the updates a
-// log joined each bounded so (`mixerLogCap` tells every lap of updates of a frame each), and gives
-// the room it held back once told; an infinite one walks none.
+// log joined each bounded so (`mixerLogCap` tells every lap of updates of a frame each); an
+// infinite one walks none; the room the listeners' calls took is kept while the dispatches hold as
+// much, and given back once they hold a quarter of it no more.
 import { Mixer } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
 import { installRich } from './mixerRich.ts'
@@ -58,7 +59,8 @@ test('a move past a thousand laps tells its first 999 and the one it lands in, t
   action.play()
   mixer.update(1e5 + 0.75)
   hitched(told)
-  // The 4 096 calls `told` keeps past a burst (`drop`).
+  // The room of the burst (18 000 slots) given back once a thousand and more dispatches held none.
+  for (let f = 0; f < 2000; f++) mixer.update(0)
   assert.ok(queue.calls.length <= 3 * 4096, `${queue.calls.length} slots kept`)
   mixer.update(Infinity)
   assert.equal(told.length, 999 * 6 + 5, 'an infinite move walks no lap')
@@ -72,4 +74,21 @@ test('an update past a thousand laps made while the rich update was on its way t
   installRich()
   mixer.update(0)
   hitched(told)
+})
+
+test('the room a frame of many listened actions holds is kept for the next frame, never made again', () => {
+  installRich()
+  const mixer = new Mixer(new Object3D()),
+    three = FIVE.slice(0, 3)
+  for (let a = 0; a < 1500; a++) {
+    const action = mixer.clipAction(clip(three, `c${a}`))
+    action.onEvent = () => {}
+    action.play()
+  }
+  // 1 500 actions telling three events an update: 13 500 slots, past the 12 288 always kept.
+  mixer.update(0.5)
+  const room = queue.calls.length
+  assert.ok(room >= 13_500, `${room} slots after the first frame`)
+  mixer.update(1)
+  assert.equal(queue.calls.length, room, 'the same room the second frame')
 })
