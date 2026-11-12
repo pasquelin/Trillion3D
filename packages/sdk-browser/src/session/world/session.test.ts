@@ -37,14 +37,14 @@ test('world.awaitPages passes again while a mesh waits on its hand-over, then en
   const waits = new Set<ImageWait>()
   let handing = 2
   const runtime = {
-    drawable: async () => void steps.push('drawable'),
+    drawable: async (wait: ImageWait) => void (waits.add(wait), steps.push('drawable')),
     handing: (wait: ImageWait) => (waits.add(wait), handing-- > 0),
     ended: () => new Promise<void>(() => {}),
     models: [],
   }
   await awaitViewPages(runtime, () => session)
   assert.deepEqual(steps, ['drawable', 'pages', 'drawable', 'pages', 'drawable', 'pages'])
-  assert.equal(waits.size, 1, 'one wait across its passes')
+  assert.equal(waits.size, 1, 'one wait across its passes, its readiness and its hand-overs')
 })
 
 test('attachParticles gives the pool to every session and the frames the world draws', () => {
