@@ -49,6 +49,7 @@ const clocks: Held[] = []
 function wrapInto(times: Float64Array, lengths: Float64Array, i: number, looping: boolean) {
   const position = times[i],
     length = lengths[i]
+  // eslint-disable-next-line no-restricted-syntax -- no call on a frame's path (handOver.ts)
   if (!looping) times[i] = Math.min(length, Math.max(0, position))
   else if (length === 0) times[i] = 0
   else {

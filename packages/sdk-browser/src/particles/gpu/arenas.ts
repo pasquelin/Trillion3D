@@ -4,7 +4,7 @@
 // its arena, else a member and a room in another, its newest live particles carried there
 // (`poolReshape.ts`). A pool's slots, which another pool may have held, are cleared before its next
 // step; so are a pool's whose time ahead skipped what leaves nothing alive (`poolStep.ts`).
-import { alignDown } from '../../../../math/src/scalar/integers.ts'
+import { alignDown, alignUp } from '../../../../math/src/scalar/integers.ts'
 import { WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
@@ -41,8 +41,7 @@ type Carry = {
 
 /** The slots a pool of `capacity` takes in its arena: `capacity` rounded up to a workgroup's
  *  multiple, so its partial windows, two a workgroup of its slots, start whole (`partialsAt`). */
-export const slotsOf = (capacity: number) =>
-  Math.ceil(capacity / WORKGROUP_THREADS) * WORKGROUP_THREADS
+export const slotsOf = (capacity: number) => alignUp(capacity, WORKGROUP_THREADS)
 
 /** The most slots an arena binds under `bytes`, the device's storage binding. */
 export const arenaSlots = (bytes: number) =>

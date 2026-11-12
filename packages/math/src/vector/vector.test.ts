@@ -231,7 +231,7 @@ test('the divided write read from an array writes, bit for bit, what the one han
   const bits = (a: Float64Array) => Array.from(new BigUint64Array(a.buffer))
   for (const vector of DIVIDED)
     for (const negated of [false, true]) {
-      const v = Float64Array.of(7, ...vector, 7),
+      const v = Float64Array.from([7, ...vector, 7]),
         [x, y, z] = [v[1], v[2], v[3]],
         what = `${vector}${negated ? ', negated' : ''}`
       const want = new Float64Array(6),

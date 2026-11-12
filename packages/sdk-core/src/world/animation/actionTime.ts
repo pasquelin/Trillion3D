@@ -85,8 +85,10 @@ export function walkStretch(action: Action, mode: number, take: RootTake | null,
     if (tells || take || mode & LAPS) walkLaps(action, mode, tells, take, joined)
   } else if (tells || take) {
     // `clamp`'s expression (`handOver.ts`).
+    /* eslint-disable no-restricted-syntax -- no call on a frame's path (handOver.ts) */
     const a = Math.min(d, Math.max(0, from)),
       b = Math.min(d, Math.max(0, to))
+    /* eslint-enable no-restricted-syntax */
     handed[START] = a
     handed[STOP] = b
     // The end the move goes to is passed when it reaches it — the clip's end forward, its start

@@ -35,8 +35,10 @@ export function sampleAt(tr: Track, bound: TrackBinding) {
   bound.key = i
   const j = Math.min(i + 1, times.length - 1)
   // `saturate`'s expression (`handOver.ts`).
+  /* eslint-disable no-restricted-syntax -- no call on a frame's path (handOver.ts) */
   const span = times[j] - times[i],
     w = span > 0 ? Math.min(1, Math.max(0, (t - times[i]) / span)) : 0
+  /* eslint-enable no-restricted-syntax */
   if (tr.interpolation === 'step' || w === 0) {
     for (let c = 0; c < size; c++) out[c] = values[i * stride + at + c]
   } else if (cubic) {

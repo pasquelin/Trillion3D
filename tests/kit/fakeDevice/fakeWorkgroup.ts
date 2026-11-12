@@ -5,6 +5,7 @@
 // run learns what it was handed.
 import { shaderRun } from '../../../packages/sdk-browser/src/materials/texture/shaderRun.fixture.ts'
 import { WORKGROUP_THREADS } from '../../../packages/sdk-browser/src/gpu/dispatch/grid.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The lanes of the engine's one-dimensional workgroup. */
 const LANES = WORKGROUP_THREADS
@@ -48,7 +49,7 @@ function standIns(learnt: Learnt, taught: Learnt | undefined, sums: number[]) {
       ;(learnt.folds[at] ??= [])[lane] = span
       const spans = taught?.folds[at] ?? []
       // Each word a `u32`: a complement JavaScript holds below 0 is the large word it stands for.
-      return [0, 1].map((c) => Math.max(0, ...spans.map((each) => (each?.[c] ?? 0) >>> 0)))
+      return [0, 1].map((c) => Math.max(0, maxOf(spans.map((each) => (each?.[c] ?? 0) >>> 0))))
     },
     // The first lane's word, which it stored before the load's barrier.
     workgroupUniformLoad(pointer: Ref) {

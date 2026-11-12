@@ -88,6 +88,8 @@ export function lapOf(action: Action, at: number, back: boolean) {
     const lap = Math.floor(time / d)
     return time - lap * d < 0 ? lap - 1 : lap
   }
+  // `ceilDiv`'s expression (`handOver.ts`).
+  // eslint-disable-next-line no-restricted-syntax -- no call on a frame's path (handOver.ts)
   const lap = Math.ceil(time / d) - 1
   return time - lap * d > d ? lap + 1 : lap
 }
@@ -170,6 +172,7 @@ export function leaveWindows(action: Action, back: boolean, mode = modeOf(action
   if (to !== to) return endWindows(action)
   if (!(mode & (REPEAT | PINGPONG))) {
     // `clamp`'s expression (`handOver.ts`).
+    // eslint-disable-next-line no-restricted-syntax -- no call on a frame's path (handOver.ts)
     handed[START] = handed[STOP] = Math.min(d, Math.max(0, to))
     return endWindows(action, back, true)
   }
