@@ -50,9 +50,11 @@ export function writeCutView(resources: DagResources, uniforms: SelectionUniform
  * The casters' bits held in `work` for a reader beside the cut — the sun's casters, which leave out
  * what the main view does not draw but cast what its occlusion test hides (`castersFilter`) —: in a
  * region of their own behind the view's filter, so the cut's filter written in the same submission
- * stays its own; the buffer and the word they start at returned, one object while both stand
- * (`castersHeld.region`: its one reader reads it as the frame's shadows are encoded and keeps it no
- * further). None for a view without a filter, or a cut whose `work` holds no room for them.
+ * stays its own; the buffer and the word they start at returned, one object for the cut's life
+ * (`castersHeld.region`, made at the first hold): `work` and its layout are made once with
+ * `castersHeld`, in the same resources (`assembleCut`), no growth makes them again, and a cut that
+ * needs another `work` is new resources. None for a view without a filter, or a cut whose `work`
+ * holds no room for them.
  */
 export function holdViewFilter(
   resources: Pick<DagResources, 'device' | 'work' | 'workLayout' | 'castersHeld'>,
@@ -61,7 +63,5 @@ export function holdViewFilter(
   const { work, workLayout, castersHeld } = resources
   if (!filter || workLayout.words <= workLayout.casters) return undefined
   writeRegion(resources, filter, workLayout.casters, workLayout.words, castersHeld)
-  const held = castersHeld.region
-  if (held?.buffer === work && held.base === workLayout.casters) return held
-  return (castersHeld.region = { buffer: work, base: workLayout.casters })
+  return (castersHeld.region ??= { buffer: work, base: workLayout.casters })
 }

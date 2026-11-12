@@ -85,8 +85,8 @@ function assembleCut(parts: CutParts) {
     requestSize: createRequestSize(bounds),
     /** The filter bits `work` holds for the cut in hand (`viewFilterRegion.ts`). */
     filterHeld: { bits: undefined as Uint32Array | undefined },
-    /** The casters' bits `work` holds for the sun's shadows, and where they lie in it as last handed
-     *  out (`viewFilterRegion.ts`, `holdViewFilter`). */
+    /** The casters' bits `work` holds for the sun's shadows, and where they lie in it, made at their
+     *  first hold for the cut's life (`viewFilterRegion.ts`, `holdViewFilter`). */
     castersHeld: {
       bits: undefined as Uint32Array | undefined,
       region: undefined as { buffer: GPUBuffer; base: number } | undefined,

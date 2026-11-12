@@ -210,9 +210,4 @@ test('a reader beside the cut holds the casters’ bits behind the cut’s, none
   assert.equal(holdViewFilter(room, bits), region)
   assert.deepEqual(writes, [408, 400], 'each region its own bits')
   assert.equal(holdViewFilter(resources(102), bits), undefined, 'a cut with no room for them')
-  // Another `work`: a region of its own, the one handed out before left as it was read.
-  const other = {} as GPUBuffer,
-    moved = holdViewFilter({ ...room, work: other }, bits)
-  assert.deepEqual(moved, { buffer: other, base: 102 })
-  assert.deepEqual(region, { buffer: work, base: 102 })
 })
