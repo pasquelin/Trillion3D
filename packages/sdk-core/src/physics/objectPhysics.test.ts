@@ -2,9 +2,13 @@
 // `objectPhysicsHost.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { box } from '../world/geometry/basic.ts'
+import { Material } from '../world/material/material.ts'
+import { Mesh } from '../world/object/mesh.ts'
+import { Group } from '../world/object/object3d.ts'
 import { ANGULAR_DAMPING, LINEAR_DAMPING } from './layout.ts'
 import { ObjectPhysics } from './objectPhysics.ts'
-import { PHYSICS_STEP } from './options.ts'
+import { PHYSICS_STEP, type PhysicsPrimitive, type PhysicsShape } from './options.ts'
 import { SOFT_DAMPING } from './soft/soft.ts'
 
 test('a body keeps the settings it declares, and a type or word alone takes the defaults', () => {
@@ -51,6 +55,32 @@ test('a body keeps the damping it declares, the simulation’s own left unset, a
       (error: unknown) =>
         error instanceof RangeError && error.message.includes(String(Object.values(damping)[0])),
     )
+})
+
+test('a shape of a type the engine makes none of is refused by name at the write — a mesh’s never made the hull of its vertices unsaid, a group’s never blamed on its scale, a compound’s part never read inside the frame —, and every shape it makes is taken', () => {
+  const cube = { type: 'cube', halfExtents: [1, 1, 1] } as unknown as PhysicsPrimitive
+  const named = (type: string) => (error: unknown) =>
+    error instanceof TypeError && error.message.includes(`"${type}"`)
+  const mesh = new Mesh(box(), new Material('meshStandard'))
+  assert.throws(() => (mesh.physics = { type: 'dynamic', shape: cube }), named('cube'))
+  assert.equal(mesh.physics, null, 'the mesh holds no body')
+  const group = new Group()
+  assert.throws(() => (group.physics = { type: 'dynamic', shape: cube }), named('cube'))
+  const parts = [{ type: 'box', halfExtents: [1, 1, 1] }, cube] as const
+  const compound = { type: 'compound', parts } as const
+  assert.throws(() => new ObjectPhysics({ shape: compound }), named('cube'))
+  const heights = new Array(9).fill(0)
+  const made: PhysicsShape[] = [
+    { type: 'box', halfExtents: [1, 1, 1] },
+    { type: 'sphere', radius: 1 },
+    { type: 'capsule', halfHeight: 1, radius: 0.5 },
+    { type: 'cylinder', halfHeight: 1, radius: 0.5, radiusBottom: 0.2 },
+    { type: 'compound', parts: [{ type: 'sphere', radius: 1, position: [0, 1, 0] }] },
+    { type: 'heightField', sampleCount: 3, quad: 1, heights },
+    { type: 'hull' },
+    { type: 'triangles' },
+  ]
+  for (const shape of made) assert.equal(new ObjectPhysics({ shape }).shape, shape, shape.type)
 })
 
 test('a soft body that declares no damping loses a hundredth of its speed a step, whatever its type; one declaring its own keeps it', () => {
