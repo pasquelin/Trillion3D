@@ -2,12 +2,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  askedWhileLoading,
+  firstImageShown,
   followLanding,
   heldCompiles,
+  noteFirstImage,
   pipelinesCompiling,
   pipelinesSettled,
   track,
 } from './compileLedger.ts'
+import { claimGpuDevice } from '../../gpu/core/deviceOwners.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 
 const deferred = () => {
   let settle!: () => void
@@ -71,4 +76,23 @@ test('a landing followed tells its gate once, however often it is followed; a re
   followLanding({ pending: false, prepare: () => Promise.resolve() }, gate, 9)
   await turns()
   assert.deepEqual(causes, [7], 'the image stays as it was drawn')
+})
+
+test('two worlds on one device each keep their first image: a world opened after the first one showed its own still waits for what it asks', () => {
+  const { device } = fakeDevice()
+  const owner = { error() {}, closedError() {}, unownedError() {}, lost() {} }
+  const first = claimGpuDevice(device, owner),
+    second = claimGpuDevice(device, owner)
+  try {
+    noteFirstImage(first.device)
+    assert.deepEqual([firstImageShown(first.device), firstImageShown(second.device)], [true, false])
+    const asked: string[] = []
+    const pipeline = { ask: () => asked.push('ask'), start: () => asked.push('start') }
+    assert.equal(askedWhileLoading(second.device, pipeline), false)
+    assert.equal(askedWhileLoading(first.device, pipeline), true)
+    assert.deepEqual(asked, ['ask', 'start'], 'the second world’s first image waits for it')
+  } finally {
+    first.release()
+    second.release()
+  }
 })

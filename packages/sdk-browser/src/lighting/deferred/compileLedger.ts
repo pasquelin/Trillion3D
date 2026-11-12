@@ -46,7 +46,9 @@ const ledgerOf = (device: GPUDevice) => {
 export const noteFirstImage = (device: GPUDevice) => void (ledgerOf(device).shown = true)
 
 /** Whether the session drawing on `device` showed its first image (`noteFirstImage`): what a
- *  caller swaps in — a program, the device's answer — holds no frame from then on. */
+ *  caller swaps in — a program, the device's answer — holds no frame from then on. `device` is the
+ *  session's own handle (`claimGpuDevice`): each world on the engine's one device keeps its own,
+ *  so a world opened after another's first image still waits for its own first image's programs. */
 export const firstImageShown = (device: GPUDevice) => !!ledgers.get(device)?.shown
 
 /**
