@@ -4,6 +4,7 @@ import { Material } from './material.ts'
 import { Color } from '../math/color.ts'
 import { Texture } from '../texture/texture.ts'
 import { side, blending } from '../constants/index.ts'
+import { leastHeapGrowth } from '../../runtime/collect.fixture.ts'
 
 test('physical material records retain independent linear channels and supplied surface parameters', () => {
   const material = new Material(
@@ -78,6 +79,23 @@ test('a number, a flag or a name written as the material holds it tells no weare
   assert.equal(writes, 2, 'the explicit change is told as ever')
   // A field read through a getter alone is refused, even of the value it reads: no write.
   assert.throws(() => Reflect.set(material, 'domain', material.domain), TypeError)
+})
+
+test('a flag and a name written each tick as the material holds them allocate nothing', () => {
+  // Fields holding no fraction: a number held as one may be boxed by the runtime's own read of the
+  // field a proxy's write is checked against, whatever the guard does.
+  const material = new Material('meshStandard', { vertexColors: true, side: 'double' })
+  let writes = 0
+  material._listeners.subscribe(() => writes++)
+  const least = leastHeapGrowth(() => {
+    material.vertexColors = true
+    material.side = 'double'
+  }, 2_000)
+  assert.ok(least < 10_000, `${least} bytes over two thousand ticks`)
+  assert.equal(writes, 0, 'as it is: no wearer told')
+  // A getter with its setter, written as it reads, is a field written as it is: nothing told.
+  material.needsUpdate = false
+  assert.equal(writes, 0, 'needsUpdate written as it reads: nothing told')
 })
 
 test('cloned materials own revisions, callbacks and color channels independently', () => {
