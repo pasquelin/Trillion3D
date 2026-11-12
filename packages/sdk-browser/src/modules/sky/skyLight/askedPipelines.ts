@@ -29,9 +29,8 @@ export function askedPipelines(
   swaps = false,
   settled?: () => void,
 ) {
-  /** The pipelines started after the first image; whether one landed since `landed` was asked. */
+  /** The pipelines started after the first image. */
   const started: PreparedPipeline<unknown>[] = []
-  let landedSince = false
   const follow = settling(settled)
   const compiled = <P extends PreparedPipeline<unknown>>(pipeline: P) => {
     if (!swaps) pipeline.ask()
@@ -41,11 +40,6 @@ export function askedPipelines(
     }
     pipeline.prepare().catch(failed)
     return pipeline
-  }
-  /** Whether a started pipeline still compiles, those landed or refused let go (`letGo`). */
-  const look = () => {
-    landedSince = letGo(started) || landedSince
-    return started.length > 0
   }
   return {
     draw(
@@ -75,6 +69,19 @@ export function askedPipelines(
       )
     },
     compiled,
+    ...landings(started),
+  }
+}
+
+/** What a reader reads of the pipelines `started`, those landed or refused let go (`letGo`). */
+function landings(started: PreparedPipeline<unknown>[]) {
+  /** Whether one landed since `landed` was asked. */
+  let landedSince = false
+  const look = () => {
+    landedSince = letGo(started) || landedSince
+    return started.length > 0
+  }
+  return {
     /** Whether a pipeline started here still compiles: the same answer to every reader. */
     compiling: look,
     /** Whether a pipeline started here landed since the last call — between two images —, told
