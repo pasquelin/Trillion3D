@@ -168,9 +168,10 @@ const CLIPMAP_AND_MARKING_RULES = /* @__PURE__ */ (() =>
      *  cannot show. false, every level draws every object's offset. @defaultValue true */
     shadowClipmapWpoDisableDistance: flag('shadowClipmapWpoDisableDistance', true),
     /** How many clipmap levels past the distance an object evaluates its offset at still draw that
-     *  offset in a directional light's shadow (3, the default; 2 to 4 suits most scenes): each
-     *  level more doubles the radius of the shadow that is animated, at the cost of more pages
-     *  drawn again each frame. Takes a whole number from 0 to 30. @defaultValue 3 */
+     *  offset in a directional light's shadow (a whole number from 0 to 30, used as written; 3 by
+     *  default, 2 to 4 suits most scenes): each level more doubles the radius of the shadow that is
+     *  animated, at the cost of more pages drawn again each frame. Takes a whole number from 0 to
+     *  30. @defaultValue 3 */
     shadowClipmapWpoDisableDistanceLodBias: integer(
       'shadowClipmapWpoDisableDistanceLodBias',
       3,
@@ -438,9 +439,9 @@ const BIAS_AND_CACHE_RULES = /* @__PURE__ */ (() =>
      *  past which every shadow map's resolution bias rises, the busier maps more; lower is more
      *  aggressive. Takes a finite number of at least 0. @defaultValue 0 */
     shadowDynamicResolutionLoadBudget: nonNegative('shadowDynamicResolutionLoadBudget', 0),
-    /** Share (0.9, the default; any number, meant from 0 to 1, taken as given beyond) of a shadow
-     *  map's compute bias that the frame before keeps when it is eased, to smooth it over time;
-     *  used while a time or load budget is on. @defaultValue 0.9 */
+    /** Share (0.9, the default; from 0 to 1, a value outside is used as written and the easing then
+     *  overshoots) of a shadow map's compute bias that the frame before keeps when it is eased, to
+     *  smooth it over time; used while a time or load budget is on. @defaultValue 0.9 */
     shadowDynamicResolutionPerVsmBiasHistoryWeight: number(
       'shadowDynamicResolutionPerVsmBiasHistoryWeight',
       0.9,

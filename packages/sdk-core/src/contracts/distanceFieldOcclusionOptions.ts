@@ -113,8 +113,8 @@ export const DISTANCE_FIELD_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  the reflection cone with the unoccluded one; 1 by default. Takes a whole number from 0 to 1.
      *  @defaultValue 1 */
     distanceFieldOcclusionSpecularMode: integer('distanceFieldOcclusionSpecularMode', 1, [0, 1]),
-    /** The strength of the specular occlusion by that intersection, at least 0.1 where it is used;
-     *  1 by default. Takes a finite number of at least 0. @defaultValue 1 */
+    /** The strength of the specular occlusion by that intersection, used from 0.1 up (a value below
+     *  is raised to 0.1); 1 by default. Takes a finite number of at least 0. @defaultValue 1 */
     skyLightSpecularOcclusionStrength: nonNegative('skyLightSpecularOcclusionStrength', 1),
     /** The room a screen tile has for the meshes that reach it, at least 1; 512 by default. Takes a
      *  whole number of at least 1. @defaultValue 512 */

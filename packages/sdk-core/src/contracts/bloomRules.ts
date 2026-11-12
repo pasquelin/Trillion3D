@@ -63,9 +63,10 @@ export const BLOOM_RULES = /* @__PURE__ */ (() =>
      *  light with arms along both axes; below 0 only the vertical pass, by the absolute value, a
      *  streak along the horizontal. @defaultValue 0 */
     bloomCross: number('bloomCross', 0, ANY_NUMBER),
-    /** The resolution the convolution bloom runs at, in percent of the image's width, from 10 to
-     *  100, 50 by default: lower is much cheaper and softer, 100 the cinematic setting. Takes a
-     *  finite number of at least 0. @defaultValue 50 */
+    /** The resolution the convolution bloom runs at, in percent of the image's width, used from 10
+     *  to 100 (a value outside is clamped to it, the top also to what the device holds), 50 by
+     *  default: lower is much cheaper and softer, 100 the cinematic setting. Takes a finite number
+     *  of at least 0. @defaultValue 50 */
     bloomScreenPercentage: nonNegative('bloomScreenPercentage', 50),
     /** Whether the local exposure is applied to the image the bloom reads, so that what glows is
      *  what the image will show; on by default. @defaultValue true */

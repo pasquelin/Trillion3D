@@ -35,10 +35,10 @@ export const GAUSSIAN_BLUR_RULES = /* @__PURE__ */ (() =>
      *  which shows more the narrower the blur. Takes a finite number of at least 0. @defaultValue
      *  100 */
     gaussianFastBlurThreshold: nonNegative('gaussianFastBlurThreshold', 100),
-    /** The reach of a Gaussian blur's kernel as a multiple of its radius, from 0.1 to 10, 1 by
-     *  default: the weights are those of the radius, so under 1 the kernel is cut short, fewer
-     *  reads, cheaper, with artefacts on bright light, and over 1 it reads further out. Takes a
-     *  finite number of at least 0. @defaultValue 1 */
+    /** The reach of a Gaussian blur's kernel as a multiple of its radius, used from 0.1 to 10 (a
+     *  value outside is clamped to it), 1 by default: the weights are those of the radius, so under
+     *  1 the kernel is cut short, fewer reads, cheaper, with artefacts on bright light, and over 1
+     *  it reads further out. Takes a finite number of at least 0. @defaultValue 1 */
     gaussianSampleScale: nonNegative('gaussianSampleScale', 1),
     /** The most reads of a Gaussian blur's pass: 0, the default, limits it to 32, a kernel of 63
      *  texels at most; 1 and 2 raise it to 128. Takes a whole number from 0 to 2. @defaultValue
