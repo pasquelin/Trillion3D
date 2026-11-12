@@ -17,8 +17,10 @@ import {
 
 /** What `camera.cine` accepts: the lens fields, the focus method, the pass, the near and far planes,
  *  and whether the picture keeps the film's shape (on by default, `Camera.constrainAspectRatio`). */
-export type CineCameraOptions = Partial<Record<CineLensField, number>> &
-  Pick<CameraParameters, 'near' | 'far' | 'constrainAspectRatio'> & {
+export type CineCameraOptions = {
+  // Over the camera's own lens fields, never a `Record` of their names: each keeps its comment.
+  -readonly [F in keyof Pick<CineCamera, CineLensField>]?: number
+} & Pick<CameraParameters, 'near' | 'far' | 'constrainAspectRatio'> & {
     /** What the camera hands its pass; `'manual'` by default. */
     focusMethod?: FocusMethod
     /** The depth of field pass the lens drives; `null`, the default, drives none. */
