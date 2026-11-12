@@ -153,9 +153,9 @@ fn a_staff_held_never_makes_an_other_part_lighter() {
     // `BODY` 1.8 m tall, each part a ball of its share of a human's 0.075 m³, and a backpack of its
     // own, an `other` part: the backpack weighs 75 kg over the body's volume and its own, its
     // share. Its right hand's capsule swollen 1.4 m long up a staff it holds, or its left
-    // forearm's, which holds its merged hand, every part weighs the same, to the rounding of a sum
-    // taken over other segments (one unit in the last place): the body's density is read from the
-    // segments that hold only their own skin, and a swollen segment leaves that sum.
+    // forearm's, which holds its merged hand: the body's density is read from the segments that
+    // hold only their own skin, which the swollen one is not, so every other part keeps its bits;
+    // the swollen part's own mass, `X · v / v` with v its volume (`masses`), its two roundings.
     let body: Vec<(Role, i8)> = BODY.iter().copied().chain([(Role::Other, 0)]).collect();
     let roles: Vec<Role> = body.iter().map(|b| b.0).collect();
     let sides: Vec<i8> = body.iter().map(|b| b.1).collect();
@@ -188,15 +188,25 @@ fn a_staff_held_never_makes_an_other_part_lighter() {
     for at in [6, 3] {
         let mut held = capsules.clone();
         held[at].half_height = 0.7;
-        let held = masses_of(&held);
-        assert_eq!(held.len(), bare.len(), "the part of rank {at} swollen");
-        for (rank, (held, bare)) in held.iter().zip(&bare).enumerate() {
-            assert!(
-                (held - bare).abs() <= 1e-12 * bare.abs(),
-                "the part of rank {at} swollen: part {rank} weighs {held}, bare {bare}"
-            );
-        }
+        let (mut held, mut kept) = (masses_of(&held), bare.clone());
+        let (swollen, was) = (held.remove(at), kept.remove(at));
+        assert_eq!(held, kept, "rank {at} swollen: every other part");
+        assert!(
+            (swollen - was).abs() <= 4.0 * f64::EPSILON * was,
+            "the part of rank {at} swollen weighs {swollen}, bare {was}"
+        );
     }
+}
+
+#[test]
+fn the_density_is_read_from_every_segment_holding_its_own_skin() {
+    // `BODY` 1.8 m tall, every part a `CAPSULE` of volume V, and a backpack: the trunk, the upper
+    // arms, the right forearm, the thighs and the calves hold their own skin alone, eight parts of
+    // 0.862 of the body, a human of 8 V / 0.862; the backpack weighs 75 kg × V over that and its
+    // own, 7.3 kg. The trunk alone would give a human of V / 0.497, and the backpack 24.9 kg.
+    let backpack = weighed((&BODY, 1.8), &[], &[(0.0, 1.8)])[13];
+    let want = 75.0 / (8.0 / 0.862 + 1.0);
+    assert!((backpack - want).abs() < 1e-9, "{backpack} kg");
 }
 
 #[test]
