@@ -86,12 +86,11 @@ const BIRTH_RANK_TEXT = `
 /**
  * The sort's program of key `key` on the kit's layout (`../../gpu/sort/sortKit.ts`): the pool's
  * arena's state read — its window, its slots from its first —, the sort's words, the list written —
- * the pool's own slots —, the sort's step at a dynamic offset. A key is 0 or
- * more — a particle behind the eye takes the nearest place —, its bits ordered as the numbers are;
- * a slot's rank is its key's share of the range in `POOL_RANKS` steps, the farthest the highest, so
- * listed first; a ribbon's, the ring's turn it was born in. The places' total sets the draw's
- * instances — a ribbon's two vertices a particle, one instance — and empties the range for the next
- * sort.
+ * the pool's own slots —, the sort's step at a dynamic offset. A key is 0 or more — a particle
+ * behind the eye takes the nearest place —, its bits ordered as the numbers are; a slot's rank is
+ * its key's share of the range in `POOL_RANKS` steps, the farthest the highest, so listed first; a
+ * ribbon's, the ring's turn it was born in. The places' total sets the draw's instances — a
+ * ribbon's two vertices a particle, one instance — and empties the range for the next sort.
  */
 export const depthSortWgsl = (key: SortKey) =>
   wgslProgram(

@@ -25,8 +25,8 @@ type Kit = ReturnType<typeof createPoolSortKit<'sortRange'>>
 /** The pool sort's dispatches; a sort by key takes its range's before them. */
 const SORT_DISPATCHES = 6
 
-/** The vector `framed` turns, written by its caller: a number handed to a call V8 does not inline
- *  is boxed, an allocation each time. */
+/** The vector `framed` turns, written by its caller: no number handed to it
+ *  (docs/engine/rules-across-files.md, "No garbage in a frame"). */
 const turned = new Float64Array(3)
 
 /** `turned` in `pool`'s frame, in place: a local-space pool's turned back by its turn, a
@@ -118,8 +118,8 @@ function sortGroup(device: GPUDevice, slots: StepSlots, kept: PoolState, kit: Ki
 
 /** The sorts an image lists, kept from image to image, the first `count` its own: each pool, its
  *  state and kit, its words' slot, and whether it sorts by key — its range folded first —, not by
- *  birth. Written in place, never emptied by its length: V8 gives an emptied list's store back,
- *  and the next image's first sort would allocate it again. */
+ *  birth. Written in place, never emptied by its length (docs/engine/rules-across-files.md, "No
+ *  garbage in a frame"). */
 type SortList = {
   count: number
   readonly pools: ParticlePool[]
