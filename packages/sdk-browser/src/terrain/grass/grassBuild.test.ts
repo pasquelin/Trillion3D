@@ -116,7 +116,7 @@ test('a cell whose weight is out of the range draws no number to keep it, as the
   }
 })
 
-test('a copy stands on the triangle of its quad, the quad cut from its lowest sample, its up the normal', () => {
+test('a copy stands on the triangle of its quad, the quad cut from its first sample, its up the normal', () => {
   // A tent: every sample at 0 but (1, 1); with no jitter the copies stand at the cells' centres,
   // a quarter of a metre in from a quad's corners.
   const tent = field((i, j) => (i === 1 && j === 1 ? 1 : 0))
@@ -149,6 +149,20 @@ test('a copy stands on the triangle of its quad, the quad cut from its lowest sa
   )
   const flat = grown(tent, piece(32), variety({ alignToSurface: false, randomRotation: false }))
   assert.ok(near(column(flat.matrices, above, 1), [0, 1, 0]), 'unaligned: straight up')
+})
+
+test('a copy on a quad’s diagonal leans as the triangle its height is read on', () => {
+  // No jitter and a cell a metre: every copy at a quad's centre, on its diagonal. In quad (0, 0) of
+  // the tent, the triangle of (0, 0), (1, 0), (1, 1): half the far corner's height, its normal
+  // the plane's through (0,0,0), (1,0,0), (1,1,1).
+  const tent = field((i, j) => (i === 1 && j === 1 ? 1 : 0))
+  const { matrices } = grown(
+    tent,
+    piece(16),
+    variety({ placementJitter: 0, randomRotation: false }),
+  )
+  assert.ok(near(column(matrices, 0, 3), [0.5, 0.5, 0.5]), 'its height on the first row’s triangle')
+  assert.ok(near(column(matrices, 0, 1), [0, Math.SQRT1_2, -Math.SQRT1_2]), 'and its normal')
 })
 
 test('a copy is kept where its bilinear weight lies in the range and is not below a number drawn', () => {
