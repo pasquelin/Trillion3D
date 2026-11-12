@@ -25,8 +25,8 @@
 
 ## Measure before optimising
 
-- Same input, camera, quality and budgets: image and performance equal or beat the three.js
-  witness. A measured regression reopens its issue in 🔴, never holding a merge.
+- Same input, camera, quality and budgets: image and performance equal or beat `develop`'s. A
+  measured regression reopens its issue in 🔴, never holding a merge.
 - **Never optimise an unmeasured path**: state its share of the frame on a real scene (the per-step
   CPU profile, the GPU bench), or say it is unknown. A measurement that contradicts a plan wins.
 - **Records**: same input, camera, quality, machine, budget, DPR and commit stated; never add CPU
@@ -94,6 +94,9 @@ The rules of #483, for every change to geometry, streaming, memory or shadows:
   the workflow requires an assistant.
 
 ## Contribution workflow
+
+The path of a change through GitHub. A session on the maintainer's machine lands its work on local
+`develop` instead, as AGENTS.md rules 4 and 11 say.
 
 1. Claim the issue (`in progress`, assignee `pasquelin`); branch `<issue>-<name>` from
    `origin/develop` in `.worktrees/<branch>/`, `pnpm install`.
