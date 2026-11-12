@@ -15,7 +15,7 @@ import {
   SCENE_COLOR_WORDS,
 } from './colorSpaceWgsl.ts'
 import { LDR_LUMA, storageDeclaration, type StorageForm } from './storageForms.ts'
-import { LUMA_601_WGSL } from './spatialAntiAliasingWgsl.ts'
+import { LUMA_601_WGSL } from './luma601Wgsl.ts'
 import { DEPTH_WGSL } from './depthWgsl.ts'
 import { HOLE_FILL_WGSL, OCCLUDER_WORD_WGSL, RESTART_MARK, TEXEL_TILE } from './velocityWgsl.ts'
 import { FIELD_FORMAT, FIELD_LAYERS, REPROJECTION_FIELD_WGSL } from './reprojectionFieldWgsl.ts'
