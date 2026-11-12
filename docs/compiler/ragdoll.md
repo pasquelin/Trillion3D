@@ -64,10 +64,12 @@ over the skinned vertices, then a few over the bones; the runtime reads it once,
    its segment's role, a jaw under a head, a finger or a prop under a hand `other`). A part off
    the middle takes the side its name says, else the side its rest position lies on across the
    model's facing (glTF faces `+Z`, its left `+X`). The joints of the named sides' twins give it —
-   each part beside the part of its role and rank on the other side, a part with no twin and every
-   `other` part left out, never their skin, so a staff held in one hand, a shield on one arm or a
-   hand merged into its forearm on one side alone turns nothing —, else the feet, else the `other`
-   twins of a body of no human twin (a creature), else `+Z`.
+   each part beside the part of its role on the other side whose bone's name reads the same once
+   its side's word is taken out (`calf_l`, `calf_r`; numbers kept, the first of a side beside the
+   first of the other where several read alike), a part with no twin and every `other` part left
+   out, never their skin, so a staff held in one hand, a shield on one arm, a hand merged into its
+   forearm on one side alone or a paw one side keeps turns nothing —, else the feet, else the
+   `other` twins of a body of no human twin (a creature), else `+Z`.
 4. **Capsules**, in the bone's frame at rest, its scale left out, in metres: along the bone toward its
    child where the vertices' principal axis lies within 30° of it, else that principal axis; radius
    the `radiusPercentile` share of the vertices' distances to the axis; centred on their extent
