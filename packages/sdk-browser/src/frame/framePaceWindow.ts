@@ -156,8 +156,43 @@ export function measure(costs: Ring, k: number, reading: Reading) {
   reading.cpu = robustRead.high
 }
 
-/** How sure a rise must be to be read: its slope this many standard errors over none. */
-const SURE = 3
+/** How sure a rise must be to be read: its slope this many standard errors over none; and how far
+ *  the costs' reading must pass a delay's bound to turn it (`errorOf`). */
+export const SURE = 3
+
+/** The standard error of the GPU times' mean the pace reads (`measure`), ms: their spread over the
+ *  root of their count, the costliest left out as `robust` leaves it; 0 under four costs. The noise
+ *  of the reading: two readings this far apart may be the same cost. */
+export function errorOf(costs: Ring) {
+  const n = costs.count
+  if (n < 4) return 0
+  let sum = 0,
+    squares = 0,
+    top = 0
+  for (let j = 0; j < n; j++) {
+    const gpu = costs.values[slot(costs, j) * COLUMNS + GPU]
+    sum += gpu
+    squares += gpu * gpu
+    top = Math.max(top, gpu)
+  }
+  const m = n - 1
+  sum -= top
+  squares -= top * top
+  return Math.sqrt(Math.max(0, squares - (sum * sum) / m) / (m - 1) / m)
+}
+
+/** `reading` with its GPU time and its work moved `by` ms, into `out`: the same costs read `by`
+ *  costlier, or cheaper where `by` is negative, none under 0. */
+export function shift(reading: Reading, by: number, out: Reading) {
+  out.gpuMean = Math.max(0, reading.gpuMean + by)
+  out.gpu = Math.max(out.gpuMean, reading.gpu + by)
+  out.work = Math.max(0, reading.work + by)
+  out.cpuMean = reading.cpuMean
+  out.cpu = reading.cpu
+  out.gpuAt = reading.gpuAt
+  out.gpuHighAt = reading.gpuHighAt
+  return out
+}
 
 /** The rise the costs read (`trendOf`): their GPU time's slope, ms a ms, 0 for none, and the longest
  *  time between two costs filed, ms. */

@@ -101,7 +101,7 @@ test('one 100-ms image among 37-ms ones at 120 Hz keeps the schedule and its del
   assert.deepEqual(cadence(spiked.begun.slice(-40)), new Set([4, 5]))
 })
 
-test('a cost that falls is followed within a window and its dwell, as its mean falls', () => {
+test('a cost that falls is followed within 2.5 s, as its mean falls', () => {
   const control = createScaleControl(undefined)
   const slow = run(control, 5, () => 30)
   assert.deepEqual(cadence(run(control, 1, () => 30, slow.at).begun), new Set([3, 4]))
