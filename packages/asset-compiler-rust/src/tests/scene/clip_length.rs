@@ -1,11 +1,25 @@
 //! A clip's length (`compiler/tables/motion/channels.rs`): glTF's, the last key of the channels a
 //! reader does not ignore — so a channel an extension targets (`KHR_animation_pointer`), which the
-//! engine does not play, lengthens no clip, as before the tables read any channel of no node —; the
-//! export's channel of no node nor extension counted all the same, one whose keys do not read told
-//! and left out of the length; the events of a clip of no length, which no clock plays, told and
-//! left out.
+//! engine does not play, lengthens no clip —; the export's channel of no node nor extension
+//! counted all the same, one whose keys do not read told and left out of the length; the events of
+//! a clip of no length, which no clock plays, told and left out.
 use super::*;
 use crate::tests::scene::motion_tables::push;
+
+/// The tables a compilation of `options` published, and the warnings told on its `tables` step.
+pub(super) fn tables_told(options: &Options) -> (Value, Vec<Value>) {
+    let told = std::sync::Mutex::new(Vec::new());
+    let result = compile(options, |event| {
+        if event["phase"] == "tables" {
+            let warnings = event["warnings"].as_array().cloned().unwrap_or_default();
+            told.lock().expect("told").extend(warnings);
+        }
+    })
+    .expect("compile");
+    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let tables = read_json(&directory.join("scene-tables.json"));
+    (tables, told.into_inner().expect("told"))
+}
 
 /// The channel moving node 0 for a second (sampler 0).
 fn moved() -> Value {
@@ -35,22 +49,13 @@ fn clip_with(channels: Value, events: Value) -> (PathBuf, Value, Vec<Value>) {
     gltf["animations"] = json!([{"name": "fade", "samplers": samplers, "channels": channels,
         "extras": {"events": events}}]);
     write_gltf(&options, &gltf, Some(&bin));
-    let told = std::sync::Mutex::new(Vec::new());
-    let result = compile(&options, |event| {
-        if event["phase"] == "tables" {
-            let warnings = event["warnings"].as_array().cloned().unwrap_or_default();
-            told.lock().expect("told").extend(warnings);
-        }
-    })
-    .expect("compile");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
-    let tables = read_json(&directory.join("scene-tables.json"));
-    (root, tables, told.into_inner().expect("told"))
+    let (tables, told) = tables_told(&options);
+    (root, tables, told)
 }
 
 // A material's value animated for five seconds through `KHR_animation_pointer` beside a node moved
-// for one: the clip is one second long, its event at three seconds moved onto that end — where the
-// tables took the pointer's five seconds as its length.
+// for one: the clip is one second long, its event at three seconds moved onto that end — the
+// pointer's five seconds count in no length.
 #[test]
 fn a_channel_an_extension_targets_lengthens_no_clip() {
     let pointer = json!({"sampler": 1, "target": {"path": "pointer",
@@ -73,8 +78,7 @@ fn a_channel_an_extension_targets_lengthens_no_clip() {
 }
 
 // The export's channel of no node nor extension holds a clip's length (5 s here); one whose key
-// times do not read is left out of it and told by the animation and the channel's rank, where it
-// was left out untold.
+// times do not read is left out of it and told, by the animation and the channel's rank.
 #[test]
 fn a_channel_of_no_node_whose_keys_do_not_read_is_told_and_left_out_of_the_length() {
     let held = json!({"sampler": 1, "target": {"path": "translation"}});
@@ -103,7 +107,7 @@ fn a_channel_of_no_node_whose_keys_do_not_read_is_told_and_left_out_of_the_lengt
 }
 
 // A clip of no length — its keys all at 0, a pose — plays no clock: its events, which no move would
-// tell, are left out and told, where they were tabled at 0 untold.
+// tell, are left out and told, none tabled at 0.
 #[test]
 fn the_events_of_a_clip_of_no_length_are_told_and_left_out() {
     let still = json!({"sampler": 3, "target": {"node": 0, "path": "translation"}});

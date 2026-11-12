@@ -105,8 +105,8 @@ export function walkStretch(action: Action, mode: number, take: RootTake | null,
  *  past them here — a hitch, a speed of 1e30 — walks its first `MOST_LAPS − 1` and, in place of
  *  the last of Unreal's, the one its clock lands in, so its windows stand where its clock does; the
  *  laps between are told nothing and their root motion is not taken. A stretch of the log, the
- *  engine's own record of the updates made while the rich update was on its way, joined past its
- *  cap (`mixerLog.ts`'s `joins`), is walked whole: none of its updates moved that far. */
+ *  engine's own record of the updates made while the rich update was on its way, which may join
+ *  many of them past its cap (`mixerLog.ts`'s `joins`), is walked whole, every lap told. */
 const MOST_LAPS = 1000
 
 /** Each lap of a repeat or a ping-pong clip `action` plays that its time passes from
