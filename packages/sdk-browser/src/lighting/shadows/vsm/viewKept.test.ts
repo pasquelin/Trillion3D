@@ -13,6 +13,8 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { shadowsFill } from '../../../frame/render/imageCut.ts'
 import { createVsmResources } from './resources.ts'
 import { createVsmFrameState } from './frameState.ts'
+import { vsmCacheKey } from './lightCache.ts'
+import { VSM_DEFAULT_MAPS } from './mapSettings.ts'
 import {
   commitVirtualShadowFrame,
   finishVirtualShadowFrame,
@@ -95,4 +97,22 @@ test("a frame whose raster was skipped keeps no frame of its view: each image wh
   settle(image, ['view1', ''])
   const images = [image('', 'skipped'), image('', 'skipped'), image('view1'), image(''), image('')]
   assert.deepEqual(images, [false, true, false, true, false])
+})
+
+/** The main view's image after `away` images of another view — a capture's faces, a pane drawn
+ *  alone — that left its sun's maps unasked: whether it fills, whether the one after it does, and
+ *  whether its sun's entry was made anew. */
+function backAfter(away: number) {
+  const { state, image } = sunViews()
+  settle(image, [''])
+  const sun = state.cache.entries.get(vsmCacheKey('sun', ''))
+  for (let face = 0; face < away; face++) image('capture')
+  const back = image('')
+  return { back, next: image(''), anew: state.cache.entries.get(vsmCacheKey('sun', '')) !== sun }
+}
+
+test("a view's sun maps aged out while another view drew are made anew, every page from nothing: its next image fills, cut — the main view after a capture's faces, a mirror back from out of sight", () => {
+  const age = VSM_DEFAULT_MAPS.shadows.shadowCacheMaxLightAgeSinceLastRequest
+  assert.deepEqual(backAfter(age), { back: false, next: false, anew: false }, 'held: kept')
+  assert.deepEqual(backAfter(age + 1), { back: true, next: false, anew: true }, 'aged out: a fill')
 })

@@ -274,8 +274,10 @@ export interface FrameMetrics
    *  that no command buffer holds the GPU past the system's watchdog, each part a submit of its own.
    *  A world that has composited its field and drawn its shadows once in each of its views cuts none
    *  until its field is composited whole again or its shadows' cache begins again, wholly or for one
-   *  view (each image whose shadow raster waits on its tessellation's programs) — every image that
-   *  composites a clipmap under a debug setting that composites it whole at each turn
+   *  view (each image whose shadow raster waits on its tessellation's programs; a view's sun maps
+   *  drawn anew once other views' images left them unasked, a reflection capture's faces the main
+   *  view's) — every image that composites a clipmap under a debug setting that composites it whole
+   *  at each turn
    *  (`globalDistanceFieldPartialUpdates` off, `globalDistanceFieldForceFullUpdate`,
    *  `globalDistanceFieldForceRecacheOnStreaming`). */
   imagesCut?: number | null
