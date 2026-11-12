@@ -41,9 +41,11 @@
 //     reaches along a way, the arm's muscle `strike.tone`, its weight `strike.lean` behind the
 //     blow, out and back within `strike.time`.
 //  6. FORCE: value·w·W on a part — the chest with none asked — along a way or toward a point.
-//     YANK, DRAG, LIFT: a rope from the part to its point — or far along its way; a lift given
-//     neither, `pull.lift` straight up —, reeled in at the act's speed, a soft distance joint
-//     solved with the body's own: it pulls no harder than `pull.force`·w·W — past it the reel
+//     YANK, DRAG, LIFT: a rope from the part — tied where one is put on a limb: the wrist of a
+//     hand or a forearm, the ankle of a foot or a calf, else the part's centre — to its point —
+//     or far along its way; a lift given neither, `pull.lift` straight up —, reeled in at the
+//     act's speed, a soft distance joint solved with the body's own, told while it holds
+//     (`RAGDOLL_STATUS_PULLED`: a yank's until `pull.time` is over, another's until it is let go): it pulls no harder than `pull.force`·w·W — past it the reel
 //     waits —, a yank for `pull.time`, the pulled limb giving; dragged, its steps follow as a
 //     forced lean's. Lifted off its feet it hangs (`RAGDOLL_STATUS_HANGING`), neither landed nor
 //     braced, the lifted limb's holds let go — its rope carries it, not the stance —; a lift at
