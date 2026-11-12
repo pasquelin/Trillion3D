@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 // closes it passed (`Graph.onEnter`, `dispatch`): a listener that disposes the graph, stops the
 // mixer's actions or forces a state finds the update whole — nothing driven after the graph let go,
 // each window heard open closed once, the next graph of the mixer driven that update. A graph a
-// parameter's function disposes mid-update is driven no further, and the next one still is.
+// parameter's function disposes mid-update is driven no further, and the next one still is, however
+// many the function lets go of.
 import { Mixer } from '../mixer.ts'
 import { Object3D } from '../../object/object3d.ts'
 import { clip } from '../mixerEvents.fixture.ts'
@@ -123,4 +124,27 @@ test("a graph a parameter's function disposes mid-update drives nothing more, an
   mixer.update(0.5)
   assert.deepEqual(heard, ['w@idle', '/w@idle', 'tick'])
   assert.deepEqual(mixer._drivers, [next])
+})
+
+test("a parameter's function that lets go of its graph and of one before it leaves the next graph driven that update", () => {
+  const mixer = new Mixer(new Object3D()),
+    heard: string[] = []
+  let gone = false
+  const first = ticking(mixer, []),
+    middle = createGraph(mixer, {
+      parameters: {
+        gone: () => {
+          if (!gone) return 0
+          first.dispose()
+          middle.dispose()
+          return 0
+        },
+      },
+      states: { idle: { clip: clip([], 'idle') } },
+    }),
+    last = ticking(mixer, heard)
+  mixer.update(0.3)
+  gone = true
+  mixer.update(0.1)
+  assert.deepEqual([heard, mixer._drivers], [['tick'], [last]])
 })
