@@ -128,7 +128,9 @@ function wear({ wearing, wearers }: Writes, mesh: DrawSource, id: string) {
 }
 
 /**
- * Sets a material's values live, from the next frame; every check runs before any write.
+ * Sets a material's values live, from the next frame; every check runs before any write. Values
+ * written as the material holds them write nothing and ask the engine nothing (`write`): a page
+ * that writes a material at every tick leaves a still view at rest.
  */
 function setMaterial(
   writes: Writes,
@@ -142,16 +144,18 @@ function setMaterial(
   const from = alphaModeOf(worn[0]),
     mode = patch.alphaMode ?? from
   // The mode the surfaces are drawn in once written, by the one rule (`alphaModeOf`): a masked
-  // material cut at zero is an opaque one.
-  const to = alphaModeOf(alphaModeFields(mode, cutoffOf(worn[0], patch)))
-  const cut = alphaMoves(from, to, patch.alphaCutoff !== undefined)
+  // material cut at zero is an opaque one; a cutoff named as it is held moves nothing.
+  const cutoff = cutoffOf(worn[0], patch),
+    to = alphaModeOf(alphaModeFields(mode, cutoff))
+  const cut = alphaMoves(from, to, cutoff !== worn[0].alphaTest)
   const alpha = cut ? { surfaces: worn, from, to } : undefined
   if (patch.tiling) refuseSharedTiling(id, rank, worn, scene().wearers, patch.tiling)
   // A created material no drawable wears yet is written alone: no engine draws it.
   const drawn = !created.has(id) || wearers.has(id)
   if (drawn && alpha && to !== from) refuseClass(engine, id, alpha)
-  for (const surface of worn) write(surface, patch, cut ? to : undefined)
-  if (drawn) engine.refreshMaterials(true, alpha)
+  let moved = false
+  for (const surface of worn) if (write(surface, patch, cut ? to : undefined)) moved = true
+  if (drawn && moved) engine.refreshMaterials(true, alpha)
 }
 
 /** Drawable `primitive` (`mesh/primitive`, as the manifest names it) wears created material `id`

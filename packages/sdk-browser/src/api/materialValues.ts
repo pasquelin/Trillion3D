@@ -13,6 +13,7 @@ import { surfaceWritten } from '../geometry/pages/surfaceWrites.ts'
 import { materialTextures } from '../scene/meshes.ts'
 import { metalRoughFamily } from '../../../sdk-core/src/world/material/surfaceFamily.ts'
 import { alphaModeFields } from '../scene/host/prepared/materials.ts'
+import { sameValues } from '../../../math/src/matrix/matrixElements.ts'
 
 /** A material of the scene as a page reads it: the engine's parameters, the id it is set by — its
  *  rank in the cache's material table — its name, and how many times its maps repeat across and
@@ -111,23 +112,54 @@ export function validate(
 export const cutoffOf = (surface: PageSurface, patch: SceneMaterialPatch) =>
   patch.alphaCutoff ?? (surface.alphaTest || MASK_CUTOFF)
 
+/** The factors of the patch that differ from those `surface` holds, written into it: a family
+ *  without metal keeps neither metalness nor roughness. Whether one was written. */
+function writeFactors(surface: PageSurface, patch: SceneMaterialPatch) {
+  const metalRough = metalRoughFamily(surface.family)
+  let moved = false
+  for (const field of ['opacity', 'metalness', 'roughness'] as const) {
+    const value = patch[field]
+    if (value === undefined || value === surface[field]) continue
+    if (field !== 'opacity' && !metalRough) continue
+    surface[field] = value
+    moved = true
+  }
+  return moved
+}
+
+/** Whether the colour `next` a patch names differs from the one held, number by number. */
+const colourMoved = (held: readonly number[], next: readonly number[] | undefined) =>
+  !!next && !sameValues(held, next)
+
 /** Writes the patch into one surface record in place — drawn in alpha mode `mode` from now on
  *  when its alpha moved — and journals it: every reader takes it at its next read, as a World's
  *  live edit does (`../session/world/materials/surface.ts`). A family without metal or glow keeps neither;
- *  colours are new arrays, never written into ones a variant shares. */
+ *  colours are new arrays, never written into ones a variant shares. A value the record holds
+ *  already — a colour by its numbers — is no write: a patch of nothing else journals nothing, and
+ *  answers false, so that no reader reads the record again. Whether the record was written. */
 export function write(surface: PageSurface, patch: SceneMaterialPatch, mode?: AlphaMode) {
-  const metalRough = metalRoughFamily(surface.family)
-  if (patch.baseColor) surface.baseColor = [...patch.baseColor]
-  if (patch.opacity !== undefined) surface.opacity = patch.opacity
-  if (patch.metalness !== undefined && metalRough) surface.metalness = patch.metalness
-  if (patch.roughness !== undefined && metalRough) surface.roughness = patch.roughness
-  if (patch.emissive && surface.lit) surface.emissive = [...patch.emissive]
-  if (mode) Object.assign(surface, alphaModeFields(mode, cutoffOf(surface, patch)))
+  let moved = writeFactors(surface, patch)
+  if (colourMoved(surface.baseColor, patch.baseColor)) {
+    surface.baseColor = [...patch.baseColor!]
+    moved = true
+  }
+  if (surface.lit && colourMoved(surface.emissive, patch.emissive)) {
+    surface.emissive = [...patch.emissive!]
+    moved = true
+  }
+  if (mode) {
+    Object.assign(surface, alphaModeFields(mode, cutoffOf(surface, patch)))
+    moved = true
+  }
   // A placement written on the record itself: every consumer's journal hears it. The record is
   // shared by the material's variants and may fill several slots: placed once, not once a wearer.
   const tiling = patch.tiling
   if (tiling)
     for (const { repeat } of materialTextures(surface))
-      if (repeat.x !== tiling[0] || repeat.y !== tiling[1]) repeat.set(...tiling)
-  surfaceWritten(surface)
+      if (repeat.x !== tiling[0] || repeat.y !== tiling[1]) {
+        repeat.set(...tiling)
+        moved = true
+      }
+  if (moved) surfaceWritten(surface)
+  return moved
 }
