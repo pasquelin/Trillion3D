@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { relative, resolve } from 'node:path'
 import ts from 'typescript'
 import { REPOSITORY_ROOT } from '../../scripts/git/repository-files.ts'
+import { entryOf } from '../../packages/math/src/sequence/counts.ts'
 
 const FACADES = ['packages/sdk/index.ts', 'packages/sdk/browser.ts', 'packages/sdk/node.mts']
 
@@ -50,11 +51,7 @@ const declaredTypeNode = (declaration: ts.Declaration) =>
 const programs = new Map<string, ReturnType<typeof programOf>>()
 
 /** The checker of the program `file` roots, and the symbols `file` exports, made once a file. */
-function exportsOf(file: string) {
-  let made = programs.get(file)
-  if (!made) programs.set(file, (made = programOf(file)))
-  return made
-}
+const exportsOf = (file: string) => entryOf(programs, file, programOf)
 
 /** The canonical symbol of `symbol`: the one an alias (a re-export) names. */
 const canonicalOf = (checker: ts.TypeChecker, symbol: ts.Symbol) =>
