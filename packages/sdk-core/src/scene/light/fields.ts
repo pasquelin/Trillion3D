@@ -103,12 +103,16 @@ export const LIGHT_FIELD = {
    *  in `traits.y` the cosine of their angle from the face's normal, in `traits.z` their length in metres; both 0 where they shade nothing
    *  (`barnDoorCosineOf`). */
   barnDoorCosine: 29,
+  /** In `traits.z`: a rect's barn doors' length, in metres; 0 where they shade nothing. */
   barnDoorLength: 30,
   /** A rect's source texture slot in the atlas, in texels: its origin across and down (`capsule.xy`, the lanes of a tube's axis a rect has none of), then its width (`params.w`,
    *  a spot's inner cone a rect has none of) and its height (`traits.w`, free); exact whole numbers as floats, the width 0 for a rect with no picture in the atlas. */
   rectAtlasOriginX: 20,
+  /** The origin of a rect's atlas slot down the texture, in texels (`capsule.y`). */
   rectAtlasOriginY: 21,
+  /** The width of a rect's atlas slot, in texels; 0 for a rect with no picture in the atlas. */
   rectAtlasWidth: 15,
+  /** The height of a rect's atlas slot, in texels (`traits.w`). */
   rectAtlasHeight: 31,
   /** A simple light's word (`simpleLights.ts`, `SIMPLE_WORD`), where a rectangle's atlas height is, held as the float of its whole value (read with `u32(...)`, no bitcast). A scene light's stays 0. */
   simpleWord: 31,
@@ -129,9 +133,13 @@ export const SIMPLE_HEADER = { hair: 1, classicShift: 1 } as const
 
 /** A rect's slot in the source texture atlas, in texels: its origin and its size. */
 export interface RectAtlasSlot {
+  /** The x of its origin in the atlas, in texels. */
   readonly x: number
+  /** The y of its origin in the atlas, in texels. */
   readonly y: number
+  /** Its width in the atlas, in texels; 0 for a rect with no picture in it. */
   readonly width: number
+  /** Its height in the atlas, in texels. */
   readonly height: number
 }
 /** The slot of a rect with no picture in the atlas (the width 0 says it). */

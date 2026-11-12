@@ -57,9 +57,13 @@ export interface VolumeMaterialOptions {
 
 /** A volume material with every output set and held to its range. */
 export interface VolumeMaterial {
+  /** The share of the light each channel scatters, linear, from 0 to 1. */
   albedo: LinearRgb
+  /** The fraction of light a metre of the object takes away, 0 or more. */
   extinction: number
+  /** The light the object gives off per metre, linear, 0 or more. */
   emissive: LinearRgb
+  /** Whether only the emissive light counts, the albedo and the extinction being zero. */
   emissiveOnly: boolean
 }
 

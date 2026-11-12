@@ -79,6 +79,8 @@ export interface BloomConvolutionOptions extends SettingOptions<typeof BLOOM_CON
 
 /** The convolution as the engine reads it: every field set. */
 export interface ResolvedBloomConvolution extends SettingValues<typeof BLOOM_CONVOLUTION_RULES> {
+  /** The kernel the glow is made with, a picture of `4 × width × height` values; `undefined`
+   *  where none is set. */
   readonly kernel: BloomKernelImage | undefined
 }
 
