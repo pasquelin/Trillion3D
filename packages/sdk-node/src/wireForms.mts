@@ -2,6 +2,10 @@
 // those `prepare`'s options name are exported with them (`contracts/prepareTypes.ts`).
 export type {
   DrawDistanceWire,
+  FrozenNodeWire,
+  GraphBakeWire,
+  GraphTextureWire,
+  GraphVariantWire,
   HlodWire,
   HlodWireMatch,
   HlodWirePattern,
