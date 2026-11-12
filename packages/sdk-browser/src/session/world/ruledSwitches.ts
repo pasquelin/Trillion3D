@@ -13,6 +13,19 @@ import {
   type FamilyTable,
 } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 import type { WorldSettings } from './settings.ts'
+import { RENAMED_SETTINGS } from '../../../../sdk-core/src/contracts/renamedSettings.ts'
+import { PLACED_IN } from '../../../../sdk-core/src/world/fields/placedOption.ts'
+
+/** What is said of `name`, a field of a family's object at `place` that none of its `rules` hold: the name it took where it was renamed
+ *  to one of them (`RENAMED_SETTINGS`), the world member that writes it where it is a world option placed in the family (`placed`). */
+function unknownSetting(place: string, name: string, rules: Rules, placed: readonly string[]) {
+  const renamed = Object.hasOwn(RENAMED_SETTINGS, name) ? RENAMED_SETTINGS[name]! : undefined
+  if (renamed !== undefined && Object.hasOwn(rules, renamed))
+    return `[trillion3d] unknown setting "${name}" in ${place}; did you mean "${renamed}"? The object's other settings are taken`
+  if (placed.includes(name))
+    return `[trillion3d] "${name}" is not a setting of ${place}: it is written through world.${name}; the object's other settings are taken`
+  return `[trillion3d] unknown setting "${name}" in ${place}; the object's other settings are taken`
+}
 
 /** The values of the family of rules `R`, by field. */
 type Values<R extends Rules> = { -readonly [F in keyof R]: R[F]['default'] }
@@ -33,9 +46,11 @@ type Field<R extends Rules> = keyof R & string
  * - `apply` writes into the session just opened each setting the page changed since it was given
  *   its options;
  * - `setOne` writes the page's `option` of one field, `null` or `undefined` giving it back to the
- *   preset; `set` each the `options` name, one left out staying as it is. While the world holds a
- *   session (`watch`'s `holds`), a setting wholly decided when the world opens (`atOpen`) is refused
- *   by name, its value left as the session read it (`writeAtOpen`, said once a world at `place`).
+ *   preset; `set` each the `options` name, one left out staying as it is, a name none of its rules
+ *   holds said once by name and the others taken (`unknownSetting`; `Fields.settings.set` refuses
+ *   one, a `TypeError`). Once a session read the settings (`watch`'s `holds`), a setting wholly
+ *   decided when the world opens (`atOpen`) is refused by name, its value left as the session read
+ *   it (`writeAtOpen`, said once a world at `place`).
  * The registry is typed over every family at once; a family names its own fields alone.
  */
 function ruledSwitches<R extends Rules>(
@@ -43,8 +58,11 @@ function ruledSwitches<R extends Rules>(
   rules: R,
   write: (session: MeasuredWorld, field: Field<R>, value: never) => void,
   place: string,
+  placed: readonly string[] = [],
 ) {
   const fields = Object.keys(rules) as Field<R>[]
+  /** The names of a family object's fields none of its rules hold, said once each (`unknownSetting`): later writes of one allocate nothing. */
+  const unknown = new Set<string>()
   const registry = settings as unknown as {
     get(name: string): R[Field<R>]['default']
     set(name: string, value: R[Field<R>]['default'], source: 'page'): void
@@ -97,6 +115,12 @@ function ruledSwitches<R extends Rules>(
     setOne,
     set(options: SettingOptions<R>) {
       for (const field of fields) if (field in options) setOne(field, options[field])
+      // A field no rule holds is said by name, once a world and a family, never thrown: the others are taken.
+      for (const name in options)
+        if (!Object.hasOwn(rules, name) && !unknown.has(name)) {
+          unknown.add(name)
+          console.warn(unknownSetting(place, name, rules, placed))
+        }
     },
   }
 }
@@ -154,6 +178,12 @@ export const worldFamilies = (
   Object.fromEntries(
     Object.entries(table).map(([name, family]) => [
       name,
-      ruledSwitches(settings, family.rules, writerOf(name), `world.${memberOf(name, table)}`),
+      ruledSwitches(
+        settings,
+        family.rules,
+        writerOf(name),
+        `world.${memberOf(name, table)}`,
+        PLACED_IN[name as keyof typeof PLACED_IN],
+      ),
     ]),
   ) as unknown as WorldFamilies
