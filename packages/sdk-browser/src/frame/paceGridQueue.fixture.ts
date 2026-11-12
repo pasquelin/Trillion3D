@@ -1,0 +1,147 @@
+// A display and one GPU queue that owe nothing to the engine's pace, for the pace grid
+// (`paceGrid*.test.ts`) and the device's played display (`tests/gpu/frame/playedDisplay.ts`).
+//
+// - The display refreshes on its own clock (`display`): its refreshes' times, and for each the
+//   timestamps the page's animation frame runs at — none on a hidden page or a refresh a browser
+//   leaves out, one, or two for a tick run twice.
+// - The queue runs every submit's work in submit order, each for its cost, after the work submitted
+//   before it (`run`): a frame's own work, its image's present riding in it where it takes the
+//   canvas itself; a present on its own is a submit too, `PRESENT_MS` of it.
+// - A canvas texture taken in a refresh's task is handed over as that task ends, and shown at the
+//   first refresh after the task once the work that wrote it has ended (`showAll`). Of two images
+//   ready by one refresh the later is shown and the earlier is never seen.
+
+/** A present's own GPU time, ms: the display colour composed onto the canvas, a full-screen pass
+ *  that the image's own timed work leaves out. */
+export const PRESENT_MS = 0.25
+
+/** A display: when each refresh comes, ms, and the timestamps the page's animation frame runs at
+ *  for each. */
+export type Display = { vsyncs: Float64Array; ticks: readonly (readonly number[])[] }
+
+/** What a display does in a session, from `at` ms: refresh at `hz` (`rate`); give the page every
+ *  `every`-th refresh only (`cap`, a browser capping the page's ticks); run one tick `by` ms late
+ *  (`late`) or twice (`twice`); give no tick for `ms` (`hidden`, a hidden page). */
+export type Events = {
+  rate?: { at: number; hz: number }
+  cap?: { at: number; every: number }
+  late?: { at: number; by: number }
+  twice?: { at: number }
+  hidden?: { at: number; ms: number }
+}
+
+/** A display refreshing `hz` times a second for `seconds`, with `events`. */
+export function display(hz: number, seconds: number, events: Events = {}): Display {
+  const times: number[] = []
+  for (let t = 0, period = 1000 / hz; t < seconds * 1000; t += period) {
+    times.push(t)
+    if (events.rate && t >= events.rate.at) period = 1000 / events.rate.hz
+  }
+  const from = (at = Infinity) => times.findIndex((t) => t >= at),
+    { cap, late, twice, hidden } = events,
+    capped = from(cap?.at),
+    lateAt = from(late?.at),
+    twiceAt = from(twice?.at)
+  const ticks = times.map((t, k) => {
+    if (hidden && t >= hidden.at && t < hidden.at + hidden.ms) return []
+    if (cap && capped >= 0 && k >= capped && (k - capped) % cap.every !== 0) return []
+    if (late && k === lateAt) return [t + late.by]
+    return k === twiceAt ? [t, t] : [t]
+  })
+  return { vsyncs: Float64Array.from(times), ticks }
+}
+
+/** The display's period at refresh `k`, ms. */
+export const periodAt = (vsyncs: Float64Array, k: number) =>
+  vsyncs[Math.min(k + 1, vsyncs.length - 1)] - vsyncs[Math.min(k, vsyncs.length - 2)]
+
+/** One image a run drew, as the queue and the display place it. */
+export type Shot = {
+  /** The refresh its frame began at, and its timestamp, ms: the time its world shows. */
+  k: number
+  at: number
+  /** Its GPU time and the main thread's time from its tick to its submit (its CPU lead), ms. */
+  gpu: number
+  lead: number
+  /** The pace's `presentsAfter` and measured refresh as the image was composed. */
+  after: number
+  refresh: number | null
+  /** Whether its GPU time is filed through the engine's timer cadence. */
+  sampled: boolean
+  /** Whether its frame held its submit, and how long past its CPU time it was sent, ms. */
+  held: boolean
+  heldMs: number
+  cpuEnd: number
+  /** When its work was submitted and when it ended, ms. */
+  workAt: number
+  workEnd: number
+  /** How many times it was put on the canvas; its first put: in the task of refresh `task`, ready
+   *  at `end` ms, the `order`-th of the run. */
+  presents: number
+  task: number
+  end: number
+  order: number
+  /** The refresh it is shown at; NaN for never. */
+  shown: number
+}
+
+/** An image begun at refresh `k`, timestamp `at`, of `gpu` ms behind a lead of `lead` ms, composed
+ *  under a pace that put it `after` refreshes on, on a refresh measured `refresh` ms. */
+export const shotOf = (
+  k: number,
+  at: number,
+  gpu: number,
+  lead: number,
+  after: number,
+  refresh: number | null,
+): Shot => ({
+  k,
+  at,
+  gpu,
+  lead,
+  after,
+  refresh,
+  sampled: false,
+  held: false,
+  heldMs: 0,
+  cpuEnd: NaN,
+  workAt: NaN,
+  workEnd: NaN,
+  presents: 0,
+  task: -1,
+  end: NaN,
+  order: 0,
+  shown: NaN,
+})
+
+/** The device's one queue: when its work ends, ms, and the puts on the canvas so far. */
+export const createQueue = () => ({ free: 0, puts: 0 })
+export type Queue = ReturnType<typeof createQueue>
+
+/** Work of `cost` ms submitted at `at` ms, after all submitted before it: when it ends. */
+export const run = (queue: Queue, at: number, cost: number) =>
+  (queue.free = Math.max(at, queue.free) + cost)
+
+/** `shot` put on the canvas in the task of refresh `task` by work that ends at `end` ms: its first
+ *  put places it, each other one counts. Whether it was its first. */
+export function put(queue: Queue, shot: Shot, task: number, end: number) {
+  if (shot.presents++) return false
+  shot.task = task
+  shot.end = end
+  shot.order = ++queue.puts
+  return true
+}
+
+/** The refresh each image put on the canvas is shown at (`Shot.shown`): the first after its task
+ *  once its work and its task (`end`, which the task's end raises) have ended; of two ready by one
+ *  refresh, the one put later is shown, the other never. */
+export function showAll(shots: readonly Shot[], vsyncs: Float64Array) {
+  const placed = shots.filter((shot) => shot.presents > 0).sort((a, b) => a.order - b.order)
+  for (const shot of placed) {
+    let v = shot.task + 1
+    while (v < vsyncs.length && vsyncs[v] < shot.end - 1e-9) v++
+    shot.shown = v < vsyncs.length ? v : NaN
+  }
+  for (let j = 0; j + 1 < placed.length; j++)
+    if (placed[j].shown === placed[j + 1].shown) placed[j].shown = NaN
+}
