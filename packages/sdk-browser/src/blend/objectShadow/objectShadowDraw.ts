@@ -29,6 +29,7 @@ import { objectShadowClipMatrix } from './objectShadowClip.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { publishObjectShadowRead, releaseObjectShadowRead } from './objectShadowSelf.ts'
 import { clockMoves } from '../../materials/graph/clocks.ts'
+import { objectShadowClocks } from './objectShadowClocks.ts'
 
 import {
   OBJECT_SHADOW_DRAW_BINDING,
@@ -374,11 +375,16 @@ export interface DrawnKey {
   readonly water: number
 }
 
-/** @internal Whether a graph the atlases are drawn with moves them at this image (`DrawnKey.animated`): one that reads a clock that moved
- *  since the view's last image (`clockMoves`, `WebgpuVis.graphsAnimated`) — not a paused world's, nor while a reference stands it. */
+/** @internal Whether a graph the atlases are drawn with moves them at this image (`DrawnKey.animated`): a blended graph whose opacity or
+ *  vertex offset — what the depth stage reads (`objectShadowClocks`) — reads a clock that moved since the view's last image (`clockMoves`),
+ *  not a paused world's, nor while a reference stands it. A clock its colour alone reads moves nothing, and the opaque classes' graphs
+ *  (`WebgpuVis.graphsAnimated`) draw nothing in the atlases. A view that holds still draws while a blended graph's clock moves, an
+ *  object out of it included (the every-image term `blendGraphsAnimated`): the atlas a shadow in view comes from is drawn with it. */
 export const atlasGraphsMove = (
-  rt: Parameters<typeof clockMoves>[0] & { vis: { graphsAnimated: number } },
-) => clockMoves(rt, rt.vis.graphsAnimated)
+  rt: Parameters<typeof clockMoves>[0] & {
+    vis: { blendPipelines?: { readonly graphs?: readonly number[] } | undefined }
+  },
+) => clockMoves(rt, objectShadowClocks(rt.vis.blendPipelines?.graphs))
 
 /** @internal Whether the atlases are as the last image drew them, so that nothing is drawn or copied again: no graph reads time, and the hold's epoch, the scene, the resources, the casting, the atlas texture, the draw pipeline and the water volumes' revision are the same. */
 export const atlasesAsDrawn = (
