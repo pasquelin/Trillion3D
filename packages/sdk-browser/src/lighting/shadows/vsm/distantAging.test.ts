@@ -3,9 +3,13 @@
 // for the two tests of a still world: every turn drew its light again, and a still view never rested.
 // Turns go to the lights a plan draws, once a scene frame for each view (`giveDistantTurns`): red where
 // one schedule turned over every light at each image of any view, and two views drawn in turn could
-// leave each one's lights waiting for a turn that always fell on the other's plans.
+// leave each one's lights waiting for a turn that always fell on the other's plans. A scene frame is
+// a main view's image (`vsmMapSettings`): red where it was the image number, which a capture's images
+// aside move, so that a view drawn again inside one main image gave its turns again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { vsmMapSettings } from './frame/vsmFarShadow.ts'
 import { VSM_MAP_COARSE, VSM_MIPS, VSM_MAX_SINGLE_PAGE_MAPS } from './constants.ts'
 import { VsmCacheManager } from './cacheManager.ts'
 import { vsmCacheKey } from './lightCache.ts'
@@ -26,6 +30,8 @@ const EYE_VIEW = vsmLocalViewData(
 const lamp = (id: string, z: number, x = 0) => ({
   ...{ id, kind: 'point' as const, position: [x, 3, z], range: 6 },
 })
+/** A light's setup in a plan. */
+type Setup = ReturnType<typeof addVsmLocalLightShadow>
 
 /** The frames of `lights` under the settings `changes`, as the plan sets them up
  *  (`planVirtualShadowFrame`): the world read (`followDistantWorld`) — changed on the frames
@@ -41,7 +47,7 @@ function distantFrames(
 ) {
   const cache = new VsmCacheManager()
   const drawn: string[][] = []
-  const setups: ReturnType<typeof addVsmLocalLightShadow>[][] = []
+  const setups: Setup[][] = []
   for (let n = 1; n <= count; n++) {
     const maps = mapsOf(changes, n)
     cache.world.note(n, [0], '', VIEW, changed(n))
@@ -162,13 +168,12 @@ test('a distant light whose resolution bias still falls after it moved is drawn 
   )
 })
 
-test("each view's plan gives turns once a scene frame, to the lights it draws alone; a light another view drew since is owed nothing", () => {
-  const { cache, setups } = distantFrames(FAR, {}, WARM_UP)
-  const [a, b, c] = setups[WARM_UP - 1]
-  let stamp = WARM_UP
-  /** The lights a plan of `view` drawing `lights` in the scene frame `scene` gives turns to, the
-   *  world changed for it where `changed`; the raster then draws those not fully cached. */
-  const plan = (view: string, lights: (typeof a)[], scene: number, changed = false) => {
+/** The plans of the cache `cache`, its frames stamped on from `from`: each the lights a plan of
+ *  `view` drawing `lights` in the scene frame `scene` gives turns to, one a scene frame, the world
+ *  changed for it where `changed`; the raster then draws those not fully cached. */
+function turnsOf(cache: VsmCacheManager, from: number) {
+  let stamp = from
+  return (view: string, lights: Setup[], scene: number, changed = false) => {
     const at = ++stamp
     cache.world.note(at, [0], '', VIEW, changed)
     cache.beginFrame(at, view)
@@ -178,6 +183,12 @@ test("each view's plan gives turns once a scene frame, to the lights it draws al
       if (!cacheEntry.isFullyCached()) cacheEntry.markRendered(at)
     return given.map((s) => s.cacheEntry.lightId)
   }
+}
+
+test("each view's plan gives turns once a scene frame, to the lights it draws alone; a light another view drew since is owed nothing", () => {
+  const { cache, setups } = distantFrames(FAR, {}, WARM_UP)
+  const [a, b, c] = setups[WARM_UP - 1]
+  const plan = turnsOf(cache, WARM_UP)
   // The world changes: each view turns its own lights in the same scene frame, once — the main
   // view planned again in it turns none, `c` owed all the same.
   const third = [plan('', [a], 3, true), plan('side', [b, c], 3), plan('', [c], 3)]
@@ -185,6 +196,25 @@ test("each view's plan gives turns once a scene frame, to the lights it draws al
   assert.deepEqual([plan('', [a], 4), plan('side', [b, c], 4)], [[], ['c']], 'the next scene frame')
   // A light both views draw: the first turns it, the second owes it nothing.
   assert.deepEqual([plan('', [b], 5, true), plan('side', [b, c], 5)], [['b'], ['c']])
+})
+
+test("a capture's images aside share the scene frame of the main image before them: its view gives its turns once, however many it draws — the scene frame is the main view's image count, which no other image moves", () => {
+  const { cache, setups } = distantFrames(FAR, {}, WARM_UP)
+  const [a, b, c] = setups[WARM_UP - 1]
+  const plan = turnsOf(cache, WARM_UP)
+  // The session as the maps' settings read it (`vsmMapSettings`): every image drawn numbered, the
+  // main view's counted apart (`countMainImage`), on from the warm-up's.
+  const rt = { context: {}, run: { frame: WARM_UP }, views: { mainImages: WARM_UP } }
+  const image = (view: string, lights: Setup[], changed = false) => {
+    rt.run.frame++
+    if (view === '') rt.views.mainImages++
+    const { sceneFrame } = vsmMapSettings(rt as unknown as WebgpuPagesRuntime)
+    return plan(view, lights, sceneFrame, changed)
+  }
+  // The world changes at a main image of `a`; a capture of `b` and `c` draws three images aside.
+  const aside = () => image('aside', [b, c])
+  assert.deepEqual([image('', [a], true), aside(), aside(), aside()], [['a'], ['b'], [], []])
+  assert.deepEqual([image('', [a]), aside()], [[], ['c']], 'the next main image: its turn again')
 })
 
 test('the unseen entries are given ids a run at a time: the maps of one page first, then the full maps’', () => {
