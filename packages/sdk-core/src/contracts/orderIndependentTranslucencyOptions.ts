@@ -18,7 +18,7 @@ import { clamp } from '../../../math/src/scalar/reals.ts'
  * - `oitSortedPixels` (off): the project switch that makes the programs of the translucent layers able to collect; read at each image too:
  *   written after the open, the programs are built again with the stage or without it, off the frame, the layers drawn blended meanwhile and
  *   sorted once the programs, the combination and the buffers have landed; turned off, the layers are blended at once and the buffers given
- *   back. A device whose fragment stage binds eight storage buffers or fewer keeps the layers blended in the order they are drawn;
+ *   back. A device whose fragment stage binds fewer than ten storage buffers keeps the layers blended in the order they are drawn, and says so once;
  * - `oitSortedPixelsEnable` (on): the run-time switch, read each image, that sorts the layers of the programs `oitSortedPixels` made;
  * - `oitPassType` (3, from 0 to 3): the passes sorted, the bits of 1 the standard translucency, 2 the separate translucency; every layer
  *   of the engine is drawn apart from the lit image (the separate translucency), so the bit 2 decides and the bit 1 changes nothing;
