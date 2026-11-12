@@ -1,23 +1,28 @@
 import { ANY_RANK, rootsRevision, writtenRank } from '../selection/rootsRevision.ts'
 import { createSparseInts } from '../cut/sparseInts.ts'
+import { CASTS_NO_SHADOW_MAP } from '../../visibility/shader/spriteWgsl.ts'
 
 /** What a placement shows of its primitive's cluster records, one bit each: drawn by the views
  *  (`VIEWS`), cast into the shadow maps (`MAPS`). */
 export const VIEWS = 1,
   MAPS = 2
 
-/** What a root reads to say what it shows: its pages, the one list its placements share, and its
- *  flags (`ClusterRoot.parked`, `ClusterRoot.hidden`). */
+/** What a root reads to say what it shows: its pages, the one list its placements share, its
+ *  flags (`ClusterRoot.parked`, `ClusterRoot.hidden`) and its mark (`ClusterRoot.mark`). */
 export type ShownRoot = {
   readonly pages: readonly unknown[]
   readonly parked?: boolean
   readonly hidden?: boolean
+  readonly mark?: number
 }
 
 /** What root `root` shows: a parked one nothing — every cut skips it, the light cuts included
- *  (`settleRoot`, `../../placement/hidden.ts`) —; a hidden one that is not parked casts its shadow
- *  while hidden (`castsWhileHidden`), which the maps draw and no view does; every other both. */
-export const showsOf = (root: ShownRoot) => (root.parked ? 0 : root.hidden ? MAPS : VIEWS | MAPS)
+ *  (`settleRoot`, `../../placement/hidden.ts`) —; else the views draw it unless it is hidden, and
+ *  the maps unless its mark casts none into them (`CASTS_NO_SHADOW_MAP`: `castShadow` false, a
+ *  sprite, a primitive the maps leave out — what the casters' flags read, `castFlagsOf`). A hidden
+ *  one that is not parked casts its shadow while hidden (`castsWhileHidden`): the maps alone. */
+export const showsOf = (root: ShownRoot) =>
+  root.parked ? 0 : (root.hidden ? 0 : VIEWS) | ((root.mark ?? 0) & CASTS_NO_SHADOW_MAP ? 0 : MAPS)
 
 /** The counts of one session's placements by their primitive's first record (`baseOf`), and what
  *  each root gave them, by rank. */

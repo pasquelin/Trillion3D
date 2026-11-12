@@ -30,7 +30,8 @@ const own: number[] = []
  *    the view's poses, a clock that moved which a raster output of a resident caster's graph reads
  *    (`WebgpuVisState.casterClocks`: an offset, a cutout, a depth offset or a height that animates
  *    — opaque, masked, frosted blended, displaced or tessellated, never its colour —, while one
- *    placement of it casts: a caster parked or hidden for good, evicted or removed leaves the tally).
+ *    placement of it casts into the maps: a caster parked or hidden for good, set to cast no shadow,
+ *    evicted or removed leaves the tally).
  *  - The view's camera — the casters' level of detail — and its view revision, read against the
  *    view's own last plan: two views drawn in turn each read their own.
  * The light's own pose, shape and record are its entry's (`VsmLightCache.noteRecord`); the settings
