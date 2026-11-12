@@ -11,11 +11,11 @@
 // last image it timed, a frame or two back, the very time the cadence judges; the device's answer
 // comes later than the work ends, by the time its event takes to reach the page, which no display
 // waits for. The display's time runs as the frames need, so a machine whose main thread is slow
-// plays the same display — from the world's first frame: before it, the world opens (an `auto`
-// world decides its quality by the hardware benchmark, its programs compile), seconds of the page's
-// own time, which the display plays at its period and the run does not count (`OPENING`). The run
-// lasts `seconds` past it, and on until `JUDGED` frames were drawn under way, at a heavy load as at
-// a light one.
+// plays the same display — from the world's first frame, every refresh the page reports counted
+// from it: before it, the world opens (an `auto` world decides its quality by the hardware
+// benchmark, its programs compile), seconds of the page's own time, which the display plays at its
+// period and the run does not count (`OPENING`). The run lasts `seconds` past it, and on until
+// `JUDGED` frames were drawn under way, at a heavy load as at a light one.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
@@ -153,15 +153,15 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       let timerError: unknown = null
       /** The names of the compiles the frames waited for, over the whole run (`heldCompiles`): what the frames held on an answer (`skippedFrames.answering`) waited for. */
       const waitedFor = new Set<string>()
-      /** Each wait, by name: the refresh it was first seen at, and the one it was last seen at (the frames the page was told of), with how many frames saw it. */
+      /** Each wait, by name: the refresh it was first seen at, and the one it was last seen at (the frames the page was told of; counted from the world's first frame, as the frames' own), with how many frames saw it. */
       const waits = new Map<string, { from: number; to: number; frames: number }>()
       /** The render sizes the frames reported: a size that steps down says the budget refused the targets. */
       const sizes = new Set<string>()
-      /** Every image of the run, by what the engine did with it and why (`world.diagnostic.why`): how many, the refreshes of the page between which, and the
+      /** Every image of the run, by what the engine did with it and why (`world.diagnostic.why`): how many, the refreshes between which (from the world's first frame), and the
        *  milliseconds a refused grant was to be asked again in (`WhyImage.retryInMs`). */
       const told = new Map<
         string,
-        { count: number; firstRefresh: number; lastRefresh: number; retryInMs: number[] }
+        { count: number; from: number; to: number; retryInMs: number[] }
       >()
       /** The verdicts and the causes of every image of the run, every view's, summed over the reads: what moved the revisions, by origin. */
       const totals = {
@@ -176,6 +176,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       const first: { at?: number } = {}
       const forward = sdk.math.vector3()
       world.onFrame(({ delta, metrics }) => {
+        const at = k - (first.at ??= k)
         timer = time.read()?.gpu.frame?.mean ?? timer
         timerStats = metrics.gpuTimer
         timerError = metrics.gpuPassMs?.error ?? timerError
@@ -191,8 +192,8 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
             ...heldCompiles(engine).map((n) => `compile: ${n}`),
             ...(answer ? [`answer: ${answer}`] : []),
           ]) {
-            const wait = waits.get(name) ?? { from: k, to: k, frames: 0 }
-            wait.to = k
+            const wait = waits.get(name) ?? { from: at, to: at, frames: 0 }
+            wait.to = at
             wait.frames++
             waits.set(name, wait)
           }
@@ -217,9 +218,9 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
             ...(names.length ? [`compiles ${names.join(', ')}`] : []),
             ...(image.reasons.length ? [`unsettled ${image.reasons.join(', ')}`] : []),
           ].join(' | ')
-          const seen = told.get(key) ?? { count: 0, firstRefresh: k, lastRefresh: k, retryInMs: [] }
+          const seen = told.get(key) ?? { count: 0, from: at, to: at, retryInMs: [] }
           seen.count++
-          seen.lastRefresh = k
+          seen.to = at
           if (image.retryInMs !== null && !seen.retryInMs.includes(image.retryInMs))
             seen.retryInMs.push(image.retryInMs)
           told.set(key, seen)
@@ -231,7 +232,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         const cos =
           (to[0] * forward.x + to[1] * forward.y + to[2] * forward.z) / length3(to[0], to[1], to[2])
         last.frame = {
-          drawn: k - (first.at ??= k),
+          drawn: at,
           delta,
           aim: Math.acos(Math.min(1, cos)),
           at: [position.x, position.y, position.z],
