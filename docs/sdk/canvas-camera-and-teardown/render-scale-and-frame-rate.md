@@ -65,9 +65,14 @@ whole refreshes around it in the evenest order (2.22 refreshes: 2, 2, 2, 2, 3). 
 on the canvas `ceil(s) − 1` refreshes after its frame began and shown at the next, so it is shown
 after the one before by the refreshes the world stepped between them. A device runs its work in the
 order it is submitted, so an image goes on the canvas before the next frame's work: `s` is a
-fraction only where every frame's work ends within `ceil(s)` refreshes, the next frame begun while
-the last still runs — two on the device, never three —; a cost in the upper part of its refresh
-interval (14 ms at 120 Hz, 25 or 43 ms at 60 Hz) is spaced by the whole refreshes it fits. When more
+fraction where every frame's work ends within `ceil(s)` refreshes, the next frame begun while the
+last still runs — two on the device, never three. A cost in the upper part of its refresh interval
+(14 ms at 120 Hz, 25 or 43 ms at 60 Hz), or a GPU time behind a CPU time that leaves it no room,
+has each image put on the canvas a refresh later, `ceil(s)` refreshes after its frame began: a
+frame begun before the last image went on the canvas encodes at once and sends its work at that
+present, the next tick (`loop/slot.ts`), its CPU time spent while it waits — where the main view is
+the only view the loop draws, its CPU time and 1 ms fit a refresh, and the fraction saves 1 ms at
+least over the whole refreshes it fits; else those whole refreshes. When more
 than a tenth of two seconds of frames come late, the spacing grows in one step to what the cost of
 the frames since the first late one fits, the next whole refresh at least, and a cost past what the
 spacing holds without its margin grows it too; none late, it comes back as soon as the two seconds'
@@ -77,16 +82,18 @@ loads pace nothing. `'auto'` render scale, while it can lower its cost, fits the
 itself and is never paced; without GPU timestamps nothing is.
 
 Images a second by GPU cost, the CPU's under it: unpaced (the loop before 1624fc77e9, uneven), on
-whole refreshes (81d82375cd), and now.
+whole refreshes (81d82375cd), and now; a star, each image shown a refresh later. A light scene at
+120 Hz behind 6 ms ± 1 of CPU (8.3 ms of GPU) is shown 107 a second, where whole refreshes showed
+60: its CPU time read high and 1 ms must fit a refresh, 8.3 ms.
 
-| cost   | 60 Hz              | 120 Hz             |
-| ------ | ------------------ | ------------------ |
-| 14 ms  | 60 / 60 / 60       | 71.4 / 60 / 60     |
-| 17.5   | 57.1 / 30 / 54.1   | 57.1 / 40 / 54.1   |
-| 20     | 50 / 30 / 47.6     | 50 / 40 / 47.6     |
-| 25     | 40 / 30 / 30       | 40 / 30 / 38.5     |
-| 31.8   | 31.4 / 30 / 30     | 31.4 / 30 / 30     |
-| 34     | 29.4 / 20 / 28.6   | 29.4 / 24 / 28.6   |
-| 37     | 27.0 / 20 / 26.3   | 27.0 / 24 / 26.3   |
-| 43     | 23.3 / 20 / 20     | 23.3 / 20 / 22.7   |
-| 50     | 20.0 / 15 / 19.6   | 20.0 / 17.1 / 19.6 |
+| cost   | 60 Hz               | 120 Hz              |
+| ------ | ------------------- | ------------------- |
+| 14 ms  | 60 / 60 / 60        | 71.4 / 60 / 66.7 \* |
+| 17.5   | 57.1 / 30 / 54.1    | 57.1 / 40 / 54.1    |
+| 20     | 50 / 30 / 47.6      | 50 / 40 / 47.6      |
+| 25     | 40 / 30 / 38.5 \*   | 40 / 30 / 38.5      |
+| 31.8   | 31.4 / 30 / 30      | 31.4 / 30 / 30      |
+| 34     | 29.4 / 20 / 28.6    | 29.4 / 24 / 28.6    |
+| 37     | 27.0 / 20 / 26.3    | 27.0 / 24 / 26.3    |
+| 43     | 23.3 / 20 / 22.7 \* | 23.3 / 20 / 22.7    |
+| 50     | 20.0 / 15 / 19.6    | 20.0 / 17.1 / 19.6  |
