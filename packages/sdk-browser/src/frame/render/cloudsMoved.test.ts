@@ -36,6 +36,10 @@ test('the clouds drift and flash by the world’s clock: a paused world with win
   assert.equal(cloudsMoved(rt), true, 'the storm flashes while the world runs')
   now = 5
   assert.equal(cloudsMoved(rt), false, 'a paused world’s storm stands')
+  // Clouds that neither drift nor storm are the same at every time: the clock moves nothing.
+  material.stormAmount = 0
+  now = 5.5
+  assert.equal(cloudsMoved(rt), false, 'no drift, no storm: the running clock moves nothing')
   // A cut leaves the rebuilding unfinished whatever the clock.
   rt.gpu.clouds!.last.images = 3
   assert.equal(cloudsMoved(rt), true)
