@@ -7,7 +7,8 @@ import {
   type ContractKey,
 } from './contractCuts.ts'
 import { createLitVariants, type LitPrograms } from './contractVariants.ts'
-import { track } from './compileLedger.ts'
+import { compiledOrSwapped, track, type LandingGate } from './compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** The name a forward pass's lit program is tracked under in the compile ledger. */
 const LIT_LABEL = 'blend lit program'
@@ -45,8 +46,8 @@ export type SwappedProgram = {
  * out no code the frame needs —, none while its own compiles (`pick`). The pass draws with that one,
  * else with the program it drew with last (`drawnWith`): what the frame needs and no ready program
  * serves — a shadowed lamp added, a rectangle, a lobe — is swapped in (`swapped`, asked on the key
- * the layers are drawn with, at the frame's entry by `askBlendReach` and at the draw by
- * `litBlendPipelines`, through `compiledOrSwapped` on `device`): held for before the
+ * the layers are drawn with, at the frame's entry by `askBlendReach` and at the draw by `drawnWith`
+ * itself, one reading of the key, through `compiledOrSwapped` on `device`): held for before the
  * session's first image alone, started after it, no frame held, the layers lit meanwhile without the
  * code the new light needs, and the view drawn again once it lands. The first program's failure falls
  * to the twin, whose own is the pass's (thrown where nothing lights in its place); every other
@@ -73,28 +74,24 @@ export async function createForwardVariants<P>(
   )
   const first = firstKey(lit)
   await variants.precompile(false, first)
-  // The first program, else its twin when it failed.
-  const twinSet = twinOf(cutsIn(first))
-  const base =
-    (await variants.ready(false, false, cutsIn(first))) ??
-    (await variants.ready(false, false, twinSet))
+  // The first program, else its twin when it failed: what the table then lends the first frame, of the type it lends every frame.
+  const firstSet = cutsIn(first)
+  if ((await variants.ready(false, false, firstSet)) === undefined)
+    await variants.ready(false, false, twinOf(firstSet))
+  const base = variants.lent(false, false, firstSet)
   if (!base) throw failure
   prepared = true
   // A twin refused while the pass was made, the program with every code path lighting in its place: said, as every refusal is.
   if (failure !== undefined) lit?.onFailure?.(failure)
   const pick = (key: Partial<ContractKey>, lobed: boolean) =>
     variants.pick(false, false, withoutContactSet(cutsIn(key, lobed)))
-  /** The program the pass drew with last: the last that served its frame's key. */
-  let drawn = base
   const swapOf = swappedPrograms(variants, device)
   return {
     /** The program that lights a frame of the lights' key `key` whose items carry a lobe or not, asked
      *  now: the best ready one that serves it, none while its own compiles (`awaited`). */
     pick,
-    /** The program a frame of `key` is drawn with, never none: the one `pick` gives, else the one the
-     *  pass drew with last — the layers lit without the code the new key adds until its own lands
-     *  (`swapped`). */
-    drawnWith: (key: Partial<ContractKey>, lobed: boolean) => (drawn = pick(key, lobed) ?? drawn),
+    /** The program a frame of `key` is drawn with, never none (`drawnPrograms`). */
+    drawnWith: drawnPrograms(variants, base, swapOf, device),
     /** The program of `key` as a program swapped in (`compiledOrSwapped`), the same object at each
      *  frame of that key. */
     swapped: (key: Partial<ContractKey>, lobed: boolean) =>
@@ -108,6 +105,25 @@ export async function createForwardVariants<P>(
       variants.awaited(false, false, withoutContactSet(cutsIn(key, lobed))),
     /** The program prepare compiled: what any frame of the pass can be lit by. */
     base,
+  }
+}
+
+/** The program a forward pass draws a frame of `key` with, its items `lobed` or not, never none: the one its `variants` lend the frame,
+ *  else the one the pass drew with last (`base` at first) — the layers lit without the code the new key adds —, the program of `key` then
+ *  swapped in where `gate` hears its landing (`compiledOrSwapped`, the draw's), from one reading of the key. */
+function drawnPrograms<P>(
+  variants: ReturnType<typeof createLitVariants<P>>,
+  base: NonNullable<P>,
+  swapOf: (set: number) => SwappedProgram,
+  device?: GPUDevice,
+) {
+  let drawn = base
+  return (key: Partial<ContractKey>, lobed: boolean, gate?: LandingGate) => {
+    const set = withoutContactSet(cutsIn(key, lobed))
+    const picked = variants.pick(false, false, set)
+    if (picked) return (drawn = picked)
+    if (gate && device) compiledOrSwapped(device, swapOf(set), gate, CAUSE.blendPipelines)
+    return drawn
   }
 }
 

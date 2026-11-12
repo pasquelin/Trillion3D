@@ -27,8 +27,6 @@ import { readFilmSetting } from '../../../sdk-core/src/contracts/filmOptions.ts'
 import { effectsShown } from '../post/effects/stagePlan.ts'
 import { applyHoldout, copyHoldoutStart, holdoutPassesReady } from './holdoutPasses.ts'
 import { directLightResources } from '../frame/prepare/contractLight.ts'
-import { compiledOrSwapped } from '../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../diagnostic/why/names.ts'
 import {
   allRuns,
   attached,
@@ -84,19 +82,17 @@ const notRectPicture = ({ binding }: GPUBindGroupEntry) =>
 /** The pipelines of the program that lights the layers with the lights' key `key` (resolved when not
  *  given, the opaque resolve's: the key the frame's entry swaps in, `askBlendReach`): the one that
  *  serves it once ready, else the one the pass drew with last, the layers lit without the code a new
- *  light needs while the program of `key` is swapped in (`compiledOrSwapped`) — here as well, for a
- *  key the entry did not ask (a capture made since it): its landing draws the view again. After the
- *  first image no draw holds the next frame; a ready program is only read. */
+ *  light needs while the program of `key` is swapped in — by this read as well, for a key the entry
+ *  did not ask (a capture made since it), its landing heard by the frame gate (`lit`). After the
+ *  first image no draw holds the next frame; a ready program is only read. The programs swap on the
+ *  device they were made on: the one the callers name is not read. */
 export function litBlendPipelines(
   rt: WebgpuPagesRuntime,
-  device: GPUDevice,
+  _device: GPUDevice,
   key?: Partial<ContractKey>,
 ) {
-  const programs = rt.vis.blendPipelines!,
-    lights = key ?? directLightResources(rt),
-    lobed = rt.blendState.lobed
-  compiledOrSwapped(device, programs.litSwapped(lights, lobed), rt.run.gate, CAUSE.blendPipelines)
-  return programs.lit(lights, lobed)
+  const lights = key ?? directLightResources(rt)
+  return rt.vis.blendPipelines!.lit(lights, rt.blendState.lobed, rt.run.gate)
 }
 
 /** The bind group every item shares in the image (group 0), made once per identity: the one a pass that draws
