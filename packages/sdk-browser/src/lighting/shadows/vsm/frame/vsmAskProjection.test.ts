@@ -15,7 +15,7 @@ import { settledRt } from '../../../../frame/loop/hold.fixture.ts'
 import { perLightPipelinesOf } from '../projection/perLightPipelines.ts'
 import { pipelinesFor } from '../projection/projectionPipelines.ts'
 import { createVsmResources } from '../resources.ts'
-import { askPerLightLights } from './vsmAskProjection.ts'
+import { askPerLightLights, projectsOnePass } from './vsmAskProjection.ts'
 
 const LIMITS = { limits: { maxStorageBuffersPerShaderStage: 10 } }
 const resourcesOf = (device: GPUDevice) =>
@@ -96,4 +96,26 @@ test('the exact program of the lights’ key holds the first image; after it a f
     false,
     'no frame waits for it: its landing draws the view',
   )
+})
+
+test('masks of their own: the frame projects in one pass until its lights can be drawn from them — their projection swapped in, the bound program’s per-light pipelines landed', async () => {
+  const device = fakeDevice(LIMITS).device
+  noteFirstImage(device)
+  const rt = settledRt()
+  Object.assign(rt.context, { shadowQuality: 1, shadowOnePassProjection: false })
+  Object.assign(rt.lights.store, { shadowedLocals: 0 })
+  const { layout } = resourcesOf(device)
+  assert.equal(projectsOnePass(rt, device, layout, false), false, 'no shadowed local light')
+  Object.assign(rt.lights.store, { shadowedLocals: 1 })
+  const lit = { draws: false }
+  rt.gpu.deferred = { perLightDraws: () => lit.draws } as never
+  const { projection } = perLightPipelinesOf(pipelinesFor(device, layout))
+  assert.equal(projectsOnePass(rt, device, layout, false), true, 'their projection compiling')
+  await pipelinesSettled(device)
+  assert.equal(projection.ready, true, 'swapped in by the read, no frame held')
+  assert.equal(projectsOnePass(rt, device, layout, false), true, 'the lit program’s pipelines')
+  lit.draws = true
+  assert.equal(projectsOnePass(rt, device, layout, false), false, 'each light from its own mask')
+  Object.assign(rt.context, { shadowOnePassProjection: true })
+  assert.equal(projectsOnePass(rt, device, layout, false), true, 'the setting’s one pass')
 })
