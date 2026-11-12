@@ -103,9 +103,10 @@ export class VsmCacheManager {
 
   /** Finds or creates a light's cache entry: `view`'s own (`''` the main one's), or, with none,
    *  the one every view shares; a sun's first-person clipmap (`typeTag` 1) apart from its regular
-   *  one, both under the light's own id. A view's own entry made anew — its first, one aged out while
-   *  other views drew, its level count changed, a sun come in — is drawn from nothing: the frame
-   *  fills, the view kept again by its end (`restart`'s rule). */
+   *  one, both under the light's own id. A view's own regular entry made anew — its first, one aged
+   *  out while other views drew, its level count changed, a sun come in — is drawn from nothing: the
+   *  frame fills, the view kept again by its end (`restart`'s rule). A first-person clipmap made anew
+   *  fills nothing: it keeps no page, drawn whole on every frame (`vsmFirstPersonClipmapConfig`). */
   lightEntryFor(lightId: string, mapCount: number, view?: string, typeTag: VsmShadowType = 0) {
     const key = vsmCacheKey(lightId, view, typeTag)
     let entry = this.entries.get(key)
@@ -113,7 +114,7 @@ export class VsmCacheManager {
     if (entry && entry.mapCaches.length !== mapCount) entry = undefined
     if (!entry) {
       this.entries.set(key, (entry = new VsmLightCache(lightId, mapCount, view, typeTag)))
-      if (view !== undefined && this.views.has(view)) this.views.set(view, false)
+      if (view !== undefined && typeTag === 0 && this.views.has(view)) this.views.set(view, false)
     }
     entry.seenThisFrame = true
     entry.lastSeenFrame = this.frameStamp
@@ -205,8 +206,8 @@ export class VsmCacheManager {
    * frame, a frame that shadowed nothing, an image or a frame end dropped), or `view`'s frame whose
    * pages were planned and never drawn (a skipped raster, a plan dropped: `dropFrame`). Its next
    * frame draws its maps from nothing: a fill, cut in parts as a first image is (`shadowsFill`). A
-   * view's own entry made anew in its plan unkeeps it too (`lightEntryFor`), that frame drawing it
-   * and keeping it. The local lights' maps drawn again alone — a lamp moved or come into view, its
+   * view's own regular entry made anew in its plan unkeeps it too (`lightEntryFor`), that frame
+   * drawing it and keeping it; its first-person clipmap, drawn whole on every frame, does not. The local lights' maps drawn again alone — a lamp moved or come into view, its
    * turn in the schedule — are no view's fill, as a sun that turns is not.
    */
   private restart(view?: string) {
