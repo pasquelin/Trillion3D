@@ -13,7 +13,7 @@ import { createSkyMeshes, type SkyMeshes } from '../../modules/sky/skyLight/skyM
 import { SKY_MESH_NEAR } from '../../modules/sky/skyLight/skyMeshWgsl.ts'
 import { skyLightStateOf } from './skyLightState.ts'
 import { skyNodes, skyOpen, sceneHasSkyMaterial } from './skyRoots.ts'
-import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
+import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 /**
  * THE SKY MESHES IN THE REAL-TIME SKY CAPTURE: while the sky light captures in real time and the scene has a
@@ -100,8 +100,12 @@ function createFace(
       // Nothing is traced for a face, which never holds a lit image for its reflection to read.
       reflections: false,
       skyMeshCapture: { depthBuffer: meshes.depthBuffer, empty: () => meshes.drop(face) },
-      readLit: (encoder, lit, drawn, allocated, depth) =>
-        meshes.copyIn(encoder, face, lit, drawn, allocated, depth),
+      readLit: (encoder, lit, drawn, allocated, depth) => {
+        // The cube's programs still compiling, nothing taken: the face is drawn again at the next
+        // image, as one that waits for its own (`encodeSkyMeshFace.ts`).
+        if (meshes.copyIn(encoder, face, lit, drawn, allocated, depth))
+          rt.run.gate.breakView(CAUSE.skyFaceWaiting)
+      },
     },
   })
   view.timing.gpuTiming = createViewGpuTiming(rt, device, view)

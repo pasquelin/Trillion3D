@@ -54,7 +54,11 @@ sky surface no node stands for), real-time capture faces show them in the atmosp
   mesh's distance (`fogFaceProgram`'s `depth`, `fogBeyondAlong`), endless ray only where no mesh is.
   Off: sort order, fog along an endless ray.
 - Copied into the face × pre-exposure (`skyMeshMain`), clouds over it. Sliced as the capture
-  (`skyLightTimeSlicing`, `skyLightFacesPerFrame`); atmosphere until the cube is whole. A face
+  (`skyLightTimeSlicing`, `skyLightFacesPerFrame`); atmosphere until the cube is whole. The cube's
+  copy programs are asked before the session's first image and started after it
+  (`askedWhileLoading`): a sky surface that appears later, or the depth buffer switched on, holds no
+  frame; nothing is copied while they compile, each face drawn again at the next image
+  (`skyFaceWaiting`), and the cube is taken whole once they land. A face
   drawing nothing for `600` consecutive images is given up (`sky-meshes-failed`, said once); retried
   when plan sky surfaces change.
 - With a sky material, sky and haze draw before fog's textures; without, after.
