@@ -35,13 +35,14 @@ then kept (caster invalidations skip it); redrawn on its turn or when its key ch
 turned, resized). Each frame `shadowMaxDistantUpdatePerFrame` (`1`) distant
 lights with a whole cache, longest-waiting first, get a turn (`-1` all, `0` none: key change only).
 Turns go once per scene frame, whatever the view count. A turn redraws its light only where what the
-map would draw changed since it was drawn (`vsm/distantWorld.ts`): the gate's view, scene or
-resources revision, a page or a texture tile landed, the pool's resolution bias, a deformation, the
-casts' diff asked, a change box, a cut not yet taken under the view's poses, a moving clock read by
-a graph output the shadow rasters evaluate (an offset, a cutout, a depth offset or a height, a
-frosted blended caster's as an opaque one's) or by an animation bank, the view's camera, or the
-light's own bias and flags. A still world's turns
-draw nothing, so a still view rests; while the world changes, the schedule is the one above.
+map would draw changed since it was drawn (`vsm/distantWorld.ts`): the gate's scene or resources
+revision, a page or a texture tile landed, the pool's resolution bias, a deformation, the casts'
+diff asked, a change box, a cut not yet taken under the view's poses, a moving clock read by a graph
+output the shadow rasters evaluate (an offset, a cutout, a depth offset or a height, a frosted
+blended caster's as an opaque one's) or by an animation bank, the view's own revision and camera
+(each view against its own last plan, so two views drawn in turn rest), or the light's own bias and
+flags. A still world's turns draw nothing, so a still view rests; while the world changes, the
+schedule is the one above.
 
 ```js
 world.shadows = { shadowDistantLightMode: 0 } // no light is distant: every local light follows its casters

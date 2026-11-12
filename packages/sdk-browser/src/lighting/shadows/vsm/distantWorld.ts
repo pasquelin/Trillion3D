@@ -15,31 +15,34 @@ export class VsmWorldWatch {
   /** The stamp of the plan the world last changed for (`VsmCacheManager.frameStamp`): a map drawn
    *  by an earlier plan may draw otherwise now. */
   changedAt = 0
+  /** What the last plan read that every view reads alike. */
   private readonly held: number[] = []
-  /** The camera each view's last plan read (`EngineCamera.viewProjection`), by the view's name. */
-  private readonly cameras = new Map<string, number[]>()
+  /** What each view's last plan read of the view's own — its view revision, its camera —, by the
+   *  view's name. */
+  private readonly views = new Map<string, number[]>()
 
-  /** The plan of stamp `next`, of the view `view` seen through `viewProjection`, reads the world as
-   *  the numbers `words` and `moved`, what changed beside them: where `moved` holds, or anything
-   *  differs from what the last plan read — of this view's camera, the last plan of the view —, the
-   *  world changed for that plan. A view's first plan reads a camera none held: a change. */
+  /** The plan of stamp `next`, of the view `view`, reads the world as the numbers `shared`, which
+   *  every view reads alike, `own`, the view's own, and `moved`, what changed beside them: where
+   *  `moved` holds, or anything differs from what the last plan read — of the view's own, the last
+   *  plan of the view —, the world changed for that plan. A view's first plan reads numbers of its
+   *  own none held: a change. */
   note(
     next: number,
-    words: ArrayLike<number>,
+    shared: ArrayLike<number>,
     view: string,
-    viewProjection: ArrayLike<number>,
+    own: ArrayLike<number>,
     moved: boolean,
   ) {
-    const camera: number[] = this.cameras.get(view) ?? []
-    this.cameras.set(view, camera)
-    const same = sameValues(words, this.held) && sameValues(viewProjection, camera)
-    copyInto(this.held, words)
-    copyInto(camera, viewProjection)
+    let held = this.views.get(view)
+    if (!held) this.views.set(view, (held = []))
+    const same = sameValues(shared, this.held) && sameValues(own, held)
+    copyInto(this.held, shared)
+    copyInto(held, own)
     if (moved || !same) this.changedAt = next
   }
 
-  /** `view` is no longer drawn: its camera goes with it. */
+  /** `view` is no longer drawn: what it read goes with it. */
   dropView(view: string) {
-    this.cameras.delete(view)
+    this.views.delete(view)
   }
 }
