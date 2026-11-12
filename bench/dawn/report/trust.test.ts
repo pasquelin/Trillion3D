@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { BenchPass } from '../passes/benchPasses.ts'
+import type { BenchPass, TimerCounts } from '../passes/benchPasses.ts'
 import { readPasses } from '../passes/passSpans.ts'
 import { emptyWork } from '../passes/passWorkHooks.ts'
-import { spread } from './summary.ts'
+import { spread, type NotWholeFrames, type Spread } from './summary.ts'
 import { timerDoubts } from './trust.ts'
 
 const pass = (name: string, median: number, extra: Partial<BenchPass> = {}) =>
@@ -18,37 +18,61 @@ const pass = (name: string, median: number, extra: Partial<BenchPass> = {}) =>
     ...extra,
   }) as BenchPass
 const frame = (...values: number[]) => spread(values)
+/** A segment's numbers: its GPU time on the bench's timer and on the engine's, its `drawn` frames,
+ *  none left out unless `notWhole` says. */
+const numbers = (
+  gpuMs: Spread | null,
+  engineFrameGpuMs: Spread | null = null,
+  notWhole: NotWholeFrames = { engine: 0, half: {} },
+  drawn = 3,
+) => ({ gpuMs, engineFrameGpuMs, drawn, notWhole })
+/** How a pass's timer read: `some` counts, the others none. */
+const counts = (some: Partial<TimerCounts>) => ({ lost: 0, empty: 0, unknown: 0, ...some })
+const NO_TIMERS = new Map<string, TimerCounts>()
 
 test('a coherent segment raises no doubt', () => {
   const doubts = timerDoubts({
     passes: [pass('a', 3), pass('b', 2)],
-    frame: frame(5, 5.1, 4.9),
-    engineFrame: frame(5.05),
+    timers: NO_TIMERS,
+    numbers: numbers(frame(5, 5.1, 4.9), frame(5.05)),
   })
   assert.deepEqual(doubts, [])
 })
 
 test('a lost timer and an indirect pass are doubted; a pass that ran in no time is not', () => {
   const doubts = timerDoubts({
-    passes: [
-      pass('lost', 0, { lost: 4 }),
-      pass('empty', 0, { empty: 9 }),
-      pass('indirect', 0, { unknown: 2 }),
-      pass('work', 5),
-    ],
-    frame: frame(5, 5, 5),
-    engineFrame: null,
+    passes: [pass('lost', 0), pass('empty', 0), pass('indirect', 0), pass('work', 5)],
+    timers: new Map([
+      ['lost', counts({ lost: 4 })],
+      ['empty', counts({ empty: 9 })],
+      ['indirect', counts({ unknown: 2 })],
+    ]),
+    numbers: numbers(frame(5, 5, 5)),
   })
   assert.match(doubts[0], /timer lost: "lost"/)
   assert.match(doubts[1], /unknown: "indirect"/)
   assert.equal(doubts.length, 2, 'a pass that encoded nothing is a true zero, never a doubt')
 })
 
+test('frames left out of the GPU time are doubted: by the pass that wrote half its pair, and when none was read whole', () => {
+  const doubts = timerDoubts({
+    passes: [],
+    timers: NO_TIMERS,
+    numbers: numbers(null, null, { engine: 1, half: { 'vsm.raster *': 2 } }),
+  })
+  assert.deepEqual(doubts, [
+    'not whole: "vsm.raster *" encoded work and wrote one timestamp of its two in 2 of 3 drawn frames: their GPU time left out',
+    'no GPU time: none of the 3 drawn frames was read whole (1 held a pass the engine timed)',
+  ])
+  const still = numbers(null, null, undefined, 0)
+  assert.deepEqual(timerDoubts({ passes: [], timers: NO_TIMERS, numbers: still }), [], 'none drawn')
+})
+
 test('passes whose sum is not the frame, or an engine timer that disagrees, are doubted', () => {
   const doubts = timerDoubts({
     passes: [pass('a', 3), pass('b', 1)],
-    frame: frame(6, 6, 6),
-    engineFrame: frame(10),
+    timers: NO_TIMERS,
+    numbers: numbers(frame(6, 6, 6), frame(10)),
   })
   assert.ok(doubts.some((d) => /passes sum 4\.00 ms on average/.test(d)))
   assert.ok(doubts.some((d) => /engine's 10\.00/.test(d)))
@@ -66,7 +90,7 @@ test('stamps with a pass the driver skipped read as lost, one of no length as em
       ...emptyWork(),
       calls: label === 'empty' ? 0 : 1,
     })),
-    true,
+    null,
   )
   assert.deepEqual(
     frameGpu.passes.map((p) => p.state),
@@ -87,7 +111,7 @@ test("an injected wait is the pass-after-it's gap, not its work", () => {
       ...emptyWork(),
       calls: 1,
     })),
-    true,
+    null,
   )
   assert.ok(Math.abs(passes[1].gapMs - 0.8) < 1e-9)
   assert.ok(Math.abs(passes[1].ms - 1) < 1e-9)

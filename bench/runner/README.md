@@ -51,9 +51,14 @@ segment:
 - each pass's **booked time apart from its wait** and its **own span**: the idle before it, the time
   the bench books to it (`booked`), its begin to its end (`own span`; for a pass of several batches,
   the time any of them ran), the part of that span other passes ran in (`shared`), the passes it ran beside (`overlapped by`), a `misread` flag; and **a
-  doubt named** when a timer is lost (work encoded, no timestamp), a pass reads zero with work, the
-  passes do not add up to the frame, or the engine's own timer disagrees. A pass that encoded nothing
-  is a true zero (`empty`), never a lost timer: the driver writes no timestamp for it. Under the
+  doubt named** when a timer is lost (work encoded, no pair of timestamps), a pass reads zero with
+  work, the passes do not add up to the frame, or the engine's own timer disagrees. A pass that
+  encoded nothing is a true zero (`empty`), never a lost timer: the driver writes no timestamp for
+  it. A frame is not read whole, its time left out of the frame's GPU time and of the pass table,
+  where it holds a pass the engine timed (the engine's sampled images, counted) or where a pass of
+  direct work wrote one timestamp of its two (a doubt names the pass and the frames it took out);
+  none read whole, the GPU time is `—` and a doubt says so. The timers' states (`LOST`, `unknown`,
+  `empty`) count every drawn frame, whole or not. Under the
   table, the passes against the frame: the frame's GPU time, the booked times added (the frame less
   them: a pass encoded late that ran in an idle left before an earlier end, booked to none) and the
   own spans added (less the frame: the passes running beside one another);
@@ -101,8 +106,9 @@ own page, alternating A B / B A for the rounds, and gives the mean difference wi
 and a verdict: gain, loss, or noise. A round where either side held a frame of a segment empty (its
 report's `HELD EMPTY`) gives that segment no time: the round is left out of its verdict, and its
 row's `rounds` column says the rounds read of those played and the plays of each side that held
-(`2 of 3 (B held 1)`); fewer than two rounds read, the segment has no verdict. The proofs, their
-discovery rule and what is excluded:
+(`2 of 3 (B held 1)`); so does a play that read none of the segment's frames whole (`B no whole
+frame 1`, its doubts say why); fewer than two rounds read, the segment has no verdict. The proofs,
+their discovery rule and what is excluded:
 [docs/TESTS.md](../../docs/TESTS.md#gpu-proofs-on-dawn).
 
 **Truth images** (`bench/dawn/truth/`). `--truth` plays the scenario once on its page in the engine's

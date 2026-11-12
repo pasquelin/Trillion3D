@@ -3,7 +3,8 @@
 // engines round after round — A B, B A, A B… — so what the machine drifts by between rounds falls on
 // both. Each play is a fresh process; each round's difference is B − A; the verdict reads its
 // interval (`abStats.ts`), on the frame's GPU time of every measured segment, a round where either
-// side held a frame of it empty left out and named in its row (`roundsCell`).
+// side held a frame of it empty, or read none of its frames whole, left out and named in its row
+// (`roundsCell`).
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { measureOutput } from '../../core/paths.ts'
@@ -41,10 +42,11 @@ function play(options: BenchOptions, page: string, root: string, report: string,
 
 /** A segment's comparison, or why it has none — a verdict lost on one segment is not the others' —;
  *  the rounds it read, and the plays of each side, A's then B's, that held a frame of it empty,
- *  their rounds left out. */
+ *  then those that read none of its frames whole, their rounds left out. */
 type SegmentResult = ((Comparison & { name: string }) | { name: string; failed: string }) & {
   read: number
   held: [a: number, b: number]
+  unread: [a: number, b: number]
 }
 
 /** A play's numbers of a segment, none where it has no such segment. */
@@ -60,36 +62,53 @@ const roundMs = (numbers: Numbers) =>
 const heldPlays = (numbers: readonly Numbers[]) =>
   numbers.filter((one) => heldAny(one?.heldEmpty)).length
 
+/** How many of a side's plays drew frames of the segment, held none empty, and read none whole: no
+ *  GPU time, its frames left out (`roundNumbers`' `notWhole`, the play's doubts say why). */
+const unreadPlays = (numbers: readonly Numbers[]) =>
+  numbers.filter((one) => one && !heldAny(one.heldEmpty) && one.drawn > 0 && !one.gpuMs).length
+
 /** The rounds a segment's verdict read of the `played`, then the plays each side held a frame of it
- *  empty in, whose rounds it left out: a verdict on fewer rounds than played says why. */
-export function roundsCell({ read, held: [heldA, heldB] }: SegmentResult, played: number) {
-  const held = [heldA ? `A held ${heldA}` : '', heldB ? `B held ${heldB}` : ''].filter(Boolean)
-  return `${read} of ${played}${held.length ? ` (${held.join(', ')})` : ''}`
+ *  empty in, then those that read none of its frames whole, whose rounds it left out: a verdict on
+ *  fewer rounds than played says why. */
+export function roundsCell(
+  { read, held: [heldA, heldB], unread: [unreadA, unreadB] }: SegmentResult,
+  played: number,
+) {
+  const why = [
+    heldA ? `A held ${heldA}` : '',
+    heldB ? `B held ${heldB}` : '',
+    unreadA ? `A no whole frame ${unreadA}` : '',
+    unreadB ? `B no whole frame ${unreadB}` : '',
+  ].filter(Boolean)
+  return `${read} of ${played}${why.length ? ` (${why.join(', ')})` : ''}`
 }
+
+/** A play's numbers of the segment `name`, none where it has no such segment. */
+const numbersOf = (play: BenchPlay, name: string): Numbers =>
+  play.segments.find((s) => s.name === name)?.numbers
 
 /** The segments' comparisons of the rounds `a` and `b` (plays of A and of B, in round order). */
 export function compareRounds(a: readonly BenchPlay[], b: readonly BenchPlay[], least: number) {
   return a[0].segments
     .filter((segment) => segment.measured)
     .filter((segment) =>
-      // A held image draws nothing to time: no round of either side has a number, no row.
-      [...a, ...b].some((p) =>
-        Number.isFinite(p.segments.find((s) => s.name === segment.name)?.numbers.gpuMs?.median),
-      ),
+      // A held image draws nothing to time: no play of either side drew a frame of it, no row.
+      [...a, ...b].some((p) => (numbersOf(p, segment.name)?.drawn ?? 0) > 0),
     )
     .map((segment): SegmentResult => {
-      const of = (plays: readonly BenchPlay[]) =>
-        plays.map((p) => p.segments.find((s) => s.name === segment.name)?.numbers)
+      const of = (plays: readonly BenchPlay[]) => plays.map((p) => numbersOf(p, segment.name))
       const [numbersA, numbersB] = [of(a), of(b)]
       const [timesA, timesB] = [numbersA.map(roundMs), numbersB.map(roundMs)]
       // The rounds `compare` reads: a time on both sides.
       const both = (time: number, k: number) => Number.isFinite(time) && Number.isFinite(timesB[k])
       const read = timesA.filter(both).length
       const held: [number, number] = [heldPlays(numbersA), heldPlays(numbersB)]
+      const unread: [number, number] = [unreadPlays(numbersA), unreadPlays(numbersB)]
+      const counted = { name: segment.name, read, held, unread }
       try {
-        return { name: segment.name, read, held, ...compare(timesA, timesB, least) }
+        return { ...counted, ...compare(timesA, timesB, least) }
       } catch (error) {
-        return { name: segment.name, read, held, failed: (error as Error).message }
+        return { ...counted, failed: (error as Error).message }
       }
     })
 }
@@ -183,7 +202,7 @@ function abText(
     `A: ${sides[0]}`,
     `B: ${sides[1]}`,
     ...(stopped ? [`STOPPED EARLY — ${stopped}`, ''] : []),
-    `${rounds} rounds played, the two sides alternating; a segment's verdict reads the difference B − A (negative: B is faster) of each round where neither side held a frame of the segment empty — \`rounds\`: those read, of those played, and the plays of each side that held one, their rounds left out —, its mean and 95 % interval. A gain or a loss needs an interval holding no zero and a mean past ${ms(least, 3)} ms; else noise.`,
+    `${rounds} rounds played, the two sides alternating; a segment's verdict reads the difference B − A (negative: B is faster) of each round where neither side held a frame of the segment empty or read none of its frames whole — \`rounds\`: those read, of those played, and the plays of each side that held one or read no frame whole (their doubts say why), their rounds left out —, its mean and 95 % interval. A gain or a loss needs an interval holding no zero and a mean past ${ms(least, 3)} ms; else noise.`,
     '',
     table(
       [
