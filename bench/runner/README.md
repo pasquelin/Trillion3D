@@ -5,7 +5,7 @@ Two benches, one per question:
 - **Frame time: the GPU bench on Dawn** (`bench/dawn/`). The engine draws a scene page in Node on this
   machine's GPU through Dawn, the WebGPU implementation Chrome runs, with no browser, playing a
   scenario identical frame for frame. It is the one bench that times, and its `--ab` the one that
-  compares two checkouts' times.
+  compares two checkouts' times, or one setting's two values inside one play.
 - **Images: the Chrome harness** (`bench/runner/`, this folder). Playwright drives the system Chrome:
   the engine's image proofs, the screen error of what is drawn, and the published reports. It reads no
   time.
@@ -20,6 +20,7 @@ The measurement rules (same input and budgets, `null` for the unmeasured, CPU an
     node bench/dawn/suite.ts [<page[:scenario]>,…]        # at most 5 scenes, never more
     node bench/dawn/run.ts <page> --dissect <pass label> [--dissect-segment <name>]
     node bench/dawn/run.ts <page> --ab <checkout A> <checkout B> [--rounds 6] [--least 0.05]
+    node bench/dawn/run.ts <page> --ab <setting>[=<A>,<B>] [--ab-rounds 2]   # one play, A B B A
     node bench/dawn/run.ts <page> --scenario <s> --truth [--truth-dir <dir>]   # each camera's truth image
     node bench/dawn/run.ts <page> --scenario <s> --truth-from <dir>            # FLIP against the truths
     pnpm run test:gpu                  # the GPU proofs on Dawn (bench/dawn/proofs.ts)
@@ -123,7 +124,18 @@ report's `HELD EMPTY`) gives that segment no time: the round is left out of its 
 row's `rounds` column says the rounds read of those played and the plays of each side that held
 (`2 of 3 (B held 1)`); so does a play that read none of the segment's frames whole (`B no whole
 frame 1`, its doubts say why), and a play that drew none of it, its still image held (`B drew none
-1`); fewer than two rounds read, the segment has no verdict. The proofs,
+1`); fewer than two rounds read, the segment has no verdict. `--ab <setting>` flips one setting of
+the world's families (`packages/sdk-core/src/runtime/settingFamilies.ts`; a switch named alone goes
+from its value to the opposite) inside one play of the `--engine` checkout (`bench/dawn/runs/abPlay.ts`): one load, one
+untimed lap a side over the scenario's moving segments, then `--ab-rounds` rounds of timed laps A B B
+A, each begun once the engine calls the view settled; B − A is weighed against the noise floor the
+laps of one side show in the same play. A lap's segment the GPU ran slower on every pass than its
+best (the median of its passes over their fastest, past ×1.25) is played again, three tries at most,
+and left out of the verdict where it stays so; one that held a frame empty, drew none or read none
+whole is left out too, said by why. At each captured pose, the two sides' held images are compared
+pixel by pixel. A setting's name that is also a checkout, or followed by one, is refused by name;
+`--ab benchPlantCost=off,<pass label>` plants a known GPU cost into the passes so labelled, the
+bench's own proof that the A/B finds a cost where it lies. The proofs,
 their discovery rule and what is excluded:
 [docs/TESTS.md](../../docs/TESTS.md#gpu-proofs-on-dawn).
 
