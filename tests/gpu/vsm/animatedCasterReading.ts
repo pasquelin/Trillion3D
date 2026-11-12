@@ -5,13 +5,13 @@ import type { Camera } from '../../../packages/sdk-core/src/world/camera/camera.
 import type { Box3 } from '../../../packages/sdk-core/src/world/math/box3.ts'
 import type { Matrix4 } from '../../../packages/sdk-core/src/world/math/matrix4.ts'
 import { Ray } from '../../../packages/sdk-core/src/world/math/volumes.ts'
-import type { Mesh } from '../../../packages/sdk-core/src/world/object/mesh.ts'
+import { Mesh } from '../../../packages/sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { poseOf, type Pose } from './animatedCasterLamp.ts'
 
 /** A channel difference of up to this many levels is no difference: the images are 8-bit. */
-export const TOLERANCE = 3
+const TOLERANCE = 3
 
 /** The local lights' shadow mask a world's last frame left (`../shadows/shadowMasks.ts`): `channels` words a texel, `width`
  *  texels a row, the top row first. */
@@ -82,12 +82,11 @@ export function readWorld(
   const meshes: { inverse: Matrix4; box: Box3 }[] = []
   const matrices: number[][] = []
   hero.traverse((node) => {
-    const mesh = node as Partial<Mesh>
-    if (!mesh.isMesh || !mesh.geometry) return
+    if (!(node instanceof Mesh)) return
     matrices.push(Array.from(node.matrixWorld.elements))
     meshes.push({
       inverse: node.matrixWorld.clone().invert(),
-      box: mesh.geometry.computeBoundingBox(),
+      box: node.geometry.computeBoundingBox(),
     })
   })
   const cover = coverOf(meshes, camera, width, image.length / 4 / width)

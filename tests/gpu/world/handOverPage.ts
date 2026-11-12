@@ -52,7 +52,12 @@ export async function runBurst() {
     })
     const { ended, ...played } = await play(world, balls, {
       least: PLAY_AFTER,
-      step: (at) => void (at === 0 && world.scene.add(...balls)),
+      // The eight in one call, as a burst comes: one change of the scene's structure, one resolution.
+      step: (at) => {
+        if (at !== 0) return
+        const [a, b, c, d, e, f, g, h] = balls
+        world.scene.add(a, b, c, d, e, f, g, h)
+      },
       done: (handOvers, refinedAt) =>
         handOvers.every((frames, k) =>
           handedToLevels({ handOvers: frames, refinedAt: refinedAt[k] }),

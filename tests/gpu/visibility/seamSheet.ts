@@ -6,6 +6,8 @@
 // level the cut takes (`visibleWgsl.ts`, `rasteredInHardware`). Where its middle lies in the image (`seamBox`), and what a world
 // drew there (`seamCounts`): the pixels each raster won, and the cracks — a pixel farther than both its neighbours across it by a
 // twentieth, which no step of the relief makes and the wall behind the sheet, seen through it, does.
+import { perspectiveSlope } from '../../../packages/math/src/projection/camera.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import {
   BufferAttribute,
@@ -79,7 +81,7 @@ export function seamSheet() {
 export function seamBox(world: ReturnType<typeof createWorld>, [width, height]: [number, number]) {
   const { camera } = world
   const view = camera.matrixWorldInverse,
-    t = Math.tan((camera.fov * Math.PI) / 360)
+    t = perspectiveSlope(camera.fov)
   const xs: number[] = [],
     ys: number[] = []
   for (const [sx, sy] of QUARTERS) {
@@ -90,10 +92,10 @@ export function seamBox(world: ReturnType<typeof createWorld>, [width, height]: 
     ys.push(((1 - p.y / (-p.z * t)) * height) / 2)
   }
   return {
-    x0: Math.max(0, Math.ceil(Math.min(...xs))),
-    x1: Math.min(width - 1, Math.floor(Math.max(...xs))),
-    y0: Math.max(0, Math.ceil(Math.min(...ys))),
-    y1: Math.min(height - 1, Math.floor(Math.max(...ys))),
+    x0: Math.max(0, Math.ceil(minOf(xs))),
+    x1: Math.min(width - 1, Math.floor(maxOf(xs))),
+    y0: Math.max(0, Math.ceil(minOf(ys))),
+    y1: Math.min(height - 1, Math.floor(maxOf(ys))),
   }
 }
 
