@@ -127,8 +127,9 @@ export const cardRasterPipes = oncePerDevice((device: GPUDevice) => {
   return { depth: phase(MODE_DEPTH), ids: phase(MODE_ID), entries }
 })
 
-/** Every pipe of the capture asked now, off the frame; `failed` hears the first compile a device refuses. */
-export function askCardPipes(device: GPUDevice, failed: (error: unknown) => void) {
+/** Every pipe of the capture started now off the thread, none asked — the capture swaps each in
+ *  (`cardRaster.ts`) —; `failed` hears the first compile a device refuses. */
+export function startCardPipes(device: GPUDevice, failed: (error: unknown) => void) {
   const descent = cardDescentPipes(device),
     end = cardEndPipes(device),
     raster = cardRasterPipes(device)
@@ -147,6 +148,6 @@ export function askCardPipes(device: GPUDevice, failed: (error: unknown) => void
     raster.depth,
     raster.ids,
   ]
-  for (const pipe of pipes) pipe.prepared.ask().prepare().catch(failed)
+  for (const pipe of pipes) pipe.prepared.prepare().catch(failed)
   return pipes
 }
