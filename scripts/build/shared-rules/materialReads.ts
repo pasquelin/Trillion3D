@@ -23,6 +23,7 @@ import {
 } from '../../../packages/sdk-core/src/world/material/graph/fieldOutputs.ts'
 import { WORLD_SURFACE_MAPS } from '../../../packages/sdk-browser/src/session/world/materials/surface.ts'
 import { NOT_DRAWN } from '../../../packages/sdk-browser/src/session/world/materials/notDrawn.ts'
+import { entryOf } from '../../../packages/math/src/sequence/counts.ts'
 import { MAKERS } from './objectMakers.ts'
 import { probing, readState, sameWords, type Probes } from './materialReadProbe.ts'
 import {
@@ -90,12 +91,8 @@ function publishedBlend(kind: string, state: MaterialParameters) {
   }
 }
 
-/** The set `key` of `sets`, made where it is not. */
-const setOf = <K>(sets: Map<K, Set<string>>, key: K) => {
-  const held = sets.get(key) ?? new Set<string>()
-  sets.set(key, held)
-  return held
-}
+/** A set of field names, made where a key has none (`entryOf`). */
+const newNames = () => new Set<string>()
 
 /** Whether a surface of `kind` draws a graph: its passes read the graph it wears (`readingOf`). */
 const drawsGraph = (kind: string, p: Probes) =>
@@ -144,10 +141,8 @@ function probeKind(kind: string, p: Probes) {
 
 /** What `kind` is probed with (`probeKind`), made once a run. */
 function kindProbe(kind: string, p: Probes) {
-  const kinds = KIND_PROBES.get(p) ?? new Map<string, ReturnType<typeof probeKind>>()
-  KIND_PROBES.set(p, kinds)
-  if (!kinds.has(kind)) kinds.set(kind, probeKind(kind, p))
-  return kinds.get(kind)!
+  const kinds = entryOf(KIND_PROBES, p, () => new Map<string, ReturnType<typeof probeKind>>())
+  return entryOf(kinds, kind, () => probeKind(kind, p))
 }
 
 /** The fields a material of `kind` written `state` reads, every field it takes written (`readIn`). */
@@ -180,8 +175,10 @@ function readsOf(kind: string, p: Probes) {
     const targets =
       state.graph !== undefined
         ? [worn]
-        : [plain, setOf(byModel, group)].concat(
-            blend ? [setOf(byBlend, blend), setOf(byPair, `${group} ${blend}`)] : [],
+        : [plain, entryOf(byModel, group, newNames)].concat(
+            blend
+              ? [entryOf(byBlend, blend, newNames), entryOf(byPair, `${group} ${blend}`, newNames)]
+              : [],
           )
     const open = new Set(
       fields.map(([name]) => name).filter((name) => !targets.every((t) => t.has(name))),

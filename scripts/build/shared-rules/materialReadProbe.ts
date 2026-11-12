@@ -23,6 +23,7 @@ import { drawnOptionsOf } from '../../../packages/sdk-browser/src/session/world/
 import { drawnBlending } from '../../../packages/sdk-browser/src/materials/surface/materialBlending.ts'
 import { decalFields } from '../../../packages/sdk-browser/src/session/world/decals.ts'
 import { lightFunctionTextures } from '../../../packages/sdk-browser/src/lighting/lightFunction/graphSlot.ts'
+import { entryOf } from '../../../packages/math/src/sequence/counts.ts'
 import { MAKERS } from './objectMakers.ts'
 import { readingOf, readsWord, wordsOf, type WordReading } from './materialReadWords.ts'
 
@@ -161,16 +162,16 @@ export function readMaterial(
   }
 }
 
-/** What a fresh material of `kind` holds, made once a run. */
-function freshOf(kind: string, p: Probes): Readonly<Record<string, unknown>> {
-  let held = p.fresh.get(kind)
-  if (!held) {
-    const fresh = MAKERS.Material.make(kind)
-    p.fresh.set(kind, (held = { ...(fresh.object as Material) }))
-    fresh.release()
-  }
+/** What a fresh material of `kind` holds. */
+function freshFields(kind: string): Readonly<Record<string, unknown>> {
+  const fresh = MAKERS.Material.make(kind)
+  const held = { ...(fresh.object as Material) }
+  fresh.release()
   return held
 }
+
+/** What a fresh material of `kind` holds (`freshFields`), made once a run. */
+const freshOf = (kind: string, p: Probes) => entryOf(p.fresh, kind, freshFields)
 
 /** The key of a state of `kind`: its parameters in their names' order, but those a fresh material of
  *  the kind holds — a state that writes a field its default is the state that does not —, the probe
