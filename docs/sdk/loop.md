@@ -77,7 +77,13 @@ names the answer holding the image now (`null` drawn or held still). `metrics.pr
 counts the compiles the device was asked since the first image was shown, each once as it joined
 the device's compile ledger (a group of programs asked together counts one), each a wait a frame
 may be held on, and `metrics.lastProgramAskedLate` names the last. A drawn image moves none of
-them but a compile it asks. The stats panel's `Why` tab shows them.
+them but a compile it asks. The stats panel's `Why` tab shows them. A change made after the first
+image whose programs compile — an effect pass added (`world.effects.add`), a bloom turned to its
+convolution, a surface that came to emit — holds no frame: its compiles count in
+`programsAskedLate`, the images go on without it (`heldOn` stays `null`), and the first image after
+they landed draws it: a view at rest is drawn again for it, by the term `effects` while an effect's
+programs compile, by the cause `programLanded` once a surface's classes landed
+(`world.diagnostic.why`).
 
 ```js
 world.onFrame(({ metrics }) => {
