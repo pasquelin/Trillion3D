@@ -95,6 +95,10 @@ test('the roots pass names the shadows’ diff the roots whose boxes it derives,
   encodeRootBoxes(rt, device as unknown as GPUDevice, {} as never, false, {} as GPUTextureView)
   assert.deepEqual([rt.rootBoxes!.derived.whole, rt.rootBoxes!.written], [true, 0])
   assert.equal(rt.rootWorlds!.roots.ranks.count, 1)
+  // A list the diff took since, the kernel still not there: every root again, not the list made with the pass.
+  rt.rootBoxes!.derived.whole = false
+  encodeRootBoxes(rt, device as unknown as GPUDevice, {} as never, false, {} as GPUTextureView)
+  assert.equal(rt.rootBoxes!.derived.whole, true, 'every root once the diff took them')
 })
 
 test("what no frame waits for compiles the kernels of its cut's tree, its leaves' and its refit's of its width: the tree fits once they landed, keeping its open boxes meanwhile", async () => {
