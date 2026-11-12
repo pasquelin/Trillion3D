@@ -285,6 +285,7 @@ bool addSoft(const uint32_t *w) {
   // No bend stiffer than its solver resolves in a substep of the page's step (`SOFT_BEND_FLOOR`),
   // the command's own kept to floor again at another step (`restepSofts`).
   std::vector<float> bends;
+  bends.reserve(shared->mDihedralBendConstraints.size());
   for (const SoftBodySharedSettings::DihedralBend &b : shared->mDihedralBendConstraints) bends.push_back(b.mCompliance);
   floorBends(*shared, world.fixedStep / float(settings.mNumIterations));
   settings.mUserData = engine;
