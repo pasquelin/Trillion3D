@@ -120,9 +120,10 @@ async function settledRow(hz: number, cost: number, lead: Lead, variant: 'steady
 
 /** How long the work one spike of `spike` ms leaves behind a cost of `cost` ms takes to drain, ms:
  *  at most `spike − cost` of it, and a schedule that changes not (rule (e)) and shows the most
- *  images that hold (rules (a), (c)) gives each frame of `cost + 1` ms its 1 ms margin to drain. */
+ *  images that hold (rules (a), (c)) gives each frame of `cost + 1` ms its 1 ms margin, of which
+ *  its present spends `PRESENT_MS`, to drain. */
 const drainOf = (spike: number, cost: number) =>
-  (Math.max(0, spike - cost) / MARGIN_MS) * (cost + MARGIN_MS)
+  (Math.max(0, spike - cost) / (MARGIN_MS - PRESENT_MS)) * (cost + MARGIN_MS)
 
 /** One spike among steady costs: it never changes the schedule (rule (e)) — no turn of the delay
  *  there and back, the same delays and intervals before and after —, which holds (b), (c) and (d)
@@ -138,6 +139,7 @@ async function spikeRow(hz: number, cost: number, lead: Lead, variant: 'spike 40
     loadOf(variant, cost, lead),
   )
   const before = judge(shots, vsyncs, SETTLE_MS, EVENT_MS),
+    drain = judge(shots, vsyncs, EVENT_MS + spike + DRAIN_MS, from),
     after = judge(shots, vsyncs, from, to),
     all = judge(shots, vsyncs, SETTLE_MS, to),
     breaks = [...broken(before, hz, cost, ' before'), ...broken(after, hz, cost, ' after')]
@@ -147,6 +149,9 @@ async function spikeRow(hz: number, cost: number, lead: Lead, variant: 'spike 40
     keysOf(before.intervals) === keysOf(after.intervals)
   if (!same) breaks.push('e another schedule after')
   const listed = [...underC(before, hz, cost, ' before'), ...underC(after, hz, cost, ' after')]
+  // The spike's work drained behind it: judged by none of the rule's rows, shown for the law.
+  if (keysOf(drain.delays) !== keysOf(before.delays))
+    listed.push(`e drained at delays ${tally(drain.delays)} until ${fixed(from - EVENT_MS)} ms`)
   const body = `before ${shows(before)}; after, from ${fixed(from - EVENT_MS)} ms past the spike, ${shows(after)}; pace turns ${all.turns}; ${floors(hz, cost)}`
   return row(headOf(hz, cost, lead, variant), body, [...breaks, ...said(failures)], listed)
 }
