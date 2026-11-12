@@ -85,7 +85,8 @@ function heldFrom(
  *   `delay` itself.
  * - `held`: in `(delay − 2, delay − 1)`, a frame begun before the last image went on the canvas
  *   holding its submit till that present, the next tick (`loop/slot.ts`): its work and that
- *   present go at that tick or as its script ends, the later, within two refreshes.
+ *   present go at that tick or as its script ends, the later, within two refreshes. Its least may
+ *   be the band's floor, `delay − 2` (`heldIn`).
  *
  * THE SCRIPT'S BOUND: its mean within the interval (`fits`) — past it the main thread falls behind
  * for good. Its spread is a late start: a frame after an interval its script read high passes
@@ -120,7 +121,8 @@ const fits = (r: Reading, k: number, period: number) =>
 /** How late a frame begins after an interval of `k` refreshes its script read high passes. */
 const lateBy = (r: Reading, k: number, period: number) => Math.max(0, r.cpu - k * period)
 
-/** `leastIn`'s held fraction in `(delay − 2, delay − 1)`. */
+/** `leastIn`'s held fraction under `delay − 1`: none where its least reaches it. A least of
+ *  `delay − 2` is no held schedule (`leastAt`), but every fraction above it holds (`holds`). */
 function heldIn(
   delay: number,
   least: number,
@@ -137,7 +139,22 @@ function heldIn(
     short = delay * period - start - r.gpu,
     after = windowsFrom(Math.max(least, n), r, long, period, margin),
     s = heldFrom(after, r, short, n, period, margin)
-  return s > n && s < n + 1 ? s : Infinity
+  return s < n + 1 ? s : Infinity
+}
+
+/** The least spacing whose images are each shown `delay` refreshes after their frame began, a frame
+ *  holding its submit or none (`leastIn`; `held`: one may); Infinity where none. */
+function leastAt(
+  delay: number,
+  r: Reading,
+  period: number,
+  margin: number,
+  slotted: boolean,
+  held: boolean,
+) {
+  const whole = leastIn(delay, false, r, period, margin, slotted),
+    s = held ? leastIn(delay, true, r, period, margin, slotted) : Infinity
+  return s > delay - 2 ? Math.min(whole, s) : whole
 }
 
 /**
@@ -158,10 +175,7 @@ export function choose(
   out.late = false
   let chosen = 0
   for (let delay = 1; delay <= Math.ceil(most) + 1; delay++) {
-    const s = Math.min(
-      leastIn(delay, false, r, period, margin, slotted),
-      held ? leastIn(delay, true, r, period, margin, slotted) : Infinity,
-    )
+    const s = leastAt(delay, r, period, margin, slotted, held)
     if (s <= most && (!chosen || s * LATER_GAIN <= out.spacing)) {
       out.spacing = s
       out.late = Math.ceil(s) < delay
@@ -174,7 +188,8 @@ export function choose(
 }
 
 /** Whether `now`, the schedule in force, still holds the `reading` with no margin but its images'
- *  presents: the band that keeps it while a cost sways within its margin. */
+ *  presents: the band that keeps it while a cost sways within its margin. A held fraction holds
+ *  where the least of its band reaches the whole refreshes under it — a cost that fell. */
 export function holds(now: Schedule, r: Reading, period: number, slotted: boolean, held: boolean) {
   const inHeld = now.late && !Number.isInteger(now.spacing)
   if (inHeld && !held) return false
