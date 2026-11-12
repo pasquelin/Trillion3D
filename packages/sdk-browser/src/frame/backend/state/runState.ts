@@ -194,7 +194,7 @@ function runLoop(
     imageWithheld: true,
     initialLoad: true,
     streamingBlocks: false,
-    // No image waits for its slot: the pace is at every refresh (`../../loop/hold.ts` `presentAtSlot`).
+    // No image waits for its slot: the pace is at every refresh (`../../loop/slot.ts` `presentAtSlot`).
     presentFrom: NaN,
     presentDue: NaN,
     gpuFramesInFlight: 0,

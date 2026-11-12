@@ -203,7 +203,7 @@ const target = {
 }
 
 /** Where the image goes: onto the canvas now (`presentationOf`), or — a paced main image
- *  (`./encoder.ts` `waitsForSlot`) — at its slot (`../loop/hold.ts` `presentAtSlot`): composed onto
+ *  (`./encoder.ts` `waitsForSlot`) — at its slot (`../loop/slot.ts` `presentAtSlot`): composed onto
  *  the canvas then, from what it keeps, where it would be composed onto it now (`keeps`); else
  *  composed into the display colour, which is put on the canvas then. A debug view drawn onto the
  *  canvas in its place — the frame difference, the surface cache's atlas — waits for none. */

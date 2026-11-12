@@ -88,7 +88,7 @@ const askedOf = (follow: { readonly asked: RenderScale | undefined }) => ({
  * of the engine's image just drawn; `pacing`, whether the frame pace wants the GPU times of the
  * images (`../framePace.ts`), which a fixed scale then samples; `presentsAfter`, the refreshes
  * after its start the loop's image waits to be put on the canvas, the last before the next frame
- * can begin where the pace spaces the frames (`../framePace.ts`, `../loop/hold.ts` `presentAtSlot`).
+ * can begin where the pace spaces the frames (`../framePace.ts`, `../loop/slot.ts` `presentAtSlot`).
  */
 export function createScaleControl(option: RenderScale | undefined, maxFrameRate?: number) {
   const display = currentDisplay(),

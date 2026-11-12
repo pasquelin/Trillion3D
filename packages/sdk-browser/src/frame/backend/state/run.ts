@@ -179,7 +179,7 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   streamingBlocks: boolean
   /** The tick the interactive loop drew its last main frame at, ms on the frames' clock, which its
    *  image's slot dates from, till the image leaves; NaN once it left, or under a view placed over
-   *  the main canvas (`../../loop/hold.ts` `presentAtSlot`). */
+   *  the main canvas (`../../loop/slot.ts` `presentAtSlot`). */
   presentFrom: number
   /** When the main image waiting for its slot goes on the canvas: `presentsAfter` ticks after it
    *  was drawn, half a refresh early, where the frame pace spaces the frames
