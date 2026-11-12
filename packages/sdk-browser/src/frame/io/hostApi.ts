@@ -85,10 +85,16 @@ export function syncResident(rt: WebgpuPagesRuntime) {
   renderWebgpuPages(rt, run.lastCamera)
 }
 
+/** Whether the pixels read back at the image in place are held (`readbackImage`). */
+const imageHeld = ({ capture, run }: WebgpuPagesRuntime) =>
+  !!capture.capturedPixels && capture.capturedRevision === run.imageRevision
+
 /** Whether the image to read is still to be drawn: the display is of no shape its size asks
- *  (`displayOwed`), or no display holds an image of its size — targets made at another size, or
- *  none composed yet, that no frame composed into (`shownDisplay`). */
-const imageOwed = (rt: WebgpuPagesRuntime) => displayOwed(rt) || !shownDisplay(rt)
+ *  (`displayOwed`); or, its pixels not held (`imageHeld`), no display holds an image of its size —
+ *  targets made at another size, or before any image, that no image was submitted into
+ *  (`shownDisplay`). A frame dropped leaves the display holding the image before it: none owed. */
+const imageOwed = (rt: WebgpuPagesRuntime) =>
+  displayOwed(rt) || (!imageHeld(rt) && !shownDisplay(rt))
 
 /**
  * The image to read drawn first where it is owed (`imageOwed`): the exact size for targets kept
@@ -112,14 +118,16 @@ async function drawExactImage(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera)
 }
 
 /**
- * The current image, bottom row first: the one the last flush read back when it is still current,
- * else the display copied into a mapped buffer (`readbackImage`, one read at a time) — awaited,
- * never the canvas, never a present, and no frame waits for it: the copy is queued behind the
- * image's own work and any later frame behind the copy. Targets no frame composed into yet are
- * never read: at the display's size, the display before them, which the canvas keeps showing, is
- * read in their place; at another size, or before any image, the image is drawn first
- * (`drawExactImage`), `CAPTURE_NOT_READY` where that frame composes none. `draw` draws a frame as
- * the backend does.
+ * The current image, bottom row first: the one the last flush read back when it is still current —
+ * answered before the display is looked at, a display of the shape asked aside —, else the display
+ * copied into a mapped buffer (`readbackImage`, one read at a time) — awaited, never the canvas,
+ * never a present, and no frame waits for it: the copy is queued behind the image's own work and
+ * any later frame behind the copy. A frame dropped leaves the display holding the image before it,
+ * which is read. Targets no image was submitted into yet are never read: at the display's size, the
+ * display before them, which the canvas keeps showing, is read in their place; at another size, or
+ * before any image, the image is drawn first (`drawExactImage`), `CAPTURE_NOT_READY` where that
+ * frame composes none, as while targets are asked the held way. `draw` draws a frame as the backend
+ * does.
  */
 export async function captureImage(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera) => void) {
   const { run, gpu, capture } = rt,
@@ -128,8 +136,7 @@ export async function captureImage(rt: WebgpuPagesRuntime, draw: (camera: ViewCa
   // A flush reading this image back already: its read serves the capture too.
   if (capture.capturePending) await capture.capturePending.catch(() => undefined)
   if (imageOwed(rt)) await drawExactImage(rt, draw)
-  if (capture.capturedPixels && capture.capturedRevision === run.imageRevision)
-    return capture.capturedPixels
+  if (imageHeld(rt)) return capture.capturedPixels!
   // No frame drawn yet, or targets not granted: no image is held.
   const busy = capture.capturing || frameTargetsAwaited(rt)
   if (!gpuDevice || !gpu.displayTexture || !run.lastCamera || busy)
