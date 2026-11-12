@@ -32,7 +32,7 @@ test('opt-in snapshot: bounded, without changing the selection or inventing the 
     // and walks no item — a box test here would throw.
     Object.defineProperty(item, 'bounds', { get: () => assert.fail('no CPU frustum walk') })
     const rt = {
-      blendState: { visibleBlend: items, blendGpu: items },
+      blendState: { visibleBlend: items, blendGpu: items, retiredItems: 0 },
       run: { blendDrawCalls: 2, blendFrustumRejected: 1 },
       timing: {},
       gpu: { targetSize: [32, 32] },
@@ -65,7 +65,7 @@ test('gpuFrameCostSnapshot: the published pose is the engine camera’s (run.gat
     rig.updateWorldMatrix(true, false)
     const cam = readCameraWorld(createEngineCamera(), hostCamera)
     const rt = {
-      blendState: { visibleBlend: [], blendGpu: [] },
+      blendState: { visibleBlend: [], blendGpu: [], retiredItems: 0 },
       run: { lastCamera: {}, gate: { cam }, blendDrawCalls: 0 },
       timing: {},
       gpu: { targetSize: [32, 32] },

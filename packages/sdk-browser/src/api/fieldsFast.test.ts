@@ -3,7 +3,8 @@
 // its physics, the members they held. The fields family writes through the members a page's code writes and installs
 // nothing on the object: a member of its own, or an accessor, would part the two maps; a member
 // deleted would make the object a dictionary, every read of it a lookup by name. On a world
-// `createWorld` made, which its calls by name reach.
+// `createWorld` made, which its calls by name reach. An object its maker made with options holds
+// what its twin made bare and written after holds, in any order.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { geometry } from '../../../sdk-core/src/world/geometry/index.ts'
@@ -22,6 +23,7 @@ import { canvasOf } from '../session/world/engineWorld.fixture.ts'
 import { createWorld } from '../session/world/world.ts'
 import { worldPartsOf } from '../session/world/session.ts'
 import { fields } from './fieldsFamily.ts'
+import { fieldMakers } from './fieldMakers.fixture.ts'
 
 /** A world `createWorld` makes on a mock device, its page leading it, disposed after `t`. */
 function madeWorld(t: TestContext) {
@@ -170,4 +172,42 @@ test('a world createWorld made is read and written by name at the call, and refu
   assert.throws(() => byName.settings.set(world, 'film', 'filmGrainIntensity', 1), /World disposed/)
   assert.throws(() => byName.physics.set(world, 'paused', false), /World disposed/)
   assert.equal(world.physics.paused, true, 'nothing written')
+})
+
+/** The options every maker is given, each its own fields of them alone, and a twin it made bare is
+ *  written, in reverse order: a material's own fields, those it only declares and its kinds'
+ *  parameters; a light's numbers and switches; each pass's numbers. */
+const MADE_WITH: Readonly<Record<string, unknown>> = {
+  roughness: 0.5,
+  opacityMaskClipValue: 0.2,
+  density: 3,
+  ior: 1.4,
+  size: 2,
+  physics: 'wood',
+  intensity: 3,
+  outerConeAngle: 0.3,
+  shadowBias: 1,
+  castShadow: false,
+  mobility: 'movable',
+  threshold: 0.5,
+  focusDistance: 3,
+  amount: 0.5,
+  max: 10,
+  thickness: 4,
+}
+
+test('an object made with options holds what its twin made bare and written after holds, in any order, on one map', () => {
+  const makers = fieldMakers()
+  for (const [name, make, type] of makers) {
+    const own = Object.entries(MADE_WITH).filter(([field]) =>
+      Object.hasOwn(FIELD_KINDS[type], field),
+    )
+    const [made, twin] = [make(Object.fromEntries(own)), make()]
+    for (const [field, value] of own.reverse())
+      (twin as unknown as Record<string, unknown>)[field] = value
+    assert.deepEqual(layoutOf(made), layoutOf(twin), `${name}: the same own members`)
+    assert.ok(sameMap(made, twin), `${name}: one map`)
+    assert.deepEqual(dictionaries({ made, twin }), [], name)
+  }
+  assert.ok(makers.length > 25, `${makers.length} makers`)
 })

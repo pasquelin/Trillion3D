@@ -55,7 +55,7 @@ test('the depth stage of the object shadows is started ahead where the programs 
     blendGpu: object[] = []
   const rt = {
     vis: { blendPipelines: { world, objectShadow: stage } },
-    blendState: { blendGpu },
+    blendState: { blendGpu, retiredItems: 0 },
   } as unknown as Parameters<typeof startObjectShadowStage>[0]
   startObjectShadowStage(rt)
   world.objectShadow = true

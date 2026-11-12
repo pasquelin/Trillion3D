@@ -184,7 +184,10 @@ export class State {
     return made
   }
 
-  /** The value of the output of the node `pin` names, its component mask applied. */
+  /** The value of the output of the node `pin` names, its component mask applied. A vector
+   *  parameter's pins are masks of its slot of four whatever its count: a wire made by rank (a saved
+   *  graph's, an editor's) reads the slot — zeros past two numbers, an alpha of 1 after three —; the
+   *  count is checked at the page's call (`channel`, `componentMask`). */
   value(pin: Pin): Value {
     const node = this.graph.nodes[pin.node]
     let whole = this.memo.get(node.id)

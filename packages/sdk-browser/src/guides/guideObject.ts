@@ -19,7 +19,8 @@ import type { GuideEntry } from './guidePack.ts'
  *  three vertices a triangle, as opaque as `opacity` says (1 unset): below 1, blended over what is
  *  drawn. `colors`, where the page gave one a vertex (`GuideLines.colors`), holds three linear
  *  numbers a vertex in place of `color`, a piece of faces none; `words` their packed colour a
- *  vertex, the packer's to make once (`./guidePack.ts`). */
+ *  vertex, the packer's to make once (`./guidePack.ts`). `node`, the mesh `Guides.add` read it
+ *  from, is what a pick names (`./guidePick.ts`); `lines` and `points` read none. */
 export interface GuidePiece {
   ends: Float64Array
   color: number
@@ -30,6 +31,7 @@ export interface GuidePiece {
   opacity?: number
   colors?: Float32Array
   words?: Uint32Array
+  node?: Object3D
 }
 
 const inverse = new Float64Array(16),
@@ -50,15 +52,15 @@ function placedCorners(mesh: Mesh, read: ArrayLike<number>, frame: Float64Array)
 
 /** The triangles the triangle mesh `mesh` draws (`drawnGroups`), nine numbers each, in the frame
  *  `frame` (a matrix of sixteen) takes its positions to: what a guide of its faces draws, and what
- *  a pick on it meets (`../transform/transformPick.ts`). */
-export function meshTriangles(mesh: Mesh, frame: Float64Array) {
+ *  a pick on it meets (`./guidePick.ts`). */
+function meshTriangles(mesh: Mesh, frame: Float64Array) {
   return placedCorners(mesh, drawnGroups(mesh.geometry, 'triangles'), frame)
 }
 
 /** The piece of `mesh`, its positions in the frame `local` takes them to: the segments, dots (two
  *  equal ends) or, when `faces` is asked, triangles its primitive draws (`drawnGroups`), the
- *  triangles as opaque as a `transparent` material's `opacity`; none for a mesh of no position or
- *  a primitive not drawn so. */
+ *  triangles as opaque as a `transparent` material's `opacity`, `mesh` its node; none for a mesh
+ *  of no position or a primitive not drawn so. */
 function meshPiece(mesh: Mesh, width: number, size: number, faces: boolean) {
   const solid = mesh.primitive === 'triangles'
   if (mesh.primitive === 'sprite' || (solid && !faces)) return undefined
@@ -76,6 +78,7 @@ function meshPiece(mesh: Mesh, width: number, size: number, faces: boolean) {
       vertices: ends.length / 3,
       faces: true,
       opacity,
+      node: mesh,
     }
   }
   const drawn = drawnGroups(mesh.geometry, mesh.primitive)
@@ -88,6 +91,7 @@ function meshPiece(mesh: Mesh, width: number, size: number, faces: boolean) {
     color,
     width: points ? size : width,
     vertices: read.length,
+    node: mesh,
   }
 }
 

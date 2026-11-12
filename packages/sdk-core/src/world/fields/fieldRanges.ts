@@ -1,15 +1,20 @@
 /**
  * The rules each type's own code holds a number field to, by type (`FieldOwner`): the one table a
- * write by name refuses past (`fieldWrite.ts`) and the LLM kit's schema publishes the bounds of
- * (`OBJECT_DEFAULTS_SCHEMA.fields`, `scripts/build/shared-rules/objectMakers.ts`) — never a copy of
- * a bound, each the rule the engine itself reads.
+ * maker's options and a write by name are refused past (`fieldCheck.ts`) and the LLM kit's schema
+ * publishes the bounds of (`OBJECT_DEFAULTS_SCHEMA.fields`,
+ * `scripts/build/shared-rules/objectMakers.ts`) — never a copy of a bound, each the rule the engine
+ * itself reads.
  */
 import {
   positiveSetting,
   type SettingRule,
   type SettingRules,
 } from '../../contracts/settingRules.ts'
-import { MATERIAL_RULES } from '../material/material.ts'
+import {
+  MATERIAL_TRANSLUCENT_SHADOW_RULES,
+  OBJECT_TRANSLUCENT_SHADOW_RULES,
+} from '../../contracts/translucentObjectShadowOptions.ts'
+import { VOLUME_MATERIAL_RULES } from '../../contracts/volumeMaterial.ts'
 import { OBJECT_CAPSULE_SHADOW_RULES } from '../../contracts/capsuleShadowOptions.ts'
 import { LIGHT_SHADOW_RULES } from '../../contracts/lightShadowOptions.ts'
 import { LIGHT_CONTACT_SHADOW_RULES } from '../../contracts/lightContactShadowOptions.ts'
@@ -19,8 +24,7 @@ import { LIGHT_NUMBER_RULES } from '../../scene/light/lightNumberRules.ts'
 import { LIGHT_FUNCTION_RULES } from '../../scene/light/lightFunction.ts'
 import { BARN_DOOR_RULES } from '../../scene/light/lightBarnDoor.ts'
 import { LIGHT_PROFILE_RULES } from '../../scene/light/lightProfile.ts'
-import { OBJECT_SWITCH_RULES } from '../object/offsetSwitches.ts'
-import { OBJECT_TRANSLUCENT_SHADOW_RULES } from '../../contracts/translucentObjectShadowOptions.ts'
+import { OBJECT_SWITCH_RULES } from '../../contracts/objectAbi.ts'
 import { BLOOM_PASS_RULES } from '../../contracts/bloomOptions.ts'
 import {
   DEPTH_OF_FIELD_VOLUME_RULES,
@@ -30,8 +34,9 @@ import { MOTION_BLUR_PASS_RULES } from '../../contracts/motionBlurOptions.ts'
 import { OUTLINE_RULES } from '../../contracts/outlineOptions.ts'
 import type { FieldOwner } from './fieldTypes.ts'
 
-/** A node's own: its switches', its capsule shadow's and its translucent shadow's
- *  (`offsetSwitches.ts`). */
+/** A node's own: its switches' (`OBJECT_SWITCH_RULES`), its capsule shadow's
+ *  (`OBJECT_CAPSULE_SHADOW_RULES`) and its translucent shadow's
+ *  (`OBJECT_TRANSLUCENT_SHADOW_RULES`). */
 const NODE = [OBJECT_SWITCH_RULES, OBJECT_CAPSULE_SHADOW_RULES, OBJECT_TRANSLUCENT_SHADOW_RULES]
 
 /** A light's own numbers' rules: its validation's (`LIGHT_NUMBER_RULES`) but for its cones, which
@@ -43,12 +48,12 @@ const LIGHT_OWN = /* @__PURE__ */ (() => {
   return { ...rest, outerConeAngle: positiveSetting('outerConeAngle', outerConeAngle.default) }
 })()
 
-/** Each type's rules, by field: a material's its member holds its numbers to (`MATERIAL_RULES`); a
+/** Each type's rules, by field: a material's its translucent shadow's and a volume's extinction; a
  *  light's own first (`LIGHT_OWN`, and its groups'), then a node's; an effect pass's, the ones its
  *  members resolve each write by — a depth of field's swirl box its pair's
  *  (`PETZVAL_EXCLUSION_BOX_RULE`). */
 export const FIELD_RANGES: Readonly<Record<FieldOwner, readonly SettingRules[]>> = {
-  Material: [MATERIAL_RULES],
+  Material: [MATERIAL_TRANSLUCENT_SHADOW_RULES, VOLUME_MATERIAL_RULES],
   Light: [
     LIGHT_OWN,
     LIGHT_FUNCTION_RULES,
@@ -68,7 +73,8 @@ export const FIELD_RANGES: Readonly<Record<FieldOwner, readonly SettingRules[]>>
 }
 
 /** The rules of `tables` by field, the first table that holds a field giving its rule: the rule a
- *  write by name holds a field to (`fieldWrite.ts`) and the LLM kit's schema reads (`objectDefaults`). */
+ *  maker's option and a write by name are held to (`fieldCheck.ts`) and the LLM kit's schema reads
+ *  (`objectDefaults`). */
 export function mergedRules(
   tables: readonly Readonly<Record<string, SettingRule>>[],
 ): Readonly<Record<string, SettingRule>> {

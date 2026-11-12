@@ -8,7 +8,8 @@
  * pages (`../../geometry/residency/pinUpdater.ts`): no view draws them again —, the streamer's
  * catalogue with their cached bytes (`EngineContext.forgetPages`), and its records their index
  * bytes; each request is then dropped as an eviction drops it (`dropPage`). Its roots keep their
- * ranks, parked: the cut's tables only grow (`../webgpuGrownCut.ts`), as a parked row's do.
+ * ranks, parked for good as a generation a class move left is (`retire`): the cut's tables only grow
+ * (`../webgpuGrownCut.ts`), as a parked row's do, and its blend items leave the transparent pass.
  */
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
@@ -17,21 +18,15 @@ import { coverPagesOf } from '../../frame/prepare/rootCover.ts'
 import { pageAddress } from '../../geometry/rows/page/pageSlots.ts'
 import { pageRequestUrl } from '../../geometry/selection/requests.ts'
 import { dropPage } from '../../frame/io/pageApi.ts'
-import { rootRankOfRow } from '../update.ts'
+import { rootsOfRows } from '../update.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { shut } from '../growth/growthOf.ts'
+import { forgetLandingAsk, pendingClassMoves } from './classMoves.ts'
+import { releaseParked, retire, type Ranked } from './classMoveParked.ts'
 
-/** The roots that read a row of `source`, one per row a root reads. */
-function rootsOf(rt: WebgpuPagesRuntime, source: DrawSource) {
-  const roots = rt.layout.selectionRoots,
-    rows = source.rows,
-    found: ClusterRoot<PageRec>[] = []
-  for (let row = 0; rows && row < rows.capacity; row++) {
-    const root = roots[rootRankOfRow(roots, rows, row)]
-    if (root) found.push(root)
-  }
-  return found
-}
+/** The roots that read a row of `source`, one per row a root reads, with their ranks. */
+const rootsOf = (rt: WebgpuPagesRuntime, { rows }: DrawSource): Ranked[] =>
+  rows ? rootsOfRows(rt.layout.selectionRoots, rows).map(({ root, rank }) => ({ root, rank })) : []
 
 /** The pages `roots` read, each once: their placements share their records. */
 function recordsOf(roots: readonly ClusterRoot<PageRec>[]) {
@@ -62,15 +57,26 @@ function unpool(rt: WebgpuPagesRuntime, address: string) {
 }
 
 /** The session draws `source` no more, nor any other source of its primitive: the pages its roots
- *  read are let go (see the module's note). Nothing on a session that holds no GPU cut. */
+ *  read are let go (see the module's note), and a class move of it in flight with them — let go
+ *  before the catalogue takes its new generation, or that generation left out as it lands
+ *  (`classMove.ts`). Nothing on a session that holds no GPU cut. */
 export function releaseWebgpuPlacements(rt: WebgpuPagesRuntime, source: DrawSource) {
   if (shut(rt) || !rt.run.gpuSelection) return
   // No longer among what the session draws: its materials leave the scene's table.
   const { draws } = rt.context
   const listed = draws.indexOf(source)
   if (listed >= 0) draws.splice(listed, 1)
-  const roots = rootsOf(rt, source)
+  const move = pendingClassMoves(rt)?.get(source)
+  if (move) move.left = true
+  forgetLandingAsk(rt, source)
+  // The generations a class move parked let go of their pages' bytes with it.
+  releaseParked(rt, source)
+  const ranked = rootsOf(rt, source),
+    roots = ranked.map(({ root }) => root)
   if (!roots.length) return
+  // Parked for good, as a generation a class move left is: its blend items drawn and counted by
+  // the transparent pass no more — the pass off with the last —, nothing walked of it each frame.
+  retire(rt, [{ roots: ranked }])
   uncover(rt, roots)
   const records = recordsOf(roots),
     requests = new Set<string>(),

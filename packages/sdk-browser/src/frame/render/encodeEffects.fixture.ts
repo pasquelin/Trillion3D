@@ -7,6 +7,7 @@ import type { AccumulatedImage } from '../../lighting/deferred/program.ts'
 import { families } from '../../session/host/families.ts'
 import { exposureSettings } from '../../post/exposure/frame.ts'
 import { beginFinishScene, encodeFinish } from '../../post/finish/frame.ts'
+import { commitSubmitted } from '../../gpu/core/frameRetire.ts'
 
 // The effects' code, which a frame that draws them waits for (`familyUse.ts`), arrived.
 await families.effects.load()
@@ -43,18 +44,18 @@ export function drawing(chain: EffectChain) {
   return rt
 }
 
-/** What the finishing shares with the chain for the image `color` of `size` pixels, begun in the
- *  kit's encoder as the renderer begins it; none where it leaves the image as it is. */
-export const framed = (
+/** What the finishing shares with the chain for the image `color` of `size` pixels, begun as the
+ *  renderer begins it, in an encoder of the kit's then submitted: the settings the image finished
+ *  with are what the view shows (`finishMoving`); none where it leaves the image as it is. */
+export function framed(
   rt: ReturnType<typeof drawing>,
   device: GPUDevice,
   color: GPUTextureView = input.color,
   size: readonly number[] = [8, 4],
-) =>
-  encodeFinish(
-    rt,
-    device,
-    encoder,
-    beginFinishScene(rt, device, encoder, color, size, false),
-    exposureSettings(rt),
-  )
+) {
+  const image = encoding.createCommandEncoder()
+  const scene = beginFinishScene(rt, device, image, color, size, false)
+  const post = encodeFinish(rt, device, image, scene, exposureSettings(rt))
+  commitSubmitted(image)
+  return post
+}

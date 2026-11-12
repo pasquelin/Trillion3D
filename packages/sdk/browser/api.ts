@@ -20,10 +20,14 @@ export { fields } from '../../sdk-browser/src/api/fieldsFamily.ts'
 export type { Fields } from '../../sdk-browser/src/api/fieldsFamily.ts'
 export { material } from '../../sdk-browser/src/api/materialFamily.ts'
 export type { GraphCalls } from '../../sdk-browser/src/api/materialFamily.ts'
+export type {
+  GuideIntersection,
+  HlodHit,
+  Intersection,
+} from '../../sdk-browser/src/api/query/types.ts'
 export { headless } from '../../sdk-browser/src/api/headlessFamily.ts'
 export type { Headless } from '../../sdk-browser/src/api/headlessFamily.ts'
 export { helper } from '../../sdk-browser/src/api/helperFamily.ts'
-export type { HlodHit, Intersection } from '../../sdk-browser/src/api/query/types.ts'
 export { loader } from '../../sdk-browser/src/api/loaderFamily.ts'
 export { metric } from '../../sdk-browser/src/api/metricFamily.ts'
 export type { ModelCaptureOptions } from '../../sdk-browser/src/api/capture/modelCapture.ts'

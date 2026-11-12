@@ -35,6 +35,22 @@ export const describeType = (type: ValueType) =>
         ? 'sparse volume texture'
         : `float${type[1]}`
 
+/** Whether the component mask `picked` (letters of 'rgba') names only components among the first
+ *  `width`. */
+export function maskFits(picked: string, width: number) {
+  for (const letter of picked) if ('rgba'.indexOf(letter) >= width) return false
+  return true
+}
+
+/** The refusal of the component mask `picked` past the components a value of `type` offers, in the
+ *  compile's words; `details` names the node. */
+export const maskRefused = (
+  type: ValueType,
+  picked: string,
+  details: Record<string, unknown> = {},
+) =>
+  graphError(`Not enough components in ${describeType(type)} for component mask ${picked}`, details)
+
 /** Refuses a texture where `what` (an operation) needs a number or a vector. */
 export function assertNumeric(type: ValueType, what: string) {
   if (!isNumeric(type)) throw graphError(`${what} of a ${describeType(type)}`)

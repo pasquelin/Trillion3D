@@ -1,13 +1,27 @@
 import type { Object3D } from './object3d.ts'
 import { jsonCopy } from '../../runtime/jsonCopy.ts'
 import { copyOffsetSwitches } from './offsetSwitches.ts'
+import { storeOf } from '../fields/fieldCheck.ts'
+
+/** The checked fields a copy takes, in the order it takes them: its name first, its flags after its
+ *  pose, its render order after its switches. */
+const NAME = ['name'],
+  FLAGS = ['visible', 'castShadow', 'castsShadowMaps', 'farField'],
+  ORDER = ['renderOrder']
+
+/** Writes `source`'s checked fields `fields` into `into`, each through its unchecked store
+ *  (`storeOf`): the source's values were checked when they were written. */
+function hold(into: Object3D, source: Object3D, fields: readonly string[]) {
+  const from = source as unknown as Readonly<Record<string, unknown>>
+  for (const field of fields) storeOf(into, field)!.call(into, from[field] as never)
+}
 
 /** `Object3D.copy`: writes `source`'s name, pose, matrices and flags into `into`, and a `clone` of
  *  each of its children unless told not to — each child keeps its own class. The values are the
  *  reference's; `userData` is copied as JSON, as a saved scene keeps it. */
 export function copyObject<T extends Object3D>(into: T, source: Object3D, recursive: boolean): T {
   if (source === into) return into
-  into.name = source.name
+  hold(into, source, NAME)
   into.up.copy(source.up)
   into.position.copy(source.position)
   into.rotation.order = source.rotation.order
@@ -17,12 +31,9 @@ export function copyObject<T extends Object3D>(into: T, source: Object3D, recurs
   into.matrixWorld.copy(source.matrixWorld)
   into.matrixAutoUpdate = source.matrixAutoUpdate
   into.matrixWorldNeedsUpdate = source.matrixWorldNeedsUpdate
-  into.visible = source.visible
-  into.castShadow = source.castShadow
-  into.castsShadowMaps = source.castsShadowMaps
-  into.farField = source.farField
+  hold(into, source, FLAGS)
   copyOffsetSwitches(into, source)
-  into.renderOrder = source.renderOrder
+  hold(into, source, ORDER)
   into.userData = jsonCopy(source.userData)
   if (recursive) for (const child of source.children) into.add(child.clone())
   return into
