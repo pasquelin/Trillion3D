@@ -1,22 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-// Where a move of an action's clock ends, as Unreal's `FAnimMontageInstance::Advance` steps a
-// montage while it plays alone: a listener's stop ends the whole move — no lap told after it, no
-// root motion taken past the stretch it stopped in —; a once action its listener plays again at
-// its end plays on, told no end; a pause between two updates closes the windows its action held
-// open, as Unreal ends a paused montage's notify states; a move or a seek onto a lap's seam stands
-// in the lap its pose reads.
+// When a move of an action's clock tells what it passed, as Unreal's
+// `UAnimInstance::DispatchQueuedAnimEvents` dispatches a tick's notifies once the tick advanced:
+// all of it once the update ended, so a listener's stop or restart finds the move whole; a page's
+// stop tells the windows it closes before it returns; a pause between two updates closes the
+// windows its action held open, as Unreal ends a paused montage's notify states; a move or a seek
+// onto a lap's seam stands in the lap its pose reads; an update made while the rich update was on
+// its way is told once it arrived as it was passed.
 import { animation } from './family.ts'
 import { Mixer } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
 import { installRich } from './mixerRich.ts'
 import { heard } from './mixerEvents.fixture.ts'
+import { lateAndLoadedOf } from './mixerSeek.fixture.ts'
 
 // The update of layers, masks, fades, events and root motion, as its family installs it.
 installRich()
 
-test("a listener's stop ends the whole move: no lap told after it, no root motion past it", () => {
-  for (const seconds of [1.05, 2.5]) {
+test("a listener's stop finds the move whole: the laps it passed told, its root motion taken", () => {
+  for (const [seconds, all] of [
+    [1.05, ['stop', 'loop']],
+    [2.5, ['stop', 'loop', 'stop', 'loop', 'stop']],
+  ] as const) {
     const { mixer, action, told } = heard([{ name: 'stop', time: 0.1 }])
     action.onEvent = (name) => {
       told.push(name)
@@ -24,7 +29,7 @@ test("a listener's stop ends the whole move: no lap told after it, no root motio
     }
     action.play()
     mixer.update(seconds)
-    assert.deepEqual(told, ['stop'], `${seconds} s`)
+    assert.deepEqual([told, action.playingNow], [all, false], `${seconds} s`)
   }
   // Played backward, from the second lap's three quarters past the first lap's.
   const back = heard([{ name: 'stop', time: 0.5 }])
@@ -36,9 +41,9 @@ test("a listener's stop ends the whole move: no lap told after it, no root motio
   back.action.timeScale = -1
   back.action.play()
   back.mixer.update(1.5)
-  assert.deepEqual(back.told, ['stop'], 'backward')
-  // A walk of one second carrying the hips from z 0 to z 2, stopped by its listener at its middle:
-  // the lap it stopped in taken whole, as Unreal takes a step's root motion before its events.
+  assert.deepEqual(back.told, ['stop', 'loop', 'stop'], 'backward')
+  // A walk of one second carrying the hips from z 0 to z 2, its listener stopping it at its middle:
+  // the move's root motion taken whole, as Unreal takes a tick's before it dispatches its notifies.
   const walk = animation.clip(
     'walk',
     1,
@@ -56,14 +61,13 @@ test("a listener's stop ends the whole move: no lap told after it, no root motio
     action.rootMotion = true
     action.onEvent = () => action.stop()
     mixer.update(seconds)
-    return mixer.rootMotion.position.toArray()
+    return mixer.rootMotion.position.z
   }
-  const lap = walked(1)
-  assert.ok(Math.abs(lap[2] - 2) < 1e-9, `the lap it stopped in taken whole: ${lap[2]}`)
-  assert.deepEqual(walked(2.5), lap, 'nothing after')
+  assert.ok(Math.abs(walked(1) - 2) < 1e-9, `a lap taken whole: ${walked(1)}`)
+  assert.ok(Math.abs(walked(2.5) - 5) < 1e-9, `two laps and a half taken whole: ${walked(2.5)}`)
 })
 
-test('a once action its listener plays again at its end plays on from its start, told no end', () => {
+test('a once action its listener plays again at its end plays on from its start, told its end', () => {
   const { mixer, action, told } = heard([{ name: 'again', time: 1 }])
   action.loop = 'once'
   action.onEvent = (name) => {
@@ -72,7 +76,21 @@ test('a once action its listener plays again at its end plays on from its start,
   }
   action.play()
   mixer.update(1.5)
-  assert.deepEqual([told, action.playingNow, action.time], [['again'], true, 0])
+  assert.deepEqual([told, action.playingNow, action.time], [['again', 'end'], true, 0])
+})
+
+test("an update's closes are told once its pose is written; a page's stop tells them before it returns", () => {
+  const { root, mixer, action, told } = heard()
+  action.onEventEnd = (name) => told.push(`/${name} at ${root.renderOrder}`)
+  action.play()
+  mixer.update(0.5)
+  mixer.update(0.4)
+  assert.deepEqual(told, ['swing', '/swing at 36'], 'the pose at 0.9 s written')
+  const stopped = heard()
+  stopped.action.play()
+  stopped.mixer.update(0.5)
+  stopped.action.stop()
+  assert.deepEqual(stopped.told, ['swing', '/swing'], 'told before stop returned')
 })
 
 test("a pause between two updates closes the windows its action held open, by its mixer's next", () => {
@@ -82,6 +100,45 @@ test("a pause between two updates closes the windows its action held open, by it
   action.playingNow = false
   mixer.update(0.1)
   assert.deepEqual([told, action._opened], [['swing', '/swing'], 0])
+})
+
+test('windows a late update passed are told once the rich update arrived, as a world that had it told them', () => {
+  const { late, loaded } = lateAndLoadedOf(
+    () => heard(),
+    ({ told, action }) => [...told, action._opened],
+    [
+      ({ mixer, action }) => {
+        action.play()
+        for (let f = 0; f < 3; f++) mixer.update(0.4)
+      },
+      ({ mixer }) => void mixer.update(0),
+    ],
+    1,
+  )
+  assert.deepEqual(loaded[1], ['swing', '/swing', 'loop', 0])
+  assert.deepEqual(late[1], loaded[1], 'each told once, where its update passed it')
+})
+
+test('a seek or a stop made while the rich update was on its way closes the windows a late update opened', () => {
+  for (const sought of [true, false]) {
+    const { late, loaded } = lateAndLoadedOf(
+      () => heard(),
+      ({ told, action }) => [...told, action._opened],
+      [
+        ({ mixer, action }) => {
+          action.play()
+          mixer.update(0.4)
+          if (sought) action.seek(0.9)
+          else action.stop()
+        },
+        ({ mixer }) => void mixer.update(0),
+      ],
+      1,
+    )
+    const why = sought ? 'sought out of it' : 'stopped'
+    assert.deepEqual(loaded[1], ['swing', '/swing', 0], why)
+    assert.deepEqual(late[1], loaded[1], `${why}, once it arrived`)
+  }
 })
 
 test('a move or a seek onto a seam stands in the lap its pose reads: its window held, no lap more', () => {

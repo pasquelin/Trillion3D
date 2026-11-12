@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 // frame's range overlaps (`GetAnimNotifiesFromDeltaPositions`, then `TriggerAnimNotifies`' diff of
 // the states active): after a seek, a play or a fade in from inside it, a weight back above the
 // threshold, a blend's new leader, a listener back; a window a repeat's seam passes through, or a
-// seek lands in, stays open; a listener stopping its action ends what it held open and what its
-// move tells.
+// seek lands in, stays open; a listener stopping or seeking its action, told once the update
+// ended, finds its move whole, then closes what it held open.
 import { Mixer, type Action } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
 import { installRich } from './mixerRich.ts'
@@ -24,8 +24,9 @@ function heard(start: (action: Action) => void, steps: number[], events: ClipEve
   return told
 }
 
-test('a listener stopping its action ends its windows and what the move had left to tell', () => {
-  // Unreal ends a stopped montage's notify states, and a montage stopped gathers no more notifies.
+test('a listener stopping its action finds its move told whole, then ends its windows', () => {
+  // Unreal dispatches a tick's notifies once the tick advanced: a stop from one of them leaves the
+  // others told, then ends the montage's notify states.
   const instant = heardOf([
     { name: 'stop', time: 0.1 },
     { name: 'w', time: 0.2, duration: 0.5 },
@@ -36,7 +37,11 @@ test('a listener stopping its action ends its windows and what the move had left
   }
   instant.action.play()
   instant.mixer.update(0.5)
-  assert.deepEqual([instant.told, instant.action._opened], [['stop'], 0], 'from an instant')
+  assert.deepEqual(
+    [instant.told, instant.action._opened],
+    [['stop', 'w', '/w'], 0],
+    'from an instant',
+  )
   const lap = heardOf([
     { name: 'tap', time: 0.05 },
     { name: 'w', time: 0.1, duration: 0.2 },
@@ -48,8 +53,12 @@ test('a listener stopping its action ends its windows and what the move had left
   lap.action.play()
   lap.mixer.update(0.9)
   lap.mixer.update(0.2)
-  assert.deepEqual([lap.told, lap.action._opened], [['tap', 'w', '/w', 'loop'], 0], 'from a lap')
-  // A window whose opening stops its action is closed by the stop, told once; the next never opens.
+  assert.deepEqual(
+    [lap.told, lap.action._opened],
+    [['tap', 'w', '/w', 'loop', 'tap', 'w', '/w'], 0],
+    'from a lap',
+  )
+  // Windows whose opening stops their action: each told opened, then closed once.
   const window = heardOf([
     { name: 'a', time: 0.1, duration: 0.4 },
     { name: 'b', time: 0.2, duration: 0.3 },
@@ -60,8 +69,9 @@ test('a listener stopping its action ends its windows and what the move had left
   }
   window.action.play()
   window.mixer.update(0.5)
-  assert.deepEqual([window.told, window.action._opened], [['a', '/a'], 0], 'its opening')
-  // One its listener pauses (Unreal's `Pause`, `bPlaying` false) ends them with the move.
+  assert.deepEqual([window.told, window.action._opened], [['a', 'b', '/a', '/b'], 0], 'its opening')
+  // One its listener pauses (Unreal's `Pause`, `bPlaying` false) ends them by its mixer's next
+  // update.
   const paused = heardOf(SWING)
   paused.action.onEvent = (name) => {
     paused.told.push(name)
@@ -69,12 +79,12 @@ test('a listener stopping its action ends its windows and what the move had left
   }
   paused.action.play()
   paused.mixer.update(0.5)
+  paused.mixer.update(0.1)
   assert.deepEqual([paused.told, paused.action._opened], [['swing', '/swing'], 0], 'paused')
 })
 
 test("a listener's seek is honoured: what the move opens closes where the seek took the clock", () => {
-  // Out of the window it is told of: never opened again in that move — bounded, as a move opening
-  // it again would tell it without end.
+  // Out of the window it is told of: closed by the seek and never opened again, told once.
   const out = heardOf(SWING)
   out.action.onEvent = (name) => {
     if (out.told.push(name) > 8) throw new Error('told again and again')
@@ -83,7 +93,7 @@ test("a listener's seek is honoured: what the move opens closes where the seek t
   out.action.play()
   out.mixer.update(0.5)
   assert.deepEqual([out.told, out.action._opened], [['swing', '/swing'], 0], 'out of it')
-  // Away from a window the move then opens: closed by the move, which left the clock outside it.
+  // Away from a window the same move opened: closed by the seek, which left the clock outside it.
   const jump = heardOf([
     { name: 'jump', time: 0.1 },
     { name: 'w', time: 0.15, duration: 0.15 },
@@ -214,7 +224,7 @@ test('backward, a window opens as the clock arrives at its end and closes as it 
     )
   assert.deepEqual(steps(2), ['swing'], 'held inside')
   assert.deepEqual(steps(3), ['swing', '/swing'], 'closed at its start')
-  assert.deepEqual(steps(4), ['swing', '/swing'], 'never entered again from its start')
+  assert.deepEqual(steps(4), ['swing', '/swing', 'loop'], 'not entered from its start: a lap ends')
 })
 
 test('a ping-pong turning at the end of a window holds it open as it comes back', () => {

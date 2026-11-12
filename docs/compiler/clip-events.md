@@ -49,16 +49,18 @@ nothing; three.js and Blender skip it). The compiler counts the last key of ever
 clip, one of no node included, as its length — glTF's length of an animation, all its samplers' —
 and writes it as the clip's `"length"` in the tables where it outlasts the channels it plays; a
 channel of no node it plays not, nor poses a node by it in its animation banks, so the clip moves
-nothing: played beside a walk, it leaves the walk its whole travel. A clip written and compiled again is as long as it was and tells the events it told; one
-the compiler would leave out is told by the export instead (`animation-event` in `skipped`), never
-written.
+nothing: played beside a walk, it leaves the walk its whole travel. A clip written and compiled
+again is as long as it was and tells the events it told; one the compiler would leave out is told
+by the export instead (`animation-event` in `skipped`), never written.
 
 Proof: `tests/scene/motion_tables.rs` (the tables' events, the clamp and the warnings, the length
 a channel of no node keeps), `motion/sample.rs` (that channel posing nothing in a bank, its length
-kept), `tests/formats/world/motion.rs` (a world it holds still), `scene/host/prepared/motion.test.ts` (the loaded clip,
-told as it plays, its length kept with no track), `world/animation/mixerEventWindows.test.ts`,
+kept), `tests/formats/world/motion.rs` (a world it holds still),
+`scene/host/prepared/motion.test.ts` (the loaded clip, told as it plays, its length kept with no
+track), `world/animation/mixerEventWindows.test.ts`,
 `mixerEventOverlap.test.ts` (the windows opened and closed, entered mid-way) and
-`mixerEventMoves.test.ts` (a listener's stop or restart, a pause, a seam),
+`mixerEventMoves.test.ts` (all told once the update ended: a listener's stop or restart finding
+the move whole, a pause, a seam, a page's close told at once, a late update told as it was),
 `session/saved/gltf/gltfAnimations.test.ts` and `gltfAnimationBinding.test.ts` (the export's
 layout, its bindings and the clip's length), and `tests/integration/clip-events-round-trip.test.ts`
 (written, compiled by the native compiler, played past its last key, a clip of events alone
