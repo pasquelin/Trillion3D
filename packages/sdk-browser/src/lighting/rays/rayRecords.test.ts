@@ -96,4 +96,6 @@ test("a record carries its cluster's own coplanar layer as the rasters lift its 
   assert.equal(units(5), depthLayerUnits(LINE_DEPTH_LAYER), 'the line, its layer’s depth units')
   assert.equal(units(3), 0, 'a face of layer 0, none')
   assert.ok(flags(records.words, 5) & RECORD_DRAWABLE, 'the flags under them kept')
+  // The most a record lifts a hit by, which bounds the batch's measure (`rqLowest`).
+  assert.equal(records.deepestUnits, depthLayerUnits(LINE_DEPTH_LAYER))
 })

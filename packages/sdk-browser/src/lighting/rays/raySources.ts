@@ -6,7 +6,7 @@ import type { RayRecords } from './rayRecords.ts'
  *  records (`rayRecords.ts`), the decoded clusters of the frame (`pageTable`), the room of their
  *  table (`rows`) and the list of visible clusters whose header counts the ones it holds, the blended
  *  entries and their spans, the geometry pool's words, the float pool and the placements' records, whose coplanar layers
- *  order two hits of one plane (`rqLift`). */
+ *  order two hits of one plane (`rqLift`), and the deepest of those layers a placement holds (`placedLayer`). */
 export type RaySources = {
   tables: CutTables
   records: RayRecords
@@ -19,6 +19,7 @@ export type RaySources = {
   geometry: GPUBuffer
   positions: GPUBuffer
   placements: GPUBuffer
+  placedLayer: number
 }
 
 /** What the session's engine holds for a batch, the queue's records over it: none while it opens,
@@ -52,5 +53,7 @@ export function raySourcesOf(rt: WebgpuPagesRuntime, records: RayRecords): RaySo
     geometry,
     positions,
     placements,
+    // As the last flush of the coplanar layers left them, which wrote the records the batch reads.
+    placedLayer: vis.coplanar?.layers.deepest ?? 0,
   }
 }
