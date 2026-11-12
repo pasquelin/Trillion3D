@@ -27,7 +27,9 @@ const HALF = 2 ** -0.5,
   EDGE = 2 ** -0.25
 
 test('the first reading takes the nearest step, from 1 down to the floor of a tenth', () => {
-  for (const quality of [1, 0.97, 0.9, 0.8, 0.6, 0.5, 0.35, 0.2, 0.12, 0.1])
+  // Each pair is either side of an edge: 0.841, 0.595, 0.420, 0.297, 0.210, 0.149, 0.105.
+  const qualities = [1, 0.97, 0.845, 0.835, 0.6, 0.59, 0.5, 0.425, 0.415, 0.3, 0.295, 0.215, 0.205]
+  for (const quality of [...qualities, 0.15, 0.145, 0.12, 0.106, 0.104, 0.1])
     assert.equal(scales([quality])[0], nearest(quality), `a quality of ${quality}`)
 })
 
