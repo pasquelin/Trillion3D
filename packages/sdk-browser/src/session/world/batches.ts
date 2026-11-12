@@ -32,6 +32,7 @@ import {
   takeEmptied,
   takeRows,
   unseat,
+  waitsOnHandOver,
   type Batch,
   type BatchState,
   type BatchWear,
@@ -140,22 +141,28 @@ export function createWorldBatches(
     get moving() {
       return state.next.size > 0
     },
+    /** The meshes moving to a row that waits on its pages (`seats.ts`, `waitsOnHandOver`). */
+    handing: () => [...state.next.keys()].filter((mesh) => waitsOnHandOver(state, mesh)),
+    /** Whether `mesh` moves to a row that waits on its pages. */
+    waitsOnHandOver: (mesh: Mesh) => waitsOnHandOver(state, mesh),
     /** Settles once the batches handed to the session have been taken or refused; none, nothing. */
     get flying() {
       return settledAll(state.flights)
     },
-    /** The batches the next session opens with, each sized and seated by `fit`, every moving mesh
-     *  on the seat it moved to last; one no mesh wears any more is dropped with its rows. */
-    reopen() {
-      state.refusals.clear()
-      handAllOver(state)
-      for (const batch of allBatches(state)) {
-        if (!batch.wearers.size) dropBatch(state, batch)
-        else fit(state, batch)
-      }
-      return allBatches(state).sort((a, b) => a.order - b.order)
-    },
+    reopen: () => reopenBatches(state),
   })
+}
+
+/** The batches the next session opens with, each sized and seated by `fit`, every moving mesh on
+ *  the seat it moved to last; one no mesh wears any more is dropped with its rows. */
+function reopenBatches(state: BatchState) {
+  state.refusals.clear()
+  handAllOver(state)
+  for (const batch of allBatches(state)) {
+    if (!batch.wearers.size) dropBatch(state, batch)
+    else fit(state, batch)
+  }
+  return allBatches(state).sort((a, b) => a.order - b.order)
 }
 
 /** The batch of `cut` worn with `entry` the way `mesh` wears it, made at its first wearer. */

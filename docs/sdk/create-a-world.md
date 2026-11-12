@@ -113,7 +113,9 @@ placement each ([instanced meshes](canvas-camera-and-teardown/instanced-meshes.m
 
 `await world.awaitPages({ onProgress })` settles once the world has drawn what it will draw: its
 session open on what the scene holds (opened if need be, an empty scene included), every change and
-model load asked so far in it, the page's camera as it stands, the pages the view reads resident:
+model load asked so far in it, the page's camera as it stands, the pages the view reads resident, each
+mesh given new triangles (a mesh made in code, once its coarser levels are cut) or another material
+drawn from them:
 `{ phase: 'session' }` while the session opens, then `{ phase: 'pages', completed, total }`, last
 event `completed === total`. A thumbnail or a first image waits on it, or captures directly. A
 session closed during the wait (lost device, option it cannot take in place) never rejects it: the

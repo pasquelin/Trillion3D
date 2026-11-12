@@ -12,6 +12,7 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { CutStore } from '../../geometry/runtime/cutStore.ts'
 import { memoryCutStore, withCutStore } from '../../geometry/runtime/cutStore.fixture.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
+import { awaitViewPages } from './session.ts'
 
 /** A display frame's span, and the most frames a step of the proof is led over. */
 const FRAME_MS = 16,
@@ -67,6 +68,33 @@ test('a wait for the world’s image waits for a mesh’s coarser levels still b
       await lead(() => ended && refined() && world.draws(mesh))
       assert.ok(ended, 'the wait ends once its coarser levels landed')
       assert.ok(refined() && world.draws(mesh), 'and the mesh draws on them')
+    } finally {
+      release()
+    }
+  })
+})
+
+// `world.awaitPages` ends on the mesh drawn from its coarser levels, not on them joined hidden while
+// the mesh still draws its one level: its hand-over waits on the new row's pages (`seats.ts`), which
+// the wait's own passes step (`handingOf`). Read at once as the wait ends, no frame led at all: a
+// world its page leads draws none while its page awaits.
+test('world.awaitPages ends with the mesh handed over to its coarser levels, no frame led', async (t) => {
+  const { store, asked, release } = holdingStore()
+  await withCutStore(store, async () => {
+    try {
+      const world = engineWorld(t)
+      const mesh = object.mesh(geometry.sphere(1, 32, 16), material.meshStandard())
+      world.scene.add(mesh)
+      await asked
+      const waited = awaitViewPages(world.runtime, () => world.runtime.explorer)
+      release()
+      await waited
+      const seat = world.seatOf(mesh)
+      assert.ok(
+        seat?.batch.cut.key.endsWith('/levels'),
+        `drawn from its levels: ${world.said.failed}`,
+      )
+      assert.ok(world.draws(mesh), 'its row shown, every page of it resident')
     } finally {
       release()
     }

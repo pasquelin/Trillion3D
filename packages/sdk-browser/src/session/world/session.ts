@@ -11,6 +11,7 @@ import type { ViewRect, ViewSight } from './views.ts'
 import { families } from '../host/families.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import { namedPageFailure } from './pageFailure.ts'
+import type { ImageWait } from './readiness.ts'
 import type { HeadlessParts, WorldParts } from './worldParts.ts'
 
 /** What the families that read a world's engine reach it by, without the page holding it: its
@@ -147,8 +148,10 @@ export const lastFrameOf = (world: object) => worlds.get(world)?.last() ?? null
  * `world.awaitPages`: resolves once the world has drawn what it will draw. The world's readiness
  * first (`readiness.ts`, `drawableOf`): its session opened on what its scene holds — one asked if
  * none is open nor on its way, an empty scene's included —, every change and model load asked so
- * far in it, every mesh drawn on its coarser levels once they are cut, the change list applied.
- * Then the pages the current view reads, resident. It takes no
+ * far in it, the coarser levels of its meshes cut and joined, the change list applied. Then the
+ * pages the current view reads, resident; then again while a mesh waits on its hand-over to the row
+ * it moved to — its coarser levels, another geometry or material (`handingOf`) —, which each pass
+ * steps, so the wait ends with every such mesh drawn from its new row. It takes no
  * picture (`image: false`): a world whose loop redraws every frame — a large world streaming, an
  * animated scene — never holds an image still long enough to read one back, and a wait that asked
  * for it never settled. The images it draws are drawn behind the barrier (`../pageBarrier.ts`): no
@@ -164,6 +167,8 @@ export const lastFrameOf = (world: object) => worlds.get(world)?.last() ?? null
 export async function awaitViewPages(
   runtime: {
     drawable(): Promise<unknown>
+    /** Whether the wait still waits on a mesh's hand-over (`readiness.ts`, `handingOf`). */
+    handing(wait: ImageWait): boolean
     ended(session: MeasuredWorld): Promise<void>
     /** The models the world holds: whose page a failure names. */
     models: Iterable<LoadedModel>
@@ -173,6 +178,7 @@ export async function awaitViewPages(
 ) {
   // The session that draws the view opens — or opens again — before the pages it reads are known.
   onProgress?.({ phase: 'session', completed: 0, total: 1, message: 'The view opens' })
+  const wait: ImageWait = {}
   for (;;) {
     await runtime.drawable()
     const current = session()
@@ -184,6 +190,6 @@ export async function awaitViewPages(
     } catch (error) {
       if (session() === current) throw namedPageFailure(error, runtime.models)
     }
-    if (session() === current) return
+    if (session() === current && !runtime.handing(wait)) return
   }
 }
