@@ -50,13 +50,13 @@ export function createPhysicsSession(
   const clock = createStepClock(timing.step)
   const stale = new Set<Object3D>()
   const s = createSessionState()
+  const touched: SessionParts['touched'] = { id: budget.bodies, eye: null }
   const { poses, bodies, joints, retire, pushes } = createSessionBodies(
-    { writer, budget, root, pace: clock.pace, stale, s, invalidate, retired },
+    { writer, budget, root, pace: clock.pace, stale, s, invalidate, retired, touched },
     wanted,
   )
   const worker = startPhysicsWorker(budget, timing)
   const link = createWorkerLink(s, worker, writer, clock)
-  const touched: SessionParts['touched'] = { id: budget.bodies, eye: null }
   const parts: SessionParts = {
     ...{ root, budget, invalidate, failed, wanted },
     ...{ s, link, writer, clock, stale, poses, bodies, joints, pushes },
@@ -64,7 +64,7 @@ export function createPhysicsSession(
     soft: createSoftVertices(bodies, budget.bodies),
     ...{ view: createPhysicsView(), stats: emptyPhysicsStats(), ragdolls: null },
     ...{ touched, casts: new Map(), touching: bodies.touching },
-    objectOf: (id: number) => (id === touched.id ? touched.eye : bodies.slots.objectOf(id)),
+    objectOf: bodies.objectOf,
     worker,
     tiles: createTileStreamer(writer, budget, bodies, invalidate, (error) => failed(error)),
     // The capsule is the slot past the page's bodies (`touched.id`); its sweeps go as the page's.
