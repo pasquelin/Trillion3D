@@ -25,7 +25,7 @@ import { notingCanvas } from './loop/slot.fixture.ts'
 import { holdsImage } from './loop/slot.ts'
 import { scheduled } from './paceGridOracle.fixture.ts'
 import { MARGIN_MS } from './paceGridRule.fixture.ts'
-import { row, table } from './paceGridRows.fixture.ts'
+import { row, table } from './paceGridTable.fixture.ts'
 import { renderWebgpuPages } from './render/render.ts'
 
 /** The rows of the grid played: a display's refresh and a GPU cost, ms. */
