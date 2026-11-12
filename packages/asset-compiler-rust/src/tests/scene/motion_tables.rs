@@ -126,10 +126,9 @@ fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() 
         .as_array_mut()
         .expect("nodes")
         .push(json!({"name": "hip"}));
-    gltf["scenes"][0]["nodes"]
-        .as_array_mut()
-        .expect("roots")
-        .push(json!(2));
+    // The fixture declares no scene: its roots said outright, the hip the clips move among them — a
+    // node the scene does not reach names no node in a split's tables (`renumber`).
+    gltf["scenes"] = json!([{"nodes": [0, 1, 2]}]);
     let clip = |name: &str, extras: Value| {
         json!({"name": name, "samplers": [{"input": times, "output": moves}],
             "channels": [{"sampler": 0, "target": {"node": 2, "path": "translation"}}],
