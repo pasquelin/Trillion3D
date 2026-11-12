@@ -1,6 +1,7 @@
-// The programs of a session that draws copies of models' instances whose graphs read what a copy
-// carries (`perInstanceRandom`, `perInstanceFadeAmount`): every other entry of the inventory is a
-// session's that draws none, its texts those it compiled before copies (`copyPadding.fixture.ts`).
+// The programs of a session that draws copies of models' instances: those whose graphs read what a
+// copy carries (`perInstanceRandom`, `perInstanceFadeAmount`), and the culls that judge a copy that
+// fades at its whole copy's centre. Every other entry of the inventory is a session's that draws
+// none, its texts those it compiled before copies (`copyPadding.fixture.ts`).
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
@@ -14,6 +15,9 @@ import { ptFinishProgram, ptTraceProgram } from '../../lighting/pathTracing/trac
 import { shadeHitProgram } from '../../lighting/pathTracing/shadeHitWgsl.ts'
 import { blendShader } from '../../blend/shader.ts'
 import { blendFrontShader } from '../../blend/frontStageWgsl.ts'
+import { dagSelectionShader } from '../../geometry/dag/shader/shader.ts'
+import { treeLeavesWgsl } from '../../placement/tree/treeLeavesWgsl.ts'
+import { vsmRenderCandidatesWgsl } from '../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts'
 
 /** The outputs of masked foliage: its mask its copy's fade. */
 function foliageRasters() {
@@ -36,7 +40,9 @@ function copyGraph(transparent = false) {
   return program
 }
 
-/** The programs of a session that draws copies, each over graphs that read what a copy carries. */
+/** The programs of a session that draws copies, each over graphs that read what a copy carries, and
+ *  its culls: the camera's cut, with and without its clip plane, the tree's leaves, the shadow
+ *  maps' casters. */
 export function copyShaders(): Record<string, string> {
   const rasters = foliageRasters()
   const rays = sceneMaskProgramsOf(rasters, true)
@@ -54,5 +60,9 @@ export function copyShaders(): Record<string, string> {
     PT_SHADE_HITS_COPY_GRAPH: shadeHitProgram(copyGraph().compiled),
     BLEND_GRAPH_COPIES: blendShader({}, { graphs: blended }),
     FRONT_STAGE_GRAPH_COPIES: blendFrontShader(2, undefined, blended),
+    DAG_SELECTION_COPIES: dagSelectionShader(false, true),
+    DAG_SELECTION_CLIP_COPIES: dagSelectionShader(true, true),
+    TREE_LEAVES_COPIES: treeLeavesWgsl(true),
+    VSM_RENDER_CANDIDATES_COPIES: vsmRenderCandidatesWgsl(true),
   }
 }
