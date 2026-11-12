@@ -1,6 +1,5 @@
 import {
   resolveSettingsStamped,
-  settingsRevision,
   settingsWatch,
 } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import {
@@ -43,8 +42,13 @@ export function casterDrawDistance(
   return into
 }
 
-/** The watch of each session's shadow settings (`followShadowSettings`). */
-const watches = new WeakMap<object, ReturnType<typeof settingsWatch<typeof SHADOW_RULES>>>()
+/** The watch of each session's shadow settings (`followShadowSettings`), and how many readings it found
+ *  differing from the one before: their revision, which moves at a change whether or not the context's
+ *  writes are tracked (`settingsRevision` names none for a context not tracked). */
+const watches = new WeakMap<
+  object,
+  { watch: ReturnType<typeof settingsWatch<typeof SHADOW_RULES>>; revision: number }
+>()
 
 /**
  * Follows the shadow settings at the frame's entry, before the frame is held: the settings are the
@@ -55,10 +59,12 @@ const watches = new WeakMap<object, ReturnType<typeof settingsWatch<typeof SHADO
  * on its own (`followCacheContent`).
  */
 export function followShadowSettings(rt: WebgpuPagesRuntime) {
-  let watch = watches.get(rt)
-  if (!watch) watches.set(rt, (watch = settingsWatch(SHADOW_RULES)))
-  watch.read(rt.context)
-  if (watch.moved) breakHeldFrame(rt, rt.views.active, CAUSE.shadowSettings)
+  let held = watches.get(rt)
+  if (!held) watches.set(rt, (held = { watch: settingsWatch(SHADOW_RULES), revision: 0 }))
+  held.watch.read(rt.context)
+  if (!held.watch.moved) return
+  held.revision++
+  breakHeldFrame(rt, rt.views.active, CAUSE.shadowSettings)
 }
 
 /** The shadow settings the session holds, resolved into the one object each call rewrites. */
@@ -78,16 +84,17 @@ export function vsmMapSettings(rt: WebgpuPagesRuntime): VsmMapSettings {
 
 /** What may have moved this frame what a classic sun's cascades show (`VsmMapSettings.moves`), noted
  *  by the plan once the placements are followed (`ask`, `followRoots`) and before the world's change
- *  boxes are read: the light store's epoch, the settings' revision, and whether a caster changed — a
- *  box the world declared, or a run of the placements' diff or of their state per view, each of
- *  which may append a change. The room the list is asked each frame (`reserveCasts`) is none. */
+ *  boxes are read: the light store's epoch, the shadow settings' revision (`followShadowSettings`, 0
+ *  before any reading), and whether a caster changed — a box the world declared, or a run of the
+ *  placements' diff or of their state per view, each of which may append a change. The room the list
+ *  is asked each frame (`reserveCasts`) is none. */
 export function noteShadowMoves(
   rt: WebgpuPagesRuntime,
   ask: Pick<CastDiffAsk, 'diff' | 'state'> | null,
 ) {
   const { moves } = mapSettings
   moves.lights = rt.lights.store.epoch
-  moves.settings = settingsRevision(rt.context)
+  moves.settings = watches.get(rt)?.revision ?? 0
   moves.casters = rt.lights.changes.count() > 0 || (!!ask && (ask.diff || ask.state))
 }
 

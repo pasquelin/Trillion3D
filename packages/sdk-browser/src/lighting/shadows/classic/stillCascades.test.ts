@@ -14,7 +14,7 @@ import {
   type VsmFramePlan,
   type VsmLightAllocation,
 } from '../vsm/frameSetup.ts'
-import { noteShadowMoves, vsmMapSettings } from '../vsm/frame/vsmFarShadow.ts'
+import { followShadowSettings, noteShadowMoves, vsmMapSettings } from '../vsm/frame/vsmFarShadow.ts'
 import {
   createVsmSettle,
   landVsmStats,
@@ -23,7 +23,24 @@ import {
   vsmUnsettled,
 } from '../../../frame/backend/state/vsmSettle.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { trackSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
+import {
+  settingsWritten,
+  trackSettings,
+} from '../../../../../sdk-core/src/contracts/settingRules.ts'
+
+/** A runtime of what the plan's note reads: the shadow settings in `context`, the light store's `epoch`, the world's
+ *  change boxes (`boxes()` of them) and a cast list whose room is asked each frame. */
+const noteRuntime = (context: Record<string, unknown>, boxes: () => number) => {
+  const lights = { store: { epoch: 9 }, changes: { count: boxes }, casts: { appended: true } }
+  const rt = { context, views: { active: {} }, run: { frame: 3, gate: { breakView() {} } }, lights }
+  return { rt, runtime: rt as unknown as WebgpuPagesRuntime }
+}
+/** The moves the plan notes over `runtime` once its shadow settings are followed, as a frame does. */
+const noted = (runtime: WebgpuPagesRuntime, ask: { diff: boolean; state: boolean } | null) => {
+  followShadowSettings(runtime)
+  noteShadowMoves(runtime, ask)
+  return { ...vsmMapSettings(runtime).moves! }
+}
 
 type Shadows = Parameters<typeof mapsOf>[0]
 /** One frame's inputs: the view, the sun, the settings and what the plan says moved. */
@@ -140,8 +157,6 @@ test('a sun that keeps no page for another reason, or no plan saying what moved,
     wholes(4, () => ({ ...still(), moves: undefined })),
     [true, true, true, true],
   )
-  const untracked = () => ({ ...still(), moves: { lights: 4, settings: NaN, casters: false } })
-  assert.deepEqual(wholes(4, untracked), [true, true, true, true])
   // The cascades `shadowCsmCaching` keeps, and the virtual maps, follow the cache as before.
   const cached = { ...CLASSIC, shadowCsmCaching: true }
   assert.deepEqual(
@@ -175,28 +190,39 @@ test('a still classic sun lets its shadows settle once a count read back late sa
   assert.deepEqual(unsettled, [true, true, true, true, true, false, false, false, false, false])
 })
 
-test('the plan notes what moved: the light store’s epoch, the settings’ revision and a caster changed', () => {
-  const context = trackSettings({})
+const STILL = { diff: false, state: false }
+
+test('the plan notes a caster changed for a box the world declared or a run of the diff, never for the list’s room', () => {
   let boxes = 0
-  const changes = { count: () => boxes }
+  const { rt, runtime } = noteRuntime({}, () => boxes)
   // The list's room is asked each frame (`reserveCasts`): its flag says no caster changed.
-  const lights = { store: { epoch: 9 }, changes, casts: { appended: true } }
-  const runtime = { context, run: { frame: 3 }, lights } as unknown as WebgpuPagesRuntime
-  const casters = (ask: { diff: boolean; state: boolean } | null) => {
-    noteShadowMoves(runtime, ask)
-    return vsmMapSettings(runtime).moves!.casters
-  }
-  const still = { diff: false, state: false }
-  assert.deepEqual([casters(null), casters(still)], [false, false], 'a still world')
+  const casters = (ask: typeof STILL | null) => noted(runtime, ask).casters
+  assert.deepEqual([casters(null), casters(STILL)], [false, false], 'a still world')
   assert.equal(casters({ diff: true, state: false }), true, 'the diff runs')
   assert.equal(casters({ diff: false, state: true }), true, 'the state per view runs')
   boxes = 1
-  assert.equal(casters(still), true, 'a box the world declared')
-  const first = { ...vsmMapSettings(runtime).moves! }
-  assert.equal(first.lights, 9)
-  assert.ok(Number.isFinite(first.settings), 'a tracked context’s revision')
-  lights.store.epoch = 10
+  assert.equal(casters(STILL), true, 'a box the world declared')
   boxes = 0
-  noteShadowMoves(runtime, still)
-  assert.deepEqual(vsmMapSettings(runtime).moves, { ...first, lights: 10, casters: false })
+  const first = noted(runtime, STILL)
+  rt.lights.store.epoch = 10
+  assert.deepEqual(noted(runtime, STILL), { ...first, lights: 10 }, 'a light')
 })
+
+// The proof kit's engines read a context whose writes are not tracked (`settingsRevision` NaN): their shadow settings'
+// revision stands while the settings do, and moves at a change, as a tracked context's.
+for (const [name, context] of [
+  ['not tracked', {}],
+  ['tracked', trackSettings({})],
+] as const)
+  test(`a still world's shadow settings, in a context ${name}, note one revision until one changes`, () => {
+    const { rt, runtime } = noteRuntime(context as Record<string, unknown>, () => 0)
+    const frames = [noted(runtime, STILL), noted(runtime, STILL), noted(runtime, STILL)]
+    assert.ok(Number.isFinite(frames[0]!.settings), 'a number')
+    assert.deepEqual(frames.slice(1), [frames[0], frames[0]], 'a still world notes no move')
+    // A host's write: a tracked context's writer says it (`settingsWritten`).
+    rt.context.shadowQuality = 0
+    settingsWritten()
+    const changed = noted(runtime, STILL)
+    assert.notEqual(changed.settings, frames[0]!.settings, 'a setting changed')
+    assert.deepEqual(noted(runtime, STILL), changed, 'then stands again')
+  })
