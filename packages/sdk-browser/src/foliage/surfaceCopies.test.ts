@@ -3,7 +3,8 @@
 // physics (`collision` false) yet the surface a foliage brush places and erases by — each copy
 // drawn met, the copy named: among the `count`, kept at the world's foliage density, of a scale
 // that is not 0 —; found by the index of the copies' boxes (`copyIndex.ts`), which reads the
-// matrices of the copies a query meets alone and follows every run written since it was built.
+// matrices of the copies a query meets alone and follows every run written since it was built, a
+// copy written again listed once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
@@ -88,4 +89,22 @@ test('a copy written since the index was built is met where it stands now, and e
     moved.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20 * k + 10, 0, 0, 1], 16 * k)
   copies.setMatrices(moved)
   assert.deepEqual([at(20.5), at(30.5)], [undefined, 1], 'every copy 10 along x')
+})
+
+test('a run written again and again is listed once: the index is not built again for it', async (t) => {
+  // 1000 copies: a list of 128 copies written since the build before the tree is built again.
+  const { copies } = await copiesOf(t, 1000)
+  const at = (x: number) => raycastNow([copies], down(x))?.instanceId
+  assert.equal(at(20.5), 1, 'the index built')
+  // A new build hears the writes by a function of its own (`ModelInstances._copiesMoved`).
+  const built = copies._copiesMoved
+  const run = new Float32Array(16 * 100)
+  for (let k = 0; k < 100; k++)
+    run.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20 * k, 0, 0, 1], 16 * k)
+  // The first hundred copies written five times where they stand, each time queried.
+  for (let write = 1; write <= 5; write++) {
+    copies.setMatrices(run)
+    assert.equal(at(20.5), 1, `write ${write}`)
+  }
+  assert.ok(copies._copiesMoved === built, 'the hundred listed once, never built again')
 })
