@@ -57,10 +57,20 @@ export type CutTables = {
   }
 }
 
-/** The cells and the groups of `tree` (`CutTables.descent.tree`). */
+/** The shape of each tree a cut's tables were read for: its levels never move once laid out
+ *  (`placementTreeShape`). */
+const shapes = new WeakMap<PlacementTree, NonNullable<CutTables['descent']['tree']>>()
+
+/** The cells and the groups of `tree` (`CutTables.descent.tree`), made once a tree: the shadow
+ *  views' descent reads it every frame (`../../../lighting/shadows/vsm/traversal/traversalPass.ts`). */
 function treeShape(tree?: PlacementTree) {
-  const groups = tree?.levels.at(-1)
-  return groups && { cells: groups.base, groups: groups.count }
+  if (!tree) return undefined
+  let shape = shapes.get(tree)
+  if (!shape) {
+    const groups = tree.levels.at(-1)!
+    shapes.set(tree, (shape = { cells: groups.base, groups: groups.count }))
+  }
+  return shape
 }
 
 /** The tables of `resources` as a pass beside the cut reads them (`CutTables`), as they stand now:
