@@ -17,9 +17,10 @@ type Sample = { x: number; y: number; onePass: number[]; perLight: number[]; ope
 
 export type Reading = {
   errors: string[]
-  /** Pixels the shadow darkens by more than 40 levels of luminance, in each path. */
+  /** Pixels the shadow darkens by more than `DARKENED_LEVELS` of luminance, in each path. */
   darkened: { onePass: number; perLight: number }
-  /** The pixels one path's shadow darkens and the other's does not: their count and the first `SAMPLES` with the three images' colours. */
+  /** The pixels one path's shadow darkens and the other leaves lit (`darkenedApartOf`): their count and the first `SAMPLES` with the
+   *  three images' colours. */
   darkenedApart: { count: number; samples: Sample[] }
   /** The one-pass image against the per-light one: differing pixels and the greatest channel difference. */
   against: { differing: number; maxChannelError: number }
@@ -60,10 +61,28 @@ const SAMPLES = 8
 /** A pixel that `open` (no shadow) draws brighter than this is in the spot's cone, the hemisphere light alone drawing the rest. */
 const CONE_LUMINANCE = 40
 
-/** Whether the shadow darkens the pixel at byte `i` of `image` by more than 40 levels of luminance against `open`. */
+/** Levels of luminance past which the shadow darkens a pixel against `open`. */
+const DARKENED_LEVELS = 40
+
+/**
+ * The share of the light's term the masks' quantisation may take off a lit pixel (`per-light-shadow.gpu.ts`, THE BOUND): the one-pass
+ * mask holds a share to within 1/15 (its four bits), the per-light one to within 1/255 (its root in eight). The light's term is part of
+ * the open pixel, and the display curve, concave over the spot's lit cone where a shadow darkens a pixel past `DARKENED_LEVELS`, shows a
+ * loss of that share of the light as no more than that share of the pixel's level: a path that darkens a pixel by no more leaves it lit.
+ */
+const QUANTISED_SHARE = 1 / 15 + 1 / 255
+
+/** How many levels of luminance the pixel at byte `i` of `image` is darker than in `open`. */
+const darkeningAt = (image: Uint8Array, open: Uint8Array, i: number) =>
+  luminance(open[i], open[i + 1], open[i + 2]) - luminance(image[i], image[i + 1], image[i + 2])
+
+/** Whether the shadow darkens the pixel at byte `i` of `image` by more than `DARKENED_LEVELS` of luminance against `open`. */
 const darkenedAt = (image: Uint8Array, open: Uint8Array, i: number) =>
-  luminance(open[i], open[i + 1], open[i + 2]) - luminance(image[i], image[i + 1], image[i + 2]) >
-  40
+  darkeningAt(image, open, i) > DARKENED_LEVELS
+
+/** Whether `image` leaves the pixel at byte `i` lit: darker than in `open` by no more than the masks' quantisation (`QUANTISED_SHARE`). */
+const litAt = (image: Uint8Array, open: Uint8Array, i: number) =>
+  darkeningAt(image, open, i) <= QUANTISED_SHARE * luminance(open[i], open[i + 1], open[i + 2])
 
 const rgb = (image: Uint8Array, i: number) => [image[i], image[i + 1], image[i + 2]]
 
@@ -88,7 +107,8 @@ export const darkenedBy = (shadowed: Uint8Array, open: Uint8Array) => {
   return n
 }
 
-/** The pixels darkened in one of `onePass` and `perLight` and not in the other, `width` pixels to a row. */
+/** The pixels one of `onePass` and `perLight` darkens (`darkenedAt`) and the other leaves lit (`litAt`), `width` pixels to a row: a
+ *  pixel both darken, by amounts on either side of `DARKENED_LEVELS`, is in neither path's shadow alone. */
 export const darkenedApartOf = (
   onePass: Uint8Array,
   perLight: Uint8Array,
@@ -96,8 +116,10 @@ export const darkenedApartOf = (
   width: number,
 ): Reading['darkenedApart'] => {
   const found: Reading['darkenedApart'] = { count: 0, samples: [] }
+  const apart = (dark: Uint8Array, lit: Uint8Array, i: number) =>
+    darkenedAt(dark, open, i) && litAt(lit, open, i)
   for (let i = 0; i < open.length; i += 4) {
-    if (darkenedAt(onePass, open, i) === darkenedAt(perLight, open, i)) continue
+    if (!apart(onePass, perLight, i) && !apart(perLight, onePass, i)) continue
     found.count++
     if (found.samples.length < SAMPLES)
       found.samples.push(sampleAt(i, width, onePass, perLight, open))
