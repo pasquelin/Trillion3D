@@ -48,7 +48,7 @@ export const DEFAULT_OPACITY_MASK_CLIP = 0.3333
 /** How a graph's texture wraps a coordinate past its edge, along one axis (`WrapMode`). */
 export const GRAPH_WRAPS = ['repeat', 'clamp', 'mirror'] as const
 /** How a graph's texture wraps a coordinate past its edge (`GRAPH_WRAPS`). */
-type GraphWrap = (typeof GRAPH_WRAPS)[number]
+export type GraphWrap = (typeof GRAPH_WRAPS)[number]
 /** A texture a graph's bake reads, in the order of its slots: its image file, by its path from the
  *  source's folder, whether its colours are decoded from sRGB, its wraps, whether its rows are read
  *  from the last, and its UV transform — the affine 2 × 3 part of `Texture.transform`, by columns,
