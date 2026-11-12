@@ -8,21 +8,16 @@
 // strip cut by both rasters (`tie`); and coplanar sheets of the software raster over hardware ones (`fight`), whose ties the export
 // gives to the greater identifier, a row the cull's appends number. Each world is drawn until held, then its targets are read back:
 // the hardware raster's identifiers, the scene's depth and the visibility (both rasters merged). Two crossed sheets of one plane
-// with nothing between them, hardware against hardware, are measured apart (`coplanar`). `kept` opens the world with every own-depth
+// with nothing between them, hardware against hardware, are measured apart (`ownDepthCoplanarPage.ts`), on the worlds this page
+// opens (`inWorld`, `heldTargets`); the scenes are `ownDepthScene.ts`'s. `kept` opens the world with every own-depth
 // pipeline the engine asks made with the stage that writes its depth key instead (`VIS_FRAGMENT`, the same constants): the slots
 // draw as before the stage existed.
-import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
-import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
-import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
-import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
-import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { FEATURE } from '../../../packages/sdk-browser/src/gpu/core/gpuCaps.ts'
-import { VIS_TRIANGLE_BITS } from '../../../packages/sdk-browser/src/visibility/visWords.ts'
 import {
   VIS_FRAGMENT,
   VIS_OWN_DEPTH_FRAGMENT,
@@ -30,12 +25,11 @@ import {
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import { settleBy } from '../world/proofWorld.ts'
+import { populate, type OwnDepthScene } from './ownDepthScene.ts'
 
 /** The most frames a world is given to open its session. */
 const OPENING_FRAMES = 1200
 
-/** A world's scene (`populate`). */
-export type OwnDepthScene = 'plain' | 'offset' | 'software' | 'tie' | 'fight'
 /** A world's case: its scene, and the own-depth stages drawn or not (`kept`: their slots draw with the stage that writes its key). */
 export type OwnDepthCase = { scene: OwnDepthScene; kept: boolean }
 
@@ -92,125 +86,6 @@ let keeping = false
         d.addEventListener('uncapturederror', (event) => raised.push(event.error.message)),
       ),
   )
-}
-
-/** A standard surface of `color`, drawn by both faces where it is a sheet (`wire` given) or `double`, its `graph` wired by `wire`. */
-function surface(
-  color: string,
-  wire?: (g: ReturnType<typeof material.graph>) => void,
-  double = !!wire,
-) {
-  const standard = material.meshStandard({
-    color,
-    roughness: 0.8,
-    side: double ? 'double' : 'front',
-  })
-  if (wire) {
-    const g = material.graph('surface')
-    g.output('baseColor', g.constant(0.6, 0.5, 0.4))
-    wire(g)
-    standard.graph = g
-  }
-  return standard
-}
-
-/** A mesh of `shape` and `paint` at `position`, turned by `rotation`, added to `world`. */
-function place(
-  world: ReturnType<typeof createWorld>,
-  shape: Parameters<typeof object.mesh>[0],
-  paint: Parameters<typeof object.mesh>[1],
-  position: [number, number, number],
-  rotation: [number, number, number] = [0, 0, 0],
-) {
-  const mesh = object.mesh(shape, paint)
-  mesh.position.set(...position)
-  mesh.rotation.set(...rotation)
-  world.scene.add(mesh)
-  return mesh
-}
-
-/** A sheet whose graph pushes its depth away by up to forty centimetres along its second texture axis: its depth is its graph's. */
-const pushed = () =>
-  surface('#4060e0', (g) =>
-    g.output('pixelDepthOffset', g.multiply(g.componentMask(g.texCoord(), 'g'), g.constant(0.4))),
-  )
-
-/** The scene of `scene`: the wall and the floor in every one. */
-function populate(world: ReturnType<typeof createWorld>, scene: OwnDepthScene) {
-  place(world, geometry.plane(9, 7), surface('#8090a0'), [0, 0, -3])
-  // A floor that runs under the camera and behind it: its triangles cross the near plane, cut there.
-  place(world, geometry.plane(30, 30).rotateX(-HALF_PI), surface('#606060'), [0, -1.2, 0])
-  if (scene === 'tie') {
-    // The pushed sheet on a sheet of its plane, a later slot (a cutout one) that writes its own depth: where its push is nought,
-    // they tie.
-    place(world, geometry.plane(1.4, 1.4), surface('#e040e0'), [0.9, -0.2, -1.6], [-0.3, -0.3, 0])
-    place(world, geometry.plane(1.4, 1.4), pushed(), [0.9, -0.2, -1.6], [-0.3, -0.3, 0])
-    // A finely cut strip over the floor, from under the camera (the hardware raster's, near) to the wall (the software one's): its
-    // seams between the rasters.
-    place(
-      world,
-      geometry.plane(1.5, 12, 96, 768).rotateX(-HALF_PI),
-      surface('#40e0e0'),
-      [0.6, -1.1, -3],
-    )
-  } else if (scene === 'fight') {
-    // Software against hardware: a finely cut sheet on the wall, and a finely cut strip on the floor, from under the camera to the
-    // wall, coplanar.
-    place(world, geometry.plane(2.4, 1.8, 240, 180), surface('#e0e040'), [1.2, 0.8, -3])
-    place(
-      world,
-      geometry.plane(1.5, 12, 96, 768).rotateX(-HALF_PI),
-      surface('#40e0e0', undefined, true),
-      [0.6, -1.2, -3],
-    )
-  } else {
-    place(world, geometry.box(1.6, 1.6, 1.6), surface('#c04040'), [-0.7, -0.1, -1.4], [0.3, 0.5, 0])
-    const near = place(
-      world,
-      geometry.box(1.2, 1.2, 1.2),
-      surface('#40c040'),
-      [0.35, 0.15, -0.9],
-      [-0.2, 0.9, 0.1],
-    )
-    // The near box's edges on its faces: lines draw on coplanar layer 1.
-    const edges = object.lineSegments(
-      geometry.edges(geometry.box(1.2, 1.2, 1.2)),
-      material.line({ color: '#ffffff', linewidth: 3 }),
-    )
-    edges.position.copy(near.position)
-    edges.rotation.copy(near.rotation)
-    world.scene.add(edges)
-    // Stripes: kept where the fraction of six times the first texture axis is at least the clip (a third).
-    const stripes = surface('#e0e040', (g) =>
-      g.output(
-        'opacityMask',
-        g.frac(g.multiply(g.componentMask(g.texCoord(), 'r'), g.constant(6))),
-      ),
-    )
-    place(world, geometry.plane(2.4, 1.6), stripes, [0.2, -0.2, 0.2], [0.15, -0.35, 0])
-    // Through the far box.
-    if (scene === 'offset')
-      place(world, geometry.plane(2.2, 2.2), pushed(), [-0.6, 0.1, -1.3], [-HALF_PI / 3, 0.2, 0])
-    // Finely cut, before the wall and over the floor, from under the camera to the wall: the software raster draws them where their
-    // triangles project small, the hardware one near.
-    if (scene === 'software') {
-      place(
-        world,
-        geometry.plane(2, 1.5, 200, 150),
-        surface('#e0a040'),
-        [1.4, 0.9, -2.5],
-        [0, -0.3, 0],
-      )
-      place(
-        world,
-        geometry.plane(1.5, 12, 96, 768).rotateX(-HALF_PI),
-        surface('#40e0e0'),
-        [-1.6, -1.1, -3],
-      )
-    }
-  }
-  world.scene.add(light.hemisphere({ color: '#ffffff', groundColor: '#404040', intensity: 1 }))
-  world.camera.set({ position: [0.3, 0.4, 3], target: [-0.1, 0, -1], fov: 50 })
 }
 
 /** The words of `ids` (r32uint), `depth` (depth32float) and `visibility` (r32uint), read by one compute pass into a copyable buffer. */
@@ -274,7 +149,7 @@ async function readTargets(
 
 /** A world opened on a device without the 64-bit word, drawn as before the stage (`kept`) or with it, on a black background, handed
  *  to `body`, then disposed. */
-async function inWorld<T>(
+export async function inWorld<T>(
   kept: boolean,
   body: (world: ReturnType<typeof createWorld>) => Promise<T>,
 ) {
@@ -303,7 +178,7 @@ async function inWorld<T>(
 }
 
 /** `world` drawn until it opens and holds, its targets read, and its device. */
-async function heldTargets(world: ReturnType<typeof createWorld>) {
+export async function heldTargets(world: ReturnType<typeof createWorld>) {
   let opened = false
   for (let i = 0; i < OPENING_FRAMES && !opened; i++) {
     await animationFrame()
@@ -368,76 +243,4 @@ export async function run(cases: OwnDepthCase[]) {
   const readings: OwnDepthReading[] = []
   for (const kind of cases) readings.push(await shot(kind))
   return readings
-}
-
-/** A coplanar measure's case: two crossed sheets of one plane, in two slots, tilted by `tilt` (radians about x, then y), drawn as
- *  before the stage (`kept`) or with it. */
-export type CoplanarCase = { tilt: [number, number]; kept: boolean }
-/** The camera's sub-pixel offsets, in pixels at the sheets' distance (about 4.6 m, 7.1 mm a pixel). */
-const JITTERS: [number, number][] = [
-  [0, 0],
-  [0.37, 0.21],
-]
-const PIXEL_METRES = 0.0071
-
-/** Over the pixels both sheets cover at a jitter — each drawn alone over the wall, its pixels those whose row is not the wall's —, the
- *  sheet that wins when both are drawn: 1 the earlier slot's (the one-sided sheet, `BIN_BACK`), 2 the later's (two-sided,
- *  `BIN_NONE`), 0 elsewhere; one array a jitter. */
-export function coplanar({ tilt, kept }: CoplanarCase) {
-  return inWorld(kept, async (world) => {
-    place(world, geometry.plane(9, 7), surface('#8090a0'), [0, 0, -3])
-    const rotation: [number, number, number] = [tilt[0], tilt[1], 0]
-    const earlier = place(
-      world,
-      geometry.plane(1.6, 1),
-      surface('#c04040'),
-      [-0.9, 0.3, -1.5],
-      rotation,
-    )
-    const later = place(
-      world,
-      geometry.plane(1, 1.6),
-      surface('#40c040', undefined, true),
-      [-0.9, 0.3, -1.5],
-      rotation,
-    )
-    world.scene.add(light.hemisphere({ color: '#ffffff', groundColor: '#404040', intensity: 1 }))
-    const winners: Uint8Array[] = []
-    for (const [jx, jy] of JITTERS) {
-      const [dx, dy] = [jx * PIXEL_METRES, jy * PIXEL_METRES]
-      world.camera.set({ position: [0.3 + dx, 0.4 + dy, 3], target: [-0.1 + dx, dy, -1], fov: 50 })
-      const ids: Uint32Array[] = []
-      for (const [a, b] of [
-        [true, false],
-        [false, true],
-        [true, true],
-      ]) {
-        earlier.visible = a
-        later.visible = b
-        ids.push((await heldTargets(world)).ids)
-      }
-      const [onlyEarlier, onlyLater, both] = ids
-      // The wall covers the image's corner: a row other than its, in the same image, is a sheet's (rows are numbered per image).
-      const row = (word: number) => word >>> VIS_TRIANGLE_BITS
-      const covers = (words: Uint32Array, i: number) =>
-        words[i] !== 0 && row(words[i]) !== row(words[0])
-      // The earlier sheet's row in the image of both: the row of a pixel it alone covers.
-      let earlierRow = -1
-      for (let i = 0; i < both.length && earlierRow < 0; i++)
-        if (covers(onlyEarlier, i) && !covers(onlyLater, i)) earlierRow = row(both[i])
-      winners.push(
-        both.map((w, i) =>
-          covers(onlyEarlier, i) && covers(onlyLater, i) ? (row(w) === earlierRow ? 1 : 2) : 0,
-        ),
-      )
-    }
-    return winners
-  })
-}
-
-/** Every case of `cases`, one world after the other. */
-export async function coplanarRun(cases: CoplanarCase[]) {
-  const out: Uint8Array[][] = []
-  for (const c of cases) out.push(await coplanar(c))
-  return out
 }

@@ -21,7 +21,8 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import { VIS_TRIANGLE_BITS } from '../../../packages/sdk-browser/src/visibility/visWords.ts'
-import type { OwnDepthCase, OwnDepthReading, OwnDepthScene } from './ownDepthPage.ts'
+import type { OwnDepthCase, OwnDepthReading } from './ownDepthPage.ts'
+import type { OwnDepthScene } from './ownDepthScene.ts'
 
 const SCENES = ['plain', 'offset', 'software', 'tie'] as const satisfies readonly OwnDepthScene[]
 /** Each scene drawn as before the stage, with it, then as before again: the witness; then the sheets that fight, kept and dropped
@@ -94,6 +95,12 @@ const ownDepthPage = async () =>
     resolve(import.meta.dirname, 'ownDepthPage.ts'),
     'visibilityOwnDepth',
   )) as typeof import('./ownDepthPage.ts')
+/** The page that measures two sheets of one plane, on the worlds the first opens. */
+const coplanarPage = async () =>
+  (await loadPage(
+    resolve(import.meta.dirname, 'ownDepthCoplanarPage.ts'),
+    'visibilityOwnDepthCoplanar',
+  )) as typeof import('./ownDepthCoplanarPage.ts')
 
 test('the layer-0 slots drawn without a depth output name the same triangles on every pixel, the depth within one unit', async () => {
   const page = await ownDepthPage()
@@ -178,7 +185,7 @@ const SHARE_MARGIN = 0.01
 // (tilt 0.2, 0.4 rad) and oblique (30°, 20°), as before the stage and with it, printed. They fight before the stage (a sub-pixel move
 // changes most winners), so no pixel is held: only the share the earlier slot wins, alike with the stage and before it.
 test('two coplanar surfaces fight alike with the stage and before it: the earlier slot’s share of their overlap', async () => {
-  const page = await ownDepthPage()
+  const page = await coplanarPage()
   const tilts = { tie: [0.2, 0.4], 'tie-oblique': [0.52, 0.35] } as const
   const cases = Object.values(tilts).flatMap((tilt) =>
     [true, false].map((kept) => ({ tilt: [...tilt] as [number, number], kept })),
