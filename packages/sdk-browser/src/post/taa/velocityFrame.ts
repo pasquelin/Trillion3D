@@ -50,14 +50,17 @@ export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /**
- * By each frame entry, and by prepare once the first image's programs landed (`startProgramsAhead`): the temporal pass's steps that read translucency drawn smaller
- * than the image (`TaaAnalysis.startReduced`), started where the scene holds a transparent and its
- * layers are made smaller than the image (`TranslucencyTargets.reduced`), as the settings execute
- * them, of a history that resurrects where its frames do, on the grid step its targets hold, the one
+ * By each frame entry, and by prepare once the first image's programs landed
+ * (`startProgramsAhead`): the temporal pass's steps that read translucency drawn smaller than the
+ * image (`TaaAnalysis.startReduced`), started where the scene holds a transparent and its layers
+ * are made smaller than the image (`TranslucencyTargets.reduced`), as the settings execute them, of
+ * a history that resurrects where its frames do, on the grid step its targets are made for, the one
  * the next image binds (`drawnWork`; a step asked later is started by its swap, `swapTo`), the thin
  * geometry's relaxation where its detection runs — its setting on, or an analysis view (`workOf`),
- * the render texels' step — never first by the image whose share falls below the whole. No frame
- * waits for them here; one that binds them still compiling waits.
+ * the render texels' step — never first by the image whose share falls below the whole. None before
+ * the targets are made, their step not known until then: the first entry after their making starts
+ * them, prepare's after its first targets. No frame waits for them here; one that binds them still
+ * compiling waits.
  */
 export function startTaaReach(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { temporal, translucency } = rt.gpu
