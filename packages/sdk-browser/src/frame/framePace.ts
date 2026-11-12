@@ -1,9 +1,17 @@
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import { PAUSE_MS } from './refreshClock.ts'
+import {
+  clearRing,
+  createRing,
+  firstLate,
+  firstSince,
+  measure,
+  push,
+  slide,
+  spansSample,
+  WORK,
+} from './framePaceWindow.ts'
 
-/** The span of drawn frames the pace is judged over, ms: `FRAME_DURATION_SAMPLE_SECONDS` of the
- *  frame pacer the reference ships for its mobile RHIs. */
-const SAMPLE_MS = 2000
 /** What a frame's cost is given beside its own work to be shown on time, ms (`FRAME_MARGIN`). */
 const FRAME_MARGIN_MS = 1
 /** The share of the window's frames shown late past which the pace slows (`FRAME_DROP_THRESHOLD`). */
@@ -17,71 +25,6 @@ const SLOWEST_MS = 50
 const slowest = (period: number) => Math.max(1, (SLOWEST_MS + FRAME_MARGIN_MS) / period)
 /** A cost this far past a whole number of refreshes still fits it, ms (`REFRESH_RATE_MARGIN`). */
 const ROUNDING_MS = 0.0005
-/** The entries a window holds: two seconds of frames up to 500 Hz, the fastest display sought
- *  (`refreshClock.ts`); past it the oldest go first. */
-const CAPACITY = 1024
-/** The standard deviations past its mean a frame's GPU or CPU time is read at where whether the
- *  frame is shown on time is at stake (`spacingFor`): its spread, not its mean, overruns a slot. */
-const SPREAD = 2
-/** What each entry of a ring holds: a frame's work — the larger of its GPU and CPU times, or a
- *  frame's lateness, 1 or 0 —, its GPU time and its CPU time, ms. */
-const WORK = 0,
-  GPU = 1,
-  CPU = 2,
-  COLUMNS = 3
-
-/** A ring of timed entries, the oldest first: `at` when each was taken, ms, `values` its numbers
- *  (`COLUMNS` an entry), `sums` and `squares` theirs and their squares' over the ring. */
-const createRing = () => ({
-  at: new Float64Array(CAPACITY),
-  values: new Float64Array(CAPACITY * COLUMNS),
-  sums: new Float64Array(COLUMNS),
-  squares: new Float64Array(COLUMNS),
-  first: 0,
-  count: 0,
-})
-type Ring = ReturnType<typeof createRing>
-
-function push(ring: Ring, at: number, work: number, gpu = 0, cpu = 0) {
-  if (ring.count === CAPACITY) drop(ring)
-  const i = slot(ring, ring.count++)
-  ring.at[i] = at
-  ring.values[i * COLUMNS + WORK] = work
-  ring.values[i * COLUMNS + GPU] = gpu
-  ring.values[i * COLUMNS + CPU] = cpu
-  add(ring, i, 1)
-}
-
-function drop(ring: Ring) {
-  add(ring, ring.first, -1)
-  ring.first = (ring.first + 1) % CAPACITY
-  ring.count--
-}
-
-/** The numbers of entry `i` added to the ring's sums (`sign` 1) or taken from them (-1). */
-function add(ring: Ring, i: number, sign: number) {
-  for (let c = 0; c < COLUMNS; c++) {
-    const value = ring.values[i * COLUMNS + c]
-    ring.sums[c] += sign * value
-    ring.squares[c] += sign * value * value
-  }
-}
-
-/** The entries before `now − SAMPLE_MS` go, but the newest of them: the window spans the sample
- *  time once it has lived it, as the reference's pacer's (`FrameDurations::add`). */
-function slide(ring: Ring, now: number) {
-  while (ring.count >= 2 && now - ring.at[slot(ring, 1)] > SAMPLE_MS) drop(ring)
-}
-
-/** The ring's `k`-th entry from its oldest. */
-const slot = (ring: Ring, k: number) => (ring.first + k) % CAPACITY
-const newest = (ring: Ring) => ring.at[slot(ring, ring.count - 1)]
-
-const clearRing = (ring: Ring) => {
-  ring.first = ring.count = 0
-  ring.sums.fill(0)
-  ring.squares.fill(0)
-}
 
 /**
  * THE LOOP'S AUTOMATIC FRAME PACE: frames begun `spacing` refreshes apart, any real number from 1 —
@@ -105,8 +48,8 @@ const clearRing = (ring: Ring) => {
  * refresh after another would end 2.35 refreshes on), and is spaced by the whole refreshes it
  * fits, as before. Each pattern is a whole spacing's at worst: never fewer images.
  *
- * Over the last `SAMPLE_MS` of drawn frames: each frame's GPU time and the CPU time of the
- * engine's image — the two overlap, frame n+1 encoded while the GPU runs frame n
+ * Over the last `SAMPLE_MS` of drawn frames (`framePaceWindow.ts`): each frame's GPU time and the
+ * CPU time of the engine's image — the two overlap, frame n+1 encoded while the GPU runs frame n
  * (`schedule/frameScheduler.ts`) — and each frame begun half a refresh or more past the interval
  * in force, a late frame. Once the window spans the sample time, at spacing `s`:
  *
@@ -205,46 +148,6 @@ export function paceFrame(p: FramePace, now: number, gap: number, period: number
   p.interval = nextInterval(p)
 }
 
-/** When the first late frame of `frames` was drawn, ms: read where one is. */
-function firstLate(frames: Ring) {
-  let k = 0
-  while (!frames.values[slot(frames, k) * COLUMNS + WORK]) k++
-  return frames.at[slot(frames, k)]
-}
-
-/** The first of the costs filed from `from` ms on, the newest at least. */
-function firstSince(costs: Ring, from: number) {
-  let k = costs.count - 1
-  while (k > 0 && costs.at[slot(costs, k - 1)] >= from) k--
-  return k
-}
-
-/** The sum of `column` over the costs from the `k`-th oldest on, or of its squares. */
-function tail(costs: Ring, k: number, column: number, squared: boolean) {
-  if (k === 0) return (squared ? costs.squares : costs.sums)[column]
-  let sum = 0
-  for (let j = k; j < costs.count; j++) {
-    const value = costs.values[slot(costs, j) * COLUMNS + column]
-    sum += squared ? value * value : value
-  }
-  return sum
-}
-
-/** The mean of `n` numbers and `SPREAD` deviations: their sum `sum`, their squares' `squares`. */
-function high(sum: number, squares: number, n: number) {
-  const mean = sum / n
-  return mean + SPREAD * Math.sqrt(Math.max(0, squares / n - mean * mean))
-}
-
-/** The costs from the `k`-th oldest on, read into the pace's `reading`: the mean of their work —
- *  the rate the device and the main thread hold —, their GPU and CPU times read high. */
-function measure({ costs, reading }: FramePace, k: number) {
-  const n = costs.count - k
-  reading.work = tail(costs, k, WORK, false) / n
-  reading.gpu = high(tail(costs, k, GPU, false), tail(costs, k, GPU, true), n)
-  reading.cpu = high(tail(costs, k, CPU, false), tail(costs, k, CPU, true), n)
-}
-
 /**
  * The least spacing, refreshes of `period` ms, a frame of the pace's `reading` is shown on time at
  * with `margin` ms to spare: its work and margin, 1 at least, where every image then ends within
@@ -272,20 +175,20 @@ function spacingFor({ reading }: FramePace, period: number, margin: number) {
 
 /** The pace judged on a window that spans the sample time and holds a cost (`createFramePace`). */
 function repace(p: FramePace, period: number) {
-  const { frames, costs } = p
-  if (!costs.count || newest(frames) - frames.at[frames.first] < SAMPLE_MS) return
+  const { frames, costs, reading } = p
+  if (!costs.count || !spansSample(frames)) return
   const late = frames.sums[WORK],
     most = Math.max(p.spacing, slowest(period))
   if (late > LATE_SHARE * frames.count) {
     if (most === p.spacing) return
-    measure(p, firstSince(costs, firstLate(frames)))
+    measure(costs, firstSince(costs, firstLate(frames)), reading)
     // Slower, the frames are judged anew: those late at the faster pace would slow it again.
     clearRing(frames)
     const asked = spacingFor(p, period, FRAME_MARGIN_MS)
     p.spacing = Math.min(Math.max(asked, Math.floor(p.spacing) + 1), most)
     return
   }
-  measure(p, 0)
+  measure(costs, 0, reading)
   const next = Math.min(spacingFor(p, period, FRAME_MARGIN_MS), most),
     faster = next < p.spacing && late === 0,
     slower = next > p.spacing && spacingFor(p, period, 0) > p.spacing
