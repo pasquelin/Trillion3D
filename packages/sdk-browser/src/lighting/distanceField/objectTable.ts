@@ -40,7 +40,11 @@ export interface TrackedRoot {
   readonly hidden?: boolean
   /** The root's mark (`MARK_BITS`): how it casts, whether it is the world DAG's. */
   readonly mark?: number
-  readonly drawDistance?: { readonly min: number; readonly max: number }
+  readonly drawDistance?: {
+    readonly min: number
+    readonly max: number
+    readonly perInstance?: boolean
+  }
   /** The row it reads: a copy of a model's instances carries its fade group and its whole copy's
    *  centre there (`PlacementRows.instanceData`), the point a copy that fades is culled at. */
   readonly placement?: PlacementOf

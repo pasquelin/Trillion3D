@@ -46,6 +46,9 @@ export interface MeshFieldFrame {
   /** The view distance's scale the placements' draw distances are taken at (`viewDistanceFactor`),
    *  as the cut takes them; 1 where none. */
   readonly drawScale?: number
+  /** Whether an instance's draw distances cull it (`cutDrawDistanceCulling`), as the cut reads the
+   *  switch; on where none. */
+  readonly instanceDrawDistances?: boolean
 }
 
 /** What a frame leaves for the global field. */
@@ -105,7 +108,7 @@ function updateScene(
   const count = tracker.objects.length
   gpu.apply(atlas, step, budget, count)
   objects.ensure(count)
-  tracker.drawScale(frame.drawScale ?? 1)
+  tracker.drawScale(frame.drawScale ?? 1, frame.instanceDrawDistances ?? true)
   const indices = tracker.takeUpload()
   const written = objects.write(
     indices,

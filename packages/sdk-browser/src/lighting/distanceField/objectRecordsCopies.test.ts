@@ -1,7 +1,8 @@
 // The distance fields' objects are listed for a view by their draw distances as the cut culls
 // them: at the view distance's scale (the reference's `MaxCullDistance * ViewDistanceScale`,
 // `DistanceFieldObjectManagement.cpp`), and a copy of a model's instances that fades at its whole
-// copy's centre (`copyCullWgsl.ts`), its bounds centred there and grown to hold its mesh. The
+// copy's centre (`copyCullWgsl.ts`), its bounds centred there and grown to hold its mesh; an
+// instance's distances only while the host keeps their cull on (`cutDrawDistanceCulling`). The
 // shadows, the occlusion and the meshes' trace of a copy then last as long as the copy is drawn,
 // every mesh of it at one point.
 import test from 'node:test'
@@ -53,6 +54,17 @@ test('the draw distances are written at the view distance’s scale: at 2, a pla
   assert.deepEqual([at100 < one[21], at100 < two[21]], [false, true])
 })
 
+test('an instance’s draw distances cull its fields only while their cull is on, as the cut’s; an object of its own’s whatever it says', () => {
+  const source = { world, field, asset: 0, instance: 0, flags: 0 }
+  const instance = { ...source, drawDistance: { min: 0, max: 60, perInstance: true } },
+    own = { ...source, drawDistance: { min: 2, max: 60 } }
+  assert.equal(written(instance).data[21], 6000 ** 2, 'culled while the switch is on')
+  const off = written({ ...instance, instanceDrawDistances: false }).data
+  assert.deepEqual([off[20], off[21]], [0, Infinity], 'off: drawn at every distance, as the cut')
+  const kept = written({ ...own, instanceDrawDistances: false }).data
+  assert.deepEqual([kept[20], kept[21]], [200 ** 2, 6000 ** 2], 'an object of its own: culled')
+})
+
 test('a copy that fades is centred on its whole copy’s centre, its box and its sphere holding its mesh; any other on its box', () => {
   const plain = written({ world, field, asset: 0, instance: 0, flags: 0 }).bounds
   assert.deepEqual(centreOf(plain), [1000, 200, -3000])
@@ -71,7 +83,8 @@ test('the tracker names a copy that fades by its whole copy’s centre in the wo
   const copy: Root = { ...rootAt(4), placement: { rows, index: 0 } },
     still: Root = { ...rootAt(8), placement: { rows, index: 1 } },
     drawn: Root = { ...rootAt(12), drawDistance: { min: 0, max: 50 } }
-  tracker.sync([copy, still, drawn], () => false, 0, 1e9)
+  const roots = [copy, still, drawn]
+  tracker.sync(roots, () => false, 0, 1e9)
   tracker.takeUpload()
   const rankOf = (root: Root) => tracker.objects.findIndex((entry) => entry.root === root)
   assert.deepEqual(
@@ -85,4 +98,14 @@ test('the tracker names a copy that fades by its whole copy’s centre in the wo
   tracker.drawScale(2)
   assert.deepEqual([...tracker.takeUpload()], [rankOf(drawn)], 'the one that names a distance')
   assert.equal(tracker.sourceOf(rankOf(drawn)).drawScale, 2)
+  tracker.drawScale(2, false)
+  assert.deepEqual([...tracker.takeUpload()], [rankOf(drawn)], 'the instances’ cull turned off')
+  assert.equal(tracker.sourceOf(rankOf(drawn)).instanceDrawDistances, false)
+  // A copy given a fade group where it stands: the follow of its row moves its world's version
+  // all the same (`followPlacementRows`, `worldMoved`), and its record is written about its centre.
+  seatInstanceData(rows, 1, 0.5, 3, [0, 1, 0])
+  ;(still as { worldAt: number }).worldAt = 1
+  tracker.sync(roots, () => false, 0, 1e9)
+  assert.deepEqual([...tracker.takeUpload()], [rankOf(still)])
+  assert.deepEqual(Array.from(tracker.sourceOf(rankOf(still)).cullCentre!), [8, 1, 0])
 })

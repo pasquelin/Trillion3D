@@ -6,7 +6,10 @@ import {
   resolveSettingsInto,
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
-import { viewDistanceFactor } from '../../../../sdk-core/src/contracts/cutOptions.ts'
+import {
+  readCutSetting,
+  viewDistanceFactor,
+} from '../../../../sdk-core/src/contracts/cutOptions.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { imageTimeMs } from '../../materials/graph/clocks.ts'
@@ -150,8 +153,10 @@ export function encodeDistanceFields(
       revision: rootsRevision(),
       writtenRank,
       origin,
-      // The objects' draw distances at the view's scale, as the cut culls them.
+      // The objects' draw distances at the view's scale, an instance's while their cull is on, as
+      // the cut culls them.
       drawScale: viewDistanceFactor(rt),
+      instanceDrawDistances: readCutSetting(rt, 'cutDrawDistanceCulling'),
       frame: rt.run.frame,
       delta,
       traced,
