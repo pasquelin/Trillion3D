@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { LoadedModel, type ModelRecord } from './loadedModel.ts'
+import { settledRuns } from '../frames/allocation.fixture.ts'
 
 /** A compiled model of three nodes — `turbine` (0), `rotor` (1) and a second `turbine` (2) —, a
  *  partition drawing node 1 alone while `placed` holds it when `partitioned`; and the collision
@@ -94,4 +95,18 @@ test('a node no rank or name names, or a switch that is none, is refused by name
     /^TypeError: setNodeCollision takes true or false/,
   )
   assert.deepEqual([made._collides(), told.length], [null, 0])
+})
+
+test('what of a model collides is read with nothing made, a node set aside or none, cells drawing it or none', async () => {
+  for (const partitioned of [false, true]) {
+    const { model: made } = model(partitioned)
+    // The physics reads it for every model a frame (`physics/modelOpenings.ts`).
+    const read = () => void made._collides()
+    for (const aside of [false, true]) {
+      if (aside) made.setNodeCollision(0, false)
+      const runs = await settledRuns(read)
+      const what = `${partitioned ? 'cells' : 'no cell'}, ${aside ? 'one' : 'none'} aside`
+      assert.ok(runs.at(-1)!.startsWith('none'), `${what}: ${runs.join('; ')}`)
+    }
+  }
 })

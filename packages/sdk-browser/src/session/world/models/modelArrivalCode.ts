@@ -28,6 +28,10 @@ import type { ModelDraws } from './models.ts'
 const VISITS = 16_384,
   ASKS = 64
 
+/** What the call under way may still visit and ask, set again as each starts — none runs inside
+ *  another —: a call of every frame a set waits makes no object. */
+const budget = { visits: 0, asks: 0 }
+
 /** Where a model's walk stands (`drawnWhole`): its source among its record's draws, the row a
  *  partition's stands at, and how many sources in a row up to it were found resident. */
 export type Walk = { source: number; row: number; whole: number }
@@ -56,10 +60,11 @@ export function drawnWhole(
     from = placementIndex(model)
   let walk = walks.get(model)
   if (!walk) walks.set(model, (walk = { source: 0, row: 0, whole: 0 }))
-  const budget = { visits: VISITS, asks: ASKS }
+  budget.visits = VISITS
+  budget.asks = ASKS
   for (let step = 0; step < count && walk.whole < count; step++) {
     const source = sources[walk.source]!,
-      row = rowOf(source, walk, from, budget)
+      row = rowOf(source, walk, from)
     if (row === undefined) return false
     if (source.rows && row >= 0) {
       if (--budget.asks < 0) return false
@@ -74,8 +79,9 @@ export function drawnWhole(
 
 /** The row of `source` that placement `from` draws as itself: its own in a source its file made;
  *  else the first its cells placed that draws as itself, from the row the walk stands at. -1 for
- *  none; `undefined` once `budget` visited its rows, the walk standing at the next to read. */
-function rowOf(source: DrawSource, walk: Walk, from: number, budget: { visits: number }) {
+ *  none; `undefined` once the call's `budget` visited its rows, the walk standing at the next to
+ *  read. */
+function rowOf(source: DrawSource, walk: Walk, from: number) {
   if (source instanceof ModelMeshSource) return source.base ? -1 : from
   const cells = source.rows?.cells
   for (; cells && walk.row < cells.length; walk.row++) {
