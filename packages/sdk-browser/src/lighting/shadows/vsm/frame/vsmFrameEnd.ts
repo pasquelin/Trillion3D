@@ -58,17 +58,6 @@ function holdFrameEnd(vsm: EngineVsm, encoder: GPUCommandEncoder) {
   onSettled(encoder, end.settled)
 }
 
-/** The views of the frame ending (`finishVsmFrame`), read by `drawnNow`. */
-let views: WebgpuPagesRuntime['views']
-
-/** Whether the view of identity `id` is still drawn: the main one, the one drawn now (a capture's
- *  too) or a persistent one. */
-function drawnNow(id: string) {
-  if (id === views.main.id || id === views.active.id) return true
-  for (let k = 0; k < views.persistent.length; k++) if (views.persistent[k].id === id) return true
-  return false
-}
-
 /** Frame end: the feedback copy, the uncached mark of a skipped raster and the frame data extraction
  *  (the frame's buffers become the previous frame's; a frame with no map leaves the previous one in
  *  place), all of it standing once the queue takes `encoder` (`holdFrameEnd`). */
@@ -106,9 +95,6 @@ export function finishVsmFrame(rt: WebgpuPagesRuntime, encoder: GPUCommandEncode
     vsm.state.cache.pressureBias,
     rendered,
   )
-  // A view no longer drawn — a capture done, a view removed — leaves its settle.
-  views = rt.views
-  vsm.settles.keepOnly(drawnNow)
   finishVirtualShadowFrame(vsm.state, plan, rendered)
   vsm.renderedPlan = undefined
   // The prefiltered distant shadow's history is kept from every frame with data whose blend asks it;

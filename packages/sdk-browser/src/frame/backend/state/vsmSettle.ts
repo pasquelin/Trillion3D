@@ -151,8 +151,9 @@ export function vsmArrived(settle: VsmSettle, countersOn: boolean) {
  * until it is drawn again, which asks again what it lacks. What every view's pages follow reaches
  * every settle: the resolution bias the pool's feedback moves (`noteBias`), a frame with no map
  * (`idle`). A count copy lands in the settle of the view whose frame stamped it, and the pages it
- * drew move every settle's version (`renderedTotal`): the maps are one. A view no longer drawn
- * leaves its settle (`keepOnly`).
+ * drew move every settle's version (`renderedTotal`): the maps are one. A view released — a page
+ * view removed, a capture done — leaves its settle with its other records (`drop`, at
+ * `releaseWebgpuView`), whether a plan ran since or not.
  */
 export function createVsmViewSettles(viewOf: () => string) {
   const byView = new Map<string, VsmSettle>()
@@ -174,8 +175,9 @@ export function createVsmViewSettles(viewOf: () => string) {
     idle(frame: number) {
       for (const settle of byView.values()) noteVsmIdleFrame(settle, frame)
     },
-    keepOnly(drawn: (view: string) => boolean) {
-      for (const view of byView.keys()) if (!drawn(view)) byView.delete(view)
+    /** The settle of the view whose key is `view` let go: the view is released. */
+    drop(view: string) {
+      byView.delete(view)
     },
   }
 }
