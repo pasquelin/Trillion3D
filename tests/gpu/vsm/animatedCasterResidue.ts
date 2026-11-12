@@ -66,11 +66,14 @@ const CUTS: Record<string, SceneCut> = {
 /** The ways a play holds, in their order. */
 const playedWays = ({ cases }: Played) => WAYS.filter((way) => cases[way])
 
-/** Each way of a play under a cut, against that play's fresh lamp. */
+/** Each way of a play under a cut, against that play's fresh lamp, with what its world drew as its lamp first moved. */
 function cutReading(played: Played): CutReading {
   const reading: CutReading = {}
   const fresh = played.cases.fresh!.image.pixels
-  for (const way of playedWays(played)) reading[way] = located(played.cases[way]!.image, fresh)
+  for (const way of playedWays(played)) {
+    const { image, opening } = played.cases[way]!
+    reading[way] = { ...located(image, fresh), opening }
+  }
   return reading
 }
 

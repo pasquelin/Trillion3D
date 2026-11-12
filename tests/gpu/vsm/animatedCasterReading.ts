@@ -1,8 +1,9 @@
 // What the animated caster page reads out of its images (`animatedCasterPage.ts`): the pixels a moved
-// lamp's image differs on from the image of a lamp set at its pose, where they lie, and what the hold
-// of each world drew for after the motion.
+// lamp's image differs on from the image of a lamp set at its pose, where they lie, what each world
+// drew before its lamp first moved and what its hold drew for after the motion.
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { luminance } from '../../../packages/math/src/color/luminance.fixture.ts'
+import type { FrameMetrics } from '../../../packages/sdk-core/src/contracts/metrics.ts'
 import type { WhyWindow } from '../../../packages/sdk-browser/src/diagnostic/why/types.ts'
 import { channelDifference, locateDiffering } from '../../kit/device/differingPixels.ts'
 import type { Pose } from './animatedCasterLamp.ts'
@@ -11,6 +12,8 @@ import type { Pose } from './animatedCasterLamp.ts'
 const TOLERANCE = 3
 /** The differing pixels a reading keeps the colours of. */
 const SAMPLES = 6
+/** The images an opening keeps of each list (`Opening`). */
+const OPENING_IMAGES = 8
 
 /** An image and the width of its rows. */
 export type Image = { pixels: Uint8Array; width: number }
@@ -43,17 +46,50 @@ type Tail = {
   last: string | null
 }
 
-/** One world of a way or of the fresh lamp: the image read once its view held, what the hold drew for (`Tail`), and, where
- *  the world drew on past its hold, the image read once it held again (`late`). */
-export type Case = { image: Image; tail: Tail; late?: Image }
+/** An image a world drew: its number in the world (`FrameMetrics.image`), then the root boxes the roots pass had derived
+ *  and the placements' worlds noted moved by then, each a running total since the session began
+ *  (`shadowVsmRootsBoxed`, `shadowVsmRootsNoted`; -1 where the metrics hold none). */
+type Seen = [image: number, boxed: number, noted: number]
+
+/** The images a world drew with its lamp at the pose it opened at (`rest`), then the first ones once the lamp moved
+ *  (`moved`), `OPENING_IMAGES` of each at most. A lamp drawn into the room spot's pages before the roots pass derived
+ *  any box is one the diff of the instances' boxes saw with none: at its first box the diff names the box it enters
+ *  alone (`castDiffWgsl.ts`), and the pages of the pose it was drawn at keep it. */
+export type Opening = { rest: Seen[]; moved: Seen[] }
+
+/** Follows the images `world` draws from now on (`Opening`): `move` as the lamp first moves, `read` once over. */
+export function followOpening(world: {
+  onFrame(hook: (frame: { metrics: FrameMetrics }) => void): () => void
+}) {
+  const opening: Opening = { rest: [], moved: [] }
+  let into = opening.rest
+  const stop = world.onFrame(({ metrics }) => {
+    if (metrics.drawnBecause == null || into.length >= OPENING_IMAGES) return
+    const { image, shadowVsmRootsBoxed: boxed, shadowVsmRootsNoted: noted } = metrics
+    into.push([image ?? -1, boxed ?? -1, noted ?? -1])
+  })
+  return {
+    move: () => void (into = opening.moved),
+    read() {
+      stop()
+      return opening
+    },
+  }
+}
+
+/** One world of a way or of the fresh lamp: the image read once its view held, what the hold drew for (`Tail`), what it
+ *  drew before and as its lamp first moved (`Opening`), and, where the world drew on past its hold, the image read once
+ *  it held again (`late`). */
+export type Case = { image: Image; tail: Tail; opening?: Opening; late?: Image }
 
 /** The worlds of one play: each way's, the fresh lamp's, a second fresh lamp's where the worlds draw on past their hold. */
 export type Played = { trajectory: Pose[]; cases: Partial<Record<Way | 'fresh' | 'fresh2', Case>> }
 
 /** A way played under one cut (`CUTS`) against its own fresh lamp: how many pixels differ and where. */
 type Located = Against & Where
-/** The ways a cut replayed — the mixer, and each other way that differed in the first play —, each located. */
-export type CutReading = Partial<Record<Way, Located>>
+/** The ways a cut replayed — the mixer, and each other way that differed in the first play —, each located, with what
+ *  its world drew as its lamp first moved. */
+export type CutReading = Partial<Record<Way, Located & { opening?: Opening }>>
 
 /** The ways replayed and the fresh lamp each drawn on past their hold and held again: a second fresh lamp against the
  *  first (the floor two worlds of one history differ by), each way against the fresh lamp at the hold (`held`) and after
@@ -78,6 +114,8 @@ export type Reading = {
   drawn: Record<Way | 'fresh', number>
   /** What the hold of each world drew for after the motion. */
   tails: Partial<Record<Way | 'fresh', Tail>>
+  /** What each world drew before and as its lamp first moved. */
+  openings: Partial<Record<Way | 'fresh', Opening>>
   /** Read where a way differs (`animatedCasterResidue.ts`): the mixer's image against the script's, where each way
    *  differs, the ways replayed (the mixer, and each other way that differed), drawn on past their hold, and with one
    *  part of the engine cut. */
