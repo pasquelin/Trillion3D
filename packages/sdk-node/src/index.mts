@@ -66,6 +66,7 @@ export type {
   PartitionGridSettingsWire,
   PartitionGridsWire,
   PartitionGridWire,
+  PartitionScheme,
 } from '../../sdk-core/src/contracts/partitionOptions.ts'
 export { resolveMeshBuild } from '../../sdk-core/src/contracts/meshBuildOptions.ts'
 export { resolveObjectSettings } from '../../sdk-core/src/contracts/objectOptions.ts'
@@ -81,6 +82,7 @@ export { resolveHlod } from '../../sdk-core/src/contracts/hlodOptions.ts'
 export type { HlodPattern } from '../../sdk-core/src/contracts/hlodOptions.ts'
 export type { HlodBuilder } from '../../sdk-core/src/contracts/compilerAbi.ts'
 export type * from './wireForms.mts'
+export type * from './graphForms.mts'
 export { createTerminalProgress, createBatchProgress } from './cli/progress.mts'
 /**
  * Compiles a source model into the cache a page loads. Native is the production path: the host
