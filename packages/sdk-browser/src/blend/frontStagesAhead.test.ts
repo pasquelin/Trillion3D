@@ -1,9 +1,11 @@
 // The front stages the scene's transparents reach are started ahead (`startFrontStages`), the water's
 // cut set too where the programs cut its surface, never asked: no frame waits for them, and the image
-// a transparent first comes into view in finds them made.
+// a transparent first comes into view in finds them made. A layer about to join compiles the stages
+// its first image binds (`prepareJoiningStages`), those it names of its own started at the first
+// step of its join (`prepareLayerStages`), which a failure never ends at the call.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { prepareJoiningStages, startFrontStages } from './frontPass.ts'
+import { prepareJoiningStages, prepareLayerStages, startFrontStages } from './frontPass.ts'
 
 test('the front stages are started ahead where the scene holds a transparent, the water’s cut set too, never asked', () => {
   const sets = new Map<string, { started: number; asked: number }>()
@@ -55,4 +57,18 @@ test('the stages the first image of a layer about to join binds are compiled bef
   } as unknown as Parameters<typeof prepareJoiningStages>[0]
   await prepareJoiningStages(rt, [{ surface: { blending: 'normal' } }] as never)
   assert.deepEqual(prepared.sort(), ['front 1', 'object shadow'])
+})
+
+test('the stages a layer names of its own, started at the first step of its join, never throw at the call: what fails rejects them, which the join awaits later', async () => {
+  // A runtime that throws as it reads the targets in place: it holds none.
+  const rt = {
+    gpu: { device: {} },
+    blendState: {},
+    context: {},
+  } as unknown as Parameters<typeof prepareLayerStages>[0]
+  let started: Promise<unknown> | undefined
+  assert.doesNotThrow(() => {
+    started = prepareLayerStages(rt, [{ surface: { blending: 'normal' } }] as never)
+  }, 'thrown at the call, the join would end there')
+  await assert.rejects(started!)
 })
