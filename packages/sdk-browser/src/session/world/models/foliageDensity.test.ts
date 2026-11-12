@@ -15,7 +15,7 @@ import { resultLevels } from '../../../../../sdk-core/src/runtime/benchmarkResul
 import { createWorldSettings } from '../settings.ts'
 import { registerWorld } from '../session.ts'
 import { densityOf } from './copyDensity.ts'
-import { keptCopies } from './copyData.ts'
+import { copyData, copyRandomOf, keptCopies } from './copyData.ts'
 import { ModelInstances } from './modelInstances.ts'
 import { loadedModel, meshLinks } from './models.fixture.ts'
 import type { SceneLink } from '../../../../../sdk-core/src/world/object/sceneLink.ts'
@@ -119,10 +119,9 @@ test('copies that scale with the density draw those it keeps; a new density writ
   grass.enableDensityScaling = true
   assert.deepEqual(told, [[0, 7]])
   models.pose(grass, true)
-  // Each copy's number, as its row carries it (`PlacementRows.instanceData`).
-  const randoms = [1, 2, 3, 4, 5, 6, 7, 8].map(
-    (row) => rows.instanceData![INSTANCE_DATA_STRIDE * row]!,
-  )
+  // Each copy's number as it was drawn: a density keeps a copy by it, never by the number its row
+  // carries for the passes, held to its part (`copyRandomOf`).
+  const randoms = [...copyData(grass).random]
   assert.deepEqual(
     drawn(),
     [...randoms].map((random) => (random <= 0.5 ? 1 : 0)),
@@ -133,10 +132,12 @@ test('copies that scale with the density draw those it keeps; a new density writ
   assert.deepEqual(told.at(-1), [0, 7], 'every copy that may be drawn written again')
   models.pose(grass, true)
   assert.deepEqual(drawn(), Array(8).fill(0), 'none at 0, as the reference builds none')
-  // A seed whose first number is 0: that copy too is drawn at no density.
+  // A seed whose first number is 0: that copy too is drawn at no density. Its row carries the
+  // middle of the first part, the number every pass reads of it, 0 held to its part.
   grass.instancingRandomSeed = -1768226079
   models.pose(grass, true)
-  assert.equal(rows.instanceData![INSTANCE_DATA_STRIDE], 0)
+  assert.equal(copyData(grass).random[0], 0)
+  assert.equal(rows.instanceData![INSTANCE_DATA_STRIDE], copyRandomOf(0))
   assert.deepEqual(drawn(), Array(8).fill(0), 'not even a number of 0')
   density(1)
   models.pose(grass, true)
