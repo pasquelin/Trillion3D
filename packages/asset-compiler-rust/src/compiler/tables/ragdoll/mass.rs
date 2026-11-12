@@ -143,10 +143,11 @@ fn height(parts: &[Part], bones: &[Bone], roles: &[Role]) -> f64 {
     let joint = |role: Role| {
         let part = |at: usize| (roles[at], parts[at].parent, bones[parts[at].bone].origin);
         let bone = |at: usize| (named[at], bones[at].parent, bones[at].origin);
-        segments_joint(parts.len(), role, part)
-            .or_else(|| segments_joint(bones.len(), role, bone))
+        segments_joint(parts.len(), role, part).or_else(|| segments_joint(bones.len(), role, bone))
     };
-    let low = LEG.iter().find_map(|&(role, share)| Some((joint(role)?, share)));
+    let low = LEG
+        .iter()
+        .find_map(|&(role, share)| Some((joint(role)?, share)));
     let span = joint(Role::UpperArm).zip(low);
     let h = span.map_or(0.0, |(top, (low, share))| {
         length(sub(top, low)) / (SHOULDER - share)

@@ -90,7 +90,8 @@ fn weighed(
     others: &[(f64, f64)],
 ) -> Vec<f64> {
     let mut parts: Vec<Part> = body.iter().map(|_| part(0.0, 1.8)).collect();
-    worn.iter().for_each(|&(at, high)| parts[at] = part(0.0, high));
+    worn.iter()
+        .for_each(|&(at, high)| parts[at] = part(0.0, high));
     parts.extend(others.iter().map(|&(low, high)| part(low, high)));
     let joints = (body.iter().map(|&b| joint(b, tall))).chain(others.iter().map(|_| [0.0; 3]));
     let bones: Vec<Bone> = joints.map(bone).collect();
@@ -177,7 +178,11 @@ fn a_staff_held_never_makes_an_other_part_lighter() {
     let bare = masses_of(&capsules);
     let backpack = CAPSULE.volume();
     let want = 75.0 * backpack / (HUMAN_VOLUME + backpack);
-    assert!((bare[13] - want).abs() < 1e-9, "the backpack weighs {} kg", bare[13]);
+    assert!(
+        (bare[13] - want).abs() < 1e-9,
+        "the backpack weighs {} kg",
+        bare[13]
+    );
     for at in [6, 3] {
         let mut held = capsules.clone();
         held[at].half_height = 0.7;
@@ -194,7 +199,11 @@ fn the_height_is_the_skeletons_to_the_knees_where_it_names_no_foot() {
         .collect();
     for body in [&BODY[..], &footless[..]] {
         let masses = weighed((body, 1.6), &[], &[]);
-        assert!(weighs_as_tall(&masses, 1.6), "{} parts: {masses:?}", body.len());
+        assert!(
+            weighs_as_tall(&masses, 1.6),
+            "{} parts: {masses:?}",
+            body.len()
+        );
     }
 }
 
