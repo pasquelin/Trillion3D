@@ -3,70 +3,31 @@
 //! composed, nothing walked for a model with no skin published, a joint bound where it stands
 //! skinning the file's own vertices, one posed a little off its bind keeping its offset, a real
 //! turn kept with every joint at the origin, and a skin with no inverse binds skinned by its
-//! joints' worlds to the bit.
+//! joints' worlds to the bit. The bound a joint at rest is held to: `rest.rs`, on the small
+//! figures of `figure.rs`.
 use super::skinned::{read, Bone};
 use super::*;
 use crate::compiler::source::node_transform::world_matrices;
 use crate::tests::scene::ragdoll::body::Rig;
 use crate::tests::scene::ragdoll::build::{humanoid, Humanoid};
-use trillion3d_math::matrix::{transform_point, IDENTITY};
+use figure::{Figure, HUMAN, ROOT, VERTEX};
+use trillion3d_math::matrix::transform_point;
 use trillion3d_math::vector::vecn::{length, sub};
 
-/// The vertex of `two_joints`'s body.
-const VERTEX: [f32; 3] = [1.0, 2.0, 3.0];
+mod figure;
+mod rest;
 
-/// The bones the skin of `gltf` over `bin` gives the fit, its mesh 0 published, each vertex
-/// counted for its dominant joint.
-fn bones(gltf: &Value, bin: &[u8]) -> Vec<Bone> {
+/// The skin of `gltf` over `bin` as the fit reads it, its mesh 0 published, each vertex counted
+/// for its dominant joint.
+fn read_skin(gltf: &Value, bin: &[u8]) -> Result<Vec<Bone>> {
     let world = world_matrices(gltf).expect("worlds");
     let published = BTreeMap::from([(0, 0)]);
-    read((gltf, bin), (&published, &world), false).expect("a skin")
+    read((gltf, bin), (&published, &world), false)
 }
 
-/// A body of one vertex, `VERTEX`, weighing wholly on the root of a skin of two joints: the root
-/// at the origin, turned at rest by the quaternion `turn`, its tip under it at `tip`. With `binds`
-/// the skin names its binds, the identity — both joints bound at the origin, unturned —, else
-/// none.
-fn two_joints(turn: [f64; 4], tip: [f64; 3], binds: bool) -> (Value, Vec<u8>) {
-    let floats =
-        |values: &[f32]| -> Vec<u8> { values.iter().flat_map(|v| v.to_le_bytes()).collect() };
-    let identities: Vec<f32> = IDENTITY
-        .iter()
-        .chain(&IDENTITY)
-        .map(|&e| e as f32)
-        .collect();
-    // Its position, its joints (four `u16`), its weights and its binds, each a view of its own.
-    let parts = [
-        (floats(&VERTEX), 5126, "VEC3", 1),
-        (vec![0; 8], 5123, "VEC4", 1),
-        (floats(&[1.0, 0.0, 0.0, 0.0]), 5126, "VEC4", 1),
-        (floats(&identities), 5126, "MAT4", 2),
-    ];
-    let (mut bin, mut views, mut accessors) = (Vec::new(), Vec::new(), Vec::new());
-    for (view, (bytes, component, kind, count)) in parts.into_iter().enumerate() {
-        views.push(json!({"buffer": 0, "byteOffset": bin.len(), "byteLength": bytes.len()}));
-        accessors.push(
-            json!({"bufferView": view, "componentType": component, "type": kind, "count": count}),
-        );
-        bin.extend(bytes);
-    }
-    let mut skin = json!({"joints": [1, 2]});
-    if binds {
-        skin["inverseBindMatrices"] = json!(3);
-    }
-    let attributes = json!({"POSITION": 0, "JOINTS_0": 1, "WEIGHTS_0": 2});
-    let gltf = json!({
-        "nodes": [
-            {"name": "Body", "mesh": 0, "skin": 0},
-            {"name": "Root", "rotation": turn, "children": [2]},
-            {"name": "Tip", "translation": tip},
-        ],
-        "meshes": [{"primitives": [{"attributes": attributes}]}],
-        "skins": [skin],
-        "accessors": accessors,
-        "bufferViews": views,
-    });
-    (gltf, bin)
+/// The bones the skin of `gltf` over `bin` gives the fit (`read_skin`).
+fn bones(gltf: &Value, bin: &[u8]) -> Vec<Bone> {
+    read_skin(gltf, bin).expect("a skin")
 }
 
 /// The vertices `bones` hold, all together.
@@ -228,7 +189,12 @@ fn a_skin_whose_joints_all_stand_at_the_origin_keeps_a_real_turn() {
     // Both joints at the origin at rest and at bind: no reach to measure a point's move by. The
     // root turned a quarter turn about +Z off its bind is no rounding: its vertex turns with it.
     let half = std::f64::consts::FRAC_1_SQRT_2;
-    let (gltf, bin) = two_joints([0.0, 0.0, half, half], [0.0; 3], true);
+    let (mut gltf, bin) = Figure {
+        step: [0.0; 3],
+        ..HUMAN
+    }
+    .build();
+    gltf["nodes"][ROOT]["rotation"] = json!([0.0, 0.0, half, half]);
     // The root, parents first.
     let turned = bones(&gltf, &bin)[0].points[0];
     let off = length(sub(turned, [-2.0, 1.0, 3.0]));
@@ -240,9 +206,14 @@ fn a_skin_with_no_inverse_binds_is_skinned_by_its_joints_worlds_to_the_bit() {
     // No bind stored, none its rest could be rounded apart from: the root, turned two
     // nanoradians off the identity at the origin — less than a bind's rounding could make —,
     // still skins its vertex by its world as the file composes it.
-    let (gltf, bin) = two_joints([0.0, 0.0, 1e-9, 1.0], [0.0, 1.0, 0.0], false);
+    let (mut gltf, bin) = Figure {
+        binds: false,
+        ..HUMAN
+    }
+    .build();
+    gltf["nodes"][ROOT]["rotation"] = json!([0.0, 0.0, 1e-9, 1.0]);
     let world = world_matrices(&gltf).expect("worlds");
-    let want = transform_point(&world[1], VERTEX.map(f64::from));
+    let want = transform_point(&world[ROOT], VERTEX.map(f64::from));
     let got = bones(&gltf, &bin)[0].points[0];
     assert_eq!(
         got.map(f64::to_bits),
