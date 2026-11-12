@@ -28,11 +28,13 @@ import {
   webgpuMaterialClassRefusal,
 } from '../../frame/io/refreshMaterials.ts'
 
-/** A source of one triangle wearing `surface`, drawn by one live row, at mesh rank 7. */
-export function rowSource(surface: PageSurface) {
-  const rows = createPlacementRows(1)
-  rows.matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
-  rows.live[0] = 1
+/** A source of one triangle wearing `surface`, drawn by `count` live rows, at mesh rank 7. */
+export function rowSource(surface: PageSurface, count = 1) {
+  const rows = createPlacementRows(count)
+  for (let row = 0; row < count; row++) {
+    rows.matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, row, 0, 0, 1], row * 16)
+    rows.live[row] = 1
+  }
   return drawSourceOf(G.mesh(triangleGeometry(), surface), {
     meshes: 7,
     primitives: 0,
@@ -62,8 +64,9 @@ export async function imagesUntil(rt: WebgpuPagesRuntime, done: () => boolean, m
 export const still = (rt: WebgpuPagesRuntime) =>
   !pendingClassMoves(rt)?.size && !rt.growth?.roots.length && !rt.growth?.copies.length
 
-/** A session opened on nothing that `sources` joined, each drawn by its row. One primitive for
- *  them all, as one resource's batches share one. `options`, the session's; `device`, its mock's. */
+/** A session opened on nothing that `sources` joined, each drawn by its rows, a root a row. One
+ *  primitive for them all, as one resource's batches share one. `options`, the session's;
+ *  `device`, its mock's. */
 export async function movingSession(
   sources: readonly DrawSource[],
   options: Partial<EngineContext> = {},
@@ -85,7 +88,8 @@ export async function movingSession(
   const drawn = primitive(7, 'held')
   for (const source of sources)
     assert.equal(await addWebgpuPlacements(rt, source, drawn), undefined, 'joined')
-  await imagesUntil(rt, () => rt.layout.selectionRoots.length === sources.length && still(rt))
+  const roots = sources.reduce((count, { rows }) => count + (rows?.capacity ?? 1), 0)
+  await imagesUntil(rt, () => rt.layout.selectionRoots.length === roots && still(rt))
   return { rt, gpu, events }
 }
 
