@@ -649,8 +649,9 @@ function composeDescriptors() {
  *  the display colour (`recompose`): the background, the image the chain left and its finishing,
  *  whether it held as-is pixels and whether it was drawn below the display's size (`upscales`), the
  *  composer it was composed with, the lit image and the surfaces that composer was bound to, and
- *  the view's own copy of the view uniform it read (`viewUniformCopy`). Nothing of it is shared:
- *  another view's image rewrites none of it. */
+ *  the view's own copy of the view uniform it read (`viewUniformCopy`). The composer is the
+ *  lighting's one, which another view's image binds to its own: what it is bound to is kept
+ *  beside it and bound again (`recompose`); another view's image rewrites none of the rest. */
 export interface KeptComposition {
   clear: GPUColor
   composed: ComposedImage | undefined
