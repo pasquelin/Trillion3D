@@ -1,4 +1,5 @@
 import { alignUp, ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -165,10 +166,14 @@ interface Kit {
   /** The folded read: the buffer the profiles' atlas is copied through, the header texel's words and what the table holds of them. */
   profileStaging: GPUBuffer | undefined
   readonly header: Uint32Array<ArrayBuffer>
-  /** The sorted translucency's depth folded into the table (`'foldedDepth'`): the pass's state, and where the depth lies (its row, none while 0). */
+  /** The sorted translucency's depth folded into the table (`'foldedDepth'`): the pass's state, and where the depth lies (its row, none while 0) and its size. */
   readonly depthFold: DepthFoldState
   depthRow: number
-  depthSize: readonly [number, number]
+  readonly depthSize: [number, number]
+  /** Where the image's table puts each part (`layoutOf`), refilled at each publication. */
+  readonly layout: TableRows
+  /** The encoder the table's copies go into while a publication runs (`encoderOf`): the image's where the depth pass publishes, else none until a copy makes one of the view's own, which `publishProfiles` submits. */
+  encoder: GPUCommandEncoder | undefined
   headerSent: Uint32Array<ArrayBuffer> | undefined
   /** The row the records were sent to with `sent`. */
   sentAt: number
@@ -224,6 +229,8 @@ function kitOf(rt: WebgpuPagesRuntime, device: GPUDevice): Kit {
         depthFold: newDepthFoldState(),
         depthRow: 0,
         depthSize: [0, 0],
+        layout: newTableRows(),
+        encoder: undefined,
         headerSent: undefined,
         folded: false,
         profileCopy: undefined,
@@ -396,13 +403,7 @@ export function publishObjectShadowRead(
   const kit = kitOf(rt, device)
   kit.frame = -1
   const { casting, count } = input
-  // The sun's subject of each caster (by its place in the feed's list): the last directional one that was given a slot.
-  const subjectOf = kit.subjectOf
-  subjectOf.clear()
-  frame.subjects.forEach((subject, k) => {
-    if (subject.projection.directional && frame.suns.has(subject.lightId) && frame.atlases.slots[k])
-      subjectOf.set(subject.place, k)
-  })
+  sunSubjectsOf(kit.subjectOf, frame)
   // The item table takes the first rows, a word an item; the records follow it.
   const itemRows = Math.max(1, ceilDiv(count, ROW_WORDS))
   const recordsAt = itemRows * ROW_WORDS
@@ -412,71 +413,132 @@ export function publishObjectShadowRead(
   kit.keys.clear()
   kit.copied.clear()
   kit.copyCount = 0
-  const staged = stagedOf(device, kit)
+  stagedOf(device, kit)
   let records = 0
-  const rowWords = OBJECT_SHADOW_MATERIAL_VECS * 4
   for (let i = 0; i < count; i++) {
     const place = casting[i]! - 1
     if (place < 0) continue
-    const k = subjectOf.get(place)
+    const k = kit.subjectOf.get(place)
     if (k === undefined) continue
     const material = input.materialRank(i)
     const key = k * KEY_SUBJECT + material
     let record = kit.keys.get(key)
     if (record === undefined) {
-      const subject = frame.subjects[k]!
-      const slot = frame.atlases.slots[k]!
-      const atlas = frame.atlases.atlases[slot.atlas]!
-      const p = subject.projection
-      const width = p.resolutionX + 2 * p.border
-      const height = p.resolutionY + 2 * p.border
       record = records++
       kit.keys.set(key, record)
-      kit.words = resized(kit.words, recordsAt + records * OBJECT_SHADOW_RECORD_WORDS)
-      if (kit.floats.buffer !== kit.words.buffer) kit.floats = new Float32Array(kit.words.buffer)
-      const sun = frame.suns.get(subject.lightId)!
       const at = recordsAt + record * OBJECT_SHADOW_RECORD_WORDS
-      const uu = kit.words
-      const ff = kit.floats
-      objectShadowClipMatrix(p, ff, at)
-      const side = atlas.side
-      writeShadowTile(ff, at + 16, at + 20, p, slot, side)
-      put4(ff, at + 24, p.invMaxSubjectDepth, 0, 0, 0)
-      put4(ff, at + 28, sun.direction[0], sun.direction[1], sun.direction[2], subject.fade)
-      const m = material * rowWords
-      const w = input.materialWords
-      put4(ff, at + 32, w[m + 2]!, w[m + 3]!, w[m + 4]!, w[m + 5]!)
-      put4(ff, at + 36, w[m + 8]!, w[m + 9]!, w[m + 10]!, side)
-      put4(uu, at + 40, atlas.layer, sun.slot, slot.x, slot.y)
-      // The row of the copy is told once the records' rows are known.
-      const copy = !readsAtlasTexture(read)
-        ? copyOf(kit, k, atlas.layer, slot.x, slot.y, width, height, staged)
-        : undefined
-      put4(uu, at + 44, copy?.row ?? 0, copy?.col ?? 0, width, height)
+      writeRecord(kit, read, frame, input, k, material, at)
     }
     // The record's first texel of the table, plus one.
     kit.words[i] = itemRows * WIDTH + record * OBJECT_SHADOW_RECORD_TEXELS + 1
   }
-  return uploadTable(rt, device, () => encoder, kit, read, {
-    itemRows,
-    recordsAt,
-    records,
-    staged,
-    atlas: frame.atlases,
-    atlasChanged,
-  })
+  // The copies go into the image's encoder, which the view holds no longer than the publication.
+  kit.encoder = encoder
+  try {
+    return uploadTable(rt, device, kit, read, itemRows, records, frame.atlases, atlasChanged)
+  } finally {
+    kit.encoder = undefined
+  }
 }
 
-/** What a published table is made of: the item table's rows, the records, the atlas copies' size and the atlas the copies read (none without copies). */
-interface TableLayout {
+/** The sun's subject of each caster of `frame` (by its place in the feed's list), into `subjectOf`: the last directional one that was given a slot. */
+function sunSubjectsOf(subjectOf: Map<number, number>, frame: ObjectShadowFrame) {
+  subjectOf.clear()
+  const { subjects, suns, atlases } = frame
+  for (let k = 0; k < subjects.length; k++) {
+    const subject = subjects[k]!
+    if (subject.projection.directional && suns.has(subject.lightId) && atlases.slots[k])
+      subjectOf.set(subject.place, k)
+  }
+}
+
+/**
+ * Writes the record of subject `k` and `material` from word `at` of the view's words: the subject's light frame, the rectangle of its coefficients, the
+ * sun's direction and fade, the material's self shadow scales, and the rectangle's size and, in the packed read, the place of its copy (`copyOf`), whose
+ * row is counted from the table's once the records' rows are known (`nameRecords`).
+ */
+function writeRecord(
+  kit: Kit,
+  read: ObjectShadowAtlasRead,
+  frame: ObjectShadowFrame,
+  input: ObjectShadowReadInput,
+  k: number,
+  material: number,
+  at: number,
+) {
+  const subject = frame.subjects[k]!
+  const slot = frame.atlases.slots[k]!
+  const atlas = frame.atlases.atlases[slot.atlas]!
+  const p = subject.projection
+  const width = p.resolutionX + 2 * p.border
+  const height = p.resolutionY + 2 * p.border
+  kit.words = resized(kit.words, at + OBJECT_SHADOW_RECORD_WORDS)
+  if (kit.floats.buffer !== kit.words.buffer) kit.floats = new Float32Array(kit.words.buffer)
+  const sun = frame.suns.get(subject.lightId)!
+  const uu = kit.words
+  const ff = kit.floats
+  objectShadowClipMatrix(p, ff, at)
+  const side = atlas.side
+  writeShadowTile(ff, at + 16, at + 20, p, slot, side)
+  put4(ff, at + 24, p.invMaxSubjectDepth, 0, 0, 0)
+  put4(ff, at + 28, sun.direction[0], sun.direction[1], sun.direction[2], subject.fade)
+  const m = material * OBJECT_SHADOW_MATERIAL_VECS * 4
+  const w = input.materialWords
+  put4(ff, at + 32, w[m + 2]!, w[m + 3]!, w[m + 4]!, w[m + 5]!)
+  put4(ff, at + 36, w[m + 8]!, w[m + 9]!, w[m + 10]!, side)
+  put4(uu, at + 40, atlas.layer, sun.slot, slot.x, slot.y)
+  // The row of the copy is told once the records' rows are known.
+  const copy = !readsAtlasTexture(read)
+    ? copyOf(kit, k, atlas.layer, slot.x, slot.y, width, height, kit.staged!)
+    : undefined
+  put4(uu, at + 44, copy?.row ?? 0, copy?.col ?? 0, width, height)
+}
+
+/** The atlases a published table's rectangles are copied from (the packed read), and the array the texture read binds. */
+type TableAtlas = Pick<ObjectShadowFrame['atlases'], 'texture' | 'array'>
+
+/**
+ * Where an image's table puts each part (`layoutOf`), in rows of the table unless said: the header, the item table, the profiles, the sorted depth
+ * (what no record moves), then the records and the atlas rectangles, which change with every image.
+ */
+interface TableRows {
+  head: number
   itemRows: number
+  /** The records: their first word, how many, the rows they fill, and the words of the item table and the records (the last row whole). */
   recordsAt: number
   records: number
-  staged: Staged
-  atlas?: Pick<ObjectShadowFrame['atlases'], 'texture' | 'array'>
-  /** Whether the atlases were drawn this image: the rectangles are copied again (else only where the table or their rows are new). */
-  atlasChanged?: boolean
+  recordRows: number
+  used: number
+  profileRow: number
+  /** The sorted depth's row (none while 0) and size: none while the table in place awaits one a pass can write (`upgrade`). */
+  depthRow: number
+  depthWidth: number
+  depthHeight: number
+  recordsRow: number
+  atlasRow: number
+  /** The rows the table must hold. */
+  rows: number
+  /** Whether the read writes the table by a pass and the table in place cannot be: it serves the image without the sorted depth's rows while the
+   *  one that can is made aside, its records bound all the same. */
+  upgrade: boolean
 }
+
+const newTableRows = (): TableRows => ({
+  head: 0,
+  itemRows: 0,
+  recordsAt: 0,
+  records: 0,
+  recordRows: 0,
+  used: 0,
+  profileRow: 0,
+  depthRow: 0,
+  depthWidth: 0,
+  depthHeight: 0,
+  recordsRow: 0,
+  atlasRow: 0,
+  rows: 0,
+  upgrade: false,
+})
 
 /** The light profiles' atlas to fold into the table: its texture, side and slices, none while it holds none. */
 const profilesOf = (rt: WebgpuPagesRuntime) => rt.lights.lightProfile?.atlas.figures()
@@ -679,53 +741,113 @@ function adoptTable(rt: WebgpuPagesRuntime, device: GPUDevice, kit: Kit) {
 }
 
 /**
- * Writes the table (the item table, the records, the header and the profiles of the folded read) into the view's packed texture, grown as the rows need (whole layers
- * past one, made aside and adopted at an image's start: a table too small or of the wrong usage waits for its successor, and the image binds nothing of the records), and encodes the copies of the atlas rectangles, and of the profiles' atlas where it moved, into the encoder `encoderOf` gives (made only if a copy is asked).
- * The order of the rows: the header, the item table, the profiles, the sorted depth (what no record moves), then the records and the atlas rectangles, which change with every image. Returns true: the image binds the table.
+ * Writes the table (the item table and the view's `records`, the header and the profiles of the folded read) into the view's packed texture, grown as the rows need
+ * (whole layers past one, made aside and adopted at an image's start: a table too small or of the wrong usage waits for its successor, and the image binds nothing of
+ * the records), and encodes the copies of the atlas rectangles from `atlas`, and of the profiles' atlas where it moved, into the view's encoder (`encoderOf`: made
+ * only if a copy is asked). `atlasChanged`: the atlases were drawn this image, the rectangles copied again (else only where the table or their rows are new).
+ * The order of the rows: `TableRows`. Returns true: the image binds the table.
  */
 function uploadTable(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
-  encoderOf: () => GPUCommandEncoder,
   kit: Kit,
   read: ObjectShadowAtlasRead,
-  { itemRows, recordsAt, records, staged, atlas, atlasChanged = true }: TableLayout,
+  itemRows: number,
+  records: number,
+  atlas?: TableAtlas,
+  atlasChanged = true,
 ) {
   adoptTable(rt, device, kit)
-  const folded = foldsProfiles(read)
-  const head = folded ? OBJECT_SHADOW_HEADER_ROWS : 0
-  const recordRows = ceilDiv(records * OBJECT_SHADOW_RECORD_TEXELS, WIDTH)
   const shape = shapeOf(rt, device, kit, read)
-  const { profiles, side, stride, profileBytes, profileRows } = shape
-  const storage = foldsDepth(read)
-  // A table in place that cannot be written by a pass serves the image without the sorted depth's rows while the table that can is made aside: its records are bound all the same.
-  const upgrade = storage && !!kit.packed && !kit.packedStorage
-  const [depthWidth, depthHeight, depthRows] = upgrade
-    ? [0, 0, 0]
-    : [shape.depthWidth, shape.depthHeight, shape.depthRows]
-  const profileRow = head + itemRows
-  const depthRow = depthRows > 0 ? profileRow + profileRows : 0
-  const recordsRow = profileRow + profileRows + depthRows
-  const atlasRow = recordsRow + recordRows
-  const rows = atlasRow + staged.rows
-  // The words naming the records count from the header: the records lie past the profiles and the depth.
-  const gap = (profileRows + depthRows) * WIDTH
+  const layout = layoutOf(kit, read, shape, itemRows, records)
+  nameRecords(kit, read, layout)
+  if (!tableHolds(rt, device, kit, read, shape, layout)) return false
+  const table = kit.packed!
+  kit.folded = foldsProfiles(read)
+  writeRecords(device, kit, table, layout)
+  if (kit.folded) writeHeader(device, kit, table, shape, layout)
+  // The rectangles are copied again when the depth pass drew them this image, the table is new (adopted, `copyAt` forgotten) or their rows moved.
+  if (!readsAtlasTexture(read) && (atlasChanged || kit.copyAt !== layout.atlasRow)) {
+    kit.copyAt = layout.atlasRow
+    copyRectangles(device, kit, table, atlas, layout.atlasRow)
+  }
+  copyProfiles(device, kit, shape, layout.profileRow)
+  kit.depthRow = layout.depthRow
+  kit.depthSize[0] = layout.depthWidth
+  kit.depthSize[1] = layout.depthHeight
+  kit.live = {
+    atlas: readsAtlasTexture(read) ? atlas!.array : undefined,
+    packed: kit.packedView!,
+  }
+  kit.frame = rt.run.frame
+  return true
+}
+
+/** The layout of the image's table (`TableRows`), in the view's one: `itemRows` rows of items, `records` records, and what no record moves (`shape`). */
+function layoutOf(
+  kit: Kit,
+  read: ObjectShadowAtlasRead,
+  shape: Shape,
+  itemRows: number,
+  records: number,
+) {
+  const layout = kit.layout
+  const upgrade = foldsDepth(read) && !!kit.packed && !kit.packedStorage
+  const depthRows = upgrade ? 0 : shape.depthRows
+  layout.upgrade = upgrade
+  layout.depthWidth = upgrade ? 0 : shape.depthWidth
+  layout.depthHeight = upgrade ? 0 : shape.depthHeight
+  layout.head = foldsProfiles(read) ? OBJECT_SHADOW_HEADER_ROWS : 0
+  layout.itemRows = itemRows
+  layout.recordsAt = itemRows * ROW_WORDS
+  layout.records = records
+  layout.recordRows = ceilDiv(records * OBJECT_SHADOW_RECORD_TEXELS, WIDTH)
+  layout.used = layout.recordsAt + layout.recordRows * ROW_WORDS
+  layout.profileRow = layout.head + itemRows
+  layout.depthRow = depthRows > 0 ? layout.profileRow + shape.profileRows : 0
+  layout.recordsRow = layout.profileRow + shape.profileRows + depthRows
+  layout.atlasRow = layout.recordsRow + layout.recordRows
+  layout.rows = layout.atlasRow + kit.staged!.rows
+  return layout
+}
+
+/**
+ * The view's words as the table holds them (`layout`): the words naming the records counted from the header — the records lie past the profiles and the
+ * depth —, the last row of records whole, its end zero, and, in the packed read, each record's rectangle row counted from the table's first.
+ */
+function nameRecords(kit: Kit, read: ObjectShadowAtlasRead, layout: TableRows) {
+  const { recordsAt, records, used, atlasRow } = layout
+  const gap = (layout.recordsRow - layout.profileRow) * WIDTH
   if (gap > 0) for (let w = 0; w < recordsAt; w++) if (kit.words[w] !== 0) kit.words[w] += gap
-  // The last row of records is whole, its end zero.
-  const used = recordsAt + recordRows * ROW_WORDS
   kit.words = resized(kit.words, used)
   const words = kit.words
   words.fill(0, recordsAt + records * OBJECT_SHADOW_RECORD_WORDS, used)
   if (!readsAtlasTexture(read))
     for (let r = 0; r < records; r++)
       words[recordsAt + r * OBJECT_SHADOW_RECORD_WORDS + 44] += atlasRow
-  // A table in place serves whatever its usage allows: a table that can be written by a pass serves the read that does not write it too.
+}
+
+/**
+ * Whether the table in place holds the image's rows: a table that can be written by a pass serves the read that does not write it too. One is asked aside
+ * (`askTable`) where it does not, where it is grown ahead of need (`growsAhead`), or where a pass must write it and the one in place cannot (`upgrade`: at the
+ * rows asked and the depth's, or at the size held for the usage alone); the table in place is kept meanwhile and serves the rows it holds. Records that do not
+ * fit it: the images wait for the new one (the device's answer), never drawn without them.
+ */
+function tableHolds(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  kit: Kit,
+  read: ObjectShadowAtlasRead,
+  shape: Shape,
+  layout: TableRows,
+) {
+  const { rows } = layout
+  const storage = foldsDepth(read)
   const sized = !!kit.packed && kit.packedRows >= rows
   // The most rows one image's records brought: the room a table keeps free before its successor is asked (`growsAhead`).
   if (kit.lastRows > 0) kit.arrivals = Math.max(kit.arrivals, rows - kit.lastRows)
   kit.lastRows = rows
-  // Made aside, at the rows asked and half again, or, for a usage alone, at the size held; the table in place is kept (and serves the rows it holds) meanwhile.
-  if (upgrade) {
+  if (layout.upgrade) {
     const full = rows + shape.depthRows
     askTable(
       rt,
@@ -737,107 +859,147 @@ function uploadTable(
     )
   } else if (!sized || growsAhead(device, kit, rows, storage))
     askTable(rt, device, kit, sized ? rows + kit.arrivals : rows, storage, kit.packedRows, sized)
-  if (!sized) {
-    // The records do not fit the table in place: the images wait for the new one (the device answer), never drawn without them.
-    if (kit.pending) kit.pending.needed = true
-    return false
-  }
-  const table = kit.packed!
-  kit.folded = folded
-  // The item table and the records, rewritten where they moved or the table was made again.
+  if (!sized && kit.pending) kit.pending.needed = true
+  return sized
+}
+
+/** The item table and the records written into `table` (`layout`) where they moved or the table was made again: `kit.sent` holds what it holds. */
+function writeRecords(device: GPUDevice, kit: Kit, table: GPUTexture, layout: TableRows) {
+  const { head, itemRows, recordsAt, recordRows, recordsRow, used } = layout
+  const words = kit.words
   let moved = kit.sentLength !== used || kit.sentAt !== recordsRow
   for (let w = 0; !moved && w < used; w++) moved = words[w] !== kit.sent[w]
-  if (moved) {
-    if (recordsRow === head + itemRows)
-      writeTableRows(device, table, words, head, itemRows + recordRows)
-    else {
-      writeTableRows(device, table, words.subarray(0, recordsAt), head, itemRows)
-      if (recordRows > 0)
-        writeTableRows(device, table, words.subarray(recordsAt, used), recordsRow, recordRows)
-    }
-    if (kit.sent.length < used) kit.sent = new Uint32Array(Math.max(used, kit.sent.length * 2))
-    kit.sent.set(words.subarray(0, used))
-    kit.sentLength = used
-    kit.sentAt = recordsRow
+  if (!moved) return
+  if (recordsRow === head + itemRows)
+    writeTableRows(device, table, words, head, itemRows + recordRows)
+  else {
+    writeTableRows(device, table, words.subarray(0, recordsAt), head, itemRows)
+    if (recordRows > 0)
+      writeTableRows(device, table, words.subarray(recordsAt, used), recordsRow, recordRows)
   }
-  if (folded) {
-    const h = kit.header
-    h[0] = profileRow
-    h[1] = side
-    h[2] = stride / 2
-    h[3] = profiles && profileRows > 0 ? profiles.slices : 0
-    h[4] = depthRow
-    h[5] = depthWidth
-    h[6] = depthHeight
-    if (!kit.headerSent || h.some((word, k) => word !== kit.headerSent![k])) {
-      device.queue.writeTexture({ texture: table }, h, { bytesPerRow: 32 }, [2, 1])
-      kit.headerSent = h.slice()
-    }
+  if (kit.sent.length < used) kit.sent = new Uint32Array(Math.max(used, kit.sent.length * 2))
+  kit.sent.set(words.subarray(0, used))
+  kit.sentLength = used
+  kit.sentAt = recordsRow
+}
+
+/** The folded read's header texel — the profiles' row, side, half stride and slices, the sorted depth's row and size — written into `table` where it
+ *  changed or the table was made again (`headerSent` forgotten). */
+function writeHeader(
+  device: GPUDevice,
+  kit: Kit,
+  table: GPUTexture,
+  shape: Shape,
+  layout: TableRows,
+) {
+  const h = kit.header
+  h[0] = layout.profileRow
+  h[1] = shape.side
+  h[2] = shape.stride / 2
+  h[3] = shape.profiles && shape.profileRows > 0 ? shape.profiles.slices : 0
+  h[4] = layout.depthRow
+  h[5] = layout.depthWidth
+  h[6] = layout.depthHeight
+  if (kit.headerSent && sameValues(h, kit.headerSent)) return
+  device.queue.writeTexture({ texture: table }, h, { bytesPerRow: 32 }, [2, 1])
+  kit.headerSent = h.slice()
+}
+
+/** The encoder the table's copies go into (`Kit.encoder`): the image's while the depth pass publishes, else one of the view's own made at the first copy. */
+const encoderOf = (device: GPUDevice, kit: Kit) =>
+  (kit.encoder ??= device.createCommandEncoder({
+    label: 'Trillion3D translucent object shadow profiles',
+  }))
+
+/** The encoder a publication made of its own (`encoderOf`), given up by the view: none is held past the publication. */
+function takenEncoder(kit: Kit) {
+  const made = kit.encoder
+  kit.encoder = undefined
+  return made
+}
+
+/** The atlas rectangles of the packed read (`kit.copies`) copied from `atlas` into `table` from `atlasRow`, through the view's staging buffer. */
+function copyRectangles(
+  device: GPUDevice,
+  kit: Kit,
+  table: GPUTexture,
+  atlas: TableAtlas | undefined,
+  atlasRow: number,
+) {
+  const staged = kit.staged!
+  const staging = (kit.staging = sizedBuffer(
+    device,
+    kit.staging,
+    Math.max(staged.bytes, ROW_ALIGN),
+    GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+    'Trillion3D translucent object shadow atlas staging',
+  ))
+  for (let c = 0; c < kit.copyCount; c++) {
+    const encoder = encoderOf(device, kit)
+    copyRectangle(encoder, kit.copies[c]!, atlas!.texture, staging, staged.cap, table, atlasRow)
   }
-  // The rectangles are copied again when the depth pass drew them this image, the table is new (adopted, `copyAt` forgotten) or their rows moved.
-  if (!readsAtlasTexture(read) && (atlasChanged || kit.copyAt !== atlasRow)) {
-    kit.copyAt = atlasRow
-    const staging = (kit.staging = sizedBuffer(
-      device,
-      kit.staging,
-      Math.max(staged.bytes, ROW_ALIGN),
-      GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
-      'Trillion3D translucent object shadow atlas staging',
-    ))
-    for (let c = 0; c < kit.copyCount; c++) {
-      const { layer, x, y, width, height, bytesPerRow, row, col, blocks } = kit.copies[c]!
-      const encoder = encoderOf()
-      // Bands of whole rows, each through the start of the staging buffer (the copies run in the order encoded): none past the device's buffer size.
-      const band = Math.max(1, Math.floor(staged.cap / bytesPerRow))
-      for (let block = 0; block < blocks; block++) {
-        // The block's columns of the rectangle, then its two planes one above the other.
-        const first = block * 2 * WIDTH
-        const across = Math.min(width - first, 2 * WIDTH)
-        for (let plane = 0; plane < 2; plane++) {
-          const part = block * 2 + plane
-          for (let top = 0; top < height; top += band) {
-            const rows = Math.min(band, height - top)
-            encoder.copyTextureToBuffer(
-              { texture: atlas!.texture, origin: { x: x + first, y: y + top, z: layer + plane } },
-              { buffer: staging, offset: 0, bytesPerRow },
-              { width: across, height: rows },
-            )
-            copyBufferToTableRows(
-              encoder,
-              staging,
-              0,
-              bytesPerRow,
-              table,
-              ceilDiv(across, 2),
-              atlasRow + row + part * height + top,
-              rows,
-              col,
-            )
-          }
-        }
+}
+
+/**
+ * `copy`'s rectangle of the atlases `source` copied into `table` from `atlasRow`: block after block of its columns, each with its two planes one above the
+ * other, in bands of whole rows, each through the start of `staging` (the copies run in the order encoded): none past the device's buffer size (`cap`).
+ */
+function copyRectangle(
+  encoder: GPUCommandEncoder,
+  { layer, x, y, width, height, bytesPerRow, row, col, blocks }: Copy,
+  source: GPUTexture,
+  staging: GPUBuffer,
+  cap: number,
+  table: GPUTexture,
+  atlasRow: number,
+) {
+  const band = Math.max(1, Math.floor(cap / bytesPerRow))
+  for (let block = 0; block < blocks; block++) {
+    const first = block * 2 * WIDTH
+    const across = Math.min(width - first, 2 * WIDTH)
+    for (let plane = 0; plane < 2; plane++) {
+      const part = block * 2 + plane
+      for (let top = 0; top < height; top += band) {
+        const rows = Math.min(band, height - top)
+        encoder.copyTextureToBuffer(
+          { texture: source, origin: { x: x + first, y: y + top, z: layer + plane } },
+          { buffer: staging, offset: 0, bytesPerRow },
+          { width: across, height: rows },
+        )
+        copyBufferToTableRows(
+          encoder,
+          staging,
+          0,
+          bytesPerRow,
+          table,
+          ceilDiv(across, 2),
+          atlasRow + row + part * height + top,
+          rows,
+          col,
+        )
       }
     }
   }
-  if (profiles && profileRows > 0) {
-    const copied = kit.profileCopy
-    // Copied again only when the atlas's texture or texels changed, the rows it goes to moved, or the table was made again.
-    if (
-      copied?.texture !== profiles.texture ||
-      copied.writes !== profiles.writes ||
-      copied.row !== profileRow
-    ) {
-      foldProfiles(device, encoderOf(), kit, profiles, profileRow, profileBytes, stride, staged.cap)
-      kit.profileCopy = { texture: profiles.texture, writes: profiles.writes, row: profileRow }
-    }
-  } else kit.profileCopy = undefined
-  kit.depthRow = depthRow
-  kit.depthSize = [depthWidth, depthHeight]
-  kit.live = {
-    atlas: readsAtlasTexture(read) ? atlas!.array : undefined,
-    packed: kit.packedView!,
-  }
-  kit.frame = rt.run.frame
-  return true
+}
+
+/**
+ * The profiles' atlas of the folded read folded into the table at `profileRow` (`foldProfiles`): again only when its texture or texels changed, the rows it
+ * goes to moved, or the table was made again (`profileCopy` forgotten); none noted where the image folds none.
+ */
+function copyProfiles(device: GPUDevice, kit: Kit, shape: Shape, profileRow: number) {
+  const { profiles, profileRows } = shape
+  if (!profiles || profileRows <= 0) return void (kit.profileCopy = undefined)
+  const copied = kit.profileCopy
+  if (
+    copied?.texture === profiles.texture &&
+    copied.writes === profiles.writes &&
+    copied.row === profileRow
+  )
+    return
+  const { profileBytes, stride } = shape
+  const encoder = encoderOf(device, kit)
+  foldProfiles(device, encoder, kit, profiles, profileRow, profileBytes, stride, kit.staged!.cap)
+  kit.profileCopy = { texture: profiles.texture, writes: profiles.writes, row: profileRow }
 }
 
 /** The answer the device still owes the view's images: the packed table made aside that the records need (the first one, or one that grows), settled once granted or refused. None otherwise. */
@@ -971,28 +1133,18 @@ function publishProfiles(
   kit: Kit,
   read: ObjectShadowAtlasRead,
 ) {
-  let encoder: GPUCommandEncoder | undefined
   const itemRows = Math.max(1, ceilDiv(rt.blendState.blendGpu.length, ROW_WORDS))
   kit.words = resized(kit.words, itemRows * ROW_WORDS)
   kit.words.fill(0, 0, itemRows * ROW_WORDS)
   kit.keys.clear()
   kit.copied.clear()
   kit.copyCount = 0
-  uploadTable(
-    rt,
-    device,
-    () =>
-      (encoder ??= device.createCommandEncoder({
-        label: 'Trillion3D translucent object shadow profiles',
-      })),
-    kit,
-    read,
-    {
-      itemRows,
-      recordsAt: itemRows * ROW_WORDS,
-      records: 0,
-      staged: stagedOf(device, kit),
-    },
-  )
+  stagedOf(device, kit)
+  let encoder: GPUCommandEncoder | undefined
+  try {
+    uploadTable(rt, device, kit, read, itemRows, 0)
+  } finally {
+    encoder = takenEncoder(kit)
+  }
   if (encoder) device.queue.submit([encoder.finish()])
 }
