@@ -21,6 +21,7 @@ import { rootsOfRows } from '../update.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { shut } from '../growth/growthOf.ts'
 import { forgetLandingAsk, pendingClassMoves } from './classMoves.ts'
+import { releaseParked } from './classMoveParked.ts'
 
 /** The roots that read a row of `source`, one per row a root reads. */
 const rootsOf = (rt: WebgpuPagesRuntime, { rows }: DrawSource) =>
@@ -67,6 +68,8 @@ export function releaseWebgpuPlacements(rt: WebgpuPagesRuntime, source: DrawSour
   const move = pendingClassMoves(rt)?.get(source)
   if (move) move.left = true
   forgetLandingAsk(rt, source)
+  // The generations a class move parked let go of their pages' bytes with it.
+  releaseParked(rt, source)
   const roots = rootsOf(rt, source)
   if (!roots.length) return
   uncover(rt, roots)
