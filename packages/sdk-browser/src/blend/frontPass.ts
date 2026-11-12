@@ -31,18 +31,17 @@ const frontRead = { outputs: 0 as FrontOutputs, traced: false }
 /**
  * What the front pass of the scene's transparents writes (`FrontOutputs`), read off the scene and the
  * settings, never off the image's runs, into `frontRead` (`traced`: the trace answers the layer): none
- * where the scene holds no transparent its pass draws (`drawnBlendItems`: none a class move retired),
- * the view wants no front layer, or no feature reads what it
+ * where the scene holds no transparent of the `items` its pass draws (`drawnBlendItems`: none a class
+ * move retired), the view wants no front layer, or no feature reads what it
  * writes (`encodeFrontPass`). The reflecting surface is written only where the trace answers the
  * front layer (`ReflectionSettings.frontLayer`) or the sampled lighting lights it
  * (`sampledLightsFrontLayer`, which also takes its base colour, of every lit model): else the
  * covering depth alone, which the depth pyramid folds in. The traced translucency's denoiser reads
  * the layer's normal and roughness.
  */
-function frontOutputsOf(rt: WebgpuPagesRuntime) {
+function frontOutputsOf(rt: WebgpuPagesRuntime, items = drawnBlendItems(rt.blendState)) {
   const { gpu, blendState } = rt
-  if (!gpu.reflection?.front.wanted || !rt.vis.blendPipelines || !drawnBlendItems(blendState))
-    return
+  if (!gpu.reflection?.front.wanted || !rt.vis.blendPipelines || !items) return
   return frontOutputsFor(rt, blendState.frontLit, blendState.frontOutputs)
 }
 
@@ -104,9 +103,11 @@ export function prepareJoiningStages(rt: WebgpuPagesRuntime, layers: readonly Bl
 
 /** By each frame entry, and by prepare once the first image's programs landed (`startProgramsAhead`): the front stages the scene's transparents reach compiled
  *  ahead (`frontOutputsOf`), the water's cut set too, no frame waiting for them — the image that
- *  first draws a transparent finds them made, whenever one comes into view. */
+ *  first draws a transparent finds them made, whenever one comes into view. Those a class move
+ *  retired count: the move back draws them at the next image, which finds the stages of the lights
+ *  and settings of now made, as the lit program is (`askBlendReach`). */
 export function startFrontStages(rt: WebgpuPagesRuntime) {
-  const outputs = frontOutputsOf(rt)?.outputs,
+  const outputs = frontOutputsOf(rt, rt.blendState.blendGpu.length)?.outputs,
     pipelines = rt.vis.blendPipelines
   if (outputs === undefined || !pipelines) return
   pipelines.front(outputs).start()
