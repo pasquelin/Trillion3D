@@ -19,7 +19,7 @@ const usesOf = (program: RasterProgram) => program.uses
  *  (`offsets`) of every surface its casters wear, opaque, masked, frosted blended, displaced or
  *  tessellated —, each by what that output alone reads (`RasterProgram.uses`), never what a colour
  *  reads. */
-export function castersClocks(rasters: GraphRasters) {
+function castersClocks(rasters: GraphRasters) {
   let read = clocksOf.get(rasters)
   if (read === undefined) {
     read = clocksReadBy(rasters.pixelPrograms, usesOf) | clocksReadBy(rasters.offsets, usesOf)
