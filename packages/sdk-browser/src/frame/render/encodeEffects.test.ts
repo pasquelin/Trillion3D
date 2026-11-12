@@ -20,8 +20,13 @@ import type { PostFrame } from '../../post/finish/finish.ts'
 import { computePasses, drawing, encoder, framed, input, passes } from './encodeEffects.fixture.ts'
 import { testKernel } from '../../post/effects/bloom/bloom.fixture.ts'
 import { convolutionArriving } from '../../post/effects/bloom/convolution/convolutionPrograms.ts'
-import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import {
+  heldCompiles,
+  pipelinesCompiling,
+  pipelinesSettled,
+} from '../../lighting/deferred/compileLedger.ts'
 import { askEffectPrograms } from '../../post/effects/stagePlan.ts'
+import { BLOOM_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 /** A complete frame encoding the chain. */
 function drawImage(rt: ReturnType<typeof drawing>, device: GPUDevice) {
@@ -132,6 +137,31 @@ test('a convolution bloom reads the level as it is, an input only for another si
   assert.deepEqual(drawnBy(rt, device), first, 'off, it is made again')
   Object.assign(rt.context, { bloomCacheKernel: true, bloomScreenPercentage: 35.355 })
   assert.equal(drawnBy(rt, device)[0], 2, 'a size the level is not: one pass brings it down')
+})
+
+/** The labels of the convolution's programs: the kernel's three stages, the input's, the transform's
+ *  three. */
+const CONVOLUTION_LABELS = [
+  ...['holdKernel', 'halveKernel', 'resizeKernel', 'input'],
+  ...['forwardRows', 'convolveColumns', 'inverseRows'],
+].map((name) => `${BLOOM_PASS} ${name}`)
+
+test('a convolution bloom turned on after the first image holds no frame: drawn without the glow until its programs land', async () => {
+  const { device } = fakeDevice()
+  const convolution = { kernel: testKernel() }
+  const rt = drawing(new EffectChain().add(effect.bloom({ method: 'convolution', convolution })))
+  drawnBy(rt, device)
+  await rt.gpu.effects!.settled()
+  // A frame's entry, after the first image: the programs started, not asked.
+  askEffectPrograms(rt, device, false)
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
+  assert.ok(convolutionArriving(device), 'their compile told: the image is drawn again then')
+  assert.equal(drawnBy(rt, device)[1], 0, 'drawn without the glow meanwhile')
+  const held = heldCompiles(device).filter((label) => CONVOLUTION_LABELS.includes(label))
+  assert.deepEqual(held, [], 'its draw asks none either')
+  assert.equal(rt.gpu.effects!.loading, true)
+  await rt.gpu.effects!.settled()
+  assert.deepEqual(drawnBy(rt, device), [1, 2], 'then with it')
 })
 
 test('compiling programs keep the frame from being held, the accumulation still', async () => {

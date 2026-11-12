@@ -1,7 +1,8 @@
 // S8: the emission-and-occlusion layer (8 B/px) is an image's only when one of its surfaces can
 // mark a texel of it. Without, the resolve leaves its attachment empty and marks nothing, and the
 // readers bind a 1×1 `(0, 0, 0, 1)` they never load. A surface that comes to emit brings the layer
-// before the first image that draws it, its classes compiled off the frame meanwhile.
+// at the first image after its classes landed, compiled off the frame, the images drawn without it
+// meanwhile.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
@@ -91,7 +92,7 @@ test('an emitting surface keeps the layer, written by the pipelines of before', 
   }
 })
 
-test('a surface made to emit after open brings the layer before the image that draws it', async () => {
+test('a surface made to emit after open is drawn without the layer until its classes land, then with it', async () => {
   const { gpu, fixture, backend, material } = await opened(false)
   const hdr = () =>
     gpu.textures.filter((t) => t.label === 'Trillion3D HDR lighting' && !gpu.destroyed.includes(t))
@@ -105,12 +106,16 @@ test('a surface made to emit after open brings the layer before the image that d
     const resolves = () => gpu.passes.filter(({ label }) => label === MATERIAL_SURFACES_PASS)
     const drawn = resolves().length
     backend.render(camera())
-    // The census heard the surface: the image is held while the classes that write the layer
-    // compile, off the frame — none is drawn without it, none compiled by the frame.
-    assert.equal(resolves().length, drawn, 'held, the previous image shown')
+    // The census heard the surface: the classes that write the layer compile off the frame, no
+    // frame held on them — the image is drawn with the classes in place, without the layer.
+    assert.equal(resolves().length, drawn + 1, 'drawn, never held')
+    assert.equal(surfacesOf(gpu).slot, '', 'without the layer while its classes compile')
+    await backend.flush()
+    // The frame entry after they landed switches to them, and the image is drawn again.
+    backend.render(camera())
     await backend.flush()
     const seen = surfacesOf(gpu)
-    assert.equal(seen.slot, 'rgba16float', 'the first image drawn writes the emission')
+    assert.equal(seen.slot, 'rgba16float', 'the image after they landed writes the emission')
     // The drawn view's colours are made again with the layer; those replaced and their stand-in
     // are retired, destroyed once the frame that named them is submitted.
     assert.equal(count(seen.colours, '32×32×3'), 1, 'the drawn view holds the layer')
