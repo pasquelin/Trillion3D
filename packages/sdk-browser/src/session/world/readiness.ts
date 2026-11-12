@@ -1,6 +1,14 @@
 import type { MeasuredWorld } from '../explorer.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { pageHidden } from './pageLeave.ts'
+import { LIVE_MS } from './residentWait.ts'
 import type { WorldReopens, WorldRuntimeParts } from './runtimeParts.ts'
+
+/** What one wait for the world's image (`world.awaitPages`) keeps across its passes: the meshes
+ *  whose hand-over it waits for — those waiting on one at its first look (`handingOf`) —, and when
+ *  it first found one waiting. */
+export type ImageWait = { moving?: Mesh[]; since?: number }
 
 /** What is on its way to the session first: an opening, else a pass of the scene's resolution,
  *  else what `then` names — none when nothing is. Every wait of the world reads it, each naming
@@ -108,4 +116,22 @@ export async function drawableOf(
     // What the change list started — a model joining, a resource read again — is waited for too.
     if (!onItsWay(parts, reopens)) return session
   }
+}
+
+/**
+ * Whether `wait`, a wait for the world's image whose session has drawn the view's pages, still waits
+ * on a hand-over: a mesh given another row — its coarser levels cut, another geometry, another
+ * material — draws from the one it holds until the new one draws whole (`seats.ts`, `handOver`). The
+ * wait's own passes step it (`drawableOf`'s `apply`) and its images land the new row's pages, so no
+ * frame needs drawing: a world its page leads, which draws none while its page awaits, ends its wait
+ * too. Only the meshes waiting at its first look are waited for — a page that keeps giving meshes new
+ * rows ends its wait all the same —, `LIVE_MS` of the wait's own time at most: a wait steps no clock,
+ * and a row whose pages the pool never holds whole is handed over by the frames' alone.
+ */
+export function handingOf({ state, contents }: WorldRuntimeParts, wait: ImageWait) {
+  if (state.disposed) return false
+  const moving = (wait.moving ??= contents.handing())
+  if (!moving.some(contents.waitsOnHandOver)) return false
+  wait.since ??= cpuNow()
+  return cpuNow() - wait.since < LIVE_MS
 }

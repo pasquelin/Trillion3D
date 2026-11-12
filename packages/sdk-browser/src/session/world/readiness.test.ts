@@ -15,6 +15,10 @@ import { Scene } from './scene.ts'
 import { awaitViewPages } from './session.ts'
 import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
 import { spliceAll } from '../../../../math/src/sequence/lists.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { handingOf, type ImageWait } from './readiness.ts'
+import { LIVE_MS } from './residentWait.ts'
+import type { WorldRuntimeParts } from './runtimeParts.ts'
 
 const fail = (error: unknown) => assert.fail(String(error))
 
@@ -83,4 +87,34 @@ test('world.awaitPages hands the session the camera and the scene as they stand'
   await awaitViewPages(runtime, viewOf(runtime))
   assert.deepEqual(steps, ['open on 1', 'joined', 'pages at 4,5,6'])
   runtime.dispose()
+})
+
+// A wait for the world's image waits on the hand-overs of the meshes moving at its first look
+// (`handingOf`): never on one that starts moving after — a page that keeps giving its meshes new
+// rows ends its wait —, never past `LIVE_MS` of its own time — it steps no clock —, never once its
+// world is gone.
+test('a wait for the image waits on the hand-overs it first saw, LIVE_MS at most', (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const [first, later] = [object.mesh(geometry.box()), object.mesh(geometry.sphere())]
+  const waiting = new Set<Mesh>([first])
+  const state = { disposed: false }
+  const contents = {
+    handing: () => [...waiting],
+    waitsOnHandOver: (mesh: Mesh) => waiting.has(mesh),
+  }
+  const parts = { state, contents } as unknown as WorldRuntimeParts
+  const wait: ImageWait = {}
+  assert.equal(handingOf(parts, wait), true, 'a mesh moving at its first look')
+  waiting.add(later)
+  waiting.delete(first)
+  assert.equal(handingOf(parts, wait), false, 'handed over: one moving since is not waited for')
+  const long: ImageWait = {}
+  assert.equal(handingOf(parts, long), true)
+  now = LIVE_MS - 1
+  assert.equal(handingOf(parts, long), true, 'waited on a while')
+  now = LIVE_MS
+  assert.equal(handingOf(parts, long), false, 'never past LIVE_MS of its own time')
+  state.disposed = true
+  assert.equal(handingOf(parts, {}), false, 'nor once its world is gone')
 })

@@ -231,6 +231,11 @@ export function unseat(state: BatchState, mesh: Mesh) {
 const waitsOnPages = (state: BatchState, { batch, row }: Seat) =>
   row >= 0 && !!batch.rows && !state.refusals.has(batch)
 
+/** Whether `mesh` moves to a seat that waits on its pages (`waitsOnPages`): a hand-over a frame or
+ *  a wait for the world's image moves on (`handOver`). */
+export const waitsOnHandOver = (state: BatchState, mesh: Mesh) =>
+  movesOf(state, mesh).some((seat) => waitsOnPages(state, seat))
+
 /** Whether `seat`, one a mesh moves to, draws now: waiting on its pages (`waitsOnPages`), drawn
  *  with every one resident — `resident`; at once on a session that cannot tell —, or waited on
  *  them `LIVE_MS`, `dt` more counted. */
