@@ -1,8 +1,8 @@
 //! A clip's length (`compiler/tables/motion/channels.rs`): glTF's, the last key of the channels a
-//! reader does not ignore — so a channel an extension targets (`KHR_animation_pointer`), which the
-//! engine does not play, lengthens no clip —; the export's channel of no node nor extension
-//! counted all the same, one whose keys do not read told and left out of the length; the events of
-//! a clip of no length, which no clock plays, told and left out.
+//! reader does not ignore — so a channel `KHR_animation_pointer` targets, which the engine does not
+//! play, lengthens no clip —; the export's channel of no node counted all the same, another
+//! extension's key on its target too, one whose keys do not read told and left out of the length;
+//! the events of a clip of no length, which no clock plays, told and left out.
 use super::*;
 use crate::tests::scene::motion_tables::push;
 
@@ -77,8 +77,8 @@ fn a_channel_an_extension_targets_lengthens_no_clip() {
     fs::remove_dir_all(root).expect("cleanup");
 }
 
-// The export's channel of no node nor extension holds a clip's length (5 s here); one whose key
-// times do not read is left out of it and told, by the animation and the channel's rank.
+// The export's channel of no node holds a clip's length (5 s here); one whose key times do not read
+// is left out of it and told, by the animation and the channel's rank.
 #[test]
 fn a_channel_of_no_node_whose_keys_do_not_read_is_told_and_left_out_of_the_length() {
     let held = json!({"sampler": 1, "target": {"path": "translation"}});
@@ -103,6 +103,18 @@ fn a_channel_of_no_node_whose_keys_do_not_read_is_told_and_left_out_of_the_lengt
         message.starts_with("animation 0 (\"fade\"): channels[1] of no node does not read ("),
         "{message}"
     );
+    fs::remove_dir_all(root).expect("cleanup");
+}
+
+// A channel of no node whose target holds another extension's key than the animation pointer's —
+// a vendor's — names no target the engine reads: it holds the clip's length (5 s) as the export's
+// channel does.
+#[test]
+fn a_channel_of_no_node_another_extension_marks_holds_the_length() {
+    let other = json!({"sampler": 1, "target": {"path": "translation",
+        "extensions": {"EXT_other": {}}}});
+    let (root, tables, told) = clip_with(json!([moved(), other]), json!([]));
+    assert_eq!(tables["animations"][0]["length"], json!(5.0), "{told:?}");
     fs::remove_dir_all(root).expect("cleanup");
 }
 

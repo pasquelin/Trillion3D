@@ -5,8 +5,8 @@
 //! (`"events"`), only for a clip that has one; one at or past the clip's end is moved onto it, as
 //! Unreal's `UAnimSequenceBase::ClampNotifiesAtEndOfSequence` does. An event laid out otherwise is
 //! left out and told (`ANIMATION_EVENT_IGNORED`): the clip, its other events and the job go on.
-//! A clip of events alone keeps its length on a channel of no node nor extension, which the tables
-//! read its length off and play not (`channels.rs`).
+//! A clip of events alone keeps its length on a channel of no node, which the tables read its
+//! length off and play not (`channels.rs`).
 use super::*;
 use crate::compiler::args::name_match::present;
 
