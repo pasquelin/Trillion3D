@@ -279,8 +279,11 @@ bool pose(Rig &rig, const uint32_t *w) {
   // A limp ragdoll keeps where it lies: its targets only say where the animation would hold it.
   if (carried && rig.mode != RAGDOLL_LIMP && rig.mode != RAGDOLL_ASLEEP) {
     // Its hands let go of what they gripped, whose joints would pull it back or drag what they
-    // held after it, and reach for it again from where it is put: their grabs are kept.
+    // held after it, and reach for it again from where it is put: their grabs are kept, what the
+    // ragdolls hold read anew (`noteHeld`).
+    bool gripped = rig.reflexes.targets.grip[0] || rig.reflexes.targets.grip[1];
     openGrips(rig, RAGDOLL_HAND_LEFT | RAGDOLL_HAND_RIGHT);
+    if (gripped) noteHeld();
     if (rig.reflexes.targets.grabs) rig.reflexes.targets.settled = false;
     placeAll(rig);
     rig.fresh = true;
