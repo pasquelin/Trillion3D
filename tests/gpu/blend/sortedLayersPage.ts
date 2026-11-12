@@ -3,9 +3,9 @@
 // the middle the red one is the nearest, then the green, then the blue; right of it the order is the reverse, so no one order of the
 // panes is right on both sides — the blend in drawing order is wrong on one of them at least, the sort per pixel on neither. An opaque grey
 // bar stands before their lower part: the sorted layers are tested against the opaque depth. A flat world — exposure one, no film curve,
-// no effect — over black. Five worlds: the panes there from the open, sorted and, the run-time switch off, blended; the panes brought
+// no effect — over black. Six worlds: the panes there from the open, sorted and, the run-time switch off, blended; the panes brought
 // after the first image, the images read as the loop draws them; the same, waited for by `awaitPages`; the panes beside a second view
-// of another size.
+// of another size; the project switch off at the open, turned on then off at a still camera.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
@@ -136,8 +136,9 @@ async function opened(settings: object = {}) {
   }
 }
 
-/** What an image is, pixel for pixel: the world's before the panes, the blended or the sorted one, or none of them. */
-function kindOf(image: Uint8Array, refs: Record<'before' | 'blended' | 'sorted', Uint8Array>) {
+/** What an image is, pixel for pixel: the name of the reference it is — the world's before the panes, the blended or the sorted one, the
+ *  one opened without the project switch —, or none of them. */
+function kindOf(image: Uint8Array, refs: Record<string, Uint8Array>) {
   for (const [kind, ref] of Object.entries(refs))
     if (compareImages(image, ref, { alpha: false }).differentPixels === 0) return kind
   return 'other'
@@ -215,7 +216,58 @@ async function twoViews() {
   }
 }
 
-/** The five worlds, one after the other; `unavailable` where the device binds too few storage buffers for the sorting. */
+/** The frames a toggle of the project switch is read within: the programs built again for it compile on the device meanwhile. */
+const TOGGLE_WITHIN = 1200
+
+/** `oitSortedPixels` written `on` at a still camera, the images read as the loop draws them until the view rests — on, once the sorted
+ *  image showed —, each drawn one's kind (`kindOf`). */
+async function afterWrite(world: World, refs: Record<string, Uint8Array>, on: boolean) {
+  world.orderIndependentTranslucency = { oitSortedPixels: on }
+  const images: string[] = []
+  let held = 0
+  for (let frame = 0; frame < TOGGLE_WITHIN; frame++) {
+    await animationFrame()
+    world.render()
+    held = lastFrameOf(world)?.frameHeld ? held + 1 : 0
+    if (!held) images.push(kindOf((await imageOf(world)).pixels, refs))
+    else if (held >= 2 && images.length > 0 && (!on || images.at(-1) === 'sorted'))
+      return { images, rested: true }
+  }
+  return { images, rested: false }
+}
+
+/** The panes there at the open, the project switch off (`plain`, the image opened so); then the switch turned on at a still camera, then
+ *  off, the images read as the loop draws them, each time until the view rests (`afterWrite`); the image `awaitPages` ends on once it is
+ *  off, and once it is turned on again. */
+async function toggled(refs: { blended: Uint8Array; sorted: Uint8Array }) {
+  const { world, close } = await openWorld({ oitSortedPixels: false })
+  try {
+    addPanes(world)
+    await world.awaitPages()
+    const first = await hold(world)
+    const plain = (await imageOf(world)).pixels
+    const kinds = { plain, ...refs }
+    const on = await afterWrite(world, kinds, true)
+    const off = await afterWrite(world, kinds, false)
+    await world.awaitPages()
+    const offAwaited = kindOf((await imageOf(world)).pixels, kinds)
+    world.orderIndependentTranslucency = { oitSortedPixels: true }
+    await world.awaitPages()
+    const { pixels, samples } = await imageOf(world)
+    return {
+      first,
+      plainIsBlended: kindOf(plain, refs) === 'blended',
+      on,
+      off,
+      offAwaited,
+      onAwaited: { kind: kindOf(pixels, kinds), samples },
+    }
+  } finally {
+    close()
+  }
+}
+
+/** The six worlds, one after the other; `unavailable` where the device binds too few storage buffers for the sorting. */
 export async function run() {
   const errors: string[] = []
   try {
@@ -236,6 +288,7 @@ export async function run() {
         joined: await joined(refs),
         awaited: await awaited(refs),
         twoViews: await twoViews(),
+        toggled: await toggled(refs),
       },
     }
   } catch (error) {
