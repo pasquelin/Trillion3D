@@ -4,6 +4,7 @@
  * animation clips the file plays, every number written out, so the runtime builds its skeletons
  * and clips without reading the scene's binary.
  */
+import type { ClipEvent, Track, TrackKind } from '../../world/animation/clip.ts'
 
 /** A skin: the nodes that are its joints, the root of its skeleton, and each joint's inverse bind
  *  matrix, sixteen numbers column-major, `null` for identities. */
@@ -32,10 +33,35 @@ export interface TableChannel {
   values: readonly number[]
 }
 
-/** A clip of the file: its name and its channels. */
+/** A clip of the file: its name, its channels and its events. */
 export interface TableAnimation {
   /** Its name. */
   name: string
   /** Its channels. */
   channels: readonly TableChannel[]
+  /** Its events by time, as its animation's `extras.events` lays them
+   *  (`compiler/tables/motion/events.rs`); only a clip that has one carries the list. */
+  events?: readonly ClipEvent[]
+  /** How long it lasts, in seconds, for a clip a channel of which outlasts its `channels`: one of
+   *  no node, which moves nothing (a clip of events the engine's glTF export wrote), its last key
+   *  the length; none else, the clip as long as its channels' last key. */
+  length?: number
 }
+
+/** What each path of a channel drives on the node it moves: the field a track names
+ *  (`node.field`) and the kind of track it makes. The one table the loader (`prepared/motion.ts`)
+ *  and the glTF export (`session/saved/gltf/animationTargets.ts`) read. */
+export const CHANNEL_PATHS = {
+  translation: { field: 'position', kind: 'vector' },
+  rotation: { field: 'quaternion', kind: 'quaternion' },
+  scale: { field: 'scale', kind: 'vector' },
+  weights: { field: 'morphTargetInfluences', kind: 'weights' },
+} as const satisfies Record<TableChannel['path'], { field: string; kind: TrackKind }>
+
+/** The engine's interpolation (`Track.interpolation`) of each glTF's: the loader's reading and
+ *  the export's, inverted. */
+export const CHANNEL_INTERPOLATIONS = {
+  LINEAR: 'linear',
+  STEP: 'step',
+  CUBICSPLINE: 'cubic',
+} as const satisfies Record<TableChannel['interpolation'], NonNullable<Track['interpolation']>>

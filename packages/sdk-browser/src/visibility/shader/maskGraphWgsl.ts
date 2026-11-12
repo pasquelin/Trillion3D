@@ -50,6 +50,31 @@ const programContext = (mask: PixelProgram, footprint: string) => {
 ${neighbours}`
 }
 
+/** The masks of `masks` that read what a copy carries (`Uses.instance`): their caller sets it before
+ *  it reads them (`mgInstance`, `GRAPH_INSTANCE_WGSL`) — a raster's cutout test from the drawn
+ *  cluster's record (`instanceMask`, `pageWgsl.ts`), the scene trace's any-hit test from the
+ *  placement's copy words (`sceneCopyWgsl.ts`) —, zeros where none is set. */
+const copyMasks = (masks: MaskSet) =>
+  masks.programs.filter((program) => program.cuts && program.uses.instance)
+
+/** Whether a mask of `masks` reads what a copy carries (`copyMasks`). */
+export const masksReadCopies = (masks: MaskSet) => copyMasks(masks).length > 0
+
+/** `maskReadsCopy(m)`: whether the program the header of the row's surface `m` names is one of the
+ *  masks of `masks` that read what a copy carries — the one its caller gives it to (`copyMasks`),
+ *  every other mask reading none. */
+export const maskReadsCopyWgsl = (masks: MaskSet) =>
+  wgslBlock(
+    `maskReadsCopy(${masksKey(masks)})`,
+    [],
+    `fn maskReadsCopy(m:Material)->bool{
+ let id=materialGraphHead(m.graph).x;
+ return ${copyMasks(masks)
+   .map((program) => `id==${program.key}u`)
+   .join('||')};
+}`,
+  )
+
 /** The value of a pixel that nothing cuts: far past any dither. */
 const MASK_KEPT = '1.0e30'
 

@@ -130,11 +130,16 @@ fn ${PT_VISUALIZE_ENTRY}(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups
  if(again){ptPushRetry(index);}
 }`
 
-/** The trace program: what each path's ray meets, bounce by bounce (`PT_TRACE_BOUNCE_WGSL`), with the clouds' bindings and march where they are traced. */
-export const ptTraceProgram = (programs: SceneMaskPrograms = NO_SCENE_MASKS, clouds = false) =>
+/** The trace program: what each path's ray meets, bounce by bounce (`PT_TRACE_BOUNCE_WGSL`), with the clouds' bindings and march where they are traced, and each hit's copy words
+ *  where the hits carry them (`copies`). */
+export const ptTraceProgram = (
+  programs: SceneMaskPrograms = NO_SCENE_MASKS,
+  clouds = false,
+  copies = false,
+) =>
   wgslProgram(
     `${paths}\n${variance}\n${air}\n${clouds ? `${ptCloudDeclarations()}\n` : ''}${queue}\n${entries}`,
-    [PT_QUEUE_WGSL, PT_TRACE_BOUNCE_WGSL(PT_TRACE_SCENE, programs, clouds)],
+    [PT_QUEUE_WGSL, PT_TRACE_BOUNCE_WGSL(PT_TRACE_SCENE, programs, clouds, copies)],
   )
 
 /** The finish program: the rest of each bounce over the hit and its material (`PT_FINISH_BOUNCE_WGSL`), with the clouds' bindings where they are traced, and the views of the payload (`ptVisualizeWgsl`) that take its place; with `weighted`, over the materials that carry the weight of the closure chosen (`ptHitMaterialStride`). */

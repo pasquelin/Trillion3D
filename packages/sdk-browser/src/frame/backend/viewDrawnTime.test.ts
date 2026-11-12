@@ -16,8 +16,8 @@ import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { worldTimeMoved } from '../../materials/graph/clocks.ts'
 
 test('each view keeps the world’s time its last image was drawn at', async () => {
-  let now = 4
-  const { rt } = await drawnQuad({ worldClock: () => now })
+  const now = Float64Array.of(4)
+  const { rt } = await drawnQuad({ worldClock: now })
   renderWebgpuPages(rt, camera())
   await flushWebgpuPages(rt)
   assert.equal(rt.run.drawnTime, 4, 'the main view’s image drawn at the world’s time')
@@ -26,7 +26,7 @@ test('each view keeps the world’s time its last image was drawn at', async () 
   useWebgpuView(rt, side)
   assert.ok(Number.isNaN(rt.run.drawnTime), 'a view aside drew none yet')
   assert.equal(worldTimeMoved(rt), true)
-  now = 5
+  now[0] = 5
   renderWebgpuPages(rt, awayCamera())
   await flushWebgpuPages(rt)
   assert.equal(rt.run.drawnTime, 5)
@@ -37,8 +37,8 @@ test('each view keeps the world’s time its last image was drawn at', async () 
 })
 
 test('a pass of an image reads the time of the view’s last image, its own stamped once it is drawn', async () => {
-  let now = 4
-  const { rt } = await drawnQuad({ worldClock: () => now })
+  const now = Float64Array.of(4)
+  const { rt } = await drawnQuad({ worldClock: now })
   // The cut's entry (`renderGpuCut`) marks its start: what a pass of the image reads there.
   const seen: boolean[] = []
   let start = 0
@@ -52,26 +52,26 @@ test('a pass of an image reads the time of the view’s last image, its own stam
     renderWebgpuPages(rt, at)
     await flushWebgpuPages(rt)
   }
-  now = 4.016
+  now[0] = 4.016
   await draw(awayCamera())
   await draw(camera())
-  now = 4.032
+  now[0] = 4.032
   await draw(awayCamera())
   assert.deepEqual(seen, [true, false, true], 'moved, paused, moved again since the last image')
   assert.equal(rt.run.drawnTime, 4.032, 'the last image’s time, stamped once drawn')
 })
 
 test('a frame that draws no image stamps no time: the view keeps its last image’s', async () => {
-  let now = 4
-  const { rt } = await drawnQuad({ worldClock: () => now })
+  const now = Float64Array.of(4)
+  const { rt } = await drawnQuad({ worldClock: now })
   assert.ok(rt.run.gpuSelection, 'the quad is cut')
-  now = 4.032
+  now[0] = 4.032
   renderWebgpuPages(rt, awayCamera())
   await flushWebgpuPages(rt)
   assert.equal(rt.run.drawnTime, 4.032)
   // The root cover not resident: the cut waits, and the frame draws no image (`renderGpuCut`).
   Object.defineProperty(rt.services.bootstrapState, 'ready', { get: () => false })
-  now = 5
+  now[0] = 5
   renderWebgpuPages(rt, camera())
   assert.deepEqual([rt.run.frameHeld, rt.run.heldEmpty], [false, false], 'the frame was not held')
   assert.equal(rt.run.drawnTime, 4.032, 'the time of the view’s last image')

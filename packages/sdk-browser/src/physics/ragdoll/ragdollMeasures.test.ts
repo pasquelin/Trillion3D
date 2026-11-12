@@ -9,7 +9,7 @@ import { humanoid, ragdollPage } from './ragdoll.fixture.ts'
 import { FOOTED, withFeet } from './ragdollFeet.fixture.ts'
 import { makeRagdoll } from './ragdollCode.ts'
 import { createFrames } from './ragdollFrames.ts'
-import { rigOf } from './ragdollMake.ts'
+import { scaledRigOf } from './ragdollMake.ts'
 import { measureBody } from './ragdollMeasures.ts'
 
 const near = (actual: number, expected: number, what: string) =>
@@ -116,7 +116,7 @@ test("bones under a turned root bone, as Blender's armature, rest and measure as
     armature = humanoid([-Math.SQRT1_2, 0, 0, Math.SQRT1_2])
   const [a, b] = [plain, armature].map(({ model }) => makeRagdoll(model).measures)
   for (const what of ['height', 'leg', 'arm'] as const) near(b[what], a[what], what)
-  const [restA, restB] = [plain, armature].map((figure) => rigOf(figure).rig.rest)
+  const [restA, restB] = [plain, armature].map((figure) => scaledRigOf(figure).rig.rest)
   restA.forEach(({ p, q }, k) => {
     for (let i = 0; i < 3; i++) near(restB[k].p[i], p[i], `part ${k}'s place ${i}`)
     const dot = q.reduce((sum, v, i) => sum + v * restB[k].q[i], 0)

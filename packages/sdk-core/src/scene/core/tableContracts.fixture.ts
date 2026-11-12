@@ -8,7 +8,7 @@ export const hasCode =
 
 /** Tables at the versions this runtime reads, every table empty. */
 export const tables = () => ({
-  version: 11,
+  version: 12,
   nodeTableVersion: 7,
   materialTableVersion: 6,
   geometryTableVersion: 1,

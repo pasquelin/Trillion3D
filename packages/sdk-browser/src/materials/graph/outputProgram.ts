@@ -70,7 +70,7 @@ export interface RasterProgram {
 
 /** What a kind of raster output accepts: the passes whose programs it evaluates, how its
  *  declarations are named, and what it refuses, in this order — a reader that sees no world position,
- *  camera, normal or vertex colour (`blind` names it and its verb: `the rasters, which have`), what
+ *  camera, normal, vertex colour or instance (`blind` names it and its verb: `the rasters, which have`), what
  *  `accept` throws on (naming why), an output that names more than one texture set, and one that
  *  names another set than the outputs `sameSetAs` lists, which a row carries one set for
  *  (`message` says it). The texture set it reads is the result. */
@@ -78,6 +78,9 @@ export interface RasterRules {
   readonly kinds: readonly ProgramKind[]
   readonly suffix: (program: SurfaceProgram) => string
   readonly blind?: string
+  /** What a copy carries (`perInstanceRandom`, `perInstanceFadeAmount`) is read all the same: the
+   *  reader gives it from the drawn cluster's record (`instanceMask`). */
+  readonly instances?: boolean
   readonly accept?: (program: SurfaceProgram, uses: Uses, textures: boolean) => void
   readonly sameSetAs?: {
     readonly others: (program: SurfaceProgram) => readonly (RasterProgram | undefined)[]
@@ -93,9 +96,10 @@ function acceptedSet(
   uses: Uses,
   textures: boolean,
 ) {
-  if (rules.blind && (uses.position || uses.normal || uses.colour))
+  const instance = uses.instance && !rules.instances
+  if (rules.blind && (uses.position || uses.normal || uses.colour || instance))
     throw graphError(
-      `the ${output} output is read by ${rules.blind} no world position, camera, normal or vertex colour`,
+      `the ${output} output is read by ${rules.blind} no world position, camera, normal, vertex colour or instance`,
     )
   rules.accept?.(program, uses, textures)
   const set = singleSetOf(uses.sets, `${output} output`)

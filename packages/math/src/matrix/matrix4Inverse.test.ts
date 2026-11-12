@@ -87,7 +87,8 @@ test('invertMatrix4: the bits of the cofactor rule, signs of zero, rounding and 
   for (let n = 0; n < 40000; n++) {
     const set = sets[n % sets.length]
     for (let i = 0; i < 16; i++) m[i] = set[next(set.length)]
-    invertMatrix4(out, m)
+    // Every other input a list: read into doubles first, the same numbers, the same bits.
+    invertMatrix4(out, n % 2 === 0 ? m : Array.from(m))
     if (out.every((v) => v === 0)) singular++
     assertBits(out, cofactorsThenScale(m), `input ${n}: ${m}`)
   }

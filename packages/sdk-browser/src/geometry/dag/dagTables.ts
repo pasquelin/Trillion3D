@@ -1,6 +1,6 @@
 import type { PackedDag } from './types.ts'
 import { primitiveFrameWords } from './worlds/worlds.ts'
-import { createCameraFrames } from './cameraFrames.ts'
+import { createCameraFrames, type DagGroup } from './cameraFrames.ts'
 import { DAG_UNIFORM_BYTES } from './shader/viewsWgsl.ts'
 import { cameraCutBuffers, makeDagBuffer } from './bufferTable.ts'
 import { createDagList } from './lists/listCap.ts'
@@ -48,7 +48,8 @@ function rowBuffers(own: CutMakers['own'], rows: ReturnType<typeof cameraCutBuff
   }
 }
 
-/** The group the kernels bind. */
+/** The group the kernels bind; the placements' records too once the cut runs its variant for copies
+ *  (`DagGroup.copies`, `cutCopies.ts`). */
 function bindingGroup(t: {
   uniforms: GPUBuffer
   list: ReturnType<typeof createDagList>
@@ -58,7 +59,7 @@ function bindingGroup(t: {
   edges: GPUBuffer
   cutTables: ReturnType<typeof createCutTables>
   treeTable: ReturnType<typeof createTreeTable>
-}) {
+}): DagGroup {
   return {
     cutView: t.uniforms,
     out: t.list.output,

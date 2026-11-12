@@ -22,6 +22,9 @@
  *                           mark, the node of the parent (`PARENT_WORD`)
  *   nodes    rgba32uint     the cut's nodes (`../../geometry/dag/nodeTable.ts`): the root's box, the
  *                           parent's ball and error
+ *   copyRecords  array<PlacementInfo>  in a session that draws copies that fade alone (`copies`): the
+ *                           placements' records, whose copy that fades holds in its leaf's box the
+ *                           point it is culled at by its draw distance (`leafWithCullPoint`)
  */
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
@@ -37,7 +40,7 @@ import { CARRIED_BOX_WGSL } from '../compose/gpuComposeDerivedWgsl.ts'
 import { NODE_MAX, NODE_MIN, PARENT_ERROR, PARENT_SPHERE } from '../../geometry/dag/nodeLayout.ts'
 import { markReachWgsl, reachUnboundedWgsl } from '../../deformation/halfFloat.ts'
 import { nodeTableWgsl } from '../../geometry/dag/nodeTable.ts'
-import { dAdd, dSub } from '../../../../math/src/wgsl/double.ts'
+import { dAdd, dMax, dMin, dSub } from '../../../../math/src/wgsl/double.ts'
 import { LISTED_ROOTS_WGSL } from '../roots/listedRootsWgsl.ts'
 import {
   frameTableWgsl,
@@ -48,16 +51,59 @@ import {
 } from '../../geometry/dag/frameTable.ts'
 import { doubleAsSingle, fromF32 } from '../../../../math/src/wgsl/f32.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { wgslFn } from '../../../../math/src/wgsl/decl.ts'
+import { copyRecordsWgsl } from '../../geometry/dag/shader/copyCullWgsl.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 
 /** The bindings of the cut's frame words and of its nodes, read (`frameTableWgsl`,
  *  `nodeTableWgsl`). */
 export const TREE_LEAVES_FRAMES_BINDING = 4,
-  TREE_LEAVES_NODES_BINDING = 5
+  TREE_LEAVES_NODES_BINDING = 5,
+  /** The binding of the placements' records, in the text of a session that draws copies that fade. */
+  TREE_LEAVES_RECORDS_BINDING = 6
 
-/** The pass's text: one thread a placement, each writing its leaf (`writeLeaf`). */
-export const TREE_LEAVES_WGSL = wgslProgram(
-  `override ${LEAF_STRIDE_CONSTANT}:u32=${LEAF_DOUBLES}u;
+/** Box `box` of placement `w` at `world` (six doubles, its minima then its maxima), grown to hold
+ *  the point the placement is culled at by its draw distance when it is a copy that fades
+ *  (`copyCullPoint`, the whole copy's centre) carried by the world: the cut measures such a copy
+ *  there (`copyCullCentre`), and the groups of the tree, fitted over the leaves, then hold it, as
+ *  the reference's chunk holds the bounds of its instances, each culled at its bounds' centre
+ *  (`SceneCullingBuildExplicitBounds.usf`). Any other placement's box as it is. */
+const LEAF_CULL_POINT_WGSL = wgslFn(
+  'leafWithCullPoint',
+  [copyRecordsWgsl(0, TREE_LEAVES_RECORDS_BINDING), fromF32, affineAxis, dMin, dMax],
+  `fn leafWithCullPoint(w:u32,world:array<vec2u,16>,box:array<vec2u,6>)->array<vec2u,6>{
+ let copy=copyCullPoint(w);
+ if(copy.w==0.0){return box;}
+ let x=fromF32(bitcast<u32>(copy.x));let y=fromF32(bitcast<u32>(copy.y));let z=fromF32(bitcast<u32>(copy.z));
+ var held=box;
+ for(var a=0u;a<3u;a++){
+  let p=affineAxis(world,a,x,y,z);
+  held[a]=dMin(held[a],p);held[3u+a]=dMax(held[3u+a],p);
+ }
+ return held;
+}`,
+)
+
+/** The declarations the pass's text reads, in either text (`treeLeavesWgsl`). */
+const TREE_LEAVES_PARTS = [
+  LISTED_ROOTS_WGSL,
+  fromF32,
+  doubleAsSingle,
+  affineAxis,
+  markReachWgsl,
+  reachUnboundedWgsl,
+  dAdd,
+  dSub,
+  CARRIED_BOX_WGSL,
+  nodeTableWgsl('nodes', { group: 0, binding: TREE_LEAVES_NODES_BINDING }),
+  frameTableWgsl('frames', { group: 0, binding: TREE_LEAVES_FRAMES_BINDING, access: 'read' }),
+]
+
+/** The pass's text: one thread a placement, each writing its leaf (`writeLeaf`); with `copies`, the
+ *  text of a session that draws copies that fade (`leafWithCullPoint`). */
+export const treeLeavesWgsl = (copies: boolean) =>
+  wgslProgram(
+    `override ${LEAF_STRIDE_CONSTANT}:u32=${LEAF_DOUBLES}u;
 @group(0) @binding(1) var<storage,read> worlds:array<vec2u>;
 @group(0) @binding(2) var<storage,read_write> members:array<vec2u>;
 @group(0) @binding(3) var<storage,read> ranks:array<u32>;
@@ -101,7 +147,7 @@ fn writeLeaf(w:u32){
   lo[a]=dSub(fromF32(nodesWord(root,${NODE_MIN}u+a)),reach);
   hi[a]=dAdd(fromF32(nodesWord(root,${NODE_MAX}u+a)),reach);
  }
- let box=carriedBox(world,lo,hi);
+ let box=${copies ? 'leafWithCullPoint(w,world,carriedBox(world,lo,hi))' : 'carriedBox(world,lo,hi)'};
  for(var k=0u;k<${BOX_VALUES}u;k++){members[w*${LEAF_STRIDE_CONSTANT}+k]=box[k];}
  if(${LEAF_STRIDE_CONSTANT}>${PARENT_LEAF}u){writeParentLeaf(w,world,mark);}
 }
@@ -109,17 +155,8 @@ fn writeLeaf(w:u32){
  let w=listedRank(g,n);
  if(w!=NO_INDEX){writeLeaf(w);}
 }`,
-  [
-    LISTED_ROOTS_WGSL,
-    fromF32,
-    doubleAsSingle,
-    affineAxis,
-    markReachWgsl,
-    reachUnboundedWgsl,
-    dAdd,
-    dSub,
-    CARRIED_BOX_WGSL,
-    nodeTableWgsl('nodes', { group: 0, binding: TREE_LEAVES_NODES_BINDING }),
-    frameTableWgsl('frames', { group: 0, binding: TREE_LEAVES_FRAMES_BINDING, access: 'read' }),
-  ],
-)
+    [...TREE_LEAVES_PARTS, ...(copies ? [LEAF_CULL_POINT_WGSL] : [])],
+  )
+
+/** The pass's text in a session that draws no copy that fades, which binds no record. */
+export const TREE_LEAVES_WGSL = treeLeavesWgsl(false)
