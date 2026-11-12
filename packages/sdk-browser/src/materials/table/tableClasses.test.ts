@@ -6,6 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sessionClasses } from './tableClasses.ts'
+import { layers } from './materialTable.fixture.ts'
 import { createShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import { rowFlags, surfaceRow, type SurfaceRow } from '../../geometry/rows/surfaceRow.ts'
 import { emptyGeometryBlock, type GeometryBlock } from '../../geometry/rows/page/pageRowMaterial.ts'
@@ -17,7 +18,7 @@ import { Texture as WorldTexture } from '../../../../sdk-core/src/world/texture/
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import type { SurfaceDisplacement } from '../../visibility/materialType.ts'
 
-type Layers = { mapLayer: Map<Texture, number>; dataLayer: Map<Texture, number> }
+type Layers = ReturnType<typeof layers>
 
 /** A block of a triangle's three vertices, uv and normals, and `more` besides. */
 const blockWith = (more: Partial<GeometryBlock>): GeometryBlock => ({
@@ -27,16 +28,16 @@ const blockWith = (more: Partial<GeometryBlock>): GeometryBlock => ({
 })
 
 /**
- * `surface` worn by one page on a geometry of block `block`, its census taken over `layers`, and
- * the session's classes as the table asks them (`sessionClasses`), each pipeline still compiling,
+ * `surface` worn by one page on a geometry of block `block`, its census taken over `l`, and the
+ * session's classes as the table asks them (`sessionClasses`), each pipeline still compiling,
  * every start noted by kind and key.
  */
-function wornOn(surface: PageSurface, block: GeometryBlock, layers: Layers) {
+function wornOn(surface: PageSurface, block: GeometryBlock, l: Layers) {
   const attributes = {}
   const census = createShadeCensus(
     [{ material: surface, attributes, transparent: false } as unknown as PageRec],
     new Map([[attributes, block]]),
-    layers,
+    l,
   )
   const started: string[] = []
   const pipe = (kind: string) => (key: number) => ({
@@ -113,7 +114,7 @@ const MOVES: {
 test('a surface whose rows move in place waits on the classes they take on each geometry it is worn on, alone, each started', () => {
   for (const { what, move, on } of MOVES)
     for (const { block: attributes, moves, displaced } of on) {
-      const l: Layers = { mapLayer: new Map(), dataLayer: new Map() }
+      const l = layers()
       const { surface, worn, ahead } = move(l)
       const block = blockWith(attributes)
       const { classes, started } = wornOn(surface, block, l)
@@ -137,7 +138,7 @@ test('a surface whose rows move in place waits on the classes they take on each 
 })
 
 test('a class the rows draw under already is not waited on, nor one waited on already', () => {
-  const l: Layers = { mapLayer: new Map(), dataLayer: new Map() }
+  const l = layers()
   const { surface, worn, ahead } = MOVES[0].move(l)
   const { classes } = wornOn(surface, blockWith({ hasColor: true }), l)
   const waits = { keys: [] as number[], displaced: [] as number[] }
