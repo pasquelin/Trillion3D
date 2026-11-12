@@ -216,34 +216,60 @@ export const MESH_BUILD_SETTINGS = /* @__PURE__ */ (() =>
 /** How a mesh's source is read as the compiler reads it, each left out when not named: never an
  *  HLOD layer's, whose builders keep the frames they make. */
 export type MeshInputSettingsWire = {
+  /** Rebuilds every normal from the triangles (`true`), or keeps the source's (`false`). */
   recomputeNormals?: boolean
+  /**
+   * Rebuilds every stored tangent from the triangles (`true`), or keeps the source's (`false`),
+   * when the normals are kept too.
+   */
   recomputeTangents?: boolean
+  /**
+   * Whether rebuilt tangents are MikkTSpace's (`true`), or the sum of their triangles' (`false`).
+   */
   useMikkTSpace?: boolean
+  /**
+   * Whether rebuilt normals weigh each triangle by its area and angle (`true`), or alike (`false`).
+   */
   computeWeightedNormals?: boolean
+  /**
+   * How far apart, in metres on every axis, a skinned mesh's corners may lie and still be welded.
+   */
   skinnedWeldPosition?: number
+  /** How far apart, on every axis, a skinned mesh's unit normals may differ and still be welded. */
   skinnedWeldNormal?: number
+  /** How far apart a skinned mesh's texture coordinates may differ and still be welded. */
   skinnedWeldTexture?: number
 }
 /** How a voxelized mesh's voxels are sampled as the compiler reads it, each left out when not named:
  *  a `voxel` layer's `meshBuild` names these alone, a `merge` or `simplify` layer's none. */
 export type MeshVoxelSettingsWire = {
+  /** How many rays are cast across each voxel to sample its surface, a whole number from 0. */
   voxelRays?: number
+  /** The level of the DAG from which every group is voxels, a whole number; 0 by default. */
   voxelLevel?: number
+  /** How far back, in voxel sides, each ray starts before its voxel, a number; 0 by default. */
   voxelBackUp?: number
+  /** Whether a voxel's rays run along its three axes alone (`true`), or in every direction. */
   voxelSeparable?: boolean
+  /** Whether a voxel fits a normal distribution to the normals its rays hit (`true`, the default). */
   voxelNdf?: boolean
+  /** Whether a voxel keeps its coverage (`true`), or hands it over to its neighbours (`false`). */
   voxelOpacity?: boolean
 }
 /** Whether a mesh's assembly is built, as the compiler reads it, left out when not named: never an
  *  HLOD layer's, whose actors' meshes have none. */
 export type MeshAssemblySettingsWire = {
+  /** Whether the assembly named by the mesh's glTF `extras.assembly` is built; false by default. */
   allowAssemblies?: boolean
 }
 /** The mesh cards' settings as the compiler reads them, each left out when not named: never an
  *  HLOD layer's, whose cells' cards are built at the scene's. */
 export type MeshCardsSettingsWire = {
+  /** The most cards kept for a mesh, a whole number from 0 to `MAX_MESH_CARDS`; 12 by default. */
   maxMeshCards?: number
+  /** How much of a card's box face the mesh's surfaces must fill to keep it, from 0 to 1. */
   meshCardMinDensity?: number
+  /** How squarely a surface must face a card's direction to be covered by it, from 0 to 1. */
   meshCardNormalThreshold?: number
 }
 /** One source's mesh build settings as the compiler reads them, each left out when not named. */
@@ -253,17 +279,33 @@ export type MeshBuildSettingsWire = MeshInputSettingsWire &
   MeshDistanceFieldSettingsWire &
   MeshCardsSettingsWire &
   MeshDisplacementBakeSettingsWire & {
+    /** Whether the mesh's pages store its build's tangents (`true`); false by default. */
     storedTangents?: boolean
+    /** The share of the source triangles the finest level may hold, from 0 to 1; 1 keeps all. */
     keptTriangles?: number
+    /** The error the finest level must reach, at least 0, in percent of the mesh's size. */
     trimmedError?: number
+    /**
+     * Whether a triangle with two corners within 200 nanometres of each other on every axis is
+     * dropped (`true`), or only one whose corners coincide (`false`, the default).
+     */
     dropNearCollapsed?: boolean
+    /** How much of the mesh stays resident whatever the view, in KiB, a whole number from 0. */
     alwaysResidentKib?: number
+    /** The bits of the mesh's position grid, a whole number; left out, it follows its density. */
     positionPrecision?: number
+    /**
+     * The bits of each axis of the mesh's octahedral normals, from 1 to the page format's maximum.
+     */
     normalPrecision?: number
+    /**
+     * The bits of the angle of the mesh's stored tangents, from 0 to the page format's maximum.
+     */
     tangentPrecision?: number
   }
 /** The mesh build settings as the compiler reads them (`resolveMeshBuild` writes them). */
 export type MeshBuildWire = MeshBuildSettingsWire & {
+  /** The rules setting the meshes of the objects each names by `match`, in order. */
   objects?: (MeshBuildSettingsWire & { match: HlodWireMatch })[]
 }
 
@@ -315,8 +357,14 @@ export type HlodBuiltMeshWire = Omit<
   | keyof MeshCardsSettingsWire
   | keyof MeshDisplacementBakeSettingsWire
 > & {
+  /** How the mesh keeps its shape as its DAG is built: `none`, or `area`; `none` by default. */
   shapePreservation?: HlodShapePreservation
+  /** The bound on the edges a simplification makes, at least 0; 0 bounds nothing, the default. */
   edgeLengthBound?: number
+  /**
+   * Whether simplification takes texture coordinates from the vertices a collapse keeps (`true`),
+   * rather than solving them (`false`, the default).
+   */
   holdTextureCoordinates?: boolean
 }
 /** A layer's `meshBuild` as the compiler reads it: a `merge` or `simplify` layer's, naming how the

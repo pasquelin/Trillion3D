@@ -5,12 +5,21 @@ import { ruledLightSettings } from './lightNumbers.ts'
 /** What a page may pass to a light about its contact shadows and its indirect lighting factor: the fields of
  *  `LIGHT_CONTACT_SHADOW_RULES`, whose rules say what each takes; every kind of light has them. */
 export interface LightContactShadowParameters {
+  /** The length of the contact shadow ray, in screen units unless `contactShadowLengthInWorldSpace`;
+   *  0, the default, casts none. */
   contactShadowLength?: number
+  /** Whether the contact shadow ray's length is in metres, off by default. */
   contactShadowLengthInWorldSpace?: boolean
+  /** How dark the contact shadow is where it meets a casting surface, 0 to 1; 1 by default. */
   contactShadowCastingIntensity?: number
+  /** How dark it is where it meets a surface that casts none, 0 to 1; 0 by default. */
   contactShadowNonCastingIntensity?: number
+  /** The factor on the light the light gives the scene's indirect lighting, 1 by default. */
   indirectLightingIntensity?: number
+  /** Whether the light's shadow is ray traced: `'disabled'`, `'useProjectSetting'` (the default)
+   *  or `'enabled'`. */
   castRayTracedShadow?: CastRayTracedShadow
+  /** The rays a pixel casts to this light when it is ray traced, 1 by default; at least 1. */
   rayTracedShadowSamplesPerPixel?: number
 }
 
