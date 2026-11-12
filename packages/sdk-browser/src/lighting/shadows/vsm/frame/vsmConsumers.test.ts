@@ -44,9 +44,11 @@ function boundAt(group: GPUBindGroupDescriptor, binding: number) {
   const entry = [...group.entries].find((given) => given.binding === binding)
   return (entry?.resource as GPUBufferBinding | undefined)?.buffer
 }
-/** Whether an entry of `group` binds `buffer`. */
+/** Whether an entry of `group` binds `buffer`; an entry with no resource, which a stand-in runtime leaves, binds none. */
 const binds = (group: GPUBindGroupDescriptor, buffer: GPUBuffer) =>
-  [...group.entries].some((entry) => (entry.resource as GPUBufferBinding).buffer === buffer)
+  [...group.entries].some(
+    (entry) => (entry?.resource as GPUBufferBinding | undefined)?.buffer === buffer,
+  )
 
 /** What the blends' lighting and group read of a runtime whose blends are made on `layout`: the device, its stand-ins
  *  and the front's radiance; nothing of a scene. */
