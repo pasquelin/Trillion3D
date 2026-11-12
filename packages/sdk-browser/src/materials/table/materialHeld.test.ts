@@ -1,16 +1,13 @@
 // A value written in place that moves a surface's rows into a resolve class not compiled yet leaves
 // its rows and its record as they were, the class it wore drawn with the values it wore, until the
 // new class landed (`materialHold.ts`): never a class drawn over a record laid out for another. A
-// record its material and its variants read is held with the rows of all of them, what joins
-// wearing it waits for the hold to end, and a slot the rows worn name stays resident meanwhile.
+// record its material and its variants read is held with the rows of all of them, and what joins
+// wearing it waits for that hold to end. The slots it reads: `materialHeldSlots.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setImmediate as turn } from 'node:timers/promises'
 import { createMaterialTable } from './materialTable.ts'
-import { F, layers, sentWords } from './materialTable.fixture.ts'
+import { F, facts, landWhenTold, layers, sentWords, settledNow } from './materialTable.fixture.ts'
 import { MATERIAL_RECORD_WORDS } from './materialLayout.ts'
-import type { TableClasses } from './materialHold.ts'
-import type { SurfaceRow } from '../../geometry/rows/surfaceRow.ts'
 import { surfaceOf, type PageSurface } from '../../geometry/pages/surface.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import { surfaceVariant } from '../../geometry/pages/surfaceVariant.ts'
@@ -41,25 +38,10 @@ function programId(surface: GraphSurface) {
   return program.id
 }
 
-/** What the classes were told of a move: the surface, and whether its rows wore and would wear
- *  vertex colours and a second UV set. */
-type Asked = { mat: object; worn: [boolean, boolean]; ahead: [boolean, boolean] }
-const facts = (row: SurfaceRow): [boolean, boolean] => [row.vertexColors, row.readsExtraUv]
-
-/** A table whose classes land once `compiled` says so: every move it is told noted, one class of
- *  key 1 waited on for each. */
+/** A table whose classes land once the test says so (`landWhenTold`). */
 function holding() {
   const table = createMaterialTable()
-  const state = { compiled: false, asked: [] as Asked[], landedAsked: 0 }
-  const classes: TableClasses = {
-    added(mat, worn, ahead, waits) {
-      state.asked.push({ mat, worn: facts(worn), ahead: facts(ahead) })
-      if (!waits.keys.includes(1)) waits.keys.push(1)
-    },
-    landed: () => (state.landedAsked++, state.compiled),
-  }
-  table.takeClassesBy(classes)
-  return { table, state }
+  return { table, state: landWhenTold(table) }
 }
 
 /** The surfaces `table` hands as released now (`followReleased`), none when it hands none. */
@@ -89,7 +71,13 @@ function recordAndRows() {
 const colouredOf = (plain: PageSurface) =>
   surfaceVariant(plain, new Map(), { vertexColors: true, flatShading: false, twoSided: false })
 
-test('a surface whose graph is replaced in place keeps the record and the rows it wore until the new classes landed, then takes both in one follow', () => {
+/** `surface`'s cutoff written in place. */
+function cut(surface: PageSurface, cutoff: number) {
+  surface.alphaTest = cutoff
+  surfaceWritten(surface)
+}
+
+test('a surface whose graph is replaced in place keeps the record and the rows it wore until the new classes landed, then takes both in one follow; the device dropped, none released is kept', () => {
   const { table, state, l, drawn } = recordAndRows()
   const worn = wearing(paint())
   const tinted = programId(worn)
@@ -108,6 +96,16 @@ test('a surface whose graph is replaced in place keeps the record and the rows i
   assert.deepEqual(now, { rows: noisy, record: noisy }, 'the rows and the record it now wears')
   assert.deepEqual(releasedOf(table), [worn], 'released once')
   assert.equal(releasedOf(table), undefined)
+  // Held and released again, then the device dropped before a frame read it: no reader after it
+  // hears it.
+  state.compiled = false
+  worn.graph = paint()
+  worn.version++
+  assert.deepEqual(drawn(worn), now, 'held again')
+  state.compiled = true
+  table.follow(l)
+  table.dispose()
+  assert.equal(releasedOf(table), undefined, 'the device dropped: none kept')
 })
 
 test('a held record is read again at a write, and each follow asks only whether its classes landed', () => {
@@ -117,14 +115,12 @@ test('a held record is read again at a write, and each follow asks only whether 
   table.surface(worn, l)
   // Its journal opened: the writes from now on are heard.
   table.follow(l)
-  worn.alphaTest = 0.5
-  surfaceWritten(worn)
+  cut(worn, 0.5)
   assert.equal(table.follow(l), false, 'held: no row to write')
   assert.equal(state.asked.length, 1)
   for (let frame = 0; frame < 3; frame++) table.follow(l)
   assert.equal(state.asked.length, 1, 'no row read ahead while nothing was written')
-  worn.alphaTest = 0.25
-  surfaceWritten(worn)
+  cut(worn, 0.25)
   table.follow(l)
   assert.equal(state.asked.length, 2, 'the write read once')
 })
@@ -207,72 +203,60 @@ test('a surface first read while its record is held writes no record, takes the 
   const coloured = colouredOf(plain)
   assert.deepEqual(drawn(coloured), { rows: noisy, record: tinted }, 'the record kept as worn')
   assert.deepEqual(drawn(plain), { rows: tinted, record: tinted }, 'the rows worn kept theirs')
-  let ended = false
   const held = table.holdEnds([coloured])
   assert.ok(held, 'its join waits on the hold')
-  void held.then(() => (ended = true))
   table.follow(l)
-  await turn()
-  assert.equal(ended, false, 'not before the classes landed')
+  assert.equal(await settledNow(held), false, 'not before the classes landed')
   state.compiled = true
   table.follow(l)
-  // A turn, never the promise itself: a hold that never ends fails, never hangs.
-  await turn()
-  assert.equal(ended, true, 'the hold ended')
+  assert.equal(await settledNow(held), true, 'the hold ended')
   assert.equal(table.holdEnds([coloured]), undefined)
   for (const surface of [plain, coloured])
     assert.deepEqual(drawn(surface), { rows: noisy, record: noisy }, 'what both now wear')
 })
 
-test('a colour edit tells no move, and a follow with no held record walks no set but its journal', () => {
-  const { table, state } = holding()
+test('a join waiting on a held record wakes once that hold ended, never at the end of another', async () => {
+  const { table } = holding()
   const l = layers()
-  const worn = surfaceOf(G.basicSurface())
-  table.surface(worn, l)
+  const [one, two] = [0, 1].map(() => surfaceOf(G.basicSurface()))
+  for (const surface of [one, two]) table.surface(surface, l)
   table.follow(l)
-  worn.baseColor = [0.25, 0.5, 0.75]
-  surfaceWritten(worn)
-  assert.equal(table.follow(l), false)
-  assert.deepEqual([state.asked, state.landedAsked], [[], 0], 'no class asked: none may move')
-  const iterate = Set.prototype[Symbol.iterator]
-  let walked = 0
-  Set.prototype[Symbol.iterator] = function (this: Set<unknown>) {
-    walked++
-    return iterate.call(this)
-  } as typeof iterate
-  try {
-    table.follow(l)
-  } finally {
-    Set.prototype[Symbol.iterator] = iterate
-  }
-  assert.equal(walked, 1, 'the journal alone')
+  cut(one, 0.5)
+  cut(two, 0.5)
+  table.follow(l)
+  const waits = table.holdEnds([one])
+  assert.ok(waits, 'its join waits on the hold of its record')
+  // The other's cutoff taken off: its rows move back to the class they wear, its hold ends.
+  cut(two, 0)
+  table.follow(l)
+  assert.equal(await settledNow(waits), false, 'not woken by the end of another hold')
+  cut(one, 0)
+  table.follow(l)
+  assert.equal(await settledNow(waits), true, 'woken once its own ended')
 })
 
-test('a slot the rows of a held record name stays resident until the hold ended, then is given back; the device dropped, none is', () => {
-  for (const ends of ['landed', 'dropped'] as const) {
-    const { table, state } = holding()
-    const given: string[] = []
-    table.giveSlotsBackBy((kind, slot) => void given.push(`${kind} ${slot}`))
-    const l = layers()
-    const map = new WorldTexture() as unknown as Texture
-    l.mapLayer.set(map, 3)
-    const worn = surfaceOf(G.basicSurface({ map }))
-    table.surface(worn, l)
-    table.follow(l)
-    assert.equal(table.keepSlot('color', 3), false, 'none held: given back at once')
-    worn.alphaTest = 0.5
-    surfaceWritten(worn)
-    table.follow(l)
-    assert.deepEqual(
-      [table.keepSlot('color', 3), table.keepSlot('color', 4), table.keepSlot('data', 3)],
-      [true, false, false],
-      'the colour slot its rows worn name kept, no other',
-    )
-    if (ends === 'landed') {
-      state.compiled = true
-      table.follow(l)
-    } else table.dispose()
-    assert.deepEqual(given, ends === 'landed' ? ['color 3'] : [], `${ends}: given back`)
-    assert.equal(table.holdEnds([worn]), undefined, `${ends}: no hold left`)
+test('a colour edit tells no move and reads each wearer once, its variant included, as a write did before a write could hold; a follow with nothing written reads nothing', () => {
+  const { table, state } = holding()
+  const l = layers()
+  const map = new WorldTexture() as unknown as Texture
+  l.mapLayer.set(map, 3)
+  // The colour atlas counts its slots read: a record and the rows of a surface each read its map's.
+  let reads = 0
+  const slotOf = l.mapLayer.get.bind(l.mapLayer)
+  l.mapLayer.get = (texture) => (reads++, slotOf(texture))
+  const plain = surfaceOf(G.basicSurface({ map }))
+  const coloured = colouredOf(plain)
+  for (const surface of [plain, coloured]) table.surface(surface, l)
+  table.follow(l)
+  reads = 0
+  for (const surface of [plain, coloured]) {
+    surface.baseColor = [0.25, 0.5, 0.75]
+    surfaceWritten(surface)
   }
+  assert.equal(table.follow(l), false)
+  assert.deepEqual([state.asked, state.landedAsked], [[], 0], 'no class asked: none may move')
+  assert.equal(reads, 4, 'each wearer read for its record and its rows alone')
+  reads = 0
+  for (let frame = 0; frame < 3; frame++) table.follow(l)
+  assert.deepEqual([reads, state.landedAsked], [0, 0], 'nothing written: nothing read')
 })

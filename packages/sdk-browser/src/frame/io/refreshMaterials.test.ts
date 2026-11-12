@@ -19,6 +19,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { backendOf, quadScene, camera } from '../backend/testScenes.fixture.ts'
 import { PAGE_INFO } from '../../visibility/pageInfo.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
+import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 
 test('a blended surface rewritten in place reaches its record at the values refresh', async () => {
   installGpuGlobals()
@@ -127,7 +128,8 @@ test('an opaque surface turned masked cuts every cluster of its material', async
     backend.render(camera())
     await backend.flush()
     assert.equal(masked(), false, 'drawn as it was while the masked class compiles')
-    await new Promise(setImmediate)
+    // Every compile the device was asked landed, the masked class's among them.
+    await pipelinesSettled(device)
     backend.render(camera())
     await backend.flush()
     assert.equal(masked(), true, 'every cluster of the material cuts at its cutoff')

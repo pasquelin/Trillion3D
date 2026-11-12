@@ -76,9 +76,10 @@ const openedOn = async (paint: Paint) =>
 
 /**
  * A box worn with `make()`'s material drawn and settled, then `write` made to that material in
- * place on a device whose compiles are slow: the box's pixels before, each frame's verdict, the
- * answer it was held on, the box's pixels and the compiles in flight, the sessions opened, and how
- * far the settled image lies from a world opened on the material as written.
+ * place on a device whose compiles are slow: the box's pixels before, the frames none asked from
+ * the write on lands in (`SLOW`), each frame's verdict, the answer it was held on, the box's pixels
+ * and the compiles in flight, the sessions opened, and how far the settled image lies from a world
+ * opened on the material as written.
  */
 async function written(make: () => Paint, write: (paint: Paint) => void) {
   const { world, canvas, ready } = flatWorld('#000000')
@@ -106,7 +107,7 @@ async function written(make: () => Paint, write: (paint: Paint) => void) {
     write(fresh)
     const apart = apartOfImages(settled, await openedOn(fresh))
     const held = frames.filter(({ verdict }) => HELD_EMPTY_VERDICTS.has(verdict as never))
-    return { before, frames, held, apart, sessions: world.diagnostic.sessions }
+    return { before, slow: SLOW, frames, held, apart, sessions: world.diagnostic.sessions }
   } finally {
     world.dispose()
     canvas.remove()

@@ -10,14 +10,24 @@ import { Color } from '../../../../sdk-core/src/world/math/color.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { releaseWebgpuTexture } from '../io/appendTexture.ts'
+import { releaseWebgpuTexture, takeWebgpuTexture } from '../io/appendTexture.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import { redeclareSurface } from '../../geometry/pages/surfaceRecord.ts'
 import { materialRecordsSent } from '../../materials/table/materialRecordsSent.fixture.ts'
+import { landWhenTold } from '../../materials/table/materialTable.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { graphCompiles } from '../../materials/graph/compileOnce.ts'
 import { heldMaterialCopy } from '../../../../sdk-core/src/world/material/materialInstance.ts'
-import { SIDE, failures, openWorld, pages, picture, sent, world } from './sharedPages.fixture.ts'
+import {
+  SIDE,
+  failures,
+  openWorld,
+  pages,
+  picture,
+  sent,
+  world,
+  type Gpu,
+} from './sharedPages.fixture.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
 
 test('one texture worn in two worlds is sent once, its pages one set both read', async () => {
@@ -217,32 +227,51 @@ test('two worlds opening at once share one set of pages, the picture sent once',
   assert.equal(pages(gpu).length, 0, 'the last world gone, every page given back')
 })
 
-test('a slot a held record reads through the rows worn stays resident until the hold ended, then is given back', async () => {
-  installGpuGlobals()
-  const gpu = fakeDevice(BACKEND)
-  const map = picture()
+/** A world wearing `map` whose record a cutoff written in place holds (`landWhenTold`): the class
+ *  its rows move into compiles until the test lands it. */
+async function heldWorld(gpu: Gpu, map: ReturnType<typeof picture>) {
   const surface = G.basicSurface({ color: 0xffffff, map })
   const a = await world(gpu, surface)
-  const slot = a.slot(map)!,
-    atlas = a.rt.vis.textures!.color,
-    table = a.rt.vis.materialTable
-  // The class a write in place moves the surface's rows into compiles until the test lands it.
-  let compiled = false
-  table.takeClassesBy({
-    added: (_mat, _worn, _ahead, waits) => void waits.keys.push(1),
-    landed: () => compiled,
-  })
+  const table = a.rt.vis.materialTable
+  const told = landWhenTold(table)
   table.follow(a.rt.vis)
   surface.alphaTest = 0.5
   surfaceWritten(surface)
   table.follow(a.rt.vis)
+  /** The hold ended: its classes landed. */
+  const land = () => {
+    told.compiled = true
+    table.follow(a.rt.vis)
+  }
+  return { a, slot: a.slot(map)!, atlas: a.rt.vis.textures!.color, land }
+}
+
+test('a slot a held record reads through the rows worn stays resident until the hold ended, then is given back', async () => {
+  installGpuGlobals()
+  const map = picture()
+  const { a, slot, atlas, land } = await heldWorld(fakeDevice(BACKEND), map)
   // Its material let go of the map meanwhile: the session gives its slot back.
   releaseWebgpuTexture(a.rt, map, 'color')
   assert.equal(a.slot(map), undefined, 'the session wears it no more')
   assert.ok(!atlas.textures[slot].retired, 'resident: the held record reads it')
-  compiled = true
-  table.follow(a.rt.vis)
+  land()
   assert.ok(atlas.textures[slot].retired, 'given back once the hold ended')
+  assert.equal(failures(a), 0)
+  await a.close()
+})
+
+test('a slot kept for a hold that the session takes again before it ended stays its own: never given back by the hold', async () => {
+  installGpuGlobals()
+  const map = picture()
+  const { a, slot, atlas, land } = await heldWorld(fakeDevice(BACKEND), map)
+  releaseWebgpuTexture(a.rt, map, 'color')
+  // Its material wears the map again: the session takes the slot that stood resident.
+  assert.equal(await takeWebgpuTexture(a.rt, map, 'color'), slot, 'the same slot taken again')
+  land()
+  assert.ok(!atlas.textures[slot].retired, 'worn by the session: resident once the hold ended')
+  assert.equal(a.slot(map), slot)
+  releaseWebgpuTexture(a.rt, map, 'color')
+  assert.ok(atlas.textures[slot].retired, 'given back by the session alone')
   assert.equal(failures(a), 0)
   await a.close()
 })
