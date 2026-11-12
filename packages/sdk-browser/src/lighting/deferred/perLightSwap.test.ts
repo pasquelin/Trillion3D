@@ -2,7 +2,9 @@
 // the per-light path: what the path needs is swapped in, never held for. Every image is lit; until the path lands every local light is
 // lit by the batched loop — the image the batched configuration draws —, from the image after its landing by the path, the view told
 // of the landing. A pipeline the device refuses is said once by name, and the images go on with the batched loop. An image drawn
-// meanwhile binds no record of a light drawn alone and encodes no mask.
+// meanwhile binds no record of a light drawn alone and encodes no mask. With masks of their own, such an image projects the shadowed
+// lights in one pass and the loop reads that mask: red where it read the lighting's stand-in, every shadowed lamp dark until the path
+// landed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -11,6 +13,7 @@ import { SURFACE_COLOUR_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createDeferredLighting } from './deferred.ts'
 import { recorder } from './recorder.fixture.ts'
 import { binds, frameOf, kindsOf, perLightLights } from './perLightFrames.fixture.ts'
+import { drawsOwnMasks } from '../shadows/vsm/frame/vsmAskProjection.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
@@ -126,4 +129,48 @@ test('an image drawn while the path compiles binds no record of a light drawn al
   const colour = `render ${SURFACE_COLOUR_PASS}`
   assert.deepEqual(images[2].order, [colour, 'mask 0', colour, 'mask 1', colour])
   assert.equal(binds(images[2].groups, perLight.records), true, 'the path binds them once landed')
+})
+
+/** The packed mask the one-pass projection writes, as the lighting binds it (`vsmShadowMask`). */
+const LOCALS = {} as GPUTextureView
+
+/** One image under the lamp with masks of their own: the frame's entry asks the path for them (`askPerLightLights`, `packed`
+ *  false); before the bind the projection reads whether the lights can be drawn from them (`projectsOnePass`): where not, it
+ *  projects them in one pass and the lights read its mask (`LOCALS`). Whether it did, and what the image drew. */
+async function ownMaskImage(
+  made: Awaited<ReturnType<typeof shownLighting>>,
+  lights: ReturnType<typeof perLightLights>,
+) {
+  const direct = { lights: {} as GPUBuffer, ...LAMP }
+  made.lighting.askPerLight(direct, false)
+  const onePass = !drawsOwnMasks(lights.projected.ready, made.lighting, direct)
+  const perLight = onePass ? lights.packed : lights.perLight
+  const drawn = frameOf(made.gpu, () =>
+    made.draw({ ...LAMP, perLight, vsmMask: onePass ? LOCALS : undefined }),
+  )
+  await made.lighting.settle()
+  await pipelinesSettled(made.device)
+  return { onePass, ...drawn }
+}
+
+test('masks of their own, a lit key changed: each image the path cannot draw projects the shadowed lights in one pass and binds that mask, never the stand-in', async () => {
+  const made = await shownLighting()
+  const lights = perLightLights(made.gpu)
+  const images = []
+  for (let k = 0; k < 4; k++) images.push(await ownMaskImage(made, lights))
+  assert.deepEqual(
+    images.map(({ onePass }) => onePass),
+    [true, true, false, false],
+    'one pass while the lamp’s program, then its per-light pipelines, compile',
+  )
+  assert.deepEqual(
+    images.map(({ labels }) => drawsAlone(labels)),
+    [false, false, true, true],
+    'each light from its own mask once they landed',
+  )
+  for (const { lit, groups } of images.slice(0, 2)) {
+    assert.equal(lit, true)
+    assert.equal(binds(groups, LOCALS), true, 'the loop reads the one pass’s mask')
+    assert.equal(binds(groups, made.lighting.placeholders.vsmMask), false, 'never the stand-in')
+  }
 })

@@ -269,6 +269,11 @@ function variantAsks(variants: ContractVariants, onReady?: () => void) {
      *  are `awaited` and `bind`). */
     bounceReady: (direct: DirectLightResources) =>
       !!direct.bounceGrid && !!bounceProgram(direct, false, variants.peek)?.bounce,
+    /** Whether a frame lit with these resources draws its shadowed local lights one by one (`drawLights`): the program its bind will pick
+     *  has the per-light path's pipelines compiled — those that read the packed mask where `packed`, else those of masks of their own.
+     *  A pure read (`peek`): it asks and compiles nothing. The projection reads it before the bind (`projectsOnePass`). */
+    perLightDraws: (direct: DirectLightResources, packed: boolean) =>
+      !!variants.peek(...litKeyOf(direct)).program?.perLight.ready(packed),
     /** Swaps in the per-light path's pipelines (`PerLightProgram.swappedIn`) of the one program a frame lit with these resources binds (the one it is lent, else the toon program about to be lent, else the exact one), once the exact program is compiled:
      *  asked before the session's first image, which waits for them, started after it, no frame held — the frames meanwhile light every local light by the batched loop (`drawLights`) — and the view drawn again once they land (`landing`).
      *  Returns the compile of the program of the key itself while it is pending: the caller holds the frames on it before the first image, and its landing draws the view again after it (`onReady`). */
