@@ -164,8 +164,8 @@ export type SurfaceDeclaration = {
   /** What its graph's `worldPositionOffset` output asks of the offset (`VisMaterial.maxWorldPositionOffset`
    *  and the one after it). */
   readonly maxWorldPositionOffset?: number
-  /** True evaluates the world position offset in every pass.
-   *  @defaultValue false */
+  /** True evaluates the world position offset whatever the object's own switch and its distance
+   *  say; false lets them turn it off. @defaultValue false */
   readonly alwaysEvaluateWorldPositionOffset?: boolean
   /** True lets the clouds in front of a fogged, blended surface be laid over its fog (`VisMaterial.cloudFog`). */
   readonly cloudFog?: boolean
@@ -221,7 +221,7 @@ export type SurfaceDeclaration = {
   readonly transparent?: boolean
   /** How the surface is blended with what is behind it; `'normal'` where unsaid. */
   readonly blending?: Blending
-  /** True draws both faces of the surface in separate passes. @defaultValue false */
+  /** True draws a `'double'`-sided surface as its back, then its face. @defaultValue false */
   readonly twoSidedPasses?: boolean
   /** True multiplies the surface colour by the colours of its vertices. @defaultValue false */
   readonly vertexColors?: boolean
