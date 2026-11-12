@@ -15,6 +15,7 @@ import type {
   SurfaceOverlap,
   SurfaceQueryOptions,
 } from '../../foliage/surfaceQueries.ts'
+import { boxQuery, rayQuery } from '../../foliage/surfaceInputs.ts'
 
 /** The surfaces' family (`../../foliage/surfaceCode.ts`), which a query never fetches: none read,
  *  none arrived. */
@@ -104,32 +105,39 @@ export function worldSceneMethods(
 }
 
 /** The queries a world answers at once of the surfaces the models its scene holds now
- *  (`runtime.models`), the surfaces' family's code. */
+ *  (`runtime.models`), the surfaces' family's code, each input checked at its door first
+ *  (`../../foliage/surfaceInputs.ts`). */
 const surfaceQueries = (runtime: { readonly models: ReadonlySet<LoadedModel> }) => ({
   /**
    * The nearest triangle a world ray meets of the surfaces the scene's models hold, at once — as
    * the reference's line trace against complex collision, which a foliage brush places by —: each
-   * model shown whose surface was read (`await model.surface()`), a model's instances at each copy
-   * up to its count (those the foliage density leaves undrawn too, as the reference keeps their
-   * bodies), either face, the helper marks passed by unless asked, and what the physics holds no
-   * body of (a node set to collide with nothing, `setNodeCollision`); `null` for none, and before
-   * any surface was read.
+   * model shown whose surface was read (`await model.surface()`), either face, the helper marks
+   * passed by unless asked, and what the physics holds no body of (a model whose `collision` is
+   * false, a node set to collide with nothing, `setNodeCollision`); a model's instances at each
+   * copy drawn — among their `count`, kept at their world's foliage density, of a scale that is
+   * not 0 —, however far it stands from the eye; `null` for none, and before any surface was read.
    * @param ray - The world ray; its direction need not be unit.
-   * @param options - `objects`, `skip`, `reach` (above 0) and `helpers` as `raycast` reads them.
-   * @throws `INVALID_RAYCAST_REACH` for a reach not above 0.
+   * @param options - `objects`, `skip`, `reach` (0 or more) and `helpers` as `raycast` reads them.
+   * @throws `INVALID_RAYCAST` for an origin that is not finite, a direction of no finite length
+   *   above 0, or `objects` or `skip` that is no list; `INVALID_RAYCAST_REACH` for a reach below 0
+   *   or not a number.
    */
   raycastNow(ray: Ray, options?: SurfaceQueryOptions): SurfaceHit | null {
-    return surfaces.arrived ? surfaces.get()!.raycastNow(runtime.models, ray, options) : null
+    const query = rayQuery(ray, options)
+    return surfaces.arrived ? surfaces.get()!.raycastNow(runtime.models, query) : null
   },
   /**
    * The first triangle a world box meets of the surfaces the scene's models hold, at once — as
    * the reference's `OverlapBlockingTestByChannel` against complex collision, which a foliage
    * type's collision with the world tests —: each model as `raycastNow` tests it; `null` for none.
-   * @param box - Its `center`, `halfExtents` and `rotation` (a unit quaternion; none, the world's
-   *   axes).
-   * @throws `INVALID_OVERLAP` for half extents that are no finite numbers of 0 or more.
+   * @param box - Its `center`, `halfExtents` and `rotation` (a quaternion, made unit; none, the
+   *   world's axes).
+   * @throws `INVALID_OVERLAP` for a centre that is not finite, half extents that are no finite
+   *   numbers of 0 or more, a rotation that is not finite or of no length, or `objects` or `skip`
+   *   that is no list.
    */
   overlapNow(box: OverlapBox, options?: SurfaceQueryOptions): SurfaceOverlap | null {
-    return surfaces.arrived ? surfaces.get()!.overlapNow(runtime.models, box, options) : null
+    const query = boxQuery(box, options)
+    return surfaces.arrived ? surfaces.get()!.overlapNow(runtime.models, query) : null
   },
 })

@@ -5,6 +5,6 @@
  * (`world.overlapNow`, `surfaceQueries.ts`, `surfaceOverlap.ts`) —, as a brush places foliage on a
  * model and tests its room. A page that reads no surface downloads none of it.
  */
-export { modelSurface } from './modelSurface.ts'
+export { modelSurface, releaseSurface } from './modelSurface.ts'
 export { raycastNow } from './surfaceQueries.ts'
 export { overlapNow } from './surfaceOverlap.ts'

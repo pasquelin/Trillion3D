@@ -80,7 +80,10 @@ export class ModelInstances extends LoadedModel implements InstancePlacements {
   constructor(source: LoadedModel, capacity: number) {
     super(sourceRecord(source, capacity))
     placeRun(source, this, capacity)
-    const told = (from: number, to: number) => this._link?.instances?.(this, from, to)
+    const told = (from: number, to: number) => {
+      this._link?.instances?.(this, from, to)
+      this._copiesMoved?.(from, to)
+    }
     this._placements = new InstanceMatrices(capacity, OWNER, told)
     this.castShadow = true
     // The first copies of a model that is one cell read it; once read, its world places its rows.
@@ -93,6 +96,10 @@ export class ModelInstances extends LoadedModel implements InstancePlacements {
         () => {},
       )
   }
+  /** @internal What the queries' index of the copies hears of each run written — a matrix set,
+   *  the count moved, a hand write (`../../../foliage/copyIndex.ts`) —: none until a query indexed
+   *  them. */
+  _copiesMoved?: (from: number, to: number) => void
   /** One matrix per copy, column after column; its length is the capacity. */
   declare readonly instanceMatrix: BufferAttribute
   /** How many copies are drawn, the first ones: a whole number up to the capacity. */

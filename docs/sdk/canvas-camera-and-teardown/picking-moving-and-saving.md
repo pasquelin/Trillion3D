@@ -72,23 +72,36 @@ Then, at once, against every surface held:
 
 - `world.raycastNow(ray, { objects, skip, reach, helpers })`: the nearest triangle the world ray meets, either
   face — `{ object, instanceId?, point, normal, distance, triangle, node, material }`, `triangle` its
-  rank in `model.surface()` — or `null`; the reference's line trace against complex collision.
+  rank in `model.surface()`, `normal` facing as the triangle's winding does in the world, a mirror
+  included — or `null`; the reference's line trace against complex collision. Its direction need
+  not be unit; `reach` is 0 or more, as `world.raycast` reads it.
 - `world.overlapNow({ center, halfExtents, rotation? }, { objects, skip, helpers })`: the first triangle the
   world box meets, or `null`; the reference's `OverlapBlockingTestByChannel`, which a foliage type's
-  collision with the world tests. Half extents that are no finite numbers of 0 or more are refused
-  (`INVALID_OVERLAP`).
+  collision with the world tests. Its `rotation` is a quaternion made unit.
+
+Each call checks its input at once, the surfaces' code arrived or not, and refuses what it cannot
+ask by name, never `null`: a ray whose origin is not finite or whose direction has no finite length
+above 0, `objects` or `skip` that is no list (`INVALID_RAYCAST`), a reach below 0 or not a number
+(`INVALID_RAYCAST_REACH`); a box whose centre is not finite, whose half extents are no finite numbers
+of 0 or more, whose rotation is not finite or of no length, a list that is none (`INVALID_OVERLAP`).
 
 Each model shown is tested at each world it stands at: a placement at its own, a model's instances
-at each copy up to its `count` (`instanceId` the copy) — those the foliage density leaves undrawn
-too, as the reference keeps their bodies. A model whose surface was not read is passed by, and so
-are the helper marks — a light's helper, a terrain's grass — unless `helpers` is set, as
-`world.raycast` passes them; before any surface was read, both answer `null` and fetch nothing. What
-the physics holds no body of is passed by as its own queries pass it: a model whose `collision` is
-`false`, and a node set to collide with nothing (`model.setNodeCollision(node, false)`) or that no
-placed cell of the model draws, met again once it collides. Cost: a surface, one file a tile read once a model,
-and a tree a tile built a task at a time on the page (`O(n log n)`); a query, a box test a world —
-for a model's instances, a product and a sphere test a copy, an inverse for those it may meet — and
-a walk of each tree whose box it meets.
+at each copy drawn (`instanceId` the copy): among its `count`, kept at its world's foliage density
+(`enableDensityScaling`), of a scale that is not 0 — a copy hidden by a scale of 0, past the count
+or left out by the density is not met, one past its `maxDrawDistance` is, as its surface stands
+whatever the eye. A model's instances are met though they collide with nothing (`collision` is
+always `false` for them): they are what a brush places and erases by. A model whose surface was not
+read is passed by, and so are the helper marks — a light's helper, a terrain's grass — unless
+`helpers` is set, as `world.raycast` passes them; before any surface was read, both answer `null`
+and fetch nothing. What the physics holds no body of is passed by as its own queries pass it: a
+model whose `collision` is `false`, and a node set to collide with nothing
+(`model.setNodeCollision(node, false)`) or that no placed cell of the model draws, met again once it
+collides. A read of a surface stops, refused (`MODEL_SURFACE`), when every placement of its model is
+destroyed meanwhile. Cost: a surface, one file a tile read once a model, and a tree a tile built a
+task at a time on the page (`O(n log n)`); a model's instances, a tree of their copies' boxes built
+at their first query (`O(n log n)`), the copies written since kept in a list beside it until it
+outgrows `4 √n`; a query, a box test a world — for a model's instances, the nodes of their tree and
+the copies whose boxes it meets —, and a walk of each tile's tree whose box it meets.
 
 ```js
 const rock = await world.scene.load('assets/rock/manifest.json')
