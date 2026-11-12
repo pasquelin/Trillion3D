@@ -26,6 +26,19 @@ export const vectors = (width: number, held: Uint32Array) =>
     },
   })
 
+/** Lays `values` in `buffer`'s store from byte `offset` on, as a copy of the device would have:
+ *  what the engine reads once its mapping lands. Bigints are 64-bit words, as timestamps. A test
+ *  plants a readback here, never through `getMappedRange`, which a buffer not mapped refuses. */
+export function plant(
+  buffer: GPUBuffer | FakeBuffer,
+  offset: number,
+  values: ArrayBufferView | readonly bigint[],
+) {
+  const view = ArrayBuffer.isView(values) ? values : BigUint64Array.from(values)
+  const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength)
+  ;(buffer as unknown as FakeBuffer).data.set(bytes, offset)
+}
+
 /** An entry of a bind group as a fake dispatch reads it: a buffer's binding, or a view's. */
 export type BoundBuffer = { binding: number; resource: { buffer: { data: Uint8Array } } }
 
@@ -72,7 +85,7 @@ const overlapping = (handed: Mapping['handed'], offset: number, size: number) =>
  * 4, a byte outside the mapped range or one of a range already handed (`misplaced`,
  * `overlapping`). `unmap` writes back what a write mapping wrote there, then detaches every range
  * handed, as a device does: a reader that kept one reads nothing. A test lays a result the device
- * would have copied into a buffer in its store (`FakeBuffer.data`). Every mapping settles with
+ * would have copied into a buffer in its store (`plant`). Every mapping settles with
  * `mapping`; `failMap` refuses every one but the explicit capture's. A destroyed buffer is the one
  * `destroyed` lists.
  */

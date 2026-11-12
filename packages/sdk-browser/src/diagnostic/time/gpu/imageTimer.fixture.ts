@@ -1,4 +1,5 @@
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { plant } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { sum } from '../../../../../math/src/scalar/quantile.ts'
 import { createGpuTiming } from './timing.ts'
 import type { GpuTimingSample } from './types.ts'
@@ -37,12 +38,14 @@ export function timer(sampleEveryFrames = 1) {
     for (const _ of passes) encoder.beginComputePass({ label: 'pass' }).end()
     encoder.finish()
     const sampled = timing.isSampled(encoder)
-    // Its readback: the buffer its last part's timestamps were copied into, as the ring gave it.
-    const target = sampled ? f.copies.at(-1)?.to : undefined
-    if (target) {
-      const read = new BigUint64Array(target.getMappedRange())
-      passes.forEach(([begin, end], i) => read.set([BigInt(begin) * MS, BigInt(end) * MS], i * 2))
-    }
+    // Its readback: where its part's timestamps were copied, into the buffer the ring gave it.
+    const copy = sampled ? f.copies.at(-1) : undefined
+    if (copy)
+      plant(
+        copy.to,
+        copy.toOffset,
+        passes.flatMap(([begin, end]) => [BigInt(begin) * MS, BigInt(end) * MS]),
+      )
     timing.submitted(encoder, { frame })
     return sampled
   }
@@ -98,10 +101,7 @@ export function finishTimed(
     encoder.beginComputePass({ label: 'Trillion3D sky light scene' }).end()
   const buffer = encoder.finish()
   const copy = f.copies.length > copies ? f.copies.at(-1)! : undefined
-  if (copy) {
-    const { data } = copy.to as unknown as { data: Uint8Array }
-    new BigUint64Array(data.buffer, copy.toOffset, timestamps.length).set(timestamps)
-  }
+  if (copy) plant(copy.to, copy.toOffset, timestamps)
   return { buffer, timed: !!copy }
 }
 
@@ -126,9 +126,7 @@ export function openOutside(
 /** Timestamps `ms` where the work outside the images resolves them from `slot` on, as the device
  *  would write them. */
 export function writeOutsideStamps(rt: WebgpuPagesRuntime, slot: number, ...ms: number[]) {
-  const { resolve } = rt.timing.outside!.state.resources!
-  const { data } = resolve as unknown as { data: Uint8Array }
-  new BigUint64Array(data.buffer, slot * 8, ms.length).set(ns(...ms))
+  plant(rt.timing.outside!.state.resources!.resolve, slot * 8, ns(...ms))
 }
 
 /** How many pairs of the work outside the images are held now: one more for each pass timed. */

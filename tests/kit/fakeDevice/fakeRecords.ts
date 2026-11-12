@@ -5,8 +5,8 @@ import { bytesOf } from './globals.ts'
 export type Numbers =
   Float32Array | Float64Array | Int32Array | Uint32Array | Uint16Array | Uint8Array
 
-/** A buffer as the fake creates it: its descriptor, its bytes — what writes, copies, clears and
- *  the kernels the device runs leave there —, mapped in place. */
+/** A buffer as the fake creates it: its descriptor, its bytes — what writes, copies, clears, the
+ *  kernels the device runs and a test (`plant`) leave there —; a range mapped is a copy. */
 export type FakeBuffer = {
   label?: string
   size: number

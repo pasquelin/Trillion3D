@@ -3,6 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MS, timer } from './imageTimer.fixture.ts'
+import { plant } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 
 test("a pass the driver skipped keeps an older image's pair: no time, and the image stays whole", async () => {
   // Image 2's second pass is empty: its slots still hold image 1's pair, long before. Read as
@@ -17,7 +18,7 @@ test("a pass the driver skipped keeps an older image's pair: no time, and the im
     [1800, 1804],
     [1805, 1810],
   ])
-  new BigUint64Array(f.buffers[1].getMappedRange()).set([1005n * MS, 1010n * MS], 2)
+  plant(f.buffers[1], 2 * 8, [1005n * MS, 1010n * MS])
   await timing.flush()
   const sample = samples[1]
   assert.equal(sample.frameMs, 4)
@@ -37,14 +38,14 @@ test('a slot no image ever wrote reads zero, a skipped pass too; an image none o
     [1000, 1004],
     [1005, 1010],
   ])
-  new BigUint64Array(f.buffers[1].getMappedRange()).set([0n, 0n], 2)
+  plant(f.buffers[1], 2 * 8, [0n, 0n])
   await timing.flush()
   assert.equal(samples[0].frameMs, 4)
   image(2, [
     [1100, 1104],
     [1105, 1110],
   ])
-  new BigUint64Array(f.buffers[1].getMappedRange()).set([1000n * MS, 1004n * MS, 0n, 0n])
+  plant(f.buffers[1], 0, [1000n * MS, 1004n * MS, 0n, 0n])
   await timing.flush()
   assert.equal(samples[1].frameMs, null)
   assert.equal(samples[1].submittedMs, null)
@@ -81,9 +82,14 @@ test("a readback landing after a later image's compares nothing: its pair is its
   const first = timing.createEncoder(1)
   first.beginComputePass({ label: 'pass' }).end()
   first.finish()
-  new BigUint64Array(f.buffers[1].getMappedRange()).set([1000n * MS, 1004n * MS])
+  plant(f.buffers[1], 0, [1000n * MS, 1004n * MS])
+  // Its mapping lands when the test says, then maps through the kit: the ring reads it mapped.
   let land = () => {}
-  f.buffers[1].mapAsync = () => new Promise<void>((resolve) => void (land = resolve))
+  const map = f.buffers[1].mapAsync.bind(f.buffers[1])
+  f.buffers[1].mapAsync = async (...args) => {
+    await new Promise<void>((resolve) => void (land = resolve))
+    return map(...args)
+  }
   timing.submitted(first, { frame: 1 })
   // Image 2 reads first; the slot it shares holds the pair of image 1, not yet read.
   image(2, [[1000, 1004]])

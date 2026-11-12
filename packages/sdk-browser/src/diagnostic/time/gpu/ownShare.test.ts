@@ -6,6 +6,7 @@ import { timedDevice } from './imageTimer.fixture.ts'
 import { summarizeTimestamps } from './sample.ts'
 import { passWindowMs } from './spans.ts'
 import { createGpuTiming } from './timing.ts'
+import { plant } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 
 const ms = (value: number) => BigInt(value * 1e6)
 
@@ -96,7 +97,7 @@ test('a compute pass keeps its share from a render pass submitted after it that 
   encoder.beginRenderPass({ label: 'composition', colorAttachments: [] }).end()
   encoder.finish()
   // 1 → 4, 4 → 6 and 2 → 7 ms, as the readback of this image reads them.
-  new BigUint64Array(f.buffers[1].getMappedRange()).set([1, 4, 4, 6, 2, 7].map(ms))
+  plant(f.buffers[1], 0, [1, 4, 4, 6, 2, 7].map(ms))
   timer.submitted(encoder, {})
   await timer.flush()
   assert.deepEqual(samples[0].passes, [
