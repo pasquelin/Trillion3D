@@ -17,7 +17,7 @@ import { buildTransformHandles, type TransformPart } from './transformHandles.ts
 import { showParts } from './transformFacing.ts'
 import { createHandlePick } from './transformPick.ts'
 import { handleScreenSize } from './transformView.ts'
-import type { GuideHandle } from '../guideSet.ts'
+import { engineGuide, type GuideHandle } from '../guideSet.ts'
 import type { TransformHeld, TransformHost, TransformState, TransformWork } from './transform.ts'
 import type { DragStart, TransformHandle, TransformMode, TransformSpace } from './transformMath.ts'
 
@@ -51,11 +51,12 @@ function createHandleDrawing(host: TransformHost, parts: Parts, state: Transform
       seenBy = host.camera
       if (!state.object) return
       const layer = { faces: true, foreground: true, camera: seenBy, width: parts.stemWidth }
+      // The control's own guides, which a page clearing its guides leaves (`engineGuide`).
+      const add = (object: Object3D) => engineGuide(host.guides.add(object, layer))
       try {
-        own.push((drawn = host.guides.add(group(), layer)))
+        own.push((drawn = add(group())))
         for (const part of parts.turning)
-          if (part.mode === state.mode)
-            turned.push({ part, guide: host.guides.add(part.mesh, layer) })
+          if (part.mode === state.mode) turned.push({ part, guide: add(part.mesh) })
         for (const { guide } of turned) own.push(guide)
       } catch (error) {
         if (!(error instanceof EngineError) || error.code !== 'GUIDE_CEILING') throw error

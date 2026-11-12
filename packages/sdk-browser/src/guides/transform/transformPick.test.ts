@@ -36,3 +36,16 @@ test('the control picks its own guides alone: a guide of the page over a shaft l
   assert.ok(near(box.position.x, 40 * unit), `${box.position.x}: the shaft dragged`)
   assert.equal(camera.position.x, 0, 'the orbit never heard the press')
 })
+
+test('a page clearing its guides leaves the control its handles: drawn, and pressed', () => {
+  const { surface, camera, guides, gizmo } = rig({ x: 0, y: 0, z: 0 })
+  const box = object.mesh(geometry.box(1, 1, 1))
+  gizmo.attach(box)
+  const handles = guides.vertexCount
+  guides.lines({ positions: [0, 0, 0, 1, 1, 1] })
+  guides.clear()
+  assert.equal(guides.vertexCount, handles, 'the page’s line gone, the handles held')
+  fixtureDrag(surface, 40, 0, { clientX: 243, clientY: 200 })
+  assert.ok(near(box.position.x, 40 * unit), `${box.position.x}: the shaft dragged`)
+  assert.equal(camera.position.x, 0, 'the orbit never heard the press')
+})
