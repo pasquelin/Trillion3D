@@ -14,7 +14,7 @@ import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d
 import type { ModelInstances } from './modelInstances.ts'
 import { copiedCell } from './modelInstanceCell.ts'
 import { placedMatrix } from './placementPose.ts'
-import { seatInstanceData, type CopyData } from './copyData.ts'
+import type { CopyData } from './copyData.ts'
 
 /**
  * THE ROWS OF THE ONE CELL A MODEL'S INSTANCES COPY, written with the copies' own
@@ -120,7 +120,7 @@ export function cellRowsWriter(
           if (links) links.push({ rows, index, local })
           writePlacementRow(rows, index, matrix, node.live[k] && drawn, node.casting[k])
           seatCopyDistance(rows, index, node.own, node.distance)
-          if (data) seatInstanceData(rows, index, data.random[at] ?? 0, data.group, centres![n]!)
+          if (data) data.seat(rows, index, at, centres![n]!)
         }
       }
       return held
