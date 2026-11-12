@@ -21,7 +21,7 @@ import {
   type RowRunsSend,
   type RowsOwner,
 } from './poseState.ts'
-import { writeSeat } from './poseSeat.ts'
+import { writeHidden, writeSeat } from './poseSeat.ts'
 import { markInstances, writeInstanced, writeInstanceRuns } from './poseInstances.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import {
@@ -102,6 +102,9 @@ export function createWorldPoses({ held = new Set(), keeps = () => false }: Hold
       dropLink(state, model)
     },
     writeSeat: (mesh: Mesh, seat: Seat, shown: boolean) => writeSeat(state, mesh, seat, shown),
+    /** `seat`, a row `mesh` moves to, written at its pose, hidden, the placements written since the
+     *  last frame left to the row it is drawn from (`poseSeat.ts`). */
+    writeHidden: (mesh: Mesh, seat: Seat) => writeHidden(state, mesh, seat),
     /** A node's pose, visibility or `castShadow` moved: it and its subtree are written before the
      *  next frame. */
     moved(node: Object3D) {

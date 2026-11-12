@@ -261,7 +261,7 @@ function worldBatches(
     () => hooks.wake?.(true),
     (mesh, seat) => {
       mesh.updateWorldMatrix(true, false)
-      poses.writeSeat(mesh, seat, false)
+      poses.writeHidden(mesh, seat)
     },
   )
 }
