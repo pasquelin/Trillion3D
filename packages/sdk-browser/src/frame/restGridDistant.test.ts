@@ -6,14 +6,8 @@
 // tick while the clock runs, then hidden while the clock still runs — nothing in view reads the time
 // any more — the view rests within K. A capture drawn aside under them draws its own view alone.
 import test from 'node:test'
-import {
-  MAIN_KEY,
-  addSide,
-  imagesToRest,
-  openGrid,
-  sideKey,
-  type Grid,
-} from './restGrid.fixture.ts'
+import { MAIN_KEY, addSide, openGrid, sideKey, type Grid } from './restGrid.fixture.ts'
+import { imagesToRest } from './restGridHorizons.fixture.ts'
 import { assertGrid, gridRow, leftOut, observe, type GridRow } from './restGridRows.fixture.ts'
 import { judgeChange, judgeMoving, judgeStood } from './restGridJudges.fixture.ts'
 import { changeRow, clockRow, openedRow } from './restGridCases.fixture.ts'

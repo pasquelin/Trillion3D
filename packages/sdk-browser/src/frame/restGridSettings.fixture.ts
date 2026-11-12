@@ -95,7 +95,7 @@ async function settingRows(rows: GridRow[], grid: Grid, setting: Setting) {
 async function secondWorldRow(rows: GridRow[], grid: Grid) {
   const scene = gridScene([MEMBERS.floor(), MEMBERS.caster()])
   const second = await openGrid(scene, {
-    ...{ lights: [SUN], settings: OPENED, temporal: false, device: grid.gpu },
+    ...{ lights: [SUN], settings: OPENED, temporal: false, device: grid.device },
   })
   drawBeside(grid, second)
   try {

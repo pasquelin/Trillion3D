@@ -1,0 +1,102 @@
+// K — THE IMAGES A VIEW MAY DRAW AFTER A CHANGE BEFORE IT RESTS — composed of what each subsystem that
+// keeps a still view drawing declares, read for each view from the engine's own bounds: the
+// histories a view runs side by side, the slowest bounding them — the temporal pass and its noise
+// cycle, the screen probes, the translucency lighting volume, the translucency's global illumination,
+// the fog's volume, the short-range occlusion —; then, after them, the confirming image and the late
+// cut, the shadow maps' settle, each distant lamp's turn. A subsystem whose settle the engine bounds by
+// nothing has no term here: a row it keeps drawing stays red, its reason named.
+import { viewGpu, type WebgpuView } from './backend/state/view.ts'
+import type { WebgpuGpuState } from './backend/state/gpu.ts'
+import { taaForgettingImages } from '../post/taa/landing.ts'
+import { STOCHASTIC_SLOTS } from '../post/taa/frameState.ts'
+import { imagesToForget } from '../lighting/bounce/screen/historyReady.ts'
+import { historyImages } from '../lighting/translucency/gpu.ts'
+import { historyHorizon } from '../lighting/fog/layout.ts'
+import { forgettingImages, settlingImages } from '../lighting/ao/horizon/frame.ts'
+import { RAY_TRACED_AO_SETTLING_IMAGES } from '../lighting/ao/rayTraced/rayTracedAoDenoise.ts'
+import type { Grid } from './restGrid.fixture.ts'
+
+/** The settings of the histories' bounds, as the session's context holds them. */
+interface HistorySettings {
+  translucencyVolumeTemporal: boolean
+  translucencyVolumeHistoryWeight: number
+  volumetricFogUsesHistory: boolean
+  volumetricFogHistoryShare: number
+}
+
+/** The images that make an image of a view final after a change: its temporal history forgetting
+ *  the view before it (`taaForgettingImages`), a cycle of the noise and the final image on its
+ *  canonical phase (`STOCHASTIC_SLOTS`, the bound `drawFinalImage` holds an establishment to); one
+ *  image where it runs no temporal pass. */
+function temporalImages(gpu: WebgpuGpuState) {
+  const frame = gpu.temporal?.frame
+  if (!frame) return 1
+  return taaForgettingImages(frame, gpu.targetSize[0], gpu.displaySize[0]) + STOCHASTIC_SLOTS + 1
+}
+
+/** The images a view's screen probes take to forget the light before a change: their own history's
+ *  (`imagesToForget` of `screenProbeMaxFramesAccumulated` as its speed scales it), where the probes
+ *  light the view and keep a history (`screenProbeTemporal`). */
+function probeImages(grid: Grid, gpu: WebgpuGpuState) {
+  const { rt } = grid,
+    store = rt.bounce.screen
+  if (!gpu.screenProbes?.indirect || !store) return 0
+  const settings = store.read(rt.context)
+  return settings.values.screenProbeTemporal ? imagesToForget(settings.maxFramesAccumulated) : 0
+}
+
+/** The images the short-range occlusion declares: the ray-traced one's denoiser
+ *  (`RAY_TRACED_AO_SETTLING_IMAGES`), the horizon one's history settling and forgetting a change
+ *  (`settlingImages`, `forgettingImages` of its blend); one without a history. */
+function occlusionImages(ao: NonNullable<WebgpuGpuState['ambientOcclusion']>) {
+  if (ao.denoised) return RAY_TRACED_AO_SETTLING_IMAGES
+  const { method, horizon } = ao.settings
+  if (method !== 'horizon' || !horizon.temporal) return 1
+  return Math.max(settlingImages(horizon.blend), forgettingImages(horizon.blend))
+}
+
+/** The histories `view` runs, each by its name with the images its subsystem declares it draws to
+ *  settle after a change (`historyImages`, `historyHorizon`, the volume's `horizon`, …). */
+export function viewHistories(grid: Grid, view: WebgpuView): [string, number][] {
+  const gpu = viewGpu(grid.rt, view),
+    s = grid.rt.context as unknown as HistorySettings
+  const held: [string, number][] = [
+    ['temporal pass', temporalImages(gpu)],
+    ['screen probes', probeImages(grid, gpu)],
+  ]
+  if (gpu.translucencyVolume?.gpu) {
+    const weight = s.translucencyVolumeHistoryWeight
+    held.push(['translucency volume', s.translucencyVolumeTemporal ? historyImages(weight) : 1])
+  }
+  const gi = gpu.translucencyGi
+  if (gi?.published.volume) held.push(['translucency GI', gi.horizon])
+  if (gpu.fogVolume?.gpu) held.push(['fog volume', historyHorizon(s)])
+  if (gpu.ambientOcclusion?.output) held.push(['occlusion', occlusionImages(gpu.ambientOcclusion)])
+  return held
+}
+
+/** The image that confirms a change once kept (`confirming`) and the cut read back one image after
+ *  the image that asked it (`metricsPending`). */
+const CONFIRM_IMAGES = 2
+/** The shadow maps' settle (`vsmSettle.ts`): without counters, four images after the last cause
+ *  (`BLIND_FRAMES`); with them, till the count of a frame at or after it lands saying no page drawn,
+ *  read back two images late. What bounds its causes is theirs: none past the change on the grid's
+ *  device, whose pool the double answers (`gridDevice`). */
+const SHADOW_IMAGES = 4
+/** A distant lamp left stale by a change is drawn on its turn, one lamp a plan
+ *  (`shadowMaxDistantUpdatePerFrame` 1), uncached and then cached where it was made anew. */
+const DISTANT_IMAGES = 2
+
+/**
+ * K, the images a view of `grid` may draw after a change before it rests: the slowest history of
+ * the slowest view (`viewHistories`, run side by side), then the confirming image and the late cut,
+ * the shadow maps' settle, and each of the `distant` lamps' turns. Read after the change: a resize
+ * or a setting reshapes the histories.
+ */
+export function imagesToRest(grid: Grid, distant = 0) {
+  const views = [grid.rt.views.main, ...grid.sides.map((side) => side.view)]
+  const slowest = Math.max(
+    ...views.flatMap((view) => viewHistories(grid, view).map(([, images]) => images)),
+  )
+  return slowest + CONFIRM_IMAGES + SHADOW_IMAGES + distant * DISTANT_IMAGES
+}

@@ -134,7 +134,7 @@ async function secondWorldRows(rows: GridRow[], grid: Grid) {
   let second: Grid | undefined
   const opened = async () => {
     const scene = gridScene([MEMBERS.floor(), MEMBERS.caster()])
-    second = await openGrid(scene, { lights: [SUN], device: grid.gpu })
+    second = await openGrid(scene, { lights: [SUN], device: grid.device })
     drawBeside(grid, second)
   }
   try {
