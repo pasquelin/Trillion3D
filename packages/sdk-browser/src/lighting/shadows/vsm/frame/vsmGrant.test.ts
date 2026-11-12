@@ -18,7 +18,7 @@ import {
 import { VsmCacheManager } from '../cacheManager.ts'
 import { dropEngineVsmCache, type EngineVsm } from './engineVsm.ts'
 import { createVsmEngineStats } from './vsmStats.ts'
-import { createVsmSettle } from '../../../../frame/backend/state/vsmSettle.ts'
+import { createVsmViewSettles } from '../../../../frame/backend/state/vsmSettle.ts'
 import { createVsmProjectionHold } from './vsmProjectionHold.ts'
 import { POOL } from './vsmGrant.fixture.ts'
 
@@ -166,7 +166,8 @@ test('a set kept while no light shadows drops its cache, forgets its plan and co
     ...{ lights: 2, maps: 5, tableBlocks: 1, projectionPasses: 2, freePages: 7 },
     ...{ invalidationThreads: 40, pressureBiasStat: 1, render: {} },
   })
-  const settle = createVsmSettle()
+  const settles = createVsmViewSettles(() => ''),
+    settle = settles.current
   settle.landedRendered = 2
   const hold = createVsmProjectionHold()
   const mask = {}
@@ -174,7 +175,7 @@ test('a set kept while no light shadows drops its cache, forgets its plan and co
   hold.keep()
   const vsm = {
     stats,
-    settle,
+    settles,
     projectionHold: hold,
     state: { cache },
     res: { prevFrameKept: true, occlusion: undefined },
