@@ -83,6 +83,18 @@ test('a shape of a type the engine makes none of is refused by name at the write
   for (const shape of made) assert.equal(new ObjectPhysics({ shape }).shape, shape, shape.type)
 })
 
+test('a shape or a compound’s part given as no { type } object, or a compound of no parts, is refused by name at the write, never told "undefined" nor left to the runtime’s own error', () => {
+  const told = (pattern: RegExp) => (error: unknown) =>
+    error instanceof TypeError && pattern.test(error.message)
+  const word = 'box' as unknown as PhysicsShape
+  assert.throws(() => new ObjectPhysics({ shape: word }), told(/^A body's shape is .*: not "box"\.$/))
+  const bare = { type: 'compound' } as unknown as PhysicsShape
+  assert.throws(() => new ObjectPhysics({ shape: bare }), told(/^A compound's parts are a list/))
+  const parts = ['sphere'] as unknown as PhysicsPrimitive[]
+  const listed = { type: 'compound', parts } as const
+  assert.throws(() => new ObjectPhysics({ shape: listed }), told(/part is .*: not "sphere"\.$/))
+})
+
 test('a soft body that declares no damping loses a hundredth of its speed a step, whatever its type; one declaring its own keeps it', () => {
   // The rate of 0.99 a step of 60 Hz: 0.603 per second.
   assert.ok(Math.abs(Math.exp(-SOFT_DAMPING * PHYSICS_STEP) - 0.99) < 1e-12)
