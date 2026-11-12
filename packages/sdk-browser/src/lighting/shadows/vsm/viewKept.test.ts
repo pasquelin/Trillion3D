@@ -116,3 +116,12 @@ test("a view's sun maps aged out while another view drew are made anew, every pa
   assert.deepEqual(backAfter(age), { back: false, next: false, anew: false }, 'held: kept')
   assert.deepEqual(backAfter(age + 1), { back: true, next: false, anew: true }, 'aged out: a fill')
 })
+
+test("a view whose plan was dropped — its tables grown with their programs compiling — draws its sun's maps afresh: its next image fills, cut; another view's maps stay kept", () => {
+  const { state, plan, image } = sunViews()
+  settle(image, ['view1', ''])
+  // As `planVsmFrame` drops a plan whose grown tables wait for their programs: never committed.
+  plan('')
+  state.cache.dropFrame()
+  assert.deepEqual([image('view1'), image(''), image('')], [false, true, false])
+})
