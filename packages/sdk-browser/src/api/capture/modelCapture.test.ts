@@ -2,10 +2,11 @@
 // reference's thumbnail of a mesh): a camera of its own frames the sphere of the model's box as the
 // reference frames a thumbnail — a field of 30°, the sphere 1.15 times as wide whole in the narrower
 // side, by the one framing of a sphere (`framingFromBounds`), its planes about it at any size —,
-// from the reference's orbit or along a direction asked, showing the model alone; drawn by the
-// session's capture of a view aside, the world's own camera untouched; the image top row first; the
-// camera framed at the pose the model is drawn at, once the world drew what it will; a direction or
-// a size it cannot take refused by name at once.
+// from the reference's orbit or along a direction asked, of any length, showing the model alone —
+// each read through `capture.model`, the one way to its camera —; drawn by the session's capture of
+// a view aside, the world's own camera untouched; the image top row first; the camera framed at the
+// pose the model is drawn at, once the world drew what it will; a direction or a size it cannot take
+// refused by name at once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -14,7 +15,7 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { sessionStandIn, type Open } from '../../session/world/runtime.fixture.ts'
 import { captureWorld } from './captureWorld.fixture.ts'
-import { framingCamera } from './modelCapture.ts'
+import type { ModelCaptureOptions } from './modelCapture.ts'
 import { capture } from './index.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 
@@ -37,9 +38,23 @@ const poseOf = (camera: Camera) => {
 const near = (a: readonly number[], b: readonly number[]) =>
   a.every((x, k) => Math.abs(x - b[k]) < 1e-9)
 
-test('the camera frames the sphere of the box as the reference frames a thumbnail, the model alone', () => {
+/** The camera `capture.model` takes `model`'s image by, asked `options`, in a world of its own. */
+async function framed(model: Object3D, options: ModelCaptureOptions) {
+  const { world, asked, dispose } = capturing()
+  try {
+    await capture.model(world, model as unknown as LoadedModel, options)
+    return asked[0]!
+  } finally {
+    dispose()
+  }
+}
+
+/** Along −z, three times a unit: a direction need not be unit. */
+const ALONG = { x: 0, y: 0, z: -3 }
+
+test('the camera frames the sphere of the box as the reference frames a thumbnail, the model alone', async () => {
   const model = boxed(10, 2)
-  const camera = framingCamera(model, 1, [0, 0, -1])
+  const camera = await framed(model, { width: 2, height: 2, direction: ALONG })
   // The sphere: centred 2 up, its radius the box's half diagonal at twice its size, √3 · 2; 1.15
   // times as wide, whole in the field: its silhouette touches the field's side.
   const radius = 2 * Math.sqrt(3)
@@ -50,15 +65,15 @@ test('the camera frames the sphere of the box as the reference frames a thumbnai
   assert.equal(camera.fov, 30)
   assert.deepEqual(camera.showOnly, [model], 'the model alone')
   // A tall image frames the sphere by its width: farther, by the narrower half angle.
-  const tall = poseOf(framingCamera(model, 0.5, [0, 0, -1])).eye[2]
+  const tall = poseOf(await framed(model, { width: 1, height: 2, direction: ALONG })).eye[2]
   assert.ok(tall > distance)
   const halfWidth = Math.atan(Math.tan((15 * Math.PI) / 180) * 0.5)
   assert.ok(Math.abs(tall - (1.15 * radius) / Math.sin(halfWidth)) < 1e-9)
 })
 
-test('the planes hold the whole sphere, whatever the model’s size', () => {
+test('the planes hold the whole sphere, whatever the model’s size', async () => {
   for (const scale of [0.001, 1, 500, 50_000]) {
-    const camera = framingCamera(boxed(0, scale), 1, [0, 0, -1])
+    const camera = await framed(boxed(0, scale), { width: 2, direction: ALONG })
     const radius = 1.15 * scale * Math.sqrt(3),
       distance = poseOf(camera).eye[2]!
     assert.ok(camera.far >= distance + radius, `far ${camera.far} at ${scale}`)
@@ -69,8 +84,8 @@ test('the planes hold the whole sphere, whatever the model’s size', () => {
   }
 })
 
-test('by default it looks from the reference orbit: from above and from the side of the front', () => {
-  const { looks } = poseOf(framingCamera(boxed(), 1))
+test('by default it looks from the reference orbit: from above and from the side of the front', async () => {
+  const { looks } = poseOf(await framed(boxed(), { width: 2 }))
   const pitch = (11.25 * Math.PI) / 180,
     side = (22.5 * Math.PI) / 180
   assert.ok(
@@ -81,7 +96,7 @@ test('by default it looks from the reference orbit: from above and from the side
     ]),
   )
   const empty = Object.assign(new Object3D(), { bounds: new Box3() })
-  assert.throws(() => framingCamera(empty, 1), { code: 'INVALID_CAPTURE' })
+  await assert.rejects(framed(empty, { width: 2 }), { code: 'INVALID_CAPTURE' })
 })
 
 test('capture.model draws its camera aside, the world’s own untouched, the image top row first', async () => {

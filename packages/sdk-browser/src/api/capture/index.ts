@@ -41,12 +41,16 @@ export const capture = {
   /**
    * @param world - The world to capture.
    * @param size - The image's width and height.
+   * @throws `INVALID_CAPTURE` for a width or a height that is no whole number of pixels from 1, at
+   *   once, or that is past the widest texture the device makes (`maxTextureDimension2D`), once the
+   *   world is drawn.
    */
   buffer: pixels,
   /**
    * The image encoded as `type` (PNG by default).
    * @param world - The world to capture.
    * @param p - The image's size, and PNG or JPEG.
+   * @throws `INVALID_CAPTURE` for a size `capture.buffer` refuses.
    */
   async surface(world: object, p: CaptureSize & { type?: 'image/png' | 'image/jpeg' }) {
     const { width, height, data } = await pixels(world, p)
@@ -65,6 +69,8 @@ export const capture = {
    * @param world - The world that holds the model.
    * @param model - The model, shown in the world (a camera's `hidden` list keeps it out of the view).
    * @param options - The width and height (256 a side) and the way the camera looks.
+   * @throws `INVALID_CAPTURE` for a size `capture.buffer` refuses, a direction that is not finite
+   *   or of no length, or a model with no box once the world is drawn.
    */
   async model(world: object, model: LoadedModel, options?: ModelCaptureOptions) {
     const code = await families.modelCapture.load()
