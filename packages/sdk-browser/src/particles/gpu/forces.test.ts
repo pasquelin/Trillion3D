@@ -119,6 +119,56 @@ test('a drag past what 32 bits tell of a step stops the particle in one, at the 
   }
 })
 
+/** The velocity after each of `steps` steps, in 32 bits, of a particle born at 3 m/s along x under
+ *  gravity along y, its drag k·dt = `kt`: the first reads `v_x = 3 − 3·kt·early` and `v_y =
+ *  g·dt·early`, `early` the share of the step's pull the move gives. */
+const thrown = (kt: number, steps = 1) =>
+  path(
+    { acceleration: [0, -9.8, 0], direction: [1, 0, 0], speed: 3, drag: kt / DT },
+    steps,
+    true,
+  ).map(({ v }) => v)
+
+/** The gravity as 32 bits hold it, and the most a rounding to 32 bits moves a number, as a share
+ *  of it. */
+const G = Math.fround(-9.8),
+  U = 2 ** -24
+
+test('a drag of k·dt from 0.1 to 16 keeps e^(−k·dt) of the velocity and gives (1 − e^(−k·dt))/(k·dt) of the pull, to its 32-bit roundings', () => {
+  // Each of the exponential, 1 less it, that over k·dt, its product by the pull or the velocity and
+  // the velocity's sum rounds once, by U of itself at most; 1 less the exponential grows the
+  // exponential's by e^(−k·dt)/(1 − e^(−k·dt)), 1.6 at most here: `early` within 5 U, v_x within
+  // 5 U of 3 m/s. At k·dt = 12, `early` taken as 1 − k·dt·late is 15 U off.
+  for (const kt of [0.5, 4, 12]) {
+    const [v] = thrown(kt)
+    const early = -Math.expm1(-kt) / kt,
+      read = v[1] / (G * DT)
+    assert.ok(Math.abs(read / early - 1) <= 5 * U, `k·dt ${kt}: early ${read} vs ${early}`)
+    assert.ok(Math.abs(v[0] - 3 * Math.exp(-kt)) <= 5 * U * 3, `k·dt ${kt}: velocity ${v[0]}`)
+  }
+})
+
+test('a drag past k·dt = 16 rests the velocity at the pull over the drag in one step, and keeps e^(−k·dt) of the one it had', () => {
+  // The rest: 1/(k·dt) and its product by the pull each round once, within 2 U of it; what is left
+  // of 3 m/s, below 10^-42, is nothing beside it. At k·dt = 100, `early` taken as 1 − k·dt·late
+  // is 16 U off.
+  for (const kt of [100, 1e4]) {
+    const rest = G / (kt / DT)
+    for (const [x, y, z] of thrown(kt, 2))
+      assert.ok(
+        Math.abs(y / rest - 1) <= 2 * U && Math.abs(x) < 1e-42 && z === 0,
+        `k·dt ${kt}: ${[x, y, z]}`,
+      )
+  }
+  // What it keeps of 3 m/s, 3·e^(−k·dt), within two roundings, the exponential's and its product's:
+  // 3 U. `v + (f·dt − v·k·dt)·early` would leave a whole number of 2^-22, the last unit of 3,
+  // where 3·e^(−k·dt) is far less than one such unit: 0 at these steps.
+  for (const kt of [20, 64]) {
+    const [v] = thrown(kt)
+    assert.ok(Math.abs(v[0] / (3 * Math.exp(-kt)) - 1) <= 3 * U, `k·dt ${kt}: kept ${v[0]}`)
+  }
+})
+
 test('the curl noise swirls without gathering: its field has no divergence, and the seed makes another', () => {
   const emitter = new ParticleEmitter({ capacity: 1, curlNoise: { strength: 1 } })
   const { curlNoise } = shaderRun<{ curlNoise: (x: number[], seed: number) => number[] }>(
