@@ -52,8 +52,9 @@ export function acceptPage(
     run.pageArrayEpoch++
     run.gate.resourcesChanged(CAUSE.pageLanded)
   }
-  // Every instance of each record is named: one record serves all its primitive's placements, and
-  // each placement's cluster record and cut readiness follow its own packed rank.
+  // Every instance of each record is named: one record serves all its primitive's placements, each
+  // placement's packed page is named, and its share's cluster record and cut readiness follow the
+  // share's first placement's (`geometry/dag/readiness.ts`).
   for (let i = 0; i < recs.length; i++) touchInstances(clusters, recs[i])
   // The sample is a function, not an object: its three sweeps of the cluster list — a packet holds
   // hundreds — run only if "trace" detail is requested. Built ahead, it cost those sweeps on every
