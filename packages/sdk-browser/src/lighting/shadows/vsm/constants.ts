@@ -302,9 +302,9 @@ export const VSM_PRESSURE_FALL = Math.fround(0.1)
  *  (`resolutionLodBiasStall.test.ts`), and under this bound a bias leaves every level where it was. */
 export const VSM_PRESSURE_BIAS_NONE = 2 ** -54
 export const VSM_PRESSURE_CALM_FRAMES = 10
-/** The band under the pool's load (`VsmCacheManager.readPoolFeedback`): the bias aims where the
- *  asks take a sixteenth less than the load, and falls only once they ask a sixteenth less than at
- *  the last overflow. A sixteenth is a tenth of a bias step (log2 16/15), wider than a page's
+/** The band under the pool's load (`VsmCacheManager.readPoolFeedback`, kept per view): the bias
+ *  aims where the asks take a sixteenth less than the load, and falls only once each view asks a
+ *  sixteenth less than at its own last overflow. A sixteenth is a tenth of a bias step (log2 16/15), wider than a page's
  *  rounding of the count (one page of the pool) and than a still view's frame-to-frame sway, and
  *  narrow enough that a pool a quarter free under the default load (0.85) still falls. Exact in
  *  binary. */

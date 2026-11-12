@@ -1,14 +1,17 @@
-// The pool pressure bias under two still views whose asks sit at the pool's load
-// (`VsmCacheManager.readPoolFeedback`): a band. The bias rises past the load toward where the asks
-// take a margin under it, and falls only once the views ask a margin less than when the pool last
-// overflowed, two shares measured at one bias. Red at the base: the bias rose to where the asks fit
-// the load, fell back after each calm window as soon as they took less, and overflowed again. Each
-// move drew both views again (`noteBias`), so two still views never rested.
+// The pool pressure bias under views whose asks sit at the pool's load
+// (`VsmCacheManager.readPoolFeedback`): a band, kept per view. Each plan's feedback measures that
+// view's own asks (the keep rule takes out of the free list only the pages its frame asked), so a
+// second view asking less — a page view, a planar reflection drawn every other frame — is no change
+// of the first's. Red where one band was shared by every feedback: the smaller view's feedback,
+// drawn at the overflow's bias or at the new one, read as the asks dropping by a margin, forgot the
+// overflow; after the calm frames the bias fell toward that view's target, under the larger view's
+// need, which overflowed again, every move drawing every view again (`noteBias`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VSM_POOL_PAGES, VSM_PRESSURE_CALM_FRAMES } from './constants.ts'
 import { VsmCacheManager } from './cacheManager.ts'
 import type { VsmFramePlan } from './frameSetup.ts'
+import { VSM_DEFAULT_SHADOWS } from './mapSettings.ts'
 import {
   createVsmViewSettles,
   noteVsmFrame,
@@ -23,28 +26,69 @@ const PLAN = {
 /** Twenty calm windows, and the frame before them. */
 const FRAMES = 20 * (VSM_PRESSURE_CALM_FRAMES + 1) + 1
 
-/** Two still views whose asks take the share `asks(bias, frame)` of the pool at the bias their
- *  frames are drawn at, over `frames` frames, each feedback read back at once.
- *  A bias that moved wakes both (`noteBias`). A view awake is drawn: planned at the bias, its count
- *  landed with no page drawn. A view at rest is held. Returns the bias after each frame and the
- *  images each view drew. */
-function stillPair(asks: (bias: number, frame: number) => number, frames = FRAMES) {
+/** A view of the model: its name in the cache (`WebgpuView.id`), the settle its images read
+ *  (`settleKeyOf`: a page view its own, a planar reflection the main view's), and the share of the
+ *  pool its plan asks at a bias at a frame — none where it plans nothing that frame. */
+interface ModelView {
+  id: string
+  settle: string
+  asks: (bias: number, frame: number) => number | undefined
+}
+
+/** What the engine does to a view at a frame, before the frame plans: lets it go (its cache
+ *  records and its settle, as `releaseWebgpuView`), or lands a feedback of a frame of it drawn
+ *  before (`share` of the pool asked at the bias the frame starts with). */
+interface Engine {
+  release(view: ModelView): void
+  land(view: ModelView, share: number): void
+}
+
+/** The free pages of a frame that asked `share` of the pool. */
+const freeOf = (share: number) => VSM_POOL_PAGES - Math.round(share * VSM_POOL_PAGES)
+
+/**
+ * `views` over `frames` frames. Each frame, every view that plans reads the bias the frame starts
+ * with, and their feedbacks land after, in turn, each tagged with its view: views drawn for any
+ * cause, the band's worst case. A bias that moved wakes every settle (`noteBias`). The images
+ * counted are those the shadows' settle asks: a view awake is drawn, planned at the bias, its count
+ * landed with no page drawn; one at rest is asked none. `event` runs at each frame's start.
+ * Returns the bias after each frame, its moves, and the images of each settle.
+ */
+function run(
+  views: readonly ModelView[],
+  event?: (frame: number, engine: Engine) => void,
+  shadows = VSM_DEFAULT_SHADOWS,
+) {
   const cache = new VsmCacheManager()
+  cache.shadows = shadows
   let drawn = ''
   const settles = createVsmViewSettles(() => drawn)
-  const images: Record<string, number> = { '': 0, view1: 0 }
+  const keys = new Set(views.map((view) => view.settle))
+  const images: Record<string, number> = Object.fromEntries([...keys].map((key) => [key, 0]))
   const biases: number[] = []
-  for (let frame = 1; frame <= frames; frame++) {
-    cache.frameStamp = frame
+  let stamp = 0
+  const land = (view: ModelView, share: number) =>
+    settles.noteBias(cache.readPoolFeedback(freeOf(share), cache.pressureBias, view.id))
+  const release = (view: ModelView) => {
+    cache.dropView(view.id)
+    settles.drop(view.settle)
+    keys.delete(view.settle)
+  }
+  for (let frame = 1; frame <= FRAMES; frame++) {
+    event?.(frame, { release, land })
     const at = cache.pressureBias
-    const free = VSM_POOL_PAGES - Math.round(asks(at, frame) * VSM_POOL_PAGES)
-    settles.noteBias(cache.readPoolFeedback(free, at))
+    for (const view of views) {
+      const share = view.asks(at, frame)
+      if (share === undefined) continue
+      cache.beginFrame(++stamp, view.id)
+      settles.noteBias(cache.readPoolFeedback(freeOf(share), at, view.id))
+    }
     biases.push(cache.pressureBias)
-    for (const view of Object.keys(images)) {
-      drawn = view
+    for (const key of keys) {
+      drawn = key
       const settle = settles.current
       if (!vsmUnsettled(settle, true)) continue
-      images[view]++
+      images[key]++
       const copy = {} as GPUBuffer
       noteVsmFrame(settle, frame, PLAN, 0, cache.pressureBias, true)
       stampVsmStats(settle, copy, frame)
@@ -57,22 +101,117 @@ function stillPair(asks: (bias: number, frame: number) => number, frames = FRAME
 /** Asks that sit at the load (0.85): past it at the finest bias, under its margin once a little
  *  coarser — a clipmap level that a small bias drops. */
 const atTheLoad = (bias: number) => (bias < 0.05 ? 0.87 : 0.78)
+/** Asks past the load until a whole level coarser, under its margin from there. */
+const heavy = (bias: number) => (bias < 1 ? 0.95 : 0.78)
+/** A view whose asks take three tenths of the pool, at every bias. */
+const SMALL = 0.3
 
-test('two still views whose asks sit at the pool’s load: over twenty calm windows the bias moves once and both rest', () => {
-  const { moves, images } = stillPair(atTheLoad)
+/** A page view whose plans ask `larger`, and the main view asking less, drawn on every frame. */
+const pair = (larger: ModelView['asks']): ModelView[] => [
+  { id: 'view1', settle: 'view1', asks: larger },
+  { id: '', settle: '', asks: () => SMALL },
+]
+
+test('two views of unequal asks, the larger at the pool’s load: over twenty calm windows the bias moves once and both rest', () => {
+  const { moves, images } = run(pair(atTheLoad))
   assert.equal(moves.length, 1, `the bias moved ${moves.length} times`)
-  assert.deepEqual(images, { '': 1, view1: 1 }, 'each view drew its first image alone')
+  assert.deepEqual(images, { view1: 1, '': 1 }, 'each view drew its first image alone')
 })
 
-test('asks that drop, a view gone, move the bias again: one real change, one more fall', () => {
-  // The same pair; from frame 100 the views ask half.
-  const asks = (bias: number, frame: number) => (frame < 100 ? atTheLoad(bias) : 0.5)
-  const { biases } = stillPair(asks)
-  const held = biases[98]
+test('the main view at the load and a planar reflection, added once the bias rose, drawn every other frame asking less: the bias moves once', () => {
+  const mirror: ModelView = {
+    ...{ id: 'view2', settle: '' },
+    asks: (_, frame) => (frame >= 3 && frame % 2 === 0 ? SMALL : undefined),
+  }
+  const { moves, images } = run([{ id: '', settle: '', asks: atTheLoad }, mirror])
+  assert.equal(moves.length, 1, `the bias moved ${moves.length} times`)
+  assert.deepEqual(images, { '': 1 })
+})
+
+test('an overflow measured at a bias finer than the one another view’s overflow raised it to leaves it: a rise never lowers', () => {
+  const cache = new VsmCacheManager()
+  cache.beginFrame(1, 'view1')
+  // The main view's plans ask twice the pool: up to the limit.
+  for (let n = 2; n < 8; n++) {
+    cache.frameStamp = n
+    cache.readPoolFeedback(-VSM_POOL_PAGES, cache.pressureBias)
+  }
+  const risen = cache.pressureBias
+  assert.equal(risen, 2)
+  // The page view's frame drawn at none, past the load: its target is under the bias reached.
+  cache.readPoolFeedback(freeOf(atTheLoad(0)), 0, 'view1')
+  assert.equal(cache.pressureBias, risen)
+})
+
+test('a calm feedback of a frame drawn at a coarser bias than the bias left aims above it: a fall never rises', () => {
+  const cache = new VsmCacheManager()
+  cache.frameStamp = 1
+  cache.readPoolFeedback(-VSM_POOL_PAGES, 0)
+  const risen = cache.pressureBias
+  // At the overflow's own bias the asks dropped: a real change.
+  cache.frameStamp = 2
+  cache.readPoolFeedback(freeOf(SMALL), 0)
+  // Past the calm frames, a frame drawn at the limit, its asks under the margin there.
+  cache.frameStamp = 3 + VSM_PRESSURE_CALM_FRAMES
+  cache.readPoolFeedback(freeOf(0.7), 2)
+  assert.equal(cache.pressureBias, risen)
+})
+
+/** The frame the larger view stops being drawn at, in the cases below. */
+const GONE = 100
+
+/** Whether `biases` fell at frame `from` — under the bias the frame before left — and never rose
+ *  after. */
+function fallsFrom(biases: readonly number[], from: number) {
+  const after = biases.slice(from - 2)
+  return after.every((bias, k) => k === 0 || bias <= after[k - 1]) && after.at(-1)! < after[0]
+}
+
+test('the larger view asks less, a real change: the bias falls to the coarsest view’s target, not the smaller view’s, and stays', () => {
+  // From then on its asks halve at each level, as the targets' model reads them: it fits the
+  // load's margin at log2(1.2 / 0.797) ≈ 0.59, overflows under ≈ 0.49.
+  const larger = (bias: number, frame: number) => (frame < GONE ? heavy(bias) : 1.2 * 2 ** -bias)
+  const { biases } = run(pair(larger))
+  assert.ok(biases[GONE - 2] >= 1)
+  assert.equal(fallsFrom(biases, GONE), true, 'one fall, no rise')
+  assert.ok(biases.at(-1)! > 0.55, `left at the larger view's target: ${biases.at(-1)}`)
+})
+
+test('the larger view released: what the feedback said of it goes, its last feedback landing late moves nothing, and the bias falls', () => {
+  const views = pair((bias, frame) => (frame < GONE ? atTheLoad(bias) : undefined))
+  const { biases } = run(views, (frame, engine) => {
+    if (frame !== GONE) return
+    engine.release(views[0])
+    // Its last frame's copy lands after the release: read, past the load, it would raise the bias.
+    engine.land(views[0], atTheLoad(0))
+  })
+  const held = biases[GONE - 2]
+  assert.ok(held > 0)
   assert.equal(
-    biases.slice(1, 99).every((bias) => bias === held),
+    biases.slice(1, GONE - 1).every((bias) => bias === held),
     true,
-    'held before the change',
+    'held while it lives',
   )
-  assert.ok(biases[FRAMES - 1] < held, 'falls after it')
+  assert.equal(fallsFrom(biases, GONE), true, 'it falls at the release, and never rises')
+})
+
+test('the larger view drawn no more: its record holds the bias for the pool’s page age, then lets it fall; back with less to ask, a demand anew', () => {
+  const age = 40
+  // Its last plan at frame GONE - 1, the main view's after it; from GONE one plan a frame: its
+  // record stops holding at the main view's plan `age` frames on.
+  const lets = GONE - 1 + age,
+    back = lets + 5
+  const larger = (bias: number, frame: number) =>
+    frame < GONE ? heavy(bias) : frame < back ? undefined : SMALL
+  const shadows = { ...VSM_DEFAULT_SHADOWS, shadowCacheMaxPageAgeSinceLastRequest: age }
+  const { biases } = run(pair(larger), undefined, shadows)
+  const held = biases[lets - 2]
+  assert.ok(held >= 1, `risen a level: ${held}`)
+  assert.equal(
+    biases.slice(GONE - 1, lets - 1).every((bias) => bias === held),
+    true,
+    'held',
+  )
+  assert.equal(fallsFrom(biases, lets), true, 'it falls once the record no longer holds')
+  assert.ok(biases.at(-1)! < biases[back - 1], 'back, its old overflow no longer holds the bias')
 })

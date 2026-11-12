@@ -18,6 +18,7 @@ import type { VsmMapIds } from './mapIds.ts'
 import { VsmWorldWatch } from './distantWorld.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { VSM_DEFAULT_SHADOWS, type VsmLightMove } from './mapSettings.ts'
+import { asksLess, noteOverflow, vsmViewAsks, type VsmViewAsks } from './poolAsks.ts'
 
 interface VsmCacheManagerOptions {
   /** Whether the cache is on, default 1. */
@@ -46,10 +47,10 @@ export class VsmCacheManager {
   /** The pool pressure bias. */
   pressureBias = 0
   private lastFrameOverBudget = 0
-  /** The last feedback over the load: the bias its frame was drawn at and the share of the pool the
-   *  views asked there; and the share first measured at the bias the frames are drawn at since
-   *  (`asksLess`). Forgotten once the views ask a margin less. */
-  private edge: { bias: number; share: number; laterBias: number; later: number } | undefined
+  /** What the pool's feedback last said of each view's asks (`VsmViewAsks`), by the view's name:
+   *  the main view's (`''`) made with the cache, another's at its first frame (`beginFrame`), gone
+   *  with it (`dropView`). */
+  private readonly asked = new Map<string, VsmViewAsks>([['', vsmViewAsks()]])
   /** The scene frame number of the frame being set up. */
   frameStamp = 0
   /** Previous frame's map count; null = no cache data. */
@@ -89,6 +90,7 @@ export class VsmCacheManager {
     this.frameStamp = frameStamp
     this.frameView = view
     if (!this.views.has(view)) this.views.set(view, false)
+    if (!this.asked.has(view)) this.asked.set(view, vsmViewAsks())
     for (const entry of this.entries.values()) entry.seenThisFrame = false
   }
 
@@ -130,10 +132,12 @@ export class VsmCacheManager {
     return entry
   }
 
-  /** `view` is no longer drawn: its entries go, their pages freed as any unreferenced map's. */
+  /** `view` is no longer drawn: its entries go, their pages freed as any unreferenced map's, and
+   *  what the pool's feedback said of its asks, a feedback of it landing later moving nothing. */
   dropView(view: string) {
     for (const [key, entry] of this.entries) if (entry.view === view) this.entries.delete(key)
     this.views.delete(view)
+    this.asked.delete(view)
     this.turnsGiven.delete(view)
     this.world.dropView(view)
   }
@@ -248,38 +252,28 @@ export class VsmCacheManager {
   lastFreePages = 0
 
   /**
-   * The page-management status feedback handler: `freePages` is the
-   * GPU's last free physical page count (negative on overflow), `lastPressureBias` the bias that
-   * frame used. Returns the new global bias, read by the next frame's setup and uniforms.
+   * The page-management status feedback handler: `freePages` is the GPU's last free physical page
+   * count (negative on overflow) of a frame of `view` (`beginFrame`'s name: `WebgpuView.id`),
+   * `lastPressureBias` the bias that frame used. Returns the new global bias, read by the next
+   * frame's setup and uniforms. A view released before its feedback landed asks nothing any more:
+   * that feedback moves nothing.
    *
-   * A band, so that views whose asks sit at the load never sway across it, each move drawing every
-   * view again: the bias rises while the pool is past its load, toward the bias where the asks take
-   * a margin under it (`fit`, `VSM_PRESSURE_MARGIN`); it falls, after the calm frames, only while
-   * they take less than `fit` and ask a margin less than when the pool last overflowed, measured at
-   * one bias (`asksLess`). Between the two it holds. A demand that does not move settles at the
-   * coarser bias and stays; one that moves moves the bias once more.
+   * A band, kept per view (`VsmViewAsks`: each plan's feedback measures that view's own asks), so
+   * that views whose asks sit at the load never sway across it, each move drawing every view again:
+   * the bias rises while a view's plan asks past the pool's load, toward the bias where its asks take
+   * a margin under it (`fit`, `VSM_PRESSURE_MARGIN`), never lower; it falls, after the calm frames,
+   * only while every view whose record holds (`holds`) takes less than `fit` and asks a margin less
+   * than at its own last overflow, measured at one bias (`asksLess`), and toward the coarsest of
+   * their targets: the pool is shared, the bias serves the view that needs it most. Between the two
+   * it holds. A demand that does not move settles at the coarser bias and stays; one that moves
+   * starts one run of moves.
    */
-  readPoolFeedback(freePages: number, lastPressureBias: number) {
+  readPoolFeedback(freePages: number, lastPressureBias: number, view = '') {
     this.lastFreePages = freePages
     const load = Math.fround(this.shadows.shadowDynamicResolutionMaxPagePoolLoadFactor)
-    const frameStamp = this.frameStamp >>> 0
+    const asks = this.asked.get(view)
     // A load of 0 turns the dynamic resolution off: the bias stays where it is, held to its limit.
-    if (load > 0) {
-      const currentAllocation = Math.fround(1 - Math.fround(freePages / this.poolPages))
-      const fit = Math.fround(load * (1 - VSM_PRESSURE_MARGIN))
-      const allocationRatio = Math.fround(currentAllocation / fit)
-      const targetBias = Math.fround(Math.max(0, lastPressureBias + Math.log2(allocationRatio)))
-      if (currentAllocation > load) {
-        this.lastFrameOverBudget = frameStamp
-        this.edge = { bias: lastPressureBias, share: currentAllocation, laterBias: NaN, later: 0 }
-        this.pressureBias = approach(this.pressureBias, targetBias, VSM_PRESSURE_RISE)
-      } else if (
-        this.asksLess(currentAllocation, lastPressureBias) &&
-        currentAllocation < fit &&
-        (frameStamp - this.lastFrameOverBudget) >>> 0 > VSM_PRESSURE_CALM_FRAMES
-      )
-        this.pressureBias = approach(this.pressureBias, targetBias, VSM_PRESSURE_FALL)
-    }
+    if (load > 0 && asks) this.followAsks(asks, freePages, lastPressureBias, load)
     this.pressureBias = clamp(
       this.pressureBias,
       0,
@@ -288,21 +282,52 @@ export class VsmCacheManager {
     return this.pressureBias
   }
 
-  /** Whether the views, drawn at `bias`, ask the share `share` of the pool, a margin less than when
-   *  it last overflowed — none did, or the asks moved: a real change. Two shares measured at one
-   *  bias are compared, never one carried to another by a model: the overflow's own at its bias,
-   *  else the first measured at this bias since it. A real change forgets the overflow. */
-  private asksLess(share: number, bias: number) {
-    const edge = this.edge
-    if (!edge) return true
-    if (bias !== edge.bias && bias !== edge.laterBias) {
-      edge.laterBias = bias
-      edge.later = share
+  /** One view's feedback (`readPoolFeedback`): its record refilled, then the rise its overflow asks
+   *  or the fall every view lets. */
+  private followAsks(asks: VsmViewAsks, freePages: number, bias: number, load: number) {
+    const frameStamp = this.frameStamp >>> 0
+    const currentAllocation = Math.fround(1 - Math.fround(freePages / this.poolPages))
+    const fit = Math.fround(load * (1 - VSM_PRESSURE_MARGIN))
+    const allocationRatio = Math.fround(currentAllocation / fit)
+    const targetBias = Math.fround(Math.max(0, bias + Math.log2(allocationRatio)))
+    // Back after its record stopped holding: a demand anew, its last overflow forgotten.
+    if (!this.holds(asks, frameStamp)) asks.edgeBias = Number.NaN
+    asks.frame = frameStamp
+    asks.target = targetBias
+    if (currentAllocation > load) {
+      this.lastFrameOverBudget = frameStamp
+      noteOverflow(asks, currentAllocation, bias)
+      // A frame drawn before another view's rise landed may aim under the bias already.
+      if (targetBias > this.pressureBias)
+        this.pressureBias = approach(this.pressureBias, targetBias, VSM_PRESSURE_RISE)
+      return
     }
-    const was = bias === edge.bias ? edge.share : edge.later
-    if (share > Math.fround(was * (1 - VSM_PRESSURE_MARGIN))) return false
-    this.edge = undefined
-    return true
+    asks.lets = asksLess(asks, currentAllocation, bias) && currentAllocation < fit
+    if ((frameStamp - this.lastFrameOverBudget) >>> 0 <= VSM_PRESSURE_CALM_FRAMES) return
+    const aim = this.fallAim(frameStamp)
+    if (aim < this.pressureBias)
+      this.pressureBias = approach(this.pressureBias, aim, VSM_PRESSURE_FALL)
+  }
+
+  /** The bias a fall aims at: the coarsest target of the views whose record holds; NaN, no fall,
+   *  where one of them does not let it. */
+  private fallAim(frameStamp: number) {
+    let aim = 0
+    for (const asks of this.asked.values()) {
+      if (!this.holds(asks, frameStamp)) continue
+      if (!asks.lets) return Number.NaN
+      aim = Math.max(aim, asks.target)
+    }
+    return aim
+  }
+
+  /** Whether a view's record still holds the bias: its last feedback landed within the age the pool
+   *  keeps a page no frame asks (`shadowCacheMaxPageAgeSinceLastRequest`, in plans). Past it, the
+   *  pages that view asked have been emptied (`pmKeepPage`), and a view drawn no more — a planar
+   *  reflection parked, a page view the page stopped drawing — holds the bias up no longer. A still
+   *  view held at rest gives no feedback either: beside a view drawn on, it holds as long. */
+  private holds(asks: VsmViewAsks, frameStamp: number) {
+    return (frameStamp - asks.frame) >>> 0 <= this.shadows.shadowCacheMaxPageAgeSinceLastRequest
   }
 }
 
