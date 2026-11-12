@@ -62,7 +62,7 @@ function handsOf(side: number, what: string) {
 }
 
 /** Whether `a` and `b` hold the same three numbers. */
-const same = (a: ArrayLike<number>, b: ArrayLike<number>) =>
+export const same = (a: ArrayLike<number>, b: ArrayLike<number>) =>
   a[0] === b[0] && a[1] === b[1] && a[2] === b[2]
 /** How far, metres, a grip's point may move in its object's frame and still be the one it grips:
  *  what a page naming each frame where the object carries the point rounds it by. */
