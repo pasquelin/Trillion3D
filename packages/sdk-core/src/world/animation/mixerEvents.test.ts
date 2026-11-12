@@ -68,6 +68,14 @@ test("an event at a repeat's very end is told once a lap, as its lap ends", () =
   assert.deepEqual(told, ['end of lap', 'loop', 'end of lap', 'loop'])
 })
 
+test("an event past a clip's end is told as each lap ends, as the compiler moves it onto that end", () => {
+  const { mixer, action, told } = heard([{ time: 1.5, name: 'late' }])
+  action.play()
+  mixer.update(0.75)
+  mixer.update(1.5)
+  assert.deepEqual(told, ['late', 'loop', 'late', 'loop'])
+})
+
 test('a move over several laps tells each lap and each event of every lap', () => {
   const { mixer, action, told } = heard()
   action.play()

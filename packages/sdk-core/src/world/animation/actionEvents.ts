@@ -27,9 +27,13 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 /** Whether `event` is a window (a notify state): it lasts, its `duration` above 0. */
 export const isWindow = (event: ClipEvent): event is ClipWindow => (event.duration ?? 0) > 0
 
+/** Where `event` of a clip of `length` seconds stands: at its time, the clip's end at most, as the
+ *  compiler moves one past that end onto it (Unreal's `ClampNotifiesAtEndOfSequence`), so it is
+ *  told as each lap ends rather than never. */
+const startOf = (event: ClipEvent, length: number) => Math.min(event.time, length)
+
 /** Where the window `event` (`ClipEvent.duration`) of a clip of `length` seconds ends: at the
- *  clip's end at most, as Unreal clamps a notify state to its sequence — before its start for one
- *  opening past that end, which no clock enters. */
+ *  clip's end at most, as Unreal clamps a notify state to its sequence. */
 const windowEnd = (event: ClipWindow, length: number) =>
   Math.min(event.time + event.duration, length)
 
@@ -103,7 +107,7 @@ export function endWindows(
     from = told.count
   for (let i = 0; i < action._opened;) {
     const event = windows[i]
-    if (meets(event.time, windowEnd(event, length), a, b)) {
+    if (meets(startOf(event, length), windowEnd(event, length), a, b)) {
       i++
       continue
     }
@@ -154,7 +158,8 @@ function enteredBack(action: Action, a: number, b: number, last: number, after: 
     if (!isWindow(event)) continue
     const end = windowEnd(event, length)
     const later = end < last || (end === last && k > after)
-    if (later && end > entry && meetsBackward(event.time, end, a, b) && !isOpen(action, event)) {
+    const enters = meetsBackward(startOf(event, length), end, a, b)
+    if (later && end > entry && enters && !isOpen(action, event)) {
       next = k
       entry = end
     }
@@ -171,7 +176,8 @@ function openWindows(action: Action, a: number, b: number, back: boolean, mode: 
   if (!back) {
     for (let k = 0; k < events.length; k++) {
       const event = events[k]
-      if (!isWindow(event) || !meetsForward(event.time, windowEnd(event, length), a, b)) continue
+      if (!isWindow(event)) continue
+      if (!meetsForward(startOf(event, length), windowEnd(event, length), a, b)) continue
       if (!isOpen(action, event)) open(action, event, mode)
     }
     return
@@ -195,12 +201,14 @@ function openWindows(action: Action, a: number, b: number, back: boolean, mode: 
  */
 export function tellEvents(action: Action, a: number, b: number, closed: boolean, mode: number) {
   const events = action.clip.events!,
+    length = action.clip.duration,
     back = b < a,
     step = back ? -1 : 1
   if (mode & EVENTS)
     for (let k = back ? events.length - 1 : 0; k >= 0 && k < events.length; k += step) {
       const event = events[k]
-      if (!isWindow(event) && crosses(event.time, a, b, closed)) tell(action, event.name)
+      if (isWindow(event) || !crosses(startOf(event, length), a, b, closed)) continue
+      tell(action, event.name)
     }
   if (action._opened) endWindows(action, back, a, b)
   openWindows(action, a, b, back, mode)
