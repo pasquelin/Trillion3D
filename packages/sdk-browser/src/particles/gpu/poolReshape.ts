@@ -100,22 +100,25 @@ export function reframeState(words: StepSlots, slot: number, pool: ParticlePool,
   return true
 }
 
-/** The re-expressions of `states` in `computing`, ahead of their steps, each with its words at slot
- *  `slots[at]` of the image's `words`, over the window its last `bound` wrote — the dispatch read by
- *  the GPU. Returns the dispatches. */
+/** The image's re-expressions in `computing`, ahead of their steps: the first `reframes` of
+ *  `reframed`, each with its words at slot `reframeSlots[at]` of the image's `words`, over the
+ *  window its last `bound` wrote — the dispatch read by the GPU. Returns the dispatches. */
 export function encodeReframes(
   computing: GPUComputePassEncoder,
   pipeline: GPUComputePipeline,
-  states: readonly PoolState[],
-  slots: readonly number[],
+  {
+    reframed,
+    reframeSlots,
+    reframes,
+  }: { reframed: readonly PoolState[]; reframeSlots: readonly number[]; reframes: number },
   words: StepSlots,
 ) {
-  if (!states.length) return 0
+  if (!reframes) return 0
   computing.setPipeline(pipeline)
-  for (let at = 0; at < states.length; at++) {
-    const { arena, member } = states[at]
-    computing.setBindGroup(0, arena.groups!.reframe, words.offset(slots[at]))
+  for (let at = 0; at < reframes; at++) {
+    const { arena, member } = reframed[at]
+    computing.setBindGroup(0, arena.groups!.reframe, words.offset(reframeSlots[at]))
     computing.dispatchWorkgroupsIndirect(arena.args, memberArgsAt(member))
   }
-  return states.length
+  return reframes
 }

@@ -119,7 +119,7 @@ function sortGroup(device: GPUDevice, slots: StepSlots, kept: PoolState, kit: Ki
 /** The sorts an image lists, kept from image to image, the first `count` its own: each pool, its
  *  state and kit, its words' slot, and whether it sorts by key — its range folded first —, not by
  *  birth. Written in place, never emptied by its length (docs/engine/rules-across-files.md, "No
- *  garbage in a frame"). */
+ *  garbage in a frame"); its pools and states let go at the next image's start. */
 type SortList = {
   count: number
   readonly pools: ParticlePool[]
@@ -188,8 +188,11 @@ export function createPoolSorts(device: GPUDevice, slots: StepSlots) {
     forward = new Float64Array(3)
   let seeing = false
   return {
-    /** Starts the image's list, its view the eye `seen.eye` and the camera's `seen.world`. */
+    /** Starts the image's list, the last image's pools and states let go, its view the eye
+     *  `seen.eye` and the camera's `seen.world`. */
     begin(seen?: { eye: ArrayLike<number>; world?: ArrayLike<number> }) {
+      ;(listed.pools as unknown[]).fill(undefined, 0, listed.count)
+      ;(listed.states as unknown[]).fill(undefined, 0, listed.count)
       listed.count = 0
       seeing = !!seen?.world
       if (!seen?.world) return
