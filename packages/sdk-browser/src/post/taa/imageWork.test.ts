@@ -11,9 +11,12 @@ import { createTemporalAntialiasing } from './temporalAntialiasing.ts'
 import { createVelocity } from './velocity.ts'
 import { ensureTaaTargets } from './prepare.ts'
 import type { FrameSize } from '../../frame/backend/state/renderScale.ts'
-import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import { pipelinesCompiling, programsAsked } from '../../lighting/deferred/compileLedger.ts'
 import { measureBeforeTranslucency } from './frame.ts'
 import { grantSubgroups, refusePipelines } from './programVariants.fixture.ts'
+import { frameMadeBytes } from '../../frame/prepare/targetFunding.ts'
+import { taaTargetBytes } from './historyTargets.ts'
+import { wantedShapeOf } from './historyShape.ts'
 
 const turns = async (count: number) => {
   for (let i = 0; i < count; i++) await new Promise((done) => setImmediate(done))
@@ -189,5 +192,25 @@ test("the first eight images at the step 1 are drawn at the pass's first eight j
     samples.map((_, i) => i % phases),
     'no image remakes the targets, drops the history or waits for a program',
   )
+  temporal.dispose()
+})
+
+// A count of the bytes a frame makes reads the step its targets will be made at without telling the
+// swap (`analysisStepRead`): it starts no program and writes no swap to come, the next image does.
+test('the bytes a frame makes are counted at the step held, no swap told', async () => {
+  const { rt, device } = runtime()
+  const temporal = await createTemporalAntialiasing(device, createVelocity(device))
+  rt.gpu.temporal = temporal as never
+  Object.assign(rt, { blendState: { filtersDisplay: false } })
+  const size: FrameSize = { width: 64, height: 32, renderWidth: 64, renderHeight: 32, apart: false }
+  ensureTaaTargets(rt, size)
+  await turns(5)
+  // The step 1 asked, the targets holding the step 2: an image would tell the swap.
+  Object.assign(rt.context, { temporalThinGeometry: true })
+  const asked = programsAsked(device)
+  const shape = wantedShapeOf(rt, temporal, 'max', size.width, size.height)
+  assert.equal(frameMadeBytes(rt, size), taaTargetBytes(size, shape, 2), 'at the step held')
+  assert.equal(programsAsked(device), asked, 'no program started')
+  assert.equal(temporal.frame.swapPending, false, 'no swap to come written')
   temporal.dispose()
 })
