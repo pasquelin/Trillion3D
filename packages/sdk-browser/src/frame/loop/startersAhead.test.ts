@@ -2,8 +2,8 @@
 // (`startProgramsAhead`), once the asks the first image waits for were issued: each starter of the
 // list is reached, in a scene where each has something to start — the cards' classes, the
 // displaced classes, the lobed lit program, the front stage, the object shadows' depth stage, the
-// temporal pass's smaller translucency steps and the water's subgroup tile list —, and none holds a
-// frame.
+// sorted translucency's combination, the temporal pass's smaller translucency steps and the water's
+// subgroup tile list —, and none holds a frame.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { startProgramsAhead } from './framePipelines.ts'
@@ -12,6 +12,7 @@ import { settledRt } from './hold.fixture.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { waterScenePipelines } from '../../blend/water/waterSceneStages.ts'
+import { oitCombinePipelines } from '../../blend/oit/oitResources.ts'
 
 test('a frame entry starts every program the list names, each where the scene reaches it, none held', () => {
   const gpu = gatedDevice({ features: ['subgroups'] }),
@@ -42,6 +43,8 @@ test('a frame entry starts every program the list names, each where the scene re
       world: { objectShadow: true },
       objectShadow: stage('object shadow'),
       water: {},
+      // The project sorts its translucency (`oitSortedPixels`).
+      oit: {},
     },
   })
   rt.vis.materialTable.displaced.count = 1
@@ -63,5 +66,9 @@ test('a frame entry starts every program the list names, each where the scene re
     'taa reduced',
   ])
   assert.equal(waterScenePipelines(gpu.device).waved()?.pending, true, 'the water’s subgroup list')
+  assert.ok(
+    oitCombinePipelines(gpu.device).every((pipeline) => pipeline.pending),
+    'the sorted translucency’s combination',
+  )
   assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for any')
 })
