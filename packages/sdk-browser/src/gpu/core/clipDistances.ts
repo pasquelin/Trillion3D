@@ -11,8 +11,8 @@ import { readAtOpen, type SettingOptions } from '../../../../sdk-core/src/contra
  *
  * ONE PROJECT SWITCH decides it for every program, once (`clippingFor`): `cutClipPlane`, off by
  * default, is read when the session opens, as the reference's read-only switch is read when its
- * shaders are compiled; changing it later changes nothing. Off, no program holds any of the code
- * below. On, every program that draws the scene's geometry is made with it (`Clipping`), a view that
+ * shaders are compiled; a later write is refused by name (`atOpen`), the value left. Off, no
+ * program holds any of the code below. On, every program that draws the scene's geometry is made with it (`Clipping`), a view that
  * has no plane holding a zero plane, whose distance of zero is kept. There is no second set of
  * programs for the views that have a plane.
  *

@@ -231,10 +231,11 @@ export interface BlendPipelineOptions {
   cloudShade?: boolean
   /** How the programs' fragments read a light's shadow (the project switches
    *  `shadowTranslucentQuality` and `shadowTranslucentLocalLights`, read once when the session
-   *  opens): the defaults, one sample of the sun's map, unless given. */
+   *  opens, a later write refused by name): the defaults, one sample of the sun's map, unless given. */
   translucentShadow?: TranslucentShadow
   /** Whether the programs light a rectangle light as a rectangle (the project switch
-   *  `translucentRectLights`, read once when the session opens): as a point light unless given. */
+   *  `translucentRectLights`, read once when the session opens, a later write refused by name): as
+   *  a point light unless given. */
   translucentRectLights?: boolean
   /** Whether the nearest translucent layer is lit by the sampled lighting (`lightsFrontLayer`): the programs read the light it left. */
   sampledFront?: boolean
@@ -252,10 +253,11 @@ export interface BlendPipelineOptions {
   waterReflects?: boolean
   /** Whether the programs hold the full trace of the sun's shadow for the water, which
    *  `singleLayerWaterVsmFiltering` marks it with (`singleLayerWaterShadersSupportVsmFiltering`, read when the
-   *  session opens). */
+   *  session opens, a later write refused by name). */
   waterSunTrace?: boolean
   /** Whether the programs keep the water's sun apart from the rest of its light (the separated sun,
-   *  `singleLayerWaterShadersSupportDistanceFieldShadow` or `…VsmFiltering`, read when the session opens). */
+   *  `singleLayerWaterShadersSupportDistanceFieldShadow` or `…VsmFiltering`, read when the session opens, a later
+   *  write refused by name). */
   waterSeparate?: boolean
   /** Whether the settings mark the radiance cache from the translucent surfaces (`screenProbeTranslucencyReflectionsRadianceCache`): the mark stage
    *  (`radianceMarkStage.ts`) is then compiled with the scene, else at the first frame that asks it. */

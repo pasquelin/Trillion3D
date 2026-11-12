@@ -266,4 +266,5 @@ near a mirror (whole from a π/256 cone).
   (`reflectionSkylightLeakingTintRed`, `…Green`, `…Blue`, white default) and hit average albedo
   (`reflectionSkylightLeakingAverageAlbedo`, 0.25) (`reflectionSkylightLeak`, `rayLightWgsl.ts`).
 - Census counts each ray once by how march ended and steps taken (`ReflectionFrameMetrics.sceneEnded`,
-  `sceneWork`), only where `reflectionStatistics` on (false default, read at session open).
+  `sceneWork`), only where `reflectionStatistics` on (false default, read at session open; a later
+  write refused by name).

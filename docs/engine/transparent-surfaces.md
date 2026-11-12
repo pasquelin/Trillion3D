@@ -67,7 +67,8 @@ shading rejection (`rejectionWgsl.ts`) uses the colour before the layers.
 
 **The clouds on the translucent surfaces, per vertex.** Two vertex readings: the clouds' shade, where
 the project switch `cloudShadowOnTranslucent` is on (off by default, read at session opening,
-`createWebgpuBlendState`), and the cloud image, for a `cloudFog` material.
+`createWebgpuBlendState`; a later write refused by name), and the cloud image, for a `cloudFog`
+material.
 
 - A program reading either (`cloudVertex`: switch on, or scene holds such a surface,
   `BlendModePipelines.cloudVertex`) reads the forward directional light's map at each vertex
