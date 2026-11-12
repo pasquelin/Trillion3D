@@ -18,13 +18,15 @@ export type Range = { start: number; size: number }
  */
 export function createArenaSpace(align = 1) {
   const spans = createSpanAllocator()
+  // One past the last unit a range ever held: the room past it was never handed out.
+  let reach = 0
   const space = {
     /** A range of `size` units: the first free one that holds it, else from the end. */
     take(size: number): Range {
       const units = alignUp(Math.max(size, 1), align),
         start = spans.allocate(units)
-      space.fresh = start >= space.reach
-      space.reach = Math.max(space.reach, start + units)
+      space.fresh = start >= reach
+      reach = Math.max(reach, start + units)
       return { start, size: units }
     },
     /** Gives `range` back: joined with the free ones it touches, the end drawn back to the last
@@ -33,10 +35,8 @@ export function createArenaSpace(align = 1) {
       spans.release(range.start, range.size)
       spans.consolidate()
     },
-    /** One past the last unit a range ever held: the room past it was never handed out. */
-    reach: 0,
-    /** Whether the last range taken lies past every range taken before it (`reach`): no pool
-     *  wrote it, its buffer's zeros as made. */
+    /** Whether the last range taken lies past every unit a range held before it: no pool wrote
+     *  it, its buffer's zeros as made. */
     fresh: false,
   }
   return space
