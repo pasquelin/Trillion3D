@@ -87,7 +87,7 @@ import { createLandingFollow } from './landingFollow.ts'
 import { SQRT3 } from '../../../../math/src/constants.ts'
 import type { SurfaceHitReads } from './hitWgsl.ts'
 import { createSurfaceTables, type SurfaceTables } from './tables.ts'
-import { surfacesChanged } from './surfacesChanged.ts'
+import { landedSoFar, surfacesChanged } from './surfacesChanged.ts'
 
 /**
  * THE SURFACE CACHE IN THE FRAME. A session whose cache carries the meshes' cards
@@ -702,7 +702,7 @@ function gpuDrivenOf(device: GPUDevice, state: SurfaceCacheFrameState) {
  *  asks again where it found no room before — once the stream of them stops (`landingFollow.ts`), or a capture was drawn short of its rows. Asks that find no room
  *  land nothing: the cache settles, and no page is drawn again for them. */
 function cardsChanged(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
-  const landed = (rt.vis.textures?.residency.tally.landed() ?? 0) + rt.services.residency.arrivals
+  const landed = landedSoFar(rt)
   const { view } = rt.run.gate.revisions
   const moving = view !== state.viewAt
   state.viewAt = view

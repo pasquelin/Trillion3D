@@ -7,3 +7,9 @@ import { clockMoves } from '../../materials/graph/clocks.ts'
  *  captured again. */
 export const surfacesChanged = (rt: WebgpuPagesRuntime, cards: boolean) =>
   clockMoves(rt, rt.vis.graphsAnimated) || cards
+
+/** What has landed so far that the cards follow (`landingFollow.ts`): the texture places the pages
+ *  took — a tile served, a model's image copied where its tiles lie (`TileCounters.landed`) — and
+ *  the streaming pages arrived. */
+export const landedSoFar = (rt: Pick<WebgpuPagesRuntime, 'vis' | 'services'>) =>
+  (rt.vis.textures?.residency.tally.landed() ?? 0) + rt.services.residency.arrivals
