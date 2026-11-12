@@ -87,14 +87,14 @@ export function surfaceOf(scene: GridScene, name: string) {
 }
 
 /** An opaque surface of `color`. */
-export const opaque = (color = 0x808080) => G.standardSurface({ color })
+const opaque = (color = 0x808080) => G.standardSurface({ color })
 
 /** What a surface's graph drives by the world's time (`MaterialGraph.time`): its vertices
  *  (`worldPositionOffset`), its cutout (`opacityMask`) or its colour alone (`baseColor`). */
 export type ClockedOutput = 'worldPositionOffset' | 'opacityMask' | 'baseColor'
 
 /** A surface whose graph drives `output` by a wave of the world's time, a second a period. */
-export function clocked(output: ClockedOutput) {
+function clocked(output: ClockedOutput) {
   const g = material.graph('surface')
   const wave = g.sine(g.time(), 1)
   if (output === 'opacityMask') g.output(output, wave)
@@ -155,7 +155,7 @@ export const SUN: SceneLight = {
 }
 
 /** A casting spot named `id` at `position`, shining along `direction` over 2 m. */
-export const spot = (
+const spot = (
   id: string,
   position: [number, number, number],
   direction: [number, number, number],
