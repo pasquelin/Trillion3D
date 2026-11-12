@@ -33,10 +33,6 @@ function made(world: World, physics: PhysicsOption) {
   return { mesh, slot: mesh.physics!._index, id: world.physics.session()!.engineIdOf(mesh) }
 }
 
-/** The result buffers the page handed back to its workers. */
-const handed = (world: World) =>
-  world.sent.filter(({ message }) => message.type === 'buffer').length
-
 /** The first words of the commands the next frame sends: those written before it. */
 function firstCommand(world: World, words: number) {
   const worker = world.workers.at(-1)!
@@ -51,10 +47,10 @@ test('a decorative body asleep in the first record a tick brings of it, its phys
     try {
       const { mesh, id } = made(world, { type: 'dynamic', decorative: true, gravityScale: 0 })
       mesh.physics = next
-      const before = handed(world)
+      const before = world.handed()
       world.tick([poseRecord(id | ASLEEP_BIT, [0, 0.5, 0, 0, 0, 0, 1])])
       const how = howOf(next)
-      assert.equal(handed(world), before + 1, `${how}: its tick’s buffer handed back`)
+      assert.equal(world.handed(), before + 1, `${how}: its tick’s buffer handed back`)
       assert.equal(world.physics.handle.stats.bodies, 0, `${how}: taken out`)
       assert.equal(mesh.position.y, 0.5, `${how}: placed where it fell asleep`)
     } finally {
@@ -111,10 +107,10 @@ test('a body’s last handler let go of inside its own enter handler, its physic
       })
       // The flags its handler asked for, sent.
       world.frame(1 / 60)
-      const before = handed(world)
+      const before = world.handed()
       world.tick([], [[EVENT.begin, id, other.id]])
       const how = howOf(next)
-      assert.equal(handed(world), before + 1, `${how}: its tick’s buffer handed back`)
+      assert.equal(world.handed(), before + 1, `${how}: its tick’s buffer handed back`)
       // No handler left: no events asked; nothing else of it changed.
       assert.deepEqual(firstCommand(world, 3), [OP.flags, slot, 0], how)
     } finally {
