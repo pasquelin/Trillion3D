@@ -5,11 +5,24 @@ import ts from 'typescript'
 import { SETTING_UNITS, type SettingUnit } from '../../packages/sdk-core/src/llm/fieldUnits.ts'
 
 /** Modifiers that close a field to a page's writes. */
-export const CLOSED = [
+const CLOSED = [
   ts.SyntaxKind.ReadonlyKeyword,
   ts.SyntaxKind.PrivateKeyword,
   ts.SyntaxKind.ProtectedKeyword,
 ]
+
+/** Whether a page writes the field `declaration` declares: no modifier closes it (`CLOSED`). */
+export function writable(declaration: ts.Declaration | undefined) {
+  const modifiers =
+    declaration && ts.canHaveModifiers(declaration) ? ts.getModifiers(declaration) : []
+  return !modifiers?.some((m) => CLOSED.includes(m.kind))
+}
+
+/** The members of `type` where it is a plain object (no list, nothing callable); none otherwise. */
+function plainMembers(checker: ts.TypeChecker, type: ts.Type) {
+  const object = type.flags & ts.TypeFlags.Object && !checker.isArrayLikeType(type)
+  return object && !type.getCallSignatures().length ? type.getProperties() : []
+}
 
 /** The documentation of `symbol`, on one line. */
 export const meaningOf = (checker: ts.TypeChecker, symbol: ts.Symbol) =>
@@ -37,8 +50,7 @@ export interface DrawnMember {
 /** `type`'s switches, each its name and meaning, by name — a mapped type's keys come in the order
  *  the checker met them —, where it is an object of required switches and nothing else. */
 export function switchesOf(checker: ts.TypeChecker, type: ts.Type) {
-  const object = type.flags & ts.TypeFlags.Object && !checker.isArrayLikeType(type)
-  const members = object && !type.getCallSignatures().length ? type.getProperties() : []
+  const members = plainMembers(checker, type)
   const isSwitch = (member: ts.Symbol) =>
     !(member.flags & ts.SymbolFlags.Optional) &&
     checker.isTypeAssignableTo(checker.getTypeOfSymbol(member), checker.getBooleanType())
@@ -64,16 +76,10 @@ export function membersOf(
   type: ts.Type,
   published: ReadonlySet<string>,
 ): DrawnMember[] | undefined {
-  const object = type.flags & ts.TypeFlags.Object && !checker.isArrayLikeType(type)
-  const members = object && !type.getCallSignatures().length ? type.getProperties() : []
+  const members = plainMembers(checker, type)
   const isNumber = (member: ts.Symbol) =>
     checker.getNonNullableType(checker.getTypeOfSymbol(member)).flags & ts.TypeFlags.NumberLike
-  const written = (member: ts.Symbol) => {
-    const declaration = member.declarations?.[0]
-    const modifiers =
-      declaration && ts.canHaveModifiers(declaration) ? ts.getModifiers(declaration) : []
-    return !modifiers?.some((m) => CLOSED.includes(m.kind))
-  }
+  const written = (member: ts.Symbol) => writable(member.declarations?.[0])
   const struct = (member: ts.Symbol) => {
     const name = structOf(member)
     return name !== undefined && !published.has(name)
