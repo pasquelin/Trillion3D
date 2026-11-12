@@ -3,7 +3,8 @@ import { worldControls, type WorldControls } from '../camera.ts'
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import type { CONTROL_SETTINGS, ControlSetting, Controller } from './controlsSettings.ts'
 import { givenMoves, type CharacterControlInput } from '../../../camera/controls/characterGiven.ts'
-import { fetchPawns, pawnKind } from '../../../camera/pawn/pawnUse.ts'
+import { pawnKind, pawnRound } from '../../../camera/pawn/pawnUse.ts'
+import { families } from '../../host/families.ts'
 import type { Pawn } from '../../../camera/pawn/pawn.ts'
 import { CHARACTER_ARM_DEFAULTS } from '../../../../../sdk-core/src/collision/springArmSettings.ts'
 import { armOf } from './possession.ts'
@@ -71,16 +72,18 @@ export interface PawnHands {
 }
 
 /** The controller in place and how it is steered: which kind, whether it listens, whether it waits
- *  for its family, whether the controls were disposed, the pawn family's part of them once it has
- *  come; and what `possess` holds (`possession.ts`): the pawn in hand while `kind` is `'pawn'`, the
- *  kind it took the controls from — which `unpossess` gives back —, and whether the body in hand
- *  was seen in a world — once it leaves it the pawn is let go, a controller made again meanwhile (a
- *  new camera) forgetting nothing. */
+ *  for its family and the family's round it hears (`round`, `hear`), whether the controls were
+ *  disposed, the pawn family's part of them once it has come; and what `possess` holds
+ *  (`possession.ts`): the pawn in hand while `kind` is `'pawn'`, the kind it took the controls
+ *  from — which `unpossess` gives back —, and whether the body in hand was seen in a world — once
+ *  it leaves it the pawn is let go, a controller made again meanwhile (a new camera) forgetting
+ *  nothing. */
 export type ControlState = {
   kind: WorldControls
   enabled: boolean
   current: Controller | null
   waiting: boolean
+  round: Promise<void> | null
   disposed: boolean
   hands: PawnHands | null
   pawn: Pawn | null
@@ -90,7 +93,7 @@ export type ControlState = {
 
 /** The state of controls of `kind`, listening, nothing made yet, nothing in hand. */
 export const controlState = (kind: WorldControls): ControlState => ({
-  ...{ kind, enabled: true, current: null, waiting: false, disposed: false },
+  ...{ kind, enabled: true, current: null, waiting: false, round: null, disposed: false },
   ...{ hands: null, pawn: null, before: null, seen: false },
 })
 
@@ -122,17 +125,26 @@ function leave(state: ControlState) {
 }
 
 /** The controller of `state.kind`: the character kept standing, taken again (`PawnHands.resume`);
- *  or one made; or none while the pawn family it needs is on its way — asked as the controls start
- *  waiting for it, a frame asked (`invalidate`) once it came while they still wait, which makes it
- *  (`controlsLoop.ts`). No frame waits for it meanwhile; a round that failed is told once, the
- *  controls waiting on, and asked again only as the page sets them again (`make`). */
+ *  or one made; or none while the pawn family it needs is on its way, its round heard (`hear`).
+ *  No frame waits for it meanwhile. */
 function take(state: ControlState, make: () => Controller | null, invalidate: () => void) {
   const resumed = state.hands?.resume() ?? null
   state.current = resumed ?? make()
-  const waits = !state.current && pawnKind(state.kind)
-  if (waits && !state.waiting) fetchPawns(() => state.waiting && invalidate())
-  state.waiting = waits
+  state.waiting = !state.current && pawnKind(state.kind)
+  if (state.waiting) hear(state, invalidate)
   return resumed
+}
+
+/** The pawn family's round the controls wait on (`pawnRound`), started unless one is under way and
+ *  heard once: come, it asks a frame (`invalidate`) while they still wait, which makes their
+ *  controller (`controlsLoop.ts`); refused, nothing — the family told it once. The controls wait on:
+ *  a rebuild then — a kind or a possession set, a new camera — starts the next round, heard in
+ *  turn, the one asker of the family on the controls' side. */
+function hear(state: ControlState, invalidate: () => void) {
+  const round = pawnRound()
+  if (round === state.round) return
+  state.round = round
+  void round.then(() => state.waiting && families.pawn.arrived && invalidate())
 }
 
 /** The settings kept, handed on to the controller in place and to each one `kind` makes, and the
