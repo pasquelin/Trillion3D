@@ -2,7 +2,7 @@
 // `stepAllocation.test.ts`): pools on the fake device, their step kernels replayed through the
 // shipped programs where it runs them (`fakeParticleStep.ts`), each image stepped and drawn; the
 // pools the batched step's proofs run, here and on a GPU (`batched-step.gpu.ts`); the bytes a pool
-// holds in its arena; and the entries of the last image's step words.
+// holds in its arena; and the entries of the last image's step words, a pool's found by its seed.
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import {
@@ -123,4 +123,29 @@ export const instancesOf = (window: readonly number[]) =>
 export function lastEntries(gpu: ReturnType<typeof fakeDevice>) {
   const steps = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(' steps')).at(-1)!
   return new Uint32Array(writtenBytes(steps).slice().buffer).subarray(STEP.words)
+}
+
+/** The entry of the last image's steps on `gpu` that steps the pool seeded `seed`: its words as
+ *  unsigned integers and as floats. */
+export function entryOf(gpu: ReturnType<typeof fakeDevice>, seed: number) {
+  const words = lastEntries(gpu)
+  for (let at = 0; at + STEP.words <= words.length; at += STEP.words)
+    if (words[at + STEP.at.seed] === seed && words[at + STEP.at.capacity] > 0) {
+      const uints = words.subarray(at, at + STEP.words)
+      return { uints, floats: new Float32Array(uints.buffer, uints.byteOffset, STEP.words) }
+    }
+  return assert.fail(`pool ${seed} not stepped`)
+}
+
+/** Where the last image's steps on `gpu` step the pool seeded `seed`: its member and the first of
+ *  its slots. */
+export function placedOf(gpu: ReturnType<typeof fakeDevice>, seed: number) {
+  const { uints } = entryOf(gpu, seed)
+  return { member: uints[STEP.at.member], base: uints[STEP.at.base] }
+}
+
+/** `pool`'s window and slots in `made`'s newest arena state, where the last image stepped it. */
+export function poolBytes(made: World, pool: ParticlePool) {
+  const { member, base } = placedOf(made.gpu, pool.seed)
+  return placeOf(made.state(), pool.capacity, member, base)
 }
