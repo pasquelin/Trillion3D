@@ -124,11 +124,13 @@ function copiesOf(field: GrassField, piece: FieldPiece, matrices: Float32Array) 
  * Copies it grew before that hold them are written in place, as the reference's instanced mesh
  * updates its instances — the copies drawn at every image —; those that do not are made anew
  * (`copiesOf`), the ones before drawn until the new ones are (`handOver`), the ones before that no
- * image drew let go at once. A variety whose model was destroyed, or is copied no more, is left out
- * (`leaveOut`): its copies, this piece's among them, let go.
+ * image drew let go at once. Copies the page destroyed itself under the field's node count as
+ * none: no world draws them, so the piece's copies are made anew, never written into them. A
+ * variety whose model was destroyed, or is copied no more, is left out (`leaveOut`): its copies,
+ * this piece's among them, let go.
  */
 function place(field: GrassField, { piece, revision }: Growing, matrices: Float32Array) {
-  const before = piece.grown,
+  const before = piece.grown?._alive ? piece.grown : undefined,
     count = matrices.length / 16
   piece.revision = revision
   if (!field.grass.varieties[piece.variety].model._alive) {
