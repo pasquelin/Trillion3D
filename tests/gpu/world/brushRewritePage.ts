@@ -9,7 +9,11 @@ import { Box3 } from '../../../packages/sdk-core/src/world/math/box3.ts'
 import { Vector3 } from '../../../packages/sdk-core/src/world/math/vector3.ts'
 import type { Mesh } from '../../../packages/sdk-core/src/world/object/mesh.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
-import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
+import {
+  drawnFromIn,
+  lastFrameOf,
+  sessionOf,
+} from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { compiledFrame } from '../../kit/device/frame.ts'
 import {
   apartOfImages,
@@ -21,7 +25,7 @@ import {
   type World,
 } from './appendProof.ts'
 
-export const PAINT = material.meshStandard({ color: 0xd02020, roughness: 0.8 })
+const PAINT = material.meshStandard({ color: 0xd02020, roughness: 0.8 })
 const FLOOR = material.meshStandard({ color: 0x8090a0, roughness: 0.9 })
 
 type Shape = ReturnType<typeof geometry.plane>
@@ -109,25 +113,42 @@ export const PLAY_AFTER = 12
 /** Frames past which a play stops whatever it waits on: its asserts then say it proved nothing. */
 const PLAY_MOST = 240
 
-/** The frames at which each of `meshes` was handed over to another row: the row it drew from
- *  (`Scene._link.seat`, `packages/sdk-browser/src/session/world/seats.ts`) left for a new one. */
+/** The row `world` draws `mesh` from (`Scene._link.seat`,
+ *  `packages/sdk-browser/src/session/world/seats.ts`). */
+const seatOf = (world: World, mesh: Mesh) => world.scene._link?.seat?.(mesh) ?? null
+type SeatRead = ReturnType<typeof seatOf>
+const sameSeat = (a: SeatRead, b: SeatRead) => a?.batch === b?.batch && a?.row === b?.row
+
+/** Whether `world` draws `mesh` from its geometry's refined levels: a resource cut again with its
+ *  coarser levels, keyed as its first cut's and `/levels` (`session/world/cuts.ts`, `swapIn`). */
+const onLevels = (world: World, mesh: Mesh) =>
+  !!(drawnFromIn(world, mesh) as { key?: string } | undefined)?.key?.endsWith('/levels')
+
+/** The frames at which each of `meshes` was handed over to another row — the row it drew from left
+ *  for a new one —, those at which that row was its geometry's refined levels, and whether each is
+ *  drawn from the row it held as the play ended (`ended`). */
 function handOversOf(world: World, meshes: readonly Mesh[]) {
-  const seatOf = (mesh: Mesh) => world.scene._link?.seat?.(mesh) ?? null
-  const seats = meshes.map(() => null as ReturnType<typeof seatOf>),
-    at = meshes.map(() => [] as number[])
+  const seats = meshes.map(() => null as SeatRead),
+    at = meshes.map(() => [] as number[]),
+    refinedAt = meshes.map(() => [] as number[])
   const note = (frame: number) =>
     meshes.forEach((mesh, k) => {
-      const seat = seatOf(mesh),
-        last = seats[k]
-      if (last && (seat?.batch !== last.batch || seat?.row !== last.row)) at[k].push(frame)
+      const seat = seatOf(world, mesh)
+      if (seats[k] && !sameSeat(seat, seats[k])) {
+        at[k].push(frame)
+        if (onLevels(world, mesh)) refinedAt[k].push(frame)
+      }
       seats[k] = seat
     })
-  return { at, note }
+  const ended = () => meshes.map((mesh, k) => sameSeat(seatOf(world, mesh), seats[k]))
+  return { at, refinedAt, note, ended }
 }
 
 /** Frames drawn as they come, the camera still, `step` run before each: `least` of them at least,
  *  and, where `done` waits on hand-overs, until it holds and `PLAY_AFTER` more were drawn past the
- *  last. Each frame's red pixels, and the frames each of `meshes` was handed over at. */
+ *  last. Each frame's red pixels, the frames each of `meshes` was handed over at and those it was
+ *  handed to its refined levels at, and what tells, once the world settled, whether each is drawn
+ *  from the row it ended the play on. */
 export async function play(
   world: World,
   meshes: readonly Mesh[],
@@ -140,13 +161,15 @@ export async function play(
     reds.push(await drawn(world))
     seats.note(at)
     const after = at - Math.max(-1, ...seats.at.flat())
-    if (at + 1 >= least && (!done || (done(seats.at) && after >= PLAY_AFTER))) break
+    if (at + 1 >= least && (!done || (done(seats.at, seats.refinedAt) && after >= PLAY_AFTER)))
+      break
   }
-  return { reds, handOvers: seats.at }
+  return { reds, handOvers: seats.at, refinedAt: seats.refinedAt, ended: seats.ended }
 }
 
-/** Whether the hand-overs each mesh of a play had, frame by frame, are those it waits on. */
-type Done = (handOvers: number[][]) => boolean
+/** Whether the hand-overs each mesh of a play had, frame by frame, and those to its refined levels,
+ *  are those it waits on. */
+type Done = (handOvers: number[][], refinedAt: number[][]) => boolean
 
 /** The red pixels of each frame of the stroke and of the frames that wait on its hand-overs, the
  *  frames the chunk was handed over at, the sessions opened, and how far the settled image lies
