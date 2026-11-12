@@ -14,6 +14,7 @@ import {
   VSM_PASS_PREFIX,
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { NO_TIMING } from '../scale/dynamicResolution.ts'
+import { plant } from '../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 
 /** What the controller was handed by an image whose passes the device timed at `pairs` (ms), each
  *  labelled by `labels`: its GPU time and its edge scale's time. `edgeBudgetMs`: the budget the cut
@@ -66,8 +67,7 @@ async function observed(
   const encoder = timing.createEncoder(1)
   pairs.forEach((_, i) => encoder.beginComputePass({ label: labels[i] ?? 'pass' }).end())
   encoder.finish()
-  const read = new BigUint64Array(f.buffers[1].getMappedRange())
-  pairs.forEach(([begin, end], i) => read.set([begin * MS, end * MS], i * 2))
+  plant(f.buffers[1], 0, pairs.flatMap(([begin, end]) => [begin * MS, end * MS]))
   timing.submitted(encoder, { frame: 1, renderScale: 1 })
   await timing.flush()
   timing.dispose()

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { MS, PART_ALIGN, timer } from './imageTimer.fixture.ts'
 import { summarizeTimestamps } from './sample.ts'
 import { createSlotMemory } from './slotMemory.ts'
+import { plant } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 
 // Passes of one image, as submitted: a compute cull (A), the depth render (B) that began before it,
 // a compute (C), the lighting render (D), a render (E) and a closing compute (F).
@@ -118,9 +119,8 @@ test('two submissions the device overlaps cover their overlap once: no sum of sp
   render.beginRenderPass({ label: 'lighting', colorAttachments: [] }).end()
   render.beginComputePass({ label: 'resolve' }).end()
   render.finish()
-  const values = new BigUint64Array(f.buffers[1].getMappedRange())
-  values.set([1n * MS, 10n * MS], 0)
-  values.set([8n * MS, 14n * MS, 15n * MS, 20n * MS], PART_ALIGN)
+  plant(f.buffers[1], 0, [1n * MS, 10n * MS])
+  plant(f.buffers[1], PART_ALIGN * 8, [8n * MS, 14n * MS, 15n * MS, 20n * MS])
   timing.submitted(render, {})
   await timing.flush()
   const [sample] = samples
@@ -168,9 +168,8 @@ test('a part never finished times nothing and leaves the span of the parts that 
   second.beginComputePass({ label: 'b' }).end()
   // The first encoder is never finished: its pass is never resolved, and times nothing.
   second.finish()
-  const values = new BigUint64Array(f.buffers[1].getMappedRange())
-  values.set([1n * MS, 3n * MS], 0)
-  values.set([4n * MS, 7n * MS], PART_ALIGN)
+  plant(f.buffers[1], 0, [1n * MS, 3n * MS])
+  plant(f.buffers[1], PART_ALIGN * 8, [4n * MS, 7n * MS])
   timing.submitted(second, {})
   await timing.flush()
   assert.equal(samples[0].frameMs, 3)

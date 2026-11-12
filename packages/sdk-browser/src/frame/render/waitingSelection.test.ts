@@ -9,6 +9,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { commitOnSubmit, destroyRetired, onSettled, retire } from '../../gpu/core/frameRetire.ts'
 import { dispatchWaitingSelection } from './gpuCutStream.ts'
 import { waiting } from './waitingSelection.fixture.ts'
+import { plant } from '../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 
 test('the selection a frame waiting for its root cover sends is timed as an image: one sample for each frame', async () => {
   const f = timedDevice(),
@@ -45,10 +46,10 @@ test('the selection a frame waiting for its root cover sends is timed as an imag
   for (let frame = 0; frame < 3; frame++) {
     rt.run.frame = frame
     assert.equal(dispatchWaitingSelection(rt), true)
-    // Its readback lands, as the device's would.
-    const copy = f.copies.at(-1)?.to
+    // Its readback lands, as the device's would: where its timestamps were copied.
+    const copy = f.copies.at(-1)
     if (copy)
-      new BigUint64Array(copy.getMappedRange()).set([
+      plant(copy.to, copy.toOffset, [
         BigInt(10 + frame) * 1_000_000n,
         BigInt(11 + frame) * 1_000_000n,
       ])

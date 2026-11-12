@@ -9,6 +9,7 @@ import { createFrameBudget } from '../../../geometry/integration/frameBudget.ts'
 import { poolEncoding } from '../../texture/blockFormats.ts'
 import { tileLayout } from '../../texture/tiles.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { plant } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { createPageCache } from '../../../geometry/streaming/pageCache.ts'
 import { tileLevelBytes, type TextureLevelRequest } from '../../texture/levelReader.ts'
 import { dictionaries } from '../../../../../math/src/fastProperties.fixture.ts'
@@ -105,7 +106,7 @@ function streamer(budgetMs: number) {
       b.label?.startsWith('Trillion3D texture feedback readback'),
     )
     for (const buffer of readback)
-      new Uint32Array(buffer.data.buffer).set([5, 4, 3, 2, 1].slice(0, layout.entries))
+      plant(buffer, 0, Uint32Array.from([5, 4, 3, 2, 1].slice(0, layout.entries)))
     textures.feedback.submitted()
     await textures.settled()
   }
