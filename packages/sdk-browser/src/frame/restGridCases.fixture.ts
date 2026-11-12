@@ -138,7 +138,11 @@ export async function motionRow(rows: GridRow[], grid: Grid, id: string, apply: 
         const images = await tick(grid)
         for (const key of keys) {
           const own = images.filter((image) => `${image.role}:${image.view}` === key)
-          if (!own.some(isDrawn)) missed.get(key)!.push(`t${at} ${own[0]?.verdict ?? 'none'}`)
+          // A tick with no image names the verdict, the answer it was held on and the compile waited for.
+          const held = own[0]
+            ? [own[0].verdict, own[0].answer, own[0].compile].filter(Boolean).join(' ')
+            : 'none'
+          if (!own.some(isDrawn)) missed.get(key)!.push(`t${at} ${held}`)
         }
       }
       const lacking = [...missed].filter(([, ticks]) => ticks.length)
