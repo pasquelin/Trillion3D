@@ -18,7 +18,6 @@ import type { DirectLightResources } from '../../lighting/deferred/program.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import {
   armHold,
-  deferredLightingHarness,
   drawFinalImage,
   establishedRt,
   keptImage,
@@ -26,6 +25,7 @@ import {
   surface,
   view,
 } from './hold.fixture.ts'
+import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { directLightResources } from '../prepare/contractLight.ts'
 import { heldCompiles, track } from '../../lighting/deferred/compileLedger.ts'
 import { advanceImageNumber } from './imageNumber.ts'
