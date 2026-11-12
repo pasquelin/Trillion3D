@@ -58,7 +58,11 @@ test('a bone drawn as a line is taken under the pointer, within the tolerance of
   // A wide line: its box is read as wide as the line is drawn before its segments are.
   const wide = scene()
   const thick = bone(wide.guides, 0, 10)
-  assert.equal(wide.at(220, 209)?.entry.handle, thick, 'four pixels past its edge, nine off its axis')
+  assert.equal(
+    wide.at(220, 209)?.entry.handle,
+    thick,
+    'four pixels past its edge, nine off its axis',
+  )
 })
 
 test('of guides under the pointer the nearest along the ray is taken, whatever their order', () => {
@@ -173,12 +177,18 @@ test('a hit names the mesh its piece was drawn from, and the segment, triangle o
   assert.deepEqual([met?.entry.handle, met?.piece.node, met?.index], [drawn, lower, 1])
   const dots = guides.points({ positions: [-1, 2, 0, 0, 2, 0, 1, 2, 0], size: 6, foreground: true })
   // The dots 86 px above the centre, at y = 114 px, 43 px apart: 6 px squares.
-  assert.deepEqual([at(201, 116)?.entry.handle, at(201, 116)?.index], [dots, 1], 'under the pointer')
+  assert.deepEqual(
+    [at(201, 116)?.entry.handle, at(201, 116)?.index],
+    [dots, 1],
+    'under the pointer',
+  )
   assert.equal(at(248, 114)?.index, 2, 'the last, two pixels past its side')
 })
 
 test('an orthographic view reads its pixels in its own box, off its eye', () => {
-  const { guides, at } = scene(new Camera('orthographic', { left: 0, right: 4, top: 2, bottom: -2 }))
+  const { guides, at } = scene(
+    new Camera('orthographic', { left: 0, right: 4, top: 2, bottom: -2 }),
+  )
   // A cube a fifth of a unit wide at the box's centre: 20 px wide at the view's centre.
   const cube = object.mesh(geometry.box(0.2, 0.2, 0.2))
   cube.position.set(2, 0, 0)

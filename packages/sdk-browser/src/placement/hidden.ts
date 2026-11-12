@@ -56,9 +56,7 @@ export function settleRoot<T>(
 ) {
   views?.note(rank, root)
   const parked =
-      !!root.retired ||
-      (!!root.hidden && !castsWhileHidden(root)) ||
-      rowParked(root.placement),
+      !!root.retired || (!!root.hidden && !castsWhileHidden(root)) || rowParked(root.placement),
     flipped = parked !== !!root.parked
   if (!flipped && !cast) return false
   root.parked = parked

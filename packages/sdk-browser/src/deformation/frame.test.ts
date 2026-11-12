@@ -158,7 +158,11 @@ test('a resting record, its root parked by a class move, is walked by no frame; 
   frame.rest(0, false)
   assert.equal(frame.update(), true, 'written again, and sent')
   assert.equal(palettes, 1, 'its palette written once')
-  assert.deepEqual([...frame.block.slice(at, at + 2)], [3, 3], 'cold: its pose the last frame’s too')
+  assert.deepEqual(
+    [...frame.block.slice(at, at + 2)],
+    [3, 3],
+    'cold: its pose the last frame’s too',
+  )
   assert.deepEqual([frame.moving[0], frame.dirty[0]], [0, 1], 'no motion from where it rested')
 })
 
