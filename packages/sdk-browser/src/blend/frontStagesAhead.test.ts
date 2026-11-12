@@ -6,6 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { prepareJoiningStages, prepareLayerStages, startFrontStages } from './frontPass.ts'
+import { within } from '../placement/append/classMove.fixture.ts'
 
 test('the front stages are started ahead where the scene holds a transparent, the water’s cut set too, never asked', () => {
   const sets = new Map<string, { started: number; asked: number }>()
@@ -55,7 +56,8 @@ test('the stages the first image of a layer about to join binds are compiled bef
     blendState: { blendGpu: [], frontLit: false, frontOutputs: 0, waterItems: [] },
     context: {},
   } as unknown as Parameters<typeof prepareJoiningStages>[0]
-  await prepareJoiningStages(rt, [{ surface: { blending: 'normal' } }] as never)
+  const stages = prepareJoiningStages(rt, [{ surface: { blending: 'normal' } }] as never)
+  await within(stages, 'the stages the join awaits')
   assert.deepEqual(prepared.sort(), ['front 1', 'object shadow'])
 })
 
@@ -70,5 +72,9 @@ test('the stages a layer names of its own, started at the first step of its join
   assert.doesNotThrow(() => {
     started = prepareLayerStages(rt, [{ surface: { blending: 'normal' } }] as never)
   }, 'thrown at the call, the join would end there')
-  await assert.rejects(started!)
+  // Rejected, and soon: a wait that never ends fails by its own name, never as this rejection.
+  await assert.rejects(
+    within(started, 'the stages the layer names'),
+    (error: Error) => !/never settled/.test(error.message),
+  )
 })
