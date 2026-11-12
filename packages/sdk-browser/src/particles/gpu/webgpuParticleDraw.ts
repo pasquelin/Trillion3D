@@ -73,9 +73,10 @@ function beginDraw(
 
 /** How the image shows a pool, after its own words: `tone`'s scale and curve (1 and 0 without
  *  one, or one too short to hold them) and pre-exposure (1), the tone table's baking words `bake`,
- *  whether it is `unlit`, and the `width × height` the image draws in. Each word is stored as it is
- *  read — a tone's beside a number, never beside an `undefined`, which would box it (`tone?.[at]`
- *  merged the two) —, and the baking words one at a time: the frame's draw allocates nothing. */
+ *  whether it is `unlit`, and the `width × height` the image draws in. A tone's word is read only
+ *  where `tone` holds it, never merged with an `undefined`, which boxes the number, and the baking
+ *  words are copied one at a time: nothing allocated (docs/engine/rules-across-files.md, "No
+ *  garbage in a frame"). */
 function writeShowWords(
   words: Float32Array,
   tone: ArrayLike<number> | undefined,

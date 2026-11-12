@@ -50,8 +50,8 @@ export function worldToRenderOrigin<T extends NumberSink>(
  * fourth column changes, and it equals `m · (origin, 1)` — computed in the precision of the inputs
  * before the write rounding, so the composition adds no error beyond what the
  * kernel already bounds. `at` as above. Each row is summed as `transformPointRow` sums it — the
- * same terms in the same order, `transformHomogeneousPoint`'s bits —, the origin read here: a
- * frame's path hands no number to a call, which V8 boxes where it does not inline it.
+ * same terms in the same order, `transformHomogeneousPoint`'s bits —, the origin read here, no
+ * number handed to a call (docs/engine/rules-across-files.md, "No garbage in a frame").
  */
 export function matrixAtRenderOrigin<T extends NumberSink>(
   out: T,
