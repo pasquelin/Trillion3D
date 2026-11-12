@@ -21,6 +21,9 @@ const COARSE_PERIODS = 4
  *  is none —, and the share of the window a period must hold on its grid. */
 export const SUPPORT = 3
 const ON_GRID = 0.9
+/** How long the browser must give the page display frames at another cadence than the refresh for
+ *  it to be the page's refresh, ms (`given`). */
+const GIVEN_MS = 500
 
 /** How far an interval may stray from a whole number of `period`s, a timer rounded to
  *  `resolution` ms. */
@@ -148,6 +151,13 @@ function admitInterval(
  * is read as the display's, there being no shorter period yet: the frames held to measure it draw
  * nothing (`scale/scaleControl.ts`). `fallback` until a period is found.
  *
+ * What a page's refresh IS is what the browser gives it, sustained: the display frames it begins,
+ * drawn or not (`given`), held half a second (`GIVEN_MS`) at another cadence than the refresh —
+ * longer or shorter — make that cadence the refresh, the frames' window measured anew from it. A
+ * display that falls to 60 Hz and a browser that gives every other refresh of 120 Hz are one thing
+ * to the page. A gap the last frame's script outlasted is the page's own, no cadence of the
+ * browser's; a pause (a hidden page), a lone late tick and a tick run twice hold none.
+ *
  * The window is kept sorted as it moves — the intervals past a second or past `REFRESH_WINDOW`
  * taken out, the new one put in its place —, so a frame sorts nothing and allocates nothing. The
  * timestamps only move forward (rAF, the document timeline, `performance.now()`): an interval
@@ -159,13 +169,17 @@ export function createRefreshClock(fallback: number) {
     ends = new Float64Array(REFRESH_WINDOW),
     /** The last frame's timestamp and the timer's rounding — whole milliseconds until a
      *  timestamp shows a fraction —, ms; whether the refresh was seen, intervals of one period. */
-    at = { last: Number.NaN, resolution: COARSE_MS, floor: 0, seen: false }
+    at = { last: Number.NaN, resolution: COARSE_MS, floor: 0, seen: false },
+    /** The display frames the browser gives (`given`): the last one's timestamp, ms, and the run of
+     *  gaps off the refresh — when it began, their sum and count. */
+    browser = { last: Number.NaN, from: 0, sum: 0, count: 0 }
   let count = 0
   /** What the clock reads, as fields its readers load in place: a number read through a getter
    *  or a return is boxed anew at each read. */
   const clock = {
     /** The display's refresh interval, ms: the fallback until a period is found, never raised by
-     *  a cadence the frames hold — what the page reads as the display's refresh. */
+     *  a cadence the frames hold, only by the one the browser gives (`given`) — what the page reads
+     *  as the display's refresh. */
     display: fallback,
     /** The period the last second's intervals hold, ms: NaN until one is found. */
     cadence: Number.NaN,
@@ -175,11 +189,37 @@ export function createRefreshClock(fallback: number) {
     settled: false,
     /** Another display: the window restarts, the refresh held until a new one is found. */
     reset() {
-      at.last = Number.NaN
+      at.last = browser.last = Number.NaN
       at.seen = false
-      count = 0
+      count = browser.count = 0
       clock.cadence = Number.NaN
       clock.settled = false
+    },
+    /** A display frame the browser gave the page at `now`, ms, drawn or not, the last frame's
+     *  script `cpu` ms: a gap off the refresh joins the run of them — another run where it strays
+     *  from theirs —, and a run held `GIVEN_MS` is the refresh, the frames' window restarted. */
+    given(now: number, cpu: number) {
+      const gap = now - browser.last,
+        { display } = clock
+      if (!(now <= browser.last)) browser.last = now
+      if (!(gap > 0) || !clock.settled) return
+      // A pause, the refresh itself, a gap the last frame's script outlasted: no cadence.
+      if (gap >= PAUSE_MS || samePeriod(gap, display) || (gap > display && cpu > gap - display)) {
+        browser.count = 0
+        return
+      }
+      if (browser.count > 0 && !samePeriod(gap, browser.sum / browser.count)) browser.count = 0
+      if (browser.count === 0) {
+        browser.from = now - gap
+        browser.sum = 0
+      }
+      browser.sum += gap
+      browser.count++
+      if (now - browser.from < GIVEN_MS) return
+      clock.display = browser.sum / browser.count
+      clock.cadence = Number.NaN
+      at.seen = false
+      count = browser.count = 0
     },
     /** A frame began at `now`, ms (the rAF timestamp); `gap` the interval since the last. */
     tick(now: number) {
@@ -198,6 +238,6 @@ export function createRefreshClock(fallback: number) {
       clock.settled = true
     },
   }
-  // Read-only to its readers: only `tick` and `reset` write it.
+  // Read-only to its readers: only `tick`, `given` and `reset` write it.
   return clock as Readonly<typeof clock>
 }

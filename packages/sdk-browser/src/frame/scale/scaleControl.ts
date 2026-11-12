@@ -146,8 +146,12 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
     },
     tick: (now: number, timed = false, withheld = false) => tickScale(parts, now, timed, withheld),
     skips: (now: number, slotted = true, alone = true) => skipsAt(parts, now, slotted, alone),
-    /** A display frame the browser began at `now`, drawn or not (`../framePace.ts` `paceTick`). */
-    ticked: (now: number) => paceTick(cap.pace, now),
+    /** A display frame the browser began at `now`, drawn or not (`../framePace.ts` `paceTick`), the
+     *  cadence the browser gives the page (`../refreshClock.ts` `given`). */
+    ticked(now: number) {
+      paceTick(cap.pace, now)
+      refresh.given(now, w.cpuMs)
+    },
     get pacing() {
       return wantsCosts(cap.pace)
     },

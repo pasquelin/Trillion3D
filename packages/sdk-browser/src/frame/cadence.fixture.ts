@@ -64,7 +64,7 @@ export function run(
   const shown: number[] = [],
     begun: number[] = [],
     afters: number[] = [],
-    sends: { sent: number; end: number; due: number }[] = [],
+    sends: { sent: number; end: number; late: number }[] = [],
     late: [number, number][] = [],
     owed: { image: number; due: number }[] = [],
     end = at.refresh + Math.round((seconds * 1000) / period)
@@ -93,7 +93,7 @@ export function run(
     const alone = k < beside,
       running = sends.filter(({ sent, end }) => sent < t - 1e-9 && end > t + 1e-9)
     // From a refresh past the vsync of a paced image the device still runs, till it ran them all.
-    if (Number.isNaN(waits) && running.length && t >= running[0].due + 0.5 * period) waits = t
+    if (Number.isNaN(waits) && running.length && t >= running[0].late) waits = t
     if (running.length && t - waits < PAUSE_MS) continue
     waits = Number.NaN
     if (control.skips(t, slotted, alone)) continue
@@ -113,9 +113,11 @@ export function run(
       control.noteCpu(ms)
     }
     const sent = Math.max(at.busy ?? t, due * period),
-      after = control.presentsAfter
+      after = control.presentsAfter,
+      refresh = control.refreshMs ?? Number.NaN
     at.free = Math.max(at.free, sent) + cost
-    sends.push({ sent, end: at.free, due: after > 0 ? t + (after + 1) * period : Number.NaN })
+    // Late a refresh past the vsync it is due at, on the refresh the pace reads.
+    sends.push({ sent, end: at.free, late: after > 0 ? t + (after + 1.5) * refresh : Number.NaN })
     begun.push(t)
     afters.push(after)
     // Shown as its work ends where its own submit takes the canvas; else rewritten at its tick (`put`).
