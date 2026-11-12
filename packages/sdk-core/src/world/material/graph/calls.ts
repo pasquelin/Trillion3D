@@ -1,6 +1,6 @@
 import { EngineError } from '../../../contracts/cache.ts'
 import type { Texture } from '../../texture/texture.ts'
-import type { GraphNode, ParameterValue, Pin } from './graph.ts'
+import { HOLD_VALUE, type GraphNode, type ParameterValue, type Pin } from './graph.ts'
 import type { NodeKind } from './nodeSpecs.ts'
 import { InputGraph } from './inputs.ts'
 import type { MaterialFunction } from './functions.ts'
@@ -75,7 +75,7 @@ export class CallGraph extends InputGraph {
    *  vector parameter holds is refused, naming it (`assertParameterValue`). */
   override set(name: string, value: ParameterValue) {
     assertParameterValue(this, name, value)
-    this.hold(name, value)
+    this[HOLD_VALUE](name, value)
   }
 
   /** Whether `target` is among the functions this graph's calls run, at any depth. */
