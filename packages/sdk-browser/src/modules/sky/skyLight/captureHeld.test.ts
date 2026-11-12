@@ -21,7 +21,12 @@ import { BLOCK_STRIDE, CUBE_FACES } from './layout.ts'
 function shownBackdrop(shown: boolean) {
   const kit = gatedDevice()
   if (shown) noteFirstImage(kit.device)
-  const capture = createSkyLightCapture(kit.device, () => {}, DEFAULT_AIR_SHAPE, () => {})
+  const capture = createSkyLightCapture(
+    kit.device,
+    () => {},
+    DEFAULT_AIR_SHAPE,
+    () => {},
+  )
   const { part } = skyLightInput(kit.device, {})
   capture.prepareBackdrop({
     ...part,
@@ -189,7 +194,12 @@ test('a real-time cube owed tells its light once made whole, for a move and for 
 test('a capture after the first image some of whose programs land and the rest are refused owes no frame', async () => {
   const kit = gatedDevice({ failCompute: true })
   noteFirstImage(kit.device)
-  const capture = createSkyLightCapture(kit.device, () => {}, DEFAULT_AIR_SHAPE, () => {})
+  const capture = createSkyLightCapture(
+    kit.device,
+    () => {},
+    DEFAULT_AIR_SHAPE,
+    () => {},
+  )
   for (let tries = 0; tries < 3; tries++) await kit.land()
   assert.equal(capture.ready, false, 'its filters refused: never ready, never encoded')
   assert.equal(capture.owed, false, 'its face draws landed: nothing to step, no frame owed')
@@ -222,5 +232,21 @@ test('a landing is heard at the read that follows it, even while a move keeps th
   for (; capture.owed && frames < 100; frames++) frame()
   // Begun again at once, the cube holds the move and the program: not the two owed, then a third.
   assert.equal(frames, 23, `one cube begun again at once: ${frames} frames`)
+  capture.dispose()
+})
+
+// A move owed, then the cube's side changed before the cubes it owes are whole: the capture starts
+// again (`restart`), the slices owed dropped, and makes whole in that image the cube that holds the
+// move, which it tells, as the cubes owed would have been, once.
+test('a move owed, the capture begun again for another side before its cubes are whole, tells the cube made whole of it once', async () => {
+  let landings = 0
+  const { device, capture, input } = await slicedAtRest(() => landings++)
+  const rested = landings
+  const wider = { ...input(false), width: 32 }
+  capture.owe()
+  capture.encode(device.createCommandEncoder(), wider)
+  assert.equal(landings, rested + 1, 'begun again for another side, whole in its image: told')
+  for (let at = 0; at < 30; at++) capture.encode(device.createCommandEncoder(), wider)
+  assert.equal(landings, rested + 1, 'then at rest: nothing more')
   capture.dispose()
 })
