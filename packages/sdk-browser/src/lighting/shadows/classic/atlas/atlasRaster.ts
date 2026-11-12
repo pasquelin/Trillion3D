@@ -66,13 +66,24 @@ export type AtlasCall = keyof typeof CALLS
 /** The stages of the vertex and the fragment, read where a layout is made (the GPU globals do not exist at load). */
 const vertexFragment = () => GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT
 
+/** The tiers a list of tiers drawn holds for the atlas and for the pool raster, made once a list: the
+ *  lists a frame draws are held ones (`vsmRenderTiersDrawn`), never written again. */
+const tiersSplit = new WeakMap<readonly number[], { atlas: number[]; pool: number[] }>()
+const splitOf = (drawn: readonly number[]) => {
+  let split = tiersSplit.get(drawn)
+  if (!split) {
+    const voxel = (t: number) => vsmRenderTierFamily(t) === VSM_RENDER_FAMILY.voxel
+    split = { atlas: drawn.filter((t) => !voxel(t)), pool: drawn.filter(voxel) }
+    tiersSplit.set(drawn, split)
+  }
+  return split
+}
+
 /** The tiers the atlas draws: those of the one-sided and two-sided families (the voxel rows keep the pool raster). */
-export const atlasTiers = (drawn: readonly number[]) =>
-  drawn.filter((t) => vsmRenderTierFamily(t) !== VSM_RENDER_FAMILY.voxel)
+export const atlasTiers = (drawn: readonly number[]): readonly number[] => splitOf(drawn).atlas
 
 /** The tiers the pool raster still draws in a classic frame: the voxel rows'. */
-export const poolTiers = (drawn: readonly number[]) =>
-  drawn.filter((t) => vsmRenderTierFamily(t) === VSM_RENDER_FAMILY.voxel)
+export const poolTiers = (drawn: readonly number[]): readonly number[] => splitOf(drawn).pool
 
 interface AtlasTexture {
   texture: GPUTexture
