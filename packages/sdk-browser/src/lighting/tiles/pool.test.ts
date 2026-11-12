@@ -40,7 +40,7 @@ test('the frame metrics carry the sampled pool, fixed at its cells times the wor
       map: new Float32Array(GRID_HEAD_WORDS),
     })
     tiles.encode(encoder, at)
-    if (words) new Uint32Array(readback.getMappedRange()).set(words)
+    if (words) new Uint32Array(readback.data.buffer).set(words)
     tiles.submitted()
     await new Promise((settled) => setTimeout(settled))
     return tiles.poolMetrics()
@@ -131,7 +131,7 @@ test('an overflow names its cause: the setting, or the device’s limit on a buf
         map: new Float32Array(GRID_HEAD_WORDS),
       })
       tiles.encode(fake.device.createCommandEncoder(), 0)
-      new Uint32Array(readback.getMappedRange()).set([0, 100, 200, 100])
+      new Uint32Array(readback.data.buffer).set([0, 100, 200, 100])
       tiles.submitted()
       await new Promise((settled) => setTimeout(settled))
       assert.match(warned.at(-1)!, bound ? /device binds no larger/ : /Raise lightGridMax/)
