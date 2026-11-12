@@ -4,6 +4,7 @@ import { registerWorld } from './session.ts'
 import type { WorldOptions } from './options.ts'
 import { noticeEffectBudget } from '../../diagnostic/world/worldNotices.ts'
 import { noVehicle } from './controls/controlTargets.ts'
+import { noPawn } from './controls/armChecks.ts'
 import { checkFixedTimeStep } from '../interactiveOptions.ts'
 import { checkQualityOptions } from './quality.ts'
 import { worldParts, type HeadlessParts } from './worldParts.ts'
@@ -25,8 +26,10 @@ export function createWorld(target: WorldTarget, options: WorldOptions = {}) {
 /** `createWorld`'s world; a `headless` one draws and simulates nothing (`worldParts`): what
  *  `headless().createWorld` makes. */
 export function openWorld(target: WorldTarget, options: WorldOptions, headless?: HeadlessParts) {
-  // Refused before its device is asked; what refuses it later gives it back (`worldParts`).
+  // Refused before its device is asked; what refuses it later gives it back (`worldParts`). No
+  // vehicle and no pawn is in hand before the world exists: refused here, before its physics starts.
   if (options.controls === 'vehicle') throw noVehicle()
+  if (options.controls === 'pawn') throw noPawn()
   checkFixedTimeStep(options.fixedTimeStep)
   checkQualityOptions(options.quality)
   const parts = worldParts(target, options, headless)
