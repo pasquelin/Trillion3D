@@ -15,6 +15,8 @@ function host() {
   return { calls, value }
 }
 const touch: ContactEvent = { other: null, impulse: 3, point: { x: 1, y: 2, z: 3 } }
+/** Where a handler's throw goes in a test that throws none. */
+const unheard = (error: unknown) => assert.fail(`nothing thrown: ${String(error)}`)
 
 test('a write asks the attached simulation to rebuild or tune the body; detached, it is only kept', () => {
   const detached = new ObjectPhysics('dynamic')
@@ -195,16 +197,16 @@ test('contact handlers hear their own event; the host hears the first and the la
   body._host = value
   const seen: unknown[] = []
   assert.equal(body.listens, false)
-  body._emit('leave', touch)
+  body._emit('leave', touch, unheard)
   const offContact = body.on('contact', (event) => seen.push(['contact', event]))
   assert.deepEqual(calls, [['flagged', body]])
   const offEnter = body.on('enter', (event) => seen.push(['enter', event]))
   const offAgain = body.on('enter', (event) => seen.push(['again', event]))
   assert.equal(body.listens, true)
   assert.equal(calls.length, 1, 'already listened to')
-  body._emit('contact', touch)
-  body._emit('enter', touch)
-  body._emit('leave', touch)
+  body._emit('contact', touch, unheard)
+  body._emit('enter', touch, unheard)
+  body._emit('leave', touch, unheard)
   assert.deepEqual(seen, [
     ['contact', touch],
     ['enter', touch],
@@ -214,7 +216,7 @@ test('contact handlers hear their own event; the host hears the first and the la
   offAgain()
   assert.equal(body.listens, true)
   assert.equal(calls.length, 1)
-  body._emit('contact', touch)
+  body._emit('contact', touch, unheard)
   assert.equal(seen.length, 3)
   offEnter()
   assert.equal(body.listens, false)
@@ -225,4 +227,18 @@ test('contact handlers hear their own event; the host hears the first and the la
   const detached = new ObjectPhysics('dynamic')
   detached.on('contact', () => undefined)()
   assert.equal(detached.listens, false)
+})
+
+test('a contact handler that throws is handed to the report, once, and the body’s next handler hears the event all the same', () => {
+  const body = new ObjectPhysics('dynamic')
+  const thrown = new TypeError('the page’s own'),
+    reported: unknown[] = [],
+    seen: unknown[] = []
+  body.on('leave', () => {
+    throw thrown
+  })
+  body.on('leave', (event) => seen.push(event))
+  body._emit('leave', touch, (error) => void reported.push(error))
+  assert.deepEqual(reported, [thrown])
+  assert.deepEqual(seen, [touch], 'the next handler told')
 })

@@ -1,5 +1,6 @@
 import { Vector3 } from '../world/math/vector3.ts'
 import { listen } from '../world/observed.ts'
+import { tellEach } from '../runtime/listeners.ts'
 import type { Object3D } from '../world/object/object3d.ts'
 import type { XYZLike } from '../world/math/likes.ts'
 import type { CollisionOptions } from './collisionChannels.ts'
@@ -272,7 +273,7 @@ export class ObjectPhysics {
     this._host?.heightField?.(this, what, region)
   }
   /**
-   * Calls `handler` on a contact event of this body.
+   * Calls `handler` on a contact event of this body; a throw is reported, the simulation goes on.
    * @returns A function that removes the handler.
    * @example box.physics.on('contact', (e) => console.log(e.impulse));
    */
@@ -292,8 +293,8 @@ export class ObjectPhysics {
   get listens() {
     return this.handled > 0
   }
-  /** Hands an event to this body's handlers. */
-  _emit(name: ContactEventName, event: ContactEvent) {
-    for (const handler of this.handlers.get(name) ?? []) handler(event)
+  /** Hands an event to each of this body's handlers, what one throws to `report` (`tellEach`). */
+  _emit(name: ContactEventName, event: ContactEvent, report: (error: unknown) => void) {
+    tellEach(this.handlers.get(name) ?? [], event, report)
   }
 }

@@ -10,8 +10,9 @@ import type { WorldPhysicsOptions } from '../worldPhysicsOptions.ts'
  *  it went to; `ended` the ranks of the workers the page ended; `ready` readies the last one;
  *  `start` the start message worker `to` was sent; `frame` a frame `seconds` after the last;
  *  `tick` a tick of the last worker, of no step: its pose `records`, then its contact `events`
- *  (an `EVENT` kind and two engine ids each); `handed` the result buffers the page handed back to
- *  its workers. */
+ *  (an `EVENT` kind and two engine ids each), the world `resting` after every waking message the
+ *  page sent it (its commands: no character here); `handed` the result buffers the page handed
+ *  back to its workers. */
 export async function liveOptions(options: WorldPhysicsOptions = {}) {
   const sent: { to: number; message: ToPhysics }[] = []
   const { workers, restore } = fakeWorkers((message) =>
@@ -33,13 +34,16 @@ export async function liveOptions(options: WorldPhysicsOptions = {}) {
         { type: 'start' }
       >,
     frame: (seconds: number) => (physics.time(seconds), physics.frame()),
-    tick(records: Uint32Array[], events: number[][] = []) {
+    tick(records: Uint32Array[], events: number[][] = [], resting = false) {
       const { budget } = physics
       const words = new Uint32Array(resultWords(budget))
       records.forEach((record, r) => words.set(record, r * POSE_WORDS))
       events.forEach((event, e) => words.set(event, eventsAt(budget) + e * EVENT_WORDS))
       const counts = { poses: records.length, events: events.length }
-      workers.at(-1)!.onmessage({ data: { ...idleTick, buffer: words.buffer, ...counts } })
+      const last = workers.length - 1
+      const heard = sent.filter((one) => one.to === last && one.message.type === 'commands').length
+      const rest = { resting, heard }
+      workers[last].onmessage({ data: { ...idleTick, buffer: words.buffer, ...counts, ...rest } })
     },
   }
 }

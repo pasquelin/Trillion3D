@@ -174,8 +174,11 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
   a body goes to the `physics` it was made with — the one that heard `enter` —, whatever its mesh
   holds since: `physics` cleared or replaced, even in its own `enter` handler, those handlers hear
   the rest of that tick and its `leave`, and the tick and the frame go on whole
-  (`contactsLeft.test.ts`). A handler that throws stops the rest of its tick's events, never the
-  worker: the tick's buffer goes back to it all the same. Until the frame lets it go, every other
+  (`contactsLeft.test.ts`). A handler that throws — here or at a joint's `break` — stops nothing
+  of the engine's: what it threw is said on the console and reported as an uncaught error is
+  (`reportError`, the page's `error` listeners hear it, as a DOM listener's throw), and the body's
+  other handlers, the tick's later events, its rest and results, every other joint and the frame
+  go on (`pageThrows.test.ts`). Until the frame lets it go, every other
   reader takes that `physics` too: whether its pose retires it decorative, the water's wake, its
   flags sent, a session opened
   again on new envelopes (which carries none of its world: the new one starts afresh), a soft

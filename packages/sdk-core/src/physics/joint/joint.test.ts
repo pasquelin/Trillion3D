@@ -119,8 +119,24 @@ test('a joint breaks once, telling each handler still subscribed', () => {
   const off = made.on('break', () => first++)
   made.on('break', () => second++)
   off()
-  made._break()
-  made._break()
+  const unheard = (error: unknown) => assert.fail(`nothing thrown: ${String(error)}`)
+  made._break(unheard)
+  made._break(unheard)
   assert.equal(made.broken, true)
   assert.deepEqual([first, second], [0, 1])
+})
+
+test('a break handler that throws is handed to the report, once, and the next handler is told all the same', () => {
+  const made = joint.hinge(new Object3D(), null)
+  const thrown = new Error('the page’s own'),
+    reported: unknown[] = []
+  let after = 0
+  made.on('break', () => {
+    throw thrown
+  })
+  made.on('break', () => after++)
+  made._break((error) => void reported.push(error))
+  assert.deepEqual(reported, [thrown])
+  assert.equal(after, 1, 'the next handler told')
+  assert.equal(made.broken, true)
 })
