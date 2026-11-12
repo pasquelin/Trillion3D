@@ -16,6 +16,7 @@ import {
 import { fogFreeFlag, modelFlag } from '../../materials/surface/surfaceModelWord.ts'
 import { SURFACE_F0_WGSL } from '../../materials/surface/surfaceSpecular.ts'
 import { BLEND_TO_EYE_WGSL } from '../shaderSurface.ts'
+import { BLEND_FRAGMENT_KEPT_WGSL } from '../frontStageWgsl.ts'
 import { GRAPH_FLAG } from '../graphWgsl.ts'
 import type { SurfaceProgram } from '../../materials/graph/surfaceProgram.ts'
 import { BLEND_PRE_EXPOSED_WGSL } from '../viewLayout.ts'
@@ -65,19 +66,28 @@ fn waterSunSplit(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f,P:vec3f)->LightSp
 const WATER_CUT_TEXT = `fn waterCut(in:VSOut)->bool{return waterExcluded(in.view,waterBodyRank(in));}
 `
 
-/** The head of the water's fragment, up to its lit section. */
-const waterFragmentHeadText = (
+/** The fragments of the water both its stages keep, its depth (`fsWaterDepth`) and its shading (`fsWater`): those a blend's material
+ *  keeps (`blendFragmentKept`: the alpha test, the facing, a dashed line's dashes), and in the variant for a world with an exclusion
+ *  volume those no volume cuts (`waterCut`). No blend layer's clear test: a blend of no opacity lays nothing, but the water writes its
+ *  pixel whole, its opacity the coverage of a base material over it — none over pure water. */
+const waterKeepsText = (
   exclusion: boolean,
-) => `fn waterFragment(in:VSOut,front:bool)->WaterOut{
+) => `fn waterKeeps(in:VSOut,base:vec4f,front:bool)->bool{return blendFragmentKept(in,base,false,front)${exclusion ? '&&!waterCut(in)' : ''};}
+`
+
+/** The head of the water's fragment, up to its lit section: the fragments its depth keeps (`waterKeeps`), their surface begun as a
+ *  blend layer's is (`blendLayer`). */
+const waterFragmentHeadText = (o: StageOptions) => `fn waterFragment(in:VSOut,front:bool)->WaterOut{
  let flags=in.ids.y;
  // Every derivative wants uniform control flow: taken before the coverage test returns.
  let deltas=fwidth(in.bary);
  let surfaceDepth=dot(water.clipW,vec4f(in.view,1.0));
  let slope=max(abs(dpdxFine(surfaceDepth)),abs(dpdyFine(surfaceDepth)));
  let g=blendGrads(in);
- let layer=blendLayer(in,front,g);
- if(!layer.kept${exclusion ? '||waterCut(in)' : ''}){discard;return WATER_NONE;}
- let s=layer.s;
+ let base=blendBase(in,g);
+ if(!waterKeeps(in,base,front)){discard;return WATER_NONE;}
+ blendPhysicalBegin(in,g);
+${stageLobes(o) && o.graphs ? ' blendGraphLobes(g.graph);\n' : ''} let s=blendSurface(in,front,g,base);
  if((flags&${FLAG_DIAGNOSTIC_VIEW}u)!=0u){return WaterOut(blendDiagnosticOut(in,s,deltas).color,s.request,vec4f(0.0),vec4f(0.0),vec4f(0.0));}
  let V=blendToEye(in);
  let unlit=(flags&${FLAG_UNLIT_VIEW}u)!=0u;
@@ -166,12 +176,10 @@ const waterCompositeWgsl =
 /** The depth-only entry `fsWaterDepth`. */
 const waterDepthWgsl = (
   shade: CloudVertexText,
-  exclusion: boolean,
 ) => `// The water's depth alone (\`singleLayerWaterDepthPrepass\`): the fragments the shading keeps.
 @fragment fn fsWaterDepth(in:VSOut,@builtin(front_facing) front:bool){${shade.entry}
  let g=blendGrads(in);
- let base=blendBase(in,g);
- if(!blendKeeps(in,base,front)${exclusion ? '||waterCut(in)' : ''}){discard;}
+ if(!waterKeeps(in,blendBase(in,g),front)){discard;}
 }
 `
 
@@ -202,15 +210,17 @@ const waterStage = (o: StageOptions, exclusion: boolean) =>
       BLEND_TO_EYE_WGSL,
       BLEND_PRE_EXPOSED_WGSL,
       modelFlag,
+      BLEND_FRAGMENT_KEPT_WGSL,
       ...(exclusion ? [WATER_EXCLUSION_WGSL] : []),
     ],
     (exclusion ? WATER_CUT_TEXT : '') +
+      waterKeepsText(exclusion) +
       WATER_LIGHT_HELPERS_TEXT +
-      waterFragmentHeadText(exclusion) +
+      waterFragmentHeadText(o) +
       waterLitWgsl(o) +
       waterFragmentTailWgsl(o.shade) +
       waterCompositeWgsl() +
-      waterDepthWgsl(o.shade, exclusion),
+      waterDepthWgsl(o.shade),
   )
 
 /**
