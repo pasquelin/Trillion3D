@@ -1,6 +1,7 @@
 // A generated car driven over a generated terrain, its chase camera written ahead of each frame
 // (`vehicleCadencePage.ts`), on a 120 Hz display the page plays, at a light GPU load and at a heavy
-// one. Once the car is under way, on `JUDGED` frames at least whatever the load:
+// one. Once the car is under way and the frame pace has had its windows (`UNDER_WAY`), on `JUDGED`
+// frames at least whatever the load:
 //
 //  - steady intervals: the images are shown at one interval, the display's refresh or a steady
 //    divisor of it (`frame/cadence.ts`), never one refresh and two in turn;
@@ -58,8 +59,8 @@ for (const pixelRatio of [1, 3])
       t.skip("the world's device was not granted 'timestamp-query': the cadence reads no GPU time")
       return
     }
-    // Under way: past the car's start, from the engine timer's first reading on — the display
-    // places each image by it.
+    // Under way: past the car's start and the pace's first windows, from the engine timer's first
+    // reading on — the display places each image by it.
     const under = result.frames!.filter((frame) => frame.drawn >= UNDER_WAY)
     const frames = under.filter((frame) => frame.timer !== null)
     assert.ok(
