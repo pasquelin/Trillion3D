@@ -24,7 +24,8 @@ export interface SceneLink {
   values?(node: Object3D): void
   /** A node's `castShadow` or `castsShadowMaps` changed: nothing moved. */
   shadow?(node: Object3D): void
-  /** A compiled model's `collision` changed: nothing drawn changes, the physics reads it again. */
+  /** A compiled model's `collision` or a group's `physics` changed: nothing drawn changes, the
+   *  physics reads it again. */
   collision?(node: Object3D): void
   /** Placements `from` to `to` of an instanced mesh were written, or drawn or no longer drawn as
    *  its `count` moved: their rows are written again before the next frame. */
