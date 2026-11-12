@@ -25,10 +25,12 @@ import { askedPipelines } from '../skyLight/askedPipelines.ts'
  * reconstruction (which lays the fog on the image for the translucent surfaces where the setup asks)
  * and the composition. Each is made when first wanted, off the frame: asked before the session's
  * first image, the first image waiting for it, started after it, no frame held
- * (`askedPipelines`' `swaps`, `compiling`): an image that finds one not compiled draws its clouds
- * with the programs the view last drew them with, or none, and the view is drawn on until it lands
- * (`cloudDrawnWith`). The description of each is its module's (`depthRange.ts`, `trace.ts`,
- * `traceHaze.ts`, `reconstruct.ts`, `compose.ts`); nothing is decided here.
+ * (`askedPipelines`' `swaps`): an image that finds one not compiled draws its clouds with the
+ * programs the view last drew them with, or none (`cloudDrawnWith`), and `settled` is called once
+ * those started have all landed, every view drawn again with them — the composition behind the
+ * water among them, which no image waits for. The description of each is its module's
+ * (`depthRange.ts`, `trace.ts`, `traceHaze.ts`, `reconstruct.ts`, `compose.ts`); nothing is
+ * decided here.
  */
 
 /** How a program is compiled: asked before the first image, started after it (`askedPipelines`). */
@@ -165,6 +167,7 @@ function createCloudViewPrograms(
   device: GPUDevice,
   shape: AirShape,
   failed: (error: unknown) => void,
+  settled: () => void,
 ) {
   const ranges = new Map<string, DrawnPass>()
   const traces = new Map<string, ReturnType<typeof createCloudTracePass>>()
@@ -172,12 +175,9 @@ function createCloudViewPrograms(
   const reconstructions = new Map<string, ReconstructPass | undefined>()
   const compositions = new Map<string, ComposePass>()
   let haze: ReturnType<typeof createCloudHazePass> | undefined
-  const { compiled, compiling } = askedPipelines(device, failed, true)
+  const { compiled } = askedPipelines(device, failed, true, settled)
   return {
     shape,
-    /** Whether a program made after the session's first image still compiles: the view that waits
-     *  for it is drawn on (`cloudDrawnWith`). */
-    compiling,
     /** The linear, clamped sampler the reconstruction and the composition read the images through. */
     sampler: postSamplers(device).clamped,
     depthRange: (pass: DepthRangePass) =>
@@ -211,16 +211,18 @@ export type CloudViewPrograms = ReturnType<typeof createCloudViewPrograms>
 
 const byDevice = new WeakMap<GPUDevice, Map<string, CloudViewPrograms>>()
 
-/** The programs of `device` for `shape`, made on the first ask. */
+/** The programs of `device` for `shape`, made on the first ask: `failed` hears a compile refused,
+ *  `settled` the programs started after the session's first image landed (`askedPipelines`). */
 export function cloudViewProgramsOf(
   device: GPUDevice,
   shape: AirShape,
   failed: (error: unknown) => void,
+  settled: () => void,
 ) {
   let shapes = byDevice.get(device)
   if (!shapes) byDevice.set(device, (shapes = new Map()))
   const key = airShapeKey(shape)
   let made = shapes.get(key)
-  if (!made) shapes.set(key, (made = createCloudViewPrograms(device, shape, failed)))
+  if (!made) shapes.set(key, (made = createCloudViewPrograms(device, shape, failed, settled)))
   return made
 }

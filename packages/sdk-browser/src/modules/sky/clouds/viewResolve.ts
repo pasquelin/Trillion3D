@@ -206,7 +206,8 @@ function encodeCompose(
 
 /** The image `shown` laid over the scene copy behind the water, `target` of `width` by `height` texels, `depth` its linear depth, `factor` times fewer pixels a side
  *  than the image (`VolumetricComposeOverScene` under the water): the clouds the water refracts. Nothing while its program compiles,
- *  which the draw never asks: no frame waits for it (`cloudProgramsReady`). */
+ *  which the draw never asks: made ahead (`cloudProgramsReady`), the session's first image waits for it and no later one does, its
+ *  landing drawing every view again (`cloudViewProgramsOf`'s `settled`). */
 function encodeComposeBehindWater(
   f: CloudViewFrame,
   shown: CloudImages,
@@ -235,7 +236,9 @@ function encodeComposeBehindWater(
  *  before the session's first image, started after it (`cloudViewProgramsOf`) —; `hazed` says that
  *  the haze is laid by a pass of its own, and `corners` that the empty-space table (the key's) reads
  *  the corners of its cells. With `water` (the image is shaded over by single-layer water), the composition behind the
- *  water is made ahead too, without being waited for: an image never waits on it, it is only compiled by the time a camera needs it. */
+ *  water is made ahead too, and not read here: asked before the session's first image, which waits for it, started after it, no
+ *  image waiting on it — compiled by the time a camera needs it, its landing drawing every view again, a still camera at the
+ *  waterline taking the clouds behind the water then (`cloudViewProgramsOf`'s `settled`). */
 export function cloudProgramsReady(
   programs: CloudViewFrame['programs'],
   setup: CloudViewFrame['setup'],

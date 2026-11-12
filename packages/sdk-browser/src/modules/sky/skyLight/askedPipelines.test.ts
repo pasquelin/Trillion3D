@@ -2,7 +2,8 @@
 // (`skyCaptureOwed`, `everyImage.ts`): whether a program started after the first image still
 // compiles walks only those still compiling — one landed or refused leaves the list, a landing told
 // once (`landed`), which the capture makes its own state — and makes nothing, so a view at rest walks
-// no pipeline and allocates nothing.
+// no pipeline and allocates nothing. The passes told of a landing instead (`settled`: the clouds, the
+// reflections) are told once all they started settled, by the compiles themselves, no image reading.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { leastHeapGrowth } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
@@ -59,6 +60,53 @@ test('a program refused keeps no view drawn, and lands nothing', () => {
   Object.assign(state, { compiling: false, refused: true })
   assert.equal(made.compiling(), false, 'refused: no image owed')
   assert.equal(made.landed(), false, 'no cube to make with it')
+})
+
+/** A program whose compile lands (`land`) or is refused (`refuse`) when the test says. */
+function compile() {
+  let land!: () => void, refuse!: () => void
+  const done = new Promise<void>((resolve, reject) => {
+    land = resolve
+    refuse = () => reject(new Error('refused'))
+  })
+  let pending = true
+  const settle = () => void (pending = false)
+  done.then(settle, settle)
+  const pipeline = {
+    ask() {},
+    start() {},
+    prepare: () => done,
+    get pending() {
+      return pending
+    },
+  } as unknown as PreparedPipeline<unknown>
+  return { pipeline, land, refuse }
+}
+
+const settled = () => new Promise((resolve) => setImmediate(resolve))
+
+test('the programs started after the first image are told once they all settled, landed or refused; those asked before it never', async () => {
+  const { device } = gatedDevice()
+  let told = 0
+  const made = askedPipelines(device, () => {}, true, () => told++)
+  const asked = compile()
+  made.compiled(asked.pipeline)
+  noteFirstImage(device)
+  const [first, second] = [compile(), compile()]
+  made.compiled(first.pipeline)
+  made.compiled(second.pipeline)
+  asked.land()
+  first.land()
+  await settled()
+  assert.equal(told, 0, 'one still compiles: no view drawn for them yet')
+  second.refuse()
+  await settled()
+  assert.equal(told, 1, 'all settled: told once, every view drawn again')
+  const later = compile()
+  made.compiled(later.pipeline)
+  later.land()
+  await settled()
+  assert.equal(told, 2, 'one started later: told as it lands')
 })
 
 test('whether a landed capture owes a still view frames is read with nothing made', async () => {

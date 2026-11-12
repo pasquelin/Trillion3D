@@ -1,6 +1,6 @@
 // The clouds of a still view drift and flash by the world's clock: a paused world's stand, as they
-// do while a reference stands its clock; their rebuilding after a cut draws on whatever the clock,
-// and so do the programs they wait for (`cloudDrawnWith`).
+// do while a reference stands its clock; their rebuilding after a cut draws on whatever the clock.
+// Programs that compile draw nothing on: their landing draws the views (`viewChoice.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { skyAtQuality } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
@@ -51,12 +51,4 @@ test('while a reference stands the world’s clock, the clouds’ drift leaves t
   assert.equal(cloudsMoved(rt), false, 'the drift is the clock’s alone')
   rt.gpu.clouds!.last.images = 3
   assert.equal(cloudsMoved(rt), true, 'a cut’s rebuilding is work')
-})
-
-test('a view whose cloud programs compile, started after the first image, is drawn on until they land', () => {
-  const rt = runtime({})
-  Object.assign(rt.gpu, { clouds: { last: { drawn: false, images: 0, waits: true } } })
-  assert.equal(cloudsMoved(rt), true, 'no cloud drawn yet: drawn on for them')
-  rt.gpu.clouds!.last.waits = false
-  assert.equal(cloudsMoved(rt), false, 'nothing waited for, nothing drawn: at rest')
 })

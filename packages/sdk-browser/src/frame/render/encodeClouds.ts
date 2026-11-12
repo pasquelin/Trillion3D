@@ -53,6 +53,7 @@ import { fogReadOf } from './localFogGpu.ts'
 import { waterWanted } from '../../blend/water/waterTargets.ts'
 import { waterViewOf } from '../../blend/water/waterView.ts'
 import { WORLD_TIME, clockMoves } from '../../materials/graph/clocks.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * THE CLOUDS IN THE VIEW'S IMAGE, drawn after the sky and the haze on the surfaces and before the
@@ -93,11 +94,10 @@ function drawnPart(rt: WebgpuPagesRuntime): CloudPart | undefined {
 /** Whether the clouds of the last image of this view change over time with nothing else moving: they
  *  drift with the wind and a storm flashes by the world's clock — a paused world's stands: the clock
  *  must have moved since the view's last image (`clockMoves`) —, and a cut leaves the rebuilding
- *  unfinished. A held frame would freeze them. Or the programs they are to be drawn with compile,
- *  started after the first image: the view is drawn on until they land (`cloudDrawnWith`). */
+ *  unfinished. A held frame would freeze them. Programs that compile owe it nothing: their landing
+ *  draws every view again (`programHearers`). */
 export function cloudsMoved(rt: WebgpuPagesRuntime) {
   const view = rt.gpu.clouds
-  if (view?.last.waits) return true
   if (!view?.last.drawn) return false
   const part = drawnPart(rt)
   if (!part) return false
@@ -179,6 +179,23 @@ function cloudsHoldOut(rt: WebgpuPagesRuntime, part: CloudPart, setup: CloudSetu
   return part.settings.alphaHole || sky || fog
 }
 
+/** What the view's cloud programs tell a runtime, made once for it: a compile refused, and the
+ *  programs started after the first image landed — every view drawn again with them
+ *  (`cloudPrograms`), a still one at the waterline taking the clouds behind the water. */
+type ProgramHearers = { failed(error: unknown): void; settled(): void }
+const hearers = new WeakMap<WebgpuPagesRuntime, ProgramHearers>()
+function programHearers(rt: WebgpuPagesRuntime) {
+  let made = hearers.get(rt)
+  if (!made) {
+    made = {
+      failed: (error) => rt.diag.diagnosticFailure('cloud-program-failed', error),
+      settled: () => rt.run.gate.resourcesChanged(CAUSE.cloudPrograms),
+    }
+    hearers.set(rt, made)
+  }
+  return made
+}
+
 /** What this image draws its clouds with — the part, the programs and the options their key says —:
  *  those it wants once they are compiled, or, while they compile, those the view last drew with
  *  (`cloudDrawnWith`); none where neither serves. */
@@ -203,9 +220,8 @@ function programsOf(
   const holdout = asked.debugView === 0 && cloudsHoldOut(rt, part, setup)
   const key = { ...asked, localLights: asked.localLights && !!tiles, holdout }
   const shape = airless ? airShapeOfRuntime(rt) : gpu.atmosphere!.shape
-  const programs = cloudViewProgramsOf(device, shape, (error) =>
-    rt.diag.diagnosticFailure('cloud-program-failed', error),
-  )
+  const { failed, settled } = programHearers(rt)
+  const programs = cloudViewProgramsOf(device, shape, failed, settled)
   const hazed = cloudHazeInSecondPass(part.quality, !airless)
   const corners = part.quality.cloudEmptySpaceSkippingCorners
   const wanted = { part, programs, setup, key, hazed, corners }
@@ -426,13 +442,8 @@ function encodeClouds(
   const part = drawnPart(rt)
   const stands = cloudAirOf(rt, air)
   if (!part || !stands) return disposeCloudView(rt.gpu)
-  // What the translucent surfaces read of the clouds is this image's, left by its encoding; the view
-  // waits for programs only where this image's say so (`cloudDrawnWith`).
-  const held = rt.gpu.clouds
-  if (held) {
-    held.shown = held.deferred = undefined
-    held.last.waits = false
-  }
+  // What the translucent surfaces read of the clouds is this image's, left by its encoding.
+  if (rt.gpu.clouds) rt.gpu.clouds.shown = rt.gpu.clouds.deferred = undefined
   const frame = frameOf(rt, device, encoder, cam, part, stands)
   const debug = !!frame && frame.key.debugView !== 0
   // Where the single-layer water is shaded over the image and the camera is not under it, the clouds are composed after it (`composeDeferredClouds`);
