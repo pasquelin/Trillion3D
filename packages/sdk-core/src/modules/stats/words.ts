@@ -2667,6 +2667,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.simpleLights': word('simple lights', 'The simple lights changed.'),
   'cause.skyFaceWaiting': word('sky face waiting', 'A face of the sky cube waits to be drawn.'),
   'cause.skyQuality': word('sky quality', "The sky's quality settings changed."),
+  'cause.skyModule': word('sky module', 'The sky module gave other parts, or was turned off.'),
   'cause.skyCubeLanded': word(
     'sky cube landed',
     "A sky light's cube is made whole with a new light, or let go.",
