@@ -10,7 +10,7 @@ import {
   SHAPE,
 } from '../../../sdk-core/src/physics/layout.ts'
 import { CommandWriter } from '../../../sdk-core/src/physics/commands.ts'
-import { events, startModule, type Module } from './module.fixture.ts'
+import { events, hitHeight, startModule, type Module } from './module.fixture.ts'
 import { body } from './records.fixture.ts'
 
 const id = (slot: number, generation: number) => slot | (generation << GENERATION_SHIFT)
@@ -38,6 +38,22 @@ test('a body added in the slot of one removed awake, in the same batch, is not r
     (word) => (word & BODY_INDEX) === 1,
   )
   assert.deepEqual(mine, [id(1, 3)], 'one awake record, of the new body')
+})
+
+test('a body removed wakes what rested on it asleep: a box asleep on a box falls once the lower one is gone', async () => {
+  const jolt = await startModule()
+  pile(jolt, 2)
+  // The top of the pile, from above: both boxes at rest on the floor, asleep once no pose is told.
+  const top = () => hitHeight(jolt, [0, 5, 0], [0, -10, 0])
+  let awake = 1
+  for (let s = 0; s < 600 && awake; s++) awake = step(jolt)
+  assert.equal(awake, 0, 'the pile sleeps')
+  assert.ok(Math.abs(top() - 2) < 0.05, `two boxes of 1 m piled (${top().toFixed(3)} m)`)
+  const writer = new CommandWriter()
+  writer.remove(1)
+  step(jolt, writer)
+  for (let s = 0; s < 120; s++) step(jolt)
+  assert.ok(Math.abs(top() - 1) < 0.05, `the upper box fell onto the floor (${top().toFixed(3)} m)`)
 })
 
 test('a body removed while touching sends its leave at once, under its own generation', async () => {
