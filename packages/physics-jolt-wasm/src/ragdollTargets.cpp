@@ -134,6 +134,14 @@ void wakeRig(Rig &rig) {
   rig.moving = std::max(rig.moving, letGo ? 2u : 1u);
 }
 
+void rouseRig(Rig &rig) {
+  if (rig.mode != RAGDOLL_ASLEEP && rig.mode != RAGDOLL_ANIMATED) {
+    const Array<BodyID> &ids = rig.ragdoll->GetBodyIDs();
+    world().system->GetBodyInterfaceNoLock().ActivateBodies(ids.data(), int(ids.size()));
+  }
+  wakeRig(rig);
+}
+
 void setTarget(Rig &rig, const uint32_t *w) {
   Reflexes &r = rig.reflexes;
   Targets &t = r.targets;

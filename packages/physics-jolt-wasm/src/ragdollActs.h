@@ -61,6 +61,12 @@
 //     is drawn back toward its shoulder (`Acts::kick`) by `recoil.give` of half what the kick
 //     would move the arm and what it holds, alone, over `recoil.time`, the arm and its line
 //     raised about the shoulder by `recoil.climb` of that, and comes back over that time.
+//     AFLOAT: each part under the water's surface — level across up through the act's point —
+//     borne up by the act's value of its weight, by the share of it under, and slowed as still
+//     water of `water.density` slows it (the stream's law); more than half its mass under, it
+//     floats as the weightless does. GUARD: a flinch's guard held, no bend, no duck. CLUTCH: its
+//     free hands at the front of a part of its own — its chest with none —, as a hand goes to a
+//     wound (`ragdollShot.cpp` reachWound).
 //  9. HEALTH (its value, 1 whole), FATIGUE (worn out over its value, seconds), INJURED ARM and LEG,
 //     GIVE WAY (every muscle gone over its value, seconds: knocked out, it falls and neither braces
 //     nor writhes): shares of the muscles and holds, a slower reaction, a stance sagging. AVOID:

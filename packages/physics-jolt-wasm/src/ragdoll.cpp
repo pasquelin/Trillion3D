@@ -387,10 +387,19 @@ uint32_t wordsOf(const uint32_t *w) {
 }
 
 /// Takes the RAGDOLL_TUNE at `w`: every tuning value at once; false when it holds another count.
+/// One that changes a value wakes the body: at rest — an arm held at its aim —, it takes its new
+/// tuning in this very step, where it kept its pose until something else woke it. The tuning a
+/// ragdoll is made with wakes none: made again where it lay, it lies on asleep (`Rig::fresh`).
 bool tune(Rig &rig, const uint32_t *w) {
   if (w[2] != TUNE_COUNT) return false;
-  for (uint32_t k = 0; k < TUNE_COUNT; ++k)
-    if (float value = f32(w + RAGDOLL_TUNE_WORDS + k); std::isfinite(value)) rig.tuned[k] = value;
+  bool changed = false;
+  for (uint32_t k = 0; k < TUNE_COUNT; ++k) {
+    float value = f32(w + RAGDOLL_TUNE_WORDS + k);
+    if (!std::isfinite(value) || value == rig.tuned[k]) continue;
+    rig.tuned[k] = value;
+    changed = true;
+  }
+  if (changed && !rig.fresh) rouseRig(rig);
   return true;
 }
 
