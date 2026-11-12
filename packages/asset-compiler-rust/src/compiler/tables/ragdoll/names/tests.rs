@@ -102,8 +102,16 @@ fn twins_names_read_alike_once_their_sides_are_taken_out() {
     // A part's twin bears its name with the other side's word, whichever rig names it; a number
     // stays, so a creature's legs are told apart.
     for (left, right, alike) in [
-        ("mixamorig:LeftForeArm", "mixamorig:RightForeArm", "fore arm"),
-        ("upperarm_twist_01_l", "upperarm_twist_01_r", "upperarm twist 01"),
+        (
+            "mixamorig:LeftForeArm",
+            "mixamorig:RightForeArm",
+            "fore arm",
+        ),
+        (
+            "upperarm_twist_01_l",
+            "upperarm_twist_01_r",
+            "upperarm twist 01",
+        ),
         ("DEF-forearm.L", "DEF-forearm.R", "def forearm"),
         ("Bip01 L Calf", "Bip01 R Calf", "bip 01 calf"),
         ("lShldrBend", "rShldrBend", "shldr bend"),
