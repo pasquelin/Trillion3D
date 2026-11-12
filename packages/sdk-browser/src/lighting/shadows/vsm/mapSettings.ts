@@ -15,12 +15,14 @@ import { noDofBias, type VsmDofBias } from './dofBias.ts'
 /** The settings a setup reads when its host gives none: every default. */
 export const VSM_DEFAULT_SHADOWS: ShadowValues = Object.freeze(resolveSettings(SHADOW_RULES, {}))
 
-/** What the maps' setup reads of a frame: the view's shadow settings and the scene frame number
- *  the lights' mobility counts in (`vsmLightMobility`) and the distant lights' schedule turns on
- *  (`scheduleDistantUpdates`). */
+/** What the maps' setup reads of a frame: the view's shadow settings, the image number the lights'
+ *  mobility counts in (`vsmLightMobility`), and the scene frame — the main view's images, which every
+ *  view drawn beside it shares — the distant lights' turns are given once in by each view
+ *  (`giveDistantTurns`). */
 export interface VsmMapSettings {
   readonly shadows: ShadowValues
   readonly frame: number
+  readonly sceneFrame: number
   /** The depth of field's bias on the maps' resolution, rewritten each frame (`frame/vsmDof.ts`). */
   readonly dof: VsmDofBias
   /** Whether the suns take a first-person clipmap this frame: `shadowFirstPersonClipmap` on and the
@@ -33,6 +35,7 @@ export interface VsmMapSettings {
 export const VSM_DEFAULT_MAPS: VsmMapSettings = {
   shadows: VSM_DEFAULT_SHADOWS,
   frame: 0,
+  sceneFrame: 0,
   dof: noDofBias(),
 }
 

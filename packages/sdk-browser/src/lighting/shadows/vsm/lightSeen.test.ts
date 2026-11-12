@@ -114,7 +114,7 @@ test('a rectangle that casts takes the six faces of a point light’s cube, its 
   // Each plan is the next scene frame: a light is moving at the frame its pose changed at.
   let scene = 0
   const plan = (light: SceneLight) => {
-    state.maps = { ...VSM_DEFAULT_MAPS, frame: scene++ }
+    state.maps = { ...VSM_DEFAULT_MAPS, frame: scene, sceneFrame: scene++ }
     const frame = planVirtualShadowFrame(state, [{ light }, { light: point }], camera, viewport)
     commitVirtualShadowFrame(state, frame)
     markVirtualShadowRendered(frame, frame.lights)

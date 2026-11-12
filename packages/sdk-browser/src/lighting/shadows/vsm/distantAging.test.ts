@@ -1,6 +1,9 @@
 // The distant lights over frames: the last mip alone, drawn once and kept, then again one light a frame
 // while the world changes — a still world's turns draw nothing (`distantWorld.ts`). Red at the base
 // for the two tests of a still world: every turn drew its light again, and a still view never rested.
+// Turns go to the lights a plan draws, once a scene frame for each view (`giveDistantTurns`): red where
+// one schedule turned over every light at each image of any view, and two views drawn in turn could
+// leave each one's lights waiting for a turn that always fell on the other's plans.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VSM_MAP_COARSE, VSM_MIPS, VSM_MAX_SINGLE_PAGE_MAPS } from './constants.ts'
@@ -10,7 +13,7 @@ import { VsmMapIds } from './mapIds.ts'
 import { VSM_DEFAULT_SHADOWS } from './mapSettings.ts'
 import { claimFrame } from './cacheAging.fixture.ts'
 import { PROJECTION, VIEW, mapsOf } from './clipmap.fixture.ts'
-import { scheduleDistantUpdates } from './distantLights.ts'
+import { giveDistantTurns } from './distantLights.ts'
 import { addVsmLocalLightShadow, vsmLocalViewData } from './localLight.ts'
 
 const VSM_LIGHT_KEEP_FRAMES = VSM_DEFAULT_SHADOWS.shadowCacheMaxLightAgeSinceLastRequest
@@ -26,10 +29,10 @@ const lamp = (id: string, z: number, x = 0) => ({
 
 /** The frames of `lights` under the settings `changes`, as the plan sets them up
  *  (`planVirtualShadowFrame`): the world read (`followDistantWorld`) — changed on the frames
- *  `changed` names, every frame by default —, the schedule, every light's setup, then the raster
- *  marking rendered the lights it draws, those not fully cached (`rasterLights`): a light its turn
- *  left keeps the stamp of its own last draw. Each frame's lights drawn again — their maps
- *  invalidated before the frame ended — by id. */
+ *  `changed` names, every frame by default —, every light's setup, the turns the plan gives
+ *  (`giveDistantTurns`), then the raster marking rendered the lights it draws, those not fully
+ *  cached (`rasterLights`): a light no turn drew keeps the stamp of its own last draw. Each frame's
+ *  lights drawn again — their maps invalidated before the frame ended — by id. */
 function distantFrames(
   lights: (frame: number) => (ReturnType<typeof lamp> & { movable?: boolean })[],
   changes: Parameters<typeof mapsOf>[0],
@@ -43,8 +46,8 @@ function distantFrames(
     const maps = mapsOf(changes, n)
     cache.world.note(n, [0], '', VIEW, changed(n))
     cache.beginFrame(n)
-    scheduleDistantUpdates(cache, maps.shadows.shadowMaxDistantUpdatePerFrame, n)
     const now = lights(n).map((light) => addVsmLocalLightShadow(cache, light, [EYE_VIEW], maps))
+    giveDistantTurns(cache, now, maps.shadows.shadowMaxDistantUpdatePerFrame, n, '')
     drawn.push(now.filter((s) => s.cacheEntry.isInvalidated()).map((s) => s.cacheEntry.lightId))
     for (const [k, { cacheEntry }] of now.entries()) {
       cacheEntry.moveToMapId(6 * k)
@@ -159,26 +162,29 @@ test('a distant light whose resolution bias still falls after it moved is drawn 
   )
 })
 
-test('the distant schedule turns once a scene frame, whatever the views and the plans set up in it', () => {
-  const { cache } = distantFrames(FAR, { shadowMaxDistantUpdatePerFrame: 1 }, WARM_UP)
+test("each view's plan gives turns once a scene frame, to the lights it draws alone; a light another view drew since is owed nothing", () => {
+  const { cache, setups } = distantFrames(FAR, {}, WARM_UP)
+  const [a, b, c] = setups[WARM_UP - 1]
   let stamp = WARM_UP
-  // The lights the schedule picked while `views` were set up in the scene frame `scene`.
-  const picked = (scene: number, views: string[]) => {
-    const before = new Map([...cache.entries].map(([key, entry]) => [key, entry.scheduledFrame]))
-    for (const view of views) {
-      cache.beginFrame(++stamp, view)
-      scheduleDistantUpdates(cache, 1, scene)
-    }
-    return [...cache.entries].filter(([key, entry]) => entry.scheduledFrame !== before.get(key))
+  /** The lights a plan of `view` drawing `lights` in the scene frame `scene` gives turns to, the
+   *  world changed for it where `changed`; the raster then draws those not fully cached. */
+  const plan = (view: string, lights: (typeof a)[], scene: number, changed = false) => {
+    const at = ++stamp
+    cache.world.note(at, [0], '', VIEW, changed)
+    cache.beginFrame(at, view)
+    giveDistantTurns(cache, lights, 1, scene, view)
+    const given = lights.filter((s) => s.cacheEntry.isInvalidated())
+    for (const { cacheEntry } of lights)
+      if (!cacheEntry.isFullyCached()) cacheEntry.markRendered(at)
+    return given.map((s) => s.cacheEntry.lightId)
   }
-  assert.deepEqual(
-    [3, 4, 5].map((scene) => picked(scene, ['', 'side']).length),
-    [1, 1, 1],
-  )
-  // A view planned twice in one scene frame turns it once; the next scene frame turns it anew.
-  assert.equal(picked(6, ['', '']).length, 1)
-  assert.equal(picked(6, ['']).length, 0)
-  assert.equal(picked(7, ['']).length, 1)
+  // The world changes: each view turns its own lights in the same scene frame, once — the main
+  // view planned again in it turns none, `c` owed all the same.
+  const third = [plan('', [a], 3, true), plan('side', [b, c], 3), plan('', [c], 3)]
+  assert.deepEqual(third, [['a'], ['b'], []])
+  assert.deepEqual([plan('', [a], 4), plan('side', [b, c], 4)], [[], ['c']], 'the next scene frame')
+  // A light both views draw: the first turns it, the second owes it nothing.
+  assert.deepEqual([plan('', [b], 5, true), plan('side', [b, c], 5)], [['b'], ['c']])
 })
 
 test('the unseen entries are given ids a run at a time: the maps of one page first, then the full maps’', () => {

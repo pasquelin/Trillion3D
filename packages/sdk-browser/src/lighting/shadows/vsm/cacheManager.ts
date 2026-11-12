@@ -36,9 +36,9 @@ export class VsmCacheManager {
    *  (`vsmLightPose`): the light's, not its entries', which are dropped and made again as it
    *  leaves and comes back into view; gone with the light (`dropRemovedLights`). */
   readonly lightMoves = new Map<string, VsmLightMove>()
-  /** The scene frame the distant lights' schedule last turned at (`scheduleDistantUpdates`); -1
-   *  never. */
-  distantRotatedAt = -1
+  /** The scene frame each view's plan last gave the distant lights' turns in (`giveDistantTurns`),
+   *  by the view's name; gone with the view. */
+  private readonly turnsGiven = new Map<string, number>()
   /** What the distant lights' maps are drawn from, and the plan it last changed for: a turn draws
    *  a light again only where it changed since (`VsmWorldWatch`). */
   readonly world = new VsmWorldWatch()
@@ -129,7 +129,17 @@ export class VsmCacheManager {
   dropView(view: string) {
     for (const [key, entry] of this.entries) if (entry.view === view) this.entries.delete(key)
     this.views.delete(view)
+    this.turnsGiven.delete(view)
     this.world.dropView(view)
+  }
+
+  /** Whether the plan of `view` gives the distant lights' turns in the scene frame `sceneFrame`:
+   *  its first plan in it does, and takes them (`giveDistantTurns`); another of the same view in the
+   *  same scene frame does not. */
+  takeTurns(view: string, sceneFrame: number) {
+    if (this.turnsGiven.get(view) === sceneFrame) return false
+    this.turnsGiven.set(view, sceneFrame)
+    return true
   }
 
   /** Claims ids for the entries no light referenced this frame, which keep their pages until they age
