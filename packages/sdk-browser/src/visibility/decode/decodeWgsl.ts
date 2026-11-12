@@ -3,7 +3,7 @@ import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { doubleAsSingle } from '../../../../math/src/wgsl/f32.ts'
 import { ceilDivWgsl } from '../../../../math/src/wgsl/integer.ts'
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
-import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { wgslBlock, wgslVariants } from '../../../../math/src/wgsl/decl.ts'
 import {
   FLAT_INDEX_WGSL,
   GROUP_GRID_WGSL,
@@ -18,11 +18,12 @@ import {
   PLACEMENT_HLOD_SHIFT,
   PLACEMENT_HOLDOUT,
   PLACEMENT_INFO,
+  PLACEMENT_INFO_PLAIN,
   PLACEMENT_PAGE_MARKS,
   PLACEMENT_VELOCITY,
 } from '../../geometry/dag/info/placementInfoLayout.ts'
 import { DIAGNOSTIC_DRAWN_AS_WGSL } from '../../diagnostic/see/colors.ts'
-import { PAGE_INFO_STRUCT_WGSL } from '../shader/pageWgsl.ts'
+import { PAGE_INFO_COPY_STRUCT_WGSL, PAGE_INFO_STRUCT_WGSL } from '../shader/pageWgsl.ts'
 import { VIS_TRIANGLE_BITS } from '../visWords.ts'
 import { FLAG_HOLDOUT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY } from '../types.ts'
 import { VIS_WORK_WGSL } from './contract.ts'
@@ -49,10 +50,14 @@ const B = DECODE_BINDING
  *  so that no dispatch reads its arguments from a buffer its own group binds writable. */
 const PLAN_BINDING = { visible: 0, work: 1, args: 2 } as const
 
-const DECODE_STRUCTS = wgslBlock(
-  'DECODE_STRUCTS',
-  [],
-  `${CLUSTER_INFO.wgsl}\n${PLACEMENT_INFO.wgsl}\n${wgslConsts({ NO_OUTPUTS, FLAG_HOLDOUT, PLACEMENT_EVALUATE, PLACEMENT_HOLDOUT, PLACEMENT_PAGE_MARKS, PLACEMENT_VELOCITY, PLACEMENT_HLOD_SHIFT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY, ROOT_WORLD_VALUES: MATRIX_VALUES })}`,
+/** The records the decode reads, the placement's with a copy's random number named in the copies'
+ *  variant alone (`copies`): the decode of a session that draws none keeps the text it had before. */
+const decodeStructs = wgslVariants((copies) =>
+  wgslBlock(
+    'DECODE_STRUCTS',
+    [],
+    `${CLUSTER_INFO.wgsl}\n${(copies ? PLACEMENT_INFO : PLACEMENT_INFO_PLAIN).wgsl}\n${wgslConsts({ NO_OUTPUTS, FLAG_HOLDOUT, PLACEMENT_EVALUATE, PLACEMENT_HOLDOUT, PLACEMENT_PAGE_MARKS, PLACEMENT_VELOCITY, PLACEMENT_HLOD_SHIFT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY, ROOT_WORLD_VALUES: MATRIX_VALUES })}`,
+  ),
 )
 
 /**
@@ -224,8 +229,8 @@ export const decodeSource = (copies = false) =>
   wgslProgram(
     `${DECODE_BINDINGS_TEXT}${copies ? FADES_BINDING_TEXT : ''}${decodeKernelText(copies)}`,
     [
-      PAGE_INFO_STRUCT_WGSL,
-      DECODE_STRUCTS,
+      copies ? PAGE_INFO_COPY_STRUCT_WGSL : PAGE_INFO_STRUCT_WGSL,
+      decodeStructs(copies),
       VISIBLE_LAYOUT_WGSL,
       VIS_WORK_WGSL,
       DIAGNOSTIC_DRAWN_AS_WGSL,

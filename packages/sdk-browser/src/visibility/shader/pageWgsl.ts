@@ -1,6 +1,6 @@
 import { VIS_UNIFORM } from './uniformLayout.ts'
 import { FLAG_HAS_COLOR, FLAG_HAS_MAP, FLAG_MASK, FLAG_SAMPLED } from '../types.ts'
-import { PAGE_INFO } from '../pageInfo.ts'
+import { PAGE_INFO, PAGE_INFO_PLAIN } from '../pageInfo.ts'
 import { VIS_BINDINGS } from '../../gpu/bind/bindLayout.ts'
 import { floatAtlasWgsl } from '../../gpu/core/floatAtlas.ts'
 import { INSTANCE_WORD_WGSL } from '../bins/contract.ts'
@@ -26,8 +26,16 @@ import { GRAPH_INSTANCE_WGSL, INSTANCE_FADE_WGSL } from '../../materials/graph/i
  * the visibility-buffer raster and by the shadow depth passes — two copies of this structure
  * would be two chances of seeing it drift.
  */
-/** The page-table row's struct, as its one layout table writes it (`../pageInfo.ts`). */
-export const PAGE_INFO_STRUCT_WGSL = wgslBlock('PAGE_INFO_STRUCT_WGSL', [], PAGE_INFO.wgsl)
+/** The page-table row's struct, as its one layout table writes it (`../pageInfo.ts`), a copy's words
+ *  left in the padding unnamed (`PAGE_INFO_PLAIN`): a default, which a program that reads them holds
+ *  in its place (`PAGE_INFO_COPY_STRUCT_WGSL`), so that every other program keeps the text it had
+ *  before copies, in a session that draws copies too. */
+export const PAGE_INFO_STRUCT_WGSL = wgslBlock('PAGE_INFO_STRUCT_WGSL', [], PAGE_INFO_PLAIN.wgsl, {
+  weak: true,
+})
+
+/** The same struct, a copy's words named (`random`, `fade`): listed by every text that reads them. */
+export const PAGE_INFO_COPY_STRUCT_WGSL = wgslBlock('PAGE_INFO_STRUCT_WGSL', [], PAGE_INFO.wgsl)
 
 /** Uniform of a visibility-buffer image (`VIS_UNIFORM`), the same word for word for both rasters
  *  and the resolves. */
@@ -165,7 +173,7 @@ export const maskKeepWgsl = (
  *  measures it. */
 const INSTANCE_MASK_WGSL = wgslBlock(
   'INSTANCE_MASK_WGSL',
-  [INSTANCE_FADE_WGSL, GRAPH_INSTANCE_WGSL],
+  [PAGE_INFO_COPY_STRUCT_WGSL, INSTANCE_FADE_WGSL, GRAPH_INSTANCE_WGSL],
   `fn instanceMask(page:PageInfo){
  mgInstance=vec2f(page.random,mgInstanceFadeOut(page.fade,(page.world*vec4f(page.wpoCentre,1.0)).xyz,graphFrame.eye.xyz));
 }`,

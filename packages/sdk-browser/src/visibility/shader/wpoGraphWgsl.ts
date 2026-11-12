@@ -25,7 +25,7 @@ import {
 } from '../../materials/graph/instanceWgsl.ts'
 import { PAGE_GEOMETRY_WGSL, PAGE_NORMAL_WGSL, QUANTIZED } from './pageGeometryWgsl.ts'
 import { PAGE_UV_OR_FIRST_WGSL } from './pageUvSetWgsl.ts'
-import { normalAtlasWgsl } from './pageWgsl.ts'
+import { normalAtlasWgsl, PAGE_INFO_COPY_STRUCT_WGSL } from './pageWgsl.ts'
 
 /**
  * THE OFFSETS A MODULE MOVES VERTICES BY (`pageWpoLocal`, which `pagePosition` calls): the
@@ -156,7 +156,10 @@ export function wpoGraphWgsl(wpo: WpoSet): WgslDecl {
       ...(textured && wpo.atlas ? [wpoAtlasWgsl(wpo.atlas)] : []),
       WPO_ALLOWED_WGSL,
       WPO_PREVIOUS_WORLD_WGSL,
-      ...(wpo.programs.some((program) => program.uses.instance) ? [INSTANCE_FADE_WGSL] : []),
+      // A copy's words read from the record (`recordCopy`): its struct with them named.
+      ...(wpo.programs.some((program) => program.uses.instance)
+        ? [PAGE_INFO_COPY_STRUCT_WGSL, INSTANCE_FADE_WGSL]
+        : []),
       invTranspose3Prep,
       invTranspose3Apply,
       worldMatrix3,
