@@ -28,7 +28,6 @@ export type SessionState = {
   /** The HLOD cell the view shows alone or over the rest (`world.diagnostic.hlodCell`), none by
    *  default: read by every frame's partitions (`../../scene/drive/partitionFrame.ts`). */
   hlodCell: HlodCellView | null
-  capturingSurface: boolean
   /** Frames drawn since the session opened: the frame number its diagnostics carry. */
   frame: number
   loaded: number
@@ -44,7 +43,6 @@ export function createSessionState(prepared: PreparedExplorer, signal?: AbortSig
     disposed: false,
     diagnostic: 'beauty',
     hlodCell: null,
-    capturingSurface: false,
     frame: 0,
     loaded,
     pageBytesRead: bytesRead,
@@ -54,7 +52,6 @@ export function createSessionState(prepared: PreparedExplorer, signal?: AbortSig
   const lookAtTarget = center.clone()
   const check = () => {
     if (state.disposed) throw new Error('MeasuredWorld disposed')
-    if (state.capturingSurface) throw new Error('SURFACE_CAPTURE_BUSY')
     signal?.throwIfAborted()
   }
   const setPose = (pose: CameraPose) => poseCamera(camera, pose, lookAtTarget)

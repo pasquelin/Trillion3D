@@ -27,8 +27,10 @@ export function createDrawFrame(inputs: Inputs) {
   const { camera, streamer, streaming, engine, hostBytes, drawViews } = inputs
   return () => {
     engine.render(camera)
-    // Their cuts join the residency's union before the pages the frame lacks are asked.
-    drawViews?.(engine.refreshMs())
+    // Their cuts join the residency's union before the pages the frame lacks are asked. A frame
+    // asked while a capture draws aside draws nothing, its views kept with its main image and owed
+    // with it (`captureDrawing`), never drawn into the capture's view nor refused.
+    if (!engine.captureDrawing()) drawViews?.(engine.refreshMs())
     const renderEnd = cpuNow()
     const missing = engine.pendingUrls()
     streaming.queueCached(missing)

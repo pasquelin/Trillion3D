@@ -32,7 +32,6 @@ export function sizeDrawingBuffer(
 type Inputs = {
   check: () => void
   engine: Engine
-  setCapturingSurface: (value: boolean) => void
   camera: ViewCamera
   canvas: HTMLCanvasElement
   viewport: [number, number]
@@ -40,7 +39,7 @@ type Inputs = {
 }
 
 export function createExplorerViewportApi(inputs: Inputs) {
-  const { check, engine, setCapturingSurface, camera, canvas, viewport, options } = inputs
+  const { check, engine, camera, canvas, viewport, options } = inputs
   /** The rectangle of the canvas the main view is drawn over, CSS pixels; none for the whole. */
   let main: ViewRect | undefined
   /** The main view drawn at its rectangle's size and shape, presented there — or at the whole
@@ -68,12 +67,8 @@ export function createExplorerViewportApi(inputs: Inputs) {
       const view = camera.clone()
       view.aspect = size.width / size.height
       poseCamera(view, pose, hostPoint(0, 0, 0))
-      setCapturingSurface(true)
-      try {
-        return await engine.captureSurfaceView(view, size)
-      } finally {
-        setCapturingSurface(false)
-      }
+      // The capture slot holds it, the one rule of what is asked meanwhile (`captureDrawing`).
+      return engine.captureSurfaceView(view, size)
     },
     resize(width: number, height: number) {
       check()

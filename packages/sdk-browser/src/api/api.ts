@@ -40,8 +40,8 @@ function engineApis(inputs: Inputs, onDispose: (release: () => void) => void) {
     }),
     ...createExplorerRenderApi({ check, engine }),
     ...createExplorerViewportApi({
-      ...{ check, engine, camera, canvas, viewport: inputs.viewport, options: inputs.options },
-      setCapturingSurface: inputs.setCapturingSurface,
+      ...{ check, engine, camera, canvas },
+      ...{ viewport: inputs.viewport, options: inputs.options },
     }),
     ...createExplorerSelectionApi({ check, context }),
     ...createExplorerRuleApi({ check, context, engine }),
