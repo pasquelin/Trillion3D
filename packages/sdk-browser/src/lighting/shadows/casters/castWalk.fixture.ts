@@ -186,13 +186,13 @@ export async function playWalks(
     const walk = takeCastWalk(follow, derived, ask, (into) => pending.forEach((r) => into.mark(r)))
     const arrivals = [...pending].sort((a, b) => a - b)
     const asked = { ...ask, quiet: fresh, views: frame.views, arrivals }
-    if (state) pending.clear()
     castsWalked(follow, ask, written)
-    // A dropped image runs neither kernel, and tells no submit.
+    // A dropped image runs neither kernel, and tells no submit: its arrivals wait for the next.
     if (frame.dropped) continue
     await full.frame(asked)
     await listed.frame({ ...asked, walk: walk && [...walk] })
-    walkSubmitted(follow)
+    // A submitted state run told the arrivals it read (`clearArrivals`).
+    if (walkSubmitted(follow)) pending.clear()
     await after(f, asked, walk ? walk.length : roots)
   }
 }
