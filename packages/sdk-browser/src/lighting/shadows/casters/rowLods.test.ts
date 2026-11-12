@@ -1,10 +1,12 @@
 // The diff of the instances' boxes (`castDiff.ts`) is asked when the event the reference follows may
 // have happened — a placement's world was written, its word was written, the roots grew — and never otherwise; the
 // first diff of a memory made anew only remembers; what it followed is remembered when it is
-// encoded, and not before its kernel is compiled. A still scene pays no thread. And what it names,
+// encoded, and not before its kernel is compiled. A still scene pays no thread; a memory made anew walks every
+// placement, a frame after it the placements its lists name (`castDiffList.ts`). And what it names,
 // as the reference invalidates an instance: the box a placement leaves in the layer it was cached
 // in, the box it enters in the layer it is cached in now (`castDiffWgsl.ts`, run in JavaScript).
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
+import { commitSubmitted } from '../../../gpu/core/frameRetire.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -19,7 +21,7 @@ import { createShadowMobility } from './mobility.ts'
 
 /** A runtime of `roots` placements of one page each, their boxes and worlds on buffers, no world written yet. */
 function runtime(roots = 6) {
-  const { device } = fakeDevice()
+  const { device, buffers } = fakeDevice()
   const selectionRoots = Array.from({ length: roots }, () => ({
     world: { elements: new Float64Array(16) },
     pages: [{}],
@@ -38,7 +40,7 @@ function runtime(roots = 6) {
     context: {},
     gpu: { device },
   } as unknown as WebgpuPagesRuntime
-  return { rt, device, selectionRoots }
+  return { rt, device, selectionRoots, buffers }
 }
 
 test('a memory made anew only remembers; later the diff is asked by what changed alone', async () => {
@@ -92,4 +94,29 @@ test('the roots grown ask the diff, and the memory keeps the placements it held'
   assert.ok(grown && !grown.quiet, 'a new placement arrives: it is named')
   assert.ok(rt.lights.casts!.stateRoots >= 5, 'the memory holds room for it')
   assert.notEqual(rt.lights.casts!.state, memory, 'made larger')
+})
+
+test('the kernels walk every placement of a memory made anew, then the placement a word moved alone', async () => {
+  const { rt, device, selectionRoots, buffers } = runtime()
+  await prepareCastDiff(device)
+  /** The words of the diff's last buffer labelled `name`. */
+  const held = (name: string) => {
+    const { data } = buffers.findLast(({ label }) => label?.endsWith(`castDiff.${name}`))!
+    return [...new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4)]
+  }
+  /** A frame encoded and its command buffer submitted: the walk's placements, those it lists,
+   *  whether it walks every one, and the placements listed. */
+  const frame = () => {
+    const encoder = device.createCommandEncoder()
+    const steps = new ComputeRun().begin(encoder)
+    encodeCastDiff(rt, device, steps, followRoots(rt, device)!, encoder)
+    steps.end()
+    commitSubmitted(encoder)
+    const [roots, listed, whole] = held('walk')
+    return [roots, listed, whole, held('ranks').slice(0, whole ? 0 : listed)]
+  }
+  assert.deepEqual(frame(), [6, 6, 1, []], 'a memory made anew')
+  assert.deepEqual(frame(), [6, 6, 1, []], 'the state’s second run')
+  rt.lights.mobility.move(3, selectionRoots[3].world.elements, true)
+  assert.deepEqual(frame(), [6, 1, 0, [3]], 'a word written: its placement')
 })
