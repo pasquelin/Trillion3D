@@ -50,11 +50,9 @@ const byProgram = new Map<string, Map<number, GraphClass>>()
 const classes: (GraphClass | undefined)[] = []
 /** The censuses taken (`releaseGraphClasses`). */
 let census = 0
-/** The classes made, and those made when `copyReaders` was last read: whether a class reads what a
- *  copy carries is read again only once one was made (`classesReadCopies`). */
-let classesMade = 0,
-  readAt = 0,
-  copyReaders = false
+/** The classes made: what a wearer's classes read of a copy is read again once one was made, or a
+ *  census taken (`classesReadCopies`). */
+let classesMade = 0
 /** The programs named as past the keys, once each. */
 const named = new Set<string>()
 
@@ -127,16 +125,31 @@ export function graphClassKey(program: SurfaceProgram, features: number) {
 export const graphClassOf = (key: number): GraphClass | undefined =>
   key >= FEATURE_CLASS_KEYS ? classes[key - FEATURE_CLASS_KEYS] : undefined
 
-/** Whether a class of graph the resolve holds reads what a copy of a model's instances carries
- *  (`Uses.instance`): the path tracer's hits then carry a copy's words, in a session that draws
- *  copies (`../../lighting/pathTracing/frame.ts`). Asked every image, the classes read once a class
- *  was made since the last ask. */
-export function classesReadCopies() {
-  if (readAt !== classesMade) {
-    readAt = classesMade
-    copyReaders = classes.some(readsCopy)
+/** What each wearer's classes read of a copy (`classesReadCopies`): the answer, and the census and
+ *  the classes made it was read at. */
+type CopyReaders = { census: number; made: number; reads: boolean }
+const copyReadersOf = new WeakMap<object, CopyReaders>()
+
+/** Whether a class `wearer` — a session, by its visibility state — wore at its last census reads what
+ *  a copy of a model's instances carries (`Uses.instance`): the path tracer's hits then carry a
+ *  copy's words, in a session that draws copies (`../../lighting/pathTracing/frame.ts`). Another
+ *  wearer's classes, and a class it let go, count for nothing. Asked every image, its classes read
+ *  again only once a census was taken or a class made since. */
+export function classesReadCopies(wearer: object) {
+  let held = copyReadersOf.get(wearer)
+  if (!held) copyReadersOf.set(wearer, (held = { census: -1, made: -1, reads: false }))
+  if (held.census !== census || held.made !== classesMade) {
+    held.census = census
+    held.made = classesMade
+    held.reads = wearsCopyReader(wornBy.get(wearer))
   }
-  return copyReaders
+  return held.reads
+}
+
+/** Whether a class among `keys` reads what a copy carries. */
+function wearsCopyReader(keys: ReadonlySet<number> | undefined) {
+  if (keys) for (const key of keys) if (readsCopy(graphClassOf(key))) return true
+  return false
 }
 
 /** Whether class `made` reads what a copy carries. */
