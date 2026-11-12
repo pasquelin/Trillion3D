@@ -11,8 +11,11 @@ import { families } from '../host/families.ts'
  *  few seconds of the device's work), and the factors the processor and graphics indices are
  *  multiplied by (1 by default). */
 export interface HardwareBenchmarkOptions {
+  /** The work of the run, a whole number from 1 to 1000; 10 by default. */
   workScale?: number
+  /** The factor the processor index is multiplied by; 1 by default. */
   cpuMultiplier?: number
+  /** The factor the graphics index is multiplied by; 1 by default. */
   gpuMultiplier?: number
 }
 

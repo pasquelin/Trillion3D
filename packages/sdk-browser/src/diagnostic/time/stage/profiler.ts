@@ -37,8 +37,10 @@ export type CpuStepReader = Pick<CpuStepWindow, 'read' | 'close'>
 /** A window over the filed images, opened by `openWindow`: `read` summarises the images filed
  *  since it opened and opens it again, `reset` opens it again unread, `close` stops it filing. */
 export type CpuStepWindow = {
+  /** Summarises the images filed since the window opened, and opens it again. */
   read(): CpuStepSummary | null
   reset(): void
+  /** Stops the window filing images. */
   close(): void
 }
 
