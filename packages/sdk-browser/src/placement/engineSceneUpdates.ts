@@ -57,9 +57,9 @@ export const refusalOf = (session: Pick<PlacementGrowth, 'stopped'>, reason: str
 export type SourcePages = 'resident' | 'given-up' | 'missing'
 
 /** How a row hidden while a mesh waits on its hand-over to it draws under the camera's last
- *  readback (`EngineSceneUpdates.sourceAsked`): with every page that readback asks of it resident,
- *  under the view in place — or the budget holding the cut coarser —; under a view the camera has
- *  left since; or not yet. */
+ *  readback (`EngineSceneUpdates.sourceAsked`): with every page that readback — cut after its pages
+ *  last landed — asks of it resident, under the view in place — or the budget holding the cut
+ *  coarser —; under a view the camera has left since; or not yet. */
 export type SourceAsked = 'asked' | 'moved' | 'waiting'
 
 /** What an owner hands a session that grows its instance buffers in place (`growth/growth.ts`). */
