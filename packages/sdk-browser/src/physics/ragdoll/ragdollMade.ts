@@ -268,7 +268,7 @@ export function frameMade(made: Made, writer: CommandWriter, steps: number, seco
   if (made.demoted) made.ragdoll._strikes.length = 0
   else writeStrikes(made.ragdoll._strikes, writer, made.id, made.engines)
   // Given back to the animation, it has neither fallen nor settled.
-  if (mode === RAGDOLL_MODE.animated && made.ragdoll._status) made.ragdoll._told(0)
+  if (mode === RAGDOLL_MODE.animated && made.ragdoll._status) made.ragdoll._told(0, false)
   const shown = moved || made.moved || mode !== was
   const recovering = drawMade(made, moved, seconds)
   if (shown) showParts(made)

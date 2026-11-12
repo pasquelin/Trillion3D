@@ -3,7 +3,7 @@
  * `release`, `weapon`): kept on the ragdoll — each hand its own aim, grip and weapon —, each change
  * marked, and written to the module (`ragdollLayout.ts` RAGDOLL_TARGET, RAGDOLL_WEAPON) by the next
  * frame of its made ragdoll, after its drive, two hands asked one same thing in one write; made —
- * again too —, all it holds is written anew. An object a weapon or a grab names is told by its
+ * again too —, all it holds is written anew but a grip the simulation opened. An object a weapon or a grab names is told by its
  * body's engine id: until that body is simulated, what names it waits, and it is written again
  * when its body is made again. A grab's point on an object is kept and written in the object's
  * frame, its body's (`RAGDOLL_HAND.local`): the module carries it with the body's newest pose, and
@@ -290,7 +290,8 @@ export class ReachControl {
     this.#weapons[s] = held
     this.#mark(WEAPON[s])
   }
-  /** Its ragdoll is made — again too —: all it holds is written anew by the next frame. */
+  /** Its ragdoll is made — again too —: all it holds is written anew by the next frame, but for a
+   *  grip the simulation opened (`opened`), which only a grab asking it again writes. */
   remade() {
     const looks = this.#looking ? LOOK : 0,
       aims = this.#aims ? AIM : 0,
@@ -298,7 +299,7 @@ export class ReachControl {
     const weapons = (this.#weapons[0] ? WEAPON[0] : 0) | (this.#weapons[1] ? WEAPON[1] : 0)
     this.#changed = looks | aims | grabs | weapons
     this.#aimsNamed = this.#aims
-    this.#grabsNamed = this.#grabs
+    this.#grabsNamed = this.#grabs & ~this.#opened
   }
   /** The simulation told the grips whose bits of `RAGDOLL_STATUS` are in `fell` opened — let go,
    *  pulled past their strength —: a grab asking one again is written anew. */
