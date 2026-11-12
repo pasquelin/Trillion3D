@@ -15,7 +15,8 @@ const encoding = {
   computing: undefined as unknown as GPUComputePassEncoder,
   set: undefined as GPUComputePipeline | undefined,
 }
-/** A plan's two dynamic offsets: its round's sets' heads, then its entries. */
+/** A plan's two dynamic offsets: its round's sets' heads, then its entries — written for each
+ *  round by `encodeSteps`, read by the pass's `setBindGroup` at its call. */
 const planOffsets = [0, 0]
 
 /** Sets `pipeline` on the pass where it is not the one set. */

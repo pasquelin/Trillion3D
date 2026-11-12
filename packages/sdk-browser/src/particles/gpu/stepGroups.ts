@@ -18,8 +18,8 @@ const HEADS_BOUND = ARENA_MEMBERS * SET_HEAD.words * 4,
   SIGHTS_BOUND = ARENA_MEMBERS * SIGHT.words * 4
 
 /** `arena`'s groups over the image's words `words` and the counts `counts`, made again where one of
- *  the buffers they bind was (`makeGroups`). It defines no function: one that reads its arguments
- *  makes V8 allocate a context at every call, the groups held or not. */
+ *  the buffers they bind was (`makeGroups`). It defines no function, `makeGroups` does
+ *  (docs/engine/rules-across-files.md, "No garbage in a frame"). */
 export function arenaGroups(
   device: GPUDevice,
   layouts: ReturnType<typeof stepLayouts>,

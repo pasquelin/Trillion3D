@@ -30,8 +30,8 @@ export const cullView = (): CullView => ({
 })
 
 /** Writes the image's view `seen` into `view`: its planes from the world's `viewProj`, its `eye`,
- *  the world's clock `time` — read here: a fraction handed to a call V8 does not inline is boxed,
- *  an allocation each image. */
+ *  the world's clock `time` — read here, never handed (docs/engine/rules-across-files.md, "No
+ *  garbage in a frame"). */
 export function seeView(
   view: CullView,
   seen: { readonly viewProj: ArrayLike<number>; readonly eye: ArrayLike<number>; time: number },

@@ -16,8 +16,8 @@ const IN_FLIGHT = 3
 
 /** The counted pools of an image, kept from image to image, the first `count` its own: each one,
  *  its state, and the restarts and the state's epoch it stood at (`PoolState.epoch`). Written in
- *  place, never emptied by its length: V8 gives an emptied list's store back, and the image's
- *  first count would allocate it again. */
+ *  place, never emptied by its length (docs/engine/rules-across-files.md, "No garbage in a
+ *  frame"). */
 type Counted = {
   count: number
   readonly pools: ParticlePool[]

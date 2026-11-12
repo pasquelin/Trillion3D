@@ -17,6 +17,8 @@ import { createArenaSpace } from './arenaSpace.ts'
 export const PARTICLE_BYTES = PARTICLE_FLOATS * 4
 /** Bytes of one set's or one member's dispatch arguments in the arena's. */
 const ARGS_STRIDE = 16
+/** Bytes of a row of the arena's tables: one `vec4f`. */
+const ROW_BYTES = 16
 /** Partial windows before the members': each set's starts of a round, its total after them
  *  (`planWgsl.ts`). */
 const STARTS_ROOM = 2 * ARENA_MEMBERS
@@ -34,9 +36,10 @@ export type Arena = ReturnType<typeof createArena>
 const bufferOf = (device: GPUDevice, name: string, bytes: number, usage: number) =>
   device.createBuffer({ label: `${PARTICLES_PASS} ${name}`, size: bytes, usage })
 
-/** Bytes of the partials of an arena of `slots` slots: the starts, then two windows' worth a
- *  member's slots — its window's workgroups, then its births' (`stepWgsl.ts`). */
-const partialBytes = (slots: number) => (STARTS_ROOM + (2 * slots) / WORKGROUP_THREADS) * 8
+/** Bytes of the partials of an arena of `slots` slots, `vec2u` each: the starts, then two windows'
+ *  worth a member's slots — its window's workgroups, then its births' (`stepWgsl.ts`) —, up to where
+ *  slot `slots`'s would start (`partialsAt`). */
+const partialBytes = (slots: number) => partialsAt(slots) * 8
 
 /** An arena on `device` holding `slots` slots at first, `most` at the most. */
 export function createArena(device: GPUDevice, slots: number, most: number) {
@@ -66,7 +69,7 @@ export function createArena(device: GPUDevice, slots: number, most: number) {
       FIRST_MEMBERS * PARAMS.words * 4,
       STORAGE | COPY_DST | COPY_SRC,
     ),
-    tables: bufferOf(device, 'arena tables', FIRST_ROWS * 16, STORAGE | COPY_DST | COPY_SRC),
+    tables: bufferOf(device, 'arena tables', rowAt(FIRST_ROWS), STORAGE | COPY_DST | COPY_SRC),
     partials: bufferOf(device, 'arena partials', partialBytes(room), STORAGE),
     args: bufferOf(
       device,
@@ -138,7 +141,7 @@ function roomForMember(arena: Arena, member: number) {
 export function roomForRows(arena: Arena, end: number) {
   if (end <= arena.rowRoom) return
   arena.rowRoom = grownLength(arena.rowRoom, end)
-  arena.tables = grown(arena, arena.tables, arena.rowRoom * 16)
+  arena.tables = grown(arena, arena.tables, rowAt(arena.rowRoom))
 }
 
 /** A member of `arena`, the lowest free, its words made room for; none when it holds its most. */
@@ -172,9 +175,14 @@ export const headAt = (member: number) => member * WINDOW_BYTES
 export const paramsAt = (member: number) => member * PARAMS.words * 4
 /** The byte offset of member `member`'s window dispatch in its arena's arguments. */
 export const memberArgsAt = (member: number) => member * ARGS_STRIDE
+/** The slot of a round's first set's dispatch among its arena's arguments, past the members'; set
+ *  `s`'s is `s` slots on (`SetHead.args`). */
+export const SET_ARGS_FIRST = ARENA_MEMBERS
 /** The byte offset of a round's set `set`'s dispatch in its arena's arguments. */
-export const setArgsAt = (set: number) => (ARENA_MEMBERS + set) * ARGS_STRIDE
+export const setArgsAt = (set: number) => (SET_ARGS_FIRST + set) * ARGS_STRIDE
 /** The index of slot `slot`'s first partial window among the arena's (`Step.partials`). */
 export const partialsAt = (slot: number) => STARTS_ROOM + (2 * slot) / WORKGROUP_THREADS
 /** The byte offset of slot `slot` in the arena's state. */
 export const slotAt = (slot: number) => ARENA_HEAD_BYTES + slot * PARTICLE_BYTES
+/** The byte offset of row `row` in the arena's tables. */
+export const rowAt = (row: number) => row * ROW_BYTES
