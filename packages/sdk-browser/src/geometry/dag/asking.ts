@@ -35,10 +35,10 @@ export type AskingRows = {
   revision: number
 }
 
-/** The cuts a listed row stays without a hand-over asking for it again. Declared, not derived: past
+/** @internal The cuts a listed row stays without a hand-over asking for it again. Declared, not derived: past
  *  the cuts between two of a world's hand-over steps — a wait's three images, a capture's four, the
  *  views beside the main one —; a row dropped too soon enters again at the next ask, a readback
- *  later. */
+ *  later. Read by asking.test.ts. */
 export const ASK_IDLE_CUTS = 16
 
 /** The empty list, its region in `work` from word `base`. */

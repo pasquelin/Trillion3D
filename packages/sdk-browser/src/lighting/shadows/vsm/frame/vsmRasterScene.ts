@@ -21,8 +21,8 @@ import {
   type ListOverflow,
 } from '../../../../geometry/dag/lists/listFeedback.ts'
 
-/** What the casters are drawn from (`WebgpuPagesRuntime.lights`, the camera's cut), every one
- *  present. */
+/** @internal What the casters are drawn from (`WebgpuPagesRuntime.lights`, the camera's cut), every one
+ *  present. Read by vsmRasterScene.test.ts. */
 export interface VsmRasterCasters {
   cut: GpuSelection
   tables: CutTables
@@ -90,7 +90,7 @@ function heldOf(vsm: EngineVsm, rt: WebgpuPagesRuntime): VsmRasterHeld {
 }
 
 /** What a frame does when the shadow views' descent asked past its budget (`followVsmDescentPeak`). */
-export interface VsmDescentPeak {
+interface VsmDescentPeak {
   /** Every light's pages drawn again under the budget its mark raised. */
   readonly redraw: () => void
   /** A mark past the cut's caps, said as the cut's lists say theirs. */
