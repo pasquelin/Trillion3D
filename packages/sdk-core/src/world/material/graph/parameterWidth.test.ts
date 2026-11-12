@@ -80,6 +80,9 @@ test('a value written to a vector parameter is as many numbers as it holds: anot
   assert.equal(g.values.has('wet'), false)
   g.set('other', [1, 2])
   assert.deepEqual(g.values.get('other'), [1, 2], 'a name no vector parameter holds: as it is')
+  // A parameter made after the writes is read: the counts follow the graph's shape.
+  g.vectorParameter('other', [1, 2, 3])
+  assert.throws(() => g.set('other', [1, 2]), named('other', /'other' takes 3 numbers, not 2$/))
   // An instance's values, at its making and written after.
   const parent = material.meshStandard({ graph: g })
   assert.throws(() => material.instance(parent, { wet: [1, 2, 3] }), named('wet', /not 3$/))
