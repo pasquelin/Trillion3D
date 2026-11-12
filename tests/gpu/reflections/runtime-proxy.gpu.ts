@@ -5,9 +5,11 @@
 // opaque or blended, still or moving —, over a metal or a dielectric floor of roughness 0 to 0.6, seen from
 // grazing to straight down, with the temporal accumulation on or off. The rule is analytic
 // (`runtimeFamilyExpect.ts`): at each floor pixel the exact geometry gives the lobe's radiance and the
-// floor's split-sum weight, and the reflection target the engine wrote must show it within the declared
-// tolerance — a hit pixel the body's radiance, a miss pixel the (black) environment. A case passes at
-// `PASS_RATE` of its decided pixels; the worst pixel of each case is reported.
+// floor's split-sum weight, and the reflection target the engine wrote must show the share of it its rays
+// answer (`tracedShare`: all of it under a roughness of 0.3, none from 0.4, the rest the screen probes')
+// within the declared tolerance — a hit pixel the body's radiance, a miss pixel the (black) environment.
+// A case passes at `PASS_RATE` of its decided pixels; the worst pixel of each case is reported, and the
+// decided and failing pixels by what their mirror ray meets first (`byFirst`), each hold's frames (`holds`).
 //
 //   node bench/dawn/proofs.ts tests/gpu/reflections/runtime-proxy.gpu.ts
 //   TRILLION3D_CASE=<n> draws that case alone
@@ -17,7 +19,7 @@ import { resolve } from 'node:path'
 import { writeFileSync } from 'node:fs'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import { FAMILY_SIZE, familyCase } from './runtimeFamilyCases.ts'
-import { expectedFloor, judge, TOLERANCE } from './runtimeFamilyExpect.ts'
+import { expectedFloor, judge, TOLERANCE, tracedShare } from './runtimeFamilyExpect.ts'
 import { minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 const PASS_RATE = 0.95
@@ -44,14 +46,14 @@ for (let index = 0; index < FAMILY_SIZE; index++)
         assert.equal(result.error, undefined, result.error)
         assert.deepEqual(result.errors, [])
         assert.deepEqual(result.worldErrors, [], "the world's own device raised no error")
-        const { width = 0, height = 0, samples = [], frames = 0 } = result
+        const { width = 0, height = 0, samples = [], frames = 0, holds = [] } = result
         if (process.env.TRILLION3D_DUMP)
           writeFileSync(
             `${process.env.TRILLION3D_DUMP}-${index}.json`,
             JSON.stringify({ width, height, samples }),
           )
         const decided = expectedFloor(c, width, height)
-        const { passed, rate, worst, kinds } = judge(decided, samples)
+        const { passed, rate, worst, kinds, byFirst } = judge(decided, samples, c)
         rates.push(rate)
         console.log(
           JSON.stringify({
@@ -59,11 +61,14 @@ for (let index = 0; index < FAMILY_SIZE; index++)
             seed: c.seed,
             shapes: c.shapes.length,
             floor: c.floor,
+            traced: tracedShare(c.floor.roughness),
             taa: c.temporal,
             frames,
+            holds,
             decided: decided.length,
             passed,
             kinds,
+            byFirst,
             rate: Number(rate.toFixed(3)),
             worst: { ...worst, off: Number(worst.off.toFixed(2)) },
           }),

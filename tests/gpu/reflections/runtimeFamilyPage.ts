@@ -18,15 +18,20 @@ type FamilyReading = {
   /** The reflection target's RGB at each grid pixel, row by row, `GRID` pixels apart from the middle of a cell. */
   samples: number[]
   frames: number
+  /** Each hold's frames and whether the world held (three in a row) before the limit: a moving case holds twice, before and after its move. */
+  holds: [frames: number, held: boolean][]
   worldErrors: string[]
 }
 
 type Canvas = HTMLCanvasElement & { readable: boolean }
 
-/** Frames drawn until the world holds three in a row, at most `limit`: each asked by the page
+/** Frames drawn until the world holds three in a row, at most `limit`, and whether it did: each asked by the page
  *  (`world.render`) and read on the frame the session last made (`lastFrameOf`), held or drawn — a
  *  held frame asks its loop for none, and the hooks of `onFrame` run on drawn frames alone. */
-async function hold(world: ReturnType<typeof familyWorld>['world'], limit = 400) {
+async function hold(
+  world: ReturnType<typeof familyWorld>['world'],
+  limit = 400,
+): Promise<[frames: number, held: boolean]> {
   let held = 0,
     frames = 0
   for (; frames < limit && held < 3; frames++) {
@@ -34,7 +39,7 @@ async function hold(world: ReturnType<typeof familyWorld>['world'], limit = 400)
     world.render()
     held = lastFrameOf(world)?.frameHeld ? held + 1 : 0
   }
-  return frames
+  return [frames, held >= 3]
 }
 
 async function draw(index: number, limit: number) {
@@ -44,13 +49,14 @@ async function draw(index: number, limit: number) {
   canvas.readable = true
   const { world, moved } = familyWorld(canvas, c)
   await world.ready
-  let frames = await hold(world, limit)
+  const holds = [await hold(world, limit)]
   if (c.shapes.some((s) => s.move.some((v) => v !== 0))) {
     moved()
     await animationFrame()
     await animationFrame()
-    frames += await hold(world, limit)
+    holds.push(await hold(world, limit))
   }
+  const frames = holds.reduce((sum, [n]) => sum + n, 0)
   const target = latestMade(textures, (label) => /^Trillion3D reflection( @t3d:\d+)?$/.test(label))
   if (!target) throw new Error(`no reflection target among ${[...textures.keys()].join(' | ')}`)
   const { width, height } = target
@@ -64,6 +70,7 @@ async function draw(index: number, limit: number) {
     height,
     samples,
     frames,
+    holds,
     worldErrors,
   }
 }
