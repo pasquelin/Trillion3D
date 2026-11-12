@@ -1,8 +1,9 @@
 // A classic sun without `shadowCsmCaching` (`stillCascades.ts`): its cascades are drawn whole on each frame anything
-// they show moved — the view, its size, its target, the sun, its own light, its far shadow's edge, its moving bias, the
-// lights added or removed, a setting, a caster, a texture tile, the casters' cut — and kept as drawn on a frame nothing
-// did, another light's change among them, so a still classic world's shadows settle; a sun that keeps no page for
-// another reason is drawn whole every frame as before. What the plan notes of a frame: `stillCascadesNotes.test.ts`.
+// they show moved — the view, its size, its target, the camera's kind, the sun, its own light, its far shadow's edge,
+// its moving bias, the lights added or removed, a setting, a caster, a texture atlas's texels, the casters' cut — and
+// kept as drawn on a frame nothing did, another light's change among them, so a still classic world's shadows settle;
+// a sun that keeps no page for another reason is drawn whole every frame as before. What the plan notes of a frame, a
+// page's canvas copied in among it: `stillCascadesNotes.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VsmCacheManager } from '../vsm/cacheManager.ts'
@@ -65,7 +66,7 @@ const CLASSIC: Shadows = { shadowVirtualEnable: false }
 const still = (shadows: Shadows = CLASSIC): Inputs => ({
   ...{ eye: [1, 2, 3], view: VIEW, projection: PROJECTION, perspective: true },
   ...{ width: 1024, height: 768, direction: SUN.direction, edge: 0, movable: false, shadows },
-  moves: { lights: storeOf(), settings: 7, casters: false, tiles: 0 },
+  moves: { lights: storeOf(), settings: 7, casters: false, texels: 0 },
 })
 
 /** A sun set up frame after frame in one cache, each frame's lights marked rendered as the raster does: whether the
@@ -136,6 +137,8 @@ const MOVES: [string, (inputs: Inputs) => void, ((inputs: Inputs) => Inputs)?][]
   ['the eye', (i) => void (i.eye = [1, 2, 3.001])],
   ['the view’s turn', (i) => void (i.view = TURNED)],
   ['the projection', (i) => void (i.projection = WIDER)],
+  // Its projection kept, the view's first level and resolution bias stand: the kind's word alone moves.
+  ['the camera’s kind', (i) => void (i.perspective = false)],
   ['the view’s width', (i) => void (i.width = 800)],
   ['the view’s height', (i) => void (i.height = 600)],
   ['the floor of the view’s width', (i) => void (i.minScreenWidth = 512)],
@@ -146,7 +149,7 @@ const MOVES: [string, (inputs: Inputs) => void, ((inputs: Inputs) => Inputs)?][]
   ['a light added or removed', (i) => addLight(i.moves!.lights)],
   ['a setting', (i) => void (i.moves!.settings = 8)],
   ['a caster', (i) => void (i.moves!.casters = true)],
-  ['a texture tile', (i) => void (i.moves!.tiles = 1)],
+  ['a texture atlas’s texels', (i) => void (i.moves!.texels = 1)],
 ]
 for (const [name, move, from = (i: Inputs) => i] of MOVES)
   test(`a still classic sun is drawn whole uncached on the frame ${name} moved, then kept again`, () => {

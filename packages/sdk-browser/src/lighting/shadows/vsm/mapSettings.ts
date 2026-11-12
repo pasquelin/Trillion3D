@@ -29,8 +29,8 @@ export interface VsmMapSettings {
   readonly firstPerson?: { active: boolean }
   /** What may have moved what a classic sun's cascades show (`classicSunMoved`), rewritten each frame
    *  by the plan: the light store, the settings' revision (`settingsRevision`), whether a caster
-   *  changed — a box the world declared, a diff of the placements encoded — and the texture tiles
-   *  landed. Absent, anything may have. */
+   *  changed — a box the world declared, a diff of the placements encoded — and the writes of the
+   *  texture atlases' texels. Absent, anything may have. */
   readonly moves?: VsmShadowMoves
 }
 
@@ -48,9 +48,10 @@ export interface VsmShadowMoves {
   lights: VsmMovedLights
   settings: number
   casters: boolean
-  /** The texture tiles landed so far (`TileCounters.landed`: those served and the places a live image
-   *  was copied into), which a masked caster's cutout reads. */
-  tiles: number
+  /** The writes of the texture atlases' texels so far (`TileCounters.texelsWritten`): the tiles
+   *  served, and the places a host picture was copied into — a model's image, a page's canvas or
+   *  video —, which a masked caster's cutout reads. */
+  texels: number
 }
 
 /** The settings of a setup whose host gives none. */

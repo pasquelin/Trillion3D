@@ -8,8 +8,8 @@ import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame
 function movesOf(rt: WebgpuPagesRuntime) {
   const moves = rt.lights.vsm?.state.maps.moves
   if (!moves) return undefined
-  const { lights, settings, casters, tiles } = moves
-  return { members: lights.membersEpoch, settings, casters, tiles }
+  const { lights, settings, casters, texels } = moves
+  return { members: lights.membersEpoch, settings, casters, texels }
 }
 
 /** The shadows' settle and cache entries of `rt`'s last frame. */

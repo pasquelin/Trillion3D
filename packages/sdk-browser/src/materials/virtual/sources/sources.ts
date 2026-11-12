@@ -150,7 +150,7 @@ function holdLevels(
  *  not —, counts the places it copied as refreshed: the cards follow them as they follow tiles
  *  landing (`../../../lighting/surfaceCache/landingFollow.ts`), no tile served; and the sessions
  *  drawing it are told (`onPictureMoved`). A page's canvas or video, copied image after image, is
- *  neither. */
+ *  neither. Every picture's places copied are counted `copied`, which a still classic sun follows. */
 function refreshHost(sources: Sources, atlas: WebgpuTileAtlas, slot: number) {
   const entry = atlas.textures[slot]
   if (!pictureFills(entry)) {
@@ -164,6 +164,7 @@ function refreshHost(sources: Sources, atlas: WebgpuTileAtlas, slot: number) {
   sources.scratches.refresh(atlas, slot, scratchId(atlas, slot), (encoder, scratch) => {
     copied = copyLiveTexture(encoder, atlas, slot, scratch)
   })
+  sources.counters.copied += copied
   if (!writtenImages.has(source.map)) return true
   sources.counters.refreshed += copied
   sources.onPictureMoved?.(source.map, atlas.kind)
