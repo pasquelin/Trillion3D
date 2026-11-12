@@ -3,13 +3,15 @@
 // unlit floor and single-layer water over it — pure water that absorbs, polished, its reflection off — lit by a sun; then
 // the same cut by an exclusion volume over its right side, under a blended pane with the volume in the world and the
 // front pass drawn, and beside a blended pane whose fog is laid per vertex (`singleLayerCases.ts`). Each case's held
-// image is read at three pixels of its middle row, and what the devices said while it was drawn is kept (`watchDevices`).
+// image is read at three pixels of its middle row, and what the devices said while it was drawn is kept (`watchDevices`),
+// with when the world was ready, drew its first frame and held its image.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import type { Material } from '../../../packages/sdk-core/src/world/material/material.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
+import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { watchDevices, type Heard } from '../../kit/device/deviceWatch.ts'
 import { flatWorld, frame, imageOf, type World } from '../world/appendProof.ts'
 import {
@@ -70,7 +72,8 @@ function build(world: World, kase: WaterCase) {
 }
 
 /** What a case read: its three pixels (a quarter, a half and three quarters across the middle row), or why none was
- *  read; what the engine and the bench wrote on the console's warnings and errors; what the devices said. */
+ *  read; what the engine and the bench wrote on the console's warnings and errors; what the devices said; and when, in
+ *  milliseconds from the world's creation, it was ready, drew its first frame and held its image (`ms`). */
 export type CaseReading = Heard & {
   name: string
   left?: number[]
@@ -78,6 +81,21 @@ export type CaseReading = Heard & {
   right?: number[]
   failed?: string
   said: string[]
+  ms: Timings
+}
+
+/** When a world got there, in milliseconds from its creation: ready (`world.ready`), its first frame drawn (none before its
+ *  session opened: the device's grant and benchmark, the programs its first image binds compiled), its image held. */
+type Timings = { ready?: number; firstFrame?: number; held?: number }
+
+/** Records in `ms` when `world` draws its first frame (`since` its creation), looked for every 20 ms; returns the watch's end. */
+function watchFirstFrame(world: World, since: () => number, ms: Timings) {
+  const timer = setInterval(() => {
+    if (!lastFrameOf(world)) return
+    ms.firstFrame = since()
+    clearInterval(timer)
+  }, 20)
+  return () => clearInterval(timer)
 }
 
 /** Runs `work` with the console's warnings and errors kept in `said` as well. */
@@ -104,14 +122,20 @@ async function drawCase(
   kase: WaterCase,
   watch: ReturnType<typeof watchDevices>,
 ): Promise<CaseReading> {
+  const began = performance.now(),
+    ms: Timings = {},
+    since = () => Math.round(performance.now() - began)
   const { world, canvas, ready } = flatWorld(BACKGROUND),
     said: string[] = []
+  const stopWatch = watchFirstFrame(world, since, ms)
   try {
     const read = await hearingConsole(said, async () => {
       await ready
+      ms.ready = since()
       build(world, kase)
       world.camera.up.set(0, 0, -1)
       await frame(world, LOOK)
+      ms.held = since()
       const { body, w, h } = await imageOf(world)
       const at = (across: number) => {
         const i = ((h >> 1) * w + Math.round(across * (w - 1))) * 4
@@ -119,10 +143,11 @@ async function drawCase(
       }
       return { left: at(0.25), centre: at(0.5), right: at(0.75) }
     })
-    return { name: kase.name, ...read, said, ...watch.take() }
+    return { name: kase.name, ...read, said, ms, ...watch.take() }
   } catch (error) {
-    return { name: kase.name, failed: String(error), said, ...watch.take() }
+    return { name: kase.name, failed: String(error), said, ms, ...watch.take() }
   } finally {
+    stopWatch()
     world.dispose()
     canvas.remove()
   }
