@@ -72,7 +72,7 @@ test('the words’ upload names what it wrote: every placement with a buffer mad
   assert.deepEqual(named().map(String), ['5', '5'], 'within it: the placement the count reaches')
 })
 
-test('a walk takes the boxes derived and the words written, keeps the state’s list for its two runs, and walks every placement once a list names them all', () => {
+test('a walk takes the boxes derived and the words written, keeps the state’s list for its two runs, and walks every placement once a list names them all or an image was dropped, a dropped state run owed again', () => {
   const f = createCastFollow(),
     derived = movedList()
   type Frame = { roots: number; written: number; views?: number; fresh?: boolean; wrote?: boolean }
@@ -117,4 +117,9 @@ test('a walk takes the boxes derived and the words written, keeps the state’s 
   noteMovedRank(derived, 4)
   const after = frame({ roots: 10, written: 4, views: 2 })
   assert.deepEqual(after, [true, false, 'every'], 'the next walk: every placement')
+  // A state run whose image is dropped is owed again: the run, then the one that clears its transitions.
+  noteWords(f, 7, 1)
+  frame({ roots: 10, written: 4, views: 2, wrote: true }, -1, true)
+  const owed = [1, 2, 3].map(() => frame({ roots: 10, written: 4, views: 2 })[1])
+  assert.deepEqual(owed, [true, true, false], 'a state run whose image is dropped, owed again')
 })

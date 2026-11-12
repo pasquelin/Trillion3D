@@ -12,8 +12,9 @@
  *   named to the roots pass, which derives its box for the diff);
  * - the arrivals the state per view has not told yet, read where they stand (`markArrivals`).
  * A memory made anew, views of another count, or a walk whose image was dropped unsubmitted
- * (`walkPending`), walk every placement. A placement none of them
- * lists is one either kernel leaves as it is — its box, world, word and arrival those it was last
+ * (`walkPending`), walk every placement; a run of the state counts once submitted (`pendingState`),
+ * so the run that clears the transitions another set is never lost with an image. A placement none
+ * of them lists is one either kernel leaves as it is — its box, world, word and arrival those it was last
  * walked with, its state per view holding no transition to clear —: it appends nothing and rewrites
  * its memory with the words it holds. The walk of the listed placements is the walk of every one,
  * word for word (`castDiffListed.test.ts`).
@@ -49,13 +50,26 @@ export function createCastFollow() {
      *  the next walk that finds it so — an image dropped, the walk with it — walks every placement,
      *  as the walk of every one would have named what the lost one took. */
     walkPending: false,
+    /** That walk runs the state per view: its run counts once submitted, a dropped one is owed again.
+     *  Counted at its encoding, a dropped run left the transitions the next one set to no run that
+     *  clears them, and a later walk of other placements kept them set. */
+    pendingState: false,
   }
 }
 type CastFollow = ReturnType<typeof createCastFollow>
 
-/** The command buffer that carries the last walk was submitted (`commitOnSubmit`). */
+/** A run of the state per view done: its list forgotten once it owes no run. */
+function stateRan(f: CastFollow) {
+  f.stateOwed--
+  if (f.stateOwed <= 0) clearList(f.stateNamed)
+}
+
+/** The command buffer that carries the last walk was submitted (`commitOnSubmit`): its state run
+ *  counts. */
 export function walkSubmitted(f: CastFollow) {
   f.walkPending = false
+  if (f.pendingState) stateRan(f)
+  f.pendingState = false
 }
 
 /** What a frame asks of the kernels: the placements, whether the diff runs, whether the state does. */
@@ -163,15 +177,11 @@ export function takeCastWalk(
   return walk.take()
 }
 
-/** The kernels of `ask` encoded: the state's list forgotten once it owes no run, the diff's
- *  followed placements and world writes (`written`) remembered, the walk pending until its command
- *  buffer is submitted. */
+/** The kernels of `ask` encoded: the diff's followed placements and world writes (`written`)
+ *  remembered, the walk and its state run pending until its command buffer is submitted. */
 export function castsWalked(f: CastFollow, ask: CastWalkAsk, written: number) {
   f.walkPending = true
-  if (ask.state) {
-    f.stateOwed--
-    if (f.stateOwed <= 0) clearList(f.stateNamed)
-  }
+  f.pendingState = ask.state
   if (ask.diff) {
     f.followedRoots = ask.roots
     f.followedWrites = written
