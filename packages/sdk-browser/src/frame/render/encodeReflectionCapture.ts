@@ -48,7 +48,8 @@ export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
     return
   }
   // Its programs started after the first image, no frame held: their landing draws the view again,
-  // whose image submitted looks at the captures once more.
+  // whose image submitted looks at the captures once more. A capture made between two images draws
+  // the views again too: a still one would keep the light of the cube before it.
   if (!captures)
     heldReflectionCaptures.set(
       rt,
@@ -56,6 +57,7 @@ export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
         device,
         (error) => rt.diag.diagnosticFailure('reflection-capture-failed', error),
         () => rt.run.gate.resourcesChanged(CAUSE.reflectionPrograms),
+        () => rt.run.gate.resourcesChanged(CAUSE.reflectionCaptured),
       )),
     )
   if (answered.get(rt) !== store.recaptures) {

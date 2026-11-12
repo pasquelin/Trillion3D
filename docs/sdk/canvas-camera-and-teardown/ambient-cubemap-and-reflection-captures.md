@@ -59,7 +59,9 @@ toward the edge; where captures overlap the smallest is read first, the sky ligh
 light the rough reflection of opaque surfaces (the lobe share neither the screen nor the scene's rays
 answer), over the sky light's; where the scene's reflection ray is answered, the capture adds nothing.
 A capture is drawn between two images, one at a time, and again when its place moves or a face
-setting changes; `explorer.recaptureReflectionCaptures()` redraws all. The first capture added after
+setting changes; `explorer.recaptureReflectionCaptures()` redraws all. Each capture made draws the
+views again, lit with it, a still one too (the cause `reflectionCaptured` of `world.diagnostic.why`):
+the image shows it without the camera moving. The first capture added after
 the first image holds no frame: its programs compile behind the images, the surfaces reading no
 capture meanwhile, and the view is drawn again once they land (the cause `reflectionPrograms` of
 `world.diagnostic.why`).
