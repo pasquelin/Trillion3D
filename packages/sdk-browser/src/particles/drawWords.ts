@@ -189,37 +189,49 @@ function writeFrameWords(out: Float32Array, pool: ParticlePool, born: number) {
   out[DRAW.at.startFrame + 1] = typeof start === 'number' ? start : start[1]
 }
 
-/** The last `viewProj` inverted, and its inverse: the image's, every pool of it reading it. */
-const inverted = new Float64Array(16).fill(Number.NaN),
-  inverse = new Float64Array(16)
+/** The image's `viewProj` as a local-space pool's clip reads it, and as a world-space pool's reads
+ *  it with its inverse: held apart, an image of local pools alone inverts nothing. Each starts as
+ *  NaN, the inverse too, as `invertMatrix4` makes it of a matrix of NaN. */
+const localViewProj = new Float64Array(16).fill(Number.NaN),
+  inverted = new Float64Array(16).fill(Number.NaN),
+  inverse = new Float64Array(16).fill(Number.NaN)
 /** The two matrices `poolClip` writes, one object for every call. */
 const sight = { clip, unclip } as const
 
-/** The inverse of `viewProj`, in double precision, made again only for another matrix — one whose
- *  numbers differ, a zero's sign and a NaN told apart (`Object.is`): `inverted` then holds its
- *  numbers, bit for bit, as doubles in one kind of array, the one every product below reads. */
-function inverseOf(viewProj: Vec) {
+/** Copies `viewProj` into `into` where it is another matrix — one whose numbers differ, a zero's
+ *  sign and a NaN told apart (`Object.is`) —: `into` then holds its numbers, bit for bit, as
+ *  doubles in one kind of array, the one every product below reads. Whether it copied. */
+function held(into: Float64Array, viewProj: Vec) {
   let same = true
-  for (let i = 0; i < 16 && same; i++) same = Object.is(inverted[i], viewProj[i])
-  if (!same) invertMatrix4(inverse, copyMatrix4(inverted, viewProj))
+  for (let i = 0; i < 16 && same; i++) same = Object.is(into[i], viewProj[i])
+  if (!same) copyMatrix4(into, viewProj)
+  return !same
+}
+
+/** The inverse of `viewProj`, in double precision, made again only for another matrix (`held`):
+ *  `inverted` holds the matrix it is the inverse of. */
+function inverseOf(viewProj: Vec) {
+  if (held(inverted, viewProj)) invertMatrix4(inverse, inverted)
   return inverse
 }
 
 /** `pool`'s clip matrix from the image's world `viewProj` and its inverse, in double precision, from
  *  its frame — a world-space pool's anchor, a local-space pool's place and turn now —: two
  *  matrices rewritten at each call, the draw's and a colliding step's (`gpu/collisionWgsl.ts`),
- *  from the image's matrix as `inverseOf` keeps it: every array read is a `Float64Array`. */
+ *  from the image's matrix as `held` keeps it: every array read is a `Float64Array`. The image's
+ *  inverse is a world-space pool's alone: a local-space pool inverts its own clip. */
 export function poolClip(pool: ParticlePool, viewProj: Vec) {
-  const viewInverse = inverseOf(viewProj)
   if (pool.space === 'local') {
+    held(localViewProj, viewProj)
     composeMatrix4(frame, pool.origin, pool.orientation, UNIT)
-    multiplyMatrix4(clip, inverted, frame)
+    multiplyMatrix4(clip, localViewProj, frame)
     invertMatrix4(unclip, clip)
     return sight
   }
   // `viewProj · T(o)` and its inverse `T(−o) · viewProj⁻¹`: the inverse taken once an image, each
   // pool's its rows moved by its anchor times the last.
-  const o = pool.anchor
+  const viewInverse = inverseOf(viewProj),
+    o = pool.anchor
   matrixAtRenderOrigin(clip, inverted, o)
   for (let c = 0; c < 16; c += 4) {
     for (let r = 0; r < 3; r++) unclip[c + r] = viewInverse[c + r] - o[r] * viewInverse[c + 3]
