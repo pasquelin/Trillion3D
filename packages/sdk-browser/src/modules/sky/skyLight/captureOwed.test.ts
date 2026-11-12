@@ -3,7 +3,7 @@
 // would otherwise cut short.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { advanceCapture, newCaptureState, oweCubes } from './schedule.ts'
+import { advanceCapture, newCaptureState, oweCubes, restartCube } from './schedule.ts'
 import { skyCaptureOwed } from '../../../frame/render/skyLightState.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
@@ -31,6 +31,22 @@ test('a sliced capture owes the cube under way and the next: no less than a whol
   assert.ok(frames > 16, `the next cube is whole too: ${frames} frames`)
   assert.equal(state.ready, ready, 'two cubes on, swapped twice')
   assert.equal(state.owed, 0)
+})
+
+test('a program landing begins the cube under way again: one cube of frames, swapped once', () => {
+  const state = sliced()
+  // A few steps into a cube: its faces drawn without the program that landed.
+  for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
+  const ready = state.ready
+  restartCube(state)
+  assert.equal(state.owed, 1)
+  let frames = 0
+  while (state.owed > 0 && frames < 100) {
+    advanceCapture(state, SLICED)
+    frames++
+  }
+  assert.equal(frames, 17, 'its 16 slices from the next frame, swapped in at the one after')
+  assert.notEqual(state.ready, ready, 'one cube on, swapped once')
 })
 
 test('a capture drawn whole in a frame owes nothing past that frame', () => {

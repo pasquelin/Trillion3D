@@ -14,22 +14,28 @@ import { madeOnce } from '../../../gpu/core/madeOnce.ts'
  * wait for it), unless `swaps`: known ahead, made ahead; arrived later, swapped in — one made before
  * the session's first image is asked, the first image waiting for it, one made after it is started,
  * no frame held (`askedWhileLoading`): the light keeps the cube it had and its capture owes the view
- * frames while one compiles (`compiling`, `SkyLightCapture.owed`), its new cube made from the frame
- * it lands. The sky light's capture swaps them; a planar reflection's and a reflection capture's ask
- * them.
+ * frames while one compiles (`compiling`, `SkyLightCapture.owed`), and, once one landed (`landed`),
+ * until a cube begun with it is whole. The sky light's capture swaps them; a planar reflection's and a
+ * reflection capture's ask them.
  */
 export function askedPipelines(
   device: GPUDevice,
   failed: (error: unknown) => void,
   swaps = false,
 ) {
-  /** The pipelines started after the first image. */
+  /** The pipelines started after the first image; whether one landed since `landed` was asked. */
   const started: PreparedPipeline<unknown>[] = []
+  let landedSince = false
   const compiled = <P extends PreparedPipeline<unknown>>(pipeline: P) => {
     if (!swaps) pipeline.ask()
     else if (askedWhileLoading(device, pipeline)) started.push(pipeline)
     pipeline.prepare().catch(failed)
     return pipeline
+  }
+  /** Whether a started pipeline still compiles, those landed or refused let go (`letGo`). */
+  const look = () => {
+    landedSince = letGo(started) || landedSince
+    return started.length > 0
   }
   return {
     draw(
@@ -59,18 +65,24 @@ export function askedPipelines(
       )
     },
     compiled,
-    /** Whether a pipeline started here still compiles, or landed since the last look
-     *  (`stillCompiling`). */
-    compiling: () => stillCompiling(started),
+    /** Whether a pipeline started here still compiles: the same answer to every reader. */
+    compiling: look,
+    /** Whether a pipeline started here landed since the last call — between two images —, told
+     *  once: its caller makes it state that every reader reads alike (`SkyLightCapture.owed`). */
+    landed() {
+      look()
+      const landed = landedSince
+      landedSince = false
+      return landed
+    },
   }
 }
 
-/** Whether a pipeline of `started` still compiles, or landed since the last look — it lands between
- *  two images, and the image after it, which reads it, is drawn —, each landed or refused let go of
- *  the list: a refused one would keep the view drawn for a cube that never comes, one asked holds
- *  the frames itself. A still view, whose started pipelines all landed, walks none and makes nothing
- *  (the every-image terms read it, `skyCaptureOwed`). */
-function stillCompiling(started: PreparedPipeline<unknown>[]) {
+/** Lets go of each pipeline of `started` that landed or was refused — a refused one would keep the
+ *  view drawn for a cube that never comes, one asked holds the frames itself —; whether one landed.
+ *  A still view, whose started pipelines all landed, walks none and makes nothing (the every-image
+ *  terms read it, `skyCaptureOwed`). */
+function letGo(started: PreparedPipeline<unknown>[]) {
   let kept = 0,
     landed = false
   for (let k = 0; k < started.length; k++) {
@@ -79,7 +91,7 @@ function stillCompiling(started: PreparedPipeline<unknown>[]) {
     else landed ||= pipeline.ready
   }
   started.length = kept
-  return kept > 0 || landed
+  return landed
 }
 
 /** A pipeline made when first wanted (`ask`), and asked then: nothing is compiled for a pass a
