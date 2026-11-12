@@ -5,10 +5,12 @@
 // whole. Its edge (`VsmRenderScene.hardwareEdge`, which every view pass's parameters carry:
 // `renderParams.test.ts`) is `hardwareRasterEdgePixels` held to the widest box the software raster's
 // triangle setup keeps, 64 pixels, as the camera's rule holds it (`softwareEdgePixels`); none while
-// the software raster or the virtual shadows are off. Defect this test catches: a scene or an object
-// in it made anew each frame, a field left from the frame before, the variant writing into the
-// cut's reading, or the shadow views reading the edge as written (a setting above 64 sends clusters
-// of wider triangles to a raster that draws none of their pixels past the 64th).
+// the software raster or the virtual shadows are off. The descent's peak actions are the set's,
+// made once: the redraw invalidates its cache and says the cause, the overflow is said as a list's.
+// Defect this test catches: a scene, an object in it or a peak action made anew each frame, a field
+// left from the frame before, the variant writing into the cut's reading, or the shadow views
+// reading the edge as written (a setting above 64 sends clusters of wider triangles to a raster
+// that draws none of their pixels past the 64th).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { vsmRasterHeld, vsmRasterScene, type VsmRasterCasters } from './vsmRasterScene.ts'
@@ -19,6 +21,8 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { CutTables } from '../../../../geometry/dag/cut/cutReaders.ts'
 import type { VsmRenderScene } from '../render/renderPass.ts'
 import type { EngineVsm } from './engineVsm.ts'
+import { CAUSE } from '../../../../diagnostic/why/names.ts'
+import type { ListOverflow } from '../../../../geometry/dag/lists/listFeedback.ts'
 
 const view = () => ({}) as GPUTextureView
 const PLAN = { tiers: [] } as unknown as NonNullable<EngineVsm['plan']>
@@ -117,4 +121,31 @@ test('a set’s raster writes its one scene and the objects in it again at each 
   assert.equal(untested.listCap, next.descent.listCap)
   assert.ok(next.descent.tree, 'the cut’s reading keeps its tree')
   assert.equal(sceneOf(rt, vsm, castersOf(next)).descent.info, untested, 'the copy written again')
+})
+
+test('a set’s raster holds its descent’s peak actions, made once, each reading the set when called', () => {
+  let invalidated = 0
+  const changed: unknown[] = [],
+    said: unknown[] = []
+  const vsm = { state: { cache: { invalidate: () => void invalidated++ } } } as unknown as EngineVsm
+  const rt = {
+    run: { gate: { resourcesChanged: (cause: unknown) => void changed.push(cause) } },
+    diag: {
+      engineDiagnostic: (code: string, _message: string, details: unknown) =>
+        void said.push([code, details]),
+    },
+  } as unknown as WebgpuPagesRuntime
+  const { peak } = vsmRasterHeld(vsm, rt)
+  assert.equal(vsmRasterHeld(vsm, rt).peak, peak, 'the next frame hands the same actions')
+  peak.redraw()
+  assert.deepEqual([invalidated, changed], [1, [CAUSE.shadowNodes]], 'its pages drawn again')
+  const overflow: ListOverflow = {
+    list: 'nodes',
+    peak: 9,
+    cap: 4,
+    highWater: 9,
+    setting: 'cutMaxNodes',
+  }
+  peak.say(overflow)
+  assert.deepEqual(said, [['gpu-cut-lists', { kind: 'warning', ...overflow }]], 'said as a list')
 })

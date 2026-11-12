@@ -15,6 +15,11 @@ import { casterDrawDistance } from './vsmFarShadow.ts'
 import { shadowSelectionPixelError } from './shadowLodScale.ts'
 import { encodeCasterDecode, type CasterFeed } from '../../casters/casterFeed.ts'
 import { castersFilter } from '../../../../frame/render/cutViewSet.ts'
+import { CAUSE } from '../../../../diagnostic/why/names.ts'
+import {
+  listOverflowMessage,
+  type ListOverflow,
+} from '../../../../geometry/dag/lists/listFeedback.ts'
 
 /** What the casters are drawn from (`WebgpuPagesRuntime.lights`, the camera's cut), every one
  *  present. */
@@ -41,10 +46,12 @@ export interface VsmRasterCasters {
  * the casters the frame hands its scene (`casters`), the page rows' compute twin among them
  * (`compute`), the scene (`scene`) and the frame it is drawn for (`frame`), and the objects the
  * scene's fields point at — its descent's tables, its camera, the cut's world, the draw distances
- * (`distance`) and, under the diagnostic variant `descent-cells-untested`, the descent without its
- * tree (`untested`). Every reader reads them while the frame's raster is encoded (`encodeVsmRender`,
- * the shadow views' descent) and keeps none past it: what a reader keeps from one frame to the next
- * are the GPU objects it binds, compared one by one.
+ * (`distance`), under the diagnostic variant `descent-cells-untested` the descent without its tree
+ * (`untested`) —, and what the frame does when the shadow views' descent asked past its budget
+ * (`peak`). Every reader reads them while the frame's raster is encoded (`encodeVsmRender`, the
+ * shadow views' descent) and keeps none past it: what a reader keeps from one frame to the next are
+ * the GPU objects it binds, compared one by one, and the first `say` of a set
+ * (`followVsmDescentPeak`), which is this one.
  */
 export interface VsmRasterHeld {
   readonly casters: VsmRasterCasters
@@ -53,14 +60,15 @@ export interface VsmRasterHeld {
   readonly frame: VsmRenderFrame
   readonly distance: NonNullable<VsmRenderScene['drawDistance']>
   readonly untested: CutTables['descent']
+  readonly peak: VsmDescentPeak
 }
 
 /** What `vsm`'s raster holds (`VsmRasterHeld`), made at its first frame on `rt`, which owns it. */
 export const vsmRasterHeld = (vsm: EngineVsm, rt: WebgpuPagesRuntime) =>
-  (vsm.rasterScene ??= heldOf(rt))
+  (vsm.rasterScene ??= heldOf(vsm, rt))
 
 /** The objects a set's raster writes, each field set by its first frame. */
-function heldOf(rt: WebgpuPagesRuntime): VsmRasterHeld {
+function heldOf(vsm: EngineVsm, rt: WebgpuPagesRuntime): VsmRasterHeld {
   const casters = {} as VsmRasterCasters
   const scene = {
     descent: { tables: {}, info: undefined },
@@ -77,8 +85,30 @@ function heldOf(rt: WebgpuPagesRuntime): VsmRasterHeld {
     frame: {} as VsmRenderFrame,
     distance: { scale: 1, instances: false },
     untested: {} as CutTables['descent'],
+    peak: descentPeak(vsm, rt),
   }
 }
+
+/** What a frame does when the shadow views' descent asked past its budget (`followVsmDescentPeak`). */
+export interface VsmDescentPeak {
+  /** Every light's pages drawn again under the budget its mark raised. */
+  readonly redraw: () => void
+  /** A mark past the cut's caps, said as the cut's lists say theirs. */
+  readonly say: (overflow: ListOverflow) => void
+}
+
+/** The descent's peak actions of the set `vsm` on `rt`, made once: each reads them when called. */
+const descentPeak = (vsm: EngineVsm, rt: WebgpuPagesRuntime): VsmDescentPeak => ({
+  redraw() {
+    vsm.state.cache.invalidate()
+    rt.run.gate.resourcesChanged(CAUSE.shadowNodes)
+  },
+  say: (overflow) =>
+    rt.diag.engineDiagnostic('gpu-cut-lists', listOverflowMessage(overflow), {
+      kind: 'warning',
+      ...overflow,
+    }),
+})
 
 /** The raster's scene of this frame over `held.casters`, written into `held.scene`: the packed pages
  *  and the clusters that may cast among them, the camera, the cut's tables with its world switch,
