@@ -2,9 +2,12 @@ import { SCENE_COPY_WORDS, type TracedCopyReader } from './sceneCopyWgsl.ts'
 import { extendSpan, type Span } from '../../../../../math/src/sequence/span.ts'
 
 /** Whether the stamp `next` a reader names is `held`, part by part: what its words were made from
- *  stands. */
-const sameStamp = (next: readonly unknown[], held: readonly unknown[]) =>
-  next.length === held.length && next.every((part, k) => Object.is(part, held[k]))
+ *  stands. Read at every traced image: no closure made. */
+function sameStamp(next: readonly unknown[], held: readonly unknown[]) {
+  if (next.length !== held.length) return false
+  for (let k = 0; k < next.length; k++) if (!Object.is(next[k], held[k])) return false
+  return true
+}
 
 /**
  * The writer of the placements' copy words (`SCENE_COPY_WORDS` a placement, `sceneCopies.ts`) into `table` from the word `at`, room
