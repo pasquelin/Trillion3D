@@ -18,12 +18,15 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
  *  its manifest — the sidecar entries, the address of its levels, its cook — and the folder its
  *  files are read against. */
 export type TextureCache = {
+  /** The glTF rank of each texture the scene built from this cache. */
   ranks: ReadonlyMap<Texture, number>
   /** The rank of the image each texture its scene built shows, a copy's included
    *  (`TexturePreview.image`): what a model's image replaced live reaches (`LoadedModel.setImage`).
    *  None for a cache whose scene filed none. */
   shown?: ReadonlyMap<WorldTexture, number>
+  /** The manifest of the cache: its texture entries, its key and its texture previews. */
   metadata: Pick<ClusterManifest, 'textures' | 'key' | 'texturePreviews' | 'texturePreviewPixels'>
+  /** The folder the cache's files are read against. */
   base: string
 }
 

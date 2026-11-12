@@ -9,6 +9,7 @@ import type { TerrainSamples } from './samples.ts'
 export type TerrainStreamingEvent = {
   /** The component's place on the grid, along x and z. */
   readonly x: number
+  /** The component's place on the grid along z. */
   readonly z: number
   /** Whether it was loaded (drawn and solid) or let go (neither). */
   readonly loaded: boolean

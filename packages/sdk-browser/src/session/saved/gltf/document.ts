@@ -11,75 +11,125 @@ import { alignUp } from '../../../../../math/src/scalar/integers.ts'
 
 /** One node of the document: its name, local transform and what it carries. */
 export interface GltfNode {
+  /** The node's name in the document. */
   name?: string
+  /** Its local position, as x, y, z in metres. */
   translation?: number[]
+  /** Its local rotation, as a unit quaternion x, y, z, w. */
   rotation?: number[]
+  /** Its local scale, as x, y, z. */
   scale?: number[]
+  /**
+   * Its local transform as 16 column-major numbers, used in place of translation, rotation and
+   * scale.
+   */
   matrix?: number[]
+  /** The index of the mesh it draws. */
   mesh?: number
   /** Its mesh's morph weights, where they differ from the mesh's own. */
   weights?: number[]
+  /** The index of the skin that bends its mesh. */
   skin?: number
+  /** The index of the camera it carries. */
   camera?: number
+  /** The indices of its child nodes. */
   children?: number[]
+  /** Application data, free for the writer to fill. */
   extras?: Record<string, unknown>
+  /** Extension objects of this node, keyed by extension name. */
   extensions?: Record<string, unknown>
 }
 
 /** One primitive of a mesh: its attributes, its morph targets, its indices, its material and how
  *  it is drawn. */
 export interface GltfPrimitive {
+  /** The accessor of each vertex attribute, keyed by its semantic such as `POSITION`. */
   attributes: Record<string, number>
   /** Per morph target, the accessor of each list's displacements by semantic. */
   targets?: Record<string, number>[]
+  /** The accessor of the index list, when the primitive is indexed. */
   indices?: number
+  /** The index of the material it is drawn with. */
   material?: number
+  /** How its vertices form primitives, as a glTF mode number such as 4 for triangles. */
   mode?: number
 }
 
 /** One mesh: its primitives, its morph weights, its targets' names (`extras.targetNames`). */
 export interface GltfMesh {
+  /** The mesh's name in the document. */
   name?: string
+  /** The primitives the mesh draws, at least one. */
   primitives: GltfPrimitive[]
+  /** The default morph weights, one per morph target. */
   weights?: number[]
+  /** Application data holding the names of the morph targets. */
   extras?: { targetNames: string[] }
 }
 
 /** One typed run of elements in a buffer view. */
 export interface GltfAccessor {
+  /** The index of the buffer view holding the elements. */
   bufferView: number
+  /** The glTF component type of each element component, such as 5126 for a 32-bit float. */
   componentType: number
+  /** Whether integer components are read as normalized values, 0 to 1 or -1 to 1. */
   normalized?: boolean
+  /** The number of elements in the run. */
   count: number
+  /** The element type, such as `SCALAR`, `VEC3` or `MAT4`. */
   type: string
+  /** The lowest value of each component over the run. */
   min?: number[]
+  /** The highest value of each component over the run. */
   max?: number[]
 }
 
 /** One image, its bytes in a buffer view once they are encoded. */
 export interface GltfImage {
+  /** The image's name in the document. */
   name?: string
+  /** The index of the buffer view holding the encoded bytes, set once they are laid. */
   bufferView?: number
+  /** The MIME type of the encoded bytes, such as `image/png`. */
   mimeType?: string
 }
 
 /** A glTF 2.0 document as an export writes it (`exportGltf`): plain JSON. */
 export interface GltfDocument {
+  /** The glTF version and the name of the writer. */
   asset: { version: '2.0'; generator: string }
+  /** The index of the scene shown by default. */
   scene?: number
+  /** The scenes, each a list of root node indices. */
   scenes?: { nodes?: number[] }[]
+  /** Every node, indexed as the scenes and children refer to them. */
   nodes?: GltfNode[]
+  /** Every mesh, indexed as nodes refer to them. */
   meshes?: GltfMesh[]
+  /** Every material, indexed as primitives refer to them. */
   materials?: Record<string, unknown>[]
+  /** Every texture, each naming a sampler and an image. */
   textures?: { sampler: number; source: number; name?: string }[]
+  /** Every image, indexed as textures refer to them. */
   images?: GltfImage[]
+  /** Every sampler, with its filters and wrap modes as glTF numbers. */
   samplers?: { magFilter?: number; minFilter?: number; wrapS: number; wrapT: number }[]
+  /** Every skin: its joint nodes and the accessor of its inverse bind matrices. */
   skins?: { joints: number[]; inverseBindMatrices: number }[]
+  /** Every camera, indexed as nodes refer to them. */
   cameras?: Record<string, unknown>[]
+  /** Every accessor, indexed as primitives and skins refer to them. */
   accessors?: GltfAccessor[]
+  /**
+   * Every buffer view: its slice of the buffer, and its target where it is a vertex or index run.
+   */
   bufferViews?: { buffer: 0; byteOffset: number; byteLength: number; target?: number }[]
+  /** The buffers the views slice; the document has one, the binary chunk. */
   buffers?: { byteLength: number; uri?: string }[]
+  /** The names of the extensions the document uses, sorted. */
   extensionsUsed?: string[]
+  /** Document-level extension objects, keyed by extension name. */
   extensions?: Record<string, unknown>
 }
 
