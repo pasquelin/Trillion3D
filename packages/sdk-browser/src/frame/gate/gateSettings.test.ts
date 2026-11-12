@@ -14,6 +14,9 @@ import {
 import { SETTING_FAMILIES } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 import { createFrameGateCore } from './gateCore.ts'
 import { creeRig } from '../../../../../tests/kit/device/cameraRig.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
+import { createWhyRecord, type WhyRecord } from '../../diagnostic/why/record.ts'
+import { openWhy } from '../../diagnostic/why/window.ts'
 
 /** A value `rule` takes that is not its default. */
 function another(rule: SettingRule): unknown {
@@ -28,8 +31,8 @@ function another(rule: SettingRule): unknown {
 }
 
 /** A still view's frames on a gate: each its entry, then its keep, held once two of them match. */
-function stillView(context: object) {
-  const gate = createFrameGateCore(1),
+function stillView(context: object, why?: WhyRecord) {
+  const gate = createFrameGateCore(1, why),
     { camera } = creeRig(),
     source = new Object3D()
   const image = (read = context) => {
@@ -89,6 +92,25 @@ test('a setting written while a second view rests draws that view again too, eac
   assert.equal(main.image(), false, `${name}.${field}: the main view drawn`)
   gate.useViewHold(sideHold)
   assert.equal(main.image(), false, `${name}.${field}: the second view drawn too`)
+})
+
+test('the image a write at rest draws names it: `settingsWritten` among its causes, once', () => {
+  const context = trackSettings({}),
+    why = createWhyRecord(),
+    view = stillView(context, why)
+  openWhy(why)
+  view.rest()
+  const before = why.stamps[CAUSE.settingsWritten]!
+  const [field, rule] = Object.entries(SETTING_FAMILIES.cut.rules)[0]!
+  settingWriter(SETTING_FAMILIES.cut.rules, context as never)(
+    field as never,
+    another(rule) as never,
+  )
+  view.image()
+  const stamped = why.stamps[CAUSE.settingsWritten]!
+  assert.ok(stamped > before, 'the write is a cause of the image it draws')
+  view.rest()
+  assert.equal(why.stamps[CAUSE.settingsWritten], stamped, 'the images after it name it no more')
 })
 
 test('a context nothing tracks has no revision: a gate that reads one between two of the tracked context rests, drawing nothing for it', () => {
