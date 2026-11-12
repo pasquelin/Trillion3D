@@ -149,6 +149,9 @@ test('a cost whose high reading sways about the edge of a later delay keeps one 
       20 + (Math.floor((k * period) / 1000) % 2 ? 3.7 : 3.3) * (2 * spread(k, 0, 1) - 1)
   const shown = steadyOf({ hz: 60, gpu, cpu: fixed(2) }, 4, 12)
   assert.equal(shown.delays.size, 1, [...shown.delays].join(' '))
+  // The spread of a chain of frames grows as its root: 45 a second, where each frame at its high
+  // would ask 1.4 refreshes.
+  assert.ok(shown.rate >= 44, `${shown.rate} a second`)
   assert.deepEqual(shown.spaced, new Set([1, 2]))
   assert.ok(shown.even, 'shown as begun')
 })
