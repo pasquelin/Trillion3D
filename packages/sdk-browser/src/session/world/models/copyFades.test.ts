@@ -2,12 +2,14 @@
 // primitive: one group a pair of distances, shared and counted, freed by its last holder; none
 // without an end (the reference's fade of 0, wholly visible); the table the decode reads, one word a
 // group, the start and one over the run at the view's scale (`CalcInstancingFadeOutParams`), 1 for an
-// end at or before the start, and the same table while nothing moved. The groups are the engine's,
+// end at or before the start, and the same table while nothing moved; past the last group, none, the
+// page told once by name. The groups are the engine's,
 // which the other tests of a process take too: these take distances no other test takes, and read
 // the indices they are given, never an index of their own guess.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fromHalf } from '../../../../../math/src/float/half.ts'
+import { PLACEMENT_FADE_GROUPS } from '../../../geometry/dag/info/placementInfoLayout.ts'
 import { fadeGroupOf, fadeTable, forgetFadeGroup } from './copyFades.ts'
 import type { ModelInstances } from './modelInstances.ts'
 
@@ -70,6 +72,23 @@ test('the table holds each group’s start and scale at the view’s scale; the 
   assert.notEqual(twice, table)
   assert.equal(fadeOf(twice, group)[0], 42)
   assert.ok(Math.abs(fadeOf(twice, group)[1] - 0.05) < 1e-4)
+})
+
+test('past the last group, a new pair draws no fade and the page is told once, by name', (t) => {
+  const warned = t.mock.method(console, 'warn', () => {})
+  const taken: ModelInstances[] = []
+  let group = 1
+  // Pairs no other test takes, until the groups are all taken: one more, past them, has none.
+  for (let k = 0; group > 0 && k <= PLACEMENT_FADE_GROUPS; k++) {
+    taken.push(copiesFading(100_000 + k, 200_000 + k))
+    group = fadeGroupOf(taken.at(-1)!)
+  }
+  assert.equal(group, 0, 'a pair past the groups: no fade')
+  assert.equal(fadeGroupOf(copiesFading(300_001, 300_002)), 0)
+  const told = warned.mock.calls.map((call) => String(call.arguments[0]))
+  assert.equal(told.length, 1, 'told once')
+  assert.match(told[0]!, /FADE_GROUPS_FULL/)
+  for (const copies of taken) forgetFadeGroup(copies)
 })
 
 test('two sessions at two scales each keep their table: neither is made again at each frame', () => {

@@ -1,5 +1,6 @@
 import { toHalf } from '../../../../../math/src/float/half.ts'
 import { PLACEMENT_FADE_GROUPS } from '../../../geometry/dag/info/placementInfoLayout.ts'
+import { log } from '../../../diagnostic/events/log.ts'
 import type { ModelInstances } from './modelInstances.ts'
 
 /**
@@ -10,8 +11,16 @@ import type { ModelInstances } from './modelInstances.ts'
  * A copy's row names its object's group (`PlacementRows.instanceData`), its placement's record
  * carries it (`PlacementInfo.customDepth`), and the decode reads the group's word in the table the
  * session sends (`fadeTable`): the start and the scale of its fade, at the view's distance scale.
+ * The groups are the engine's, every world's: the first pair past the last is told once on the
+ * console by name (`FADE_GROUPS_FULL`), its copies drawn without a fade.
  */
-type Group = { readonly index: number; readonly key: string; holders: number }
+type Group = {
+  readonly index: number
+  readonly key: string
+  readonly start: number
+  readonly end: number
+  holders: number
+}
 
 const byKey = new Map<string, Group>(),
   groups: (readonly [number, number] | undefined)[] = [undefined],
@@ -19,6 +28,19 @@ const byKey = new Map<string, Group>(),
   held = new WeakMap<ModelInstances, Group>()
 /** Moves with each group made or let go: the table is written again then. */
 let version = 0
+/** Whether the groups ran out once: told then, never again. */
+let full = false
+
+/** The first pair past the groups told, once. */
+function tellFull() {
+  if (full) return
+  full = true
+  log.warn(
+    `FADE_GROUPS_FULL: the ${PLACEMENT_FADE_GROUPS - 1} fade groups of models' instances are ` +
+      `taken, one a pair of instanceStartCullDistance and maxDrawDistance: copies of a new pair ` +
+      `are drawn without a fade — share fewer pairs`,
+  )
+}
 
 /** `model`'s group let go: the last holder of a group frees its index. */
 export function forgetFadeGroup(model: ModelInstances) {
@@ -32,21 +54,25 @@ export function forgetFadeGroup(model: ModelInstances) {
   version++
 }
 
-/** The fade group of `model`'s distances, taken (and the one it held before let go); 0 for none. */
+/** The fade group of `model`'s distances, taken (and the one it held before let go); 0 for none —
+ *  no end, or past the groups (`tellFull`). Nothing is made while its pair holds. */
 export function fadeGroupOf(model: ModelInstances) {
   const start = model.instanceStartCullDistance,
-    end = model.maxDrawDistance,
-    key = `${start}/${end}`
+    end = model.maxDrawDistance
   const had = held.get(model)
-  if (had?.key === key) return had.index
+  if (had && had.start === start && had.end === end) return had.index
   forgetFadeGroup(model)
   if (!(end > 0)) return 0
+  const key = `${start}/${end}`
   let group = byKey.get(key)
   if (!group) {
     const index = free.pop() ?? groups.length
-    if (index >= PLACEMENT_FADE_GROUPS) return 0
+    if (index >= PLACEMENT_FADE_GROUPS) {
+      tellFull()
+      return 0
+    }
     groups[index] = [start, end]
-    byKey.set(key, (group = { index, key, holders: 0 }))
+    byKey.set(key, (group = { index, key, start, end, holders: 0 }))
     version++
   }
   group.holders++
@@ -70,12 +96,13 @@ export function fadeTable(scale: number, session: object) {
   const held = made.get(session)
   if (held?.version === version && held.scale === scale) return held.words
   const words = new Uint32Array(Math.max(groups.length, 1))
-  groups.forEach((group, index) => {
-    if (!group) return
+  for (let index = 0; index < groups.length; index++) {
+    const group = groups[index]
+    if (!group) continue
     const start = group[0] * scale,
       end = group[1] * scale
     words[index] = (toHalf(start) | (toHalf(end > start ? 1 / (end - start) : 1) << 16)) >>> 0
-  })
+  }
   made.set(session, { version, scale, words })
   return words
 }
