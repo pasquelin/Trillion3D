@@ -89,8 +89,9 @@ export function run(
   const beside = views.filter((view) => view.id).map((view) => ({ view, id: view.id }))
   for (let frame = 1; frame <= FRAMES; frame++) {
     event?.(frame, { release, park, land })
-    for (const asked of beside) askedAt(asked, frame)
+    // The main view's plan reads them first; the page asks the views beside it after the main image, as the engine draws them.
     cache.followParked(beside, frame)
+    for (const asked of beside) askedAt(asked, frame)
     const at = cache.pressureBias
     for (const view of views) {
       const share = view.asks(at, frame)

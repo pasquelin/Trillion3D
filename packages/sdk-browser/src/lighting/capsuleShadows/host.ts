@@ -400,15 +400,11 @@ export function encodeCapsuleSunMasks(
   }
 }
 
-/** Whether the view's settings and the scene's objects ask a direct capsule shadow, whatever the frame's sources: what the open reads
- *  to make the projection's capsule layers' variant ahead (`onePassVariantsAhead`). */
-export const capsuleDirectAsked = (rt: WebgpuPagesRuntime) =>
-  capsuleDirectOn(capsuleSettingsOf(rt)) &&
-  capsuleObjectsOf(rt).some((o) => o.direct && o.bodies.length)
-
 /** Whether any object casts a direct capsule shadow this image: the suns' mask and the lights' cannot then be held from the last projection. */
 export const capsuleCastsDirect = (rt: WebgpuPagesRuntime) =>
-  capsuleDirectAsked(rt) && !!sourcesOf(rt, true)
+  capsuleDirectOn(capsuleSettingsOf(rt)) &&
+  capsuleObjectsOf(rt).some((o) => o.direct && o.bodies.length) &&
+  !!sourcesOf(rt, true)
 
 const LAYER_FORMAT: GPUTextureFormat = 'r8unorm'
 const clearLayer: GPURenderPassColorAttachment = {

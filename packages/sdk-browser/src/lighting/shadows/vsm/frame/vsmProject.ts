@@ -82,7 +82,7 @@ import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shad
 import { LIGHT_SETTINGS } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import type { VsmBoundLight } from '../mapViews.ts'
 import type { EngineVsm } from './engineVsm.ts'
-import type { VsmProjectionSource } from '../projection/projectionPass.ts'
+import type { VsmProjectionSource, VsmProjectionTarget } from '../projection/projectionPass.ts'
 import type { VsmFrameScratch } from './vsmEncode.ts'
 import type { VsmThrottleState } from '../throttle.ts'
 import { projectionLight } from './vsmPlan.ts'
@@ -331,9 +331,6 @@ const translucentLights: { light: ProjectedLight['light']; mapId: number }[] = [
 /** The shadows laid into the masks beside the projection (`MaskContributor`), refilled by each image. */
 const contributors: MaskContributor[] = []
 
-/** The one pass the image would bind (`projectsOnePass`), rewritten by each image. */
-const variant: OnePassVariant = { format: 'r32uint', capsule: false, hair: false, suns: false }
-
 /** The translucent objects' shadows of `lights`, read back into their masks; none unless an object casts one (a surface that asks
  *  its shadow, or the volumetric shadows' switch with the classic maps: `objectShadowsOn`). The subjects' translucent surfaces are
  *  drawn from their lights into the atlases the masks read back, and the frame's contributors refilled with their shadow. */
@@ -447,38 +444,36 @@ function classicHairShadow(
   return encodeHairSurfaceShadow(rt, device, steps, cam, hairLightIds, normals)
 }
 
-/** The projection's target: the masks it writes, the light grid, the strands' shadow and the capsules' layers. */
+/** The projection's target: the masks it writes, the light grid, and what the one pass `variant` binds — the strands' shadow where
+ *  its `hair`, the capsules' layers where its `capsule`. */
 function fillTarget(
   frame: VsmFrame,
   steps: ComputeRun,
   scratch: VsmFrameScratch,
-  context: NonNullable<ReturnType<typeof projectionContext>>,
-  mask: ReturnType<typeof ensureMask>,
-  grid: ReturnType<typeof vsmProjectionReserve>['lightGrid'] | undefined,
-  onePass: boolean,
-  hairShadow: GPUTextureView | undefined,
-  selfShadow: GPUTextureView[] | undefined,
-  traced: RayTracedPlan | undefined,
+  image: ProjectionImage,
+  variant: OnePassVariant,
   views: GPUTextureView[],
 ) {
   const { rt, cam } = frame
+  const { context, mask, onePass, selfLocals, traced } = image
   const target = scratch.target
   target.suns = mask.sunsView
   target.locals = mask.localsView
   target.localFormat = mask.localFormat
-  target.lightGrid = grid
+  target.lightGrid = image.grid
   target.onePass = onePass
-  target.hairShadow = hairShadow
+  // The strands' shadow where the variant binds it: a one pass turned to the plain variant while its own compiles draws none.
+  target.hairShadow = variant.hair ? image.hairShadow : undefined
   // The local lights' capsule layers, where the one pass takes a shadow into them (`variant.capsule`: a capsule caster, the first-person
-  // self shadow — `selfShadow`, the surfaces' views —, a light traced by rays, a translucent object's shadow): the variant the frame
+  // self shadow — `selfLocals`, the surfaces' views —, a light traced by rays, a translucent object's shadow): the variant the frame
   // was read able to bind (`projectsOnePass`). A layer nothing draws into this image stays clear, lit.
   const layers =
     onePass && mask.locals && variant.capsule
-      ? capsuleLocalLayers(rt, cam, steps.apart(), context.lights, sunCount(context.lights), true)
+      ? capsuleLocalLayers(rt, cam, steps.apart(), context.lights, image.suns, true)
       : undefined
   target.capsule = layers?.array
-  if (layers && selfShadow)
-    encodeOnePassLocalSelfShadow(frame, steps.apart(), context.lights, layers.each, selfShadow)
+  if (layers && selfLocals)
+    encodeOnePassLocalSelfShadow(frame, steps.apart(), context.lights, layers.each, selfLocals)
   if (layers && traced?.locals)
     encodeOnePassLocalRayTraced(frame, steps.apart(), traced, context.lights, layers.each, views)
   if (layers)
@@ -532,6 +527,266 @@ function writeProjectionHold(
   field.farTransitionScale = readShadowSetting(rt, 'distanceFieldFarTransitionScale')
 }
 
+/** What the image's opaque projection is made of (`encodeVsmProjection`), refilled at each image (`projectionImage`). */
+interface ProjectionImage {
+  context: NonNullable<ReturnType<typeof projectionContext>>
+  /** The context's suns, its first lights. */
+  suns: number
+  /** The lights a pixel keeps in the one pass's mask (`shadowOnePassProjectionMaxLightsPerPixel`). */
+  maxLights: number
+  /** The strands' shadow of the classic shadows' lights (`classicHairShadow`). */
+  hairShadow: GPUTextureView | undefined
+  /** The lights that give the first-person pixels a self shadow; the surfaces' views where a local light gives one. */
+  selfShadow: ReturnType<typeof selfShadowLights>
+  selfLocals: GPUTextureView[] | undefined
+  /** The lights that cast their shadow by rays. */
+  traced: RayTracedPlan | undefined
+  /** Whether an object casts a direct capsule shadow this image (`capsuleCastsDirect`), read once. */
+  capsuleDirect: boolean
+  /** Whether the image projects in one pass (`projectsOnePass`), and whether that pass is forced on the per-light path. */
+  onePass: boolean
+  forced: boolean
+  /** The denoise's filter passes, the suns' and the local lights' (`denoiseIterationsOf`). */
+  iterations: MaskDenoise['iterations']
+  mask: ReturnType<typeof ensureMask>
+  source: VsmProjectionSource
+  /** The words of the light grid's view part, and the shadowed lights' grid the marking pruned, where it has one. */
+  gridWords: number
+  grid: ReturnType<typeof vsmProjectionReserve>['lightGrid'] | undefined
+  /** The shadow mask denoise of the image, where a kind of light has passes. */
+  denoise: MaskDenoise | undefined
+}
+
+/** What the image's opaque projection is made of, the one record every image writes in place. */
+const projectionImage = {} as ProjectionImage
+
+/** Whether a contributor lays its shadow into a local light's capsule layer in the one pass. */
+const laysOnePass = (c: MaskContributor) => !!c.onePassLayer
+
+/** Whether something lays a local light's shadow into the capsules' layers this image: a capsule caster, the first-person local
+ *  self shadow, a light traced by rays, a translucent object's shadow. */
+const laysCapsules = (image: ProjectionImage) =>
+  image.capsuleDirect ||
+  !!image.selfLocals ||
+  !!image.traced?.locals ||
+  contributors.some(laysOnePass)
+
+/** The shadows laid beside the maps' this image, in the order they are made: the strands' of the classic shadows' lights (encoded
+ *  now), the first-person pixels' self shadow, the translucent objects' (their depths drawn now), the lights that cast by rays, and
+ *  whether an object casts a direct capsule shadow. */
+function readLaidShadows(
+  frame: VsmFrame,
+  steps: ComputeRun,
+  image: ProjectionImage,
+  views: GPUTextureView[],
+) {
+  const { rt, vsm } = frame
+  const { context } = image
+  image.suns = sunCount(context.lights)
+  image.maxLights = readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel')
+  image.hairShadow = classicHairShadow(frame, context, steps, views[1])
+  // The lights that give the first-person pixels a self shadow: their masks are projected again, not held.
+  image.selfShadow = selfShadowLights(rt, vsm.state.maps.shadows, context.lights)
+  image.selfLocals = image.selfShadow.locals ? views : undefined
+  translucentShadows(frame, steps, context.lights)
+  // The lights that cast their shadow by rays: their masks are traced again each image, not held.
+  image.traced = rayTracedPlan(frame, vsm.state.maps.shadows, context.lights)
+  image.capsuleDirect = capsuleCastsDirect(rt)
+}
+
+/** The one pass `variant` the image would bind — over the capsules' layers where something lays a local light's shadow there (a
+ *  capsule caster, the first-person local self shadow, a light traced by rays, a translucent object's shadow), with the strands'
+ *  shadow where it has one — and whether it projects in one pass: on the setting, or forced while its lights cannot be drawn from
+ *  masks of their own and a one pass can (`projectsOnePass`, which turns `variant` to the plain one while its own compiles). */
+function chooseProjectionPass(frame: VsmFrame, variant: OnePassVariant, image: ProjectionImage) {
+  const { rt, device, vsm } = frame
+  const { context, suns } = image
+  variant.format = onePassMaskFormat(image.maxLights)
+  variant.capsule = context.lights.length > suns && laysCapsules(image)
+  variant.hair = !!image.hairShadow
+  variant.suns = suns > 0
+  image.onePass = projectsOnePass(rt, device, vsm.res.layout, variant)
+  // Forced on the per-light path: its lights are lit by the batched loop from the packed lanes, no record of a light drawn alone made.
+  image.forced = image.onePass && !shadowsOnePass(rt)
+}
+
+/** The filter passes of the shadow mask denoise (`shadowDenoise`) for a kind of light whose rays are counted by `rays`, `iterations`'
+ *  count; none for off, nor for a kind that takes no ray: its filtered read holds no grain to remove. */
+const denoisePasses = (
+  rt: WebgpuPagesRuntime,
+  on: boolean,
+  rays: 'shadowRayCountDirectional' | 'shadowRayCountLocal',
+  iterations: 'shadowDenoiseIterationsDirectional' | 'shadowDenoiseIterations',
+) => (on && readShadowSetting(rt, rays) ? readShadowSetting(rt, iterations) : 0)
+
+/** The image's denoise passes, the suns' and the local lights' (`shadowDenoise`, a deliberate addition beyond the reference), its
+ *  frame begun, its resources let go where neither kind has passes. */
+function denoiseIterationsOf({ rt, device }: VsmFrame, image: ProjectionImage) {
+  const on = readShadowSetting(rt, 'shadowDenoise')
+  image.iterations = {
+    suns: denoisePasses(rt, on, 'shadowRayCountDirectional', 'shadowDenoiseIterationsDirectional'),
+    locals: denoisePasses(rt, on, 'shadowRayCountLocal', 'shadowDenoiseIterations'),
+  }
+  beginDenoiseFrame(device)
+  if (!image.iterations.suns && !image.iterations.locals) releaseDenoise(device)
+}
+
+/** The image's masks, its opaque source, the shadowed lights' grid and the denoise over them. */
+function fillProjectionInputs(
+  frame: VsmFrame,
+  scratch: VsmFrameScratch,
+  image: ProjectionImage,
+  views: GPUTextureView[],
+) {
+  const { rt, device, vsm } = frame
+  const { context, suns, iterations } = image
+  // At the targets' size, as the scene textures are at theirs: the view rect is its
+  // top-left, and a dynamic-resolution step does not remake it.
+  const [width, height] = rt.gpu.allocatedSize
+  image.mask = ensureMask(device, vsm, width, height, {
+    suns,
+    onePass: image.onePass,
+    localLights: image.maxLights,
+    perLightLayers: Math.min(context.lights.length - suns, PER_LIGHT_MASK_LAYERS),
+    keepsPerLight: image.forced,
+  })
+  const source = (image.source = fillOpaqueSource(rt, scratch, views))
+  // The shadowed lights' grid the marking pruned, over the light grid's view part, read before the hold
+  // is asked: a grid made again runs the pass.
+  image.gridWords = rt.lights.tiles?.worldStart ?? 0
+  image.grid = image.gridWords ? vsmProjectionReserve(device, vsm.res).lightGrid : undefined
+  image.denoise =
+    iterations.suns || iterations.locals
+      ? {
+          view: {
+            view: context.camera.view,
+            projection: context.camera.projection,
+            width: context.width,
+            height: context.height,
+            depth: source.depth,
+            normals: source.normalRough,
+          },
+          iterations,
+        }
+      : undefined
+}
+
+/** Each shadowed local light lit alone (`takePerLightPath`): from a layer of its own mask, or, with the one-pass projection and the
+ *  grid's pass left out of the lighting, from its lane of the packed mask; none on a forced one pass. */
+function perLightPathOf(frame: VsmFrame, image: ProjectionImage, views: GPUTextureView[]) {
+  const { onePass, mask } = image
+  const perLightMask = onePass ? undefined : mask.perLight
+  const taken = image.forced ? false : onePass ? !shadowsBatched(frame.rt) : perLightMask
+  if (!taken) return undefined
+  const { context, source, hairShadow, selfLocals, traced, denoise } = image
+  return takePerLightPath(
+    frame,
+    context,
+    source,
+    perLightMask,
+    hairShadow,
+    selfLocals,
+    traced,
+    views,
+    denoise,
+  )
+}
+
+/** Whether the image's projection stands as the last one drew it, its hold's inputs written: the same inputs and masks, the shadow
+ *  pages settled, and nothing that moves at every image laid into its masks — a capsule shadow with its object, the strands' with
+ *  them, the first-person pixels' own shadow, a light traced by rays, the diagnostic view. */
+function projectionStanding(frame: VsmFrame, image: ProjectionImage) {
+  const { rt, vsm } = frame
+  const { context, source, mask, iterations, selfShadow } = image
+  writeProjectionHold(frame, context, source, image.onePass, image.maxLights, image.gridWords)
+  vsm.projectionHold.inputs.denoise = iterations.locals
+  vsm.projectionHold.inputs.denoiseDirectional = iterations.suns
+  // What the pass writes and the light grid of a new buffer run it again.
+  const masks = mask.locals ?? mask.perLight?.texture
+  const held = vsm.projectionHold.held(mask.suns, masks, source.tileLights, image.grid)
+  return (
+    held &&
+    !shadowsUnsettled(rt.lights) &&
+    !image.capsuleDirect &&
+    !image.hairShadow &&
+    !selfShadow.suns &&
+    !selfShadow.locals &&
+    !image.traced &&
+    !context.visualize
+  )
+}
+
+/** A standing projection's image: the classic suns' cascade traced again into its held mask for the water's kernels, the strands'
+ *  projection let go where no strand casts. Whether nothing more is drawn: no strand casts, or its masks are held too. */
+function heldWhole(frame: VsmFrame, steps: ComputeRun, image: ProjectionImage, hair: unknown) {
+  const { vsm } = frame
+  const { suns, context, mask } = image
+  // The mask the cascade was laid into is held, but the water's kernels trace its lists again for this image.
+  if (suns && context.classic)
+    encodeFieldShadowSuns(frame, steps.apart(), vsm.state.maps.shadows, suns, mask.sunsView, true)
+  if (!hair) releaseVsmHairProjection(vsm.res)
+  return !hair || vsmHairMasks(vsm.res)
+}
+
+/** What is laid into the masks once the projection wrote them, in its order: the diagnostic view, the capsules' and the first-person
+ *  pixels' and the rays' shadows of the suns, the classic suns' distance-field cascade, the denoise, then the contributors' suns. */
+function encodeLaidShadows(
+  frame: VsmFrame,
+  steps: ComputeRun,
+  image: ProjectionImage,
+  target: VsmProjectionTarget,
+  views: GPUTextureView[],
+) {
+  const { rt, cam, vsm } = frame
+  const { context, source, suns, mask, selfShadow, traced } = image
+  const { shadows } = vsm.state.maps
+  // The virtual shadow map view the diagnostic mode asks for, drawn from the lights just projected.
+  if (context.visualize)
+    encodeVsmVisualize(steps, vsm.res, context, source, target, context.visualize)
+  if (suns) encodeCapsuleSunMasks(rt, cam, steps.apart(), context.lights, suns, mask.sunsView)
+  if (selfShadow.suns)
+    encodeFirstPersonSelfShadow(
+      rt,
+      steps.apart(),
+      shadows,
+      context.lights,
+      suns,
+      mask.sunsView,
+      views,
+    )
+  if (traced?.suns)
+    encodeRayTracedSuns(frame, steps.apart(), shadows, traced, suns, mask.sunsView, views)
+  // The classic suns' distance-field cascade, past the last shadow-mapped one, laid into the same layers by the minimum.
+  if (suns && context.classic)
+    encodeFieldShadowSuns(frame, steps.apart(), shadows, suns, mask.sunsView)
+  else releaseFieldShadow(rt.gpu)
+  denoiseMasks(frame, steps, image, target)
+  // The contributors' shadows are smooth and the same at every image: laid after the denoise, which would spend itself on them.
+  if (suns)
+    for (const c of contributors) c.sun?.(steps.apart(), context.lights, suns, mask.sunsView)
+}
+
+/** Every shadow in the masks, they are denoised once, before the lighting reads them (a held projection keeps the result). */
+function denoiseMasks(
+  { device }: VsmFrame,
+  steps: ComputeRun,
+  image: ProjectionImage,
+  target: VsmProjectionTarget,
+) {
+  const { denoise, mask, context, source } = image
+  if (!denoise) return
+  denoiseProjected(device, steps, denoise.view, denoise.iterations, {
+    suns: mask.suns,
+    sunsView: mask.sunsView,
+    sunCount: image.suns,
+    // The locals' mask only where the projection wrote it (`projectsLocals`): a frame of suns
+    // alone writes none, and its tiles, marks and filters would read 19 MB for nothing.
+    locals: projectsLocals(context.lights, source, target) ? mask.locals : undefined,
+    localsView: mask.localsView,
+    localFormat: mask.localFormat,
+  })
+}
+
 /** Projection of the opaque surfaces: one pass, every light of the frame's context, four a layer
  *  of the engine's mask. A frame whose inputs are the last projection's, the shadow pages
  *  settled, runs none: its mask is that projection's (`vsmProjectionHold.ts`). The passes it ran:
@@ -542,7 +797,7 @@ function encodeVsmProjection(
   scratch: VsmFrameScratch,
   views: GPUTextureView[],
 ) {
-  const { rt, device, cam, vsm } = frame
+  const { rt, vsm } = frame
   const context = projectionContext(frame, scratch)
   if (!context) {
     // The shadows stopped: the translucent object shadows' atlases, buffers and depth pass go with them (the table of the light profiles the blends read stays).
@@ -550,177 +805,23 @@ function encodeVsmProjection(
     releaseObjectShadowDraw(rt, true)
     return 0
   }
-  const { lights, gpu } = rt
-  // At the targets' size, as the scene textures are at theirs: the view rect is its
-  // top-left, and a dynamic-resolution step does not remake it.
-  const [width, height] = gpu.allocatedSize
-  const suns = sunCount(context.lights)
-  const maxLights = readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel')
-  const hairShadow = classicHairShadow(frame, context, steps, views[1])
-  // The lights that give the first-person pixels a self shadow: their masks are projected again, not held.
-  const selfShadow = selfShadowLights(rt, vsm.state.maps.shadows, context.lights)
-  const selfLocals = selfShadow.locals ? views : undefined
-  translucentShadows(frame, steps, context.lights)
-  // The lights that cast their shadow by rays: their masks are traced again each image, not held.
-  const traced = rayTracedPlan(frame, vsm.state.maps.shadows, context.lights)
-  // The one pass takes the local lights' shadows into the capsules' layers where something lays one there (`fillTarget`).
-  const capsule =
-    context.lights.length > suns &&
-    (capsuleCastsDirect(rt) ||
-      !!selfLocals ||
-      !!traced?.locals ||
-      contributors.some((c) => c.onePassLayer))
-  // One pass, or each shadowed local light alone — one pass while they cannot be and that pass can (`projectsOnePass`).
-  variant.format = onePassMaskFormat(maxLights)
-  variant.capsule = capsule
-  variant.hair = !!hairShadow
-  variant.suns = suns > 0
-  const onePass = projectsOnePass(rt, device, vsm.res.layout, variant)
-  // Forced on the per-light path: its lights are lit by the batched loop from the packed lanes, no record of a light drawn alone made.
-  const forced = onePass && !shadowsOnePass(rt)
-  // The shadow mask denoise (`shadowDenoise`, a deliberate addition beyond the reference): its filter passes, none for off,
-  // nor for a kind of light that takes no ray: its filtered read holds no grain to remove.
-  const denoiseOn = readShadowSetting(rt, 'shadowDenoise')
-  const passes = (
-    rays: 'shadowRayCountDirectional' | 'shadowRayCountLocal',
-    iterations: 'shadowDenoiseIterationsDirectional' | 'shadowDenoiseIterations',
-  ) => (denoiseOn && readShadowSetting(rt, rays) ? readShadowSetting(rt, iterations) : 0)
-  const denoiseIterations = {
-    suns: passes('shadowRayCountDirectional', 'shadowDenoiseIterationsDirectional'),
-    locals: passes('shadowRayCountLocal', 'shadowDenoiseIterations'),
-  }
-  beginDenoiseFrame(device)
-  if (!denoiseIterations.suns && !denoiseIterations.locals) releaseDenoise(device)
-  const mask = ensureMask(device, vsm, width, height, {
-    suns,
-    onePass,
-    localLights: maxLights,
-    perLightLayers: Math.min(context.lights.length - suns, PER_LIGHT_MASK_LAYERS),
-    keepsPerLight: forced,
-  })
-  const source = fillOpaqueSource(rt, scratch, views)
-  // The shadowed lights' grid the marking pruned, over the light grid's view part, read before the hold
-  // is asked: a grid made again runs the pass.
-  const gridWords = lights.tiles?.worldStart ?? 0
-  const grid = gridWords ? vsmProjectionReserve(device, vsm.res).lightGrid : undefined
-  // Each shadowed local light lit alone: from a layer of its own mask, or, with the one-pass projection and the grid's pass left out
-  // of the lighting, from its lane of the packed mask.
-  const perLightMask = onePass ? undefined : mask.perLight
-  const denoise =
-    denoiseIterations.suns || denoiseIterations.locals
-      ? {
-          view: {
-            view: context.camera.view,
-            projection: context.camera.projection,
-            width: context.width,
-            height: context.height,
-            depth: source.depth,
-            normals: source.normalRough,
-          },
-          iterations: denoiseIterations,
-        }
-      : undefined
-  const perLight = (forced ? false : onePass ? !shadowsBatched(rt) : perLightMask)
-    ? takePerLightPath(
-        frame,
-        context,
-        source,
-        perLightMask,
-        hairShadow,
-        selfLocals,
-        traced,
-        views,
-        denoise,
-      )
-    : undefined
-  writeProjectionHold(frame, context, source, onePass, maxLights, gridWords)
-  vsm.projectionHold.inputs.denoise = denoiseIterations.locals
-  vsm.projectionHold.inputs.denoiseDirectional = denoiseIterations.suns
-  // What the pass writes and the light grid of a new buffer run it again.
-  const held = vsm.projectionHold.held(
-    mask.suns,
-    mask.locals ?? mask.perLight?.texture,
-    source.tileLights,
-    grid,
-  )
-  // A capsule shadow moves with its object, and the strands' with them: the masks they are taken into are projected again, not held.
-  // The first-person pixels' own shadow follows the first-person objects: the masks are projected again, not held.
-  const standing =
-    held &&
-    !shadowsUnsettled(lights) &&
-    !capsuleCastsDirect(rt) &&
-    !hairShadow &&
-    !selfShadow.suns &&
-    !selfShadow.locals &&
-    !traced &&
-    !context.visualize
+  const image = projectionImage
+  image.context = context
+  readLaidShadows(frame, steps, image, views)
+  chooseProjectionPass(frame, scratch.variant, image)
+  denoiseIterationsOf(frame, image)
+  fillProjectionInputs(frame, scratch, image, views)
+  const perLight = perLightPathOf(frame, image, views)
+  const standing = projectionStanding(frame, image)
   // The per-light path is held with the projection: its lights are traced again where it is not.
   if (!standing) perLight?.markStale()
-  const hair = gpu.hair?.visible?.shadow
-  // The mask the cascade was laid into is held, but the water's kernels trace its lists again for this image.
-  if (standing && suns && context.classic)
-    encodeFieldShadowSuns(frame, steps.apart(), vsm.state.maps.shadows, suns, mask.sunsView, true)
-  if (standing && !hair) releaseVsmHairProjection(vsm.res)
-  if (standing && (!hair || vsmHairMasks(vsm.res))) return 0
-  const target = fillTarget(
-    frame,
-    steps,
-    scratch,
-    context,
-    mask,
-    grid,
-    onePass,
-    hairShadow,
-    selfLocals,
-    traced,
-    views,
-  )
-  const hairMasks = encodeVsmHairProjection(steps, vsm.res, context, source, target, hair)
+  const hair = rt.gpu.hair?.visible?.shadow
+  if (standing && heldWhole(frame, steps, image, hair)) return 0
+  const target = fillTarget(frame, steps, scratch, image, scratch.variant, views)
+  const hairMasks = encodeVsmHairProjection(steps, vsm.res, context, image.source, target, hair)
   if (standing) return hairMasks ? 1 : 0
-  if (!encodeVirtualShadowProjection(steps, vsm.res, context, source, target)) return 0
-  // The virtual shadow map view the diagnostic mode asks for, drawn from the lights just projected.
-  if (context.visualize)
-    encodeVsmVisualize(steps, vsm.res, context, source, target, context.visualize)
-  if (suns) encodeCapsuleSunMasks(rt, cam, steps.apart(), context.lights, suns, mask.sunsView)
-  if (selfShadow.suns)
-    encodeFirstPersonSelfShadow(
-      rt,
-      steps.apart(),
-      vsm.state.maps.shadows,
-      context.lights,
-      suns,
-      mask.sunsView,
-      views,
-    )
-  if (traced?.suns)
-    encodeRayTracedSuns(
-      frame,
-      steps.apart(),
-      vsm.state.maps.shadows,
-      traced,
-      suns,
-      mask.sunsView,
-      views,
-    )
-  // The classic suns' distance-field cascade, past the last shadow-mapped one, laid into the same layers by the minimum.
-  if (suns && context.classic)
-    encodeFieldShadowSuns(frame, steps.apart(), vsm.state.maps.shadows, suns, mask.sunsView)
-  else releaseFieldShadow(rt.gpu)
-  // Every shadow is in the masks: they are denoised once, before the lighting reads them (a held projection keeps the result).
-  if (denoise)
-    denoiseProjected(device, steps, denoise.view, denoise.iterations, {
-      suns: mask.suns,
-      sunsView: mask.sunsView,
-      sunCount: suns,
-      // The locals' mask only where the projection wrote it (`projectsLocals`): a frame of suns
-      // alone writes none, and its tiles, marks and filters would read 19 MB for nothing.
-      locals: projectsLocals(context.lights, source, target) ? mask.locals : undefined,
-      localsView: mask.localsView,
-      localFormat: mask.localFormat,
-    })
-  // The contributors' shadows are smooth and the same at every image: laid after the denoise, which would spend itself on them.
-  if (suns)
-    for (const c of contributors) c.sun?.(steps.apart(), context.lights, suns, mask.sunsView)
+  if (!encodeVirtualShadowProjection(steps, vsm.res, context, image.source, target)) return 0
+  encodeLaidShadows(frame, steps, image, target, views)
   vsm.projectionHold.keep()
   return 1
 }

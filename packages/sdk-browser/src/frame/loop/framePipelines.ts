@@ -43,6 +43,7 @@ import { takeGraphRefusals } from '../../materials/graph/kept.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
 import { sceneHoldsCards } from '../../lighting/surfaceCache/frame.ts'
+import { startOnePassVariants } from '../../lighting/shadows/vsm/frame/onePassAhead.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** The class set each census last asked its classes of. */
@@ -287,7 +288,7 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
  * of their object shadows, the sorted translucency's combination where the project sorts it, the
  * temporal pass's steps over smaller translucency, the water's subgroup tile list, the kernels of
  * the tree the cut follows, the root boxes kernel and the composition's kernels whatever the scene
- * holds —, started after every program a frame binds was asked: by each frame entry, and by prepare
+ * holds, the one-pass shadow projection's variant the per-light path falls back to —, started after every program a frame binds was asked: by each frame entry, and by prepare
  * once those the first image binds landed (`finishPreparation`), so they never delay it; the image
  * that first needs one finds it made.
  */
@@ -308,4 +309,5 @@ export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   startOitStages(rt, device)
   startTaaReach(rt, device)
   startWaterWaved(rt, device)
+  startOnePassVariants(rt)
 }
