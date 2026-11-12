@@ -30,12 +30,12 @@ test('the layouts hold the edge bounds where the device grants a storage buffer 
     [false, true].map((sorts) => holdsShadowEdges(blendLayoutsFor(deviceOf(n), false, sorts).full))
   assert.deepEqual([8, 9, 10, 11].map(grantedTo), [
     [false, false],
-    [false, false],
+    [true, false],
     [true, false],
     [true, true],
   ])
-  const small = blendLayoutsFor(deviceOf(9), false),
-    large = blendLayoutsFor(deviceOf(10), false)
+  const small = blendLayoutsFor(deviceOf(8), false),
+    large = blendLayoutsFor(deviceOf(9), false)
   assert.equal(edgesOf(small.full), undefined)
   assert.equal(holdsShadowEdges(small.full), false)
   for (const layout of [large.full, large.filtered]) {
@@ -81,8 +81,8 @@ test('every pipeline drawn over a layout holding the bounds fits the device that
       if (!holdsShadowEdges(full)) continue
       granted++
       // The groups past the blend's of the pipelines that bind the most storage buffers in their fragment stage: the
-      // water's and the front's cut stage in a world that holds an exclusion volume (`waterPipelines.ts`, `frontStage.ts`),
-      // the sorted layers' collect (`oitPipelines.ts`).
+      // water's and the front's cut stage in a world that holds an exclusion volume (`waterPipelines.ts`, `frontStage.ts`:
+      // its table a texture, no storage buffer past the blend's), the sorted layers' collect (`oitPipelines.ts`).
       const after = [
         [...reflectedGroups(device), waterGroupLayout(device, true)],
         [emptyLayout(device), waterTableLayout(device)],
@@ -93,5 +93,5 @@ test('every pipeline drawn over a layout holding the bounds fits the device that
         assert.ok(bound <= storage, `${bound} storage buffers of ${storage}, sorted ${sorts}`)
       }
     }
-  assert.equal(granted, 3, 'ten storage buffers without sorting, eleven with')
+  assert.equal(granted, 4, 'nine storage buffers without sorting, eleven with')
 })
