@@ -2,7 +2,7 @@ import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { RAD2DEG } from '../../../../math/src/constants.ts'
 import {
-  CAPSULE_SHADOW_VIEW_RULES,
+  CAPSULE_SHADOW_RULES,
   capsuleIndirectOn,
   type CapsuleShadowSettings,
 } from '../../../../sdk-core/src/contracts/capsuleShadowOptions.ts'
@@ -156,7 +156,7 @@ function capsuleObjectsOf(rt: WebgpuPagesRuntime): readonly CapsuleObject[] {
 
 /** The view's capsule shadow settings, read for the image. */
 const capsuleSettingsOf = (rt: WebgpuPagesRuntime) =>
-  resolveSettingsInto(CAPSULE_SHADOW_VIEW_RULES, rt.context, settings)
+  resolveSettingsInto(CAPSULE_SHADOW_RULES, rt.context, settings)
 
 function describe(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   describeImage(image, rt, cam)

@@ -88,7 +88,8 @@ const VOXEL_AND_ASSEMBLY_SETTINGS = /* @__PURE__ */ (() =>
       `The level of the mesh's DAG from which every group is voxels, whatever its triangles' error: 0 leaves a group voxels only where they are finer than its triangles; from 1, every group of that level or above is voxels (default ${rules.voxelLevel.default}).`,
     ),
     // Any finite number: the schema bounds nothing, as the rule (`ANY_NUMBER`) does not.
-    voxelBackUp: num(
+    voxelBackUp: ruleSchema(
+      rules.voxelBackUp,
       `How far back, in voxel sides, each ray of a voxel starts before it: a ray whose nearest hit lies in that stretch counts neither as a hit nor as a miss. Not read with voxelSeparable (default ${rules.voxelBackUp.default}).`,
     ),
     voxelSeparable: ruleSchema(

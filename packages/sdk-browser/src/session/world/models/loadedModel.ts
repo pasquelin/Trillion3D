@@ -42,7 +42,12 @@ export type ModelScene = Omit<ExplorerScene, 'worldRoots' | 'ragdoll'>
  *  times the set of source nodes that do moved, and whether source node `node` does — the cells
  *  that draw the model hold it (no cell draws it, or a placed cell does) and the page did not set
  *  it aside (`setNodeCollision`). A body or a collider lives while its node is held. */
-export type ModelCollides = { readonly changes: number; holds(node: number): boolean }
+export type ModelCollides = {
+  /** How many times the set of collision source nodes has changed. */
+  readonly changes: number
+  /** Whether source node `node` collides: its cells hold it and the page did not set it aside. */
+  holds(node: number): boolean
+}
 
 /** A compiled model as the world holds it: its manifest, and the graph its loader built. */
 export type ModelRecord = {

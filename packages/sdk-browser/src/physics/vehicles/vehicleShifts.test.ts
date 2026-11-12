@@ -1,6 +1,7 @@
 // The gearbox's three times — `switchTime`, `clutchReleaseTime`, `switchLatency` — timed on the
 // committed module, each varied alone, the other two held at 0: each test fails if
-// `vehicleSettings.cpp` ignores its word (its default is Jolt's own) or reads it at another's.
+// `vehicleSettings.cpp` ignores its word (its default is the physics module's own) or reads it at
+// another's.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { VehicleOptions } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'

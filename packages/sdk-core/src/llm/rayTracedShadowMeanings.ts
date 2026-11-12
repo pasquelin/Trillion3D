@@ -15,7 +15,7 @@ export const RAY_TRACED_SHADOW_MEANINGS: Readonly<Record<RayTracedShadowField, s
   rayTracedShadowsSamplesPerPixel:
     "The rays a pixel casts to each light (-1, the default, leaves it to the light's rayTracedShadowSamplesPerPixel, 1 by default).",
   rayTracedShadowsNormalBias:
-    "The most, in centimetres (0.1 by default, at least 0.01), a shadow ray's start is moved along the surface normal to leave the triangle it starts on.",
+    "The most, in centimetres (0.1 by default, used from 0.01 up; a value below is raised to 0.01), a shadow ray's start is moved along the surface normal to leave the triangle it starts on.",
   rayTracedShadowsAvoidSelfIntersectionTraceDistance:
     "The length, in centimetres (1 by default), of the short first ray that leaves the pixel's own surface behind, culling back faces; 0 casts no such ray.",
   rayTracedShadowsTwoSidedGeometry:
