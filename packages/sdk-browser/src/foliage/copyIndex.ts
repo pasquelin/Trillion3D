@@ -54,12 +54,15 @@ const outward = (x: number, down: boolean) =>
 const room = (built: number) => Math.max(64, 4 * Math.ceil(Math.sqrt(built)))
 
 /** Copies `from` to `to`, written since `index` was built, listed apart, each once — or the list
- *  outgrown. */
+ *  outgrown by the copies it does not hold yet: a run written again and again takes its room once.
+ *  The count stops past the room left, so a long run costs the room, not its length. */
 function noteMoved(index: CopyIndex, from: number, to: number) {
   const last = Math.min(to, index.stale.length - 1)
   if (index.outgrown || last < from) return
-  if (index.listed + last - from + 1 > room(index.boxes.length / 6))
-    return void (index.outgrown = true)
+  const left = room(index.boxes.length / 6) - index.listed
+  let fresh = 0
+  for (let k = from; k <= last && fresh <= left; k++) if (!index.stale[k]) fresh++
+  if (fresh > left) return void (index.outgrown = true)
   for (let k = from; k <= last; k++) {
     if (index.stale[k]) continue
     index.stale[k] = 1
