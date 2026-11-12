@@ -1,5 +1,6 @@
 import { nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
+import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
 import { distanceSqVector3, dotVector3 } from '../../../../math/src/vector/vector.ts'
 import {
   BIN_BASE_DISTANCE,
@@ -10,8 +11,8 @@ import {
   type CardLimits,
 } from './cardResolution.ts'
 import type { MeshCardsInstance } from './cardTypes.ts'
-import { heldUntil, roomOf } from './eyeTravel.ts'
-import type { SurfaceCache } from './state.ts'
+import { createWatch, heldUntil, roomOf, type Watch } from './eyeTravel.ts'
+import type { HeldRequest, IndexList, SurfaceCache, SurfaceRequest } from './state.ts'
 
 /**
  * WHAT THE LAW LAST SAID OF A MESH CARDS, so that an image asks it only about the mesh cards whose answers may have
@@ -30,6 +31,48 @@ import type { SurfaceCache } from './state.ts'
  * (`askAgain`) when it is made, when one of its cards gets its coarsest mip (its request is served), and when a new
  * scale gives its cards other boxes; a move or a turn has the eyes measured again in its space (`lookAgain`).
  */
+
+/** What the law's asking of the mesh cards keeps between images (`planRequests`). */
+export interface MeshCardsLaw {
+  /** The mesh cards whose answers hold until the eyes travel past them, and the odometer's epoch they were given
+   *  under. */
+  readonly watch: Watch
+  /** The mesh cards asked again at the next image, by index: made, moved, a card served, or gone; `sorting`, what
+   *  their sort works through (`sortStable`). */
+  readonly due: IndexList
+  sorting: Int32Array
+  /** The mesh cards whose cards asked for their coarsest mip when last asked, ascending, `waitingCount` of them;
+   *  `next`, the list the next image writes. */
+  waiting: Int32Array
+  waitingCount: number
+  next: Int32Array
+  /** The image's requests in the order they are cut, the first `requestCount` of `requests` (written in place, never
+   *  made shorter: an image makes no list), among them the finer pages the feedback asked for (the first of
+   *  `finer`, held and written again by each image); the cards it takes out of the atlas, the requests in each bin,
+   *  and the requests it serves. */
+  readonly requests: SurfaceRequest[]
+  requestCount: number
+  readonly finer: HeldRequest[]
+  readonly hide: IndexList
+  readonly histogram: Int32Array
+  readonly served: SurfaceRequest[]
+}
+
+/** A law that holds no answer: its first image asks every mesh cards. */
+export const createLaw = (): MeshCardsLaw => ({
+  watch: createWatch(),
+  due: createMarkedList(),
+  sorting: new Int32Array(64),
+  waiting: new Int32Array(64),
+  waitingCount: 0,
+  next: new Int32Array(64),
+  requests: [],
+  requestCount: 0,
+  finer: [],
+  hide: createMarkedList(),
+  histogram: new Int32Array(DISTANCE_BINS),
+  served: [],
+})
 
 /** The law asks `instance` about its cards at the next image, whatever it said: it is new or gone, one of its cards
  *  was served, or its boxes changed. */

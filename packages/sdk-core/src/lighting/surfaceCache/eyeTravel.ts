@@ -6,7 +6,8 @@ import type { Vec3 } from './cardTypes.ts'
 
 /**
  * THE EYES' ODOMETER, and the answers it keeps until the eyes may have changed them: an image of the surface cache asks
- * again only what the eyes' travel can have changed (`cullPlacements`, `planRequests`, `requests.ts`).
+ * again only what the eyes' travel can have changed (`cullPlacements`, `placementCull.ts`; `planRequests`,
+ * `requests.ts`).
  *
  * A distance from an eye to a box that holds still moves no more than the eye does, and the least over the eyes no
  * more than the eye that moved most. So the odometer adds, at each image, how far the eye that moved most went since

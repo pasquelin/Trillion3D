@@ -99,7 +99,7 @@ function sinkIndex(list: Int32Array, at: number, count: number, keys: ArrayLike<
 /** Sorts the first `count` indices of `list` by their `keys`, the least first, in place: the heap over a typed
  *  array, `count · log₂ count` steps at most, nothing allocated, past `count` untouched. Indices of one key come in no
  *  set order. The surface cache's adds and removes in the order their placements were made
- *  (`sdk-core/src/lighting/surfaceCache/requests.ts`). */
+ *  (`sdk-core/src/lighting/surfaceCache/placementCull.ts`). */
 export function sortIndicesByKey(list: Int32Array, count: number, keys: ArrayLike<number>) {
   for (let at = (count >> 1) - 1; at >= 0; at--) sinkIndex(list, at, count, keys)
   for (let end = count - 1; end > 0; end--) {
