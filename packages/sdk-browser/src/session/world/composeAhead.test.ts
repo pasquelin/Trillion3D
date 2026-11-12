@@ -23,10 +23,7 @@ import { createWebgpuPagesRuntime, type WebgpuPagesRuntime } from '../../frame/b
 import { composeKernels } from '../../placement/compose/gpuComposeFrame.ts'
 import { ROOT_WORLD_WORDS } from '../../placement/roots/rootWorldSends.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
-import { BEHIND, DESKTOP, ledFrames, ledgerOf } from './programsAhead.fixture.ts'
-
-/** The kernels that compose a moved parent's children, by name (`composeKernels`). */
-const COMPOSE = /^Trillion3D compose (roots|worlds) /
+import { BEHIND, COMPOSE, DESKTOP, ledFrames, ledgerOf } from './programsAhead.fixture.ts'
 
 type World = ReturnType<typeof engineWorld>
 
