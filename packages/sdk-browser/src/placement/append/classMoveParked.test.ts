@@ -15,6 +15,7 @@ import {
 } from './classMove.fixture.ts'
 import { notDrawn } from '../hidden.ts'
 import { releaseWebgpuPlacements } from './webgpuRelease.ts'
+import { drawnBlendItems } from '../../blend/drawnItems.ts'
 
 test('the move back draws the parked generation again in the write itself, no join', async () => {
   const surface = surfaceOf()
@@ -36,6 +37,23 @@ test('the move back draws the parked generation again in the write itself, no jo
   assert.ok(opened.retired && !blended.retired && !blended.parked, 'the blended one drawn')
   assert.equal(notDrawn(item), false, 'its item drawn again')
   assert.equal(source.rows!.blended, true, 'its item reads its row')
+})
+
+test('the last item the pass drew moved out of blend turns the pass off, and the move back turns it on', async () => {
+  const surface = surfaceOf()
+  const { rt } = await movingSession([rowSource(surface)])
+  assert.equal(drawnBlendItems(rt.blendState), 0, 'opened opaque: the pass draws none')
+  writeMode(rt, [surface], 'blend', 0.5)
+  await imagesUntil(rt, () => still(rt))
+  assert.equal(drawnBlendItems(rt.blendState), 1, 'its item drawn')
+  // The runs of the last image prepared.
+  rt.blendState.runCount = 2
+  assert.equal(writeMode(rt, [surface], 'opaque'), undefined, 'moved back, in the write')
+  assert.equal(drawnBlendItems(rt.blendState), 0, 'no item drawn: no image prepares the pass')
+  assert.equal(rt.blendState.runCount, 0, 'no run left for the water nor the translucency volume')
+  assert.equal(writeMode(rt, [surface], 'blend', 0.5), undefined, 'blended again, in the write')
+  assert.equal(drawnBlendItems(rt.blendState), 1, 'its item drawn again: the pass prepared again')
+  assert.equal(rt.blendState.retiredItems, 0, 'none of its items retired')
 })
 
 test('toggled blended and opaque four times, a source holds one generation per class, never one per write', async () => {

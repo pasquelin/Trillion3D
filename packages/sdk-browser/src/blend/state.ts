@@ -91,6 +91,9 @@ export function createWebgpuBlendState(context: SkyQualityOptions = {}) {
     /** Whether the translucent programs read the clouds' shade at each vertex. */
     cloudShade: readSetting(SKY_QUALITY_RULES, context, 'cloudShadowOnTranslucent'),
     blendGpu,
+    /** How many of `blendGpu` a class move retired (`BlendGpuItem.retired`): the others are those
+     *  the pass draws (`drawnItems.ts`). */
+    retiredItems: 0,
     /** The draws' index by node, its slots made at its first read (`../frame/render/movedNode.ts`). */
     blendIndex: { revision: 0 } as NodeIndex,
     visibleBlend,
