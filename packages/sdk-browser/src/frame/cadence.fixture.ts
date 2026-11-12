@@ -14,8 +14,15 @@ type Control = ReturnType<typeof createScaleControl>
 type At = { refresh: number; free: number; busy?: number }
 /** How the page runs: the display's refresh, ms; whether the image is drawn at the controller's
  *  scale (`steer`) or at 1, a fixed one; the main thread's ms a frame at refresh `k` holds; whether
- *  its images are withheld from the page while its view loads (`withheld`). */
-type Page = { period?: number; steer?: boolean; cpu?: (k: number) => number; withheld?: boolean }
+ *  its images are withheld from the page while its view loads (`withheld`); the refresh from which
+ *  a view is drawn beside the main one (`beside`, none by default). */
+type Page = {
+  period?: number
+  steer?: boolean
+  cpu?: (k: number) => number
+  withheld?: boolean
+  beside?: number
+}
 
 /**
  * A page for `seconds` on a display refreshing every `period` ms, from `at`: at each refresh `k` the
@@ -28,15 +35,16 @@ type Page = { period?: number; steer?: boolean; cpu?: (k: number) => number; wit
  * `presentsAfter` ticks later — before any frame drawn at that tick —, the device running that copy
  * after all the work submitted before it, and it is shown at the first refresh after its copy ends
  * and after its tick; a frame drawn while an image is owed past its tick sends its work at that
- * image's tick, right after its copy (`loop/slot.ts`). Returns when each image was begun — the
- * world's time it draws — and shown.
+ * image's tick, right after its copy (`loop/slot.ts`) — but beside a view, where the image owed
+ * goes on the canvas first. Returns when each image was begun — the world's time it draws — and
+ * shown.
  */
 export function run(
   control: Control,
   seconds: number,
   gpu: (k: number, s: number) => number,
   at: At = { refresh: 0, free: 0 },
-  { period = HZ120, steer = false, cpu, withheld = false }: Page = {},
+  { period = HZ120, steer = false, cpu, withheld = false, beside = Infinity }: Page = {},
 ) {
   const shown: number[] = [],
     begun: number[] = [],
@@ -58,13 +66,14 @@ export function run(
     }
     if (t < (at.busy ?? 0) - 1e-9) continue
     while (owed.length && owed[0].due <= k) put(k)
-    if (control.skips(t)) continue
+    const alone = k < beside
+    if (control.skips(t, true, alone)) continue
     if (sends.filter(({ sent, end }) => sent < t - 1e-9 && end > t + 1e-9).length >= QUEUED) {
       saturated++
       continue
     }
     // An image still owed is put on the canvas at its tick, this frame's work sent behind it.
-    const due = owed.length ? owed[0].due : k
+    const due = owed.length && alone ? owed[0].due : k
     while (owed.length) put(due)
     control.tick(t, true, withheld)
     const s = steer ? control.wanted() : 1,

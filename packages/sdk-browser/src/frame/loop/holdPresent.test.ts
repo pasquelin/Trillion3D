@@ -232,6 +232,17 @@ test('paced at five, the image goes on the canvas at the last tick of its slot, 
   assert.deepEqual(spent(), [1, 1])
 })
 
+test('a still frame drawn while the last image is owed at its slot puts nothing on the canvas before it', async () => {
+  const { rt, device, spent, draw } = await paced(2)
+  assert.equal(draw(0), 0)
+  // The loop's tick at refresh 1, its image the only one drawn, before the image's slot at 2.
+  presentAtSlot(rt, HZ120, false, true, true)
+  assert.equal(holdWebgpuFrame(rt, device), true)
+  assert.deepEqual(spent(), [0, 0], 'held, it presents nothing before that slot')
+  presentAtSlot(rt, 2 * HZ120, true, true, true)
+  assert.deepEqual(spent(), [1, 1], 'put on the canvas at refresh 2')
+})
+
 test('at every refresh, or under a view placed over the main canvas, the image leaves with its submit', async () => {
   const { rt, hold, draw } = await paced(0)
   assert.equal(draw(0), 1, 'at every refresh')
