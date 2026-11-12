@@ -144,7 +144,7 @@ test('the table prints the booked sum beside the frame time, the detail the pass
   )
   assert.ok(
     text.includes(
-      'SLOW SEGMENTS, their play played again and replaced:\n- play 3, move: 9.00 ms against the plays’ median 4.00 ms (2.25×); GPU gauge through it 3 % median, 5 % highest, 20 readings',
+      'SLOW SEGMENTS, their play played again and replaced:\n- play 3, move: 9.00 ms against the plays’ median 4.00 ms (2.25×); GPU use through it, the bench’s own frames included: 3 % median, 5 % highest, 20 readings',
     ),
   )
   assert.ok(!text.includes('STILL SLOW'), 'none still slow')
