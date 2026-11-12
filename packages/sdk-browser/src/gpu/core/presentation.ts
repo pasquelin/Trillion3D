@@ -4,7 +4,7 @@ import { createPresent, type PresentRect } from './presentAt.ts'
 import { canvasImageKept, canvasImageReplaced, closeCanvasImage } from './canvasHandover.ts'
 import { CANVAS_FORMAT } from './canvasFormat.ts'
 import { drawingShown, drawingSize, drawingWithdrawn, presentDrawingSize } from './drawingSize.ts'
-import { canvasRecord } from './canvasRecord.ts'
+import { canvasImage, canvasRecord, type CanvasImage } from './canvasRecord.ts'
 
 /** Configures `context` on `device` itself — WebGPU refuses a session's handle, no `GPUDevice` —:
  *  configuring blanks the canvas, so the image of a closed session stays until this one draws. */
@@ -36,7 +36,8 @@ function canvasHold(
   let configured = false,
     shown: GPUTexture | undefined,
     keeper: CanvasKeeper | undefined
-  const record = canvasRecord(canvas)
+  const record = canvasRecord(canvas),
+    kept = canvasImage()
   const configure = () => {
     if (configured) return
     configureCanvas(device, canvas, context, format)
@@ -61,10 +62,11 @@ function canvasHold(
       record.taken(shown)
       return shown.createView()
     },
-    /** What gives back the image the canvas's own view shows (`keepWith`). */
+    /** What gives back the image the canvas's own view shows (`keepWith`), into `kept`. */
     get keeper() {
       return keeper
     },
+    kept,
     keepWith: (keep: CanvasKeeper) => void (keeper = keep),
     /** `texture`, taken by a view placed on the canvas, is the canvas's this task (`taken`). */
     adopt(texture: GPUTexture) {
@@ -79,9 +81,10 @@ function canvasHold(
   })
 }
 
-/** What gives back the image the canvas's own view shows — the display that holds it, composed
- *  again where it went to the canvas alone, at its size —, none where none holds one. */
-export type CanvasKeeper = () => { image: GPUTexture; width: number; height: number } | undefined
+/** What writes the image the canvas's own view shows into `into` — the display that holds it, at
+ *  its size, and the rectangle of the canvas that view presents at —: false where none holds one.
+ *  `into` is the presenter's record, made once: no ask allocates an answer. */
+export type CanvasKeeper = (into: CanvasImage) => boolean
 
 /** Unconfigures `context`, once no session follows on a kept canvas (`closeCanvasImage`). */
 function withdraw(canvas: HTMLCanvasElement, context: GPUCanvasContext) {
@@ -118,22 +121,32 @@ export function createGpuPresenter(device: GPUDevice, canvas: HTMLCanvasElement)
   }
 }
 
-/** The image the canvas's own view shows (`keepWith`) drawn whole into `texture`, a texture a view
- *  placed on the canvas took first this task, with `encoder` — the placed view's own, its
+/** The image the canvas's own view shows (`keepWith`) drawn into `texture` as that view presents
+ *  it — whole, or at its rectangle of `canvas` the rest cleared (`world.viewport`) —, a texture a
+ *  view placed on the canvas took first this task, with `encoder` — the placed view's own, its
  *  rectangle drawn after it in the same command buffer, no submit more —: the texture is the
- *  canvas's from then on (`adopt`), and holds that image once submitted. False where there is none
- *  to put back, or the program compiles. */
+ *  canvas's from then on (`adopt`), and holds that image once submitted. False while the program
+ *  compiles — the image not even asked —, or where there is none to put back. */
 function keepInto(
   hold: ReturnType<typeof canvasHold>,
   program: ReturnType<typeof createPresent>,
+  canvas: HTMLCanvasElement,
   encoder: GPUCommandEncoder,
   texture: GPUTexture,
 ) {
-  const kept = hold.keeper?.()
-  if (!kept || !program.ready()) return false
+  const { kept } = hold
+  if (!program.ready() || !hold.keeper?.(kept)) return false
   hold.adopt(texture)
-  program.whole(encoder, texture.createView(), kept.image)
-  hold.composed(kept.image, kept.width, kept.height)
+  const view = texture.createView(),
+    image = kept.image!
+  if (!kept.inRect) {
+    program.whole(encoder, view, image)
+    hold.composed(image, kept.width, kept.height)
+    return true
+  }
+  const { width: across, height: down } = drawingSize(canvas)
+  program.at(encoder, view, image, kept.rect, canvas, true)
+  hold.composed(image, across, down, kept.rect)
   return true
 }
 
@@ -179,7 +192,7 @@ const presentOn =
       // shows is put back first, in this encoder (`keepInto`), never a blank canvas with this
       // view alone on it; none to put back, this view draws nothing on it.
       const current = context.getCurrentTexture()
-      if (current === hold.shown || keepInto(hold, program, encoder, current))
+      if (current === hold.shown || keepInto(hold, program, canvas, encoder, current))
         program.at(encoder, current.createView(), image, at, canvas, false, frame)
       return true
     }

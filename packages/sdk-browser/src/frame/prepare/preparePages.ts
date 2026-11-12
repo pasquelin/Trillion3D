@@ -79,7 +79,7 @@ function preparePresenter(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
   const surface = context.gpuCanvas ?? globalThis.document?.createElement('canvas')
   gpu.presenter = surface && createGpuPresenter(gpuDevice, surface)
   // A view placed on this canvas that takes its texture first in a task puts this image back first.
-  gpu.presenter?.keepWith(() => mainCanvasImage(rt))
+  gpu.presenter?.keepWith((into) => mainCanvasImage(rt, into))
   if (gpu.presenter) grantCapability(capabilities, 'direct WebGPU present')
   diag.engineDiagnostic('gpu-presentation', 'GPU presentation initialised', {
     mode: context.gpuCanvas ? 'direct-canvas' : gpu.presenter ? 'offscreen-canvas' : 'texture-only',
