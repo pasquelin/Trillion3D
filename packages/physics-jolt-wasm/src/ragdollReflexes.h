@@ -39,9 +39,10 @@
 //    from rest —, its target following ξ for the first `STEP_RETARGET` of the swing, and stands
 //    where its foot came down on the ground — come down on none, it hangs; off the ground past
 //    `HOP_TIME`, both do, coming to hang under the body over `HANG_TIME` —; a step longer than
-//    `step.reach`·balance legs, `step.most` steps in a row, no foot down for `UNSUPPORTED_TIME`, a
-//    step on its way or not, the trunk tilted past 60° or the pelvis dropped `DROP_LOST` of a leg
-//    lose the balance: the holds let go and the body falls. So does a fall the balance never saw
+//    `step.reach`·balance legs, `step.most` steps in a row, no foot down for longer than a fall of
+//    `fall.land` lasts — from less it lands on its feet; never sooner than `UNSUPPORTED_TIME`,
+//    and no later when a lift or its own grip holds it up —, a step on its way or not, the trunk tilted past 60° or the pelvis dropped `DROP_LOST` of a
+//    leg lose the balance: the holds let go and the body falls. So does a fall the balance never saw
 //    — off, or on legs the animation moves —: the root dropped below half its standing height
 //    (`RAGDOLL_STATUS_FALLEN`).
 // 2. BRACE (`ragdollBrace.cpp`), falling: the impact is predicted from the chest's ballistic path,

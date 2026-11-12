@@ -9,6 +9,8 @@
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Constraints/DistanceConstraint.h>
 
+#include <array>
+
 using namespace JPH;
 
 namespace trillion {
@@ -24,8 +26,9 @@ constexpr uint32_t QUIET = bit(ACT_HEALTH) | bit(ACT_FATIGUE) | bit(ACT_INJURED_
 /// The acts that keep the body moving while they are on: its reflexes are not at rest.
 constexpr uint32_t MOVING = bit(ACT_FORCE_LEAN) | bit(ACT_PEDAL) | bit(ACT_CIRCLE_ARMS) | bit(ACT_SHIVER) | bit(ACT_SPASM) |
                             bit(ACT_FLAIL) | bit(ACT_SWAY) | bit(ACT_FLINCH) | bit(ACT_DODGE) | bit(ACT_FORCE) | bit(ACT_YANK) |
-                            bit(ACT_DRAG) | bit(ACT_LIFT) | bit(ACT_BLAST) | bit(ACT_STREAM) | bit(ACT_RECOIL) | bit(ACT_AFLOAT);
-/// The pulls, each with a rope.
+                            bit(ACT_DRAG) | bit(ACT_LIFT) | bit(ACT_BLAST) | bit(ACT_STREAM) | bit(ACT_RECOIL) | bit(ACT_AFLOAT) |
+                            bit(ACT_STRIKE);
+/// The pulls, each with a rope — and one more for its part's twin.
 constexpr uint32_t PULLS = bit(ACT_YANK) | bit(ACT_DRAG) | bit(ACT_LIFT);
 
 /// A rope along a way ends this far off, metres; its spring, Hz, critically damped: soft enough to
@@ -52,6 +55,7 @@ float lastOf(const Rig &rig, uint32_t act) {
     case ACT_YANK: return std::max(rig.tuned[TUNE_PULL_TIME], 1e-3f);
     case ACT_BLAST: return std::max(rig.tuned[TUNE_BLAST_STUN], 1e-3f);
     case ACT_RECOIL: return std::max(rig.tuned[TUNE_RECOIL_TIME], 1e-3f);
+    case ACT_STRIKE: return std::max(rig.tuned[TUNE_STRIKE_TIME], 1e-3f);
     default: return 0;
   }
 }
@@ -250,8 +254,32 @@ void kick(Rig &rig, Act &act, Vec3 up) {
 /// The part `act` is on: the one asked, else the chest.
 int partOf(const Rig &rig, const Act &act) { return act.part >= 0 ? act.part : rig.reflexes.chest; }
 
-/// The rope of pull `kind`.
-int ropeOf(uint32_t kind) { return kind == ACT_YANK ? 0 : kind == ACT_DRAG ? 1 : 2; }
+/// The part of the other side that is part `on`'s twin — the same link of its other arm or leg —;
+/// -1 for a part that has none.
+int twinOf(const Rig &rig, int on) {
+  const Reflexes &r = rig.reflexes;
+  for (int s = 0; s < 2; ++s) {
+    const Arm &arm = r.arms[s], &other = r.arms[1 - s];
+    if (on == arm.upper) return other.upper;
+    if (on == arm.lower) return other.lower;
+    if (on == arm.hand) return other.hand;
+    const Leg &leg = r.legs[s], &across = r.legs[1 - s];
+    if (on == leg.thigh) return across.thigh;
+    if (on == leg.calf) return across.calf;
+    if (on == leg.foot) return across.foot;
+  }
+  return -1;
+}
+
+/// The parts `act` is on: the one asked (`partOf`) and, asked with its twin (`ACT_FLAG_TWIN`), the
+/// same part of the other side; -1 for none.
+std::array<int, 2> partsOf(const Rig &rig, const Act &act) {
+  int on = partOf(rig, act);
+  return {on, act.flags & ACT_FLAG_TWIN ? twinOf(rig, on) : -1};
+}
+
+/// The first rope of pull `kind`: its part's, its twin's the next.
+int ropeOf(uint32_t kind) { return kind == ACT_YANK ? 0 : kind == ACT_DRAG ? 2 : 4; }
 
 /// Takes rope `n` out.
 void dropRope(Acts &a, int n) {
@@ -260,40 +288,53 @@ void dropRope(Acts &a, int n) {
   a.rope[n] = nullptr;
 }
 
-/// Reels pull `kind`'s rope in by a step of `dt`: made, from where its part stands, to its point —
-/// far along its way; a lift with neither, `pull.lift` above —, then shortened at its speed while it bears less than its most
+/// Takes the ropes of pull `kind` out.
+void dropRopes(Acts &a, uint32_t kind) {
+  dropRope(a, ropeOf(kind));
+  dropRope(a, ropeOf(kind) + 1);
+}
+
+/// Reels the ropes of pull `kind` in by a step of `dt` — its part's, and its twin's when asked —:
+/// each made, from where its part stands, to the act's point — far along its way; a lift with
+/// neither, `pull.lift` above —, then shortened at its speed while it bears less than its most
 /// (`pull.force`), slowing to a stop as it nears it.
 void reel(Rig &rig, uint32_t kind, const Act &act, float w, float dt) {
   Reflexes &r = rig.reflexes;
   Acts &a = r.acts;
-  int n = ropeOf(kind), on = partOf(rig, act);
-  const RagdollPartState &part = rig.parts[on];
-  if (part.driveKinematic || w <= 0 || !(act.flags & ACT_FLAG_ON)) return dropRope(a, n);
-  BodyID id = rig.ragdoll->GetBodyID(on);
-  if (!a.rope[n]) {
-    // With neither a point nor a way, a lift goes up by `pull.lift`; another pull has no rope.
-    Vec3 way = act.at.NormalizedOr(Vec3::sZero()), end = part.nowCentre + way * ROPE_FAR;
-    if (kind == ACT_LIFT && way.IsNearZero()) end = part.nowCentre + upward() * rig.tuned[TUNE_PULL_LIFT];
-    Body *body = world().system->GetBodyLockInterfaceNoLock().TryGetBody(id);
-    if (!body || (pointed(act) ? !pointOf(act, end) : end == part.nowCentre)) return;
-    DistanceConstraintSettings settings;
-    settings.mSpace = EConstraintSpace::WorldSpace;
-    settings.mPoint1 = RVec3(end);
-    settings.mPoint2 = RVec3(part.nowCentre);
-    settings.mMinDistance = 0;
-    settings.mMaxDistance = a.ropeLength[n] = (end - part.nowCentre).Length();
-    settings.mLimitsSpringSettings = SpringSettings(ESpringMode::FrequencyAndDamping, ROPE_HZ, 1.0f);
-    settings.mConstraintPriority = HOLD_PRIORITY;
-    a.rope[n] = settings.Create(Body::sFixedToWorld, *body);
-    world().system->AddConstraint(a.rope[n]);
+  std::array<int, 2> parts = partsOf(rig, act);
+  for (int k = 0; k < 2; ++k) {
+    int n = ropeOf(kind) + k, on = parts[k];
+    if (on < 0 || rig.parts[on].driveKinematic || w <= 0 || !(act.flags & ACT_FLAG_ON)) {
+      dropRope(a, n);
+      continue;
+    }
+    const RagdollPartState &part = rig.parts[on];
+    BodyID id = rig.ragdoll->GetBodyID(on);
+    if (!a.rope[n]) {
+      // With neither a point nor a way, a lift goes up by `pull.lift`; another pull has no rope.
+      Vec3 way = act.at.NormalizedOr(Vec3::sZero()), end = part.nowCentre + way * ROPE_FAR;
+      if (kind == ACT_LIFT && way.IsNearZero()) end = part.nowCentre + upward() * rig.tuned[TUNE_PULL_LIFT];
+      Body *body = world().system->GetBodyLockInterfaceNoLock().TryGetBody(id);
+      if (!body || (pointed(act) ? !pointOf(act, end) : end == part.nowCentre)) continue;
+      DistanceConstraintSettings settings;
+      settings.mSpace = EConstraintSpace::WorldSpace;
+      settings.mPoint1 = RVec3(end);
+      settings.mPoint2 = RVec3(part.nowCentre);
+      settings.mMinDistance = 0;
+      settings.mMaxDistance = a.ropeLength[n] = (end - part.nowCentre).Length();
+      settings.mLimitsSpringSettings = SpringSettings(ESpringMode::FrequencyAndDamping, ROPE_HZ, 1.0f);
+      settings.mConstraintPriority = HOLD_PRIORITY;
+      a.rope[n] = settings.Create(Body::sFixedToWorld, *body);
+      world().system->AddConstraint(a.rope[n]);
+    }
+    auto &rope = static_cast<DistanceConstraint &>(*a.rope[n]);
+    float most = rig.tuned[TUNE_PULL_FORCE] * w * r.mass * STANDARD_GRAVITY;
+    float bore = std::abs(rope.GetTotalLambdaPosition()) / dt;
+    float pace = most > 0 ? Clamp((most - bore) / (ROPE_EASE * most), 0.0f, 1.0f) : 0.0f;
+    a.ropeLength[n] = std::max(0.0f, a.ropeLength[n] - act.value * pace * dt);
+    rope.SetDistance(0, a.ropeLength[n]);
+    world().system->GetBodyInterfaceNoLock().ActivateBody(id);
   }
-  auto &rope = static_cast<DistanceConstraint &>(*a.rope[n]);
-  float most = rig.tuned[TUNE_PULL_FORCE] * w * r.mass * STANDARD_GRAVITY;
-  float bore = std::abs(rope.GetTotalLambdaPosition()) / dt;
-  float pace = most > 0 ? Clamp((most - bore) / (ROPE_EASE * most), 0.0f, 1.0f) : 0.0f;
-  a.ropeLength[n] = std::max(0.0f, a.ropeLength[n] - act.value * pace * dt);
-  rope.SetDistance(0, a.ropeLength[n]);
-  world().system->GetBodyInterfaceNoLock().ActivateBody(id);
 }
 
 /// What a fluid of `density`, kg/m³, going `past` `part` pushes it by, N: as its side's area and
@@ -466,6 +507,10 @@ void ask(Rig &rig, uint32_t kind, Act &act, Vec3 up, float dt) {
       if (act.kept.GetX() != a.weigh || starts) weigh(rig, a.weigh);
       act.kept = Vec3(a.weigh, 0, 0);
       break;
+    case ACT_STRIKE:
+      // Its weight goes behind the blow.
+      a.lean += wayOf(rig, act, r.own, up) * (rig.tuned[TUNE_STRIKE_LEAN] * w);
+      break;
     case ACT_AFLOAT:
       // More than half under, the water bears it: it floats as one nothing weighs on.
       a.floats = a.floats || sunk(rig, act, up) * w >= 0.5f;
@@ -534,7 +579,7 @@ void endAct(Rig &rig, uint32_t kind) {
   Acts &a = rig.reflexes.acts;
   if (kind == ACT_WEIGHTLESS) weigh(rig, 1);
   if (kind == ACT_FRICTION) rub(rig, 1);
-  if (PULLS & bit(kind)) dropRope(a, ropeOf(kind));
+  if (PULLS & bit(kind)) dropRopes(a, kind);
   a.all[kind] = Act{};
 }
 
@@ -618,6 +663,23 @@ void clutch(Rig &rig, const Act &act, float w, Pose pose) {
     const Arm &arm = rig.reflexes.arms[s];
     bool own = on == arm.upper || on == arm.lower || on == arm.hand;
     if (sided(act, s) && !own && armFree(rig, s)) reachWound(rig, s, at, w, up, pose);
+  }
+}
+
+/// Throws the free hands asked of `act` at what it is about — its point; along a way, as far as
+/// the arm reaches —, no farther than the arm reaches, its muscles raised to `strike.tone`: out as
+/// the act comes on, back as it goes.
+void strikeArms(Rig &rig, const Act &act, float w, Pose pose) {
+  float muscle = rig.tuned[TUNE_STRIKE_TONE];
+  Vec3 up = upward(), right = frontAs(rig, pose).Cross(up);
+  for (int s = 0; s < 2; ++s) {
+    if (!sided(act, s) || !armFree(rig, s)) continue;
+    const Arm &arm = rig.reflexes.arms[s];
+    Vec3 shoulder = shoulderOf(rig, arm, pose), goal = shoulder + act.at.NormalizedOr(Vec3::sZero()) * ROPE_FAR;
+    if (pointed(act) && !pointOf(act, goal)) continue;
+    float reach = arm.upperLength + arm.lowerLength, far = (goal - shoulder).Length();
+    if (far > reach) goal = shoulder + (goal - shoulder) * (reach / far);
+    handTo(rig, s, goal, right * (s ? 1.0f : -1.0f) - up, std::min(w, 1.0f), pose, muscle, muscle);
   }
 }
 
@@ -742,7 +804,7 @@ bool setAct(Rig &rig, const uint32_t *w) {
     if (!bodyOf(w[4], body)) body = BodyID();
     bool anew = !was || lastOf(rig, kind) > 0;
     // A pull asked anew, or of another part or point, is another rope's.
-    if (PULLS & bit(kind)) dropRope(a, ropeOf(kind));
+    if (PULLS & bit(kind)) dropRopes(a, kind);
     act.flags = w[3];
     act.body = body;
     act.part = part == MISS ? -1 : int(part);
@@ -809,6 +871,7 @@ void poseActs(Rig &rig, Pose pose) {
   if (float w = shareOf(a, ACT_CIRCLE_ARMS); w > 0) circleArms(rig, a.all[ACT_CIRCLE_ARMS], w, pose);
   if (float w = shareOf(a, ACT_FLAIL); w > 0) beatArms(rig, a.all[ACT_FLAIL].time, w, pose);
   if (float w = shareOf(a, ACT_CLUTCH); w > 0) clutch(rig, a.all[ACT_CLUTCH], w, pose);
+  if (float w = shareOf(a, ACT_STRIKE); w > 0) strikeArms(rig, a.all[ACT_STRIKE], w, pose);
   // Dazed, its head hangs, its neck slack.
   if (float w = shareOf(a, ACT_SWAY); w > 0 && r.head >= 0) {
     bowHead(rig, rig.tuned[TUNE_SWAY_DROOP] * w, 0);
@@ -839,7 +902,8 @@ void actsEnd(Rig &rig, float dt) {
         stayAwake(rig);
         break;
       case ACT_FORCE:
-        if (int on = partOf(rig, act); !rig.parts[on].driveKinematic) {
+        for (int on : partsOf(rig, act)) {
+          if (on < 0 || rig.parts[on].driveKinematic) continue;
           Vec3 force = toward(act, rig.parts[on].nowCentre) * (act.value * w * weight);
           bodies.AddForce(rig.ragdoll->GetBodyID(on), force);
           held += force;
@@ -849,10 +913,12 @@ void actsEnd(Rig &rig, float dt) {
       case ACT_DRAG:
       case ACT_LIFT: {
         reel(rig, kind, act, w, dt);
-        // The pulled limb gives: its muscles let it be drawn out.
-        float give = rig.tuned[TUNE_PULL_GIVE] * w;
-        for (int i = partOf(rig, act); kind == ACT_YANK && i > 0 && !ofTrunk(rig.parts[i]); i = rig.parts[i].parent)
-          rig.parts[i].driveMuscle *= 1 - give, rig.parts[i].driveHold *= 1 - give;
+        // The pulled limb gives: yanked, its muscles let it be drawn out; lifted, its rope carries
+        // it, not the stance's holds — which would keep a body hauled by both wrists on its feet.
+        float give = kind == ACT_YANK ? rig.tuned[TUNE_PULL_GIVE] * w : 0.0f, let = kind == ACT_LIFT ? w : give;
+        for (int on : partsOf(rig, act))
+          for (int i = on; kind != ACT_DRAG && i > 0 && !ofTrunk(rig.parts[i]); i = rig.parts[i].parent)
+            rig.parts[i].driveMuscle *= 1 - give, rig.parts[i].driveHold *= 1 - std::min(let, 1.0f);
         break;
       }
       case ACT_STREAM: held += streamOn(rig, act, w, dt); break;

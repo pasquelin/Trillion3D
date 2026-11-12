@@ -473,11 +473,16 @@ bool balance(Rig &rig, float dt) {
   Polygon support;
   // No sole down, a step on its way or not, counts toward the fall: a step leaves from a foot.
   bool touching = feetDown(rig, at.up, support, dt);
-  if (r.unsupported > UNSUPPORTED_TIME || trunkTilt(rig) < TILT_LOST) return false;
+  if (trunkTilt(rig) < TILT_LOST) return false;
   // Held back at an edge, it leans its weight away from it (`ragdollEdge.cpp`); an act leans it
   // its own way, and may leave it part of its weight (`Acts::lean`, `Acts::weigh`).
   float pull = world().system->GetGravity().Length();
   if (r.acts.live) pull *= r.acts.weigh;
+  // Off the ground it still lands on its feet from a drop its legs take (`fall.land`): lost once
+  // no foot has been down for longer than a fall from that height lasts, never sooner than a hop
+  // — a hop past, at once when a lift or its own grip holds it up: it waits for no landing.
+  float air = r.acts.borne || hangs(rig) ? 0.0f : std::sqrt(2 * rig.tuned[TUNE_FALL_LAND] / std::max(pull, 1e-3f));
+  if (r.unsupported > std::max(UNSUPPORTED_TIME, air)) return false;
   Vec3 reference = pendulumOf(rig, at, pull) + teeterLean(rig), within;
   if (r.acts.live) reference += r.acts.lean;
   // Its weight is asked no further than its feet hold it: leant past them it would never stand

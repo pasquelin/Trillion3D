@@ -41,6 +41,7 @@ const READS = {
   push: ['toward', 'at', 'object'],
   up: ['toward', 'at', 'object'],
   part: ['part'],
+  twin: ['twin'],
   side: ['side'],
 } as const
 
@@ -108,6 +109,7 @@ function readAsk(name: RagdollActName, options: RagdollActOptions, parts: number
       throw new RangeError(`A ragdoll's act '${name}' is on one of its parts, not ${rank}.`)
     read.part = rank
   }
+  if (options.twin) read.flags |= RAGDOLL_ACT_FLAG.twin
   read.object = options.object ?? null
   read.at.fill(0)
   const about = spec.takes[0]

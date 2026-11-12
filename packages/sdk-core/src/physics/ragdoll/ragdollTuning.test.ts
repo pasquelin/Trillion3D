@@ -29,8 +29,8 @@ const rankOf = (name: string) => RAGDOLL_TUNING_NAMES.indexOf(name)
 
 test("the get-up, the writhe, the stagger and the fall's landing fit the body: together in the module's order before the acts' groups, each value at its group's end, a speed in legs a second", () => {
   const first = rankOf('getUp.wait')
-  assert.equal(RAGDOLL_TUNING_NAMES[first + 10], 'muscle.frequency', 'the acts’ groups follow')
-  assert.deepEqual(RAGDOLL_TUNING_NAMES.slice(first, first + 10), [
+  assert.equal(RAGDOLL_TUNING_NAMES[first + 11], 'muscle.frequency', 'the acts’ groups follow')
+  assert.deepEqual(RAGDOLL_TUNING_NAMES.slice(first, first + 11), [
     'getUp.wait',
     'getUp.blend',
     'writhe.time',
@@ -41,6 +41,7 @@ test("the get-up, the writhe, the stagger and the fall's landing fit the body: t
     'stagger.speed',
     'stagger.struck',
     'fall.landStill',
+    'fall.land',
   ])
   const defaults = [tuningSpec('getUp.wait').default, tuningSpec('getUp.blend').default]
   assert.deepEqual(defaults, [GET_UP_WAIT, RAGDOLL_CONTROLS.recover.default])

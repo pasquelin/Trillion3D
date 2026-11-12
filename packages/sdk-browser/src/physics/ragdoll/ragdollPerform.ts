@@ -386,8 +386,8 @@ function blowOf(ragdoll: RagdollHandle, measures: RagdollMeasures, values: Value
 
 /** What a row's act is asked with (`Ragdoll.act`), from its `values` on a body of `measures`: its
  *  weight, the number its trigger names, a way across the ground from where the body stands, a
- *  point, the part of its role — `side` where the body has two —, else the side it is asked of;
- *  a way of its own, or about `object`, as its trigger says. */
+ *  point, the part of its role — `side` where the body has two, its twin too with `twin` —, else
+ *  the side it is asked of; a way of its own, or about `object`, as its trigger says. */
 function askOf(
   ragdoll: RagdollHandle,
   trigger: Extract<RagdollBehaviour['trigger'], { kind: 'act' }>,
@@ -405,6 +405,7 @@ function askOf(
   if (values.at) ask.at = pointOf(ragdoll, measures(), values.at as XYZLike | RagdollBodyPoint)
   if (values.role) ask.part = struck(ragdoll, values.role as RagdollRole, values.side as number)
   else if (values.side !== undefined) ask.side = values.side as -1 | 0 | 1
+  if (values.twin) ask.twin = true
   return ask
 }
 
