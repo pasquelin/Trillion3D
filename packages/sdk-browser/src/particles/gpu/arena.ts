@@ -17,6 +17,9 @@ import { createArenaSpace } from './arenaSpace.ts'
 export const PARTICLE_BYTES = PARTICLE_FLOATS * 4
 /** Bytes of one set's or one member's dispatch arguments in the arena's. */
 const ARGS_STRIDE = 16
+/** Bytes of an arena's dispatch arguments: each member's window's, then each set's of a round
+ *  (`memberArgsAt`, `setArgsAt`). */
+export const ARGS_BYTES = 2 * ARENA_MEMBERS * ARGS_STRIDE
 /** Bytes of a row of the arena's tables: one `vec4f`. */
 const ROW_BYTES = 16
 /** Partial windows before the members': each set's starts of a round, its total after them
@@ -71,12 +74,7 @@ export function createArena(device: GPUDevice, slots: number, most: number) {
     ),
     tables: bufferOf(device, 'arena tables', rowAt(FIRST_ROWS), STORAGE | COPY_DST | COPY_SRC),
     partials: bufferOf(device, 'arena partials', partialBytes(room), STORAGE),
-    args: bufferOf(
-      device,
-      'arena dispatches',
-      2 * ARENA_MEMBERS * ARGS_STRIDE,
-      STORAGE | INDIRECT | COPY_DST,
-    ),
+    args: bufferOf(device, 'arena dispatches', ARGS_BYTES, STORAGE | INDIRECT | COPY_DST),
     generation: 0,
     /** The step's groups over its buffers (`stepGroups.ts`), made again when one of them is. */
     groups: undefined as ArenaGroups | undefined,
@@ -156,11 +154,15 @@ export function takeMember(arena: Arena) {
   return member
 }
 
-/** Gives `member` of `arena` back, the free ones kept lowest last. */
+/** Gives `member` of `arena` back, the free ones kept highest first, the lowest last — where
+ *  `takeMember` pops it —: the lower ones moved one on, it takes its place before them. */
 export function giveMember(arena: Arena, member: number) {
+  const { free } = arena
   arena.held--
-  arena.free.push(member)
-  arena.free.sort((a, b) => b - a)
+  let at = free.length
+  free.push(member)
+  for (; at > 0 && free[at - 1] < member; at--) free[at] = free[at - 1]
+  free[at] = member
 }
 
 /** Gives `arena`'s buffers back, retired: the image being encoded may still name them. */

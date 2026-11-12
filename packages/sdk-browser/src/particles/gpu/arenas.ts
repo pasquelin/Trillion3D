@@ -79,26 +79,40 @@ function carryRuns(encoder: GPUCommandEncoder, carry: Carry, buffer: GPUBuffer, 
   }
 }
 
+/** What an image asks of the arenas, kept from image to image, the first `count` its own: written
+ *  in place, never emptied by its length (docs/engine/rules-across-files.md, "No garbage in a
+ *  frame"), let go once encoded — no pool given back is held by it. */
+type Asked<T> = { count: number; readonly items: T[] }
+
+const asked = <T>(): Asked<T> => ({ count: 0, items: [] })
+
+/** Adds `item` to `list`. */
+function ask<T>(list: Asked<T>, item: T) {
+  list.items[list.count++] = item
+}
+
+/** Lets go of what `list` holds, its count 0. */
+function letGo<T>(list: Asked<T>) {
+  ;(list.items as unknown[]).fill(undefined, 0, list.count)
+  list.count = 0
+}
+
 /** What the arenas keep: the device, the most slots one arena binds, the arenas, and since the last
  *  image the places to clear, the carries and the slots they carry, and the places to empty. */
 type Held = {
   device: GPUDevice
   most: number
   list: Arena[]
-  clears: Placement[]
-  carries: Carry[]
+  clears: Asked<Placement>
+  carries: Asked<Carry>
   carried: number
-  empties: Placement[]
+  empties: Asked<Placement>
 }
 
 /** Clears in `encoder` the slots of each of `places` whose arena is among `list`. */
-function clearAll(
-  encoder: GPUCommandEncoder,
-  list: readonly Arena[],
-  places: readonly Placement[],
-) {
-  for (let at = 0; at < places.length; at++) {
-    const { arena, slots } = places[at]
+function clearAll(encoder: GPUCommandEncoder, list: readonly Arena[], places: Asked<Placement>) {
+  for (let at = 0; at < places.count; at++) {
+    const { arena, slots } = places.items[at]
     if (list.includes(arena))
       encoder.clearBuffer(arena.state, slotAt(slots.start), slots.size * PARTICLE_BYTES)
   }
@@ -157,10 +171,10 @@ function reshape(
   const source = kept.arena,
     from = kept.slots.start
   const moved = resize(held, kept, now)
-  held.clears.push(kept)
+  ask(held.clears, kept)
   if (!count) return moved
   const { arena: target, slots } = kept
-  held.carries.push({
+  ask(held.carries, {
     source,
     from,
     was,
@@ -175,10 +189,15 @@ function reshape(
   return moved
 }
 
-/** Encodes in `encoder` `held`'s carries out of the slots they leave, then the clears of the slots
- *  placed or reshaped since the last image, then the carries into the slots they take, through one
- *  buffer of the image, then the clears of the places emptied, a carry into one of them cleared
- *  with it; nothing where none is due. */
+/**
+ * Encodes in `encoder` `held`'s carries out of the slots they leave, then the clears of the slots
+ * placed or reshaped since the last image, then the carries into the slots they take, through one
+ * buffer of the image, then the clears of the places emptied, a carry into one of them cleared with
+ * it; nothing where none is due. Each is let go once encoded: an image dropped unsubmitted
+ * (`dropSubmitted`) loses them with its whole step — its births, its time and its windows were
+ * counted as it was planned (`stepPlan.ts`) —, as it loses every pass; keeping these alone would
+ * not give the step back.
+ */
 function prepare(held: Held, encoder: GPUCommandEncoder) {
   const { device, list, clears, carries, carried, empties } = held
   const buffer =
@@ -189,12 +208,15 @@ function prepare(held: Held, encoder: GPUCommandEncoder) {
           usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
         })
       : undefined
-  for (let at = 0; at < carries.length; at++) carryRuns(encoder, carries[at], buffer!, true)
+  for (let at = 0; at < carries.count; at++) carryRuns(encoder, carries.items[at], buffer!, true)
   clearAll(encoder, list, clears)
-  for (let at = 0; at < carries.length; at++) carryRuns(encoder, carries[at], buffer!, false)
+  for (let at = 0; at < carries.count; at++) carryRuns(encoder, carries.items[at], buffer!, false)
   clearAll(encoder, list, empties)
   if (buffer) retire(device, buffer)
-  clears.length = carries.length = empties.length = held.carried = 0
+  letGo(clears)
+  letGo(carries)
+  letGo(empties)
+  held.carried = 0
 }
 
 /**
@@ -204,23 +226,32 @@ function prepare(held: Held, encoder: GPUCommandEncoder) {
  * particles carried; `empty` asks a place's slots cleared, every particle it held gone. `prepare`
  * encodes, ahead of the image's pass, every carry out of the slots it leaves, then the clears of the
  * slots placed or reshaped since the last image — a slot another pool held is dead to the one that
- * takes it —, then every carry into the slots it takes, then the clears of the places emptied: an
- * image that places, reshapes and empties nothing encodes and makes nothing.
+ * takes it, a room no pool held left as its buffer was made —, then every carry into the slots it
+ * takes, then the clears of the places emptied: an image that places, reshapes and empties nothing
+ * encodes and makes nothing.
  */
 export function createArenas(device: GPUDevice, most: number) {
-  const held: Held = { device, most, list: [], clears: [], carries: [], carried: 0, empties: [] }
+  const held: Held = {
+    device,
+    most,
+    list: [],
+    clears: asked(),
+    carries: asked(),
+    carried: 0,
+    empties: asked(),
+  }
   return {
     list: held.list,
     place(capacity: number) {
       if (slotsOf(capacity) > most) return undefined
       const made = placed(held, capacity)
-      held.clears.push(made)
+      if (!made.arena.slots.fresh) ask(held.clears, made)
       return made
     },
     leave: ({ arena, member, slots }: Placement) => vacate(held, arena, member, slots),
     reshape: (kept: Placement, was: number, now: number, born: number, count: number) =>
       reshape(held, kept, was, now, born, count),
-    empty: (kept: Placement) => void held.empties.push(kept),
+    empty: (kept: Placement) => ask(held.empties, kept),
     prepare: (encoder: GPUCommandEncoder) => prepare(held, encoder),
     dispose() {
       for (const arena of held.list) freeArena(arena)
