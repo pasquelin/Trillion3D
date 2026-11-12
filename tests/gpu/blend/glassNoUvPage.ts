@@ -3,9 +3,10 @@
 // (KHR transmission) —, opened together or the glass joining the running session. Generated scenes:
 // no file of the site.
 //
-// Each glass is opened twice, fresh and joined, with the bounced light off (`world.bounce`): the
-// proof's subject is the glass, and the bounce's settled image follows the join and the world's
-// clock, which its own proofs bound. The pair is compared pixel by pixel (`Readings`).
+// Each glass is opened twice, fresh and joined, with the bounced light and the reflections' front
+// layer off (`world.bounce`, `reflectionFrontLayer`): the proof's subject is the glass, and the
+// settled image of either accumulation follows the join and the world's clock, which their own
+// proofs bound. The pair is compared pixel by pixel (`Readings`).
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
@@ -117,13 +118,16 @@ async function addGlass(world: World, kind: Glass) {
 
 /** The image a world holds drawing the opaque row and the glass `kind`, opened on both
  *  (`together`) or the glass joining it; a joined world also gives its image before the glass
- *  (`alone`). The bounced light is off: its settled image follows the join and the world's clock,
- *  and its own proofs bound that, so the glass's path is what the two worlds compare. */
+ *  (`alone`). The bounced light and the front layer's trace are off: their settled images follow the join and the world's clock,
+ *  and their own proofs bound that, so the glass's path is what the two worlds compare. */
 async function read(kind: Glass, together: boolean) {
   const { world, close } = open()
   try {
     // Off before the first image, so no probe is rigged.
     world.bounce = false
+    // The front layer's trace off too: a glass it answers (the balls, roughness 0.1, traced since a transmissive layer is never a
+    // medium) holds the accumulation of the images since it appeared, which a join and a fresh open reach by other histories.
+    world.reflections = { reflectionFrontLayer: false }
     await world.ready
     // The coverage is a threshold on the colours: an automatic exposure, converged to a few
     // thousandths of a stop apart in two worlds, moves pixels across it.

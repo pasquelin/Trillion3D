@@ -4,8 +4,9 @@
 // the pipelines of the variant without it, the device was lost and the whole image went
 // (`followFeedback`, `../../../packages/sdk-browser/src/blend/growth.ts`).
 //
-// Its worlds have the bounced light off: the proof's subject is the glass, and the bounce's settled
-// image follows the join and the world's clock, which its own proofs bound. So the joined image
+// Its worlds have the bounced light and the reflections' front layer off: the proof's subject is the
+// glass, and the settled image of either accumulation follows the join and the world's clock, which
+// their own proofs bound. So the joined image
 // equals the fresh open's pixel for pixel, and the line it prints gives, for each glass, the
 // shares and the reading of the joined pair (`Readings`, `glassNoUvPage.ts`).
 //
