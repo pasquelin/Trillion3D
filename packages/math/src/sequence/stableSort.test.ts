@@ -1,6 +1,6 @@
 // The stable sort orders as the built-in and makes nothing: measured as the optimiser compiles it,
 // escape analysis off, on a process of its own (imported first).
-import { grown, SAMPLES } from '../../../sdk-browser/src/frame/scale/scaleControlAlloc.fixture.ts'
+import { grown, SAMPLES } from '../heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mulberry32 } from './random.ts'
