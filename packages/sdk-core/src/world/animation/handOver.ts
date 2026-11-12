@@ -18,8 +18,9 @@
 // - no field or list holds a number among other kinds.
 // A slot is written by the caller just before the call that reads it, and read by that call as it
 // starts: written again after a call of the caller's that may run other code, which may write the
-// slots over — one that tells a listener (`flush`), who may move another clock; a write of a pose,
-// which may reach a page's setter; a binding made, which samples its reference
+// slots over — one that tells a listener (`flush`), who may move another clock: a stop's or a
+// seek's close, never one a hold keeps (`hold`: an update's, a stop of all's, a scrub's); a write
+// of a pose, which may reach a page's setter; a binding made, which samples its reference
 // (`Action.bindingOf`). Code V8 has not optimised yet — a path run once in many frames — boxes each
 // number it computes whatever the code does: those paths compute few.
 

@@ -3,8 +3,10 @@
 // update or a dispatch is under way (`hold`), as Unreal queues its notifies, then told once that
 // update ended (`dispatch`) — its events, laps and windows' closes in the order it passed them,
 // then its ends — as `UAnimInstance::DispatchQueuedAnimEvents` triggers its notifies, then its
-// montages' ends. A close made outside them — a page's stop, seek or scrub, a graph disposed — is
-// told at once (`flush`).
+// montages' ends. A close made outside them — a page's stop or seek, a graph disposed — is told
+// before that call returns (`flush`), once the action stands where it put it, a seek's pose
+// written; a stop of every action and a scrub hold theirs while they walk the mixer's actions, and
+// tell them once the walk ended (`Mixer.stopAll`, `evaluate`): a listener changes no list under it.
 import type { Action } from './mixer.ts'
 import type { ClipEvent } from './clip.ts'
 import { END, LAP, told } from './mixerLog.ts'
