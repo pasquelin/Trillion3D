@@ -76,16 +76,15 @@ type Segment = ((u8, i8), f64, f64);
 
 /// The volume of the human body `segments` make, as the segments of its own skin alone give it —
 /// the trunk's and the limbs' but the ends (`ENDS`), which take a hat worn or a prop held, and but
-/// a segment holding one the body lacks, which takes its vertices —, scaled to the whole body by
-/// their shares; none where they have no volume.
-fn own_volume(segments: &[Segment]) -> Option<f64> {
+/// a segment holding one the body lacks, which takes its vertices —, scaled by their shares to the
+/// whole body, whose segments' shares sum to `shares`; none where they have no volume.
+fn own_volume(segments: &[Segment], shares: f64) -> Option<f64> {
     let own = |&((k, side), ..): &Segment| {
         let below = || segments.iter().any(|s| s.0 == (k + 1, side));
         !ENDS.contains(&k) && (k == limb_end(k) || below())
     };
     let (share, volume) = (segments.iter().filter(|&s| own(s)))
         .fold((0.0, 0.0), |(share, volume), s| (share + s.1, volume + s.2));
-    let shares: f64 = segments.iter().map(|s| s.1).sum();
     (volume > 0.0).then(|| volume * shares / share)
 }
 
@@ -201,12 +200,12 @@ pub(super) fn masses(
         .filter(|&(at, _)| key(at).is_none())
         .map(|(_, volume)| volume)
         .sum();
-    let density = body / own_volume(&segments).map_or(total, |own| own + others_volume);
+    let shares: f64 = segments.iter().map(|s| s.1).sum();
+    let density = body / own_volume(&segments, shares).map_or(total, |own| own + others_volume);
     let others: f64 = (volumes.iter().enumerate())
         .filter(|&(at, _)| key(at).is_none())
         .map(|(_, volume)| volume * density)
         .sum();
-    let shares: f64 = segments.iter().map(|s| s.1).sum();
     (volumes.iter().enumerate())
         .map(|(at, &volume)| match key(at) {
             None => volume * density,
