@@ -104,10 +104,10 @@ const NAMING_OPTIONS: [(&str, RulesOf); 5] = [
         Ok(o.hlod()?.assign.iter().map(|rule| &rule.matcher).collect())
     }),
     (OBJECT_SETTINGS_FIELD, |o| {
-        Ok(o.object_settings()?.matchers().collect())
+        Ok(o.object_settings()?.rules.matchers().collect())
     }),
     (MESH_BUILD_FIELD, |o| {
-        Ok(o.mesh_build()?.matchers().collect())
+        Ok(o.mesh_build()?.rules.matchers().collect())
     }),
     (VOXELIZE_FIELD, |o| {
         Ok(o.voxelize()?.matcher.iter().collect())

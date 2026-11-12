@@ -156,7 +156,7 @@ pub(crate) fn cache_key(
         .mesh_build
         .as_ref()
         .ok()
-        .and_then(MeshBuildOptions::identity)
+        .and_then(|settings| settings.rules.identity())
     {
         material[MESH_BUILD_FIELD] = named.clone();
     }
@@ -165,7 +165,7 @@ pub(crate) fn cache_key(
         .object_settings
         .as_ref()
         .ok()
-        .and_then(ObjectSettings::identity)
+        .and_then(|settings| settings.rules.identity())
     {
         material[OBJECT_SETTINGS_FIELD] = named.clone();
     }

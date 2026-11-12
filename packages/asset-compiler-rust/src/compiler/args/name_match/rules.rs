@@ -64,6 +64,15 @@ impl<N: Default> Rules<N> {
         })
     }
 
+    /// `read` for a job's field: the refusal as the job's message.
+    pub(crate) fn read_for_job(
+        value: Option<&Value>,
+        names: (&str, &[&str], &str),
+        read: impl Fn(&Map<String, Value>, &str) -> Result<N>,
+    ) -> std::result::Result<Self, String> {
+        Self::read(value, names, read).map_err(|e| e.message)
+    }
+
     /// What named the settings, for the cache key: `None` when the job names none.
     pub(crate) fn identity(&self) -> Option<&Value> {
         self.identity.as_ref()

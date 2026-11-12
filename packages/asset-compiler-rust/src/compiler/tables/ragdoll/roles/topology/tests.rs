@@ -83,6 +83,30 @@ fn roles_of(body: &Skeleton, at: &[usize]) -> Vec<Role> {
     at.iter().map(|&k| roles[k]).collect()
 }
 
+/// Asserts an arm `arm` of three parts, a run of fingers ending at `tip` and a `thumb` on its
+/// last, read as an upper arm, a forearm and three hands.
+fn assert_hand_of_fingers(body: &Skeleton, arm: &[usize], tip: usize, thumb: usize) {
+    let want = [
+        Role::UpperArm,
+        Role::LowerArm,
+        Role::Hand,
+        Role::Hand,
+        Role::Hand,
+    ];
+    assert_eq!(roles_of(body, &[arm[0], arm[1], arm[2], tip, thumb]), want);
+}
+
+/// The roles of a neck, a head and a jaw kept under it, holding `counts` vertices each.
+fn neck_head_jaw_roles(counts: [usize; 3]) -> Vec<Role> {
+    let (mut body, _) = standing_with(&[0.2, 0.48, 0.73]);
+    let (neck, head) = NECK_AND_HEAD;
+    let jaw = body.part([0.0, 1.62, 0.06], Some(head));
+    for (at, count) in [neck, head, jaw].into_iter().zip(counts) {
+        body.parts[at].points = vec![body.parts[at].mean; count];
+    }
+    roles_of(&body, &[neck, head, jaw])
+}
+
 #[test]
 fn an_arm_is_cut_by_its_segments_lengths_after_its_clavicle() {
     // A clavicle of 15 cm, an upper arm of 28, a forearm of 20 and its twist part of 5 to the
@@ -121,14 +145,7 @@ fn a_hand_is_where_the_arm_splits_into_fingers_or_turns_to_what_it_holds() {
     let finger = body.part([0.84, 1.45, 0.02], Some(finger));
     let tip = body.part([0.87, 1.45, 0.02], Some(finger));
     let thumb = body.part([0.76, 1.45, 0.05], Some(arm[2]));
-    let want = [
-        Role::UpperArm,
-        Role::LowerArm,
-        Role::Hand,
-        Role::Hand,
-        Role::Hand,
-    ];
-    assert_eq!(roles_of(&body, &[arm[0], arm[1], arm[2], tip, thumb]), want);
+    assert_hand_of_fingers(&body, &arm, tip, thumb);
     // A sword held across the forearm: the hand where the arm turns, the sword the hand's.
     let (mut body, arm) = standing_with(&[0.2, 0.48, 0.73]);
     let sword = body.part([0.74, 1.45, 0.06], Some(arm[2]));
@@ -173,28 +190,16 @@ fn an_elbow_bent_at_rest_is_no_wrist() {
 fn a_head_is_the_part_over_the_neck_holding_most_of_the_skin_whatever_hangs_under_it() {
     // A neck of 30 vertices, a head of 200 and a jaw of 40 kept under it, the jaw ending the
     // chain of highest parts: the neck, the head, and the jaw the head's.
-    let (mut body, _) = standing_with(&[0.2, 0.48, 0.73]);
-    let (neck, head) = NECK_AND_HEAD;
-    let jaw = body.part([0.0, 1.62, 0.06], Some(head));
-    for (at, count) in [(neck, 30), (head, 200), (jaw, 40)] {
-        body.parts[at].points = vec![body.parts[at].mean; count];
-    }
     let want = [Role::Neck, Role::Head, Role::Head];
-    assert_eq!(roles_of(&body, &[neck, head, jaw]), want);
+    assert_eq!(neck_head_jaw_roles([30, 200, 40]), want);
 }
 
 #[test]
 fn of_parts_over_the_neck_holding_as_many_vertices_the_nearer_the_chest_is_the_head() {
     // A head of 100 vertices and a jaw kept under it of as many: the head the nearer the neck,
     // the jaw the head's.
-    let (mut body, _) = standing_with(&[0.2, 0.48, 0.73]);
-    let (neck, head) = NECK_AND_HEAD;
-    let jaw = body.part([0.0, 1.62, 0.06], Some(head));
-    for (at, count) in [(neck, 30), (head, 100), (jaw, 100)] {
-        body.parts[at].points = vec![body.parts[at].mean; count];
-    }
     let want = [Role::Neck, Role::Head, Role::Head];
-    assert_eq!(roles_of(&body, &[neck, head, jaw]), want);
+    assert_eq!(neck_head_jaw_roles([30, 100, 100]), want);
 }
 
 #[test]
@@ -223,14 +228,7 @@ fn a_hand_is_where_the_arm_splits_into_fingers_however_long_they_are() {
     let finger = body.part([0.81, SHOULDERS, 0.0], Some(finger));
     let tip = body.part([0.86, SHOULDERS, 0.0], Some(finger));
     let thumb = body.part([0.69, SHOULDERS, 0.05], Some(arm[2]));
-    let want = [
-        Role::UpperArm,
-        Role::LowerArm,
-        Role::Hand,
-        Role::Hand,
-        Role::Hand,
-    ];
-    assert_eq!(roles_of(&body, &[arm[0], arm[1], arm[2], tip, thumb]), want);
+    assert_hand_of_fingers(&body, &arm, tip, thumb);
 }
 
 #[test]
@@ -254,8 +252,10 @@ fn a_body_stands_as_a_person_while_its_chest_leans_less_than_its_upright_angle()
     let chest = 2;
     body.bones[chest].origin = [0.0, 1.2, 0.3];
     let chest_at = |upright_angle: f64| {
-        let mut laws = RagdollLaws::default();
-        laws.upright_angle = upright_angle;
+        let laws = RagdollLaws {
+            upright_angle,
+            ..Default::default()
+        };
         roles(&body.bones, &body.parts, &laws)[chest]
     };
     assert_eq!(chest_at(45.0), Role::Other, "a creature's trunk");
