@@ -41,13 +41,15 @@ type DeferredView = ReturnType<typeof createDeferredView>
 type ContractVariants = ReturnType<typeof createContractVariants>
 
 /** What the lighting keeps between its calls: the frame's lit program, which `bind` picks and every
- *  pass of the frame then draws with (none: the unlit view's), what the frame was bound to, the
- *  raw-output switch, the view of the lit image asked for, and the size this image draws, from
- *  `update`: its targets may be larger (`renderScale.ts`). */
+ *  pass of the frame then draws with (none: the unlit view's), what the frame was bound to — its
+ *  surfaces, depth, lit image and resources —, the raw-output switch, the view of the lit image
+ *  asked for, and the size this image draws, from `update`: its targets may be larger
+ *  (`renderScale.ts`). */
 type LightingState = {
   active: LitProgram | undefined
   surface?: SurfaceBuffer
   depth?: GPUTextureView
+  hdr?: GPUTextureView
   direct: DirectLightResources
   /** Diagnostic views output raw values: no filmic curve, no sRGB, no composed background. The
    *  indirect-irradiance view is one, and lighting says so, not the caller. */
@@ -299,8 +301,14 @@ function fogCalls(
   }
 }
 
-/** The lighting's calls over the composition of the program the frame is lit with (`composerOf`). */
-function compositionCalls(composerOf: () => Composer, statics: Statics, view: DeferredView) {
+/** The lighting's calls over the composition of the program the frame is lit with (`composerOf`),
+ *  bound to what `state` says the frame lights. */
+function compositionCalls(
+  composerOf: () => Composer,
+  statics: Statics,
+  view: DeferredView,
+  state: LightingState,
+) {
   return {
     /** True once the frame's program composes the finishing in (#963); the first call compiles
      *  what it needs, and `sink` hears why it cannot. */
@@ -313,7 +321,7 @@ function compositionCalls(composerOf: () => Composer, statics: Statics, view: De
       statics.litComposed()?.compositions.finishCompile(sink),
     /** Composes the lit image, or the one handed in, and composes again an image the canvas alone
      *  got (`composePasses`). */
-    ...composePasses(composerOf, view),
+    ...composePasses(composerOf, view, state),
   }
 }
 
@@ -360,7 +368,7 @@ function lightingOf({ view, placeholders, tone, variants, statics, litReady }: L
     /** Replaces the lit image by the shading furnace test (`furnaceWgsl.ts`), `samples` samples of each set at a pixel; nothing where the frame is not lit. Returns the draws made. */
     furnace: furnacePass(state, statics),
     ...fogCalls(state, statics, placeholders),
-    ...compositionCalls(composerOf, statics, view),
+    ...compositionCalls(composerOf, statics, view, state),
     dispose() {
       view.dispose()
       placeholders.dispose()
@@ -412,6 +420,7 @@ function programBind(
     state.active = active || undefined
     state.surface = surface
     state.depth = depth
+    state.hdr = hdr
     state.direct = direct
     composerOf().bind(surface, hdr)
     if (state.active) statics.askFog()
@@ -653,8 +662,9 @@ export interface KeptComposition {
   own: GPUBuffer
 }
 
-/** The lighting's `compose` and `recompose`, one draw (`composeDraw`). */
-function composePasses(composerOf: () => Composer, uniform: DeferredView) {
+/** The lighting's `compose` and `recompose`, one draw (`composeDraw`); `state` names the lit image
+ *  and the surfaces the frame's composer was bound to (`bind`). */
+function composePasses(composerOf: () => Composer, uniform: DeferredView, state: LightingState) {
   const draw = composeDraw()
   return {
     /** Composes the lit image, or `composed`: the temporal output, or the effect chain's, finished
@@ -687,7 +697,7 @@ function composePasses(composerOf: () => Composer, uniform: DeferredView) {
       if (copy) uniform.copyInto(encoder, copy)
       draw(encoder, composer, composition, view, clear, composed, upscales, presentation, !!copy)
       if (!copy) return undefined
-      const { hdr, surface } = composer
+      const { hdr, surface } = state
       return { clear, composed, asIs, upscales, composer, hdr: hdr!, surface: surface!, own: copy }
     },
     /** Composes again into `view` alone an image composed onto the canvas alone, from what it kept
