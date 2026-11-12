@@ -92,10 +92,12 @@ function rebindWorlds(
 
 /** The root at `rank` parked for good by a class move, or drawn again (`ClusterRoot.retired`):
  *  its own record written by no frame meanwhile, and cold the frame it is drawn again
- *  (`frame.rest`). */
-function restRank({ frame, rankEntry }: Held, rank: number, retired: boolean) {
+ *  (`frame.rest`); a root that can play a bank's track played by no frame meanwhile, and its
+ *  state read anew at the next, at the time its track's clock stands at (`tracks.rest`). */
+function restRank({ frame, rankEntry, tracks }: Held, rank: number, retired: boolean) {
   const entry = rankEntry[rank]
   if (entry !== undefined) frame.rest(entry, retired)
+  tracks.rest(rank, retired)
 }
 
 /**
