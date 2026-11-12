@@ -1,7 +1,8 @@
 // A surface the host rewrites in place (`setMaterial`) reaches its one record in the material table
 // at the values refresh, which its clusters and items name: an opaque one's colour writes that
 // record alone, no cluster record; a move between opaque and masked writes its clusters' records
-// again, once the masked class landed, the scene moved in place at the frame they take it.
+// again, once the masked class landed, the scene moved in place at the frame they take it, never
+// at the next.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -163,6 +164,10 @@ test('a cutoff written in place moves the scene again at the frame whose rows ta
   told.compiled = true
   await a.draw(1)
   assert.equal(scene() - landing, still + 1, 'the frame that takes the cutoff moves it once more')
+  // The hand-over is told once: the frame after moves it no more than a still frame.
+  const taken = scene()
+  await a.draw(1)
+  assert.ok(scene() - taken <= still, `the frame after moved it ${scene() - taken}, ${still} still`)
   assert.equal(failures(a), 0)
   await a.close()
 })
