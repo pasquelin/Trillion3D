@@ -7,22 +7,23 @@
 // still queues `QUEUED` images. An image drawn is run on the GPU alone — the page waits for the
 // device's answer — and its GPU time, after the images before it, places it on the display: shown
 // at the first refresh after its work ends and after the image before it, one image a refresh at
-// most, as a compositor shows it. The GPU time is the engine's own timer's (`gpuFrameMs`, the last
-// image it timed), the very time the cadence judges: the device's answer comes later than the work
-// ends, by the time its event takes to reach the page, which no display waits for. The display's
-// time runs as the frames need, so a machine whose main thread is slow plays the same display —
-// from the world's first frame: before it, the world opens (an `auto` world decides its quality by
-// the hardware benchmark, its programs compile), seconds of the page's own time, which the display
-// plays at its period and the run does not count (`OPENING`).
+// most, as a compositor shows it. The GPU time is the engine's own timer's, timing every image: the
+// last image it timed, a frame or two back, the very time the cadence judges; the device's answer
+// comes later than the work ends, by the time its event takes to reach the page, which no display
+// waits for. The display's time runs as the frames need, so a machine whose main thread is slow
+// plays the same display — from the world's first frame: before it, the world opens (an `auto`
+// world decides its quality by the hardware benchmark, its programs compile), seconds of the page's
+// own time, which the display plays at its period and the run does not count (`OPENING`). The run
+// lasts `seconds` past it, and on until `JUDGED` frames were drawn under way, at a heavy load as at
+// a light one.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
-import { catchDevice, playDisplay, REFRESH } from './playedDisplay.ts'
+import { catchDevice, JUDGED, playDisplay, REFRESH, UNDER_WAY } from './playedDisplay.ts'
 // The engine's own source modules: the same instances the measured world runs, so the ledger of compiles in flight is the world's.
 import { heldCompiles } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { families } from '../../../packages/sdk-browser/src/session/host/families.ts'
-import { READER_EVERY } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/cadence.ts'
 import {
   createWebgpuPagesRuntime,
   type WebgpuPagesRuntime,
@@ -47,7 +48,7 @@ family.get = () => {
 
 /** The images the display queues at most. */
 const QUEUED = 2
-/** The refreshes the world is given to draw its first frame, played at the display's period: a minute. */
+/** The refreshes the opening is given, and past it the judged frames: a minute each at most. */
 const OPENING = 7200
 
 /** One drawn frame, as the page read it in `world.onFrame`. */
@@ -87,8 +88,9 @@ export type CadenceReading = {
 const height = (x: number, z: number) => 0.4 * Math.sin(x / 13) * Math.sin(z / 17)
 
 /**
- * Drives the car for `seconds` of the display's time on a canvas drawn at `pixelRatio` (the GPU's
- * load: a ratio of 3 draws nine times the pixels of 1), and reads every frame drawn.
+ * Drives the car on a canvas drawn at `pixelRatio` (the GPU's load: a ratio of 3 draws nine times
+ * the pixels of 1) for `seconds` of the display's time, and on until `JUDGED` frames were drawn
+ * under way (`UNDER_WAY`), and reads every frame drawn.
  */
 export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: number }) {
   return runOnDevice<CadenceReading>(async (_device, _events, result) => {
@@ -167,9 +169,8 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         causes: {} as Record<string, number>,
       }
       const why = await world.diagnostic.why.open()
-      // The engine's timer samples for a reader alone at a fixed scale: this one, at a reader's
-      // cadence, its samples read as they land (a frame reads one at most).
-      const time = await world.diagnostic.time.open({ every: READER_EVERY })
+      // The engine's timer, timing every image: each frame reads the samples landed since the last.
+      const time = await world.diagnostic.time.open()
       let k = 0
       /** The refresh of the world's first frame, the run's first: none while it opens. */
       const first: { at?: number } = {}
@@ -239,8 +240,10 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       })
       const refreshes = Math.round((seconds * 1000) / REFRESH)
       const shown: number[] = []
-      let free = 0
-      for (k = 0; first.at === undefined ? k < OPENING : k < first.at + refreshes; k++) {
+      let free = 0,
+        drawnUnderWay = 0
+      for (k = 0; k < (first.at ?? 0) + OPENING; k++) {
+        if (k - (first.at ?? k) >= refreshes && drawnUnderWay >= JUDGED) break
         const time = k * REFRESH
         const queued = shown.filter((at) => at > time + 1e-6).length
         if (display.waiting && queued < QUEUED) {
@@ -259,6 +262,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
             const at = Math.max(Math.ceil(free / REFRESH - 1e-9), after) * REFRESH
             shown.push(at)
             frames.push({ ...drawn, shown: at / REFRESH - (first.at ?? 0), gpu, answer })
+            if (drawn.drawn >= UNDER_WAY) drawnUnderWay++
           }
         }
         // The engine's answers, the physics worker's ticks and the pages land between refreshes;
@@ -272,7 +276,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       time.close()
       result.frames = frames
       result.opening = first.at
-      result.refreshes = refreshes
+      result.refreshes = k - first.at
       result.speed = car.speed
       result.timestampQuery = !!caught.device?.features.has('timestamp-query')
       result.timer = {
