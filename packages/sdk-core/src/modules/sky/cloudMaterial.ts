@@ -117,7 +117,8 @@ export const CLOUD_MATERIAL_RULES = /* @__PURE__ */ (() =>
     /** Colour of the light the cloud scatters rather than absorbs. Takes an array of 3 finite
      *  numbers, each of at least 0. @defaultValue [0.98, 0.98, 0.98] */
     albedo: colour('albedo', [0.98, 0.98, 0.98]),
-    /** How much of the sky light the cloud keeps, 0 to 1. @defaultValue 0.5 */
+    /** How much of the sky light the cloud keeps, meant from 0 to 1 (a value outside is used as
+     *  written and scales the sky light past it). @defaultValue 0.5 */
     ambientOcclusion: number('ambientOcclusion', 0.5, ANY),
     /** Blend from the plain clouds (0) to storm clouds (1). @defaultValue 0 */
     stormAmount: number('stormAmount', 0, ANY),

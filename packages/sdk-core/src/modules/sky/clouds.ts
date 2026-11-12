@@ -82,8 +82,8 @@ export const CLOUD_RULES = /* @__PURE__ */ (() =>
     /** Factor on the samples of a ray in a reflection, from 0.05. Takes a number of at least 0.05.
      *  @defaultValue 1 */
     reflectionSamplesScale: number('reflectionSamplesScale', 1, atLeast(0.05)),
-    /** Factor on the samples of a shadow ray (10 at 1, at most 24), from 0.05. Takes a number of at
-     *  least 0.05. @defaultValue 1 */
+    /** Factor on the samples of a shadow ray (10 at 1, at most the quality cap), from 0.05. Takes a
+     *  number of at least 0.05. @defaultValue 1 */
     shadowSamplesScale: number('shadowSamplesScale', 1, atLeast(0.05)),
     /** Factor on the samples of a shadow ray in a reflection, from 0.05. Takes a number of at least
      *  0.05. @defaultValue 1 */

@@ -84,8 +84,8 @@ export interface SceneAtmosphere {
   /** Mie absorption at the ground, per kilometre and per colour channel. Takes an array of 3 finite
    *  numbers, each of at least 0. @defaultValue [0.000444, 0.000444, 0.000444] */
   mieAbsorption?: LinearRgb
-  /** How much the haze keeps the light forward, from 0 to 0.999: 0 spreads it evenly. Takes a
-   *  number from -0.999 to 0.999. @defaultValue 0.8 */
+  /** How much the haze keeps the light forward, from -0.999 to 0.999: 0 spreads it evenly, a
+   *  negative value keeps it backward. Takes a number from -0.999 to 0.999. @defaultValue 0.8 */
   mieAnisotropy?: number
   /** Height in kilometres over which the Mie density falls by a factor e. Takes a finite number
    *  above 0. @defaultValue 1.2 */
@@ -186,8 +186,8 @@ export const ATMOSPHERE_RULES = /* @__PURE__ */ (() =>
     /** Mie absorption at the ground, per kilometre and per colour channel. Takes an array of 3
      *  finite numbers, each of at least 0. @defaultValue [0.000444, 0.000444, 0.000444] */
     mieAbsorption: linearRgbSetting('mieAbsorption', [0.000444, 0.000444, 0.000444], LINEAR_RANGE),
-    /** How much the haze keeps the light forward, from 0 to 0.999: 0 spreads it evenly. Takes a
-     *  number from -0.999 to 0.999. @defaultValue 0.8 */
+    /** How much the haze keeps the light forward, from -0.999 to 0.999: 0 spreads it evenly, a
+     *  negative value keeps it backward. Takes a number from -0.999 to 0.999. @defaultValue 0.8 */
     mieAnisotropy: numberSetting('mieAnisotropy', 0.8, [-0.999, 0.999]),
     /** Height in kilometres over which the Mie density falls by a factor e. Takes a finite number
      *  above 0. @defaultValue 1.2 */
