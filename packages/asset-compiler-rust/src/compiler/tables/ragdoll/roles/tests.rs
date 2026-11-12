@@ -92,7 +92,10 @@ fn the_sides_joints_turn_the_facing_with_the_body() {
     // quiver and the pouch, which read as twins would turn it 7°.
     let joints: Vec<Joint> = bare().into_iter().chain([QUIVER, POUCH]).collect();
     let quarter = faces(&joints, &[STAFF], |[x, y, z]| [z, y, -x]);
-    assert!(near(quarter, [1.0, 0.0, 0.0]), "a quarter turned: {quarter:?}");
+    assert!(
+        near(quarter, [1.0, 0.0, 0.0]),
+        "a quarter turned: {quarter:?}"
+    );
     let mirrored = faces(&joints, &[STAFF], |[x, y, z]| [-x, y, z]);
     assert!(near(mirrored, [0.0, 0.0, -1.0]), "mirrored: {mirrored:?}");
 }
@@ -119,8 +122,15 @@ fn a_part_with_no_twin_or_other_never_turns_the_body() {
     let mut merged = without(&[4]);
     merged[3].1[2] = 0.05;
     let joined = faces(&without(&[3, 4]), &[], identity);
-    assert!(near(joined, [0.0, 0.0, 1.0]), "both hands joined: {joined:?}");
-    assert_eq!(faces(&merged, &[], identity), joined, "the right hand alone joined");
+    assert!(
+        near(joined, [0.0, 0.0, 1.0]),
+        "both hands joined: {joined:?}"
+    );
+    assert_eq!(
+        faces(&merged, &[], identity),
+        joined,
+        "the right hand alone joined"
+    );
 }
 
 #[test]
