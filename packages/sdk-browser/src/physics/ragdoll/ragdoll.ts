@@ -198,9 +198,6 @@ export class RagdollHandle implements Ragdoll {
     this._recover = 0
     if (mode === this.#mode) return
     this.#mode = mode
-    // Given back to the animation, it has neither fallen nor settled and grips nothing: read so at
-    // once, not at its next frame.
-    if (mode === 'animated') this._told(0, false)
     this._asked()
   }
   get strength() {
@@ -244,20 +241,22 @@ export class RagdollHandle implements Ragdoll {
   get measures() {
     return this._measures ?? measuresOf(this)
   }
+  // `'animated'`: none of it, at once; what its bodies told is kept, told no more, for a mode set
+  // back before a frame sends `'animated'` (`frameMade` clears it then).
   get gripping() {
-    return this._gripping
+    return this.#mode !== 'animated' && this._gripping
   }
   get fallen() {
-    return (this._status & RAGDOLL_STATUS.fallen) !== 0
+    return this.#mode !== 'animated' && (this._status & RAGDOLL_STATUS.fallen) !== 0
   }
   get settled() {
-    return (this._status & RESTING) !== 0
+    return this.#mode !== 'animated' && (this._status & RESTING) !== 0
   }
   get demoted() {
     return this._demoted
   }
   is(state: RagdollState) {
-    return ragdollIs(this._status, this.#mode, state)
+    return ragdollIs(this.#mode === 'animated' ? 0 : this._status, this.#mode, state)
   }
   perform(id: RagdollBehaviourId, params?: RagdollPerformParams) {
     performBehaviour(this, id, params)
@@ -396,15 +395,17 @@ export class RagdollHandle implements Ragdoll {
    *  by the simulation, each hand's grip that fell is marked opened on its reach
    *  (`ReachControl.opened`): the module let go of it. A status cleared on the page — given back to
    *  the animation, let go of for good — opens no grip: its grabs are asked anew as they stand.
-   *  `'animated'`, its status is none, whatever its bodies told before the module took the mode. */
+   *  `'animated'`, its status is none, whatever its bodies told before the module took the mode:
+   *  cleared so on the page, it opens no grip either. */
   _told(told: number, reported = true) {
-    const status = this.#mode === 'animated' ? 0 : told
+    const animated = this.#mode === 'animated'
+    const status = animated ? 0 : told
     const was = this._status,
       rose = status & ~was
     this._status = status
     for (let i = 0; i < TOLD.length; i++) if (rose & TOLD[i][0]) this._emit(TOLD[i][1])
     if (status & RESTING && !(was & RESTING) && this.#mode !== 'animated') this._emit('settled')
-    if (reported) this._reach.opened(was & ~status)
+    if (reported && !animated) this._reach.opened(was & ~status)
     const grips = (status & RAGDOLL_STATUS.gripping) !== 0
     // Its new bodies grip, or reach for nothing: the grip a remake held is told as it stands.
     if (grips || !(status & RAGDOLL_STATUS.reaching)) this._regrip = false
