@@ -81,6 +81,23 @@ function appendRoots(held: Held, added: readonly ClusterRoot<PageRec>[]) {
   })
 }
 
+/** The placements whose world was `old` stand on `world` now (a growth of their rows): their
+ *  records follow, found by the new view as the old. */
+function rebindWorlds(
+  { byWorld, frame, rankEntry }: Held,
+  rebound: ReadonlyMap<MatrixElements, MatrixElements>,
+) {
+  rekeyRebound(byWorld, rebound, (rank, world) => frame.rebind(rankEntry[rank], world))
+}
+
+/** The root at `rank` parked for good by a class move, or drawn again (`ClusterRoot.retired`):
+ *  its own record written by no frame meanwhile, and cold the frame it is drawn again
+ *  (`frame.rest`). */
+function restRank({ frame, rankEntry }: Held, rank: number, retired: boolean) {
+  const entry = rankEntry[rank]
+  if (entry !== undefined) frame.rest(entry, retired)
+}
+
 /**
  * A session's GPU deformation: one record per deformed root of its cut (`frame.ts`) and one per
  * track of the animation banks its roots name (`bankTracks.ts`), the block of records placed in
@@ -107,15 +124,12 @@ export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] 
     const at = frame.bases[tracks.named(rank) ?? rankEntry[rank]] ?? 0
     return at ? base + at : 0
   }
-  /** The placements whose world was `old` stand on `world` now (a growth of their rows): their
-   *  records follow, found by the new view as the old. */
-  const rebind = (rebound: ReadonlyMap<MatrixElements, MatrixElements>) =>
-    rekeyRebound(byWorld, rebound, (rank, world) => frame.rebind(rankEntry[rank], world))
   return {
     frame,
     tracks,
     append,
-    rebind,
+    /** The placements on worlds `rebound` maps, their records following (`rebindWorlds`). */
+    rebind: (rebound: ReadonlyMap<MatrixElements, MatrixElements>) => rebindWorlds(held, rebound),
     /** The roots the session holds records for: the rank the next one joins at. */
     get ranks() {
       return rankEntry.length
@@ -123,13 +137,8 @@ export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] 
     /** The roots with a record of their own, increasing. */ recordRanks: held.recordRanks,
     /** The record of the root at `rank`, -1 for a rank the session holds none of. */
     entryOf: (rank: number) => rankEntry[rank] ?? -1,
-    /** The root at `rank` parked for good by a class move, or drawn again (`ClusterRoot.retired`):
-     *  its own record written by no frame meanwhile, and cold the frame it is drawn again
-     *  (`frame.rest`). */
-    retire(rank: number, retired: boolean) {
-      const entry = rankEntry[rank]
-      if (entry !== undefined) frame.rest(entry, retired)
-    },
+    /** The root at `rank` parked for good by a class move, or drawn again (`restRank`). */
+    retire: (rank: number, retired: boolean) => restRank(held, rank, retired),
     /** Frame `tick`'s records (`frame.update`): every one deforms. Returns whether a record
      *  moved. */
     update: (tick: number) => frame.update(tick),
