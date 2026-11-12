@@ -28,8 +28,9 @@ import { appendAll } from '../../../../../math/src/sequence/lists.ts'
  * Written whole, they are linked to its world, each at its placement's matrix, as a model's rows
  * are to the model's (`PoseComposer`): from then on a move sends its world alone, whatever the
  * number of placements. Placements written are written again alone, their new matrices linked; a
- * flip of what every row carries — drawn or not, how it casts — writes them whole. Without a
- * composer, every write is the CPU's.
+ * flip of what every row carries — drawn or not, how it casts — writes them whole. The rows it moves
+ * to while it is drawn from another are written and linked with them, hidden (`appendLinks`): a
+ * move sends its world alone for them all. Without a composer, every write is the CPU's.
  */
 
 /** The links of placements `from` to `to`: each row at its placement's matrix, a view read during
@@ -43,10 +44,30 @@ function instanceLinks(mesh: PageInstancedMesh, seat: Seat, from: number, to: nu
   return links
 }
 
+/** Appends to `links` those of placements `from` to `to` of `seat` and of each row `mesh` moves to
+ *  that it holds (`PoseState.movesOf`): those follow its world under its composition as the rows it
+ *  is drawn from do, hidden — their flags the CPU's —, till its hand-over. Returns `links`. */
+function appendLinks(
+  state: PoseState,
+  links: PlacementLink[],
+  mesh: PageInstancedMesh,
+  seat: Seat,
+  from: number,
+  to: number,
+) {
+  appendAll(links, instanceLinks(mesh, seat, from, to))
+  const moves = state.movesOf(mesh as Object3D as Mesh)
+  for (let k = 0; k < moves.length; k++)
+    if (moves[k].batch.rows && moves[k].row >= 0)
+      appendAll(links, instanceLinks(mesh, moves[k], from, to))
+  return links
+}
+
 /** Writes `mesh`'s rows whole — those it moves to with them, hidden (`writeMoves`) — and links them
- *  under its world, when the session composes. The CPU writes every matrix still: the placement
- *  tree orders the placements by them and boxes them first (`placementTree.ts`). The update ranges
- *  a hand write named after its `needsUpdate` are spent with it. */
+ *  all under its world, when the session composes (`appendLinks`). The CPU writes every matrix
+ *  still: the placement tree orders the placements by them and boxes them first
+ *  (`placementTree.ts`). The update ranges a hand write named after its `needsUpdate` are spent
+ *  with it. */
 function writeWhole(
   state: PoseState,
   frame: PoseFrame,
@@ -65,7 +86,7 @@ function writeWhole(
     dropLink(state, mesh)
     return
   }
-  composer.link(mesh, mesh.matrixWorld.elements, instanceLinks(mesh, seat, 0, last), true)
+  composer.link(mesh, mesh.matrixWorld.elements, appendLinks(state, [], mesh, seat, 0, last), true)
   const switches = offsetSwitchesOf(mesh)
   state.composed.set(mesh, shown)
   state.composedCasting.set(mesh, nodeCasting(mesh, switches))
@@ -75,8 +96,8 @@ function writeWhole(
 /**
  * A moved instanced mesh, drawn as its chain says unless held (`drawnAs`): linked under the
  * session's composition, drawn, casting and drawn within a distance as it was, its world sent
- * alone, no row of it written but those it moves to, which no composition holds (`writeMoves`);
- * otherwise written whole (`writeWhole`).
+ * alone, no row written — the rows it moves to follow it under that composition with those it is
+ * drawn from (`appendLinks`) —; otherwise written whole (`writeWhole`).
  */
 export function writeInstanced(
   state: PoseState,
@@ -98,7 +119,6 @@ export function writeInstanced(
   if (!still) return writeWhole(state, frame, mesh, seat, shown)
   // Placements written meanwhile are written after every move (`writeInstanceRuns`).
   composer.link(mesh, mesh.matrixWorld.elements, NONE, false)
-  writeMoves(state, mesh as Object3D as Mesh)
 }
 
 /** Marks placements `from` to `to` of `node`, an instanced mesh or a model's instances, written:
@@ -137,8 +157,8 @@ function writeCopies(state: PoseState, frame: PoseFrame, model: ModelInstances, 
 }
 
 /** Writes the placements marked in `mesh` alone — into the rows it moves to too, hidden
- *  (`writeMoves`) —, their matrices linked again in one call where the session composes it; all of
- *  them marked, the mesh whole. */
+ *  (`writeMoves`) —, their matrices linked again in one call where the session composes it, those
+ *  rows' with them (`appendLinks`); all of them marked, the mesh whole. */
 function writeRuns(
   state: PoseState,
   frame: PoseFrame,
@@ -158,7 +178,7 @@ function writeRuns(
       to = pairs[2 * k + 1]!
     writeInstances(state, mesh, seat, shown, from, to)
     writeMoves(state, key, from, to)
-    appendAll(links, instanceLinks(mesh, seat, from, to))
+    appendLinks(state, links, mesh, seat, from, to)
   }
   dropInstanceMarks(state, key)
   const { composer } = frame

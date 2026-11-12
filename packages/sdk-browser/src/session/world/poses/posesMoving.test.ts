@@ -1,9 +1,9 @@
 // The rows a mesh moves to while it is drawn from another — another geometry, another material —
 // are written at its pose as they are taken, hidden (`writeHidden`): the placements an instanced
 // mesh wrote since the last frame stay the row it is drawn from's to take at the frame's write.
-// They follow the mesh till its hand-over, hidden, written and sent with the row it is drawn from
-// at each frame it moves (`writeMoves`): its world, its placements, its parent's world, which no
-// composition sends alone meanwhile.
+// They follow the mesh till its hand-over, hidden: written and sent with the row it is drawn from
+// at each frame it moves (`writeMoves`), or, where a composition holds that row — an instanced
+// mesh's own, a parent's —, linked with it, so a move sends one world for them all.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
@@ -62,38 +62,50 @@ test('the rows an instanced mesh moves to, written as they are taken, leave the 
   )
 })
 
-/** `mesh`, under `root` in a scene, drawn from `drawn` while it moves to `next` (`Holds.movesOf`):
- *  the poses that write it, and a frame's write under `composer`, the rows of each run it sends
- *  noted (`sent`). */
-function moving(
-  mesh: Mesh,
-  drawn: Seat,
-  next: Seat,
-  composer?: PoseComposer,
-  root: Object3D = mesh,
-) {
+/** One call of the composer: its parent, the rows and rank of each link, whether whole. */
+type Linked = { node: object; links: [PlacementRows, number][]; whole: boolean }
+
+/**
+ * `mesh`, under `root` in a scene, drawn from `drawn` while it moves to the seats `moves` holds
+ * (`Holds.movesOf`, read at each write): the poses that write it, and a frame's write — under a
+ * composer that notes each call (`linked`) where `composed` —, the rows of each run it sends noted.
+ * `sends` and `links` say whether the last frame sent, or linked, row `at` of a seat.
+ */
+function moving(mesh: Mesh, drawn: Seat, moves: Seat[], composed = false, root: Object3D = mesh) {
   const scene = object.group().add(root)
   const seats = new Map<Mesh, Seat>([[mesh, drawn]])
-  const poses = createWorldPoses({ movesOf: (each) => (each === mesh ? [next] : []) })
+  const poses = createWorldPoses({ movesOf: (each) => (each === mesh ? moves : []) })
   const sent: [PlacementRows, number][] = []
   const told = eachRun((rows, from, to) => {
     for (let row = from; row <= to; row++) sent.push([rows, row])
   })
-  const frame = () => {
-    sent.length = 0
-    poses.apply(scene, seats, noModels(), told, composer)
+  const linked: Linked[] = []
+  const composer: PoseComposer = {
+    key: scene,
+    epoch: 0,
+    link: (node, _, links, whole) =>
+      void linked.push({
+        node,
+        links: links.map((link): [PlacementRows, number] => [link.rows, link.index]),
+        whole,
+      }),
   }
-  /** Whether the last frame sent row `at` of `seat`. */
-  const sends = ({ batch, row }: Seat, at = 0) =>
-    sent.some(([rows, index]) => rows === batch.rows && index === row + at)
-  return { poses, frame, sends }
+  const frame = () => {
+    sent.length = linked.length = 0
+    poses.apply(scene, seats, noModels(), told, composed ? composer : undefined)
+  }
+  const named = (all: readonly [PlacementRows, number][], { batch, row }: Seat, at: number) =>
+    all.some(([rows, index]) => rows === batch.rows && index === row + at)
+  const sends = (seat: Seat, at = 0) => named(sent, seat, at)
+  const links = (seat: Seat, at = 0) => linked.some((call) => named(call.links, seat, at))
+  return { poses, frame, sends, links, linked, composer }
 }
 
 test('the row a mesh moves to follows it, hidden, written and sent with the row it is drawn from at each frame it moves', () => {
   const cube = object.mesh(geometry.box(1, 1, 1))
   const drawn = seatOn(4, 1),
     next = seatOn(2, 1)
-  const { poses, frame, sends } = moving(cube, drawn, next)
+  const { poses, frame, sends } = moving(cube, drawn, [next])
   for (const x of [1, 2, 3]) {
     cube.position.set(x, 0, 0)
     poses.moved(cube)
@@ -111,29 +123,22 @@ test('the row a mesh moves to follows it, hidden, written and sent with the row 
   }
 })
 
-test('the rows an instanced mesh moves to follow its world and its placements, hidden, while its composition sends its world alone', () => {
+test('the rows an instanced mesh moves to follow its world under its composition, hidden: a move sends its world alone for them all', () => {
   const trees = object.instanced(geometry.box(1, 1, 1), undefined, 2)
   for (let at = 0; at < 2; at++) trees.setMatrixAt(at, new Matrix4().makeTranslation(at, 0, 0))
   const drawn = seatOn(2),
     next = seatOn(2)
-  const composer: PoseComposer = { key: {}, epoch: 0, link: () => {} }
-  const { poses, frame, sends } = moving(trees, drawn, next, composer)
+  const { poses, frame, sends, links, linked } = moving(trees, drawn, [next], true)
   poses.moved(trees)
   frame()
   assert.deepEqual(rowOf(next, 1), [1, 0], 'written whole with it, hidden')
+  assert.ok(linked[0]?.whole && links(next, 0) && links(next, 1), 'linked whole with its own')
   trees.position.set(5, 0, 0)
   poses.moved(trees)
   frame()
-  assert.equal(rowOf(drawn, 1)[0], 1, 'the rows it is drawn from composed by the session')
-  assert.deepEqual(
-    [rowOf(next, 0), rowOf(next, 1)],
-    [
-      [5, 0],
-      [6, 0],
-    ],
-    'those it moves to at its world',
-  )
-  assert.ok(sends(next, 0) && sends(next, 1))
+  assert.deepEqual(linked, [{ node: trees, links: [], whole: false }], 'its world alone')
+  assert.deepEqual([rowOf(drawn, 1)[0], rowOf(next, 1)[0]], [1, 1], 'the session composes them all')
+  assert.ok(!sends(next, 0) && !sends(next, 1), 'no row of them written nor sent')
   trees.setMatrixAt(1, new Matrix4().makeTranslation(2, 0, 0))
   poses.instances(trees, 1, 1)
   frame()
@@ -145,29 +150,22 @@ test('the rows an instanced mesh moves to follow its world and its placements, h
     ],
     'a placement written in both',
   )
+  assert.ok(links(drawn, 1) && links(next, 1), 'and linked again in both')
 })
 
-test('a parent whose child moves to another row is not composed while it waits: that row follows the parent', () => {
+test('a parent whose child moves to another row composes that row with the child’s: a move of it sends its world alone', () => {
   const parent = object.group(),
     child = object.mesh(geometry.box(1, 1, 1))
   parent.add(child)
   const drawn = seatOn(1),
     next = seatOn(1)
-  const linked: unknown[] = []
-  const composer: PoseComposer = { key: {}, epoch: 0, link: (node) => void linked.push(node) }
-  const { poses, frame } = moving(child, drawn, next, composer, parent)
+  const { poses, frame, sends, links, linked } = moving(child, drawn, [next], true, parent)
   poses.moved(parent)
   frame()
-  assert.deepEqual(linked, [], 'its children not linked')
+  assert.ok(linked[0]?.node === parent && links(drawn) && links(next), 'both rows linked under it')
   parent.position.set(4, 0, 0)
   poses.moved(parent)
   frame()
-  assert.deepEqual(
-    [rowOf(drawn), rowOf(next)],
-    [
-      [4, 1],
-      [4, 0],
-    ],
-    'both rows where the parent took them',
-  )
+  assert.deepEqual(linked, [{ node: parent, links: [], whole: false }], 'its world alone')
+  assert.ok(!sends(drawn) && !sends(next), 'no row written: the session composes both')
 })
