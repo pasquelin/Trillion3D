@@ -224,9 +224,10 @@ function programsOf(
   const programs = cloudViewProgramsOf(device, shape, failed, settled)
   const hazed = cloudHazeInSecondPass(part.quality, !airless)
   const corners = part.quality.cloudEmptySpaceSkippingCorners
-  const wanted = { part, programs, setup, key, hazed, corners }
-  const made = cloudDrawnWith(viewOf(rt, device).last, wanted, !!waterWanted(rt), !!tiles)
-  return made && { ...made, maps, channel, tiles }
+  const tileLights = tiles?.buffer
+  // One record an image: the set drawn with, given this image's maps, channel and lamps.
+  const wanted = { part, programs, setup, key, hazed, corners, maps, channel, tileLights }
+  return cloudDrawnWith(viewOf(rt, device).last, wanted, !!waterWanted(rt))
 }
 
 /** Whether the sky, the fog, the haze and the clouds wait for the single-layer water: it is shaded over the image and the camera is not under
@@ -354,7 +355,7 @@ function extraOf(
   return {
     startDistance: made.key.emptySpace ? view.emptySpaceTable.view : undefined,
     maps: made.key.opaqueShadow ? made.maps : undefined,
-    tileLights: made.tiles?.buffer,
+    tileLights: made.tileLights,
     skyLight: made.key.skyLight ? skyLightReadOf(rt) : undefined,
     cloudShadow: made.key.volumeShadowMap ? shade : undefined,
   }
