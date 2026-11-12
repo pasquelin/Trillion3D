@@ -28,8 +28,9 @@ const STAGES = [
 
 /**
  * What a render pipeline over the groups `groups` (each group's layout entries, in order) binds past what `device` grants a stage, one
- * line a stage and kind ("29 sampled textures in the fragment stage of 26"); none where it fits. Read from the entries the layouts are
- * made of, before any layout is made: a stage that does not fit is never handed to the device, which would refuse it.
+ * line a stage and kind ("29 sampled textures in the fragment stage of 26"); none where it fits. The units' counter of the layouts the
+ * engine makes (`waterFit.test.ts`: every water pipeline on every rung of the grant ladder), the storage buffers held to the engine's own
+ * grant of each stage (`stageStorageGranted`).
  */
 export function stagePastLimits(
   device: Pick<GPUDevice, 'limits'>,

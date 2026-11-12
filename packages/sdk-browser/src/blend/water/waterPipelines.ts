@@ -2,15 +2,12 @@ import { FEEDBACK_FORMAT, HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { feedbackConstants } from '../../materials/virtual/requestWgsl.ts'
 import { KEEP_ALPHA, LIGHT_THROUGH } from '../../materials/surface/materialBlending.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { stagePastLimits } from '../../gpu/core/stageFit.ts'
-import { log } from '../../diagnostic/events/log.ts'
-import { reflectionForwardEntries } from '../../lighting/reflections/reflectionPipelines.ts'
 import { preparedPipeline, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { reflectedGroups, stageDescriptors } from '../stagePipelines.ts'
 import { cullOf } from '../plan/planCull.ts'
 import { emptyLayout } from '../transmission/distortionGroups.ts'
 import { waterExclusionEntry, waterTableLayout } from './waterExclusionTable.ts'
-import { waterBlendEntries, waterBlendLayout, type WaterBlendPass } from './waterBlendGroups.ts'
+import { waterBlendLayout, type WaterBlendPass } from './waterBlendGroups.ts'
 import { PLAIN_VARIANT, type BlendVariant } from '../variant.ts'
 import { WATER_BINDINGS, WATER_NORMALS_FORMAT, WATER_SPECULAR_FORMAT } from './waterLayout.ts'
 import {
@@ -81,40 +78,6 @@ export const waterGroupEntries = (pass: WaterBlendPass, exclusion = false) => [
   ...waterEntries().filter((entry) => READS[pass].has(entry.binding)),
   ...(pass === 'shade' && exclusion ? [waterExclusionEntry()] : []),
 ]
-
-/** The devices told that the water is not drawn on them (`waterDrawable`): said once a device. */
-const told = new WeakSet<object>()
-
-/**
- * Whether `device` holds the water's passes over the blend layout `blend`, each counted before any layout is made (`stagePastLimits`):
- * the shading and the composite over the part of the blend group each reads (`waterBlendEntries`), the reflection group and their part of
- * the water's; with `exclusion`, the depth pass over the blend group and the table. The order a device short of bindings is met in:
- *  1. each pass binds what it reads and nothing more — no image change, always; on WebGPU's guarantee (16 sampled textures a stage) every
- *     pass fits, past it the more the device grants the more the blends read (`BLEND_TEXTURE_FEATURES`), the water's passes with them;
- *  2. a pass that still binds past what the device grants: the water is not drawn — the scene behind it shows, the world opens —, said once
- *     a device by name with the counts; never a layout the device refuses, which loses the device and the session with it.
- */
-export function waterDrawable(
-  device: GPUDevice,
-  blend: readonly GPUBindGroupLayoutEntry[],
-  exclusion: boolean,
-) {
-  const reflection = reflectionForwardEntries(device)
-  const passes: Record<string, (readonly GPUBindGroupLayoutEntry[])[]> = {
-    shading: [waterBlendEntries('shade', blend), reflection, waterGroupEntries('shade', exclusion)],
-    composite: [waterBlendEntries('composite', blend), reflection, waterGroupEntries('composite')],
-    ...(exclusion && { 'depth pass': [blend, [], [waterExclusionEntry()]] }),
-  }
-  const past = Object.entries(passes).flatMap(([name, groups]) =>
-    stagePastLimits(device, groups).map((line) => `its ${name} binds ${line}`),
-  )
-  if (!past.length) return true
-  if (!told.has(device)) {
-    told.add(device)
-    log.warn(`single-layer water is not drawn on this device: ${past.join('; ')}`)
-  }
-  return false
-}
 
 const shadeLayout = oncePerDevice((device) =>
   device.createBindGroupLayout({

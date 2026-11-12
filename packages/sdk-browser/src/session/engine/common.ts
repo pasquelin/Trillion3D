@@ -61,8 +61,9 @@ export const devicePixels = (logical: number, pixelRatio: number | undefined) =>
  *    `vsmPoolPagesBound`, `../../lighting/shadows/vsm/layoutBytes.ts`), and the water surface stage writes more
  *    colour bytes per sample than the default 32; an adapter below what it needs refuses the pass
  *    by name (`water-pass-refused`), a pool a binding cannot hold is the largest one that fits.
- *  - The bindings a stage holds, of every kind: what the adapter offers past WebGPU's defaults is what an optional stage is granted
- *    (`stageStorage.ts`, `stageFit.ts`); a stage past the device's grant is counted before it is made and left out by name. */
+ *  - The bindings a stage holds, of every kind: what the adapter offers past WebGPU's defaults is what a stage's optional readers are
+ *    granted (`stageStorage.ts`); each stage the engine makes fits every rung of those grants, counted by its units
+ *    (`gpu/core/stageLimits.test.ts`, `blend/water/waterFit.test.ts`). */
 export const WEBGPU_REQUIRED_LIMITS = {
   maxTextureDimension2D: Infinity,
   maxTextureArrayLayers: Infinity,
@@ -82,9 +83,9 @@ export const WEBGPU_REQUIRED_LIMITS = {
   // The shading rejection's 512 invocations along x, two texels a lane (`../../post/taa/rejectionNetworkWgsl.ts`, `laneRowsOf`): the default 256 along x refuses `@workgroup_size(512)`.
   maxComputeWorkgroupSizeX: Infinity,
   maxStorageTexturesPerShaderStage: Infinity,
-  // The sampled textures a fragment stage binds past WebGPU's 16 are its optional readers, each granted where the device holds it (`BLEND_TEXTURE_FEATURES`,
-  // `../../gpu/core/stageStorage.ts`), and the water's passes are counted against the grant (`waterDrawable`, `../../blend/water/waterPipelines.ts`): all the
-  // adapter offers. A count of the blends' alone (26) left the water's shading (29, 30 with an exclusion volume) past a device of 48.
+  // The sampled textures a fragment stage binds past WebGPU's 16 are its optional readers, each granted in order where the device's limit holds it
+  // (`BLEND_TEXTURE_FEATURES`, `blendTextureBudget`, `../../gpu/core/stageStorage.ts`), the passes drawn over a part of the blend group within the same
+  // grants: all the adapter offers, which the grants spend.
   maxSampledTexturesPerShaderStage: Infinity,
 } as const satisfies Partial<Record<keyof GPUSupportedLimits, number>>
 /** The WGSL language features every engine program relies on: the targets read by load alone

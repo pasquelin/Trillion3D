@@ -1,8 +1,8 @@
-// A stage is counted from the entries its layouts are made of, kind by kind and stage by stage, against what its device grants — before
-// any layout is made, so that one past the grant is never handed to the device, which refuses it and is lost.
+// A stage is counted from the entries its layouts are made of, kind by kind and stage by stage, against what its device grants: the
+// units' counter of the layouts the engine makes (`stageFit.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { stagePastLimits } from './stageFit.ts'
+import { stagePastLimits } from './stageFit.fixture.ts'
 
 const VERTEX = 1,
   FRAGMENT = 2
