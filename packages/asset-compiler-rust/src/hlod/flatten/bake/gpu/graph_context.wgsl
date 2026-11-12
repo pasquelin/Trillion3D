@@ -5,6 +5,7 @@
 // Edit the source, then run `pnpm run generate:shared-rules`.
 
 struct MgContext{uvs:array<vec2f,8>,world:vec3f,eye:vec3f,origin:vec3f,vertexNormal:vec3f,pixelNormal:vec3f,vertexColor:vec4f,viewForward:vec3f,time:f32,realTime:f32,}
+var<private> mgInstance:vec2f=vec2f(0.0);
 var<private> mgNeighbour:array<MgContext,2>;
 struct BakeSlot{size:vec2f,}
 fn colorSlot(slot:u32)->BakeSlot{return BakeSlot(graph_texture_size(slot));}
