@@ -43,6 +43,7 @@ import { takeGraphRefusals } from '../../materials/graph/kept.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
 import { sceneHoldsCards } from '../../lighting/surfaceCache/frame.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** The class set each census last asked its classes of. */
@@ -55,11 +56,14 @@ const layerOwed = (rt: WebgpuPagesRuntime) =>
 
 /**
  * The census's classes, asked of the set in place once taken anew or once the set was replaced (a
- * feedback variant installed). Once the image needs the layer (`wantsEmissiveAo`: a surface of the census can emit or
- * occlude) and the set does not write it, they are asked of the set writing it (`withEmissiveAo`) alone, which
- * replaces the set once all are compiled. Nothing is read or allocated while nothing moved.
+ * feedback variant installed). Once the image needs the layer (`wantsEmissiveAo`: a surface of the
+ * census can emit or occlude) and the set does not write it, they are compiled in the set writing it
+ * (`withEmissiveAo`) alone — asked at prepare (`held`), the first image waiting; after it started,
+ * the images going on with the set in place, without the layer —, which replaces the set once all
+ * are compiled, the view drawn again then (`programLanded`). Nothing is read or allocated while
+ * nothing moved.
  */
-function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
+function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice, held: boolean) {
   const { vis } = rt,
     census = vis.shadeCensus,
     classes = vis.shadeClasses
@@ -77,15 +81,12 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
     followGraphRasters(rt, device, census)
   }
   if (layerOwed(rt)) {
-    const layered = classes.withEmissiveAo()
-    let ready = true
-    for (const key of census.keys) ready = layered.of(key).ask().ready && ready
-    for (const key of displacedKeys(rt)) ready = layered.displaced(key).ask().ready && ready
-    if (!ready) return
+    if (!layeredReady(rt, classes.withEmissiveAo(), held)) return
     // The drawn view's surfaces take the layer before the resolve (`followEmissiveAo`).
-    vis.shadeClasses = layered
+    vis.shadeClasses = classes.withEmissiveAo()
     vis.writesEmissiveAo = true
-    asked.set(census, layered)
+    asked.set(census, vis.shadeClasses)
+    if (!held) rt.run.gate.resourcesChanged(CAUSE.programLanded)
   } else if (retaken || asked.get(census) !== classes) {
     // The classes of an object that joined were compiled before it did (`placement/append/classGate.ts`); one asked here is a class a material changed into since.
     for (const key of census.keys) classes.of(key).ask()
@@ -97,6 +98,22 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
     const cards = vis.shadeClasses!.cards()
     for (const key of presentClassKeys(vis.cardClasses)) cards.of(key).ask()
   }
+}
+
+/** Whether every class of the census, and every displaced class of the scene, is compiled in the set
+ *  writing the emission layer, each not compiled asked (`held`: the frames wait for it) or started
+ *  (none waits; the set in place draws meanwhile). */
+function layeredReady(rt: WebgpuPagesRuntime, layered: ShadeClasses, held: boolean) {
+  let ready = true
+  for (const key of rt.vis.shadeCensus!.keys) {
+    const program = layered.of(key)
+    ready = (held ? program.ask() : program.start()).ready && ready
+  }
+  for (const key of displacedKeys(rt)) {
+    const program = layered.displaced(key)
+    ready = (held ? program.ask() : program.start()).ready && ready
+  }
+  return ready
 }
 
 /** The resolve classes the surface cache's capture shades with (`ShadeClasses.cards`), started for
@@ -235,7 +252,7 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
   if (!device || rt.run.lost) return
   for (const reason of takeGraphRefusals())
     rt.diag.engineDiagnostic('material-graph-refused', 'A material graph was refused', { reason })
-  askShadeClasses(rt, device)
+  askShadeClasses(rt, device, preparing)
   askDisplacedClasses(rt)
   askGuidePass(rt, device)
   askParticles(rt, device)
