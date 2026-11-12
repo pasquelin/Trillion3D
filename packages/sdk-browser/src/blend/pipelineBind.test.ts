@@ -67,6 +67,8 @@ function joue(items: ReturnType<typeof item>[]) {
         lit() {
           return this
         },
+        // A ready program serves every key: nothing swapped in.
+        litSwapped: () => ({ ready: true }),
         reach: () => undefined,
       },
       blendBindGroupLayout: {},

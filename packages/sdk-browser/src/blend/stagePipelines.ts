@@ -268,7 +268,7 @@ export interface BlendModePipelines extends RankedPipelines {
    *  or not (`createForwardVariants`'s `drawnWith`): the one that serves it once ready, else the one
    *  the pass drew with last, while the one that serves it is swapped in (`litSwapped`). Never none. */
   lit(key: Partial<ContractKey>, lobed: boolean): BlendModePipelines
-  /** The program of `key` as a program swapped in (`compiledOrSwapped`, asked by `askBlendReach`). */
+  /** The program of `key` as a program swapped in (`compiledOrSwapped`, asked by `askBlendReach` and by the draws, `litBlendPipelines`). */
   litSwapped(key: Partial<ContractKey>, lobed: boolean): SwappedProgram
   /** Widens the scope this program is made for by `next` and compiles what it reaches, off the frame and with no frame waiting (`blendCatchUp.prepare`). A layer
    *  joining the session has it all before it does (`prepareBlendGrowth`). */
