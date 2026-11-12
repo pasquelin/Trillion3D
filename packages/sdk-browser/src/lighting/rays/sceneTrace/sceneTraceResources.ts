@@ -436,6 +436,8 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
     get revision() {
       return revision
     },
+    /** The revision taken again: the placements the rays meet changed otherwise (`encodeSceneCull`'s `swapped`). */
+    moved: bump,
     get placements() {
       return synced
     },
@@ -602,7 +604,7 @@ function makeSceneTrace(
      * and the parameters last written (`writeParams`): the words and the boxes of the table the trace reads are written, once an
      * image, before any ray is cast. Until the kernel is compiled none is left out. `fades`: the session draws copies of models'
      * instances that fade (`WebgpuVisState.fadesCopies`), measured at their whole copy's centre where the table holds their
-     * words. Whether the words were written.
+     * words, the cutouts' revision taken again when that kernel lands. Whether the words were written.
      */
     cullPlacements(encoder: GPUCommandEncoder, views: DagReadTables, fades = false) {
       return encodeSceneCull(
@@ -612,6 +614,7 @@ function makeSceneTrace(
         { params, table, views },
         placed.placements,
         fades && shape.copies > 0,
+        placed.moved,
       )
     },
   }
