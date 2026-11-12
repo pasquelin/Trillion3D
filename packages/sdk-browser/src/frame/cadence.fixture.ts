@@ -18,7 +18,9 @@ type At = { refresh: number; free: number; busy?: number }
  *  a view is drawn beside the main one (`beside`, none by default); whether its images go on the
  *  canvas at their slot (`slotted`: no view placed over the main canvas), else each with its own
  *  submit; the images whose cost the GPU times, one in `every`; the refreshes the browser gives a
- *  display frame at (`given`, every one by default — a battery saver gives every other). */
+ *  display frame at (`given`, every one by default — a battery saver gives every other); the GPU
+ *  time of an image put on the canvas at its slot, its present's own submit (`present`, none by
+ *  default). */
 type Page = {
   period?: number
   steer?: boolean
@@ -28,6 +30,7 @@ type Page = {
   slotted?: boolean
   every?: number
   given?: (k: number) => boolean
+  present?: number
 }
 
 /**
@@ -43,8 +46,8 @@ type Page = {
  * after all the work submitted before it, and it is shown at the first refresh after its copy ends
  * and after its tick; a frame drawn while an image is owed past its tick sends its work at that
  * image's tick, right after its copy (`loop/slot.ts`) — but beside a view, where the image owed
- * goes on the canvas first. Returns when each image was begun — the world's time it draws — and
- * shown.
+ * goes on the canvas first; a copy put on at its tick costs the device `present` ms. Returns when
+ * each image was begun — the world's time it draws — and shown.
  */
 export function run(
   control: Control,
@@ -54,7 +57,7 @@ export function run(
   page: Page = {},
 ) {
   const { period = HZ120, steer = false, cpu, withheld = false, beside = Infinity } = page,
-    { slotted = true, every = 1, given = () => true } = page
+    { slotted = true, every = 1, given = () => true, present = 0 } = page
   const shown: number[] = [],
     begun: number[] = [],
     sends: { sent: number; end: number }[] = [],
@@ -62,9 +65,12 @@ export function run(
     owed: { image: number; due: number }[] = [],
     end = at.refresh + Math.round((seconds * 1000) / period)
   let saturated = 0
-  /** The image owed first goes on the canvas at refresh `k`, behind the work submitted so far. */
-  const put = (k: number) => {
-    shown[owed.shift()!.image] = Math.max(k + 1, Math.ceil(at.free / period - 1e-9)) * period
+  /** The image owed first goes on the canvas at refresh `k`, behind the work submitted so far, its
+   *  present's own work ahead of the work the run sends after it (`queued`). */
+  const put = (k: number, queued = true) => {
+    const end = Math.max(at.free, k * period) + present
+    if (queued && present > 0) at.free = end
+    shown[owed.shift()!.image] = Math.max(k + 1, Math.ceil(end / period - 1e-9)) * period
   }
   for (let k = at.refresh; k < end; k++) {
     const t = k * period
@@ -109,7 +115,7 @@ export function run(
     if (late.length > LAG) control.observe(...late.shift()!, steer)
   }
   // The images still owed go on the canvas at their tick, no work after them.
-  while (owed.length) put(owed[0].due)
+  while (owed.length) put(owed[0].due, false)
   at.refresh = end
   return { shown, begun, at, saturated }
 }

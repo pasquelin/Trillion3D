@@ -4,8 +4,12 @@
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import type { Reading } from './framePaceWindow.ts'
 
-/** What a frame's cost is given beside its own work to be shown on time, ms (`FRAME_MARGIN`). */
+/** What a frame's cost is given beside its own work to be shown on time, ms (`FRAME_MARGIN`): its
+ *  image's present among it. */
 export const FRAME_MARGIN_MS = 1
+/** What an image's present takes the device, ms: the display colour copied onto the canvas, one
+ *  full-screen pass. The margin holds the presents of four images queued on one another. */
+const PRESENT_MS = 0.25
 /** A cost this far past a whole number of refreshes still fits it, ms (`REFRESH_RATE_MARGIN`). */
 const ROUNDING_MS = 0.0005
 /** The images a second a later delay must show over an earlier one, both holding, to be taken: a
@@ -24,27 +28,46 @@ const delayOf = ({ spacing, late }: Schedule) => Math.ceil(spacing) + (late ? 1 
 const chained = ({ gpu, gpuMean }: Reading, j: number) =>
   j * gpuMean + Math.sqrt(j) * (gpu - gpuMean)
 
-/** The windows of intervals bounded: past `period / FRAME_MARGIN_MS` of them the margin each
- *  gives back has paid what the spread asks. */
-const windows = (period: number) => ceilDiv(period, FRAME_MARGIN_MS)
+/** What the image of a frame `j` intervals into a run queued on one another is given beyond the
+ *  run's work and its own: `margin`, or the run's `j + 1` presents where they pass it — the queue
+ *  runs every image's present before the next frame's work, so a run of short intervals owes them
+ *  all, which the run's last image pays (seven of one refresh at 120 Hz: 2 ms). */
+const spareOf = (j: number, margin: number) => Math.max(margin, (j + 1) * PRESENT_MS)
 
-/** The least spacing from `spacing` at which no frame begun on an idle device `slack` ms within
- *  its image's slot is held past it by the frames before it: after `j` intervals, the shortest of
- *  which span `floor(j·s)` refreshes in the evenest order, its work waits for `chained(j) −
- *  floor(j·s)·period` at most. None for a negative slack. */
-function windowsFrom(spacing: number, r: Reading, slack: number, period: number) {
-  if (slack < 0) return Infinity
-  for (let j = 1; j <= windows(period); j++)
-    spacing = Math.max(spacing, ceilDiv(chained(r, j) - slack - ROUNDING_MS, period) / j)
+/** The windows of intervals bounded: past `period / (FRAME_MARGIN_MS − PRESENT_MS)` of them the
+ *  margin each gives back beyond its present has paid what the spread asks. */
+const windows = (period: number) => ceilDiv(period, FRAME_MARGIN_MS - PRESENT_MS)
+
+/** The least spacing from `spacing` at which no frame whose work, begun on an idle device, ends
+ *  `room` ms before its image's slot is held past it by the frames before it, `margin` to spare
+ *  (`spareOf`): after `j` intervals, the shortest of which span `floor(j·s)` refreshes in the
+ *  evenest order, its work waits for `chained(j) − floor(j·s)·period` at most. None where the
+ *  frame alone does not fit. */
+function windowsFrom(spacing: number, r: Reading, room: number, period: number, margin: number) {
+  if (room < spareOf(0, margin)) return Infinity
+  for (let j = 1; j <= windows(period); j++) {
+    const k = ceilDiv(chained(r, j) + spareOf(j, margin) - room - ROUNDING_MS, period)
+    spacing = Math.max(spacing, k / j)
+  }
   return spacing
 }
 
 /** `windowsFrom` for a frame begun after a short interval of `n` refreshes: the `j` intervals after
  *  one span `j·n + floor((j + 1)·f)` refreshes at least, `f` the spacing's fraction. */
-function heldFrom(spacing: number, r: Reading, slack: number, n: number, period: number) {
-  if (slack < 0) return Infinity
+function heldFrom(
+  spacing: number,
+  r: Reading,
+  room: number,
+  n: number,
+  period: number,
+  margin: number,
+) {
+  if (room < spareOf(0, margin)) return Infinity
   for (let j = 1; j <= windows(period); j++) {
-    const k = ceilDiv(chained(r, j) - slack - ROUNDING_MS - j * n * period, period)
+    const k = ceilDiv(
+      chained(r, j) + spareOf(j, margin) - room - ROUNDING_MS - j * n * period,
+      period,
+    )
     if (k > 0) spacing = Math.max(spacing, n + k / (j + 1))
   }
   return spacing
@@ -52,7 +75,8 @@ function heldFrom(spacing: number, r: Reading, slack: number, n: number, period:
 
 /**
  * The least spacing whose images are each shown `delay` refreshes after their frame began, with
- * `margin` ms to spare; Infinity where none. Its least is its work and margin, 1 at least.
+ * `margin` ms to spare or the presents of a longer run (`spareOf`); Infinity where none. Its least
+ * is its work and margin, 1 at least.
  *
  * - From `delay − 1` — a whole spacing, each image put on the canvas at the next frame's tick, before
  *   its work — to `delay`, each image put on the canvas the tick before the next frame can begin,
@@ -65,7 +89,7 @@ function heldFrom(spacing: number, r: Reading, slack: number, n: number, period:
  *
  * THE SCRIPT'S BOUND: its mean within the interval (`fits`) — past it the main thread falls behind
  * for good. Its spread is a late start: a frame after an interval its script read high passes
- * begins that much late (`lateBy`), counted in its slack at the delay judged.
+ * begins that much late (`lateBy`), counted in its room at the delay judged.
  */
 function leastIn(
   delay: number,
@@ -79,14 +103,14 @@ function leastIn(
   if (held) return heldIn(delay, least, r, period, margin, slotted)
   const n = delay - 1
   if (slotted && fits(r, n, period)) {
-    const slack = delay * period - lateBy(r, n, period) - r.cpu - r.gpu - margin,
-      s = windowsFrom(Math.max(least, n), r, slack, period)
+    const room = delay * period - lateBy(r, n, period) - r.cpu - r.gpu,
+      s = windowsFrom(Math.max(least, n), r, room, period, margin)
     if (s < delay) return s
   }
   // The whole spacing `delay`, every interval its length.
   if (!fits(r, delay, period)) return Infinity
-  const slack = delay * period - lateBy(r, delay, period) - r.cpu - r.gpu - margin
-  return windowsFrom(Math.max(least, delay), r, slack, period) <= delay ? delay : Infinity
+  const room = delay * period - lateBy(r, delay, period) - r.cpu - r.gpu
+  return windowsFrom(Math.max(least, delay), r, room, period, margin) <= delay ? delay : Infinity
 }
 
 /** Whether the script's mean holds an interval of `k` refreshes. */
@@ -109,9 +133,10 @@ function heldIn(
   if (!slotted || !fits(r, n, period)) return Infinity
   const start = Math.max(period, lateBy(r, n, period) + r.cpu)
   if (start + margin > 2 * period) return Infinity
-  const long = delay * period - lateBy(r, n + 1, period) - r.cpu - r.gpu - margin,
-    short = delay * period - start - r.gpu - margin,
-    s = heldFrom(windowsFrom(Math.max(least, n), r, long, period), r, short, n, period)
+  const long = delay * period - lateBy(r, n + 1, period) - r.cpu - r.gpu,
+    short = delay * period - start - r.gpu,
+    after = windowsFrom(Math.max(least, n), r, long, period, margin),
+    s = heldFrom(after, r, short, n, period, margin)
   return s > n && s < n + 1 ? s : Infinity
 }
 
@@ -148,8 +173,8 @@ export function choose(
   return out
 }
 
-/** Whether `now`, the schedule in force, still holds the `reading` with no margin: the band that
- *  keeps it while a cost sways within its margin. */
+/** Whether `now`, the schedule in force, still holds the `reading` with no margin but its images'
+ *  presents: the band that keeps it while a cost sways within its margin. */
 export function holds(now: Schedule, r: Reading, period: number, slotted: boolean, held: boolean) {
   const inHeld = now.late && !Number.isInteger(now.spacing)
   if (inHeld && !held) return false
