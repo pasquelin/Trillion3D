@@ -679,90 +679,111 @@ export interface KeptComposition {
   own: GPUBuffer
 }
 
-/** The lighting's `compose` and `recompose`, one draw (`composeDraw`); `state` names the lit image
- *  and the surfaces the frame's composer was bound to (`bind`). */
+/** The lighting's `compose`, `keep` and `recompose`, one draw (`composeDraw`); `state` names the lit
+ *  image and the surfaces the frame's composer was bound to (`bind`). */
 function composePasses(composerOf: () => Composer, uniform: DeferredView, state: LightingState) {
   const draw = composeDraw()
   return {
-    /** Composes the lit image, or `composed`: the temporal output, or the effect chain's, finished
-     *  by its group when it has one and the composition's finishing pipelines are compiled
-     *  (`finishes`; else plain), a debug view's as-is pixels drawn over it from the surfaces;
-     *  reading none when `asIs` says none is in the frame, with the composer of the program the
-     *  frame is lit with (`composerOf`). `source` is the size of the image composed and the
-     *  display's, which it upscales to where it was drawn below it (`writeSource`); none, an image
-     *  at the display's size. With a `presentation`, the display colour `view` is written as well,
-     *  unless the view hands `own`, its own copy of the view uniform (`viewUniformCopy`): nothing
-     *  reads the display colour this image, the canvas alone gets it, read through that copy, the
-     *  lighting's copied into it once its words are written; what composes it again is returned
-     *  (`KeptComposition`), none else. */
-    compose(
-      encoder: GPUCommandEncoder,
-      view: GPUTextureView,
-      clear: GPUColor,
-      presentation?: GPUTextureView,
-      composed?: ComposedImage,
-      asIs = true,
-      source: ComposeSource = AT_DISPLAY,
-      own?: GPUBuffer,
-    ): KeptComposition | undefined {
-      const composer = composerOf(),
-        copy = presentation && own
-      const composition = composer.composition(composed, asIs, copy)
-      const upscales = uniform.writeSource(source.drawn, source.shown, source.surface)
-      if (!composition) throw new Error('SURFACE_NOT_BOUND')
-      // The canvas alone: the lighting's words copied into the view's own first, which it reads.
-      if (copy) uniform.copyInto(encoder, copy)
-      draw(encoder, composer, composition, view, clear, composed, upscales, presentation, !!copy)
-      if (!copy) return undefined
-      const { hdr, surface } = state
-      return { clear, composed, asIs, upscales, composer, hdr: hdr!, surface: surface!, own: copy }
-    },
-    /** What `compose` keeps of an image for the canvas alone, read through `own`, composing nothing
-     *  now: the canvas is taken later and the image composed onto it then (`recompose`) — a paced
-     *  image, at its slot (`frame/loop/slot.ts` `presentAtSlot`). */
-    keep(
-      encoder: GPUCommandEncoder,
-      clear: GPUColor,
-      composed: ComposedImage | undefined,
-      asIs: boolean,
-      source: ComposeSource,
-      own: GPUBuffer,
-    ): KeptComposition {
-      const composer = composerOf()
-      if (!composer.composition(composed, asIs, own)) throw new Error('SURFACE_NOT_BOUND')
-      const upscales = uniform.writeSource(source.drawn, source.shown, source.surface)
-      uniform.copyInto(encoder, own)
-      const { hdr, surface } = state
-      return { clear, composed, asIs, upscales, composer, hdr: hdr!, surface: surface!, own }
-    },
-    /** Composes again into `view` alone an image composed onto the canvas alone, or kept for it
-     *  (`keep`), from what it kept (`KeptComposition`): its composer bound again to the view's own
-     *  lit image and surfaces, read through the view's own copy of the uniform — the words the
-     *  canvas got, whatever view lit the shared lighting or wrote its uniform since. Onto `canvas`
-     *  instead where one is handed: alone where its pipeline is compiled, `view` with it until then
-     *  (`composeDraw`). */
-    recompose(
-      encoder: GPUCommandEncoder,
-      view: GPUTextureView,
-      kept: KeptComposition,
-      canvas?: GPUTextureView,
-    ) {
-      const { composer, composed } = kept
-      composer.bind(kept.surface, kept.hdr)
-      const composition = composer.composition(composed, kept.asIs, kept.own)
-      if (!composition) throw new Error('SURFACE_NOT_BOUND')
-      draw(
-        encoder,
-        composer,
-        composition,
-        view,
-        kept.clear,
-        composed,
-        kept.upscales,
-        canvas,
-        !!canvas,
-      )
-    },
+    /** Composes the lit image, or the one handed in, and keeps what composes again an image the
+     *  canvas alone got (`composePass`). */
+    compose: composePass(composerOf, uniform, state, draw),
+    /** What `compose` keeps of an image for the canvas alone, composing nothing now (`keepPass`). */
+    keep: keepPass(composerOf, uniform, state),
+    /** Composes again an image composed onto the canvas alone, or kept for it (`recomposePass`). */
+    recompose: recomposePass(draw),
+  }
+}
+
+/** The lighting's `compose`: composes the lit image, or `composed`: the temporal output, or the
+ *  effect chain's, finished by its group when it has one and the composition's finishing pipelines
+ *  are compiled (`finishes`; else plain), a debug view's as-is pixels drawn over it from the
+ *  surfaces; reading none when `asIs` says none is in the frame, with the composer of the program
+ *  the frame is lit with (`composerOf`). `source` is the size of the image composed and the
+ *  display's, which it upscales to where it was drawn below it (`writeSource`); none, an image at
+ *  the display's size. With a `presentation`, the display colour `view` is written as well, unless
+ *  the view hands `own`, its own copy of the view uniform (`viewUniformCopy`): nothing reads the
+ *  display colour this image, the canvas alone gets it, read through that copy, the lighting's
+ *  copied into it once its words are written; what composes it again is returned
+ *  (`KeptComposition`), none else. */
+function composePass(
+  composerOf: () => Composer,
+  uniform: DeferredView,
+  state: LightingState,
+  draw: ReturnType<typeof composeDraw>,
+) {
+  return (
+    encoder: GPUCommandEncoder,
+    view: GPUTextureView,
+    clear: GPUColor,
+    presentation?: GPUTextureView,
+    composed?: ComposedImage,
+    asIs = true,
+    source: ComposeSource = AT_DISPLAY,
+    own?: GPUBuffer,
+  ): KeptComposition | undefined => {
+    const composer = composerOf(),
+      copy = presentation && own
+    const composition = composer.composition(composed, asIs, copy)
+    const upscales = uniform.writeSource(source.drawn, source.shown, source.surface)
+    if (!composition) throw new Error('SURFACE_NOT_BOUND')
+    // The canvas alone: the lighting's words copied into the view's own first, which it reads.
+    if (copy) uniform.copyInto(encoder, copy)
+    draw(encoder, composer, composition, view, clear, composed, upscales, presentation, !!copy)
+    if (!copy) return undefined
+    const { hdr, surface } = state
+    return { clear, composed, asIs, upscales, composer, hdr: hdr!, surface: surface!, own: copy }
+  }
+}
+
+/** The lighting's `keep`: what `compose` keeps of an image for the canvas alone, read through `own`,
+ *  composing nothing now: the canvas is taken later and the image composed onto it then
+ *  (`recompose`) — a paced image, at its slot (`frame/loop/slot.ts` `presentAtSlot`). */
+function keepPass(composerOf: () => Composer, uniform: DeferredView, state: LightingState) {
+  return (
+    encoder: GPUCommandEncoder,
+    clear: GPUColor,
+    composed: ComposedImage | undefined,
+    asIs: boolean,
+    source: ComposeSource,
+    own: GPUBuffer,
+  ): KeptComposition => {
+    const composer = composerOf()
+    if (!composer.composition(composed, asIs, own)) throw new Error('SURFACE_NOT_BOUND')
+    const upscales = uniform.writeSource(source.drawn, source.shown, source.surface)
+    uniform.copyInto(encoder, own)
+    const { hdr, surface } = state
+    return { clear, composed, asIs, upscales, composer, hdr: hdr!, surface: surface!, own }
+  }
+}
+
+/** The lighting's `recompose`: composes again into `view` alone an image composed onto the canvas
+ *  alone, or kept for it (`keep`), from what it kept (`KeptComposition`): its composer bound again
+ *  to the view's own lit image and surfaces, read through the view's own copy of the uniform — the
+ *  words the canvas got, whatever view lit the shared lighting or wrote its uniform since. Onto
+ *  `canvas` instead where one is handed: alone where its pipeline is compiled, `view` with it until
+ *  then (`composeDraw`). */
+function recomposePass(draw: ReturnType<typeof composeDraw>) {
+  return (
+    encoder: GPUCommandEncoder,
+    view: GPUTextureView,
+    kept: KeptComposition,
+    canvas?: GPUTextureView,
+  ) => {
+    const { composer, composed } = kept
+    composer.bind(kept.surface, kept.hdr)
+    const composition = composer.composition(composed, kept.asIs, kept.own)
+    if (!composition) throw new Error('SURFACE_NOT_BOUND')
+    draw(
+      encoder,
+      composer,
+      composition,
+      view,
+      kept.clear,
+      composed,
+      kept.upscales,
+      canvas,
+      !!canvas,
+    )
   }
 }
 

@@ -129,7 +129,9 @@ async function opened(settings: object = {}) {
     addPanes(world)
     await world.awaitPages()
     const held = await hold(world)
-    const binds = stageStorageGranted(sessionOf(world).gpuDevice, 'fragment')
+    const device = sessionOf(world).gpuDevice
+    if (!device) throw new Error('the world drew no frame: its session holds no device')
+    const binds = stageStorageGranted(device, 'fragment')
     return { held, binds, ...(await imageOf(world)) }
   } finally {
     close()

@@ -15,9 +15,9 @@ import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
-import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
+import { boxOnFloor } from '../world/boxOnFloor.ts'
 import { settleBy } from '../world/proofWorld.ts'
 
 /** The most frames a world is given to open its session: a frame drawn before draws nothing. */
@@ -69,7 +69,8 @@ async function openedDevice(world: World) {
     world.render()
     await animationFrame()
     try {
-      return sessionOf(world).gpuDevice
+      const device = sessionOf(world).gpuDevice
+      if (device) return device
     } catch {
       /* not drawing yet */
     }
@@ -80,16 +81,7 @@ async function openedDevice(world: World) {
 /** The scene: a floor, a box on it at `x` and, with `standIn`, a second box standing for a
  *  first-person one, under a casting sun or a casting spot above the box. */
 function furnish(world: World, lamp: 'sun' | 'spot', standIn: boolean, x = -1) {
-  world.exposure = 1
-  world.scene.background = math.color('#15171d')
-  const floor = object.mesh(geometry.box(12, 0.2, 8), material.meshStandard({ color: '#c9bba5' }))
-  floor.position.set(0, -0.1, 0)
-  const block = object.mesh(
-    geometry.box(1.2, 1.2, 1.2),
-    material.meshStandard({ color: '#a8784c' }),
-  )
-  block.position.set(x, 0.6, 0)
-  world.scene.add(floor, block)
+  const block = boxOnFloor(world, x)
   if (standIn) {
     const arms = object.mesh(
       geometry.box(0.6, 0.6, 0.6),
