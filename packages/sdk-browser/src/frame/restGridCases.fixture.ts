@@ -89,7 +89,7 @@ export function animatedRow(
   id: string,
   apply: () => unknown,
   term: string,
-  { again = false, before = !again } = {},
+  { again = false, before = !again }: { again?: boolean; before?: boolean } = {},
 ) {
   const body = async () => {
     const k = again ? 0 : imagesToRest(grid)

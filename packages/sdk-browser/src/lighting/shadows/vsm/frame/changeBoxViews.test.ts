@@ -9,12 +9,8 @@
 // it holds what a crowd's shadows are told of once an image (`bankShadows.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import { createShadowChanges } from '../../../../../../sdk-core/src/scene/light/shadow/changes.ts'
-import { perspectiveProjection } from '../../../../../../math/src/projection/camera.ts'
-import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { createVsmResources } from '../resources.ts'
-import { createVsmFrameState } from '../frameState.ts'
+import { SPOT, SUN, sunSet } from '../sunSet.fixture.ts'
 import { vsmCacheKey } from '../lightCache.ts'
 import { VSM_DEFAULT_MAPS } from '../mapSettings.ts'
 import {
@@ -26,34 +22,10 @@ import {
 import { vsmCastBoxes } from '../invalidation/castBoxes.ts'
 import { vsmCastMaps } from '../invalidation/castInvalidation.ts'
 
-const SUN: SceneLight = {
-  ...{ id: 'sun', kind: 'directional', direction: [0, -1, 0.2], color: [1, 1, 1] },
-  ...{ intensity: 1, castsShadow: true },
-}
-const SPOT: SceneLight = {
-  ...{ id: 'spot', kind: 'spot', position: [0, 3, -4], direction: [0, -1, 0], range: 10 },
-  ...{ outerConeAngle: 0.6, innerConeAngle: 0.2, color: [1, 1, 1] },
-  ...{ intensity: 1, castsShadow: true },
-}
-
-/** A sun and a spot that is not distant on the kit's fake device; `image` plans, commits, draws
- *  and ends an image of `viewId` as the engine does. */
+/** A sun and a spot that is not distant on the kit's fake device (`sunSet`); `image` plans,
+ *  commits, draws and ends an image of `viewId` as the engine does. */
 function twoViews() {
-  const { device } = fakeDevice({
-    limits: { maxStorageBufferBindingSize: 1 << 27, maxBufferSize: 1 << 27 },
-  })
-  const res = createVsmResources(device, {
-    coverMode: 'suns',
-    fullMapCapacity: 127,
-    sunMapCapacity: 35,
-    poolPages: 256,
-  })
-  const state = createVsmFrameState(device, res)
-  const camera = {
-    ...{ view: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -2, 0, 1]) },
-    ...{ projection: perspectiveProjection(new Float64Array(16), 60, 4 / 3, 0.1, 1) },
-    ...{ eye: [0, 2, 0], perspective: true },
-  }
+  const { state, camera } = sunSet()
   const shadows = { ...VSM_DEFAULT_MAPS.shadows, shadowDistantLightMode: 0 }
   let frame = 0
   const image = (viewId: string) => {

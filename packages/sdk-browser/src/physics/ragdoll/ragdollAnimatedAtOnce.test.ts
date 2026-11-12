@@ -43,16 +43,23 @@ test('given back to the animation, by its mode or by a recovery, it stands at on
   }
 })
 
-test('given back to the animation and taken from it again before a frame sent it, it reads as it lay and tells nothing a second time (no module)', () => {
+/** A ragdoll placed limp on a page, its bodies telling it lies at rest after its fall, its left hand
+ *  gripping (`lying`), what it tells from then on written down (`told`), then given back to the
+ *  animation. */
+function givenBackLying() {
   const page = ragdollPage()
   const { ragdoll } = page.place()
   ragdoll.mode = 'limp'
   const { id } = madeIn(page)
-  // Lying at rest after its fall, its left hand gripping.
   const lying = DOWN | gripping | leftGripping
   page.tick(id, ragdoll, lying)
   const told = heard(ragdoll)
   ragdoll.mode = 'animated'
+  return { page, ragdoll, id, lying, told }
+}
+
+test('given back to the animation and taken from it again before a frame sent it, it reads as it lay and tells nothing a second time (no module)', () => {
+  const { page, ragdoll, id, lying, told } = givenBackLying()
   const now = () => [...reads(ragdoll), ragdoll.gripping]
   assert.deepEqual(now(), [true, false, false, false, false], 'at once, as the animation holds it')
   ragdoll.mode = 'limp'
@@ -63,14 +70,7 @@ test('given back to the animation and taken from it again before a frame sent it
 })
 
 test('given back to the animation, a tick its bodies told late, then taken from it again before a frame sent it: it reads as it lay and tells nothing a second time (no module)', () => {
-  const page = ragdollPage()
-  const { ragdoll } = page.place()
-  ragdoll.mode = 'limp'
-  const { id } = madeIn(page)
-  const lying = DOWN | gripping | leftGripping
-  page.tick(id, ragdoll, lying)
-  const told = heard(ragdoll)
-  ragdoll.mode = 'animated'
+  const { page, ragdoll, id, lying, told } = givenBackLying()
   // A tick its bodies told before the module took the mode.
   page.tick(id, ragdoll, lying)
   ragdoll.mode = 'limp'

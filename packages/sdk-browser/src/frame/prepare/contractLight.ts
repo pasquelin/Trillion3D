@@ -98,8 +98,7 @@ const channelledFor = (pass: LitPass, rt: WebgpuPagesRuntime) =>
 /** The key a first frame of `pass` asks for, fresh: the declared lights' and the pass's lobes, the
  *  shadow code only where a light takes a shadow (`shadowsOn`), the contact shadows' where the pass
  *  casts them. */
-export const keyFor = (pass: LitPass, rt: WebgpuPagesRuntime) =>
-  contractKey(rt, pass, shadowsOn(rt))
+const keyFor = (pass: LitPass, rt: WebgpuPagesRuntime) => contractKey(rt, pass, shadowsOn(rt))
 
 /** The lit programs prepare compiles beside the others when the image wants the contract (#1362),
  *  with bounce too when the session wants it; a failed one is said, then or later. The one it

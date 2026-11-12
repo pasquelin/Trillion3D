@@ -4,7 +4,6 @@
  * the shoulders, and its centre's motion. Lengths in metres, angles in radians.
  */
 import { ASLEEP_BIT, BODY_INDEX, POSE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
-import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type { RagdollRole } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   RAGDOLL_TUNING,
@@ -18,6 +17,7 @@ import {
   cross,
   FRONT,
   minus,
+  noteStatus,
   statusOf,
   STEP,
   turnAbout,
@@ -191,10 +191,7 @@ export function reader(world: World, id: number, meshes: readonly Mesh[] = []) {
         world.frame(0)
         frame++
         const now = statusOf(world, id) ?? status
-        for (let bit = 1; bit <= RAGDOLL_STATUS.kneeling; bit <<= 1) {
-          if (now & bit && !(status & bit) && !rose.has(bit)) rose.set(bit, frame)
-          if (!(now & bit) && status & bit && !fell.has(bit)) fell.set(bit, frame)
-        }
+        noteStatus(now, status, frame, rose, fell)
         status = now
         each?.(frame)
       }

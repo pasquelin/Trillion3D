@@ -10,7 +10,7 @@ import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { families } from '../../host/families.ts'
+import { pawnComing } from './pawnComing.fixture.ts'
 import { canvasOf } from '../engineWorld.fixture.ts'
 import { worldPartsOf } from '../session.ts'
 import { createWorld } from '../world.ts'
@@ -20,17 +20,8 @@ test('one world waiting for the pawn family holds no other: its own session alon
   t.mock.method(console, 'warn', () => {})
   installGpuGlobals()
   t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
-  assert.equal(families.pawn.arrived, false)
   // The family's chunk on its way until the test lets it come.
-  let come = () => {}
-  const coming = new Promise<void>((done) => (come = done))
-  const load = families.pawn.load.bind(families.pawn),
-    get = families.pawn.get.bind(families.pawn)
-  // One round, as the loader's (`onDemand.ts`): one promise its whole way.
-  const arriving = coming.then(load),
-    round = arriving.then(() => {})
-  t.mock.method(families.pawn, 'settled', () => round)
-  t.mock.method(families.pawn, 'get', () => (families.pawn.arrived ? get() : undefined))
+  const { come } = pawnComing(t)
   const gpu = fakeDevice(BACKEND)
   const worlds = [0, 1].map(() =>
     createWorld(canvasOf(gpu.device), { interactive: false, device: gpu.device }),

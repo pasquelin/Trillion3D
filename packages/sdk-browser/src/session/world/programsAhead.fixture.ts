@@ -58,7 +58,7 @@ function handleOf(t: TestContext, device: GPUDevice) {
 /** A program asked of the device: the frame it was asked in (-1 before the first), its name — its
  *  label, else its module's, and its entry point —, and whether a compile the frames wait for was
  *  in flight on the session's handle as it was asked. */
-export type AskedProgram = { frame: number; name: string; held: boolean }
+type AskedProgram = { frame: number; name: string; held: boolean }
 
 /** Every pipeline `device` compiles off the thread, by the frame it was asked in (`at.frame`), each
  *  answering `ANSWER_MS` late — or once `answer` settles, where it gives one for the program's name:

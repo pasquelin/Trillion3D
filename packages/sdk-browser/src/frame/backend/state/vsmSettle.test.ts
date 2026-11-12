@@ -3,57 +3,62 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  createVsmSettle,
-  landVsmStats,
+  createVsmViewSettles,
   noteVsmFrame,
-  noteVsmIdleFrame,
   stampVsmStats,
   vsmArrived,
   vsmUnsettled,
 } from './vsmSettle.ts'
 import type { VsmFramePlan } from '../../../lighting/shadows/vsm/frameSetup.ts'
 
+/** One view's settle as the engine makes it (`createVsmViewSettles`), and the settles that land
+ *  its counts (`land`) and note its frames with no map (`idle`). */
+function viewSettle() {
+  const settles = createVsmViewSettles(() => '')
+  return { settles, settle: settles.current }
+}
+
 /** A settle whose last count read back says pages were drawn, after a cause at frame 3. */
 function drawingSettle() {
-  const settle = createVsmSettle()
+  const { settles, settle } = viewSettle()
   settle.causeFrame = 3
   settle.landedFrame = 5
   settle.landedRendered = 2
   settle.frame = 5
-  return settle
+  return { settles, settle }
 }
 
 test('a set with pages counted drawn is settled after an idle frame', () => {
-  const settle = drawingSettle()
+  const { settles, settle } = drawingSettle()
   assert.ok(vsmUnsettled(settle, true), 'the last count says pages were drawn')
-  noteVsmIdleFrame(settle, 6)
+  settles.idle(6)
   assert.ok(!vsmUnsettled(settle, true))
   assert.equal(settle.landedRendered, 0)
   assert.equal(settle.landedFrame, 6)
 })
 
 test('a count copy stamped before the idle frame leaves the set settled when it lands', () => {
-  const settle = drawingSettle()
+  const { settles, settle } = drawingSettle()
   const staging = {} as GPUBuffer
   stampVsmStats(settle, staging, 5)
-  noteVsmIdleFrame(settle, 6)
-  landVsmStats(settle, staging, 9)
+  settles.idle(6)
+  settles.land(staging, 9)
   assert.ok(!vsmUnsettled(settle, true), 'the older copy is ignored')
   assert.equal(settle.landedRendered, 0)
   assert.equal(settle.renderedTotal, 9, 'the pages it drew are still counted in the version')
 })
 
 test('a plan again after the idle frames waits for its counts again', () => {
-  const settle = drawingSettle()
-  noteVsmIdleFrame(settle, 6)
+  const { settles, settle } = drawingSettle()
+  settles.idle(6)
   settle.causeFrame = 7
   assert.ok(vsmUnsettled(settle, true), 'a cause after the last count')
 })
 
 test('without counters a set settles once the idle frames pass the frames a cause waits', () => {
-  const settle = drawingSettle()
+  const { settles, settle } = drawingSettle()
   let frame = 5
-  while (vsmUnsettled(settle, false)) noteVsmIdleFrame(settle, ++frame)
+  while (vsmUnsettled(settle, false)) settles.idle(++frame)
   assert.equal(frame, 3 + 4, 'four frames after the cause at 3, not at the first idle frame')
 })
 
@@ -62,14 +67,14 @@ const planOf = (uncached = false) =>
   ({ uncachedDrawn: uncached, overflow: false, projectionCount: 1 }) as unknown as VsmFramePlan
 
 test('casters that move invalidate pages every frame: the maps never settle, yet they arrive', () => {
-  const settle = createVsmSettle()
+  const { settles, settle } = viewSettle()
   const staging = {} as GPUBuffer
   noteVsmFrame(settle, 1, planOf(true), 0, 0, true)
   assert.ok(!vsmArrived(settle, true), 'no count read back since the light was drawn uncached')
   for (let frame = 2; frame <= 6; frame++) {
     noteVsmFrame(settle, frame, planOf(), 3, 0, true)
     stampVsmStats(settle, staging, frame)
-    landVsmStats(settle, staging, 4)
+    settles.land(staging, 4)
     assert.ok(vsmUnsettled(settle, true), `frame ${frame}: pages drawn after an invalidation`)
     assert.ok(
       vsmArrived(settle, true),
@@ -79,41 +84,41 @@ test('casters that move invalidate pages every frame: the maps never settle, yet
 })
 
 test('a distant lamp owed its turn is a cause as an invalidation is, never an arrival: the maps wait for its turn, yet they arrive', () => {
-  const settle = createVsmSettle()
+  const { settles, settle } = viewSettle()
   const staging = {} as GPUBuffer
   const owed = { ...planOf(), distantOwed: true } as VsmFramePlan
   noteVsmFrame(settle, 1, planOf(), 0, 0, true)
   for (let frame = 2; frame <= 4; frame++) {
     noteVsmFrame(settle, frame, owed, 0, 0, true)
     stampVsmStats(settle, staging, frame - 1)
-    landVsmStats(settle, staging, 0)
+    settles.land(staging, 0)
     assert.ok(vsmUnsettled(settle, true), `frame ${frame}: the lamp's turn still to come`)
     assert.ok(vsmArrived(settle, true), `frame ${frame}: drawn as the image asks them`)
   }
   noteVsmFrame(settle, 5, planOf(), 0, 0, true)
   stampVsmStats(settle, staging, 5)
-  landVsmStats(settle, staging, 0)
+  settles.land(staging, 0)
   assert.ok(!vsmUnsettled(settle, true), 'its turn taken, a count after it draws no page')
 })
 
 test('the maps arrive again after a cause other than an invalidation: the bias moved, a raster skipped', () => {
-  const settle = createVsmSettle()
+  const { settles, settle } = viewSettle()
   const staging = {} as GPUBuffer
   noteVsmFrame(settle, 1, planOf(), 0, 0, true)
   stampVsmStats(settle, staging, 1)
-  landVsmStats(settle, staging, 0)
+  settles.land(staging, 0)
   assert.ok(vsmArrived(settle, true))
   noteVsmFrame(settle, 2, planOf(), 0, 1, true)
   assert.ok(!vsmArrived(settle, true), 'the resolution bias moved')
   stampVsmStats(settle, staging, 2)
-  landVsmStats(settle, staging, 5)
+  settles.land(staging, 5)
   assert.ok(vsmArrived(settle, true))
   noteVsmFrame(settle, 3, planOf(), 0, 1, false)
   assert.ok(!vsmArrived(settle, true), 'the raster was skipped')
 })
 
 test('without counters the maps arrive the frames a cause waits after the last cause other than an invalidation', () => {
-  const settle = createVsmSettle()
+  const { settle } = viewSettle()
   noteVsmFrame(settle, 1, planOf(true), 0, 0, true)
   let frame = 1
   while (!vsmArrived(settle, false)) noteVsmFrame(settle, ++frame, planOf(), 2, 0, true)
@@ -121,7 +126,7 @@ test('without counters the maps arrive the frames a cause waits after the last c
 })
 
 test('the pages of maps drawn uncached, counted apart, are no cause: maps that keep nothing settle once a count lands, and the version still counts them', () => {
-  const settle = createVsmSettle()
+  const { settles, settle } = viewSettle()
   const copies: GPUBuffer[] = []
   // Maps that keep nothing (the cache off, a first-person clipmap): each frame draws them uncached,
   // whole, no cause of its plan (`markVirtualShadowRendered`), and counts their pages apart, each
@@ -131,7 +136,7 @@ test('the pages of maps drawn uncached, counted apart, are no cause: maps that k
     const copy = {} as GPUBuffer
     stampVsmStats(settle, copy, frame)
     copies.push(copy)
-    if (copies.length > 2) landVsmStats(settle, copies.shift()!, 0, 4)
+    if (copies.length > 2) settles.land(copies.shift()!, 0, 4)
   }
   assert.ok(!vsmUnsettled(settle, true), 'a still view is held: what each frame drew it showed')
   assert.ok(vsmArrived(settle, true))
@@ -144,7 +149,7 @@ test('the pages of maps drawn uncached, counted apart, are no cause: maps that k
     const copy = {} as GPUBuffer
     noteVsmFrame(settle, frame, planOf(), 0, 0, true)
     stampVsmStats(settle, copy, frame)
-    landVsmStats(settle, copy, kept, 4)
+    settles.land(copy, kept, 4)
     assert.equal(vsmUnsettled(settle, true), kept > 0, `frame ${frame}: ${kept} kept pages drawn`)
   }
   assert.equal(settle.renderedTotal, 16 + 6 + 4)

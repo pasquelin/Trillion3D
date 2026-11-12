@@ -1,6 +1,6 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { WEBGPU_ENGINE_ID, type EngineFactory } from '../../session/engine/factory.ts'
-import { createWebgpuPagesRuntime } from './runtime.ts'
+import { createWebgpuPagesRuntime, type WebgpuPagesRuntime } from './runtime.ts'
 import { renderWebgpuPages } from '../render/render.ts'
 import {
   refreshFogVolumes,
@@ -40,29 +40,33 @@ const persistentViews: PersistentViews = {
   remove: removeWebgpuView,
 }
 
+/** A frame's image of `rt` seen by `camera`: the page's, or the one a capture asks at its exact
+ *  size. */
+function drawFrame(rt: WebgpuPagesRuntime, camera: ViewCamera) {
+  // A frame asked while a capture draws aside draws nothing, its views drawn aside before the
+  // main one included: owed, drawn by the first frame after the capture (`captureDrawing`). A
+  // closed or lost session's is refused as ever, by its image (`render.ts`).
+  if (rt.capture.capturing && !rt.run.lost && !rt.context.signal?.aborted)
+    return void captureDrawing(rt.capture)
+  // The frame's stamp, which the views drawn aside before the main one share (`ImageClock`).
+  stampMainImage(rt)
+  // The mirrored views of the planar reflections are drawn first: the main image reads the ones of its own camera.
+  renderPlanarReflections(rt, camera)
+  // The sky meshes the real-time sky capture shows in the place of the atmosphere, drawn aside likewise.
+  renderSkyMeshes(rt, camera, persistentViews)
+  // The custom depth of the objects that ask for it, drawn aside likewise.
+  renderCustomDepth(rt, camera, persistentViews)
+  renderWebgpuPages(rt, camera)
+}
+
 /** WebGPU raster of cluster pages, cut on the GPU — frustum and per-cluster error band —, its one
  *  cut (#1483). The state lives in the runtime; each method hands it to the module that owns that
  *  responsibility. A caller that keeps the runtime it made hands it as the second argument. */
 export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(context)) => {
   const { run } = rt
   const session: PagesSession = {}
-  /** A frame's image: the page's, or the one a capture asks at its exact size. */
-  const drawFrame = (camera: ViewCamera) => {
-    // A frame asked while a capture draws aside draws nothing, its views drawn aside before the
-    // main one included: owed, drawn by the first frame after the capture (`captureDrawing`). A
-    // closed or lost session's is refused as ever, by its image (`render.ts`).
-    if (rt.capture.capturing && !run.lost && !rt.context.signal?.aborted)
-      return void captureDrawing(rt.capture)
-    // The frame's stamp, which the views drawn aside before the main one share (`ImageClock`).
-    stampMainImage(rt)
-    // The mirrored views of the planar reflections are drawn first: the main image reads the ones of its own camera.
-    renderPlanarReflections(rt, camera)
-    // The sky meshes the real-time sky capture shows in the place of the atmosphere, drawn aside likewise.
-    renderSkyMeshes(rt, camera, persistentViews)
-    // The custom depth of the objects that ask for it, drawn aside likewise.
-    renderCustomDepth(rt, camera, persistentViews)
-    renderWebgpuPages(rt, camera)
-  }
+  /** A frame's image: the page's, or the one a capture asks at its exact size (`drawFrame`). */
+  const draw = (camera: ViewCamera) => drawFrame(rt, camera)
   const backend: ReturnType<EngineFactory> = joined({
     id: WEBGPU_ENGINE_ID,
     capabilities: rt.capabilities,
@@ -105,8 +109,8 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     lighting: { shadows: true },
     ...backendSetters(rt),
     prepare: () => prepareSession(rt, context, session),
-    render: drawFrame,
-    ...backendHostApi(rt, drawFrame),
+    render: draw,
+    ...backendHostApi(rt, draw),
     ...backendTiming(rt),
     ...webgpuAudits(rt),
     dispose: () => disposeSession(rt, session),

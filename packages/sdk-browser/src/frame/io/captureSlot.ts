@@ -88,7 +88,7 @@ export function captureDrawing(capture: WebgpuCaptureState) {
 /** The most captures one wait waits out in a row (`waitOutCaptures`): every reflection capture a
  *  scene holds and a sky light's scene, each twice — due, then due again for a cube made again
  *  while it drew —, and a page's own; one begun again at each image runs past it. */
-export const CAPTURES_IN_A_ROW = 2 * (MAX_REFLECTION_CAPTURES + 1) + 1
+const CAPTURES_IN_A_ROW = 2 * (MAX_REFLECTION_CAPTURES + 1) + 1
 
 /**
  * Every capture under way waited out (`captureDrawing`), `redraw` drawing after each the image owed

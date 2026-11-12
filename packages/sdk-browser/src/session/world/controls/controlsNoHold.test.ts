@@ -17,6 +17,7 @@ import { onDemand } from '../../host/onDemand.ts'
 import { canvasOf } from '../engineWorld.fixture.ts'
 import { createWorld, type World } from '../world.ts'
 import { controlsLoop } from './controlsHandle.ts'
+import { pawnComing } from './pawnComing.fixture.ts'
 
 /** A world its page leads, on a mock device, its session open on a box; each frame it lives heard. */
 async function drawingWorld(t: TestContext) {
@@ -66,17 +67,8 @@ test('a pawn family that fails holds no frame: told once on the world’s error,
 
 test('switched to the character, then a pawn possessed, while the pawn family comes: no frame held, the controller made the frame after it came', async (t) => {
   t.mock.method(console, 'error', () => {})
-  assert.equal(families.pawn.arrived, false)
   // The family's chunk on its way until the test lets it come.
-  let come = () => {}
-  const coming = new Promise<void>((done) => (come = done))
-  const load = families.pawn.load.bind(families.pawn),
-    get = families.pawn.get.bind(families.pawn)
-  // One round, as the loader's (`onDemand.ts`): one promise its whole way.
-  const arriving = coming.then(load),
-    round = arriving.then(() => {})
-  t.mock.method(families.pawn, 'settled', () => round)
-  t.mock.method(families.pawn, 'get', () => (families.pawn.arrived ? get() : undefined))
+  const { come, arriving } = pawnComing(t)
   const { world, lived } = await drawingWorld(t)
   const loop = controlsLoop(world.controls)
   world.controls.kind = 'character'

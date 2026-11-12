@@ -79,13 +79,6 @@ export function memberOf(scene: GridScene, name: string) {
   return mesh
 }
 
-/** The surface the member of `scene` named `name` wears. */
-export function surfaceOf(scene: GridScene, name: string) {
-  const member = scene.members.find((made) => made.name === name)
-  if (!member) throw new Error(`no member ${name}`)
-  return member.surface
-}
-
 /** An opaque surface of `color`. */
 const opaque = (color = 0x808080) => G.standardSurface({ color })
 

@@ -27,10 +27,51 @@ function unknownSetting(place: string, name: string, rules: Rules, placed: reado
   return `[trillion3d] unknown setting "${name}" in ${place}; the object's other settings are taken`
 }
 
+/** Says once by name each of `options`' names none of `rules` holds (`unknownSetting`), never
+ *  thrown: `said` holds the names said already, a world and a family, so a later write of one
+ *  allocates nothing. */
+function sayUnknown(
+  options: object,
+  rules: Rules,
+  said: Set<string>,
+  place: string,
+  placed: readonly string[],
+) {
+  for (const name in options)
+    if (!Object.hasOwn(rules, name) && !said.has(name)) {
+      said.add(name)
+      console.warn(unknownSetting(place, name, rules, placed))
+    }
+}
+
 /** The values of the family of rules `R`, by field. */
 type Values<R extends Rules> = { -readonly [F in keyof R]: R[F]['default'] }
 /** A field of the family of rules `R`. */
 type Field<R extends Rules> = keyof R & string
+/** The world's registry of settings as the family of rules `R` reads and writes it. */
+type Registry<R extends Rules> = {
+  get(name: string): R[Field<R>]['default']
+  set(name: string, value: R[Field<R>]['default'], source: 'page'): void
+  clear(name: string, source: 'page'): void
+  watch(name: string, hook: (value: R[Field<R>]['default']) => void): void
+}
+/** A family's writer of one setting into a session (`ruledSwitches`'s `write`). */
+type FieldWrite<R extends Rules> = (session: MeasuredWorld, field: Field<R>, value: never) => void
+
+/** The hook a family's `watch` sets on `field`: its resolved value written into the open session
+ *  (`write`), where one is, and a frame asked (`invalidate`). */
+function writeIntoSession<R extends Rules>(
+  field: Field<R>,
+  session: () => MeasuredWorld | null,
+  write: FieldWrite<R>,
+  invalidate: () => void,
+) {
+  return (value: R[Field<R>]['default']) => {
+    const opened = session()
+    if (opened) write(opened, field, value as never)
+    invalidate()
+  }
+}
 
 /**
  * A family of settings declared by rule (`settingRules.ts`) among the world's switches
@@ -56,19 +97,14 @@ type Field<R extends Rules> = keyof R & string
 function ruledSwitches<R extends Rules>(
   settings: WorldSettings,
   rules: R,
-  write: (session: MeasuredWorld, field: Field<R>, value: never) => void,
+  write: FieldWrite<R>,
   place: string,
   placed: readonly string[] = [],
 ) {
   const fields = Object.keys(rules) as Field<R>[]
-  /** The names of a family object's fields none of its rules hold, said once each (`unknownSetting`): later writes of one allocate nothing. */
+  /** The names of a family object's fields none of its rules hold, said once each (`sayUnknown`). */
   const unknown = new Set<string>()
-  const registry = settings as unknown as {
-    get(name: string): R[Field<R>]['default']
-    set(name: string, value: R[Field<R>]['default'], source: 'page'): void
-    clear(name: string, source: 'page'): void
-    watch(name: string, hook: (value: R[Field<R>]['default']) => void): void
-  }
+  const registry = settings as unknown as Registry<R>
   /** The page's `option` of `field`, as its one resolver reads it (a level also takes a switch). */
   const pageSet = (field: Field<R>, option: SettingOptions<R>[Field<R>]) =>
     registry.set(field, resolveSetting(rules[field], option as never), 'page')
@@ -102,11 +138,7 @@ function ruledSwitches<R extends Rules>(
     ) {
       holds = held
       for (const field of fields)
-        registry.watch(field, (value) => {
-          const opened = session()
-          if (opened) write(opened, field, value as never)
-          invalidate()
-        })
+        registry.watch(field, writeIntoSession<R>(field, session, write, invalidate))
     },
     apply(opened: MeasuredWorld, given: SettingOptions<R>) {
       for (const field of fields)
@@ -116,11 +148,7 @@ function ruledSwitches<R extends Rules>(
     set(options: SettingOptions<R>) {
       for (const field of fields) if (field in options) setOne(field, options[field])
       // A field no rule holds is said by name, once a world and a family, never thrown: the others are taken.
-      for (const name in options)
-        if (!Object.hasOwn(rules, name) && !unknown.has(name)) {
-          unknown.add(name)
-          console.warn(unknownSetting(place, name, rules, placed))
-        }
+      sayUnknown(options, rules, unknown, place, placed)
     },
   }
 }

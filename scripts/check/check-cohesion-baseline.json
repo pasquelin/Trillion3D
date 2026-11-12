@@ -22,5 +22,11 @@
     "lines": 70,
     "complexity": 1,
     "reason": "A table, one meaning a reflection setting, beside the rules it explains: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/scene/light/store.ts::layoutReaders",
+    "lines": 69,
+    "complexity": 1,
+    "reason": "A table, one reader a field of the light table (its arrays, its counters, its epochs, a slot's words through the table's own readers), each beside what it reads: no logic to split, only entries."
   }
 ]

@@ -19,22 +19,7 @@ import { captureHdrViews, type HdrViewsJob } from './hdrCapture.ts'
 import { captureSlotFree, captureSlotTaken } from './captureSlot.ts'
 import { captureSurfaceView } from './surfaceCapture.ts'
 import { stampMainImage } from '../prepare/timing.ts'
-
-/** The quad drawn, the views it is asked to draw again for a capture due (`captureDue`) written
- *  down, every cause still handed to its gate. */
-async function quadAsked() {
-  const { rt } = await drawnQuad()
-  const due: number[] = []
-  const { gate } = rt.run
-  const changed = gate.resourcesChanged.bind(gate)
-  Object.assign(gate, {
-    resourcesChanged: (cause: number) => {
-      if (cause === CAUSE.captureDue) due.push(cause)
-      changed(cause)
-    },
-  })
-  return { rt, due }
-}
+import { quadAsked } from './captureQuad.fixture.ts'
 
 const SIZE = { width: 16, height: 16 }
 

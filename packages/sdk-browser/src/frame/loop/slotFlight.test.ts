@@ -2,7 +2,6 @@
 // `sendImage`, `../framePace.ts` `overdue`), on the quad's runtime paced five refreshes an image:
 // drawn at refresh 0, put on the canvas at refresh 4, due on the display at refresh 5.
 import test from 'node:test'
-import assert from 'node:assert/strict'
 import { renderWebgpuPages } from '../render/render.ts'
 import { awayCamera } from '../backend/drawnQuad.fixture.ts'
 import { slottedQuad } from './slot.fixture.ts'

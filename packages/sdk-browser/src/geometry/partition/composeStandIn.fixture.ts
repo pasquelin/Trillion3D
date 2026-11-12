@@ -37,6 +37,8 @@ export function composeStandIn(update?: (rows: PlacementRows, from: number, to: 
       const now = rows.matrices.subarray(index * MATRIX_VALUES, (index + 1) * MATRIX_VALUES)
       if (now.some((v, at) => v !== before[k][at])) update?.(rows, index, index)
     })
+    // Every link taken, as the engine answers a call it took.
+    return true
   }
   return Object.assign(compose, {
     /** A growth replaced `from` by `to`: the rows it holds are `to`'s now. */

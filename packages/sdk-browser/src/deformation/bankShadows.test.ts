@@ -133,8 +133,7 @@ test('two still views on either side of a crowd’s screen size both draw it, an
   // No box: neither view switches it, and the distant lamps' watch, which reads the boxes, no change.
   assert.deepEqual(turns, [0, 0, 0, 0], 'neither view switches it')
   // The near view moves away past the size: one change, then none.
-  const eye = near.eye as number[]
-  eye[2] = 10
+  near.eye[2] = 10
   assert.deepEqual([image(0.25), drawn(far, 0.25), image(0.25)], [1, 0, 0])
 })
 

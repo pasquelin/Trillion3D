@@ -179,6 +179,17 @@ export interface WebgpuVisState {
   materialTable: MaterialTable
 }
 
+/** The classes the resident clusters wear and the clocks they move with, none yet
+ *  (`WebgpuVisState.presentClasses` and the five after it). */
+const classState = () => ({
+  presentClasses: createPresentClasses(),
+  drawnClasses: createPresentClasses(),
+  cardClasses: createPresentClasses(),
+  displacedClasses: createPresentClasses(),
+  casterClocks: createPresentClasses(),
+  graphsAnimated: 0,
+})
+
 /** What the graphs' rasters hold, empty (`WebgpuVisState.rasters` and the three after it). */
 const graphState = () => ({
   rasters: NO_RASTERS,
@@ -197,12 +208,7 @@ export function createWebgpuVisState(): WebgpuVisState {
     visPipelineFront: undefined,
     shadeClasses: undefined,
     shadeCensus: undefined,
-    presentClasses: createPresentClasses(),
-    drawnClasses: createPresentClasses(),
-    cardClasses: createPresentClasses(),
-    displacedClasses: createPresentClasses(),
-    casterClocks: createPresentClasses(),
-    graphsAnimated: 0,
+    ...classState(),
     ...graphState(),
     shadeBins: undefined,
     voxelSteps: undefined,

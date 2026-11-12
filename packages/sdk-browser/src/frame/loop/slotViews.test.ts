@@ -13,7 +13,7 @@ import {
   renderWebgpuView,
 } from '../backend/state/persistentView.ts'
 import { families } from '../../session/host/families.ts'
-import { holdsImage, owesPresent } from './slot.ts'
+import { holdsImage } from './slot.ts'
 import { notingCanvas, slottedQuad } from './slot.fixture.ts'
 
 // The effects' code, which a frame that draws them waits for (`familyUse.ts`), arrived.
@@ -48,12 +48,12 @@ test('an image owed at its slot goes on the main canvas when another view’s im
   renderWebgpuPages(rt, awayCamera())
   // Owed at refresh 2: refresh 1 draws no main frame.
   tick(1, false)
-  assert.ok(owesPresent(rt), 'owed at refresh 2')
+  assert.ok(Number.isFinite(rt.run.owed?.due), 'owed at refresh 2')
   const own = notingCanvas({ rt })
   const { view } = await addWebgpuView(rt, { canvas: own.canvas })
   takes.length = 0
   renderWebgpuView(rt, view, camera(), 0)
   assert.equal(takes.length, 1, 'the owed image on the main canvas')
-  assert.ok(!owesPresent(rt), 'owed no more')
+  assert.ok(!Number.isFinite(rt.run.owed?.due), 'owed no more')
   await removeWebgpuView(rt, view)
 })

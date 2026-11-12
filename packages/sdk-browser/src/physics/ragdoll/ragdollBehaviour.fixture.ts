@@ -182,6 +182,21 @@ export function statusOf(world: World, id: number) {
   return null
 }
 
+/** The status `now` read at `frame` after `status`: each bit that rose or fell, the first time it
+ *  does, noted at that frame in `rose` or `fell`. */
+export function noteStatus(
+  now: number,
+  status: number,
+  frame: number,
+  rose: Map<number, number>,
+  fell: Map<number, number>,
+) {
+  for (let bit = 1; bit <= RAGDOLL_STATUS.kneeling; bit <<= 1) {
+    if (now & bit && !(status & bit) && !rose.has(bit)) rose.set(bit, frame)
+    if (!(now & bit) && status & bit && !fell.has(bit)) fell.set(bit, frame)
+  }
+}
+
 /** Runs `world` a frame at a time, `each(frame)` after each, keeping ragdoll `id`'s status: its
  *  bits now, and the frame each first rose and first fell (counted from this watch's start). */
 export function watch(world: World, id: number) {
@@ -201,10 +216,7 @@ export function watch(world: World, id: number) {
         world.run(1)
         frame++
         const now = statusOf(world, id) ?? status
-        for (let bit = 1; bit <= RAGDOLL_STATUS.kneeling; bit <<= 1) {
-          if (now & bit && !(status & bit) && !rose.has(bit)) rose.set(bit, frame)
-          if (!(now & bit) && status & bit && !fell.has(bit)) fell.set(bit, frame)
-        }
+        noteStatus(now, status, frame, rose, fell)
         status = now
         each?.(frame)
       }

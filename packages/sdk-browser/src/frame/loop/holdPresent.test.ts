@@ -3,50 +3,28 @@
 // canvas still shows whole encodes nothing, and a capture reads the display image, never the canvas.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { holdWebgpuFrame, keepWebgpuFrame } from './hold.ts'
+import { holdWebgpuFrame } from './hold.ts'
 import { placedOver } from './present.ts'
 import { presentAtSlot } from './slot.ts'
 import { HZ120 } from '../scale/scaleFit.fixture.ts'
-import { drawFinalImage, settledRt } from './hold.fixture.ts'
-import { createGpuPresenter } from '../../gpu/core/presentation.ts'
+import { display, presentedWhole } from './presentedWhole.fixture.ts'
 import { captureImage } from '../io/hostApi.ts'
 import { renderWebgpuPages } from '../render/render.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { submitColorCopy, waitsForSlot } from '../render/encoder.ts'
 import { askDrawingSize } from '../../gpu/core/drawingSize.ts'
 import type { WebgpuView } from '../backend/state/view.ts'
 
-/** A display image's usage, as the engine's targets have it: drawn, sampled, copied out. */
-const display = () =>
-  GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC
-
 /** A settled runtime whose last frame was drawn and presented whole, as `submitColorCopy` does,
- *  into a canvas that counts the textures taken from it, on a device that counts its encoders; the
- *  presenter's program compiled, as prepare leaves it (`pipelinesSettled`). */
+ *  into a canvas that counts the textures taken from it, on a device that counts its encoders
+ *  (`presentedWhole`). */
 async function presented() {
   const { device, passes } = fakeDevice()
   const counts = { encoders: 0, taken: 0 }
   const encoder = device.createCommandEncoder.bind(device)
   device.createCommandEncoder = (descriptor) => (counts.encoders++, encoder(descriptor))
-  const texture = () => (counts.taken++, { createView: () => ({}) })
-  const context = { configure() {}, unconfigure() {}, getCurrentTexture: texture }
-  const canvas = { width: 4, height: 4, getContext: () => context } as unknown as HTMLCanvasElement
-  const image = device.createTexture({ size: [4, 4], format: 'rgba8unorm', usage: display() })
-  const rt = settledRt()
-  const presenter = createGpuPresenter(device, canvas)
-  await pipelinesSettled(device)
-  Object.assign(rt.gpu, { device, presenter, displayTexture: image })
-  // Two identical frames arm the hold, and the establishment ends on its final image.
-  for (let i = 0; i < 2; i++) {
-    rt.run.frame++
-    keepWebgpuFrame(rt)
-  }
-  drawFinalImage(rt, device)
-  rt.gpu.composedDisplay = image
-  presenter.present(device.createCommandEncoder(), image, 4, 4)
-  rt.run.imageRevision = 1
+  const { rt, canvas, presenter, image } = await presentedWhole(device, counts)
   counts.encoders = counts.taken = 0
   /** Encoders made and canvas textures taken since the last call. */
   const spent = () => {

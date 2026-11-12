@@ -11,7 +11,7 @@ import { camera } from '../backend/testScenes.fixture.ts'
 import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import { surfaceRewritePipeline } from '../../lighting/deferred/surfaceOverride.ts'
 import { slottedQuad } from '../loop/slot.fixture.ts'
-import { holdsImage, owesPresent } from '../loop/slot.ts'
+import { holdsImage } from '../loop/slot.ts'
 import { captureColorView } from './colorCapture.ts'
 import { captureHdrViews } from './hdrCapture.ts'
 
@@ -21,12 +21,12 @@ test('an engine capture that takes the slot puts the image owed at its slot on t
   tick(0, false)
   renderWebgpuPages(rt, awayCamera())
   assert.deepEqual(tick(1, false), [], 'not on the canvas before its slot')
-  assert.ok(owesPresent(rt), 'owed at its slot')
+  assert.ok(Number.isFinite(rt.run.owed?.due), 'owed at its slot')
   const revision = rt.run.imageRevision
   const drawing = captureHdrViews(rt, { size: 8, cameras: [], overrides: NO_OVERRIDES, copy() {} })
   assert.equal(takes.length, 1, 'on the canvas as the slot is taken, never after the capture')
   assert.equal(rt.run.imageRevision, revision + 1)
-  assert.ok(!owesPresent(rt), 'owed no more')
+  assert.ok(!Number.isFinite(rt.run.owed?.due), 'owed no more')
   await drawing
 })
 
@@ -53,7 +53,7 @@ test('a page capture that takes the slot puts the image owed on the canvas, then
   takes.length = 0
   const capturing = captureColorView(rt, awayCamera(), { width: 16, height: 16 })
   assert.deepEqual(takes, [sent, sent + 1], 'the owed image, then the held one behind its work')
-  assert.ok(!holdsImage(rt) && !owesPresent(rt), 'nothing held nor owed')
+  assert.ok(!holdsImage(rt) && !Number.isFinite(rt.run.owed?.due), 'nothing held nor owed')
   assert.ok(Number.isNaN(rt.run.presentDue))
   await capturing
 })

@@ -41,6 +41,40 @@ const askedOf = (follow: { readonly asked: RenderScale | undefined }) => ({
   },
 })
 
+/** The display's refresh as the control reads it (`../refreshClock.ts`), and the display frames
+ *  it holds while it measures it (`holdFrame`). */
+const refreshOf = ({ w, refresh }: ScaleParts) => ({
+  get refreshMs() {
+    return refresh.settled ? refresh.display : null
+  },
+  get measuring() {
+    return w.bounds.auto && w.held < PERIOD
+  },
+  get held() {
+    return w.holding
+  },
+  hold: () => holdFrame(w),
+  get frameIntervalMs() {
+    return refresh.gap > 0 ? refresh.gap : null
+  },
+})
+
+/** The frame pace as the control reads it and tells it each display frame (`../framePace.ts`). */
+const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
+  /** A display frame the browser began at `now`, drawn or not (`../framePace.ts` `paceTick`), the
+   *  cadence the browser gives the page (`../refreshClock.ts` `given`). */
+  ticked(now: number) {
+    paceTick(cap.pace, now)
+    refresh.given(now, w.cpuMs)
+  },
+  get pacing() {
+    return wantsCosts(cap.pace)
+  },
+  get presentsAfter() {
+    return presentsAfter(cap.pace)
+  },
+})
+
 /**
  * THE FRAME LOOP'S RENDER SCALE: the dynamic resolution (`dynamicResolution.ts`), one controller
  * per session.
@@ -103,25 +137,12 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
     cap = createFrameCap(maxFrameRate),
     follow = createScaleFollow(w, targets, cap, refresh, option),
     parts = { w, refresh, display, memory, cap }
-  const control = joined(askedOf(follow), {
+  const control = joined(askedOf(follow), refreshOf(parts), paceOf(parts), {
     get bounds() {
       return w.bounds
     },
     drawn: 1,
     steered: false,
-    get refreshMs() {
-      return refresh.settled ? refresh.display : null
-    },
-    get measuring() {
-      return w.bounds.auto && w.held < PERIOD
-    },
-    get held() {
-      return w.holding
-    },
-    hold: () => holdFrame(w),
-    get frameIntervalMs() {
-      return refresh.gap > 0 ? refresh.gap : null
-    },
     set: follow.set,
     fit: follow.fit,
     get maxFrameRate() {
@@ -146,18 +167,6 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
     },
     tick: (now: number, timed = false, withheld = false) => tickScale(parts, now, timed, withheld),
     skips: (now: number, slotted = true, alone = true) => skipsAt(parts, now, slotted, alone),
-    /** A display frame the browser began at `now`, drawn or not (`../framePace.ts` `paceTick`), the
-     *  cadence the browser gives the page (`../refreshClock.ts` `given`). */
-    ticked(now: number) {
-      paceTick(cap.pace, now)
-      refresh.given(now, w.cpuMs)
-    },
-    get pacing() {
-      return wantsCosts(cap.pace)
-    },
-    get presentsAfter() {
-      return presentsAfter(cap.pace)
-    },
     flight: createFlight(),
     observe: observerOf(parts),
   })
