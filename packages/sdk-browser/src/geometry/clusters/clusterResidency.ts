@@ -307,8 +307,9 @@ const recordBytes = (r: Records) =>
  * draws (`drawnClasses`), and the clocks the raster outputs of the shadow casters' surfaces read
  * (`casterClocks`, a tally of the masks of `InfoWritten.clocks` over the records the maps draw,
  * `castsIntoMaps`) — what moves an image and a shadow. A record counts there while one placement
- * of its primitive shows it — neither parked nor, for the views, hidden —, read as the roots are
- * written (`rootsRevision`), and leaves with its record.
+ * of its primitive shows it — not parked, and for the views not hidden, for the casters marked to
+ * cast into the maps (`showsOf`) —, read as the roots are written (`rootsRevision`), and leaves with
+ * its record.
  */
 export function createClusterResidency(options: {
   clusters: ClusterState

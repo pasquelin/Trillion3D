@@ -1,8 +1,9 @@
 // What the placements of a primitive show of its records (`shownPrimitives.ts`, read by
 // `clusterResidency.ts`): a record serves every placement of its primitive, so its class counts
 // among the classes the views draw while one placement is neither parked nor hidden, and its raster
-// outputs' clocks among the casters' while one is not parked — a hidden one that casts while hidden
-// counts there alone. Every resident record keeps its class for the shading whatever they show.
+// outputs' clocks among the casters' while one is not parked and casts into the maps — a hidden one
+// that casts while hidden counts there alone, one that casts no shadow among the views' alone. Every
+// resident record keeps its class for the shading whatever they show.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PageRec } from '../selection/types.ts'
@@ -12,6 +13,7 @@ import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
 import { ANY_RANK, rootWritten } from '../selection/rootsRevision.ts'
 import { CLUSTER_INFO_BYTES, CLUSTER_INFO_WORDS } from '../dag/info/clusterInfoLayout.ts'
 import { WORLD_TIME } from '../../materials/graph/clocks.ts'
+import { SHADOWLESS_ROOT, SHADOW_MAPLESS_ROOT } from '../../visibility/shader/castingMark.ts'
 
 const page = (url: string) =>
   ({ url, geometryPage: { url }, attributes: {}, material: {} }) as unknown as PageRec
@@ -61,7 +63,8 @@ function twoPlacements() {
   residency.sync()
   /** Root `rank` takes `flags`, written through its home's journal (`rootWritten`) at `named` —
    *  its own rank, or `ANY_RANK`; the records synced; what each tally counts then. */
-  const write = (rank: number, flags: { parked?: boolean; hidden?: boolean }, named = rank) => {
+  type Flags = { parked?: boolean; hidden?: boolean; mark?: number }
+  const write = (rank: number, flags: Flags, named = rank) => {
     Object.assign(roots[rank], flags)
     rootWritten(named)
     residency.sync()
@@ -100,6 +103,16 @@ test('a primitive placed twice counts while one placement shows it, its shadow a
     'hidden while it casts: its shadow alone',
   )
   assert.deepEqual(write(1, { hidden: false }), BOTH, 'shown again: back in every tally')
+})
+
+test('a placement whose mark casts nothing into the maps shows its records to the views alone: its clocks leave the casters’', () => {
+  for (const mark of [SHADOWLESS_ROOT, SHADOW_MAPLESS_ROOT]) {
+    const { write } = twoPlacements()
+    write(0, { parked: true })
+    const viewsAlone = { shaded: [[7, 2]], drawn: [[7, 2]], casting: [] }
+    assert.deepEqual(write(1, { mark }), viewsAlone, `mark ${mark}: drawn, casting none`)
+    assert.deepEqual(write(1, { mark: undefined }), BOTH, `mark ${mark} taken away: casting again`)
+  }
 })
 
 test('a placement added at run time, and a write that names no root, count every root anew and every record again', () => {
