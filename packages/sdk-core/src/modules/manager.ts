@@ -135,6 +135,20 @@ function partsKey(descriptor: ModuleDescriptor, parts: ModuleState['parts']) {
   })
 }
 
+/** Stops the modules `names` of `running`, given in start order, through `hooks`: the last started
+ *  first, each taken out of `running` before its hook runs. */
+function stopModules<Name extends string, Context, Instance>(
+  running: Map<Name, { instance: Instance; parts: string }>,
+  hooks: Readonly<Record<Name, ModuleHooks<Context, Instance>>>,
+  names: readonly Name[],
+) {
+  for (const name of [...names].reverse()) {
+    const entry = running.get(name)!
+    running.delete(name)
+    hooks[name].stop(entry.instance)
+  }
+}
+
 /**
  * The manager of `descriptors`, started and stopped through `hooks` by module name. A module's value
  * is the one the strongest source holding it gives (`STRONGEST_FIRST`), its descriptor's default
@@ -162,13 +176,6 @@ export function createModuleManager<Name extends string, Context, Instance>(
       descriptorOf(name),
       STRONGEST_FIRST.flatMap((source) => layers[source].get(name) || []),
     )
-  const stopAll = (names: readonly Name[]) => {
-    for (const name of [...names].reverse()) {
-      const entry = running.get(name)!
-      running.delete(name)
-      hooks[name].stop(entry.instance)
-    }
-  }
   const manager: ModuleManager<Name, Context> = {
     set(source, name, value) {
       const decision = resolveModuleOption(descriptorOf(name), value)
@@ -185,7 +192,11 @@ export function createModuleManager<Name extends string, Context, Instance>(
     },
     apply(context) {
       const enabled = enabledModules(descriptors, byName, layers)
-      stopAll([...running.keys()].filter((name) => !enabled.has(name)))
+      stopModules(
+        running,
+        hooks,
+        [...running.keys()].filter((name) => !enabled.has(name)),
+      )
       for (const name of startOrder(descriptors, byName, enabled)) {
         const entry = running.get(name)
         if (entry && !written.has(name)) continue
@@ -200,7 +211,7 @@ export function createModuleManager<Name extends string, Context, Instance>(
         written.delete(name)
       }
     },
-    dispose: () => stopAll([...running.keys()]),
+    dispose: () => stopModules(running, hooks, [...running.keys()]),
   }
   return manager
 }
