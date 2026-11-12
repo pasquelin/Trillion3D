@@ -141,10 +141,10 @@ export function simulateComputeDispatch(
     if (!poolSort) throw new Error('a pool sort the double does not replay')
     return poolSort(computeBind.entries, offsets)
   }
-  // The selection binds one table per `DAG_SLOT` name: one missing is a validation error.
-  const slots = Object.keys(DAG_SLOT).length
-  if (computeBind.entries.length !== slots)
-    throw new Error(`dag selection bind group requires ${slots} entries`)
+  // A table at each `DAG_SLOT` number, or a validation error; the double reads no copies' records.
+  const bound = new Set(computeBind.entries.map((e) => e.binding))
+  if (!Object.values(DAG_SLOT).every((binding) => bound.has(binding)))
+    throw new Error(`dag selection bind group requires its ${Object.keys(DAG_SLOT).length} tables`)
   // A record table reads as its texture's words, laid as its buffer was (`dag/cut/cutTables.ts`).
   const byBinding = new Map(computeBind.entries.map((e) => [e.binding, boundData(e.resource)]))
   const boundWorlds = boundResource(computeBind.entries, DAG_SLOT.worlds),
