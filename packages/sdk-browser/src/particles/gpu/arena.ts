@@ -40,9 +40,18 @@ export type Arena = ReturnType<typeof createArena>
 /** The last stamp an arena's buffers took (`Arena.generation`). */
 let stamps = 0
 
-/** A buffer of `bytes` on `device`, labelled `name`. */
-const bufferOf = (device: GPUDevice, name: string, bytes: number, usage: number) =>
-  device.createBuffer({ label: `${PARTICLES_PASS} ${name}`, size: bytes, usage })
+/** The labels of an arena's buffers: a buffer grown keeps its own, the copy that grows it submitted
+ *  under it (`grown`) — handed as written, never read off the buffer, which the reading of the
+ *  passes' labels cannot follow (`../../diagnostic/time/stage/passSites.fixture.ts`). */
+const STATE_LABEL = `${PARTICLES_PASS} arena state`,
+  PARAMS_LABEL = `${PARTICLES_PASS} arena params`,
+  TABLES_LABEL = `${PARTICLES_PASS} arena tables`,
+  PARTIALS_LABEL = `${PARTICLES_PASS} arena partials`,
+  DISPATCHES_LABEL = `${PARTICLES_PASS} arena dispatches`
+
+/** A buffer of `bytes` on `device`, labelled `label`. */
+const bufferOf = (device: GPUDevice, label: string, bytes: number, usage: number) =>
+  device.createBuffer({ label, size: bytes, usage })
 
 /** Bytes of the partials of an arena of `slots` slots, `vec2u` each: the starts, then two windows'
  *  worth a member's slots — its window's workgroups, then its births' (`stepWgsl.ts`) —, up to where
@@ -67,19 +76,19 @@ export function createArena(device: GPUDevice, slots: number, most: number) {
     rowRoom: FIRST_ROWS,
     state: bufferOf(
       device,
-      'arena state',
+      STATE_LABEL,
       ARENA_HEAD_BYTES + room * PARTICLE_BYTES,
       STORAGE | INDIRECT | COPY_DST | COPY_SRC,
     ),
     params: bufferOf(
       device,
-      'arena params',
+      PARAMS_LABEL,
       FIRST_MEMBERS * PARAMS.words * 4,
       STORAGE | COPY_DST | COPY_SRC,
     ),
-    tables: bufferOf(device, 'arena tables', rowAt(FIRST_ROWS), STORAGE | COPY_DST | COPY_SRC),
-    partials: bufferOf(device, 'arena partials', partialBytes(room), STORAGE),
-    args: bufferOf(device, 'arena dispatches', ARGS_BYTES, STORAGE | INDIRECT | COPY_DST),
+    tables: bufferOf(device, TABLES_LABEL, rowAt(FIRST_ROWS), STORAGE | COPY_DST | COPY_SRC),
+    partials: bufferOf(device, PARTIALS_LABEL, partialBytes(room), STORAGE),
+    args: bufferOf(device, DISPATCHES_LABEL, ARGS_BYTES, STORAGE | INDIRECT | COPY_DST),
     generation: ++stamps,
     /** The step's groups over its buffers (`stepGroups.ts`), made again when one of them is. */
     groups: undefined as ArenaGroups | undefined,
@@ -99,16 +108,16 @@ export type ArenaGroups = {
   counts: GPUBuffer
 }
 
-/** `held` grown into a buffer of `bytes`, what it held copied ahead of the frame's encoder, then
- *  retired (`grownByCopy`). */
-function grown(arena: Arena, held: GPUBuffer, bytes: number) {
+/** `held`, labelled `label`, grown into a buffer of `bytes` of that label, what it held copied ahead
+ *  of the frame's encoder under it, then retired (`grownByCopy`). */
+function grown(arena: Arena, held: GPUBuffer, bytes: number, label: string) {
   const { device } = arena
-  const made = device.createBuffer({ label: held.label, size: bytes, usage: held.usage })
+  const made = device.createBuffer({ label, size: bytes, usage: held.usage })
   grownByCopy(
     device,
     [held],
     (encoder) => encoder.copyBufferToBuffer(held, 0, made, 0, held.size),
-    held.label,
+    label,
   )
   arena.generation = ++stamps
   return made
@@ -120,15 +129,10 @@ export function roomForSlots(arena: Arena, end: number) {
   if (end <= arena.room) return true
   if (end > arena.most) return false
   const room = Math.min(grownLength(arena.room, end), arena.most)
-  arena.state = grown(arena, arena.state, ARENA_HEAD_BYTES + room * PARTICLE_BYTES)
+  arena.state = grown(arena, arena.state, ARENA_HEAD_BYTES + room * PARTICLE_BYTES, STATE_LABEL)
   // The partials are written by every step before they are read: made anew, nothing copied.
   retire(arena.device, arena.partials)
-  arena.partials = bufferOf(
-    arena.device,
-    'arena partials',
-    partialBytes(room),
-    arena.partials.usage,
-  )
+  arena.partials = bufferOf(arena.device, PARTIALS_LABEL, partialBytes(room), arena.partials.usage)
   arena.room = room
   return true
 }
@@ -137,14 +141,14 @@ export function roomForSlots(arena: Arena, end: number) {
 function roomForMember(arena: Arena, member: number) {
   if (member < arena.memberRoom) return
   arena.memberRoom = Math.min(grownLength(arena.memberRoom, member + 1), ARENA_MEMBERS)
-  arena.params = grown(arena, arena.params, arena.memberRoom * PARAMS.words * 4)
+  arena.params = grown(arena, arena.params, arena.memberRoom * PARAMS.words * 4, PARAMS_LABEL)
 }
 
 /** Makes room in `arena`'s tables for `end` rows. */
 export function roomForRows(arena: Arena, end: number) {
   if (end <= arena.rowRoom) return
   arena.rowRoom = grownLength(arena.rowRoom, end)
-  arena.tables = grown(arena, arena.tables, rowAt(arena.rowRoom))
+  arena.tables = grown(arena, arena.tables, rowAt(arena.rowRoom), TABLES_LABEL)
 }
 
 /** A member of `arena`, the lowest free, its words made room for; none when it holds its most. */
