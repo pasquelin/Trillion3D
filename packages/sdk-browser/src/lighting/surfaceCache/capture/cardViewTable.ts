@@ -49,6 +49,19 @@ fn cardRect(v:u32)->vec4u{return vec4u(cardWord(v,${CARD_VIEW.at.rect}u),cardWor
 `,
 )
 
+/** A capture's decoded row holds its view's rank in the low bits of its `depthBias` and, from this bit, the depth units of its
+ *  coplanar layer (`cardRowsSource`, `cardRasterWgsl.ts`): a view is a row of the identifier texture past the image
+ *  (`pixelTriangleWgsl.ts`), so its rank stays under a texture's side, below this bit. */
+export const CARD_ROW_UNITS_SHIFT = 16
+/** The view's rank and the layer's depth units a capture's row holds in its `depthBias` (`CARD_ROW_UNITS_SHIFT`). */
+export const CARD_ROW_WGSL = wgslBlock(
+  'CARD_ROW_WGSL',
+  [],
+  `fn cardRowRank(word:u32)->u32{return word&${(1 << CARD_ROW_UNITS_SHIFT) - 1}u;}
+fn cardRowUnits(word:u32)->u32{return word>>${CARD_ROW_UNITS_SHIFT}u;}
+`,
+)
+
 /** A view to draw and the rank of the primitive it draws. */
 export interface CardViewSource {
   readonly view: CardView

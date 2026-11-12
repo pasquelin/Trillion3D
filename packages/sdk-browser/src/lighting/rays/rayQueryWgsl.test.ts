@@ -3,7 +3,8 @@
 // each deformed page with its results' word and its cluster's base, and zeros for any other, and is
 // made of the records the frame's decode wrote alone; the trace
 // reads the cut's nodes, frame words, worlds and placement tree in the culling's record tables, at
-// the culling's bindings, beside three storage buffers of its own whatever the world's size.
+// the culling's bindings, beside four storage buffers of its own whatever the world's size (the query, the geometry
+// pool's words, the float pool, the placements' records).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -81,7 +82,7 @@ test("the deformation index reads the records the decode wrote: the software one
 
 test("the trace reads the cut's record tables at the culling's bindings, whatever the world", () => {
   // One text whatever the world's size: no node part, no range of frame words.
-  assert.equal(RAY_QUERY_WGSL.match(/var<storage/g)?.length, 3)
+  assert.equal(RAY_QUERY_WGSL.match(/var<storage/g)?.length, 4)
   const tables = [
     ...RAY_QUERY_WGSL.matchAll(/@group\(0\) @binding\((\d+)\) var (\w+):texture_2d_array<u32>/g),
   ]

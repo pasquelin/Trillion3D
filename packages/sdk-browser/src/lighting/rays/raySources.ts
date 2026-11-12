@@ -5,7 +5,8 @@ import type { RayRecords } from './rayRecords.ts'
 /** What a batch of rays reads where it lies: the cut's tables (`../../geometry/dag/cut/cutReaders.ts`), the
  *  records (`rayRecords.ts`), the decoded clusters of the frame (`pageTable`), the room of their
  *  table (`rows`) and the list of visible clusters whose header counts the ones it holds, the blended
- *  entries and their spans, the geometry pool's words and the float pool. */
+ *  entries and their spans, the geometry pool's words, the float pool and the placements' records, whose coplanar layers
+ *  order two hits of one plane (`rqLift`). */
 export type RaySources = {
   tables: CutTables
   records: RayRecords
@@ -17,6 +18,7 @@ export type RaySources = {
   entryCount: number
   geometry: GPUBuffer
   positions: GPUBuffer
+  placements: GPUBuffer
 }
 
 /** What the session's engine holds for a batch, the queue's records over it: none while it opens,
@@ -33,9 +35,10 @@ export function raySourcesOf(rt: WebgpuPagesRuntime, records: RayRecords): RaySo
     positions = vis.concatPos ?? zero,
     compaction = blendState.compaction,
     entries = compaction?.entriesBuffer ?? zero,
-    spans = compaction?.spanBuffer ?? zero
+    spans = compaction?.spanBuffer ?? zero,
+    placements = vis.placementGpu?.buffer ?? zero
   if (run.lost || !selection || !tables || !pageTable || !geometry || !positions) return undefined
-  if (!entries || !spans) return undefined
+  if (!entries || !spans || !placements) return undefined
   const entryCount = compaction ? (blendState.table?.length ?? 0) : 0
   return {
     tables,
@@ -48,5 +51,6 @@ export function raySourcesOf(rt: WebgpuPagesRuntime, records: RayRecords): RaySo
     entryCount,
     geometry,
     positions,
+    placements,
   }
 }

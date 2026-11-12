@@ -92,22 +92,28 @@ function loadMask(rt: WebgpuPagesRuntime) {
     mask |= BIT.casterSettling
   // Pending cut pages must land before holding; the cut difference keeps this count.
   if (services.cutPending.count) mask |= BIT.cutPending
+  // Placements placed or moved past what one flush looks at wait for the next (`FLUSH_COST`,
+  // `../../placement/coplanar/coplanarLayers.ts`): a still view keeps drawing till every one is layered.
+  if (vis.coplanar?.layers.pending) mask |= BIT.coplanarPending
   // An HLOD switch waiting on its actor's warm-up switches on a later cut: a still view keeps
   // drawing till it has (`../prepare/hlodWarm.ts`).
   if (run.gpuSelection?.world?.warming) mask |= BIT.hlodWarming
-  // The automatic exposure still adapting toward what the image asks (`exposureAdapting`) or its
-  // settings not yet shown (`exposureChanged`), or the finishing's settings or composition not yet
-  // shown (`finishMoving`). While the world's clock stands (a reference's hold), which never moves
-  // the adaptation on, only the exposure's or the finishing's settings not yet shown: a reason of
-  // its own, `finishing`. A paused world's adaptation stands with its time (`worldTimeMoved`), as
-  // Unreal's eye adaptation steps by the world's delta: only its settings not yet shown are asked
-  // then. The settings' test, which lists the curves anew, is left while the adaptation draws.
-  if (run.gate.hold.asks === ALL_ASKS) {
+  return mask | exposureMask(rt)
+}
+/** The automatic exposure still adapting toward what the image asks (`exposureAdapting`) or its
+ *  settings not yet shown (`exposureChanged`), or the finishing's settings or composition not yet
+ *  shown (`finishMoving`). While the world's clock stands (a reference's hold), which never moves
+ *  the adaptation on, only the exposure's or the finishing's settings not yet shown: a reason of
+ *  its own, `finishing`. A paused world's adaptation stands with its time (`worldTimeMoved`), as
+ *  the reference's eye adaptation steps by the world's delta: only its settings not yet shown are asked
+ *  then. The settings' test, which lists the curves anew, is left while the adaptation draws. */
+function exposureMask(rt: WebgpuPagesRuntime) {
+  if (rt.run.gate.hold.asks === ALL_ASKS) {
     const moved = worldTimeMoved(rt)
-    if ((moved && exposureAdapting(rt)) || finishMoving(rt)) mask |= BIT.exposure
-    else if (exposureChanged(rt)) mask |= moved ? BIT.exposure : BIT.finishing
-  } else if (exposureChanged(rt) || finishMoving(rt)) mask |= BIT.finishing
-  return mask
+    if ((moved && exposureAdapting(rt)) || finishMoving(rt)) return BIT.exposure
+    if (exposureChanged(rt)) return moved ? BIT.exposure : BIT.finishing
+  } else if (exposureChanged(rt) || finishMoving(rt)) return BIT.finishing
+  return 0
 }
 /** The temporal histories still advancing: bounce probes, deformation, the fog's volume, the screen probes' and the occlusion's. */
 function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {

@@ -9,13 +9,14 @@ import {
 
 /** The `word` of the records the placements write for `rows`, by rank — the `offset`-th past it —:
  *  each placement reading the row `copies` names for its rank, none by default, its bounds centred
- *  at `centres[rank]` (the origin by default). */
+ *  at `centres[rank]` (the origin by default), on coplanar layer `layers[rank]` (0 by default). */
 export function placementWords(
   rows: (ReturnType<typeof objectOffsetRow> | undefined)[],
   word: keyof typeof PLACEMENT_INFO.at,
   copies: readonly (PlacementOf | undefined)[] = [],
   centres: readonly (readonly number[] | undefined)[] = [],
   offset = 0,
+  layers: readonly number[] = [],
 ) {
   const info = createPlacementInfo()
   const source: PlacementInfoSource = {
@@ -30,6 +31,7 @@ export function placementWords(
     centre: (rank, into) => into.set(centres[rank] ?? [0, 0, 0]),
     drawsCopy: () => {},
     cullMoved: () => {},
+    layer: (rank) => layers[rank] ?? 0,
   }
   info.bind(source)
   info.markAll(rows.length)

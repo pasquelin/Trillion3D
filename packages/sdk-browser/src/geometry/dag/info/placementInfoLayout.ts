@@ -1,9 +1,11 @@
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
+import { wgslFn, wgslStruct } from '../../../../../math/src/wgsl/decl.ts'
 import {
   ALL_LIGHTING_CHANNELS_MASK,
   LIGHTING_CHANNEL_COUNT,
   storedLightingChannels,
 } from '../../../../../sdk-core/src/contracts/lightingChannelsAbi.ts'
+import { MAX_DEPTH_LAYER } from '../../../../../sdk-core/src/lod/depthLayer.ts'
 
 /**
  * WHAT A PLACEMENT ADDS TO THE CLUSTERS IT DRAWS, one record a placement (`PackedDag` world, the
@@ -17,7 +19,9 @@ import {
  *
  * `deform` is the float-pool record of the placement's deformation plus one (`PageInfo.deform`);
  * `switches` the object's offset switches (`PLACEMENT_EVALUATE`, `PLACEMENT_VELOCITY`, its marks and
- * lighting channels) and, from
+ * lighting channels), from `PLACEMENT_LAYER_SHIFT` the placement's coplanar layer among the placed
+ * objects it shares a plane with (`../../../placement/coplanar/`), which the decode adds to its
+ * clusters' own (`placementLayer`), and, from
  * `PLACEMENT_HLOD_SHIFT`, the HLOD index the placement draws as (`drawnAsHlod`); `wpoDisableSq`,
  * `wpoCentre` and `wpoMost` the words of the object's offset (`../../rows/page/offsetRow.ts`), the centre
  * — of the whole copy's bounds, in its primitive's space (`PlacementRows.instanceData`) — written for
@@ -56,6 +60,8 @@ export const PLACEMENT_INFO = fieldLayout('PlacementInfo', [
 /** The record as a program that reads no copy's random number declares it: the same words, that one
  *  left unnamed in the padding, so that the text of such a program names nothing of a copy. */
 export const PLACEMENT_INFO_PLAIN = fieldLayout('PlacementInfo', PLACEMENT_FIELDS)
+/** That record as a dependency of a program's fragments: declared once whichever lists it. */
+export const PLACEMENT_INFO_STRUCT_WGSL = wgslStruct('PlacementInfo', [], PLACEMENT_INFO_PLAIN.wgsl)
 
 /** Where a copy's fade group lies in its record's `customDepth`, above the custom depth's own 17
  *  bits: 15 bits, 32 767 groups. */
@@ -82,8 +88,22 @@ export const PLACEMENT_CHANNELS_SHIFT = Math.log2(PLACEMENT_NO_CONTACT_SHADOW) +
 /** The object casts an indirect capsule shadow (`Object3D.castCapsuleIndirectShadow`): its pages carry the bit in `PageInfo.marks`, above the channels. */
 export const PLACEMENT_CAPSULE_INDIRECT_CASTER =
   1 << (PLACEMENT_CHANNELS_SHIFT + LIGHTING_CHANNEL_COUNT)
-/** The HLOD index the placement draws as, from the bit above the capsule caster's. */
-export const PLACEMENT_HLOD_SHIFT = PLACEMENT_CHANNELS_SHIFT + LIGHTING_CHANNEL_COUNT + 1
+/** The bits the deepest coplanar layer takes (`MAX_DEPTH_LAYER`): four. */
+const PLACEMENT_LAYER_BITS = 32 - Math.clz32(MAX_DEPTH_LAYER)
+/** The placement's coplanar layer, from the bit above the capsule caster's, in bits no other switch
+ *  holds — the record does not grow —, and the mask of its value. */
+export const PLACEMENT_LAYER_SHIFT = PLACEMENT_CHANNELS_SHIFT + LIGHTING_CHANNEL_COUNT + 1,
+  PLACEMENT_LAYER_MASK = (1 << PLACEMENT_LAYER_BITS) - 1
+/** The HLOD index the placement draws as, from the bit above the coplanar layer's: the last field of
+ *  the word, read by a shift alone. */
+export const PLACEMENT_HLOD_SHIFT = PLACEMENT_LAYER_SHIFT + PLACEMENT_LAYER_BITS
+/** The coplanar layer a placement's switches hold (`PLACEMENT_LAYER_SHIFT`): what the decode adds to
+ *  its clusters' layers, and the ray query to its hits' distances. */
+export const PLACEMENT_LAYER_WGSL = wgslFn(
+  'placementLayer',
+  [],
+  `fn placementLayer(switches:u32)->u32{return (switches>>${PLACEMENT_LAYER_SHIFT}u)&${PLACEMENT_LAYER_MASK}u;}`,
+)
 /** The bits of the placement's switches the lighting channels take. */
 export const PLACEMENT_CHANNELS_MASK = ALL_LIGHTING_CHANNELS_MASK << PLACEMENT_CHANNELS_SHIFT
 /** The lighting channels an object's bits hold, stored (`PLACEMENT_CHANNELS_MASK`; zero is the default). */
