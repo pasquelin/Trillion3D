@@ -6,6 +6,7 @@ import {
   slack,
   SUPPORT,
 } from '../../../frame/refreshClock.ts'
+import { frameStartInto } from '../../../frame/scheduling.ts'
 
 /**
  * THE WORLD'S TIME ON THE DISPLAY'S GRID. A frame's timestamp is when its display frame began, the
@@ -38,7 +39,10 @@ import {
  * that draws twice in it — is no interval: its delta is 0 and its time stays.
  *
  * State in an object's fields, as the refresh clock keeps it: a number written there is stored in
- * place, never a new box a frame.
+ * place, never a new box a frame. The timestamp is read into a typed slot (`stamp`), and no call of
+ * the grid's own takes or returns a number, which is boxed wherever the optimiser does not inline
+ * the call (`docs/engine/rules-across-files.md`, "No garbage in a frame"); while a refresh is known,
+ * the refresh clock's one-line tests take them (`samePeriod`, `slack`, `onGrid`).
  */
 export function createFrameGrid() {
   const s: GridState = {
@@ -49,6 +53,7 @@ export function createFrameGrid() {
     seen: Number.NaN,
     run: 0,
     resolution: COARSE_MS,
+    stamp: new Float64Array(1),
   }
   const grid = {
     /** The last frame's time, ms: on the grid while `snapped`, else its own timestamp. NaN
@@ -66,15 +71,16 @@ export function createFrameGrid() {
     refreshed(ms: number | null | undefined) {
       refreshed(s, ms)
     },
-    /** A frame began at `now`, ms: its time and delta are written in `time` and `delta`. */
-    frame(now: number) {
-      frame(s, grid, now)
+    /** A display frame began: its timestamp read (`frameStartInto`), its time and delta are
+     *  written in `time` and `delta`. */
+    frame() {
+      frame(s, grid)
     },
     /** The loop was paused (a still scene it slept through, a hidden tab): the intervals before
      *  it are not recent, and the grid starts again at the last frame's own timestamp. */
     restart() {
       s.run = 0
-      if (!Number.isNaN(s.seen)) anchor(s, grid, s.seen)
+      if (!Number.isNaN(s.seen)) anchor(s, grid)
     },
   }
   return grid
@@ -95,14 +101,17 @@ type GridState = {
   run: number
   /** The timer's rounding, ms (`resolutionAfter`). */
   resolution: number
+  /** The frame's timestamp, ms: written by `frameStartInto`, read by `frame`. */
+  stamp: Float64Array
 }
 
 /** What a grid publishes of the last frame (`createFrameGrid`). */
 type GridTime = { time: number; delta: number; snapped: boolean }
 
-/** The grid starts again at the frame's own `now`, at the last refresh published. */
-function anchor(s: GridState, grid: GridTime, now: number) {
-  s.start = s.seen = grid.time = now
+/** The grid starts again at the last frame's own timestamp (`seen`), at the last refresh
+ *  published. */
+function anchor(s: GridState, grid: GridTime) {
+  s.start = grid.time = s.seen
   s.steps = 0
   grid.snapped = false
   if (s.refresh > 0) s.period = s.refresh
@@ -119,12 +128,17 @@ function refreshed(s: GridState, ms: number | null | undefined) {
   }
 }
 
-function frame(s: GridState, grid: GridTime, now: number) {
-  s.resolution = resolutionAfter(now, s.resolution)
-  const last = grid.time,
+function frame(s: GridState, grid: GridTime) {
+  frameStartInto(s.stamp)
+  const now = s.stamp[0],
+    last = grid.time,
     period = s.period
+  // The timer's rounding is asked only while one is held: once a timestamp showed a fraction there
+  // is none for good (`resolutionAfter`), and no later timestamp is handed a call to say so.
+  if (s.resolution !== 0) s.resolution = resolutionAfter(now, s.resolution)
   if (Number.isNaN(last)) {
-    anchor(s, grid, now)
+    s.seen = now
+    anchor(s, grid)
     grid.delta = 0
     return
   }
@@ -151,5 +165,6 @@ function frame(s: GridState, grid: GridTime, now: number) {
     }
   }
   grid.delta = now - last
-  anchor(s, grid, now)
+  s.seen = now
+  anchor(s, grid)
 }
