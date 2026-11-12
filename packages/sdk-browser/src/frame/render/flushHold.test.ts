@@ -7,6 +7,8 @@ import assert from 'node:assert/strict'
 import { createFrameGateCore } from '../gate/gateCore.ts'
 import { HOLD_SIGNATURE_VALUES } from '../loop/signature.ts'
 import { flushWebgpuPages } from './flush.ts'
+import { preparedAhead } from '../loop/framePipelines.fixture.ts'
+import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** A minimal flush state: no GPU, no texture, no in-flight residency. */
@@ -112,9 +114,25 @@ test('three images and three flushes with no write: the third is held', async ()
 
 test('a flush under image: false settles the pages and reads no image back', async () => {
   const { rt } = flushState(undefined, false)
-  let touched = 0
-  const device = new Proxy({}, { get: () => (touched++, () => assert.fail('image read back')) })
+  // A page flushes once prepared (`prepareEngine`): the device is the kit's until prepare's end
+  // started what no frame waits for — the composition's kernels — and saw it land
+  // (`preparedAhead`); from then on, any read of it fails as an image read back.
+  const kit = gatedDevice()
+  let prepared = false,
+    touched = 0
+  const device = new Proxy(
+    {},
+    {
+      get: (_, key) => {
+        if (prepared) return (touched++, () => assert.fail('image read back'))
+        const member: unknown = Reflect.get(kit.device, key)
+        return typeof member === 'function' ? member.bind(kit.device) : member
+      },
+    },
+  )
   Object.assign(rt.gpu, { device, displayTexture: {} })
+  await preparedAhead({ rt, land: kit.land })
+  prepared = true
   rt.run.imageRevision = 1
   await flushWebgpuPages(rt, { image: false })
   assert.equal(touched, 0, 'a wait for pages must take no picture')
