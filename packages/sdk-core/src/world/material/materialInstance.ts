@@ -1,5 +1,5 @@
 import { createListeners } from '../../runtime/listeners.ts'
-import { copyMaterial, ownCopy, type Material } from './material.ts'
+import { copyMaterial, graphWearer, ownCopy, wearGraph, type Material } from './material.ts'
 import { MaterialGraph } from './graph/api.ts'
 import type { ParameterValue } from './graph/graph.ts'
 import { GraphInstance, heldCopy } from './graph/instance.ts'
@@ -159,8 +159,13 @@ function instanceTraps(
 
 /** The copy a world's material table keeps of `material` (`createWorldMaterials`): its
  *  copy (`clone`), its graph as the table holds it (`heldCopy`) — an instance's over one copy of
- *  its parent, shared by every instance of it. */
-export const heldMaterialCopy = (material: Material) =>
-  copyMaterial(material, (value) =>
+ *  its parent, shared by every instance of it —, standing where its program is refused for what
+ *  `material`'s graph stands for (`wearGraph`): every copy is said refused as that material, once. */
+export function heldMaterialCopy(material: Material) {
+  const copy = copyMaterial(material, (value) =>
     value instanceof MaterialGraph ? heldCopy(value) : ownCopy(value),
   )
+  const worn = material.graph
+  if (worn && copy.graph) wearGraph(copy.graph, graphWearer(worn) ?? material)
+  return copy
+}

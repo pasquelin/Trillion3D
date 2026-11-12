@@ -139,6 +139,32 @@ export function noticeDomainNotDrawn(
 }
 
 /**
+ * A material whose graph the engine refused (`../../materials/graph/kept.ts`), said by name on
+ * `material-graph-refused` with the node refused (`null` where none is) and the checker's words: the
+ * surface is drawn from the material's parameters. Said once a material, program and words; once
+ * another program of its graph compiles, said on `material-graph-compiled`, and a later refusal
+ * said again. `reason` null is that.
+ */
+export function noticeGraph(
+  notices: Pick<WorldNotices, 'say'>,
+  material: string,
+  reason: string | null,
+  node: number | null,
+) {
+  if (reason === null)
+    notices.say('material-graph-compiled', `Material "${material}": its graph compiles again`, {
+      kind: 'info',
+      material,
+    })
+  else
+    notices.say(
+      'material-graph-refused',
+      `Material "${material}" is drawn from its parameters: its graph was refused${node === null ? '' : ` at node ${node}`}: ${reason}`,
+      { kind: 'error', material, node, reason },
+    )
+}
+
+/**
  * A material a placement of a compiled model wears in a slot (`LoadedModel.setMaterial`) that some
  * of its meshes are not drawn in, said by name on `material-override-not-drawn`: `what` names the
  * placement's model and slot, `reason` what draws those meshes in the file's material instead — a

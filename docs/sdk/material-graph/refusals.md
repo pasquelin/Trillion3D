@@ -5,9 +5,18 @@
   every node refused before a world draws it
   ([Checking a graph, its cost and its nodes](check-and-cost.md)).
 - A light function whose graph is refused is drawn from its parameters, as one with no graph is, and
-  the engine names the refusal once (`light-function-graph-refused`).
-- **A graph the pass refuses** (a node or output it cannot compile) is named once
-  (`material-graph-refused`) and the surface is drawn from the material's parameters. A scene wears
+  the engine names the refusal once (`light-function-graph-refused`) and says it as below.
+- **A graph the pass refuses** (a node or output it cannot compile) is said once by name, and the
+  surface, the volume, the decal or the light function is drawn from the material's parameters: on
+  the console (`[trillion3d] Material "Terrain" is drawn from its parameters: its graph was refused
+  at node 7: Material graph: Not enough components in float3 for component mask ba`), and on the
+  world's channel (`diagnostic.createChannel().observe`) as `material-graph-refused`, its context
+  `{ kind: 'error', material, node, reason }` — `material` the material's name (`(unnamed
+  meshStandard)` for one with none), `node` the rank refused or `null`, `reason` the words
+  `material.check` gives. Once a material, its program and those words: another pass, a copy of the
+  material, a frame after say nothing more; other words are said. Once another program of its graph
+  compiles, the world says `material-graph-compiled` (`{ kind: 'info', material }`), and a later
+  refusal is said again. Nothing is said or made at a frame that compiles nothing. A scene wears
   at most 256 programs of the opaque resolve at once, each over its geometry's attributes (a program
   no surface wears gives its place back): past them a surface is drawn from its parameters and the
   engine says so.
