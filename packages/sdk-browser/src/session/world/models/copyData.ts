@@ -16,8 +16,9 @@ import { fadeGroupOf, forgetFadeGroup } from './copyFades.ts'
 import { densityOf, forgetDensity, scalingSettings } from './copyDensity.ts'
 import type { ModelInstances } from './modelInstances.ts'
 
-/** Each model's instances' random numbers, and the seed and count they were drawn for. */
-const drawn = new WeakMap<ModelInstances, { seed: number; values: Float32Array }>()
+/** Each model's instances' random numbers, and the seed it was given (`instancingRandomSeed`) and
+ *  the count they were drawn for. */
+const drawn = new WeakMap<ModelInstances, { given: number; values: Float32Array }>()
 
 /** The seed `model`'s copies draw from: the one it was given (`instancingRandomSeed`), else its
  *  model's address and its rank among its record's placements mixed, the same in every world built
@@ -28,16 +29,18 @@ const seedOf = (model: ModelInstances) =>
   42
 
 /** The random number of each copy of `model`, copy `i`'s at `i`: the `i`-th of the sequence its seed
- *  starts (`seedOf`, the reference's `FRandomStream`), drawn once a seed. */
+ *  starts (`seedOf`, the reference's `FRandomStream`), drawn once a seed. The seed it was given
+ *  decides: one of 0 is its address's and its rank's, the model's for its life — so a call that
+ *  finds them drawn hashes nothing. */
 function randomsOf(model: ModelInstances) {
-  const seed = seedOf(model),
+  const given = model.instancingRandomSeed,
     count = model.instanceMatrix.count
   const held = drawn.get(model)
-  if (held?.seed === seed && held.values.length === count) return held.values
-  const next = lcgFractions(seed),
+  if (held?.given === given && held.values.length === count) return held.values
+  const next = lcgFractions(seedOf(model)),
     values = new Float32Array(count)
   for (let i = 0; i < count; i++) values[i] = next()
-  drawn.set(model, { seed, values })
+  drawn.set(model, { given, values })
   return values
 }
 
@@ -59,10 +62,15 @@ function centreIn(model: ModelInstances, local: ArrayLike<number>) {
   return centre
 }
 
-/** Whether a copy whose random number is `random` is drawn at the foliage density `scale`: always
- *  at 1 or more, never at 0, else where its number is not above it, as the reference's cluster
- *  build keeps an instance (`FClusterBuilder::Init`). */
-const keptAt = (random: number, scale: number) => scale >= 1 || (scale > 0 && random <= scale)
+/** What the rule of the copies drawn reads (`keptAt`): their random numbers, and the foliage
+ *  density they are drawn at. */
+type Drawn = { readonly random: Float32Array; readonly scale: number }
+
+/** Whether copy `at` of `copies` is drawn at their density: always at 1 or more, never at 0, else
+ *  where its random number is not above it, as the reference's cluster build keeps an instance
+ *  (`FClusterBuilder::Init`). Both read from their record: no number handed to the rule. */
+const keptAt = (copies: Drawn, at: number) =>
+  copies.scale >= 1 || (copies.scale > 0 && copies.random[at] <= copies.scale)
 
 /**
  * What a write of `model`'s copies gives each (`modelInstanceRows.ts`): its random number
@@ -76,10 +84,11 @@ export function copyData(model: ModelInstances) {
   const random = randomsOf(model),
     group = fadeGroupOf(model),
     scale = densityOf(model)
-  return {
+  const data = {
     random,
     group,
-    kept: (at: number) => keptAt(random[at], scale),
+    scale,
+    kept: (at: number): boolean => keptAt(data, at),
     /** The centre of the whole copy in the frame of a mesh posed by `local` within the model. */
     centreIn: (local: ArrayLike<number>) => centreIn(model, local),
     /** Copy `at`'s random number and fade group seated in row `row` of `rows`, the copy's centre
@@ -87,6 +96,7 @@ export function copyData(model: ModelInstances) {
     seat: (rows: PlacementRows, row: number, at: number, centre: ArrayLike<number>) =>
       seatInstanceData(rows, row, random[at] ?? 0, group, centre),
   }
+  return data
 }
 
 /** What a write of a model's copies gives each (`copyData`). */
@@ -112,7 +122,7 @@ export function keptCopies(model: ModelInstances): Pick<CopyData, 'kept'> {
     const made: KeptCopies = {
       random: randomsOf(model),
       scale: 1,
-      kept: (at) => keptAt(made.random[at], made.scale),
+      kept: (at) => keptAt(made, at),
     }
     keptOf.set(model, (held = made))
   }
