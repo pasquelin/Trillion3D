@@ -2,7 +2,8 @@
 // (the bench's own, so the two sides play one scene), the same scenario, plays that alternate the two
 // engines round after round — A B, B A, A B… — so what the machine drifts by between rounds falls on
 // both. Each play is a fresh process; each round's difference is B − A; the verdict reads its
-// interval (`abStats.ts`), on the frame's GPU time of every measured segment.
+// interval (`abStats.ts`), on the frame's GPU time of every measured segment, a round where either
+// side held a frame of it empty left out.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { measureOutput } from '../../core/paths.ts'
@@ -41,8 +42,16 @@ function play(options: BenchOptions, page: string, root: string, report: string,
 /** A segment's comparison, or why it has none: a verdict lost on one segment is not the others'. */
 type SegmentResult = (Comparison & { name: string }) | { name: string; failed: string }
 
+/** A play's time of a segment, as a round reads it: the median of its frame's GPU time; none where
+ *  it drew no time, or held a frame empty — its times not to be read (`heldEmpty`), as its report
+ *  strikes them —, so `compare` leaves the round out. */
+const roundMs = (numbers: BenchPlay['segments'][number]['numbers'] | undefined) =>
+  numbers && !Object.keys(numbers.heldEmpty).length
+    ? (numbers.gpuMs?.median ?? Number.NaN)
+    : Number.NaN
+
 /** The segments' comparisons of the rounds `a` and `b` (plays of A and of B, in round order). */
-function compareRounds(a: readonly BenchPlay[], b: readonly BenchPlay[], least: number) {
+export function compareRounds(a: readonly BenchPlay[], b: readonly BenchPlay[], least: number) {
   return a[0].segments
     .filter((segment) => segment.measured)
     .filter((segment) =>
@@ -53,10 +62,7 @@ function compareRounds(a: readonly BenchPlay[], b: readonly BenchPlay[], least: 
     )
     .map((segment): SegmentResult => {
       const of = (plays: readonly BenchPlay[]) =>
-        plays.map(
-          (p) =>
-            p.segments.find((s) => s.name === segment.name)?.numbers.gpuMs?.median ?? Number.NaN,
-        )
+        plays.map((p) => roundMs(p.segments.find((s) => s.name === segment.name)?.numbers))
       try {
         return { name: segment.name, ...compare(of(a), of(b), least) }
       } catch (error) {
