@@ -4,10 +4,10 @@ import assert from 'node:assert/strict'
 // update does (`ordered`) —; a once action played backward tells the event at its start as its
 // clock arrives there, as one played forward tells the one at its end; one update's move past a
 // thousand laps tells its first 999 and the one it lands in, as Unreal gathers a move's notifies
-// over a thousand laps at most, made live or while the rich update was on its way, the updates a
-// log joined each bounded so (`mixerLogCap` tells every lap of updates of a frame each); an
-// infinite one walks none; the room the listeners' calls took is kept while the dispatches hold as
-// much, and given back once they hold a quarter of it no more.
+// over a thousand laps at most, made live or while the rich update was on its way, a stretch the
+// log joined bounded to a thousand laps for each update it holds (`mixerLogCap` tells every lap of
+// updates of a frame each); an infinite one walks none; the room the listeners' calls took is kept
+// while the dispatches hold as much, and given back once they hold a quarter of it no more.
 import { Mixer } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
 import { installRich } from './mixerRich.ts'
