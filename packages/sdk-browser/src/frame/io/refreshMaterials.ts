@@ -51,7 +51,7 @@ const LAID_OUT_AT_OPEN =
 export function webgpuMaterialClassRefusal(rt: WebgpuPagesRuntime, alpha: AlphaChange) {
   if (!movesPasses(alpha)) return undefined
   const { collector } = rt.setup
-  for (const source of classMoveWearers(alpha, rt.context.draws)) {
+  for (const source of classMoveWearers(rt, alpha)) {
     const primitive = collector.primitiveOf({ meshes: source.mesh, primitives: source.primitives })
     if (!primitive) continue
     const now = pagesBlend(primitive, sourceSurface(source)),

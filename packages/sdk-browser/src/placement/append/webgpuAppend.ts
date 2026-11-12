@@ -52,6 +52,7 @@ import { deformationAhead } from '../../deformation/prepare.ts'
 import { byRenderOrder, pagedBlendCopiesOf } from '../../frame/prepare/setupCatalogue.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { SESSION_CLOSED as CLOSED } from '../engineSceneUpdates.ts'
+import { forgetLandingAsk, joiningOf } from './classMoves.ts'
 
 /** `surface`'s textures taken into the atlas: each reads its own cache's chain where it has one
  *  (`appendWebgpuTexture`). */
@@ -144,9 +145,15 @@ export async function addWebgpuPlacements(
     context.metadata.primitives.push(primitive)
     context.admitPages?.(primitivePages(primitive))
   }
-  const refused = await joinWebgpuSource(rt, gpu.device, source)
+  // A material write met while it joins reaches it as it reaches what the session draws: moved
+  // once its roots joined, its records collected maybe before the write (`classMove.ts`).
+  const joining = joiningOf(rt).add(source)
+  const refused = await joinWebgpuSource(rt, gpu.device, source).finally(
+    () => void joining.delete(source),
+  )
   // Among what the session draws: its materials are in the scene's table from now on.
   if (!refused) context.draws.push(source)
+  else forgetLandingAsk(rt, source)
   return refused
 }
 

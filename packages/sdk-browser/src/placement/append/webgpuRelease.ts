@@ -20,7 +20,7 @@ import { dropPage } from '../../frame/io/pageApi.ts'
 import { rootsOfRows } from '../update.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { shut } from '../growth/growthOf.ts'
-import { pendingClassMoves } from './classMoves.ts'
+import { forgetLandingAsk, pendingClassMoves } from './classMoves.ts'
 
 /** The roots that read a row of `source`, one per row a root reads. */
 const rootsOf = (rt: WebgpuPagesRuntime, { rows }: DrawSource) =>
@@ -66,6 +66,7 @@ export function releaseWebgpuPlacements(rt: WebgpuPagesRuntime, source: DrawSour
   if (listed >= 0) draws.splice(listed, 1)
   const move = pendingClassMoves(rt)?.get(source)
   if (move) move.left = true
+  forgetLandingAsk(rt, source)
   const roots = rootsOf(rt, source)
   if (!roots.length) return
   uncover(rt, roots)
