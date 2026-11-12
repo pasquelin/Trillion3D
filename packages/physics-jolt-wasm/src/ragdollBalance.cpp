@@ -265,8 +265,10 @@ bool plantFeet(Rig &rig, Vec3 up, Polygon &support) {
     if (!leg.planted) {
       // Coming down from the air it is planted on the ground under it, as far over it as its
       // soles stand (`Reflexes::clear`): planted where it still hangs, it would stand that much
-      // in the air.
-      float hangs = r.unsupported > 0 ? std::max(gap - std::max(r.clear, 0.0f), 0.0f) : 0.0f;
+      // in the air. A sole that stands in the ground — its capsule thicker than the foot it
+      // wraps, its model set a little low — is planted on it: the ground holds it there, however
+      // far under it its animation does, and lifts it out.
+      float hangs = gap < 0 ? gap : r.unsupported > 0 ? std::max(gap - std::max(r.clear, 0.0f), 0.0f) : 0.0f;
       plant(rig, leg, ankleNow(rig, leg) - up * hangs, up);
       if (leg.foot >= 0) leg.footTurn = rig.parts[leg.foot].nowTurn;
       least = std::min(least, gap);
