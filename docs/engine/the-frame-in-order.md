@@ -30,11 +30,13 @@ One WebGPU image is one command buffer, encoded in this order — but for an ima
 
 An image mostly redoes a bounded share of the world's work. A fill does at once what images
 otherwise spread or never do again: the global distance field composited whole (its first composite,
-its resources made anew, its settings changed, too many regions) or every shadow page drawn into a
-cache that holds no frame (its first fill, or the first after the cache began again). Added to the
-rest of the image in one command buffer, fills can run past what the system lets a command buffer
-hold the GPU — macOS ends it (`kIOGPUCommandBufferCallbackErrorImpactingInteractivity`) and the
-device is lost. A fill therefore ends its part: the image is cut after a field composited whole and
+its resources made anew, its settings changed, too many regions) or every shadow page of a view
+drawn into a cache that holds no frame of that view's (its first fill, the first after the cache
+began again, or a view's first image beside views that kept theirs: a mirror drawn before the main
+view, a second pane — each view keeps its suns' maps, `VsmCacheManager.hasPreviousFrame`). Added
+to the rest of the image in one command buffer, fills can run past what the system lets a command
+buffer hold the GPU — macOS ends it (`kIOGPUCommandBufferCallbackErrorImpactingInteractivity`) and
+the device is lost. A fill therefore ends its part: the image is cut after a field composited whole and
 before and after shadow maps drawn from nothing (`encodeDirectLights`, `src/frame/render/imageCut.ts`)
 — up to four command buffers, the shadows' fill alone in one —, all encoded first, then submitted
 one by one in order with its last part (`cutImage`, `takeImage` in `src/frame/render/encoder.ts`).
@@ -42,8 +44,8 @@ Every write the encode asked of the queue lands ahead of the first part, as ahea
 and the commands run in the order they were encoded: the image is the same. A part the queue does
 not take stops the image there; an image abandoned drops all its parts. The cut follows the work
 encoded, not the view's state: an image that fills nothing — a view still loading or not — is one
-command buffer, and a world that has composited its field and drawn its shadows once submits one an
-image, whatever its sun does (a sun that turns draws its own maps again, the cache keeping its
-frame). `FrameMetrics.imagesCut` and `imageCutParts` count the images cut and their parts. The
-reference splits a command list past a count of commands for the same reason
+command buffer, and a world that has composited its field and drawn its shadows once in each of its
+views submits one an image, whatever its sun does (a sun that turns draws its own maps again, the
+cache keeping its frame). `FrameMetrics.imagesCut` and `imageCutParts` count the images cut and
+their parts. The reference splits a command list past a count of commands for the same reason
 (`D3D12.MaxCommandsPerCommandList`, "too many commands in a single command list can cause TDRs").
