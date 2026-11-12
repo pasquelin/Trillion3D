@@ -56,12 +56,13 @@ let copiesKernels: ReturnType<typeof leafKernels> | undefined
 const leafCopiesKernel = (parented: boolean) =>
   (copiesKernels ??= leafKernels(TREE_LEAVES_PASS, treeLeavesWgsl(true)))(parented)
 
-/** Whether the copies' leaves kernel of width `parented` is compiled on `device`, the other width's
- *  started too: a tree made again at the other width (a growth that repacks it) fits the copies'
- *  leaves at once, while the cut's variant for copies runs on. */
+/** Whether the copies' leaves kernel of width `parented` is compiled on `device`, both widths
+ *  started, no frame waiting for them: a tree made again at the other width (a growth that repacks
+ *  it) fits the copies' leaves at once, while the cut's variant for copies runs on. Asked at every
+ *  fit: no list made. */
 function copiesCompiled(device: GPUDevice, parented: boolean) {
   leafCopiesKernel(!parented)(device).start()
-  return chainCompiled(leafCopiesKernel(parented)(device))
+  return leafCopiesKernel(parented)(device).start().ready
 }
 
 /** What the pass's groups read live while it binds them: the frame words and the nodes of the cut
