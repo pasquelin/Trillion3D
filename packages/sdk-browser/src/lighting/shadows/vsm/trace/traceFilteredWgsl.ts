@@ -1,7 +1,7 @@
 /**
  * THE FILTERED READ OF A LIGHT WITH NO RAY (`VsmProjectionView.traceRays` 0, the trace's
- * `vsmTraceLight`): the shadow three.js draws with its soft filter (`PCFSoftShadowMap`), a
- * deliberate departure from the reference, whose light of no ray takes one unfiltered tap. The
+ * `vsmTraceLight`): a soft percentage-closer filter, a deliberate departure from the reference,
+ * whose light of no ray takes one unfiltered tap. The
  * 4 by 4 texels around the receiver's point in its map, weighted by a 3 by 3 box drawn bilinearly
  * ((1 − f, 1, 1, f) on each axis, f the point's place between texel centres, over 9): the share
  * moves smoothly with the point, so a map's texel steps, stretched along a grazing light, never
