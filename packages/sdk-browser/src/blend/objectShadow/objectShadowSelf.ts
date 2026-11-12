@@ -64,31 +64,33 @@ const ROW_WORDS = WIDTH * PACKED_TEXEL_WORDS
 /** A record's key is its subject's rank times this plus its material's: past any count of materials (2^30), exact as a number. */
 const KEY_SUBJECT = 2 ** 30
 
-const standIns = oncePerDevice((device: GPUDevice) => ({
-  atlasView: standInTexture(
+/** The stand-ins a device binds where no record is made — nothing in the table, an atlas of nothing —, made once a device: what a read
+ *  that samples the atlas binds, and what one that reads the table alone binds. */
+const standIns = oncePerDevice((device: GPUDevice) => {
+  const atlas = standInTexture(
     device,
     'Trillion3D translucent object shadow stand-in',
     'rgba16float',
     { layers: 2 },
-  ).createView({ dimension: '2d-array' }),
-  packed: standInTexture(
+  ).createView({ dimension: '2d-array' })
+  const packed = standInTexture(
     device,
     'Trillion3D translucent object shadow packed stand-in',
     'rgba32uint',
-  ).createView({ dimension: '2d-array' }),
-}))
+  ).createView({ dimension: '2d-array' })
+  const sampled: ObjectShadowReadResources = { atlas, packed }
+  const tableOnly: ObjectShadowReadResources = { atlas: undefined, packed }
+  return { sampled, tableOnly }
+})
 
 /** How the session's blends in place read the atlas (their layouts hold it): none where the programs in place do not read the object's shadow. */
 const atlasReadOf = (rt: WebgpuPagesRuntime): ObjectShadowAtlasRead | undefined =>
   rt.vis.blendPipelines?.objectShadowRead
 
-/** The stand-ins a device binds where no record is made: nothing in the table, an atlas of nothing. */
-function standInResources(
-  device: GPUDevice,
-  read: ObjectShadowAtlasRead,
-): ObjectShadowReadResources {
+/** The stand-ins `device` binds for `read` (`standIns`): the same each image, none made. */
+function standInResources(device: GPUDevice, read: ObjectShadowAtlasRead) {
   const s = standIns(device)
-  return { atlas: readsAtlasTexture(read) ? s.atlasView : undefined, packed: s.packed }
+  return readsAtlasTexture(read) ? s.sampled : s.tableOnly
 }
 
 /**
@@ -151,8 +153,8 @@ interface Kit {
   /** The rows the last image's table held, and the most rows one image's records brought since the view's first (#1576). */
   lastRows: number
   arrivals: number
-  /** What the image's layout holds that no record changes (the profiles' and the depth's rows), worked out once for the image. */
-  shape: Shape | undefined
+  /** What the image's layout holds that no record changes (the profiles' and the depth's rows), worked out once for the image (`shapeOf`). */
+  readonly shape: Shape
   /** The row the atlas rectangles were last copied to in this table (none while 0 or the table is new). */
   copyAt: number
   /** The words of the item table and the records, and what the table holds of them. */
@@ -180,7 +182,7 @@ interface Kit {
   /** Whether the table holds the profiles (the folded read), and what was last copied into it: the atlas's texture and writes, and the row it went to. */
   folded: boolean
   profileCopy: { texture: GPUTexture; writes: number; row: number } | undefined
-  /** The image the records were made for, and what they bind. */
+  /** The image the records were made for, and what they bind: made again only where that moved (`bindLive`). */
   frame: number
   live: ObjectShadowReadResources | undefined
   /** The (subject, material) pairs of the image and their record. */
@@ -215,7 +217,7 @@ function kitOf(rt: WebgpuPagesRuntime, device: GPUDevice): Kit {
         adopted: -1,
         lastRows: 0,
         arrivals: 0,
-        shape: undefined,
+        shape: newShape(),
         sentAt: -1,
         copyAt: -1,
         words,
@@ -556,10 +558,11 @@ interface PendingTable {
   made?: { texture: GPUTexture; view: GPUTextureView; rows: number; storage: boolean }
 }
 
-/** What an image's layout holds that the records do not change: the profiles' atlas and its rows, the sorted depth's size and rows. */
+/** What an image's layout holds that the records do not change: the profiles' atlas and its rows, the sorted depth's size and rows; the image
+ *  and the read it was worked out for (`shapeOf`). */
 interface Shape {
   frame: number
-  read: ObjectShadowAtlasRead
+  read: ObjectShadowAtlasRead | undefined
   profiles: ReturnType<typeof profilesOf>
   side: number
   stride: number
@@ -570,29 +573,40 @@ interface Shape {
   depthRows: number
 }
 
-/** The shape of the image's layout, worked out by the first caller of the image (the profiles' publication, or the depth pass's) and reused by the second. */
+const newShape = (): Shape => ({
+  frame: -1,
+  read: undefined,
+  profiles: undefined,
+  side: 0,
+  stride: 0,
+  profileBytes: 0,
+  profileRows: 0,
+  depthWidth: 0,
+  depthHeight: 0,
+  depthRows: 0,
+})
+
+/** The shape of the image's layout, the view's one refilled in place by the first caller of the image (the profiles' publication, or the depth pass's) and
+ *  reused by the second: none made an image. */
 function shapeOf(rt: WebgpuPagesRuntime, device: GPUDevice, kit: Kit, read: ObjectShadowAtlasRead) {
-  const held = kit.shape
-  if (held?.frame === rt.run.frame && held.read === read) return held
+  const shape = kit.shape
+  if (shape.frame === rt.run.frame && shape.read === read) return shape
   const profiles = foldsProfiles(read) ? profilesOf(rt) : undefined
   const side = profiles?.side ?? 0
-  const stride = alignUp(2 * side, ROW_ALIGN)
-  const profileBytes = profiles ? profiles.slices * side * stride : 0
+  shape.frame = rt.run.frame
+  shape.read = read
+  shape.profiles = profiles
+  shape.side = side
+  shape.stride = alignUp(2 * side, ROW_ALIGN)
+  shape.profileBytes = profiles ? profiles.slices * side * shape.stride : 0
+  shape.profileRows = ceilDiv(shape.profileBytes, WIDTH * TEXEL_WORDS_BYTES)
   // The sorted translucency's depth, after the profiles (the `'foldedDepth'` read): its rows are reserved in a frame that sorts, and announced once the pass that writes it is compiled.
-  const [depthWidth, depthHeight] =
-    foldsDepth(read) && sortsFoldedDepth(rt, device) ? layersSize(rt.gpu) : NO_DEPTH
-  return (kit.shape = {
-    frame: rt.run.frame,
-    read,
-    profiles,
-    side,
-    stride,
-    profileBytes,
-    profileRows: ceilDiv(profileBytes, WIDTH * TEXEL_WORDS_BYTES),
-    depthWidth,
-    depthHeight,
-    depthRows: foldedDepthRows(depthWidth, depthHeight),
-  })
+  // Read by index: a destructured pair walks an iterator.
+  const depth = foldsDepth(read) && sortsFoldedDepth(rt, device) ? layersSize(rt.gpu) : NO_DEPTH
+  shape.depthWidth = depth[0]
+  shape.depthHeight = depth[1]
+  shape.depthRows = foldedDepthRows(shape.depthWidth, shape.depthHeight)
+  return shape
 }
 
 /** What `make` allocates when the device and the memory budget grant it (the engine's grant, as the sorted translucency's pool): none when either refuses. */
@@ -775,12 +789,17 @@ function uploadTable(
   kit.depthRow = layout.depthRow
   kit.depthSize[0] = layout.depthWidth
   kit.depthSize[1] = layout.depthHeight
-  kit.live = {
-    atlas: readsAtlasTexture(read) ? atlas!.array : undefined,
-    packed: kit.packedView!,
-  }
+  bindLive(kit, readsAtlasTexture(read) ? atlas!.array : undefined)
   kit.frame = rt.run.frame
   return true
+}
+
+/** What the image binds (`Kit.live`): the atlas `atlas` the read samples, if any, and the view's table — made again only where either moved,
+ *  so an image that binds what the last one did makes nothing. */
+function bindLive(kit: Kit, atlas: GPUBindingResource | undefined) {
+  const live = kit.live,
+    packed = kit.packedView!
+  if (!live || live.atlas !== atlas || live.packed !== packed) kit.live = { atlas, packed }
 }
 
 /** The layout of the image's table (`TableRows`), in the view's one: `itemRows` rows of items, `records` records, and what no record moves (`shape`). */
@@ -1125,7 +1144,8 @@ function copyBytesToTable(
 /**
  * The folded read's table of an image whose depth pass drew no subject: no item has a record (the item table is sized to the items, all zero), the profiles are folded in as
  * ever (a light's profile is read from the table whether or not anything casts). The table stays between images; a command buffer of its own, submitted at once ahead of the
- * image's, is made only when the profiles' atlas moved. Nothing where the read is not folded or the table of this image is already made.
+ * image's, is made only when the profiles' atlas moved. Nothing where the read is not folded or the table of this image is already made. The records' maps are
+ * the depth pass's, emptied where it publishes: none is emptied here, which would make a map's table an image.
  */
 function publishProfiles(
   rt: WebgpuPagesRuntime,
@@ -1136,8 +1156,6 @@ function publishProfiles(
   const itemRows = Math.max(1, ceilDiv(rt.blendState.blendGpu.length, ROW_WORDS))
   kit.words = resized(kit.words, itemRows * ROW_WORDS)
   kit.words.fill(0, 0, itemRows * ROW_WORDS)
-  kit.keys.clear()
-  kit.copied.clear()
   kit.copyCount = 0
   stagedOf(device, kit)
   let encoder: GPUCommandEncoder | undefined
