@@ -46,6 +46,8 @@ function drawingPool(chain: EffectChain, passes: readonly TranslucencyPass[]) {
     hdrView: {},
     responsive: { view: {} },
     translucency: createTranslucency(kit.device, 8, 4, true, [8, 4]),
+    // The chain's depth of field drawn: its programs landed (`WebgpuEffects.drawsKind`).
+    effects: { drawsKind: () => true },
   })
   Object.assign(rt.gpu.deferred!, { toneLut: { words: [] } })
   return { rt, kit, sides }
