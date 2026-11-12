@@ -395,7 +395,8 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   longer hold it, the next steps of a row at once; past a step's reach, four steps, no foot down (a step on its
   way or not: no step in the air, no push from a ground it is off) for longer than a fall of
   `tuning.fall.land` lasts — from less it lands on its feet, its legs giving: a step down, a kerb, a
-  low wall jumped off —, a trunk tilted 60° or a pelvis
+  low wall jumped off; thrown up faster than such a fall lands, it waits for no landing, and in the
+  air its holds keep its shape and push its centre nowhere —, a trunk tilted 60° or a pelvis
   dropped a third of a leg, the holds let go: `'lostBalance'`, a fall. Fallen with its balance off
   or on legs the animation moves, its fall begins all the same, and its reflexes after. _Brace_: the chest's ballistic path is
   cast through the scene; the hands reach the impact beside the shoulders, elbows giving as it

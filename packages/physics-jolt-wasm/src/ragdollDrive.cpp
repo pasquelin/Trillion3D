@@ -149,6 +149,13 @@ void applyDrive(Rig &rig, float dt) {
   // What its holds carry is the share of its weight an act leaves it (`Acts::weigh`).
   if (rig.reflexes.acts.live) gravity *= rig.reflexes.acts.weigh;
   float hertz = rig.tuned[TUNE_MUSCLE_FREQUENCY], damping = rig.tuned[TUNE_MUSCLE_DAMPING];
+  // Balancing with no sole down, nothing pushes it: what its holds give its parts together is
+  // counted, and taken back from them all (`Reflexes::aloft`) — a part the animation moves holds
+  // the body to it, and nothing is taken back.
+  auto moved = [](const RagdollPartState &part) { return part.driveKinematic; };
+  bool aloft = rig.aimed && rig.reflexes.aloft && std::none_of(rig.parts.begin(), rig.parts.end(), moved);
+  Vec3 given = Vec3::sZero();
+  float held = 0;
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     RagdollPartState &part = rig.parts[i];
     BodyID id = rig.ragdoll->GetBodyID(int(i));
@@ -167,10 +174,19 @@ void applyDrive(Rig &rig, float dt) {
     BodyLockWrite lock(locks, id);
     if (!lock.Succeeded() || !lock.GetBody().IsActive()) continue;
     // The reflexes' aim, else the animation's target, the hold carrying its share of the weight.
+    Vec3 was = aloft ? lock.GetBody().GetLinearVelocity() : Vec3::sZero();
     if (rig.aimed)
       holdBody(lock.GetBody(), {part.aim, part.aimBefore, part.aimTurn, part.aimBeforeTurn}, part.driveHold, part.carry, dt, gravity);
     else
       holdBody(lock.GetBody(), {part.at, part.before, part.atTurn, part.beforeTurn}, part.driveHold, part.driveHold, dt, gravity);
+    if (!aloft) continue;
+    given += (lock.GetBody().GetLinearVelocity() - was) * part.mass;
+    held += part.mass;
+  }
+  for (size_t i = 0; held > 0 && i < rig.parts.size(); ++i) {
+    if (rig.parts[i].driveHold <= 0) continue;
+    BodyLockWrite lock(locks, rig.ragdoll->GetBodyID(int(i)));
+    if (lock.Succeeded() && lock.GetBody().IsActive()) lock.GetBody().SetLinearVelocity(lock.GetBody().GetLinearVelocity() - given / held);
   }
   if (rig.aimed && rig.reflexes.targets.aims) holdWeapons(rig, dt, gravity);
   rig.redrive = false;
