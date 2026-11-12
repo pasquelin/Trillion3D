@@ -261,7 +261,7 @@ function mountTransparent(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * THE ENTRY OF A LAYER: the copies do not join the pass before the programs that draw them are compiled, as a render proxy is not created while its pipeline states precache.
  * The lights' key the frame will light them with is read as `askBlendReach` reads it, their lobes from their surfaces (`lobedSurface`); the program of that key is made, then
  * it is widened by the scope the copies bring (`reachedBy`, their modes and what they need: the display layers, the holdout, the responsiveness, the transmission) and
- * everything that scope reaches is compiled with no frame waiting (`BlendModePipelines.prepare`) in every program, with the stages their first image binds (`prepareJoiningStages`). The frames then find it made when the scene's reach widens (`reach`).
+ * everything that scope reaches is compiled with no frame waiting (`BlendModePipelines.prepare`) in every program, with the stages their first image binds and the programs of the translucency targets that hold them (`prepareJoiningStages`). The frames then find it made when the scene's reach widens (`reach`).
  */
 async function layersCompiled(rt: WebgpuPagesRuntime, copies: readonly BlendCopy[]) {
   const { blendPipelines } = rt.vis
@@ -291,20 +291,22 @@ export async function prepareBlendGrowth(
   pages: readonly PageRec[],
 ) {
   await loadUnpaged(pages)
-  if (copies.length) await prepareBlendKernels(rt, device)
-  // The blend pass writes a front depth a pixel: the reflection's front depth target is made for it before the
-  // copies join (`sceneBlends`, `waitsForFrontDepth`).
-  if (copies.length) rt.blendState.frontGranted = true
+  if (!copies.length) return true
+  await prepareBlendKernels(rt, device)
   if (
     copies.some(transmits) &&
     !rt.vis.blendPipelines?.transmission &&
     !(await grantTransmission(rt, device, copies))
   )
     return false
-  if (copies.length && !(await grantGraphs(rt, device, copies))) return false
+  if (!(await grantGraphs(rt, device, copies))) return false
   // The layers' programs are compiled before they join: the frames wait for none of them.
-  if (copies.length) await layersCompiled(rt, copies).catch(() => undefined)
-  if (!copies.length || rt.blendState.compaction?.encode) return true
+  await layersCompiled(rt, copies).catch(() => undefined)
+  // The blend pass writes a front depth a pixel and its layers into the translucency targets: those
+  // are made for it before the copies join (`sceneBlends`, `waitsForFrontDepth`), once the programs
+  // they run are compiled (`prepareJoiningStages`), so the frame that makes them holds no image.
+  rt.blendState.frontGranted = true
+  if (rt.blendState.compaction?.encode) return true
   return mountTransparent(rt, device)
 }
 

@@ -1,11 +1,15 @@
 // The first move of a session into the blend pass (`classMove.ts`), in a session that never held a
 // blended drawable: what the image it lands in binds and a frame would only start once it landed —
 // the front stage, here — is compiled before it lands, no frame waiting (`prepareJoiningStages`,
-// `layersCompiled`); the old class is drawn every image meanwhile, and the swap happens in one image,
-// the stage found made. Before, the stage was started at the entry of the image the move landed in
-// and asked by that same image, the next one held on it.
+// `layersCompiled`), and so are the programs of the translucency targets the session is granted for
+// it (`prepareGrantedTranslucency`), the grant made once they are: the frame that makes those
+// targets asks them made. The old class is drawn every image meanwhile, and the swap happens in one
+// image, the stage found made. Before, the stage was started at the entry of the image the move
+// landed in and asked by that same image, the next one held on it; then the targets were granted
+// before their compositions were compiled, and the frame that made them was held on those.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import * as G from '../../scene/host/graph/graph.fixture.ts'
 import {
   census,
   imagesUntil,
@@ -20,6 +24,8 @@ import { flushWebgpuPages } from '../../frame/render/flush.ts'
 import { camera } from '../../frame/backend/testScenes.fixture.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import type { EngineContext } from '../../session/engine/types.ts'
+import type { PageSurface } from '../../geometry/pages/surface.ts'
 
 /** The images the main view held on compiles so far (`heldEmptyByAnswer`). */
 const heldOnPipelines = (rt: WebgpuPagesRuntime) => rt.run.heldEmptyByAnswer.pipelines ?? 0
@@ -31,14 +37,16 @@ async function image(rt: WebgpuPagesRuntime) {
   await flushWebgpuPages(rt)
 }
 
-test('the first move into the blend pass holds no image: the old class is drawn until the front stage it binds is compiled, then swapped in one image', async () => {
-  const surface = surfaceOf()
+/** `surface`'s drawable moved into the blend pass of a session opened opaque with `options`, its
+ *  front stage compiling until the test lets it: no image held before the swap nor at it. */
+async function firstMove(surface: PageSurface, options: Partial<EngineContext> = {}) {
   const source = rowSource(surface)
   // A view whose depth pyramid folds the transparents in: the front pass runs once one is drawn.
-  const { rt, gpu } = await movingSession([source], { hizFoldTransparents: true }, {
-    ...BACKEND,
-    asyncPipelines: true,
-  })
+  const { rt, gpu } = await movingSession(
+    [source],
+    { hizFoldTransparents: true, ...options },
+    { ...BACKEND, asyncPipelines: true },
+  )
   // From now on the front stages compile when the test lets them; every other pipeline as asked.
   const late: (() => void)[] = []
   const compile = gpu.device.createRenderPipelineAsync.bind(gpu.device)
@@ -59,4 +67,17 @@ test('the first move into the blend pass holds no image: the old class is drawn 
   for (const land of late.splice(0)) land()
   await imagesUntil(rt, () => still(rt) && census(rt).blended === 1)
   assert.equal(heldOnPipelines(rt), held, 'none held at the swap: the stage found made')
+}
+
+test('the first move into the blend pass holds no image: the old class is drawn until the front stage it binds is compiled, then swapped in one image', async () => {
+  await firstMove(surfaceOf())
+})
+
+test('the first move into the blend pass of a session whose translucency is drawn smaller than the image holds no image: the programs of the smaller targets are compiled before they are made', async () => {
+  await firstMove(surfaceOf(), { translucencyScreenPercentage: 50 })
+})
+
+test('the first move into the blend pass of a layer drawn after the motion blur holds no image: the late composition is compiled before the targets add its set', async () => {
+  const late = { color: 0x00ff00, side: G.DOUBLE_SIDE, translucencyPass: 'afterMotionBlur' }
+  await firstMove(G.basicSurface(late))
 })
