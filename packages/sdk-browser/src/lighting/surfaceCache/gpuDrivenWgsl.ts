@@ -1,16 +1,16 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
 import {
-  GROUP_FLAGS,
   GROUP_WORDS,
   NO_MESH_CARDS_WORD,
 } from '../../../../sdk-core/src/lighting/surfaceCache/gpuDriven.ts'
+import { GROUP_FLAGS } from '../../../../sdk-core/src/lighting/surfaceCache/placementTable.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../gpu/dispatch/grid.ts'
 
 /**
  * THE GPU'S UPDATE OF THE SCENE (`surfaceCacheGpuDrivenUpdate`): one thread for each placement of the table
  * (`GROUP_WORDS` words each: the centre of its box and the index of its mesh cards, then the half sides and the flags),
- * which tests it as the CPU's cull does (`wantsCards`, `requests.ts`): the squared distance from the nearest eye to its box,
+ * which tests it as the CPU's cull does (`wantsCards`, `placementCull.ts`): the squared distance from the nearest eye to its box,
  * the resolution its greatest half side would have there, and the translucent surfaces the scene caches. A placement that
  * wants cards and has none appends itself to `addOps` with its squared distance; one that does not and has cards, to
  * `removeOps`. The first word of each list counts the appends, which may pass its room (`maxAddOps`, `maxRemoveOps`: the

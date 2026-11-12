@@ -73,11 +73,12 @@ test('shader bindings are those of the layout, and the uniform has the declared 
   // thresholds (`thin`, `thinFade`) and the matrix to the frame a pixel is resurrected from: no
   // filter weights, the window is evaluated where it is read. Then the eye in doubles, at which the
   // velocity stage takes a placement's two poses (`placementMotion`), and last the inverse of the
-  // matrix to the last view (`prevInvViewProj`), a fourth matrix.
-  assert.equal(TAA_VIEW_BYTES, 4 * 64 + 19 * 16 + 2 * 16)
+  // matrix to the last view (`prevInvViewProj`), a fourth matrix, and the grid the shading analysis
+  // runs on (`shadingGrid`, `shadingStep`).
+  assert.equal(TAA_VIEW_BYTES, 4 * 64 + 21 * 16 + 2 * 16)
   assert.match(
     TAA_SHADER,
-    /struct TaaView\{prevViewProj:mat4x4f,invViewProj:mat4x4f,viewport:vec4f,params:vec4f,render:vec4f,jitter:vec4f,eye:vec4f,parallax:vec4f,rates:vec4f,depth:vec4f,radius:vec4f,prevRender:vec4f,analysisGrid:vec4f,quality:vec4f,preExposure:vec4f,history:vec4f,fraction:vec4f,resurrection:vec4f,resurrectGrid:vec4f,thin:vec4f,thinFade:vec4f,toResurrection:mat4x4f,exactEye:array<vec4u,2>,prevInvViewProj:mat4x4f,\}/,
+    /struct TaaView\{prevViewProj:mat4x4f,invViewProj:mat4x4f,viewport:vec4f,params:vec4f,render:vec4f,jitter:vec4f,eye:vec4f,parallax:vec4f,rates:vec4f,depth:vec4f,radius:vec4f,prevRender:vec4f,analysisGrid:vec4f,quality:vec4f,preExposure:vec4f,history:vec4f,fraction:vec4f,resurrection:vec4f,resurrectGrid:vec4f,thin:vec4f,thinFade:vec4f,toResurrection:mat4x4f,exactEye:array<vec4u,2>,prevInvViewProj:mat4x4f,shadingGrid:vec4f,shadingStep:vec4f,\}/,
   )
   assert.doesNotMatch(TAA_SHADER, /view\.weights/)
 })
@@ -161,12 +162,9 @@ test("the velocity stage writes each texel's own vector alone; the analysis dila
 test('the bilinear read of smaller translucency is compiled only by the reduced programs', async () => {
   const { rejectShadingShader } = await import('./rejectionWgsl.ts')
   const { thinRelaxationShader } = await import('./thinGeometryWgsl.ts')
-  const plain = [
-    rejectShadingShader('rgba8unorm', 'rgba16float'),
-    thinRelaxationShader('rgba8unorm'),
-  ]
+  const plain = [rejectShadingShader('rgba8unorm'), thinRelaxationShader('rgba8unorm')]
   const reduced = [
-    rejectShadingShader('rgba8unorm', 'rgba16float', false, 'buffer', 'buffer', undefined, true),
+    rejectShadingShader('rgba8unorm', false, undefined, true),
     thinRelaxationShader('rgba8unorm', true),
   ]
   for (const text of plain) {
@@ -174,7 +172,20 @@ test('the bilinear read of smaller translucency is compiled only by the reduced 
     assert.match(text, /loadHeld\(translucency,/)
   }
   for (const text of reduced) {
-    assert.match(text, /reducedLayersAt\(translucency,\w,view\.render\.xy,view\.resurrection\.zw\)/)
+    assert.match(
+      text,
+      /reducedLayersAt\(translucency,vec2f\(\w\)\+0\.5,view\.render\.xy,view\.resurrection\.zw\)/,
+    )
     assert.doesNotMatch(text, /loadHeld\(translucency,/)
   }
+  // The shading rejection's 2×2 reads them at the quad's centre: by one bilinear tap, or through
+  // the size they were drawn at.
+  assert.match(
+    plain[0],
+    /textureSampleLevel\(translucency,historySampler,quadCentre\(c\)\/vec2f\(textureDimensions\(translucency\)\),0\.0\)/,
+  )
+  assert.match(
+    reduced[0],
+    /reducedLayersAt\(translucency,quadCentre\(c\),view\.render\.xy,view\.resurrection\.zw\)/,
+  )
 })

@@ -33,7 +33,7 @@ import { cutAhead } from '../growth/grownCutStart.ts'
 import { shut } from '../growth/growthOf.ts'
 import { rootRankOfRow } from '../update.ts'
 import type { PlacementRows } from '../rows/rows.ts'
-import type { SourcePages } from '../engineSceneUpdates.ts'
+import type { SourceAsked, SourcePages } from '../engineSceneUpdates.ts'
 import { primitivePages } from '../../scene/manifestPageIndex.ts'
 import { awaitsPageBytes } from '../../geometry/rows/page/pageSlots.ts'
 import { objectClassesCompiled } from './classGate.ts'
@@ -52,6 +52,9 @@ import { deformationAhead } from '../../deformation/prepare.ts'
 import { byRenderOrder, pagedBlendCopiesOf } from '../../frame/prepare/setupCatalogue.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { SESSION_CLOSED as CLOSED } from '../engineSceneUpdates.ts'
+import { askedUnder } from '../../geometry/dag/asking.ts'
+import type { PageRec } from '../../geometry/selection/types.ts'
+import { sameSelectionUniforms } from '../../gpu/core/selectionCopy.ts'
 import { forgetLandingAsk, joiningOf } from './classMoves.ts'
 
 /** `surface`'s textures taken into the atlas: each reads its own cache's chain where it has one
@@ -267,4 +270,77 @@ function pagesOf(
   // Below every view's requests: its placements draw meanwhile.
   if (!waiting) asked.set(root, residency.prefetch(missing, 1, REQUEST_PRIORITY_MIN))
   return awaited ? 'missing' : 'given-up'
+}
+
+/**
+ * How row `row` of `rows`, hidden while a mesh waits on its hand-over to it, draws under the camera's
+ * last readback (`EngineSceneUpdates.sourceAsked`): `'asked'` at once with every page resident, as
+ * it always drew; else listed for the camera's cut to walk (`GpuSelection.askWorld`), then `'asked'`
+ * once a readback cut after it entered, and after its pages last landed, asks no page of it still to
+ * land — its view's pages, not every page of its primitive: nothing is prefetched —, or once the
+ * pool's budget holds the cut coarser than it asks (`coverageBudgetLimited`), the image a budget
+ * allows any mesh; `'moved'` when that readback's view is one the camera has left since, its asks
+ * maybe not the view's; `'waiting'` before, while the list is full, or while an asked page is still
+ * to land. A readback cut before its pages landed asks nothing past them: the descent reaches one
+ * level past the pages resident (`../../geometry/dag/encode.ts`, `levelsDispatched`), so the level
+ * finer than those it asked is asked only by a readback cut on them (`askRow`, `held`).
+ */
+export function webgpuSourceAsked(
+  rt: WebgpuPagesRuntime,
+  rows: PlacementRows,
+  row: number,
+): SourceAsked {
+  const { selectionRoots } = rt.layout
+  const rank = rootRankOfRow(selectionRoots, rows, row)
+  const root = selectionRoots[rank]
+  const base = root?.packedBase
+  if (!root || base === undefined || shut(rt)) return 'waiting'
+  const { left, resident } = stillToLand(rt, root.pages, base)
+  if (left === 'none') return 'asked'
+  const since = rt.run.gpuSelection?.askWorld(rank, true, resident)
+  const adopted = rt.views.main.cut?.adopted
+  if (since === undefined || !adopted || askedUnder(adopted) < since) return 'waiting'
+  if (left === 'asked' && !rt.run.coverageBudgetLimited) return 'waiting'
+  return sameSelectionUniforms(adopted.uniforms, rt.run.selectionUniforms) ? 'asked' : 'moved'
+}
+
+/** Row `row` of `rows`, which a mesh waited on its hand-over to, let go before it
+ *  (`EngineSceneUpdates.sourceLetGo`): it leaves the camera's list at once (`GpuSelection.askWorld`),
+ *  the cut walking it for no page any more, and a mesh that takes it again is listed anew, at a new
+ *  revision of the list — never handed over on a readback cut for the one that let it go. */
+export function webgpuSourceLetGo(rt: WebgpuPagesRuntime, rows: PlacementRows, row: number) {
+  const rank = rootRankOfRow(rt.layout.selectionRoots, rows, row)
+  if (rank >= 0 && !shut(rt)) rt.run.gpuSelection?.askWorld(rank, false)
+}
+
+/** The packed pages row `row` of `rows` draws from — its root's first (`packedBase`) and how many
+ *  —, none for a row no root reads (`EngineSceneUpdates.sourceSpan`): where a proof finds a mesh
+ *  among the pages an image drew from, read apart from any rule of its hand-over. */
+export function webgpuSourceSpan(rt: WebgpuPagesRuntime, rows: PlacementRows, row: number) {
+  const { selectionRoots } = rt.layout
+  const root = selectionRoots[rootRankOfRow(selectionRoots, rows, row)]
+  const base = root?.packedBase
+  return root && base !== undefined && !shut(rt) ? { base, count: root.pages.length } : undefined
+}
+
+/** What `stillToLand` found, written at each call: a record of the module's, read at once. */
+const landing = { left: 'none' as 'none' | 'unasked' | 'asked', resident: 0 }
+
+/** Which of `pages`, packed from `base`, are still to land — none, only pages the image does not
+ *  ask for, or one it asks for (`WebgpuResidencySets.asks`) —, and how many are resident. A page
+ *  given up for good has landed: no wait ends with it. */
+function stillToLand(rt: WebgpuPagesRuntime, pages: readonly PageRec[], base: number) {
+  const { clusters } = rt.layout,
+    { residency, residencySets } = rt.services
+  landing.left = 'none'
+  landing.resident = 0
+  for (let page = 0; page < pages.length; page++) {
+    const rec = pages[page]
+    if (clusters.offsetOf(base + page) >= 0 && !awaitsPageBytes(rec)) landing.resident++
+    else if (!residency.refused(rec)) {
+      if (residencySets.asks(rec)) landing.left = 'asked'
+      else if (landing.left === 'none') landing.left = 'unasked'
+    }
+  }
+  return landing
 }

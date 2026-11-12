@@ -6,16 +6,32 @@ import type { LightShadowView } from './shadowedBits.ts'
 /** The view's contact shadow settings (`../../contracts/contactShadowOptions.ts`, by their fields): each override of the
  *  lights' own is below 0 for none. */
 export interface ContactShadowView {
+  /** Whether the lights cast their contact shadow rays; off, the lights cast none. */
   contactShadows: boolean
+  /** The length of every light's ray, replacing its own when 0 or more; below 0, the lights' own. */
   contactShadowOverrideLength: number
+  /** Whether the override length is in metres (true) or in screen units (false). */
   contactShadowOverrideLengthInWorldSpace: boolean
+  /** The shadow intensity where a ray meets a surface that casts contact shadows, when 0 or more;
+   *  below 0, the lights' own. */
   contactShadowOverrideCastingIntensity: number
+  /** The shadow intensity where a ray meets a surface that does not cast contact shadows, when 0 or
+   *  more; below 0, the lights' own. */
   contactShadowOverrideNonCastingIntensity: number
+  /** How the rays are cast: 0 for the short stochastic ray each lit pixel casts, 1 for the
+   *  screen-space wavefront march from each pixel toward the light. */
   contactShadowMethod: number
-  contactShadowBendSurfaceThickness: number
-  contactShadowBendMaxLights: number
+  /** How thick the surface a pixel stands for is taken to be when a ray of the wavefront march meets it. */
+  contactShadowSurfaceThickness: number
+  /** How many lights the wavefront march serves in an image, from 1 to 16; the others cast the stochastic
+   *  ray. */
+  contactShadowMaxLights: number
+  /** How the wavefront shadow's intensity is found: 0 by the hit surface's flag, 1 by its depth over a
+   *  fade, 2 the casting intensity everywhere. */
   contactShadowIntensityMode: number
+  /** The depth, in centimetres, where the fade starts in intensity mode 1. */
   contactShadowIntensityFadeStart: number
+  /** The length, in centimetres, of the fade in intensity mode 1. */
   contactShadowIntensityFadeLength: number
 }
 
@@ -27,8 +43,8 @@ export const NO_CONTACT_SHADOW_VIEW: Readonly<ContactShadowView> = /* @__PURE__ 
   contactShadowOverrideCastingIntensity: -1,
   contactShadowOverrideNonCastingIntensity: -1,
   contactShadowMethod: 0,
-  contactShadowBendSurfaceThickness: 0.005,
-  contactShadowBendMaxLights: 8,
+  contactShadowSurfaceThickness: 0.005,
+  contactShadowMaxLights: 8,
   contactShadowIntensityMode: 0,
   contactShadowIntensityFadeStart: 1600,
   contactShadowIntensityFadeLength: 800,

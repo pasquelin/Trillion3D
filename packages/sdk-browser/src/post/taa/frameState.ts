@@ -59,6 +59,10 @@ export interface TaaFrameState {
   /** Whether the last accumulated image ran the thin geometry detection: one that runs it after
    *  an image that did not drops the history, its coverage history unwritten meanwhile. */
   thinRan: boolean
+  /** Whether the last image drew its analysis on the step its targets hold while the programs of the
+   *  step it asks compiled (`drawnWork`): the swap to come, which the view draws on for
+   *  (`taaConverging`). */
+  swapPending: boolean
   /** Explicit discontinuity revision of this view, independent of ordinary camera motion. */
   viewSeen: number
   /** Scene revision of the last accumulated image: another one causes poses to be compared. */
@@ -92,6 +96,7 @@ export function createTaaFrameState(): TaaFrameState {
     resourcesSeen: -1,
     flickerRan: false,
     thinRan: false,
+    swapPending: false,
     sceneSeen: -1,
     viewSeen: -1,
     active: false,

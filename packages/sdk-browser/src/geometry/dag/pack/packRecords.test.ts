@@ -59,6 +59,26 @@ test('twelve placements of one primitive store its records once', () => {
   assert.equal(packed.coldWords.length, words)
 })
 
+test('a placement reads its share’s records and cluster records: a page array on a node array', () => {
+  // The same pages on the same nodes are one share; on a copy of the nodes, each its own — its
+  // records written for its nodes, its residency held apart (`../readiness.ts`).
+  for (const [roots, count] of [
+    [placedRoots(), 1],
+    [unshared(placedRoots()), PLACEMENTS],
+  ] as const) {
+    const packed = packDagSelection(roots)
+    const at = (w: number, shift: ArrayLike<number>) =>
+      (packed.cutLinks[w].pageBase + shift[w]) >>> 0
+    const records = new Set(packed.shares.map((w) => at(w, packed.recordShift))),
+      infos = new Set(packed.shares.map((w) => at(w, packed.infoShift)))
+    assert.deepEqual([packed.shares.length, records.size, infos.size], [count, count, count])
+    for (let w = 0; w < PLACEMENTS; w++) {
+      assert.ok(records.has(at(w, packed.recordShift)), `placement ${w}: its share's records`)
+      assert.ok(infos.has(at(w, packed.infoShift)), `placement ${w}: its share's residency`)
+    }
+  }
+})
+
 test('every page decodes the same record, owner and placement shared or not', () => {
   const shared = dagRecords(packDagSelection(placedRoots())),
     alone = dagRecords(packDagSelection(unshared(placedRoots())))
@@ -76,7 +96,11 @@ test('shared records select, draw and count exactly what unshared ones do', () =
     shared = packDagSelection(roots),
     alone = packDagSelection(unshared(roots))
   const cam = G.perspectiveCamera(55, 16 / 9, 0.1, 200)
-  const resident = Uint32Array.from({ length: shared.pageCount }, (_, i) => (i % 7 === 3 ? 0 : 1))
+  // A page of the primitive in or out of the pool for every placement alike: its placements read
+  // the same slots, and the shared packing holds their residency once (`../readiness.ts`).
+  const resident = Uint32Array.from({ length: shared.pageCount }, (_, i) =>
+    (i % pages.length) % 7 === 3 ? 0 : 1,
+  )
   let kept = 0
   for (const [x, z] of [
     [0, 18],
@@ -92,8 +116,13 @@ test('shared records select, draw and count exactly what unshared ones do', () =
       packedWorldsToRenderOrigin(shared, roots, uniforms.cameraWorld)
       packedWorldsToRenderOrigin(alone, roots, uniforms.cameraWorld)
       for (const mask of [undefined, resident]) {
-        const a = evaluateDagSelectionKernel(shared, uniforms, mask && ruleResidency(shared, mask)),
-          b = evaluateDagSelectionKernel(alone, uniforms, mask && ruleResidency(alone, mask))
+        const a = evaluateDagSelectionKernel(
+            shared,
+            uniforms,
+            [],
+            mask && ruleResidency(shared, mask),
+          ),
+          b = evaluateDagSelectionKernel(alone, uniforms, [], mask && ruleResidency(alone, mask))
         assert.deepEqual(a, b, `(${x}, ${z}) at ${threshold} px`)
         kept += a.pageIds.length
       }

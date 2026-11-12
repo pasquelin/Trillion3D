@@ -7,7 +7,14 @@
  *  HLOD level of the stand-in shown — 0 an HLOD 0 cell's own rows where its actor is of a level
  *  above, any other (-1 the object itself) or none its actor —; `over` drawn over what the
  *  distance rule draws, else alone. */
-export type HlodCellView = { cell: number; level?: number; over?: boolean }
+export type HlodCellView = {
+  /** The cell's rank in the world's chain (`WorldRoots.chain`). */
+  cell: number
+  /** The HLOD level of the stand-in shown (see `HlodHit.level`). */
+  level?: number
+  /** Whether it is drawn over what the distance rule draws, rather than alone. */
+  over?: boolean
+}
 
 /** Whether `n` is a whole number from `from`. */
 const whole = (n: unknown, from: number) => Number.isInteger(n) && (n as number) >= from

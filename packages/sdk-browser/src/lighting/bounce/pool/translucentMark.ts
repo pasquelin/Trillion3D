@@ -55,7 +55,7 @@ fn translucentMarkUv(position:vec2f)->vec2f{return position/translucentMark.size
 fn translucentMarkHidden(viewDepth:f32,farthest:f32)->bool{return translucentMark.hizTest!=0u&&viewDepth>=farthest;}
 fn markTranslucent(position:vec2f,P:vec3f){
  if(bounce.counts.w==0u){return;}
- markPointOver(P,interleavedGradientNoise(position,f32(bounce.frame.z%8u)),0u,translucentMark.invFade);
+ markPointOver(P,interleavedGradientNoise(position,f32(bounce.frame.x%8u)),0u,translucentMark.invFade);
 }`,
   )
 

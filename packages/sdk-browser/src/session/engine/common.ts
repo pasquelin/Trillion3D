@@ -4,7 +4,6 @@
  * witness publishes live in the witness library.
  */
 import { DEFAULT_STREAMING_MAX_PENDING_PAGES } from '../../../../sdk-core/src/contracts/streamingOptions.ts'
-import { BLEND_SAMPLED_TEXTURES_ASKED } from '../../gpu/core/stageStorage.ts'
 import { STREAMING_PAGE_BYTES } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
 /** The ratio a session's drawing buffer was sized at (`devicePixels`): read live, a resize
  *  rewrites it. Unset, the screen's of `view` (the canvas's window) when one is given, else 1:
@@ -62,12 +61,9 @@ export const devicePixels = (logical: number, pixelRatio: number | undefined) =>
  *    `vsmPoolPagesBound`, `../../lighting/shadows/vsm/layoutBytes.ts`), and the water surface stage writes more
  *    colour bytes per sample than the default 32; an adapter below what it needs refuses the pass
  *    by name (`water-pass-refused`), a pool a binding cannot hold is the largest one that fits.
- *  - A count, the most bindings of that kind one stage of the engine's layouts holds: the device
- *    asks no more than it binds, and a layout that outgrows the count fails its unit test
- *    (`gpu/core/stageLimits.test.ts`) before any device sees it. Sampled textures: WebGPU's
- *    guaranteed 16, which every adapter grants, and up to 23 where the adapter offers them (the blends' pictures of the rectangle lights, the forward programs' reflection of the scene, the path tracer's finish where it traces the clouds: 19, `PT_CLOUD_FINISH_TEXTURES`); the widest of the lighting's passes, the sun's, binds 9 in its own
- *    group (`sunLayoutEntries`, its targets read by load alone being read-only storage
- *    textures). */
+ *  - The bindings a stage holds, of every kind: what the adapter offers past WebGPU's defaults is what a stage's optional readers are
+ *    granted (`stageStorage.ts`); each stage the engine makes fits every rung of those grants, counted by its units
+ *    (`gpu/core/stageLimits.test.ts`, `blend/water/waterFit.test.ts`). */
 export const WEBGPU_REQUIRED_LIMITS = {
   maxTextureDimension2D: Infinity,
   maxTextureArrayLayers: Infinity,
@@ -87,9 +83,10 @@ export const WEBGPU_REQUIRED_LIMITS = {
   // The shading rejection's 512 invocations along x, two texels a lane (`../../post/taa/rejectionNetworkWgsl.ts`, `laneRowsOf`): the default 256 along x refuses `@workgroup_size(512)`.
   maxComputeWorkgroupSizeX: Infinity,
   maxStorageTexturesPerShaderStage: Infinity,
-  // The blends' widest fragment stage binds 17 where the rectangle lights' pictures are read (`../../gpu/core/rectPictures.ts`) and 23 where the forward
-  // programs reflect the scene (`../../gpu/core/translucentReflection.ts`), 24 where the blends read their object's shadow from the packed table, 25 with the atlas sampled too, one more where they sort their translucency (`BLEND_TEXTURE_FEATURES`, `../../gpu/core/stageStorage.ts`, the list this total is of); an adapter that stops lower is asked what it offers.
-  maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ASKED,
+  // The sampled textures a fragment stage binds past WebGPU's 16 are its optional readers, each granted in order where the device's limit holds it
+  // (`BLEND_TEXTURE_FEATURES`, `blendTextureBudget`, `../../gpu/core/stageStorage.ts`), the passes drawn over a part of the blend group within the same
+  // grants: all the adapter offers, which the grants spend.
+  maxSampledTexturesPerShaderStage: Infinity,
 } as const satisfies Partial<Record<keyof GPUSupportedLimits, number>>
 /** The WGSL language features every engine program relies on: the targets read by load alone
  *  (subsurface, lobes, shadow mask table) are read-only storage textures, and the placement tree's

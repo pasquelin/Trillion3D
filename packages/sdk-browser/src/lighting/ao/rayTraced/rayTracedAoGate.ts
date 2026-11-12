@@ -1,5 +1,5 @@
 import {
-  RAY_TRACED_AMBIENT_OCCLUSION_FIELD_RULES,
+  RAY_TRACED_AMBIENT_OCCLUSION_RULES,
   resolveRayTracedAmbientOcclusion,
   type RayTracedAmbientOcclusionSettings,
   type RayTracedAmbientOcclusionValues,
@@ -14,7 +14,7 @@ const settings = {} as RayTracedAmbientOcclusionSettings
 
 /** The ray-traced occlusion's settings in the runtime's context, read now into one object (the next call overwrites it). */
 function rayTracedAoSettings(rt: Pick<WebgpuPagesRuntime, 'context'>) {
-  resolveSettingsInto(RAY_TRACED_AMBIENT_OCCLUSION_FIELD_RULES, rt.context, values)
+  resolveSettingsInto(RAY_TRACED_AMBIENT_OCCLUSION_RULES, rt.context, values)
   return resolveRayTracedAmbientOcclusion(values, settings)
 }
 

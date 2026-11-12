@@ -8,6 +8,7 @@ import { preExposureOf } from '../../post/exposure/pre.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { layersApart } from '../../blend/translucency.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
+import { noiseFrame } from './noiseFrame.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 
 /** The world's effect chain on the GPU, made at the first ask that needs it — prepare's
@@ -51,8 +52,8 @@ const resolveCamera = {
   exposure: 1,
 }
 const jitter: [number, number] = [0, 0]
-/** The slots the frame's rank is taken in, the view's frame counter modulo them: a pass's noise turns
- *  through eight patterns, whether the image is accumulated in time or not. */
+/** The slots the frame's rank is taken in, the noise's clock (`noiseFrame`) modulo them: a pass's noise turns
+ *  through eight patterns, whether the image is accumulated in time or not, and a view at rest holds the canonical one. */
 const FRAME_SLOTS = 8
 const resolveTemporal: ResolveTemporal = { active: false, cut: false, jitter, slot: 0 }
 
@@ -67,7 +68,7 @@ function readTemporal(rt: WebgpuPagesRuntime, velocity: Velocity | undefined, be
   resolveTemporal.cut = accumulates && !state.hasHistory
   jitter[0] = accumulates ? state.jitter[0] : 0
   jitter[1] = accumulates ? -state.jitter[1] : 0
-  resolveTemporal.slot = rt.run.frame % FRAME_SLOTS
+  resolveTemporal.slot = noiseFrame(rt) % FRAME_SLOTS
 }
 
 /** What the passes of a stage on the lit or the resolved image read of the image: its own size — the

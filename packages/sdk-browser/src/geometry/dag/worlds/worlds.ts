@@ -6,7 +6,6 @@ import { drawDistanceAt } from '../drawDistance.ts'
 import {
   DRAW_FAR_WORD,
   DRAW_NEAR_WORD,
-  HELD_BY_WORD,
   MARK_WORD,
   PAGE_BASE_WORD,
   PAGE_COUNT_WORD,
@@ -52,7 +51,7 @@ export function changedWorlds(
  */
 export function primitiveFrameWords(
   packed: Pick<PackedDag, 'worldCount' | 'worldSources' | 'rootNodes' | 'recordShift'> &
-    Partial<Pick<PackedDag, 'mark' | 'drawDistance' | 'parentNode' | 'cutLinks' | 'heldOpen'>>,
+    Partial<Pick<PackedDag, 'mark' | 'drawDistance' | 'parentNode' | 'cutLinks'>>,
 ) {
   const worldCount = Math.max(1, packed.worldCount)
   const frameData = new Float32Array(worldCount * FRAME_ROW_WORDS)
@@ -64,12 +63,7 @@ export function primitiveFrameWords(
 export function writePrimitiveWords(
   frameData: Float32Array,
   packed: Pick<PackedDag, 'worldSources' | 'rootNodes' | 'recordShift'> &
-    Partial<
-      Pick<
-        PackedDag,
-        'mark' | 'drawDistance' | 'parentNode' | 'cutLinks' | 'heldOpen' | 'infoShift'
-      >
-    >,
+    Partial<Pick<PackedDag, 'mark' | 'drawDistance' | 'parentNode' | 'cutLinks' | 'infoShift'>>,
   w: number,
 ) {
   const at = primitiveWordAt(w),
@@ -78,7 +72,6 @@ export function writePrimitiveWords(
   frameInts[at + RECORD_SHIFT_WORD] = packed.recordShift[w]
   frameInts[at + MARK_WORD] = packed.mark?.[w] ?? 0
   frameInts[at + PAGE_BASE_WORD] = packed.cutLinks?.[w]?.pageBase ?? 0
-  frameInts[at + HELD_BY_WORD] = packed.heldOpen?.heldBy(w) ?? 0
   frameInts[at + PAGE_COUNT_WORD] = packed.cutLinks?.[w]?.pageCount ?? 0
   frameInts[at + INFO_SHIFT_WORD] = packed.infoShift?.[w] ?? 0
   // Floats, written as such: the nearest distance and the farthest, 0 for none.

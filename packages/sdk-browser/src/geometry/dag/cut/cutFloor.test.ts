@@ -79,7 +79,7 @@ test('the one hierarchy: top-down pruning removes no kept cluster', () => {
       const uniforms = cameraSelectionUniforms(engineCamera(cam), threshold, [1280, 720])
       packedWorldsToRenderOrigin(packed, roots, uniforms.cameraWorld)
       const expected = coupeSansElagage(packed, uniforms)
-      const drawn = evaluateDagSelectionKernel(packed, uniforms).drawablePageIds ?? []
+      const drawn = evaluateDagSelectionKernel(packed, uniforms, []).drawablePageIds ?? []
       const actual = [...drawn].sort((a, b) => a - b)
       assert.deepEqual(actual, expected, `${nom} at ${threshold} px`)
       elagages += descenteComptee(packed, uniforms, true).plancherCoupe

@@ -13,11 +13,46 @@ let animationFrames = 0
  *  next take. */
 export const animationFrameBegins = () => void animationFrames++
 
-/** A 2D context that draws nothing: the kit's sparklines keep their own numbers. */
+/** A gradient or a pattern of the 2D context: its stops and its matrix kept nowhere. */
+const noFill = () => ({ addColorStop() {}, setTransform() {} })
+/** `ImageData` of `width` × `height` pixels of transparent black: what a canvas that draws nothing
+ *  holds. */
+const noPixels = (width: number, height: number) => ({
+  width: Math.abs(width),
+  height: Math.abs(height),
+  data: new Uint8ClampedArray(Math.abs(width * height) * 4),
+  colorSpace: 'srgb',
+})
+/** `createImageData` of an `ImageData`'s size, or of `width` × `height`; one number alone is
+ *  refused, as a browser reads a lone argument as an `ImageData`. */
+function newPixels(width: number | ImageData, height?: number) {
+  if (typeof width !== 'number') return noPixels(width.width, width.height)
+  if (height === undefined)
+    throw new TypeError("createImageData: parameter 1 is not of type 'ImageData'")
+  return noPixels(width, height)
+}
+/** The methods of a 2D context that hand an object back in a browser, each handing back one that
+ *  holds nothing; every other method draws nothing. */
+const ANSWERS = new Map<string | symbol, (...args: never[]) => unknown>([
+  ['measureText', () => ({ width: 0 })],
+  ['createLinearGradient', noFill],
+  ['createRadialGradient', noFill],
+  ['createConicGradient', noFill],
+  ['createPattern', noFill],
+  [
+    'getImageData',
+    (_x: number, _y: number, width: number, height: number) => noPixels(width, height),
+  ],
+  ['createImageData', newPixels],
+])
+const nothing = () => {}
+const answerOf = (key: string | symbol) => ANSWERS.get(key) ?? nothing
+
+/** A 2D context that draws nothing: the kit's sparklines keep their own numbers, and a page that
+ *  paints a canvas for a texture loads, its canvas left blank. */
 const noDrawing = () =>
   new Proxy({} as Record<string | symbol, unknown>, {
-    get: (held, key) =>
-      key in held ? held[key] : key === 'measureText' ? () => ({ width: 0 }) : () => {},
+    get: (held, key) => (key in held ? held[key] : answerOf(key)),
     set: (held, key, value) => ((held[key] = value), true),
   })
 
@@ -103,6 +138,10 @@ export class FakeCanvas extends FakeElement {
   }
   override get clientHeight() {
     return this.css.height
+  }
+  /** Whether a `webgpu` context draws the canvas: its image lies in a GPU texture, not in pixels. */
+  get drawnOnGpu() {
+    return this.#contexts.has('webgpu')
   }
   getContext(kind: string) {
     if (!this.#contexts.has(kind)) {

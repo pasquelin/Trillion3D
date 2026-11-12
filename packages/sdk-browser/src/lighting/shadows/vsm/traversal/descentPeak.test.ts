@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createListFeedback } from '../../../../geometry/dag/lists/listFeedback.ts'
+import { createListFeedback, type ListPeaks } from '../../../../geometry/dag/lists/listFeedback.ts'
 import { followPeak } from './requests.ts'
 
 const CAPS = { nodes: 1000, candidates: 1 << 20, visible: 1 << 20 }
@@ -29,4 +29,24 @@ test('a mark past the cap is said once a mark, its pages drawn again only while 
     'say 1300/1000',
   ])
   assert.deepEqual(follow({ from: 500, to: 1500 }), ['say 1500/1000'])
+})
+
+test('the peaks a rise hands the feedback are one record, its nodes written at each rise', () => {
+  const seen: ListPeaks[] = [],
+    read: number[][] = []
+  const feedback = (peaks: ListPeaks) => {
+    seen.push(peaks)
+    read.push([peaks.nodes, peaks.candidates, peaks.visible])
+  }
+  for (const to of [300, 700, 1500]) followPeak({ from: 0, to }, CAPS, () => {}, feedback)
+  assert.deepEqual(
+    seen.map((peaks) => peaks === seen[0]),
+    [true, true, true],
+    'one record over three rises',
+  )
+  assert.deepEqual(read, [
+    [300, 0, 0],
+    [700, 0, 0],
+    [1500, 0, 0],
+  ])
 })

@@ -53,6 +53,7 @@ function rig(
     treeRoot: NO_INDEX,
     placements,
     cutLinks: [],
+    shares: [],
     recordShift: new Uint32Array(placements),
     recordCount: 1,
   }

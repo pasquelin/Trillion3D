@@ -123,14 +123,16 @@ ${
 }
 /** \`count\` pages from \`first\` of placement \`w\` on the candidates, behind the running pass's first
  *  (\`candFirst\`), within the budget they share with the clusters held for the post pass
- *  (\`cutMaxCandidateClusters\`): past it, they are neither tested nor drawn. */
+ *  (\`cutMaxCandidateClusters\`): past it, they are neither tested nor drawn. A views descent lists
+ *  only the resident ones, read at their cluster records from \`records\` (\`infoOf\`); the camera's
+ *  lists them all, its wanted pass reading them. */
 ${
   shape.views
-    ? `fn candAppend(first:u32,count:u32,w:u32){
+    ? `fn candAppend(first:u32,records:u32,count:u32,w:u32){
  for(var k=0u;k<count;k++){
   let i=first+k;
   // A page another view kept is listed once: its bit of the descent's mask (\`drawMaskWord\`).
-  if(!isResident(i)||(atomicOr(&work[drawMaskWord(i)],drawBit(i))&drawBit(i))!=0u){continue;}
+  if(!isResident(records+k)||(atomicOr(&work[drawMaskWord(i)],drawBit(i))&drawBit(i))!=0u){continue;}
   let kept=withinBudget(clusterTotalWord(),cutView.candCap,1u);
   listAppend(candCounter(),candGroups(),candBase(),${CAND_WORDS}u,cutView.candCap,candFirst(),i,kept,w);
  }

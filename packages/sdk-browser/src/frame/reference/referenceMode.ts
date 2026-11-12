@@ -52,6 +52,8 @@ export interface ReferenceMode {
   readonly holdSeconds: number
   /** The most seconds its samples take once the view holds. */
   readonly samplesSeconds: number
+  /** The approximations the mode switches off, by name: `renderScale`, `temporalReuse`,
+   *  `shadowResolution`, `supersampling` and `wallClock`. */
   readonly approximations: typeof REFERENCE_APPROXIMATIONS
   /** What the last capture drew — the frames and seconds its hold took before the samples, and
    *  the image's size —; null before the first. Written out here, a public signature naming no

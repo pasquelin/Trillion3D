@@ -5,10 +5,15 @@
  * surface was closer than the march can tell, no march made (`bound`); a surface no card lights is a `hit`, black.
  */
 export interface ReflectionSceneEnded {
+  /** The rays with no distance field to march. */
   noField: number
+  /** The rays whose march met a surface that the surface cache lit. */
   hit: number
+  /** The rays whose march met nothing and left the scene to the environment. */
   open: number
+  /** The rays whose screen surface was closer than the march can tell: no march made. */
   bound: number
+  /** The rays the screen's far trace answered. */
   distant: number
 }
 
@@ -29,6 +34,7 @@ export interface ReflectionFrameMetrics {
   screenRays: number | null
   /** Of them: left to the scene stage, whose rays end as `sceneEnded` counts. */
   sceneRays: number | null
+  /** How the scene-stage rays ended, the counts of `ReflectionSceneEnded`; `null` when not counted. */
   sceneEnded: ReflectionSceneEnded | null
   /** The steps the marches through the global distance field took, each ray's once (those that marched: not
    *  `noField`, not `bound`): under 8, 16, 32, 64, 128, 256, 512, 1 024, 2 048, 4 096, 8 192, more. */

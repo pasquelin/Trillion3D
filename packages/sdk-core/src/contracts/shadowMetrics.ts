@@ -8,9 +8,13 @@ import type { SurfaceCacheFrameMetrics } from './surfaceCacheMetrics.ts'
  * image drew it, the bytes its textures hold, and, where the device's memory budget kept a view from being made, the reason.
  */
 export interface AmbientOcclusionFrameMetrics {
+  /** The method the ambient occlusion ran. */
   method: AmbientOcclusionMethod
+  /** Whether the image drew it. */
   drawn: boolean
+  /** Bytes its textures hold. */
   bytes: number
+  /** Why the view's memory budget kept it from being made, or `null`. */
   why: string | null
 }
 
@@ -19,8 +23,11 @@ export interface AmbientOcclusionFrameMetrics {
  * bytes it holds and, where the device's memory budget kept it from the size the setting asks, the reason.
  */
 export interface ToneTableFrameMetrics {
+  /** Texels a side of the cube. */
   side: number
+  /** Bytes the table holds. */
   bytes: number
+  /** Why the view's memory budget kept it from the size the setting asks, or `null`. */
   why: string | null
 }
 
@@ -37,10 +44,12 @@ export interface ScreenProbeFrameMetrics {
   tile: number
   /** The uniform probes of the image, and the most adaptive ones its atlas holds. */
   uniformProbes: number
+  /** The most adaptive probes the atlas holds. */
   adaptiveCapacity: number
   /** Rays a side of a probe's octahedron, and the most rays the image casts through the screen stage: the uniform
    *  probes' and the adaptive ones' at most (the adaptive probes placed are a count the GPU makes). */
   tracingResolution: number
+  /** The most rays the image casts through the screen stage. */
   raysPerImage: number
   /** Rows and columns of probes of the atlas. */
   atlas: [number, number]
@@ -48,16 +57,22 @@ export interface ScreenProbeFrameMetrics {
    *  traced against the scene (and its detail), and whether the surfaces' vectors of the last image moved
    *  the history. */
   history: boolean
+  /** Whether the probes traced the screen. */
   screenTraces: boolean
+  /** Whether their rays were traced against the scene. */
   sceneTraces: boolean
+  /** Whether the image cast its probe rays through the scene's triangles, not only marched them. */
   meshTraces: boolean
+  /** Whether the surfaces' vectors of the last image moved the history. */
   velocity: boolean
   /** Bytes the view's screen probes hold. */
   bytes: number
   /** Whether the rays past the screen and the near scene read the radiance cache (the maps of the light by direction in the
    *  world's probes), the texels a side of its maps, and the bytes it holds: none of them where it is not read. */
   radianceCache: boolean
+  /** Texels a side of the radiance cache's maps; 0 where it is not read. */
   radianceCacheResolution: number
+  /** Bytes the radiance cache holds; 0 where it is not read. */
   radianceCacheBytes: number
   /** Why the screen probes did not run this image, when they did not. */
   unavailable: string | null
@@ -84,6 +99,7 @@ export interface BounceFrameMetrics {
   refusedMarks: number | null
   /** The pool's statistics that came back from the GPU (a few images late), and the cells the last one's image marked. */
   marksRead: number | null
+  /** Cells the last image marked. */
   cellsMarked: number | null
   /** Probes queued to be traced by the last image. */
   probesUpdated: number

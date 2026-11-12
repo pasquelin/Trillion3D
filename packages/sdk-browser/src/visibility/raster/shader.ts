@@ -17,6 +17,7 @@ import { clusterKernels } from './clusterWgsl.ts'
 import { RASTER_PAGE_TRANSFORM_WGSL } from './triWgsl.ts'
 import { visTriangle } from '../visWords.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../gpu/dispatch/grid.ts'
+import { RASTER_FINAL_DEPTH } from './contract.ts'
 
 /**
  * Software raster of the clusters the bins list for it (`../bins/binsWgsl.ts`), opaque and masked: it writes
@@ -48,6 +49,7 @@ ${tileDeclarations(SMALL_BINDINGS.color, 'color')}
 @group(0) @binding(${SMALL_BINDINGS.sampler}) var mapsSampler:sampler;
 // The visibility buffer: a depth key and an identifier a pixel, in one 64-bit word or in two planes.
 ${visWorkDeclaration(wide, SMALL_BINDINGS.work)}
+${wide ? '' : `// The image's final depth, which the identifier phase reads (\`rasterPasses\`).\n@group(0) @binding(${RASTER_FINAL_DEPTH}) var finalDepth:texture_2d<f32>;`}
 // The pass's list of clusters (\`../bins/binsWgsl.ts\`), the pipeline's pass naming its header (\`LIST\`).
 @group(0) @binding(${SMALL_BINDINGS.lists}) var<storage,read> lists:array<u32>;
 override LIST:u32;

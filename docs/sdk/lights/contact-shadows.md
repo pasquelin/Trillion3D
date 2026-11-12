@@ -21,11 +21,11 @@ settings, also `createWorld` options; no quality level writes them:
 | `contactShadowOverrideLengthInWorldSpace` | `false` | that length in metres |
 | `contactShadowOverrideCastingIntensity` | `-1` | every light's casting intensity when 0 or more (effective held to 1) |
 | `contactShadowOverrideNonCastingIntensity` | `-1` | same, non-casting |
-| `contactShadowMethod` | `0` | `0` short ray, `1` Bend screen-space shadow (texture made before lighting) |
-| `contactShadowBendSurfaceThickness` | `0.005` | surface thickness at a Bend hit (share of depth to far plane); method `1` |
-| `contactShadowBendMaxLights` | `8` | lights Bend serves per image (1 to 16), suns then nearest local; others cast the short ray; one image-size 4-byte texture each |
-| `contactShadowIntensityMode` | `0` | Bend intensity: `0` by hit's `castContactShadow`, `1` by depth (fade below), `2` casting everywhere |
-| `contactShadowIntensityFadeStart` | `1600` | cm depth where Bend fades non-casting to casting intensity (mode `1`) |
+| `contactShadowMethod` | `0` | `0` short ray, `1` screen-space wavefront shadow (texture made before lighting) |
+| `contactShadowSurfaceThickness` | `0.005` | surface thickness at a wavefront hit (share of depth to far plane); method `1` |
+| `contactShadowMaxLights` | `8` | lights the wavefront serves per image (1 to 16), suns then nearest local; others cast the short ray; one image-size 4-byte texture each |
+| `contactShadowIntensityMode` | `0` | wavefront intensity: `0` by hit's `castContactShadow`, `1` by depth (fade below), `2` casting everywhere |
+| `contactShadowIntensityFadeStart` | `1600` | cm depth where the wavefront fades non-casting to casting intensity (mode `1`) |
 | `contactShadowIntensityFadeLength` | `800` | fade length, cm (mode `1`) |
 
 ```js

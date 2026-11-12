@@ -56,6 +56,9 @@ test('roots appended into the room read as a packing of every root at that capac
   }: typeof whole) => [pageCount, nodeCount, entryCount, worldCount, recordCount, rootCount]
   assert.deepEqual(sizes(grown), sizes(whole))
   assert.deepEqual(grown.cutLinks, whole.cutLinks)
+  // One share for the five: their residency is held once (`../readiness.ts`).
+  assert.deepEqual(grown.shares, [0])
+  assert.deepEqual(grown.shares, whole.shares)
   for (let page = 0; page < capacity.pages; page++)
     assert.equal(grown.pageUrlOf(page), whole.pageUrlOf(page), `page ${page}`)
   assert.equal(grown.pageUrlOf(counts.pages), undefined, 'the room names no page')

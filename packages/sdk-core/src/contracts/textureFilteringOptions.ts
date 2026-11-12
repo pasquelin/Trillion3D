@@ -43,11 +43,25 @@ const ANISOTROPY: SettingRange = [1, 16]
  *  sample is the taps along the footprint (on) or one read at the level the elongation moves
  *  (off), the same at every quality level. */
 export const TEXTURE_FILTERING_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    integer('textureMaxAnisotropy', 8, ANISOTROPY),
-    integer('virtualTextureMaxAnisotropy', 8, ANISOTROPY),
-    flag('virtualTextureAnisotropicFiltering', false),
-  ] as const))()
+  rulesOf({
+    /** Most reads anisotropic filtering takes along the longer axis of a footprint, a whole number
+     *  from 1 to 16, for the clouds' textures, the only ones not streamed by tile (the ceiling of
+     *  the sampler they are read through); 8 by default (1 at smooth, 2 at balanced, 4 at fine).
+     *  Takes a whole number from 1 to 16. @defaultValue 8 */
+    textureMaxAnisotropy: integer('textureMaxAnisotropy', 8, ANISOTROPY),
+    /** Most reads anisotropic filtering takes along the longer axis of a footprint for the textures
+     *  streamed by tile (every map of a material), a whole number from 1 to 16 held to the power of
+     *  two at or below it; 8 by default (4 at smooth and balanced). Takes a whole number from 1 to
+     *  16. @defaultValue 8 */
+    virtualTextureMaxAnisotropy: integer('virtualTextureMaxAnisotropy', 8, ANISOTROPY),
+    /** Whether a texture streamed by tile is read with anisotropic taps: true, as many taps as the
+     *  footprint's elongation asks along its longer axis, up to virtualTextureMaxAnisotropy, at the
+     *  level of its shorter axis; false by default (at every quality level), each sample is ONE
+     *  read at one level, the level of the longer axis moved toward the shorter by the elongation
+     *  up to the logarithm of virtualTextureMaxAnisotropy, which a per-pixel noise rounds to the
+     *  level above or below (a raster pass's reads round it to the nearest). @defaultValue false */
+    virtualTextureAnisotropicFiltering: flag('virtualTextureAnisotropicFiltering', false),
+  }))()
 /** The texture filtering setting `field` of a runtime's context (`contextReader`): its default
  *  where the context holds none. */
 export const readTextureFilteringSetting = /* @__PURE__ */ contextReader(TEXTURE_FILTERING_RULES)

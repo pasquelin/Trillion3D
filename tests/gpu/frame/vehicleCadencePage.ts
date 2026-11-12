@@ -18,29 +18,11 @@ import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { catchDevice, playDisplay, REFRESH } from './playedDisplay.ts'
 // The engine's own source modules: the same instances the measured world runs, so the ledger of compiles in flight is the world's.
 import { heldCompiles } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
-import { families } from '../../../packages/sdk-browser/src/session/host/families.ts'
 import { READER_EVERY } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/cadence.ts'
-import {
-  createWebgpuPagesRuntime,
-  type WebgpuPagesRuntime,
-} from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
+import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 
-// Diagnostic, removable: the runtime of the world (the renderer family hands the session a factory that makes it), read for the device the compiles in flight are kept by.
-let runtime: WebgpuPagesRuntime | undefined
-const family = families.webgpu
-const familyGet = family.get.bind(family)
-family.get = () => {
-  const code = familyGet()
-  return (
-    code && {
-      ...code,
-      webgpuPagesEngine: ((context: never) => {
-        runtime = createWebgpuPagesRuntime(context)
-        return code.webgpuPagesEngine(context, runtime)
-      }) as typeof code.webgpuPagesEngine,
-    }
-  )
-}
+// Diagnostic, removable: the runtime of the world, read for the device the compiles in flight are kept by.
+const runtime = keepWorldRuntime()
 
 /** The images the display queues at most. */
 const QUEUED = 2
@@ -135,7 +117,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         world.invalidate()
       })
       /** The device the engine's ledgers are keyed by: the session's handle, not the world's device, none before a frame entered. */
-      const engineDevice = () => runtime?.gpu.device ?? undefined
+      const engineDevice = () => runtime()?.gpu.device ?? undefined
       const frames: CadenceFrame[] = []
       /** The frame the last refresh drew, if it drew one. */
       const last: { frame?: Omit<CadenceFrame, 'shown' | 'gpu' | 'answer'> } = {}

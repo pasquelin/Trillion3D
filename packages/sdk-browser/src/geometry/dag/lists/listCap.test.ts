@@ -38,8 +38,7 @@ async function cut(cap: number) {
   // Every readback maps what the kernels would have written for `drawn` on the list in place.
   let drawn: number[] = []
   writtenReadbacks(fake.device, () => ({ cap, cut: { asked: drawn, drawn } }))
-  // No table of open counts behind the lists: the readout is the lists alone (`../heldOpen.ts`).
-  const resources = await createDagResources(fake.device, dag, null, cap, undefined, 0)
+  const resources = await createDagResources(fake.device, dag, null, cap)
   assert.ok(resources)
   const selection = createDagRuntime(resources, hostStretches(resources.packed))
   const uniforms = createSelectionUniforms()

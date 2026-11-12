@@ -11,6 +11,7 @@ import {
 import { selectionScratch, type PageRecord, type SelectionState } from './state.fixture.ts'
 import { subtreeRejected } from './node.fixture.ts'
 import { take } from './take.fixture.ts'
+import type { CutReadiness } from './readiness.ts'
 
 /** What the descent reads of a root's culling: the primitive's nodes. */
 type WalkCulling = { nodes: Float64Array; stride: number }
@@ -52,7 +53,7 @@ export function traverse<T extends PageRecord>(
       }
       inside = clipped === 2
     }
-    if (nodeRejected(s, nodes, base, node)) continue
+    if (nodeRejected(s, nodes, base)) continue
     const children = nodes[base + CULL_CHILD_COUNT]
     if (children > 0) {
       const first = nodes[base + CULL_FIRST_CHILD]
@@ -67,22 +68,28 @@ export function traverse<T extends PageRecord>(
   }
 }
 
-/** True when node `node`, at `base` of `nodes`, gives the cut nothing: no replacement in its
- *  subtree is still too coarse (its ceiling), or, a leaf, no cluster of it is fine enough (its
- *  floor). */
+/** True when the node at `base` of `nodes` gives the cut nothing: no replacement in its subtree is
+ *  still too coarse (its ceiling), or, a leaf, no cluster of it is fine enough (its floor). */
 function nodeRejected<T extends PageRecord>(
   s: SelectionState<T>,
   nodes: Float64Array,
   base: number,
-  node: number,
 ) {
   const bound = nodes[base + CULL_CEIL]
   if (bound >= 0 && frameClusterError(s, bound, nodes, base + CULL_SPHERE) <= s.pixelError)
     return true
   if (nodes[base + CULL_CHILD_COUNT] > 0) return false
   // Under the cut rule (`./rule.ts`) a cluster above the threshold is still drawn when its
-  // finer group is not resident: a leaf holding one (`open`, `./readiness.ts`) is never
+  // finer group is not resident: a leaf holding one (`isChildReady`, `./readiness.ts`) is never
   // rejected on its floor, and its pages are decided cluster by cluster.
   const held = s.flatHeld
-  return subtreeRejected(s, nodes, base) && !(held && held.openAt(node) > 0)
+  return subtreeRejected(s, nodes, base) && !(held && leafWaits(held, nodes, base))
+}
+
+/** Whether a cluster of the leaf at `base` of `nodes` waits on a finer group not resident. */
+function leafWaits(held: CutReadiness, nodes: Float64Array, base: number) {
+  const first = nodes[base + CULL_FIRST_PAGE]
+  for (let k = 0; k < nodes[base + CULL_PAGE_COUNT]; k++)
+    if (!held.isChildReady(first + k)) return true
+  return false
 }
