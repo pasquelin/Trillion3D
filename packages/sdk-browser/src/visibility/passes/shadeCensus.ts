@@ -57,8 +57,8 @@ export type RowOf = (surface: PageSurface, into: SurfaceRow) => SurfaceRow
  *  (`displaced`, `FLAG_DISPLACED`), which the tessellation shades with a pipeline of their own. */
 export type ClassKeys = { keys: number[]; displaced: number[] }
 
-/** The classes `row` draws under on each geometry of the set `geometries` (`geometryBits`), pushed
- *  onto `into.keys`, and those a displaced row draws under onto `into.displaced`. */
+/** The classes `row` draws under on each geometry of the set `geometries` (`geometryBits`), into
+ *  `into.keys`, and those a displaced row draws under into `into.displaced`, both refilled. */
 function keysOn(
   row: SurfaceRow,
   geometries: number,
@@ -66,6 +66,7 @@ function keysOn(
   block: GeometryBlock,
   into: ClassKeys,
 ) {
+  into.keys.length = into.displaced.length = 0
   for (let bits = 0; bits < GEOMETRIES; bits++)
     if (geometries & (1 << bits)) {
       const { flags, classKey } = rowFlags(row, blockOf(bits, block), textures)
@@ -102,7 +103,6 @@ function classKeys(census: Census, layers: MaterialLayers) {
   displaced.clear()
   for (const [mat, geometries] of worn) {
     // What the surface brings to its rows, once for every geometry it is worn on.
-    scratch.keys.length = scratch.displaced.length = 0
     keysOn(census.rowOf(mat, scratch.row), geometries, layers.textures, scratch.block, scratch)
     for (const key of scratch.keys) seen.add(key)
     for (const key of scratch.displaced) displaced.add(key)
@@ -237,7 +237,6 @@ function keysAsWorn(
   row: SurfaceRow,
   into: ClassKeys,
 ) {
-  into.keys.length = into.displaced.length = 0
   const geometries = census.worn.get(surface as PageSurface) ?? 0
   keysOn(row, geometries, layers.textures, census.scratch.block, into)
 }
