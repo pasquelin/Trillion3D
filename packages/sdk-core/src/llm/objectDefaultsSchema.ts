@@ -4063,6 +4063,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Metres the camera stands behind the arm's origin, along its rotation (Unreal's `TargetArmLength`); 0 (the character's default) is the origin itself, first person.",
+        minimum: 0,
         unit: 'metres',
       },
       armOffset: {
@@ -4129,6 +4130,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Radius of the sphere swept along the arm, metres: how far off a wall the camera stops; 0.12 by default (Unreal's `ProbeSize`).",
+        minimum: 0,
         unit: 'metres',
       },
       armProbeChannel: {
@@ -4145,11 +4147,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "With `armLag`: how fast the origin catches up, per second; 10 by default, 0 at once (Unreal's `CameraLagSpeed`).",
+        minimum: 0,
       },
       armLagMaxDistance: {
         type: 'number',
         description:
           "With `armLag`: farthest the origin lags behind its pivot, metres; 0 (the default) holds none (Unreal's `CameraLagMaxDistance`).",
+        minimum: 0,
         unit: 'metres',
       },
       armRotationLag: {
@@ -4161,6 +4165,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "With `armRotationLag`: how fast the rotation catches up, per second; 10 by default, 0 at once (Unreal's `CameraRotationLagSpeed`).",
+        minimum: 0,
       },
       armLagSubstepping: {
         type: 'boolean',
@@ -4171,6 +4176,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "The longest sub-step of a lag, seconds, at least 1/200 at each write (Unreal floors it once, as the arm registers); 1/60 by default (Unreal's `CameraLagMaxTimeStep`).",
+        minimum: 0.005,
         unit: 'seconds',
       },
       armDrawLagMarkers: {
