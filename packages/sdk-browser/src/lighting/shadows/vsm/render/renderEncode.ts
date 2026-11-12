@@ -387,9 +387,9 @@ function encodeCandidates(
   encodeCasters(pass, ctx, lists, world, descent, ctx.candidatesDone)
 }
 
-/** The candidates' kernel over the pages the descent listed — dispatched on the argument it armed —,
- *  then the kernel `done` that closes their list, in `pass`. */
-function encodeCasters(
+/** @internal The candidates' kernel over the pages the descent listed — dispatched on the argument
+ *  it armed —, then the kernel `done` that closes their list, in `pass`. */
+export function encodeCasters(
   pass: GPUComputePassEncoder,
   ctx: VsmRenderContext,
   lists: RenderListGroups,
