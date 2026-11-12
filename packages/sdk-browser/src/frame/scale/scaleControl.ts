@@ -1,6 +1,6 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createFrameCap, skipsDisplayFrame } from '../cadence.ts'
-import { presentsAfter, wantsCosts } from '../framePace.ts'
+import { presentsAfter, slotPace, wantsCosts } from '../framePace.ts'
 import { createRefreshClock } from '../refreshClock.ts'
 import { renderScaleBounds, type RenderScale } from './renderScaleOption.ts'
 import { createTargetCap, currentDisplay, FALLBACK_REFRESH_MS, PERIOD } from './scaleTargets.ts'
@@ -16,6 +16,13 @@ const observerOf =
   (parts: ScaleParts) =>
   (gpuMs: number | null, scale: number, steered = true, edgeMs = NO_TIMING, vsmMs = NO_TIMING) =>
     observeFrame(parts, gpuMs, scale, steered, edgeMs, vsmMs)
+
+/** Whether the loop leaves out the display frame that began at `now` (`skipsDisplayFrame`), the
+ *  pace told whether its images go on the canvas at their slot (`slotPace`). */
+function skipsAt({ cap, refresh }: ScaleParts, now: number, slotted: boolean) {
+  slotPace(cap.pace, slotted)
+  return skipsDisplayFrame(cap, refresh, now)
+}
 
 /** The render targets' memory cap as the controller hands it (`scaleMemory.ts`). */
 const memoryOf = (memory: ReturnType<typeof createScaleMemory>) => ({
@@ -41,9 +48,10 @@ const askedOf = (follow: { readonly asked: RenderScale | undefined }) => ({
  *   `display`): the interactive loop's first `PERIOD` display frames are held, drawing nothing,
  *   so a page heavy from its first frame is measured on intervals no work stretched
  *   (`measuring`, `hold`).
- * - The frame cap on vsync (`../cadence.ts`, `skips(now)`: whether the loop leaves out the display
- *   frame that began at `now` — it draws nothing and counts no frame), whose frame interval is the
- *   frame time budget, and the frame pace by the frames' cost beside it (`../framePace.ts`).
+ * - The frame cap on vsync (`../cadence.ts`, `skips(now, slotted)`: whether the loop leaves out the
+ *   display frame that began at `now` — it draws nothing and counts no frame —, its images put on
+ *   the canvas at their slot where `slotted`), whose frame interval is the frame time budget, and
+ *   the frame pace by the frames' cost beside it (`../framePace.ts`).
  * - Each drawn image's GPU busy time, as the timer gives it, with the scale it was drawn at: one
  *   frame of the history, then the fraction refreshed (`observe`).
  *   Without GPU times the dynamic resolution records nothing and the image is drawn at the bounds'
@@ -79,8 +87,8 @@ const askedOf = (follow: { readonly asked: RenderScale | undefined }) => ({
  * `rules`, the heuristic's settings, written in place by the frame; `noteCpu(ms)`, the CPU time
  * of the engine's image just drawn; `pacing`, whether the frame pace wants the GPU times of the
  * images (`../framePace.ts`), which a fixed scale then samples; `presentsAfter`, the refreshes
- * after its start the loop's image waits to be put on the canvas, its slot's last where the pace
- * spaces the frames (`../framePace.ts`, `../loop/hold.ts` `presentAtSlot`).
+ * after its start the loop's image waits to be put on the canvas, the last before the next frame
+ * can begin where the pace spaces the frames (`../framePace.ts`, `../loop/hold.ts` `presentAtSlot`).
  */
 export function createScaleControl(option: RenderScale | undefined, maxFrameRate?: number) {
   const display = currentDisplay(),
@@ -133,7 +141,7 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
       w.images++
     },
     tick: (now: number, timed = false, withheld = false) => tickScale(parts, now, timed, withheld),
-    skips: (now: number) => skipsDisplayFrame(cap, refresh, now),
+    skips: (now: number, slotted = true) => skipsAt(parts, now, slotted),
     get pacing() {
       return wantsCosts(cap.pace)
     },

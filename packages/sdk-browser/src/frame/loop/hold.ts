@@ -57,7 +57,7 @@ function recordHeldFrameWork(rt: WebgpuPagesRuntime, presented: boolean, submitM
 
 /** Whether the main view is drawn and a view is placed at a rectangle of its canvas (`world.addView({ rect })`): that view's present draws over what the
  *  main view's took that frame, and keeps nothing of it the frame after (`presentOn`), so the main view presents at each frame, held or drawn. */
-function placedOver({ active, main, persistent }: WebgpuPagesRuntime['views']) {
+export function placedOver({ active, main, persistent }: WebgpuPagesRuntime['views']) {
   if (active !== main) return false
   for (let at = 0; at < persistent.length; at++) if (!persistent[at]!.ownsCanvas) return true
   return false
@@ -120,23 +120,21 @@ function composeKept(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder, kept: K
 /**
  * A PACED IMAGE IS PUT ON THE CANVAS AT ITS SLOT. At each tick the loop reads, `at`, where the pace
  * spaces the frames (`ScaleControl.presentsAfter`), the main image the loop draws goes on the canvas
- * at its slot's last tick, never with its frame (`../render/encoder.ts` `waitsForSlot`, asked where
- * the composition chooses its target): shown as its slot ends whether its work ends a refresh
- * before or within it, as the reference's pacer presents at the frame's start and its interval;
- * the queue waits for the work, which past the slot is shown as it ends. A tick the loop leaves out
- * (`skips`) puts the image owed on the canvas once due (`presentDue`); a tick it draws puts one
- * still owed on it first (a tick lost, a hidden page), then dates its own (`presentFrom`) — none
- * under a view placed over the main canvas (`placedOver`). The present is the held frame's
- * (`presentHeld`): an image for the canvas alone composed onto it then, its frame having composed
- * nothing (`KeptComposition`), else the display colour copied.
- */
-export function presentAtSlot(rt: WebgpuPagesRuntime, at: number, skips: boolean) {
+ * `ceil(spacing) − 1` ticks later, never with its frame (`../render/encoder.ts` `waitsForSlot`):
+ * shown a refresh later whether its work ends a refresh before or within that one, as the
+ * reference's pacer presents at the frame's start and its interval. Never past the next frame's
+ * tick: the device runs its work in the order submitted, and a present behind the next frame's work
+ * would wait for it; work past the slot is shown as it ends. A tick the loop leaves out (`skips`)
+ * puts the image owed on the canvas once due (`presentDue`); a tick it draws puts one still owed on
+ * it first (its due tick, a tick lost, a hidden page), then dates its own (`presentFrom`) where the
+ * images go at their `slot`, not under a view placed over the canvas; as a held frame presents. */
+export function presentAtSlot(rt: WebgpuPagesRuntime, at: number, skips: boolean, slot: boolean) {
   const { run, gpu } = rt
   if (Number.isFinite(run.presentDue) && (!skips || run.presentDue <= at)) {
     run.presentDue = NaN
     if (gpu.device && !run.lost) presentHeld(rt, gpu.device, frameTargetsAwaited(rt))
   }
-  if (!skips) run.presentFrom = placedOver(rt.views) ? NaN : at
+  if (!skips) run.presentFrom = slot ? at : NaN
 }
 
 /** Why a drawn view is drawn again although nothing in it is unsettled (`BECAUSE`): its hold never

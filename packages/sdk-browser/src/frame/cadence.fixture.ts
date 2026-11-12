@@ -3,8 +3,8 @@
 import type { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
 
-/** Images the display queues at most: a frame is asked once one is free, as the browser's
- *  animation frames wait for the compositor (`FRAMES_IN_FLIGHT`). */
+/** Images whose work the device runs at most: a frame is drawn once one of them is done, as the
+ *  loop admits its frames (`loop/interactiveFrame.ts` `deviceSaturated`). */
 const QUEUED = 2
 /** Images a GPU time arrives late. */
 export const LAG = 2
@@ -21,11 +21,14 @@ type Page = { period?: number; steer?: boolean; cpu?: (k: number) => number; wit
  * A page for `seconds` on a display refreshing every `period` ms, from `at`: at each refresh `k` the
  * loop holds the frame while the control measures the display, else draws unless the main thread
  * still runs the last frame — its `cpu(k)` ms, the display's frame then gone —, its display frame
- * is left out (`skips`) or the display still queues `QUEUED` images; the image costs `gpu(k, s)` ms
- * of GPU time drawn at scale `s` — the controller's where `steer`, else 1 —, the GPU runs the images
- * one after the other, and each is shown at the first refresh after its end, and after the tick it
- * is put on the canvas at, its slot's last where the pace holds it (`presentsAfter`). Returns when
- * each image was begun — the world's time it draws — and shown.
+ * is left out (`skips`) or the device still runs `QUEUED` images (counted in `saturated` where the
+ * pace would have drawn); the image costs `gpu(k, s)` ms of GPU time drawn at scale `s` — the
+ * controller's where `steer`, else 1 —, begun once the main thread is done with it and the images
+ * before it are. Each image goes on the canvas with its own submit, or `presentsAfter` ticks later
+ * — before any frame drawn at that tick, or at the next tick drawn if it comes first —, the device
+ * running that copy after all the work submitted before it, and it is shown at the first refresh
+ * after its copy ends and after its tick. Returns when each image was begun — the world's time it
+ * draws — and shown.
  */
 export function run(
   control: Control,
@@ -36,8 +39,15 @@ export function run(
 ) {
   const shown: number[] = [],
     begun: number[] = [],
+    ends: number[] = [],
     late: [number, number][] = [],
+    owed: { image: number; due: number }[] = [],
     end = at.refresh + Math.round((seconds * 1000) / period)
+  let saturated = 0
+  /** The image owed first goes on the canvas at refresh `k`, behind the work submitted so far. */
+  const put = (k: number) => {
+    shown[owed.shift()!.image] = Math.max(k + 1, Math.ceil(at.free / period - 1e-9)) * period
+  }
   for (let k = at.refresh; k < end; k++) {
     const t = k * period
     if (control.measuring) {
@@ -45,8 +55,14 @@ export function run(
       control.hold()
       continue
     }
-    const queued = shown.filter((when) => when > t + 1e-9).length
-    if (t < (at.busy ?? 0) - 1e-9 || control.skips(t) || queued >= QUEUED) continue
+    if (t < (at.busy ?? 0) - 1e-9) continue
+    while (owed.length && owed[0].due <= k) put(k)
+    if (control.skips(t)) continue
+    if (ends.filter((when) => when > t + 1e-9).length >= QUEUED) {
+      saturated++
+      continue
+    }
+    while (owed.length) put(k)
     control.tick(t, true, withheld)
     const s = steer ? control.wanted() : 1,
       cost = gpu(k, s)
@@ -56,18 +72,26 @@ export function run(
       control.noteCpu(ms)
     }
     at.free = Math.max(at.free, at.busy ?? t) + cost
-    // Shown as its work ends, and not before the refresh after the tick it goes on the canvas at.
-    const ends = Math.ceil(at.free / period - 1e-9)
-    shown.push(Math.max(ends, k + control.presentsAfter + 1) * period)
+    ends.push(at.free)
     begun.push(t)
+    // Shown as its work ends where its own submit takes the canvas; else rewritten at its tick (`put`).
+    if (control.presentsAfter > 0)
+      owed.push({ image: shown.length, due: k + control.presentsAfter })
+    shown.push(Math.max(Math.ceil(at.free / period - 1e-9), k + 1) * period)
     control.drew(s, steer)
     late.push([cost, s])
     if (late.length > LAG) control.observe(...late.shift()!, steer)
   }
+  // The images still owed go on the canvas at their tick, no work after them.
+  while (owed.length) put(owed[0].due)
   at.refresh = end
-  return { shown, begun, at }
+  return { shown, begun, at, saturated }
 }
 
 /** The intervals between the images shown, or begun, in refreshes of `period`. */
 export const intervals = (times: number[], period = HZ120) =>
   times.slice(1).map((when, i) => Math.round((when - times[i]) / period))
+
+/** The images a second begun, or shown, at `times`, ms. */
+export const imagesPerSecond = (times: number[]) =>
+  ((times.length - 1) * 1000) / (times[times.length - 1] - times[0])
