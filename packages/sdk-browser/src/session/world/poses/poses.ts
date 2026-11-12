@@ -129,14 +129,8 @@ export function createWorldPoses({
     /** Placements `from` to `to` of an instanced mesh were written: their rows are before the next
      *  frame, each once, whatever order they were written in (`poseInstances.ts`). */
     instances: (node: Object3D, from: number, to: number) => markInstances(state, node, from, to),
-    /** `parent`'s children changed: a parent the session composes may no longer hold leaf meshes
-     *  alone, and the children it gained or lost have rows nobody writes while it follows its
-     *  link. It is dropped and written whole at the next frame, linked again if it still may be. */
-    structure(parent: Object3D) {
-      if (!state.composed.delete(parent)) return
-      state.dropped.add(parent)
-      state.moved.add(parent)
-    },
+    /** `parent`'s children changed: written whole at the next frame (`restructure`). */
+    structure: (parent: Object3D) => restructure(state, parent),
     get pending() {
       return state.moved.count > 0 || state.ranges.size > 0 || state.instances.size > 0
     },
@@ -153,12 +147,24 @@ export function createWorldPoses({
       writeInstanceRuns(state, scene, { seats, models, composer })
       sendRanges(state, send, composer)
     },
-    /** A session about to open reads every row as written: no row is left to send it. */
-    settle() {
-      state.ranges.clear()
-      for (const mesh of [...state.instances.keys()]) dropInstanceMarks(state, mesh)
-    },
+    /** A session about to open reads every row as written (`settleRows`). */
+    settle: () => settleRows(state),
   })
+}
+
+/** `parent`'s children changed: a parent the session composes may no longer hold leaf meshes
+ *  alone, and the children it gained or lost have rows nobody writes while it follows its link. It
+ *  is dropped and written whole at the next frame, linked again if it still may be. */
+function restructure(state: PoseState, parent: Object3D) {
+  if (!state.composed.delete(parent)) return
+  state.dropped.add(parent)
+  state.moved.add(parent)
+}
+
+/** A session about to open reads every row as written: no row is left to send it. */
+function settleRows(state: PoseState) {
+  state.ranges.clear()
+  for (const mesh of [...state.instances.keys()]) dropInstanceMarks(state, mesh)
 }
 
 /** Writes the rows of `node`'s subtree. A composed parent sends its world instead
