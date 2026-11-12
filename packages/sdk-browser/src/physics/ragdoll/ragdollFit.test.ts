@@ -1,12 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ragdoll } from '../../api/ragdollFamily.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
+import { ragdollPage } from './ragdoll.fixture.ts'
 import { source, withCompiler } from './ragdollFit.fixture.ts'
 
-test('refit hands the compiler the sources and the job, and answers its fit, checked', async () => {
-  const world = await ragdollWorld()
-  const { model, asset } = world.place()
+test('refit hands the compiler the sources and the job, and answers its fit, checked (no module)', async () => {
+  const { model, asset } = ragdollPage().place()
   await withCompiler(
     () => asset,
     async (asked) => {
@@ -27,9 +26,8 @@ test('refit hands the compiler the sources and the job, and answers its fit, che
   )
 })
 
-test('fitPart asks the bone made a part, and ranks its parent in the asset it joins', async () => {
-  const world = await ragdollWorld()
-  const { model, asset } = world.place()
+test('fitPart asks the bone made a part, and ranks its parent in the asset it joins (no module)', async () => {
+  const { model, asset } = ragdollPage().place()
   const hand = model.skeleton.bones.find(({ name }) => name === 'handL')!.index
   const lowerArm = asset.parts.findIndex(({ bone }) => bone === hand - 1)
   // The compile's fit with the hand made a part: last, under the lower arm, its own mass share.

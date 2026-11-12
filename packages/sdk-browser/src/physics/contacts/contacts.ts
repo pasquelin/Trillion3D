@@ -1,10 +1,12 @@
 import { EVENT, EVENT_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
 import type {
+  ContactEvent,
   ContactEventName,
   ObjectPhysics,
 } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { reportThrown } from '../pageThrown.ts'
+import type { RagdollPartControl } from '../ragdoll/ragdollTypes.ts'
 
 /** The pairs each listening body touches, by the engine id of the other side, under the `physics`
  *  its body was made with — the one that heard `enter`, whatever its mesh holds since —: those its
@@ -26,31 +28,59 @@ function track(touching: Touching, self: ObjectPhysics, other: number, name: Con
   else touching.set(self, new Set([other]))
 }
 
-/** Hands the event to `self`'s handlers, built only when it has one: the other side named by
- *  `objectOf` from its engine id `other`; its pair listed open or closed (`touching`). What a
+/** What a body its handlers listen to is told of the other side of a record, engine id `other`,
+ *  read once for all its events into `into`, its side's own (`TOLD`, read before the next record):
+ *  what it is (`objectOf`) and, a ragdoll's, the part it met (`partOf`); none for a body none
+ *  listens to. */
+type Told = { object: Object3D | null; part: RagdollPartControl | null }
+const TOLD: readonly [Told, Told] = [
+  { object: null, part: null },
+  { object: null, part: null },
+]
+const toldOf = (
+  self: ObjectPhysics | null,
+  other: number,
+  c: ContactParts,
+  into: Told,
+): Told | null => {
+  if (!self?.listens) return null
+  into.object = c.objectOf(other)
+  into.part = c.partOf(other)
+  return into
+}
+
+/** Hands the event to `self`'s handlers, built only when it has one (`told`): the other side, of
+ *  engine id `other`, as `told` names it; its pair listed open or closed (`touching`). What a
  *  handler throws is reported (`reportThrown`): the tick's other handlers and records, its rest and
  *  its results are read all the same. */
 const emit = (
   self: ObjectPhysics | null,
   other: number,
-  c: Pick<ContactParts, 'objectOf' | 'touching'>,
+  told: Told | null,
+  touching: Touching,
   name: ContactEventName,
   floats: Float32Array,
   at: number,
 ) => {
-  if (!self?.listens) return
-  if (name !== 'contact') track(c.touching, self, other, name)
+  if (!self || !told) return
+  if (name !== 'contact') track(touching, self, other, name)
   const point = { x: floats[at + 4], y: floats[at + 5], z: floats[at + 6] }
-  self._emit(name, { other: c.objectOf(other), impulse: floats[at + 3], point }, reportThrown)
+  const event: ContactEvent = { other: told.object, impulse: floats[at + 3], point }
+  if (told.part) event.part = told.part
+  self._emit(name, event, reportThrown)
 }
 
 /** What a session's contacts are told through: `physicsOf` names the `physics` an engine id's body
  *  was made with, whose handlers hear it — whatever its mesh holds since, `null` or another —;
- *  `objectOf` what the other side is told; `touching` the pairs open; `left` the leaves of the
- *  bodies let go of, waiting to be told (`tellLeft`). */
+ *  `objectOf` what the other side is told, `partOf` the ragdoll's part it is (`BodySlots.partOf`);
+ *  `struck` tells the ragdoll whose part an engine id is the blow `by` struck it with, what its
+ *  handlers throw handed to `report` (`BodySlots.struck`); `touching` the pairs open; `left` the
+ *  leaves of the bodies let go of, waiting to be told (`tellLeft`). */
 type ContactParts = {
   physicsOf: (id: number) => ObjectPhysics | null
   objectOf: (id: number) => Object3D | null
+  partOf: (id: number) => RagdollPartControl | null
+  struck: (part: number, by: Object3D | null, report: (error: unknown) => void) => void
   touching: Touching
   left: Left[]
 }
@@ -93,7 +123,8 @@ export function leaveAll(c: LeaveParts) {
  * Hands a tick's `count` contact records, from word `first` of `words`, to both bodies' listeners
  * (`ContactParts`): `objectOf` names what the other side is told, as a scene query names it — the model of a cooked or a ragdoll's body, as Unreal's hit
  * names the skeletal mesh component a physics asset's body is of, the camera the character carries
- * for its inner capsule —; either `null` once that body left.
+ * for its inner capsule —; either `null` once that body left. A blow a ragdoll's reflexes answered
+ * goes to that ragdoll (`EVENT.struck`, `struck`).
  */
 export function emitContacts(words: Uint32Array, first: number, count: number, c: ContactParts) {
   // The leaves queued since — a body let go of by this tick's poses, a rescale — first: put back
@@ -103,17 +134,24 @@ export function emitContacts(words: Uint32Array, first: number, count: number, c
   const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
   for (let r = 0; r < count; r++) {
     const at = first + r * EVENT_WORDS
-    const ia = words[at + 1],
+    const type = words[at],
+      ia = words[at + 1],
       ib = words[at + 2]
+    if (type === EVENT.struck) {
+      c.struck(ia, c.objectOf(ib), reportThrown)
+      continue
+    }
     const a = physicsOf(ia),
       b = physicsOf(ib)
-    const name: ContactEventName = words[at] === EVENT.begin ? 'enter' : 'leave'
-    // `contact` joins `enter` when the two touch for real: a sensor only reports presence.
-    const solid = name === 'enter' && !a?.sensor && !b?.sensor
-    emit(a, ib, c, name, floats, at)
-    emit(b, ia, c, name, floats, at)
-    if (!solid) continue
-    emit(a, ib, c, 'contact', floats, at)
-    emit(b, ia, c, 'contact', floats, at)
+    const name: ContactEventName = type === EVENT.end ? 'leave' : 'enter'
+    const toA = toldOf(a, ib, c, TOLD[0]),
+      toB = toldOf(b, ia, c, TOLD[1])
+    emit(a, ib, toA, c.touching, name, floats, at)
+    emit(b, ia, toB, c.touching, name, floats, at)
+    // `contact` joins `enter` when the two touch for real (`EVENT.begin`): a pair that passes
+    // through each other — a sensor, or channels that overlap — only reports presence.
+    if (type !== EVENT.begin) continue
+    emit(a, ib, toA, c.touching, 'contact', floats, at)
+    emit(b, ia, toB, c.touching, 'contact', floats, at)
   }
 }

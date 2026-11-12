@@ -14,13 +14,32 @@ namespace trillion {
 /// Up: against gravity, the world's y when there is none.
 inline JPH::Vec3 upward() { return -world().system->GetGravity().NormalizedOr(JPH::Vec3(0, -1, 0)); }
 
+/// The pull of gravity on `rig`, m/s²: the world's, by the share its acts leave it (`Acts::weigh`,
+/// 1 with none) — what its balance's pendulum and the acts on its feet fall by.
+inline float pullOn(const Rig &rig) { return world().system->GetGravity().Length() * rig.reflexes.acts.weigh; }
+/// The gravity on `rig`, m/s²: the world's, by the share its acts leave it (`Acts::weigh`) — what
+/// its holds carry of its parts' weight.
+inline JPH::Vec3 gravityOn(const Rig &rig) { return world().system->GetGravity() * rig.reflexes.acts.weigh; }
+
 /// The part of `v` across `up`.
 inline JPH::Vec3 flat(JPH::Vec3 v, JPH::Vec3 up) { return v - v.Dot(up) * up; }
 
-/// Smoothstep of `s` from 0 to 1.
-inline float smooth(float s) {
-  s = std::clamp(s, 0.0f, 1.0f);
-  return s * s * (3 - 2 * s);
+/// Whether `part` is one of the trunk's joints: a spine or its chest, under a parent, not torn off —
+/// what shares a bend of the trunk (`Reflexes::trunkJoints`, `ragdollActs.h` `foldTrunk`).
+inline bool trunkJoint(const RagdollPartState &part) {
+  return part.parent >= 0 && (part.role == ROLE_SPINE || part.role == ROLE_CHEST) && !part.torn;
+}
+
+/// Whether `part` is a trunk's: the pelvis, a spine's, the chest.
+inline bool ofTrunk(const RagdollPartState &part) {
+  return part.role == ROLE_PELVIS || part.role == ROLE_SPINE || part.role == ROLE_CHEST;
+}
+
+/// Whether part `j` of `parts` is part `i` or hangs from it: its line of parents, which come before
+/// each part, meets `i`.
+inline bool hangsFrom(const std::vector<RagdollPartState> &parts, int j, int i) {
+  while (j > i) j = parts[size_t(j)].parent;
+  return j == i;
 }
 
 /// The middle joint (knee, elbow) of a two-bone limb from `root` reaching for `goal`, its bones `a`
@@ -53,8 +72,17 @@ inline void aimAt(RagdollPartState &part, JPH::Vec3 joint, JPH::Quat turn) {
 inline JPH::Vec3 nowAt(const RagdollPartState &part, JPH::Vec3 local) { return part.now + part.nowTurn * local; }
 /// A part's point `local` where the animation holds it this step.
 inline JPH::Vec3 clipAt(const RagdollPartState &part, JPH::Vec3 local) { return part.at + part.atTurn * local; }
-/// A part's point `local` where the reflexes aim it.
+/// A part's point `local` where the reflexes aim it, and where they aimed it at the step before.
 inline JPH::Vec3 aimedAt(const RagdollPartState &part, JPH::Vec3 local) { return part.aim + part.aimTurn * local; }
+inline JPH::Vec3 aimedBefore(const RagdollPartState &part, JPH::Vec3 local) {
+  return part.aimBefore + part.aimBeforeTurn * local;
+}
+
+/// `part`'s motor target as the animation poses it on its parent (found): the pose follower's, what
+/// a fold starts from, whatever the phase left there.
+inline void rebase(const Rig &rig, RagdollPartState &part) {
+  part.local = (rig.parts[part.parent].atTurn.Conjugated() * part.atTurn).Normalized();
+}
 
 /// Sets each simulated part's motor toward its aim in its parent's aim (the reflexes' pose).
 inline void turnToAims(Rig &rig) {

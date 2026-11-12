@@ -9,31 +9,24 @@ import {
   type RAGDOLL_SHOT_ARMS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type { RagdollTuningPatch } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
+import { angleOf, type NO_REACTIONS, tipOf, tune, UP } from './ragdollBehaviour.fixture.ts'
+import { frames, rankOf, trunkOf } from './ragdollBehaviourBody.fixture.ts'
 import {
-  angleOf,
-  centreOf,
-  minus,
-  type NO_REACTIONS,
-  STEP,
-  tipOf,
-  tune,
-  UP,
-} from './ragdollBehaviour.fixture.ts'
-import { rankOf } from './ragdollBehaviourBody.fixture.ts'
-import { after, BULLET, fire, SHOT_SETTLE, shotBody } from './ragdollBehaviourShot.fixture.ts'
+  after,
+  CHEST_FRONT,
+  fire,
+  FROM_FRONT,
+  SHOT_SETTLE,
+  shotBody,
+} from './ragdollBehaviourShot.fixture.ts'
 import type { Ragdoll, RagdollReflexes } from './ragdollTypes.ts'
 
-/** The chest's front, where the kneeling tests' bullet strikes, in its bone's frame. */
-export const CHEST_FRONT = [0, 0.15, -0.13]
-/** A bullet from in front: travelling back along `z`. */
-export const FROM_FRONT = [0, 0, BULLET]
 /** The longest it is given to come down on its knees, seconds: `shot.kneesAfter` and
  *  `shot.kneelFold` at their defaults and more. */
 const KNEEL_WAIT = 3
 
 /** The angle of its trunk — its pelvis's centre to its chest's — from upright, radians. */
-export const trunkTilt = (ragdoll: Ragdoll) =>
-  angleOf(minus(centreOf(ragdoll, rankOf(ragdoll, 'chest')), centreOf(ragdoll, 0)), UP)
+export const trunkTilt = (ragdoll: Ragdoll) => angleOf(trunkOf(ragdoll), UP)
 
 /** How high its knee on `side` stands over the ground: its thigh's tip less its radius, metres. */
 export function kneeHeight(ragdoll: Ragdoll, side: -1 | 1) {
@@ -69,7 +62,7 @@ export async function kneeling(
   const [shot, stood] = [body.run.frame, body.ragdoll.parts[0].position.y]
   const chest = rankOf(body.ragdoll, 'chest')
   fire(body, chest, CHEST_FRONT, FROM_FRONT, { knees: 1, ...reactions }, arms)
-  for (let f = 0; f < Math.round(KNEEL_WAIT / STEP) && !body.run.rose.has(S.kneeling); f++)
+  for (let f = 0; f < frames(KNEEL_WAIT) && !body.run.rose.has(S.kneeling); f++)
     after(body, 1, () => each?.(body.ragdoll))
   const rose = body.run.rose.get(S.kneeling)
   return { body, shot, knelt: rose === undefined ? undefined : rose - shot, stood }

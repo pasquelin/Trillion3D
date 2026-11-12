@@ -60,6 +60,15 @@ test('a fully immersed wooden cube rises, a steel one sinks', async () => {
   assert.ok(steel.vy < -1 && steel.y < -3.5, 'steel sinks')
 })
 
+test('a medium’s yield under none holds nothing and pushes nothing: steel sinks in it as in water, its suction holding no fall', async () => {
+  const steel = floater(0, [0, -3, 0], 7800, cube(0.5))
+  const [mud, water] = [
+    await alone(steel, { ...CALM, yield: -4000, suction: 8000 }, 30),
+    await alone(steel, CALM, 30),
+  ]
+  assert.ok(Math.abs(mud.y - water.y) < 1e-4, `at ${mud.y} m in it, ${water.y} in water`)
+})
+
 test('a compound floats by its pieces, a long plank is cut in slices, a cube is whole', async () => {
   const jolt = await startModule()
   const writer = new CommandWriter()

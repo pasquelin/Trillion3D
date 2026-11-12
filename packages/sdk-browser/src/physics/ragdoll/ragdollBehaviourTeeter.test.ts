@@ -9,32 +9,30 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type { RagdollTuningPatch } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
   angleOf,
-  block,
   centreOf,
   FRONT,
   HUMANOID,
   lowestOf,
-  made,
   minus,
-  personJoints,
   STEP,
   tipOf,
-  tune,
-  watch,
   wayOf,
+  type World,
 } from './ragdollBehaviour.fixture.ts'
-import { at, n, reader, seconds, tuned } from './ragdollBehaviourBody.fixture.ts'
-import { edgeBody, edgeStepsOff, edgeWindow } from './ragdollEdgeWindow.fixture.ts'
-import { massCentre, motionOf, solesHeight, stepsOf } from './ragdollBehaviourStand.fixture.ts'
+import { at, n, seconds, tuned } from './ragdollBehaviourBody.fixture.ts'
+import { edgeBody, edgeStepsOff, edgeWindow, heldShove } from './ragdollEdgeWindow.fixture.ts'
+import { standingBody } from './ragdollBehaviourShot.fixture.ts'
+import { ledge, motionOf, solesHeight, stepsOf } from './ragdollBehaviourStand.fixture.ts'
 import { evenedMasses } from './ragdollMeasures.ts'
-import { shove } from './ragdollReflexes.fixture.ts'
+import { massCentre, shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 /** The platform's top, m, and its edge ahead of the soles (`z`): 0.25 m in front of the ankles. */
 const [TOP, EDGE] = [2, -0.25]
+/** The platform `TOP` high, its edge `off` ahead of the ankles. */
+const platform = (off: number) => (world: World) => void ledge(world, TOP, FRONT, off)
 /** A shove past what a body of its build holds at the edge, a share past the most it holds there
  *  (`edgeWindow`); the least it teeters before it goes over, s — two quick steps drawn back to the
  *  edge, `STEP_SHORTEST` each at least (`ragdollStep.cpp`) —; the least its trunk bends from its
@@ -61,14 +59,12 @@ async function atEdge(
   push: (ragdoll: Ragdoll) => number,
   tuning?: RagdollTuningPatch,
 ) {
-  const world = await ragdollWorld()
-  block(world, [4, TOP, 4], [0, TOP / 2, EDGE + 2])
-  const { ragdoll, id } = made(world, [0, TOP, 0], { asset: personJoints })
-  if (tuning) tune(world, id, tuning)
-  ragdoll.reflexes = { teeter, windmill, getUp: 0 }
-  ragdoll.mode = 'active'
-  const run = watch(world, id)
-  run.run(30)
+  const { ragdoll, run } = await standingBody({
+    at: [0, TOP, 0],
+    scene: platform(-EDGE),
+    tuning,
+    reflexes: { teeter, windmill },
+  })
   const calves = [-1, 1].map((side) => ragdoll.part('calf', side as -1 | 1).index)
   const hands = [-1, 1].map((side) => ragdoll.part('lowerArm', side as -1 | 1).index)
   const trunk = (['pelvis', 'chest'] as const).map((role) => ragdoll.part(role).index)
@@ -101,12 +97,8 @@ async function atEdge(
 /** The middle of the shoves `ragdoll` holds teetering at the edge, N·s, as its teeter and windmill. */
 const held =
   (teeter = 1, windmill = 1) =>
-  (ragdoll: Ragdoll) => {
-    const body = edgeBody(ragdoll, { teeter, windmill })
-    const { middle } = edgeWindow(body, -EDGE)
-    assert.ok(middle !== undefined, `a shove it holds at the edge: ${JSON.stringify(body)}`)
-    return middle
-  }
+  (ragdoll: Ragdoll) =>
+    heldShove(ragdoll, -EDGE, teeter, windmill)
 
 /** The hardest shove `ragdoll` holds teetering at the edge, N·s (`edgeWindow`): one that steps its
  *  ankle past it with no teeter (`edgeStepsOff`) — a lesser one may land it whole before it. */
@@ -197,19 +189,17 @@ test('teetering, then shoved back from the drop, its teeter ends 0.3 s after its
 /** Shoved back from the drop once it teeters at `teeter`: its teeter ends `TEETER_BACK` after its
  *  capture point is behind the edge by its lean and reach, both by `teeter`. */
 async function backFromEdge(teeter: number) {
-  const world = await ragdollWorld()
-  block(world, [4, TOP, 4], [0, TOP / 2, EDGE + 2])
-  const { ragdoll, id } = made(world, [0, TOP, 0], { asset: personJoints })
-  ragdoll.reflexes = { getUp: 0, teeter }
-  ragdoll.mode = 'active'
-  const run = reader(world, id)
-  run.run(30)
+  const { ragdoll, run } = await standingBody({
+    at: [0, TOP, 0],
+    scene: platform(-EDGE),
+    reflexes: { teeter },
+  })
   shove(ragdoll, FRONT, held(teeter)(ragdoll))
   const settled = () => {
     const rose = run.rose.get(S.teetering)
     return rose !== undefined && run.frame >= rose + TEETERED
   }
-  for (let f = 0; f < 120 && !settled(); f++) run.run(1)
+  run.until(settled, 2)
   const began = `teeter ${teeter}: its teeter rose ${at(run.rose.get(S.teetering))}, fell ${at(run.fell.get(S.teetering))}`
   assert.ok(settled() && run.has(S.teetering), `teetering when shoved back: ${began}`)
   const body = motionOf(ragdoll)
@@ -254,13 +244,7 @@ const ALONG_PUSH = 50
 const ALONG_STEP = 0.1
 
 test('standing at a ledge and shoved along it, it steps along the edge, its sole landing on the ledge, before any fall', async () => {
-  const world = await ragdollWorld()
-  block(world, [4, TOP, 4], [0, TOP / 2, LEDGE + 2])
-  const { ragdoll, id } = made(world, [0, TOP, 0], { asset: personJoints })
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  const run = reader(world, id)
-  run.run(30)
+  const { ragdoll, run } = await standingBody({ at: [0, TOP, 0], scene: platform(-LEDGE) })
   const feet = stepsOf(ragdoll, solesHeight(ragdoll))
   const length = Math.hypot(...ALONG)
   shove(ragdoll, [ALONG[0] / length, ALONG[1] / length, ALONG[2] / length], ALONG_PUSH)

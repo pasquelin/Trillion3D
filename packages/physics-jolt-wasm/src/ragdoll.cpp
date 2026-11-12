@@ -1,16 +1,21 @@
 // The world's ragdolls (`ragdoll.h`): made by the page's RAGDOLL over its body slots with Jolt's own
 // ragdoll — the parts' masses evened along each chain (`RagdollSettings::Stabilize`), a part kept
 // off its parent and off the parts it overlaps at rest (`DisableParentChildCollisions`) —, driven by
-// RAGDOLL_DRIVE and RAGDOLL_POSE (`ragdollDrive.cpp`), written back after each step. A part's body
-// is an ordinary slot to the rest of the module — contacts, queries, joints —, but its pose goes in
-// its ragdoll's record, never in the pose buffer (`report.cpp`). Word layouts:
+// RAGDOLL_DRIVE and RAGDOLL_POSE (`ragdollDrive.cpp`), written back after each step. Made again
+// from one the same commands let go of (`setAsset`), it goes on as that body (`moveOn`, `goOn`).
+// Its new capsules are kept apart by its new rest pose alone: two that overlap only in the pose it
+// is made in are eased apart by Jolt's position solve, which gives no speed, never flung. A part's
+// body is an ordinary slot to the rest of the module — contacts, queries, joints —, but its pose
+// goes in its ragdoll's record, never in the pose buffer (`report.cpp`). Word layouts:
 // `packages/sdk-core/src/physics/ragdoll/ragdollLayout.ts`.
 #include "ragdoll.h"
 #include "contacts.h"
 #include "ragdollShared.h"
+#include "ragdollStep.h"
 #include "words.h"
 
 #include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Collision/GroupFilterTable.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
@@ -28,19 +33,38 @@ namespace {
 
 /// Writes of a resting ragdoll's state before it goes quiet until it moves (`vehicles.cpp`'s rule).
 constexpr uint32_t REST_WRITES = 2;
-/// The friction torque of a joint with no motor, as a share of its load: a plain ragdoll's limbs
-/// come to rest rather than swinging on.
-constexpr float LIMP_FRICTION = 0.02f;
 
 std::vector<Rig> rigs;
 /** After a step, the ragdolls' state (`RAGDOLL_STATE_WORDS`, `PART_POSE_WORDS` a part). */
 std::vector<uint32_t> state;
 
+/// A part's body as its ragdoll was let go of (`leave`): its engine id, its frame's origin and its
+/// centre of mass in the world, its velocity, m/s, and its spin, rad/s; its wound
+/// (`RagdollPartState::wound`).
+struct LeftBody {
+  uint32_t engine = 0;
+  Vec3 at = Vec3::sZero(), centre = Vec3::sZero(), linear = Vec3::sZero(), angular = Vec3::sZero();
+  float wound = 0;
+};
+
+/// What a ragdoll let go of leaves for one the same commands make again from it (`moveOn`,
+/// `goOn`): its mode, its status and its reflexes at its last step, and its parts' bodies.
+struct Left {
+  uint32_t mode = RAGDOLL_ANIMATED, status = 0;
+  Reflexes reflexes;
+  std::vector<LeftBody> bodies;
+};
+
+/// The ragdolls let go of by the commands of the run `leftAt` (`World::step`): what a RAGDOLL of
+/// that same run goes on from, none of an earlier run's — read at a make alone, never at a step.
+std::vector<Left> left;
+uint32_t leftAt = 0;
+
 /// The capsule of the part at `p` (`RAGDOLL_PART_WORDS`) placed in its bone's frame; a sphere for a
 /// half height of 0.
 RefConst<Shape> capsuleOf(const uint32_t *p) {
   const uint32_t *c = p + RAGDOLL_AT_CAPSULE;
-  float radius = std::max(f32(c), 1e-3f), half = f32(c + 1);
+  float radius = capsuleRadius(c), half = f32(c + 1);
   RefConst<Shape> round = half > 0 ? RefConst<Shape>(new CapsuleShape(half, radius)) : RefConst<Shape>(new SphereShape(radius));
   return new RotatedTranslatedShape(vec3(c + 2), quat(c + 5), round);
 }
@@ -85,9 +109,7 @@ void measureLoads(Rig &rig, const uint32_t *w, const std::vector<Mat44> &rest) {
     const Shape *shape = settings.mParts[i].GetShape();
     rig.low = std::min(rig.low, shape->GetWorldSpaceBounds(rest[i].PreTranslated(shape->GetCenterOfMass()), Vec3::sReplicate(1.0f)).mMin.GetY());
     for (size_t j = i; j < rig.parts.size(); ++j) {
-      bool below = j == i;
-      for (int k = rig.parts[j].parent; !below && k >= int(i); k = rig.parts[k].parent) below = k == int(i);
-      if (!below) continue;
+      if (!hangsFrom(rig.parts, int(j), int(i))) continue;
       const RagdollSettings::Part &part = settings.mParts[j];
       Vec3 centre = rest[j] * part.GetShape()->GetCenterOfMass();
       rig.parts[i].load += STANDARD_GRAVITY * part.GetMassProperties().mMass * (centre - joint).Length();
@@ -148,6 +170,9 @@ bool settle(Rig &rig, const uint32_t *w) {
     rest[i] = frameAt(p + RAGDOLL_AT_REST);
     RagdollPartState &state = rig.parts[i];
     state.parent = parent;
+    // Its asset's mass over its capsule's volume — before the masses are evened along its chains —:
+    // what its bone's thickness is read by (`ragdollFracture.cpp`).
+    state.density = part.mMassPropertiesOverride.mMass / part.GetShape()->GetVolume();
     // Its targets where the animation holds it, its body where it stands: apart for a ragdoll made
     // again where its bodies stood, whose fall is measured from them all the same.
     state.to = state.at = state.before = vec3(p + RAGDOLL_AT_TARGET);
@@ -162,12 +187,127 @@ bool settle(Rig &rig, const uint32_t *w) {
   rig.settings->CalculateBodyIndexToConstraintIndex();
   rig.settings->CalculateConstraintPriorities();
   measureLoads(rig, w, rest);
+  // Its joints' friction as made (`muscle.friction`, `frictionOn`): the tuning the module holds
+  // until the page's.
   for (uint32_t i = 1; i < count; ++i) {
     TwoBodyConstraintSettings &joint = *rig.settings->mParts[i].mToParent;
-    static_cast<SwingTwistConstraintSettings &>(joint).mMaxFrictionTorque = LIMP_FRICTION * rig.parts[i].load;
+    static_cast<SwingTwistConstraintSettings &>(joint).mMaxFrictionTorque = TUNE_DEFAULT[TUNE_MUSCLE_FRICTION] * rig.parts[i].load;
   }
   mapReflexBody(rig, w);
   return true;
+}
+
+/// Sets each joint of `rig` to the friction a joint with no motor turns against, `muscle.friction`
+/// of its load (N·m): a plain ragdoll's limbs come to rest rather than swinging on.
+void frictionOn(Rig &rig) {
+  float share = rig.tuned[TUNE_MUSCLE_FRICTION];
+  for (size_t i = 1; i < rig.parts.size(); ++i) rig.parts[i].constraint->SetMaxFrictionTorque(share * rig.parts[i].load);
+}
+
+/// Keeps what `rig`, let go of, leaves for a ragdoll the same commands make again from it (`Left`):
+/// each part's body but one torn off — a body of its own, which the part made whole again does not
+/// go on with —; nothing of a ragdoll a body of which went non-finite, whose motion is none to go on
+/// with.
+void leave(const Rig &rig) {
+  World &w = world();
+  if (leftAt != w.step) left.clear();
+  leftAt = w.step;
+  Left kept{rig.mode, rig.status, rig.reflexes, {}};
+  const BodyLockInterfaceNoLock &locks = w.system->GetBodyLockInterfaceNoLock();
+  auto finite = [](Vec3 v) { return std::isfinite(v.GetX()) && std::isfinite(v.GetY()) && std::isfinite(v.GetZ()); };
+  for (size_t i = 0; i < rig.parts.size(); ++i) {
+    if (rig.parts[i].torn) continue;
+    BodyLockRead lock(locks, rig.ragdoll->GetBodyID(int(i)));
+    if (!lock.Succeeded()) continue;
+    const Body &body = lock.GetBody();
+    LeftBody was{w.slots[rig.parts[i].slot].engine, Vec3(body.GetPosition()), Vec3(body.GetCenterOfMassPosition()),
+                 body.GetLinearVelocity(), body.GetAngularVelocity(), rig.parts[i].wound};
+    if (!finite(was.at) || !finite(was.centre) || !finite(was.linear) || !finite(was.angular)) return;
+    kept.bodies.push_back(was);
+  }
+  left.push_back(std::move(kept));
+}
+
+/// The body `engine` names among those the commands of this run let go of (`left`), `of` set to the
+/// ragdoll it was a part of; null for none (`MISS`).
+const LeftBody *leftBody(uint32_t engine, const Left *&of) {
+  if (engine == MISS) return nullptr;
+  for (const Left &l : left)
+    for (const LeftBody &body : l.bodies)
+      if (body.engine == engine) return (of = &l, &body);
+  return nullptr;
+}
+
+/// Sets each part of `rig`'s settings, from the RAGDOLL at `w`, moving on as the body it goes on
+/// from (`RAGDOLL_AT_WAS`): that body's motion at the part's own centre of mass, both read off its
+/// bone's origin — a capsule moved along its bone moves as the bone does —; a part none goes on from
+/// moves as its parent does at its place, the root as the first part one goes on from. A part goes
+/// on wounded as that body was (`bullet`: its wounds keep their own clock). Returns the ragdoll they
+/// go on from; null for none, its parts made still, as at a first make.
+const Left *moveOn(Rig &rig, const uint32_t *w) {
+  if (left.empty()) return nullptr;
+  // An earlier run's are none to go on from: let go of.
+  if (leftAt != world().step) {
+    left.clear();
+    return nullptr;
+  }
+  auto &parts = rig.settings->mParts;
+  auto centre = [&](size_t i) { return Vec3(parts[i].mPosition) + parts[i].mRotation * parts[i].GetShape()->GetCenterOfMass(); };
+  const Left *from = nullptr;
+  std::vector<bool> moving(parts.size(), false);
+  int first = -1;
+  for (size_t i = 0; i < parts.size(); ++i) {
+    const LeftBody *body = leftBody(w[RAGDOLL_WORDS + i * RAGDOLL_PART_WORDS + RAGDOLL_AT_WAS], from);
+    if (!body) continue;
+    Vec3 arm = centre(i) - Vec3(parts[i].mPosition) - (body->centre - body->at);
+    parts[i].mLinearVelocity = body->linear + body->angular.Cross(arm);
+    parts[i].mAngularVelocity = body->angular;
+    rig.parts[i].wound = body->wound;
+    moving[i] = true;
+    if (first < 0) first = int(i);
+  }
+  if (first < 0) return nullptr;
+  // Parents first: the part a new one moves as moves by the time it is read.
+  for (size_t i = 0; i < parts.size(); ++i) {
+    if (moving[i]) continue;
+    size_t by = rig.parts[i].parent >= 0 ? size_t(rig.parts[i].parent) : size_t(first);
+    parts[i].mAngularVelocity = parts[by].mAngularVelocity;
+    parts[i].mLinearVelocity = parts[by].mLinearVelocity + parts[by].mAngularVelocity.Cross(centre(i) - centre(by));
+  }
+  return from;
+}
+
+/// `rig`, made again from the ragdoll `was` left (`moveOn`) and not lying at rest (`lieAtRest`),
+/// goes on as that body: in its mode — its first drive takes it on from there, not from the
+/// animation —, fallen as it was, its reflexes in their phase with their clocks and what each runs
+/// on over its steps — the fall's landing, the head's guard, a wall gone over, an edge held back
+/// at, the windmill, the twist —, every bit they tell kept: nothing told is told again. What stands
+/// on its old parts by rank — its stance and step, a shot and its kneel — starts anew on its new
+/// ones: a kneel's bit dropped, it falls on.
+void goOn(Rig &rig, const Left &was) {
+  Reflexes &r = rig.reflexes;
+  const Reflexes &o = was.reflexes;
+  rig.mode = was.mode;
+  rig.status = was.status & RAGDOLL_STATUS_FALLEN;
+  // Lying, it writhes about the pose its new bodies are made in.
+  if (o.phase == Phase::Lying) {
+    measureParts(rig);
+    beginLying(rig);
+  }
+  r.phase = o.phase;
+  r.bits = o.bits & ~uint32_t(RAGDOLL_STATUS_KNEELING);
+  r.time = o.time, r.clock = o.clock, r.steady = o.steady, r.unsupported = o.unsupported;
+  r.slow = o.slow, r.lastSpeed = o.lastSpeed, r.still = o.still, r.stirred = o.stirred, r.unbraced = o.unbraced;
+  r.headHit = o.headHit, r.guard = o.guard, r.hitFrom = o.hitFrom;
+  // A landing's crouch it was rising from goes on (`AFOOT_RISEN`): its legs plant anew.
+  r.landing = o.landing;
+  r.afoot = o.afoot & AFOOT_RISEN;
+  r.edged = o.edged, r.edge = o.edge, r.edgeOut = o.edgeOut, r.backed = o.backed, r.circle = o.circle;
+  r.wallTime = o.wallTime, r.wallTop = o.wallTop, r.wallWay = o.wallWay, r.wallSpeed = o.wallSpeed, r.wallMoment = o.wallMoment;
+  r.wallOn = o.wallOn;
+  r.windmillAngle = o.windmillAngle, r.windmillWay = o.windmillWay, r.windmillRate = o.windmillRate, r.windmillLag = o.windmillLag;
+  r.circling = o.circling, r.circled = o.circled, r.windmillAxis = o.windmillAxis, r.windmillLegs = o.windmillLegs;
+  r.twistWay = o.twistWay, r.twistTime = o.twistTime;
 }
 
 /// Makes the ragdoll of the RAGDOLL at `w`, its parts in the page's body slots; false on a bad
@@ -185,6 +325,8 @@ bool make(const uint32_t *w) {
   // The page takes a ragdoll out (its parts' REMOVE) before its id is given again.
   if (rig.ragdoll) return (world.error = BAD_COMMAND, false);
   if (!settle(rig, w)) return (rig = Rig{}, world.error = BAD_COMMAND, false);
+  // Made again from a ragdoll these commands let go of, its parts move on as its bodies moved.
+  const Left *was = moveOn(rig, w);
   rig.ragdoll = rig.settings->CreateRagdoll(CollisionGroup::GroupID(index), 0, world.system);
   if (!rig.ragdoll) return (rig = Rig{}, world.error = BODY_LIMIT, false);
   rig.id = w[1];
@@ -206,8 +348,18 @@ bool make(const uint32_t *w) {
     rig.parts[i].slot = engine & INDEX_MASK;
   }
   rig.ragdoll->AddToPhysicsSystem(EActivation::DontActivate, false);
-  // Made again where it lay at rest (the status it had, RAGDOLL's last head word), it lies on.
-  lieAtRest(rig, w[4]);
+  // Made again where it lay at rest, it lies on: the status it had, the one of the ragdoll it goes
+  // on from at its last step — but a sleep the level of detail put it in, which is no rest —, else
+  // RAGDOLL's last head word. Else, made again from one, it goes on as that body.
+  uint32_t paused = was && was->mode == RAGDOLL_ASLEEP ? RAGDOLL_STATUS_ASLEEP : 0;
+  lieAtRest(rig, was ? was->status & ~paused : w[4]);
+  if (!was) return true;
+  if (!rig.lies) goOn(rig, *was);
+  // Its wounds and its wear go on, on their own clock (`bullet`), lying at rest or not: made again,
+  // it is hurt as it was.
+  Shot &shot = rig.reflexes.shot;
+  const Shot &hurt = was->reflexes.shot;
+  shot.wounded = hurt.wounded, shot.worn = hurt.worn, shot.woundTime = hurt.woundTime;
   return true;
 }
 
@@ -219,6 +371,8 @@ void placeAll(Rig &rig) {
     RagdollPartState &part = rig.parts[i];
     part.at = part.before = part.to;
     part.atTurn = part.beforeTurn = part.toTurn;
+    // A part torn off is a body of its own: it lies where it went.
+    if (part.torn) continue;
     BodyID id = rig.ragdoll->GetBodyID(int(i));
     bodies.SetPositionAndRotation(id, RVec3(part.at), part.atTurn, EActivation::DontActivate);
     bodies.SetLinearAndAngularVelocity(id, Vec3::sZero(), Vec3::sZero());
@@ -246,7 +400,11 @@ bool drive(Rig &rig, const uint32_t *w) {
     part.askHold = Clamp(f32(p + 1), 0.0f, 1.0f);
     part.muscle = part.loose ? 0.0f : part.askMuscle;
     part.hold = part.loose ? 0.0f : part.askHold;
-    part.kinematic = f32(p + 2) != 0;
+    bool kinematic = f32(p + 2) != 0;
+    // A part the animation took, or gave back, starts its pose anew from where it stands.
+    if (!rig.poses.empty() && (was == RAGDOLL_ANIMATED || part.kinematic) != (rig.mode == RAGDOLL_ANIMATED || kinematic))
+      restartJointPose(rig, i);
+    part.kinematic = kinematic;
   }
   setReflexes(rig, w, was);
   setDamping(rig, w + RAGDOLL_DAMPING);
@@ -257,6 +415,7 @@ bool drive(Rig &rig, const uint32_t *w) {
   const Array<BodyID> &ids = rig.ragdoll->GetBodyIDs();
   // What it grips is paused with it, and taken up again as it wakes.
   pauseGrips(rig, rig.mode == RAGDOLL_ASLEEP);
+  pauseTies(rig, rig.mode == RAGDOLL_ASLEEP);
   bool wakes = !lay && (was == RAGDOLL_ASLEEP || rig.mode != RAGDOLL_ANIMATED);
   if (rig.mode == RAGDOLL_ASLEEP) bodies.DeactivateBodies(ids.data(), int(ids.size()));
   else if (wakes) bodies.ActivateBodies(ids.data(), int(ids.size()));
@@ -266,61 +425,33 @@ bool drive(Rig &rig, const uint32_t *w) {
 }
 
 /// Takes the RAGDOLL_POSE at `w`: the targets the steps reach next; a root carried past
-/// `RAGDOLL_TELEPORT` — the page moved its model — puts every part on its target at once rather
+/// its `body.teleport` — the page moved its model — puts every part on its target at once rather
 /// than its drive flinging it across.
 bool pose(Rig &rig, const uint32_t *w) {
   if (w[2] != rig.parts.size()) return false;
   const uint32_t *first = w + RAGDOLL_POSE_WORDS;
-  bool carried = (vec3(first) - rig.parts[0].at).Length() > RAGDOLL_TELEPORT;
+  bool carried = (vec3(first) - rig.parts[0].at).Length() > rig.tuned[TUNE_BODY_TELEPORT];
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     const uint32_t *p = first + i * PART_POSE_WORDS;
     rig.parts[i].to = vec3(p);
     rig.parts[i].toTurn = quat(p + 3);
   }
+  // Its parts posed (`ragdollJointPose.cpp`): their targets turned on the page's.
+  if (!rig.poses.empty()) takeJointPoseTargets(rig);
   rig.left = std::max(w[3], 1u);
   // A limp ragdoll keeps where it lies: its targets only say where the animation would hold it.
   if (carried && rig.mode != RAGDOLL_LIMP && rig.mode != RAGDOLL_ASLEEP) {
-    // Its hands let go of what they gripped, whose joints would pull it back or drag what they
-    // held after it, and reach for it again from where it is put: their grabs are kept, what the
-    // ragdolls hold read anew (`noteHeld`).
-    bool gripped = rig.reflexes.targets.grip[0] || rig.reflexes.targets.grip[1];
+    // Its hands let go of what they gripped, and its acts of what they tie it by — a belt's straps, a
+    // pull's ropes (`dropTies`) —, whose joints would pull it back or drag what they held after it;
+    // its hands reach for it again from where it is put — their grabs are kept —, and a belt or a
+    // pull still asked ties again there (`ragdollActs.h`).
     openGrips(rig, RAGDOLL_HAND_LEFT | RAGDOLL_HAND_RIGHT);
-    if (gripped) noteHeld();
+    dropTies(rig.reflexes.acts);
     if (rig.reflexes.targets.grabs) rig.reflexes.targets.settled = false;
     placeAll(rig);
     rig.fresh = true;
   }
   return true;
-}
-
-/// Whether every part of `rig` sleeps; whether it fell (`Rig::stand`), up being against gravity;
-/// then its reflexes' bits and its hands' (`handStatus`).
-void measureStatus(Rig &rig) {
-  const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
-  bool asleep = true;
-  for (const BodyID &id : rig.ragdoll->GetBodyIDs()) {
-    BodyLockRead lock(locks, id);
-    asleep = lock.Succeeded() && !lock.GetBody().IsActive();
-    if (!asleep) break;
-  }
-  Vec3 up = upward();
-  BodyLockRead root(locks, rig.ragdoll->GetBodyID(0));
-  float drop = root.Succeeded() ? (rig.parts[0].to - Vec3(root.GetBody().GetPosition())).Dot(up) : 0.0f;
-  bool fallen = rig.status & RAGDOLL_STATUS_FALLEN;
-  // Fallen past half its standing height, up again within a quarter of it; dropped to its knees
-  // (`ragdollShot.cpp`) it has not fallen yet. Lying, its fall landed it — on the ground, or still
-  // across what bears it off its feet, a wall, a rail, however high —: it has fallen.
-  // On its own feet — its balance held at this step — it has not fallen, however far under its
-  // animation it stands: down a kerb, landed from a drop.
-  bool kneels = rig.controller && rig.reflexes.shot.kneel >= 0, stands = rig.controller && rig.reflexes.balanced;
-  bool lies = rig.controller && (rig.reflexes.phase == Phase::Lying || rig.reflexes.phase == Phase::Rested);
-  if (lies || (drop > 0.5f * rig.stand && !kneels && !stands)) fallen = true;
-  else if (drop < 0.25f * rig.stand || stands) fallen = false;
-  // Lying still, put to sleep by this step: at rest in it, told with its sleep. A rig the level of
-  // detail paused keeps its phase.
-  if (asleep && rig.controller && rig.mode != RAGDOLL_ASLEEP) restAsleep(rig);
-  uint32_t bits = rig.reflexes.bits | handStatus(rig) | actStatus(rig) | (rig.broken ? RAGDOLL_STATUS_BROKEN : 0);
-  rig.status = (asleep ? RAGDOLL_STATUS_ASLEEP : 0) | (fallen ? RAGDOLL_STATUS_FALLEN : 0) | bits;
 }
 
 /// Whether every body of `rig` sleeps now: one a command or a contact woke since the last step
@@ -330,6 +461,37 @@ bool sleeps(const Rig &rig) {
   for (const BodyID &id : rig.ragdoll->GetBodyIDs())
     if (bodies.IsActive(id)) return false;
   return true;
+}
+
+/// Whether every part of `rig` sleeps; whether it fell (`Rig::stand`), up being against gravity;
+/// then its reflexes' bits and its hands' (`handStatus`).
+void measureStatus(Rig &rig) {
+  bool asleep = sleeps(rig);
+  Vec3 up = upward();
+  BodyLockRead root(world().system->GetBodyLockInterfaceNoLock(), rig.ragdoll->GetBodyID(0));
+  float drop = root.Succeeded() ? (rig.parts[0].to - Vec3(root.GetBody().GetPosition())).Dot(up) : 0.0f;
+  bool fallen = rig.status & RAGDOLL_STATUS_FALLEN;
+  // Fallen past `fall.fallen` of its standing height, up again within `fall.risen` of it; dropped to
+  // its knees (`ragdollShot.cpp`) it has not fallen yet. Lying, its fall landed it — on the ground,
+  // or still across what bears it off its feet, a wall, a rail, however high —: it has fallen.
+  // On its own feet — its balance held at this step — it has not fallen, however far under its
+  // animation it stands: down a kerb, landed from a drop; nor riding on its legs what gives under
+  // them (`act('bounce')`, `Bounce::held`): a bed's travel takes its root far under its model.
+  const Reflexes &r = rig.reflexes;
+  bool kneels = rig.controller && r.shot.kneel >= 0, stands = rig.controller && (r.balanced || r.acts.media.bounce.held);
+  bool lies = rig.controller && (r.phase == Phase::Lying || r.phase == Phase::Rested);
+  if (lies || (drop > rig.tuned[TUNE_FALL_FALLEN] * rig.stand && !kneels && !stands)) fallen = true;
+  else if (drop < rig.tuned[TUNE_FALL_RISEN] * rig.stand || stands) fallen = false;
+  // Lying still, put to sleep by this step: at rest in it, told with its sleep. A rig the level of
+  // detail paused keeps its phase.
+  if (asleep && rig.controller && rig.mode != RAGDOLL_ASLEEP) restAsleep(rig);
+  // With nothing to stand on, it is passive (`ragdollReflexes.h` law 13).
+  uint32_t bits = rig.reflexes.bits | handStatus(rig) | actStatus(rig) | (rig.broken ? RAGDOLL_STATUS_BROKEN : 0) | rig.passive;
+  if (rig.torn) bits |= RAGDOLL_STATUS_TORN;
+  // Carried, what carries it bears it (`ragdollActs.h` law 15); seated, its seat (law 17): it has
+  // not fallen.
+  if (bits & (RAGDOLL_STATUS_CARRIED | RAGDOLL_STATUS_SEATED)) fallen = false;
+  rig.status = (asleep ? RAGDOLL_STATUS_ASLEEP : 0) | (fallen ? RAGDOLL_STATUS_FALLEN : 0) | bits;
 }
 
 /// Whether the pose follower has nothing to drive in `rig`: animated and standing still, or limp —
@@ -348,10 +510,15 @@ void writeRig(Rig &rig) {
   state.push_back(rig.id);
   state.push_back(uint32_t(rig.parts.size()));
   state.push_back(rig.status);
-  // The parts whose joint is broken, a bit a part by its rank: its first 32.
-  uint32_t broken = 0;
-  for (size_t i = 0; rig.broken && i < rig.parts.size() && i < 32; ++i) broken |= uint32_t(rig.parts[i].broken) << i;
-  state.push_back(broken);
+  // The parts whose joint is broken, then those torn off (`ragdollTear.cpp`), a bit a part by its
+  // rank: its first 32 — none read while `any` counts none.
+  auto mask = [&](bool RagdollPartState::*flag, uint32_t any) {
+    uint32_t bits = 0;
+    for (size_t i = 0; any && i < rig.parts.size() && i < 32; ++i) bits |= uint32_t(rig.parts[i].*flag) << i;
+    return bits;
+  };
+  state.push_back(mask(&RagdollPartState::broken, rig.broken));
+  state.push_back(mask(&RagdollPartState::torn, rig.torn));
   const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     BodyLockRead lock(locks, rig.ragdoll->GetBodyID(int(i)));
@@ -371,11 +538,12 @@ void writeRig(Rig &rig) {
 
 }  // namespace
 
+float capsuleRadius(const uint32_t *c) { return std::max(f32(c), 1e-3f); }
+
 Rig *rigAt(uint32_t index) { return index < rigs.size() && rigs[index].ragdoll ? &rigs[index] : nullptr; }
 
 bool ragdollPaused(uint32_t index) {
-  const std::vector<Slot> &slots = world().slots;
-  const Rig *rig = index < slots.size() && slots[index].part ? rigAt(slots[index].rig) : nullptr;
+  const Rig *rig = rigOfSlot(index);
   return rig && rig->mode == RAGDOLL_ASLEEP;
 }
 
@@ -393,6 +561,8 @@ uint32_t wordsOf(const uint32_t *w) {
     case RAGDOLL_SHOT: return RAGDOLL_SHOT_WORDS;
     case RAGDOLL_LIMITS: return RAGDOLL_LIMITS_WORDS + w[2] * RAGDOLL_LIMITS_PART_WORDS;
     case RAGDOLL_ACT: return RAGDOLL_ACT_WORDS;
+    case RAGDOLL_JOINT_POSE: return RAGDOLL_JOINT_POSE_WORDS;
+    case RAGDOLL_COLLISION: return RAGDOLL_COLLISION_WORDS + w[2];
     default: return RAGDOLL_TUNE_WORDS + w[2];
   }
 }
@@ -401,10 +571,13 @@ uint32_t wordsOf(const uint32_t *w) {
 /// One that changes a value wakes the body: at rest — an arm held at its aim —, it takes its new
 /// tuning in this very step, where it kept its pose until something else woke it. The tuning a
 /// ragdoll is made with wakes none: made again where it lay, it lies on asleep (`Rig::fresh`).
-/// Its broken joints take the `fracture` it now holds (`tuneBreaks`).
+/// Its broken joints take the `fracture` it now holds (`tuneBreaks`), its fall's reflexes the
+/// `fall.reactions` and `roll.skill` (`readFall`), and its joints the friction it holds
+/// (`muscle.friction`, `frictionOn`).
 bool tune(Rig &rig, const uint32_t *w) {
   if (w[2] != TUNE_COUNT) return false;
   bool changed = false;
+  float friction = rig.tuned[TUNE_MUSCLE_FRICTION];
   for (uint32_t k = 0; k < TUNE_COUNT; ++k) {
     float value = f32(w + RAGDOLL_TUNE_WORDS + k);
     if (!std::isfinite(value) || value == rig.tuned[k]) continue;
@@ -412,7 +585,11 @@ bool tune(Rig &rig, const uint32_t *w) {
     changed = true;
   }
   if (changed && !rig.fresh) rouseRig(rig);
-  if (changed) tuneBreaks(rig);
+  if (changed) {
+    tuneBreaks(rig);
+    readFall(rig);
+  }
+  if (rig.tuned[TUNE_MUSCLE_FRICTION] != friction) frictionOn(rig);
   return true;
 }
 
@@ -433,7 +610,58 @@ bool limit(Rig &rig, const uint32_t *w) {
     bool same = was[0] == part.aboutNormal && was[1] == part.aboutPlane;
     if (same && was[2] == part.twistMin && was[3] == part.twistMax) continue;
     setLimits(part, part.broken ? rig.tuned[TUNE_FRACTURE_GIVE] : 0.0f);
+    // Its pose, and a foot laid on a slope, are held within its limits as they now stand.
+    if (!rig.poses.empty()) limitsOf(part, rig.poses[i].limits);
+    if (part.leg >= 0 && int(i) == rig.reflexes.legs[part.leg].foot) limitsOf(part, rig.footLimits[part.leg]);
   }
+  return true;
+}
+
+/// The group filter that keeps every one of `count` parts of a ragdoll apart from every other.
+Ref<GroupFilter> allApart(uint32_t count) {
+  Ref<GroupFilterTable> table = new GroupFilterTable(count);
+  for (uint32_t a = 0; a < count; ++a)
+    for (uint32_t b = a + 1; b < count; ++b) table->DisableCollision(a, b);
+  return table.GetPtr();
+}
+
+/// Takes the RAGDOLL_COLLISION at `w`: each part's filter set in place where it changed — and in
+/// its settings, which the casts read what the ragdoll collides with by (`castScene`) —, its parts
+/// kept apart as made or all of them (`self`), the object types whose bodies' blows it answers
+/// (`Rig::struckBy`) and whether it writes them (`struck`, `Rig::tellsBlows`); false when its part
+/// count is not the ragdoll's or a filter is not defined. A
+/// part whose collision changed wakes, and every body about it: what lay on it falls through it, what
+/// passes through it now meets it — at the next step, as Unreal's `SetCollisionResponseToChannel`.
+bool collide(Rig &rig, const uint32_t *w) {
+  uint32_t count = uint32_t(rig.parts.size());
+  if (w[2] != count) return false;
+  const uint32_t *filters = w + RAGDOLL_COLLISION_WORDS;
+  for (uint32_t i = 0; i < count; ++i)
+    if (!filterOf(filters[i]).defined) return false;
+  rig.struckBy = uint64_t(w[4]) | uint64_t(w[5]) << 32;
+  rig.tellsBlows = (w[3] & RAGDOLL_COLLISION_STRUCK) != 0;
+  bool apart = (w[3] & RAGDOLL_COLLISION_SELF) == 0;
+  // All apart but what is torn off it (`meetTorn`): a free body of its own.
+  if (apart && !rig.apart) {
+    rig.apart = allApart(count);
+    meetTorn(rig);
+  }
+  BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
+  AABox about;
+  for (uint32_t i = 0; i < count; ++i) {
+    RagdollSettings::Part &part = rig.settings->mParts[i];
+    BodyID id = rig.ragdoll->GetBodyID(int(i));
+    CollisionGroup group = bodies.GetCollisionGroup(id);
+    const GroupFilter *meets = apart ? rig.apart.GetPtr() : part.mCollisionGroup.GetGroupFilter();
+    ObjectLayer layer = ObjectLayer(filters[i]);
+    if (layer == part.mObjectLayer && group.GetGroupFilter() == meets) continue;
+    part.mObjectLayer = layer;
+    bodies.SetObjectLayer(id, layer);
+    group.SetGroupFilter(meets);
+    bodies.SetCollisionGroup(id, group);
+    about.Encapsulate(bodies.GetTransformedShape(id).GetWorldSpaceBounds());
+  }
+  if (about.IsValid()) wakeAbout(about);
   return true;
 }
 
@@ -447,6 +675,8 @@ bool run(Rig &rig, const uint32_t *w) {
     case RAGDOLL_SHOT: return (takeShot(rig, w), true);
     case RAGDOLL_LIMITS: return limit(rig, w);
     case RAGDOLL_ACT: return setAct(rig, w);
+    case RAGDOLL_JOINT_POSE: return setJointPose(rig, w);
+    case RAGDOLL_COLLISION: return collide(rig, w);
     default: return tune(rig, w);
   }
 }
@@ -470,6 +700,8 @@ void dropRagdollOf(uint32_t index) {
   World &w = world();
   Rig *rig = rigAt(w.slots[index].rig);
   if (!rig) return;
+  // What its bodies and reflexes were, for a ragdoll the same commands make again from it.
+  leave(*rig);
   releaseGrips(*rig, RAGDOLL_HAND_LEFT | RAGDOLL_HAND_RIGHT);
   dropActs(*rig);
   // It holds and carries nothing more, and no other ragdoll grips, aims with or carries its parts:
@@ -480,8 +712,6 @@ void dropRagdollOf(uint32_t index) {
   }
   rig->carried.clear();
   for (const BodyID &id : rig->ragdoll->GetBodyIDs()) forgetBody(id);
-  // What the ragdolls hold read anew once, its own weapons and carried bodies gone with it.
-  noteHeld();
   rig->ragdoll->RemoveFromPhysicsSystem(false);
   // Each part's pairs left and its joints and vehicles taken out; the slots but `index` wait for
   // the page's own REMOVE, as a refused body's.
@@ -498,10 +728,23 @@ void dropRagdollOf(uint32_t index) {
 
 void driveRagdolls(float dt) {
   if (dt <= 0) return;
+  // A friction the page changed: what the planted soles on those bodies grip by is read anew
+  // (`Leg::grip`).
+  if (std::vector<BodyID> &changed = world().frictionChanged; !changed.empty()) {
+    for (Rig &rig : rigs)
+      if (rig.ragdoll) regrip(rig, &changed);
+    changed.clear();
+  }
   for (Rig &rig : rigs) {
     if (!rig.ragdoll || rig.mode == RAGDOLL_ASLEEP) continue;
+    // A pose asked turns on toward it (`ragdollJointPose.cpp`), its targets with it.
+    if (rig.posing) easeJointPoses(rig, dt);
     stepTargets(rig);
-    breakParts(rig, dt);
+    // Simulated and awake, its joints were solved at the last step: what they held is read — its
+    // bones' strain, its flesh's pull —, and its soft limits and its tumble's damping apply,
+    // whatever drives it.
+    bool solved = rig.mode != RAGDOLL_ANIMATED && !(rig.status & RAGDOLL_STATUS_ASLEEP);
+    if (solved) strainJoints(rig, dt);
     rig.measured = false;
     // Its reflexes at rest, asleep and asked nothing new — with none, the pose follower idle and
     // asked nothing new —: what they would drive stands still.
@@ -510,18 +753,20 @@ void driveRagdolls(float dt) {
       (rig.controller ? rig.controller : followPose)(rig, dt);
       applyDrive(rig, dt);
     }
-    // Its soft limits and its tumble's damping, whatever drives it, while it is simulated and
-    // awake.
-    if (hasPassive(rig) && rig.mode != RAGDOLL_ANIMATED && !(rig.status & RAGDOLL_STATUS_ASLEEP)) applyPassive(rig, dt);
+    if (solved && hasPassive(rig)) applyPassive(rig, dt);
   }
 }
 
 void writeRagdolls() {
   state.clear();
   for (Rig &rig : rigs) {
-    // The animation draws an animated ragdoll: nothing to measure or send.
-    if (!rig.ragdoll || rig.mode == RAGDOLL_ANIMATED) continue;
-    measureStatus(rig);
+    // The animation draws an animated ragdoll — a part torn off its own body still (`ragdollTear.cpp`):
+    // told torn, written where it went.
+    if (!rig.ragdoll || (rig.mode == RAGDOLL_ANIMATED && !rig.torn)) continue;
+    // What lasts for its rig's life — a part torn off, a joint broken — told as the page keeps it.
+    if (rig.mode == RAGDOLL_ANIMATED)
+      rig.status = RAGDOLL_STATUS_TORN | (rig.broken ? RAGDOLL_STATUS_BROKEN : 0) | (sleeps(rig) ? RAGDOLL_STATUS_ASLEEP : 0);
+    else measureStatus(rig);
     bool asleep = rig.status & RAGDOLL_STATUS_ASLEEP;
     if (asleep && !rig.fresh && rig.restWrites >= REST_WRITES) continue;
     rig.restWrites = asleep ? rig.restWrites + 1 : 0;

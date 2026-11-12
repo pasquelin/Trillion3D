@@ -259,7 +259,9 @@ export interface CompilerEvent {
    *  radiusPercentile, mass }` — the size in metres under which a bone joins its parent, the one
    *  under which it is passed over, the fewest vertices of a part, whether a vertex counts for its
    *  `'dominant'` bone or `'any'` weighting it, whether every bone makes a part, the share of a
-   *  part's vertices its radius reaches and the kilograms of a body 1.8 m tall; each setting's
+   *  part's vertices its radius reaches and the kilograms of a body 1.8 m tall —, and every other
+   *  number of the fit's laws (`ragdollAbi.ts`: the capsules', the masses', the joints' ranges, the
+   *  reading of the body); each setting's
    *  default and bounds are its rule's (`RAGDOLL_RULES`, `resolveRagdoll`); left out, the model has
    *  none and the cache key is unchanged. */
   ragdoll?: RagdollOption

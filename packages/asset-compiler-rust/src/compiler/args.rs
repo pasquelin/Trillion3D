@@ -41,7 +41,7 @@ pub use objects::ObjectSettings;
 pub(crate) use partition::{GridSettings, SquareSettings};
 pub use partition::{PartitionGrid, PartitionScheme, StreamBounds};
 pub use ragdoll::RagdollOptions;
-pub(crate) use ragdoll::RagdollSettings;
+pub(crate) use ragdoll::{RagdollLaws, RagdollSettings};
 pub use voxelize::VoxelizeOptions;
 
 /// Job fields the command line gives as numbers.

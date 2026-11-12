@@ -46,15 +46,16 @@ export function createWaterStep() {
       from = wavesFrom(index, from, was, now)
     },
     /** One step of `jolt` by `dt` seconds from the page's step `index`, `queued` being the page's
-     *  commands: the pose count. */
-    step(jolt: JoltModule, queued: Uint32Array | null, dt: number, index: number) {
-      if (!water || dt <= 0) return jolt.step(queued, dt)
+     *  commands, their kinematic moves spread over `frameSteps` steps (`JoltModule.step`): the pose
+     *  count. */
+    step(jolt: JoltModule, queued: Uint32Array | null, dt: number, index: number, frameSteps = 1) {
+      if (!water || dt <= 0) return jolt.step(queued, dt, queued?.length ?? 0, frameSteps)
       water.waves.setTime((index - from) * dt)
       const pieces = jolt.water(water.level + water.waves.crest, cut).length / WATER_PIECE_WORDS
       const planes = jolt.planes(water.waves, water.level, water.sample, pieces)
       // Written first: a step larger than the last grows `words.words`.
       const count = words.write(water, planes, queued)
-      return jolt.step(words.words, dt, count)
+      return jolt.step(words.words, dt, count, frameSteps)
     },
   }
 }

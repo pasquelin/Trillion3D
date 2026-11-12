@@ -7,22 +7,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
-import {
-  block,
-  HUMANOID,
-  made,
-  personJoints,
-  STEP,
-  tipOf,
-  withHands,
-} from './ragdollBehaviour.fixture.ts'
-import { AHEAD, armsForward, DOWN, n, rankOf, reader } from './ragdollBehaviourBody.fixture.ts'
+import { n } from './ragdollBehaviourBody.fixture.ts'
+import { crateBetweenHands } from './ragdollBehaviourObjects.fixture.ts'
 
-/** Frames the arms take to their pose; the longest it is left to come to rest holding the crate,
- *  s. */
-const SETTLE = 60
+/** The longest it is left to come to rest holding the crate, s. */
 const REST = 3
 /** How far down the crate is put at once, m: past twice `grab.near` (0.062 m) from its grips. */
 const MOVED = 0.5
@@ -32,36 +20,14 @@ const STEADY = 0.05
 const AFTER = 5
 
 test('a 5 kg crate gripped by both hands put 0.5 m lower at once: its grips open in that step, its pelvis moves under 5 cm', async () => {
-  const world = await ragdollWorld()
-  const { ragdoll, model, id } = made(world, [0, 0, 0], {
-    asset: (a) => withHands(personJoints(a)),
-    measures: { ...HUMANOID, arm: HUMANOID.arm + 0.18 },
-  })
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  const animate = armsForward(model, DOWN, AHEAD)
-  const meshes: Mesh[] = []
-  const run = reader(world, id, meshes)
-  run.run(SETTLE, undefined, animate)
   // A crate between the hands' middles, 2 cm narrower than the gap between them, on a stand.
-  const [l, r] = ([-1, 1] as const).map((s) => {
-    const k = rankOf(ragdoll, 'hand', s)
-    return ragdoll.parts[k].position.clone().add(tipOf(ragdoll, k)).multiplyScalar(0.5)
+  const { world, ragdoll, run, animate, meshes, unstand } = await crateBetweenHands(5, {
+    apart: 0.02,
   })
-  const middle = l.clone().add(r).multiplyScalar(0.5),
-    side = l.distanceTo(r) - 0.09,
-    high = middle.y - side / 2
-  const stand = block(world, [side, high, side], [middle.x, high / 2, middle.z])
-  const crate = block(world, [side, side, side], middle.toArray(), 5)
-  meshes.push(crate)
-  for (const s of [-1, 1] as const)
-    ragdoll.grab(middle.clone().add(new Vector3((s * side) / 2, 0, 0)), { object: crate, hands: s })
-  run.run(Math.round(0.6 / STEP), undefined, animate)
+  const crate = meshes[0]
   assert.ok(run.has(S.gripping), 'it never gripped the crate')
-  world.scene.remove(stand)
-  world.touch()
-  for (let f = 0; f < Math.round(REST / STEP) && !ragdoll.settled; f++)
-    run.run(1, undefined, animate)
+  unstand()
+  run.until(() => ragdoll.settled, REST, animate)
   const rested = ragdoll.settled ? 'at rest' : 'awake'
   const pelvis = ragdoll.parts[0].position.clone()
   const at = run.poses[0].position.clone().add(new Vector3(0, -MOVED, 0))

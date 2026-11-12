@@ -2,15 +2,8 @@ use super::*;
 
 /// A part whose vertices reach from `low` to `high` along the model's up.
 fn part(low: f64, high: f64) -> Part {
-    Part {
-        bone: 0,
-        parent: None,
-        points: vec![[0.0, low, 0.0], [0.0, high, 0.0]],
-        mean: [0.0, (low + high) / 2.0, 0.0],
-        forced: false,
-        role: Role::Other,
-        side: 0,
-    }
+    let points = vec![[0.0, low, 0.0], [0.0, high, 0.0]];
+    super::super::tests::part((0, None), (points, [0.0, (low + high) / 2.0, 0.0]))
 }
 
 /// A capsule 30 cm long, 10 cm wide.
@@ -54,14 +47,7 @@ fn joint((role, side): (Role, i8), tall: f64) -> [f64; 3] {
 
 /// A bone named `name`, its joint at `origin`, under no bone.
 fn named(name: &str, origin: [f64; 3]) -> Bone {
-    Bone {
-        node: 0,
-        name: name.to_string(),
-        parent: None,
-        origin,
-        axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-        points: Vec::new(),
-    }
+    super::super::tests::bone((0, name), (None, origin), Vec::new())
 }
 
 /// A bone whose name says nothing, its joint at `origin`.
@@ -78,7 +64,12 @@ fn weigh(mut parts: Vec<Part>, bones: &[Bone], body: &[(Role, i8)]) -> Vec<f64> 
     let roles: Vec<Role> = body.iter().map(|b| b.0).collect();
     let sides: Vec<i8> = body.iter().map(|b| b.1).collect();
     let capsules = vec![CAPSULE; parts.len()];
-    masses((&parts, bones), &capsules, (&roles, &sides), 75.0)
+    masses(
+        (&parts, bones),
+        &capsules,
+        (&roles, &sides),
+        &RagdollSettings::default(),
+    )
 }
 
 /// The masses of `body`'s parts, their joints where a human `tall` metres tall has them, each a
@@ -173,13 +164,14 @@ fn a_staff_held_never_makes_an_other_part_lighter() {
         half_height: 0.0,
         ..CAPSULE
     };
-    let mut capsules: Vec<Capsule> = PROPORTIONS.iter().map(|s| ball(s * HUMAN_VOLUME)).collect();
+    let s = RagdollSettings::default();
+    let human = s.laws.human_volume;
+    let mut capsules: Vec<Capsule> = PROPORTIONS.iter().map(|p| ball(p * human)).collect();
     capsules.push(CAPSULE);
-    let masses_of =
-        |capsules: &[Capsule]| masses((&parts, &bones), capsules, (&roles, &sides), 75.0);
+    let masses_of = |capsules: &[Capsule]| masses((&parts, &bones), capsules, (&roles, &sides), &s);
     let bare = masses_of(&capsules);
     let backpack = CAPSULE.volume();
-    let want = 75.0 * backpack / (HUMAN_VOLUME + backpack);
+    let want = 75.0 * backpack / (human + backpack);
     assert!(
         (bare[13] - want).abs() < 1e-9,
         "the backpack weighs {} kg",

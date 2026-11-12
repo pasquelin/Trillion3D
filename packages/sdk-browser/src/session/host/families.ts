@@ -29,6 +29,9 @@ export const families = {
   physics: family('physics', () => import('../../physics/session/session.ts')),
   /** The ragdolls (`model.ragdoll`, `helper.ragdoll`): made, driven, drawn, and their guides. */
   ragdoll: family('ragdoll', () => import('../../physics/ragdoll/ragdollCode.ts')),
+  /** A ragdoll's row of the catalogue staged — its scene built, its body brought to where the row
+   *  starts — behind `ragdoll.show(id, params, stimulus, world)`, fetched by the first staging. */
+  ragdollStage: family('ragdoll staging', () => import('../../physics/ragdoll/ragdollStage.ts')),
   /** The animation graph (`animation.graph`): its state machine, blend spaces and marker sync. */
   animationGraph: family('animation graph', () => import('../../animation/graphCode.ts')),
   /** The terrain: its components, levels, stitched sides, writes and streaming (`terrain.create`). */

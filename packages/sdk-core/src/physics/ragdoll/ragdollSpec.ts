@@ -5,7 +5,7 @@
  * (`../../llm/ragdollSchema.ts`) publishes.
  */
 import type { RagdollRole } from './ragdollAsset.ts'
-import { RAGDOLL_ROLE, RAGDOLL_SHOT_ARMS } from './ragdollLayout.ts'
+import { RAGDOLL_MODE, RAGDOLL_ROLE, RAGDOLL_SHOT_ARMS } from './ragdollLayout.ts'
 
 /** Every role a part may have, `'other'` last, in the order the module numbers them. */
 export const RAGDOLL_ROLES = Object.keys(RAGDOLL_ROLE) as readonly RagdollRole[]
@@ -13,15 +13,16 @@ export const RAGDOLL_ROLES = Object.keys(RAGDOLL_ROLE) as readonly RagdollRole[]
 export const isRagdollRole = (role: string): role is RagdollRole =>
   (RAGDOLL_ROLES as readonly string[]).includes(role)
 
-/** How a ragdoll moves (`Ragdoll.mode`): its parts follow the animation, kinematic, pushing what
- *  they meet; they are driven toward it, simulated, and react to hits; or they are a plain ragdoll.
- */
-export type RagdollMode = 'animated' | 'active' | 'limp'
+/** How a ragdoll moves (`Ragdoll.mode`, `RAGDOLL_MODE`'s names but the level of detail's sleep):
+ *  its parts follow the animation, kinematic, pushing what they meet; they are driven toward it,
+ *  simulated, and react to hits; or they are a plain ragdoll. */
+export type RagdollMode = Exclude<keyof typeof RAGDOLL_MODE, 'asleep'>
 /** Every mode a ragdoll has (`Ragdoll.mode`). */
 export const RAGDOLL_MODES: readonly RagdollMode[] = ['animated', 'active', 'limp']
 
-/** A number's default and bounds. */
-type Bounded = { readonly default: number; readonly minimum: number; readonly maximum: number }
+/** A number's bounds, and its default and bounds. */
+type Bounds = { readonly minimum: number; readonly maximum: number }
+type Bounded = Bounds & { readonly default: number }
 
 /** The controls of a ragdoll, each with its default and bounds: what `Ragdoll` starts with. */
 export const RAGDOLL_CONTROLS = {
@@ -39,6 +40,9 @@ export const RAGDOLL_CONTROLS = {
   blend: { default: 1, minimum: 0, maximum: 1 },
   /** Seconds `recover()` blends the drawn pose back to the animation over. */
   recover: { default: 0.5, minimum: 0, maximum: 60 },
+  /** A part's own pose over what drives it: each of its turns about its joint's axes, radians,
+   *  none by default; its joint's limits hold it. */
+  pose: { default: 0, minimum: -Math.PI, maximum: Math.PI },
 } as const satisfies Record<string, Bounded>
 
 /**
@@ -71,8 +75,9 @@ export const RAGDOLL_REFLEXES = {
   /** Its balance lost against a low wall — between its knees and its chest —, it goes over it,
    *  trunk first, legs after. */
   overWall: { default: 1, minimum: 0, maximum: 1 },
-  /** Falling far, or held back at an edge, the arms circle the way the body turns — at an edge,
-   *  the way it would tip over it —, taking its spin. */
+  /** Falling far, or held back at an edge, the arms circle in the plane the body tips in, the way
+   *  it turns — at an edge, the way it would tip over it —, taking its spin; in the air its legs
+   *  pedal with them and its trunk is turned upright (`RAGDOLL_TUNING.windmill`). */
   windmill: { default: 1, minimum: 0, maximum: 1 },
 } as const satisfies Record<string, Bounded>
 
@@ -135,12 +140,13 @@ export const RAGDOLL_SHOT_ARM_MODES = Object.keys(RAGDOLL_SHOT_ARMS) as readonly
 /** The arms of a shot that names none: a hand goes to the wound. */
 export const RAGDOLL_SHOT_ARMS_DEFAULT: RagdollShotArms = 'wound'
 
-/** A grip's controls (`Ragdoll.grab`): the pull, newtons, past which a hand lets go (0: never),
+/** A grip's controls (`Ragdoll.grab`): the pull, newtons, past which a hand lets go (0: none set),
  *  and how far the gripping arms bend to lift the body, from 0 (it hangs) to 1. */
 export const RAGDOLL_GRIP = {
   /** The pull, newtons, past which a gripping hand lets go — 5000 at most, some ten times a strong
-   *  hand's grip; one holding fast what it carries counts its twist too, as the pull it makes at
-   *  the fingers —; 0 never lets go. */
+   *  hand's grip —: as given while `RAGDOLL_TUNING.grip.load` is 0, the default; with a load set,
+   *  less as the body's strength and the hand's endurance leave it. 0 sets none: the hand holds
+   *  what `RAGDOLL_TUNING.grip` lets it (as made, whatever it grips). */
   strength: { default: 0, minimum: 0, maximum: 5000 },
   /** How far the gripping arms bend to lift the body: 0 hangs at arm's length, 1 a pull-up. */
   pull: { default: 0, minimum: 0, maximum: 1 },
@@ -149,7 +155,9 @@ export const RAGDOLL_GRIP = {
 /** What a ragdoll tells (`Ragdoll.on`): a step to catch its balance, its balance lost, a hand
  *  braced on the ground, its root fallen below half its standing height, every part at rest, and
  *  up again after a get-up; held back at a drop's edge, going over a low wall, a hand gripping
- *  what `grab` reached for and the last one letting go, down on its knees after a shot. */
+ *  what `grab` reached for and the last one letting go, down on its knees after a shot; a part of
+ *  it torn off (`RAGDOLL_TUNING.tear`), told that part; a moving body's blow its reflexes answered
+ *  (`struckBy`, `RAGDOLL_TUNING.bump`), told the part struck and what struck it. */
 export const RAGDOLL_EVENTS = [
   'stumbled',
   'lostBalance',
@@ -162,7 +170,27 @@ export const RAGDOLL_EVENTS = [
   'grabbed',
   'released',
   'kneeled',
+  'torn',
+  'struck',
 ] as const
+
+/** What each event a ragdoll tells means (`RAGDOLL_EVENTS`): what `RAGDOLL_SCHEMA` publishes. */
+export const RAGDOLL_EVENT_MEANINGS: Readonly<Record<(typeof RAGDOLL_EVENTS)[number], string>> = {
+  stumbled: 'a step to catch its balance (once a stagger)',
+  lostBalance: 'its balance lost',
+  braced: 'a hand on the ground in its fall',
+  fallen: 'its root below half its standing height',
+  settled: 'every part at rest',
+  gotUp: 'up again after its get-up',
+  teetering: "held back at a drop's edge",
+  overWall: 'going over a low wall',
+  grabbed: 'a hand gripping what grab reached for',
+  released: 'the last grip let go',
+  kneeled: 'down on its knees after a shot',
+  torn: 'a part torn off for good (tuning.tear), told with that part',
+  struck:
+    'a moving body of a type it is struck by (struckBy) struck a part hard enough for its reflexes to answer (tuning.bump, tuning.stagger.struck), told with that part and what struck it; a touch too light is none',
+}
 
 /** The colours a ragdoll's guides are drawn in by default (`helper.ragdoll`,
  *  `RagdollHelperColours`): the capsules orange, the joints' cones sky blue, the one selected in
@@ -173,10 +201,6 @@ export const RAGDOLL_GUIDE_COLOURS = {
   selected: '#18a0fb',
   hovered: '#ffff00',
 } as const
-
-/** Seconds a ragdoll at rest waits before it gets up, by `1 - getUp` of it — none at 1 —: the
- *  default of `RAGDOLL_TUNING.getUp.wait`. */
-export const GET_UP_WAIT = 2
 
 /** The bounds of a part's and a joint's numbers, as `checkRagdollAsset` (`ragdollCheck.ts`) holds
  *  them. */
@@ -205,9 +229,13 @@ export const RAGDOLL_SOFT_BOUNDS = {
   damping: { minimum: 0, maximum: 4 },
 } as const
 
+/** How much of what a body does an act is (`RagdollActOptions.weight`): its default and bounds. */
+export const RAGDOLL_ACT_WEIGHT = { default: 1, minimum: 0, maximum: 1 } as const satisfies Bounded
+
 /** `value` held to `bound`, a non-finite one or one past it refused by its name — `name` between
- *  `before` and `after`, joined for a refusal alone: a value checked each frame makes no string. */
-function within(bound: Bounded, value: number, name: string, before = '', after = '') {
+ *  `before` and `after`, joined for a refusal alone: a value checked each frame makes no string.
+ *  The one bounds check of a ragdoll's numbers: its controls', an act's, a behaviour's params. */
+export function within(bound: Bounds, value: number, name: string, before = '', after = '') {
   const { minimum, maximum } = bound
   if (!Number.isFinite(value) || value < minimum || value > maximum)
     throw new RangeError(

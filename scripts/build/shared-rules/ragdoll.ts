@@ -10,11 +10,21 @@ import { float, header, rustStrings } from './statements.ts'
 
 const snake = (name: string) => name.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`).toUpperCase()
 
-/** The Rust constants of one setting `rule`: its name, its default and, a number, its range. */
+/** The Rust constants of one setting `rule`: its name, its default and, a number or a list of
+ *  them, its range. */
 function settingLines(rule: SettingRule) {
   const name = `RAGDOLL_${snake(rule.field)}`
   const setting = `pub const ${name}_SETTING: &str = ${JSON.stringify(rule.field)};`
   if (rule.kind === 'flag') return `${setting}\npub const DEFAULT_${name}: bool = ${rule.default};`
+  if (rule.kind === 'vector') {
+    if (!rule.range) throw new Error(`the ragdoll list ${rule.field} has no range`)
+    const [low, high] = rule.range
+    return [
+      setting,
+      `pub const DEFAULT_${name}: [f64; ${rule.default.length}] = [${rule.default.map(float).join(', ')}];`,
+      `pub const ${name}_RANGE: (f64, f64) = (${float(low)}, ${float(high)});`,
+    ].join('\n')
+  }
   if (rule.kind === 'choice')
     return `${setting}\npub const DEFAULT_${name}: &str = ${JSON.stringify(rule.default)};`
   if (rule.kind === 'int') {
