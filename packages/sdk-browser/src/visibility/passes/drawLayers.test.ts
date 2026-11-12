@@ -96,8 +96,7 @@ test('createWebgpuVisibilityShaders sizes the visibility uniform buffer for the 
 
 test('the image takes its clocks once from the world’s: a paused world freezes the graph’s time, the wall clock runs on', () => {
   const clocks = newGraphClocks()
-  let world = 10
-  const worldClock = () => world
+  const worldClock = Float64Array.of(10)
   const taken = (now: number) => {
     takeGraphClocks(clocks, worldClock, now)
     return { ...clocks }
@@ -106,7 +105,7 @@ test('the image takes its clocks once from the world’s: a paused world freezes
   // The world is paused: its clock holds, whatever the wall clock reads.
   assert.deepEqual(taken(7500), { time: 10, realTime: 7.5 })
   assert.deepEqual(taken(9000), { time: 10, realTime: 9 })
-  world = 10.25
+  worldClock[0] = 10.25
   assert.deepEqual(taken(9016), { time: 10.25, realTime: 9.016 })
   // An engine with no world (a bench, a test) runs on the wall clock alone.
   takeGraphClocks(clocks, undefined, 12000)
@@ -115,11 +114,10 @@ test('the image takes its clocks once from the world’s: a paused world freezes
 
 test('the image’s own clock is the wall clock, or a world’s real seconds on a fixed time step', (t) => {
   t.mock.method(performance, 'now', () => 123_456)
-  let world = 2.5
-  const realClock = () => world
+  const realClock = Float64Array.of(2.5)
   assert.equal(imageTimeMs({ context: { realClock } }), 123_456)
   assert.equal(imageTimeMs({ context: { realClock, worldImageClock: true } }), 2500)
-  world = 2.75
+  realClock[0] = 2.75
   assert.equal(imageTimeMs({ context: { realClock, worldImageClock: true } }), 2750)
   // No world, no clock to follow: the wall clock still.
   assert.equal(imageTimeMs({ context: { worldImageClock: true } }), 123_456)

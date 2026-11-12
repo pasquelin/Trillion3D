@@ -26,6 +26,32 @@ import type {
 import type { DagWarning } from './dag.ts'
 import type { JobSnapshot } from '../runtime/jobs/jobs.ts'
 
+/** A warning of the scene tables, on the `tables` phase's event: a material's `extras` the job did
+ *  not follow (`RESPONSIVE_EXTRA_IGNORED`, `SKY_EXTRA_IGNORED`), a masked material read at a texture
+ *  set past the eight a vertex carries (`RAY_TRACING_TEXCOORD_OUT_OF_RANGE`), a material's glTF
+ *  extension the image does not show (`gltf-specular-color-not-drawn`,
+ *  `gltf-iridescence-not-drawn`, `gltf-sheen-dropped`), a clip's event left out
+ *  (`ANIMATION_EVENT_IGNORED`) or a channel of no node left out of its length
+ *  (`ANIMATION_LENGTH_IGNORED`, docs/compiler/clip-events.md); the job goes on. */
+export interface TablesWarning {
+  /** Which warning. */
+  code:
+    | 'RESPONSIVE_EXTRA_IGNORED'
+    | 'SKY_EXTRA_IGNORED'
+    | 'RAY_TRACING_TEXCOORD_OUT_OF_RANGE'
+    | 'gltf-specular-color-not-drawn'
+    | 'gltf-iridescence-not-drawn'
+    | 'gltf-sheen-dropped'
+    | 'ANIMATION_EVENT_IGNORED'
+    | 'ANIMATION_LENGTH_IGNORED'
+  /** The rank of the material it is about, for a material's. */ material?: number
+  /** The rank of the animation it is about, for a clip's. */ animation?: number
+  /** Words for a person to read: what was left out, and where. */ message: string
+}
+
+/** A warning an event carries: a primitive's DAG warning, or one of the scene tables. */
+export type CompilerWarning = DagWarning | TablesWarning
+
 /** One JSON event from the native compiler's stderr. */
 export interface CompilerEvent {
   /** What happened: `progress`, `phase`, `done`… */ event: string
@@ -47,8 +73,9 @@ export interface CompilerEvent {
   /** The finished pointer, on the last event. */ pointer?: ProgressPointer
   /** The mesh the event is about. */ mesh?: number
   /** The primitive the event is about. */ primitive?: number
-  /** DAG warnings of a primitive, carried by its `primitive` event. */
-  warnings?: DagWarning[]
+  /** Its warnings: a primitive's DAG warnings on its `primitive` event, the scene tables' on the
+   *  `tables` phase's (`TablesWarning`). */
+  warnings?: CompilerWarning[]
   [key: string]: unknown
 }
 

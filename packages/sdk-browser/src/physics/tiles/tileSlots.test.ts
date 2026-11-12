@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { OP, REMOVE_WAKES } from '../../../../sdk-core/src/physics/layout.ts'
 import type { PhysicsBudget } from '../../../../sdk-core/src/physics/options.ts'
 import { crate, owners, repeated, residentAt } from './tileShapes.fixture.ts'
 import { cooked, landed, place, settle, streamedModel, tile } from './tiles.fixture.ts'
@@ -134,4 +135,25 @@ test('a tile landing once page bodies took slots meanwhile builds what the slots
   assert.deepEqual([bodies.count.bodies, residentAt(bodies, 8).length, errors], [8, 5, []])
   await settle(streamer, [0, 0, 0], 1e5)
   assert.deepEqual([bodies.count.bodies, errors], [8, []])
+})
+
+// A tile streamed out leaves the simulation, not the world: its REMOVE carries no `REMOVE_WAKES` —
+// what sleeps on it far from the eye is where it was when the tile is back —, where a page mesh
+// taken out of the scene leaves for good and wakes what rested on it.
+test('a tile out of range is removed without waking; a page mesh taken out of the scene, for good', async () => {
+  const file = cooked([{ kind: 'mesh', tiles: [tile(0)] }], [place(0)])
+  const streamer = await streamedModel(file, new Uint8Array(1))
+  const { bodies, scene, writer } = streamer
+  await settle(streamer, [0, 0, 0], 100)
+  writer.take()
+  await settle(streamer, [1e5, 0, 0], 100)
+  assert.deepEqual([...writer.take()].slice(0, 2), [OP.remove, 0], 'the tile, streamed out')
+  const mesh = crate('static')
+  scene.add(mesh)
+  reconciled(bodies)
+  const index = mesh.physics!._index
+  writer.take()
+  scene.remove(mesh)
+  reconciled(bodies)
+  assert.deepEqual([...writer.take()], [OP.remove, (index | REMOVE_WAKES) >>> 0], 'the mesh, gone')
 })

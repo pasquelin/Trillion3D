@@ -4,6 +4,7 @@
 // types alone here.
 export type {
   Clip,
+  ClipEvent,
   ClipMoment,
   Track,
   TrackBinding,

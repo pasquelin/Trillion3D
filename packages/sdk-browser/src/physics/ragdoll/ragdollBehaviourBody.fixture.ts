@@ -67,7 +67,7 @@ export const jointOf = (ragdoll: Ragdoll, k: number) =>
   new Vector3().copy(ragdoll.parts[k].position)
 
 /** The rotation vector (axis times angle, the shorter way) of the unit `q`. */
-export function rotationOf(q: Quaternion) {
+function rotationOf(q: Quaternion) {
   const sign = q.w < 0 ? -1 : 1
   const v = new Vector3(q.x * sign, q.y * sign, q.z * sign)
   const half = v.length()

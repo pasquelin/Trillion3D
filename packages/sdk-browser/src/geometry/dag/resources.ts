@@ -55,6 +55,7 @@ type CutParts = {
   share: number
   admit: CutAdmission
   bounds: RequestBounds
+  clipPlane: boolean
 }
 
 /** The cut over its parts: the resources, its readbacks and its lists' feedback. */
@@ -69,6 +70,9 @@ function assembleCut(parts: CutParts) {
     textures: rest.textures,
     own: rest.own,
     ...pipeline,
+    /** The project switch its text was made with (`dagSelectionShader`): its variant for a session
+     *  that draws copies is made with it too (`cutCopies.ts`). */
+    clipPlane: rest.clipPlane,
     occlusion: rest.occlusion,
     /** Destroys every buffer and texture the cut made and its pyramid. */
     release: rest.release,
@@ -196,6 +200,7 @@ export async function createDagResources(
       share,
       admit,
       bounds,
+      clipPlane,
     })
   } catch (error) {
     refused(error instanceof Error ? error.message : String(error))

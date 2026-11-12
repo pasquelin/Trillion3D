@@ -3,7 +3,7 @@
 // rounds of a settled and an unsettled code.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { settled } from './scaleControlAlloc.fixture.ts'
+import { settled } from '../../../../math/src/heapGrowth.fixture.ts'
 
 test('rounds a few hundred bytes apart are settled; one a lower tier boxes in is not', () => {
   assert.equal(settled([17856, 384, 656, 400, 384]), true, 'noise alone')

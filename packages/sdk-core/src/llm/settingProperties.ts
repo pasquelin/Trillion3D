@@ -19,6 +19,7 @@ import { WORLD_SOURCE_MEANINGS, type WorldSourceField } from './worldSourceMeani
 import { CUT_VIEW_MEANINGS, type CutViewField } from './cutViewMeanings.ts'
 import { CUT_SCALE_MEANINGS, type CutScaleField } from './cutScaleMeanings.ts'
 import { ANIMATION_RULES, type AnimationField } from '../contracts/animationOptions.ts'
+import { FOLIAGE_RULES, type FoliageField } from '../contracts/foliageOptions.ts'
 import { SHADING_RULES, type ShadingField } from '../contracts/shadingOptions.ts'
 import { EXPOSURE_RULES } from '../contracts/exposureOptions.ts'
 import { EXPOSURE_MEANINGS } from './exposureMeanings.ts'
@@ -222,6 +223,14 @@ const ANIMATION_MEANINGS: Readonly<Record<AnimationField, string>> = {
     "Whether a bank's track blends its two nearest keys; false, its pose is its earlier key's.",
   animationBankTimeScale:
     "Scale of the world's seconds the banks' tracks advance by: 1 their own pace, 0 held.",
+}
+
+/** What each setting of the foliage means (`../contracts/foliageOptions.ts`). */
+const FOLIAGE_MEANINGS: Readonly<Record<FoliageField, string>> = {
+  foliageDensityScale:
+    "Share of the copies of a model's instances that scale with the density (enableDensityScaling) which are drawn: a copy is drawn where its random number (perInstanceRandom) is not above it, 1 every copy, 0 none (foliage.DensityScale). The foliage quality group writes it: 0 at smooth, 0.4 at balanced, 0.8 at fine, 1 (nothing written) at max and cinematic.",
+  grassDensityScale:
+    "Scale of the density a terrain's grass is grown at, times each grass type's own (grass.DensityScale): 0 grows none. The foliage quality group writes it as foliageDensityScale.",
 }
 
 /** What each setting of the material shading means (`../contracts/shadingOptions.ts`). */
@@ -758,6 +767,9 @@ export const streamingProperties = () => ruleProperties(STREAMING_RULES, streami
 
 /** The schema of the cluster raster's two settings, by field. */
 export const rasterProperties = () => ruleProperties(RASTER_RULES, rasterMeanings())
+
+/** The schema of the foliage's settings, by their field (`../contracts/foliageOptions.ts`). */
+export const foliageProperties = () => ruleProperties(FOLIAGE_RULES, FOLIAGE_MEANINGS)
 
 /** The schema of every other run-time setting declared by rule, by its field: the partition's
  *  streaming and the HLOD warm-up's, then the cut's, then the animation's, then the shading's, then

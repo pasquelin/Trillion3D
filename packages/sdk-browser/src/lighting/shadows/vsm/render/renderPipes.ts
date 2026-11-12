@@ -162,6 +162,19 @@ export function vsmRenderComputePipes(device: GPUDevice, layout: VsmLayout) {
 }
 type VsmRenderKernels = ReturnType<typeof vsmRenderComputePipes>
 
+/** The candidates' pipe of a session that draws copies of models' instances (`copies`,
+ *  `vsmRenderCandidatesWgsl`): asked of a device by the first frame that binds copies' records alone,
+ *  its group 1 the same as the plain one's. */
+export const vsmRenderCandidatesCopiesPipe = oncePerDevice((device: GPUDevice) =>
+  vsmComputePipe(
+    device,
+    `${RENDER_LABEL}.candidatesCopies`,
+    vsmRenderCandidatesWgsl(true),
+    VSM_RENDER_CASTERS_ENTRY,
+    [vsmCandidatesEntries(true), vsmCandidatesWorldEntries()],
+  ),
+)
+
 /** What a raster pipeline is made for: the raster's text of a layout and, asked the first time a
  *  table holds a voxel row, its voxel rows' text (`renderVoxelWgsl.ts`), on the shadow page group. */
 interface RasterSource {

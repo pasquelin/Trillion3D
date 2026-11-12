@@ -1,5 +1,5 @@
 // The byte measure first: it sets the optimiser's flags before any step is compiled.
-import { grown, SAMPLES } from '../frame/scale/scaleControlAlloc.fixture.ts'
+import { grown, SAMPLES } from '../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { CommandWriter } from '../../../sdk-core/src/physics/commands.ts'

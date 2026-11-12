@@ -106,7 +106,8 @@ test('standing, its right hand gripping a point of the world at pull 0: over 2 s
 
 /** How far its model is carried along `x` in one frame, metres: past the module's 1 m teleport. */
 const CARRIED = -3
-/** Seconds it is watched after; how near its target its pelvis then stands, how far the box may
+/** Seconds it is watched after; how near its target its centre of mass then stands across up — its
+ *  pelvis goes where its arm's weight, swung from the box to its side, asks —, how far the box may
  *  move, metres; how far its arm may point off the box, rad. */
 const AFTER = 0.5
 const STANDS = 0.05
@@ -117,7 +118,7 @@ test('gripping the box, its model carried 3 m at once: the grip opens in that st
   const { ragdoll, model, run, gripped } = await gripping(true)
   assert.ok(gripped, 'it never gripped the box')
   const box = run.poses[0].position.clone()
-  const target = ragdoll.parts[0].position.clone().add(new Vector3(CARRIED, 0, 0))
+  const target = massCentreOf(ragdoll).add(new Vector3(CARRIED, 0, 0))
   model.position.x += CARRIED
   const moved = run.frame
   run.run(Math.round(AFTER / STEP))
@@ -128,8 +129,9 @@ test('gripping the box, its model carried 3 m at once: the grip opens in that st
   )
   const left = run.poses[0].position.distanceTo(box)
   assert.ok(left <= BOX_STAYS, `the box moved ${n(left)} m`)
-  const off = ragdoll.parts[0].position.distanceTo(target)
-  assert.ok(off <= STANDS, `its pelvis ${n(off)} m from where it was carried to`)
+  const centre = massCentreOf(ragdoll)
+  const off = Math.hypot(centre.x - target.x, centre.z - target.z)
+  assert.ok(off <= STANDS, `its centre of mass ${n(off)} m from where it was carried to`)
   const shoulder = jointOf(ragdoll, rankOf(ragdoll, 'upperArm', 1))
   const way = angleOf(
     minus(tipOf(ragdoll, rankOf(ragdoll, 'lowerArm', 1)), shoulder),

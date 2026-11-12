@@ -6,10 +6,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
-import type { MeasuredWorld } from '../../session/explorer.ts'
-import { Scene } from '../../session/world/scene.ts'
-import { awaitViewPages, registerWorld } from '../../session/world/session.ts'
-import { runtimeOf, sessionStandIn, type Open } from '../../session/world/runtime.fixture.ts'
+import { sessionStandIn, type Open } from '../../session/world/runtime.fixture.ts'
+import { captureWorld } from './captureWorld.fixture.ts'
 import { capture } from './index.ts'
 
 /** A world wired as `createWorld` wires one (`world.ts`) on a runtime whose session stands in:
@@ -41,16 +39,7 @@ function worldOf(fails = false, reference = false) {
     steps.push('opened')
     return session
   }) as unknown as Open
-  const scene = new Scene()
-  const runtime = runtimeOf(scene, Promise.resolve(), () => steps.push('failed'), open)
-  const view = () => runtime.explorer as MeasuredWorld | null
-  const world = { render: () => void runtime.render() }
-  registerWorld(
-    world,
-    { session: view, last: () => null, awaitPages: () => awaitViewPages(runtime, view) },
-    { particles: [] },
-  )
-  return { world, scene, steps, dispose: runtime.dispose }
+  return { ...captureWorld(open, () => void steps.push('failed')), steps }
 }
 
 test('a capture taken as a shape joins a fresh world waits for its session and the shape', async () => {

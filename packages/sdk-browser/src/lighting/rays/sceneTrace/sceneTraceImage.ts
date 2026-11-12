@@ -11,6 +11,7 @@ import type { MaskHold } from './sceneMaskHold.ts'
 import { sceneMaskNone } from './sceneMaskNone.ts'
 import { NO_SCENE_CUTOUTS, sceneMaskOf, wornActors } from './sceneMaskWords.ts'
 import { ensureSceneTrace, type SceneTrace } from './sceneTraceResources.ts'
+import { sceneCopiesOf } from './sceneCopies.ts'
 
 /** Where an image's rays leave from and look: the settings of their trace, the eye, the view's direction and the cut's root. */
 export interface SceneTraceEye {
@@ -30,7 +31,8 @@ export const maskHoldReport = (rt: WebgpuPagesRuntime) => (pass: string) =>
  * THE SCENE TRACE `held` BROUGHT UP TO AN IMAGE: made once for its size and file (`ensureSceneTrace`; `why` says what the device's
  * budget refused), its any-hit test reading the atlas, the surfaces' records and the graph frame the rasters read and cutting by the
  * graph masks `maskHold` holds — until the atlas and the sampler are named, the stand-ins, and no placement marked masked —, its table
- * of placements brought level with the cut's roots and its parameters written for the image's `eye`. What the surface cache's lighting
+ * of placements brought level with the cut's roots — their copy words with them once this session draws copies of models' instances
+ * (`WebgpuVisState.drawsCopies`, `sceneCopies.ts`): a session that draws none holds none, whatever another holds — and its parameters written for the image's `eye`. What the surface cache's lighting
  * casts its rays through, and the path tracer through one of its own (`../../pathTracing/ownRays.ts`).
  */
 export function imageSceneTrace(
@@ -49,6 +51,7 @@ export function imageSceneTrace(
     rt.layout.selectionRoots.length,
     selection,
     maskHold,
+    rt.vis.drawsCopies,
   )
   const { sceneTrace } = made
   if (!sceneTrace) return made
@@ -71,6 +74,7 @@ export function imageSceneTrace(
     cacheRootsOf(rt),
     textures && mapsSampler ? sceneMaskOf(rt) : NO_SCENE_CUTOUTS,
     wornActors(rt.context.worldRoots?.surfaces, file.actorRanks),
+    sceneCopiesOf(rt),
   )
   sceneTrace.writeParams(
     traceViewOf(eye.settings, eye.eye, eye.direction, eye.treeRoot, {
