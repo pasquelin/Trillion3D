@@ -99,10 +99,11 @@ const sampling: { rt?: WebgpuPagesRuntime; cam?: EngineCamera } = {}
 const sampleCells: NonNullable<TranslucencyInputs['sampleCells']> = (pass, cascades, dim) =>
   sampleTranslucencyCells(sampling.rt!, sampling.cam!, pass, cascades, dim)
 
-/** Whether the scene's surfaces read the volume: some blended item now in the table is lit from it
- *  (`TransparentTable.volumeReaders`, the count of `readsVolume` items, which grows with the table and starts again from zero when
- *  the table is rebuilt), the setting is on and the lit image is shown. It reads no frame's run count, so the first frame already
- *  asks the passes; it stops once no item of the table reads it. */
+/** Whether the scene's surfaces read the volume: some blended item the pass draws is lit from it
+ *  (`TransparentTable.volumeReaders`, the count of `readsVolume` items, which grows with the table, starts again from zero when
+ *  the table is rebuilt, and counts out the items a class move retired), the setting is on and the lit image is shown. It reads no
+ *  frame's run count, so the first frame already asks the passes; it stops once no drawn item reads it, as `made` does: never asked
+ *  again by a frame's entry for an image that lets it go. */
 const wanted = (rt: WebgpuPagesRuntime, settings: TranslucencyVolumeValues) =>
   settings.translucencyVolume && litImageShown(rt) && !!rt.blendState.table?.volumeReaders
 
