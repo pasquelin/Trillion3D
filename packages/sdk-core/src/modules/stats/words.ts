@@ -2731,6 +2731,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'sorted buffers',
     "The device answered the sorted translucency's buffers: the image takes them, or asks again with fewer samples.",
   ),
+  'cause.settingsWritten': word('settings written', 'A setting the image reads was written.'),
   'cause.shadowSetLost': word('shadow set lost', 'A set of shadow pages was lost.'),
   'cause.shadowNodes': word(
     'shadow nodes',
