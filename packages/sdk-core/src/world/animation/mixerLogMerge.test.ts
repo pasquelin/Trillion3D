@@ -4,10 +4,12 @@ import assert from 'node:assert/strict'
 // new group folds into the last, an update's stretch joined to the one its action's clock goes on
 // from at the same layer, their weights counted by their lengths — a time written, a layer
 // changed, an end or a fade out's end put after its action's records instead —, a seek's poses
-// joined to their actions' there, the later time kept, the others put after.
+// joined to their actions' there, the later time kept, the others put after; one whose root bone
+// or root move changed keeps a group of its own.
 import { animation } from './family.ts'
 import { Mixer, type Action } from './mixer.ts'
-import { FROM, TO, WEIGHT, groupEnd, logOf, numberAt } from './mixerLog.ts'
+import { FROM, KIND, POSED, TO, WEIGHT, logOf, numberAt } from './mixerLog.ts'
+import { groupEnd } from './mixerRich.ts'
 import { Object3D } from '../object/object3d.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
 import { groupsOf, onItsWay } from './mixerSeek.fixture.ts'
@@ -102,6 +104,35 @@ test('past 256 groups a seek folds into the last group too: its poses join those
   assert.deepEqual(posed, ['base', 'base', 'over', 'other'], 'its stretch, then its pose')
   near([numberAt(log, head + 1, FROM), numberAt(log, head + 1, TO)], [2.55, 2.57], 'joined')
   assert.equal(numberAt(log, head + 3, TO), 0.3, 'the later seek of over')
+  assert.equal(numberAt(log, head, KIND), POSED, "the update's group poses the seeks folded in it")
+})
+
+test('past 256 groups a clock played backwards joins its stretches backwards: one stretch from the earlier start down to the later end', () => {
+  const { mixer, actions } = mixerOf('back')
+  Object.assign(actions[0], { time: 100, timeScale: -1 }).play()
+  for (let f = 0; f < 257; f++) mixer.update(0.25)
+  assert.equal(groupsOf(mixer), 256, 'folded into the last')
+  const log = logOf(mixer)!,
+    at = log.actions.length - 1
+  assert.deepEqual(
+    [FROM, TO].map((field) => numberAt(log, at, field)),
+    [36.25, 35.75],
+  )
+})
+
+test('past 256 groups an update folds only into a group that moved the root alike: one after `applyRootMotion` or `rootBone` changed keeps a group of its own, the root moved as it was', () => {
+  const { mixer, actions } = mixerOf('base')
+  actions[0].play()
+  for (let f = 0; f < 256; f++) mixer.update(0.01)
+  assert.equal(groupsOf(mixer), 256, 'each update its own group')
+  mixer.applyRootMotion = true
+  mixer.update(0.01)
+  assert.equal(groupsOf(mixer), 257, 'the root moved by its root motion: a group of its own')
+  mixer.update(0.01)
+  assert.equal(groupsOf(mixer), 257, 'the update after it folded into it')
+  mixer.rootBone = 'Hips'
+  mixer.update(0.01)
+  assert.equal(groupsOf(mixer), 258, 'another root bone: a group of its own')
 })
 
 test("a seek of the actions the update before it moved keeps its own group: only a seek's group is replaced by the seek after it", () => {
@@ -113,5 +144,21 @@ test("a seek of the actions the update before it moved keeps its own group: only
   mixer.update(0.25)
   base.seek(0.75)
   assert.equal(groupsOf(mixer), 3, 'the seek a layer waited on, the update, the seek kept after it')
-  assert.equal(numberAt(logOf(mixer)!, 3, TO), 0.25, "the update's stretch as its clock went")
+  const log = logOf(mixer)!
+  assert.equal(numberAt(log, 3, TO), 0.25, "the update's stretch as its clock went")
+  assert.deepEqual(
+    [0, 2, 4].map((head) => numberAt(log, head, KIND)),
+    [POSED, 0, POSED],
+    'what poses',
+  )
+})
+
+test('a seek of fewer actions than the seek before it keeps its own group: only a seek of the same actions replaces it', () => {
+  const { mixer, actions } = mixerOf('over', 'other'),
+    [over, other] = actions
+  for (const action of actions) Object.assign(action, { layer: 1 }).play()
+  over.seek(0.1)
+  other.stop()
+  over.seek(0.2)
+  assert.equal(groupsOf(mixer), 2, 'the seek of both, then the seek of over alone')
 })

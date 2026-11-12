@@ -3,8 +3,8 @@
 // (`Action.onFinished`), and the stretches of the clip its root motion is read over
 // (`rootMotion.ts`). Only an action that listens or takes root motion walks its stretches: the
 // others move their time alone, as the mixer always did. What the listeners are told is held until
-// the update that passed it ends (`told`), then told in order (`dispatch`), as Unreal dispatches
-// its notifies once its update ended.
+// the update that passed it ends (`told`), then told — its events and laps, then its ends
+// (`dispatch`) — as Unreal dispatches its notifies, then its montages' ends, once its update ended.
 import type { Action } from './mixer.ts'
 import {
   END,
@@ -13,7 +13,6 @@ import {
   LAPS,
   PINGPONG,
   REPEAT,
-  ROOT,
   endsAt,
   finish,
   modeOf,
@@ -31,38 +30,39 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
  * as Unreal's `UAnimSequenceBase::GetAnimNotifies` splits a move at the loop. A `'once'` action
  * whose time moves onto its end stops there (`ends`), its fade and blend out ended with it, told by
  * `onFinished`; one that stands still at its end keeps playing, a held last pose. A driver that
- * ends its actions itself passes `ends` false (`animation.graph`).
+ * ends its actions itself passes `ends` false (`animation.graph`); the mixer's update passes the
+ * root take it samples (`take`), found once.
  */
-export function moveAction(action: Action, to: number, ends = true) {
+export function moveAction(action: Action, to: number, ends = true, take = rootTakeOf(action)) {
   const from = action.time
   if (to === from) return
   action.time = to
   // Read only of an action that walks: one that does not moves its time alone, as it always did.
-  if (walksClip(action)) walkStretch(action, from, to, modeOf(action))
+  if (walksClip(action)) walkStretch(action, from, to, modeOf(action), take)
   if (!ends || !endsAt(action, from, to)) return
   finish(action)
-  if (action.onFinished) told.push(action, END)
+  if (action.onFinished) tell(action, END)
 }
 
-/** Walks what `action`'s clock passed from its time `from` to `to`, its events and root motion,
- *  without moving it, as `mode` says it stood (`modeOf`), its root motion of `bone`: a clock's move
- *  (`moveAction`), or one an update made while the rich update was on its way logged for it
- *  (`Mixer._log`). Only an action that listens or takes root motion walks. */
+/** Holds what `action` tells — an event's name, a lap (`LAP`), its end (`END`) — until the update
+ *  that passed it ends (`told`, `dispatch`). */
+export const tell = (action: Action, what: string | number) => told.push(action, what)
+
+/**
+ * Walks the stretches of `action`'s clip from its time `from` to `to` without moving its clock, by
+ * the loop and the listeners `mode` says it had (`modeOf`), the root motion of `take` taken: a
+ * clock's move (`moveAction`), or one an update made while the rich update was on its way logged
+ * for it (`Mixer._log`). Only an action that listens or takes root motion walks.
+ */
 export function walkStretch(
   action: Action,
   from: number,
   to: number,
   mode: number,
-  bone = action.mixer.rootBone,
+  take: RootTake | null,
 ) {
-  const take = mode & ROOT ? rootTakeOf(action, bone, true) : null
-  if (take || mode & (EVENTS | LAPS)) walkClip(action, from, to, mode, take)
-}
-
-/** Walks the stretches of `action`'s clip from its time `from` to `to`, by the loop of `mode`. */
-function walkClip(action: Action, from: number, to: number, mode: number, take: RootTake | null) {
   const d = action.clip.duration
-  if (!(d > 0)) return
+  if (!(d > 0) || !(take || mode & (EVENTS | LAPS))) return
   if (!(mode & (REPEAT | PINGPONG))) {
     const a = clamp(from, 0, d),
       b = clamp(to, 0, d)
@@ -82,7 +82,7 @@ function walkClip(action: Action, from: number, to: number, mode: number, take: 
         b = lap === last ? to - lap * d : d
       if (pingpong && lap % 2 !== 0) stretch(action, d - a, d - b, false, mode, take)
       else stretch(action, a, b, !pingpong && lap < last, mode, take)
-      if (lap < last && mode & LAPS) told.push(action, LAP)
+      if (lap < last && mode & LAPS) tell(action, LAP)
     }
     return
   }
@@ -96,7 +96,7 @@ function walkClip(action: Action, from: number, to: number, mode: number, take: 
       b = lap === last ? to - lap * d : 0
     if (pingpong && lap % 2 !== 0) stretch(action, d - a, d - b, false, mode, take)
     else stretch(action, a, b, !pingpong && lap > last, mode, take)
-    if (lap > last && mode & LAPS) told.push(action, LAP)
+    if (lap > last && mode & LAPS) tell(action, LAP)
   }
 }
 
@@ -121,29 +121,37 @@ function stretch(
     if (b >= a) {
       for (let i = 0; i < events.length; i++) {
         const t = events[i].time
-        if ((t >= a && t < b) || (closed && t === b)) told.push(action, events[i].name)
+        if ((t >= a && t < b) || (closed && t === b)) tell(action, events[i].name)
       }
     } else
       for (let i = events.length - 1; i >= 0; i--) {
         const t = events[i].time
-        if ((t > b && t <= a) || (closed && t === b)) told.push(action, events[i].name)
+        if ((t > b && t <= a) || (closed && t === b)) tell(action, events[i].name)
       }
   }
   if (take) takeStretch(take, action, a, b)
 }
 
-/** Tells what `told` holds from `from` on, in order — each to its action's listener as it stands
- *  now —, then drops it: the end of an update of the rich kind, and of each update it walks late,
- *  as Unreal's `UAnimInstance::DispatchQueuedAnimEvents`. A listener's own update tells its own. */
+/**
+ * Tells what `told` holds from `from` on — each to its action's listener as it stands now —, then
+ * drops it: the end of an update of the rich kind, and of each update it walks late. As Unreal's
+ * `UAnimInstance::DispatchQueuedAnimEvents` triggers its notifies (`TriggerAnimNotifies`), then
+ * its montages' ends (`TriggerQueuedMontageEvents`), the events and laps go first in the order they
+ * were passed, then the ends (`onFinished`), a fade out's and a `'once'` action's, in theirs. A
+ * listener's own update tells its own. Makes nothing.
+ */
 export function dispatch(from: number) {
+  const end = told.length
   try {
-    for (let i = from; i < told.length; i += 2) {
-      const action = told[i] as Action,
-        what = told[i + 1]
-      if (what === LAP) action.onLoop?.(action)
-      else if (what === END) action.onFinished?.(action)
-      else action.onEvent?.(what as string, action)
-    }
+    for (let pass = LAP; pass <= END; pass++)
+      for (let i = from; i < end; i += 2) {
+        const action = told[i] as Action,
+          what = told[i + 1]
+        if ((what === END) !== (pass === END)) continue
+        if (what === END) action.onFinished?.(action)
+        else if (what === LAP) action.onLoop?.(action)
+        else action.onEvent?.(what as string, action)
+      }
   } finally {
     told.length = from
   }
