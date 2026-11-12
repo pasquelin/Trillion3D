@@ -63,7 +63,7 @@ export function coplanar({ tilt, kept }: CoplanarCase) {
       for (let i = 0; i < both.length && earlierRow < 0; i++)
         if (covers(onlyEarlier, i) && !covers(onlyLater, i)) earlierRow = row(both[i])
       winners.push(
-        both.map((w, i) =>
+        Uint8Array.from(both, (w, i) =>
           covers(onlyEarlier, i) && covers(onlyLater, i) ? (row(w) === earlierRow ? 1 : 2) : 0,
         ),
       )
