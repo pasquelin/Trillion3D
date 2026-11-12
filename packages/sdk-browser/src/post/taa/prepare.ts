@@ -13,7 +13,12 @@ import { dropTaaHistory } from './landing.ts'
 import { grantCapability } from '../../frame/io/drops.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { isCancelled } from '../../session/engine/common.ts'
-import { mainViewGpu, viewGpu, type WebgpuView } from '../../frame/backend/state/view.ts'
+import {
+  breakHeldFrame,
+  mainViewGpu,
+  viewGpu,
+  type WebgpuView,
+} from '../../frame/backend/state/view.ts'
 import { taaWanted } from '../../frame/backend/state/gpu.ts'
 import { TAA_CAPABILITIES } from './capability.ts'
 import { velocityOf } from './velocityFrame.ts'
@@ -179,8 +184,10 @@ export async function rigViewTemporal(
   }
   gpu.temporal = temporal
   joinTargets(rt, gpu)
-  // A capture's pass changes nothing the other views draw.
-  if (!aside) rt.run.gate.resourcesChanged(CAUSE.taaRigged)
+  // The view's own image alone changes, its convergence counted anew by its new pass (`hasHistory`):
+  // its hold breaks, never another view's — no view reads another's history. A capture breaks its
+  // own as its accumulation starts (`startCaptureAccumulation`).
+  if (!aside) breakHeldFrame(rt, view, CAUSE.taaRigged)
   return true
 }
 
