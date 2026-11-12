@@ -132,7 +132,7 @@ test('the table prints the booked sum beside the frame time, the detail the pass
     play: 2,
     segment: 'move',
     ms: 9,
-    othersMs: 4,
+    medianMs: 4,
     ratio: 2.25,
     gauge: { median: 3, max: 5, n: 20 },
   }
@@ -144,7 +144,7 @@ test('the table prints the booked sum beside the frame time, the detail the pass
   )
   assert.ok(
     text.includes(
-      'SLOW SEGMENTS, their play played again and replaced:\n- play 3, move: 9.00 ms against the others’ 4.00 ms (2.25×); GPU gauge through it 3 % median, 5 % highest, 20 readings',
+      'SLOW SEGMENTS, their play played again and replaced:\n- play 3, move: 9.00 ms against the plays’ median 4.00 ms (2.25×); GPU gauge through it 3 % median, 5 % highest, 20 readings',
     ),
   )
   assert.ok(!text.includes('STILL SLOW'), 'none still slow')

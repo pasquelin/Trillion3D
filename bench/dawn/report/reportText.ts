@@ -68,7 +68,7 @@ const timeCells = (segment: Segment, texts: string[]) =>
  *  none for a report older than them. */
 function slowText(report: BenchReport) {
   const line = (one: BenchReport['replayed'][number]) =>
-    `- play ${one.play + 1}, ${one.segment}: ${ms(one.ms)} ms against the others’ ${ms(one.othersMs)} ms (${one.ratio.toFixed(2)}×); GPU gauge through it ${one.gauge ? `${one.gauge.median} % median, ${one.gauge.max} % highest, ${one.gauge.n} readings` : 'unread'}`
+    `- play ${one.play + 1}, ${one.segment}: ${ms(one.ms)} ms against the plays’ median ${ms(one.medianMs)} ms (${one.ratio.toFixed(2)}×); GPU gauge through it ${one.gauge ? `${one.gauge.median} % median, ${one.gauge.max} % highest, ${one.gauge.n} readings` : 'unread'}`
   const { replayed = [], slow = [] } = report
   return [
     ...(replayed.length
