@@ -123,10 +123,10 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
 
 7. Post render (`vsm/pageManagementEncode.ts:encodeVsmAfterRaster`): the raster's marks folded into
    the pages' words, the static layer of the pages that drew it merged into slice 0, then the edge
-   bounds of every page the frame cleared, drew or merged built from slice 0 — its nearest and its
+   bounds of every page of a sun's map the frame cleared, drew or merged built from slice 0 — its nearest and its
    farthest depth every 4×4 texels, two words a tile, an eighth of a slice (`vsm/edgeBoundsWgsl.ts`,
-   `physicalPagesWgsl.ts:edgeBuild`, listed by `selectMerges` from the pages' drawn bits); a frame
-   that wrote no page lists none and builds nothing, and a word never built reads as no bound. Then
+   `physicalPagesWgsl.ts:edgeBuild`, listed by `selectMerges` from the pages' drawn bits and their map's kind); a frame
+   that wrote no sun's page lists none and builds nothing, and a word never built reads as no bound. Then
    projection into the suns' and local lights' masks (`projection/projectionPass.ts`,
    `projection/projectionWgsl.ts`, `trace/traceWgsl.ts`): a sun of no ray answers each pixel's
    filtered window from those bounds where they decide it, and reads its sixteen taps elsewhere; a
