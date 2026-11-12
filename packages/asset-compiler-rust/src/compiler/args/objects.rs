@@ -23,7 +23,7 @@
 //! here once; what does not read is the job's refusal (`INVALID_OPTIONS`,
 //! `validate_compile_options`), never the batch's — a node's `extras` setting that does not read
 //! included, when the node is resolved.
-use super::name_match::{present, NameMatch, NodeNames, Rules};
+use super::name_match::{present, NodeNames, Rules};
 use super::partition::grid_name_of;
 use super::reader::Reader;
 use super::*;
@@ -73,7 +73,7 @@ impl ObjectSetting {
 /// The settings one source names, each none where it names none; `skinned` names its instance,
 /// or none for `false`.
 #[derive(Clone, Debug, Default)]
-struct Named {
+pub(crate) struct Named {
     spatially_loaded: Option<bool>,
     skinned: Option<Option<SkinnedInstance>>,
     draw_distance: Option<Option<DrawDistance>>,
@@ -152,7 +152,9 @@ impl Named {
 /// cache identity; none for none.
 #[derive(Clone, Debug, Default)]
 pub struct ObjectSettings {
-    rules: Rules<Named>,
+    /// What named the settings (`identity`, the cache key's) and the match of each rule naming
+    /// objects (`matchers`).
+    pub(crate) rules: Rules<Named>,
 }
 
 impl ObjectSettings {
@@ -161,19 +163,7 @@ impl ObjectSettings {
     pub fn read(value: Option<&Value>) -> std::result::Result<Self, String> {
         let settings: &[&str] = &OBJECT_SETTINGS;
         let names = (OBJECT_SETTINGS_FIELD, settings, OBJECT_SETTINGS_OBJECTS);
-        Rules::read(value, names, Named::of)
-            .map(|rules| Self { rules })
-            .map_err(|e| e.message)
-    }
-
-    /// What named the settings, for the cache key: `None` when the job names none.
-    pub fn identity(&self) -> Option<&Value> {
-        self.rules.identity()
-    }
-
-    /// The match of each rule naming objects, in order.
-    pub(crate) fn matchers(&self) -> impl Iterator<Item = &NameMatch> {
-        self.rules.matchers()
+        Rules::read_for_job(value, names, Named::of).map(|rules| Self { rules })
     }
 
     /// Whether `map`, an object's own settings as a node's `extras` holds them, reads as `node`

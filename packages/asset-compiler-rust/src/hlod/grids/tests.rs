@@ -6,6 +6,17 @@ fn read(job: Value) -> std::result::Result<PartitionGrid, String> {
     PartitionGrid::read(job.as_object().expect("a job"))
 }
 
+/// A chain of three instanced layers, `near`, `trees` and `rocks`, under the approximate `far`.
+fn near_trees_rocks_far() -> Hlod {
+    let chain = json!({"layers": [
+        {"name": "near", "builder": "instanced", "parent": "far"},
+        {"name": "trees", "builder": "instanced", "parent": "far"},
+        {"name": "rocks", "builder": "instanced", "parent": "far"},
+        {"name": "far", "builder": "approximate"},
+    ], "default": "near"});
+    Hlod::read(Some(&chain)).expect("the chain reads")
+}
+
 #[test]
 fn a_main_grid_has_grids_for_the_layers_it_lists_and_for_those_alone() {
     let hlod = crate::tests::fixtures::hlod_chain();
@@ -34,13 +45,7 @@ fn a_main_grid_has_grids_for_the_layers_it_lists_and_for_those_alone() {
 
 #[test]
 fn a_grid_of_layers_own_streams_its_layers_at_their_level_its_sizes_else_the_levels() {
-    let chain = json!({"layers": [
-        {"name": "near", "builder": "instanced", "parent": "far"},
-        {"name": "trees", "builder": "instanced", "parent": "far"},
-        {"name": "rocks", "builder": "instanced", "parent": "far"},
-        {"name": "far", "builder": "approximate"},
-    ], "default": "near"});
-    let hlod = Hlod::read(Some(&chain)).expect("the chain reads");
+    let hlod = near_trees_rocks_far();
     let job = json!({"partitionGrid": {"cellSize": 100, "loadingRange": 200,
         "hlodGrids": [{"cellSize": 300, "loadingRange": 350}],
         "hlodLayerGrids": [{"layers": ["trees", "rocks"], "loadingRange": 900}]}});
@@ -250,13 +255,7 @@ fn a_layer_no_job_layer_bears_or_a_square_scheme_refuses_the_list() {
 // layer's (`main:layer`); under `spatialHash` `HLOD<level>_<cell side>m_<loading range>m`.
 #[test]
 fn each_grid_is_named_as_the_reference_names_its_runtime_grid() {
-    let chain = json!({"layers": [
-        {"name": "near", "builder": "instanced", "parent": "far"},
-        {"name": "trees", "builder": "instanced", "parent": "far"},
-        {"name": "rocks", "builder": "instanced", "parent": "far"},
-        {"name": "far", "builder": "approximate"},
-    ], "default": "near"});
-    let hlod = Hlod::read(Some(&chain)).expect("the chain reads");
+    let hlod = near_trees_rocks_far();
     let levels = hlod.levels([0, 1, 2]);
     let job = json!({"partitionGrid": {"cellSize": 100, "loadingRange": 200,
         "hlodLayerGrids": [{"layers": ["trees", "rocks"], "loadingRange": 900}]}});

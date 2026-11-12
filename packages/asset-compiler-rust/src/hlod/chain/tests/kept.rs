@@ -6,20 +6,7 @@ use crate::hlod::chain::builds::Wears;
 
 /// A chain of three merged levels over HLOD 0, each keeping its materials.
 fn kept_chain() -> crate::Hlod {
-    let merged = |level: usize| {
-        let mut layer = json!({"name": format!("hlod{level}"), "builder": "merge"});
-        match level {
-            3 => layer["spatiallyLoaded"] = json!(false),
-            _ => layer["parent"] = json!(format!("hlod{}", level + 1)),
-        }
-        layer
-    };
-    let chain = json!({
-        "layers": [{"name": "hlod0", "builder": "instanced", "parent": "hlod1"},
-            merged(1), merged(2), merged(3)],
-        "default": "hlod0"
-    });
-    crate::Hlod::read(Some(&chain)).expect("the chain reads")
+    merged_levels(|level| json!({"name": format!("hlod{level}"), "builder": "merge"}))
 }
 
 /// The materials the merged actors of one tile under `kept_chain` wear, its two materials in the

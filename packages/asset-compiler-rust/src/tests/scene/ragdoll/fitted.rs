@@ -237,7 +237,7 @@ fn a_hat_or_a_staff_held_never_makes_the_body_heavier() {
         [0.76, 2.4, 0.0],
         [0.015, 0.015],
     );
-    for rig in [Rig::Mixamo, Rig::Mannequin] {
+    for rig in [Rig::Namespaced, Rig::Mannequin] {
         let (bare, total) = masses(&parts(&humanoid(rig)));
         for worn in [hat.clone(), staff.clone()] {
             let key = worn.0.clone();

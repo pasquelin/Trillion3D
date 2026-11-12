@@ -77,8 +77,10 @@ fn a_part_bends_about_its_twist_across_its_bend_where_that_is_bend_across_long()
         hinge: None,
     };
     let plane_at = |bend_across: f64| {
-        let mut laws = RagdollLaws::default();
-        laws.bend_across = bend_across;
+        let laws = RagdollLaws {
+            bend_across,
+            ..Default::default()
+        };
         joint(&rest, ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0]), &laws).plane
     };
     // Shorter than the default: the body's left across the twist; at 0.1, `t × D`, straight down.
