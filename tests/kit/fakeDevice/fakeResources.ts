@@ -91,27 +91,27 @@ export function copyTexels(
     }
 }
 
-/** A texture as the device makes it: its descriptor, its size read out — a `GPUExtent3D`, as a
- *  dictionary or a sequence —, the views made of it, each naming it (`texture`, not enumerated). */
+/** A texture as the device makes it of the descriptor it took (`asWebgpuDevice`): that descriptor,
+ *  its size read out — a `GPUExtent3D`, as a dictionary or a sequence —, the views made of it,
+ *  each the descriptor the device took (`validation.ts`) over the texture's format, and naming it
+ *  (`texture`, not enumerated). */
 export function texture(descriptor: GPUTextureDescriptor, destroyed: Array<{ label?: string }>) {
   const [width, height, depthOrArrayLayers] = textureExtent(descriptor.size)
-  const made: FakeTexture = {
-    ...descriptor,
+  const made: FakeTexture = Object.assign(descriptor, {
     label: untag(descriptor.label),
     width,
     height,
     depthOrArrayLayers,
     mipLevelCount: descriptor.mipLevelCount ?? 1,
     views: [],
-    createView(view?: GPUTextureViewDescriptor) {
-      const seen = Object.defineProperty({ format: descriptor.format, ...view }, 'texture', {
-        value: made,
-      })
+    createView(view: GPUTextureViewDescriptor = {}) {
+      view.format ??= made.format
+      const seen = Object.defineProperty(view, 'texture', { value: made })
       made.views.push(seen)
       return seen
     },
     destroy: () => void destroyed.push(made),
-  }
+  })
   return made
 }
 
@@ -124,23 +124,3 @@ export const withGroups = <P extends object>(pipeline: P, layout: GPUPipelineLay
     writable: true,
     configurable: true,
   })
-
-/** A write's descriptors as they stood when the queue read them, as a device reads them when called:
- *  a writer may fill the same ones again for its next write. */
-export const readDescriptors = (
-  destination: GPUTexelCopyTextureInfo,
-  layout: GPUTexelCopyBufferLayout,
-  size: GPUExtent3D,
-) => ({
-  destination: { ...destination, origin: copied(destination.origin) },
-  layout: { ...layout },
-  size: copied(size),
-})
-
-/** An origin or an extent as it stood: a list copied, a dictionary too. */
-const copied = <T extends GPUOrigin3D | GPUExtent3D | undefined>(at: T): T =>
-  (at === undefined
-    ? at
-    : Symbol.iterator in Object(at)
-      ? [...(at as Iterable<number>)]
-      : { ...at }) as T

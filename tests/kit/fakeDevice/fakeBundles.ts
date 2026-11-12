@@ -1,12 +1,16 @@
+import type { PassCommands } from './fakeRenderPass.ts'
+import { taking } from './takenArgs.ts'
+
 /**
  * Render bundles as the kits' devices make them: a bundle encoder records each command it takes,
- * in order, and the bundle it finishes is that list with the layout it was made for. A kit pass
- * replays it on itself (`replayBundles`): what a test observes of a pass — pipelines, groups,
- * draws, usage scopes — is what the bundle's commands would have done there.
+ * in order, with its arguments as a device takes them (`taking`), and the bundle it finishes is
+ * that list with the layout it was made for. A kit pass replays it on itself (`replayBundles`):
+ * what a test observes of a pass — pipelines, groups, draws, usage scopes — is what the bundle's
+ * commands would have done there.
  */
 type FakeBundle = {
   descriptor: GPURenderBundleEncoderDescriptor
-  commands: Array<[string, unknown[]]>
+  commands: PassCommands
 }
 
 /** The commands a bundle encoder takes: those of a pass but its pass-level state. */
@@ -24,17 +28,17 @@ const COMMANDS = [
   'insertDebugMarker',
 ] as const
 
+/** Each command of a bundle encoder as a no-op: the table each encoder records from. */
+const NO_OPS = COMMANDS.map((name) => [name, () => {}] as const)
+
 /** A bundle encoder for `descriptor`, each bundle it finishes pushed on `made` when given. */
 export function fakeBundleEncoder(
   descriptor: GPURenderBundleEncoderDescriptor,
   made?: FakeBundle[],
 ): GPURenderBundleEncoder {
   const bundle: FakeBundle = { descriptor, commands: [] }
-  const encoder: Record<string, unknown> = {
-    finish: () => (made?.push(bundle), bundle),
-  }
-  for (const name of COMMANDS)
-    encoder[name] = (...args: unknown[]) => void bundle.commands.push([name, args])
+  const encoder: Record<string, () => unknown> = taking(Object.fromEntries(NO_OPS), bundle.commands)
+  encoder.finish = () => (made?.push(bundle), bundle)
   return encoder as unknown as GPURenderBundleEncoder
 }
 

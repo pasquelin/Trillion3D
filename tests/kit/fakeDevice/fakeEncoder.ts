@@ -8,14 +8,9 @@ import type {
   FakeTextureBufferCopy,
   FakeTextureCopy,
 } from './fakeRecords.ts'
-import {
-  recordCommands,
-  renderPass,
-  type FakeDraw,
-  type FakePass,
-  type PassCommands,
-} from './fakeRenderPass.ts'
+import { renderPass, type FakeDraw, type FakePass, type PassCommands } from './fakeRenderPass.ts'
 import { copyTexels } from './fakeResources.ts'
+import { taking } from './takenArgs.ts'
 import {
   TIMED_APART,
   TIMED_ENCODER,
@@ -117,7 +112,7 @@ export function createFakeCommandEncoderFactory(
                 simulateComputeDispatch(pipeline, bind, packed, offsets, call.direct, call.rows)),
           )
         }
-        return recordCommands(
+        return taking(
           {
             setPipeline(next: { entryPoint: string }) {
               computePipeline = next
