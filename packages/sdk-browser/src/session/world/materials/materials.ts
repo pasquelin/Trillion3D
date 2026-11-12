@@ -110,7 +110,7 @@ export function createWorldMaterials(
     domainNotDrawn,
     copied,
   }
-  const { entries, sources, repainted } = state
+  const { entries, repainted } = state
   return joined({
     counts: state.counts,
     entryOf: (material: Material): MaterialEntry => entryOf(state, material),
@@ -139,17 +139,7 @@ export function createWorldMaterials(
       return taken
     },
     /** Forgets the entries no session and no mesh uses any more, their surfaces given back. */
-    keep(used: ReadonlySet<MaterialEntry>) {
-      const dropped: MaterialEntry[] = []
-      for (const [key, entry] of entries)
-        if (!used.has(entry)) {
-          entries.delete(key)
-          sources.delete(entry)
-          repainted.delete(entry)
-          dropped.push(entry)
-        }
-      release(dropped)
-    },
+    keep: (used: ReadonlySet<MaterialEntry>) => keepUsed(state, used),
     /** The world is gone: every surface it built is given back. */
     dispose() {
       release(entries.values())
@@ -181,6 +171,21 @@ export type MaterialsState = {
   domainNotDrawn: (domain: string, reason: string) => void
   /** Told the graph of each copy the table makes. */
   copied: (graph: MaterialGraph) => void
+}
+
+/** Forgets the entries of `state` that `used` does not hold — their sources and their repaint with
+ *  them —, their surfaces given back. */
+function keepUsed(state: MaterialsState, used: ReadonlySet<MaterialEntry>) {
+  const { entries, sources, repainted } = state
+  const dropped: MaterialEntry[] = []
+  for (const [key, entry] of entries)
+    if (!used.has(entry)) {
+      entries.delete(key)
+      sources.delete(entry)
+      repainted.delete(entry)
+      dropped.push(entry)
+    }
+  release(dropped)
 }
 
 /** Says each parameter `material` holds that no surface draws, and its domain where no surface
