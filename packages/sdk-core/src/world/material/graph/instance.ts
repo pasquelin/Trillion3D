@@ -1,6 +1,6 @@
 import type { Texture } from '../../texture/texture.ts'
 import { MaterialGraph } from './api.ts'
-import type { ParameterValue } from './graph.ts'
+import { ownParameter, type ParameterValue } from './graph.ts'
 import { graphError } from './valueType.ts'
 
 /** The refusal of a write an instance does not make: its program is its parent's; a node refused
@@ -129,5 +129,6 @@ export function heldCopy(graph: MaterialGraph): MaterialGraph {
   let held = frozen.get(parent)
   if (held?.version !== parent.version)
     frozen.set(parent, (held = { version: parent.version, copy: parent.clone() }))
-  return new GraphInstance(held.copy, Object.fromEntries(graph.overrides))
+  const own = [...graph.overrides].map(([name, value]) => [name, ownParameter(value)] as const)
+  return new GraphInstance(held.copy, Object.fromEntries(own))
 }

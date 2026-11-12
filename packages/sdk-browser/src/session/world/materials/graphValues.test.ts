@@ -138,6 +138,28 @@ test('a vector written with the numbers the entry holds is no write; one written
   )
 })
 
+test('an entry owns its vectors from its making: numbers held repaint nothing, none made per write', () => {
+  const table = createWorldMaterials()
+  const g = material.graph('surface')
+  const tint = g.vectorParameter('tint', [1, 1, 1, 1])
+  g.output('baseColor', g.multiply(tint, g.vectorParameter('glow', [0, 0, 0, 1])))
+  g.set('tint', [1, 0, 0, 1])
+  g.set('glow', [0, 1, 0, 1])
+  const lamp = material.meshStandard({ graph: g })
+  const entry = table.entryOf(lamp)
+  g.set('tint', [1, 0, 0, 1])
+  table.writeValues(lamp)
+  assert.deepEqual(table.takeRepainted(), [], 'the numbers held: nothing')
+  const owned = entry.material.graph!.values.get('tint')
+  for (let frame = 1; frame <= 3; frame++) {
+    g.set('tint', [frame, 0, 0, 1])
+    table.writeValues(lamp)
+  }
+  assert.equal(entry.material.graph!.values.get('tint'), owned, 'written into its own array')
+  assert.deepEqual(owned, [3, 0, 0, 1])
+  assert.deepEqual(table.takeRepainted(), [{ entry, values: true }])
+})
+
 test('values the table cannot take in place are read again as any write', async (t) => {
   const wind = material.parameterCollection('Breeze', { strength: 0.5 })
   t.after(() => wind.dispose())

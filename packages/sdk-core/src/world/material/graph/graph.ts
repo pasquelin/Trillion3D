@@ -52,6 +52,15 @@ let made = 0
 /** A value a parameter takes: a scalar, a colour or vector, or a texture. */
 export type ParameterValue = number | readonly number[] | Texture
 
+/** Whether a parameter value is a colour or vector: numbers in an array, not a number or a texture. */
+export const isVectorValue = (value: unknown): value is readonly number[] =>
+  typeof value === 'object' && value !== null && !(value as Partial<Texture>).isTexture
+
+/** A parameter value as a copy holds it: a colour or vector in an array of its own — the page may
+ *  write its array in place —, a number or a texture itself. */
+export const ownParameter = (value: ParameterValue): ParameterValue =>
+  isVectorValue(value) ? Array.from(value) : value
+
 const sameKind = (given: NodeProp, start: NodeProp) =>
   Array.isArray(start)
     ? Array.isArray(given) && given.every((n) => Number.isFinite(n))
