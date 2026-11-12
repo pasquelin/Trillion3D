@@ -108,11 +108,20 @@ impl Materials {
             None => json!({}),
         };
         let mut entry = material_entry(&source, key.1);
-        // What the file declares and the image does not show, told once for the material.
-        for code in physical::unrendered(&source) {
-            let told = json!({"code": code, "material": source.get("name")});
-            if !self.ignored.contains(&told) {
-                self.ignored.push(told);
+        // What the file declares and the image does not show, told once for the material, by its
+        // rank and in words, as every warning of the tables is (the default material declares
+        // none).
+        if let Some(id) = declared {
+            let label = match name_of(&source) {
+                "" => id.to_string(),
+                name => name.to_string(),
+            };
+            for (code, what) in physical::unrendered(&source) {
+                let message = format!("material {label}: {what}");
+                let told = json!({"code": code, "material": id, "message": message});
+                if !self.ignored.contains(&told) {
+                    self.ignored.push(told);
+                }
             }
         }
         if let Some(&level) = declared
