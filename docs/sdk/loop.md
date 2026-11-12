@@ -2,10 +2,12 @@
 
 The world draws a frame on every display tick while the page shows. A hidden page, `maxFrameRate`
 and the frames' own cost space them: a scene the device cannot draw on every tick is drawn on every
-second, third… one, each image shown as long — two seconds of frames more than a tenth late slow it
-to the ticks the frames' cost fits, two seconds none late with a refresh to spare bring it back
-(the reference's frame pacer, Swappy's automatic swap interval). An `'auto'` render scale that can
-still lower its cost fits it to the tick first. `onFrame` is the per-frame hook.
+second, third… one, each image shown as long, on the fewest ticks the frames' cost and 1 ms fit —
+more than a tenth of two seconds of frames late slow it, in one step, to the ticks the frames since
+the first late one fit; none late, it comes back as soon as the two seconds' mean cost fits fewer
+(the automatic swap interval of the reference's mobile frame pacer). Images withheld while the view
+loads pace nothing: the play is paced by its own cost from its first image. An `'auto'` render scale
+that can still lower its cost fits it to the tick first. `onFrame` is the per-frame hook.
 
 ```js
 // 1. The world leads; you give it work per frame.

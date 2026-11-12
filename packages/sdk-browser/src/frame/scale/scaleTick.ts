@@ -23,9 +23,9 @@ export interface ScaleParts {
  * dynamic resolution has nothing to record, its history forgotten and its fraction back to 1 —
  * the frame drawn at the bounds' maximum, since without a cost to fit there is no reason to draw
  * below it —, and the pace back at every refresh. A frame drawn on a known refresh is one of the
- * pace's (`paceDrawn`).
+ * pace's (`paceDrawn`), but one whose image the page is not shown (`withheld`).
  */
-export function tickScale(p: ScaleParts, now: number, timed: boolean) {
+export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: boolean) {
   const { w, refresh, cap } = p,
     moved = displayMoved(p.display)
   if (moved) {
@@ -48,16 +48,19 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean) {
   // A display frame began: another call in the same frame (gap 0) moves nothing.
   if (!(refresh.gap > 0)) return
   w.holding = false
-  if (refresh.settled) paceDrawn(p, now, period)
+  if (refresh.settled) paceDrawn(p, now, period, withheld)
   cap.drawnAt = now
 }
 
 /** A frame drawn at `now` on a refresh of `period` ms, one of the pace's where the pace is the
  *  loop's to set: a scale the dynamic resolution can still lower is fitted to the cap's interval by
- *  it, the pace at every refresh meanwhile; a fixed scale, or one at its least, is not. */
-function paceDrawn(p: ScaleParts, now: number, period: number) {
+ *  it, the pace at every refresh meanwhile; a fixed scale, or one at its least, is not. Nor is a
+ *  frame whose image is `withheld` while the view loads (`../loop/firstImage.ts`): the page sees
+ *  no cadence of it, and its images — streaming, compiling, filling caches — are the opening's,
+ *  not the cost of the play the pace is for; the load runs unpaced, the window starts at its end. */
+function paceDrawn(p: ScaleParts, now: number, period: number, withheld: boolean) {
   const { w, cap, refresh } = p
-  if (w.bounds.auto && Math.min(w.s, w.max) > w.bounds.min) resetPace(cap.pace)
+  if (withheld || (w.bounds.auto && Math.min(w.s, w.max) > w.bounds.min)) resetPace(cap.pace)
   else paceFrame(cap.pace, now, refresh.gap, period, spans(cap))
 }
 
