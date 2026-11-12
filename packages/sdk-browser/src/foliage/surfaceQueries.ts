@@ -186,31 +186,11 @@ function rayModel(model: Model) {
   if (testOne(model, best.ray!.options)) eachWorld(rayInto, rayMeets, rayWorld)
 }
 
-/**
- * The nearest triangle of the surfaces the scene's models hold the ray meets, at once
- * (`world.raycastNow`, the reference's line trace against complex collision): each model tested
- * (`testOne`) at each of its worlds (`eachWorld`) — a model's instances at each copy drawn, found
- * by the boxes of their index (`copyIndex.ts`) —, either face, within the reach; `null` for none.
- * The ray is checked at its door (`rayQuery`) and taken into each world's frame, its parameter
- * kept: no rounding of a hit's distance by a scale. Cost: per model, a box test — for a model's
- * instances, the index's nodes and copies whose boxes the ray meets before the best hit —; per tile
- * its box meets, a walk of its tree. The walk makes nothing — no record a model, a copy or a tile
- * —: what is made is the answer.
- */
-export function raycastNow(models: Models, query: RayQuery): SurfaceHit | null {
-  best.ray = query
-  reached[0] = query.reach
-  best.model = best.held = undefined
-  best.index = OWN
-  best.tile = best.slot = -1
-  models.forEach(rayModel)
-  forgetTested()
-  best.ray = undefined
-  // Read as the walk left it: `rayModel` writes it, which the compiler does not follow.
-  const held = best.held as HeldSurface | undefined
+/** The answer of the ray `query` once its walk is done: its best hit, `null` for none. */
+function bestHit({ origin: o, direction: d }: RayQuery): SurfaceHit | null {
+  const held = best.held
   if (!held) return null
   const tile = held.tiles[best.tile],
-    { origin: o, direction: d } = query,
     t = reached[0]
   const hit: SurfaceHit = {
     object: best.model!,
@@ -223,6 +203,31 @@ export function raycastNow(models: Models, query: RayQuery): SurfaceHit | null {
   }
   // A copy's rank where a copy was hit; a placement's answer names none, as `world.raycast`'s.
   if (best.index !== OWN) hit.instanceId = best.index
-  best.model = best.held = undefined
   return hit
+}
+
+/**
+ * The nearest triangle of the surfaces the scene's models hold the ray meets, at once
+ * (`world.raycastNow`, the reference's line trace against complex collision): each model tested
+ * (`testOne`) at each of its worlds (`eachWorld`) — a model's instances at each copy drawn, found
+ * by the boxes of their index (`copyIndex.ts`) —, either face, within the reach; `null` for none.
+ * The ray is checked at its door (`rayQuery`) and taken into each world's frame, its parameter
+ * kept: no rounding of a hit's distance by a scale. Cost: per model, a box test — for a model's
+ * instances, the index's nodes and copies whose boxes the ray meets before the best hit —; per tile
+ * its box meets, a walk of its tree. The walk makes nothing — no record a model, a copy or a tile
+ * —: what is made is the answer. No model is held past the query, one that throws — a page's
+ * getter, its `_collides` — included.
+ */
+export function raycastNow(models: Models, query: RayQuery): SurfaceHit | null {
+  best.ray = query
+  reached[0] = query.reach
+  best.index = OWN
+  best.tile = best.slot = -1
+  try {
+    models.forEach(rayModel)
+    return bestHit(query)
+  } finally {
+    forgetTested()
+    best.ray = best.model = best.held = undefined
+  }
 }

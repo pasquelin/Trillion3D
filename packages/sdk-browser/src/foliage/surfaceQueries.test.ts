@@ -16,6 +16,7 @@ import { raycastNow, type OverlapBox, type SurfaceQueryOptions } from './surface
 import { overlapNow } from './surfaceOverlap.ts'
 import { boxQuery, rayQuery } from './surfaceInputs.ts'
 import { FLOOR, FLOOR_TRIANGLES, served, surfaceBytes } from './surface.fixture.ts'
+import { one } from './surfaceWalk.ts'
 import { markHelper } from '../session/world/helperMark.ts'
 
 /** The queries as a world asks them, each input through its door (`surfaceInputs.ts`). */
@@ -176,6 +177,27 @@ test('a node set to collide with nothing is passed by, as the physics passes it,
   assert.deepEqual([cast([rock], down)?.node, meet([rock], box)?.node], [4, 4])
   rock.collision = false
   assert.equal(cast([rock], down), null, 'a model that collides with nothing, none of it')
+})
+
+test('a query a model throws in holds no model past it, the one it hit before included', async (t) => {
+  served(t)
+  const scene = new Object3D()
+  const rock = model(scene, { base: 'https://models.test/before/' })
+  const broken = model(scene, { base: 'https://models.test/broken/' })
+  scene.updateMatrixWorld(true)
+  await Promise.all([modelSurface(rock), modelSurface(broken)])
+  // A page's model whose read of what collides throws, tested after the one the ray hits.
+  broken._collides = () => {
+    throw new Error('a page defect')
+  }
+  const down = new Ray(new Vector3(0.5, 10, 0), new Vector3(0, -1, 0))
+  const box = { center: { x: 0.5, y: 4, z: 0 }, halfExtents: { x: 0.25, y: 0.25, z: 0.25 } }
+  // Compared, never inspected: a model's graph printed whole is no failure message.
+  assert.throws(() => cast([rock, broken], down), /a page defect/)
+  assert.ok(one.model === undefined, 'the ray’s model tested let go')
+  assert.throws(() => meet([broken, rock], box), /a page defect/)
+  assert.ok(one.model === undefined, 'the box’s')
+  assert.equal(cast([rock], down)?.node, 4, 'the next query answers')
 })
 
 test('every tile’s file is asked at once, before the first arrives; a refused one rejects the surface', async (t) => {
