@@ -113,18 +113,22 @@ function takePart(rt: WebgpuPagesCore, device: GPUDevice, encoder: GPUCommandEnc
  * wrote — and its answer is the image's. Whatever happened, each held part is settled before the
  * answer is given, in the order they were opened, ahead of the last part (`submitColorCopy`): one
  * the queue took commits what its passes advanced (`settleSubmitted`), one never asked is dropped.
- * An image that was not cut is `takePart` of `encoder`.
+ * An image that was not cut is `takePart` of `encoder`. A cut image the queue took a part of counts
+ * once, with the parts it took (`FrameMetrics.imagesCut`, `imageCutParts`).
  */
 function takeImage(rt: WebgpuPagesCore, device: GPUDevice, encoder: GPUCommandEncoder) {
   const held = heldBefore.get(encoder)
   if (!held) return takePart(rt, device, encoder)
   heldBefore.delete(encoder)
-  let taken: boolean | 'refused' = true
+  let taken: boolean | 'refused' = true,
+    sent = 0
   try {
     for (let at = 0; at < held.length && taken === true; at++)
-      taken = takePart(rt, device, held[at]!)
-    if (taken === true) taken = takePart(rt, device, encoder)
+      if ((taken = takePart(rt, device, held[at]!)) === true) sent++
+    if (taken === true && (taken = takePart(rt, device, encoder)) === true) sent++
   } finally {
+    if (sent) rt.run.imagesCut++
+    rt.run.imageCutParts += sent
     runAll(
       held.map((part) => () => {
         const reached = answers.get(part)

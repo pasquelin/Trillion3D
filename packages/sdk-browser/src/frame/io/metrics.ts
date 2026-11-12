@@ -162,8 +162,8 @@ function writeImageMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
 
 /** The main view's images held empty, in all and by answer, and the answer holding it now
  *  (`noteHeldEmpty`); the programs its device was asked since the first image was shown
- *  (`programsAsked`, none before it) and the last one's label. Integers and names already made:
- *  nothing is built. */
+ *  (`programsAsked`, none before it) and the last one's label; the images cut at their fills and
+ *  their parts (`takeImage`). Integers and names already made: nothing is built. */
 function writeHeldMetrics({ run, gpu }: WebgpuPagesRuntime, out: PublishedMetrics) {
   out.imagesHeldEmpty = run.imagesHeldEmpty
   out.heldEmptyByAnswer = run.heldEmptyByAnswer
@@ -171,6 +171,8 @@ function writeHeldMetrics({ run, gpu }: WebgpuPagesRuntime, out: PublishedMetric
   const late = run.initialLoad ? 0 : programsAsked(gpu.device) - run.programsAskedBefore
   out.programsAskedLate = late
   out.lastProgramAskedLate = late > 0 ? lastProgramAsked(gpu.device) : null
+  out.imagesCut = run.imagesCut
+  out.imageCutParts = run.imageCutParts
 }
 
 /** What the cut drew of the image, what its pages hold, and what the streaming's requests walked. */
