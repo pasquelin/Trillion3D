@@ -103,13 +103,19 @@ test("a window past the clip's end closes at the end: a repeat's seam, a once ac
   once.mixer.update(0.8)
   once.mixer.update(0.4)
   assert.deepEqual(once.told, ['late', '/late', 'end'])
-  // One opening past the clip's end is never entered, either way.
+  // One opening past the clip's end stands at that end, as the compiler moves it: entered as a move
+  // reaches it, left at the seam; a clock going back from the end never enters it.
+  const ahead = heard([{ name: 'past', time: 1.5, duration: 1 }])
+  ahead.action.play()
+  ahead.mixer.update(0.9)
+  ahead.mixer.update(0.2)
+  assert.deepEqual(ahead.told, ['past', 'loop', '/past'], 'forward, at the end')
   const past = heard([{ name: 'past', time: 1.5, duration: 1 }])
   past.action.timeScale = -1
   past.action.time = 2
   past.action.play()
   past.mixer.update(1.5)
-  assert.deepEqual(past.told, ['loop'])
+  assert.deepEqual(past.told, ['loop'], 'backward')
 })
 
 test('a ping-pong turning inside a window opens it once and closes it as it leaves', () => {

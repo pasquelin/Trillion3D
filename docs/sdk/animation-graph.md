@@ -33,10 +33,11 @@ action also has, as Unreal's animation system has them:
   ([Clip events](../compiler/clip-events.md#clip-events)).
   `action.onEvent(name, action)` hears each event its clock passes, either way, laps split as
   Unreal splits a notify range — an event where the clock starts is told, one where it arrives waits
-  for the next move —, and each window (from its time to its time plus its duration, the clip's end
-  at most) a move overlaps while it is not open, as Unreal opens a notify state its frame's range
-  meets: entered from either side, or from inside — after a seek, a play or a fade in from its
-  middle, a weight back above the threshold, a blend's new leader. `action.onEventEnd(name, action)`
+  for the next move, one past the clip's end at that end, as the compiler moves it —, and each
+  window (from its time to its time plus its duration, the clip's end at most) a move overlaps
+  while it is not open, as Unreal opens a notify state its frame's range meets: entered from either
+  side, or from inside — after a seek, a play or a fade in from its middle, a weight back above the
+  threshold, a blend's new leader. `action.onEventEnd(name, action)`
   hears each window it opened close (Unreal's `NotifyBegin` and `NotifyEnd`): once a move or a seek
   leaves the clock outside it — a window a repeat's seam passes through, or a seek lands in, stays
   open, as Unreal's `SetPosition` sets the time alone —, or as the action stops, fades out, is

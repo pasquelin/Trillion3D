@@ -38,7 +38,8 @@ event, the clip, its other events and the job going on. A clip with none carries
 
 glTF gives a clip the length of its last key: an event at or past it is moved onto it, as Unreal's
 `UAnimSequenceBase::ClampNotifiesAtEndOfSequence` moves a notify past its sequence's end, so it is
-told as each lap ends rather than never.
+told as each lap ends rather than never; an action tells one a page's clip holds past its end the
+same way, so a clip exported and compiled again tells it where it did.
 
 The engine's glTF export writes the same layout (`scene.exportGlb(root, { animations: [clip] })`,
 [glTF export](../engine/gltf-export.md#gltf-export)), and keeps the clip's `duration` as its length:

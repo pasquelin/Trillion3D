@@ -27,8 +27,9 @@ export interface ClipMoment {
 /** An event of a clip, Unreal's `FAnimNotifyEvent`: a named instant its actions tell
  *  (`Action.onEvent`, a notify), or, with a `duration`, a window from its time (a notify state),
  *  opened as a move of the clock overlaps it and closed once one leaves the clock outside it
- *  (`Action.onEventEnd`). A glTF file carries them in its animation's `extras.events`, read by the
- *  compiler and written by `scene.exportGlb` (docs/compiler/clip-events.md). */
+ *  (`Action.onEventEnd`); one past the clip's end stands at that end, as the compiler moves it. A
+ *  glTF file carries them in its animation's `extras.events`, read by the compiler and written by
+ *  `scene.exportGlb` (docs/compiler/clip-events.md). */
 export interface ClipEvent extends ClipMoment {
   /** How long the window lasts, in seconds, above 0 (Unreal's notify state `Duration`); none for
    *  an instant. */
