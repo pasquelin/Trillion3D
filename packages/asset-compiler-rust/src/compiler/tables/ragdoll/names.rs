@@ -12,7 +12,7 @@
 
 /// What a part is in a body: the contract's roles (`RagdollRole`), in its order, so a role's rank
 /// is its name's in `abi::RAGDOLL_ROLES`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Role {
     Pelvis,
     Spine,
@@ -193,6 +193,15 @@ fn side_of(word: &str) -> i8 {
         "r" | "right" | "rt" => 1,
         _ => 0,
     }
+}
+
+/// What the name `name` says once its side is taken out: its words but those naming a side, joined
+/// — the name its twin on the other side bears (`thigh_twist_01_l`, `thigh_twist_01_r`: `thigh
+/// twist 01`), numbers kept, so the fore and hind legs of a creature are told apart.
+pub(super) fn unsided(name: &str) -> String {
+    let mut words = words(name);
+    words.retain(|word| side_of(word) == 0);
+    words.join(" ")
 }
 
 /// What the bone named `name` is, and its side.

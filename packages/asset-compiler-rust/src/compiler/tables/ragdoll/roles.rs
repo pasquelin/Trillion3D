@@ -4,9 +4,10 @@
 //! tree (`topology.rs`), whose parts of a limb's segment after its first join that first part. A
 //! part on the body's middle is sided 0; another takes the side its name says, else the one its
 //! rest position gives across the model's facing.
-use super::names::Role;
+use super::names::{unsided, Role};
 use super::select::{mean_of, Part};
 use super::skinned::Bone;
+use std::collections::HashMap;
 use trillion3d_math::vector::vec3::{cross, unit};
 use trillion3d_math::vector::vecn::{dot, mean, sub};
 
@@ -33,25 +34,46 @@ fn level(v: [f64; 3]) -> Option<[f64; 3]> {
     unit(sub(v, std::array::from_fn(|e| UP[e] * dot(v, UP))))
 }
 
+/// Whether each part has a twin: a part of its role on the other side whose bone's name reads the
+/// same once the side's word is taken out (`names::unsided`: `calf_l`, `calf_r`), the k-th of a
+/// side read so beside the k-th of the other. A part one side keeps alone — a paw kept by the prop
+/// it holds where its twin merged, a prop, the arm of a one-armed body — has none and shifts no
+/// other part's twin, wherever it lies among the parts.
+fn twins(bones: &[Bone], parts: &[Part], roles: &[Role]) -> Vec<bool> {
+    let names: Vec<String> = (parts.iter())
+        .map(|part| unsided(&bones[part.bone].name))
+        .collect();
+    let key = |at: usize| (parts[at].side, roles[at], names[at].as_str());
+    // Each part's rank among its side's parts read alike, and how many each side holds of each.
+    let mut held: HashMap<(i8, Role, &str), usize> = HashMap::new();
+    let ranks: Vec<usize> = (0..parts.len())
+        .map(|at| {
+            let count = held.entry(key(at)).or_default();
+            *count += 1;
+            *count - 1
+        })
+        .collect();
+    (0..parts.len())
+        .map(|at| {
+            let (side, role, name) = key(at);
+            side != 0 && ranks[at] < held.get(&(-side, role, name)).copied().unwrap_or(0)
+        })
+        .collect()
+}
+
 /// The body's left the twins of the named sides give, level and unit: from the right parts'
-/// joints to the left ones', each part off the middle paired with its twin — the part of its role
-/// and of its rank among its side's parts of that role on the other side —, a part with no twin
-/// left out, and every `other` part unless `other`; none for no twin, or joints that coincide.
+/// joints to the left ones', each part off the middle paired with its twin (`twins`), a part with
+/// no twin left out, and every `other` part unless `other`; none for no twin, or joints that
+/// coincide.
 fn across(bones: &[Bone], parts: &[Part], roles: &[Role], other: bool) -> Option<[f64; 3]> {
-    // How many of the first `upto` parts are of role `role` on side `side`.
-    let count = |upto: usize, (role, side): (Role, i8)| {
-        (parts[..upto].iter().zip(roles))
-            .filter(|&(part, &r)| r == role && part.side == side)
-            .count()
-    };
-    let twinned = |at: usize| {
-        let (role, side) = (roles[at], parts[at].side);
-        let read = !role.central() && (other || role != Role::Other);
-        read && count(at, (role, side)) < count(parts.len(), (role, -side))
+    let paired = twins(bones, parts, roles);
+    let read = |at: usize| {
+        let role = roles[at];
+        paired[at] && !role.central() && (other || role != Role::Other)
     };
     let joints = |side: i8| -> Vec<[f64; 3]> {
         (0..parts.len())
-            .filter(|&at| parts[at].side == side && twinned(at))
+            .filter(|&at| parts[at].side == side && read(at))
             .map(|at| bones[parts[at].bone].origin)
             .collect()
     };
