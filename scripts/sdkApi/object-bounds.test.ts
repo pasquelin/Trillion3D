@@ -1,10 +1,10 @@
 // Every bound the LLM kit publishes of an object's numbers (`OBJECT_DEFAULTS_SCHEMA.fields`) is one
 // the engine's own checks hold: a light's validation (`validateSceneLight`) or a node's switch takes
-// a value at each bound, or just inside an open one, and refuses one just past it — the bounds read
-// from the rules those checks read (`FIELD_RANGES`, `WORLD_PHYSICS_RULES`, the physics budget's
-// `PHYSICS_BUDGET_RULES`), never a copy of them. A material's are its declared rules', which its
-// write by name refuses past; an effect pass's the ones its members resolve each write by, a list's
-// numbers each.
+// a value at each bound, or just inside an open one, and refuses one just past it
+// (`object-bounds.fixture.ts`) — the bounds read from the rules those checks read (`FIELD_RANGES`),
+// never a copy of them. A material's are its declared rules', which its write by name refuses past;
+// an effect pass's the ones its members resolve each write by, a list's numbers each. A world's
+// physics, clock and listener are `world-bounds.test.ts`'.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { OBJECT_DEFAULTS_SCHEMA } from '../../packages/sdk-core/src/llm/objectDefaultsSchema.ts'
@@ -20,68 +20,16 @@ import { geometry } from '../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../packages/sdk-core/src/world/material/index.ts'
 import { resolveVolumeMaterial } from '../../packages/sdk-core/src/contracts/volumeMaterial.ts'
 import { fields } from '../../packages/sdk-browser/src/api/fieldsFamily.ts'
-import { physicsState } from '../../packages/sdk-browser/src/physics/worldPhysicsState.ts'
-import { createWorldPhysics } from '../../packages/sdk-browser/src/physics/worldPhysics.ts'
-import { Camera } from '../../packages/sdk-core/src/world/camera/camera.ts'
-import { DEFAULT_PHYSICS_BUDGET } from '../../packages/sdk-core/src/physics/options.ts'
-import { Object3D } from '../../packages/sdk-core/src/world/object/object3d.ts'
-import { WorldClock } from '../../packages/sdk-browser/src/session/world/frames/worldClock.ts'
-import { WorldListener } from '../../packages/sdk-browser/src/audio/listener.ts'
-import { fieldPasses } from '../../packages/sdk-core/src/world/fields/fieldOwners.ts'
 import { FIELD_RANGES, mergedRules } from '../../packages/sdk-core/src/world/fields/fieldRanges.ts'
-
-/** Each effect pass, by the type its table names, made of no option. */
-const PASSES = fieldPasses()
-
-/** A type whose bounds are tried. */
-type Bounded =
-  | 'Light'
-  | 'Mesh'
-  | 'Material'
-  | 'WorldPhysicsOptions'
-  | 'PhysicsFields'
-  | 'WorldClock'
-  | 'WorldListener'
-  | keyof typeof PASSES
-
-/** What a value is tried as, and whether the check should take it. */
-type Probe = readonly [value: number, takes: boolean]
-
-/** The values that try `schema`'s bounds: each closed end taken and refused just past, each open
- *  end refused and taken just inside, a whole number refused between two. */
-function probes(schema: ObjectFieldSchema): Probe[] {
-  const whole = schema.type === 'integer'
-  const step = (at: number) => (whole ? 1 : Math.max(Math.abs(at) * 1e-9, 1e-9))
-  const { minimum, exclusiveMinimum, maximum, exclusiveMaximum } = schema
-  const out: Probe[] = []
-  if (minimum !== undefined) out.push([minimum, true], [minimum - step(minimum), false])
-  if (exclusiveMinimum !== undefined)
-    out.push([exclusiveMinimum, false], [exclusiveMinimum + step(exclusiveMinimum), true])
-  if (maximum !== undefined) out.push([maximum, true], [maximum + step(maximum), false])
-  if (exclusiveMaximum !== undefined)
-    out.push([exclusiveMaximum, false], [exclusiveMaximum - step(exclusiveMaximum), true])
-  const low = minimum ?? exclusiveMinimum ?? (maximum ?? exclusiveMaximum)! - 2
-  if (whole) out.push([low + 0.5, false])
-  return out
-}
-
-/** The bounded fields `type` publishes, by name. */
-const bounded = (type: Bounded) =>
-  Object.entries(OBJECT_DEFAULTS_SCHEMA.fields[type]).filter(([, schema]) =>
-    [schema.minimum, schema.exclusiveMinimum, schema.maximum, schema.exclusiveMaximum].some(
-      (bound) => bound !== undefined,
-    ),
-  ) as [string, ObjectFieldSchema][]
-
-/** Whether `run` passes, not throwing. */
-function passes(run: () => void) {
-  try {
-    run()
-    return true
-  } catch {
-    return false
-  }
-}
+import {
+  bounded,
+  passes,
+  PASSES,
+  probes,
+  switchTakes,
+  wrongProbes,
+  type Bounded,
+} from './object-bounds.fixture.ts'
 
 /** The lights a field of the record is tried on, each whole as the validation takes it: a field is
  *  checked on the first that takes a value inside its bounds. */
@@ -111,31 +59,12 @@ function lightTakes(field: string, inside: number) {
   return (value: number) => passes(() => validateSceneLight(written(base, field, value)))
 }
 
-/** Whether a node's switch `field` takes `value`, written on a fresh `make()`. */
-const switchTakes = (make: () => object, field: string) => (value: number) =>
-  passes(() => void ((make() as Record<string, unknown>)[field] = value))
-
 /** A value inside `schema`'s bounds. */
 const insideOf = (schema: ObjectFieldSchema) => {
   const low = schema.minimum ?? schema.exclusiveMinimum
   const high = schema.maximum ?? schema.exclusiveMaximum
   const middle = low !== undefined && high !== undefined ? (low + high) / 2 : (low ?? high!) + 1
   return schema.type === 'integer' ? Math.ceil(middle) : middle
-}
-
-/** Each wrong probe of `type`'s bounded fields, `takes` the engine's check of a field. */
-function wrongProbes(
-  type: Bounded,
-  takes: (field: string, schema: ObjectFieldSchema) => (value: number) => boolean,
-) {
-  const wrong: string[] = []
-  for (const [field, schema] of bounded(type)) {
-    const check = takes(field, schema)
-    for (const [value, expected] of probes(schema))
-      if (check(value) !== expected)
-        wrong.push(`${type}.${field} ${expected ? 'refuses' : 'takes'} ${value}`)
-  }
-  return wrong
 }
 
 /** A node's switches that are numbers: what a light's record does not carry. */
@@ -185,85 +114,6 @@ test('a material’s published bounds are the ones its members and a volume’s 
       takes,
       `${value}`,
     )
-})
-
-test('the physics world’s published bounds are the ones its options and its running fields are held to', () => {
-  const made = (field: string) => (value: number) =>
-    passes(() => physicsState(() => {}, new Object3D(), { [field]: value }))
-  assert.deepEqual(
-    bounded('WorldPhysicsOptions').map(([field]) => field),
-    ['simulationRange', 'step', 'restitutionThreshold'],
-  )
-  assert.deepEqual(wrongProbes('WorldPhysicsOptions', made), [])
-  // The running physics' fields by name, through the members of a fresh world's handle.
-  const runtime = { invalidate() {}, explorer: null }
-  const running = (field: string) => (value: number) =>
-    passes(() => {
-      const { handle } = createWorldPhysics(
-        runtime,
-        new Object3D(),
-        () => new Camera('perspective'),
-      )
-      ;(handle as unknown as Record<string, unknown>)[field] = value
-    })
-  assert.deepEqual(
-    bounded('PhysicsFields').map(([field]) => field),
-    ['timeScale', 'simulationRange', 'fixedStep', 'restitutionThreshold'],
-  )
-  assert.deepEqual(wrongProbes('PhysicsFields', running), [])
-})
-
-test('the world clock’s and listener’s published bounds are the ones their members hold them to', () => {
-  assert.deepEqual(
-    bounded('WorldClock').map(([field]) => field),
-    ['timeDilation'],
-    'Unreal’s dilations',
-  )
-  assert.deepEqual(
-    wrongProbes('WorldClock', (field) => switchTakes(() => new WorldClock(() => 0), field)),
-    [],
-  )
-  assert.deepEqual(
-    bounded('WorldListener').map(([field]) => field),
-    ['volume', 'timeScale', 'maxVoices', 'occlusionTraces'],
-  )
-  assert.deepEqual(
-    wrongProbes('WorldListener', (field) =>
-      switchTakes(() => new WorldListener({} as never), field),
-    ),
-    [],
-  )
-})
-
-test('the physics budget is published whole, each envelope its default and the bounds its writes hold', () => {
-  const runtime = { invalidate() {}, explorer: null }
-  const handle = () =>
-    createWorldPhysics(runtime, new Object3D(), () => new Camera('perspective')).handle
-  // An option the world is made with, and the live member a write by name reaches.
-  const writes = {
-    WorldPhysicsOptions: (budget: object) => physicsState(() => {}, new Object3D(), { budget }),
-    PhysicsFields: (budget: object) => void (handle().budget = budget),
-  }
-  for (const [type, write] of Object.entries(writes)) {
-    const { properties = {} } = OBJECT_DEFAULTS_SCHEMA.fields[type as Bounded].budget!
-    const keys = Object.keys(DEFAULT_PHYSICS_BUDGET)
-    assert.deepEqual(Object.keys(properties), keys, `${type}: every envelope, in its order`)
-    for (const key of keys) {
-      const schema = properties[key]!
-      assert.equal(
-        schema.default,
-        DEFAULT_PHYSICS_BUDGET[key as keyof typeof DEFAULT_PHYSICS_BUDGET],
-      )
-      assert.equal(schema.type, 'integer', `${type}.budget.${key}: a whole number`)
-      for (const [value, expected] of probes(schema))
-        assert.equal(
-          passes(() => write({ [key]: value })),
-          expected,
-          `${type}.${key} at ${value}`,
-        )
-    }
-    assert.equal(properties.memoryBytes!.unit, 'bytes')
-  }
 })
 
 test('a light’s cone by name is its member’s: one past a right angle taken, as its record clamps it, published so', async () => {
