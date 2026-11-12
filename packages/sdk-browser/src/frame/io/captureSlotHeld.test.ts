@@ -1,0 +1,88 @@
+// The capture slot is held from the step that checks it to its release, on every path that takes it
+// (`captureSlot.ts`). An engine capture takes it at its call, before the program that rewrites its
+// surfaces compiles: a second asked in that step is refused (`SURFACE_CAPTURE_BUSY`) and the
+// frame's look waits for it, so two captures never draw aside at once. A capture drawn aside lets it
+// go as it ends, done or refused, drawing the views once for an engine capture that waited
+// (`captureDue`). A `capture.surface` result takes it over before its drawing lets it go, and its
+// dispose draws the views once.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { CAUSE } from '../../diagnostic/why/names.ts'
+import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
+import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
+import { camera } from '../backend/testScenes.fixture.ts'
+import { captureAside } from './captureAside.ts'
+import { captureHdrViews, type HdrViewsJob } from './hdrCapture.ts'
+import { captureSlotFree, captureSlotTaken } from './captureSlot.ts'
+import { captureSurfaceView } from './surfaceCapture.ts'
+
+/** The quad drawn, the views it is asked to draw again for a capture due (`captureDue`) written
+ *  down, every cause still handed to its gate. */
+async function quadAsked() {
+  const { rt } = await drawnQuad()
+  const due: number[] = []
+  const { gate } = rt.run
+  const changed = gate.resourcesChanged.bind(gate)
+  Object.assign(gate, {
+    resourcesChanged: (cause: number) => {
+      if (cause === CAUSE.captureDue) due.push(cause)
+      changed(cause)
+    },
+  })
+  return { rt, due }
+}
+
+const SIZE = { width: 16, height: 16 }
+
+test('an engine capture takes the slot at its call, before the surface rewrite compiles: a second asked in that step is refused, the look waits, and the end draws the views once', async () => {
+  const { rt, due } = await quadAsked()
+  // A reflection capture's views, every surface rough: the rewrite's program is compiled first.
+  const job: HdrViewsJob = {
+    size: 8,
+    cameras: [],
+    overrides: { ...NO_OVERRIDES, roughness: { min: 1, range: 0 }, post: false },
+    copy() {},
+  }
+  // All in one step, as one submit asks them: a reflection capture, another, the sky light's look.
+  const first = captureHdrViews(rt, job)
+  assert.equal(captureSlotTaken(rt.capture), true, 'taken at the call, in the step of its check')
+  const second = captureHdrViews(rt, job)
+  assert.equal(captureSlotFree(rt), false, 'a captured scene due at that submit waits for it')
+  await assert.rejects(second, /SURFACE_CAPTURE_BUSY/, 'never two captures aside at once')
+  await first
+  assert.equal(captureSlotTaken(rt.capture), false, 'let go once it ends')
+  assert.deepEqual(
+    due,
+    [CAUSE.captureDue],
+    'the views drawn once, whose look starts the one waiting',
+  )
+})
+
+test('a capture drawn aside holds the slot while it draws and lets it go as it ends, done or refused, drawing the views once for an engine capture that waited', async () => {
+  const { rt, due } = await quadAsked()
+  const drawing = captureAside(rt, SIZE, async () => {})
+  assert.equal(captureSlotFree(rt), false, 'held: an engine capture due now waits')
+  assert.deepEqual(due, [], 'nothing asked while it draws')
+  await drawing
+  assert.deepEqual(due, [CAUSE.captureDue], 'let go: the views drawn once, whose look starts it')
+  assert.equal(captureSlotFree(rt), true, 'that look finds the slot free')
+  const refused = captureAside(rt, SIZE, async () => {
+    throw new Error('CAPTURE_REFUSED_HERE')
+  })
+  assert.equal(captureSlotFree(rt), false)
+  await assert.rejects(refused, /CAPTURE_REFUSED_HERE/)
+  assert.deepEqual(due, [CAUSE.captureDue, CAUSE.captureDue], 'refused: let go all the same, once')
+  assert.equal(captureSlotTaken(rt.capture), false)
+})
+
+test('a surface capture’s result takes the slot over before its drawing lets it go; its dispose draws the views once for an engine capture that waited', async () => {
+  const { rt, due } = await quadAsked()
+  const taking = captureSurfaceView(rt, camera(), SIZE)
+  assert.equal(captureSlotFree(rt), false, 'held from the call: an engine capture due now waits')
+  const surface = await taking
+  assert.deepEqual(due, [], 'the result holds the slot as the drawing ends: never free between')
+  assert.equal(captureSlotFree(rt), false, 'kept: an engine capture still waits')
+  surface.dispose()
+  assert.deepEqual(due, [CAUSE.captureDue], 'disposed: the views drawn once, whose look starts it')
+  assert.equal(captureSlotFree(rt), true, 'that look finds the slot free')
+})

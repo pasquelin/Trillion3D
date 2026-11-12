@@ -204,6 +204,9 @@ export async function captureSurfaceView(
       await gpuDevice.queue.onSubmittedWorkDone()
       throwIfAborted()
       if (run.lost) throw new Error('WEBGPU_LOST')
+      // Kept before the drawing lets the slot go: the result holds it from then on, never free
+      // between the two (`captureSlot.ts`).
+      capture.surfaceCapture = result
     })
   } catch (error) {
     result?.dispose()
@@ -213,7 +216,6 @@ export async function captureSurfaceView(
   } finally {
     run.diagnostic = diagnostic
   }
-  capture.surfaceCapture = result
   reportSurfaceReady(rt, options, reserve, started)
   return result!
 }
