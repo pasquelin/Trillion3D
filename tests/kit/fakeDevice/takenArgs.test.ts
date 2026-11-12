@@ -19,6 +19,12 @@ import {
 /** A group whose layout reads no dynamic offset count: the scope checks none. */
 const group = {} as GPUBindGroup
 
+/** A view over shared memory, which WebGPU's `AllowSharedBufferSource` takes (`[AllowShared]
+ *  ArrayBufferView`): the installed declarations (`GPUAllowSharedBufferSource`, `BufferSource |
+ *  SharedArrayBuffer`) lag the specification there. */
+const sharedView = (memory: SharedArrayBuffer) =>
+  new DataView(memory) as unknown as GPUAllowSharedBufferSource
+
 /** The dynamic offsets each `setBindGroup` among `commands` was recorded with. */
 const recordedOffsets = (commands: PassCommands) =>
   commandArgs(commands, 'setBindGroup').map((args) => [...(args[2] as Iterable<number>)])
@@ -202,7 +208,7 @@ test('a queue write reads a SharedArrayBuffer and a DataView by their bytes, a w
   const shared = new SharedArrayBuffer(8)
   new Uint8Array(shared).set([1, 2, 3, 4, 5, 6, 7, 8])
   device.queue.writeBuffer(buffer, 0, shared, 4, 4)
-  device.queue.writeBuffer(buffer, 4, new DataView(shared), 4)
+  device.queue.writeBuffer(buffer, 4, sharedView(shared), 4)
   assert.deepEqual(
     kit.writes.map((write) => [...write.data]),
     [
@@ -220,7 +226,7 @@ test('a queue write reads a SharedArrayBuffer and a DataView by their bytes, a w
   const texture = device.createTexture({ size: [2, 1], format: 'r32uint', usage })
   const texels = new SharedArrayBuffer(8)
   new Uint32Array(texels).set([7, 9])
-  for (const data of [texels, new DataView(texels)])
+  for (const data of [texels, sharedView(texels)])
     device.queue.writeTexture({ texture }, data, { bytesPerRow: 256 }, [2, 1])
   assert.deepEqual([...(texture as unknown as FakeTexture).words!], [7, 9])
   assert.deepEqual(
