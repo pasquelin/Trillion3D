@@ -76,6 +76,8 @@ test('a number, a flag or a name written as the material holds it tells no weare
   assert.equal(writes, 1, 'another value: told once')
   material.needsUpdate = true
   assert.equal(writes, 2, 'the explicit change is told as ever')
+  // A field read through a getter alone is refused, even of the value it reads: no write.
+  assert.throws(() => Reflect.set(material, 'domain', material.domain), TypeError)
 })
 
 test('cloned materials own revisions, callbacks and color channels independently', () => {

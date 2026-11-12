@@ -91,6 +91,16 @@ export const MATERIAL_BOOKKEEPING: ReadonlySet<string> = new Set([
   'heard',
 ])
 
+/** Whether a write of the field `key` of `target` stores a value — a field, or a getter with its
+ *  setter —: not a getter alone, whose write is refused even of the value it reads. */
+function storesPlainly(target: object, key: PropertyKey) {
+  for (let at: object | null = target; at; at = Object.getPrototypeOf(at)) {
+    const field = Object.getOwnPropertyDescriptor(at, key)
+    if (field) return !field.get || !!field.set
+  }
+  return true
+}
+
 /**
  * The matter alone: the parameters of one material kind. The engine lights every kind with its
  * one surface model (`contracts/material.ts`); `surface()` is how a kind reads in that model. Any
@@ -219,7 +229,8 @@ export class Material {
       set(target, key, value) {
         if (
           (value === null || typeof value !== 'object') &&
-          Object.is(Reflect.get(target, key), value)
+          Object.is(Reflect.get(target, key), value) &&
+          storesPlainly(target, key)
         )
           return true
         if (typeof key === 'string' && key !== 'version') target.assign(key, value)
