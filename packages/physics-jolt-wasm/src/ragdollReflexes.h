@@ -44,10 +44,12 @@
 //    `step.reach`·balance legs, `step.most` steps in a row, no foot down for longer than a fall of
 //    `fall.land` lasts — from less it lands on its feet; never sooner than `UNSUPPORTED_TIME`,
 //    and no later when a lift or its own grip holds it up, or it left the ground faster than such
-//    a fall lands —, a step on its way or not, the trunk tilted past 60° or the pelvis dropped `DROP_LOST` of a
-//    leg lose the balance: the holds let go and the body falls. So does a fall the balance never saw
-//    — off, or on legs the animation moves —: the root dropped below half its standing height
-//    (`RAGDOLL_STATUS_FALLEN`).
+//    a fall lands —, a step on its way or not, the trunk tilted past 60° or the pelvis dropped
+//    `DROP_LOST` of a leg under its stance lose the balance: the holds let go and the body falls.
+//    Its stance stands on the ground under its lowest planted sole (`Reflexes::level`), however
+//    far under its animation that is — down a kerb, landed from a drop —, and on its feet there it
+//    has not fallen. A fall the balance never saw — off, or on legs the animation moves — is one
+//    too: the root dropped below half its standing height (`RAGDOLL_STATUS_FALLEN`).
 // 2. BRACE (`ragdollBrace.cpp`), falling: the impact is predicted from the chest's ballistic path,
 //    c(t) = c + v·t + g·t²/2 over `PREDICT_TIME`, cast through the scene in `PREDICT_CHORDS` chords
 //    against what the ragdoll collides with; each hand reaches the impact point beside its shoulder,
@@ -88,7 +90,8 @@
 //    puts it to sleep; moved again, faster than `STIR_FAST` times rest or for `REST_TIME`, it lies
 //    anew from the pose it was moved from.
 // 5. GET UP is the page's (`ragdollGetUp.ts`): rested, it is put on the matching get-up clip's
-//    first frame where it lies, or stood where it lies, through `recover`.
+//    first frame where it lies — its model moved there, and down onto the ground it lies on —, or
+//    stood where it lies, through `recover`.
 // 6. STAGGER (`ragdollReflexes.cpp`): a hit — an impulse on a part, or a moving body striking one
 //    with a blow J past m·`stagger.struck`·`stagger.speed` (`contacts.cpp`) — makes the part and
 //    those hanging from it yield, y = stagger·min(1, |J| / (m·`stagger.speed`)) of their muscle and
@@ -377,8 +380,13 @@ struct Reflexes {
   int swing = -1, steps = 0, last = -1;
   float swingTime = 0, swingSpan = 0, steady = 0, unsupported = 0, reacting = 0;
   /// Whether it balances at this step with no sole down: its holds then keep its shape and leave
-  /// its centre its own (`applyDrive`).
-  bool aloft = false;
+  /// its centre its own (`applyDrive`); whether its balance held at this step: on its own feet it
+  /// has not fallen, however far under its animation it stands (`measureStatus`).
+  bool aloft = false, balanced = false;
+  /// How far over where its animation stands — its lower sole — the ground under its lowest
+  /// planted sole is, along up (under it: negative): its stance stands there, and its steps look
+  /// for their ground from there — down a kerb, landed from a drop, up a stair.
+  float level = 0;
   JPH::Vec3 swingFrom = JPH::Vec3::sZero(), swingTo = JPH::Vec3::sZero();
   /// The centre of mass and its velocity at this step (`measureParts`), the bodies it carries
   /// counted, and its mass with them; its parts' own centre and velocity; its spin about that

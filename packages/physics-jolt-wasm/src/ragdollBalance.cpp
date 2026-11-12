@@ -263,16 +263,29 @@ bool plantFeet(Rig &rig, Vec3 up, Polygon &support) {
     leg.down = on != 0;
     if (!on) continue;
     if (!leg.planted) {
-      plant(rig, leg, ankleNow(rig, leg), up);
+      // Coming down from the air it is planted on the ground under it, as far over it as its
+      // soles stand (`Reflexes::clear`): planted where it still hangs, it would stand that much
+      // in the air.
+      float hangs = r.unsupported > 0 ? std::max(gap - std::max(r.clear, 0.0f), 0.0f) : 0.0f;
+      plant(rig, leg, ankleNow(rig, leg) - up * hangs, up);
       if (leg.foot >= 0) leg.footTurn = rig.parts[leg.foot].nowTurn;
       least = std::min(least, gap);
     }
     footprint(rig, leg, on, up, support);
     any = true;
   }
-  // As its latest plant on its feet finds it, the first with none yet: a landing from a hop
-  // presses its soles into the ground.
-  if (least < 1e8f && (r.clear < 0 || r.unsupported <= 0)) r.clear = std::max(least, 0.0f);
+  // As its latest plant on its feet finds it: a landing presses its soles into the ground, and a
+  // foot coming down is seen over it from as far as it is looked for — neither is how far its
+  // animation holds its soles over the ground.
+  if (least < 1e8f && r.unsupported <= 0) r.clear = std::max(least, 0.0f);
+  // Its stance stands on the ground under its lowest planted sole (`Reflexes::level`).
+  float under = 1e9f, clip = 1e9f;
+  for (const Leg &leg : r.legs) {
+    const RagdollPartState &sole = rig.parts[soleOf(leg)];
+    clip = std::min(clip, lowest(sole, sole.at, sole.atTurn, up));
+    if (leg.planted) under = std::min(under, leg.plantLow);
+  }
+  if (under < 1e8f) r.level = under - clip;
   hullOf(support, up);
   return any;
 }
@@ -527,12 +540,12 @@ bool balance(Rig &rig, float dt) {
   if (touching && r.swing < 0 && out <= 0 && beyond <= support.pad)
     giveBack(rig, held, support, want, at.up, weight, dt);
   Quat bend = hipBend(rig, held.trunk, front, at.up, dt);
-  // Its pose is held about its centre: across up on its feet, whole off the ground, where
-  // nothing but its weight moves it.
+  // Its pose is held about its centre: across up on its feet, at the level they stand
+  // (`Reflexes::level`); whole off the ground, where nothing but its weight moves it.
   Vec3 shift = r.own - at.clipCentre;
   Quat turn = stanceTurn(r, at.up);
   for (Leg &leg : r.legs) readKnee(rig, leg);
-  float drop = aimStance(rig, at, touching ? flat(shift, at.up) : shift, turn, bend);
+  float drop = aimStance(rig, at, touching ? flat(shift, at.up) + at.up * r.level : shift, turn, bend);
   if (drop - r.crouch > DROP_LOST * legLength(r)) return false;
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     RagdollPartState &part = rig.parts[i];
@@ -626,6 +639,8 @@ void loseBalance(Rig &rig) {
   r.swing = -1;
   r.bits = (r.bits & ~uint32_t(RAGDOLL_STATUS_STUMBLING)) | RAGDOLL_STATUS_LOST;
   for (Leg &leg : r.legs) leg.planted = leg.anchored = false;
+  // The level its feet stood at is not the one it stands up at: its model is put where it rises.
+  r.level = 0;
   r.hips = r.taken = Vec3::sZero();
   r.unbraced = r.guard = r.reacting = r.circle = 0;
   rig.aimed = false;
@@ -666,6 +681,7 @@ void stand(Rig &rig, float dt) {
   }
   r.reposed = false;
   if (balancing && !balance(rig, dt)) return loseBalance(rig);
+  r.balanced = balancing;
   // Its balance off — or its legs the animation's —, a shot's spin turns what stands on its pelvis
   // all the same, about it: its hips keep the heading its legs stand at.
   if (!balancing && r.shot.turned != 0)

@@ -305,10 +305,12 @@ void measureStatus(Rig &rig) {
   // Fallen past half its standing height, up again within a quarter of it; dropped to its knees
   // (`ragdollShot.cpp`) it has not fallen yet. Lying, its fall landed it — on the ground, or still
   // across what bears it off its feet, a wall, a rail, however high —: it has fallen.
-  bool kneels = rig.controller && rig.reflexes.shot.kneel >= 0;
+  // On its own feet — its balance held at this step — it has not fallen, however far under its
+  // animation it stands: down a kerb, landed from a drop.
+  bool kneels = rig.controller && rig.reflexes.shot.kneel >= 0, stands = rig.controller && rig.reflexes.balanced;
   bool lies = rig.controller && (rig.reflexes.phase == Phase::Lying || rig.reflexes.phase == Phase::Rested);
-  if (lies || (drop > 0.5f * rig.stand && !kneels)) fallen = true;
-  else if (drop < 0.25f * rig.stand) fallen = false;
+  if (lies || (drop > 0.5f * rig.stand && !kneels && !stands)) fallen = true;
+  else if (drop < 0.25f * rig.stand || stands) fallen = false;
   // Lying still, put to sleep by this step: at rest in it, told with its sleep. A rig the level of
   // detail paused keeps its phase.
   if (asleep && rig.controller && rig.mode != RAGDOLL_ASLEEP) restAsleep(rig);
