@@ -96,7 +96,8 @@ export interface GuideAddOptions extends GuideLayer {
   faces?: boolean
 }
 
-/** The guides of one world, as a page draws them: `world.guides`. */
+/** The guides of one world, as a page draws them: `world.guides`; met as they are drawn by
+ *  `world.raycast` asked its `guides`. */
 export interface Guides {
   /** Most vertices the guides hold together (`GUIDE_VERTEX_CEILING`). */
   readonly ceiling: number
@@ -129,10 +130,19 @@ function assertRoom(held: number, count: number) {
     )
 }
 
-/** The handle of `entry`, held in `entries`: `changed` asks for a frame, `left` gives its
- *  vertices back. */
+/** The guide each handle draws, and the guides each set holds: what a pick reads
+ *  (`./guidePick.ts`), the handles and the sets this module makes alone. */
+const drawnBy = new WeakMap<GuideHandle, HeldEntry>(),
+  heldBy = new WeakMap<Guides, ReadonlySet<HeldEntry>>()
+/** The guide `handle` draws, none for a handle no set made. */
+export const guideOf = (handle: GuideHandle) => drawnBy.get(handle)
+/** The guides `guides` holds now, none for a set `createGuideSet` did not make. */
+export const guidesHeld = (guides: Guides) => heldBy.get(guides)
+
+/** The handle of `entry`, held in `entries`, which it names (`HeldEntry.handle`): `changed` asks
+ *  for a frame, `left` gives its vertices back. */
 function guideHandle(
-  entry: FollowedEntry,
+  entry: HeldEntry,
   entries: Set<FollowedEntry>,
   on: { changed: (entry: FollowedEntry) => void; left: (entry: FollowedEntry) => void },
 ): GuideHandle {
@@ -158,6 +168,8 @@ function guideHandle(
       on.changed(entry)
     },
   }
+  entry.handle = handle
+  drawnBy.set(handle, entry)
   return handle
 }
 
@@ -169,7 +181,8 @@ function guideHandle(
  * removed, shown, hidden, placed, or rewritten at another count —, which packs it whole, the guides
  * rewritten since at their own count (`patched`) packed alone otherwise. Its `packing` is made and
  * written by the guides' code (`packGroup`, `./guidePack.ts`), never the core's; `drawn` counts its
- * instances and corners, counted again only once its shape moved past `counted`.
+ * instances and corners, counted again only once its shape moved past `counted`. `camera` is the
+ * one its views look through, none for every view's: what a pick in a view reads.
  */
 export type GuideGroup = {
   entries: Set<HeldEntry>
@@ -179,16 +192,18 @@ export type GuideGroup = {
   packing?: GuidePacking
   drawn: number
   counted: number
+  camera?: object
 }
-/** A guide with the group it is packed in. */
-type HeldEntry = FollowedEntry & { group: GuideGroup }
-const newGroup = (): GuideGroup => ({
+/** A guide with the group it is packed in and the handle the page holds of it. */
+export type HeldEntry = FollowedEntry & { group: GuideGroup; handle?: GuideHandle }
+const newGroup = (camera?: object): GuideGroup => ({
   entries: new Set(),
   stamp: 0,
   shaped: 0,
   patched: new Set(),
   drawn: 0,
   counted: 0,
+  camera,
 })
 
 /** The instances and face corners `group`'s visible guides draw: zero for no group. */
@@ -204,8 +219,9 @@ function drawnOf(group: GuideGroup | undefined) {
   }
   return group.drawn
 }
-/** The two layers of guides, the scene's (0) and the foreground's (1). */
-const groupPair = () => [newGroup(), newGroup()] as const
+/** The two layers of guides, the scene's (0) and the foreground's (1), of the views through
+ *  `camera`, or of every view. */
+const groupPair = (camera?: object) => [newGroup(camera), newGroup(camera)] as const
 type GroupPair = ReturnType<typeof groupPair>
 
 /** A guide of `pieces`, in the scene or the `foreground`, in `group`, following `node` if any. */
@@ -223,6 +239,7 @@ function newEntry(
     foreground,
     node,
     group,
+    handle: undefined,
   }
 }
 
@@ -235,7 +252,7 @@ function createGuideGroups() {
   const of = (camera: object | undefined, make = false) => {
     if (!camera) return shared
     let pair = byCamera.get(camera)
-    if (!pair && make) byCamera.set(camera, (pair = groupPair()))
+    if (!pair && make) byCamera.set(camera, (pair = groupPair(camera)))
     return pair
   }
   return {
@@ -364,7 +381,7 @@ function createGuideStore(onChange: () => void) {
 export function createGuideSet(onChange: () => void = () => {}) {
   const store = createGuideStore(onChange)
   const { open, openShape } = store
-  return joined({
+  const set = joined({
     ceiling: GUIDE_VERTEX_CEILING,
     get vertexCount() {
       return store.vertices()
@@ -392,6 +409,8 @@ export function createGuideSet(onChange: () => void = () => {}) {
     visibleInstances: (camera?: object) => store.drawn(false, camera) + store.drawn(true, camera),
     pack: store.pack,
   })
+  heldBy.set(set, store.entries)
+  return set
 }
 
 /** The guides of one world with what its passes read: the packing and its revision. */

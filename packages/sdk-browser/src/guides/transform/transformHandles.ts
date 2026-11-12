@@ -80,7 +80,7 @@ function opacitiesOf(look: TransformLook) {
  * cube to scale, as thick, with tips, cubes and squares as large and in the colours `style` asks
  * (its `look`, checked: `transformLook`) — and three.js's parts where asked, on `root`. Every
  * part is a mesh of the `geometry` family in an unlit material, which the control draws as guides
- * of the foreground (`Guides.add`), over the whole image, and picks on its own
+ * of the foreground (`Guides.add`), over the whole image, and picks as those guides
  * (`transformPick.ts`); a part that turns with the view hangs from the root apart from its mode's
  * group, in `turning`, drawn and placed on its own. Each handle owns ONE material, shared by all
  * its parts: writing its colour — the highlight of a hovered or dragged handle — repaints one entry

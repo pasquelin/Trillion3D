@@ -52,6 +52,12 @@ brush.setPositions(movedDots) // same count: in place too
   admitted by the memory budget (`world.budget.gpu`): one it refuses, or a layer past that largest
   buffer, is said once as `content-refused` (`what: 'guides'`), the layer drawing what it held until
   there is room, and the session goes on.
+- Picked as drawn: `world.raycast(point, { guides: true })` — or a list of handles, `{ guides:
+  [bone, joint] }` — meets them at a canvas point, on the CPU at once, the foreground's before the
+  scene, a line within `linePixels` CSS pixels of its drawn edge; the hit names the handle
+  (`guide`), the node of the object `add` drew whose mesh was met (`object`), and the segment, dot
+  or triangle (`index`) ([picking](picking-moving-and-saving.md#raycast)). A transform control
+  picks its handles so.
 - No guide shown: pass neither built nor encoded. Positions are packed relative to the first guide
   in double precision, so a far guide keeps detail, in place — arrays grown, never reallocated per
   image — and uploaded once a change. Text labels not drawn.
