@@ -728,14 +728,18 @@ export function createCardRaster(
   const order: number[] = []
   const drawn: number[] = []
   const session = {} as Session
-  /** The pipes, asked once. */
+  /** Once every stage is compiled: a pipeline made stays made (`PreparedPipeline.ready`). */
+  let compiledAll = false
+  /** The pipes, asked once; read no more, nor any list of them made, once all are compiled. */
   const compiled = () => {
+    if (compiledAll) return true
     if (!asked) {
       asked = true
       pipes = askCardPipes(device, (error) => void (failure ??= error))
     }
     // Every stage is asked, each missing one now: the capture draws only once all are compiled.
-    return chainReady(...pipes.map((pipe) => pipe.prepared)) && cardDecode(device).ready
+    compiledAll = chainReady(...pipes.map((pipe) => pipe.prepared)) && cardDecode(device).ready
+    return compiledAll
   }
   compiled()
 
