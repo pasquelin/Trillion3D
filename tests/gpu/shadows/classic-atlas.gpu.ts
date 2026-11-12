@@ -2,9 +2,10 @@
 // drawn into the atlas (`classic/atlas/atlasRaster.ts`) and joined to the pool.
 // The page (`classicAtlasPage.ts`) plays a wall, four still casters and a mover under a shadowed sun, point lamp and
 // spot, on two devices. The mover steps, its surface turns two-sided at one step (from then on the table holds a
-// two-sided row), it steps on and stops. A still view is read after a fixed count of frames, the same on both devices
-// (`STEADY_FRAMES`). Every wait is bounded in frames and named, and the page prints a line as each step starts and ends,
-// so a log names where a play stopped.
+// two-sided row), it steps on and stops. Every wait is bounded in frames and named, and the page prints a line as each
+// step starts and ends, so a log names where a play stopped.
+// A still view rests: once opened, and once stopped past the frames the mover stays dynamic
+// (`shadowCacheFramesStaticThreshold`), the engine holds its frame within `HELD_WITHIN` frames, the held image read.
 // At every step:
 // - every wall pixel the CPU's ray test reads holds the share it gives (`classicAtlasRays.ts`), in the suns' mask and in
 //   the local lights'. That test is exact where it reads: squares parallel to the wall cast squares, and a pixel is read
@@ -20,7 +21,8 @@
 //   - both families' eight from then on, by the pool raster in the frame the atlas's two-sided tiers compile, then in
 //     the atlas.
 // Each step is printed as a line: its tiers, its digests on both devices, each light's pixels read, the wrong ones, the
-// trail's and lead's pixels, and whether the engine held its frame (with the hold's reasons at a steady step it did not).
+// trail's and lead's pixels, and whether the engine held its frame (with the hold's reasons and the shadows' and the
+// textures' terms at a steady step it did not).
 //
 //   node bench/dawn/proofs.ts tests/gpu/shadows/classic-atlas.gpu.ts
 import test from 'node:test'
@@ -36,6 +38,8 @@ import type { ClassicAtlasProof, Step } from './classicAtlasPage.ts'
 /** The tiers of the one-sided family, and of both: four corner tiers a family (`renderParamsWgsl.ts`). */
 const ONE_SIDED = [0, 1, 2, 3],
   BOTH = [0, 1, 2, 3, 4, 5, 6, 7]
+/** The steps a still view is read at: opened, the mover never moved; stopped, the mover cached as static again. */
+const STEADY = ['opened, steady', 'stopped, steady'] as const
 
 /** What the test reads of a step: every pixel right, the mover's shadow neither left behind nor late. */
 function assertRead(step: string, s: Step) {
@@ -91,7 +95,13 @@ test('classic shadows stand where their lights put them, alike on two devices', 
     trail += s.trail.samples
     lead += s.lead.samples
   })
-  for (const play of [first, again]) assertReadOverPlay(names.map((step) => play.steps[step]!))
+  for (const play of [first, again]) {
+    assertReadOverPlay(names.map((step) => play.steps[step]!))
+    for (const step of STEADY) {
+      const { held, why, rest } = play.steps[step]!
+      assert.ok(held, `${step}: the still view never held: ${JSON.stringify({ why, rest })}`)
+    }
+  }
   // The test is not idle: the mover's steps uncover and cover wall it reads, and each draws another image.
   assert.ok(trail > 0 && lead > 0, `trail ${trail}, lead ${lead}`)
   const moves = names.filter((step) => /^(moved|switched)/.test(step))
