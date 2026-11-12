@@ -84,7 +84,9 @@ export function observeFrame(
   const { w, refresh, cap } = p
   if (gpuMs === null) return
   w.timedAt = w.images
-  paceCost(cap.pace, cap.drawnAt, gpuMs, w.cpuMs)
+  // An image drawn above the least scale the dynamic resolution could still lower is no cost of
+  // the pace's (`paceDrawn`): read a frame or two late, it would be filed after the pace begins.
+  if (!(w.bounds.auto && scale > w.bounds.min)) paceCost(cap.pace, cap.drawnAt, gpuMs, w.cpuMs)
   if (!steered || !w.bounds.auto || !w.timed || !(scale > 0)) return
   recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, vsmMs)
   const {
