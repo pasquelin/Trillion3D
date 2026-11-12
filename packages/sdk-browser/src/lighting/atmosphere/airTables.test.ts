@@ -1,9 +1,8 @@
 // The air's transmittance and multiple-scattering tables are built when the air is set, for its
 // version once the frame that builds them is submitted (`commitOnSubmit`), and for the passes after
 // them in that frame while it is open: an atmosphere written in the frame a glass first asks its
-// shadow, that frame dropped, built nothing, and the next image builds them — where the version
-// recorded as the frame was encoded left the sky and the haze read through the air before until the
-// air was set again.
+// shadow, that frame dropped, built nothing, and the next image builds them, so the sky and the haze
+// read through the air as it was set.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { commitSubmitted, dropSubmitted } from '../../gpu/core/frameRetire.ts'

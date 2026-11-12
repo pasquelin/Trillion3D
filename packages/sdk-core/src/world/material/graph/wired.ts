@@ -45,7 +45,7 @@ export class WiredGraph extends GraphStore {
   }
 
   /** The output of `pin`'s node that is the components `mask` ('rgb', 'r', 'a'…): one past the
-   *  numbers a vector parameter holds is refused, naming the node, as its compile would. */
+   *  numbers a vector parameter holds is refused at the call, naming the node. */
   channel(pin: Pin, mask: string): Pin {
     const node = this.nodes[pin.node]
     const at = outputMasks(node.kind, node.props).indexOf(mask)
