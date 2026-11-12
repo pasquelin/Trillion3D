@@ -13,6 +13,9 @@ namespace {
 /// climbs to a higher landing, or comes down to a lower. The step's reach, time, lift and count are
 /// the body's own (`RAGDOLL_TUNING`'s `step`).
 constexpr float STEP_RETARGET = 0.6f, STEP_CLIMB = 0.4f;
+/// How near the height of the foot it stands on the ground under a sole's far end is the same
+/// ground, metres.
+constexpr float LEVEL = 0.01f;
 
 /// `ankle`, where a step would put `leg`'s, set on the ground under it: as high over what stands
 /// within a drop (`teeter.drop`) of it as the animation holds the ankle over its sole, and its
@@ -45,15 +48,34 @@ Vec3 placed(const Rig &rig, const Leg &leg, Vec3 xi, const Pendulum &at, bool &r
   return to + up * ankle.Dot(up);
 }
 
+/// Whether ground level with the foot `leg`'s body stands on is under its sole's far end, `ahead`
+/// of its ankle at `ankle` (`soleAhead`): `ankle` is then set on it as `onGround` sets it — the
+/// ground a sole stands whole on is its ankle's, one cast answers for both, as many as a step
+/// with no teeter makes —; `whole` whether any ground is under that end.
+bool onLevel(const Rig &rig, const Leg &leg, Vec3 &ankle, Vec3 ahead, Vec3 up, bool &whole) {
+  const Reflexes &r = rig.reflexes;
+  const Leg &other = &leg == &r.legs[0] ? r.legs[1] : r.legs[0], &stood = other.planted ? other : leg;
+  float drop = rig.tuned[TUNE_TEETER_DROP], over = ankleOver(rig, leg, up);
+  float clear = std::max(r.clear, 0.0f), met = castScene(rig, ankle + ahead + up * (drop - over), up * (-2 * drop));
+  whole = met >= 0;
+  if (met <= 0 || !stood.planted || std::abs(ankle.Dot(up) - over + drop * (1 - 2 * met) + clear - stood.plantLow) > LEVEL) return false;
+  ankle += up * (drop * (1 - 2 * met) + clear);
+  return true;
+}
+
 /// Where a step of `leg` from `from` lands its ankle (`to`, where it would put it: `placed`): kept
-/// before a drop's edge (`ragdollEdge.cpp`), on the ground there (`onGround`); false when no step
-/// is left to take before the edge. Drawn back before an edge known first, a step left too short
-/// looks for no ground.
+/// before a drop's edge (`ragdollEdge.cpp`) — its sole whole on the ground, not its ankle alone:
+/// ground is looked for under its far end too (`onLevel`) —, on the ground there (`onGround`);
+/// false when no step is left to take before the edge. Drawn back before an edge known first, a
+/// step left too short looks for no ground.
 bool landing(Rig &rig, const Leg &leg, Vec3 from, const Pendulum &at, Vec3 &to) {
-  bool worth = false, found = false;
+  bool worth = false, found = false, whole = true;
   if (drawnBack(rig, leg, from, to, at.up, worth) && !worth) return false;
+  Vec3 ahead = soleAhead(rig, leg, from, to, at.up);
+  if (!ahead.IsNearZero() && onLevel(rig, leg, to, ahead, at.up, whole)) return true;
   to = onGround(rig, leg, to, at.up, found);
-  if (found || !pastEdge(rig, leg, from, to, at.up, worth)) return true;
+  if (found && whole) return true;
+  if (!pastEdge(rig, leg, from, to, at.up, found ? ahead : Vec3::sZero(), worth)) return true;
   if (worth) to = onGround(rig, leg, to, at.up, found);
   return worth;
 }

@@ -194,3 +194,12 @@ export function edgeWindow(body: EdgeBody, edge: number, kept = KEPT) {
   }
   return { low, high, middle: low === undefined ? undefined : (low + high!) / 2 }
 }
+
+/** The least shove, N·s, that steps `body`'s ankle past an edge `edge` ahead of it with no teeter
+ *  — the least a body kept before it by its ankle alone is drawn back at (none: no shove does) —,
+ *  `kept` as `edgeRun`. */
+export function edgeStepsOff(body: EdgeBody, edge: number, kept = KEPT) {
+  for (let push = SPACING; push <= HARDEST; push += SPACING)
+    if (edgeRun({ ...body, ahead: 0 }, edge, push, kept).teetered !== undefined) return push
+  return undefined
+}

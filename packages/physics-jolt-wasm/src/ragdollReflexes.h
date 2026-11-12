@@ -493,11 +493,17 @@ enum class Pose : uint8_t { Aimed, Loose };
 /// edge known: then drawn back to keep it whole before it, the body teetering, `worth` whether a
 /// step there still goes somewhere — or sets a foot in the air down.
 bool drawnBack(Rig &rig, const Leg &leg, JPH::Vec3 from, JPH::Vec3 &landing, JPH::Vec3 up, bool &worth);
-/// Whether `landing`, where a step of `leg` from `from` would put its ankle over no ground within a
-/// drop, is past a drop's edge: the edge found under the soles — from the foot the body stands on
-/// when `from` is over the drop too — and kept, the landing drawn back before it (`drawnBack`);
-/// false with the teeter off.
-bool pastEdge(Rig &rig, const Leg &leg, JPH::Vec3 from, JPH::Vec3 &landing, JPH::Vec3 up, bool &worth);
+/// How far past its ankle at `landing` `leg`'s sole reaches along its step from `from`, across up:
+/// where ground is looked for too, a sole standing whole before a drop — none (zero) with the
+/// teeter off, an edge known (`drawnBack` keeps it before that one) or a step in place.
+JPH::Vec3 soleAhead(const Rig &rig, const Leg &leg, JPH::Vec3 from, JPH::Vec3 landing, JPH::Vec3 up);
+/// Whether `landing`, where a step of `leg` from `from` would put its ankle, is past a drop's edge:
+/// over no ground within a drop — or, landed on some, its sole's far end `ahead` of it
+/// (`soleAhead`; zero: the ankle itself) over none —, the edge found under the soles — from the
+/// foot the body stands on when `from` is over the drop too — and kept, the landing drawn back
+/// before it (`drawnBack`); false with the teeter off, and for a landed sole the edge leaves whole
+/// on the ground.
+bool pastEdge(Rig &rig, const Leg &leg, JPH::Vec3 from, JPH::Vec3 &landing, JPH::Vec3 up, JPH::Vec3 ahead, bool &worth);
 /// How far the balance's reference is leaned back from the edge it teeters at, across up.
 JPH::Vec3 teeterLean(const Rig &rig);
 /// Whether a body teetering may hold on with its capture point `out` metres past its feet.
