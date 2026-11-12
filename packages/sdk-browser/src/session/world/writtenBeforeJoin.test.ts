@@ -36,25 +36,39 @@ function cellsTold() {
 }
 
 /** A world running on a session stand-in, opened on a box: it keeps each source handed to it
- *  since, and composes each row linked to a parent where the world says (`PoseComposer.link`):
- *  `composed(rows, row)`, the translation and the first scale column's x of what it draws there. */
+ *  since, and composes the rows linked to a parent where the world says, as the session does
+ *  (`PoseComposer.link`): it takes every link, holds each parent's — all of them anew when it is
+ *  sent its whole set — and composes them at every world it is sent: `composed(rows, row)`, the
+ *  translation and the first scale column's x of what it draws there. */
 async function runningWorld() {
   const { session } = sessionStandIn()
   const sources: DrawSource[] = []
   const worlds = new Map<PlacementRows, Map<number, Float64Array>>()
+  type Held = { rows: PlacementRows; index: number; local: Float64Array }
+  const linked = new Map<object, Held[]>()
   Object.assign(session, {
     growsInPlace: () => true,
     addPlacements: async (source: DrawSource) => void sources.push(source),
     preparePartitions: async () => {},
     followPartitions() {},
     leavePartitions() {},
-    composePlacements(_: object, world: ArrayLike<number>, links: readonly PlacementLink[]) {
-      for (const { rows, index, local } of links) {
-        const held = entryOf(worlds, rows, () => new Map<number, Float64Array>())
-        const [at, own] = [Float64Array.from(world), Float64Array.from(local)]
-        held.set(index, multiplyMatrix4(new Float64Array(16), at, own))
+    composePlacements(
+      parent: object,
+      world: ArrayLike<number>,
+      links: readonly PlacementLink[],
+      whole: boolean,
+    ) {
+      const held: Held[] = whole ? [] : (linked.get(parent) ?? [])
+      // A link is read during the call alone: its local is copied.
+      for (const { rows, index, local } of links)
+        held.push({ rows, index, local: Float64Array.from(local) })
+      linked.set(parent, held)
+      const at = Float64Array.from(world)
+      for (const { rows, index, local } of held) {
+        const row = entryOf(worlds, rows, () => new Map<number, Float64Array>())
+        row.set(index, multiplyMatrix4(new Float64Array(16), at, local))
       }
-      return false
+      return true
     },
   })
   const open = (async () => session) as unknown as Open
@@ -145,5 +159,8 @@ test('a model written while out of its world comes back as written', async () =>
     [0, 7, 0, 1],
     'where the page put it while it was out',
   )
+  // Linked again as it came back: a move sends its world alone, the hull at its own under it.
+  await change(() => void (model.position.x = 5))
+  assert.deepEqual(composed(sources[0].rows!, 0), [5, 7, 0, 1], 'the hull follows its model')
   runtime.dispose()
 })
