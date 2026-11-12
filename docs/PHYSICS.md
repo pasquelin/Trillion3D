@@ -166,10 +166,11 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
   session ends —, never inside the scene's walk or the page's own write (a rescale), so a handler
   may change the scene, read at the next frame, or end the session. The other side hears its own
   `leave` at the next tick, as before. Put back and met again, it hears `leave` then `enter` once;
-  the session's end tells it nothing more of those pairs (`budgetReopen.test.ts`). Every event of a body goes to the `physics` it was made with — the one
-  that heard `enter` —, whatever its mesh holds since: `physics` cleared or replaced, even in its
-  own `enter` handler, those handlers hear the rest of that tick and its `leave`, and the tick and
-  the frame go on whole (`contactsLeft.test.ts`).
+  the session's end tells it nothing more of those pairs (`budgetReopen.test.ts`). Every event of
+  a body goes to the `physics` it was made with — the one that heard `enter` —, whatever its mesh
+  holds since: `physics` cleared or replaced, even in its own `enter` handler, those handlers hear
+  the rest of that tick and its `leave`, and the tick and the frame go on whole
+  (`contactsLeft.test.ts`).
 
 ## Collision channels and responses
 
