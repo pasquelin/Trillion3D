@@ -165,6 +165,8 @@ const WRITES = [
   'sdk-browser/src/placement/append/classMoveParked.ts item.retired',
   'sdk-browser/src/session/host/workerPool.ts pool.retired',
   'sdk-browser/src/deformation/frameRecords.ts r.moving',
+  // A record a class move's parked root rests: its own flag down, the root's mobility untouched.
+  'sdk-browser/src/deformation/frameRecords.ts r.moving[i]',
   'sdk-browser/src/deformation/frame.ts r.moving[i]',
   'sdk-browser/src/frame/render/encodeCustomDepth.ts held.hidden',
   'sdk-browser/src/frame/render/encodeCustomDepth.ts held.view.parked',

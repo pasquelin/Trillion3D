@@ -92,3 +92,25 @@ export function appendRecords(r: Records, entries: readonly (Deformed | null)[])
   r.skins.append(entries)
   return first
 }
+
+/**
+ * Placement `i`'s record left out of every frame's walk while `resting` — its root parked for good
+ * by a class move (`ClusterRoot.retired`) —: never written, never read stale, its flags down, so
+ * that a parked animated placement writes no palette and moves nothing; walked again, it is written
+ * cold at the next frame, its pose taken for the last frame's too, as a record that joins. One with
+ * no record, or already as asked, is left as it is. O(records) a call — a class move's, no frame's.
+ */
+export function restRecord(r: Records, i: number, resting: boolean) {
+  const at = r.recorded.indexOf(i),
+    walked = at >= 0
+  if (!r.bases[i] || resting !== walked) return
+  if (resting) {
+    r.recorded.splice(at, 1)
+    r.moving[i] = r.dirty[i] = r.known[i] = 0
+    return
+  }
+  r.owners[i] = UNWRITTEN
+  let k = r.recorded.length
+  while (k > 0 && r.recorded[k - 1] > i) k--
+  r.recorded.splice(k, 0, i)
+}

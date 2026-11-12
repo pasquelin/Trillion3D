@@ -80,8 +80,8 @@ function dropBytes(roots: readonly Ranked[]) {
 }
 
 /** `leaving` leave for good: parked and read by no row, their copies out of the table keyed by
- *  their views, their items drawn no more; each kept by its source for the move back — one whose
- *  source left lets go of its pages' bytes at once. */
+ *  their views, their deformation records and their items no frame's; each kept by its source for
+ *  the move back — one whose source left lets go of its pages' bytes at once. */
 export function retire(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
   const flip = flipWorld(rt),
     { setup, layout } = rt
@@ -91,6 +91,8 @@ export function retire(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
       rootWritten(rank)
       settleRoot(root, rank, flip, false, layout.viewHidden)
       setup.pagedBlendCopies.delete(root.world)
+      // Its deformation record written by no frame while it is parked.
+      rt.vis.deformation?.retire(rank, true)
     }
   const items = retireItems(rt, leaving)
   leaving.forEach(({ source, roots }, k) => {
@@ -100,12 +102,13 @@ export function retire(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
 }
 
 /** `generation` is drawn again: its roots read by its rows — parked or taken as each says, which
- *  the follow of its rows settles (`updateWebgpuPlacements`) —, its items drawn and counted among
- *  the pass's. */
+ *  the follow of its rows settles (`updateWebgpuPlacements`) —, their deformation records written
+ *  again from the next frame, cold, its items drawn and counted among the pass's. */
 function revive(rt: WebgpuPagesRuntime, { roots, items }: Parked) {
   for (const { root, rank } of roots) {
     root.retired = false
     rootWritten(rank)
+    rt.vis.deformation?.retire(rank, false)
   }
   const { blendState } = rt
   for (const rank of items) {

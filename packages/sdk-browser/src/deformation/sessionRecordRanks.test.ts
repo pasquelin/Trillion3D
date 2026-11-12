@@ -39,6 +39,34 @@ test('the ranks with a record are listed as they join, increasing, those with no
   assert.equal(session.ranks, 6)
 })
 
+/** The morph weights of root `rank` of `roots` (`rootsOf`). */
+const weightsOf = (roots: readonly ClusterRoot<PageRec>[], rank: number) =>
+  (
+    roots[rank].pages[0] as unknown as {
+      drawSource: { node: { morphTargetInfluences: number[] } }
+    }
+  ).drawSource.node.morphTargetInfluences
+
+test('a root a class move retired has its record followed by no frame, and written cold once drawn again', () => {
+  const roots = rootsOf(2, [0, 1])
+  const session = createSessionDeformation(roots)
+  const { rt } = deformationRuntime(new Matrix4(), session.frame, roots)
+  const followed: number[] = []
+  Object.assign(rt.vis, { deformation: session })
+  rt.lights.mobility.invalidate = (rank: number) => followed.push(rank) > 0
+  rt.layout.selectionRoots = roots
+  session.frame.update(0)
+  session.retire(1, true)
+  weightsOf(roots, 0)[0] = weightsOf(roots, 1)[0] = 0.75
+  updateWebgpuDeformation(rt, { eye: [0, 0, 0] } as never)
+  assert.deepEqual(followed, [0], 'the retired root moves nothing: its record is written by none')
+  followed.length = 0
+  session.retire(1, false)
+  updateWebgpuDeformation(rt, { eye: [0, 0, 0] } as never)
+  assert.deepEqual(followed, [], 'drawn again: written cold, no motion from where it rested')
+  assert.equal(session.frame.dirty[session.entryOf(1)], 1, 'written, its shadows told')
+})
+
 test('a frame follows each root with a record, and stops at the roots its cut has drawn yet', () => {
   const roots = rootsOf(6, [1, 4])
   const session = createSessionDeformation(roots)

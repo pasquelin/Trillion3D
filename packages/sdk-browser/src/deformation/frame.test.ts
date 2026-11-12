@@ -134,6 +134,34 @@ function morphedOnBone(joints: number[] = [0, 0, 0, 0]) {
   }
 }
 
+test('a resting record, its root parked by a class move, is walked by no frame; walked again, it is written cold', () => {
+  const { bone, mesh, placed } = morphedOnBone()
+  const frame = createDeformationFrame([placed])
+  frame.update()
+  mesh.morphTargetInfluences[0] = 2
+  frame.update()
+  assert.equal(frame.moving[0], 1, 'moving as it rests')
+  frame.rest(0, true)
+  assert.deepEqual([frame.moving[0], frame.dirty[0]], [0, 0], 'its flags down')
+  const { skeleton } = mesh
+  const palette = skeleton.palette.bind(skeleton)
+  let palettes = 0
+  skeleton.palette = (...args: Parameters<typeof palette>) => (palettes++, palette(...args))
+  bone.scale.set(3, 1, 1)
+  bone.updateMatrixWorld(true)
+  mesh.morphTargetInfluences[0] = 3
+  assert.equal(frame.pending(), false, 'nothing read stale: a still view holds')
+  assert.equal(frame.update(), false, 'nothing written, nothing sent')
+  assert.equal(palettes, 0, 'no palette written')
+  const at = recordLayout(placed.shape).weights
+  assert.deepEqual([...frame.block.slice(at, at + 2)], [2, 1], 'the record as it rested')
+  frame.rest(0, false)
+  assert.equal(frame.update(), true, 'written again, and sent')
+  assert.equal(palettes, 1, 'its palette written once')
+  assert.deepEqual([...frame.block.slice(at, at + 2)], [3, 3], 'cold: its pose the last frame’s too')
+  assert.deepEqual([frame.moving[0], frame.dirty[0]], [0, 1], 'no motion from where it rested')
+})
+
 test('a morph’s reach follows the palette’s stretch: kept while it stands, measured when it is written', () => {
   const { bone, mesh, placed } = morphedOnBone()
   const frame = createDeformationFrame([placed])

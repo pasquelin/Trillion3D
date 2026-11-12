@@ -123,6 +123,13 @@ export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] 
     /** The roots with a record of their own, increasing. */ recordRanks: held.recordRanks,
     /** The record of the root at `rank`, -1 for a rank the session holds none of. */
     entryOf: (rank: number) => rankEntry[rank] ?? -1,
+    /** The root at `rank` parked for good by a class move, or drawn again (`ClusterRoot.retired`):
+     *  its own record written by no frame meanwhile, and cold the frame it is drawn again
+     *  (`frame.rest`). */
+    retire(rank: number, retired: boolean) {
+      const entry = rankEntry[rank]
+      if (entry !== undefined) frame.rest(entry, retired)
+    },
     /** Frame `tick`'s records (`frame.update`): every one deforms. Returns whether a record
      *  moved. */
     update: (tick: number) => frame.update(tick),
