@@ -28,7 +28,14 @@ export const BARN_DOOR_DEFAULT_LENGTH = 0.2
  *  degrees and a length of at least 0 metres. */
 export const BARN_DOOR_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Rect only: the angle, in degrees from 0 to 90, its four barn doors open away from the face's
+     *  normal (`SceneLight.barnDoorAngle`): the doors shade the face from the points they stand
+     *  between it and, 0 narrowing the beam the most; from 88 up they lie flat and shade nothing.
+     *  Takes a number from 0 to 90. @defaultValue 88 */
     barnDoorAngle: numberSetting('barnDoorAngle', BARN_DOOR_FLAT_ANGLE, [0, BARN_DOOR_MAX_ANGLE]),
+    /** Rect only: the length of each barn door, in metres, at least 0
+     *  (`SceneLight.barnDoorLength`); 0 shades nothing. Takes a finite number of at least 0.
+     *  @defaultValue 0.2 */
     barnDoorLength: nonNegativeSetting('barnDoorLength', BARN_DOOR_DEFAULT_LENGTH),
   }))()
 

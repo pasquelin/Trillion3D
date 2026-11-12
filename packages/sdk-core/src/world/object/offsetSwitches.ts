@@ -242,8 +242,16 @@ function switchRule<K extends SwitchKey>(
  *  capsule shadow's own are its options' (`OBJECT_CAPSULE_SHADOW_RULES`). */
 export const OBJECT_SWITCH_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Metres from the camera to the centre of the object's bounds past which its offset stops;
+     *  `0`, never. Takes a finite number of at least 0. @defaultValue 0 */
     worldPositionOffsetDisableDistance: nonNegativeSetting('worldPositionOffsetDisableDistance', 0),
+    /** The value, from 0 to 255, the object's pixels write into the custom stencil (the
+     *  `customDepth` mode that writes it, 3); 0 by default. Takes a whole number from 0 to 255.
+     *  @defaultValue 0 */
     customDepthStencilValue: CUSTOM_DEPTH_STENCIL_VALUE_RULE,
+    /** Metres from the eye to the object's bounds past which it is not drawn, cast nor traced,
+     *  scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default,
+     *  none. Takes a finite number of at least 0. @defaultValue 0 */
     maxDrawDistance: nonNegativeSetting('maxDrawDistance', 0),
   }))()
 

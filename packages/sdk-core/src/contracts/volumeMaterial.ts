@@ -37,7 +37,11 @@ export const VOLUME_FADE_START = 0.6
  *  0, held to 65 000 where it is read — the one rule its member, a write by name and its resolution
  *  (`resolveVolumeMaterial`) hold it to. */
 export const VOLUME_MATERIAL_RULES = /* @__PURE__ */ (() =>
-  rulesOf({ extinction: nonNegativeSetting('extinction', 0) }))()
+  rulesOf({
+    /** A volume material's extinction: the fraction of light a metre of it takes away. Takes a
+     *  finite number of at least 0. @defaultValue 0 */
+    extinction: nonNegativeSetting('extinction', 0),
+  }))()
 
 /** The outputs of a volume material, as a host writes them; every field is optional. */
 export interface VolumeMaterialOptions {
