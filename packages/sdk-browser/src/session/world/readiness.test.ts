@@ -81,11 +81,27 @@ test('world.awaitPages hands the session the camera and the scene as they stand'
   })
   scene.add(object.mesh(geometry.box()))
   await runtime.settled()
-  // The page moves its camera and adds a shape, no frame drawn since: the wait reads both.
+  // The page moves its camera and adds a shape, no frame drawn since: the wait reads both, in one
+  // pass — a box is one cluster, cut on one level for good, and no mesh waits on a hand-over.
   camera.position.set(4, 5, 6)
-  scene.add(object.mesh(geometry.sphere()))
+  scene.add(object.mesh(geometry.box(2, 1, 1)))
   await awaitViewPages(runtime, viewOf(runtime))
   assert.deepEqual(steps, ['open on 1', 'joined', 'pages at 4,5,6'])
+  runtime.dispose()
+})
+
+// A mesh made in code joins on its one level, then on its coarser levels once cut (`cuts.ts`,
+// `refine`): the wait reads the image the world will draw, the second batch joined and the mesh
+// handed over to it, then the pages, once.
+test('world.awaitPages waits for a mesh’s coarser levels to join, then reads the pages once', async () => {
+  const { open, steps } = steppedSession()
+  const scene = new Scene()
+  const runtime = runtimeOf(scene, Promise.resolve(), fail, open)
+  scene.add(object.mesh(geometry.box()))
+  await runtime.settled()
+  scene.add(object.mesh(geometry.sphere()))
+  await awaitViewPages(runtime, viewOf(runtime))
+  assert.deepEqual(steps, ['open on 1', 'joined', 'joined', 'pages at 0,0,0'])
   runtime.dispose()
 })
 
