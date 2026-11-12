@@ -7,21 +7,26 @@
 // row a hundred images long: the families of R1 and R2 hold them), opaque members and a sorted pane
 // under a sun. The sweep is cut into `SETTING_PARTS` parts, one test file each.
 import type { TestContext } from 'node:test'
-import { SETTING_FAMILIES } from '../../../sdk-core/src/runtime/settingFamilies.ts'
+import { SETTING_FAMILIES, setterOf } from '../../../sdk-core/src/runtime/settingFamilies.ts'
 import {
+  decidedAtOpen,
   settingFits,
   settingWriter,
   type SettingRule,
 } from '../../../sdk-core/src/contracts/settingRules.ts'
+import { familyWriters } from '../api/familyWriters.ts'
 import { addSide, drawBeside, openGrid, type Grid } from './restGrid.fixture.ts'
 import { assertGrid, leftOut, type GridRow } from './restGridRows.fixture.ts'
 import { changeRow, noOpRow, openedRow } from './restGridCases.fixture.ts'
 import { MEMBERS, SUN, gridScene } from './restGridScenes.fixture.ts'
 
-/** The test files the sweep is cut into, each a run of the table's settings in its order. */
-const SETTING_PARTS = 6
+/** The test files the sweep is cut into, each a run of the table's settings in its order: about
+ *  150 settings a part, some 45 ticks a setting (three rows, each 3 still ticks before it, its
+ *  images and 6 still after), about 2,300 drawn ticks at some 45 ms and 4,500 still ones at some
+ *  4 ms — near two minutes a part. */
+const SETTING_PARTS = 12
 /** The ticks every view stays still after a write to count as resting. */
-const SETTING_TICKS = 12
+const SETTING_TICKS = 6
 /** What every grid of the sweep opens with: no screen probes. */
 const OPENED = { screenProbes: 'off' }
 
@@ -59,17 +64,23 @@ function otherValue(rule: SettingRule, held: unknown): unknown {
   return [n + 1, n - 1, rule.range[0], rule.range[1], n * 2, n / 2].find(fits)
 }
 
-/** The writer of `setting`'s family into `grid`'s context (the session's setter), and the value
- *  the context holds of it. */
-function writerOf(grid: Grid, { field, rules }: Setting) {
-  const write = settingWriter(rules, grid.context as never)
+/** A setter of a family, as the session hands it: the field and the value written. */
+type Setter = (field: string, value: unknown) => void
+
+/** The writer of `setting`'s family into `grid`'s context — the session's setter (`familyWriters`,
+ *  which refuses a setting decided at the open), a named family's `settingWriter` as
+ *  `createExplorerRuleApi` makes it —, and the value the context holds of it. */
+function writerOf(grid: Grid, { family, field, rules }: Setting) {
+  const setters = familyWriters(grid.context, () => {}) as Record<string, Setter | undefined>
+  const write = setters[setterOf(family)] ?? (settingWriter(rules, grid.context as never) as Setter)
   return {
     held: (grid.context as unknown as Record<string, unknown>)[field],
-    write: (value: unknown) => () => write(field as never, value as never),
+    write: (value: unknown) => () => write(field, value),
   }
 }
 
-/** The three rows of one setting: another value, the same again, the one before back. */
+/** The three rows of one setting: another value, the same again, the one before back; one row for
+ *  a setting decided at the open, which the session refuses after it, the value left: nothing drawn. */
 async function settingRows(rows: GridRow[], grid: Grid, setting: Setting) {
   const name = `${setting.family}.${setting.field}`
   const { held, write } = writerOf(grid, setting)
@@ -78,6 +89,10 @@ async function settingRows(rows: GridRow[], grid: Grid, setting: Setting) {
     return void rows.push(leftOut(name, 'R2', 'its rule takes no value besides the one held'))
   const [shown, before] = [JSON.stringify(value), JSON.stringify(held)],
     window = { window: SETTING_TICKS }
+  if (decidedAtOpen(setting.rule) === true) {
+    const refused = `${name} = ${shown}, decided at the open: refused by the session`
+    return noOpRow(rows, grid, refused, write(value), { ...window, rule: 'R3 (refused)' })
+  }
   await changeRow(rows, grid, `${name} = ${shown}`, write(value), 'all', window)
   await noOpRow(rows, grid, `${name} = ${shown} again`, write(value), window)
   await changeRow(rows, grid, `${name} back to ${before}`, write(held), 'all', window)

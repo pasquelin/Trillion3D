@@ -136,19 +136,21 @@ export const rowOf = (
   observed: [described(seen), ...notes].join('; '),
 })
 
-/** A row whose body threw: the throw is what it observed. */
-const thrown = (id: string, error: unknown): GridRow => ({
-  ...{ id, rule: '-', expected: 'no throw', red: true, listed: false },
-  observed: `threw ${error instanceof Error ? error.message : String(error)}`,
-})
+/** A throw in a row: the harness stops there, one line naming the row, the rows made before it
+ *  counted — never a table of rows that never ran. */
+const thrown = (id: string, done: number, error: unknown) =>
+  new Error(
+    `the harness threw at row "${id}" (after ${done} rows): ${error instanceof Error ? error.message : String(error)}`,
+    { cause: error },
+  )
 
 /** The still ticks a world shows before a row's change is applied: it is at rest. */
 const BEFORE_TICKS = 3
 
 /**
- * The row `body` makes, appended to `rows`; a throw becomes a red row of its own. With `grid`, the
- * world is first brought to rest (`BEFORE_TICKS`): one that does not rest makes the row red as it
- * stands, its change never applied — the row before it left the world drawing.
+ * The row `body` makes, appended to `rows`; a throw stops the test there (`thrown`). With `grid`,
+ * the world is first brought to rest (`BEFORE_TICKS`): one that does not rest makes the row red as
+ * it stands, its change never applied — the row before it left the world drawing.
  */
 export async function gridRow(
   rows: GridRow[],
@@ -164,7 +166,7 @@ export async function gridRow(
     }
     rows.push(await body())
   } catch (error) {
-    rows.push(thrown(id, error))
+    throw thrown(id, rows.length, error)
   }
 }
 
