@@ -245,6 +245,10 @@ export function removePlacement(cache: SurfaceCache, id: number) {
 export function invalidatePlacement(cache: SurfaceCache, id: number) {
   const placement = cache.placements.get(id)
   if (!placement || placement.meshCards < 0) return
+  // The setting gates what a change of a mesh asks, never what a page read that landed (`recaptureInvalidated`): the reference drops every
+  // request when it is off (`LumenSceneRendering.cpp`, `CardCaptureEnableInvalidation`) and its refresh draws every page again for ever; here
+  // the refresh follows only what changed every card, and a landing has no other way to its readers.
+  if (!cache.settings.surfaceCacheCardCaptureEnableInvalidation) return
   const instance = cache.meshCards.at(placement.meshCards)
   for (let at = instance.firstCard; at < instance.firstCard + instance.numCards; at++) {
     const card = cache.cards.at(at)

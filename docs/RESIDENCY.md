@@ -290,8 +290,15 @@ Contract: `packages/sdk-core/src/contracts/metrics.ts`.
 - Uploads per frame: 32 tiles, then host ceilings in bytes and ms; a pass's first tile goes.
 - Image feedback: one pixel per 16 × 16 square, every square pixel once in 256 images. Named tiles
   served by priority: pixels that named a tile times (its level + 1), coarser first. A tile served
-  three or more levels coarser also asks the tile two levels finer. For a jitter round after a tile
-  served or left pending, those pixels name what is missing; only a barrier asks every pixel.
+  three or more levels coarser also asks the tile two levels finer. For a jitter round of feedbacks
+  heard after a tile served or left pending, those pixels name what is missing (a pass hears every
+  copy of the feedback that came back since the last, in order, and one that heard none while one is
+  on its way back is no quiet one); a barrier asks every pixel, and so does
+  a still view (scene and view unchanged) on the two images after a pass that landed tiles with none
+  left on their way, or after the pool grew (`hearsEveryPixel`): a pixel names one missing pick at a
+  time, and its next one is named at once, not a round of the rows (512 images) later. A tile left
+  waiting for its bytes is asked again each pass until it lands (`pump.ts`), a pass that stopped on
+  its budget before the ask keeping it for the next, never left for the feedback to name again.
 - A place unread for 16 images is free; least recently read leaves first, over the following 31
   images, finer level first within an image.
 - A pool with places above 95% in use or pinned adds a level offset to every atlas read (at most 4

@@ -11,18 +11,44 @@ import {
   cardsAsking,
   encodeCardRequests,
   releaseCardRequests,
+  takeCardAsks,
 } from './cardRequests.ts'
 
 const RANKS = 8
 const askingOut = (device: GPUDevice) => askingReadout(device, RANKS, 42, 3)
 
-/** One capture's copy, landed. */
-async function capture(session: { frame: number }, device: GPUDevice, out: GPUBuffer) {
+/** A readout that asks nothing. */
+const silentOut = (device: GPUDevice) =>
+  device.createBuffer({
+    label: 'silent',
+    size: stagedOutputBytes(RANKS),
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+  })
+
+/** One capture's copy, of the pages `pages`, submitted. */
+function submitCopy(
+  session: { frame: number },
+  device: GPUDevice,
+  out: GPUBuffer,
+  pages: readonly number[] = [],
+) {
   const encoder = device.createCommandEncoder()
-  encodeCardRequests(session, device, encoder, out, RANKS)
+  encodeCardRequests(session, device, encoder, out, RANKS, pages)
   device.queue.submit([encoder.finish()])
   cardCaptureSubmitted(session)
-  await new Promise((done) => setTimeout(done, 0))
+}
+
+const landing = () => new Promise((done) => setTimeout(done, 0))
+
+/** One capture's copy, of the pages `pages`, landed. */
+async function capture(
+  session: { frame: number },
+  device: GPUDevice,
+  out: GPUBuffer,
+  pages: readonly number[] = [],
+) {
+  submitCopy(session, device, out, pages)
+  await landing()
 }
 
 test('the leaves a card lacks reach the streaming behind the views’ readbacks', async () => {
@@ -62,11 +88,7 @@ test('a copy that asks nothing changes no readback, and what was asked goes afte
   const session = { frame: 0 }
   const handed = { cuts: [], first: null }
   const asking = askingOut(device)
-  const silent = device.createBuffer({
-    label: 'silent',
-    size: stagedOutputBytes(RANKS),
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
-  })
+  const silent = silentOut(device)
   await capture(session, device, silent)
   assert.equal(cardRequestCuts(session, handed), handed, 'nothing asked yet')
   await capture(session, device, asking)
@@ -135,5 +157,49 @@ test('the readbacks with the cards’ cut behind them are one list the cards hol
     assert.equal(again, merged, `landing ${copy}: the same list`)
     assert.deepEqual([again.cuts.length, again.cuts[0]], [2, views.cuts[0]])
   }
+  releaseCardRequests(session)
+})
+
+/** The pages the copies that asked hand back, in the order they landed. */
+function asks(session: { frame: number }) {
+  const pages: number[] = []
+  takeCardAsks(session, (page) => void pages.push(page))
+  return pages
+}
+
+test('a copy that asked hands back the pages its capture drew, once; one that asked nothing, none', async () => {
+  const device = fakeDevice().device as unknown as GPUDevice
+  const session = { frame: 0 }
+  await capture(session, device, silentOut(device), [5])
+  assert.deepEqual(asks(session), [], 'a silent copy')
+  await capture(session, device, askingOut(device), [3, 4])
+  assert.deepEqual(asks(session), [3, 4])
+  assert.deepEqual(asks(session), [], 'taken once')
+  releaseCardRequests(session)
+})
+
+test('each copy in flight keeps the pages it was marked with, the capture writing its one list again for the next', async () => {
+  const device = fakeDevice().device as unknown as GPUDevice
+  const session = { frame: 0 }
+  const asking = askingOut(device)
+  const pages = [3, 4]
+  submitCopy(session, device, asking, pages)
+  pages.length = 1
+  pages[0] = 7
+  submitCopy(session, device, asking, pages)
+  pages[0] = 9
+  await landing()
+  assert.deepEqual(asks(session), [3, 4, 7], 'each copy’s own pages, in the order they landed')
+  releaseCardRequests(session)
+})
+
+test('a capture whose copy finds no room in the ring counts as asking: what it lacked is not known', async () => {
+  const device = fakeDevice().device as unknown as GPUDevice
+  const session = { frame: 0 }
+  const silent = silentOut(device)
+  // Four images in a row, none of whose copies has come back yet.
+  for (let page = 0; page < 4; page++) submitCopy(session, device, silent, [page])
+  await landing()
+  assert.deepEqual(asks(session), [3], 'the fourth, past the three in flight')
   releaseCardRequests(session)
 })

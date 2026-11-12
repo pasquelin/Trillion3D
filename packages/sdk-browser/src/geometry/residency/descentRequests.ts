@@ -4,6 +4,7 @@
  * (`../../gpu/core/ownedReadback.ts`). It lands a few frames later, never waited on, read by the cut's own reader
  * (`parseDagOutput`), and the streaming takes it beside the views' readbacks (`./queue.ts`, `queueCuts`, `behind`).
  */
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { ownedReadbacks } from '../../gpu/core/ownedReadback.ts'
 import { createSelectionUniforms, type GpuCut } from '../../gpu/core/selection.ts'
 import { OUT_COUNT, stagedOutputBytes } from '../dag/layout.ts'
@@ -44,8 +45,15 @@ function landedCut(
   }
 }
 
-/** What a copy is tagged with: the ranks of its readout and the image it was taken at. */
-type Copy = { listCap: number; frame: number }
+/** What a copy is tagged with: the ranks of its readout, the image it was taken at, and the numbers its owner marked it with
+ *  (`encode`'s `marks`, what the descent drew for), copied into the tag's own list: the owner writes its list again for the next. */
+type Copy = { listCap: number; frame: number; readonly marks: number[] }
+
+/** A copy's tag before any copy wrote it. */
+const blankCopy = (): Copy => ({ listCap: 0, frame: 0, marks: [] })
+
+/** What a copy carries with no marks: shared, none made. */
+const NO_MARKS: readonly number[] = []
 
 /** What an owner's descent has brought back: the cut it asks for now, with the image of its copy, and the most nodes it asked past its
  *  budget where it writes them (`PEAK_NODES`), with the mark its owner last followed. */
@@ -67,6 +75,8 @@ type Landed = {
    *  a copy in flight keeps its own until it lands, the ring holding up to `REQUESTS_IN_FLIGHT` of them (`take`). */
   copies: WeakMap<GPUBuffer, Copy>
   spare: Copy
+  /** The marks of the copies that asked anything, in the order they landed, not yet taken (`takeAsked`): one list, kept. */
+  asked: number[]
 }
 
 /** What an owner's descent holds before anything landed. */
@@ -80,25 +90,28 @@ const landedNone = (): Landed => ({
   lists: { drawn: 0, priorities: 0, counts: 0, requestsOnly: true },
   readbacks: { cuts: [], first: null },
   copies: new WeakMap(),
-  spare: { listCap: 0, frame: 0 },
+  spare: blankCopy(),
+  asked: [],
 })
 
 /** The tag of the copy into `staging`, `copy`, held as that buffer's: the tag it held before, which no copy in flight
  *  holds any more, is the next copy's to write (`Landed.spare`). A buffer the ring made anew brings a tag of its own. */
 function heldCopy(own: Landed, staging: GPUBuffer, copy: Copy) {
-  own.spare = own.copies.get(staging) ?? { listCap: 0, frame: 0 }
+  own.spare = own.copies.get(staging) ?? blankCopy()
   own.copies.set(staging, copy)
 }
 
-/** Reads `own`'s copy landed in `mapped`, tagged `copy`: its peak raises the owner's mark, and its cut becomes the one the
- *  owner asks for, unless with `holdImages` it asks nothing. */
+/** Reads `own`'s copy landed in `mapped`, tagged `copy`: its peak raises the owner's mark, its marks are handed back if it
+ *  asked anything (`takeAsked`), and its cut becomes the one the owner asks for, unless with `holdImages` it asks nothing. */
 function landCopy(own: Landed, mapped: ArrayBuffer, copy: Copy, holdImages: number) {
   const { listCap } = copy
   // One view of the words the copy holds, for its reads and the parse: its peak and its count lie
   // within them (`copiedWords`), so they read as over the whole buffer.
   const words = new Uint32Array(mapped, 0, copiedWords(listCap))
   own.peak = Math.max(own.peak, words[listWords(listCap) + PEAK_NODES] ?? 0)
-  if (holdImages && !words[OUT_COUNT]) return
+  const asked = !!words[OUT_COUNT]
+  if (asked) appendAll(own.asked, copy.marks)
+  if (holdImages && !asked) return
   own.cut = landedCut(mapped, words, listCap, own.scratches[own.turn], own.lists)
   own.turn ^= 1
   own.at = copy.frame
@@ -130,7 +143,8 @@ function readbacksBehind(own: Landed, handed: ViewReadbacks, cut: GpuCut): ViewR
 /**
  * The ways back of a kind of descent, one an owner, their buffers under `label`. A descent that runs each image gives its
  * last copy. One that runs now and then gives, with `holdImages`, its last copy that asked anything, for that many images at
- * most: a copy that asks nothing changes no readback, and no page stays held for a descent that is over.
+ * most: a copy that asks nothing changes no readback, and no page stays held for a descent that is over. A copy its owner
+ * marks (`encode`'s `marks`: what the descent drew for) hands its marks back once it asked anything (`takeAsked`).
  */
 export function descentRequests(label: string, holdImages = 0) {
   const rings = ownedReadbacks<Landed, Copy>(
@@ -139,7 +153,8 @@ export function descentRequests(label: string, holdImages = 0) {
     (own, mapped, copy) => landCopy(own, mapped, copy, holdImages),
   )
   return {
-    /** The copy of the owner's readout `out` of `listCap` ranks at image `frame`, on `device`: another device, a new ring. */
+    /** The copy of the owner's readout `out` of `listCap` ranks at image `frame`, marked `marks`, on `device`: another device, a new
+     *  ring. A copy the ring has no room for is never read: what it asked is not known, and its marks count as those of one that asked. */
     encode(
       owner: object,
       device: GPUDevice,
@@ -147,6 +162,7 @@ export function descentRequests(label: string, holdImages = 0) {
       out: GPUBuffer,
       listCap: number,
       frame = 0,
+      marks: readonly number[] = NO_MARKS,
     ) {
       const bytes = stagedOutputBytes(listCap)
       const own = rings.on(device, owner),
@@ -154,9 +170,18 @@ export function descentRequests(label: string, holdImages = 0) {
       copy.listCap = listCap
       copy.frame = frame
       const staging = own.ring.take(copy, bytes)
-      if (!staging) return
+      if (!staging) return void appendAll(own.asked, marks)
+      copyRanks(copy.marks, marks)
       heldCopy(own, staging, copy)
       encoder.copyBufferToBuffer(out, 0, staging, 0, bytes)
+    },
+    /** Each mark of the owner's copies that asked anything since the last call, once, in the order they landed. */
+    takeAsked(owner: object, visit: (mark: number) => void) {
+      const own = rings.peek(owner)
+      if (!own) return
+      const { asked } = own
+      for (let at = 0; at < asked.length; at++) visit(asked[at]!)
+      asked.length = 0
     },
     /** After the frame's submit: the copy maps. */
     submitted: rings.submitted,

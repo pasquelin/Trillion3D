@@ -2,7 +2,7 @@ import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { SurfaceCacheSettings } from '../../contracts/surfaceCacheOptions.ts'
 import { MIN_RES_LEVEL, PAGE_SIZE } from './cardResolution.ts'
-import { cardIsAllocated, cardMipDesc, mipOf, type Card } from './cardTypes.ts'
+import { cardIsAllocated, cardMipDesc, mipOf, servesFinePage, type Card } from './cardTypes.ts'
 import { feedbackTileSize } from './feedback.ts'
 import { maxTileCapturesPerFrame } from './requests.ts'
 import { updateFrameFrozen } from './lightingMath.ts'
@@ -264,10 +264,10 @@ function recapturePage(c: Capturing, pageIndex: number, refresh = false) {
   )
 }
 
-/** Captures again the pages a change of a material asked for, the oldest request first. */
+/** Captures again the pages asked for — by a change of a mesh (`invalidatePlacement`, the one the invalidation setting gates), by what they
+ *  read that landed (`pageReads.ts`) —, the oldest request first. */
 function recaptureInvalidated(c: Capturing) {
   const { recapture } = c.cache
-  if (!c.cache.settings.surfaceCacheCardCaptureEnableInvalidation) recapture.clear()
   while (recapture.size > 0) {
     if (!recapturePage(c, recapture.top())) break
     recapture.pop()
@@ -309,6 +309,14 @@ export function refreshOwed(cache: SurfaceCache, since: number) {
   return captured.keyOf(index) <= since && !cache.pages.at(index).pending
 }
 
+/** Whether pages asked to be captured again (`SurfaceCache.recapture`: a material written, what a page read landed) wait for an image to capture
+ *  them, none where it can take none (no budget, a frozen cache). */
+export function recaptureOwed(cache: SurfaceCache) {
+  const { recapture, settings } = cache
+  if (recapture.size === 0) return false
+  return maxTileCapturesPerFrame(settings) > 0 && !updateFrameFrozen(settings)
+}
+
 /**
  * Serves `requests` (`planRequests`), at most `budget` pages queued in all, then the recaptures and
  * the evictions; returns what the image captures. `ready(placement)` says whether a placement's
@@ -334,7 +342,7 @@ export function processRequests(
     if (isLockedMip(request)) serveCoarse(c, request)
     else if (cache.cards.has(request.card)) {
       const card = cache.cards.at(request.card)
-      if (card.visible && request.resLevel > card.minResLevel)
+      if (servesFinePage(card, request.resLevel))
         fine.push({ card: request.card, resLevel: request.resLevel, localPage: request.localPage })
     }
     if (c.work.pages.length + fine.length >= budget) break

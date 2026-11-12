@@ -1,8 +1,8 @@
 // A cooked chain's record written: nothing of it is copied — its chain is its texels — unless its
 // picture went live (`LoadedModel.setImage`), when its slot is told no longer to fit and takes a new
 // one. A model's image, given again — over a chain or not: a preview not whole, a copy for another
-// coordinate set —, is copied in place, its places counted refreshed, which the cards follow, and no
-// tile served; the sessions drawing it are told. Given back over a chain, its slot is told no longer
+// coordinate set —, is copied in place, its places counted refreshed and on its texture, which the
+// cards follow — those that wear it —, and no tile served; the sessions drawing it are told. Given back over a chain, its slot is told no longer
 // to fit; over none, copied in place and followed alike. A page's picture is neither; every picture's places copied
 // are counted `copied`, which a still classic sun follows.
 import test from 'node:test'
@@ -40,6 +40,7 @@ test('a live picture over a chain is copied in place, its places counted refresh
   map.image = picture()
   assert.equal(sources.refresh(atlas, 1), true)
   assert.equal(counters.refreshed, 2, 'its tail and its tile, copied again')
+  assert.equal(atlas.textures[1].landed, 2, 'on its texture: the cards that wear it follow them')
   assert.deepEqual(
     [counters.served, counters.landed(), counters.texelsWritten()],
     [0, 2, 2],
@@ -91,6 +92,7 @@ test("a page's picture, copied in place, counts nothing the cards follow and tel
   assert.deepEqual(atlas.textures[1].source, { kind: 'host', map })
   assert.equal(sources.refresh(atlas, 1), true)
   assert.deepEqual([counters.served, counters.landed()], [0, 0], 'a canvas or a video counts none')
+  assert.equal(atlas.textures[1].landed ?? 0, 0, 'nor on its texture')
   assert.deepEqual(moved, [], 'nor moves a scene image after image')
   assert.equal(
     counters.texelsWritten(),

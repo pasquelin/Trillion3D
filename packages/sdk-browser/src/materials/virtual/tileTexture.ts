@@ -35,7 +35,9 @@ export type TileTexture = {
    *  its slot is first followed — given live while a session opens or takes the slot — is followed
    *  by the next copy (`sampling/samplingHeaders.ts`), never pinned as drawn. None for the fill. */
   version?: number
-  /** The tiles of its colour that landed in the pool: what a view that draws it alone follows (`skyTilesLanded`). */
+  /** Its tiles that landed in the pool, or whose place was given up, and the places a model's image was copied into where they lie
+   *  (`sources/sources.ts`, `refreshHost`): what a view that draws it alone follows (`skyTilesLanded`), and the cards that wear it
+   *  (`texturesLanded`). */
   landed?: number
   /** The slots of its siblings (`page/pageTable.ts`): the maps of a material read at its coordinates and of its size, in the colour
    *  atlas by slot or in the data atlas by slot plus `SIBLING_DATA`. */

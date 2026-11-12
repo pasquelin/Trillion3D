@@ -70,23 +70,14 @@ test('a view that moves is no quiet: the cards wait until it stands, or the long
   assert.ok(first > 1700 && first < 1900, `followed at ${first}`)
 })
 
-test('what the pool cannot hold together does not keep the cards at work for ever: a still view stops following, one that moves follows again', () => {
+test('a still view follows every landing, however many: the hundredth is owed to its readers as the first', () => {
   const follow = createLandingFollow()
   let landed = 0,
     follows = 0
-  const round = (moving: boolean) => {
+  for (let round = 0; round < 100; round++) {
     landed++
-    for (let image = 0; image < 31; image++) if (follow.settled(landed, moving)) follows++
+    for (let image = 0; image < 31; image++) if (follow.settled(landed, false)) follows++
+    assert.equal(follows, round + 1, `round ${round}: followed once it stopped`)
   }
-  for (let k = 0; k < 100; k++) round(false)
-  assert.equal(follows, 64)
-  assert.equal(follow.waiting, false, 'no image is owed to what it no longer follows')
-  assert.equal(
-    follow.settled(landed, true),
-    true,
-    'the view moved: what it skipped is followed once',
-  )
-  assert.equal(follow.settled(landed, true), false)
-  round(false)
-  assert.equal(follows, 65, 'it follows again')
+  assert.equal(follow.waiting, false)
 })
