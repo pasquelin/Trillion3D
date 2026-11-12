@@ -171,11 +171,14 @@ export function eachCopy(
   walking.kept = kept
   walking.meets = meets
   walking.visit = visit
-  let done = index.tree !== null && walked(index.tree, meets)
-  for (let k = 0; !done && k < index.listed; k++) {
-    const at = index.moved[k]
-    done = copyDrawn(at, count, kept) && visit(at)
+  try {
+    let done = index.tree !== null && walked(index.tree, meets)
+    for (let k = 0; !done && k < index.listed; k++) {
+      const at = index.moved[k]
+      done = copyDrawn(at, count, kept) && visit(at)
+    }
+  } finally {
+    // Nothing of the copies held past their walk, a visit that threw included.
+    walking.index = walking.kept = undefined
   }
-  // Nothing of the copies held past their walk.
-  walking.index = walking.kept = undefined
 }
