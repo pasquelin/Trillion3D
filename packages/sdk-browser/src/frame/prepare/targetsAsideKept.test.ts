@@ -9,6 +9,7 @@ import { startGrant } from '../../gpu/core/errorScope.ts'
 import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
 import { frameSizeOf, type FrameSize } from '../backend/state/renderScale.ts'
 import { frameExtraBytes, frameTargetAllocation } from './targetAllocation.ts'
+import { level0LayerBytes, pyramidHeldBytes } from '../../visibility/hiz/gpu/pyramid.ts'
 import { ASKED, DISPLAY, HDR, session } from './targetsAside.fixture.ts'
 
 test('targets refused aside keep those in place: said, drawn in, the size stepped down and swapped in, none held (#1576)', async () => {
@@ -84,26 +85,53 @@ test('a size asked while another waits out its refusal is asked at once, never a
   }
 })
 
+type Session = Awaited<ReturnType<typeof session>>
+
+/** The view drawn at half the display, then asked three quarters: the half width, the bytes the step asks (`frameTargetAllocation`),
+ *  what the targets in place hold but the temporal history (`released`), and the bytes of the view's Hi-Z pyramid among them. */
+async function stepAsked(s: Session) {
+  s.rt.views.main.scale.set({ min: 0.5, max: 0.5 })
+  await s.frames(3)
+  const half = renderAllocation(DISPLAY[0], 0.5),
+    { gpu, vis } = s.rt,
+    hiz = vis.gpuHiz!
+  assert.equal(gpu.allocatedSize[0], half)
+  assert.equal(hiz.width, half, 'the pyramid in place at the render size')
+  s.rt.views.main.scale.set({ min: 0.75, max: 0.75 })
+  const size = frameSizeOf(s.rt, {} as FrameSize)
+  return {
+    half,
+    asked: frameTargetAllocation(s.rt, size, frameExtraBytes(s.rt, size)),
+    released: gpu.targetBytes - (gpu.temporal?.historyBytes ?? 0),
+    pyramid: pyramidHeldBytes(hiz.width, hiz.height) + level0LayerBytes(hiz.width, hiz.height),
+  }
+}
+
+/** Four frames after a step the budget cannot hold, refused before anything is released: drawn in those in place, none held, never
+ *  over the budget, the refusal of the `asked` bytes said once. */
+async function keptInPlace(s: Session, half: number, asked: number) {
+  const held: boolean[] = [],
+    drawnIn: number[] = []
+  await s.frames(4, (waits) => {
+    held.push(waits || s.rt.run.heldEmpty)
+    drawnIn.push(s.rt.gpu.allocatedSize[0])
+    assert.ok(s.ledger.bytes <= s.box.limit, 'never over the budget')
+  })
+  assert.deepEqual(held, [false, false, false, false], 'no frame held')
+  assert.deepEqual(drawnIn, Array(4).fill(half), 'drawn in those in place')
+  const refused = s.said('frame-targets-refused')
+  assert.equal(refused.length, 1, 'the refusal said, once')
+  assert.equal(refused[0]?.context.requestedBytes, asked, 'the step asked')
+}
+
 // The budget knows ahead what a set made in place of those in place leaves: one it cannot hold even then is refused before any is released.
 test('a step up the budget cannot hold once those in place are released keeps them: said, drawn in, none held (#1576)', async () => {
   const s = await session()
   try {
-    s.rt.views.main.scale.set({ min: 0.5, max: 0.5 })
-    await s.frames(3)
-    const half = renderAllocation(DISPLAY[0], 0.5)
-    assert.equal(s.rt.gpu.allocatedSize[0], half)
+    const { half, asked } = await stepAsked(s)
     // No room beside them, and too little in place of them for the targets of three quarters.
     s.box.limit = s.ledger.bytes + 2 ** 20
-    s.rt.views.main.scale.set({ min: 0.75, max: 0.75 })
-    const held: boolean[] = [],
-      drawnIn: number[] = []
-    await s.frames(4, (asked) => {
-      held.push(asked || s.rt.run.heldEmpty)
-      drawnIn.push(s.rt.gpu.allocatedSize[0])
-    })
-    assert.deepEqual(held, [false, false, false, false], 'no frame held')
-    assert.deepEqual(drawnIn, Array(4).fill(half), 'drawn in those in place')
-    assert.equal(s.said('frame-targets-refused').length, 1, 'the refusal said, once')
+    await keptInPlace(s, half, asked)
   } finally {
     await s.dispose()
   }
@@ -115,34 +143,31 @@ test('a step the budget holds only once the display goes, while a read keeps it,
   const s = await session()
   let land = () => {}
   try {
-    s.rt.views.main.scale.set({ min: 0.5, max: 0.5 })
-    await s.frames(3)
-    const half = renderAllocation(DISPLAY[0], 0.5),
+    const { half, asked, released, pyramid } = await stepAsked(s),
       { gpu, capture } = s.rt
-    assert.equal(gpu.allocatedSize[0], half)
     assert.equal(gpu.composedDisplay, gpu.displayTexture, 'the display holds the image shown')
     const display = madeTextureBytes(gpu.displayTexture!)
-    s.rt.views.main.scale.set({ min: 0.75, max: 0.75 })
-    const size = frameSizeOf(s.rt, {} as FrameSize),
-      asked = frameTargetAllocation(s.rt, size, frameExtraBytes(s.rt, size)),
-      released = gpu.targetBytes - (gpu.temporal?.historyBytes ?? 0)
-    // Room for the step in place of those in place, with half the display's bytes to spare: it fits only where the display goes too.
-    s.box.limit = s.ledger.bytes + asked - released + Math.floor(display / 2)
+    // Room for the step in place of those in place — the pyramid in place held beside it till its frames are done —, with half the
+    // display's bytes to spare: it fits only where the display goes too.
+    s.box.limit = s.ledger.bytes + asked - (released - pyramid) + Math.floor(display / 2)
     capture.capturePending = new Promise<Uint8Array>((done) => (land = () => done(new Uint8Array())))
-    const held: boolean[] = [],
-      drawnIn: number[] = []
-    await s.frames(4, (waits) => {
-      held.push(waits || s.rt.run.heldEmpty)
-      drawnIn.push(s.rt.gpu.allocatedSize[0])
-      assert.ok(s.ledger.bytes <= s.box.limit, 'never over the budget')
-    })
-    assert.deepEqual(held, [false, false, false, false], 'no frame held')
-    assert.deepEqual(drawnIn, Array(4).fill(half), 'drawn in those in place')
-    const refused = s.said('frame-targets-refused')
-    assert.equal(refused.length, 1, 'the refusal said, once')
-    assert.equal(refused[0]?.context.requestedBytes, asked, 'the step asked')
+    await keptInPlace(s, half, asked)
   } finally {
     land()
+    await s.dispose()
+  }
+})
+
+// A new render size retires the Hi-Z pyramid in place, freed once the frames that name it are done, the one of that size made beside it
+// (`hizResize`): those in place give back all but it, which the budget knows ahead — a step it holds only once the pyramid goes keeps them.
+test('a step the budget holds only once the Hi-Z pyramid in place goes keeps those in place: drawn in, none held, never over the budget (#1576)', async () => {
+  const s = await session()
+  try {
+    const { half, asked, released, pyramid } = await stepAsked(s)
+    // Room for the step in place of those in place, the pyramid among them, with half its bytes to spare: it fits only where it goes too.
+    s.box.limit = s.ledger.bytes + asked - released + Math.floor(pyramid / 2)
+    await keptInPlace(s, half, asked)
+  } finally {
     await s.dispose()
   }
 })

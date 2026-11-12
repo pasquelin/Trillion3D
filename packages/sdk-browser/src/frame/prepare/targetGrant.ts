@@ -22,6 +22,7 @@ import { stopped } from '../io/lost.ts'
 import { asideTargets, asksAside, makeTargetsAside } from './targetsAside.ts'
 import { drawnAtAnotherSize, keepsTargets } from './displayMoving.ts'
 import { displayHeldByRead } from '../io/displayRead.ts'
+import { level0LayerBytes, pyramidHeldBytes } from '../../visibility/hiz/gpu/pyramid.ts'
 import {
   dropAside,
   type AskedTargets,
@@ -341,13 +342,26 @@ function makeBeside(
 }
 
 /** The bytes the drawn view's targets in place give back when those of `asked` are made in place of
- *  them (`makeTargets`): all but what stays held at the display's size — the temporal history, and
- *  the display holding the image shown while a read under way keeps it (`displayHeldByRead`). */
+ *  them (`makeTargets`), at that moment: all but what stays held — at the display's size, the
+ *  temporal history and the display holding the image shown while a read under way keeps it
+ *  (`displayHeldByRead`); at another render size, the view's Hi-Z pyramid (`hizRetiredBytes`). */
 const releasedBytes = (rt: WebgpuPagesRuntime, asked: FrameSize) => {
   const { gpu } = rt
-  return gpu.displaySize[0] === asked.width && gpu.displaySize[1] === asked.height
-    ? gpu.targetBytes - (gpu.temporal?.historyBytes ?? 0) - displayHeldByRead(rt)
-    : gpu.targetBytes
+  const kept =
+    gpu.displaySize[0] === asked.width && gpu.displaySize[1] === asked.height
+      ? (gpu.temporal?.historyBytes ?? 0) + displayHeldByRead(rt)
+      : 0
+  return gpu.targetBytes - kept - hizRetiredBytes(rt.vis.gpuHiz, asked)
+}
+
+/** The bytes of the view's Hi-Z pyramid `hiz` that the targets of `asked` keep held as they are made
+ *  (`makeTargets`): at another render size the pyramid is retired, freed once the frames that name it
+ *  are done, the one of that size made beside it meanwhile (`hizResize`) — its level 0's opaque and
+ *  front layers and its mips, as the targets count them (`frameTargetAllocation`). None where it keeps
+ *  its size: neither made nor freed, it is in the bytes asked and in those given back alike. */
+function hizRetiredBytes(hiz: { width: number; height: number } | undefined, asked: FrameSize) {
+  if (!hiz?.width || hizFits(hiz, asked)) return 0
+  return pyramidHeldBytes(hiz.width, hiz.height) + level0LayerBytes(hiz.width, hiz.height)
 }
 
 /**
