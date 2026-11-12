@@ -47,14 +47,32 @@ export const LIGHT_TRANSLUCENT_SHADOW_DEFAULT = true
  *  of the backscattering lobe of a subsurface surface, and the extinction the density is divided by, per channel. */
 export const MATERIAL_TRANSLUCENT_SHADOW_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** The scale on the opacity of the shadow the surface casts when its object casts a volumetric
+     *  translucent shadow (`castVolumetricTranslucentShadow`): above 1 darker than the opacity
+     *  says, below 1 lighter; 0.5 by default; none (`undefined`) is drawn at the default. Takes a
+     *  finite number of at least 0. @defaultValue 0.5 */
     translucentShadowDensityScale: nonNegative('translucentShadowDensityScale', 0.5),
+    /** Where the shadow the surface casts as a translucent object shadow starts along the light, in
+     *  centimetres; 100 by default; none (`undefined`) is drawn at the default. Takes a finite
+     *  number of at least 0. @defaultValue 100 */
     translucentShadowStartOffset: nonNegative('translucentShadowStartOffset', 100),
+    /** The scale on the density of its object's shadow a surface reads of the sun's, when it lights
+     *  from the translucency volume; 2 by default; none (`undefined`) is drawn at the default.
+     *  Takes a finite number of at least 0. @defaultValue 2 */
     translucentSelfShadowDensityScale: nonNegative('translucentSelfShadowDensityScale', 2),
+    /** The scale of the second gradient laid in the shadowed part of its self shadow; 10 by
+     *  default; none (`undefined`) is drawn at the default. Takes a finite number of at least 0.
+     *  @defaultValue 10 */
     translucentSelfShadowSecondDensityScale: nonNegative(
       'translucentSelfShadowSecondDensityScale',
       10,
     ),
+    /** The weight of that second gradient, 0 to 1; 0 by default; none (`undefined`) is drawn at the
+     *  default. Takes a finite number of at least 0. @defaultValue 0 */
     translucentSelfShadowSecondOpacity: nonNegative('translucentSelfShadowSecondOpacity', 0),
+    /** The exponent of the lobe a subsurface surface scatters the sun back by, tighter and brighter
+     *  as it grows; 30 by default; none (`undefined`) is drawn at the default. Takes a finite
+     *  number of at least 0. @defaultValue 30 */
     translucentBackscatteringExponent: nonNegative('translucentBackscatteringExponent', 30),
   }))()
 

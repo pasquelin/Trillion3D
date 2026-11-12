@@ -21,14 +21,21 @@ export const LIGHT_FUNCTION_DEFAULTS = {
  *  disabled brightness and a rectangle's cone angle of at least 0. */
 export const LIGHT_FUNCTION_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** The distance in metres from the eye past which the light function has faded over a fifth of
+     *  it to `lightFunctionDisabledBrightness`; 1000. Takes a finite number above 0. @defaultValue
+     *  1000 */
     lightFunctionFadeDistance: positiveSetting(
       'lightFunctionFadeDistance',
       LIGHT_FUNCTION_DEFAULTS.fadeDistance,
     ),
+    /** The brightness of the light where its light function is faded out; 0.5. Takes a finite
+     *  number of at least 0. @defaultValue 0.5 */
     lightFunctionDisabledBrightness: nonNegativeSetting(
       'lightFunctionDisabledBrightness',
       LIGHT_FUNCTION_DEFAULTS.disabledBrightness,
     ),
+    /** A rectangle's light function cone, its half-angle in degrees, at most 89; 0, the default,
+     *  lays it flat on the face's plane. Takes a finite number of at least 0. @defaultValue 0 */
     lightFunctionConeAngle: nonNegativeSetting(
       'lightFunctionConeAngle',
       LIGHT_FUNCTION_DEFAULTS.coneAngle,

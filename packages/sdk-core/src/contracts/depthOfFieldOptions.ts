@@ -56,22 +56,49 @@ import { refusal } from './nameMatch.ts'
  *  The three matte box flags are `matteBox`. */
 export const DEPTH_OF_FIELD_VOLUME_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** The volume's switch; off draws nothing. @defaultValue true */
     enabled: flag('enabled', true),
+    /** The distance in focus, in metres; 0 is off. Takes a number of at least 0. @defaultValue 0 */
     focusDistance: number('focusDistance', 0, atLeast(0)),
+    /** The lens' f-stop, 1 to 32: the larger, the more of the scene is in focus. Takes a number
+     *  from 1 to 32. @defaultValue 4 */
     aperture: number('aperture', 4, [1, 32]),
+    /** The f-stop of the lens' widest opening, 0 to 32. Takes a number from 0 to 32. @defaultValue
+     *  1.2 */
     minAperture: number('minAperture', 1.2, [0, 32]),
+    /** Blades of the diaphragm, a whole number from 4 to 16. Takes a whole number from 4 to 16.
+     *  @defaultValue 5 */
     bladeCount: integer('bladeCount', 5, [4, 16]),
+    /** The sensor's width, in millimetres, 0.1 or more. Takes a number of at least 0.1.
+     *  @defaultValue 24.576 */
     sensorWidth: number('sensorWidth', 24.576, atLeast(0.1)),
+    /** An anamorphic lens' squeeze factor, 0.1 to 10. Takes a number from 0.1 to 10. @defaultValue
+     *  1 */
     squeezeFactor: number('squeezeFactor', 1, [0.1, 10]),
+    /** A multiplier of the image's aspect ratio the sensor's is taken from, 0 or more. Takes a
+     *  finite number of at least 0. @defaultValue 1 */
     aspectRatioScalar: nonNegative('aspectRatioScalar', 1),
+    /** The depth, in kilometres, at which the depth blur reaches half its radius, 0.000001 to 100.
+     *  Takes a number from 0.000001 to 100. @defaultValue 1 */
     depthBlurAmount: number('depthBlurAmount', 1, [0.000001, 100]),
+    /** The radius of the depth blur, in pixels of a 1920-pixel image, 0 or more; above 0 it turns
+     *  the pass on. Takes a finite number of at least 0. @defaultValue 0 */
     depthBlurRadius: nonNegative('depthBlurRadius', 0),
+    /** The strength and sign of a Petzval lens' swirl, −10 to 10; 0 is none. Takes a number from
+     *  -10 to 10. @defaultValue 0 */
     petzvalBokeh: number('petzvalBokeh', 0, [-10, 10]),
+    /** How fast the swirl grows from the centre, 0 to 100. Takes a number from 0 to 100.
+     *  @defaultValue 1 */
     petzvalFalloff: number('petzvalFalloff', 1, [0, 100]),
     petzvalExclusionBoxWidth: number('petzvalExclusionBoxWidth', 0, [0, 1]),
     petzvalExclusionBoxHeight: number('petzvalExclusionBoxHeight', 0, [0, 1]),
+    /** The corner radius of that box, 0 to 1. Takes a number from 0 to 1. @defaultValue 0 */
     petzvalExclusionRadius: number('petzvalExclusionRadius', 0, [0, 1]),
+    /** The lens barrel's radius, in centimetres, 0 or more. Takes a finite number of at least 0.
+     *  @defaultValue 5 */
     barrelRadius: nonNegative('barrelRadius', 5),
+    /** The lens barrel's length, in centimetres, 0 or more; 0 is no barrel. Takes a finite number
+     *  of at least 0. @defaultValue 0 */
     barrelLength: nonNegative('barrelLength', 0),
   }))()
 

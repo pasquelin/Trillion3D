@@ -166,9 +166,16 @@ export const MOTION_BLUR_PRESET_LEVELS = {
  */
 export const MOTION_BLUR_PASS_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** The strength of the blur, from 0 to 1; 0 is off. Takes a number from 0 to 1. @defaultValue
+     *  0.05 */
     amount: numberSetting('amount', 0.05, [0, 1]),
+    /** The longest streak, in percent of the image's width, from 0 to 100; 0 is off. Takes a number
+     *  from 0 to 100. @defaultValue 5 */
     max: numberSetting('max', 5, [0, 100]),
+    /** The frame rate the streak is relative to, a whole number from 0 to 120; 0 follows the page's
+     *  own rate. Takes a whole number from 0 to 120. @defaultValue 30 */
     targetFps: integerSetting('targetFps', 30, [0, 120]),
+    /** Whether the motion of the camera blurs the image. @defaultValue true */
     cameraMotion: flagSetting('cameraMotion', true),
   }))()
 

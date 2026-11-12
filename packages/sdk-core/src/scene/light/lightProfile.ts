@@ -16,6 +16,8 @@ import { validateRuledNumber } from './ruledFields.ts'
  *  least 0. */
 export const LIGHT_PROFILE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Beside an `iesProfile` and `useIesBrightness`: the factor on the profile's brightness, at
+     *  least 0. Takes a finite number of at least 0. @defaultValue 1 */
     iesBrightnessScale: nonNegativeSetting(
       'iesBrightnessScale',
       LIGHT_PROFILE_DEFAULTS.brightnessScale,
