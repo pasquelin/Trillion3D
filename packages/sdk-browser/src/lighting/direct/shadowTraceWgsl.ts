@@ -12,6 +12,7 @@ import { vsmTraceLightWgsl } from '../shadows/vsm/trace/traceWgsl.ts'
 import { vsmSampleLightWgsl } from '../shadows/vsm/sampleLightWgsl.ts'
 import { REFLECTION_DEPTH_BINDING, REFLECTION_GROUP } from '../reflections/viewLayout.ts'
 import { forwardPool, vsmTraceBindingsLabel, type VsmTraceBindings } from './shadowBindings.ts'
+import { VSM_FORWARD_LAYOUT, vsmBindingsWgsl } from '../shadows/vsm/resources.ts'
 
 /** The shadow projection's view uniform (`VsmProjectionView`) at `binding` of group `group`: what a
  *  fragment's trace reads. */
@@ -33,6 +34,9 @@ ${VSM_PROJECTION_VIEW_STRUCT}
  * subsurface pixel. Every receiver the trace reads is the light's: `facing` was tested by
  * `shadowFactor`, its range by `lampSeen`. It traces the light kinds `kinds` (`vsmTraceKindsOf`).
  * With `classic` (`shadowVirtualEnable` off) the trace is the classic filter's (`../shadows/classic/classicTraceWgsl.ts`) over the view's classic words, one filtered read in place of the rays.
+ * With `edges`, the binding of the pool's edge bounds (`../shadows/vsm/edgeBoundsWgsl.ts`), the filtered read answers a window from
+ * them before its taps, as the projection's does (`traceFilteredWgsl.ts`, `vsmPcfEdge`): the bounds are the pool's, a 4×4 tile of a
+ * page's texels each, so they answer any receiver's window, a fragment in front of the opaque depth's as an opaque pixel's.
  */
 export const vsmFragmentTraceWgsl = (
   pool: number,
@@ -40,12 +44,16 @@ export const vsmFragmentTraceWgsl = (
   kinds: number,
   rays?: number,
   classic = false,
+  edges?: number,
 ) =>
   wgslBlock(
-    `vsmFragmentTraceWgsl(${pool}, ${vsmTraceBindingsLabel(t)}, ${kinds}${rays === undefined ? '' : `, ${rays} rays`}${classic ? ', classic' : ''})`,
+    `vsmFragmentTraceWgsl(${pool}, ${vsmTraceBindingsLabel(t)}, ${kinds}${rays === undefined ? '' : `, ${rays} rays`}${classic ? ', classic' : ''}${edges === undefined ? '' : `, edges ${edges}`})`,
     [
       vsmTraceViewWgsl(t.view, kinds),
       blueNoiseWgsl(0, t.noise, t.loadOnly),
+      ...(edges === undefined
+        ? []
+        : [vsmBindingsWgsl(0, [{ resource: 'edgeBounds', binding: edges }], VSM_FORWARD_LAYOUT)]),
       vsmReceiverTraceWgsl({
         pool: forwardPool(pool),
         noise: blueNoiseWgsl(0, t.noise, t.loadOnly),
@@ -54,6 +62,7 @@ export const vsmFragmentTraceWgsl = (
         kinds,
         rays,
         classic,
+        edge: edges !== undefined,
       }),
       VSM_SHADOW_FILTER_WGSL,
     ],
