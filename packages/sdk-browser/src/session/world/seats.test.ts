@@ -3,66 +3,17 @@
 // draws with every page resident, then from that row alone, the one it left parked in the same
 // write. A page that rebuilds it every frame draws the newest row the session joined; a batch the
 // session refuses leaves it drawn as it was until the next opening, which hands every moving mesh
-// over. A mesh is drawn as far as it will be once its row draws, or once its batch is refused.
+// over. A mesh is drawn as far as it will be once its row draws, or once its batch is refused. A
+// row it moved to and let go before its hand-over is told as it is let go: the camera walks it no
+// more.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import type { PlacementRows } from '../../placement/rows/rows.ts'
 import type { SourceAsked } from '../../placement/engineSceneUpdates.ts'
-import type { MaterialEntry } from './materials/materials.ts'
-import { createWorldBatches, type Batch, type Seat } from './batches.ts'
-import { createWorldRanks } from './ranks.ts'
-import { cutOf, wear } from './batches.fixture.ts'
+import type { Batch, Seat } from './batches.ts'
+import { cutOf } from './batches.fixture.ts'
+import { box, cubeMoved, entryOf, joining, live, mesh, show } from './seats.fixture.ts'
 import { LIVE_MS } from './residentWait.ts'
-
-const mesh = () => ({}) as Mesh
-const entryOf = (id: number) => ({ id, key: `m${id}`, material: {} }) as unknown as MaterialEntry
-const box = cutOf('box')
-
-/** A session that takes every batch handed to it, or refuses it with `refusal`; a row draws all
- *  its pages once its rows are in `drawn`. The rows a mesh moves to are noted as they are written
- *  hidden at its pose (`hidden`). */
-function joining(refusal?: string) {
-  const drawn = new Set<PlacementRows>()
-  const handed: Batch[] = []
-  const said: string[] = []
-  const hidden: [Mesh, Seat][] = []
-  const grow = {
-    growsInPlace: () => true,
-    growPlacements() {},
-    addPlacements: async (source: unknown) => (handed.push(source as Batch), refusal),
-    sourceResident: (rows: PlacementRows) => drawn.has(rows),
-  }
-  const refused = (what: string) => void said.push(what)
-  const write = (moved: Mesh, seat: Seat) => void hidden.push([moved, seat])
-  const batches = createWorldBatches(() => {}, wear, createWorldRanks(), refused, undefined, write)
-  return { batches, grow, drawn, handed, said, hidden }
-}
-
-/** `mesh` drawn from the seat it holds, as the world writes a seated row (`contents.ts`). */
-function show(batches: ReturnType<typeof createWorldBatches>, mesh: Mesh) {
-  const { batch, row } = batches.seats.get(mesh)!
-  batch.rows!.live[row] = 1
-}
-
-/** A cube drawn from its row in an opened session, then given another material entry: the batch
- *  of the entry handed to the session (`refusal`, its answer), the cube's new row taken. */
-function cubeMoved(refusal?: string) {
-  const session = joining(refusal)
-  const { batches, grow, handed } = session
-  const cube = mesh()
-  batches.seat(cube, box, entryOf(0))
-  batches.reopen()
-  show(batches, cube)
-  const held = batches.seats.get(cube)!
-  assert.equal(batches.seat(cube, box, entryOf(1)), false, 'no row to write yet')
-  const joined = batches.join(() => assert.fail('it is drawn from a row already'), grow)
-  assert.deepEqual(joined, handed, 'its new batch is handed to the session, nothing seated')
-  return { ...session, cube, held }
-}
-
-/** Whether `seat`'s row is drawn. */
-const live = ({ batch, row }: Seat) => batch.rows!.live[row] === 1
 
 /** The rows drawn among `seats`: each mesh must have exactly one at every step. */
 const drawnAmong = (seats: readonly Seat[]) => seats.filter(live).length
@@ -147,6 +98,37 @@ test('back on the batch it is drawn from, a mesh lets go of the row it waited on
   assert.equal(batches.moving, false, 'nothing waits')
   assert.equal(handed[0].owners.indexOf(cube), -1, 'the row it waited on is let go')
   assert.ok(handed[0].free.length > 0)
+})
+
+test('a row a mesh waits on, let go before its hand-over — the mesh back on the batch it is drawn from, handed over to a newer row, or gone —, is told as it is let go', async () => {
+  const { batches, grow, drawn, handed, released, cube } = cubeMoved()
+  await Promise.resolve()
+  const [copy] = handed
+  const rowIn = (batch: Batch) => batch.owners.indexOf(cube)
+  const first = rowIn(copy)
+  assert.equal(batches.seat(cube, box, entryOf(0)), false)
+  assert.deepEqual(released, [[copy, first]], 'back on the batch it is drawn from')
+  // Taken again — the row free, at once —, then passed by a newer row that draws.
+  batches.seat(cube, box, entryOf(1))
+  const again = rowIn(copy)
+  batches.seat(cube, box, entryOf(2))
+  batches.join(() => {}, grow)
+  drawn.add(handed[1].rows!)
+  batches.handOver((each) => show(batches, each), grow.sourceResident, 16)
+  assert.equal(batches.seats.get(cube)!.batch, handed[1])
+  assert.deepEqual(
+    released,
+    [
+      [copy, first],
+      [copy, again],
+    ],
+    'passed, the one handed over kept',
+  )
+  batches.seat(cube, box, entryOf(1))
+  const last = rowIn(copy)
+  batches.unseat(cube)
+  assert.deepEqual(released.at(-1), [copy, last], 'gone with the mesh')
+  assert.equal(released.length, 3)
 })
 
 test('a refused batch is said, its mesh drawn as it was until the next opening', async () => {

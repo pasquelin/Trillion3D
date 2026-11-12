@@ -70,6 +70,10 @@ export type BatchState = {
   /** Told when a mesh drawn from a row takes the rows it moves to: they are written at its pose,
    *  hidden — the camera's cut walks them at it for the pages its view asks (`webgpuSourceAsked`). */
   hidden: (mesh: Mesh, seat: Seat) => void
+  /** Told when a row a mesh moved to is let go before its hand-over to it — the mesh went back,
+   *  left, or was handed over to a newer row —: the camera's cut walks it no more, and a mesh that
+   *  takes it again is asked for anew (`EngineSceneUpdates.sourceLetGo`). */
+  released: (seat: Seat) => void
   /** The batches the session refused and said, until the next opening. */
   refusals: Set<Batch>
   /** The batches handed to the session, not yet taken or refused. */
@@ -144,11 +148,13 @@ function unwear(state: BatchState, mesh: Mesh, batch: Batch, handedOff = false) 
   else if (handedOff) state.emptied.add(batch)
 }
 
-/** `mesh` lets go of `seats`: it wears their batches no more, their rows parked. */
+/** `mesh` lets go of `seats`, rows it moved to: it wears their batches no more, their rows parked,
+ *  each taken told (`BatchState.released`). */
 function letGo(state: BatchState, mesh: Mesh, seats: readonly Seat[], handedOff = false) {
   for (const seat of seats) {
     unwear(state, mesh, seat.batch, handedOff)
     park(state, mesh, seat)
+    if (seat.row >= 0) state.released(seat)
   }
 }
 

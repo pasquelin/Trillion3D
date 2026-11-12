@@ -98,17 +98,21 @@ function joinBatches(state: BatchState, seated: (mesh: Mesh) => void, grow?: Pla
 
 /** What a world's batches hold before any mesh is seated (`createWorldBatches`). */
 const newBatchState = (
-  ...[touched, wear, ranks, refused, landed, hidden]: Parameters<typeof createWorldBatches>
+  ...[touched, wear, ranks, refused, landed, hidden, released]: Parameters<
+    typeof createWorldBatches
+  >
 ): BatchState => ({
   ...{ touched, wear, ranks, refused: refused ?? (() => {}), landed: landed ?? (() => {}) },
   hidden: hidden ?? (() => {}),
+  released: released ?? (() => {}),
   ...{ refusals: new Set(), flights: new Set(), made: 0, batches: new Map(), seats: new Map() },
   ...{ next: new Map(), short: new Set(), joining: new Set(), emptied: new Set() },
 })
 
 /** The batches of a world and the seats of its meshes, each run of rows taken or parked told to
  *  `touched`, each batch the session refuses said by `refused`, each join that settles with meshes
- *  waiting for rows told to `landed`, each row a mesh moves to told to `hidden` as it is taken. */
+ *  waiting for rows told to `landed`, each row a mesh moves to told to `hidden` as it is taken and
+ *  to `released` as it is let go before its hand-over. */
 export function createWorldBatches(
   touched: (batch: Batch, from: number, to: number) => void,
   wear: BatchWear,
@@ -116,8 +120,9 @@ export function createWorldBatches(
   refused?: (what: string, reason: string) => void,
   landed?: () => void,
   hidden?: (mesh: Mesh, seat: Seat) => void,
+  released?: (seat: Seat) => void,
 ) {
-  const state = newBatchState(touched, wear, ranks, refused, landed, hidden)
+  const state = newBatchState(touched, wear, ranks, refused, landed, hidden, released)
   const { seats } = state
   return joined({
     seats,

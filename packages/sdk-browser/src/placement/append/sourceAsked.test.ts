@@ -3,19 +3,27 @@
 // under the view in place (`webgpuSourceAsked`): the pages its view asks, never every page of its
 // primitive, none prefetched — at once, as always, where every page is resident —;
 // the budget holding the cut coarser hands it over at once; a view the camera left since says so;
-// a page given up for good is waited on by none.
+// a page given up for good is waited on by none. A row let go before its hand-over leaves the list:
+// taken again, it waits for a readback cut after it entered anew.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { webgpuSourceAsked } from './webgpuAppend.ts'
+import { webgpuSourceAsked, webgpuSourceLetGo } from './webgpuAppend.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { PlacementRows } from '../rows/rows.ts'
 import type { GpuCut } from '../../gpu/core/selection.ts'
 import { createSelectionUniforms } from '../../gpu/core/selection.ts'
 import { copySelectionUniforms } from '../../gpu/core/selectionCopy.ts'
-import { askRow, createAskingRows, stampAsked, type AskingRows } from '../../geometry/dag/asking.ts'
+import {
+  askRow,
+  createAskingRows,
+  dropRow,
+  stampAsked,
+  type AskingRows,
+} from '../../geometry/dag/asking.ts'
 
 /** A runtime whose one root reads row 0 of `rows`: four pages, the first two the view asks. Its
- *  rows asked for are noted, or, given `list`, listed there as the camera's cut lists them. */
+ *  rows asked for or let go are noted, or, given `list`, listed there or dropped from it as the
+ *  camera's cut does (`askRoot`). */
 function waiting(list?: AskingRows) {
   const rows = { capacity: 1 } as unknown as PlacementRows
   const pages = [0, 1, 2, 3].map((id) => ({ id, geometryPage: {} }))
@@ -35,7 +43,11 @@ function waiting(list?: AskingRows) {
       ...run,
       gpuSelection: {
         askWorld: (w: number, on: boolean, held?: number) =>
-          list ? askRow(list, w, 300, 1, held) : (listed.push([w, on]), state.since),
+          !list
+            ? (listed.push([w, on]), state.since)
+            : on
+              ? askRow(list, w, 300, 1, held)
+              : void dropRow(list, w),
       },
     },
     layout: {
@@ -52,7 +64,7 @@ function waiting(list?: AskingRows) {
     },
   } as unknown as WebgpuPagesRuntime
   const ask = () => webgpuSourceAsked(rt, rows, 0)
-  return { ask, rt, state, adopted, listed }
+  return { ask, rt, rows, state, adopted, listed }
 }
 
 test('a row with every page resident draws at once, as it always did, never listed', () => {
@@ -103,6 +115,32 @@ test('an asked page still to land holds it, unless given up for good or the budg
   state.refused.clear()
   rt.run.coverageBudgetLimited = true
   assert.equal(ask(), 'asked', 'the image a budget allows any mesh')
+})
+
+test('a row let go before its hand-over leaves the camera’s list; a row no root reads asks nothing', () => {
+  const { rt, rows, listed } = waiting()
+  webgpuSourceLetGo(rt, rows, 0)
+  assert.deepEqual(listed, [[0, false]], 'its placement let go')
+  webgpuSourceLetGo(rt, rows, 1)
+  assert.deepEqual(listed, [[0, false]])
+})
+
+test('a row let go and taken again waits for a readback cut after it entered anew: never one cut for the mesh that let it go', () => {
+  const device = { queue: { writeBuffer() {} } } as unknown as GPUDevice
+  const list = createAskingRows(device, {} as GPUBuffer, 0)
+  const { ask, rt, rows, state, adopted } = waiting(list)
+  state.resident = new Set([20, 21])
+  assert.equal(ask(), 'waiting', 'listed, at revision 1')
+  stampAsked(adopted, 1)
+  webgpuSourceLetGo(rt, rows, 0)
+  assert.equal(list.count, 0, 'let go: the camera’s cut walks it no more')
+  assert.equal(
+    ask(),
+    'waiting',
+    'taken again: the readback cut for the one that let it go asks nothing of it',
+  )
+  stampAsked(adopted, 2)
+  assert.equal(ask(), 'asked')
 })
 
 test('a readback cut under a view the camera has left since says so', () => {
