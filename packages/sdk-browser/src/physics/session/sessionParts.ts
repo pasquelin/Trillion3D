@@ -69,7 +69,8 @@ export interface SessionParts {
   /** The scene queries asked and not answered yet, by id: their answer, and their refusal, told
    *  instead when the session ends first. */
   casts: Map<number, { answer: (hits: Uint32Array) => void; refuse: (error: EngineError) => void }>
-  /** The contact pairs open, by listening body (`emitContacts`), left when the session ends. */
+  /** The contact pairs open, by listening body (`emitContacts`), left when the session ends; a
+   *  body's dropped as its body leaves (`bodies.touching`). */
   touching: Touching
   character: ReturnType<typeof createCharacterPort>
   /** Its ragdolls, once the ragdoll family has loaded and the scene was reconciled since

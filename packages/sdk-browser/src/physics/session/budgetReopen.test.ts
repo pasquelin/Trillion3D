@@ -70,6 +70,29 @@ test('every contact pair a listener heard open is told leave before its session 
   }
 })
 
+test('a listening body that left the session is let go of with its pairs: told no leave when the session ends', async () => {
+  const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
+  try {
+    const { physics } = world
+    const [a, b] = [crate(world), crate(world)]
+    const heard: string[] = []
+    a.physics!.on('enter', () => heard.push('enter'))
+    a.physics!.on('leave', () => heard.push('leave'))
+    world.frame(1 / 60)
+    const session = physics.session()!
+    const words = new Uint32Array(resultWords(physics.budget))
+    words.set([EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)], eventsAt(physics.budget))
+    world.workers[0].onmessage({ data: { ...idleTick, buffer: words.buffer, events: 1 } })
+    world.scene.remove(a)
+    world.frame(1 / 60)
+    assert.equal(session.engineIdOf(a), -1, 'its body left')
+    physics.handle.enabled = false
+    assert.deepEqual(heard, ['enter'], 'its pairs went with its body, none kept for the end')
+  } finally {
+    world.restore()
+  }
+})
+
 test('a body taken out stays out of the session opened again', async () => {
   const world = await liveOptions({ budget: { bodies: 8 } })
   try {

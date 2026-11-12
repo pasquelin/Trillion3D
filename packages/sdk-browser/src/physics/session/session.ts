@@ -63,7 +63,7 @@ export function createPhysicsSession(
     vehicles: createPhysicsVehicles(writer, bodies, invalidate),
     soft: createSoftVertices(bodies, budget.bodies),
     ...{ view: createPhysicsView(), stats: emptyPhysicsStats(), ragdolls: null },
-    ...{ touched, casts: new Map(), touching: new Map() },
+    ...{ touched, casts: new Map(), touching: bodies.touching },
     objectOf: (id: number) => (id === touched.id ? touched.eye : bodies.slots.objectOf(id)),
     worker,
     tiles: createTileStreamer(writer, budget, bodies, invalidate, (error) => failed(error)),
