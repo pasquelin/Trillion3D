@@ -7,6 +7,7 @@ import { ANGULAR_DAMPING, LINEAR_DAMPING } from './layout.ts'
 import type { PhysicsBodyOptions, PhysicsOption, PhysicsShape, PhysicsType } from './options.ts'
 import { SOFT_DAMPING, softOf, type SoftBodyType, type SoftSettings } from './soft/soft.ts'
 import { bodyInstanceOf } from './bodyInstance.ts'
+import { checkedShape } from './shapeTypes.ts'
 import { assertFinite, assertFiniteXyz, holdPush } from './pushes.ts'
 import {
   checkHeightFieldRegion,
@@ -112,7 +113,7 @@ export class ObjectPhysics {
     this.soft = softOf(option)
     const o = (typeof option === 'string' ? { type: option } : option) as PhysicsBodyOptions
     this.type = this.soft?.type ?? o.type ?? 'dynamic'
-    this.shape = o.shape
+    this.shape = checkedShape(o.shape)
     this.sensor = o.sensor ?? false
     this.collision = o.collision
     this._ccd = o.ccd ?? false
