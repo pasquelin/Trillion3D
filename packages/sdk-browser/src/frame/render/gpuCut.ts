@@ -24,6 +24,7 @@ import { writeRasterJudgement } from '../../visibility/raster/judgement.ts'
 import { admitGpuCut } from './gpuCutAdmission.ts'
 import { cutOf, dispatchCut, dispatchWaitingSelection, streamCutResidency } from './gpuCutStream.ts'
 import { keepWebgpuFrame } from '../loop/hold.ts'
+import { holdsImage } from '../loop/slot.ts'
 import { adoptPendingFreeze, cullStep } from './cutFreeze.ts'
 import { recordGpuCutTiming, traceGpuCutFrame, traceGpuCutWaiting } from './gpuCutTrace.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -229,8 +230,9 @@ function encodeImage(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice, cam: EngineCa
   if (run.gpuMetricsReady) run.submittedTriangles = run.selectedTriangles
   recordGpuCutTiming(rt)
   traceGpuCutFrame(rt, cam)
-  // An encode that submitted nothing drew no image.
-  if (run.imageRevision === imageBeforeEncode) return
+  // An encode that submitted nothing drew no image; one that holds its submit for the last image's
+  // slot drew it (`../loop/slot.ts`).
+  if (run.imageRevision === imageBeforeEncode && !holdsImage(rt)) return
   // The world's time the view's image was drawn at, stamped once it is submitted — never for a
   // frame that drew none —: every pass of the next image, and the hold, compare the time with the
   // view's last image (`worldTimeMoved`).

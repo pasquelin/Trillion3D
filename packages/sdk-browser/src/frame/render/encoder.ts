@@ -264,7 +264,7 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
 }
 
 /** Whether the main image goes on the canvas `presentsAfter` ticks on rather than with the frame
- *  (`../loop/hold.ts` `presentAtSlot`), asked once an image, where its target is chosen
+ *  (`../loop/slot.ts` `presentAtSlot`), asked once an image, where its target is chosen
  *  (`surfaceLighting.ts` `composeImage`): the image of the tick the loop drew it at (`presentFrom`,
  *  read once) where the pace spaces the frames, and one shown — no capture, no image withheld or
  *  composed off-screen —, its due tick then noted (`presentDue`) — half a refresh before that tick,

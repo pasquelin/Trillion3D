@@ -4,6 +4,7 @@ import { beginTransparentOcclusion } from '../../blend/transparent/occlusionHost
 import { encodeWebgpuVisibilityPasses } from '../../visibility/passes/passes.ts'
 import { skyLightSubmitted } from './encodeSkyLight.ts'
 import { abandonFrameEncoder, imagePart, submitColorCopy, withRenderEncoder } from './encoder.ts'
+import { afterImage, sendImage } from '../loop/slot.ts'
 import { objectShadowTableAwaited } from '../../blend/objectShadow/objectShadowSelf.ts'
 import { encodeSurfaceLighting } from './surfaceLighting.ts'
 import { encodeSkyMeshFace } from './encodeSkyMeshFace.ts'
@@ -72,11 +73,12 @@ export function encodeVis(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Engine
     // layers with stand-ins, so it is dropped unsubmitted (the previous image stays shown, the shadow maps' cache forgets the frame it planned: `finishVsmFrame`) and the
     // next frames are held on the device's answer (`deviceAnswer`).
     if (objectShadowTableAwaited(rt)) return abandonFrameEncoder(rt)
-    // An image cut at its fills is submitted from its last part, the parts it was cut into ahead of it (`imageCut.ts`).
-    submitColorCopy(rt, device, imagePart(rt, encoder), height, width, presented)
+    // An image cut at its fills is submitted from its last part, the parts it was cut into ahead of it (`imageCut.ts`);
+    // held behind the last image's present where its frame was drawn before that slot (`../loop/slot.ts`).
+    sendImage(rt, device, imagePart(rt, encoder), height, width, presented)
   })
-  // A captured scene that is due is drawn between this image and the next.
-  skyLightSubmitted(rt)
+  // A captured scene that is due is drawn between this image and the next, once this one is sent.
+  afterImage(rt, skyLightSubmitted)
 }
 
 /**
