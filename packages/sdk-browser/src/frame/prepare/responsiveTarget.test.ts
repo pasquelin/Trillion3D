@@ -123,6 +123,25 @@ test('the blend pipelines compile the responsiveness pass only for an image that
   assert.deepEqual(responsive.formats('fsBlendResponsive'), ['r8unorm'], 'precompiled with it')
 })
 
+// Every marking item retired by a class move, the target stays for the move back, as the pass's
+// other targets do, cleared by no image; drawn again, the same one is cleared: none made again at
+// each move.
+test('every marking item retired, the responsive target stays, cleared by no image; one drawn again clears the same', () => {
+  const { rt, encoder, passes, gpuDevice, textures, destroyed } = blendedImage()
+  rt.gpu.temporalLevel = 'max'
+  rt.blendState.responsive = true
+  const made = clearResponsive(rt, gpuDevice, encoder)
+  assert.ok(made)
+  rt.blendState.retiredItems = 1
+  assert.equal(clearResponsive(rt, gpuDevice, encoder), undefined, 'written by no image')
+  assert.equal(rt.gpu.responsive, made, 'kept for the move back')
+  assert.equal(destroyed.length, 0)
+  rt.blendState.retiredItems = 0
+  assert.equal(clearResponsive(rt, gpuDevice, encoder), made, 'the same one cleared')
+  assert.equal(textures.length, 1, 'none made again')
+  assert.equal(passes.length, 2, 'cleared by the images that draw it alone')
+})
+
 // The responsiveness exists only while an image wants it; the temporal pass turned off
 // mid-session releases it and its cost, and turned on again clears a fresh one before anything reads
 // it. Particles carry none.

@@ -69,8 +69,10 @@ function releaseResponsive(rt: WebgpuPagesRuntime) {
 /**
  * Clears the responsiveness the transparents blend into this image, and returns it: the target
  * made with the targets, or one made at the first image that wants it and kept with them. An image
- * where they do not write it clears nothing and returns nothing; one that no longer wants it at all
- * (`wantsResponsive`, the temporal pass turned off) releases it.
+ * where they do not write it clears nothing and returns nothing; the target stays while the
+ * programs are compiled for it (`programsResponsive`) — every marking item retired by a class move
+ * keeps it for the move back, as the pass's other targets — and goes once they no longer are (the
+ * temporal pass turned off).
  */
 export function clearResponsive(
   rt: WebgpuPagesRuntime,
@@ -78,7 +80,7 @@ export function clearResponsive(
   encoder: GPUCommandEncoder,
 ) {
   const { gpu } = rt
-  if (!wantsResponsive(rt)) releaseResponsive(rt)
+  if (!programsResponsive(rt)) releaseResponsive(rt)
   if (!writesResponsive(rt)) return undefined
   if (!gpu.responsive) {
     const [width, height] = gpu.allocatedSize
