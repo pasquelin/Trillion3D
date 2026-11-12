@@ -56,6 +56,34 @@ test('the last item the pass drew moved out of blend turns the pass off, and the
   assert.equal(rt.blendState.retiredItems, 0, 'none of its items retired')
 })
 
+test('a generation parked has its deformation record written by no frame, and the one drawn again its own, cold', async () => {
+  const surface = surfaceOf()
+  const { rt } = await movingSession([rowSource(surface)])
+  const deformation = rt.vis.deformation!,
+    retire = deformation.retire
+  const told: [number, boolean][] = []
+  deformation.retire = (rank: number, retired: boolean) => {
+    told.push([rank, retired])
+    retire(rank, retired)
+  }
+  try {
+    writeMode(rt, [surface], 'blend', 0.5)
+    await imagesUntil(rt, () => still(rt))
+    assert.deepEqual(told, [[0, true]], 'landed: the opened generation rests')
+    writeMode(rt, [surface], 'opaque')
+    assert.deepEqual(
+      told.slice(1),
+      [
+        [1, true],
+        [0, false],
+      ],
+      'the move back: the blended one rests, the opened one is written again',
+    )
+  } finally {
+    deformation.retire = retire
+  }
+})
+
 test('toggled blended and opaque four times, a source holds one generation per class, never one per write', async () => {
   const surface = surfaceOf()
   const { rt } = await movingSession([rowSource(surface)])
