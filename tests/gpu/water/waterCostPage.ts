@@ -73,10 +73,11 @@ export async function run(factory: EngineFactory, options: WaterCostOptions) {
     for (let frame = 0; frame < options.warmup + options.frames; frame++) {
       await animationFrame()
       const offset = poseWaterCost(camera, frame, options.moving)
-      // Reassert the SAME clear colour: the public API bumps only resource revision. This
-      // requests a fresh fixed-camera frame without rebuilding the scene or changing its image.
-      // Applied equally to both camera regimes and both water states.
-      backend.setClearColor(BACKGROUND)
+      // The camera moved by 1e-3 every other image, as the anisotropy cost page does: each image is
+      // drawn, never the one held — a write of a value held asks no image. Applied equally to both
+      // camera regimes and both water states.
+      camera.position.x += (frame & 1) * 1e-3
+      camera.updateMatrixWorld(true)
       backend.render(camera)
       backend.cpuFrameEnd()
       // Like the existing anisotropy cost fixture, serialize frames, but skip image readback.
