@@ -115,7 +115,9 @@ JSON cannot hold are refused (`SCENE_NOT_SAVABLE`).
 makes each terrain again in the scene's world (a scene of no world holding one is refused,
 `UNSUPPORTED_SCENE_UPDATE`); its reader is a family fetched by the first read (`sceneRead`).
 Versions 2 to 7 are read; another format or version is refused (`UNSUPPORTED_SCENE_FORMAT`)
-before anything is removed. Older versions:
+before anything is removed. A node's body its `physics` refuses — a shape of a type the engine
+makes none of, a group's body of no shape — is said on the console naming the node and left out:
+the node is read without it, the rest of the scene as saved. Older versions:
 
 - 2's air, fog and sky light move into the sky module;
 - rectangle light intensity saved by 2 or 3, its radiance, reads as half that many nits;
