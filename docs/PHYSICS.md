@@ -160,7 +160,10 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
   call that removes its body, before it goes: impulse 0, point at the origin, the other side
   named as it is then; the other side hears its own `leave` at the next tick, as before. Put back
   and met again, it hears `enter` once; the session's end tells it nothing more of those pairs
-  (`budgetReopen.test.ts`).
+  (`budgetReopen.test.ts`). Every event of a body goes to the `physics` it was made with — the one
+  that heard `enter` —, whatever its mesh holds since: `physics` cleared or replaced, even in its
+  own `enter` handler, those handlers hear the rest of that tick and its `leave`, and the tick and
+  the frame go on whole (`contactsLeft.test.ts`).
 
 ## Collision channels and responses
 

@@ -5,14 +5,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EVENT, EVENT_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
 import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
-import type { Bodied } from '../bodies/bodied.ts'
 import { emitContacts, leaveAll, type Touching } from './contacts.ts'
 
 /** A body in slot `id`, its handlers counted. */
 function bodyOf(id: number) {
   const heard: string[] = []
-  const physics = new ObjectPhysics('dynamic')
-  return { id, physics, heard, mesh: { physics } as unknown as Bodied }
+  return { id, physics: new ObjectPhysics('dynamic'), heard }
 }
 
 /** `records` — kind, two engine ids — as a tick's event words. */
@@ -25,8 +23,8 @@ function words(...records: [number, number, number][]) {
 test('no body listens: no pair listed, whatever the events', () => {
   const [a, b] = [bodyOf(1), bodyOf(2)]
   const touching: Touching = new Map()
-  const meshOf = (id: number) => (id === 1 ? a.mesh : id === 2 ? b.mesh : null)
-  const parts = { meshOf, objectOf: () => null, touching }
+  const physicsOf = (id: number) => (id === 1 ? a.physics : id === 2 ? b.physics : null)
+  const parts = { physicsOf, objectOf: () => null, touching }
   for (let n = 0; n < 100; n++) {
     emitContacts(words([EVENT.begin, 1, 2]), 0, 1, parts)
     emitContacts(words([EVENT.end, 1, 2]), 0, 1, parts)
@@ -40,13 +38,13 @@ test('a listening body’s pairs open and close with its events, each told leave
   a.physics.on('enter', () => a.heard.push('enter'))
   a.physics.on('leave', ({ other }) => a.heard.push(`leave ${String(other)}`))
   const touching: Touching = new Map()
-  const meshes = [null, a.mesh, b.mesh, c.mesh]
-  const parts = { meshOf: (id: number) => meshes[id], objectOf: (id: number) => id, touching }
+  const bodies = [null, a.physics, b.physics, c.physics]
+  const parts = { physicsOf: (id: number) => bodies[id], objectOf: (id: number) => id, touching }
   emitContacts(words([EVENT.begin, 1, 2], [EVENT.begin, 3, 1]), 0, 2, parts as never)
-  assert.deepEqual([...touching.get(a.mesh)!], [2, 3])
-  assert.equal(touching.has(b.mesh), false, 'b listens to nothing')
+  assert.deepEqual([...touching.get(a.physics)!], [2, 3])
+  assert.equal(touching.has(b.physics), false, 'b listens to nothing')
   emitContacts(words([EVENT.end, 2, 1]), 0, 1, parts as never)
-  assert.deepEqual([...touching.get(a.mesh)!], [3], 'closed by its leave')
+  assert.deepEqual([...touching.get(a.physics)!], [3], 'closed by its leave')
   leaveAll(parts as never)
   leaveAll(parts as never)
   assert.deepEqual(a.heard, ['enter', 'enter', 'leave 2', 'leave 3'])

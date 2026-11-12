@@ -1,5 +1,6 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import { emitContacts } from '../contacts/contacts.ts'
 import { eventsAt, type FromPhysics, type PhysicsResults } from '../protocol.ts'
 import type { SessionParts } from './sessionParts.ts'
@@ -57,9 +58,15 @@ function receiveResults(
 function receiveRefused(c: SessionParts, data: Message<'error'>) {
   for (const id of data.bodies ?? []) c.tiles.refused(id)
   if (data.bodies) c.ragdolls?.refused(data.bodies)
-  const refused = (data.bodies ?? []).map(c.bodies.meshOf).filter((mesh) => mesh !== null)
-  for (const mesh of refused) c.retire(mesh.physics._index, data.code === 'PHYSICS_DIVERGED')
-  const names = refused.map((mesh) => mesh.name)
+  // A page's body retired by its engine id's slot, named by its mesh: whatever `physics` the mesh
+  // holds since — `null`, or another not made yet —, the body refused is the slot's.
+  const names: string[] = []
+  for (const id of data.bodies ?? []) {
+    const mesh = c.bodies.meshOf(id)
+    if (!mesh) continue
+    names.push(mesh.name)
+    c.retire(id & BODY_INDEX, data.code === 'PHYSICS_DIVERGED')
+  }
   c.failed(new EngineError(data.code, data.message, names.length ? { names } : {}), data.fatal)
 }
 
@@ -67,7 +74,8 @@ function receiveRefused(c: SessionParts, data: Message<'error'>) {
 export function listenToWorker(c: SessionParts) {
   // A body asleep or diverged for good breaks its joints.
   const posed = { ...c.bodies, retire: (index: number) => c.retire(index, true) }
-  const contacts: Contacts = { meshOf: c.bodies.meshOf, objectOf: c.objectOf, touching: c.touching }
+  const { physicsOf, objectOf, touching } = c.bodies
+  const contacts: Contacts = { physicsOf, objectOf, touching }
   c.worker.onmessage = ({ data }: MessageEvent<FromPhysics>) => {
     if (data.type === 'ready') {
       c.s.told = true
