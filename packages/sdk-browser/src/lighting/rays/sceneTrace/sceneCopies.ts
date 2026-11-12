@@ -37,16 +37,17 @@ export function sceneCopiesOf(rt: WebgpuPagesRuntime): TracedCopyReader<ClusterR
     for (let a = 0; a < 3; a++) floats[at + 2 + a] = fade ? centre[a]! : 0
   }
   const stamp: unknown[] = [undefined]
-  const reader = Object.assign(read, {
-    moved: (mark: number) => copyMovesSince(rt.vis.copyMoves, mark),
-  })
-  Object.defineProperty(reader, 'stamp', {
-    get: () => {
-      fades = copyFadesOf(rt)
-      stamp[0] = fades
-      return stamp
+  const reader = Object.defineProperty(
+    Object.assign(read, { moved: (mark: number) => copyMovesSince(rt.vis.copyMoves, mark) }),
+    'stamp',
+    {
+      get: () => {
+        fades = copyFadesOf(rt)
+        stamp[0] = fades
+        return stamp
+      },
     },
-  })
-  readers.set(rt, reader as TracedCopyReader<ClusterRoot<PageRec>>)
-  return reader as TracedCopyReader<ClusterRoot<PageRec>>
+  ) as TracedCopyReader<ClusterRoot<PageRec>>
+  readers.set(rt, reader)
+  return reader
 }

@@ -109,6 +109,56 @@ export function disposeTreeLeaves(rt: Pick<WebgpuPagesRuntime, 'treeLeaves'>) {
   rt.treeLeaves = undefined
 }
 
+/** The pass of the kernel `copies` names on `gpu`: the one of copies made by the first fit that
+ *  writes them. */
+const leavesListOf = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  gpu: TreeLeavesGpu,
+  copies: boolean,
+) => (copies ? (gpu.copies ??= leavesList(rt, device, gpu.frame, true)) : gpu.pass)
+
+/** Writes on `encoder` the leaves `named` names (`TreeLeaves.encode`), and the composed roots' the
+ *  compose worlds pass owes, by the kernel `tables.copies` names, its groups over `tables`. */
+function encodeLeaves(
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  { members, nodes, frames, parented, copies }: Parameters<TreeLeaves['encode']>[1],
+  { ranks, count, whole }: Parameters<TreeLeaves['encode']>[2],
+) {
+  const device = rt.gpu.device,
+    roots = rt.rootWorlds?.held ?? 0
+  if (!device || !roots) return
+  // Compiled: the follower asks `ready` and `copies` before it takes what moved.
+  const pipeline = (copies ? leafCopiesKernel : leafKernel)(parented)(device).get()!
+  // A pass over every root writes the composed roots' leaves too: none is owed after it.
+  const state = rt.compose,
+    owed = state ? takeComposed(state, state.owed.leaves) : undefined,
+    composed = whole || !owed ? 0 : owed.length,
+    listed = whole ? roots : count
+  if (!listed && !composed) return
+  const gpu = (rt.treeLeaves ??= createTreeLeavesGpu(rt, device))
+  const list = leavesListOf(rt, device, gpu, copies)
+  if (count && !whole) sendRootList(device, list, ranks, count)
+  if (owed && composed) {
+    const label = 'Trillion3D placement tree leaves composed'
+    gpu.frame.composed = sendWords(device, gpu.frame.composed, owed, composed, label)
+  }
+  const pass = encoder.beginComputePass(PASS)
+  pass.setPipeline(pipeline)
+  gpu.frame.frames = frames
+  gpu.frame.nodes = nodes
+  gpu.frame.members = members
+  gpu.frame.records = copies ? rt.vis.placementGpu?.buffer : undefined
+  if (listed) dispatchRootList(rt, device, pass, pipeline, list, 0, roots, listed, whole)
+  if (composed) dispatchRootList(rt, device, pass, pipeline, list, 1, roots, composed, false)
+  gpu.frame.frames = undefined
+  gpu.frame.nodes = undefined
+  gpu.frame.members = undefined
+  gpu.frame.records = undefined
+  pass.end()
+}
+
 /** The tree's leaves of runtime `rt`: what the follower of its cut's tree writes them by. */
 export function treeLeaves(rt: WebgpuPagesRuntime): TreeLeaves {
   return {
@@ -118,44 +168,12 @@ export function treeLeaves(rt: WebgpuPagesRuntime): TreeLeaves {
       !!rt.gpu.device &&
       chainCompiled(leafKernel(parented)(rt.gpu.device)),
     // A session that draws copies that fade, its records sent: their kernel once compiled — started
-    // here, no frame waiting for it —, the leaves as before until then: never a fit held.
+    // here, no frame waiting for it —, the plain leaves until then: never a fit held.
     copies: (parented) =>
       rt.vis.fadesCopies &&
       !!rt.vis.placementGpu &&
       !!rt.gpu.device &&
       chainCompiled(leafCopiesKernel(parented)(rt.gpu.device)),
-    encode(encoder, { members, nodes, frames, parented, copies }, { ranks, count, whole }) {
-      const device = rt.gpu.device,
-        roots = rt.rootWorlds?.held ?? 0
-      if (!device || !roots) return
-      // Compiled: the follower asks `ready` and `copies` before it takes what moved.
-      const pipeline = (copies ? leafCopiesKernel : leafKernel)(parented)(device).get()!
-      // A pass over every root writes the composed roots' leaves too: none is owed after it.
-      const state = rt.compose,
-        owed = state ? takeComposed(state, state.owed.leaves) : undefined,
-        composed = whole || !owed ? 0 : owed.length,
-        listed = whole ? roots : count
-      if (!listed && !composed) return
-      const gpu = (rt.treeLeaves ??= createTreeLeavesGpu(rt, device))
-      const list = copies ? (gpu.copies ??= leavesList(rt, device, gpu.frame, true)) : gpu.pass
-      if (count && !whole) sendRootList(device, list, ranks, count)
-      if (owed && composed) {
-        const label = 'Trillion3D placement tree leaves composed'
-        gpu.frame.composed = sendWords(device, gpu.frame.composed, owed, composed, label)
-      }
-      const pass = encoder.beginComputePass(PASS)
-      pass.setPipeline(pipeline)
-      gpu.frame.frames = frames
-      gpu.frame.nodes = nodes
-      gpu.frame.members = members
-      gpu.frame.records = copies ? rt.vis.placementGpu?.buffer : undefined
-      if (listed) dispatchRootList(rt, device, pass, pipeline, list, 0, roots, listed, whole)
-      if (composed) dispatchRootList(rt, device, pass, pipeline, list, 1, roots, composed, false)
-      gpu.frame.frames = undefined
-      gpu.frame.nodes = undefined
-      gpu.frame.members = undefined
-      gpu.frame.records = undefined
-      pass.end()
-    },
+    encode: (encoder, tables, named) => encodeLeaves(rt, encoder, tables, named),
   }
 }

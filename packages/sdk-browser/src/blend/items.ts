@@ -76,7 +76,7 @@ const ITEM = COPY_LAYOUT.at
 /** The words of a record (`BLEND_ITEM_FIELDS`). */
 export const BLEND_ITEM_WORDS = LAYOUT.words
 /** The words of a record the programs read: the copies' record (`COPY_LAYOUT`) where a graph of
- *  theirs reads what a copy carries (`copies`), else the record it ever was. */
+ *  theirs reads what a copy carries (`copies`), else the plain record (`BLEND_ITEM_FIELDS`). */
 export const blendItemWords = (copies: boolean | undefined) =>
   copies ? COPY_LAYOUT.words : LAYOUT.words
 /** The flags' word in a record. */

@@ -138,7 +138,7 @@ const dagSelectionParts = (copies: boolean) => [
  *  by a view's clip plane (`DAG_CLIP_PLANE_WGSL`), else its text holds none of that code
  *  (`DAG_NO_CLIP_PLANE_WGSL`); `copies`, the session draws copies of models' instances
  *  (`WebgpuVisState.drawsCopies`): a copy that fades is then culled at its whole copy's centre
- *  (`DAG_DRAW_DISTANCE_COPIES_WGSL`), else the text is the one a session of no copy ran before. */
+ *  (`DAG_DRAW_DISTANCE_COPIES_WGSL`), else the text holds no word of copies. */
 export const dagSelectionShader = (clipPlane: boolean, copies = false) =>
   wgslProgram(DAG_SELECTION_TEXT, [
     ...dagSelectionParts(copies),

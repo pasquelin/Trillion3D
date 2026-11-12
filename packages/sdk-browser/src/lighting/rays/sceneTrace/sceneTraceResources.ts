@@ -525,6 +525,22 @@ function paramsWriter(device: GPUDevice, params: GPUBuffer, file: RayTracing, wh
   }
 }
 
+/** What the trace reads of `file` alone, uploaded once: its nodes and triangles into the geometry,
+ *  its records, its corners' attributes and their cutout coordinates into the table, where `at`
+ *  says they begin. */
+function uploadFile(
+  device: GPUDevice,
+  file: RayTracing,
+  { geometry, table }: ReturnType<typeof allocate>,
+  at: ReturnType<typeof tableAt>,
+) {
+  upload(device, geometry, 0, file.nodes)
+  upload(device, geometry, geometryBases(file).triangles * 4, file.triangles)
+  upload(device, table, 0, file.records)
+  upload(device, table, at.cornerWord, file.corners)
+  upload(device, table, at.maskWord, file.maskCorners)
+}
+
 /**
  * THE SCENE TRACE'S RESOURCES ON ONE DEVICE (`sceneTraceWgsl.ts` reads them), asked of the device's budget as the
  * lighting's are (`ensureSceneTrace`): the file's nodes, triangles and corners' attributes, uploaded once, and a table buffer — the file's
@@ -550,14 +566,9 @@ function makeSceneTrace(
   shape: TableShape,
   maskHold: MaskHold,
 ) {
-  const { geometry, table, params } = buffers
-  const bases = geometryBases(file),
-    at = tableAt(file, shape)
-  upload(device, geometry, 0, file.nodes)
-  upload(device, geometry, bases.triangles * 4, file.triangles)
-  upload(device, table, 0, file.records)
-  upload(device, table, at.cornerWord, file.corners)
-  upload(device, table, at.maskWord, file.maskCorners)
+  const { table, params } = buffers
+  const at = tableAt(file, shape)
+  uploadFile(device, file, buffers, at)
   const placed = placementTable(device, file, table, shape),
     write = paramsWriter(device, params, file, { ...at, cells: shape.cells }),
     cullGroups = createCullGroups()

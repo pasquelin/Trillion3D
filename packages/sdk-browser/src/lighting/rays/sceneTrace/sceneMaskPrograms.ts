@@ -17,6 +17,9 @@ export const sceneMaskKey = (programs: SceneMaskPrograms) =>
 /** The set of each set that gives a copy's words (`copies`), by the set without: held while that set is. */
 const withCopies = new WeakMap<SceneMaskPrograms, SceneMaskPrograms>()
 
+/** Whether a mask reads what a copy carries: asked every frame, one function. */
+const readsCopy = (program: PixelProgram) => program.uses.instance
+
 /** The set of each array of programs the rasters held, by the array: `GraphRasters` makes another array when a graph joins (`graphRasters.ts`), so the array's identity tells the filtering is still good. */
 const ofPrograms = new WeakMap<readonly PixelProgram[], SceneMaskPrograms>()
 
@@ -36,11 +39,11 @@ const remember = (programs: readonly PixelProgram[], set: SceneMaskPrograms) => 
  * grows when a graph joins), in the rasters' order (sorted by key, so that the set's key and the text made over it do not depend on the order the programs joined in). The same array for the same
  * programs, so that it names the kernels made over it, even when the rasters made a new array of programs that cuts by the same ones or the set came back to a content it had before; asked every frame, it is made once for each array of the rasters.
  * Where the session draws copies of models' instances (`copies`) and a mask reads what a copy carries, the set that gives it (`SceneMaskPrograms.copies`), one for each set: a session that draws
- * none, or whose masks read none, casts its rays through the kernels it ever had.
+ * none, or whose masks read none, casts its rays through the kernels of the set without.
  */
 export function sceneMaskProgramsOf(rasters: GraphRasters, copies = false): SceneMaskPrograms {
   const set = cuttingProgramsOf(rasters)
-  if (!copies || !set.some((program) => program.uses.instance)) return set
+  if (!copies || !set.some(readsCopy)) return set
   let held = withCopies.get(set)
   if (!held) withCopies.set(set, (held = Object.assign([...set], { copies: true })))
   return held

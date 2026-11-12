@@ -89,12 +89,11 @@ export const SCENE_CULL_ENTRY = 'cullPlacements'
  * or without a record is culled by neither: its bounds are not known.
  *
  * The eye is the origin of the placements' worlds (`worldsWorldAtEye`); the view's direction is `stParams.viewDirection`.
+ *
+ * The text as a session that draws no copy of a model's instances runs it, or (`copies`) one that draws some, its table holding
+ * the copies' words (`SCENE_COPY_WORDS`): there, a copy that fades is measured to its whole copy's centre for its draw distances
+ * (`stCopyCullDistance`), as the camera's cut measures it (`DAG_DRAW_DISTANCE_COPIES_WGSL`); every other test the same in both.
  */
-/** The culling's text, as a session that draws no copy of a model's instances runs it, or
- *  (`copies`) one that draws some, its table holding the copies' words (`SCENE_COPY_WORDS`): there, a
- *  copy that fades is measured to its whole copy's centre for its draw distances
- *  (`stCopyCullDistance`), as the camera's cut measures it (`DAG_DRAW_DISTANCE_COPIES_WGSL`); every
- *  other test as it was. */
 export const sceneCullWgsl = (copies: boolean) =>
   wgslProgram(
     `${wgslConsts({

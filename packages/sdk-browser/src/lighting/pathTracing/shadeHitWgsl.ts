@@ -62,7 +62,7 @@ import {
   PT_IOR_RANGE,
   PT_MATERIAL_FLAG,
 } from './hitMaterialWgsl.ts'
-import { PT_HIT_COPY_LOAD_WGSL, PT_HIT_KIND, PT_HIT_WGSL } from './hitRecordWgsl.ts'
+import { PT_HIT_COPY_LOAD_WGSL, PT_HIT_KIND, PT_HIT_WGSL, ptHitCopyText } from './hitRecordWgsl.ts'
 import { PT_RIS_WGSL } from './risWgsl.ts'
 import { strongIntegerHash } from '../sobolScramblingWgsl.ts'
 import { PT_QUEUE_WGSL } from './queueWgsl.ts'
@@ -167,13 +167,8 @@ fn shadeHit(h:PtHit,pixel:vec2f)->SurfaceOut{
  var ddy=vec2f(0.0);
 `
 
-/** The conversion of the resolve's surface to the path tracer's material record, and the entry that shades the hits of one class;
- *  where its graph reads what a copy carries in a session that draws copies (`copies`), the hit's copy words read with it (`ptLoadCopy`). */
-const hitEntry = (
-  opacity: string,
-  weighted: boolean,
-  copies: boolean,
-) => `fn ptMaterialOfSurface(s:SurfaceOut,model:u32)->PtHitMaterial{
+/** The conversion of the resolve's surface to the path tracer's material record (`ptMaterialOfSurface`). */
+const MATERIAL_OF_SURFACE = () => `fn ptMaterialOfSurface(s:SurfaceOut,model:u32)->PtHitMaterial{
  var m:PtHitMaterial;
  let flags=s.flags;
  let kind=flags&7u;
@@ -200,7 +195,11 @@ const hitEntry = (
  m.depth=thinOpacity;
  if((flags&${PHYSICAL_SURFACE_FLAG}u)!=0u){m.fuzz=hitLobes.cloth;m.fuzzColor=hitLobes.fuzz;}
  return m;
-}
+}`
+
+/** The conversion of the resolve's surface to the path tracer's material record (`MATERIAL_OF_SURFACE`), and the entry that shades the hits of one class;
+ *  where its graph reads what a copy carries in a session that draws copies (`copies`), the hit's copy words read with it (`ptLoadCopy`). */
+const hitEntry = (opacity: string, weighted: boolean, copies: boolean) => `${MATERIAL_OF_SURFACE()}
 override HIT_CLASS:u32=0u;
 @compute @workgroup_size(64,1,1)
 fn ${PT_SHADE_ENTRY}(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) n:vec3u,@builtin(local_invocation_index) lane:u32){
@@ -210,7 +209,7 @@ fn ${PT_SHADE_ENTRY}(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) n:
  let index=atomicLoad(&ptQueue[ptRoundList(bounce)+at]);
  let head=ptHits[index*6u+5u];
  if(ptHitKind(head)!=${PT_HIT_KIND.surface}u||ptHitClass(head)!=HIT_CLASS){return;}
- ${copies ? 'var' : 'let'} h=ptUnpackHit(array<vec4u,6>(ptHits[index*6u],ptHits[index*6u+1u],ptHits[index*6u+2u],ptHits[index*6u+3u],ptHits[index*6u+4u],head));${copies ? HIT_COPY_TEXT : ''}
+ ${copies ? 'var' : 'let'} h=ptUnpackHit(array<vec4u,6>(ptHits[index*6u],ptHits[index*6u+1u],ptHits[index*6u+2u],ptHits[index*6u+3u],ptHits[index*6u+4u],head));${copies ? ptHitCopyText('ptLoadCopy(index,head)') : ''}
  let pixel=vec2f(ptView.tile.xy+vec2u(index%ptView.tile.z,index/ptView.tile.z));
  thinOut=vec3f(0.0);
  thinOpacity=0.0;${
@@ -230,12 +229,6 @@ ${opacity} let packed=ptPackHitMaterial(ptMaterialOfSurface(surface,pixelModelOf
      : ''
  }
 }`
-
-/** What a hit gives a copy's graph in a session that draws copies: the copy words its trace measured (`ptLoadCopy`). */
-const HIT_COPY_TEXT = `
- let copy=ptLoadCopy(index,head);
- h.random=copy.x;
- h.fadeOut=copy.y;`
 
 /** What a hit gives a copy's graph (`shadeGraph`): its copy words in a session that draws copies, zeros in one that draws none. */
 const HIT_COPY = { random: 'h.random', fadeOut: 'h.fadeOut' },

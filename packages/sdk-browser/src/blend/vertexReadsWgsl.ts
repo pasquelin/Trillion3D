@@ -6,7 +6,7 @@ import { PAGE_INFO_STRUCT_WGSL, normalAtlasWgsl } from '../visibility/shader/pag
 import { PAGE_NORMAL_WGSL } from '../visibility/shader/pageGeometryWgsl.ts'
 import { LINE_CLIP_WGSL } from '../visibility/shader/lineWgsl.ts'
 import { SPRITE_WGSL } from '../visibility/shader/spriteWgsl.ts'
-import { wgslBlock, wgslFn } from '../../../math/src/wgsl/decl.ts'
+import { type WgslDecl, wgslBlock, wgslFn } from '../../../math/src/wgsl/decl.ts'
 import { LIGHTING_CHANNEL_COUNT } from '../../../sdk-core/src/contracts/lightingChannelsAbi.ts'
 import { LIGHTING_CHANNELS_WGSL } from '../lighting/lightingChannelsWgsl.ts'
 import { materialTableWgsl } from '../materials/table/materialWgsl.ts'
@@ -15,45 +15,35 @@ import { clippedStructText, type Clipping } from '../gpu/core/clipDistances.ts'
 import { SURFACE_MAP_FIELDS } from '../visibility/materialType.ts'
 import { MATERIAL_FLAG } from '../materials/table/materialLayout.ts'
 
-/** What every vertex stage of the runs binds and reads before its layout's own reads: the item
- *  records, and the material table their surfaces' records lie in. */
-export const VERTEX_READS_WGSL = wgslBlock(
-  'VERTEX_READS_WGSL',
-  [
-    BLEND_VIEW_WGSL,
-    BLEND_ITEM_WGSL,
-    materialTableWgsl(BLEND_BINDINGS.material),
-    normalAtlasWgsl(BLEND_BINDINGS.normals),
-    PAGE_INFO_STRUCT_WGSL,
-    PAGE_NORMAL_WGSL,
-  ],
-  vertexReadsText(),
-)
-
-/** `VERTEX_READS_WGSL` over the copies' records (`BLEND_COPY_ITEM_WGSL`): the programs of a session
- *  one of whose graphs reads what a copy of a model's instances carries. */
-export const VERTEX_READS_COPY_WGSL = wgslBlock(
-  'VERTEX_READS_COPY_WGSL',
-  [
-    BLEND_VIEW_WGSL,
-    BLEND_COPY_ITEM_WGSL,
-    materialTableWgsl(BLEND_BINDINGS.material),
-    normalAtlasWgsl(BLEND_BINDINGS.normals),
-    PAGE_INFO_STRUCT_WGSL,
-    PAGE_NORMAL_WGSL,
-  ],
-  vertexReadsText(),
-)
-
-/** The bindings `VERTEX_READS_WGSL` declares. */
-function vertexReadsText() {
-  return `@group(0) @binding(${BLEND_BINDINGS.indices}) var<storage, read> indices:array<u32>;
+/** The fragment `name` of what every vertex stage of the runs binds and reads before its layout's
+ *  own reads: the item records, `item` declaring their record, and the material table their
+ *  surfaces' records lie in. */
+const vertexReads = (name: string, item: WgslDecl) =>
+  wgslBlock(
+    name,
+    [
+      BLEND_VIEW_WGSL,
+      item,
+      materialTableWgsl(BLEND_BINDINGS.material),
+      normalAtlasWgsl(BLEND_BINDINGS.normals),
+      PAGE_INFO_STRUCT_WGSL,
+      PAGE_NORMAL_WGSL,
+    ],
+    `@group(0) @binding(${BLEND_BINDINGS.indices}) var<storage, read> indices:array<u32>;
 @group(0) @binding(${BLEND_BINDINGS.positions}) var<storage, read> positions:array<f32>;
 @group(0) @binding(${BLEND_BINDINGS.uvs}) var<storage, read> uvs:array<f32>;
 @group(0) @binding(${BLEND_BINDINGS.uniform}) var<uniform> uni:BlendView;
 @group(0) @binding(${BLEND_BINDINGS.items}) var<storage,read> items:array<BlendItem>;
-`
-}
+`,
+  )
+
+/** What every vertex stage of the runs binds and reads before its layout's own reads, over the item
+ *  records (`BLEND_ITEM_WGSL`). */
+export const VERTEX_READS_WGSL = vertexReads('VERTEX_READS_WGSL', BLEND_ITEM_WGSL)
+
+/** `VERTEX_READS_WGSL` over the copies' records (`BLEND_COPY_ITEM_WGSL`): the programs of a session
+ *  one of whose graphs reads what a copy of a model's instances carries. */
+export const VERTEX_READS_COPY_WGSL = vertexReads('VERTEX_READS_COPY_WGSL', BLEND_COPY_ITEM_WGSL)
 
 /** The instances, cluster spans and identities the stage reads, and its line and sprite rules. The buffer of
  *  the spans holds the identity words after them, four to an element, the entries being four fifths of its
