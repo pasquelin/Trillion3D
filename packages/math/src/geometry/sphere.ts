@@ -1,5 +1,5 @@
-import { boundsAreEmpty, boundsDiagonal, boxCenter } from './box.ts'
-import { length3, plainLength3, transformPointRow } from '../vector/vector.ts'
+import { boundsAreEmpty, boundsDiagonal, boxCenter, boxRadius } from './box.ts'
+import { largestAxisScale, length3, plainLength3, transformPointRow } from '../vector/vector.ts'
 
 /**
  * Bounding sphere of a box, written flat: centre `x, y, z` then radius, from `o`.
@@ -34,12 +34,7 @@ export function placedSphere(out: number[], m: ArrayLike<number>, box: ArrayLike
     y = 0.5 * (box[1]! + box[4]!),
     z = 0.5 * (box[2]! + box[5]!)
   for (let a = 0; a < 3; a++) out[a] = transformPointRow(m, a, x, y, z)
-  const longest = Math.max(
-    length3(m[0]!, m[1]!, m[2]!),
-    length3(m[4]!, m[5]!, m[6]!),
-    length3(m[8]!, m[9]!, m[10]!),
-  )
-  out[3] = (length3(box[3]! - box[0]!, box[4]! - box[1]!, box[5]! - box[2]!) / 2) * longest
+  out[3] = boxRadius(box) * largestAxisScale(m)
   return out
 }
 
