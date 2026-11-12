@@ -5,6 +5,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { onView } from '../backend/state/viewSwitch.ts'
 import { frameTargetsAwaited } from '../prepare/targetGrant.ts'
 import { abandonFrameEncoder, submitColorCopy } from '../render/encoder.ts'
+import { readsAfterHeld } from '../io/displayRead.ts'
 import type { KeptComposition } from '../../lighting/deferred/deferred.ts'
 import { presentHeld } from './present.ts'
 
@@ -26,9 +27,14 @@ export type OwedImage = {
   then: ((rt: WebgpuPagesRuntime) => void) | undefined
 }
 
-/** Whether an image is owed at its slot while a frame drawn before it went on: no present of the
- *  main view's puts anything on the canvas before it (`hold.ts`). */
+/** Whether an image is owed at its slot while a frame drawn before it went on. */
 export const owesPresent = ({ run }: WebgpuPagesRuntime) => Number.isFinite(run.owed?.due)
+
+/** Whether a main image waits for its slot: owed there (`owesPresent`), or drawn and due there
+ *  (`presentDue`), its record made at the loop's next tick. No present outside a tick puts anything
+ *  of the main view's on the canvas before it (`hold.ts`): it goes there at its slot, never earlier. */
+export const awaitsSlot = (rt: WebgpuPagesRuntime) =>
+  Number.isFinite(rt.run.presentDue) || owesPresent(rt)
 
 /** Whether the frame drawn now holds its image's submit (`sendImage`): an image drawn, not sent. */
 export const holdsImage = ({ run }: WebgpuPagesRuntime) => run.owed?.part !== undefined
@@ -186,12 +192,21 @@ const mainView = (rt: WebgpuPagesRuntime, work: (rt: WebgpuPagesRuntime) => void
 /** The owed image released (`release`), the run's record read with the main view drawn. */
 const releaseOwed = (rt: WebgpuPagesRuntime) => release(rt, rt.run.owed!)
 
-/** A held frame sent at once, the image it waits for put on the canvas first, the main view's
- *  state drawn for it: before any other image begins, a wait for the device, a capture — nothing
- *  reaches the device ahead of the held frame's work, which its writes would change. */
+/**
+ * THE DOOR OF THE HELD FRAME: a frame holding its submit is sent at once, the image it waits for
+ * put on the canvas first, before anything follows or reads its image — another image begins, a
+ * wait for the device, a capture, a read of the display colour (`../io/displayRead.ts`, every
+ * reader of it) or of the image (`../io/hostApi.ts` `captureImage`) —: nothing reaches the device
+ * ahead of its work, and what is read is the image drawn last. An image owed with no frame held
+ * goes on the canvas first where another view's image begins, judged in the main view's state, not
+ * in that view's. Under the main view's state.
+ */
 export function releaseHeld(rt: WebgpuPagesRuntime) {
-  if (holdsImage(rt)) mainView(rt, releaseOwed)
+  if (holdsImage(rt) || (owesPresent(rt) && rt.views.active !== rt.views.main))
+    mainView(rt, releaseOwed)
 }
+
+readsAfterHeld(releaseHeld)
 
 /** The session goes: a held frame is dropped unsent (`abandonFrameEncoder`), nothing owed. */
 export function dropOwed(rt: WebgpuPagesRuntime) {
