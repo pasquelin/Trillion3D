@@ -70,6 +70,7 @@ test('the leaves of copies that fade hold no frame: their kernel starts at the f
   assert.ok(!heldCompiles(device).includes(TREE_LEAVES_PASS), 'no frame waits for it')
   await pipelinesSettled(device)
   assert.equal(leaves.copies!(false), true, 'landed: the next fit writes the copies’ leaves')
+  assert.equal(leaves.copies!(true), true, 'the other width landed too: a tree remade at it')
   rt.vis.fadesCopies = false
   assert.equal(leaves.copies!(false), false, 'a session whose copies do not fade: the plain ones')
 })
