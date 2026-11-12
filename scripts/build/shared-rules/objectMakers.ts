@@ -3,8 +3,9 @@
 // is read off it where the object names it its own way. A settings object no class holds — a
 // sound's attenuation, a volume's reverb — is read through the engine's own reading of `{}`
 // (`audio/defaults.ts`), the one its sounds go through; a character's body, head and arm off the
-// tables its controller is made of (`createCharacterCameraControls`); each effect pass the fields
-// by name take (`fieldPasses`) made of no option.
+// tables its controller is made of (`createCharacterCameraControls`); a pawn's spring arm off
+// Unreal's (`SPRING_ARM_DEFAULTS`), which a possessed pawn's arm starts from; each effect pass the
+// fields by name take (`fieldPasses`) made of no option.
 import { Material, material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { MATERIAL_BOOKKEEPING } from '../../../packages/sdk-core/src/world/material/material.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
@@ -40,6 +41,7 @@ import { FIELD_RANGES } from '../../../packages/sdk-core/src/world/fields/fieldR
 import { HUMAN_BODY } from '../../../packages/sdk-core/src/collision/characterSettings.ts'
 import { HEAD_DEFAULTS } from '../../../packages/sdk-browser/src/camera/controls/look.ts'
 import { ARM_DEFAULTS } from '../../../packages/sdk-browser/src/camera/controls/characterArm.ts'
+import { SPRING_ARM_DEFAULTS } from '../../../packages/sdk-core/src/collision/springArmDefaults.ts'
 import { fieldPasses } from '../../../packages/sdk-core/src/world/fields/fieldOwners.ts'
 import type { PassOwner } from '../../../packages/sdk-core/src/world/fields/fieldTypes.ts'
 import { declaredLiterals, type ObjectType } from '../../sdkApi/object-fields.ts'
@@ -280,5 +282,6 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
   CharacterSettings: spread(HUMAN_BODY),
   HeadSettings: spread(HEAD_DEFAULTS),
   CharacterArmSettings: spread(ARM_DEFAULTS),
+  SpringArmSettings: spread(SPRING_ARM_DEFAULTS),
   ...PASS_MAKERS,
 }

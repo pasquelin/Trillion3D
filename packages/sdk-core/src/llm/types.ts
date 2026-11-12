@@ -143,6 +143,7 @@ export type ObjectDefaultsType =
   | 'CharacterSettings'
   | 'HeadSettings'
   | 'CharacterArmSettings'
+  | 'SpringArmSettings'
   | 'Bloom'
   | 'DepthOfField'
   | 'MotionBlur'
