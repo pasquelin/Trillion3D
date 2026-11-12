@@ -219,10 +219,10 @@ test('paced at five, the image goes on the canvas at the last tick of its slot, 
   assert.deepEqual(spent(), [1, 1], 'put on the canvas at refresh 4, the last of its slot')
   presentAtSlot(rt, 4.5 * HZ120, true)
   assert.deepEqual(spent(), [0, 0], 'once')
-  // The next image: its slot's last tick lost (a page hidden), it goes on the canvas before the
-  // image after it is drawn.
+  // The next image: a frame drawn before its slot's last tick — the pace come back to fewer
+  // refreshes, or that tick lost to a hidden page — puts it on the canvas first, never drops it.
   assert.equal(draw(5), 0)
-  presentAtSlot(rt, 12 * HZ120, false)
+  presentAtSlot(rt, 7 * HZ120, false)
   assert.deepEqual(spent(), [1, 1])
 })
 
