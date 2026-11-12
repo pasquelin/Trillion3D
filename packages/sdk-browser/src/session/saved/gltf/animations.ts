@@ -28,8 +28,9 @@ import {
   type TableChannel,
 } from '../../../../../sdk-core/src/scene/core/tableMotion.ts'
 import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
+import { isFiniteNumber } from '../../../../../math/src/scalar/reals.ts'
 import { fnv1aStep } from '../../../../../math/src/scalar/textHash.ts'
-import { hermiteSlopeBasis } from '../../../../../math/src/scalar/hermite.ts'
+import { hermiteBasis, hermiteSlopeBasis } from '../../../../../math/src/scalar/hermite.ts'
 import { skip, type ExportContext } from './context.ts'
 import type { GltfAnimation } from './document.ts'
 import type { ClipChannels, TrackChannel } from './animationTargets.ts'
@@ -69,29 +70,38 @@ function inputOf(context: ExportContext, inputs: Inputs, times: Float32Array, ow
  *  writer takes a copy of. */
 type Keys = { readonly times: Float32Array; readonly values: Float32Array; readonly own: boolean }
 
-/** The slope per second at `t` of cubic spline `track`'s segment from key `k` to the next, each
- *  of its `width` numbers: glTF's tangent there (a key holds in-tangent, value, out-tangent), its
- *  values' weights over the segment's seconds and its tangents' as they are (`hermiteSlopeBasis`). */
-function slopeAt({ times, values }: Track, k: number, t: number, width: number) {
-  const span = times[k + 1] - times[k],
-    [start, leaving, end, arriving] = hermiteSlopeBasis(new Float64Array(4), (t - times[k]) / span),
+/**
+ * Writes into `out` from `at` the key of cubic spline `track` cut at `t` inside its segment from key
+ * `k` to the next, each of its `width` numbers (a key holds in-tangent, value, out-tangent): its
+ * in-tangent the curve's slope per second there — the values' slopes over the segment's seconds,
+ * the tangents' as they are (`hermiteSlopeBasis`) —, its value the curve's there as glTF draws it
+ * (`hermiteBasis`, `sample`'s sum) — a turn's before the engine makes it unit —, its out-tangent
+ * left flat: the cut segment draws what the segment drew up to `t`.
+ */
+function cutKey(out: Float32Array, at: number, track: Track, k: number, t: number, width: number) {
+  const { times, values } = track,
+    span = times[k + 1] - times[k],
+    w = (t - times[k]) / span,
+    [p0, m0, p1, m1] = hermiteBasis(new Float64Array(4), w),
+    [start, leaving, end, arriving] = hermiteSlopeBasis(new Float64Array(4), w),
     from = k * 3 * width,
-    to = from + 3 * width,
-    slope = new Float32Array(width)
-  for (let i = 0; i < width; i++)
-    slope[i] =
-      (start * values[from + width + i] + end * values[to + width + i]) / span +
-      leaving * values[from + 2 * width + i] +
-      arriving * values[to + i]
-  return slope
+    to = from + 3 * width
+  for (let i = 0; i < width; i++) {
+    const was = values[from + width + i],
+      out0 = values[from + 2 * width + i],
+      next = values[to + width + i],
+      in1 = values[to + i]
+    out[at + i] = (start * was + end * next) / span + leaving * out0 + arriving * in1
+    out[at + width + i] = p0 * was + m0 * span * out0 + p1 * next + m1 * span * in1
+  }
 }
 
 /**
  * `track`'s keys to the end `end` of its clip, a float's: as they are where the last stands there or
  * where the clip has no positive length to hold them to (`null`); else a key at 0 where every key
  * lies past it (a sampler holds one at least), each key up to it,
- * then one there of the value the engine plays then (`sample`) — a cubic spline's in-tangent the
- * curve's slope there where it is cut, so its last segment bends as it did; flat where it holds.
+ * then one there of the value the engine plays then (`sample`) — a cubic spline cut there its
+ * curve's value and slope (`cutKey`), so its last segment bends as it did; flat where it holds.
  * Keys past `end` are cut and told; a track that ends earlier has its last out-tangent flattened,
  * the engine holding its last value.
  */
@@ -113,12 +123,14 @@ function keysTo(context: ExportContext, clip: Clip, track: Track, end: number | 
   out.values.set(values.subarray(0, kept * stride), leading * stride)
   if (tangent && kept === count) out.values.fill(0, kept * stride - tangent, kept * stride)
   if (!trailing) return out
-  const value = sample(track, end, { owner: {}, field: '', key: 0, value: new Float64Array(width) })
   out.times[keys - 1] = end
+  if (tangent && kept > 0 && kept < count) {
+    cutKey(out.values, (keys - 1) * stride, track, kept - 1, end, width)
+    return out
+  }
+  const value = sample(track, end, { owner: {}, field: '', key: 0, value: new Float64Array(width) })
   out.values.set(value, (keys - 1) * stride + tangent)
   if (leading) out.values.set(value, tangent)
-  if (tangent && kept > 0 && kept < count)
-    out.values.set(slopeAt(track, kept - 1, end, width), (keys - 1) * stride)
   return out
 }
 
@@ -171,8 +183,7 @@ function lengthChannel(context: ExportContext, inputs: Inputs, end: number | nul
 }
 
 /** Whether `value` is a number of seconds the compiler reads: finite, 0 or more. */
-const isSeconds = (value: unknown) =>
-  typeof value === 'number' && Number.isFinite(value) && value >= 0
+const isSeconds = (value: unknown) => isFiniteNumber(value) && value >= 0
 
 /** `clip`'s events as the animation's `extras` lays them — a name, a time, a window's `duration`
  *  —, each the compiler would leave out (`events.rs`: no name, a time or a duration that is not a
