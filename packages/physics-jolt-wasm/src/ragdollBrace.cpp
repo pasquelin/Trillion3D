@@ -169,7 +169,6 @@ uint32_t handsDown(const Rig &rig, Vec3 up) {
       down |= handBit(s);
   }
   return down;
-  return false;
 }
 
 /// Whether `rig`'s centre of mass stands off its feet: no sole stands on the ground (`standsOn`), or
