@@ -17,13 +17,15 @@ export const PROOF_PROFILE = (() => {
 })()
 
 /** Holds every adapter `gpu` gives from now on to the proof's profile (`profiledAdapter`): nothing where the profile
- *  keeps the GPU's own limits. */
+ *  keeps the GPU's own limits. The adapter handed out is an object over the profile's, so that a proof's hook written
+ *  onto it (`onGrantedDevices` replaces its `requestDevice`) lands on that object and not on the adapter beneath, whose
+ *  own `requestDevice` the profile's calls: written there, the two would call each other for ever. */
 export function holdToProofProfile(gpu: GPU) {
   const { limits } = PROOF_PROFILE
   if (!limits) return
   const requestAdapter = gpu.requestAdapter.bind(gpu)
   gpu.requestAdapter = async (options?: GPURequestAdapterOptions) => {
     const adapter = await requestAdapter(options)
-    return adapter && profiledAdapter(adapter, limits, [], () => {})
+    return adapter && (Object.create(profiledAdapter(adapter, limits, [], () => {})) as GPUAdapter)
   }
 }
