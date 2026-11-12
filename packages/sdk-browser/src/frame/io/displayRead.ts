@@ -11,7 +11,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
  * granted them while the frames were held —, and are never presented, the canvas keeping the image
  * it shows, whose display is kept meanwhile (`keepShownDisplay`).
  */
-export function freshDisplay(rt: WebgpuPagesRuntime) {
+export function freshDisplay(rt: Pick<WebgpuPagesRuntime, 'gpu' | 'run'>) {
   const { gpu, run } = rt
   const { canvasOnly: kept, device, deferred, displayView } = gpu
   if (!gpu.displayTexture || gpu.composedDisplay !== gpu.displayTexture) return false
@@ -66,7 +66,7 @@ export function dropShownDisplay({ gpu, capture }: Pick<WebgpuPagesRuntime, 'gpu
  *  the display, where an image composed for it was submitted (`freshDisplay`); else the display
  *  its targets had before, kept at the same size until one is (`keepShownDisplay`); none where none
  *  is kept — another display size, no image submitted yet. */
-export const shownDisplay = (rt: WebgpuPagesRuntime) =>
+export const shownDisplay = (rt: Pick<WebgpuPagesRuntime, 'gpu' | 'run'>) =>
   freshDisplay(rt) ? rt.gpu.displayTexture : rt.gpu.shownDisplay
 
 /**
@@ -74,14 +74,38 @@ export const shownDisplay = (rt: WebgpuPagesRuntime) =>
  * makes that the display's state — it holds the image, or, composed to the canvas alone, what to
  * compose it again from (`canvasOnly`) —, the one writer of that state, and the display kept for
  * the image before it (`keepShownDisplay`) goes. Any other image, and a frame dropped
- * (`abandonFrameEncoder`), leave the display as it was.
+ * (`abandonFrameEncoder`), leave the display as it was. So for the canvas, at the same submit:
+ * what the image drew there is what it holds (`presenter.submitted`), the one writer of that too.
  */
 export function displaySubmitted(rt: Pick<WebgpuPagesRuntime, 'gpu' | 'capture'>) {
   const { gpu } = rt,
     display = gpu.composingDisplay
+  gpu.presenter?.submitted(display)
   if (!display) return
   gpu.composedDisplay = display
   gpu.canvasOnly = gpu.composingCanvas
   gpu.composingDisplay = gpu.composingCanvas = undefined
   dropShownDisplay(rt)
+}
+
+/**
+ * A frame dropped after it took its canvas's texture (`presenter.dropped`) left it unwritten, which
+ * the page would show blank at the end of the task — a taken texture nothing drew into is presented
+ * as transparent black —: the image the canvas showed, the display that holds it (`shownDisplay`),
+ * is presented into it now, in a command buffer of its own, as a held frame presents it. None where
+ * no display holds an image (a first image at a new size: there is none to show yet).
+ */
+export function keepCanvasImage(rt: Pick<WebgpuPagesRuntime, 'gpu' | 'run' | 'views'>) {
+  const { gpu, run } = rt,
+    { presenter, device } = gpu
+  if (!presenter?.dropped() || !device || run.lost) return
+  const image = shownDisplay(rt)
+  if (!image) return
+  const { active, main } = rt.views,
+    [width, height] = gpu.displaySize,
+    owns = active === main || active.ownsCanvas
+  const encoder = device.createCommandEncoder({ label: 'Trillion3D kept canvas image' })
+  if (!presenter.present(encoder, image, width!, height!, active.rect, owns, active.frame)) return
+  device.queue.submit([encoder.finish()])
+  presenter.submitted()
 }

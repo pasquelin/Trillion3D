@@ -93,6 +93,9 @@ export function createPresent(device: GPUDevice, format: GPUTextureFormat) {
     /** Compiles the program off the frame — already asked when it was made —, and the one of the
      *  bars, before a view placed on the canvas presents. */
     prepare: () => Promise.all([pipeline.prepare(), bars().prepare()]),
+    /** Whether the program draws now (not while it compiles): a canvas's texture is taken only to
+     *  be drawn into (`presentOn`). */
+    ready: () => !!pipeline.get(),
     /** Draws `image` over the whole of `view`, cleared first. Whether it drew: not while the
      *  program compiles. */
     whole(encoder: GPUCommandEncoder, view: GPUTextureView, image: GPUTexture) {
