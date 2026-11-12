@@ -9,7 +9,7 @@ import type { PageRec } from '../selection/types.ts'
 import { createClusterState } from './clusterState.ts'
 import { createClusterResidency } from './clusterResidency.ts'
 import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
-import { rootWritten } from '../selection/rootsRevision.ts'
+import { ANY_RANK, rootWritten } from '../selection/rootsRevision.ts'
 import { CLUSTER_INFO_BYTES, CLUSTER_INFO_WORDS } from '../dag/info/clusterInfoLayout.ts'
 import { WORLD_TIME } from '../../materials/graph/clocks.ts'
 
@@ -24,6 +24,11 @@ const PACKED = [...PAGES, ...PAGES]
  *  (`written.classKey`), every record's raster outputs on the world's clock. */
 function twoPlacements() {
   const roots = [0, 1].map(() => ({ pages: PAGES, parked: false, hidden: false }))
+  // The packing's tables, which a placement added at run time grows in place (`grow`).
+  const placed = {
+    infoShift: new Uint32Array([0, 2 ** 32 - 2]),
+    baseOfRoot: new Int32Array([0, 2]),
+  }
   const tallies = {
     classes: createPresentClasses(),
     drawnClasses: createPresentClasses(),
@@ -38,8 +43,8 @@ function twoPlacements() {
     target: () => ({
       device: { queue: { writeBuffer() {} } } as unknown as GPUDevice,
       buffer: made.buffer,
-      infoShift: new Uint32Array([0, 2 ** 32 - 2]),
-      placement: { baseOfRoot: new Int32Array([0, 2]), packedCount: PACKED.length },
+      infoShift: placed.infoShift,
+      placement: { baseOfRoot: placed.baseOfRoot, packedCount: PACKED.length },
       measure() {},
     }),
     write: () => ({
@@ -54,11 +59,21 @@ function twoPlacements() {
   })
   PACKED.forEach((_, i) => clusters.touchPage(i))
   residency.sync()
-  /** Root `rank` takes `flags`, written through its home's journal (`rootWritten`); the records
-   *  synced; what each tally counts then. */
-  const write = (rank: number, flags: { parked?: boolean; hidden?: boolean }) => {
+  /** Root `rank` takes `flags`, written through its home's journal (`rootWritten`) at `named` —
+   *  its own rank, or `ANY_RANK`; the records synced; what each tally counts then. */
+  const write = (rank: number, flags: { parked?: boolean; hidden?: boolean }, named = rank) => {
     Object.assign(roots[rank], flags)
-    rootWritten(rank)
+    rootWritten(named)
+    residency.sync()
+    return counted()
+  }
+  /** A third placement of the primitive joins the roots, shown, the packing's tables grown in
+   *  place for its rank 2 — the records' buffer the same —, as a member added at run time does;
+   *  the records synced. */
+  const grow = () => {
+    roots.push({ pages: PAGES, parked: false, hidden: false })
+    placed.infoShift = new Uint32Array([0, 2 ** 32 - 2, 2 ** 32 - 4])
+    placed.baseOfRoot = new Int32Array([0, 2, 4])
     residency.sync()
     return counted()
   }
@@ -67,24 +82,34 @@ function twoPlacements() {
     drawn: [...tallies.drawnClasses.counts],
     casting: [...tallies.casterClocks.counts],
   })
-  return { write, counted, clusters, residency, made }
+  return { write, grow, counted, clusters, residency, made }
 }
 
 const BOTH = { shaded: [[7, 2]], drawn: [[7, 2]], casting: [[WORLD_TIME, 2]] }
+const NONE = { shaded: [[7, 2]], drawn: [], casting: [] }
+const SHADOW = { shaded: [[7, 2]], drawn: [], casting: [[WORLD_TIME, 2]] }
 
 test('a primitive placed twice counts while one placement shows it, its shadow alone while one casts hidden', () => {
   const { write, counted } = twoPlacements()
   assert.deepEqual(counted(), BOTH, 'both placements shown: both records drawn and casting')
   assert.deepEqual(write(0, { parked: true }), BOTH, 'one parked: the other shows them all')
-  const none = { shaded: [[7, 2]], drawn: [], casting: [] }
-  assert.deepEqual(write(1, { parked: true }), none, 'both parked: nothing drawn, nothing cast')
-  const shadow = { shaded: [[7, 2]], drawn: [], casting: [[WORLD_TIME, 2]] }
+  assert.deepEqual(write(1, { parked: true }), NONE, 'both parked: nothing drawn, nothing cast')
   assert.deepEqual(
     write(1, { parked: false, hidden: true }),
-    shadow,
+    SHADOW,
     'hidden while it casts: its shadow alone',
   )
   assert.deepEqual(write(1, { hidden: false }), BOTH, 'shown again: back in every tally')
+})
+
+test('a placement added at run time, and a write that names no root, count every root anew and every record again', () => {
+  const { write, grow } = twoPlacements()
+  write(0, { parked: true })
+  assert.deepEqual(write(1, { parked: true }), NONE, 'both parked: nothing drawn, nothing cast')
+  // The roots grew, the cut was not made again: the third placement shows the records.
+  assert.deepEqual(grow(), BOTH, 'the placement added shows them')
+  // Its hide journaled as a write of no one root: every root read again, every record counted.
+  assert.deepEqual(write(2, { hidden: true }, ANY_RANK), SHADOW, 'hidden while it casts')
 })
 
 test('a record written again while no placement shows it counts as they show it, and a cut made again counts every root anew', () => {
