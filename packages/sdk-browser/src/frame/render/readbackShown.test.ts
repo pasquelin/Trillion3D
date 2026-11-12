@@ -3,9 +3,10 @@
 // presented, and are never read either: the display the targets before held, which the canvas
 // keeps showing, is kept at the display's size and read in their place (`keepShownDisplay`) — made
 // again twice at one image too —, until an image composed for the new ones is submitted
-// (`displaySubmitted`); at another display size none is kept, and nothing is read. Before, a read
-// of the new display's zeros answered where the image before had not been read back, or where the
-// targets were made again twice at one image: the class move proof's black image.
+// (`displaySubmitted`), and goes once a read of it under way is done; at another display size none
+// is kept, and nothing is read. Before, a read of the new display's zeros answered where the image
+// before had not been read back, or where the targets were made again twice at one image: the
+// class move proof's black image.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readbackImage } from './flush.ts'
@@ -49,15 +50,21 @@ function staging({ size }: { size: number }) {
 }
 
 /** The device a read goes through: staging buffers, and an encoder whose copy of a display lands
- *  in one at the submit, its one row first; `copies`, the reads made of a display. */
+ *  in one at the submit, its one row first; `copies`, the reads made of a display, `ofDestroyed`
+ *  those of one destroyed — a command buffer the device refuses. */
 function readingDevice() {
-  const read = { copies: 0 }
+  const read = { copies: 0, ofDestroyed: 0 }
   const createCommandEncoder = () => {
     const ops: (() => void)[] = []
     const copyTextureToBuffer = (
       { texture }: { texture: Display },
       { buffer }: { buffer: ReturnType<typeof staging> },
-    ) => void ops.push(() => (read.copies++, buffer.data.set(texture.pixels)))
+    ) =>
+      void ops.push(() => {
+        read.copies++
+        if (texture.destroyed) read.ofDestroyed++
+        buffer.data.set(texture.pixels)
+      })
     return { copyTextureToBuffer, finish: () => ({ ops }) }
   }
   const queue = {
@@ -124,6 +131,26 @@ test('an image composed for the new targets is read once submitted, never before
     true,
     'let go once the image composed for the new one was submitted',
   )
+})
+
+test('a read of the display kept, under way as it is let go — an image submitted for the new targets, or targets made at another size —, keeps it until the read is done', async () => {
+  for (const letGo of ['submitted', 'another size'] as const) {
+    const { device, read } = readingDevice()
+    const before = display(SHOWN)
+    const rt = session(before)
+    madeAgain(rt, display(GROUND))
+    const reading = readbackImage(rt, device)
+    if (letGo === 'submitted') {
+      rt.gpu.composingDisplay = rt.gpu.displayTexture
+      displaySubmitted(rt)
+    } else madeAgain(rt, display(EMPTY), false)
+    assert.equal(rt.gpu.shownDisplay, undefined, `${letGo}: no longer read in their place`)
+    assert.equal(before.destroyed, false, `${letGo}: the read under way still copies it`)
+    assert.deepEqual(await reading, before.pixels)
+    await new Promise((settle) => setTimeout(settle))
+    assert.equal(before.destroyed, true, `${letGo}: let go once the read is done`)
+    assert.equal(read.ofDestroyed, 0, `${letGo}: no copy of a destroyed display`)
+  }
 })
 
 test('targets made at another display size keep none: no image of that size to read until one is submitted', () => {
