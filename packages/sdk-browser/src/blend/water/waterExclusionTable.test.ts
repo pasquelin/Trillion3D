@@ -7,13 +7,15 @@ import type { FakeTexture } from '../../../../../tests/kit/fakeDevice/fakeRecord
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { WaterExclusionVolume } from '../../../../sdk-core/src/world/object/waterExclusionVolume.ts'
-import { recordWordAt, writtenTexels } from '../../gpu/core/recordTexture.fixture.ts'
+import { recordTable, recordWordAt, writtenTexels } from '../../gpu/core/recordTexture.fixture.ts'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { declaredBindings } from '../../gpu/core/wgslLayoutMatch.fixture.ts'
 import { withWaterBody } from './waterBodyLane.ts'
 import { NO_VERTEX_WORDS, cloudVertexText } from '../cloudVertexText.ts'
 import {
   WATER_EXCLUSION_BINDING,
   WATER_EXCLUSION_TEXELS,
+  WATER_EXCLUSION_WGSL,
   WaterExclusionTable,
   heldTable,
   sendTable,
@@ -23,23 +25,16 @@ import {
 import { WATER_GROUP } from './waterLayout.ts'
 import { waterWgsl } from './waterStageWgsl.ts'
 
-/** The WGSL `waterExcluded`, mirrored on the table's words: the same reads, the same order. */
-function excludedByTable(table: WaterExclusionTable, p: number[], body: number) {
-  const w = table.words,
-    f = new Float32Array(w.buffer)
-  for (let v = 0; v < w[0]; v++) {
-    const at = 4 + v * 16
-    const local = [0, 4, 8].map(
-      (row) =>
-        f[at + row] * p[0] + f[at + row + 1] * p[1] + f[at + row + 2] * p[2] + f[at + row + 3],
-    )
-    if (local.some((x) => Math.abs(x) > 0.5)) continue
-    let listed = false
-    for (let k = w[at + 13]; k < w[at + 13] + w[at + 14]; k++)
-      if (w[w[1] + k] === body) listed = true
-    if (listed === (w[at + 12] === 1)) return true
-  }
-  return false
+/** The shipped WGSL `waterExcluded`, run in JavaScript on the texels `held`'s texture holds, as the kit's device keeps them
+ *  (`sendTable`): the table's words read as a fragment reads them. */
+function excludedOnTexture(held: HeldTable) {
+  const texture = held.records.texture as unknown as FakeTexture
+  const waterExclusions = recordTable(WATER_EXCLUSION_TEXELS, held.records.capacity, texture.words)
+  return shaderRun<{ waterExcluded(P: number[], body: number): boolean }>(
+    WATER_EXCLUSION_WGSL,
+    ['waterExclusionsTexel', 'waterExclusionRow', 'waterExcluded'],
+    { waterExclusions },
+  ).waterExcluded
 }
 
 /** The text less what the variant adds: the table's block, the rank and cut functions, the cut's two tests and the label. */
@@ -66,7 +61,7 @@ const volume = (mode: 'allExceptListed' | 'onlyListed', bodies: Object3D[], x = 
 
 const plan = 1
 
-test('the table agrees with excludes() and the box on sample points', () => {
+test('the table, sent to its texture and read by the shipped WGSL, agrees with excludes() and the box on sample points', () => {
   const lake = new Object3D(),
     pond = new Object3D()
   const ranks = new Map([
@@ -79,6 +74,9 @@ test('the table agrees with excludes() and the box on sample points', () => {
     table.pack(new Set(volumes), (b) => ranks.get(b) ?? [], plan),
     true,
   )
+  const held = heldTable(fakeDevice().device, table)
+  sendTable(held, table)
+  const excluded = excludedOnTexture(held)
   const owner = (rank: number) => (rank === 3 || rank === 4 ? lake : rank === 7 ? pond : undefined)
   const samples = [
     [0, 1, 0],
@@ -96,7 +94,7 @@ test('the table agrees with excludes() and the box on sample points', () => {
       const expected = volumes.some(
         (v) => v.encompasses(p[0], p[1], p[2]) && v.excludes(owner(rank)),
       )
-      assert.equal(excludedByTable(table, p, rank), expected, `${p} rank ${rank}`)
+      assert.equal(excluded(p, rank), expected, `${p} rank ${rank}`)
     }
 })
 
@@ -192,6 +190,10 @@ test('the texture holds the table: what differs sent, a volume that moved its ow
     const word = recordWordAt(WATER_EXCLUSION_TEXELS, grown, 'Texel', t)
     assert.deepEqual([...grown.words!.subarray(word, word + 4)], whole().slice(t * 4, t * 4 + 4))
   }
+  // A shorter table is zero past its end to its last texel's: that texel holds nothing of the longer one.
+  pack(() => [7], plan + 2)
+  assert.equal(table.length, 38)
+  assert.deepEqual([...table.words.subarray(38, 40)], [0, 0])
 })
 
 test('the body lane finds room in every program, after the lanes the others take', () => {
