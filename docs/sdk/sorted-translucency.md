@@ -70,9 +70,14 @@ Differences from the reference (which sorts under a raster-ordered view WebGPU l
   said once per device; it is lifted when the extent changes, or after `60` images with the pool spent the whole time (the count of nodes stops at the pool, so a spent
   pool is the sign that more is wanted) or no buffer is held, and the engine asks again, the samples too where they were lowered. Before the
   session's first image, the first buffers of a view are a grant the frame loop waits for, as it waits for its targets: the frame is held and a
-  capture waits, instead of showing the layers unsorted. After it — a first translucent layer brought later, the switch turned on — no frame is
-  held: the layers are blended in drawing order until the grant lands, a frame or two. The combination's pipelines are compiled with what no
-  frame waits for wherever the project sorts (`oitSortedPixels`), so a layer brought later finds them made.
+  capture waits, instead of showing the layers unsorted; that first image shows them sorted. After it — a first translucent layer brought later,
+  the switch turned on — no frame is held: the images drawn while the grant is in flight show the layers blended in drawing order, a frame or
+  two, and the first image drawn once it lands shows them sorted. That image is drawn when the grant lands, a still view's too, once; the view
+  then rests (`world.diagnostic.why` names its cause `sortedBuffers`). A refusal draws the view again as well, the buffers asked anew with
+  fewer samples. The combination's pipelines, and on a device one sampled texture short the pass that folds the depth into the packed table,
+  are compiled with what no frame waits for wherever the project sorts (`oitSortedPixels`), so a layer brought later finds them made; one still
+  compiling is waited for the same way, its landing drawing the view again (`blendPipelines`). `await world.awaitPages()` waits for what is
+  in flight — the grant, those pipelines — and draws the view again with it: the image it ends on shows the layers sorted.
 - The binding limit: the engine asks the adapter for its maximum storage-buffer binding and buffer size, so the cap is the adapter's own, read
   from the device; the engine does not state a figure. At that limit the pool buffer holds `limit / 24` nodes less the slots it owns, and the slots
   are split over the head buffer and the pool buffer so that the samples asked fit (`oitSplit`). For a limit of `2 GiB` and `4` samples: at
