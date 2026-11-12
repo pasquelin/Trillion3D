@@ -9,6 +9,8 @@ import {
   noteFirstImage,
   pipelinesCompiling,
   pipelinesSettled,
+  programsAsked,
+  swapsSettled,
   track,
 } from './compileLedger.ts'
 import { claimGpuDevice } from '../../gpu/core/deviceOwners.ts'
@@ -64,18 +66,53 @@ test('a compile asked again as a wait it already is adds nothing; a weaker ask d
 test('a landing followed tells its gate once, however often it is followed; a refused compile tells nothing, nor one compiled', async () => {
   const causes: number[] = []
   const gate = { resourcesChanged: (cause: number) => void causes.push(cause) }
+  const device = {} as GPUDevice
   const landing = deferred()
   const compiling = { pending: true, prepare: () => landing.promise }
-  followLanding(compiling, gate, 7)
-  followLanding(compiling, gate, 7)
+  followLanding(device, compiling, gate, 7)
+  followLanding(device, compiling, gate, 7)
   assert.deepEqual(causes, [], 'told nothing while it compiles')
   landing.settle()
   await turns()
   assert.deepEqual(causes, [7], 'told once as it lands')
-  followLanding({ pending: true, prepare: () => Promise.reject(new Error('refused')) }, gate, 8)
-  followLanding({ pending: false, prepare: () => Promise.resolve() }, gate, 9)
+  const refused = { pending: true, prepare: () => Promise.reject(new Error('refused')) }
+  followLanding(device, refused, gate, 8)
+  followLanding(device, { pending: false, prepare: () => Promise.resolve() }, gate, 9)
   await turns()
   assert.deepEqual(causes, [7], 'the image stays as it was drawn')
+})
+
+test('a program swapped in is waited for by a page’s read until it lands, by no frame; one started ahead by neither', async () => {
+  const device = {} as GPUDevice
+  const gate = { resourcesChanged: () => {} }
+  const ahead = deferred(),
+    swapped = deferred()
+  track(device, ahead.promise, false, 'ahead')
+  assert.equal(swapsSettled(device), undefined, 'a program started ahead: no read waits for it')
+  followLanding(device, { pending: true, label: 'swap', prepare: () => swapped.promise }, gate, 1)
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
+  assert.equal(pipelinesSettled(device, true), undefined)
+  let read = false
+  void swapsSettled(device)?.then(() => void (read = true))
+  assert.ok(swapsSettled(device), 'a page’s read waits for it')
+  const drained = () => new Promise((next) => setImmediate(next))
+  ahead.settle()
+  await drained()
+  assert.equal(read, false, 'not ended by the program started ahead')
+  swapped.settle()
+  await drained()
+  assert.equal(read, true, 'ended as it lands')
+  assert.equal(swapsSettled(device), undefined)
+  // Swapped in from a compile the ledger holds already: raised, not counted twice.
+  const known = deferred()
+  track(device, known.promise, false, 'known')
+  const asked = programsAsked(device)
+  followLanding(device, { pending: true, prepare: () => known.promise }, gate, 1)
+  assert.equal(programsAsked(device), asked, 'the same compile')
+  assert.ok(swapsSettled(device))
+  known.settle()
+  await drained()
+  assert.equal(swapsSettled(device), undefined)
 })
 
 test('two worlds on one device each keep their first image: a world opened after the first one showed its own still waits for what it asks', () => {

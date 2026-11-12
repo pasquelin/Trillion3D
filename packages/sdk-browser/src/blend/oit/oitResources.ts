@@ -181,7 +181,7 @@ export function oitCombineCompiled(device: GPUDevice, gate: LandingGate) {
     if (pipeline.ready) continue
     compiled = false
     askedWhileLoading(device, pipeline)
-    followLanding(pipeline, gate, CAUSE.blendPipelines)
+    followLanding(device, pipeline, gate, CAUSE.blendPipelines)
   }
   return compiled
 }

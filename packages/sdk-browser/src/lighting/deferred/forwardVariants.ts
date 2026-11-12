@@ -9,6 +9,9 @@ import {
 import { createLitVariants, type LitPrograms } from './contractVariants.ts'
 import { track } from './compileLedger.ts'
 
+/** The name a forward pass's lit program is tracked under in the compile ledger. */
+const LIT_LABEL = 'blend lit program'
+
 /** What a forward pass is told of the lit programs (`LitPrograms`): the key a first frame asks for
  *  while `precompile`, and whom a failed compile is said to. */
 export type ForwardLit = Pick<LitPrograms, 'precompile' | 'key' | 'onFailure'>
@@ -20,6 +23,8 @@ export type SwappedProgram = {
   readonly ready: boolean
   /** Whether its compile — its stand-in's once it failed — is in flight. */
   readonly pending: boolean
+  /** The name its compile is tracked under while a page's read waits for it (`followLanding`). */
+  readonly label: string
   /** Settles once that compile ended: resolved where a program then serves its key, rejected where
    *  none does (refused, its stand-in still to come): a refusal wakes nothing. */
   prepare(): Promise<unknown>
@@ -66,13 +71,7 @@ export async function createForwardVariants<P>(
       }),
     { twins: false },
   )
-  // The contact shadow cut is the scene's (`TranslucentScene`): every key here says contactless (`withoutContactSet`).
-  const first = {
-    ...(lit?.precompile ? lit.key : FULL_CONTRACT),
-    narrow: false,
-    lobeless: !!lit?.key.lobeless,
-    contactless: true,
-  }
+  const first = firstKey(lit)
   await variants.precompile(false, first)
   // The first program, else its twin when it failed.
   const twinSet = twinOf(cutsIn(first))
@@ -87,35 +86,7 @@ export async function createForwardVariants<P>(
     variants.pick(false, false, withoutContactSet(cutsIn(key, lobed)))
   /** The program the pass drew with last: the last that served its frame's key. */
   let drawn = base
-  const swaps = new Map<number, SwappedProgram>()
-  /** The program of the cuts `set` as a program swapped in: ready once a ready program serves it
-   *  (`lent`); it compiles its own, a failed one its stand-in (`exact`). */
-  const swapOf = (set: number) => {
-    let swap = swaps.get(set)
-    if (swap) return swap
-    const compiling = () => {
-      const own = variants.slot(false, false, set)
-      return (own.failed ? variants.exact(false, false, set) : own).pending
-    }
-    swap = {
-      get ready() {
-        return !!variants.lent(false, false, set)
-      },
-      get pending() {
-        return !!compiling()
-      },
-      prepare: async () => {
-        await compiling()
-        if (!variants.lent(false, false, set)) throw new Error('LIT_PROGRAM_REFUSED')
-      },
-      ask: () =>
-        device &&
-        track(device, variants.exact(false, false, set).pending, true, 'blend lit program'),
-      start: () => variants.exact(false, false, set),
-    }
-    swaps.set(set, swap)
-    return swap
-  }
+  const swapOf = swappedPrograms(variants, device)
   return {
     /** The program that lights a frame of the lights' key `key` whose items carry a lobe or not, asked
      *  now: the best ready one that serves it, none while its own compiles (`awaited`). */
@@ -137,5 +108,47 @@ export async function createForwardVariants<P>(
       variants.awaited(false, false, withoutContactSet(cutsIn(key, lobed))),
     /** The program prepare compiled: what any frame of the pass can be lit by. */
     base,
+  }
+}
+
+/** The key a forward pass's first frame asks for: never narrow, and contactless — the contact shadow cut is the scene's
+ *  (`TranslucentScene`), every key here says it (`withoutContactSet`). */
+const firstKey = (lit: ForwardLit | undefined) => ({
+  ...(lit?.precompile ? lit.key : FULL_CONTRACT),
+  narrow: false,
+  lobeless: !!lit?.key.lobeless,
+  contactless: true,
+})
+
+/** The program of a set of cuts of a forward pass's lit programs `variants` as a program swapped in, one object a set (`swapped`):
+ *  ready once a ready program serves it (`lent`); it compiles its own, a failed one its stand-in (`exact`), the frames of `device`
+ *  waiting for it when asked (`ask`). */
+function swappedPrograms<P>(variants: ReturnType<typeof createLitVariants<P>>, device?: GPUDevice) {
+  const swaps = new Map<number, SwappedProgram>()
+  return (set: number) => {
+    let swap = swaps.get(set)
+    if (swap) return swap
+    const compiling = () => {
+      const own = variants.slot(false, false, set)
+      return (own.failed ? variants.exact(false, false, set) : own).pending
+    }
+    swap = {
+      get ready() {
+        return !!variants.lent(false, false, set)
+      },
+      get pending() {
+        return !!compiling()
+      },
+      label: LIT_LABEL,
+      prepare: async () => {
+        await compiling()
+        if (!variants.lent(false, false, set)) throw new Error('LIT_PROGRAM_REFUSED')
+      },
+      ask: () =>
+        device && track(device, variants.exact(false, false, set).pending, true, LIT_LABEL),
+      start: () => variants.exact(false, false, set),
+    }
+    swaps.set(set, swap)
+    return swap
   }
 }
