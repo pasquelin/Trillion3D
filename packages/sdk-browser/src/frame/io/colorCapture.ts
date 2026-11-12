@@ -11,6 +11,7 @@ import {
   stopCaptureAccumulation,
 } from './captureAside.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { waitForSlot } from './captureSlot.ts'
 
 /**
  * The composed image of `camera` at `width × height`, drawn aside in a view of its own
@@ -26,6 +27,8 @@ export async function captureColorView(
   camera: ViewCamera,
   size: { width: number; height: number },
 ) {
+  // Another capture under way is waited out, never a refusal (`waitForSlot`).
+  for (let waited = 0; rt.capture.drawing;) waited = await waitForSlot(rt.capture, waited)
   const { gpu, context } = rt,
     { device: gpuDevice } = assertCaptureReady(rt),
     images = captureImages(rt)

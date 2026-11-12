@@ -1,5 +1,6 @@
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { MAX_REFLECTION_CAPTURES } from '../../lighting/reflectionCapture/layout.ts'
 import type { WebgpuCaptureState } from '../backend/state/capture.ts'
 
 /**
@@ -41,45 +42,81 @@ export function captureSlotFreed(rt: {
   rt.run.gate.resourcesChanged(CAUSE.captureDue)
 }
 
-/** The drawing aside under way of each capture state (`captureAside`), settled as it lets go. */
-const drawings = new WeakMap<WebgpuCaptureState, Promise<void>>()
-
-/** A capture begins to draw aside, the slot taken (`captureAside`): what is asked of the engine
- *  meanwhile waits for it (`captureDrawing`). Returns what settles that wait, called as it lets the
- *  slot go, after the views are asked again (`captureSlotFreed`). */
+/** A capture begins to draw aside, the slot taken (`captureAside`): what is asked meanwhile waits
+ *  for it (`captureDrawing`) — till the slot is let go, or, for an engine capture, till its owner
+ *  applied what it drew (`drawnBy`). Returns what lets that wait go as the slot is let go, after the
+ *  views are asked again (`captureSlotFreed`). */
 export function drawingAside(capture: WebgpuCaptureState) {
   const { promise, resolve } = createDeferred<void>()
-  drawings.set(capture, promise)
+  capture.drawing = promise
   return () => {
-    if (drawings.get(capture) === promise) drawings.delete(capture)
+    if (capture.drawing === promise) capture.drawing = undefined
     resolve()
   }
 }
 
+const NOTHING = () => {}
+
+/** The engine capture just started (`skyLightSubmitted`'s `startDue`) is over once `owner`
+ *  settles — what it drew applied (its cube filtered, its records written, its light told),
+ *  refused or cut short —, not as it lets the slot go: what waits for it waits for that. Nothing
+ *  where `owner` took no slot. */
+export function drawnBy(capture: WebgpuCaptureState, owner: Promise<unknown>) {
+  if (!capture.capturing) return
+  const done = owner.then(NOTHING, NOTHING)
+  capture.drawing = done
+  // Cleared first: what waited for it, going on, finds none under way but a capture it starts.
+  void done.then(() => {
+    if (capture.drawing === done) capture.drawing = undefined
+  })
+}
+
 /**
  * WHAT IS ASKED WHILE A CAPTURE DRAWS ASIDE WAITS FOR IT — a sky light's captured scene, a
- * reflection capture, a page's own —, never refused: a frame the page asks is drawn once it lets
- * go (`frameWaits`), an image asked of the engine is held and owed (`render.ts`), a flush or a read
- * of the image waits it out (`waitOutCaptures`). Settles as the capture lets the slot go; none
- * while none draws. The slot is marked wanted: its release draws the views once (the cause
+ * reflection capture, a page's own —, never refused: a frame the page asks is drawn once it is over
+ * (`frameWaits`), an image asked of the engine meanwhile is held and owed (`render.ts`), a flush, a
+ * read of the image and a page's capture wait it out (`waitOutCaptures`). Settles once the capture
+ * is over — an engine capture's once its owner applied it (`drawnBy`) —; none while none is under
+ * way. While it draws, the slot is marked wanted: its release draws the views once (the cause
  * `captureDue`), so the image owed is drawn by the first frame after, a still view's too.
  */
 export function captureDrawing(capture: WebgpuCaptureState) {
-  if (!capture.capturing) return undefined
-  capture.slotWanted = true
-  return drawings.get(capture)
+  if (capture.capturing) capture.slotWanted = true
+  return capture.drawing
 }
 
-/** Every capture drawing aside waited out (`captureDrawing`), `redraw` drawing after each the
- *  image owed, then a turn of the queue given to a capture that image starts (`skyLightSubmitted`):
- *  none draws aside once this settles, in the step it settles in. */
-export async function waitOutCaptures(capture: WebgpuCaptureState, redraw: () => void) {
+/** The most captures one wait waits out in a row (`waitOutCaptures`): every reflection capture a
+ *  scene holds and a sky light's scene, each twice — due, then due again for a cube made again
+ *  while it drew —, and a page's own; one begun again at each image runs past it. */
+export const CAPTURES_IN_A_ROW = 2 * (MAX_REFLECTION_CAPTURES + 1) + 1
+
+/**
+ * Every capture under way waited out (`captureDrawing`), `redraw` drawing after each the image owed
+ * — whose look may start the next one due, given a turn of the queue (`skyLightSubmitted`) —: none
+ * is under way once this settles, in the step it settles in. `waited` counts the captures the
+ * caller's earlier waits waited out, returned with this wait's. Past `CAPTURES_IN_A_ROW` it is
+ * refused by name: a capture begun again at each image never holds a wait for ever, nor ends it on
+ * an image drawn without it.
+ */
+export async function waitOutCaptures(capture: WebgpuCaptureState, redraw: () => void, waited = 0) {
   for (let drawing = captureDrawing(capture); drawing; drawing = captureDrawing(capture)) {
+    if (waited++ >= CAPTURES_IN_A_ROW)
+      throw new Error(`CAPTURES_UNENDING: ${CAPTURES_IN_A_ROW} captures in a row, none settled`)
     await drawing
     redraw()
     await Promise.resolve()
   }
+  return waited
 }
+
+/** A page's capture asked while another is under way waits it out, never refused for it — bounded
+ *  as every wait (`waitOutCaptures`, `waited` the captures already waited) —; its caller looks again
+ *  as it resumes, and takes the slot in the step that finds none (`assertCaptureReady`): a page's
+ *  capture asked in the step of an image whose look found an engine capture due takes it first. A
+ *  `capture.surface` result the page keeps is none under way: a second capture is refused as ever,
+ *  its dispose the page's. */
+export const waitForSlot = (capture: WebgpuCaptureState, waited: number) =>
+  waitOutCaptures(capture, NOTHING, waited)
 
 /** Whether an engine capture refused with `error` is asked again at a later look, the one rule of
  *  the sky light's scene and the reflection captures: the slot held by another capture

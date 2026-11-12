@@ -2,9 +2,12 @@
 // that sent the image is over (`skyLightSubmitted`): a view drawn beside the image in that step is
 // drawn, and a capture the page asks in that step takes the slot, the engine's waiting for it — no
 // image of the step refused, the loop never stopped. Two looks in one step start it once; an image
-// of the main view sent while a capture draws is looked at again once the slot is let go.
-import test from 'node:test'
+// of the main view sent while a capture draws is looked at again once the slot is let go. What
+// waits for an engine capture waits till its owner applied what it drew, and a flush waits out a
+// capture its wait starts after another, settling once both are over.
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { families } from '../../session/host/families.ts'
 import { surfaceRewritePipeline } from '../../lighting/deferred/surfaceOverride.ts'
@@ -19,8 +22,11 @@ import { awayCamera, drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { captureAside } from '../io/captureAside.ts'
 import { captureColorView } from '../io/colorCapture.ts'
 import { captureHdrViews, type HdrViewsJob } from '../io/hdrCapture.ts'
+import { captureImage } from '../io/hostApi.ts'
 import { skyLightSubmitted } from './encodeSkyLight.ts'
+import { flushWebgpuPages } from './flush.ts'
 import { heldReflectionCaptures, reflectionCaptureHosts } from './reflectionCaptureState.ts'
+import { renderWebgpuPages } from './render.ts'
 
 // The effects' code, which a view's frame draws with, arrived.
 await families.effects.load()
@@ -112,6 +118,52 @@ test('two images sent in one step start the capture they found due once, nothing
   await seen.drawing
   assert.equal(rt.capture.capturing, false)
   assert.deepEqual(seen.due, [], 'no capture waits for the slot: no view drawn for it')
+})
+
+/** The quad's reflection capture due once, its run writing in `order` once it applied what it
+ *  drew — after the slot is let go, as its cube is filtered and its records written. */
+async function quadAppliesOnce(order: string[]) {
+  const { rt, seen } = await quadWithCapture()
+  Object.assign(heldReflectionCaptures.get(rt)!, {
+    due: () => seen.runs === 0,
+    run: async (host: { captureHdrViews: (job: HdrViewsJob) => Promise<void> }) => {
+      seen.runs++
+      await host.captureHdrViews(ROUGH)
+      order.push('applied')
+    },
+  })
+  return { rt, seen }
+}
+
+test('a read of the image asked while an engine capture draws waits till its owner applied it: the image read is drawn after, never before', async () => {
+  const order: string[] = []
+  const { rt, seen } = await quadAppliesOnce(order)
+  skyLightSubmitted(rt)
+  await stepOver()
+  assert.equal(seen.runs, 1, 'the engine capture draws aside')
+  // No image read back for the revision drawn: the read draws the image owed.
+  rt.capture.capturedRevision = -1
+  await captureImage(rt, (at) => (order.push('drawn'), renderWebgpuPages(rt, at)))
+  assert.deepEqual([...new Set(order)], ['applied', 'drawn'], 'drawn once the capture was applied')
+})
+
+test('a flush that waits out a capture whose image starts an engine capture waits that one out too, then settles and reads', async (t: TestContext) => {
+  const order: string[] = []
+  const { rt, seen } = await quadAppliesOnce(order)
+  const { bootstrapState } = rt.services
+  const ensure = bootstrapState.ensure.bind(bootstrapState)
+  t.mock.method(bootstrapState, 'ensure', () => (order.push('settled'), ensure()))
+  // The page's capture, back to back with the engine's that the image drawn after it starts.
+  const gate = createDeferred<void>()
+  const page = captureAside(rt, SIZE, () => gate.promise)
+  const flushing = flushWebgpuPages(rt)
+  for (let k = 0; k < 20; k++) await new Promise((done) => setImmediate(done))
+  order.push('ended')
+  gate.resolve()
+  await Promise.all([page, flushing])
+  assert.equal(seen.runs, 1, 'the image after the page’s capture started the engine’s')
+  assert.deepEqual(order, ['ended', 'applied', 'settled'], 'settled once both were over')
+  assert.equal(rt.capture.capturedRevision, rt.run.imageRevision, 'the image settled after it read')
 })
 
 test('the main view’s image sent while a capture draws is not looked at then, but again once the slot is let go', async () => {
