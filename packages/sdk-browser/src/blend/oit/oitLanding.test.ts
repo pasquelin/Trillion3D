@@ -1,6 +1,7 @@
 // What the sorted translucency swaps in after the session's first image — its first buffers, its combination, the pass that folds the depth into
 // the packed table — holds no frame, the layers drawn blended meanwhile; its landing draws the view again, a still one too, once, and the view rests.
-// A barrier waits for it (`oitLanding`, `flushWebgpuPages`), so the image it ends on holds the layers sorted.
+// A barrier waits for it (`flushWebgpuPages`), so the image it ends on holds the layers sorted: for the buffers through `oitLanding`, for the
+// combination and the fold through the ledger they are swapped in by (`swapsSettled`), each answered once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -10,7 +11,11 @@ import { holdWebgpuFrame } from '../../frame/loop/hold.ts'
 import { openWhy } from '../../diagnostic/why/window.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { dropSubmitted } from '../../gpu/core/frameRetire.ts'
-import { noteFirstImage, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import {
+  noteFirstImage,
+  pipelinesSettled,
+  swapsSettled,
+} from '../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
   disposeOit,
@@ -130,8 +135,9 @@ test('a barrier waits for what the sorting swapped in — its combination compil
     assert.equal(oitLanding(rt), undefined, 'no layer to sort: nothing waited for')
     layers.push({})
     askOit(rt, device)
-    const compiling = oitLanding(rt)
-    assert.ok(compiling, 'the combination compiling: waited for')
+    const compiling = swapsSettled(device)
+    assert.ok(compiling, 'the combination compiling: waited for, in the ledger it is swapped in by')
+    assert.equal(oitLanding(rt), undefined, 'and not a second time')
     await compiling
     assert.equal(oitLanding(rt), undefined, 'landed, no buffers asked yet')
     askOit(rt, device)
@@ -153,13 +159,16 @@ test('a barrier waits for what the sorting swapped in — its combination compil
   }
 })
 
-test('a barrier waits for the depth fold an image that sorts with the depth in the table swapped in', async () => {
+test('a barrier waits for the depth fold an image that sorts with the depth in the table swapped in, in the ledger, once', async () => {
   const { device, rt } = sorting([{}], 'foldedDepth')
   startOitCombine(device)
   await pipelinesSettled(device)
-  assert.equal(depthFoldReady(device), false)
-  const folding = oitLanding(rt)
+  // The image that wanted it swaps it in (`prepareOit`, `followDepthFold`).
+  assert.equal(prepareOit(rt, device, {} as GPUCommandEncoder, {} as never, false), undefined)
+  const folding = swapsSettled(device)
   assert.ok(folding, 'the fold compiling: waited for')
+  assert.equal(oitLanding(rt), undefined, 'and not a second time')
   await folding
-  assert.equal(oitLanding(rt), undefined, 'landed')
+  assert.equal(depthFoldReady(device), true, 'landed')
+  assert.equal(swapsSettled(device), undefined)
 })
