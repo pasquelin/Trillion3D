@@ -9,14 +9,10 @@ namespace trillion {
 
 namespace {
 
-/// The longest step from the hip at balance 1, in leg lengths; a step's time in pendulum times
-/// (1/ω) and its bounds, seconds; its lift, in leg lengths; the share of it its target follows the
-/// capture point for; the steps in a row before the balance gives up.
-constexpr float STEP_REACH = 0.8f, STEP_TIME = 0.9f, STEP_SHORTEST = 0.2f, STEP_LONGEST = 0.45f;
-constexpr float STEP_LIFT = 0.08f, STEP_RETARGET = 0.6f;
-/// The share of a step over which its foot climbs to a higher landing, or comes down to a lower.
-constexpr float STEP_CLIMB = 0.4f;
-constexpr int MAX_STEPS = 4;
+/// The share of a step its target follows the capture point for; the share over which its foot
+/// climbs to a higher landing, or comes down to a lower. The step's reach, time, lift and count are
+/// the body's own (`RAGDOLL_TUNING`'s `step`).
+constexpr float STEP_RETARGET = 0.6f, STEP_CLIMB = 0.4f;
 
 /// `ankle`, where a step would put `leg`'s, set on the ground under it: as high over what stands
 /// within a drop (`teeter.drop`) of it as the animation holds the ankle over its sole, and its
@@ -43,7 +39,7 @@ Vec3 placed(const Rig &rig, const Leg &leg, Vec3 xi, const Pendulum &at, bool &r
   Vec3 ankle = ankleClip(rig, leg), up = at.up;
   Vec3 to = xi + flat(ankle - at.clipCentre, up);
   Vec3 hip = flat(nowAt(rig.parts[leg.thigh], rig.parts[leg.thigh].joint), up), out = to - hip;
-  float reach = STEP_REACH * rig.reflexes.balance * (leg.upper + leg.lower);
+  float reach = rig.tuned[TUNE_STEP_REACH] * rig.reflexes.balance * (leg.upper + leg.lower);
   reached = out.Length() <= reach;
   if (!reached) to = hip + out.NormalizedOr(Vec3::sZero()) * reach;
   return to + up * ankle.Dot(up);
@@ -64,14 +60,22 @@ bool landing(Rig &rig, const Leg &leg, Vec3 from, const Pendulum &at, Vec3 &to) 
 
 /// The leg that steps to catch `xi`: on one foot, the one in the air — the foot it stands on stays
 /// down —; else the one on its side, else the one farther from it, else the one that did not step
-/// last.
+/// last. Its side's leg stepped last in this stumble, the other closes the stance first, where its
+/// place by `xi` is on its own side of that foot — no leg crossing the other —: stepped out again,
+/// the side's would leave the body on a foot left ever farther behind, past its leg's reach. So a
+/// body carried sideways walks, its legs taking turns.
 int chooseLeg(const Rig &rig, Vec3 xi, Vec3 up) {
   const Reflexes &r = rig.reflexes;
   if (r.legs[0].down != r.legs[1].down) return r.legs[0].down ? 1 : 0;
   Vec3 right = flat(rig.parts[r.pelvis].nowTurn * r.right, up).NormalizedOr(Vec3::sZero());
   Vec3 a = flat(ankleNow(rig, r.legs[0]), up), b = flat(ankleNow(rig, r.legs[1]), up);
   float lateral = (xi - (a + b) * 0.5f).Dot(right), width = std::abs((b - a).Dot(right));
-  if (std::abs(lateral) > 0.25f * width) return lateral > 0 ? 1 : 0;
+  if (std::abs(lateral) > 0.25f * width) {
+    int side = lateral > 0 ? 1 : 0;
+    float half = 0.5f * std::abs((ankleClip(rig, r.legs[1]) - ankleClip(rig, r.legs[0])).Dot(right));
+    float past = (xi - (side ? b : a)).Dot(right) * (side ? 1.0f : -1.0f);
+    return r.steps > 0 && r.last == side && past < half ? 1 - side : side;
+  }
   float da = (xi - a).Length(), db = (xi - b).Length();
   if (std::abs(da - db) < 0.1f * width) return r.last == 0 ? 1 : 0;
   return da > db ? 0 : 1;
@@ -187,12 +191,13 @@ uint32_t standsOn(const Rig &rig, const Leg &leg, Vec3 up, float *gap) {
 bool canStep(const Rig &rig, Vec3 xi, const Pendulum &at) {
   bool reached;
   static_cast<void>(placed(rig, rig.reflexes.legs[chooseLeg(rig, xi, at.up)], xi, at, reached));
-  return reached && rig.reflexes.steps < MAX_STEPS;
+  return reached && (rig.reflexes.acts.drawn || float(rig.reflexes.steps) < rig.tuned[TUNE_STEP_MOST]);
 }
 
 bool startStep(Rig &rig, Vec3 xi, const Pendulum &at) {
   Reflexes &r = rig.reflexes;
-  if (r.steps >= MAX_STEPS) return false;
+  // Drawn along (`Acts::drawn`), its steps follow, however many: a stumble's alone are counted.
+  if (!r.acts.drawn && float(r.steps) >= rig.tuned[TUNE_STEP_MOST]) return false;
   int k = chooseLeg(rig, xi, at.up);
   Leg &leg = r.legs[k];
   // It leaves from where its ankle is aimed: its plant, else where the step before aimed it — a
@@ -208,8 +213,8 @@ bool startStep(Rig &rig, Vec3 xi, const Pendulum &at) {
   r.swingTime = 0;
   // Drawn back before an edge, it is as much quicker as it is shorter than the step asked.
   float asked = flat(target - from, at.up).Length();
-  float went = flat(to - from, at.up).Length(), span = Clamp(STEP_TIME / at.omega, STEP_SHORTEST, STEP_LONGEST);
-  r.swingSpan = asked > went ? std::max(STEP_SHORTEST, span * went / asked) : span;
+  float went = flat(to - from, at.up).Length(), span = Clamp(rig.tuned[TUNE_STEP_TIME] / at.omega, rig.tuned[TUNE_STEP_SHORTEST], rig.tuned[TUNE_STEP_LONGEST]);
+  r.swingSpan = asked > went ? std::max(rig.tuned[TUNE_STEP_SHORTEST], span * went / asked) : span;
   r.swingFrom = from;
   r.swingTo = to;
   leg.planted = false;
@@ -229,7 +234,7 @@ void swingStep(Rig &rig, Vec3 xi, const Pendulum &at, float dt) {
   }
   // Its foot leaves the ground and comes down on it from rest: its lift rises and sets with no
   // speed, as a straight leg's knee could follow no faster.
-  float rise = std::sin(JPH_PI * std::min(s, 1.0f)), lift = STEP_LIFT * (leg.upper + leg.lower) * rise * rise;
+  float rise = std::sin(JPH_PI * std::min(s, 1.0f)), lift = rig.tuned[TUNE_STEP_LIFT] * (leg.upper + leg.lower) * rise * rise;
   // Up a kerb its foot rises to the landing's height early, down one it comes down late: it
   // crosses the edge above the higher side.
   Vec3 span = r.swingTo - r.swingFrom;

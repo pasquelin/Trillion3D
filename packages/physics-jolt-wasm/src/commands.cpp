@@ -257,7 +257,7 @@ bool runCommands(const uint32_t *w, uint32_t count) {
       w += vehicleCommand(w);
       continue;
     }
-    if (op == RAGDOLL || op == RAGDOLL_DRIVE || op == RAGDOLL_POSE || (op >= RAGDOLL_TARGET && op <= RAGDOLL_LIMITS)) {
+    if (op == RAGDOLL || op == RAGDOLL_DRIVE || op == RAGDOLL_POSE || (op >= RAGDOLL_TARGET && op <= RAGDOLL_ACT)) {
       uint32_t words = 0;
       if (!ragdollCommand(w, words)) return false;
       w += words;

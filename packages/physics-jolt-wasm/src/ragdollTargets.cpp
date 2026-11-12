@@ -204,7 +204,7 @@ void poseTargets(Rig &rig, float dt, Pose pose) {
   Targets &t = r.targets;
   // A shot's look comes first from the body's reaction on, while the shot lasts (`poseShot`): till
   // then the head keeps to the page's.
-  bool shotLooks = r.shot.look > 0 && r.shot.time >= rig.tuned[TUNE_BODY_REACTION];
+  bool shotLooks = r.shot.look > 0 && r.shot.time >= reactionOf(rig);
   bool settled = shotLooks ? false : lookAt(rig, t.look, t.looks ? 1.0f : 0.0f, dt, pose);
   Vec3 up = t.aims ? upward() : Vec3::sZero();
   for (int s = 0; s < 2; ++s) {

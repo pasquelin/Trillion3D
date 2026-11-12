@@ -8,6 +8,7 @@ import {
 } from '../../../../sdk-core/src/physics/layout.ts'
 import {
   PART_POSE_WORDS,
+  RAGDOLL_ACT_WORDS,
   RAGDOLL_DRIVE_PART_WORDS,
   RAGDOLL_DRIVE_WORDS,
   RAGDOLL_LIMITS_PART_WORDS,
@@ -45,6 +46,7 @@ const LENGTHS: Record<number, (w: Uint32Array) => number> = {
   [OP.ragdollShot]: () => RAGDOLL_SHOT_WORDS,
   [OP.ragdollTune]: (w) => RAGDOLL_TUNE_WORDS + w[2],
   [OP.ragdollLimits]: (w) => RAGDOLL_LIMITS_WORDS + w[2] * RAGDOLL_LIMITS_PART_WORDS,
+  [OP.ragdollAct]: () => RAGDOLL_ACT_WORDS,
 }
 
 /** The commands `writer` wrote since it was last taken, in order, taken: an opcode none of
