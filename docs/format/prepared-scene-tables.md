@@ -41,9 +41,11 @@ are not here: [`lights.json`](lightsjson.md#lightsjson) reads lights, and no nod
   its channels. Writes
   `rust/compiler/tables/motion.rs:animation_table`; reads
   `browser/scene/host/prepared/motion.ts:clipsOf`.
-- Versions: `SCENE_TABLES_VERSION` 11, `NODE_TABLE_VERSION` 7, `MATERIAL_TABLE_VERSION` 6,
+- Versions: `SCENE_TABLES_VERSION` 12, `NODE_TABLE_VERSION` 7, `MATERIAL_TABLE_VERSION` 6,
   `GEOMETRY_TABLE_VERSION` (`rust/compiler/tables.rs`, `core/scene/core/tableContracts.ts`).
-  - Tables 11 always name `ragdoll`; tables 10 and 9 are read too, their ragdoll `null`.
+  - Tables 12 give an animation its `events` and `length`; tables 11 are read too, their clips with
+    no event and as long as their channels.
+  - Tables 12 and 11 always name `ragdoll`; tables 10 and 9 are read too, their ragdoll `null`.
   - Tables 10: the partition's root adds `content`, the box around what its cells hold (six `f64` bit
     patterns, sixteen hexadecimal digits each): a cell streams by a box its content may pass. Tables 9
     are read too: their root names none and reads the box around its slots'.
