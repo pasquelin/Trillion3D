@@ -238,6 +238,12 @@ export class VsmLightCache {
   drawnSince(worldChangedAt: number) {
     return this.renderedFrame >= Math.max(worldChangedAt, this.recordChangedAt)
   }
+  /** Whether it is owed its turn: a distant light kept, its pages drawn before the world last
+   *  changed at `worldChangedAt` or before its record did — what its map shows is stale until its
+   *  turn draws it again (`scheduleDistantUpdates`). One that this frame draws is owed nothing. */
+  owesTurn(worldChangedAt: number) {
+    return this.isFullyCached() && !this.drawnSince(worldChangedAt)
+  }
   /** The collector's filter: an entry that may hold cached pages to invalidate — neither fully
    *  cached, uncached nor invalidated, and given an id. */
   mayHoldCachedPages() {

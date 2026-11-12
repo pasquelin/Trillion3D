@@ -93,6 +93,10 @@ export interface VsmFramePlan {
    *  invalidated, read as the lights are marked rendered (`markVirtualShadowRendered`): a cause for
    *  the maps not to be settled yet. */
   uncachedDrawn: boolean
+  /** Whether a distant light of the plan is kept stale, owed its turn (`VsmLightCache.owesTurn`)
+   *  where the schedule gives turns: a cause for the maps not to be settled yet, its turn still to
+   *  draw it again. */
+  distantOwed: boolean
   /** Map ids exceed the resources' capacity: nothing was uploaded; recreate the resources
    *  larger. */
   overflow: boolean
@@ -201,7 +205,11 @@ export function planVirtualShadowFrame(
   const { ids, allocations } = allocateFrameLights(state, casting, camera, viewport)
   projectedScratch.length = 0
   firstPersonScratch.clear()
+  // A light owed a turn the schedule never gives (`0`) is stale by the settings' choice: no cause.
+  const turns = shadows.shadowMaxDistantUpdatePerFrame !== 0
+  let distantOwed = false
   for (const a of allocations) {
+    distantOwed ||= turns && a.entry.owesTurn(cache.world.changedAt)
     if (a.firstPerson) firstPersonScratch.set(a.id, a.firstId)
     else projectedScratch.push(a)
   }
@@ -222,6 +230,7 @@ export function planVirtualShadowFrame(
     nextMapCount: ids.nextMapCount,
     exhausted: ids.exhausted,
     uncachedDrawn: false,
+    distantOwed,
     overflow:
       blocks > layout.fullMapCapacity ||
       ids.mapCount > layout.mapSlots ||

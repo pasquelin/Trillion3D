@@ -5,7 +5,8 @@
  * would draw changed since it was drawn (`VsmLightCache.drawnSince`): the world, here, or the lamp's
  * own record (`VsmLightCache.noteRecord`). A still world's turn draws nothing, counts no page and is
  * no cause of the maps' settle, so a still view rests; a world that changes keeps the schedule as it
- * was, every lamp drawn on its turn until one turn has drawn it since the last change. A change
+ * was, every lamp drawn on its turn until one turn has drawn it since the last change, and a lamp
+ * of the plan owed its turn till then is a cause (`VsmLightCache.owesTurn`). A change
  * missed would leave a lamp's shadow stale, worse than a page drawn: when in doubt the world moves.
  */
 import { copyInto, sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
