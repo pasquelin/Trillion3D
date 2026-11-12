@@ -92,15 +92,11 @@ export const analysisBytes = (
   { sequence, field, antiAlias, formats }: Omit<AnalysisShape, 'step'>,
   step: AnalysisStep,
   extraOccluderSlices: number,
-) => {
-  const [gridWidth, gridHeight] = gridSizeOf(width, height, step)
-  return (
-    width *
-      height *
-      (analysisBytesPerPixel(field, antiAlias, formats) + extraOccluderSlices * OCCLUDER_BYTES) +
-    gridWidth * gridHeight * gridBytesPerTexel(sequence, formats)
-  )
-}
+) =>
+  width *
+    height *
+    (analysisBytesPerPixel(field, antiAlias, formats) + extraOccluderSlices * OCCLUDER_BYTES) +
+  gridSideOf(width, step) * gridSideOf(height, step) * gridBytesPerTexel(sequence, formats)
 
 /** The formats an analysis stores to: the anti-aliaser's target, the shading histories and the
  *  scene colour, in the history's colour format. */
