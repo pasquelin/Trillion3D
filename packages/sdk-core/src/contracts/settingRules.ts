@@ -448,7 +448,7 @@ export function contextReader<R extends SettingRules>(rules: R) {
   ): R[F]['default'] => {
     const { context } = runtime
     if (context !== read || epoch !== settingsEpoch) {
-      if (!tracked.has(context)) return readSetting(rules, context, field)
+      if (!revisions.has(context)) return readSetting(rules, context, field)
       // A refusal midway leaves no reading standing.
       read = undefined
       for (const [field, rule] of namedRules(rules)) values.set(field, resolveHeld(rule, context))
@@ -482,7 +482,7 @@ export const settingWriter =
     const held = options[field]
     writeSetting(rules, options, field, option)
     // The same value again: every reading of it stands.
-    if (!sameWritten(held, options[field])) settingsWritten()
+    if (!sameWritten(held, options[field])) settingsWritten(options)
   }
 
 /** Whether a setting written holds what it held: one value the same by `Object.is`, or a list of the
@@ -494,24 +494,41 @@ const sameWritten = (a: unknown, b: unknown) =>
     a.length === b.length &&
     a.every((value, at) => Object.is(value, b[at])))
 
-/** Moves at every write that changes a tracked context's settings: what a stamped reading is held
- *  against. */
+/** Moves at every write that changes a tracked context's settings, whichever the context: what a
+ *  stamped reading is held against (another context's write costs it a reading, never an image). */
 let settingsEpoch = 0
-/** The contexts whose every write of another value moves `settingsEpoch` (`trackSettings`). */
-const tracked = new WeakSet<object>()
-/** Names that a write changed the settings of a context: the epoch moves, stamped readings of a
- *  tracked context are read again. Every writer of a tracked context calls it after such a write. */
-export const settingsWritten = () => void settingsEpoch++
+/** Each tracked context's revision (`trackSettings`): the epoch of the last write that changed its
+ *  settings, in a cell a context read over it shares. */
+const revisions = new WeakMap<object, { written: number }>()
+/**
+ * Names that a write changed the settings of the tracked context `options`: the epoch moves —
+ * stamped readings are read again —, and the revision of `options` and of the contexts read over it,
+ * never another's: a world's write leaves another world's images, on the same device too. Every
+ * writer of a tracked context calls it after such a write.
+ */
+export function settingsWritten(options: object) {
+  settingsEpoch++
+  const revision = revisions.get(options)
+  if (revision) revision.written = settingsEpoch
+}
 /**
  * Marks `options` as a context whose settings are written only through `settingWriter` or a writer
  * that calls `settingsWritten`: `resolveSettingsStamped` then reads a rest of them once. Hand it the
- * one context the session writes; an object written by any other means must not be tracked.
+ * one context the session writes; an object written by any other means must not be tracked. With
+ * `over`, `options` is read over that context, every write landing there (a camera's settings over
+ * the session's, `cameraPost.ts`): the two share one revision; over a context nothing tracks, it is
+ * not tracked either.
  */
-export const trackSettings = <T extends object>(options: T) => (tracked.add(options), options)
+export function trackSettings<T extends object>(options: T, over?: object) {
+  const revision = over ? revisions.get(over) : { written: 0 }
+  if (revision) revisions.set(options, revision)
+  return options
+}
 
-/** The revision of the settings `options` hold: moves at every change when `options` is tracked
- *  (`trackSettings`), `NaN` — equal to no other — when it is not. What a derived value is held against. */
-export const settingsRevision = (options: object) => (tracked.has(options) ? settingsEpoch : NaN)
+/** The revision of the settings `options` hold: moves at every change of them when `options` is
+ *  tracked (`trackSettings`), never at another context's; `NaN` — equal to no other — when it is not.
+ *  What a derived value is held against. */
+export const settingsRevision = (options: object) => revisions.get(options)?.written ?? NaN
 
 /** What a stamped object was last read from: its rules, its options and the epoch. */
 type Stamp = { rules: SettingRules | undefined; options: object | undefined; epoch: number }
@@ -561,7 +578,7 @@ function readStamped<T extends SettingRules>(
   // midway, or a reading of a context not tracked, leaves it as no stamped reading).
   if (stamp) stamp.epoch = NaN
   resolveSettingsInto(rules, options, into)
-  if (!tracked.has(options)) return true
+  if (!revisions.has(options)) return true
   if (stamp) {
     stamp.rules = rules
     stamp.options = options

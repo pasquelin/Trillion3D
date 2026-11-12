@@ -1,7 +1,7 @@
 // A setting written at a still view is drawn (`followSettings`, `gateState.ts`): every setting of every family the rule table holds
 // (`SETTING_FAMILIES`), read from the table — a family or a setting added tomorrow is in this test —, written through the writer a
 // session's setter is (`settingWriter`) into a tracked context, draws the view again at its next frame entry, every view's, and the
-// view then rests; written with the value it holds, it draws nothing.
+// view then rests; written with the value it holds, it draws nothing; written in another world's context, nothing either.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -115,6 +115,30 @@ test('the image a write at rest draws names it: `settingsWritten` among its caus
   assert.ok(stamped > before, 'the write is a cause of the image it draws')
   view.rest()
   assert.equal(why.stamps[CAUSE.settingsWritten], stamped, 'the images after it name it no more')
+})
+
+test('a setting written in another world’s context draws nothing here, every frame; its own world’s, read through a camera’s context over it, draws', () => {
+  const mine = trackSettings({}),
+    other = trackSettings({})
+  // The view reads its camera's settings over its world's (`cameraPost.ts`): every write lands on the world's.
+  const camera = trackSettings(Object.create(mine) as object, mine),
+    view = stillView(camera)
+  view.rest()
+  const [field, rule] = Object.entries(SETTING_FAMILIES.raster.rules)[0]!
+  const resources = view.gate.revisions.resources
+  for (let frame = 0; frame < 3; frame++) {
+    settingWriter(SETTING_FAMILIES.raster.rules, other as never)(
+      field as never,
+      (frame % 2 ? rule.default : another(rule)) as never,
+    )
+    assert.equal(view.image(), true, `another world’s write, frame ${frame}: still`)
+  }
+  assert.equal(view.gate.revisions.resources, resources, 'nothing drawn again')
+  settingWriter(SETTING_FAMILIES.raster.rules, mine as never)(
+    field as never,
+    another(rule) as never,
+  )
+  assert.equal(view.image(), false, 'its own world’s write: drawn')
 })
 
 test('a context nothing tracks has no revision: a gate that reads one between two of the tracked context rests, drawing nothing for it', () => {

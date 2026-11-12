@@ -21,7 +21,7 @@ test('frame entries at rest make no variant of the world; a setting written make
     followBlendWorld(rt, gpu.device)
     assert.equal(worldVariant(rt), kept, `entry ${entry}: the variant kept`)
   }
-  settingsWritten()
+  settingsWritten(rt.context)
   const made = worldVariant(rt)
   assert.notEqual(made, kept, 'a setting written: made again')
   assert.deepEqual(made, kept, 'the same verdicts')

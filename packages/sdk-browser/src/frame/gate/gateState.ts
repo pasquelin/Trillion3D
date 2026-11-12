@@ -70,6 +70,9 @@ export function gateState(holdValues: number, why?: WhyRecord): GateState {
  * kept — and names `settingsWritten`. A family added to the table is covered as it is written; a
  * family's write of the value held moves nothing, and a still view pays one compare. A context
  * nothing tracks (an engine's host writing it in place) has no revision: none of its writes is told here.
+ * The revision is the context's own: another world's write, on the same device too, moves another
+ * context's and draws nothing here. Nothing a setting decides is shared through the device: each
+ * session reads its own context, and a program a write makes a session ask is drawn by its views.
  */
 function followSettings(core: GateState, context: object) {
   const revision = settingsRevision(context)
