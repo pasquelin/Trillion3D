@@ -1,7 +1,7 @@
-import { wrap } from '../../../../math/src/scalar/reals.ts'
+import { CLIP_AT, handed } from './handOver.ts'
 // What a clip is: the data a mixer plays, the slot a track's samples are written into, and where
-// a clip stands at a time. It imports nothing — `sample.ts`, `wind.ts` and `mixerHold.ts` read
-// from here, and none of them needs the module that plays a clip.
+// a clip stands at a time. It imports nothing of the mixer's — `sample.ts`, `wind.ts` and
+// `mixerHold.ts` read from here, and none of them needs the module that plays a clip.
 
 /** What a track animates: a number, a vector, a rotation, a colour, or a list of numbers — a
  *  mesh's morph weights, `node.morphTargetInfluences`. */
@@ -71,12 +71,25 @@ export function trackWidth(tr: Track) {
   return tr.values.length / tr.times.length / (tr.interpolation === 'cubic' ? 3 : 1)
 }
 
-/** Where in `clip` an action of loop mode `loop` stands `time` seconds in: held at the end, wrapped
- *  round, or played back and forth. */
+/** Where in `clip` an action of loop mode `loop` stands `time` seconds in (`placeInClip`). */
 export function clipTimeOf(clip: Clip, loop: 'once' | 'repeat' | 'pingpong', time: number) {
-  const d = clip.duration || 1
-  if (loop === 'once') return Math.min(time, d)
-  if (loop === 'repeat') return wrap(time, d)
-  const phase = wrap(time, 2 * d)
-  return phase > d ? 2 * d - phase : phase
+  handed[CLIP_AT] = time
+  placeInClip(clip, loop)
+  return handed[CLIP_AT]
+}
+
+/** Turns `handed[CLIP_AT]`, seconds of an action's time, into where in `clip` an action of loop
+ *  mode `loop` stands then, in place (`handOver.ts`): held at the end, wrapped round (`wrap`'s
+ *  `((t % n) + n) % n`, written here: a number a call gives back is boxed where V8 does not inline
+ *  it), or played back and forth — what an update's samples read (`sampleAt`). */
+export function placeInClip(clip: Clip, loop: 'once' | 'repeat' | 'pingpong') {
+  const time = handed[CLIP_AT],
+    d = clip.duration || 1
+  if (loop === 'once') handed[CLIP_AT] = Math.min(time, d)
+  else if (loop === 'repeat') handed[CLIP_AT] = ((time % d) + d) % d
+  else {
+    const lap = 2 * d,
+      phase = ((time % lap) + lap) % lap
+    handed[CLIP_AT] = phase > d ? lap - phase : phase
+  }
 }

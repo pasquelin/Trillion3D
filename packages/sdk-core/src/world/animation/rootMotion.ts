@@ -12,7 +12,8 @@ import {
   rotateByQuaternion,
 } from '../../../../math/src/quaternion/quaternion.ts'
 import type { TrackBinding } from './clip.ts'
-import { sample } from './sample.ts'
+import { sample, sampleAt } from './sample.ts'
+import { CLIP_AT, START, STOP, handed } from './handOver.ts'
 import type { Action } from './mixer.ts'
 import type { RootTake } from './rootTake.ts'
 import type { Object3D } from '../object/object3d.ts'
@@ -73,12 +74,14 @@ export function moveOf(take: RootTake): Move | null {
   return stretch?.frame === richClock.frame ? stretch.move : null
 }
 
-/** The bone's pose at clip time `t` into `out`: a missing track stands still. */
-function boneAt(take: RootTake, { scratch }: Stretch, action: Action, t: number, out: Move) {
+/** The bone's pose at clip time `handed[CLIP_AT]` (`handOver.ts`) into `out`: a missing track
+ *  stands still. */
+function boneAt(take: RootTake, { scratch }: Stretch, action: Action, out: Move) {
   const tracks = action.clip.tracks
-  if (take.position >= 0) out.all.set(sample(tracks[take.position], t, scratch[0]))
+  // Neither sample writes the time the other reads (`sampleAt`).
+  if (take.position >= 0) out.all.set(sampleAt(tracks[take.position], scratch[0]))
   else out.all.fill(0, 0, 3)
-  if (take.quaternion >= 0) out.turn.set(sample(tracks[take.quaternion], t, scratch[1]))
+  if (take.quaternion >= 0) out.turn.set(sampleAt(tracks[take.quaternion], scratch[1]))
   else out.turn.set(STILL_TURN)
 }
 const STILL_TURN = [0, 0, 0, 1]
@@ -88,21 +91,26 @@ const qa = new Float64Array(4),
   step = new Float64Array(3)
 
 /**
- * Adds the stretch of `action`'s clip from clip time `a` to `b` to the move of this frame of its
- * root take `take`, in the frame of the bone locked at its first key `L`: from the bone at `a` (`p₀, q₀`) to the bone at `b`
+ * Adds the stretch of `action`'s clip from clip time `a` to `b` — `handed[START]` and
+ * `handed[STOP]` (`handOver.ts`) — to the move of this frame of its root take `take`, in the frame
+ * of the bone locked at its first key `L`: from the bone at `a` (`p₀, q₀`) to the bone at `b`
  * (`p₁, q₁`), `Δp = L · q₀⁻¹ · (p₁ − p₀)` and `Δq = L · q₀⁻¹ · q₁ · L⁻¹`, composed after the
  * stretches before it this frame (Unreal's `GetRelativeTransform` of the two ends).
  */
-export function takeStretch(take: RootTake, action: Action, a: number, b: number) {
-  const stretch = stretchOf(take, action),
+export function takeStretch(take: RootTake, action: Action) {
+  const a = handed[START],
+    b = handed[STOP],
+    stretch = stretchOf(take, action),
     { move, at, to, lock } = stretch,
     frame = richClock.frame
   if (stretch.frame !== frame) {
     move.all.set(STILL)
     stretch.frame = frame
   }
-  boneAt(take, stretch, action, a, at)
-  boneAt(take, stretch, action, b, to)
+  handed[CLIP_AT] = a
+  boneAt(take, stretch, action, at)
+  handed[CLIP_AT] = b
+  boneAt(take, stretch, action, to)
   multiplyQuaternion(qb, lock, conjugateQuaternion(qa, at.turn))
   rotateByQuaternion(step, qb, to.all[0] - at.all[0], to.all[1] - at.all[1], to.all[2] - at.all[2])
   multiplyQuaternion(qa, qb, to.turn)

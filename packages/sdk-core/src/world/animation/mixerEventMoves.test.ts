@@ -3,17 +3,18 @@ import assert from 'node:assert/strict'
 // When a move of an action's clock tells what it passed, as Unreal's
 // `UAnimInstance::DispatchQueuedAnimEvents` dispatches a tick's notifies once the tick advanced:
 // all of it once the update ended, so a listener's stop or restart finds the move whole; a page's
-// stop tells the windows it closes before it returns; a pause between two updates closes the
-// windows its action held open, as Unreal ends a paused montage's notify states, and so does a
-// clock standing still whose action tells no more; a move or a seek onto a lap's seam stands in the
-// lap its pose reads; an update made while the rich update was on its way is told once it arrived
-// as it was passed.
+// stop tells the windows it closes before it returns; an update a throw ends drops what it passed,
+// untold; a pause between two updates closes the windows its action held open, as Unreal ends a
+// paused montage's notify states, and so does a clock standing still whose action tells no more; a
+// move or a seek onto a lap's seam stands in the lap its pose reads; an update made while the rich
+// update was on its way is told once it arrived as it was passed.
 import { animation } from './family.ts'
 import { Mixer } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
 import { installRich } from './mixerRich.ts'
 import { heard } from './mixerEvents.fixture.ts'
 import { lateAndLoadedOf } from './mixerSeek.fixture.ts'
+import { told as queue } from './mixerLog.ts'
 
 // The update of layers, masks, fades, events and root motion, as its family installs it.
 installRich()
@@ -92,6 +93,24 @@ test("an update's closes are told once its pose is written; a page's stop tells 
   stopped.mixer.update(0.5)
   stopped.action.stop()
   assert.deepEqual(stopped.told, ['swing', '/swing'], 'told before stop returned')
+})
+
+test('an update a throw ends drops what it passed, untold, as a dispatch drops what follows a throw', () => {
+  const { root, mixer, action, told } = heard()
+  action.play()
+  const order = Object.getOwnPropertyDescriptor(root, 'renderOrder')!
+  Object.defineProperty(root, 'renderOrder', {
+    configurable: true,
+    get: () => 0,
+    set: () => {
+      throw new Error('a page’s setter threw')
+    },
+  })
+  assert.throws(() => mixer.update(0.5), /a page’s setter threw/)
+  assert.equal(queue.count, 0, 'the window it opened dropped, untold')
+  Object.defineProperty(root, 'renderOrder', order)
+  mixer.update(0.1)
+  assert.deepEqual([told, queue.count], [[], 0], 'nothing told late, nothing left held')
 })
 
 test("a pause between two updates closes the windows its action held open, by its mixer's next", () => {

@@ -10,6 +10,8 @@ import type { Action, Mixer } from '../mixer.ts'
 import type { Clip } from '../clip.ts'
 import { moveAction } from '../actionTime.ts'
 import { endWindows } from '../actionEvents.ts'
+import { CLIP_AT, GOAL, WEIGHED, handed } from '../handOver.ts'
+import { clockOf } from '../actionSlots.ts'
 import { blendSpaceOf, blendWeights, type BlendSpaceRun } from './blendSpace.ts'
 import { markerSync, markersByTime, synced } from './syncMarkers.ts'
 import type { GraphParameters } from './graphParameters.ts'
@@ -27,7 +29,7 @@ export type Hearing = {
 function listen(action: Action, hears: Hearing | null) {
   const event = hears?.event ?? null
   if (action.onEvent === event) return
-  if (action._opened) endWindows(action, false, NaN, NaN, action.onEventEnd)
+  if (action._opened) endWindows(action, false, false, action.onEventEnd)
   action.onEvent = event
   action.onEventEnd = hears?.end ?? null
 }
@@ -49,9 +51,6 @@ const entering: { lead: ReadonlySet<string>; player: ReadonlySet<string> } = {
 }
 const heldByBoth = (name: string) => entering.lead.has(name) && entering.player.has(name)
 
-/** The fraction of a lap `time` stands at in a clip of `length`. */
-const lapFraction = (time: number, length: number) => time / length
-
 /** One state at play. */
 export class StateRun {
   /** Its clips: one, or a blend space's. */ readonly players: Player[]
@@ -72,6 +71,12 @@ export class StateRun {
   /** Where its cycle stands, 0 to 1 a lap; its leading clip's rank. */
   phase = 0
   leader = 0
+  /** Its speed this update (`measureSpeed`), its pace (`measurePace`) and the seconds left before
+   *  its lap ends (`measureLeft`): numbers kept on the state, never ones a call returns, which V8
+   *  would box where it does not inline the call (`handOver.ts`). */
+  private speedNow = 0
+  private paceNow = 0
+  left = 0
   /** Whether the names of the leader's markers count: every clip that counts holds them. */
   readonly shared: (name: string) => boolean
   /** Its name. */ readonly name: string
@@ -118,21 +123,25 @@ export class StateRun {
       return true
     }
   }
-  /** Its speed this update. */
-  speedNow(parameters: GraphParameters) {
-    return this.speed * (this.speedFrom >= 0 ? parameters.values[this.speedFrom] : 1)
+  /** Writes its speed this update into `speedNow`. */
+  private measureSpeed(parameters: GraphParameters) {
+    this.speedNow = this.speed * (this.speedFrom >= 0 ? parameters.values[this.speedFrom] : 1)
   }
-  /** Its pace in laps a second at speed 1: its clips' blended (1 / length for a clip). */
-  private pace() {
+  /** Writes its pace in laps a second at speed 1 into `paceNow`: its clips' blended (1 / length
+   *  for a clip). */
+  private measurePace() {
     let pace = 0
     for (let i = 0; i < this.players.length; i++)
       pace += (this.weights[i] * this.players[i].speed) / this.players[i].length
-    return pace
+    this.paceNow = pace
   }
-  /** Seconds left before its lap ends, at its pace now: what an automatic rule waits for. */
-  timeLeft(parameters: GraphParameters) {
-    const rate = this.pace() * this.speedNow(parameters)
-    return rate > 0 ? (1 - this.phase) / rate : Infinity
+  /** Writes the seconds left before its lap ends, at its pace now, into `left`: what an automatic
+   *  rule waits for. */
+  measureLeft(parameters: GraphParameters) {
+    this.measurePace()
+    this.measureSpeed(parameters)
+    const rate = this.paceNow * this.speedNow
+    this.left = rate > 0 ? (1 - this.phase) / rate : Infinity
   }
   /** Enters the state from its start, or where `group`, a state of its sync group that counts,
    *  stands: on their shared markers, else at the same fraction. */
@@ -147,7 +156,8 @@ export class StateRun {
         entering.player = player.markers
         onMarkers = markerSync(lead.action, player.action, heldByBoth)
       }
-      player.action.time = onMarkers ? synced.time : this.phase * player.length
+      handed[GOAL] = onMarkers ? synced.time : this.phase * player.length
+      player.action._timeTo()
     }
     this.active = this.entered = true
   }
@@ -157,7 +167,8 @@ export class StateRun {
     for (let i = 0; i < this.players.length; i++) {
       const { action } = this.players[i]
       action.playingNow = false
-      action.weight = 0
+      handed[WEIGHED] = 0
+      action._weightTo()
       listen(action, null)
     }
     this.active = false
@@ -170,7 +181,8 @@ export class StateRun {
    */
   update(seconds: number, parameters: GraphParameters, hears: Hearing | null) {
     const weight = this.weight
-    const speed = this.speedNow(parameters)
+    this.measureSpeed(parameters)
+    const speed = this.speedNow
     if (this.space) blendWeights(this.space, parameters.values, this.x, this.y, this.weights)
     else this.weights[0] = 1
     let leader = 0
@@ -178,20 +190,29 @@ export class StateRun {
       if (this.weights[i] > this.weights[leader]) leader = i
     this.leader = leader
     // The leader alone tells, from this move on, at the weight it plays at: both set before any
-    // clip moves, or a state just entered would tell nothing of its first move.
+    // clip moves, or a state just entered would tell nothing of its first move. Each weight and
+    // time set in place (`Action._weightTo`, `_timeTo`): a setter takes its number by value.
     for (let i = 0; i < this.players.length; i++) {
       const { action } = this.players[i]
       listen(action, i === leader ? hears : null)
-      action.weight = weight * this.weights[i]
+      handed[WEIGHED] = weight * this.weights[i]
+      action._weightTo()
     }
     const lead = this.players[leader]
     // A leader that did not play last update picks the cycle up where the state stands.
-    if (!lead.action.playingNow && !this.entered) lead.action.time = this.phase * lead.length
+    if (!lead.action.playingNow && !this.entered) {
+      handed[GOAL] = this.phase * lead.length
+      lead.action._timeTo()
+    }
     this.entered = false
-    // Whether it moved, by its phase: no clip time more read, which V8 would box each update.
+    // Whether it moved, by its phase: its clip time read in place (`clockOf`), never one a call
+    // returns, which V8 would box each update.
     const was = this.phase
-    moveAction(lead.action, lead.action.time + seconds * speed * this.pace() * lead.length, false)
-    this.phase = lapFraction(lead.action.clipTime(), lead.length)
+    this.measurePace()
+    handed[GOAL] = lead.action._time + seconds * speed * this.paceNow * lead.length
+    moveAction(lead.action, false)
+    clockOf(lead.action)
+    this.phase = handed[CLIP_AT] / lead.length
     for (let i = 0; i < this.players.length; i++) {
       const { action } = this.players[i],
         w = this.weights[i]
@@ -204,19 +225,22 @@ export class StateRun {
   /** Moves `player` to where `lead` stands: on their shared markers, else at the same fraction;
    *  by the shortest way round a lap, so the stretch it walks is the one it played. */
   private follow(player: Player, lead: Player) {
-    const action = player.action,
-      now = action.clipTime()
-    const target =
-      this.loop && markerSync(lead.action, action, this.shared)
-        ? synced.time
-        : this.phase * player.length
+    const action = player.action
+    clockOf(action)
+    const now = handed[CLIP_AT],
+      target =
+        this.loop && markerSync(lead.action, action, this.shared)
+          ? synced.time
+          : this.phase * player.length
     if (!action.playingNow) {
-      action.time = target
+      handed[GOAL] = target
+      action._timeTo()
       return
     }
     let step = target - now
     if (this.loop && step > player.length / 2) step -= player.length
     else if (this.loop && step < -player.length / 2) step += player.length
-    moveAction(action, action.time + step, false)
+    handed[GOAL] = action._time + step
+    moveAction(action, false)
   }
 }

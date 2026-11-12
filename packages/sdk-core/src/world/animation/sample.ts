@@ -7,15 +7,24 @@ import {
 } from '../../../../math/src/quaternion/quaternion.ts'
 import type { Track, TrackBinding } from './clip.ts'
 import { hermiteBasis } from '../../../../math/src/scalar/hermite.ts'
-import { mix, saturate } from '../../../../math/src/scalar/reals.ts'
+import { CLIP_AT, handed } from './handOver.ts'
 
 const basis = new Float64Array(4)
 
-/** The track's value at `t`, from the last key reached: between two keys by its interpolation —
- *  a straight line (quaternions on the arc), the earlier key held (`step`), or glTF's cubic
- *  spline, whose keys carry an in-tangent, the value and an out-tangent. */
+/** The track's value at `t` (`sampleAt`), handed by value: a sample made once — a binding's
+ *  reference pose, an export's last key — rather than each frame. */
 export function sample(tr: Track, t: number, bound: TrackBinding) {
-  const { times, values } = tr,
+  handed[CLIP_AT] = t
+  return sampleAt(tr, bound)
+}
+
+/** The track's value at clip time `handed[CLIP_AT]` (`handOver.ts`), from the last key reached:
+ *  between two keys by its interpolation — a straight line (quaternions on the arc), the earlier
+ *  key held (`step`), or glTF's cubic spline, whose keys carry an in-tangent, the value and an
+ *  out-tangent. The update's sample: its time is never handed to it. */
+export function sampleAt(tr: Track, bound: TrackBinding) {
+  const t = handed[CLIP_AT],
+    { times, values } = tr,
     out = bound.value,
     size = out.length,
     cubic = tr.interpolation === 'cubic',
@@ -25,8 +34,9 @@ export function sample(tr: Track, t: number, bound: TrackBinding) {
   while (i < times.length - 1 && times[i + 1] <= t) i++
   bound.key = i
   const j = Math.min(i + 1, times.length - 1)
+  // `saturate`'s clamp, as the optimiser's own operations: no call to hand the fraction to.
   const span = times[j] - times[i],
-    w = span > 0 ? saturate((t - times[i]) / span) : 0
+    w = span > 0 ? Math.min(1, Math.max(0, (t - times[i]) / span)) : 0
   if (tr.interpolation === 'step' || w === 0) {
     for (let c = 0; c < size; c++) out[c] = values[i * stride + at + c]
   } else if (cubic) {
@@ -48,7 +58,9 @@ export function sample(tr: Track, t: number, bound: TrackBinding) {
     bound.arcKey = i
     return slerpOnArcUnit(out, 0, values, i * size, values, j * size, w, arc, 0)
   } else {
-    for (let c = 0; c < size; c++) out[c] = mix(values[i * size + c], values[j * size + c], w)
+    // `mix`'s `a · (1 − w) + b · w`, written here: no call to hand the numbers to.
+    for (let c = 0; c < size; c++)
+      out[c] = values[i * size + c] * (1 - w) + values[j * size + c] * w
   }
   // The step and the cubic keys: the slerp is made unit above.
   if (tr.kind === 'quaternion') normalizeQuaternion(out)

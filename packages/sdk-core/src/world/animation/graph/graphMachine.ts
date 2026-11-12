@@ -7,7 +7,6 @@
 import type { GraphParameters } from './graphParameters.ts'
 import type { GraphCondition, GraphTransition } from './graphTypes.ts'
 import type { StateRun } from './graphStates.ts'
-import { saturate } from '../../../../../math/src/scalar/reals.ts'
 
 /** The comparisons of a condition, by code. */
 const OPS = ['>', '>=', '<', '<=', '==', '!='] as const
@@ -39,14 +38,6 @@ type Fade = {
   smooth: boolean
   alpha: number
 }
-
-/** `t` eased: Unreal's Hermite cubic (`FMath::SmoothStep`), or as it is. */
-const eased = (t: number, smooth: boolean) => (smooth ? t * t * (3 - 2 * t) : t)
-
-/** The fraction of a fade a weight already held stands for, eased back: Unreal's
- *  `FAnimationActiveTransitionEntry::CalculateInverseAlpha`. */
-const unease = (t: number, smooth: boolean) =>
-  smooth ? (4 / 3) * t * t * t - 2 * t * t + (5 / 3) * t : saturate(t)
 
 /** `way` compiled against `ranks` (the states') and `parameters`. */
 export function wayOf(
@@ -111,6 +102,13 @@ export class Machine {
   private count = 0
   /** The time adjustment of the way being taken: how much less its fade lasts. */
   private adjust = 0
+  /** The seconds the next state taken fades in over (`take`), and a state's weight as `weigh`
+   *  read it: numbers kept on the machine, never ones a call takes or returns, which V8 would box
+   *  where it does not inline the call (`handOver.ts`). */
+  blending = 0
+  private weighed = 0
+  /** How much the whole graph counts, its states' weights taken by it (`weighAll`). */
+  scale = 1
   constructor(states: number, ways: WayRun[], initial: number) {
     this.current = initial
     this.ways = Array.from({ length: states }, (_, rank) =>
@@ -121,9 +119,18 @@ export class Machine {
         .map(({ way }) => way),
     )
   }
-  /** How much state `rank` counts: read off the fades as Unreal's `GetStateWeight`. */
+  /** How much state `rank` counts (`weigh`): what a page reads. */
   weightOf(rank: number) {
-    if (this.count === 0) return rank === this.current ? 1 : 0
+    this.weigh(rank)
+    return this.weighed
+  }
+  /** How much state `rank` counts, into `weighed`: read off the fades as Unreal's
+   *  `GetStateWeight`, at most all of it (`saturate`'s clamp, as the optimiser's own operations). */
+  private weigh(rank: number) {
+    if (this.count === 0) {
+      this.weighed = rank === this.current ? 1 : 0
+      return
+    }
     let total = 0
     for (let i = 0; i < this.count; i++) {
       const fade = this.fades[i]
@@ -131,13 +138,16 @@ export class Machine {
       else if (fade.from === rank) total += 1 - fade.alpha
       if (fade.to === rank) total += fade.alpha
     }
-    return saturate(total)
+    this.weighed = Math.min(1, Math.max(0, total))
   }
-  /** Writes each state's weight, taken by `scale`, into its `weight`: a number kept on the state,
-   *  never one a call returns, which V8 would box each update. */
-  weighAll(states: readonly StateRun[], scale: number) {
-    for (let rank = 0; rank < states.length; rank++)
-      states[rank].weight = this.weightOf(rank) * scale
+  /** Writes each state's weight, taken by the graph's (`scale`, written by its caller), into its
+   *  `weight`: numbers kept on the machine and the state, never ones a call takes or returns, which
+   *  V8 would box each update. */
+  weighAll(states: readonly StateRun[]) {
+    for (let rank = 0; rank < states.length; rank++) {
+      this.weigh(rank)
+      states[rank].weight = this.weighed * this.scale
+    }
   }
   /** The first way out of the current state whose rule holds, or `null`. */
   private find(states: readonly StateRun[], parameters: GraphParameters) {
@@ -149,9 +159,9 @@ export class Machine {
       if (!holds(way, parameters.values)) continue
       this.adjust = 0
       if (way.atEnd) {
-        const left = state.timeLeft(parameters)
-        if (left > way.blend) continue
-        this.adjust = way.blend - left
+        state.measureLeft(parameters)
+        if (state.left > way.blend) continue
+        this.adjust = way.blend - state.left
       }
       return way
     }
@@ -167,7 +177,8 @@ export class Machine {
     for (let taken = 0; taken < MOST_A_FRAME; taken++) {
       const way = this.find(states, parameters)
       if (!way) return false
-      this.take(way.to, way.blend - this.adjust, way.smooth, enter)
+      this.blending = way.blend - this.adjust
+      this.take(way.to, way.smooth, enter)
     }
     return true
   }
@@ -175,11 +186,17 @@ export class Machine {
   get fading() {
     return this.count > 0
   }
-  /** Fades into state `to` over `blend` seconds: pushed on the stack, shortened by the weight the
-   *  state already holds; the state entered when it held none. */
-  take(to: number, blend: number, smooth: boolean, enter: (to: number, from: number) => void) {
-    const from = this.current,
-      held = this.weightOf(to)
+  /** Fades into state `to` over `blending` seconds: pushed on the stack, shortened by the weight the
+   *  state already holds — the fraction of the fade it stands for, eased back, Unreal's
+   *  `FAnimationActiveTransitionEntry::CalculateInverseAlpha` —; the state entered when it held
+   *  none. */
+  take(to: number, smooth: boolean, enter: (to: number, from: number) => void) {
+    // No number held across a call: a way taken may run in code V8 has not optimised, which boxes
+    // each one it keeps.
+    const from = this.current
+    this.weigh(to)
+    const t = 1 - this.weighed,
+      undone = smooth ? (4 / 3) * t * t * t - 2 * t * t + (5 / 3) * t : Math.min(1, Math.max(0, t))
     const fade = (this.fades[this.count] ??= {
       from: 0,
       to: 0,
@@ -194,7 +211,7 @@ export class Machine {
     fade.elapsed = 0
     fade.smooth = smooth
     fade.alpha = 0
-    fade.duration = Math.max(0, blend) * unease(1 - held, smooth)
+    fade.duration = Math.max(0, this.blending) * undone
     this.current = to
     enter(to, from)
   }
@@ -205,7 +222,8 @@ export class Machine {
       const fade = this.fades[i]
       fade.elapsed += seconds
       const t = fade.duration > 0 ? Math.min(1, fade.elapsed / fade.duration) : 1
-      fade.alpha = eased(t, fade.smooth)
+      // Eased by Unreal's Hermite cubic (`FMath::SmoothStep`), or as it is.
+      fade.alpha = fade.smooth ? t * t * (3 - 2 * t) : t
       if (t >= 1) done = i
     }
     if (done < 0) return

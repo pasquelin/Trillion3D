@@ -6,16 +6,13 @@ import assert from 'node:assert/strict'
 // graph (`onEventEnd`), with nothing made, in Unreal's order; and an action that counts for nothing
 // tells none, as Unreal fires a notify at `ZERO_ANIMWEIGHT_THRESH` and above alone.
 // `mixerEventOverlap.test.ts` enters them mid-way.
-import { PerformanceObserver } from 'node:perf_hooks'
 import { animation } from './family.ts'
 import { Mixer } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
 import { installRich } from './mixerRich.ts'
 import { createGraph } from './graph/animationGraph.ts'
-import { endWindows, tellEvents } from './actionEvents.ts'
-import { dispatch, hold } from './actionTell.ts'
-import { ENDS, EVENTS, told } from './mixerLog.ts'
-import { gcOf } from '../../runtime/collect.fixture.ts'
+import { told } from './mixerLog.ts'
+import { leastHeapGrowth } from '../../runtime/collect.fixture.ts'
 import { SWING, clip, heard as heardOf } from './mixerEvents.fixture.ts'
 import type { ClipEvent } from './clip.ts'
 
@@ -199,7 +196,7 @@ test('a clip of instants never makes the windows’ list; a clip of windows make
   windows.action.play()
   windows.mixer.update(0.4)
   const open = windows.action._open
-  assert.deepEqual([open, windows.action._opened], [[SWING[0]], 1])
+  assert.deepEqual([open, windows.action._opened], [[0], 1], 'the window by its rank')
   for (let i = 0; i < 100; i++) windows.mixer.update(0.3)
   assert.equal(windows.action._open, open, 'the same list, every lap')
   windows.action.stop()
@@ -214,46 +211,55 @@ test('a clip of instants never makes the windows’ list; a clip of windows make
   assert.deepEqual([told, still._open], [[], undefined])
 })
 
-test('opening and closing windows, lap after lap, makes nothing', async () => {
-  const { action } = heard([
-    { name: 'a', time: 0.125, duration: 0.125 },
-    { name: 'b', time: 0.25, duration: 0.5 },
-    { name: 'c', time: 0.5, duration: 0.375 },
-  ])
-  let listened = 0
-  action.onEvent = action.onEventEnd = () => listened++
-  // Each lap opens the three and closes `a` where the clock leaves it at 0.625 — the later two
-  // moved down —, held and told as an update does (`writeRich`), then closes the two others as a
-  // page's stop does, told at once.
-  const laps = (count: number) => {
-    for (let lap = 0; lap < count; lap++) {
-      const from = told.count,
-        was = hold(true)
-      tellEvents(action, 0, 0.625, false, EVENTS | ENDS)
-      endWindows(action, false, 0.625)
-      hold(was)
-      dispatch(from)
-      endWindows(action)
-    }
-  }
-  laps(10_000)
-  // What the warm-up left is collected first: only a collection the laps start counts.
-  gcOf()()
-  let collections = 0,
-    start = Infinity,
-    end = -Infinity
-  const observer = new PerformanceObserver((list) => {
-    for (const entry of list.getEntries())
-      if (entry.startTime >= start && entry.startTime <= end) collections++
+test('telling instants and windows, forward, back and in a ping-pong, update after update, makes nothing', () => {
+  // The plays the tests above make, each an action of its own on the update of the rich kind: a
+  // clip of instants, of both shapes a page gives one (no `duration`, one of 0); a clip of windows,
+  // forward; windows and an instant, backward; a window a ping-pong turns inside. Alone, a proof of
+  // windows saw one shape of event and boxed nothing; after those tests the same walk boxed two
+  // numbers a window each lap, its reads of an event's `duration` meeting two shapes. So this one
+  // plays them all before it measures — the warm runs of each round (`leastHeapGrowth`) — and
+  // measures them all; the walk reads no number of a page's event now (`marksOf`), and hands none
+  // to a call (`handOver.ts`).
+  const plays = [
+    heard([
+      { name: 'a', time: 0.25 },
+      { name: 'b', time: 0.5, duration: 0 },
+    ]),
+    heard([
+      { name: 'a', time: 0.125, duration: 0.125 },
+      { name: 'b', time: 0.25, duration: 0.5 },
+      { name: 'c', time: 0.5, duration: 0.375 },
+    ]),
+    heard(),
+    heard([{ name: 'turn', time: 0.75, duration: 0.25 }]),
+  ]
+  plays[2].action.time = 1
+  plays[2].action.timeScale = -1
+  plays[3].action.loop = 'pingpong'
+  const heardBy = new Uint32Array(plays.length)
+  plays.forEach(({ action }, p) => {
+    action.onEvent = action.onEventEnd = action.onLoop = () => void heardBy[p]++
+    action.play()
   })
-  observer.observe({ entryTypes: ['gc'] })
-  start = performance.now()
-  laps(200_000)
-  end = performance.now()
-  await new Promise((resolve) => setTimeout(resolve, 50))
-  observer.disconnect()
-  assert.equal(collections, 0, 'no collection while the laps ran')
-  assert.deepEqual([listened, action._opened, told.count], [6 * 210_000, 0, 0])
+  // A step no lap divides, so the stretches fall all over the clip; every sixteenth lap the windows
+  // played forward, past a seam, are stopped at 0.6 s where two stand open, as a page stops them,
+  // told at once (`flush`). Measured by the least the heap grows over rounds run once warm: the
+  // optimiser, on a thread of its own, may land during a round, and its work is no lap's. One
+  // number boxed an update would grow it by 640 kB.
+  let laps = 0
+  const lap = () => {
+    for (let p = 0; p < plays.length; p++) plays[p].mixer.update(0.1)
+    if (++laps % 16 !== 0) return
+    plays[1].action.stop()
+    plays[1].action.play()
+  }
+  const least = leastHeapGrowth(lap)
+  assert.ok(least < 50_000, `${least} bytes over ten thousand laps`)
+  assert.ok(
+    heardBy.every((count) => count > 0),
+    `each play told: ${heardBy.join(', ')}`,
+  )
+  assert.equal(told.count, 0, 'nothing left held')
 })
 
 test("a graph tells its leader's windows to `onEventEnd`, ends them as the state is left, and tells a state's first move", () => {
