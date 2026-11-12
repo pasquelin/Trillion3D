@@ -67,7 +67,11 @@ test('a sorted pool is sorted after the steps and drawn from its list; a plain o
   for (let i = 0; i < 8 && draws < 2; i++, await tick()) draws = frame(gpu, step, pools).draws
   assert.equal(draws, 2, 'both drawn once the sort lists')
   const { dispatches } = frame(gpu, step, pools)
-  assert.equal(dispatches, 4 + 7, 'two windows and two bounds, one sort: its range and six stages')
+  assert.equal(
+    dispatches,
+    3 + 7,
+    'one plan, window and bound for both, one sort: its range and six stages',
+  )
   const pass = lastPass(gpu)
   assert.deepEqual(pass.slice(pass.indexOf('sortRange')), [
     'sortRange',
@@ -86,7 +90,7 @@ test('a sorted pool is sorted after the steps and drawn from its list; a plain o
     'far to near: the sorted pool is the farther',
   )
   // The sorted pool's group binds its list.
-  const groups = gpu.bindGroups.filter((g) => [...g.entries].length === 8)
+  const groups = gpu.bindGroups.filter((g) => [...g.entries].length === 7)
   const lists = groups.map(
     (g) => ([...g.entries][6].resource as { buffer: GPUBuffer }).buffer.label,
   )
@@ -150,7 +154,7 @@ test('a pool sorted once drawn binds its list; many pools grow the slots, its gr
     listed = frame(gpu, step, [late]).draws
   const bound = () =>
     gpu.bindGroups
-      .filter((g) => [...g.entries].length === 8)
+      .filter((g) => [...g.entries].length === 7)
       .map((g) => ([...g.entries][6].resource as { buffer: GPUBuffer }).buffer.label)
   assert.ok(bound().at(-1)!.endsWith(' sorted'), 'its draw group made again on its list')
   // Twenty pools stepping: the slots' buffer grows, every group over it made again.

@@ -23,7 +23,7 @@ const drawsPool = (pool: ParticlePool, passes?: number) =>
 
 /** Whether one of `pools` draws (`drawsPool`). */
 export function anyDrawn(pools: readonly ParticlePool[], passes?: number) {
-  for (const pool of pools) if (drawsPool(pool, passes)) return true
+  for (let at = 0; at < pools.length; at++) if (drawsPool(pools[at], passes)) return true
   return false
 }
 
@@ -87,7 +87,8 @@ export function drawOrder(
   let n = 0,
     prioritized = false,
     ordered = false
-  for (const pool of pools) {
+  for (let at = 0; at < pools.length; at++) {
+    const pool = pools[at]
     if (!drawsPool(pool, passes)) continue
     const { sortPriority, sortOrderHint, emitterOrder } = pool.spawn
     if (sortPriority) prioritized = true
