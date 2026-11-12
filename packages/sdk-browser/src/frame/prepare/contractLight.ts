@@ -52,6 +52,8 @@ import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenPr
 import { waterTraces } from '../../blend/water/waterReflection.ts'
 import { waterSeparates } from '../../blend/water/waterTargets.ts'
 import type { BlendVariant } from '../../blend/variant.ts'
+import { oitProgramsAsked } from '../../blend/oit/oitResources.ts'
+import { readOrderIndependentTranslucencySetting as readOitSetting } from '../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
 import { waterExclusionVolumes } from '../../blend/water/waterExclusions.ts'
 import { volumetricShadowsOn } from '../../lighting/shadows/perObject/objectShadowFeed.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
@@ -110,18 +112,24 @@ export const litPrograms = (rt: WebgpuPagesRuntime): LitPrograms => ({
   localFog: rt.setup.localFog,
 })
 
-/** What the world asks of the blend programs now (`BlendVariant`). */
+/** What the world asks of the blend programs now (`BlendVariant`): the project switch `oitSortedPixels` read at each image, so a write of it after
+ *  the open is followed as the object shadow's is (`followBlendWorld`); on a device that cannot bind the sorted buffers it asks nothing, and says
+ *  so once (`oitProgramsAsked`). */
 export const worldVariant = (rt: WebgpuPagesRuntime): BlendVariant => ({
   exclusion: waterExclusionVolumes(rt).volumes.size > 0,
   // Only a volumetric caster's surfaces read their object's shadow back: a scene of panes alone keeps the programs as they were.
   objectShadow: volumetricShadowsOn(rt),
+  oit: oitProgramsAsked(readOitSetting(rt, 'oitSortedPixels'), rt.gpu.device),
 })
 
-/** The variant the programs are built for: the programs in place keep their object shadow verdict (their layout is the one bound), only `followBlendWorld` builds them for the
- *  setting's; the world's where there are none. The water's cut is the world's. */
+/** The variant the programs are built for: the programs in place keep their object shadow and sorting verdicts (their layout is the one bound),
+ *  only `followBlendWorld` builds them for the settings'; the world's where there are none. The water's cut is the world's. */
 const heldVariant = (rt: WebgpuPagesRuntime): BlendVariant => {
-  const world = worldVariant(rt)
-  return { ...world, objectShadow: rt.vis.blendPipelines?.world.objectShadow ?? world.objectShadow }
+  const world = worldVariant(rt),
+    programs = rt.vis.blendPipelines
+  return programs
+    ? { ...world, objectShadow: programs.world.objectShadow, oit: !!programs.world.oit }
+    : world
 }
 
 /** What the blend programs are built with (`createWebgpuBlendPipelines`): the session's
@@ -149,8 +157,7 @@ export const blendContext = (rt: WebgpuPagesRuntime) => {
     translucentRectLights: rt.setup.translucentRectLights,
     sampledFront: lightsFrontLayer(rt),
     localFog: rt.setup.localFog,
-    oit: rt.setup.oitSortedPixels,
-    // The programs in place keep their object shadow verdict (their layout is the one bound): only `followBlendWorld` builds them for the setting's.
+    // The programs in place keep their object shadow and sorting verdicts (their layout is the one bound): only `followBlendWorld` builds them for the settings'.
     world: heldVariant(rt),
     closures: limitOf(rt.vis),
     rasters: rt.vis.rasters,

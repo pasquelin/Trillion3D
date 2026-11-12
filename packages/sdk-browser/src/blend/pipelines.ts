@@ -134,7 +134,7 @@ type BlendProgramSetup = {
   waterSeparate: boolean
   /** The format the programs read the radiance cache's final maps in where their fragments reflect the scene (`grantsTranslucentReflection`), else none. */
   reflectScene: LightAtlasFormat | undefined
-  /** Whether the programs hold the stage that collects the layers the pixels sort (the project switch `oitSortedPixels`, on a device that grants the buffer: `grantsOit`). */
+  /** Whether the programs hold the stage that collects the layers the pixels sort (the variant's `oit`, the project switch `oitSortedPixels`, outside a diagnostic variant, on a device that grants the buffer: `grantsOit`). */
   oit: boolean
   /** The programs of the graphs the items wear (`graphProgramsOf`). */
   graphs: ReturnType<typeof graphProgramsOf>
@@ -259,9 +259,7 @@ export interface BlendPipelineOptions {
   /** Whether the settings mark the radiance cache from the translucent surfaces (`screenProbeTranslucencyReflectionsRadianceCache`): the mark stage
    *  (`radianceMarkStage.ts`) is then compiled with the scene, else at the first frame that asks it. */
   radianceMark?: boolean
-  /** Whether the project switch `oitSortedPixels` is on (read once when the session opens): the programs hold the stage that collects the layers a pixel sorts, on a device that grants it. */
-  oit?: boolean
-  /** What the world asks of the programs (`BlendVariant`): with `exclusion`, the world holds a water exclusion volume, the water programs cut the surface inside a volume that excludes its body and the vertex stage carries the body's rank; with `objectShadow`, the volumetric translucent shadows are cast (`volumetricShadowsOn`: the project switch `translucentObjectShadows`, with the classic maps), the programs read their object's shadow, on a device that grants it (`objectShadowAtlasRead`), and their group-0 layouts hold the read's bindings. Programs and layouts are built again when it changes (`followBlendWorld`). */
+  /** What the world asks of the programs (`BlendVariant`): with `exclusion`, the world holds a water exclusion volume, the water programs cut the surface inside a volume that excludes its body and the vertex stage carries the body's rank; with `objectShadow`, the volumetric translucent shadows are cast (`volumetricShadowsOn`: the project switch `translucentObjectShadows`, with the classic maps), the programs read their object's shadow, on a device that grants it (`objectShadowAtlasRead`), and their group-0 layouts hold the read's bindings; with `oit`, the project switch `oitSortedPixels`, the programs hold the stage that collects the layers a pixel sorts, on a device that grants it. Programs and layouts are built again when it changes (`followBlendWorld`). */
   world?: BlendVariant
   /** The closures per pixel the graph programs are compiled for (`limitOf`, the runtime's applied limit): the programs of a material with a closure tree hold that many. */
   closures?: number
@@ -291,7 +289,7 @@ export async function createWebgpuBlendPipelines(
   const layouts = blendLayoutsFor(
     device,
     options.world?.objectShadow ?? false,
-    oitProgramsWanted(!!options.oit, device),
+    oitProgramsWanted(!!options.world?.oit, device),
   )
   const blendBindGroupLayout = sharedLayout ?? layouts.full
   // The transmissive stages exist for a scene that transmits, outside any diagnostic variant:
@@ -360,7 +358,6 @@ function blendProgramSetup(
     waterSunTrace = false,
     waterSeparate = false,
     world = PLAIN_VARIANT,
-    oit = false,
     closures,
   } = options
   const graphs = graphProgramsOf(items, closures)
@@ -369,7 +366,7 @@ function blendProgramSetup(
     ...base,
     reach: reachOf(items, base.responsive, base.variant),
     graphs,
-    oit: oitProgramsWanted(oit && !base.variant, base.device),
+    oit: oitProgramsWanted(!!world.oit && !base.variant, base.device),
     water: items.some((item) => item.surface.water === true),
     waterSeparate,
     world,

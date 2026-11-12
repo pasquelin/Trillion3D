@@ -33,6 +33,7 @@ import {
   oitCombineLanding,
   oitCombinePipelines,
   oitCombineCompiled,
+  oitHeld,
   oitPassGroups,
   startOitCombine,
   type OitBuffers,
@@ -73,9 +74,13 @@ const COMBINE: GPURenderPassDescriptor = {
 const foldsDepth = (rt: WebgpuPagesRuntime) =>
   readFoldsDepth(rt.vis.blendPipelines?.objectShadowRead)
 
-/** Whether the sorting is asked now: the run-time switch on, the separate translucency among the passes (every layer of the engine is drawn apart from the lit image). */
+/** Whether the sorting is asked now: the project switch and the run-time switch on, the separate translucency among the passes (every layer of the
+ *  engine is drawn apart from the lit image). The project switch turned off draws the layers blended at once, whatever programs are in place
+ *  until those built without the stage land (`followBlendWorld`). */
 const oitAsked = (rt: WebgpuPagesRuntime) =>
-  read(rt, 'oitSortedPixelsEnable') && (read(rt, 'oitPassType') & OIT_PASS_SEPARATE) !== 0
+  read(rt, 'oitSortedPixels') &&
+  read(rt, 'oitSortedPixelsEnable') &&
+  (read(rt, 'oitPassType') & OIT_PASS_SEPARATE) !== 0
 
 /** Whether the image will sort, by what is known before its draw (`prepareOit`'s conditions): the setting, the stage that collects in the programs, a
  *  layer among the items, the targets made. */
@@ -87,8 +92,9 @@ const sorts = (rt: WebgpuPagesRuntime) =>
 
 /**
  * By each frame entry, and by prepare once the first image's programs landed (`startProgramsAhead`): where the session's programs collect the layers a pixel sorts — the
- * project's switch (`oitSortedPixels`), read once at open —, the combination's pipelines, and the pass that folds the depth into the packed table where the device binds it
- * there (`foldsDepth`), started with what no frame waits for: the first transparent, at load or brought after the first image, finds them made.
+ * project's switch (`oitSortedPixels`), at the open or since, once the programs built for it landed (`followBlendWorld`) —, the combination's pipelines, and the pass that
+ * folds the depth into the packed table where the device binds it there (`foldsDepth`), started with what no frame waits for: the first transparent, at load or brought
+ * after the first image, finds them made.
  */
 export function startOitStages(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!rt.vis.blendPipelines?.oit) return
@@ -101,15 +107,21 @@ export function startOitStages(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * stage compiled, a layer among the items, the targets made), so that before the session's first image the frame that discovers the need is held on the answer (`deviceAnswer`)
  * like those after it; after it no frame is held, the layers drawn blended until the combination and the buffers landed (`oitCombineCompiled`, `oitBuffersAwaited`), each
  * landing drawing the view again, a still one too. The display
- * filter is known at the draw alone: the buffers asked for an image it filters are kept for the next one that sorts.
+ * filter is known at the draw alone: the buffers asked for an image it filters are kept for the next one that sorts. A view that no longer sorts — a switch
+ * turned off, the programs built without the stage, its layers gone — gives back what it holds, an ask in flight included (`giveBack`).
  */
 export function askOit(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu } = rt
-  if (!sorts(rt) || !oitCombineCompiled(device, rt.run.gate)) return
+  if (!sorts(rt)) return giveBack(rt, device)
+  if (!oitCombineCompiled(device, rt.run.gate)) return
   const [width, height] = gpu.translucency!.extent
   if (width * height <= 1) return
   askOitBuffers(device, gpu, width * height, oitSampleCount(read(rt, 'oitMaxSampleCount')), rt)
 }
+
+/** The buffers of the view `rt` draws given back where it holds any (`oitHeld`): one lookup where it holds none. */
+const giveBack = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
+  void (oitHeld(rt.gpu) && disposeOit(device, rt.gpu))
 
 const nothing = () => undefined
 /** A compile a barrier waits for, whose refusal fails no barrier: the image is then drawn as it was. */
@@ -146,9 +158,9 @@ export function prepareOit(
   oit: OitPipelines | undefined,
   filtered: boolean,
 ): OitDraw | undefined {
-  // The setting off gives the buffer back; an image filtered by display layers keeps it for the next one that sorts.
+  // The sorting off gives the buffer back, as the frame's entry does (`askOit`); an image filtered by display layers keeps it for the next one that sorts.
   if (!oitAsked(rt)) {
-    disposeOit(device, rt.gpu)
+    giveBack(rt, device)
     return undefined
   }
   if (!oit || filtered || !oitCombineCompiled(device, rt.run.gate)) return undefined

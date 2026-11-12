@@ -3,12 +3,19 @@
 `world.orderIndependentTranslucency` holds the per-pixel sorted translucency settings, each also a
 `createWorld` option. Default: translucent layers blend in drawing order, far to near.
 
-`oitSortedPixels` (`false`; read once at session open) collects layers of blending `normal` and
+`oitSortedPixels` (`false`) collects layers of blending `normal` and
 `additive`: each fragment stores light, transmittance and depth in its pixel's list. A full-screen pass
 sorts each list by depth and composes it front to back over what was drawn apart from them (other
-blendings, transmissive layers, water, particles).
+blendings, transmissive layers, water, particles). Given to `createWorld`, the first image shows the
+layers sorted. Written while the world runs, the translucent programs are built again with the stage that
+collects, or without it, while the world goes on drawing: turned on, the layers stay blended in drawing
+order until the programs, the combination and the buffers land, a few images, then the next image shows
+them sorted and a still view rests; turned off, the next image shows them blended and the buffers are
+given back.
 
-- `oitSortedPixelsEnable` (`true`): switch read each image.
+- `oitSortedPixelsEnable` (`true`): switch read each image. Turned off, the next image blends the layers
+  and each view gives its buffers back; turned on, they are asked again as above, without rebuilding the
+  programs.
 - `oitPassType` (`3`, `0` to `3`): bits `1` standard translucency, `2` separate one. Every layer is
   drawn apart, so bit `2` decides and bit `1` changes nothing.
 - `oitMaxSampleCount` (`4`, `1` to `16`): fragments kept a pixel, rounded down to a square (`8` keeps `4`).
@@ -100,6 +107,7 @@ const world = createWorld('viewer', { oitSortedPixels: true }) // crossing glass
 world.orderIndependentTranslucency = { oitMaxSampleCount: 9 } // nine fragments a pixel, for deeper stacks of layers
 world.orderIndependentTranslucency = { oitMethod: 0, oitMaxSampleCount: 16 } // sixteen fragments, the debug text naming the k-buffer
 world.orderIndependentTranslucency = { oitSortedPixelsEnable: false } // blended in drawing order again, without rebuilding the programs
+world.orderIndependentTranslucency = { oitSortedPixels: false } // blended at once, the programs built again without the stage
 world.orderIndependentTranslucency = { oitDebug: 2, oitDebugCursorX: 640, oitDebugCursorY: 360 } // the samples of the pixel at (640, 360)
 world.orderIndependentTranslucency = { oitMaxSampleCount: null } // back to the default, 4
 ```
