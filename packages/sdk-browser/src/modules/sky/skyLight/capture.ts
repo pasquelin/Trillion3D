@@ -88,9 +88,13 @@ function encodeFrame(
  * frame and, when it is, awaits `captureScene` after the frame is submitted (`captureScene.ts`);
  * `recapture` asks one. Nothing is wired into a frame: the owner calls `encode` once a frame,
  * before the passes that read the light, and reads the ready cube and the harmonics through `read`.
- * `landed` is told when a specified cubemap's or a captured scene's cube is made: a light the rays have not read. A
- * real-time capture's cubes follow the same sky, and say what moved by `owed`. A program made
- * before the session's first image holds the frames; one made after it is started, the light
+ * `landed` is told, once, whenever the cube the light reads is made whole with a light the rays
+ * have not read, or let go: a specified cubemap's or the backdrop picture's of another key, a
+ * picture written again once the cubes it owes are made (`capturePicture.ts`), a captured scene's,
+ * a real-time cube owed — what it reads moved (`owe`, a backdrop handed or moved), a program
+ * landed (`heard`) — once made, a cube no longer given; never at rest, nor for a program landing
+ * that remakes no cube the light reads. A real-time capture says what moved by `owed`. A program
+ * made before the session's first image holds the frames; one made after it is started, the light
  * keeping the cube it had and the view drawn on until it lands, then until a cube begun with it is
  * whole (`askedPipelines`' `swaps`, `heard`).
  */
@@ -110,6 +114,7 @@ export function createSkyLightCapture(
     followed,
     scene,
     look: createSkyLook(),
+    landed,
     state: newCaptureState(),
     pictured: undefined,
     stepped: true,
@@ -162,6 +167,9 @@ interface CaptureHeld {
   readonly followed: ReturnType<typeof createFollower>
   readonly scene: ReturnType<typeof createSceneCapture>
   readonly look: ReturnType<typeof createSkyLook>
+  /** Told once a real-time cube owed is made whole (`encodeCapture`), as the other sources tell
+   *  theirs (`createSkyLightCapture`'s `landed`). */
+  readonly landed: () => void
   /** The real-time capture's slices (`schedule.ts`), begun again at each start (`restart`). */
   state: CaptureState
   /** What the faces were last handed of the backdrop, and what they read over it: another is a
@@ -214,9 +222,12 @@ function prepareBackdropOf({ made, cubemap }: CaptureParts, part: SkyLightInputs
   else if (source === 'specifiedCubemap') cubemap.pipelines().copyPanorama.ask()
 }
 
-/** This frame's work of the capture on `encoder`, its light's source followed first (a source or
- *  a side that changed starts it again, `restart`). */
+/** This frame's work of the capture on `encoder`, a landing heard and its light's source followed
+ *  first (a source or a side that changed starts it again, `restart`); a real-time cube owed and
+ *  made whole by it told (`landed`), once. */
 function encodeCapture(held: CaptureHeld, encoder: GPUCommandEncoder, input: SkyLightInputs) {
+  // Heard before the step, as at every read: the cube a landing begins again is owed from it.
+  heard(held)
   const { t, now } = held.followed.follow(input)
   const handed = input.backdrop !== held.pictured
   held.pictured = input.backdrop
@@ -229,7 +240,9 @@ function encodeCapture(held: CaptureHeld, encoder: GPUCommandEncoder, input: Sky
     // camera that moves costs nothing, as a copied picture's (`captureLook.ts`).
     if (input.backdrop && held.state.complete && held.state.owed === 0) return
   }
+  const owing = held.state.owed > 0
   held.stepped = encodeFrame(held.parts, held.state, encoder, t, now, input)
+  if (held.stepped && owing && held.state.owed === 0) held.landed()
 }
 
 /** The capture (`createSkyLightCapture`). */

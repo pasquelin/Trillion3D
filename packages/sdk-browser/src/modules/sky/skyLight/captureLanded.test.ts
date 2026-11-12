@@ -1,5 +1,6 @@
-// A cube given or captured lands when it is made, however long after the light was set: what holds the light
-// the rays read is told then, or it holds the sky of before for good.
+// A cube given, captured or written again lands once it is whole, and one let go is told as
+// well, however long after the light was set: what holds the light the rays read is told then, or
+// it holds the sky of before for good. At rest nothing is told.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -98,7 +99,7 @@ test('a captured scene is captured again for another backdrop picture alone, nev
   capture.dispose()
 })
 
-test('a specified cubemap given no cube takes the backdrop’s picture: copied once, again for a write without landing, landed for another turn; its copy alone compiled', async () => {
+test('a specified cubemap given no cube takes the backdrop’s picture: copied once, again for a write, landed for each as its cube is whole, for another turn, and as it is taken back; its copy alone compiled', async () => {
   const { gpu, device, capture, input, landings } = capturing('specifiedCubemap')
   const view = device
     .createTexture({
@@ -109,7 +110,7 @@ test('a specified cubemap given no cube takes the backdrop’s picture: copied o
     .createView()
   const shown: SkyLightBackdrop = { view, version: 1, turn: [0, 1], scale: 2 }
   const copies = () => gpu.draws.filter((draw) => draw.fragment === 'copyPanoramaFaceMain').length
-  const frame = async (backdrop: SkyLightBackdrop) => {
+  const frame = async (backdrop?: SkyLightBackdrop) => {
     capture.encode(device.createCommandEncoder(), { ...input, backdrop })
     await new Promise((done) => setImmediate(done))
   }
@@ -118,11 +119,19 @@ test('a specified cubemap given no cube takes the backdrop’s picture: copied o
   assert.equal(copies(), 6)
   for (let n = 0; n < 3; n++) await frame(shown)
   assert.equal(copies(), 6, 'at rest: nothing')
+  assert.equal(landings(), 1, 'at rest: nothing told')
+  // Not sliced here: the write is made whole in its frame.
   await frame({ ...shown, version: 2 })
   assert.equal(copies(), 12, 'a write: copied again')
-  assert.equal(landings(), 1, 'the same light: the rays not restarted')
+  assert.equal(landings(), 2, 'another light the rays have not read: told once its cube is whole')
+  await frame({ ...shown, version: 2 })
+  assert.equal(landings(), 2, 'the same write: nothing more')
   await frame({ ...shown, version: 2, turn: [1, 0] })
-  assert.equal(landings(), 2, 'a turn is another light')
+  assert.equal(landings(), 3, 'a turn is another light')
+  await frame()
+  assert.equal(landings(), 4, 'taken back: the light it gave is gone')
+  await frame()
+  assert.equal(landings(), 4, 'no light, at rest: nothing told')
   const labels = gpu.renderPipelines.map((pipeline) => pipeline.label)
   assert.ok(!labels.includes('Trillion3D sky light cubemap copy'), 'no cube copy compiled')
   assert.ok(!labels.includes('Trillion3D sky light scene copy'), 'no scene copy compiled')

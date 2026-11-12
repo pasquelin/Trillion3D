@@ -250,15 +250,14 @@ export const WHY_CAUSES = [
   'placementsComposed',
   // The view revision: another camera or a cut of its history (`trackViewCamera`); its pose,
   // projection or viewport; its depth range or quality; and what breaks a view's held image —
-  // the simple lights, a sky face waiting, the sky meshes or a mirror drawn, a mirror's settings,
-  // the custom depth's jitter, the shadow settings or origin, a capture's accumulation, targets
-  // made, the camera's post-process.
+  // the simple lights, a sky face waiting, a mirror drawn, a mirror's settings, the custom depth's
+  // jitter, the shadow settings or origin, a capture's accumulation, targets made, the camera's
+  // post-process.
   'cameraCut',
   'viewMoved',
   'viewQuality',
   'simpleLights',
   'skyFaceWaiting',
-  'skyCaptureShown',
   'reflectionDrawn',
   'reflectionChanged',
   'customDepthMoved',

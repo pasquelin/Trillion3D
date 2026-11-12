@@ -2666,12 +2666,11 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.viewQuality': word('view quality', "The view's depth range or quality changed."),
   'cause.simpleLights': word('simple lights', 'The simple lights changed.'),
   'cause.skyFaceWaiting': word('sky face waiting', 'A face of the sky cube waits to be drawn.'),
-  'cause.skyCaptureShown': word(
-    'sky capture shown',
-    'The sky light now shows the sky meshes that moved.',
-  ),
   'cause.skyQuality': word('sky quality', "The sky's quality settings changed."),
-  'cause.skyCubeLanded': word('sky cube landed', "A sky light's given or captured cube is made."),
+  'cause.skyCubeLanded': word(
+    'sky cube landed',
+    "A sky light's cube is made whole with a new light, or let go.",
+  ),
   'cause.blueNoiseLanded': word(
     'blue noise landed',
     "The blue noise's file was read into its texture, or refused.",

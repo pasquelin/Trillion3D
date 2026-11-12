@@ -123,11 +123,12 @@ function slicedInput(device: GPUDevice) {
 const SHADED = 'Trillion3D sky light sky shadowed'
 
 /** A sliced real-time capture on a gated device, its programs landed, the session past its first
- *  image and its cubes made whole (at rest); `frame` encodes one frame, shaded or not. */
-async function slicedAtRest() {
+ *  image and its cubes made whole (at rest); `frame` encodes one frame, shaded or not. `landed`
+ *  hears the cubes it tells. */
+async function slicedAtRest(landed = () => {}) {
   const kit = gatedDevice()
   const { device } = kit
-  const capture = createSkyLightCapture(device, () => {}, DEFAULT_AIR_SHAPE, () => {})
+  const capture = createSkyLightCapture(device, () => {}, DEFAULT_AIR_SHAPE, landed)
   for (let tries = 0; tries < 5 && !capture.ready; tries++) await kit.land()
   noteFirstImage(device)
   const input = slicedInput(device)
@@ -160,6 +161,29 @@ test('a program landing on a sliced capture owes the view one whole cube made wi
   capture.dispose()
 })
 
+// A real-time cube owed — what it reads moved, a program landed — tells the light it lands once it
+// is made whole (`landed`, the bounce beginning its light again), never a step before nor at rest.
+test('a real-time cube owed tells its light once made whole, for a move and for a program landing; at rest nothing', async () => {
+  let landings = 0
+  const kit = await slicedAtRest(() => landings++)
+  const { capture, frame } = kit
+  const rested = landings
+  for (let at = 0; at < 30; at++) frame()
+  assert.equal(landings, rested, 'at rest: nothing told')
+  capture.owe()
+  frame()
+  assert.equal(landings, rested, 'one step: the cube under way holds the move in part')
+  for (let at = 0; at < 100 && capture.owed; at++) frame()
+  assert.equal(landings, rested + 1, 'the cubes owed made whole: told once')
+  frame(true)
+  await kit.land()
+  for (let at = 0; at < 100 && capture.owed; at++) frame(true)
+  assert.equal(landings, rested + 2, 'the cube a landing begins again, whole: told once')
+  for (let at = 0; at < 30; at++) frame(true)
+  assert.equal(landings, rested + 2, 'at rest again: nothing')
+  capture.dispose()
+})
+
 // A capture whose own programs are refused is never encoded: one of them landing owes no cube, or the
 // view would be drawn for ever for a cube that never comes.
 test('a capture after the first image some of whose programs land and the rest are refused owes no frame', async () => {
@@ -172,9 +196,9 @@ test('a capture after the first image some of whose programs land and the rest a
   capture.dispose()
 })
 
-// An image reads whether the capture is owed more than once — the hold, then the step before and after
-// (`encodeSkyCapture`), whose answers differing say a cube was shown —: a landing is the capture's
-// state, the same answer to each, never one taken by the first reader.
+// An image reads whether the capture is owed more than once — the hold, then its step
+// (`encodeCapture`, which hears a landing first) —: a landing is the capture's state, the same
+// answer to each, never one taken by the first reader.
 test('after a landing every read of whether the capture is owed answers alike, before its step and after it', async () => {
   const { capture, frame, land } = await slicedAtRest()
   frame(true)
