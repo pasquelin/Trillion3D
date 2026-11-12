@@ -69,12 +69,23 @@ export type CheckedVariety = Required<Omit<GrassVariety, 'model'>> & { model: Lo
 const refusal = (what: string, details: Record<string, unknown>) =>
   new EngineError('INVALID_GRASS', `Terrain grass: ${what}`, details)
 
-/** `range`, refused by name unless two finite numbers, the first not above the second. */
-function checkedRange(name: string, range: readonly [number, number]) {
-  const [min, max] = range
-  if (!(Number.isFinite(min) && Number.isFinite(max) && min <= max))
+/** `range`, refused by name unless a list of two finite numbers, the first not above the second —
+ *  checked before it is read —; a list of its own, whatever the page holds. */
+function checkedRange(name: string, range: unknown): readonly [number, number] {
+  if (
+    !Array.isArray(range) ||
+    range.length !== 2 ||
+    !(Number.isFinite(range[0]) && Number.isFinite(range[1]) && range[0] <= range[1])
+  )
     throw refusal(`\`${name}\` is two numbers, the first not above the second`, { [name]: range })
-  return range
+  return [range[0], range[1]]
+}
+
+/** `value`, refused by name unless `true` or `false`; `fallback` where it is left out. */
+function checkedFlag(name: string, value: unknown, fallback: boolean) {
+  if (value === undefined) return fallback
+  if (typeof value !== 'boolean') throw refusal(`\`${name}\` is true or false`, { [name]: value })
+  return value
 }
 
 /** `value`, refused by name unless a number from 0 to `top`, or finite, 0 or more, for none. */
@@ -90,8 +101,9 @@ function checkedWithin(name: string, value: number, top?: number) {
   return value
 }
 
-/** `variety` checked, its defaults the reference's: a model that cannot be copied — none, or one
- *  streamed by cells — refused as `object.instances` refuses it (`INVALID_INSTANCES`). */
+/** `variety` checked, its defaults the reference's, every field refused by name before it is read:
+ *  a model that cannot be copied — none, or one streamed by cells — refused as `object.instances`
+ *  refuses it (`INVALID_INSTANCES`). One record of every field, whatever the page wrote. */
 function checkedVariety(variety: GrassVariety): CheckedVariety {
   if (!variety?.model || !isLoadedModel(variety.model))
     throw refusal('a variety draws a compiled model', { model: variety?.model })
@@ -102,7 +114,7 @@ function checkedVariety(variety: GrassVariety): CheckedVariety {
   return {
     model: variety.model,
     density: checkedWithin('density', variety.density ?? 400, 1000),
-    useGrid: variety.useGrid ?? true,
+    useGrid: checkedFlag('useGrid', variety.useGrid, true),
     placementJitter: checkedWithin('placementJitter', variety.placementJitter ?? 1, 1),
     startCullDistance: checkedWithin('startCullDistance', variety.startCullDistance ?? 100),
     endCullDistance: checkedWithin('endCullDistance', variety.endCullDistance ?? 100),
@@ -111,14 +123,15 @@ function checkedVariety(variety: GrassVariety): CheckedVariety {
     scaleX: checkedRange('scaleX', variety.scaleX ?? [1, 1]),
     scaleY: checkedRange('scaleY', variety.scaleY ?? [1, 1]),
     scaleZ: checkedRange('scaleZ', variety.scaleZ ?? [1, 1]),
-    randomRotation: variety.randomRotation ?? true,
-    alignToSurface: variety.alignToSurface ?? true,
-    castShadow: variety.castShadow ?? true,
+    randomRotation: checkedFlag('randomRotation', variety.randomRotation, true),
+    alignToSurface: checkedFlag('alignToSurface', variety.alignToSurface, true),
+    castShadow: checkedFlag('castShadow', variety.castShadow, true),
   }
 }
 
-/** `options` checked against the terrain's `layers`: its layer's rank, its name, its varieties;
- *  refused by name (`INVALID_GRASS`) before anything grows. */
+/** `options` checked against the terrain's `layers`: its layer's rank, its name — a text —, its
+ *  varieties, whether it follows the world's density; refused by name (`INVALID_GRASS`) before
+ *  anything grows. */
 export function checkedGrass(options: TerrainGrassOptions, layers: readonly TerrainLayer[]) {
   const layer =
     typeof options?.layer === 'string'
@@ -128,11 +141,13 @@ export function checkedGrass(options: TerrainGrassOptions, layers: readonly Terr
     throw refusal('`layer` names one of the terrain’s layers', { layer: options?.layer })
   if (!Array.isArray(options.varieties))
     throw refusal('`varieties` is a list', { varieties: options.varieties })
+  const name: unknown = options.name ?? layers[layer].name
+  if (typeof name !== 'string') throw refusal('`name` is a text', { name })
   return {
     layer,
-    name: options.name ?? layers[layer].name,
+    name,
     varieties: options.varieties.map(checkedVariety),
-    enableDensityScaling: options.enableDensityScaling ?? true,
+    enableDensityScaling: checkedFlag('enableDensityScaling', options.enableDensityScaling, true),
   }
 }
 
