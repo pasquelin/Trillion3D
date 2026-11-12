@@ -21,7 +21,7 @@ import {
   type RowRunsSend,
   type RowsOwner,
 } from './poseState.ts'
-import { writeSeat } from './poseSeat.ts'
+import { writeHidden, writeSeat } from './poseSeat.ts'
 import { markInstances, writeInstanced, writeInstanceRuns } from './poseInstances.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import {
@@ -38,12 +38,20 @@ const NO_SEATS: ReadonlyMap<Mesh, Seat> = new Map()
 /** Whether `node` is a loaded model (`isLoadedModel`). */
 const isModel: (node: Object3D) => node is LoadedModel = isLoadedModel
 
-/** The copies a world holds hidden and the models it keeps drawn as they leave (`PoseState`). */
-type Holds = Partial<Pick<PoseState, 'held' | 'keeps'>>
+/** The copies a world holds hidden, the models it keeps drawn as they leave and the seats each mesh
+ *  moves to (`PoseState`). */
+type Holds = Partial<Pick<PoseState, 'held' | 'keeps' | 'movesOf'>>
 
-/** A change list with nothing moved, written or linked, holding hidden `held` and keeping drawn
- *  what `keeps` names. */
-const newPoseState = (held: Set<Object3D>, keeps: PoseState['keeps']): PoseState => ({
+/** The seats of a mesh that moves to none. */
+const NO_MOVES: readonly Seat[] = []
+
+/** A change list with nothing moved, written or linked, holding hidden `held`, keeping drawn what
+ *  `keeps` names and writing each mesh's rows into the seats `movesOf` names. */
+const newPoseState = (
+  held: Set<Object3D>,
+  keeps: PoseState['keeps'],
+  movesOf: PoseState['movesOf'],
+): PoseState => ({
   moved: new NodeMarks(),
   posedModels: new NodeMarks(),
   ranges: new Map(),
@@ -59,6 +67,7 @@ const newPoseState = (held: Set<Object3D>, keeps: PoseState['keeps']): PoseState
   keeps,
   composedCasting: new WeakMap(),
   composedDistance: new WeakMap(),
+  movesOf,
 })
 
 /** A node whose rows the session composes under its own world, whose children it never composes:
@@ -80,10 +89,18 @@ const composesOwn = (node: Object3D) => isModel(node) || isInstancedNode(node)
  * on its own — its pose, its visibility, its casting — is written as any seat is, and the session
  * parks, takes or marks it from that write as it does every row.
  * `held`: the copies written hidden whatever their chain (`PoseState.held`), which the world's
- * contents hold and let go of (`../leaving.ts`); `keeps`, the models it keeps drawn as they leave.
+ * contents hold and let go of (`../leaving.ts`); `keeps`, the models it keeps drawn as they leave;
+ * `movesOf`, the seats each mesh moves to while it is drawn from another (`../seats.ts`), which
+ * every write of it writes too, hidden, and a composition links with the rows it is drawn from: the
+ * camera's cut walks them where it stands, and the poses the last image drew follow them, so its
+ * first image on one moves it a frame's way.
  */
-export function createWorldPoses({ held = new Set(), keeps = () => false }: Holds = {}) {
-  const state = newPoseState(held, keeps)
+export function createWorldPoses({
+  held = new Set(),
+  keeps = () => false,
+  movesOf = () => NO_MOVES,
+}: Holds = {}) {
+  const state = newPoseState(held, keeps, movesOf)
   const touchRange = (owner: RowsOwner, from: number, to: number) =>
     touchRows(state, owner, from, to)
   return joined({
@@ -103,6 +120,9 @@ export function createWorldPoses({ held = new Set(), keeps = () => false }: Hold
       dropLink(state, model)
     },
     writeSeat: (mesh: Mesh, seat: Seat, shown: boolean) => writeSeat(state, mesh, seat, shown),
+    /** `seat`, a row `mesh` moves to, written at its pose, hidden, the placements written since the
+     *  last frame left to the row it is drawn from (`poseSeat.ts`). */
+    writeHidden: (mesh: Mesh, seat: Seat) => writeHidden(state, mesh, seat),
     /** A node's pose, visibility or `castShadow` moved: it and its subtree are written before the
      *  next frame. */
     moved(node: Object3D) {
@@ -111,14 +131,8 @@ export function createWorldPoses({ held = new Set(), keeps = () => false }: Hold
     /** Placements `from` to `to` of an instanced mesh were written: their rows are before the next
      *  frame, each once, whatever order they were written in (`poseInstances.ts`). */
     instances: (node: Object3D, from: number, to: number) => markInstances(state, node, from, to),
-    /** `parent`'s children changed: a parent the session composes may no longer hold leaf meshes
-     *  alone, and the children it gained or lost have rows nobody writes while it follows its
-     *  link. It is dropped and written whole at the next frame, linked again if it still may be. */
-    structure(parent: Object3D) {
-      if (!state.composed.delete(parent)) return
-      state.dropped.add(parent)
-      state.moved.add(parent)
-    },
+    /** `parent`'s children changed: written whole at the next frame (`restructure`). */
+    structure: (parent: Object3D) => restructure(state, parent),
     get pending() {
       return state.moved.count > 0 || state.ranges.size > 0 || state.instances.size > 0
     },
@@ -135,12 +149,24 @@ export function createWorldPoses({ held = new Set(), keeps = () => false }: Hold
       writeInstanceRuns(state, scene, { seats, models, composer })
       sendRanges(state, send, composer)
     },
-    /** A session about to open reads every row as written: no row is left to send it. */
-    settle() {
-      state.ranges.clear()
-      for (const mesh of [...state.instances.keys()]) dropInstanceMarks(state, mesh)
-    },
+    /** A session about to open reads every row as written (`settleRows`). */
+    settle: () => settleRows(state),
   })
+}
+
+/** `parent`'s children changed: a parent the session composes may no longer hold leaf meshes
+ *  alone, and the children it gained or lost have rows nobody writes while it follows its link. It
+ *  is dropped and written whole at the next frame, linked again if it still may be. */
+function restructure(state: PoseState, parent: Object3D) {
+  if (!state.composed.delete(parent)) return
+  state.dropped.add(parent)
+  state.moved.add(parent)
+}
+
+/** A session about to open reads every row as written: no row is left to send it. */
+function settleRows(state: PoseState) {
+  state.ranges.clear()
+  for (const mesh of [...state.instances.keys()]) dropInstanceMarks(state, mesh)
 }
 
 /** Writes the rows of `node`'s subtree. A composed parent sends its world instead

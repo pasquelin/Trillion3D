@@ -25,7 +25,8 @@
 // with the one-pass image here (this floor's edges differ by up to 36 levels with the denoise on); the
 // per-light layer's denoise is proved on the kit's device (`perLightAfterLayer.test.ts`), and the path's
 // handing it to its frame here: the per-light image with the denoise on differs from the one without
-// beyond the worlds' noise (`denoised`).
+// beyond the worlds' noise (`denoised`). Nor does a pixel lie in one path's shadow alone: a lit pixel
+// either path's mask quantisation darkens by at most 1/15 + 1/255 of its level (`darkenedApartOf`).
 //
 //   node bench/dawn/proofs.ts tests/gpu/lighting/per-light-shadow.gpu.ts
 import test from 'node:test'
@@ -46,7 +47,8 @@ test('a shadowed spot lit by its own draw is the image the one-pass projection d
   const read = await runOnDawn(page.run, undefined, pageErrors)
   console.log(JSON.stringify(read))
   assert.deepEqual([...(read.errors ?? []), ...pageErrors], [])
-  // The shadow is there on both paths, and it is the same size.
+  // The shadow is there on both paths, and no pixel lies in one path's shadow alone: darkened past the threshold by one, left lit by
+  // the other (`darkenedApartOf`). A pixel both darken, on either side of the threshold, is the light's term, held below.
   assert.ok(
     read.darkened.onePass > 200,
     `the one-pass shadow darkens pixels: ${read.darkened.onePass}`,
@@ -55,7 +57,11 @@ test('a shadowed spot lit by its own draw is the image the one-pass projection d
     read.darkened.perLight > 200,
     `the per-light shadow darkens pixels: ${read.darkened.perLight}`,
   )
-  assert.equal(read.darkened.perLight, read.darkened.onePass)
+  assert.equal(
+    read.darkenedApart.count,
+    0,
+    `pixels darkened by one path alone: ${JSON.stringify(read.darkenedApart)}`,
+  )
   assert.ok(
     read.against.maxChannelError <= BOUND_LEVELS,
     `images differ by ${read.against.maxChannelError}`,

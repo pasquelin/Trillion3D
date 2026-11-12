@@ -31,21 +31,33 @@ export interface SubsurfaceProfile {
   tint: [number, number, number]
   /** Separable terms (used while `burley` is false): the radius in cm, the strength, the falloff. */
   scatterRadius: number
+  /** The strength of the scattering, per channel. */
   subsurfaceColor: [number, number, number]
+  /** How the scattering falls off with distance, per channel. */
   falloffColor: [number, number, number]
+  /** The colour the scattering bleeds across the boundary of the surface, per channel; white by
+   *  default. */
   boundaryColorBleed: [number, number, number]
+  /** The scattering method: `importanceSampling` (the accurate one, by default) or `separable` (the
+   *  fast one). */
   implementation: SubsurfaceImplementation
   /** 1 is the physical extinction. */
   extinctionScale: number
+  /** The scale of the normal map as the transmitted light reads it. */
   normalScale: number
   /** 1 is the physical scale of the transmission. */
   distanceScale: number
+  /** The asymmetry of the scattering, from -1 (backward) to 1 (forward). */
   scatteringDistribution: number
+  /** The index of refraction of the surface. */
   ior: number
   /** The two lobes of the dual specular and their mix. */
   roughness0: number
+  /** The roughness of the second specular lobe. */
   roughness1: number
+  /** The mix between the two specular lobes, 0 the first to 1 the second. */
   lobeMix: number
+  /** The tint of the light transmitted through the surface, per channel; white by default. */
   transmissionTintColor: [number, number, number]
 }
 

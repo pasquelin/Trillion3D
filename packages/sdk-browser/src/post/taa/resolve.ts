@@ -108,7 +108,7 @@ function fallbackOf(device: GPUDevice, { execution, formats }: UpdateState) {
     }
   if (execution.wave) return { execution: taaExecutionOf(device, false, 0, false), formats }
   refusePackedFormats(device.features)
-  const core = historyFormatsOf(device.features, false, device.limits)
+  const core = historyFormatsOf(device.features, false)
   return core === formats ? undefined : { execution, formats: core }
 }
 
@@ -129,7 +129,7 @@ function fallbackOf(device: GPUDevice, { execution, formats }: UpdateState) {
 export async function createTaaResolves(device: GPUDevice, initial: TaaExecution, packed: boolean) {
   const state: UpdateState = {
     execution: initial,
-    formats: historyFormatsOf(device.features, packed, device.limits),
+    formats: historyFormatsOf(device.features, packed),
   }
   const updates = createUpdates(device, state)
   const fits = (filtered: boolean, half: boolean) =>

@@ -1,13 +1,22 @@
 import { OUT_SELECTED_TRIANGLES, OUT_TRANSPARENT_TRIANGLES } from './layout.ts'
+import { infoOfPacked } from '../selection/placements.ts'
+import type { PackedDag } from './types.ts'
 
 /**
- * One of the two residency columns returned to the oracle, one word per cluster: what the buffer
- * doubles read in the same cold buffer as the shader, instead of a rank copied on their side.
+ * One of the two residency columns returned to the oracle, one word per packed page: what the
+ * buffer doubles read in the same cold buffer as the shader, instead of a rank copied on their
+ * side. A packed page reads its share's bit, at its cluster record (`readiness.ts`); a page no
+ * placement holds reads none.
  */
-export function residentFlags(bits: Uint32Array, pageCount: number, base = 0) {
-  return Uint32Array.from({ length: pageCount }, (_, page) =>
-    residentBit(bits, base, page) ? 1 : 0,
-  )
+export function residentFlags(
+  bits: Uint32Array,
+  packed: Pick<PackedDag, 'pageCount' | 'pageIndex' | 'infoShift'>,
+  base = 0,
+) {
+  return Uint32Array.from({ length: packed.pageCount }, (_, page) => {
+    const n = infoOfPacked(packed.pageIndex, packed.infoShift, page)
+    return n >= 0 && residentBit(bits, base, n) ? 1 : 0
+  })
 }
 
 /**

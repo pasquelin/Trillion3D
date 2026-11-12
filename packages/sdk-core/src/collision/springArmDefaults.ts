@@ -22,15 +22,15 @@ const LEAST_LAG_STEP = 1 / 200
  *  of the arm is held to, a number past them refused by name (`ARM_CHECKS`, in the browser). */
 export const SPRING_ARM_RULES = /* @__PURE__ */ (() => {
   const d = SPRING_ARM_DEFAULTS
-  return rulesOf([
-    nonNegativeSetting('armLength', d.armLength),
-    nonNegativeSetting('armProbeRadius', d.armProbeRadius),
-    nonNegativeSetting('armLagSpeed', d.armLagSpeed),
-    nonNegativeSetting('armLagMaxDistance', d.armLagMaxDistance),
-    nonNegativeSetting('armRotationLagSpeed', d.armRotationLagSpeed),
-    {
+  return rulesOf({
+    armLength: nonNegativeSetting('armLength', d.armLength),
+    armProbeRadius: nonNegativeSetting('armProbeRadius', d.armProbeRadius),
+    armLagSpeed: nonNegativeSetting('armLagSpeed', d.armLagSpeed),
+    armLagMaxDistance: nonNegativeSetting('armLagMaxDistance', d.armLagMaxDistance),
+    armRotationLagSpeed: nonNegativeSetting('armRotationLagSpeed', d.armRotationLagSpeed),
+    armLagMaxTimeStep: {
       ...numberSetting('armLagMaxTimeStep', d.armLagMaxTimeStep, atLeast(LEAST_LAG_STEP)),
       takes: 'a finite number of seconds of at least 1/200',
     },
-  ])
+  })
 })()

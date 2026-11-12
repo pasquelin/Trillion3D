@@ -93,8 +93,7 @@ export function packClusterFlags(
  */
 export const selectionListCap = (pageCount: number, size: number) => clamp(pageCount, 0, size)
 /** Bytes of `out`: what a resident cut's frame copies — every list up to the requests' page
- *  counts —, which the kernels write in place. The open counts placements hold of their own follow
- *  it (`heldOpen.ts`), written by the host alone. */
+ *  counts —, which the kernels write in place. */
 export const stagedOutputBytes = (listCap: number) => copiedWords(listCap) * 4
 /** The most ranks an `out` of `bytes` holds: `stagedOutputBytes` read backwards. It grows with
  *  every rank, so the largest cap that fits is found by halving, without a closed form to keep in

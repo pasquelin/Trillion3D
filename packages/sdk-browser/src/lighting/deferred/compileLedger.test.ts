@@ -16,6 +16,7 @@ import {
 } from './compileLedger.ts'
 import { claimGpuDevice } from '../../gpu/core/deviceOwners.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { sessionHandle } from '../../gpu/core/sessionHandle.ts'
 
 const deferred = () => {
   let settle!: () => void
@@ -153,4 +154,27 @@ test('two worlds on one device each keep their first image: a world opened after
     first.release()
     second.release()
   }
+})
+
+test("a wait on the device takes in what its sessions compile under their handles; the device's frames wait for none of it", async () => {
+  // A page holds the device, a session draws through its handle (`sessionHandle`): a proof that waits on the device before it draws
+  // (`compiledFrame`) must see the session's compiles.
+  const device = {} as GPUDevice
+  const { device: session } = sessionHandle(device, '@t3d:1')
+  const prepared = deferred(),
+    asked = deferred()
+  track(session, prepared.promise, false, 'probes')
+  track(session, asked.promise, true, 'lit program')
+  assert.ok(pipelinesSettled(device), "the device's wait sees the session's compiles")
+  assert.ok(pipelinesSettled(device, true), 'and those its frames wait for')
+  assert.equal(pipelinesCompiling(device), false, "no frame of the device's own waits for them")
+  assert.deepEqual(heldCompiles(session), ['lit program'], 'the session names its own')
+  asked.settle()
+  await turns()
+  assert.equal(pipelinesSettled(device, true), undefined, 'none the frames wait for is left')
+  assert.ok(pipelinesSettled(device), 'the prepared one compiles still')
+  prepared.settle()
+  await turns()
+  assert.equal(pipelinesSettled(device), undefined, 'all landed')
+  assert.equal(pipelinesSettled(session), undefined)
 })

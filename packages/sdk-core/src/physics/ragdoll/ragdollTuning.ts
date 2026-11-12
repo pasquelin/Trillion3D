@@ -65,7 +65,14 @@ export interface RagdollMeasures {
 export const RAGDOLL_REFERENCE_BODY: RagdollMeasures = { height: 1.75, leg: 0.93, arm: 0.77 }
 /** A person's leg and arm as shares of the height (Drillis and Contini's segment lengths: thigh
  *  0.245, shank 0.246, ankle 0.039; upper arm 0.186, forearm 0.146, hand 0.108). */
-export const RAGDOLL_PROPORTIONS = { leg: 0.53, arm: 0.44 } as const
+export const RAGDOLL_PROPORTIONS = {
+  /** A leg, from the hip's joint to the sole, as a share of the height: the leg a body with no
+   *  leg is measured with (`RagdollMeasures.leg`). */
+  leg: 0.53,
+  /** An arm, from the shoulder's joint to the hand's tip, as a share of the height: the arm a
+   *  body with no arm is measured with (`RagdollMeasures.arm`). */
+  arm: 0.44,
+} as const
 
 const spec =
   (unit: RagdollTuningUnit) =>
@@ -508,11 +515,12 @@ export const RAGDOLL_TUNING = {
 export type RagdollTuningGroup = keyof typeof RAGDOLL_TUNING
 /** A ragdoll's tuning: each value of `RAGDOLL_TUNING`, in its unit. */
 export type RagdollTuningValues = {
-  [G in RagdollTuningGroup]: { [N in keyof (typeof RAGDOLL_TUNING)[G]]: number }
+  // Over the table's own keys, never a list of its names: each group keeps its comment there.
+  -readonly [G in keyof typeof RAGDOLL_TUNING]: { [N in keyof (typeof RAGDOLL_TUNING)[G]]: number }
 }
 /** Some of a ragdoll's tuning: what an asset or a page sets, the rest left as it is. */
 export type RagdollTuningPatch = {
-  readonly [G in RagdollTuningGroup]?: {
+  readonly [G in keyof typeof RAGDOLL_TUNING]?: {
     readonly [N in keyof (typeof RAGDOLL_TUNING)[G]]?: number
   }
 }

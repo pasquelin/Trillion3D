@@ -272,11 +272,20 @@ export const textSetting = <F extends string>(field: F, value: string) =>
 export const nameSetting = <F extends string>(field: F) =>
   ({ kind: 'text', field, default: '', nonEmpty: true }) as const
 
-/** The rules `rules` list, by their field. */
-export const rulesOf = <const T extends readonly SettingRule[]>(rules: T) =>
-  Object.fromEntries(rules.map((rule) => [rule.field, rule])) as {
-    readonly [R in T[number] as R['field']]: R
-  }
+/**
+ * The rules `rules` hold, each written under its field: `rulesOf({ x: numberSetting('x', 1, R) })`.
+ * Written so, the comment on an entry is what every type made from the table reads for that setting
+ * (`SettingOptions`, `SettingValues`, a family's values), and the table keeps the written order: a
+ * key that is not its rule's field, or a whole number — which JavaScript would put first — does not
+ * compile (`scripts/sdkApi/rule-tables.test.ts` holds every table to its written order).
+ */
+export const rulesOf = <
+  const T extends {
+    readonly [F in keyof T]: F extends `${number}` ? never : SettingRule & { readonly field: F }
+  },
+>(
+  rules: T,
+): { readonly [F in keyof T]: T[F] } => rules
 
 /** The fields of the rules `rules`, in order. */
 export const ruleFields = <T extends SettingRules>(rules: T) =>

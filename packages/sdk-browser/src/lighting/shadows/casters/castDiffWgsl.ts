@@ -1,5 +1,5 @@
 /**
- * THE DIFF OF THE INSTANCES' BOXES (`castDiff.ts`): one thread a placement, comparing the box and the
+ * THE DIFF OF THE INSTANCES' BOXES (`castDiff.ts`): one thread a placement listed (`castDiffList.ts`), comparing the box and the
  * word it has now with the ones it was last seen with, and appending to the shadow changes
  * (`castChanges.ts`) the boxes whose pages are stale. The reference invalidates an instance by its
  * bounds, the one it leaves and the one it enters, each in the layer its cache state names: a
@@ -19,7 +19,7 @@
  * the dynamic layer alone, the static one kept; its stop appends nothing; a rank that arrives starts
  * with none.
  *
- *   diff        uniform         the placements, and whether this diff only remembers
+ *   params      uniform         the placements, how many the walk lists, whether it walks every one
  *   rootBoxes   array<vec2u>    `ROOT_BOX_DOUBLES` a placement: its world box, its stretch, its ball, its half axes
  *                               (`../../../placement/roots/rootBoxesWgsl.ts`)
  *   rootWords   array<u32>      a placement's mobility word (`../mobilityBits.ts`)
@@ -31,6 +31,8 @@
  *   castState   array<u32>      `CAST_STATE_WORDS` a placement: its oriented box as it was, its word, its flags,
  *                               a digest of its world
  *   castChanges array<atomic>   the list (`castChanges.ts`)
+ *   diff        uniform         whether this diff only remembers, the views, whether any placement arrived
+ *   ranks       array<u32>      the placements the walk lists, increasing, each once
  *
  * A box is the placement's oriented box — the reference invalidates an instance by its local bounds
  * carried by its transform: its centre and three half axes, rounded to single precision and widened
@@ -41,7 +43,9 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import { doubleAsSingle } from '../../../../../math/src/wgsl/f32.ts'
-import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
+import { WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
+import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
+import { LISTED_ROOTS_WGSL } from '../../../placement/roots/listedRootsWgsl.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
 import { bitIsSet, bitWord } from '../../../../../math/src/wgsl/integer.ts'
 import { ROOT_BOX_AXES, ROOT_BOX_DOUBLES } from '../../../placement/roots/rootWorldSends.ts'
@@ -85,14 +89,15 @@ export const CAST_INSTANCE_STATE_ENTRY = 'castInstanceState'
 
 export const CAST_DIFF_WGSL = wgslProgram(
   /* wgsl */ `
-struct CastDiffParams{roots:u32,quiet:u32,views:u32,arrivals:u32,}
-@group(0) @binding(0) var<uniform> diff:CastDiffParams;
+struct CastDiffParams{quiet:u32,views:u32,arrivals:u32,pad:u32,}
 @group(0) @binding(1) var<storage,read> rootBoxes:array<vec2u>;
 @group(0) @binding(2) var<storage,read_write> rootWords:array<u32>;
 @group(0) @binding(3) var<storage,read_write> castState:array<u32>;
 @group(0) @binding(4) var<storage,read_write> castChanges:array<atomic<u32>>;
 @group(0) @binding(5) var<storage,read> rootWorlds:array<vec2u>;
 @group(0) @binding(6) var<storage,read> arrived:array<u32>;
+@group(0) @binding(7) var<uniform> diff:CastDiffParams;
+@group(0) @binding(8) var<storage,read> ranks:array<u32>;
 ${wgslConsts({
   MOBILITY_MOVING,
   MOBILITY_SHADOWLESS,
@@ -241,8 +246,8 @@ fn worldDigest(r:u32)->vec2u{
  return vec2u(a,b);
 }
 @compute @workgroup_size(WORKGROUP_THREADS) fn ${CAST_DIFF_ENTRY}(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
- let r=flatIndex(id,n,WORKGROUP_THREADS);
- if(r>=diff.roots){return;}
+ let r=listedRank(id,n);
+ if(r==NO_INDEX){return;}
  let at=r*CAST_STATE_WORDS;
  if(at+CAST_STATE_WORDS>arrayLength(&castState)){return;}
  let cur=instanceBox(r);
@@ -329,13 +334,14 @@ fn worldDigest(r:u32)->vec2u{
  *  layer kept. The state now and the transitions go to \`rootWords\`, after the mobility words, for
  *  the raster's casters to read (\`viewBits\`). */
 @compute @workgroup_size(WORKGROUP_THREADS) fn ${CAST_INSTANCE_STATE_ENTRY}(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
- let r=flatIndex(id,n,WORKGROUP_THREADS);
+ let r=listedRank(id,n);
  // The worlds are the diff's: named so that both entries bind the same group.
  let worlds=arrayLength(&rootWorlds);
  let base=vsmRootCount();
  let room=vsmRootRoom();
  let at=r*CAST_STATE_WORDS;
- if(r>=min(diff.roots,base)||worlds==0xffffffffu||at+CAST_STATE_WORDS>arrayLength(&castState)){return;}
+ // A thread past the walk is NO_INDEX, past any count.
+ if(r>=base||worlds==0xffffffffu||at+CAST_STATE_WORDS>arrayLength(&castState)){return;}
  let roots=vsmRootWordsIn(r,base,room);
  let deforming=(roots.word&MOBILITY_DEFORMS)!=0u;
  // A placement that arrived starts with no cache state in any view, as an instance added to the scene does.
@@ -366,7 +372,8 @@ fn worldDigest(r:u32)->vec2u{
   [
     doubleAsSingle,
     CAST_EMIT_WGSL,
-    FLAT_INDEX_WGSL,
+    LISTED_ROOTS_WGSL,
+    NO_INDEX,
     WORKGROUP_THREADS_WGSL,
     UNBOUNDED_EXTENT_WGSL,
     ROOT_WORDS_WGSL,

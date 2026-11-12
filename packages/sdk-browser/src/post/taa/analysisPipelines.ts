@@ -28,9 +28,11 @@ import {
   rejectionWaveOf,
 } from './rejectionNetworkWgsl.ts'
 import { SPATIAL_AA_TILE, spatialAntiAliasingShader } from './spatialAntiAliasingWgsl.ts'
-import type { AnalysisFormats } from './analysisTargets.ts'
+import type { AnalysisFormats, AnalysisShape } from './analysisTargets.ts'
 import type { PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { taaExecutionOf, type TaaExecution, type Wave } from './waveOps.ts'
+import type { AnalysisStep } from './levels.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 /** A compute stage prepared off the frame (`preparedComputeStage`). */
 type PreparedStage = ReturnType<typeof preparedComputeStage>
@@ -185,7 +187,7 @@ type TwinModules = Record<'velocity' | 'reproject', Promise<GPUShaderModule>> & 
 async function compileDispatches(
   device: GPUDevice,
   layouts: AnalysisLayouts,
-  { antiAlias: antiAliasFormat, measure, mask, luma }: AnalysisFormats,
+  { antiAlias: antiAliasFormat, measure, luma }: AnalysisFormats,
   modules: TwinModules,
   halfFloats: boolean,
 ) {
@@ -195,6 +197,13 @@ async function compileDispatches(
     module: Promise<GPUShaderModule> | undefined,
     entryPoint: string,
   ) => module && stage(layout, module, entryPoint).catch(() => undefined)
+  // The anti-aliaser, in 16 bits where `half`.
+  const antiAliasModule = (half: boolean) =>
+    createCheckedShaderModule(
+      device,
+      spatialAntiAliasingShader(antiAliasFormat, half, luma),
+      half ? 'TAA_SPATIAL_AA_F16' : 'TAA_SPATIAL_AA',
+    )
   const familyStages = async (
     layout: GPUBindGroupLayout,
     modules: Family<Promise<GPUShaderModule>>,
@@ -219,25 +228,11 @@ async function compileDispatches(
       ),
       // The shading rejection in its twins: run by an execution that asks them (`variantOf`).
       familyStages(layouts.rejectShading, modules.reject, 'rejectShading'),
-      stage(
-        layouts.antiAlias,
-        createCheckedShaderModule(
-          device,
-          spatialAntiAliasingShader(antiAliasFormat, false, mask, luma),
-          'TAA_SPATIAL_AA',
-        ),
-        'spatialAntiAliasing',
-      ),
+      stage(layouts.antiAlias, antiAliasModule(false), 'spatialAntiAliasing'),
       // The anti-aliaser in 16 bits: run by an execution that asks it (`TaaExecution.half`).
       optionalStage(
         layouts.antiAlias,
-        halfFloats
-          ? createCheckedShaderModule(
-              device,
-              spatialAntiAliasingShader(antiAliasFormat, true, mask, luma),
-              'TAA_SPATIAL_AA_F16',
-            )
-          : undefined,
+        halfFloats ? antiAliasModule(true) : undefined,
         'spatialAntiAliasing',
       ),
       stage(
@@ -270,29 +265,89 @@ function compileMeasures(
   ])
 }
 
+/** The pipeline constants of the shading rejection of a history that `resurrects` or not, on a grid
+ *  of `step` (`analysisStepOf`): none at the programs' own, a history that resurrects nothing on the
+ *  grid of two. */
+const rejectionConstants = (resurrects: boolean, step: AnalysisStep) =>
+  resurrects || step === 1
+    ? { ...(resurrects && { RESURRECTION: 1 }), ...(step === 1 && { STEP: 1 }) }
+    : undefined
+
+/** The variant that does what each does with less: the plain one for the 16-bit and the wave ones,
+ *  the 16-bit one for the wave in 16 bits — the one that stands in for a member a family leaves out
+ *  (`variants`), and the one a variant whose pipeline a driver refused runs (`stagesOf`). */
+export const LESSER = [0, 0, 0, 1] as const
+
+/** The shading rejection on the render texels (`STEP` 1, `analysisStepOf`), made off the frame from
+ *  the family's `modules`, by whether the history resurrects, one program a module: `of` the one the
+ *  variant an execution runs reads (`variantOf`: a variant left out runs the one that does what it
+ *  does with less), `all` those of every module, asked where the analysis is made on the render
+ *  texels, as the grid's are made with the pass. */
+function fineStagesOf(
+  device: GPUDevice,
+  layout: GPUBindGroupLayout,
+  modules: Family<GPUShaderModule>,
+) {
+  const held = [
+    new Map<GPUShaderModule, PreparedStage>(),
+    new Map<GPUShaderModule, PreparedStage>(),
+  ]
+  const members = variants(modules),
+    distinct = [...new Set(members)]
+  const stageOf = (resurrects: boolean, module: GPUShaderModule) =>
+    entryOf(held[Number(resurrects)], module, () => {
+      const constants = rejectionConstants(resurrects, 1)
+      return preparedOn(device, layout, module, 'rejectShading', constants, module.label)
+    })
+  return {
+    of: (resurrects: boolean, variant: number) => stageOf(resurrects, members[variant]),
+    /** Those of every module, for a history that `resurrects` or not. */
+    all: (resurrects: boolean) => distinct.map((module) => stageOf(resurrects, module)),
+  }
+}
+
 /**
  * The stages made at the first ask only, off the modules of the dispatches: the reprojection and
- * the shading rejection of a history that resurrects (`RESURRECTION`).
+ * the shading rejection of a history that resurrects (`RESURRECTION`), and the shading rejection on
+ * the render texels (`fine`, `fineStagesOf`).
  */
 async function twinStages(device: GPUDevice, layouts: AnalysisLayouts, modules: TwinModules) {
   const resurrecting = (layout: GPUBindGroupLayout, module: GPUShaderModule, entryPoint: string) =>
     preparedOn(device, layout, module, entryPoint, { RESURRECTION: 1 }, module.label)
-  const rejecting = async (module: Promise<GPUShaderModule> | undefined) => {
-    const made = await module?.catch(() => undefined)
-    return made && resurrecting(layouts.rejectShading, made, 'rejectShading')
+  const settled = (module: Promise<GPUShaderModule> | undefined) => module?.catch(() => undefined)
+  const reject: Family<GPUShaderModule> = {
+    plain: await modules.reject.plain,
+    half: await settled(modules.reject.half),
+    wave: await settled(modules.reject.wave),
+    waveHalf: await settled(modules.reject.waveHalf),
   }
-  const { plain, half, wave, waveHalf } = modules.reject
   const resurrected = {
     reproject: resurrecting(layouts.reproject, await modules.reproject, 'reprojectHistories'),
-    reject: {
-      plain: resurrecting(layouts.rejectShading, await plain, 'rejectShading'),
-      half: await rejecting(half),
-      wave: await rejecting(wave),
-      waveHalf: await rejecting(waveHalf),
-    },
+    reject: mapFamily(reject, (module) =>
+      resurrecting(layouts.rejectShading, module, 'rejectShading'),
+    ),
   }
-  return { resurrected }
+  return { resurrected, fine: fineStagesOf(device, layouts.rejectShading, reject) }
 }
+
+/** The programs an analysis of `shape` runs beyond those made with the pass (`twinStages`), asked
+ *  where its targets are made: of a history that resurrects, where it has frames to; the shading
+ *  rejection of its step alone, the one its images bind (`stagesOf`) — the grid's of a history that
+ *  resurrects, or the render texels' (`fine`) of the histories it runs. */
+const shapeStagesOf =
+  (
+    resurrected: Awaited<ReturnType<typeof twinStages>>['resurrected'],
+    fine: ReturnType<typeof fineStagesOf>,
+  ) =>
+  ({ sequence, step }: Pick<AnalysisShape, 'sequence' | 'step'>): (PreparedStage | undefined)[] => {
+    if (sequence.storage === 1) return step === 1 ? fine.all(false) : []
+    return step === 1
+      ? [resurrected.reproject, ...fine.all(false), ...fine.all(true)]
+      : [resurrected.reproject, ...Object.values(resurrected.reject)]
+  }
+
+/** The dispatches that read the translucency, made again for layers drawn smaller (`lazyStagesOf`). */
+type ReducedDispatch = 'reject' | 'relaxation'
 
 /**
  * The programs made at the first ask, off the frame, each held under its key in one map: the nearest velocity that also flattens the
@@ -304,7 +359,7 @@ async function twinStages(device: GPUDevice, layouts: AnalysisLayouts, modules: 
 function lazyStagesOf(
   device: GPUDevice,
   layouts: AnalysisLayouts,
-  { guide, color, mask, luma, measure }: AnalysisFormats,
+  { guide, measure }: AnalysisFormats,
   half: boolean,
   wave: Wave | undefined,
 ) {
@@ -335,7 +390,7 @@ function lazyStagesOf(
         () => velocityShader(variant),
         'nearestVelocity',
       ),
-    reduced: (name: 'reject' | 'relaxation', resurrects: boolean, variant: number) => {
+    reduced: (name: ReducedDispatch, resurrects: boolean, variant: number, step: AnalysisStep) => {
       if (name === 'relaxation')
         return lazily(
           'reduced relaxation',
@@ -347,12 +402,12 @@ function lazyStagesOf(
       const precise = half && (variant & 1) !== 0,
         runAs = (variant & 2) !== 0 ? wave : undefined
       return lazily(
-        `reduced reject ${variant} ${resurrects} ${rows}`,
+        `reduced reject ${variant} ${resurrects} ${rows} ${step}`,
         layouts.rejectShading,
         'TAA_REJECT_SHADING reduced',
-        () => rejectShadingShader(guide, color, precise, mask, luma, runAs, true, rows),
+        () => rejectShadingShader(guide, precise, runAs, true, rows),
         'rejectShading',
-        resurrects ? { RESURRECTION: 1 } : undefined,
+        rejectionConstants(resurrects, step),
       )
     },
   }
@@ -364,7 +419,7 @@ async function computePipelines(
   layouts: AnalysisLayouts,
   formats: AnalysisFormats,
 ) {
-  const { guide, color, mask, luma } = formats
+  const { guide, color, luma } = formats
   const half = device.features.has('shader-f16')
   // The wave the shading rejection runs as is the subgroup of the tile's width, the history update's
   // choice of it (`taaExecutionOf`, `waveOps.ts`): the one a device that runs it has.
@@ -374,12 +429,11 @@ async function computePipelines(
   const rows = laneRowsOf(device.limits)
   const modules: TwinModules = {
     velocity: createCheckedShaderModule(device, velocityShader(), 'TAA_VELOCITY'),
-    reproject: createCheckedShaderModule(device, reprojectShader(guide), 'TAA_REPROJECT'),
+    reproject: createCheckedShaderModule(device, reprojectShader(color, luma), 'TAA_REPROJECT'),
     reject: shaderFamily(
       device,
       'TAA_REJECT_SHADING',
-      (precise, runAs) =>
-        rejectShadingShader(guide, color, precise, mask, luma, runAs, false, rows),
+      (precise, runAs) => rejectShadingShader(guide, precise, runAs, false, rows),
       half,
       wave,
     ),
@@ -391,7 +445,7 @@ async function computePipelines(
     compileDispatches(device, layouts, formats, modules, half),
     compileMeasures(device, layouts, formats),
   ])
-  const { resurrected } = await twinStages(device, layouts, modules)
+  const { resurrected, fine } = await twinStages(device, layouts, modules)
   return {
     pipelines: {
       nearest: built(velocity),
@@ -403,15 +457,12 @@ async function computePipelines(
     reject: mapFamily(reject, built),
     measures: { luma: built(measureLuma), coverage: built(measureCoverage) },
     resurrected,
+    fine,
     antiAliasHalf: antiAliasHalf && built(antiAliasHalf),
     /** The programs made at the first ask: the nearest velocity's that also flatten the motion of a blur of a variant (`fused`) and
      *  those of the steps that read translucency drawn smaller than the image (`reduced`). */
     ...lazyStagesOf(device, layouts, formats, half, wave),
-    /** Asks the programs of a history that resurrects, compiled off the thread. */
-    askResurrection: () => {
-      resurrected.reproject.ask()
-      for (const stage of Object.values(resurrected.reject)) stage?.ask()
-    },
+    shapeStages: shapeStagesOf(resurrected, fine),
   }
 }
 
@@ -430,14 +481,13 @@ type DispatchStages = readonly [Variants, Variants]
 export const variantOf = ({ half, wave }: TaaExecution) =>
   Number(half) + 2 * Number(!!rejectionWaveOf(wave))
 
-/** The pipelines of a dispatch by variant: where a program is left out (a device that does not
- *  run it, a driver that refuses it) the one that does what it does with less. */
-const variants = ({
-  plain,
-  half = plain,
-  wave = plain,
-  waveHalf = half,
-}: Family<Built>): Variants => [plain, half, wave, waveHalf]
+/** The members of a family by variant: where a program is left out (a device that does not run it,
+ *  a driver that refuses it) the one that does what it does with less (`LESSER`). */
+const variants = <T>({ plain, half, wave, waveHalf }: Family<T>) => {
+  const members: [T, T | undefined, T | undefined, T | undefined] = [plain, half, wave, waveHalf]
+  for (const [at, lesser] of LESSER.entries()) members[at] ??= members[lesser]
+  return members as readonly [T, T, T, T]
+}
 
 /** The pipeline of each dispatch of `DISPATCHES`, in their order, as `DispatchStages` orders them. */
 function dispatchStages({
@@ -465,8 +515,8 @@ function dispatchStages({
  * The analysis's programs: its dispatches' compute pipelines (`stages`), in the order of their
  * `DISPATCHES`, each with the reprojection's and the shading rejection's of a history that
  * resurrects (asked only by one) and the 16-bit twins of the shading rejection (its resurrecting
- * one too), of the flicker measure and the anti-aliaser where the device grants 16-bit shader floats; the reprojection and the shading rejection store the shading
- * histories in `formats.guide`, the shading rejection the scene colour in `formats.color`; the
+ * one too), of the flicker measure and the anti-aliaser where the device grants 16-bit shader floats; the shading rejection stores the shading
+ * histories in `formats.guide`, the reprojection the scene colour in `formats.color`; the
  * spatial anti-aliaser's, last, stores to a target of `formats.antiAlias`.
  */
 export async function createAnalysisPipelines(
@@ -475,14 +525,16 @@ export async function createAnalysisPipelines(
   formats: AnalysisFormats,
 ) {
   const compiled = await computePipelines(device, layouts, formats)
-  const { measures, fused, reduced, askResurrection } = compiled
+  const { measures, fused, reduced, fine, shapeStages } = compiled
   return {
     stages: dispatchStages(compiled),
+    /** The shading rejection on the render texels, at the first ask (`fineStagesOf`). */
+    fine,
     /** The measures taken before the translucency, encoded apart (`TaaAnalysis.measure`). */
     measures,
     fused,
     /** The programs of the steps that read translucency drawn smaller than the image (`reducedStagesOf`). */
     reduced,
-    askResurrection,
+    shapeStages,
   }
 }

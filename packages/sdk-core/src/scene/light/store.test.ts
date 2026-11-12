@@ -97,6 +97,21 @@ test('a shadow slice moved is pushed to the GPU, never a change of light transpo
   assert.equal(store.transportEpoch, transport + 1)
 })
 
+test('the lights added and removed are counted apart: a change of a light moves its own revision alone', () => {
+  const store = createSceneLightStore()
+  const first = store.add({ ...LIGHT })
+  const members = store.membersEpoch
+  store.add({ ...LIGHT, id: 'l1' })
+  assert.equal(store.membersEpoch, members + 1, 'added')
+  const revision = store.revision[first]
+  store.set('l1', { intensity: 7 })
+  store.assignSlice(store.slotOf('l1'), 8192)
+  assert.equal(store.membersEpoch, members + 1, 'another light changed')
+  assert.equal(store.revision[first], revision, 'and the first one’s revision stands')
+  store.remove('l1')
+  assert.equal(store.membersEpoch, members + 2, 'removed')
+})
+
 test('the environment follows the same rule as the lights', () => {
   const store = createSceneLightStore()
   store.setEnvironment({ exposure: 1.5 })

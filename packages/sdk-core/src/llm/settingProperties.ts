@@ -138,9 +138,9 @@ import {
 const rasterMeanings = (): Readonly<Record<RasterField, string>> => ({
   softwareRaster:
     'Rasterizes in compute the clusters whose longest edge projects under hardwareRasterEdgePixels and that cross neither clip plane; the others go to the hardware rasterizer. false draws every cluster with the hardware rasterizer.',
-  hardwareRasterEdgePixels: `Projected edge length in pixels, a finite number above zero, from which a cluster goes to the hardware rasterizer instead of the software one; ${DEFAULT_HARDWARE_RASTER_EDGE_PIXELS} by default. Any other value is refused.`,
+  hardwareRasterEdgePixels: `Projected edge length in pixels, a finite number above zero, from which a cluster goes to the hardware rasterizer instead of the software one; ${DEFAULT_HARDWARE_RASTER_EDGE_PIXELS} by default. Above 64 it acts as 64, the widest triangle the software rasterizer sets up. Any other value is refused.`,
   depthBucketing:
-    "Orders the software rasterizer's cutout clusters nearest first by the view depth of their box, so that a hidden cutout pixel leaves before its texture is read; true by default, and, as in the reference, it orders only where the scene holds voxels. false keeps the clusters unordered.",
+    "Orders the software rasterizer's cutout clusters nearest first by the view depth of their box, so that a hidden cutout pixel leaves before its texture is read; true by default, on every scene. false keeps the clusters unordered.",
   depthBucketsMinZ: `Depth in metres, a finite number above zero, at which the depth buckets start; ${RASTER_RULES.depthBucketsMinZ.default} by default. Any other value is refused.`,
   depthBucketsMaxZ: `Depth in metres, a finite number above zero, at which the depth buckets end; ${RASTER_RULES.depthBucketsMaxZ.default} by default. Any other value is refused.`,
 })

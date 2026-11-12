@@ -42,8 +42,14 @@ function field(name: Field): ObjectFieldSchema {
   return { ...schema, ...given, description: `${schema.description}${own}` }
 }
 
+/** The schema of each field of the spring arm, by name. */
+type FieldSchemas = {
+  // Over the settings' own keys, never a `Record` of them: each keeps its comment there.
+  readonly [K in keyof SpringArmSettings]-?: ObjectFieldSchema
+}
+
 /** The spring arm's fields, by name (`SpringArmSettings`). */
-export const SPRING_ARM_SCHEMA: Readonly<Record<Field, ObjectFieldSchema>> = /* @__PURE__ */ (() =>
+export const SPRING_ARM_SCHEMA: FieldSchemas = /* @__PURE__ */ (() =>
   Object.fromEntries(
     (Object.keys(SPRING_ARM_DEFAULTS) as Field[]).map((name) => [name, field(name)]),
-  ) as Record<Field, ObjectFieldSchema>)()
+  ) as FieldSchemas)()

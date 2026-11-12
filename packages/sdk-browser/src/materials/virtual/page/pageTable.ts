@@ -1,4 +1,5 @@
-import { lastAtMost } from '../../../../../math/src/scalar/search.ts'
+import { floorLog2 } from '../../../../../math/src/scalar/integers.ts'
+import { bucketsOf, lastAtMostIn } from '../../../../../math/src/scalar/search.ts'
 import {
   entryLevel,
   MAX_LEVELS,
@@ -94,6 +95,9 @@ type Table = {
   layouts: TileLayout[]
   words: Uint32Array<ArrayBuffer>
   bases: number[]
+  /** The textures by entry: `bucketsOf(bases, entries, bucketShift)`, the mean texture's entries a bucket. */
+  buckets: Int32Array
+  bucketShift: number
   entries: number
   entriesAt: number
   uploads: ReturnType<typeof createPageUploads>
@@ -128,7 +132,17 @@ function pageTable(layouts: TileLayout[], feedbackOffset: number): Table {
     for (let level = 1; level < layout.tail; level++)
       words[levelsAt + slot * MAX_LEVELS + level] = entriesAt + bases[slot] + layout.offsets[level]
   }
-  return { layouts, words, bases, entries, entriesAt, uploads: createPageUploads() }
+  const bucketShift = floorLog2(Math.max(1, Math.floor(entries / Math.max(1, slots))))
+  return {
+    layouts,
+    words,
+    bases,
+    buckets: bucketsOf(bases, entries, bucketShift),
+    bucketShift,
+    entries,
+    entriesAt,
+    uploads: createPageUploads(),
+  }
 }
 
 /** The first word of texture `slot`'s siblings: the lists lie between the levels' words and the entries. */
@@ -209,8 +223,12 @@ const descend = (table: Table, key: TileKey, visit: (index: number) => boolean) 
 
 /** The tile of entry `entry`, written into `into`: its texture by the entries' bases, then its level
  *  and place. */
-function tileAt({ layouts, bases }: Table, entry: number, into: TileKey): TileKey {
-  const lo = lastAtMost(bases, entry)
+function tileAt(
+  { layouts, bases, buckets, bucketShift }: Table,
+  entry: number,
+  into: TileKey,
+): TileKey {
+  const lo = lastAtMostIn(bases, buckets, bucketShift, entry)
   const layout = layouts[lo],
     local = entry - bases[lo]
   let level = layout.tail - 1

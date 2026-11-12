@@ -86,7 +86,6 @@ export type GpuCut = {
 /** Pages whose residency flag just changed, in increasing order: a reader handed none visits
  *  every page. */
 export type ResidencyChanges = { pages: Int32Array; count: number }
-type Visit = (page: number) => void
 /** Told `true` when the shared command buffer reached the queue, `false` when the image dropped it. */
 export type SelectionSubmission = (submitted: boolean) => void
 export type GpuSelection = JoinedObject & {
@@ -224,6 +223,12 @@ export type GpuSelection = JoinedObject & {
   placementExtent(): readonly number[]
   /** Parks placement `world` — its root enters no descent queue — or takes it back. */
   parkWorld(world: number, parked: boolean): void
+  /** Placement `world`, parked while it waits on its hand-over, `held` of its pages resident, walked
+   *  by the camera's cut for the pages its view reads and never drawn, or let go when `asking` is
+   *  false (`../../geometry/dag/asking.ts`): the revision of the list it entered at — or was asked
+   *  again at, holding more pages resident than as it was last asked for —, none while the list is
+   *  full, for a placement drawn, or let go. */
+  askWorld(world: number, asking: boolean, held?: number): number | undefined
   /** Writes placement `world`'s root mark word (`ClusterRoot.mark`, its reach above, `rootMark`). */
   markWorld(world: number, mark: number): void
   /** Placement `world` is drawn at `distance` from now on, at every distance when none
@@ -265,8 +270,8 @@ export type GpuSelection = JoinedObject & {
    *  placement and its rank there: an actor's or a placement's turned to draw or to hide
    *  (`../../geometry/dag/worlds/worldSwitched.ts`); none without a world. */
   switchedPages(visit: (world: number, rank: number) => void): void
-  /** True when the cut's residency moved; each page whose readiness did goes to `moved`. */
-  updateResidency(resident: PageResidency, changes?: ResidencyChanges, moved?: Visit): boolean
+  /** True when the cut's residency moved. */
+  updateResidency(resident: PageResidency, changes?: ResidencyChanges): boolean
   /** The cut rule's `resident(c)` of `page`, then `resident(childGroup(c))` (`geometry/cut/rule.ts`). */
   isReady(page: number): boolean
   isChildReady(page: number): boolean

@@ -258,6 +258,24 @@ export function chainCompiled(...chain: readonly (PreparedPipeline<unknown> | un
   return ready
 }
 
+/** Whether no pipeline of the classes `keys` of `classes`, nor of their twins of `twins` where given
+ *  (`ShadeClasses.cards`), still compiles: each started now where it was not
+ *  (`PreparedPipeline.start`), every one whatever the first answers, none asked — no frame waits on
+ *  them. One the device refused counts as landed: what binds it draws without it, as a class
+ *  refused is skipped (`dispatchClasses`). What a wait no frame holds on reads: nothing allocated. */
+export function classesLanded(
+  classes: { of(key: number): Pick<PreparedPipeline<unknown>, 'start'> },
+  keys: readonly number[],
+  twins?: { of(key: number): Pick<PreparedPipeline<unknown>, 'start'> },
+) {
+  let landed = true
+  for (let at = 0; at < keys.length; at++) {
+    if (classes.of(keys[at]).start().pending) landed = false
+    if (twins?.of(keys[at]).start().pending) landed = false
+  }
+  return landed
+}
+
 /** Whether the compile of any pipeline of a chain is in flight. */
 export const chainPending = (...chain: readonly (PreparedPipeline<unknown> | undefined)[]) =>
   chain.some((stage) => stage?.pending)

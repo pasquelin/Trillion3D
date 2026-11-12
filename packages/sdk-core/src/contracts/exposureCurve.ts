@@ -33,14 +33,23 @@ export type ExposureCurveExtrapolation =
 /** A key with its settings, each but `ev` and `compensation` optional: linear, tangents 0, auto
  *  tangents, no weights. With `tangentMode` `user`, a tangent left out takes the other's value. */
 export interface ExposureCurveKeyObject {
+  /** The EV100 the key sits at. */
   ev: number
+  /** The stops added to the target at this key: 0 no change, 1 twice as bright. */
   compensation: number
+  /** How the key runs to the next: linear where left out. */
   interpolation?: ExposureCurveInterpolation
+  /** How the tangents are set: `auto` where left out. */
   tangentMode?: ExposureCurveTangentMode
+  /** Which tangents carry a weight: none where left out. */
   weightMode?: ExposureCurveWeightMode
+  /** The slope of the tangent arriving at the key; 0 where left out. */
   arriveTangent?: number
+  /** The slope of the tangent leaving the key; 0 where left out. */
   leaveTangent?: number
+  /** The weight of the tangent arriving at the key; 0 where left out. */
   arriveWeight?: number
+  /** The weight of the tangent leaving the key; 0 where left out. */
   leaveWeight?: number
 }
 /** A key as a host writes it: the pair `[ev, compensation]`, linear, or an object. */
@@ -48,8 +57,11 @@ export type ExposureCurveKeyOption =
   readonly [ev: number, compensation: number] | ExposureCurveKeyObject
 /** A curve with its extrapolations (both `constant` where left out). */
 export interface ExposureCurveObject {
+  /** The keys, in any order. */
   keys: readonly ExposureCurveKeyOption[]
+  /** What the curve does before its first key: `constant` where left out. */
   before?: ExposureCurveExtrapolation
+  /** What the curve does after its last key: `constant` where left out. */
   after?: ExposureCurveExtrapolation
 }
 /** The curve as a host writes it: keys in any order, or an object; `null` or `false` name none. */

@@ -20,11 +20,19 @@ import {
  *  under which an instanced skinned object stops animating — the diameter of its bounds over the
  *  view's height —, the banks' keys blended, the world's own pace. */
 export const ANIMATION_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegative('animationMinScreenSize', 0.1),
-    flag('animationBankInterpolation', true),
-    number('animationBankTimeScale', 1, ANY),
-  ] as const))()
+  rulesOf({
+    /** The screen size — an instanced skinned object's bounds' diameter over the view's height —
+     *  under which it stops animating and is drawn in its rest pose; an object's own
+     *  skinnedInstance.animationMinScreenSize overrides it. Takes a finite number of at least 0.
+     *  @defaultValue 0.1 */
+    animationMinScreenSize: nonNegative('animationMinScreenSize', 0.1),
+    /** Whether a bank's track blends its two nearest keys; false, its pose is its earlier key's.
+     *  @defaultValue true */
+    animationBankInterpolation: flag('animationBankInterpolation', true),
+    /** Scale of the world's seconds the banks' tracks advance by: 1 their own pace, 0 held.
+     *  @defaultValue 1 */
+    animationBankTimeScale: number('animationBankTimeScale', 1, ANY),
+  }))()
 /** The animation setting `field` of a runtime's context (`contextReader`): its default where the
  *  context holds none. */
 export const readAnimationSetting = /* @__PURE__ */ contextReader(ANIMATION_RULES)

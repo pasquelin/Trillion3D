@@ -7,6 +7,7 @@ import { WORLD_ROOT_MARK } from '../worlds/worldLinks.ts'
 import { DRAW_MARKS, ROOT_PARENT_MARK } from '../frameTable.ts'
 import {
   flushRuntime,
+  askRoot,
   parkRoot,
   updateRuntimeResidency,
   writeDrawDistance,
@@ -203,6 +204,7 @@ type PlacementsFace = JoinedObject &
     | 'appendRoots'
     | 'fitsRoots'
     | 'parkWorld'
+    | 'askWorld'
     | 'markWorld'
     | 'drawDistanceWorld'
     | 'rootParentWorld'
@@ -231,6 +233,7 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
     appendRoots: (roots) => appendRoots(run, roots),
     fitsRoots: (roots) => fitsDagRoots(resources.packed, roots),
     parkWorld: (w, parked) => live() && parkRoot(run, w, parked),
+    askWorld: (w, asking, held) => (live() ? askRoot(run, w, asking, held) : undefined),
     // A placement of the world DAG keeps its mark (`WORLD_ROOT_MARK`), one that names a draw
     // distance its bits (`DRAW_MARKS`, `drawDistanceWorld`) and an instance of an assembly its own
     // (`ROOT_PARENT_MARK`, `rootParentWorld`), whatever the root's bits.
@@ -291,7 +294,7 @@ type CutFace = Pick<
 export function selectionCut(run: DagRun, live: () => boolean, syncTables: () => void): CutFace {
   const { resources, state, uploadResidency } = run
   return {
-    updateResidency: (next, changes, moved) => updateRuntimeResidency(run, next, changes, moved),
+    updateResidency: (next, changes) => updateRuntimeResidency(run, next, changes),
     isReady: (page) => uploadResidency.isReady(page),
     isChildReady: (page) => uploadResidency.isChildReady(page),
     recut() {

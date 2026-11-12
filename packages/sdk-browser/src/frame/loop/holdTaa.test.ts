@@ -67,6 +67,21 @@ test('a quiet view whose history is whole is held on the image it last drew, unt
   assert.equal(frame.hasHistory, true)
 })
 
+// The analysis drawn on the step its targets hold while the programs of the one asked compile
+// (`drawnWork`): a whole history is no rest, the view draws on until it swaps — no compile that lands
+// wakes a held view.
+test('a quiet view whose analysis waits to swap to the step asked draws on, its history whole', () => {
+  const { rt, frame } = temporalRt()
+  const { device } = fakeDevice()
+  accumulate(frame, 22)
+  drawFinalImage(rt, device)
+  frame.swapPending = true
+  for (let i = 0; i < 3; i++) assert.equal(holdWebgpuFrame(rt, device), false)
+  frame.swapPending = false
+  drawFinalImage(rt, device)
+  assert.equal(holdWebgpuFrame(rt, device), true, 'swapped, its history whole: held')
+})
+
 test('a view that does not accumulate holds its quiet frame', () => {
   const { rt } = temporalRt()
   const { device } = fakeDevice()

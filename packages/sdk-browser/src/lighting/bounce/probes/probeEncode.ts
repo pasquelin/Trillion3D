@@ -75,6 +75,31 @@ function fillWork(work: PoolWork, cache: ScreenProbeSettings['cache']) {
   work.translucent = cache.translucentMark
 }
 
+/** The parameters of image `frame` from the settings `now`: the pool's work, and the levels' uniform — the image, its noise phase
+ *  (`phase`'s, or `frame` where none is named), the viewpoint, the rays' reach, the cache's least trace, the pre-exposure and, under
+ *  an orthographic view, the direction it looks along (`forward`). */
+function writeImageParams(
+  parts: ProbeParts,
+  work: PoolWork,
+  now: ScreenProbeSettings,
+  frame: number,
+  phase: (() => number) | undefined,
+  viewpoint: ArrayLike<number>,
+  preExposure: number,
+  forward: ArrayLike<number> | undefined,
+) {
+  fillWork(work, now.cache)
+  parts.uniform.write(
+    frame,
+    phase ? phase() : frame,
+    viewpoint,
+    now.values.screenProbeMaxTraceDistance,
+    now.cache.minTraceScale,
+    preExposure,
+    forward,
+  )
+}
+
 /** What the radiance cache reads of the image besides the probes' queue: the lights, the sky light, the surface cache's reads, the eye, the scene's rays and the pre-exposure. */
 interface QueuedInputs {
   lights: GPUBuffer
@@ -118,6 +143,9 @@ export function createProbeEncoder(
   lights: () => GPUBuffer,
   /** The screen probes' settings, which the radiance cache follows: read at each image. */
   settings: () => ScreenProbeSettings,
+  /** The image's noise phase, which the rays, the marks and the cache's dither turn on (`ProbeOptions.phase`): the pool's own image
+   *  count where none is named. */
+  phase?: () => number,
 ) {
   const { cascades, pool } = parts
   let frame = 0
@@ -156,15 +184,7 @@ export function createProbeEncoder(
     ) {
       const now = settings()
       frame++
-      fillWork(work, now.cache)
-      parts.uniform.write(
-        frame,
-        viewpoint,
-        now.values.screenProbeMaxTraceDistance,
-        now.cache.minTraceScale,
-        preExposure,
-        forward,
-      )
+      writeImageParams(parts, work, now, frame, phase, viewpoint, preExposure, forward)
       queueImage(parts, now, work, encoder, surface, {
         lights: lights(),
         sky,

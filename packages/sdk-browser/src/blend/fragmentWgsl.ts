@@ -42,18 +42,23 @@ const blendLayerText = (o: StageOptions) => `${blendDiagnosticText(o.shade.copie
 // A blend layer's surface, its stages' one prologue after their derivatives \`g\`: \`kept\` false for
 // a fragment the material rejects (\`blendKeeps\`), or a dashed line's gap (\`lineDash\`: its distance
 // along the line rides the first coordinate), or a clear one (\`blendClear\`), which the stage discards
-// before anything else is read; else its lobes begun and its surface (\`blendSurface\`).
+// before anything else is read; else its surface begun (\`blendLayerBegin\`).
 struct BlendLayer{kept:bool,s:BlendSurface,}
 // Whether the fragment lays nothing: a layer weighed by its opacity, of none. A decal is mostly that,
 // and each layer of them would light the pixel for nothing.
 fn blendClear(in:VSOut,base:vec4f)->bool{return (${modeIs('normal', 'additive')})&&blendAlpha(in,base)<=0.0&&!${materialFlagOf('sky')};}
+// The surface of a fragment its stage keeps, of base sample \`base\`: its lobes begun, then its surface
+// (\`blendSurface\`). A blend layer's (\`blendLayer\`) and the single-layer water's (\`waterFragment\`).
+fn blendLayerBegin(in:VSOut,front:bool,g:BlendGrads,base:vec4f)->BlendSurface{
+ blendPhysicalBegin(in,g);
+${stageLobes(o) && o.graphs ? ' blendGraphLobes(g.graph);\n' : ''} return blendSurface(in,front,g,base);
+}
 fn blendLayer(in:VSOut,front:bool,g:BlendGrads)->BlendLayer{
  var l:BlendLayer;
  let base=blendBase(in,g);
  if(!blendKeeps(in,base,front)||!lineDash(in.uv.x,in.alphaAo.zw)||blendClear(in,base)){return l;}
- blendPhysicalBegin(in,g);
-${stageLobes(o) && o.graphs ? ' blendGraphLobes(g.graph);\n' : ''} l.kept=true;
- l.s=blendSurface(in,front,g,base);
+ l.kept=true;
+ l.s=blendLayerBegin(in,front,g,base);
  return l;
 }
 // The layer's surface model, thin back, merged coat, declared specular and lobes, set before any light, bounce or

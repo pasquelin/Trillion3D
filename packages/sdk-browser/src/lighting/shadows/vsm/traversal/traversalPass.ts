@@ -37,7 +37,11 @@ import { CULL_MIN_LOD_OFF, DAG_UNIFORM_BYTES } from '../../../../geometry/dag/sh
 import { OCCLUSION_TWO_PASS } from '../../../../geometry/dag/shader/occlusionWgsl.ts'
 import { viewWord } from '../../../../geometry/dag/viewLayout.ts'
 import { entryWords } from '../../../../geometry/dag/shader/descentShape.ts'
-import { flagShapeWords } from '../../../../geometry/dag/flagSections.ts'
+import {
+  flagSectionStart,
+  flagShapeWords,
+  type FlagShape,
+} from '../../../../geometry/dag/flagSections.ts'
 import { vsmComputePipe } from '../passKit.ts'
 import {
   vsmBindGroupEntries,
@@ -105,6 +109,8 @@ export function vsmDescentPipes(device: GPUDevice, layout: VsmLayout) {
   return {
     views: pipe(VSM_DESCENT_ENTRY.views),
     prepare: pipe(VSM_DESCENT_ENTRY.prepare),
+    classes: pipe(VSM_DESCENT_ENTRY.classes),
+    cellClasses: pipe(VSM_DESCENT_ENTRY.cellClasses),
     levels: VSM_DESCENT_ENTRY.levels.map((entry) => pipe(entry, sighted)),
     postPrepare: pipe(VSM_DESCENT_ENTRY.postPrepare),
     postNodes: pipe(VSM_DESCENT_ENTRY.postNodes, sighted),
@@ -146,6 +152,10 @@ export interface VsmDescent {
    *  (`clearVsmDescent`). */
   lightsAt: number
   lightBytes: number
+  /** The word its views' list starts at in its `work` (`clearVsmDescent`), and the one the pages it
+   *  lists start at in its flags (`flagSectionStart`, section 1: the candidates read them there). */
+  viewBase: number
+  listedBase: number
 }
 
 const descents = new WeakMap<VsmResources, VsmDescent>()
@@ -190,6 +200,8 @@ function descentOf(res: VsmResources, device: GPUDevice): VsmDescent {
     queueCap: 0,
     lightsAt: 0,
     lightBytes: 0,
+    viewBase: 0,
+    listedBase: 0,
   }
   descents.set(res, d)
   return d
@@ -206,26 +218,42 @@ export function vsmDescentGrowth(res: VsmResources, scene: VsmDescentScene, size
   )
 }
 
+/** What `listBytes` gives, and the flags' shape it read them at: rewritten by each call, read at once. */
+const listed = { queueCap: 0, flags: 0, out: 0, work: 0, viewBase: 0, lightBase: 0 }
+const flagShape: FlagShape = { queueWords: 0, candCap: 0, nodeBudget: 0 }
+
 /** The descent's queue words — every view's queue 0 and the entries no budget bounds, then the
  *  nodes it opens — and its lists' bytes: its flags (the queue, the listed pages and the nodes held
- *  for the post pass, as many as the queue's entries), its readout, its work (the frame counters,
- *  the views' list, the frame's lights, the pages' mask: `counterBase`). */
+ *  for the post pass, as many as the queue's entries; their shape in `flagShape`), its readout, its
+ *  work (the frame counters, the views' list, the frame's lights, the pages' mask, the placement
+ *  tree's classes behind the word that says they are made: `counterBase`). */
 function listBytes(
   { info }: VsmDescentScene,
   { views, lights, nodeBudget, candCap }: DescentSizes,
 ) {
   const queueCap = entryWords(VSM_DESCENT_SHAPE) * (info.entries * views + nodeBudget)
-  return {
-    queueCap,
-    flags: 4 * flagShapeWords({ queueWords: queueCap, candCap, nodeBudget }),
-    out: 4 * copiedWords(info.listCap),
-    work:
-      4 *
-      (FRAME_COUNTERS + 1 + views + VSM_LIGHT_WORDS * lights + info.blockCount * BLOCK_MASK_WORDS),
-    viewBase: FRAME_COUNTERS,
-    lightBase: FRAME_COUNTERS + 1 + views,
-  }
+  flagShape.queueWords = queueCap
+  flagShape.candCap = candCap
+  flagShape.nodeBudget = nodeBudget
+  listed.queueCap = queueCap
+  listed.flags = 4 * flagShapeWords(flagShape)
+  listed.out = 4 * copiedWords(info.listCap)
+  listed.work =
+    4 *
+    (FRAME_COUNTERS +
+      1 +
+      views +
+      VSM_LIGHT_WORDS * lights +
+      info.blockCount * BLOCK_MASK_WORDS +
+      1 +
+      treeNodes(info))
+  listed.viewBase = FRAME_COUNTERS
+  listed.lightBase = FRAME_COUNTERS + 1 + views
+  return listed
 }
+
+/** The nodes of the placement tree the descent walks, none without one: its cells, then its groups. */
+const treeNodes = ({ tree }: VsmDescentScene['info']) => (tree ? tree.cells + tree.groups : 0)
 
 /** The raster's lists the descent uses: the parameters' window, the counters and the placements'
  *  words, which it binds, and the frame's lights, which it copies into its `work` (`RenderListGroups`,
@@ -241,7 +269,7 @@ export interface VsmDescentLists {
  * The descent of `res` made ready for a frame of `sizes`: its pipes, its lists grown, its uniform
  * block written — the main view's (`CutTables.descent.block`), the descent's caps in place of the
  * cut's, the two-pass occlusion where the previous frame's pyramid is kept, no filter —, its groups made again when what they bind
- * moved. Returns the descent and the word its views' list starts at.
+ * moved, where its views' list and its listed pages start written (`viewBase`, `listedBase`). Returns the descent.
  */
 export function prepareVsmDescent(
   res: VsmResources,
@@ -272,6 +300,8 @@ export function prepareVsmDescent(
   d.queueCap = bytes.queueCap
   d.lightsAt = 4 * bytes.lightBase
   d.lightBytes = VSM_RENDER_LIGHT_BYTES * sizes.lights
+  d.viewBase = bytes.viewBase
+  d.listedBase = flagSectionStart(1, flagShape)
   writeBlock(d, info, sizes, twoPass)
   const next = d.culling.next
   next.length = 0
@@ -282,7 +312,7 @@ export function prepareVsmDescent(
   // moved (`lists` is the object the raster holds its list groups in).
   d.lists = lists
   d.vsm = vsmPerFrameSet(d.vsmSets, res, vsmGroup, d, lists)
-  return { descent: d, viewBase: bytes.viewBase }
+  return d
 }
 
 /** The uniform block: the main view's, with the descent's caps — its queue, its listed pages, the
@@ -295,7 +325,9 @@ function writeBlock(
   twoPass: boolean,
 ) {
   const W = viewWord
-  d.block.set(info.block.subarray(0, d.block.length))
+  // The cut's words copied one by one: no view of its block is made a frame.
+  const words = Math.min(d.block.length, info.block.length)
+  for (let k = 0; k < words; k++) d.block[k] = info.block[k]!
   d.block[W('queueCap')] = d.queueCap
   d.block[W('candCap')] = sizes.candCap
   d.block[W('nodeBudget')] = sizes.nodeBudget
@@ -346,8 +378,8 @@ function vsmGroup(res: VsmResources, d: VsmDescent) {
 
 /** The views' count cleared and the frame's lights copied into the work (`descentLight`), out of the
  *  pass: the views kernel counts from none, over the lights as this frame wrote them. */
-export function clearVsmDescent(encoder: GPUCommandEncoder, d: VsmDescent, viewBase: number) {
-  encoder.clearBuffer(d.work!, viewBase * 4, 4)
+export function clearVsmDescent(encoder: GPUCommandEncoder, d: VsmDescent) {
+  encoder.clearBuffer(d.work!, d.viewBase * 4, 4)
   encoder.copyBufferToBuffer(d.lists!.lights, 0, d.work!, d.lightsAt, d.lightBytes)
 }
 
@@ -369,10 +401,12 @@ function arm(pass: GPUComputePassEncoder, d: VsmDescent) {
 }
 
 /**
- * The descent in `pass` for `extent` over `info`'s levels: the views, queue 0, the levels, and the
- * close, which hands the casters' kernel its pages; the casters' dispatch reads its arguments from
- * `descent.args` (`DAG_ARGS.cand`), armed last. `occlusion` is the group of the previous frame's
- * pyramid and tables, which the levels judge a node by, or a blank one.
+ * The descent in `pass` for `extent` over `info`'s levels: the views, queue 0, the placement tree's
+ * classes (a workgroup a group, then a workgroup a cell: a cell is judged by what it holds, untested
+ * until both kernels ran), the levels, and the close, which hands the casters' kernel its pages; the
+ * casters' dispatch reads its arguments from `descent.args` (`DAG_ARGS.cand`), armed last.
+ * `occlusion` is the group of the previous frame's pyramid and tables, which the levels judge a
+ * node by, or a blank one.
  */
 export function encodeVsmDescent(
   pass: GPUComputePassEncoder,
@@ -393,6 +427,13 @@ export function encodeVsmDescent(
   dispatchRows(pass, ceilDiv(Math.max(1, extent.lights), WORKGROUP_THREADS))
   pass.setPipeline(prepare.pipeline)
   dispatchRows(pass, ceilDiv(Math.max(1, seeds, info.liveBlocks), WORKGROUP_THREADS))
+  const { classes, cellClasses } = pipes
+  if (info.tree && classes.pipeline && cellClasses.pipeline) {
+    pass.setPipeline(classes.pipeline)
+    dispatchRows(pass, info.tree.groups)
+    pass.setPipeline(cellClasses.pipeline)
+    dispatchRows(pass, Math.max(1, info.tree.cells))
+  }
   pass.setPipeline(first)
   dispatchRows(pass, ceilDiv(Math.max(1, seeds), WORKGROUP_THREADS))
   encodeLevels(pass, d, 1, info.levels, VSM_RENDER_FIRST_SLOT)

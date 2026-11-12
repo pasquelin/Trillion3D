@@ -29,12 +29,36 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
    `geometry/selection/writtenItems.ts`), up to half of them, in the order a walk of them all takes;
 2. the atlases are made at the settings' size;
 3. the cache updates for the camera (`updateSurfaceCache`: pages captured nearest first, at most
-   `surfaceCacheCardCapturesPerFrame`; the law asks only the mesh cards whose answers may have changed,
-   `planMemo.ts`); changes go to the **tables** (`tables.ts`), one storage buffer:
+   `surfaceCacheCardCapturesPerFrame`); changes go to the **tables** (`tables.ts`), one storage buffer:
    header, mesh cards, cards, page table, page records, placement-to-mesh-cards table;
 4. captured pages are drawn, shaded, resolved, copied in one compute pass (`SURFACE_CACHE_PASS`,
    `surfaceCache` stage of the profile).
 
+- **What a frame walks** (`eyeTravel.ts`, `placementCull.ts`, `requests.ts`, `planMemo.ts`; the cull's memory is made by `createCulling` in `placementTable.ts`, the law's by `createLaw` in `planMemo.ts`). A distance to a box that holds still moves
+  no more than the eyes, so an odometer adds, each image, how far the eye that moved most went. Two answers keep, by
+  index, the reading they hold until, in the engine's monotone expiry queue (`math/src/sequence/expiryQueue.ts`), so
+  that an image reads the answers it passes, not all it holds: a placement's verdict (mesh cards or none,
+  `cullPlacements`) and the law's answers about a mesh cards (each card's level, and the request and distance bin of
+  each card waiting for atlas room, `planRequests`); a placement whose axes stand a hair off a right angle holds them
+  for the longest step its turn may make of the eyes' in the world. An image judges again only the placements whose verdict the eyes may have passed,
+  those made, moved, given or robbed of mesh cards, and those still waiting to be given or to lose them (their exact
+  distance decides their turn); it asks the law only about the mesh cards whose answers the eyes may have passed
+  (first measured again in their own space), and those made, moved or one of whose cards got its coarsest mip. The
+  waiting requests are served again as they were, in the order of the mesh cards. Other eyes (one more, one less, or
+  one that is not a point), other limits of the law, translucent placements wanted, or a jump that passes most answers
+  at once ask everything again, in one walk (`cacheWalkCost.test.ts` counts it: every placement judged and every card
+  asked once, no answer read one by one; a walk a share of them, a still image nothing, and no list made, the
+  feedback's finer pages included). Decisions, requests and their order are those of a walk of everything at every
+  image (`cacheWalk.test.ts`, the proof of their order and identity); on the engine, every image decides as the full
+  walk, the atlas is its to the pixel, and the image lies within the house's bounds where the eye stands still
+  (`tests/gpu/lighting/cache-walk.gpu.ts`). A still view over a still world judges and asks nothing. `metrics.surfaceCache` counts what an image walked: `placementsPolled`,
+  `placementsCulled`, `cardsAsked`, and the `answersRead` to find them. The cull reads flat tables, not the placements'
+  records (`placementTable.ts`): by id, each placement's box, greater half side, order, flags and last distance, typed
+  arrays written when it is made, moved, given or robbed of mesh cards, or removed; one that wants cards at no
+  distance is not measured. Its adds and removes, the law's hidden cards and the feedback's finer pages and their
+  requests are kept across images under a count; the one object the cull makes is the placements' iterator, at a walk
+  of them all (`flatCull.test.ts`: the full walk's decisions, a verdict an ulp either side of its turn, refused cards,
+  no list nor request made).
 - **What holds still costs nothing.** A page is captured again only when what the cards draw changed: a material
   (`recapture`), or what landed, a tile or a page of geometry, once the stream of them stops and the view holds still (`landingFollow.ts`), when every page
   is drawn again within `surfaceCacheCardCaptureRefreshFraction` of the budget. A still view is not held before they are (`cardsOwed`).

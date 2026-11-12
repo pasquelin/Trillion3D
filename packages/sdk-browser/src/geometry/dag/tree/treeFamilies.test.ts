@@ -77,7 +77,7 @@ test('on every family the tree cuts as the flat descent and tests no more placem
       packedWorldsToRenderOrigin(dag, roots, uniforms.cameraWorld)
       const cut = (tree: boolean) => {
         const packed = tree ? dag : { ...dag, placementTree: undefined }
-        const result = evaluateDagSelectionKernel(packed, uniforms)
+        const result = evaluateDagSelectionKernel(packed, uniforms, [])
         const flags = dagOracleDescent(packed, dagViewFrames(packed, uniforms))
         let reached = 0
         for (let w = 0; w < roots.length; w++) if (flags.at(w, packed.rootBases[w]) !== 1) reached++

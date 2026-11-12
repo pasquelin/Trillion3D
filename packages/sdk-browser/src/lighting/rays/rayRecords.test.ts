@@ -43,6 +43,8 @@ function rig() {
       { pageBase: 0, pageCount: 1 },
       { pageBase: 1, pageCount: 1 },
     ],
+    // Two page arrays, each its placement's.
+    shares: [0, 1],
     recordShift: new Uint32Array([3, 4]),
   } as unknown as CutTables
   return { records: createRayRecords(rt), tables, slots }

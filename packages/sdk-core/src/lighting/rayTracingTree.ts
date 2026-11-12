@@ -34,9 +34,13 @@ const BINS = 16
 
 /** The tree of a mesh: its nodes and its triangles as the words the GPU reads (`RayTracing.nodes`, `RayTracing.triangles`), and the box of its triangles. */
 export interface RayTracingTree {
+  /** The nodes as words the GPU reads, laid breadth first. */
   readonly nodes: Uint32Array
+  /** The triangles of the leaves, as words the GPU reads. */
   readonly triangles: Uint32Array
+  /** The low corner, in metres, of the box that holds every triangle of the mesh. */
   readonly low: readonly [number, number, number]
+  /** The high corner, in metres, of the box that holds every triangle of the mesh. */
   readonly high: readonly [number, number, number]
 }
 

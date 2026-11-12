@@ -27,12 +27,15 @@ const kindCounts = (n: KindTallies) => ({
   get locals() {
     return n.locals
   },
+  /** The directional lights that cast a shadow. */
   get shadowedSuns() {
     return n.shadowedSuns
   },
+  /** The point, spot and rectangle lights that cast a shadow. */
   get shadowedLocals() {
     return n.shadowedLocals
   },
+  /** The rectangle lights. */
   get rects() {
     return n.rects
   },

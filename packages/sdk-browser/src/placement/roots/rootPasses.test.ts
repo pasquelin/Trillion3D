@@ -1,7 +1,8 @@
 // The roots' pass settles its command buffer whatever the end of its compute pass or the drop of the encoder throws
 // (`rootPasses.ts`): an encoder left open would hold every resource retired meanwhile. A cut's tree
 // has its kernels compiled ahead, no frame waiting for them (`startRootPasses`), and every session
-// the root boxes kernel, a session opened on no root included.
+// the root boxes kernel, a session opened on no root included. The root boxes pass names the
+// shadows' diff the roots it derives (`rootBoxes.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -10,7 +11,8 @@ import { createImagePart } from '../../frame/render/encoder.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { sendRootWorlds } from './rootWorlds.ts'
 import { askRootPasses, rootsOnGpu, startRootPasses } from './rootPasses.ts'
-import { rootBoxesKernel } from './rootBoxes.ts'
+import { encodeRootBoxes, noteDerived, rootBoxesKernel } from './rootBoxes.ts'
+import { movedList, noteMovedRank, takeMoved } from './rootMoves.ts'
 import {
   heldCompiles,
   noteFirstImage,
@@ -81,6 +83,31 @@ test('a roots pass whose encoder cannot be dropped reports the release and keeps
   })
   assert.throws(() => rootsOnGpu(f.rt).roots({ view: {} as GPUTextureView } as never), /end failed/)
   assert.deepEqual(f.failures, ['roots-pass-end-failed', 'roots-pass-abandon-failed'])
+})
+
+// The shadows' diff walks the roots whose boxes the pass derived (`castDiffList.ts`): the roots named, or every root,
+// and the frame's composed ones; every root while a world moved that the pass could not follow, whose digest the diff reads.
+test('the roots pass names the shadows’ diff the roots whose boxes it derives, and every root while it cannot derive them', () => {
+  const list = movedList()
+  list.whole = false
+  noteDerived(list, Int32Array.of(2, 5), Int32Array.of(7, 9, 11), 2)
+  assert.deepEqual([...takeMoved(list)!], [2, 5, 7, 9], 'the named, the composed the frame listed')
+  noteDerived(list, undefined, Int32Array.of(7), 1)
+  assert.equal(takeMoved(list), undefined, 'a pass over every root')
+  const { device } = fakeDevice()
+  const rt = {
+    rootWorlds: { worlds: {}, held: 4, roots: movedList() },
+  } as never as Parameters<typeof encodeRootBoxes>[0]
+  rt.rootWorlds!.roots.whole = false
+  noteMovedRank(rt.rootWorlds!.roots, 1)
+  // The kernel not compiled yet: the root waits in its list, and the diff walks every root.
+  encodeRootBoxes(rt, device as unknown as GPUDevice, {} as never, false, {} as GPUTextureView)
+  assert.deepEqual([rt.rootBoxes!.derived.whole, rt.rootBoxes!.written], [true, 0])
+  assert.equal(rt.rootWorlds!.roots.ranks.count, 1)
+  // A list the diff took since, the kernel still not there: every root again, not the list made with the pass.
+  rt.rootBoxes!.derived.whole = false
+  encodeRootBoxes(rt, device as unknown as GPUDevice, {} as never, false, {} as GPUTextureView)
+  assert.equal(rt.rootBoxes!.derived.whole, true, 'every root once the diff took them')
 })
 
 test("what no frame waits for compiles the kernels of its cut's tree, its leaves' and its refit's of its width: the tree fits once they landed, keeping its open boxes meanwhile", async () => {

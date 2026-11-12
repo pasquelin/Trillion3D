@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MS, timer } from './imageTimer.fixture.ts'
+import { frameOf, MS, sampledImage, timedSession, timer } from './imageTimer.fixture.ts'
 import { createTimeline } from './timeline.ts'
+import { openTime } from '../window.ts'
 import { PAUSE_MS } from '../../../frame/refreshClock.ts'
 
 /** A device span from `begin` to `end` ms. */
@@ -84,4 +85,23 @@ test('a timeline that went backwards, or a pause, publishes no idle; a zero idle
   // The ceiling: the refresh clock's pause, one rule for a gap that is no frame.
   assert.equal(after(3 + PAUSE_MS, 200 + PAUSE_MS), PAUSE_MS)
   assert.equal(after(4 + PAUSE_MS, 200 + PAUSE_MS), null, 'a pause')
+})
+
+test('a device without `timestamp-query` publishes no idle: the metric and the frame time read none, never a 0', async () => {
+  const session = timedSession({ supported: false })
+  const { rt, time } = session
+  const reader = openTime(time)
+  // Three images 4 ms apart on the device: timed, the second and the third would each read 4.
+  for (let k = 1; k <= 3; k++) frameOf(rt, () => sampledImage(session, 10 * k, 10 * k + 6))
+  await reader.flush()
+  const { images, gpu } = reader.read()!
+  reader.close()
+  assert.equal(rt.timing.gpuTiming!.stats().reason, 'timestamp-query-unavailable')
+  assert.deepEqual(
+    images.map(({ gpuMs }) => gpuMs),
+    [null, null],
+    'two frames read, the last left for the next read, none timed',
+  )
+  assert.equal(rt.timing.lastGpuIdleMs, null, 'the metric (`FrameMetrics.gpuIdleMs`): none')
+  assert.equal(gpu.idleAtMost, null, 'the frame time (`TimeWindow.gpu.idleAtMost`): none')
 })

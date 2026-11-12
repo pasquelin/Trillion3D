@@ -56,10 +56,13 @@ export interface GpuTimerStats {
   sampleEveryFrames: number
   /** Images opened for a measure; those whose readback came back; those given up unread. */
   sampledFrames: number
+  /** Images whose readback ended, with a sample or a failure, over every measure. */
   completedSamples: number
+  /** Images that outgrew the timer and were not read at all, over every measure. */
   droppedSamples: number
   /** Pairs of timestamps that could not be read, and pairs no pass wrote (a pass the driver skipped), over every measure. */
   invalidSamples: number
+  /** Pairs of timestamps no pass wrote (a pass the driver skipped), over every measure. */
   unwrittenPairs: number
   /** Images not measured, by cause: the device has no timer, the cadence, a readback still in flight, the timer disposed, an image with more
    *  passes than the timer can hold timestamps for. */
@@ -76,6 +79,8 @@ export interface GpuTimerStats {
   pending: number
   /** Readbacks in flight at most. */
   maxPending: number
+  /** The timestamps the timer holds, or the room it will be made with before its first measure;
+   *  0 with no timer. */
   queryCount: number
 }
 /** What became of an image (`FrameMetrics.frameVerdict`): `drawn`; `still`, held, the previous image
@@ -332,6 +337,8 @@ export interface FrameMetrics
    *  bound). Sampled one frame in fifteen, so they describe an earlier frame. `null` until a frame
    *  counted one. */
   voxelStepsMean?: number | null
+  /** The most DDA steps a voxel pixel's ray took, counted as `voxelStepsMean` is; `null` until a
+   *  frame counted one. */
   voxelStepsMax?: number | null
   /** Hierarchy nodes on which this frame's cut posed a test — frustum or
    *  level-of-detail decision. A node already decided and fully visible receives none:
@@ -378,6 +385,7 @@ export interface ViewFrameMetrics {
   /** What became of its image and why it was drawn, as `FrameMetrics.frameVerdict` and
    *  `drawnBecause` are the main view's. */
   frameVerdict: FrameVerdict
+  /** Why the image was drawn, by the one name that decided it; `null` when none is given. */
   drawnBecause: string | null
 }
 /** What the engine withholds now, by name: a capability the device, a setting or a program still

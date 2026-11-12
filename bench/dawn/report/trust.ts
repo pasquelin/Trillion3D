@@ -1,15 +1,16 @@
 // Whether a segment's timers can be believed: a doubt is named, never a silent number. A pass that
 // reads zero with work encoded, a timer the driver never wrote, frames left out of the GPU time
 // because a pass wrote half its pair or none was read whole, passes whose sum is not the frame, a
-// bench timer the engine's own contradicts, a frame time too dispersed to give a median.
+// bench timer the engine's own contradicts by more than half a ms, a frame time too dispersed to
+// give a median.
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import type { BenchPass, TimerCounts } from '../passes/benchPasses.ts'
 import type { NotWholeFrames, RoundNumbers, Spread } from './summary.ts'
 
-/** The most the passes' sum may differ from the frame's median, as a share of it. */
-const SUM_TOLERANCE = 0.1
-/** The most the bench's frame time may differ from the engine's own, as a share of it. */
-const ENGINE_TOLERANCE = 0.25
+/** The most the frame time (the union of the passes' spans) may leave the sum of the passes' booked
+ *  times, and the engine's own timer, ms: a stretch booked to no pass (a pass encoded late ran in
+ *  an idle an earlier end left) shows against the sum. */
+const UNION_LEEWAY_MS = 0.5
 /** The most the middle half of the frames may span, as a share of their median. */
 const DISPERSION_LIMIT = 0.25
 
@@ -53,10 +54,10 @@ export function timerDoubts(input: {
   if (frame) {
     // Means add up where medians do not: the passes' own shares are the frame's, frame by frame.
     const sum = passes.reduce((total, pass) => total + pass.mean, 0)
-    const off = Math.abs(sum - frame.mean) / frame.mean
-    if (off > SUM_TOLERANCE)
+    const apart = Math.abs(sum - frame.mean)
+    if (apart > UNION_LEEWAY_MS)
       doubts.push(
-        `passes sum ${sum.toFixed(2)} ms on average, the frame ${frame.mean.toFixed(2)} ms (${(off * 100).toFixed(0)} % apart)`,
+        `passes sum ${sum.toFixed(2)} ms on average, the frame ${frame.mean.toFixed(2)} ms (${apart.toFixed(2)} ms apart)`,
       )
     if (frame.iqr / frame.median > DISPERSION_LIMIT)
       doubts.push(
@@ -64,10 +65,10 @@ export function timerDoubts(input: {
       )
   }
   if (frame && engineFrame && engineFrame.median > 0) {
-    const off = Math.abs(frame.median - engineFrame.median) / engineFrame.median
-    if (off > ENGINE_TOLERANCE)
+    const apart = Math.abs(frame.median - engineFrame.median)
+    if (apart > UNION_LEEWAY_MS)
       doubts.push(
-        `bench timer ${frame.median.toFixed(2)} ms against the engine's ${engineFrame.median.toFixed(2)} ms (${(off * 100).toFixed(0)} % apart)`,
+        `bench timer ${frame.median.toFixed(2)} ms against the engine's ${engineFrame.median.toFixed(2)} ms (${apart.toFixed(2)} ms apart)`,
       )
   }
   return doubts

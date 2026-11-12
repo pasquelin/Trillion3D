@@ -55,6 +55,22 @@ test('an eye is compared with the streaming eyes already kept, and the list stop
   ])
 })
 
+test('an eye that is not a point is left out, the eyes after it still kept', () => {
+  const origins: Vec3[] = [[0, 0, 0]]
+  addStreamingViewOrigins(
+    origins,
+    [
+      [Number.NaN, 0, 0],
+      [300, 0, 0],
+    ],
+    THRESHOLD,
+  )
+  assert.deepEqual(origins, [
+    [0, 0, 0],
+    [300, 0, 0],
+  ])
+})
+
 test('a list already full takes nothing', () => {
   const origins: Vec3[] = [
     [0, 0, 0],

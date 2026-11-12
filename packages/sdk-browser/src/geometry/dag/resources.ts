@@ -1,9 +1,8 @@
 import type { PackedDag } from './types.ts'
 import { createDagPipeline } from './pipeline.ts'
 import { dagTables } from './dagTables.ts'
-import { cutHeldSlots, listCapFor } from './lists/listCap.ts'
+import { listCapFor } from './lists/listCap.ts'
 import { createCutOwner } from './owner/cutOwner.ts'
-import { INITIAL_VISIBLE } from './visible/layout.ts'
 import { CUT_TABLE_BYTES } from '../../session/memory/cutTableBytes.ts'
 import type { CutSteps } from './cut/cutSteps.ts'
 import { cutBuffer, cutTexture, type CutAdmission } from './cut/cutBuffers.ts'
@@ -15,6 +14,7 @@ import { createCutOcclusion, type CutOcclusion } from './occlusion.ts'
 import { cutListCaps, limitedCaps, type CutListCaps } from './lists/cutListCaps.ts'
 import { createListFeedback, listOverflowMessage } from './lists/listFeedback.ts'
 import { createRequestSize, requestBounds, type RequestBounds } from './lists/requestSize.ts'
+import { createAskingRows } from './asking.ts'
 
 /** The DAG's GPU resources once made (`createDagResources`). */
 export type DagResources = NonNullable<Awaited<ReturnType<typeof createDagResources>>>
@@ -23,19 +23,16 @@ export type DagResources = NonNullable<Awaited<ReturnType<typeof createDagResour
 export type ListNote = (message: string, details: Record<string, unknown>) => void
 
 /** What the cut's readout is sized for: the bounds of its ranks — a readout given its ranks holds
- *  them, both bounds are them —, the open-count slots placements hold and the ranks it starts at. */
+ *  them, both bounds are them —, and the ranks it starts at. */
 function readoutSizing(
   device: GPUDevice,
   packed: PackedDag,
   listCap: number | undefined,
-  heldSlots: number | undefined,
   requests: RequestBounds,
 ) {
   const pages = packed.live?.pages ?? packed.pageCount
   const bounds = listCap === undefined ? requests : { min: listCap, max: listCap }
-  const slots =
-    heldSlots ?? cutHeldSlots(device.limits, pages, Math.min(INITIAL_VISIBLE, pages), bounds.min)
-  return { bounds, slots, ranks: listCap ?? listCapFor(device.limits, pages, bounds.min, slots) }
+  return { bounds, ranks: listCap ?? listCapFor(device.limits, pages, bounds.min) }
 }
 
 /** What `createDagResources` made before the cut: its buffers and textures, the tables, the
@@ -88,8 +85,14 @@ function assembleCut(parts: CutParts) {
     requestSize: createRequestSize(bounds),
     /** The filter bits `work` holds for the cut in hand (`viewFilterRegion.ts`). */
     filterHeld: { bits: undefined as Uint32Array | undefined },
-    /** The casters' bits `work` holds for the sun's shadows (`viewFilterRegion.ts`, `holdViewFilter`). */
-    castersHeld: { bits: undefined as Uint32Array | undefined },
+    /** The casters' bits `work` holds for the sun's shadows, and where they lie in it, made at their
+     *  first hold for the cut's life (`viewFilterRegion.ts`, `holdViewFilter`). */
+    castersHeld: {
+      bits: undefined as Uint32Array | undefined,
+      region: undefined as { buffer: GPUBuffer; base: number } | undefined,
+    },
+    /** The rows waiting on their hand-over its camera asks for and never draws (`asking.ts`). */
+    asking: createAskingRows(rest.device, made.work, made.workLayout.asking),
   }
   // The frame's copies of the lists, read back in order: made last, within what the tables leave.
   const readbacks = createMainReadbacks(resources, made.readbackBytes)
@@ -134,15 +137,12 @@ function cutSetup(device: GPUDevice, admit: CutAdmission, share: number) {
  *
  * `listCap`: the readout's ranks, held for its life when given; else the least the settings allow
  * within the pages its roots hold (`listCapFor`), then what the cut asks of it (`requestSize.ts`).
- * `heldSlots`: the open counts placements hold of their own follow what the view holds resident
- * (`heldOpen.ts`); a cut made beside none sizes them for the rows a view starts with, its pages at
- * most (`cutHeldSlots`). `share`: the most the cut's tables may hold
- * (`../../session/memory/cutTableBytes.ts`). `admit`: the session's budget asked for each buffer
- * before it is made (`ActiveGpuMemory.cutTables`); it throws, by its own name, when it cannot fund
- * it. `steps`: each sub-step named as it begins, timed (`cut/cutSteps.ts`). `lists`: the caps its
- * lists are laid out for (`lists/cutListCaps.ts`), the session's settings. `requests`: the least
- * and the most ranks the readout holds, the session's settings. `clipPlane`: the project switch,
- * the cut culls by a view's clip plane.
+ * `share`: the most the cut's tables may hold (`../../session/memory/cutTableBytes.ts`). `admit`:
+ * the session's budget asked for each buffer before it is made (`ActiveGpuMemory.cutTables`); it
+ * throws, by its own name, when it cannot fund it. `steps`: each sub-step named as it begins, timed
+ * (`cut/cutSteps.ts`). `lists`: the caps its lists are laid out for (`lists/cutListCaps.ts`), the
+ * session's settings. `requests`: the least and the most ranks the readout holds, the session's
+ * settings. `clipPlane`: the project switch, the cut culls by a view's clip plane.
  */
 export async function createDagResources(
   device: GPUDevice,
@@ -150,7 +150,6 @@ export async function createDagResources(
   repeat: 'all' | 'head' | null = null,
   listCap?: number,
   refused: (reason: string) => void = () => {},
-  heldSlots?: number,
   share = CUT_TABLE_BYTES,
   admit: CutAdmission = () => {},
   steps?: CutSteps,
@@ -158,7 +157,7 @@ export async function createDagResources(
   requests: RequestBounds = requestBounds(),
   clipPlane = false,
 ) {
-  const { bounds, slots, ranks } = readoutSizing(device, packed, listCap, heldSlots, requests)
+  const { bounds, ranks } = readoutSizing(device, packed, listCap, requests)
   const { buffers, textures, own, ownTexture, release, held } = cutSetup(device, admit, share)
   try {
     // The pyramid the cut's occlusion reads, a blank one until a frame binds its own
@@ -166,7 +165,7 @@ export async function createDagResources(
     const occlusion = (held.occlusion = createCutOcclusion(device))
     steps?.begin('tables')
     const limited = limitedCaps(lists, device.limits)
-    const made = dagTables(device, packed, { own, ownTexture }, ranks, slots, limited)
+    const made = dagTables(device, packed, { own, ownTexture }, ranks, limited)
     const { group, frames, work, dispatchArgs } = made
     // The stages and the arming kernel, asked in one batch under one validation scope.
     const arm = { work, args: dispatchArgs, words: made.workLayout }
