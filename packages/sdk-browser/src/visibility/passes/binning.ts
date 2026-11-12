@@ -18,11 +18,14 @@ const running = {
 const decodeInputs = {} as DecodeInputs
 const binInputs = {} as BinInputs
 
-/** The decode a session runs: the copies' variant once it draws a copy and the variant is compiled
- *  (`WebgpuVisState.gpuCopyDecode`), else the decode of a session that draws none — a copy drawn the
- *  while without its random number and fade, never a frame held. */
-const decodeOf = ({ vis }: WebgpuPagesRuntime) =>
-  vis.drawsCopies && vis.gpuCopyDecode?.ready ? vis.gpuCopyDecode : vis.gpuDecode!
+/** @internal The decode a session runs: the copies' variant once it draws a copy, the variant is
+ *  compiled (`WebgpuVisState.gpuCopyDecode`) and the fade groups it binds are made
+ *  (`PlacementGpu.fades`), else the decode of a session that draws none — a copy drawn the while
+ *  without its random number and fade, never a frame held. */
+export const decodeOf = ({ vis }: Pick<WebgpuPagesRuntime, 'vis'>) =>
+  vis.drawsCopies && vis.gpuCopyDecode?.ready && vis.placementGpu?.fades
+    ? vis.gpuCopyDecode
+    : vis.gpuDecode!
 
 const deformClusters = (run: ComputeRun) =>
   running.rt!.vis.deformationCode?.encodeDeformedClusters(running.rt!, run)
