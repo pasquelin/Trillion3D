@@ -18,6 +18,8 @@ import { viewJitterWords } from './jitterWords.ts'
 import { VIEW_LAYOUT } from './worldAtWgsl.ts'
 
 const AT = VIEW_LAYOUT.at
+/** The bytes of the view uniform: the lighting's, and a view's own copy of it (`viewUniformCopy`). */
+export const VIEW_BYTES = VIEW_LAYOUT.words * 4
 
 /** The background, as `clearValueOf` reads a packed colour. */
 export type ClearColor = { r: number; g: number; b: number; a: number }
@@ -218,7 +220,7 @@ function termWrites({ device, buffer, packed }: ViewBuffer) {
 export function createDeferredView(device: GPUDevice) {
   const buffer = device.createBuffer({
     label: 'Trillion3D deferred view v1',
-    size: VIEW_LAYOUT.words * 4,
+    size: VIEW_BYTES,
     // The exposure the meter copies in is copied out again, into the finishing's uniform.
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
   })
@@ -234,6 +236,10 @@ export function createDeferredView(device: GPUDevice) {
   const parts = { device, buffer, packed }
   return {
     buffer,
+    /** Copies the uniform whole, on `encoder`, into `into`: a view's own copy (`viewUniformCopy`),
+     *  taken where its encoder is submitted, after every word written before it. */
+    copyInto: (encoder: GPUCommandEncoder, into: GPUBuffer) =>
+      encoder.copyBufferToBuffer(buffer, 0, into, 0, VIEW_BYTES),
     /** The TAA jitter of the next image `write` writes (`viewJitterWords`). */
     setJitter,
     ...viewWrites(parts),
