@@ -126,7 +126,7 @@ export const WORLD_STREAMING_RULES = /* @__PURE__ */ (() =>
      *  load them and keep them placed in memory without activating them: no cell file, HLOD 0 actor
      *  nor HLOD actor a cell holds draws, none of the rows a scene compiled without HLOD places
      *  either, and none holds the images back. Takes one of 'activated', 'loaded'. @defaultValue
-     *  'activated' */
+     *  "activated" */
     worldStreamingTargetState: choice('worldStreamingTargetState', 'activated', [
       'activated',
       'loaded',
@@ -253,7 +253,7 @@ const WORLD_STREAMING_SETTINGS = /* @__PURE__ */ (() =>
      *  load them and keep them placed in memory without activating them: no cell file, HLOD 0 actor
      *  nor HLOD actor a cell holds draws, none of the rows a scene compiled without HLOD places
      *  either, and none holds the images back. Takes one of 'activated', 'loaded'. @defaultValue
-     *  'activated' */
+     *  "activated" */
     targetState: WORLD_STREAMING_RULES.worldStreamingTargetState,
     /** The view's priority as a streaming source, a whole number from 0 (the highest) to 255 (the
      *  lowest), 128 by default: a cell wished by several sources ranks by the highest of their

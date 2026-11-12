@@ -92,7 +92,7 @@ export const SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
      *  true */
     realTimeCapture: flag('realTimeCapture', true),
     /** How the light may change: 'movable' (a level's sky light), 'stationary' (the component's) or
-     *  'static'. Takes one of 'static', 'stationary', 'movable'. @defaultValue 'movable' */
+     *  'static'. Takes one of 'static', 'stationary', 'movable'. @defaultValue "movable" */
     mobility: choice('mobility', 'movable', LIGHT_MOBILITY),
     /** Factor on the light's colour: the light given is their product. @defaultValue 1 */
     intensity: number('intensity', 1, ANY),
@@ -117,7 +117,7 @@ export const SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
     lowerHemisphereCoverage: number('lowerHemisphereCoverage', 1, [0, 1]),
     /** What a light that is no real-time capture lights with: 'capturedScene', the scene drawn from
      *  the light's place, or 'specifiedCubemap', a picture. Takes one of 'capturedScene',
-     *  'specifiedCubemap'. @defaultValue 'capturedScene' */
+     *  'specifiedCubemap'. @defaultValue "capturedScene" */
     sourceType: choice('sourceType', 'capturedScene', SOURCE_TYPES),
     /** Turn in degrees of a specified cubemap about the vertical; read only where the source is
      *  one. @defaultValue 0 */
@@ -142,7 +142,7 @@ export const SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
      *  at least 0. @defaultValue [0, 0, 0] */
     occlusionTint: colour('occlusionTint', [0, 0, 0]),
     /** How the distance-field occlusion meets the material's own: 'minimum' keeps the darker,
-     *  'multiply' multiplies them. Takes one of 'minimum', 'multiply'. @defaultValue 'minimum' */
+     *  'multiply' multiplies them. Takes one of 'minimum', 'multiply'. @defaultValue "minimum" */
     occlusionCombineMode: choice('occlusionCombineMode', 'minimum', OCCLUSION_COMBINES),
     /** Whether the clouds occlude the sky within the air: a map, seen from above, that fades the
      *  multiple scattering of the air's first light out under the clouds. @defaultValue false */
@@ -172,7 +172,7 @@ export const SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
     castVolumetricShadow: flag('castVolumetricShadow', true),
     /** Whether the light is lit by traced rays: 'useProjectSetting' as the project's
      *  rayTracedSkyLight says, else 'enabled' or 'disabled'. Takes one of 'disabled',
-     *  'useProjectSetting', 'enabled'. @defaultValue 'useProjectSetting' */
+     *  'useProjectSetting', 'enabled'. @defaultValue "useProjectSetting" */
     castRayTracedShadow: choice(
       'castRayTracedShadow',
       'useProjectSetting',

@@ -158,7 +158,7 @@ export const TRANSLUCENCY_GI_RULES = /* @__PURE__ */ (() =>
     ),
     /** One of global, r11g11b10, rgba16 or rgba32; rgba16 by default (global follows
      *  lightingDataFormat). Takes one of 'global', 'r11g11b10', 'rgba16', 'rgba32'. @defaultValue
-     *  'rgba16' */
+     *  "rgba16" */
     translucencyGiLightingDataFormat: choice(
       'translucencyGiLightingDataFormat',
       'rgba16',

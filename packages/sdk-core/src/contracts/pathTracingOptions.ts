@@ -312,7 +312,7 @@ export const PATH_TRACING_RULES = /* @__PURE__ */ (() =>
      *  'LightGridCount', 'LightGridAxis', 'LightGridListHash', 'LightGridSingular',
      *  'VolumeLightCount', 'HitKind', 'TransparencyCount', 'SSSColor', 'SSSRadius', 'SSSWeight',
      *  'SSSPhase', 'FuzzColor', 'FuzzRoughness', 'FuzzAmount', 'BSDFOpacity', 'BackfacingNormal',
-     *  'TriangleID', 'InstanceID', 'ClusterID'. @defaultValue 'none' */
+     *  'TriangleID', 'InstanceID', 'ClusterID'. @defaultValue "none" */
     pathTracingVisualize: choice('pathTracingVisualize', 'none', PATH_TRACING_VISUALIZE_MODES),
     /** Whether the views see the meshes that are translucent whole (true, the default); off, the
      *  rays go through them and only the opaque surfaces show. @defaultValue true */

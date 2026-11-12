@@ -46,7 +46,7 @@ export const RAY_TRACED_AMBIENT_OCCLUSION_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The ray-traced occlusion's switch (the reference's -1 / 0 / 1): 'off' never, 'on' always,
      *  'auto' (the default) where rayTracedAmbientOcclusionEnabled is on. Takes one of 'auto',
-     *  'off', 'on'. @defaultValue 'auto' */
+     *  'off', 'on'. @defaultValue "auto" */
     rayTracedAmbientOcclusion: choice('rayTracedAmbientOcclusion', 'auto', RAY_TRACED_AO_MODES),
     /** The scalability switch that lets the ray-traced occlusion be on at all; true by default, and
      *  off whatever it is while the project's rayTracing switch is off. @defaultValue true */
