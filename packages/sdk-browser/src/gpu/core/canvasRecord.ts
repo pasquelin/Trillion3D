@@ -85,7 +85,9 @@ export function canvasRecord(canvas: HTMLCanvasElement) {
      *  submitted, the canvas holds no one image whole. */
     drawnOver: () => void (over = true),
     /** An image was submitted: what it drew on the canvas is what the canvas holds; one that drew
-     *  nothing there but wrote the display it showed (`written`) leaves it holding no image known. */
+     *  nothing there but wrote the display it showed (`written`) leaves it holding no image known.
+     *  The texture it took is written, whatever it drew there — a texture is taken only to be drawn
+     *  into: the frame-difference and atlas views draw their own picture —, never handed back. */
     submitted(written?: GPUTexture) {
       const rewritten = !drawn.image && !!written && written === held.image
       if (drawn.image) {
@@ -94,9 +96,9 @@ export function canvasRecord(canvas: HTMLCanvasElement) {
         held.height = drawn.height
         held.inRect = drawn.inRect
         Object.assign(held.rect, drawn.rect)
-        unwritten = undefined
       }
       if (over || rewritten) held.image = undefined
+      unwritten = undefined
       undrawn()
     },
     /** The image being encoded was dropped: what the canvas holds stays as it was; the texture it
