@@ -111,7 +111,8 @@ async function joinGeneration(
 ) {
   const answer = await joinWebgpuSource(rt, device, source, {
     overtaken: () => move.left || !sameWant(move.want, wantOf(rt, source)),
-    collected: ({ roots }, copies) => void (move.generation = { roots, copies, rows: source.rows! }),
+    collected: ({ roots }, copies) =>
+      void (move.generation = { roots, copies, rows: source.rows! }),
   }).catch((error: unknown) => (waiting(rt, move) ? undefined : String(error)))
   if (answer === undefined) return
   const moves = classMovesOf(rt)
