@@ -11,8 +11,10 @@ import assert from 'node:assert/strict'
 import { ASLEEP_BIT, EVENT, OP } from '../../../../sdk-core/src/physics/layout.ts'
 import type { PhysicsOption } from '../../../../sdk-core/src/physics/options.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
+import { light } from '../../../../sdk-core/src/world/light/light.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { poseRecord } from '../worker.fixture.ts'
 import { liveOptions } from './liveOptions.fixture.ts'
 
@@ -118,5 +120,21 @@ test('a body’s last handler let go of inside its own enter handler, its physic
     } finally {
       world.restore()
     }
+  }
+})
+
+test('a page’s own data under `physics` on a node that holds no body — a light, a bare node — is no body: the frame reconciles them refusing nothing, and makes a mesh beside them', async () => {
+  const world = await liveOptions({ budget: { bodies: 8 } })
+  try {
+    const [lamp, bare] = [light.point({ intensity: 2 }), new Object3D()]
+    for (const node of [lamp, bare]) Object.assign(node, { physics: { mass: 3 } })
+    world.scene.add(lamp, bare)
+    const { id } = made(world, 'static')
+    assert.equal(world.physics.handle.error, null, 'nothing refused')
+    assert.equal(world.physics.handle.stats.bodies, 1, 'the mesh’s body alone')
+    assert.notEqual(id, -1)
+    for (const node of [lamp, bare]) assert.equal(world.physics.session()!.engineIdOf(node), -1)
+  } finally {
+    world.restore()
   }
 })

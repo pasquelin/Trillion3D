@@ -11,6 +11,7 @@
  */
 
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 
@@ -18,10 +19,12 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
  *  declared, no geometry (`resolveShape`), no material (its matter the default, `physicsMatterOf`). */
 export type Bodied = Mesh & { physics: NonNullable<Mesh['physics']> }
 
-/** Whether `node` is a mesh or a group with physics set. A world may hold objects of any kind, and
- *  only the ones the simulation was given a body for are stepped, posed and read back. */
+/** Whether `node` holds a body: its `physics` an `ObjectPhysics`, which a mesh's or a group's
+ *  accessor makes of what is set. A page's own data under that name on a node of none — a light,
+ *  a bare node, a model — is no body. A world may hold objects of any kind, and only the ones the
+ *  simulation was given a body for are stepped, posed, read back and saved. */
 export const hasBody = (node: Object3D): node is Bodied =>
-  (node as { physics?: unknown }).physics != null
+  (node as { physics?: unknown }).physics instanceof ObjectPhysics
 
 /** Refused: a dynamic or soft body is not a direct child of the scene `root`. */
 export function assertDirectChild(mesh: Bodied, root: Object3D) {
