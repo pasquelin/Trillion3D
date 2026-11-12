@@ -314,9 +314,10 @@ export function encodeDirectLights(
   const air = encodeAir(rt, device, encoder, cam, viewProjection, inverseViewProjection)
   // The cards of the meshes captured into their atlas, for the rays that read it (`lighting/surfaceCache/frame.ts`).
   encodeSurfaceCache(rt, device, encoder, cam)
-  // A plan that fills the shadow maps from nothing, read before they are encoded, has them drawn in a
-  // part of their own, cut on either side (`imageCut.ts`).
-  const filling = lit && shadowsFill(lights.vsm)
+  // A plan that fills the shadow maps from nothing — the cache holds no frame of this view's —,
+  // read before they are encoded, has them drawn in a part of their own, cut on either side
+  // (`imageCut.ts`).
+  const filling = lit && shadowsFill(lights.vsm, rt.views.active.id)
   encoder = cutAtFill(rt, device, encoder, filling)
   // Shadow pages of this image, which the lighting below reads.
   // The sampled lighting's samples, before the maps' pages are marked, where the samples mark them (`marksPagesFromSamples`); nothing otherwise.

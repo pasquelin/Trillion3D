@@ -45,17 +45,27 @@ export class VsmCacheManager {
   frameStamp = 0
   /** Previous frame's map count; null = no cache data. */
   prevFrame: { mapCount: number; sunBase: number } | null = null
-  /** The views drawn, in the order they were first set up. Views drawn in turn (`world.addView`)
+  /** The views drawn, in the order they were first set up, each with whether it kept a frame since
+   *  the cache last began (`keepFrameForNext`, `invalidate`). Views drawn in turn (`world.addView`)
    *  each keep their suns' clipmaps, centred on their own eyes, and share the local lights' maps and
-   *  the pool. */
-  private readonly views = new Set<string>()
+   *  the pool: another view's frame holds none of a view's own clipmaps. */
+  private readonly views = new Map<string, boolean>()
+  /** The view of the frame being set up (`beginFrame`), none before the first. */
+  private frameView: string | undefined
   constructor(options: VsmCacheManagerOptions = {}) {
     this.cacheEnabled = options.cacheEnabled ?? true
     this.poolPages = options.poolPages ?? VSM_POOL_PAGES
   }
 
-  hasPreviousFrame() {
-    return this.cacheEnabled && this.prevFrame !== null
+  /** Whether the cache holds a previous frame's maps; with `view`, whether that view kept a frame of
+   *  its own since the cache last began — its suns' clipmaps drawn into the pool —, where a view
+   *  whose first frame is set up after another's holds none (`views`). */
+  hasPreviousFrame(view?: string) {
+    return (
+      this.cacheEnabled &&
+      this.prevFrame !== null &&
+      (view === undefined || this.views.get(view) === true)
+    )
   }
 
   /** The invalidations run only over a previous frame's maps: cache data and slots. */
@@ -67,7 +77,8 @@ export class VsmCacheManager {
    *  entry ages by this one counter, whatever view drew it. */
   beginFrame(frameStamp: number, view = '') {
     this.frameStamp = frameStamp
-    this.views.add(view)
+    this.frameView = view
+    if (!this.views.has(view)) this.views.set(view, false)
     for (const entry of this.entries.values()) entry.seenThisFrame = false
   }
 
@@ -77,7 +88,7 @@ export class VsmCacheManager {
   viewSlotOf(view: string | undefined) {
     if (view === undefined) return 0
     let slot = 0
-    for (const seen of this.views) {
+    for (const seen of this.views.keys()) {
       if (seen === view) return Math.min(slot, VSM_VIEW_SLOTS - 1)
       slot++
     }
@@ -155,17 +166,21 @@ export class VsmCacheManager {
 
   /**
    * Extracts the frame data (CPU part): a frame that allocated shadow data replaces the previous
-   * frame's (`frame`); a frame without (`null`) keeps it.
+   * frame's (`frame`), and its view (`beginFrame`) holds a frame of its own from then on; a frame
+   * without (`null`) keeps it.
    */
   keepFrameForNext(frame: { mapCount: number; sunBase: number } | null) {
-    if (frame) this.prevFrame = this.cacheEnabled ? { ...frame } : null
+    if (!frame) return
+    this.prevFrame = this.cacheEnabled ? { ...frame } : null
+    if (this.cacheEnabled && this.frameView !== undefined) this.views.set(this.frameView, true)
   }
 
   /** Invalidates: drops the previous frame's buffers and has every light drawn uncached again
-   *  (all pages become uncached); the entries and their ids stand. */
+   *  (all pages become uncached), every view's frame with them; the entries and their ids stand. */
   invalidate() {
     this.prevFrame = null
     for (const entry of this.entries.values()) entry.invalidate()
+    for (const view of this.views.keys()) this.views.set(view, false)
   }
 
   /** Processes the removed lights: entries of removed lights go (their ids may be reused), and

@@ -270,9 +270,10 @@ export interface FrameMetrics
   lastProgramAskedLate?: string | null
   /** The images of the session's views submitted in parts since it opened: an image that fills — its
    *  global distance field composited whole, its shadow maps drawn into a cache that holds no frame
-   *  — is cut at its fills, so that no command buffer holds the GPU past the system's watchdog, each
-   *  part a submit of its own. A world that has composited its field and drawn its shadows once
-   *  cuts none until its field is composited whole again or its shadows' cache begins again. */
+   *  of its view's (each view's first, a mirror's and a second pane's too) — is cut at its fills, so
+   *  that no command buffer holds the GPU past the system's watchdog, each part a submit of its own.
+   *  A world that has composited its field and drawn its shadows once in each of its views cuts none
+   *  until its field is composited whole again or its shadows' cache begins again. */
   imagesCut?: number | null
   /** The parts the queue took of those images, each a submit: `imageCutParts - imagesCut` is the
    *  submits the cuts added. */

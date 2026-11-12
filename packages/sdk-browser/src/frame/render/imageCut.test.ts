@@ -3,10 +3,12 @@
 // (`FrameMetrics.imagesCut`, `imageCutParts`); an image that fills nothing — its view still loading
 // or not — submits one command buffer, as it always did. Red at the base: `cutAtFill`, `shadowsFill`
 // and the counts do not exist there, and a view still loading was cut at every point whatever it drew.
+// The shadows fill per view: a view's first image beside another that kept a frame is cut too.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { commitOnSubmit } from '../../gpu/core/frameRetire.ts'
+import { VsmCacheManager } from '../../lighting/shadows/vsm/cacheManager.ts'
 import {
   abandonFrameEncoder,
   abandonPart,
@@ -159,32 +161,95 @@ test('an encoder that is not the frame’s is never cut', () => {
   assert.equal(nothingOpen(device), true)
 })
 
-/** A shadow plan that draws two maps. */
+/** A shadow plan that draws two maps, and the frame it keeps. */
 const DRAWS = { overflow: false, projectionCount: 2 }
+const KEPT = { mapCount: 2, sunBase: 0 }
 
-/** Whether the shadow maps fill (`shadowsFill`) in a world of the shadows' cache and the image's
- *  shadow plan (`null`: none yet, before the light lists make it); no cache, no shadow maps. */
-function fills(
-  cache?: { cacheEnabled: boolean; prevFrame: object | null },
-  plan: { overflow: boolean; projectionCount: number } | null = DRAWS,
-) {
-  const vsm = cache && { state: { cache }, plan: plan ?? undefined }
-  return shadowsFill(vsm as unknown as Parameters<typeof shadowsFill>[0])
+/** A shadows' cache in which each view of `kept` kept a frame in turn (`keepFrameForNext`), then
+ *  the frame of `view` set up (`beginFrame`); `cacheEnabled` false, a cache turned off. */
+function cacheOf(kept: readonly string[], view = '', cacheEnabled = true) {
+  const cache = new VsmCacheManager({ cacheEnabled })
+  for (const one of kept) {
+    cache.beginFrame(cache.frameStamp + 1, one)
+    cache.keepFrameForNext(KEPT)
+  }
+  cache.beginFrame(cache.frameStamp + 1, view)
+  return cache
 }
 
-test('the shadow maps fill while their plan draws maps into a cache that holds no frame', () => {
+/** Whether the shadow maps of `view` fill (`shadowsFill`) in a world of the shadows' `cache` and
+ *  the image's shadow plan (`null`: none yet, before the light lists make it); no cache, no shadow
+ *  maps. */
+function fills(
+  cache?: VsmCacheManager,
+  plan: { overflow: boolean; projectionCount: number } | null = DRAWS,
+  view = '',
+) {
+  const vsm = cache && { state: { cache }, plan: plan ?? undefined }
+  return shadowsFill(vsm as unknown as Parameters<typeof shadowsFill>[0], view)
+}
+
+test('the shadow maps fill while their plan draws maps into a cache that holds no frame of the view', () => {
   assert.equal(fills(), false, 'no shadow maps')
-  const empty = { cacheEnabled: true, prevFrame: null }
-  assert.equal(fills(empty), true, 'the first fill of the shadow pages')
-  assert.equal(fills(empty, null), false, 'before the image plans them')
-  const held = { cacheEnabled: true, prevFrame: { mapCount: 3, sunBase: 0 } }
-  assert.equal(fills(held), false, 'a cache holding a frame: a turning sun redraws its own maps')
-  const off = { cacheEnabled: false, prevFrame: null }
-  assert.equal(fills(off), false, 'no cache: every image alike')
+  assert.equal(fills(cacheOf([])), true, 'the first fill of the shadow pages')
+  assert.equal(fills(cacheOf([]), null), false, 'before the image plans them')
+  const held = cacheOf([''])
+  assert.equal(fills(held), false, 'a view that kept a frame: a turning sun redraws its own maps')
+  assert.equal(fills(cacheOf([], '', false)), false, 'no cache: every image alike')
   const overflowed = { overflow: true, projectionCount: 2 }
-  assert.equal(fills(empty, overflowed), false, 'an overflow keeps no frame')
+  assert.equal(fills(cacheOf([]), overflowed), false, 'an overflow keeps no frame')
   const none = { overflow: false, projectionCount: 0 }
-  assert.equal(fills(empty, none), false, 'a plan that draws no map')
+  assert.equal(fills(cacheOf([]), none), false, 'a plan that draws no map')
+  const beside = cacheOf(['view1'])
+  assert.equal(fills(beside), true, "another view's frame holds none of this view's own clipmaps")
+})
+
+/** The images of `views` drawn in turn as the engine draws their shadows: the plan set up for the
+ *  view (`beginFrame`), the image cut on either side of the maps where they fill (`shadowsFill`,
+ *  `cutAtFill`), submitted, then the frame end kept (`keepFrameForNext`). The run's images cut. */
+function drawViews(
+  rt: ReturnType<typeof submitting>,
+  device: GPUDevice,
+  cache: VsmCacheManager,
+  views: readonly string[],
+) {
+  const vsm = { state: { cache }, plan: DRAWS } as unknown as Parameters<typeof shadowsFill>[0]
+  for (const view of views) {
+    cache.beginFrame(cache.frameStamp + 1, view)
+    const first = openFrameEncoder(rt, device)
+    const filling = shadowsFill(vsm, view)
+    cutAtFill(rt, device, cutAtFill(rt, device, first, filling), filling)
+    submitColorCopy(rt, device, imagePart(rt, first), 1, 1, true)
+    cache.keepFrameForNext(KEPT)
+  }
+  return rt.run.imagesCut
+}
+
+/** The mirrored view first, then the main one, as a page with a mirror draws them every frame. */
+const MIRROR_THEN_MAIN = ['view1', '']
+
+test("a view's first image is cut at its shadow fill though another view kept a frame before it, and each view once again once the cache begins again", () => {
+  const { device, sent } = partsDevice()
+  const rt = submitting(device)
+  const cache = new VsmCacheManager()
+  assert.equal(drawViews(rt, device, cache, MIRROR_THEN_MAIN), 2, 'the mirror and the main view')
+  assert.equal(sent.length, 6, 'three parts each')
+  assert.equal(drawViews(rt, device, cache, MIRROR_THEN_MAIN), 2, 'both settled: none cut')
+  cache.invalidate()
+  assert.equal(drawViews(rt, device, cache, MIRROR_THEN_MAIN), 4, 'the cache began again: both')
+  assert.equal(drawViews(rt, device, cache, MIRROR_THEN_MAIN), 4)
+  assert.equal(nothingOpen(device), true)
+})
+
+test('a settled pair of views cuts no image: one submit an image, as before the cut', () => {
+  const { device, sent } = partsDevice()
+  const cache = new VsmCacheManager()
+  drawViews(submitting(device), device, cache, MIRROR_THEN_MAIN)
+  sent.length = 0
+  const rt = submitting(device)
+  for (let frame = 0; frame < 3; frame++) drawViews(rt, device, cache, MIRROR_THEN_MAIN)
+  assert.deepEqual([rt.run.imagesCut, rt.run.imageCutParts], [0, 0], 'no image cut')
+  assert.equal(sent.length, 6, 'one submit an image')
 })
 
 test('a field composited whole ends its part, shadow maps that fill are cut on either side, and the image leaves from its last part', () => {
@@ -196,7 +261,7 @@ test('a field composited whole ends its part, shadow maps that fill are cut on e
     afterFields = at(0, 'encoder = cutAtFill(rt, device, encoder, whole)'),
     lists = at(0, 'encodeLightLists('),
     cards = at(0, 'encodeSurfaceCache('),
-    planRead = at(0, 'const filling = lit && shadowsFill(lights.vsm)'),
+    planRead = at(0, 'const filling = lit && shadowsFill(lights.vsm, rt.views.active.id)'),
     shadows = at(0, 'encodeVsmFrame('),
     before = at(planRead, filling),
     after = at(shadows, filling),
