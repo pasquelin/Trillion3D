@@ -12,6 +12,8 @@ const runtime = (context: object, water = true) =>
   ({
     context,
     run: { frame: 1 },
+    // The session's views, whose main images count the scene frames the maps' settings read (`vsmMapSettings`).
+    views: { mainImages: 1 },
     blendState: { waterItems: water ? [{}] : [] },
   }) as unknown as WebgpuPagesRuntime
 
