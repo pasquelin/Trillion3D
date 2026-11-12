@@ -19,6 +19,7 @@ import { renderSkyMeshes, type PersistentViews } from '../render/encodeSkyMeshes
 import { renderCustomDepth } from '../render/encodeCustomDepth.ts'
 import { setWebgpuMeshEdges } from '../../visibility/passes/binning.ts'
 import { removeWebgpuView, renderWebgpuView, resizeWebgpuView } from './state/persistentView.ts'
+import { mainViewGpu } from './state/view.ts'
 import {
   backendHostApi,
   backendSetters,
@@ -74,11 +75,13 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
       return run.overBudget
     },
     setDiagnostic(mode) {
-      // The view it shows already: its history and its held image stand.
-      if (run.diagnostic === mode) return
-      run.diagnostic = mode
-      // The history accumulated another view: none of it is an image of this one.
-      dropTaaHistory(rt.gpu.temporal?.frame)
+      // The view it shows already: its history and its held image stand. The world's, never a
+      // capture's drawn meanwhile (`shownDiagnostic`).
+      if (run.shownDiagnostic === mode) return
+      run.shownDiagnostic = mode
+      // The history accumulated another view: none of it is an image of this one. The main view's,
+      // named, wherever a capture is drawn meanwhile.
+      dropTaaHistory(mainViewGpu(rt).temporal?.frame)
       followFrameDifference(rt)
       // The diagnostic view changes the table rows and the shading: the scene must be rebuilt.
       run.gate.sceneChanged(CAUSE.diagnosticView)

@@ -140,3 +140,17 @@ test('a surface capture whose session closes as its drawing ends is refused, its
   assert.equal(kept, undefined, 'its result disposed: the slot let go')
   assert.equal(captureSlotTaken(rt.capture), false)
 })
+
+test('a diagnostic view the world sets while a surface capture draws the beauty stands once it ends', async () => {
+  const { rt } = await quadAsked()
+  const taking = captureSurfaceView(rt, camera(), SIZE)
+  // The world's mode written as the capture draws (`Engine.setDiagnostic`).
+  rt.run.diagnostic = 'wireframe'
+  const surface = await taking
+  surface.dispose()
+  assert.equal(
+    rt.run.diagnostic,
+    'wireframe',
+    'the mode the world set, never undone by the capture',
+  )
+})
