@@ -153,12 +153,12 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  'ultra' */
     screenProbes: choice('screenProbes', DEFAULT_SCREEN_PROBE_LEVEL, SCREEN_PROBE_LEVELS),
     /** Scale on the screen probes' rays and tiles: the rays along a probe's side follow its square
-     *  root (powers of two, 4 to 16); from 6 the tiles are halved, from 4 the jitter of the probes
-     *  a pixel reads is. Takes a finite number above 0. @defaultValue 1 */
+     *  root (powers of two, clamped to 4 to 16); from 6 the tiles are halved, from 4 the jitter of
+     *  the probes a pixel reads is. Takes a finite number above 0. @defaultValue 1 */
     screenProbeQuality: positive('screenProbeQuality', 1),
     /** Scale on how fast the indirect light follows a change: the frames a pixel's history holds
-     *  follow the inverse of its square root, read from 0.5 to 8. Takes a finite number above 0.
-     *  @defaultValue 1 */
+     *  follow the inverse of its square root, used from 0.5 to 8 (a value outside is clamped to it;
+     *  the probes' budget follows it up to 4). Takes a finite number above 0. @defaultValue 1 */
     screenProbeUpdateSpeed: positive('screenProbeUpdateSpeed', 1),
     /** Share of the uniform probes the adaptive placement may add where a tile's probes do not
      *  cover a surface; 0 places none, above 1 is allowed. Takes a finite number of at least 0.
@@ -320,15 +320,16 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  none; see debugCursorX. Takes a whole number from -1 to 16384. @defaultValue -1 */
     debugCursorY: integer('debugCursorY', -1, [-1, 16384]),
     // These name the level's row by a negative value (`namedOr`): the reference's cvars of the same names, its scalability rows being the levels.
-    /** Pixels along a side of the tile one probe is placed on, from 4 to 64; a negative value takes
-     *  the level's row. Takes a whole number from -1 to 64. @defaultValue -1 */
+    /** Pixels along a side of the tile one probe is placed on, used from 4 to 64 (a value below 4
+     *  is raised to 4, and the rule takes up to 64); -1 takes the level's row. Takes a whole number
+     *  from -1 to 64. @defaultValue -1 */
     screenProbeDownsampleFactor: integer('screenProbeDownsampleFactor', -1, [
       -1,
       DOWNSAMPLE_RANGE[1],
     ]),
-    /** Rays along a side of a probe's octahedron before the quality scales them, 4 to 16 (a power
-     *  of two); a negative value takes the level's row. Takes a whole number from -1 to 16.
-     *  @defaultValue -1 */
+    /** Rays along a side of a probe's octahedron before the quality scales them, used from 4 to 16
+     *  (rounded up to a power of two; a value below 4 is raised to 4, and the rule takes up to 16);
+     *  -1 takes the level's row. Takes a whole number from -1 to 16. @defaultValue -1 */
     screenProbeTracingResolution: integer('screenProbeTracingResolution', -1, [
       -1,
       TRACING_RANGE[1],

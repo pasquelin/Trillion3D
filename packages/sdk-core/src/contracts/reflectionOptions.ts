@@ -459,7 +459,8 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
       'a finite number of pixels above 0',
     ),
     /** The neighbours that filter reads (4 by default), twice as many for a pixel with no history;
-     *  at most 1024. Takes a whole number of at least 0. @defaultValue 4 */
+     *  used up to 1024 (a value above is clamped to 1024). Takes a whole number of at least 0.
+     *  @defaultValue 4 */
     reflectionBilateralSamples: count('reflectionBilateralSamples', 4, 0),
     /** The images of history under which that filter boosts itself (2 by default): a pixel with
      *  fewer reads twice as many neighbours across a wider angle of normals, and weighs them by
@@ -475,18 +476,18 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
     /** The roughness past which a lobe casts no ray, the screen probes' rough light answering it
      *  (0.4 by default). Takes a number from 0 to 1. @defaultValue 0.4 */
     reflectionMaxRoughnessToTrace: number('reflectionMaxRoughnessToTrace', 0.4, [0, 1]),
-    /** The same bar for a pixel of the subsurface or two-sided foliage models (-1 by default: the
-     *  level's row, 0.2 at high, 0.4 at ultra and cinematic; a value from 0 to 1 replaces it): the
-     *  roughness past which its lobe casts no ray, the screen probes' rough light answering it.
-     *  Takes a number from -1 to 1. @defaultValue -1 */
+    /** The same bar for a pixel of the subsurface or two-sided foliage models (a number from -1 to
+     *  1, -1 by default: a negative value takes the level's row, 0.2 at high, 0.4 at ultra and
+     *  cinematic; 0 or more replaces it): the roughness past which its lobe casts no ray, the
+     *  screen probes' rough light answering it. Takes a number from -1 to 1. @defaultValue -1 */
     reflectionMaxRoughnessToTraceForFoliage: number(
       'reflectionMaxRoughnessToTraceForFoliage',
       -1,
       [-1, 1],
     ),
     /** The roughness band under reflectionMaxRoughnessToTrace over which a lobe's ray gives way to
-     *  the probes (0.1 by default), held between 0.001 and 1. Takes a finite number above 0.
-     *  @defaultValue 0.1 */
+     *  the probes (0.1 by default), used between 0.001 and 1 (a value outside is clamped to it).
+     *  Takes a finite number above 0. @defaultValue 0.1 */
     reflectionRoughnessFadeLength: positive('reflectionRoughnessFadeLength', 0.1),
     /** The share of a lobe's grazing normals no ray is drawn from (0.1 by default): it removes the
      *  flicker of the dimmest, noisiest rays for a little of the lobe's energy. Takes a number from
