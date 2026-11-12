@@ -180,9 +180,9 @@ export class State {
   }
 
   /** The value of the output of the node `pin` names, its component mask applied. A vector
-   *  parameter's pins are masks of its slot of four whatever its count, so a wire made by rank (a
-   *  saved graph, an editor's) reads the slot as it always did; the count is checked at the page's
-   *  call (`channel`, `componentMask`). */
+   *  parameter's pins are masks of its slot of four whatever its count: a wire made by rank (a saved
+   *  graph's, an editor's) reads the slot — zeros past two numbers, an alpha of 1 after three —; the
+   *  count is checked at the page's call (`channel`, `componentMask`). */
   value(pin: Pin): Value {
     const node = this.graph.nodes[pin.node]
     let whole = this.memo.get(node.id)
