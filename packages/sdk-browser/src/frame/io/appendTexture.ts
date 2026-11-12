@@ -208,11 +208,13 @@ function appendEntry(rt: WebgpuPagesRuntime, texture: Texture, a: Append) {
 }
 
 /** A slot given back by the session — kept resident while another world's session holds it
- *  (`../../materials/virtual/streamer/residency.ts`) —: its places and source, retaining reusable
- *  pool capacity. */
-function releaseSlot(rt: WebgpuPagesRuntime, kind: 'color' | 'data', slot: number) {
+ *  (`../../materials/virtual/streamer/residency.ts`), or while a record a write in place holds
+ *  reads it through the rows worn, given back again once none does (`MaterialTable.keepSlot`) —:
+ *  its places and source, retaining reusable pool capacity. */
+export function releaseSlot(rt: WebgpuPagesRuntime, kind: 'color' | 'data', slot: number) {
   const streamer = rt.vis.textures
   if (!streamer || !rt.setup.texturePools) return
+  if (rt.vis.materialTable.keepSlot(kind, slot)) return
   streamer.release(kind, slot)
   slotGone(rt, kind)
 }

@@ -1,0 +1,149 @@
+// The classes a value written in place moves a surface's rows into are read on each geometry the
+// census counts it worn on, worn row against the row ahead (`sessionClasses`): only a class its
+// rows do not draw under yet is waited on, its pipeline started — never asked —, a displaced one
+// where the scene tessellates; none where its rows keep theirs. One table of moves, each one the
+// class without geometry does not show.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { sessionClasses } from './tableClasses.ts'
+import { createShadeCensus } from '../../visibility/passes/shadeCensus.ts'
+import { rowFlags, surfaceRow, type SurfaceRow } from '../../geometry/rows/surfaceRow.ts'
+import { emptyGeometryBlock, type GeometryBlock } from '../../geometry/rows/page/pageRowMaterial.ts'
+import type { PageRec } from '../../geometry/selection/types.ts'
+import { surfaceOf, type PageSurface } from '../../geometry/pages/surface.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import * as G from '../../scene/host/graph/graph.fixture.ts'
+import { Texture as WorldTexture } from '../../../../sdk-core/src/world/texture/texture.ts'
+import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
+import type { SurfaceDisplacement } from '../../visibility/materialType.ts'
+
+type Layers = { mapLayer: Map<Texture, number>; dataLayer: Map<Texture, number> }
+
+/** A block of a triangle's three vertices, uv and normals, and `more` besides. */
+const blockWith = (more: Partial<GeometryBlock>): GeometryBlock => ({
+  ...emptyGeometryBlock(),
+  ...{ count: 3, hasUv: true, hasNormal: true },
+  ...more,
+})
+
+/**
+ * `surface` worn by one page on a geometry of block `block`, its census taken over `layers`, and
+ * the session's classes as the table asks them (`sessionClasses`), each pipeline still compiling,
+ * every start noted by kind and key.
+ */
+function wornOn(surface: PageSurface, block: GeometryBlock, layers: Layers) {
+  const attributes = {}
+  const census = createShadeCensus(
+    [{ material: surface, attributes, transparent: false } as unknown as PageRec],
+    new Map([[attributes, block]]),
+    layers,
+  )
+  const started: string[] = []
+  const pipe = (kind: string) => (key: number) => ({
+    start() {
+      started.push(`${kind} ${key}`)
+      return this
+    },
+    pending: true,
+  })
+  const shadeClasses = {
+    ...{ of: pipe('class'), displaced: pipe('displaced') },
+    cards: (): unknown => shadeClasses,
+  }
+  const vis = { shadeClasses, shadeCensus: census }
+  const rt = { vis, context: {} } as unknown as WebgpuPagesRuntime
+  return { classes: sessionClasses(rt), started }
+}
+
+/** A surface, its rows worn and ahead read through `l`. */
+type Move = (l: Layers) => { surface: PageSurface; worn: SurfaceRow; ahead: SurfaceRow }
+
+/** Each move a value written in place makes on a surface's rows, and the geometries it is read on:
+ *  whether the rows' class moves there, and whether into a displaced one. */
+const MOVES: {
+  what: string
+  move: Move
+  on: { block: Partial<GeometryBlock>; moves: boolean; displaced: boolean }[]
+}[] = [
+  {
+    what: 'vertex colours',
+    move: (l) => {
+      const surface = surfaceOf(G.standardSurface())
+      const ahead = surfaceRow({ ...surface, vertexColors: true }, l)
+      return { surface, worn: surfaceRow(surface, l), ahead }
+    },
+    on: [
+      { block: { hasColor: true }, moves: true, displaced: false },
+      { block: {}, moves: false, displaced: false },
+    ],
+  },
+  {
+    what: 'a second UV set',
+    move: (l) => {
+      const tex = new WorldTexture()
+      const surface = surfaceOf(G.standardSurface({ map: tex }))
+      l.mapLayer.set(tex as unknown as Texture, 3)
+      tex.channel = 0
+      const worn = surfaceRow(surface, l)
+      tex.channel = 1
+      return { surface, worn, ahead: surfaceRow(surface, l) }
+    },
+    on: [
+      { block: { hasExtraUv: true }, moves: true, displaced: false },
+      { block: {}, moves: false, displaced: false },
+    ],
+  },
+  {
+    // A displacement moves no class feature: its class is the same, displaced on any geometry. A
+    // surface keeps its height map only beside a displacement (`surfaceRecord.ts`): a write in
+    // place brings both.
+    what: 'a displacement',
+    move: (l) => {
+      const height = { channel: 0 } as Texture
+      l.dataLayer.set(height, 6)
+      const surface = surfaceOf(G.standardSurface())
+      const displacement: SurfaceDisplacement = { magnitude: 1, center: 0, fade: null }
+      const ahead = surfaceRow({ ...surface, displacementMap: height, displacement }, l)
+      return { surface, worn: surfaceRow(surface, l), ahead }
+    },
+    on: [{ block: {}, moves: false, displaced: true }],
+  },
+]
+
+test('a surface whose rows move in place waits on the classes they take on each geometry it is worn on, alone, each started', () => {
+  for (const { what, move, on } of MOVES)
+    for (const { block: attributes, moves, displaced } of on) {
+      const l: Layers = { mapLayer: new Map(), dataLayer: new Map() }
+      const { surface, worn, ahead } = move(l)
+      const block = blockWith(attributes)
+      const { classes, started } = wornOn(surface, block, l)
+      const waits = { keys: [] as number[], displaced: [] as number[] }
+      classes.added(surface, worn, ahead, waits)
+      const key = rowFlags(ahead, block, undefined).classKey,
+        named = `${what} on ${JSON.stringify(attributes)}`
+      assert.deepEqual(
+        waits,
+        { keys: moves ? [key] : [], displaced: displaced ? [key] : [] },
+        named,
+      )
+      assert.equal(classes.landed(waits), !moves && !displaced, `${named}: landed`)
+      const kinds = [...(moves ? ['class'] : []), ...(displaced ? ['displaced'] : [])]
+      assert.deepEqual(
+        started,
+        kinds.map((kind) => `${kind} ${key}`),
+        `${named}: only the pipelines it takes started`,
+      )
+    }
+})
+
+test('a class the rows draw under already is not waited on, nor one waited on already', () => {
+  const l: Layers = { mapLayer: new Map(), dataLayer: new Map() }
+  const { surface, worn, ahead } = MOVES[0].move(l)
+  const { classes } = wornOn(surface, blockWith({ hasColor: true }), l)
+  const waits = { keys: [] as number[], displaced: [] as number[] }
+  classes.added(surface, worn, worn, waits)
+  assert.deepEqual(waits.keys, [], 'rows that keep their class wait on none')
+  classes.added(surface, worn, ahead, waits)
+  classes.added(surface, worn, ahead, waits)
+  assert.equal(waits.keys.length, 1, 'a class waited on once')
+})
