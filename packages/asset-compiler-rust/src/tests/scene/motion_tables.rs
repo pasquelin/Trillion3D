@@ -161,6 +161,7 @@ fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() 
     .expect("compile");
     let directory = options.key_directory(result["key"].as_str().expect("key"));
     let tables = read_json(&directory.join("scene-tables.json"));
+    assert_eq!(tables["version"], json!(12), "the tables that carry events");
     assert_eq!(
         tables["animations"][0]["events"],
         json!([
