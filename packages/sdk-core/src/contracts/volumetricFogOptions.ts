@@ -262,7 +262,8 @@ export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
      *  by default, 0 or more. @defaultValue 1 */
     localFogVolumeMaxVolumeDensity: number('localFogVolumeMaxVolumeDensity', 1, ANY_NUMBER),
     /** The distance from the eye, in metres, before which no local fog volume shows, whatever its
-     *  own start distance; 10 by default, held to at least 0.1. @defaultValue 10 */
+     *  own start distance; 10 by default, used from 0.1 up (a value below is raised to 0.1).
+     *  @defaultValue 10 */
     localFogVolumeStartDistance: number('localFogVolumeStartDistance', 10, ANY_NUMBER),
     /** The most local fog volumes a view draws, the farthest and the lowest in priority dropped; 32
      *  by default, held to 1 to 256. Takes a whole number of at least 0. @defaultValue 32 */

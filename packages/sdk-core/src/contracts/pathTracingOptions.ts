@@ -241,8 +241,8 @@ export const PATH_TRACING_RULES = /* @__PURE__ */ (() =>
      *  @defaultValue 5 */
     pathTracingTemporalDenoiserDeltaE: number('pathTracingTemporalDenoiserDeltaE', 5, [0, 1e6]),
     /** The per-pixel CIE colour difference between the warped history and the new image from which
-     *  the history weight is cut (2.1 by default, at least 1). Takes a number from 0 to 1000000.
-     *  @defaultValue 2.1 */
+     *  the history weight is cut (2.1 by default, used from 1 up; a value below is raised to 1).
+     *  Takes a number from 0 to 1000000. @defaultValue 2.1 */
     pathTracingTemporalDenoiserDeltaEHighFrequency: number(
       'pathTracingTemporalDenoiserDeltaEHighFrequency',
       2.1,

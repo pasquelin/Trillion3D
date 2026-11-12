@@ -276,8 +276,9 @@ export const HETEROGENEOUS_VOLUME_RULES = /* @__PURE__ */ (() =>
       0,
       [0, 10],
     ),
-    /** What the baked textures keep of each texel: 0 the red channel alone, 1 to 3 the three colour
-     *  channels (2 by default). Takes a whole number from 0 to 3. @defaultValue 2 */
+    /** What the baked textures keep of each texel, a whole number from 0 to 3: 0 the red channel
+     *  alone, 1, 2 or 3 the three colour channels (2 by default). Takes a whole number from 0 to 3.
+     *  @defaultValue 2 */
     heterogeneousVolumesPreshadingPixelFormat: integer(
       'heterogeneousVolumesPreshadingPixelFormat',
       2,
@@ -553,12 +554,12 @@ export const HETEROGENEOUS_VOLUME_RULES = /* @__PURE__ */ (() =>
     /** Whether the rectangle lights cast a volumetric shadow from the heterogeneous volumes; true
      *  by default. @defaultValue true */
     heterogeneousVolumesShadowsLightRect: flag('heterogeneousVolumesShadowsLightRect', true),
-    /** Replaces the image of the volumes by the transmittance through the voxel grids (they are
-     *  built while heterogeneousVolumesShadowsPipeline is 1), 0 for the volumes themselves (0 by
-     *  default): 1 walks the grid cell by cell, 2 to 5 march it by samples (steps of a voxel, the
-     *  majorant, the greatest majorant, the majorant walked cell by cell), 6 to 9 track it (delta,
-     *  ratio, spectral ratio, the majorant walked cell by cell). Takes a whole number from 0 to 9.
-     *  @defaultValue 0 */
+    /** A whole number from 0 to 9 that replaces the image of the volumes by the transmittance
+     *  through the voxel grids (they are built while heterogeneousVolumesShadowsPipeline is 1), 0
+     *  for the volumes themselves (0 by default): 1 walks the grid cell by cell, 2 to 5 march it by
+     *  samples (steps of a voxel, the majorant, the greatest majorant, the majorant walked cell by
+     *  cell), 6 to 9 track it (delta, ratio, spectral ratio, the majorant walked cell by cell).
+     *  Takes a whole number from 0 to 9. @defaultValue 0 */
     heterogeneousVolumesDebug: integer('heterogeneousVolumesDebug', 0, [0, 9]),
     /** The map the volumes' cast shadows are kept in: 0 the adaptive volumetric shadow map (a list
      *  of samples along each texel's ray), 1 the beer shadow map (1 by default). Takes a whole
