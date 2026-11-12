@@ -50,6 +50,7 @@ import { createFrontStages, prepareFrontStage } from './frontStage.ts'
 import { createRadianceMarkStage, prepareRadianceMarkStage } from './radianceMarkStage.ts'
 import { createObjectShadowStage } from './objectShadow/objectShadowStage.ts'
 import { cutsWater } from './objectShadow/objectShadowWgsl.ts'
+import { objectShadowClocks } from './objectShadow/objectShadowClocks.ts'
 import { PLAIN_VARIANT, type BlendVariant } from './variant.ts'
 import { createDualPasses } from './dualPasses.ts'
 import { createOitPipelines } from './oit/oitPipelines.ts'
@@ -600,6 +601,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
   const pipelines: BlendModePipelines = {
     mask: set.routed.mask,
     graphs: setup.graphs.map((program) => program.id),
+    shadowClocks: objectShadowClocks(setup.graphs),
     reads: setup.reads,
     scene: setup.scene,
     translucencyVolume: setup.translucencyVolume,
