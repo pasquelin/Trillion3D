@@ -50,8 +50,14 @@ export type FrameRecord = {
  *  the caller read its own reader. */
 type FrameRun = FrameRecord[] & { time: TimeWindow | null }
 
-/** The parts of a bench run the frames use. */
-export type FrameRig = { browser: BenchBrowser; gpu: BenchGpu; world: World }
+/** The parts of a bench run the frames use. `between`: what a measured segment does between two
+ *  frames, before the next one's window opens, where no frame counts its cost (`watchGpu`). */
+export type FrameRig = {
+  browser: BenchBrowser
+  gpu: BenchGpu
+  world: World
+  between?: () => void
+}
 
 /** The clock and frame number the frames run on, carried from one call to the next. A `frozen` clock gives the page the same
  *  timestamp at every frame: the world's time stands still while its pages load, so that a play starts the animations, the
@@ -260,6 +266,7 @@ export async function runFrames(
         heldOn: null,
         programs: [],
       }
+      rig.between?.()
       rig.gpu.timer.open(device)
       const start = performance.now()
       open = { record, start, elu: loop.eventLoopUtilization() }
