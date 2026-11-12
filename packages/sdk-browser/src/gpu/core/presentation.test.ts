@@ -205,3 +205,24 @@ test('a view placed on the canvas whose camera keeps its own shape fills its fra
   assert.equal(passes[1].colors[0]?.loadOp, 'load', 'the rest of the canvas kept')
   presenter.dispose()
 })
+
+// A canvas texture taken and never drawn into is shown blank at the end of the task: the present
+// program still compiling, none is taken, and the canvas keeps the image it shows.
+test('a canvas texture is taken only where the present program draws now: none while it compiles', async () => {
+  let taken = 0
+  const context = {
+    configure() {},
+    unconfigure() {},
+    getCurrentTexture: () => (taken++, { createView: () => ({}) }),
+  }
+  const canvas = { width: 8, height: 8, getContext: () => context } as unknown as HTMLCanvasElement
+  const { device } = fakeDevice()
+  const presenter = createGpuPresenter(device, canvas)
+  const image = { createView: () => ({}) } as GPUTexture
+  assert.equal(presenter.present(device.createCommandEncoder(), image, 8, 8), false)
+  assert.equal(taken, 0, 'compiling: nothing taken')
+  await pipelinesSettled(device)
+  assert.equal(presenter.present(device.createCommandEncoder(), image, 8, 8), true)
+  assert.equal(taken, 1, 'compiled: taken to be drawn into')
+  presenter.dispose()
+})
