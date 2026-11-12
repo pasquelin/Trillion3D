@@ -26,6 +26,7 @@ export { helper } from '../../sdk-browser/src/api/helperFamily.ts'
 export type { HlodHit, Intersection } from '../../sdk-browser/src/api/query/types.ts'
 export { loader } from '../../sdk-browser/src/api/loaderFamily.ts'
 export { metric } from '../../sdk-browser/src/api/metricFamily.ts'
+export type { ModelCaptureOptions } from '../../sdk-browser/src/api/capture/modelCapture.ts'
 export { object } from '../../sdk-browser/src/api/objectFamily.ts'
 export type { SplineCalls, SplineMesh } from '../../sdk-browser/src/api/objectFamily.ts'
 export type {
@@ -55,4 +56,4 @@ export type {
 } from '../../sdk-browser/src/api/ragdollFamily.ts'
 export type { SceneMaterial, SceneMaterialPatch } from '../../sdk-browser/src/api/materialValues.ts'
 export { terrain } from '../../sdk-browser/src/api/terrainFamily.ts'
-export type { Terrain } from '../../sdk-browser/src/api/terrainFamily.ts'
+export type { Terrain, TerrainGrass } from '../../sdk-browser/src/api/terrainFamily.ts'

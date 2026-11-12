@@ -47,6 +47,10 @@ export type {
 } from '../../sdk-browser/src/materials/graph/preview/previewRun.ts'
 export type { GraphProblem } from '../../sdk-browser/src/materials/graph/graphCheck.ts'
 export type { GraphReadingOptions } from '../../sdk-browser/src/materials/graph/graphCode.ts'
+export type {
+  GrassVariety,
+  TerrainGrassOptions,
+} from '../../sdk-browser/src/terrain/grass/grassOptions.ts'
 export { GUIDE_VERTEX_CEILING } from '../../sdk-browser/src/guides/guideSet.ts'
 export type {
   GuideAddOptions,
@@ -57,7 +61,14 @@ export type {
 } from '../../sdk-browser/src/guides/guideSet.ts'
 export type { GuideShapeHandle } from '../../sdk-browser/src/guides/guideShape.ts'
 export type { HeadSettings, PersonHead } from '../../sdk-browser/src/camera/controls/look.ts'
+export type { ModelSurface } from '../../sdk-browser/src/foliage/modelSurface.ts'
 export type { OrbitCameraControls } from '../../sdk-browser/src/camera/controls/orbitControls.ts'
+export type {
+  OverlapBox,
+  SurfaceHit,
+  SurfaceOverlap,
+  SurfaceQueryOptions,
+} from '../../sdk-browser/src/foliage/surfaceQueries.ts'
 export type { PanZoomCameraControls } from '../../sdk-browser/src/camera/controls/panZoomControls.ts'
 export type { ParticleHandle } from '../../sdk-browser/src/particles/emitterSet.ts'
 export type { PartitionGrid } from '../../sdk-core/src/scene/core/tablePartition.ts'
