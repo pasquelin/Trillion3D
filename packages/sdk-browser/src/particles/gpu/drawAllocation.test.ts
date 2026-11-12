@@ -1,8 +1,9 @@
 // An image's draw allocates nothing (#1286): whatever its pools — several ordered by their
-// priority, order hint and emitter order, merged far to near; a sorted one and a ribbon from their
-// lists; a local-space one, its axes and the view's clip plane turned into its frame; one drawn as
-// a mesh; a flipbook —, routed through the display layers with the tone table's words, or drawn in
-// the holdout's slot (`allocation.fixture.ts`; the steps, `stepAllocation.test.ts`). Each case
+// priority, order hint and emitter order, fractions, merged far to near; a sorted one and a ribbon
+// from their lists; a local-space one, its axes and the view's clip plane turned into its frame;
+// one drawn as a mesh; a flipbook —, routed through the display layers with the tone table's
+// words, or drawn in the holdout's slot; two worlds in turn; an image of far fewer pools than the
+// last, then as many (`allocation.fixture.ts`; the steps, `stepAllocation.test.ts`). Each case
 // first plays a company of pools of every kind drawn in every view; a whole draw on the fake device
 // shows its own branch taken, before its draws are measured — their writes and commands dropped —
 // and after.
@@ -56,12 +57,13 @@ function look(made: World, more?: Partial<ParticleView>) {
   }
 }
 
-/** Pools whose order to be drawn in is set: the farthest last by its priority; the other two as
- *  far from the eye, the later by its order hint (its emitter order sorted first). */
+/** Pools whose order to be drawn in is set, each key a fraction — a number of no small integer's
+ *  kind: the farthest last by its priority; the other two as far from the eye, the later by its
+ *  order hint (its emitter order sorted first). */
 const ORDERED = [
-  busy(31, { sortPriority: 1, origin: [0, 0, -5] }),
-  busy(32, { sortOrderHint: 1, origin: [0, 0, -3] }),
-  busy(33, { emitterOrder: 1, origin: [1.5, 0, -3] }),
+  busy(31, { sortPriority: 0.5, origin: [0, 0, -5] }),
+  busy(32, { sortOrderHint: 0.5, origin: [0, 0, -3] }),
+  busy(33, { emitterOrder: 0.5, origin: [1.5, 0, -3] }),
 ]
 const LISTED = ({ reads }: Look) => reads[0].endsWith(' sorted')
 
@@ -78,7 +80,7 @@ const CASES: {
     name: 'pools ordered by priority, order hint and emitter order, far to near',
     specs: ORDERED,
     drawn: 3,
-    // Members 2 and 1 of priority 0, as far, the order hint's 0 first; then member 0, of 1.
+    // Members 2 and 1 of priority 0, as far, the order hint's 0 first; then member 0, of 0.5.
     took: ({ offsets }) => offsets.join() === [2, 1, 0].map(headAt).join(),
   },
   { name: 'a sorted pool, from its list', specs: [KINDS.sorted], drawn: 1, took: LISTED },
@@ -145,4 +147,21 @@ test('two worlds’ draws in turn allocate nothing', async () => {
   assert.deepEqual([a.draw(), b.draw()], [1, 1], 'each draws its pool')
   const least = leastHeapGrowth(() => (a.draw(), b.draw()))
   assert.ok(least < 50_000, `${least} bytes over ten thousand draws of each`)
+})
+
+test('an image that draws far fewer pools than the last, then as many again, allocates nothing', async () => {
+  // 24 pools, then 4 of them, image after image: the order's list keeps its room for 24.
+  const made = world(
+    Array.from({ length: 24 }, (_, i) => busy(40 + i)),
+    false,
+  )
+  await landed(made)
+  const image = stubbed(made),
+    few = made.pools.slice(0, 4),
+    view = drawView(image.encoder)
+  const fewer = () => made.particles.draw(few, view)
+  assert.deepEqual([image.draw(), fewer()], [24, 4], 'each image draws its pools')
+  const least = leastHeapGrowth(() => (image.draw(), fewer()), 1_000, 5_000)
+  assert.ok(least < 50_000, `${least} bytes over a thousand images of each`)
+  image.restore()
 })
