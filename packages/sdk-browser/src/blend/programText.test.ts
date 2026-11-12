@@ -172,7 +172,9 @@ const VERTEX = '29d456dabaf20ef5f078d1a1550860ac5a3dda9a7a331e8d8b1af4de56aff33d
 // (`VsmProjectionLight.sourceWord`, the 1286 review's packed bias word, L LOW): a classic view's
 // bias word whose bits are a NaN's or a subnormal's reaches the trace whole; the soft rays read
 // the same float through `bitcast<f32>`.
-const BLEND = 'd9b09346cc8bcc0729c8da3e9a45f66cdc690192de3cb262aa2ed6518bee6095'
+// Retaken when a kept layer's surface became a function of its own, the single-layer water's too
+// (`blendLayerBegin`): the same operations, in the same order.
+const BLEND = '352e73a489c0183b34e81fc781c83a142baf5ce54311a3f7f6f92849e96c44aa'
 
 const CUTS = ['narrow', 'unshadowed', 'rectless', 'sunless', 'localless', 'lobeless'] as const
 /** Every contract key: bit `k` of the rank sets `CUTS[k]`. */

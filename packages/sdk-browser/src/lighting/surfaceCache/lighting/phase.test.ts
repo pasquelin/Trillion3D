@@ -89,3 +89,39 @@ test('the translucency volume’s noise and the feedback’s place in its tile c
     /feedback\.begin\(writes\.cache, gpu\.targetSize, rt\.surfaceCache\?\.lighting\?\.begunFeedback\)/,
   )
 })
+
+test('no pass turns its noise on an image count of its own, so that a view at rest holds one noise whatever images were drawn before it', () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
+  // The depth of field's slot, the separate fog's, the traced sky light's seeds and turn, the traced translucency's seed.
+  for (const path of [
+    '../../../frame/render/effectsFrame.ts',
+    '../../../frame/render/encodeFogSeparate.ts',
+    '../../skyLightTraced/skyLightTracedDenoise.ts',
+    '../../skyLightTraced/skyLightTracedFrame.ts',
+    '../../reflections/translucency/stage.ts',
+  ])
+    assert.doesNotMatch(read(path), /run\.frame\s*[%&]|const frame = rt\.run\.frame/, path)
+  // The world probes' rays, marks, dither and filter: the phase word, never the pool's count, which started at their rig.
+  for (const path of [
+    '../../bounce/probeRayWgsl.ts',
+    '../../bounce/cache/cacheWordsWgsl.ts',
+    '../../bounce/cache/cacheHitLitWgsl.ts',
+    '../../bounce/cache/cacheFilterWgsl.ts',
+    '../../bounce/pool/poolMarkWgsl.ts',
+    '../../bounce/pool/translucentMark.ts',
+  ])
+    assert.doesNotMatch(read(path), /bounce\.frame\.z/, path)
+  assert.match(
+    read('../../bounce/pool/poolWgsl.ts'),
+    /fn frameNumber\(\)->u32\{return bounce\.frame\.z;\}/,
+    'the pool keeps its own count for its stamps',
+  )
+  assert.match(read('../../bounce/uniform.ts'), /integers\[G\.frame\] = phase/)
+  assert.match(read('../../bounce/probes/probeEncode.ts'), /phase \? phase\(\) : frame/)
+  assert.match(
+    read('../../bounce/probes/probes.ts'),
+    /createProbeEncoder\(parts, lights, settings, options\.phase\)/,
+  )
+  for (const path of ['../../../frame/prepare/bounce.ts', '../../bounce/probes/hold.ts'])
+    assert.match(read(path), /phase: \(\) => lightingPhase\(rt\)/, path)
+})

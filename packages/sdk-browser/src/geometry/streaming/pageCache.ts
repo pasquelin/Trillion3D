@@ -229,6 +229,7 @@ function cacheKeeps(c: CacheState, fit: () => void) {
       c.total = cpu
       fit()
     },
+    /** Opens a session's seat, reserving `reserving` bytes off the total until it leaves. */
     open: (session: CacheSession, reserving: number) => openSeat(c, fit, session, reserving),
     /** Empties the cache: its owner is gone. */
     clear() {

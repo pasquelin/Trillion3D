@@ -36,6 +36,7 @@ export type PhysicsShape =
  * A body that is static alone, its scale positive.
  */
 export type PhysicsHeightField = {
+  /** The kind of shape: always `'heightField'`. */
   type: 'heightField'
   /** Samples along each side, 3 at least. */
   sampleCount: number
@@ -246,20 +247,43 @@ export const DEFAULT_PHYSICS_BUDGET: Readonly<PhysicsBudget> = Object.freeze({
  *  every write (`physicsBudgetValue`) and published with the field
  *  (`OBJECT_DEFAULTS_SCHEMA.fields.PhysicsFields.budget`). */
 export const PHYSICS_BUDGET_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    integerSetting('bodies', DEFAULT_PHYSICS_BUDGET.bodies, [1, BODY_INDEX]),
-    countSetting('decorative', DEFAULT_PHYSICS_BUDGET.decorative, 0),
-    countSetting('ragdolls', DEFAULT_PHYSICS_BUDGET.ragdolls, 0),
-    integerSetting('memoryBytes', DEFAULT_PHYSICS_BUDGET.memoryBytes, [
+  rulesOf({
+    /** Bodies of every kind at once. Takes a whole number from 1 to 16777215. @defaultValue
+     *  16384 */
+    bodies: integerSetting('bodies', DEFAULT_PHYSICS_BUDGET.bodies, [1, BODY_INDEX]),
+    /** Decorative bodies at once. Takes a whole number of at least 0. @defaultValue 1024 */
+    decorative: countSetting('decorative', DEFAULT_PHYSICS_BUDGET.decorative, 0),
+    /** Ragdolls simulated at once (`'active'` or `'limp'`, `model.ragdoll`): past it the farthest
+     *  from the eye are let go — moved by the animation, or asleep where they lie — as are those
+     *  beyond `world.physics.simulationRange`, until they are among the nearest again. Takes a
+     *  whole number of at least 0. @defaultValue 8 */
+    ragdolls: countSetting('ragdolls', DEFAULT_PHYSICS_BUDGET.ragdolls, 0),
+    /** Bytes of the physics module's memory: a hard ceiling, the module cannot grow past it. Takes
+     *  a whole number from 33554432 to 4294967296. @defaultValue 134217728 */
+    memoryBytes: integerSetting('memoryBytes', DEFAULT_PHYSICS_BUDGET.memoryBytes, [
       PHYSICS_MODULE_BYTES,
       2 ** 32,
     ]),
-    countSetting('bodyPairs', DEFAULT_PHYSICS_BUDGET.bodyPairs, 1),
-    countSetting('contactConstraints', DEFAULT_PHYSICS_BUDGET.contactConstraints, 1),
-    countSetting('contactEvents', DEFAULT_PHYSICS_BUDGET.contactEvents, 1),
-    countSetting('threads', DEFAULT_PHYSICS_BUDGET.threads, 1),
-    countSetting('softVertices', DEFAULT_PHYSICS_BUDGET.softVertices, 0),
-  ]))()
+    /** Pairs of bodies whose bounds overlap in one step. Takes a whole number of at least 1.
+     *  @defaultValue 65536 */
+    bodyPairs: countSetting('bodyPairs', DEFAULT_PHYSICS_BUDGET.bodyPairs, 1),
+    /** Touching pairs solved in one step. Takes a whole number of at least 1. @defaultValue
+     *  32768 */
+    contactConstraints: countSetting(
+      'contactConstraints',
+      DEFAULT_PHYSICS_BUDGET.contactConstraints,
+      1,
+    ),
+    /** Contact events (`enter`, `leave`) one step reports. Takes a whole number of at least 1.
+     *  @defaultValue 4096 */
+    contactEvents: countSetting('contactEvents', DEFAULT_PHYSICS_BUDGET.contactEvents, 1),
+    /** Threads that step the simulation, the physics worker's included. Takes a whole number of at
+     *  least 1. @defaultValue 8 */
+    threads: countSetting('threads', DEFAULT_PHYSICS_BUDGET.threads, 1),
+    /** Vertices of every soft body at once (cloths, ropes, volumes). Takes a whole number of at
+     *  least 0. @defaultValue 16384 */
+    softVertices: countSetting('softVertices', DEFAULT_PHYSICS_BUDGET.softVertices, 0),
+  }))()
 
 /** `value` as the budget `key` (`PHYSICS_BUDGET_RULES`), refused by name before anything reads it:
  *  `TypeError` for no number, `RangeError` past its bounds. */

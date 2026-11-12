@@ -7,8 +7,7 @@ import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 
 const dag = ruleDag(64),
   s = dag.structure,
-  pages = dag.pages.length,
-  nodes = dag.culling.nodes.length / dag.culling.stride
+  pages = dag.pages.length
 
 /** The definition, written the slow way: a group is ready when its members are resident and the
  *  group of each of its outputs is — an output nothing replaces standing for itself, with every
@@ -42,30 +41,21 @@ function reference(resident: Uint8Array) {
   const childReady = Uint8Array.from({ length: pages }, (_, p) =>
     s.sources[p] < 0 || childless(s.sources[p]) || group(s.sources[p]) ? 1 : 0,
   )
-  const open = new Int32Array(nodes)
-  for (let p = 0; p < pages; p++) {
-    const leaf = dag.culling.links.leafOfPage[p]
-    if (!childReady[p] && leaf >= 0) open[leaf]++
-  }
-  return { ready, childReady, open }
+  return { ready, childReady }
 }
 
 type Readiness = ReturnType<typeof createCutReadiness>
 
-/** The readiness read page by page and node by node, and its dense open counts. */
-function dense(r: Readiness, pageCount = pages, nodeCount = nodes) {
-  const written = new Int32Array(nodeCount)
-  r.writeOpen(written, nodeCount)
+/** The readiness read page by page. */
+function dense(r: Readiness, pageCount = pages) {
   return {
     ready: Uint8Array.from({ length: pageCount }, (_, p) => (r.isReady(p) ? 1 : 0)),
     childReady: Uint8Array.from({ length: pageCount }, (_, p) => (r.isChildReady(p) ? 1 : 0)),
-    open: Int32Array.from({ length: nodeCount }, (_, n) => r.openAt(n)),
-    written,
   }
 }
 
 test('kept by difference, readiness is the definition after every change', () => {
-  const r = createCutReadiness(s, dag.culling.links)
+  const r = createCutReadiness(s)
   const resident = new Uint8Array(pages),
     next = lcgRandom(7)
   for (let step = 0; step < 200; step++) {
@@ -76,37 +66,27 @@ test('kept by difference, readiness is the definition after every change', () =>
       resident[p] ^= 1
       r.set(p, resident[p] === 1)
     }
-    const toldPages = new Set<number>(),
-      toldNodes = new Set<number>()
-    r.settle(
-      (page) => toldPages.add(page),
-      (node) => toldNodes.add(node),
-    )
+    const toldPages = new Set<number>()
+    r.settle((page) => toldPages.add(page))
     const want = reference(resident),
       got = dense(r)
-    // What is told is all a host follows: every page and node that moved.
+    // What is told is all a host follows: every page that moved.
     for (let p = 0; p < pages; p++)
       if (before.ready[p] !== got.ready[p] || before.childReady[p] !== got.childReady[p])
         assert.ok(toldPages.has(p), `step ${step}: page ${p} moved and was not told`)
-    for (let n = 0; n < nodes; n++)
-      if (before.open[n] !== got.open[n])
-        assert.ok(toldNodes.has(n), `step ${step}: node ${n} moved and was not told`)
     assert.deepEqual(got.ready, want.ready, `step ${step}: ready`)
     assert.deepEqual(got.childReady, want.childReady, `step ${step}: childReady`)
-    assert.deepEqual(got.open, want.open, `step ${step}: open counts`)
-    assert.deepEqual(got.written, want.open, `step ${step}: dense open counts`)
   }
 })
 
 test('a missing page leaves its group, and every group below it, not ready', () => {
-  const r = createCutReadiness(s, dag.culling.links)
+  const r = createCutReadiness(s)
   for (let p = 0; p < pages; p++) r.set(p, true)
   r.settle()
   const all = dense(r)
-  assert.ok(all.ready.every((v) => v === 1) && all.childReady.every((v) => v === 1))
   assert.ok(
-    all.open.every((v) => v === 0),
-    'nothing is open once everything is resident',
+    all.ready.every((v) => v === 1) && all.childReady.every((v) => v === 1),
+    'nothing waits once everything is resident',
   )
   // A cluster just under the roots leaves: its group-mates stop being drawable, and so does every
   // cluster whose group closes over it.
@@ -126,16 +106,16 @@ test('a missing page leaves its group, and every group below it, not ready', () 
 })
 
 test('without group links, each cluster stands for itself', () => {
-  const r = createCutReadiness(undefined, undefined)
+  const r = createCutReadiness(undefined)
   r.set(1, true)
   r.settle()
-  const got = dense(r, 3, 1)
+  const got = dense(r, 3)
   assert.deepEqual([...got.ready], [0, 1, 0])
   assert.deepEqual([...got.childReady], [1, 1, 1])
 })
 
 test('the state follows the resident pages: none held, none kept', () => {
-  const r = createCutReadiness(s, dag.culling.links)
+  const r = createCutReadiness(s)
   r.settle()
   assert.equal(r.hostBytes(), 0, 'nothing resident, nothing held')
   for (let p = 0; p < pages; p++) r.set(p, true)
@@ -144,7 +124,7 @@ test('the state follows the resident pages: none held, none kept', () => {
   for (let p = 0; p < pages; p++) r.set(p, false)
   r.settle()
   assert.equal(r.hostBytes(), 0, 'every page gone, every table released')
-  assert.deepEqual(dense(r).open, reference(new Uint8Array(pages)).open)
+  assert.deepEqual(dense(r).childReady, reference(new Uint8Array(pages)).childReady)
 })
 
 test("an assembly's clusters over its instances' roots alone wait on no finer group", () => {
@@ -162,7 +142,7 @@ test("an assembly's clusters over its instances' roots alone wait on no finer gr
     sphere: new Float64Array(8),
     roots: [2],
   }
-  const r = createCutReadiness(assembly, undefined)
+  const r = createCutReadiness(assembly)
   r.set(2, true)
   r.settle()
   // Their finer level is the instances, which draw themselves: the merged clusters draw only once
@@ -191,7 +171,7 @@ test('the roots of one group are told when they come to stand in and when they s
     sphere: new Float64Array(4),
     roots: Array.from({ length: roots }, (_, page) => page),
   }
-  const readiness = createCutReadiness(structure, undefined)
+  const readiness = createCutReadiness(structure)
   // A page may be told twice, as a root and as the group's output: never once per root that moved.
   const told = () => {
     const toldPages = new Set<number>()

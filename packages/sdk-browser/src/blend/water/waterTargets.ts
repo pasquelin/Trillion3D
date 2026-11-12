@@ -5,7 +5,6 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import {
   readSingleLayerWaterSetting,
   SINGLE_LAYER_WATER_RULES,
@@ -27,7 +26,7 @@ import {
   WATER_TILE_PIXELS,
 } from './waterLayout.ts'
 import { waterGroupLayout } from './waterPipelines.ts'
-import { WATER_EXCLUSION_BINDING } from './waterExclusionTable.ts'
+import { WATER_EXCLUSION_BINDING, type HeldTable } from './waterExclusionTable.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
 import { waterTextures, waterTileBuffers, waterViews } from './waterTargetResources.ts'
 
@@ -47,8 +46,8 @@ export type WaterSettings = SingleLayerWaterValues
  * mask of the refraction, the water's surface (its normal and roughness, its reflectance and its flag),
  * the separated sun where the programs keep it apart, the tiles that hold water (a bit a tile, the
  * list, the indirect draw's arguments), the uniform and the groups that name them. Remade when the size
- * or the factor changes, the old ones retired after the image. A pass binds a texture it draws into
- * to a stand-in (`standIns`), not to itself.
+ * or the factor changes, the old ones retired after the image. A pass's group names what it reads alone,
+ * never a texture it draws into (`waterGroupEntries`).
  */
 export interface WaterTargets {
   width: number
@@ -91,11 +90,11 @@ export interface WaterTargets {
   /** The group of the shading, and of the composite. */
   shadeGroup: GPUBindGroup
   composite?: GPUBindGroup
-  /** The exclusion volumes' table of the variant for a world that holds some, and the two groups that name it (`waterExclusionsOf`); freed with the targets. */
-  exclusion?: {
-    buffer: GPUBuffer
-    shade: GPUBindGroup
-    composite?: GPUBindGroup
+  /** The exclusion volumes' table of the variant for a world that holds some, its texture's view the groups name, and the groups that
+   *  name it, the shading's and the table's alone (`waterExclusionsOf`); freed with the targets. */
+  exclusion?: HeldTable & {
+    view?: GPUTextureView
+    shade?: GPUBindGroup
     table?: GPUBindGroup
   }
   /** The groups of the sun's shadow draw, one for each mask it was made for (the projection's and the distance-field one both draw). */
@@ -114,11 +113,10 @@ export interface WaterTargets {
   }
 }
 
-/** The one-texel resources a pass binds in place of the target it draws into, one set a device. */
-const standIns = oncePerDevice((device) => ({
-  colour: standInTexture(device, 'Trillion3D water stand-in', WATER_NORMALS_FORMAT).createView(),
-  depth: standInTexture(device, 'Trillion3D water stand-in depth', DEPTH_FORMAT).createView(),
-}))
+/** The one-texel separated sun the composite reads where the programs keep no sun apart, one a device. */
+const noSun = oncePerDevice((device) =>
+  standInTexture(device, 'Trillion3D water stand-in', WATER_NORMALS_FORMAT).createView(),
+)
 
 function createTargets(
   device: GPUDevice,
@@ -165,44 +163,50 @@ function createTargets(
     masked: false,
     watch: settingsWatch(SINGLE_LAYER_WATER_RULES),
   } as WaterTargets
-  targets.shadeGroup = waterGroup(device, targets, false)
+  targets.shadeGroup = waterShadeGroup(device, targets)
   return targets
 }
 
-/** The water group (`WATER_GROUP`) of `targets`: of the shading, whose targets it names by stand-ins, or of the
- *  composite, which reads the water's surface and the separated sun. */
-export function waterGroup(
+/** The shading's water group (`WATER_GROUP`, `waterGroupEntries`) of `targets`: the scene's copy, its depth and the refraction mask, and with
+ *  `exclusions` the volumes' table. */
+export const waterShadeGroup = (
   device: GPUDevice,
   targets: WaterTargets,
-  surface: boolean,
-  exclusions?: GPUBuffer,
-) {
-  const stand = standIns(device),
-    { views } = targets
-  return device.createBindGroup({
-    label: 'Trillion3D water',
-    layout: waterGroupLayout(device, !!exclusions),
+  exclusions?: GPUTextureView,
+) =>
+  device.createBindGroup({
+    label: 'Trillion3D water shade',
+    layout: waterGroupLayout(device, 'shade', !!exclusions),
     entries: [
       { binding: WATER_BINDINGS.params, resource: { buffer: targets.params } },
-      { binding: WATER_BINDINGS.color, resource: views.sceneColor },
+      { binding: WATER_BINDINGS.color, resource: targets.views.sceneColor },
+      { binding: WATER_BINDINGS.depth, resource: targets.views.sceneDepth },
+      { binding: WATER_BINDINGS.mask, resource: targets.views.mask },
+      { binding: WATER_BINDINGS.point, resource: postSamplers(device).point },
+      ...(exclusions ? [{ binding: WATER_EXCLUSION_BINDING, resource: exclusions }] : []),
+    ],
+  })
+
+/** The composite's water group of `targets`, made once for them: the depth and mask behind the water, the surface and the separated sun the
+ *  shading wrote (a one-texel stand-in where the programs keep no sun apart), the water's depth and the tiles' list. */
+export function waterCompositeGroup(device: GPUDevice, targets: WaterTargets) {
+  const { views } = targets
+  return (targets.composite ??= device.createBindGroup({
+    label: 'Trillion3D water composite',
+    layout: waterGroupLayout(device, 'composite'),
+    entries: [
+      { binding: WATER_BINDINGS.params, resource: { buffer: targets.params } },
       { binding: WATER_BINDINGS.depth, resource: views.sceneDepth },
       { binding: WATER_BINDINGS.mask, resource: views.mask },
       { binding: WATER_BINDINGS.point, resource: postSamplers(device).point },
-      { binding: WATER_BINDINGS.normals, resource: surface ? views.normals : stand.colour },
-      { binding: WATER_BINDINGS.specular, resource: surface ? views.specular : stand.colour },
-      { binding: WATER_BINDINGS.waterDepth, resource: surface ? views.waterDepth : stand.depth },
+      { binding: WATER_BINDINGS.normals, resource: views.normals },
+      { binding: WATER_BINDINGS.specular, resource: views.specular },
+      { binding: WATER_BINDINGS.waterDepth, resource: views.waterDepth },
       { binding: WATER_BINDINGS.tiles, resource: { buffer: targets.tileList } },
-      { binding: WATER_BINDINGS.sun, resource: (surface && views.sun) || stand.colour },
-      ...(exclusions
-        ? [{ binding: WATER_EXCLUSION_BINDING, resource: { buffer: exclusions } }]
-        : []),
+      { binding: WATER_BINDINGS.sun, resource: views.sun ?? noSun(device) },
     ],
-  })
+  }))
 }
-
-/** The group of the composite, made once for the targets. */
-export const waterCompositeGroup = (device: GPUDevice, targets: WaterTargets) =>
-  (targets.composite ??= waterGroup(device, targets, true))
 
 /** `free` of every texture and buffer of `targets`. */
 const freeTargets = (targets: WaterTargets, free: (resource: { destroy(): void }) => void) => {
@@ -219,7 +223,7 @@ const freeTargets = (targets: WaterTargets, free: (resource: { destroy(): void }
     targets.params,
   ])
     free(resource)
-  if (targets.exclusion) free(targets.exclusion.buffer)
+  if (targets.exclusion) free(targets.exclusion.records)
 }
 
 /** Gives the water's targets back, at dispose. */

@@ -6,13 +6,12 @@ import type { ClusterStructureIndex, DrawDistance, RootParent } from '../selecti
 import type { CullingLinks } from '../cut/links.ts'
 import type { PlacementTree } from './placement/placementTree.ts'
 import type { PackedWorld } from './worlds/worldLinks.ts'
-import type { HeldOpen } from './heldOpen.ts'
 import type { PlacementIndex } from '../selection/placements.ts'
 import type { createRecordTable } from './pack/packRecords.ts'
 import { CULLING_STRIDE } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
 
 /** Twenty words per node (`nodeLayout.ts`, `pack/packNodes.ts`): the manifest's box, ceiling,
- *  sphere, least own error and links, the placement word, then the open count, the kind and a pad
+ *  sphere, least own error and links, the placement word, then a spare word, the kind and a pad
  *  word. */
 export const DAG_NODE_FLOATS = 20,
   /** Numbers per node of the manifest's culling hierarchy (`page-codec-wasm/src/culling.rs`). */
@@ -101,25 +100,25 @@ export type DagCutLinks = {
   nodeBase: number
   nodeCount: number
 }
+/** A share's first placement (`DagPackShared.firstOf`): its record base, the first of its cluster
+ *  records (`info/clusterInfoLayout.ts`) — one for each page, shared by every placement of it —
+ *  and its root-cluster count. */
+export type DagShareFirst = {
+  recordBase: number
+  infoBase: number
+  rootClusters: number
+}
+
 /** What placing a root reads again for the next placement of its primitive (`pack/pack.ts`): per node
- *  array its level sizes, and per page array its first placement's page base, record base, node
- *  array and root-cluster count. */
+ *  array its level sizes and its pages' depths, and per page array on a node array — a share — its
+ *  first placement's record base, cluster records and root-cluster count. */
 export type DagPackShared = {
   levelSizesOf: Map<Float64Array, readonly number[]>
-  /** Per page array, the levels its pages need reached once resident (`pageDepths`). */
-  depthsOf: Map<DagRoot['pages'], Uint8Array>
-  firstOf: Map<
-    DagRoot['pages'],
-    {
-      pageBase: number
-      recordBase: number
-      /** The first of the page array's cluster records (`info/clusterInfoLayout.ts`), one for each
-       *  page of the array, shared by every placement of it. */
-      infoBase: number
-      nodes: Float64Array
-      rootClusters: number
-    }
-  >
+  /** Per node array, the levels its pages need reached once resident (`pageDepths`). */
+  depthsOf: Map<Float64Array, Uint8Array>
+  /** Per page array, per node array it is placed on: one share of both, which every placement of
+   *  it reads (`PackedDag.shares`). */
+  firstOf: Map<DagRoot['pages'], Map<Float64Array, DagShareFirst>>
   /** Per node array, where its nodes lie in the node table — one copy for every placement of
    *  the primitive — and the node owning each of its pages there. */
   nodeBlocks: Map<Float64Array, { nodeBase: number; nodeCount: number; owner: Uint32Array }>
@@ -198,6 +197,10 @@ export type PackedDag = {
   pageUrlOf(page: number): string | undefined
   /** Per placement, its group and culling links (`readiness.ts`). */
   cutLinks: DagCutLinks[]
+  /** The first placement of each share — a page array on a node array —, in the order of their
+   *  cluster records: every placement of a share reads its residency and its readiness
+   *  (`readiness.ts`), held once for it. */
+  shares: number[]
   /** The world DAG, when packed: its placements, each rank's HLOD cell, each placement's link to
    *  its HLOD 0 cell and each cell's state (`worlds/worldLinks.ts`). */
   world?: PackedWorld
@@ -207,9 +210,6 @@ export type PackedDag = {
    *  level, read by no descent — until they ask it (`treeAsked`), then woken in place as
    *  `placementTree` (`pack/packWake.ts`): its tables are laid out for it from the first. */
   roomTree?: PlacementTree
-  /** The open counts the placements hold of their own (`heldOpen.ts`), set by the readiness that
-   *  keeps them (`readiness.ts`): none until one does. */
-  heldOpen?: HeldOpen
   /** The levels the descent dispatches now (`encode.ts`): one past the deepest level a resident
    *  page needs reached (`DagCutLinks.depth`), its placement's tree levels above it counted, at
    *  most `levelSizes.length` and one at least. Set by the readiness that keeps the residency

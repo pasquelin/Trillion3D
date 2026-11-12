@@ -1,4 +1,4 @@
-import { CONTACT_SHADOW_VIEW_RULES } from '../../../../sdk-core/src/contracts/contactShadowOptions.ts'
+import { CONTACT_SHADOW_RULES } from '../../../../sdk-core/src/contracts/contactShadowOptions.ts'
 import { resolveSettingsStamped } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   NO_CONTACT_SHADOW_VIEW,
@@ -26,7 +26,7 @@ const shadows: LightShadowView = { ...NO_LIGHT_SHADOW_VIEW }
  *  range (`setRangeView`); at the image's entry, before the lit program's key is read. The dynamic shadows are on where the shadow
  *  quality is above 0: below it no light has the dynamic shadow bit, so none casts a ray of its own (`LightShadowView.dynamicShadows`). */
 export function followContactShadows(rt: WebgpuPagesRuntime) {
-  resolveSettingsStamped(CONTACT_SHADOW_VIEW_RULES, rt.context, view)
+  resolveSettingsStamped(CONTACT_SHADOW_RULES, rt.context, view)
   shadows.dynamicShadows = shadowsOn(rt)
   rt.lights.store.setShadowView(shadows)
   rt.lights.store.setContactShadowView(view)

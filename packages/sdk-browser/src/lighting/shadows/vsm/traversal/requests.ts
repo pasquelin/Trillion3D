@@ -13,6 +13,7 @@ import {
   createListFeedback,
   type ListFeedback,
   type ListOverflow,
+  type ListPeaks,
 } from '../../../../geometry/dag/lists/listFeedback.ts'
 
 const requests = descentRequests('vsm.descent.requests')
@@ -58,6 +59,10 @@ export function followVsmDescentPeak(
   followPeak(requests.peakRise(res), caps, redraw, feedback)
 }
 
+/** The peaks a rise hands the feedback (`followPeak`): its nodes written at each rise, which the
+ *  feedback reads at once; the descent asks no candidate nor visible cluster of the cut's lists. */
+const risenPeaks: ListPeaks = { nodes: 0, candidates: 0, visible: 0 }
+
 /** @internal The rise of a descent's mark of nodes past its budget, `from` the mark before, `to` the
  *  mark now (none: it did not rise), followed against the caps `caps`: its pages drawn again where
  *  the budget grows past twice the mark before — a mark that budget holds came from images drawn
@@ -70,7 +75,8 @@ export function followPeak(
 ) {
   if (!risen) return
   if (risen.to > 2 * risen.from && 2 * risen.from < caps.nodes) redraw()
-  feedback({ nodes: risen.to, candidates: 0, visible: 0 }, caps)
+  risenPeaks.nodes = risen.to
+  feedback(risenPeaks, caps)
 }
 
 /** Session `session` draws its shadows with the set `res`: the streaming reads its requests. */

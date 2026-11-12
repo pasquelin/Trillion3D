@@ -83,7 +83,6 @@ export function dagTables(
   packed: PackedDag,
   { own, ownTexture }: CutMakers,
   listCap: number,
-  heldSlots: number,
   caps: CutListCaps,
 ) {
   const { rows, blockCount, workLayout, shape, visibleCap } = cameraCutBuffers(packed, caps)
@@ -91,7 +90,7 @@ export function dagTables(
   const uniformData = new Float32Array(DAG_UNIFORM_BYTES / 4)
   const frameData = primitiveFrameWords(packed)
   const { uniforms, dispatchArgs } = uniformBuffers(own, device)
-  const list = createDagList(own, listCap, heldSlots)
+  const list = createDagList(own, listCap)
   const { work, visible, info, edges } = rowBuffers(own, rows)
   const worldCount = Math.max(1, packed.worldCount)
   const { worlds, worldSources } = packed

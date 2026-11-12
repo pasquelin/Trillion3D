@@ -1,6 +1,6 @@
 import type { ClusterStructureIndex } from '../selection/types.ts'
 import { createSparseInts, SPARSE_IDS } from './sparseInts.ts'
-import { baseOpen, finerGroup, holdsChildren, rootCounts, type CullingLinks } from './links.ts'
+import { finerGroup, rootCounts } from './links.ts'
 
 /**
  * THE RESIDENCY THE CUT RULE READS (`./rule.ts`), derived from the per-cluster residency of one
@@ -21,31 +21,19 @@ import { baseOpen, finerGroup, holdsChildren, rootCounts, type CullingLinks } fr
  *   nothing produced it; with none, it reads ready.
  *
  * With the rule, a group then draws either all its outputs or all its members, never both and
- * never neither: every surface is drawn exactly once, by its nearest resident representation.
+ * never neither: every surface is drawn exactly once, by its nearest resident representation. A
+ * culling leaf whose least own error is above the threshold is dropped only when every cluster of
+ * it reads `isChildReady` (`../dag/shader/floorWgsl.ts`): the others are the only ones the rule may
+ * draw with an error above it.
  *
- * `openAt(node)` counts the clusters of a culling leaf whose finer group is not ready: the only
- * clusters the rule may draw with an error above the threshold; an inner node's is zero. A leaf
- * whose least own error is above the threshold is dropped only when that count is zero
- * (`../dag/shader/floorWgsl.ts`).
- *
- * Bounded by the view, not the catalogue: the state is held for the resident pages
- * only — the resident set with each group's count of its resident roots, the ready groups (all of
- * whose members are resident), and per node how many of its clusters a ready group produced. Every other page and node reads its value with
- * nothing resident, derived from the DAG: its open count is the DAG's own (`baseOpen`), shared by
- * every placement of it.
+ * Bounded by the view, not the catalogue: the state is held for the resident pages only — the
+ * resident set with each group's count of its resident roots, and the ready groups (all of whose
+ * members are resident). Every other page reads its value with nothing resident, derived from the
+ * DAG.
  *
  * A placement without group links has no replacement to name: each cluster stands for itself.
  */
 export type CutReadiness = ReturnType<typeof createCutReadiness>
-
-/** What `writeOpen` targets between calls: nothing. */
-const NO_OUT = new Int32Array(0)
-
-/** Where `writeOpen` writes, read by one callback built once: a walk allocates nothing. */
-const opened = { out: NO_OUT as Int32Array | Uint32Array, count: 0 }
-const openNode = (node: number, value: number) => {
-  if (node < opened.count) opened.out[node] -= value
-}
 
 /** What one readiness holds between calls, the state its propagation reads and writes. */
 type SparseInts = ReturnType<typeof createSparseInts>
@@ -56,12 +44,9 @@ interface ReadinessState {
    *  walking them. */
   resident: SparseInts
   groupReady: SparseInts
-  /** Per node, its clusters whose finer group is ready: what `openAt` takes off `baseOpen`. */
-  closed: SparseInts
   pending: number[]
   work: number[]
   touchedPages: number[]
-  touchedNodes: number[]
   /** How many roots each group outputs (`rootCounts`), none without a structure. */
   roots: Int32Array | undefined
   /** The groups whose roots came to stand in, or stopped, since the last settle. */
@@ -82,19 +67,6 @@ const enqueue = (work: number[], g: number) => {
   work.push(g)
 }
 
-/** A cluster's finer group became ready (`step` 1) or unready (-1): its leaf closes or opens. */
-function markNodes(
-  links: CullingLinks | undefined,
-  state: ReadinessState,
-  page: number,
-  step: number,
-) {
-  const leaf = links ? links.leafOfPage[page] : -1
-  if (leaf < 0) return
-  state.closed.add(leaf, step)
-  state.touchedNodes.push(leaf)
-}
-
 /** Group `g` from what it reads: its members' residency and its outputs' own groups. */
 function groupOf(structure: ClusterStructureIndex, state: ReadinessState, g: number) {
   const s = structure
@@ -109,11 +81,7 @@ function groupOf(structure: ClusterStructureIndex, state: ReadinessState, g: num
 }
 
 /** Seeds the worklist from the pages `set` recorded and settles it on a fixed point. */
-function propagate(
-  structure: ClusterStructureIndex | undefined,
-  links: CullingLinks | undefined,
-  state: ReadinessState,
-) {
+function propagate(structure: ClusterStructureIndex | undefined, state: ReadinessState) {
   const { pending, work, touchedPages, groupReady, rootsMoved } = state
   if (!structure) {
     for (const page of pending) touchedPages.push(page)
@@ -149,12 +117,8 @@ function propagate(
         touchedPages.push(member)
         if (s.sources[member] >= 0) enqueue(work, s.sources[member])
       }
-      // Its outputs wait on it, unless it holds no child of its own (`finerGroup`).
-      const waits = holdsChildren(s, g)
-      for (let i = s.outputOffsets[g]; i < s.outputOffsets[g + 1]; i++) {
+      for (let i = s.outputOffsets[g]; i < s.outputOffsets[g + 1]; i++)
         touchedPages.push(s.outputs[i])
-        if (waits) markNodes(links, state, s.outputs[i], value ? 1 : -1)
-      }
     }
     pending.length = 0
   } finally {
@@ -203,63 +167,35 @@ function isChildReadyIn(
   return g < 0 || state.groupReady.get(g) !== 0
 }
 
-/** Writes the first `count` open counts into `out`: the base counts less the closed ones. */
-function writeOpenCounts(
-  base: Int32Array | Uint32Array | undefined,
-  closed: SparseInts,
-  out: Int32Array | Uint32Array,
-  count: number,
-) {
-  if (!base) return void out.fill(0, 0, count)
-  out.set(base.subarray(0, count))
-  opened.out = out
-  opened.count = count
-  closed.forEach(openNode)
-  // The caller's view (the walk's WebAssembly memory) is not kept past the call.
-  opened.out = NO_OUT
-  opened.count = 0
-}
-
 /** A readiness with nothing resident. */
 function emptyState(structure: ClusterStructureIndex | undefined): ReadinessState {
   return {
     resident: createSparseInts(),
     groupReady: createSparseInts(),
-    closed: createSparseInts(),
     pending: [],
     work: [],
     touchedPages: [],
-    touchedNodes: [],
     roots: structure && rootCounts(structure),
     rootsMoved: [],
   }
 }
 
-export function createCutReadiness(
-  structure: ClusterStructureIndex | undefined,
-  links: CullingLinks | undefined,
-) {
+export function createCutReadiness(structure: ClusterStructureIndex | undefined) {
   const state = emptyState(structure)
-  const { resident, groupReady, closed, pending, touchedPages, touchedNodes } = state
-  const base = structure && links ? baseOpen(links, structure) : undefined
-  const bytes = () => resident.byteLength + groupReady.byteLength + closed.byteLength
+  const { resident, groupReady, pending, touchedPages } = state
+  const bytes = () => resident.byteLength + groupReady.byteLength
   /** The bytes the last `settle` handed over. */
   let reported = 0
   const isReady = (page: number) => isReadyIn(structure, state, page)
   const isChildReady = (page: number) => isChildReadyIn(structure, state, page)
-  const openAt = (node: number) => (base ? base[node] - closed.get(node) : 0)
   return {
     isReady,
     isChildReady,
-    openAt,
-    /** Writes the first `count` open counts into `out`: a walk that reads them densely. */
-    writeOpen: (out: Int32Array | Uint32Array, count: number) =>
-      writeOpenCounts(base, closed, out, count),
     /** Bytes of the state: what the resident pages hold, never the catalogue. Reads are
      *  functions, never accessors, which would make the readiness a dictionary. */
     hostBytes: bytes,
     /** True when nothing is resident and nothing is pending: the state reads as one just made. */
-    holdsNothing: () => !pending.length && !resident.size && !groupReady.size && !closed.size,
+    holdsNothing: () => !pending.length && !resident.size && !groupReady.size,
     /** Records page `page`'s residency; `settle` propagates it. True when it changed. */
     set(page: number, value: boolean) {
       if (resident.set(page, value ? 1 : 0) === (value ? 1 : 0)) return false
@@ -268,16 +204,14 @@ export function createCutReadiness(
       return true
     },
     /** Propagates what `set` recorded, then hands over the pages whose `isReady` or
-     *  `isChildReady` changed and the nodes whose `openAt` changed, each possibly more than once:
-     *  from the state with nothing resident, which a reader derives from the accessors. Returns
-     *  what `hostBytes` gained, or lost when negative, since the last settle: what a running total
-     *  of many readinesses adds, so that it is read without walking them. */
-    settle(onPage?: (page: number) => void, onNode?: (node: number) => void) {
-      propagate(structure, links, state)
+     *  `isChildReady` changed, each possibly more than once: from the state with nothing resident,
+     *  which a reader derives from the accessors. Returns what `hostBytes` gained, or lost when
+     *  negative, since the last settle: what a running total of many readinesses adds, so that it
+     *  is read without walking them. */
+    settle(onPage?: (page: number) => void) {
+      propagate(structure, state)
       if (onPage) for (const page of touchedPages) onPage(page)
-      if (onNode) for (const node of touchedNodes) onNode(node)
       touchedPages.length = 0
-      touchedNodes.length = 0
       const now = bytes(),
         moved = now - reported
       reported = now

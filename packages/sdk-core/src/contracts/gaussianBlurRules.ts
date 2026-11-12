@@ -29,11 +29,22 @@ import {
  *   over the reads its uniform holds, so 1 and 2 are the same.
  */
 export const GAUSSIAN_BLUR_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegative('gaussianFastBlurThreshold', 100),
-    nonNegative('gaussianSampleScale', 1),
-    integer('gaussianLoopMode', 0, [0, 2]),
-  ] as const))()
+  rulesOf({
+    /** The radius, in texels, from which a Gaussian blur writes its first pass at half the width,
+     *  the second pass reading it bilinearly: a cheaper pass of a blur a little softer along x,
+     *  which shows more the narrower the blur. Takes a finite number of at least 0. @defaultValue
+     *  100 */
+    gaussianFastBlurThreshold: nonNegative('gaussianFastBlurThreshold', 100),
+    /** The reach of a Gaussian blur's kernel as a multiple of its radius, used from 0.1 to 10 (a
+     *  value outside is clamped to it), 1 by default: the weights are those of the radius, so under
+     *  1 the kernel is cut short, fewer reads, cheaper, with artefacts on bright light, and over 1
+     *  it reads further out. Takes a finite number of at least 0. @defaultValue 1 */
+    gaussianSampleScale: nonNegative('gaussianSampleScale', 1),
+    /** The most reads of a Gaussian blur's pass: 0, the default, limits it to 32, a kernel of 63
+     *  texels at most; 1 and 2 raise it to 128. Takes a whole number from 0 to 2. @defaultValue
+     *  0 */
+    gaussianLoopMode: integer('gaussianLoopMode', 0, [0, 2]),
+  }))()
 /** The field of one setting of how the Gaussian blur is drawn. */
 export type GaussianBlurField = keyof typeof GAUSSIAN_BLUR_RULES
 /** The settings of how the blur is drawn as a host writes them, by their fields: each its value, or

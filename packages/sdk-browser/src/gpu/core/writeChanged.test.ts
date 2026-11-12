@@ -109,6 +109,26 @@ test('a buffer a kernel wrote into is sent whole once, from its first word, then
   )
 })
 
+test('a buffer a kernel writes into at each frame holds, after each whole write, every word it sent', () => {
+  const { device, writes } = fakeDevice()
+  const buffer = device.createBuffer({ label: 'throttled', size: 64 * 4, usage: copies() })
+  const image = new Uint32Array(64)
+  for (let frame = 1; frame <= 3; frame++) {
+    // The image moves in every word the kernel wrote, its last among them, before the whole write.
+    image.fill(frame, 0, 16)
+    markWrittenOnGpu(buffer, 16)
+    writeChanged(device, buffer, image, 0, 8)
+    assert.deepEqual(
+      writes.splice(0).map((w) => [w.offset, w.size]),
+      [[0, 16]],
+      `frame ${frame}: whole`,
+    )
+    // The words held are the image's to the sixteenth: the same image again sends none.
+    writeChanged(device, buffer, image, 0, 16)
+    assert.equal(writes.splice(0).length, 0, `frame ${frame}: every word sent is held`)
+  }
+})
+
 test('the writers by slots and by records refuse a buffer a kernel wrote into', () => {
   const { device } = fakeDevice()
   const buffer = device.createBuffer({ label: 'edited', size: 64 * 4, usage: copies() })

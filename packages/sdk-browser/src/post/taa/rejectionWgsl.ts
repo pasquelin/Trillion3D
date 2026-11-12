@@ -10,8 +10,6 @@ import {
   REJECT_SHADING_STRIDE,
   REJECT_SHADING_TILE,
 } from './rejectionNetworkWgsl.ts'
-import { ANTI_ALIAS_MASK, LDR_LUMA, storageDeclaration, type StorageForm } from './storageForms.ts'
-import { MAX_10_BIT_FLOAT } from '../../../../math/src/constants.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
@@ -26,9 +24,6 @@ import {
   LARGEST_SCENE_COLOR,
   LUMA_TO_CHANNEL,
   quantizationError,
-  quantizationErrorsOf,
-  sceneColorWgsl,
-  SCENE_COLOR_WORDS,
 } from './colorSpaceWgsl.ts'
 import { flickerMeasureWgsl } from './flickerMeasureWgsl.ts'
 import { rcpOf, rejectionTypes, type RejectionTypes } from './rejectionTypes.ts'
@@ -41,20 +36,11 @@ import {
   FLICKER_GATES_WGSL,
 } from './rejectionShared.ts'
 import { FIELD_FORMAT, FIELD_LAYERS } from './reprojectionFieldWgsl.ts'
-import {
-  FLICKER_FORMAT,
-  GUIDE_LAYERS,
-  REPROJECT_BITS,
-  REPROJECTED_WORD_WGSL,
-} from './reprojectWgsl.ts'
+import { FLICKER_FORMAT, REPROJECT_BITS, REPROJECTED_WORD_WGSL } from './reprojectWgsl.ts'
+import { ANALYSIS_HISTORIES_WGSL } from './analysisHistoriesWgsl.ts'
 import { RESURRECTION_WGSL } from './resurrectionWgsl.ts'
-import {
-  antiAliasMaskWgsl,
-  LUMA_601_WGSL,
-  SPATIAL_ANTI_ALIASER_MIN_LUMINANCE,
-} from './spatialAntiAliasingWgsl.ts'
 import { THIN_COVERAGE_BITS, THIN_MASK_BITS, THIN_RUNS } from './thinGeometryWgsl.ts'
-import { TRANSLUCENCY_WGSL, layersRead } from './translucencyWgsl.ts'
+import { TRANSLUCENCY_WGSL, layersAt, layersRead } from './translucencyWgsl.ts'
 import type { Wave } from './waveOps.ts'
 
 /** The shading rejection's bindings. */
@@ -63,25 +49,26 @@ export const REJECT_SHADING_BINDINGS = {
   current: 1,
   translucency: 2,
   word: 3,
-  guides: 4,
+  prevGuide: 4,
   marks: 5,
   thin: 6,
   depth: 7,
   guideOut: 8,
   rejection: 9,
   field: 10,
-  occluders: 11,
-  sceneColor: 12,
-  luma: 13,
   thinHistory: 14,
-  antiAliasMask: 15,
-  flicker: 16,
+  prevFlicker: 16,
   measuredLuma: 17,
   flickerOut: 18,
+  resurrectGuide: 19,
+  vectors: 20,
+  historySampler: 21,
+  nearestSampler: 22,
 } as const
 
-/** The shading rejection of each render texel, what the history update reads: the low frequency
- *  rejection, the clamp's lift, the validity's drop (stored as its complement) and `REJECTION_BITS`. */
+/** The shading rejection of each render texel, what the history update and the spatial anti-aliaser
+ *  read: the low frequency rejection, the clamp's lift, the validity's drop (stored as its
+ *  complement) and `REJECTION_BITS`. */
 export const REJECTION_FORMAT: GPUTextureFormat = 'rgba8unorm'
 
 /** The half step an eight-bit store rounds by, which the rejection's words are biased against. */
@@ -204,29 +191,25 @@ const measureWgsl = (rows: LaneRows, p: Precision, wave?: Wave) =>
   )
 
 /** The shading rejection's bindings. */
-const rejectionBindingsText = (
-  guideFormat: GPUTextureFormat,
-  maskForm: StorageForm,
-  lumaForm: StorageForm,
-) => {
+const rejectionBindingsText = (guideFormat: GPUTextureFormat) => {
   const B = REJECT_SHADING_BINDINGS
   return `@group(0) @binding(${B.view}) var<uniform> view:TaaView;
 @group(0) @binding(${B.current}) var current:texture_2d<f32>;
 @group(0) @binding(${B.translucency}) var translucency:texture_2d<f32>;
 @group(0) @binding(${B.word}) var reprojected:texture_2d<u32>;
-@group(0) @binding(${B.guides}) var guides:texture_2d_array<f32>;
+@group(0) @binding(${B.prevGuide}) var prevGuide:texture_2d<f32>;
+@group(0) @binding(${B.resurrectGuide}) var resurrectGuide:texture_2d<f32>;
+@group(0) @binding(${B.historySampler}) var historySampler:sampler;
+@group(0) @binding(${B.nearestSampler}) var nearestSampler:sampler;
+@group(0) @binding(${B.vectors}) var vectors:texture_2d<u32>;
 @group(0) @binding(${B.marks}) var marks:texture_2d<u32>;
 @group(0) @binding(${B.thin}) var thin:texture_2d<f32>;
 @group(0) @binding(${B.thinHistory}) var thinHistory:texture_2d<f32>;
 @group(0) @binding(${B.depth}) var depth:texture_depth_2d;
 @group(0) @binding(${B.guideOut}) var guideOut:texture_storage_2d<${guideFormat},write>;
 @group(0) @binding(${B.rejection}) var rejectionOut:texture_storage_2d<${REJECTION_FORMAT},write>;
-${storageDeclaration(ANTI_ALIAS_MASK, maskForm, 'write', B.antiAliasMask)}
 @group(0) @binding(${B.field}) var fieldOut:texture_storage_2d_array<${FIELD_FORMAT},write>;
-@group(0) @binding(${B.occluders}) var<storage,read_write> occluders:array<u32>;
-@group(0) @binding(${B.sceneColor}) var<storage,read_write> sceneColorOut:array<u32>;
-${storageDeclaration(LDR_LUMA, lumaForm, 'write', B.luma)}
-@group(0) @binding(${B.flicker}) var flicker:texture_2d<f32>;
+@group(0) @binding(${B.prevFlicker}) var prevFlicker:texture_2d<f32>;
 @group(0) @binding(${B.measuredLuma}) var measuredLuma:texture_2d<f32>;
 @group(0) @binding(${B.flickerOut}) var flickerOut:texture_storage_2d<${FLICKER_FORMAT},write>;`
 }
@@ -266,7 +249,7 @@ const tileEntryText = (rows: LaneRows, name: string, wave: Wave | undefined) => 
 fn ${name}(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_index) lane:u32${wave ? ',@builtin(subgroup_invocation_id) inSubgroup:u32' : ''}){
  laneX=i32(${wave ? 'inSubgroup' : `lane%${tile}u`});laneRow=i32(lane/${tile}u)*${rows};
  let origin=vec2i(wg.xy)*${REJECT_SHADING_STRIDE}-vec2i(${REJECT_SHADING_OVERSCAN});
- let size=vec2i(view.render.xy);
+ let size=gridSize();
  let scale=view.preExposure.y;
  let most=${wgslF32(LARGEST_SCENE_COLOR)}/scale;`
 }
@@ -280,23 +263,13 @@ const entryHeadText = (
  var pixel:array<vec2i,${rows}>;var place:array<vec2i,${rows}>;
  var inner:array<bool,${rows}>;var writes:array<bool,${rows}>;
  var word:array<u32,${rows}>;var composed:array<vec3f,${rows}>;var layers:array<vec4f,${rows}>;var opaque:array<vec3f,${rows}>;
+ var closest:array<vec2i,${rows}>;var back:array<vec2f,${rows}>;
  var relax:array<${F},${rows}>;`
 
-/** The store of the LDR luma `luma` of texel `g` (place `at`), in the luma's form. */
-const lumaStoreText = (form: StorageForm) =>
-  form === 'texture'
-    ? '    textureStore(lumaOut,g,vec4f(luma/(0.5+luma),0.0,0.0,0.0));'
-    : `    let shift=(at&3u)*8u;
-    atomicAnd(&lumaOut[at>>2u],~(0xffu<<shift));
-    atomicOr(&lumaOut[at>>2u],(pack4x8unorm(vec4f(luma/(0.5+luma),0.0,0.0,0.0))&0xffu)<<shift);`
-
-/** Each texel of the tile loaded once, and the scene colour and LDR luma it writes. */
-const loadText = (
-  rows: LaneRows,
-  colorFormat: GPUTextureFormat,
-  lumaForm: StorageForm,
-  reduced: boolean,
-) => {
+/** Each texel of the tile loaded once, a grid texel's quad pooled (`analysisGridWgsl.ts`): the
+ *  translucency at the quad's centre, by one bilinear tap, or through the size it was drawn at
+ *  (`layersAt`). */
+const loadText = (rows: LaneRows, reduced: boolean) => {
   const tile = REJECT_SHADING_TILE
   const overscan = REJECT_SHADING_OVERSCAN
   return ` for(var r=0;r<${rows};r++){
@@ -305,36 +278,25 @@ const loadText = (
   inner[r]=all(t>=vec2i(${overscan}))&&all(t<vec2i(${tile - overscan}));
   writes[r]=inner[r]&&all(g<size);
   let c=pixel[r];
-  word[r]=textureLoad(reprojected,c,0).r;
-  let image=textureLoad(current,c,0);let raw=image.rgb;
-  let lay=${layersRead(reduced, 'c').text};
+  word[r]=quadWord(c);
+  let raw=quadColor(c);
+  var lay:vec4f;
+  if(STEP==1){lay=${layersRead(reduced, 'c').text};}else{lay=${layersAt(reduced, 'quadCentre(c)').text};}
   layers[r]=lay;opaque[r]=beforeLayers(raw,lay);composed[r]=min(raw,vec3f(most));
-  // The scene colour the history update reads, held below the largest scene colour and the largest
-  // small float, rounded stochastically to the history's colour format; and, where the level runs the
-  // spatial anti-aliaser (view.quality.y), its LDR luma, which the anti-aliaser browses: a texel of
-  // an 8-bit texture, or a byte of a word others share — an atomic clears it, another sets it.
-  if(writes[r]){
-   let scene=min(min(raw,vec3f(${wgslF32(LARGEST_SCENE_COLOR)})),vec3f(${wgslF32(MAX_10_BIT_FLOAT)}));
-   let at=u32(g.y)*u32(view.analysisGrid.x)+u32(g.x);
-   let dithered=ditherFloat(scene,frameRandom(g,u32(view.jitter.w)).x,${quantizationErrorsOf(colorFormat)});
-   let packed=packSceneColor(vec4f(dithered,image.a));
-   for(var k=0u;k<${SCENE_COLOR_WORDS}u;k++){sceneColorOut[at*${SCENE_COLOR_WORDS}u+k]=packed[k];}
-   if(view.quality.y>0.0){
-    let luma=luma601(scene);
-${lumaStoreText(lumaForm)}
-   }
-  }
+  closest[r]=quadClosest(c);
+  back[r]=historyPlace(c,closest[r]);
  }
- // @cut load keep: if(f32(composed[0].x)+f32(composed[1].y)+f32(composed[${Math.min(2, rows - 1)}].z)+f32(composed[${Math.min(3, rows - 1)}].x)+f32(layers[0].w)+f32(word[0])+f32(word[1])+f32(word[${Math.min(2, rows - 1)}])+f32(word[${Math.min(3, rows - 1)}])<-1e30){occluders[0]=1u;}`
+ // @cut load keep: if(f32(composed[0].x)+f32(composed[1].y)+f32(composed[${Math.min(2, rows - 1)}].z)+f32(composed[${Math.min(3, rows - 1)}].x)+f32(layers[0].w)+f32(word[0])+f32(word[1])+f32(word[${Math.min(2, rows - 1)}])+f32(word[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(1.0));}`
 }
 
 /** The thin geometry's relaxation, where the detection runs and some texel has one. */
 const relaxationText = (
   rows: LaneRows,
   { F, cast }: RejectionTypes,
-) => ` // The thin geometry's relaxation, where the detection runs and some texel of the tile has one.
+) => ` // The thin geometry's relaxation, where the detection runs — on the render texels alone
+ // (\`analysisStepOf\`) — and some texel of the tile has one.
  var relaxing=false;
- if(${THIN_RUNS}){
+ if(STEP==1&&${THIN_RUNS}){
   var some=false;
   for(var r=0;r<${rows};r++){relax[r]=${cast(F, 'relaxationOf(pixel[r])')};some=some||relax[r]>0.0;}
   relaxing=anyThread(some);
@@ -344,9 +306,9 @@ const relaxationText = (
  *  analysis view is shown: its error and count at each texel of the tile, none else. It is given the
  *  thin geometry's relaxation only where `thinAntiFlickers`; the rejection after it takes it whole. */
 const flickerReadText = (rows: LaneRows) => ` var flick:Flicker;
- if(flickerMeasured()){flick=measureFlicker(pixel,place,writes,word,opaque,composed,layers,relax,relaxing&&thinAntiFlickers(),scale);}
+ if(flickerMeasured()){flick=measureFlicker(pixel,place,writes,word,opaque,composed,layers,back,relax,relaxing&&thinAntiFlickers(),scale);}
  let cellError=flick.error;
- // @cut flicker keep: if(f32(cellError[0])+f32(cellError[1])+f32(cellError[${Math.min(2, rows - 1)}])+f32(cellError[${Math.min(3, rows - 1)}])<-1e30){occluders[0]=2u;}`
+ // @cut flicker keep: if(f32(cellError[0])+f32(cellError[1])+f32(cellError[${Math.min(2, rows - 1)}])+f32(cellError[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(2.0));}`
 
 /** The histories and the rejection's input in the measurement space, and the texels the
  *  resurrected frame is closer to. */
@@ -357,8 +319,8 @@ const historiesText = (
  let resurrecting=RESURRECTION&&view.resurrection.x!=0.0;
  var guide:array<${V4},${rows}>;var other:array<${V4},${rows}>;var blurIn:Px;
  for(var r=0;r<${rows};r++){
-  guide[r]=${cast(V4, `textureLoad(guides,pixel[r],${GUIDE_LAYERS.previous},0)`)};
-  if(resurrecting){other[r]=${cast(V4, `textureLoad(guides,pixel[r],${GUIDE_LAYERS.resurrected},0)`)};}
+  guide[r]=${cast(V4, 'guideAt(back[r])')};
+  if(resurrecting){other[r]=${cast(V4, 'resurrectedGuideAt(pixel[r],closest[r])')};}
   blurIn[r]=${cast(V4, 'select(layers[r],vec4f(composed[r],0.0),isAnimated(word[r]))')};
  }
  let blurred=blur3x3(blurIn);
@@ -385,29 +347,24 @@ const historiesText = (
    closer[r]=count[r]>${wgslF32(CLOSER_MORE_THAN)}&&(word[r]&${REPROJECT_BITS.resurrectionOffScreen}u)==0u&&!asksRestart(word[r]);
   }
  }
- // @cut histories keep: if(f32(exposedInput[0].x)+f32(exposedInput[1].y)+f32(exposedHistory[${Math.min(2, rows - 1)}].z)+f32(exposedHistory[${Math.min(3, rows - 1)}].x)+f32(blurIn[0].w)+select(0.0,1.0,closer[0])+select(0.0,1.0,closer[${Math.min(3, rows - 1)}])<-1e30){occluders[0]=3u;}`
+ // @cut histories keep: if(f32(exposedInput[0].x)+f32(exposedInput[1].y)+f32(exposedHistory[${Math.min(2, rows - 1)}].z)+f32(exposedHistory[${Math.min(3, rows - 1)}].x)+f32(blurIn[0].w)+select(0.0,1.0,closer[0])+select(0.0,1.0,closer[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(3.0));}`
 
 /** The rejection of the last image's history. */
 const holdText = (
   rows: LaneRows,
-  { cast }: RejectionTypes,
 ) => ` // The input held to the history held in its box, the history held to the input.
  let boxes=minMaxPairW3(exposedInput,exposedHistory);
  let inputBox=boxes.first;
- var visible:array<bool,${rows}>;
- for(var r=0;r<${rows};r++){
-  visible[r]=luma601(${cast('vec3f', 'inputBox.hi[r]-inputBox.lo[r]')})>${SPATIAL_ANTI_ALIASER_MIN_LUMINANCE};
- }
- // @cut box1 keep: if(f32(inputBox.hi[0].x)+f32(inputBox.lo[1].y)+f32(inputBox.hi[${Math.min(2, rows - 1)}].z)+f32(inputBox.lo[${Math.min(3, rows - 1)}].x)+select(0.0,1.0,visible[0])+select(0.0,1.0,visible[${Math.min(3, rows - 1)}])<-1e30){occluders[0]=4u;}
+ // @cut box1 keep: if(f32(inputBox.hi[0].x)+f32(inputBox.lo[1].y)+f32(inputBox.hi[${Math.min(2, rows - 1)}].z)+f32(inputBox.lo[${Math.min(3, rows - 1)}].x)<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(4.0));}
  let heldHistory=heldInW3(exposedHistory,inputBox);
  let heldBoxes=minMaxPairW3(heldHistory,heldInW3(exposedInput,boxes.second));
  let heldInput=heldInW3(exposedInput,heldBoxes.first);
  let historyHeld=heldInW3(exposedHistory,heldBoxes.second);
- // @cut box2 keep: if(f32(heldInput[0].x)+f32(historyHeld[1].y)+f32(heldInput[${Math.min(2, rows - 1)}].z)+f32(historyHeld[${Math.min(3, rows - 1)}].x)<-1e30){occluders[0]=5u;}
+ // @cut box2 keep: if(f32(heldInput[0].x)+f32(historyHeld[1].y)+f32(heldInput[${Math.min(2, rows - 1)}].z)+f32(historyHeld[${Math.min(3, rows - 1)}].x)<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(5.0));}
  let flickerOn=flickerRejects();
  let measured=measureRejection(exposedInput,heldInput,historyHeld,cellError,relax,relaxing,flickerOn);
  var blend=measured.blend;var clampBlend=measured.clampBlend;
- // @cut measure keep: if(f32(blend[0])+f32(blend[1])+f32(blend[${Math.min(2, rows - 1)}])+f32(blend[${Math.min(3, rows - 1)}])+f32(clampBlend[0])+f32(clampBlend[${Math.min(3, rows - 1)}])<-1e30){occluders[0]=6u;}
+ // @cut measure keep: if(f32(blend[0])+f32(blend[1])+f32(blend[${Math.min(2, rows - 1)}])+f32(blend[${Math.min(3, rows - 1)}])+f32(clampBlend[0])+f32(clampBlend[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(6.0));}
  var resurrect:array<bool,${rows}>;`
 
 /** The resurrected frame's rejection, measured where some texel of the workgroup is closer. */
@@ -428,9 +385,9 @@ const resurrectText = (rows: LaneRows, { F }: RejectionTypes) => ` if(resurrecti
    }
   }
  }
- // @cut resurrect keep: if(f32(blend[0])+f32(blend[1])+f32(blend[${Math.min(2, rows - 1)}])+f32(blend[${Math.min(3, rows - 1)}])+f32(clampBlend[0])+f32(clampBlend[${Math.min(3, rows - 1)}])+select(0.0,1.0,resurrect[0])<-1e30){occluders[0]=7u;}`
+ // @cut resurrect keep: if(f32(blend[0])+f32(blend[1])+f32(blend[${Math.min(2, rows - 1)}])+f32(blend[${Math.min(3, rows - 1)}])+f32(clampBlend[0])+f32(clampBlend[${Math.min(3, rows - 1)}])+select(0.0,1.0,resurrect[0])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(7.0));}`
 
-/** The history each pixel keeps and the outputs: shading history, field, rejection words, occluders. */
+/** The history each pixel keeps and the outputs: shading history, field, rejection words. */
 const outputsText = (
   rows: LaneRows,
   { F, V3, V4, S, cast }: RejectionTypes,
@@ -442,18 +399,26 @@ const outputsText = (
   keptEdge[r]=guide[r].a;
  }
  let historyEdge=min3x3W1(keptEdge);
- // @cut edge keep: if(f32(historyEdge[0])+f32(historyEdge[1])+f32(historyEdge[${Math.min(2, rows - 1)}])+f32(historyEdge[${Math.min(3, rows - 1)}])+f32(guide[0].x)+f32(guide[${Math.min(3, rows - 1)}].y)<-1e30){occluders[0]=8u;}
+ // @cut edge keep: if(f32(historyEdge[0])+f32(historyEdge[1])+f32(historyEdge[${Math.min(2, rows - 1)}])+f32(historyEdge[${Math.min(3, rows - 1)}])+f32(guide[0].x)+f32(guide[${Math.min(3, rows - 1)}].y)<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(8.0));}
  for(var r=0;r<${rows};r++){
   if(!writes[r]){continue;}
   let g=place[r];
+  // A resurrected quad's render texels whose own word restarts them take that frame's reprojection;
+  // the others keep the last image's (\`resolveWgsl.ts\`). At the step 1 the quad is the texel.
   if(resurrect[r]){
-   let field=resurrectionField(screenOfTexel(g),closestDepthOf(g));
-   textureStore(fieldOut,g,${FIELD_LAYERS.vector},vec4u(encodeVector(field.vector),0u,0u,0u));
-   if(view.fraction.w!=0.0){textureStore(fieldOut,g,${FIELD_LAYERS.jacobian},vec4u(encodeReprojectionJacobian(field.jacobian.j0,field.jacobian.j1),0u,0u,0u));}
+   for(var k=0;k<STEP*STEP;k++){
+    let t=quadCorner(g)+vec2i(k%STEP,k/STEP);
+    if(any(t>=vec2i(view.render.xy))||(STEP!=1&&!isRestarted(textureLoad(reprojected,t,0).r))){continue;}
+    let field=resurrectionField(screenOfTexel(t),closestDepthOf(t));
+    textureStore(fieldOut,t,${FIELD_LAYERS.vector},vec4u(encodeVector(field.vector),0u,0u,0u));
+    if(view.fraction.w!=0.0){textureStore(fieldOut,t,${FIELD_LAYERS.jacobian},vec4u(encodeReprojectionJacobian(field.jacobian.j0,field.jacobian.j1),0u,0u,0u));}
+   }
   }
   let w=word[r];
   let restarted=isRestarted(w);
-  let reset=restarted&&!resurrect[r];
+  // A restart takes the lift and the drop of its own texel: on the render texels here, on the grid
+  // of 2×2 in the history update, which reads it from the texel's word (\`resolveWgsl.ts\`).
+  let reset=STEP==1&&restarted&&!resurrect[r];
   let edge=reprojectionEdge(w);
   let total=select(saturate(1.0-blend[r]*4.0),1.0,restarted);
   let rejectedShare=max(${cast(F, 'view.rates.y')},1.0-blend[r]);
@@ -465,17 +430,12 @@ const outputsText = (
   textureStore(guideOut,g,vec4f(${cast(V4, `ditherUnorm${S}(updated,dither,${wgslF32(quantizationError(guideFormat))}),${cast(F, 'edge')}`)}));
   let lift=select(min(clampBlend[r],min(${cast(F, 'edge')},historyEdge[r])),0.0,reset);
   let raise=select(clampBlend[r],0.0,reset);
-  let antiAlias=view.quality.y>0.0&&visible[r]&&(blend[r]<0.25||reset);
-  let bits=select(${REJECTION_BITS.kept}u,0u,restarted)|select(0u,${REJECTION_BITS.resurrected}u,resurrect[r]);
+  let bits=select(0u,${REJECTION_BITS.resurrected}u,resurrect[r])|select(0u,${REJECTION_BITS.rejected}u,blend[r]<0.25);
   var words=vec3f(${cast(V3, `blend[r]-${wgslF32(HALF_STEP)},lift-${wgslF32(HALF_STEP)},${wgslF32(1 - HALF_STEP)}-raise`)});
   if(analysisShown()){
    words=analysisView(u32(view.params.w),g,w,${cast('f32', 'cellError[r]')},${cast('f32', 'flick.count[r]')},${['measured.plain[r]', 'measured.raw[r]', 'blend[r]'].map((e) => cast('f32', e)).join(',')});
   }
   textureStore(rejectionOut,g,vec4f(words,f32(bits)/255.0));
-  antiAliasMaskSet(g,antiAlias);
-  let index=u32(g.y)*u32(size.x)+u32(g.x);
-  occluders[index]=0u;
-  if(view.radius.w!=0.0){occluders[u32(size.x)*u32(size.y)+index]=0u;}
  }
 }`
 
@@ -483,43 +443,40 @@ const entryText = (
   rows: LaneRows,
   t: RejectionTypes,
   guideFormat: GPUTextureFormat,
-  colorFormat: GPUTextureFormat,
-  lumaForm: StorageForm,
   wave: Wave | undefined,
   reduced: boolean,
 ) =>
   [
     entryHeadText(rows, t, wave),
-    loadText(rows, colorFormat, lumaForm, reduced),
+    loadText(rows, reduced),
     relaxationText(rows, t),
     flickerReadText(rows),
     historiesText(rows, t),
-    holdText(rows, t),
+    holdText(rows),
     resurrectText(rows, t),
     outputsText(rows, t, guideFormat),
   ].join('\n')
 
 /**
- * THE SHADING REJECTION, one workgroup per `REJECT_SHADING_STRIDE` square of render texels, after the
- * history reprojection and the thin geometry detection: how far each frame's history disagrees with
- * the image in shading, which history each pixel keeps, and what the later passes read of it —
- * every step in the workgroup's network (`networkOf`), no value of it stored between them.
+ * THE SHADING REJECTION, one workgroup per `REJECT_SHADING_STRIDE` square of the texels of its grid
+ * (`analysisGridWgsl.ts`: the render texels, or their 2×2 pooled, by the pipeline constant `STEP`
+ * the level sets, `analysisStepOf`), after the history reprojection and the thin geometry
+ * detection: how far each frame's history disagrees with the image in shading, which history each
+ * pixel keeps, and what the later passes read of it — every step in the workgroup's network
+ * (`networkOf`), no value of it stored between them. A grid texel loads its quad pooled: the
+ * image's colour, the translucency and the flicker luma as the mean of its texels, the reprojection
+ * words' flags by OR and their edges' least, how far they move the most; its histories along its
+ * closest texel's vector (`analysisHistoriesWgsl.ts`). Its outputs are the grid's, the field of a
+ * resurrected quad each of its render texels'.
  * - The flicker measure (`flickerMeasureWgsl.ts`), first, where the level rejects by it
  *   (`view.quality.x`) or an analysis view is shown: its error at each texel of the tile, none
  *   otherwise, and the flicker history it writes. The rejection widens by the error.
  * - The input for the rejection: the scene under the translucency composed with the translucency's
  *   3×3 blur — a pixel animation taking its whole colour into that blur —; the history: the shading
- *   history reprojected (`reprojectWgsl.ts`), squared back to the measurement space. Written for
- *   the later passes: the scene colour held below the largest scene colour and small float, rounded
- *   stochastically to the history's colour format `colorFormat` into a buffer of its words
- *   (`sceneColorWgsl`), which the history update reads; where the level runs the spatial
- *   anti-aliaser, its LDR luma, which the anti-aliaser browses: a texel of an `r8unorm` texture
- *   (`StorageForm`), else a byte a texel of a buffer (`LDR_LUMA.words`) — four texels of a row share
- *   a word, and the texels of one word may be two workgroups': each texel clears its byte and sets
- *   it, two atomics on bytes no other texel touches.
+ *   history brought to this image (`guideAt`, `analysisHistoriesWgsl.ts`), squared back to the
+ *   measurement space.
  * - The input held to the history and the history to the input (each within the other's 3×3 box
- *   held within its own); whether aliasing is visible, the input's box above the anti-aliaser's
- *   luma contrast; the rejection of the last image's history (`measureRejection`), widened by the
+ *   held within its own); the rejection of the last image's history (`measureRejection`), widened by the
  *   flicker error where the level rejects by it, relaxed by the thin geometry where it runs.
  * - Resurrection, where the history resurrects (`RESURRECTION`) and may this image
  *   (`view.resurrection.x`): the resurrected frame is closer to the image where, over the 3×3, the
@@ -535,14 +492,13 @@ const entryText = (
  *   takes the image at, in full where the history is rejected or disoccluded —, dithered to the
  *   bits of `guideFormat` (`HistoryFormats.guide`), beside the reprojection edge. The clamp's lift: none where disoccluded and not
  *   resurrected, else the least of the clamp's lift, the reprojection edge and the kept history's
- *   edges over the 3×3; the validity's drop as far as the clamp holds; the spatial anti-aliaser
- *   where the level runs one (`view.quality.y`), aliasing is visible and the history rejected
- *   below a quarter or disoccluded. An analysis view's words in place of the rejection's own.
- * - Each written texel empties its closest occluder word — its second under an orthographic
- *   projection — for the next image's scatter (`velocityWgsl.ts`): the reprojection read them last.
+ *   edges over the 3×3; the validity's drop as far as the clamp holds; the bits the passes after it
+ *   read (`REJECTION_BITS`): whether the frame to resurrect from holds the history better, whether
+ *   the history is rejected below a quarter. An analysis view's words in place of the rejection's
+ *   own.
  * The image's colour, the translucency, the reprojection word and the shading histories are loaded
  * once per texel of the tile; the flicker measure's error, the marks and the thin geometry mask where
- * the steps that read them run.
+ * the steps that read them run — the thin geometry on the render texels alone, where it runs.
  *
  * Run as a subgroup of the tile's width (`runAs`, `rejectionWaveOf`; else the plain program), the
  * network's horizontal exchange is a shuffle and its workgroup memory only the subgroups' first and
@@ -553,10 +509,7 @@ const entryText = (
  */
 export const rejectShadingShader = (
   guideFormat: GPUTextureFormat,
-  colorFormat: GPUTextureFormat,
   half = false,
-  maskForm: StorageForm = 'buffer',
-  lumaForm: StorageForm = 'buffer',
   runAs?: Wave,
   reduced = false,
   rows: LaneRows = LANE_ROWS_GUARANTEED,
@@ -565,29 +518,24 @@ export const rejectShadingShader = (
   const wave = rejectionWaveOf(runAs)
   return wgslProgram(
     [
-      rejectionBindingsText(guideFormat, maskForm, lumaForm),
+      rejectionBindingsText(guideFormat),
       rejectionHelpersText(),
-      entryText(rows, rejectionTypes(p), guideFormat, colorFormat, lumaForm, wave, reduced),
+      entryText(rows, rejectionTypes(p), guideFormat, wave, reduced),
     ].join('\n'),
     [
       ...p.enable,
-      ...packedStorageWgsl(
-        guideFormat,
-        ...(maskForm === 'texture' ? [ANTI_ALIAS_MASK.format] : []),
-        ...(lumaForm === 'texture' ? [LDR_LUMA.format] : []),
-      ),
+      ...packedStorageWgsl(guideFormat),
       TAA_VIEW_WGSL,
       colorSpacesWgsl(p),
       ditherWgsl(p),
-      sceneColorWgsl(colorFormat),
       MEASURE_BYTE_WGSL,
       FLICKER_GATES_WGSL,
-      LUMA_601_WGSL,
-      antiAliasMaskWgsl(maskForm, 'write'),
       REPROJECTED_WORD_WGSL,
       RESURRECTION_WGSL,
+      ANALYSIS_HISTORIES_WGSL,
       TRANSLUCENCY_WGSL,
       layersRead(reduced, '').uses,
+      ...layersAt(reduced, '').uses,
       measureWgsl(rows, p, wave),
       flickerMeasureWgsl(rejectionTypes(p), wave, rows),
       safeRcp,

@@ -5,8 +5,9 @@
 import { gpuPassStageOf } from '../../../packages/sdk-browser/src/diagnostic/time/stage/mapping.ts'
 import type { FrameRecord } from '../capture/frames.ts'
 import { emptyWork, type PassWork } from './passWorkHooks.ts'
-import { overlapsOf } from './passSpans.ts'
+import { overlapsOf, type DropReason } from './passSpans.ts'
 import { passKey, spread } from '../report/summary.ts'
+import { entryOf } from '../../../packages/math/src/sequence/counts.ts'
 
 /** The stage a bench-timed pass belongs to, by its label: the engine's declaration, else
  *  `unlabelled` — a pass the engine declares nowhere. */
@@ -136,4 +137,18 @@ export function passTotals(frames: readonly FrameRecord[]) {
     spanMs: median((s) => s.span),
     overlapMs: median((s) => s.span - s.frame),
   }
+}
+
+/** The passes the union left out over the timed frames of `frames`, by label (`passKey`) and
+ *  reason, each with the frames it missed, the most first: a pass whose slot held no stamp of its
+ *  frame, that encoded nothing or whose timer was lost (`readPasses`). */
+export function droppedPasses(frames: readonly FrameRecord[]) {
+  const by = new Map<string, { label: string; reason: DropReason; frames: number }>()
+  for (const { gpu } of timedFrames(frames))
+    for (const { label, dropped } of gpu!.passes) {
+      if (!dropped) continue
+      const key = passKey(label)
+      entryOf(by, `${dropped} ${key}`, () => ({ label: key, reason: dropped, frames: 0 })).frames++
+    }
+  return [...by.values()].sort((a, b) => b.frames - a.frames)
 }

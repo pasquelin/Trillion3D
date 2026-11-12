@@ -1,21 +1,24 @@
 // A play starts from the same instant: the clock stands still while the pages arrive, and the loading is over when its counters have been quiet;
 // the engine's frame time is read by one reader across the loading, one per segment, never one a frame, each frame's image matched by its number;
-// a frame held empty paces the next at the clock's step.
+// a frame held empty paces the next at the clock's step; what a segment does between its frames
+// lies in no frame's window; a frame keeps the engine's last sample with the device's idle before
+// its image.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   REFRESH_MS,
   createClock,
-  createLoadingTracker,
   runFrames,
   settleLoading,
   tickClock,
   type FrameRig,
 } from './frames.ts'
+import { createLoadingTracker } from './loadingTracker.ts'
 
 /** A rig whose world draws a quiet image at each frame — the k-th held empty on `heldOn[k]` when
- *  given —, the calls its readers of the frame time heard, in order, and when each frame began. */
-function quietRig(heldOn: (string | null)[] = []) {
+ *  given, its metrics carrying `shown[k]` besides —, the calls its readers of the frame time
+ *  heard, in order, and when each frame began. */
+function quietRig(heldOn: (string | null)[] = [], shown: Record<string, unknown>[] = []) {
   const heard: string[] = []
   const began: number[] = []
   const listeners = new Set<(frame: { metrics: Record<string, unknown> }) => void>()
@@ -42,8 +45,9 @@ function quietRig(heldOn: (string | null)[] = []) {
   const browser = {
     frame: () => {
       began.push(performance.now())
-      const shown = { ...metrics, heldOn: heldOn[began.length - 1] ?? null }
-      listeners.forEach((listener) => listener({ metrics: shown }))
+      const k = began.length - 1
+      const frame = { ...metrics, heldOn: heldOn[k] ?? null, ...shown[k] }
+      listeners.forEach((listener) => listener({ metrics: frame }))
     },
   }
   return { rig: { browser, gpu, world } as unknown as FrameRig, heard, began }
@@ -103,6 +107,14 @@ test('the loading keeps one reader of the frame time open across its frames, nev
   assert.deepEqual(heard, ['open', 'close'])
 })
 
+test('what a segment does between its frames runs before each frame’s window opens', async () => {
+  const { rig } = quietRig()
+  const order: string[] = []
+  ;(rig.gpu.timer as unknown as { open: () => void }).open = () => void order.push('window')
+  await runFrames({ ...rig, between: () => void order.push('between') }, createClock(), 2)
+  assert.deepEqual(order, ['between', 'window', 'between', 'window'])
+})
+
 test('a segment reads its frame time once, after its samples landed', async () => {
   const { rig, heard } = quietRig()
   await runFrames(rig, createClock(), 3)
@@ -158,5 +170,24 @@ test("a segment's frames take their images' numbers by number, a held frame insi
       [1.2, 7],
       [null, null],
     ],
+  )
+})
+
+test("a frame keeps the engine's last sample with the device's idle the engine published beside it, `null` where it published none", async () => {
+  const timings = (frame: number) => ({ frame, totalMs: 4, passes: [] })
+  const { rig } = quietRig(
+    [],
+    [
+      // The first of a pair: no image before it timed whole.
+      { gpuPassMs: timings(12), gpuIdleMs: null },
+      { gpuPassMs: timings(13), gpuIdleMs: 0.4 },
+      // A device without `timestamp-query`: no sample.
+      { gpuPassMs: null, gpuIdleMs: null },
+    ],
+  )
+  const records = await runFrames(rig, createClock(), 3)
+  assert.deepEqual(
+    records.map(({ sample }) => sample && [sample.frame, sample.idleMs]),
+    [[12, null], [13, 0.4], null],
   )
 })

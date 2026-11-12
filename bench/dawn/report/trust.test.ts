@@ -54,6 +54,18 @@ test('passes whose sum is not the frame, or an engine timer that disagrees, are 
   assert.ok(doubts.some((d) => /engine's 10\.00/.test(d)))
 })
 
+test('a frame time half a ms away from the passes’ sum or from the engine’s timer is doubted, less is not', () => {
+  const apart = (frameMs: number, engineMs: number) =>
+    timerDoubts({
+      passes: [pass('a', 10), pass('b', 5)],
+      frame: frame(frameMs, frameMs, frameMs),
+      engineFrame: frame(engineMs),
+    })
+  assert.deepEqual(apart(15.4, 15.2), [])
+  assert.match(apart(21.2, 15.6).join('\n'), /passes sum 15\.00 ms on average, the frame 21\.20 ms/)
+  assert.match(apart(15.2, 15.8).join('\n'), /engine's 15\.80/)
+})
+
 test('stamps with a pass the driver skipped read as lost, one of no length as empty', () => {
   const ns = (ms: number) => BigInt(Math.round(ms * 1e6))
   const stamps = [ns(10), ns(12), 0n, 0n, ns(13), ns(13), ns(15), ns(18)]

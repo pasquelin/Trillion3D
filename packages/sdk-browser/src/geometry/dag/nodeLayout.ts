@@ -20,9 +20,8 @@ export const NODE_MIN = 0,
   NODE_CHILD_COUNT = 15,
   /** The least own error of the subtree, from the manifest: a leaf's floor (`shader/floorWgsl.ts`). */
   NODE_FLOOR = 16,
-  /** Clusters of the leaf whose finer group is not resident, zero for an inner node
-   *  (`../cut/readiness.ts`). */
-  NODE_OPEN = 17
+  /** A spare word, always 0: no reader names it. */
+  NODE_SPARE = 17
 /** What the node is: zero a placement's own node, else a node of the placement tree above them
  *  (`placement/placementTree.ts`, `TREE_CELL`, `TREE_GROUP`), or a record no descent reaches
  *  (`NODE_PARENT`). */

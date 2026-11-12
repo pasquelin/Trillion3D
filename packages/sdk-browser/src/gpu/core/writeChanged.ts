@@ -103,7 +103,9 @@ export function writeChanged(
   if (written !== undefined) {
     WRITTEN_ON_GPU.delete(buffer)
     const end = Math.max(to, written)
-    heldWords(buffer, end).set(image.subarray(0, end))
+    // The words held become the image's, word by word: no view of the image is made.
+    const held = heldWords(buffer, end)
+    for (let k = 0, n = Math.min(end, image.length); k < n; k++) held[k] = image[k]
     device.queue.writeBuffer(buffer, 0, image, 0, end)
     return
   }

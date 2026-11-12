@@ -5,7 +5,7 @@ import { dagFlagShape, sameFlagShape, type FlagShape } from './flagSections.ts'
 import { rebindCut } from './recordsFollow.ts'
 import { createFlagTable } from './cut/cutTables.ts'
 import { admitBeside } from './cut/cutBuffers.ts'
-import { cutHeldSlots, heldOpenAt, listCapFor } from './lists/listCap.ts'
+import { listCapFor } from './lists/listCap.ts'
 import { growDagList } from './lists/listGrowth.ts'
 import { limitedCaps, sameListCaps, type CutListCaps } from './lists/cutListCaps.ts'
 import { askVisibleCap, growVisible } from './visible/visibleGrowth.ts'
@@ -16,26 +16,24 @@ import { spliceAll } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * THE CUT'S TABLES MADE AGAIN BETWEEN TWO FRAMES, behind the readbacks in flight: its flags laid
- * out anew for the lists' caps the session asks (`holdListCaps`), its readout for the open counts
- * the visible list's room moves and the ranks its lists hold as what each readback
- * asked of them moves them (`askListCap`), its list of visible clusters for the room each
- * readback's peak asks (`../visible/visibleGrowth.ts`). No GPU list grows on demand: a cut past a
- * cap draws what fits (`shader/listsWgsl.ts`).
+ * out anew for the lists' caps the session asks (`holdListCaps`), its readout for the ranks its
+ * lists hold as what each readback asked of them moves them (`askListCap`), its list of visible
+ * clusters for the room each readback's peak asks (`../visible/visibleGrowth.ts`). No GPU list
+ * grows on demand: a cut past a cap draws what fits (`shader/listsWgsl.ts`).
  */
 
-/** Where `resources`' tables lie for its kernels: the open counts in `out`, its flags' shape, the
- *  room of its visible list. */
+/** Where `resources`' tables lie for its kernels: its flags' shape, the room of its visible
+ *  list. */
 export const cutTablesAt = (resources: {
-  listCap: number
-  heldSlots: number
   flagShape: FlagShape
   workLayout: { filter: number }
   visibleCap: number
+  asking?: CutTablesAt['asking']
 }): CutTablesAt => ({
-  ...heldOpenAt(resources),
   shape: resources.flagShape,
   filter: resources.workLayout.filter,
   visibleCap: resources.visibleCap,
+  asking: resources.asking,
 })
 
 /** The lists' caps the session asks of the cut from its next cut on (`GpuSelection.holdLists`):
@@ -67,7 +65,6 @@ export function askListCap(
     device.limits,
     packed.live?.pages ?? packed.pageCount,
     requestSize.ranks,
-    resources.heldSlots,
   )
   const refused = state.refusedList > 0 && wanted >= state.refusedList
   // A request that stands — a shrink asked while a copy was still in flight — is kept and re-aimed
@@ -131,17 +128,15 @@ async function remakeDagFlags(resources: DagResources, shape: FlagShape, dispose
 }
 
 /** Lays `flags` out for the caps `state.reshape` asks, and makes the visible list again for the
- *  room its peak asks (`state.growVisible`) and `out` again for the open counts the visible list's
- *  room moves and the ranks its lists hold (`state.growList`), behind the
- *  readbacks in `state.pending`; no frame cuts until each is in place or refused, and the next one
- *  cuts and reads again — on the new tables, or, refused, on the lists at the caps they hold (said
- *  once a caps asked, `listNote`), the room they have, more open counts at their nodes'
- *  (`heldOpen.ts`), the ranks they have. */
+ *  room its peak asks (`state.growVisible`) and `out` again for the ranks its lists hold
+ *  (`state.growList`), behind the readbacks in `state.pending`; no frame cuts until each is in place
+ *  or refused, and the next one cuts and reads again — on the new tables, or, refused, on the lists
+ *  at the caps they hold (said once a caps asked, `listNote`), the room they have, the ranks they
+ *  have. */
 function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
   const { owner } = resources,
     reshape = state.reshape,
     visible = state.growVisible || resources.visibleCap
-  let held = resources.heldSlots
   const ranks = state.growList || resources.listCap
   state.reshape = undefined
   state.growList = 0
@@ -154,14 +149,13 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
         const made = await remakeDagFlags(resources, reshape.shape, () => state.disposed)
         reshapeLists(resources, state, reshape, made)
       }
-      if (visible > resources.visibleCap) {
-        if (await growVisible(resources, visible, () => state.disposed))
-          // The open counts follow the room the visible list gave.
-          held = Math.max(held, followedSlots(resources, visible))
-        else state.refusedVisible = visible
-      }
-      if (held === resources.heldSlots && ranks === resources.listCap) return
-      if (await growDagList(resources, () => state.disposed, held, ranks)) return
+      if (
+        visible > resources.visibleCap &&
+        !(await growVisible(resources, visible, () => state.disposed))
+      )
+        state.refusedVisible = visible
+      if (ranks === resources.listCap) return
+      if (await growDagList(resources, () => state.disposed, ranks)) return
       if (ranks > resources.listCap) state.refusedList = ranks
     } finally {
       state.growing = false
@@ -171,15 +165,6 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
     }
   })
 }
-
-/** The slots of open counts a visible list of `rows` records asks. */
-const followedSlots = (resources: DagResources, rows: number) =>
-  cutHeldSlots(
-    resources.device.limits,
-    resources.packed.live?.pages ?? resources.packed.pageCount,
-    rows,
-    resources.requestSize.bounds.min,
-  )
 
 /** The lists laid out for `asked` (`made`), its caps the cut's from now; or refused, their caps
  *  kept, and said once: the session asking them again is not tried again (`holdListCaps`). */
@@ -202,7 +187,7 @@ function reshapeLists(
 }
 
 /** True when the flags must be laid out again, or the visible list must hold the room its peak
- *  asked, or `out` the open counts they follow or the ranks the cut's demand moved. */
+ *  asked, or `out` the ranks the cut's demand moved. */
 export const growthAsked = (resources: DagResources, state: DagRuntimeState) =>
   !!state.reshape || state.growVisible > resources.visibleCap || state.growList > 0
 

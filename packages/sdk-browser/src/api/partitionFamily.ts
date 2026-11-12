@@ -29,13 +29,15 @@ export interface PartitionSource {
   /** Whether it streams. @defaultValue true */
   get enabled(): boolean
   set enabled(on: boolean | null)
-  /** Its priority, 0 (the highest) to 255 (the lowest). @defaultValue 128 */
+  /** Its priority, 0 (the highest) to 255 (the lowest): a cell several sources wish ranks by the
+   *  highest of theirs, before its level and its distance. @defaultValue 128 */
   get priority(): number
   set priority(priority: number | null)
   /** What it asks of the cells it reaches. @defaultValue "activated" */
   get targetState(): StreamingSourceTarget
   set targetState(state: StreamingSourceTarget | null)
-  /** How `targetGrids` reads (`StreamingSourceOptions.targetBehavior`). @defaultValue "include" */
+  /** How `targetGrids` reads: `include` streams the grids it names, every grid where it names
+   *  none; `exclude`, every grid but those. @defaultValue "include" */
   get targetBehavior(): 'include' | 'exclude'
   set targetBehavior(behavior: 'include' | 'exclude' | null)
   /** The grids it streams, by name (`StreamingSourceOptions.targetGrids`). @defaultValue [] */

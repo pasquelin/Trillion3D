@@ -38,7 +38,7 @@ fn cacheDepthOf(word:u32)->f32{
 }
 fn cacheSkyOf(word:u32)->f32{return f32((word>>16u)&0xffu)/255.0;}
 /** The number in [0, 1) that dithers the light written at the texel \`at\` of an atlas, by the image's turn: a hash of the two. */
-fn cacheDither(at:vec2u)->f32{return frameRandom(vec2i(at),bounce.frame.z%8u).x;}
+fn cacheDither(at:vec2u)->f32{return frameRandom(vec2i(at),bounce.frame.x%8u).x;}
 /** The first texel of the map of slot \`slot\` in an atlas of maps \`resolution\` texels a side. */
 fn cacheTileOf(slot:u32,resolution:u32)->vec2u{
  return vec2u(slot&POOL_ROW_MASK,slot>>POOL_ROW_SHIFT)*resolution;

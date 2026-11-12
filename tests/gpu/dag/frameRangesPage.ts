@@ -81,7 +81,6 @@ export async function cutWholeAndSplit(pixelErrors: number[]) {
       undefined,
       undefined,
       undefined,
-      undefined,
       caps,
     )
     if (!resources) return undefined

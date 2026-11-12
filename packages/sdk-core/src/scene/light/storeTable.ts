@@ -59,6 +59,9 @@ export interface LightTable extends LightLanes {
   suns: ReturnType<typeof createSunBlocks>
   view: SceneLightingView
   epoch: number
+  /** Rises when a light is added or removed, which may move the slots: what a reader of one light's own revision
+   *  follows besides it. */
+  membersEpoch: number
   /** Whether the air shades the lights: on unless the quality settings turn the atmosphere off. */
   airOn: boolean
   /** The epoch's bumps that moved no light transport: a fog alone, a shadow slice alone. */
@@ -181,6 +184,7 @@ export function createLightTable(): LightTable {
     suns: undefined as unknown as ReturnType<typeof createSunBlocks>,
     view: 'auto',
     epoch: 1,
+    membersEpoch: 0,
     airOn: true,
     notTransport: 0,
     wearing: 0,
@@ -230,6 +234,7 @@ export function addLight(table: LightTable, light: SceneLight) {
   table.header[0] = table.ids.length
   table.suns.added(validated)
   table.epoch++
+  table.membersEpoch++
   return slot
 }
 
@@ -332,6 +337,7 @@ export function removeLight(table: LightTable, id: string) {
   table.header[0] = ids.length
   table.suns.removed(removed)
   table.epoch++
+  table.membersEpoch++
 }
 
 /** Sets the environment. */

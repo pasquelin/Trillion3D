@@ -1,11 +1,12 @@
 import { withEmissiveAo } from '../../materials/surface/surfaceAllocation.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { swapSurfaces } from '../backend/state/gpu.ts'
+import { replacesStages } from '../../diagnostic/experiments/gpuVariant.ts'
 
-/** A diagnostic GPU variant, or the feedback A/B's session: their stages have no twin without an
- *  output, so the pipelines keep every one (`wantsEmissiveAo`, `wantsFeedback`). */
+/** A diagnostic GPU variant that replaces a stage (`replacesStages`), or the feedback A/B's session: their
+ *  stages have no twin without an output, so the pipelines keep every one (`wantsEmissiveAo`, `wantsFeedback`). */
 export const keepsEveryOutput = ({ context }: Pick<WebgpuPagesRuntime, 'context'>) =>
-  !!context.diagnosticGpuVariant || context.feedbackTargetAB === true
+  replacesStages(context.diagnosticGpuVariant) || context.feedbackTargetAB === true
 
 /**
  * Whether an image needs the emission-and-occlusion layer, as its preparation sees it: one of its

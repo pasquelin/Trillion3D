@@ -214,7 +214,8 @@ test('the levels the cut dispatches hold every node the tree’s members open, o
   const { dag } = fieldCut(roots, camera, true)
   const uniforms = kernelUniforms(dag, roots, camera, 1)
   const drawn = (levels?: number) =>
-    evaluateDagSelectionKernel(dag, uniforms, undefined, undefined, levels).drawablePageIds ?? []
+    evaluateDagSelectionKernel(dag, uniforms, [], undefined, undefined, levels).drawablePageIds ??
+    []
   const dispatched = levelsDispatched({ packed: dag, levelSizes: dag.levelSizes })
   assert.equal(dispatched, dag.levelSizes.length, 'no residency followed: every level')
   assert.deepEqual(drawn(dispatched), drawn(), 'the levels dispatched read the whole descent')

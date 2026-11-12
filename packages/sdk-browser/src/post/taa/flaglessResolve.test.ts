@@ -2,6 +2,7 @@ import { taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createTemporalAntialiasing } from './temporalAntialiasing.ts'
+import { TAA_LEVEL_KNOBS } from './levels.ts'
 import { createVelocity } from './velocity.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
@@ -17,7 +18,7 @@ async function preparedPass() {
   const modules = () => computePipelines.map(({ compute }) => compute.module.label)
   const temporal = await createTemporalAntialiasing(device, createVelocity(device))
   const compiled = modules()
-  temporal.resize(taaShape(8, 4), 8, 4)
+  temporal.resize(taaShape(8, 4), 8, 4, 2)
   // The programs the targets ask compile off the frame: let them settle.
   await new Promise((resolve) => setTimeout(resolve))
   const asked = modules()
@@ -81,8 +82,10 @@ test('every frame dispatches the one update, which reads no flag, and compiles n
     'the targets ask the resolve — both colour passes and the layers — and the reprojection and the shading rejection of a history that resurrects (the resurrected guide and field were folded into them)',
   )
   const encoder = device.createCommandEncoder()
-  temporal.encode(encoder, { ...inputs, responsive: view() }, [4, 2], taaSlices())
-  temporal.encode(encoder, inputs, [4, 2], taaSlices())
+  // A level's analysis, on the grid of 2×2 the history was made for (`analysisStepOf`).
+  const work = TAA_LEVEL_KNOBS.high.work
+  temporal.encode(encoder, { ...inputs, responsive: view() }, [4, 2], taaSlices(), false, work)
+  temporal.encode(encoder, inputs, [4, 2], taaSlices(), false, work)
   assert.deepEqual(modules(), asked, 'no pipeline compiled in a frame')
   const first = dispatched()
   assert.deepEqual(

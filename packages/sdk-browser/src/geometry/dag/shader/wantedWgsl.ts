@@ -35,13 +35,14 @@ fn wantedStep(s:u32){
  if(!clusterInView(r,w,cluster)){atomicAdd(&out.frustumRejected,1u);return;}
  let rule=clusterRule(cluster,viewWorld(w));
  if(rule.x&&rule.y){atomicMax(&out.lodLevel,cluster.flags>>${CLUSTER_LEVEL_SHIFT}u);}
- if(!drawsCompared(isResident(i),rule.x,rule.y,childResident(i))){return;}
+ let n=infoOf(i,w);
+ if(!drawsCompared(isResident(n),rule.x,rule.y,childResident(n))){return;}
  if(hasBox(r)!=0.0&&!unculledOf(w)){
   let sight=boxSight(boxMin(r),boxMax(r),w);
   if(sight==BOX_OCCLUDED){postCluster(i,w);}
   if(sight!=BOX_SEEN){return;}
  }
- drawCluster(i,w,r,cluster);
+ drawCluster(i,w,n,r,cluster);
 }
 @compute @workgroup_size(WORKGROUP_THREADS)
 fn dagWanted(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u,@builtin(local_invocation_index) lid:u32){

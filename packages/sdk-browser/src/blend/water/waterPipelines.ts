@@ -6,7 +6,8 @@ import { preparedPipeline, type PreparedPipeline } from '../../lighting/deferred
 import { reflectedGroups, stageDescriptors } from '../stagePipelines.ts'
 import { cullOf } from '../plan/planCull.ts'
 import { emptyLayout } from '../transmission/distortionGroups.ts'
-import { WATER_EXCLUSION_BINDING } from './waterExclusionTable.ts'
+import { waterExclusionEntry, waterTableLayout } from './waterExclusionTable.ts'
+import { waterBlendLayout, type WaterBlendPass } from './waterBlendGroups.ts'
 import { PLAIN_VARIANT, type BlendVariant } from '../variant.ts'
 import { WATER_BINDINGS, WATER_NORMALS_FORMAT, WATER_SPECULAR_FORMAT } from './waterLayout.ts'
 import {
@@ -16,71 +17,93 @@ import {
   waterScenePipelines,
 } from './waterSceneStages.ts'
 
-/** The layout of the water's group in the blend module (`WATER_GROUP`, `waterLayout.ts`). One a device. */
-const groupLayout = (device: GPUDevice, exclusion: boolean) =>
+/** Every entry of the water's group (`WATER_GROUP`, `waterLayout.ts`) but the volumes' table. */
+const waterEntries = (): GPUBindGroupLayoutEntry[] => [
+  { binding: WATER_BINDINGS.params, visibility: VERTEX_FRAGMENT, buffer: { type: 'uniform' } },
+  { binding: WATER_BINDINGS.color, visibility: STAGE.fragment, texture: { sampleType: 'float' } },
+  {
+    binding: WATER_BINDINGS.depth,
+    visibility: STAGE.fragment,
+    texture: { sampleType: 'unfilterable-float' },
+  },
+  { binding: WATER_BINDINGS.mask, visibility: STAGE.fragment, texture: { sampleType: 'float' } },
+  { binding: WATER_BINDINGS.point, visibility: STAGE.fragment, sampler: { type: 'non-filtering' } },
+  { binding: WATER_BINDINGS.normals, visibility: STAGE.fragment, texture: { sampleType: 'float' } },
+  {
+    binding: WATER_BINDINGS.specular,
+    visibility: STAGE.fragment,
+    texture: { sampleType: 'float' },
+  },
+  {
+    binding: WATER_BINDINGS.waterDepth,
+    visibility: STAGE.fragment,
+    texture: { sampleType: 'depth' },
+  },
+  {
+    binding: WATER_BINDINGS.tiles,
+    visibility: STAGE.vertex,
+    buffer: { type: 'read-only-storage' },
+  },
+  { binding: WATER_BINDINGS.sun, visibility: STAGE.fragment, texture: { sampleType: 'float' } },
+]
+
+/** What each pass reads of the water's group: the shading the scene's copy and its depth, the refraction mask and the point sampler they
+ *  are read through (`waterBehind`, `waterBehindColor`); the composite the depth and mask behind the water, the surface and the separated
+ *  sun the shading wrote, the water's depth and, from its tiled vertex stage, the tiles' list; both the view's parameters. Neither binds a
+ *  target it draws into. */
+const READS: Record<WaterBlendPass, ReadonlySet<number>> = {
+  shade: new Set([
+    WATER_BINDINGS.params,
+    WATER_BINDINGS.color,
+    WATER_BINDINGS.depth,
+    WATER_BINDINGS.mask,
+    WATER_BINDINGS.point,
+  ]),
+  composite: new Set([
+    WATER_BINDINGS.params,
+    WATER_BINDINGS.depth,
+    WATER_BINDINGS.mask,
+    WATER_BINDINGS.point,
+    WATER_BINDINGS.normals,
+    WATER_BINDINGS.specular,
+    WATER_BINDINGS.waterDepth,
+    WATER_BINDINGS.tiles,
+    WATER_BINDINGS.sun,
+  ]),
+}
+
+/** @internal The entries of the water's group the `pass` binds (`READS`): with `exclusion`, the shading reads the volumes' table besides
+ *  (`waterCut`); the depth pass binds the table alone (`waterTableLayout`). */
+export const waterGroupEntries = (pass: WaterBlendPass, exclusion = false) => [
+  ...waterEntries().filter((entry) => READS[pass].has(entry.binding)),
+  ...(pass === 'shade' && exclusion ? [waterExclusionEntry()] : []),
+]
+
+const shadeLayout = oncePerDevice((device) =>
   device.createBindGroupLayout({
-    label: 'Trillion3D water',
-    entries: [
-      { binding: WATER_BINDINGS.params, visibility: VERTEX_FRAGMENT, buffer: { type: 'uniform' } },
-      {
-        binding: WATER_BINDINGS.color,
-        visibility: STAGE.fragment,
-        texture: { sampleType: 'float' },
-      },
-      {
-        binding: WATER_BINDINGS.depth,
-        visibility: STAGE.fragment,
-        texture: { sampleType: 'unfilterable-float' },
-      },
-      {
-        binding: WATER_BINDINGS.mask,
-        visibility: STAGE.fragment,
-        texture: { sampleType: 'float' },
-      },
-      {
-        binding: WATER_BINDINGS.point,
-        visibility: STAGE.fragment,
-        sampler: { type: 'non-filtering' },
-      },
-      {
-        binding: WATER_BINDINGS.normals,
-        visibility: STAGE.fragment,
-        texture: { sampleType: 'float' },
-      },
-      {
-        binding: WATER_BINDINGS.specular,
-        visibility: STAGE.fragment,
-        texture: { sampleType: 'float' },
-      },
-      {
-        binding: WATER_BINDINGS.waterDepth,
-        visibility: STAGE.fragment,
-        texture: { sampleType: 'depth' },
-      },
-      {
-        binding: WATER_BINDINGS.tiles,
-        visibility: STAGE.vertex,
-        buffer: { type: 'read-only-storage' },
-      },
-      { binding: WATER_BINDINGS.sun, visibility: STAGE.fragment, texture: { sampleType: 'float' } },
-      ...(exclusion
-        ? [
-            {
-              binding: WATER_EXCLUSION_BINDING,
-              visibility: STAGE.fragment,
-              buffer: { type: 'read-only-storage' as const },
-            },
-          ]
-        : []),
-    ],
-  })
+    label: 'Trillion3D water shade',
+    entries: waterGroupEntries('shade'),
+  }),
+)
+const excludingShadeLayout = oncePerDevice((device) =>
+  device.createBindGroupLayout({
+    label: 'Trillion3D water shade',
+    entries: waterGroupEntries('shade', true),
+  }),
+)
+const compositeLayout = oncePerDevice((device) =>
+  device.createBindGroupLayout({
+    label: 'Trillion3D water composite',
+    entries: waterGroupEntries('composite'),
+  }),
+)
 
-const plainLayout = oncePerDevice((device) => groupLayout(device, false))
-const excludingLayout = oncePerDevice((device) => groupLayout(device, true))
-
-/** The layout of the water's group: with `exclusion`, the variant for a world that holds an exclusion volume, which adds the volumes' table. */
-export const waterGroupLayout = (device: GPUDevice, exclusion = false) =>
-  (exclusion ? excludingLayout : plainLayout)(device)
+/** The layout of the water's group of `pass`: with `exclusion`, the shading's variant for a world that holds an exclusion volume, which
+ *  adds the volumes' table (a texture, `waterExclusionEntry`). */
+export const waterGroupLayout = (device: GPUDevice, pass: WaterBlendPass, exclusion = false) =>
+  pass === 'composite'
+    ? compositeLayout(device)
+    : (exclusion ? excludingShadeLayout : shadeLayout)(device)
 
 /**
  * What a blend program draws its single-layer water with: its three culls each of the water's
@@ -97,7 +120,7 @@ export interface WaterPipelines {
   composite(tiled: boolean): GPURenderPipeline | undefined
   /** Whether the shading writes the separated sun beside. */
   readonly separate: boolean
-  /** Whether the programs are the variant for a world with an exclusion volume: the depth pass binds the water's group too, after an empty group at the reflection's place. */
+  /** Whether the programs are the variant for a world with an exclusion volume: the depth pass binds the volumes' table at the water's place too, after an empty group at the reflection's. */
   readonly exclusion: boolean
   /** The pipelines of the passes an image draws, every cull each (`chainReady`): the shading, the
    *  depth pass `prepass`, the composite (`composite`: over the tiles or not, none when not drawn). */
@@ -114,13 +137,11 @@ const waterShadeTargets = (feedback: boolean, separate: boolean) => [
   ...(separate ? [{ format: WATER_SUN_FORMAT }] : []),
 ]
 
-/** The composite's two pipelines, over the whole target and over the tiles of the list. */
-function compositePipelines(
-  device: GPUDevice,
-  module: GPUShaderModule,
-  layout: GPUBindGroupLayout,
-  groups: GPUBindGroupLayout[],
-) {
+/** The composite's two pipelines, over the whole target and over the tiles of the list: on the part of the blend group it reads
+ *  (`waterBlendLayout`), the reflection's group and its part of the water's. */
+function compositePipelines(device: GPUDevice, module: GPUShaderModule, blend: GPUBindGroupLayout) {
+  const layout = waterBlendLayout(device, blend, 'composite')
+  const groups = [...reflectedGroups(device), waterGroupLayout(device, 'composite')]
   // The composite adds over the water: `src + dst · srcAlpha`, the alpha one above the water.
   const added: GPUColorTargetState = {
     format: HDR_FORMAT,
@@ -156,30 +177,34 @@ export function createWaterPipelines(
     entryPoint: string,
     targets: (GPUColorTargetState | null)[],
     depthWrite: boolean,
+    blend: GPUBindGroupLayout,
     groups: GPUBindGroupLayout[],
   ) =>
     stageDescriptors(
       device,
       module,
-      layout,
+      blend,
       { module, entryPoint, constants: feedbackConstants(feedback), targets },
       depthWrite,
       groups,
     ).map((descriptor) => preparedPipeline(device, descriptor))
-  const groups = [...reflectedGroups(device), waterGroupLayout(device, exclusion)]
-  // The depth pass runs before the lights: it binds no reflection group, an empty one holds its place before the water's.
+  // The depth pass runs before the lights: it binds no reflection group, an empty one holds its place before the volumes' table.
   const depth = prepared(
     'fsWaterDepth',
     [],
     true,
-    exclusion ? [emptyLayout(device), waterGroupLayout(device, true)] : [],
+    layout,
+    exclusion ? [emptyLayout(device), waterTableLayout(device)] : [],
   )
   const colour = waterShadeTargets(feedback, separate)
+  // The shading on the part of the blend group it reads (`waterBlendLayout`), the reflection's group and its part of the water's.
+  const shadeBlend = waterBlendLayout(device, layout, 'shade')
+  const groups = [...reflectedGroups(device), waterGroupLayout(device, 'shade', exclusion)]
   const shade = [
-    prepared('fsWater', colour, false, groups),
-    prepared('fsWater', colour, true, groups),
+    prepared('fsWater', colour, false, shadeBlend, groups),
+    prepared('fsWater', colour, true, shadeBlend, groups),
   ]
-  const composite = compositePipelines(device, module, layout, groups)
+  const composite = compositePipelines(device, module, layout)
   return {
     separate,
     exclusion,

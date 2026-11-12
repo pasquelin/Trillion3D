@@ -66,7 +66,7 @@ export function fieldCut(
   if (tree && dag.placementTree) fitOnce(dag)
   const packed = tree ? dag : { ...dag, placementTree: undefined }
   const uniforms = kernelUniforms(packed, roots, camera, 1)
-  const result = evaluateDagSelectionKernel(packed, uniforms)
+  const result = evaluateDagSelectionKernel(packed, uniforms, [])
   const flags = dagOracleDescent(packed, dagViewFrames(packed, uniforms))
   const placements: number[] = []
   for (let w = 0; w < roots.length; w++) if (flags.reached(w)) placements.push(w)

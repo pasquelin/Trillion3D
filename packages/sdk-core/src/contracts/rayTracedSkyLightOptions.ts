@@ -8,6 +8,7 @@ import {
   INT32_MAX,
   nonNegativeSetting as nonNegative,
   numberSetting as number,
+  rulesOf,
 } from './settingRules.ts'
 
 /**
@@ -36,28 +37,95 @@ import {
  *   the resolution), only where the denoiser is on.
  */
 export const RAY_TRACED_SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
-  [
-    flag('rayTracedSkyLight', false),
-    gatedFlag('rayTracedSkyLightAllowed', true, 'rayTracingEnable'),
-    integer('rayTracedSkyLightSamplesPerPixel', -1, [-1, INT32_MAX]),
-    nonNegative('rayTracedSkyLightMaxRayDistance', 1.0e7),
-    nonNegative('rayTracedSkyLightMaxShadowThickness', 1.0e3),
-    flag('rayTracedSkyLightDenoiser', true),
-    integer('rayTracedSkyLightDenoiserReconstructionSamples', 16, [1, 56]),
-    integer('rayTracedSkyLightDenoiserPreConvolution', 1, [0, 4]),
-    flag('rayTracedSkyLightDenoiserTemporalAccumulation', true),
-    integer('rayTracedSkyLightDenoiserHistoryConvolutionSamples', 1, [1, 56]),
-    number('rayTracedSkyLightDenoiserHistoryConvolutionKernelSpreadFactor', 3, [0, 64]),
-    flag('rayTracedSkyLightTwoSidedGeometry', true),
-    flag('rayTracedSkyLightMaterials', true),
-    flag('rayTracedSkyLightDecoupleSampleGeneration', true),
-    flag('rayTracedSkyLightHairVoxel', true),
-    nonNegative('rayTracedSkyLightHairOcclusionThreshold', 1),
-    number('rayTracedSkyLightScreenPercentage', 100, atLeast(0)),
-  ] as const)()
+  rulesOf({
+    /** Whether the sky lights that follow the view (castRayTracedShadow 'useProjectSetting', a sky
+     *  light's default) are lit by rays cast through the scene's triangles toward the sky instead
+     *  of the capture's harmonics (false, the default). @defaultValue false */
+    rayTracedSkyLight: flag('rayTracedSkyLight', false),
+    /** The project's switch for the ray-traced sky light (true, the default); it reads false while
+     *  rayTracingEnable is false. @defaultValue true */
+    rayTracedSkyLightAllowed: gatedFlag('rayTracedSkyLightAllowed', true, 'rayTracingEnable'),
+    /** The rays a pixel casts to the sky (-1, the default, leaves it to the sky light's
+     *  samplesPerPixel, 4 by default and never fewer than 2). Takes a whole number from -1 to
+     *  2147483647. @defaultValue -1 */
+    rayTracedSkyLightSamplesPerPixel: integer('rayTracedSkyLightSamplesPerPixel', -1, [
+      -1,
+      INT32_MAX,
+    ]),
+    /** The longest a sky ray goes, in centimetres (10000000 by default). Takes a finite number of
+     *  at least 0. @defaultValue 10000000 */
+    rayTracedSkyLightMaxRayDistance: nonNegative('rayTracedSkyLightMaxRayDistance', 1.0e7),
+    /** How far from a hair pixel, in centimetres (1000 by default), the ray that measures the
+     *  thickness of its shadow starts. Takes a finite number of at least 0. @defaultValue 1000 */
+    rayTracedSkyLightMaxShadowThickness: nonNegative('rayTracedSkyLightMaxShadowThickness', 1.0e3),
+    /** Whether the rays' sky light is denoised (true, the default): reconstructed, pre-convolved
+     *  and accumulated over the images. @defaultValue true */
+    rayTracedSkyLightDenoiser: flag('rayTracedSkyLightDenoiser', true),
+    /** The most samples of the sky light denoiser's reconstruction (16 by default, from 1 to 56).
+     *  Takes a whole number from 1 to 56. @defaultValue 16 */
+    rayTracedSkyLightDenoiserReconstructionSamples: integer(
+      'rayTracedSkyLightDenoiserReconstructionSamples',
+      16,
+      [1, 56],
+    ),
+    /** The pre-convolution passes of the sky light denoiser after the reconstruction (1 by default,
+     *  from 0 to 4). Takes a whole number from 0 to 4. @defaultValue 1 */
+    rayTracedSkyLightDenoiserPreConvolution: integer(
+      'rayTracedSkyLightDenoiserPreConvolution',
+      1,
+      [0, 4],
+    ),
+    /** Whether the sky light denoiser accumulates the light over the images (true, the default).
+     *  @defaultValue true */
+    rayTracedSkyLightDenoiserTemporalAccumulation: flag(
+      'rayTracedSkyLightDenoiserTemporalAccumulation',
+      true,
+    ),
+    /** The samples of the convolution of the sky light denoiser's accumulated history (1 by
+     *  default, from 1 to 56); 1 runs none. Takes a whole number from 1 to 56. @defaultValue 1 */
+    rayTracedSkyLightDenoiserHistoryConvolutionSamples: integer(
+      'rayTracedSkyLightDenoiserHistoryConvolutionSamples',
+      1,
+      [1, 56],
+    ),
+    /** The spread, in pixels, of the sky light denoiser's history convolution (3 by default, from 0
+     *  to 64). Takes a number from 0 to 64. @defaultValue 3 */
+    rayTracedSkyLightDenoiserHistoryConvolutionKernelSpreadFactor: number(
+      'rayTracedSkyLightDenoiserHistoryConvolutionKernelSpreadFactor',
+      3,
+      [0, 64],
+    ),
+    /** Whether geometry occludes the sky from both faces (true, the default); false passes back
+     *  faces. @defaultValue true */
+    rayTracedSkyLightTwoSidedGeometry: flag('rayTracedSkyLightTwoSidedGeometry', true),
+    /** Whether the masked surfaces cut the sky rays by their mask (true, the default); false makes
+     *  every triangle opaque. @defaultValue true */
+    rayTracedSkyLightMaterials: flag('rayTracedSkyLightMaterials', true),
+    /** Whether the rays' directions are drawn once in a table of 256 by 256 pixels by a pass of
+     *  their own, repeated over the image (true, the default); false lets each pixel draw its own.
+     *  @defaultValue true */
+    rayTracedSkyLightDecoupleSampleGeneration: flag(
+      'rayTracedSkyLightDecoupleSampleGeneration',
+      true,
+    ),
+    /** Whether the hair strands' voxels take part in the sky occlusion of a surface by hair (true,
+     *  the default). @defaultValue true */
+    rayTracedSkyLightHairVoxel: flag('rayTracedSkyLightHairVoxel', true),
+    /** The hair count the strands' voxels must hold along a sky ray before the ray counts as
+     *  blocked (1 by default, from 0; at 0 the strands never block a ray, as the reference). Takes
+     *  a finite number of at least 0. @defaultValue 1 */
+    rayTracedSkyLightHairOcclusionThreshold: nonNegative(
+      'rayTracedSkyLightHairOcclusionThreshold',
+      1,
+    ),
+    /** The share of the image's resolution the sky rays are cast at, in percent (100 by default,
+     *  used from 25 to 100, a value outside is clamped to it, and made a whole division of the
+     *  image), only where the denoiser is on. Takes a number of at least 0. @defaultValue 100 */
+    rayTracedSkyLightScreenPercentage: number('rayTracedSkyLightScreenPercentage', 100, atLeast(0)),
+  }))()
 
 /** The ray-traced sky light's view settings, by field. */
-export type RayTracedSkyLightField = (typeof RAY_TRACED_SKY_LIGHT_RULES)[number]['field']
+export type RayTracedSkyLightField = keyof typeof RAY_TRACED_SKY_LIGHT_RULES
 
 /** The values of the settings above the traced sky light reads. */
 export interface RayTracedSkyLightSettings {

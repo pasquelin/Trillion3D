@@ -101,7 +101,8 @@ export function worldMethods(parts: WorldParts) {
     ...worldTelemetry(live, () => state.disposed),
     /** Resolves once the world has drawn what it will draw: its session open on what its scene
      *  holds — one opened if need be, an empty scene's included —, every change and model load
-     *  asked so far in it, the pages the current view reads resident (`awaitViewPages`).
+     *  asked so far in it, the pages the current view reads resident, each mesh given new triangles
+     *  or another material drawn from them (`awaitViewPages`).
      *  @param options - `onProgress` hears `pages`, `completed` of `total`, as they land. */
     awaitPages: (options?: { onProgress?: (event: JobProgress) => void }) =>
       awaitViewPages(runtime, live, options?.onProgress),

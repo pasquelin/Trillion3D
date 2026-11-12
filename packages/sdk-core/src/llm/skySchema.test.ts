@@ -26,6 +26,13 @@ import {
   type SceneHeightFog,
 } from '../scene/core/fogHeight.ts'
 import { validateSceneFog } from '../scene/core/fog.ts'
+import { SECOND_LAYER_RULES } from '../scene/core/fogSecond.ts'
+import { FOG_CUBEMAP_RULES, resolveFogCubemap } from '../scene/core/fogCubemap.ts'
+import { VOLUMETRIC_FOG_DEFAULTS, VOLUMETRIC_FOG_RULES } from '../scene/core/fogVolumetric.ts'
+import {
+  FOG_SCREEN_SPACE_RULES,
+  resolveFogScreenSpaceScattering,
+} from '../scene/core/fogScreenSpace.ts'
 import { resolveSky, SKY_MODULE } from '../modules/sky/descriptor.ts'
 import { DEFAULT_SKY_QUALITY } from '../modules/sky/quality.ts'
 import { mergeModuleParts, resolveModuleOption } from '../modules/descriptor.ts'
@@ -80,6 +87,9 @@ test('every field of every sky part has a meaning, its kind and the part’s def
   )
 })
 
+/** A cubemap's picture of one texel a face: what a cubemap needs besides its settings. */
+const PICTURE = { size: 1, texels: new Array<number>(18).fill(0) }
+
 test('the height fog’s published defaults are the fog the sky module draws for a part naming none', () => {
   // A form that writes a field's published default back as its reset changes nothing: the level's
   // denser, lower fog, not the component's.
@@ -87,17 +97,36 @@ test('the height fog’s published defaults are the fog the sky module draws for
     resolveModuleOption(SKY_MODULE, { heightFog: true }) as never,
   ])
   const fog = heightFogOf(resolveSky(parts, DEFAULT_SKY_QUALITY).fog as SceneHeightFog)
+  // The drawn fog holds its second layer under `second`; a part it leaves off by default (its
+  // cubemap, volume and screen-space scattering) is read at the defaults it takes once named.
+  const drawnFog = {
+    ...fog,
+    secondLayer: fog.second,
+    cubemap: resolveFogCubemap({ size: 1, texels: PICTURE.texels }),
+    volumetric: VOLUMETRIC_FOG_DEFAULTS,
+    screenSpaceScattering: resolveFogScreenSpaceScattering(true),
+  }
   for (const [name, field] of everyField(SKY_SCHEMA.heightFog)) {
-    const drawn = name.split('.').reduce<unknown>((at, key) => (at as never)[key], fog)
+    const drawn = name.split('.').reduce<unknown>((at, key) => (at as never)[key], drawnFog)
     if (field.type !== 'object') assert.deepEqual(field.default, drawn, name)
   }
   assert.deepEqual([fog.baseDensity, fog.baseHeight], [0.00436, -68.5], 'the level’s')
 })
 
 /** The atmosphere's and the height fog's rules, each with the check of a part naming `value` for
- *  its field, the nested ones under their object. */
-const CHECKED: [Record<string, SettingRule>, (field: string, value: unknown) => unknown][] = [
-  [ATMOSPHERE_RULES, (field, value) => validateSceneAtmosphere({ [field]: value })],
+ *  its field, the nested ones under their object, and the fields whose rule is narrower than the
+ *  check: the range a run holds a value to, where the check takes any number past it. */
+const CHECKED: [
+  Record<string, SettingRule>,
+  (field: string, value: unknown) => unknown,
+  narrower?: readonly string[],
+][] = [
+  // The anisotropy's open (−1, 1) is held to ±0.999.
+  [
+    ATMOSPHERE_RULES,
+    (field, value) => validateSceneAtmosphere({ [field]: value }),
+    ['mieAnisotropy'],
+  ],
   [
     OZONE_LAYER_RULES,
     (field, value) => validateSceneAtmosphere({ ozoneLayer: { [field]: value } } as never),
@@ -108,14 +137,32 @@ const CHECKED: [Record<string, SettingRule>, (field: string, value: unknown) => 
     FOG_SKY_LIGHT_RULES,
     (field, value) => validateSceneFog({ skyLightScattering: { [field]: value } }),
   ],
+  // The second layer's density and falloff are held to 1 and 0.2 at every run.
+  [
+    SECOND_LAYER_RULES,
+    (field, value) => validateSceneFog({ secondLayer: { [field]: value } }),
+    ['baseDensity', 'falloff'],
+  ],
+  [
+    FOG_CUBEMAP_RULES,
+    (field, value) => validateSceneFog({ cubemap: { ...PICTURE, [field]: value } as never }),
+  ],
+  // The volume's anisotropy is held to ±0.99 at every run.
+  [
+    VOLUMETRIC_FOG_RULES,
+    (field, value) => validateSceneFog({ volumetric: { [field]: value } }),
+    ['anisotropy'],
+  ],
+  [
+    FOG_SCREEN_SPACE_RULES,
+    (field, value) => validateSceneFog({ screenSpaceScattering: { [field]: value } }),
+  ],
 ]
-/** The rules narrower than their part: the anisotropy's open (−1, 1) is held to ±0.999. */
-const NARROWER = new Set(['mieAnisotropy'])
 /** The farthest a range's end may be and still be one the part names. */
 const FAR = 1e300
 
 test('what a rule of the atmosphere or the fog takes, the part takes; past its range it is refused', () => {
-  for (const [rules, check] of CHECKED)
+  for (const [rules, check, narrower = []] of CHECKED)
     for (const [field, rule] of Object.entries(rules)) {
       const takes = (value: unknown) => assert.doesNotThrow(() => check(field, value), field)
       const refuses = (value: unknown) => assert.throws(() => check(field, value), field)
@@ -131,7 +178,7 @@ test('what a rule of the atmosphere or the fog takes, the part takes; past its r
       const [low, high] = rule.range
       if (low > -FAR) takes(rule.above ? low + 1e-6 : low)
       if (high < FAR) takes(high)
-      if (NARROWER.has(field)) continue
+      if (narrower.includes(field)) continue
       if (low > -FAR) refuses(rule.above ? low : low - 1e-3)
       if (high < FAR) refuses(high + 1e-3)
     }
@@ -193,4 +240,30 @@ test('the atmosphere’s and the fog’s rules give the reference’s defaults: 
     holdout: false,
     skyLightScattering: { strength: 0, roughness: 0.15 },
   })
+})
+
+test('the height fog publishes each of its parts, every setting of each by its rule, as the engine takes it', () => {
+  const parts = {
+    directional: FOG_DIRECTIONAL_RULES,
+    secondLayer: SECOND_LAYER_RULES,
+    cubemap: FOG_CUBEMAP_RULES,
+    volumetric: VOLUMETRIC_FOG_RULES,
+    screenSpaceScattering: FOG_SCREEN_SPACE_RULES,
+    skyLightScattering: FOG_SKY_LIGHT_RULES,
+  }
+  for (const [part, rules] of Object.entries(parts))
+    assert.deepEqual(Object.keys(SKY_SCHEMA.heightFog[part]!.properties!), Object.keys(rules), part)
+  const { secondLayer, volumetric, cubemap, skyLightScattering } = SKY_SCHEMA.heightFog
+  // The bounds a run holds a value to, published: past them a value reads as the bound.
+  assert.deepEqual(
+    [secondLayer!.properties!.baseDensity!.maximum, secondLayer!.properties!.falloff!.maximum],
+    [1, 0.2],
+  )
+  assert.equal(volumetric!.properties!.anisotropy!.maximum, 0.99)
+  assert.equal(volumetric!.properties!.reach!.unit, 'metres')
+  assert.equal(cubemap!.properties!.turn!.unit, 'degrees')
+  assert.equal(cubemap!.properties!.size, undefined, 'the picture is no setting')
+  // The sky light's strength is used as written past 1, as the reference's: no maximum.
+  assert.equal(skyLightScattering!.properties!.strength!.minimum, 0)
+  assert.equal(skyLightScattering!.properties!.strength!.maximum, undefined)
 })

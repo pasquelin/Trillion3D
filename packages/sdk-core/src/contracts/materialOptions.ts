@@ -69,8 +69,12 @@ export type ResponsiveSetting = ResponsiveLevel | boolean
  *  material (a boolean, `false` by default); `graph`, the graph it is drawn by, which its HLOD
  *  bakes. */
 export type MaterialSettings = {
+  /** The material's temporal responsiveness: a level of `RESPONSIVE_LEVELS`, `true` for the
+   *  default one, `false` for off. */
   responsive?: ResponsiveSetting
+  /** Whether the material is a sky material, `false` by default. */
   sky?: boolean
+  /** The graph the material is drawn by, which its HLOD bakes. */
   graph?: GraphMaterial
 }
 

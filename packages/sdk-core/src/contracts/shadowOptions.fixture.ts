@@ -141,8 +141,8 @@ export const CONTACT_SHADOW_DEFAULTS = {
   contactShadowOverrideNonCastingIntensity: -1,
   ...{
     contactShadowMethod: 0,
-    contactShadowBendSurfaceThickness: 0.005,
-    contactShadowBendMaxLights: 8,
+    contactShadowSurfaceThickness: 0.005,
+    contactShadowMaxLights: 8,
     contactShadowIntensityMode: 0,
   },
   ...{ contactShadowIntensityFadeStart: 1600, contactShadowIntensityFadeLength: 800 },

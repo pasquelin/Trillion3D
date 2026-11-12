@@ -30,7 +30,8 @@ const PAGE_CONTENT: readonly ShadowField[] = [
 ]
 
 /** The key of what the cached pages hold, rewritten into `into`: the settings of `PAGE_CONTENT`, the tessellation's capacity (a page drawn by a smaller one
- *  lost patches the larger keeps) and the scale of the level of detail (`shadowLodScale`). */
+ *  lost patches the larger keeps), the scale of the level of detail (`shadowLodScale`) and the host's pixel error, which the casters' cut divides by it
+ *  (`shadowSelectionPixelError`). */
 function contentKey(rt: WebgpuPagesRuntime, into: number[]) {
   into.length = 0
   for (const field of PAGE_CONTENT) into.push(Number(readShadowSetting(rt, field)))
@@ -40,6 +41,7 @@ function contentKey(rt: WebgpuPagesRuntime, into: number[]) {
     capacity?.visible ?? 0,
     capacity?.records ?? 0,
     shadowLodScale(rt),
+    rt.run.gate.pixelError,
   )
   return into
 }

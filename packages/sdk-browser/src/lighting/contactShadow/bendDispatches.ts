@@ -10,7 +10,7 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
 export const BEND_WAVE = 64
 /** The most dispatches of one light. */
 export const BEND_MAX_DISPATCHES = 8
-/** The most lights marched in an image, a layer each (`bendTarget.ts`, `contactShadowBendMaxLights`); the others cast their stochastic ray. */
+/** The most lights marched in an image, a layer each (`bendTarget.ts`, `contactShadowMaxLights`); the others cast their stochastic ray. */
 export const BEND_MAX_LAYERS = 16
 
 /** One dispatch: the groups along x (always the wave), y and z, and the wavefront offset the kernel starts at, in pixels. */

@@ -1,12 +1,14 @@
-import { addNearest, nearestDistance, noteOp, wantsCards, type CardView } from './requests.ts'
 import type { CardLimits } from './cardResolution.ts'
+import { addNearest, deservesCards, noteOp } from './placementCull.ts'
 import { removeMeshCards } from './placements.ts'
+import { groupFlags } from './placementTable.ts'
+import type { CardView } from './requests.ts'
 import type { Placement, SurfaceCache } from './state.ts'
 
 /**
  * THE UPDATE OF THE SCENE DECIDED BY THE GPU (`surfaceCacheGpuDrivenUpdate`): the test that gives mesh
  * cards to the placements near enough to be seen and takes them from those that are not
- * (`cullPlacements`, `requests.ts`) is made by a pass of the GPU over a table of the placements
+ * (`cullPlacements`, `placementCull.ts`) is made by a pass of the GPU over a table of the placements
  * (`groupWords`), which lists the placements to add, with their squared distance, and those to remove.
  * The CPU reads both lists back a few images late (`SceneOps`) and applies them (`applySceneOps`) under the
  * limits of the CPU's test: the nearest adds, twice as many as an image captures, and the removes
@@ -20,18 +22,6 @@ export const MAX_SCENE_REMOVE_OPS = 1024
 /** The words of a placement's record in the table the pass reads: the centre of its box and the index of its mesh cards, then the
  *  half sides of its box and its flags. */
 export const GROUP_WORDS = 8
-
-/** The flags of a record. */
-export const GROUP_FLAGS = {
-  /** The record is a placement's: a removed one is all zeros. */
-  placed: 1,
-  /** The placement can have mesh cards (`Placement.validMeshCards`). */
-  validMeshCards: 2,
-  /** Its mesh lights the scene by its emission: it keeps smaller cards. */
-  emissive: 4,
-  /** Its material is opaque or masked. */
-  opaqueOrMasked: 8,
-} as const
 
 /** The index of a placement with no mesh cards, as a record holds it. */
 export const NO_MESH_CARDS_WORD = 0xffffffff
@@ -58,11 +48,7 @@ export function writeGroupWords(
     f32[at + 4 + k] = 0.5 * (bounds[k + 3]! - bounds[k]!)
   }
   u32[at + 3] = placement.meshCards >= 0 ? placement.meshCards : NO_MESH_CARDS_WORD
-  u32[at + 7] =
-    GROUP_FLAGS.placed |
-    (placement.validMeshCards ? GROUP_FLAGS.validMeshCards : 0) |
-    (placement.emissive ? GROUP_FLAGS.emissive : 0) |
-    (placement.opaqueOrMasked ? GROUP_FLAGS.opaqueOrMasked : 0)
+  u32[at + 7] = groupFlags(placement)
 }
 
 /**
@@ -82,26 +68,34 @@ export function applySceneOps(
   addOps.fill(0)
   removeOps.fill(0)
   const addTranslucent = view.addTranslucent ?? false
-  const wants = (placement: Placement) =>
-    wantsCards(placement, nearestDistance(placement.bounds, view.origins), limits, addTranslucent)
   const removes = Math.min(ops.remove[0]!, ops.remove.length - 1)
   let removed = 0
   for (let k = 1; k <= removes; k++) {
     noteOp(removeOps, ops.remove[k]!)
     const placement = cache.placements.get(ops.remove[k]!)
-    if (!placement || placement.meshCards < 0 || wants(placement)) continue
+    if (
+      !placement ||
+      placement.meshCards < 0 ||
+      deservesCards(cache, placement.id, limits, addTranslucent)
+    )
+      continue
     if (removed < cache.settings.surfaceCacheRemovesPerFrame) {
       removeMeshCards(cache, placement)
       removed++
     }
   }
-  const adds: { placement: Placement; distance: number }[] = []
   const count = Math.min(ops.add[0]!, (ops.add.length >> 1) - 1)
   for (let k = 1; k <= count; k++) {
     const placement = cache.placements.get(ops.add[2 * k]!)
-    if (!placement || !placement.validMeshCards || placement.visible || !wants(placement)) continue
-    adds.push({ placement, distance: nearestDistance(placement.bounds, view.origins) })
+    if (
+      !placement ||
+      !placement.validMeshCards ||
+      placement.visible ||
+      !deservesCards(cache, placement.id, limits, addTranslucent)
+    )
+      continue
+    cache.culling.adds.add(placement.id)
     noteOp(addOps, placement.id)
   }
-  addNearest(cache, adds)
+  addNearest(cache)
 }

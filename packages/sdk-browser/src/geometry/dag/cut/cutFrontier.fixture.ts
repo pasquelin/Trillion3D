@@ -81,8 +81,11 @@ export function descenteComptee(
         continue
       }
       // A leaf's least own error, which it carries beside its ceiling: over the threshold, none
-      // of its clusters is fine enough, so no candidate will come out of it.
-      if (plancher && dagNodeFloor(frames, nodes, ints, n, w) > frames.pixelError) {
+      // of its clusters is fine enough, so no candidate will come out of it. Every page counts as
+      // resident here, as the oracle and the GPU cases hold them when given no residency: no leaf
+      // is open (`leafOpen`). The scenes counted carry no cluster structure (`sceneRoots`), where
+      // no cluster waits on a finer group and no leaf is open whatever is resident.
+      if (plancher && dagNodeFloor(frames, nodes, ints, n, w, false) > frames.pixelError) {
         count.plancherCoupe++
         count.rejectedFrontier++
         continue

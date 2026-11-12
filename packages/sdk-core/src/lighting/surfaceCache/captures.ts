@@ -7,6 +7,7 @@ import { feedbackTileSize } from './feedback.ts'
 import { maxTileCapturesPerFrame } from './requests.ts'
 import { updateFrameFrozen } from './lightingMath.ts'
 import { captureAtlasPages, createPageAllocator, type PageAllocator } from './pageAllocator.ts'
+import { askAgain } from './planMemo.ts'
 import {
   isLockedMip,
   isMapped,
@@ -188,6 +189,8 @@ function makeCoarsestMip(c: Capturing, request: SurfaceRequest, level: number) {
   const card = cache.cards.at(request.card)
   card.visible = true
   card.desiredOnLastAlloc = request.resLevel
+  // Served, the card asks no more, or asks for another push: the law asks its mesh cards again.
+  askAgain(cache, cache.meshCards.at(card.meshCards))
   const resample = cardIsAllocated(card)
   const fromSelf = cache.allowDownsampleFromSelf && resample && level <= card.minResLevel
   freeVirtualSurface(cache, card, card.minResLevel, card.minResLevel)

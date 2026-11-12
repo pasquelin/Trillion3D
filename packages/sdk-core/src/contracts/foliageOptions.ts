@@ -10,10 +10,16 @@ import { nonNegativeSetting, numberSetting, rulesOf, type SettingOptions } from 
  * distances, as the reference's `r.ViewDistanceScale` does.
  */
 export const FOLIAGE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    numberSetting('foliageDensityScale', 1, [0, 1]),
-    nonNegativeSetting('grassDensityScale', 1),
-  ] as const))()
+  rulesOf({
+    /** Share of the copies of a model's instances that scale with the density
+     *  (enableDensityScaling) which are drawn: a copy is drawn where its random number
+     *  (perInstanceRandom) is not above it, 1 every copy, 0 none (foliage.DensityScale). Takes a
+     *  number from 0 to 1. @defaultValue 1 */
+    foliageDensityScale: numberSetting('foliageDensityScale', 1, [0, 1]),
+    /** Scale of the density a terrain's grass is grown at, times each grass type's own
+     *  (grass.DensityScale): 0 grows none. Takes a finite number of at least 0. @defaultValue 1 */
+    grassDensityScale: nonNegativeSetting('grassDensityScale', 1),
+  }))()
 /** The field of one setting of the foliage. */
 export type FoliageField = keyof typeof FOLIAGE_RULES
 /** The foliage's settings as a host writes them, by their fields: each its value, or nothing for

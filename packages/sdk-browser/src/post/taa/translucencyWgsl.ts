@@ -28,16 +28,16 @@ fn translucencyRatio(composed:vec3f,layers:vec4f)->f32{
 
 /**
  * The read of layers drawn smaller than the image (`translucencyScale.ts`), compiled only by the programs that run while they are:
- * `reducedLayersAt` gives the layers at the image's texel `p` as the four texels around its place read bilinearly, the place the
- * texel's centre has in the `drawn` texels the layers cover of the `render` ones, held to the last texel centre drawn
+ * `reducedLayersAt` gives the layers at the place `at` of the image, in its pixels, as the four texels around its place read
+ * bilinearly, the place it has in the `drawn` texels the layers cover of the `render` ones, held to the last texel centre drawn
  * (`shownTranslucencyDrawn`). A program of layers the image's size reads the texel itself (`layersRead`).
  */
 const REDUCED_LAYERS_WGSL = wgslBlock(
   'REDUCED_LAYERS_WGSL',
   [],
   `
-fn reducedLayersAt(layers:texture_2d<f32>,p:vec2i,render:vec2f,drawn:vec2f)->vec4f{
- let t=clamp((vec2f(p)+0.5)*drawn/render,vec2f(0.5),drawn-vec2f(0.5))-vec2f(0.5);
+fn reducedLayersAt(layers:texture_2d<f32>,at:vec2f,render:vec2f,drawn:vec2f)->vec4f{
+ let t=clamp(at*drawn/render,vec2f(0.5),drawn-vec2f(0.5))-vec2f(0.5);
  let a=vec2i(floor(t));
  let w=t-floor(t);
  let b=min(a+vec2i(1),vec2i(drawn)-vec2i(1));
@@ -52,7 +52,17 @@ fn reducedLayersAt(layers:texture_2d<f32>,p:vec2i,render:vec2f,drawn:vec2f)->vec
  *  (`resurrection.zw`) beside the render grid; `uses` is the block the read needs, to put where `loadHeld` stood. */
 export const layersRead = (reduced: boolean, p: string) => ({
   text: reduced
-    ? `reducedLayersAt(translucency,${p},view.render.xy,view.resurrection.zw)`
+    ? `reducedLayersAt(translucency,vec2f(${p})+0.5,view.render.xy,view.resurrection.zw)`
     : `loadHeld(translucency,${p})`,
   uses: reduced ? REDUCED_LAYERS_WGSL : loadHeld,
+})
+
+/** How a program reads the texture `translucency` at the place `at` of the image, in its pixels (a WGSL expression): the
+ *  mean of the texels around it, by one bilinear tap of the sampler `historySampler` the program binds, or — `reduced` — through
+ *  the size the layers were drawn at, as `layersRead` reads them; `uses` the blocks the read needs. */
+export const layersAt = (reduced: boolean, at: string) => ({
+  text: reduced
+    ? `reducedLayersAt(translucency,${at},view.render.xy,view.resurrection.zw)`
+    : `textureSampleLevel(translucency,historySampler,${at}/vec2f(textureDimensions(translucency)),0.0)`,
+  uses: reduced ? [REDUCED_LAYERS_WGSL] : [],
 })

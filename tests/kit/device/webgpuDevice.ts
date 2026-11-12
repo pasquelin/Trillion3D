@@ -1,7 +1,8 @@
 // The WebGPU device every proof runs on, written once: the device the engine opens for a world
 // (`requestExplorerDevice`) — every optional feature it can use, the adapter's limits up to what it
-// binds — so the engine is proved on the device a page gives it, never on WebGPU's default limits,
-// which it exceeds (eighteen sampled textures in a fragment stage where the default grants sixteen).
+// binds — so the engine is proved on the device a page gives it, on the adapter the proof's profile
+// holds (`proofProfile.ts`): this GPU's own by default, WebGPU's default limits where
+// `TRILLION3D_PROOF_PROFILE=mobile` asks them.
 
 import { requestExplorerDevice } from '../../../packages/sdk-browser/src/session/gpuDevice.ts'
 

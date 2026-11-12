@@ -70,13 +70,8 @@ test('a residency republished identically does not drop the held cut', async () 
   const { device } = mockDagDevice(dag)
   const selection = await createGpuDagSelection(device, dag, { roots: hostStretches(dag) })
   assert.ok(selection)
-  const resident = new Uint32Array(dag.pageCount).fill(1),
-    moved: number[] = []
-  assert.equal(
-    selection.updateResidency(pageResidency(resident), undefined, (page) => moved.push(page)),
-    true,
-  )
-  assert.ok(moved.length > 0, 'the pages whose readiness moved are named')
+  const resident = new Uint32Array(dag.pageCount).fill(1)
+  assert.equal(selection.updateResidency(pageResidency(resident)), true, 'the pages arrived')
   selection.dispatch(uniforms)
   assert.ok(await selection.flush())
   assert.ok(selection.peek(), 'the cut is held')

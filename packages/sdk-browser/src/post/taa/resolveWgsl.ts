@@ -18,6 +18,8 @@ import { TILE_CLAMP_WGSL } from './tileWgsl.ts'
 import { FIRST_ANALYSIS_VIEW } from './rejectionShared.ts'
 import { REJECTION_BITS } from './rejectionBits.ts'
 import { REPROJECTION_FIELD_WGSL } from './reprojectionFieldWgsl.ts'
+import { REPROJECTED_FLAGS_WGSL } from './reprojectWgsl.ts'
+import { ANALYSIS_READ_WGSL } from './analysisGridWgsl.ts'
 
 /**
  * The kernel of the current image around render texel `k`, the display pixel's centre `ko` off it
@@ -173,16 +175,19 @@ const updateFieldText = ({ p }: UpdateText) => {
  // @cut field keep: if(f32(dilatedAt.x)+f32(dilatedAt.y)+f32(coordinate.x)+f32(coordinate.y)+f32(ko0.x)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
 
-/** The analysis the pixel reads: its rejection, its vector, dilated and moved by the field, its anti-aliaser word. */
+/** The analysis the pixel reads: its rejection, the bits of its rejection and of its reprojection
+ *  word (those of the texel the field sends it to), its vector, dilated and moved by the field, its
+ *  anti-aliaser word. */
 const updateAnalysisText = ({ p }: UpdateText) => {
   const { F, V2, V4 } = p
-  return ` let rejected=${V4}(textureLoad(rejection,at,0));
+  return ` let rejected=${V4}(analysisAt(at));
  var lowFrequency=rejected.r;var clampLift=rejected.g;var validityDrop=rejected.b;
- var bits=u32(round(f32(rejected.a)*255.0));
+ let ownBits=u32(round(f32(rejected.a)*255.0));var bits=ownBits;
+ let word=textureLoad(reprojected,dilatedAt,0).r;
  var vector=decodeVector(textureLoad(vectors,dilatedAt,0).r);
  var upscale=${F}(1.0);
  if(field){
-  let dilated=${V4}(textureLoad(rejection,dilatedAt,0));
+  let dilated=${V4}(analysisAt(dilatedAt));
   lowFrequency=min(lowFrequency,dilated.r);clampLift=min(clampLift,dilated.g);validityDrop=max(validityDrop,dilated.b);
   bits=u32(round(f32(dilated.a)*255.0));
   // A hole-filled texel's jacobian was written zero by the reprojection.
@@ -203,10 +208,21 @@ const updatePastText = ({ p }: UpdateText) => {
  // The speed the weight clamp reads: the vector's span over the history's size, twice the history pixels slid.
  let speed=${F}(length(vector*view.viewport.xy));
  let offScreen=view.params.x!=0.0||max(abs(prevScreen.x),abs(prevScreen.y))>=1.0;
- let resurrected=(bits&${REJECTION_BITS.resurrected}u)!=0u;
- let disoccluded=!offScreen&&(bits&${REJECTION_BITS.kept}u)==0u;
+ // The frame to resurrect from, where the analysis found it holds the history better: on the grid
+ // of 2×2 only for a texel whose own word restarts it, a kept texel keeping the last image's.
+ let resurrected=(bits&${REJECTION_BITS.resurrected}u)!=0u&&(view.shadingStep.x==1.0||isRestarted(word));
+ let disoccluded=!offScreen&&isRestarted(word);
  // A disoccluded pixel restarts its history, unless the frame it is resurrected from holds it.
  let restarts=offScreen||(disoccluded&&!resurrected);
+ // On the grid of 2×2 a texel that restarts, not resurrected, takes no lift and the whole validity
+ // drop, its own alone: its quad and the grid texels around keep theirs (the step 1 wrote them so).
+ // Where the field sends the pixel to another texel, the pixel's own texel restarting does as well:
+ // the step 1 takes the least lift and the most drop of the two.
+ if(view.shadingStep.x!=1.0){
+  var reset=isRestarted(word)&&!resurrected;
+  if(any(dilatedAt!=at)){reset=reset||(isRestarted(textureLoad(reprojected,at,0).r)&&(ownBits&${REJECTION_BITS.resurrected}u)==0u);}
+  if(reset){clampLift=${F}(0.0);validityDrop=${F}(1.0);}
+ }
  let noise=${F}(antiAliased.y)/255.0;
  let prevUv=clamp(ndcToUv(prevScreen),0.5*view.viewport.zw,vec2f(1.0)-0.5*view.viewport.zw);
  var past=TaaPast${S}(${V4}(0.0),${V4}(0.0));
@@ -289,17 +305,19 @@ ${half ? halfText(wave, p) : ''}}`
  *
  * The history pixel's centre falls at `ppco = uv · render + jitter` in the jittered render grid, in
  * pixel coordinates; the render texel it lies in gives the analysis it reads: the reprojection
- * vector (hole-filled, `reprojectWgsl.ts`), the shading rejection — the low frequency rejection, how
- * far the clamp is lifted, how far the validity drops, the bits (`rejectionBits.ts`) — and the
+ * vector (hole-filled, `reprojectWgsl.ts`) and word — whether the texel restarts —, the shading
+ * rejection at the texel's centre (`analysisAt`: its grid's, bilinear where the grid's step is two)
+ * — the low frequency rejection, how far the clamp is lifted, how far the validity drops, whether
+ * the pixel is resurrected (`rejectionBits.ts`) — and the
  * spatial anti-aliaser's offset and noise filtering (`spatialAntiAliasingWgsl.ts`; none, the neutral
  * word, where the level runs no anti-aliaser, `view.quality.y`). Where the level
  * reprojects by the field (`view.fraction.w`, `reprojectionFieldWgsl.ts`), the vector is that of
  * the texel the boundary sends the history pixel to — the texel's own, or its neighbour's at the
  * dilating offset, by which side of the boundary the pixel lies —, moved by the pixel's coordinate
  * times the jacobian; the rejections are the least of the two texels' (the validity's drop the
- * most), the bits those of the neighbour's, and the history is read the less stretched the more the
+ * most), the bits and the word those of the neighbour's, and the history is read the less stretched the more the
  * jacobian stretches it. The history is read at `screen − vector`, off screen on a cut or past the
- * screen's edge, disoccluded where the shading analysis found the parallax disocclusion; it is not
+ * screen's edge, disoccluded where the reprojection's word restarts the texel; it is not
  * read where it is wholly rejected or off screen. Where the texel's bits say the pixel is
  * resurrected (`REJECTION_BITS.resurrected`), the vector is the reprojection to the frame it is
  * resurrected from and the history that frame's, its light brought to this image's.
@@ -334,7 +352,7 @@ ${half ? halfText(wave, p) : ''}}`
  * up to 3 the weights and the validity — are those of the beauty image, the colour history
  * then holds that output, dropped when the view changes. Off, a uniform branch never taken.
  *
- * Per pixel: one vector, one rejection and one anti-aliaser load, the field's three
+ * Per pixel: one vector, one rejection, one word and one anti-aliaser load, the field's three
  * more where it reprojects by it, the history's five Catmull-Rom taps of colour and validity,
  * the kernel's five colour loads.
  */
@@ -369,6 +387,8 @@ export const taaResolveShader = (
       taaWindowWgsl(p),
       TILE_CLAMP_WGSL,
       REPROJECTION_FIELD_WGSL,
+      REPROJECTED_FLAGS_WGSL,
+      ANALYSIS_READ_WGSL,
     ],
   )
 }

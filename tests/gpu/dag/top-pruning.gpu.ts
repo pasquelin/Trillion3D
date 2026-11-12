@@ -23,7 +23,7 @@ const POSES: Array<[string, number, number, number]> = [
   ['up close', 1.5, 3, 1],
 ]
 /** Pruning's sole guard: disarmed, the descent walks every subtree. */
-const GUARD = 'fn floorPrunes(open:u32,node:CullNode,e:mat4x4f)->bool{\n'
+const GUARD = 'fn floorPrunes(node:CullNode,e:mat4x4f)->bool{\n'
 
 test('pruning drops candidates and keeps exactly the same pages', async () => {
   assert.ok(DAG_SELECTION_SHADER.includes(GUARD), 'the `floorPrunes` guard has changed shape')

@@ -22,14 +22,27 @@ import { flagSetting as flag, nonNegativeSetting as nonNegative, rulesOf } from 
  * Run-time settings, as `./settingRules.ts` says; the quality levels write none of them.
  */
 export const TRANSLUCENT_OBJECT_SHADOW_RULES = /* @__PURE__ */ (() =>
-  [flag('translucentObjectShadows', false)] as const)()
+  rulesOf({
+    /** Whether translucent objects cast shadows of their own opacity (false, the default): for each
+     *  light with classic shadow maps (shadowVirtualEnable off) that sets castTranslucentShadows,
+     *  each object that sets castVolumetricTranslucentShadow and casts a dynamic shadow is drawn
+     *  from the light into two float atlases that hold a Fourier series of its opacity along the
+     *  light, which the light's shadow reads to darken what lies behind the object by the opacity
+     *  it crosses (times the material's translucentShadowDensityScale). @defaultValue false */
+    translucentObjectShadows: flag('translucentObjectShadows', false),
+  }))()
 
 /** The field of the view's translucent object shadow setting. */
-export type TranslucentObjectShadowField = (typeof TRANSLUCENT_OBJECT_SHADOW_RULES)[number]['field']
+export type TranslucentObjectShadowField = keyof typeof TRANSLUCENT_OBJECT_SHADOW_RULES
 
 /** The object's setting: whether it casts a volumetric translucent shadow. */
 export const OBJECT_TRANSLUCENT_SHADOW_RULES = /* @__PURE__ */ (() =>
-  rulesOf([flag('castVolumetricTranslucentShadow', false)] as const))()
+  rulesOf({
+    /** Whether the object casts a volumetric translucent shadow, a shadow of its translucent
+     *  surfaces' opacity into the classic shadow maps of the lights that let translucent surfaces
+     *  cast (`translucentObjectShadows`); `false` by default. @defaultValue false */
+    castVolumetricTranslucentShadow: flag('castVolumetricTranslucentShadow', false),
+  }))()
 
 /** @internal The light's setting: whether it lets translucent surfaces cast into its shadow; on. */
 export const LIGHT_TRANSLUCENT_SHADOW_DEFAULT = true
@@ -38,14 +51,35 @@ export const LIGHT_TRANSLUCENT_SHADOW_DEFAULT = true
  *  what the surface reads of its own shadow when the sun's is drawn for it: the scale on the density it crosses, a second gradient (its scale and its weight), the exponent
  *  of the backscattering lobe of a subsurface surface, and the extinction the density is divided by, per channel. */
 export const MATERIAL_TRANSLUCENT_SHADOW_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegative('translucentShadowDensityScale', 0.5),
-    nonNegative('translucentShadowStartOffset', 100),
-    nonNegative('translucentSelfShadowDensityScale', 2),
-    nonNegative('translucentSelfShadowSecondDensityScale', 10),
-    nonNegative('translucentSelfShadowSecondOpacity', 0),
-    nonNegative('translucentBackscatteringExponent', 30),
-  ] as const))()
+  rulesOf({
+    /** The scale on the opacity of the shadow the surface casts when its object casts a volumetric
+     *  translucent shadow (`castVolumetricTranslucentShadow`): above 1 darker than the opacity
+     *  says, below 1 lighter; 0.5 by default; none (`undefined`) is drawn at the default. Takes a
+     *  finite number of at least 0. @defaultValue 0.5 */
+    translucentShadowDensityScale: nonNegative('translucentShadowDensityScale', 0.5),
+    /** Where the shadow the surface casts as a translucent object shadow starts along the light, in
+     *  centimetres; 100 by default; none (`undefined`) is drawn at the default. Takes a finite
+     *  number of at least 0. @defaultValue 100 */
+    translucentShadowStartOffset: nonNegative('translucentShadowStartOffset', 100),
+    /** The scale on the density of its object's shadow a surface reads of the sun's, when it lights
+     *  from the translucency volume; 2 by default; none (`undefined`) is drawn at the default.
+     *  Takes a finite number of at least 0. @defaultValue 2 */
+    translucentSelfShadowDensityScale: nonNegative('translucentSelfShadowDensityScale', 2),
+    /** The scale of the second gradient laid in the shadowed part of its self shadow; 10 by
+     *  default; none (`undefined`) is drawn at the default. Takes a finite number of at least 0.
+     *  @defaultValue 10 */
+    translucentSelfShadowSecondDensityScale: nonNegative(
+      'translucentSelfShadowSecondDensityScale',
+      10,
+    ),
+    /** The weight of that second gradient, 0 to 1; 0 by default; none (`undefined`) is drawn at the
+     *  default. Takes a finite number of at least 0. @defaultValue 0 */
+    translucentSelfShadowSecondOpacity: nonNegative('translucentSelfShadowSecondOpacity', 0),
+    /** The exponent of the lobe a subsurface surface scatters the sun back by, tighter and brighter
+     *  as it grows; 30 by default; none (`undefined`) is drawn at the default. Takes a finite
+     *  number of at least 0. @defaultValue 30 */
+    translucentBackscatteringExponent: nonNegative('translucentBackscatteringExponent', 30),
+  }))()
 
 /** The extinction the density a surface reads of its own shadow is divided by, per channel, when it sets none. */
 export const TRANSLUCENT_MULTIPLE_SCATTERING_EXTINCTION_DEFAULT = [1, 0.833, 0.588] as const

@@ -16,6 +16,7 @@ import { MAIN_VIEW, holdOwner, noteCut } from './owner/cutOwner.ts'
 import type { DagRuntimeState } from './runtime/runtimeState.ts'
 import { readFor, readMain, takeCopy, type Copy } from './dispatchRead.ts'
 import { settleOnce } from './settleOnce.ts'
+import { dropIdleRows } from './runtime/runtimeOps.ts'
 
 /** What the main view's dispatches share: the tables, the state, one set of arrays per readback in
  *  flight, and the readbacks read so far — whose arrays the next one takes, in turn. */
@@ -127,6 +128,8 @@ function cutMain(
 ) {
   const { resources, state } = cut,
     { owner } = resources
+  // The rows no hand-over asks for any more leave the list it walks (`asking.ts`).
+  dropIdleRows(cut)
   writeCutView(resources, snap)
   encodeDagKernels(encoder, resources, { post, pyramid })
   noteCut(owner, MAIN_VIEW, {

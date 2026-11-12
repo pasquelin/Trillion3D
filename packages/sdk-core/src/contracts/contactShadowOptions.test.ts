@@ -14,8 +14,8 @@ const FIELDS = [
   'contactShadowOverrideCastingIntensity',
   'contactShadowOverrideNonCastingIntensity',
   'contactShadowMethod',
-  'contactShadowBendSurfaceThickness',
-  'contactShadowBendMaxLights',
+  'contactShadowSurfaceThickness',
+  'contactShadowMaxLights',
   'contactShadowIntensityMode',
   'contactShadowIntensityFadeStart',
   'contactShadowIntensityFadeLength',
@@ -27,7 +27,7 @@ const OVERRIDES = FIELDS.filter(
 
 test('the contact shadows are on, and nothing overrides the lights’ own', () => {
   assert.deepEqual(
-    CONTACT_SHADOW_RULES.map((rule) => rule.field),
+    Object.values(CONTACT_SHADOW_RULES).map((rule) => rule.field),
     FIELDS,
   )
   const defaults = resolveSettings(SHADOW_RULES, {})

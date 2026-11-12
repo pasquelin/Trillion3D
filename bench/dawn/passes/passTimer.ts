@@ -21,17 +21,20 @@ function attachments(kind: TimedPass['kind'], descriptor: unknown) {
 /** The windows a timer keeps in turn: one, or two when frames are in flight together (`BENCH_FED`). */
 const RING = 2
 
-/** One window's timestamps and the passes they time. */
+/** One window's timestamps and the passes they time. `floor`: the greatest stamp the window has read
+ *  back, ns — a slot at or below it holds no stamp of the frame now open (`readPasses`). */
 type Window = {
   set: GPUQuerySet
   resolved: GPUBuffer
   slot: number
   engineTimed: boolean
+  floor: bigint
   passes: ({ label: string; kind: TimedPass['kind']; at: number } & PassWork)[]
 }
 
-/** The pass timer of one device; `quiet` runs the bench's own commands uncounted. */
-export function createPassTimer(quiet: <T>(work: () => T) => T) {
+/** The pass timer of one device; `quiet` runs the bench's own commands uncounted, `read` reads a
+ *  window's resolved stamps back. */
+export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBuffer) {
   let device: GPUDevice | null = null,
     ring: Window[] = [],
     next = 0,
@@ -84,8 +87,9 @@ export function createPassTimer(quiet: <T>(work: () => T) => T) {
     recordOf: (pass: object) => records.get(pass),
     /** The label a followed pass was begun with. */
     labelOf: (pass: object) => labels.get(pass),
-    /** Opens a frame's window on `on`, the device the engine draws with: the next of the ring's windows, which
-     *  the handle names for its `close`. A window is reused once the frame before last has been closed. */
+    /** Opens a frame's window on `on`, the device the engine draws with: the next of the ring's
+     *  windows, which the handle names for its `close`. A window is reused once the frame before
+     *  last has been closed: every stamp written since lies above what that close read (`floor`). */
     open(on: GPUDevice) {
       if (device !== on)
         quiet(() => {
@@ -98,6 +102,7 @@ export function createPassTimer(quiet: <T>(work: () => T) => T) {
             }),
             slot: 0,
             engineTimed: false,
+            floor: 0n,
             passes: [],
           }))
         })
@@ -119,10 +124,12 @@ export function createPassTimer(quiet: <T>(work: () => T) => T) {
           const encoder = on.createCommandEncoder({ label: 'bench timestamps' })
           encoder.resolveQuerySet(s, 0, count, from, 0)
           on.queue.submit([encoder.finish()])
-          return readGpuBuffer(on, from, count * 8)
+          return read(on, from, count * 8)
         }))!.buffer,
       )
-      return readPasses(stamps, passes, !engineTimed)
+      const floor = handle.floor
+      for (const stamp of stamps) if (stamp > handle.floor) handle.floor = stamp
+      return readPasses(stamps, passes, !engineTimed, floor)
     },
   }
 }

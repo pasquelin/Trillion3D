@@ -49,7 +49,7 @@ export const PATH_TRACING_MEANINGS: Readonly<Record<PathTracingField, string>> =
   pathTracingTemporalDenoiserDeltaE:
     'The CIE colour difference at which the low-frequency history weight reaches zero (5 by default; 1 is barely visible, 10 visible at a glance). Used when Kappa is -1.',
   pathTracingTemporalDenoiserDeltaEHighFrequency:
-    'The per-pixel CIE colour difference between the warped history and the new image from which the history weight is cut (2.1 by default, at least 1).',
+    'The per-pixel CIE colour difference between the warped history and the new image from which the history weight is cut (2.1 by default, used from 1 up; a value below is raised to 1).',
   pathTracingTemporalDenoiserAlpha:
     'The weight of the history in the exponential average (1 by default).',
   pathTracingTemporalDenoiserSource:

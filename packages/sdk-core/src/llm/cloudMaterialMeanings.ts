@@ -28,7 +28,8 @@ export const CLOUD_MATERIAL_MEANINGS: Readonly<Record<keyof typeof CLOUD_MATERIA
       "What multiplies the biased erosion, distortion and detail samples, then the storm's scale of the distortion.",
     densityPerMetre: 'Extinction per metre a unit of density gives.',
     albedo: 'Colour of the light the cloud scatters rather than absorbs.',
-    ambientOcclusion: 'How much of the sky light the cloud keeps, 0 to 1.',
+    ambientOcclusion:
+      'How much of the sky light the cloud keeps, meant from 0 to 1 (a value outside is used as written and scales the sky light past it).',
     stormAmount: 'Blend from the plain clouds (0) to storm clouds (1).',
     stormAlbedo: 'Albedo of the storm clouds.',
     stormOcclusionFactor: 'Factor on the ambient occlusion of the storm clouds.',

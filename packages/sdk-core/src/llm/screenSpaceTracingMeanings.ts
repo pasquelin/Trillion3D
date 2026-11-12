@@ -44,7 +44,7 @@ export const SCREEN_SPACE_TRACING_MEANINGS: Readonly<Record<ScreenSpaceTracingFi
     'The specular below which a pixel does not make its tile trace, from -0.001 to 1.001 (0 by default).',
   screenReflectionTilesShow: 'Tints the tiles that trace (off by default).',
   screenGiLevel:
-    'The quality of the screen indirect light, from 1 to 4 (4 by default): 4, 8, 16 or 32 rays a pixel; below 1 it is off, above 4 it is 4.',
+    'The quality of the screen indirect light, used from 1 to 4 (4 by default; a value above 4 is clamped to 4): 4, 8, 16 or 32 rays a pixel; below 1 it is off.',
   screenGiSkyDistance:
     'Metres (100 000 by default): a pixel of the last lit image farther than this is sky and brings no light to the screen indirect light; 0 turns the test off.',
   diffuseIndirectHalfRes:

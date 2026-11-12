@@ -15,7 +15,7 @@ export function appendRoots(run: DagRun, roots: readonly DagRoot[]) {
   if (state.disposed || state.dead || state.growing) return false
   const added = appendDagRoots(resources.packed, roots)
   if (!added) return false
-  // Their nodes' open counts first: the node words go up once, with them.
+  // Their shares' residency first, read with nothing resident: their bits go up with them.
   uploadResidency.append()
   writeAppended(resources, added)
   // The tree the room woke is followed from now on: its first cut fits every group, as a cut made

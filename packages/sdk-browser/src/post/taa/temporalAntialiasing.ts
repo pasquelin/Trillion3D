@@ -9,13 +9,13 @@ import { createTaaFilterHistory } from './layers.ts'
 import { createHistoryUpdate } from './historyUpdate.ts'
 import { createHistoryResolve } from './historyResolve.ts'
 import { createTaaAnalysis } from './analysis.ts'
-import type { AnalysisWork } from './levels.ts'
+import { analysisStepOf, type AnalysisStep, type AnalysisWork } from './levels.ts'
 import { createShapeMemo, isUpscaled, sameShape, type HistoryShape } from './historyShape.ts'
 import { createFrameRing, type FrameSlices } from './historyFrames.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { createStandIns } from './frameStandIns.ts'
-import { chainReady } from '../../lighting/deferred/fullscreen.ts'
+import { chainCompiled, chainPending, chainReady } from '../../lighting/deferred/fullscreen.ts'
 import { defaultExecution, type TaaExecution } from './waveOps.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
@@ -38,20 +38,22 @@ interface Targets {
   readonly drop: () => void
 }
 
-/** Remakes the targets of `targets` for a history of `shape` and the render targets' `rw × rh`, the
- *  largest a frame is drawn at; the frame state `frame` follows the history. Another render size
- *  at the same history keeps every history. True when a history was reallocated — the
- *  render-resolution ones go with the analysis's targets — and so is gone: the frames the history
- *  keeps are those of the new shape (`FrameRing`). */
+/** Remakes the targets of `targets` for a history of `shape`, the render targets' `rw × rh`, the
+ *  largest a frame is drawn at, and the shading analysis's grid of `step`; the frame state `frame`
+ *  follows the history. Another render size or step at the same history keeps the display's
+ *  history. True when a history was reallocated — the analysis's go with its targets — and so is
+ *  gone: the frames the history keeps are those of the new shape (`FrameRing`). */
 function resizeTargets(
   { history, resolve, analysis, update, drop }: Targets,
   frame: Velocity['frame'],
   shape: HistoryShape,
   rw: number,
   rh: number,
+  step: AnalysisStep,
 ): boolean {
   const kept = !!history.shape && sameShape(history.shape, shape)
-  if (kept && rw === analysis.width && rh === analysis.height) return false
+  if (kept && rw === analysis.width && rh === analysis.height && step === analysis.shape?.step)
+    return false
   // The groups name the render-resolution targets: made again with them.
   update.regroup()
   if (!kept) {
@@ -70,6 +72,7 @@ function resizeTargets(
     field: shape.field,
     antiAlias: shape.antiAlias,
     formats: shape.formats,
+    step,
   })
   return true
 }
@@ -99,7 +102,7 @@ async function createTargets(
     sampler,
     uniform,
   })
-  /** The size the render-resolution histories are allocated at, the uniform's analysis grid. */
+  /** The size the render-resolution targets are allocated at, the uniform's analysis grid. */
   const analysisSize = [0, 0]
   const drop = () => {
     history.drop()
@@ -115,7 +118,7 @@ async function createTargets(
     analysis,
     update,
     drop,
-    /** The size the analysis's targets and render-resolution histories are made at. */
+    /** The size the analysis's render-resolution targets are made at. */
     get analysisSize(): readonly number[] {
       analysisSize[0] = analysis.width
       analysisSize[1] = analysis.height
@@ -125,10 +128,10 @@ async function createTargets(
     get bytes() {
       return history.bytes + filterHistory.bytes + analysis.bytes + resolve.bytes
     },
-    /** Remakes the targets for a history of `shape` and the render targets' `rw × rh`: true when a
-     *  history was reallocated (`resizeTargets`). */
-    resize: (shape: HistoryShape, rw: number, rh: number): boolean =>
-      resizeTargets(targets, frame, shape, rw, rh),
+    /** Remakes the targets for a history of `shape`, the render targets' `rw × rh` and the shading
+     *  analysis's grid of `step`: true when a history was reallocated (`resizeTargets`). */
+    resize: (shape: HistoryShape, rw: number, rh: number, step: AnalysisStep): boolean =>
+      resizeTargets(targets, frame, shape, rw, rh, step),
   })
   return targets
 }
@@ -185,6 +188,45 @@ const layersOf = ({ filterHistory, resolve }: Targets) => ({
   },
 })
 
+/** The pass's `ready`: whether every program of its chain is compiled (`chainReady`), each missing
+ *  one asked, as `execution` runs it by default. */
+function createChainReady(
+  { analysis, update }: Pick<Targets, 'analysis' | 'update'>,
+  execution: TaaExecution,
+) {
+  return (
+    inputs: TaaInputs,
+    slices: FrameSlices,
+    work: AnalysisWork,
+    half: boolean,
+    run: TaaExecution = execution,
+  ) =>
+    chainReady(
+      ...analysis.stages(work, slices.resurrects, run, !!inputs.reducedTranslucency),
+      ...update.stages(inputs, half, run),
+    )
+}
+
+/** The pass's `swapTo`: how the programs an image of an analysis asks of the history made stand,
+ *  'compiled', 'refused' or 'compiling' (`drawnWork`): those of translucency drawn at the image's
+ *  size, and of translucency drawn smaller too where `reduced`. */
+function createSwapTo({ analysis, history }: Pick<Targets, 'analysis' | 'history'>) {
+  return (work: AnalysisWork, reduced: boolean, run: TaaExecution) => {
+    const { sequence } = history.shape!
+    const shaped = analysis.shapeStages({ sequence, step: analysisStepOf(work) })
+    for (const stage of shaped) stage?.start()
+    // The chain of an image whose translucency is drawn `smaller` or not, resurrecting too where
+    // the history does.
+    const chainOf = (smaller: boolean) => [
+      ...analysis.stages(work, false, run, smaller),
+      ...(sequence.storage > 1 ? analysis.stages(work, true, run, smaller) : []),
+    ]
+    const chain = reduced ? [...chainOf(false), ...chainOf(true)] : chainOf(false)
+    if (chainCompiled(...chain) && !chainPending(...shaped)) return 'compiled'
+    return chain.some((stage) => stage?.unavailable) ? 'refused' : 'compiling'
+  }
+}
+
 /** The pass's members that are values or functions: the uniform, the histories' views, the shape
  *  memo, the frame inputs and state, and the encodings. */
 function passMembers(
@@ -225,17 +267,15 @@ function passMembers(
     /** Whether every program of the pass's chain is compiled — the analysis of `work`, the update
      *  and the resolve (`encode`'s arguments) —, each missing one asked: a pass whose steps read
      *  what the ones before wrote runs whole or not at all. */
-    ready: (
-      inputs: TaaInputs,
-      slices: FrameSlices,
-      work: AnalysisWork,
-      half: boolean,
-      run: TaaExecution = execution,
-    ) =>
-      chainReady(
-        ...analysis.stages(work, slices.resurrects, run, !!inputs.reducedTranslucency),
-        ...update.stages(inputs, half, run),
-      ),
+    ready: createChainReady(targets, execution),
+    /** How the programs an image of the analysis `work` asks of the history made stand, each started
+     *  where it was not and none asked, no frame waiting for them: those its targets ask where they
+     *  are made for its step (`shapeStages`) settled — a twin the image never runs may be refused,
+     *  its ask waits for nothing —, those it runs (`stages`) as `run` executes it compiled, of a
+     *  history that resurrects too where this one does, of translucency drawn smaller too where
+     *  `reduced` (`chainCompiled`); else one of these the device refused for good, or compiling. The
+     *  analysis an image swaps to once they are (`drawnWork`). */
+    swapTo: createSwapTo(targets),
     encode: createTaaEncoding({ analysis, update, history }, execution, standIns),
     /** Releases the targets with the frame targets, history gone, until the next `resize`. */
     release: targets.drop,
@@ -247,11 +287,11 @@ function passMembers(
  * history's size (`historyTargets.ts`, `historyFrames.ts`), one read as the last image's — and,
  * with the resurrection, another as the frame a pixel may be resurrected from — and one written
  * each frame, and, where the history is larger than the display's, the resolve that brings it down
- * to the colour composition reads (`historyResolve.ts`); and the render-resolution
- * histories of the analysis (`analysis.ts`) — the shading history of each frame, the flicker
- * measure —, one of each, read first and written last. The histories follow the display size and
- * the level's percent, the analysis the render targets' (`resize`). The analysis runs over the
- * rendered size, then the history update (`historyUpdate.ts`), a compute dispatch over the history,
+ * to the colour composition reads (`historyResolve.ts`); and the histories of the analysis
+ * (`analysis.ts`) on the grid its shading analysis runs on — the shading history of each frame, the
+ * flicker measure's —, read first and written last. The histories follow the display size and the
+ * level's percent, the analysis the render targets' and its grid's step (`resize`). The analysis
+ * runs over the rendered size, then the history update (`historyUpdate.ts`), a compute dispatch over the history,
  * one program for every render scale (`resolveWgsl.ts`), as `execution` runs it (`waveOps.ts`): the
  * device's wave variants at the reference's defaults where none is given.
  */
@@ -268,6 +308,9 @@ export async function createTemporalAntialiasing(
     ...passMembers(device, velocity, execution, packed, targets, uniform, standIns),
     get analysisSize() {
       return targets.analysisSize
+    },
+    get shading() {
+      return targets.analysis.shading
     },
     get historyBytes() {
       return targets.bytes

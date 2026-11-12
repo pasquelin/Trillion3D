@@ -22,7 +22,7 @@ import {
 
 /**
  * THE PAGES A CLASSIC SHADOW MAP DRAWS (`shadowVirtualEnable` off), as the entries the dense marking asks for (`vsmMarkDense`, `markingPass.ts`): a map of fixed resolution
- * whose every page is resident, drawn again each image. A sun's cascade is the clipmap level whose texels are the nearest at or above those the cascade's resolution would
+ * whose every page is resident, drawn again as what it shows moves (`stillCascades.ts`). A sun's cascade is the clipmap level whose texels are the nearest at or above those the cascade's resolution would
  * give, and the pages of that level its bounding sphere covers; a local light's map is the one mip of its map whose texels are the nearest at or under its resolution, every page.
  * The texels land on the pages' grid, so a cascade has between half and all of the resolution asked: the pool's pages are what the dense maps cost, and a level of the clipmap is the only map a sun's cascade can draw in.
  */
