@@ -102,8 +102,9 @@ export interface AnimationGraph {
   /** Told each event (`Clip.events`) of the clip leading a state that counts, with the state: a
    *  window (`ClipEvent.duration`) as it opens (`Action.onEvent`). */
   onEvent: ((name: string, state: string) => void) | null
-  /** Told each window `onEvent` opened as it closes, with the state: once the clock leaves it, or
-   *  as its clip stops leading, its state is left or the graph disposed (`Action.onEventEnd`).
+  /** Told each window of the clip leading a state as it closes, with the state — one opened as
+   *  `onEvent` tells, whether one listens or not —: once the clock leaves it, or as its clip stops
+   *  leading, its state is left or the graph disposed (`Action.onEventEnd`).
    *  @defaultValue null */
   onEventEnd: ((name: string, state: string) => void) | null
   /** Told each state entered, with the state left. */

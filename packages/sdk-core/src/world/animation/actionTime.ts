@@ -3,11 +3,11 @@
 // `actionEvents.ts`), its laps (`Action.onLoop`), its end (`Action.onFinished`), and the stretches
 // of the clip its root motion is read over (`rootMotion.ts`). Only an action that walks its clip
 // (`walksClip`: one that listens, takes root motion or holds a window open, which its move closes)
-// walks its stretches: the others move their time alone, as the mixer always did. What the
-// listeners are told is held until the update that passed it ends (`tell`, `actionTell.ts`),
-// then told — its events, laps and closes, then its ends — as Unreal dispatches its notifies, then
-// its montages' ends, once its update ended. Every time and weight a move hands on goes through
-// `handed` (`handOver.ts`), never a call's arguments: a move each frame makes nothing.
+// walks its stretches: the others move their time alone. What the listeners are told is held
+// until the update that passed it ends (`tell`, `actionTell.ts`), then told — its events, laps and
+// closes, then its ends — as Unreal dispatches its notifies, then its montages' ends, once its
+// update ended. Every time and weight a move hands on goes through `handed` (`handOver.ts`), never
+// a call's arguments: a move each frame makes nothing.
 import type { Action } from './mixer.ts'
 import {
   END,
@@ -47,10 +47,9 @@ export function moveAction(action: Action, ends = true, take = rootTakeOf(action
     if (!tellsEvents(action, modeOf(action))) endWindows(action)
     return
   }
-  // Its time set to `handed[GOAL]` in place, as its setter sets it: a setter takes the number by
-  // value, boxed where the optimiser does not inline it.
+  // Its time set to `handed[GOAL]` in place, as its setter sets it (`handOver.ts`).
   action._timeTo()
-  // Read only of an action that walks: one that does not moves its time alone, as it always did.
+  // Read only of an action that walks: one that does not moves its time alone.
   if (walksClip(action)) {
     handed[SINCE] = from
     handed[UNTIL] = to
@@ -84,7 +83,7 @@ export function walkStretch(action: Action, mode: number, take: RootTake | null)
   if (mode & (REPEAT | PINGPONG)) {
     if (tells || take || mode & LAPS) walkLaps(action, mode, tells, take)
   } else if (tells || take) {
-    // `clamp`'s, as the optimiser's own operations: no call to hand the times to.
+    // `clamp`'s expression (`handOver.ts`).
     const a = Math.min(d, Math.max(0, from)),
       b = Math.min(d, Math.max(0, to))
     handed[START] = a

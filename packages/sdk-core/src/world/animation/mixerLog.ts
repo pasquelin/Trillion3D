@@ -17,8 +17,7 @@ export const walksClip = (action: Action) =>
   action.onEvent || action.onEventEnd || action.onLoop || action.rootMotion || action._opened
 
 /** Writes what `action` counts in its mixer's blend — its weight by its fade's factor
- *  (`Action._fade`) — into `handed[slot]` (`handOver.ts`): a product handed on in place, never one a
- *  call returns. */
+ *  (`Action._fade`) — into `handed[slot]` (`handOver.ts`). */
 export function weighFaded(action: Action, slot: number) {
   handed[slot] = action._weight * action._fade
 }

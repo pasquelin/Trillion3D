@@ -1,18 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GCProfiler } from 'node:v8'
-// A world's frame advances its mixers (`advanceMixers`) whether a clip plays or not: with none
-// playing and no bank registered, the heap grows by less than 2 bytes a frame, the least of rounds
-// once warm that ran no collection (`allocated`). A walk of an empty registry made an
-// iterator, and the walk's record of the views (`holdWalk`) a new table at each clear: some 450
-// bytes of garbage a frame, in every world. With clips and a bank playing, a frame makes nothing
-// either: the mixers it walks copied into a list written over, and the views' record written
-// over, where both were emptied each frame and made again. A mixer playing layers over its base,
-// on the update of layers and masks (`mixerRich.ts`), or driven by a graph, makes nothing an
-// update: its playing actions sorted by layer into lists written over; its actions' numbers read
-// as plain fields, and its clocks' moves, clip times and weights handed in place (`handOver.ts`),
-// where each, handed by value to a call the optimiser did not inline — an accessor among them —,
-// was boxed: a number an action, each update.
+// A world's frame advances its mixers (`advanceMixers`) whether a clip plays or not, and makes
+// nothing — each proof reads the least bytes a call of rounds once warm that ran no collection
+// (`allocated`). With none playing and no bank registered, the registry is walked by no iterator
+// and the walk's record of the views (`holdWalk`) is written over, never cleared into a new table:
+// an iterator and a table a frame are some 450 bytes of garbage, in every world. With clips and a
+// bank playing, the mixers it walks are copied into a list written over. A mixer playing layers
+// over its base, on the update of layers and masks (`mixerRich.ts`), or driven by a graph, sorts
+// its playing actions by layer into lists written over, reads its actions' numbers as plain fields
+// and hands its clocks' moves, clip times and weights in place (`handOver.ts`): a number handed
+// by value to a call the optimiser did not inline — an accessor among them — is boxed, a number
+// an action, each update.
 import { gcOf } from '../../runtime/collect.fixture.ts'
 import { Object3D } from '../object/object3d.ts'
 import { animation, type ClipMoments } from './family.ts'

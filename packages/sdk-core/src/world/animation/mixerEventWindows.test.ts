@@ -214,12 +214,11 @@ test('a clip of instants never makes the windows’ list; a clip of windows make
 test('telling instants and windows, forward, back and in a ping-pong, update after update, makes nothing', () => {
   // The plays the tests above make, each an action of its own on the update of the rich kind: a
   // clip of instants, of both shapes a page gives one (no `duration`, one of 0); a clip of windows,
-  // forward; windows and an instant, backward; a window a ping-pong turns inside. Alone, a proof of
-  // windows saw one shape of event and boxed nothing; after those tests the same walk boxed two
-  // numbers a window each lap, its reads of an event's `duration` meeting two shapes. So this one
-  // plays them all before it measures — the warm runs of each round (`leastHeapGrowth`) — and
-  // measures them all; the walk reads no number of a page's event now (`marksOf`), and hands none
-  // to a call (`handOver.ts`).
+  // forward; windows and an instant, backward; a window a ping-pong turns inside. All of them are
+  // played before it measures — the warm runs of each round (`leastHeapGrowth`) — and measured: a
+  // read of an event's `duration` meeting both shapes is boxed, two numbers a window each lap,
+  // where a proof of one shape alone sees nothing. The walk reads no number of a page's event
+  // (`marksOf`), and hands none to a call (`handOver.ts`).
   const plays = [
     heard([
       { name: 'a', time: 0.25 },

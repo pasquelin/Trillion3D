@@ -141,11 +141,7 @@ test('a seek landing in a window held open keeps it, told nothing, whichever way
     [1, 0.25],
     [-1, 0.75],
   ] as const) {
-    const mixer = new Mixer(new Object3D()),
-      action = mixer.clipAction(clip(SWING)),
-      told: string[] = []
-    action.onEvent = (name) => told.push(name)
-    action.onEventEnd = (name) => told.push(`/${name}`)
+    const { mixer, action, told } = heardOf(SWING)
     action.timeScale = scale
     action.time = 0.5
     action.play()
@@ -183,12 +179,8 @@ test('a window held open as its listeners leave closes, told to nobody: heard ag
 
 test('a weight back above the threshold inside a window opens it again, whatever the loop', () => {
   for (const loop of ['repeat', 'once'] as const) {
-    const mixer = new Mixer(new Object3D()),
-      action = mixer.clipAction(clip(SWING)),
-      told: string[] = []
+    const { mixer, action, told } = heardOf(SWING)
     action.loop = loop
-    action.onEvent = (name) => told.push(name)
-    action.onEventEnd = (name) => told.push(`/${name}`)
     action.play()
     mixer.update(0.3)
     action.weight = 0

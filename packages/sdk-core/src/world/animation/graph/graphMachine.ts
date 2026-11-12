@@ -103,8 +103,7 @@ export class Machine {
   /** The time adjustment of the way being taken: how much less its fade lasts. */
   private adjust = 0
   /** The seconds the next state taken fades in over (`take`), and a state's weight as `weigh`
-   *  read it: numbers kept on the machine, never ones a call takes or returns, which V8 would box
-   *  where it does not inline the call (`handOver.ts`). */
+   *  read it: numbers kept on the machine, never ones a call takes or returns (`handOver.ts`). */
   blending = 0
   private weighed = 0
   /** How much the whole graph counts, its states' weights taken by it (`weighAll`). */
@@ -125,7 +124,7 @@ export class Machine {
     return this.weighed
   }
   /** How much state `rank` counts, into `weighed`: read off the fades as Unreal's
-   *  `GetStateWeight`, at most all of it (`saturate`'s clamp, as the optimiser's own operations). */
+   *  `GetStateWeight`, at most all of it (`saturate`'s expression). */
   private weigh(rank: number) {
     if (this.count === 0) {
       this.weighed = rank === this.current ? 1 : 0
@@ -141,8 +140,7 @@ export class Machine {
     this.weighed = Math.min(1, Math.max(0, total))
   }
   /** Writes each state's weight, taken by the graph's (`scale`, written by its caller), into its
-   *  `weight`: numbers kept on the machine and the state, never ones a call takes or returns, which
-   *  V8 would box each update. */
+   *  `weight`. */
   weighAll(states: readonly StateRun[]) {
     for (let rank = 0; rank < states.length; rank++) {
       this.weigh(rank)
@@ -191,8 +189,7 @@ export class Machine {
    *  `FAnimationActiveTransitionEntry::CalculateInverseAlpha` —; the state entered when it held
    *  none. */
   take(to: number, smooth: boolean, enter: (to: number, from: number) => void) {
-    // No number held across a call: a way taken may run in code V8 has not optimised, which boxes
-    // each one it keeps.
+    // The weight it holds read from the machine (`weighed`), never one a call returns.
     const from = this.current
     this.weigh(to)
     const t = 1 - this.weighed,
