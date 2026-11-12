@@ -51,9 +51,16 @@ walk leaves alone, and the placement's compose slot is the parent's.
   world of their root; rows no root reads (a blended surface's, or a root a growth has not built yet)
   are composed for their readers (`compose/composeReaders.ts`) and handed to the roots pass once their
   root exists.
-- Only the pose a session opens on is written by an owner, before any engine exists
-  (`partition/follow.ts`, `world/models/models.ts`); every CPU product of a parent's world and a local
-  matrix is the one `multiplyMatrix4` (`packages/math/src/matrix/matrix4.ts`), which the GPU
-  composition reproduces word for word (`compose/gpuComposeWgsl.ts`).
+- The two kernels that compose are started with what no frame waits for, in every session
+  (`compose/gpuComposeFrame.ts`, `startComposeKernels`): the first parent that moves — at load, or
+  brought after the first image — finds them made. A parent takes its first links only once both
+  landed, or before the session's first image, which waits for them (`takesLinks`); after it, a link
+  made while they compile is refused (`Engine.composePlacements` answers false), no frame held, and
+  its owner writes the rows as any row until a later write links them.
+- Only the pose a session opens on, and the rows of a refused link, are written by an owner
+  (`partition/follow.ts`, `world/models/models.ts`, `world/poses/poseLinks.ts`); every CPU product
+  of a parent's world and a local matrix is the one `multiplyMatrix4`
+  (`packages/math/src/matrix/matrix4.ts`), which the GPU composition reproduces word for word
+  (`compose/gpuComposeWgsl.ts`): a row is drawn at the same place whichever writes it.
 - The refit and the members pass bind the cut's tables as the cut does, split tables in their parts
   (`geometry/dag/shader/bindings.ts`).

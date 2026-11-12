@@ -3,7 +3,8 @@
 // the placement's pose; the next moves of the model send its world alone, no row written. A node
 // of it that moves, or the model shown or hidden, writes the rows whole again; a model written
 // outside a walk is unlinked and linked anew at the next; one its world keeps drawn out of the
-// scene keeps its link.
+// scene keeps its link; one — or a model's copies — the session refuses to link while its
+// composition's kernels compile is written whole, every matrix, and linked at its next move.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
@@ -11,7 +12,11 @@ import { createWorldModels } from '../models/models.ts'
 import { createWorldRanks } from '../ranks.ts'
 import { createWorldPoses } from './poses.ts'
 import type { PoseComposer } from './poseState.ts'
-import { loadedModel } from '../models/models.fixture.ts'
+import { loadedModel, meshLinks } from '../models/models.fixture.ts'
+import { placementIndex } from '../models/loadedModel.ts'
+import { ModelInstances } from '../models/modelInstances.ts'
+import { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
+import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { eachRun } from './rowRuns.fixture.ts'
 
 /** A model of two meshes in a scene, its world keeping drawn as they leave the models `keeps` names. */
@@ -86,6 +91,73 @@ test('the first move writes the rows and links them, the next moves send the mod
     'no row written',
   )
   assert.deepEqual(links.at(-1)!.world.slice(12, 15), [4, 0, 2])
+})
+
+test('a model the session refuses to link while its kernels compile has every row written, as with no session, and is linked at its next move', () => {
+  const { loaded, draws, poses, links, frame, composer } = rig()
+  const link = composer.link
+  composer.link = () => false
+  loaded.position.set(1, 0, 0)
+  poses.moved(loaded)
+  frame()
+  const row = placementIndex(loaded),
+    world = loaded.matrixWorld.elements
+  assert.deepEqual(
+    draws.rowed.map(({ rows }) => Array.from(rows.matrices.subarray(row * 16, row * 16 + 16))),
+    draws.rowed.map((source) =>
+      Array.from(
+        multiplyMatrix4(new Float64Array(16), world, source.localOf(loaded) as Float64Array),
+      ),
+    ),
+    'each row the model’s world times its mesh’s, written',
+  )
+  composer.link = link
+  loaded.position.set(4, 0, 2)
+  poses.moved(loaded)
+  frame()
+  assert.deepEqual(
+    links.map(({ links: count, whole }) => [count, whole]),
+    [[2, true]],
+    'both rows linked at its next move',
+  )
+})
+
+test('copies of a model the session refuses to link while its kernels compile are written whole, every matrix, and linked at their next move', () => {
+  const grass = new ModelInstances(loadedModel(meshLinks(1)).loaded, 2)
+  grass.setMatrixAt(1, new Matrix4().makeTranslation(3, 0, 0))
+  const scene = new Object3D()
+  scene.add(grass)
+  scene.updateMatrixWorld(true)
+  const models = createWorldModels(createWorldRanks())
+  const [{ rows }] = models.drawsOf(grass).rowed
+  let compiled = false
+  const linked: boolean[] = []
+  const composer: PoseComposer = {
+    key: scene,
+    epoch: 0,
+    link(_parent, _world, links) {
+      if (links.length) linked.push(compiled)
+      return compiled
+    },
+  }
+  const poses = createWorldPoses()
+  const moveTo = (y: number) => {
+    grass.position.y = y
+    poses.moved(grass)
+    poses.apply(scene, new Map(), models, () => {}, composer)
+  }
+  moveTo(5)
+  const at = (placementIndex(grass) + 1) * 16
+  assert.deepEqual([rows.matrices[at + 12], rows.matrices[at + 13]], [3, 5], 'copy 1, written')
+  compiled = true
+  moveTo(6)
+  const before = rows.matrices.slice()
+  moveTo(7)
+  assert.deepEqual(
+    [linked, rows.matrices],
+    [[false, true], before],
+    'linked at its next move, its world alone after it',
+  )
 })
 
 test('a node of the graph that moves, or the model hidden, writes the rows whole and links them again', () => {

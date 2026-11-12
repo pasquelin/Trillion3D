@@ -9,7 +9,9 @@
  * it moved (`placement/compose/gpuComposeSlot.ts`): one matrix a parent, no row written, no world held
  * here. A row placed before any composition exists — `prime` places the cells before the engine
  * reads the rows — takes the pose the session opens on, `parent · local`, and is linked at the
- * first frame; from then on this module composes nothing.
+ * first frame; from then on this module composes nothing — but for a parent the composition
+ * refuses a slot while its kernels compile (`Engine.composePlacements`): its rows take that pose
+ * again at each frame, until a later one makes its slot.
  * A row drawn from an animated core node's own mesh (`PlacedMesh.sources`) is shown only while
  * that mesh is — it and every node above it visible —, the rule a loaded model's mesh follows
  * (`session/world/models/models.ts`). A host mesh whose `castShadow` changed, and a source mesh
@@ -73,12 +75,15 @@ export type CellFrame = {
    *  row hung under one, or drawn from a source mesh among them, draws nothing. Unset — a scene
    *  drawn alone —, a row drawn from a source mesh is shown as that mesh is (`sourceShown`). */
   hides?: ReadonlySet<Object3D>
+  /** The session's composition: false where it took none of `links` — a parent's first, while its
+   *  kernels compile (`Engine.composePlacements`) —, a composition that answers nothing taking
+   *  them. */
   compose?: (
     parent: object,
     world: ArrayLike<number>,
     links: readonly PlacementLink[],
     whole: boolean,
-  ) => void
+  ) => boolean | void
   composed?: Composed
 }
 
@@ -197,8 +202,9 @@ interface Writes {
   slotWorld: Float64Array
   product: Float64Array
   stale: Set<PlacedMesh>
-  /** The parents a `settle` or a `follow` opens slots for. */
+  /** The parents a `settle` or a `follow` opens slots for, and those of them it was refused. */
   opening: Set<Object3D>
+  refused: Set<Object3D>
 }
 
 /** The world of `parent` in the world the rows stand in: its own now — as the placement poses it
@@ -215,17 +221,35 @@ const newLinks = (): PlacementLink[] => []
  *  for a parent holding none, every slot given back. */
 const NO_LINKS: readonly PlacementLink[] = []
 
-/** The slots of the parents of `opened`, each made with every row held under it. */
+/** The slots of the parents of `opened`, each made with every row held under it. One the
+ *  composition refuses — its kernels compile (`CellFrame.compose`) — has none: its rows are written
+ *  as with no composition (`writeRefused`), and a later `follow` asks its slot again. */
 const openSlots = (w: Writes, opened: Set<Object3D>) => {
   if (!opened.size) return
   const groups = linksByParent(w.held(), opened),
     compose = w.frame.compose!
   const { slots } = w.frame.composed!
+  const { refused } = w
+  refused.clear()
   for (const parent of opened) {
     const made = {}
-    compose(made, worldOf(w, parent), groups.get(parent) ?? NO_LINKS, true)
-    slots.set(parent, made)
+    if (compose(made, worldOf(w, parent), groups.get(parent) ?? NO_LINKS, true) === false)
+      refused.add(parent)
+    else slots.set(parent, made)
   }
+  writeRefused(w, refused)
+}
+
+/** The rows held under `refused`, parents the composition gave no slot, each written at its
+ *  parent's world times its local — the pose a row takes before any composition (`write`), the
+ *  product the composition makes of the same factors —: each frame they stand where they are drawn
+ *  until their slots are made. */
+function writeRefused(w: Writes, refused: ReadonlySet<Object3D>) {
+  if (!refused.size) return
+  for (const placements of w.held())
+    for (const at of placements)
+      if (refused.has(at.parent))
+        writeRow(w, at, multiplyMatrix4(w.product, worldOf(w, at.parent), at.local))
 }
 
 /** Row `placement` on each link of its mesh, by the one row writer (`writePlacementRow`): shown
@@ -306,6 +330,7 @@ export function createPlacementWrites(
     product: new Float64Array(MATRIX_VALUES),
     stale: new Set<PlacedMesh>(),
     opening: new Set<Object3D>(),
+    refused: new Set<Object3D>(),
   }
   return {
     write: (placement: Placement, linking = true) => write(w, placement, linking),

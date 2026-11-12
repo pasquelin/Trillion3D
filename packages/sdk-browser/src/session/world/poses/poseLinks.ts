@@ -41,7 +41,8 @@ function holdLinked(state: PoseState, model: LoadedModel, shown: boolean) {
  * noted for the session — or, the model only moved (`moved`) while it stands linked as it is
  * under the session's composition (`linkedAsIs`), its world sent alone, no row written. Written
  * whole, the rows are then linked to the model's world, each at its mesh's own in the placement's
- * pose (`ModelMeshSource.localOf`, `PoseComposer`): the session composes them from then on. A
+ * pose (`ModelMeshSource.localOf`, `PoseComposer`): the session composes them from then on — or,
+ * refused, their matrices are written as with no composer, and its next write links them. A
  * model's instances link a row per copy and mesh (`writeCopiesWhole`).
  */
 export function writeModel(
@@ -75,9 +76,9 @@ export function writeModel(
           local: source.localOf(model),
         }))
         if (rowed.world) links.push({ rows: rowed.world.rows, index, local: IDENTITY_MATRIX4 })
-        if (!links.length) return
-        composer.link(model, model.matrixWorld.elements, links, true)
-        accepted = true
+        if (!links.length) return false
+        accepted = composer.link(model, model.matrixWorld.elements, links, true) !== false
+        return accepted
       }),
   )
   modelRowsWritten(state, model, draws)
@@ -90,9 +91,10 @@ export function writeModel(
  * stands — drawn, its copies taking of it what they took then (`linkedAsIs`) —: its world sent
  * alone — copies written meanwhile are written after every move (`writeInstanceRuns`) —, whatever
  * the number of copies; a switch its copies do not take (`rootCasting`) writes none of them.
- * Otherwise every copy that may be drawn is written (`WorldModels.copies`) and, where the session
+ * Otherwise every copy that may be drawn is written (`writeEveryCopy`) and, where the session
  * composes, linked at its matrix times each mesh's world within the graph: the session composes
- * their matrices from then on, a move sending one.
+ * their matrices from then on, a move sending one. Refused (`PoseComposer.link`), they are written
+ * again as with no composer, every matrix the CPU's, and its next write links them.
  */
 function writeCopiesWhole(
   state: PoseState,
@@ -107,14 +109,27 @@ function writeCopiesWhole(
   // Every copy written below: the runs written since are no longer to write.
   dropInstanceMarks(state, model)
   const links: PlacementLink[] | undefined = composer && []
-  const copies = models.copies(model, shown, links)
-  if (copies) {
-    const last = copies.write(0, model.instanceMatrix.count - 1)
-    modelRowsWritten(state, model, copies.draws, 0, last)
-  }
+  writeEveryCopy(state, models, model, shown, links)
   if (!composer || !links?.length) return void dropLink(state, model)
-  composer.link(model, model.matrixWorld.elements, links, true)
-  holdLinked(state, model, shown)
+  if (composer.link(model, model.matrixWorld.elements, links, true) !== false)
+    return holdLinked(state, model, shown)
+  writeEveryCopy(state, models, model, shown)
+  dropLink(state, model)
+}
+
+/** Every copy of `model` that may be drawn written (`WorldModels.copies`) and noted for the
+ *  session, each linked into `links` where given — its matrices then left to the session. */
+function writeEveryCopy(
+  state: PoseState,
+  models: PoseFrame['models'],
+  model: ModelInstances,
+  shown: boolean,
+  links?: PlacementLink[],
+) {
+  const copies = models.copies(model, shown, links)
+  if (!copies) return
+  const last = copies.write(0, model.instanceMatrix.count - 1)
+  modelRowsWritten(state, model, copies.draws, 0, last)
 }
 
 /** `model`'s rows at its rank, in each of its record's sources and the world DAG's poses, were
@@ -156,7 +171,9 @@ function linksOf(children: readonly Object3D[], seats: ReadonlyMap<Mesh, Seat>) 
   return links
 }
 
-/** Links every child of `node`, drawn or not as `drawn` says, when the session composes them. */
+/** Links every child of `node`, drawn or not as `drawn` says, when the session composes them. One
+ *  it refuses (`PoseComposer.link`) leaves them as written, the CPU's as any node's — the same
+ *  product of the same factors the session would compose —, and its next move links them again. */
 export function linkChildren(
   state: PoseState,
   node: Object3D,
@@ -164,12 +181,11 @@ export function linkChildren(
   { seats, composer }: PoseFrame,
 ) {
   const links = node.children.length ? linksOf(node.children, seats) : null
-  if (links && composer) {
-    composer.link(node, node.matrixWorld.elements, links, true)
-    state.composed.set(node, drawn)
-    // The session composes their worlds: the transform pass walks none of them, a read refreshes.
-    for (const child of node.children) child._setWorldLazy(true)
-  }
+  if (!links || !composer || composer.link(node, node.matrixWorld.elements, links, true) === false)
+    return
+  state.composed.set(node, drawn)
+  // The session composes their worlds: the transform pass walks none of them, a read refreshes.
+  for (const child of node.children) child._setWorldLazy(true)
 }
 
 /** The leaves of `parent` the session no longer composes are the transform pass's again. */

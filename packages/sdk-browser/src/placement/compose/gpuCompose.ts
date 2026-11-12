@@ -45,6 +45,7 @@ import { composeState, linkedRanks, linkRanks, takeSlot, unlinkHeld } from './gp
 import { settleSlot } from './gpuComposeSlot.ts'
 import type { ComposeState } from './gpuComposeState.ts'
 import { installComposedWorld } from './gpuComposeWorld.ts'
+import { takesLinks } from './gpuComposeFrame.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** A row linked to a parent: its rows, its rank there, its mesh's local matrix. */
@@ -77,7 +78,9 @@ function holdSlotReaders(
  * Takes `world` as `parent`'s world and links `links` to it. `whole`: they are every row that
  * follows it, any other root it linked follows none any more — no link at all frees its slot —;
  * otherwise they are rows it holds, at a new local matrix. Every link is taken, whatever reads its
- * row (`linkedRanks`). A parent whose world
+ * row (`linkedRanks`), but a parent's first while the kernels that compose them are not compiled
+ * after the session's first image (`takesLinks`): false then, nothing taken, no frame held — the
+ * rows are the caller's to write as any row, and a later call links them. A parent whose world
  * turns its winding has the draw bins of its rows made again from the world the GPU composes
  * (`remakeBins`).
  */
@@ -87,14 +90,18 @@ export function composeWebgpuPlacements(
   world: ArrayLike<number>,
   links: readonly PlacementLink[],
   whole: boolean,
-) {
+): boolean {
   const state = composeState(rt)
   const p = state.parentIds.get(parent)
-  if (p === undefined && !links.length) return
+  if (p === undefined && !links.length) return true
+  // A parent holding no slot takes one once the kernels landed, or while the first image waits for
+  // them; one holding a slot took it so. No device, nothing compiles: none to wait for.
+  const device = rt.gpu.device
+  if (p === undefined && device && !takesLinks(device)) return false
   // A world alone — every slot, every frame (`geometry/partition/follow.ts`) —: no link read, nothing made.
   if (p !== undefined && !links.length && !whole) {
     settleAlone(rt, state, p, world)
-    return
+    return true
   }
   const { ranks, rooted, readers } = linkedRanks(rt, links)
   const slot = takeSlot(state, parent, p)
@@ -106,7 +113,7 @@ export function composeWebgpuPlacements(
   if (!ranks.length && !readers.length && whole) {
     state.parentIds.delete(parent)
     state.freeSlots.push(slot)
-    return
+    return true
   }
   // A set linked again as it stands — a still parent's, every frame — relinks nothing.
   const anew = linkRanks(rt, state, { slot, ranks, links: rooted, whole })
@@ -119,6 +126,7 @@ export function composeWebgpuPlacements(
   // Poses moved and no node entered or left: the frame hears it as any engine pose write. A still
   // world sent again — every slot a frame sends (`geometry/partition/follow.ts`) — moves nothing.
   if (moved || relinked) rt.run.gate.engineMovedInPlace(CAUSE.placementsComposed)
+  return true
 }
 
 /** The roots and the blended items of a growth read views on their new rows (`../growth/growth.ts`): the
