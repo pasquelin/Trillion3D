@@ -23,6 +23,21 @@ function programsText(labels: readonly string[] | undefined) {
   return `${labels.length}: ${named.slice(0, PROGRAMS_SHOWN).join(', ')}${more > 0 ? `, and ${more} more` : ''}`
 }
 
+/** The passes the middle play's union left out (`droppedPasses`), each by label and why, with the
+ *  frames it missed; none for a report older than them. */
+function droppedText(segment: Segment) {
+  const dropped = segment.dropped ?? []
+  if (!dropped.length) return 'No pass left out of the frame time.'
+  const why = (reason: string) =>
+    reason === 'no-work' ? 'encoded nothing' : 'stamps outside the frame'
+  return (
+    'Passes left out of the frame time (the union):\n' +
+    dropped
+      .map(({ label, reason, frames }) => `- "${label}": ${why(reason)}, ${frames} frames`)
+      .join('\n')
+  )
+}
+
 /** One measured segment's GPU by pass on the bench's timer, the engine's own stages, and its
  *  commands per frame. */
 export function segmentDetail(segment: Segment) {
@@ -51,6 +66,8 @@ export function segmentDetail(segment: Segment) {
     segment.doubts.length
       ? 'TIMER DOUBTFUL:\n' + segment.doubts.map((doubt) => `- ${doubt}`).join('\n')
       : 'Timers coherent: no pass reads zero or lost, the passes add up to the frame, the engine agrees.',
+    '',
+    droppedText(segment),
     '',
     'Booked: the time the bench books to a pass — its span less what passes encoded before it already covered, so a stretch two passes share goes to the one encoded first; the booked times add up to the frame (totals below the table). Own span: its begin to its end by its own timestamps, whatever ran beside it. Shared: the part of its own span other passes ran in; overlapped by: those passes, with the time each shared (means per frame). Misread: its booked time is not its own (`span ≠ booked`, `shared`: more than 20 %). Ranked by own span.',
     '',

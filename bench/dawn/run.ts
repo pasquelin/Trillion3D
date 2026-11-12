@@ -14,11 +14,11 @@
 // <page>: a bench scene's name (`an-open-world-of-every-cost`), a path, or a validation page's prefix (`v06`) with
 // TRILLION3D_VALIDATION_DIR set; a scenario file may name its page. One bench at a time on the
 // machine (`runs/lock.ts`). The report, JSON and Markdown, lands in `.mesure/out/bench-gpu/`.
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { measureOutput } from '../core/paths.ts'
-import { runChild } from './runs/child.ts'
-import { LOCK_OWNER, takeBenchLock } from './runs/lock.ts'
+import { playChild } from './runs/playChild.ts'
+import { takeBenchLock } from './runs/lock.ts'
 import { abImages, abTest } from './report/ab.ts'
 import { dissect } from './passes/dissect.ts'
 import { buildInsights } from './report/insights.ts'
@@ -26,10 +26,11 @@ import { mergePlays } from './report/merge.ts'
 import { engineSources, findPassSources } from './passes/passSource.ts'
 import { benchOptions, stamp } from './runs/options.ts'
 import { playScenario, type BenchPlay } from './runs/play.ts'
+import { slowSegments, worstPlay, type SlowSegment } from './report/slowPlays.ts'
 import { reportText } from './report/reportText.ts'
 import { loadTruths } from './truth/record.ts'
 import { withTruth } from './truth/judge.ts'
-import { readJson } from '../../scripts/git/repository-files.ts'
+import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 
 const options = benchOptions()
 const label = `${options.name} ${options.scenario.name}${options.search}`
@@ -83,41 +84,41 @@ const plays: BenchPlay[] = []
 const args = process.argv.slice(2).filter((arg) => arg !== '--cpu-profile')
 /** `--recalibrate` measures the machine once: in the first play, the others read what it kept. */
 const later = args.filter((arg) => arg !== '--recalibrate')
-try {
-  for (let k = 0; k < options.repeat; k++) {
-    // The last play is the profiled one when the CPU is profiled: the others' timings stand
-    // without the profiler's cost.
-    const profiled = options.cpuProfile && k === options.repeat - 1
-    const report = `${stem}-play${k + 1}.json`
-    const child = await runChild(
-      [
-        process.argv[1],
-        ...(k ? later : args),
-        '--child-report',
-        report,
-        ...(profiled ? ['--cpu-profile'] : []),
-      ],
-      // The run that holds the lock lends it on: this run's, or the suite's it is a child of.
-      { ...process.env, [LOCK_OWNER]: process.env[LOCK_OWNER] ?? String(process.pid) },
-      false,
-      options.timeoutS * 1000,
-    )
-    if (child.status !== 0)
-      throw new Error(`BENCH_PLAY: play ${k + 1} of ${label} ended ${child.status ?? child.signal}`)
-    plays.push(readJson(report) as BenchPlay)
-  }
-} catch (error) {
-  // A play that failed leaves no half run behind.
-  for (let k = 0; k < options.repeat; k++) rmSync(`${stem}-play${k + 1}.json`, { force: true })
-  throw error
+/** Plays play `k` in a process of its own (`runs/playChild.ts`, its file removed once read: a play
+ *  that failed leaves no half run behind); its numbers. */
+function playOne(k: number) {
+  // The last play is the profiled one when the CPU is profiled: the others' timings stand
+  // without the profiler's cost.
+  const profiled = options.cpuProfile && k === options.repeat - 1
+  return playChild(
+    [...(k ? later : args), ...(profiled ? ['--cpu-profile'] : [])],
+    {},
+    `${stem}-play${k + 1}.json`,
+    `BENCH_PLAY: play ${k + 1} of ${label}`,
+    options.timeoutS,
+  )
 }
-const merged = truths ? withTruth(mergePlays(plays), truths) : mergePlays(plays)
+/** The most plays played again for a slow segment (`report/slowPlays.ts`). */
+const MAX_REPLAYS = 2
+/** The slow segments of the plays played again. */
+const replayed: SlowSegment[] = []
+for (let k = 0; k < options.repeat; k++) plays.push(await playOne(k))
+for (let replays = 0; replays < MAX_REPLAYS; replays++) {
+  const slow = slowSegments(plays)
+  const worst = worstPlay(slow)
+  if (worst === null) break
+  appendAll(replayed, slow.filter((one) => one.play === worst))
+  console.error(`[bench] play ${worst + 1} ran a segment slow: played again`)
+  plays[worst] = await playOne(worst)
+}
+// The plays that ran a segment slow and were played again, and what is still slow in the last.
+const mergedPlays = mergePlays(plays, { replayed, slow: slowSegments(plays) })
+const merged = truths ? withTruth(mergedPlays, truths) : mergedPlays
 // Every pass's label read back to the engine's code: its file, line, function and shaders.
 const names = [...new Set(merged.segments.flatMap((s) => s.benchPasses.map((p) => p.name)))]
 const insights = buildInsights(merged, findPassSources(engineSources(options.engine.root), names))
 // One JSON and one Markdown a run: the plays' own files were its intermediates.
 writeFileSync(`${stem}.json`, JSON.stringify({ ...merged, insights }, null, 1))
-for (const play of plays.keys()) rmSync(`${stem}-play${play + 1}.json`, { force: true })
 const text = reportText(merged, insights)
 writeFileSync(`${stem}.md`, text)
 console.log(text)
