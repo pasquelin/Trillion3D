@@ -8,6 +8,7 @@ import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
 import { f32Bits, fromF32Bits } from '../../../../../math/src/float/bits.ts'
+import { maxOf, minOf } from '../../../../../math/src/sequence/lists.ts'
 import { vsmPhysicalPageKernels } from './physicalPagesWgsl.ts'
 import { vsmLayout } from './layout.ts'
 import { VSM_EDGE_ARGS_WORD } from './edgeBoundsWgsl.ts'
@@ -118,8 +119,8 @@ test('the build keeps the nearest and the farthest depth of every 4×4 texels of
         for (let x = 0; x < 4; x++) tile.push(depths[(4 * ty + y) * PAGE + 4 * tx + x]!)
       const at = read.vsmEdgeWord(poolIndex, [tx, ty])
       assert.equal(at, 2 * ((poolIndex * TILES + ty) * TILES + tx))
-      assert.equal(read.vsmEdgeNearest(bounds.get(at)!), Math.max(...tile), `nearest ${tx},${ty}`)
-      assert.equal(fromF32Bits(bounds.get(at + 1)!), Math.min(...tile), `farthest ${tx},${ty}`)
+      assert.equal(read.vsmEdgeNearest(bounds.get(at)!), maxOf(tile), `nearest ${tx},${ty}`)
+      assert.equal(fromF32Bits(bounds.get(at + 1)!), minOf(tile), `farthest ${tx},${ty}`)
     }
 })
 

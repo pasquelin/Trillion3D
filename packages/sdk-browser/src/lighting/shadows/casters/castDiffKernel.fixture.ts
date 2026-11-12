@@ -3,6 +3,7 @@ import { CAST_DIFF_WGSL } from './castDiffWgsl.ts'
 import { CAST_HEADER_WORDS, CAST_RECORD_WORDS, CAST_STATE_WORDS } from './castChanges.ts'
 import { ROOT_BOX_AXES, ROOT_BOX_DOUBLES } from '../../../placement/roots/rootWorldSends.ts'
 import { packDoubles } from '../../../../../math/src/float/splitDouble.ts'
+import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 import { ROOT_SECTION, rootWordsLength } from './rootWordsWgsl.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
@@ -91,7 +92,7 @@ export function diffKernel(roots: number, records = 16, room = roots) {
     params.whole = walk ? 0 : 1
     params.listed = walk ? walk.length : held
     ranks.length = 0
-    if (walk) ranks.push(...walk)
+    if (walk) appendAll(ranks, walk)
     for (let j = 0; j < params.listed; j++) run[entry]([j, 0, 0], [params.listed, 1, 1])
   }
   return {

@@ -7,6 +7,7 @@ import { createSceneLightStore } from '../../../packages/sdk-core/src/scene/ligh
 import { engine, release } from '../../kit/device/sharedSceneProof.ts'
 import { untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import { WIDE_SUN, penumbraCamera, penumbraScene } from './penumbraScene.ts'
 import {
   edgeProofText,
@@ -69,7 +70,7 @@ export async function run() {
     })
     const error = result.error ?? result.unavailable
     shots[name] = { ...result.shot, adapter: result.adapter, error }
-    shots.errors.push(...(result.errors ?? []))
+    appendAll(shots.errors, result.errors ?? [])
   }
   return shots
 }
