@@ -9,12 +9,11 @@ import { installBrowser } from './dom.ts'
 /** A texture the device made: its size, and whether it was given back. */
 type Made = { width: number; height: number; destroyed: boolean; destroy(): void }
 
-/** The page's browser holding one canvas of 4 × 4 pixels, `fresh` its option, its `webgpu`
- *  context configured on a device that lists every texture it makes. */
-function page(fresh: boolean) {
+/** The page's browser holding one canvas of 4 × 4 pixels, `options` set on it (none: its
+ *  defaults), its `webgpu` context configured on a device that lists every texture it makes. */
+function page(options: { freshTextureEachFrame?: boolean } = {}) {
   const browser = installBrowser({ width: 4, height: 4, ratio: 1 }, 'file:///page/', ['view'], [])
-  const canvas = browser.canvases[0]!
-  canvas.freshTextureEachFrame = fresh
+  const canvas = Object.assign(browser.canvases[0]!, options)
   const made: Made[] = []
   const createTexture = ({ size }: { size: [number, number] }) => {
     const texture: Made = {
@@ -38,7 +37,7 @@ function page(fresh: boolean) {
 }
 
 test('the canvas keeps one texture across animation frames by default', () => {
-  const { context, made, frame } = page(false)
+  const { context, made, frame } = page()
   const first = context.getCurrentTexture()
   frame()
   assert.equal(context.getCurrentTexture(), first, 'the next frame: the same texture')
@@ -46,7 +45,7 @@ test('the canvas keeps one texture across animation frames by default', () => {
 })
 
 test('a canvas that hands its texture as a browser does: a new one at the first take of each animation frame, the same at its later takes, the one before given back', () => {
-  const { context, made, frame } = page(true)
+  const { context, made, frame } = page({ freshTextureEachFrame: true })
   const first = context.getCurrentTexture()
   assert.equal(context.getCurrentTexture(), first, 'a second take in the frame: the same texture')
   frame()
