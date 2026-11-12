@@ -76,7 +76,8 @@ import { shadowsUnsettled } from '../../../../frame/backend/state/lights.ts'
 import { lightGridCulled } from '../../../tiles/cullView.ts'
 import { ensureMask, type VsmPerLightMask } from './vsmMask.ts'
 import { vsmProjectionReserve } from '../projection/projectionStore.ts'
-import { shadowsBatched, shadowsOnePass } from './vsmGates.ts'
+import { shadowsBatched } from './vsmGates.ts'
+import { projectsOnePass } from './vsmAskProjection.ts'
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { LIGHT_SETTINGS } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import type { VsmBoundLight } from '../mapViews.ts'
@@ -528,8 +529,9 @@ function encodeVsmProjection(
   const [width, height] = gpu.allocatedSize
   const suns = sunCount(context.lights)
   const maxLights = readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel')
-  // The one-pass projection, or each shadowed local light alone, lit after the others.
-  const onePass = shadowsOnePass(rt)
+  const hairShadow = classicHairShadow(frame, context, steps, views[1])
+  // One pass, or each shadowed local light alone — one pass while they cannot be (`projectsOnePass`).
+  const onePass = projectsOnePass(rt, device, vsm.res.layout, !!hairShadow)
   // The shadow mask denoise (`shadowDenoise`, a deliberate addition beyond the reference): its filter passes, none for off,
   // nor for a kind of light that takes no ray: its filtered read holds no grain to remove.
   const denoiseOn = readShadowSetting(rt, 'shadowDenoise')
@@ -554,7 +556,6 @@ function encodeVsmProjection(
   // is asked: a grid made again runs the pass.
   const gridWords = lights.tiles?.worldStart ?? 0
   const grid = gridWords ? vsmProjectionReserve(device, vsm.res).lightGrid : undefined
-  const hairShadow = classicHairShadow(frame, context, steps, views[1])
   // The lights that give the first-person pixels a self shadow: their masks are projected again, not held.
   const selfShadow = selfShadowLights(rt, vsm.state.maps.shadows, context.lights)
   const selfLocals = selfShadow.locals ? views : undefined
