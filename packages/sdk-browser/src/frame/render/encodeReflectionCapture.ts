@@ -32,11 +32,12 @@ function skyDistanceOf(rt: WebgpuPagesRuntime) {
     : undefined
 }
 
-/** The image was submitted (the main view's, `skyLightSubmitted`): the captures are looked at and the first that is due is drawn. */
+/** The image was submitted (the main view's, `skyLightSubmitted`): the captures are looked at.
+ *  Whether one is due, which `startReflectionCapture` draws once the image's step is over. */
 export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
   const store = rt.context.sceneReflectionCapture
   const { device } = rt.gpu
-  if (!store || !device) return
+  if (!store || !device) return false
   let captures = heldReflectionCaptures.get(rt)
   // No capture: nothing is read, made or kept.
   const settings = store.count === 0 ? undefined : readReflectionCaptureSettings(rt)
@@ -46,7 +47,7 @@ export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
       captures.dispose()
       heldReflectionCaptures.delete(rt)
     }
-    return
+    return false
   }
   // Its programs started after the first image, no frame held: their landing draws the view again,
   // whose image submitted looks at the captures once more. A capture made between two images draws
@@ -66,15 +67,18 @@ export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
     if (answered.has(rt)) captures.recapture()
     answered.set(rt, store.recaptures)
   }
-  const run = {
+  return captures.due({
     revision: store.revision,
     captures: capturesOf(store),
     settings,
     skyDistance: skyDistanceOf(rt),
-  }
-  // One due while another capture holds the slot waits for it, told as it lets go.
-  if (captures.due(run)) {
-    const host = reflectionCaptureHosts.get(rt)
-    if (host && captureSlotFree(rt)) void captures.run(host)
-  }
+  })
+}
+
+/** The first reflection capture due drawn, in the step that finds the slot free; one due while
+ *  another capture holds the slot waits for it, told as it lets go (`captureSlotFree`). */
+export function startReflectionCapture(rt: WebgpuPagesRuntime) {
+  const captures = heldReflectionCaptures.get(rt),
+    host = reflectionCaptureHosts.get(rt)
+  if (captures && host && captureSlotFree(rt)) void captures.run(host)
 }

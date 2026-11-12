@@ -6,7 +6,12 @@ import { airlessAirOf } from '../../lighting/atmosphere/airless.ts'
 import { airlessPlanet } from '../../lighting/atmosphere/frame.ts'
 import { airShapeKey } from '../../lighting/atmosphere/shape.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
-import { createSkyLightCapture, type SkyLightInputs } from '../../modules/sky/skyLight/capture.ts'
+import {
+  createSkyLightCapture,
+  type SkyLightCapture,
+  type SkyLightInputs,
+} from '../../modules/sky/skyLight/capture.ts'
+import type { SceneCaptureHost } from '../../modules/sky/skyLight/captureScene.ts'
 import { SKY_LIGHT_READ_WORDS, writeSkyLightRead } from '../../modules/sky/skyLight/read.ts'
 import { skyLightDiffuseTraced } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -15,7 +20,7 @@ import { skyOcclusionUse } from '../../lighting/distanceField/ao/state.ts'
 import { airRequests, airShapeOfRuntime, atmosphereDeclared } from './airState.ts'
 import { previousMapsOf } from './encodeAtmosphere.ts'
 import { sceneShownFog } from './fogSettings.ts'
-import { reflectionCapturesSubmitted } from './encodeReflectionCapture.ts'
+import { reflectionCapturesSubmitted, startReflectionCapture } from './encodeReflectionCapture.ts'
 import { skyMeshesOf } from './encodeSkyMeshes.ts'
 import { capturePreExposure } from './skyLightFog.ts'
 import {
@@ -180,18 +185,64 @@ export function encodeSkyCapture(
   writeSkyLightParams(rt, device)
 }
 
-/** The image was submitted: a captured scene that is due is drawn aside, between two images
- *  (`SkyLightCapture.captureScene`), never from a capture's own image; while another capture holds
- *  the slot it waits for it, told as it lets go (`captureSlotFree`). */
+/** What the last look at a submitted image found due, started once that image's step is over
+ *  (`startDue`): the reflection captures, and the captured scene with its capture, the engine that
+ *  draws it and the inputs it is drawn with. Made once a runtime, its start with it. */
+type Due = {
+  reflections: boolean
+  sky: SkyLightCapture | undefined
+  host: SceneCaptureHost | undefined
+  input: SkyLightInputs | undefined
+  start: () => void
+}
+
+const dueOf = new WeakMap<WebgpuPagesRuntime, Due>()
+
+function dueFor(rt: WebgpuPagesRuntime) {
+  const held = dueOf.get(rt)
+  if (held) return held
+  const due: Due = {
+    reflections: false,
+    sky: undefined,
+    host: undefined,
+    input: undefined,
+    start: () => startDue(rt, due),
+  }
+  dueOf.set(rt, due)
+  return due
+}
+
+/** The main view's image was submitted: the reflection captures and a captured scene are looked at,
+ *  and what is due is drawn aside between two images (`startDue`), never from a capture's own
+ *  image. One sent while a capture draws — a frame held for its slot, sent as that capture draws its
+ *  first image — is looked at again once the slot is let go (`captureSlotFree`). */
 export function skyLightSubmitted(rt: WebgpuPagesRuntime) {
-  if (!makesCapture(rt)) return
-  reflectionCapturesSubmitted(rt)
+  if (rt.views.active !== rt.views.main) return
+  if (rt.capture.capturing) return void captureSlotFree(rt)
+  const due = dueFor(rt)
+  due.reflections = reflectionCapturesSubmitted(rt)
   const state = skyLightStateOf(rt),
     input = inputsOf(rt, state),
-    capture = state.capture,
-    scene = state.source?.scene
-  if (input && scene && capture?.sceneDue(input) && captureSlotFree(rt))
-    void capture.captureScene(scene, input)
+    sky = state.capture,
+    host = state.source?.scene,
+    scene = !!input && !!host && !!sky?.sceneDue(input)
+  due.sky = scene ? sky : undefined
+  due.host = scene ? host : undefined
+  due.input = scene ? input : undefined
+  // After the step that sent the image — the views drawn beside it, the page's own code after its
+  // `render()`, a capture it asks there —: no image of that step finds the slot taken.
+  if (due.reflections || scene) queueMicrotask(due.start)
+}
+
+/** What the last look found due started, once — the first start of the step takes it, those
+ *  queued by its other looks find nothing —, each in the step that finds the slot free; while
+ *  another capture holds it, it waits for it, told as it lets go (`captureSlotFree`). */
+function startDue(rt: WebgpuPagesRuntime, due: Due) {
+  const { reflections, sky, host, input } = due
+  due.reflections = false
+  due.sky = due.host = due.input = undefined
+  if (reflections) startReflectionCapture(rt)
+  if (sky && host && input && captureSlotFree(rt)) void sky.captureScene(host, input)
 }
 
 /**
