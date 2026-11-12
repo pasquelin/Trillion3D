@@ -77,6 +77,16 @@ export function noteVsmFrame(
   if (plan.overflow || plan.projectionCount === 0) noteNoMapFrame(settle, frame)
 }
 
+/** The budget feedback landed and set the resolution bias the next plan reads, `lodBias`
+ *  (`VsmCacheManager.readPoolFeedback`): where the last plan used another, a cause and an arrival
+ *  until a plan reads it, which that plan notes — else a view held before the feedback of its last
+ *  frame landed would stay held at the old bias, the pages it was short of never asked. */
+export function noteVsmBias(settle: VsmSettle, lodBias: number) {
+  if (lodBias === settle.lodBias) return
+  settle.causeFrame = Math.max(settle.causeFrame, settle.frame + 1)
+  settle.arrivalFrame = Math.max(settle.arrivalFrame, settle.frame + 1)
+}
+
 /** Frame `frame` shadows no light and plans nothing (`shadowQuality` 0 with the set kept): a
  *  frame with no map, whose answer the plan's `noteVsmFrame` gives for a plan with none. */
 export function noteVsmIdleFrame(settle: VsmSettle, frame: number) {

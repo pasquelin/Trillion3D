@@ -182,7 +182,7 @@ export function createEngineVsm(device: GPUDevice, options: VsmResourceOptions):
       sunMaps: sunMapsOf(options),
       state,
       marking: createVsmMarking(device, res),
-      feedback: new VsmFeedbackReadback(device, state.cache, overflow),
+      feedback: new VsmFeedbackReadback(device, state.cache, overflow, settle),
       overflow,
       lightIds,
       lightIdsData: new Uint32Array(LIGHT_SLOTS),
