@@ -4,17 +4,14 @@ import { GOLDEN_U32 } from '../../../../../math/src/constants.ts'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { transformPointRow } from '../../../../../math/src/vector/vector.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
-import {
-  INSTANCE_DATA_STRIDE,
-  rowColumn,
-  type PlacementRows,
-} from '../../../placement/rows/rows.ts'
+import type { PlacementRows } from '../../../placement/rows/rows.ts'
 import { placementIndex, placementRows } from './loadedModel.ts'
 import type { RecordDraws } from './models.ts'
 import { eachCellRow } from './modelInstanceCell.ts'
 import { fadeGroupOf, forgetFadeGroup } from './copyFades.ts'
 import { COPY_RANDOM_PARTS } from '../../../materials/graph/instanceWgsl.ts'
 import { densityOf, forgetDensity, scalingSettings } from './copyDensity.ts'
+import { clearInstanceData, seatInstanceData } from './copySeat.ts'
 import type { ModelInstances } from './modelInstances.ts'
 
 /** Each model's instances' random numbers, and the seed it was given (`instancingRandomSeed`) and
@@ -139,73 +136,13 @@ export function keptCopies(model: ModelInstances): Pick<CopyData, 'kept'> {
   return held
 }
 
-/** No copy's centre: the origin. */
-const ORIGIN = [0, 0, 0] as const
-
-/** Row `row` of `rows` carries `random`, `group` and `centre` from now on, noted moved
- *  (`instanceMoved`). */
-function seat(
-  column: Float32Array,
-  rows: PlacementRows,
-  row: number,
-  random: number,
-  group: number,
-  centre: ArrayLike<number>,
-) {
-  const at = INSTANCE_DATA_STRIDE * row
-  column[at] = random
-  column[at + 1] = group
-  for (let a = 0; a < 3; a++) column[at + 2 + a] = centre[a]!
-  ;(rows.instanceMoved ??= new Set()).add(row)
-}
-
-/** Whether row `at` of `column` holds `random`, `group` and `centre` already. */
-function holds(
-  column: Float32Array,
-  at: number,
-  random: number,
-  group: number,
-  centre: ArrayLike<number>,
-) {
-  if (column[at] !== Math.fround(random) || column[at + 1] !== group) return false
-  for (let a = 0; a < 3; a++) if (column[at + 2 + a] !== Math.fround(centre[a]!)) return false
-  return true
-}
-
-/** Row `row` of `rows` is a copy whose random number is `random`, whose fade group is `group` and
- *  whose bounds centre in the row's mesh frame is `centre` from now on (`PlacementRows.instanceData`),
- *  the row noted moved where any changed; the column is made by the first row that names a number
- *  or a group, the rows of every other placement reading 0. */
-export function seatInstanceData(
-  rows: PlacementRows,
-  row: number,
-  random: number,
-  group: number,
-  centre: ArrayLike<number> = ORIGIN,
-) {
-  const column = random || group ? rowColumn(rows, 'instanceData') : rows.instanceData
-  const at = INSTANCE_DATA_STRIDE * row
-  if (!column || holds(column, at, random, group, centre)) return
-  seat(column, rows, row, random, group, centre)
-}
-
-/** Rows `from` up to `to`, excluded, carry no copy's data: a row that carried some is noted moved,
- *  its record made again for its next owner. */
-function clear(rows: PlacementRows, from: number, to: number) {
-  const column = rows.instanceData
-  if (!column) return
-  for (let row = from; row < to; row++)
-    if (!holds(column, INSTANCE_DATA_STRIDE * row, 0, 0, ORIGIN))
-      seat(column, rows, row, 0, 0, ORIGIN)
-}
-
 /** `model` destroyed: its rows in `draws`, and those it took of its model's one cell, carry no
  *  copy's data for their next owner; its fade group let go, a new density writes it no more. */
 export function forgetCopies(model: ModelInstances, draws: Pick<RecordDraws, 'rowed'>) {
   const first = placementIndex(model),
     end = first + placementRows(model)
-  for (let s = 0; s < draws.rowed.length; s++) clear(draws.rowed[s]!.rows, first, end)
-  eachCellRow(model, 0, end - first - 1, ({ rows }, at) => clear(rows, at, at + 1))
+  for (let s = 0; s < draws.rowed.length; s++) clearInstanceData(draws.rowed[s]!.rows, first, end)
+  eachCellRow(model, 0, end - first - 1, ({ rows }, at) => clearInstanceData(rows, at, at + 1))
   forgetFadeGroup(model)
   forgetDensity(model)
 }

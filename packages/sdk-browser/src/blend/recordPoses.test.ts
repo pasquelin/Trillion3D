@@ -19,7 +19,7 @@ import type { BlendGpuItem } from './state.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createPlacementRows } from '../placement/rows/rows.ts'
-import { seatInstanceData } from '../session/world/models/copyData.ts'
+import { seatInstanceData } from '../session/world/models/copySeat.ts'
 import { families } from '../session/host/families.ts'
 
 const RECORD = BLEND_ITEM_WORDS * 4

@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { placementWords } from './placementInfo.fixture.ts'
 import { createPlacementInfo } from './placementInfo.ts'
 import { createPlacementRows } from '../../placement/rows/rows.ts'
-import { seatInstanceData } from '../../session/world/models/copyData.ts'
+import { seatInstanceData } from '../../session/world/models/copySeat.ts'
 import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
 import { decodeSource } from '../../visibility/decode/decodeWgsl.ts'
 import {

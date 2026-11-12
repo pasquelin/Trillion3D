@@ -53,7 +53,7 @@ export function scaledRigOf(r: Pick<RagdollHandle, 'model' | 'asset'>) {
 }
 
 /** `r`'s rig (`scaledRigOf`) and the pose it is read, targeted and drawn by. */
-export function rigOf(r: Pick<RagdollHandle, 'model' | 'asset'>) {
+function rigOf(r: Pick<RagdollHandle, 'model' | 'asset'>) {
   const { scale, rig } = scaledRigOf(r)
   return { scale, rig, pose: createRagdollPose(rig, r.model) }
 }
