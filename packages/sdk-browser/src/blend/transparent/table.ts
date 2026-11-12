@@ -166,33 +166,47 @@ function transparentTable(recordOf: (packed: number) => PageRec | undefined) {
       base: number,
       items: readonly BlendGpuItem[],
     ): void {
-      const { orders, length } = itemOrders(roots, items, base)
-      growEntries(table, table.length + length)
-      growItems(table, table.pagedItems.length + items.length)
-      let at = table.length
-      for (let item = 0; item < items.length; item++) {
-        const order = orders[item],
-          rank = table.pagedItems.length
-        items[item].pagedIndex = rank
-        table.pagedItems.push(items[item])
-        if (readsVolume(items[item])) table.volumeReaders++
-        table.itemRanges[rank * 2] = at
-        table.itemRanges[rank * 2 + 1] = order.length
-        for (let i = 0; i < order.length; i++) {
-          const pageIndex = order[i],
-            entry = at + i,
-            words = recordOf(pageIndex)!.triangles * 3
-          table.entries[entry] = pageIndex
-          table.pageOfEntry[entry] = pageIndex
-          entryPlus.set(pageIndex, entry + 1)
-          if (words > table.maxVertexWords) table.maxVertexWords = words
-        }
-        at += alignUp(order.length, TRANSPARENT_GROUP)
-      }
-      table.length = at
+      appendItems(table, recordOf, entryPlus, roots, base, items)
     },
   }
   return table
+}
+
+/** `items` written into `table` behind those it holds (`append`), their pages ranked from packed
+ *  rank `base` on in `roots`: each item's range and paged rank, each entry's page, its entry plus
+ *  one in `entryPlus`, and the longest index run a page of the catalogue `recordOf` reads holds. */
+function appendItems(
+  table: TransparentTable,
+  recordOf: (packed: number) => PageRec | undefined,
+  entryPlus: ReturnType<typeof createSparseInts>,
+  roots: ReadonlyArray<ClusterRoot<PageRec>>,
+  base: number,
+  items: readonly BlendGpuItem[],
+) {
+  const { orders, length } = itemOrders(roots, items, base)
+  growEntries(table, table.length + length)
+  growItems(table, table.pagedItems.length + items.length)
+  let at = table.length
+  for (let item = 0; item < items.length; item++) {
+    const order = orders[item],
+      rank = table.pagedItems.length
+    items[item].pagedIndex = rank
+    table.pagedItems.push(items[item])
+    if (readsVolume(items[item])) table.volumeReaders++
+    table.itemRanges[rank * 2] = at
+    table.itemRanges[rank * 2 + 1] = order.length
+    for (let i = 0; i < order.length; i++) {
+      const pageIndex = order[i],
+        entry = at + i,
+        words = recordOf(pageIndex)!.triangles * 3
+      table.entries[entry] = pageIndex
+      table.pageOfEntry[entry] = pageIndex
+      entryPlus.set(pageIndex, entry + 1)
+      if (words > table.maxVertexWords) table.maxVertexWords = words
+    }
+    at += alignUp(order.length, TRANSPARENT_GROUP)
+  }
+  table.length = at
 }
 
 /** The entries of `table` made room for `needed` of them, a group at least, by the one growth rule
