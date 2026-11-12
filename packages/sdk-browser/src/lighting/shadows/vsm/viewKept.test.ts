@@ -119,6 +119,14 @@ test("a view's sun maps aged out while another view drew are made anew, every pa
   assert.deepEqual(backAfter(age + 1), { back: true, next: false, anew: true }, 'aged out: a fill')
 })
 
+test("a sun's first-person clipmap made anew — a stand-in come into the scene — fills nothing: it keeps no page, drawn whole on every image, and its view stays kept", () => {
+  const { state, image } = sunViews()
+  settle(image, [''])
+  state.maps = { ...VSM_DEFAULT_MAPS, firstPerson: { active: true } }
+  const made = () => state.cache.entries.has(vsmCacheKey('sun', '', 1))
+  assert.deepEqual([made(), image(''), made(), image('')], [false, false, true, false])
+})
+
 test("a view whose plan was dropped — its tables grown with their programs compiling — draws its sun's maps afresh: its next image fills, cut; another view's maps stay kept", () => {
   const { state, plan, image } = sunViews()
   settle(image, ['view1', ''])
