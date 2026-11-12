@@ -8,7 +8,13 @@ import { FLAG_CLUSTER_PAGE } from '../../visibility/types.ts'
 import { PAGE_INFO_STRUCT_WGSL } from '../../visibility/shader/pageWgsl.ts'
 import { PAGE_POINTS_WGSL } from '../../visibility/shader/pageGeometryWgsl.ts'
 import { DEFORMED_OF_PAGE_WGSL } from './deformIndexWgsl.ts'
-import { RECORD_DRAWABLE, RECORD_LINE, RECORD_NO_AREA, RECORD_WORDS } from './rayRecords.ts'
+import {
+  RECORD_DEPTH_SHIFT,
+  RECORD_DRAWABLE,
+  RECORD_LINE,
+  RECORD_NO_AREA,
+  RECORD_WORDS,
+} from './rayRecords.ts'
 
 /**
  * WHAT A RAY MEETS OF ONE PAGE: the triangles the rasters draw of it, the line segments its quads
@@ -30,8 +36,9 @@ import { RECORD_DRAWABLE, RECORD_LINE, RECORD_NO_AREA, RECORD_WORDS } from './ra
  * ray's origin and direction are taken there by the inverse of its world, so a parameter along it
  * is the world distance; `lineReach` is in that space too. The hit keeps the placement, the page,
  * the triangle's rank in it and its face normal in that space, as its winding turns it, and its
- * distance taken down by the placement's coplanar layer (`rqLift`): the nearer of two hits is the
- * nearer of those, so of two surfaces of one plane the one the image shows.
+ * distance taken down by the cluster's own coplanar layer and its placement's, as the rasters lift
+ * its depth (`rqLift`), and that lift: the nearer of two hits is the nearer of those, so of two
+ * surfaces of one plane — a line drawn over a face among them — the one the image shows.
  */
 export const RAY_PAGE_WGSL = wgslBlock(
   'RAY_PAGE_WGSL',
@@ -43,7 +50,7 @@ export const RAY_PAGE_WGSL = wgslBlock(
     raySegmentDistance,
     faceNormal,
   ],
-  `struct RqHit{distance:f32,placement:u32,page:u32,triangle:u32,normal:vec3f,found:bool,}
+  `struct RqHit{distance:f32,lift:f32,placement:u32,page:u32,triangle:u32,normal:vec3f,found:bool,}
 /** The nearest of \`best\` and the triangles of \`page\`, placement \`w\`'s, whose record is
  *  \`record\`: its segments within \`lineReach\` — and \`lineSlope\` more a unit of the way — where
  *  it draws a line. */
@@ -60,7 +67,7 @@ fn rqPage(origin:vec3f,direction:vec3f,lineReach:f32,lineSlope:f32,page:u32,reco
  info.packedBase=deformed.y;
  let h=pageHeaderFor(info,false);
  var out=best;
- let lift=rqLift(w);
+ let lift=rqLift(w,flags>>${RECORD_DEPTH_SHIFT}u);
  let line=(flags&${RECORD_LINE}u)!=0u;
  let triangles=query[at+3u]/3u;
  for(var tri=0u;tri<triangles;tri++){
@@ -74,12 +81,12 @@ fn rqPage(origin:vec3f,direction:vec3f,lineReach:f32,lineSlope:f32,page:u32,reco
    let end=select(e,b,dot(b-a,b-a)>dot(e-a,e-a));
    let reach=out.distance/lift;
    let distance=raySegmentDistance(origin,direction,a,end,lineReach,lineSlope,reach);
-   if(distance<reach){out=RqHit(distance*lift,w,page,tri,-direction,true);}
+   if(distance<reach){out=RqHit(distance*lift,lift,w,page,tri,-direction,true);}
    continue;
   }
   let reach=out.distance/lift;
   let distance=rayTriangleDistance(origin,direction,a,b,e,reach);
-  if(distance<reach){out=RqHit(distance*lift,w,page,tri,faceNormal(a,b,e),true);}
+  if(distance<reach){out=RqHit(distance*lift,lift,w,page,tri,faceNormal(a,b,e),true);}
  }
  return out;
 }`,
