@@ -6,7 +6,8 @@ import { families } from '../../session/host/families.ts'
 import { markHelper, markInternal } from '../../session/world/helperMark.ts'
 import type { Terrain } from '../terrain.ts'
 import { checkedGrass, type TerrainGrassOptions } from './grassOptions.ts'
-import { createField, dropField, fieldDensity, fieldFrame, type GrassField } from './grassField.ts'
+import { createField, dropField, fieldDensity, fieldFrame } from './grassField.ts'
+import type { GrassField } from './grassPieces.ts'
 
 /**
  * THE TERRAIN GRASS FAMILY: the code of `terrain.grass`, a chunk of its own that a page growing no
@@ -19,11 +20,14 @@ import { createField, dropField, fieldDensity, fieldFrame, type GrassField } fro
  * on a jittered grid or a Halton sequence of its density, each point kept where the layer's weight
  * is not below a number drawn, set on the terrain's surface, scaled, turned and aligned as drawn
  * from the seed of its piece (`grassBuild.ts`). A piece grows once an eye comes within 1.3 times
- * its variety's end cull distance and its component is drawn, and is let go past 1.4 times, the
- * nearest first, a column of its grid at a time in the world's terrain budget (`grassField.ts`); a
+ * its variety's end cull distance and its component is drawn, the nearest first, a column of its
+ * grid at a time in the world's terrain budget (`grassField.ts`), and is let go past 1.4 times,
+ * the standing pieces looked at 64 a frame once an eye moved (`grassReach.ts`); a
  * write of heights, weights or holes over a component grows its pieces again, written into the
  * copies they had where those hold them, else drawn until the new ones are: never an image
- * without them. Each piece's copies are one model's instances under `node`, a
+ * without them. A variety whose model is copied no more — destroyed, or found to stream by cells —
+ * is told once by name on the world's notices (`grass-variety-left-out`) and left out, its copies
+ * let go; the rest grows on. Each piece's copies are one model's instances under `node`, a
  * child of the terrain the terrain carries: drawn, culled and faded per copy on the GPU, decoration
  * (no collision), passed by a pick and a query (`world.raycast`, `world.raycastNow`; `helpers` meets
  * it), as the reference's grass is neither selectable nor collides, never saved — the page grows its
@@ -41,24 +45,29 @@ export class TerrainGrass {
     this.#field = field
     this.#stop = stop
   }
-  /** The copies grown now, every piece's. */
+  /** The copies grown now, every standing piece's. */
   get instanceCount() {
+    const { standing } = this.#field
     let count = 0
-    for (const piece of this.#field.pieces) count += piece.grown?.count ?? 0
+    for (let k = 0; k < standing.length; k++) count += standing[k]!.grown?.count ?? 0
     return count
   }
-  /** Whether a piece within reach of an eye is still to grow: the frames go on growing it. */
+  /** Whether work is left — a piece within reach of an eye still to grow, outgrown copies waiting
+   *  for their successors, or standing pieces still to look at since an eye moved —: the frames go
+   *  on. */
   get growing() {
     return this.#field.pending
   }
-  /** Lets every copy go and stops growing; its node leaves the terrain. The terrain's own
-   *  `dispose` disposes it at its next frame. */
+  /** Lets every copy go — those standing and the outgrown ones waiting, each destroyed once — and
+   *  stops growing; its node is destroyed with it. A second call does nothing. Its terrain
+   *  disposed or destroyed, or its node destroyed, disposes it at its next frame. */
   dispose() {
     if (this.#disposed) return
     this.#disposed = true
     this.#stop()
     dropField(this.#field)
-    this.node.destroy()
+    // Destroyed with its terrain, or by the page, its node went with its copies.
+    if (this.node._alive) this.node.destroy()
   }
 }
 
@@ -83,17 +92,21 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
   const node = markHelper(markInternal(new Group()))
   node.name = `terrain grass ${grass.name}`
   const density = settings?.get('grassDensityScale') ?? 1
-  const field = createField(
-    state,
-    grass,
-    density,
-    node,
-    (copies) => !!parts?.runtime.modelDrawn(copies),
-  )
+  const field = createField(state, grass, density, node, {
+    drawn: (copies) => !!parts?.runtime.modelDrawn(copies),
+    // Told once a variety, on the world's notices: what cannot grow is left out, the rest grows.
+    leftOut: (variety, reason) =>
+      parts?.diagnostic.notices.say(
+        'grass-variety-left-out',
+        `Terrain grass "${grass.name}": variety ${variety} is left out, its model copied no more ` +
+          `(${reason}); the rest grows on`,
+        { kind: 'warning', grass: grass.name, variety, reason },
+      ),
+  })
   const stops = [
     world.beforeFrame(() => {
-      // Its terrain disposed lets it go with it.
-      if (!state.detach) handle.dispose()
+      // Its terrain disposed or destroyed, or its node destroyed, lets it go.
+      if (!state.detach || !node._alive) handle.dispose()
       else if (fieldFrame(field, clock)) world.invalidate()
     }),
     settings?.watch('grassDensityScale', (density) => {
