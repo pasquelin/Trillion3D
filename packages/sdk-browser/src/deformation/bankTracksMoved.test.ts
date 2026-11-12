@@ -25,7 +25,7 @@ import { createDeformationFrame } from './frame.ts'
 
 /** The one view, from 5 units away under no projection's scale, drawing every root: a root under a
  *  screen size of 1000 rests there (`animates`). */
-const VOTERS: BankVoter[] = [{ eye: [0, 0, 5], multiple2: 1, hidden: undefined, skyAlone: false }]
+const VOTERS: BankVoter[] = [{ eye: [0, 0, 5], multiple2: 1, leftOut: undefined, skyAlone: false }]
 
 /** One root playing the one track of a bank — a second long at 24 keys a second, looping where
  *  `looping` —, its clock owned under a scene of its own; the root reads the track where `read`
