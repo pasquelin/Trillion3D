@@ -156,7 +156,7 @@ export function holdFrame(mixer: Mixer, actions: readonly Action[], seconds: num
     for (let i = 0; i < hold.count; i++) {
       const played = hold.played[i],
         action = played.action
-      // Its clock moved in place (`Action._timeTo`): a number handed to its setter is boxed.
+      // Its clock moved in place (`Action._timeTo`, `handOver.ts`).
       played.time = handed[GOAL] = action._time + seconds * action._timeScale
       action._timeTo()
     }
@@ -334,7 +334,7 @@ function tablesOf(hold: Hold, root: Object3D) {
 
 /** Where `action`, `place.at` seconds in, stands, written into `place`: its lap (`floor(time /
  *  d)`, each lap played one way) and its clip time, the one the live pose reads (`placeInClip`) —
- *  each number handed in the record, never as one a call takes or gives back (`handOver.ts`). */
+ *  each number handed in the record (`handOver.ts`). */
 function placeOf(action: Action) {
   const time = place.at
   place.lap = Math.floor(time / (action.clip.duration || 1))
@@ -377,17 +377,16 @@ function placeWritten(hold: Hold, tables: HoldTable[]) {
 const FAR = Infinity
 
 /** What `lag` reads of the drift between two clip times, before any view: the most a point of the
- *  rig moved, its blended rotation's `x` grown, whether a value leaps, whether an action left the
- *  lap of the pose kept; and the pixels it found (`pixels`), a number kept, never one a call
- *  returns. */
-type Drift = { moved: number; turned: number; leaped: boolean; far: boolean; pixels: number }
-const drift: Drift = { moved: 0, turned: 0, leaped: false, far: false, pixels: 0 }
+ *  rig moved, its blended rotation's `x` grown, whether a value leaps; and the pixels it found
+ *  (`pixels`, `handOver.ts`). */
+type Drift = { moved: number; turned: number; leaped: boolean; pixels: number }
+const drift: Drift = { moved: 0, turned: 0, leaped: false, pixels: 0 }
 
 /**
  * Writes into `drift.pixels` the most pixels a point of the rig is drawn from its true pose at
  * `view` when the pose standing at `from` is kept until each action's time `to` seconds on, read
- * into `out`: `FAR` when an action leaves the lap of `from`, `Infinity` when a value leaps between
- * them or a blended rotation leaves its linear bound. The drift it read stays in `drift`.
+ * into `out`: `FAR` when an action leaves the lap of `from`, `Number.MAX_VALUE` when a value leaps
+ * between them or a blended rotation leaves its linear bound. The drift it read stays in `drift`.
  */
 function lag(
   hold: Hold,
@@ -399,13 +398,12 @@ function lag(
   out: Placement,
 ) {
   drift.moved = drift.turned = 0
-  drift.leaped = drift.far = false
+  drift.leaped = false
   for (let i = 0; i < hold.count; i++) {
     const action = hold.played[i].action
     place.at = action._time + to * action._timeScale
     placeOf(action)
     if (place.lap !== from.lap[i]) {
-      drift.far = true
       drift.pixels = FAR
       return
     }
@@ -421,8 +419,7 @@ function lag(
 
 /** Writes into `drift.pixels` the pixels `view` draws the drift in `drift` at. */
 function pixelsOfDrift(hold: Hold, root: Object3D, view: HoldView) {
-  if (drift.far) drift.pixels = FAR
-  else if (drift.leaped || !(drift.turned <= BLEND_SIN)) drift.pixels = Number.MAX_VALUE
+  if (drift.leaped || !(drift.turned <= BLEND_SIN)) drift.pixels = Number.MAX_VALUE
   else pixelsOf(hold, root, view)
 }
 

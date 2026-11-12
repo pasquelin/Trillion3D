@@ -72,8 +72,8 @@ export class StateRun {
   phase = 0
   leader = 0
   /** Its speed this update (`measureSpeed`), its pace (`measurePace`) and the seconds left before
-   *  its lap ends (`measureLeft`): numbers kept on the state, never ones a call returns, which V8
-   *  would box where it does not inline the call (`handOver.ts`). */
+   *  its lap ends (`measureLeft`): numbers kept on the state, never ones a call returns
+   *  (`handOver.ts`). */
   private speedNow = 0
   private paceNow = 0
   left = 0
@@ -191,7 +191,7 @@ export class StateRun {
     this.leader = leader
     // The leader alone tells, from this move on, at the weight it plays at: both set before any
     // clip moves, or a state just entered would tell nothing of its first move. Each weight and
-    // time set in place (`Action._weightTo`, `_timeTo`): a setter takes its number by value.
+    // time set in place (`Action._weightTo`, `_timeTo`).
     for (let i = 0; i < this.players.length; i++) {
       const { action } = this.players[i]
       listen(action, i === leader ? hears : null)
@@ -205,8 +205,7 @@ export class StateRun {
       lead.action._timeTo()
     }
     this.entered = false
-    // Whether it moved, by its phase: its clip time read in place (`clockOf`), never one a call
-    // returns, which V8 would box each update.
+    // Whether it moved, by its phase: its clip time read in place (`clockOf`).
     const was = this.phase
     this.measurePace()
     handed[GOAL] = lead.action._time + seconds * speed * this.paceNow * lead.length

@@ -11,13 +11,17 @@
 // - a number goes into a call or out of one only through here or through a number-only field of
 //   the object the call is given (a graph's `StateRun.left`, `synced.time`), and a function that
 //   computes one writes it there rather than giving it back;
+// - the scalar helpers of `packages/math` (`clamp`, `saturate`, `wrap`, `mix`) are written as their
+//   expressions — `Math.min`, `Math.max`, `%` —, never called;
 // - nothing is walked through an iterator — a list by its index —, and no closure, array or object
 //   literal is made, but once, on first use;
 // - no field or list holds a number among other kinds.
 // A slot is written by the caller just before the call that reads it, and read by that call as it
-// starts: written again after a call of the caller's that may tell a listener (`flush`), who may
-// move another clock and write the slots over. Code V8 has not optimised yet — a path run once in
-// many frames — boxes each number it computes whatever the code does: those paths compute few.
+// starts: written again after a call of the caller's that may run other code, which may write the
+// slots over — one that tells a listener (`flush`), who may move another clock; a write of a pose,
+// which may reach a page's setter; a binding made, which samples its reference
+// (`Action.bindingOf`). Code V8 has not optimised yet — a path run once in many frames — boxes each
+// number it computes whatever the code does: those paths compute few.
 
 /** The slots (`CLIP_AT` …): made once, read and written in place. */
 export const handed = new Float64Array(9)

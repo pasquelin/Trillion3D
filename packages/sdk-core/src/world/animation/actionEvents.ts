@@ -78,7 +78,7 @@ function marksOf(action: Action) {
 const lasts = (marks: Float64Array, k: number) => marks[k * MARK + 2] !== 0
 
 /** The lap of a clip, repeated, a clock at `handed[at]` seconds stands in (`handOver.ts`), the clip
- *  `action`'s: forward as its pose reads it (`clipTimeOf`), `Math.floor(time / d)` — but the lap
+ *  `action`'s: forward as its pose reads it (`placeInClip`), `Math.floor(time / d)` — but the lap
  *  before where that quotient rounds up onto a lap the clock has not reached, the pose then at the
  *  end of the lap before —; `back`, the lap whose end it holds — a clock going backwards that lands
  *  on a seam has left the lap above —, `Math.ceil(time / d) − 1`, the lap after where that quotient
@@ -169,10 +169,10 @@ export function leaveWindows(action: Action, back: boolean, mode = modeOf(action
   if (!action._opened) return
   const to = handed[UNTIL],
     d = action.clip.duration
-  // No time, `NaN`, the one number unequal to itself: told as a compare, never handed to a call.
+  // No time, `NaN`, the one number unequal to itself: told by a compare, no call (`handOver.ts`).
   if (to !== to) return endWindows(action)
   if (!(mode & (REPEAT | PINGPONG))) {
-    // `clamp`'s, as the optimiser's own operations: no call to hand the time to.
+    // `clamp`'s expression (`handOver.ts`).
     handed[START] = handed[STOP] = Math.min(d, Math.max(0, to))
     return endWindows(action, back, true)
   }

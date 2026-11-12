@@ -4,7 +4,7 @@
 // `onLoop`, `onFinished`), a fade (`fadeIn`, `fadeOut`, a montage's blend out), or a driver ticked
 // ahead of it (`animation.graph`) — or one of its actions holds a window of its clip open, which
 // it closes once its clock leaves it or it stops playing (`actionEvents.ts`). A mixer that asks
-// none of them never comes here (`Mixer.update`): its update is the one it always was. Nothing
+// none of them never comes here (`Mixer.update`): its update is the plain one. Nothing
 // here is made per frame: the order, the layers' sums, the root's blends and its move are kept.
 // The CDN core holds none of it: the animation graph's family carries it, and installs it
 // (`installRich`) once it arrived — before it, a mixer that asks it logs what its clocks pass and
@@ -121,9 +121,8 @@ export function driveMixer(mixer: Mixer, driver: MixerDriver, on: boolean) {
 }
 
 /** Inserts `item` into the first `count` of `order` by its key, which its caller wrote at
- *  `keys[count]` — handed in place, never as a number a call takes —, the key into `keys`
- *  alongside: after the items of a key not above it, so that each key keeps the order its items
- *  came in. How many both hold then. */
+ *  `keys[count]` (`handOver.ts`), the key into `keys` alongside: after the items of a key not
+ *  above it, so that each key keeps the order its items came in. How many both hold then. */
 function insertBy<T>(order: T[], keys: number[], count: number, item: T) {
   const key = keys[count]
   let at = count
@@ -166,11 +165,11 @@ function ordered({ order, keys }: RichState, actions: readonly Action[]) {
 type Over = { layer: number; sum: Float64Array; weight: number; filled: boolean; frame: number }
 
 /** Adds one sample of an action of `layer`, above the base, counted `handed[WEIGHED]`
- *  (`handOver.ts`), to `blend`: the layers under it summed so far are folded first (`foldOver`),
- *  then the samples of `layer`, summed, replace them by their weight. The actions come layer by
- *  layer, the lowest first (`ordered`). */
+ *  (`handOver.ts`; below 0, none), to `blend`: the layers under it summed so far are folded first
+ *  (`foldOver`), then the samples of `layer`, summed, replace them by their weight. The actions
+ *  come layer by layer, the lowest first (`ordered`). */
 function addOver(state: RichState, blend: Blend, value: ArrayLike<number>, layer: number) {
-  const weight = handed[WEIGHED],
+  const weight = Math.max(0, handed[WEIGHED]),
     over = (blend._over ??= {
       layer: 0,
       sum: new Float64Array(blend.size),
@@ -260,7 +259,8 @@ function sampleAction(state: RichState, action: Action, blends: Blends, take: Ro
     // Written each track: a slot made samples its reference (`Action.bindingOf`) through `handed`.
     handed[CLIP_AT] = time
     const value = trackValue(take, t, tracks[t], binding)
-    handed[WEIGHED] = Math.max(0, mask ? weight * mask[t] : weight)
+    // Each adder counts a weight below 0 as none (`Blends.add`, `addOver`).
+    handed[WEIGHED] = mask ? weight * mask[t] : weight
     if (additive) blends.addDifference(slot.blend, difference(tracks[t], value, binding.reference!))
     else if (layer === 0) blends.add(slot.blend, value)
     else addOver(state, blends.touch(slot.blend), value, layer)

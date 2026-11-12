@@ -12,7 +12,7 @@
 // root motion, or the root bone, asks one, as a node's move does.
 import type { Object3D } from '../object/object3d.ts'
 import { Blends } from './blend.ts'
-import { clipTimeOf, trackWidth, type Clip, type Track, type TrackBinding } from './clip.ts'
+import { trackWidth, type Clip, type Track, type TrackBinding } from './clip.ts'
 import { sample, sampleAt } from './sample.ts'
 import { CLIP_AT, FADE, GOAL, UNTIL, WEIGHED, handed } from './handOver.ts'
 import {
@@ -66,8 +66,8 @@ function dropPlaying(mixer: Mixer) {
 }
 
 /** The mixers `advanceMixers` walks this frame, copied first — an update may stop its own mixer —:
- *  the first `walked` of them, the slots past them kept, emptied, where a list's length set back
- *  gave its room up and the next frame made it again. */
+ *  the first `walked` of them, the slots past them kept, emptied — a list's length set back gives
+ *  its room up, which the next frame would make again. */
 const advancing: (Mixer | undefined)[] = []
 let walked = 0
 
@@ -155,12 +155,13 @@ export class Action {
    *  move whole.
    *  @defaultValue null */
   onEvent: ((name: string, action: Action) => void) | null = null
-  /** Told each window of its clip `onEvent` opened as it closes, with its name — once a move or a
-   *  seek leaves the clock outside it, or as the action stops, fades out, is paused (`playingNow`
-   *  false: by its mixer's next update), is scrubbed (`Mixer.evaluate`), falls to a weight that
-   *  counts for nothing — its clock moving or held — or loses its listener in a graph: Unreal's
-   *  `NotifyEnd`. A close an update makes is told once it ended, with its events and laps, before
-   *  its ends (`onFinished`); one a page makes — a stop, a seek, a scrub — at once.
+  /** Told each window of its clip as it closes, with its name — one a move of its clock opened, as
+   *  `onEvent` tells, whether one listens or not —: once a move or a seek leaves the clock outside
+   *  it, or as the action stops, fades out, is paused (`playingNow` false: by its mixer's next
+   *  update), is scrubbed (`Mixer.evaluate`), falls to a weight that counts for nothing — its clock
+   *  moving or held — or loses its listener in a graph: Unreal's `NotifyEnd`. A close an update
+   *  makes is told once it ended, with its events and laps, before its ends (`onFinished`); one a
+   *  page makes — a stop, a seek, a scrub — at once.
    *  @defaultValue null */
   onEventEnd: ((name: string, action: Action) => void) | null = null
   /** Told each lap its time starts again: a repeat's start, a ping-pong's turn. */
@@ -196,8 +197,7 @@ export class Action {
    *  (`actionEvents.ts`'s `marksOf`); `undefined` until it first walks them. */
   _marks: Float64Array | undefined = undefined
   // Its numbers, as the engine's modules read and write them each frame: plain fields, never
-  // through the accessors below, which are calls V8 may not inline and whose number it then boxes;
-  // each a number from the first, so a store never boxes it (`handOver.ts`).
+  // through the accessors below, each a number from the first (`handOver.ts`).
   /** @internal Its layer (`layer`). */ _layer = 0
   /** @internal Its weight (`weight`). */ _weight = 1
   /** @internal Its speed (`timeScale`). */ _timeScale = 1
@@ -437,7 +437,8 @@ export class Action {
   }
   /** Where in the clip the action stands, by its loop mode. */
   clipTime() {
-    return clipTimeOf(this.clip, this.loop, this._time)
+    clockOf(this)
+    return handed[CLIP_AT]
   }
 }
 

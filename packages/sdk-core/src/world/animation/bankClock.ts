@@ -43,10 +43,9 @@ type Held = {
  *  frame walks nothing that makes an iterator. */
 const clocks: Held[] = []
 
-/** `times[i]` brought into its track, `lengths[i]` long, in place — a number a call takes or gives
- *  back is boxed where the optimiser does not inline it (`handOver.ts`) —: wrapped when it loops —
- *  into `[0, length)`, 0 for a track of no length —, held at its ends otherwise (`clamp`'s, as the
- *  optimiser's own operations). */
+/** `times[i]` brought into its track, `lengths[i]` long, in place (`handOver.ts`): wrapped when it
+ *  loops — into `[0, length)`, 0 for a track of no length —, held at its ends otherwise (`clamp`'s
+ *  expression). */
 function wrapInto(times: Float64Array, lengths: Float64Array, i: number, looping: boolean) {
   const position = times[i],
     length = lengths[i]
