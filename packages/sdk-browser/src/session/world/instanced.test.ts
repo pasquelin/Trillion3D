@@ -232,6 +232,27 @@ test('composed, its placements follow its world: a move sends one matrix, a writ
   assert.equal(seat.batch.rows!.live[0], 0, 'none drawn')
 })
 
+test('an instanced mesh the session refuses to link while its kernels compile is written whole at each move, and linked at a move after they landed', () => {
+  const { trees, seat, seats } = placedTrees()
+  const scene = object.group().add(trees)
+  let compiled = false
+  const composer: PoseComposer = { key: scene, epoch: 0, link: () => compiled }
+  const poses = createWorldPoses()
+  const moveTo = (x: number) => {
+    trees.position.x = x
+    poses.moved(trees)
+    poses.apply(scene, seats, noModels(), () => {}, composer)
+  }
+  moveTo(1)
+  moveTo(3)
+  assert.deepEqual(rowOf(seat, 1), [5, 10, 1], 'refused: every row written again at its move')
+  compiled = true
+  moveTo(4)
+  const before = seat.batch.rows!.matrices.slice()
+  moveTo(5)
+  assert.deepEqual(seat.batch.rows!.matrices, before, 'linked: its world alone, no row written')
+})
+
 test('an instanced mesh holding no rows yet writes and links nothing', () => {
   const trees = instanced(4)
   // Seated in a batch no session holds: it waits, its rows not made.

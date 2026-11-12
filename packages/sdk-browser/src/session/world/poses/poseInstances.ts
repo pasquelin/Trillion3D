@@ -45,8 +45,9 @@ function instanceLinks(mesh: PageInstancedMesh, seat: Seat, from: number, to: nu
 
 /** Writes `mesh`'s rows whole and links them under its world, when the session composes. The
  *  CPU writes every matrix still: the placement tree orders the placements by them and boxes them
- *  first (`placementTree.ts`). The update ranges a hand write named after its `needsUpdate` are
- *  spent with it. */
+ *  first (`placementTree.ts`) — and a link the session refuses (`PoseComposer.link`) leaves them
+ *  as written, its next write linking them. The update ranges a hand write named after its
+ *  `needsUpdate` are spent with it. */
 function writeWhole(
   state: PoseState,
   frame: PoseFrame,
@@ -58,12 +59,16 @@ function writeWhole(
   dropInstanceMarks(state, mesh as Object3D as Mesh)
   mesh.instanceMatrix.clearUpdateRanges()
   writeInstances(state, mesh, seat, shown, 0, last)
-  const { composer } = frame
-  if (!composer || last < 0) {
+  const { composer } = frame,
+    world = mesh.matrixWorld.elements
+  if (
+    !composer ||
+    last < 0 ||
+    composer.link(mesh, world, instanceLinks(mesh, seat, 0, last), true) === false
+  ) {
     dropLink(state, mesh)
     return
   }
-  composer.link(mesh, mesh.matrixWorld.elements, instanceLinks(mesh, seat, 0, last), true)
   const switches = offsetSwitchesOf(mesh)
   state.composed.set(mesh, shown)
   state.composedCasting.set(mesh, nodeCasting(mesh, switches))

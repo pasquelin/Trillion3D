@@ -1,32 +1,56 @@
 /**
- * THE COMPOSITION'S FRAME (`gpuCompose.ts`): its kernels, asked off the thread, and the links, the
- * parents' worlds sent once a frame, each only when it moved.
+ * THE COMPOSITION'S FRAME (`gpuCompose.ts`): its kernels, made ahead off the thread, and the links,
+ * the parents' worlds sent once a frame, each only when it moved.
  */
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import { packDoubles, PACKED_MATRIX_WORDS } from '../../../../math/src/float/splitDouble.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
+import { askedWhileLoading } from '../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { COMPOSE_ROOTS_WGSL, COMPOSE_WORLDS_ENTRY, COMPOSE_WORLDS_WGSL } from './gpuComposeWgsl.ts'
 import type { ComposeState } from './gpuComposeState.ts'
 import { createComposeGpu, type ComposeGpu } from './gpuComposeGpu.ts'
 import { writeBufferRuns } from '../../geometry/dag/runWrites.ts'
 
-/** The worlds' and the roots' kernels, once a device, compiled off the thread: asked at a frame's
- *  entry once a parent holds a link (`askComposedPlacements`), the frames held until they landed,
- *  so the frame that composes binds them compiled. */
+/** The worlds' and the roots' kernels, once a device, compiled off the thread: started with what no
+ *  frame waits for (`startComposeKernels`), so the first parent that moves finds them made, and a
+ *  parent takes its first links only once both landed (`takesLinks`): the frame that composes binds
+ *  them compiled, and none is ever held on them after the session's first image. */
 export const composeKernels = {
   roots: autoKernel('Trillion3D compose roots', COMPOSE_ROOTS_WGSL, 'main'),
   worlds: autoKernel('Trillion3D compose worlds', COMPOSE_WORLDS_WGSL, COMPOSE_WORLDS_ENTRY),
 }
 
-/** Asks the kernels the next frame binds once a parent holds a link
- *  (`../../frame/loop/framePipelines.ts`); nothing while none does. */
-export function askComposedPlacements(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (!rt.compose?.parentIds.size) return
-  composeKernels.roots(device).ask()
-  composeKernels.worlds(device).ask()
+/**
+ * Both kernels started on `device`, no frame waiting for them: by prepare once every program the
+ * first image binds landed, and by each frame entry (`startProgramsAhead`). Every session's,
+ * whatever its scene holds now: the composition is the path of any parent that moves — a loaded
+ * model, an instanced mesh, a partition's core node, a node whose children are seated leaf meshes —,
+ * which a page, the editor or the physics may bring or move at any frame; two kernels compiled once
+ * a device, off the thread, is all a scene that never composes pays. O(1) once they landed.
+ */
+export function startComposeKernels(device: GPUDevice) {
+  composeKernels.roots(device).start()
+  composeKernels.worlds(device).start()
+}
+
+/**
+ * Whether a parent may take its first links on `device` now: both kernels compiled — or, before
+ * the session drawing on it showed its first image, both asked, that image waiting for them
+ * (`askedWhileLoading`). After the first image a kernel not compiled is started, never asked: no
+ * frame is held, and the links are refused until both landed — the caller writes the rows as any
+ * row, the CPU's product of the same factors, and links them at a later call. A kernel the device
+ * refused takes none either, while it is tried again.
+ */
+export function takesLinks(device: GPUDevice) {
+  const roots = composeKernels.roots(device),
+    worlds = composeKernels.worlds(device)
+  if (roots.ready && worlds.ready) return true
+  const started = askedWhileLoading(device, roots)
+  askedWhileLoading(device, worlds)
+  return !started && !roots.refused && !worlds.refused
 }
 
 /** Slot `p`'s world packed in doubles. */

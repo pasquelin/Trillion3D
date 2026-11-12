@@ -6,8 +6,11 @@ import { PACKED_MATRIX_WORDS } from '../../../../math/src/float/splitDouble.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { composeWebgpuPlacements } from './gpuCompose.ts'
-import { askComposedPlacements } from './gpuComposeFrame.ts'
-import { pipelinesCompiling, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  pipelinesSettled,
+} from '../../lighting/deferred/compileLedger.ts'
 import { session, turn } from './composeSession.fixture.ts'
 
 test("a parent's turn advances the cut's world revision on the frame it moved, and only then", async () => {
@@ -44,14 +47,12 @@ test('a parent unlinked and linked anew starts from its new world: no motion fro
   assert.equal(frame(), linked + 1, 'linked at its new world: the cut is told once')
 })
 
-test('the compose kernels are asked once a parent links rows, the frames held until they compiled off the thread', async () => {
+test('before the first image a parent’s first links are taken and ask the compose kernels, the frames held until they compiled off the thread', async () => {
   const { rt, rows, frame, device, compiled } = session()
-  askComposedPlacements(rt, device)
-  assert.equal(pipelinesCompiling(device), false, 'no link, nothing asked')
+  Object.assign(rt.gpu, { device })
   const links = [0, 1].map((index) => ({ rows, index, local: turn(0) }))
-  composeWebgpuPlacements(rt, {}, turn(0), links, true)
-  askComposedPlacements(rt, device)
-  assert.equal(pipelinesCompiling(device), true, 'the next frame is held on them')
+  assert.equal(composeWebgpuPlacements(rt, {}, turn(0), links, true), true, 'taken')
+  assert.equal(pipelinesCompiling(device), true, 'the next frame is held on them, as the image is')
   await pipelinesSettled(device, true)
   assert.equal(pipelinesCompiling(device), false)
   frame()
@@ -62,6 +63,22 @@ test('the compose kernels are asked once a parent links rows, the frames held un
     { sync: 0, async: 2 },
     'the worlds and roots kernels, off the frame, once',
   )
+})
+
+test('after the first image a parent’s first links are refused while the compose kernels compile, started and never asked, and taken once both landed', async () => {
+  const { rt, rows, device, compiled } = session()
+  Object.assign(rt.gpu, { device })
+  noteFirstImage(device)
+  const parent = {},
+    links = [0, 1].map((index) => ({ rows, index, local: turn(0) }))
+  assert.equal(composeWebgpuPlacements(rt, parent, turn(0), links, true), false, 'refused')
+  assert.equal(rt.compose!.parentIds.size, 0, 'no slot taken: the rows are the caller’s')
+  assert.equal(pipelinesCompiling(device), false, 'no frame held on them')
+  assert.deepEqual(compiled, { sync: 0, async: 2 }, 'both started')
+  await pipelinesSettled(device)
+  assert.equal(composeWebgpuPlacements(rt, parent, turn(0), links, true), true, 'taken')
+  assert.deepEqual([...rt.compose!.parentOf], [0, 0], 'both rows follow it')
+  assert.equal(pipelinesCompiling(device), false, 'none ever asked')
 })
 
 test('the compose passes make their groups once, then only when a buffer one names is replaced', async () => {

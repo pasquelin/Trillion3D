@@ -122,13 +122,16 @@ export interface EngineSceneUpdates extends PlacementGrowth {
   updatePlacementRuns(rows: PlacementRows, pairs: ArrayLike<number>, runs: number): void
   /** Rows `links` follow `parent`, whose world is `world`; the engine composes them on the
    *  GPU. `whole`: they are every row that follows it, none unlinks it; otherwise rows it holds,
-   *  at a new local matrix. */
+   *  at a new local matrix. False where it took none: a parent holding none yet, while the kernels
+   *  that compose them compile after the session's first image — started, no frame held
+   *  (`placement/compose/gpuComposeFrame.ts`, `takesLinks`) —; its rows are then the caller's to
+   *  write, as with no composition, and a later call links them. */
   composePlacements(
     parent: object,
     world: ArrayLike<number>,
     links: readonly PlacementLink[],
     whole: boolean,
-  ): void
+  ): boolean
   /** The cut's world cells while it packs the world DAG of `roots` (`GpuSelection.world`), which a
    *  partition's plan tells what each HLOD 0 cell wants; `undefined` while none packs it, or it
    *  packs another's: the cut draws one. */

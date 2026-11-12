@@ -18,14 +18,17 @@ export type PoseComposer = {
    * `parent`'s world is `world`, and rows `links` follow it, each at its local matrix — views read
    * during the call, never kept. `whole`: they are every row that follows it, any other it held is
    * the CPU's again — none at all unlinks it, its world unread —; otherwise they are children that
-   * moved on their own under a parent it holds.
+   * moved on their own under a parent it holds. False where the session took none — a parent's
+   * first, while its composition's kernels compile (`Engine.composePlacements`) —: the rows stay
+   * the world's to write, as with no composer, and the parent's next write links them again. A
+   * composer that answers nothing takes them.
    */
   link(
     parent: object,
     world: ArrayLike<number>,
     links: readonly PlacementLink[],
     whole: boolean,
-  ): void
+  ): boolean | void
 }
 
 /** No links, no world: an unlink, or a parent's world sent alone. */

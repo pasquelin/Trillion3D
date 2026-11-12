@@ -206,7 +206,7 @@ function writePose(
   model: LoadedModel,
   shown: boolean,
   dress: ModelDress | undefined,
-  composes?: (draws: ModelDraws, row: number) => void,
+  composes?: (draws: ModelDraws, row: number) => boolean,
 ): ModelDraws {
   const draws = held.get(model.record)!,
     row = placementIndex(model)
@@ -219,9 +219,9 @@ function writePose(
     return draws
   }
   const world = model.matrixWorld.elements,
-    // A matrix is written only where no session exists to compose it: the pose it opens on.
-    matrices = !composes
-  composes?.(draws, row)
+    // A matrix is written only where no session composes it: none exists — the pose it opens on —,
+    // or it took none of the links (`PoseComposer.link`).
+    matrices = !composes?.(draws, row)
   // The nodes of its graph this placement hides — a hidden node of its own, and its subtree.
   const hides = (placing.hides = placementHides(model))
   placing.model = model
@@ -309,13 +309,14 @@ export function createWorldModels(ranks: WorldRanks) {
      *  from it, shown as `shown` says and none its placement hides (`placementHides`); cost: the
      *  meshes it draws, once for each move of the model or of one of its nodes, and the nodes it
      *  built and a walk of its graph once one of those nodes was shown or hidden. `composes`,
-     *  asked once the graph is current, links the rows to the session's composition: then no
-     *  matrix is written, the composition gives it where it is read. Without it, no session
-     *  exists to compose them: the rows are written as the pose the session opens on. */
+     *  asked once the graph is current, links the rows to the session's composition, true where
+     *  it took them: then no matrix is written, the composition gives it where it is read.
+     *  Without it, or refused, no session composes them: the rows are written whole, the pose the
+     *  session opens on or the one it draws until it composes them. */
     pose(
       model: LoadedModel,
       shown: boolean,
-      composes?: (draws: ModelDraws, row: number) => void,
+      composes?: (draws: ModelDraws, row: number) => boolean,
     ): ModelDraws | undefined {
       if (!placed.has(model)) return undefined
       return writePose(held, model, shown, dresses.get(model), composes)
