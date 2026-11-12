@@ -377,6 +377,35 @@ function createReducedStart(programs: Pipelines, targets: AnalysisTargets) {
   }
 }
 
+/** The analysis's members that read its `targets`, each an accessor `joined` keeps as one: their
+ *  bytes, shape, size, grid and views. */
+function targetMembers(targets: AnalysisTargets) {
+  return {
+    get bytes() {
+      return targets.bytes
+    },
+    /** The shape the targets were made for, none before `allocate`. */
+    get shape() {
+      return targets.shape
+    },
+    /** The size the targets are made at, 0 × 0 before `allocate`. */
+    get width() {
+      return targets.width
+    },
+    get height() {
+      return targets.height
+    },
+    /** The grid the shading analysis runs on, its targets' size and step (`gridSizeOf`). */
+    get shading() {
+      return targets.shading
+    },
+    /** The views of the targets the history update reads (`TAA_BINDINGS`). */
+    get views() {
+      return targets.views
+    },
+  }
+}
+
 /** The encoding of the measures taken before the translucency is composed onto an image: false, none
  *  encoded, before the targets are made. */
 function createMeasureEncoding(
@@ -439,29 +468,7 @@ export async function createTaaAnalysis(
     groups.clear()
     measures.clear()
   })
-  return joined({
-    get bytes() {
-      return targets.bytes
-    },
-    /** The shape the targets were made for, none before `allocate`. */
-    get shape() {
-      return targets.shape
-    },
-    /** The size the targets are made at, 0 × 0 before `allocate`. */
-    get width() {
-      return targets.width
-    },
-    get height() {
-      return targets.height
-    },
-    /** The grid the shading analysis runs on, its targets' size and step (`gridSizeOf`). */
-    get shading() {
-      return targets.shading
-    },
-    /** The views of the targets the history update reads (`TAA_BINDINGS`). */
-    get views() {
-      return targets.views
-    },
+  return joined(targetMembers(targets), {
     /** Makes the targets at `w × h` for the history `shape`, the former ones dropped (the histories
      *  start empty), and asks the programs it runs beyond the pass's own (`shapeStages`). */
     allocate(w: number, h: number, shape: AnalysisShape) {
