@@ -251,6 +251,16 @@ export function webgpuSourceAsked(
   return sameSelectionUniforms(adopted.uniforms, rt.run.selectionUniforms) ? 'asked' : 'moved'
 }
 
+/** The packed pages row `row` of `rows` draws from — its root's first (`packedBase`) and how many
+ *  —, none for a row no root reads (`EngineSceneUpdates.sourceSpan`): where a proof finds a mesh
+ *  among the pages an image drew from, read apart from any rule of its hand-over. */
+export function webgpuSourceSpan(rt: WebgpuPagesRuntime, rows: PlacementRows, row: number) {
+  const { selectionRoots } = rt.layout
+  const root = selectionRoots[rootRankOfRow(selectionRoots, rows, row)]
+  const base = root?.packedBase
+  return root && base !== undefined && !shut(rt) ? { base, count: root.pages.length } : undefined
+}
+
 /** Which of `pages`, packed from `base`, are still to land: none, only pages the image does not ask
  *  for, or one it asks for (`WebgpuResidencySets.asks`). A page given up for good has landed: no
  *  wait ends with it. */

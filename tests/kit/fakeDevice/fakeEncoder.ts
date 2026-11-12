@@ -1,4 +1,4 @@
-import { simulateComputeDispatch, type ComputeBind } from './fakeCompute.ts'
+import { simulateComputeDispatch, type ComputeBind, type FakeImage } from './fakeCompute.ts'
 import { createUsageScope } from './scopeRules.ts'
 import type {
   FakeCopy,
@@ -44,6 +44,8 @@ export type EncoderRecords = {
   textureCopies: FakeTextureCopy[]
   textureBufferCopies: FakeTextureBufferCopy[]
   resolves: FakeResolve[]
+  /** Each image of the camera's cut, in order: the pages it drew from (`FakeImage`). */
+  images: FakeImage[]
 }
 
 /**
@@ -109,7 +111,15 @@ export function createFakeCommandEncoderFactory(
           act(
             kernel?.(entryPoint, bind, offsets) ??
               (() =>
-                simulateComputeDispatch(pipeline, bind, packed, offsets, call.direct, call.rows)),
+                simulateComputeDispatch(
+                  pipeline,
+                  bind,
+                  packed,
+                  offsets,
+                  call.direct,
+                  call.rows,
+                  records.images,
+                )),
           )
         }
         return taking(

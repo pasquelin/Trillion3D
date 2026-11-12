@@ -123,6 +123,10 @@ export interface EngineSceneUpdates extends PlacementGrowth {
    *  (`session/world/seats.ts`): an assembly and a model's placement wait on every page
    *  (`sourceResident`). */
   sourceAsked?(rows: PlacementRows, row: number): SourceAsked
+  /** The packed pages row `row` of `rows` draws from, its first and how many; none for a row no
+   *  root reads (`append/webgpuAppend.ts`, `webgpuSourceSpan`): what the world's proofs find a mesh
+   *  by among the pages an image drew from. */
+  sourceSpan?(rows: PlacementRows, row: number): { base: number; count: number } | undefined
   /** Moves a named node of the prepared scene; applied to the next frame, without allocation (R8). */
   setTransform(nodeName: string, matrix: Float32Array): void
   /** `setTransform` on nodes of the prepared scene the host holds, sixteen floats each, one pass. */
