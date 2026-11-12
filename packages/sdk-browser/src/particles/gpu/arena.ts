@@ -4,6 +4,7 @@
 // (`stepEncode.ts`), as Niagara's GPU dispatch steps the instances of one emitter script together. A
 // buffer that must hold more is grown by the engine's one growth by copy (`grownByCopy`).
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { PARTICLE_FLOATS } from '../../../../sdk-core/src/fluids/particles.ts'
 import { grownByCopy } from '../../gpu/core/tableGrowth.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
@@ -60,7 +61,7 @@ const partialBytes = (slots: number) => partialsAt(slots) * 8
 
 /** An arena on `device` holding `slots` slots at first, `most` at the most. */
 export function createArena(device: GPUDevice, slots: number, most: number) {
-  const room = Math.min(Math.max(FIRST_SLOTS, slots), most),
+  const room = clamp(slots, FIRST_SLOTS, most),
     { STORAGE, COPY_DST, COPY_SRC, INDIRECT } = GPUBufferUsage
   return {
     device,
