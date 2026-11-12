@@ -225,6 +225,11 @@ test('what glTF or the compiler would refuse is told, never written', async () =
     { name: 'never', time: NaN },
     { name: 'shrunk', time: 0.2, duration: -1 },
     { name: 'kept', time: 0.3, duration: 0 },
+    // A clip read from JSON may hold `null` for no duration: an instant, as the compiler reads it.
+    JSON.parse('{ "name": "unset", "time": 0.4, "duration": null }'),
+    // −0 is written 0: the compiler keeps the clip's order at one time.
+    { name: 'first', time: 0 },
+    { name: 'nought', time: -0 },
   ]
   const clip = animation.clip('bad', 1, refused, { events })
   const { glb, skipped } = await scene.exportGlb(undefined, { animations: [clip] })
@@ -237,5 +242,12 @@ test('what glTF or the compiler would refuse is told, never written', async () =
     ...[0, 1, 2, 3].map((at) => ['bad', 'animation-event', `events[${at}]`]),
   ])
   assert.equal(json.animations![0].channels.length, 1, 'the first position track alone')
-  assert.deepEqual(json.animations![0].extras, { events: [{ name: 'kept', time: 0.3 }] })
+  assert.deepEqual(json.animations![0].extras, {
+    events: [
+      { name: 'kept', time: 0.3 },
+      { name: 'unset', time: 0.4 },
+      { name: 'first', time: 0 },
+      { name: 'nought', time: 0 },
+    ],
+  })
 })
