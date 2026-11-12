@@ -159,7 +159,8 @@ export function frustumFarPlane(
     storeUnitPlane(out, at, RAW_FAR, 0)
     return
   }
-  out.set(RAW_FAR, at)
+  // One word at a time, as `storeUnitPlane` writes: no builtin copy between kinds of array.
+  for (let c = 0; c < 4; c++) out[at + c] = RAW_FAR[c]
 }
 
 /** The signed distance of `(x, y, z)` to the plane `a, b, c, d` stored at `p[at]` — a distance
