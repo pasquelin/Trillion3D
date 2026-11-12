@@ -41,7 +41,10 @@ import { FIELD_RANGES } from '../../../packages/sdk-core/src/world/fields/fieldR
 import { HUMAN_BODY } from '../../../packages/sdk-core/src/collision/characterSettings.ts'
 import { HEAD_DEFAULTS } from '../../../packages/sdk-browser/src/camera/controls/look.ts'
 import { ARM_DEFAULTS } from '../../../packages/sdk-browser/src/camera/controls/characterArm.ts'
-import { SPRING_ARM_DEFAULTS } from '../../../packages/sdk-core/src/collision/springArmDefaults.ts'
+import {
+  SPRING_ARM_DEFAULTS,
+  SPRING_ARM_RULES,
+} from '../../../packages/sdk-core/src/collision/springArmDefaults.ts'
 import { fieldPasses } from '../../../packages/sdk-core/src/world/fields/fieldOwners.ts'
 import type { PassOwner } from '../../../packages/sdk-core/src/world/fields/fieldTypes.ts'
 import { declaredLiterals, type ObjectType } from '../../sdkApi/object-fields.ts'
@@ -282,6 +285,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
   CharacterSettings: spread(HUMAN_BODY),
   HeadSettings: spread(HEAD_DEFAULTS),
   CharacterArmSettings: spread(ARM_DEFAULTS),
-  SpringArmSettings: spread(SPRING_ARM_DEFAULTS),
+  // Its numbers bounded as Unreal clamps them (`SPRING_ARM_RULES`).
+  SpringArmSettings: { ...spread(SPRING_ARM_DEFAULTS), ranges: [SPRING_ARM_RULES] },
   ...PASS_MAKERS,
 }

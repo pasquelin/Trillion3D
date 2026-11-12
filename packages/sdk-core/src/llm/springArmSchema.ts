@@ -1,8 +1,9 @@
 /**
  * The schema of the engine's spring arm (`world.controls.arm…`, a possessed pawn's `arm`): each
- * field's kind, meaning, unit and whether it may be unset as its declaration says them — the
- * table printed from `SpringArmSettings` (`OBJECT_DEFAULTS_SCHEMA.fields.SpringArmSettings`), the
- * one source of them —, at Unreal's arm component's default (`SPRING_ARM_DEFAULTS`), the
+ * field's kind, meaning, unit and whether it may be unset as its declaration says them, and the
+ * bounds of its numbers as Unreal clamps them (`SPRING_ARM_RULES`) — the table printed from
+ * `SpringArmSettings` (`OBJECT_DEFAULTS_SCHEMA.fields.SpringArmSettings`), the one source of
+ * them —, at Unreal's arm component's default (`SPRING_ARM_DEFAULTS`), the
  * character's said where it differs (`CHARACTER_ARM_DEFAULTS`), as `RAGDOLL_SCHEMA` publishes a
  * ragdoll's. The table holds no node, so the node the arm hangs from (`armParent`) is said here,
  * and the names of the probe's channel are the engine's list (`COLLISION_CHANNELS`), whose
