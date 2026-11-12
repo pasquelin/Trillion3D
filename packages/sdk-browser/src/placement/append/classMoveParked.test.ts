@@ -175,3 +175,14 @@ test('a generation parked before its rows grew, which no move back can draw agai
     'short of the new row for good: its bytes let go',
   )
 })
+
+test('the last blended source let go leaves the transparent pass: its items drawn no more, the pass off', async () => {
+  const surface = surfaceOf(0.5)
+  const source = rowSource(surface)
+  const { rt } = await movingSession([source])
+  assert.equal(drawnBlendItems(rt.blendState), 1, 'its item drawn')
+  source.rows!.live[0] = 0
+  releaseWebgpuPlacements(rt, source)
+  assert.equal(drawnBlendItems(rt.blendState), 0, 'let go for good: the pass prepares nothing')
+  assert.ok(rt.layout.selectionRoots[0].retired, 'its root parked for good')
+})
