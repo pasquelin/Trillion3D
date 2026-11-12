@@ -135,20 +135,25 @@ export function createGpuDecode(device: GPUDevice, copies = false) {
   const layout = device.createBindGroupLayout({ entries: computeBufferEntries(kinds) })
   const planLayout = device.createBindGroupLayout({ entries: computeBufferEntries(PLAN_KINDS) })
   const stages = createDecodeStages(device, layout, planLayout, copies)
+  // Each pass's stages in the order they run, one list a pass made once (`chain`), and every stage
+  // of the decode (`ready`): a frame's reads walk them, never make them.
+  const chains = stages.map((s) => [s.plan, s.decode, s.deformPlan] as const)
+  const all = chains.flat()
+  // A compiled pipeline stays compiled (`PreparedPipeline.ready`): once all are, the answer is kept.
+  let compiledAll = false
   const { group, planGroup } = createDecodeGroups(device, layout, planLayout, kinds.length)
   return joined({
-    /** Whether every stage is compiled. */
+    /** Whether every stage is compiled: a pure read, it starts nothing, makes nothing — the binning
+     *  and the shadow casters ask it at each frame (`decodeOf`, `vsmProject.ts`). */
     get ready() {
-      return stages.every((s) => s.plan.ready && s.decode.ready && s.deformPlan.ready)
+      if (compiledAll) return true
+      for (let at = 0; at < all.length; at++) if (!all[at]!.ready) return false
+      return (compiledAll = true)
     },
-    /** The stages of `pass`'s decode, for `chainReady`. */
-    chain: (pass: RasterPass) => {
-      const s = stages[pass]!
-      return [s.plan, s.decode, s.deformPlan]
-    },
+    /** The stages of `pass`'s decode, for `chainReady`: the same list at each frame. */
+    chain: (pass: RasterPass) => chains[pass]!,
     /** Settles once every stage is compiled; rejects when the device refuses one. */
-    prepare: () =>
-      Promise.all(stages.flatMap((s) => [s.plan, s.decode, s.deformPlan].map((p) => p.prepare()))),
+    prepare: () => Promise.all(all.map((stage) => stage.prepare())),
     /** The plan and the decode of `pass` over `inputs`, then the plan of its deformation, in `compute`. */
     encode(compute: GPUComputePassEncoder, pass: RasterPass, inputs: DecodeInputs) {
       const s = stages[pass]!
