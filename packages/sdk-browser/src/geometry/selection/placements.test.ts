@@ -3,14 +3,8 @@
 // did — empty roots included, ranks past the packing none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  openBuckets,
-  PLACEMENT_BUCKET_SHIFT,
-  postPackedBases,
-  rootOfPacked,
-  type PlacementIndex,
-} from './placements.ts'
-import { bucketsOf, lastAtMost } from '../../../../math/src/scalar/search.ts'
+import { openBuckets, postPackedBases, rootOfPacked, type PlacementIndex } from './placements.ts'
+import { lastAtMost } from '../../../../math/src/scalar/search.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { identityRoots } from './placements.fixture.ts'
 
@@ -46,6 +40,9 @@ test('the index holds a word a root and a word a bucket, whatever the pages', ()
     assert.equal(rootOfPacked(index, 50 * pages - 1), 49)
   }
 })
+
+/** A root of `n` pages. */
+const pagesOf = (n: number) => ({ pages: { length: n } as unknown[] })
 
 /** The root the binary search over all the bases gives: what the lookup answered before buckets. */
 const searched = (index: PlacementIndex, packed: number) =>
@@ -94,21 +91,24 @@ test('roots placed one by one keep their buckets with no rebuild', () => {
       packedCount: 0,
       bucketRoot: new Int32Array(0),
     }
+    const counts: number[] = []
     for (let root = 0; root < room; root++) {
       const from = index.packedCount
       index.baseOfRoot[root] = from
-      index.packedCount += next() < 0.3 ? 0 : Math.floor(next() * 40)
+      counts.push(next() < 0.3 ? 0 : Math.floor(next() * 40))
+      index.packedCount += counts[root]
       openBuckets(index, root, from)
       assertEqualEverywhere(index, `layout ${layout}, root ${root}`)
       // The table is the rebuilt one, not merely one a scan can still correct.
-      const fresh = bucketsOf(index.baseOfRoot, index.packedCount, PLACEMENT_BUCKET_SHIFT)
+      const fresh = postPackedBases(counts.map(pagesOf)).bucketRoot!
       assert.deepEqual(index.bucketRoot!.subarray(0, fresh.length), fresh, `buckets, root ${root}`)
     }
   }
 })
 
 test('the last root, roots of no page at either end and a bucket edge on a base', () => {
-  const edge = 2 ** PLACEMENT_BUCKET_SHIFT
+  // The ranks a bucket covers, read off a packing of exactly 2^20 ranks.
+  const edge = 2 ** 20 / postPackedBases([pagesOf(2 ** 20)]).bucketRoot!.length
   for (const counts of [
     [0, 0, edge, 0, 0, edge, 0],
     [edge, edge, edge],
