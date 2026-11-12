@@ -1,8 +1,20 @@
 import { posix } from 'node:path'
-import { analyzeEntries, type ExportRow, writeGenerated } from './sdk-api-model.ts'
+import {
+  analyzeEntries,
+  type ExportEntry,
+  type ExportRow,
+  writeGenerated,
+} from './sdk-api-model.ts'
 import { DOCUMENTED_GAPS } from './sdk-api-documented.ts'
 
 const rows = [...analyzeEntries(), ...DOCUMENTED_GAPS]
+
+/** The rows `entry` exports, each as that entry exports it (`ExportRow.kinds`): a class the
+ *  browser exports and the Node entry names as a type alone is a type of the Node facade. */
+const rowsOf = (entry: ExportEntry, where: (row: ExportRow) => boolean = () => true) =>
+  rows
+    .filter((row) => row.entries.includes(entry) && where(row))
+    .map((row) => ({ ...row, kind: row.kinds?.[entry] ?? row.kind }))
 
 // Categories follow the folders of `packages/sdk-core/src/`: each facade file re-exports one area.
 const CATEGORY_RULES: [string, RegExp][] = [
@@ -45,7 +57,7 @@ function exportLines(selected: ExportRow[], facade: string): string {
   return `${lines.join('\n')}\n`
 }
 
-const common = rows.filter((row) => row.entries.includes('core'))
+const common = rowsOf('core')
 const categories = [...new Set(common.map(category))].sort()
 for (const name of categories)
   await writeGenerated(
@@ -60,9 +72,7 @@ await writeGenerated(
   `${categories.map((name) => `export * from './${name}.ts';`).join('\n')}\n`,
 )
 
-const browserOnly = rows.filter(
-  (row) => row.entries.includes('browser') && !row.entries.includes('core'),
-)
+const browserOnly = rowsOf('browser', (row) => !row.entries.includes('core'))
 // The browser facade is split like the common one, by area — the session's page words, the
 // diagnostics, the geometry's and the world's classes, the families a page loads on first use
 // (`api/`: their handles' types), the fluids' (the particles' and the water's specs and
@@ -112,18 +122,12 @@ await writeGenerated(
     exportLines(shadowing, 'packages/sdk/browser.ts'),
   ].join('\n'),
 )
-const nodeOnly = rows.filter((row) => row.entries.includes('node') && !row.entries.includes('core'))
+const nodeOnly = rowsOf('node', (row) => !row.entries.includes('core'))
 await writeGenerated(
   'packages/sdk/node.mts',
   `export * from './common/index.ts';\n${exportLines(nodeOnly, 'packages/sdk/node.mts')}`,
 )
 // The LLM kit is its own subpath, `trillion3d/llm`: kept out of the entries above so the CDN core
 // does not carry it.
-await writeGenerated(
-  'packages/sdk/llm.ts',
-  exportLines(
-    rows.filter((row) => row.entries.includes('llm')),
-    'packages/sdk/llm.ts',
-  ),
-)
+await writeGenerated('packages/sdk/llm.ts', exportLines(rowsOf('llm'), 'packages/sdk/llm.ts'))
 await writeGenerated('packages/sdk/index.ts', "export * from './common/index.ts';\n")

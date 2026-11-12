@@ -23,7 +23,10 @@ type ExportKind = 'value' | 'type' | 'both'
 
 export interface ExportRow {
   name: string
+  /** How the first entry that exports it does; `kinds`, how each does — a class one entry exports
+   *  and another names as a type alone (`typeOnly`). */
   kind: ExportKind
+  kinds?: Partial<Record<ExportEntry, ExportKind>>
   module: string
   entries: ExportEntry[]
   identity: string
@@ -110,6 +113,7 @@ export function analyzeEntries(): ExportRow[] {
           .replace(`${posixPath(REPOSITORY_ROOT)}/`, ''),
       }
       row.entries.push(entry)
+      row.kinds = { ...row.kinds, [entry]: exportKind(symbol, checker) }
       rows.set(key, row)
     }
   }
