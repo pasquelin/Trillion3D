@@ -38,6 +38,35 @@ function bodiesOf(ids: SlotIds, nodes: ReadonlySet<Object3D>, out: number[]) {
 /** The owners of the body slots, by engine id. */
 type SlotIds = ReturnType<typeof createSimulatedIds<SlotOwner, Uint8Array>>
 
+/** What an engine id names, read from the owner of its slot (`of`): each `null` once its body left
+ *  that slot, so the id of a slot's earlier body names nothing. */
+function namedBy(of: SlotIds['of']) {
+  return {
+    /** The mesh an engine id names, or `null`. */
+    meshOf(id: number) {
+      const owner = of(id)
+      return owner && 'mesh' in owner ? owner.mesh : null
+    },
+    /** The `physics` the mesh's body an engine id names was made with, or `null`: the one its
+     *  events are told to, whatever the mesh holds since — `null`, or another not made yet. */
+    physicsOf(id: number) {
+      const owner = of(id)
+      return owner && 'mesh' in owner ? owner.physics : null
+    },
+    /** The model whose cooked tile or body an engine id names — a ragdoll's root for one of its
+     *  parts —, or `null`. */
+    modelOf(id: number) {
+      const owner = of(id)
+      return owner && 'model' in owner ? owner.model : null
+    },
+    /** The node an engine id names — a page's mesh, or the model of a cooked body —, or `null`. */
+    objectOf(id: number) {
+      const owner = of(id)
+      return owner ? nodeOf(owner) : null
+    },
+  }
+}
+
 /**
  * The one owner of each body slot, read by engine id (`createSimulatedIds`), so the id of a slot's
  * earlier body, in a tick or a ray's hit, names nothing. `meshes` is the page's column of it, by
@@ -81,28 +110,7 @@ export function createBodySlots(size: number) {
       const owner = ids.at(index)
       return owner && 'mesh' in owner ? owner.physics : null
     },
-    /** The mesh an engine id names, or `null`. */
-    meshOf(id: number) {
-      const owner = of(id)
-      return owner && 'mesh' in owner ? owner.mesh : null
-    },
-    /** The `physics` the mesh's body an engine id names was made with, or `null`: the one its
-     *  events are told to, whatever the mesh holds since — `null`, or another not made yet. */
-    physicsOf(id: number) {
-      const owner = of(id)
-      return owner && 'mesh' in owner ? owner.physics : null
-    },
-    /** The model whose cooked tile or body an engine id names — a ragdoll's root for one of its
-     *  parts —, or `null`. */
-    modelOf(id: number) {
-      const owner = of(id)
-      return owner && 'model' in owner ? owner.model : null
-    },
-    /** The node an engine id names — a page's mesh, or the model of a cooked body —, or `null`. */
-    objectOf(id: number) {
-      const owner = of(id)
-      return owner ? nodeOf(owner) : null
-    },
+    ...namedBy(of),
     /** Pushes onto `out` the engine id of every body whose node is one of `nodes`: a page's mesh,
      *  a model's cooked tiles, bodies and soft bodies, a ragdoll's parts by its root. */
     bodiesOf: (nodes: ReadonlySet<Object3D>, out: number[]) => bodiesOf(ids, nodes, out),
