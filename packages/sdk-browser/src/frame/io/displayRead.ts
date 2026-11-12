@@ -1,5 +1,8 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import type { WebgpuGpuState } from '../backend/state/gpu.ts'
 import { viewGpu } from '../backend/state/view.ts'
+import type { ComposeSource } from '../../lighting/deferred/deferred.ts'
+import type { ComposedImage } from '../../lighting/deferred/program.ts'
 
 /** What of a view's GPU share says which display holds its image (`freshDisplay`). */
 type DisplayShare = Pick<
@@ -10,9 +13,13 @@ type DisplayShare = Pick<
 /**
  * Makes the display texture the image last shown before a reader copies it or the canvas is given
  * it again. An image composed straight onto the canvas (`canvasOnly`) left it behind: it is
- * composed once more from the same lit image, finishing group and uniforms, into the display
- * texture alone — no scene pass runs, so no history, clock or frame number moves and the pixels
- * are those the canvas got. Returns whether the display texture holds an image — a fact of the
+ * composed once more from what its record holds (`composingOnCanvas`) — the image it read, its size
+ * words —, into the display texture alone — no scene pass runs, so no history, clock or frame
+ * number moves and the pixels are those the canvas got, a frame of the view dropped since
+ * (`abandonFrameEncoder`) having written none. What it does not hold are the words the session's
+ * lighting keeps for every view, the exposure among them, as the last image encoded wrote them:
+ * the view's own while no other view draws between its images — one placed on its canvas makes it
+ * write its display (`placedOver`). Returns whether the display texture holds an image — a fact of the
  * display, what was last submitted into it (`displaySubmitted`), which a frame dropped leaves as it
  * was: targets just made hold none until an image composed for them is submitted — the device
  * granted them while the frames were held —, and are never presented, the canvas keeping the image
@@ -92,6 +99,52 @@ export function mainCanvasImage(rt: Pick<WebgpuPagesRuntime, 'gpu' | 'run' | 'vi
     image = shownDisplay(rt, main),
     [width, height] = main.displaySize
   return image && { image, width: width!, height: height! }
+}
+
+/**
+ * What the image being encoded is composed from where it goes to the canvas alone, written into the
+ * view's record the display's state does not name (`ImageScratch.canvas`) — the display's state once
+ * that image is submitted (`displaySubmitted`): `composed`'s views, the lit image itself where
+ * nothing was composed from it, and the size words of `source` copied. Never the view's scratch
+ * (`images.composed`), the size words' arrays nor the lit image the lighting is bound to, which the
+ * view's next image rewrites as it is encoded: dropped after its compose, it would leave the image
+ * submitted before them naming its own, an older image or other words composed again. Two records
+ * a view, refilled in turn: no image allocates one.
+ */
+export function composingOnCanvas(
+  gpu: Pick<WebgpuGpuState, 'images' | 'canvasOnly' | 'hdrView'>,
+  clear: GPUColor,
+  composed: ComposedImage | undefined,
+  asIs: boolean,
+  source: ComposeSource,
+) {
+  const [first, second] = gpu.images.canvas,
+    kept = gpu.canvasOnly === first ? second : first,
+    words = kept.source
+  kept.clear = clear
+  kept.asIs = asIs
+  kept.composed.color = composed?.color ?? gpu.hdrView!
+  kept.composed.finish = composed?.finish
+  kept.composed.fringes = composed?.fringes
+  const surface = source.surface ?? source.drawn
+  for (let axis = 0; axis < 2; axis++) {
+    words.drawn[axis] = source.drawn[axis]
+    words.shown[axis] = source.shown[axis]
+    words.surface[axis] = surface[axis]
+  }
+  return kept
+}
+
+/** Whether the main view is drawn and a view is placed at a rectangle of its canvas
+ *  (`world.addView({ rect })`): that view's present draws over what the main view's took that frame
+ *  and keeps nothing of it the frame after (`presentOn`), so the main view presents at each frame,
+ *  held or drawn, and writes its display, which that view puts back in a task the main view takes
+ *  no texture (`mainCanvasImage`): composed again inside that view's frame, it would read that
+ *  view's words. */
+export function placedOver({ active, main, persistent }: WebgpuPagesRuntime['views']) {
+  if (active !== main) return false
+  for (let at = 0; at < persistent.length; at++) if (!persistent[at]!.ownsCanvas) return true
+  return false
 }
 
 /**

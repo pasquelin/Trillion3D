@@ -1,7 +1,7 @@
 import type { ScreenReflection } from '../../../lighting/reflections/gpu.ts'
 import type { GpuPageCache } from '../../../geometry/pages/pool/pages.ts'
 import type { createGpuPresenter } from '../../../gpu/core/presentation.ts'
-import type { ComposeSource, createDeferredLighting } from '../../../lighting/deferred/deferred.ts'
+import type { createDeferredLighting } from '../../../lighting/deferred/deferred.ts'
 import type { ComposedImage } from '../../../lighting/deferred/program.ts'
 import type { OverlayFrame } from '../../../post/effects/webgpuKinds.ts'
 import type { SurfaceBuffer } from '../../../materials/surface/surfaceBuffer.ts'
@@ -37,22 +37,36 @@ import type { CloudViewGpu } from '../../../modules/sky/clouds/viewTargets.ts'
 import type { HairViewGpu } from '../../../hair/viewGpu.ts'
 
 /** GPU resources of the image: page cache, frame targets and presentation. */
-/** What an image composed onto the canvas alone was composed from (`composePass`'s arguments). */
+/** What an image composed onto the canvas alone was composed from (`composePass`'s arguments), its
+ *  own: the image it read — the lit image itself where nothing was composed from it —, its words
+ *  copied and its views named, never the view's scratch nor the lighting's binding, which the
+ *  view's next image rewrites (`../../io/displayRead.ts`, `composingOnCanvas`). */
 interface CanvasOnly {
   clear: GPUColor
-  composed: ComposedImage | undefined
+  composed: ComposedImage
   asIs: boolean
-  source: ComposeSource
+  source: { drawn: number[]; shown: number[]; surface: number[] }
 }
+
+/** A record of what an image composed onto the canvas alone was composed from, none written yet. */
+const canvasOnlyRecord = (): CanvasOnly => ({
+  clear: { r: 0, g: 0, b: 0, a: 1 },
+  composed: { color: undefined as unknown as GPUTextureView },
+  asIs: false,
+  source: { drawn: [1, 1], shown: [1, 1], surface: [1, 1] },
+})
 
 /** The images the passes after the lighting hand on, each rewritten by every image of the view: an image
  *  allocates none. They name the view's own textures, so they are the view's, never a module's — a
- *  second world, or view, would write its views into the ones the first keeps (`canvasOnly`). */
+ *  second world, or view, would write its views into the ones the first keeps. `canvas`: the two
+ *  records of what an image composed onto the canvas alone was composed from, written in turn — one
+ *  the display's state names (`canvasOnly`), the other the image being encoded's. */
 export interface ImageScratch {
   composed: ComposedImage
   resolved: ComposedImage & { half?: GPUTextureView }
   late: ComposedImage & { half?: GPUTextureView }
   overlay: OverlayFrame
+  canvas: readonly [CanvasOnly, CanvasOnly]
 }
 
 export interface WebgpuGpuState {
@@ -228,6 +242,7 @@ export const createImageScratch = (): ImageScratch => ({
   resolved: {} as ImageScratch['resolved'],
   late: {} as ImageScratch['late'],
   overlay: {} as OverlayFrame,
+  canvas: [canvasOnlyRecord(), canvasOnlyRecord()],
 })
 
 export function createWebgpuGpuState(viewport: readonly [number, number]): WebgpuGpuState {
