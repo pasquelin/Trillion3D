@@ -386,8 +386,9 @@ function composeImage(
   if (filter) endDisplayFilter(rt, filter, encoder, accumulated?.filter, shown)
   // The chain's passes after tone mapping, over the display image whole: an outline's line.
   encodeOverlayEffects(rt, device, encoder, shown)
-  // Composition and filter wrote the canvas what they wrote the display colour: it holds it. The
-  // difference's canvas holds no display colour: such a view is never held (`holdWebgpuFrame`).
+  // Composition and filter write the canvas what they write the display colour: it holds it once
+  // this image is submitted (`presenter.submitted`), never if it is dropped. The difference's
+  // canvas holds no display colour: such a view is never held (`holdWebgpuFrame`).
   if (difference && presentation) difference.encode(encoder, gpu.displayTexture!, presentation)
   else if (atlas && presentation) drawAtlasView(rt, device, encoder, presentation, gpu.displaySize)
   else if (presentation)

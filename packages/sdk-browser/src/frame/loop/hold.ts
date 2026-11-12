@@ -96,6 +96,8 @@ function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: boolean
     active.frame,
   )
   device.queue.submit([encoder.finish()])
+  // Submitted: what it drew is what the canvas holds (`canvasRecord`).
+  presenter.submitted()
   run.imageRevision++
   return presented
 }

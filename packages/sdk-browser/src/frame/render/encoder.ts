@@ -24,7 +24,7 @@ import { viewProj } from '../backend/helpers.ts'
 import { enginePose } from '../../camera/world.ts'
 import { composesOffscreen } from '../../diagnostic/experiments/gpuVariant.ts'
 import type { WebgpuPagesCore } from '../backend/runtime.ts'
-import { displaySubmitted } from '../io/displayRead.ts'
+import { displaySubmitted, keepCanvasImage } from '../io/displayRead.ts'
 import { queueSubmits, rawEncoder } from '../../gpu/core/sessionHandle.ts'
 import { distanceFieldsSubmitted } from '../../lighting/distanceField/frame.ts'
 import { hzbOcclusionSubmitted } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
@@ -204,7 +204,9 @@ function dropHeld(rt: WebgpuPagesCore, last: GPUCommandEncoder) {
 }
 
 /** Drops the open command buffer — with the parts a cut held before it (`cutImage`) — and settles the
- *  selection whose readback would have ridden in it. The passes they held never ran. */
+ *  selection whose readback would have ridden in it. The passes they held never ran: the display and
+ *  the canvas keep the image last submitted, which a canvas texture the frame took is given
+ *  (`keepCanvasImage`) — a task never ends on a canvas texture taken and left blank. */
 export function abandonFrameEncoder(rt: WebgpuPagesCore) {
   const { timing } = rt
   const dropped = timing.frameEncoder
@@ -220,6 +222,7 @@ export function abandonFrameEncoder(rt: WebgpuPagesCore) {
     () => dropSubmitted(dropped),
     () => settleFrameSelection(timing, false),
     () => settleTimedImage(rt, dropped, false, true),
+    () => keepCanvasImage(rt),
   ])
 }
 
