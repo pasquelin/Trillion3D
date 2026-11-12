@@ -23,9 +23,9 @@ async function dressedScene() {
   const second = placeModel(first)
   first.setMaterial('paint', material.meshStandard({ color: 0xff0000 }))
   scene.add(first, second)
-  // The world's clock, stepped by hand.
-  const clock = { now: 0 }
-  const contents = createWorldContents(scene, createWorldNotices(), () => clock.now)
+  // The world's clock in milliseconds, its slot stepped by hand.
+  const clock = new Float64Array(1)
+  const contents = createWorldContents(scene, createWorldNotices(), clock)
   contents.changed(scene)
   await contents.resolve()
   contents.seat()
@@ -112,7 +112,7 @@ test('a dress waits on its pages for the world’s steps, `LIVE_MS` of them at m
   await contents.joining
   // Each step counts 100 ms at most: a page in the background counts none.
   let steps = 0
-  for (; steps <= LIVE_MS / 100 && contents.handOver(session); steps++) clock.now += 100
+  for (; steps <= LIVE_MS / 100 && contents.handOver(session); steps++) clock[0] += 100
   assert.equal(steps, LIVE_MS / 100, 'waiting while the first step and the 299 next count 29.9 s')
   const rail = contents.models.drawsOf(second).rowed.at(-1) as ModelMeshSource
   contents.poses.apply(second.parent!, new Map(), contents.models, () => {})

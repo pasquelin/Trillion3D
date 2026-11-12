@@ -23,6 +23,13 @@ the held box — the first vertices joined to `maxBounds` when declared, else gr
 size — is written in place; one past it serves the same pages again in a larger box, nothing cut
 (`dynamicRead.ts`, `heldBox`). Culling bounds each page by its own vertices where they are, measured
 at each rewrite, grown by the farthest any moved from where its page was cut (`pageMotion.ts`).
+A geometry added before its page writes its lists, every vertex at one point, has triangles of no
+area: the cut links none of their edges — linked, each ran back every other, and the cut never
+came back — and holds every one of them, grouped by rank alone
+(`page-codec-wasm/src/clusters/links.rs`). The first rewrite that spreads them, within the held box
+or past it, cuts them anew where they lie (`dynamicRead.ts`, `fits`, `onePoint`), the mesh drawing
+its first pages until the new ones land; a triangle of no area among others, a terrain side
+collapsed onto its neighbour's, stays in its pages, free to spread in place.
 
 A geometry turns dynamic itself once changed on two consecutive frames, each change stamped with the
 frame it was made on as the world hears it (`session/world/contents.ts`, `stale`; `dynamic.ts`,

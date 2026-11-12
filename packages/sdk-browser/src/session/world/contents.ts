@@ -20,7 +20,7 @@ import { stepSpan } from './residentWait.ts'
 import { leave, settle, waits, type Arrival, type Leavings } from './leaving.ts'
 import type { Walks } from './models/modelArrivalCode.ts'
 import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
-import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
+import { msOn } from './quietWindow.ts'
 import {
   noticeFolds,
   noticeNotDrawn,
@@ -48,7 +48,7 @@ type Resolved = { cut: Cut; entry: MaterialEntry } | null
 export function createWorldContents(
   scene: Object3D,
   notices: WorldNotices,
-  clock?: () => number,
+  clock?: Float64Array,
   hooks: AssemblyHooks = {},
 ) {
   const state = newContentsState(scene, notices, clock, hooks)
@@ -184,8 +184,9 @@ type ContentsState = {
   seatEpoch: number
   /** The loaded models it lists, watched for their destroy (`createModelWatch`). */
   watch: ReturnType<typeof createModelWatch>
-  /** The clock its frames live, none for the wall clock (`createWorldContents`). */
-  clock: (() => number) | undefined
+  /** The clock its frames live, in milliseconds in its slot `[0]`, none for the wall clock
+   *  (`createWorldContents`). */
+  clock: Float64Array | undefined
   /** When the last hand-over that left a mesh, a dress or a change set waiting ran (`handOver`). */
   handed: number | undefined
   /** The meshes and models a change set took away while it brought others, drawn until those
@@ -284,7 +285,7 @@ function worldBatches(
 function newContentsState(
   scene: Object3D,
   notices: WorldNotices,
-  clock: (() => number) | undefined,
+  clock: Float64Array | undefined,
   hooks: AssemblyHooks,
 ): ContentsState {
   const cuts = createWorldCuts(notices, clock),
@@ -534,7 +535,7 @@ function handOver(state: ContentsState, session?: ModelSession) {
   // Counted on its frames' clock while a mesh, a dress or a change set waits (`stepSpan`): read
   // then alone.
   const waiting = state.batches.moving || state.dressing.waiting || state.leavings.length > 0
-  const t = waiting ? (state.clock?.() ?? cpuNow()) : 0,
+  const t = waiting ? msOn(state.clock) : 0,
     dt = waiting ? stepSpan(t, state.handed) : 0
   // Each step that makes a closure is called only while it has work: a function's context is made
   // as it starts, whatever it returns — an idle frame makes none.

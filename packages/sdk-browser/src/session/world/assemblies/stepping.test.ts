@@ -90,11 +90,11 @@ test('a placement that never settles holds a new group back no longer than WAIT_
 
 test("a world on a fixed time step reads the world's clock, not the wall clock", (t) => {
   t.mock.method(performance, 'now', () => 123_456)
-  let seconds = 0
-  const parts = { clock: () => seconds * 1000 } as Parameters<typeof newAssemblyState>[0]
+  const clock = new Float64Array(1)
+  const parts = { clock } as Parameters<typeof newAssemblyState>[0]
   const state = newAssemblyState(parts)
   assert.equal(quietNow(state), 0)
-  seconds = 0.5
+  clock[0] = 500
   assert.equal(quietNow(state), QUIET_MS, "the world's half second: a quiet time")
   const wall = newAssemblyState({} as Parameters<typeof newAssemblyState>[0])
   assert.equal(quietNow(wall), 123_456, 'with no world clock, the wall clock')
