@@ -94,6 +94,7 @@ export function finishVsmFrame(rt: WebgpuPagesRuntime, encoder: GPUCommandEncode
     vsm.stats.invalidationThreads,
     vsm.state.cache.pressureBias,
     rendered,
+    vsm.state.cache.cacheEnabled,
   )
   finishVirtualShadowFrame(vsm.state, plan, rendered)
   vsm.renderedPlan = undefined
