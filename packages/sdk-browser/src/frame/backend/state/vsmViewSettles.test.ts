@@ -54,10 +54,10 @@ test("a view reads its own settle: another view that moves, or a capture drawn a
   assert.deepEqual(unsettled('', 'view1'), [true, true])
   settles.idle(10)
   assert.deepEqual(unsettled('', 'view1'), [false, false], 'a frame with no map settles both')
-  // A capture's view drawn aside, then gone: its settle leaves with it.
+  // A capture's view drawn aside, then released: its settle leaves with it.
   frame('view2', 11, 6, 1)
   assert.deepEqual(unsettled('', 'view2'), [false, true])
-  settles.keepOnly((view) => view !== 'view2')
+  settles.drop('view2')
   assert.equal(of('view2').renderedTotal, 0, 'a view drawn again later starts a settle anew')
 })
 
