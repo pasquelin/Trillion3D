@@ -29,6 +29,13 @@ Metal's, and lasts seconds for the large programs. So:
 - **The first frame waits only for what it binds** (`held`, asked); a candidate compiled ahead of
   the pass that will bind it (`started`) holds neither the prepare nor a frame: its pass draws once
   it lands, as a texture streams in.
+- **After the first image, a change swaps in, never holds**: the programs a run-time change needs
+  are started, the images going on without it, and the first image after they landed draws it — an
+  effect pass added (a depth of field's plan, `post/effects/webgpuDepthOfField.ts`; a bloom's
+  convolution, `post/effects/bloom/convolution/convolutionPrograms.ts`), a surface that came to
+  emit (the classes writing the emission layer, `frame/loop/framePipelines.ts`). A pipeline the
+  device refuses leaves the image without that change, said once (`pipeline-refused`), never asked
+  again by an image. What still holds a frame after the first image is listed below the steps.
 
 ## Open path
 
@@ -48,8 +55,19 @@ Metal's, and lasts seconds for the large programs. So:
 | 12  | Textures, blend resources, visibility programs: rasters, resolve classes per material class, decode and bins, Hi-Z, reflection kernels (candidates)                                                                                                                                                                                       | `frame/prepare/preparePhases.ts:103`–`105`, `frame/prepare/visibility.ts:94`–`117`            | the four visibility programs side by side                                                                                                                        |
 | 13  | Frame pipelines asked (`askFramePipelines(rt, true)`: what the first image binds, the effect chain's kinds and the fused velocity of a blur held too); direct lights; shadow (VSM) pipelines, global passes and the cut side by side; cover pages read; the blue noise's texture made, a white noise until its file lands                 | `frame/prepare/preparePhases.ts:127`–`136`, `frame/prepare/blueNoiseAsk.ts`                   | **Now** the noise's 3 MB are read at a low priority and awaited by no image, the light alone (was: awaited by the prepare)                                       |
 | 14  | The lit program; the compositions that finish its image asked, held; the compiles the first frame binds; then what no frame waits for started (`startProgramsAhead`: the cards' capture classes, the scene's displaced classes, the front and object-shadow stages, the reduced translucency's temporal steps, the water's subgroup list, the root boxes kernel and the composition's two kernels whatever the scene holds) | `frame/prepare/preparePhases.ts`, `frame/loop/framePipelines.ts`                              | **Now** only the asked ones (was every compile in flight, candidates included); the started ones issued after them, never sharing the compiler with them         |
-| 15  | Frames: each asks what it binds (`askFramePipelines`), by the options and the scene's content, never by the view, and starts what it does not wait for (`startProgramsAhead`); a frame is held while an asked one compiles, a started one never                                                                                           | `frame/loop/framePipelines.ts:121`, `frame/loop/deviceAnswer.ts:40`, `frame/loop/hold.ts:165` | held frames run no cut: streaming waits; only pipelines the frame binds hold it                                                                                  |
+| 15  | Frames: each asks what it binds (`askFramePipelines`), by the options and the scene's content, never by the view, and starts what it does not wait for (`startProgramsAhead`); a frame is held while an asked one compiles, a started one never; after the first image a change is swapped in, never held (below)                         | `frame/loop/framePipelines.ts:121`, `frame/loop/deviceAnswer.ts:40`, `frame/loop/hold.ts:165` | held frames run no cut: streaming waits; only pipelines the frame binds hold it                                                                                  |
 | 16  | First image withheld until the view loaded: cover, cut read back, records, cells shown                                                                                                                                                                                                                                                    | `frame/loop/firstImage.ts:38`, `frame/loop/unsettled.ts:148`                                  | the view's own streaming                                                                                                                                         |
+
+After the first image, a change whose programs compile is drawn once they landed, the images going
+on without it: an effect pass added, a bloom's convolution, a surface that came to emit (#1592); so
+are a value written in place that moves a surface into a class not compiled yet
+(`materials/table/materialHold.ts`), a shadowed lamp's per-light path, the first blended
+drawable's front and object-shadow stages, the sorted translucency's combination, the bounce's
+probes and the screen probes' kernels. Still asked, the frames held, as the last resort where no
+lesser program draws the same image meanwhile: a class a drawable came to wear anew, a displaced
+class streamed in before it landed, the lit programs of a light of a new key that no ready program
+lends for, a particle pool's routed draws, the fog, atmosphere and exposure passes, a scale step's
+temporal and pyramid programs, a guide, the bloom's dirt mask.
 
 ## Join path
 

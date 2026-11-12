@@ -8,3 +8,8 @@ The passes after tone mapping draw over the composed display image and the canva
 (`effects/outline/outlineWgsl.ts`) reads the visibility identifiers through the page table to each
 pixel's root (`pages[row].placement`) and one bit per root its objects' subtrees draw, then an
 exact separable distance in two passes scissored to the roots' projected boxes (`rootsRect.ts`).
+A pass added while the world plays holds no image: its kind loads, then the programs it binds — a
+depth of field's for its plan's constants, a bloom's convolution — are started, the image drawn
+without the pass until each landed (`arriving`), then with it on the next image; what reads the
+depth of field beside the image (the shadows' bias, the translucency's split) follows the same image
+(`drawnDepthOfField`, `WebgpuEffects.drawsKind`).

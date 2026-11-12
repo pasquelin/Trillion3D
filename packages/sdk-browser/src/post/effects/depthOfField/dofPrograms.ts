@@ -146,7 +146,9 @@ function spritePipelines(device: GPUDevice, layouts: Layouts, modules: Modules) 
  * The depth of field's programs, once a device: the shader modules, compiled and checked together, the
  * layouts, the samplers, and the pipelines each made once for what decides it — `compute(pass,
  * constants)` — and `sprites(constants)` for the draw of the scattered sprites; every pipeline is
- * prepared off the frame on first ask (`PreparedPipeline`), the frame waiting for it.
+ * started off the frame by the first image that binds it (`PreparedPipeline.start`), no frame
+ * waiting for it: that image is drawn without the depth of field until its plan's pipelines landed
+ * (`../webgpuDepthOfField.ts`).
  */
 export async function createDofPrograms(device: GPUDevice) {
   const layouts = dofLayouts(device)

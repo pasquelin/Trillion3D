@@ -15,6 +15,14 @@ import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { BLEND_SHADER } from '../gpu/core/shaderTexts.fixture.ts'
 import { appendAll } from '../../../math/src/sequence/lists.ts'
 
+/** A runtime drawing `chain`, whose depth of field's programs landed while `landed` says so
+ *  (`WebgpuEffects.drawsKind`). */
+function landedDrawing(chain: EffectChain, landed = () => true) {
+  const rt = drawing(chain)
+  Object.assign(rt.gpu, { effects: { drawsKind: landed } })
+  return rt
+}
+
 /** Every pass's bit: the filter word's passes. */
 const EVERY_PASS = poolPasses(
   (['beforeDepthOfField', 'afterDepthOfField', 'afterMotionBlur'] as const).map(
@@ -34,12 +42,15 @@ test('a surface names its pass; after the depth of field is the default', () => 
   assert.equal(translucencyPassBit('afterMotionBlur'), 8)
 })
 
-test('the image splits its layers by pass only with the depth of field drawn', () => {
+test('the image splits its layers by pass only with the depth of field drawn, its programs landed', () => {
   const chain = new EffectChain()
-  const rt = drawing(chain)
+  let landed = false
+  const rt = landedDrawing(chain, () => landed)
   assert.equal(splitsTranslucency(rt), false, 'no depth of field: no split')
   const lens = effect.depthOfField({ focusDistance: 3 })
   chain.add(lens)
+  assert.equal(splitsTranslucency(rt), false, 'its programs compile: drawn without it, unsplit')
+  landed = true
   assert.equal(splitsTranslucency(rt), true)
   Object.assign(rt.run, { diagnostic: 'xray' })
   assert.equal(splitsTranslucency(rt), false, 'a view that shows no effects has none')
@@ -47,7 +58,7 @@ test('the image splits its layers by pass only with the depth of field drawn', (
 
 test('with the depth of field drawn and layers in two passes, the draws are the pass before, then the others, each keeping its own', () => {
   const chain = new EffectChain()
-  const rt = drawing(chain)
+  const rt = landedDrawing(chain)
   const bit = translucencyPassBit
   rt.blendState.translucencyPasses = bit('beforeDepthOfField') | bit('afterDepthOfField')
   const lone = layerDraws(rt).map(({ at, active, only }) => [at, active, only])
@@ -90,7 +101,7 @@ function itemsOf(passes: number[], responsive = 0) {
 test('each draw of a split image reads a view of the items of its passes, past the view of every layer in the instance list', () => {
   const chain = new EffectChain()
   chain.add(effect.depthOfField({ focusDistance: 3 }))
-  const rt = drawing(chain)
+  const rt = landedDrawing(chain)
   const blendState = itemsOf([1, 2, 2])
   Object.assign(rt, { blendState })
   planFrameViews(rt)
@@ -120,7 +131,7 @@ test('each draw of a split image reads a view of the items of its passes, past t
 test('a draw that keeps every item reads the view of every layer, one that keeps none draws nothing', () => {
   const chain = new EffectChain()
   chain.add(effect.depthOfField({ focusDistance: 3 }))
-  const rt = drawing(chain)
+  const rt = landedDrawing(chain)
   const blendState = itemsOf([2, 2])
   Object.assign(rt, { blendState })
   // Pools of another pass make several draws, the items all in one.

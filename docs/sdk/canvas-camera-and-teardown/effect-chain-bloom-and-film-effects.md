@@ -2,6 +2,9 @@
 
 `world.effects`: ordered pass chain after temporal antialiasing, before the canvas.
 `world.effects.add(pass, index?)`, `remove(pass)`, `clear()` change it; settings show next frame.
+A pass added while the world plays shows once its programs compiled: the images go on without it
+meanwhile, never frozen (`metrics.heldOn` stays `null`, `metrics.programsAskedLate` counts its
+compiles), and the first image after they landed draws it.
 
 ## Bloom, vignette and local exposure
 

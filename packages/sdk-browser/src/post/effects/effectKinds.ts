@@ -60,6 +60,12 @@ export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
         if (held) track(device, arrivalOf(kind), true, `effect kind ${kind}`)
       }
     },
+    /** Whether the passes of `kind` draw on the image as it stands: the kind made, and every program
+     *  its passes bound at their last image landed (`landed`), where they wait for any. */
+    draws(kind: EffectKind) {
+      const implementation = made[kind]
+      return !!implementation && implementation.landed !== false
+    },
     /** Bytes of what every kind made holds. */
     get bytes() {
       let bytes = 0

@@ -57,6 +57,10 @@ export function createWebgpuEffects(
     ask: (chain: readonly EffectPass[], held: boolean) => kinds.ask(chain, held),
     /** Resolves once every program in compilation has arrived or failed. */
     settled: kinds.settled,
+    /** Whether the passes of a kind draw on the image: its programs made, and every one its passes
+     *  bound landed (`MadeKinds.draws`). What reads them beside the image follows it, so the image
+     *  drawn while they compile is the one without them. */
+    drawsKind: kinds.draws,
     /** Bytes of every target the chain holds: the pass targets and each kind's own. */
     get bytes() {
       return hdr.targets.bytes + kinds.bytes + materials.bytes

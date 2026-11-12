@@ -23,7 +23,7 @@ import { askTranslucencyVolume } from '../../lighting/translucency/frame.ts'
 import { askTranslucencyGi } from '../../lighting/translucencyGi/frame.ts'
 import { askScreenProbes } from '../../lighting/bounce/screen/frame.ts'
 import { log } from '../../diagnostic/events/log.ts'
-import { takeRefusals } from '../../lighting/deferred/compileLedger.ts'
+import { compiledOrSwapped, takeRefusals } from '../../lighting/deferred/compileLedger.ts'
 import { askDeviceNoise } from '../prepare/blueNoiseAsk.ts'
 import { askExposure } from '../../post/exposure/frame.ts'
 import { askFinish } from '../../post/finish/frame.ts'
@@ -44,6 +44,7 @@ import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
 import { sceneHoldsCards } from '../../lighting/surfaceCache/frame.ts'
 import { startOnePassVariants } from '../../lighting/shadows/vsm/frame/onePassAhead.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** The class set each census last asked its classes of. */
@@ -56,9 +57,12 @@ const layerOwed = (rt: WebgpuPagesRuntime) =>
 
 /**
  * The census's classes, asked of the set in place once taken anew or once the set was replaced (a
- * feedback variant installed). Once the image needs the layer (`wantsEmissiveAo`: a surface of the census can emit or
- * occlude) and the set does not write it, they are asked of the set writing it (`withEmissiveAo`) alone, which
- * replaces the set once all are compiled. Nothing is read or allocated while nothing moved.
+ * feedback variant installed). Once the image needs the layer (`wantsEmissiveAo`: a surface of the
+ * census can emit or occlude) and the set does not write it, they are compiled in the set writing it
+ * (`withEmissiveAo`) alone (`layeredReady`) — before the session's first image the frames wait for
+ * them; after it the images go on with the set in place, without the layer, each landing drawing
+ * the view again (`programLanded`) —, which replaces the set at the first frame entry that finds
+ * them all compiled. Nothing is read or allocated while nothing moved.
  */
 function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt,
@@ -79,10 +83,7 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
   if (layerOwed(rt)) {
     const layered = classes.withEmissiveAo()
-    let ready = true
-    for (const key of census.keys) ready = layered.of(key).ask().ready && ready
-    for (const key of displacedKeys(rt)) ready = layered.displaced(key).ask().ready && ready
-    if (!ready) return
+    if (!layeredReady(rt, device, layered)) return
     // The drawn view's surfaces take the layer before the resolve (`followEmissiveAo`).
     vis.shadeClasses = layered
     vis.writesEmissiveAo = true
@@ -98,6 +99,21 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
     const cards = vis.shadeClasses!.cards()
     for (const key of presentClassKeys(vis.cardClasses)) cards.of(key).ask()
   }
+}
+
+/** Whether every class of the census, and every displaced class of the scene, is compiled in the set
+ *  writing the emission layer `layered`, each not compiled swapped in (`compiledOrSwapped`): asked
+ *  before the session's first image, which waits for it; started after it, no frame waiting — the
+ *  set in place draws meanwhile, a page's read waits for it (`swapsSettled`), its landing draws the
+ *  view again (`programLanded`). */
+function layeredReady(rt: WebgpuPagesRuntime, device: GPUDevice, layered: ShadeClasses) {
+  const { gate } = rt.run
+  let ready = true
+  for (const key of rt.vis.shadeCensus!.keys)
+    ready = compiledOrSwapped(device, layered.of(key), gate, CAUSE.programLanded) && ready
+  for (const key of displacedKeys(rt))
+    ready = compiledOrSwapped(device, layered.displaced(key), gate, CAUSE.programLanded) && ready
+  return ready
 }
 
 /** The capture's class set and the census revision whose classes it last started (`startCardClasses`). */
@@ -150,7 +166,10 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * (`preparing`) the first image waits for the kinds of the effect chain and the compositions that
  * finish it too, drawn whole; one that a stand-in draws the same image without, or that only a later
  * image binds, is started by each frame entry, no frame held, and by prepare once every program the
- * first image binds landed (`startProgramsAhead`). Every ask is keyed by the options and what the
+ * first image binds landed (`startProgramsAhead`). After the first image the classes writing the
+ * emission layer are swapped in (`compiledOrSwapped`), and after prepare the programs an effect pass
+ * needs are started, not asked: the image is drawn without them until they landed, then with them,
+ * never held. Every ask is keyed by the options and what the
  * scene holds, never by what is in view: prepare asks them the same way before the first frame, and
  * a frame after the first image finds them asked (`../../session/world/programsAhead.test.ts`). A
  * session lost, or not prepared, asks nothing.
@@ -270,7 +289,7 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
   askScreenProbes(rt, device)
   askExposure(rt, device)
   askFinish(rt, device, preparing)
-  askEffectPrograms(rt, device)
+  askEffectPrograms(rt, device, preparing)
   askEffectChain(rt, device, preparing)
   askVelocity(rt, device)
   askFusedVelocity(rt)
