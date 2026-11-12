@@ -35,10 +35,10 @@ are not here: [`lights.json`](lightsjson.md#lightsjson) reads lights, and no nod
   Writes `rust/compiler/tables/motion/events.rs:clip_events`; reads
   `browser/scene/host/prepared/motion.ts:clipsOf`.
 - An animation's `length`: only a clip a channel of which outlasts those of `channels` has it —
-  one of no node nor extension, which `channels` leaves out (a clip of events alone,
+  one of no node, which `channels` leaves out (a clip of events alone,
   [Clip events](../compiler/clip-events.md#clip-events)) —: the last key of its glTF animation's
-  channels (an `f32`'s shortest decimal), a channel whose target an extension names
-  (`KHR_animation_pointer`) not counted; an unaware reader reads a clip as long as its channels.
+  channels (an `f32`'s shortest decimal), a channel whose target `KHR_animation_pointer` names not
+  counted; an unaware reader reads a clip as long as its channels.
   Writes `rust/compiler/tables/motion.rs:animation_table`; reads
   `browser/scene/host/prepared/motion.ts:clipsOf`.
 - Versions: `SCENE_TABLES_VERSION` 12, `NODE_TABLE_VERSION` 7, `MATERIAL_TABLE_VERSION` 6,

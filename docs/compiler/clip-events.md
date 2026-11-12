@@ -39,13 +39,15 @@ counts as none written. Each is reported as an `ANIMATION_EVENT_IGNORED` warning
 compile's `tables` step, naming the animation and the event's place in its list; the clip, its
 other events and the job go on.
 
-**Past the clip's end.** glTF makes a clip as long as its last key. A channel whose target an
-extension names (`KHR_animation_pointer`, a material's or a light's value animated) is that
-extension's, which the engine does not play: as glTF counts only the channels a reader does not
-ignore, its keys lengthen no clip. An event at or after the clip's end is moved onto it, so it is
-told as each lap ends rather than never, as Unreal moves a notify past its sequence's end. A clip
-made on the page with an event past its `duration` is told at its end the same way, so a clip
-exported and compiled again tells its events where it did.
+**Past the clip's end.** glTF makes a clip as long as its last key. A channel whose target
+`KHR_animation_pointer` names (a material's or a light's value animated) is that extension's, which
+the engine does not play: as glTF counts only the channels a reader does not ignore, its keys
+lengthen no clip. Any other key of a channel's `target.extensions` names no target the engine
+reads: a channel of no node carrying one holds the clip's length as the export's does. An event at
+or after the clip's end is moved onto it, so it is told as each lap ends rather than never, as
+Unreal moves a notify past its sequence's end. A clip made on the page with an event past its
+`duration` is told at its end the same way, so a clip exported and compiled again tells its events
+where it did.
 
 **Writing them from the engine.** `scene.exportGlb(root, { animations: [clip] })` writes each
 clip's events in this layout ([glTF export](../engine/gltf-export.md#gltf-export)), and keeps the

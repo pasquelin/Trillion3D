@@ -63,9 +63,9 @@ struct Channel {
 }
 
 /// A clip as every reader takes it (`channels`): its channels that move a node, their last key
-/// (`played`), its length — glTF's, the last key of those and of each channel of no node nor
-/// extension (a clip of events alone) —, and each such channel of no node whose keys did not read,
-/// by its rank and why (`channels::tell_unread`).
+/// (`played`), its length — glTF's, the last key of those and of each channel of no node but an
+/// animation pointer's (a clip of events alone) —, and each such channel of no node whose keys did
+/// not read, by its rank and why (`channels::tell_unread`).
 #[derive(Default)]
 struct Channels {
     moving: Vec<Channel>,
