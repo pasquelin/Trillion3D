@@ -11,13 +11,13 @@ export type PartitionSourceFields = Pick<
   'enabled' | 'priority' | 'targetState' | 'targetBehavior'
 >
 /** A field of a source a form names. */
-type SourceField = keyof PartitionSourceFields
+export type PartitionSourceField = keyof PartitionSourceFields
 /** What field `N` holds; any field's value where the name is read at run time. */
-export type PartitionSourceFieldValue<N extends string> = N extends SourceField
+export type PartitionSourceFieldValue<N extends string> = N extends PartitionSourceField
   ? PartitionSourceFields[N]
-  : PartitionSourceFields[SourceField]
+  : PartitionSourceFields[PartitionSourceField]
 /** What field `N` takes; a value read at run time, checked there, where the name is. */
-export type PartitionSourceFieldInput<N extends string> = N extends SourceField
+export type PartitionSourceFieldInput<N extends string> = N extends PartitionSourceField
   ? PartitionSourceFields[N] | null
   : unknown
 
@@ -35,7 +35,7 @@ export interface PartitionSourceByName {
    */
   get<N extends string>(
     source: PartitionSource,
-    field: KnownName<N, SourceField>,
+    field: KnownName<N, PartitionSourceField>,
   ): PartitionSourceFieldValue<N>
   /**
    * Writes the field `field` of `source` at once, through its member; `null` gives it back its
@@ -46,7 +46,7 @@ export interface PartitionSourceByName {
    */
   set<N extends string>(
     source: PartitionSource,
-    field: KnownName<N, SourceField>,
+    field: KnownName<N, PartitionSourceField>,
     value: PartitionSourceFieldInput<N>,
   ): void
 }
