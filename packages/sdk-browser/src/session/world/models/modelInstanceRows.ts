@@ -166,7 +166,7 @@ export function instanceRowsWriter(
 export function parkInstanceRows(draws: InstanceDraws, model: ModelInstances) {
   const first = placementIndex(model),
     end = first + placementRows(model)
-  for (const source of draws.rowed) source.forget(first, end)
+  for (let s = 0; s < draws.rowed.length; s++) draws.rowed[s]!.forget(first, end)
   draws.world?.rows.live.fill(0, first, end)
   const copies = families.modelCopies.get()
   // What its copies carried is cleared before the rows it took of its model's one cell go back.
