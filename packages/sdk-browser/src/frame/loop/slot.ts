@@ -7,6 +7,7 @@ import { frameTargetsAwaited } from '../prepare/targetGrant.ts'
 import { abandonFrameEncoder, submitColorCopy } from '../render/encoder.ts'
 import { readsAfterHeld } from '../io/displayRead.ts'
 import type { KeptComposition } from '../../lighting/deferred/deferred.ts'
+import { flightSent } from '../framePace.ts'
 import { presentHeld } from './present.ts'
 
 /** The main image owed at its slot while a frame drawn before it went on, and that frame's submit
@@ -87,6 +88,7 @@ export function presentAtSlot(
     run.presentDue = NaN
   }
   if (!skips) run.presentFrom = slot ? at : NaN
+  rt.views.main.scale.flight.begun = skips ? NaN : at
 }
 
 /** The owed image put on the canvas, then the frame held for it sent behind it, each whatever the
@@ -129,7 +131,8 @@ function presentOwed(
 }
 
 /** The held image's `part` sent with the selection riding in it at the size it was drawn at, its
- *  image put on the canvas at its own slot (`presented`), then what follows its submit. */
+ *  image put on the canvas at its own slot (`presented`) and due when its frame's was (`held`),
+ *  then what follows its submit. */
 function sendPart(
   rt: WebgpuPagesRuntime,
   part: GPUCommandEncoder,
@@ -137,11 +140,46 @@ function sendPart(
   { width, height }: OwedImage,
   then: OwedImage['then'],
 ) {
-  const { timing, gpu } = rt
+  const { timing, gpu } = rt,
+    { flight } = rt.views.main.scale
   timing.frameEncoder = part
   timing.frameSelection = selection
-  submitColorCopy(rt, gpu.device!, part, height, width, true)
+  submitMain(rt, gpu.device!, part, height, width, true, flight.held)
   then?.(rt)
+}
+
+/** The image submitted (`submitColorCopy`), and where the device took it as a main image of the
+ *  ones it runs (`gpuFramesInFlight`), when it is `due` on the display (`flightSent`). */
+function submitMain(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  part: GPUCommandEncoder,
+  height: number,
+  width: number,
+  presented: boolean,
+  due: number,
+) {
+  const { run } = rt,
+    before = run.gpuFramesInFlight
+  submitColorCopy(rt, device, part, height, width, presented)
+  if (run.gpuFramesInFlight > before) flightSent(rt.views.main.scale.flight, due)
+}
+
+/** When the main image sent now is due on the display: the tick its frame began at and its delay,
+ *  the pace's `presentsAfter` and a refresh (`createFlight`); NaN for another view's image, an
+ *  image no tick began, a refresh not measured, or an image the pace does not space — shown as its
+ *  work ends, the device's queue bounded by the admission alone (`interactiveFrame.ts`
+ *  `deviceSaturated`), a loop with no GPU timer among them. The tick is read once, by its frame's
+ *  image. */
+function dueOf(rt: WebgpuPagesRuntime) {
+  const { views } = rt
+  if (views.active !== views.main) return NaN
+  const { scale } = views.main,
+    period = scale.refreshMs,
+    after = scale.presentsAfter,
+    due = period === null || after === 0 ? NaN : scale.flight.begun + (after + 1) * period
+  scale.flight.begun = NaN
+  return due
 }
 
 /** The main image's submit (`submitColorCopy`): held where an image is owed at its slot, `part` is
@@ -158,7 +196,8 @@ export function sendImage(
   presented: boolean,
 ) {
   const { timing, run } = rt,
-    { owed } = run
+    { owed } = run,
+    due = dueOf(rt)
   if (
     !owed ||
     !Number.isFinite(owed.due) ||
@@ -168,12 +207,13 @@ export function sendImage(
   ) {
     // An image sent now — one that takes the canvas itself — never goes before the one owed.
     if (owed && Number.isFinite(owed.due) && owed.part === undefined) release(rt, owed)
-    return submitColorCopy(rt, device, part, height, width, presented)
+    return submitMain(rt, device, part, height, width, presented, due)
   }
   owed.part = part
   owed.selection = timing.frameSelection
   owed.width = width
   owed.height = height
+  rt.views.main.scale.flight.held = due
   timing.frameEncoder = timing.frameSelection = undefined
 }
 

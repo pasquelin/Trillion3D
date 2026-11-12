@@ -87,6 +87,20 @@ test('one heavy image among sparse costs moves no schedule: 17.5 ms at 60 Hz, on
   assert.equal(control.presentsAfter, before, 'its delay')
 })
 
+test('one 100-ms image among 37-ms ones at 120 Hz keeps the schedule and its delay: the loop waits for the device to run out, two images late at most', () => {
+  // 4.56 refreshes, each image five on. The frame begun after the heavy one, before its lateness
+  // shows, is late behind it; the next begins on an idle device, at the schedule's delay.
+  const control = createScaleControl(undefined)
+  const { at } = run(control, 6, () => 37)
+  const before = control.presentsAfter
+  let frames = 0
+  const spiked = run(control, 4, () => (frames++ === 20 ? 100 : 37), at)
+  const late = delaysOf(spiked).filter((delay) => delay !== before + 1)
+  assert.ok(late.length <= 2, `late ${late.join(' ')}`)
+  assert.equal(control.presentsAfter, before, 'its delay')
+  assert.deepEqual(cadence(spiked.begun.slice(-40)), new Set([4, 5]))
+})
+
 test('a cost that falls is followed within a window, as its mean falls', () => {
   const control = createScaleControl(undefined)
   const slow = run(control, 5, () => 30)

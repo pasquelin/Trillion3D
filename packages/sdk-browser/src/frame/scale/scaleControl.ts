@@ -1,6 +1,6 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createFrameCap, skipsDisplayFrame } from '../cadence.ts'
-import { paceTick, presentsAfter, slotPace, wantsCosts } from '../framePace.ts'
+import { createFlight, paceTick, presentsAfter, slotPace, wantsCosts } from '../framePace.ts'
 import { createRefreshClock } from '../refreshClock.ts'
 import { renderScaleBounds, type RenderScale } from './renderScaleOption.ts'
 import { createTargetCap, currentDisplay, FALLBACK_REFRESH_MS, PERIOD } from './scaleTargets.ts'
@@ -90,7 +90,9 @@ const askedOf = (follow: { readonly asked: RenderScale | undefined }) => ({
  * images (`../framePace.ts`), which a fixed scale then samples; `presentsAfter`, the refreshes
  * after its start the loop's image waits to be put on the canvas, the last before the next frame
  * can begin where the pace spaces the frames, or the one after where a frame begun before it holds
- * its submit (`../framePace.ts`, `../loop/slot.ts` `presentAtSlot`).
+ * its submit (`../framePace.ts`, `../loop/slot.ts` `presentAtSlot`); `flight`, when each main image
+ * the device still runs is due on the display, which the loop's admission reads
+ * (`../framePace.ts` `createFlight`).
  */
 export function createScaleControl(option: RenderScale | undefined, maxFrameRate?: number) {
   const display = currentDisplay(),
@@ -152,6 +154,7 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
     get presentsAfter() {
       return presentsAfter(cap.pace)
     },
+    flight: createFlight(),
     observe: observerOf(parts),
   })
   return control

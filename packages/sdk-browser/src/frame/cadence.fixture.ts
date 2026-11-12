@@ -2,6 +2,7 @@
 // `framePace.test.ts`): when each image is begun and shown.
 import type { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
+import { PAUSE_MS } from './refreshClock.ts'
 
 /** Images whose work the device runs at most: a frame is drawn once one of them is done, as the
  *  loop admits its frames (`loop/interactiveFrame.ts` `deviceSaturated`). */
@@ -37,9 +38,10 @@ type Page = {
  * A page for `seconds` on a display refreshing every `period` ms, from `at`: at each refresh `k` the
  * loop holds the frame while the control measures the display, else draws — begun late where the
  * main thread still runs the last frame's `cpu(k)` ms, the display's frame gone where they outlast
- * it — unless its display frame
- * is left out (`skips`) or the device still runs `QUEUED` images sent at an earlier tick (counted
- * in `saturated` where the pace would have drawn); the image costs `gpu(k, s)` ms of GPU time drawn
+ * it — unless the loop waits for the device to run out, from a refresh past the vsync of a paced
+ * image it still runs (`loop/interactiveFrame.ts` `waitsForDevice`), its display frame is left out
+ * (`skips`) or the device still runs `QUEUED` images sent at an earlier tick (counted in
+ * `saturated` where the pace would have drawn); the image costs `gpu(k, s)` ms of GPU time drawn
  * at scale `s` — the controller's where `steer`, else 1 —, begun once the main thread is done with
  * it and the images before it are. Each image goes on the canvas with its own submit, or
  * `presentsAfter` ticks later — before any frame drawn at that tick —, the device running that copy
@@ -60,11 +62,12 @@ export function run(
     { slotted = true, every = 1, given = () => true, present = 0 } = page
   const shown: number[] = [],
     begun: number[] = [],
-    sends: { sent: number; end: number }[] = [],
+    sends: { sent: number; end: number; due: number }[] = [],
     late: [number, number][] = [],
     owed: { image: number; due: number }[] = [],
     end = at.refresh + Math.round((seconds * 1000) / period)
-  let saturated = 0
+  let saturated = 0,
+    waits = Number.NaN
   /** The image owed first goes on the canvas at refresh `k`, behind the work submitted so far, its
    *  present's own work ahead of the work the run sends after it (`queued`). */
   const put = (k: number, queued = true) => {
@@ -85,9 +88,14 @@ export function run(
     if (lateBy >= period - 1e-9 || !given(k)) continue
     control.ticked(t)
     while (owed.length && owed[0].due <= k) put(k)
-    const alone = k < beside
+    const alone = k < beside,
+      running = sends.filter(({ sent, end }) => sent < t - 1e-9 && end > t + 1e-9)
+    // From a refresh past the vsync of a paced image the device still runs, till it ran them all.
+    if (Number.isNaN(waits) && running.length && t >= running[0].due + 0.5 * period) waits = t
+    if (running.length && t - waits < PAUSE_MS) continue
+    waits = Number.NaN
     if (control.skips(t, slotted, alone)) continue
-    if (sends.filter(({ sent, end }) => sent < t - 1e-9 && end > t + 1e-9).length >= QUEUED) {
+    if (running.length >= QUEUED) {
       saturated++
       continue
     }
@@ -102,9 +110,10 @@ export function run(
       at.busy = t + lateBy + ms
       control.noteCpu(ms)
     }
-    const sent = Math.max(at.busy ?? t, due * period)
+    const sent = Math.max(at.busy ?? t, due * period),
+      after = control.presentsAfter
     at.free = Math.max(at.free, sent) + cost
-    sends.push({ sent, end: at.free })
+    sends.push({ sent, end: at.free, due: after > 0 ? t + (after + 1) * period : Number.NaN })
     begun.push(t)
     // Shown as its work ends where its own submit takes the canvas; else rewritten at its tick (`put`).
     if (slotted && control.presentsAfter > 0)
