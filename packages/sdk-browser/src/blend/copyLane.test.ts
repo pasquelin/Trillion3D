@@ -77,13 +77,15 @@ test('the vertex stage writes the lane where a graph reads it, none elsewhere; t
   // Its items read through the copies' record (32 words); a module whose graphs read none, through
   // the record of 28 words it ever read.
   assert.match(copies, /random:f32,wpoCentre:vec3f,opacityClip:f32,fade:u32,\}/)
-  // A module whose graphs read none: the three weights, no fourth lane, no word of the copy read.
+  // A module whose graphs read none: the three weights, no fourth lane, no word of the copy read,
+  // the items through the record of 28 words. The page record's padding names its own `random`
+  // and `fade` (`PageInfo`), which every module declares: the item record alone is looked at.
   for (const none of [vertex([other]), vertex([])]) {
     assert.ok(none.includes('out.bary=cornerBarycentric(local%3u);'))
     assert.match(none, /@location\(6\) bary:vec3f/)
     assert.doesNotMatch(
       none,
-      /fn blendCopyLane|fn mgInstanceFadeOut|it\.random|it\.fade|random:f32/,
+      /fn blendCopyLane|fn mgInstanceFadeOut|\bit\.random|\bit\.fade|struct BlendItem\{[^}]*random:f32/,
     )
   }
   assert.match(
