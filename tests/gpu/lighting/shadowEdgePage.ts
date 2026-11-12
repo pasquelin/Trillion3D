@@ -2,7 +2,8 @@
 // worlds, a device each: with the edge test (`'test'`, the engine's), with the sixteen taps alone
 // (`'taps'`) and with the test's answers swapped (`'flip'`). Each world frames the scenes in turn, settles, and its
 // suns' and local lights' masks are read back word for word. The test's masks against the taps': every word the same.
-// Against the swapped answers': the pixels whose window the test answered, without a tap.
+// Against the swapped answers': the pixels whose window the test answered, without a tap — the suns' alone, the local
+// lights' pass taking no test (`projectionWgsl.ts`, `traceDeps`).
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
@@ -44,6 +45,27 @@ const sun = (at: [number, number, number]) => {
   made.position.set(...at)
   return made
 }
+/** Four hundred pebbles, flattened balls of 8 cm on a jittered grid 8 m across round (`x`, `z`), as the open world's bed. */
+const pebbles = (x: number, z: number) => {
+  const shape = geometry.sphere(0.08, 12, 12)
+  const stone = material.meshStandard({ color: '#9d8f7c' })
+  return Array.from({ length: 400 }, (_, k) => {
+    const mesh = object.mesh(shape, stone)
+    const [i, j] = [(k % 20) - 9.5, Math.floor(k / 20) - 9.5]
+    const [dx, dz] = [0.4 * i + 0.12 * Math.sin(7 * k), 0.4 * j + 0.12 * Math.cos(5 * k)]
+    mesh.position.set(x + dx, 0.03, z + dz)
+    mesh.scale.set(1.2, 0.7, 1)
+    return mesh
+  })
+}
+/** Eight shadowed point lamps on a ring 6 m round (`x`, `z`), 1.4 m high, reaching 9 m: the open world's. */
+const lamps = (x: number, z: number) =>
+  Array.from({ length: 8 }, (_, k) => {
+    const turn = (k / 8) * Math.PI * 2
+    const position: [number, number, number] = [x + 6 * Math.cos(turn), 1.4, z + 6 * Math.sin(turn)]
+    const color = k % 2 ? '#ffb45e' : '#8ec5ff'
+    return light.point({ color, intensity: 14, distance: 9, position })
+  })
 
 /** The generated scenes, side by side in one world under one sun: what each sets out, and the camera's place and aim
  *  that frames it. */
@@ -91,6 +113,14 @@ const SCENES = {
     camera: [
       [121.5, 4.2, 7.5],
       [120, 0.3, 0],
+    ],
+  },
+  /** The pebbles under a ring of eight lamps, the sun over them: several shadowed local lights at a pixel. */
+  lampRing: {
+    casters: () => [...pebbles(-150, 80), ...lamps(-150, 80)],
+    camera: [
+      [-147.8, 0.9, 83.2],
+      [-151, 0, 79],
     ],
   },
 }
@@ -200,8 +230,21 @@ const apart = (a: number[], b: number[], channels: number) => {
   return { words, pixels: pixels.size }
 }
 
-/** Each scene's reading: the words compared, those the test's masks differ by from the taps', and the pixels it
- *  answered without a tap and their share of the view. */
+/** The pixels whose local lights' mask holds two shares or more that let light through: four bits a light, `channels`
+ *  words a pixel (`maskFormat.ts`). */
+const twoLightsOf = (words: number[], channels: number) => {
+  let pixels = 0
+  for (let at = 0; channels > 0 && at < words.length; at += channels) {
+    let lights = 0
+    for (let c = 0; c < channels; c++)
+      for (let word = words[at + c]!; word !== 0; word >>>= 4) if (word & 15) lights++
+    if (lights >= 2) pixels++
+  }
+  return pixels
+}
+
+/** Each scene's reading: the words compared, those the test's masks differ by from the taps', the pixels it answered
+ *  without a tap and their share of the view, and the pixels two local lights or more reach. */
 export async function read() {
   const [tested, taps, flipped] = [
     await masksOf('test'),
@@ -226,6 +269,7 @@ export async function read() {
       },
       answered,
       share: { suns: answered.suns / pixels, locals: answered.locals / pixels },
+      twoLights: twoLightsOf(t.locals, t.channels),
     }
   })
 }

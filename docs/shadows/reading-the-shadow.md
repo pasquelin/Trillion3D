@@ -29,9 +29,12 @@ next coarser level mapped; where none holds it, it is lit.
 A light of no ray (`shadowRayCountDirectional`, `shadowRayCountLocal` at 0) reads its map through
 the filter instead (`trace/traceFilteredWgsl.ts`): the sixteen texels around the receiver, each
 compared with the receiver's plane carried to the texel and lifted by half its climb. Only the
-pixels on a shadow's edge need them, and the projection finds the edge first, from the pool's edge
-bounds (`vsm/edgeBoundsWgsl.ts`: the nearest and the farthest depth of every 4×4 texels of a
-page's slice 0, rebuilt for the pages a frame cleared, drew or merged). For each tile its window's
+pixels on a shadow's edge need them, and the suns' projection finds the edge first, from the pool's
+edge bounds (`vsm/edgeBoundsWgsl.ts`: the nearest and the farthest depth of every 4×4 texels of a
+page's slice 0, rebuilt for the pages a frame cleared, drew or merged). The local lights'
+projection reads every tap: their windows, receivers near their light and often lit at a grazing
+angle, are seldom decided, and the test read before each one's taps cost more than it saved (the
+open world's eight lamps, `projection/projectionWgsl.ts:traceDeps`). For each tile its window's
 texels lie in, the plane's least and greatest over those texels are taken at the corners of their
 centres, widened by a rounding of 2⁻²⁰ of their terms' size that no order of the taps' own sums
 crosses (`trace/edgeRounding.test.ts`). Where the nearest depth of every tile lies under the

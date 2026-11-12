@@ -19,8 +19,8 @@
  * sun's depth and UV a unit of distance, a local map's at the receiver's distance from its light. The occluder distance
  * is the mean of the blocked texels' depths, weighted as they are.
  *
- * THE EDGE TEST (a host that binds the pool's edge bounds, `../edgeBoundsWgsl.ts`: the projection's passes, a blended surface's
- * trace on a device that grants it, `../../../direct/shadowTraceWgsl.ts`). Only the
+ * THE EDGE TEST (a host that binds the pool's edge bounds, `../edgeBoundsWgsl.ts`: the projection's suns' passes, a blended
+ * surface's trace on a device that grants it, `../../../direct/shadowTraceWgsl.ts`). Only the
  * pixels on a shadow's edge need the filter: before any tap, the window is compared through the bounds of the 4×4 tiles
  * its texels lie in (`vsmPcfEdge`). Where every texel it reads compares lit, the share is 1 without a tap; where every
  * one compares blocked, the weights are summed as the taps sum them without a read — for a receiver whose share alone is

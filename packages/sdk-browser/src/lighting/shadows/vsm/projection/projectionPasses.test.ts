@@ -170,6 +170,21 @@ test('the ray count that bounds the loop is the kind’s, a lane’s light not b
   }
 })
 
+test('the suns’ passes answer a window from the edge bounds before its taps; the local lights’ passes read every tap', () => {
+  const tested = (module: string) => module.includes('fn vsmPcfEdge(')
+  for (const input of ['gbuffer', 'strands', 'water'] as const)
+    assert.ok(tested(vsmSunsProjectionWgsl(LAYOUT, input)), `the suns’ pass over ${input}`)
+  const locals = {
+    onePass: LOCALS,
+    strands: vsmLocalsProjectionWgsl(LAYOUT, 'rg32uint', 'strands'),
+    perLight: vsmPerLightProjectionWgsl(LAYOUT),
+  }
+  for (const [pass, module] of Object.entries(locals))
+    assert.equal(tested(module), false, `the local lights’ ${pass} pass`)
+  // Every tap, as the local lights' pass read them before the bounds: the window's answer is the taps' own.
+  assert.match(functionsOf(LOCALS, ['vsmPcfWindow']), /let edge=VSM_PCF_TAPS;/)
+})
+
 test('a local light with no ray holds its filtered read and leaves the march, never the function', () => {
   const setup = functionsOf(LOCALS, ['vsmTraceLight'])
   assert.match(
