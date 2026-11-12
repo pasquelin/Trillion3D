@@ -80,6 +80,7 @@ export {
   defineModule,
   mergeModuleParts,
   resolveModuleOption,
+  withModuleData,
 } from '../../sdk-core/src/modules/descriptor.ts'
 export type {
   ModuleDecision,

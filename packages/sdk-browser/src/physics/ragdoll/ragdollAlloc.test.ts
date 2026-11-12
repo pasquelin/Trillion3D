@@ -10,8 +10,9 @@ import type { RagdollHandle } from './ragdoll.ts'
 import { fillRagdollHelper } from './ragdollHelper.ts'
 import type { PartControl } from './ragdollParts.ts'
 import { ReachControl } from './ragdollReach.ts'
+import { placed } from './ragdollReach.fixture.ts'
 import { nearestPart, STRIKES_UNMADE } from './ragdollStrikes.ts'
-import type { Ragdoll, RagdollGuides } from './ragdollTypes.ts'
+import type { RagdollGuides } from './ragdollTypes.ts'
 
 const gc = gcOf()
 
@@ -46,16 +47,9 @@ function leastBytesPerCall(run: () => void) {
   return least
 }
 
-/** A humanoid's ragdoll on the page, made: its parts framed where they stand. */
-function made(): Ragdoll {
-  const page = ragdollPage()
-  const { ragdoll } = page.place()
-  page.frame()
-  return ragdoll
-}
-
 test('a hit finds the part it strikes making no vector (no module)', () => {
-  const ragdoll = made()
+  // Made: its parts framed where they stand.
+  const { ragdoll } = placed()
   const parts = ragdoll.parts as readonly PartControl[],
     point = [0.3, 1.4, 0.1]
   // Each part's capsule measured on scratch: what is left is the numbers the VM boxes. Five
@@ -65,7 +59,7 @@ test('a hit finds the part it strikes making no vector (no module)', () => {
 })
 
 test('lookAt, aim and grab called each frame on a still or a moving point make nothing (no module)', () => {
-  const ragdoll = made()
+  const { ragdoll } = placed()
   const crate = new Object3D()
   crate.position.set(0.5, 1, 0)
   const still = new Vector3(0.3, 1.5, 2),
@@ -92,7 +86,7 @@ test('lookAt, aim and grab called each frame on a still or a moving point make n
 })
 
 test('a reflex, a damping and a shot reaction checked each frame make no string (no module)', () => {
-  const ragdoll = made()
+  const { ragdoll } = placed()
   // The name a refusal tells, joined each call as it was, is some 24 to 40 bytes.
   const checks = {
     reflex: () => void (ragdoll.reflexes.balance = 0.5),

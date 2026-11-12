@@ -1,9 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { OP } from '../../../../sdk-core/src/physics/layout.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import { gap, localOf, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
-import { ofOp, taken } from './ragdollWords.fixture.ts'
+import { madeIn } from './ragdollWords.fixture.ts'
 
 /** A clip's frame `f`: the arms wave and the legs stride, written as a mixer writes them. */
 function clip(model: LoadedModel) {
@@ -29,7 +28,8 @@ test('a part of blend 0 shows the animation exactly, whatever its body does', as
   for (const part of ragdoll.parts) part.blend = 0
   ragdoll.fall()
   const animated = new Map<number, number[]>()
-  world.run(240, (f) => {
+  // Within 2 s a limp humanoid lies (`ragdollCollision.test.ts`).
+  world.run(120, (f) => {
     animate(f)
     for (const { bone } of ragdoll.parts) animated.set(bone, localOf(model.bone(bone)!))
   })
@@ -75,8 +75,7 @@ test('a blend changed on a body at rest is drawn at the next frame (no module)',
   const { ragdoll, model } = page.place()
   const hips = model.bone('hips')!
   ragdoll.mode = 'limp'
-  page.frame()
-  const id = ofOp(taken(page.writer), OP.ragdoll)[0].words[1]
+  const { id } = madeIn(page)
   // Its bodies lie 0.5 m below its animation, then rest: frames pass, nothing moves.
   page.tick(id, ragdoll, 0, [0, -0.5, 0])
   for (let f = 0; f < 3; f++) page.frame()
@@ -97,7 +96,7 @@ test("a clip that writes a part's turn alone keeps the animation's place: at ble
   const pelvis = model.bone(ragdoll.part('pelvis').bone)!
   const place = [...pelvis.position.elements]
   ragdoll.fall()
-  world.run(240, (f) => pelvis.quaternion.set(0, Math.sin(f / 400), 0, Math.cos(f / 400)))
+  world.run(120, (f) => pelvis.quaternion.set(0, Math.sin(f / 400), 0, Math.cos(f / 400)))
   assert.ok(ragdoll.part('pelvis').position.y < 0.5, 'its body fell')
   for (const part of ragdoll.parts) part.blend = 0
   world.run(1, () => pelvis.quaternion.set(0, 0, 0, 1))

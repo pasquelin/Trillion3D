@@ -44,6 +44,19 @@ export interface WaterSpec {
   angularDrag?: number
   /** Velocity of the water (a river's current), m/s. */
   current?: readonly [number, number, number]
+  /**
+   * A medium that yields — mud —: the stress it stands before it gives, Pa, over a body's area
+   * facing the way it would move, against it whatever its speed, by the share of the body under
+   * its surface — a body there sinks in no further than that holds it, and wades through slowly.
+   * 0, water, by default; soft mud some 2000 to 5000; under 0 or not a number, none.
+   */
+  yield?: number
+  /**
+   * What holds a body rising out of a medium that yields, Pa, over its area seen from above, by
+   * the share of it under: the pull a boot pulled out of mud costs. 0, water, by default; mud some
+   * 5000 to 10000; under 0 or not a number, none.
+   */
+  suction?: number
 }
 
 /** A water body ready for the steps: its wave model and its resolved settings. */
@@ -54,6 +67,9 @@ export interface Water {
   linearDrag: number
   angularDrag: number
   current: readonly [number, number, number]
+  /** A medium that yields — mud —, Pa: its yield and its suction (0: water). */
+  yield: number
+  suction: number
   /** Smallest half side of a piece's sample square, metres (`SAMPLES_PER_SLICE`). */
   sample: number
 }
@@ -68,6 +84,8 @@ export function createWater(spec: WaterSpec): Water {
     linearDrag: spec.linearDrag ?? LINEAR_DRAG,
     angularDrag: spec.angularDrag ?? ANGULAR_DRAG,
     current: spec.current ?? [0, 0, 0],
+    yield: spec.yield ?? 0,
+    suction: spec.suction ?? 0,
     // Level water has a level plane over any square: its size is then free, 1 m.
     sample: sliceLength({ waves }) / SAMPLES_PER_SLICE || 1,
   }
@@ -110,6 +128,8 @@ export class StepWords {
     f[3] = water.linearDrag
     f[4] = water.angularDrag
     f.set(water.current, 5)
+    f[8] = water.yield
+    f[9] = water.suction
     w.set(planes, BUOYANCY_WORDS)
     let length = BUOYANCY_WORDS + planes.length
     if (queued) w.set(queued, (length += queued.length) - queued.length)

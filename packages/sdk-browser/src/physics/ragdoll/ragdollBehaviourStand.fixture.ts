@@ -2,53 +2,45 @@
  * The standing body as its module reads it (`ragdollReflexes.h` law 1): its centre of mass from
  * its parts' masses as Jolt runs them (`evenedMasses`), its velocity and its capture point from
  * it, and its soles' steps: when one leaves the ground and when it comes back down; and the
- * humanoid stood in the scene a row of the catalogue is shown in (`staged`), and that showing
- * frame by frame (`seen`).
+ * humanoid staged in the scene a row of the catalogue is shown in by the engine's own staging
+ * (`staged`, `stageBehaviour`), and that showing frame by frame (`seen`).
  * Lengths in metres, a frame one fixed step.
  */
-import assert from 'node:assert/strict'
-import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
+import type { WaterSpec } from '../../../../sdk-core/src/fluids/buoyancy.ts'
+import type { Joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
+import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   ragdollBehaviour,
-  type RagdollBehaviour,
   type RagdollBehaviourId,
   type RagdollNeed,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
+import { Vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
-import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
+import { humanoid, ragdollWorld } from './ragdoll.fixture.ts'
+import type { RagdollHandle } from './ragdoll.ts'
 import {
   block,
   centreOf,
-  HUMANOID,
+  G,
+  lineOf,
   lowestOf,
   made,
-  personJoints,
   STEP,
-  withHands,
+  withPerson,
   type World,
 } from './ragdollBehaviour.fixture.ts'
-import { evenedMasses } from './ragdollReflexes.fixture.ts'
-import type { Ragdoll, RagdollPerformParams } from './ragdollTypes.ts'
+import { massOf } from './ragdollBehaviourObjects.fixture.ts'
+import { centresOf, linesOf, noteOthers } from './ragdollBehaviourBodies.fixture.ts'
+import { contactsOf, tellContacts } from './ragdollContacts.fixture.ts'
+import { quadruped } from './ragdollCreature.fixture.ts'
+import { evenedMasses, heard, massCentre } from './ragdollReflexes.fixture.ts'
+import { stageBehaviour } from './ragdollStage.ts'
+import type { Ragdoll, RagdollPerformParams, RagdollStageWorld } from './ragdollTypes.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 
-/** Gravity, m/s². */
-export const G = 9.81
 /** The least height over the ground a capture point's pendulum is read at, metres. */
 const LEAST_HEIGHT = 0.05
-
-/** `ragdoll`'s centre of mass now, its parts' capsule centres weighed by `masses`. */
-export function massCentre(ragdoll: Ragdoll, masses: readonly number[]) {
-  const sum = new Vector3()
-  let mass = 0
-  masses.forEach((m, k) => {
-    sum.addScaledVector(centreOf(ragdoll, k), m)
-    mass += m
-  })
-  return sum.multiplyScalar(1 / mass)
-}
 
 /**
  * Follows `ragdoll`'s centre of mass as its module weighs it (`evenedMasses`): `read()` after each
@@ -91,7 +83,7 @@ export function solesOf(ragdoll: Ragdoll) {
 
 /** How high over the ground a sole is up — a step on its way —, and how near the ground it is
  *  down again, metres. */
-const LIFT = 0.02
+export const LIFT = 0.02
 const TOUCH = 0.01
 
 /** A sole's step: its part's rank, the frames it went up and came back down (none: still up),
@@ -140,131 +132,165 @@ export function stepsOf(ragdoll: Ragdoll, ground: number) {
 }
 
 /** The angle, radians, between level and the long axis of part `k`'s capsule now. */
-export function tiltOf(ragdoll: Ragdoll, k: number) {
-  const axis = new Vector3(0, 1, 0)
-    .applyQuaternion(new Quaternion(...ragdoll.asset.parts[k].rotation))
-    .applyQuaternion(ragdoll.parts[k].quaternion)
-  return Math.asin(Math.min(1, Math.abs(axis.y)))
-}
+export const tiltOf = (ragdoll: Ragdoll, k: number) =>
+  Math.asin(Math.min(1, Math.abs(lineOf(ragdoll, k).y)))
 
 /** The distance between `a` and `b` across up, metres. */
 export const flatGap = (a: XYZLike, b: XYZLike) => Math.hypot(a.x - b.x, a.z - b.z)
 
-/** The total of `ragdoll`'s asset masses, kg. */
-export const massOf = (ragdoll: Ragdoll) =>
-  ragdoll.asset.parts.reduce((sum, part) => sum + part.mass, 0)
+export { massOf }
 
-/** How far the humanoid's soles' front stands ahead of its place, m: its calves' ends, as round
- *  as they are. */
-const SOLE = 0.05
+/** Each test world as a staging reads it (`stageWorld`), made once. */
+const staging = new WeakMap<World, RagdollStageWorld>()
 
-/** What `need` puts in `world` before the body, sized by the humanoid's measures: how high the
- *  body then stands — over a drop, with nothing under it —, and the object it is given. */
-function built(world: World, need: RagdollNeed): { stand?: number; object?: Mesh } {
-  const { height, leg } = HUMANOID
-  if (need.kind === 'ledge') {
-    const top = need.height * height,
-      edge = -(SOLE + need.ahead * leg)
-    block(world, [4, top, 4], [0, top / 2, edge + 2])
-    return { stand: top }
+/**
+ * The test world as a row's staging reads it (`RagdollStageWorld`): its physics' joints and
+ * vehicles (`wanted`, `driven`), its gravity and its water (`water.set`); its frames — each hook run
+ * as a frame of a step begins, before what that frame writes, as a page's hooks run after the frame
+ * before; a frame of no step runs none.
+ */
+export function stageWorld(world: World): RagdollStageWorld {
+  const known = staging.get(world)
+  if (known) return known
+  const hooks = new Set<(frame: { readonly delta: number }) => void>()
+  const frame = world.frame
+  world.frame = (seconds = STEP) => {
+    if (seconds > 0) for (const hook of hooks) hook({ delta: seconds })
+    frame(seconds)
   }
-  if (need.kind === 'wall') {
-    const [top, near] = [need.height * height, -need.ahead * leg]
-    block(world, [3, top, 0.2], [0, top / 2, near - 0.1])
+  const listOf = (item: Joint | Vehicle) =>
+    (item instanceof Vehicle ? world.driven : world.wanted) as Set<Joint | Vehicle>
+  let water: WaterSpec | null = null
+  const physics = {
+    add: (item: Joint | Vehicle) => void (listOf(item).add(item), world.touch()),
+    remove: (item: Joint | Vehicle) => void (listOf(item).delete(item), world.touch()),
+    gravity: { x: 0, y: -G, z: 0 },
+    get water() {
+      return water
+    },
+    set water(spec: WaterSpec | null) {
+      water = spec
+      world.water.set(spec, 0)
+    },
   }
-  if (need.kind === 'drop') return { stand: need.height * height }
-  if (need.kind === 'stairs') {
-    const [rise, run] = [need.rise * height, need.run * leg]
-    const [top, edge] = [need.steps * rise, -(SOLE + need.ahead * leg)]
-    block(world, [4, top, 4], [0, top / 2, edge + 2])
-    for (let k = 1; k < need.steps; k++)
-      block(world, [4, top - k * rise, run], [0, (top - k * rise) / 2, edge - (k - 0.5) * run])
-    return { stand: top }
+  const onFrame = (hook: (frame: { readonly delta: number }) => void) => {
+    hooks.add(hook)
+    return () => void hooks.delete(hook)
   }
-  if (need.kind === 'object') return { object: block(world, [0.2, 0.2, 0.2], [0.6, 1, 0], 2) }
-  if (need.kind === 'weapon')
-    return { object: block(world, [0.04, 0.06, 0.3], [0.5, 1.2, -0.3], 1) }
-  return {}
+  // A test world runs its frames itself.
+  const read = { physics, onFrame, invalidate() {} }
+  staging.set(world, read)
+  return read
 }
 
-/** Runs `world` until `done`, `most` seconds at most; whether it came. */
-function until(world: World, done: () => boolean, most: number) {
-  for (let f = 0; f < most / STEP && !done(); f++) world.run(1)
-  return done()
-}
+/** Each test world's staging, the last (`staged`). */
+const stagings = new WeakMap<World, ReturnType<typeof stageBehaviour>>()
+/** What `world`'s row was staged with: its scene's nodes by need, its other bodies. */
+export const stagingOf = (world: World) => stagings.get(world)
 
-/** The humanoid in `row`'s scene (`needs`), in the state the row starts from (`from`). */
-export async function staged(row: RagdollBehaviour) {
+/**
+ * The humanoid — of `asset` (`made`'s), a quadruped in its place for a row of a creature — made at
+ * the origin of a test world, its front -z, then staged by the engine (`stageBehaviour`): its row's
+ * scene built about it (`needs`), it in the state the row starts from (`from`), the other bodies
+ * made on new humanoids; its engine id, to read its status and its scene's bodies by (`reader`).
+ * A staging refused throws its `RangeError`.
+ */
+export async function staged(row: Parameters<typeof stageBehaviour>[1], asset = withPerson) {
   const world = await ragdollWorld()
-  const scene = row.needs.map((need) => built(world, need))
-  const stand = scene.find((s) => s.stand !== undefined)?.stand ?? 0
-  const object = scene.find((s) => s.object)?.object
-  const { ragdoll } = made(world, [0, stand, 0], { asset: (a) => withHands(personJoints(a)) })
-  ragdoll.mode = 'active'
-  // Its bar where the row's point is: from the point under its pelvis a leg down (`pointOf`).
-  for (const need of row.needs) {
-    if (need.kind !== 'bar') continue
-    const [{ height, leg }, hip] = [ragdoll.measures, ragdoll.parts[0].position]
-    const at = [hip.x, hip.y - leg + need.up * height, hip.z - need.front * height]
-    block(world, [1.2, 0.03, 0.03], at)
-  }
-  // Let go in the air, it is shown as it starts to fall.
-  if (row.from !== 'falling') world.run(30)
-  if (row.needs.some((need) => need.kind === 'weapon')) {
-    world.wanted.add(joint.fixed(ragdoll.part('hand', 1), object!, { collide: false }))
-    world.touch()
-    world.run(10)
-  }
-  if (row.from === 'lying') {
-    ragdoll.reflexes = { getUp: 0 }
-    ragdoll.fall()
-    assert.ok(
-      until(world, () => ragdoll.is('settled'), 10),
-      `${row.id}: it lay at rest first`,
-    )
-  }
-  if (row.from === 'gripping') {
-    ragdoll.show('grab')
-    assert.ok(
-      until(world, () => ragdoll.is('gripping'), 3),
-      `${row.id}: it gripped first`,
-    )
-  }
-  if (row.from === 'aiming') {
-    ragdoll.show('aim')
-    world.run(Math.ceil(ragdollBehaviour('aim').within / STEP))
-  }
-  return { world, ragdoll, object }
+  const creature = row.needs.some((need) => need.kind === 'creature')
+  const { ragdoll, id } = made(world, [0, 0, 0], creature ? { of: quadruped() } : { asset })
+  const another = () => humanoid().model
+  const done = stageBehaviour(ragdoll as RagdollHandle, row, stageWorld(world), { another })
+  while (!done.over) world.run(1)
+  if (done.error) throw done.error
+  stagings.set(world, done)
+  noteOthers(ragdoll, done)
+  return { world, ragdoll, object: done.object, id, about: done.about }
 }
 
-/** A showing as it went: the ragdoll at its end, each part's capsule centre frame by frame, and
- *  the frame it had fallen by (its last, if never). */
+/** `row`'s first need of `kind`; a row with none throws. */
+export function needOf<K extends RagdollNeed['kind']>(
+  row: { readonly needs: readonly RagdollNeed[] },
+  kind: K,
+) {
+  const need = row.needs.find((each) => each.kind === kind)
+  if (!need) throw new Error(`the row needs no ${kind}`)
+  return need as Extract<RagdollNeed, { kind: K }>
+}
+
+/** A platform 4 m square and `top` high in `world`, its edge `off` from the origin along `way` (a
+ *  unit way across up): a body on it at the origin drops off it along `way`. Lengths in metres. */
+export const ledge = (world: World, top: number, way: readonly number[], off: number) =>
+  block(world, [4, top, 4], [way[0] * (off - 2), top / 2, way[2] * (off - 2)])
+
+/** A showing as it went: the ragdoll at its end, every event it told from its staging on, each
+ *  part's capsule centre frame by frame — and its capsule line (`lineOf`), when asked
+ *  (`Showing.lines`; none else) —, and the frame it had fallen by (its last, if never). */
 export interface Seen {
   readonly ragdoll: Ragdoll
+  readonly told: readonly string[]
   readonly frames: Vector3[][]
+  readonly lines: Vector3[][]
   readonly fell: number
 }
 /** What is done to a body before it is shown. */
 export type Hook = (ragdoll: Ragdoll) => void
+/** How a showing is staged and what it records beyond its parts' centres: the body's `asset`
+ *  (`staged`'s, a person's with hands, by default), the `needs` of its scene in place of its row's,
+ *  and each part's capsule line frame by frame (`lines`). */
+export interface Showing {
+  readonly asset?: (a: RagdollAsset) => RagdollAsset
+  readonly needs?: readonly RagdollNeed[]
+  readonly lines?: boolean
+}
 
-/** The row `id` staged and run for its `within`: shown with `params`, or — `null` — left alone
- *  with the reflexes its showing sets; `first` done to the body before either. */
-export async function seen(
+/** The showings this process ran with nothing done first, no object given and on the row's own
+ *  body and scene, by row, params and what they recorded: each the same run, read only once it is
+ *  over. */
+const runs = new Map<string, Promise<Seen>>()
+
+/** The row `id` staged — `on` its body and scene — and run for its `within`, each step's contacts
+ *  told as a session tells them (`tellContacts`): shown with `params`, or — `null` — left alone
+ *  with the reflexes its showing sets; `first` done to the body before either. One with no `first`,
+ *  no `object` and the row's own body and scene is run once a process and shared. */
+export function seen(
   id: string,
   params: RagdollPerformParams | null,
   first?: Hook,
+  on: Showing = {},
+) {
+  if (first || params?.object || on.asset || on.needs) return showing(id, params, first, on)
+  const key = `${id}|${JSON.stringify(params)}|${on.lines === true}`
+  let run = runs.get(key)
+  if (!run) runs.set(key, (run = showing(id, params, undefined, on)))
+  return run
+}
+
+/** `seen`'s run. */
+async function showing(
+  id: string,
+  params: RagdollPerformParams | null,
+  first: Hook | undefined,
+  on: Showing,
 ): Promise<Seen> {
   const row = ragdollBehaviour(id)
-  const { world, ragdoll, object } = await staged(row)
+  const stage = on.needs ? { ...row, needs: on.needs } : row
+  const { world, ragdoll, object, about } = await staged(stage, on.asset)
+  const thing = object ?? about
+  const told = heard(ragdoll)
   first?.(ragdoll)
-  if (params) ragdoll.show(id as RagdollBehaviourId, object ? { ...params, object } : params)
+  if (params) ragdoll.show(id as RagdollBehaviourId, thing ? { ...params, object: thing } : params)
   else ragdoll.reflexes = row.reflexes
-  const frames: Vector3[][] = []
+  const frames: Vector3[][] = [],
+    lines: Vector3[][] = [],
+    contacts = contactsOf(world)
   let fell = -1
   for (let f = 0; f < row.within / STEP; f++) {
     world.run(1)
-    frames.push(ragdoll.asset.parts.map((_, k) => centreOf(ragdoll, k)))
+    tellContacts(world, contacts)
+    frames.push(centresOf(ragdoll))
+    if (on.lines) lines.push(linesOf(ragdoll))
     if (fell < 0 && ragdoll.is('fallen')) fell = f
   }
-  return { ragdoll, frames, fell: fell < 0 ? frames.length : fell }
+  return { ragdoll, told, frames, lines, fell: fell < 0 ? frames.length : fell }
 }

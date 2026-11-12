@@ -12,6 +12,7 @@
 //!   between that frame's first axis and the seed frame's turned onto the neighbour's normal.
 use crate::hlod::flatten::mesh::plane_angle;
 use trillion3d_math::matrix::rotation::half_angle_wxyz;
+use trillion3d_math::quaternion::multiply;
 use trillion3d_math::vector::vec3::{cross, unit_or_itself, unit_where};
 use trillion3d_math::vector::vecn::{add, dot, length, scale, sub};
 
@@ -33,16 +34,6 @@ const TOLERANCE: f64 = 1e-8;
 fn unit_turn(q: Turn) -> Option<Turn> {
     let length = length(q);
     (length > 0.0).then(|| scale(q, 1.0 / length))
-}
-
-/// The turn `a` after `b`: their product `a · b`.
-fn product([ax, ay, az, aw]: Turn, [bx, by, bz, bw]: Turn) -> Turn {
-    [
-        aw * bx + ax * bw + ay * bz - az * by,
-        aw * by + ay * bw + az * bx - ax * bz,
-        aw * bz + az * bw + ax * by - ay * bx,
-        aw * bw - ax * bx - ay * by - az * bz,
-    ]
 }
 
 /// The least turn of `from` onto `to`, both made unit: by their bisector; half a turn about an axis
@@ -146,7 +137,8 @@ impl Frame {
 
     /// The frame turned by `turn` after its own, kept as it is when the product has no length.
     pub(super) fn turned(&self, turn: Turn) -> Self {
-        unit_turn(product(turn, self.turn)).map_or(*self, |turn| Self::turned_by(self.origin, turn))
+        let product = multiply(turn, self.turn);
+        unit_turn(product).map_or(*self, |turn| Self::turned_by(self.origin, turn))
     }
 
     /// The frame turned about its normal so that, of its first two axes, the one nearer the world's

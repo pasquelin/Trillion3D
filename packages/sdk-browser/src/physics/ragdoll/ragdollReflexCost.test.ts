@@ -1,10 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { foldPoses, NO_REFLEXES, shove } from './ragdollReflexes.fixture.ts'
+import {
+  FELLS,
+  FNV_SEED,
+  foldPoses,
+  NO_REFLEXES,
+  shove,
+  standing,
+} from './ragdollReflexes.fixture.ts'
 
-/** The FNV-1a seed. */
-const SEED = 2166136261
 /** What the scene below drew, frame by frame — two active ragdolls, one held at half, both hit,
  *  the second let go limp —, every reflex at 0: their controller never runs (`jolt_reflex_visits`),
  *  the drive is the plain active ragdoll's. Equal on Jolt v5.6.0 to develop's module before the
@@ -26,7 +31,7 @@ test('every reflex at 0 drives a ragdoll bit for bit as the plain active ragdoll
   world.run(30)
   a.hit(a.part('lowerArm', -1).position, { x: 0, y: 0, z: -20 })
   b.hit(b.part('chest').position, { x: 30, y: 0, z: 0 })
-  let hash = SEED
+  let hash = FNV_SEED
   for (let f = 0; f < 200; f++) {
     world.run(1)
     if (f === 100) b.fall()
@@ -66,14 +71,9 @@ test('a ragdoll the level of detail let go of runs no reflex', async () => {
 })
 
 test('a hit on a ragdoll at rest is answered in the step that takes it', async () => {
-  const world = await ragdollWorld()
-  const { ragdoll } = world.place()
   // Its stagger off, the hit makes no part yield: the hit alone asks its reflexes again.
-  ragdoll.reflexes = { stagger: 0 }
+  const { world, ragdoll } = await standing({ reflexes: { stagger: 0 }, frames: 120 })
   const visits = world.jolt.raw.exports.jolt_reflex_visits as () => number
-  world.run(2)
-  ragdoll.mode = 'active'
-  world.run(120)
   const resting = visits()
   world.run(10)
   assert.ok(ragdoll.settled, 'at rest')
@@ -86,13 +86,9 @@ test('a hit on a ragdoll at rest is answered in the step that takes it', async (
 
 /** The digest of a fall with every reflex on, from a hard shove to its rest. */
 async function fallDigest() {
-  const world = await ragdollWorld()
-  const { ragdoll } = world.place()
-  world.run(2)
-  ragdoll.mode = 'active'
-  world.run(20)
-  shove(ragdoll, [0, 0, -1], 180)
-  let hash = SEED
+  const { world, ragdoll } = await standing({ frames: 20 })
+  shove(ragdoll, [0, 0, -1], FELLS)
+  let hash = FNV_SEED
   for (let f = 0; f < 240; f++) {
     world.run(1)
     hash = foldPoses([ragdoll], hash)
@@ -107,13 +103,8 @@ test('the same input gives the same reflexes, bit for bit', async () => {
 /** A plain active ragdoll left to sleep on its still animation, then hit on a forearm: asleep,
  *  what its drive was applied (`jolt_drive_visits`) over 30 steps, and the hit's first step's. */
 async function sleptThenHit() {
-  const world = await ragdollWorld()
-  const { ragdoll } = world.place()
-  ragdoll.reflexes = NO_REFLEXES
+  const { world, ragdoll } = await standing({ reflexes: NO_REFLEXES, frames: 150 })
   const drives = world.jolt.raw.exports.jolt_drive_visits as () => number
-  world.run(2)
-  ragdoll.mode = 'active'
-  world.run(150)
   assert.ok(ragdoll.settled, 'at rest')
   const resting = drives()
   world.run(30)
@@ -132,14 +123,9 @@ test('asleep on a still animation, a plain active ragdoll is driven no more; the
 /** A fall from a hard shove, its head's guard at `protectHead`: the casts through the scene
  *  (`jolt_scene_cast_visits`) from the shove to its rest. */
 async function fallCasts(protectHead: number) {
-  const world = await ragdollWorld()
-  const { ragdoll } = world.place()
-  ragdoll.reflexes = { protectHead, getUp: 0 }
+  const { world, ragdoll } = await standing({ reflexes: { protectHead, getUp: 0 }, frames: 20 })
   const casts = world.jolt.raw.exports.jolt_scene_cast_visits as () => number
-  world.run(2)
-  ragdoll.mode = 'active'
-  world.run(20)
-  shove(ragdoll, [0, 0, -1], 180)
+  shove(ragdoll, [0, 0, -1], FELLS)
   const before = casts()
   world.run(240)
   return { casts: casts() - before }

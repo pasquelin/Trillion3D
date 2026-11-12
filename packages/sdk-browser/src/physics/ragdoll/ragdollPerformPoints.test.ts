@@ -11,7 +11,7 @@ test("'weapon' given an `at` that is no point of the world, or one not finite: a
   const gun = crate(0.6, 1.4, 0, page)
   for (const at of [3, 'here', { x: Number.NaN, y: 1, z: 2 }])
     assert.throws(
-      () => ragdoll.perform('weapon', { object: gun, at }),
+      () => ragdoll.perform('weapon', { object: gun, at: at as never }),
       /'weapon': at is a point of the world/,
       `at ${String(at)}`,
     )
@@ -35,7 +35,7 @@ test("rolled onto its side, a row's push to its right goes the same way across t
 })
 
 test('a row on a ragdoll not made yet reads its measures once at most, each read measuring it anew; one that needs none reads none (no module)', () => {
-  const { ragdoll } = placed(true)
+  const { ragdoll } = placed({ unmade: true })
   const measures = ragdoll.measures
   let reads = 0
   Object.defineProperty(ragdoll, 'measures', {

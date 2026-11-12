@@ -11,42 +11,15 @@ import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ra
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
-import {
-  block,
-  FRONT,
-  lowestOf,
-  made,
-  personJoints,
-  STEP,
-  tipOf,
-  type World,
-} from './ragdollBehaviour.fixture.ts'
-import { at, n, rankOf, reader, setMotion } from './ragdollBehaviourBody.fixture.ts'
+import { block, FRONT, lowestOf, STEP, tipOf, type World } from './ragdollBehaviour.fixture.ts'
+import { SETTLE } from './ragdollBehaviourBodies.fixture.ts'
+import { at, n, setMotion } from './ragdollBehaviourBody.fixture.ts'
+import { calvesOf, standingBody } from './ragdollBehaviourShot.fixture.ts'
 import { flatGap, solesHeight, stepsOf } from './ragdollBehaviourStand.fixture.ts'
 import { shove } from './ragdollReflexes.fixture.ts'
-import type { Ragdoll } from './ragdollTypes.ts'
 
-/** Frames it settles before anything is asked of it; frames watched after a shove. */
-const SETTLE = 30
+/** Frames watched after a shove. */
 const WATCHED = 60
-
-/** The humanoid on its calves' ends with its soles `at` in a world `scene` builds first, active,
- *  its get-up off, settled `SETTLE` frames. */
-async function standing(at: readonly number[], scene?: (world: World) => void) {
-  const world = await ragdollWorld()
-  scene?.(world)
-  const { ragdoll, id } = made(world, at, { asset: personJoints })
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  const run = reader(world, id)
-  run.run(SETTLE)
-  return { world, ragdoll, run }
-}
-
-/** Its calves' ranks, left then right: their tips are its ankles. */
-const calvesOf = (ragdoll: Ragdoll) =>
-  ([-1, 1] as const).map((side) => rankOf(ragdoll, 'calf', side))
 
 /** How fast a point went forward (`FRONT`, -z) from `was` to `now` over a frame, m/s. */
 const forward = (now: Readonly<Vector3>, was: Readonly<Vector3>) => -(now.z - was.z) / STEP
@@ -71,7 +44,7 @@ const AHEAD = 0.8
 const THROWN = 0.5
 
 test('blown off its feet, its legs go with it: no ankle falls behind its pelvis, nor whips past it', async () => {
-  const { world, ragdoll, run } = await standing([0, 0, 0])
+  const { world, ragdoll, run } = await standingBody({ settle: SETTLE })
   const legs = calvesOf(ragdoll)
   let pelvis = ragdoll.parts[0].position.clone(),
     ankles = legs.map((k) => tipOf(ragdoll, k)),
@@ -117,7 +90,7 @@ const BOUNCE = 0.3
 test('its step stopped by a face, its foot is set down where it stopped: never kicked back from it', async () => {
   const face = (world: World) =>
     void block(world, [2, FACE_HIGH, 0.4], [0, FACE_HIGH / 2, FACE - 0.2])
-  const { ragdoll, run } = await standing([0, 0, 0], face)
+  const { ragdoll, run } = await standingBody({ scene: face, settle: SETTLE })
   const legs = calvesOf(ragdoll)
   const feet = stepsOf(ragdoll, solesHeight(ragdoll))
   // Index i: i frames after the shove.
@@ -164,9 +137,11 @@ test('the plank under the foot it stands on gone for two frames of a step, that 
   const lay = (world: World, side: number) =>
     block(world, PLANK, [side * (PLANK[0] / 2 + 0.01), TOP / 2, PLANK[2] / 2 - 1])
   const planks: Mesh[] = []
-  const { world, ragdoll, run } = await standing([0, TOP, 0], (w) =>
-    planks.push(lay(w, -1), lay(w, 1)),
-  )
+  const { world, ragdoll, run } = await standingBody({
+    at: [0, TOP, 0],
+    scene: (w) => void planks.push(lay(w, -1), lay(w, 1)),
+    settle: SETTLE,
+  })
   const legs = calvesOf(ragdoll)
   const feet = stepsOf(ragdoll, solesHeight(ragdoll))
   const ankles = [legs.map((k) => tipOf(ragdoll, k))]

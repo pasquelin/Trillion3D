@@ -197,18 +197,18 @@ test('a measuring image rewrites the exposure buffer: the held exposure after it
 
 test('an image dropped tells the meter nothing: the next moves by the world’s seconds since the last that ran, and the settings it never showed draw the view again', async () => {
   const { device, buffers } = await readyDevice()
-  let world = 0
-  const rt = viewOf(device, { worldClock: () => world })
+  const world = new Float64Array(1)
+  const rt = viewOf(device, { worldClock: world })
   const speeds = () => metersOf(buffers).uniform()[AT.speeds + 3]
   image(rt, device, 0)
   assert.equal(exposureChanged(rt), false, 'at rest on its settings')
-  world = 0.016
+  world[0] = 0.016
   Object.assign(rt.context, { localExposureMiddleGreyBias: 1 })
   const dropped = device.createCommandEncoder()
   encodedImage(rt, device, dropped, 16)
   dropSubmitted(dropped)
   assert.equal(exposureChanged(rt), true, 'its settings never shown: drawn again')
-  world = 0.032
+  world[0] = 0.032
   image(rt, device, 32)
   within(speeds(), 0.032, 1e-6, 'the seconds since the image that ran')
   assert.equal(exposureChanged(rt), false, 'shown now')

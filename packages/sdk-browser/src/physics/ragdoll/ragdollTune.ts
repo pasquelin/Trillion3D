@@ -24,16 +24,18 @@ import {
 import { frozenCopy } from './ragdollFrozen.ts'
 import type { RagdollTuning } from './ragdollTypes.ts'
 
-/** The tuning of one ragdoll (`Ragdoll.tuning`). */
+/** The tuning of one ragdoll (`Ragdoll.tuning`), `asked` told of each change. */
 export class TuningControl {
   #values: RagdollTuningValues
   /** What the page set, by group then name. */
   readonly #page: Record<string, Record<string, number>> = {}
   /** The values as last read, until one changes. */
   #read: RagdollTuning | null = null
+  readonly #asked: () => void
   /** Counts its changes: a frame writes them once (`write`). */
   changes = 0
-  constructor(asset: RagdollAsset) {
+  constructor(asset: RagdollAsset, asked: () => void) {
+    this.#asked = asked
     this.#values = this.#over(asset)
   }
   /** The defaults, `asset`'s tuning over them, then the page's. */
@@ -60,16 +62,19 @@ export class TuningControl {
     for (const group of groups) delete this.#page[group]
     this.reset(asset)
     this.changes++
+    this.#asked()
   }
   /** Sets each value `patch` gives, all checked before any is set (`checkRagdollTuning`, a
-   *  `RangeError` naming the first problem); counted when one changed. */
+   *  `RangeError` naming the first problem); counted when one changed. A group given no value
+   *  keeps nothing of the page's. */
   set(patch: RagdollTuningPatch) {
     refuseRagdollProblems(checkRagdollTuning(patch))
     for (const [group, values] of Object.entries(patch) as [string, Record<string, number>][])
-      Object.assign((this.#page[group] ??= {}), values)
+      if (Object.keys(values).length) Object.assign((this.#page[group] ??= {}), values)
     if (!patchTuning(this.#values, patch)) return
     this.#read = null
     this.changes++
+    this.#asked()
   }
   /** Writes it for the made ragdoll `id`, its lengths in metres for a body of `measures`, through
    *  `scratch` (`RAGDOLL_TUNING_COUNT` floats). */

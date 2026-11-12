@@ -8,7 +8,7 @@ import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { helper } from '../../api/helperFamily.ts'
 import { families } from '../../session/host/families.ts'
 import { fillRagdollHelper } from './ragdollHelper.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
+import { ragdollPage, ragdollWorld, withoutPart } from './ragdoll.fixture.ts'
 import type { Ragdoll, RagdollGuides } from './ragdollTypes.ts'
 
 /** Guides of `ragdoll`, filled at once. */
@@ -89,10 +89,11 @@ test('a ray picks the capsule it meets first, exactly, and follows the parts', a
   )
 })
 
-test("a ray beside a limb, inside its joint's cone, picks the cone", async () => {
-  const world = await ragdollWorld()
-  const { ragdoll } = world.place()
-  world.run(2)
+test("a ray beside a limb, inside its joint's cone, picks the cone (no module)", () => {
+  const page = ragdollPage()
+  const { ragdoll } = page.place()
+  // Made: its parts framed where they stand.
+  page.frame()
   const guides = guidesOf(ragdoll)
   const arm = ragdoll.part('upperArm', -1)
   const { twistAxis, normalHalfCone } = ragdoll.asset.parts[arm.index].joint
@@ -107,10 +108,10 @@ test("a ray beside a limb, inside its joint's cone, picks the cone", async () =>
   assert.equal(guides.pick(down(far.x, far.z + 0.04))?.kind, 'capsule', 'past it, the arm')
 })
 
-test('one capsule or cone shown selected, one hovered; the selection over the hover', async () => {
-  const world = await ragdollWorld()
-  const { ragdoll } = world.place()
-  world.run(2)
+test('one capsule or cone shown selected, one hovered; the selection over the hover (no module)', () => {
+  const page = ragdollPage()
+  const { ragdoll } = page.place()
+  page.frame()
   const guides = guidesOf(ragdoll)
   const [head, chest] = [ragdoll.part('head').index, ragdoll.part('chest').index]
   // The head's cone hangs on the chest's mark, after its capsule and the cones of parts before it.
@@ -128,10 +129,10 @@ test('one capsule or cone shown selected, one hovered; the selection over the ho
   assert.deepEqual([colour(guides, chest), colour(guides, chest, cone)], [0xff8800, 0x00ccff])
 })
 
-test('guides follow setAsset, their selection kept; helper.ragdoll shows one set before it fills', async () => {
-  const world = await ragdollWorld()
-  const { ragdoll } = world.place()
-  world.run(2)
+test('guides follow setAsset, their selection kept; helper.ragdoll shows one set before it fills (no module)', async () => {
+  const page = ragdollPage()
+  const { ragdoll } = page.place()
+  page.frame()
   const head = ragdoll.part('head').index
   const guides = helper.ragdoll(ragdoll, { selected: '#ff0000' })
   guides.select({ part: head, kind: 'capsule' })
@@ -141,7 +142,8 @@ test('guides follow setAsset, their selection kept; helper.ragdoll shows one set
   assert.equal(colour(guides, head), 0xff0000, 'shown once filled, in its own colour')
   const parts = ragdoll.asset.parts.map((p, k) => (k === head ? { ...p, radius: 0.2 } : p))
   ragdoll.setAsset({ parts: parts.slice(0, head + 1) })
-  world.run(1)
+  // Made again: its parts framed where they stand.
+  page.frame()
   guides.update()
   assert.equal(guides.children.length, head + 1, 'made again of the new asset')
   assert.equal(colour(guides, head), 0xff0000)
@@ -150,26 +152,18 @@ test('guides follow setAsset, their selection kept; helper.ragdoll shows one set
   assert.deepEqual([met?.part, met?.kind], [head, 'capsule'], 'its new radius met')
 })
 
-test('across setAsset, the selection and the hover stay on their parts’ bones, not their ranks', async () => {
-  const world = await ragdollWorld()
-  const { ragdoll } = world.place()
-  world.run(2)
+test('across setAsset, the selection and the hover stay on their parts’ bones, not their ranks (no module)', () => {
+  const page = ragdollPage()
+  const { ragdoll } = page.place()
+  page.frame()
   const guides = guidesOf(ragdoll)
   const [spine, head, chest] = (['spine', 'head', 'chest'] as const).map((r) => ragdoll.part(r))
   guides.select({ part: head.index, kind: 'capsule' })
   guides.hover({ part: spine.index, kind: 'capsule' })
   // The spine goes, the chest hangs from the pelvis: every part after it a rank up.
   const rank = (k: number) => (k > spine.index ? k - 1 : k)
-  const { parts } = ragdoll.asset
-  ragdoll.setAsset({
-    parts: parts
-      .filter((_, k) => k !== spine.index)
-      .map((p) => ({
-        ...p,
-        parent: p.parent === spine.index ? 0 : p.parent < 0 ? -1 : rank(p.parent),
-      })),
-  })
-  world.run(1)
+  ragdoll.setAsset(withoutPart(ragdoll.asset, spine.index))
+  page.frame()
   guides.update()
   assert.equal(ragdoll.part('head').bone, head.bone)
   assert.equal(colour(guides, rank(head.index)), 0x18a0fb, 'the head, a rank up, still selected')

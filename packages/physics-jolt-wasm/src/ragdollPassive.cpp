@@ -41,8 +41,7 @@ void turnBack(Body &parent, Body &child, const RagdollPartState &part, Vec3 axis
   float give = turnsBy(child, axis) + turnsBy(parent, axis);
   if (give <= 0) return;
   float rate = (child.GetAngularVelocity() - parent.GetAngularVelocity()).Dot(axis);
-  // A spring stays below a quarter of the step's rate: stiffer, it would only ring.
-  float omega = std::min(part.softOmega, 0.5f * JPH_PI / dt);
+  float omega = std::min(part.softOmega, 2 * JPH_PI * stiffestHz(dt));
   // It only ever turns the joint back: a limb leaving its limit faster than the spring asks is let go.
   float change = softStep(excess, std::min(1.0f, excess / part.softMargin), rate, omega, part.softDamping, dt);
   if (change >= 0) return;
@@ -58,9 +57,10 @@ void softTwist(Body &parent, Body &child, const RagdollPartState &part, Quat twi
   float turned = 2 * std::atan2(twist.GetX(), twist.GetW());
   if (turned > JPH_PI) turned -= 2 * JPH_PI;
   else if (turned < -JPH_PI) turned += 2 * JPH_PI;
-  Vec3 along = child.GetRotation() * part.constraint->GetConstraintToBody2() * Vec3::sAxisX();
-  if (float over = turned - (part.twistMax - part.softMargin); over > 0) turnBack(parent, child, part, along, over, dt);
-  else if (float under = part.twistMin + part.softMargin - turned; under > 0) turnBack(parent, child, part, -along, under, dt);
+  // The joint's own axis in the world, read once it is within its margin.
+  auto along = [&] { return child.GetRotation() * part.constraint->GetConstraintToBody2() * Vec3::sAxisX(); };
+  if (float over = turned - (part.twistMax - part.softMargin); over > 0) turnBack(parent, child, part, along(), over, dt);
+  else if (float under = part.twistMin + part.softMargin - turned; under > 0) turnBack(parent, child, part, -along(), under, dt);
 }
 
 /// The soft limit of `part`'s swing over a step: within `softMargin` of its cone's edge, turned
@@ -76,11 +76,12 @@ void softSwing(Body &parent, Body &child, const RagdollPartState &part, Quat swi
   if (sine < 1e-5f) return;
   float angle = 2 * std::atan2(sine, swing.GetW());
   tilt /= sine;
-  Quat toWorld = parent.GetRotation() * part.constraint->GetConstraintToBody1();
+  // The joint's frame in the world, read once it is within its margin.
+  auto toWorld = [&](Vec3 axis) { return parent.GetRotation() * part.constraint->GetConstraintToBody1() * axis; };
   if (hingeZ || hingeY) {
     float turned = angle * (hingeZ ? tilt.GetZ() : tilt.GetY()), most = hingeZ ? part.aboutPlane : part.aboutNormal;
     Vec3 axis = (hingeZ ? Vec3::sAxisZ() : Vec3::sAxisY()) * (turned < 0 ? -1.0f : 1.0f);
-    if (float over = std::abs(turned) - (most - part.softMargin); over > 0) turnBack(parent, child, part, toWorld * axis, over, dt);
+    if (float over = std::abs(turned) - (most - part.softMargin); over > 0) turnBack(parent, child, part, toWorld(axis), over, dt);
     return;
   }
   float a = part.sineNormal, b = part.sinePlane;
@@ -89,7 +90,7 @@ void softSwing(Body &parent, Body &child, const RagdollPartState &part, Quat swi
   // The way out across the edge where the swing's own way meets it, and how near the edge stands
   // that way: a swing along a long cone's side is as near its edge as the short cone is narrow.
   Vec3 out = Vec3(0, y / a, z / b).Normalized();
-  if (float over = part.softMargin - (limit - angle) * out.Dot(tilt); over > 0) turnBack(parent, child, part, toWorld * out, over, dt);
+  if (float over = part.softMargin - (limit - angle) * out.Dot(tilt); over > 0) turnBack(parent, child, part, toWorld(out), over, dt);
 }
 
 /// The soft limit of `part`'s joint over a step: its twist, then its swing.
@@ -111,7 +112,8 @@ void dampTumble(Rig &rig, float dt) {
   BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     const RagdollPartState &part = rig.parts[i];
-    if (part.driveKinematic) continue;
+    // A part torn off turns as its own body: none of the body's spin.
+    if (part.driveKinematic || part.torn) continue;
     bodies.AddLinearAndAngularVelocity(rig.ragdoll->GetBodyID(int(i)), less.Cross(part.nowCentre - r.own), less);
   }
 }
@@ -144,8 +146,9 @@ void applyPassive(Rig &rig, float dt) {
   const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
   for (size_t i = 1; i < rig.parts.size(); ++i) {
     const RagdollPartState &part = rig.parts[i];
-    // A broken joint's limits are open past where its soft limit would turn it back.
-    if (part.softMargin <= 0 || part.driveKinematic || part.broken) continue;
+    // A broken joint's limits are open past where its soft limit would turn it back; a torn one is
+    // gone.
+    if (part.softMargin <= 0 || part.driveKinematic || part.broken || part.torn) continue;
     BodyLockWrite child(locks, rig.ragdoll->GetBodyID(int(i))), parent(locks, rig.ragdoll->GetBodyID(part.parent));
     if (!child.Succeeded() || !parent.Succeeded() || !child.GetBody().IsActive()) continue;
     softLimit(parent.GetBody(), child.GetBody(), part, dt);

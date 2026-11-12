@@ -8,6 +8,9 @@ import { part } from './ragdollAsset.fixture.ts'
 const named = (asset: RagdollAsset, hasBone?: (rank: number) => boolean) =>
   checkRagdollAsset(asset, hasBone).map(({ part: at, field }) => `${at} ${field}`)
 
+/** A root part whose joint is the fixture's, `change` over it. */
+const joint = (change: object) => part(0, -1, { joint: { ...part(0, -1).joint, ...change } })
+
 test('an asset a ragdoll is made of has no problem', () => {
   assert.deepEqual(named({ parts: [part(0, -1), part(3, 0), part(5, 1), part(6, 1)] }), [])
 })
@@ -17,7 +20,8 @@ test('every problem of every part is named by its rank and field, the check goin
   const asset = {
     parts: [
       part(0, -1, { radius: 0, mass: -1 }),
-      part(2, 0, { role: 'tail', side: 2 }),
+      // A fin: a role no table holds.
+      part(2, 0, { role: 'fin', side: 2 }),
       part(2, 5, { halfHeight: -0.1, joint }),
       part(4, 0, { rotation: [0, 0, 0, 2], center: [0, Number.NaN, 0] }),
     ],
@@ -65,7 +69,6 @@ test("a bone's name, given, is a name: none of the skeleton's is read here, its 
 })
 
 test('the frames: unit turns and axes, the plane axis normal to the twist axis', () => {
-  const joint = (change: object) => part(0, -1, { joint: { ...part(0, -1).joint, ...change } })
   assert.deepEqual(named({ parts: [joint({ twistAxis: [0, 2, 0] })] }), ['0 joint.twistAxis'])
   assert.deepEqual(named({ parts: [joint({ planeAxis: [0, 1, 0] })] }), ['0 joint.planeAxis'])
   assert.deepEqual(named({ parts: [joint({ position: [0, 0] })] }), ['0 joint.position'])
@@ -101,7 +104,7 @@ test('an asset copied through JSON is an asset as it stands: typed so, and passi
   const read: RagdollAsset = copy
   assert.deepEqual(checkRagdollAsset(read), [])
   assert.deepEqual(read, asset)
-  const wrong: RagdollAsset = { parts: [{ ...copy.parts[0], role: 'tail', side: 2 }] }
+  const wrong: RagdollAsset = { parts: [{ ...copy.parts[0], role: 'fin', side: 2 }] }
   assert.deepEqual(named(wrong), ['0 role', '0 side'])
 })
 
@@ -115,7 +118,6 @@ test('the runtime refuses an asset by its first problem', () => {
 })
 
 test("a cone's middle within its bounds, the cone it turns within a half turn of the rest pose", () => {
-  const joint = (change: object) => part(0, -1, { joint: { ...part(0, -1).joint, ...change } })
   const { planeCentre: _p, normalCentre: _n, ...uncentred } = part(0, -1).joint
   assert.deepEqual(named({ parts: [part(0, -1, { joint: uncentred })] }), [], 'left out: 0')
   assert.deepEqual(named({ parts: [joint({ planeCentre: -4 })] }), ['0 joint.planeCentre'])
@@ -129,17 +131,13 @@ test("a cone's middle within its bounds, the cone it turns within a half turn of
 })
 
 test("a joint's soft limit: a margin and a frequency above 0, a damping from 0, each bounded", () => {
-  const soft = (change: object) =>
-    part(0, -1, {
-      joint: { ...part(0, -1).joint, soft: { ...part(0, -1).joint.soft!, ...change } },
-    })
+  const soft = (change: object) => joint({ soft: { ...part(0, -1).joint.soft!, ...change } })
   assert.deepEqual(named({ parts: [soft({ margin: 0, frequency: 31, damping: -1 })] }), [
     '0 joint.soft.margin',
     '0 joint.soft.frequency',
     '0 joint.soft.damping',
   ])
-  const none = part(0, -1, { joint: { ...part(0, -1).joint, soft: 1 as never } })
-  assert.deepEqual(named({ parts: [none] }), ['0 joint.soft'])
+  assert.deepEqual(named({ parts: [joint({ soft: 1 })] }), ['0 joint.soft'])
 })
 
 test("an asset's tuning: the table's behaviours and values alone, each a number within its bounds", () => {

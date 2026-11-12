@@ -17,8 +17,9 @@ import {
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
 import type { RagdollHandle } from './ragdoll.ts'
-import { angleOf, STEP, wayOf } from './ragdollBehaviour.fixture.ts'
+import { angleOf, G, STEP, wayOf } from './ragdollBehaviour.fixture.ts'
 import { staged } from './ragdollBehaviourStand.fixture.ts'
+import { placed } from './ragdollReach.fixture.ts'
 import { heard, NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { ofOp, taken } from './ragdollWords.fixture.ts'
@@ -26,8 +27,6 @@ import { ofOp, taken } from './ragdollWords.fixture.ts'
 /** The humanoid's half cones and twist range (`ragdoll.fixture.ts`), rad. */
 const CONE = Math.PI / 4,
   TWIST = 0.4
-/** m/s² of the world's pull. */
-const G = 9.81
 
 /** Part `k`'s four limits and soft limit in a RAGDOLL_LIMITS' floats. */
 const limitsOf = (floats: Float32Array, k: number) => {
@@ -38,10 +37,7 @@ const limitsOf = (floats: Float32Array, k: number) => {
 const floated = (values: readonly number[]) => values.map(Math.fround)
 
 test("'limits' and 'softLimits' on a made ragdoll write RAGDOLL_LIMITS, never RAGDOLL: a hit asked in the same frame is kept (no module)", () => {
-  const page = ragdollPage()
-  const { ragdoll } = page.place()
-  page.frame()
-  taken(page.writer)
+  const { page, ragdoll } = placed()
   const calf = ragdoll.part('calf', -1).index,
     thigh = ragdoll.part('thigh', -1).index
   ragdoll.hit(ragdoll.part('chest').position, { x: 0, y: 0, z: 5 })
@@ -91,10 +87,7 @@ test("'limits' on a ragdoll not made yet writes no RAGDOLL_LIMITS: its make hold
 })
 
 test("'limits' and 'softLimits' asked again as the joints stand write nothing: a page may ask them each frame (no module)", () => {
-  const page = ragdollPage()
-  const { ragdoll } = page.place()
-  page.frame()
-  taken(page.writer)
+  const { page, ragdoll } = placed()
   const calves = { role: 'calf', scale: 0.5 },
     springs = { margin: 0.1, frequency: 4, damping: 1 }
   const asks = [
@@ -242,7 +235,7 @@ test('a knee broken under a body on its feet, its balance is lost at once; whole
   assert.ok(!ragdoll.is('standing'), 'off its feet')
 })
 
-test("struck on a hand as its row says, its elbow breaks alone and it stands on, its forearm hanging loose; whole again, its arm is its muscles' again", async () => {
+test("struck across its forearm as its row says, its elbow breaks alone and it stands on, its forearm hanging loose; whole again, its arm is its muscles' again", async () => {
   const { world, ragdoll } = await staged(ragdollBehaviour('fracture'))
   const hand = ragdoll.part('hand', 1),
     up = hand.position.y

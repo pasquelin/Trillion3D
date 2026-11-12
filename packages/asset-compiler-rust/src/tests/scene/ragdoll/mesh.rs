@@ -1,7 +1,7 @@
 //! The humanoid's mesh (`build.rs`): tubes of rings of twelve vertices, each weighing on its bone,
 //! its first ring shared with the bone above, written as a glTF primitive's accessors.
-use super::build::cross;
 use super::*;
+use trillion3d_math::vector::vec3::cross;
 
 /// One view and one accessor of `bytes` over the binary.
 pub(super) fn push(

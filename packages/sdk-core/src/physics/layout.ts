@@ -6,7 +6,7 @@
  */
 import { TAU } from '../../../math/src/constants.ts'
 
-export const PHYSICS_LAYOUT_VERSION = 31
+export const PHYSICS_LAYOUT_VERSION = 32
 
 /** Command opcodes, the first word of each command. */
 export const OP = {
@@ -56,6 +56,10 @@ export const OP = {
   ragdollLimits: 37,
   /** What a ragdoll is asked to do beyond its reflexes (`ragdoll/ragdollLayout.ts`). */
   ragdollAct: 38,
+  /** The pose a page asks of a ragdoll's part over its animation (`ragdoll/ragdollLayout.ts`). */
+  ragdollJointPose: 39,
+  /** What a made ragdoll's parts collide with, set in place (`ragdoll/ragdollLayout.ts`). */
+  ragdollCollision: 40,
 } as const
 
 /**
@@ -299,11 +303,11 @@ export const VIEW_WORDS = 9
 export const WATER_PIECE_WORDS = 6
 /**
  * Words of BUOYANCY before its planes: `op, plane count, water density, linear drag, angular
- * drag, current x, y, z`, then per piece `PLANE_WORDS` words: `engine id, index | count << 16,
- * point x, y, z, normal x, y, z` — the water plane under that piece. A body's pieces are
- * consecutive.
+ * drag, current x, y, z, yield, suction` — the last two a medium that yields, mud, in pascals (0:
+ * water) —, then per piece `PLANE_WORDS` words: `engine id, index | count << 16, point x, y, z,
+ * normal x, y, z` — the water plane under that piece. A body's pieces are consecutive.
  */
-export const BUOYANCY_WORDS = 8
+export const BUOYANCY_WORDS = 10
 export const PLANE_WORDS = 8
 
 /**
@@ -316,8 +320,12 @@ export const ASLEEP_BIT = 0x80000000
 
 /** Words of one event record: `type, engine id a, engine id b, impulse, px, py, pz`. */
 export const EVENT_WORDS = 7
-/** Event types: a pair of bodies started touching, or stopped. */
-export const EVENT = { begin: 1, end: 2 } as const
+/** Event types: a pair of bodies started touching, or stopped; a pair that passes through each
+ *  other — a sensor and what it senses, or two bodies whose channels overlap
+ *  (`collisionChannels.ts`) — started overlapping, at no impulse, its end an `end`; a ragdoll's part
+ *  (`a`) struck by a moving body (`b`) whose blow its reflexes answered, `impulse` the blow's
+ *  N·s, written for a ragdoll that asks it alone (RAGDOLL_COLLISION's `struck`). */
+export const EVENT = { begin: 1, end: 2, overlap: 3, struck: 4 } as const
 
 /** What `jolt_error` answers after a failed step. */
 export const MODULE_ERROR = ['NONE', 'BODY_LIMIT', 'UNKNOWN_BODY', 'BAD_SHAPE', 'BAD_COMMAND']

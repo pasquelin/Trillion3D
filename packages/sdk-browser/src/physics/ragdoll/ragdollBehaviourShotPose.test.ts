@@ -9,7 +9,6 @@ import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ra
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import {
   angleOf,
-  centreOf,
   minus,
   pointOf,
   STEP,
@@ -19,28 +18,31 @@ import {
   wayOf,
 } from './ragdollBehaviour.fixture.ts'
 import { at, DEG, deg, n, rankOf, tuned } from './ragdollBehaviourBody.fixture.ts'
+import { kneeHeight, trunkTilt } from './ragdollBehaviourKneel.fixture.ts'
 import {
   after,
   BULLET,
+  CHEST_FRONT,
+  CHEST_RIGHT,
   DEFAULT_REACTIONS,
   fire,
+  FROM_BEHIND,
+  FROM_FRONT,
   shotBody,
-  type ShotBody,
+  SPINE_FRONT,
+  type StandingBody,
 } from './ragdollBehaviourShot.fixture.ts'
 
 const REACTION = tuned('body.reaction')
-/** A bullet from in front, and from behind. */
-const FROM_FRONT = [0, 0, BULLET]
-const FROM_BEHIND = [0, 0, -BULLET]
 /** The trunk's bend forward: its chest's up turned toward its front, about its left. */
-const bendOf = (body: ShotBody) =>
+const bendOf = (body: StandingBody) =>
   turnAbout(
     UP,
     wayOf(body.ragdoll, rankOf(body.ragdoll, 'chest'), [0, 1, 0]),
     new Vector3(-1, 0, 0),
   )
 /** `body`'s status frames counted from the shot: the reader's less the frames before it. */
-const since = (body: ShotBody, frame: number | undefined, shot: number) =>
+const since = (body: StandingBody, frame: number | undefined, shot: number) =>
   frame === undefined ? undefined : frame - shot
 
 /** Shot from `impulse`'s way on part `role` at `local` with `reactions`, run `seconds`: frame by
@@ -63,7 +65,6 @@ async function bent(
   return { body, frames, shot, stood }
 }
 
-const SPINE_FRONT = [0, 0.1, -0.11]
 const GUTS_BEND = tuned('shot.gutsBend')
 const GUTS_TIME = tuned('shot.gutsTime')
 
@@ -95,7 +96,7 @@ test('guts: shot in the belly from in front, it doubles over shot.gutsBend withi
 test('guts: shot in the back or in the chest, it does not double over: under 0.1 rad past a bare shot', async () => {
   for (const [role, local, impulse] of [
     ['spine', [0, 0.1, 0.11], FROM_BEHIND],
-    ['chest', [0, 0.15, -0.13], FROM_FRONT],
+    ['chest', CHEST_FRONT, FROM_FRONT],
   ] as const) {
     const guts = await bent(role, local, impulse, { guts: 1 }, 1)
     const bare = await bent(role, local, impulse, {}, 1)
@@ -113,30 +114,26 @@ test('guts: shot in the back or in the chest, it does not double over: under 0.1
 /** Shot `impulse` N·s in the chest from in front with `knees`, run `seconds`: frame by frame its
  *  knees' height, its pelvis's, its shins' and trunk's tilts; its status; the reader's frame at
  *  the shot and its pelvis's standing height. */
-async function kneeling(knees: number, impulse = BULLET, seconds = 5) {
+async function shotToKnees(knees: number, impulse = BULLET, seconds = 5) {
   const body = await shotBody()
   const { ragdoll } = body
-  const thighs = [rankOf(ragdoll, 'thigh', -1), rankOf(ragdoll, 'thigh', 1)]
   const calves = [rankOf(ragdoll, 'calf', -1), rankOf(ragdoll, 'calf', 1)]
   const [chest, stood, shot] = [
     rankOf(ragdoll, 'chest'),
     ragdoll.parts[0].position.y,
     body.run.frame,
   ]
-  fire(body, chest, [0, 0.15, -0.13], [0, 0, impulse], { knees })
+  fire(body, chest, CHEST_FRONT, [0, 0, impulse], { knees })
   const frames: { knee: number; pelvis: number; shin: number; trunk: number; fallen: boolean }[] =
     []
   after(body, Math.round(seconds / STEP), () => {
     const flat = (k: number) =>
       Math.abs(Math.PI / 2 - angleOf(minus(tipOf(ragdoll, k), ragdoll.parts[k].position), UP))
     frames.push({
-      knee: thighs.reduce(
-        (m, k) => Math.max(m, tipOf(ragdoll, k).y - ragdoll.asset.parts[k].radius),
-        0,
-      ),
+      knee: Math.max(0, kneeHeight(ragdoll, -1), kneeHeight(ragdoll, 1)),
       pelvis: ragdoll.parts[0].position.y / stood,
       shin: calves.reduce((m, k) => Math.max(m, flat(k)), 0),
-      trunk: angleOf(minus(centreOf(ragdoll, chest), centreOf(ragdoll, 0)), UP),
+      trunk: trunkTilt(ragdoll),
       fallen: body.run.has(S.fallen),
     })
   })
@@ -145,7 +142,7 @@ async function kneeling(knees: number, impulse = BULLET, seconds = 5) {
 }
 
 test('knees: shot in the chest, it stands shot.kneesAfter, sinks to its knees, kneels upright, then falls on', async () => {
-  const { frames, rose, fell } = await kneeling(1)
+  const { frames, rose, fell } = await shotToKnees(1)
   const [lost, knelt] = [rose(S.lost), rose(S.kneeling)]
   const kneesAfter = tuned('shot.kneesAfter')
   assert.ok(
@@ -171,13 +168,13 @@ test('knees: shot in the chest, it stands shot.kneesAfter, sinks to its knees, k
 })
 
 test('knees 0: the same shot never drops it to its knees, and it stands 3 s', async () => {
-  const { rose } = await kneeling(0, BULLET, 3)
+  const { rose } = await shotToKnees(0, BULLET, 3)
   assert.ok(rose(S.kneeling) === undefined, `on its knees at ${at(rose(S.kneeling))}`)
   assert.ok(rose(S.lost) === undefined, `its balance lost at ${at(rose(S.lost))}`)
 })
 
 test('knees: a 90 N·s blow throws it back — kneeling or not, it ends lying', async () => {
-  const { frames } = await kneeling(1, 90, 3)
+  const { frames } = await shotToKnees(1, 90, 3)
   const end = frames[frames.length - 1].pelvis
   assert.ok(end < 0.35, `its pelvis at ${n(end)} of its height`)
 })
@@ -245,7 +242,7 @@ test("arms 'wound': a hit on the right arm takes the left hand; one in the belly
 })
 
 test("arms 'none', every other reaction at its default: the hands stay within 3 cm of the animation's", async () => {
-  const { frames } = await woundHeld('chest', [0.08, 0.15, -0.1], 'none', DEFAULT_REACTIONS)
+  const { frames } = await woundHeld('chest', CHEST_RIGHT, 'none', DEFAULT_REACTIONS)
   const most = frames.reduce((m, frame) => Math.max(m, frame.off[0], frame.off[1]), 0)
   assert.ok(most <= 0.03, `a hand left its place by the chest by ${n(most)} m`)
 })

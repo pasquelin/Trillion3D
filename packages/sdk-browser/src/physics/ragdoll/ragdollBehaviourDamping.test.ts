@@ -7,50 +7,23 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { centreOf, made, minus, STEP, type World } from './ragdollBehaviour.fixture.ts'
-import { foldPoses, NO_REFLEXES } from './ragdollReflexes.fixture.ts'
+import { setMotion } from './ragdollBehaviourBody.fixture.ts'
+import { even } from './ragdollBehaviourShot.fixture.ts'
+import { FNV_SEED, foldPoses, massCentre, NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
-import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
-import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 
-/** Every part 5 kg: Jolt's evening of a chain's masses (`Stabilize`) leaves them, and the centre
- *  the page measures is the module's. */
-const even = (asset: RagdollAsset): RagdollAsset => ({
-  parts: asset.parts.map((part) => ({ ...part, mass: 5 })),
-})
-
-/** The centre of mass of `ragdoll`'s even parts now. */
-function centre(ragdoll: Ragdoll) {
-  const sum = new Vector3()
-  ragdoll.parts.forEach((_, k) => sum.add(centreOf(ragdoll, k)))
-  return sum.multiplyScalar(1 / ragdoll.parts.length)
-}
-
-/** A limp, even humanoid in no gravity, every reflex off, thrown at `drift` m/s and spun at `spin`
- *  rad/s (world axes) about its centre, rigidly. */
+/** A limp humanoid of even parts (`even`, its own joints: Jolt's evening of a chain's masses leaves
+ *  them, and the centre the page measures is the module's) in no gravity, every reflex off, thrown
+ *  at `drift` m/s and spun at `spin` rad/s (world axes) about its centre, rigidly. */
 async function thrown(drift: readonly number[], spin: readonly number[]) {
   const world = await ragdollWorld()
   world.writer.gravity([0, 0, 0])
-  const { ragdoll } = made(world, [0, 2, 0], { asset: even })
+  const { ragdoll } = made(world, [0, 2, 0], { asset: (a) => even(a, (own) => own) })
   ragdoll.reflexes = NO_REFLEXES
   ragdoll.fall()
   world.run(2)
-  const c = centre(ragdoll),
-    w = new Vector3(spin[0], spin[1], spin[2])
-  ragdoll.parts.forEach((part, k) => {
-    const arm = minus(centreOf(ragdoll, k), c)
-    const turning = new Vector3(
-      w.y * arm.z - w.z * arm.y,
-      w.z * arm.x - w.x * arm.z,
-      w.x * arm.y - w.y * arm.x,
-    )
-    world.writer.velocity(part._engine & BODY_INDEX, [
-      drift[0] + turning.x,
-      drift[1] + turning.y,
-      drift[2] + turning.z,
-    ])
-    world.writer.angularVelocity(part._engine & BODY_INDEX, spin)
-  })
+  setMotion(world, ragdoll, drift, spin)
   return { world, ragdoll }
 }
 
@@ -60,9 +33,9 @@ async function thrown(drift: readonly number[], spin: readonly number[]) {
 function after(world: World, ragdoll: Ragdoll, frames: number) {
   world.run(frames - 1)
   const before = ragdoll.parts.map((_, k) => centreOf(ragdoll, k)),
-    c0 = centre(ragdoll)
+    c0 = massCentre(ragdoll)
   world.run(1)
-  const c1 = centre(ragdoll)
+  const c1 = massCentre(ragdoll)
   let [momentum, inertia] = [0, 0]
   ragdoll.parts.forEach((_, k) => {
     const now = centreOf(ragdoll, k),
@@ -121,7 +94,7 @@ test("the defaults written (0.05, 0.05, 0, 0) drive a ragdoll bit for bit as bef
   world.run(30)
   a.hit(a.part('lowerArm', -1).position, { x: 0, y: 0, z: -20 })
   b.hit(b.part('chest').position, { x: 30, y: 0, z: 0 })
-  let hash = 2166136261
+  let hash = FNV_SEED
   for (let f = 0; f < 200; f++) {
     world.run(1)
     if (f === 100) b.fall()

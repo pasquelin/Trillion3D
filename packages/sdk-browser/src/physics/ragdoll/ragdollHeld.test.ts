@@ -1,38 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
-import { ASLEEP_BIT, BODY_INDEX, POSE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
+import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { STEP } from './ragdollBehaviour.fixture.ts'
-import { rankOf } from './ragdollBehaviourBody.fixture.ts'
-import { CHEST_FRONT, FROM_FRONT } from './ragdollBehaviourKneel.fixture.ts'
-import { after, fire, shotBody } from './ragdollBehaviourShot.fixture.ts'
-import { heard, NO_REFLEXES } from './ragdollReflexes.fixture.ts'
+import { reader } from './ragdollBehaviourBody.fixture.ts'
+import { kneeling } from './ragdollBehaviourKneel.fixture.ts'
+import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 import type { RagdollPartControl } from './ragdollTypes.ts'
-
-type World = Awaited<ReturnType<typeof ragdollWorld>>
-
-/** Runs `frames` frames of `world`, `mesh`'s body read at each step: where it last stood. */
-function runWatching(world: World, mesh: Mesh, frames: number) {
-  const at = new Vector3().copy(mesh.position)
-  for (let f = 0; f < frames; f++) {
-    world.frame()
-    const count = world.step()
-    const words = world.jolt.poses(count)
-    const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
-    for (let r = 0; r < count; r++)
-      if ((words[r * POSE_WORDS] & ~ASLEEP_BIT & BODY_INDEX) === mesh.physics!._index)
-        at.fromArray(floats, r * POSE_WORDS + 1)
-    world.receive()
-  }
-  world.frame(0)
-  return at
-}
 
 /** `point` in `part`'s frame as it stands. */
 const inFrameOf = (part: RagdollPartControl, point: Vector3) =>
@@ -54,27 +33,27 @@ test('a crate cuffed to a forearm, apart from it, is carried by it as the body f
   const start = inFrameOf(forearm, crate.position)
   const from = forearm.position.clone()
   ragdoll.fall()
-  const end = runWatching(world, crate, 90)
+  // The crate's body read at each step: where it last stood.
+  const run = reader(world, -1, [crate])
+  run.run(90)
   assert.ok(forearm.position.distanceTo(from) > 0.3, 'it fell')
-  const held = inFrameOf(forearm, end)
+  const held = inFrameOf(forearm, run.poses[0].position)
   assert.ok(
     held.distanceTo(start) < 0.03,
     `the crate kept its place on the forearm: ${held.distanceTo(start)}`,
   )
 })
 
-/** Seconds it is given to come down on its knees: `shot.kneesAfter`, `shot.kneelFold` and its
- *  landing at their defaults, with room. */
-const KNEELED_BY = 2
-
 // A person's knees (`shotBody`): the plain humanoid's joints each bend 45° at most, too little to
 // kneel on. A pistol's bullet: a shove that throws the trunk past what a kneel holds before the
 // knees land ends the kneel at once — a body knocked down falls, it does not kneel.
 test("a shot that fells it, its knees reaction on, drops it to its knees first ('kneeled')", async () => {
-  const body = await shotBody()
-  const told = heard(body.ragdoll)
-  fire(body, rankOf(body.ragdoll, 'chest'), CHEST_FRONT, FROM_FRONT, { knees: 1 })
-  after(body, Math.round(KNEELED_BY / STEP))
-  assert.ok(told.includes('kneeled'), told.join(', '))
-  assert.ok(told.indexOf('lostBalance') <= told.indexOf('kneeled'), told.join(', '))
+  const { body } = await kneeling()
+  // The frames its balance went and its knees landed (`'lostBalance'`, `'kneeled'`).
+  const [lost, knelt] = [body.run.rose.get(S.lost), body.run.rose.get(S.kneeling)]
+  assert.ok(knelt !== undefined, 'it kneeled')
+  assert.ok(
+    lost !== undefined && lost <= knelt,
+    `its balance went at frame ${lost}, before its knees landed at frame ${knelt}`,
+  )
 })

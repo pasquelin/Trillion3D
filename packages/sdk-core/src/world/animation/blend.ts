@@ -4,7 +4,7 @@ import {
   normalizeQuaternion,
 } from '../../../../math/src/quaternion/quaternion.ts'
 import { POSITION_VALUES, QUATERNION_VALUES } from '../../../../math/src/batch/strides.ts'
-import { storeOf, type Store } from '../fields/fieldCheck.ts'
+import { backingOf, storeOf, type Store } from '../fields/fieldCheck.ts'
 import { WEIGHED, handed } from './handOver.ts'
 
 /** The width of each pose value of a node, by its field: a scale has a position's. */
@@ -69,8 +69,13 @@ export class Blend {
   readonly pose: boolean
   /** How many numbers the property holds. */ readonly size: number
   /** A number's unchecked store (`storeOf`), its keys checked when the track was bound
-   *  (`Action.bindingOf`); none where the property is a plain value or not a number. */
+   *  (`Action.bindingOf`); none where the property is a plain value, held in a backing field
+   *  (`backing`) or not a number. */
   private readonly store: Store | undefined
+  /** The field a number's store writes it into and does nothing more (`backingOf`), behind the
+   *  accessor its class defines, its keys checked when the track was bound: written straight, no
+   *  number handed to a call (`handOver.ts`). */
+  private readonly backing: string | undefined
   constructor(owner: Record<string, unknown>, field: string, rotation: boolean, size: number) {
     this.owner = owner
     this.field = field
@@ -84,7 +89,9 @@ export class Blend {
       size === POSE_WIDTHS[field as keyof typeof POSE_WIDTHS]
     const held = owner[field] as Held | number | number[],
       under = drawnOver.get(owner)?.(field)
-    this.store = typeof held === 'number' ? storeOf(owner, field) : undefined
+    const store = typeof held === 'number' ? storeOf(owner, field) : undefined
+    this.backing = backingOf(store)
+    this.store = this.backing === undefined ? store : undefined
     if (under) for (let c = 0; c < size; c++) this.rest[c] = under[c]
     else if (typeof held === 'number') this.rest[0] = held
     else if (Array.isArray(held)) this.rest.set(held.slice(0, size))
@@ -167,6 +174,12 @@ export class Blend {
   }
   /** Sets the property to `out`. */
   private publish(out: Float64Array) {
+    // Into its backing field while the class's accessor stands: a property of the name the page put
+    // on the owner itself hides it, and takes the write as the page wrote it.
+    if (this.backing !== undefined && !Object.hasOwn(this.owner, this.field)) {
+      this.owner[this.backing] = out[0]
+      return
+    }
     const held = this.owner[this.field] as Held | number | number[]
     if (typeof held === 'number') {
       // Through its store, never its checked accessor: the keys were checked when bound.

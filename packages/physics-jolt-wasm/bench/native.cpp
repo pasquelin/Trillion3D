@@ -15,7 +15,7 @@ extern "C" {
 uint32_t jolt_init(uint32_t maxBodies, uint32_t bodyPairs, uint32_t contactConstraints,
                    uint32_t tempBytes, uint32_t threads, float step, float restitutionThreshold);
 uint32_t *jolt_buffer(uint32_t which, uint32_t words);
-uint32_t jolt_step(uint32_t commandWords, float dt);
+uint32_t jolt_step(uint32_t commandWords, float dt, uint32_t frameSteps);
 uint32_t jolt_active_count();
 }
 
@@ -53,7 +53,7 @@ int main(int argc, char **argv) {
   jolt_buffer(1, maxBodies * 14);
   jolt_buffer(2, 4096 * 7);
   std::memcpy(jolt_buffer(0, uint32_t(words.size())), words.data(), words.size() * 4);
-  if (jolt_step(uint32_t(words.size()), 0) == 0xFFFFFFFFu) return 1;
+  if (jolt_step(uint32_t(words.size()), 0, 1) == 0xFFFFFFFFu) return 1;
   // One line per step: its milliseconds and the bodies awake after it.
   for (uint32_t s = 0; s < steps; s++) {
     if (PROFILED && s == PROFILE_FROM) jolt_profile_reset();
@@ -63,7 +63,7 @@ int main(int argc, char **argv) {
           std::printf("#\t%s\t%.4f\n", jolt_profile_name(i),
                       jolt_profile_ms(i) / (PROFILE_TO - PROFILE_FROM));
     auto t = std::chrono::steady_clock::now();
-    jolt_step(0, step);
+    jolt_step(0, step, 1);
     double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count();
     std::printf("%.3f %u\n", ms, jolt_active_count());
   }

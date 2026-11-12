@@ -12,6 +12,7 @@ import { helper } from '../../api/helperFamily.ts'
 import { ragdoll as ragdolls } from '../../api/ragdollFamily.ts'
 import { families } from '../../session/host/families.ts'
 import { gap, localOf, ragdollWorld } from './ragdoll.fixture.ts'
+import { centreOf } from './ragdollBehaviour.fixture.ts'
 import { heard } from './ragdollReflexes.fixture.ts'
 import { compiledFigure, rawFigure } from './ragdollRaw.fixture.ts'
 
@@ -57,10 +58,10 @@ test('hit on its chest, an active raw figure staggers: it steps to catch the blo
   const told = heard(ragdoll)
   const chest = ragdoll.part('chest')
   const start = chest.position.clone()
-  // 40 N·s at its chest's capsule's centre: a stagger; 90 fells it.
-  const centre = new Vector3().fromArray(ragdoll.asset.parts[chest.index].center)
-  centre.applyQuaternion(chest.quaternion).add(chest.position)
-  assert.equal(ragdoll.hit(centre, { x: 0, y: 0, z: -40 }), chest, 'the chest is hit')
+  // 40 N·s at its chest's capsule's centre: a stagger; 90 fells it. Compared by identity: a part
+  // told whole by a failed `equal` is the scene printed.
+  const struck = ragdoll.hit(centreOf(ragdoll, chest.index), { x: 0, y: 0, z: -40 })
+  assert.ok(struck === chest, `the chest is hit, not its ${struck.role}`)
   world.run(240)
   assert.ok(told.includes('stumbled'), `it stepped to catch the blow (${told})`)
   assert.ok(!ragdoll.fallen, `it stands (${told})`)

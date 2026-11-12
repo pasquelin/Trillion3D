@@ -5,39 +5,35 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
-import { FRONT, made, personJoints, STEP, tune } from './ragdollBehaviour.fixture.ts'
-import { at, n, reader, seconds, tuned } from './ragdollBehaviourBody.fixture.ts'
+import { FRONT, STEP } from './ragdollBehaviour.fixture.ts'
+import { SETTLE } from './ragdollBehaviourBodies.fixture.ts'
+import { at, n, seconds, tuned } from './ragdollBehaviourBody.fixture.ts'
+import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 import { solesHeight, stepsOf } from './ragdollBehaviourStand.fixture.ts'
-import { shove } from './ragdollReflexes.fixture.ts'
+import { shove, STEPS_ONCE } from './ragdollReflexes.fixture.ts'
 
-/** The shove on the trunk, N·s, that steps the 68 kg humanoid once (`ragdollBalance.test.ts`):
- *  its capture point jumps some 0.2 m ahead, past its calves' ends and hips (0.09 m), and runs on. */
-const PUSH = 40
-/** A shove whose first step, a reaction late, lands short of its capture point: a row of steps. */
+/** A shove whose first step, a reaction late, lands short of its capture point: a row of steps
+ *  (`STEPS_ONCE`, the one that steps it once, puts its capture point some 0.2 m ahead, past its
+ *  calves' ends and hips, 0.09 m). */
 const ROW = 60
 /** A reaction short of the default, seconds. */
 const QUICK = 0.02
-/** Frames settled before the shove; frames run after it. */
-const SETTLE = 30
+/** Frames run after the shove, at most. */
 const AFTER = 90
 
 /**
  * The humanoid standing, balance on, its `body.reaction` tuned to `reaction`, shoved forward by
- * `push`: the frame its first step began (STUMBLING) and the frame its balance went, counted from
- * the shove, and its soles' steps.
+ * `push`, run `AFTER` frames — only till its first step begins unless its `row` of steps is read:
+ * the frame its first step began (STUMBLING) and the frame its balance went, counted from the
+ * shove, and its soles' steps.
  */
-async function shoved(reaction: number, push: number) {
-  const world = await ragdollWorld()
-  const { ragdoll, id } = made(world, [0, 0, 0], { asset: personJoints })
-  tune(world, id, { body: { reaction } })
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  const run = reader(world, id)
-  run.run(SETTLE)
+async function shoved(reaction: number, push: number, row = false) {
+  const tuning = { body: { reaction } }
+  const { ragdoll, run } = await standingBody({ tuning, settle: SETTLE })
   const feet = stepsOf(ragdoll, solesHeight(ragdoll))
   shove(ragdoll, FRONT, push)
-  run.run(AFTER, (frame) => feet.read(frame - SETTLE))
+  if (row) run.run(AFTER, (frame) => feet.read(frame - SETTLE))
+  else run.until(() => run.has(S.stumbling), AFTER * STEP)
   const since = (bit: number) => {
     const frame = run.rose.get(bit)
     return frame === undefined ? undefined : frame - SETTLE
@@ -51,9 +47,9 @@ test('shoved, its first step comes a reaction after its capture point leaves its
   // feet and hips: the frame the others' wait begins at. Until a step begins the three runs are
   // the same, bit for bit: the reaction is read by nothing else here.
   const [none, quick, own] = [
-    await shoved(0, PUSH),
-    await shoved(QUICK, PUSH),
-    await shoved(reaction, PUSH),
+    await shoved(0, STEPS_ONCE),
+    await shoved(QUICK, STEPS_ONCE),
+    await shoved(reaction, STEPS_ONCE),
   ]
   const told = `stepped at ${at(none.stepped)} (no reaction), ${at(quick.stepped)} (${QUICK} s), ${at(own.stepped)} (${reaction} s)`
   assert.ok(
@@ -76,7 +72,7 @@ test('shoved, its first step comes a reaction after its capture point leaves its
 
 test('in a row of steps, each comes as the last lands: no second reaction', async () => {
   const reaction = tuned('body.reaction')
-  const { steps, lost } = await shoved(reaction, ROW)
+  const { steps, lost } = await shoved(reaction, ROW, true)
   // The steps of the row: those begun while its balance held.
   const row = steps.filter((step) => lost === undefined || step.up < lost)
   const told = row.map((s) => `sole ${s.sole} up ${at(s.up)}, down ${at(s.down)}`).join('; ')

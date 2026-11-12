@@ -1,59 +1,54 @@
 // What a shot is taken on (`ragdollShot.cpp` takeShot, poseSnap, poseShot): a body let go in the
 // very commands of the bullet takes it, one the level of detail let go of takes none; a hit on the
-// pelvis jerks the trunk; on a body with no neck, a chest wound is looked at. Realism: a body
+// pelvis jerks the trunk; on a body with no neck, a chest wound is looked at; a wound keeps its own
+// clock — given back to the animation, with every reflex off, made anew. Realism: a body
 // let go as it is shot is pushed by the bullet; a hit on the hips jerks the back; a person shot
 // in the chest looks down at it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import type { Ragdoll } from './ragdollTypes.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
   angleOf,
   centreOf,
   made,
   minus,
-  personJoints,
   pointOf,
   shoot,
   statusOf,
   STEP,
+  tipOf,
+  tune,
 } from './ragdollBehaviour.fixture.ts'
 import {
   at,
   DEG,
   deg,
   faceOf,
+  frames,
   n,
   rankOf,
   reader,
   tuned,
   twitchOf,
 } from './ragdollBehaviourBody.fixture.ts'
-import { after, BULLET, DEFAULT_REACTIONS, fire, shotBody } from './ragdollBehaviourShot.fixture.ts'
+import {
+  after,
+  CHEST_FRONT,
+  CHEST_RIGHT,
+  DEFAULT_REACTIONS,
+  even,
+  fire,
+  FROM_FRONT,
+  shotBody,
+} from './ragdollBehaviourShot.fixture.ts'
+import { massCentre, NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
-/** The chest's front, its right front and the pelvis's front, in their bones' frames. */
-const CHEST_FRONT = [0, 0.15, -0.13]
-const CHEST_RIGHT = [0.08, 0.15, -0.1]
+/** The pelvis's front, in its bone's frame. */
 const PELVIS_FRONT = [0, 0.075, -0.12]
-/** A bullet from in front: travelling back along `z`. */
-const FROM_FRONT = [0, 0, BULLET]
 const SNAP_ANGLE = tuned('shot.snapAngle')
 const SNAP_TIME = tuned('shot.snapTime')
 const REACTION = tuned('body.reaction')
-
-/** Every part 5 kg — the masses the module keeps, the page's centre its own —, a person's joints. */
-const even = (asset: RagdollAsset): RagdollAsset => ({
-  parts: personJoints(asset).parts.map((part) => ({ ...part, mass: 5 })),
-})
-/** The centre of `ragdoll`'s even parts now. */
-const evenCentre = (ragdoll: Ragdoll) => {
-  const sum = new Vector3()
-  ragdoll.parts.forEach((_, k) => sum.add(centreOf(ragdoll, k)))
-  return sum.multiplyScalar(1 / ragdoll.parts.length)
-}
 
 /** Its soles' height, m, for the body let go in the air; frames it stands animated first. */
 const ALOFT = 50
@@ -74,7 +69,7 @@ async function letGoShot(snap: number) {
   world.run(SETTLE)
   const chest = rankOf(ragdoll, 'chest')
   const point = pointOf(ragdoll, chest, CHEST_FRONT)
-  const before = evenCentre(ragdoll)
+  const before = massCentre(ragdoll)
   ragdoll.fall()
   world.frame()
   shoot(world, id, chest, { point, impulse: [0, 0, LET_GO_BULLET] }, { snap })
@@ -87,7 +82,7 @@ async function letGoShot(snap: number) {
 test("animated, let go and shot in the same commands: a step on its momentum gained the bullet's, ±10 %; its snap jerks its chest", async () => {
   const shot = await letGoShot(1)
   const mass = 5 * shot.ragdoll.parts.length
-  const gained = minus(evenCentre(shot.ragdoll), shot.before).multiplyScalar(mass / STEP)
+  const gained = minus(massCentre(shot.ragdoll), shot.before).multiplyScalar(mass / STEP)
   assert.ok(
     Math.abs(gained.z - LET_GO_BULLET) <= 0.1 * LET_GO_BULLET,
     `its momentum along the bullet gained ${n(gained.z, 2)} N·s, ${LET_GO_BULLET} ±10 % asked`,
@@ -178,4 +173,51 @@ test('look, a body with no neck shot in the chest: its head turns down to the wo
     faces[0] <= faces[1] - TURNED_DOWN,
     `its face ${deg(faces[0])} off the wound looking, ${deg(faces[1])} not`,
   )
+})
+
+/** A point on the right forearm's front, in its bone's frame; how much lower than the other the
+ *  wounded forearm's tip hangs at least, m: a forearm held out, let go, drops its 0.25 m. */
+const FOREARM_FRONT = [0.12, 0, -0.04]
+const HANGS = 0.05
+
+test('a wound keeps its own clock: its right forearm shot (`bullet.give` 1, `weak` 10 s), given back to the animation and taken from it again — its reflexes begun anew —, the forearm hangs still', async () => {
+  const body = await shotBody({ forward: true })
+  const { world, id, ragdoll } = body
+  tune(world, id, { bullet: { give: 1, weak: 10 } })
+  const lowers = [rankOf(ragdoll, 'lowerArm', -1), rankOf(ragdoll, 'lowerArm', 1)]
+  fire(body, lowers[1], FOREARM_FRONT, FROM_FRONT, { snap: 1 })
+  after(body, frames(0.5))
+  ragdoll.mode = 'animated'
+  after(body, 2)
+  ragdoll.mode = 'active'
+  after(body, frames(1))
+  const [left, right] = lowers.map((k) => tipOf(ragdoll, k).y)
+  assert.ok(right <= left - HANGS, `its wounded tip ${n(right)} m up, the other ${n(left)} m`)
+})
+
+test('a wound keeps its own clock with every reflex off: its right forearm shot (`bullet.give` 1, `weak` 10 s), the shot’s reactions over, the forearm still hangs — its plain drive does not take it back', async () => {
+  const body = await shotBody({ forward: true, reflexes: NO_REFLEXES })
+  const { world, id, ragdoll } = body
+  tune(world, id, { bullet: { give: 1, weak: 10 } })
+  const lowers = [rankOf(ragdoll, 'lowerArm', -1), rankOf(ragdoll, 'lowerArm', 1)]
+  fire(body, lowers[1], FOREARM_FRONT, FROM_FRONT, { snap: 1 })
+  // Its snap over a reaction and a little on, its wound is all its controller has left.
+  after(body, frames(2))
+  const [left, right] = lowers.map((k) => tipOf(ragdoll, k).y)
+  assert.ok(right <= left - HANGS, `its wounded tip ${n(right)} m up, the other ${n(left)} m`)
+})
+
+test('a wound goes on across a remake: its right forearm shot (`bullet.give` 1, `weak` 10 s), its asset set again — its bodies made anew —, the forearm still hangs', async () => {
+  const body = await shotBody({ forward: true })
+  const { ragdoll } = body
+  // The page's own tuning, written again to the bodies made anew.
+  ragdoll.tuning = { bullet: { give: 1, weak: 10 } }
+  after(body, 1)
+  const lowers = [rankOf(ragdoll, 'lowerArm', -1), rankOf(ragdoll, 'lowerArm', 1)]
+  fire(body, lowers[1], FOREARM_FRONT, FROM_FRONT, { snap: 1 })
+  after(body, frames(0.5))
+  ragdoll.setAsset(ragdoll.asset)
+  after(body, frames(1))
+  const [left, right] = lowers.map((k) => tipOf(ragdoll, k).y)
+  assert.ok(right <= left - HANGS, `its wounded tip ${n(right)} m up, the other ${n(left)} m`)
 })

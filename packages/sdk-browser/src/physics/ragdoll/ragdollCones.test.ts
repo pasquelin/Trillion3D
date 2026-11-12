@@ -15,8 +15,8 @@ const PUSH = 0.1
 const FRAMES = 90
 /** Where the forearm is pushed: along it from its elbow, m (its wrist is at 0.25). */
 const WRIST = 0.22
-/** The elbow's axes in its upper arm's frame at rest (`ragdoll.fixture.ts` WAYS): its twist axis
- *  is `x`, along the arm. */
+/** The elbow's axes in its upper arm's frame at rest (`ragdollModel.fixture.ts` POINTING): its
+ *  twist axis is `x`, along the arm. */
 const AXES = { plane: [0, 1, 0], normal: [0, 0, 1] } as const
 
 /** The humanoid with its right elbow's cones `normal` and `plane`. */

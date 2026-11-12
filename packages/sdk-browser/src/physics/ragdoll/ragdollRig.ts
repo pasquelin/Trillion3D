@@ -110,7 +110,7 @@ function jointOnParent(
 /** Part `k`'s RAGDOLL words into `words` (`f` its float view): its body slot `engine`, its capsule
  *  and joint at `scale` from its frame at rest (`frames`, by part), its frame `now` and where the
  *  animation holds it (`targets`), its role and side (what the reflexes find it by), its joint's
- *  limits and soft limit (`limitsInto`). */
+ *  limits and soft limit (`limitsInto`), and the engine id of the body it goes on from (`was`). */
 function writePart(
   words: Uint32Array,
   f: Float32Array,
@@ -118,13 +118,14 @@ function writePart(
   from: {
     part: AssetPart
     engine: number
+    was: number
     frames: readonly Frame[]
     scale: number
     now: Float32Array
     targets: Float32Array
   },
 ) {
-  const { part, engine, frames, scale, now, targets } = from
+  const { part, engine, was, frames, scale, now, targets } = from
   const o = k * RAGDOLL_PART_WORDS,
     A = RAGDOLL_PART_AT,
     { joint } = part,
@@ -146,6 +147,7 @@ function writePart(
   f[o + A.side] = part.side
   f.set(now.subarray(k * PART_POSE_WORDS, (k + 1) * PART_POSE_WORDS), o + A.now)
   f.set(targets.subarray(k * PART_POSE_WORDS, (k + 1) * PART_POSE_WORDS), o + A.target)
+  words[o + A.was] = was
 }
 
 /**
@@ -194,13 +196,20 @@ export function createRagdollRig(
     nodes,
     /** The RAGDOLL words of its parts (`RAGDOLL_PART_WORDS` each), their bodies in the slots of
      *  `engines`, each now at its frame of `now` and held by the animation at its frame of
-     *  `targets`, `now`'s unless given (`PART_POSE_WORDS` a part, in the world). */
-    words(engines: readonly number[], now: Float32Array, targets = now) {
+     *  `targets`, `now`'s unless given (`PART_POSE_WORDS` a part, in the world), going on from the
+     *  body whose engine id `was` holds at its rank (`RAGDOLL_PART_AT.was`; none unless given). */
+    words(
+      engines: readonly number[],
+      now: Float32Array,
+      targets = now,
+      was?: readonly number[],
+    ) {
       const out = new Uint32Array(asset.parts.length * RAGDOLL_PART_WORDS),
         f = new Float32Array(out.buffer)
-      asset.parts.forEach((part, k) =>
-        writePart(out, f, k, { part, engine: engines[k], frames, scale, now, targets }),
-      )
+      asset.parts.forEach((part, k) => {
+        const from = { part, engine: engines[k], was: was?.[k] ?? NO_INDEX }
+        writePart(out, f, k, { ...from, frames, scale, now, targets })
+      })
       return out
     },
   }

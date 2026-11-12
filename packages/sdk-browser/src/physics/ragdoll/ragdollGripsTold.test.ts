@@ -74,6 +74,8 @@ test('made again while it grips, its new bodies reaching tell nothing; reaching 
   remake()
   tick(reaching)
   assert.deepEqual([told, ragdoll.gripping], [['grabbed'], true], 'its new bodies reach again')
+  tick(gripping | rightGripping)
+  assert.deepEqual(told, ['grabbed'], 'gripping again after the reach: not told again')
   tick(0)
   assert.deepEqual([told, ragdoll.gripping], [['grabbed', 'released'], false], 'none reaching')
   tick(reaching)

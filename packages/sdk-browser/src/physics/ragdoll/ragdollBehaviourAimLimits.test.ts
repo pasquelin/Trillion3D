@@ -7,39 +7,34 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
   angleOf,
   centreOf,
   dot,
-  made,
   minus,
-  personJoints,
   STEP,
   tipOf,
-  withHands,
+  withPerson,
 } from './ragdollBehaviour.fixture.ts'
+import { FAR, SPEED } from './ragdollBehaviourAim.fixture.ts'
 import {
   acrossOf,
   AHEAD,
   armsForward,
   at,
   deg,
+  frames,
   frontOf,
   jointOf,
   n,
   rankOf,
-  reader,
-  tuned,
 } from './ragdollBehaviourBody.fixture.ts'
+import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 
 /** Frames it stands first; seconds it aims at a point, then lowered. */
 const SETTLE = 60
 const AIM = 2
 const LOWERED = 1
-/** How far the far points are from its eyes, metres. */
-const FAR = 5
-const SPEED = tuned('aim.speed')
 /** How much faster than aim.speed the arm may sweep, rad/s. */
 const SWEEP_SLACK = 1
 /** The clip's arms: hanging, 20° out from its sides. */
@@ -49,15 +44,8 @@ const HANGING = [0.34, -0.94, 0]
  *  `model` each frame; the T pose without): its ragdoll, its reader, the frames' animation, its
  *  right hand's and shoulder's ranks and its eyes. */
 async function aimer(animate?: (model: LoadedModel) => () => void) {
-  const world = await ragdollWorld()
-  const { ragdoll, model, id } = made(world, [0, 0, 0], {
-    asset: (a) => withHands(personJoints(a)),
-  })
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  const clip = animate?.(model)
-  const run = reader(world, id)
-  run.run(SETTLE, undefined, clip)
+  const body = await standingBody({ asset: withPerson, animate, settle: SETTLE })
+  const { ragdoll, run, animate: clip } = body
   const [hand, shoulder] = [rankOf(ragdoll, 'hand', 1), rankOf(ragdoll, 'upperArm', 1)]
   const eye = centreOf(ragdoll, rankOf(ragdoll, 'head'))
   return { ragdoll, run, clip, hand, shoulder, eye }
@@ -68,14 +56,14 @@ test('aimed ahead, let go while the clip lowers the arm, then aimed aside: it sw
     armsForward(model, HANGING, HANGING),
   )
   ragdoll.aim(eye.clone().add(new Vector3(0, 0, -FAR)), 1)
-  run.run(Math.round(AIM / STEP), undefined, clip)
+  run.run(frames(AIM), undefined, clip)
   ragdoll.aim(null, 1)
-  run.run(Math.round(LOWERED / STEP), undefined, clip)
+  run.run(frames(LOWERED), undefined, clip)
   const arm = () => minus(tipOf(ragdoll, hand), jointOf(ragdoll, shoulder))
   let [before, fastest, when, frame] = [arm(), 0, 0, 0]
   ragdoll.aim(eye.clone().add(new Vector3(Math.SQRT1_2, 0, -Math.SQRT1_2).multiplyScalar(FAR)), 1)
   run.run(
-    Math.round(AIM / STEP),
+    frames(AIM),
     () => {
       const now = arm(),
         speed = angleOf(now, before) / STEP
@@ -102,7 +90,7 @@ test('a point 0.3 m before its eyes: its hand never reaches past it by more than
   const point = eye.clone().add(new Vector3(0, 0, -NEAR))
   ragdoll.aim(point, 1)
   let [past, flip, frame] = [-Infinity, Infinity, 0]
-  run.run(Math.round(AIM / STEP), () => {
+  run.run(frames(AIM), () => {
     if (++frame * STEP < THERE) return
     const from = jointOf(ragdoll, shoulder),
       wrist = jointOf(ragdoll, hand),
@@ -126,7 +114,7 @@ test('a point straight behind it: its arm turns no further round than out past i
   const { ragdoll, run, hand, shoulder, eye } = await aimer()
   ragdoll.aim(eye.clone().add(new Vector3(0, 0, FAR)), 1)
   let [least, frame] = [Infinity, 0]
-  run.run(Math.round(AIM / STEP), () => {
+  run.run(frames(AIM), () => {
     if (++frame * STEP < AIM - HELD_LAST) return
     const out = minus(jointOf(ragdoll, hand), jointOf(ragdoll, shoulder))
     least = Math.min(least, dot(out, acrossOf(ragdoll)))
@@ -148,7 +136,7 @@ test('arms the clip holds straight ahead, the right aimed 90° to its right: its
   ragdoll.aim(eye.clone().add(new Vector3(FAR, 0, 0)), 1)
   let [forward, when, frame] = [-1, 0, 0]
   run.run(
-    Math.round(AIM / STEP),
+    frames(AIM),
     () => {
       frame++
       const from = jointOf(ragdoll, shoulder)

@@ -12,13 +12,28 @@ import {
   type RagdollOption,
   type RagdollWire,
 } from './ragdollAbi.ts'
-import { fieldsOf, isRecord, jsonJobOption, refusal } from './nameMatch.ts'
+import { fieldsOf, isRecord, jsonJobOption, refusal, type Refuse } from './nameMatch.ts'
 import { resolveNamed } from './settingRules.ts'
+
+/** Whether the ranges of motion `limits` — least then most, three times — hold each least at most
+ *  its most. */
+const ordered = (limits: readonly number[]) =>
+  limits.every((bound, k) => k % 2 === 1 || bound <= limits[k + 1]!)
+
+/** `wire` refused, as the compiler refuses it (`args/ragdoll/laws.rs`), where its settings make no
+ *  body: a segment's share of the mass 0 — a part weighing nothing —, a joint's least past its
+ *  most. */
+function refuseNoBody(wire: RagdollWire, refuse: Refuse) {
+  if (wire.massShares?.some((share) => share <= 0)) refuse('massShares must each be above 0')
+  for (const [field, value] of Object.entries(wire))
+    if (field.endsWith('Limits') && !ordered(value as readonly number[]))
+      refuse(`${field} must hold each least at most its most`)
+}
 
 /**
  * The ragdoll the compiler reads for `option`: none when left out or `true` (the defaults, which
  * the compiler fits unasked), `false` none, an object the settings it names, each within its
- * rule.
+ * rule, and making a body.
  * @throws TypeError naming the setting and what it takes when one is wrong.
  */
 function resolveRagdoll(option?: RagdollOption | null): false | RagdollWire | undefined {
@@ -27,7 +42,9 @@ function resolveRagdoll(option?: RagdollOption | null): false | RagdollWire | un
   const refuse = refusal(RAGDOLL_FIELD)
   if (!isRecord(option)) return refuse('must be true, false or an object of settings')
   const fields = fieldsOf(option, [...RAGDOLL_SETTINGS], RAGDOLL_FIELD, refuse)
-  return resolveNamed(RAGDOLL_RULES, fields) as RagdollWire
+  const wire = resolveNamed(RAGDOLL_RULES, fields) as RagdollWire
+  refuseNoBody(wire, refuse)
+  return wire
 }
 
 /** A job's `ragdoll` as the job field and the command line's flag the compiler reads

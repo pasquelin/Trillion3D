@@ -134,10 +134,15 @@ void runOnBody(const uint32_t *w, Slot &slot, uint32_t index) {
       else bodies.SetPositionAndRotation(slot.id, RVec3(vec3(w + 2)), quat(w + 5), EActivation::Activate);
       if (slot.held) redriveHolders(slot.id);
       break;
-    // Driven there over one of the page's fixed steps, the only step a body is ever moved by;
-    // in a run without a step it gets there over the next one.
+    // Driven there over the fixed steps of the page's frame — in a run without a step, over the
+    // next one —, as Unreal spreads a kinematic target over its substeps: its speed that move's
+    // alone, and none once it is there (`stopKinematic`).
     case MOVE_KINEMATIC:
-      bodies.MoveKinematic(slot.id, RVec3(vec3(w + 2)), quat(w + 5), world.fixedStep);
+      bodies.MoveKinematic(slot.id, RVec3(vec3(w + 2)), quat(w + 5), world.fixedStep * float(world.frameSteps));
+      // Moved again before its last move ran out — in a run without a step, or twice in one —,
+      // this move's steps alone count.
+      if (slot.moveLeft == 0) world.moving.push_back({slot.id, index});
+      slot.moveLeft = world.frameSteps;
       break;
     case VELOCITY:
       bodies.SetLinearVelocity(slot.id, vec3(w + 2));
@@ -176,6 +181,9 @@ void runOnBody(const uint32_t *w, Slot &slot, uint32_t index) {
       break;
     }
     default:  // MATERIAL
+      // A friction changed: what the ragdolls' soles on it grip by is read anew
+      // (`World::frictionChanged`).
+      if (bodies.GetFriction(slot.id) != f32(w + 2)) world.frictionChanged.push_back(slot.id);
       bodies.SetFriction(slot.id, f32(w + 2));
       bodies.SetRestitution(slot.id, f32(w + 3));
   }
@@ -227,6 +235,21 @@ bool bodyCommand(const uint32_t *w) {
 
 }  // namespace
 
+void stopKinematic() {
+  World &world = trillion::world();
+  if (world.moving.empty()) return;
+  BodyInterface &bodies = world.system->GetBodyInterfaceNoLock();
+  size_t kept = 0;
+  for (KinematicMove move : world.moving) {
+    // A body taken out since — its slot emptied or another's — is moved no more.
+    Slot &slot = world.slots[move.slot];
+    if (!slot.used || slot.id != move.id) continue;
+    if (--slot.moveLeft == 0) bodies.SetLinearAndAngularVelocity(move.id, Vec3::sZero(), Vec3::sZero());
+    else world.moving[kept++] = move;
+  }
+  world.moving.resize(kept);
+}
+
 bool runCommands(const uint32_t *w, uint32_t count) {
   World &world = trillion::world();
   const uint32_t *end = w + count;
@@ -258,7 +281,7 @@ bool runCommands(const uint32_t *w, uint32_t count) {
       w += vehicleCommand(w);
       continue;
     }
-    if (op == RAGDOLL || op == RAGDOLL_DRIVE || op == RAGDOLL_POSE || (op >= RAGDOLL_TARGET && op <= RAGDOLL_ACT)) {
+    if (op == RAGDOLL || op == RAGDOLL_DRIVE || op == RAGDOLL_POSE || (op >= RAGDOLL_TARGET && op <= RAGDOLL_COLLISION)) {
       uint32_t words = 0;
       if (!ragdollCommand(w, words)) return false;
       w += words;
