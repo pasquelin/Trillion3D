@@ -17,6 +17,7 @@
 //   packages/sdk-core/src/collision/characterSettings.ts
 //   packages/sdk-browser/src/camera/controls/look.ts
 //   packages/sdk-browser/src/camera/controls/characterArm.ts
+//   packages/sdk-core/src/collision/springArmSettings.ts
 //   packages/sdk-core/src/world/effect/bloom.ts
 //   packages/sdk-core/src/world/effect/depthOfField.ts
 //   packages/sdk-core/src/world/effect/motionBlur.ts
@@ -38,7 +39,8 @@ import { MATERIAL_READS } from './materialReads.ts'
  * physics' fields by name (`PhysicsFields`, `Fields.physics`: the options read once are not),
  * a sound and its settings, an audio volume, the listener, a sound class's mix, the world's clock
  * (`world.clock`), a character's body,
- * head and spring arm (`world.controls` of kind `character`), each effect pass
+ * head and spring arm (`world.controls` of kind `character`), a possessed pawn's spring arm
+ * (`Pawn.arm`), each effect pass
  * (`world.effects`) —, per kind: what a fresh object of each kind holds, as Unreal's class default
  * objects hold it, read off the objects the engine's own factories make (`material[kind]()`,
  * `light[kind]()`, a mesh of each primitive, `effect[pass]()`). A row without
@@ -105,6 +107,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     CharacterSettings: { plain: null, kinds: [] },
     HeadSettings: { plain: null, kinds: [] },
     CharacterArmSettings: { plain: null, kinds: [] },
+    SpringArmSettings: { plain: null, kinds: [] },
     Bloom: { plain: null, kinds: [] },
     DepthOfField: { plain: null, kinds: [] },
     MotionBlur: { plain: null, kinds: [] },
@@ -746,6 +749,26 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'CharacterArmSettings', field: 'armLagSubstepping', default: true },
     { type: 'CharacterArmSettings', field: 'armLagMaxTimeStep', default: 0.016666666666666666 },
     { type: 'CharacterArmSettings', field: 'armDrawLagMarkers', default: false },
+    { type: 'SpringArmSettings', field: 'armLength', default: 3 },
+    { type: 'SpringArmSettings', field: 'armOffset', default: [0, 0, 0] },
+    { type: 'SpringArmSettings', field: 'armTargetOffset', default: [0, 0, 0] },
+    { type: 'SpringArmSettings', field: 'armPivot', default: null },
+    { type: 'SpringArmSettings', field: 'armPitch', default: null },
+    { type: 'SpringArmSettings', field: 'armFollowsLook', default: false },
+    { type: 'SpringArmSettings', field: 'armInheritPitch', default: true },
+    { type: 'SpringArmSettings', field: 'armInheritYaw', default: true },
+    { type: 'SpringArmSettings', field: 'armInheritRoll', default: true },
+    { type: 'SpringArmSettings', field: 'armCollision', default: true },
+    { type: 'SpringArmSettings', field: 'armProbeRadius', default: 0.12 },
+    { type: 'SpringArmSettings', field: 'armProbeChannel', default: 'camera' },
+    { type: 'SpringArmSettings', field: 'armLag', default: false },
+    { type: 'SpringArmSettings', field: 'armLagSpeed', default: 10 },
+    { type: 'SpringArmSettings', field: 'armLagMaxDistance', default: 0 },
+    { type: 'SpringArmSettings', field: 'armRotationLag', default: false },
+    { type: 'SpringArmSettings', field: 'armRotationLagSpeed', default: 10 },
+    { type: 'SpringArmSettings', field: 'armLagSubstepping', default: true },
+    { type: 'SpringArmSettings', field: 'armLagMaxTimeStep', default: 0.016666666666666666 },
+    { type: 'SpringArmSettings', field: 'armDrawLagMarkers', default: false },
     { type: 'Bloom', field: 'method', default: 'gaussian' },
     { type: 'Bloom', field: 'intensity', default: 0.675 },
     { type: 'Bloom', field: 'gaussianIntensity', default: 1 },
@@ -3960,6 +3983,127 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "The arm's pitch, radians, negative looking down: a number holds it whatever is inherited — `-Math.PI / 3` is a top view the look still turns about the vertical —; `null` (the default) takes the pitch as `armInheritPitch` says (Unreal's arm's relative pitch, with `bInheritPitch` off).",
         unit: 'radians',
         nullable: true,
+      },
+      armInheritPitch: {
+        type: 'boolean',
+        description:
+          "Whether the arm takes its pitch from the look or its parent; false holds it level, or at `armPitch`. True by default (Unreal's `bInheritPitch`).",
+      },
+      armInheritYaw: {
+        type: 'boolean',
+        description:
+          "Whether the arm takes its yaw from the look or its parent; false holds it facing −z. True by default (Unreal's `bInheritYaw`).",
+      },
+      armInheritRoll: {
+        type: 'boolean',
+        description:
+          "Whether the arm takes its roll from the look or its parent; false holds it upright. True by default (Unreal's `bInheritRoll`).",
+      },
+      armCollision: {
+        type: 'boolean',
+        description:
+          "With physics: whether the arm shortens so that the camera stops short of what blocks `armProbeChannel`; true by default (Unreal's `bDoCollisionTest`).",
+      },
+      armProbeRadius: {
+        type: 'number',
+        description:
+          "Radius of the sphere swept along the arm, metres: how far off a wall the camera stops; 0.12 by default (Unreal's `ProbeSize`).",
+        unit: 'metres',
+      },
+      armProbeChannel: {
+        type: 'string',
+        description:
+          "The collision channel the arm's sphere is swept in, what blocks it stopping the camera; `'camera'` by default (Unreal's `ProbeChannel`, `ECC_Camera`).",
+      },
+      armLag: {
+        type: 'boolean',
+        description:
+          "Whether the arm's origin lags behind its pivot (Unreal's `bEnableCameraLag`), in first person too, as Unreal's at a `TargetArmLength` of 0; turned on, it starts from where the arm stood the frame before. False by default.",
+      },
+      armLagSpeed: {
+        type: 'number',
+        description:
+          "With `armLag`: how fast the origin catches up, per second; 10 by default, 0 at once (Unreal's `CameraLagSpeed`).",
+      },
+      armLagMaxDistance: {
+        type: 'number',
+        description:
+          "With `armLag`: farthest the origin lags behind its pivot, metres; 0 (the default) holds none (Unreal's `CameraLagMaxDistance`).",
+        unit: 'metres',
+      },
+      armRotationLag: {
+        type: 'boolean',
+        description:
+          "Whether the arm's rotation lags behind the look or its parent (Unreal's `bEnableCameraRotationLag`); false by default.",
+      },
+      armRotationLagSpeed: {
+        type: 'number',
+        description:
+          "With `armRotationLag`: how fast the rotation catches up, per second; 10 by default, 0 at once (Unreal's `CameraRotationLagSpeed`).",
+      },
+      armLagSubstepping: {
+        type: 'boolean',
+        description:
+          "Whether a long frame's lag is lived in sub-steps of at most `armLagMaxTimeStep`, each chasing a target that runs from where the lag held the arm to where it is wanted (Unreal's `bUseCameraLagSubstepping`); true by default.",
+      },
+      armLagMaxTimeStep: {
+        type: 'number',
+        description:
+          "The longest sub-step of a lag, seconds, at least 1/200 at each write (Unreal floors it once, as the arm registers); 1/60 by default (Unreal's `CameraLagMaxTimeStep`).",
+        unit: 'seconds',
+      },
+      armDrawLagMarkers: {
+        type: 'boolean',
+        description:
+          "Whether a lagging arm draws, through the world's guides, its pivot in green, where its lag holds it in yellow and the line between, red while `armLagMaxDistance` holds it (Unreal's `bDrawDebugLagMarkers`); false by default.",
+      },
+    },
+    SpringArmSettings: {
+      armLength: {
+        type: 'number',
+        description:
+          "Metres the camera stands behind the arm's origin, along its rotation (Unreal's `TargetArmLength`); 0 (the character's default) is the origin itself, first person.",
+        unit: 'metres',
+      },
+      armOffset: {
+        type: 'array',
+        items: { type: 'number', description: 'One of its numbers.' },
+        minItems: 3,
+        maxItems: 3,
+        description:
+          "The camera moved off the arm's end in the arm's frame, `[right, up, back]` metres (Unreal's `SocketOffset`, on our axes): `[0.5, 0, 0]` looks over the right shoulder; none by default.",
+        unit: 'metres',
+      },
+      armTargetOffset: {
+        type: 'array',
+        items: { type: 'number', description: 'One of its numbers.' },
+        minItems: 3,
+        maxItems: 3,
+        description:
+          "The arm's origin moved in the world, `[x, y, z]` metres, turning with nothing (Unreal's `TargetOffset`): an aim above the head that the arm does not swing; none by default.",
+        unit: 'metres',
+      },
+      armPivot: {
+        type: 'array',
+        items: { type: 'number', description: 'One of its numbers.' },
+        minItems: 3,
+        maxItems: 3,
+        description:
+          "Where the arm hangs, a point in its parent's frame, metres (Unreal's arm's relative location): `null` (the default) is the character's eye — lowered with a crouched body — or a pawn's body's origin; for a character, the frame is its feet turned by its yaw alone, so a point before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.",
+        unit: 'metres',
+        nullable: true,
+      },
+      armPitch: {
+        type: 'number',
+        description:
+          "The arm's pitch, radians, negative looking down: a number holds it whatever is inherited — `-Math.PI / 3` is a top view the look still turns about the vertical —; `null` (the default) takes the pitch as `armInheritPitch` says (Unreal's arm's relative pitch, with `bInheritPitch` off).",
+        unit: 'radians',
+        nullable: true,
+      },
+      armFollowsLook: {
+        type: 'boolean',
+        description:
+          "Whether the arm turns as the player's look rather than as its parent (Unreal's `bUsePawnControlRotation`); true for the character, false for a pawn by default.",
       },
       armInheritPitch: {
         type: 'boolean',

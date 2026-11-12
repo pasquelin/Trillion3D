@@ -23,7 +23,8 @@ export interface SpringArmSettings extends ArmReach, ArmTurn, ArmCollision, ArmL
 /** Where the arm hangs and how far the camera stands (Unreal's `Camera` category). */
 export interface ArmReach {
   /** Metres the camera stands behind the arm's origin, along its rotation (Unreal's
-   *  `TargetArmLength`); 0 (the character's default) is the origin itself, first person. */
+   *  `TargetArmLength`); 0 (the character's default) is the origin itself, first person.
+   *  @defaultValue 3 @unit metres */
   armLength: number
   /** The camera moved off the arm's end in the arm's frame, `[right, up, back]` metres (Unreal's
    *  `SocketOffset`, on our axes): `[0.5, 0, 0]` looks over the right shoulder; none by default.
@@ -55,7 +56,8 @@ export interface ArmTurn {
    *  `bInheritPitch` off). @defaultValue null @unit radians */
   armPitch: number | null
   /** Whether the arm turns as the player's look rather than as its parent (Unreal's
-   *  `bUsePawnControlRotation`); true for the character, false for a pawn by default. */
+   *  `bUsePawnControlRotation`); true for the character, false for a pawn by default.
+   *  @defaultValue false */
   armFollowsLook: boolean
   /** Whether the arm takes its pitch from the look or its parent; false holds it level, or at
    *  `armPitch`. True by default (Unreal's `bInheritPitch`). @defaultValue true */
