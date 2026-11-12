@@ -35,7 +35,9 @@ function drawAtTime(c: SessionParts) {
   s.moving = c.poses.apply(c.bodies, t, s.live)
   s.moving = c.vehicles.apply(t, s.live) || s.moving
   s.moving = c.soft.apply(t, s.live) || s.moving
-  ;[s.redraw, s.drawnStep, s.drawnOwed] = [false, drawn.step, drawn.owed]
+  s.redraw = false
+  s.drawnStep = drawn.step
+  s.drawnOwed = drawn.owed
 }
 
 /** Writes into `out` the eyes of what the player views from — Unreal's view target's
@@ -76,7 +78,8 @@ export function createSessionFrame(c: SessionParts) {
       // The world carried over from the session this one replaces, ahead of the first commands.
       if (c.carried && !s.ready) carryIn(c)
       drawAtTime(c)
-      ;[c.stats.mainMs, s.received] = [s.received, 0]
+      c.stats.mainMs = s.received
+      s.received = 0
       const reach = c.view(camera, c.writer, range, drawn)
       const world = viewWorld(camera, drawn)
       for (let i = 0; i < 3; i++) eye[i] = world[12 + i]
