@@ -52,8 +52,11 @@ first wanted: asked before the session's first image, started after it, never a 
 (`askedPipelines`' `swaps`). Clouds that appear later show from the image after their programs land;
 a quality, a sun's shadow or the lamps that make another key draw meanwhile with the programs the
 view last drew with — same air, same kind of trace, its lamps still given —, swapped as the new ones
-land (`cloudDrawnWith`). The view is drawn on until they do (`cloudsMoved`); a program refused owes
-nothing.
+land (`cloudDrawnWith`). A still view is not drawn while they compile: once those started have all
+landed, every view is drawn again with them (the cause `cloudPrograms`), the composition behind the
+single-layer water among them — made ahead, never waited for after the first image —, so a still
+camera at the waterline takes the clouds the water refracts as it lands. A program refused owes
+nothing; its retry, landing, draws the views again.
 
 **Cloud's self-shade.** Trace program has two forms (`CloudTraceKey.volumeShadowMap`): default marches
 shade toward each light (`cloudShadow`); with material `rayMarchVolumeShadow` off it reads lights'

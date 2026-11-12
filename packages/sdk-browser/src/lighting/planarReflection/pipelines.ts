@@ -60,15 +60,14 @@ function planarLayouts(device: GPUDevice) {
  * THE PIPELINES OF THE PLANAR REFLECTIONS, compiled off the frame, a compile that fails handed to `failed`: the prefilter into the reflection image and the composite
  * over the reflection target, in its two blends (`compositeTarget`). Made while the session loads, they are asked — its first image waits for them —; made after
  * it, a mirror added later, they are started, no frame held (`askedPipelines`' `swaps`): the passes are skipped while they compile, the image showing no mirror
- * meanwhile (`./held.ts`), and `landed` is called once they all settled, the views drawn again with them.
+ * meanwhile (`./held.ts`), and `landed` is called once they all settled (`askedPipelines`' `settled`), the views drawn again with them.
  */
 export function createPlanarPipelines(
   device: GPUDevice,
   failed: (error: unknown) => void,
   landed: () => void,
 ) {
-  const made = askedPipelines(device, failed, true)
-  const { draw } = made
+  const { draw } = askedPipelines(device, failed, true, landed)
   const layouts = planarLayouts(device)
   const prefilterModule = device.createShaderModule({
     label: 'Trillion3D planar reflection prefilter',
@@ -86,7 +85,7 @@ export function createPlanarPipelines(
       compositeTarget(alpha),
       `Trillion3D planar reflection composite ${alpha}`,
     )
-  const pipelines = {
+  return {
     layouts,
     prefilter: draw(
       prefilterModule,
@@ -97,10 +96,6 @@ export function createPlanarPipelines(
     ),
     composite: { scene: composite('scene'), screen: composite('screen') },
   }
-  const all = [pipelines.prefilter, pipelines.composite.scene, pipelines.composite.screen]
-  // Started after the first image (`compiling`): heard once all settled, as no frame waits for them.
-  if (made.compiling()) void Promise.allSettled(all.map((p) => p.prepare())).then(landed)
-  return pipelines
 }
 
 /** What `createPlanarPipelines` made. */

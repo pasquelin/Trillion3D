@@ -2694,6 +2694,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'reflection programs',
     'The programs of a planar reflection or a reflection capture landed.',
   ),
+  'cause.cloudPrograms': word('cloud programs', "The programs of the view's clouds landed."),
   'cause.feedbackVariant': word('feedback variant', 'The texture feedback changed its variant.'),
   'cause.catalogueCover': word('catalogue cover', "The catalogue's cover changed."),
   'cause.worldCover': word('world cover', "The world's cover changed."),

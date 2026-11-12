@@ -241,8 +241,7 @@ function passResources(device: GPUDevice) {
 
 /** What the last image left, to tell the next whether it continues it: the camera cut it was drawn
  *  at, the allocated size, the pre-exposure its light was written with, how many images follow a cut, and
- *  whether it drew; what the last that drew the clouds drew them with, and whether the view waits
- *  for programs that compile (`cloudDrawnWith`). */
+ *  whether it drew; what the last that drew the clouds drew them with (`cloudDrawnWith`). */
 const emptyLast = () => ({
   revision: undefined as number | undefined,
   sizes: '',
@@ -250,7 +249,6 @@ const emptyLast = () => ({
   images: 0,
   drawn: false,
   drawnWith: undefined as CloudDrawn | undefined,
-  waits: false,
 })
 
 /**

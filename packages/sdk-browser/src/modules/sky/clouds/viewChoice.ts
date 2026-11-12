@@ -17,10 +17,9 @@ export interface CloudDrawn {
 }
 
 /** What a view keeps of the clouds it drew (`CloudViewGpu.last`): what its last image that drew
- *  them drew them with, and whether it waits for programs that compile. */
+ *  them drew them with. */
 interface CloudDrawnLast {
   drawnWith?: CloudDrawn
-  waits: boolean
 }
 
 /**
@@ -30,9 +29,8 @@ interface CloudDrawnLast {
  * shadow that makes another key —, what the view last drew them with, where it still serves — the
  * same air's programs, the same kind of trace (`direct`), and its lamps' grid still given (`tiles`)
  * —: the old key's programs, swapped for the new ones as they land; else none, the image without its
- * clouds. Never a frame held for them. `last.waits` says whether the view waits for them: a still
- * view is drawn on until they land (`cloudsMoved`); one refused, nothing compiling, waits for
- * nothing — its retry, landing, redraws the view.
+ * clouds. Never a frame held for them, nor a still view drawn while they compile: their landing
+ * draws every view again (`cloudViewProgramsOf`'s `settled`), and so does a refused one's retry.
  */
 export function cloudDrawnWith(
   last: CloudDrawnLast,
@@ -41,11 +39,8 @@ export function cloudDrawnWith(
   tiles: boolean,
 ): CloudDrawn | undefined {
   const { programs, setup, key, hazed, corners } = wanted
-  if (cloudProgramsReady(programs, setup, key, hazed, corners, water)) {
-    last.waits = false
+  if (cloudProgramsReady(programs, setup, key, hazed, corners, water))
     return (last.drawnWith = wanted)
-  }
-  last.waits = programs.compiling()
   const held = last.drawnWith
   const serves =
     held?.programs === programs &&
