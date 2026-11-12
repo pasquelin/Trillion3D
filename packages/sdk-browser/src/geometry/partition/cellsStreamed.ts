@@ -34,8 +34,15 @@ import { placedReach } from './reach.ts'
 import type { SourceRecord, SourceView } from './sourceFeed.ts'
 import type { SourceSet } from './sourceSet.ts'
 
-/** A test of the bounds `bounds` at `at` of a grid: whether the sources asked meet them. */
-type Meets = (bounds: ArrayLike<number>, at: number, grid: PartitionGrid) => boolean
+/** A test of the bounds `bounds` at `at` of a grid: whether the sources asked meet them — a main
+ *  grid's cell no HLOD 0 cell `covered` by its own range whatever level is forced
+ *  (`StreamingSource.meets`). */
+type Meets = (
+  bounds: ArrayLike<number>,
+  at: number,
+  grid: PartitionGrid,
+  covered?: boolean,
+) => boolean
 /** The test no bounds pass: no source asks the cells activated. */
 const never: Meets = () => false
 
@@ -114,20 +121,26 @@ function everyCell(z: StreamedState, asked: Asked, failed: (url: string) => bool
   if (!planned) return false
   const { meets, activates } = asked
   const cut = z.blockedIn?.deref()
-  // A cell one of them activates shown; one they only load placed (`GetStreamingCells`).
+  // A cell one of them activates shown; one they only load placed (`GetStreamingCells`). A file no
+  // HLOD 0 cell covers is met as the plan met it: by its main grid's own range (`plan.ts`, `visit`).
   for (const [cell, square] of planned.main) {
-    const grid = grids[index.cell(cell).main]
-    if (!meets(square, 0, grid)) continue
-    if (!(activates(square, 0, grid) ? fileShows(z, cut, cell) : rows.held.has(cell))) return false
+    const record = index.cell(cell),
+      grid = grids[record.main],
+      covered = !!record.hlod
+    if (!meets(square, 0, grid, covered)) continue
+    const lit = activates(square, 0, grid, covered)
+    if (!(lit ? fileShows(z, cut, cell) : rows.held.has(cell))) return false
   }
   // A wished HLOD 0 cell's files placed now, those the last plan met — a frame may place them after
   // its plan.
   for (const leaf of planned.leaves.values())
     if (leaf.wished && !leaf.lost && leaf.cells.some((cell) => !rows.held.has(cell)))
       if (meets(leaf.bounds, 0, grids[leaf.grid])) return false
-  for (const [cell, square] of planned.alone)
-    if (!rows.held.has(cell) && !failed(index.cell(cell).url))
-      if (meets(square, 0, grids[index.cell(cell).main])) return false
+  for (const [cell, square] of planned.alone) {
+    const record = index.cell(cell)
+    if (!rows.held.has(cell) && !failed(record.url))
+      if (meets(square, 0, grids[record.main], !!record.hlod)) return false
+  }
   if (z.streaming.hlod && !z.hlod.streamed(meets)) return false
   return !pageWaits(z, asked)
 }
