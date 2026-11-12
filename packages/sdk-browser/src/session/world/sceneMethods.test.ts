@@ -6,6 +6,7 @@ import { Scene } from './scene.ts'
 import { createWorldModules, NO_SKY } from './worldModules.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
+import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { families } from '../host/families.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 
@@ -111,6 +112,11 @@ test('the queries of the surfaces fetch no code and answer none before a surface
   )
   const box = { center: { x: 0, y: 0, z: 0 }, halfExtents: { x: 1, y: 1, z: 1 } }
   assert.equal(families.modelSurface.arrived, false)
+  // A question that cannot be asked is refused at its door, never answered `null`.
+  const still = new Ray(new Vector3(), new Vector3(0, 0, 0))
+  assert.throws(() => raycastNow(still), { code: 'INVALID_RAYCAST' })
+  const flat = { ...box, halfExtents: { x: -1, y: 1, z: 1 } }
+  assert.throws(() => overlapNow(flat), { code: 'INVALID_OVERLAP' })
   assert.equal(raycastNow(new Ray()), null)
   assert.equal(overlapNow(box), null)
   assert.deepEqual([families.modelSurface.arrived, asked], [false, 0], 'nothing fetched, none read')

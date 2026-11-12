@@ -55,10 +55,10 @@ export interface HeldSurface {
 /** A tile's triangles and their tree, read once a model's load. */
 type TileSurface = ReturnType<typeof readSurface> & { tree: SurfaceTree | null }
 
-/** The surfaces read, and those whose read is on its way, by the record every placement of a
- *  model shares. */
+/** The surfaces read, and the reads on their way with what stops them, by the record every
+ *  placement of a model shares. */
 const held = new WeakMap<object, HeldSurface>(),
-  reading = new WeakMap<object, Promise<HeldSurface>>()
+  reading = new WeakMap<object, { read: Promise<HeldSurface>; abort: AbortController }>()
 
 /** The surface `model`'s record holds once read, none before: what a query reads at once. */
 export const heldSurface = (model: Model): HeldSurface | undefined => held.get(model.record)
@@ -74,36 +74,37 @@ const yieldTurn = () => new Promise<void>((done) => setTimeout(done, 0))
 /** A tile's file on its way, and the files of a model's tiles, each asked once a load, by address. */
 type TileRead = Promise<ReturnType<typeof readSurface>>
 type TileFiles = Map<string, TileRead>
+/** What a load reads its tiles by: their files, their trees, and what stops it. */
+type TileReads = { files: TileFiles; trees: Map<TileRead, TileSurface>; signal: AbortSignal }
 
-/** `tile`'s file, asked once a load (`files`): every file of a model asked at once, before any tree
- *  is built. A refusal is the read's that awaits it: none goes unheard meanwhile. */
-function tileFile(model: Model, tile: CookedTile, files: TileFiles) {
-  const at = tile.surface
-  if (!at) throw refused(model, 'its cook holds no surface (cooked before stage 13): recompile it')
-  let read = files.get(at.url)
+/** `tile`'s file, asked once a load (`files`) under `signal`: every file of a model asked at once,
+ *  before any tree is built. A refusal is the read's that awaits it: none goes unheard meanwhile. A
+ *  tile that names no surface's address — cooked before stage 13 — is refused by name. */
+function tileFile(model: Model, tile: CookedTile, files: TileFiles, signal: AbortSignal) {
+  const url: unknown = tile.surface?.url
+  if (typeof url !== 'string')
+    throw refused(model, 'its cook holds no surface (cooked before stage 13): recompile it')
+  let read = files.get(url)
   if (!read) {
-    read = checked(cookedHref(model, at.url)).then(async (response) =>
+    read = checked(cookedHref(model, url), signal).then(async (response) =>
       readSurface(new Uint8Array(await response.arrayBuffer())),
     )
     read.catch(() => {})
-    files.set(at.url, read)
+    files.set(url, read)
   }
   return read
 }
 
 /** `tile`'s surface and its tree, built once a load (`trees`) as its file arrives, the page's turn
- *  given back before each: the trees one after another, the files all on their way. */
-async function tileSurface(
-  model: Model,
-  tile: CookedTile,
-  files: TileFiles,
-  trees: Map<TileRead, TileSurface>,
-) {
-  const read = tileFile(model, tile, files)
+ *  given back before each: the trees one after another, the files all on their way; none once
+ *  `signal` stopped the read. */
+async function tileSurface(model: Model, tile: CookedTile, { files, trees, signal }: TileReads) {
+  const read = tileFile(model, tile, files, signal)
   const known = trees.get(read)
   if (known) return known
   const surface = await read
   await yieldTurn()
+  signal.throwIfAborted()
   const built = { ...surface, tree: surfaceTree(surface.positions, surface.indices) }
   trees.set(read, built)
   return built
@@ -114,13 +115,17 @@ async function tileSurface(
 type Part = { surface: TileSurface; placement: Float64Array; node: number; material: number }
 
 /** The surface of `cooked`, `model`'s, every collider at each of its instances: every tile's file
- *  asked at once, their trees built one after another. */
-async function assemble(model: Model, cooked: CookedPhysics): Promise<HeldSurface> {
+ *  asked at once under `signal`, their trees built one after another. */
+async function assemble(
+  model: Model,
+  cooked: CookedPhysics,
+  signal: AbortSignal,
+): Promise<HeldSurface> {
   const placed = cooked.instances.filter((instance) => !model._skinned?.(instance.node))
-  const files: TileFiles = new Map(),
-    trees = new Map<TileRead, TileSurface>()
+  const reads: TileReads = { files: new Map(), trees: new Map(), signal }
   for (const instance of placed)
-    for (const tile of cooked.colliders[instance.collider].tiles) tileFile(model, tile, files)
+    for (const tile of cooked.colliders[instance.collider].tiles)
+      tileFile(model, tile, reads.files, signal)
   const tiles: PlacedTile[] = [],
     parts: Part[] = []
   const box = new Float64Array(BOX_VALUES)
@@ -137,7 +142,7 @@ async function assemble(model: Model, cooked: CookedPhysics): Promise<HeldSurfac
     )
     const inverse = invertMatrix4(new Float64Array(16), placement)
     for (const tile of cookedTiles) {
-      const surface = await tileSurface(model, tile, files, trees)
+      const surface = await tileSurface(model, tile, reads)
       if (!surface.tree) continue
       const own = new Float64Array(BOX_VALUES)
       boxTransform(own, 0, tile.bounds, 0, placement)
@@ -193,23 +198,44 @@ function joined(parts: readonly Part[], vertices: number, triangles: number): Mo
  * `model`'s surface (`ModelSurface`), read once for every placement of its record and held from
  * then on for the queries made at once (`heldSurface`): its cook's file, then each tile's surface,
  * a tile's tree built at a time. Refused by name (`MODEL_SURFACE`): a model compiled with no cook,
- * or cooked before its tiles held their surfaces; a file that does not read rejects as any cache
- * file does.
+ * cooked before its tiles held their surfaces, or let go of before the read was through
+ * (`releaseSurface`); a file that does not read rejects as any cache file does.
  */
 export function modelSurface(model: Model): Promise<ModelSurface> {
   const record = model.record
-  let read = reading.get(record)
-  if (!read) {
-    read = (async () => {
-      const cooked = await cookedPhysics(model, new AbortController().signal)
-      if (!cooked) throw refused(model, 'it was compiled with no physics cook')
-      const surface = await assemble(model, cooked)
-      held.set(record, surface)
-      return surface
-    })()
-    // A read that failed is tried again by the next ask.
-    read.catch(() => reading.delete(record))
-    reading.set(record, read)
+  let asked = reading.get(record)
+  if (!asked) {
+    const abort = new AbortController()
+    const read = readHeld(model, abort.signal)
+    // A read that failed, or was stopped, is tried again by the next ask.
+    read.catch(() => reading.get(record)?.read === read && reading.delete(record))
+    reading.set(record, (asked = { read, abort }))
   }
-  return read.then(({ surface }) => surface)
+  return asked.read.then(({ surface }) => surface)
+}
+
+/** `model`'s surface read under `signal` and held for its record: a read stopped rejects with the
+ *  stop's own reason, whatever a file it was fetching threw then. */
+async function readHeld(model: Model, signal: AbortSignal) {
+  try {
+    const cooked = await cookedPhysics(model, signal)
+    if (!cooked) throw refused(model, 'it was compiled with no physics cook')
+    const surface = await assemble(model, cooked, signal)
+    signal.throwIfAborted()
+    held.set(model.record, surface)
+    return surface
+  } catch (error) {
+    throw signal.aborted ? signal.reason : error
+  }
+}
+
+/** `model`'s record let go of, the last of its placements destroyed (`LoadedModel`): a read of its
+ *  surface on its way stops — no tree more is built, no file more fetched — and rejects by name
+ *  (`MODEL_SURFACE`); the surface held goes, read again by the next ask. */
+export function releaseSurface(model: Model) {
+  const { record } = model
+  const why = 'its every placement was destroyed before its surface was read'
+  reading.get(record)?.abort.abort(refused(model, why))
+  reading.delete(record)
+  held.delete(record)
 }

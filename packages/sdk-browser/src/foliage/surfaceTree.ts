@@ -9,9 +9,10 @@ import { crossVector3 } from '../../../math/src/vector/vector.ts'
  * rank in the tile —, walked by a ray (`rayHit`, the nearest triangle, either face, the
  * Möller–Trumbore test of `rayTriangle`) and by an oriented box (`boxOverlap`, the separating axes
  * of a triangle and a box). Cost: built once a tile, `O(n log n)`; a ray or a box visits the nodes
- * whose boxes it meets.
+ * whose boxes it meets, on a stack as deep as the deepest tree walked (`walkStack`), whatever depth
+ * the cuts give a tree.
  */
-export interface SurfaceTree {
+export interface BoxTree {
   /** Six floats a node: its low corner, then its high one. */
   readonly boxes: Float32Array
   /** Per node, its children, -1 for a leaf; its leaf's first slot and count. */
@@ -19,14 +20,32 @@ export interface SurfaceTree {
   readonly right: Int32Array
   readonly first: Int32Array
   readonly size: Int32Array
-  /** Nine floats a slot: a triangle's corners, in leaf order. */
-  readonly corners: Float32Array
-  /** Per slot, the triangle's rank in the tile. */
+  /** Per slot, the rank of the item there: a triangle's in its tile, a copy's in its run. */
   readonly ranks: Uint32Array
+  /** The most nodes a walk's stack holds: the levels below the root, and one. */
+  readonly depth: number
 }
 
-/** The tree over the triangles `indices` names in `positions`; none for no triangle. */
-export function surfaceTree(positions: Float32Array, indices: Uint32Array): SurfaceTree | null {
+/** A tile's tree, with its triangles' corners. */
+export interface SurfaceTree extends BoxTree {
+  /** Nine floats a slot: a triangle's corners, in leaf order. */
+  readonly corners: Float32Array
+}
+
+/** Scratch of a walk: its stack (`walkStack`), and the ray's reciprocal. */
+let stack = new Int32Array(64)
+const inverse = new Float64Array(3)
+
+/** The walks' stack, holding `tree`'s deepest walk: grown at the first walk of a tree deeper than
+ *  any walked before, once, and never again for it. */
+function walkStack(tree: BoxTree) {
+  if (tree.depth > stack.length) stack = new Int32Array(tree.depth)
+  return stack
+}
+
+/** The tree over the boxes of the triangles `indices` names in `positions`, split at the cheapest
+ *  cuts (`binaryTreeOf`), flat; none for no triangle. */
+export function boxTree(positions: Float32Array, indices: Uint32Array): BoxTree | null {
   const built = binaryTreeOf(positions, indices)
   if (!built) return null
   const { nodes, order } = built
@@ -34,21 +53,34 @@ export function surfaceTree(positions: Float32Array, indices: Uint32Array): Surf
     left = new Int32Array(nodes.length).fill(-1),
     right = new Int32Array(nodes.length).fill(-1),
     first = new Int32Array(nodes.length),
-    size = new Int32Array(nodes.length)
+    size = new Int32Array(nodes.length),
+    level = new Int32Array(nodes.length)
+  let depth = 1
   nodes.forEach((node, k) => {
     boxes.set(node.box, 6 * k)
-    if (node.children) [left[k], right[k]] = node.children
     if (node.leaf) [first[k], size[k]] = [node.leaf.first, node.leaf.count]
+    if (!node.children) return
+    ;[left[k], right[k]] = node.children
+    // A node's children are made after it: its level is known before theirs.
+    level[left[k]] = level[right[k]] = level[k] + 1
+    depth = Math.max(depth, level[k] + 2)
   })
-  const corners = new Float32Array(9 * order.length)
-  order.forEach((triangle, slot) => {
+  return { boxes, left, right, first, size, ranks: order, depth }
+}
+
+/** The tree over the triangles `indices` names in `positions`; none for no triangle. */
+export function surfaceTree(positions: Float32Array, indices: Uint32Array): SurfaceTree | null {
+  const tree = boxTree(positions, indices)
+  if (!tree) return null
+  const corners = new Float32Array(9 * tree.ranks.length)
+  tree.ranks.forEach((triangle, slot) => {
     for (let c = 0; c < 3; c++)
       corners.set(
         positions.subarray(3 * indices[3 * triangle + c], 3 * indices[3 * triangle + c] + 3),
         9 * slot + 3 * c,
       )
   })
-  return { boxes, left, right, first, size, corners, ranks: order }
+  return { ...tree, corners }
 }
 
 /** The ray's entry into the box at word `b` of `boxes` (its low corner, then its high one),
@@ -79,10 +111,6 @@ export function rayBoxEntry(
   return near
 }
 
-/** Scratch of a walk: its stack and the ray's reciprocal. */
-const stack = new Int32Array(128),
-  inverse = new Float64Array(3)
-
 /** The nearest triangle of `tree` the ray `origin + t · direction` meets for `0 < t < far`, either
  *  face: its `t` and its slot (its rank in the tile at `ranks[slot]`), or `null`. */
 export function rayHit(
@@ -91,14 +119,15 @@ export function rayHit(
   direction: ArrayLike<number>,
   far: number,
 ) {
-  const { boxes, left, right, first, size, corners } = tree
+  const { boxes, left, right, first, size, corners } = tree,
+    walk = walkStack(tree)
   for (let a = 0; a < 3; a++) inverse[a] = 1 / direction[a]
   let best = far,
     hit = -1,
     top = 0
-  stack[top++] = 0
+  walk[top++] = 0
   while (top > 0) {
-    const node = stack[--top]
+    const node = walk[--top]
     if (rayBoxEntry(boxes, 6 * node, origin, inverse, best) === Infinity) continue
     if (left[node] < 0) {
       for (let slot = first[node]; slot < first[node] + size[node]; slot++) {
@@ -112,14 +141,13 @@ export function rayHit(
     }
     const l = rayBoxEntry(boxes, 6 * left[node], origin, inverse, best),
       r = rayBoxEntry(boxes, 6 * right[node], origin, inverse, best)
-    // The nearer child last, so that it is walked first; a full stack drops nothing it may hold.
-    if (top + 2 > stack.length) throw new RangeError('surface tree deeper than its walk')
+    // The nearer child last, so that it is walked first.
     if (l < r) {
-      stack[top++] = right[node]
-      stack[top++] = left[node]
+      walk[top++] = right[node]
+      walk[top++] = left[node]
     } else {
-      stack[top++] = left[node]
-      stack[top++] = right[node]
+      walk[top++] = left[node]
+      walk[top++] = right[node]
     }
   }
   return hit < 0 ? null : { t: best, slot: hit }
@@ -204,20 +232,20 @@ export function boxOverlap(
   box: OrientedBox,
   toWorld: ArrayLike<number>,
 ) {
-  const { boxes, left, right, first, size, corners, ranks } = tree
+  const { boxes, left, right, first, size, corners, ranks } = tree,
+    walk = walkStack(tree)
   let top = 0
-  stack[top++] = 0
+  walk[top++] = 0
   while (top > 0) {
-    const node = stack[--top],
+    const node = walk[--top],
       b = 6 * node
     let outside = false
     for (let a = 0; a < 3 && !outside; a++)
       outside = cull[3 + a] < boxes[b + a] || cull[a] > boxes[b + 3 + a]
     if (outside) continue
     if (left[node] >= 0) {
-      if (top + 2 > stack.length) throw new RangeError('surface tree deeper than its walk')
-      stack[top++] = left[node]
-      stack[top++] = right[node]
+      walk[top++] = left[node]
+      walk[top++] = right[node]
       continue
     }
     for (let slot = first[node]; slot < first[node] + size[node]; slot++) {

@@ -16,7 +16,8 @@ const refused = (why: string, details: Record<string, unknown> = {}) =>
  * triangles the tile's collider is cooked from, each vertex once, in its primitive's object space.
  * Little-endian: a 16-byte head — magic `T3SF`, version, vertex count, triangle count —, three
  * floats a vertex, three ranks a triangle. Refused by name (`SURFACE_FORMAT`): another magic or
- * version, a length that is not its counts', a rank past the vertices.
+ * version, a length that is not its counts', a vertex that is not a finite number, a rank past the
+ * vertices.
  */
 export function readSurface(bytes: Uint8Array) {
   if (bytes.byteLength < HEAD_BYTES) throw refused('is shorter than its head')
@@ -34,8 +35,11 @@ export function readSurface(bytes: Uint8Array) {
     })
   const positions = new Float32Array(3 * vertices),
     indices = new Uint32Array(3 * triangles)
-  for (let k = 0; k < positions.length; k++)
+  for (let k = 0; k < positions.length; k++) {
     positions[k] = view.getFloat32(HEAD_BYTES + 4 * k, true)
+    if (!Number.isFinite(positions[k]))
+      throw refused('holds a vertex that is not a finite number', { vertex: Math.floor(k / 3) })
+  }
   const first = HEAD_BYTES + 12 * vertices
   for (let k = 0; k < indices.length; k++) {
     indices[k] = word(first + 4 * k)
