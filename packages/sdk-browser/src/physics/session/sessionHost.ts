@@ -24,18 +24,6 @@ export function createSessionHost(
       rebuild(meshes()[body._index] ?? null)
       invalidate()
     },
-    tune(body) {
-      const mesh = meshes()[body._index]
-      if (!mesh) return
-      const matter = physicsMatterOf(mesh.material)
-      writer.gravityScale(body._index, body.gravityScale)
-      writer.material(
-        body._index,
-        body.friction ?? matter.friction,
-        body.restitution ?? matter.restitution,
-      )
-      invalidate()
-    },
     velocity(body) {
       writer.velocity(body._index, body.velocity.elements)
       invalidate()
@@ -61,6 +49,32 @@ export function createSessionHost(
     },
     wake(body) {
       writer.wake(body._index)
+      invalidate()
+    },
+    ...settingsSent(writer, meshes, invalidate),
+  }
+}
+
+/** What a page's write of a body's settings sends again in place, read from the body itself and
+ *  the mesh in its slot — which may hold no physics since, or another not made yet —: its gravity
+ *  scale and matter (`tune`), its flags (`flagged`), a region of its height field
+ *  (`heightField`); each asks for the frame. */
+function settingsSent(
+  writer: CommandWriter,
+  meshes: () => readonly (Bodied | null)[],
+  invalidate: () => void,
+): Pick<PhysicsHost, 'tune' | 'flagged' | 'heightField'> {
+  return {
+    tune(body) {
+      const mesh = meshes()[body._index]
+      if (!mesh) return
+      const matter = physicsMatterOf(mesh.material)
+      writer.gravityScale(body._index, body.gravityScale)
+      writer.material(
+        body._index,
+        body.friction ?? matter.friction,
+        body.restitution ?? matter.restitution,
+      )
       invalidate()
     },
     flagged(body) {
