@@ -201,6 +201,26 @@ test('a skeleton grown past its record leaves no kept stretch in the block it wr
   assert.ok(frame.reach[1] > 1, `${frame.reach[1]}: its palette was written over`)
 })
 
+// The walk keeps the block's order: a record walked again after it rested is walked before the
+// records that follow it in the block, so what it writes past its own is seen by them that frame.
+test('a record walked again after it rested is walked in the block’s order: grown past its record, the record after it keeps no stretch it wrote over', () => {
+  const { placed } = morphedOnBone()
+  const next = morphedOnBone()
+  const frame = createDeformationFrame([placed, next.placed])
+  frame.update()
+  frame.rest(0, true)
+  frame.update()
+  frame.rest(0, false)
+  const bones = Array.from({ length: 6 }, () => object.group())
+  bones.forEach((bone) => {
+    bone.scale.set(4, 1, 1)
+    bone.updateMatrixWorld(true)
+  })
+  ;(placed.mesh as { skeleton: unknown }).skeleton = animation.skeleton(bones)
+  frame.update()
+  assert.ok(frame.reach[1] > 1, `${frame.reach[1]}: its palette was written over that frame`)
+})
+
 const softOf = (
   nodes: number,
   version: number,
