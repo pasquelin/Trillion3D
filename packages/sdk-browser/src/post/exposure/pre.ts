@@ -101,7 +101,7 @@ export const preExposureOf = (rt: Pick<WebgpuPagesRuntime, 'gpu'>): PreExposure 
  * once `encoder` is submitted. Every writer and every reader of what is kept reads it from
  * `preExposureOf` for the whole image.
  */
-export function beginPreExposure(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
+export function beginPreExposure(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder): PreExposure {
   const state = stateOf(viewKey(rt.gpu))
   state.previous = state.drawn
   // A reference's samples keep the pre-exposure and the exposure their first was drawn at (`ViewOverrides.mean`).
