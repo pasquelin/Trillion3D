@@ -248,8 +248,11 @@ hit on the edge of the pixel it enters, and the change of jitter would move it b
 two, into the pixel the ray came from: a surface the depth test turns away or another light. The
 trace's hits (`reflectionPast`), the lit image's check of a scene hit (`reflectionLitHolds`) and a
 translucent surface's march (`translucentScreen`) read it, as the screen probes' hits
-(`spHitHistory`), the reflections' histories (`temporalHistory`, `rttHistoryOf`) and the
-reservoirs' (`rsPast`) do.
+(`spHitHistory`) and their pixels' and probes' histories (`spReproject`, `spHistoryLighting`,
+`spHistoryRadiance`: read where the last image's jitter put a still point, a history is resampled
+each image, its grain smeared and crawling), the reflections' histories (`temporalHistory`,
+`rttHistoryOf`) and the reservoirs' (`rsPast`) do. The trace's hits and the reservoirs find a
+point's past by one function over the vectors each binds (`screenPast`).
 
 Scene stage of a ray the screen left (`sceneTrace.ts`, `reflectionSceneTrace`) marches the global
 distance field (`gdfTrace`, [Distance fields](distance-fields.md#distance-fields)) from where

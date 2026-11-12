@@ -1,5 +1,5 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { ndcToPixel, pixelToNdc, slabPerspective } from '../../../../../math/src/wgsl/projection.ts'
+import { slabPerspective } from '../../../../../math/src/wgsl/projection.ts'
 import { equalAreaDecode, equalAreaEncode } from '../../../../../math/src/wgsl/octahedral.ts'
 import { hammersley16, interleavedGradientNoise } from '../../../../../math/src/wgsl/sampling.ts'
 import {
@@ -7,10 +7,9 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { VECTOR_CODEC_WGSL } from '../../../post/taa/velocityWgsl.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { SP_REFLECTION } from '../screen/commonWgsl.ts'
-import { STILL_PAST_WGSL, SURFACE_PAST_WGSL } from '../screen/vectorsWgsl.ts'
+import { SCREEN_PAST_WGSL } from '../screen/vectorsWgsl.ts'
 import { RESERVOIR_PARAMS } from './params.ts'
 
 /** Where the kernels of the reservoir gather bind what they share, in group 0 (the reflection group, 1, holds the view and the depth pyramid). */
@@ -142,21 +141,13 @@ fn rsMaterial(pixel:vec2u)->RsMaterial{
 )
 
 /**
- * WHERE A SURFACE STOOD IN THE LAST IMAGE (`rsPast`), from the vectors the velocity stage drew (`sceneVectors`): the pixel of the last lit image and the device depth, as `reflectionPast` finds a screen hit's —
- * a still surface at the pixel `S` it is seen at, where the camera's motion alone carries it (`stillPast`: the change of sub-pixel jitter between the two images taken out, so a still view
- * reads its reservoirs and its history texel for texel), one that moves by itself at that pixel less its vector; `valid` is false for a point behind the last camera.
+ * WHERE A SURFACE STOOD IN THE LAST IMAGE (`rsPast`): the pixel of the last lit image and the device depth, read over the vectors the velocity stage drew
+ * (`sceneVectors`) as a reflection's screen hit's is over its own (`screenPast`) — a still surface at the pixel `S` it is seen at, so that a still view reads its
+ * reservoirs and its history texel for texel, one that moves by itself at that pixel less its vector; `valid` is false for a point behind the last camera.
  */
 export const RESERVOIR_PAST_WGSL = wgslBlock(
   'RESERVOIR_PAST_WGSL',
-  [RESERVOIR_WGSL, VECTOR_CODEC_WGSL, SURFACE_PAST_WGSL, STILL_PAST_WGSL, ndcToPixel, pixelToNdc],
+  [RESERVOIR_WGSL, SCREEN_PAST_WGSL],
   `@group(0) @binding(${B.vectors}) var sceneVectors:texture_2d<u32>;
-struct RsPast{pixel:vec2f,z:f32,valid:bool,}
-fn rsPast(P:vec3f,S:vec2f,z:f32)->RsPast{
- let previous=reflectionView.radianceViewProj*vec4f(P,1.0);
- let last=vec2i(textureDimensions(sceneVectors))-vec2i(1);
- let words=textureLoad(sceneVectors,clamp(vec2i(S),vec2i(0),last),0);
- let moves=hasOwnMotion(words.r);
- let ndc=surfacePast(words.r,pixelToNdc(S,view.viewport.xy),stillPast(previous));
- return RsPast(ndcToPixel(ndc,reflectionView.radiance.xy),select(previous.z/previous.w,z-depthStepOf(words.g),moves),moves||previous.w>0.0);
-}`,
+fn rsPast(P:vec3f,S:vec2f,z:f32)->ScreenPast{return screenPast(sceneVectors,P,S,z);}`,
 )
