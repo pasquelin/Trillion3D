@@ -63,9 +63,9 @@ export const RAY_TRACED_SHADOW_RULES = /* @__PURE__ */ (() =>
       -1,
       INT32_MAX,
     ]),
-    /** The most, in centimetres (0.1 by default, at least 0.01), a shadow ray's start is moved
-     *  along the surface normal to leave the triangle it starts on. Takes a finite number of at
-     *  least 0. @defaultValue 0.1 */
+    /** The most, in centimetres (0.1 by default, used from 0.01 up; a value below is raised to
+     *  0.01), a shadow ray's start is moved along the surface normal to leave the triangle it
+     *  starts on. Takes a finite number of at least 0. @defaultValue 0.1 */
     rayTracedShadowsNormalBias: nonNegative('rayTracedShadowsNormalBias', 0.1),
     /** The length, in centimetres (1 by default), of the short first ray that leaves the pixel's
      *  own surface behind, culling back faces; 0 casts no such ray. Takes a finite number of at

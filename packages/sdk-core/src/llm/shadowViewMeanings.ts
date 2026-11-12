@@ -49,7 +49,7 @@ export const SHADOW_VIEW_MEANINGS: Readonly<Record<ShadowViewField, string>> = {
   shadowClipmapWpoDisableDistance:
     "Whether a directional light's clipmap leaves out, in the levels too coarse for it, the world position offset of an object that names a worldPositionOffsetDisableDistance (true, the default): a level whose radius is past that distance, less shadowClipmapWpoDisableDistanceLodBias levels, draws the object where its offset leaves it at rest, so that the far, coarse pages are not drawn again each frame for a motion they cannot show. false, every level draws every object's offset.",
   shadowClipmapWpoDisableDistanceLodBias:
-    "How many clipmap levels past the distance an object evaluates its offset at still draw that offset in a directional light's shadow (3, the default; 2 to 4 suits most scenes): each level more doubles the radius of the shadow that is animated, at the cost of more pages drawn again each frame. Read where shadowClipmapWpoDisableDistance is on.",
+    "How many clipmap levels past the distance an object evaluates its offset at still draw that offset in a directional light's shadow (a whole number from 0 to 30, used as written; 3 by default, 2 to 4 suits most scenes): each level more doubles the radius of the shadow that is animated, at the cost of more pages drawn again each frame. Read where shadowClipmapWpoDisableDistance is on.",
   shadowClipmapWpoDisableDistanceInvalidateOnScaleChange:
     "Whether a clipmap level is drawn again when the level its world position offset stops at shifts with the view's resolution or field of view (false, the default). true can make the shadows of moving vegetation more consistent, at the price of unpredictable redraw spikes, since a change of the view then redraws whole levels. Read where shadowClipmapWpoDisableDistance is on.",
   shadowClipmapCullDynamicTightly:
@@ -175,7 +175,7 @@ export const SHADOW_VIEW_MEANINGS: Readonly<Record<ShadowViewField, string>> = {
   shadowDynamicResolutionLoadBudget:
     "Estimated load of the shadow raster (0, the default: off), counted in the clusters it draws, past which every shadow map's resolution bias rises, the busier maps more; lower is more aggressive. Ignored while shadowDynamicResolutionTimeBudgetMs is above 0. Off, nothing is counted or run.",
   shadowDynamicResolutionPerVsmBiasHistoryWeight:
-    "Share (0.9, the default; any number, meant from 0 to 1, taken as given beyond) of a shadow map's compute bias that the frame before keeps when it is eased, to smooth it over time; used while a time or load budget is on.",
+    "Share (0.9, the default; from 0 to 1, a value outside is used as written and the easing then overshoots) of a shadow map's compute bias that the frame before keeps when it is eased, to smooth it over time; used while a time or load budget is on.",
   shadowDynamicResolutionMaxComputeResolutionLodBiasDirectional:
     "Most levels (99999, the default: no cap of its own) the compute throttle adds to the resolution bias of a directional light's maps, within shadowDynamicResolutionMaxResolutionLodBias less the pool's bias; 0 never lowers them.",
   shadowDynamicResolutionMaxComputeResolutionLodBiasLocal:

@@ -196,8 +196,8 @@ export const FILM_RULES = /* @__PURE__ */ (() =>
      *  film grain is. Takes a whole number from 0 to 5. @defaultValue 5 */
     tonemapperQuality: integer('tonemapperQuality', 5, [0, 5]),
     /** The tonemapper's sharpening: below 0 (default -1) the scene's own sharpness
-     *  (environment.sharpness), 0 or more replaces it, read from 0 to 10; 1 is a unit-gain
-     *  sharpening. @defaultValue -1 */
+     *  (environment.sharpness), 0 or more replaces it, used up to 10 (a value above is clamped to
+     *  10); 1 is a unit-gain sharpening. @defaultValue -1 */
     tonemapperSharpen: number('tonemapperSharpen', -1, ANY),
     /** The red of the tint the scene's colour is multiplied by (default 1); the bloom's glow is not
      *  tinted. Takes a finite number of at least 0. @defaultValue 1 */

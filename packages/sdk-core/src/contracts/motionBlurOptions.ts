@@ -120,9 +120,9 @@ export const MOTION_BLUR_RULES = /* @__PURE__ */ (() =>
      *  for the whole view; -1 by default, which leaves the pass's. Takes a number of at least -1.
      *  @defaultValue -1 */
     motionBlurMaxOverride: numberSetting('motionBlurMaxOverride', -1, atLeast(-1)),
-    /** A frame rate, a whole number from 0 to 120 (0 follows the rate the page runs at), that
-     *  replaces the pass's targetFps for the whole view; -1 by default, which leaves the pass's.
-     *  Takes a whole number from -1 to 120. @defaultValue -1 */
+    /** A frame rate, a whole number from -1 to 120 (0 follows the rate the page runs at), that
+     *  replaces the pass's targetFps for the whole view; -1, the default, leaves the pass's. Takes
+     *  a whole number from -1 to 120. @defaultValue -1 */
     motionBlurTargetFpsOverride: integerSetting('motionBlurTargetFpsOverride', -1, [-1, 120]),
   }))()
 /** The field of one setting of how the motion blur is drawn. */

@@ -119,8 +119,8 @@ export const RAY_TRACED_SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
       1,
     ),
     /** The share of the image's resolution the sky rays are cast at, in percent (100 by default,
-     *  held from 25 to 100 and made a whole division of the image), only where the denoiser is on.
-     *  Takes a number of at least 0. @defaultValue 100 */
+     *  used from 25 to 100, a value outside is clamped to it, and made a whole division of the
+     *  image), only where the denoiser is on. Takes a number of at least 0. @defaultValue 100 */
     rayTracedSkyLightScreenPercentage: number('rayTracedSkyLightScreenPercentage', 100, atLeast(0)),
   }))()
 
