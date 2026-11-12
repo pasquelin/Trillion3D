@@ -153,3 +153,25 @@ test('a source let go after its move landed lets go of the bytes the generation 
     'no byte held by its records',
   )
 })
+
+test('a generation parked before its rows grew, which no move back can draw again, lets go of its pages’ bytes at the next park', async () => {
+  const surface = surfaceOf()
+  const source = rowSource(surface)
+  const { rt } = await movingSession([source])
+  const [opened] = rt.layout.selectionRoots
+  writeMode(rt, [surface], 'blend', 0.5)
+  await imagesUntil(rt, () => still(rt))
+  const rows = source.rows!,
+    grown = growPlacementRows(rows, 2)
+  grown.live[1] = 1
+  webgpuPlacementApi(rt).growPlacements(rows, grown)
+  drawSourceOf(source.node!, { meshes: 7, primitives: 0, placements: grown })
+  await imagesUntil(rt, () => still(rt))
+  assert.ok(opened.retired && opened.pages.some((rec) => rec.array), 'parked, its bytes held')
+  assert.equal(writeMode(rt, [surface], 'opaque'), undefined, 'taken')
+  await imagesUntil(rt, () => still(rt))
+  assert.ok(
+    opened.pages.every((rec) => rec.array === undefined),
+    'short of the new row for good: its bytes let go',
+  )
+})
