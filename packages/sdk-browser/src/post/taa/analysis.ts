@@ -362,12 +362,14 @@ function createFusedAsk(device: GPUDevice, programs: Pipelines) {
 }
 
 /** The analysis's `startReduced`, which keeps what was started ahead, one bit an execution, whether
- *  its history resurrects and the step of the grid `targets` hold, as `createFusedAsk` does. */
+ *  its history resurrects and the step of the grid `targets` are made for, as `createFusedAsk`
+ *  does: none before they are made (`shape`), their step not known until then. */
 function createReducedStart(programs: Pipelines, targets: AnalysisTargets) {
   let startedReduced = 0
   return (run: TaaExecution, resurrects: boolean) => {
-    const { step } = targets.shading,
-      variant = variantOf(run),
+    const step = targets.shape?.step
+    if (!step) return
+    const variant = variantOf(run),
       asked = 1 << (4 * variant + 2 * Number(resurrects) + step - 1)
     if (startedReduced & asked) return
     startedReduced |= asked
@@ -480,10 +482,11 @@ export async function createTaaAnalysis(
     askFused: createFusedAsk(device, programs),
     /** Starts the compile of the steps that read translucency drawn smaller than the image
      *  (`reduced`), as `run` executes them, of a history that resurrects where `resurrects`, on the
-     *  grid of the step the targets hold (`shading`), the one the next image binds (`drawnWork`):
-     *  what the first image of a scene whose layers are drawn apart binds, compiled ahead of it
-     *  under the very key that image asks (`stagesOf`), and nothing it does not — the relaxation
-     *  where the thin geometry detection runs, on the render texels alone (`analysisStepOf`). */
+     *  grid of the step the targets are made for (`shape`), the one the next image binds
+     *  (`drawnWork`): what the first image of a scene whose layers are drawn apart binds, compiled
+     *  ahead of it under the very key that image asks (`stagesOf`), and nothing it does not — none
+     *  before the targets are made, the relaxation where the thin geometry detection runs, on the
+     *  render texels alone (`analysisStepOf`). */
     startReduced: createReducedStart(programs, targets),
     /** The programs an analysis of `shape` runs beyond the pass's own, asked where its targets are
      *  made (`allocate`). */
