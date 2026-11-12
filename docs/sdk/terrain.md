@@ -65,7 +65,7 @@ turn or scale it as any node.
 | `blendLayers(g, inputs, heights?)`                                    | Mixes one wire a layer in a material graph by the painted weights.                                    |
 | `physicalMaterial`, `setComponentPhysicalMaterial(x, z, material)`    | What quads no layer dominates are made of, terrain-wide and by component.                             |
 | `surfaceAt(x, z)`                                                     | The quad under a local point, the layer dominating it and what it is made of.                         |
-| `dispose()`                                                           | Lets every component go and leaves the world.                                                         |
+| `dispose()`                                                           | Lets every component go and leaves the world; `destroy()` leaves it alike.                            |
 
 A write outside the terrain, with values of another length, or with a height or an offset that is no
 finite number, is refused (`INVALID_TERRAIN`) and writes nothing; so are such heights at `create`.
@@ -189,8 +189,11 @@ jittered grid (`true`; `false`, a Halton sequence) and its `placementJitter` (1)
 drawn (100 m each), the `allowedDensityRange` of weights it grows at (`[0, 1]`), its `scaling`
 (`'uniform'`, `'free'` or `'lockXZ'` — the reference's `LockXY`, its z up) and `scaleX`, `scaleY`
 (up), `scaleZ` ranges, `randomRotation` and `alignToSurface` (`true`) and `castShadow` (`true`).
-Any other value is refused by name (`INVALID_GRASS`); a model streamed by cells as `object.instances`
-refuses it (`INVALID_INSTANCES`). `enableDensityScaling` (`true`) makes the grass follow
+Any other value — out of its range, or of another kind: a range that is no list of two numbers, a
+flag that is not `true` or `false`, a `name` that is no text — is refused by name with its option
+(`INVALID_GRASS`) before it is read; a model streamed by cells as `object.instances` refuses it
+(`INVALID_INSTANCES`). The grass keeps its own copy of each range: the page's list written later
+changes nothing. `enableDensityScaling` (`true`) makes the grass follow
 `world.foliage.grassDensityScale` (`grass.DensityScale`, the foliage quality group).
 
 Grown as the reference's builder grows a grass component: each variety over each component, cut
@@ -208,14 +211,26 @@ neither selectable nor collides, never saved — a page grows its grass again.
 
 A piece grows once a view's eye comes within 1.3 times its variety's end cull distance and its
 component is drawn, and is let go past 1.4 times (`grass.GuardBandMultiplier`,
-`grass.GuardBandDiscardMultiplier`), at once: a world draws on demand, so no piece waits on a clock.
-The nearest grows first, one column of its grid a step, in the world's terrain budget
-([Builds over frames](#builds-over-frames)), and is placed once whole. A write of heights, weights
-or holes over a component grows its pieces again, written into the copies they had where those
-hold them, as the reference's instanced mesh updates its instances; outgrown, made anew with a
-quarter more room, the copies before drawn until the new ones are: never an image without them.
-A frame the terrain works walks the components within the farthest grow band of each eye and the
-pieces whose copies stand, never every piece of the terrain.
+`grass.GuardBandDiscardMultiplier`). The nearest grows first: a search for it, then one column of
+its grid, each a step in the world's terrain budget ([Builds over frames](#builds-over-frames)),
+and it is placed once whole. A write of heights, weights or holes over a component grows its pieces
+again, written into the copies they had where those hold them, as the reference's instanced mesh
+updates its instances; outgrown, made anew with a quarter more room, the copies before drawn until
+the new ones are: never an image without them.
+
+A frame the terrain works — an eye moved, a write — walks the components within the farthest grow
+band of each eye, each once, and begins a lap of the pieces whose copies stand: 64 of them looked
+at a frame, those past their band let go, the frames asked until the lap ends (a world draws on
+demand). A piece past its band a few frames longer costs memory alone: its copies past their end
+cull distance are drawn by none. A still camera over grown grass walks nothing and allocates
+nothing; a moving one allocates nothing.
+
+A variety whose model can be copied no more — destroyed, or found to stream by cells once its one
+cell was read — is told once on the world's notices (`grass-variety-left-out`: `grass`, `variety`,
+`reason`) and left out, its copies let go; the rest of the grass grows on. `meadow.dispose()` lets
+every copy go, those standing and the outgrown ones waiting, and destroys `meadow.node`; a second
+call does nothing. Its terrain disposed or destroyed, or its node destroyed, the grass disposes
+itself at the next frame.
 
 ## Costs
 
