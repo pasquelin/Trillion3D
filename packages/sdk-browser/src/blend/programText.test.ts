@@ -10,7 +10,6 @@ import { blendVertexWgsl } from './vertexWgsl.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { blendShader } from './shader.ts'
 import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
-import { withoutCopyPadding } from '../visibility/copyPadding.fixture.ts'
 
 // Retaken when the vertex came to pass the item's responsiveness code above the triangle's rank
 // (`TRI_RESPONSIVE_SHIFT`), the page reads drew a voxel row's bricks as boxes (`voxelWgsl.ts`), and
@@ -183,17 +182,13 @@ const KEYS = Array.from(
     Object.fromEntries(CUTS.map((cut, k) => [cut, (bits & (1 << k)) !== 0])) as ContractKey,
 )
 
-// The texts are those of a session that draws no copy of a model's instances, and are pinned as they
-// were before a copy carried any: the page record names two words of its padding for a copy
-// (`PageInfo.random`, `fade`), which take no byte, and which no text of such a session reads — their
-// names taken out (`withoutCopyPadding`), the digests are the ones held before copies, and nothing
-// else of the texts moved: no lane, no word of the item record (28 words), no context field.
+// The texts are those of a program that reads no word of a copy of a model's instances, pinned as
+// they were before a copy carried any: the page record leaves a copy's words in its padding unnamed
+// (`PAGE_INFO_STRUCT_WGSL`), and nothing else of the texts moved: no lane, no word of the item record
+// (28 words), no context field.
 const digest = (texts: string[]) => {
   const hash = createHash('sha256')
-  for (const text of texts) {
-    assert.match(text, /struct PageInfo\{[^}]*random:f32,fade:u32,\}/, 'the padding named')
-    hash.update(withoutCopyPadding(text)).update('\0')
-  }
+  for (const text of texts) hash.update(text).update('\0')
   return hash.digest('hex')
 }
 

@@ -11,7 +11,7 @@ import { fieldLayout } from '../gpu/core/fieldLayout.ts'
  * record in the material table (`material`, `../materials/table/materialTable.ts`) and holds none of
  * the surface's values, which a material's edit writes once, in its record.
  */
-export const PAGE_INFO = fieldLayout('PageInfo', [
+const PAGE_FIELDS = [
   ['world', 'mat4x4f'],
   // The geometry's flags OR'd with its surface's (`../geometry/clusters/infoWrite.ts`): what the
   // passes branch on without reading the record.
@@ -58,12 +58,22 @@ export const PAGE_INFO = fieldLayout('PageInfo', [
   // copies, since every bit of the row flags is taken. It fills the padding of the record's last four
   // words, so the record does not grow.
   ['marks', 'u32'],
-  // What its placement gives a copy of a model's instances (`PlacementInfo.random`, and its fade
-  // group's word, `copyFades.ts`): its random number, and its fade as two half floats, the start and
-  // the scale; 0 for any other placement. They fill the last two words of the padding.
+] as const
+
+/** What its placement gives a copy of a model's instances (`PlacementInfo.random`, and its fade
+ *  group's word, `copyFades.ts`): its random number, and its fade as two half floats, the start and
+ *  the scale; 0 for any other placement. They fill the last two words of the padding. */
+const COPY_FIELDS = [
   ['random', 'f32'],
   ['fade', 'u32'],
-] as const)
+] as const
+
+/** The record, a copy's words named, as a program that reads them declares it. */
+export const PAGE_INFO = fieldLayout('PageInfo', [...PAGE_FIELDS, ...COPY_FIELDS] as const)
+
+/** The record as a program that reads no word of a copy declares it (`PAGE_INFO_STRUCT_WGSL`): those
+ *  words left in the padding, unnamed — the text it had before copies —, the same words. */
+export const PAGE_INFO_PLAIN = fieldLayout('PageInfo', PAGE_FIELDS)
 
 /** The level a row's diagnostic word holds (`pageDiagnosticWord`), a transparent instance's as an
  *  opaque row's: the DAG level the cut drew it at (`PageRec.level`, zero the full detail), which the level-of-detail view paints in its
