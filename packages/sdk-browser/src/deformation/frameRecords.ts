@@ -23,7 +23,10 @@ export function deformationRecords() {
   const block = new Float32Array(1)
   return {
     placed: [] as (Deformed | null)[],
-    /** The placements with a record, increasing: what a frame walks, not every placement. */
+    /** The placements with a record, increasing: what a frame walks, not every placement — in the
+     *  block's order, so that a record that writes past its own, a skeleton or a soft source grown
+     *  past it, is walked before those it writes over, which measure their stretch again that
+     *  frame (`skinPalettes.ts`, `stretchOf`). */
     recorded: [] as number[],
     /** Floats the records span, the block holding at least as many. */
     floats: 0,
@@ -96,8 +99,9 @@ export function appendRecords(r: Records, entries: readonly (Deformed | null)[])
 /**
  * Placement `i`'s record left out of every frame's walk while `resting` — its root parked for good
  * by a class move (`ClusterRoot.retired`) —: never written, never read stale, its flags down, so
- * that a parked animated placement writes no palette and moves nothing; walked again, it is written
- * cold at the next frame, its pose taken for the last frame's too, as a record that joins. One with
+ * that a parked animated placement writes no palette and moves nothing; walked again — at its place
+ * in the block's order (`Records.recorded`) —, it is written cold at the next frame, its pose taken
+ * for the last frame's too, as a record that joins. One with
  * no record, or already as asked, is left as it is. O(records) a call — a class move's, no frame's.
  */
 export function restRecord(r: Records, i: number, resting: boolean) {
