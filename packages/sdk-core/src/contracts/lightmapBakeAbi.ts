@@ -106,9 +106,13 @@ export const LIGHTMAP_BAKE_SKY_SETTINGS = /* @__PURE__ */ ruleFields(LIGHTMAP_BA
 
 /** The sky light's settings as the compiler reads them, each left out when not named. */
 export type LightmapBakeSky = {
+  /** The sky's intensity, which multiplies its colour; 1 by default. */
   intensity?: number
+  /** The sky's colour, linear RGB; white by default. */
   color?: readonly [number, number, number]
+  /** The colour of the lower hemisphere, linear RGB; black by default. */
   lowerHemisphereColor?: readonly [number, number, number]
+  /** Whether the sky casts shadows, which fills the bent normal's visibility; on by default. */
   castShadows?: boolean
 }
 
@@ -120,21 +124,42 @@ export type LightmapBakeVolume = readonly [
 
 /** The bake's settings as the compiler reads them, each left out when not named. */
 export type LightmapBakeWire = {
+  /** The size of a cell of the finest level, in metres; 2 by default. */
   detailCellSize?: number
+  /** The multiple of `giSamples` the volume's probes take; 4 by default. */
   qualityMultiplier?: number
+  /** The paths a probe takes for a unit of quality; 512 by default. */
   giSamples?: number
+  /** The levels of bricks, from 1 to 4; 3 by default. */
   maxRefinementLevels?: number
+  /** Whether paths end in a cache of the radiance leaving a surface after a first bounce; on by
+   *  default. */
   irradianceCaching?: boolean
+  /** The passes that build the irradiance cache; 128 by default. */
   irradianceCacheQuality?: number
+  /** The size of a cache cell, in metres; 0.32 by default. */
   irradianceCacheSpacing?: number
+  /** How near a hit may be, in cache spacings, for the cache to be read there; 1 by default. */
   irradianceCacheCornerRejection?: number
+  /** How far the scene's box grows, in metres, when no volume is named; 5 by default. */
   automaticVolumeExpand?: number
+  /** The half-size, in metres, past which the scene's box is cut to a cube; 100 by default. */
   automaticVolumeLimit?: number
+  /** The memory, in megabytes, the finest bricks may take; 30 by default. */
   maximumBrickMemory?: number
+  /** How much the spherical harmonics are smoothed where light rings them into black, from 0 to 1;
+   *  0.02 by default. */
   sphericalHarmonicSmoothing?: number
+  /** The size, in metres, of a cell the finest bricks stream by; 32 by default, 0 keeps one
+   *  piece. */
   loadingCellSize?: number
+  /** The error under which a finest brick is dropped, as the root mean square of ambient light;
+   *  0.01 by default. */
   minBrickError?: number
+  /** The boxes the volume covers, each a lower then an upper corner in metres; none uses the
+   *  scene's own. */
   volumes?: readonly LightmapBakeVolume[]
+  /** The stationary sky the bake shines: `true` for its defaults, `false` or none for no sky. */
   skyLight?: boolean | LightmapBakeSky
 }
 

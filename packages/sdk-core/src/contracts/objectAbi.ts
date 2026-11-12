@@ -123,27 +123,45 @@ export const ANIMATION_BANK_SAMPLE_RATE = 30
 /** An instanced skinned object's settings as the compiler reads them, each left out when not
  *  named; the clip by rank or by name. */
 export type SkinnedInstanceWire = {
+  /** The animation it plays, by its rank in the document or by its name. */
   clip?: number | string
+  /** Whether its track loops (`true` by default) or holds its last pose. */
   looping?: boolean
+  /** The seconds of the clip a second plays; 1 by default. */
   playRate?: number
+  /** The second of the clip it starts from; 0 by default. */
   position?: number
+  /** The scale of its sampled bounds about their centre; 1 by default. */
   boundsScale?: number
+  /** The screen size under which it is drawn in its rest pose; 0 follows the run-time setting. */
   animationMinScreenSize?: number
+  /** `static` or `stationary` makes it HLOD-relevant; `movable` (the default) keeps it out. */
   mobility?: ObjectMobility
 }
-/** An object's draw distance as the compiler reads it, each key left out when not named. */
+/** An object's draw distance as the compiler reads it, each key left out when not named; `min` is
+ *  the nearest distance from the eye it is drawn at (0 by default), `max` the farthest. */
 export type DrawDistanceWire = { min?: number; max?: number; perInstance?: boolean }
 /** One source's object settings as the compiler reads them, each left out when not named. */
 export type ObjectSettingsWire = {
+  /** Whether the object streams on the partition's main grid (`true` by default) or is always
+   *  loaded and drawn. */
   spatiallyLoaded?: boolean
+  /** Whether the skinned object plays a clip baked into the scene's animation banks on the GPU. */
   skinnedInstance?: boolean | SkinnedInstanceWire
+  /** The nearest and farthest distances from the eye it is drawn at, or `false` for none. */
   drawDistance?: false | DrawDistanceWire
+  /** The name of the streaming grid the object streams on. */
   runtimeGrid?: string
+  /** Whether the object is drawn by a view's primed depth; `false` by default. */
   farField?: boolean
+  /** Whether the object may enter an HLOD layer (`true` by default). */
   hlodInclude?: boolean
+  /** Whether the object stands as itself in every HLOD actor its chain builds; `false` by
+   *  default. */
   hlodInstance?: boolean
 }
 /** The object settings as the compiler reads them (`resolveObjectSettings` writes them). */
 export type ObjectSettingsJobWire = ObjectSettingsWire & {
+  /** Rules `{ match, ...settings }`: each sets its settings for the objects its `match` names. */
   objects?: (ObjectSettingsWire & { match: HlodWireMatch })[]
 }
