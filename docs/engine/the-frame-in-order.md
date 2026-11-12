@@ -33,7 +33,9 @@ otherwise spread or never do again: the global distance field composited whole (
 its resources made anew, its settings changed, too many regions) or every shadow page of a view
 drawn into a cache that holds no frame of that view's (its first fill, the first after the cache
 began again — wholly, or for that view: a descent budget raised past its raster, a raster skipped
-while the shadows' tessellation compiles, `VsmCacheManager.restart` —, or a view's first image
+while the shadows' tessellation compiles, its sun's clipmap made anew after the images of other
+views left it unasked past `shadowCacheMaxLightAgeSinceLastRequest` (a reflection capture's faces, a
+mirror long out of sight), `VsmCacheManager.restart` —, or a view's first image
 beside views that kept theirs: a mirror drawn before the main view, a second pane — each view keeps
 its suns' maps, `VsmCacheManager.hasPreviousFrame`). Added
 to the rest of the image in one command buffer, fills can run past what the system lets a command
@@ -47,8 +49,8 @@ and the commands run in the order they were encoded: the image is the same. A pa
 not take stops the image there; an image abandoned drops all its parts. The cut follows the work
 encoded, not the view's state: an image that fills nothing — a view still loading or not — is one
 command buffer, and a world that has composited its field and drawn its shadows once in each of its
-views submits one an image, whatever its sun does (a sun that turns draws its own maps again, the
-cache keeping its frame). The field's debug settings that composite a clipmap whole at each of its
+views submits one an image until that cache begins again (above), whatever its sun does (a sun that
+turns draws its own maps again, the cache keeping its frame). The field's debug settings that composite a clipmap whole at each of its
 turns (`globalDistanceFieldPartialUpdates` off, `globalDistanceFieldForceFullUpdate`,
 `globalDistanceFieldForceRecacheOnStreaming`) make every image that composites one a fill, cut
 after it: a submit more an image, beside the whole clipmap's work the setting asks.
