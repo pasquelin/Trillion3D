@@ -21,6 +21,13 @@ function pool(x: number, gone = false, sortPriority?: number, order: ParticleSpa
   return made
 }
 
+/** The pools of `pools` that draw, in their order: the first of a list, as many as `drawOrder`
+ *  counts. */
+const ordered = (pools: readonly ParticlePool[]) => {
+  const into: ParticlePool[] = []
+  return into.slice(0, drawOrder(pools, [0, 0, 0], into))
+}
+
 test('pools draw by priority, then far to near whatever order they come in, those alike in the order they came', () => {
   const random = mulberry32(3)
   const pick = (values: readonly number[]) =>
@@ -46,14 +53,21 @@ test('pools draw by priority, then far to near whatever order they come in, thos
         .map((p, i) => [p, p.spawn.sortPriority ?? 0, p.origin[0] ** 2, ...rank(p), i] as const)
         .sort((a, b) => a[1] - b[1] || b[2] - a[2] || a[3] - b[3] || a[4] - b[4] || a[5] - b[5])
         .map(([p]) => p)
-      const into: ParticlePool[] = [pool(99)]
-      assert.deepEqual(drawOrder(pools, [0, 0, 0], into), expected, `${count} pools`)
-      assert.equal(into.length, expected.length)
+      // A list of a former image's 50 pools: those past this image's let go, its length kept.
+      const stale = pool(99),
+        into = Array.from({ length: 50 }, () => stale)
+      const n = drawOrder(pools, [0, 0, 0], into)
+      assert.deepEqual(into.slice(0, n), expected, `${count} pools`)
+      assert.equal(into.length, Math.max(50, n), 'the length kept')
+      assert.ok(
+        into.slice(n).every((p) => p === undefined),
+        'the pools past those drawn let go',
+      )
     }
   // Smoke of 0 under fire of 1 whatever their places; refused unless finite.
   const smoke = pool(1, false),
     fire = pool(9, false, 1)
-  assert.deepEqual(drawOrder([fire, smoke], [0, 0, 0], []), [smoke, fire])
+  assert.deepEqual(ordered([fire, smoke]), [smoke, fire])
   for (const sortPriority of [Number.NaN, Infinity, '1'])
     assert.throws(
       () => new ParticleEmitter({ capacity: 1, sortPriority } as never),
@@ -71,12 +85,7 @@ test('one effect’s pools draw by their hint then their emitter’s order, what
     smoke = at(1, { emitterOrder: 2 }),
     sparks = at(1, { sortOrderHint: 1, emitterOrder: -1 }),
     far = at(5, { sortOrderHint: 9 })
-  const order = (made: ParticleEmitter[]) =>
-    drawOrder(
-      made.map(({ pool }) => pool),
-      [0, 0, 0],
-      [],
-    )
+  const order = (made: ParticleEmitter[]) => ordered(made.map(({ pool }) => pool))
   assert.deepEqual(
     order([fire, sparks, smoke, far]),
     [far, smoke, sparks, fire].map(({ pool }) => pool),

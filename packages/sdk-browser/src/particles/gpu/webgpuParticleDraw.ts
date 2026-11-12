@@ -147,7 +147,7 @@ const askLookHoldout = (made: Made) => made.holdout().ask()
 
 /** What the draw draws with: its device, group layout, the word bound where a pool has no list,
  *  each pool's state and its look's pipelines, the words written for each pool and the order the
- *  pools are drawn in, kept from image to image. */
+ *  pools are drawn in — its first the count `drawOrder` gives —, kept from image to image. */
 type DrawScope = {
   device: GPUDevice
   layout: GPUBindGroupLayout
@@ -171,8 +171,9 @@ function drawPools(scope: DrawScope, pools: readonly ParticlePool[], view: Parti
   writeViewAxes(words, view.world)
   let pass: GPURenderPassEncoder | undefined,
     draws = 0
-  const order = drawOrder(pools, view.eye, scope.order, view.passes)
-  for (let at = 0; at < order.length; at++) {
+  const order = scope.order,
+    ordered = drawOrder(pools, view.eye, order, view.passes)
+  for (let at = 0; at < ordered; at++) {
     const pool = order[at],
       kept = scope.stateOf(pool),
       pipeline = kept && pipelineOf(pool, scope.madeOf(kept), view)
