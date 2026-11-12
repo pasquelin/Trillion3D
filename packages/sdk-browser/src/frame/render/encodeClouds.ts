@@ -1,6 +1,7 @@
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { cloudSeparatesAir, type CloudPart } from '../../../../sdk-core/src/modules/sky/clouds.ts'
+import { cloudMaterialReadsTime } from '../../../../sdk-core/src/modules/sky/cloudMaterial.ts'
 import { cloudShadowOfLight } from '../../../../sdk-core/src/scene/light/lightCloudShadow.ts'
 import {
   cloudDebugSetup,
@@ -92,18 +93,16 @@ function drawnPart(rt: WebgpuPagesRuntime): CloudPart | undefined {
 }
 
 /** Whether the clouds of the last image of this view change over time with nothing else moving: they
- *  drift with the wind and a storm flashes by the world's clock — a paused world's stands: the clock
- *  must have moved since the view's last image (`clockMoves`) —, and a cut leaves the rebuilding
- *  unfinished. A held frame would freeze them. Programs that compile owe it nothing: their landing
- *  draws every view again (`programHearers`). */
+ *  drift with the wind and a storm flashes by the world's clock (`cloudMaterialReadsTime`) — a
+ *  paused world's stands: the clock must have moved since the view's last image (`clockMoves`) —,
+ *  and a cut leaves the rebuilding unfinished. A held frame would freeze them. Programs that
+ *  compile owe it nothing: their landing draws every view again (`programHearers`). */
 export function cloudsMoved(rt: WebgpuPagesRuntime) {
   const view = rt.gpu.clouds
   if (!view?.last.drawn) return false
   const part = drawnPart(rt)
   if (!part) return false
-  const { wind, stormAmount } = part.material
-  const drifts = (wind[0] !== 0 || wind[1] !== 0 || wind[2] !== 0) && wind[3] !== 0
-  const timed = (drifts || stormAmount !== 0) && clockMoves(rt, WORLD_TIME)
+  const timed = cloudMaterialReadsTime(part.material) && clockMoves(rt, WORLD_TIME)
   return timed || view.last.images < SETTLE_IMAGES
 }
 
