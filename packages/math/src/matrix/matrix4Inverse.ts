@@ -77,7 +77,7 @@ export function invertMatrix4(out: Float64Array, input: ArrayLike<number>) {
 }
 
 /** Scratch: an input of another kind than `Float64Array`, read as doubles (`doublesOf`). */
-const doubles = new Float64Array(16)
+const doubles = /* @__PURE__ */ new Float64Array(16)
 
 /** The sixteen first numbers of `input` in `doubles`, each as it reads — a missing one NaN —: the
  *  one array kind the inverse reads. The input is read whole before the inverse writes, so it may
