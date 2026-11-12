@@ -1,0 +1,57 @@
+// #1286: a material moved into or out of the blend pass in a running WebGPU session
+// (`placement/append/classMove.ts`). A green quad placed by a row over a red ground is written
+// blended at 0.5, then opaque again (`classMovePage.ts`). On a real device:
+//
+//  - every image between a write and the one it settles in shows the quad once: its old class until
+//    the image its new records join, its new one from then on — never the ground alone (`missing`),
+//    never anything else (`other`, which a quad drawn twice would be);
+//  - no image is held empty meanwhile: the new pass's programs compile while the old one draws;
+//  - blended, the image is the image of a session opened on the quad blended at 0.5, to the bit;
+//  - opaque again, it is the first image, to the bit.
+//
+//   node bench/dawn/proofs.ts tests/gpu/blend/class-move.gpu.ts
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import {
+  runPageProof,
+  publishAndVerify,
+  type PageProofResult,
+} from '../../kit/device/enginePageProof.ts'
+
+/** What one move's images were. */
+type Moved = { before: number; after: number; missing: number; other: number; heldEmpty: number }
+
+interface Result extends PageProofResult {
+  reading?: {
+    intoBlend: Moved
+    outOfBlend: Moved
+    held: boolean[]
+    quadBlends: boolean
+    blendedFromOpened: number
+    opaqueFromFirst: number
+  }
+}
+
+test('a material moved into and out of the blend pass in a running session draws its quad once in every image', async () => {
+  const result = (await runPageProof(
+    resolve(import.meta.dirname, 'classMovePage.ts'),
+    'classMove',
+    'run',
+  )) as Result
+  publishAndVerify({ ...result, passes: result.reading })
+  const reading = result.reading!
+  assert.ok(reading.held.every(Boolean), `an image never held: ${reading.held}`)
+  assert.ok(reading.quadBlends, 'the quad blended reads as neither the opaque quad nor the ground')
+  for (const [name, moved] of Object.entries({
+    into: reading.intoBlend,
+    out: reading.outOfBlend,
+  })) {
+    assert.equal(moved.after, 8, `${name}: the new class never drew`)
+    assert.equal(moved.missing, 0, `${name}: an image without the quad`)
+    assert.equal(moved.other, 0, `${name}: an image with neither class, or the quad twice`)
+    assert.equal(moved.heldEmpty, 0, `${name}: an image held empty`)
+  }
+  assert.equal(reading.blendedFromOpened, 0, 'blended, the image differs from a session opened so')
+  assert.equal(reading.opaqueFromFirst, 0, 'opaque again, the image differs from the first')
+})
