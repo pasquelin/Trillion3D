@@ -9,7 +9,12 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
-import { grantsStageStorage, stageStorageGranted } from '../../gpu/core/stageStorage.ts'
+import {
+  blendTextureBudget,
+  grantsStageStorage,
+  stageStorageGranted,
+} from '../../gpu/core/stageStorage.ts'
+import { foldsDepth, objectShadowAtlasRead } from '../../gpu/core/objectShadowRead.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { ownedReadbacks } from '../../gpu/core/ownedReadback.ts'
 import { dualSource } from '../stagePipelines.ts'
@@ -53,25 +58,43 @@ import {
  * grants fewer keeps every layer blended in the order it is drawn, and the programs are made without the stage that collects.
  */
 const OIT_STORAGE_BUFFERS = 10
-/** @internal Read by oit.test.ts. */
-export const grantsOit = (device: Pick<GPUDevice, 'limits'>) =>
-  grantsStageStorage(device, 'fragment', OIT_STORAGE_BUFFERS)
+/** Whether the fragment stage of the programs that sort binds the collect's depth beside the blends' own textures: within the device's sampled
+ *  textures (`blendTextureBudget` with the collect group), or folded into the object shadow's packed table where the programs read their
+ *  object's shadow (`objectShadow`, `foldsDepth`). On WebGPU's sixteen, without the read, the depth is a seventeenth: never asked of it. */
+const grantsCollectDepth = (device: Pick<GPUDevice, 'limits'>, objectShadow: boolean) =>
+  blendTextureBudget(device, true).granted.has('collect') ||
+  (objectShadow && foldsDepth(objectShadowAtlasRead(device, true)))
+/** @internal Read by oit.test.ts. Whether `device` grants the stage that collects: its buffers and its depth (`grantsCollectDepth`). */
+export const grantsOit = (device: Pick<GPUDevice, 'limits'>, objectShadow = false) =>
+  grantsStageStorage(device, 'fragment', OIT_STORAGE_BUFFERS) &&
+  grantsCollectDepth(device, objectShadow)
 
-/** Whether the programs of a session hold the stage that collects the layers a pixel sorts: `wanted` (the project switch `oitSortedPixels`, and no diagnostic variant where the caller has one), on a device that grants the buffer. The one answer the programs, their layouts and the groups drawn on them ask. */
-export const oitProgramsWanted = (wanted: boolean, device: Pick<GPUDevice, 'limits'> | undefined) =>
-  wanted && !!device && grantsOit(device)
+/** Whether the programs of a session hold the stage that collects the layers a pixel sorts: `wanted` (the project switch `oitSortedPixels`, and no diagnostic variant where the caller has one), on a device that grants the stage (`grantsOit`, the programs reading their object's shadow or not: `objectShadow`). The one answer the programs, their layouts and the groups drawn on them ask. */
+export const oitProgramsWanted = (
+  wanted: boolean,
+  device: Pick<GPUDevice, 'limits'> | undefined,
+  objectShadow = false,
+) => wanted && !!device && grantsOit(device, objectShadow)
 
 /** What the world asks of the programs for the project switch `wanted` on `device` (`oitProgramsWanted`), at the open or written since: a switch
- *  on that the device cannot honour — its fragment stage binds fewer storage buffers than the collect asks — is said once per device, by name,
- *  the layers staying blended in drawing order. */
-export function oitProgramsAsked(wanted: boolean, device: GPUDevice | undefined) {
-  const granted = oitProgramsWanted(wanted, device)
-  if (wanted && device && !granted)
+ *  on that the device cannot honour — its fragment stage binds fewer storage buffers than the collect asks, or fewer sampled textures than the
+ *  blends' with the collect's depth — is said once per device, by name, the layers staying blended in drawing order; nothing is asked of it. */
+export function oitProgramsAsked(
+  wanted: boolean,
+  device: GPUDevice | undefined,
+  objectShadow = false,
+) {
+  const granted = oitProgramsWanted(wanted, device, objectShadow)
+  if (wanted && device && !granted) {
+    const { bound, spare } = blendTextureBudget(device, true)
     sayOnce(
       device,
       'device',
-      `oitSortedPixels asks ${OIT_STORAGE_BUFFERS} storage buffers a fragment stage and the device binds ${stageStorageGranted(device, 'fragment')}: the layers stay blended in drawing order`,
+      grantsStageStorage(device, 'fragment', OIT_STORAGE_BUFFERS)
+        ? `oitSortedPixels asks ${bound} sampled textures a fragment stage and the device binds ${bound + spare}: the layers stay blended in drawing order`
+        : `oitSortedPixels asks ${OIT_STORAGE_BUFFERS} storage buffers a fragment stage and the device binds ${stageStorageGranted(device, 'fragment')}: the layers stay blended in drawing order`,
     )
+  }
   return granted
 }
 

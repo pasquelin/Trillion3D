@@ -134,11 +134,13 @@ export function worldVariant(rt: WebgpuPagesRuntime): BlendVariant {
     held = asked.get(rt)
   if (held && held.settings === settings && held.exclusion === exclusion && held.device === device)
     return held.variant
+  // Only a volumetric caster's surfaces read their object's shadow back: a scene of panes alone keeps the programs as they were.
+  const objectShadow = volumetricShadowsOn(rt)
   const variant: BlendVariant = {
     exclusion,
-    // Only a volumetric caster's surfaces read their object's shadow back: a scene of panes alone keeps the programs as they were.
-    objectShadow: volumetricShadowsOn(rt),
-    oit: oitProgramsAsked(readOitSetting(rt, 'oitSortedPixels'), device),
+    objectShadow,
+    // The read folds the sorting's depth into its table where the device's textures are short (`grantsOit`).
+    oit: oitProgramsAsked(readOitSetting(rt, 'oitSortedPixels'), device, objectShadow),
   }
   if (!held) asked.set(rt, { variant, settings, exclusion, device })
   else {

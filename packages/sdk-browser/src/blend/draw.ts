@@ -67,7 +67,11 @@ function filteredBlendGroup(rt: WebgpuPagesRuntime, device: GPUDevice) {
     layout: blendLayoutsFor(
       device,
       !!rt.vis.blendPipelines?.world.objectShadow,
-      oitProgramsWanted(!!rt.vis.blendPipelines?.world.oit, device),
+      oitProgramsWanted(
+        !!rt.vis.blendPipelines?.world.oit,
+        device,
+        rt.vis.blendPipelines?.world.objectShadow,
+      ),
     ).filtered,
     entries: entries.filter(notRectPicture),
   })

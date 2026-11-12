@@ -1,6 +1,7 @@
 // The project switch of the sorted translucency (`oitSortedPixels`) written while the session runs is applied: the world asks programs of the
 // other verdict (`worldVariant`), built again off the frame (`followBlendWorld`) while those in place go on drawing, their landing drawing the view
-// again; a barrier waits for them (`blendWorldLanding`). A device that cannot bind the sorted buffers is asked nothing.
+// again; a barrier waits for them (`blendWorldLanding`). A device that cannot bind the sorted buffers, or the collect's depth beside the blends'
+// textures, is asked nothing, at the open or written since: said once, the layers blended.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
@@ -13,20 +14,17 @@ import { blendWorldLanding } from '../growth.ts'
 import { buildBlendPipelines } from '../../frame/prepare/visibilitySteps.ts'
 import { gateCompiles } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
-/** The kit's device, binding the ten storage buffers a fragment stage the sorting asks (`grantsOit`). */
-const GRANTS = { ...BACKEND, limits: { ...BACKEND.limits, maxStorageBuffersPerShaderStage: 10 } }
-/**
- * The device the barrier's row draws a translucent layer on, with what the engine asks of an adapter at the open (`WEBGPU_REQUIRED_LIMITS`,
- * `session/engine/common.ts`): the sampled textures of the blends' widest fragment stage (`BLEND_SAMPLED_TEXTURES_ASKED`), beside the ten
- * storage buffers the collect binds, and the async compiles a browser's device has. On WebGPU's default sixteen, the collect's layout is the
- * blend group's sixteen (its rectangle pictures among them) and the collect's depth: seventeen, refused — a device that grants the buffers and
- * not the textures; this layout is the same at develop (2d50a600bb), a defect said in the hand-back, not this row's.
- */
-const SORTING_DEVICE = {
-  ...GRANTS,
-  asyncPipelines: true,
-  limits: { ...GRANTS.limits, maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ASKED },
+/** The kit's device binding the ten storage buffers a fragment stage the collect asks, and WebGPU's sixteen sampled textures: the blends'
+ *  group holds sixteen, the collect's depth would be a seventeenth (`grantsOit`). */
+const SIXTEEN = { ...BACKEND, limits: { ...BACKEND.limits, maxStorageBuffersPerShaderStage: 10 } }
+/** That device with what the engine asks of an adapter at the open (`WEBGPU_REQUIRED_LIMITS`, `session/engine/common.ts`): the sampled
+ *  textures of the blends' widest fragment stage (`BLEND_SAMPLED_TEXTURES_ASKED`), the collect's depth among them. */
+const GRANTS = {
+  ...SIXTEEN,
+  limits: { ...SIXTEEN.limits, maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ASKED },
 }
+/** The device the barrier's row draws a translucent layer on: `GRANTS` with the async compiles a browser's device has. */
+const SORTING_DEVICE = { ...GRANTS, asyncPipelines: true }
 /** The blend-only quad: one translucent layer, which the sorting collects (as `persistentView.test.ts` makes it). */
 function paneScene() {
   const scene = quadScene()
@@ -122,4 +120,42 @@ test('a device that cannot bind the sorted buffers is asked no programs for the 
   const said = warnings.filter((text) => text.includes('oitSortedPixels'))
   assert.equal(said.length, 1, `said once: ${warnings}`)
   assert.match(said[0]!, /binds 8\b/, 'the storage buffers the device binds')
+})
+
+test('a device that binds the collect’s buffers and not its depth beside the blends’ textures sorts nothing, asked at the open or written since: no sorted pipeline, nothing refused, said once, the layers blended', async (t) => {
+  const warned = t.mock.method(console, 'warn', () => {})
+  const said = () =>
+    warned.mock.calls
+      .map(({ arguments: [text] }) => String(text))
+      .filter((text) => text.includes('oitSortedPixels'))
+  // Asked at the open, a translucent layer in the scene.
+  const { rt, gpu, events } = await drawnQuad({ oitSortedPixels: true }, paneScene(), SIXTEEN)
+  assert.equal(rt.blendState.blendGpu.length, 1, 'one translucent layer')
+  assert.equal(rt.vis.blendPipelines?.oit, undefined, 'opened without the stage that collects')
+  // Written since: off, then on again.
+  for (const on of [false, true]) {
+    Object.assign(rt.context, { oitSortedPixels: on })
+    await flushWebgpuPages(rt)
+  }
+  assert.equal(rt.vis.blendPipelines?.oit, undefined, 'written since: still none')
+  assert.ok(
+    !gpu.renderPipelines.some((pipeline) => pipeline.fragment?.entryPoint === 'fsBlendOit'),
+    'no sorted pipeline asked of the device',
+  )
+  assert.ok(
+    !events.some(({ phase }) => phase === 'visibility-render-failed'),
+    'nothing the device refuses',
+  )
+  assert.equal(said().length, 1, `said once: ${said()}`)
+  assert.match(said()[0]!, /sampled textures a fragment stage and the device binds 16\b/)
+})
+
+test('the device the engine asks of an adapter sorts as the switch says, at the open', async () => {
+  const { rt, events } = await drawnQuad({ oitSortedPixels: true }, paneScene(), GRANTS)
+  assert.ok(rt.vis.blendPipelines?.oit, 'opened with the stage that collects')
+  await flushWebgpuPages(rt)
+  assert.ok(
+    !events.some(({ phase }) => phase === 'visibility-render-failed'),
+    'nothing the device refuses',
+  )
 })

@@ -495,7 +495,7 @@ const ORDER_INDEPENDENT_TRANSLUCENCY_MEANINGS: Readonly<
   Record<OrderIndependentTranslucencyField, string>
 > = {
   oitSortedPixels:
-    'The project switch that lets the translucent layers of blending normal or additive be collected per pixel and composed front to back, so that layers that cross are ordered right at every pixel; written while the world runs, the layers are drawn blended until what it asks is ready, then sorted; false by default. A device whose fragment stage binds fewer than ten storage buffers keeps the layers blended in drawing order.',
+    "The project switch that lets the translucent layers of blending normal or additive be collected per pixel and composed front to back, so that layers that cross are ordered right at every pixel; written while the world runs, the layers are drawn blended until what it asks is ready, then sorted; false by default. A device whose fragment stage binds fewer than ten storage buffers, or too few sampled textures for the depth the collect reads (WebGPU's sixteen, unless the translucent object shadows fold it), keeps the layers blended in drawing order.",
   oitSortedPixelsEnable:
     'The run-time switch, read each image, of the sorting the programs oitSortedPixels made allow; true by default.',
   oitPassType:
