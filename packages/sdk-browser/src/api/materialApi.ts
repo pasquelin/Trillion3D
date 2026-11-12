@@ -158,6 +158,12 @@ function setMaterial(
   if (drawn && moved) engine.refreshMaterials(true, alpha)
 }
 
+/** Whether each drawable of `meshes` wears the surface it would be given already. */
+function wornAlready(meshes: ReadonlyMap<DrawSource, PageSurface>) {
+  for (const [draw, surface] of meshes) if (draw.declaration !== surface) return false
+  return true
+}
+
 /** Drawable `primitive` (`mesh/primitive`, as the manifest names it) wears created material `id`
  *  from the next frame, in its geometry's variant and its alpha mode's draw class (#846); refused
  *  by name before any write. */
@@ -175,6 +181,8 @@ function assignMaterial(writes: Writes, primitive: string, id: string) {
   const variants = new Map(made)
   const alpha = assignment(variants, drawn)
   refuseClass(engine, id, alpha)
+  // Worn already by every drawable the primitive names: nothing to wear, no engine told.
+  if (wornAlready(alpha.meshes)) return
   created.set(id, variants)
   for (const mesh of drawn) wear(writes, mesh, id)
   for (const [draw, surface] of alpha.meshes) draw.wear(surface)

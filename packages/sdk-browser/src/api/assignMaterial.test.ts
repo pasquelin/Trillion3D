@@ -74,6 +74,19 @@ test('a created material its drawables left is written alone again', async () =>
   assert.equal(refreshes.length, told)
 })
 
+test('a created material given again to the drawable that wears it writes nothing and tells no engine', async () => {
+  const { api, source, refreshes } = await scene()
+  const made = api.createMaterial({ baseColor: [0, 0, 1] }).id
+  api.assignMaterial('1/0', made)
+  const told = refreshes.length,
+    worn = meshes(source)[1].material
+  api.assignMaterial('1/0', made)
+  assert.equal(refreshes.length, told, 'worn already: no engine told')
+  assert.equal(meshes(source)[1].material, worn, 'the same surface worn')
+  api.setMaterial(made, { roughness: 0.25 })
+  assert.equal(refreshes.length, told + 1, 'still worn: its change reaches the engines')
+})
+
 test('an assignment is refused by name before any write, and builds nothing', async () => {
   const { api, refreshes, source } = await scene()
   const blended = api.createMaterial({ alphaMode: 'blend', opacity: 0.5 }).id,
