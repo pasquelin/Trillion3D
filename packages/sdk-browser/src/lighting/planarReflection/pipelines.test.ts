@@ -44,7 +44,11 @@ test('a mirror added after the first image holds no frame: its passes skipped wh
   noteFirstImage(device)
   let told = 0
   const failures: unknown[] = []
-  const pipelines = createPlanarPipelines(device, (error) => failures.push(error), () => told++)
+  const pipelines = createPlanarPipelines(
+    device,
+    (error) => failures.push(error),
+    () => told++,
+  )
   assert.equal(pipelinesCompiling(device), false, 'started: no frame waits')
   const planar = createPlanarGpu(device)
   prefilter(device, pipelines, planar)
@@ -66,7 +70,11 @@ test('a mirror added after the first image holds no frame: its passes skipped wh
 test('made while the session loads, its programs are asked: the first image waits for them', async () => {
   const { device, land } = gatedDevice()
   let told = 0
-  createPlanarPipelines(device, () => {}, () => told++)
+  createPlanarPipelines(
+    device,
+    () => {},
+    () => told++,
+  )
   assert.equal(pipelinesCompiling(device), true, 'the frames wait')
   for (let tries = 0; tries < 5 && pipelinesCompiling(device); tries++) await land()
   assert.equal(told, 0, 'the first image is drawn with them: nothing to tell')

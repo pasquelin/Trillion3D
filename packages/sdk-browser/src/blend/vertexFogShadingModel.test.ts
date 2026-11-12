@@ -121,7 +121,8 @@ test('a layer its own stage lights — a transmissive one, the single-layer wate
   }
   // The WGSL twins, run on the flags of a lit item of the physical model in that mode: written where its own stage lights it alone.
   const flags =
-    (FLAG_LIT | (1 << TRANSLUCENCY_LIGHTING_FLAG_LOW) | (1 << TRANSLUCENCY_LIGHTING_FLAG_HIGH)) >>> 0
+    (FLAG_LIT | (1 << TRANSLUCENCY_LIGHTING_FLAG_LOW) | (1 << TRANSLUCENCY_LIGHTING_FLAG_HIGH)) >>>
+    0
   const run = shaderRun<{
     frontReflects: (flags: number, own: boolean) => boolean
     frontLit: (flags: number, own: boolean) => boolean

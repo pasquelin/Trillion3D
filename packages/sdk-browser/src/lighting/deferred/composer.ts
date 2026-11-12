@@ -78,8 +78,7 @@ export async function createComposer(
       let byFlags = composed.get(view)
       if (!byFlags) composed.set(view, (byFlags = new WeakMap()))
       const kept = byFlags.get(key)
-      if (kept && kept.uniform === uniform && (!asIs || kept.base === base))
-        return kept.composition
+      if (kept && kept.uniform === uniform && (!asIs || kept.base === base)) return kept.composition
       const input = asIs ? 'asIs' : 'flagless'
       const entries = entriesOf(view, uniform, asIs ? [flags!, base!] : [], tone, table)
       const group = device.createBindGroup({ layout: compositions.layouts[input], entries })
