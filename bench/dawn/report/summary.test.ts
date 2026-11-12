@@ -44,10 +44,13 @@ const frame = (gpuMs: number, sample: FrameRecord['sample'] = null): FrameRecord
   programs: [],
 })
 
-const sample = (frameNumber: number, passes: [string, number][]) => ({
+/** The engine's sample of image `frameNumber`: its passes' own times, and the device's idle before
+ *  it the engine published with it. */
+const sample = (frameNumber: number, passes: [string, number][], idleMs: number | null = null) => ({
   frame: frameNumber,
   totalMs: null,
   passes: passes.map(([name, ownMs]) => ({ name, gpuMs: ownMs + 1, ownMs })),
+  idleMs,
 })
 
 test('a spread reads the median, the 95th percentile and the extremes, ignoring what is not a number', () => {
@@ -84,6 +87,24 @@ test('passes are timed once per sampled image, by their own time, absent ones as
   const raster = times.passes.find((pass) => pass.name === 'vsm.render.raster *')!
   assert.deepEqual([raster.min, raster.max, raster.stage], [0, 2, 'shadows'])
   assert.equal(times.passes[0].name, 'temporal antialiasing')
+})
+
+test("the engine's idle before its sampled images is read once a sample, as last corrected, a zero kept; with none published it is absent, never 0", () => {
+  const idle = roundNumbers([
+    // The first of a pair: no image before it timed whole.
+    frame(10, sample(12, [], null)),
+    frame(10, sample(13, [], 0.5)),
+    // Read again, the work between the images timed since taken off its gap.
+    frame(10, sample(13, [], 0.25)),
+    frame(10, sample(25, [], 0)),
+    frame(10, sample(37, [], 0.75)),
+    // A frame that drew nothing is no image's.
+    { ...frame(10, sample(49, [], 9)), drawn: false },
+  ]).engineGpuIdleMs!
+  assert.deepEqual([idle.n, idle.median, idle.min, idle.max], [3, 0.25, 0, 0.75])
+  const none = (frames: FrameRecord[]) => roundNumbers(frames).engineGpuIdleMs
+  assert.equal(none([frame(10, sample(12, [])), frame(10, sample(24, []))]), null, 'no pair')
+  assert.equal(none([frame(10), frame(10)]), null, 'no sample: no `timestamp-query`')
 })
 
 test('a segment counts the frames over twice its median as hitches', () => {

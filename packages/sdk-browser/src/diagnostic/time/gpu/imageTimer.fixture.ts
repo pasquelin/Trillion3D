@@ -49,17 +49,18 @@ export function timer(sampleEveryFrames = 1) {
   return { f, timing, samples, image }
 }
 
-/** A session on a timed device, its world's record of the frame's time in its context (`time`, a
- *  record of its own by default), its timer prepared through the session's handle
- *  (`prepareGpuTiming`; the device itself, no handle, with `bare`): no trace, no stage profile, no
- *  listened channel; a fixed render scale unless `auto`. `rt.run.frame` is the image the next
- *  frame enters with. */
+/** A session on a timed device (without timestamp queries when `supported` is false), its world's
+ *  record of the frame's time in its context (`time`, a record of its own by default), its timer
+ *  prepared through the session's handle (`prepareGpuTiming`; the device itself, no handle, with
+ *  `bare`): no trace, no stage profile, no listened channel; a fixed render scale unless `auto`.
+ *  `rt.run.frame` is the image the next frame enters with. */
 export function timedSession({
   auto = false,
   time = createTimeRecord(),
   bare = false,
-}: { auto?: boolean; time?: TimeRecord; bare?: boolean } = {}) {
-  const f = timedDevice(),
+  supported = true,
+}: { auto?: boolean; time?: TimeRecord; bare?: boolean; supported?: boolean } = {}) {
+  const f = timedDevice(supported),
     session = bare ? { device: f.device } : sessionHandle(f.device, '@t3d:1')
   const main = {
     scale: {
