@@ -2,8 +2,8 @@
 // once by name and left out, the rest growing on, no frame throwing — any other throw thrown on, no
 // variety told left out —; a new density, a drop and a dispose let every copy go at once, those
 // standing and the outgrown ones waiting, each destroyed once, copies the page destroyed itself
-// never again — their piece grown again made anew, never written into them —; a variety of no
-// reach or no density has no piece.
+// never again and never counted — their piece grown again made anew, never written into them —; a
+// variety of no reach or no density has no piece.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadedModel, meshLinks } from '../../session/world/models/models.fixture.ts'
@@ -100,6 +100,16 @@ test('copies the page destroyed itself are made anew when their piece grows agai
       [true, 64],
     ],
   )
+})
+
+test('copies the page destroyed itself are not counted among the copies grown', () => {
+  const { field, node, step } = narrow()
+  const grass = new TerrainGrass(field, () => {})
+  settle(step)
+  assert.equal(grass.instanceCount, 128, 'two components of 64')
+  // The nearest copies destroyed by the page; no frame yet, their piece still standing.
+  ;(node.children[0] as ModelInstances).destroy()
+  assert.deepEqual([field.standing.length, grass.instanceCount], [2, 64], 'the other’s alone')
 })
 
 /** A narrow field whose first piece, outgrown, waits for its successor, which no image draws yet;

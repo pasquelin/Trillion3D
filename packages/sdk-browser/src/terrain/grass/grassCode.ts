@@ -45,11 +45,16 @@ export class TerrainGrass {
     this.#field = field
     this.#stop = stop
   }
-  /** The copies grown now, every standing piece's. */
+  /** The copies grown now, every standing piece's. Copies the page destroyed itself under `node`
+   *  count as none: no world draws them, though their piece stands until it is let go or grown
+   *  again. */
   get instanceCount() {
     const { standing } = this.#field
     let count = 0
-    for (let k = 0; k < standing.length; k++) count += standing[k]!.grown?.count ?? 0
+    for (let k = 0; k < standing.length; k++) {
+      const grown = standing[k]!.grown
+      if (grown?._alive) count += grown.count
+    }
     return count
   }
   /** Whether work is left — a piece within reach of an eye still to grow, outgrown copies waiting
