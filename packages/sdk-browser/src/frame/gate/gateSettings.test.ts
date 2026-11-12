@@ -56,9 +56,13 @@ test('every setting of every family, written at a still view, draws it again onc
   assert.ok(view.rest() < 4, 'the view rests before any write')
   assert.equal(view.gate.revisions.resources, opened, 'the first reading draws nothing again')
   let written = 0
+  // The context is flat: a field two families held would be written twice, the second the value held.
+  const fields = new Set<string>()
   for (const [name, family] of Object.entries(SETTING_FAMILIES)) {
     const write = settingWriter(family.rules, context as never)
     for (const [field, rule] of Object.entries(family.rules)) {
+      assert.ok(!fields.has(field), `${name}.${field}: a field of another family too`)
+      fields.add(field)
       const value = another(rule)
       assert.notEqual(value, undefined, `${name}.${field}: no value besides its default`)
       const resources = view.gate.revisions.resources
