@@ -229,6 +229,9 @@ function prepareBackdropOf({ made, cubemap }: CaptureParts, part: SkyLightInputs
 function encodeCapture(held: CaptureHeld, encoder: GPUCommandEncoder, input: SkyLightInputs) {
   // Heard before the step, as at every read: the cube a landing begins again is owed from it.
   heard(held)
+  // Read before the capture follows its side and its source: one that starts it again (`restart`)
+  // drops the slices owed, and makes whole in this image the cube that holds what they owed.
+  const owed = held.state.owed > 0
   const { t, now } = held.followed.follow(input)
   const handed = input.backdrop !== held.pictured
   held.pictured = input.backdrop
@@ -237,7 +240,7 @@ function encodeCapture(held: CaptureHeld, encoder: GPUCommandEncoder, input: Sky
   // back. What the look sees move in this image alone is followed, as a light without a backdrop
   // follows its sky: told once a cube under way holds it (sliced), never at each image a cube made
   // whole at each follows a look that moves at each (the clouds' drift, the eye's adaptation).
-  const owing = held.state.owed > 0 || handed
+  const owing = owed || handed
   if (now === 'realTime') {
     // What lies over the backdrop is looked at only while one is shown: a frame without one reads none of it.
     const moved = input.backdrop !== undefined && held.look.moved(input)
