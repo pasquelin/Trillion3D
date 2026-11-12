@@ -56,4 +56,9 @@ test('a canvas made a texture goes up as its blank pixels, of its size now; any 
     [16 * 256 * 4, false, 64, [16, 256, 1]],
   ])
   assert.throws(() => copy({ width: 1, height: 1 }, [1, 1]), /Dawn copies no canvas/)
+  // A canvas the engine draws holds its image in a GPU texture: refused by name, never sent blank.
+  const drawn = canvasOf(4, 4)
+  drawn.getContext('webgpu')
+  assert.throws(() => copy(drawn, [4, 4]), /BENCH_IMAGE_COPY: a canvas a webgpu context draws/)
+  assert.equal(writes.length, 2)
 })
