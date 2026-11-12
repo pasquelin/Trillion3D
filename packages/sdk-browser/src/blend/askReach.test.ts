@@ -2,7 +2,8 @@
 // with every item a class move retired, no scope is widened and no frame held for a program no item
 // draws with, as in a session that never held a blend — the program of the frame's lights and the
 // stages ahead of the pass are started, no frame waiting, for the move back to find them made —;
-// with one drawn, the frame waits for it. The counts the pass publishes are those of the items it
+// with one drawn, the frame waits for it. The programs stay compiled for the responsiveness of the
+// retired items, which the move back draws. The counts the pass publishes are those of the items it
 // draws.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -10,7 +11,7 @@ import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { askBlendReach } from './askReach.ts'
 import { pipelinesCompiling, programsAsked } from '../lighting/deferred/compileLedger.ts'
 import { transparentCounts } from '../frame/backend/state/transparentCounts.ts'
-import { wantsResponsive } from '../frame/prepare/responsiveTarget.ts'
+import { programsResponsive, wantsResponsive } from '../frame/prepare/responsiveTarget.ts'
 import { startFrontStages } from './frontPass.ts'
 import { startObjectShadowStage } from './objectShadow/objectShadowDraw.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
@@ -56,7 +57,7 @@ test('the pass counts the surfaces it draws, none a class move retired', () => {
   assert.deepEqual([counts.candidates, counts.visibleMeshes], [1, 1])
 })
 
-test('every item retired, the stages ahead of the pass are started for the move back and no responsive target is wanted; one drawn again, the target is', () => {
+test('every item retired, the stages ahead of the pass are started for the move back and no responsive target is written, the programs compiled for it; one drawn again, the target is', () => {
   const started: string[] = []
   const stage = (name: string) => ({
     start: () => void started.push(name),
@@ -88,6 +89,7 @@ test('every item retired, the stages ahead of the pass are started for the move 
   ahead()
   assert.deepEqual(started, ['front', 'object shadow'], 'started for the move back')
   assert.equal(wantsResponsive(rt), false, 'no responsive target cleared each image')
+  assert.equal(programsResponsive(rt), true, 'the programs compiled for the marks of the move back')
   rt.blendState.retiredItems = 0
   ahead()
   assert.deepEqual(started, ['front', 'object shadow', 'front', 'object shadow'])
