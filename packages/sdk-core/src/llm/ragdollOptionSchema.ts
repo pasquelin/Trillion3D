@@ -1,4 +1,5 @@
 import { RAGDOLL_RULES as rules, type RagdollWire } from '../contracts/ragdollAbi.ts'
+import type { SettingRule } from '../contracts/settingRules.ts'
 import { ruleSchema, withUnits } from './schemaParts.ts'
 import type { JsonSchemaProperty } from './types.ts'
 
@@ -123,19 +124,26 @@ const LAWS: Readonly<Record<LawField, string>> = {
     "How far, in degrees, a chest may lean off the vertical through the pelvis for a body to stand as a person; past it, a tree of a person's limbs is read as a creature's",
 }
 
-/** The schema of each number of the fit's laws (`LAWS`), its default told. */
-const lawSchemas = () =>
+/** The schema of each number of the fit's laws, from its rule and its sentence in `meanings`, its
+ *  default told. */
+const lawProperties = (
+  rules: Readonly<Record<LawField, SettingRule>>,
+  meanings: Readonly<Record<LawField, string>>,
+) =>
   Object.fromEntries(
-    Object.entries(LAWS).map(([field, text]) => {
-      const rule = rules[field as LawField]
-      return [field, ruleSchema(rule, `${text} (default ${JSON.stringify(rule.default)}).`)]
-    }),
+    (Object.keys(meanings) as LawField[]).map((field) => [
+      field,
+      ruleSchema(
+        rules[field],
+        `${meanings[field]} (default ${JSON.stringify(rules[field].default)}).`,
+      ),
+    ]),
   ) as Record<LawField, JsonSchemaProperty>
 
 /** Every setting of the ragdoll: those it is named by, then its laws' numbers. */
 const settings: Record<keyof RagdollWire, JsonSchemaProperty> = /* @__PURE__ */ (() => ({
   ...named,
-  ...lawSchemas(),
+  ...lawProperties(rules, LAWS),
 }))()
 
 /** The `ragdoll` option of the settings `properties`. */
