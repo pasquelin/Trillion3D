@@ -3,8 +3,9 @@
 // the front stage, here — is compiled before it lands, no frame waiting (`prepareJoiningStages`,
 // `layersCompiled`), and so are the programs of the translucency targets the session is granted for
 // it (`prepareGrantedTranslucency`), the grant made once they are: the frame that makes those
-// targets asks them made. The old class is drawn every image meanwhile, and the swap happens in one
-// image, the stage found made. Before, the stage was started at the entry of the image the move
+// targets asks them made; the programs a layer that marks its responsiveness reaches are compiled
+// responsive (`joinsResponsive`). The old class is drawn every image meanwhile, and the swap
+// happens in one image, the stage found made. Before, the stage was started at the entry of the image the move
 // landed in and asked by that same image, the next one held on it; then the targets were granted
 // before their compositions were compiled, and the frame that made them was held on those.
 import test from 'node:test'
@@ -80,4 +81,12 @@ test('the first move into the blend pass of a session whose translucency is draw
 test('the first move into the blend pass of a layer drawn after the motion blur holds no image: the late composition is compiled before the targets add its set', async () => {
   const late = { color: 0x00ff00, side: G.DOUBLE_SIDE, translucencyPass: 'afterMotionBlur' }
   await firstMove(G.basicSurface(late))
+})
+
+test('the first move into the blend pass of a layer that marks its responsiveness, on a view the temporal pass draws, holds no image: the programs it reaches are compiled responsive before it joins', async () => {
+  const marking = {
+    ...{ color: 0x00ff00, side: G.DOUBLE_SIDE },
+    ...{ translucencyPass: 'beforeDepthOfField', responsive: 'full' },
+  }
+  await firstMove(G.basicSurface(marking), { temporalAntialiasing: true })
 })
