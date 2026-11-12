@@ -75,7 +75,8 @@ export function createFakeCommandEncoderFactory(
     computeOffsets: readonly number[] | undefined,
     computePipeline: { entryPoint: string } | undefined,
     visPassFails = failVisPass
-  // Every group a compute pass has set, by its index, with its offsets: a test's double reads them.
+  // Every group the open compute pass has set, by its index, with its offsets: a test's double
+  // reads them. A pass begins with none, as a device's does.
   const computeGroups: KernelGroups = []
   return () => {
     // The work the encoder holds until its command buffer is submitted, deferred.
@@ -96,6 +97,7 @@ export function createFakeCommandEncoderFactory(
       },
       beginComputePass: (desc?: GPUComputePassDescriptor) => {
         refuseOneTimestamp(desc?.timestampWrites)
+        computeGroups.length = 0
         const pass = passDescriptors.push(desc) - 1,
           taken: PassCommands = []
         records.computePasses.push({ label: desc?.label, commands: taken })

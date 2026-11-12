@@ -88,16 +88,22 @@ const above = (y: number, units: number) =>
 
 test('a drag below k·dt = 0.1 reads no exponential: one three units of its last place off moves the same', () => {
   // WGSL lets a GPU's `exp` be three units of its last place off near 0; the velocity once settled
-  // 1/(k·dt) times as far from the pull over the drag.
-  const spec: Partial<ParticleEmitterSpec> = {
-    drag: 2,
-    acceleration: [0, -9.8, 0],
-    direction: [1, 0, 0],
-    speed: 3,
+  // 1/(k·dt) times as far from the pull over the drag. Past k·dt = 0.1 the move reads it: the same
+  // exponential off moves the particle otherwise — the step does call it.
+  const run = (drag: number) => {
+    const spec: Partial<ParticleEmitterSpec> = {
+      drag,
+      acceleration: [0, -9.8, 0],
+      direction: [1, 0, 0],
+      speed: 3,
+    }
+    const off = { ...F32, exp: (x: never) => above(Math.fround(Math.exp(x)), 3) }
+    return [path(spec, 64, true), path(spec, 64, off)]
   }
-  const exact = path(spec, 64, true),
-    off = path(spec, 64, { ...F32, exp: (x: never) => above(Math.fround(Math.exp(x)), 3) })
-  assert.deepEqual(off, exact)
+  const [exact, off] = run(2)
+  assert.deepEqual(off, exact, 'k·dt = 0.031')
+  const [large, largeOff] = run(8)
+  assert.notDeepEqual(largeOff, large, 'k·dt = 0.125')
 })
 
 test('the curl noise swirls without gathering: its field has no divergence, and the seed makes another', () => {
