@@ -38,8 +38,9 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   /** The timing samples closed so far: each closed image, abandoned or waiting ones included, takes the next number, whatever `imageRevision` is. */
   timedSamples: number
   /** The mode the drawn view is drawn in: the world's (`shownDiagnostic`), but the beauty where the
-   *  drawn view asks it (`ViewOverrides.beauty`); a write sets the world's (`./viewOverrides.ts`
-   *  `followDrawnDiagnostic`). */
+   *  drawn view asks it (`ViewOverrides.beauty`); written as a view is switched in
+   *  (`./viewOverrides.ts` `followDrawnDiagnostic`) and as the world sets its own
+   *  (`showDiagnostic`). */
   diagnostic: DiagnosticMode
   /** The diagnostic view the world shows (`world.diagnostic.mode`, `Engine.setDiagnostic`). */
   shownDiagnostic: DiagnosticMode

@@ -28,6 +28,7 @@ import {
   type WebgpuView,
 } from './view.ts'
 import { settleKeyOf } from './vsmSettle.ts'
+import { followDrawnDiagnostic } from './viewOverrides.ts'
 
 /**
  * The one place a view is switched: every reader goes through the runtime groups, and they hold
@@ -49,6 +50,7 @@ export function useWebgpuView(rt: WebgpuPagesRuntime, view: WebgpuView) {
   from.viewport = setup.viewport
   setup.viewport = view.viewport
   views.active = view
+  followDrawnDiagnostic(run, from.overrides, view.overrides)
   tradeCamera(run.gate, from, view)
   from.hold = run.gate.useViewHold(view.hold)
   // Hi-Z dropped while `view` was aside: the pyramid it kept goes too.

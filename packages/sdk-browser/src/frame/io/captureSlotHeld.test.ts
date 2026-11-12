@@ -10,7 +10,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { surfaceRewritePipeline } from '../../lighting/deferred/surfaceOverride.ts'
-import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
+import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
+import { NO_OVERRIDES, showDiagnostic } from '../backend/state/viewOverrides.ts'
 import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
 import { captureAside } from './captureAside.ts'
@@ -141,16 +142,28 @@ test('a surface capture whose session closes as its drawing ends is refused, its
   assert.equal(captureSlotTaken(rt.capture), false)
 })
 
-test('a diagnostic view the world sets while a surface capture draws the beauty stands once it ends', async () => {
+test('a surface capture draws the beauty while the world shows a diagnostic view, and one the world sets as it draws stands once it ends', async () => {
   const { rt } = await quadAsked()
-  const taking = captureSurfaceView(rt, camera(), SIZE)
-  // The world's mode written as the capture draws (`Engine.setDiagnostic`).
-  rt.run.diagnostic = 'wireframe'
-  const surface = await taking
+  // The world's mode, written as `Engine.setDiagnostic` writes it.
+  const show = (mode: DiagnosticMode) => showDiagnostic(rt.run, rt.views.active.overrides, mode)
+  show('wireframe')
+  // The mode each round and each image of the capture's view reads as it adopts its cut.
+  const drawn: DiagnosticMode[] = []
+  const { services } = rt
+  const adopt = services.adoptViewCut
+  Object.assign(services, {
+    adoptViewCut() {
+      if (rt.views.active !== rt.views.main) {
+        // The world sets another view as the capture draws.
+        if (!drawn.length) show('xray')
+        drawn.push(rt.run.diagnostic)
+      }
+      return adopt()
+    },
+  })
+  const surface = await captureSurfaceView(rt, camera(), SIZE)
   surface.dispose()
-  assert.equal(
-    rt.run.diagnostic,
-    'wireframe',
-    'the mode the world set, never undone by the capture',
-  )
+  assert.ok(drawn.length > 0, 'the premise: the capture’s view drawn')
+  assert.deepEqual(new Set(drawn), new Set(['beauty']), 'drawn as the scene is, whatever is shown')
+  assert.equal(rt.run.diagnostic, 'xray', 'the mode the world set, never undone by the capture')
 })
