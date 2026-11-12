@@ -107,3 +107,20 @@ test('a surface capture’s result takes the slot over before its drawing lets i
   assert.deepEqual(due, [CAUSE.captureDue], 'disposed: the views drawn once, whose look starts it')
   assert.equal(captureSlotFree(rt), true, 'that look finds the slot free')
 })
+
+test('a surface capture whose session closes as its drawing ends is refused, its result disposed, never handed over', async () => {
+  const closing = new AbortController()
+  const { rt } = await drawnQuad({ signal: closing.signal })
+  // The session closes in the step its result is kept, before the drawing lets its view go.
+  let kept: unknown
+  Object.defineProperty(rt.capture, 'surfaceCapture', {
+    get: () => kept,
+    set(next: unknown) {
+      kept = next
+      if (next) closing.abort()
+    },
+  })
+  await assert.rejects(captureSurfaceView(rt, camera(), SIZE), { name: 'AbortError' })
+  assert.equal(kept, undefined, 'its result disposed: the slot let go')
+  assert.equal(captureSlotTaken(rt.capture), false)
+})
