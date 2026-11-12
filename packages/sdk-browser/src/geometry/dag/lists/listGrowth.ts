@@ -1,53 +1,30 @@
-// THE CAMERA CUT'S READOUT MADE AGAIN (`growDagList`) for the open counts the visible list's room
-// moves and the ranks its lists hold as the cut's demand moves them (`requestSize.ts`): a new
-// readout made beside the old one within the cut's share, the open counts carried over, the old
-// one retired by the one growth transaction (`../../../gpu/core/tableGrowth.ts`).
+// THE CAMERA CUT'S READOUT MADE AGAIN (`growDagList`) for the ranks its lists hold as the cut's
+// demand moves them (`requestSize.ts`): a new readout made beside the old one within the cut's
+// share, the old one retired by the one growth transaction (`../../../gpu/core/tableGrowth.ts`).
 import { validated } from '../../../gpu/core/errorScope.ts'
 import { bytesOfBuffers, pendingBuffers } from '../../../gpu/core/tableGrowth.ts'
 import { DAG_READBACK_SLOTS, stagedOutputBytes } from '../layout.ts'
-import { SELECTION_HEADER_WORDS } from '../readoutWords.ts'
 import { pastBinding, readoutRow } from '../bufferTable.ts'
 import { rebindCut } from '../recordsFollow.ts'
 import { admitBeside } from '../cut/cutBuffers.ts'
 import type { DagResources } from '../resources.ts'
-import { HELD_BY_WORD } from '../frameTable.ts'
-import { createDagList, heldOpenAt } from './listCap.ts'
+import { createDagList } from './listCap.ts'
 import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
-/** The host's table of open counts written whole into `resources`' readout (`../heldOpen.ts`): at
- *  open, and into a readout made again — made again itself first when the readout holds more slots
- *  (`../queueGrowth.ts`), each placement whose count moved told in its frame words. A table laid out
- *  for other slots is not this cut's: its residency upload makes its own (`../residencyUpload.ts`). */
-function writeHeldOpen(resources: DagResources, grown: boolean) {
-  const held = resources.packed.heldOpen
-  if (!held || !resources.heldSlots) return
-  if (grown && held.slots < resources.heldSlots) {
-    held.resize(resources.heldSlots)
-    for (const w of held.takePlacements())
-      resources.frames.writeWord(w, HELD_BY_WORD, held.heldBy(w))
-    resources.frames.flushWords()
-  }
-  if (held.slots !== resources.heldSlots) return
-  const at = (heldOpenAt(resources).base + SELECTION_HEADER_WORDS) * 4
-  resources.device.queue.writeBuffer(resources.output, at, held.words)
-}
-
 /**
- * Gives the camera cut a readout of `listCap` ranks a list and `heldSlots` slots of open counts,
- * between two frames and with no readback in flight: a new readout, the bind groups that name it,
- * and the old one retired. Made under an out-of-memory scope, within one binding and, with the
- * readback ring the new ranks ask, within the cut's share: a device that cannot grant them keeps
- * the old readout whole and says `false`, so more open counts stay at their nodes' and the ranks
- * stay — rather than end on an error of the whole device. The pool's list, in the cold words'
- * table (`../cut/cutTables.ts`), keeps its own (`../layout.ts`).
+ * Gives the camera cut a readout of `listCap` ranks a list, between two frames and with no
+ * readback in flight: a new readout, the bind groups that name it, and the old one retired. Made
+ * under an out-of-memory scope, within one binding and, with the readback ring the new ranks ask,
+ * within the cut's share: a device that cannot grant them keeps the old readout whole and says
+ * `false`, so the ranks stay — rather than end on an error of the whole device. The pool's list,
+ * in the cold words' table (`../cut/cutTables.ts`), keeps its own (`../layout.ts`).
  */
 export async function growDagList(
   resources: DagResources,
   disposed: () => boolean,
-  heldSlots = resources.heldSlots,
-  listCap = resources.listCap,
+  listCap: number,
 ) {
-  if (pastBinding(resources.device.limits, { out: readoutRow(listCap, heldSlots) })) return false
+  if (pastBinding(resources.device.limits, { out: readoutRow(listCap) })) return false
   // The readback ring's own growth — its slots take the new ranks when next taken — is kept aside,
   // its budget asked now (`../mainReadbacks.ts`).
   const ring = Math.max(
@@ -57,15 +34,13 @@ export async function growDagList(
   return growCutBuffers(resources, {
     replaced: [resources.output],
     ring,
-    create: (make) => createDagList(make, listCap, heldSlots),
+    create: (make) => createDagList(make, listCap),
     adopt: (list) => {
-      const grown = heldSlots > resources.heldSlots
       Object.assign(resources, list)
       resources.group.out = list.output
       rebindCut(resources)
       // The lists were the old readout's: the cut that wrote them is owed no copy.
       resources.owner.outOwner = 0
-      writeHeldOpen(resources, grown)
     },
     disposed,
   })

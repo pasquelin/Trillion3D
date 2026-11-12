@@ -78,6 +78,9 @@ export type PoseState = {
   /** Whether the world keeps `model` drawn out of the scene while it leaves (`../leaving.ts`):
    *  its link stands through a seating (`relink`). */
   keeps: (model: LoadedModel) => boolean
+  /** The seats `mesh` moves to while it is drawn from another, hidden until its hand-over
+   *  (`../seats.ts`): written with the seat it is drawn from, at its pose (`writeMoves`). */
+  movesOf: (mesh: Mesh) => readonly Seat[]
 }
 
 /** Whether `node`, drawn as its chain says (`shown`), is drawn: never while held — a set read

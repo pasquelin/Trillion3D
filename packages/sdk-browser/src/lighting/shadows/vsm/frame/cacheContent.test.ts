@@ -1,5 +1,5 @@
-// The maps' cache empties itself when what its pages hold changes — a setting of the pages, the tessellation's capacity, the scale of the level of detail —, once; a setting that
-// moves no page, the first reading and a streaming quality hovering at the edge of two steps drop nothing.
+// The maps' cache empties itself when what its pages hold changes — a setting of the pages, the tessellation's capacity, the scale of the level of detail, the host's pixel
+// error the casters' cut divides by it —, once; a setting that moves no page, the first reading and a streaming quality hovering at the edge of two steps drop nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { followCacheContent } from './cacheContent.ts'
@@ -11,7 +11,7 @@ function runtime() {
     vis: { materialTable: { displaced: { count: 1, ints: new Uint32Array(0) } } },
     gpu: {},
     services: { residency: { qualityScale: 1 } },
-    run: { frame: 0 },
+    run: { frame: 0, gate: { pixelError: 1 } },
     lights: { vsm: { state: { cache: { invalidate: () => void dropped++ } } } },
   }
   /** One image: the frame number moves, so the scale of the level of detail is worked out again. */
@@ -38,6 +38,8 @@ test('a change of what the pages hold empties the cache once; the first reading 
   assert.equal(follow(), 3, 'the tessellation’s capacity')
   rt.services.residency.qualityScale = 0.5
   assert.equal(follow(), 4, 'the scale of the level of detail, by the streaming quality')
+  rt.run.gate.pixelError = 4
+  assert.equal(follow(), 5, 'the host’s pixel error, which the casters’ cut divides')
 })
 
 test('a streaming quality hovering at the edge of two steps empties the cache once at most, its step held', () => {

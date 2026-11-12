@@ -1,15 +1,32 @@
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
+import { CAMERA_MOTION_WGSL } from './nearestSurfaceWgsl.ts'
+import { TILE_CLAMP_WGSL } from './tileWgsl.ts'
+import { CLOSEST_TEXEL_WGSL, REPROJECTION_VECTOR_WGSL } from './velocityWgsl.ts'
 
-/** The kernel's helpers: the dilated vector, the edge of the neighbourhood's motion and the parallax
- *  disocclusion test. */
-export const REPROJECT_HELPERS_TEXT = `fn dilatedVector(n:vec2i)->vec2f{
+/**
+ * The reprojection vector of render texel `n`, the velocity dilated (`dilatedVector`): the velocity
+ * stage's word at the closest surface of its 3×3, the offset the nearest velocity kept in the marks,
+ * where that surface moves by itself; else the camera's motion at the texel with the closest
+ * surface's depth (`cameraOnlyMotion`), the stage's own word where it took no neighbour's. Read by
+ * the passes that bind the velocity stage's `vectors`, the `marks` and the `depth`: the
+ * reprojection and the shading rejection, which brings its histories along it.
+ */
+export const DILATED_VECTOR_WGSL = wgslBlock(
+  'DILATED_VECTOR_WGSL',
+  [CLOSEST_TEXEL_WGSL, REPROJECTION_VECTOR_WGSL, CAMERA_MOTION_WGSL, TILE_CLAMP_WGSL],
+  `
+fn dilatedVector(n:vec2i)->vec2f{
  let offset=closestOffsetOf(n);
  let q=clampTexel(n+offset);
  let word=textureLoad(vectors,q,0).r;
  if(hasOwnMotion(word)||all(offset==vec2i(0))){return decodeVector(word);}
  return cameraOnlyMotion(screenOfTexel(n),textureLoad(depth,q,0));
-}
-fn neighbourEdge(p:vec2i)->f32{
+}`,
+)
+
+/** The kernel's helpers: the edge of the neighbourhood's motion and the parallax disocclusion test. */
+export const REPROJECT_HELPERS_TEXT = `fn neighbourEdge(p:vec2i)->f32{
  var v:array<vec2f,9>;
  for(var k=0;k<9;k++){v[k]=pixelVelocity(dilatedVector(clampTexel(p+vec2i(k%3-1,k/3-1))));}
  let centre=v[4];
@@ -23,7 +40,6 @@ fn neighbourEdge(p:vec2i)->f32{
  }
  return saturate(edge*1.1);
 }
-fn exposedShading(g:vec3f)->vec3f{return exposedShadingBy(g,view.preExposure.x);}
 struct TaaParallax{disoccluded:bool,velocity:vec2f,canFill:bool}
 fn parallaxTest(screen:vec2f,v:vec2f,prevZ:f32,zError:f32,offScreen:bool)->TaaParallax{
  let size=vec2i(view.render.xy);

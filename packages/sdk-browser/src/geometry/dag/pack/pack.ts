@@ -71,6 +71,7 @@ export function packDagSelection(roots: readonly DagRoot[], capacity?: DagCapaci
     rootCount: p.rootClusters,
     pageUrlOf: pageUrlReader(worldSources, p.cutLinks, p.pageIndex),
     cutLinks: p.cutLinks,
+    shares: p.shares,
     live: p.live,
     parentNodes: p.parentNodes,
     ...(p.parentNode && { parentNode: p.parentNode }),

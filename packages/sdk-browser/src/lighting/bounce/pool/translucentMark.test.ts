@@ -35,7 +35,8 @@ function run(params: { invFade: number; hizTest: number; size?: number[] }) {
   cascades.follow([5, 5, 5])
   const bounce = {
     counts: [cascades.size, cascades.levels.length, cascades.cells, cascades.probes],
-    frame: [1, 0, 3, 0],
+    // The image's noise phase 3, which the dither turns on; the pool's own count 6, which it does not read.
+    frame: [3, 0, 6, 0],
     eye: [5, 5, 5, 0],
     levels: cascades.levels.map(({ base, spacing }) => ({ base: [...base], spacing })),
   }

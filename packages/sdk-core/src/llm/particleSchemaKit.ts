@@ -66,10 +66,17 @@ export const range = (
   description,
 })
 export const object = (description: string, properties: Fields, required?: string[]) => ({
+  /** The JSON schema type, always `object`. */
   type: 'object' as const,
+  /** The description the model reads for it. */
   description,
   properties,
-  ...(required ? { required } : {}),
+  ...(required
+    ? {
+        /** The property names that must be set; left out when none are. */
+        required,
+      }
+    : {}),
 })
 /** A curve: keys at shares of the life, linear between, held past the ends. */
 export const curve = (description: string, value: JsonSchemaProperty): JsonSchemaProperty => ({

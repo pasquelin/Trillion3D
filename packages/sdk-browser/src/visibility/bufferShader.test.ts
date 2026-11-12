@@ -45,8 +45,9 @@ test('vis shader instances pages from the page table', () => {
   // discarded, the hardware depth test keeps the nearest of the rest.
   assert.match(
     VIS_SHADER,
-    /if\(MASKED&&!maskKeep\(page,in\.tc\.xy,in\.tc\.z,gx,gy\)\)\{return visLeft\(\);\}/,
+    /if\(MASKED&&!maskKeep\(page,in\.tc\.xy,in\.tc\.z,gx,gy\)\)\{return VisCut\(false,gx,gy\);\}/,
   )
+  assert.ok(VIS_SHADER.includes('let cut=visCut(in);if(!cut.kept){return visLeft();}'))
   assert.match(
     VIS_SHADER,
     /return VisOut\(in\.id,bitcast<f32>\(visKey\(in\.position\.z,page\.depthBias\)\)\);/,
@@ -54,7 +55,7 @@ test('vis shader instances pages from the page table', () => {
   // With it the fragment writes no attachment: a cut pixel returns before `visWrite`, it discards
   // nothing, and the pair is taken in once.
   const wide = visShader({ wide: true })
-  assert.match(wide, /if\(MASKED&&!maskKeep\(page,in\.tc\.xy,in\.tc\.z,gx,gy\)\)\{return;\}/)
+  assert.ok(wide.includes('let cut=visCut(in);if(!cut.kept){return;}'))
   assert.match(
     wide,
     /visWrite\(pixelOffset\(vec2u\(in\.position\.xy\)\),visKey\(in\.position\.z,page\.depthBias\),in\.id,false\);/,

@@ -23,7 +23,7 @@ import {
   NODE_PAGE_COUNT,
   NODE_CHILD_COUNT,
   NODE_FLOOR,
-  NODE_OPEN,
+  NODE_SPARE,
   NODE_KIND,
   NODE_PAD,
 } from '../nodeLayout.ts'
@@ -31,11 +31,8 @@ import {
 /**
  * The cut node as the GPU reads it: the manifest's node (`page-codec-wasm/src/culling.rs`) — its
  * box, its LOD ball, its replacement error ceiling and its least own error, both bounds of its
- * subtree, and its links — and the node's OPEN count: the clusters under it whose finer group is
- * not resident, the only ones the cut rule may draw above the threshold. Packing writes the DAG's
- * own count with nothing resident (`open`, `baseOpen`), so the table the cut uploads at creation
- * is already the one the rule reads; the kernel's host keeps it from then on (`../readiness.ts`),
- * and descent never drops an open leaf on its floor (`../shader/floorWgsl.ts`).
+ * subtree, and its links. Whether a leaf holds a cluster whose finer group is not resident — one
+ * descent never drops on its floor — is read from its pages' bits (`../shader/floorWgsl.ts`).
  */
 
 /**
@@ -43,8 +40,7 @@ import {
  * them —, each node's first page counted from `place.pageBase` (zero: the primitive's own first
  * page, which a placement's entry adds its base to), and returns, per cluster, the leaf node that
  * owns it. `owner` is filled in place; a cluster no leaf stores stays at
- * `NO_INDEX`, as in the oracle (`oracle/*.fixture.ts`), and is never selected. `open`, the
- * DAG's open count of each node with nothing resident; zero without a structure. `grow`, the
+ * `NO_INDEX`, as in the oracle (`oracle/*.fixture.ts`), and is never selected. `grow`, the
  * distance a displaced surface of the primitive can move a point (`pagesDisplacementReach`), is
  * added to every side of each node's box and to no ball: what the cut tests the node's presence by
  * holds the displaced points, the error it projects is the surface's own.
@@ -55,7 +51,6 @@ export function packCullingNodes(
   culling: Culling,
   place: { nodeBase: number; pageBase: number },
   owner: Uint32Array,
-  open?: Int32Array,
   grow = 0,
 ) {
   if (culling.stride < CULL_STRIDE) throw new Error('GPU_DAG_CULLING_STRIDE')
@@ -77,7 +72,7 @@ export function packCullingNodes(
     nodeInts[dst + NODE_PAGE_COUNT] = culling.nodes[src + CULL_PAGE_COUNT]
     // No placement of its own: a queue entry names the placement that reads it.
     nodeInts[dst + NODE_WORLD] = 0
-    nodeInts[dst + NODE_OPEN] = open ? open[n] : 0
+    nodeInts[dst + NODE_SPARE] = 0
     nodeInts[dst + NODE_KIND] = 0
     nodeInts[dst + NODE_PAD] = 0
     if (!culling.nodes[src + CULL_CHILD_COUNT]) {

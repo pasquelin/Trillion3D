@@ -27,12 +27,39 @@ import {
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { FakeWrite } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { entryPlace } from '../../texture/tiles.fixture.ts'
+import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
 
 /** The writes of a device, in words: first word written, and the word count or -1 for all. */
 const words = (writes: FakeWrite[]) =>
   writes.map(({ offset, size }) => [offset / 4, size ?? -1] as [number, number])
 
 const layouts = () => [tileLayout(1, 1), tileLayout(2048, 1024), tileLayout(512, 512)]
+
+test('every tile of mixed textures, many with no streamed tile, is found from its rank', () => {
+  const { device } = fakeDevice()
+  const next = lcgRandom(21)
+  for (let round = 0; round < 12; round++) {
+    const sizes = [1, 64, 256, 512, 1024, 4096]
+    const textures = Array.from({ length: 1 + Math.floor(next() * 60) }, () =>
+      tileLayout(
+        sizes[Math.floor(next() * sizes.length)],
+        sizes[Math.floor(next() * sizes.length)],
+      ),
+    )
+    const table = createWebgpuTilePageTable(device, textures, { kind: 'color', feedbackOffset: 7 })
+    let rank = 7
+    textures.forEach((layout, slot) => {
+      for (let level = 0; level < layout.tail; level++)
+        for (let ty = 0; ty < layout.down[level]; ty++)
+          for (let tx = 0; tx < layout.across[level]; tx++, rank++) {
+            const key = { slot, level, tx, ty }
+            assert.equal(table.feedbackIndexOf(key), rank)
+            assert.deepEqual(table.tileOf(rank), key, `round ${round}, rank ${rank}`)
+          }
+    })
+    assert.equal(rank - 7, table.entries)
+  }
+})
 
 test('the table lays out headers, levels and entries, and finds a tile from its feedback rank', () => {
   const { device } = fakeDevice()

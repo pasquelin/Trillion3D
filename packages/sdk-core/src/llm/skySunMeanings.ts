@@ -9,7 +9,7 @@ export const SUN_LIGHT_MEANINGS: Readonly<Record<keyof typeof SUN_LIGHT_RULES, s
   useTemperature:
     "Whether the sun's colour is also multiplied by the colour of a black body at temperatureKelvin; on for a level's sun, off for the directional light component.",
   temperatureKelvin:
-    'Temperature in kelvin of the black body useTemperature takes the colour of, read between 1000 and 15000; 6500 is white.',
+    'Temperature in kelvin of the black body useTemperature takes the colour of, used between 1000 and 15000 (a value outside is clamped to it); 6500 is white.',
   angle:
     "Apparent diameter of the sun's disk in degrees, 0 to 180: it sizes the soft shadow and the disk drawn in the sky.",
   rotation:

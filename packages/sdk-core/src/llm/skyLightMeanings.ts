@@ -31,7 +31,8 @@ export const SKY_LIGHT_MEANINGS: Readonly<Record<keyof typeof SKY_LIGHT_RULES, s
   contrast: 'Contrast of the distance-field occlusion, from 0.',
   occlusionExponent:
     'Exponent on the distance-field occlusion: above 1 darkens the occluded parts more.',
-  minOcclusion: 'Least light the distance-field occlusion leaves, 0 to 1.',
+  minOcclusion:
+    'Least light the distance-field occlusion leaves, used from 0 to 1 (a value outside is clamped to it).',
   occlusionTint: 'Colour the occluded parts of the sky light take.',
   occlusionCombineMode:
     "How the distance-field occlusion meets the material's own: 'minimum' keeps the darker, 'multiply' multiplies them.",

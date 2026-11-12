@@ -260,6 +260,7 @@ const guideColour = (
  *  physics budget of ragdolls simulated at once. */
 export const RAGDOLL_SCHEMA = {
   part: PART,
+  /** The ragdoll's own controls: its mode, the strength of every part's muscle and its hold. */
   ragdoll: {
     mode: {
       type: 'string',
@@ -277,6 +278,7 @@ export const RAGDOLL_SCHEMA = {
       "In 'active', how firmly its parts are held at the animation's place in the world: 1 stands as animated, 0 leaves the muscles alone, which keep its shape but not its balance.",
     ),
   },
+  /** A part's own controls: its muscle strength and how much of its simulation is drawn. */
   partControl: {
     strength: control(
       'partStrength',
@@ -287,12 +289,15 @@ export const RAGDOLL_SCHEMA = {
       "How much of a part's simulation is drawn, 0 the animation alone, 1 its body alone; in 'active', a part of blend 0 is moved by the animation and holds its children.",
     ),
   },
+  /** How a ragdoll that is recovered blends its drawn pose back into the animation. */
   recover: {
     seconds: {
       ...control('recover', 'Seconds the drawn pose blends back into the animation over, eased.'),
       unit: 'seconds',
     },
   },
+  /** The reflexes a ragdoll performs by itself: balance, bracing, head protection, writhing,
+   *  getting up, stagger, teetering, going over a wall and windmilling. */
   reflexes: {
     balance: reflex(
       'balance',
@@ -331,6 +336,8 @@ export const RAGDOLL_SCHEMA = {
       "Falling with more than 1.15 × a standing fall's time before its chest lands (√(2h/g), h the chest's height: some 0.6 s for an adult), or held back at an edge: its arms circle the way its body turns — at an edge, the way it would tip over it —, tuning.windmill.gain rad/s a rad/s of spin, between tuning.windmill.slow and fast, taking its spin, until the brace takes them.",
     ),
   },
+  /** How a ragdoll's motion decays: the linear and angular damping of each part per second, and
+   *  the tumble damping past a spin threshold. */
   damping: {
     linear: number(
       RAGDOLL_DAMPING.linear,
@@ -349,6 +356,7 @@ export const RAGDOLL_SCHEMA = {
       unit: 'radiansPerSecond',
     },
   },
+  /** How a ragdoll reacts to a shot: the snap, spin, guts, knees, look and arms settings. */
   shot: {
     snap: number(
       RAGDOLL_SHOT.snap,
@@ -378,6 +386,7 @@ export const RAGDOLL_SCHEMA = {
         "Its arms, a reaction time after the bullet: 'wound', the nearer free hand pressed on the wound (none for a wound on the back of its trunk); 'brace', both held out toward where it falls, and down; 'windmill', circling; 'aim', kept on their aim; 'none', the animation's. A hand that holds a weapon, grips, reaches for a grab or is held by a joint the page made keeps to it; falling, they give way to the brace.",
     },
   },
+  /** A ragdoll's grab: the hand that reaches, the pull it lets go at, how far arms bend. */
   grab: {
     hands: {
       type: 'integer',
@@ -397,6 +406,8 @@ export const RAGDOLL_SCHEMA = {
       'How far the gripping arms bend to lift the body, from 0 (each keeps the shape it gripped with: it hangs at arm’s length) to 1 (a pull-up).',
     ),
   },
+  /** A weapon a ragdoll holds: where its line of fire leaves it, its direction and the other
+   *  hand's support point. */
   weapon: {
     muzzle: {
       ...vector(
@@ -410,6 +421,7 @@ export const RAGDOLL_SCHEMA = {
     ),
   },
   tuning: TUNING,
+  /** The body's lengths in metres that its tuning is counted in: its height, leg and arm. */
   measures: withUnits(
     {
       height: number(
@@ -427,6 +439,7 @@ export const RAGDOLL_SCHEMA = {
     },
     { height: 'metres', leg: 'metres', arm: 'metres' },
   ),
+  /** The behaviours a ragdoll performs or shows, by their id and the state they end in. */
   behaviours: {
     id: {
       type: 'string',
@@ -441,6 +454,7 @@ export const RAGDOLL_SCHEMA = {
         "What ragdoll.is(state) reads, as the simulation last told: 'standing' on its feet — neither limp, fallen, its balance lost, nor on its knees —, else what its reflexes tell. A row's `ends` is the state its showing ends in.",
     },
   },
+  /** The acts an 'active' ragdoll is asked to do, by their name. */
   acts: {
     name: {
       type: 'string',
@@ -449,6 +463,7 @@ export const RAGDOLL_SCHEMA = {
         "An act of the table (RAGDOLL_ACTS, each with its summary): ragdoll.act(name, options?) asks it of an 'active' ragdoll — a 'limp' one takes what asks no balance of it —, options what the act takes (RAGDOLL_ACTS[name].takes): toward a way, at a point, object what it is about, random a way of its own, part and side, weight from 0 to 1, value its own number in the unit and bounds RAGDOLL_ACTS[name].value gives; several run at once. ragdoll.act(name, null) lets go of a held one, one over by itself starts anew each time it is asked; ragdoll.acting(name) reads whether it is held.",
     },
   },
+  /** The clips a ragdoll gets up by from its back or from its front. */
   getUpClips: {
     faceUp: {
       type: 'object',
@@ -461,6 +476,7 @@ export const RAGDOLL_SCHEMA = {
         'The clip a ragdoll lying on its front gets up by, played once from its first frame; none: it gets up in place.',
     },
   },
+  /** The events a ragdoll reports to the page, by their name. */
   on: {
     event: {
       type: 'string',
@@ -469,6 +485,7 @@ export const RAGDOLL_SCHEMA = {
         "What a ragdoll tells: 'stumbled' a step to catch its balance (once a stagger), 'lostBalance', 'braced' a hand on the ground in its fall, 'fallen' its root below half its standing height, 'settled' every part at rest, 'gotUp' up again after its get-up, 'teetering' held back at a drop's edge, 'overWall' going over a low wall, 'grabbed' a hand gripping what grab reached for, 'released' the last grip let go, 'kneeled' down on its knees after a shot.",
     },
   },
+  /** The settings a ragdoll is fitted with at run time, from a compile's ragdoll option. */
   fit: {
     ragdoll: {
       ...ragdollFormOption,
@@ -476,6 +493,7 @@ export const RAGDOLL_SCHEMA = {
         "The settings ragdoll.refit and ragdoll.fitPart fit with, a compile's ragdoll option: the compiler itself fits the model's sources in the page, the very rules of a compile. fitPart makes its bone a part whatever its size or name, from the vertices it holds and those of the bones below it that hold none, as Unreal's editor adds a body to a bone.",
     },
   },
+  /** The colours of a ragdoll's guides: its capsules, joints, selected and hovered ones. */
   guides: {
     capsule: guideColour('capsule', "Each part's capsule (helper.ragdoll)."),
     joint: guideColour('joint', "Each joint's swing cone, on its parent part."),
@@ -488,6 +506,7 @@ export const RAGDOLL_SCHEMA = {
       'The capsule or cone under the pointer (guides.hover) unless it is the one selected.',
     ),
   },
+  /** The physics budget the ragdolls take: how many are simulated at once. */
   budget: {
     ragdolls: {
       type: 'integer',

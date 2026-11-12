@@ -4,12 +4,12 @@ import {
   LIST_DISPATCH,
   MODE_DEPTH,
   MODE_ID,
+  RASTER_FINAL_DEPTH,
   RASTER_PASSES,
   RASTER_PASS_MAIN,
   RASTER_PASS_POST,
   headerWord,
   rasterEntry,
-  rasterListWords,
   type RasterPass,
 } from './contract.ts'
 import { rasterSource } from './shader.ts'
@@ -19,14 +19,13 @@ import { NO_RASTERS, type GraphRasters } from '../../materials/graph/graphRaster
 import { graphFrameEntry } from '../shader/graphFrameWgsl.ts'
 import { BLUE_NOISE_FORMAT } from '../../gpu/noise/blueNoiseTextures.ts'
 import { SMALL_BINDINGS, atlasLayoutEntries } from '../../gpu/bind/bindLayout.ts'
-import { createRasterBindings } from './bindings.ts'
+import { createRasterBindings, type RasterLayout } from './bindings.ts'
 import { createRasterExport } from './export.ts'
+import { createDepthSeed } from './depthSeed.ts'
+import { listsBuffer, rasterRoom } from './room.ts'
 import type { GpuRasterInput } from './types.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
-import { pendingBuffers, type PendingGrowth } from '../../gpu/core/tableGrowth.ts'
-import { followTessellation } from '../tessellation/follow.ts'
 import type { Tessellation } from '../tessellation/tessellation.ts'
-import type { TessellationCapacity } from '../tessellation/uniform.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { gpuCapsOf, nativeOrPolyfill } from '../../gpu/core/gpuCaps.ts'
@@ -68,11 +67,12 @@ export function createGpuRaster(
   const wide = hasWideAtomics(device)
   const { targetBytes, work, lists } = rasterBuffers(device, width, height, capacity)
   const hardware = wide ? undefined : hardwareTarget(device, width, height)
-  const { layouts, ...pipelines } = rasterPipelines(device, rasters)
+  const { layout, ...pipelines } = rasterPipelines(device, rasters)
   // The lists are read live: a growth puts another buffer in place.
-  const bindings = createRasterBindings(device, layouts, work, () => r.lists, wide)
+  const bindings = createRasterBindings(device, layout, work, () => r.lists, wide)
   const r: Raster = {
     ...{ work, lists, capacity, targetBytes, wide, ...pipelines },
+    seed: wide ? undefined : createDepthSeed(device, work, width, height),
     exported: createRasterExport(device, work, width, height, hardware?.view),
     bindings,
     group: undefined,
@@ -104,14 +104,9 @@ export type BinningSteps = {
   bins(compute: GPUComputePassEncoder): void
 }
 
-/** The members of the raster `r` that encode: the binning, the depths, the close, the growth of
- *  the lists. */
-function rasterEncoders(
-  r: Raster,
-  rasters: RasterShape['rasters'],
-  clipping: RasterShape['clipping'],
-) {
-  const { work } = r
+/** The members of the raster `r` that encode: the binning, the depths, the close. What it keeps
+ *  room in is `rasterRoom`'s (`./room.ts`). */
+function rasterEncoders(r: Raster) {
   return {
     /** The binning of `pass`: `steps` in the pass's compute passes — the decode of its clusters, the
      *  deformation between, the bins, then the tessellation's seeding and levels. The main pass's
@@ -124,9 +119,14 @@ function rasterEncoders(
       steps: BinningSteps,
     ) => encodeBinning(r, encoder, input, pass, steps),
     /** The software depth of `pass`'s list, after its hardware slots': steps of the run `steps`.
-     *  Returns the number of compute dispatches encoded. */
-    encodeDepth: (steps: ComputeRun, pass: RasterPass) =>
-      encodeMode(r, steps, pass === RASTER_PASS_MAIN ? MAIN_ONLY : POST_ONLY, MODE_DEPTH),
+     *  Given the image `seeding`, the main pass's plane, the one just cleared, is first seeded with
+     *  their depth on a device without the 64-bit word (`./depthSeed.ts`). Returns the number of
+     *  compute dispatches encoded. */
+    encodeDepth(steps: ComputeRun, pass: RasterPass, seeding?: GpuRasterInput) {
+      const main = pass === RASTER_PASS_MAIN
+      const passes = main ? MAIN_ONLY : POST_ONLY
+      return encodeMode(r, steps, passes, MODE_DEPTH, main ? seeding : undefined)
+    },
     /** The depth both rasters wrote so far, exported into the pyramid's level zero in a dispatch of
      *  its own: for a build that reads level zero (the primed pyramid's); the image's own build
      *  reads the buffer itself (`GpuHiz.encodeFromWork`). Returns the dispatches encoded. */
@@ -134,11 +134,6 @@ function rasterEncoders(
       r.exported.encodeDepth(steps, input)
       return 1
     },
-    /** Keeps the tessellation of the displaced surfaces as `asked` says — its capacity, none where
-     *  the image tessellates nothing: made, its pipelines asked off the frame, made again when the
-     *  capacity moved, given back when none. */
-    followTessellation: (device: GPUDevice, asked: TessellationCapacity | undefined) =>
-      followTessellation(r, device, work, () => r.lists, asked, clipping, rasters),
     /** On a device without the 64-bit word, the software identifiers over the lists of the main
      *  pass — and of the post pass when `post` —, after the hardware raster's drawn; then the image
      *  closed: its identifiers and the scene's depth over the viewport `size`. Returns the number of
@@ -156,17 +151,6 @@ function rasterEncoders(
       r.exported.encodeClose(steps, input, size[0]!, size[1]!)
       steps.end()
       return dispatches + 1
-    },
-    /** Lists for `capacity` clusters, made now and put in place by `commit`: what the next image
-     *  reads, the groups naming them made again (`createRasterBindings`). */
-    growLists(device: GPUDevice, capacity: number): PendingGrowth {
-      const made = listsBuffer(device, capacity)
-      return pendingBuffers(device, [made], () => {
-        const old = r.lists
-        r.lists = made
-        r.capacity = capacity
-        return [old]
-      })
     },
   }
 }
@@ -198,7 +182,8 @@ function rasterApi(r: Raster, { width, height, rasters, clipping, hardware }: Ra
     get lists() {
       return r.lists
     },
-    ...rasterEncoders(r, rasters, clipping),
+    ...rasterEncoders(r),
+    ...rasterRoom(r, rasters, clipping),
     /** The tessellation held now: the shadow maps' chain runs in its buffers
      *  (`../../lighting/shadows/vsm/tessellation/shadowChain.ts`). */
     get tessellation() {
@@ -233,8 +218,10 @@ const closeRun = new ComputeRun()
 /** The binning's decode, the deformation of the clusters decoded and the bins. */
 const binningRun = new ComputeRun()
 
-type Raster = Omit<ReturnType<typeof rasterPipelines>, 'layouts'> & {
+type Raster = Omit<ReturnType<typeof rasterPipelines>, 'layout'> & {
   work: GPUBuffer
+  /** The hardware depth's seed of the plane of keys, on a device without the 64-bit word. */
+  seed: ReturnType<typeof createDepthSeed> | undefined
   lists: GPUBuffer
   capacity: number
   targetBytes: number
@@ -248,15 +235,6 @@ type Raster = Omit<ReturnType<typeof rasterPipelines>, 'layouts'> & {
   tessellation: Tessellation | undefined
   tessellating: boolean
 }
-
-/** The passes' lists of clusters: read by the rasters and the tessellation's seeding, written by the
- *  bins, and the source of the dispatches the lists' headers name (`./contract.ts`). */
-const listsBuffer = (device: GPUDevice, capacity: number) =>
-  device.createBuffer({
-    label: 'Trillion3D raster cluster lists',
-    size: rasterListWords(capacity) * 4,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
-  })
 
 /** The visibility buffer — a depth key then an identifier a pixel, or one 64-bit pair, eight bytes
  *  in all — and the passes' lists of clusters: separate buffers, so that the buffer is bound to the
@@ -284,12 +262,15 @@ function hardwareTarget(device: GPUDevice, width: number, height: number) {
 }
 
 /** The software raster's group, its entries in binding order: the geometry, the page rows, the pass's
- *  lists, the uniform, the colour atlas and the maps' records, the visibility buffer. The camera's
- *  raster (`rasterPipelines`) and the raster of the surface cache's cards
- *  (`../../lighting/surfaceCache/capture/cardRaster.ts`) are made over it. */
-export function rasterLayoutEntries(): GPUBindGroupLayoutEntry[] {
+ *  lists, the uniform, the colour atlas and the maps' records, the visibility buffer, then, with
+ *  `finalDepth`, the image's final depth its identifier phase reads (`RASTER_FINAL_DEPTH`). The
+ *  camera's raster (`rasterPipelines`) and the raster of the surface cache's cards
+ *  (`../../lighting/surfaceCache/capture/cardPipes.ts`) are made over it, each group binding what its
+ *  layout holds (`createRasterBindings`). */
+export function rasterLayoutEntries(finalDepth: boolean): GPUBindGroupLayoutEntry[] {
   const b = SMALL_BINDINGS
   const compute = COMPUTE
+  const final = finalDepth ? [computeTextureEntry(RASTER_FINAL_DEPTH, 'unfilterable-float')] : []
   return [
     computeBufferEntry(b.indices, 'read-only-storage', compute),
     computeBufferEntry(b.positions, 'read-only-storage', compute),
@@ -304,6 +285,7 @@ export function rasterLayoutEntries(): GPUBindGroupLayoutEntry[] {
     computeTextureEntry(b.normals, 'unfilterable-float', '2d-array', compute),
     graphFrameEntry(b.frame, compute),
     { binding: b.noise, visibility: compute, ...storageTextureLayout(BLUE_NOISE_FORMAT) },
+    ...final,
   ]
 }
 
@@ -315,7 +297,9 @@ function rasterPipelinesOf(device: GPUDevice, rasters: GraphRasters) {
   const wide = hasWideAtomics(device)
   // The masks and the offsets the session's surfaces wear, held at its open.
   const wpo = visibilityWpo(rasters)
-  const rasterLayout = device.createBindGroupLayout({ entries: rasterLayoutEntries() })
+  // Without the 64-bit word, the image's final depth its identifier phase reads.
+  const entries = rasterLayoutEntries(!wide)
+  const rasterLayout = device.createBindGroupLayout({ entries })
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [rasterLayout] })
   const { native, tag } = nativeOrPolyfill(gpuCapsOf(device), 'subgroups')
   const label = `Trillion3D software raster (${tag})`
@@ -333,15 +317,24 @@ function rasterPipelinesOf(device: GPUDevice, rasters: GraphRasters) {
       }).ask(),
     ),
   )
-  return { layouts: { raster: rasterLayout }, raster }
+  const layout: RasterLayout = { layout: rasterLayout, entries }
+  return { layout, raster }
 }
 
 /** The indirect dispatch of the software raster of a mode for each of `passes`, in a single compute
  *  pass: two consecutive passes already see each other's writes, so every cluster of both passes
  *  has written its depth before any chooses an identifier — one chosen before a cluster wrote its
- *  depth would name a losing triangle. */
-function encodeMode(r: Raster, steps: ComputeRun, passes: readonly RasterPass[], mode: number) {
+ *  depth would name a losing triangle. Given the image `seeding`, the pass first seeds the plane
+ *  with its hardware depth, where the raster has a seed. */
+function encodeMode(
+  r: Raster,
+  steps: ComputeRun,
+  passes: readonly RasterPass[],
+  mode: number,
+  seeding?: GpuRasterInput,
+) {
   const compute = steps.pass(MODE_PASSES[mode]![passes[0]!]!)
+  const seeded = seeding && r.seed ? r.seed.encode(compute, seeding) : 0
   compute.setBindGroup(0, r.group!)
   for (const pass of passes) {
     const pipeline = r.raster[pass]![mode]!.get()
@@ -351,7 +344,7 @@ function encodeMode(r: Raster, steps: ComputeRun, passes: readonly RasterPass[],
   }
   // The displaced surfaces' micro-triangles, after the clusters: the dicing binds its own group.
   if (r.tessellating) for (const pass of passes) r.tessellation!.encodeDice(compute, pass, mode)
-  return passes.length * (1 + (r.tessellating ? 1 : 0))
+  return seeded + passes.length * (1 + (r.tessellating ? 1 : 0))
 }
 
 /** The compute dispatches a pass's binning encodes: the decode's plan, the decode and the plan of the

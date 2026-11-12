@@ -4,6 +4,7 @@ import {
   flagSetting as flag,
   integerSetting as integer,
   nonNegativeSetting as nonNegative,
+  rulesOf,
 } from './settingRules.ts'
 
 /**
@@ -35,28 +36,77 @@ const TRANSLUCENCY_TYPES = ['raster', 'rayTraced'] as const
 /** The tri-state of a switch the scene can also decide: it follows the scene (the first name), is off, or is on. */
 const FOLLOW_OR = <const F extends string>(follow: F) => [follow, 'off', 'on'] as const
 /** The traced translucency's settings by field, each with the reference's default. */
-export const TRACED_TRANSLUCENCY_RULES = [
-  choice('translucencyType', 'raster', TRANSLUCENCY_TYPES),
-  choice('rayTracedTranslucency', 'translucencyType', FOLLOW_OR('translucencyType')),
-  flag('rayTracedTranslucencyForceOpaque', false),
-  choice(
+export const TRACED_TRANSLUCENCY_RULES = /* @__PURE__ */ rulesOf({
+  /** The scene's translucency method: 'raster' (the default) draws the see-through surfaces with
+   *  the raster passes, 'rayTraced' casts rays through the scene's triangles for them (see
+   *  rayTracedTranslucency). Takes one of 'raster', 'rayTraced'. @defaultValue "raster" */
+  translucencyType: choice('translucencyType', 'raster', TRANSLUCENCY_TYPES),
+  /** Whether the translucency is traced: 'translucencyType' (the default) follows translucencyType,
+   *  'off' and 'on' decide for it. Takes one of 'translucencyType', 'off', 'on'. @defaultValue
+   *  "translucencyType" */
+  rayTracedTranslucency: choice(
+    'rayTracedTranslucency',
+    'translucencyType',
+    FOLLOW_OR('translucencyType'),
+  ),
+  /** Whether the rays of the traced translucency treat every surface as opaque (off by default),
+   *  which skips the any-hit test of the masks: masked materials then show their holes filled (off,
+   *  a ray passes a masked surface where its opacity times its base map's alpha at the hit is under
+   *  the threshold). @defaultValue false */
+  rayTracedTranslucencyForceOpaque: flag('rayTracedTranslucencyForceOpaque', false),
+  /** Whether the traced translucency bends its rays through refractive surfaces:
+   *  'translucencyRefraction' (the default) follows that switch, 'off' and 'on' decide for it.
+   *  Takes one of 'translucencyRefraction', 'off', 'on'. @defaultValue "translucencyRefraction" */
+  rayTracedTranslucencyRefraction: choice(
     'rayTracedTranslucencyRefraction',
     'translucencyRefraction',
     FOLLOW_OR('translucencyRefraction'),
   ),
-  flag('translucencyRefraction', false),
-  flag('rayTracedTranslucencySampleTranslucentReflectionInReflections', true),
-  nonNegative('rayTracedTranslucencyPathThroughputThreshold', 0.001),
-  integer('rayTracedTranslucencyDownsampleFactor', 1, [1, 2]),
-  integer('rayTracedTranslucencyMaxPrimaryHitEvents', -1, [-1, 64]),
-  integer('translucencyMaxPrimaryHitEvents', 4, [1, 64]),
-  integer('rayTracedTranslucencyMaxSecondaryHitEvents', -1, [-1, 64]),
-  integer('translucencyMaxSecondaryHitEvents', 2, [0, 64]),
-  nonNegative('rayTracedTranslucencyMaxRayIntensity', 1000),
-] as const
+  /** The scene's choice of ray bending for the traced translucency, false by default; read when
+   *  rayTracedTranslucencyRefraction follows it. @defaultValue false */
+  translucencyRefraction: flag('translucencyRefraction', false),
+  /** Whether a reflection ray that meets a translucent surface picks stochastically between its
+   *  reflection and its refraction (true by default); false loses the translucent reflections in
+   *  reflections but is less noisy. @defaultValue true */
+  rayTracedTranslucencySampleTranslucentReflectionInReflections: flag(
+    'rayTracedTranslucencySampleTranslucentReflectionInReflections',
+    true,
+  ),
+  /** From 0; 0.001 by default. Takes a finite number of at least 0. @defaultValue 0.001 */
+  rayTracedTranslucencyPathThroughputThreshold: nonNegative(
+    'rayTracedTranslucencyPathThroughputThreshold',
+    0.001,
+  ),
+  /** 1 or 2; 1 by default. Takes a whole number from 1 to 2. @defaultValue 1 */
+  rayTracedTranslucencyDownsampleFactor: integer(
+    'rayTracedTranslucencyDownsampleFactor',
+    1,
+    [1, 2],
+  ),
+  /** -1 to 64; -1 by default, which takes translucencyMaxPrimaryHitEvents. Takes a whole number
+   *  from -1 to 64. @defaultValue -1 */
+  rayTracedTranslucencyMaxPrimaryHitEvents: integer(
+    'rayTracedTranslucencyMaxPrimaryHitEvents',
+    -1,
+    [-1, 64],
+  ),
+  /** 1 to 64; 4 by default. Takes a whole number from 1 to 64. @defaultValue 4 */
+  translucencyMaxPrimaryHitEvents: integer('translucencyMaxPrimaryHitEvents', 4, [1, 64]),
+  /** -1 to 64; -1 by default, which takes translucencyMaxSecondaryHitEvents. Takes a whole number
+   *  from -1 to 64. @defaultValue -1 */
+  rayTracedTranslucencyMaxSecondaryHitEvents: integer(
+    'rayTracedTranslucencyMaxSecondaryHitEvents',
+    -1,
+    [-1, 64],
+  ),
+  /** 0 to 64; 2 by default. Takes a whole number from 0 to 64. @defaultValue 2 */
+  translucencyMaxSecondaryHitEvents: integer('translucencyMaxSecondaryHitEvents', 2, [0, 64]),
+  /** From 0; 1000 by default. Takes a finite number of at least 0. @defaultValue 1000 */
+  rayTracedTranslucencyMaxRayIntensity: nonNegative('rayTracedTranslucencyMaxRayIntensity', 1000),
+})
 
 /** The fields of `TRACED_TRANSLUCENCY_RULES`. */
-export type TracedTranslucencyField = (typeof TRACED_TRANSLUCENCY_RULES)[number]['field']
+export type TracedTranslucencyField = keyof typeof TRACED_TRANSLUCENCY_RULES
 
 /** The values of the settings above, as the reflections' resolved values hold them. */
 export interface TracedTranslucencyValues {

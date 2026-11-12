@@ -88,7 +88,7 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
     vis.writesEmissiveAo = true
     asked.set(census, layered)
   } else if (retaken || asked.get(census) !== classes) {
-    // The classes of an object that joined were compiled before it did (`placement/append/classGate.ts`); one asked here is a class a material changed into since.
+    // The classes of an object that joined were compiled before it did (`placement/append/classGate.ts`), and those a value written in place moves a surface into before its rows carry them (`materials/table/materialHold.ts`): the census counts the rows' (`tableRows`). One asked here is a class a drawable came to wear anew, or the set's own once replaced.
     for (const key of census.keys) classes.of(key).ask()
     asked.set(census, classes)
   }

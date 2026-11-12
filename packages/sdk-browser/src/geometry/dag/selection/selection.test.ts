@@ -57,6 +57,7 @@ test('a cut with nothing resident but the roots draws the root cover', () => {
   const result = evaluateDagSelectionKernel(
     dag,
     kernelUniforms(dag, roots, wideCamera(), 0),
+    [],
     ruleResidency(dag, resident),
   )
   assert.deepEqual(
@@ -87,6 +88,7 @@ test('a missing cluster is replaced by its nearest resident ancestor, and only i
   const result = evaluateDagSelectionKernel(
     dag,
     kernelUniforms(dag, roots, wideCamera(), 0),
+    [],
     ruleResidency(dag, resident),
   )
   const drawn = (result.drawablePageIds ?? []).map((id) => dag.pageUrlOf(id)).sort()

@@ -40,8 +40,11 @@ export type ModuleReason = 'default' | RenderSettingSource | { readonly required
 
 /** A module as it runs: whether it does, why, and each part off (`false`) or its merged fields. */
 export interface ModuleState {
+  /** Whether the module runs. */
   readonly enabled: boolean
+  /** Why the module runs, or why it is off. */
   readonly by: ModuleReason
+  /** Each part by its name: `false` when it is off, else its merged fields. */
   readonly parts: Readonly<Record<string, false | ModulePartFields>>
 }
 

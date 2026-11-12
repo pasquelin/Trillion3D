@@ -57,7 +57,7 @@ import {
  * guarantee), and the two buffers the fragments are collected in (the head and the pool, `oitLayout.ts`) are a ninth and a tenth. A device that
  * grants fewer keeps every layer blended in the order it is drawn, and the programs are made without the stage that collects.
  */
-const OIT_STORAGE_BUFFERS = 10
+export const OIT_STORAGE_BUFFERS = 10
 /** Whether the fragment stage of the programs that sort binds the collect's depth beside the blends' own textures: within the device's sampled
  *  textures (`blendTextureBudget` with the collect group), or folded into the object shadow's packed table where the programs read their
  *  object's shadow (`objectShadow`, `foldsDepth`). On WebGPU's sixteen, without the read, the depth is a seventeenth: never asked of it. */

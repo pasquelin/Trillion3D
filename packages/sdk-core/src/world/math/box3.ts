@@ -29,6 +29,7 @@ export interface BoundedNode {
   /** A node drawn at several placements: one matrix of sixteen numbers each in `instanceMatrix`,
    *  `count` of them drawn. */
   readonly instanceMatrix?: { readonly array: Float32Array; readonly count: number }
+  /** How many of the `instanceMatrix` placements are drawn. */
   readonly count?: number
   /** Whether the node is a mesh: only a mesh is bent by its `skeleton`'s bones. */
   readonly isMesh?: boolean

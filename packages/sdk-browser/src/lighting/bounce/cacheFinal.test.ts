@@ -45,7 +45,8 @@ function finalMaps(
       mipmaps,
       tempRow,
     },
-    bounce: { counts: [48, 1, 110592, 16384], frame: [0, 1, 3, 0] },
+    // The image's noise phase 3, the turn the dither hashes; one probe dispatched; the pool's own count 6, which no dither reads.
+    bounce: { counts: [48, 1, 110592, 16384], frame: [3, 1, 6, 0] },
     cellTable: {},
     mipLight0: Array.from({ length: 64 }, () => [0, 0, 0]),
     mipLight1: Array.from({ length: 16 }, () => [0, 0, 0]),

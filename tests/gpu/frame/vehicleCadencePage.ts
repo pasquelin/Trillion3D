@@ -21,29 +21,11 @@ import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import * as played from './playedDisplay.ts'
 // The engine's own source modules: the same instances the measured world runs, so the ledger of compiles in flight is the world's.
 import { heldCompiles } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
-import { families } from '../../../packages/sdk-browser/src/session/host/families.ts'
 import { playQueue, playRefresh, ruleOf, watchSubmits } from './playedQueue.ts'
-import {
-  createWebgpuPagesRuntime,
-  type WebgpuPagesRuntime,
-} from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
+import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 
-// Diagnostic, removable: the runtime of the world (the renderer family hands the session a factory that makes it), read for the device the compiles in flight are kept by.
-let runtime: WebgpuPagesRuntime | undefined
-const family = families.webgpu
-const familyGet = family.get.bind(family)
-family.get = () => {
-  const code = familyGet()
-  return (
-    code && {
-      ...code,
-      webgpuPagesEngine: ((context: never) => {
-        runtime = createWebgpuPagesRuntime(context)
-        return code.webgpuPagesEngine(context, runtime)
-      }) as typeof code.webgpuPagesEngine,
-    }
-  )
-}
+// Diagnostic, removable: the runtime of the world, read for the device the compiles in flight are kept by.
+const runtime = keepWorldRuntime()
 
 /** The refreshes the opening is given, and past it the judged frames: a minute each at most. */
 const OPENING = 7200
@@ -104,7 +86,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
     const world = sdk.createWorld(canvas, { physics: true, pixelRatio, renderScale: 1 })
     try {
       await world.ready
-      const watch = watchSubmits(caught.device!, canvas, () => runtime)
+      const watch = watchSubmits(caught.device!, canvas, runtime)
       world.scene.background = sdk.math.color('#9cc3d9')
       world.camera.far = 600
       const sun = sdk.light.directional({ intensity: 3, color: '#fff4e2', castShadow: true })
@@ -148,7 +130,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         world.invalidate()
       })
       /** The device the engine's ledgers are keyed by: the session's handle, not the world's device, none before a frame entered. */
-      const engineDevice = () => runtime?.gpu.device ?? undefined
+      const engineDevice = () => runtime()?.gpu.device ?? undefined
       /** The frame the last refresh drew, if it drew one. */
       const last: { frame?: Omit<CadenceFrame, 'shown' | 'gpu' | 'answer'> } = {}
       let timer: number | null = null
@@ -252,7 +234,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         if (k - (first.at ?? k) >= refreshes && judged >= played.JUDGED) break
         if (display.waiting && images.free(k)) {
           last.frame = undefined
-          const parts = { display, watch, images, runtime, device: caught.device }
+          const parts = { display, watch, images, runtime: runtime(), device: caught.device }
           await playRefresh(k, parts, () => last.frame)
         }
         // Answers, physics ticks and pages land between refreshes; opening, the page's own time.

@@ -6,8 +6,8 @@ import assert from 'node:assert/strict'
 import type { VehicleOptions } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 import { driveCar, vehicleRig } from './vehicles.fixture.ts'
 
-/** The car's peak torque in the rig: its 1,470 kg at the Corvette's 475 / 1,470 N·m per kg. */
-const CORVETTE = 475
+/** The car's peak torque in the rig: its 1,470 kg at the sports car's 475 / 1,470 N·m per kg. */
+const CAR_PEAK_TORQUE = 475
 
 /** The steps a car of `options` takes to reach 10 m/s at full throttle. */
 async function until10(options: Partial<VehicleOptions>) {
@@ -17,8 +17,8 @@ async function until10(options: Partial<VehicleOptions>) {
 }
 
 test('maxTorque: the machine’s own torque in N·m drives as its torque per kilogram; half of it, later', async () => {
-  const [own, absolute] = [await until10({}), await until10({ maxTorque: CORVETTE })]
-  const half = await until10({ maxTorque: CORVETTE / 2 })
+  const [own, absolute] = [await until10({}), await until10({ maxTorque: CAR_PEAK_TORQUE })]
+  const half = await until10({ maxTorque: CAR_PEAK_TORQUE / 2 })
   assert.ok(half > 1.2 * own, `${half} steps against ${own}`)
   // The same torque given two ways differs by its rounding alone (per kilogram times the body's
   // mass: 6e-8 of it), which the timing of a gear change can turn into a step or two: far less

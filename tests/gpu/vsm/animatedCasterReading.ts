@@ -1,15 +1,18 @@
 // What the animated caster page reads out of its images (`animatedCasterPage.ts`): the pixels a moved
 // lamp's image differs on from the image of a lamp set at its pose, where they lie, what each world
-// drew before its lamp first moved and what its hold drew for after the motion.
+// drew before its lamp first moved and what its hold drew for after the motion; what it reads of each
+// world as its view held — the lamp's pose and matrices, its cover, its shadow mask — is
+// `animatedCasterWorld.ts`'s.
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { luminance } from '../../../packages/math/src/color/luminance.fixture.ts'
 import type { FrameMetrics } from '../../../packages/sdk-core/src/contracts/metrics.ts'
 import type { WhyWindow } from '../../../packages/sdk-browser/src/diagnostic/why/types.ts'
 import { channelDifference, locateDiffering } from '../../kit/device/differingPixels.ts'
 import type { Pose } from './animatedCasterLamp.ts'
+import type { apartOnLamp, atReadOf, masksApart, WorldRead } from './animatedCasterWorld.ts'
 
 /** A channel difference of up to this many levels is no difference: the images are 8-bit. */
-const TOLERANCE = 3
+export const TOLERANCE = 3
 /** The differing pixels a reading keeps the colours of. */
 const SAMPLES = 6
 /** The images an opening keeps of each list (`Opening`). */
@@ -77,10 +80,10 @@ export function followOpening(world: {
   }
 }
 
-/** One world of a way or of the fresh lamp: the image read once its view held, what the hold drew for (`Tail`), what it
- *  drew before and as its lamp first moved (`Opening`), and, where the world drew on past its hold, the image read once
- *  it held again (`late`). */
-export type Case = { image: Image; tail: Tail; opening?: Opening; late?: Image }
+/** One world of a way or of the fresh lamp: the image read once its view held, what the hold drew for (`Tail`), the world
+ *  as its view held (`read`, `animatedCasterWorld.ts`), what it drew before and as its lamp first moved (`Opening`), and,
+ *  where the world drew on past its hold, the image read once it held again (`late`). */
+export type Case = { image: Image; tail: Tail; read: WorldRead; opening?: Opening; late?: Image }
 
 /** The worlds of one play: each way's, the fresh lamp's, a second fresh lamp's where the worlds draw on past their hold. */
 export type Played = { trajectory: Pose[]; cases: Partial<Record<Way | 'fresh' | 'fresh2', Case>> }
@@ -109,8 +112,15 @@ export type Reading = {
   /** The first and the middle pose of the motion: the clip moved. */
   firstPose: Pose
   midPose: Pose
-  /** Each way against the fresh lamp's image. */
-  against: Record<Way, Against>
+  /** Each way against the fresh lamp's image — all, on the lamp (either lamp covers them), off it with their box —, and
+   *  the greatest channel difference (`apartOnLamp`). */
+  against: Record<Way, ReturnType<typeof apartOnLamp>>
+  /** The texels of each world's local lights' shadow mask apart from the fresh lamp's, word for word, with their box (row
+   *  from the top): none apart, the images differ by what no shadow map holds. */
+  masks: Record<Way, ReturnType<typeof masksApart>>
+  /** Each world as its view held: the lamp's pose, the words of its world matrices apart from the fresh lamp's (bit for
+   *  bit), the pixels it covers and the calls of `render` the hold took; the fresh lamp's matrices, a mesh each. */
+  atRead: Record<Way | 'fresh', ReturnType<typeof atReadOf>> & { freshMatrices: number[][] }
   drawn: Record<Way | 'fresh', number>
   /** What the hold of each world drew for after the motion. */
   tails: Partial<Record<Way | 'fresh', Tail>>

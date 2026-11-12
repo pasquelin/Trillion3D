@@ -49,24 +49,50 @@ export type AmbientOcclusionMethod = (typeof AMBIENT_OCCLUSION_METHODS)[number]
  * - `ambientOcclusionHorizonBlend` (0.1), from 0: the share of this image the temporal filter takes, the rest the history's.
  */
 export const AMBIENT_OCCLUSION_HORIZON_RULES = /* @__PURE__ */ (() =>
-  [
-    choice('ambientOcclusionMethod', 'disc', AMBIENT_OCCLUSION_METHODS),
-    flag('ambientOcclusionHorizonNormals', false),
-    number('ambientOcclusionHorizonFilterWidth', 5, ANY_NUMBER),
-    number('ambientOcclusionHorizonThickness', 0.5, ANY_NUMBER),
-    nonNegative('ambientOcclusionHorizonRadius', 200 / CM),
-    number('ambientOcclusionHorizonAngles', 2, [1, 16]),
-    flag('ambientOcclusionHorizonPauseJitter', false),
-    flag('ambientOcclusionHorizonDownsample', false),
-    flag('ambientOcclusionHorizonTemporal', true),
-    flag('ambientOcclusionHorizonSpatial', true),
-    nonNegative('ambientOcclusionHorizonBlend', 0.1),
-  ] as const)()
+  rulesOf({
+    /** The method that finds the occlusion: 'disc' (the default) samples a disc round each pixel at
+     *  one to three resolutions and counts what rises above the surface; 'horizon' searches, along
+     *  a few directions in the image, the highest horizon each side of the pixel, integrates the
+     *  sky that is left against the normal, and filters the result in space and in time. Takes one
+     *  of 'disc', 'horizon'. @defaultValue "disc" */
+    ambientOcclusionMethod: choice('ambientOcclusionMethod', 'disc', AMBIENT_OCCLUSION_METHODS),
+    /** Whether the horizon method reads the surfaces' own normals rather than the normals the depth
+     *  gives; false by default. @defaultValue false */
+    ambientOcclusionHorizonNormals: flag('ambientOcclusionHorizonNormals', false),
+    /** The side, in pixels, of the horizon method's spatial filter: 3 and 4 as they are, any other
+     *  number the five-wide filter; each neighbour is weighed by how near it lies to the pixel's
+     *  plane. @defaultValue 5 */
+    ambientOcclusionHorizonFilterWidth: number('ambientOcclusionHorizonFilterWidth', 5, ANY_NUMBER),
+    /** How thick the horizon method takes a surface to be (any number: it is squared): more lowers
+     *  the occlusion a thin surface casts (where a sample lies under the horizon found so far, the
+     *  horizon sinks towards it by the square of this share). @defaultValue 0.5 */
+    ambientOcclusionHorizonThickness: number('ambientOcclusionHorizonThickness', 0.5, ANY_NUMBER),
+    /** The distance, in metres, from 0, at which an occluder stops counting for the horizon method:
+     *  its own radius, which the disc search does not read. Takes a finite number of at least 0.
+     *  @defaultValue 2 */
+    ambientOcclusionHorizonRadius: nonNegative('ambientOcclusionHorizonRadius', 200 / CM),
+    /** How many directions the horizon method searches round a pixel, from 1 to 16, spread over
+     *  half a turn: more is smoother and dearer. Takes a number from 1 to 16. @defaultValue 2 */
+    ambientOcclusionHorizonAngles: number('ambientOcclusionHorizonAngles', 2, [1, 16]),
+    /** Whether the directions the horizon method searches stop turning from image to image (the
+     *  history then blends the same samples): false by default. @defaultValue false */
+    ambientOcclusionHorizonPauseJitter: flag('ambientOcclusionHorizonPauseJitter', false),
+    /** Whether the horizon method searches at half the image's size, the result upsampled at the
+     *  end: cheaper, softer; false by default. @defaultValue false */
+    ambientOcclusionHorizonDownsample: flag('ambientOcclusionHorizonDownsample', false),
+    /** Whether the horizon method's result is blended into the last image's, clamped to the
+     *  neighbourhood of this one: true by default. @defaultValue true */
+    ambientOcclusionHorizonTemporal: flag('ambientOcclusionHorizonTemporal', true),
+    /** Whether the horizon method's result is blurred in space, each neighbour weighed by how near
+     *  it lies to the pixel's plane: true by default. @defaultValue true */
+    ambientOcclusionHorizonSpatial: flag('ambientOcclusionHorizonSpatial', true),
+    /** The share of this image the horizon method's temporal filter takes, from 0 (the history
+     *  alone); the rest is the history's. Takes a finite number of at least 0. @defaultValue 0.1 */
+    ambientOcclusionHorizonBlend: nonNegative('ambientOcclusionHorizonBlend', 0.1),
+  }))()
 
 /** The values of those settings, every one set. */
-export type AmbientOcclusionHorizonValues = SettingValues<
-  ReturnType<typeof rulesOf<typeof AMBIENT_OCCLUSION_HORIZON_RULES>>
->
+export type AmbientOcclusionHorizonValues = SettingValues<typeof AMBIENT_OCCLUSION_HORIZON_RULES>
 
 /** What the horizon search reads of the settings, its lengths in the centimetres the search works in. */
 export interface HorizonSettings {

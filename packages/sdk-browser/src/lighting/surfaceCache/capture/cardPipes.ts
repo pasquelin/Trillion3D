@@ -116,14 +116,15 @@ export const cardEndPipes = oncePerDevice((device: GPUDevice) => ({
   clearSurfaces: clearSurfacesPipe(device),
 }))
 
-/** The raster's pipes, one a device: the depth phase and the identifier phase. */
+/** The raster's pipes, one a device: the depth phase and the identifier phase, over the camera
+ *  raster's group without the image's final depth (`entries`), which the capture's identifier phase
+ *  does not read: its group binds what these entries hold (`cardRaster.ts`). */
 export const cardRasterPipes = oncePerDevice((device: GPUDevice) => {
   const code = cardRasterSource(hasSubgroups(device))
+  const entries = rasterLayoutEntries(false)
   const phase = (mode: number) =>
-    vsmComputePipe(device, `${LABEL} raster ${mode}`, code, rasterEntry(mode), [
-      rasterLayoutEntries(),
-    ])
-  return { depth: phase(MODE_DEPTH), ids: phase(MODE_ID) }
+    vsmComputePipe(device, `${LABEL} raster ${mode}`, code, rasterEntry(mode), [entries])
+  return { depth: phase(MODE_DEPTH), ids: phase(MODE_ID), entries }
 })
 
 /** Every pipe of the capture asked now, off the frame; `failed` hears the first compile a device refuses. */

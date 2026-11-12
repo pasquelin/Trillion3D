@@ -1,8 +1,9 @@
 // A session that draws no copy of a model's instances that fades culls by the draw distances with
-// develop's texts and layouts: the camera's cut (with and without the clip plane), the placement
-// tree's leaves, the sun's casters' candidates and the scene trace's culling, each digest develop's,
-// printed there by a one-off run of the same calls; the copies' variants, which cull a copy at its
-// whole copy's centre, are other texts (`copyCull.test.ts`, `treeLeavesWgsl.test.ts`).
+// the texts and layouts these digests pin, each printed by a run of the same calls: the camera's
+// cut (with and without the clip plane) and the sun's casters' candidates read a cluster's
+// residency at its share's cluster record (`recordWgsl.ts`); the scene trace's culling and the
+// placement tree's leaves are develop's texts. The copies' variants, which cull a copy at its whole
+// copy's centre, are other texts (`copyCull.test.ts`, `treeLeavesWgsl.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { textsDigest } from '../../../gpu/core/textsDigest.fixture.ts'
@@ -13,15 +14,16 @@ import { vsmCandidatesEntries } from '../../../lighting/shadows/vsm/render/rende
 import { SCENE_CULL_WGSL } from '../../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
 import { TREE_LEAVES_WGSL, treeLeavesWgsl } from '../../../placement/tree/treeLeavesWgsl.ts'
 
-test('the cut, the casters and the rays of a session that draws no copy run develop’s texts', () => {
+test('a session that draws no copy runs its cut’s and its casters’ texts, and develop’s for the rays and the leaves', () => {
+  // The plain cut holds the asked rows' and the floor's code (`askingWgsl.ts`, `floorWgsl.ts`).
   assert.equal(
     textsDigest([dagSelectionShader(false), dagSelectionShader(true)]),
-    'ded26b0d0190cde5bc75346c67df8dcc1c10b88723fb343e8cee1440656e68b0',
+    '887a46a8cd526bebaaad35e1616160a03173726f29399d3152900df4acda0a93',
     'the camera’s cut',
   )
   assert.equal(
     textsDigest([vsmRenderCandidatesWgsl()]),
-    '9f4f6f0e22b31b6f7d41275f174c63d9ac7e43720f06585432d807e630039aa9',
+    '4bbcc981311eb1e92399311c7396025da852029bf28db83b0c575e5b35d03684',
     'the casters’ candidates',
   )
   assert.equal(

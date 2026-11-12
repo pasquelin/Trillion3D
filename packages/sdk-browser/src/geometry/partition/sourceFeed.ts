@@ -15,11 +15,17 @@ import type { StreamingCellEvent } from './cellEvents.ts'
 /** A source as a frame reads it, the page's `StreamingSource` handle: the node it stands at, and
  *  its settings as they stand, each checked as it was written. */
 export type SourceRecord = {
+  /** The node the source stands at. */
   readonly object: Object3D
+  /** Whether the source is switched on. */
   readonly enabled: boolean
+  /** Its priority, from 0 the highest to 255 the lowest. */
   readonly priority: number
+  /** What it asks of the cells it reaches: `activated` or `loaded`. */
   readonly targetState: StreamingSourceTarget
+  /** The names of the grids it targets, without regard to case. */
   readonly targetGrids: readonly string[]
+  /** `include` streams the grids `targetGrids` names, `exclude` every grid but those. */
   readonly targetBehavior: 'include' | 'exclude'
   /** Its shapes, each resolved; none for one sphere of each grid's loading range. */
   readonly shapes: readonly StreamingSourceShapeValues[]
@@ -33,8 +39,11 @@ export type CellTold = (event: Omit<StreamingCellEvent, 'model'>, placement: obj
  *  looking straight down heads —: what a query of the streaming's completion tests the camera's
  *  moves since the frame by. */
 export type SourceView = {
+  /** Where the camera stands, in the world. */
   eye: ArrayLike<number>
+  /** The direction the camera looks in, of unit length. */
   axis: ArrayLike<number>
+  /** The camera's up direction, of unit length, when the view has one. */
   up?: ArrayLike<number>
 }
 

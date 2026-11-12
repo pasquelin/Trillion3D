@@ -2,11 +2,11 @@ import { ceilDiv, floorLog2, nextPow2 } from '../../../../math/src/scalar/intege
 import { reversedMortonOffset } from '../../../../math/src/sequence/reversedMorton.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { SurfaceCacheSettings } from '../../contracts/surfaceCacheOptions.ts'
-import { MAX_RES_LEVEL, MIN_RES_LEVEL, distanceBin, mipDesc } from './cardResolution.ts'
+import { MAX_RES_LEVEL, MIN_RES_LEVEL, distanceBin, pagesAlong } from './cardResolution.ts'
 import { cardDistance } from './cardScene.ts'
 import { mipOf, type Vec3 } from './cardTypes.ts'
 import { surfaceCacheFrozen } from './lightingMath.ts'
-import { isMapped, type SurfaceCache, type SurfaceRequest } from './state.ts'
+import { isMapped, type HeldRequest, type SurfaceCache } from './state.ts'
 
 /**
  * THE FEEDBACK of the rays that read the cards, as the CPU takes it: an image or two after the rays
@@ -71,22 +71,27 @@ export interface Feedback {
 function nearestEye(cache: SurfaceCache, card: number, origins: readonly Vec3[]) {
   const box = cache.cards.at(card)
   let nearest = Infinity
-  for (const [x, y, z] of origins) nearest = Math.min(nearest, cardDistance(box, x, y, z))
+  for (let at = 0; at < origins.length; at++) {
+    const eye = origins[at]
+    nearest = Math.min(nearest, cardDistance(box, eye[0], eye[1], eye[2]))
+  }
   return nearest
 }
 
 /**
  * Takes the feedback into the cache: a page that is in the atlas and unlocked is read, at this
- * feedback frame; the others are requests, added to `requests` and counted into `histogram` (one
- * count for each of the bins of the distance).
+ * feedback frame; the others are requests, written over the requests `requests` holds from its first on — each held
+ * and written again by the next call — and counted into `histogram` (one count for each of the bins of the
+ * distance). How many it wrote.
  */
 export function feedbackRequests(
   cache: SurfaceCache,
   feedback: Feedback,
   origins: readonly Vec3[],
-  requests: SurfaceRequest[],
+  requests: HeldRequest[],
   histogram: Int32Array,
 ) {
+  let written = 0
   cache.stats.hiResPagesToAdd = 0
   const { words, capacity, bufferSize } = feedback
   const count = Math.min(words[0], capacity - 1)
@@ -98,10 +103,10 @@ export function feedbackRequests(
     if (!cache.cards.has(cardIndex)) continue
     const resLevel = clamp(first >>> 24, MIN_RES_LEVEL, MAX_RES_LEVEL)
     const card = cache.cards.at(cardIndex)
-    const desc = mipDesc(resLevel, card.resBiasX, card.resBiasY)
-    const column = clamp(second & 0xff, 0, desc.sizeInPagesX - 1)
-    const row = clamp((second >>> 8) & 0xff, 0, desc.sizeInPagesY - 1)
-    const localPage = column + row * desc.sizeInPagesX
+    const pagesX = pagesAlong(resLevel, card.resBiasX)
+    const column = clamp(second & 0xff, 0, pagesX - 1)
+    const row = clamp((second >>> 8) & 0xff, 0, pagesAlong(resLevel, card.resBiasY) - 1)
+    const localPage = column + row * pagesX
     const mip = mipOf(card, resLevel)
     const pageIndex = mip.spanSize > 0 ? mip.spanOffset + localPage : -1
     // A report says a ray read the page, however few it had: a page kept only while it passes the hits a request must would leave and be asked again for ever, a capture
@@ -115,7 +120,12 @@ export function feedbackRequests(
     const distance = nearestEye(cache, cardIndex, origins) + 2500 + 2500 * (1 - hits / bufferSize)
     const bin = distanceBin(distance)
     histogram[bin]++
-    requests.push({ card: cardIndex, resLevel, localPage, bin })
+    const request = (requests[written++] ??= { card: 0, resLevel: 0, localPage: 0, bin: 0 })
+    request.card = cardIndex
+    request.resLevel = resLevel
+    request.localPage = localPage
+    request.bin = bin
     cache.stats.hiResPagesToAdd++
   }
+  return written
 }

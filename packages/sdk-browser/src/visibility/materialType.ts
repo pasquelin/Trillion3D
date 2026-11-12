@@ -50,8 +50,17 @@ export const SUBSURFACE_MAP_BIT = SURFACE_MAP_FIELDS.indexOf('subsurfaceMap')
  *  at which it is gone — or `null` for a displacement that never fades, and the density of its
  *  texture coordinates. */
 export type SurfaceDisplacement = {
+  /**
+   * The distance, in the object's space, that the height 1 lies from the height `center` along the
+   * normal.
+   */
   readonly magnitude: number
+  /** The height that leaves the surface where it is, from 0 to 1. */
   readonly center: number
+  /**
+   * The on-screen size in pixels of the largest displacement at which it starts to fade and at
+   * which it is gone; `null` where it never fades.
+   */
   readonly fade: { readonly start: number; readonly end: number } | null
   /** The units of the object's space one unit of each of its eight texture-coordinate sets
    *  covers (`DisplacementWire`): the micro-triangles' map level follows it. 0 or absent reads 1. */
@@ -62,9 +71,13 @@ export type SurfaceDisplacement = {
  *  written from: its parameters, maps and graph, and how a blended one takes the fog, the clouds,
  *  the lighting and the shadows. */
 export type VisMaterial = {
+  /** The base colour, as linear RGB. */
   baseColor: [number, number, number]
+  /** How much the surface is metal, 0 to 1. */
   metalness: number
+  /** How rough the surface is, 0 (mirror) to 1 (matte). */
   roughness: number
+  /** Whether the lights shade the surface; false shows its base colour alone. */
   lit: boolean
   /** False keeps this material's colour outside the scene's fog. */
   fog?: boolean
@@ -81,7 +94,15 @@ export type VisMaterial = {
    *  light's shadow reaches it, and, from 0 to 1, whether the local lights' and the sun's are traced
    *  (above 0) or sampled once. */
   translucentLocalLightShadow?: boolean
+  /**
+   * How a blended surface reads the shadow of the local lights, from 0 to 1: above 0 the full
+   * trace, at 0 one sample of the light's map.
+   */
   translucentLocalLightShadowQuality?: number
+  /**
+   * How a blended surface reads the sun's shadow, from 0 to 1: above 0 the full trace, at 0 one
+   * sample of the sun's map.
+   */
   translucentDirectionalLightShadowQuality?: number
   /** How a blended surface is lit (`../materials/surface/surfaceModel.ts`, `TRANSLUCENCY_LIGHTING_CODE`):
    *  each light read for the pixel (`'forward'`), or, in a translucent or additive layer, from the translucency lighting volume
@@ -96,6 +117,9 @@ export type VisMaterial = {
   /** What the `opacityMask` output of its graph must reach to be drawn (`maskClipValueOf`), and whether
    *  it cuts by a dither of the output (`../materials/graph/maskProgram.ts`). */
   opacityMaskClipValue?: number
+  /**
+   * Whether the `opacityMask` output cuts by a dither of the output instead of a hard threshold.
+   */
   ditherOpacityMask?: boolean
   /** Whether a blended surface casts a shadow as dark as it is opaque (`Material.transparentShadow`; `materials/surface/transparentShadow.ts`). */
   transparentShadow?: boolean
@@ -123,6 +147,10 @@ export type VisMaterial = {
    *  grows no bound) and whether it is evaluated whatever its object says (`Object3D.evaluateWorldPositionOffset`,
    *  `worldPositionOffsetDisableDistance`, `worldPositionOffsetWritesVelocity`). */
   maxWorldPositionOffset?: number
+  /**
+   * Whether the `worldPositionOffset` output is evaluated whatever the object's switch and its
+   * distance say.
+   */
   alwaysEvaluateWorldPositionOffset?: boolean
   /** How far the temporal anti-aliasing trusts the history on its pixels (`RESPONSIVE_SHIFT`);
    *  `'off'`, or none, the normal accumulation. */
@@ -132,18 +160,29 @@ export type VisMaterial = {
   sky?: boolean
   /** Which faces it draws: the pipelines' culling, the row's face flags, the cut's cones. */
   side: Side
+  /** Pixels less opaque than this are dropped; 0 drops none. */
   alphaTest: number
+  /** The colour texture of the surface. */
   map?: Texture
+  /** The metalness texture of the surface, read per pixel. */
   metalnessMap?: Texture
+  /** The roughness texture of the surface, read per pixel. */
   roughnessMap?: Texture
+  /** The normal texture of the surface, read per pixel and scaled by `normalScale`. */
   normalMap?: Texture
+  /** Strength of the normal map; `normalScaleY` sets its second axis. */
   normalScale: number
+  /** Strength of the normal map's second axis. */
   normalScaleY: number
   /** `normalScaleY` in a frame read from vertex tangents, not rebuilt (`frameNormal.ts`). */
   tangentNormalScaleY?: number
+  /** The ambient-occlusion texture of the surface, read per pixel. */
   aoMap?: Texture
+  /** Strength of the ambient-occlusion map. */
   aoIntensity: number
+  /** The colour the surface gives off by itself, black by default. */
   emissive: [number, number, number]
+  /** Diffuse transmission tint of thin double-sided matter; black, the default, disables it. */
   subsurfaceColor?: [number, number, number]
   /** The opacity of its subsurface, 0 to 1, one where unsaid (`SUBSURFACE_OPACITY_MODEL_SHIFT`). */
   subsurfaceOpacity?: number
@@ -156,36 +195,58 @@ export type VisMaterial = {
   irisDistance?: number
   /** Whether its graph's `shadingModel` output decides its pixels' model (the material says `fromMaterialExpression`); unsaid, it does. */
   modelFromGraph?: boolean
+  /** The subsurface texture of the surface, read per pixel. */
   subsurfaceMap?: Texture
+  /** The glow texture of the surface, read per pixel. */
   emissiveMap?: Texture
   /** `KHR_materials_transmission.transmissionFactor`: the share of the background the surface lets through. */
   anisotropy?: number
+  /**
+   * The direction of the anisotropy, in radians from the tangent toward the bitangent; the red and
+   * green of `anisotropyMap` turn it further.
+   */
   anisotropyRotation?: number
+  /** The anisotropy texture: its red and green turn the direction, its blue scales `anisotropy`. */
   anisotropyMap?: Texture
+  /** The clear-coat texture, read per pixel. */
   clearcoatMap?: Texture
+  /** The varnish roughness texture, read per pixel. */
   clearcoatRoughnessMap?: Texture
+  /** The normal texture of the varnish, read per pixel. */
   clearcoatNormalMap?: Texture
+  /** Strength of the varnish's normal map on each axis, `[x, y]`. */
   clearcoatNormalScale?: readonly [number, number]
   /** `clearcoatNormalScale[1]` in a frame read from vertex tangents, not rebuilt (`frameNormal.ts`). */
   clearcoatTangentNormalScaleY?: number
   /** The cloth lobe (`../materials/surface/physicalLobes.ts`): 1 where the surface wears the cloth
    *  shading model, its fuzz colour, the cloth amount (the sheen roughness) and their maps. */
   sheen?: number
+  /** The colour of the cloth's fuzz, black by default. */
   sheenColor?: [number, number, number]
+  /** The cloth amount, 0 (the standard specular lobe) to 1 (the fuzz lobe alone). */
   sheenRoughness?: number
+  /** The fuzz colour texture of the cloth, read in sRGB. */
   sheenColorMap?: Texture
+  /** The cloth amount texture, read per pixel. */
   sheenRoughnessMap?: Texture
   /** The specular input of a dielectric (`KHR_materials_specular`): its reflectance at normal
    *  incidence is 0.08 of it (`surfaceF0`), 0.5 where a surface declares none. Its map's alpha scales
    *  it. Declared, it is read from the record whatever else the surface wears. */
   specularIntensity?: number
+  /** The specular texture: its alpha scales the specular (`specularIntensity`). */
   specularIntensityMap?: Texture
   /** The height map of a displaced surface and its numbers (`SurfaceDisplacement`): what the
    *  tessellation reads (`../visibility/tessellation/`); absent on a surface drawn flat. */
   displacementMap?: Texture
+  /**
+   * The numbers the height map is read by (`SurfaceDisplacement`); absent on a surface drawn flat.
+   */
   displacement?: SurfaceDisplacement
+  /** A clear varnish on top: 0 to 1. */
   clearcoat?: number
+  /** How rough the varnish is. */
   clearcoatRoughness?: number
+  /** How much light passes through, like glass: 0 to 1. */
   transmission: number
   /** `KHR_materials_ior.ior`, and the volume of `KHR_materials_volume`. `attenuationDistance` is 0
    *  when the glTF does not declare one: the volume then attenuates nothing. */
@@ -193,8 +254,11 @@ export type VisMaterial = {
   /** Whether the surface declares its ior (`KHR_materials_ior`, or the host's own field): only
    *  then does it refract: the default ior serves Fresnel, never a bend nobody asked for. */
   refracts?: boolean
+  /** How thick a see-through surface is, in the mesh's own units; a scaled placement scales it. */
   thickness: number
+  /** How far light goes inside the surface before it tints it; 0 attenuates nothing. */
   attenuationDistance: number
+  /** The tint light takes inside the surface, as RGB. */
   attenuationColor: [number, number, number]
   /** The material multiplies its base colour by the geometry's `color` attribute, when it has one. */
   vertexColors?: boolean
@@ -212,6 +276,7 @@ export type VisMaterial = {
   /** A dashed line's dash and gap along the line, in world units (`shader/lineWgsl.ts`,
    *  `lineDash`); absent on any other surface. */
   dashSize?: number
+  /** Length of the gap between two dashes, in world units along the line. */
   gapSize?: number
   /** A sprite's quad, which every raster turns to face the camera (`shader/spriteWgsl.ts`): its
    *  turn in the image in radians, and whether it shrinks with distance; absent on any other

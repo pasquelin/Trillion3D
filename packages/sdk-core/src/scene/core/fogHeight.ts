@@ -76,44 +76,50 @@ import {
 /** The sun's lobe in the fog: scattered toward the sun beyond `startDistance`, sharper the
  *  higher the `exponent`. */
 export interface SceneFogDirectional {
-  /** The lobe's sharpness, above 0: the light scattered is `max(0, ray · sun)^exponent`; 4 by
-   *  default. */
+  /** The lobe's sharpness, above 0: the light scattered is max(0, ray · sun)^exponent. Takes a
+   *  finite number above 0. @defaultValue 4 */
   exponent?: number
-  /** The distance along the ray, metres, before the sun's light is scattered; 100 by default. */
+  /** Distance along the ray in metres before the sun's light is scattered. Takes a finite number of
+   *  at least 0. @defaultValue 100 */
   startDistance?: number
-  /** The luminance scattered toward the sun, linear RGB, times the sun's own luminance; black by
-   *  default: only the atmosphere's sun light is then scattered. */
+  /** Luminance scattered toward the sun, linear RGB, times the sun's own; black scatters only the
+   *  atmosphere's sun light. Takes an array of 3 finite numbers, each of at least 0. @defaultValue
+   *  [0, 0, 0] */
   color?: LinearRgb
 }
 
 /** Height fog by its law (`fogHeight.ts`): density and falloff per metre, base 2.
  *  Every field has its default, `{}` is the default fog. */
 export interface SceneHeightFog {
-  /** The light the fog scatters by itself, linear RGB; black by default — an atmosphere then
-   *  gives it its colour. */
+  /** The light the fog scatters by itself, linear RGB; black lets an atmosphere give the fog its
+   *  colour. Takes an array of 3 finite numbers, each of at least 0. @defaultValue [0, 0, 0] */
   color?: LinearRgb
-  /** The density at `baseHeight`, per metre, ≥ 0; 0.002 by default. */
+  /** Density of the fog at baseHeight, per metre, at least 0. Takes a finite number of at least 0.
+   *  @defaultValue 0.002 */
   baseDensity?: number
-  /** How fast the density falls off with height, per metre, ≥ 0: it halves every `1 / falloff`
-   *  metres; 0.02 by default; 0 keeps it uniform. */
+  /** How fast the density falls off with height, per metre, at least 0: it halves every 1 / falloff
+   *  metres; 0 keeps it uniform. Takes a finite number of at least 0. @defaultValue 0.02 */
   falloff?: number
-  /** The height the density is `baseDensity` at, metres; 0 by default. */
+  /** Height in metres the density is baseDensity at. @defaultValue 0 */
   baseHeight?: number
-  /** The most of a surface's light the fog may hide, in [0, 1]; 1 by default. */
+  /** Most of a surface's light the fog may hide, 0 to 1. Takes a number from 0 to 1. @defaultValue
+   *  1 */
   maxOpacity?: number
-  /** The distance from the eye, metres, where the fog starts; 0 by default. */
+  /** Distance from the eye in metres where the fog starts. Takes a finite number of at least 0.
+   *  @defaultValue 0 */
   startDistance?: number
-  /** The distance from the eye, metres, past which there is no fog at all; 0, the default, none. */
+  /** Distance from the eye in metres past which there is no fog at all; 0, none. Takes a finite
+   *  number of at least 0. @defaultValue 0 */
   cutoffDistance?: number
   /** The sun's lobe. */
   directional?: SceneFogDirectional
-  /** The factor of the atmosphere's sky radiance the fog takes on, per channel, ≥ 0; white by
-   *  default. */
+  /** Factor of the atmosphere's sky radiance the fog takes on, per channel, at least 0. Takes an
+   *  array of 3 finite numbers, each of at least 0. @defaultValue [1, 1, 1] */
   skyContribution?: LinearRgb
   /** A second layer of fog, added to the first (`SceneSecondLayer`); none by default. */
   secondLayer?: SceneSecondLayer
-  /** The distance from the eye, metres on the horizontal, where the ray stops integrating the fog's
-   *  light and transmittance; 0, the default, none. */
+  /** Horizontal distance from the eye in metres where a ray stops integrating the fog's light and
+   *  transmittance; 0, none. Takes a finite number of at least 0. @defaultValue 0 */
   horizontalLimit?: number
   /** A cubemap the fog's colour is read from by direction (`SceneFogCubemap`); none by default. With
    *  one, the fog's `color` and the sun's lobe are not read: the cubemap, tinted, gives the colour. */
@@ -124,17 +130,17 @@ export interface SceneHeightFog {
   /** The fog blurred in the plane of the screen to stand for its multiple scattering
    *  (`SceneFogScreenSpaceScattering`): `true` for its defaults; off by default. */
   screenSpaceScattering?: boolean | SceneFogScreenSpaceScattering
-  /** Whether the views the page draws show the fog; true by default. */
+  /** Whether the views the page draws show the fog. @defaultValue true */
   inMainView?: boolean
   /** Whether the distant fog is laid over the sky of the sky light's real-time capture, and so
-   *  lights the scene through it; true by default. */
+   *  lights the scene through it. @defaultValue true */
   inSkyCapture?: boolean
-  /** Whether the scene the sky light captures from its own place (the source `capturedScene`)
-   *  shows the fog; true by default. */
+  /** Whether the scene the sky light captures from its own place (the source capturedScene) shows
+   *  the fog. @defaultValue true */
   inReflectionCaptures?: boolean
-  /** Whether the fog holds its light out: it draws black and punches a hole in the image's alpha by
-   *  its coverage instead of lighting the image. It takes effect with the alpha holdout
-   *  (`primitiveAlphaHoldout`, `propagateAlpha`, `../../contracts/filmOptions.ts`); false by default. */
+  /** Whether the fog holds its light out: drawn black, a hole punched in the image's alpha by its
+   *  coverage, where the alpha holdout is in effect (primitiveAlphaHoldout, propagateAlpha).
+   *  @defaultValue false */
   holdout?: boolean
   /** The sky light's capture as a light of the fog (`SceneSkyLightScattering`); none by default. */
   skyLightScattering?: SceneSkyLightScattering
@@ -144,12 +150,13 @@ export interface SceneHeightFog {
  *  the run's `fogReadsSkyLight` is on, the sky lighting is on in the view and the sky light has a
  *  cube. */
 export interface SceneSkyLightScattering {
-  /** How far the fog's in-scattering colour is the sky light's rather than its own: the two are
-   *  mixed by this share, and the sun's lobe fades by it; from 0 (none, the default), 1 the sky
-   *  light's alone. */
+  /** How far the fog's in-scattering colour is the sky light's rather than its own, from 0, none: 1
+   *  is the sky light's alone and the sun's lobe fades by it to nothing; above 1 the mix carries on
+   *  past the sky light's colour and the lobe turns dark, as the reference's does. Takes a finite
+   *  number of at least 0. @defaultValue 0 */
   strength?: number
-  /** The roughness the cube is read at, in [0, 1] (0.15 by default): the blur of the read, which
-   *  stands for the dispersion a phase function gives. */
+  /** Roughness the cube is read at, 0 to 1: the blur of the read, which stands for the dispersion a
+   *  phase function gives. Takes a number from 0 to 1. @defaultValue 0.15 */
   roughness?: number
 }
 
@@ -190,33 +197,75 @@ export interface ResolvedHeightFog {
  * the kinds the schema publishes (`../../llm/skySchema.ts`).
  */
 export const HEIGHT_FOG_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    colourSetting('color', [0, 0, 0]),
-    nonNegativeSetting('baseDensity', 0.002),
-    nonNegativeSetting('falloff', 0.02),
-    numberSetting('baseHeight', 0, ANY_NUMBER),
-    numberSetting('maxOpacity', 1, [0, 1]),
-    nonNegativeSetting('startDistance', 0),
-    nonNegativeSetting('cutoffDistance', 0),
-    linearRgbSetting('skyContribution', [1, 1, 1], atLeast(0)),
-    nonNegativeSetting('horizontalLimit', 0),
-    flagSetting('inMainView', true),
-    flagSetting('inSkyCapture', true),
-    flagSetting('inReflectionCaptures', true),
-    flagSetting('holdout', false),
-  ] as const))()
+  rulesOf({
+    /** The light the fog scatters by itself, linear RGB; black lets an atmosphere give the fog its
+     *  colour. Takes an array of 3 finite numbers, each of at least 0. @defaultValue [0, 0, 0] */
+    color: colourSetting('color', [0, 0, 0]),
+    /** Density of the fog at baseHeight, per metre, at least 0. Takes a finite number of at least
+     *  0. @defaultValue 0.002 */
+    baseDensity: nonNegativeSetting('baseDensity', 0.002),
+    /** How fast the density falls off with height, per metre, at least 0: it halves every 1 /
+     *  falloff metres; 0 keeps it uniform. Takes a finite number of at least 0. @defaultValue
+     *  0.02 */
+    falloff: nonNegativeSetting('falloff', 0.02),
+    /** Height in metres the density is baseDensity at. @defaultValue 0 */
+    baseHeight: numberSetting('baseHeight', 0, ANY_NUMBER),
+    /** Most of a surface's light the fog may hide, 0 to 1. Takes a number from 0 to 1.
+     *  @defaultValue 1 */
+    maxOpacity: numberSetting('maxOpacity', 1, [0, 1]),
+    /** Distance from the eye in metres where the fog starts. Takes a finite number of at least 0.
+     *  @defaultValue 0 */
+    startDistance: nonNegativeSetting('startDistance', 0),
+    /** Distance from the eye in metres past which there is no fog at all; 0, none. Takes a finite
+     *  number of at least 0. @defaultValue 0 */
+    cutoffDistance: nonNegativeSetting('cutoffDistance', 0),
+    /** Factor of the atmosphere's sky radiance the fog takes on, per channel, at least 0. Takes an
+     *  array of 3 finite numbers, each of at least 0. @defaultValue [1, 1, 1] */
+    skyContribution: linearRgbSetting('skyContribution', [1, 1, 1], atLeast(0)),
+    /** Horizontal distance from the eye in metres where a ray stops integrating the fog's light and
+     *  transmittance; 0, none. Takes a finite number of at least 0. @defaultValue 0 */
+    horizontalLimit: nonNegativeSetting('horizontalLimit', 0),
+    /** Whether the views the page draws show the fog. @defaultValue true */
+    inMainView: flagSetting('inMainView', true),
+    /** Whether the distant fog is laid over the sky of the sky light's real-time capture, and so
+     *  lights the scene through it. @defaultValue true */
+    inSkyCapture: flagSetting('inSkyCapture', true),
+    /** Whether the scene the sky light captures from its own place (the source capturedScene) shows
+     *  the fog. @defaultValue true */
+    inReflectionCaptures: flagSetting('inReflectionCaptures', true),
+    /** Whether the fog holds its light out: drawn black, a hole punched in the image's alpha by its
+     *  coverage, where the alpha holdout is in effect (primitiveAlphaHoldout, propagateAlpha).
+     *  @defaultValue false */
+    holdout: flagSetting('holdout', false),
+  }))()
 
 /** The fog's sun lobe by rule (`SceneFogDirectional`). */
 export const FOG_DIRECTIONAL_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    positiveSetting('exponent', 4),
-    nonNegativeSetting('startDistance', 100),
-    colourSetting('color', [0, 0, 0]),
-  ] as const))()
+  rulesOf({
+    /** The lobe's sharpness, above 0: the light scattered is max(0, ray · sun)^exponent. Takes a
+     *  finite number above 0. @defaultValue 4 */
+    exponent: positiveSetting('exponent', 4),
+    /** Distance along the ray in metres before the sun's light is scattered. Takes a finite number
+     *  of at least 0. @defaultValue 100 */
+    startDistance: nonNegativeSetting('startDistance', 100),
+    /** Luminance scattered toward the sun, linear RGB, times the sun's own; black scatters only the
+     *  atmosphere's sun light. Takes an array of 3 finite numbers, each of at least 0.
+     *  @defaultValue [0, 0, 0] */
+    color: colourSetting('color', [0, 0, 0]),
+  }))()
 
 /** The fog's sky light scattering by rule (`SceneSkyLightScattering`). */
 export const FOG_SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
-  rulesOf([nonNegativeSetting('strength', 0), numberSetting('roughness', 0.15, [0, 1])] as const))()
+  rulesOf({
+    /** How far the fog's in-scattering colour is the sky light's rather than its own, from 0, none:
+     *  1 is the sky light's alone and the sun's lobe fades by it to nothing; above 1 the mix
+     *  carries on past the sky light's colour and the lobe turns dark, as the reference's does.
+     *  Takes a finite number of at least 0. @defaultValue 0 */
+    strength: nonNegativeSetting('strength', 0),
+    /** Roughness the cube is read at, 0 to 1: the blur of the read, which stands for the dispersion
+     *  a phase function gives. Takes a number from 0 to 1. @defaultValue 0.15 */
+    roughness: numberSetting('roughness', 0.15, [0, 1]),
+  }))()
 
 /** The defaults of a height fog: its rules', and no second layer. The fog of the sky module's level
  *  is another object, placed lower and denser (`HEIGHT_FOG_LEVEL`); this one is the default of every

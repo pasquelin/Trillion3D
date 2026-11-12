@@ -62,7 +62,7 @@ export const MARK_IMAGE_SHADER = wgslProgram(
  *  each frame; none where there is no downsampling. */
 fn downsampledJitter(coord:vec2u,factor:u32)->vec2u{
  if(factor<=1u){return vec2u(0u);}
- return fourRooksJitter(coord,bounce.frame.z);
+ return fourRooksJitter(coord,bounce.frame.x);
 }
 @compute @workgroup_size(${MARK_GROUP},${MARK_GROUP})
 fn markImage(@builtin(global_invocation_id) id:vec3u){
@@ -76,7 +76,7 @@ fn markImage(@builtin(global_invocation_id) id:vec3u){
  let z=textureLoad(sceneDepth,vec2i(pixel),0);
  // Reverse depth: nothing drawn is at zero.
  if(z<=0.0){return;}
- let dither=interleavedGradientNoise(vec2f(pixel),f32(bounce.frame.z%8u));
+ let dither=interleavedGradientNoise(vec2f(pixel),f32(bounce.frame.x%8u));
  markPointBiased(worldAt(vec2f(pixel)+vec2f(0.5),z),dither,0u);
 }`,
   [WORLD_AT_WGSL, markPoint(I.marks), interleavedGradientNoise, fourRooksJitter],

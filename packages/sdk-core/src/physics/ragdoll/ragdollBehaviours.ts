@@ -96,8 +96,11 @@ export type RagdollWay = (typeof RAGDOLL_WAYS)[number]
 /** A point by the body: `right` and `front` of where it stands, `up` from its soles, each in its
  *  heights. */
 export interface RagdollBodyPoint {
+  /** How far to the right of where the body stands, in the body's heights. */
   readonly right: number
+  /** How far up from its soles, in the body's heights. */
   readonly up: number
+  /** How far in front of where the body stands, in the body's heights. */
   readonly front: number
 }
 
@@ -264,9 +267,11 @@ export const RAGDOLL_STIMULI = ['none', 'shove', 'tip', 'hit'] as const
 export interface RagdollBehaviour {
   /** Its name, kept: what `Ragdoll.perform` takes and a page links to. */
   readonly id: string
+  /** The group of behaviours it belongs to (`RAGDOLL_FAMILIES`). */
   readonly family: RagdollFamily
   /** What it does, one sentence. */
   readonly summary: string
+  /** What starts the row: a reflex, a shot, a call, a setting, a joint, an act or a tuning group. */
   readonly trigger: RagdollTrigger
   /** What `Ragdoll.perform` takes for it, by name, each with its default. */
   readonly params: Readonly<Record<string, RagdollParam>>
@@ -284,6 +289,7 @@ export interface RagdollBehaviour {
   readonly events: readonly (typeof RAGDOLL_EVENTS)[number][]
   /** The state it is in `within` seconds after. */
   readonly ends: RagdollState
+  /** The time in seconds after its start at which the body is in `ends`. */
   readonly within: number
 }
 

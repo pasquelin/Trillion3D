@@ -119,6 +119,9 @@ export function packedFromBindings(byBinding: Bound, worlds: View, frames: View)
     rootCount: worldCount,
     pageUrlOf: () => undefined,
     cutLinks: [],
+    // The shares are the host's readiness's: the double reads their bits where the frame words'
+    // shifts lead each page (`infoShift`).
+    shares: [],
     // The bindings name no group above a root: the double places none.
     parentNodes: new Map(),
     // The bindings hold the worlds, not the host's placements.

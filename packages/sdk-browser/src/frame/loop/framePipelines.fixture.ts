@@ -4,7 +4,8 @@ import { startProgramsAhead } from './framePipelines.ts'
 import { settledRt } from './hold.fixture.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { createWebgpuShadePipelines } from '../../visibility/passes/shadePipelines.ts'
-import type { ShadeCensus } from '../../visibility/passes/shadeCensus.ts'
+import type { ClassKeys, ShadeCensus } from '../../visibility/passes/shadeCensus.ts'
+import type { SurfaceRow } from '../../geometry/rows/surfaceRow.ts'
 import type { GraphSurface } from '../../materials/graph/surfaceProgram.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
@@ -34,7 +35,8 @@ export async function preparedAhead({ rt, land }: Landing) {
 }
 
 /** A census whose classes and emission the test sets, taken anew once moved: no class a displaced
- *  surface draws under, no surface that carries a lobe. */
+ *  surface draws under, no surface that carries a lobe, no surface worn whose rows a value written
+ *  in place would move (`keysAs` names none). */
 export function census(keys: number[], emits = false) {
   let stale = false
   return {
@@ -45,6 +47,8 @@ export function census(keys: number[], emits = false) {
     lobed: false,
     surfaces: [] as GraphSurface[],
     revision: 0,
+    keysAs: (_surface: object, _row: SurfaceRow, into: ClassKeys) =>
+      void (into.keys.length = into.displaced.length = 0),
     moved: () => void (stale = true),
     retake: () => (stale ? !(stale = false) : false),
   } satisfies ShadeCensus

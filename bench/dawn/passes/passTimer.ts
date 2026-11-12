@@ -27,12 +27,14 @@ function attachments(kind: TimedPass['kind'], descriptor: unknown) {
 const RING = 2
 
 /** One window's timestamps and the passes they time; what its slots held when it was last read,
- *  and the number of the frame it times now. */
+ *  and the number of the frame it times now. `floor`: the greatest stamp the window has read back,
+ *  ns — a slot at or below it holds no stamp of the frame now open (`readPasses`). */
 type Window = {
   set: GPUQuerySet
   resolved: GPUBuffer
   slot: number
   engineTimed: boolean
+  floor: bigint
   passes: ({ label: string; kind: TimedPass['kind']; at: number } & PassWork)[]
   memory: ReturnType<typeof createSlotMemory>
   frame: number
@@ -41,9 +43,11 @@ type Window = {
 /** `stamps` with each timestamp no pass of this frame wrote set to zero, the mark `readPasses`
  *  reads as none: a pass the driver skipped (an empty one) leaves its slots holding what the
  *  window's last frame wrote there, a time of no pass of this frame — the engine's rule
- *  (`slotMemory.ts`). */
-function unwrittenAsZero(stamps: BigInt64Array, stale: Stale) {
-  for (let slot = 0; slot < stamps.length; slot++) if (stale(slot, stamps[slot]!)) stamps[slot] = 0n
+ *  (`slotMemory.ts`) —, and a stamp at or below `floor` (ns, the window's greatest read before) is
+ *  an earlier frame's. Every slot is shown to `stale`, which keeps what it now holds. */
+function unwrittenAsZero(stamps: BigInt64Array, stale: Stale, floor: bigint) {
+  for (let slot = 0; slot < stamps.length; slot++)
+    if (stale(slot, stamps[slot]!) || stamps[slot]! <= floor) stamps[slot] = 0n
   return stamps
 }
 
@@ -74,8 +78,9 @@ function notWholeOf(
   return pass === undefined ? null : { cause: 'half', pass }
 }
 
-/** The pass timer of one device; `quiet` runs the bench's own commands uncounted. */
-export function createPassTimer(quiet: <T>(work: () => T) => T) {
+/** The pass timer of one device; `quiet` runs the bench's own commands uncounted, `read` reads a
+ *  window's resolved stamps back. */
+export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBuffer) {
   let device: GPUDevice | null = null,
     ring: Window[] = [],
     next = 0,
@@ -129,8 +134,9 @@ export function createPassTimer(quiet: <T>(work: () => T) => T) {
     recordOf: (pass: object) => records.get(pass),
     /** The label a followed pass was begun with. */
     labelOf: (pass: object) => labels.get(pass),
-    /** Opens a frame's window on `on`, the device the engine draws with: the next of the ring's windows, which
-     *  the handle names for its `close`. A window is reused once the frame before last has been closed. */
+    /** Opens a frame's window on `on`, the device the engine draws with: the next of the ring's
+     *  windows, which the handle names for its `close`. A window is reused once the frame before
+     *  last has been closed: every stamp written since lies above what that close read (`floor`). */
     open(on: GPUDevice) {
       if (device !== on)
         quiet(() => {
@@ -143,6 +149,7 @@ export function createPassTimer(quiet: <T>(work: () => T) => T) {
             }),
             slot: 0,
             engineTimed: false,
+            floor: 0n,
             passes: [],
             memory: createSlotMemory(CAPACITY),
             frame: 0,
@@ -167,11 +174,13 @@ export function createPassTimer(quiet: <T>(work: () => T) => T) {
           const encoder = on.createCommandEncoder({ label: 'bench timestamps' })
           encoder.resolveQuerySet(s, 0, count, from, 0)
           on.queue.submit([encoder.finish()])
-          return readGpuBuffer(on, from, count * 8)
+          return read(on, from, count * 8)
         }))!.buffer,
       )
-      const written = unwrittenAsZero(stamps, memory.read(frame))
-      return readPasses(written, passes, notWholeOf(engineTimed, written, passes))
+      const floor = handle.floor
+      for (const stamp of stamps) if (stamp > handle.floor) handle.floor = stamp
+      const written = unwrittenAsZero(stamps, memory.read(frame), floor)
+      return readPasses(written, passes, notWholeOf(engineTimed, written, passes), floor)
     },
   }
 }

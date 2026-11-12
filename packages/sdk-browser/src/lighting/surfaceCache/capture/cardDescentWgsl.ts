@@ -106,9 +106,9 @@ export const CARD_DESCENT_SHAPE: DescentShape = {
   subtreeNeeded: 'cardNeeded(node,w)',
   cameraSubtree: false,
   floor: 'none',
-  cellOutside: 'cardCellOutside',
+  cellOutside: 'cardCellOutside(lo,hi)',
   priority: 'cardPriority(node,w)',
-  asks: '!cardLeafWhole(first,node.pageCount)',
+  asks: '!cardLeafWhole(records,node.pageCount)',
   resets: '',
 }
 
@@ -190,11 +190,9 @@ fn cardNeeded(node:CullNode,w:u32)->bool{
  if(node.maxParentError<0.0){return true;}
  return cardPixels(w,node.maxParentError)>params.threshold;
 }
-/** Whether every page of a leaf is resident: a page drawn whole asks the streaming for nothing. */
-fn cardLeafWhole(first:u32,count:u32)->bool{
- for(var k=0u;k<count;k++){if(!isResident(first+k)){return false;}}
- return true;
-}
+/** Whether every page of a leaf, from cluster record \`first\` (\`infoOf\`), is resident: a page drawn
+ *  whole asks the streaming for nothing. */
+fn cardLeafWhole(first:u32,count:u32)->bool{return bitRange(0u,first,count,true);}
 /** A kept leaf's request priority, of a shadow view's category as in the reference: the further the error its pages replace reaches
  *  over the threshold, the higher, as a view's (\`leafPriority\`). */
 fn cardPriority(node:CullNode,w:u32)->u32{
@@ -249,7 +247,7 @@ fn cardEmitPage(i:u32,w:u32){
  }
  let pose=worldsWorld(w);
  let scale=maxAxisScale(worldsLinear(w));
- let childIn=childResident(i);
+ let childIn=childResident(n);
  var v=cardFirstView(w);
  while(v<params.views&&cardPlace(v)==w){
   let view=v;

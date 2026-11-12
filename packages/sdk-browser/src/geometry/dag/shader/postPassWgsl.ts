@@ -16,7 +16,7 @@ fn postClusterStep(s:u32){
  let at=postClusterAt(s);
  let i=flagAt(at);let w=flagAt(at+1u);
  deformReach=reachOf(w);let r=recordOf(i,w);
- if(boxSight(boxMin(r),boxMax(r),w)==BOX_SEEN){drawCluster(i,w,r,clusterAt(r));return;}
+ if(boxSight(boxMin(r),boxMax(r),w)==BOX_SEEN){drawCluster(i,w,infoOf(i,w),r,clusterAt(r));return;}
  atomicAdd(&out.postHidden,1u);
 }
 /** Held cluster \`s\`, judged by this pyramid: seen, drawn; the triangles it draws summed in the

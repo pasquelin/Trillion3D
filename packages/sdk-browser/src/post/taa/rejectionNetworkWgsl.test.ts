@@ -24,18 +24,7 @@ test('the shading rejection of two texels a lane runs 512 invocations over colum
   assert.equal(rejectShadingLanes(2), 512)
   assert.equal(rejectShadingLanes(4), 256)
   for (const rows of [2, 4] as const) {
-    const text = wgslSource(
-      rejectShadingShader(
-        'rgba8unorm',
-        'rgba16float',
-        false,
-        'buffer',
-        'buffer',
-        undefined,
-        false,
-        rows,
-      ),
-    )
+    const text = wgslSource(rejectShadingShader('rgba8unorm', false, undefined, false, rows))
     assert.match(text, new RegExp(`@workgroup_size\\(${rejectShadingLanes(rows)}\\)`))
     assert.match(text, new RegExp(`alias Px=array<vec4f,${rows}>;`))
     assert.match(text, new RegExp(`alias Column=array<vec4f,${rows + 2}>;`))

@@ -90,7 +90,9 @@ const ownTerm = ({ skyMeshCapture, customDepthCapture }: ViewOverrides) =>
 function taaConverging(rt: WebgpuPagesRuntime) {
   const frame = rt.gpu.temporal?.frame
   if (!taaRuns(rt) || !frame) return false
-  if (rt.context.drawConverged === true) return true
+  // The analysis drawn on the step the targets hold while the programs of the one asked compile: the
+  // view draws on until it swaps to it, its history starting again there (`drawnWork`).
+  if (rt.context.drawConverged === true || frame.swapPending) return true
   // The noise's final image is drawn on a converged history only (`beginNoiseImage`), and moves the jitter on: the view is held
   // on it, until a change clears it.
   if (rt.run.gate?.hold?.noise?.final) return false

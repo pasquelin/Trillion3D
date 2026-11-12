@@ -25,12 +25,21 @@ import { resolveSkyLightCubemap, type SkyLightCubemap } from '../modules/sky/sky
  * - `ambientCubemapIntensity` (1, from 0): the scale of the cube's light, which multiplies the tint.
  */
 export const AMBIENT_CUBEMAP_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegative('ambientCubemapTintRed', 1),
-    nonNegative('ambientCubemapTintGreen', 1),
-    nonNegative('ambientCubemapTintBlue', 1),
-    nonNegative('ambientCubemapIntensity', 1),
-  ] as const))()
+  rulesOf({
+    /** The red of the tint the ambient cubemap's light is multiplied by, from 0, 1 by default: a
+     *  linear colour, written as its three channels beside ambientCubemapTintGreen and
+     *  ambientCubemapTintBlue. Takes a finite number of at least 0. @defaultValue 1 */
+    ambientCubemapTintRed: nonNegative('ambientCubemapTintRed', 1),
+    /** The green of the tint the ambient cubemap's light is multiplied by, from 0, 1 by default.
+     *  Takes a finite number of at least 0. @defaultValue 1 */
+    ambientCubemapTintGreen: nonNegative('ambientCubemapTintGreen', 1),
+    /** The blue of the tint the ambient cubemap's light is multiplied by, from 0, 1 by default.
+     *  Takes a finite number of at least 0. @defaultValue 1 */
+    ambientCubemapTintBlue: nonNegative('ambientCubemapTintBlue', 1),
+    /** The scale of the ambient cubemap's light, from 0, 1 by default; it multiplies the tint.
+     *  Takes a finite number of at least 0. @defaultValue 1 */
+    ambientCubemapIntensity: nonNegative('ambientCubemapIntensity', 1),
+  }))()
 
 /** The least side of the cube, in texels: its mip chain (`../lighting/ambientCubemapMips.ts`) must reach past the four mips the hemisphere's convolution sits above the last. */
 const AMBIENT_CUBEMAP_MIN_SIZE = 16

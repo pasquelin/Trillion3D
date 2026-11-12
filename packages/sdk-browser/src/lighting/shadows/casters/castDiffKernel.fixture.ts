@@ -1,7 +1,9 @@
 // The diff kernel of the instances' boxes, run in JavaScript on the shipped text, and two boxes the tests move placements between.
 import { CAST_DIFF_WGSL } from './castDiffWgsl.ts'
 import { CAST_HEADER_WORDS, CAST_RECORD_WORDS, CAST_STATE_WORDS } from './castChanges.ts'
-import { ROOT_BOX_DOUBLES } from '../../../placement/roots/rootWorldSends.ts'
+import { ROOT_BOX_AXES, ROOT_BOX_DOUBLES } from '../../../placement/roots/rootWorldSends.ts'
+import { packDoubles } from '../../../../../math/src/float/splitDouble.ts'
+import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 import { ROOT_SECTION, rootWordsLength } from './rootWordsWgsl.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
@@ -15,6 +17,20 @@ const bits = new Float32Array(1),
   asBits = new Uint32Array(bits.buffer)
 const floatOf = (word: number) => ((asBits[0] = word), bits[0])
 const bitsOf = (x: number) => ((bits[0] = x), asBits[0])
+
+/** The words of a root's world box as the roots pass writes them (`ROOT_BOX_DOUBLES` doubles, each its high word then its
+ *  low), for the bounds `[lo, hi]` (none for `null`): the bounds, then the oriented box of the same bounds along the
+ *  world's axes — its centre (doubles 7..9), its half axes (nine singles from double 11). */
+export function boxWords(box: number[] | null) {
+  const words = new Uint32Array(ROOT_BOX_DOUBLES * 2)
+  if (!box) return words
+  packDoubles(words, 0, box, 0, 6)
+  const centre = [0, 1, 2].map((a) => (box[a]! + box[3 + a]!) / 2)
+  packDoubles(words, 14, centre)
+  const singles = new Float32Array(words.buffer, ROOT_BOX_AXES * 8, 10)
+  for (let c = 0; c < 3; c++) singles[3 * c + c] = (box[3 + c]! - box[c]!) / 2
+  return words
+}
 
 /** The diff kernel over `ROOTS` placements, run in JavaScript on the shipped text, in a buffer of
  *  words with room for `room` (a growth leaves room past them): its boxes and
@@ -32,7 +48,10 @@ export function diffKernel(roots: number, records = 16, room = roots) {
   const castChanges = new Array<number>(CAST_HEADER_WORDS + records * CAST_RECORD_WORDS).fill(0)
   // The arrivals: a bit a placement, `diff.arrivals` saying whether any is set.
   const arrived = new Array<number>(Math.max(1, Math.ceil(roots / 32))).fill(0)
-  const diff = { roots, quiet: 0, views: 1, arrivals: 0 }
+  const diff = { quiet: 0, views: 1, arrivals: 0, pad: 0 }
+  // The walk: every placement, or those `ranks` lists (`castDiffList.ts`).
+  const params = { rootCount: roots, listed: roots, whole: 1, pad: 0 }
+  const ranks: number[] = []
   const text = CAST_DIFF_WGSL.replace(/const BOX_SLACK:f32=[^;]+;/, 'const BOX_SLACK:f32=0.0;')
   const run = shaderRun<{
     castDiff: (id: number[], n: number[]) => void
@@ -40,6 +59,8 @@ export function diffKernel(roots: number, records = 16, room = roots) {
   }>(text, ['castDiff', 'castInstanceState'], {
     ...wgslConstants(text),
     diff,
+    params,
+    ranks,
     rootBoxes,
     rootWorlds,
     rootWords,
@@ -54,33 +75,71 @@ export function diffKernel(roots: number, records = 16, room = roots) {
     },
     atomicStore: (p: { set: (v: number) => void }, v: number) => p.set(v),
   })
+  /** `arrivals` told to the kernels, a bit a rank. */
+  const arrive = (arrivals: readonly number[]) => {
+    arrived.fill(0)
+    for (const rank of arrivals) arrived[rank >> 5]! |= 1 << (rank & 31)
+    diff.arrivals = arrivals.length ? 1 : 0
+  }
+  /** `entry` a thread an entry of `walk` — every one of `held` placements without one —, as
+   *  `castDiff.ts` dispatches it. */
+  const walkOver = (
+    entry: 'castDiff' | 'castInstanceState',
+    held: number,
+    walk?: readonly number[],
+  ) => {
+    params.rootCount = held
+    params.whole = walk ? 0 : 1
+    params.listed = walk ? walk.length : held
+    ranks.length = 0
+    if (walk) appendAll(ranks, walk)
+    for (let j = 0; j < params.listed; j++) run[entry]([j, 0, 0], [params.listed, 1, 1])
+  }
   return {
-    /** The diff's memory, `CAST_STATE_WORDS` words a placement. */
+    /** The diff's memory, `CAST_STATE_WORDS` words a placement; its list; the placements' words. */
     castState,
+    castChanges,
+    rootWords,
+    /** Placement `r`'s world turned to `x` along one of its doubles, its box as it was. */
+    world(r: number, x: number) {
+      rootWorlds[r * 16 + 12] = double(x)
+    },
+    /** The placements the words hold (`vsmRootCount`): past them a placement reads no word. */
+    count(n: number) {
+      rootWords[rootWords.length - 1] = n
+    },
+    /** A frame's kernels as `castDiff.ts` encodes them, its list emptied first: the diff, then the
+     *  state per view, each where `ask` runs it, over `ask.roots` placements or those `ask.walk` lists. */
+    frame(ask: {
+      diff: boolean
+      state: boolean
+      quiet: boolean
+      roots: number
+      views: number
+      arrivals: readonly number[]
+      walk?: readonly number[]
+    }) {
+      castChanges.fill(0)
+      diff.quiet = ask.quiet ? 1 : 0
+      diff.views = ask.views
+      arrive(ask.arrivals)
+      if (ask.diff) walkOver('castDiff', ask.roots, ask.walk)
+      if (ask.state) walkOver('castInstanceState', ask.roots, ask.walk)
+    },
     /** Placement `r` at the box `[lo, hi]` (none for `null`) with `word`, its offset stopping at
      *  `disableSq`. */
     place(r: number, box: number[] | null, word = 0, disableSq = 0) {
-      const at = r * ROOT_BOX_DOUBLES
-      for (let k = 0; k < 6; k++) rootBoxes[at + k] = double(box ? box[k] : 0)
-      // The oriented box of the same bounds, along the world's axes: the centre (doubles 7..9), the
-      // half axes (nine singles from double 11).
-      const centre = box ? [0, 1, 2].map((a) => (box[a]! + box[3 + a]!) / 2) : [0, 0, 0]
-      for (let a = 0; a < 3; a++) rootBoxes[at + 7 + a] = double(centre[a]!)
-      const half = box ? [0, 1, 2].map((a) => (box[3 + a]! - box[a]!) / 2) : [0, 0, 0]
-      const singles = new Uint32Array(10)
-      const view = new Float32Array(singles.buffer)
-      for (let c = 0; c < 3; c++) view[3 * c + c] = half[c]!
-      for (let k = 0; k < 5; k++) rootBoxes[at + 11 + k] = [singles[2 * k]!, singles[2 * k + 1]!]
+      const words = boxWords(box)
+      for (let k = 0; k < ROOT_BOX_DOUBLES; k++)
+        rootBoxes[r * ROOT_BOX_DOUBLES + k] = [words[2 * k]!, words[2 * k + 1]!]
       rootWords[r] = word
       rootWords[ROOT_SECTION.distance * room + r] = bitsOf(disableSq)
     },
     /** The instances' state per view over every placement, `arrivals` the ranks that arrived since
      *  it last ran; returns the state words (`ROOT_SECTION.state`) it wrote for the rootWords. */
     state(arrivals: number[] = []) {
-      arrived.fill(0)
-      for (const rank of arrivals) arrived[rank >> 5]! |= 1 << (rank & 31)
-      diff.arrivals = arrivals.length ? 1 : 0
-      for (let r = 0; r < roots; r++) run.castInstanceState([r, 0, 0], [roots, 1, 1])
+      arrive(arrivals)
+      walkOver('castInstanceState', roots)
       return rootWords.slice(ROOT_SECTION.state * room, ROOT_SECTION.state * room + roots)
     },
     /** The offset facts of each record in the list so far, those the instances' state appended
@@ -98,10 +157,8 @@ export function diffKernel(roots: number, records = 16, room = roots) {
     step(quiet = false, arrivals: number[] = []) {
       castChanges.fill(0)
       diff.quiet = quiet ? 1 : 0
-      arrived.fill(0)
-      for (const rank of arrivals) arrived[rank >> 5]! |= 1 << (rank & 31)
-      diff.arrivals = arrivals.length ? 1 : 0
-      for (let r = 0; r < roots; r++) run.castDiff([r, 0, 0], [roots, 1, 1])
+      arrive(arrivals)
+      walkOver('castDiff', roots)
       const out = [],
         facts = []
       for (let k = 0; k < Math.min(castChanges[0], records); k++) {

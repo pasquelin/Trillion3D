@@ -19,6 +19,9 @@ import { fakeHizDepth } from './shadows/vsm/hizDepth.fixture.ts'
 import { createLightFunctionStandIns } from './lightFunction/standIns.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { sunFogResources } from './fog/sunFunction/frame.ts'
+import { createDeferredPlaceholders } from './deferred/setup.ts'
+import { vsmOrStandIns } from './shadows/vsm/frame/vsmConsumers.ts'
+import { projectedMaps } from './shadows/vsm/frame/vsmConsumers.fixture.ts'
 
 /** What an image gives the volume's passes on the kit's device: the image of the test camera at
  *  the settings `settings` names, a depth texture, the pyramid where `hiz`, the light buffer, its
@@ -142,6 +145,29 @@ test('every resource a pass’s group names exists: a real device refuses a grou
         `binding ${entry.binding} of ${group.layout.label}`,
       )
   volume.dispose()
+})
+
+test('the volume is handed the maps without the pool’s edge bounds and binds none, the blends granted them or not', async () => {
+  for (const storage of [8, 10]) {
+    const limits = { maxStorageBuffersPerShaderStage: storage }
+    const { gpu, volume } = await started(fakeDevice({ timed: true, limits }))
+    const placeholders = createDeferredPlaceholders(gpu.device)
+    const maps = projectedMaps(gpu.device, placeholders)
+    // What the frame hands the fog (`fogInputs.ts`); its programs, compiled on the kit's device, declare no bound.
+    const vsm = vsmOrStandIns(maps, placeholders)
+    assert.equal('edges' in vsm, false, `${storage}: the bounds handed`)
+    const before = gpu.bindGroups.length
+    volume.encode(new ComputeRun().begin(gpu.device.createCommandEncoder()), {
+      ...volumeInput(gpu),
+      vsm,
+    })
+    const made = gpu.bindGroups.slice(before)
+    assert.equal(made.length, 3, 'one group a program')
+    for (const group of made)
+      for (const { resource } of group.entries)
+        assert.notEqual((resource as GPUBufferBinding).buffer, maps.edges, `${storage}: bound`)
+    volume.dispose()
+  }
 })
 
 test('the frame is sent by what changed: an image whose frame is the last one’s sends nothing', async () => {

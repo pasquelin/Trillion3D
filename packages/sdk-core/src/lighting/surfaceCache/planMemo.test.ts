@@ -9,7 +9,8 @@ import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { meshCardsFromBounds } from './boundsCards.ts'
 import { cardLimits, cardResLevel, viewerDistance } from './cardResolution.ts'
 import type { Vec3 } from './cardTypes.ts'
-import { lawSlack, limitsStamp } from './planMemo.ts'
+import { sameDecisions } from './fullWalk.fixture.ts'
+import { lawSlack } from './planMemo.ts'
 import { setPlacement } from './placements.ts'
 import { createSurfaceCache, type SurfaceCache } from './state.ts'
 import { updateSurfaceCache } from './update.ts'
@@ -39,23 +40,6 @@ function scene(count: number) {
   return cache
 }
 
-/** What the law decides in `cache` after an image: each card's wanted level, the level its coarsest mip was made
- *  for and whether it is in the atlas, the texels wanted, the requests counted, and the pages the image captures. */
-function decided(cache: SurfaceCache, pages: readonly unknown[]) {
-  const cards: number[] = []
-  for (let index = 0; index < cache.cards.length; index++)
-    if (cache.cards.has(index)) {
-      const card = cache.cards.at(index)
-      cards.push(index, card.desiredLockedResLevel, card.desiredOnLastAlloc, Number(card.visible))
-    }
-  return JSON.stringify({
-    cards,
-    texels: cache.stats.desiredTexels,
-    asked: cache.stats.lockedCardsToUpdate,
-    pages,
-  })
-}
-
 /** The eyes of image `i`, centimetres: a slow walk in, a sway, a stop, a second eye, a jump. */
 function eyesAt(i: number): Vec3[] {
   const walk: Vec3 = [-15000 + Math.min(i, 400) * 20, 170, Math.sin(i / 40) * 600]
@@ -72,27 +56,17 @@ function settingsAt(i: number) {
   return settings
 }
 
-/** Plays `images` images on two copies of `scene`: one that keeps the law's memos, one that forgets them before each
- *  image; `before(i, cache)` changes both alike before image `i`. Each image must decide the same on both. */
-function sameDecisions(
-  make: () => SurfaceCache,
-  images: number,
+/** A play of the eyes `eyes`, under the settings `settingsOf`, `before(i, cache)` changing the scene before image
+ *  `i`. */
+const play = (
   eyes: (i: number) => Vec3[],
   settingsOf: (i: number) => typeof settings = () => settings,
-  before: (i: number, cache: SurfaceCache) => void = () => {},
-) {
-  const [memo, whole] = [make(), make()]
-  for (let i = 0; i < images; i++) {
-    for (const cache of [memo, whole]) before(i, cache)
-    // The whole side's mesh cards keep no slack before each image: every card is asked, as before the memo.
-    for (let at = 0; at < whole.meshCards.length; at++)
-      if (whole.meshCards.has(at)) whole.meshCards.at(at).lawSlack = 0
-    const view = { origins: eyes(i), orthographic: false, reach: 20000 }
-    const a = updateSurfaceCache(memo, settingsOf(i), view)
-    const b = updateSurfaceCache(whole, settingsOf(i), view)
-    assert.equal(decided(memo, a.pages), decided(whole, b.pages), `image ${i}`)
-  }
-}
+  before?: (i: number, cache: SurfaceCache) => void,
+) => ({
+  view: (i: number) => ({ origins: eyes(i), orthographic: false, reach: 20000 }),
+  settings: settingsOf,
+  before,
+})
 
 /** A cache of one box of 4 metres, its centre `x` metres along from the origin. */
 function oneBox(x: number) {
@@ -116,7 +90,7 @@ function moved(cache: SurfaceCache, id: number, factor: number, offset: Vec3 = [
 }
 
 test('an image that skips the settled mesh cards decides as one that asks the law about every card', () => {
-  sameDecisions(() => scene(400), 600, eyesAt, settingsAt)
+  sameDecisions(() => scene(400), 600, play(eyesAt, settingsAt))
 })
 
 test('a placement that grows where it stands is asked again, though the eye did not move', () => {
@@ -124,11 +98,13 @@ test('a placement that grows where it stands is asked again, though the eye did 
   sameDecisions(
     oneBox(10),
     80,
-    () => [[0, 170, 0]],
-    undefined,
-    (i, cache) => {
-      if (i === 60) moved(cache, 0, 3)
-    },
+    play(
+      () => [[0, 170, 0]],
+      undefined,
+      (i, cache) => {
+        if (i === 60) moved(cache, 0, 3)
+      },
+    ),
   )
 })
 
@@ -137,12 +113,14 @@ test('a placement that moves keeps its answers only while the eye stays within t
   sameDecisions(
     oneBox(10),
     140,
-    () => [[0, 170, 0]],
-    undefined,
-    (i, cache) => {
-      if (i >= 60 && i < 120) moved(cache, 0, 1, [0.01, 0, 0])
-      if (i === 120) moved(cache, 0, 1, [-1, 0, 0])
-    },
+    play(
+      () => [[0, 170, 0]],
+      undefined,
+      (i, cache) => {
+        if (i >= 60 && i < 120) moved(cache, 0, 1, [0.01, 0, 0])
+        if (i === 120) moved(cache, 0, 1, [-1, 0, 0])
+      },
+    ),
   )
 })
 
@@ -155,7 +133,42 @@ test('an eye that goes away is told, though the one left did not move', () => {
           [3900, 170, 0],
         ]
       : [[0, 170, 0]]
-  sameDecisions(oneBox(40), 80, eyes)
+  sameDecisions(oneBox(40), 80, play(eyes))
+})
+
+test('a placement whose axes stand a hair off a right angle asks the law again once its eye left the slack in its space', () => {
+  // An x axis 9e-5 off the y axis, a placement still (`cardScene.ts`): a step of the eye along x and y together is
+  // longer in the space of its mesh cards than in the world, by some 4.5e-5 of it.
+  const k = 4
+  const world = [k, k * 9e-5, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1]
+  const view = (eye: Vec3) => ({ origins: [eye], orthographic: false, reach: 60000 })
+  const start: Vec3 = [-900, -900, 150]
+  const along = [Math.SQRT1_2, Math.SQRT1_2, 0]
+  let beyond = 0
+  for (let step = 0; step <= 100; step++) {
+    const cache = createSurfaceCache(settings)
+    setPlacement(cache, 0, { world, cards: UNIT_CARDS })
+    for (let i = 0; i < 40; i++) updateSurfaceCache(cache, settings, view(start))
+    const { lawSlack: slack, rotation: r } = cache.meshCards.at(0)
+    assert.ok(slack > 1 && slack < Infinity, `asked, its answers held for ${slack} cm`)
+    // From 1e-4 short of the slack to the slack itself, by millionths of it.
+    const go = slack * (1 - 1e-4 + step * 1e-6)
+    updateSurfaceCache(
+      cache,
+      settings,
+      view([start[0] - go * along[0], start[1] - go * along[1], 150]),
+    )
+    let travel = 0
+    for (let row = 0; row < 3; row++)
+      travel += (go * (r[row * 3] * along[0] + r[row * 3 + 1] * along[1])) ** 2
+    if (Math.sqrt(travel) <= slack) continue
+    beyond++
+    assert.ok(
+      cache.stats.cardsAsked > 0,
+      `a step of ${go} cm, ${Math.sqrt(travel)} in its space past ${slack}`,
+    )
+  }
+  assert.ok(beyond > 20, `${beyond} steps past the slack in its space`)
 })
 
 test("a card's slack is a span over which the law says one level", () => {
@@ -208,16 +221,5 @@ test('a slack under a bound larger than the distance holds where the law reads, 
         `case ${k}`,
       )
     }
-  }
-})
-
-test('the stamp of the limits moves with each of them, and only then', () => {
-  const cache = createSurfaceCache(settings)
-  const limits = cardLimits(settings, false, 20000)
-  const first = limitsStamp(cache, limits)
-  assert.equal(limitsStamp(cache, { ...limits }), first, 'the same limits')
-  for (const key of Object.keys(limits) as (keyof typeof limits)[]) {
-    const before = limitsStamp(cache, limits)
-    assert.notEqual(limitsStamp(cache, { ...limits, [key]: limits[key] + 1 }), before, key)
   }
 })

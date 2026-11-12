@@ -44,7 +44,7 @@ export const MAX_CARDS_PER_MESH = MAX_MESH_CARDS
 /** The least distance of a card from the eye its resolution is taken at. */
 const NEAREST_DISTANCE = 100
 /** The distance the bins start at: nearer requests all fall in the first. */
-const BIN_BASE_DISTANCE = 1000
+export const BIN_BASE_DISTANCE = 1000
 /** The bias of the proportion of a card is held to the levels there are above the least. */
 const MAX_BIAS = 8
 /** The greatest integer a bin is counted from, a distance the way a signed 32-bit word holds it. */
@@ -177,6 +177,14 @@ export interface MipDesc {
   readonly subAllocation: boolean
 }
 
+/** The virtual pages along one axis of the mip of `resLevel` of a card whose axis lies `bias` levels below it
+ *  (`MipDesc.sizeInPagesX`, `sizeInPagesY`), with no description made: one up to the level of a page, twice as many
+ *  each level past it. */
+export const pagesAlong = (resLevel: number, bias: number) =>
+  2 **
+  (Math.max(clamp(resLevel - bias, MIN_RES_LEVEL, MAX_RES_LEVEL), SUB_ALLOCATION_RES_LEVEL) -
+    SUB_ALLOCATION_RES_LEVEL)
+
 /**
  * The mip of `resLevel` of a card whose axes lie `biasX` and `biasY` levels below it. A mip whose
  * either axis is over the level of one page is cut into pages of 127 texels (and each axis is at
@@ -188,8 +196,8 @@ export function mipDesc(resLevel: number, biasX: number, biasY: number): MipDesc
   if (resLevelX > SUB_ALLOCATION_RES_LEVEL || resLevelY > SUB_ALLOCATION_RES_LEVEL) {
     resLevelX = Math.max(resLevelX, SUB_ALLOCATION_RES_LEVEL)
     resLevelY = Math.max(resLevelY, SUB_ALLOCATION_RES_LEVEL)
-    const sizeInPagesX = 2 ** (resLevelX - SUB_ALLOCATION_RES_LEVEL)
-    const sizeInPagesY = 2 ** (resLevelY - SUB_ALLOCATION_RES_LEVEL)
+    const sizeInPagesX = pagesAlong(resLevel, biasX)
+    const sizeInPagesY = pagesAlong(resLevel, biasY)
     return {
       resLevelX,
       resLevelY,

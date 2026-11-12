@@ -15,7 +15,12 @@ type NoPlace = 'no-free-slot'
  *  `packages/asset-compiler-rust/src/compiler/pages/bundles.rs`) —, each holding one ROOT PAGE:
  *  the root cover's, or an HLOD cell's while its actor is loaded. It grows as the cells hold more
  *  (`../../../frame/io/memory.ts`, `growWebgpuRootRegion`). */
-export type RootSlots = { readonly slots: number; readonly bytes: number }
+export type RootSlots = {
+  /** How many grains the root region holds. */
+  readonly slots: number
+  /** The bytes of each grain: the widest root page's. */
+  readonly bytes: number
+}
 /** No root region: the root pages take streaming slots. */
 export const NO_ROOT_SLOTS: RootSlots = { slots: 0, bytes: 0 }
 

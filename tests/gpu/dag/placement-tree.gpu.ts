@@ -45,7 +45,7 @@ test('the GPU cut through the placement tree is its oracle’s, pose by pose', a
     }),
   )
   cases.forEach(({ name, packed, uniforms }, k) => {
-    const oracle = evaluateDagSelectionKernel(packed, uniforms)
+    const oracle = evaluateDagSelectionKernel(packed, uniforms, [])
     assert.equal(readings[k].overflow, 0, `${name}: no list overflows`)
     assert.deepEqual(
       readings[k].drawn,

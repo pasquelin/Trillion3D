@@ -59,13 +59,75 @@ function shadersOf(text: string) {
 
 const DEFINITION = /(?:const|let)\s+(\w+)\s*(?::[^=]+)?=\s*['"`]/
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** A constant the engine builds labels on: `export const VSM_PASS_PREFIX = 'vsm.'`. */
+const PREFIX = /(?:const|let)\s+(\w+)\s*(?::[^=]+)?=\s*['"`]([\w ]+\.)['"`]/
+/** A begin of a pass, the encoder's or a compute run's (`steps.pass(…)`, `lazyComputePass.ts`). */
+const OPENS = /begin(?:Render|Compute)Pass|\.pass\(/
+
+/** The prefix constants of each list of sources, `[value, name]`, read once a list. */
+const prefixes = new WeakMap<readonly [string, string][], [string, string][]>()
+function prefixesOf(sources: readonly [string, string][]) {
+  let held = prefixes.get(sources)
+  if (!held) {
+    held = sources.flatMap(([, text]) =>
+      [...text.matchAll(new RegExp(PREFIX, 'g'))].map(([, name, value]): [string, string] => [
+        value!,
+        name!,
+      ]),
+    )
+    prefixes.set(sources, held)
+  }
+  return held
+}
+
+/** The line of `lines` that begins a pass labelled `constant`: a begin naming it, or naming a
+ *  descriptor that holds it (`const PASS: GPUComputePassDescriptor = { label: CONSTANT }`); -1 for none. */
+function opensWith(lines: readonly string[], constant: string) {
+  const holder = new RegExp(`(?:const|let)\\s+(\\w+)[^=]*=\\s*\\{\\s*label:\\s*${constant}\\b`)
+  const names = [constant, ...lines.flatMap((line) => holder.exec(line)?.slice(1, 2) ?? [])]
+  const naming = names.map((held) => new RegExp(`\\b${held}\\b`))
+  return lines.findIndex((line) => OPENS.test(line) && naming.some((held) => held.test(line)))
+}
+
+/** Where a pass labelled `constant` is begun (`opensWith`): in `home`, the file that defines it, or,
+ *  when it is `exported`, in a file of `sources` that imports it; null where none begins one. */
+function openerOf(
+  sources: readonly [string, string][],
+  constant: string,
+  home: readonly [string, string],
+  exported: boolean,
+): PassSource | null {
+  const imports = new RegExp(`import\\s*(?:type\\s*)?\\{[^}]*\\b${constant}\\b`)
+  const others = exported
+    ? sources.filter(([file, text]) => file !== home[0] && imports.test(text))
+    : []
+  for (const [file, text] of [home, ...others]) {
+    const lines = linesOf(file, text),
+      at = opensWith(lines, constant)
+    if (at >= 0) return { file, line: at + 1, fn: functionAt(lines, at), shaders: shadersOf(text) }
+  }
+  return null
+}
+
+/** The ends of `stem` after each prefix constant it starts with, `[constant, end]`. */
+const builtOn = (sources: readonly [string, string][], stem: string) =>
+  prefixesOf(sources)
+    .filter(([value]) => stem.startsWith(value) && stem.length > value.length)
+    .map(([value, prefix]): [string, string] => [prefix, stem.slice(value.length)])
 
 /** Where one pass is encoded, among `sources`, or null. A line names the pass when it holds its
- *  label as a literal (`label: 'vsm.afterRaster'`) or defines a constant with it; a label built from
+ *  label as a literal (`label: 'vsm.afterRaster'`) or defines a constant with it, the label's own
+ *  text or built on a prefix constant (`${VSM_PASS_PREFIX}projection`); a label built from other
  *  parts (`${prefix}.cull`) is found by its last part in a label of the same folder. */
 function sourceOf(sources: readonly [string, string][], name: string): PassSource | null {
-  const stem = labelStem(name)
-  const literal = new RegExp(`['"\`](?:Trillion3D )?${escape(stem)}(?:['"\`]| \\d|\\s?\\$\\{)`)
+  const stem = labelStem(name),
+    built = builtOn(sources, stem)
+  const spelled = [
+    `['"\`](?:Trillion3D )?${escape(stem)}`,
+    ...built.map(([prefix, end]) => `\`\\$\\{${prefix}\\}${escape(end)}`),
+  ]
+  const literal = new RegExp(`(?:${spelled.join('|')})(?:['"\`]| \\d|\\s?\\$\\{)`)
+  const needles = [stem, ...built.map(([, end]) => end)]
   const [head, ...rest] = stem.split('.')
   const part = rest.length ? new RegExp(`label.*\\.${escape(rest.at(-1)!)}\\b`) : null
   const named = (line: string, file: string, byPart: boolean) =>
@@ -76,12 +138,16 @@ function sourceOf(sources: readonly [string, string][], name: string): PassSourc
   for (const byPart of [false, true])
     for (const [file, text] of sources) {
       // A file that holds not even the label's stem (or its last part) names nothing: not split.
-      if (!text.includes(byPart ? (rest.at(-1) ?? stem) : stem)) continue
+      if (byPart ? !text.includes(rest.at(-1) ?? stem) : !needles.some((n) => text.includes(n)))
+        continue
       const lines = linesOf(file, text)
       const at = lines.findIndex((line) => named(line, file, byPart))
       if (at < 0) continue
       // A constant (`const TAA_PASS = '…'`): the encoder is a file that begins a pass with it.
       const constant = DEFINITION.exec(lines[at])?.[1]
+      const exported = /^\s*export\b/.test(lines[at])
+      const opener = constant && openerOf(sources, constant, [file, text], exported)
+      if (opener) return opener
       const users = constant
         ? sources.filter(([, other]) => other.includes(constant) && BEGINS.test(other))
         : []

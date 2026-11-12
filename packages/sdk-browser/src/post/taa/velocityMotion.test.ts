@@ -123,7 +123,7 @@ test('the reprojection dilates the stage’s vectors by the closest surface its 
   const code = (x: number, y: number) => x + 1 + (y + 1) * 4
   const run = (offset: Vec, word: number) =>
     shaderRun<{ dilatedVector: (texel: Vec) => Vec }>(
-      reprojectShader('rgba8unorm'),
+      reprojectShader('rgba16float'),
       ['dilatedVector'],
       {
         view: movedView(),

@@ -7,11 +7,10 @@ import {
   isImageSize,
   mipSize,
   nextPow2,
-  slotsWithin,
   uniqueSortedInPlace,
 } from './integers.ts'
 import { hasBit, setBit } from './bits.ts'
-import { lastAtMost, lastTrue } from './search.ts'
+import { bucketsOf, lastAtMost, lastAtMostIn, lastTrue } from './search.ts'
 import { HALTON_SWEEP, haltonSpan } from '../sequence/sweep.fixture.ts'
 
 test('nextPow2 is exact on its whole domain: each power, either side of it, and reals', () => {
@@ -59,6 +58,24 @@ test('lastAtMost is lastTrue over a sorted array, with repeats and either end', 
           `${sorted} at ${value}`,
         )
     }
+})
+
+test('lastAtMostIn is lastAtMost for every value, whatever the shift and the spread', () => {
+  for (let length = 1; length <= 12; length++)
+    for (let seed = 0; seed < 30; seed++)
+      for (let shift = 0; shift <= 4; shift++) {
+        const sorted: number[] = []
+        for (let i = 0, value = 0; i < length; i++) sorted.push((value += (seed * (i + 1)) % 7))
+        const span = sorted[length - 1] + 5,
+          buckets = bucketsOf(sorted, span, shift)
+        assert.equal(buckets.length, Math.ceil(span / 2 ** shift))
+        for (let value = 0; value < span; value++)
+          assert.equal(
+            lastAtMostIn(sorted, buckets, shift, value),
+            lastAtMost(sorted, value),
+            `${sorted} at ${value}, shift ${shift}`,
+          )
+      }
 })
 
 test('lastTrue: past 2^31 the division does not wrap', () => {
@@ -127,22 +144,6 @@ test('isImageSize holds two safe integers of one or more, and nothing else', () 
     [2 ** 53, 1],
   ])
     assert.equal(isImageSize(w, h), false, `${w} × ${h}`)
-})
-
-test('slotsWithin is the largest power of two of slots the bytes hold, as the doubling loop found it', () => {
-  const doubled = (bytes: number, slotBytes: number) => {
-    const fit = Math.floor(bytes / slotBytes)
-    if (fit < 1) return 0
-    let slots = 1
-    while (slots * 2 <= fit) slots *= 2
-    return slots
-  }
-  const sizes = [-12, 0, 1, 11, 12, 13, 24, 47, 48, 1000, 2 ** 27, 2 ** 31 - 1, 2 ** 40 + 5]
-  for (const slotBytes of [1, 4, 12])
-    for (const b of sizes) assert.equal(slotsWithin(b, slotBytes), doubled(b, slotBytes), `${b}`)
-  assert.equal(slotsWithin(2 ** 36 - 1, 1), 2 ** 35)
-  assert.equal(slotsWithin(Infinity, 12), Infinity)
-  assert.equal(slotsWithin(NaN, 12), 0)
 })
 
 test('floorLog2 is the bits an unsigned 32-bit integer spans less one, as the WGSL bitLength: -1 for 0', () => {

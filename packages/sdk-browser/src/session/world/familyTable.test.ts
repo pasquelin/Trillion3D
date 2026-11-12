@@ -22,7 +22,10 @@ import { ruledAccessors } from './ruledAccessors.ts'
 import { createWorldSettings } from './settings.ts'
 import { worldImageSettings, worldSceneSettings } from './worldFamilySettings.ts'
 
-const PROBE_RULES = rulesOf([flagSetting('probeOn', true), numberSetting('probeSize', 4, [1, 8])])
+const PROBE_RULES = rulesOf({
+  probeOn: flagSetting('probeOn', true),
+  probeSize: numberSetting('probeSize', 4, [1, 8]),
+})
 const table: FamilyTable = {
   ...SETTING_FAMILIES,
   probe: { rules: PROBE_RULES, group: 'effects', world: 'image' },

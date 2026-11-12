@@ -1,7 +1,7 @@
 import { clearedAttachment } from '../lighting/deferred/fullscreen.ts'
 import { skyLightReadOf } from '../frame/render/skyLightState.ts'
 import { bindForwardReflection } from '../lighting/reflections/group.ts'
-import { blendEntries, blendGroupsOf } from './identity.ts'
+import { blendEntries, blendGroupsOf, keptBlendGroup } from './identity.ts'
 import { waterRank } from './plan/planCull.ts'
 import { markDrawn } from './translucency.ts'
 import { createBlendOverdraw } from './overdraw.ts'
@@ -13,7 +13,8 @@ import { modulatesScene } from '../materials/surface/materialBlending.ts'
 import { noTransmissiveInView } from './expand/expansionFrame.ts'
 import { DISPLAY_MASK_GROUP, type DisplayFilter } from './display/displayFilter.ts'
 import { BLEND_RECT_BINDINGS } from '../gpu/bind/bindLayout.ts'
-import { blendGroupLayouts, blendLayoutsFor } from './groupLayouts.ts'
+import { blendLayoutsFor } from './groupLayouts.ts'
+import { grantsRectPictures } from '../gpu/core/rectPictures.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { activeResponsive } from '../frame/prepare/responsiveTarget.ts'
 import { holdoutPassOn } from '../frame/prepare/alphaHoldout.ts'
@@ -62,19 +63,13 @@ function blendBindGroup(rt: WebgpuPagesRuntime, device: GPUDevice) {
 
 /** The same group on the layout of the display-filtered pipelines (`blendGroupLayouts`): without the rectangle lights' pictures where that layout holds none. */
 function filteredBlendGroup(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  const entries = (blendGroupsOf(rt).identity.entries[0] ??= blendEntries(rt))
-  return device.createBindGroup({
-    layout: blendLayoutsFor(
-      device,
-      !!rt.vis.blendPipelines?.world.objectShadow,
-      oitProgramsWanted(
-        !!rt.vis.blendPipelines?.world.oit,
-        device,
-        rt.vis.blendPipelines?.world.objectShadow,
-      ),
-    ).filtered,
-    entries: entries.filter(notRectPicture),
-  })
+  const world = rt.vis.blendPipelines?.world
+  const { filtered } = blendLayoutsFor(
+    device,
+    !!world?.objectShadow,
+    oitProgramsWanted(!!world?.oit, device, world?.objectShadow),
+  )
+  return keptBlendGroup(rt, device, filtered, notRectPicture)
 }
 const notRectPicture = ({ binding }: GPUBindGroupEntry) =>
   binding !== BLEND_RECT_BINDINGS.atlas && binding !== BLEND_RECT_BINDINGS.sampler
@@ -95,11 +90,12 @@ export function litBlendPipelines(
   return rt.vis.blendPipelines!.lit(lights, rt.blendState.lobed, rt.run.gate)
 }
 
-/** The bind group every item shares in the image (group 0), made once per identity: the one a pass that draws
- *  the blend's programs without its runs — the water's composite — binds. */
+/** @internal The bind group every item shares in the image (group 0), made once per identity: the one the runs are
+ *  drawn with where their pass names no group of its own (`drawBlendRuns`, `group`). Read by vsmConsumers.test.ts. */
 export function sharedBlendGroup(rt: WebgpuPagesRuntime, device: GPUDevice, filtered = false) {
   const { identity, sharedGroups, filteredGroups } = blendGroupsOf(rt)
-  return filtered && !blendGroupLayouts(device).pictures
+  // The filtered layout is another where it holds no pictures (`blendGroupLayouts`).
+  return filtered && !grantsRectPictures(device)
     ? (filteredGroups[identity.slot] ??= filteredBlendGroup(rt, device))
     : (sharedGroups[identity.slot] ??= blendBindGroup(rt, device))
 }

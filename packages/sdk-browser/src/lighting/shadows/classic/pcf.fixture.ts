@@ -7,9 +7,10 @@
  * square of it corrects the filter's blur (`overBlurCorrection`). A cascade fades into the next over the length of its fade (`cascadeBlend`).
  */
 
-/** The visibility one texel of stored depth `stored` gives a receiver at `depth`, both in the map's depth units: 0 where the caster is well in front, 1 where behind, a ramp of the transition `scale` between. */
+/** The visibility one texel of stored depth `stored` gives a receiver at `depth`, both in the map's reversed depth (greater nearer the light): 0 where the caster is
+ *  well in front, 1 where behind, a ramp of the transition `scale` between, taken on the depths' difference. */
 export const transitionVisibility = (stored: number, depth: number, scale: number) =>
-  Math.min(Math.max(stored * scale - (depth * scale - 1), 0), 1)
+  Math.min(Math.max(1 - (stored - depth) * scale, 0), 1)
 
 /** The weights of the six texels a side of a 5 by 5 window along one axis, where the position's fraction between its texel and the next is `fraction`. */
 export const pcfWeights = (fraction: number) => [1 - fraction, 1, 1, 1, 1, fraction]

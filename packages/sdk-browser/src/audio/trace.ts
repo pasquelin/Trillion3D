@@ -19,7 +19,14 @@ export interface SoundTraceHit {
 }
 
 /** A point, as `{ x, y, z }`. */
-export type TracePoint = { readonly x: number; readonly y: number; readonly z: number }
+export type TracePoint = {
+  /** The x coordinate, in metres. */
+  readonly x: number
+  /** The y coordinate, in metres. */
+  readonly y: number
+  /** The z coordinate, in metres. */
+  readonly z: number
+}
 
 /** One line asked: from, to, the node it passes through, and who hears its answer or its refusal. */
 type Line = {

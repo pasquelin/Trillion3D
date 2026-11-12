@@ -4,34 +4,13 @@
 // them all leaves. Too many writes, or one that names no root, poll them all.
 import test, { afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { SURFACE_CACHE_RULES } from '../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
-import { createSurfaceCache } from '../../../../sdk-core/src/lighting/surfaceCache/state.ts'
-import type { MeshCards } from '../../../../sdk-core/src/lighting/meshCardsFile.ts'
 import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
-import { createCardPlacements, type CardRoot } from './placements.ts'
+import type { CardRoot } from './placements.ts'
+import { MESH_SEVEN, cacheOf, disposeMade, placementsOf, root } from './placements.fixture.ts'
 
 /** Placements of the mesh, two primitives each: twice as many roots. */
 const PLACED = 2048
-
-const cards = {
-  mesh: 7,
-  hlodCell: false,
-  mostlyTwoSided: false,
-  min: [-1, -1, -1],
-  max: [1, 1, 1],
-  cards: [
-    {
-      origin: [0, 0, 0],
-      extent: [1, 1, 0.1],
-      axisX: [1, 0, 0],
-      axisY: [0, 1, 0],
-      axisZ: [0, 0, 1],
-      direction: 5,
-    },
-  ],
-} satisfies MeshCards
 
 /** A primitive of mesh 7 standing at `x` metres. */
 const primitive = (x: number): CardRoot => ({
@@ -41,10 +20,7 @@ const primitive = (x: number): CardRoot => ({
   worn: { surface: { version: 0, transparent: false, emissive: [0, 0, 0] } },
 })
 
-const made: ReturnType<typeof createCardPlacements>[] = []
-afterEach(() => {
-  for (const placements of made.splice(0)) placements.dispose()
-})
+afterEach(disposeMade)
 
 /** `PLACED` placements, each the two primitives of rank `2i` and `2i + 1` at `10 i` metres — or
  *  those of `roots` —; `sync()` polls them and says how many it brought level. `whole`: every sync
@@ -53,9 +29,8 @@ function forest(
   roots = Array.from({ length: PLACED * 2 }, (_, rank) => primitive(10 * (rank >> 1))),
   whole = false,
 ) {
-  const cache = createSurfaceCache(resolveSettings(SURFACE_CACHE_RULES, {}))
-  const placements = createCardPlacements([cards])
-  made.push(placements)
+  const cache = cacheOf()
+  const placements = placementsOf([MESH_SEVEN])
   let polled = 0,
     channels = 0
   const sync = () => {
@@ -111,4 +86,28 @@ test('more writes than half the placements, or one naming no root, poll them all
   assert.equal(sync(), PLACED)
   move(roots, 1, 1)
   assert.equal(sync(), 1, 'a few again: those alone')
+})
+
+test('the placements the writes name are told in the order a poll of them all tells them', () => {
+  /** The ids of the cache's placements in their order, once ranks 3 then 1 are shown again by writes that name
+   *  them, `whole` adding a write of no rank. */
+  const told = (whole: boolean) => {
+    const cache = cacheOf()
+    const placements = placementsOf([])
+    const roots: (CardRoot & { hidden?: boolean })[] = [0, 5, 10, 15].map((x) => root(x, true))
+    placements.sync(cache, roots, 0, () => 1, true, 0)
+    for (const at of [0, 1, 2, 3]) roots[at].hidden = true
+    rootWritten()
+    placements.sync(cache, roots, 0, () => 1, true, 0)
+    for (const at of [3, 1]) {
+      roots[at].hidden = false
+      rootWritten(at)
+    }
+    if (whole) rootWritten()
+    placements.sync(cache, roots, 0, () => 1, true, 0)
+    return { ids: [...cache.placements.keys()], polled: placements.polled }
+  }
+  const [named, all] = [told(false), told(true)]
+  assert.deepEqual(named.ids, all.ids)
+  assert.deepEqual([named.polled, all.polled], [2, 4])
 })

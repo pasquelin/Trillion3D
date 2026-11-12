@@ -28,18 +28,19 @@ export const FRAME_TABLE: RecordLayout = {
 
 /** The words of a placement's `Row`, as `primitiveFrameWords` lays them: the root the descent starts
  *  from, the record shift that leads its pages to their shared records, the never-culled mark, its
- *  first page — what its shared nodes' pages are counted from —, the open counts it holds of its
- *  own (`heldOpen.ts`), its page count and the shift that leads its pages to their cluster records
- *  (`info/clusterInfoLayout.ts`), then
+ *  first page — what its shared nodes' pages are counted from —, a spare word, its page count and
+ *  the shift that leads its pages to their cluster records (`info/clusterInfoLayout.ts`) — its
+ *  share's, which its residency and its readiness are held for (`readiness.ts`) —, then
  *  the distances it is drawn at (`DagRoot.drawDistance`): the bits of two floats, the nearest and
  *  the farthest, both 0 for none; then, when it is an instance of an assembly
  *  (`DagRoot.rootParent`), the node of the node table that holds the error and the ball of the
- *  group that replaces its root, in the space of its primitive (`NODE_PARENT`), else `NO_INDEX`. */
+ *  group that replaces its root, in the space of its primitive (`NODE_PARENT`), else `NO_INDEX`.
+ *  Word 4 is spare, always 0: the words past it lie where every program that reads a row — the
+ *  rays', the scene trace's, the path tracer's — reads them. */
 export const ROOT_WORD = 0,
   RECORD_SHIFT_WORD = 1,
   MARK_WORD = 2,
   PAGE_BASE_WORD = 3,
-  HELD_BY_WORD = 4,
   PAGE_COUNT_WORD = 5,
   INFO_SHIFT_WORD = 6,
   DRAW_NEAR_WORD = 7,

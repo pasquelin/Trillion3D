@@ -51,6 +51,7 @@ import { joinsResponsive } from '../frame/prepare/responsiveTarget.ts'
 import { pickKeyOf, worldVariant } from '../frame/prepare/contractLight.ts'
 import { sameVariant, type BlendVariant } from './variant.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
+import { stageVariant } from '../diagnostic/experiments/gpuVariant.ts'
 
 /** Why the transparent pass cannot take a surface where the session stands, said by name; none
  *  when it can. */
@@ -273,7 +274,11 @@ async function layersCompiled(rt: WebgpuPagesRuntime, copies: readonly BlendCopy
   // already, every build and every write of their records widening them by them
   // (`programsResponsive`, `refreshBlendScene`).
   const responsive = joinsResponsive(rt, copies),
-    widened = reachedBy(itemsOf(rt, copies), responsive, rt.context.diagnosticGpuVariant)
+    widened = reachedBy(
+      itemsOf(rt, copies),
+      responsive,
+      stageVariant(rt.context.diagnosticGpuVariant),
+    )
   // The program prepared is its own once landed; where it and its stand-in were refused, the one the pass draws with.
   await Promise.all([
     blendPipelines.lit(key, lobed).prepare(widened),

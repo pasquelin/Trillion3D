@@ -170,7 +170,7 @@ test("the session's own setters refuse the same way: by the field's name, once, 
 })
 
 test('a value read as the world opens is read of a rule so marked alone', () => {
-  const rules = rulesOf([flagSetting('plain', false)])
+  const rules = rulesOf({ plain: flagSetting('plain', false) })
   assert.throws(() => readAtOpen(rules, {}, 'plain'), /plain is read as the world opens/)
 })
 

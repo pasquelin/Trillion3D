@@ -13,10 +13,16 @@ export type Timeline = {
   width: number
 }
 
+/** A pixel of the images and its colour in each. */
+type Sample = { x: number; y: number; onePass: number[]; perLight: number[]; open: number[] }
+
 export type Reading = {
   errors: string[]
-  /** Pixels the shadow darkens by more than 40 levels of luminance, in each path. */
+  /** Pixels the shadow darkens by more than `DARKENED_LEVELS` of luminance, in each path. */
   darkened: { onePass: number; perLight: number }
+  /** The pixels one path's shadow darkens and the other leaves lit (`darkenedApartOf`): their count and the first `SAMPLES` with the
+   *  three images' colours. */
+  darkenedApart: { count: number; samples: Sample[] }
   /** The one-pass image against the per-light one: differing pixels and the greatest channel difference. */
   against: { differing: number; maxChannelError: number }
   /** Where the two images differ: pixels the per-light one draws darker and brighter, and the pixels that differ where neither
@@ -36,7 +42,7 @@ export type Reading = {
     box: [number, number, number, number] | null
     inShadow: number
     inCone: number
-    samples: { x: number; y: number; onePass: number[]; perLight: number[]; open: number[] }[]
+    samples: Sample[]
   }
   /** Each world's timeline before its capture: a different count of drawn images is a different phase of every frame-driven noise. */
   timelines: { open: Timeline; onePass: Timeline; perLight: Timeline; again: Timeline }
@@ -59,24 +65,76 @@ const SAMPLES = 8
 /** A pixel that `open` (no shadow) draws brighter than this is in the spot's cone, the hemisphere light alone drawing the rest. */
 const CONE_LUMINANCE = 40
 
+/** Levels of luminance past which the shadow darkens a pixel against `open`. */
+const DARKENED_LEVELS = 40
+
+/**
+ * The share of the light's term the masks' quantisation may take off a lit pixel (`per-light-shadow.gpu.ts`, THE BOUND): the one-pass
+ * mask holds a share to within 1/15 (its four bits), the per-light one to within 1/255 (its root in eight). The light's term is part of
+ * the open pixel, and the display curve, concave over the spot's lit cone where a shadow darkens a pixel past `DARKENED_LEVELS`, shows a
+ * loss of that share of the light as no more than that share of the pixel's level: a path that darkens a pixel by no more leaves it lit.
+ */
+const QUANTISED_SHARE = 1 / 15 + 1 / 255
+
+/** How many levels of luminance the pixel at byte `i` of `image` is darker than in `open`. */
+const darkeningAt = (image: Uint8Array, open: Uint8Array, i: number) =>
+  luminance(open[i], open[i + 1], open[i + 2]) - luminance(image[i], image[i + 1], image[i + 2])
+
+/** Whether the shadow darkens the pixel at byte `i` of `image` by more than `DARKENED_LEVELS` of luminance against `open`. */
+const darkenedAt = (image: Uint8Array, open: Uint8Array, i: number) =>
+  darkeningAt(image, open, i) > DARKENED_LEVELS
+
+/** Whether `image` leaves the pixel at byte `i` lit: darker than in `open` by no more than the masks' quantisation (`QUANTISED_SHARE`). */
+const litAt = (image: Uint8Array, open: Uint8Array, i: number) =>
+  darkeningAt(image, open, i) <= QUANTISED_SHARE * luminance(open[i], open[i + 1], open[i + 2])
+
+const rgb = (image: Uint8Array, i: number) => [image[i], image[i + 1], image[i + 2]]
+
+/** The pixel at byte `i` of images `width` pixels to a row, with its colour in each. */
+const sampleAt = (
+  i: number,
+  width: number,
+  onePass: Uint8Array,
+  perLight: Uint8Array,
+  open: Uint8Array,
+): Sample => ({
+  x: (i / 4) % width,
+  y: Math.floor(i / 4 / width),
+  onePass: rgb(onePass, i),
+  perLight: rgb(perLight, i),
+  open: rgb(open, i),
+})
+
 export const darkenedBy = (shadowed: Uint8Array, open: Uint8Array) => {
   let n = 0
-  for (let i = 0; i < open.length; i += 4)
-    if (
-      luminance(open[i], open[i + 1], open[i + 2]) -
-        luminance(shadowed[i], shadowed[i + 1], shadowed[i + 2]) >
-      40
-    )
-      n++
+  for (let i = 0; i < open.length; i += 4) if (darkenedAt(shadowed, open, i)) n++
   return n
+}
+
+/** The pixels one of `onePass` and `perLight` darkens (`darkenedAt`) and the other leaves lit (`litAt`), `width` pixels to a row: a
+ *  pixel both darken, by amounts on either side of `DARKENED_LEVELS`, is in neither path's shadow alone. */
+export const darkenedApartOf = (
+  onePass: Uint8Array,
+  perLight: Uint8Array,
+  open: Uint8Array,
+  width: number,
+): Reading['darkenedApart'] => {
+  const found: Reading['darkenedApart'] = { count: 0, samples: [] }
+  const apart = (dark: Uint8Array, lit: Uint8Array, i: number) =>
+    darkenedAt(dark, open, i) && litAt(lit, open, i)
+  for (let i = 0; i < open.length; i += 4) {
+    if (!apart(onePass, perLight, i) && !apart(perLight, onePass, i)) continue
+    found.count++
+    if (found.samples.length < SAMPLES)
+      found.samples.push(sampleAt(i, width, onePass, perLight, open))
+  }
+  return found
 }
 
 /** The differences of `perLight` from `onePass`, by sign and by whether the shadow darkens the pixel in either (against `open`). */
 export const whereTheyDiffer = (onePass: Uint8Array, perLight: Uint8Array, open: Uint8Array) => {
   const where = { darker: 0, brighter: 0, outsideShadow: 0, outsideMaxChannelError: 0 }
-  const shadowed = (image: Uint8Array, i: number) =>
-    luminance(open[i], open[i + 1], open[i + 2]) - luminance(image[i], image[i + 1], image[i + 2]) >
-    40
+  const shadowed = (image: Uint8Array, i: number) => darkenedAt(image, open, i)
   for (let i = 0; i < onePass.length; i += 4) {
     const dr = perLight[i] - onePass[i],
       dg = perLight[i + 1] - onePass[i + 1],
@@ -101,23 +159,14 @@ export const beyondNoiseOf = (
   width: number,
 ): Reading['beyondNoise'] => {
   const found: Reading['beyondNoise'] = { count: 0, box: null, inShadow: 0, inCone: 0, samples: [] }
-  const rgb = (image: Uint8Array, i: number) => [image[i], image[i + 1], image[i + 2]]
-  const darkened = (image: Uint8Array, i: number) =>
-    luminance(open[i], open[i + 1], open[i + 2]) - luminance(image[i], image[i + 1], image[i + 2]) >
-    40
-  found.box = locateDiffering(perLight, onePass, width, NOISE_LEVELS, (i, x, y, rank) => {
+  const darkened = (image: Uint8Array, i: number) => darkenedAt(image, open, i)
+  found.box = locateDiffering(perLight, onePass, width, NOISE_LEVELS, (i, _x, _y, rank) => {
     found.count++
     if (darkened(onePass, i) || darkened(perLight, i)) found.inShadow++
     if (luminance(open[i], open[i + 1], open[i + 2]) > CONE_LUMINANCE) found.inCone++
     // Every few-th pixel found, so that the samples spread over the pixels rather than sit at the first row.
     if (found.samples.length < SAMPLES && rank % 50 === 0)
-      found.samples.push({
-        x,
-        y,
-        onePass: rgb(onePass, i),
-        perLight: rgb(perLight, i),
-        open: rgb(open, i),
-      })
+      found.samples.push(sampleAt(i, width, onePass, perLight, open))
   })
   return found
 }

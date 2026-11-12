@@ -8,41 +8,35 @@ import { CLOSEST_FORMAT, MARKS_FORMAT } from './velocityWgsl.ts'
 import { REPROJECTED_FORMAT, FLICKER_FORMAT } from './reprojectWgsl.ts'
 import { THIN_GEOMETRY_FORMAT } from './thinGeometryWgsl.ts'
 import { REJECTION_FORMAT } from './rejectionWgsl.ts'
-import {
-  ANTI_ALIAS_MASK,
-  LDR_LUMA,
-  type StorageForm,
-  type StorageResource,
-} from './storageForms.ts'
+import { LDR_LUMA, type StorageForm, type StorageResource } from './storageForms.ts'
 import { SCENE_COLOR_WORDS } from './colorSpaceWgsl.ts'
 import { MEASURE_LAYER_COUNT, MEASURE_LAYERS } from './flickerLumaWgsl.ts'
 import { FIELD_FORMAT, FIELD_LAYERS } from './reprojectionFieldWgsl.ts'
 import { slotsOf, type FrameSequence } from './historyFrames.ts'
 import type { HistoryFormats } from './historyShape.ts'
+import type { AnalysisStep } from './levels.ts'
+import type { ShadingGridTerms } from './view.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /** The closest occluders scattered where they stood: a word per render texel, and a second one
  *  under an orthographic projection (`velocityWgsl.ts`), made by the first orthographic image. */
 const OCCLUDER_BYTES = 4
 
 /** The render-resolution targets of one image, each named by what it holds between which passes:
- *  the closest depth, the reprojection word, the velocity marks, the flicker history reprojected
- *  and the rejection the history update reads. The vectors the reprojection starts from are the
- *  velocity stage's (`../velocity.ts`), which the motion blur reads after the pass: none is kept
- *  here. */
+ *  the closest depth, the reprojection word and the velocity marks. The vectors the reprojection
+ *  starts from are the velocity stage's (`../velocity.ts`), which the motion blur reads after the
+ *  pass: none is kept here. */
 const TRANSIENT_FORMATS = {
   closest: CLOSEST_FORMAT,
   reprojected: REPROJECTED_FORMAT,
   marks: MARKS_FORMAT,
-  flickerReprojected: FLICKER_FORMAT,
-  rejection: REJECTION_FORMAT,
 } as const
-/** The textures of layers (`GUIDE_LAYERS` of `reprojectWgsl.ts`, `FIELD_LAYERS`), each written by one
- *  pass through one binding: the shading histories reprojected — the last image's frame's, and the
- *  resurrected frame's where the history keeps frames to resurrect from —; the reprojection field
- *  — the hole-filled vector, and the jacobian where the history reprojects by the field. */
-const guideLayersOf = (sequence: FrameSequence) => (sequence.storage > 1 ? 2 : 1)
+/** The layers of the reprojection field (`FIELD_LAYERS`): the hole-filled vector, and the jacobian
+ *  where the history reprojects by the field. */
 const fieldLayersOf = (field: boolean) => (field ? 2 : 1)
-/** The scene colour the shading rejection writes as a buffer in the history's colour format
+/** The flicker histories: two taking turns, one read while the other is written (`flickerSlots`). */
+const FLICKER_SLOTS = 2
+/** The scene colour the reprojection writes as a buffer in the history's colour format
  *  (`SCENE_COLOR_WORDS`), which the history update reads. */
 const SCENE_COLOR_BYTES = 4 * SCENE_COLOR_WORDS
 /** What the reprojection field adds beside its layers: its boundary. */
@@ -51,68 +45,83 @@ const BOUNDARY_FORMAT = FIELD_FORMAT
 const bytesOf = (formats: Record<string, GPUTextureFormat>) =>
   Object.values(formats).reduce((bytes, format) => bytes + texelBytesOf(format), 0)
 
-/** Bytes per render pixel of the analysis of a history that keeps the frames of `sequence`,
- *  reprojects by the field when `field`, masks the anti-aliaser when `antiAliased` (the mask and the
- *  LDR luma it browses are made then alone), and whose anti-aliaser's target and shading histories
- *  are of `formats` (`HistoryFormats`): its scene colour buffer, its
- *  targets, the anti-aliaser's, the layers of the reprojected shading histories and of the field,
- *  the flicker and thin geometry histories, a shading history for each frame, the field's
- *  boundary where it reprojects by it, and a perspective's occluder word — an orthographic view adds
- *  one word more. */
+/** Bytes per render pixel of the analysis's render-resolution targets for a history that reprojects
+ *  by the field when `field` and runs the anti-aliaser when `antiAliased` (the LDR luma it browses
+ *  is made then alone), whose anti-aliaser's target is of `formats` (`HistoryFormats`): its scene
+ *  colour buffer, its targets, the anti-aliaser's, the layers of the field, the thin geometry
+ *  history, the field's boundary where it reprojects by it, and a perspective's occluder word — an
+ *  orthographic view adds one word more. */
 export const analysisBytesPerPixel = (
-  sequence: FrameSequence,
   field: boolean,
   antiAliased: boolean,
-  { antiAlias, guide, measure, mask, luma }: AnalysisFormats,
+  { antiAlias, measure, luma }: AnalysisFormats,
 ) =>
   bytesOf(TRANSIENT_FORMATS) +
   MEASURE_LAYER_COUNT * texelBytesOf(measure) +
   SCENE_COLOR_BYTES +
   texelBytesOf(antiAlias) +
-  (antiAliased ? ANTI_ALIAS_MASK.texelBytes[mask] + LDR_LUMA.texelBytes[luma] : 0) +
-  guideLayersOf(sequence) * texelBytesOf(guide) +
+  (antiAliased ? LDR_LUMA.texelBytes[luma] : 0) +
   fieldLayersOf(field) * texelBytesOf(FIELD_FORMAT) +
-  texelBytesOf(FLICKER_FORMAT) +
   texelBytesOf(THIN_GEOMETRY_FORMAT) +
-  slotsOf(sequence) * texelBytesOf(guide) +
   (field ? texelBytesOf(BOUNDARY_FORMAT) : 0) +
   OCCLUDER_BYTES
 
-/** The bytes of the analysis's targets at the render size `width × height` for a history of `shape`,
- *  `extraOccluderSlices` occluder words a texel beyond the first (an orthographic image's). */
+/** Bytes per texel of the grid the shading analysis runs on (`gridSizeOf`) for a history that keeps
+ *  the frames of `sequence`, whose shading histories are of `formats`: the rejection, the two flicker
+ *  histories and a shading history for each frame. */
+export const gridBytesPerTexel = (sequence: FrameSequence, { guide }: AnalysisFormats) =>
+  texelBytesOf(REJECTION_FORMAT) +
+  FLICKER_SLOTS * texelBytesOf(FLICKER_FORMAT) +
+  slotsOf(sequence) * texelBytesOf(guide)
+
+/** The grid texels of `step` render texels a side along a side of `side` render texels: those over
+ *  the step, rounded up — what a frame reads without making a pair (`gridSizeOf`). */
+export const gridSideOf = (side: number, step: AnalysisStep) => ceilDiv(side, step)
+
+/** @internal The grid of `step` render texels a side over `width × height` render texels
+ *  (`gridSideOf`); read by `analysisGrid.test.ts`. */
+export const gridSizeOf = (width: number, height: number, step: AnalysisStep) =>
+  [gridSideOf(width, step), gridSideOf(height, step)] as const
+
+/** The bytes of the analysis's targets at the render size `width × height` for a history of `shape`
+ *  on a grid of `step`, `extraOccluderSlices` occluder words a texel beyond the first (an
+ *  orthographic image's): its render-resolution targets and those of its grid. */
 export const analysisBytes = (
   width: number,
   height: number,
-  { sequence, field, antiAlias, formats }: AnalysisShape,
+  { sequence, field, antiAlias, formats }: Omit<AnalysisShape, 'step'>,
+  step: AnalysisStep,
   extraOccluderSlices: number,
 ) =>
   width *
-  height *
-  (analysisBytesPerPixel(sequence, field, antiAlias, formats) +
-    extraOccluderSlices * OCCLUDER_BYTES)
+    height *
+    (analysisBytesPerPixel(field, antiAlias, formats) + extraOccluderSlices * OCCLUDER_BYTES) +
+  gridSideOf(width, step) * gridSideOf(height, step) * gridBytesPerTexel(sequence, formats)
 
 /** The formats an analysis stores to: the anti-aliaser's target, the shading histories and the
  *  scene colour, in the history's colour format. */
 export type AnalysisFormats = Pick<
   HistoryFormats,
-  'antiAlias' | 'guide' | 'color' | 'measure' | 'mask' | 'luma'
+  'antiAlias' | 'guide' | 'color' | 'measure' | 'luma'
 >
 
-/** What an analysis is made for: the frames its history keeps, whether it reprojects by the field
- *  and its formats. */
+/** What an analysis is made for: the frames its history keeps, whether it reprojects by the field,
+ *  its formats and the step of its grid. */
 export interface AnalysisShape {
   readonly sequence: FrameSequence
   readonly field: boolean
-  /** Whether the level runs the spatial anti-aliaser, which the rejection's mask is made for. */
+  /** Whether the level runs the spatial anti-aliaser, which the LDR luma is made for. */
   readonly antiAlias: boolean
   readonly formats: AnalysisFormats
+  /** The step of the grid the shading analysis runs on (`analysisStepOf`). */
+  readonly step: AnalysisStep
 }
 
-/** The analysis's targets at one size: the views its passes name, and the occluder words. */
+/** The analysis's targets: the views its passes name, at the render size and on its grid, and the
+ *  occluder words. */
 export type AnalysisTargetViews = Record<keyof typeof TRANSIENT_FORMATS, GPUTextureView> & {
-  /** The reprojected shading histories, all their layers: the reprojection writes them, the
-   *  shading rejection reads them. */
-  guidesReprojected: GPUTextureView
+  /** The shading rejection on its grid, which the anti-aliaser and the history update read. */
+  rejection: GPUTextureView
   /** The reprojection field, all its layers (the shading rejection writes the resurrected pixels'),
    *  then its vector's layer alone (the reprojection writes it, the history update reads it), its
    *  jacobian's (the nearest velocity writes it; a stand-in where the history reprojects by no
@@ -121,12 +130,14 @@ export type AnalysisTargetViews = Record<keyof typeof TRANSIENT_FORMATS, GPUText
   vectors: GPUTextureView
   jacobian: GPUTextureView
   boundary: GPUTextureView
-  /** The flicker history: the shading rejection writes it, the next image's reprojection reads it. */
-  flicker: GPUTextureView
+  /** The flicker histories on the grid, taking turns: the shading rejection reads the one the last
+   *  image wrote and writes the other. */
+  flickers: GPUTextureView[]
   /** The scene colour (`sceneColorWgsl`) of each render texel. */
   sceneColor: GPUBuffer
-  /** The LDR luma as the groups bind it: an `r8unorm` texture, or a buffer of packed bytes
-   *  (`StorageForm`), where the level runs the anti-aliaser; a texel or a word standing in else. */
+  /** The LDR luma the reprojection writes as the groups bind it: an `r8unorm` texture, or a buffer
+   *  of packed bytes (`StorageForm`), where the level runs the anti-aliaser; a texel or a word
+   *  standing in else. */
   luma: GPUTextureView | GPUBufferBinding
   /** The thin geometry detection's output, which its weight relaxation reads (`thinGeometryWgsl.ts`). */
   thin: GPUTextureView
@@ -137,13 +148,9 @@ export type AnalysisTargetViews = Record<keyof typeof TRANSIENT_FORMATS, GPUText
   measureCoverage: GPUTextureView
   thinMask: GPUTextureView
   thinHistory: GPUTextureView
-  /** The shading history of each frame of the history, by slot (`slotsOf`). */
+  /** The shading history of each frame of the history on the grid, by slot (`slotsOf`). */
   guides: GPUTextureView[]
   antiAliasing: GPUTextureView
-  /** The texels the shading rejection asks the anti-aliaser on, 1 or 0 (`StorageForm`), as
-   *  the groups bind it: an `r8uint` texture, or a buffer of a word a texel, where the level runs
-   *  the anti-aliaser; a texel or a word standing in else. */
-  antiAliasMask: GPUTextureView | GPUBufferBinding
   occluders: GPUBuffer
   /** The occluder words a render texel has: one, two once an orthographic image was drawn. */
   occluderSlices: number
@@ -193,17 +200,21 @@ function createTextureMaker(
   }
 }
 
-/** The textures and buffers of one size the analysis makes, given back together (`clear`):
- *  `occluders` makes the buffer the views remake and give back itself. */
+/** The textures and buffers the analysis makes, given back together (`clear`): those of the render
+ *  size, and those of its grid's (`grid`); `occluders` makes the buffer the views remake and give
+ *  back itself. */
 function createTargetPool(device: GPUDevice) {
   const textures: GPUTexture[] = [],
     buffers: GPUBuffer[] = []
   const size = { width: 0, height: 0 }
+  const gridSize = { width: 0, height: 0 }
   const storageBuffer = (label: string, words: number) =>
     device.createBuffer({ label, size: Math.max(4, 4 * words), usage: GPUBufferUsage.STORAGE })
   return {
     size,
+    gridSize,
     ...createTextureMaker(device, size, textures),
+    grid: createTextureMaker(device, gridSize, textures),
     /** A storage buffer of `words` words. */
     buffer: (label: string, words: number) => {
       const made = storageBuffer(label, words)
@@ -222,7 +233,7 @@ function createTargetPool(device: GPUDevice) {
       for (const made of textures) retire(device, made)
       for (const made of buffers) retire(device, made)
       textures.length = buffers.length = 0
-      size.width = size.height = 0
+      size.width = size.height = gridSize.width = gridSize.height = 0
     },
   }
 }
@@ -241,17 +252,12 @@ function storageTarget(
   return { buffer: pool.buffer(label, words) }
 }
 
-/** The views of the analysis's targets at the pool's size for a history of `shape`. */
+/** The views of the analysis's targets at the pool's sizes for a history of `shape`. */
 function makeViews(
   pool: ReturnType<typeof createTargetPool>,
   shape: AnalysisShape,
 ): AnalysisTargetViews {
   const transient = pool.named(TRANSIENT_FORMATS)
-  const guidesReprojected = pool.layered(
-    'Trillion3D TAA guidesReprojected',
-    shape.formats.guide,
-    guideLayersOf(shape.sequence),
-  )
   const field = pool.layered('Trillion3D TAA field', FIELD_FORMAT, fieldLayersOf(shape.field))
   const measure = pool.layered(
     'Trillion3D TAA measures',
@@ -259,11 +265,11 @@ function makeViews(
     MEASURE_LAYER_COUNT,
   )
   const guides = Array.from({ length: slotsOf(shape.sequence) }, (_, slot) =>
-    pool.target(`Trillion3D TAA shading history ${slot}`, shape.formats.guide),
+    pool.grid.target(`Trillion3D TAA shading history ${slot}`, shape.formats.guide),
   )
   return {
     ...transient,
-    guidesReprojected: guidesReprojected.all,
+    rejection: pool.grid.target('Trillion3D TAA rejection', REJECTION_FORMAT),
     field: field.all,
     vectors: field.layer(FIELD_LAYERS.vector),
     jacobian: shape.field
@@ -272,7 +278,9 @@ function makeViews(
     boundary: shape.field
       ? pool.target('Trillion3D TAA boundary', BOUNDARY_FORMAT)
       : pool.standIn('Trillion3D TAA boundary none', BOUNDARY_FORMAT),
-    flicker: pool.target('Trillion3D TAA flicker history', FLICKER_FORMAT),
+    flickers: Array.from({ length: FLICKER_SLOTS }, (_, slot) =>
+      pool.grid.target(`Trillion3D TAA flicker history ${slot}`, FLICKER_FORMAT),
+    ),
     sceneColor: pool.buffer(
       'Trillion3D TAA scene colour',
       pool.size.width * pool.size.height * SCENE_COLOR_WORDS,
@@ -285,7 +293,6 @@ function makeViews(
     thinHistory: measure.layer(MEASURE_LAYERS.history),
     guides,
     antiAliasing: pool.target('Trillion3D TAA spatial anti-aliasing', shape.formats.antiAlias),
-    antiAliasMask: storageTarget(pool, ANTI_ALIAS_MASK, shape.formats.mask, shape.antiAlias),
     occluders: pool.occluders(1),
     occluderSlices: 1,
   }
@@ -312,13 +319,15 @@ function regrowthOf(
 
 /**
  * THE TARGETS OF THE TEMPORAL PASS'S ANALYSIS, made at the render targets' size (`allocate`), the
- * largest a frame is drawn at, for the history of a `shape`, and given back (`release`; `onDrop`
- * tells the groups that name them).
+ * largest a frame is drawn at, and on the grid of the step its shading analysis runs on over that
+ * size (`gridSizeOf`) — its shading, flicker and rejection —, for the history of a `shape`, and
+ * given back (`release`; `onDrop` tells the groups that name them).
  */
 export function createAnalysisTargets(device: GPUDevice, onDrop: () => void) {
   const pool = createTargetPool(device)
   let made: AnalysisTargetViews | undefined
   let kept: AnalysisShape | undefined
+  const shading: { grid: number[]; step: AnalysisStep } = { grid: [0, 0], step: 2 }
   const drop = () => {
     if (made) {
       retire(device, made.occluders)
@@ -344,11 +353,19 @@ export function createAnalysisTargets(device: GPUDevice, onDrop: () => void) {
     get height() {
       return pool.size.height
     },
+    /** The grid the shading analysis runs on, the uniform's (`writeTaaView`): the size its targets
+     *  are made at, 0 × 0 before `allocate`, and the step they were made for, the 2 before. */
+    get shading(): ShadingGridTerms {
+      shading.grid[0] = pool.gridSize.width
+      shading.grid[1] = pool.gridSize.height
+      shading.step = kept?.step ?? 2
+      return shading
+    },
     /** Bytes of the targets as allocated. */
     get bytes() {
       if (!made || !kept) return 0
       const { width, height } = pool.size
-      return analysisBytes(width, height, kept, made.occluderSlices - 1)
+      return analysisBytes(width, height, kept, kept.step, made.occluderSlices - 1)
     },
     /** Makes the targets at `w × h` for `shape`, the former ones dropped: the render-resolution
      *  histories start empty. */
@@ -356,6 +373,9 @@ export function createAnalysisTargets(device: GPUDevice, onDrop: () => void) {
       drop()
       pool.size.width = w
       pool.size.height = h
+      const [gridWidth, gridHeight] = gridSizeOf(w, h, shape.step)
+      pool.gridSize.width = gridWidth
+      pool.gridSize.height = gridHeight
       kept = shape
       made = makeViews(pool, shape)
     },

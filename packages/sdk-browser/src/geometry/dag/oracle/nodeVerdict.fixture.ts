@@ -1,13 +1,14 @@
 // The kernel's verdict on a cut node and its floor, in JavaScript over the frames of `math.fixture.ts`.
 import { frustumExcludesBox } from '../../../../../math/src/geometry/frustum/box.ts'
-import { DAG_NODE_FLOATS } from '../types.ts'
+import { DAG_NODE_FLOATS, type PackedDag } from '../types.ts'
 import {
   NODE_CEIL,
   NODE_CHILD_COUNT,
+  NODE_FIRST_PAGE,
   NODE_FLOOR,
   NODE_MAX,
   NODE_MIN,
-  NODE_OPEN,
+  NODE_PAGE_COUNT,
   NODE_SPHERE,
   TREE_DRAW_FAR,
   TREE_DRAW_NEAR,
@@ -98,12 +99,31 @@ const requestPriority = (priority: number) =>
   )
 
 /**
+ * Whether leaf `n` of placement `w` is OPEN: a cluster of it waits on a finer group not resident, by
+ * `childReady`, a flag a packed page; with none given none waits, as the oracle's cut rule holds
+ * every page resident then. The kernel reads its pages' bits (`../shader/descentShape.ts`,
+ * `leafClosed`).
+ */
+export function leafOpen(
+  packed: Pick<PackedDag, 'pageIndex'>,
+  ints: Uint32Array,
+  n: number,
+  w: number,
+  childReady?: ArrayLike<number>,
+) {
+  const base = n * DAG_NODE_FLOATS
+  if (!childReady || ints[base + NODE_CHILD_COUNT] > 0) return false
+  const first = packed.pageIndex.baseOfRoot[w] + ints[base + NODE_FIRST_PAGE]
+  for (let k = 0; k < ints[base + NODE_PAGE_COUNT]; k++) if (!childReady[first + k]) return true
+  return false
+}
+
+/**
  * A leaf's error FLOOR, projected as the kernel projects it (`../shader/floorWgsl.ts`,
  * `floorPrunes`) at its LOD ball's largest edge scale: above the threshold none of its clusters is
- * fine enough and the cut takes none. An inner node, an open leaf — it holds a cluster whose finer
- * group is not resident, which the cut rule may draw whatever its error —, and a floor of no error
- * (`floorApplies`) return zero, so never prune. `open`, placement `w`'s own count there
- * (`../heldOpen.ts`); the node's, shared, when it holds none.
+ * fine enough and the cut takes none. An inner node, an `open` leaf (`leafOpen`) — it holds a
+ * cluster whose finer group is not resident, which the cut rule may draw whatever its error —, and
+ * a floor of no error (`floorApplies`) return zero, so never prune.
  */
 export function dagNodeFloor(
   f: DagViewFrames,
@@ -111,10 +131,10 @@ export function dagNodeFloor(
   ints: Uint32Array,
   n: number,
   w: number,
-  open = ints[n * DAG_NODE_FLOATS + NODE_OPEN],
+  open: boolean,
 ) {
   const base = n * DAG_NODE_FLOATS
-  if (open !== 0 || ints[base + NODE_CHILD_COUNT] > 0 || !(nodes[base + NODE_FLOOR] > 0)) return 0
+  if (open || ints[base + NODE_CHILD_COUNT] > 0 || !(nodes[base + NODE_FLOOR] > 0)) return 0
   return projectedNodeError(f, nodes, n, w, NODE_FLOOR, 1)
 }
 

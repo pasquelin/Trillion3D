@@ -21,8 +21,14 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 - Missing page (also: memory short, not uploaded, dependency that does not fit, shadow caster the
   pool lacks) falls back to the nearest resident ancestor, coarsening its neighbourhood one level,
   never its primitive nor the root cover.
-- Pruning drops a subtree only if none of its clusters has a missing finer group (`NODE_OPEN`).
+- Pruning drops a leaf on its floor only if none of its clusters has a missing finer group: the
+  kernel reads its pages' `childResident` bits, whole words at once (`leafClosed`, `bitRange`).
   Cut state follows view and pool, not the catalogue (`geometry/cut/viewBound.test.ts`).
+- The cut rule's residency is held once per SHARE — a page array on a node array, every placement
+  of one compiled model (`PackedDag.shares`, `geometry/dag/readiness.ts`): its pages are the same
+  slots of the pool for all of them, so a million placements hold one readiness state and one bit
+  per page, read at the share's cluster records (`infoOf`); the state is kept only while a page of
+  the share is resident.
 
 ## The geometry pool
 
@@ -65,6 +71,13 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   rest draws by resident parents (`coverage-budget`).
 - Runtime pins the world top alone; object roots are view-held pages, counted in the session's CPU
   budget. Resize copies what fits; a refusal keeps the pool.
+- A packed rank finds its root (`rootOfPacked`, `geometry/selection/placements.ts`) by one read and a
+  short scan, never a search over all the roots: the index keeps each root's first rank and, for
+  each 16 packed ranks, the root of the first one (`bucketRoot`, 4 bytes for 16 ranks: 20 KB for
+  80 000). The root of a rank is the last whose first rank is not past it, the answer a binary search
+  gives; a root of no page is never it. The table is rewritten with the bases (`postPackedBases`) or
+  opened as a packing places its roots (`openBuckets`). The virtual textures' tile of a feedback
+  rank uses the same helper (`bucketsOf`, `lastAtMostIn`, `math/src/scalar/search.ts`).
 
 ### WebGPU: streaming and eviction
 
@@ -100,9 +113,11 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   (`cut/adoption/delta.ts`); what changed enters a counted group closure of the requests' own
   (`cut/groupClosure.ts`, `apply`); its keys are counted by holder, the root cover apart
   (`cut/adoption/keyUnion.ts`), and a streaming page holding one is requested with the pages it
-  depends on. A frame pays its list, O(requests), sorted; the closure's difference; and a walk of
-  every requested streaming page up its parents when one starts or stops holding a key, the cover
-  moves or a source files keys. Priorities are read by the starts alone, for pages neither started
+  depends on. A frame pays its list, O(requests), sorted in place by the readbacks' sort
+  (`dag/readoutWords.ts`, `sortCounted`: a radix sort past a few thousand pages); the closure's
+  difference; and a walk of every requested streaming page up its parents when one starts or stops
+  holding a key, the cover moves or a source files keys. Priorities are read by the starts alone,
+  for pages neither started
   nor resident: they are walked only on an update that can start one (room under
   `streamingMaxPendingPages`), from the requests whose closure or lifts reach such a page — marked
   down the groups from its records through `structure.sources`, only through groups the requests'
