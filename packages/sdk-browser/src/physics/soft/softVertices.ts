@@ -6,7 +6,6 @@ import { SOFT_STATE_WORDS } from '../../../../sdk-core/src/physics/soft/softLayo
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { computeNormals } from '../../../../sdk-core/src/world/geometry/normals.ts'
 import { normalCorners } from '../../../../sdk-core/src/world/geometry/corners.ts'
-import type { Bodied } from '../bodies/bodied.ts'
 import type { createPhysicsBodies } from '../bodies/bodies.ts'
 import type { TickRecords } from '../protocol.ts'
 import { createTwoSteps, drawEach, eachRecord } from '../step/twoSteps.ts'
@@ -42,7 +41,7 @@ function drawSoft(mesh: Mesh, vertices: Float32Array) {
  *  engine id. */
 type SoftState = { id: number; from: Float32Array; to: Float32Array }
 
-type SoftBodies = Pick<ReturnType<typeof createPhysicsBodies>, 'meshOf' | 'softMap' | 'slots'>
+type SoftBodies = Pick<ReturnType<typeof createPhysicsBodies>, 'softMap' | 'slots'>
 
 /** The source of the compiled model's soft body `id`, or none. */
 function softSourceOf(bodies: SoftBodies, id: number) {
@@ -50,19 +49,23 @@ function softSourceOf(bodies: SoftBodies, id: number) {
   return owner && 'soft' in owner ? owner.soft.source : undefined
 }
 
-/** The page's soft body `id` and its vertex map, or none. */
+/** The page's soft body `id` — its mesh, the `physics` it was made with, whatever the mesh holds
+ *  since, and its vertex map —, or none. */
 function softPageOf(bodies: SoftBodies, id: number) {
-  const mesh = bodies.meshOf(id),
-    map = mesh && bodies.softMap(mesh.physics._index)
-  return map ? { mesh: mesh!, map } : null
+  const owner = bodies.slots.of(id)
+  if (!owner || !('mesh' in owner)) return null
+  const map = bodies.softMap(id & BODY_INDEX)
+  return map ? { mesh: owner.mesh, physics: owner.physics, map } : null
 }
 
-/** The page's soft body `mesh` drawn at `vertices`, one simulated place per vertex of `map`. */
-function drawPage(mesh: Bodied, map: Uint32Array, vertices: Float32Array) {
+/** The page's soft body drawn at `vertices`, one simulated place per vertex of its map, into the
+ *  `physics.vertices` it was made with and its mesh's geometry. */
+function drawPage(page: NonNullable<ReturnType<typeof softPageOf>>, vertices: Float32Array) {
+  const { mesh, physics, map } = page
   // Made again from another geometry, it takes the new one's vertex count.
-  if (mesh.physics.vertices?.length !== map.length * 3)
-    mesh.physics.vertices = new Float32Array(map.length * 3)
-  const out = mesh.physics.vertices
+  if (physics.vertices?.length !== map.length * 3)
+    physics.vertices = new Float32Array(map.length * 3)
+  const out = physics.vertices
   for (let v = 0; v < map.length; v++)
     for (let k = 0; k < 3; k++) out[v * 3 + k] = vertices[map[v] * 3 + k]
   drawSoft(mesh, out)
@@ -97,7 +100,7 @@ export function createSoftVertices(bodies: SoftBodies, capacity: number) {
     }
     if (source) receiveSoftSource(source, vertices)
     if (!page) return
-    drawPage(page.mesh, page.map, vertices)
+    drawPage(page, vertices)
   }
   const drawAll = drawEach(draw)
   /** Whether the soft body kept in `slot` is still simulated; one gone gives its states back. */

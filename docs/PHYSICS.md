@@ -172,7 +172,10 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
   a body goes to the `physics` it was made with — the one that heard `enter` —, whatever its mesh
   holds since: `physics` cleared or replaced, even in its own `enter` handler, those handlers hear
   the rest of that tick and its `leave`, and the tick and the frame go on whole
-  (`contactsLeft.test.ts`).
+  (`contactsLeft.test.ts`). Until the frame lets it go, every other reader takes that `physics`
+  too: whether its pose retires it decorative, the water's wake, its flags sent, a session opened
+  again on new envelopes (which carries none of its world: the new one starts afresh), a soft
+  body's `vertices` (`slotPhysics.test.ts`, `softPage.test.ts`).
 
 ## Collision channels and responses
 
@@ -553,7 +556,8 @@ ragdoll.fitPart(root, bone, { source, asset })`: the part it fits to `bone` (a r
   joints break, `PHYSICS_DIVERGED` (mesh named). Page remakes it (`mesh.physics = ...`).
 - **Collisions.** Rigid bodies collide with its vertices; character and soft bodies pass through.
   Events: point = mean of touching vertices.
-- **Drawing.** `mesh.physics.vertices`: `x, y, z` per geometry vertex; geometry is dynamic
+- **Drawing.** `mesh.physics.vertices` (of the `physics` it was made with, whatever the mesh holds
+  since): `x, y, z` per geometry vertex; geometry is dynamic
   ([Geometry rewritten every frame](sdk/canvas-camera-and-teardown/geometry-rewritten-every-frame.md#geometry-rewritten-every-frame)).
   Cooked soft bodies draw via `deformation/softSource.ts`, `soft/cookedSoft.ts`
   ([GPU deformation](engine/gpu-deformation.md#gpu-deformation)).

@@ -28,7 +28,12 @@ export function seated(count: number) {
     scene.add(crate)
     return crate
   })
-  const bodies = { meshes, nested: new Map(), generation: new Uint8Array(count), retire() {} }
+  const bodies = {
+    ...{ meshes, nested: new Map(), generation: new Uint8Array(count) },
+    // Each made with the physics it holds.
+    slots: { physicsAt: (index: number) => meshes[index]?.physics ?? null },
+    retire() {},
+  }
   return { scene, batch, placed, meshes, bodies }
 }
 

@@ -120,8 +120,9 @@ function createClockControls(c: SessionParts) {
       // The step the worker stands at when it reads this: the steps this frame owes come after.
       s.waterAt = clock.steps - s.owed - elapsed / clock.pace.fixedStep
       worker.postMessage({ type: 'water', water, at: s.waterAt })
-      for (const mesh of bodies.meshes)
-        if (mesh?.physics.type === 'dynamic') writer.wake(mesh.physics._index)
+      // Each body as it was made: its mesh may hold no physics since, or another not made yet.
+      for (let slot = 0; slot < bodies.meshes.length; slot++)
+        if (bodies.slots.physicsAt(slot)?.type === 'dynamic') writer.wake(slot)
       for (const slot of bodies.nested.keys()) writer.wake(slot)
     },
     /** The restitution threshold, m/s², from the worker's next step on: posted in order, after
