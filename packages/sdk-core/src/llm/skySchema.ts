@@ -19,10 +19,14 @@ import { CLOUD_MEANINGS } from './cloudMeanings.ts'
 import { CLOUD_MATERIAL_MEANINGS } from './cloudMaterialMeanings.ts'
 import {
   ATMOSPHERE_MEANINGS,
+  FOG_CUBEMAP_MEANINGS,
   FOG_DIRECTIONAL_MEANINGS,
+  FOG_SCREEN_SPACE_MEANINGS,
+  FOG_SECOND_LAYER_MEANINGS,
   FOG_SKY_LIGHT_MEANINGS,
   HEIGHT_FOG_MEANINGS,
   OZONE_LAYER_MEANINGS,
+  VOLUMETRIC_FOG_MEANINGS,
 } from './atmosphereMeanings.ts'
 import { SUN_LEVEL_FIELDS, SUN_LIGHT_RULES } from '../modules/sky/sunPart.ts'
 import { CLOUD_SHADOW_LIGHT_RULES } from '../modules/sky/cloudShadow.ts'
@@ -38,6 +42,10 @@ import {
   HEIGHT_FOG_LEVEL,
   HEIGHT_FOG_RULES,
 } from '../scene/core/fogHeight.ts'
+import { SECOND_LAYER_RULES } from '../scene/core/fogSecond.ts'
+import { FOG_CUBEMAP_RULES } from '../scene/core/fogCubemap.ts'
+import { VOLUMETRIC_FOG_RULES } from '../scene/core/fogVolumetric.ts'
+import { FOG_SCREEN_SPACE_RULES } from '../scene/core/fogScreenSpace.ts'
 
 /** Rules by field. */
 type Rules = Readonly<Record<string, SettingRule>>
@@ -118,14 +126,20 @@ export const SKY_SCHEMA = /* @__PURE__ */ (() =>
      *  its colour below the horizon, its distance-field occlusion, the clouds' occlusion of it and
      *  what its ray-traced lighting reads. */
     skyLight: withUnits(ruled(SKY_LIGHT_RULES, SKY_LIGHT_MEANINGS), SKY_UNITS.skyLight),
-    /** The height fog part's fields, with its sun lobe (`directional`) and its sky light scattering
-     *  (`skyLightScattering`) each an object of its own; their defaults are the default level's
-     *  fog, denser and lower than the fog component's (`HEIGHT_FOG_LEVEL`), what a part that names
-     *  no other law of fog draws. Heights and distances in metres. */
+    /** The height fog part's fields, with its sun lobe (`directional`), its second layer
+     *  (`secondLayer`), its cubemap's settings (`cubemap`, its picture apart), its volume
+     *  (`volumetric`), its screen-space scattering (`screenSpaceScattering`) and its sky light
+     *  scattering (`skyLightScattering`) each an object of its own; their defaults are the default
+     *  level's fog, denser and lower than the fog component's (`HEIGHT_FOG_LEVEL`), what a part that
+     *  names no other law of fog draws. Heights and distances in metres. */
     heightFog: withUnits(
       atLevel(
         partProperties(HEIGHT_FOG_RULES, HEIGHT_FOG_MEANINGS, {
           directional: [FOG_DIRECTIONAL_RULES, FOG_DIRECTIONAL_MEANINGS],
+          secondLayer: [SECOND_LAYER_RULES, FOG_SECOND_LAYER_MEANINGS],
+          cubemap: [FOG_CUBEMAP_RULES, FOG_CUBEMAP_MEANINGS],
+          volumetric: [VOLUMETRIC_FOG_RULES, VOLUMETRIC_FOG_MEANINGS],
+          screenSpaceScattering: [FOG_SCREEN_SPACE_RULES, FOG_SCREEN_SPACE_MEANINGS],
           skyLightScattering: [FOG_SKY_LIGHT_RULES, FOG_SKY_LIGHT_MEANINGS],
         }),
         HEIGHT_FOG_LEVEL,

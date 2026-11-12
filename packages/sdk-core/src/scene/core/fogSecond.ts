@@ -8,8 +8,9 @@
  * and lobe are the first layer's. It is off by default, a density of zero; a fog whose first layer
  * has none still shows where the second has one.
  */
-import { clampSecondLayer } from './fogBounds.ts'
+import { clampSecondLayer, FOG_BOUNDS } from './fogBounds.ts'
 import { rangedObjectOf, type FogRange } from './fogChecks.ts'
+import { ANY_NUMBER, numberSetting, rulesOf } from '../../contracts/settingRules.ts'
 
 /** The second layer of a height fog (`SceneHeightFog.secondLayer`). */
 export interface SceneSecondLayer {
@@ -37,6 +38,28 @@ export const SECOND_FOG_DEFAULTS: ResolvedSecondLayer = {
   falloff: 0.02,
   heightShift: 0,
 }
+
+/** The second layer's settings by rule (`SceneSecondLayer`): its defaults (`SECOND_FOG_DEFAULTS`)
+ *  and the range every run holds its density and falloff to (`FOG_BOUNDS`) — a number past it is
+ *  not refused, it reads as the bound —, what the sky's schema publishes
+ *  (`../../llm/skySchema.ts`). */
+export const SECOND_LAYER_RULES = /* @__PURE__ */ (() =>
+  rulesOf({
+    /** Density of the second layer at its base, per metre, held to 0 to 1 at every run: a value
+     *  past 1 reads as 1; 0, the default, is no second layer. Takes a number from 0 to 1.
+     *  @defaultValue 0 */
+    baseDensity: numberSetting(
+      'baseDensity',
+      SECOND_FOG_DEFAULTS.baseDensity,
+      FOG_BOUNDS.baseDensity,
+    ),
+    /** How fast the second layer thins out with height, per metre, held to 0 to 0.2 at every run:
+     *  it halves every 1 / falloff metres. Takes a number from 0 to 0.2. @defaultValue 0.02 */
+    falloff: numberSetting('falloff', SECOND_FOG_DEFAULTS.falloff, FOG_BOUNDS.falloff),
+    /** Where the second layer's base lies above the first layer's baseHeight, in metres, negative
+     *  below. @defaultValue 0 */
+    heightShift: numberSetting('heightShift', SECOND_FOG_DEFAULTS.heightShift, ANY_NUMBER),
+  }))()
 
 /** The second layer a declaration is, every field set and held to its bounds as every run holds
  *  it: the defaults for what it leaves out. */

@@ -4,6 +4,10 @@ import type {
   SceneHeightFog,
   SceneSkyLightScattering,
 } from '../scene/core/fogHeight.ts'
+import type { SECOND_LAYER_RULES } from '../scene/core/fogSecond.ts'
+import type { FOG_CUBEMAP_RULES } from '../scene/core/fogCubemap.ts'
+import type { VOLUMETRIC_FOG_RULES } from '../scene/core/fogVolumetric.ts'
+import type { FOG_SCREEN_SPACE_RULES } from '../scene/core/fogScreenSpace.ts'
 
 /** What each field of a scene's atmosphere means (`SceneAtmosphere`,
  *  `../scene/core/atmosphere.ts`). */
@@ -48,17 +52,9 @@ export const OZONE_LAYER_MEANINGS: Readonly<Record<keyof SceneOzoneLayer, string
   peak: 'Density at the peak, a share of the absorption coefficient.',
 }
 
-/** The fields of a height fog published with their meanings: its own, and the two parts whose
- *  defaults it holds; the second layer, the cubemap, the volume and the screen-space scattering are
- *  objects of their own (`SceneHeightFog`). */
-type PublishedFog = Exclude<
-  keyof SceneHeightFog,
-  'secondLayer' | 'cubemap' | 'volumetric' | 'screenSpaceScattering'
->
-
 /** What each field of a scene's height fog means (`SceneHeightFog`,
- *  `../scene/core/fogHeight.ts`). */
-export const HEIGHT_FOG_MEANINGS: Readonly<Record<PublishedFog, string>> = {
+ *  `../scene/core/fogHeight.ts`), its six parts each an object of its own. */
+export const HEIGHT_FOG_MEANINGS: Readonly<Record<keyof SceneHeightFog, string>> = {
   color: 'The light the fog scatters by itself; black lets an atmosphere give the fog its colour.',
   baseDensity: 'Density of the fog at baseHeight, per metre, at least 0.',
   falloff:
@@ -70,8 +66,16 @@ export const HEIGHT_FOG_MEANINGS: Readonly<Record<PublishedFog, string>> = {
   directional: "The sun's lobe in the fog: its sharpness, where it starts and its colour.",
   skyContribution:
     "Factor of the atmosphere's sky radiance the fog takes on, per channel, at least 0.",
+  secondLayer:
+    "A second layer of fog added to the first along the same rays: its own density, falloff and height, the first layer's colour, opacity, distances and lobe; a density of 0, the default, is none.",
   horizontalLimit:
     "Horizontal distance from the eye in metres where a ray stops integrating the fog's light; 0, none.",
+  cubemap:
+    "The settings of a cubemap the fog's colour is read from by direction, a picture of the sky round the scene that the host gives (size and texels, no setting): with one, the fog's color and the sun's lobe are not read, the tinted cubemap gives the colour.",
+  volumetric:
+    'The volume that scatters the lights through the fog, in beams where a shadow cuts a light: off by default; an object, {} for every default, turns it on with the fields it names.',
+  screenSpaceScattering:
+    'The fog and part of the lit image blurred in the plane of the screen, for the light the fog scatters many times: off by default; an object, {} for every default, turns it on with the fields it names.',
   inMainView: 'Whether the views the page draws show the fog.',
   inSkyCapture:
     "Whether the distant fog is laid over the sky of the sky light's real-time capture, and so lights the scene through it.",
@@ -93,6 +97,66 @@ export const FOG_DIRECTIONAL_MEANINGS: Readonly<Record<keyof SceneFogDirectional
 /** What each field of the fog's sky light scattering means (`SceneSkyLightScattering`). */
 export const FOG_SKY_LIGHT_MEANINGS: Readonly<Record<keyof SceneSkyLightScattering, string>> = {
   strength:
-    "How far the fog's in-scattering colour is the sky light's rather than its own, 0 to 1; the sun's lobe fades by it.",
+    "How far the fog's in-scattering colour is the sky light's rather than its own, from 0, none: 1 is the sky light's alone and the sun's lobe fades by it to nothing; above 1 the mix carries on past the sky light's colour and the lobe turns dark, as the reference's does.",
   roughness: 'Roughness the cube is read at, 0 to 1: the blur that stands for the phase.',
+}
+
+/** What each setting of the fog's second layer means (`SceneSecondLayer`,
+ *  `../scene/core/fogSecond.ts`). */
+export const FOG_SECOND_LAYER_MEANINGS: Readonly<Record<keyof typeof SECOND_LAYER_RULES, string>> =
+  {
+    baseDensity:
+      'Density of the second layer at its base, per metre, held to 0 to 1 at every run: a value past 1 reads as 1; 0, the default, is no second layer.',
+    falloff:
+      'How fast the second layer thins out with height, per metre, held to 0 to 0.2 at every run: it halves every 1 / falloff metres.',
+    heightShift:
+      "Where the second layer's base lies above the first layer's baseHeight, in metres, negative below.",
+  }
+
+/** What each setting of the fog's cubemap means (`SceneFogCubemap`, `../scene/core/fogCubemap.ts`);
+ *  its picture is data, no setting. */
+export const FOG_CUBEMAP_MEANINGS: Readonly<Record<keyof typeof FOG_CUBEMAP_RULES, string>> = {
+  tint: 'Factor the colour read from the cubemap is multiplied by, per channel, at least 0: white leaves it as it is.',
+  turn: 'Rotation of the cubemap about the vertical, in degrees, from 0 to 360.',
+  sharpFrom:
+    'Distance from the eye in metres from which a ray reads the cubemap at its sharpest; nearer, it blends toward the average colour.',
+  averageUntil:
+    "Distance from the eye in metres up to which a ray reads only the average colour of the cubemap's faces around its direction.",
+}
+
+/** What each setting of the fog's volume means (`SceneVolumetricFog`,
+ *  `../scene/core/fogVolumetric.ts`). */
+export const VOLUMETRIC_FOG_MEANINGS: Readonly<Record<keyof typeof VOLUMETRIC_FOG_RULES, string>> =
+  {
+    anisotropy:
+      'How the light scatters in the volume, held to -0.99 to 0.99 at every run: 0 equally in every direction, toward 1 onward where the light goes, toward -1 back to its source; beams seen from the side need a value near 0.',
+    particleColor:
+      "Share of each channel of the light a particle scatters, 0 to 1: water's is white, dust's darker.",
+    glow: "Light the fog emits per channel, at least 0, for each metre a ray crosses: 1 is a hundredth per metre, and the longer a ray crosses the fog, the more it adds; where fogMatchesVolume is on, it follows the medium's density instead.",
+    densityScale:
+      'Factor on the extinction the volume reads from the height fog, at least 0: above 1 the particles absorb more.',
+    reach:
+      'Distance in metres the volume covers along the view past startAt, at least 0: longer reaches show the coarseness of its grid.',
+    startAt: 'Distance from the eye in metres where the volume starts.',
+    fadeInLength:
+      'Distance in metres over which the volume fades in from its start; 0 fades nothing.',
+    useFogColors:
+      "Whether the fog's own colours scatter the lights, its color for the sky light and its directional.color for the sun, so the volume matches the fog in the distance at the price of light the surfaces do not give.",
+    staticLightingScatteringIntensity:
+      'Share of the baked indirect light (the volumetric lightmap) the volume scatters, at least 0: the light no dynamic light gives it.',
+  }
+
+/** What each setting of the fog's screen-space scattering means (`SceneFogScreenSpaceScattering`,
+ *  `../scene/core/fogScreenSpace.ts`). */
+export const FOG_SCREEN_SPACE_MEANINGS: Readonly<
+  Record<keyof typeof FOG_SCREEN_SPACE_RULES, string>
+> = {
+  sceneColorScatteringAmountScale:
+    "Share of the lit image injected into the blur, at least 0: 0 scatters the fog's light alone, 1 the fog's and the image's, above 1 more of the image where the fog is thin.",
+  sceneColorScatteringAmountPower:
+    'Power on the amount of the image scattered once the scale has set it, at least 0: below 1 scatters more where the fog is thin.',
+  spreadScale:
+    'Scale of the spread, at least 0: the level of the blurred texture a pixel reads; higher makes the scene and the thick fog fuzzier, too high leaves halos at depth edges.',
+  blurControl:
+    'How much of the blurrier levels is injected back into the sharper ones as the blurred texture is built, 0 to 1: 1 makes the scattering one average colour.',
 }

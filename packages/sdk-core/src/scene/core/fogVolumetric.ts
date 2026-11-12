@@ -17,6 +17,15 @@
 import { colourOf, objectOf, ranged, rangedFields, refuse, type FogRange } from './fogChecks.ts'
 import type { LinearRgb } from '../../contracts/material.ts'
 import { clamp, isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
+import {
+  atLeast,
+  colourSetting,
+  flagSetting,
+  linearRgbSetting,
+  nonNegativeSetting,
+  numberSetting,
+  rulesOf,
+} from '../../contracts/settingRules.ts'
 
 /** The volume of a height fog (`SceneHeightFog.volumetric`). */
 export interface SceneVolumetricFog {
@@ -91,6 +100,54 @@ export const GLOW_PER_METRE = 0.01
 const DISTRIBUTION_LIMIT = 0.99
 /** The inverse fade-in of a volume that fades nothing: a hundred million per metre. */
 const NO_FADE_IN = 1e8
+
+/** The volume's settings by rule (`SceneVolumetricFog`): their defaults (`VOLUMETRIC_FOG_DEFAULTS`)
+ *  and the ranges the volume reads them in — the anisotropy held to ±0.99 at every run, a
+ *  particle's share of each channel 0 to 1, the glow, the scale, the distances and the baked light's
+ *  share from 0 —, what the sky's schema publishes (`../../llm/skySchema.ts`). */
+export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
+  rulesOf({
+    /** How the light scatters in the volume, held to -0.99 to 0.99 at every run: 0 equally in every
+     *  direction, toward 1 onward where the light goes, toward -1 back to its source; beams seen
+     *  from the side need a value near 0. Takes a number from -0.99 to 0.99. @defaultValue 0.2 */
+    anisotropy: numberSetting('anisotropy', VOLUMETRIC_FOG_DEFAULTS.anisotropy, [
+      -DISTRIBUTION_LIMIT,
+      DISTRIBUTION_LIMIT,
+    ] as const),
+    /** Share of each channel of the light a particle scatters, 0 to 1: water's is white, dust's
+     *  darker. Takes an array of 3 finite numbers, each from 0 to 1. @defaultValue [1, 1, 1] */
+    particleColor: {
+      ...colourSetting('particleColor', VOLUMETRIC_FOG_DEFAULTS.particleColor),
+      range: [0, 1] as const,
+    },
+    /** Light the fog emits per channel, at least 0, for each metre a ray crosses: 1 is a hundredth
+     *  per metre, and the longer a ray crosses the fog, the more it adds; where fogMatchesVolume is
+     *  on, it follows the medium's density instead. Takes an array of 3 finite numbers, each of at
+     *  least 0. @defaultValue [0, 0, 0] */
+    glow: linearRgbSetting('glow', VOLUMETRIC_FOG_DEFAULTS.glow, atLeast(0)),
+    /** Factor on the extinction the volume reads from the height fog, at least 0: above 1 the
+     *  particles absorb more. Takes a finite number of at least 0. @defaultValue 1 */
+    densityScale: nonNegativeSetting('densityScale', VOLUMETRIC_FOG_DEFAULTS.densityScale),
+    /** Distance in metres the volume covers along the view past startAt, at least 0: longer reaches
+     *  show the coarseness of its grid. Takes a finite number of at least 0. @defaultValue 60 */
+    reach: nonNegativeSetting('reach', VOLUMETRIC_FOG_DEFAULTS.reach),
+    /** Distance from the eye in metres where the volume starts. Takes a finite number of at least
+     *  0. @defaultValue 0 */
+    startAt: nonNegativeSetting('startAt', VOLUMETRIC_FOG_DEFAULTS.startAt),
+    /** Distance in metres over which the volume fades in from its start; 0 fades nothing. Takes a
+     *  finite number of at least 0. @defaultValue 0 */
+    fadeInLength: nonNegativeSetting('fadeInLength', VOLUMETRIC_FOG_DEFAULTS.fadeInLength),
+    /** Whether the fog's own colours scatter the lights, its color for the sky light and its
+     *  directional.color for the sun, so the volume matches the fog in the distance at the price of
+     *  light the surfaces do not give. @defaultValue false */
+    useFogColors: flagSetting('useFogColors', VOLUMETRIC_FOG_DEFAULTS.useFogColors),
+    /** Share of the baked indirect light (the volumetric lightmap) the volume scatters, at least 0:
+     *  the light no dynamic light gives it. Takes a finite number of at least 0. @defaultValue 1 */
+    staticLightingScatteringIntensity: nonNegativeSetting(
+      'staticLightingScatteringIntensity',
+      VOLUMETRIC_FOG_DEFAULTS.staticLightingScatteringIntensity,
+    ),
+  }))()
 
 /** The volume an option is, every field set, or nothing where the option is off: `true` the
  *  defaults, `false` or absent off, an object the defaults under its fields. The one reading of the
