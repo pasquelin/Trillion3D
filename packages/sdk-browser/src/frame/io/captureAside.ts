@@ -28,7 +28,9 @@ const targetsMoving = (rt: WebgpuPagesRuntime) =>
   frameTargetsAwaited(rt) || poolFundingPending(rt) !== undefined
 
 /** Refuses a capture while another holds the engine, or before the main view drew an image
- *  (`unavailable` names the error of that); gives the device and the main view's last camera. */
+ *  (`unavailable` names the error of that); gives the device and the main view's last camera. The
+ *  caller takes the slot in this same step, `captureAside` called before any await: a capture
+ *  checked after it finds the slot held (`captureSlot.ts`). */
 export function assertCaptureReady(rt: WebgpuPagesRuntime, unavailable = 'CAPTURE_NOT_READY') {
   const { run, capture } = rt,
     device = rt.gpu.device,
@@ -53,7 +55,9 @@ export const captureImages = (rt: WebgpuPagesRuntime) =>
  * scene asked and the residency and the queue are settled. The capture renders there, into
  * targets of its own: the main view keeps its targets, its cut and its temporal and occlusion
  * history, and the canvas keeps showing it. The view is released after, whatever `work` did.
- * `overrides` are what its passes turn off or force (`../backend/state/viewOverrides.ts`).
+ * `overrides` are what its passes turn off or force (`../backend/state/viewOverrides.ts`). The
+ * capture slot is taken as it is called, before its first await (`capturing`), and let go once the
+ * view is released, whatever `work` did (`captureSlotFreed`).
  */
 export async function captureAside<T>(
   rt: WebgpuPagesRuntime,
