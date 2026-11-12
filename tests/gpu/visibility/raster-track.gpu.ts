@@ -39,6 +39,8 @@ function opened(reading: RasterReading, variant: RasterVariant) {
   assert.deepEqual(reading.errors, [], `${variant}: the device raised errors`)
   assert.ok(reading.modules > 0, `${variant}: no software raster module of its own`)
   assert.deepEqual(reading.missing, [], `${variant}: a module lacked the step's text`)
+  // The scene's cutouts open the hardware depth's seed (`cutoutsPresent`): every world runs it.
+  assert.ok(reading.seeds > 0, `${variant}: no image seeded the plane`)
   if (!SETTINGS.includes(variant)) assert.ok(reading.rewritten > 0, `${variant}: none rewritten`)
 }
 
