@@ -2,12 +2,15 @@
 // of the `keyframes-by-hand` example (a desk, a wall, a hierarchy `hero` of a base and three joint
 // groups `lower`, `upper`, `head` holding the meshes, a spot light `beam` in the head that casts no
 // shadow, a room spot light that does, a mixer playing keyed tracks of the position, the heading and
-// the three joint angles). The same final pose is reached three ways, in a fresh world each:
+// the three joint angles). The same final pose is reached four ways, in a fresh world each:
 //   - mixer:  the mixer plays the clip, then stops where it stands;
 //   - script: the frame loop writes the joints and the position, frame by frame, as the mixer did;
-//   - fresh:  the pose is set before the first frame, nothing ever moved.
-// After the same settle frames, the three images must be the same one: a shadow that holds a pose
-// the caster has left is a trail. (`animated-caster-trails.gpu.ts` compares them.)
+//   - jump:   the pose is written once, after the world opened with the lamp at its rest place;
+//   - fresh:  the pose is set before the world's first frame, nothing ever moved.
+// After the same settle frames, the four images must be the same one: a shadow that holds a pose
+// the caster has left is a trail. (`animated-caster-trails.gpu.ts` compares them.) Where a way
+// differs, the page reads where, and plays the ways again with one part of the engine cut at a time
+// (`CUTS`): the part whose cut leaves no difference holds the pose the lamp left.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
@@ -20,46 +23,40 @@ import { lamp, hopClip, paint, poseOf, writePose, type Pose } from './animatedCa
 import { animationFrame } from '../../kit/device/frame.ts'
 import { settleBy } from '../world/proofWorld.ts'
 import { drawnPixels } from '../../kit/device/sceneImageProof.ts'
-import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
+import {
+  against,
+  whereDiffers,
+  type Image,
+  type Reading,
+  type Way,
+  type Where,
+} from './animatedCasterReading.ts'
 
 /** Frames the lamp moves. */
 const MOVE_FRAMES = 240
 /** The clip plays this fast, so that its stop falls inside a hop, away from its rest pose. */
 const SPEED = 1.5
+/** The ways the lamp reaches its final pose, beside the fresh lamp. */
+const WAYS: readonly Way[] = ['mixer', 'script', 'jump']
 
 type World = ReturnType<typeof createWorld>
 
-/** A fresh world with the example's desk, lamp and lights; the lamp at its rest place. */
-async function openScene(canvas: HTMLCanvasElement) {
-  const world = createWorld(canvas, {
-    interactive: false,
-    pixelRatio: 1,
-    temporalAntialiasing: false,
-    renderScale: 1,
-    exposureMethod: 'manual',
-    exposureApplyPhysicalCamera: false,
-    // The three worlds draw different numbers of images before the read: they are compared on one phase of the noise.
-    freezeTemporalSequences: true,
-  } as Parameters<typeof createWorld>[1])
-  await world.ready
-  world.exposure = 1
-  world.scene.background = math.color('#15171d')
-  const hero = lamp()
-  hero.position.set(-2.4, 0, 0.3)
-  world.scene.add(hero)
-  // The bulb lights the desk: a spot in the head; it casts no shadow, it sits inside the bulb.
-  const beam = light.spot({
-    color: '#fff1c8',
-    intensity: 40,
-    intensityUnits: 'candelas',
-    distance: 8,
-    outerConeAngle: 0.7,
-    innerConeAngle: 0.28,
-    position: [0.38, 0, 0],
-    target: [2, 0, 0],
-    castShadow: false,
-  })
-  hero.getObjectByName('head')!.add(beam, beam.target)
+/** What a world leaves out: settings of its own (`world`), the room spot's shadow (`roomShadow` false). */
+type SceneCut = { world?: Record<string, unknown>; roomShadow?: boolean }
+
+/** The parts a residue is looked for in, each cut alone: the shadow maps' cache, the cache's stale of a box hidden in
+ *  the last depth pyramid, the room spot's shadow, the indirect light (screen probes, reflections, occlusion). */
+const CUTS: Record<string, SceneCut> = {
+  shadowCache: { world: { shadowCache: false } },
+  staleHiddenBox: { world: { shadowCacheInvalidateUseHzb: false } },
+  roomShadow: { roomShadow: false },
+  indirect: {
+    world: { screenProbes: false, reflectionQuality: 'off', ambientOcclusionIntensity: 0 },
+  },
+}
+
+/** The example's desk, wall, board and the things on them. */
+function furnish(world: World) {
   const put = (
     shape: ReturnType<typeof geometry.box>,
     paintOf: ReturnType<typeof paint>,
@@ -70,7 +67,6 @@ async function openScene(canvas: HTMLCanvasElement) {
     mesh.position.set(...at)
     mesh.rotation.set(0, turn, 0)
     world.scene.add(mesh)
-    return mesh
   }
   put(geometry.box(14, 0.3, 7), paint('#6b4128', 0.45), [0, -0.15, 0])
   put(geometry.box(16, 9, 0.3), paint('#c9bba5', 0.9), [0, 4, -3.6])
@@ -102,6 +98,43 @@ async function openScene(canvas: HTMLCanvasElement) {
     ]),
   )
   put(geometry.box(2.2, 0.01, 1.6), paint('#f5f1e8', 0.95), [-0.6, 0.005, 1.8], 0.12)
+}
+
+/** A fresh world with the example's desk, lamp and lights, under `cut`; the lamp at its rest place, or at `pose` from the
+ *  first frame on. */
+async function openScene(canvas: HTMLCanvasElement, cut: SceneCut, pose?: Pose) {
+  const world = createWorld(canvas, {
+    interactive: false,
+    pixelRatio: 1,
+    temporalAntialiasing: false,
+    renderScale: 1,
+    exposureMethod: 'manual',
+    exposureApplyPhysicalCamera: false,
+    // The worlds draw different numbers of images before the read: they are compared on one phase of the noise.
+    freezeTemporalSequences: true,
+    ...cut.world,
+  } as Parameters<typeof createWorld>[1])
+  await world.ready
+  world.exposure = 1
+  world.scene.background = math.color('#15171d')
+  const hero = lamp()
+  hero.position.set(-2.4, 0, 0.3)
+  if (pose) writePose(hero, pose)
+  world.scene.add(hero)
+  // The bulb lights the desk: a spot in the head; it casts no shadow, it sits inside the bulb.
+  const beam = light.spot({
+    color: '#fff1c8',
+    intensity: 40,
+    intensityUnits: 'candelas',
+    distance: 8,
+    outerConeAngle: 0.7,
+    innerConeAngle: 0.28,
+    position: [0.38, 0, 0],
+    target: [2, 0, 0],
+    castShadow: false,
+  })
+  hero.getObjectByName('head')!.add(beam, beam.target)
+  furnish(world)
   // A warm spot from high on the left throws the lamp's shadow across the desk and wall.
   world.scene.add(
     light.spot({
@@ -112,7 +145,7 @@ async function openScene(canvas: HTMLCanvasElement) {
       outerConeAngle: 0.62,
       innerConeAngle: 0.279,
       position: [-7, 10, 8],
-      castShadow: true,
+      castShadow: cut.roomShadow !== false,
     }),
     light.hemisphere({ color: '#8aa4ff', groundColor: '#3b2c22', intensity: 0.7 }),
   )
@@ -145,29 +178,33 @@ const frame = async (world: World) => {
 }
 
 /** The view held (`settleBy`, the proofs' own wait), then its pages resident and the image read: a lamp that is still turning static is no settled view. */
-async function settle(world: World) {
+async function settle(world: World, canvas: HTMLCanvasElement): Promise<Image> {
   const held = await settleBy(sessionOf(world).gpuDevice, () => {
     world.render()
     return lastFrameOf(world)
   })
   if (!held) throw new Error("the view did not hold within the proofs' settle budget")
   await world.awaitPages()
-  return Uint8Array.from(await sessionOf(world).capture())
+  return { pixels: Uint8Array.from(await sessionOf(world).capture()), width: canvas.width }
 }
 
-/** One case in a fresh world: `before` sets the lamp before the first frame, `drive` acts before
- *  each move frame, `observe` reads after it, `after` acts once the motion is over; the image is
- *  read once the view holds. */
-async function runCase(steps: {
-  before?: (hero: Object3D) => void
-  drive?: (hero: Object3D, frame: number) => void
-  observe?: (hero: Object3D, frame: number) => void
-  after?: (hero: Object3D) => void
-}) {
+/** One case in a fresh world under `cut`: `pose` sets the lamp before the first frame, `before` once the world opened,
+ *  `drive` acts before each move frame, `observe` reads after it, `after` acts once the motion is over; the image is read
+ *  once the view holds. */
+async function runCase(
+  cut: SceneCut,
+  steps: {
+    pose?: Pose
+    before?: (hero: Object3D) => void
+    drive?: (hero: Object3D, frame: number) => void
+    observe?: (hero: Object3D, frame: number) => void
+    after?: (hero: Object3D) => void
+  },
+) {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'width:320px;height:180px;display:block'
   document.body.append(canvas)
-  const { world, hero } = await openScene(canvas)
+  const { world, hero } = await openScene(canvas, cut, steps.pose)
   try {
     steps.before?.(hero)
     for (let i = 0; i < MOVE_FRAMES; i++) {
@@ -176,50 +213,21 @@ async function runCase(steps: {
       steps.observe?.(hero, i)
     }
     steps.after?.(hero)
-    return await settle(world)
+    return await settle(world, canvas)
   } finally {
     world.dispose()
     canvas.remove()
   }
 }
 
-/** A channel difference of up to this many levels is no difference: the images are 8-bit. */
-export const TOLERANCE = 3
-
-/** Counts the pixels of `image` that differ from `reference` by more than `TOLERANCE` levels. */
-function against(image: Uint8Array, reference: Uint8Array) {
-  const { maxChannelError } = compareImages(image, reference, { alpha: false })
-  let differing = 0
-  for (let i = 0; i < image.length; i += 4)
-    if (
-      Math.max(
-        Math.abs(image[i] - reference[i]),
-        Math.abs(image[i + 1] - reference[i + 1]),
-        Math.abs(image[i + 2] - reference[i + 2]),
-      ) > TOLERANCE
-    )
-      differing++
-  return { differing, maxChannelError }
-}
-
-export type Reading = {
-  errors: string[]
-  /** The pose the clip stopped on, which the script and the fresh lamp take. */
-  finalPose: Pose
-  /** The first and the middle pose of the motion: the clip moved. */
-  firstPose: Pose
-  midPose: Pose
-  /** Pixels of each image that differ from the fresh lamp's by more than `TOLERANCE` levels in a
-   *  channel, and the greatest channel difference. */
-  against: Record<'mixer' | 'script', { differing: number; maxChannelError: number }>
-  drawn: { mixer: number; script: number; fresh: number }
-}
-
-export async function run(): Promise<Reading> {
-  // 1. MIXER: the clip plays, each frame's pose is kept; then it stops where it stands.
+/** The ways of `ways` under `cut`, each in a fresh world, and the fresh lamp at the pose the clip stopped on: the
+ *  mixer always first, its poses the ones the others take. */
+async function playWays(cut: SceneCut, ways: readonly Way[]) {
+  // MIXER: the clip plays, each frame's pose is kept; then it stops where it stands.
   const trajectory: Pose[] = []
   let mixer: ReturnType<typeof animation.createMixer> | undefined
-  const viaMixer = await runCase({
+  const images: Partial<Record<Way, Image>> = {}
+  images.mixer = await runCase(cut, {
     before: (hero) => {
       mixer = animation.createMixer(hero)
       const action = mixer.clipAction(hopClip())
@@ -231,20 +239,61 @@ export async function run(): Promise<Reading> {
     after: () => mixer!.stopAll(),
   })
   const finalPose = trajectory[trajectory.length - 1]
-  // 2. SCRIPT: the same poses, frame by frame, written by the loop; nothing else moves.
-  const viaScript = await runCase({ drive: (hero, i) => writePose(hero, trajectory[i]) })
-  // 3. FRESH: the final pose set before the first frame.
-  const fresh = await runCase({ before: (hero) => writePose(hero, finalPose) })
+  // SCRIPT: the same poses, frame by frame, written by the loop; nothing else moves.
+  if (ways.includes('script'))
+    images.script = await runCase(cut, { drive: (hero, i) => writePose(hero, trajectory[i]) })
+  // JUMP: the final pose written once, the world opened with the lamp at rest.
+  if (ways.includes('jump'))
+    images.jump = await runCase(cut, { before: (hero) => writePose(hero, finalPose) })
+  // FRESH: the final pose from the first frame on.
+  const fresh = await runCase(cut, { pose: finalPose })
+  return { trajectory, images, fresh }
+}
+
+/** Where each way of `images` differs from `fresh`, the mixer against the script, and the mixer and the jump played again
+ *  under each cut (`CUTS`), against their own fresh lamp: the count of differing pixels, or the error that refused the cut. */
+async function residueOf(
+  images: Partial<Record<Way, Image>>,
+  fresh: Image,
+): Promise<NonNullable<Reading['residue']>> {
+  const where: Partial<Record<Way, Where>> = {}
+  for (const way of WAYS) where[way] = whereDiffers(images[way]!, fresh.pixels)
+  const cuts: NonNullable<Reading['residue']>['cuts'] = {}
+  for (const [name, cut] of Object.entries(CUTS))
+    cuts[name] = await playWays(cut, ['jump'])
+      .then((played) => ({
+        mixer: against(played.images.mixer!.pixels, played.fresh.pixels).differing,
+        jump: against(played.images.jump!.pixels, played.fresh.pixels).differing,
+      }))
+      .catch((error: unknown) => String(error))
   return {
+    mixerAgainstScript: against(images.mixer!.pixels, images.script!.pixels),
+    where,
+    cuts,
+  }
+}
+
+export async function run(): Promise<Reading> {
+  const { trajectory, images, fresh } = await playWays({}, WAYS)
+  const image = (way: Way) => images[way]!.pixels
+  const reading: Reading = {
     errors: [],
-    finalPose,
+    finalPose: trajectory[trajectory.length - 1],
     firstPose: trajectory[0],
     midPose: trajectory[trajectory.length >> 1],
-    against: { mixer: against(viaMixer, fresh), script: against(viaScript, fresh) },
+    against: {
+      mixer: against(image('mixer'), fresh.pixels),
+      script: against(image('script'), fresh.pixels),
+      jump: against(image('jump'), fresh.pixels),
+    },
     drawn: {
-      mixer: drawnPixels(viaMixer),
-      script: drawnPixels(viaScript),
-      fresh: drawnPixels(fresh),
+      mixer: drawnPixels(image('mixer')),
+      script: drawnPixels(image('script')),
+      jump: drawnPixels(image('jump')),
+      fresh: drawnPixels(fresh.pixels),
     },
   }
+  if (WAYS.some((way) => reading.against[way].differing > 0))
+    reading.residue = await residueOf(images, fresh)
+  return reading
 }
