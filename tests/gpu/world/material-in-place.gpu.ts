@@ -3,7 +3,9 @@
 // in every frame with the class and the record it wore — cut or whole as it was —, then, once the
 // class landed, as it is now, and the settled image is a fresh open's. The device's compiles are
 // made slow from the write on: every one lands `SLOW` frames after it was asked
-// (`../../../packages/sdk-browser/src/materials/table/materialHold.ts`).
+// (`../../../packages/sdk-browser/src/materials/table/materialHold.ts`), so none asked since lands
+// in the first `SLOW` frames, whichever frame the written class lands at after them: those are
+// read as drawn while it compiles, the page saying how many they are (`slow`).
 //
 //   node bench/dawn/proofs.ts tests/gpu/world/material-in-place.gpu.ts
 import test from 'node:test'
@@ -17,7 +19,14 @@ import {
 import { assertApart, type Apart } from './appendCases.ts'
 import type { Frame } from './materialInPlacePage.ts'
 
-type Written = { before: number; frames: Frame[]; held: Frame[]; apart: Apart; sessions: number }
+type Written = {
+  before: number
+  slow: number
+  frames: Frame[]
+  held: Frame[]
+  apart: Apart
+  sessions: number
+}
 
 /** Runs `method` of the page. */
 const run = async (method: string) => {
@@ -30,15 +39,20 @@ const run = async (method: string) => {
   return result as PageProofResult & Written
 }
 
-/** No frame held on an answer, the box drawn as it was while its new class compiles, `after` of
- *  its pixels once the image settled, the session never opened again, and a fresh open's image. */
-function assertWritten({ before, frames, held, apart, sessions }: Written, after: number) {
+/** No frame held on an answer, the box drawn as it was in the frames no compile asked since the
+ *  write can land in (`slow`) — a class compiling over them —, whichever frame the written class
+ *  lands at after them, `after` of its pixels once the image settled, the session never opened
+ *  again, and a fresh open's image. */
+function assertWritten({ before, slow, frames, held, apart, sessions }: Written, after: number) {
   console.log(JSON.stringify({ before, frames }))
   assert.ok(before > 0, 'the box is drawn before the write')
   assert.deepEqual(held, [], 'no frame held on an answer the device owes')
-  const compiling = frames.filter(({ compiling: inFlight }) => inFlight > 0)
-  assert.ok(compiling.length > 0, 'a class compiled over the frames')
-  for (const { box } of compiling)
+  const early = frames.slice(0, slow)
+  assert.ok(
+    early.some(({ compiling }) => compiling > 0),
+    'a class compiled over them',
+  )
+  for (const { box } of early)
     assert.ok(Math.abs(box - before) <= before / 100, `drawn as it was while it compiles: ${box}`)
   assert.equal(frames.at(-1)?.compiling, 0, 'every compile landed')
   assert.ok(Math.abs(frames.at(-1)!.box - after) <= before / 100, `settled at ${after} pixels`)
