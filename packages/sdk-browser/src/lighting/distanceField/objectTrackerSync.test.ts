@@ -205,6 +205,11 @@ test('a source is read before the next is asked: the tracker keeps one', () => {
       instance: 7,
       flags: F.oftenMoving | F.visible | F.castShadow,
       drawDistance,
+      // Written over for each record, every field each time: the view distance's scale, and the cull
+      // point of a copy that fades alone — none here, none left by the record before
+      // (`objectRecordsCopies.test.ts` reads a copy's).
+      drawScale: 1,
+      cullCentre: undefined,
     },
   )
   assert.equal(tracker.sourceOf(1).field, tiles[1])
