@@ -174,9 +174,8 @@ export async function captureSurfaceView(
   const reserve =
     checkSurfaceSize(gpuDevice, options.width, options.height, SURFACE_BYTES_PER_PIXEL + 4) +
     SUBSURFACE_TARGET.bytes(options.width, options.height, wantsSubsurface(rt))
-  // Capture entry: the camera comes from the host like an image's, and the engine reads it as
-  // it reads any other — resolved pose, declared optics — at the aspect ratio of the surface
-  // written into rather than the one the camera declares for the host's own canvas.
+  // The host's camera, read as any image's — resolved pose, declared optics —, at the aspect ratio
+  // of the surface written into, not the one it declares for the host's canvas.
   const aspect = options.width / options.height
   const started = cpuNow()
   const throwIfAborted = () => {
@@ -208,6 +207,8 @@ export async function captureSurfaceView(
       // between the two (`captureSlot.ts`).
       capture.surfaceCapture = result
     })
+    // Closed or aborted as the drawing let its view go: refused, never a result handed disposed.
+    throwIfAborted()
   } catch (error) {
     result?.dispose()
     capture.captureAllocationBytes = 0
