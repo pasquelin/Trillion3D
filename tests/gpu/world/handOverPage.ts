@@ -50,7 +50,7 @@ export async function runBurst() {
 }
 
 /** A red ball drawn, then given another — finer — ball, static then `dynamic`, the camera still;
- *  then static with the camera nudged by a hair at each frame (`turning`): a static one cut on its
+ *  then static, finer still, with the camera nudged by a hair at each frame (`turning`): a static one cut on its
  *  one level and on its refined levels, two hand-overs; a dynamic one, one. Under a still camera a
  *  row waits on the pages the camera asks of it, none prefetched; under one that left the view its
  *  last readback was cut for, on every page of its source, the missing ones prefetched
@@ -70,7 +70,9 @@ export async function runRegeometry() {
       mesh.position.set(0, 0.5, 0)
       world.scene.add(mesh)
       const digest = await frame(world)
-      const next = ball(40)
+      // Moving, a ball of some 25 000 triangles: its levels spread past its root page (64 clusters),
+      // the finest on pages a view this far never asks, missing as it is handed over.
+      const next = ball(turning ? 160 : 40)
       if (dynamic) next.usage = 'dynamic'
       const asked = prefetched()
       const played = await play(world, [mesh], {
@@ -78,7 +80,7 @@ export async function runRegeometry() {
         step: (at) => {
           if (at === 0) mesh.geometry = next
           if (!turning) return
-          // A micrometre a frame, a quarter of a millimetre over the longest play, a pixel some 3 cm
+          // A micrometre a frame, a quarter of a millimetre over the longest play, a pixel some 4 cm
           // across the ball: the image keeps its pixels, every readback's view is one the camera left.
           world.camera.position.x += 1e-6
           world.camera.updateMatrixWorld(true)
