@@ -1,7 +1,7 @@
 // The rise the pace reads of its costs (`framePaceTrend.ts` `trendOf`): none on costs that hold,
 // whatever their value, their count and the time between them — a slope of the sums' rounding is
-// no rise —, none on a slope a spread hides, the slope of costs that rise, and the slope of a rise
-// that begins after costs that held, read from where it began.
+// no rise —, none on a slope a spread hides, the slope of costs that rise, the slope of a rise
+// that begins after costs that held, read from where it began, and no such slope at a step.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRing, push, slide } from './framePaceWindow.ts'
@@ -64,4 +64,22 @@ test('a drift that begins at its steepest after costs that held reads its slope 
       misread.push(`${risen} costs into the rise: ${trend.slope} ms a ms for ${slope}`)
   }
   assert.deepEqual(misread, [], misread.slice(0, 8).join('\n'))
+})
+
+test('a step after costs that held reads no rise steeper than the step over half the window: 22 ms to 26, a pair of costs filed every 240 ms', () => {
+  // One image in twelve and the next timed at 120 Hz. The newest of the step's first two costs is
+  // left out as the costliest: a line from the costs before the step through the other would read
+  // it a rise of 16 ms a second, which the costs to come would carry the 240 ms to the next pair.
+  const ring = createRing(),
+    trend = { slope: 0, every: 0 },
+    steep: string[] = []
+  for (let pair = 0; pair * 240 <= 3000; pair++)
+    for (const at of [pair * 240, pair * 240 + 20]) {
+      const cost = at < 2000 ? 22 : 26
+      push(ring, at, cost, cost, 0)
+      slide(ring, at)
+      trendOf(ring, trend)
+      if (trend.slope > 4 / 1000) steep.push(`${at} ms: ${trend.slope} ms a ms`)
+    }
+  assert.deepEqual(steep, [], steep.join('\n'))
 })
