@@ -9,6 +9,7 @@ import { flushWebgpuPages } from '../../frame/render/flush.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { blendWorldLanding } from '../growth.ts'
 import { buildBlendPipelines } from '../../frame/prepare/visibilitySteps.ts'
+import { gateCompiles } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 /** The kit's device, binding the ten storage buffers a fragment stage the sorting asks (`grantsOit`). */
 const GRANTS = { ...BACKEND, limits: { ...BACKEND.limits, maxStorageBuffersPerShaderStage: 10 } }
@@ -50,11 +51,18 @@ test('programs built for another cause while the switch waits — a grant, a fee
   assert.equal(built.blendPipelines.oit, undefined, 'no stage that collects')
 })
 
-test('a barrier after the switch is written waits for the programs built for it', async () => {
-  const { rt } = await drawnQuad({}, undefined, GRANTS)
+test('a barrier after the switch is written waits for the programs built for it: held while they compile, ended with them in place', async () => {
+  const { rt, gpu } = await drawnQuad({}, undefined, GRANTS)
+  // The compiles from here on land when the test says: the programs built for the switch are held.
+  const { land } = gateCompiles(gpu.device)
   Object.assign(rt.context, { oitSortedPixels: true })
-  await flushWebgpuPages(rt)
-  assert.ok(rt.vis.blendPipelines?.oit, 'the image it ends on is drawn with them')
+  let atEnd: unknown = 'not ended'
+  const flushed = flushWebgpuPages(rt).then(() => void (atEnd = rt.vis.blendPipelines?.oit))
+  for (let turn = 0; turn < 10; turn++) await new Promise((next) => setImmediate(next))
+  assert.equal(atEnd, 'not ended', 'held while the programs compile')
+  for (let tries = 0; tries < 20 && atEnd === 'not ended'; tries++) await land()
+  await flushed
+  assert.ok(atEnd, 'the image it ends on is drawn with them: in place as the barrier ended')
 })
 
 test('a device that cannot bind the sorted buffers is asked no programs for the switch, and says so once, by name', async () => {
