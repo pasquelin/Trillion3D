@@ -10,7 +10,7 @@ import { NO_RASTERS, graphRastersOf } from '../../materials/graph/graphRasters.t
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { families } from '../../session/host/families.ts'
 import { drawFinalImage } from './hold.fixture.ts'
-import { armed, census, classes, stageOf } from './framePipelines.fixture.ts'
+import { armed, census, classes, preparedAhead, stageOf } from './framePipelines.fixture.ts'
 
 await families.guides.load()
 
@@ -144,6 +144,8 @@ test('the passes beside the cut are asked once it is adopted, never queued ahead
 test('a class that draws displaced pixels has its displaced pipeline asked at the frame entry, no other class has one', async () => {
   const armedRt = armed(),
     { rt, device, compiled } = armedRt
+  // Past prepare, which started the composition's kernels: the entry's compiles are its own.
+  await preparedAhead(armedRt)
   const shade = await classes(armedRt, [3, 5, 7, 8, 9])
   // The classes the resident clusters wear that the image tessellates (`displacedClasses`): 5 displaced,
   // 7 displaced and skinned, 8 displaced and masked; 3, displaced but a line, and 9 are left as they are.
@@ -152,13 +154,14 @@ test('a class that draws displaced pixels has its displaced pipeline asked at th
   const before = compiled.async
   askFramePipelines(rt)
   assert.equal(holdWebgpuFrame(rt, device), true, 'held on the displaced pipelines')
-  assert.equal(compiled.async, before + 3, 'classes 5, 7 and 8 alone')
+  assert.equal(compiled.async, before + 3, 'the displaced pipelines of classes 5, 7 and 8 alone')
   await armedRt.land()
   for (const key of [5, 7, 8]) assert.equal(shade.displaced(key).ready, true, `class ${key}`)
   for (const key of [3, 9]) assert.equal(shade.displaced(key).ready, false, `class ${key}`)
   assert.equal(compiled.sync, 0, 'no frame compiled it')
   // The setting off, or no displaced surface: none is asked.
   const off = armed()
+  await preparedAhead(off)
   for (const key of [5, 7, 8]) noteClass(off.rt.vis.displacedClasses, key, 1)
   Object.assign(off.rt.vis, { shadeClasses: await classes(off, [3, 5, 7, 8, 9]) })
   Object.assign(off.rt.vis, { materialTable: { displaced: { count: 0 } } })
