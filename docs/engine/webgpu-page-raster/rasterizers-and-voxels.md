@@ -87,10 +87,11 @@ visible-cluster list): the nearest wins, a tie goes to the greater identifier.
   wrote (`rasterPasses`): the nearer of both rasters' depths, read through the cache where the plane
   of keys, bound writable beside the identifiers, would take an atomic load; a fragment behind a
   hardware surface leaves there before its mask, its identifier one the export would drop. Before the
-  software depth of each pass, one dispatch seeds the plane of keys with the hardware half's depth
-  (`visibility/raster/depthSeed.ts`: each key the greater of its own and the hardware depth's bits), so
-  a cutout fragment behind a hardware surface also leaves at the depth phase's read; the export compares
-  a software key with that same stored depth, so no winner moves, the layer-0 unit included. Its
+  main pass's software depth, one dispatch stores the main hardware half's depth into the cleared
+  plane of keys (`visibility/raster/depthSeed.ts`, the bits of the depth, a negative zero the far
+  plane's), so a cutout fragment behind a hardware surface also leaves at the depth phase's read; the
+  seed never exceeds the final hardware depth and the export compares a software key with that same
+  stored depth, so no winner moves, the layer-0 unit included. The post pass's half is not seeded. Its
   pipeline compiles off the frame; until it lands the plane is not seeded.
 
 Difference: fragments of different identifiers at the same depth from the hardware raster alone go to
