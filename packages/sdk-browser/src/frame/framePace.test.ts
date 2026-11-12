@@ -150,7 +150,7 @@ test('a GPU timer gone silent puts the pace back at every refresh', () => {
   assert.ok(cadence(free.begun).has(2), [...cadence(free.begun)].join(' '))
 })
 
-test('a cost of 31.84 ms at 120 Hz after an opening of 37 ms comes to every fourth refresh within a window and its dwell', () => {
+test('a cost of 31.84 ms at 120 Hz after an opening of 37 ms comes to every fourth refresh within 2.5 s', () => {
   const control = createScaleControl(undefined)
   // The opening's images, shown: 38 ms with the margin, spaced by four refreshes and five.
   let { at } = run(control, 4, () => 37)

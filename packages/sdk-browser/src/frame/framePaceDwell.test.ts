@@ -1,6 +1,6 @@
-// The pace following a cost that steps or drifts (`framePace.ts` `DWELL_MS`), on a fake display
-// whose device runs each present at its slot (`cadence.fixture.ts`): a slower schedule taken at
-// once, a better one once the window has held it half a second — one turn of the delay per bound a
+// The pace following a cost that steps or drifts (`framePace.ts` `turned`, `within`), on a fake
+// display whose device runs each present at its slot (`cadence.fixture.ts`): a slower schedule taken
+// at once, a better one once the costlier costs left the window — one turn of the delay per bound a
 // cost crosses, none for a cost that sways about one.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,10 +9,11 @@ import { HZ120 } from './scale/scaleFit.fixture.ts'
 import { delaysOf, run, turnsOf } from './cadence.fixture.ts'
 import { createFramePace, paceCost, paceFrame, presentsAfter } from './framePace.ts'
 
-test('a better schedule at another delay is taken once the window has held it half a second: 30-ms costs falling to 5 ms at 120 Hz', () => {
+test('a better schedule at another delay is taken once the costlier costs left the window, within 2.5 s: 30-ms costs falling to 5 ms at 120 Hz', () => {
   // On the pace alone, every cost filed as its frame is drawn: late at every refresh till slowed
-  // to the cost, then at its own interval. Fallen, the 30-ms costs leave the window two seconds on;
-  // the schedule at every refresh, held half a second then, is taken 2.5 s after the fall.
+  // to the cost, then at its own interval. Fallen, the 30-ms costs leave the window two seconds on,
+  // the last but one a frame before: the schedule at every refresh is taken then, never while two
+  // of them are read.
   const pace = createFramePace()
   let now = 0
   const frame = (cost: number, gap: number) => {
@@ -26,10 +27,10 @@ test('a better schedule at another delay is taken once the window has held it ha
   const delay = presentsAfter(pace),
     fell = now
   while (presentsAfter(pace) === delay && now < fell + 5000) frame(5, pace.interval * HZ120)
-  assert.ok(now - fell >= 2400 && now - fell <= 2700, `${now - fell} ms`)
+  assert.ok(now - fell >= 1900 && now - fell <= 2500, `${now - fell} ms`)
 })
 
-test('a cost and its margin of three refreshes to the bit hold them whatever the last bit of the measured refresh: 30-ms costs falling to 24 at 120 Hz turn to every third refresh within the window and its dwell', () => {
+test('a cost and its margin of three refreshes to the bit hold them whatever the last bit of the measured refresh: 30-ms costs falling to 24 at 120 Hz turn to every third refresh within 2.7 s', () => {
   // The refresh as a clock measures it, a last bit over or under its length from frame to frame;
   // 24 ms and the margin are three refreshes at either, each image three on.
   const pace = createFramePace()
@@ -88,9 +89,8 @@ test('a step of +30 % is followed within a second at one turn of the delay: 20 m
   assert.deepEqual(delays, [4], delays.join(' '))
 })
 
-test('a step of −30 % is followed within the window and the dwell at one turn of the delay: 30 ms to 21 at 120 Hz, each image four on', () => {
-  // The costlier images leave the window two seconds on, their GPU times read two images late; the
-  // better schedule held half a second then.
+test('a step of −30 % is followed within 2.75 s at one turn of the delay: 30 ms to 21 at 120 Hz, each image four on', () => {
+  // The costlier images leave the window two seconds on, their GPU times read two images late.
   const { ran, delays } = played(
     () => 30,
     4,

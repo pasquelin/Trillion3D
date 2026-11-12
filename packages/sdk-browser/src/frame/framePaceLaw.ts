@@ -199,10 +199,10 @@ export function holds(now: Schedule, r: Reading, period: number, slotted: boolea
   return leastIn(delayOf(now), inHeld, r, period, 0, slotted) <= now.spacing + 1e-9
 }
 
-/** The least schedule at the delay of `now` that holds the `reading` with `margin` to spare, into
- *  `out`: Infinity where none. */
+/** The least schedule at `delay` that holds the `reading` with `margin` to spare, into `out`:
+ *  Infinity where none. */
 export function stay(
-  now: Schedule,
+  delay: number,
   r: Reading,
   period: number,
   margin: number,
@@ -210,7 +210,6 @@ export function stay(
   held: boolean,
   out: Schedule,
 ) {
-  const delay = delayOf(now)
   out.spacing = leastAt(delay, r, period, margin, slotted, held)
   out.late = Math.ceil(out.spacing) < delay
   return out
