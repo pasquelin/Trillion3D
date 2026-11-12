@@ -21,6 +21,7 @@ import { grantHiz, grantTargets, makeTargetsNow, refuseTargets } from './targetD
 import { stopped } from '../io/lost.ts'
 import { asideTargets, asksAside, makeTargetsAside } from './targetsAside.ts'
 import { drawnAtAnotherSize, keepsTargets } from './displayMoving.ts'
+import { displayHeldByRead } from '../io/displayRead.ts'
 import {
   dropAside,
   type AskedTargets,
@@ -340,12 +341,14 @@ function makeBeside(
 }
 
 /** The bytes the drawn view's targets in place give back when those of `asked` are made in place of
- *  them (`makeTargets`): all but the temporal history, kept at the display's size. */
-const releasedBytes = ({ gpu }: WebgpuPagesRuntime, asked: FrameSize) =>
-  gpu.targetBytes -
-  (gpu.displaySize[0] === asked.width && gpu.displaySize[1] === asked.height
-    ? (gpu.temporal?.historyBytes ?? 0)
-    : 0)
+ *  them (`makeTargets`): all but what stays held at the display's size — the temporal history, and
+ *  the display holding the image shown while a read under way keeps it (`displayHeldByRead`). */
+const releasedBytes = (rt: WebgpuPagesRuntime, asked: FrameSize) => {
+  const { gpu } = rt
+  return gpu.displaySize[0] === asked.width && gpu.displaySize[1] === asked.height
+    ? gpu.targetBytes - (gpu.temporal?.historyBytes ?? 0) - displayHeldByRead(rt)
+    : gpu.targetBytes
+}
 
 /**
  * Targets refused while those in place stay (`keepsPrevious`), before any was made: said by name,

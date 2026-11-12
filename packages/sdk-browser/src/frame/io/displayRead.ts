@@ -3,6 +3,7 @@ import type { CanvasOnly, WebgpuGpuState } from '../backend/state/gpu.ts'
 import { viewGpu } from '../backend/state/view.ts'
 import type { KeptComposition } from '../../lighting/deferred/deferred.ts'
 import type { CanvasImage } from '../../gpu/core/canvasRecord.ts'
+import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
 
 /** What of a view's GPU share says which display holds its image and what composes it again
  *  (`freshDisplay`). */
@@ -56,7 +57,7 @@ export function freshDisplay(
   const { run } = rt,
     { device, deferred } = rt.gpu
   const { canvasOnly: kept, displayView } = gpu
-  if (!gpu.displayTexture || gpu.composedDisplay !== gpu.displayTexture) return false
+  if (!holdsImage(gpu)) return false
   if (!kept || !device || !deferred || !displayView || run.lost) return true
   const encoder = device.createCommandEncoder({ label: 'Trillion3D display colour' })
   const grade = viewOfShare(rt, gpu)?.toneDrawn
@@ -68,6 +69,11 @@ export function freshDisplay(
   gpu.canvasOnly = undefined
   return true
 }
+
+/** Whether the display holds the image last submitted into it, or what composes it again
+ *  (`displaySubmitted`): read alone, nothing composed (`freshDisplay`). */
+const holdsImage = (gpu: Pick<DisplayShare, 'displayTexture' | 'composedDisplay'>) =>
+  !!gpu.displayTexture && gpu.composedDisplay === gpu.displayTexture
 
 /** The view whose share of the GPU group `gpu` is: the drawn view's (`rt.gpu`), else the view aside
  *  that holds it (`viewGpu`) — the main view's where a view placed on its canvas reads its display
@@ -111,6 +117,13 @@ export function dropShownDisplay({ gpu, capture }: Pick<WebgpuPagesRuntime, 'gpu
   const destroy = () => kept.destroy()
   void reading.then(destroy, destroy)
 }
+
+/** The bytes of the drawn view's display that a release of its targets at the display's size leaves
+ *  held (`keepShownDisplay`): the display holding the image the canvas shows, while a read under way
+ *  defers its destroy (`dropShownDisplay`). None otherwise: a display that holds no image goes with
+ *  the targets, and one kept with no read goes at once where the room is short (`makeTargets`). */
+export const displayHeldByRead = ({ gpu, capture }: Pick<WebgpuPagesRuntime, 'gpu' | 'capture'>) =>
+  capture.capturePending && holdsImage(gpu) ? madeTextureBytes(gpu.displayTexture!) : 0
 
 /** The texture that holds the image the drawn view shows, for a reader to copy (`readbackImage`):
  *  the display, where an image composed for it was submitted (`freshDisplay`); else the display

@@ -6,6 +6,9 @@ import { renderAllocation } from '../scale/renderScaleOption.ts'
 import { asidePending } from './targetsAside.ts'
 import { refusalNow } from '../../gpu/core/refusal.ts'
 import { startGrant } from '../../gpu/core/errorScope.ts'
+import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
+import { frameSizeOf, type FrameSize } from '../backend/state/renderScale.ts'
+import { frameExtraBytes, frameTargetAllocation } from './targetAllocation.ts'
 import { ASKED, DISPLAY, HDR, session } from './targetsAside.fixture.ts'
 
 test('targets refused aside keep those in place: said, drawn in, the size stepped down and swapped in, none held (#1576)', async () => {
@@ -102,6 +105,44 @@ test('a step up the budget cannot hold once those in place are released keeps th
     assert.deepEqual(drawnIn, Array(4).fill(half), 'drawn in those in place')
     assert.equal(s.said('frame-targets-refused').length, 1, 'the refusal said, once')
   } finally {
+    await s.dispose()
+  }
+})
+
+// A read under way keeps the display holding the image shown till it is done (`dropShownDisplay`): those in place give back all but it,
+// which the budget knows ahead — a step it holds only once the display goes keeps them, never released for a set the budget refuses.
+test('a step the budget holds only once the display goes, while a read keeps it, keeps those in place: drawn in, none held, never over the budget (#1576)', async () => {
+  const s = await session()
+  let land = () => {}
+  try {
+    s.rt.views.main.scale.set({ min: 0.5, max: 0.5 })
+    await s.frames(3)
+    const half = renderAllocation(DISPLAY[0], 0.5),
+      { gpu, capture } = s.rt
+    assert.equal(gpu.allocatedSize[0], half)
+    assert.equal(gpu.composedDisplay, gpu.displayTexture, 'the display holds the image shown')
+    const display = madeTextureBytes(gpu.displayTexture!)
+    s.rt.views.main.scale.set({ min: 0.75, max: 0.75 })
+    const size = frameSizeOf(s.rt, {} as FrameSize),
+      asked = frameTargetAllocation(s.rt, size, frameExtraBytes(s.rt, size)),
+      released = gpu.targetBytes - (gpu.temporal?.historyBytes ?? 0)
+    // Room for the step in place of those in place, with half the display's bytes to spare: it fits only where the display goes too.
+    s.box.limit = s.ledger.bytes + asked - released + Math.floor(display / 2)
+    capture.capturePending = new Promise<Uint8Array>((done) => (land = () => done(new Uint8Array())))
+    const held: boolean[] = [],
+      drawnIn: number[] = []
+    await s.frames(4, (waits) => {
+      held.push(waits || s.rt.run.heldEmpty)
+      drawnIn.push(s.rt.gpu.allocatedSize[0])
+      assert.ok(s.ledger.bytes <= s.box.limit, 'never over the budget')
+    })
+    assert.deepEqual(held, [false, false, false, false], 'no frame held')
+    assert.deepEqual(drawnIn, Array(4).fill(half), 'drawn in those in place')
+    const refused = s.said('frame-targets-refused')
+    assert.equal(refused.length, 1, 'the refusal said, once')
+    assert.equal(refused[0]?.context.requestedBytes, asked, 'the step asked')
+  } finally {
+    land()
     await s.dispose()
   }
 })
