@@ -348,7 +348,7 @@ function replaces(log: Log, head: number) {
 }
 
 /** A record's numbers set aside while it moves (`fold`): made once. */
-const moving = [0, 0, 0, 0, 0, 0, 0]
+const moving = new Float64Array(STRIDE)
 
 /**
  * Folds the group `head` heads, the last of `log`, into the last group it keeps, past
