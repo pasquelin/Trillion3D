@@ -3,6 +3,7 @@
 // it ran beside, whether its timer can be trusted, and what it encoded (workgroups, invocations,
 // vertices, bytes).
 import { gpuPassStageOf } from '../../../packages/sdk-browser/src/diagnostic/time/stage/mapping.ts'
+import { countBy } from '../../../packages/math/src/sequence/counts.ts'
 import type { FrameRecord } from '../capture/frames.ts'
 import { emptyWork, type PassWork } from './passWorkHooks.ts'
 import { overlapsOf } from './passSpans.ts'
@@ -69,7 +70,7 @@ export function benchPasses(frames: readonly FrameRecord[]) {
       const c = by.get(name)!
       c.time.span[at] = spanMs
       c.time.shared[at] = sharedMs
-      for (const [other, ms] of withMs) c.met.set(other, (c.met.get(other) ?? 0) + ms)
+      for (const [other, ms] of withMs) countBy(c.met, other, ms)
     }
   })
   const frame = spread(timed.map((record) => record.gpu!.unionMs))?.median ?? 0

@@ -5,6 +5,7 @@
 
 import type { PassWork } from './passWorkHooks.ts'
 import { coveredLength } from '../../../packages/math/src/sequence/span.ts'
+import { appendTo, entryOf } from '../../../packages/math/src/sequence/counts.ts'
 
 /** What a pass's timestamps say. `ok`: a span. `empty`: stamps of no length, or none and no work
  *  encoded (the driver writes no timestamp for a pass that dispatched nothing): a real zero.
@@ -37,6 +38,9 @@ export type FrameGpu = {
 
 /** A span of fewer ms than this is empty: Dawn's timestamps tick at 1 ns, a real pass takes more. */
 const EMPTY_MS = 0.0005
+
+/** A key's meetings with the other keys, made at its first (`overlapsOf`). */
+const newMeetings = () => new Map<string, [from: number, to: number][]>()
 
 /** The length a set of stretches covers, a stretch two hold counted once. */
 const coveredMs = (stretches: readonly (readonly [from: number, to: number])[]) =>
@@ -100,16 +104,8 @@ export function overlapsOf(
   /** By key, the stretches its passes ran; and, for a key that met another, by that key. */
   const own = new Map<string, Stretch[]>()
   const met = new Map<string, Map<string, Stretch[]>>()
-  const add = <K>(map: Map<K, Stretch[]>, key: K, stretch: Stretch) => {
-    const all = map.get(key)
-    if (all) all.push(stretch)
-    else map.set(key, [stretch])
-  }
-  const meet = (key: string, other: string, stretch: Stretch) => {
-    let byOther = met.get(key)
-    if (!byOther) met.set(key, (byOther = new Map()))
-    add(byOther, other, stretch)
-  }
+  const meet = (key: string, other: string, stretch: Stretch) =>
+    appendTo(entryOf(met, key, newMeetings), other, stretch)
   let running: number[] = []
   const began = passes.flatMap(({ beginMs }, i) => (Number.isFinite(beginMs) ? [i] : []))
   for (const i of began.sort((a, b) => passes[a].beginMs - passes[b].beginMs)) {
@@ -124,7 +120,7 @@ export function overlapsOf(
       meet(keys[j], keys[i], stretch)
     }
     running.push(i)
-    add(own, keys[i], [begin, endOf(i)])
+    appendTo(own, keys[i], [begin, endOf(i)])
   }
   return new Map(
     [...own].map(([key, spans]) => {

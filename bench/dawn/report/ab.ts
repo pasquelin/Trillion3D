@@ -13,7 +13,7 @@ import { stamp, type BenchOptions } from '../runs/options.ts'
 import type { BenchPlay } from '../runs/play.ts'
 import { playChild } from '../runs/playChild.ts'
 import { engineRoot } from '../page/engineRoot.ts'
-import { ms, percent } from './reportText.ts'
+import { heldAny, ms, percent } from './reportText.ts'
 import { table } from '../../core/table.ts'
 import { judgeShots } from '../truth/judge.ts'
 import type { TruthRecord } from '../truth/record.ts'
@@ -46,9 +46,7 @@ type SegmentResult = (Comparison & { name: string }) | { name: string; failed: s
  *  it drew no time, or held a frame empty — its times not to be read (`heldEmpty`), as its report
  *  strikes them —, so `compare` leaves the round out. */
 const roundMs = (numbers: BenchPlay['segments'][number]['numbers'] | undefined) =>
-  numbers && !Object.keys(numbers.heldEmpty).length
-    ? (numbers.gpuMs?.median ?? Number.NaN)
-    : Number.NaN
+  numbers && !heldAny(numbers.heldEmpty) ? (numbers.gpuMs?.median ?? Number.NaN) : Number.NaN
 
 /** The segments' comparisons of the rounds `a` and `b` (plays of A and of B, in round order). */
 export function compareRounds(a: readonly BenchPlay[], b: readonly BenchPlay[], least: number) {
