@@ -1,5 +1,6 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { families } from '../../session/host/families.ts'
+import { DEFAULT_PAGE_WORKERS } from '../../session/engine/common.ts'
 import { sha256Hex } from '../streaming/sha256Hex.ts'
 import type {
   PageCutPayload,
@@ -12,7 +13,11 @@ import type { Measured } from '../../../../sdk-core/src/lighting/distanceFieldGp
 import type * as WorkCode from './workCode.ts'
 
 const counters = { checked: 0, checkMs: 0 }
-let admissionLimit = 1
+/** The admission the pool is bounded by: a session's (`configurePageWorkers`), else the one a
+ *  session takes by default. A world cuts its meshes before its first session opens and configures
+ *  it, and the pool its first cut opens is never resized: bounded by one worker, the first world of
+ *  a page cut and refined every mesh of its life one at a time. */
+let admissionLimit = DEFAULT_PAGE_WORKERS
 
 /** Bounds the pool to the admission already in force for page transfers. Call before the
  *  first task; a later call does not resize an already-open pool. */
