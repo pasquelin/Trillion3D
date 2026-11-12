@@ -10,6 +10,7 @@ import { createSkyLightCapture, type SkyLightInputs } from '../../modules/sky/sk
 import { SKY_LIGHT_READ_WORDS, writeSkyLightRead } from '../../modules/sky/skyLight/read.ts'
 import { skyLightDiffuseTraced } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { captureSlotFree } from '../io/captureSlot.ts'
 import { skyOcclusionUse } from '../../lighting/distanceField/ao/state.ts'
 import { airRequests, airShapeOfRuntime, atmosphereDeclared } from './airState.ts'
 import { previousMapsOf } from './encodeAtmosphere.ts'
@@ -180,7 +181,8 @@ export function encodeSkyCapture(
 }
 
 /** The image was submitted: a captured scene that is due is drawn aside, between two images
- *  (`SkyLightCapture.captureScene`), never from a capture's own image. */
+ *  (`SkyLightCapture.captureScene`), never from a capture's own image; while another capture holds
+ *  the slot it waits for it, told as it lets go (`captureSlotFree`). */
 export function skyLightSubmitted(rt: WebgpuPagesRuntime) {
   if (!makesCapture(rt)) return
   reflectionCapturesSubmitted(rt)
@@ -188,7 +190,8 @@ export function skyLightSubmitted(rt: WebgpuPagesRuntime) {
     input = inputsOf(rt, state),
     capture = state.capture,
     scene = state.source?.scene
-  if (input && scene && capture?.sceneDue(input)) void capture.captureScene(scene, input)
+  if (input && scene && capture?.sceneDue(input) && captureSlotFree(rt))
+    void capture.captureScene(scene, input)
 }
 
 /**

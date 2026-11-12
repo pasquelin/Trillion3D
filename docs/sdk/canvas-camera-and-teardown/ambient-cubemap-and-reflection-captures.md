@@ -61,7 +61,12 @@ answer), over the sky light's; where the scene's reflection ray is answered, the
 A capture is drawn between two images, one at a time, and again when its place moves or a face
 setting changes; `explorer.recaptureReflectionCaptures()` redraws all. Each capture made draws the
 views again, lit with it, a still one too (the cause `reflectionCaptured` of `world.diagnostic.why`):
-the image shows it without the camera moving. The first capture added after
+the image shows it without the camera moving. A capture refused for good while another is due draws
+the views once (the cause `captureDue`), whose next image starts that one; one refused with none
+after it asks nothing, and the view rests. A capture due while another holds the engine — a
+`capture.surface` result the page keeps, a capture drawing aside — waits for it: disposing that
+result, or the end of that capture, draws the views once (`captureDue`), and it starts, the camera
+still. The first capture added after
 the first image holds no frame: its programs compile behind the images, the surfaces reading no
 capture meanwhile, and the view is drawn again once they land (the cause `reflectionPrograms` of
 `world.diagnostic.why`).

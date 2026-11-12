@@ -19,6 +19,7 @@ import {
   drawResidentCut,
   renderForCapture,
 } from './captureAside.ts'
+import { captureSlotFreed } from './captureSlot.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAPTURE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
@@ -121,6 +122,8 @@ function copySurfaces(
       diag.engineDiagnostic('surface-capture-released', 'GPU capture released', {
         allocationBytes: reserve,
       })
+      // The slot let go: an engine capture that waited for it starts at the next look.
+      captureSlotFreed(rt)
     },
   }
   copyIntoOwned(gpuDevice, gpu.surfaces, gpu.depthTexture, owned, depth, options)
