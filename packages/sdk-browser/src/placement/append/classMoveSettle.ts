@@ -103,7 +103,8 @@ function retire(rt: WebgpuPagesRuntime, ranked: readonly Ranked[]) {
  * replaced generation leaves (`retire`) — or the new one, where it is not kept or the pass did not
  * take its items, said by name —; the rows' index is read again, the rows no item reads any more
  * are no blended rows (`PlacementRows.blended`), and each source is moved again where the last
- * write asks another class than the one it draws in now.
+ * write asks another class than the one it draws in now — not one the pass refused, which keeps
+ * its old class until a write asks again: a refusal is said once, never retried image after image.
  */
 export function settleClassMoves(
   rt: WebgpuPagesRuntime,
@@ -111,12 +112,16 @@ export function settleClassMoves(
   added: readonly ClusterRoot<PageRec>[],
   first: number,
 ) {
-  for (const { source, generation, keeps, leaving } of landed) {
+  const refused = new Set<ClassMove>()
+  for (const { source, move, generation, keeps, leaving } of landed) {
     const at = first + added.indexOf(generation.roots[0])
     const fresh = generation.roots.map((root, k) => ({ root, rank: at + k }))
     // An item per copy, or the old class stays: never half a move.
     const taken = !generation.copies.length || itemsOn(rt, fresh) === generation.copies.length
-    if (keeps && !taken) tellClassKept(rt, source, 'the transparent pass did not take its items')
+    if (keeps && !taken) {
+      tellClassKept(rt, source, 'the transparent pass did not take its items')
+      refused.add(move)
+    }
     retire(rt, keeps && taken ? leaving : fresh)
   }
   forgetRowRoots(rt.layout.selectionRoots)
@@ -125,5 +130,5 @@ export function settleClassMoves(
     if (source.rows && !(live && rootBlends(live))) delete source.rows.blended
   }
   rt.run.gate.movedInPlace(CAUSE.materialChanged)
-  for (const { move } of landed) if (!move.left) move.again()
+  for (const { move } of landed) if (!move.left && !refused.has(move)) move.again()
 }

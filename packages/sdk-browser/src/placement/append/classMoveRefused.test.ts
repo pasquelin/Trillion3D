@@ -49,6 +49,21 @@ test('a move the catalogue refuses as its source joins again keeps the old class
   assert.equal(said[0].context.reason, 'a page wider than the draw batches')
 })
 
+test('a move whose items the transparent pass does not take keeps the old class, said once and asked no more', async () => {
+  const surface = surfaceOf()
+  const { rt, events } = await movingSession([rowSource(surface)])
+  // From now on the pass takes no item: what its growth meets is said on `blend-growth-failed`.
+  rt.blendState.blendGpu = Object.freeze([]) as unknown as typeof rt.blendState.blendGpu
+  assert.equal(writeMode(rt, [surface], 'blend', 0.5), undefined, 'taken before any join')
+  // Asked again at each landing, the move would never let the session stand still.
+  await imagesUntil(rt, () => still(rt))
+  const said = events.filter((event) => event.phase === 'material-class-move')
+  assert.equal(said.length, 1, 'said once')
+  assert.equal(said[0].context.reason, 'the transparent pass did not take its items')
+  const after = census(rt)
+  assert.deepEqual([after.live, after.blended, after.retired], [1, 0, 1], 'the opaque one drawn')
+})
+
 test('a source let go while its move is in flight is moved no more, and nothing of it held again', async () => {
   const surface = surfaceOf()
   const source = rowSource(surface)
