@@ -246,7 +246,10 @@ function diagnosticHandle(state: DiagnosticState) {
         state.invalidate()
         return read
       },
+      /** The reader of why each image was drawn or held: `world.diagnostic.why.open()`. */
       why: whyHandle(state.why),
+      /** The reader of what each frame cost and why its interval is what it is:
+       *  `world.diagnostic.time.open()`. */
       time: timeHandle(state.time),
     },
     diagnosticReads(state),

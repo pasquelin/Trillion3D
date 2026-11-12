@@ -62,12 +62,19 @@ export type PlacementRows = {
    *  (`../../session/world/raycast.ts`). */
   cells?: (
     | {
+        /** The cell the row lies in; -1 for a row of an HLOD cell's instanced actor. */
         cell: number
+        /** The rank of the row's node among the cell's nodes. */
         node: number
+        /** The placement of the model whose cells placed the row, 0 the first. */
         instance: number
+        /** The HLOD 0 cell the row belongs to. */
         hlod: number
+        /** Whether the row draws as its HLOD 0 actor rather than as the source mesh. */
         proxy: boolean
+        /** The HLOD level of the actor, for a row of an HLOD cell's instanced actor. */
         actor?: number
+        /** The rank of the row's node in the model's source: the node a hit on it names. */
         source?: number
       }
     | undefined
