@@ -163,11 +163,13 @@ export class VsmCacheManager {
 
   /** The frame was planned but not run, its plan dropped. The ids stand (they move at `commitIds`); the
    *  setup of a sun's clipmap moved its panned origin, which the pages the GPU holds, those of the last
-   *  frame run, were drawn without: those clipmaps draw afresh. A local light's setup keeps nothing
-   *  of the kind, its changes (`updateLocal`) invalidate for good. */
+   *  frame run, were drawn without: those clipmaps draw afresh, the frame's view restarted with them
+   *  (`restart`). A local light's setup keeps nothing of the kind, its changes (`updateLocal`)
+   *  invalidate for good. */
   dropFrame() {
     for (const entry of this.entries.values())
       if (entry.seenThisFrame && entry.clipmap) entry.invalidate()
+    if (this.frameView !== undefined) this.restart(this.frameView)
   }
 
   /**
@@ -201,11 +203,11 @@ export class VsmCacheManager {
    * unkeeps it here, and the frame of it already set up keeps nothing at its end: the whole cache
    * restarted (`invalidate`, every view — a setting of the pages, a descent budget raised inside a
    * frame, a frame that shadowed nothing, an image or a frame end dropped), or `view`'s frame whose
-   * pages were planned and never drawn (a skipped raster). Its next frame draws its maps from
-   * nothing: a fill, cut in parts as a first image is (`shadowsFill`). A view's own entry made anew
-   * in its plan unkeeps it too (`lightEntryFor`), that frame drawing it and keeping it. The local
-   * lights' maps drawn again alone — a lamp moved or come into view, its turn in the schedule — are
-   * no view's fill, as a sun that turns is not.
+   * pages were planned and never drawn (a skipped raster, a plan dropped: `dropFrame`). Its next
+   * frame draws its maps from nothing: a fill, cut in parts as a first image is (`shadowsFill`). A
+   * view's own entry made anew in its plan unkeeps it too (`lightEntryFor`), that frame drawing it
+   * and keeping it. The local lights' maps drawn again alone — a lamp moved or come into view, its
+   * turn in the schedule — are no view's fill, as a sun that turns is not.
    */
   private restart(view?: string) {
     for (const seen of this.views.keys())

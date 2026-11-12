@@ -33,9 +33,9 @@ otherwise spread or never do again: the global distance field composited whole (
 its resources made anew, its settings changed, too many regions) or every shadow page of a view
 drawn into a cache that holds no frame of that view's (its first fill, the first after the cache
 began again — wholly, or for that view: a descent budget raised past its raster, a raster skipped
-while the shadows' tessellation compiles, its sun's clipmap made anew after the images of other
-views left it unasked past `shadowCacheMaxLightAgeSinceLastRequest` (a reflection capture's faces, a
-mirror long out of sight), `VsmCacheManager.restart` —, or a view's first image
+while the shadows' tessellation compiles, a plan dropped, its sun's clipmap made anew after the
+images of other views left it unasked past `shadowCacheMaxLightAgeSinceLastRequest` (a reflection
+capture's faces, a mirror long out of sight), `VsmCacheManager.restart` —, or a view's first image
 beside views that kept theirs: a mirror drawn before the main view, a second pane — each view keeps
 its suns' maps, `VsmCacheManager.hasPreviousFrame`). Added
 to the rest of the image in one command buffer, fills can run past what the system lets a command
