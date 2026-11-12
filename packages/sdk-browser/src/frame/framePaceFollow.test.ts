@@ -69,7 +69,7 @@ test('a browser that gives every other refresh from mid-play makes no frame late
   const capped = { period, given: (k: number) => k % 2 === 0 }
   const settled = run(control, 2, () => 5, at, capped)
   const steady = run(control, 6, () => 5, settled.at, capped)
-  assert.deepEqual(cadence(steady.begun), new Set([2]))
+  assert.deepEqual(new Set(intervals(steady.begun, period)), new Set([2]))
   assert.deepEqual(new Set(delaysOf(steady, period)), new Set([1]), 'each shown one on')
   assert.equal(control.presentsAfter, 0, 'never paced')
 })
