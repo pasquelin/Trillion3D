@@ -42,17 +42,24 @@ export function freshDisplay(rt: WebgpuPagesRuntime) {
 export function keepShownDisplay(rt: WebgpuPagesRuntime, sameSize: boolean) {
   const { gpu } = rt
   if (sameSize && !freshDisplay(rt)) return
-  dropShownDisplay(gpu)
+  dropShownDisplay(rt)
   if (!sameSize) return
   gpu.shownDisplay = gpu.displayTexture
   if (gpu.colorTexture === gpu.displayTexture) gpu.colorTexture = undefined
   gpu.displayTexture = undefined
 }
 
-/** The display kept for the image the canvas shows let go (`keepShownDisplay`). */
-export function dropShownDisplay(gpu: Pick<WebgpuPagesRuntime['gpu'], 'shownDisplay'>) {
-  gpu.shownDisplay?.destroy()
+/** The display kept for the image the canvas shows let go (`keepShownDisplay`) — destroyed once a
+ *  read under way is done (`capturePending`): the copy it waits to encode never names a destroyed
+ *  texture. */
+export function dropShownDisplay({ gpu, capture }: Pick<WebgpuPagesRuntime, 'gpu' | 'capture'>) {
+  const kept = gpu.shownDisplay,
+    reading = capture.capturePending
   gpu.shownDisplay = undefined
+  if (!kept) return
+  if (!reading) return kept.destroy()
+  const destroy = () => kept.destroy()
+  void reading.then(destroy, destroy)
 }
 
 /** The texture that holds the image the drawn view shows, for a reader to copy (`readbackImage`):
@@ -69,12 +76,12 @@ export const shownDisplay = (rt: WebgpuPagesRuntime) =>
  * the image before it (`keepShownDisplay`) goes. Any other image, and a frame dropped
  * (`abandonFrameEncoder`), leave the display as it was.
  */
-export function displaySubmitted(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
+export function displaySubmitted(rt: Pick<WebgpuPagesRuntime, 'gpu' | 'capture'>) {
   const { gpu } = rt,
     display = gpu.composingDisplay
   if (!display) return
   gpu.composedDisplay = display
   gpu.canvasOnly = gpu.composingCanvas
   gpu.composingDisplay = gpu.composingCanvas = undefined
-  dropShownDisplay(gpu)
+  dropShownDisplay(rt)
 }
