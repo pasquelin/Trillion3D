@@ -55,11 +55,18 @@ export const LISTENER_RULES = /* @__PURE__ */ (() =>
     hrtf: flagSetting('hrtf', false),
   }))()
 /** What a class's mix takes (`mixClass`): a level, a pitch and a fade, each a finite number of 0 or
- *  more. */
-const MIX_RULES = /* @__PURE__ */ (() =>
+ *  more — the rules the LLM kit publishes for a mix's fields (`SoundClassMix`,
+ *  `scripts/build/shared-rules/objectMakers.ts`). */
+export const MIX_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** The level's multiplier of every sound of the class, 0 or more. Takes a finite number of at
+     *  least 0. @defaultValue 1 */
     volume: nonNegativeSetting('volume', 1),
+    /** The pitch's and speed's multiplier of every sound of the class, 0.125 to 4. Takes a finite
+     *  number of at least 0. @defaultValue 1 */
     pitch: nonNegativeSetting('pitch', 1),
+    /** Seconds the level eases over to its new value. Takes a finite number of at least 0.
+     *  @defaultValue 0 */
     fadeTime: nonNegativeSetting('fadeTime', 0),
   }))()
 /** The fields of a class's mix (`MIX_RULES`), each checked where a mix names it. */

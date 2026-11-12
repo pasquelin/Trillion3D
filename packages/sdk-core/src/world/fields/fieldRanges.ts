@@ -20,6 +20,7 @@ import { LIGHT_FUNCTION_RULES } from '../../scene/light/lightFunction.ts'
 import { BARN_DOOR_RULES } from '../../scene/light/lightBarnDoor.ts'
 import { LIGHT_PROFILE_RULES } from '../../scene/light/lightProfile.ts'
 import { OBJECT_SWITCH_RULES } from '../object/offsetSwitches.ts'
+import { OBJECT_TRANSLUCENT_SHADOW_RULES } from '../../contracts/translucentObjectShadowOptions.ts'
 import { BLOOM_PASS_RULES } from '../../contracts/bloomOptions.ts'
 import {
   DEPTH_OF_FIELD_VOLUME_RULES,
@@ -29,8 +30,9 @@ import { MOTION_BLUR_PASS_RULES } from '../../contracts/motionBlurOptions.ts'
 import { OUTLINE_RULES } from '../../contracts/outlineOptions.ts'
 import type { FieldOwner } from './fieldTypes.ts'
 
-/** A node's own: its switches' and its capsule shadow's (`offsetSwitches.ts`). */
-const NODE = [OBJECT_SWITCH_RULES, OBJECT_CAPSULE_SHADOW_RULES]
+/** A node's own: its switches', its capsule shadow's and its translucent shadow's
+ *  (`offsetSwitches.ts`). */
+const NODE = [OBJECT_SWITCH_RULES, OBJECT_CAPSULE_SHADOW_RULES, OBJECT_TRANSLUCENT_SHADOW_RULES]
 
 /** A light's own numbers' rules: its validation's (`LIGHT_NUMBER_RULES`) but for its cones, which
  *  the light takes as it records them (`lightRecord.ts`) — an outer one any above 0, one past a
