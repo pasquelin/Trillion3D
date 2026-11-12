@@ -7,28 +7,71 @@ engine. The engine is the product; a scene only shows it, and a scene
 working is never the goal (CONTRIBUTING.md "The mission").
 
 [CONTRIBUTING.md](CONTRIBUTING.md) wins over this file; read only the sections your change touches.
+Its "Contribution workflow" is the GitHub path, which opens on the boss's word (rule 11).
 Docs start at `docs/README.md`. SDK, ENGINE, SHADOWS, FORMAT and COMPILER are indexes of one file
 per section under `docs/<doc>/`: open only the section you need. In any long file (MATHS, PHYSICS,
 RESIDENCY, TESTS), `grep -n '^#'` first, then read just that part.
-One session carries one issue alone (CONTRIBUTING.md "Contribution workflow"); a session started
-with a skill follows it. Speak to the boss in short, simple French; the repository is English.
-Sub-agents run in the foreground, one task each, and launch none. Never the Fable model.
+
+What stands is written here; an order the boss gives in a session holds for that mission and wins
+over this file. He judges the image and its speed, and decides the missions, a push, a release.
+Every technical choice is the lead session's alone: take the best, say it in one line, go on.
+Speak to him in short, simple French: what he will see, what is proven and what is not; a step
+that did not run is never called done. The repository is English.
+
+**The machine** is one computer and one GPU for every session and the boss's own work; overload
+has crashed it. One session carries one mission, in one worktree, on one branch: no second tree
+for a test, a reference or an agent. One heavy job at a time (a build, a test suite, a bench, the
+browser): `scripts/native/heavy-step.ts` makes a command wait its turn. A test run is bounded in
+time and memory. What another session holds (an issue, a branch, files it named) is asked of it,
+never taken.
+
+**Sub-agents** write code and tests in the mission's worktree, commit, and hand back the commands
+to run (rule 2). Ten at most, one bounded lot each with its files named; none for what the lead
+does in a few steps, none to wait; they launch none (a review skill's own reviewer excepted).
+Every launch names the model: `opus` for code and its reviews; `sonnet` for research, wording and
+mechanical work (a rebase, a fix already described); `haiku` for translations and small tasks
+that judge no code. Never the lead's top model (`fable`), so never a fork, nor a forking skill
+called by the lead. Each agent touches only its files and commits them by path
+(`git commit -m … -- <paths>`, a new file after `git add -N`); none stages, amends, stashes,
+resets, switches or rebases.
 
 1. **No image loss**, even declared (CONTRIBUTING.md "Image and fidelity"); only fluids may lower
-   their own quality to hold budget.
-2. **Benches, Chrome and timings are the recette's alone** (`/t3d-recette`), after the
-   merges; they never block one.
+   their own quality to hold budget. No frame-time loss either: a cure that costs speed ships with
+   the gain that pays for it.
+2. **Builds, tests, benches, the browser and timings are the lead's alone, and few.** Reading the
+   code and the specification finds a cause; a run only confirms a change already built. While a
+   lot is written, its own test file is the only test run. Nothing is gated, proved on the GPU or
+   timed on code that will still change: the lots written, reviewed and cured are stacked on one
+   branch, which takes one gate, one launch of all their GPU proofs and one before/after measure
+   on the scene they exercise, the minute it is ready; a red or a slower scene is bisected inside
+   the stack. A measure runs alone, or its numbers are void. What passed is not run again unless
+   its code changed; no run to learn who broke a test or to recount a known red, no measure for a
+   diff that cannot move the frame. The full suite and the full campaign are the release's
+   (CONTRIBUTING.md "Measure before optimising").
 3. Kill only your own processes, by PID; never `pkill`, `killall` or a pattern.
-4. Branch `<issue>-<name>` in `.worktrees/<branch>/`, logs in `.worktrees/logs/`; never commit on
-   `develop` or `main`.
-5. Issues open only through `/t3d-writer`. One issue, one pull request (`Closes #n`). A claimed
-   issue (`in progress`, an assignee) is not taken until one hour passes without activity.
+4. Branch `<issue>-<name>` from local `develop`, in `.worktrees/<branch>/`, logs in
+   `.worktrees/logs/`; never commit on `develop` or `main`. The main checkout stays on `develop`,
+   never switched, stashed or reset: the boss and the other sessions read it.
+5. An issue is opened on `.github/ISSUE_TEMPLATE/task.md`, for the boss's order or a defect no
+   issue covers; every commit names it, `(#n)`. One issue, one pull request (`Closes #n`). A
+   claimed issue (`in progress`, an assignee) is not taken until one hour passes without activity.
 6. Every To-do and Proof item of the issue is delivered; none left out without the boss's yes.
-7. Reuse the engine's API; a second mechanism beside it is a defect.
-8. Everything is TypeScript.
+7. Reuse the engine's API; a second mechanism beside it is a defect, and so is a mask over a
+   symptom: a fix removes the cause. A defect seen is fixed, in its own commit, with a test seen
+   red then green; a failing test is fixed whoever broke it, never set aside nor weakened.
+8. The repository's code is TypeScript; Rust or C++ only where a measured gain earns it, as in the
+   compiler, the page codec and the physics.
 9. Commits: no trailer, co-author, tool name or forced identity.
 10. Measurement outputs (`.mesure/out/`) are deleted once their numbers are posted.
-11. Pull requests: reviewed, auto-merge on, assigned to `pasquelin`, merged within the hour (a
-    release excepted), never closed unmerged.
+11. **Before a merge**, on the diff that merges: the `simplify` skill, then the `code-review` skill,
+    the skills themselves, by agents that wrote none of it; cure and repeat until a round finds no
+    high or medium defect in the code, then stop (a finding that only wants a test gets the test);
+    then the stack's one gate, `pnpm run check:changed` (rule 2). A clean stack, even of one lot,
+    merges onto `develop` at once, its branches deleted; a merge the boss asks for goes at once,
+    the unproven said in one line. Push, pull requests and releases wait for his word; a pull
+    request is then auto-merge on, assigned to `pasquelin`, merged within the hour (a release
+    excepted), never closed unmerged.
 
-Before you stop, clean your worktrees, branches and processes.
+Rule numbers are cited from other files: a rule keeps its number. Before you stop, nothing of
+yours is left: the worktree, merged branches, your processes, logs and measurement outputs go;
+unmerged work stays on its branch, named in your last word to the boss.
