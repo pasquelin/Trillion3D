@@ -9,9 +9,10 @@ import assert from 'node:assert/strict'
 import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { block, minus, pointOf, STEP, tipOf, tune } from './ragdollBehaviour.fixture.ts'
+import { angleOf, block, minus, pointOf, STEP, tipOf, tune } from './ragdollBehaviour.fixture.ts'
 import { at, jointOf, n, rankOf, tuned } from './ragdollBehaviourBody.fixture.ts'
 import { after, BULLET, fire, shotBody, type ShotBody } from './ragdollBehaviourShot.fixture.ts'
+import { LANDS, sweepTime } from './ragdollGrip.fixture.ts'
 
 const REACTION = tuned('body.reaction')
 /** The chest's front, its right front and its back, in its bone's frame. */
@@ -130,16 +131,21 @@ test("arms 'brace', shot in the chest from in front: by body.reaction + 0.4 s bo
 
 /** The bar the right hand reaches for: 0.47 m from its shoulder, above and ahead, 3 cm thick. */
 const BAR = new Vector3(0, 1.9, -0.25)
-/** The longest the right hand takes to grip it, s (uncalibrated); when after body.reaction the
- *  left hand is read on the wound, s, and how near it then, metres. */
-const GRIP_BY = 0.8
+/** When after body.reaction the left hand is read on the wound, s, and how near it then, metres.
+ *  The right hand grips the bar once its arm has swept there and landed (`sweepTime`, `LANDS`),
+ *  `KNOCKED` s later at most: the bullet carries its shoulder 0.06 m back from the bar, out of its
+ *  arm's reach until its balance has brought it back (0.37 s measured). */
 const WOUND_READ = 0.6
 const ON_WOUND = 0.08
+const KNOCKED = 0.5
 
 test("arms 'wound', the right hand reaching for a bar as the bullet lands: it grips on time, and the left hand takes the wound", async () => {
   const body = await shotBody()
   const { ragdoll } = body
   block(body.world, [0.4, 0.03, 0.03], BAR.toArray())
+  const shoulder = jointOf(ragdoll, rankOf(ragdoll, 'upperArm', 1))
+  const tip = tipOf(ragdoll, rankOf(ragdoll, 'lowerArm', 1))
+  const by = sweepTime(angleOf(minus(tip, shoulder), minus(BAR, shoulder))) + LANDS + KNOCKED
   ragdoll.grab(BAR, { hands: 1 })
   const grabbed = body.run.frame
   after(body, 1)
@@ -149,12 +155,13 @@ test("arms 'wound', the right hand reaching for a bar as the bullet lands: it gr
   const left = tipOf(ragdoll, rankOf(ragdoll, 'lowerArm', -1)).distanceTo(
     pointOf(ragdoll, chest, CHEST_RIGHT),
   )
+  assert.ok(left <= ON_WOUND, `its left hand ${n(left)} m from the wound`)
+  after(body, Math.max(0, Math.round(by / STEP) - (body.run.frame - grabbed)))
   const gripped = body.run.rose.get(S.gripping)
   assert.ok(
-    gripped !== undefined && (gripped - grabbed) * STEP <= GRIP_BY,
-    `gripping ${gripped === undefined ? 'never' : `${at(gripped - grabbed)} after the grab`}`,
+    gripped !== undefined && (gripped - grabbed) * STEP <= by,
+    `gripping ${gripped === undefined ? 'never' : `${at(gripped - grabbed)} after the grab`}, ${n(by)} s at most`,
   )
-  assert.ok(left <= ON_WOUND, `its left hand ${n(left)} m from the wound`)
 })
 
 /** A crate the right forearm carries, welded at its tip by a joint the page made: its sides, m,

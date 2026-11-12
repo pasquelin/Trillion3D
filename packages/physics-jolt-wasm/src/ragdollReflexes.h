@@ -270,8 +270,8 @@ struct Targets {
   /// Whether its head is still turned by a look: turned back, both angles are exactly 0.
   bool lookTurned() const { return lookYaw != 0 || lookPitch != 0; }
   /// The hands that aim, and the point of the world each aims at; what each aims with; whether each
-  /// arm is on its way, the way it points from its shoulder, swept toward its aim, and the speed its
-  /// sweep has come up to, rad/s.
+  /// arm is on its way, the way it points from its shoulder, swept toward its aim — or toward what
+  /// it reaches for (`sweepArm`) —, and the speed its sweep has come up to, rad/s.
   uint32_t aims = 0;
   JPH::Vec3 aim[2] = {JPH::Vec3::sZero(), JPH::Vec3::sZero()};
   Weapon weapons[2];
@@ -285,7 +285,8 @@ struct Targets {
   /// too —, newtons, felt over the body's reaction time (`holdGrip`), its wrist as it gripped, from
   /// its shoulder in its trunk's frame: where the arm holds a body that moves with it; and whether
   /// its point stood beyond its reach at the last step: its arm, stretched toward it, goes with the
-  /// body, held at no point (`handHeld`).
+  /// body, held at no point (`handHeld`); and how far off the surface it reaches for its end is held
+  /// on its way there, metres (`grabStep`).
   uint32_t grabs = 0;
   JPH::BodyID grabBody[2];
   JPH::Vec3 grab[2] = {JPH::Vec3::sZero(), JPH::Vec3::sZero()};
@@ -294,6 +295,7 @@ struct Targets {
   float strain[2] = {0, 0};
   JPH::Vec3 gripped[2] = {JPH::Vec3::sZero(), JPH::Vec3::sZero()};
   bool far[2] = {false, false};
+  float hover[2] = {0, 0};
   /// Whether each reaching hand's end touched nothing it grabs as it last asked the scene, and where
   /// its end's centre and the goal its end is laid toward stood then: still there, it asks nothing
   /// (`ragdollGrab.cpp` closeOn).
@@ -545,6 +547,12 @@ bool lookAt(Rig &rig, JPH::Vec3 point, float weight, float dt, Pose pose);
 /// Poses the head and the arms for the page's look and aim, and notes whether they reached them
 /// (`Targets::settled`); a shot's look, while it lasts, comes first (`poseShot`).
 void poseTargets(Rig &rig, float dt, Pose pose);
+/// Sweeps the way arm `s`'s wrist points from its shoulder toward `want` over a step of `dt`, from
+/// where the arm points as it starts — its wrist from its shoulder, both where they stand —, its
+/// speed coming up to the arm's (`aim.speed`) over `aim.rise` and slowing as fast to stop there
+/// (`Targets::aimWay`); whether it is there. One sweep an arm: its aim's, or its reach for what it
+/// grabs, each going on from where the other left it.
+bool sweepArm(Rig &rig, int s, JPH::Vec3 want, float dt);
 /// Points arm `s` at `point`, its weapon's line through it, a step of `dt` at the arm's speed —
 /// drawn in for a point nearer than its hand, no further round than its shoulder points —, `up`
 /// against gravity; whether it has reached it.

@@ -1,6 +1,7 @@
 // The grab (`ragdollReflexes.h`, control law 10): a hand reaches for a point of a body or of the
-// world and lays its end on the surface its way there meets of what it grabs, slowing onto it as a
-// person lays a hand on a thing — or its tip on the point in the open —, grips once it has stopped
+// world — its arm swept there about its shoulder at the arm's speed, as one that aims — and lays its
+// end on the surface its way there meets of what it grabs, come onto it from off it and slowing as
+// a person lays a hand on a thing — or its tip on the point in the open —, grips once it has stopped
 // where its end touches what it grabs by a joint that closes the hand there, lets go when it is
 // pulled past its strength, and its arm, held by its muscles and the grip alone, bends to lift the
 // body — or what it holds — by its pull. The end of the arm passes into what it grips, closed around
@@ -23,6 +24,10 @@ namespace {
 /// The reaching shoulder's and elbow's muscle, multiples of the page's; how much of the way to
 /// the grip a full pull draws the shoulder.
 constexpr float GRAB_ARM = 2.5f, GRAB_ELBOW = 2.0f, PULL_SHARE = 0.8f;
+/// How far off a surface a reaching arm holds its end while it sweeps there, in the end's widths,
+/// how fast it lets it down onto it, in the speed its sweep closes at, and the least a standing
+/// body takes to let it down that far, seconds: an arm swung in at its speed comes to rest in less.
+constexpr float HOVER = 1.0f, LET_DOWN = 2.0f, LAND_TIME = 0.25f;
 /// What hand `s`'s fast grip is listed as among what its rig carries (`Rig::carried`): `GRIPPED`
 /// plus `s`, no joint the page made.
 constexpr uint32_t GRIPPED = 0xFFFFFFF0u;
@@ -91,8 +96,9 @@ bool movesWithHand(const Rig &rig, const Body &body) {
 /// Grips: joins part `h` of `rig`, the end of arm `s`, at `on` to `body` (the world for none) at `at`
 /// — the joint closes the hand there, what is left between the two gone over a few steps —, its
 /// pull felt from none, solved after the body's own joints. A body that moves with the hand
-/// (`movesWithHand`) is held fast, its turn in the hand kept, and carried (`Rig::carried`) where the
-/// wrist stands as it closes, before its trunk; anything else by a point the hand turns about. The
+/// (`movesWithHand`) is held fast as the two stand, its place and its turn in the hand kept — closed
+/// on, the hand would snatch a light thing up to it —, and carried (`Rig::carried`) where the wrist
+/// stands as it closes, before its trunk; anything else by a point the hand turns about. The
 /// end passes into what it grips from then on (`ragdollHolds`). A part of a ragdoll the level of
 /// detail paused is not closed on: it waits as it is.
 void grip(Rig &rig, int s, int h, Vec3 on, Vec3 at, BodyID body) {
@@ -101,9 +107,10 @@ void grip(Rig &rig, int s, int h, Vec3 on, Vec3 at, BodyID body) {
   Body *hand = locks.TryGetBody(rig.ragdoll->GetBodyID(h));
   Body *held = body.IsInvalid() ? &Body::sFixedToWorld : locks.TryGetBody(body);
   if (!hand || !held || (!body.IsInvalid() && ragdollPaused(world().engineOf[body.GetIndex()] & INDEX_MASK))) return;
+  bool fast = movesWithHand(rig, *held);
   auto joined = [&](auto settings) {
     settings.mSpace = EConstraintSpace::WorldSpace;
-    settings.mPoint1 = RVec3(on);
+    settings.mPoint1 = RVec3(fast ? at : on);
     settings.mPoint2 = RVec3(at);
     settings.mConstraintPriority = HOLD_PRIORITY;
     settings.mNumPositionStepsOverride = HOLD_POSITION_STEPS;
@@ -112,7 +119,6 @@ void grip(Rig &rig, int s, int h, Vec3 on, Vec3 at, BodyID body) {
   const Arm &arm = rig.reflexes.arms[s];
   const RagdollPartState &upper = rig.parts[arm.upper], &lower = rig.parts[arm.lower];
   t.gripped[s] = trunkTurn(rig, arm, Pose::Loose).Conjugated() * (nowAt(lower, lower.tip) - nowAt(upper, upper.joint));
-  bool fast = movesWithHand(rig, *held);
   t.grip[s] = fast ? joined(FixedConstraintSettings()) : joined(PointConstraintSettings());
   t.strain[s] = 0;
   world().system->AddConstraint(t.grip[s]);
@@ -164,10 +170,10 @@ bool touched(const Rig &rig, int s, int h, Vec3 point, float within, Vec3 &on, V
 /// Where hand `s`, reaching from `shoulder` for `point`, lays its end, of radius `radius`: its cap's
 /// centre `radius` off the surface its way to the point first meets of what it grabs — the body
 /// named, whatever its layer; else the static scenery its parts meet —, the way going on `radius`
-/// past the point so a point on that surface meets it (true); else nowhere — nor from a shoulder
-/// inside what it grabs —: its tip goes to the point, in the open (false). Its hold, critically
-/// damped, slows the cap onto the surface and rests it there, pressing nothing in.
-bool laidAt(const Rig &rig, int s, Vec3 shoulder, Vec3 point, float radius, Vec3 &centre) {
+/// past the point so a point on that surface meets it (true), and the way out of that surface there
+/// (`off`); else nowhere — nor from a shoulder inside what it grabs —: its tip goes to the point, in
+/// the open (false). Its hold, critically damped, rests the cap there, pressing nothing in.
+bool laidAt(const Rig &rig, int s, Vec3 shoulder, Vec3 point, float radius, Vec3 &centre, Vec3 &off) {
   BodyID body = rig.reflexes.targets.grabBody[s];
   bool named = !body.IsInvalid();
   Vec3 out = point - shoulder, way = out + out.NormalizedOr(Vec3::sZero()) * radius;
@@ -180,7 +186,8 @@ bool laidAt(const Rig &rig, int s, Vec3 shoulder, Vec3 point, float radius, Vec3
   TransformedShape met = lock.GetBody().GetTransformedShape();
   if ((named && !met.CastRay(ray, hit)) || hit.mFraction <= 0) return false;
   RVec3 at = ray.GetPointOnRay(hit.mFraction);
-  centre = Vec3(at) + met.GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, at) * radius;
+  off = met.GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, at);
+  centre = Vec3(at) + off * radius;
   return true;
 }
 
@@ -302,6 +309,8 @@ void openGrips(Rig &rig, uint32_t hands) {
     countHeld(held.GetID(), false);
     world().system->RemoveConstraint(t.grip[s]);
     t.grip[s] = nullptr;
+    // Its arm reaches or aims anew from where it is (`sweepArm`).
+    t.aiming[s] = false;
     meetAnew(rig, s);
     for (size_t i = rig.carried.size(); i-- > 0;)
       if (rig.carried[i].joint == GRIPPED + uint32_t(s)) rig.carried.erase(rig.carried.begin() + ptrdiff_t(i));
@@ -398,15 +407,32 @@ bool grabStep(Rig &rig, float dt, Pose pose) {
     if (!grabPoint(t, s, point, moving)) continue;
     // A point out of reach is reached for along its way, never gripped: the arm stretched toward it
     // goes with the body (`handHeld`). Within reach, the end is laid on what it grabs (`laidAt`).
-    Vec3 out = point - shoulder, goal = point;
+    Vec3 out = point - shoulder, goal = point, off = Vec3::sZero();
     bool within = out.Length() <= reach;
     t.far[s] = !within;
     if (within) t.reachedAt = world().step;
-    float radius = rig.parts[arm.hand >= 0 ? arm.hand : arm.lower].radius;
-    bool laid = within && laidAt(rig, s, shoulder, point, radius, goal);
-    reachTip(rig, arm, shoulder, within ? goal : shoulder + out.Normalized() * reach, pole, pose, laid ? radius : 0.0f);
+    float radius = rig.parts[endOf(arm)].radius;
+    bool laid = within && laidAt(rig, s, shoulder, point, radius, goal, off);
+    // The arm sweeps there about its shoulder at its own speed (`sweepArm`) — put there at once, its
+    // hold threw its end at what it grabs and knocked it away —, and its end comes onto a surface
+    // from off it: held `HOVER` of its width off along the surface's way out while the arm sweeps,
+    // let down `LET_DOWN` times as fast as the sweep closes, its speed gone as it lands. On its
+    // feet it takes `LAND_TIME` at least to come down that far: what its swing carried its arm past
+    // its place is spent by then, and it lands where it was asked.
+    Vec3 to = (within ? goal : shoulder + out.Normalized() * reach) - shoulder;
+    float length = to.Length(), high = HOVER * 2 * radius;
+    Vec3 want = to.NormalizedOr(-up);
+    float lowest = laid && pose == Pose::Aimed && t.aiming[s] ? t.hover[s] - high * dt / LAND_TIME : 0.0f;
+    if (!sweepArm(rig, s, want, dt)) t.settled = false;
+    t.hover[s] = std::max(std::min(high, LET_DOWN * (t.aimWay[s] - want).Length() * length), lowest);
+    Vec3 held = to + off * t.hover[s];
+    reachTip(rig, arm, shoulder, shoulder + Quat::sFromTo(want, t.aimWay[s]) * held, pole, pose, laid ? radius : 0.0f);
     toneArm(rig, arm, GRAB_ARM, GRAB_ELBOW);
-    if (within) closeOn(rig, s, point, moving, goal);
+    if (!within) continue;
+    closeOn(rig, s, point, moving, goal);
+    // Closed, its arm is its grip's from this step: left as it reached, the stance would move it
+    // whole with the body (`centreStance`) and jerk what it has just closed on by as far.
+    if (t.grip[s]) holdGrip(rig, s, shoulder, pole, dt, pose);
   }
   return t.grip[0] || t.grip[1];
 }
