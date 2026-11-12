@@ -59,9 +59,9 @@ const groupLayoutsOf = oncePerDeviceKey((device: GPUDevice, edges: boolean) =>
  * bind the display mask in a group of their own besides (`DISPLAY_MASK_GROUP`). The pictures are the seventeenth sampled texture of those
  * pipelines' fragment stage, so `filtered` holds them only on a device that grants it (`grantsRectPictures`); on a device that grants sixteen
  * it is the layout without them, and those pipelines light a rectangle plain (`pictures` false). Else the two are one layout. With `edges`,
- * both hold the shadow pool's edge bounds (`grantsShadowEdges`).
+ * both hold the shadow pool's edge bounds (`grantsShadowEdges`): asked with that choice always, never without it.
  */
-export const blendGroupLayouts = (device: GPUDevice, edges = false) => groupLayoutsOf(device, edges)
+export const blendGroupLayouts = (device: GPUDevice, edges: boolean) => groupLayoutsOf(device, edges)
 
 /**
  * THE SAME TWO LAYOUTS FOR A SESSION THAT READS ITS OBJECT'S SHADOW (the project switch `translucentObjectShadows`, `objectShadowAtlasRead`; `sorts`: the programs bind the sorted translucency's collect group besides): each holds besides the bindings of the read (the atlas where it is sampled and the packed table, `BLEND_OBJECT_SHADOW_BINDINGS`), in the group-0 layouts of those programs alone; the default layouts above stay as they were. None on a device that
