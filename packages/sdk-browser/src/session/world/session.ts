@@ -148,7 +148,8 @@ export const lastFrameOf = (world: object) => worlds.get(world)?.last() ?? null
  * `world.awaitPages`: resolves once the world has drawn what it will draw. The world's readiness
  * first (`readiness.ts`, `drawableOf`): its session opened on what its scene holds — one asked if
  * none is open nor on its way, an empty scene's included —, every change and model load asked so
- * far in it, the coarser levels of its meshes cut and joined, the change list applied. Then the
+ * far in it, the coarser levels of the meshes it held as it began cut and joined — built side by
+ * side on the page workers —, the change list applied. Then the
  * pages the current view reads, resident; then again while a mesh waits on its hand-over to the row
  * it moved to — its coarser levels, another geometry or material (`handingOf`) —, which each pass
  * steps, so the wait ends with every such mesh drawn from its new row. It takes no
@@ -166,7 +167,8 @@ export const lastFrameOf = (world: object) => worlds.get(world)?.last() ?? null
  */
 export async function awaitViewPages(
   runtime: {
-    drawable(): Promise<unknown>
+    /** The world's readiness for `wait`, kept across the wait's passes (`readiness.ts`). */
+    drawable(wait: ImageWait): Promise<unknown>
     /** Whether the wait still waits on a mesh's hand-over (`readiness.ts`, `handingOf`). */
     handing(wait: ImageWait): boolean
     ended(session: MeasuredWorld): Promise<void>
@@ -180,7 +182,7 @@ export async function awaitViewPages(
   onProgress?.({ phase: 'session', completed: 0, total: 1, message: 'The view opens' })
   const wait: ImageWait = {}
   for (;;) {
-    await runtime.drawable()
+    await runtime.drawable(wait)
     const current = session()
     if (!current) return
     const pages = current.awaitPages({ image: false, onProgress })
