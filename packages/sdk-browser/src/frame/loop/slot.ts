@@ -8,54 +8,43 @@ import { abandonFrameEncoder, submitColorCopy } from '../render/encoder.ts'
 import type { KeptComposition } from '../../lighting/deferred/deferred.ts'
 import { presentHeld } from './present.ts'
 
-/** The image owed at its slot while a frame drawn before it holds its submit, and that submit. */
-type Owed = {
+/** The main image owed at its slot while a frame drawn before it went on, and that frame's submit
+ *  held for it (`WebgpuRunState.owed`): one record a run, its fields written in place. */
+export type OwedImage = {
   /** When the image goes on the canvas, ms on the frames' clock (`presentDue`); NaN, none owed. */
   due: number
   /** What it was composed into: the canvas alone (`canvasOnly`) or the display colour. */
   kept: KeptComposition | undefined
   display: GPUTexture | undefined
-  /** The held image: its last part, the selection riding in it, what `submitColorCopy` sends it
-   *  with, and what follows its submit (`afterImage`). None while no frame holds its submit. */
+  /** The held image: its last part, the selection riding in it, the size it was drawn at, and what
+   *  follows its submit (`afterImage`). None while no frame holds its submit; its image waits for
+   *  its own slot (`presented`). */
   part: GPUCommandEncoder | undefined
   selection: WebgpuPagesRuntime['timing']['frameSelection']
-  device: GPUDevice | undefined
   width: number
   height: number
-  presented: boolean
   then: ((rt: WebgpuPagesRuntime) => void) | undefined
-}
-
-/** Each runtime's owed image, by its run state: made at its first hold, reused after. */
-const owedOf = new WeakMap<object, Owed>()
-
-function owed({ run }: WebgpuPagesRuntime) {
-  let owing = owedOf.get(run)
-  if (!owing) {
-    owing = {
-      due: NaN,
-      kept: undefined,
-      display: undefined,
-      part: undefined,
-      selection: undefined,
-      device: undefined,
-      width: 0,
-      height: 0,
-      presented: false,
-      then: undefined,
-    }
-    owedOf.set(run, owing)
-  }
-  return owing
 }
 
 /** Whether an image is owed at its slot while a frame drawn before it went on: no present of the
  *  main view's puts anything on the canvas before it (`hold.ts`). */
-export const owesPresent = (rt: WebgpuPagesRuntime) =>
-  Number.isFinite(owedOf.get(rt.run)?.due ?? NaN)
+export const owesPresent = ({ run }: WebgpuPagesRuntime) => Number.isFinite(run.owed?.due)
 
 /** Whether the frame drawn now holds its image's submit (`sendImage`): an image drawn, not sent. */
-export const holdsImage = (rt: WebgpuPagesRuntime) => !!owedOf.get(rt.run)?.part
+export const holdsImage = ({ run }: WebgpuPagesRuntime) => run.owed?.part !== undefined
+
+/** The owed image of `run`, made at the first image owed (`WebgpuRunState.owed`). */
+const owedOf = (run: WebgpuPagesRuntime['run']) =>
+  (run.owed ??= {
+    due: NaN,
+    kept: undefined,
+    display: undefined,
+    part: undefined,
+    selection: undefined,
+    width: 0,
+    height: 0,
+    then: undefined,
+  })
 
 /**
  * A PACED IMAGE IS PUT ON THE CANVAS AT ITS SLOT. At each tick the loop reads, `at`, where the
@@ -80,10 +69,11 @@ export function presentAtSlot(
   alone: boolean,
 ) {
   const { run, gpu } = rt,
-    owing = owed(rt)
-  if (Number.isFinite(owing.due) && (!skips || owing.due <= at)) release(rt, owing)
+    { owed } = run
+  if (owed && Number.isFinite(owed.due) && (!skips || owed.due <= at)) release(rt, owed)
   if (Number.isFinite(run.presentDue) && (!skips || run.presentDue <= at)) {
     if (!skips && run.presentDue > at && slot && alone) {
+      const owing = owedOf(run)
       owing.due = run.presentDue
       owing.kept = gpu.canvasOnly
       owing.display = gpu.composedDisplay
@@ -93,35 +83,58 @@ export function presentAtSlot(
   if (!skips) run.presentFrom = slot ? at : NaN
 }
 
-/** The owed image put on the canvas from what it was composed into — the frame held since composed
- *  its own —, then the held frame sent behind it; on a lost device, dropped (`dropHeld`). */
-function release(rt: WebgpuPagesRuntime, owing: Owed) {
-  const { gpu, run } = rt,
-    { canvasOnly, composedDisplay } = gpu
-  if (run.lost || !gpu.device) return dropHeld(rt)
-  // A frame held since composed its own image — into the same display colour where the owed one
-  // was copied from it, whatever the records say.
-  const composedSince =
-    !!owing.part || owing.kept !== canvasOnly || owing.display !== composedDisplay
-  owing.due = NaN
-  gpu.canvasOnly = owing.kept
-  gpu.composedDisplay = owing.display
+/** The owed image put on the canvas, then the frame held for it sent behind it, each whatever the
+ *  other threw; both taken off the record first, so that a read the present makes finds nothing
+ *  held. On a lost device the held frame is dropped (`dropOwed`). Under the main view's state. */
+function release(rt: WebgpuPagesRuntime, owed: OwedImage) {
+  const { gpu, run } = rt
+  if (run.lost || !gpu.device) return dropOwed(rt)
+  const { kept, display, part, selection, then } = owed
+  owed.due = NaN
+  owed.kept = owed.display = owed.part = owed.selection = owed.then = undefined
   try {
-    presentHeld(rt, gpu.device, frameTargetsAwaited(rt))
+    presentOwed(rt, kept, display, part !== undefined)
+  } finally {
+    if (part) sendPart(rt, part, selection, owed, then)
+  }
+}
+
+/** The owed image put on the canvas from what it was composed into (`kept`, `display`), the frame
+ *  drawn since composing its own: the canvas holds the owed image, not that one, which a frame
+ *  held since composed — into the same display colour where the owed one was copied from it. */
+function presentOwed(
+  rt: WebgpuPagesRuntime,
+  kept: KeptComposition | undefined,
+  display: GPUTexture | undefined,
+  heldSince: boolean,
+) {
+  const { gpu } = rt,
+    { canvasOnly, composedDisplay } = gpu,
+    composedSince = heldSince || kept !== canvasOnly || display !== composedDisplay
+  gpu.canvasOnly = kept
+  gpu.composedDisplay = display
+  try {
+    presentHeld(rt, gpu.device!, frameTargetsAwaited(rt))
   } finally {
     gpu.canvasOnly = canvasOnly
     gpu.composedDisplay = composedDisplay
-    // The canvas holds the owed image, not the one the frame drawn since composed.
     if (composedSince) gpu.presenter?.forget()
   }
-  owing.kept = owing.display = undefined
-  const { part, then } = owing
-  if (!part) return
-  owing.part = owing.then = undefined
-  rt.timing.frameEncoder = part
-  rt.timing.frameSelection = owing.selection
-  owing.selection = undefined
-  submitColorCopy(rt, owing.device!, part, owing.height, owing.width, owing.presented)
+}
+
+/** The held image's `part` sent with the selection riding in it at the size it was drawn at, its
+ *  image put on the canvas at its own slot (`presented`), then what follows its submit. */
+function sendPart(
+  rt: WebgpuPagesRuntime,
+  part: GPUCommandEncoder,
+  selection: OwedImage['selection'],
+  { width, height }: OwedImage,
+  then: OwedImage['then'],
+) {
+  const { timing, gpu } = rt
+  timing.frameEncoder = part
+  timing.frameSelection = selection
+  submitColorCopy(rt, gpu.device!, part, height, width, true)
   then?.(rt)
 }
 
@@ -138,57 +151,57 @@ export function sendImage(
   width: number,
   presented: boolean,
 ) {
-  const owing = owedOf.get(rt.run),
-    { timing, run } = rt
+  const { timing, run } = rt,
+    { owed } = run
   if (
-    !owing ||
-    !Number.isFinite(owing.due) ||
-    owing.part ||
+    !owed ||
+    !Number.isFinite(owed.due) ||
+    owed.part !== undefined ||
     part !== timing.frameEncoder ||
     !Number.isFinite(run.presentDue)
   ) {
     // An image sent now — one that takes the canvas itself — never goes before the one owed.
-    if (owing && Number.isFinite(owing.due) && !owing.part) release(rt, owing)
+    if (owed && Number.isFinite(owed.due) && owed.part === undefined) release(rt, owed)
     return submitColorCopy(rt, device, part, height, width, presented)
   }
-  owing.part = part
-  owing.selection = timing.frameSelection
-  owing.device = device
-  owing.height = height
-  owing.width = width
-  owing.presented = presented
+  owed.part = part
+  owed.selection = timing.frameSelection
+  owed.width = width
+  owed.height = height
   timing.frameEncoder = timing.frameSelection = undefined
 }
 
 /** What follows the main image's submit, `then`: once the image is sent — at once, or behind the
  *  present its frame holds its submit for. */
 export function afterImage(rt: WebgpuPagesRuntime, then: (rt: WebgpuPagesRuntime) => void) {
-  const owing = owedOf.get(rt.run)
-  if (owing?.part) owing.then = then
+  const { owed } = rt.run
+  if (owed && owed.part !== undefined) owed.then = then
   else then(rt)
 }
+
+/** `work` with the main view drawn: an owed image and a held frame are judged in its state. */
+const mainView = (rt: WebgpuPagesRuntime, work: (rt: WebgpuPagesRuntime) => void) =>
+  rt.views.active === rt.views.main ? work(rt) : onView(rt, rt.views.main, work)
+
+/** The owed image released (`release`), the run's record read with the main view drawn. */
+const releaseOwed = (rt: WebgpuPagesRuntime) => release(rt, rt.run.owed!)
 
 /** A held frame sent at once, the image it waits for put on the canvas first, the main view's
  *  state drawn for it: before any other image begins, a wait for the device, a capture — nothing
  *  reaches the device ahead of the held frame's work, which its writes would change. */
 export function releaseHeld(rt: WebgpuPagesRuntime) {
-  if (!holdsImage(rt)) return
-  if (rt.views.active === rt.views.main) release(rt, owed(rt))
-  else onView(rt, rt.views.main, releaseMain)
+  if (holdsImage(rt)) mainView(rt, releaseOwed)
 }
 
-const releaseMain = (rt: WebgpuPagesRuntime) => release(rt, owed(rt))
-
 /** The session goes: a held frame is dropped unsent (`abandonFrameEncoder`), nothing owed. */
-export function dropHeld(rt: WebgpuPagesRuntime) {
-  const owing = owedOf.get(rt.run)
-  if (!owing) return
-  const { part } = owing
-  owing.due = NaN
-  owing.kept = owing.display = owing.then = owing.part = undefined
-  if (!part) return
+export function dropOwed(rt: WebgpuPagesRuntime) {
+  const { owed } = rt.run
+  if (!owed) return
+  const { part, selection } = owed
+  owed.due = NaN
+  owed.kept = owed.display = owed.part = owed.selection = owed.then = undefined
+  if (part === undefined) return
   rt.timing.frameEncoder = part
-  rt.timing.frameSelection = owing.selection
-  owing.selection = undefined
+  rt.timing.frameSelection = selection
   abandonFrameEncoder(rt)
 }
