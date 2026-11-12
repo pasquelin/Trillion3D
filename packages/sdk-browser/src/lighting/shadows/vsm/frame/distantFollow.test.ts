@@ -21,8 +21,8 @@ import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import { VsmCacheManager } from '../cacheManager.ts'
 import { followDistantWorld } from './distantFollow.ts'
 
-/** A deformation as the read sees it: its records' revision, and whether what its banks' tracks
- *  pose changed at the image. */
+/** A deformation as the read sees it: its records' revision, and whether the last play of its banks'
+ *  tracks found what they pose changed — told by that play's change boxes, never read again. */
 type Deformation = { frame: { revision: number }; tracks: { moved: boolean } }
 
 /** The program of a surface — `surface` — wearing a graph whose `output` swings on the world's
@@ -135,15 +135,6 @@ test('a change that lasts moves the stamp at every plan it lasts; one read by th
       resident(rasterClocksOf(swinging('opacityMask', {}, true))),
       false,
     ],
-    // What the banked roots draw changed at the image (`createBankTracks().moved`), whatever the
-    // world's clock: a track it reads stands once it is done, paused or stopped (`bankTracksMoved`).
-    [
-      'a bank track posed otherwise',
-      (on) => {
-        world.vis.deformation = { frame: { revision: 1 }, tracks: { moved: on } }
-      },
-      false,
-    ],
   ]
   for (const [name, set, readsClock] of lasting) {
     set(true)
@@ -154,6 +145,20 @@ test('a change that lasts moves the stamp at every plan it lasts; one read by th
     set(false)
     assert.deepEqual([...moving, paused, plan()], [true, true, !readsClock, false], name)
   }
+})
+
+test('a banked crowd that moved is told by the boxes of the image that played it: images after it that play nothing move no stamp', () => {
+  const { world } = stillWorld()
+  const { plan } = plans(world, new Float64Array(16))
+  plan()
+  // An image of the view that draws the crowd plays it: its change boxes, then its plan.
+  world.vis.deformation = { frame: { revision: 1 }, tracks: { moved: true } }
+  world.lights.changes.boxes = 1
+  const played = plan()
+  // That plan settled the boxes; the crowd hidden from the view (its lists, an isolate), the next
+  // images play nothing, the tracks as the last play left them.
+  world.lights.changes.boxes = 0
+  assert.deepEqual([played, plan(), plan()], [true, false, false])
 })
 
 test('a caster’s shadow moves with the clocks its raster outputs read, every class the maps draw, never with its colour’s', () => {

@@ -23,13 +23,14 @@ const own: number[] = []
  *    skinned or morphed caster's pose.
  *  - Beside them, `moved`: the casts' diff asked (`diff`: a placement's world or word written —
  *    a parent composed on the GPU, a caster hidden —, the roots grown), the world's change boxes (a
- *    cell switched to its HLOD), a cut not yet taken under the view's poses, a clock that moved
- *    which a raster output of a resident caster's graph reads (`WebgpuVisState.casterClocks`: an
- *    offset, a cutout, a depth offset or a height that animates — opaque, masked, frosted blended,
- *    displaced or tessellated, never its colour —, while one placement of it casts: a caster
- *    parked or hidden for good, evicted or removed leaves the tally), what the animation banks' roots draw changed at
- *    this image (`createBankTracks().moved`: skinned crowds the GPU poses — a track playing or
- *    looping, a root switched to another, never one finished, paused or stopped).
+ *    cell switched to its HLOD; a banked crowd the GPU poses, told by the image that plays it,
+ *    before its plan, of each change of what it draws — a track playing or looping, a root
+ *    switched to another, never one finished, paused or stopped —, `followReach` → `noteDeformed`;
+ *    an image whose view draws no crowd plays nothing and tells nothing), a cut not yet taken under
+ *    the view's poses, a clock that moved which a raster output of a resident caster's graph reads
+ *    (`WebgpuVisState.casterClocks`: an offset, a cutout, a depth offset or a height that animates
+ *    — opaque, masked, frosted blended, displaced or tessellated, never its colour —, while one
+ *    placement of it casts: a caster parked or hidden for good, evicted or removed leaves the tally).
  *  - The view's camera — the casters' level of detail — and its view revision, read against the
  *    view's own last plan: two views drawn in turn each read their own.
  * The light's own pose, shape and record are its entry's (`VsmLightCache.noteRecord`); the settings
@@ -55,7 +56,6 @@ export function followDistantWorld(
     !!diff?.diff ||
     lights.changes.count() > 0 ||
     !run.cutPosesHeld ||
-    clockMoves(rt, presentMask(vis.casterClocks)) ||
-    !!vis.deformation?.tracks.moved
+    clockMoves(rt, presentMask(vis.casterClocks))
   cache.world.note(cache.frameStamp + 1, shared, rt.views.active.id, own, moved)
 }

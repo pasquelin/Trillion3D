@@ -126,16 +126,23 @@ test('two still views on either side of a crowd’s screen size both draw it, an
   // Of screen size 0.5 it animates from 2 units away, not from 10 (`animates`).
   const near = camAt(2),
     far = camAt(10)
-  const { image, drawn, tracks } = crowd(false, 0.5, near, [{ cam: far }])
+  const { image, drawn } = crowd(false, 0.5, near, [{ cam: far }])
   // Its track ended before the first image, which reads it (its rest pages before).
   assert.equal(image(0.25, 0.25, 0.25, 0.25, 0.25, 0.25), 1)
   const turns = [drawn(far, 0.25), image(0.25), drawn(far, 0.25), image(0.25)]
+  // No box: neither view switches it, and the distant lamps' watch, which reads the boxes, no change.
   assert.deepEqual(turns, [0, 0, 0, 0], 'neither view switches it')
-  assert.equal(tracks.moved, false, 'and the distant lamps’ watch reads no change')
   // The near view moves away past the size: one change, then none.
   const eye = near.eye as number[]
   eye[2] = 10
   assert.deepEqual([image(0.25), drawn(far, 0.25), image(0.25)], [1, 0, 0])
+})
+
+test('a looping crowd tells a box at each image of the view that draws it, and none at the images of a view that draws no crowd', () => {
+  const face = camAt(2)
+  const { image, drawn } = crowd(true, -1, camAt(5), [{ cam: face, overrides: SKY_FACE }])
+  const boxes = [image(0.25), drawn(face, 0.25), drawn(face, 0.25), image(0.25), image(0.25)]
+  assert.deepEqual(boxes, [1, 0, 0, 1, 1])
 })
 
 test('a view votes for the crowds it draws alone: a parked view, a view whose cut leaves the crowd out, vote none; a capture votes for its own image', () => {
