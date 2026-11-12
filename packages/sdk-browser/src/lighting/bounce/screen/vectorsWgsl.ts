@@ -1,5 +1,5 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { pixelToNdc } from '../../../../../math/src/wgsl/projection.ts'
+import { ndcToPixel, pixelToNdc } from '../../../../../math/src/wgsl/projection.ts'
 import { VECTOR_CODEC_WGSL } from '../../../post/taa/velocityWgsl.ts'
 
 /**
@@ -39,6 +39,29 @@ export const STILL_PAST_WGSL = wgslBlock(
   `fn stillPast(clip:vec4f)->vec2f{
  let jitter=reflectionView.jitter;
  return clip.xy/clip.w-jitter.zw+jitter.xy;
+}`,
+)
+
+/**
+ * WHERE A POINT SEEN ON THE SCREEN STOOD IN THE LAST IMAGE (`screenPast`), from the vectors the velocity stage drew for this image (`vectors`,
+ * two words a texel: `decodeVector`, `depthStepOf`): the point `P`, seen on this image's screen at `S` (pixels, continuous) at the device depth
+ * `z`, stood in the last lit image at `pixel` (its pixels) and at the device depth `z` of the result. A surface that does not move by itself
+ * stood at the pixel it is seen at, where the camera's motion alone carries it (`stillPast`), at the depth the last view-projection puts its
+ * point at (`ReflectionView.radianceViewProj`); one that does (`hasOwnMotion`, the vector at the pixel of `S`), at `S` less that vector, at `z`
+ * less its depth step. `valid` is false for a still point behind the last camera. The one reading the reflections' screen hits
+ * (`reflectionPast`) and the reservoirs (`rsPast`) share, each over the vectors it binds.
+ */
+export const SCREEN_PAST_WGSL = wgslBlock(
+  'SCREEN_PAST_WGSL',
+  [VECTOR_CODEC_WGSL, SURFACE_PAST_WGSL, STILL_PAST_WGSL, ndcToPixel, pixelToNdc],
+  `struct ScreenPast{pixel:vec2f,z:f32,valid:bool,}
+fn screenPast(vectors:texture_2d<u32>,P:vec3f,S:vec2f,z:f32)->ScreenPast{
+ let previous=reflectionView.radianceViewProj*vec4f(P,1.0);
+ let last=vec2i(textureDimensions(vectors))-vec2i(1);
+ let words=textureLoad(vectors,clamp(vec2i(S),vec2i(0),last),0);
+ let moves=hasOwnMotion(words.r);
+ let ndc=surfacePast(words.r,pixelToNdc(S,view.viewport.xy),stillPast(previous));
+ return ScreenPast(ndcToPixel(ndc,reflectionView.radiance.xy),select(previous.z/previous.w,z-depthStepOf(words.g),moves),moves||previous.w>0.0);
 }`,
 )
 
