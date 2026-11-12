@@ -28,7 +28,7 @@ function blendedImage() {
     vis: { blendPipelines: {}, asIsShown: false },
     run: { diagnostic: 'beauty' },
     context: {},
-    blendState: { blendGpu: [{}] },
+    blendState: { blendGpu: [{}], retiredItems: 0 },
     gpu: {
       reflection: reflectionFront(),
       temporalLevel: 'off',

@@ -2,12 +2,14 @@ import { RESPONSIVE_BYTES, createResponsive } from '../../blend/responsive.ts'
 import { RESPONSIVE_CLEAR_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { taaWanted } from '../backend/state/gpu.ts'
+import { drawnBlendItems } from '../../blend/drawnItems.ts'
 
 /** Whether the image has a responsive target, which its transparents write: a blended image whose
  *  temporal pass reads the responsiveness an item's surface carries (`responsive`). Any other scene
- *  draws and allocates no such target. */
+ *  — one whose every item a class move retired too (`drawnBlendItems`) — draws and allocates no such
+ *  target. */
 export const wantsResponsive = (rt: WebgpuPagesRuntime) =>
-  rt.blendState.blendGpu.length > 0 && rt.blendState.responsive && taaWanted(rt.gpu)
+  drawnBlendItems(rt.blendState) > 0 && rt.blendState.responsive && taaWanted(rt.gpu)
 
 /** Whether this image's blend pass writes the responsiveness, which is then cleared first and the
  *  temporal analysis reads. */

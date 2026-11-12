@@ -21,6 +21,7 @@ import { FIRST_ANALYSIS_VIEW } from './rejectionShared.ts'
 import { taaViewCode } from '../../visibility/shader/shadeMode.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import { writeTaaView } from './view.ts'
+import { drawnBlendItems } from '../../blend/drawnItems.ts'
 import type { WpoSet } from '../../materials/graph/wpoProgram.ts'
 
 /**
@@ -54,7 +55,7 @@ export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
 
 /**
  * By each frame entry, and by prepare once the first image's programs landed (`startProgramsAhead`): the temporal pass's steps that read translucency drawn smaller
- * than the image (`TaaAnalysis.startReduced`), started where the scene holds a transparent and its
+ * than the image (`TaaAnalysis.startReduced`), started where the scene holds a transparent its pass draws (`drawnBlendItems`) and its
  * layers are made smaller than the image (`TranslucencyTargets.reduced`), as the settings execute
  * them, of a history that resurrects where its frames do, the thin geometry's relaxation where its
  * detection runs — its setting on, or an analysis view (`workOf`) — never first by the image whose
@@ -63,7 +64,7 @@ export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
  */
 export function startTaaReach(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { temporal, translucency } = rt.gpu
-  if (!temporal || !translucency?.reduced || !rt.blendState.blendGpu.length) return
+  if (!temporal || !translucency?.reduced || !drawnBlendItems(rt.blendState)) return
   const thin =
     readTemporalSetting(rt, 'temporalThinGeometry') ||
     taaViewCode(rt.run.diagnostic) >= FIRST_ANALYSIS_VIEW
