@@ -56,4 +56,6 @@ readers skip. The compiler counts that channel's last key in the clip's length a
 on it: played beside a walk, such a clip leaves the walk its whole travel. A channel of no node
 whose keys do not read is left out of the length and reported as an `ANIMATION_LENGTH_IGNORED`
 warning (T3D-W247) naming the animation and the channel. An event the compiler would leave out is
-not written; the export lists it in `skipped` (`animation-event`, its field `events[i]`).
+not written; the export lists it in `skipped` (`animation-event`, its field `events[i]`), and the
+events of a clip it writes with no length — a `duration` of 0 whose tracks' keys all stand at 0 —
+once, by the field `events`.
