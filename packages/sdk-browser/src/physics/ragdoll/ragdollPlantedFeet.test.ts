@@ -3,9 +3,8 @@
 // its feet stay where they stand.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
-import { heard, shove } from './ragdollReflexes.fixture.ts'
+import { tipOf } from './ragdollBehaviour.fixture.ts'
+import { shove, standing } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 /** A light shove on the trunk, N·s: its capture point goes past its padded feet into the hips'
@@ -18,14 +17,6 @@ const SWAY = 0.03
  *  some centimetres; a leg reaching anew leaves it where it stands. */
 const SLIDE = 0.012
 
-/** Where part `k`'s far end stands now: twice its capsule's centre along it, from its joint — a
- *  calf's, its sole. */
-const tipOf = (ragdoll: Ragdoll, k: number) =>
-  new Vector3(...ragdoll.asset.parts[k].center)
-    .multiplyScalar(2)
-    .applyQuaternion(ragdoll.parts[k].quaternion)
-    .add(ragdoll.parts[k].position)
-
 /** The chest's place over the pelvis's, across up. */
 function lean(ragdoll: Ragdoll) {
   const chest = ragdoll.part('chest').position,
@@ -34,14 +25,9 @@ function lean(ragdoll: Ragdoll) {
 }
 
 test('pushed lightly, it sways at its hips and takes no step: its planted feet do not slide', async () => {
-  const world = await ragdollWorld()
-  const { ragdoll } = world.place()
   // A hit takes no hold away: the stance alone answers the push.
-  ragdoll.reflexes = { stagger: 0 }
-  const told = heard(ragdoll)
-  world.run(2)
-  ragdoll.mode = 'active'
-  world.run(40)
+  const { world, ragdoll, told } = await standing({ reflexes: { stagger: 0 }, frames: 40 })
+  // A calf's tip, its sole.
   const soles = ragdoll.parts.filter(({ role }) => role === 'calf').map(({ index }) => index)
   const planted = soles.map((k) => tipOf(ragdoll, k))
   const upright = lean(ragdoll)
@@ -72,13 +58,7 @@ const IN = 0.13
 
 /** Made `low` under the ground and left to stand 3 s: its pelvis's height and what it told. */
 async function stoodLow(low: number) {
-  const world = await ragdollWorld()
-  const { ragdoll, model } = world.place()
-  model.position.y = -low
-  const told = heard(ragdoll)
-  world.run(2)
-  ragdoll.mode = 'active'
-  world.run(180)
+  const { ragdoll, told } = await standing({ at: [0, -low, 0], frames: 180 })
   return { y: ragdoll.part('pelvis').position.y, told }
 }
 

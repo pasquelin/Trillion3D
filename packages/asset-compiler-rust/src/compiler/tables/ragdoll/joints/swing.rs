@@ -4,7 +4,6 @@
 //! their squares 1 on the cone's edge. A rest the cone leaves out widens it; each half cone ends
 //! within a half turn of the rest, its middle moved toward the rest where the cone must.
 use super::super::angles::{asin, cos, sin};
-use super::MARGIN;
 use std::f64::consts::PI;
 
 /// How far short of a half turn from the rest a cone ends: more than the rounding of the `f32`
@@ -38,13 +37,13 @@ pub(super) fn reach(alpha: f64, beta: f64, (plane, normal): (f64, f64)) -> f64 {
 }
 
 /// The half cones `(plane, normal)` about the centre `(α, β)`: where the rest lies outside the
-/// cone they make, their half sines widened by the factor that holds it, and a margin; each ending
-/// within a half turn of the rest, `SLACK` short of it.
-fn inside(alpha: f64, beta: f64, (plane, normal): (f64, f64)) -> (f64, f64) {
+/// cone they make, their half sines widened by the factor that holds it, and `margin`, radians;
+/// each ending within a half turn of the rest, `SLACK` short of it.
+fn inside(alpha: f64, beta: f64, (plane, normal): (f64, f64), margin: f64) -> (f64, f64) {
     let k = reach(alpha, beta, (plane, normal)).sqrt();
     let held = |half: f64, centre: f64| {
         let wide = if k > 1.0 {
-            2.0 * asin((k * sin(half / 2.0)).min(1.0)) + MARGIN
+            2.0 * asin((k * sin(half / 2.0)).min(1.0)) + margin
         } else {
             half
         };
@@ -54,12 +53,13 @@ fn inside(alpha: f64, beta: f64, (plane, normal): (f64, f64)) -> (f64, f64) {
 }
 
 /// The swing cone, `(α, β)` and its half cones: the centre `(α, β)` with the half cones `halves`
-/// held about the rest (`inside`); where they then miss it, the centre moved toward the rest — its
-/// turns scaled down by halving steps — no farther than the cone needs to hold it.
-pub(super) fn cone(alpha: f64, beta: f64, halves: (f64, f64)) -> (f64, f64, f64, f64) {
+/// held about the rest `margin` inside, radians (`inside`); where they then miss it, the centre
+/// moved toward the rest — its turns scaled down by halving steps — no farther than the cone needs
+/// to hold it.
+pub(super) fn cone(alpha: f64, beta: f64, halves: (f64, f64), margin: f64) -> (f64, f64, f64, f64) {
     let held = |f: f64| {
         let (a, b) = (alpha * f, beta * f);
-        let (plane, normal) = inside(a, b, halves);
+        let (plane, normal) = inside(a, b, halves, margin);
         (reach(a, b, (plane, normal)) <= 1.0, (a, b, plane, normal))
     };
     let (holds, mut found) = held(1.0);

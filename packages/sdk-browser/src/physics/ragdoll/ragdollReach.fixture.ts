@@ -3,6 +3,7 @@
  * asked not to be —, a crate a hand grabs or holds, and the targets a frame writes.
  */
 import { OP } from '../../../../sdk-core/src/physics/layout.ts'
+import type { RagdollMode } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
@@ -20,11 +21,12 @@ export function targets(page: Page) {
   ])
 }
 
-/** A ragdoll on the page, made unless `unmade`, its words so far taken; `targets()` runs a frame
- *  and reads the targets it wrote. */
-export function placed(unmade = false) {
+/** A ragdoll on the page in `mode` (its own, `'animated'`, unless given), made unless `unmade`, its
+ *  words so far taken; `targets()` runs a frame and reads the targets it wrote. */
+export function placed({ unmade = false, mode }: { unmade?: boolean; mode?: RagdollMode } = {}) {
   const page = ragdollPage()
   const { model, ragdoll, asset } = page.place()
+  if (mode) ragdoll.mode = mode
   if (!unmade) page.frame()
   page.writer.take()
   return { page, model, ragdoll, asset, targets: () => targets(page) }

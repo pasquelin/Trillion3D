@@ -5,6 +5,9 @@ use super::body::{bones, segments, Bone, Rig, Tube};
 use super::mesh::{floats, push, tube, Mesh};
 use super::*;
 use crate::compiler::source::node_transform::world_matrices;
+use trillion3d_math::quaternion::multiply as mul;
+
+pub(super) use trillion3d_math::quaternion::rotate;
 
 /// The humanoid as a document: its glTF, its binary, each bone's node by key, and each tube's
 /// bone — the one its vertices weigh on, the nearest bone the rig has — with its vertices.
@@ -17,32 +20,8 @@ pub(crate) struct Humanoid {
 
 type Quat = [f64; 4];
 
-fn mul(a: Quat, b: Quat) -> Quat {
-    [
-        a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
-        a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
-        a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
-        a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
-    ]
-}
-
 fn conj(q: Quat) -> Quat {
     [-q[0], -q[1], -q[2], q[3]]
-}
-
-pub(super) fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-pub(super) fn rotate(q: Quat, v: [f64; 3]) -> [f64; 3] {
-    let u = [q[0], q[1], q[2]];
-    let t = cross(u, v).map(|e| 2.0 * e);
-    let c = cross(u, t);
-    std::array::from_fn(|e| v[e] + q[3] * t[e] + c[e])
 }
 
 /// The turn of `+x` onto the direction `to`.
@@ -96,7 +75,7 @@ impl Skeleton<'_> {
     }
 }
 
-/// The node of each bone `rig` names, and its pose: under the armature for Mixamo.
+/// The node of each bone `rig` names, and its pose: under the armature for the namespaced rig.
 fn joints(rig: Rig, bones: &[Bone], first: usize) -> (Skeleton<'_>, Vec<Value>) {
     let named: Vec<(&Bone, String)> = (bones.iter().filter_map(|b| b.name(rig, 0).map(|_| b)))
         .enumerate()
@@ -110,7 +89,7 @@ fn joints(rig: Rig, bones: &[Bone], first: usize) -> (Skeleton<'_>, Vec<Value>) 
         nodes,
         turns: BTreeMap::new(),
     };
-    let scale = if rig == Rig::Mixamo { 0.01 } else { 1.0 };
+    let scale = if rig == Rig::Namespaced { 0.01 } else { 1.0 };
     let mut written = Vec::new();
     for (bone, name) in &named {
         let child = bones.iter().find(|c| {
@@ -171,7 +150,7 @@ pub(super) fn humanoid_wearing(rig: Rig, worn: &[Tube]) -> Humanoid {
     if rig == Rig::Numbered {
         chained(&mut bones);
     }
-    let first = if rig == Rig::Mixamo { 2 } else { 1 };
+    let first = if rig == Rig::Namespaced { 2 } else { 1 };
     let (skeleton, joint_nodes) = joints(rig, &bones, first);
     let mut order: Vec<(usize, String)> = skeleton
         .nodes
@@ -193,12 +172,12 @@ pub(super) fn humanoid_wearing(rig: Rig, worn: &[Tube]) -> Humanoid {
         .map(|b| skeleton.nodes[&b.key])
         .collect();
     let mut nodes = vec![json!({"name": "Body", "mesh": 0, "skin": 0})];
-    if rig == Rig::Mixamo {
+    if rig == Rig::Namespaced {
         nodes.push(json!({"name": "Armature", "scale": [0.01, 0.01, 0.01], "children": tops}));
     }
     nodes.extend(joint_nodes);
     let scene: Vec<usize> = match rig {
-        Rig::Mixamo => vec![0, 1],
+        Rig::Namespaced => vec![0, 1],
         _ => std::iter::once(0).chain(tops).collect(),
     };
     let mut gltf = json!({"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": scene}],

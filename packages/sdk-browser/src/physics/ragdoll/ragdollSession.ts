@@ -50,11 +50,13 @@ export function createSessionRagdolls(c: RagdollParts): SessionRagdolls {
       if (!list.length) return false
       demote(list, eye, reach, c.budget.ragdolls)
       let moving = states.apply(t, waiting)
+      // The frame's commands go in the next waking message the page sends (`link.flush`).
+      const flush = c.s.wakes + 1
       for (let i = 0; i < list.length; i++)
-        moving = frameMade(list[i], c.writer, steps, seconds) || moving
+        moving = frameMade(list[i], c.writer, steps, seconds, flush) || moving
       return moving
     },
-    receive: (records, steps) => states.receive(records, steps),
+    receive: (records, steps, heard) => states.receive(records, steps, heard),
     refused(engines) {
       for (const engine of engines) {
         const owner = c.bodies.slots.of(engine)

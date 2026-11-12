@@ -13,7 +13,7 @@ import {
   type RagdollReflexName,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 import {
-  RAGDOLL_DAMPING as DAMPING_WORD,
+  RAGDOLL_DAMPING_AT,
   RAGDOLL_REFLEX,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type { RagdollDamping, RagdollReflexes } from './ragdollTypes.ts'
@@ -63,6 +63,16 @@ class BoundedValues<N extends string> {
     }
     let changed = false
     for (const [name, value] of given) {
+      changed ||= this.#values[name] !== value
+      this.#values[name] = value
+    }
+    if (changed) this.#asked()
+  }
+  /** Sets every value back to its table's default; asked once when one changed. */
+  reset() {
+    let changed = false
+    for (const name of Object.keys(this.#table) as N[]) {
+      const value = this.#table[name].default
       changed ||= this.#values[name] !== value
       this.#values[name] = value
     }
@@ -164,9 +174,9 @@ export class DampingControl extends BoundedValues<RagdollDampingName> implements
   set tumbleAbove(value: number) {
     this.change('tumbleAbove', value)
   }
-  /** Its four floats into `drive`, at RAGDOLL_DRIVE's `RAGDOLL_DAMPING` past its head. */
+  /** Its four floats into `drive`, at RAGDOLL_DRIVE's `RAGDOLL_DAMPING_AT` past its head. */
   writeInto(drive: Float32Array) {
-    const at = DAMPING_WORD - FIRST
+    const at = RAGDOLL_DAMPING_AT - FIRST
     drive[at] = this.value('linear')
     drive[at + 1] = this.value('angular')
     drive[at + 2] = this.value('tumble')

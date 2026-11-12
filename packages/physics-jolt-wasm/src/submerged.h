@@ -42,4 +42,12 @@ const JPH::Shape *compoundOf(const JPH::Shape &shape, JPH::Mat44 &transform, JPH
 /// axis, a round one along its own (its sections are discs).
 bool sliceable(const JPH::Shape &shape, JPH::Vec3Arg axis);
 
+/// The area, m², a box of `size` (its own frame) shows along `way` (a length 1, the same frame):
+/// what a medium meets of a body seen so — the measure Jolt's water drag takes of a body's bounds
+/// (`Body::ApplyBuoyancyImpulse`).
+inline float areaSeen(JPH::Vec3Arg size, JPH::Vec3Arg way) {
+  using JPH::SWIZZLE_X, JPH::SWIZZLE_Y, JPH::SWIZZLE_Z;
+  return way.Abs().Dot(size.Swizzle<SWIZZLE_Y, SWIZZLE_Z, SWIZZLE_X>() * size.Swizzle<SWIZZLE_Z, SWIZZLE_X, SWIZZLE_Y>());
+}
+
 }  // namespace trillion

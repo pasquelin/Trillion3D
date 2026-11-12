@@ -35,12 +35,23 @@ test('the height under a displaced point is that point’s height, at the steepe
 })
 
 test('the step words carry the water, the planes the module gave, then the page’s commands', () => {
-  const water = createWater({ waves: OCEAN.slice(0, 2), level: 3, density: 800 })
+  const water = createWater({
+    waves: OCEAN.slice(0, 2),
+    level: 3,
+    density: 800,
+    yield: 4000,
+    suction: 8000,
+  })
   const planes = new Uint32Array(2 * PLANE_WORDS).map((_, i) => i + 1)
   const words = new StepWords()
   const length = words.write(water, planes, new Uint32Array([OP.wake, 7]))
   assert.deepEqual([words.words[0], words.words[1]], [OP.buoyancy, 2])
-  assert.equal(new Float32Array(words.words.buffer)[2], 800)
+  const floats = new Float32Array(words.words.buffer)
+  assert.deepEqual(
+    [floats[2], floats[8], floats[9]],
+    [800, 4000, 8000],
+    'its density, its yield and its suction',
+  )
   assert.deepEqual([...words.words.subarray(BUOYANCY_WORDS, length - 2)], [...planes])
   assert.deepEqual([...words.words.subarray(length - 2, length)], [OP.wake, 7])
   assert.equal(words.write(water, new Uint32Array(0), null), BUOYANCY_WORDS, 'no piece in water')

@@ -115,6 +115,13 @@ export {
   type RagdollShotName,
 } from './ragdoll/ragdollSpec.ts'
 export {
+  RAGDOLL_STAGING,
+  stagingValues,
+  type RagdollStagingGroup,
+  type RagdollStagingPatch,
+  type RagdollStagingValues,
+} from './ragdoll/ragdollStaging.ts'
+export {
   defaultTuning,
   patchTuning,
   RAGDOLL_PROPORTIONS,
@@ -124,6 +131,7 @@ export {
   scaledTuning,
   tuningScale,
   tuningSpec,
+  type RagdollBodyMeasures,
   type RagdollMeasures,
   type RagdollTuningGroup,
   type RagdollTuningPatch,

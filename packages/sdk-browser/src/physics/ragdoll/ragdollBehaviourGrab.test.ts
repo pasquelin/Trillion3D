@@ -6,40 +6,38 @@
 // alone cannot; a point out of reach is reached for, never pulled.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { GRAVITY_PRESETS } from '../../../../sdk-core/src/physics/options.ts'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type { RagdollTuningPatch } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
   angleOf,
-  block,
+  BAR,
   centreOf,
+  G,
   HUMANOID,
-  made,
   minus,
-  personJoints,
+  once,
   STEP,
   tipOf,
-  tune,
 } from './ragdollBehaviour.fixture.ts'
+import { SETTLE } from './ragdollBehaviourBodies.fixture.ts'
+import { at, jointOf, n, rankOf, tuned } from './ragdollBehaviourBody.fixture.ts'
+import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 import {
-  at,
-  jointOf,
-  massCentreOf,
-  n,
-  rankOf,
-  reader,
-  tuned,
-} from './ragdollBehaviourBody.fixture.ts'
-import { capOf, LANDS, offBar, offEnd, sweepTime, TOUCH } from './ragdollGrip.fixture.ts'
+  capOf,
+  GRIP_BAR,
+  LANDS,
+  offBar,
+  offEnd,
+  sweepTime,
+  TOUCH,
+  underBar,
+} from './ragdollGrip.fixture.ts'
+import { massCentre } from './ragdollReflexes.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
-/** The bar: across the body, 0.35 m above its shoulders and 0.25 m ahead of them — 0.43 m from
- *  each, within its 0.53 m arm —, 3 cm thick. */
-const BAR = new Vector3(0, 1.9, -0.25)
-const THICK = 0.03
+/** The bar's thickness, m. */
+const THICK = BAR[1]
 /** How far a hand's end laid on the bar stands from its line beyond its radius, metres: on a face
  *  half the bar, at an edge half its diagonal, held off by the module's touch at most; and how much
  *  further its grip gives as the body drops onto it and swings. */
@@ -51,8 +49,7 @@ const GIVE = 0.02
  *  aside (`setGrab`). */
 const SPREAD = 0.3
 const KEEPS = 0.2
-/** Frames it stands first, then reaches; seconds it hangs. */
-const SETTLE = 30
+/** Frames it reaches once stood (`SETTLE`); seconds it hangs. */
 const REACH = 60
 const HANG = 3
 /** The trunk from the pelvis's joint to the shoulders' (`ragdoll.fixture.ts` BONES), m. */
@@ -79,22 +76,15 @@ async function grabbing(
   hang = true,
   released = -1,
 ) {
-  const { hands = 0, then, strength = 0, pull = 0, point = BAR, tuning } = options
-  const world = await ragdollWorld()
-  const { ragdoll, id } = made(world, [0, 0, 0], { asset: personJoints })
-  if (tuning) tune(world, id, tuning)
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  const run = reader(world, id)
-  run.run(SETTLE)
-  block(world, [1.2, THICK, THICK], BAR.toArray())
-  const stood = massCentreOf(ragdoll)
+  const { hands = 0, then, strength = 0, pull = 0, point = GRIP_BAR, tuning } = options
+  const { world, ragdoll, run } = await underBar({ tuning, settle: SETTLE })
+  const stood = massCentre(ragdoll)
   const lowers = [rankOf(ragdoll, 'lowerArm', -1), rankOf(ragdoll, 'lowerArm', 1)]
   const uppers = [rankOf(ragdoll, 'upperArm', -1), rankOf(ragdoll, 'upperArm', 1)]
   const chest = rankOf(ragdoll, 'chest')
   ragdoll.grab(point, { hands, strength, pull })
   if (then !== undefined) {
-    for (let f = 0; f < REACH && !run.has(S.gripping); f++) run.run(1)
+    run.until(() => run.has(S.gripping), REACH * STEP)
     ragdoll.grab(point, { hands: then, strength, pull })
   }
   const frames: {
@@ -110,11 +100,11 @@ async function grabbing(
     const tips = lowers.map((k) => tipOf(ragdoll, k))
     const shoulders = uppers.map((k) => jointOf(ragdoll, k))
     frames.push({
-      bar: lowers.map((k) => offBar(ragdoll, k, BAR)),
+      bar: lowers.map((k) => offBar(ragdoll, k, GRIP_BAR)),
       apart: capOf(ragdoll, lowers[0]).distanceTo(capOf(ragdoll, lowers[1])),
       pelvis: ragdoll.parts[0].position.clone(),
       chest: centreOf(ragdoll, chest),
-      centre: massCentreOf(ragdoll),
+      centre: massCentre(ragdoll),
       out: tips.map((tip, s) => tip.distanceTo(shoulders[s])),
       toward: tips.map((tip, s) => angleOf(minus(tip, shoulders[s]), minus(point, shoulders[s]))),
     })
@@ -122,8 +112,7 @@ async function grabbing(
   run.run(REACH, sample)
   const dropped = frames.length
   if (hang) {
-    const ground = world.scene.children.find((c) => c instanceof Mesh && c.position.y === -0.5)!
-    world.scene.remove(ground)
+    world.scene.remove(world.ground)
     world.touch()
     run.run(Math.round(HANG / STEP), (frame) => {
       if (frame - SETTLE - REACH === released) ragdoll.release()
@@ -131,8 +120,7 @@ async function grabbing(
     })
   }
   // Its weight, N: evening its parts' masses keeps their total.
-  const weight =
-    ragdoll.asset.parts.reduce((sum, part) => sum + part.mass, 0) * GRAVITY_PRESETS.earth
+  const weight = massOf(ragdoll) * G
   return { frames, ragdoll, lowers, run, dropped, stood, weight }
 }
 
@@ -158,22 +146,25 @@ test('a bar 0.43 m from the shoulders: each end laid on it once its arm has swep
 // It swings as a pendulum let go from where it stood, which gains no swing: no wider than its
 // pelvis stood from under the bar as the ground went, but for the grip on the bar's face, not its
 // line — half the bar and the grip's 2 cm give. Its ends hang from the grips on the bar's face.
+/** `grabbing`'s plain hang — both hands, pull 0 —, run once a process. */
+const hung = once(() => grabbing())
+
 test('the ground taken away, it hangs: ends on the bar, its pelvis an arm and a trunk below, swinging no wider than it stood', async () => {
-  const { frames, run, dropped } = await grabbing()
+  const { frames, run, dropped } = await hung()
   const hanging = frames.slice(dropped)
   assert.ok(!run.fell.has(S.gripping), `it let go at ${at(sampled(run.fell.get(S.gripping)))}`)
   for (const frame of hanging.slice(0, Math.round(2 / STEP)))
     for (const gap of frame.bar)
       assert.ok(gap <= ON_BAR + GIVE, `an end ${n(gap)} m off the bar's line while it hangs`)
   const end = hanging[hanging.length - 1]
-  const below = BAR.y - end.pelvis.y,
+  const below = GRIP_BAR.y - end.pelvis.y,
     asked = HUMANOID.arm + TRUNK
   assert.ok(
     Math.abs(below - asked) <= 0.15,
     `its pelvis ${n(below)} m below the bar, ${n(asked)} ±0.15 asked`,
   )
   const fromBar = (frame: (typeof frames)[number]) =>
-    Math.hypot(frame.pelvis.x - BAR.x, frame.pelvis.z - BAR.z)
+    Math.hypot(frame.pelvis.x - GRIP_BAR.x, frame.pelvis.z - GRIP_BAR.z)
   const stood = fromBar(frames[dropped - 1])
   const swing = maxOf(hanging.slice(Math.round(2 / STEP)).map(fromBar))
   assert.ok(
@@ -185,7 +176,8 @@ test('the ground taken away, it hangs: ends on the bar, its pelvis an arm and a 
 test('a full pull raises its chest at least 0.12 m toward the bar over none', async () => {
   const chests = []
   for (const pull of [0, 1]) {
-    const { frames } = await grabbing({ pull })
+    // Pull 0, its grab's own: the plain hang.
+    const { frames } = await (pull ? grabbing({ pull }) : hung())
     chests.push(frames[frames.length - 1].chest.y)
   }
   const raised = chests[1] - chests[0]
@@ -274,7 +266,7 @@ test('two hands on one point grip grab.apart apart: their ends that far apart on
 // Each end lies on the bar's face at its place.
 test('two hands on one point, the right first, then the left alone or both once it grips: the right on the point, the left grab.apart to its left', async () => {
   const apart = SPREAD * HUMANOID.arm
-  const places = [BAR.clone().add(new Vector3(-apart, 0, 0)), BAR]
+  const places = [GRIP_BAR.clone().add(new Vector3(-apart, 0, 0)), GRIP_BAR]
   const tuning = { grab: { apart: SPREAD, near: KEEPS } }
   for (const then of [-1, 0] as const) {
     const { ragdoll, lowers, run } = await grabbing({ hands: 1, then, tuning }, false)

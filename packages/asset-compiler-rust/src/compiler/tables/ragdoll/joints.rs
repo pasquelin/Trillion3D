@@ -11,19 +11,19 @@
 //!    their nil share, its share of the segment's twist signed as the segment's first part's.
 //! 3. The bend axis `b = unit(t₀ × D)`, `D` the direction a bend turns the part toward (`Toward`):
 //!    a turn about `b` by the right hand moves `t₀` toward `D`; the body's left across `t₀` where
-//!    `t₀ × D` is under `ACROSS`. The normal `n = t₀ × b`: a turn about `n` moves `t₀` toward `b`,
-//!    outward where `b` points outward (the sign `σ`, so abduction is outward on both sides). The
-//!    twist's sign `τ`: a turn about `t₀` moves `inward`'s face toward the middle.
+//!    `t₀ × D` is under `bendAcross`. The normal `n = t₀ × b`: a turn about `n` moves `t₀` toward
+//!    `b`, outward where `b` points outward (the sign `σ`, so abduction is outward on both sides).
+//!    The twist's sign `τ`: a turn about `t₀` moves `inward`'s face toward the middle.
 //! 4. The rest pose in that frame: its side angle `asin(t·b)`, its bend `atan2(−t·n, t·t₀)` taken
-//!    a whole turn round where that lies nearer its range; each range widened to hold it a degree
-//!    inside (a model drawn past the human range keeps its rest, never kicked by its joints). A
-//!    bend past its range by less than a degree once weighed by the cosine of the side angle —
-//!    the arc it makes near the poles `±b`, where a T-pose arm lies and its bend tells nothing —
-//!    is held at the range's end instead. Half cone `(max − min) / 2`, centre `(max + min) / 2`:
-//!    the centre direction `c = R(b, bend)·R(n, side)·t₀`. A shoulder's swing is no box but a
-//!    cone fixed in the trunk (`anatomy::SHOULDER`, `trunk.rs`): an ellipse about the arm raised
-//!    from straight down toward its side turned toward the front, the same in the trunk whatever
-//!    pose the arm rests in; a circle for an arm resting near hanging.
+//!    a whole turn round where that lies nearer its range; each range widened to hold it
+//!    `restMargin` (a degree) inside (a model drawn past the human range keeps its rest, never
+//!    kicked by its joints). A bend past its range by less than that margin once weighed by the
+//!    cosine of the side angle — the arc it makes near the poles `±b`, where a T-pose arm lies and
+//!    its bend tells nothing — is held at the range's end instead. Half cone `(max − min) / 2`,
+//!    centre `(max + min) / 2`: the centre direction `c = R(b, bend)·R(n, side)·t₀`. A shoulder's
+//!    swing is no box but a cone fixed in the trunk (`shoulderCone`, `trunk.rs`): an ellipse about
+//!    the arm raised from straight down toward its side turned toward the front, the same in the
+//!    trunk whatever pose the arm rests in; a circle for an arm resting near hanging.
 //! 5. The written frame: `t`, and `planeAxis` the bend axis carried back by the arc from `t₀` to
 //!    `t` — for a T- or an A-pose arm, an arc about the normal, so the frames are the same joint
 //!    —, a shoulder's turned about `t` as its cone needs (`trunk.rs`). The contract's centre
@@ -35,15 +35,16 @@
 //!    arm held straight out to its side, however it rests (`trunk.rs`).
 //! 6. The rest inside the elliptic cone, as Jolt tests a swing (`swing.rs`): where the shortest
 //!    swing from `c` to `t` lies outside the ellipse of the half cones' half sines, both half
-//!    sines are widened by the same factor, and a degree. Each half cone ends within a half turn
-//!    of the rest, `|centre| + half ≤ π`, as the contract reads a cone; where that leaves the rest
-//!    outside, the centre moves toward the rest, no farther than the cone needs to hold it.
+//!    sines are widened by the same factor, and `restMargin`. Each half cone ends within a half
+//!    turn of the rest, `|centre| + half ≤ π`, as the contract reads a cone; where that leaves the
+//!    rest outside, the centre moves toward the rest, no farther than the cone needs to hold it.
 //!
 //! The root's limits are zero: no joint holds it. Every angle is fdlibm's (`angles.rs`).
-use super::anatomy::{range, trunk_cone, Inward, Neutral, Range, Toward};
+use super::anatomy::{range, trunk_cone, Hinge, Inward, Neutral, Range};
 use super::angles::{asin, atan2, cos, sin};
 use super::names::Role;
-use super::roles::UP;
+use super::roles::DOWN;
+use crate::compiler::args::RagdollLaws;
 use std::f64::consts::{PI, TAU};
 use swing::cone;
 use trillion3d_math::vector::vec3::{cross, frame_across, frame_around, unit};
@@ -51,16 +52,6 @@ use trillion3d_math::vector::vecn::{add, dot, scale, sub};
 
 mod swing;
 mod trunk;
-
-/// How long, below which `t₀ × D` is too short to name the axis a part bends about.
-const ACROSS: f64 = 0.3;
-/// How far inside its limits a rest pose is held: a degree.
-const MARGIN: f64 = PI / 180.0;
-/// Straight down in the model.
-const DOWN: [f64; 3] = [0.0, -1.0, 0.0];
-/// The least ratio of a hand's width to its thickness across its bone below which its palm is not
-/// told by its vertices.
-const FLAT: f64 = 1.1;
 
 /// A joint's frame and limits, its axes in the model, angles in radians.
 pub(super) struct Joint {
@@ -88,6 +79,9 @@ pub(super) struct Rest {
     /// Whether it continues its parent part's segment (a twist part kept apart): held straight
     /// on it, turning about its bone alone.
     pub twisting: bool,
+    /// The hinge its joint is along a creature's wing or leg, its shoulder, elbow or wrist
+    /// (`hinges.rs`); none for any other part.
+    pub hinge: Option<Hinge>,
 }
 
 /// `v` turned by the shortest arc taking the unit `from` onto the unit `to`.
@@ -103,11 +97,11 @@ fn carried(from: [f64; 3], to: [f64; 3], v: [f64; 3]) -> [f64; 3] {
     )
 }
 
-/// The unit axis across `t` a turn about which moves `t` toward `toward`, else the body's left
-/// across `t`.
-fn bend_axis(t: [f64; 3], toward: [f64; 3], left: [f64; 3]) -> [f64; 3] {
+/// The unit axis across `t` a turn about which moves `t` toward `toward`, where `t × toward` is
+/// `across` long or longer (`bendAcross`); else the body's left across `t`.
+fn bend_axis(t: [f64; 3], (toward, left): ([f64; 3], [f64; 3]), across: f64) -> [f64; 3] {
     let bends = cross(t, toward);
-    let axis = match dot(bends, bends).sqrt() >= ACROSS {
+    let axis = match dot(bends, bends).sqrt() >= across {
         true => unit(bends),
         false => unit(sub(left, scale(t, dot(left, t)))),
     };
@@ -115,8 +109,13 @@ fn bend_axis(t: [f64; 3], toward: [f64; 3], left: [f64; 3]) -> [f64; 3] {
 }
 
 /// The palm's normal of a hand whose bone points along `t`: the direction across `t` its
-/// vertices `points` spread least along; none for a hand as thick as it is wide.
-pub(super) fn palm(points: &[[f64; 3]], centre: [f64; 3], t: [f64; 3]) -> Option<[f64; 3]> {
+/// vertices `points` spread least along; none for a hand under `flatness` as wide as it is thick
+/// (`palmFlatness`).
+pub(super) fn palm(
+    points: &[[f64; 3]],
+    (centre, t): ([f64; 3], [f64; 3]),
+    flatness: f64,
+) -> Option<[f64; 3]> {
     let (e1, e2) = frame_around(t);
     let (mut a, mut b, mut c) = (0.0, 0.0, 0.0);
     for &p in points {
@@ -127,7 +126,8 @@ pub(super) fn palm(points: &[[f64; 3]], centre: [f64; 3], t: [f64; 3]) -> Option
     let gap = ((a - c) * (a - c) + 4.0 * b * b).sqrt();
     let (wide, thin) = ((a + c + gap) / 2.0, (a + c - gap) / 2.0);
     let turn = 0.5 * atan2(2.0 * b, a - c);
-    (wide > FLAT * FLAT * thin).then(|| add(scale(e1, -sin(turn)), scale(e2, cos(turn))))
+    let flat = flatness * flatness * thin;
+    (wide > flat).then(|| add(scale(e1, -sin(turn)), scale(e2, cos(turn))))
 }
 
 /// `range` (degrees) times `share`, in radians, its sign flipped where `sign` is negative.
@@ -139,34 +139,34 @@ fn signed([low, high]: [f64; 2], share: f64, sign: f64) -> [f64; 2] {
     }
 }
 
-/// `[low, high]` widened to hold `rest` a margin inside — `rest` taken whole turns round to where
-/// it lies nearest the range —: its middle and its half width. A rest past the range by less than
-/// a margin once weighed by `weight` is held at the range's nearest end instead.
-fn holding([low, high]: [f64; 2], rest: f64, weight: f64) -> (f64, f64) {
+/// `[low, high]` widened to hold `rest` `margin` inside, radians — `rest` taken whole turns round
+/// to where it lies nearest the range —: its middle and its half width. A rest past the range by
+/// less than the margin once weighed by `weight` is held at the range's nearest end instead.
+fn holding([low, high]: [f64; 2], rest: f64, (weight, margin): (f64, f64)) -> (f64, f64) {
     let past = |r: f64| (low - r).max(r - high).max(0.0);
     let turns = [rest - TAU, rest + TAU].into_iter();
     let rest = turns.fold(rest, |near, r| if past(r) < past(near) { r } else { near });
-    let held = match weight * past(rest) < MARGIN {
+    let held = match weight * past(rest) < margin {
         true => rest.clamp(low, high),
         false => rest,
     };
-    let (low, high) = (low.min(held - MARGIN), high.max(held + MARGIN));
+    let (low, high) = (low.min(held - margin), high.max(held + margin));
     ((low + high) / 2.0, (high - low) / 2.0)
 }
 
 /// Where the twist axis stands unbent (`kind`), `t` its rest, `parent` the parent part's twist
-/// axis, `toward` the way a bend turns it, `left` the body's left.
+/// axis, `ways` the way a bend turns it and the body's left, `across` as `bend_axis` reads it.
 fn unbent(
     kind: Neutral,
-    t: [f64; 3],
-    parent: [f64; 3],
-    (toward, left): ([f64; 3], [f64; 3]),
+    (t, parent): ([f64; 3], [f64; 3]),
+    ways: ([f64; 3], [f64; 3]),
+    across: f64,
 ) -> [f64; 3] {
     match kind {
         Neutral::Rest => t,
         Neutral::Down => DOWN,
         Neutral::Along => {
-            let across = bend_axis(parent, toward, left);
+            let across = bend_axis(parent, ways, across);
             let s = dot(t, across).clamp(-1.0, 1.0);
             add(scale(parent, (1.0 - s * s).sqrt()), scale(across, s))
         }
@@ -176,18 +176,23 @@ fn unbent(
 
 /// The centre direction and the half cones of a swing that is its range's box, the twist axis
 /// unbent along `neutral` bending about `bend`, `out` the side `at` hangs on: each turn's range —
-/// its share of it — held about the rest (`holding`), its middle the centre, its half width the
-/// half cone.
+/// its share of it — held about the rest `margin` inside (`holding`), its middle the centre, its
+/// half width the half cone.
 fn boxed(
-    range: &Range,
+    (range, margin): (&Range, f64),
     at: &Rest,
     (neutral, bend, out): ([f64; 3], [f64; 3], [f64; 3]),
 ) -> ([f64; 3], (f64, f64)) {
     let (t, normal) = (at.twist, cross(neutral, bend));
     let side = asin(dot(t, bend).clamp(-1.0, 1.0));
     let rest = atan2(-dot(t, normal), dot(t, neutral));
-    let (bc, hb) = holding(signed(range.bend, at.share[0], 1.0), rest, cos(side));
-    let (sc, hs) = holding(signed(range.side, at.share[1], dot(bend, out)), side, 1.0);
+    let (bc, hb) = holding(
+        signed(range.bend, at.share[0], 1.0),
+        rest,
+        (cos(side), margin),
+    );
+    let side_range = signed(range.side, at.share[1], dot(bend, out));
+    let (sc, hs) = holding(side_range, side, (1.0, margin));
     let swung = sub(scale(neutral, cos(bc)), scale(normal, sin(bc)));
     (add(scale(swung, cos(sc)), scale(bend, sin(sc))), (hb, hs))
 }
@@ -220,20 +225,16 @@ fn root(t: [f64; 3], plane: [f64; 3]) -> Joint {
     }
 }
 
-/// The joint of part `at`, the body facing `facing`, its left `left`.
-pub(super) fn joint(at: &Rest, (facing, left): ([f64; 3], [f64; 3])) -> Joint {
-    let range = range(at.role);
-    let t = at.twist;
-    let toward = match range.toward {
-        Toward::Front => facing,
-        Toward::Back => scale(facing, -1.0),
-        Toward::Up => UP,
-        Toward::Palm => at.palm.unwrap_or(facing),
-    };
+/// The joint of part `at` by the laws `laws`, the body facing `facing`, its left `left`.
+pub(super) fn joint(at: &Rest, (facing, left): ([f64; 3], [f64; 3]), laws: &RagdollLaws) -> Joint {
+    let range = range(at.role, at.hinge, laws);
+    let margin = laws.rest_margin.to_radians();
+    let (t, across) = (at.twist, laws.bend_across);
+    let ways = (range.toward.way(facing, at.palm), left);
     let Some(parent) = at.parent else {
-        return root(t, bend_axis(t, toward, left));
+        return root(t, bend_axis(t, ways, across));
     };
-    let neutral = unbent(range.neutral, t, parent, (toward, left));
+    let neutral = unbent(range.neutral, (t, parent), ways, across);
     let out = scale(left, if at.side > 0 { -1.0 } else { 1.0 });
     let face = match range.inward {
         Inward::Front => facing,
@@ -242,20 +243,20 @@ pub(super) fn joint(at: &Rest, (facing, left): ([f64; 3], [f64; 3])) -> Joint {
     // The twist's sign from the role's neutral: a twist part's as its segment's first part's.
     let tau = -dot(cross(neutral, face), out);
     let neutral = if at.twisting { t } else { neutral };
-    let bend = bend_axis(neutral, toward, left);
+    let bend = bend_axis(neutral, ways, across);
     let twist = signed(range.twist, at.share[2], tau);
     let plane = written(t, (neutral, bend));
     // A shoulder's swing fixed in the trunk; a twist part's, as any other's, its range's box.
-    let fixed = trunk_cone(at.role).filter(|_| !at.twisting);
+    let fixed = trunk_cone(at.role, laws).filter(|_| !at.twisting);
     let (centre, halves, plane) = match fixed {
         Some(fixed) => trunk::placed(fixed, t, plane, (out, facing)),
         None => {
-            let (centre, halves) = boxed(&range, at, (neutral, bend, out));
+            let (centre, halves) = boxed((&range, margin), at, (neutral, bend, out));
             (centre, halves, plane)
         }
     };
     let (alpha, beta) = seen(t, plane, centre);
-    let (alpha, beta, plane_cone, normal_cone) = cone(alpha, beta, halves);
+    let (alpha, beta, plane_cone, normal_cone) = cone(alpha, beta, halves, margin);
     let (a, b) = (alpha / 2.0, beta / 2.0);
     let spin = 2.0 * atan2(sin(a) * sin(b), cos(a) * cos(b));
     // A shoulder's twist counted from the arm held straight out to its side, however it rests.

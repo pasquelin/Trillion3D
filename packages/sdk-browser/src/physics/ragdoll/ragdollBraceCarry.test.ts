@@ -3,17 +3,13 @@
 // body's weight they carry; the chest comes down later and slower than with no arm reaching.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ragdollWorld } from './ragdoll.fixture.ts'
-import { centreOf as partCentre, lowestOf, STEP } from './ragdollBehaviour.fixture.ts'
+import { centreOf as partCentre, G, lowestOf, STEP } from './ragdollBehaviour.fixture.ts'
 import { n } from './ragdollBehaviourBody.fixture.ts'
 import { personJoints } from './ragdollPerson.fixture.ts'
-import { centreOf, heard, shove } from './ragdollReflexes.fixture.ts'
+import { FELLS, massCentre, shove, standing } from './ragdollReflexes.fixture.ts'
 
-/** The shove that throws the humanoid down forward, N·s (`ragdollBrace.test.ts`); a part touches
- *  the ground with its lowest point this low, m; gravity, m/s². */
-const PUSH = 180
+/** A part touches the ground with its lowest point this low, m. */
 const TOUCH = 0.01
-const G = 9.81
 
 /**
  * The humanoid on a person's joints shoved down forward with its `brace`, its head's guard and its
@@ -23,15 +19,12 @@ const G = 9.81
  * dropped from there to its touch, m.
  */
 async function fallOnto(brace: number) {
-  const world = await ragdollWorld()
-  const { ragdoll } = world.place()
-  ragdoll.setAsset(personJoints(ragdoll.asset))
-  ragdoll.reflexes = { brace, protectHead: 0, windmill: 0, getUp: 0, writhe: 0 }
-  const told = heard(ragdoll)
-  world.run(2)
-  ragdoll.mode = 'active'
-  world.run(20)
-  shove(ragdoll, [0, 0, -1], PUSH)
+  const { world, ragdoll, told } = await standing({
+    asset: personJoints,
+    reflexes: { brace, protectHead: 0, windmill: 0, getUp: 0, writhe: 0 },
+    frames: 20,
+  })
+  shove(ragdoll, [0, 0, -1], FELLS)
   const ranks = (role: string) => ragdoll.parts.filter((p) => p.role === role).map((p) => p.index)
   const z = (ks: number[]) => ks.reduce((sum, k) => sum + partCentre(ragdoll, k).z, 0) / ks.length
   const [chest] = ranks('chest')
@@ -42,7 +35,7 @@ async function fallOnto(brace: number) {
     const y = partCentre(ragdoll, chest).y
     if (fall.touched < 0 && told.includes('braced')) {
       const [feet, hands] = [z(ranks('calf')), z(ranks('lowerArm'))]
-      const share = (feet - centreOf(ragdoll).z) / (feet - hands)
+      const share = (feet - massCentre(ragdoll).z) / (feet - hands)
       Object.assign(fall, { touched: f, share: Math.min(1, Math.max(0, share)) })
       from = y
     }

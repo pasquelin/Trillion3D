@@ -1,30 +1,30 @@
 //! Each part's mass, in kilograms. A human body — one whose parts the fit gave human roles — `h`
-//! metres tall weighs `mass × h³ / 1.8³` (75 kg at 1.8 m by default), its height read from its
-//! skeleton, never from its skin (`height`), the joints of its bones joined into a part as much as
-//! those of its parts: so a hat, hair or a prop held, whose vertices the head or the hand holds,
-//! never makes it taller nor heavier, and a coarse fit that folds its arms into its chest leaves
-//! its height as it was. Only a skeleton naming no shoulder or no leg is measured by its skin
-//! (`skin_height`). It is shared by its segments
-//! as a human's is (Winter, *Biomechanics and Motor Control of Human Movement*, 2009, table 4.1,
-//! after Dempster 1955): head and neck 8.1 %, trunk 49.7 %, upper arm 2.8 %, forearm 1.6 %, hand
-//! 0.6 %, thigh 10 %, shank 4.65 %, foot 1.45 %; a segment's share split by volume between its
-//! parts (the trunk's pelvis, spine and chest parts). A limb's segment the body lacks — a hand or
-//! a foot merged by its size into the forearm or the shank — gives its share to the segment above
-//! it on its limb and side, which holds its vertices; the shares of the segments still missing
-//! are spread over those it has. Its `other` parts weigh their capsules' volume at the body's mean
-//! density, its human volume read from its own skin alone (`own_volume`): so a helmet or a
-//! backpack never makes a head or a chest heavy, and a staff held never makes them lighter. Any
-//! other body — a dog, a snake — weighs its capsules' volume at a human's density, `mass / 0.075
-//! m³` (1000 kg/m³ by default, as Unreal weighs a body by its volume at its material's density):
-//! never a mass from its height alone.
+//! metres tall weighs `mass × h³ / referenceHeight³` (75 kg at 1.8 m by default), its height read
+//! from its skeleton, never from its skin (`height`), the joints of its bones joined into a part as
+//! much as those of its parts: so a hat, hair or a prop held, whose vertices the head or the hand
+//! holds, never makes it taller nor heavier, and a coarse fit that folds its arms into its chest
+//! leaves its height as it was. Only a skeleton naming no shoulder or no leg is measured by its
+//! skin (`skin_height`). It is shared by its segments as `massShares` says, by default as a
+//! human's is (Winter, *Biomechanics and Motor Control of Human Movement*, 2009, table 4.1, after
+//! Dempster 1955): head and neck 8.1 %, trunk 49.7 %, upper arm 2.8 %, forearm 1.6 %, hand 0.6 %,
+//! thigh 10 %, shank 4.65 %, foot 1.45 %; a segment's share split by volume between its parts (the
+//! trunk's pelvis, spine and chest parts). A limb's segment the body lacks — a hand or a foot
+//! merged by its size into the forearm or the shank — gives its share to the segment above it on
+//! its limb and side, which holds its vertices; the shares of the segments still missing are
+//! spread over those it has. Its `other` parts — a tail's and a wing's too — weigh their capsules'
+//! volume at the body's mean density, its human volume read from its own skin alone
+//! (`own_volume`): so a helmet or a backpack never makes a head or a chest heavy, and a staff held
+//! never makes them lighter. Any other body — none of its parts a human segment's: a dog, a bird,
+//! a snake — weighs its capsules' volume at a human's density, `mass / humanVolume` (75 kg over
+//! 0.075 m³, 1000 kg/m³, by default, as Unreal weighs a body by its volume at its material's
+//! density): never a mass from its height alone.
 use super::capsule::Capsule;
 use super::names::{read, role_in, Role};
 use super::select::Part;
 use super::skinned::Bone;
+use crate::compiler::args::RagdollSettings;
 use trillion3d_math::vector::vecn::{length, mean, sub};
 
-/// The height, in metres, the job's `mass` is the mass of.
-const REFERENCE_HEIGHT: f64 = 1.8;
 /// Where a human's shoulder joint stands, a share of the height (Drillis and Contini 1966, after
 /// Winter's *Biomechanics and Motor Control of Human Movement*, 2009, fig. 4.1).
 const SHOULDER: f64 = 0.818;
@@ -35,12 +35,8 @@ const LEG: [(Role, f64); 3] = [
     (Role::Calf, 0.285),
     (Role::Thigh, 0.530),
 ];
-/// The volume, in cubic metres, of a human of the job's `mass` at a human's density.
-const HUMAN_VOLUME: f64 = 0.075;
-/// Each human segment's share of the body's mass, by its rank (`segment`): Winter's table 4.1.
-const SHARES: [f64; 8] = [0.497, 0.081, 0.028, 0.016, 0.006, 0.1, 0.0465, 0.0145];
 
-/// The human segment a part of role `role` is of, by its rank in `SHARES`: the trunk, the head
+/// The human segment a part of role `role` is of, by its rank in `massShares`: the trunk, the head
 /// and neck, the upper arm, the forearm, the hand, the thigh, the shank, the foot.
 fn segment(role: Role) -> Option<u8> {
     match role {
@@ -52,7 +48,7 @@ fn segment(role: Role) -> Option<u8> {
         Role::Thigh => Some(5),
         Role::Calf => Some(6),
         Role::Foot => Some(7),
-        Role::Other => None,
+        Role::Tail | Role::Wing | Role::ForeLeg | Role::HindLeg | Role::Other => None,
     }
 }
 
@@ -70,7 +66,7 @@ fn limb_end(k: u8) -> u8 {
 /// (`Role::extremity`).
 const ENDS: [u8; 3] = [1, 4, 7];
 
-/// A human segment of a body: its rank in `SHARES` and its side, its share of the body — with
+/// A human segment of a body: its rank in `massShares` and its side, its share of the body — with
 /// those of the segments below it on its limb that the body lacks —, and its parts' volume.
 type Segment = ((u8, i8), f64, f64);
 
@@ -115,17 +111,18 @@ fn named_roles(bones: &[Bone]) -> Vec<Role> {
     roles
 }
 
-/// The height the skin gives a body whose skeleton names no shoulder or no leg: its human parts'
-/// vertices' extent along the model's up; `REFERENCE_HEIGHT` for a skin of no extent.
-fn skin_height(parts: &[Part], roles: &[Role]) -> f64 {
-    let human = (parts.iter().zip(roles)).filter(|(_, &role)| role != Role::Other);
+/// The height the skin gives a body whose skeleton names no shoulder or no leg: its human
+/// segments' vertices' extent along the model's up; `tall`, the `referenceHeight`, for a skin of
+/// no extent.
+fn skin_height(parts: &[Part], roles: &[Role], tall: f64) -> f64 {
+    let human = (parts.iter().zip(roles)).filter(|(_, &role)| segment(role).is_some());
     let heights = human.flat_map(|(part, _)| part.points.iter().map(|p| p[1]));
     let span = (f64::INFINITY, f64::NEG_INFINITY);
     let (low, high) = heights.fold(span, |(l, h), y| (l.min(y), h.max(y)));
     if high > low {
         high - low
     } else {
-        REFERENCE_HEIGHT
+        tall
     }
 }
 
@@ -136,8 +133,8 @@ fn skin_height(parts: &[Part], roles: &[Role]) -> f64 {
 /// else that of the bones its names say are so (`named_roles`), joined into a part by the fit or
 /// not: a coarse fit folding the arms into the chest, or a foot into its shank, leaves the joints
 /// where the skeleton holds them. A body whose skeleton names none of them is measured by its skin
-/// (`skin_height`).
-fn height(parts: &[Part], bones: &[Bone], roles: &[Role]) -> f64 {
+/// (`skin_height`), `tall` for a skin of no extent.
+fn height(parts: &[Part], bones: &[Bone], roles: &[Role], tall: f64) -> f64 {
     let named = named_roles(bones);
     let joint = |role: Role| {
         let part = |at: usize| (roles[at], parts[at].parent, bones[parts[at].bone].origin);
@@ -154,25 +151,30 @@ fn height(parts: &[Part], bones: &[Bone], roles: &[Role]) -> f64 {
     if h > 0.0 {
         h
     } else {
-        skin_height(parts, roles)
+        skin_height(parts, roles, tall)
     }
 }
 
 /// Each part's mass: `parts` hanging from the skeleton `bones`, their `capsules`, `roles` and
-/// `sides`, the job's `mass`.
+/// `sides`, by the job's settings `s`.
 pub(super) fn masses(
     (parts, bones): (&[Part], &[Bone]),
     capsules: &[Capsule],
     (roles, sides): (&[Role], &[i8]),
-    mass: f64,
+    s: &RagdollSettings,
 ) -> Vec<f64> {
+    let (mass, laws) = (s.mass, &s.laws);
+    let (tall, shares_of) = (laws.reference_height, laws.mass_shares);
     let volumes: Vec<f64> = capsules.iter().map(Capsule::volume).collect();
     let total: f64 = volumes.iter().sum();
-    if roles.iter().all(|&r| r == Role::Other) {
-        return volumes.iter().map(|v| v * mass / HUMAN_VOLUME).collect();
+    if roles.iter().all(|&r| segment(r).is_none()) {
+        return volumes
+            .iter()
+            .map(|v| v * mass / laws.human_volume)
+            .collect();
     }
-    let h = height(parts, bones, roles);
-    let body = mass * (h * h * h) / (REFERENCE_HEIGHT * REFERENCE_HEIGHT * REFERENCE_HEIGHT);
+    let h = height(parts, bones, roles, tall);
+    let body = mass * (h * h * h) / (tall * tall * tall);
     // Each segment — by its rank and side —, its share and the volume of its parts.
     let key = |at: usize| segment(roles[at]).map(|k| (k, sides[at]));
     let mut segments: Vec<Segment> = Vec::new();
@@ -182,7 +184,7 @@ pub(super) fn masses(
         };
         match segments.iter_mut().find(|s| s.0 == k) {
             Some(s) => s.2 += volume,
-            None => segments.push((k, SHARES[usize::from(k.0)], volume)),
+            None => segments.push((k, shares_of[usize::from(k.0)], volume)),
         }
     }
     // The segments below each on its limb and side that the body lacks: their shares its own.
@@ -190,7 +192,7 @@ pub(super) fn masses(
         let ((k, side), ..) = segments[at];
         let mut below = k + 1;
         while below <= limb_end(k) && !segments.iter().any(|s| s.0 == (below, side)) {
-            segments[at].1 += SHARES[usize::from(below)];
+            segments[at].1 += shares_of[usize::from(below)];
             below += 1;
         }
     }

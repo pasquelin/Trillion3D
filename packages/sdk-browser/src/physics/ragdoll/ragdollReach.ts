@@ -3,11 +3,10 @@
  * `release`, `weapon`): kept on the ragdoll — each hand its own aim, grip and weapon —, each change
  * marked, and written to the module (`ragdollLayout.ts` RAGDOLL_TARGET, RAGDOLL_WEAPON) by the next
  * frame of its made ragdoll, after its drive, two hands asked one same thing in one write; made —
- * again too —, all it holds is written anew but a grip the simulation opened and has not closed
- * again. An object a weapon or a grab names is told by its body's engine id: until that body is
- * simulated, what names it waits, and it is written again when its body is made again. A grab's
- * point on an object is kept and written in the object's frame, its body's (`RAGDOLL_HAND.local`):
- * the module carries it with the body's newest pose, and
+ * again too —, all it holds is written anew. An object a weapon or a grab names is told by its
+ * body's engine id: until that body is simulated, what names it waits, and it is written again
+ * when its body is made again. A grab's point on an object is kept and written in the object's
+ * frame, its body's (`RAGDOLL_HAND.local`): the module carries it with the body's newest pose, and
  * a point less than `KEPT` from it there is the one kept, as a page naming each frame where the
  * object carries it rounds it. A call asking what is held already changes nothing — but for a grip
  * the simulation told opened (its hand's bit of RAGDOLL_STATUS fell: let go, pulled past its
@@ -15,12 +14,10 @@
  * nothing: a page calls them each frame.
  */
 import { NO_INDEX } from '../../../../math/src/constants.ts'
-import {
-  conjugateQuaternion,
-  rotateByQuaternion,
-} from '../../../../math/src/quaternion/quaternion.ts'
+import { sameRange } from '../../../../math/src/matrix/matrixElements.ts'
 import { lengthVector3, normalizeVector3 } from '../../../../math/src/vector/vector.ts'
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
+import type { JointEnd } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import {
   writeRagdollTarget,
   writeRagdollWeapon,
@@ -33,7 +30,7 @@ import {
 import { boundedGrip, RAGDOLL_GRIP } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { worldPoseOf } from '../bodies/bodyFrame.ts'
+import { endPoseOf } from '../joints/jointFrames.ts'
 import { finiteXyz, refuseNotFinite } from './ragdollStrikes.ts'
 import type { RagdollGrabOptions, RagdollWeapon } from './ragdollTypes.ts'
 
@@ -67,8 +64,7 @@ function handsOf(side: number, what: string) {
 }
 
 /** Whether `a` and `b` hold the same three numbers. */
-export const same = (a: ArrayLike<number>, b: ArrayLike<number>) =>
-  a[0] === b[0] && a[1] === b[1] && a[2] === b[2]
+const same = (a: ArrayLike<number>, b: ArrayLike<number>) => sameRange(a, b, 3)
 /** How far, metres, a grip's point may move in its object's frame and still be the one it grips:
  *  what a page naming each frame where the object carries the point rounds it by. */
 const KEPT = 1e-6
@@ -89,16 +85,22 @@ function put(out: Float64Array, { x, y, z }: XYZLike) {
   return out
 }
 
-/** The point a grab asks: in the world, then in its object's frame; and the inverse of the
- *  object's turn. */
-const asked = new Float64Array(3),
-  inverse = new Float64Array(4)
-/** `at`, a point of the world, into `object`'s frame in place, its scale left out: turned about
- *  the object's place by the conjugate of its turn. */
-export function toLocal(object: Object3D, at: Float64Array) {
-  const { position: p, quaternion: q } = worldPoseOf(object)
-  conjugateQuaternion(inverse, q)
-  rotateByQuaternion(at, inverse, at[0] - p[0], at[1] - p[1], at[2] - p[2])
+/** The point a grab asks: in the world, then in its object's frame. */
+const asked = new Float64Array(3)
+/** `at`, a point of the world, into `object`'s frame in place — a node's, or another ragdoll's
+ *  part's —, its scale left out: turned about the object's place by the conjugate of its turn,
+ *  `rotateByQuaternion`'s arithmetic written out so that no number leaves the call. */
+export function toLocal(object: JointEnd, at: Float64Array) {
+  const { position: p, quaternion: q } = endPoseOf(object)
+  const x = at[0] - p[0],
+    y = at[1] - p[1],
+    z = at[2] - p[2]
+  const tx = 2 * (q[2] * y - q[1] * z),
+    ty = 2 * (q[0] * z - q[2] * x),
+    tz = 2 * (q[1] * x - q[0] * y)
+  at[0] = x + q[3] * tx - q[1] * tz + q[2] * ty
+  at[1] = y + q[3] * ty - q[2] * tx + q[0] * tz
+  at[2] = z + q[3] * tz - q[0] * ty + q[1] * tx
 }
 
 /** A weapon as a hand holds it: its object, and in its frame its muzzle, its line's unit way and
@@ -140,7 +142,8 @@ export const createReachSent = () => ({
   grips: [NO_INDEX, NO_INDEX],
   weapons: [NO_INDEX, NO_INDEX],
 })
-type ReachSent = ReturnType<typeof createReachSent>
+/** What one made ragdoll last wrote of its reach (`createReachSent`). */
+export type ReachSent = ReturnType<typeof createReachSent>
 
 /** The engine id of an object's body: -1 while it is not simulated. */
 type IdOf = (node: Object3D) => number
@@ -291,9 +294,7 @@ export class ReachControl {
     this.#weapons[s] = held
     this.#mark(WEAPON[s])
   }
-  /** Its ragdoll is made — again too —: all it holds is written anew by the next frame, but for a
-   *  grip the simulation opened and has not closed again (`opened`), which only a grab asking it
-   *  again writes. */
+  /** Its ragdoll is made — again too —: all it holds is written anew by the next frame. */
   remade() {
     const looks = this.#looking ? LOOK : 0,
       aims = this.#aims ? AIM : 0,
@@ -301,16 +302,12 @@ export class ReachControl {
     const weapons = (this.#weapons[0] ? WEAPON[0] : 0) | (this.#weapons[1] ? WEAPON[1] : 0)
     this.#changed = looks | aims | grabs | weapons
     this.#aimsNamed = this.#aims
-    this.#grabsNamed = this.#grabs & ~this.#opened
+    this.#grabsNamed = this.#grabs
   }
   /** The simulation told the grips whose bits of `RAGDOLL_STATUS` are in `fell` opened — let go,
-   *  pulled past their strength —: a grab asking one again is written anew; and those in `rose`
-   *  closed again — a hand whose grip parted, or a teleport opened, reaches on and grips by
-   *  itself (`ragdollGrab.cpp` holdGrip, `ragdoll.cpp` pose) —: opened no more. */
-  opened(fell: number, rose: number) {
-    for (let s = 0; s < 2; s++)
-      if (fell & GRIPS[s]) this.#opened |= HANDS[s]
-      else if (rose & GRIPS[s]) this.#opened &= ~HANDS[s]
+   *  pulled past their strength —: a grab asking one again is written anew. */
+  opened(fell: number) {
+    for (let s = 0; s < 2; s++) if (fell & GRIPS[s]) this.#opened |= HANDS[s]
   }
   /** Writes what changed for the made ragdoll `id`, which last wrote `sent`, an object named by its
    *  body's engine id (`idOf`). */

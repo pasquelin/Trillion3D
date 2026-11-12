@@ -1,33 +1,21 @@
 use super::*;
 
-/// The bones and the parts of a body, each part on a bone of its own of the same rank.
+/// The bones and the parts of a body, each part on a bone of its own of the same rank: a
+/// person's here, a creature's in `animal/tests.rs`.
 #[derive(Default)]
-struct Skeleton {
-    bones: Vec<Bone>,
-    parts: Vec<Part>,
+pub(super) struct Skeleton {
+    pub(super) bones: Vec<Bone>,
+    pub(super) parts: Vec<Part>,
 }
 
 impl Skeleton {
     /// A part at `origin` under part `parent`, its vertices' mean at its origin: its rank.
-    fn part(&mut self, origin: [f64; 3], parent: Option<usize>) -> usize {
+    pub(super) fn part(&mut self, origin: [f64; 3], parent: Option<usize>) -> usize {
+        use super::super::super::tests::{bone, part};
         let at = self.parts.len();
-        self.bones.push(Bone {
-            node: at,
-            name: String::new(),
-            parent,
-            origin,
-            axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-            points: Vec::new(),
-        });
-        self.parts.push(Part {
-            bone: at,
-            parent,
-            points: Vec::new(),
-            mean: origin,
-            forced: false,
-            role: Role::Other,
-            side: 0,
-        });
+        self.bones
+            .push(bone((at, ""), (parent, origin), Vec::new()));
+        self.parts.push(part((at, parent), (Vec::new(), origin)));
         at
     }
 }
@@ -91,7 +79,7 @@ fn standing_with(arm: &[f64]) -> (Skeleton, Vec<usize>) {
 
 /// The roles the tree of `body` gives the parts `at`.
 fn roles_of(body: &Skeleton, at: &[usize]) -> Vec<Role> {
-    let roles = roles(&body.bones, &body.parts);
+    let roles = roles(&body.bones, &body.parts, &RagdollLaws::default());
     at.iter().map(|&k| roles[k]).collect()
 }
 
@@ -161,8 +149,9 @@ fn a_finger_in_line_with_its_hand_is_the_hands() {
 
 #[test]
 fn an_arm_with_no_clavicle_begins_at_its_shoulder_before_its_twist_part() {
-    // Daz's arm, its collar merged into the chest: the shoulder 20 cm off the chest's axis, its
-    // twist part 34 — no clavicle, whose joint lies near the axis, however short beside the rest.
+    // An arm whose collar (`lCollar`) is merged into the chest: the shoulder 20 cm off the chest's
+    // axis, its twist part 34 — no clavicle, whose joint lies near the axis, however short beside
+    // the rest.
     let (body, arm) = standing_with(&[0.2, 0.34, 0.48, 0.73]);
     let want = [Role::UpperArm, Role::UpperArm, Role::LowerArm, Role::Hand];
     assert_eq!(roles_of(&body, &arm), want);
@@ -210,7 +199,7 @@ fn of_parts_over_the_neck_holding_as_many_vertices_the_nearer_the_chest_is_the_h
 
 #[test]
 fn a_clavicle_drawn_from_the_sternum_is_a_clavicle_however_far_in_front_it_lies() {
-    // Rigify's metarig draws the clavicle from the sternum: 2 cm across the chest's axis and 9 cm
+    // A clavicle drawn from the sternum (`DEF-shoulder.L`): 2 cm across the chest's axis and 9 cm
     // in front of it, the shoulder 17 cm across. Across, its joint lies under half as far as the
     // shoulder's: a clavicle, the shoulder's joint the upper arm's.
     let arm = [
@@ -256,4 +245,42 @@ fn a_knee_bent_at_rest_is_no_ankle() {
     let (body, [_, leg]) = standing_on(&arm, &leg);
     let want = [Role::Thigh, Role::Thigh, Role::Calf, Role::Foot];
     assert_eq!(roles_of(&body, &leg), want);
+}
+
+#[test]
+fn a_body_stands_as_a_person_while_its_chest_leans_less_than_its_upright_angle() {
+    // Its chest, its third part, 0.3 m ahead of its pelvis and 0.2 m over it: a lean of 56°.
+    let (mut body, _) = standing_with(&[0.2, 0.48, 0.73]);
+    let chest = 2;
+    body.bones[chest].origin = [0.0, 1.2, 0.3];
+    let chest_at = |upright_angle: f64| {
+        let mut laws = RagdollLaws::default();
+        laws.upright_angle = upright_angle;
+        roles(&body.bones, &body.parts, &laws)[chest]
+    };
+    assert_eq!(chest_at(45.0), Role::Other, "a creature's trunk");
+    assert_eq!(chest_at(60.0), Role::Chest);
+}
+
+#[test]
+fn a_body_its_names_tell_is_a_person_however_its_rest_pose_lies() {
+    // Lying on its back, its head 60 cm from its pelvis along the ground, each part named.
+    let mut body = Skeleton::default();
+    let mut named = |origin: [f64; 3], parent: Option<usize>, role: Role, side: i8| {
+        let at = body.part(origin, parent);
+        (body.parts[at].role, body.parts[at].side) = (role, side);
+        at
+    };
+    let pelvis = named([0.0, 0.1, 0.0], None, Role::Pelvis, 0);
+    let chest = named([0.0, 0.1, 0.4], Some(pelvis), Role::Chest, 0);
+    named([0.0, 0.1, 0.6], Some(chest), Role::Head, 0);
+    for side in [-1, 1] {
+        let x = -0.2 * f64::from(side);
+        named([x, 0.1, 0.4], Some(chest), Role::UpperArm, side);
+        named([x / 2.0, 0.1, 0.0], Some(pelvis), Role::Thigh, side);
+    }
+    let given: Vec<Role> = body.parts.iter().map(|part| part.role).collect();
+    let settings = crate::compiler::args::RagdollSettings::default();
+    let (_, made) = super::super::assign(&body.bones, body.parts, &settings);
+    assert_eq!(made.roles, given, "its names, never the tree's");
 }

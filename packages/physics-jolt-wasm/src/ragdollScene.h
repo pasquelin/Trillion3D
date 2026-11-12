@@ -23,19 +23,23 @@ private:
   JPH::ObjectLayer layer;
 };
 
-/// Every body but the ragdoll's own: its parts, which share its collision group's table, and what
-/// it holds — the moving bodies jointed to its parts, which it carries, and its weapons. A rifle at
-/// its hip is no wall, a crate in its arms no ground; a floor a foot is pinned to is ground still.
+/// Every body but the ragdoll's own: its parts, which share its collision group's id — its id's slot
+/// (`ragdoll.cpp` make), whatever filter keeps them apart (`collide`) — but those torn off it, and
+/// what it holds — the
+/// moving bodies jointed to its parts, which it carries, and its weapons. A rifle at its hip is no
+/// wall, a crate in its arms no ground; a floor a foot is pinned to is ground still.
 class NotTheRig final : public JPH::BodyFilter {
 public:
-  explicit NotTheRig(const Rig &rig) : rig(rig), own(rig.settings->mParts[0].mCollisionGroup.GetGroupFilter()) {}
+  explicit NotTheRig(const Rig &rig) : rig(rig), own(rigIndex(rig)) {}
   bool ShouldCollide(const JPH::BodyID &id) const override {
     for (const Weapon &weapon : rig.reflexes.targets.weapons)
       if (weapon.body == id) return false;
     return true;
   }
   bool ShouldCollideLocked(const JPH::Body &body) const override {
-    if (body.GetCollisionGroup().GetGroupFilter() == own) return false;
+    const JPH::CollisionGroup &group = body.GetCollisionGroup();
+    // A part torn off is a body of its own (`ragdollTear.cpp`): what it meets, it meets.
+    if (group.GetGroupID() == own) return rig.torn && rig.parts[group.GetSubGroupID()].torn;
     if (!body.IsDynamic()) return true;
     for (const Carried &carried : rig.carried)
       if (carried.body == body.GetID()) return false;
@@ -44,27 +48,75 @@ public:
 
 private:
   const Rig &rig;
-  const JPH::GroupFilter *own;
+  JPH::CollisionGroup::GroupID own;
 };
 
 /// Casts through the scene since the module started (`jolt_scene_cast_visits`): a reflex with
 /// nothing to answer casts none.
 inline uint32_t sceneCasts = 0;
 
-/// The share of `way` at which a cast from `from` first meets what `rig`'s parts collide with, a
-/// terrain's hole passed through (-1: nothing); `normal`, where asked, the surface's there.
-inline float castScene(const Rig &rig, JPH::Vec3 from, JPH::Vec3 way, JPH::Vec3 *normal = nullptr) {
+/// The cosine of the tilt under which ground is level: half a degree. A foot lies on it as planted.
+constexpr float LEVEL_COSINE = 0.99996192f;
+
+/// The normal of the face `hit` met at `at`, a cast along `way` — `lock` its body's, against the
+/// cast for a body gone since.
+inline JPH::Vec3 faceNormal(const JPH::BodyLockRead &lock, const JPH::RayCastResult &hit, JPH::Vec3 at, JPH::Vec3 way) {
+  return lock.Succeeded() ? lock.GetBody().GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, JPH::RVec3(at))
+                          : -way.NormalizedOr(JPH::Vec3::sAxisY());
+}
+
+/// What `hit`, met by a cast along `way` at `at`, is to a sole standing on it (`Met`): its body and
+/// the piece of its shape, its friction and normal there, whether it moves and gives, whether it is
+/// level across `up` — the world's, its caller's —; a body gone since, none — level, its normal
+/// against the cast.
+inline Met metBy(const JPH::RayCastResult &hit, JPH::Vec3 at, JPH::Vec3 way, JPH::Vec3 up) {
+  Met met;
+  JPH::BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), hit.mBodyID);
+  met.normal = faceNormal(lock, hit, at, way);
+  if (!lock.Succeeded()) return met;
+  const JPH::Body &body = lock.GetBody();
+  met.body = hit.mBodyID;
+  met.sub = hit.mSubShapeID2;
+  met.friction = frictionAt(body, hit.mSubShapeID2);
+  met.moves = !body.IsStatic();
+  met.gives = body.IsDynamic();
+  met.level = met.normal.Dot(up) >= LEVEL_COSINE;
+  return met;
+}
+
+/// The first thing a cast from `from` along `way` meets of what `rig`'s parts collide with and
+/// `bodies` lets through, a terrain's hole passed through, in `hit`: whether it met one — counted
+/// (`sceneCasts`).
+inline bool castThrough(const Rig &rig, JPH::Vec3 from, JPH::Vec3 way, JPH::RayCastResult &hit, const JPH::BodyFilter &bodies) {
   ++sceneCasts;
   MetByParts layers(rig.settings->mParts[0].mObjectLayer);
-  NotTheRig others(rig);
+  return castRayPastHoles(world().system->GetNarrowPhaseQueryNoLock(), JPH::RRayCast(JPH::RVec3(from), way), hit, layers, bodies);
+}
+
+/// The first thing a cast from `from` along `way` meets of the scene but `rig` and what it holds
+/// (`NotTheRig`), in `hit`: whether it met one.
+inline bool castHit(const Rig &rig, JPH::Vec3 from, JPH::Vec3 way, JPH::RayCastResult &hit) {
+  return castThrough(rig, from, way, hit, NotTheRig(rig));
+}
+
+/// The share of `way` at which a cast from `from` first meets what `rig`'s parts collide with
+/// (`castHit`; -1: nothing); `met`, where asked, what it met (`metBy`), level or not across `up` —
+/// none given for a cast that reads a face's normal alone.
+inline float castScene(const Rig &rig, JPH::Vec3 from, JPH::Vec3 way, Met *met = nullptr, JPH::Vec3 up = JPH::Vec3::sZero()) {
   JPH::RayCastResult hit;
-  if (!castRayPastHoles(world().system->GetNarrowPhaseQueryNoLock(), JPH::RRayCast(JPH::RVec3(from), way), hit, layers, others))
-    return -1;
-  if (normal) {
-    JPH::BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), hit.mBodyID);
-    *normal = lock.Succeeded() ? lock.GetBody().GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, JPH::RVec3(from + way * hit.mFraction))
-                               : -way.NormalizedOr(JPH::Vec3::sAxisY());
-  }
+  if (!castHit(rig, from, way, hit)) return -1;
+  if (met) *met = metBy(hit, from + way * hit.mFraction, way, up);
+  return hit.mFraction;
+}
+
+/// The share of `way` at which a cast from `from` first meets what `rig`'s parts collide with
+/// (`castHit`; -1: nothing), the normal of the face it met in `normal` — a body gone since, against
+/// the cast —: no more of it read.
+inline float castNormal(const Rig &rig, JPH::Vec3 from, JPH::Vec3 way, JPH::Vec3 &normal) {
+  JPH::RayCastResult hit;
+  if (!castHit(rig, from, way, hit)) return -1;
+  JPH::BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), hit.mBodyID);
+  normal = faceNormal(lock, hit, from + way * hit.mFraction, way);
   return hit.mFraction;
 }
 
@@ -87,11 +139,7 @@ private:
 /// (`StaticOfScene`): whether it met one, and where in `hit`, given as made — the body met and the
 /// piece of its shape.
 inline bool castStatic(const Rig &rig, JPH::Vec3 from, JPH::Vec3 way, JPH::RayCastResult &hit) {
-  ++sceneCasts;
-  MetByParts layers(rig.settings->mParts[0].mObjectLayer);
-  StaticOfScene statics(rig);
-  JPH::RRayCast ray(JPH::RVec3(from), way);
-  return castRayPastHoles(world().system->GetNarrowPhaseQueryNoLock(), ray, hit, layers, statics);
+  return castThrough(rig, from, way, hit, StaticOfScene(rig));
 }
 
 }  // namespace trillion

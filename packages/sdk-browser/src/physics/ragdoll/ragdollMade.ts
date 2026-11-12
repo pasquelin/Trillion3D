@@ -3,31 +3,94 @@
  * states (`../step/twoSteps.ts`) and what it last sent — its drive, its mode —, and each frame's
  * work for it: the targets, the drive, the drawn bones, the recovery.
  */
+import { sameRange } from '../../../../math/src/matrix/matrixElements.ts'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import {
+  collisionHead,
+  writeRagdollCollision,
   writeRagdollDrive,
+  writeRagdollJointPose,
   writeRagdollLimits,
   writeRagdollPose,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollCommands.ts'
 import {
   PART_POSE_WORDS,
+  RAGDOLL_COLLISION_WORDS,
   RAGDOLL_DRIVE_FLOATS,
   RAGDOLL_DRIVE_PART_WORDS,
   RAGDOLL_LIMITS_PART_WORDS,
   RAGDOLL_MODE,
+  RAGDOLL_STATUS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { RAGDOLL_TUNING_COUNT } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
+import {
+  RAGDOLL_TUNING_COUNT,
+  type RagdollMeasures,
+} from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { getUpFrame } from './ragdollGetUp.ts'
-import { createReachSent } from './ragdollReach.ts'
+import { bitAt, POSE_TURNS } from './ragdollParts.ts'
+import { createReachSent, type ReachSent } from './ragdollReach.ts'
 import { writeStrikes } from './ragdollStrikes.ts'
 import type { RagdollPose } from './ragdollPose.ts'
 import { limitsInto, type RagdollRig } from './ragdollRig.ts'
-import type { RagdollHandle, RagdollSessionLink } from './ragdoll.ts'
+import type { RagdollHandle } from './ragdoll.ts'
 
-/** A made ragdoll (`createMade`). */
-export type Made = ReturnType<typeof createMade>
+/** A ragdoll made in a session's module (`createMade`). */
+export interface Made {
+  readonly ragdoll: RagdollHandle
+  id: number
+  readonly engines: readonly number[]
+  /** The engine id of an object's body, -1 while it is not simulated (`ragdollReach.ts`). */
+  readonly idOf: (node: Object3D) => number
+  /** Where its bodies were made (`PART_POSE_WORDS` a part). */
+  readonly start: Float32Array
+  readonly rig: RagdollRig
+  readonly pose: RagdollPose
+  /** The parts' states a step before the newest and the newest (`PART_POSE_WORDS` a part), the
+   *  arcs between their turns, and the parts by rank (`interpolateAll`'s list). */
+  readonly from: Float32Array
+  readonly to: Float32Array
+  readonly arcs: Float64Array
+  readonly list: Int32Array
+  /** RAGDOLL_DRIVE's floats: the reflexes and the damping, then each part's asks. */
+  readonly drive: Float32Array
+  readonly weights: Float32Array
+  /** What it last sent: its asks' count and the mode; whether the level of detail lets it go. */
+  asked: number
+  mode: number
+  demoted: boolean
+  remakes: number
+  /** A recovery's seconds left and in all; whether it drew its bones last frame, and whether its
+   *  bodies moved since. */
+  readonly recovery: { left: number; total: number }
+  drew: boolean
+  moved: boolean
+  /** Its body's measures, its tuning's count it last wrote and the floats it writes it with
+   *  (`ragdollTune.ts`), and what it last wrote of its reach (`ragdollReach.ts`). */
+  readonly measures: RagdollMeasures
+  tuned: number
+  readonly tune: Float32Array
+  readonly reachSent: ReachSent
+  /** The count of its joints' limits its make or its last RAGDOLL_LIMITS held
+   *  (`RagdollHandle._limits`), and the floats it writes them with (`writeLimits`), made by the
+   *  first: a ragdoll whose limits never change holds none. */
+  limited: number
+  limits: Float32Array | null
+  /** The count of its parts' poses changed it last wrote at (`RagdollHandle._poseChanges`), and
+   *  the poses it wrote (`POSE_TURNS` a part), made by the first: a ragdoll made holds none. */
+  posed: number
+  poses: Float32Array | null
+  /** The count of its collisions' changes it last read (`RagdollHandle._collisions`; -1: read at
+   *  its first frame, a ragdoll made after a change of them); the RAGDOLL filter it was made with
+   *  (`makeMade`); the RAGDOLL_COLLISION words its parts collide by in the module once a change of
+   *  them was written — none while they stand as its make left them (`asMade`) —, and the words
+   *  the next change is read into, swapped with them as one is written. */
+  collided: number
+  filter: number
+  collision: Uint32Array | null
+  reading: Uint32Array | null
+}
 
 /** The mode the module is asked for: the page's, or what the level of detail leaves of it — an
  *  `'active'` one moved by the animation, a `'limp'` one asleep where it lies. */
@@ -46,51 +109,88 @@ export function createMade(
   rig: RagdollRig,
   pose: RagdollPose,
   start: Float32Array,
-) {
+): Made {
   const parts = engines.length
   return {
-    ragdoll,
-    id,
-    engines,
-    /** The engine id of an object's body, -1 while it is not simulated (`ragdollReach.ts`). */
-    idOf,
-    /** Where its bodies were made (`PART_POSE_WORDS` a part). */
-    start,
-    rig,
-    pose,
-    /** The parts' states a step before the newest and the newest (`PART_POSE_WORDS` a part), the
-     *  arcs between their turns, and the parts by rank (`interpolateAll`'s list). */
+    ...{ ragdoll, id, engines, idOf, start, rig, pose },
     from: new Float32Array(parts * PART_POSE_WORDS),
     to: new Float32Array(parts * PART_POSE_WORDS),
     arcs: new Float64Array(parts * 3),
     list: Int32Array.from({ length: parts }, (_, k) => k),
-    /** RAGDOLL_DRIVE's floats: the reflexes and the damping, then each part's asks. */
     drive: new Float32Array(RAGDOLL_DRIVE_FLOATS + parts * RAGDOLL_DRIVE_PART_WORDS),
     weights: new Float32Array(parts),
-    /** What it last sent: its asks' count and the mode; whether the level of detail lets it go. */
-    asked: -1,
-    mode: -1,
-    demoted: false,
-    remakes: ragdoll._remakes,
-    /** A recovery's seconds left and in all; whether it drew its bones last frame, and whether its
-     *  bodies moved since. */
-    recovery: { left: 0, total: 0 },
-    drew: false,
-    moved: false,
-    /** Its body's measures, its tuning's count it last wrote and the floats it writes it with
-     *  (`ragdollTune.ts`), and what it last wrote of its reach (`ragdollReach.ts`). */
+    ...{ asked: -1, mode: -1, demoted: false, remakes: ragdoll._remakes },
+    ...{ recovery: { left: 0, total: 0 }, drew: false, moved: false },
     measures: ragdoll.measures,
     tuned: -1,
     tune: new Float32Array(RAGDOLL_TUNING_COUNT),
     reachSent: createReachSent(),
-    /** The count of its joints' limits its make or its last RAGDOLL_LIMITS held
-     *  (`RagdollHandle._limits`), and the floats it writes them with (`writeLimits`), made by the
-     *  first: a ragdoll whose limits never change holds none. */
-    limited: ragdoll._limits,
-    limits: null as Float32Array | null,
-    /** The link its make handed its ragdoll (`RagdollHandle._session`): its drop lets go of the
-     *  ragdoll's state only while the ragdoll still holds it (`dropMade`). */
-    link: null as RagdollSessionLink | null,
+    ...{ limited: ragdoll._limits, limits: null, posed: 0, poses: null },
+    collided: ragdoll._collisions > 0 ? -1 : 0,
+    ...{ filter: 0, collision: null, reading: null },
+  }
+}
+
+/** Every object type at once, two words: what a ragdoll's stagger answers as made. */
+const EVERY_TYPE = [0xffffffff, 0xffffffff] as const
+/** The words a RAGDOLL_COLLISION write sets itself before the head's own: `op, id, part count`. */
+const COMMAND_WORDS = 3
+/** The status bits that last for a rig's life whatever its mode: a part torn off, a joint broken
+ *  until the tuning makes it whole. */
+const LASTING = RAGDOLL_STATUS.torn | RAGDOLL_STATUS.broken
+
+/** `words`, a ragdoll's RAGDOLL_COLLISION, as its make leaves it: every part of `filter` (RAGDOLL's),
+ *  its parts kept apart as made, every moving body's blow a hit, none written as an event. */
+function asMade(filter: number, words: Uint32Array) {
+  words.fill(filter, RAGDOLL_COLLISION_WORDS)
+  collisionHead(words, true, EVERY_TYPE, false)
+  return words
+}
+
+/** Writes what `made`'s parts collide with when its ragdoll's collisions changed since it last
+ *  read them (`RagdollHandle._collided`) and the words they make are not those the module holds:
+ *  set as they stand, nothing is sent. Each collision is the one its setter resolved, its filter
+ *  found again by the writer (`CommandWriter.filter`): the ragdoll's own, a part's own
+ *  (`RagdollPartControl.collision`). */
+function writeCollision(made: Made, writer: CommandWriter) {
+  const { ragdoll } = made
+  if (made.collided === ragdoll._collisions) return
+  made.collided = ragdoll._collisions
+  const { parts, selfCollision } = ragdoll
+  const count = RAGDOLL_COLLISION_WORDS + parts.length
+  const held = made.collision ?? asMade(made.filter, new Uint32Array(count))
+  const words = made.reading?.length === count ? made.reading : new Uint32Array(count)
+  collisionHead(words, selfCollision, ragdoll._struckWords ?? EVERY_TYPE, ragdoll._tellsBlows)
+  const own = writer.filter(ragdoll._resolved, false)
+  for (let k = 0; k < parts.length; k++) {
+    const its = parts[k]._resolved
+    words[RAGDOLL_COLLISION_WORDS + k] = its ? writer.filter(its, false) : own
+  }
+  if (sameRange(words, held, count - COMMAND_WORDS, COMMAND_WORDS, COMMAND_WORDS)) {
+    made.reading = words
+    return
+  }
+  writeRagdollCollision(writer, made.id, words)
+  made.reading = held
+  made.collision = words
+}
+
+/** Writes each of `made`'s parts' poses that is not the one it last wrote — none as it is made —
+ *  when its ragdoll's changed since (`RagdollHandle._posed`): a ragdoll that never asked one reads
+ *  nothing. */
+function writePoses(made: Made, writer: CommandWriter) {
+  const { ragdoll } = made,
+    asked = ragdoll._poses
+  if (made.posed === ragdoll._poseChanges) return
+  made.posed = ragdoll._poseChanges
+  if (!asked) return
+  const sent = (made.poses ??= new Float32Array(asked.length))
+  for (let at = POSE_TURNS; at < asked.length; at += POSE_TURNS) {
+    if (sameRange(asked, sent, POSE_TURNS, at, at)) continue
+    sent[at] = asked[at]
+    sent[at + 1] = asked[at + 1]
+    sent[at + 2] = asked[at + 2]
+    writeRagdollJointPose(writer, made.id, at / POSE_TURNS, asked, at)
   }
 }
 
@@ -182,11 +282,13 @@ function writeTargets(
     writeRagdollPose(writer, made.id, steps, made.pose.targets)
 }
 
-/** Each part's drawn weight, in `simulated`: its blend, else none; whether one changed. */
+/** Each part's drawn weight, in `simulated`: its blend, else none — but a part torn off's, whole
+ *  whatever its blend: it lies where its body went in every mode —; whether one changed. */
 function weigh(made: Made, simulated: boolean) {
+  const { _blends: blends, _torn: torn } = made.ragdoll
   let changed = false
   for (let k = 0; k < made.weights.length; k++) {
-    const weight = simulated ? made.ragdoll._blends[k] : 0
+    const weight = torn && bitAt(torn, k) ? 1 : simulated ? blends[k] : 0
     changed ||= made.weights[k] !== weight
     made.weights[k] = weight
   }
@@ -195,7 +297,8 @@ function weigh(made: Made, simulated: boolean) {
 
 /** Draws `made`'s bones: blended with its bodies while simulated and they, the animation
  *  (`moved`) or a weight changed, from its snapshot while it recovers (`seconds` of the simulation
- *  on), given back to the animation once neither. Returns whether a recovery goes on. */
+ *  on) — a part torn off from its body still —, given back to the animation once neither. Returns
+ *  whether a recovery goes on. */
 function drawMade(made: Made, moved: boolean, seconds: number) {
   const { pose, recovery } = made
   if (recovery.left > 0) {
@@ -204,14 +307,18 @@ function drawMade(made: Made, moved: boolean, seconds: number) {
     // Eased: the blend leaves the pose drawn and lands on the animation without a jump in speed.
     made.weights.fill(x * x * (3 - 2 * x))
     if (recovery.left > 0) {
-      pose.draw(made.weights, true)
+      const { _torn: torn } = made.ragdoll
+      for (let k = 0; torn && k < made.weights.length; k++) if (bitAt(torn, k)) made.weights[k] = 1
+      pose.draw(made.weights, true, torn)
       made.drew = true
       return true
     }
   }
-  const simulated = made.mode !== RAGDOLL_MODE.animated,
-    weighed = weigh(made, simulated)
-  if (simulated) {
+  const simulated = made.mode !== RAGDOLL_MODE.animated
+  // Drawn from its bodies while simulated, or while a part torn off lies where it went; an
+  // animated one weighs nothing, its weights left as they are.
+  if (simulated || made.ragdoll._torn) {
+    const weighed = weigh(made, simulated)
     if (weighed || made.moved || moved || !made.drew) pose.draw(made.weights, false)
     made.drew = true
   } else if (made.drew) {
@@ -239,10 +346,11 @@ function beginRecovery(made: Made) {
  *  the animation holds them. */
 export function showParts(made: Made) {
   const simulated = made.mode !== RAGDOLL_MODE.animated,
-    { parts } = made.ragdoll
+    { parts, _torn: torn } = made.ragdoll
   made.ragdoll._shown = simulated
   for (let k = 0; k < parts.length; k++) {
-    const { p, q } = made.pose.part(k, simulated)
+    // A part torn off is where its body went, in every mode.
+    const { p, q } = made.pose.part(k, simulated || bitAt(torn, k))
     parts[k].position.set(p[0], p[1], p[2])
     parts[k].quaternion.set(q[0], q[1], q[2], q[3])
     parts[k]._framed = true
@@ -251,9 +359,16 @@ export function showParts(made: Made) {
 
 /** `made`'s frame: its get-up and recovery begun, the animation read, the targets of the frame's
  *  `steps`, its tuning, its joints' limits and its drive sent, then where its head and hands reach,
- *  what it is asked to do and the hits and shots asked since — on its bodies as the drive left them —, its bones drawn — a
- *  recovery moved on by `seconds` —, its parts shown; whether a recovery or a get-up goes on. */
-export function frameMade(made: Made, writer: CommandWriter, steps: number, seconds: number) {
+ *  what it is asked to do, its parts' poses and the hits and shots asked since — on its bodies as the drive left them —, its bones drawn — a
+ *  recovery moved on by `seconds` —, its parts shown; whether a recovery or a get-up goes on. Its
+ *  commands go in the page's waking message `flush` (`SessionState.wakes`). */
+export function frameMade(
+  made: Made,
+  writer: CommandWriter,
+  steps: number,
+  seconds: number,
+  flush: number,
+) {
   const gettingUp = getUpFrame(made, seconds)
   beginRecovery(made)
   const moved = made.pose.read(),
@@ -262,14 +377,24 @@ export function frameMade(made: Made, writer: CommandWriter, steps: number, seco
   writeTargets(made, writer, moved, mode, steps)
   writeTune(made, writer)
   writeLimits(made, writer)
+  writeCollision(made, writer)
   writeDrive(made, writer, mode)
   made.ragdoll._reach.write(writer, made.id, made.reachSent, made.idOf)
   made.ragdoll._acts.write(writer, made.id, made.measures, made.idOf)
+  writePoses(made, writer)
   // Let go by the level of detail, it takes no strike: its bodies sleep or follow the animation.
   if (made.demoted) made.ragdoll._strikes.length = 0
   else writeStrikes(made.ragdoll._strikes, writer, made.id, made.engines)
-  // Given back to the animation, it has neither fallen nor settled.
-  if (mode === RAGDOLL_MODE.animated && made.ragdoll._status) made.ragdoll._told(0, 0, false)
+  // Given back to the animation, it has neither fallen nor settled; what lasts for its rig's life
+  // — a part torn off, a joint broken — it keeps, told once.
+  const { ragdoll } = made
+  if (mode === RAGDOLL_MODE.animated && ragdoll._status & ~LASTING)
+    ragdoll._told(ragdoll._status & LASTING, ragdoll._broken, ragdoll._torn)
+  // What it was asked is written: the answer of a tick that heard it tells where it is.
+  if (ragdoll._woken === 2) {
+    ragdoll._woken = 1
+    ragdoll._wokenAt = flush
+  }
   const shown = moved || made.moved || mode !== was
   const recovering = drawMade(made, moved, seconds)
   made.ragdoll._recovering = recovering

@@ -4,17 +4,26 @@
 // aside and looks back goes on moving as before; nothing stays frozen where the look left it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
-import { angleOf, centreOf, made, personJoints, STEP, tipOf } from './ragdollBehaviour.fixture.ts'
-import { armsForward, deg, faceOf, n, rankOf, reader } from './ragdollBehaviourBody.fixture.ts'
+import { angleOf, centreOf, tipOf } from './ragdollBehaviour.fixture.ts'
+import {
+  armsForward,
+  DEG,
+  deg,
+  faceOf,
+  frames,
+  n,
+  rankOf,
+  wayTo,
+} from './ragdollBehaviourBody.fixture.ts'
+import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 
 /** Frames it stands first, looks, turns back, then its clip swings its arms and holds them. */
 const SETTLE = 30
 const LOOK = 60
-const BACK = Math.round(0.6 / STEP)
+const BACK = frames(0.6)
 const SWING = 30
 const HELD = 30
 /** The point looked at: 60° to its right, 3 m from its eyes. */
@@ -22,7 +31,7 @@ const ASIDE = Math.PI / 3
 const FAR = 3
 /** How near its face before the look its face is back, rad; how near the clip's place each arm's
  *  tip is, metres — the same body never asked to look. */
-const FACE_BACK = (5 * Math.PI) / 180
+const FACE_BACK = 5 * DEG
 const ON_CLIP = 0.02
 
 /** The clip: arms out at its sides until `from`, then swung straight ahead over `SWING` frames,
@@ -40,17 +49,15 @@ function swinging(model: LoadedModel, from: number) {
  *  `looks`, then not; its clip swinging its arms after. Its face's angle to its face before, at
  *  the end of `BACK`; its forearms' tips, frame by frame over `HELD`. */
 async function lookedBack(looks: boolean) {
-  const world = await ragdollWorld()
-  const { ragdoll, model, id } = made(world, [0, 0, 0], { asset: personJoints })
-  ragdoll.reflexes = NO_REFLEXES
-  ragdoll.mode = 'active'
-  const clip = swinging(model, SETTLE + LOOK + BACK)
-  const run = reader(world, id)
-  run.run(SETTLE, undefined, clip)
+  const { ragdoll, run, animate } = await standingBody({
+    reflexes: NO_REFLEXES,
+    animate: (model) => swinging(model, SETTLE + LOOK + BACK),
+    settle: SETTLE,
+  })
+  const clip = animate!
   const rest = faceOf(ragdoll)
   const eye = centreOf(ragdoll, rankOf(ragdoll, 'head'))
-  const way = new Vector3(Math.sin(ASIDE), 0, -Math.cos(ASIDE))
-  if (looks) ragdoll.lookAt(eye.add(way.multiplyScalar(FAR)))
+  if (looks) ragdoll.lookAt(eye.add(wayTo(ASIDE, 0).multiplyScalar(FAR)))
   run.run(LOOK, undefined, clip)
   ragdoll.lookAt(null)
   run.run(BACK, undefined, clip)

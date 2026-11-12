@@ -5,11 +5,13 @@
 // hands go straight for the ground.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mean } from '../../../../math/src/scalar/quantile.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
   centreOf,
   FRONT,
+  G,
   HUMANOID,
   lowestOf,
   made,
@@ -29,15 +31,14 @@ import {
   tuned,
   wrap,
 } from './ragdollBehaviourBody.fixture.ts'
-import { foldPoses, shove } from './ragdollReflexes.fixture.ts'
+import { FNV_SEED, foldPoses, shove } from './ragdollReflexes.fixture.ts'
 
 /** Its soles' height as it falls, m; its pitch forward about its right (`x`), rad/s, and its
  *  drift forward, m/s: a person pitching off a roof's edge. */
 const HEIGHT = 13
 const PITCH = -2
 const DRIFT = 1.5
-/** Gravity, m/s², and the chest capsule's radius, m. */
-const G = 9.81
+/** The chest capsule's radius, m. */
 const CHEST_RADIUS = 0.13
 /** The arms, hanging as the fall begins, are given this long to come up to their circle's rate
  *  before it is measured, s; it is measured while the chest is further than this from the
@@ -115,7 +116,7 @@ test('pitching forward off a roof, both arms circle forward at the windmill rate
   const lags = circling
     .map((frame) => wrap(frame.angles[1] - frame.angles[0]))
     .filter((lag) => !Number.isNaN(lag))
-  const lag = lags.reduce((sum, value) => sum + value, 0) / lags.length
+  const lag = mean(lags)
   const phase = tuned('windmill.phase')
   assert.ok(
     Math.abs(Math.abs(lag) - phase) <= 0.25,
@@ -162,7 +163,7 @@ test('a topple from standing leaves no time to circle: windmill on or off, the s
     ragdoll.mode = 'active'
     world.run(20)
     shove(ragdoll, FRONT, 180)
-    let hash = 2166136261
+    let hash = FNV_SEED
     for (let f = 0; f < 120; f++) {
       world.run(1)
       hash = foldPoses([ragdoll], hash)

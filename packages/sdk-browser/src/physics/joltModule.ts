@@ -32,7 +32,7 @@ interface JoltExports {
     restitutionThreshold: number,
   ): number
   jolt_buffer(which: number, words: number): number
-  jolt_step(commandWords: number, dt: number): number
+  jolt_step(commandWords: number, dt: number, frameSteps: number): number
   jolt_event_count(): number
   jolt_dropped_events(): number
   jolt_update_error(): number
@@ -345,8 +345,9 @@ export function startJolt(
     /** The fixed step it was started at, s. */
     fixedStep: step,
     /** Copies `count` of `words` into the command buffer, runs them, steps `dt` seconds; returns
-     *  the pose count. */
-    step(words: Uint32Array | null, dt: number, count = words?.length ?? 0) {
+     *  the pose count. A kinematic move among them reaches its node over `frameSteps` fixed steps,
+     *  the page's frame's (`jolt_step`), and stops there. */
+    step(words: Uint32Array | null, dt: number, count = words?.length ?? 0, frameSteps = 1) {
       if (count > commandWords) {
         commands = jolt.jolt_buffer(0, count)
         if (!commands) throw outOfMemory()
@@ -354,7 +355,7 @@ export function startJolt(
       }
       if (words) u32At(memory, commands, count).set(words.subarray(0, count))
       // The module's `uint32_t` comes back as a signed 32-bit number: -1 is its failure.
-      const posed = jolt.jolt_step(count, dt) >>> 0
+      const posed = jolt.jolt_step(count, dt, frameSteps) >>> 0
       if (posed === 0xffffffff) throw commandFailure(jolt)
       return posed
     },

@@ -5,6 +5,9 @@
 //! turn kept with every joint at the origin, and a skin with no inverse binds skinned by its
 //! joints' worlds to the bit. The bound a joint at rest is held to: `rest.rs`, on the small
 //! figures of `figure.rs`.
+//! And the bones and the parts the fit's other tests build their bodies of (`bone`, `part`).
+use super::names::Role;
+use super::select::Part;
 use super::skinned::{read, Bone};
 use super::*;
 use crate::compiler::source::node_transform::world_matrices;
@@ -16,6 +19,40 @@ use trillion3d_math::vector::vecn::{length, sub};
 
 mod figure;
 mod rest;
+
+/// The bone of rank `node` named `name` under `parent`, its origin `origin`, its axes the model's,
+/// holding `points`.
+pub(super) fn bone(
+    (node, name): (usize, &str),
+    (parent, origin): (Option<usize>, [f64; 3]),
+    points: Vec<[f64; 3]>,
+) -> Bone {
+    Bone {
+        node,
+        name: name.to_string(),
+        parent,
+        origin,
+        axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        points,
+    }
+}
+
+/// The part of bone `bone` under part `parent`, holding `points` about `mean`: of no role nor
+/// side yet, never forced.
+pub(super) fn part(
+    (bone, parent): (usize, Option<usize>),
+    (points, mean): (Vec<[f64; 3]>, [f64; 3]),
+) -> Part {
+    Part {
+        bone,
+        parent,
+        points,
+        mean,
+        forced: false,
+        role: Role::Other,
+        side: 0,
+    }
+}
 
 /// The skin of `gltf` over `bin` as the fit reads it, its mesh 0 published, each vertex counted
 /// for its dominant joint.
@@ -121,7 +158,7 @@ fn a_crowd_of_one_skinned_mesh_reads_its_vertices_once() {
 
 #[test]
 fn a_crowd_of_skeletons_reads_the_first_alone() {
-    let mut body = humanoid(Rig::Mixamo);
+    let mut body = humanoid(Rig::Namespaced);
     let own = body.gltf["nodes"].as_array().expect("nodes").len();
     troupe(&mut body, 3);
     let bones = bones(&body.gltf, &body.bin);
@@ -159,7 +196,7 @@ fn a_joint_bound_where_it_stands_skins_its_vertices_where_the_file_has_them() {
     // Its transforms rounded to `f32` after its binds were taken, as an exporter writes both: a
     // quarter turn's quaternion rounded leaves 3e-8 where the turn has a zero, and the armature's
     // scale of 0.01 has no exact `f32`. Only the weights brought to a sum of one round a vertex.
-    for rig in [Rig::Mannequin, Rig::Mixamo] {
+    for rig in [Rig::Mannequin, Rig::Namespaced] {
         let mut body = humanoid(rig);
         rounded(&mut body);
         let bones = bones(&body.gltf, &body.bin);

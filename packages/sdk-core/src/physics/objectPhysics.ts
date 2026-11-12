@@ -23,13 +23,16 @@ export interface ContactEvent {
   other: Object3D | null
   /** N·s: the normal impulse of the pair's contact points, estimated before the solver runs from
    *  the bodies' velocities, masses and inertias (a soft body's side: its mean velocity, and the
-   *  mass of its vertices that touched); 0 on `leave`, and between a soft body and a sensor. */
+   *  mass of its vertices that touched); 0 on `leave`, and for a pair that passes through each
+   *  other — a sensor and what it senses, two bodies whose channels overlap. */
   impulse: number
   /** The contact point, world frame (a soft body's: the mean of its vertices that touched, its
    *  centre for a sensor); the origin on `leave`. */
   point: { x: number; y: number; z: number }
 }
-/** The events a body reports: first touch with an impulse (`contact`), and touch begun or ended. */
+/** The events a body reports: first touch with an impulse (`contact`) — a real touch, never a pair
+ *  that passes through each other: a sensor, or channels that `overlap` —, and touch or overlap
+ *  begun or ended (`enter`, `leave`). */
 export type ContactEventName = 'contact' | 'enter' | 'leave'
 
 /** The world's side of a body: what a write on `obj.physics` asks of the simulation. */

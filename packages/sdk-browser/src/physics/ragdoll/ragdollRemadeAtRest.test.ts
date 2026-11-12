@@ -120,5 +120,6 @@ test("an 'active' body resting, made again where it lies, hands its new bodies i
     getUp.rested > waited,
     `its wait goes on from ${waited.toFixed(3)} s (${getUp.rested.toFixed(3)} s)`,
   )
-  assert.equal(ragdoll.mode, 'active', 'not risen yet')
+  // A rise by its muscles leaves it 'active': its get-up tells it rising.
+  assert.ok(!getUp.rising, 'not risen yet')
 })

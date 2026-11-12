@@ -7,67 +7,45 @@
 // stays flat where it is; a stepping foot is lifted, never flung; no toes are set over a drop.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
-  block,
+  angleOf,
   dot,
   FRONT,
   lowestOf,
-  made,
   minus,
-  personJoints,
   pointOf,
   STEP,
   tipOf,
   wayOf,
   type World,
 } from './ragdollBehaviour.fixture.ts'
-import { at, jointOf, massCentreOf, n, rankOf, reader } from './ragdollBehaviourBody.fixture.ts'
-import { massOf, solesHeight, solesOf, stepsOf } from './ragdollBehaviourStand.fixture.ts'
-import { FOOT, FOOTED, withFeet } from './ragdollFeet.fixture.ts'
+import { SETTLE } from './ragdollBehaviourBodies.fixture.ts'
+import { at, frames, jointOf, n, rankOf, trunkOf } from './ragdollBehaviourBody.fixture.ts'
+import { calvesOf, ON_FEET, standingBody } from './ragdollBehaviourShot.fixture.ts'
+import { ledge, massOf, solesHeight, solesOf, stepsOf } from './ragdollBehaviourStand.fixture.ts'
+import { FOOT, FOOTED } from './ragdollFeet.fixture.ts'
+import { massCentre, shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
-import { shove } from './ragdollReflexes.fixture.ts'
 
-/** Frames it settles before anything is asked of it. */
-const SETTLE = 30
 /** A platform's top, m, and its edge ahead of the ankles (`z`; the humanoid faces `-z`). */
 const TOP = 2
 const EDGE = -0.25
 
-/**
- * The humanoid with its soles `at` in a world `scene` builds first, active, its get-up off,
- * settled `SETTLE` frames: on its calves' ends (`personJoints`), or on feet (`withFeet`, tuned for
- * `FOOTED`).
- */
-async function standing(at: readonly number[], scene?: (world: World) => void, feet = false) {
-  const world = await ragdollWorld()
-  scene?.(world)
-  const shod = (asset: RagdollAsset) => withFeet(personJoints(asset))
-  const body = feet ? { asset: shod, measures: FOOTED } : { asset: personJoints }
-  const { ragdoll, model, id } = made(world, at, body)
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  const run = reader(world, id)
-  run.run(SETTLE)
-  return { ragdoll, model, run }
-}
+/** The humanoid with its soles `at` in a world `scene` builds first (`standingBody`): on its
+ *  calves' ends, or on feet (`ON_FEET`). */
+const standing = (at: readonly number[], scene?: (world: World) => void, feet = false) =>
+  standingBody({ ...(feet ? ON_FEET : {}), at, scene, settle: SETTLE })
 
 /** A platform `TOP` high whose edge stands `edge` ahead of the ankles. */
-const platform = (edge: number) => (world: World) =>
-  void block(world, [4, TOP, 4], [0, TOP / 2, edge + 2])
-
-/** Its calves' ranks, left then right: their tips are its ankles, their joints its knees. */
-const calvesOf = (ragdoll: Ragdoll) =>
-  ([-1, 1] as const).map((side) => rankOf(ragdoll, 'calf', side))
+const platform = (edge: number) => (world: World) => void ledge(world, TOP, FRONT, -edge)
 
 /** The shove on the trunk, N·s: its capture point some 0.22 m out (ω ≈ 3 rad/s, 68 kg), past its
  *  calves' ends and hips (0.09 m); its first step a reaction later (`body.reaction`, 0.15 s). */
 const PUSH = 45
-const REACTION = Math.round(0.15 / STEP)
+const REACTION = frames(0.15)
 /** The least its chest leans toward the shove at its reaction's end, rad — its hips bend it some
  *  0.45 rad by then (`balance.hipSpeed`, 3 rad/s), 0.2 to its side (`HIP_SIDE`) —; how far a
  *  planted sole may rise, m. Its pelvis then stands behind its centre of mass along the shove: the
@@ -89,7 +67,7 @@ test('shoved forward, aside or back, by its reaction its trunk bends toward the 
       legs.forEach((k, s) => (rise = Math.max(rise, lowestOf(ragdoll, k) - stood[s]))),
     )
     const lean = Math.asin(dot(wayOf(ragdoll, chest, [0, 1, 0]), toward))
-    const behind = dot(minus(ragdoll.parts[0].position, massCentreOf(ragdoll)), toward)
+    const behind = dot(minus(ragdoll.parts[0].position, massCentre(ragdoll)), toward)
     const told = `shoved toward [${way.join(', ')}], at ${at(REACTION)}: its chest ${n(lean)} rad toward it, its pelvis ${n(behind)} m along it from its centre of mass; a sole up ${n(rise)} m at most`
     assert.ok(lean >= LEANS, `its trunk bent toward the shove: ${told}`)
     assert.ok(behind <= 0, `its hips went back: ${told}`)
@@ -171,7 +149,7 @@ test('stepping, the foot it stands on stays where it stands: never lifted 1 cm, 
  *  2 mm then, its knee some 0.2 m/s once its hold follows; sin(π s) lifts it 13 mm, 0.76 m/s,
  *  its knee some 0.9 (`ragdollStep.cpp` swingStep). */
 const STEP_PUSH = 35
-const STEP_START = Math.round(0.05 / STEP)
+const STEP_START = frames(0.05)
 const KNEE_FASTEST = 1.5
 const KNEE_START = 0.45
 const ANKLE_FASTEST = 2
@@ -265,4 +243,25 @@ test('on feet at an edge, a step held back there sets its whole foot on the top:
   assert.ok(run.rose.has(S.teetering), `it was held back at the edge: ${told}`)
   assert.ok(past >= -TOES_BEFORE, `a foot came down at the edge: ${told}`)
   assert.ok(past <= TOES_PAST, `no toes past the edge: ${told}`)
+})
+
+/** A shove its hips take with no step, N·s — under the one that steps it once (`STEPS_ONCE`) —;
+ *  the least its trunk bends from where it stood as they take it, rad, and the most of that bend
+ *  left once its capture point has stood within its feet 2 s. */
+const HIPS_TAKE = 25
+const BENDS = 0.03
+const LEFT = 0.3
+
+test('a shove its hips take with no step: its trunk bends over them, then straightens once its capture point is back within its feet', async () => {
+  const { ragdoll, run } = await standing([0, 0, 0])
+  const upright = trunkOf(ragdoll)
+  const bend = () => angleOf(trunkOf(ragdoll), upright)
+  shove(ragdoll, FRONT, HIPS_TAKE)
+  let peak = 0
+  run.run(frames(1), () => void (peak = Math.max(peak, bend())))
+  run.run(frames(2))
+  const [left, stepped] = [bend(), run.rose.get(S.stumbling)]
+  assert.ok(stepped === undefined, `its hips took it, no step (stepped ${at(stepped)})`)
+  assert.ok(peak >= BENDS, `its trunk bent ${n(peak)} rad as its hips took the shove`)
+  assert.ok(left <= LEFT * peak, `${n(left)} rad of its ${n(peak)} rad bend left 3 s on`)
 })

@@ -9,34 +9,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
-import {
-  HUMANOID,
-  made,
-  personJoints,
-  statusOf,
-  STEP,
-  type World,
-} from './ragdollBehaviour.fixture.ts'
-import { at, tuned } from './ragdollBehaviourBody.fixture.ts'
+import { HUMANOID, statusOf, type World } from './ragdollBehaviour.fixture.ts'
+import { at, frames, tuned } from './ragdollBehaviourBody.fixture.ts'
+import { standingBody } from './ragdollBehaviourShot.fixture.ts'
+import { GRIP_WAIT } from './ragdollGrip.fixture.ts'
 
-/** Frames it stands first; the longest a grip takes to close, s. */
-const SETTLE = 30
-const GRIPS_WITHIN = 1.5
 /** A point of the world in the open, before and below its right shoulder: some 0.46 m from it. */
 const POINT = new Vector3(0.18, 1.2, -0.3)
 /** A grip's strength its arm's own weight pulls past, newtons. */
 const WEAK = 1
-
-/** The humanoid standing, balance on, `SETTLE` frames: its world, ragdoll and id. */
-async function standing() {
-  const world = await ragdollWorld()
-  const { ragdoll, id } = made(world, [0, 0, 0], { asset: personJoints })
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  world.run(SETTLE)
-  return { world, ragdoll, id }
-}
 
 /** `frames` frames of `world`: ragdoll `id`'s status after each, the last one written kept. */
 function statuses(world: World, id: number, frames: number) {
@@ -50,14 +31,14 @@ function statuses(world: World, id: number, frames: number) {
   return seen
 }
 
-test(`its right hand on a point in the open at ${WEAK} N, asked it each frame: its arm's weight opens the grip, and it grips again within ${GRIPS_WITHIN} s`, async () => {
-  const { world, ragdoll } = await standing()
+test(`its right hand on a point in the open at ${WEAK} N, asked it each frame: its arm's weight opens the grip, and it grips again within ${GRIP_WAIT} s`, async () => {
+  const { world, ragdoll } = await standingBody()
   const told: string[] = []
   let frame = 0
   for (const event of ['grabbed', 'released'] as const)
     ragdoll.on(event, () => told.push(`${event} at ${at(frame)}`))
   const grabbed = () => told.filter((event) => event.startsWith('grabbed')).length
-  for (; frame < Math.round(GRIPS_WITHIN / STEP) && grabbed() < 2; frame++) {
+  for (; frame < frames(GRIP_WAIT) && grabbed() < 2; frame++) {
     ragdoll.grab(POINT, { hands: 1, strength: WEAK })
     world.run(1)
   }
@@ -65,9 +46,9 @@ test(`its right hand on a point in the open at ${WEAK} N, asked it each frame: i
 })
 
 test('a hand reaching for a point within its reach tells it until it grips, then its own hand’s grip; stretched toward one out of its reach, it never tells it', async () => {
-  const within = await standing()
+  const within = await standingBody()
   within.ragdoll.grab(POINT, { hands: 1 })
-  const seen = statuses(within.world, within.id, Math.round(GRIPS_WITHIN / STEP))
+  const seen = statuses(within.world, within.id, frames(GRIP_WAIT))
   const reached = seen.findIndex((status) => status & S.reaching),
     gripped = seen.findIndex((status) => status & S.gripping)
   const told = `reaching from ${at(reached + 1)}, gripping from ${at(gripped + 1)}`
@@ -77,10 +58,10 @@ test('a hand reaching for a point within its reach tells it until it grips, then
   const after = seen.slice(gripped + 1)
   const both = after.filter((status) => status & S.gripping && status & S.reaching)
   assert.equal(both.length, 0, `${told}: reaching on ${both.length} frames once it gripped`)
-  const beyond = await standing()
+  const beyond = await standingBody()
   const far = tuned('grab.reach') * HUMANOID.arm + 0.3
   beyond.ragdoll.grab(new Vector3(0.18, 1.55, -far), { hands: 1 })
-  const stretched = statuses(beyond.world, beyond.id, Math.round(1 / STEP))
+  const stretched = statuses(beyond.world, beyond.id, frames(1))
   const reaching = stretched.filter((status) => status & S.reaching).length
   assert.equal(
     reaching,

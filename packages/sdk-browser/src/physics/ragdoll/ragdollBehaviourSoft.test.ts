@@ -6,9 +6,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { made, STEP } from './ragdollBehaviour.fixture.ts'
-import { n } from './ragdollBehaviourBody.fixture.ts'
-import { foldPoses, NO_REFLEXES } from './ragdollReflexes.fixture.ts'
-import type { Ragdoll } from './ragdollTypes.ts'
+import { elbowTurn, forward, n } from './ragdollBehaviourBody.fixture.ts'
+import { FNV_SEED, foldPoses, NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import type {
@@ -57,7 +56,7 @@ async function swung(soft?: RagdollSoftLimit, patch?: (c: Written) => void) {
     const a = new Vector3(1, 0, 0).applyQuaternion(relative)
     return Math.atan2(-a.z, a.x)
   }
-  let [last, rate, most, sharpest, hash] = [turn(), 0, 0, 0, 2166136261]
+  let [last, rate, most, sharpest, hash] = [turn(), 0, 0, 0, FNV_SEED]
   for (let f = 0; f < 60; f++) {
     world.run(1)
     const now = turn(),
@@ -98,9 +97,6 @@ test('a soft limit of margin 0 drives the joint bit for bit as one with none', a
   assert.equal(zero.hash.toString(16), none.hash.toString(16))
 })
 
-/** The FNV-1a seed of a run's digest. */
-const SEED = 2166136261
-
 /** The humanoid with its right elbow's cones: `normal` about its normal axis — the forearm up or
  *  down at rest —, `plane` about its plane axis — forward or back, the world's `y` at rest —,
  *  radians; its soft limit `soft`; its twist the humanoid's, ±0.4 rad. */
@@ -122,18 +118,7 @@ const ranged =
     ),
   })
 
-/** The right elbow's turn now: its forearm's frame in its upper arm's, its `w` kept positive. */
-function elbowTurn(ragdoll: Ragdoll) {
-  const upper = ragdoll.part('upperArm', 1).index,
-    lower = ragdoll.part('lowerArm', 1).index
-  const q = ragdoll.parts[upper].quaternion
-    .clone()
-    .invert()
-    .multiply(ragdoll.parts[lower].quaternion)
-  return q.w < 0 ? q.set(-q.x, -q.y, -q.z, -q.w) : q
-}
-/** An elbow turn's swing about its plane axis (forward) and about its normal axis (up), radians. */
-const forward = (q: Quaternion) => 2 * Math.atan2(q.y, q.w)
+/** An elbow turn's swing about its normal axis (up), radians (`forward`: about its plane axis). */
 const upward = (q: Quaternion) => 2 * Math.atan2(q.z, q.w)
 /** The elbow bent `angle` radians forward, about its plane axis, as a quaternion's x, y, z, w. */
 const bent = (angle: number) => [0, Math.sin(angle / 2), 0, Math.cos(angle / 2)] as const
@@ -166,7 +151,7 @@ async function letGo(
     world.writer.angularVelocity(part._engine & BODY_INDEX, [0, 0, 0])
   }
   const turns: Quaternion[] = []
-  let hash = SEED
+  let hash = FNV_SEED
   for (let f = 0; f < frames; f++) {
     world.run(1)
     turns.push(elbowTurn(ragdoll))

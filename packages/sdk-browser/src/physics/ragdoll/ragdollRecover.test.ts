@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { OP } from '../../../../sdk-core/src/physics/layout.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/mixer.ts'
 import { localOf, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
-import { holdClip } from './ragdollReflexes.fixture.ts'
-import { ofOp, taken } from './ragdollWords.fixture.ts'
+import type { RagdollHandle } from './ragdoll.ts'
+import { heard, holdClip } from './ragdollReflexes.fixture.ts'
+import { madeIn } from './ragdollWords.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** A limp ragdoll made on the page, its bodies lying 0.5 m below its animation, then recovering
@@ -16,8 +16,7 @@ function recovering() {
   const { ragdoll, model } = placed
   const animated = ragdoll.parts.map(({ bone }) => localOf(model.bone(bone)!))
   ragdoll.mode = 'limp'
-  page.frame()
-  const id = ofOp(taken(page.writer), OP.ragdoll)[0].words[1]
+  const { id } = madeIn(page)
   page.tick(id, ragdoll, 0, [0, -0.5, 0])
   page.frame()
   ragdoll.recover(1)
@@ -117,4 +116,21 @@ test('a clip binding a bone the ragdoll holds no drawing in blends over the turn
   // Halfway between the page's quarter turn and the clip's none: an eighth of a turn.
   const half = 2 * Math.acos(Math.min(1, Math.abs(arm.quaternion.w)))
   assert.ok(Math.abs(half - Math.PI / 4) < 1e-6, `blended over the page's turn (${half} rad)`)
+})
+
+test("a rise its page asks is its get-up's own: on its feet, it is let go of and told up; let go of by the page, the get-up lets it go (no module)", () => {
+  const page = ragdollPage()
+  const { ragdoll } = page.place()
+  const getUp = (ragdoll as RagdollHandle)._getUp
+  ragdoll.act('rise')
+  assert.deepEqual([getUp.rising, getUp.unaided], [true, true], 'its get-up takes it')
+  ragdoll.act('rise', null)
+  assert.deepEqual([getUp.rising, getUp.unaided], [false, false], 'and lets it go with the page')
+  ragdoll.mode = 'active'
+  const told = heard(ragdoll)
+  page.frame()
+  ragdoll.act('rise')
+  // The simulation tells it on its feet: up.
+  page.frame()
+  assert.ok(told.includes('gotUp') && !ragdoll.acting('rise'), `up, let go of (${told})`)
 })

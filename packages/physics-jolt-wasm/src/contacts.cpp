@@ -82,19 +82,20 @@ void passThrough(const Body &a, const Body &b, ContactSettings &settings) {
 
 /// Whether the body of engine id `part`, a part of a ragdoll whose reflexes run, is struck by
 /// `striking` (engine id `by`): a body that moves — dynamic or kinematic, not the static scene a
-/// fall lands on —, of no part of the same ragdoll. As Unreal's physical animation answers any
-/// impact, its reflexes answer that blow as they answer a hit (`noteRagdollHit`).
+/// fall lands on —, of no part of the same ragdoll, of a channel the ragdoll answers (`struckBy`).
+/// As Unreal's physical animation answers any impact, its reflexes answer that blow as they answer
+/// a hit (`noteRagdollHit`).
 bool struckPart(uint32_t part, uint32_t by, const Body &striking) {
   const Slot &own = world().slots[part & INDEX_MASK], &other = world().slots[by & INDEX_MASK];
   if (!own.part || striking.IsStatic() || (other.part && other.rig == own.rig)) return false;
-  return ragdollReacts(part & INDEX_MASK);
+  return ragdollReacts(part & INDEX_MASK, striking.GetObjectLayer());
 }
 
-/// Keeps the blow `push` (N·s, world) body `by` gave ragdoll part `part`, noted once `Update` is
-/// done (`replayContacts`).
-void deferStrike(uint32_t part, uint32_t by, Vec3 push) {
-  ContactRecord record{ContactRecord::STRUCK, part, by, 0.0f, Float3(0, 0, 0), 0};
-  push.StoreFloat3(&record.push);
+/// Keeps the blow `push` (N·s, world) body `by`, coming into it at `striker` m/s along it, gave
+/// ragdoll part `part`, noted once `Update` is done (`replayContacts`).
+void deferStrike(uint32_t part, uint32_t by, Vec3 push, float striker) {
+  ContactRecord record{ContactRecord::STRUCK, part, by, striker, Float3(0, 0, 0), false, 0};
+  push.StoreFloat3(&record.point);
   deferContact(record);
 }
 
@@ -123,15 +124,17 @@ void Listener::OnContactAdded(const Body &a, const Body &b, const ContactManifol
     EstimateCollisionResponse(a, b, manifold, estimate, settings, world().restitutionSpeed);
     for (float lambda : estimate.mContactImpulse) impulse += lambda;
   }
+  RVec3 point = manifold.GetWorldSpaceContactPointOn1(0);
   if (events) {
     Float3 at;
-    Vec3(manifold.GetWorldSpaceContactPointOn1(0)).StoreFloat3(&at);
-    deferContact({ContactRecord::ADDED, ia, ib, impulse, at, 0});
+    Vec3(point).StoreFloat3(&at);
+    deferContact({ContactRecord::ADDED, ia, ib, impulse, at, !solid, 0});
   }
-  // The normal moves body 2 out of the contact: it takes the impulse along it, body 1 against it.
-  Vec3 push = manifold.mWorldSpaceNormal * impulse;
-  if (strikesA) deferStrike(ia, ib, -push);
-  if (strikesB) deferStrike(ib, ia, push);
+  // The normal moves body 2 out of the contact: it takes the impulse along it, body 1 against it —
+  // each struck at the speed the other comes into it there along that way, read before the solver.
+  Vec3 normal = manifold.mWorldSpaceNormal, push = normal * impulse;
+  if (strikesA) deferStrike(ia, ib, -push, -b.GetPointVelocity(point).Dot(normal));
+  if (strikesB) deferStrike(ib, ia, push, a.GetPointVelocity(point).Dot(normal));
 }
 
 ValidateResult Listener::OnContactValidate(const Body &a, const Body &b, RVec3Arg,
@@ -157,7 +160,7 @@ void Listener::OnContactRemoved(const SubShapeIDPair &pair) {
   // A removed body's pairs were closed when it left (`leaveAll`).
   uint32_t ia = live(pair.GetBody1ID()), ib = live(pair.GetBody2ID());
   if (ia == ~0u || ib == ~0u) return;
-  deferContact({ContactRecord::REMOVED, ia, ib, 0.0f, Float3(0, 0, 0), 0});
+  deferContact({ContactRecord::REMOVED, ia, ib, 0.0f, Float3(0, 0, 0), false, 0});
 }
 
 namespace {
@@ -176,12 +179,16 @@ bool canonical(const ContactRecord &x, const ContactRecord &y) {
   return kx != ky ? kx < ky : x.order < y.order;
 }
 
+/// The enter a pair's first record sends: a touch, or an overlap for a pair that passes through
+/// each other (`ContactRecord::passes`), which the page tells no `contact`.
+EventType enterOf(const ContactRecord &r) { return r.passes ? EVENT_OVERLAP : EVENT_BEGIN; }
+
 /// A rigid pair's contact added: its first one sends the enter.
 void added(World &w, const ContactRecord &r) {
   uint32_t &pair = w.pairs[pairKey(r.a, r.b)];
   if (pair++ != 0) return;
   // An enter the buffer cannot take is counted, and its leave is never sent.
-  if (pushEvent(EVENT_BEGIN, r.a, r.b, r.impulse, Vec3(r.point))) pair |= ENTERED;
+  if (pushEvent(enterOf(r), r.a, r.b, r.impulse, Vec3(r.point))) pair |= ENTERED;
   else ++w.dropped;
 }
 
@@ -198,7 +205,7 @@ void soft(World &w, const ContactRecord &r) {
   uint32_t *pair = w.pairs.touchSoft(pairKey(r.a, r.b), w.step);
   if (!pair) return;
   *pair = 1;
-  if (pushEvent(EVENT_BEGIN, r.a, r.b, r.impulse, Vec3(r.point))) *pair |= ENTERED;
+  if (pushEvent(enterOf(r), r.a, r.b, r.impulse, Vec3(r.point))) *pair |= ENTERED;
   else ++w.dropped;
 }
 
@@ -227,7 +234,7 @@ void replayContacts() {
     if (r.kind == ContactRecord::ADDED) added(w, r);
     else if (r.kind == ContactRecord::REMOVED) removed(w, r);
     else if (r.kind == ContactRecord::SOFT) soft(w, r);
-    else noteRagdollHit(r.a & INDEX_MASK, Vec3(r.push), true);
+    else noteRagdollHit(r.a & INDEX_MASK, Vec3(r.point), true, r.impulse, r.b);
   }
 }
 

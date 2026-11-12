@@ -7,58 +7,38 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
-import {
-  angleOf,
-  block,
-  made,
-  minus,
-  personJoints,
-  STEP,
-  tipOf,
-  tune,
-} from './ragdollBehaviour.fixture.ts'
-import { at, jointOf, massCentreOf, n, rankOf, reader } from './ragdollBehaviourBody.fixture.ts'
+import { angleOf, minus, tipOf } from './ragdollBehaviour.fixture.ts'
+import { at, frames, jointOf, n, rankOf } from './ragdollBehaviourBody.fixture.ts'
+import { standingBody } from './ragdollBehaviourShot.fixture.ts'
+import { BOX, boxOnTable, GRIP_WAIT } from './ragdollGrip.fixture.ts'
+import { massCentre } from './ragdollReflexes.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
-/** Frames it stands first; the longest its right hand takes to grip, s; seconds it then holds. */
-const SETTLE = 30
-const GRIP_WAIT = 1.5
+/** Seconds it holds once it grips. */
 const HOLD = 2
-/** A table before its right side, its top 1 m up, and a 2 kg box on it, 0.2 m: the box's top's
- *  middle 0.46 m from the right shoulder, down and ahead. */
-const TABLE = { size: [0.6, 1, 0.4], at: [0.18, 0.5, -0.35] }
-const BOX = { side: 0.2, at: new Vector3(0.18, 1.1, -0.3), mass: 2 }
-const BOX_TOP = BOX.at.clone().add(new Vector3(0, BOX.side / 2, 0))
+/** The box's middle, and its top's, at rest on the table. */
+const BOX_AT = new Vector3(...BOX.at)
+const BOX_TOP = BOX_AT.clone().add(new Vector3(0, BOX.side / 2, 0))
 
 /**
  * The humanoid standing, balance on, its `grab.near` `near` arms when given, its right hand gripping
- * `point` at pull 0 — on the box of `mass` kg on the table when `onBox`, else a point of the world
- * —, run until it grips (`GRIP_WAIT` at most): its world, ragdoll, model and reader (the box its
- * first body read), the table and the box, whether it gripped, and how far the box was moved by then.
+ * `point` at pull 0 — on the box of `mass` kg on the table when `onBox` (`boxOnTable`), else a point
+ * of the world —, run until it grips (`GRIP_WAIT` at most): its world, ragdoll, model and reader
+ * (the box its first body read), the table and the box, whether it gripped, and how far the box was
+ * moved by then.
  */
 async function gripping(onBox: boolean, mass = BOX.mass, point = BOX_TOP, near?: number) {
-  const world = await ragdollWorld()
-  const { ragdoll, model, id } = made(world, [0, 0, 0], { asset: personJoints })
-  if (near !== undefined) tune(world, id, { grab: { near } })
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  const meshes: Mesh[] = []
-  const run = reader(world, id, meshes)
-  run.run(SETTLE)
-  let box: Mesh | undefined, table: Mesh | undefined
-  if (onBox) {
-    table = block(world, TABLE.size, TABLE.at)
-    box = block(world, [BOX.side, BOX.side, BOX.side], BOX.at.toArray(), mass)
-    meshes.push(box)
-    run.run(1)
-  }
-  const rest = BOX.at.clone()
+  const tuning = near === undefined ? undefined : { grab: { near } }
+  // `table` and `box` on both sides: the boxed body is a standing one with more, which the
+  // conditional's type would otherwise fold into the plain one, its box lost.
+  const body = onBox
+    ? await boxOnTable(mass, tuning)
+    : { ...(await standingBody({ tuning })), table: undefined, box: undefined }
+  const { ragdoll, run, box } = body
   ragdoll.grab(point, box ? { object: box, hands: 1 } : { hands: 1 })
-  for (let f = 0; f < Math.round(GRIP_WAIT / STEP) && !run.has(S.gripping); f++) run.run(1)
-  const nudged = box ? run.poses[0].position.distanceTo(rest) : 0
-  return { world, ragdoll, model, run, table, box, gripped: run.has(S.gripping), nudged }
+  run.until(() => run.has(S.gripping), GRIP_WAIT)
+  const nudged = box ? run.poses[0].position.distanceTo(BOX_AT) : 0
+  return { ...body, gripped: run.has(S.gripping), nudged }
 }
 
 /** How far the box gripped at pull 0 may move, and the tip from the point it gripped, metres. */
@@ -72,7 +52,7 @@ test('standing, its right hand gripping a 2 kg box on a table at pull 0: the box
   assert.ok(nudged <= BOX_KEPT, `the box moved ${n(nudged)} m before it was gripped`)
   const from = run.poses[0].position.clone()
   let moved = 0
-  run.run(Math.round(HOLD / STEP), () => {
+  run.run(frames(HOLD), () => {
     moved = Math.max(moved, run.poses[0].position.distanceTo(from))
   })
   assert.ok(moved <= BOX_KEPT, `the box moved ${n(moved)} m from where it was gripped`)
@@ -97,7 +77,7 @@ test('standing, its right hand gripping a point of the world at pull 0: over 2 s
   assert.ok(gripped, 'it never gripped the point')
   const lower = rankOf(ragdoll, 'lowerArm', 1)
   let off = 0
-  run.run(Math.round(HOLD / STEP), () => {
+  run.run(frames(HOLD), () => {
     off = Math.max(off, tipOf(ragdoll, lower).distanceTo(BOX_TOP))
   })
   assert.ok(off <= TIP_KEPT, `its tip left the point it gripped by ${n(off)} m`)
@@ -118,10 +98,10 @@ test('gripping the box, its model carried 3 m at once: the grip opens in that st
   const { ragdoll, model, run, gripped } = await gripping(true)
   assert.ok(gripped, 'it never gripped the box')
   const box = run.poses[0].position.clone()
-  const target = massCentreOf(ragdoll).add(new Vector3(CARRIED, 0, 0))
+  const target = massCentre(ragdoll).add(new Vector3(CARRIED, 0, 0))
   model.position.x += CARRIED
   const moved = run.frame
-  run.run(Math.round(AFTER / STEP))
+  run.run(frames(AFTER))
   const opened = run.fell.get(S.gripping)
   assert.ok(
     opened !== undefined && opened - moved <= 1,
@@ -129,7 +109,7 @@ test('gripping the box, its model carried 3 m at once: the grip opens in that st
   )
   const left = run.poses[0].position.distanceTo(box)
   assert.ok(left <= BOX_STAYS, `the box moved ${n(left)} m`)
-  const centre = massCentreOf(ragdoll)
+  const centre = massCentre(ragdoll)
   const off = Math.hypot(centre.x - target.x, centre.z - target.z)
   assert.ok(off <= STANDS, `its centre of mass ${n(off)} m from where it was carried to`)
   const shoulder = jointOf(ragdoll, rankOf(ragdoll, 'upperArm', 1))
@@ -150,8 +130,10 @@ test('gripping the box, its model carried 3 m away and back at once: it grips th
     model.position.x += way
     run.run(1)
   }
-  for (let f = 0; f < Math.round(GRIP_WAIT / STEP) && !run.has(S.gripping); f++) run.run(1)
-  assert.ok(run.has(S.gripping), 'put back, it never gripped the box again')
+  assert.ok(
+    run.until(() => run.has(S.gripping), GRIP_WAIT),
+    'put back, it never gripped the box again',
+  )
   world.scene.remove(box!)
   world.touch()
   run.run(2)
@@ -172,10 +154,10 @@ const HEAVY = 200
 test('standing, its right hand gripping a 200 kg box on a table: over 2 s its centre of mass stays within 3 cm, and it never stumbles', async () => {
   const { ragdoll, run, gripped } = await gripping(true, HEAVY)
   assert.ok(gripped, 'it never gripped the box')
-  const from = massCentreOf(ragdoll)
+  const from = massCentre(ragdoll)
   let drift = 0
-  run.run(Math.round(HOLD / STEP), () => {
-    const centre = massCentreOf(ragdoll)
+  run.run(frames(HOLD), () => {
+    const centre = massCentre(ragdoll)
     drift = Math.max(drift, Math.hypot(centre.x - from.x, centre.z - from.z))
   })
   assert.ok(drift <= 0.03, `its centre of mass moved ${n(drift)} m across up`)
@@ -196,7 +178,7 @@ test('the box hanging in its hand, the body let go limp past the simulation rang
   assert.ok(gripped, 'it never gripped the box')
   world.scene.remove(table!)
   world.touch()
-  run.run(Math.round(HUNG / STEP))
+  run.run(frames(HUNG))
   ragdoll.fall()
   world.view.reach = 3
   for (let f = 0; f < PAUSED && !ragdoll.demoted; f++) run.run(1)
@@ -211,7 +193,7 @@ test('the box hanging in its hand, the body let go limp past the simulation rang
   })
   assert.ok(moved <= 0.001, `let go of asleep, a part or the box moved ${n(moved, 4)} m`)
   ragdoll.release()
-  run.run(Math.round(DROPPED / STEP))
+  run.run(frames(DROPPED))
   const fell = box.y - run.poses[0].position.y
   assert.ok(fell >= FALLS, `released asleep, the box fell ${n(fell)} m`)
 })

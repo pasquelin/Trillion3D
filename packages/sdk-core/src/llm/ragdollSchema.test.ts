@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_SCHEMA } from './ragdollSchema.ts'
+import { RAGDOLL_STAGING_DOCS, RAGDOLL_TUNING_DOCS } from './ragdollTuningDocs.ts'
+import { RAGDOLL_STAGING } from '../physics/ragdoll/ragdollStaging.ts'
+import { RAGDOLL_ACT_NAMES, RAGDOLL_ACTS } from '../physics/ragdoll/ragdollActs.ts'
 import { ragdollOption } from './ragdollOptionSchema.ts'
 import type { RagdollPart } from '../physics/ragdoll/ragdollAsset.ts'
 import type { JsonSchemaProperty } from './types.ts'
@@ -19,7 +22,11 @@ import {
   RAGDOLL_SOFT_BOUNDS,
 } from '../physics/ragdoll/ragdollSpec.ts'
 import { RAGDOLL_BEHAVIOURS, RAGDOLL_STATES } from '../physics/ragdoll/ragdollBehaviours.ts'
-import { RAGDOLL_TUNING_NAMES, tuningSpec } from '../physics/ragdoll/ragdollTuning.ts'
+import {
+  RAGDOLL_TUNING_NAMES,
+  tuningSpec,
+  type RagdollTuningSpec,
+} from '../physics/ragdoll/ragdollTuning.ts'
 import { checkRagdollAsset } from '../physics/ragdoll/ragdollCheck.ts'
 import { part } from '../physics/ragdoll/ragdollAsset.fixture.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../physics/options.ts'
@@ -112,6 +119,12 @@ test("the schema gives the settings a ragdoll is fitted with and its guides' col
     [settings.minBoneSize!.unit, settings.minWeldSize!.unit, settings.mass!.unit],
     ['metres', 'metres', 'kilograms'],
   )
+  // Every number of the fit's laws a setting too, its angles and its joints' bounds in degrees.
+  assert.deepEqual(
+    [settings.boneSnap!.unit, settings.thighLimits!.unit, settings.minRadius!.unit],
+    ['degrees', 'degrees', 'metres'],
+  )
+  assert.ok(settings.solePercentile!.description!.includes('(default 0.99)'))
   assert.ok(!JSON.stringify(ragdollOption).includes('"unit"'), "a compile tool's parameter, plain")
   assert.deepEqual(Object.keys(guides), Object.keys(RAGDOLL_GUIDE_COLOURS))
   for (const [name, colour] of Object.entries(RAGDOLL_GUIDE_COLOURS))
@@ -167,9 +180,54 @@ test('the schema lists the tuning by behaviour, each value by its bounds and uni
       [field.default, field.minimum, field.maximum],
       [spec.default, spec.minimum, spec.maximum],
     )
-    assert.ok(field.description.startsWith(`${name}, in `), field.description)
+    // Its meaning its own documentation in the table, the editor's line for it: the text itself.
+    assert.ok((RAGDOLL_TUNING_DOCS[name] ?? '').length > 10, `${name} says what it means`)
+    assert.ok(field.description.startsWith(`${RAGDOLL_TUNING_DOCS[name]} In `), field.description)
   }
+  for (const group of Object.keys(tuning))
+    assert.equal(tuning[group].description, RAGDOLL_TUNING_DOCS[group], `${group}'s own words`)
   assert.match(tuning.teeter.properties!.drop.description, /legs/)
+})
+
+test('the schema lists how a row is staged, each value by its default, bounds, unit and own words', () => {
+  const { staging } = RAGDOLL_SCHEMA
+  assert.deepEqual(Object.keys(staging), Object.keys(RAGDOLL_STAGING))
+  for (const [group, values] of Object.entries(RAGDOLL_STAGING)) {
+    assert.equal(staging[group].description, RAGDOLL_STAGING_DOCS[group], `${group}'s own words`)
+    for (const [name, spec] of Object.entries<RagdollTuningSpec>(values)) {
+      const field = staging[group].properties![name],
+        doc = RAGDOLL_STAGING_DOCS[`${group}.${name}`] ?? ''
+      assert.deepEqual(
+        [field.default, field.minimum, field.maximum],
+        [spec.default, spec.minimum, spec.maximum],
+      )
+      assert.ok(doc.length > 10, `${group}.${name} says what it means`)
+      assert.ok(field.description.startsWith(`${doc} In `), field.description)
+    }
+  }
+  assert.match(staging.start.properties!.throwAt.description, /chest/)
+})
+
+test('the schema gives every act its options, each with its kind, bounds, default, unit and meaning, and the collision controls', () => {
+  const { acts, ragdoll, partControl, on } = RAGDOLL_SCHEMA
+  const carry = acts.options.properties!.carry.properties!
+  assert.deepEqual(Object.keys(carry).sort(), ['object', 'value', 'weight'])
+  const { value } = RAGDOLL_ACTS.carry
+  assert.deepEqual(
+    [carry.value.default, carry.value.minimum, carry.value.maximum],
+    [value.default, value.minimum, value.maximum],
+  )
+  assert.ok(carry.value.description.includes(value.means), 'its own number says what it is')
+  assert.deepEqual(Object.keys(acts.options.properties!), [...RAGDOLL_ACT_NAMES])
+  assert.ok(acts.options.properties!.hop.properties!.random, 'a way of its own for a hop')
+  for (const field of [
+    ragdoll.collision,
+    ragdoll.selfCollision,
+    ragdoll.struckBy,
+    partControl.collision,
+  ])
+    assert.ok(field.description.length > 40, field.description)
+  assert.match(on.event.description, /'torn' a part torn off/)
 })
 
 test('the schema lists the catalogue’s behaviours by id and the states a ragdoll is read in', () => {

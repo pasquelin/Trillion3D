@@ -13,7 +13,7 @@ import { ofOp, taken } from './ragdollWords.fixture.ts'
 const { left, right, on, local } = RAGDOLL_HAND
 
 test('lookAt: after the drive, written once a change, off for null; held unmade, written as made', () => {
-  const { page, ragdoll, asset } = placed(true)
+  const { page, ragdoll, asset } = placed({ unmade: true })
   ragdoll.lookAt({ x: 1, y: 2, z: 3 })
   page.frame()
   const all = taken(page.writer),

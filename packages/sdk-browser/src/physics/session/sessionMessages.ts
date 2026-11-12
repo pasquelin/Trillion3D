@@ -51,7 +51,7 @@ function readResults(
   emitContacts(words, eventsAt(c.budget), m.events, contacts)
   c.character.hear?.(m.character, m.feet, m.steps)
   c.vehicles.receive(m.vehicles, m.steps)
-  const ragdolls = c.ragdolls?.receive(m.ragdolls, m.steps) ?? false
+  const ragdolls = c.ragdolls?.receive(m.ragdolls, m.steps, m.heard) ?? false
   // The world a scene query tells moves with a body that moved and with the page's commands the
   // tick ran (`spent`: a body added, moved or removed, a tile streamed in), which a query asked
   // before they ran did not see; a tick of neither leaves it, and one that rests says so itself.
@@ -93,8 +93,9 @@ function receiveRefused(c: SessionParts, data: Message<'error'>) {
 export function listenToWorker(c: SessionParts) {
   // A body asleep or diverged for good breaks its joints.
   const posed = { ...c.bodies, retire: (index: number) => c.retire(index, true) }
-  const { physicsOf, objectOf, touching, left } = c.bodies
-  const contacts: Contacts = { physicsOf, objectOf, touching, left }
+  const { physicsOf, objectOf, touching, left, slots } = c.bodies
+  const { partOf, struck } = slots
+  const contacts: Contacts = { physicsOf, objectOf, partOf, struck, touching, left }
   c.worker.onmessage = ({ data }: MessageEvent<FromPhysics>) => {
     if (data.type === 'ready') {
       c.s.told = true

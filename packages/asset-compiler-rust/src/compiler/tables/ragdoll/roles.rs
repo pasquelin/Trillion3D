@@ -1,116 +1,109 @@
 //! Each part's role and side in the body. The names first (`names.rs`): they hold when they name
-//! exactly one pelvis, a head, and an upper arm and a thigh on each side; the chest is then the
-//! spine part the upper arms hang from, and every other chest-named part a spine part. Else the
-//! tree (`topology.rs`), whose parts of a limb's segment after its first join that first part. A
-//! part on the body's middle is sided 0; another takes the side its name says, else the one its
-//! rest position gives across the model's facing.
-use super::names::{unsided, Role};
+//! exactly one pelvis, a head, and an upper arm and a thigh on each side, whatever way the rest
+//! pose lies; the chest is then the spine part the upper arms hang from, and every other
+//! chest-named part a spine part. Else the tree (`topology.rs`) — a person's, else a
+//! creature's —, whose parts of a limb's segment after its first join that first part, a tail or
+//! a wing its name tells kept where the tree gives none. A part on the body's middle is sided 0;
+//! another takes the side its name says, else the one its rest position gives across the model's
+//! facing — a creature's from its hind legs toward its fore legs or its wings —, a part lying
+//! within `middleShare` of the skeleton's size of the middle none; a creature's wing or leg is one
+//! side, the one its part lying farthest off the middle gives.
+use super::names::Role;
 use super::select::{mean_of, Part};
 use super::skinned::Bone;
-use std::collections::HashMap;
+use crate::compiler::args::RagdollSettings;
+use trillion3d_math::geometry::aabb::{aabb_of, diagonal};
 use trillion3d_math::vector::vec3::{cross, unit};
-use trillion3d_math::vector::vecn::{dot, mean, sub};
+use trillion3d_math::vector::vecn::{dot, length, mean, sub};
 
 mod topology;
 
 /// The model's up: glTF's `+Y`.
 pub(super) const UP: [f64; 3] = [0.0, 1.0, 0.0];
+/// The model's down, along gravity.
+pub(super) const DOWN: [f64; 3] = [0.0, -1.0, 0.0];
 /// The model's facing when nothing tells it: glTF's front, `+Z`.
 const FRONT: [f64; 3] = [0.0, 0.0, 1.0];
-/// How far, in metres, a part's centre may lie off the body's middle and still be sided 0 when
-/// its name names no side.
-const MIDDLE: f64 = 0.01;
 
-/// The body the parts make: each part's role and side, and the direction the body faces, in the
-/// model, horizontal and unit.
+/// The body the parts make: each part's role and side, the direction the body faces, in the
+/// model, horizontal and unit, and the skeleton's size.
 pub(super) struct Body {
     pub roles: Vec<Role>,
     pub sides: Vec<i8>,
     pub facing: [f64; 3],
+    /// The diagonal of the box around the skeleton's bones' origins at rest, metres: the length
+    /// the body's own thresholds are shares of.
+    pub size: f64,
+}
+
+impl Body {
+    /// Whether parts `a` and `b` are of one role and one side: of one limb, one segment.
+    pub(super) fn alike(&self, a: usize, b: usize) -> bool {
+        self.roles[a] == self.roles[b] && self.sides[a] == self.sides[b]
+    }
+}
+
+/// How far along a chain through `joints` each joint lies, the first at 0.
+pub(super) fn along(joints: impl Iterator<Item = [f64; 3]>) -> Vec<f64> {
+    let mut last: Option<[f64; 3]> = None;
+    let steps = joints.scan(0.0, move |sum, joint| {
+        *sum += last.map_or(0.0, |before| length(sub(joint, before)));
+        last = Some(joint);
+        Some(*sum)
+    });
+    steps.collect()
+}
+
+/// `v` on the ground plane: its height taken out.
+pub(super) fn flat(v: [f64; 3]) -> [f64; 3] {
+    sub(v, UP.map(|u| u * dot(v, UP)))
 }
 
 /// `v` on the ground plane, unit; none for a vertical or null `v`.
 fn level(v: [f64; 3]) -> Option<[f64; 3]> {
-    unit(sub(v, std::array::from_fn(|e| UP[e] * dot(v, UP))))
+    unit(flat(v))
 }
 
-/// Whether each part has a twin: a part of its role on the other side whose bone's name reads the
-/// same once the side's word is taken out (`names::unsided`: `calf_l`, `calf_r`), the k-th of a
-/// side read so beside the k-th of the other. A part one side keeps alone — a paw kept by the prop
-/// it holds where its twin merged, a prop, the arm of a one-armed body — has none and shifts no
-/// other part's twin, wherever it lies among the parts.
-fn twins(bones: &[Bone], parts: &[Part], roles: &[Role]) -> Vec<bool> {
-    let names: Vec<String> = (parts.iter())
-        .map(|part| unsided(&bones[part.bone].name))
-        .collect();
-    let key = |at: usize| (parts[at].side, roles[at], names[at].as_str());
-    // Each part's rank among its side's parts read alike, and how many each side holds of each.
-    let mut held: HashMap<(i8, Role, &str), usize> = HashMap::new();
-    let ranks: Vec<usize> = (0..parts.len())
-        .map(|at| {
-            let count = held.entry(key(at)).or_default();
-            *count += 1;
-            *count - 1
-        })
-        .collect();
-    (0..parts.len())
-        .map(|at| {
-            let (side, role, name) = key(at);
-            side != 0 && ranks[at] < held.get(&(-side, role, name)).copied().unwrap_or(0)
-        })
-        .collect()
+/// The level way from the mean of the parts `from` picks to the mean of those `to` picks; none
+/// where either picks none, or the way is vertical.
+fn apart(
+    parts: &[Part],
+    roles: &[Role],
+    from: impl Fn(&Part, Role) -> bool,
+    to: impl Fn(&Part, Role) -> bool,
+) -> Option<[f64; 3]> {
+    let centre = |picks: &dyn Fn(&Part, Role) -> bool| {
+        let picked: Vec<[f64; 3]> = (parts.iter().zip(roles))
+            .filter(|&(part, &role)| picks(part, role))
+            .map(|(part, _)| part.mean)
+            .collect();
+        (!picked.is_empty()).then(|| mean(picked.iter().copied()))
+    };
+    level(sub(centre(&to)?, centre(&from)?))
 }
 
-/// The body's left the twins of the named sides give, level and unit: from the right parts'
-/// joints to the left ones', each part off the middle paired with its twin (`twins`), a part with
-/// no twin left out, and every `other` part unless `other`; none for no twin, or joints that
-/// coincide.
-fn across(bones: &[Bone], parts: &[Part], roles: &[Role], other: bool) -> Option<[f64; 3]> {
-    let paired = twins(bones, parts, roles);
-    let read = |at: usize| {
-        let role = roles[at];
-        paired[at] && !role.central() && (other || role != Role::Other)
-    };
-    let joints = |side: i8| -> Vec<[f64; 3]> {
-        (0..parts.len())
-            .filter(|&at| parts[at].side == side && read(at))
-            .map(|at| bones[parts[at].bone].origin)
-            .collect()
-    };
-    // As many left as right: a role's twins on each side.
-    let (left, right) = (joints(-1), joints(1));
-    if left.is_empty() {
-        return None;
+/// The facing the named sides give — the body's left, from its right parts to its left ones,
+/// turned a quarter about the up —, else the one its feet point to, else a creature's: from its
+/// hind legs and its tail toward its fore legs and its wings, else glTF's front.
+fn facing(bones: &[Bone], parts: &[Part], roles: &[Role]) -> [f64; 3] {
+    let sided = |side: i8| move |part: &Part, role: Role| part.side == side && !role.central();
+    if let Some(left) = apart(parts, roles, sided(1), sided(-1)) {
+        return cross(left, UP);
     }
-    level(sub(mean(left.iter().copied()), mean(right.iter().copied())))
-}
-
-/// The facing its feet point to: their vertices' mean off their joints, level; none for no foot.
-fn feet(bones: &[Bone], parts: &[Part], roles: &[Role]) -> Option<[f64; 3]> {
     let toes = (parts.iter().zip(roles))
         .filter(|(_, role)| **role == Role::Foot)
         .map(|(part, _)| sub(part.mean, bones[part.bone].origin));
     let toes: Vec<[f64; 3]> = toes.collect();
     let toward = (!toes.is_empty()).then(|| mean(toes.iter().copied()));
-    toward.and_then(level)
-}
-
-/// The facing: the body's left its sides' twins give (`across`), turned a quarter about the up —
-/// the skeleton's, never the skin's, and pairs alone, so a staff held in one hand, a shield on one
-/// arm or a hand merged into its forearm on one side only never turns the trunk's capsules nor the
-/// joints —; else the one its feet point to; else, where neither gives a level direction — a
-/// creature, every part `other`, or a human whose twins' joints coincide or stand one over the
-/// other, with no foot pointing level —, the left its twins give with its `other` parts among
-/// them; else glTF's front.
-fn facing(bones: &[Bone], parts: &[Part], roles: &[Role]) -> [f64; 3] {
-    let turned = |left: [f64; 3]| cross(left, UP);
-    (across(bones, parts, roles, false).map(turned))
-        .or_else(|| feet(bones, parts, roles))
-        .or_else(|| across(bones, parts, roles, true).map(turned))
+    let back = |_: &Part, role: Role| matches!(role, Role::HindLeg | Role::Tail);
+    let ahead = |_: &Part, role: Role| matches!(role, Role::ForeLeg | Role::Wing);
+    (toward.and_then(level))
+        .or_else(|| apart(parts, roles, back, ahead))
         .unwrap_or(FRONT)
 }
 
-/// Whether the roles name a body: one pelvis, a head, and an upper arm and a thigh each side.
+/// Whether the roles name a body: one pelvis, a head, and an upper arm and a thigh each side —
+/// a person, whatever way its rest pose lies.
 fn named_body(roles: &[Role], sides: &[i8]) -> bool {
     let count = |role: Role| roles.iter().filter(|&&r| r == role).count();
     let both = |role: Role| {
@@ -141,34 +134,53 @@ fn chest(parts: &[Part], roles: &mut [Role]) {
 }
 
 /// The side of each part: 0 on the middle; the side its name says; else the side its centre
-/// lies on, from the pelvis or the root, across the facing — the body's left is `up × facing`.
-fn sides(parts: &[Part], roles: &[Role], facing: [f64; 3]) -> Vec<i8> {
-    let middle = (roles.iter().position(|&r| r == Role::Pelvis)).unwrap_or(0);
-    let middle = parts[middle].mean;
-    let left = cross(UP, facing);
-    (parts.iter().zip(roles))
-        .map(|(part, role)| {
-            let off = dot(sub(part.mean, middle), left);
-            if role.central() {
-                0
-            } else if part.side != 0 {
-                part.side
-            } else if off.abs() > MIDDLE {
-                -off.signum() as i8
-            } else {
-                0
-            }
-        })
-        .collect()
+/// lies on, from the pelvis or the root, across the facing — the body's left is `up × facing` —,
+/// none within `middle` metres of it; a creature's wing's or leg's part its limb's, the side of the
+/// limb's part lying farthest off the middle.
+fn sides(parts: &[Part], roles: &[Role], facing: [f64; 3], middle: f64) -> Vec<i8> {
+    let centre = (roles.iter().position(|&r| r == Role::Pelvis)).unwrap_or(0);
+    let (centre, left) = (parts[centre].mean, cross(UP, facing));
+    let mut off: Vec<f64> = (parts.iter())
+        .map(|part| dot(sub(part.mean, centre), left))
+        .collect();
+    // Whether part `at` goes on its parent part's limb.
+    let in_limb = |at: usize| -> Option<usize> {
+        (parts[at].parent).filter(|&p| roles[at].hinged() && roles[p] == roles[at])
+    };
+    // Children first: a limb's first part holds the offset of its part lying farthest off.
+    for at in (0..parts.len()).rev() {
+        if let Some(p) = in_limb(at).filter(|&p| off[at].abs() > off[p].abs()) {
+            off[p] = off[at];
+        }
+    }
+    // Parents first: a limb's other parts take its first part's side.
+    let mut sides = vec![0; parts.len()];
+    for at in 0..parts.len() {
+        sides[at] = match (roles[at].central(), parts[at].side, in_limb(at)) {
+            (true, ..) => 0,
+            (false, 0, Some(p)) => sides[p],
+            (false, 0, None) if off[at].abs() > middle => -off[at].signum() as i8,
+            (false, named, _) => named,
+        };
+    }
+    sides
 }
 
-/// The roles, the sides and the facing of the body the parts make, and the parts: those of a
-/// limb's segment the tree found after its first joined to it, unless the job keeps every bone
-/// (`keep`).
-pub(super) fn assign(bones: &[Bone], parts: Vec<Part>, keep: bool) -> (Vec<Part>, Body) {
+/// The size of the skeleton `bones` make: the diagonal of the box around their origins, metres.
+fn size(bones: &[Bone]) -> f64 {
+    let (low, high) = aabb_of(bones.iter().map(|bone| bone.origin));
+    diagonal(low, high)
+}
+
+/// The roles, the sides and the facing of the body the parts make, by the settings `s`, and the
+/// parts: those of a limb's segment the tree found after its first joined to it, unless the job
+/// keeps every bone (`bodyForAll`).
+pub(super) fn assign(bones: &[Bone], parts: Vec<Part>, s: &RagdollSettings) -> (Vec<Part>, Body) {
+    let size = self::size(bones);
+    let middle = s.laws.middle_share * size;
     let mut roles: Vec<Role> = parts.iter().map(|part| part.role).collect();
     let facing = self::facing(bones, &parts, &roles);
-    let sides = self::sides(&parts, &roles, facing);
+    let sides = self::sides(&parts, &roles, facing, middle);
     if named_body(&roles, &sides) {
         chest(&parts, &mut roles);
         return (
@@ -177,19 +189,27 @@ pub(super) fn assign(bones: &[Bone], parts: Vec<Part>, keep: bool) -> (Vec<Part>
                 roles,
                 sides,
                 facing,
+                size,
             },
         );
     }
-    roles = topology::roles(bones, &parts);
-    let parts = repeats(bones, parts, &mut roles, keep);
+    roles = topology::roles(bones, &parts, &s.laws);
+    // A tail or a wing its name tells is one where the tree gave its part no role.
+    for (role, part) in roles.iter_mut().zip(&parts) {
+        if *role == Role::Other && matches!(part.role, Role::Tail | Role::Wing) {
+            *role = part.role;
+        }
+    }
+    let parts = repeats(bones, parts, &mut roles, s.body_for_all);
     let facing = self::facing(bones, &parts, &roles);
-    let sides = self::sides(&parts, &roles, facing);
+    let sides = self::sides(&parts, &roles, facing, middle);
     (
         parts,
         Body {
             roles,
             sides,
             facing,
+            size,
         },
     )
 }
@@ -236,6 +256,3 @@ fn repeats(bones: &[Bone], parts: Vec<Part>, roles: &mut Vec<Role>, keep: bool) 
     *roles = kept_roles;
     kept
 }
-
-#[cfg(test)]
-mod tests;

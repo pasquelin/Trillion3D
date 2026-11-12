@@ -1,7 +1,8 @@
 // A shot within the stance (`ragdollShot.cpp` shotStep, poseShot; `ragdollBalance.cpp` aimTrunk;
 // `ragdollTargets.cpp` poseTargets): standing, the spin turns its stance about its pelvis — its
 // arms and head posed within it, its planted feet where they stand, its balance on or off — and,
-// once given, turns it back no faster than a body turns; the head keeps to the page's look until
+// once given, turns it back no faster than a body turns — lying, none is lent it —; the head keeps
+// to the page's look until
 // the body reacts, then to the wound, then to the shooter, from the page's way by the shot's
 // look. Realism: a person spun by a hit keeps aiming at what they aimed at, their feet where they
 // stood, and turns back to their way at a person's pace; a head turned aside stays there until
@@ -25,8 +26,27 @@ import {
   UP,
   wayOf,
 } from './ragdollBehaviour.fixture.ts'
-import { at, deg, faceOf, n, rankOf, tuned, wrap, yawOf } from './ragdollBehaviourBody.fixture.ts'
-import { after, BULLET, fire, shotBody } from './ragdollBehaviourShot.fixture.ts'
+import {
+  at,
+  DEG,
+  deg,
+  faceOf,
+  n,
+  rankOf,
+  tuned,
+  wayTo,
+  wrap,
+  yawOf,
+} from './ragdollBehaviourBody.fixture.ts'
+import {
+  after,
+  ARM_FRONT,
+  BULLET,
+  CHEST_FRONT,
+  fire,
+  FROM_FRONT,
+  shotBody,
+} from './ragdollBehaviourShot.fixture.ts'
 import { solesOf } from './ragdollBehaviourStand.fixture.ts'
 
 const REACTION = tuned('body.reaction')
@@ -105,6 +125,33 @@ test('standing, spun by a shot as it aims: its arm keeps its aim, its soles stay
   assert.ok(end <= TURNED_BACK, `${WATCHED} s on, still turned ${n(end)} rad past the twin ${told}`)
 })
 
+/** Seconds a felled body lies before it is shot, and those it is watched after; how far its pelvis
+ *  may stand turned from the unspun twin's, rad: off its feet nothing lends it a turn. */
+const LIE = 3
+const LAIN = 1
+const LYING_KEPT = 0.02
+
+/** Felled, lying `LIE` s, then shot from in front on its left upper arm with `spin` (`SPIN`) — and
+ *  `guts`, which an arm's wound folds nothing by, so both twins react —: its pelvis's turn `LAIN` s
+ *  on. */
+async function lyingShot(spin: number) {
+  const body = await shotBody()
+  tune(body.world, body.id, { shot: SPIN })
+  const { ragdoll } = body
+  ragdoll.fall()
+  after(body, Math.round(LIE / STEP))
+  fire(body, rankOf(ragdoll, 'upperArm', -1), ARM_FRONT, FROM_FRONT, { spin, guts: 1 })
+  after(body, Math.round(LAIN / STEP))
+  return ragdoll.parts[rankOf(ragdoll, 'pelvis')].quaternion
+}
+
+test('lying, shot off its axis: no foot lends it a turn — its pelvis turns no more than the unspun twin’s', async () => {
+  const [spun, still] = [await lyingShot(1), await lyingShot(0)]
+  const dot = spun.x * still.x + spun.y * still.y + spun.z * still.z + spun.w * still.w
+  const turn = 2 * Math.acos(Math.min(1, Math.abs(dot)))
+  assert.ok(turn <= LYING_KEPT, `its pelvis turned ${n(turn)} rad from the unspun twin's`)
+})
+
 test('its balance off, standing on its holds: the spin turns its trunk all the same', async () => {
   const [spun, still] = [await aimedShot(1, false), await aimedShot(0, false)]
   const turn = maxOf(spun.map((frame, f) => Math.abs(wrap(frame.trunk - still[f].trunk))))
@@ -129,11 +176,9 @@ test("its pelvis the animation's: the spin turns what hangs from it about it, th
 
 /** The page's look: the way 1 rad to its right of its front, a point 3 m that way from its eyes,
  *  looked at 1.5 s before the shot. */
-const ASIDE = new Vector3(Math.sin(1), 0, -Math.cos(1))
+const ASIDE = wayTo(1, 0)
 const LOOK_FAR = 3
 const LOOKED = 1.5
-/** The chest's front, where the bullet strikes, in its bone's frame. */
-const CHEST_FRONT = [0, 0.15, -0.13]
 /** How much further its face may swing off the page's point than with no shot's look, rad. */
 const LOOK_KEPT = 0.05
 
@@ -148,7 +193,7 @@ async function lookedAside(look: number) {
   after(body, Math.round(LOOKED / STEP))
   const off = () => angleOf(faceOf(ragdoll), minus(point, centreOf(ragdoll, head)))
   const before = off()
-  fire(body, rankOf(ragdoll, 'chest'), CHEST_FRONT, [0, 0, BULLET], { look })
+  fire(body, rankOf(ragdoll, 'chest'), CHEST_FRONT, FROM_FRONT, { look })
   const grown: number[] = []
   after(body, Math.round(REACTION / STEP) - 1, () => grown.push(off() - before))
   return maxOf(grown)
@@ -162,7 +207,6 @@ test("a head the page turned aside keeps to the page's point until the body reac
   )
 })
 
-const DEG = Math.PI / 180
 /** Seconds its head takes from the wound round to the shooter — a radian at look.speed, then its
  *  holds' settling —; its look there lasts as long as at the wound, to 2·shot.lookWound past
  *  body.reaction (the shot's look). */
@@ -228,7 +272,7 @@ test("a shot's look of 0.5 over the page's: its face turns from the page's way h
   const head = rankOf(ragdoll, 'head')
   ragdoll.lookAt(centreOf(ragdoll, head).addScaledVector(ASIDE, LOOK_FAR))
   after(body, Math.round(LOOKED / STEP))
-  fire(body, rankOf(ragdoll, 'chest'), CHEST_FRONT, [0, 0, BULLET], { look: HALF })
+  fire(body, rankOf(ragdoll, 'chest'), CHEST_FRONT, FROM_FRONT, { look: HALF })
   // To the wound for shot.lookWound, then to the shooter, straight ahead, till twice that past
   // body.reaction: read once its head has come round.
   after(body, Math.round((REACTION + tuned('shot.lookWound') + SWING) / STEP))

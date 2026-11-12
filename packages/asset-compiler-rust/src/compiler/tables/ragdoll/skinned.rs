@@ -218,8 +218,12 @@ pub(super) fn read(
         .map(|&(_, skin)| Ok((skin, joints(item(skins, skin, "skin")?, nodes.len())?)))
         .collect::<Result<BTreeMap<_, _>>>()?;
     let skeleton = choose(g, &joints_of, &pairs)?;
-    let mut points = vec![Vec::new(); skeleton.nodes.len()];
-    for &(mesh, skin) in &skeleton.pairs {
+    // Each skin's joints' bones and matrices, made once however many meshes it bends.
+    let mut skinned: BTreeMap<usize, (Vec<Option<usize>>, Vec<Mat4>)> = BTreeMap::new();
+    for &(_, skin) in &skeleton.pairs {
+        if skinned.contains_key(&skin) {
+            continue;
+        }
         let joints = &joints_of[&skin];
         let matrices = skinning(
             (g, bin),
@@ -230,10 +234,12 @@ pub(super) fn read(
         let bones: Vec<Option<usize>> = (joints.iter())
             .map(|joint| skeleton.rank.get(joint).copied())
             .collect();
-        let skin = Skin {
-            bones: &bones,
-            matrices: &matrices,
-        };
+        skinned.insert(skin, (bones, matrices));
+    }
+    let mut points = vec![Vec::new(); skeleton.nodes.len()];
+    for &(mesh, skin) in &skeleton.pairs {
+        let (bones, matrices) = &skinned[&skin];
+        let skin = Skin { bones, matrices };
         for primitive in values(item(values(g, "meshes")?, mesh, "mesh")?, "primitives")? {
             gather((g, bin), primitive, &skin, any, &mut points)?;
         }

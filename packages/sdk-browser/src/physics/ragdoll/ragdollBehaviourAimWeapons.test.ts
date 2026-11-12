@@ -146,3 +146,22 @@ test('one pistol named for both hands, aim(P1, -1) then aim(P2, 1): held once, b
   })
   assert.ok(off <= 2 * DEG, `its muzzle line ${deg(off)} off the right hand's point at most`)
 })
+
+/** How far off the point a weightless body's pistol line may stand as it ends its aim, rad: its
+ *  body floating where it stood; a pistol's 1 kg borne by its hand's hold alone sags it some 13°. */
+const WEIGHTLESS_OFF = 4 * DEG
+
+// What the body is asked to weigh is its own: the world's gravity still pulls what it holds.
+test("weightless, a pistol in its hand weighs as the world makes it: borne as the hand's own, its muzzle line stays on the point", async () => {
+  const body = await aimBody()
+  const { ragdoll, run } = body
+  ragdoll.act('weightless')
+  run.run(30)
+  const held = armed(body, 1, PISTOL)
+  const eye = centreOf(ragdoll, rankOf(ragdoll, 'head'))
+  const point = eye.add(wayTo(Math.PI / 4, 0).multiplyScalar(FAR))
+  ragdoll.aim(point, 1)
+  run.run(Math.round(AIMED / STEP))
+  const off = muzzleOff(run.poses[held], PISTOL, point)
+  assert.ok(off <= WEIGHTLESS_OFF, `its muzzle line ${deg(off)} off the point at the end`)
+})

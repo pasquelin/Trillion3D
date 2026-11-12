@@ -18,6 +18,7 @@ export type {
   OpenAiToolDefinition,
   Trillion3dTool,
 } from '../sdk-core/src/llm/types.ts'
+export { BLOOM_SCHEMA } from '../sdk-core/src/llm/bloomSchema.ts'
 export { CAMERA_POST_PROCESS_SCHEMA } from '../sdk-core/src/llm/cameraPostProcessSchema.ts'
 export type { CameraPostProcessFieldSchema } from '../sdk-core/src/llm/cameraPostProcessSchema.ts'
 export { checkRagdollAsset } from '../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
@@ -51,6 +52,7 @@ export type { MaterialBlend, MaterialBlendState } from '../sdk-core/src/llm/mate
 export { OBJECT_DEFAULTS_SCHEMA } from '../sdk-core/src/llm/objectDefaultsSchema.ts'
 export { PARTICLE_EMITTER_SCHEMA } from '../sdk-core/src/llm/particleEmitterSchema.ts'
 export { RAGDOLL_SCHEMA } from '../sdk-core/src/llm/ragdollSchema.ts'
+export { RAGDOLL_TUNING_DOCS } from '../sdk-core/src/llm/ragdollTuningDocs.ts'
 export type { SettingUnit } from '../sdk-core/src/llm/fieldUnits.ts'
 export { SKY_SCHEMA } from '../sdk-core/src/llm/skySchema.ts'
 export { SPRING_ARM_SCHEMA } from '../sdk-core/src/llm/springArmSchema.ts'

@@ -4,15 +4,15 @@
 //! `decomposeMatrix4`, its first scale negative when the matrix mirrors —; a child's position
 //! scaled by its parent's scale then turned by its parent's turn, the scales multiplied, the
 //! turns multiplied, a scale never entering a turn. A bone mirrored by a scale of `(-1, 1, 1)`
-//! (a right side mirrored in 3ds Max or Maya) keeps its turn: its capsule stands where the runtime
+//! (a right side mirrored as it was drawn) keeps its turn: its capsule stands where the runtime
 //! puts it, where axes taken from its world matrix would turn it half a turn about its y. Only the
 //! skeleton's nodes and the nodes above them are composed, each once, whatever else the scene
 //! holds.
 use super::*;
 use crate::compiler::source::node_transform::{declared_trs, local_matrix};
 use trillion3d_math::matrix::linear::decompose_trs;
-use trillion3d_math::vector::vec3::cross;
-use trillion3d_math::vector::vecn::{add, scale};
+use trillion3d_math::quaternion::{multiply, rotate};
+use trillion3d_math::vector::vecn::add;
 
 /// A position, a unit quaternion `(x, y, z, w)` and a scale.
 type Pose = ([f64; 3], [f64; 4], [f64; 3]);
@@ -22,24 +22,6 @@ pub(super) type Frame = ([f64; 3], [[f64; 3]; 3]);
 
 /// The pose of no turn, scale 1, at the origin.
 const IDENTITY: Pose = ([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
-
-/// The Hamilton product `a · b`: `b` turned, then `a`.
-fn multiply(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
-    let ([ax, ay, az, aw], [bx, by, bz, bw]) = (a, b);
-    [
-        aw * bx + ax * bw + ay * bz - az * by,
-        aw * by - ax * bz + ay * bw + az * bx,
-        aw * bz + ax * by - ay * bx + az * bw,
-        aw * bw - ax * bx - ay * by - az * bz,
-    ]
-}
-
-/// `v` turned by the unit quaternion `q`.
-fn rotate(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
-    let u = [q[0], q[1], q[2]];
-    let t = scale(cross(u, v), 2.0);
-    add(add(v, scale(t, q[3])), cross(u, t))
-}
 
 /// A node's own pose: its fields, or its `matrix` decomposed; a matrix no position, turn and scale
 /// make — of no scale on an axis, or sheared — keeps its position, unturned.

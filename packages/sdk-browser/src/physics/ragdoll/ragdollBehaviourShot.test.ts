@@ -7,14 +7,13 @@
 // push is all that turns it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import {
   centreOf,
   cross,
   dot,
+  G,
   minus,
-  personJoints,
   pointOf,
   STEP,
   tipOf,
@@ -23,7 +22,6 @@ import {
 import {
   at,
   jointOf,
-  massCentreOf,
   n,
   rankOf,
   tuned,
@@ -33,23 +31,24 @@ import {
 } from './ragdollBehaviourBody.fixture.ts'
 import {
   after,
+  ARM_FRONT,
+  ARMS_OFF,
   BULLET,
+  CHEST_FRONT,
   DEFAULT_REACTIONS,
   digestOver,
+  even,
   fire,
+  FROM_FRONT,
   shotBody,
-  type ShotBody,
 } from './ragdollBehaviourShot.fixture.ts'
 import { evenedMasses } from './ragdollMeasures.ts'
+import { massCentre } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
-/** Points struck, in their part's bone frame: the chest's front, the right upper arm's front. */
-const CHEST_FRONT = [0, 0.15, -0.13]
-const ARM_FRONT = [0.14, 0, -0.05]
-/** A bullet from in front: travelling back along `z`. */
-const FROM_FRONT = [0, 0, BULLET]
-const G = new Vector3(0, -9.81, 0)
+/** The test world's gravity, m/s². */
+const GRAVITY = new Vector3(0, -G, 0)
 
 test("a bare shot — every reaction 0, the arms the animation's — is a plain hit: the same poses 60 frames on", async () => {
   const shot = await shotBody()
@@ -60,17 +59,6 @@ test("a bare shot — every reaction 0, the arms the animation's — is a plain 
   assert.equal(digestOver(shot, 60), digestOver(hit, 60), 'the bare shot moved it otherwise')
 })
 
-/** Every part 5 kg — the masses the module keeps, the page's centre its own —, a person's joints. */
-const even = (asset: RagdollAsset): RagdollAsset => ({
-  parts: personJoints(asset).parts.map((part) => ({ ...part, mass: 5 })),
-})
-/** The centre of `body`'s even parts now. */
-const evenCentre = (body: ShotBody) => {
-  const sum = new Vector3()
-  body.ragdoll.parts.forEach((_, k) => sum.add(centreOf(body.ragdoll, k)))
-  return sum.multiplyScalar(1 / body.ragdoll.parts.length)
-}
-
 test("falling, shot with every reaction and a hand to the wound: its momentum gains the bullet's alone, ±5 %, a frame and half a second on", async () => {
   const body = await shotBody({ aloft: true, asset: even })
   body.ragdoll.damping = { linear: 0, angular: 0 }
@@ -79,9 +67,9 @@ test("falling, shot with every reaction and a hand to the wound: its momentum ga
   // The centre's velocity over the last of `frames` frames, m/s.
   const velocity = (frames: number) => {
     after(body, frames - 1)
-    const c = evenCentre(body)
+    const c = massCentre(body.ragdoll)
     after(body, 1)
-    return minus(evenCentre(body), c).multiplyScalar(1 / STEP)
+    return minus(massCentre(body.ragdoll), c).multiplyScalar(1 / STEP)
   }
   const before = velocity(1)
   const all = { snap: 1, spin: 1, guts: 1, knees: 1, look: 1 }
@@ -93,7 +81,7 @@ test("falling, shot with every reaction and a hand to the wound: its momentum ga
   ]) {
     const v = velocity(frames)
     const gained = minus(v, before)
-      .sub(G.clone().multiplyScalar(since * STEP))
+      .sub(GRAVITY.clone().multiplyScalar(since * STEP))
       .multiplyScalar(mass)
     const off = minus(gained, bullet).length()
     assert.ok(
@@ -105,9 +93,6 @@ test("falling, shot with every reaction and a hand to the wound: its momentum ga
 
 /** The way back to the shooter of a bullet from in front. */
 const TO_SHOOTER = new Vector3(-FROM_FRONT[0], -FROM_FRONT[1], -FROM_FRONT[2]).normalize()
-
-/** The fall's reflexes that pose the arms, off. */
-const ARMS_OFF = { brace: 0, protectHead: 0, windmill: 0 }
 
 /** Shot from in front on its right upper arm with `reactions`, and the same body shot bare: frame
  *  by frame for 0.6 s, how far the shoulder's joint and the chest's have turned past the bare
@@ -229,7 +214,7 @@ async function turned(aloft: boolean, role: 'upperArm' | 'chest', local: readonl
   const k = role === 'chest' ? rankOf(shot.ragdoll, 'chest') : rankOf(shot.ragdoll, 'upperArm', 1)
   const point = fire(shot, k, local, FROM_FRONT, { spin: 1 })
   fire(bare, k, local, FROM_FRONT, {})
-  const centre = massCentreOf(shot.ragdoll)
+  const centre = massCentre(shot.ragdoll)
   const moment = dot(cross(minus(point, centre), new Vector3(0, 0, BULLET)), UP)
   const inertia = yawInertia(shot.ragdoll, centre)
   const yaws: number[] = []

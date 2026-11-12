@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EVENT, EVENT_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
 import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
+import { reportThrown } from '../pageThrown.ts'
 import { emitContacts, leaveAll, type Touching } from './contacts.ts'
 
 /** A body in slot `id`, its handlers counted. */
@@ -24,7 +25,10 @@ test('no body listens: no pair listed, whatever the events', () => {
   const [a, b] = [bodyOf(1), bodyOf(2)]
   const touching: Touching = new Map()
   const physicsOf = (id: number) => (id === 1 ? a.physics : id === 2 ? b.physics : null)
-  const parts = { physicsOf, objectOf: () => null, touching, left: [] }
+  const parts = {
+    ...{ physicsOf, objectOf: () => null, partOf: () => null, struck: () => {} },
+    ...{ touching, left: [] },
+  }
   for (let n = 0; n < 100; n++) {
     emitContacts(words([EVENT.begin, 1, 2]), 0, 1, parts)
     emitContacts(words([EVENT.end, 1, 2]), 0, 1, parts)
@@ -41,7 +45,7 @@ test('a listening body’s pairs open and close with its events, each told leave
   const bodies = [null, a.physics, b.physics, c.physics]
   const parts = {
     ...{ physicsOf: (id: number) => bodies[id], objectOf: (id: number) => id },
-    ...{ touching, left: [] },
+    ...{ partOf: () => null, touching, left: [] },
   }
   emitContacts(words([EVENT.begin, 1, 2], [EVENT.begin, 3, 1]), 0, 2, parts as never)
   assert.deepEqual([...touching.get(a.physics)!], [2, 3])
@@ -52,4 +56,32 @@ test('a listening body’s pairs open and close with its events, each told leave
   leaveAll(parts as never)
   assert.deepEqual(a.heard, ['enter', 'enter', 'leave 2', 'leave 3'])
   assert.equal(touching.size, 0)
+})
+
+test('a pair that passes through each other is told enter and leave, never contact; a touch is told contact; a blow goes to its ragdoll, no body', () => {
+  const [a, b] = [bodyOf(1), bodyOf(2)]
+  for (const name of ['enter', 'contact', 'leave'] as const)
+    a.physics.on(name, () => a.heard.push(name))
+  const struck: [number, unknown][] = []
+  const reports: unknown[] = []
+  const parts = {
+    physicsOf: (id: number) => (id === 1 ? a.physics : id === 2 ? b.physics : null),
+    objectOf: (id: number) => id,
+    partOf: () => null,
+    struck: (part: number, by: unknown, report: unknown) => {
+      struck.push([part, by])
+      reports.push(report)
+    },
+    touching: new Map(),
+    left: [],
+  }
+  // Their channels overlap (or one is a sensor): the module's enter is an overlap.
+  emitContacts(words([EVENT.overlap, 1, 2], [EVENT.end, 1, 2]), 0, 2, parts as never)
+  assert.deepEqual(a.heard, ['enter', 'leave'], 'passed through: no contact')
+  emitContacts(words([EVENT.begin, 1, 2]), 0, 1, parts as never)
+  assert.deepEqual(a.heard.slice(2), ['enter', 'contact'], 'a real touch')
+  emitContacts(words([EVENT.struck, 1, 2]), 0, 1, parts as never)
+  assert.deepEqual(struck, [[1, 2]], "the part's ragdoll told the blow and what struck")
+  assert.deepEqual(reports, [reportThrown], "what the ragdoll's handlers throw is reported")
+  assert.equal(a.heard.length, 4, 'no body hears a blow')
 })

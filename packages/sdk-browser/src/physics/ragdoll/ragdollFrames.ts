@@ -83,12 +83,6 @@ export const samePose = (a: Frame, p: ArrayLike<number>, q: ArrayLike<number>) =
   a.q[2] === q[2] &&
   a.q[3] === q[3]
 
-/** Whether the numbers of `a` are exactly `b`'s: a frame's position, or its quaternion. */
-export function sameNumbers(a: ArrayLike<number>, b: ArrayLike<number>) {
-  for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return false
-  return true
-}
-
 /** Copies the position `p` and quaternion `q` into `to`. */
 export function copyPose(to: Frame, p: ArrayLike<number>, q: ArrayLike<number>) {
   for (let k = 0; k < 3; k++) to.p[k] = p[k]
