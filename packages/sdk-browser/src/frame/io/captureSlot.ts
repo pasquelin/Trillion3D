@@ -5,10 +5,10 @@ import type { WebgpuCaptureState } from '../backend/state/capture.ts'
 
 /**
  * THE CAPTURE SLOT: one capture holds the engine at a time — one drawing aside (`captureAside`), or
- * a `capture.surface` result the page has not disposed —, and another is refused
+ * a result of the explorer's `captureSurfaceView` not disposed —, and another is refused
  * (`SURFACE_CAPTURE_BUSY`, `assertCaptureReady`). It is taken in the step that checks it, never
  * after an await: every capture calls `captureAside` in the step of its check, and a
- * `capture.surface` result holds it before its drawing lets it go. The engine's own captures, a
+ * `captureSurfaceView` result holds it before its drawing lets it go. The engine's own captures, a
  * sky light's scene and the reflection captures, looked at as the main view's image is submitted
  * and started once the step that submitted it is over — the views drawn beside it, the page's own
  * code after its `render()` and a capture it asks there come first (`skyLightSubmitted`) —, wait
@@ -29,7 +29,7 @@ export function captureSlotFree(rt: { capture: WebgpuCaptureState }) {
   return !taken
 }
 
-/** The slot let go — a capture aside over, a `capture.surface` result disposed —: an engine capture
+/** The slot let go — a capture aside over, a `captureSurfaceView` result disposed —: an engine capture
  *  that found it held is due, and the views are drawn once for the look that starts it. Nothing
  *  while none waits, or the slot is held again. */
 export function captureSlotFreed(rt: {
@@ -113,8 +113,8 @@ export async function waitOutCaptures(capture: WebgpuCaptureState, redraw: () =>
  *  as every wait (`waitOutCaptures`, `waited` the captures already waited) —; its caller looks again
  *  as it resumes, and takes the slot in the step that finds none (`assertCaptureReady`): a page's
  *  capture asked in the step of an image whose look found an engine capture due takes it first. A
- *  `capture.surface` result the page keeps is none under way: a second capture is refused as ever,
- *  its dispose the page's. */
+ *  result of the explorer's `captureSurfaceView` kept is none under way: a second capture is
+ *  refused as ever, its dispose the caller's. */
 export const waitForSlot = (capture: WebgpuCaptureState, waited: number) =>
   waitOutCaptures(capture, NOTHING, waited)
 
