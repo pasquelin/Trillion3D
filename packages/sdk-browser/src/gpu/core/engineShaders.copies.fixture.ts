@@ -15,6 +15,10 @@ import { ptFinishProgram, ptTraceProgram } from '../../lighting/pathTracing/trac
 import { shadeHitProgram } from '../../lighting/pathTracing/shadeHitWgsl.ts'
 import { blendShader } from '../../blend/shader.ts'
 import { blendFrontShader } from '../../blend/frontStageWgsl.ts'
+import { blendObjectShadowShader } from '../../blend/objectShadow/objectShadowWgsl.ts'
+import { blendRadianceMarkShader } from '../../blend/radianceMarkWgsl.ts'
+import { transmitWgsl } from '../../blend/transmission/transmitWgsl.ts'
+import { waterWgsl } from '../../blend/water/waterStageWgsl.ts'
 import { dagSelectionShader } from '../../geometry/dag/shader/shader.ts'
 import { treeLeavesWgsl } from '../../placement/tree/treeLeavesWgsl.ts'
 import { vsmRenderCandidatesWgsl } from '../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts'
@@ -40,13 +44,25 @@ function copyGraph(transparent = false) {
   return program
 }
 
+/** A single-layer water whose colour is its copy's random number. */
+function copyWater() {
+  const g = material.graph('surface')
+  g.output('baseColor', g.multiply(g.constant(0.1, 0.3, 0.5), g.perInstanceRandom()))
+  g.output('scatteringCoefficients', g.constant(0.01, 0.02, 0.03))
+  const program = programOf({ graph: g, transparent: true })
+  if (!isProgram(program)) throw new Error('the copy water fixture does not compile')
+  return program
+}
+
 /** The programs of a session that draws copies, each over graphs that read what a copy carries, and
  *  its culls: the camera's cut, with and without its clip plane, the tree's leaves, the shadow
- *  maps' casters. */
+ *  maps' casters; the translucent stages whose interpolants carry a copy's lane — the module, the
+ *  front, the object shadow, the radiance mark, the transmissive and the water stages. */
 export function copyShaders(): Record<string, string> {
   const rasters = foliageRasters()
   const rays = sceneMaskProgramsOf(rasters, true)
-  const blended = [copyGraph(true)]
+  const blended = [copyGraph(true)],
+    waters = [copyWater()]
   return {
     DECODE_SHADER_COPIES: decodeSource(true),
     RASTER_MASKED_COPIES: rasterSource(cameraMasks(rasters)),
@@ -59,6 +75,13 @@ export function copyShaders(): Record<string, string> {
     PT_SHADE_HITS_COPIES: shadeHitProgram(copyGraph().compiled, false, true),
     PT_SHADE_HITS_COPY_GRAPH: shadeHitProgram(copyGraph().compiled),
     BLEND_GRAPH_COPIES: blendShader({}, { graphs: blended }),
+    BLEND_TRANSMIT_COPIES: blendShader(
+      {},
+      { stage: transmitWgsl({}, false, blended), graphs: blended },
+    ),
+    BLEND_WATER_COPIES: blendShader({}, { water: waterWgsl({}, waters), graphs: waters }),
+    BLEND_OBJECT_SHADOW_COPIES: blendObjectShadowShader(undefined, blended),
+    BLEND_RADIANCE_MARK_COPIES: blendRadianceMarkShader(undefined, blended),
     FRONT_STAGE_GRAPH_COPIES: blendFrontShader(2, undefined, blended),
     DAG_SELECTION_COPIES: dagSelectionShader(false, true),
     DAG_SELECTION_CLIP_COPIES: dagSelectionShader(true, true),
