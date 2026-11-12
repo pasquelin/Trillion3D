@@ -11,8 +11,9 @@ import { isRecord, type Refuse } from '../../contracts/nameMatch.ts'
  * another field beside it costs the sky's settings, never the cube's size (`SKY_MODULE.data`) —, so
  * numbers written into it after it is set are not seen; another array is another cube, read through
  * and made again. A page that changes a cube gives a new array (the ambient cubemap's switch, given
- * its cube again, reads it again: `renewSkyLightCubemap`). The engine makes the texture of it, and
- * keeps it while the cube is the same.
+ * its cube again, reads it again: `renewSkyLightCubemap`). A saved world reads its cubes back as
+ * `Float32Array`s made once. The engine makes the texture of it, and keeps it while the cube is the
+ * same.
  *
  * A blend (`SkyLightCubemapBlend`) mixes the source with a second cube by `fraction`, for a sky
  * lighting that moves between two times of the day: 0 is the source alone, 1 the destination alone,

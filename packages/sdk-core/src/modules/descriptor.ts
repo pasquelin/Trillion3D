@@ -128,3 +128,25 @@ export function mergeModuleParts(
   }
   return merged
 }
+
+/** `holder` with the field at `keys` passed through `read`, the objects on its way copied; as it
+ *  is where the way stops short. */
+function withField(holder: unknown, keys: readonly string[], read: (value: unknown) => unknown) {
+  const [key, ...rest] = keys
+  if (!isRecord(holder) || !Object.hasOwn(holder, key!)) return holder
+  const value: unknown = holder[key!]
+  return { ...holder, [key!]: rest.length ? withField(value, rest, read) : read(value) }
+}
+
+/** `option` with each field `descriptor` declares as data (`ModuleDescriptor.data`) passed through
+ *  `read`, the objects on its way copied, the others kept: a saved world's word, its data saved as
+ *  arrays of numbers, hands them back as the arrays the module reads (`Float32Array`). */
+export function withModuleData(
+  descriptor: ModuleDescriptor,
+  option: ModuleOption,
+  read: (value: unknown) => unknown,
+): ModuleOption {
+  let held: unknown = option
+  for (const path of descriptor.data ?? []) held = withField(held, path.split('.'), read)
+  return held as ModuleOption
+}
