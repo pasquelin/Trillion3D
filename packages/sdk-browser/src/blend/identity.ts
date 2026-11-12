@@ -17,6 +17,8 @@ export type BlendViewGroups = {
   identity: WebgpuBindIdentity
   sharedGroups: (GPUBindGroup | undefined)[]
   filteredGroups: (GPUBindGroup | undefined)[]
+  /** The same group on the layouts of the water's shading and composite, which hold the part of it each reads (`waterBlendGroup`). */
+  waterGroups: { shade: (GPUBindGroup | undefined)[]; composite: (GPUBindGroup | undefined)[] }
   /** How the programs the entries were listed for read their object's shadow: the list is made again when the programs in place read it otherwise (`followBlendWorld`). */
   read?: ObjectShadowAtlasRead
   /** Whether the layout the entries were listed for holds the shadow pool's edge bounds (`holdsShadowEdges`): likewise. */
@@ -40,6 +42,7 @@ export function blendGroupsOf(rt: WebgpuPagesRuntime) {
         identity: createWebgpuBindIdentity(BLEND_IDENTITY_DEPTH),
         sharedGroups: [],
         filteredGroups: [],
+        waterGroups: { shade: [], composite: [] },
         edges: false,
       }),
     )
@@ -105,7 +108,7 @@ export function blendEntries(rt: WebgpuPagesRuntime) {
 export function voidStaleBlendGroups(rt: WebgpuPagesRuntime, lighting: BlendLighting) {
   const { vis, blendState } = rt,
     groups = blendGroupsOf(rt),
-    { identity, sharedGroups, filteredGroups } = groups
+    { identity, sharedGroups, filteredGroups, waterGroups } = groups
   blendState.lighting = lighting
   const edges = holdsShadowEdges(vis.blendBindGroupLayout)
   if (groups.read !== vis.blendPipelines?.objectShadowRead || groups.edges !== edges) {
@@ -118,4 +121,5 @@ export function voidStaleBlendGroups(rt: WebgpuPagesRuntime, lighting: BlendLigh
   const { slot } = identity
   sharedGroups[slot] = undefined
   filteredGroups[slot] = undefined
+  waterGroups.shade[slot] = waterGroups.composite[slot] = undefined
 }

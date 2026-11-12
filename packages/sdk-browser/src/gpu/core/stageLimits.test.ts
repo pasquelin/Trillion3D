@@ -28,21 +28,15 @@ import { NO_WPO } from '../../materials/graph/wpoProgram.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { BLEND_SHADERS } from './engineShaders.blend.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { limitOf, stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
+import { stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
 import { BLEND_BINDINGS } from '../bind/bindLayout.ts'
-import { BLEND_TEXTURE_FEATURES } from './stageStorage.ts'
 import { withinDefaults } from './stageLimits.fixture.ts'
 
-test('the engine asks no more sampled textures a stage than WebGPU guarantees', () => {
-  // Sixteen everywhere; the seventeenth only where the blends read the rectangle lights' pictures (`blend/rectPictures.test.ts`), and six more where the
-  // forward programs reflect the scene (`grantsTranslucentReflection`), then the packed table and the atlas of the blends' own object shadow and the depth texture of the sorted
-  // translucency's collect group (`objectShadowRead.ts`).
-  assert.equal(
-    WEBGPU_REQUIRED_LIMITS.maxSampledTexturesPerShaderStage,
-    limitOf('maxSampledTexturesPerShaderStage') +
-      BLEND_TEXTURE_FEATURES.reduce((sum, { count }) => sum + count, 0),
-  )
-  assert.equal(WEBGPU_REQUIRED_LIMITS.maxSampledTexturesPerShaderStage, 26)
+test('the engine asks every sampled texture a stage its adapter offers', () => {
+  // Sixteen everywhere; past them each optional reader of a stage is granted where the device holds it (`BLEND_TEXTURE_FEATURES`, the
+  // rectangle lights' pictures, the scene's reflection, the object shadow's read) and the water's passes are counted against the grant
+  // (`blend/water/waterFit.test.ts`): an ask of its own, below a stage's need, left a device short of what its adapter offered.
+  assert.equal(WEBGPU_REQUIRED_LIMITS.maxSampledTexturesPerShaderStage, Infinity)
 })
 
 /** Every key a frame can ask the lighting's passes for: both list widths, each set of the six cuts of the lights and each state of the
@@ -201,9 +195,9 @@ function waterGraph() {
 test("the stages that read the water's exclusion volumes hold the eight storage buffers WebGPU guarantees a fragment stage", async () => {
   // The water's three passes, the front's cut stage of every output and the object shadow's, in a world that holds a volume: the
   // table a texture, past the blend group's eight none. Granted past WebGPU's defaults here, counts of their own: the sampled
-  // textures (the water's shading binds thirty where the forward programs reflect the scene), the storage textures (the lit front
-  // layer's tile mark is a fifth) and a vertex stage's ninth storage buffer (the water group's tile list, past the blend group's
-  // eight); the fragment stage holds WebGPU's eight, the blends' edge bounds not granted, every other limit WebGPU's.
+  // textures (the water's passes are counted against them, `blend/water/waterFit.test.ts`), the storage textures (the lit front
+  // layer's tile mark is a fifth) and a vertex stage's ninth storage buffer; the fragment stage holds WebGPU's eight, the blends'
+  // edge bounds not granted, every other limit WebGPU's.
   const { device, pipelineLayouts: layouts } = fakeDevice({
     limits: {
       maxSampledTexturesPerShaderStage: 64,
