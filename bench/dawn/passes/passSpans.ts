@@ -27,7 +27,8 @@ export type TimedPass = {
   work: PassWork
 }
 /** A frame's passes, the union of their spans, the idle between them, and the window they lie in;
- *  `complete` false when the engine timed one of them itself. */
+ *  `complete` false when the engine timed one of them itself, or when one that encoded work wrote
+ *  one timestamp of its two (`passTimer.ts`): its total is then not the frame's. */
 export type FrameGpu = {
   passes: TimedPass[]
   unionMs: number
