@@ -4,7 +4,9 @@
 // change is read against the image before (`BankedRoot.moved`), not against the clock's step
 // before. Red without it: a track that ended while frames were not drawn told nothing, so its
 // shadows kept the pose of the last image drawn; and an image with no step, after a moving one,
-// told the change once more.
+// told the change once more. A crowd's state is decided for every view on screen, the finest any
+// asks (`votersOf`, `animatesForAny`). Red without it: two still views on either side of its screen
+// size switched it at each image, which told a change each time.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -25,28 +27,31 @@ import { createDeformationFrame } from './frame.ts'
 import { updateWebgpuDeformation } from './webgpuFrame.ts'
 import { deformationRuntime, unitRoot } from './deformationRuntime.fixture.ts'
 
-/** A view from 5 units away. */
-const CAM = {
-  projection: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-  eye: [0, 0, 5],
-} as unknown as EngineCamera
+/** A view looking at the origin from `distance` units away, under no projection's scale. */
+const camAt = (distance: number) =>
+  ({
+    projection: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+    eye: [0, 0, distance],
+  }) as unknown as EngineCamera
 
-/** One unit cube playing the one track of a bank — a second long, looping where `looping` — on
- *  the deformation's runtime (`deformationRuntime`). `image` steps the world by each of its seconds,
- *  then draws an image's deformation: the boxes its shadows are told of. */
-function crowd(looping: boolean) {
+/** One unit cube playing the one track of a bank — a second long, looping where `looping`, of
+ *  screen size `size` (negative: it animates at any distance, `animates`) — on the deformation's
+ *  runtime (`deformationRuntime`), whose main view looks through `main` and whose persistent views
+ *  through `beside`. `drawn` steps the world by each of its seconds, then draws the deformation of
+ *  an image of the view at `cam`: the boxes its shadows are told of; `image` an image of the main
+ *  view. */
+function crowd(looping: boolean, size = -1, main = camAt(5), beside: EngineCamera[] = []) {
   const decoded: DecodedBanks = {
     bakes: [{ joints: 1, frames: 25, inverseAt: 0, keysAt: 12, rate: 24 }],
     items: [
-      // A negative screen size: it animates at any distance (`animates`).
       {
         bake: 0,
         looping,
         position: 0,
         playRate: 1,
-        minScreenSize: -1,
+        minScreenSize: size,
         mesh: 0,
-        bounds: new Float64Array(6),
+        bounds: new Float64Array([-1, -1, -1, 1, 1, 1]),
       },
     ],
     pool: new Float32Array(0),
@@ -69,17 +74,19 @@ function crowd(looping: boolean) {
     update: () => frame.update(),
   }
   const { rt, changed } = deformationRuntime(world, frame, [root], { vis: { deformation } })
-  Object.assign(rt, { context: {} })
-  return (...steps: number[]) => {
+  const views = { main: { cam: main }, persistent: beside.map((cam) => ({ cam })) }
+  Object.assign(rt, { context: {}, views })
+  const drawn = (cam: EngineCamera, ...steps: number[]) => {
     for (const seconds of steps) advanceBankClocks(scene, seconds)
     const before = changed.length
-    updateWebgpuDeformation(rt, CAM)
+    updateWebgpuDeformation(rt, cam)
     return changed.length - before
   }
+  return { drawn, image: (...steps: number[]) => drawn(main, ...steps), tracks }
 }
 
 test('a track that ends while frames are not drawn stales its crowd’s shadows at the first image drawn after, once; a finished track stales nothing more', () => {
-  const image = crowd(false)
+  const { image } = crowd(false)
   // Its first image reads the track (its rest pages before), then its seconds 0.25 and 0.5.
   const playing = [image(0.25), image(0.25), image(0.25)]
   // Four steps between two images: 0.75, then its end, held twice: its clock's step before stands.
@@ -88,6 +95,22 @@ test('a track that ends while frames are not drawn stales its crowd’s shadows 
 })
 
 test('an image with no step stales nothing, whatever the step before it moved', () => {
-  const image = crowd(true)
+  const { image } = crowd(true)
   assert.deepEqual([image(0.25), image(0.25), image(), image()], [1, 1, 0, 0])
+})
+
+test('two still views on either side of a crowd’s screen size both draw it, and its shadows hold it, as the nearer one asks: no image tells a change; a view that crosses the size tells one', () => {
+  // Of screen size 0.5 it animates from 2 units away, not from 10 (`animates`).
+  const near = camAt(2),
+    far = camAt(10)
+  const { image, drawn, tracks } = crowd(false, 0.5, near, [far])
+  // Its track ended before the first image, which reads it (its rest pages before).
+  assert.equal(image(0.25, 0.25, 0.25, 0.25, 0.25, 0.25), 1)
+  const turns = [drawn(far, 0.25), image(0.25), drawn(far, 0.25), image(0.25)]
+  assert.deepEqual(turns, [0, 0, 0, 0], 'neither view switches it')
+  assert.equal(tracks.moved, false, 'and the distant lamps’ watch reads no change')
+  // The near view moves away past the size: one change, then none.
+  const eye = near.eye as number[]
+  eye[2] = 10
+  assert.deepEqual([image(0.25), drawn(far, 0.25), image(0.25)], [1, 0, 0])
 })
