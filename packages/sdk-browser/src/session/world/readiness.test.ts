@@ -16,9 +16,9 @@ import { awaitViewPages } from './session.ts'
 import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
 import { spliceAll } from '../../../../math/src/sequence/lists.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { handingOf, type ImageWait } from './readiness.ts'
+import { drawableOf, handingOf, type ImageWait } from './readiness.ts'
 import { LIVE_MS } from './residentWait.ts'
-import type { WorldRuntimeParts } from './runtimeParts.ts'
+import type { WorldReopens, WorldRuntimeParts } from './runtimeParts.ts'
 
 const fail = (error: unknown) => assert.fail(String(error))
 
@@ -117,4 +117,31 @@ test('a wait for the image waits on the hand-overs it first saw, LIVE_MS at most
   assert.equal(handingOf(parts, long), false, 'never past LIVE_MS of its own time')
   state.disposed = true
   assert.equal(handingOf(parts, {}), false, 'nor once its world is gone')
+})
+
+// A wait for the world's image waits for the coarser levels asked once its scene's resolution and
+// joins were first through (`onItsWay`): a page that keeps adding meshes faster than they refine —
+// here each refinement, as it ends, followed by another — ends its wait once those are over.
+test('a wait for the image waits for the refinements asked as it first looked, not those asked since', async () => {
+  const refinements = { asked: 1, over: 0 }
+  let looks = 0
+  const cuts = {
+    get asked() {
+      return refinements.asked
+    },
+    through: (asked: number) => {
+      if (refinements.over >= asked || ++looks > 10) return undefined
+      return Promise.resolve().then(() => void (refinements.over++, refinements.asked++))
+    },
+  }
+  const session = { frameWaits: async () => {} }
+  const parts = {
+    state: { disposed: false, explorer: session },
+    contents: { joining: undefined, cuts },
+    inputs: {},
+    resolves: { running: null },
+  } as unknown as WorldRuntimeParts
+  const reopens = { running: null } as unknown as WorldReopens
+  assert.equal(await drawableOf(parts, reopens, () => {}), session)
+  assert.equal(looks, 1, 'the one asked as it looked waited for, none asked since')
 })

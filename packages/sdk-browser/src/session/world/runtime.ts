@@ -239,7 +239,7 @@ function runtimeHandle(
     opened: () => openedOf(parts, reopens),
     /** The session once it reflects every change made so far, one opened if need be; null when
      *  none can open (`drawableOf`). What every wait for the world's image goes through. */
-    drawable: () => drawableOf(parts, reopens, () => beforeFrame()),
+    drawable: (wait?: ImageWait) => drawableOf(parts, reopens, () => beforeFrame(), wait),
     /** Whether `wait`, its view's pages drawn, still waits on a mesh's hand-over (`handingOf`). */
     handing: (wait: ImageWait) => handingOf(parts, wait),
     /** A frame, `ahead` stepping first: drawn now, or once the world can (`frames/askedFrame.ts`). */

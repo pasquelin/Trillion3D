@@ -56,6 +56,7 @@ test('a static mesh draws first on one level, then on its coarser levels, its we
   assert.equal(first.runtime.primitive.structure!.groups.length, 0)
   await cuts.refined()
   assert.deepEqual(reread, [mesh], 'the contents read it again')
+  assert.equal(cuts.asked, 1, 'refined once, asked as the mesh wears it')
   assert.deepEqual(heard, [], 'its scene link — its physics — hears no change: no triangle changed')
   const refined = (await cuts.of(mesh))!
   assert.notEqual(refined, first)
