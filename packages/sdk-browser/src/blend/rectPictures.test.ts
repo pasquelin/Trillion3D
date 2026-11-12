@@ -92,7 +92,10 @@ test('on a device granting 16 only the display-filtered pipelines go without the
 
 test('the two layouts come from one builder: one layout where the device grants the seventeenth, two where it grants sixteen', () => {
   const layouts = (sampled: number) =>
-    blendGroupLayouts(fakeDevice({ limits: { maxSampledTexturesPerShaderStage: sampled } }).device)
+    blendGroupLayouts(
+      fakeDevice({ limits: { maxSampledTexturesPerShaderStage: sampled } }).device,
+      false,
+    )
   const [small, large] = [layouts(16), layouts(17)]
   assert.equal(small.pictures, false)
   assert.notEqual(small.full, small.filtered)

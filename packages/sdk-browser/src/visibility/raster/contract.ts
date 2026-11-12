@@ -1,4 +1,8 @@
 import { DAG_CLUSTER_VERTICES } from '../../../../sdk-core/src/page/format.ts'
+import {
+  readRasterSetting,
+  type RasterOptions,
+} from '../../../../sdk-core/src/contracts/rasterOptions.ts'
 import { WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 
 /**
@@ -6,7 +10,7 @@ import { WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
  *
  * THE SPLIT IS PER CLUSTER, as the cut hands clusters to the rasters: a cluster whose longest
  * edge, projected at the nearest point of its level-of-detail sphere, stays under
- * `hardwareRasterEdgePixels` (32 by default)
+ * `hardwareRasterEdgePixels` (32 by default, held to 64: `softwareEdgePixels`)
  * and whose box crosses neither the near nor the far plane is rastered here, in compute; every
  * other one by the hardware raster, which clips (`../../geometry/dag/shader/visibleWgsl.ts`: the
  * cut decides it where it appends the cluster to its list). Lines, sprites and voxel bricks, which
@@ -21,9 +25,18 @@ import { WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
  *  to before its edges are set up — the hardware rasterizers' own. */
 export const SUBPIXEL_SAMPLES = 256
 /** The widest pixel box a triangle setup keeps, past its first pixel: 64 pixels a side, the
- *  bound the cluster split already holds a software triangle under (its edges stay below the
- *  32-pixel threshold). */
+ *  bound the cluster split holds a software triangle under (`softwareEdgePixels`). */
 export const MAX_SPAN = 63
+/**
+ * The projected edge, in pixels, from which a cluster goes to the hardware raster, the camera's
+ * cut (`judgement.ts`) and the shadow views' (`../../lighting/shadows/vsm/frame/vsmRasterScene.ts`)
+ * alike: the `hardwareRasterEdgePixels` setting, held to the widest box the triangle setup keeps
+ * (`MAX_SPAN` + 1, 64 pixels). Every edge of a software cluster projects under it, so its
+ * triangles' boxes stay within the setup's; a setting above it, read as written, sent clusters of
+ * wider triangles to the software raster, which drew none of their pixels past the 64th.
+ */
+export const softwareEdgePixels = (rt: { readonly context: RasterOptions }) =>
+  Math.min(readRasterSetting(rt, 'hardwareRasterEdgePixels'), MAX_SPAN + 1)
 /** Vertices a group holds in its memory at once: the most an encoded cluster has. A row with more
  *  — an older cache's, or one that is not a quantized page — transforms the corners of each
  *  triangle as it sets it up. */
@@ -60,6 +73,12 @@ export const MODE_DEPTH = 0,
 
 /** Entry-point name of the software raster in a mode: one rule, both sides read it. */
 export const rasterEntry = (mode: number) => (mode === MODE_ID ? 'clusterIds' : 'clusterDepth')
+
+/** The camera raster's binding of the image's final depth — the pyramid's level 0, which the
+ *  identifier phase reads (`rasterPasses`, `./pixelWgsl.ts`) on a device without the 64-bit word —:
+ *  past the numbers of the small triangles' group (`SMALL_BINDINGS`), which the cards' raster binds
+ *  too without it. */
+export const RASTER_FINAL_DEPTH = 17
 
 /**
  * A pass's lists of clusters in the lists buffer, written by the bins (`../bins/binsWgsl.ts`). The

@@ -130,21 +130,26 @@ test('the word format writes the text the passes held before the setting existed
   // Re-pinned 30/10: no commit since the last pin touches the surface cache or `lightAtlasFormat.ts`; the programs moved with shared libraries (the distance field's control word `CONTROL.updated`, the reflections' census, the traced volumetric fog).
   // Re-pinned 05/11: `traced` changed for the scene trace's carded panes (`ST_MEET_CARDED`, `stLeavesOut`): a ray asked to meet them stops on a pane the cards hold.
   // Re-pinned 10/11: trace, traced, rays, scene, sceneFog, mesh and gi light their hits by the scene's lights, whose rect now reads its barn doors (`rectBarnDoorsWgsl.ts`) and whose classic filter its sharpen (`pcfWgsl.ts`): not the word format.
+  // Re-pinned 12/11, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` and the cache trace's light codec unmoved since 10/11): ec34fe7008
+  // turned the cache's dither on the noise's clock (`cacheDither` reads `bounce.frame.x` in `CACHE_WORDS_WGSL`), which every program here lists — the
+  // cache's own (fixup, filter, whose map filter's noise turned too, trace, splat, traced, these two with the probes' ray `probeRayWgsl`), the field's
+  // maps and gather (`mapsWgsl.ts`, `gatherWgsl.ts`), and the screen probes' stages and the translucency GI's trace through `spCacheRead` (rays, scene,
+  // sceneFog, mesh — the scene stage's program with the meshes' blocks —, stage, gi); scene, sceneFog and mesh moved with a7a1029dca too (`spHitHistory`).
   assert.deepEqual(got, {
-    fixup: '0411aa1e53d0b225',
-    filter: 'f024b1af33bf1589',
-    trace: 'a87b8bafc5dceb68',
-    splat: '473592ed72ba005a',
-    traced: 'c07bef3511c3aa68',
-    irradiance: '4eb05766700c31a1',
-    occlusion: '2de7987c64298271',
-    gather: 'a0f4dd79eeeed8a6',
-    rays: 'd6356c524ef62427',
-    scene: '0cee2c66b72b818c',
-    sceneFog: 'a11afa41f0b0cdc1',
-    mesh: 'ed673df95780cfe5',
-    stage: '83742f13574c26dd',
-    gi: '190cc7ed536f6d18',
+    fixup: '5beca542a4087e1a',
+    filter: '1e8cd66b5ae32a27',
+    trace: '6930cbdc7fe04ef4',
+    splat: 'af39e85846afbc6f',
+    traced: '44f9fbac9c45daaf',
+    irradiance: '7ade97bf66cb3324',
+    occlusion: '5a1b9a8785b7fc7d',
+    gather: 'e94a3014a1d6fcfc',
+    rays: '33c076105ae513de',
+    scene: '46f3af25e22072da',
+    sceneFog: 'f611534b10fffa02',
+    mesh: '49a38569bc84d15f',
+    stage: 'f230945def8d60cf',
+    gi: '90ac31ae217e6acd',
     entries: '3f5f33300a071b40',
     formats: '1f3697191cf3afc0',
   })

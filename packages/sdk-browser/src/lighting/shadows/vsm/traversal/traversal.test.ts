@@ -24,6 +24,8 @@ import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { SUNS_LAYOUT } from '../layout.fixture.ts'
 import { LIMITS, sunSet } from './traversal.fixture.ts'
 import { countedRequests } from '../../../../gpu/core/selection.fixture.ts'
+import { writtenBytes } from '../../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { viewWord } from '../../../../geometry/dag/viewLayout.ts'
 
 const LAYOUT = SUNS_LAYOUT
 const CULL = vsmRenderCullWgsl(LAYOUT)
@@ -217,4 +219,38 @@ test('the descent lists a view for each mip of each map of a light that has a pa
   ])
   // The views of the maps 0 to 3: the pass's own; the map 5 belongs to another.
   assert.deepEqual([0, 1, 2].map(run.heldHere), [true, true, false])
+})
+
+// A frame's descent is written into what its set holds, nothing made a frame: the cut's uniform words
+// copied one by one, never a view of its block; the views' count cleared at the word its list starts.
+test('the descent copies the cut’s words without a view of them and clears its views’ count where their list starts', () => {
+  const { fake, res, raster, lights } = sunSet()
+  const { block } = raster.scene.descent.info
+  for (let k = 0; k < block.length; k++) block[k] = 1000 + k
+  ;(block as { subarray: unknown }).subarray = () => assert.fail('a view of the cut’s block')
+  for (let f = 0; f < 2; f++)
+    encodeVsmRender(raster.encoder, res, { device: fake.device, lights }, raster.scene)
+  const labelled = (label: string) => (buffer: GPUBuffer) =>
+    (buffer as unknown as { label: string }).label === label
+  const uniform = fake.writes.filter((w) => labelled('vsm.descent.uniform')(w.buffer))
+  assert.equal(uniform.length, 2, 'the block written each frame')
+  const words = new Uint32Array(Uint8Array.from(writtenBytes(uniform.at(-1)!)).buffer)
+  // The words the descent writes over the cut's (`writeBlock`); every other one is the cut's.
+  const own = [
+    'queueCap',
+    'candCap',
+    'nodeBudget',
+    'listCap',
+    'occlusion',
+    'cullOff',
+    'filterBase',
+  ] as const
+  const descents = new Set(own.map((name) => viewWord(name)))
+  for (let k = 0; k < words.length; k++)
+    if (!descents.has(k)) assert.equal(words[k], 1000 + k, `word ${k}`)
+  const cleared = fake.clears.filter((c) => labelled('vsm.descent.work')(c.buffer))
+  assert.deepEqual(
+    cleared.map(({ offset, size }) => [offset, size]),
+    [0, 1].map(() => [FRAME_COUNTERS * 4, 4]),
+  )
 })

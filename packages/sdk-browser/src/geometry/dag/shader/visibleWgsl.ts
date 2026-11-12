@@ -29,7 +29,8 @@ import { DAG_INF } from './infDecl.ts'
  * not been measured yet (its slot of `edges`, zero), a cluster with no box, a box that crosses
  * the near or the far plane or reaches behind the view's clip plane (the hardware stages cut it,
  * the software raster cannot), or an edge that, seen at the nearest point of the cluster's
- * level-of-detail sphere, spans `hardwareRasterEdgePixels` or more:
+ * level-of-detail sphere, spans `hardwareRasterEdgePixels` (held to 64: `softwareEdgePixels`,
+ * `../../../visibility/raster/contract.ts`) or more:
  * `projected < scale · edge · hardwareEdge`, `projected` the sphere's smallest edge scale
  * (`sphereEdges`), `scale` the placement's greatest axis scale, `hardwareEdge` the view's pixels per
  * unit at depth one over that threshold. A cluster whose vertices move — a dynamic geometry, a

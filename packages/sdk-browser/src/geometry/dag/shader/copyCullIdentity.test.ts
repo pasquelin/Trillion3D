@@ -15,9 +15,10 @@ import { SCENE_CULL_WGSL } from '../../../lighting/rays/sceneTrace/sceneCullWgsl
 import { TREE_LEAVES_WGSL, treeLeavesWgsl } from '../../../placement/tree/treeLeavesWgsl.ts'
 
 test('a session that draws no copy runs its cut’s and its casters’ texts, and develop’s for the rays and the leaves', () => {
+  // The plain cut holds the asked rows' and the floor's code (`askingWgsl.ts`, `floorWgsl.ts`).
   assert.equal(
     textsDigest([dagSelectionShader(false), dagSelectionShader(true)]),
-    '64a61e68e985d7b131ffad97e3dbb3c3c761847dab68692f774430913f22a16e',
+    '887a46a8cd526bebaaad35e1616160a03173726f29399d3152900df4acda0a93',
     'the camera’s cut',
   )
   assert.equal(

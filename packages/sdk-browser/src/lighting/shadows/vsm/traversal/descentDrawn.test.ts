@@ -1,4 +1,4 @@
-// What the shadow views' descent asks of a node before it opens it (`traversalWgsl.ts`,
+// What the shadow views' descent asks of a node before it opens it (`descentDrawnWgsl.ts`,
 // `vsmDescentNotDrawn`) is what the cull asks of each cluster under it (`../render/renderCullWgsl.ts`):
 // in the dynamic layer, the clip depths within the map's dynamic depth range; on a page to draw of the
 // layer, over a receiver of the map's cover where the layer is not the static one. The node's box
@@ -37,7 +37,8 @@ function notDrawn(
       descentMip: () => 2,
       vsmRootCount: () => 8,
       vsmRootWords: () => ({ word, viewBits: 0, disableSq: 0, deformReach: 0 }),
-      vsmStalePixels: () => [0, 0, 1, 1],
+      vsmMipPixels: () => [0, 0, 1, 1],
+      vsmClipToStaleRect: (pixels: number[]) => pixels,
       vsmTouchesMappedPixels: (...a: unknown[]) => touches(a[3] as number, a[5] as boolean),
     },
   )
@@ -101,7 +102,8 @@ test('each kernel of the descent binds eight storage buffers at most, the receiv
   const pipes = vsmDescentPipes(fake.device, LAYOUT)
   const entries = (groups: GPUBindGroupLayout[]) =>
     groups.flatMap((g) => [...((g as unknown as GPUBindGroupLayoutDescriptor).entries ?? [])])
-  for (const pipe of [pipes.views, pipes.prepare, ...pipes.levels, pipes.postNodes, pipes.close]) {
+  const kernels = [pipes.views, pipes.prepare, pipes.classes, pipes.cellClasses, ...pipes.levels]
+  for (const pipe of [...kernels, pipes.postNodes, pipes.close]) {
     assert.equal(storageBufferCount({ bindGroupLayouts: pipe.groups }), 8)
   }
   const cover = entries(pipes.prepare.groups).find((e) => e.binding === 3 && e.buffer)

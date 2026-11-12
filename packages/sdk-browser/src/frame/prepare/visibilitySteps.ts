@@ -15,6 +15,7 @@ import { families } from '../../session/host/families.ts'
 import { programsResponsive } from './responsiveTarget.ts'
 import { blendContext } from './contractLight.ts'
 import type { BlendVariant } from '../../blend/variant.ts'
+import { stageVariant } from '../../diagnostic/experiments/gpuVariant.ts'
 
 type Shaders = Awaited<ReturnType<typeof createWebgpuVisibilityShaders>>
 type Variant = WebgpuPagesRuntime['context']['diagnosticGpuVariant']
@@ -34,7 +35,7 @@ export async function buildBlendPipelines(
     return await createWebgpuBlendPipelines(
       gpuDevice,
       items,
-      rt.context.diagnosticGpuVariant,
+      stageVariant(rt.context.diagnosticGpuVariant),
       vis.writesFeedback,
       layout,
       programsResponsive(rt),
@@ -58,12 +59,14 @@ export async function prepareBlendPipelines(rt: WebgpuPagesRuntime, gpuDevice: G
   vis.blendPipelines = built?.blendPipelines
 }
 
-/** The visibility raster's pipelines, refused by name. */
+/** The visibility raster's pipelines, refused by name; `depthMoves`, whether a surface of the masks
+ *  `shaders.visModule` was made from moves its depth (`maskMovesDepth`). */
 export async function prepareRasterPipelines(
   rt: WebgpuPagesRuntime,
   gpuDevice: GPUDevice,
   shaders: Pick<Shaders, 'visModule' | 'visBindGroupLayout'>,
   variant: Variant,
+  depthMoves: boolean,
 ) {
   const { vis } = rt
   const rasterPipelines = await createWebgpuVisibilityRasterPipelines(
@@ -73,6 +76,7 @@ export async function prepareRasterPipelines(
     variant,
     rt.setup.clipping,
     voxelWpo(vis.rasters),
+    depthMoves,
   ).catch((error: unknown) => {
     if (isCancelled(rt.signal)) throw error
     throw new Error(`WEBGPU_MATERIAL_PIPELINE_UNAVAILABLE: ${String(error)}`)

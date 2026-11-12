@@ -59,7 +59,12 @@ test('the kernel draws every object exactly once, by the representation its cell
   )
   frames.forEach(({ s, uniforms, states, resident }, frame) => {
     const drawn = readings[frame].drawn
-    const model = evaluateDagSelectionKernel(s.packed, uniforms, ruleResidency(s.packed, resident))
+    const model = evaluateDagSelectionKernel(
+      s.packed,
+      uniforms,
+      [],
+      ruleResidency(s.packed, resident),
+    )
     const once = states.map((state) => (state & (CELL_DRAW.placements | CELL_DRAW.hlod) ? 1 : 0))
     assert.deepEqual(
       objectCovers(s, drawn),

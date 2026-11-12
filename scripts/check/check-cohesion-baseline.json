@@ -12,6 +12,12 @@
     "reason": "A shader assembled in one piece: the hit lighting's path in one program text (the vertices lit, the bounces and refractions walked, the fallback retrace) in the order the GPU runs them; a piece apart would only cut one program's text in two."
   },
   {
+    "function": "packages/sdk-browser/src/lighting/surfaceCache/sceneDebug/sceneVisualizeWgsl.ts::sceneVisualizeWgsl",
+    "lines": 116,
+    "complexity": 2,
+    "reason": "A shader assembled in one piece: the scene view's fragment program in one program text (the probe read along a ray, the far light of the probes round the eye, the pixel's ray marched through the distance field and its hit shaded for the mode, the fog and the output), its library pieces named after it; a piece apart would only cut one program's text in two."
+  },
+  {
     "function": "packages/sdk-core/src/contracts/reflectionOptions.ts::REFLECTION_RULES",
     "lines": 376,
     "complexity": 1,

@@ -19,6 +19,12 @@ import type { Walks } from './modelArrivalCode.ts'
 export type ModelSession = PlacementGrowth & {
   /** How a joined source's row draws (`EngineSceneUpdates.sourcePages`): the engine's own. */
   sourcePages?: EngineSceneUpdates['sourcePages']
+  /** How a row a mesh waits on its hand-over to draws under the camera's last readback
+   *  (`EngineSceneUpdates.sourceAsked`): the engine's own, the world's seats' read. */
+  sourceAsked?: EngineSceneUpdates['sourceAsked']
+  /** A row a mesh waited on its hand-over to, let go before it (`EngineSceneUpdates.sourceLetGo`):
+   *  the engine's own, told by the world's seats. */
+  sourceLetGo?: EngineSceneUpdates['sourceLetGo']
   /** `placedAgain`: the cells of a model placed again, whose rows the session reads already. */
   preparePartitions?(
     cells: readonly PartitionCells[],

@@ -159,6 +159,7 @@ function encodeVsmChanges(
   steps: ComputeRun,
   vsm: EngineVsm,
   plan: NonNullable<EngineVsm['plan']>,
+  encoder: GPUCommandEncoder,
 ) {
   const { lights } = rt,
     { res, stats } = vsm
@@ -170,7 +171,7 @@ function encodeVsmChanges(
   stats.pressureBiasStat = pressureBias < VSM_PRESSURE_BIAS_NONE ? 0 : pressureBias
   stats.render = undefined
   stats.projectionPasses = 0
-  if (vsm.pendingDiff) encodeCastDiff(rt, device, steps, vsm.pendingDiff)
+  if (vsm.pendingDiff) encodeCastDiff(rt, device, steps, vsm.pendingDiff, encoder)
   vsm.pendingDiff = null
   const boxes = vsm.pendingBoxes,
     casts = boxes ? (lights.casts ??= createCastChanges(device)) : lights.casts
@@ -271,7 +272,7 @@ export function encodeVsmFrame(
   )
   const frame = drawing ? vsmFrameOf(rt, device, encoder, cam, vsm, plan, strength) : undefined
   const steps = frontRun.begin(encoder)
-  encodeVsmChanges(rt, device, steps, vsm, plan)
+  encodeVsmChanges(rt, device, steps, vsm, plan, encoder)
   const views = frame && encodeVsmMarking(steps, frame, scratch, perPage, pmFrame)
   steps.end()
   // The list the stale read, emptied once the run's passes are done.

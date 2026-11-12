@@ -28,3 +28,31 @@ export function lastAtMost(sorted: ArrayLike<number>, value: number) {
   }
   return lo
 }
+
+/** The buckets of a sorted array over the values `[0, span)`: bucket `b` holds `lastAtMost(sorted,
+ *  b << shift)`, the answer for the first value of the `2^shift` values it covers. The answer for
+ *  any value of the bucket lies at or past it (`lastAtMostIn`). One pass over the array and the
+ *  buckets, no search; an empty array has the answer 0 throughout. */
+export function bucketsOf(sorted: ArrayLike<number>, span: number, shift: number) {
+  const buckets = new Int32Array(Math.ceil(span / 2 ** shift))
+  for (let b = 0, at = 0; b < buckets.length; b++) {
+    const start = b * 2 ** shift
+    while (at + 1 < sorted.length && sorted[at + 1] <= start) at++
+    buckets[b] = at
+  }
+  return buckets
+}
+
+/** `lastAtMost(sorted, value)` for a value in `[0, span)` of `buckets = bucketsOf(sorted, span,
+ *  shift)`: one read, then a scan over the entries whose value lies in the bucket's own range
+ *  — a few, when the entries spread over the values. */
+export function lastAtMostIn(
+  sorted: ArrayLike<number>,
+  buckets: Int32Array,
+  shift: number,
+  value: number,
+) {
+  let at = buckets[value >> shift]
+  while (at + 1 < sorted.length && sorted[at + 1] <= value) at++
+  return at
+}

@@ -1,11 +1,13 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { RAY_TRACED_SHADOW_RULES } from '../../../../sdk-core/src/contracts/rayTracedShadowOptions.ts'
+import type { RayTracedSkyLightSettings } from '../../../../sdk-core/src/contracts/rayTracedSkyLightOptions.ts'
 import { contextReader } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { dagReadGroupEntries } from '../../geometry/dag/shader/bindings.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { imagesSinceChange } from '../../frame/render/noiseFrame.ts'
+import { lightingPhase } from '../surfaceCache/lighting/phase.ts'
 import { skyLightReadOf, skyLightStateOf } from '../../frame/render/skyLightState.ts'
 import { groupFor } from '../../gpu/bind/cachedGroup.ts'
 import { dispatchOn } from '../../gpu/core/computeStages.ts'
@@ -13,8 +15,11 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { chainReady } from '../deferred/fullscreen.ts'
 import { skyTableSize } from '../pathTracing/skyWgsl.ts'
+import type { ScreenReflection } from '../reflections/gpu.ts'
 import { reflectionLightView } from '../reflections/group.ts'
+import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import { hizLevelZeroBindEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
+import type { HizDepth } from '../../visibility/hiz/gpu/types.ts'
 import { skyLightDiffuseBindEntries } from '../../modules/sky/skyLight/read.ts'
 import { heldDirectLightResources } from '../../frame/prepare/contractLight.ts'
 import {
@@ -24,7 +29,7 @@ import {
   REFLECTION_VIEW_BINDING,
 } from '../reflections/viewLayout.ts'
 import { isPending, isReady } from '../rays/sceneTrace/sceneMaskHold.ts'
-import { createSkyTable } from '../skyTable/skyTable.ts'
+import { createSkyTable, type SkyTable } from '../skyTable/skyTable.ts'
 import { encodeSkyTable } from '../skyTable/skyTableEncode.ts'
 import { skyTableStagesOf } from '../skyTable/skyTableStages.ts'
 import { sceneRaysOf, type SceneRays } from '../surfaceCache/lighting/surfaceLighting.ts'
@@ -46,6 +51,7 @@ import {
   skyLightRuns,
   skyLightTracedViewOf,
   skyLightViewOf,
+  type SkyLightTracedView,
 } from './skyLightTracedState.ts'
 import {
   SKY_COMPOSITE_BINDINGS as C,
@@ -168,97 +174,81 @@ function skyTableOf(
   return view.table
 }
 
-/**
- * THE RAY-TRACED SKY LIGHT of this image, after the lit pass (the reference runs it after the subsurface pass): the sky's table built from the light's cube, the directions of the rays drawn
- * once in their table where the generation is decoupled, the trace over the view's pixels (one a cell of `upscale` pixels, a different one of the cell each image), the denoiser, and the
- * composite that adds the light times the pixels' diffuse colour into the lit image. Does nothing unless `skyLightDiffuseTraced` said so this image, in which case the indirect pass cut the sky's
- * diffuse; the resources of a view that stopped lighting the sky this way are let go.
- */
-export function encodeSkyLightTraced(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-  cam: EngineCamera,
+/** What the passes of one image's ray-traced sky light encode with and read, gathered once an image: the device and its encoder, the kit (layouts, stages, words), the view's pool of parameter
+ *  slots and its groups, the image's plan, the view's resources and the sky's table, and the surfaces, light lists, reflection view and depth the trace and the composite read. */
+interface SkyLightPasses {
+  readonly device: GPUDevice
+  readonly encoder: GPUCommandEncoder
+  readonly kit: ReturnType<typeof skyLightTracedKit>
+  readonly runs: ReturnType<typeof skyLightRuns.of>
+  readonly plan: SkyLightTracedPlan
+  readonly view: SkyLightTracedView
+  readonly table: SkyTable
+  readonly surfaces: SurfaceBuffer
+  readonly reflection: ScreenReflection
+  readonly hiz: HizDepth
+  readonly lights: GPUBuffer
+  readonly toonTables: GPUBuffer
+}
+
+/** The group of a pass that reads the parameters: a slot of the view's pool takes the kit's words, and the group is the slot's with `deps` (made by `make` where they moved). The passes that
+ *  read no parameters bind none. */
+function paramsGroup(
+  { device, encoder, kit, runs }: SkyLightPasses,
+  name: string,
+  layout: GPUBindGroupLayout,
+  deps: unknown[],
+  make: (params: GPUBuffer) => GPUBindGroupEntry[],
 ) {
-  const plan = plans.get(viewKey(rt.gpu))
-  if (plan?.frame !== rt.run.frame) {
-    // A view that no longer wants the rays lets its resources go; one that wants them while a pipeline compiles keeps them (and its denoiser's history).
-    if (!skyLightTracedWanted(rt)) releaseSkyLightTraced(rt.gpu)
-    return
-  }
-  const { surfaces, reflection } = rt.gpu
-  const { lights, toonTables } = heldDirectLightResources()
-  const hiz = rt.vis.gpuHiz?.depth()
-  if (!surfaces || !reflection || !hiz || !lights || !toonTables) return
-  const { hdrView, lightView } = plan
-  const settings = skyLightTracedSettings(rt)
-  const counts = skyLightTracedCounts(rt, device, SKY_RAYS_SIDE, settings)
-  const decoupled = settings.rayTracedSkyLightDecoupleSampleGeneration
-  const [width, height] = rt.gpu.targetSize
-  const view = skyLightTracedViewOf(
-    rt,
+  const params = runs.uniforms.next(device, encoder)
+  device.queue.writeBuffer(params.buffer, 0, kit.words)
+  return groupFor(
     device,
-    width,
-    height,
-    counts.upscale,
-    counts.samples,
-    decoupled,
+    runs.groups,
+    `${name}${params.index}`,
+    layout,
+    [params.buffer, ...deps],
+    () => make(params.buffer),
   )
-  const table = skyTableOf(rt, device, encoder, view)
-  if (!table) return
-  const kit = skyLightTracedKit(device)
+}
+
+/** The directions of the decoupled generation, drawn once in their table from the sky's: `samples` a pixel of it, at the image's `frame`. */
+function encodeSkyDirections(passes: SkyLightPasses, samples: number, frame: number) {
+  const { encoder, kit, view, table } = passes
+  kit.ints.fill(0)
+  kit.ints.set([0, 0, samples, frame])
+  const group = paramsGroup(
+    passes,
+    'rays',
+    kit.rays,
+    [view.rays, table.radianceView, table.pdfView],
+    (buffer) => [
+      { binding: R.params, resource: { buffer } },
+      { binding: R.rays, resource: { buffer: view.rays } },
+      { binding: R.skyTexture, resource: table.radianceView },
+      { binding: R.skyPdf, resource: table.pdfView },
+    ],
+  )
+  const pass = encoder.beginComputePass({ label: 'Trillion3D sky light directions' })
+  const groups16 = ceilDiv(SKY_RAYS_SIDE, SKY_RAYS_GROUP)
+  dispatchOn(pass, kit.directions, group, groups16, groups16)
+  pass.end()
+}
+
+/** The trace's words in the kit: the target's width, the image's `frame`, the rays a cell and the upscale, the cells, the rays' reach, the normal bias and the pre-exposure, the generation and
+ *  the options of the geometry and the materials, the rays' start, the shadow's thickness, the strands' voxels' marching and the transmission. */
+function writeTraceWords(
+  rt: WebgpuPagesRuntime,
+  { kit, view, plan }: SkyLightPasses,
+  settings: RayTracedSkyLightSettings,
+  counts: ReturnType<typeof skyLightTracedCounts>,
+  width: number,
+  frame: number,
+) {
   const { ints, floats } = kit
-  const { uniforms, groups } = skyLightRuns.of(viewKey(rt.gpu), device)
-  const frame = rt.run.frame
-  // The groups of the passes that read the parameters take a slot of the pool and write the words into it; the others bind none.
-  const run = (
-    name: string,
-    layout: GPUBindGroupLayout,
-    deps: unknown[],
-    make: (params: GPUBuffer) => GPUBindGroupEntry[],
-  ) => {
-    const params = uniforms.next(device, encoder)
-    device.queue.writeBuffer(params.buffer, 0, kit.words)
-    return groupFor(
-      device,
-      groups,
-      `${name}${params.index}`,
-      layout,
-      [params.buffer, ...deps],
-      () => make(params.buffer),
-    )
-  }
-  const bind = (
-    name: string,
-    layout: GPUBindGroupLayout,
-    deps: unknown[],
-    make: () => GPUBindGroupEntry[],
-  ) => groupFor(device, groups, name, layout, deps, make)
-
-  if (decoupled) {
-    ints.fill(0)
-    ints.set([0, 0, counts.samples, frame])
-    const group = run(
-      'rays',
-      kit.rays,
-      [view.rays, table.radianceView, table.pdfView],
-      (buffer) => [
-        { binding: R.params, resource: { buffer } },
-        { binding: R.rays, resource: { buffer: view.rays } },
-        { binding: R.skyTexture, resource: table.radianceView },
-        { binding: R.skyPdf, resource: table.pdfView },
-      ],
-    )
-    const pass = encoder.beginComputePass({ label: 'Trillion3D sky light directions' })
-    const groups16 = ceilDiv(SKY_RAYS_SIDE, SKY_RAYS_GROUP)
-    dispatchOn(pass, kit.directions, group, groups16, groups16)
-    pass.end()
-  }
-
-  const [cellsX, cellsY] = view.cells
   ints.fill(0)
   ints.set([width, frame, counts.samples, counts.upscale], 0)
-  ints.set([0, 0, cellsX, cellsY], 4)
+  ints.set([0, 0, view.cells[0], view.cells[1]], 4)
   floats.set(
     [
       settings.rayTracedSkyLightMaxRayDistance * CM,
@@ -270,7 +260,7 @@ export function encodeSkyLightTraced(
   )
   ints.set(
     [
-      decoupled ? 1 : 0,
+      settings.rayTracedSkyLightDecoupleSampleGeneration ? 1 : 0,
       settings.rayTracedSkyLightTwoSidedGeometry ? 1 : 0,
       settings.rayTracedSkyLightMaterials ? 1 : 0,
       frame,
@@ -289,8 +279,15 @@ export function encodeSkyLightTraced(
   )
   ints.set([skyLightTracedAsk(rt)?.transmission ? 1 : 0, hairVoxels?.jitter ?? 0, 0, 0], 20)
   floats[22] = hairVoxels?.occlusion ?? 1
+}
+
+/** The trace's group: its parameters, the surfaces it reads the pixel's normal, flags and material from, the light lists, the light and openness it writes, the directions, the sky's table and
+ *  the graph the rays walk. */
+function traceGroup(passes: SkyLightPasses) {
+  const { kit, plan, view, table, surfaces, lights, toonTables } = passes
   const { nodes, frames, worlds, tree } = plan.rays.views
-  const trace = run(
+  return paramsGroup(
+    passes,
     'trace',
     kit.trace,
     [
@@ -328,50 +325,77 @@ export function encodeSkyLightTraced(
       ...dagReadGroupEntries(plan.rays.views),
     ],
   )
-  const pass = encoder.beginComputePass({ label: 'Trillion3D sky light trace' })
-  pass.setPipeline(plan.pipeline)
-  pass.setBindGroup(0, trace)
+}
+
+/** The trace's view group: the reflection's view, the first level of the depth, the lighting's view and the sky light's harmonics. */
+function traceViewGroup(rt: WebgpuPagesRuntime, passes: SkyLightPasses) {
+  const { device, runs, kit, reflection, hiz, plan } = passes
   const skyRead = skyLightReadOf(rt)
-  const viewGroup = bind(
+  return groupFor(
+    device,
+    runs.groups,
     'view',
     kit.view,
-    [reflection.uniform, hiz, lightView, skyRead.harmonics, skyRead.params],
+    [reflection.uniform, hiz, plan.lightView, skyRead.harmonics, skyRead.params],
     () => [
       { binding: REFLECTION_VIEW_BINDING, resource: { buffer: reflection.uniform } },
       ...hizLevelZeroBindEntries(REFLECTION_DEPTH_BINDING, hiz),
-      { binding: REFLECTION_LIGHT_VIEW_BINDING, resource: { buffer: lightView } },
+      { binding: REFLECTION_LIGHT_VIEW_BINDING, resource: { buffer: plan.lightView } },
       ...skyLightDiffuseBindEntries(REFLECTION_SKY_LIGHT, skyRead),
     ],
   )
-  pass.setBindGroup(1, viewGroup)
+}
+
+/** The group of the strands' voxels the trace marches the rays through. */
+function hairGroup(
+  { device, runs, kit }: SkyLightPasses,
+  { set }: NonNullable<SkyLightTracedPlan['hair']>,
+) {
+  return groupFor(
+    device,
+    runs.groups,
+    'hair',
+    kit.voxels,
+    [set.paramsBuffer, set.nodes, set.pageIndex, set.voxels],
+    () => [
+      { binding: H.params, resource: { buffer: set.paramsBuffer } },
+      { binding: H.nodes, resource: { buffer: set.nodes } },
+      { binding: H.pageIndex, resource: { buffer: set.pageIndex } },
+      { binding: H.voxels, resource: { buffer: set.voxels } },
+    ],
+  )
+}
+
+/** The trace over the view's cells, one thread a cell: the plan's pipeline over the graph masks, with the groups of its parameters, its view, the scene trace and, where it marches them, the
+ *  strands' voxels. */
+function encodeSkyTrace(rt: WebgpuPagesRuntime, passes: SkyLightPasses) {
+  const { encoder, kit, plan, view } = passes
+  const trace = traceGroup(passes)
+  const pass = encoder.beginComputePass({ label: 'Trillion3D sky light trace' })
+  pass.setPipeline(plan.pipeline)
+  pass.setBindGroup(0, trace)
+  pass.setBindGroup(1, traceViewGroup(rt, passes))
   pass.setBindGroup(
     SKY_TRACE_SCENE.group,
     kit.sceneGroup(kit.scene, plan.rays.sceneTrace, SKY_TRACE_SCENE.first),
   )
-  if (hairVoxels) {
-    const { set } = hairVoxels
-    pass.setBindGroup(
-      H.group,
-      bind('hair', kit.voxels, [set.paramsBuffer, set.nodes, set.pageIndex, set.voxels], () => [
-        { binding: H.params, resource: { buffer: set.paramsBuffer } },
-        { binding: H.nodes, resource: { buffer: set.nodes } },
-        { binding: H.pageIndex, resource: { buffer: set.pageIndex } },
-        { binding: H.voxels, resource: { buffer: set.voxels } },
-      ]),
-    )
-  }
-  pass.dispatchWorkgroups(ceilDiv(cellsX, SKY_TRACE_GROUP), ceilDiv(cellsY, SKY_TRACE_GROUP), 1)
+  if (plan.hair) pass.setBindGroup(H.group, hairGroup(passes, plan.hair))
+  pass.dispatchWorkgroups(
+    ceilDiv(view.cells[0], SKY_TRACE_GROUP),
+    ceilDiv(view.cells[1], SKY_TRACE_GROUP),
+    1,
+  )
   pass.end()
+}
 
-  const denoised = encodeSkyLightDenoise(rt, device, encoder, cam, view, settings)
-  view.accumulates = denoised.accumulates
-  view.imageWeight = skyLightImageWeight(settings, counts.samples)
-
-  // The denoiser's colour is at the full resolution; the rays' own light is read at the cell of the pixel.
-  const sky = denoised.view ?? view.lightView
-  ints.fill(0)
-  floats.set([denoised.view ? 1 : counts.upscale, 0, 0, 0], 0)
-  const composite = run(
+/** The composite: the light `sky` times the pixels' diffuse colour, added into the lit image; `scale` the pixels a texel of `sky` spans a side (the cell's upscale, or 1 for the denoiser's
+ *  full-resolution colour). */
+function encodeSkyComposite(passes: SkyLightPasses, sky: GPUTextureView, scale: number) {
+  const { encoder, kit, plan, surfaces } = passes
+  kit.ints.fill(0)
+  kit.floats.set([scale, 0, 0, 0], 0)
+  const composite = paramsGroup(
+    passes,
     'composite',
     kit.composite,
     [sky, surfaces.views()[0], surfaces.views()[3]],
@@ -384,10 +408,74 @@ export function encodeSkyLightTraced(
   )
   const draw = encoder.beginRenderPass({
     label: 'Trillion3D sky light composite',
-    colorAttachments: [{ view: hdrView, loadOp: 'load', storeOp: 'store' }],
+    colorAttachments: [{ view: plan.hdrView, loadOp: 'load', storeOp: 'store' }],
   })
   draw.setPipeline(kit.additive.get()!)
   draw.setBindGroup(0, composite)
   draw.draw(3)
   draw.end()
+}
+
+/**
+ * THE RAY-TRACED SKY LIGHT of this image, after the lit pass (the reference runs it after the subsurface pass): the sky's table built from the light's cube, the directions of the rays drawn
+ * once in their table where the generation is decoupled, the trace over the view's pixels (one a cell of `upscale` pixels, a different one of the cell each image), the denoiser, and the
+ * composite that adds the light times the pixels' diffuse colour into the lit image. Does nothing unless `skyLightDiffuseTraced` said so this image, in which case the indirect pass cut the sky's
+ * diffuse; the resources of a view that stopped lighting the sky this way are let go.
+ */
+export function encodeSkyLightTraced(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+) {
+  const plan = plans.get(viewKey(rt.gpu))
+  if (plan?.frame !== rt.run.frame) {
+    // A view that no longer wants the rays lets its resources go; one that wants them while a pipeline compiles keeps them (and its denoiser's history).
+    if (!skyLightTracedWanted(rt)) releaseSkyLightTraced(rt.gpu)
+    return
+  }
+  const { surfaces, reflection } = rt.gpu
+  const { lights, toonTables } = heldDirectLightResources()
+  const hiz = rt.vis.gpuHiz?.depth()
+  if (!surfaces || !reflection || !hiz || !lights || !toonTables) return
+  const settings = skyLightTracedSettings(rt)
+  const counts = skyLightTracedCounts(rt, device, SKY_RAYS_SIDE, settings)
+  const decoupled = settings.rayTracedSkyLightDecoupleSampleGeneration
+  const [width, height] = rt.gpu.targetSize
+  const view = skyLightTracedViewOf(
+    rt,
+    device,
+    width,
+    height,
+    counts.upscale,
+    counts.samples,
+    decoupled,
+  )
+  const table = skyTableOf(rt, device, encoder, view)
+  if (!table) return
+  const passes: SkyLightPasses = {
+    device,
+    encoder,
+    kit: skyLightTracedKit(device),
+    runs: skyLightRuns.of(viewKey(rt.gpu), device),
+    plan,
+    view,
+    table,
+    surfaces,
+    reflection,
+    hiz,
+    lights,
+    toonTables,
+  }
+  const frame = lightingPhase(rt)
+  if (decoupled) encodeSkyDirections(passes, counts.samples, frame)
+  writeTraceWords(rt, passes, settings, counts, width, frame)
+  encodeSkyTrace(rt, passes)
+
+  const denoised = encodeSkyLightDenoise(rt, device, encoder, cam, view, settings)
+  view.accumulates = denoised.accumulates
+  view.imageWeight = skyLightImageWeight(settings, counts.samples)
+
+  // The denoiser's colour is at the full resolution; the rays' own light is read at the cell of the pixel.
+  encodeSkyComposite(passes, denoised.view ?? view.lightView, denoised.view ? 1 : counts.upscale)
 }

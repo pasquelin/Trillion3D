@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { decodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import type { BenchPlay } from '../runs/play.ts'
+import type { SlowSegment } from './slowPlays.ts'
 import { spread, STABLE_SPREAD } from './summary.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
@@ -49,6 +50,11 @@ function mergeSegment(plays: readonly BenchPlay[], name: string) {
     /** The device's idle before each image the engine sampled, at most: `null` where no play's
      *  engine published one (no `timestamp-query`, no image sampled with the one before it). */
     engineGpuIdleMs: across('engineGpuIdleMs'),
+    /** The plays' medians of their passes' booked times added (`passTotals`): the union's rival,
+     *  which a span no pass's work holds does not move. */
+    sumMs: spread(of.map((segment) => segment.passTotals?.bookedMs ?? Number.NaN)),
+    /** The passes the union left out in the middle play, by label and reason. */
+    dropped: mid.dropped,
     computeMs: across('computeMs'),
     renderMs: across('renderMs'),
     cpuMs: across('cpuMs'),
@@ -107,7 +113,10 @@ const middle = (values: readonly number[]) =>
 
 /** The report of `plays` of one scenario: the first play's settings, every segment merged, the
  *  profiled play's CPU (the last, when one was profiled). */
-export function mergePlays(plays: readonly BenchPlay[]) {
+export function mergePlays(
+  plays: readonly BenchPlay[],
+  slowness: { replayed: SlowSegment[]; slow: SlowSegment[] } = { replayed: [], slow: [] },
+) {
   const [first] = plays
   const profiled = [...plays].reverse().find((play) => play.cpu)
   return {
@@ -123,6 +132,8 @@ export function mergePlays(plays: readonly BenchPlay[]) {
     cpuSteps: profiled?.cpuSteps ?? null,
     engine: first.engine,
     errors: plays.flatMap((play) => play.errors),
+    /** The plays that ran a segment slow and were played again; those still slow in the end. */
+    ...slowness,
   }
 }
 

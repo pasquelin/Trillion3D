@@ -1,4 +1,5 @@
 import { MIN_RES_LEVEL, RES_LEVELS, mipDesc, mipTexels } from './cardResolution.ts'
+import type { HeldRequest } from './state.ts'
 
 /**
  * THE CARDS OF A SCENE: the cards each mesh carries, put where a placement of the mesh stands.
@@ -89,6 +90,8 @@ export interface Card {
 export interface MeshCardsInstance {
   /** The placement it belongs to. */
   readonly placement: number
+  /** Its index in the cache's table of mesh cards, -1 before it is in it. */
+  index: number
   /** The index of its first card, and how many it has: its cards are a run. */
   firstCard: number
   readonly numCards: number
@@ -99,6 +102,9 @@ export interface MeshCardsInstance {
   /** Row k is the unit vector of the k-th axis of the object space in the world: a world vector
    *  taken to the object space by the dot product of each row with it. */
   readonly rotation: Float64Array
+  /** The most `rotation` stretches a step (`maxStretch`): 1 for axes at right angles, a little more for axes that
+   *  stand a hair off them, so an eye's step in the space of its mesh cards may be a little longer than in the world. */
+  stretch: number
   /** A factor on the resolution of its cards. */
   readonly resolutionScale: number
   readonly mostlyTwoSided: boolean
@@ -109,10 +115,12 @@ export interface MeshCardsInstance {
   /** For each direction, the bit mask of its cards: bit `i` is its i-th card. */
   readonly lookup: Uint32Array
   /** What the law's last asking of its cards left (`planMemo.ts`): the eyes in its space, three numbers each; the
-   *  least slack of its cards, 0 to be asked again; the stamp of the law's limits it was asked under. */
+   *  least slack of its cards, 0 to be asked again; the requests its cards made, in their order, the first
+   *  `lawRequestCount` of `lawRequests` (the others are kept to be written again). */
   lawEyes: Float64Array
   lawSlack: number
-  lawStamp: number
+  readonly lawRequests: HeldRequest[]
+  lawRequestCount: number
 }
 
 /** The six directions, by index: a unit along an axis. */
