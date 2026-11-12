@@ -6,7 +6,8 @@
 // its module does not export is exposed for this reading alone —; else, where the kit publishes
 // the rule as a field of one of its objects (`objectMakers.ts`), that field's declaration's comment
 // — the one in the rule's own file where several fields publish it —; else the comment of its
-// field in the options interface written beside its table. `rule-comments.ts` makes the comment.
+// field in the options interface written beside its table, which mirrors the meaning where the rule
+// has one. `rule-comments.ts` makes the comment.
 //
 //   node scripts/sdkApi/rule-meanings.ts           writes the comments
 //   node scripts/sdkApi/rule-meanings.ts --check   fails where one differs, or one is by hand, or a
@@ -144,6 +145,8 @@ async function publishedFields(meant: ReadonlyMap<string, string>) {
 
 const { text, disagree, publishing } = await texts()
 const meanings = text.size
+/** The entries whose sentence is a meaning. */
+const meant = new Set(text.keys())
 const published = await publishedFields(text)
 for (const [key, fields] of published) {
   const made = declaredSentences(fields, entries.get(key)!.file).map((one) =>
@@ -208,6 +211,11 @@ function place(
 }
 for (const [key, { file, source, node, field }] of entries)
   place(file, source, node, text.get(key), field)
+// The options interface beside a table mirrors each rule's meaning on its field: one sentence, one
+// source, the interface's comment never written by hand where the rule has a meaning.
+for (const [key, { node, source, at }] of besideTables)
+  if (meant.has(key))
+    place(at.split(':')[0]!, source, node, text.get(key), node.name.getText(source))
 for (const [property, key] of renames) {
   const source = property.getSourceFile()
   place(rel(source.fileName), source, property, text.get(key), property.name.getText())
