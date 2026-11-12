@@ -148,12 +148,27 @@ test('a change that lasts moves the stamp at every plan it lasts; one read by th
   }
 })
 
-test("each view's plan reads its own camera: a view's first plan changes, two still views drawn in turn do not", () => {
+test("each view's plan reads its own camera and view revision: two still views drawn in turn move no stamp, a view's own change moves it once", () => {
   const { world } = stillWorld()
-  const { plan } = plans(world, new Float64Array(16))
-  plan()
-  world.views.active.id = 'pane'
-  const first = plan()
-  const turns = [0, 1, 2, 3].map((k) => ((world.views.active.id = k % 2 ? 'pane' : ''), plan()))
-  assert.deepEqual([first, ...turns], [true, false, false, false, false])
+  const camera = new Float64Array(16)
+  const { plan } = plans(world, camera)
+  const { revisions } = world.run.gate
+  /** Each view's own: its view revision, which the gate swaps in as it is drawn (`useViewHold`),
+   *  and its camera. */
+  const views = { '': { revision: 1, eye: 0 }, pane: { revision: 7, eye: 3 } }
+  const drawn = (id: keyof typeof views) => {
+    world.views.active.id = id
+    revisions.view = views[id].revision
+    camera[12] = views[id].eye
+    return plan()
+  }
+  const first = [drawn(''), drawn('pane')]
+  const turns = [0, 1, 2, 3].map((k) => drawn(k % 2 ? 'pane' : ''))
+  // The pane's own hold broken while the main view is drawn (`breakView`): its next plan changes.
+  views.pane.revision++
+  const broken = [drawn(''), drawn('pane'), drawn(''), drawn('pane')]
+  assert.deepEqual(
+    [...first, ...turns, ...broken],
+    [true, true, false, false, false, false, false, true, false, false],
+  )
 })

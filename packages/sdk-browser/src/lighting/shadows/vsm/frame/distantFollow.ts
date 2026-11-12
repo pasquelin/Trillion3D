@@ -6,8 +6,10 @@ import type { RasterProgram } from '../../../../materials/graph/outputProgram.ts
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import type { VsmCacheManager } from '../cacheManager.ts'
 
-/** The numbers of the world a plan reads (`VsmWorldWatch.note`), rewritten by each. */
-const words = [0, 0, 0, 0, 0, 0]
+/** The numbers of the world a plan reads (`VsmWorldWatch.note`), rewritten by each: those every view
+ *  reads alike, and the view's own — its view revision, then its camera. */
+const shared = [0, 0, 0, 0, 0]
+const own: number[] = []
 
 /** The clocks each set of graph outputs reads (`castersClocks`), taken once a set. */
 const clocksOf = new WeakMap<GraphRasters, number>()
@@ -31,9 +33,10 @@ function castersClocks(rasters: GraphRasters) {
 /**
  * What the distant lights' maps are drawn from, read for the plan about to be set up for the active
  * view, seen through `viewProjection` (`VsmWorldWatch`): every writer of what such a map draws.
- *  - The gate's revisions: the view (its camera, its settings), the scene (a placement's pose, a
- *    caster come or gone, a material, a light) and the resources (a page or a tile landed or
- *    dropped, a cut adopted, a texture appended, a device gone).
+ *  - The gate's revisions: the scene (a placement's pose, a caster come or gone, a material, a
+ *    light) and the resources (a page or a tile landed or dropped, a cut adopted, a texture
+ *    appended, a device gone), which every view shares; the view's (its camera, its settings),
+ *    which is each view's own (`useViewHold`), read with the view's camera.
  *  - What has landed (`landedSoFar`): the geometry pages finer casters are drawn from, the texture
  *    tiles a cutout reads.
  *  - The pool's resolution bias, and the deformation's records (`DeformationFrame.revision`): a
@@ -44,7 +47,8 @@ function castersClocks(rasters: GraphRasters) {
  *    which a graph output the shadow rasters evaluate reads (`castersClocks`: an offset, a cutout,
  *    a depth offset or a height that animates), the animation banks' tracks under a world's clock
  *    that moved (`createBankTracks`: skinned crowds the GPU poses).
- *  - The view's camera, its own last plan's against it: the casters' level of detail.
+ *  - The view's camera — the casters' level of detail — and its view revision, read against the
+ *    view's own last plan: two views drawn in turn each read their own.
  * The light's own pose, shape and record are its entry's (`VsmLightCache.noteRecord`); the settings
  * of what a page holds, a set made anew — a device regained — redraw every map already.
  */
@@ -56,17 +60,19 @@ export function followDistantWorld(
 ) {
   const { run, vis, lights } = rt
   const { revisions } = run.gate
-  words[0] = revisions.view
-  words[1] = revisions.scene
-  words[2] = revisions.resources
-  words[3] = landedSoFar(rt)
-  words[4] = cache.pressureBias
-  words[5] = vis.deformation?.frame.revision ?? 0
+  shared[0] = revisions.scene
+  shared[1] = revisions.resources
+  shared[2] = landedSoFar(rt)
+  shared[3] = cache.pressureBias
+  shared[4] = vis.deformation?.frame.revision ?? 0
+  own.length = viewProjection.length + 1
+  own[0] = revisions.view
+  for (let k = 0; k < viewProjection.length; k++) own[k + 1] = viewProjection[k]
   const moved =
     !!diff?.diff ||
     lights.changes.count() > 0 ||
     !run.cutPosesHeld ||
     clockMoves(rt, castersClocks(vis.rasters)) ||
     (!!vis.deformation?.tracks.count && clockMoves(rt, WORLD_TIME))
-  cache.world.note(cache.frameStamp + 1, words, rt.views.active.id, viewProjection, moved)
+  cache.world.note(cache.frameStamp + 1, shared, rt.views.active.id, own, moved)
 }
