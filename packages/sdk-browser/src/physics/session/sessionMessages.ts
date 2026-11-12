@@ -6,9 +6,17 @@ import type { SessionParts } from './sessionParts.ts'
 
 type Message<T extends FromPhysics['type']> = Extract<FromPhysics, { type: T }>
 
+/** What a tick's contacts are told through (`emitContacts`): made once a session. */
+type Contacts = Parameters<typeof emitContacts>[3]
+
 /** The states one tick delivered: the poses, the contacts, the character, the wheels, and the
  *  counts a frame reads; the buffer goes back to the worker. */
-function receiveResults(c: SessionParts, posed: SessionParts['bodies'], m: PhysicsResults) {
+function receiveResults(
+  c: SessionParts,
+  posed: SessionParts['bodies'],
+  contacts: Contacts,
+  m: PhysicsResults,
+) {
   const { s, stats, bodies, worker, writer } = c,
     began = cpuNow(),
     words = new Uint32Array(m.buffer)
@@ -16,11 +24,7 @@ function receiveResults(c: SessionParts, posed: SessionParts['bodies'], m: Physi
   c.carried = null
   s.reached = Math.max(s.reached, m.step)
   const moved = c.poses.receive(words, m.poses, posed, m.steps) + c.soft.receive(m.soft, m.steps)
-  emitContacts(words, eventsAt(c.budget), m.events, {
-    meshOf: bodies.meshOf,
-    objectOf: c.objectOf,
-    touching: c.touching,
-  })
+  emitContacts(words, eventsAt(c.budget), m.events, contacts)
   c.character.hear?.(m.character, m.feet, m.steps)
   c.vehicles.receive(m.vehicles, m.steps)
   const ragdolls = c.ragdolls?.receive(m.ragdolls, m.steps) ?? false
@@ -33,10 +37,15 @@ function receiveResults(c: SessionParts, posed: SessionParts['bodies'], m: Physi
   // The last tick before sleep changes the count even when it moves nothing: a frame shows it.
   const changed =
     moved > 0 || m.active !== stats.active || !!m.character || !!m.feet || !!m.vehicles || ragdolls
-  Object.assign(stats, { active: m.active, poses: m.poses, events: m.events })
+  stats.active = m.active
+  stats.poses = m.poses
+  stats.events = m.events
   stats.droppedEvents += m.dropped
   stats.bodies = bodies.count.bodies
-  if (m.steps) Object.assign(stats, { stepMs: m.stepMs / m.steps, stepMaxMs: m.stepMaxMs })
+  if (m.steps) {
+    stats.stepMs = m.stepMs / m.steps
+    stats.stepMaxMs = m.stepMaxMs
+  }
   worker.postMessage({ type: 'buffer', buffer: m.buffer }, [m.buffer])
   writer.recycle(m.spent)
   s.received += msSince(began)
@@ -58,6 +67,7 @@ function receiveRefused(c: SessionParts, data: Message<'error'>) {
 export function listenToWorker(c: SessionParts) {
   // A body asleep or diverged for good breaks its joints.
   const posed = { ...c.bodies, retire: (index: number) => c.retire(index, true) }
+  const contacts: Contacts = { meshOf: c.bodies.meshOf, objectOf: c.objectOf, touching: c.touching }
   c.worker.onmessage = ({ data }: MessageEvent<FromPhysics>) => {
     if (data.type === 'ready') {
       c.s.told = true
@@ -67,7 +77,7 @@ export function listenToWorker(c: SessionParts) {
         c.onReady()
       }
       c.invalidate()
-    } else if (data.type === 'results') receiveResults(c, posed, data)
+    } else if (data.type === 'results') receiveResults(c, posed, contacts, data)
     else if (data.type === 'rest') c.link.rested(data.heard, data.step)
     else if (data.type === 'broken') c.joints.broke(data.joints)
     else if (data.type === 'cast' || data.type === 'overlap') {
