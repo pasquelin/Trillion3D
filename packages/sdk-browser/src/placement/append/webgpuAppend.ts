@@ -148,13 +148,16 @@ export async function addWebgpuPlacements(
   // A material write met while it joins reaches it as it reaches what the session draws: moved
   // once its roots joined, its records collected maybe before the write (`classMove.ts`).
   const joining = joiningOf(rt).add(source)
-  const refused = await joinWebgpuSource(rt, gpu.device, source).finally(
-    () => void joining.delete(source),
-  )
-  // Among what the session draws: its materials are in the scene's table from now on.
-  if (!refused) context.draws.push(source)
-  else forgetLandingAsk(rt, source)
-  return refused
+  try {
+    const refused = await joinWebgpuSource(rt, gpu.device, source)
+    // Among what the session draws: its materials are in the scene's table from now on.
+    if (!refused) context.draws.push(source)
+    else forgetLandingAsk(rt, source)
+    return refused
+  } finally {
+    // Out of the joining ones in the step it enters what the session draws: no write meets neither.
+    joining.delete(source)
+  }
 }
 
 /**

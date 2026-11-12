@@ -16,6 +16,7 @@ import {
 } from './classMove.fixture.ts'
 import { addWebgpuPlacements } from './webgpuAppend.ts'
 import { primitive } from './appendSession.fixture.ts'
+import { joiningOf } from './classMoves.ts'
 
 test('a source written blended once its first join collected it opaque draws blended once it joined', async () => {
   const { rt } = await movingSession([])
@@ -62,4 +63,20 @@ test('a source written blended between two steps of its first join, its records 
   await imagesUntil(rt, () => rt.layout.selectionRoots.length > 0 && still(rt))
   const after = census(rt)
   assert.deepEqual([after.live, after.blended, after.items], [1, 1, 1], 'drawn blended, once')
+})
+
+test('a source whose first join ends is among the joining ones until it is among the drawn ones: no write meets neither', async () => {
+  const { rt } = await movingSession([])
+  const source = rowSource(surfaceOf())
+  // What a write would find at the step the source enters what the session draws.
+  let joining: boolean | undefined
+  const { draws } = rt.context,
+    push = draws.push.bind(draws)
+  draws.push = (...added) => {
+    joining = joiningOf(rt).has(source)
+    return push(...added)
+  }
+  assert.equal(await addWebgpuPlacements(rt, source, primitive(7, 'held')), undefined, 'joined')
+  assert.equal(joining, true, 'still among the joining ones as it enters the drawn ones')
+  assert.equal(joiningOf(rt).has(source), false, 'and among them no more once there')
 })
