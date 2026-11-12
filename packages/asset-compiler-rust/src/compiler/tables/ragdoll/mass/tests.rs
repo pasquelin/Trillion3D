@@ -153,7 +153,9 @@ fn a_staff_held_never_makes_an_other_part_lighter() {
     // `BODY` 1.8 m tall, each part a ball of its share of a human's 0.075 m³, and a backpack of its
     // own, an `other` part: the backpack weighs 75 kg over the body's volume and its own, its
     // share. Its right hand's capsule swollen 1.4 m long up a staff it holds, or its left
-    // forearm's, which holds its merged hand, every part weighs exactly the same.
+    // forearm's, which holds its merged hand, every part weighs the same, to the rounding of a sum
+    // taken over other segments (one unit in the last place): the body's density is read from the
+    // segments that hold only their own skin, and a swollen segment leaves that sum.
     let body: Vec<(Role, i8)> = BODY.iter().copied().chain([(Role::Other, 0)]).collect();
     let roles: Vec<Role> = body.iter().map(|b| b.0).collect();
     let sides: Vec<i8> = body.iter().map(|b| b.1).collect();
@@ -186,7 +188,14 @@ fn a_staff_held_never_makes_an_other_part_lighter() {
     for at in [6, 3] {
         let mut held = capsules.clone();
         held[at].half_height = 0.7;
-        assert_eq!(masses_of(&held), bare, "the part of rank {at} swollen");
+        let held = masses_of(&held);
+        assert_eq!(held.len(), bare.len(), "the part of rank {at} swollen");
+        for (rank, (held, bare)) in held.iter().zip(&bare).enumerate() {
+            assert!(
+                (held - bare).abs() <= 1e-12 * bare.abs(),
+                "the part of rank {at} swollen: part {rank} weighs {held}, bare {bare}"
+            );
+        }
     }
 }
 
