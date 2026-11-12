@@ -159,6 +159,17 @@ test('a table written beside its options interface takes the sentences of its me
   )
   assert.ok(beside.length >= 7, `${beside.length} members`)
   assert.ok(beside.some(({ description }) => /^Its radius in metres/.test(description)))
+  // The options interface is the one whose members are optional: a scene's height fog, never the
+  // fog resolved, every field set, which names the same fields.
+  const fog = [...besideTables.values()].filter(({ at }) =>
+    at.startsWith('packages/sdk-core/src/scene/core/fogHeight.ts:'),
+  )
+  const owners = new Set(fog.map(({ node }) => (node.parent as ts.InterfaceDeclaration).name.text))
+  assert.deepEqual([...owners].sort(), [
+    'SceneFogDirectional',
+    'SceneHeightFog',
+    'SceneSkyLightScattering',
+  ])
 })
 
 test('a table says why the kit publishes some of its rules, or none of them, in an @unpublished tag', () => {

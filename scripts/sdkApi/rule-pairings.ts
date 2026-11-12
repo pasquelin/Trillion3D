@@ -393,11 +393,15 @@ export function declarationOf(type: string, path: readonly string[]): string | n
   return `${file}:${line + 1}`
 }
 
-/** The sentences of the options interface written beside each table — the one interface of the
- *  table's own file whose own members name every field of the table (`StreamingSourceShape` beside
- *  `STREAMING_SHAPE_RULES`) —, by entry, each its member's declaration and comment on one line:
- *  the source of a rule neither a meaning nor a field the kit publishes describes. */
-export const besideTables = new Map<string, { at: string; description: string }>()
+/** The options interface written beside each table — the one interface of the table's own file
+ *  whose own optional members name every field of the table (`StreamingSourceShape` beside
+ *  `STREAMING_SHAPE_RULES`, `SceneHeightFog` beside `HEIGHT_FOG_RULES`) —, by entry, each its
+ *  member, where it is declared and its comment on one line: the source of a rule neither a meaning
+ *  nor a field the kit publishes describes, and a mirror of the rule's meaning where it has one. */
+export const besideTables = new Map<
+  string,
+  { at: string; description: string; node: ts.PropertySignature; source: ts.SourceFile }
+>()
 for (const table of tables) {
   const rules = table.entries.flatMap((entry) => (entry.kind === 'rule' ? [entry] : []))
   const source = program.getSourceFile(join(REPOSITORY_ROOT, table.file))
@@ -407,7 +411,10 @@ for (const table of tables) {
       ts.isInterfaceDeclaration(one) &&
       rules.every(({ key }) =>
         one.members.some(
-          (member) => ts.isPropertySignature(member) && member.name.getText() === key,
+          (member) =>
+            ts.isPropertySignature(member) &&
+            !!member.questionToken &&
+            member.name.getText() === key,
         ),
       ),
   )
@@ -415,10 +422,12 @@ for (const table of tables) {
   for (const member of covering[0]!.members) {
     const entry = rules.find(({ key }) => member.name?.getText() === key)
     const symbol = entry && member.name && checker.getSymbolAtLocation(member.name)
-    if (!symbol) continue
+    if (!symbol || !ts.isPropertySignature(member)) continue
     const { line } = source.getLineAndCharacterOfPosition(member.getStart())
     besideTables.set(`${table.file}:${entry.node.getStart(table.source)}`, {
       at: `${table.file}:${line + 1}`,
+      node: member,
+      source,
       description: ts
         .displayPartsToString(symbol.getDocumentationComment(checker))
         .replace(/\s+/g, ' ')
