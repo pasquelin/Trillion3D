@@ -6,8 +6,10 @@
 // for the responsiveness of every item the pass holds, one a class move retired included
 // (`programsResponsive`), as the stages ahead of the pass are started for it. Built for the drawn
 // items alone, they lacked the responsiveness pass: the move back asked it, the image held on it.
-// An image the hold keeps (nothing moved: the image before is this one) draws nothing, and is
-// asked for no marks.
+// So for a layer written to mark while it is parked and nothing is drawn: its compile starts at the
+// write, no image waiting (`refreshBlendScene`), where it started at the move back, held. An image
+// the hold keeps (nothing moved: the image before is this one) draws nothing, and is asked for no
+// marks.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
@@ -21,6 +23,9 @@ import {
   writeMode,
 } from './classMove.fixture.ts'
 import { appendWebgpuTexture } from '../../frame/io/appendTexture.ts'
+import { refreshWebgpuMaterials } from '../../frame/io/refreshMaterials.ts'
+import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
+import type { ResponsiveLevel } from '../../../../sdk-core/src/contracts/materialAbi.ts'
 import { TRANSPARENTS_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import type { FakeDraw, FakePass } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
@@ -44,11 +49,11 @@ const after = (count: number) => () => count-- <= 0
 const session = (sources: Parameters<typeof movingSession>[0]) =>
   movingSession(sources, { temporalAntialiasing: true }, { ...BACKEND, asyncPipelines: true })
 
-/** A layer of the pass before the depth of field that marks its pixels fully responsive. */
-const markingSurface = () =>
+/** A layer of the pass before the depth of field that marks its pixels responsive at `level`. */
+const markingSurface = (level: ResponsiveLevel = 'full') =>
   G.basicSurface({
     ...{ color: 0x00ff00, side: G.DOUBLE_SIDE, transparent: true, opacity: 0.5 },
-    ...{ translucencyPass: 'beforeDepthOfField', responsive: 'full', fog: false },
+    ...{ translucencyPass: 'beforeDepthOfField', responsive: level, fog: false },
   })
 
 /** Images drawn as the page draws them (`imagesUntil`) until `done` holds: none held on a compile,
@@ -91,6 +96,23 @@ test('a marking layer moved back after the programs were built again with every 
   assert.equal(writeMode(rt, [marking], 'blend', 0.5), undefined, 'moved back')
   assert.ok(back(), 'drawn again in the write itself')
   assert.ok((await images(after(4))) > 0, 'drawn again from the image after the move')
+})
+
+test('a layer written to mark while parked and nothing is drawn has its marks compiled then, no image waiting: moved back, no image is held and each that draws it carries its marks', async () => {
+  // It marks nothing yet: the programs are compiled without the responsiveness pass.
+  const marking = markingSurface('off')
+  const { rt, gpu } = await session([rowSource(marking)])
+  const back = () => census(rt).blended === 1
+  assert.equal(writeMode(rt, [marking], 'opaque'), undefined, 'moved out')
+  await imagesUntil(rt, () => still(rt) && census(rt).blended === 0)
+  // Written to mark while it is parked, no item drawn: its compile is started, no image waiting.
+  ;(marking as { responsive?: ResponsiveLevel }).responsive = 'full'
+  surfaceWritten(marking)
+  refreshWebgpuMaterials(rt)
+  await checkedImages(rt, gpu, after(4), back)
+  assert.equal(writeMode(rt, [marking], 'blend', 0.5), undefined, 'moved back')
+  assert.ok(back(), 'drawn again in the write itself')
+  assert.ok((await checkedImages(rt, gpu, after(4), back)) > 0, 'drawn again from the image after')
 })
 
 test('a marking layer moved back after the variant that writes the texture feedback was installed with nothing drawn holds no image, and each image that draws it carries its marks', async () => {
