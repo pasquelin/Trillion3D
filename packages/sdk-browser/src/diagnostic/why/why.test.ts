@@ -8,12 +8,12 @@ import assert from 'node:assert/strict'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import {
-  deferredLightingHarness,
   drawFinalImage,
   establishedRt,
   keptImage,
   temporalRt,
 } from '../../frame/loop/hold.fixture.ts'
+import { deferredLightingHarness } from '../../frame/loop/deferredHarness.fixture.ts'
 import { holdWebgpuFrame } from '../../frame/loop/hold.ts'
 import { createWhyRecord, stampCause } from './record.ts'
 import { openWhy } from './window.ts'
