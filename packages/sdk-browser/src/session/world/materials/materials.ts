@@ -17,6 +17,7 @@ import { sayNotDrawnOnce } from './notDrawn.ts'
 import { heldMaterialCopy } from '../../../../../sdk-core/src/world/material/materialInstance.ts'
 import { domainNotDrawnOf } from './domainNotDrawn.ts'
 import { graphReadsVertexColor } from '../../../../../sdk-core/src/world/material/graph/vertexColorRead.ts'
+import type { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/api.ts'
 
 /** An entry of the table: the parameters as they were when the entry was made or repainted, the
  *  plain surfaces built from them, one per way its wearers read it (`RANK_READINGS`), and the
@@ -88,11 +89,13 @@ export type RepaintedEntry = { entry: MaterialEntry } & Repaint
  * another material had made. A parameter a material holds that no surface draws is told to
  * `notDrawn` by name, once a table (`notDrawn.ts`): the surface is drawn without it. A material of
  * a domain a mesh's surface does not draw is told to `domainNotDrawn`, once a domain
- * (`domainNotDrawn.ts`): the surface is drawn as the default material.
+ * (`domainNotDrawn.ts`): the surface is drawn as the default material. The graph of each copy it
+ * makes is told to `copied`: the world claims what is said of it (`claimGraph`).
  */
 export function createWorldMaterials(
   notDrawn: MaterialsState['notDrawn'] = () => {},
   domainNotDrawn: MaterialsState['domainNotDrawn'] = () => {},
+  copied: MaterialsState['copied'] = () => {},
 ) {
   const state: MaterialsState = {
     entries: new Map(),
@@ -105,6 +108,7 @@ export function createWorldMaterials(
     domainsSaid: new Set(),
     notDrawn,
     domainNotDrawn,
+    copied,
   }
   const { entries, sources, repainted } = state
   return joined({
@@ -175,6 +179,8 @@ export type MaterialsState = {
    *  to. */
   domainsSaid: Set<string>
   domainNotDrawn: (domain: string, reason: string) => void
+  /** Told the graph of each copy the table makes. */
+  copied: (graph: MaterialGraph) => void
 }
 
 /** Says each parameter `material` holds that no surface draws, and its domain where no surface
@@ -203,18 +209,17 @@ function entryOf(state: MaterialsState, material: Material): MaterialEntry {
     return held
   }
   let entry = entries.get(key)
-  if (!entry)
-    entries.set(
+  if (!entry) {
+    entry = {
+      id: state.ids++,
       key,
-      (entry = {
-        id: state.ids++,
-        key,
-        material: heldMaterialCopy(material),
-        surfaces: [],
-        variants: [],
-      }),
-    )
-  else if (last?.entry !== entry) state.counts.duplicates++
+      material: heldMaterialCopy(material),
+      surfaces: [],
+      variants: [],
+    }
+    entries.set(key, entry)
+    if (entry.material.graph) state.copied(entry.material.graph)
+  } else if (last?.entry !== entry) state.counts.duplicates++
   if (last && last.entry !== entry) sources.get(last.entry)?.delete(material)
   const from = sources.get(entry) ?? new Set<Material>()
   sources.set(entry, from.add(material))
