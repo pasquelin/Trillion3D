@@ -5,7 +5,9 @@
 // counted apart (`VSM_COUNT_CLEARED_UNCACHED`), and a still view is held once the maps that keep
 // theirs are drawn. Red at the base: with the cache on, such a map's draw of every frame was a cause
 // (`plan.uncachedDrawn`), so a still view under a sun with a first-person stand-in, or under any of
-// those settings, was drawn again on every frame for ever.
+// those settings, was drawn again on every frame for ever. So was one with a distant lamp: its turn
+// in the schedule drew it again on every frame, a cause, where a still world's turn now draws nothing
+// (`distantWorld.ts`) — red at the parent of that cure.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
@@ -74,15 +76,21 @@ function viewSet(cacheEnabled: boolean) {
   return { state: createVsmFrameState(device, res), camera }
 }
 
-/** `IMAGES` images of a still view of `lights` under the defaults changed by `shadows` (no light
- *  distant: a distant lamp's turn is another rule), the suns given a first-person clipmap where
- *  `firstPerson`: each planned, committed, marked drawn and ended as the engine does
- *  (`planVsmFrame`, `encodeRasterWork`, `finishVsmFrame`), noted in a settle whose counts land two
- *  images late and in one without counters. What each plan made a cause (`uncachedDrawn`), the
- *  pages of maps drawn uncached, and whether each settle ends settled. */
+/** `IMAGES` images of a view of `lights` under the defaults changed by `shadows` (no light distant
+ *  unless they say so), the suns given a first-person clipmap where `firstPerson`, its world read
+ *  as changed on the images `worldChanged` names (`followDistantWorld`; none: a still world): each
+ *  planned, committed, its lights not fully cached marked drawn (`rasterLights`) and ended as the
+ *  engine does (`planVsmFrame`, `encodeRasterWork`, `finishVsmFrame`), noted in a settle whose counts
+ *  land two images late and in one without counters. What each plan made a cause (`uncachedDrawn`),
+ *  the pages of maps drawn uncached, and whether each settle ends settled. */
 function stillView(
   lights: readonly SceneLight[],
-  options: { shadows?: Partial<ShadowValues>; firstPerson?: boolean; cacheEnabled?: boolean },
+  options: {
+    shadows?: Partial<ShadowValues>
+    firstPerson?: boolean
+    cacheEnabled?: boolean
+    worldChanged?: (image: number) => boolean
+  },
 ) {
   const { state, camera } = viewSet(options.cacheEnabled ?? true)
   const shadows = { ...VSM_DEFAULT_MAPS.shadows, shadowDistantLightMode: 0, ...options.shadows }
@@ -93,12 +101,17 @@ function stillView(
     uncached: number[] = []
   for (let image = 1; image <= IMAGES; image++) {
     state.maps = { ...VSM_DEFAULT_MAPS, shadows, frame: image, firstPerson }
+    const changed = options.worldChanged?.(image) ?? false
+    state.cache.world.note(state.frameStamp + 1, [0], '', camera.view, changed)
     const asked = lights.map((light) => ({ light }))
     const plan = planVirtualShadowFrame(state, asked, camera, { width: 800, height: 600 })
     assert.equal(plan.overflow, false, 'the tables hold the plan')
     commitVirtualShadowFrame(state, plan)
     const pages = countedPages(plan)
-    markVirtualShadowRendered(plan, plan.lights)
+    markVirtualShadowRendered(
+      plan,
+      plan.lights.filter((light) => !light.entry.isFullyCached()),
+    )
     const copy = {} as GPUBuffer
     stampVsmStats(counted, copy, image)
     inFlight.push({ copy, ...pages })
@@ -149,4 +162,19 @@ test('every other map that keeps no page is no cause either: the cache off, the 
     assert.deepEqual(view.causes, expected[name as keyof typeof views], name)
     assert.deepEqual(view.settled, [true, true], `${name}: held`)
   }
+})
+
+test("a distant lamp's turns in a still world draw nothing, count no page and are no cause: a still view is held; a world that changes keeps them", () => {
+  const distant = { shadowDistantLightMode: 2 }
+  const still = stillView([SPOT], { shadows: distant })
+  assert.deepEqual(
+    still.causes,
+    SUN_KEPT,
+    'drawn uncached, turned cached, then its turns draw nothing',
+  )
+  assert.deepEqual(still.settled, [true, true], 'held')
+  // A world that changes on every image: its turn draws it on every image, as it always did.
+  const moving = stillView([SPOT], { shadows: distant, worldChanged: () => true })
+  assert.deepEqual(moving.causes, new Array<boolean>(IMAGES).fill(true))
+  assert.deepEqual(moving.settled, [false, false])
 })
