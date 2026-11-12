@@ -42,7 +42,9 @@ output the shadow rasters evaluate (an offset, a cutout, a depth offset or a hei
 blended caster's as an opaque one's) or by an animation bank, the view's own revision and camera
 (each view against its own last plan, so two views drawn in turn rest), or the light's own bias and
 flags. A still world's turns draw nothing, so a still view rests; while the world changes, the
-schedule is the one above.
+schedule is the one above. A lamp in view left stale by a change is owed its turn, and a still view
+is not held before that turn has drawn it, whatever turns go first to lamps drawn since (`0` gives
+none, and none is waited for).
 
 ```js
 world.shadows = { shadowDistantLightMode: 0 } // no light is distant: every local light follows its casters

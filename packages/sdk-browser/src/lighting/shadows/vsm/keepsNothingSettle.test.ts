@@ -7,7 +7,9 @@
 // (`plan.uncachedDrawn`), so a still view under a sun with a first-person stand-in, or under any of
 // those settings, was drawn again on every frame for ever. So was one with a distant lamp: its turn
 // in the schedule drew it again on every frame, a cause, where a still world's turn now draws nothing
-// (`distantWorld.ts`) — red at the parent of that cure.
+// (`distantWorld.ts`) — red at the parent of that cure. A distant lamp left stale by a change waits
+// for its turn as a cause (`plan.distantOwed`): red without it, where turns given to lamps drawn
+// since the change made no cause and a view was held with the stale lamp's old shadow.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
@@ -76,20 +78,22 @@ function viewSet(cacheEnabled: boolean) {
   return { state: createVsmFrameState(device, res), camera }
 }
 
-/** `IMAGES` images of a view of `lights` under the defaults changed by `shadows` (no light distant
- *  unless they say so), the suns given a first-person clipmap where `firstPerson`, its world read
- *  as changed on the images `worldChanged` names (`followDistantWorld`; none: a still world): each
+/** `images` images (`IMAGES` unsaid) of a view of `lights` — those of each image where a function
+ *  names them — under the defaults changed by `shadows` (no light distant unless they say so), the
+ *  suns given a first-person clipmap where `firstPerson`, its world read as changed on the images
+ *  `worldChanged` names (`followDistantWorld`; none: a still world): each
  *  planned, committed, its lights not fully cached marked drawn (`rasterLights`) and ended as the
  *  engine does (`planVsmFrame`, `encodeRasterWork`, `finishVsmFrame`), noted in a settle whose counts
  *  land two images late and in one without counters. What each plan made a cause (`uncachedDrawn`),
  *  the pages of maps drawn uncached, and whether each settle ends settled. */
 function stillView(
-  lights: readonly SceneLight[],
+  lights: readonly SceneLight[] | ((image: number) => readonly SceneLight[]),
   options: {
     shadows?: Partial<ShadowValues>
     firstPerson?: boolean
     cacheEnabled?: boolean
     worldChanged?: (image: number) => boolean
+    images?: number
   },
 ) {
   const { state, camera } = viewSet(options.cacheEnabled ?? true)
@@ -99,11 +103,13 @@ function stillView(
   const inFlight: { copy: GPUBuffer; kept: number; uncached: number }[] = []
   const causes: boolean[] = [],
     uncached: number[] = []
-  for (let image = 1; image <= IMAGES; image++) {
+  for (let image = 1; image <= (options.images ?? IMAGES); image++) {
     state.maps = { ...VSM_DEFAULT_MAPS, shadows, frame: image, firstPerson }
     const changed = options.worldChanged?.(image) ?? false
     state.cache.world.note(state.frameStamp + 1, [0], '', camera.view, changed)
-    const asked = lights.map((light) => ({ light }))
+    const asked = (typeof lights === 'function' ? lights(image) : lights).map((light) => ({
+      light,
+    }))
     const plan = planVirtualShadowFrame(state, asked, camera, { width: 800, height: 600 })
     assert.equal(plan.overflow, false, 'the tables hold the plan')
     commitVirtualShadowFrame(state, plan)
@@ -177,4 +183,25 @@ test("a distant lamp's turns in a still world draw nothing, count no page and ar
   const moving = stillView([SPOT], { shadows: distant, worldChanged: () => true })
   assert.deepEqual(moving.causes, new Array<boolean>(IMAGES).fill(true))
   assert.deepEqual(moving.settled, [false, false])
+})
+
+test("a still view waits for a stale distant lamp's turn, whatever turns go first to lamps drawn since the change: a lamp owed its turn is a cause", () => {
+  const lamp = (id: string): SceneLight => ({ ...SPOT, id })
+  const old = [lamp('old'), lamp('other')]
+  const made = [1, 2, 3, 4].map((k) => lamp(`made${k}`))
+  // The two old lamps take turns from image 3, `old` the even ones. At image 5 the world changes:
+  // `other` takes that turn and is drawn, and four lamps are made, drawn uncached then turned cached
+  // at image 6 — the last draw. Never scheduled, they take the turns of images 6 to 9, drawing
+  // nothing, and `old`, stale since image 5, takes that of image 10.
+  const view = (images: number, turns = 1) =>
+    stillView((image) => (image < 5 ? old : [...old, ...made]), {
+      shadows: { shadowDistantLightMode: 2, shadowMaxDistantUpdatePerFrame: turns },
+      worldChanged: (image) => image === 5,
+      images,
+    })
+  assert.deepEqual(view(9).settled, [false, false], 'not held while `old` waits for its turn')
+  assert.deepEqual(view(14).settled, [true, true], 'held once its turn drew it')
+  // No turn is ever given (0): a lamp is drawn again only where its key changes, stale by the
+  // settings' choice, and none is waited for.
+  assert.deepEqual(view(14, 0).settled, [true, true], 'held with no turn to wait for')
 })
