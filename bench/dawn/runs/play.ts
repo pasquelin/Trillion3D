@@ -178,11 +178,13 @@ export async function playScenario(options: BenchOptions, stem: string) {
     }
     // A parity path is drawn at its own rate, and its captures are taken among its frames.
     clock.step = track ? 1000 / track.fps : REFRESH_MS
-    // The device's GPU use read through the segment, the bench's own frames included (`watchGpu`).
+    // The device's GPU use read through the segment, the bench's own frames included (`watchGpu`),
+    // each reading begun between two frames.
     const gauge = watchGpu()
+    const measured = { ...rig, between: gauge.between }
     const played = track
       ? await runTrack(
-          rig,
+          measured,
           clock,
           captures && segment.capture ? track : { ...track, shots: [] },
           (i) => player.step(segment, i),
@@ -191,7 +193,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
       : null
     const frames =
       played?.frames ??
-      (await runFrames(rig, clock, segment.frames, (i) => player.step(segment, i)))
+      (await runFrames(measured, clock, segment.frames, (i) => player.step(segment, i)))
     player.end(segment)
     const busy = gauge.stop()
     if (census) console.error(`[bench] reflection census, ${label}: ${JSON.stringify(census)}`)
