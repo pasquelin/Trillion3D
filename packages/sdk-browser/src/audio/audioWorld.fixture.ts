@@ -51,6 +51,8 @@ export function audioWorld(given: WorldGiven = {}) {
   scene._link = link
   playSoundsThrough(link, listener._player)
   const info: FrameInfo = { delta: 0, realDelta: 0, time: 0, frame: 0, metrics: NOT_DRAWN }
+  /** A frame's seconds, the world's written over the real ones (`WorldClock._worldSeconds`). */
+  const step = new Float64Array(1)
   return {
     camera,
     scene,
@@ -63,7 +65,9 @@ export function audioWorld(given: WorldGiven = {}) {
     frame(delta = 1 / 60) {
       scene.updateMatrixWorld()
       lived += delta
-      info.delta = clock._worldSeconds(delta)
+      step[0] = delta
+      clock._worldSeconds(step, 0)
+      info.delta = step[0]
       info.time = clock.time
       for (const hook of [...hooks]) hook(info)
       const audio = families.audio.get()
