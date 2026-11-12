@@ -68,7 +68,8 @@ Differences from the reference (which sorts under a raster-ordered view WebGPU l
   the pool in place stays when no larger one is granted, and the pool is held to what was granted. The samples are lowered (to the square below)
   only when not even the `1024`-node pool beside the head buffer and the slots a pixel owns is granted. A refusal is never terminal and is
   said once per device; it is lifted when the extent changes, or after `60` images with the pool spent the whole time (the count of nodes stops at the pool, so a spent
-  pool is the sign that more is wanted) or no buffer is held, and the engine asks again, the samples too where they were lowered. Before the
+  pool is the sign that more is wanted) or no buffer is held, and the engine asks again, the samples too where they were lowered. Each view holds
+  buffers of its own, at its own size — the main one, a page's view (`world.addView`), a capture's —, given back with the view. Before the
   session's first image, the first buffers of a view are a grant the frame loop waits for, as it waits for its targets: the frame is held and a
   capture waits, instead of showing the layers unsorted; that first image shows them sorted. After it — a first translucent layer brought later,
   the switch turned on — no frame is held: the images drawn while the grant is in flight show the layers blended in drawing order, a frame or
