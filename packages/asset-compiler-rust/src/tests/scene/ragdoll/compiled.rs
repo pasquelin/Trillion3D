@@ -1,4 +1,4 @@
-//! The ragdoll as a compile publishes it: in the scene tables of version 11, beside the skins,
+//! The ragdoll as a compile publishes it: in the scene tables from version 11 on, beside the skins,
 //! `null` for a model with no skin or a job that asks for none.
 use super::*;
 use crate::tests::scene::scene_tables::{published, tables_of};
@@ -38,7 +38,7 @@ pub(super) fn same(a: &Value, b: &Value) -> bool {
 #[test]
 fn a_compiled_skinned_model_carries_its_ragdoll_in_its_tables() {
     let tables = compiled(Rig::Mixamo, None);
-    assert_eq!(tables["version"], json!(11));
+    assert_eq!(tables["version"], json!(12));
     let expected = ragdoll_of(&humanoid(Rig::Mixamo), &RagdollSettings::default());
     assert!(
         same(&tables["ragdoll"], &expected),
@@ -58,7 +58,7 @@ fn a_compiled_skinned_model_carries_its_ragdoll_in_its_tables() {
 fn a_model_with_no_skin_or_a_job_asking_none_publishes_a_null_ragdoll() {
     let (root, tables) = published(|_| {});
     fs::remove_dir_all(root).expect("cleanup");
-    assert_eq!(tables["version"], json!(11));
+    assert_eq!(tables["version"], json!(12));
     assert_eq!(tables["ragdoll"], Value::Null, "a model with no skin");
     let tables = compiled(Rig::Mannequin, Some(json!(false)));
     assert_eq!(tables["ragdoll"], Value::Null, "a job that asks for none");

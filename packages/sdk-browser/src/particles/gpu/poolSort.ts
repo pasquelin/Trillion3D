@@ -18,43 +18,44 @@ import {
 } from './depthSortWgsl.ts'
 import type { PoolState } from './poolModules.ts'
 import type { StepSlots } from './stepSlots.ts'
-import type { SteppedPools } from './stepEncode.ts'
+import { memberArgsAt } from './arena.ts'
 
 type Kit = ReturnType<typeof createPoolSortKit<'sortRange'>>
 
 /** The pool sort's dispatches; a sort by key takes its range's before them. */
 const SORT_DISPATCHES = 6
 
+/** The vector `framed` turns, written by its caller: no number handed to it
+ *  (docs/engine/rules-across-files.md, "No garbage in a frame"). */
 const turned = new Float64Array(3)
 
-/** `(x, y, z)` in `pool`'s frame: a local-space pool's turned back by its turn, a world-space
- *  pool's as it is. */
-function framed(pool: ParticlePool, x: number, y: number, z: number) {
-  if (pool.space === 'local') return turnedBack(turned, pool.orientation, x, y, z)
-  turned[0] = x
-  turned[1] = y
-  turned[2] = z
-  return turned
-}
+/** `turned` in `pool`'s frame, in place: a local-space pool's turned back by its turn, a
+ *  world-space pool's as it is. */
+const framed = (pool: ParticlePool) =>
+  pool.space === 'local' ? turnedBack(turned, pool.orientation, turned) : turned
 
 /** Writes the sort's words of `pool` (`SORT_STEP`) at word `base` of `floats` and `uints`: the eye
  *  `eye` and the view's `forward` in the pool's frame — a world-space pool's from its anchor, a
- *  local-space pool's turned into its place and turn now —, its capacity, and its ring's `cursor`. */
+ *  local-space pool's turned into its place and turn now —, its capacity, its ring's next slot, and
+ *  its member and first slot in its arena. */
 function writeSortWords(
   target: { floats: Float32Array; uints: Uint32Array },
   base: number,
   pool: ParticlePool,
+  kept: PoolState,
   eye: Float64Array,
   forward: Float64Array,
-  cursor: number,
 ) {
-  const local = pool.space === 'local',
-    o = local ? pool.origin : pool.anchor,
+  const o = pool.space === 'local' ? pool.origin : pool.anchor,
     at = SORT_STEP.at
-  target.floats.set(framed(pool, eye[0] - o[0], eye[1] - o[1], eye[2] - o[2]), base + at.eye)
-  target.floats.set(framed(pool, forward[0], forward[1], forward[2]), base + at.forward)
+  for (let c = 0; c < 3; c++) turned[c] = eye[c] - o[c]
+  target.floats.set(framed(pool), base + at.eye)
+  turned.set(forward)
+  target.floats.set(framed(pool), base + at.forward)
   target.uints[base + at.capacity] = pool.capacity
-  target.uints[base + at.cursor] = cursor
+  target.uints[base + at.cursor] = kept.ring.cursor
+  target.uints[base + at.member] = kept.member
+  target.uints[base + at.base] = kept.slots.start
 }
 
 /** `kept`'s list and sort words, made at its first sort: the list's head an empty list's. */
@@ -95,15 +96,19 @@ function kitOf(device: GPUDevice, kits: Map<SortKey, Kit>, key: SortKey) {
   return kit
 }
 
-/** `kept`'s sort group on `kit`'s layout over the step slots `slots`, made again when they grew. */
+/** `kept`'s sort group on `kit`'s layout over the step slots `slots` and its arena's state, made
+ *  again when either grew. */
 function sortGroup(device: GPUDevice, slots: StepSlots, kept: PoolState, kit: Kit) {
-  if (kept.sortGroup && kept.sortGroupAt === slots.generation) return kept.sortGroup
+  const { generation } = kept.arena
+  if (kept.sortGroup && kept.sortGroupAt === slots.generation && kept.sortGroupOn === generation)
+    return kept.sortGroup
   kept.sortGroupAt = slots.generation
+  kept.sortGroupOn = generation
   return (kept.sortGroup = device.createBindGroup({
     label: `${PARTICLES_PASS} sort`,
     layout: kit.layout,
     entries: sequentialEntries([
-      { buffer: kept.state },
+      { buffer: kept.arena.state },
       { buffer: kept.sortWords! },
       { buffer: kept.sortList! },
       { buffer: slots.buffer!, size: SORT_STEP.words * 4 },
@@ -111,22 +116,69 @@ function sortGroup(device: GPUDevice, slots: StepSlots, kept: PoolState, kit: Ki
   }))
 }
 
-/** The sorts an image lists, kept from image to image: each pool's state, kit, words' slot and
- *  capacity, and whether it sorts by key — its range folded first —, not by birth. */
-const sortList = () => ({
-  states: [] as PoolState[],
-  kits: [] as Kit[],
-  slots: [] as number[],
-  capacities: [] as number[],
-  ranged: [] as boolean[],
+/** The sorts an image lists, kept from image to image, the first `count` its own: each pool, its
+ *  state and kit, its words' slot, and whether it sorts by key — its range folded first —, not by
+ *  birth. Written in place, never emptied by its length (docs/engine/rules-across-files.md, "No
+ *  garbage in a frame"); its pools and states let go at the next image's start. */
+type SortList = {
+  count: number
+  readonly pools: ParticlePool[]
+  readonly states: PoolState[]
+  readonly kits: Kit[]
+  readonly slots: number[]
+  readonly ranged: boolean[]
+}
+
+const sortList = (): SortList => ({
+  count: 0,
+  pools: [],
+  states: [],
+  kits: [],
+  slots: [],
+  ranged: [],
 })
+
+/** Lists `pool`, its state `kept` and its sort's `kit` in `listed`, sorted by key where `ranged`. */
+function list(listed: SortList, pool: ParticlePool, kept: PoolState, kit: Kit, ranged: boolean) {
+  const at = listed.count++
+  listed.pools[at] = pool
+  listed.states[at] = kept
+  listed.kits[at] = kit
+  listed.ranged[at] = ranged
+}
+
+/** The sorts of `listed` in `computing` on `device`, each at its slot's offset of `slots`: by key,
+ *  the range over its window — the dispatch its last `bound` wrote — first; then the pool sort over
+ *  its capacity, the most its window spans. Returns the dispatches encoded. */
+function encodeSorts(
+  device: GPUDevice,
+  slots: StepSlots,
+  listed: SortList,
+  computing: GPUComputePassEncoder,
+) {
+  const { pools, states, kits, ranged } = listed
+  let dispatches = 0
+  for (let at = 0; at < listed.count; at++) {
+    const kept = states[at],
+      kit = kits[at]
+    computing.setBindGroup(0, sortGroup(device, slots, kept, kit), slots.offset(listed.slots[at]))
+    if (ranged[at]) {
+      computing.setPipeline(kit.stage('sortRange'))
+      // Its window's workgroups, as its last bound wrote them.
+      computing.dispatchWorkgroupsIndirect(kept.arena.args, memberArgsAt(kept.member))
+      dispatches++
+    }
+    kit.encode(computing, pools[at].capacity)
+    dispatches += SORT_DISPATCHES
+  }
+  return dispatches
+}
 
 /**
  * The image's sorts on `device`, their words a slot each of the step slots `slots`: `begin` takes the
- * image's view, `take` lists a sorted pool or a ribbon that draws — its words in the next slot of
- * `stepped` — once its key's program has compiled, and `encode` runs every listed pool's sort in the
- * image's pass, after its steps: by key, the range over its window — the dispatch its last `bound`
- * wrote — first; then the pool sort over its capacity, the most its window spans. An image without a
+ * image's view, `take` lists a sorted pool or a ribbon that draws once its key's program has
+ * compiled, `lay` writes the listed sorts' words in the image's next slots — after its steps' —, and
+ * `encode` runs their sorts in the image's pass, after its steps (`encodeSorts`). An image without a
  * view sorts nothing.
  */
 export function createPoolSorts(device: GPUDevice, slots: StepSlots) {
@@ -136,17 +188,19 @@ export function createPoolSorts(device: GPUDevice, slots: StepSlots) {
     forward = new Float64Array(3)
   let seeing = false
   return {
-    /** Starts the image's list, its view the eye `seen.eye` and the camera's `seen.world`. */
+    /** Starts the image's list, the last image's pools and states let go, its view the eye
+     *  `seen.eye` and the camera's `seen.world`. */
     begin(seen?: { eye: ArrayLike<number>; world?: ArrayLike<number> }) {
-      const { states, kits: used, slots: at, capacities, ranged } = listed
-      states.length = used.length = at.length = capacities.length = ranged.length = 0
+      ;(listed.pools as unknown[]).fill(undefined, 0, listed.count)
+      ;(listed.states as unknown[]).fill(undefined, 0, listed.count)
+      listed.count = 0
       seeing = !!seen?.world
       if (!seen?.world) return
       eye.set(seen.eye)
       cameraForward(forward, seen.world)
     },
     /** Lists `pool`, its state `kept`, where it draws and its key's program has landed. */
-    take(pool: ParticlePool, kept: PoolState, stepped: SteppedPools) {
+    take(pool: ParticlePool, kept: PoolState) {
       // A ribbon's order is its particles' birth, whatever its sort says.
       const key = pool.spawn.ribbon ? 'birth' : pool.spawn.sort
       if (!seeing || pool.refused || !(pool.liveFor > 0)) return
@@ -154,37 +208,21 @@ export function createPoolSorts(device: GPUDevice, slots: StepSlots) {
       const kit = kitOf(device, kits, key)
       if (!kit.ready) return
       sortBuffers(device, pool, kept)
-      const slot = stepped.slots++
-      writeSortWords(slots.reserve(slot), slots.base(slot), pool, eye, forward, kept.ring.cursor)
-      stepped.offsets[slot] = slots.offset(slot)
-      listed.states.push(kept)
-      listed.kits.push(kit)
-      listed.slots.push(slot)
-      listed.capacities.push(pool.capacity)
-      listed.ranged.push(key !== 'birth')
+      list(listed, pool, kept, kit, key !== 'birth')
+    },
+    /** Writes each listed sort's words in the next of the image's slots (`stepped.slots`). */
+    lay(stepped: { slots: number }) {
+      const { pools, states } = listed
+      for (let at = 0; at < listed.count; at++) {
+        const slot = (listed.slots[at] = stepped.slots++)
+        writeSortWords(slots.reserve(slot), slots.base(slot), pools[at], states[at], eye, forward)
+      }
     },
     /** Whether the image sorts a pool. */
     get any() {
-      return listed.states.length > 0
+      return listed.count > 0
     },
-    /** The image's sorts in `computing`, each at its slot's offset among `offsets`. Returns the
-     *  dispatches encoded. */
-    encode(computing: GPUComputePassEncoder, offsets: readonly number[][]) {
-      const { states, kits: used, capacities, ranged } = listed
-      let dispatches = 0
-      for (let at = 0; at < states.length; at++) {
-        const kept = states[at],
-          kit = used[at]
-        computing.setBindGroup(0, sortGroup(device, slots, kept, kit), offsets[listed.slots[at]])
-        if (ranged[at]) {
-          computing.setPipeline(kit.stage('sortRange'))
-          computing.dispatchWorkgroupsIndirect(kept.args, 0)
-          dispatches++
-        }
-        kit.encode(computing, capacities[at])
-        dispatches += SORT_DISPATCHES
-      }
-      return dispatches
-    },
+    /** The image's sorts in `computing`, after its steps. Returns the dispatches encoded. */
+    encode: (computing: GPUComputePassEncoder) => encodeSorts(device, slots, listed, computing),
   }
 }

@@ -117,11 +117,12 @@ test('an overscanned view’s pixels are read in the picture it draws, wider tha
   assert.ok(Math.abs(flat.asked[0]!.bounds!.lineReach! - 0.552) < 1e-12)
 })
 
-test('a reach that is no distance is refused by name, nothing cast', async () => {
+test('a reach that is no distance is refused by name, nothing cast, a text as `raycastNow` refuses it', async () => {
   const { raycast, asked } = recordedRaycast()
-  for (const reach of [Number.NaN, -1])
+  const text = (value: string) => value as unknown as number
+  for (const reach of [Number.NaN, -1, text('5')])
     await assert.rejects(raycast({ x: 200, y: 200 }, { reach }), { code: 'INVALID_RAYCAST_REACH' })
-  for (const linePixels of [Number.NaN, -2])
+  for (const linePixels of [Number.NaN, -2, text('2')])
     await assert.rejects(raycast({ x: 200, y: 200 }, { linePixels }), {
       code: 'INVALID_RAYCAST_REACH',
     })

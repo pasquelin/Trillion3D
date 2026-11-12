@@ -3,15 +3,23 @@ import type { HeldMake } from './sceneMaskHold.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import type { PixelProgram } from '../../../materials/graph/pixelProgram.ts'
 
-/** The graph programs whose `opacityMask` the any-hit test evaluates (`sceneMaskWgsl.ts`): the cutting programs of the session's rasters, sorted by key. */
-export type SceneMaskPrograms = readonly PixelProgram[]
+/** The graph programs whose `opacityMask` the any-hit test evaluates (`sceneMaskWgsl.ts`): the cutting programs of the session's rasters, sorted by key; `copies` where the session draws
+ *  copies of models' instances and a mask reads what a copy carries, which the test then gives it (`stCopyOf`). */
+export type SceneMaskPrograms = readonly PixelProgram[] & { readonly copies?: boolean }
 
 /** No graph mask: the any-hit test keeps the triangles of a surface whose graph computes its mask whole. */
 export const NO_SCENE_MASKS: SceneMaskPrograms = []
 
-/** What tells two sets apart in the name of a text made over one: the keys of the programs, none for none. */
+/** What tells two sets apart in the name of a text made over one: the keys of the programs, none for none, and whether it gives a copy's words. */
 export const sceneMaskKey = (programs: SceneMaskPrograms) =>
-  programs.map((program) => program.key).join('.')
+  programs.map((program) => program.key).join('.') + (programs.copies ? '+copies' : '')
+
+/** The set each set is asked as in a session that draws copies, by the set: the one that gives a copy's words (`copies`) where a
+ *  mask of it reads them, the set itself where none does — its masks read once, held while the set is. */
+const withCopies = new WeakMap<SceneMaskPrograms, SceneMaskPrograms>()
+
+/** Whether a mask reads what a copy carries. */
+const readsCopy = (program: PixelProgram) => program.uses.instance
 
 /** The set of each array of programs the rasters held, by the array: `GraphRasters` makes another array when a graph joins (`graphRasters.ts`), so the array's identity tells the filtering is still good. */
 const ofPrograms = new WeakMap<readonly PixelProgram[], SceneMaskPrograms>()
@@ -31,8 +39,22 @@ const remember = (programs: readonly PixelProgram[], set: SceneMaskPrograms) => 
  * THE PROGRAMS THE RAYS CUT BY: the programs of `rasters` that wire an `opacityMask`, the very ones the rasters evaluate (`GraphRasters.pixelPrograms`, which `frame/prepare/lateGraphs.ts`
  * grows when a graph joins), in the rasters' order (sorted by key, so that the set's key and the text made over it do not depend on the order the programs joined in). The same array for the same
  * programs, so that it names the kernels made over it, even when the rasters made a new array of programs that cuts by the same ones or the set came back to a content it had before; asked every frame, it is made once for each array of the rasters.
+ * Where the session draws copies of models' instances (`copies`) and a mask reads what a copy carries, the set that gives it (`SceneMaskPrograms.copies`), one for each set: a session that draws
+ * none, or whose masks read none, casts its rays through the kernels of the set without.
  */
-export function sceneMaskProgramsOf(rasters: GraphRasters): SceneMaskPrograms {
+export function sceneMaskProgramsOf(rasters: GraphRasters, copies = false): SceneMaskPrograms {
+  const set = cuttingProgramsOf(rasters)
+  if (!copies) return set
+  let held = withCopies.get(set)
+  if (!held) {
+    held = set.some(readsCopy) ? Object.assign([...set], { copies: true }) : set
+    withCopies.set(set, held)
+  }
+  return held
+}
+
+/** The cutting programs of `rasters` (`sceneMaskProgramsOf`). */
+function cuttingProgramsOf(rasters: GraphRasters): SceneMaskPrograms {
   const known = ofPrograms.get(rasters.pixelPrograms)
   if (known) return known
   const cutting = rasters.pixelPrograms.filter((program) => program.cuts)

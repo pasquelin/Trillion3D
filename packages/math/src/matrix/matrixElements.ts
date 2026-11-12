@@ -52,6 +52,17 @@ export const sameLinearPart = (
   sameRange(held, now, 3, heldAt + 4, nowAt + 4) &&
   sameRange(held, now, 3, heldAt + 8, nowAt + 8)
 
+/** Whether the linear parts — the upper-left 3×3 — of the column-major matrices `a` and `b` agree
+ *  to a float's rounding of the largest number `a`'s holds: a pose taken apart and composed again
+ *  that kept its turn and its scale, no shear lost. A `NaN` agrees with nothing. */
+export function sameLinearNear(a: ArrayLike<number>, b: ArrayLike<number>) {
+  let size = 0
+  for (let i = 0; i < 11; i++) if (i % 4 !== 3) size = Math.max(size, Math.abs(a[i]))
+  for (let i = 0; i < 11; i++)
+    if (i % 4 !== 3 && !(Math.abs(a[i] - b[i]) <= 1e-6 * size)) return false
+  return true
+}
+
 /** True when the sixteen numbers of `now` are those `held` holds from `heldAt`, sign of zero and
  *  `NaN` included: `Object.is`, not `sameRange`'s `!==`, which merges `-0` with `0` — two
  *  translations a zero's sign tells apart compose differently, and a `NaN` left in place is no

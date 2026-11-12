@@ -14,6 +14,7 @@ import { Scene } from './scene.ts'
 import type { WorldDevice } from './sharedDevice.ts'
 import { createWorldModules } from './worldModules.ts'
 import { worldRuntimeOf } from './worldRuntime.ts'
+import { createWorldSettings } from './settings.ts'
 
 /** Turns of the event loop until `done`, a hundred at most. */
 async function until(done: () => boolean) {
@@ -65,7 +66,7 @@ function worldOn(device: WorldDevice, loading: () => Promise<unknown> | undefine
     frames: FRAMES,
     switches: {
       ...{ held: { effects: new EffectChain() }, ruled: () => ({}) },
-      ...{ decided: async () => {}, apply() {} },
+      ...{ decided: async () => {}, apply() {}, settings: createWorldSettings() },
     },
     pools: { geometryPool: 0, texturePool: 0 },
     diagnostic: { notices: createWorldNotices(), failed: assert.fail, opening() {}, apply() {} },
@@ -74,6 +75,20 @@ function worldOn(device: WorldDevice, loading: () => Promise<unknown> | undefine
     ...{ loading, flying: () => undefined },
   } as never)
   return { runtime, handed, given, openMeasuredWorld }
+}
+
+/** No session of `world` opens until its device, lost, is granted again (`held`), and one opens on
+ *  it then; the world disposed after. */
+async function opensOnceGranted(
+  world: ReturnType<typeof worldOn>,
+  held: ReturnType<typeof regrantedDevice>,
+) {
+  await until(() => world.handed.length > 0)
+  assert.deepEqual(world.handed, [], 'no session opens without the world’s device')
+  held.grant()
+  await until(() => world.handed.length > 0)
+  assert.deepEqual(world.handed, ['next'], 'it opens on the device granted again')
+  world.runtime.dispose()
 }
 
 test('a device lost while a model loads for the opening is granted again before the session opens on it', async (t) => {
@@ -94,12 +109,7 @@ test('a device lost while a model loads for the opening is granted again before 
   world.runtime.ask()
   await until(() => model !== undefined)
   model!()
-  await until(() => world.handed.length > 0)
-  assert.deepEqual(world.handed, [], 'no session opens without the world’s device')
-  held.grant()
-  await until(() => world.handed.length > 0)
-  assert.deepEqual(world.handed, ['next'], 'it opens on the device granted again')
-  world.runtime.dispose()
+  await opensOnceGranted(world, held)
 })
 
 test('a device lost while the session’s code is fetched is granted again before the session opens on it', async (t) => {
@@ -111,12 +121,7 @@ test('a device lost while the session’s code is fetched is granted again befor
     return { openMeasuredWorld: world.openMeasuredWorld }
   })
   world.runtime.ask()
-  await until(() => world.handed.length > 0)
-  assert.deepEqual(world.handed, [], 'no session opens without the world’s device')
-  held.grant()
-  await until(() => world.handed.length > 0)
-  assert.deepEqual(world.handed, ['next'], 'it opens on the device granted again')
-  world.runtime.dispose()
+  await opensOnceGranted(world, held)
 })
 
 test('a session reads the world’s time on its clock, and the image’s own on the real seconds lived', async (t) => {

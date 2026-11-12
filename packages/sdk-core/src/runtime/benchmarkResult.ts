@@ -34,8 +34,8 @@ const GPU_ROW: PerfIndexRow = { kind: 'gpu', thresholds: [18, 42, 115] }
 const MIN_ROW: PerfIndexRow = { kind: 'min', thresholds: [18, 42, 105] }
 
 /** Each quality group's row. The indirect light reads the reference's global illumination row and
- *  its reflections' row, the same; the reference's foliage, shading and landscape groups have no
- *  group here. */
+ *  its reflections' row, the same; the foliage reads its own (`GPU 18 42 115`); the reference's
+ *  shading and landscape groups have no group here. */
 const PERF_INDEX_ROWS: Readonly<Record<QualityGroup, PerfIndexRow>> = {
   viewDistance: MIN_ROW,
   edgeSmoothing: GPU_ROW,
@@ -44,6 +44,7 @@ const PERF_INDEX_ROWS: Readonly<Record<QualityGroup, PerfIndexRow>> = {
   imageEffects: GPU_ROW,
   textures: GPU_ROW,
   effects: MIN_ROW,
+  foliage: GPU_ROW,
 }
 
 /** The level, 0 to 3, `row` gives the indices: the thresholds its index is not below. A row of kind

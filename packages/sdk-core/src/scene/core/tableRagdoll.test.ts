@@ -53,8 +53,12 @@ test('tables written before the ragdoll read none; tables of this version always
     // A field an older compiler never wrote is never read.
     assert.equal(assertSceneTables({ ...tables(), version, ragdoll: 7 }).ragdoll, null)
   }
+  // Tables 11, written before a clip's events, name it as these do.
+  const read = assertSceneTables({ ...tables(), version: 11, ragdoll: ragdoll() }).ragdoll
+  assert.deepEqual(read, ragdoll(), 'version 11')
   const { ragdoll: _gone, ...unnamed } = tables()
-  assert.throws(() => assertSceneTables(unnamed), hasCode('INVALID_SCENE_TABLES'))
+  for (const version of [11, 12])
+    assert.throws(() => assertSceneTables({ ...unnamed, version }), hasCode('INVALID_SCENE_TABLES'))
 })
 
 test('a ragdoll that is not the contract is refused by what is wrong', () => {

@@ -5,14 +5,14 @@ import type { StreamingGrid } from './partitionFamily.ts'
  *  their declarations type and say them (`world.partition()`, `grids`). Its compiled shape — its
  *  rank, level, cell size and priority — is read only, none of them. */
 export type PartitionGridFields = Pick<StreamingGrid, 'loadingRange'>
-/** A field of a grid a form names. */
-type GridField = keyof PartitionGridFields
+/** A field of a grid a form names (`PartitionGridFields`). */
+export type PartitionGridField = keyof PartitionGridFields
 /** What field `N` holds; any field's value where the name is read at run time. */
-export type PartitionGridFieldValue<N extends string> = N extends GridField
+export type PartitionGridFieldValue<N extends string> = N extends PartitionGridField
   ? PartitionGridFields[N]
-  : PartitionGridFields[GridField]
+  : PartitionGridFields[PartitionGridField]
 /** What field `N` takes; a value read at run time, checked there, where the name is. */
-export type PartitionGridFieldInput<N extends string> = N extends GridField
+export type PartitionGridFieldInput<N extends string> = N extends PartitionGridField
   ? PartitionGridFields[N] | null
   : unknown
 
@@ -30,7 +30,7 @@ export interface PartitionGridByName {
    */
   get<N extends string>(
     grid: StreamingGrid,
-    field: KnownName<N, GridField>,
+    field: KnownName<N, PartitionGridField>,
   ): PartitionGridFieldValue<N>
   /**
    * Writes the field `field` of `grid` at once, through its member; `null` gives it back its
@@ -41,7 +41,7 @@ export interface PartitionGridByName {
    */
   set<N extends string>(
     grid: StreamingGrid,
-    field: KnownName<N, GridField>,
+    field: KnownName<N, PartitionGridField>,
     value: PartitionGridFieldInput<N>,
   ): void
 }

@@ -42,8 +42,27 @@ export interface ObjectSource {
   /** The placement's rank among the roots of the cut, for the passes that name a placement. */
   readonly instance: number
   readonly flags: number
-  /** The nearest and the farthest distance it is drawn at, metres; none draws it everywhere. */
-  readonly drawDistance?: { readonly min: number; readonly max: number }
+  /** The nearest and the farthest distance it is drawn at, metres, and whether it is one instance of
+   *  an instanced mesh (`perInstance`); none draws it everywhere. */
+  readonly drawDistance?: {
+    readonly min: number
+    readonly max: number
+    readonly perInstance?: boolean
+  }
+  /** The view distance's scale those distances are taken at (`viewDistanceFactor`), as the cut takes
+   *  them: the reference's `MaxCullDistance * ViewDistanceScale` (`DistanceFieldObjectManagement.cpp`);
+   *  1 where none. */
+  readonly drawScale?: number
+  /** Whether an instance's distances cull it (`cutDrawDistanceCulling`), as the cut, the scene trace's
+   *  cull and the casters read the switch; an object of its own is culled by its own whatever it
+   *  says. On where none. */
+  readonly instanceDrawDistances?: boolean
+  /** The point a copy of a model's instances that fades is culled at by its draw distance — its whole
+   *  copy's centre, in the world, metres — as the cut culls it (`copyCullWgsl.ts`); none for any
+   *  other placement. Its bounds are centred there and grown to hold its mesh's, so that the passes
+   *  that list the meshes for a view by their distance (`objectCullWgsl.ts`'s `dfCullDrawn`) take
+   *  every mesh of the copy at one point, and their other tests stay conservative. */
+  readonly cullCentre?: ArrayLike<number>
 }
 
 const columnLength = (m: ArrayLike<number>, column: number) =>
@@ -87,11 +106,24 @@ export function objectWorldBox(
   return out
 }
 
+/** `box` (centimetres) made the box of centre `centre` (metres) that holds it: each axis grown to the
+ *  farther of its two ends from that centre. */
+function centreOn(box: Float64Array, centre: ArrayLike<number>) {
+  for (let k = 0; k < 3; k++) {
+    const at = centre[k] * CM,
+      reach = Math.max(at - box[k], box[3 + k] - at)
+    box[k] = at - reach
+    box[3 + k] = at + reach
+  }
+}
+
 /** Its bounds at word `b`: the centre of its world box as a pair of floats, the high part first, the
- *  radius of its sphere, the half-extent of its box, its flags. */
+ *  radius of its sphere, the half-extent of its box, its flags; for a copy that fades, centred on
+ *  the point it is culled at, the box grown about it to hold the world box (`ObjectSource.cullCentre`). */
 function writeBounds(bounds: RecordWords, b: number, source: ObjectSource) {
   const { f32 } = bounds
   const box = objectWorldBox(worldBox, source.world, source.field)
+  if (source.cullCentre) centreOn(box, source.cullCentre)
   for (let k = 0; k < 3; k++) {
     writeSplitDouble(f32, b + k, b + 4 + k, 0.5 * (box[k] + box[3 + k]))
   }
@@ -187,10 +219,16 @@ export function writeObjectRecord(
   writeTransforms(f32, d, field)
   for (let k = 0; k < 3; k++) f32[d + k] = bounds.f32[b + k]
   writeExtent(f32, d + 16, field, surfaceBiasExpand)
-  const draw = source.drawDistance
-  f32[d + 20] = draw ? (draw.min * CM) ** 2 : 0
+  // An instance's distances cull it only while the host keeps their cull on, as the cut's.
+  const draw =
+    source.drawDistance?.perInstance && source.instanceDrawDistances === false
+      ? undefined
+      : source.drawDistance
+  // At the view distance's scale, as the cut takes them.
+  const scale = CM * (source.drawScale ?? 1)
+  f32[d + 20] = draw ? (draw.min * scale) ** 2 : 0
   // A distance with no farthest end (`max` 0: the nearest alone) culls nothing far.
-  f32[d + 21] = draw && draw.max > 0 ? (draw.max * CM) ** 2 : Infinity
+  f32[d + 21] = draw && draw.max > 0 ? (draw.max * scale) ** 2 : Infinity
   f32[d + 22] = 0
   data.u32[d + 23] = source.instance
   data.u32[d + 39] = source.asset

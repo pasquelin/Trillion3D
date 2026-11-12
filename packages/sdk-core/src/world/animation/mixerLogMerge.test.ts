@@ -9,7 +9,6 @@ import assert from 'node:assert/strict'
 import { animation } from './family.ts'
 import { Mixer, type Action } from './mixer.ts'
 import { FROM, KIND, POSED, TO, WEIGHT, logOf, numberAt } from './mixerLog.ts'
-import { groupEnd } from './mixerRich.ts'
 import { Object3D } from '../object/object3d.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
 import { groupsOf, onItsWay } from './mixerSeek.fixture.ts'
@@ -27,11 +26,11 @@ function mixerOf(...names: string[]) {
   return { mixer, actions, names: new Map(actions.map((action, i) => [action, names[i]])) }
 }
 
-/** The head of the last group of `mixer`'s log, and the names of its actions, record by record. */
+/** The head of the last group of `mixer`'s log — its last record of no action, as a group's head
+ *  is —, and the names of its actions, record by record. */
 function lastGroup(mixer: Mixer, names: Map<Action, string>) {
-  const log = logOf(mixer)!
-  let head = 0
-  for (let next = 0; next < log.actions.length; next = groupEnd(log, next)) head = next
+  const log = logOf(mixer)!,
+    head = log.actions.lastIndexOf(null)
   return {
     head,
     names: log.actions.slice(head + 1).map((action) => names.get(action!)),

@@ -98,6 +98,10 @@ test('a placement more in the room the records hold is sent at the next flush', 
     pageBase: (rank) => rank,
     outputs: () => undefined,
     pageCount: () => 1,
+    row: () => undefined,
+    centre: () => {},
+    drawsCopy: () => {},
+    cullMoved: () => {},
   })
   const writes: [number, number][] = []
   const device = {

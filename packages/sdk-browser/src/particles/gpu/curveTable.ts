@@ -13,20 +13,26 @@ import type { ParticleSpawn } from '../../../../sdk-core/src/fluids/emitter.ts'
 const CURVE_SAMPLES = 128
 /** Floats of a table: two `vec4f` a sample. */
 export const CURVE_FLOATS = CURVE_SAMPLES * 8
+/** `vec4f` rows of a table, as its arena's tables hold it (`arena.ts`). */
+export const CURVE_ROWS = CURVE_FLOATS / 4
 
-/** The binding of a pool's table, in the step's group and in the draw's. */
-export const curveBinding = (binding: number) =>
-  `@group(0) @binding(${binding}) var<storage, read> curves: array<vec4f>;`
+/** The binding of an arena's tables — each pool's curves, each mesh shape's triangles, at their
+ *  rows (`arena.ts`) —, in the step's group and in the draw's. */
+export const tableBinding = (binding: number) =>
+  `@group(0) @binding(${binding}) var<storage, read> tables: array<vec4f>;`
 
-/** Row `row` of the table at share `f` of the life, linear between samples. */
+/** Row `row` of the table of the pool being stepped or drawn — from its first row `curveBase`,
+ *  which the step and the draw set from its words — at share `f` of the life, linear between
+ *  samples. */
 export const CURVE_WGSL = wgslBlock(
   'CURVE_WGSL',
   [],
   `
+var<private> curveBase: u32 = 0u;
 fn curveAt(f: f32, row: u32) -> vec4f {
  let x = saturate(f) * f32(${CURVE_SAMPLES - 1});
  let i = min(u32(x), ${CURVE_SAMPLES - 2}u);
- return mix(curves[i * 2u + row], curves[(i + 1u) * 2u + row], x - f32(i));
+ return mix(tables[curveBase + i * 2u + row], tables[curveBase + (i + 1u) * 2u + row], x - f32(i));
 }`,
 )
 
