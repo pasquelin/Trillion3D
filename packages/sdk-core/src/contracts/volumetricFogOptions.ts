@@ -1,6 +1,7 @@
 import { clamp } from '../../../math/src/scalar/reals.ts'
 import {
   ANY_NUMBER,
+  atOpen,
   choiceSetting as choice,
   countSetting as count,
   flagSetting as flag,
@@ -113,7 +114,7 @@ export const VOLUMETRIC_FOG_FILTERS = ['trilinear', 'bicubic', 'tricubic'] as co
  *  `volumetricFogRectLightTexture`, off — a rectangle light that names a picture (`SceneLight.sourceTexture`) tints its light in the
  *  volume by the picture's colour where the ray from the cell meets the face;
  *  `localFogVolumeSupport`, on — the project switch of the local fog volumes (`../scene/localFog/contracts.ts`),
- *  read once when the session opens (changing it later changes nothing): off, no program holds any of
+ *  decided when the world opens (`atOpen`: a write after it is refused by name): off, no program holds any of
  *  their code, and no pass, buffer or block is made for them; the objects can still be declared;
  *  `localFogVolumes`, on — the local fog volumes of the scene are drawn;
  *  `localFogVolumeInVolume`, on — where the scene's fog has a volume, the local fog volumes are
@@ -178,7 +179,7 @@ export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
     flag('volumetricFogLocalShadows', true),
     flag('volumetricFogRectLightTexture', false),
     flag('volumetricFogInjectRaytracedLights', false),
-    flag('localFogVolumeSupport', true),
+    atOpen(flag('localFogVolumeSupport', true)),
     flag('localFogVolumes', true),
     flag('localFogVolumeInVolume', true),
     number('localFogVolumeMaxVolumeDensity', 1, ANY_NUMBER),

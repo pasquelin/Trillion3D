@@ -12,8 +12,9 @@ import { readVec3, type Vec3Like } from '../../../math/src/vector/vec3Input.ts'
  * THE CLIP PLANE is off by default: a view has none. Given a point of it, `base` (the origin), and
  * its `normal` (up, +y: the engine's up), the plane lets through what lies on the side the normal
  * points to; the normal is made a unit vector, and a zero normal names no plane. It takes effect
- * only where the world was made with the project switch `cutClipPlane` on (`./cutOptions.ts`), read
- * once when the session opens, as the reference's read-only project switch is, off by default;
+ * only where the world was made with the project switch `cutClipPlane` on (`./cutOptions.ts`),
+ * decided when the world opens, as the reference's read-only project switch is (a write after it
+ * is refused by name), off by default;
  * then the cut culls what lies wholly behind it, every pass that draws the scene's geometry cuts
  * what straddles it, and the fog starts at it. A view with a plane is jittered like every other
  * projective view: the cut is tested in the world, not in the pixel the jitter moves. Shadows are not clipped: the light's views

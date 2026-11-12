@@ -6,7 +6,7 @@ import type { MatrixElements } from '../session/host/matrixElements.ts'
 import type { PlacementOf } from '../placement/rows/rows.ts'
 import { FRUSTUM_PLANE_VALUES } from '../../../math/src/geometry/frustum/frustum.ts'
 import type { DiagnosticMode } from '../../../sdk-core/src/diagnostic/views.ts'
-import { readSetting } from '../../../sdk-core/src/contracts/settingRules.ts'
+import { readAtOpen } from '../../../sdk-core/src/contracts/settingRules.ts'
 import {
   SKY_QUALITY_RULES,
   type SkyQualityOptions,
@@ -77,8 +77,8 @@ export type BlendGpuItem = {
 export type WebgpuBlendState = ReturnType<typeof createWebgpuBlendState>
 
 /** Reused transparent draw lists and GPU resources for one backend instance. `context`: the session's
- *  settings, of which the project switch `cloudShadowOnTranslucent` is read once when it opens, as
- *  the clip plane's is (`cloudVertex.ts`). */
+ *  settings, of which the project switch `cloudShadowOnTranslucent` is decided when it opens, as
+ *  the clip plane's is (`cloudVertex.ts`, `readAtOpen`): a write after it is refused by name. */
 export function createWebgpuBlendState(context: SkyQualityOptions = {}) {
   /** Words of the view uniform, allocated once. */
   const view = new Float32Array(BLEND_VIEW_SIZE / 4)
@@ -86,7 +86,7 @@ export function createWebgpuBlendState(context: SkyQualityOptions = {}) {
   const visibleBlend: BlendGpuItem[] = []
   const state = {
     /** Whether the translucent programs read the clouds' shade at each vertex. */
-    cloudShade: readSetting(SKY_QUALITY_RULES, context, 'cloudShadowOnTranslucent'),
+    cloudShade: readAtOpen(SKY_QUALITY_RULES, context, 'cloudShadowOnTranslucent'),
     blendGpu,
     /** The draws' index by node, its slots made at its first read (`../frame/render/movedNode.ts`). */
     blendIndex: { revision: 0 } as NodeIndex,

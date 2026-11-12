@@ -1,4 +1,5 @@
 import {
+  atOpen,
   choiceSetting as choice,
   contextReader,
   flagSetting as flag,
@@ -43,7 +44,7 @@ import {
  * THE SHADOWS. The sun's shadow on the water comes from the shadow maps, read for the water's pixel. The sun's
  * light on the water — its diffuse and specular share and its in-scattering in the volume — is kept apart
  * from the rest (the separated sun) when the distance-field shadow (`singleLayerWaterDistanceFieldShadow`,
- * which needs `singleLayerWaterShadersSupportDistanceFieldShadow`, read when the session opens, and a scene whose
+ * which needs `singleLayerWaterShadersSupportDistanceFieldShadow`, decided when the world opens, and a scene whose
  * meshes have fields) or the shadow-map filtering (`singleLayerWaterVsmFiltering`, which needs
  * `singleLayerWaterShadersSupportVsmFiltering`) is on; the composite then lays it over the water. The sun's
  * distance-field shadow leaves out the meshes made of clusters, which the shadow maps draw at any distance, and every
@@ -98,9 +99,9 @@ export const SINGLE_LAYER_WATER_RULES = /* @__PURE__ */ (() =>
     nonNegative('singleLayerWaterUnderwaterTraceDistance', 1),
     nonNegative('singleLayerWaterUnderwaterPreciseTraceDistance', 0.1),
     choice('singleLayerWaterVelocityOutputPass', 'depthPrepass', WATER_VELOCITY_PASSES),
-    flag('singleLayerWaterShadersSupportDistanceFieldShadow', true),
+    atOpen(flag('singleLayerWaterShadersSupportDistanceFieldShadow', true)),
     flag('singleLayerWaterDistanceFieldShadow', true),
-    flag('singleLayerWaterShadersSupportVsmFiltering', false),
+    atOpen(flag('singleLayerWaterShadersSupportVsmFiltering', false)),
     flag('singleLayerWaterVsmFiltering', false),
     flag('singleLayerWaterCloudShadow', false),
     integer('singleLayerWaterRefractionDownsample', 1, [1, 2]),

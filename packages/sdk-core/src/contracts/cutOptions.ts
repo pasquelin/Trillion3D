@@ -1,6 +1,7 @@
 import { clamp, lerp } from '../../../math/src/scalar/reals.ts'
 import {
   ANY_NUMBER as ANY,
+  atOpen,
   contextReader,
   flagSetting as flag,
   INT32_MAX,
@@ -67,9 +68,9 @@ export const CUT_RULES = /* @__PURE__ */ (() =>
     nonNegative('cutViewDistanceFovMinAngleScale', 1),
     number('cutViewDistanceFovMaxAngle', 90, FIELD_OF_VIEW_ANGLES),
     nonNegative('cutViewDistanceFovMaxAngleScale', 1),
-    // The one setting read once, when the session opens: the project switch that picks the programs'
+    // The one setting decided when the world opens: the project switch that picks the programs'
     // text (`../../../sdk-browser/src/gpu/core/clipDistances.ts`, `clippingFor`).
-    flag('cutClipPlane', false),
+    atOpen(flag('cutClipPlane', false)),
     flag('cutClipPlaneCulling', true),
     flag('cutViewFiltering', true),
     flag('cutViewOrthoAutoPlanes', true),
