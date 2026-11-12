@@ -1,20 +1,19 @@
 // THE REST GRID'S SETTINGS: every setting of every family the rule table holds (`SETTING_FAMILIES`),
 // read from the table — a family or a setting added tomorrow is swept as it is written —, written at
-// rest through the writer a session's setter is (`settingWriter`) into the session's tracked context:
+// rest through the session's own setter (`createExplorerRuleApi`) into its tracked context:
 // another value than the one held draws every view at the next tick and each rests within K (R2); the
 // same value again draws nothing (R3); the value held before written back draws again and rests (R2).
 // On two views of two sizes, no temporal pass and no screen probes (their histories would make each
 // row a hundred images long: the families of R1 and R2 hold them), opaque members and a sorted pane
 // under a sun. The sweep is cut into `SETTING_PARTS` parts, one test file each.
 import type { TestContext } from 'node:test'
-import { SETTING_FAMILIES, setterOf } from '../../../sdk-core/src/runtime/settingFamilies.ts'
+import { SETTING_FAMILIES } from '../../../sdk-core/src/runtime/settingFamilies.ts'
 import {
   decidedAtOpen,
   settingFits,
-  settingWriter,
   type SettingRule,
 } from '../../../sdk-core/src/contracts/settingRules.ts'
-import { familyWriters } from '../api/familyWriters.ts'
+import { settingSetter } from './restGridSession.fixture.ts'
 import { addSide, drawBeside, openGrid, type Grid } from './restGrid.fixture.ts'
 import { assertGrid, leftOut, type GridRow } from './restGridRows.fixture.ts'
 import { changeRow, noOpRow, openedRow } from './restGridCases.fixture.ts'
@@ -30,15 +29,13 @@ const SETTING_TICKS = 6
 /** What every grid of the sweep opens with: no screen probes. */
 const OPENED = { screenProbes: 'off' }
 
-type Rules = Record<string, SettingRule>
-/** One setting of the table: its family, its field and rule, and its family's rules. */
-type Setting = { family: string; field: string; rule: SettingRule; rules: Rules }
+/** One setting of the table: its family, its field and its rule. */
+type Setting = { family: string; field: string; rule: SettingRule }
 
 /** Every setting of every family of the rule table, in the table's order. */
 const SETTINGS: Setting[] = Object.entries(SETTING_FAMILIES).flatMap(([family, { rules }]) =>
-  Object.entries(rules as Rules).map(([field, rule]) => ({
+  Object.entries(rules as Record<string, SettingRule>).map(([field, rule]) => ({
     ...{ family, field, rule },
-    rules: rules as Rules,
   })),
 )
 
@@ -64,18 +61,13 @@ function otherValue(rule: SettingRule, held: unknown): unknown {
   return [n + 1, n - 1, rule.range[0], rule.range[1], n * 2, n / 2].find(fits)
 }
 
-/** A setter of a family, as the session hands it: the field and the value written. */
-type Setter = (field: string, value: unknown) => void
-
-/** The writer of `setting`'s family into `grid`'s context — the session's setter (`familyWriters`,
- *  which refuses a setting decided at the open), a named family's `settingWriter` as
- *  `createExplorerRuleApi` makes it —, and the value the context holds of it. */
-function writerOf(grid: Grid, { family, field, rules }: Setting) {
-  const setters = familyWriters(grid.context, () => {}) as Record<string, Setter | undefined>
-  const write = setters[setterOf(family)] ?? (settingWriter(rules, grid.context as never) as Setter)
+/** The writer of `setting` a page calls — the session's setter of it (`settingSetter`) —, and the
+ *  value the context holds of it. */
+function writerOf(grid: Grid, { family, field }: Setting) {
+  const write = settingSetter(grid.session.rules, family, field)
   return {
     held: (grid.context as unknown as Record<string, unknown>)[field],
-    write: (value: unknown) => () => write(field, value),
+    write: (value: unknown) => () => write(value),
   }
 }
 

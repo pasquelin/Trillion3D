@@ -1,7 +1,8 @@
 // THE REST GRID IN MOTION — a change that needs something made (a program, a target, a capture) may
 // show its effect some ticks late, swapped in once made, but no view stops drawing for it: with every
 // drawn view's camera moving at each tick, every tick has an image of every view drawn before the
-// change, through it and after (`motionRow`). A member's class moved to masked, a lamp added, a page
+// change, through it and after (`motionRow`). Each change is the session's call a page makes. A
+// created material given to a member then moved to masked, a lamp added, a page
 // view added, a reflection capture added, the sorted translucency switched off and on, the shadows'
 // quality written (the lit programs made without their shadow code), on opaque members and a sorted
 // pane under a sun, two views of two sizes. At a still view the same changes are the other families'
@@ -9,48 +10,38 @@
 import test from 'node:test'
 import { addSide, openGrid, type Grid } from './restGrid.fixture.ts'
 import { assertGrid, type GridRow } from './restGridRows.fixture.ts'
-import { motionRow } from './restGridCases.fixture.ts'
-import { FRONT_LAMP, MEMBERS, SUN, gridScene, surfaceOf } from './restGridScenes.fixture.ts'
-import { write, type SceneMaterialPatch } from '../api/materialValues.ts'
-import type { AlphaChange } from '../placement/engineSceneUpdates.ts'
+import { motionRow, primitiveOf } from './restGridCases.fixture.ts'
+import { settingSetter } from './restGridSession.fixture.ts'
+import { FRONT_LAMP, MEMBERS, SUN, gridScene } from './restGridScenes.fixture.ts'
+import type { SceneMaterialPatch } from '../api/materialValues.ts'
 import { SETTING_FAMILIES } from '../../../sdk-core/src/runtime/settingFamilies.ts'
-import { settingWriter } from '../../../sdk-core/src/contracts/settingRules.ts'
 
-/** `field` written `value` through the writer of the family that holds it, as a session's setter. */
+/** `field` written `value` through the session's setter of the family that holds it. */
 function setting(grid: Grid, field: string, value: unknown) {
-  const family = Object.values(SETTING_FAMILIES).find(({ rules }) => field in rules)
+  const family = Object.entries(SETTING_FAMILIES).find(([, { rules }]) => field in rules)
   if (!family) throw new Error(`no family holds ${field}`)
-  return () => settingWriter(family.rules, grid.context as never)(field as never, value as never)
+  const write = settingSetter(grid.session.rules, family[0], field)
+  return () => write(value)
 }
 
-/** The changes made in motion, each applied as the session writes it. */
+/** The changes made in motion, each made through the session's call a page makes: a material the
+ *  page created given to the caster, then moved to masked; a lamp; a page view; a reflection
+ *  capture; two settings. */
 function changes(grid: Grid): [string, () => unknown][] {
-  const surface = surfaceOf(grid.scene, 'caster')
-  const masked: AlphaChange = { surfaces: [surface], from: 'opaque', to: 'mask' }
+  const { materials, lights, captures } = grid.session
+  const paint = materials.createMaterial({ baseColor: [0.75, 0.25, 0.1] }).id
   const cut = { alphaMode: 'mask', alphaCutoff: 0.5, opacity: 0.4 } as SceneMaterialPatch
-  const store = grid.context.sceneReflectionCapture!
   return [
     [
-      "a member's class moved, opaque to masked",
-      () => {
-        write(surface, cut, masked.to)
-        grid.engine.refreshMaterials(true, masked)
-      },
+      'the caster given a created material',
+      () => materials.assignMaterial(primitiveOf(grid, 'caster'), paint),
     ],
-    [
-      'a lamp added',
-      () => {
-        grid.lights.add(FRONT_LAMP)
-        grid.engine.refreshSceneLights()
-      },
-    ],
+    ["the caster's material moved, opaque to masked", () => materials.setMaterial(paint, cut)],
+    ['a lamp added', () => lights.addLight(FRONT_LAMP)],
     ['a page view added', () => addSide(grid)],
     [
       'a reflection capture added',
-      () => {
-        store.add({ id: 'hall', influenceRadius: 5 })
-        grid.engine.refreshFogVolumes()
-      },
+      () => captures.addReflectionCapture({ id: 'hall', influenceRadius: 5 }),
     ],
     ['the sorted translucency switched off', setting(grid, 'oitSortedPixelsEnable', false)],
     ['the sorted translucency switched on', setting(grid, 'oitSortedPixelsEnable', true)],

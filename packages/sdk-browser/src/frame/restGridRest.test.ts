@@ -63,10 +63,7 @@ async function stillScene(rows: GridRow[], name: string) {
   const grid = await openGrid(gridScene(members()), options)
   try {
     // A capture the scene holds before its first image, as a page adds it (`addReflectionCapture`).
-    if (capture) {
-      grid.context.sceneReflectionCapture!.add({ id: capture, influenceRadius: 5 })
-      grid.engine.refreshFogVolumes()
-    }
+    if (capture) grid.session.captures.addReflectionCapture({ id: capture, influenceRadius: 5 })
     await openedRow(rows, grid, `${name}: opened, clock standing`, distant)
     await clockRow(rows, grid, `${name}: clock running, nothing in view reads it`)
   } finally {

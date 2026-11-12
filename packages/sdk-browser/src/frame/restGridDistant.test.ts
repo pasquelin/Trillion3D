@@ -11,7 +11,6 @@ import {
   addSide,
   imagesToRest,
   openGrid,
-  sideCamera,
   sideKey,
   type Grid,
 } from './restGrid.fixture.ts'
@@ -28,7 +27,6 @@ import {
   memberOf,
   type ClockedOutput,
 } from './restGridScenes.fixture.ts'
-import { captureColorView } from './io/colorCapture.ts'
 
 /** Every lamp distant. */
 const DISTANT = { shadowDistantLightMode: 2 }
@@ -102,7 +100,8 @@ async function twoLampRows(rows: GridRow[]) {
       BACK_LAMP.id,
       [sideKey(0)],
     )
-    const aside = () => captureColorView(grid.rt, sideCamera(), { width: 16, height: 16 })
+    // As a page asks one (`captureView`): the main camera, drawn aside at a size of its own.
+    const aside = () => grid.session.reads.captureView(16, 16)
     await changeRow(rows, grid, `${name}: a capture drawn aside`, aside, ['aside:-1'], {
       distant: 2,
     })

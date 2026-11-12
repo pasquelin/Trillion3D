@@ -1,7 +1,8 @@
 // THE REST GRID'S SESSION: the engine's own frame entry on the kit's fake device, driven as a page's
 // world drives it at each tick of its loop — the main view's image (`webgpuPagesEngine`'s `render`:
-// the views it draws aside, then `renderWebgpuPages`), then every page view due (`renderWebgpuView`,
-// as `world.addView`'s `drawDue` does), then the device's answers land, no flush. The session's
+// the views it draws aside, then `renderWebgpuPages`), then every page view due (its handle's
+// `render`, as `world.addView`'s `drawDue` does), then the device's answers land, no flush. The
+// grid writes through the session's own APIs (`restGridSession.fixture.ts`). The session's
 // context is tracked as a session's is (`trackSettings`, every family's settings resolved at the
 // opening, `resolvedFamilies`), and every image is recorded with its view, its verdict and the
 // causes it names by the world's own record (`world.diagnostic.why`). A tick lives one fixed step of
@@ -17,15 +18,11 @@ import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { SHADOW_LIMITS, camera, packedOf } from './backend/testScenes.fixture.ts'
 import { createWebgpuPagesRuntime } from './backend/runtime.ts'
 import { webgpuPagesEngine } from './backend/pages.ts'
-import {
-  addWebgpuView,
-  removeWebgpuView,
-  renderWebgpuView,
-} from './backend/state/persistentView.ts'
 import { viewGpu, type WebgpuView } from './backend/state/view.ts'
 import type { PresentRect } from '../gpu/core/presentAt.ts'
 import { resolvedFamilies } from '../session/engine/familySettings.ts'
-import type { EngineContext } from '../session/engine/types.ts'
+import type { EngineContext, EngineView } from '../session/engine/types.ts'
+import { sessionApis } from './restGridSession.fixture.ts'
 import type { EngineDiagnostic } from '../diagnostic/events/types.ts'
 import { canvasOf } from '../session/world/engineWorldCore.fixture.ts'
 import { createTextureCaches } from '../materials/texture/textureCaches.ts'
@@ -46,9 +43,12 @@ const ANSWER_TURNS = 3
 const MAIN_SIZE: [number, number] = [32, 32]
 const SIDE_RECT: PresentRect = { x: 4, y: 4, width: 16, height: 8 }
 
-/** A page view of the grid (`world.addView`): its camera, whether the world draws it at each tick
- *  — a view the world leaves undrawn is parked by its frame cap —, and its record. */
+/** A page view of the grid (`world.addView`): the session's handle the world draws, resizes and
+ *  releases it by (`Engine.addView`), the engine's record of it (read for its history and its
+ *  hold), its camera, and whether the world draws it at each tick — a view the world leaves
+ *  undrawn is parked by its frame cap. */
 export interface GridSide {
+  handle: EngineView
   view: WebgpuView
   camera: Camera
   drawn: boolean
@@ -68,7 +68,7 @@ export interface GridOptions {
 const mainCamera = () => camera()
 
 /** A page view's camera: beside the main one, the same scene in view. */
-export function sideCamera() {
+function sideCamera() {
   const side = camera()
   side.position.x += 0.5
   side.updateMatrixWorld()
@@ -105,18 +105,20 @@ export async function openGrid(scene: GridScene, options: GridOptions = {}) {
   const engine = webgpuPagesEngine(context, rt)
   await prepared(engine, said)
   said.length = 0
-  const sides: GridSide[] = []
+  const sides: GridSide[] = [],
+    eye = mainCamera()
   return {
     scene,
     gpu,
-    lights,
     clock,
     context,
     rt,
     engine,
+    /** What the grid writes through: the session's own writers, as a page's world calls them. */
+    session: sessionApis(engine, context, eye, canvasOf(gpu.device)),
     why: openWhy(record),
     sides,
-    camera: mainCamera(),
+    camera: eye,
     /** The other worlds of the page each tick draws after this one's (`drawBeside`). */
     beside: [] as { draw(): void }[],
   }
@@ -155,20 +157,22 @@ export async function addSide(
   } = {},
 ) {
   const where = canvas ? { canvas: canvasOf(grid.gpu.device) } : { rect }
-  const { view } = await addWebgpuView(grid.rt, {
+  const handle = await grid.engine.addView({
     ...where,
     renderScale: 1,
     temporalAntialiasing: temporal,
   })
-  const side: GridSide = { view, camera: eye, drawn }
+  // The record the handle drew from: the persistent view it made last.
+  const view = grid.rt.views.persistent.at(-1)!
+  const side: GridSide = { handle, view, camera: eye, drawn }
   grid.sides.push(side)
   return side
 }
 
-/** `side` taken out of `grid` (`WorldView.dispose`). */
+/** `side` taken out of `grid` (`WorldView.dispose`: its handle released). */
 export async function removeSide(grid: Grid, side: GridSide) {
   grid.sides.splice(grid.sides.indexOf(side), 1)
-  await removeWebgpuView(grid.rt, side.view)
+  await side.handle.release()
 }
 
 /** The key a view's images are recorded under: its role and its index (`WhyImage`). */
@@ -195,7 +199,7 @@ function drawFrame(grid: Grid) {
   if (clock.runs) clock.world += STEP_S
   grid.engine.render(grid.camera)
   grid.sides.forEach((side, index) => {
-    if (side.drawn) renderWebgpuView(grid.rt, side.view, side.camera, index)
+    if (side.drawn) side.handle.render(side.camera, index)
   })
   grid.engine.cpuFrameEnd()
 }
