@@ -16,7 +16,7 @@ import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { centreOf, dot, FRONT, HUMANOID, pointOf } from './ragdollBehaviour.fixture.ts'
 import { G, massCentre, solesHeight, solesOf } from './ragdollBehaviourStand.fixture.ts'
-import { evenedMasses } from './ragdollReflexes.fixture.ts'
+import { evenedMasses } from './ragdollMeasures.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 /** The module's numbers (`ragdollBalance.cpp`, `ragdollReflexes.h`): the trunk's whole bend, rad;

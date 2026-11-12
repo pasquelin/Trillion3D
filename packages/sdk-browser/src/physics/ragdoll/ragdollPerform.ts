@@ -41,6 +41,7 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { RagdollHandle } from './ragdoll.ts'
+import { evenedMasses } from './ragdollMeasures.ts'
 import { shotReactions, type Strike } from './ragdollStrikes.ts'
 import type {
   Ragdoll,
@@ -180,8 +181,9 @@ const GRAVITY = 9.81
 /** The push along `toward` that carries `ragdoll`'s capture point — its centre of mass plus its
  *  velocity over √(g / h), h that centre's height over its soles' lowest point — `past` legs
  *  beyond its soles' front (its feet, else its shins' ends), N·s in the world: its parts as they
- *  stand, at its root's scale, weighed by their masses; a leg `measures.leg`. A `RangeError` for a
- *  body with no sole under its centre — no foot nor calf, or lying with them above it —: no
+ *  stand, at its root's scale, weighed by their masses as the module evens them
+ *  (`evenedMasses`) — the centre the simulation carries —; a leg `measures.leg`. A `RangeError` for
+ *  a body with no sole under its centre — no foot nor calf, or lying with them above it —: no
  *  capture point, and no push that is not a number reaches the simulation. */
 function tipOf(
   ragdoll: RagdollHandle,
@@ -190,7 +192,8 @@ function tipOf(
   past: number,
 ) {
   const way = wayOf(ragdoll, toward),
-    scale = ragdoll._scale
+    scale = ragdoll._scale,
+    masses = evenedMasses(ragdoll.asset)
   const sole = ragdoll.parts.some((part) => part.role === 'foot') ? 'foot' : 'calf'
   const centre = new Vector3()
   let [mass, front, low] = [0, -Infinity, Infinity]
@@ -198,8 +201,8 @@ function tipOf(
     const { position, quaternion } = ragdoll.parts[k]
     const middle = new Vector3().fromArray(part.center).multiplyScalar(scale)
     middle.applyQuaternion(quaternion).add(position)
-    centre.addScaledVector(middle, part.mass)
-    mass += part.mass
+    centre.addScaledVector(middle, masses[k])
+    mass += masses[k]
     if (part.role !== sole) return
     const line = new Vector3(0, part.halfHeight * scale, 0)
       .applyQuaternion(new Quaternion(...part.rotation))
