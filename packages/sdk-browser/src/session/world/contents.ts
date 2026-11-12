@@ -246,7 +246,8 @@ function leftBehind({ leavings, went }: ContentsState) {
 }
 
 /** The batches of a world's contents, worn as its materials make their surfaces; a join that
- *  settles with meshes waiting in its batch asks the seat pass that grows its rows (`hooks.wake`). */
+ *  settles with meshes waiting in its batch asks the seat pass that grows its rows (`hooks.wake`);
+ *  the row a mesh moves to is written at its pose as it is taken, hidden until its hand-over. */
 function worldBatches(
   { poses, materials, ranks }: Pick<ContentsState, 'poses' | 'materials' | 'ranks'>,
   refused: (what: string, reason: string) => void,
@@ -258,6 +259,10 @@ function worldBatches(
     ranks,
     refused,
     () => hooks.wake?.(true),
+    (mesh, seat) => {
+      mesh.updateWorldMatrix(true, false)
+      poses.writeSeat(mesh, seat, false)
+    },
   )
 }
 
