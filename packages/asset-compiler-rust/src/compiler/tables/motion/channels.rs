@@ -1,22 +1,27 @@
 //! A clip's channels as every reader takes them, the tables' and the banks': each that moves a node
 //! read once from its sampler, and the clip's length. glTF makes an animation as long as the last
 //! key of the samplers of the channels a reader does not ignore, and ignores a channel of no node
-//! unless an extension names its target. The engine reads one such channel of no node nor extension
-//! all the same, for the clip's length alone — what its export writes for a clip of events alone
-//! (`events.rs`, `docs/compiler/clip-events.md`) —, and leaves a channel an extension targets
-//! (`KHR_animation_pointer`'s) to that extension, which it does not play: counted in no length.
+//! unless an extension names its target. The engine reads a channel of no node all the same, for
+//! the clip's length alone — what its export writes for a clip of events alone (`events.rs`,
+//! `docs/compiler/clip-events.md`) —, but for one `KHR_animation_pointer` targets, the extension
+//! glTF has for a channel's target, whose keys animate a value the engine does not play: counted in
+//! no length. Another key of a target's `extensions` — none, a vendor's — names no target the
+//! engine reads: its channel holds the length as the export's does.
 use super::*;
+
+/// Where a channel's target names what `KHR_animation_pointer` animates.
+const POINTER_TARGET: &str = "/target/extensions/KHR_animation_pointer";
 
 /// The channels of `animation` that move a node of the document's `nodes`, in its order, each
 /// read once from its sampler (`clip_channel`), their last key, and the clip's length: the last key
-/// of those and of each channel of no node nor extension (`last_key`) — one whose keys do not read
-/// left out of it, kept to be told (`Channels::unread`, `tell_unread`).
+/// of those and of each channel of no node but an animation pointer's (`last_key`) — one whose
+/// keys do not read left out of it, kept to be told (`Channels::unread`, `tell_unread`).
 pub(super) fn channels(g: &Value, bin: &[u8], animation: &Value, nodes: usize) -> Result<Channels> {
     let samplers = values(animation, "samplers")?;
     let mut read = Channels::default();
     for (at, channel) in values(animation, "channels")?.iter().enumerate() {
         let Some(target) = channel.pointer("/target/node") else {
-            if channel.pointer("/target/extensions").is_some() {
+            if channel.pointer(POINTER_TARGET).is_some() {
                 continue;
             }
             match last_key(g, bin, samplers, channel) {
