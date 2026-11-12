@@ -29,7 +29,10 @@ export async function sessionTargets(manifestUrl: string, viewer: HTMLCanvasElem
     const world = await openEngineWorld(target, options)
     await world.awaitPages()
     await settle(world)
-    // An encoded frame, forced, so its submitted triangles describe this draw.
+    // An encoded frame, so its submitted triangles describe this draw: the settled view is held, and
+    // the mode it shows written again asks nothing — another mode drawn, then this one drawn anew.
+    world.setDiagnostic('triangles')
+    world.render()
     world.setDiagnostic('beauty')
     const metrics = world.render()
     await world.flush()
