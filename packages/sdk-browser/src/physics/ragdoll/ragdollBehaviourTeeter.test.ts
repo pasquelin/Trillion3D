@@ -29,7 +29,8 @@ import {
 import { at, n, reader, seconds, tuned } from './ragdollBehaviourBody.fixture.ts'
 import { edgeBody, edgeWindow, type EdgeBody } from './ragdollEdgeWindow.fixture.ts'
 import { massCentre, motionOf, solesHeight, stepsOf } from './ragdollBehaviourStand.fixture.ts'
-import { evenedMasses, shove } from './ragdollReflexes.fixture.ts'
+import { evenedMasses } from './ragdollMeasures.ts'
+import { shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 /** The platform's top, m, and its edge ahead of the soles (`z`): 0.25 m in front of the ankles. */

@@ -8,7 +8,7 @@ import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { centreOf, lowestOf, STEP } from './ragdollBehaviour.fixture.ts'
-import { evenedMasses } from './ragdollReflexes.fixture.ts'
+import { evenedMasses } from './ragdollMeasures.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 
