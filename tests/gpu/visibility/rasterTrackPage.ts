@@ -2,22 +2,23 @@
 // 64-bit atomic maximum (`inWorld`, `ownDepthPage.ts`: Chrome's path, the only one the lots act on): a world drawn as the lots draw
 // it, against the same world drawn without one of their steps — its cutout clusters unordered (`unordered`, `depthBucketing` off),
 // or a module the engine makes given back the text a step replaced (`REWRITES`: each the step's text and the one before it, put
-// back as the module is made) —, and against itself (the witness). The scene (`populateCutouts`), its finely cut surfaces cut as
-// finely as the ones the own-depth proof's software raster draws (`ownDepthScene.ts`: a centimetre between two vertices, or its
-// strip): the wall and the floor; software against hardware in one plane — a cutout strip and an opaque one laid exactly on the
-// floor, a cutout sheet laid exactly on the wall —, where a fragment of each raster meets the other's at the same depth; three
-// cutout sheets one before the other (stripes of three widths, so each lets the ones behind it through), an opaque sheet through
-// them, a sheet whose graph pushes its depth through the nearest one; the own-depth proof's tie, the pushed sheet on a sheet of
-// its plane; and a coarse cutout sheet near the camera that the hardware raster draws. The depth buckets are spread over the
-// scene's few metres (the default span starts at ten: every sheet would share the first bucket). Each world is drawn until its cut
-// is at rest, then its targets and the cut its held image shows are read back (`heldTargets`).
+// back as the module is made) —, and against itself (the witness). The scene (`populateCutouts`), its surfaces the software raster
+// draws tiled as the own-depth proof's are (`ownDepthScene.ts`, `mosaic`: tiles of six centimetres a gap apart, which the cut keeps
+// at rest where a finely cut plane rests on its exact root): the wall and the floor; software against hardware in one plane — a
+// cutout strip and an opaque one laid exactly on the floor, a cutout sheet laid exactly on the wall —, where a fragment of each
+// raster meets the other's at the same depth; three cutout sheets one before the other (stripes of three widths, so each lets the
+// ones behind it through), an opaque sheet through them, a sheet whose graph pushes its depth through the nearest one; the
+// own-depth proof's tie, the pushed sheet on a sheet of its plane; and a coarse cutout sheet near the camera that the hardware
+// raster draws. The depth buckets are spread over the scene's few metres (the default span starts at ten: every sheet would share
+// the first bucket). Each world is drawn until its cut is at rest, then its targets and the cut its held image shows are read back
+// (`heldTargets`).
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { heldTargets, inWorld, raised, type CutReading } from './ownDepthPage.ts'
-import { place, pushed, surface } from './ownDepthScene.ts'
+import { mosaic, place, pushed, strip, surface } from './ownDepthScene.ts'
 import type { TargetReading } from './readings.ts'
 import { restTerms, type RestTerms } from './restTerms.ts'
 
@@ -117,9 +118,6 @@ const stripes = (count: number) =>
     ),
   )
 
-/** The own-depth proof's finely cut strip (`ownDepthScene.ts`), lying flat, from under the camera to the wall: the software
- *  raster draws it past its first metres. */
-const strip = () => geometry.plane(1.5, 12, 96, 768).rotateX(-HALF_PI)
 /** The cutout sheets one before the other: where, turned how far about the vertical, how many stripes. */
 const SHEETS: [number, number, number, number, number][] = [
   [-0.3, 0.1, -2.2, 0.2, 5],
@@ -139,14 +137,15 @@ export function populateCutouts(world: ReturnType<typeof createWorld>, unordered
   world.depthBucketing = !unordered
   place(world, geometry.plane(9, 7), surface('#8090a0'), [0, 0, -3])
   place(world, geometry.plane(30, 30).rotateX(-HALF_PI), surface('#606060'), [0, -1.2, 0])
-  // Software against hardware in one plane: a fragment of each at the same depth.
+  // Software against hardware in one plane: a fragment of each at the same depth. The strip is the own-depth proof's
+  // (`ownDepthScene.ts`), from under the camera to the wall: the software raster draws it past its first metres.
   place(world, strip(), stripes(24), [0.6, -1.2, -3])
   place(world, strip(), surface('#40e0e0', undefined, true), [-0.9, -1.2, -3])
-  place(world, geometry.plane(2.4, 1.8, 240, 180), stripes(9), [1.2, 0.8, -3])
+  place(world, mosaic(2.4, 1.8, 32, 24), stripes(9), [1.2, 0.8, -3])
   for (const [x, y, z, turn, count] of SHEETS)
-    place(world, geometry.plane(1.6, 1.2, 160, 120), stripes(count), [x, y, z], [0, turn, 0])
-  place(world, geometry.plane(1.2, 0.9, 120, 90), surface('#e0a040'), [0.5, 0, -1.9], [0, -0.9, 0])
-  place(world, geometry.plane(1, 1, 100, 100), pushed(), [-0.5, -0.1, -1.0], [-0.4, 0.2, 0])
+    place(world, mosaic(1.6, 1.2, 20, 15), stripes(count), [x, y, z], [0, turn, 0])
+  place(world, mosaic(1.2, 0.9, 16, 12), surface('#e0a040'), [0.5, 0, -1.9], [0, -0.9, 0])
+  place(world, mosaic(1, 1, 13, 13), pushed(), [-0.5, -0.1, -1.0], [-0.4, 0.2, 0])
   place(world, geometry.plane(1.4, 1.4), surface('#e040e0'), ...TIE)
   place(world, geometry.plane(1.4, 1.4), pushed(), ...TIE)
   place(world, geometry.plane(1.2, 0.8), stripes(3), [0.6, 0.3, 1.2], [0.1, -0.3, 0])

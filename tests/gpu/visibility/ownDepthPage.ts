@@ -3,11 +3,12 @@
 // and the scene's depth itself. The scenes (`populate`): a posed world with overdraw — a wall, a floor whose triangles cross the near
 // plane, two opaque boxes before the wall, one through the other —, a cutout sheet before them (a graph's `opacityMask`, stripes along
 // its first texture axis) and the edges of the near box as lines (coplanar layer 1, their depth raised over the faces they outline);
-// with a sheet through the far box whose graph wires a `pixelDepthOffset` (`offset`); with finely cut sheets the software raster
-// draws (`software`); a world built to tie where something separates the surfaces, the pushed sheet on a sheet of its plane and a
-// strip cut by both rasters (`tie`); and coplanar sheets of the software raster over hardware ones (`fight`), whose ties the export
-// gives to the greater identifier, a row the cull's appends number. Each world is drawn until its cut is at rest (`cutAtRest`),
-// then its targets are read back: the hardware raster's identifiers, the scene's depth and the visibility (both rasters merged).
+// with a sheet through the far box whose graph wires a `pixelDepthOffset` (`offset`); with tiled sheets the software raster draws
+// at rest (`software`, `ownDepthScene.ts`'s `mosaic`); a world built to tie where something separates the surfaces, the pushed
+// sheet on a sheet of its plane and a strip cut by both rasters (`tie`); and coplanar sheets of the software raster over hardware
+// ones (`fight`), whose ties the export gives to the greater identifier, a row the cull's appends number. Each world is drawn
+// until its cut is at rest (`cutAtRest`), then its targets are read back: the hardware raster's identifiers, the scene's depth and
+// the visibility (both rasters merged).
 // Two crossed sheets of one plane with nothing between them, hardware against hardware, are measured apart
 // (`ownDepthCoplanarPage.ts`), on the worlds this page opens (`inWorld`, `heldTargets`); the scenes are `ownDepthScene.ts`'s.
 // `kept` opens the world with every own-depth pipeline the engine asks made with the stage that writes its depth key instead
