@@ -49,6 +49,24 @@ test('an action held still asks no frame; a write of its time, weight or speed a
   assert.equal(mixer.update(0.1), true, 'a clock that moves asks the next frame')
 })
 
+test('an action played again while it plays, its time, weight and speed written as they are, asks no frame', () => {
+  const { root, asked, mixer, ramp } = rig()
+  const held = mixer.play(ramp)
+  held.timeScale = 0
+  assert.equal(mixer.update(0.1), false)
+  asked.length = 0
+  const { time, weight } = held
+  held.play()
+  mixer.play(ramp)
+  held.time = time
+  held.weight = weight
+  held.timeScale = 0
+  assert.deepEqual(asked, [], 'nothing changed: no frame asked')
+  held.stop()
+  held.play()
+  assert.deepEqual(asked, [root], 'played again after a stop: a frame asked')
+})
+
 test('on the rich update, a held layer asks no frame and a fade asks frames until it ends', () => {
   const { root, mixer, ramp } = rig()
   const held = mixer.play(ramp)
