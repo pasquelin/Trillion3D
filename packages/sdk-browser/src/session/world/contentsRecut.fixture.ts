@@ -43,7 +43,8 @@ export function heldPages() {
 
 /** A world of `count` terrain chunks, opened on them; its session draws the rows it opened with,
  *  and a joined row once told (`resident`); every batch it holds is listed (`batches`), every
- *  source it let go too (`released`), `letGo` hearing each as it goes. */
+ *  source it let go too (`released`), `letGo` hearing each as it goes, and the rows of every row
+ *  the world let go before its hand-over (`letGone`, `sourceLetGo`). */
 export async function terrain(count: number, letGo: (source: Batch) => void = () => {}) {
   const scene = object.group()
   const paint = material.meshStandard()
@@ -62,12 +63,14 @@ export async function terrain(count: number, letGo: (source: Batch) => void = ()
   const batches = new Set<Batch>(contents.plan().batches)
   const resident = new Set<PlacementRows>([...batches].map((batch) => batch.rows!))
   const released = new Set<Batch>()
+  const letGone: PlacementRows[] = []
   const session: ModelSession = {
     growsInPlace: () => true,
     growPlacements() {},
     addPlacements: async (source) => void batches.add(source as Batch),
     releasePlacements: (source) => (letGo(source as Batch), void released.add(source as Batch)),
     sourceResident: (rows) => resident.has(rows),
+    sourceLetGo: (rows) => void letGone.push(rows),
   }
   /** A frame: what was written resolved and seated, every mesh handed over to what draws. */
   const frame = async () => {
@@ -75,7 +78,7 @@ export async function terrain(count: number, letGo: (source: Batch) => void = ()
     contents.seat(session)
     contents.handOver(session)
   }
-  return { contents, chunks, batches, resident, released, frame }
+  return { contents, chunks, batches, resident, released, letGone, frame }
 }
 
 /** The batches `mesh` is drawn from now, among `batches`. */

@@ -124,3 +124,36 @@ test('the row a mesh moves to follows it while it waits, hidden, sent at each fr
   }
   contents.cuts.dispose()
 })
+
+// The camera's cut walks a row a mesh waits on for the pages its view asks (`sourceAsked`): one the
+// mesh lets go leaves that walk at once, told before any row is asked for — a mesh that takes it
+// again is asked for anew, never on a readback cut for the one that let it go.
+test('a mesh removed while its new row waits lets that row go before any row is asked for', async () => {
+  const { contents, scene, cube, floor, cubePaint, floorPaint, handed, session } =
+    await cubeAndFloor()
+  cubePaint.side = floorPaint.side = 'double'
+  for (const mesh of [cube, floor]) contents.stale(mesh)
+  await contents.resolve()
+  contents.seat(session)
+  const rowOf = (mesh: Mesh) => {
+    const batch = handed.find((each) => each.wearers.has(mesh))!
+    return [batch.rows, batch.owners.indexOf(mesh)]
+  }
+  const [cubeRow, floorRow] = [rowOf(cube), rowOf(floor)]
+  const told: unknown[][] = []
+  const telling: ModelSession = {
+    ...session,
+    sourceAsked: (rows, row) => (told.push(['asked', rows, row]), 'waiting' as const),
+    sourceLetGo: (rows, row) => void told.push(['let go', rows, row]),
+  }
+  assert.equal(contents.handOver(telling), true, 'both wait')
+  told.length = 0
+  scene.remove(cube)
+  contents.changed(scene)
+  contents.handOver(telling)
+  assert.deepEqual(told, [
+    ['let go', ...cubeRow],
+    ['asked', ...floorRow],
+  ])
+  contents.cuts.dispose()
+})

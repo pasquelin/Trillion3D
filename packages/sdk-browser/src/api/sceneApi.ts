@@ -124,6 +124,11 @@ function sourceJoins(check: () => void, engine: Engine) {
     sourceAsked:
       engine.sourceAsked &&
       ((rows: PlacementRows, row: number) => (check(), engine.sourceAsked!(rows, row))),
+    /** A row a mesh waited on its hand-over to, let go before it: the camera's cut walks it no more
+     *  (`Engine.sourceLetGo`). */
+    sourceLetGo:
+      engine.sourceLetGo &&
+      ((rows: PlacementRows, row: number) => (check(), engine.sourceLetGo!(rows, row))),
     /** The packed pages a source joined in place draws from (`Engine.sourceSpan`). */
     sourceSpan:
       engine.sourceSpan &&

@@ -83,6 +83,26 @@ test('a row asked again as its pages landed makes the next cut another, its read
   assert.equal(state.residencyRevision, 2, 'a page of it landed')
 })
 
+test('a row its mover lets go leaves the list and makes the next cut another; taken again, it enters anew', () => {
+  const { rows } = listOf()
+  const state = { residencyRevision: 0, withdrawnRevision: 0, last: null }
+  const packed = { rootNodes: Uint32Array.of(NO_INDEX), rootBases: Uint32Array.of(300) }
+  const run = {
+    resources: { asking: rows, packed, owner: { serial: 1 } },
+    state,
+  } as unknown as DagRun
+  assert.equal(askRoot(run, 0, true, 2), 1)
+  assert.equal(askRoot(run, 0, false), undefined)
+  assert.deepEqual(
+    [rows.count, state.residencyRevision],
+    [0, 2],
+    'it left: the next cut is another',
+  )
+  askRoot(run, 0, false)
+  assert.equal(state.residencyRevision, 2, 'let go again, listed no more: nothing')
+  assert.equal(askRoot(run, 0, true, 2), 2, 'taken again: at a new revision, whatever it holds')
+})
+
 test('one past the room waits its turn, and takes the place a row leaves', () => {
   const { rows } = listOf()
   for (let w = 0; w < ASK_ROWS; w++) askRow(rows, w, 1000 + w, 1)

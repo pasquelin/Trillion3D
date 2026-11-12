@@ -123,6 +123,11 @@ export interface EngineSceneUpdates extends PlacementGrowth {
    *  (`session/world/seats.ts`): an assembly and a model's placement wait on every page
    *  (`sourceResident`). */
   sourceAsked?(rows: PlacementRows, row: number): SourceAsked
+  /** Row `row` of `rows`, which `sourceAsked` read while a mesh waited on its hand-over to it, is let
+   *  go before that hand-over — the mesh went back, left, or was handed over to a newer row
+   *  (`session/world/seats.ts`, `letGo`) —: the camera's cut walks it for no page any more, and a
+   *  mesh that takes it again is asked for anew (`append/webgpuAppend.ts`, `webgpuSourceLetGo`). */
+  sourceLetGo?(rows: PlacementRows, row: number): void
   /** The packed pages row `row` of `rows` draws from, its first and how many; none for a row no
    *  root reads (`append/webgpuAppend.ts`, `webgpuSourceSpan`): what the world's proofs find a mesh
    *  by among the pages an image drew from. */

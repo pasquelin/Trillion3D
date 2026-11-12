@@ -254,6 +254,15 @@ export function webgpuSourceAsked(
   return sameSelectionUniforms(adopted.uniforms, rt.run.selectionUniforms) ? 'asked' : 'moved'
 }
 
+/** Row `row` of `rows`, which a mesh waited on its hand-over to, let go before it
+ *  (`EngineSceneUpdates.sourceLetGo`): it leaves the camera's list at once (`GpuSelection.askWorld`),
+ *  the cut walking it for no page any more, and a mesh that takes it again is listed anew, at a new
+ *  revision of the list — never handed over on a readback cut for the one that let it go. */
+export function webgpuSourceLetGo(rt: WebgpuPagesRuntime, rows: PlacementRows, row: number) {
+  const rank = rootRankOfRow(rt.layout.selectionRoots, rows, row)
+  if (rank >= 0 && !shut(rt)) rt.run.gpuSelection?.askWorld(rank, false)
+}
+
 /** The packed pages row `row` of `rows` draws from — its root's first (`packedBase`) and how many
  *  —, none for a row no root reads (`EngineSceneUpdates.sourceSpan`): where a proof finds a mesh
  *  among the pages an image drew from, read apart from any rule of its hand-over. */
