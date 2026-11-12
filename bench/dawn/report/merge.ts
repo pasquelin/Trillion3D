@@ -34,6 +34,7 @@ function mergeSegment(plays: readonly BenchPlay[], name: string) {
       | 'wallMs'
       | 'loopMs'
       | 'engineGpuMs'
+      | 'engineGpuIdleMs'
       | 'engineCpuMs',
   ) => spread(of.map((segment) => segment.numbers[key]?.median ?? Number.NaN))
   const mid = of[middle(medians)]
@@ -45,6 +46,9 @@ function mergeSegment(plays: readonly BenchPlay[], name: string) {
     spread: relative,
     stable: relative !== null && relative <= STABLE_SPREAD,
     engineGpuMs: across('engineGpuMs'),
+    /** The device's idle before each image the engine sampled, at most: `null` where no play's
+     *  engine published one (no `timestamp-query`, no image sampled with the one before it). */
+    engineGpuIdleMs: across('engineGpuIdleMs'),
     computeMs: across('computeMs'),
     renderMs: across('renderMs'),
     cpuMs: across('cpuMs'),
