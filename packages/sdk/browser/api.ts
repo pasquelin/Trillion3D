@@ -31,6 +31,7 @@ export { object } from '../../sdk-browser/src/api/objectFamily.ts'
 export type { SplineCalls, SplineMesh } from '../../sdk-browser/src/api/objectFamily.ts'
 export type {
   PartitionGridByName,
+  PartitionGridField,
   PartitionGridFieldInput,
   PartitionGridFieldValue,
 } from '../../sdk-browser/src/api/gridByName.ts'
@@ -41,6 +42,7 @@ export type {
 } from '../../sdk-browser/src/api/partitionFamily.ts'
 export type {
   PartitionSourceByName,
+  PartitionSourceField,
   PartitionSourceFieldInput,
   PartitionSourceFields,
   PartitionSourceFieldValue,
