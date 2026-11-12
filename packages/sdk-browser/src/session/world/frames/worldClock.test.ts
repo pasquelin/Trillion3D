@@ -203,7 +203,7 @@ test('a world on a fixed step reads its waits on its real seconds, a paused worl
     scene = new Object3D()
   frames.worldClock.paused = true
   for (let k = 0; k < 4; k++) frames.step(null, scene)
-  assert.equal(frames.quietClock?.(), 3 * STEP_MS, 'three steps after the first, paused')
+  assert.equal(frames.quietClock?.[0], 3 * STEP_MS, 'three steps after the first, paused, in place')
   assert.equal(frames.clock[0], 0, 'the world’s time stood')
   assert.equal(createWorldFrames().quietClock, undefined)
 })

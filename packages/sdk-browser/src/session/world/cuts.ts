@@ -132,7 +132,7 @@ type Reading = { version: number; read: Promise<Content | null> }
  * many cuts it made. A dynamic geometry is read by `dynamic` instead, and never hashed; one its
  * rewrites turned dynamic is read here again once it rests on `clock` (`dynamic/dynamicSettle.ts`).
  */
-export function createWorldCuts(notices?: WorldNotices, clock?: () => number) {
+export function createWorldCuts(notices?: WorldNotices, clock?: Float64Array) {
   const counts = { duplicates: 0, cuts: 0 }
   const state: CutsState = {
     byKey: new Map(),
