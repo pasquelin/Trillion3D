@@ -131,7 +131,8 @@ export function checkCopyTextures(from: TextureInfo | undefined, to: TextureInfo
     throw new Error(`${where}: ${from.format} and ${to.format} do not copy into one another`)
 }
 
-/** A query set resolved into a buffer: QUERY_RESOLVE in its usage, at a 256-byte offset. */
+/** A query set resolved into a buffer: QUERY_RESOLVE in its usage, at an offset that is a multiple
+ *  of 256 bytes (0 among them). */
 export function checkResolve(info: BufferInfo | undefined, offset: number) {
   const where = `[ResolveQuerySet into ${name(info)}]`
   needs(where, info, BUFFER.QUERY_RESOLVE, 'QueryResolve')
