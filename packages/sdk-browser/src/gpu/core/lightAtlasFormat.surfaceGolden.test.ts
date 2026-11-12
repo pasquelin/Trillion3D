@@ -29,9 +29,10 @@ import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 // Re-pinned 29/10 (diff of the generated programs against HEAD): the scene trace's geometry in one buffer and its any-hit test (`stMaskKeeps`, `rays/sceneTrace/sceneMaskWgsl.ts`) changed only the programs that list the scene trace — SURFACE_CACHE_SHADOW_TRACE*, SURFACE_CACHE_RADIOSITY_TRACED, REFLECTION_TRACE_HARDWARE_SHADER and CACHE_TRACED_PROGRAM; the others changed for the hit read's `hiRes` argument of `scEvaluate` (every program that lists the surface cache's hit: SURFACE_CACHE_RESAMPLE*, TRANSLUCENCY_GI_TRACE*, CACHE_TRACE_PROGRAM), the lobes' `coatSampleAlpha2` (every REFLECTION_TRACE_* shader) and the radiosity trace's comments (SURFACE_CACHE_RADIOSITY_TRACE_WGSL).
 // Re-pinned 01/11, none of it the surface cache's word format: a box of a walk is tested from where its ray starts (`rayBoxFrom`), in every program that walks the scene's trees; the reflections' scene stage lists its mirror rays for the triangles (`trace/trace.ts`).
 // Re-pinned 10/11, none of it the surface cache's word format: a rect light's barn doors (`rectBarnDoorsWgsl.ts`, read by `rectLightWgsl.ts`, the sampled lights' `lightTraceWgsl.ts` and the ray-traced shadows' `rayTracedWgsl.ts`) and the classic filter's sharpen (`pcfWgsl.ts`), in every program that lights a hit or a texel by the scene's lights.
+// Re-pinned 12/11, none of it the surface cache's word format: a screen hit of a reflection is kept against the depth its march walked (`reflectionKeptDepth`, `lighting/reflections/past.ts`, 45b9f62e8f), so a ray that meets a pane folded into the depth shows that pane: the seven reflection traces alone.
 const WORD_PROGRAMS = {
-  REFLECTION_TRACE_SHADER: 'aee1410c3647f822',
-  REFLECTION_TRACE_STATISTICS_SHADER: '0f2579eb6cc21824',
+  REFLECTION_TRACE_SHADER: '17b29edf4499014d',
+  REFLECTION_TRACE_STATISTICS_SHADER: '5ba38bce5a85e091',
   SURFACE_CACHE_RESOLVE_WGSL: '5eb7647790a0b781',
   SURFACE_CACHE_RESAMPLE_WGSL: 'f251a94f1c7f371c',
   SURFACE_CACHE_RESAMPLE_COMPRESSED_WGSL: 'ca53ed82efb677b1',
@@ -72,11 +73,11 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_COMBINE_COMPRESSED: 'a201efe327f6d6c7',
   TRANSLUCENCY_GI_TRACE: '190cc7ed536f6d18',
   TRANSLUCENCY_GI_TRACE_PACKED: 'd4c4fc9f18c4bd38',
-  REFLECTION_TRACE_HARDWARE_SHADER: 'eaa21914da55be76',
-  REFLECTION_TRACE_NATIVE_SHADER: '4a8d471e2a63b2d2',
-  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '1879731ae63ee798',
-  REFLECTION_TRACE_POLYFILL_SHADER: '7d1196382f4b3a3c',
-  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: 'e8a74474699dd019',
+  REFLECTION_TRACE_HARDWARE_SHADER: '94210b7e6aa71436',
+  REFLECTION_TRACE_NATIVE_SHADER: '7f928de666b9a6ec',
+  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '6ad7a669db6f0543',
+  REFLECTION_TRACE_POLYFILL_SHADER: '66fb005caf6919b9',
+  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: '7be2dae055eecb26',
   CACHE_TRACED_PROGRAM: 'c07bef3511c3aa68',
   CACHE_TRACE_PROGRAM: 'a87b8bafc5dceb68',
 }
