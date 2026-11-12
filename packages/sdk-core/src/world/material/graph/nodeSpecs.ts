@@ -24,8 +24,9 @@ const pair = (constA: number, constB: number) => spec(['a', 'b'], [], { constA, 
 const both = spec(['a', 'b'], ['a', 'b'])
 const COLOUR = ['rgb', 'r', 'g', 'b', 'a', 'rgba']
 /** The pins of a vector parameter: the reference's — its rgb first, its rgba last —, then its first
- *  two components, the whole value of a parameter of two numbers. A pin past the numbers the
- *  parameter holds is refused (`declaredWidth`). */
+ *  two components, the whole value of a parameter of two numbers. Each reads its slot of four, as a
+ *  saved wire always read it; a page's call for a pin past the numbers it holds is refused
+ *  (`declaredWidth`). */
 const PARAMETER = [...COLOUR, 'rg']
 
 /** The modes of a sparse volume read's level: the computed one, an absolute one, the computed plus a
