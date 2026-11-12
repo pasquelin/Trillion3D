@@ -514,42 +514,13 @@ export function oitBuffersOf(
     own = demands.of(device, owner)
   const first = own.encoder?.deref() !== encoder
   let current = held.get(owner)
-  if (first) {
-    own.encoder = new WeakRef(encoder)
-    own.passes = 0
-    own.frame++
-    own.saturated = current && own.nodes >= current.nodes ? own.saturated + 1 : 0
-  }
-  if (
-    first &&
-    own.refusal &&
-    !oitRefusalHolds(own.refusal, pixels, own.frame, own.saturated, !!current)
-  ) {
-    own.refusal = undefined
-    own.cap = own.maxSamples = Infinity
-  }
+  if (first) startImage(own, encoder, pixels, current)
   if (current && (current.pixels !== pixels || current.asked !== asked)) {
     releaseBuffers(device, owner)
     current = undefined
   }
   // Buffers granted since are adopted at the start of an image, never between the passes of one (the demand of the image's passes lies in the head buffer, the pool in use is named by encoded passes).
-  const grant = own.granted
-  if (grant && first) {
-    own.granted = undefined
-    if (grant.pixels !== pixels || grant.asked !== asked) grant.destroy()
-    else if (grant.head && !current) {
-      current = adopted(own, owner, grant)
-    } else if (grant.head && current && grant.samples > current.samples) {
-      releaseBuffers(device, owner)
-      current = adopted(own, owner, grant)
-    } else if (!grant.head && grant.pool && current && grant.samples === current.samples) {
-      retire(device, current.pool)
-      current.pool = grant.pool
-      current.nodes = grant.nodes
-      current.groups = new WeakMap()
-      own.quiet = 0
-    } else grant.destroy()
-  }
+  if (first) current = adoptGrant(device, owner, own, pixels, asked, current)
   if (!current) {
     askFirstBuffers(device, owner, own, pixels, asked, host)
     return undefined
@@ -559,6 +530,53 @@ export function oitBuffersOf(
     own.quiet = quiet ? own.quiet + 1 : 0
     if (!moreSamples(device, owner, own, current, host)) growth(device, owner, own, current, host)
   }
+  return current
+}
+
+/** An image of `own` started on `encoder`, the buffers it holds `current`: its passes counted from none, the image counted, and the
+ *  images the demand has reached the pool counted; a refusal that no longer holds is lifted (`oitRefusalHolds`). */
+function startImage(
+  own: OwnedOit,
+  encoder: GPUCommandEncoder,
+  pixels: number,
+  current: OitBuffers | undefined,
+) {
+  own.encoder = new WeakRef(encoder)
+  own.passes = 0
+  own.frame++
+  own.saturated = current && own.nodes >= current.nodes ? own.saturated + 1 : 0
+  if (own.refusal && !oitRefusalHolds(own.refusal, pixels, own.frame, own.saturated, !!current)) {
+    own.refusal = undefined
+    own.cap = own.maxSamples = Infinity
+  }
+}
+
+/** The buffers granted to `owner` since the last image, adopted as an image starts: a grant for another extent or ask destroyed;
+ *  whole buffers adopted where none are held, or where they keep more samples than those held; a pool alone put in place of the one
+ *  held with the same samples; any other grant destroyed. The buffers the view holds after. */
+function adoptGrant(
+  device: GPUDevice,
+  owner: object,
+  own: OwnedOit,
+  pixels: number,
+  asked: number,
+  current: OitBuffers | undefined,
+) {
+  const grant = own.granted
+  if (!grant) return current
+  own.granted = undefined
+  if (grant.pixels !== pixels || grant.asked !== asked) grant.destroy()
+  else if (grant.head && !current) return adopted(own, owner, grant)
+  else if (grant.head && current && grant.samples > current.samples) {
+    releaseBuffers(device, owner)
+    return adopted(own, owner, grant)
+  } else if (!grant.head && grant.pool && current && grant.samples === current.samples) {
+    retire(device, current.pool)
+    current.pool = grant.pool
+    current.nodes = grant.nodes
+    current.groups = new WeakMap()
+    own.quiet = 0
+  } else grant.destroy()
   return current
 }
 

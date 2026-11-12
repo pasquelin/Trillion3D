@@ -21,7 +21,7 @@ export type ShownRoot = {
  *  the maps unless its mark casts none into them (`CASTS_NO_SHADOW_MAP`: `castShadow` false, a
  *  sprite, a primitive the maps leave out — what the casters' flags read, `castFlagsOf`). A hidden
  *  one that is not parked casts its shadow while hidden (`castsWhileHidden`): the maps alone. */
-export const showsOf = (root: ShownRoot) =>
+const showsOf = (root: ShownRoot) =>
   root.parked ? 0 : (root.hidden ? 0 : VIEWS) | ((root.mark ?? 0) & CASTS_NO_SHADOW_MAP ? 0 : MAPS)
 
 /** The counts of one session's placements by their primitive's first record (`baseOf`), and what

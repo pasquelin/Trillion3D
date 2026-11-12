@@ -14,6 +14,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { fromHalf } from '../../../packages/math/src/float/half.ts'
 import { invertMatrix4 } from '../../../packages/math/src/matrix/matrix4Inverse.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { depthField } from '../../../packages/sdk-browser/src/lighting/reflections/depthField.fixture.ts'
 import {
   reflectionRunner,
@@ -157,7 +158,7 @@ function replayScene(scene: SceneDump) {
   for (const pixel of scene.pixels) {
     const cpu = replay(r, scene.size, pixel)
     const device = deviceOf(pixel.fresh)
-    const dark = Math.max(...pixel.traced) < DARK ? 'dark' : 'lit'
+    const dark = maxOf(pixel.traced) < DARK ? 'dark' : 'lit'
     fates[dark][cpu.fate] = (fates[dark][cpu.fate] ?? 0) + 1
     const along = cpu.along ?? 0
     if (cpu.fate === 'behind') behind[along < 0.05 ? 0 : along < 0.5 ? 1 : 2]++

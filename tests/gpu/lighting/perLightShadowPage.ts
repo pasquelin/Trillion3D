@@ -7,12 +7,9 @@
 // denoise averages an edge into a share between.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
-import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
-import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
-import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
-import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
+import { boxOnFloor } from '../world/boxOnFloor.ts'
 import { settleBy } from '../world/proofWorld.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import {
@@ -78,16 +75,7 @@ async function image({ castShadow, shadowOnePassProjection, without }: Case, lab
   } as Parameters<typeof createWorld>[1])
   try {
     await world.ready
-    world.exposure = 1
-    world.scene.background = math.color('#15171d')
-    const floor = object.mesh(geometry.box(12, 0.2, 8), material.meshStandard({ color: '#c9bba5' }))
-    floor.position.set(0, -0.1, 0)
-    const block = object.mesh(
-      geometry.box(1.2, 1.2, 1.2),
-      material.meshStandard({ color: '#a8784c' }),
-    )
-    block.position.set(0, 0.6, 0)
-    world.scene.add(floor, block)
+    boxOnFloor(world, 0)
     world.scene.add(
       light.spot({
         color: '#ffd4a3',

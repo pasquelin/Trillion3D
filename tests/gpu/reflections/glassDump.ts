@@ -6,6 +6,7 @@
 // layer's normal and roughness there (`frontLayer.ts`).
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { REFLECTION_VIEW_AT } from '../../../packages/sdk-browser/src/lighting/reflections/viewLayout.ts'
 
 /** The labels of what is kept: the front layer's textures (its grids are made with its label), the Hi-Z's, the view's uniform. */
@@ -23,7 +24,7 @@ type Followed = {
 const followed = new WeakMap<GPUDevice, Followed>()
 
 /** The bytes a `writeBuffer` call sends: of a typed array its elements from `offset`, `size` of them; of a buffer, bytes. */
-function sent(data: BufferSource, offset = 0, size?: number) {
+function sent(data: GPUAllowSharedBufferSource, offset = 0, size?: number) {
   const view = ArrayBuffer.isView(data) ? data : new Uint8Array(data)
   const each = 'BYTES_PER_ELEMENT' in view ? (view.BYTES_PER_ELEMENT as number) : 1
   const start = view.byteOffset + offset * each
@@ -79,7 +80,7 @@ async function layerOf(
     device,
     device.createComputePipeline(autoKernel(module)),
     width * height * 16,
-    [Math.ceil(width / 8), Math.ceil(height / 8)],
+    [ceilDiv(width, 8), ceilDiv(height, 8)],
     { inputs: [view], words: 'u32' },
   )
   return Uint32Array.from(words)
@@ -156,7 +157,7 @@ export function sceneDump(
   pairs: [number, number][],
   traced: (p: number) => number[],
 ) {
-  if ('missing' in capture) return capture
+  if (capture.missing) return { missing: capture.missing }
   const { viewProj, level0, pyramid, rays, fresh, normals } = capture
   const texel = (p: number, width: number) => Math.floor(p / size[0]) * width + (p % size[0])
   return {

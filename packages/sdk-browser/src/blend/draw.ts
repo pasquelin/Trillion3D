@@ -227,26 +227,10 @@ export function drawBlendPass(
   // The passes that follow draw at the layers' size, the smaller one where the targets are (`selectReduced`).
   const target = layersTarget(gpu)
   if (target.apart) selectReduced(encoder, rt, true)
-  // The dual blend's passes only while a chromatic transmissive item may be in view
-  // (`noTransmissiveInView`), its colour pass and its modulation pass; a transmissive layer that
-  // transmits all channels alike is one blend over, in the one pass on every target, and with no
-  // transmissive item in view that pass skips the transmissive slots — which the verdict left
-  // without an instance — (`DualPasses.blends`).
   // The alpha holdout lays the image's alpha itself: the composition leaves it as it is.
   const holdout = holdoutPassOn(rt)
-  const passes = filter ? undefined : pipelines.dualPasses,
-    inView = blendState.transmissive > 0 && !noTransmissiveInView(blendState, gpu),
-    dual = passes && inView && blendState.chromatic ? passes : undefined,
-    drawn = passes && !inView ? passes.blends : pipelines
-  // Diagnostic only: the counting variant opens an occlusion query around the pass.
-  const overdraw = countsBlendOverdraw(rt.context?.diagnosticGpuVariant)
-    ? (blendState.overdraw ??= createBlendOverdraw(device))
-    : undefined
-  blendDepth.view = target.depth
-  TRANSPARENTS.occlusionQuerySet = overdraw?.set
-  TRANSPARENTS.colorAttachments = dual
-    ? dualAttachments(rt)
-    : fillAllColour(rt, filter, translucencyAttachment(rt))
+  const { dual, drawn } = choosePasses(rt, pipelines, filter)
+  const overdraw = openTransparents(rt, device, target, filter, dual)
   // The layers the pixels sort are left to their own pass, once this one has cleared the target (`encodeOit`).
   const sorted = prepareOit(rt, device, encoder, pipelines.oit, !!filter)
   const blended = onTarget(dual ? dual.colour : drawn, 'translucency')
@@ -277,6 +261,47 @@ export function drawBlendPass(
   markDrawn(gpu.translucency)
   countBlendDraws(rt, encoded)
   return true
+}
+
+/** The passes the image draws its layers in (`choosePasses`), refilled at each image. */
+const chosen = {} as { dual: DualPasses | undefined; drawn: RankedPipelines }
+
+/** The dual blend's passes only while a chromatic transmissive item may be in view (`noTransmissiveInView`), its colour pass and its
+ *  modulation pass, and never with a display layer `filter`; a transmissive layer that transmits all channels alike is one blend
+ *  over, in the one pass on every target, and with no transmissive item in view that pass skips the transmissive slots — which the
+ *  verdict left without an instance — (`DualPasses.blends`). */
+function choosePasses(
+  rt: WebgpuPagesRuntime,
+  pipelines: ReturnType<typeof litBlendPipelines>,
+  filter: DisplayFilter | undefined,
+) {
+  const { gpu, blendState } = rt
+  const passes = filter ? undefined : pipelines.dualPasses,
+    inView = blendState.transmissive > 0 && !noTransmissiveInView(blendState, gpu)
+  chosen.dual = passes && inView && blendState.chromatic ? passes : undefined
+  chosen.drawn = passes && !inView ? passes.blends : pipelines
+  return chosen
+}
+
+/** The transparents' pass made ready (`TRANSPARENTS`): over the layers' depth, into the dual blend's attachments with `dual`, else
+ *  into the translucency target and those the display layers `filter` attach; the occlusion query the counting variant opens
+ *  around the pass, diagnostic only, which it returns. */
+function openTransparents(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  target: LayersTarget,
+  filter: DisplayFilter | undefined,
+  dual: DualPasses | undefined,
+) {
+  const overdraw = countsBlendOverdraw(rt.context?.diagnosticGpuVariant)
+    ? (rt.blendState.overdraw ??= createBlendOverdraw(device))
+    : undefined
+  blendDepth.view = target.depth
+  TRANSPARENTS.occlusionQuerySet = overdraw?.set
+  TRANSPARENTS.colorAttachments = dual
+    ? dualAttachments(rt)
+    : fillAllColour(rt, filter, translucencyAttachment(rt))
+  return overdraw
 }
 
 /** The transparents' passes' descriptors, held: each pass rewrites the attachments it changes. */

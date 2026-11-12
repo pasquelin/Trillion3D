@@ -552,6 +552,64 @@ const blendAtOf =
     return (filtered ? set.routed.filtered : set.perVariant).at(variant, cullOf(rank))
   }
 
+/** The display-filtered pipelines' program: the module `module`, or, on a device that grants no seventeenth sampled texture, the
+ *  one that lights a rectangle plain, made at their first use. */
+function filteredProgram(
+  setup: BlendProgramSetup,
+  key: ContractKey,
+  module: GPUShaderModule,
+  label: string,
+): FilteredProgram {
+  let plain: GPUShaderModule | undefined
+  return {
+    layout: setup.filtered.filtered,
+    module: () =>
+      setup.filtered.pictures
+        ? module
+        : (plain ??= setup.device.createShaderModule({
+            label: `${label} no rectangle pictures`,
+            code: blendModuleCode(setup, key, false),
+          })),
+  }
+}
+
+/** The stages of the program past its blends, compiled for what the scene reaches (`reach.state`) when called: the
+ *  transmission's, the double passes' and the water's. */
+function otherStages(
+  reach: Reach,
+  transmission: TransmitPipelines | undefined,
+  dualPasses: ReturnType<typeof createDualPasses> | undefined,
+  water: ReturnType<typeof createWaterPipelines> | undefined,
+) {
+  return () => [
+    transmission?.precompile(reach.state),
+    dualPasses?.precompile(reach.state),
+    water?.prepare(),
+  ]
+}
+
+/** The program kept up with what the scene reaches: what it reaches later asked as it changes (the blends' and `others`), the
+ *  frames waiting for it; and the `prepare` of a layer about to join, which widens this program's scope by its own without telling
+ *  the programs (the frames wait for none): everything it reaches is compiled there, the routed modes, the display program, the
+ *  holdout, the responsive, the transmission, the double passes and the water included. */
+function catchUpReach(
+  device: GPUDevice,
+  reach: Reach,
+  blendsCatchUp: ReturnType<typeof blendCatchUp>,
+  others: ReturnType<typeof otherStages>,
+): BlendModePipelines['prepare'] {
+  reach.onChange(() => {
+    blendsCatchUp.ask()
+    const compiling = Promise.all(others())
+    track(device, compiling, true, 'blend mode programs')
+    return compiling
+  })
+  return (next) => {
+    reach.reach(next, true)
+    return Promise.all([blendsCatchUp.prepare(), ...others()]).finally(reach.announce)
+  }
+}
+
 /** The module lit with the code `key` leaves in, and its pipelines, each made at its first use or by
  *  `precompile`. */
 async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise<BlendProgram> {
@@ -560,19 +618,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
   const selected = blendVariantPipeline(variant)
   const label = `BLEND${variantLabel(key)}`
   const module = device.createShaderModule({ label, code: blendModuleCode(setup, key, true) })
-  // The display-filtered pipelines' module: this one, or, on a device that grants no seventeenth sampled texture, the one that lights a
-  // rectangle plain, made at their first use.
-  let plain: GPUShaderModule | undefined
-  const filtered = {
-    layout: setup.filtered.filtered,
-    module: () =>
-      setup.filtered.pictures
-        ? module
-        : (plain ??= device.createShaderModule({
-            label: `${label} no rectangle pictures`,
-            code: blendModuleCode(setup, key, false),
-          })),
-  }
+  const filtered = filteredProgram(setup, key, module, label)
   const set = blendModeSet(setup, module, filtered, selected)
   const responsiveBlends = responsivePipelines(device, module, layout)
   const holdoutBlends = holdoutPipelines(device, module, layout)
@@ -586,19 +632,10 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
     ? createWaterPipelines(device, module, layout, feedback, setup.waterSeparate, setup.world)
     : undefined
   const blendsCatchUp = blendCatchUp(device, reach, set, responsiveBlends, holdoutBlends, !!variant)
-  const others = () => [
-    transmission?.precompile(reach.state),
-    dualPasses?.precompile(reach.state),
-    water?.prepare(),
-  ]
+  const others = otherStages(reach, transmission, dualPasses, water)
   // What the program is built with is awaited here; what the scene reaches later is asked, the
   // frames waiting for it.
-  reach.onChange(() => {
-    blendsCatchUp.ask()
-    const compiling = Promise.all(others())
-    track(device, compiling, true, 'blend mode programs')
-    return compiling
-  })
+  const prepare = catchUpReach(device, reach, blendsCatchUp, others)
   await Promise.all([blendsCatchUp.prepare(), ...others()])
   const pipelines: BlendModePipelines = {
     mask: set.routed.mask,
@@ -618,12 +655,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
     world: setup.world,
     objectShadowRead: setup.objectShadowRead,
     reach: reach.reach,
-    prepare: (next) => {
-      // The scope a layer about to join widens this program's by, taken without telling the programs (the frames wait for none): everything it reaches is compiled here,
-      // the routed modes, the display program, the holdout, the responsive, the transmission, the double passes and the water included.
-      reach.reach(next, true)
-      return Promise.all([blendsCatchUp.prepare(), ...others()]).finally(reach.announce)
-    },
+    prepare,
     lit: (frame, lobed, gate) => setup.programs().drawnWith(frame, lobed, gate).pipelines,
     litSwapped: (frame, lobed) => setup.programs().swapped(frame, lobed),
     litAwaited: (frame, lobed) => setup.programs().awaited(frame, lobed),

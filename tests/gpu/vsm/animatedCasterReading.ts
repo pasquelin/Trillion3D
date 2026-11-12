@@ -55,7 +55,7 @@ type Seen = [image: number, boxed: number, noted: number]
  *  (`moved`), `OPENING_IMAGES` of each at most. A lamp drawn into the room spot's pages before the roots pass derived
  *  any box is one the diff of the instances' boxes saw with none: at its first box the diff names the box it enters
  *  alone (`castDiffWgsl.ts`), and the pages of the pose it was drawn at keep it. */
-export type Opening = { rest: Seen[]; moved: Seen[] }
+type Opening = { rest: Seen[]; moved: Seen[] }
 
 /** Follows the images `world` draws from now on (`Opening`): `move` as the lamp first moves, `read` once over. */
 export function followOpening(world: {
