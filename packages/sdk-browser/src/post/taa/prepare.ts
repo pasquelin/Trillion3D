@@ -55,8 +55,8 @@ async function rigMainTemporal(rt: WebgpuPagesRuntime, device: GPUDevice) {
 /**
  * Sets the pass of `view` — the main one by default, whose switch is the world's — to `level`
  * during the session, no session reopened. Another level while on keeps the pass, its knobs
- * written into the next image's uniform (`TAA_LEVEL_KNOBS`), and asks a frame: a held view draws
- * again, its convergence counted anew (`resourcesSeen`); an image that runs the flicker measure
+ * written into the next image's uniform (`TAA_LEVEL_KNOBS`), and asks that view a frame: held, it
+ * draws again, its convergence counted anew (`resourcesSeen`), no other view's; an image that runs the flicker measure
  * after one that did not drops the history itself (`encodeTaaPass`), and so does one whose level
  * asks another history — its size, the frames it keeps, whether it reprojects by the field —, which
  * the image makes again (`historyShapeOf`). Turned on or off, the history is dropped either way. Off, the next image is sampled at the pixel centre, the history's targets are
@@ -84,7 +84,10 @@ export function setWebgpuTemporalAntialiasing(
   if (isTaaLevelOn(was) && on) {
     // Another level may ask another history: made now, the programs it needs asked before the next image.
     joinTargets(rt, gpu)
-    return void rt.run.gate.resourcesChanged(CAUSE.taaLevel)
+    // That view alone draws again, its convergence counted anew as after a change of what it
+    // binds (`resourcesSeen`): no other view reads its level.
+    if (temporal) temporal.frame.resourcesSeen = -1
+    return void breakHeldFrame(rt, view, CAUSE.taaLevel)
   }
   dropTaaHistory(temporal?.frame)
   if (temporal) {
