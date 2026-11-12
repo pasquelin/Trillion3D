@@ -273,7 +273,8 @@ function comingOf(p: FramePace, period: number) {
  *   down on a rise would turn back as it goes on: the reading raised by its noise as the schedule
  *   at a delay is sized on it (`raise`: its high as filed), so that the earlier's edge is where that
  *   schedule leaves its fraction, shows as many images at an earlier delay as its least here, or as
- *   the schedule in force, a heavier one a cost that fell leaves; to that delay.
+ *   the schedule in force, a heavier one a cost that fell leaves; to that delay — where it is past
+ *   no upper edge of its own: a reading that turns a delay down never turns it back up at once.
  */
 function turned(
   p: FramePace,
@@ -291,7 +292,8 @@ function turned(
   choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit)
   stay(delay, moved, period, FRAME_MARGIN_MS, slotted, held, same)
   const to = delayOf(fit)
-  return to < delay && (better(fit, same) || better(fit, p)) ? to : delay
+  if (!(to < delay && (better(fit, same) || better(fit, p)))) return delay
+  return upward(p, to, noise, period, held, most) ? delay : to
 }
 
 /** Whether `delay` is past its upper edge: the reading lowered by its noise shows `LATER_GAIN` more
