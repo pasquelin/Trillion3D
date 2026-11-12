@@ -9,6 +9,7 @@ import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { askedWhileLoading } from '../../../lighting/deferred/compileLedger.ts'
 import { BACKDROP_CODE, BACKDROP_ENTRY, BACKDROP_LAYOUT } from './backdropWgsl.ts'
 import { backdropSampler } from './sampler.ts'
 import { uniformSlots, type UniformSlots } from '../../../session/memory/pools.ts'
@@ -48,16 +49,14 @@ const backdropPipeline = oncePerDeviceKey((device: GPUDevice, feedback: boolean)
 
 /** The pass's program on `device`, alone or within a sky pass with no feedback target, compiled off
  *  the frame as soon as a backdrop appears, while its picture goes up: asked before the session's
- *  first image (`held`) — known ahead, made ahead: the first image waits for it —, started after it,
- *  no frame held: the image keeps the background it had until it lands (`followSkyBackdrop`). Its
- *  state, compiled (`ready`) or compiling (`pending`). The one within a sky pass whose feedback target
- *  is bound is started where one is first drawn (`backdropInPass`). */
-export function backdropPass(
-  device: GPUDevice,
-  held: boolean,
-): { readonly ready: boolean; readonly pending: boolean } {
+ *  first image — known ahead, made ahead: the first image waits for it —, started after it, no frame
+ *  held (`askedWhileLoading`): the image keeps the background it had until it lands
+ *  (`followSkyBackdrop`). Its state, compiled (`ready`) or compiling (`pending`). The one within a
+ *  sky pass whose feedback target is bound is started where one is first drawn (`backdropInPass`). */
+export function backdropPass(device: GPUDevice) {
   const pipeline = backdropPipeline(device, false)
-  return held ? pipeline.ask() : pipeline.start()
+  askedWhileLoading(device, pipeline)
+  return pipeline
 }
 
 /** Whether the backdrop's program within a sky pass of `feedback` is compiled, started where it is

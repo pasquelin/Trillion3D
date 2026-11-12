@@ -58,8 +58,9 @@ export const layoutStagesOf =
     }
   }
 
-/** The stage `entry` of `code` on the bind-group layouts `layouts`, group by group, labelled `label`, prepared off the frame and not yet started. */
-const stageOver = (
+/** The stage `entry` of `code` on the bind-group layouts `layouts`, group by group, labelled
+ *  `label`, prepared off the frame and not yet started: its owner asks or starts it. */
+export const stageOver = (
   device: GPUDevice,
   layouts: readonly GPUBindGroupLayout[],
   code: string,

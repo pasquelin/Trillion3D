@@ -142,27 +142,24 @@ function filterStages(
 
 /**
  * THE CAPTURE'S LAYOUTS AND PIPELINES, compiled at once, off the frame — asked before the session's
- * first image (`held`), started after it (`askedPipelines`) —: the
+ * first image, started after it (`askedPipelines`' `swaps`) —: the
  * sky table the sky of the faces reads, the three face draws, the mips' downsample and the filter,
  * and the harmonics' two sums, the air's
- * programs written for `shape`; the clouds' tracing (the clouds part's own, `createCloudTracePass`) is asked
- * when first wanted, one for each key the capture traces with (`cloudTrace`). The cube is read by a
- * sampler that takes the nearest texel and the nearest level, which the face composition's cloud
- * read does not use; the captured cube's harmonics read it bilinearly. `compiling`: whether one of
- * them, those made when first wanted included, still compiles.
+ * programs written for `shape`; the clouds' tracing (the clouds part's own, `createCloudTracePass`) is
+ * made when first wanted, as the others, one for each key the capture traces with (`cloudTrace`). The
+ * cube is read by a sampler that takes the nearest texel and the nearest level, which the face
+ * composition's cloud read does not use; the captured cube's harmonics read it bilinearly.
+ * `compiling`: whether one of them started after the first image, those made when first wanted
+ * included, still compiles.
  */
 export function createSkyLightPipelines(
   device: GPUDevice,
   failed: (error: unknown) => void,
   shape: AirShape,
-  held?: () => boolean,
 ) {
   const layouts = skyLightLayouts(device, shape)
-  const { draw, compute, compiling } = askedPipelines(device, failed, held)
+  const { draw, compute, compiled, compiling } = askedPipelines(device, failed, true)
   const module = (label: string, code: string) => device.createShaderModule({ label, code })
-  const traces = new Map<string, ReturnType<typeof createCloudTracePass>>()
-  /** The tracing of each key object asked: a frame's readers hold one key, and join its text once. */
-  const byKey = new WeakMap<CloudTraceKey, ReturnType<typeof createCloudTracePass>>()
   return {
     layouts,
     shape,
@@ -204,17 +201,30 @@ export function createSkyLightPipelines(
       ...faceDraws(device, draw, layouts, shape),
       ...filterStages(device, compute, layouts, shape),
     },
-    /** The clouds' tracing of the key `key`, asked when first wanted: the faces draw no cloud until
-     *  it is compiled. */
-    cloudTrace(key: CloudTraceKey) {
-      let pass = byKey.get(key)
-      if (pass) return pass
-      const text = cloudTraceKeyText(key)
-      pass = traces.get(text)
-      if (!pass) traces.set(text, (pass = createCloudTracePass(device, failed, key, shape)))
-      byKey.set(key, pass)
-      return pass
-    },
+    cloudTrace: cloudTraces(device, failed, shape, compiled),
+  }
+}
+
+/** The clouds' tracing of a key, made when first wanted as the capture's other programs
+ *  (`compiled`): the faces draw no cloud until it is compiled, the capture keeping its cube. */
+function cloudTraces(
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+  shape: AirShape,
+  compiled: Asked['compiled'],
+) {
+  const traces = new Map<string, ReturnType<typeof createCloudTracePass>>()
+  /** The tracing of each key object asked: a frame's readers hold one key, and join its text once. */
+  const byKey = new WeakMap<CloudTraceKey, ReturnType<typeof createCloudTracePass>>()
+  return (key: CloudTraceKey) => {
+    let pass = byKey.get(key)
+    if (pass) return pass
+    const text = cloudTraceKeyText(key)
+    pass = traces.get(text)
+    if (!pass)
+      traces.set(text, (pass = createCloudTracePass(device, failed, key, shape, compiled)))
+    byKey.set(key, pass)
+    return pass
   }
 }
 

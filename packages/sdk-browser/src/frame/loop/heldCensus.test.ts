@@ -7,7 +7,7 @@ import { holdWebgpuFrame } from './hold.ts'
 import { followFirstImage } from './firstImage.ts'
 import { metricsOf } from '../io/metrics.ts'
 import { heldFrame } from './holdMetrics.fixture.ts'
-import { track } from '../../lighting/deferred/compileLedger.ts'
+import { askedWhileLoading, track } from '../../lighting/deferred/compileLedger.ts'
 import { noteHeldEmpty } from '../../diagnostic/why/heldCensus.ts'
 import { DEVICE_ANSWER } from '../../diagnostic/why/names.ts'
 
@@ -110,4 +110,17 @@ test('the programs asked after the first image are counted once each, the last o
     [2, 'a shape program'],
     'each compile once, asked again or held since',
   )
+})
+
+test('a program its caller swaps in is asked while the view loads, started once the first image is shown', () => {
+  const { rt, device } = heldRt()
+  Object.assign(rt.run, { initialLoad: true, imageWithheld: true })
+  Object.assign(rt, { clock: { narrow: () => {}, widen: () => {} } })
+  Object.assign(rt.diag, { engineDiagnostic: () => {} })
+  const calls: string[] = []
+  const program = { ask: () => calls.push('ask'), start: () => calls.push('start') }
+  assert.equal(askedWhileLoading(device, program), false, 'loading: asked, the first image waits')
+  followFirstImage(rt)
+  assert.equal(askedWhileLoading(device, program), true, 'shown: started, no frame held')
+  assert.deepEqual(calls, ['ask', 'start'])
 })

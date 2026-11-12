@@ -18,6 +18,8 @@ type Ledger = {
   /** The compiles ever tracked, each once (`programsAsked`), and the label of the last. */
   asked: number
   lastAsked: string | null
+  /** Whether the session drawing on the device showed its first image (`noteFirstImage`). */
+  shown: boolean
 }
 const ledgers = new WeakMap<GPUDevice, Ledger>()
 const ledgerOf = (device: GPUDevice) => {
@@ -32,9 +34,28 @@ const ledgerOf = (device: GPUDevice) => {
         refusals: [],
         asked: 0,
         lastAsked: null,
+        shown: false,
       }),
     )
   return ledger
+}
+
+/** The session drawing on `device` — its handle — showed its first image
+ *  (`../../frame/loop/firstImage.ts`): from now on a program a caller swaps in is started, never
+ *  held (`askedWhileLoading`). */
+export const noteFirstImage = (device: GPUDevice) => void (ledgerOf(device).shown = true)
+
+/**
+ * `pipeline`, a program its caller swaps in, keeping what it showed until it lands: asked while
+ * `device`'s session has not shown its first image — known ahead, made ahead: the first image waits
+ * for it —, started after it (`noteFirstImage`), no frame held. Whether it was started: the caller
+ * then draws the view on until it lands (the backdrop's pass, the sky light's capture).
+ */
+export function askedWhileLoading(device: GPUDevice, pipeline: { ask(): unknown; start(): unknown }) {
+  const shown = !!ledgers.get(device)?.shown
+  if (shown) pipeline.start()
+  else pipeline.ask()
+  return shown
 }
 
 /** `retry` called once, `ms` from now, off the frame — a view at rest tries a refused compile again as well, and a frame's entry does no work for it —, unless it was collected meanwhile: it is held weakly, so a pipeline nothing names takes its retry with it, and `lost` is called in its place (whoever waits for the retry is not left waiting for ever).
