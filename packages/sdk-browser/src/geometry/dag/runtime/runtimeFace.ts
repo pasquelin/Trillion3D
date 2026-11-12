@@ -215,6 +215,10 @@ type PlacementsFace = JoinedObject &
 /** The growth of the cut's lists, and the roots and placements a host moves. */
 export function selectionPlacements(run: DagRun, live: () => boolean): PlacementsFace {
   const { resources, state } = run
+  // The cut's variant for copies runs once the tree's groups hold the copies' cull points, and only
+  // while the cut is live — one made after the cut was let go never takes its place: one question,
+  // made once, which every image's `drawCopies` hands on.
+  const copiesReady = () => live() && (run.tree?.holdsCopyPoints ?? true)
   return joined({
     get growing() {
       return state.growing
@@ -242,9 +246,7 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
     get drawDistances() {
       return !!resources.packed.drawDistance
     },
-    // The variant runs once the tree's groups hold the copies' cull points (`holdsCopyPoints`).
-    drawCopies: (records) =>
-      void (live() && followCutCopies(resources, records, () => run.tree?.holdsCopyPoints ?? true)),
+    drawCopies: (records) => void (live() && followCutCopies(resources, records, copiesReady)),
     cullPointMoved: (w) => void (live() && run.tree?.touch(w)),
     holdFilter: (bits) => (live() ? holdViewFilter(resources, bits) : undefined),
   })
