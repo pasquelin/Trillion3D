@@ -729,14 +729,17 @@ function encodeOneViewPass(encoder: GPUCommandEncoder, work: VsmRasterWork, p: n
 
 /** What the raster calls of a frame read (`rasterCall`), written into `work`: the tiers drawn, the
  *  pool raster's group — its depth biased by the atlas buffer's words on a classic frame, as the
- *  patches' windows read them —, and a classic frame's atlas passes (`beginAtlas`). */
+ *  patches' windows read them —, and a classic frame's atlas passes over the atlas's tiers of those
+ *  (`beginAtlas`), none while one of its pipelines compiles. */
 function beginRaster(encoder: GPUCommandEncoder, work: VsmRasterWork) {
   const { ctx, scene, atlas } = work
   work.drawn = vsmRenderTiersDrawn(scene.tiers)
   const biasBuffer = atlas ? atlas.buffer : ctx.noBias
   work.poolBias = atlas ? poolRasterGroup(ctx, work.res, biasBuffer) : work.groups.tables.raster1
   scene.tessellation?.bias(biasBuffer)
-  work.atlasPasses = atlas && beginAtlas(encoder, ctx.atlas!, work.res, atlas, ctx.buffers.sorted!)
+  work.atlasPasses =
+    atlas &&
+    beginAtlas(encoder, ctx.atlas!, work.res, atlas, ctx.buffers.sorted!, atlasTiers(work.drawn))
 }
 
 /**
@@ -757,7 +760,7 @@ function rasterCall(
     encodeRaster(encoder, label, tiers, drawn, ctx.target, scene.pageGroup, poolBias, args)
     return
   }
-  drawAtlas(encoder, atlasPasses, call, atlasTiers(drawn), scene.pageGroup, args)
+  drawAtlas(encoder, atlasPasses, call, scene.pageGroup, args)
   if (work.twoPass) copyOutAtlas(encoder, atlasPasses, call)
   const voxels = poolTiers(drawn)
   if (voxels.length)
