@@ -13,6 +13,7 @@ import { holdWebgpuFrame, keepWebgpuFrame } from '../loop/hold.ts'
 import { createGpuPresenter } from '../../gpu/core/presentation.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import { abandonFrameEncoder } from './encoder.ts'
 import { mainCanvasImage } from '../io/displayRead.ts'
 
@@ -96,7 +97,7 @@ test('a frame dropped after it took its canvas texture, no display holding an im
 // nothing into it, and the canvas was black for that task.
 test('a view placed on the canvas that takes its texture first in a task puts the image the canvas showed back before its rectangle; a second one draws its rectangle alone', async () => {
   const { rt, device, presenter, image, taken, drawnInto } = await shown()
-  presenter.keepWith(() => mainCanvasImage(rt))
+  presenter.keepWith((into) => mainCanvasImage(rt, into))
   const placed = device.createTexture({ size: [2, 2], format: 'rgba8unorm', usage: display() })
   const at = (x: number) => ({ x, y: 0, width: 2, height: 2 })
   presenter.present(device.createCommandEncoder(), placed, 2, 2, at(0))
@@ -110,6 +111,32 @@ test('a view placed on the canvas that takes its texture first in a task puts th
   assert.equal(drawnInto().length, 3, 'a second view in the same task: its rectangle alone')
   presenter.submitted()
   assert.equal(presenter.holds(image, 4, 4), false, 'views drawn over it: no one image whole')
+})
+
+// The main view at a rectangle of its canvas (`world.viewport`) not at the origin: the image put
+// back is placed there, the canvas cleared around it, as the main view presents it. Before, it was
+// drawn whole at the origin, the main pane's picture at the canvas's top-left corner.
+test('a view placed on the canvas that takes its texture first in a task puts the main image back at the main view’s rectangle, asking it into one record', async () => {
+  const { rt, device, presenter, taken, endTask, drawnInto } = await shown()
+  rt.views.main.rect = { x: 2, y: 0, width: 2, height: 4 }
+  const records = new Set<object>()
+  presenter.keepWith((into) => (records.add(into), mainCanvasImage(rt, into)))
+  const placed = device.createTexture({ size: [2, 2], format: 'rgba8unorm', usage: display() })
+  const at = { x: 0, y: 0, width: 2, height: 2 }
+  for (let task = 0; task < 2; task++) {
+    presenter.present(device.createCommandEncoder(), placed, 2, 2, at)
+    presenter.submitted()
+    endTask()
+  }
+  assert.equal(taken.length, 3, 'one texture a task, taken by the placed view')
+  const [kept] = drawnInto()
+  assert.equal(kept?.colors[0]!.loadOp, 'clear', 'the canvas cleared around the main image')
+  assert.deepEqual(
+    commandArgs(kept!.commands, 'draw')[0],
+    [3, 1, 0, 2],
+    'the main image drawn at its rectangle’s origin',
+  )
+  assert.equal(records.size, 1, 'every ask writes the presenter’s one record')
 })
 
 test('a frame dropped before it took its canvas texture leaves the canvas as it was: nothing taken, the image held', async () => {

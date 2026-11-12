@@ -3,6 +3,7 @@ import type { WebgpuGpuState } from '../backend/state/gpu.ts'
 import { viewGpu } from '../backend/state/view.ts'
 import type { ComposeSource } from '../../lighting/deferred/deferred.ts'
 import type { ComposedImage } from '../../lighting/deferred/program.ts'
+import type { CanvasImage } from '../../gpu/core/canvasRecord.ts'
 
 /** What of a view's GPU share says which display holds its image (`freshDisplay`). */
 type DisplayShare = Pick<
@@ -90,15 +91,25 @@ export const shownDisplay = (
   gpu: DisplayShare = rt.gpu,
 ) => (freshDisplay(rt, gpu) ? gpu.displayTexture : gpu.shownDisplay)
 
-/** The image the main view's canvas shows, at its display's size — the display that holds it
- *  (`shownDisplay`), composed again where it went to the canvas alone —, whichever view is drawn:
- *  what a view placed on that canvas puts back first where it takes the canvas's texture first in a
- *  task (`presenter.keepWith`). None where no display holds one. */
-export function mainCanvasImage(rt: Pick<WebgpuPagesRuntime, 'gpu' | 'run' | 'views'>) {
-  const main = viewGpu(rt, rt.views.main),
-    image = shownDisplay(rt, main),
-    [width, height] = main.displaySize
-  return image && { image, width: width!, height: height! }
+/** The image the main view's canvas shows, written into `into`: the display that holds it
+ *  (`shownDisplay`), at its size, and the rectangle of the canvas the main view presents at where
+ *  it has one (`world.viewport`), whichever view is drawn — what a view placed on that canvas puts
+ *  back first where it takes the canvas's texture first in a task (`presenter.keepWith`). False
+ *  where no display holds one. */
+export function mainCanvasImage(
+  rt: Pick<WebgpuPagesRuntime, 'gpu' | 'run' | 'views'>,
+  into: CanvasImage,
+) {
+  const { main } = rt.views,
+    share = viewGpu(rt, main),
+    image = shownDisplay(rt, share)
+  if (!image) return false
+  into.image = image
+  into.width = share.displaySize[0]
+  into.height = share.displaySize[1]
+  into.inRect = !!main.rect
+  if (main.rect) Object.assign(into.rect, main.rect)
+  return true
 }
 
 /**

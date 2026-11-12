@@ -226,3 +226,24 @@ test('a canvas texture is taken only where the present program draws now: none w
   assert.equal(taken, 1, 'compiled: taken to be drawn into')
   presenter.dispose()
 })
+
+// A view placed on the canvas that takes its texture first in a task puts the canvas's own image
+// back first (`keepInto`): asking for it may compose it again and submit, so it is asked only where
+// the present program draws now.
+test('a view placed on the canvas asks no image to put back while the present program compiles', async () => {
+  const context = {
+    configure() {},
+    unconfigure() {},
+    getCurrentTexture: () => ({ createView: () => ({}) }),
+  }
+  const canvas = { width: 8, height: 8, getContext: () => context } as unknown as HTMLCanvasElement
+  const { device } = fakeDevice()
+  const presenter = createGpuPresenter(device, canvas)
+  let asked = 0
+  presenter.keepWith(() => (asked++, false))
+  const image = { createView: () => ({}) } as GPUTexture
+  presenter.present(device.createCommandEncoder(), image, 2, 2, { x: 0, y: 0, width: 2, height: 2 })
+  assert.equal(asked, 0, 'compiling: nothing asked')
+  await pipelinesSettled(device)
+  presenter.dispose()
+})
