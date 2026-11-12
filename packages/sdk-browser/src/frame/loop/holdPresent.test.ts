@@ -3,7 +3,7 @@
 // canvas still shows whole encodes nothing, and a capture reads the display image, never the canvas.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { holdWebgpuFrame, keepWebgpuFrame, presentAtSlot } from './hold.ts'
+import { holdWebgpuFrame, keepWebgpuFrame, placedOver, presentAtSlot } from './hold.ts'
 import { HZ120 } from '../scale/scaleFit.fixture.ts'
 import { drawFinalImage, settledRt } from './hold.fixture.ts'
 import { createGpuPresenter } from '../../gpu/core/presentation.ts'
@@ -202,7 +202,7 @@ async function paced(after: number) {
   /** The loop draws an image at refresh `k`, its target chosen as the composition chooses it — its
    *  slot, or the canvas with its submit (`waitsForSlot`): canvas textures its own submit took. */
   const draw = (k: number) => {
-    presentAtSlot(parts.rt, k * HZ120, false)
+    presentAtSlot(parts.rt, k * HZ120, false, !placedOver(parts.rt.views))
     parts.presenter.forget()
     parts.spent()
     const slot = waitsForSlot(parts.rt)
@@ -216,17 +216,17 @@ test('paced at five, the image goes on the canvas at the last tick of its slot, 
   const { rt, spent, draw } = await paced(4)
   assert.equal(draw(0), 0, 'its own submit takes no canvas texture')
   for (let k = 1; k < 4; k++) {
-    presentAtSlot(rt, k * HZ120, true)
+    presentAtSlot(rt, k * HZ120, true, true)
     assert.deepEqual(spent(), [0, 0], `nothing at refresh ${k}`)
   }
-  presentAtSlot(rt, 4 * HZ120, true)
+  presentAtSlot(rt, 4 * HZ120, true, true)
   assert.deepEqual(spent(), [1, 1], 'put on the canvas at refresh 4, the last of its slot')
-  presentAtSlot(rt, 4.5 * HZ120, true)
+  presentAtSlot(rt, 4.5 * HZ120, true, true)
   assert.deepEqual(spent(), [0, 0], 'once')
   // The next image: a frame drawn before its slot's last tick — the pace come back to fewer
   // refreshes, or that tick lost to a hidden page — puts it on the canvas first, never drops it.
   assert.equal(draw(5), 0)
-  presentAtSlot(rt, 7 * HZ120, false)
+  presentAtSlot(rt, 7 * HZ120, false, true)
   assert.deepEqual(spent(), [1, 1])
 })
 
