@@ -99,13 +99,14 @@ test('a resolve writes the slots a test laid in its query set, those it names al
   const { device } = fakeDevice()
   const set = device.createQuerySet({ type: 'timestamp', count: 4 })
   const usage = GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC
-  const destination = device.createBuffer({ size: 48, usage })
+  const destination = device.createBuffer({ size: 272, usage })
   const words = () => [...new BigUint64Array(Uint8Array.from(bytes(destination)).buffer)]
   stamp(set, 0, [1n, 2n, 3n, 4n])
   const encoder = device.createCommandEncoder()
-  encoder.resolveQuerySet(set, 1, 2, destination, 16)
+  encoder.resolveQuerySet(set, 1, 2, destination, 256)
   device.queue.submit([encoder.finish()])
-  assert.deepEqual(words(), [0n, 0n, 2n, 3n, 0n, 0n], 'its second and third slots, at byte 16')
+  assert.deepEqual(words().slice(32), [2n, 3n], 'its second and third slots, at byte 256')
+  assert.deepEqual(words().slice(0, 32), new Array(32).fill(0n), 'nothing before byte 256')
   const past = device.createCommandEncoder()
   assert.throws(() => past.resolveQuerySet(set, 3, 2, destination, 0), /past its query set/)
   // A set none laid in writes nothing: its destination is what a test planted.
