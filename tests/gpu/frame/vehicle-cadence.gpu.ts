@@ -107,7 +107,7 @@ for (const pixelRatio of [1, 2, 3])
     const frames = under.filter((frame) => frame.timer !== null)
     assert.ok(
       frames.length >= JUDGED,
-      `'timestamp-query' granted: ${JUDGED} frames under way are judged, each placed by the engine's GPU timer, yet the world drew ${under.length} in ${result.refreshes} refreshes past its first frame (after an opening of ${result.opening}), the timer read ${frames.length}: ${JSON.stringify(result.timer)}`,
+      `'timestamp-query' granted: ${JUDGED} frames under way are judged, each placed by the engine's GPU timer, yet ${under.length} images drawn under way were shown in the ${result.refreshes! - UNDER_WAY} refreshes from refresh ${UNDER_WAY} on (${result.refreshes} past the first frame, after an opening of ${result.opening}), ${frames.length} placed by the timer: ${JSON.stringify(result.timer)}`,
     )
     assert.ok(result.speed! > 5, `driven: ${result.speed} m/s`)
     // Every reading first, printed whole, then judged: a check that fails hides none after it.
