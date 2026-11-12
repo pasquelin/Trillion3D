@@ -27,7 +27,7 @@ import {
 
 /** The frames a pipeline asked from the write on compiles over. */
 const SLOW = 8
-/** The frames drawn from the write on: past every compile, the hand-over and the settling. */
+/** The frames drawn and read from the write on: past every compile the queue holds. */
 const FRAMES = 6 * SLOW
 /** Before and above the box. */
 const LOOK: Look = { eye: [0, 2, 4], at: [0, 0, 0] }
@@ -35,7 +35,7 @@ const LOOK: Look = { eye: [0, 2, 4], at: [0, 0, 0] }
 type Paint = ReturnType<typeof material.meshBasic>
 
 /** A frame drawn from the write on: its verdict, the answer it was held on, the box's pixels and
- *  the compiles in flight. */
+ *  the compiles the queue still holds (`slowCompiles`). */
 export type Frame = { verdict: string; heldOn: string | null; box: number; compiling: number }
 
 /** The box's pixels: those not black, the background's. */
@@ -102,7 +102,8 @@ async function written(make: () => Paint, write: (paint: Paint) => void) {
     boxed(world, paint)
     await changed(world, '', LOOK)
     const before = boxPixels(await imageOf(world))
-    const slow = slowCompiles(sessionOf(world).gpuDevice!)
+    const device = sessionOf(world).gpuDevice!
+    const slow = slowCompiles(device)
     write(paint)
     const frames: Frame[] = []
     for (let frame = 0; frame < FRAMES; frame++) {
@@ -117,7 +118,7 @@ async function written(make: () => Paint, write: (paint: Paint) => void) {
     slow.release()
     // The queue let each compile go: the device's own, which the hold waits on, landed — the
     // engine's ledger (`pipelinesSettled`) —, then the image settled over the frames after them.
-    await pipelinesSettled(sessionOf(world).gpuDevice)
+    await pipelinesSettled(device)
     await changed(world, '', LOOK)
     const settled = await imageOf(world)
     const fresh = make()
