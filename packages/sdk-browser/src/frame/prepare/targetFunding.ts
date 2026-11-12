@@ -49,17 +49,12 @@ function frameMadeBytes(rt: WebgpuPagesRuntime, size: FrameSize) {
       rt.blendState.filtersDisplay &&
       keepsBeautyChain(rt.run.diagnostic) &&
       !replacesStages(rt.context.diagnosticGpuVariant)
-  const temporal = gpu.temporal
-  const history = !!temporal && taaWanted(gpu)
-  const shape = history
-    ? wantedShapeOf(rt, temporal, gpu.temporalLevel, size.width, size.height)
-    : undefined
-  return (
-    (shape
-      ? taaTargetBytes(size, shape, analysisStepMade(rt, temporal!, gpu.temporalLevel)) +
-        (filters ? layerHistoryBytes(shape) : 0)
-      : 0) + (filters ? size.renderWidth * size.renderHeight * DISPLAY_LAYER_BYTES_PER_PIXEL : 0)
-  )
+  const layers = filters ? size.renderWidth * size.renderHeight * DISPLAY_LAYER_BYTES_PER_PIXEL : 0
+  const { temporal, temporalLevel } = gpu
+  if (!temporal || !taaWanted(gpu)) return layers
+  const shape = wantedShapeOf(rt, temporal, temporalLevel, size.width, size.height)
+  const step = analysisStepMade(rt, temporal, temporalLevel)
+  return taaTargetBytes(size, shape, step) + (filters ? layerHistoryBytes(shape) : 0) + layers
 }
 
 /** The drawn view's frame at the render scale's maximum, written by `frameShareBytes`. */
