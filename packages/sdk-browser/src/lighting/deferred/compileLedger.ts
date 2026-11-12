@@ -71,28 +71,42 @@ export function askedWhileLoading(
  *  resources draws the view again. */
 export type LandingGate = { resourcesChanged(cause: number): void }
 
+/** A compile a swapped-in program waits on (`followCompile`). */
+type Compiling = { readonly pending: boolean; prepare(): Promise<unknown> }
+
+/**
+ * THE ONE FOLLOWER OF A SWAPPED-IN COMPILE — a program an image wanted and was drawn without, started after the session's first image
+ * (`askedWhileLoading`) —: `ended(landed)` once `pipeline`, where it compiles still, lands (`true`) or is refused (`false`); whether it
+ * was followed. Its callers: `followLanding`, and the passes told of their programs as a group (`askedPipelines`' `settled`).
+ * THE ONE RULE OF A REFUSAL: nothing wakes for it. A refused compile changes nothing a view shows — the pass draws on as it drew while it
+ * compiled, without it (the sorted layers blended, no mirror, no capture, the clouds' last) or with what it drew with —, and the next
+ * image that wants it follows its retry. A caller whose path a refusal changes (a fallback program chosen) would wake its view itself:
+ * none does today.
+ */
+export function followCompile(pipeline: Compiling, ended: (landed: boolean) => void) {
+  if (!pipeline.pending) return false
+  pipeline.prepare().then(
+    () => ended(true),
+    () => ended(false),
+  )
+  return true
+}
+
 /** The compiles followed to their landing (`followLanding`), each while it compiles. */
 const followed = new WeakSet<object>()
 
 /**
- * `gate` told `cause` once `pipeline` lands, where it compiles still: a program an image wanted and
- * was drawn without — one its caller swaps in (`askedWhileLoading`) —, whose landing draws the view
- * again, a still one too, as no frame asks it meanwhile. Followed once a compile: a lookup while it
- * compiles, nothing once it landed. A refused compile tells nothing, the image staying as it was
- * drawn; the next image that wants it follows its retry.
+ * `gate` told `cause` once `pipeline` lands, where it compiles still (`followCompile`): its landing draws the view again, a still one
+ * too, as no frame asks it meanwhile. Followed once a compile — a lookup while it compiles, nothing once it ended —, for a caller that
+ * asks at each frame's entry; a refused compile tells nothing.
  */
-export function followLanding(
-  pipeline: { readonly pending: boolean; prepare(): Promise<unknown> },
-  gate: LandingGate,
-  cause: number,
-) {
-  if (!pipeline.pending || followed.has(pipeline)) return
-  followed.add(pipeline)
-  const over = () => void followed.delete(pipeline)
-  pipeline.prepare().then(() => {
-    over()
-    gate.resourcesChanged(cause)
-  }, over)
+export function followLanding(pipeline: Compiling, gate: LandingGate, cause: number) {
+  if (followed.has(pipeline)) return
+  const ended = (landed: boolean) => {
+    followed.delete(pipeline)
+    if (landed) gate.resourcesChanged(cause)
+  }
+  if (followCompile(pipeline, ended)) followed.add(pipeline)
 }
 
 /** `retry` called once, `ms` from now, off the frame — a view at rest tries a refused compile again as well, and a frame's entry does no work for it —, unless it was collected meanwhile: it is held weakly, so a pipeline nothing names takes its retry with it, and `lost` is called in its place (whoever waits for the retry is not left waiting for ever).

@@ -88,7 +88,12 @@ const settled = () => new Promise((resolve) => setImmediate(resolve))
 test('the programs started after the first image are told once they all settled, landed or refused; those asked before it never', async () => {
   const { device } = gatedDevice()
   let told = 0
-  const made = askedPipelines(device, () => {}, true, () => told++)
+  const made = askedPipelines(
+    device,
+    () => {},
+    true,
+    () => told++,
+  )
   const asked = compile()
   made.compiled(asked.pipeline)
   noteFirstImage(device)
@@ -109,10 +114,39 @@ test('the programs started after the first image are told once they all settled,
   assert.equal(told, 2, 'one started later: told as it lands')
 })
 
+test('a group of programs wholly refused tells nothing — its passes draw on as they drew while it compiled —; one that lands later is told', async () => {
+  const { device } = gatedDevice()
+  let told = 0
+  const made = askedPipelines(
+    device,
+    () => {},
+    true,
+    () => told++,
+  )
+  noteFirstImage(device)
+  const [first, second] = [compile(), compile()]
+  made.compiled(first.pipeline)
+  made.compiled(second.pipeline)
+  first.refuse()
+  second.refuse()
+  await settled()
+  assert.equal(told, 0, 'refused, all: no view drawn for nothing')
+  const later = compile()
+  made.compiled(later.pipeline)
+  later.land()
+  await settled()
+  assert.equal(told, 1, 'a landing is told')
+})
+
 test('whether a landed capture owes a still view frames is read with nothing made', async () => {
   const { device, land } = gatedDevice()
   noteFirstImage(device)
-  const capture = createSkyLightCapture(device, () => {}, DEFAULT_AIR_SHAPE, () => {})
+  const capture = createSkyLightCapture(
+    device,
+    () => {},
+    DEFAULT_AIR_SHAPE,
+    () => {},
+  )
   for (let tries = 0; tries < 5 && !capture.ready; tries++) await land()
   assert.equal(capture.owed, true, 'landed: owed until a cube made with its programs is whole')
   assert.equal(capture.owed, true, 'read again, as an image reads it: the same answer')

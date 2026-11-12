@@ -4,7 +4,7 @@ import {
   preparedPipeline,
   type PreparedPipeline,
 } from '../../../lighting/deferred/fullscreen.ts'
-import { askedWhileLoading } from '../../../lighting/deferred/compileLedger.ts'
+import { askedWhileLoading, followCompile } from '../../../lighting/deferred/compileLedger.ts'
 import { madeOnce } from '../../../gpu/core/madeOnce.ts'
 
 /**
@@ -15,8 +15,8 @@ import { madeOnce } from '../../../gpu/core/madeOnce.ts'
  * — one made before the session's first image is asked, the first image waiting for it, one made
  * after it is started, no frame held (`askedWhileLoading`), the pass drawing without it, or with
  * what it drew with, until it lands. Every caller swaps them, and hears a landing one of two ways.
- * Told: `settled` is called each time the pipelines started have all settled, landed or refused —
- * once for those started together —, and the caller draws every view again with them, under a
+ * Told: `settled` is called each time the pipelines started have all ended, one at least landed — once
+ * for those started together; a group wholly refused tells nothing (`followCompile`) —, and the caller draws every view again with them, under a
  * cause of its own (`resourcesChanged`): the view's clouds (`cloudPrograms`), a planar reflection's
  * and a reflection capture's (`reflectionPrograms`); a still view pays nothing while they compile.
  * Read: the sky light's capture reads `compiling` and `landed` at each image, as a landing is its
@@ -95,18 +95,21 @@ function landings(started: PreparedPipeline<unknown>[]) {
   }
 }
 
-/** What follows each pipeline started (`askedPipelines`' `settled`): `settled` called once every
- *  pipeline followed and still compiling has settled — landed or refused —, by its compile's own
- *  promise, no image reading anything; nothing followed without `settled`. */
+/** What follows each pipeline started (`askedPipelines`' `settled`), by the engine's one follower (`followCompile`): `settled` called
+ *  once every pipeline followed and still compiling has ended, by its compile's own promise, no image reading anything — where one of
+ *  them landed: a group wholly refused tells nothing, its passes drawing on as they drew while it compiled. Nothing followed without
+ *  `settled`. */
 function settling(settled: (() => void) | undefined) {
-  let compiling = 0
-  const heard = () => {
-    if (--compiling === 0) settled!()
+  let compiling = 0,
+    landed = false
+  const ended = (lands: boolean) => {
+    landed ||= lands
+    if (--compiling > 0) return
+    if (landed) settled!()
+    landed = false
   }
   return (pipeline: PreparedPipeline<unknown>) => {
-    if (!settled || !pipeline.pending) return
-    compiling++
-    pipeline.prepare().then(heard, heard)
+    if (settled && followCompile(pipeline, ended)) compiling++
   }
 }
 
