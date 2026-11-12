@@ -27,6 +27,20 @@ const tell = (mobility: ShadowMobility) => {
   mobility.clearArrivals()
 }
 
+/** A mobility of `placements` ranks, the write of its roots (no cast flag), and the ranks its arrivals mark for the diff's
+ *  walk (`markArrivals`), into a set of their own at each call. */
+function mobilityOf(placements: number) {
+  const mobility = createShadowMobility()
+  mobility.ensure(placements, () => new Float64Array(16))
+  const write = () => mobility.writeRoots(() => {}, { castFlags: () => 0 })
+  const marked = () => {
+    const into = createChangedRuns()
+    mobility.markArrivals(into)
+    return [...into.take()]
+  }
+  return { mobility, write, marked }
+}
+
 // The object's lighting channels reach the word as the object holds them (stored: zero is the
 // default), in the three bits a light's maps read the placement's channels by; a change of them
 // stales the pages the placement is drawn in.
@@ -74,9 +88,7 @@ test('the ranks that arrived are one set the diff reads, then clears', () => {
 // The buffer the diff reads holds the words that changed alone: the whole set to a buffer made anew,
 // then the words set or cleared since the last send.
 test('the arrivals are sent by the words that changed', () => {
-  const mobility = createShadowMobility()
-  mobility.ensure(200, () => new Float64Array(16))
-  const write = () => mobility.writeRoots(() => {}, { castFlags: () => 0 })
+  const { mobility, write } = mobilityOf(200)
   const sent: [number, number[]][] = []
   const send = (whole: boolean) =>
     mobility.sendArrivals(whole, (first, words) => sent.push([first, [...words]]))
@@ -100,14 +112,7 @@ test('the arrivals are sent by the words that changed', () => {
 // The diff walks the arrivals it has not told among the placements it lists (`castDiffList.ts`): read off the set's
 // words where they stand, a word's last bit too, none once the state ran.
 test('the ranks that arrived are marked for the diff’s walk, each once, until the state ran', () => {
-  const mobility = createShadowMobility()
-  mobility.ensure(100, () => new Float64Array(16))
-  const write = () => mobility.writeRoots(() => {}, { castFlags: () => 0 })
-  const marked = () => {
-    const into = createChangedRuns()
-    mobility.markArrivals(into)
-    return [...into.take()]
-  }
+  const { mobility, write, marked } = mobilityOf(100)
   write()
   assert.deepEqual(marked(), [...Array(100).keys()], 'every placement of the layout')
   tell(mobility)
@@ -127,14 +132,7 @@ test('the ranks that arrived are marked for the diff’s walk, each once, until 
 // (`mobilityArrivals.ts`): one dropped tells none, the next carries them again; a placement that
 // arrives between an image's encoding and its submit — again, or new — is kept for the next.
 test('the arrivals an image carries are told once it is submitted, none by one dropped, those marked since kept', () => {
-  const mobility = createShadowMobility()
-  mobility.ensure(40, () => new Float64Array(16))
-  const write = () => mobility.writeRoots(() => {}, { castFlags: () => 0 })
-  const marked = () => {
-    const into = createChangedRuns()
-    mobility.markArrivals(into)
-    return [...into.take()]
-  }
+  const { mobility, write, marked } = mobilityOf(40)
   write()
   mobility.carryArrivals()
   // That image dropped: the next carries every placement again.
