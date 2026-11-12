@@ -74,13 +74,13 @@ export function waterExclusionsOf(
   const { volumes, ranks, plan } = waterExclusionVolumes(rt)
   let table = tables.get(targets)
   if (!table) tables.set(targets, (table = new WaterExclusionTable()))
-  const repacked = table.pack(volumes, (body) => ranks.get(body) ?? none, plan),
-    made = !targets.exclusion
+  const repacked = table.pack(volumes, (body) => ranks.get(body) ?? none, plan)
+  // Made zero with the table, whose words are zero until packed: it is sent them whenever they are packed.
   const exclusion: NonNullable<WaterTargets['exclusion']> = (targets.exclusion ??= heldTable(
     device,
     table,
   ))
-  if (repacked || made) sendTable(exclusion, table)
+  if (repacked) sendTable(exclusion, table)
   // A texture made or grown (the table outgrew it) is a view named by groups made anew.
   const { view } = exclusion.records
   if (exclusion.view !== view) {
