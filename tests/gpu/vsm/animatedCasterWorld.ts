@@ -133,7 +133,7 @@ export function masksApart(read: MaskRead, reference: MaskRead) {
 }
 
 /** The words of the lamp's world matrices two reads hold apart, bit for bit. */
-export function matricesApart(a: WorldRead, b: WorldRead) {
+function matricesApart(a: WorldRead, b: WorldRead) {
   let apart = Math.abs(a.matrices.length - b.matrices.length) * 16
   a.matrices.forEach((m, k) =>
     m.forEach((v, j) => {

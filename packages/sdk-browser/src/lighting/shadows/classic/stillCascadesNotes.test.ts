@@ -4,7 +4,7 @@
 // canvas copied in for a masked caster draws the sun whole on the next plan.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { followShadowSettings, noteShadowMoves, vsmMapSettings } from '../vsm/frame/vsmFarShadow.ts'
+import { noteShadowMoves, vsmMapSettings } from '../vsm/frame/vsmFarShadow.ts'
 import { classicSunMoved } from './stillCascades.ts'
 import { PROJECTION, VIEW } from '../vsm/clipmap.fixture.ts'
 import { picture, sourcesOver } from '../../../materials/virtual/sources/sources.fixture.ts'
@@ -29,9 +29,8 @@ const noteRuntime = (
   const rt = { context, views: { active: {} }, run, lights, vis }
   return { rt, runtime: rt as unknown as WebgpuPagesRuntime }
 }
-/** The moves the plan notes over `runtime` once its shadow settings are followed, as a frame does. */
+/** The moves the plan notes over `runtime`, its shadow settings followed by the note, as a frame does. */
 const noted = (runtime: WebgpuPagesRuntime, ask: { diff: boolean; state: boolean } | null) => {
-  followShadowSettings(runtime)
   noteShadowMoves(runtime, ask)
   return { ...vsmMapSettings(runtime).moves! }
 }

@@ -18,7 +18,7 @@ import {
 
 /** The mud row's legs: too weak to pull a foot out of its mud, and strong enough always to. */
 export const HELD = { pull: 0.05 }
-export const PULLS_OUT = { pull: 2 }
+const PULLS_OUT = { pull: 2 }
 
 /** Each row's proof, by its id. */
 export const MEDIA_PROOFS: Proofs = {

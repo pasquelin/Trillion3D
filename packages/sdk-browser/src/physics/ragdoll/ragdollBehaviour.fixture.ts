@@ -33,7 +33,6 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
-import { engineIdOf } from '../simulatedIds.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { capsulePart } from './ragdollModel.fixture.ts'
 import { personJoints } from './ragdollPerson.fixture.ts'
@@ -221,9 +220,6 @@ export async function waitUntil(world: World, done: () => boolean, most: number)
   }
   return done()
 }
-
-/** The engine id of `mesh`'s body once the page has reconciled it. */
-export const bodyOf = (world: World, mesh: Mesh) => engineIdOf(world.bodies, mesh)
 
 /** Part `k`'s point `local` (its bone's frame) where it stands now. */
 export function pointOf(ragdoll: Ragdoll, k: number, local: ArrayLike<number>) {
