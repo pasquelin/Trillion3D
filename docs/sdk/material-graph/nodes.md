@@ -24,10 +24,11 @@ A number for a wire is that node's constant: `g.multiply(tex, 2)`, `g.lerp(a, b,
   third and fourth. Its outputs keep their ranks (rgb is the first); `channel` and `componentMask`
   refuse one past its numbers at the call (`INVALID_MATERIAL`, "Not enough components in float3 for
   component mask ba"). A wire made by rank (`addNode`, a saved graph) reads the parameter's slot of
-  four as it always did: zeros past two numbers, an alpha of 1 after three.
+  four: zeros past two numbers, an alpha of 1 after three.
   `g.set(name, value)` and an instance's values take as many numbers as the parameter holds; another
   count, a number or a texture is refused, naming it ("parameter 'wet' takes 4 numbers, not 3").
-  A saved graph keeps the ranks and values it was saved with, and compiles and draws as it did.
+  A saved graph is read back with the ranks and values it was saved with: the program and the
+  image it was saved with.
 - **Footprints.** A read takes its footprint from its coordinate at the pixels beside and below; a
   read whose coordinate holds another read takes the other's footprint at the pixel itself.
 - **Texture coordinates.** First set `texCoord(0)`; `texCoord(1)` to `texCoord(3)` read where the

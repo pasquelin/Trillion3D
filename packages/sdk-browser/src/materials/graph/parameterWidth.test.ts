@@ -1,7 +1,7 @@
 // A vector parameter's width in its program: four numbers masked 'ba' read the third and fourth of
 // its slot, two the first two; and a wire made by rank — a saved graph's, an editor's — reads the
-// slot of four as it always did, whatever the numbers the parameter holds: a saved graph that
-// compiled compiles to the same text.
+// slot of four whatever the numbers the parameter holds: zeros past two numbers, an alpha of 1 after
+// three.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
