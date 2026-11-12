@@ -37,6 +37,24 @@ test('each field is the one its declaration prints — kind, meaning, unit, and 
   assert.ok(armProbeChannel.enum?.includes('camera'), "the probe's channel named")
 })
 
+test('each number of the arm is bounded as Unreal clamps it, printed from its rules, the others not', () => {
+  const minima = Object.fromEntries(
+    Object.entries(SPRING_ARM_SCHEMA).flatMap(([name, field]) =>
+      field.minimum === undefined ? [] : [[name, field.minimum]],
+    ),
+  )
+  assert.deepEqual(minima, {
+    armLength: 0,
+    armProbeRadius: 0,
+    armLagSpeed: 0,
+    armLagMaxDistance: 0,
+    armRotationLagSpeed: 0,
+    armLagMaxTimeStep: 1 / 200,
+  })
+  for (const [name, minimum] of Object.entries(minima))
+    assert.equal(OBJECT_DEFAULTS_SCHEMA.fields.SpringArmSettings[name]!.minimum, minimum, name)
+})
+
 test('a field whose character default differs says so; the others do not', () => {
   for (const [name, field] of Object.entries(SPRING_ARM_SCHEMA)) {
     const differs = CHARACTER_ARM_DEFAULTS[name as Field] !== SPRING_ARM_DEFAULTS[name as Field]
