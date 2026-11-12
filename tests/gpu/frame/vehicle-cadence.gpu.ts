@@ -1,6 +1,6 @@
 // A generated car driven over a generated terrain, its chase camera written ahead of each frame
 // (`vehicleCadencePage.ts`), on a 120 Hz display the page plays, at a light GPU load and at a heavy
-// one. Once the car is under way:
+// one. Once the car is under way, on `JUDGED` frames at least whatever the load:
 //
 //  - steady intervals: the images are shown at one interval, the display's refresh or a steady
 //    divisor of it (`frame/cadence.ts`), never one refresh and two in turn;
@@ -24,11 +24,9 @@ import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import { quantileOf } from '../../../packages/math/src/scalar/quantile.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import type { CadenceReading } from './vehicleCadencePage.ts'
-import { REFRESH } from './playedDisplay.ts'
+import { JUDGED, REFRESH, UNDER_WAY } from './playedDisplay.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
-/** The display time the car takes to get under way from the world's first frame, refreshes of 120 Hz: two seconds. */
-const UNDER_WAY = 240
 /** The share of the intervals that must be the one, and of the car's speeds that must not jump. */
 const STEADY = 0.95
 
@@ -65,8 +63,8 @@ for (const pixelRatio of [1, 3])
     const under = result.frames!.filter((frame) => frame.drawn >= UNDER_WAY)
     const frames = under.filter((frame) => frame.timer !== null)
     assert.ok(
-      frames.length > 120,
-      `'timestamp-query' granted, yet the engine's GPU timer read ${frames.length} of the ${under.length} frames under way: ${JSON.stringify(result.timer)}`,
+      frames.length >= JUDGED,
+      `'timestamp-query' granted: ${JUDGED} frames under way are judged, each placed by the engine's GPU timer, yet the world drew ${under.length} in ${result.refreshes} refreshes past its first frame, the timer read ${frames.length}: ${JSON.stringify(result.timer)}`,
     )
     assert.ok(result.speed! > 5, `driven: ${result.speed} m/s`)
     // Steady: one interval between the images shown.

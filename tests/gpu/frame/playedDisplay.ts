@@ -1,9 +1,16 @@
 // The 120 Hz display the moving-vehicle cadence proof plays (`vehicleCadencePage.ts`): its refresh,
-// the animation frames the page asks for, run when a refresh comes at its timestamp, and the device
-// the world asks for, caught so the page hears when an image's work is done.
+// the window of it the proof judges, the animation frames the page asks for, run when a refresh
+// comes at its timestamp, and the device the world asks for, caught so the page hears when an
+// image's work is done.
 
 /** The display's refresh, ms. */
 export const REFRESH = 1000 / 120
+/** The display time the car takes to get under way from the world's first frame, refreshes: two
+ *  seconds. */
+export const UNDER_WAY = 240
+/** The frames under way the cadence is judged on at least, whatever the GPU's load: more than a
+ *  second's worth on every refresh. */
+export const JUDGED = 121
 
 /** The device the world asks for, caught as the page's GPU hands it out. */
 export function catchDevice() {
