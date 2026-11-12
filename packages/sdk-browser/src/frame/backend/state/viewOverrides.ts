@@ -30,8 +30,9 @@ import type { DiagnosticMode } from '../../../../../sdk-core/src/diagnostic/view
  *   the blend pass's plan with no lighting, shadow, fog, sky, cloud nor effect, and with a depth buffer where `depthBuffer` says so
  *   (`encodeSkyMeshFace.ts`); none, the view is not one;
  * - `beauty`: the view is drawn as the scene is, whatever diagnostic view the world shows (the
- *   explorer's surface capture): `run.diagnostic` reads `'beauty'` while it is drawn
- *   (`followDrawnDiagnostic`), nothing shared written; none, the world's mode;
+ *   explorer's surface capture): `run.diagnostic` is `'beauty'` while it is drawn, written as the
+ *   view is switched in and out (`followDrawnDiagnostic`), the world's mode untouched; none, the
+ *   world's mode. Read at the switch: a view is made with it, never given it in place;
  * - `customDepthCapture`: the view is the custom depth's (`frame/render/encodeCustomDepth.ts`): it draws only the objects that ask for the custom
  *   depth, `hidden` the roots of the others it leaves out of its cut, and its image is the visibility of those objects alone, which `emit` writes into the
  *   custom depth targets (`encodeCustomDepthView`); none, the view is not one;
@@ -122,19 +123,31 @@ export const NO_OVERRIDES: ViewOverrides = Object.freeze({
 /** The overrides of a view drawn as the scene is, whatever the world's diagnostic view (`beauty`). */
 export const BEAUTY_OVERRIDES: ViewOverrides = Object.freeze({ ...NO_OVERRIDES, beauty: true })
 
-/** `run.diagnostic` read as the drawn view's mode: the world's (`shownDiagnostic`, what a write
- *  sets), but the beauty while a view that asks it is drawn (`beauty`): a capture of the beauty
- *  writes nothing shared, and a mode the world sets while it draws is never undone. */
+/** The modes a run holds: the drawn view's (`diagnostic`, read by every pass) and the world's. */
+type DiagnosticModes = { diagnostic: DiagnosticMode; shownDiagnostic: DiagnosticMode }
+
+/** The drawn view's mode as a view of overrides `to` takes the place of one of `from`
+ *  (`useWebgpuView`): the beauty in a view that asks it (`beauty`), the world's
+ *  (`shownDiagnostic`) as such a view is left; between two views of no beauty it holds the world's
+ *  already. A plain field, so that every pass reads it as any of the run's: a capture of the beauty
+ *  writes nothing the world shows, and a mode the world sets while it draws is never undone. */
 export function followDrawnDiagnostic(
-  run: { diagnostic: DiagnosticMode; shownDiagnostic: DiagnosticMode },
-  views: { readonly active: { readonly overrides: ViewOverrides } },
+  run: DiagnosticModes,
+  from: ViewOverrides,
+  to: ViewOverrides,
 ) {
-  Object.defineProperty(run, 'diagnostic', {
-    get: () => (views.active.overrides.beauty ? 'beauty' : run.shownDiagnostic),
-    set: (mode: DiagnosticMode) => void (run.shownDiagnostic = mode),
-    enumerable: true,
-    configurable: true,
-  })
+  if (!from.beauty === !to.beauty) return
+  run.diagnostic = to.beauty ? 'beauty' : run.shownDiagnostic
+}
+
+/** The world shows `mode` (`Engine.setDiagnostic`): its mode, and the drawn view's where the view
+ *  drawn now (overrides `drawn`) asks no beauty — a capture of the beauty takes it as it lets its
+ *  view go (`followDrawnDiagnostic`). False where the world shows it already. */
+export function showDiagnostic(run: DiagnosticModes, drawn: ViewOverrides, mode: DiagnosticMode) {
+  if (run.shownDiagnostic === mode) return false
+  run.shownDiagnostic = mode
+  if (!drawn.beauty) run.diagnostic = mode
+  return true
 }
 
 /** Whether the view rewrites its surfaces' roughness or diffuse colour (`encodeSurfaceRewrite`). */
