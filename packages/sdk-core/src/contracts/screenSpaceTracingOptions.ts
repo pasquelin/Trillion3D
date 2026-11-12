@@ -147,9 +147,9 @@ export const SCREEN_SPACE_TRACING_RULES = /* @__PURE__ */ (() =>
     ),
     /** Tints the tiles that trace (off by default). @defaultValue false */
     screenReflectionTilesShow: flag('screenReflectionTilesShow', false),
-    /** The quality of the screen indirect light, from 1 to 4 (4 by default): 4, 8, 16 or 32 rays a
-     *  pixel; below 1 it is off, above 4 it is 4. Takes a whole number from -2147483648 to
-     *  2147483647. @defaultValue 4 */
+    /** The quality of the screen indirect light, used from 1 to 4 (4 by default; a value above 4 is
+     *  clamped to 4): 4, 8, 16 or 32 rays a pixel; below 1 it is off. Takes a whole number from
+     *  -2147483648 to 2147483647. @defaultValue 4 */
     screenGiLevel: integer('screenGiLevel', 4, INT32_RANGE),
     /** Metres (100 000 by default): a pixel of the last lit image farther than this is sky and
      *  brings no light to the screen indirect light; 0 turns the test off. Takes a number of at
