@@ -159,25 +159,42 @@ test('a cubic spline cut at its clip’s end bends as it did: the key there take
     [0, 0, 0, 0, 0, 0, 1, 0, 0, 3, 0, 0, 2, 0, 0, 0, 0, 0],
     'cubic',
   )
+  // A half turn about x leaving at a turn a second: drawn as glTF draws it, then made unit as the
+  // engine plays it — the key cut at 1 s holds the curve's own value there, (0.75, 0, 0, 0.5).
+  const turn = keyed(
+    'hip.quaternion',
+    'quaternion',
+    new Float32Array([0, 2]),
+    [0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+    'cubic',
+  )
   const { glb } = await scene.exportGlb(undefined, {
-    animations: [animation.clip('arc', 1, [arc])],
+    animations: [animation.clip('arc', 1, [arc, turn])],
   })
   const { json, bin } = readGlb(glb)
-  const [cut] = json.animations![0].samplers
-  const times = new Float32Array(accessorValues(json, bin, cut.input)),
-    values = new Float32Array(accessorValues(json, bin, cut.output))
-  assert.deepEqual([...times], [0, 1])
+  const written = json.animations![0].samplers.map((sampler, at) => ({
+    ...[arc, turn][at],
+    times: new Float32Array(accessorValues(json, bin, sampler.input)),
+    values: new Float32Array(accessorValues(json, bin, sampler.output)),
+  }))
+  assert.deepEqual([...written[0].times], [0, 1])
   assert.deepEqual(
-    [...values.slice(9, 12)].map((v) => v + 0),
+    [...written[0].values.slice(9, 12)].map((v) => v + 0),
     [0.5, 0, 0],
     'the slope at 1 s, a second',
   )
-  const written = { ...arc, times, values }
-  for (const t of [0.25, 0.5, 0.75, 1]) {
-    const [was, is] = [arc, written].map((track) => {
-      const bound = { owner: {}, field: '', key: 0, value: new Float64Array(3) }
-      return sample(track, t, bound)[0]
-    })
-    assert.ok(Math.abs(was - is) < 1e-6, `${t} s: ${is}, as ${was}`)
-  }
+  assert.deepEqual(
+    [...written[1].values.slice(16, 20)].map((v) => v + 0),
+    [0.75, 0, 0, 0.5],
+    'the curve’s own turn, not made unit',
+  )
+  for (const [at, track] of [arc, turn].entries())
+    for (const t of [0.25, 0.5, 0.75, 1]) {
+      const [was, is] = [track, written[at]].map((drawn) => {
+        const bound = { owner: {}, field: '', key: 0, value: new Float64Array(at ? 4 : 3) }
+        return [...sample(drawn, t, bound)]
+      })
+      for (let i = 0; i < was.length; i++)
+        assert.ok(Math.abs(was[i] - is[i]) < 1e-6, `${track.name} at ${t} s: ${is}, as ${was}`)
+    }
 })
