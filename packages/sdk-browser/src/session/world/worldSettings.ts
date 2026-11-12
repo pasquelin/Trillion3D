@@ -43,8 +43,8 @@ function rasterSettings({ switches, live }: WorldParts) {
 function bucketSettings({ switches, live }: WorldParts) {
   return {
     /** Whether the software raster's cutout clusters are ordered nearest first by depth bucket
-     *  (`WorldOptions.depthBucketing`): on by default, and, as in the reference, ordering only
-     *  where the scene holds voxels; applied from the next frame over the quality preset;
+     *  (`WorldOptions.depthBucketing`): on by default, the reference's own, on every scene;
+     *  applied from the next frame over the quality preset;
      *  `undefined` gives it back to it. */
     get depthBucketing(): boolean {
       return switches.depthBucketing

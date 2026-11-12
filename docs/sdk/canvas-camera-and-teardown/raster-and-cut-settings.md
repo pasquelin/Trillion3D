@@ -9,8 +9,8 @@
 - `world.depthBucketing` (also option, `true`): software raster's cutout clusters rasterize nearest
   first. Each cluster goes in one of 256 buckets spread by log of its box's view depth between
   `world.depthBucketsMinZ` (`10`) and `world.depthBucketsMaxZ` (`1000`), metres, finite numbers
-  above zero (reference centimetres, `1000` and `100000`). As reference, ordering happens only where
-  the scene holds voxels; never changes a pixel.
+  above zero (reference centimetres, `1000` and `100000`). Orders on every scene; never changes a
+  software raster pixel (two hardware cutout surfaces at exactly one depth tie as unspecified as before).
 
 All five are render settings: the page's value holds over the quality preset, a write applies next
 frame, a value of another kind is refused by name.

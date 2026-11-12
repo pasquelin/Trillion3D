@@ -32,10 +32,11 @@ const DEFAULT_DEPTH_BUCKETS_MAX_Z = 1000
  *  cluster —, and `hardwareRasterEdgePixels`, the projected edge, in pixels, from which a
  *  cluster, seen at the nearest point of its level-of-detail sphere, goes to the hardware
  *  rasterizer: a finite number above zero. `depthBucketing`, on, orders the software raster's
- *  cutout clusters nearest first by the view depth of their box — spread over 256 buckets by its
- *  logarithm between `depthBucketsMinZ` and `depthBucketsMaxZ`, in metres, finite numbers above
- *  zero — so that a hidden cutout pixel leaves before its texture is read; as the reference does,
- *  it orders only where the scene holds voxels. */
+ *  cutout clusters and the hardware raster's cutout slots nearest first by the view depth of their
+ *  box — spread over 256 buckets by its logarithm between `depthBucketsMinZ` and
+ *  `depthBucketsMaxZ`, in metres, finite numbers above zero — so that a hidden cutout pixel leaves
+ *  before its texture is read, on every scene: the reference orders wherever its record of a
+ *  visible cluster holds the bucket, which the engine's always does. */
 export const RASTER_RULES = /* @__PURE__ */ (() =>
   rulesOf([
     flag('softwareRaster', DEFAULT_SOFTWARE_RASTER),

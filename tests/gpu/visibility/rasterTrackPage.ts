@@ -1,0 +1,120 @@
+// The visibility raster's lots of the second FPS train (#1339, track A), on a real world runtime on Dawn, on a device without the
+// 64-bit atomic maximum (`inWorld`, `ownDepthPage.ts`: Chrome's path, the only one the lots act on): a world drawn as the lots draw
+// it, against the same world drawn without one of their steps — its cutout clusters unordered (`unordered`, `depthBucketing` off),
+// or a module the engine makes given back the text a step replaced (`REWRITES`: each the step's text and the one before it, put
+// back as the module is made) —, and against itself (the witness). The scene (`populateCutouts`): the wall and the floor, three
+// finely cut cutout sheets one before the other that the software raster draws (stripes of three widths, so each lets the ones
+// behind it through), a finely cut opaque sheet through them, a finely cut sheet whose graph pushes its depth through the nearest
+// one, and a coarse cutout sheet near the camera that the hardware raster draws. The depth buckets are spread over the scene's few
+// metres (the default span starts at ten: every sheet would share the first bucket). Each world is drawn until held, then its
+// targets are read back (`heldTargets`).
+import { HALF_PI } from '../../../packages/math/src/constants.ts'
+import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
+import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
+import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
+import type { Proto } from '../../../bench/dawn/page/hook.ts'
+import { heldTargets, inWorld, raised } from './ownDepthPage.ts'
+import { place, pushed, surface } from './ownDepthScene.ts'
+import type { TargetReading } from './readings.ts'
+
+/** A world's variant: drawn as the lots draw (`lot`), or without one of their steps. */
+export type RasterVariant = 'lot' | 'unordered'
+
+/** What a world read: its targets; how many modules of the software raster its device made, how many rewrites took and the ones
+ *  whose step's text a module lacked; its errors. */
+export type RasterReading = TargetReading & {
+  modules: number
+  rewritten: number
+  missing: string[]
+  errors: string[]
+}
+
+/** A rewrite of the modules the engine makes under `label`: the step's text `lot`, given back the text `before` it replaced. */
+type Rewrite = { label: string; lot: string; before: string }
+/** The software raster's module label (`../../../packages/sdk-browser/src/visibility/raster/raster.ts`). */
+const RASTER_MODULE = 'Trillion3D software raster'
+
+/** Each variant's rewrites: none for the lots themselves, nor for the unordered world, which turns a setting off. */
+const REWRITES: Record<RasterVariant, readonly Rewrite[]> = {
+  lot: [],
+  unordered: [],
+}
+
+/** The rewrites of the world opening now, and what its device made. */
+let rewriting: readonly Rewrite[] = []
+const tally = { modules: 0, rewritten: 0, missing: [] as string[] }
+{
+  const device = GPUDevice.prototype as unknown as Proto
+  const original = device.createShaderModule!
+  device.createShaderModule = function (this: object, ...args: never[]) {
+    const descriptor = args[0] as GPUShaderModuleDescriptor
+    const label = descriptor.label ?? ''
+    if (label.includes(RASTER_MODULE)) tally.modules++
+    let { code } = descriptor
+    for (const { label: of, lot, before } of rewriting) {
+      if (!label.includes(of)) continue
+      if (!code.includes(lot)) {
+        tally.missing.push(`${of}: ${lot}`)
+        continue
+      }
+      code = code.split(lot).join(before)
+      tally.rewritten++
+    }
+    if (code === descriptor.code) return original.apply(this, args)
+    return original.call(this, { ...descriptor, code } as never)
+  }
+}
+
+/** Stripes along the first texture axis, `count` of them, a third of each cut away. */
+const stripes = (count: number) =>
+  surface('#e0e040', (g) =>
+    g.output(
+      'opacityMask',
+      g.frac(g.multiply(g.componentMask(g.texCoord(), 'r'), g.constant(count))),
+    ),
+  )
+
+/** The cutout scene (above), its clusters ordered by depth bucket unless `unordered`. */
+export function populateCutouts(world: ReturnType<typeof createWorld>, unordered: boolean) {
+  world.depthBucketsMinZ = 0.5
+  world.depthBucketsMaxZ = 20
+  world.depthBucketing = !unordered
+  place(world, geometry.plane(9, 7), surface('#8090a0'), [0, 0, -3])
+  place(world, geometry.plane(30, 30).rotateX(-HALF_PI), surface('#606060'), [0, -1.2, 0])
+  const sheets: [number, number, number, number, number][] = [
+    [-0.3, 0.1, -2.2, 0.2, 5],
+    [0.1, -0.1, -1.6, -0.2, 7],
+    [-0.1, 0.2, -1.0, 0.3, 4],
+  ]
+  for (const [x, y, z, turn, count] of sheets)
+    place(world, geometry.plane(2.4, 1.6, 160, 108), stripes(count), [x, y, z], [0, turn, 0])
+  place(world, geometry.plane(1.6, 1.2, 108, 80), surface('#e0a040'), [0.5, 0, -1.9], [0, -0.9, 0])
+  place(world, geometry.plane(1.4, 1.4, 96, 96), pushed(), [-0.5, -0.1, -1.0], [-0.4, 0.2, 0])
+  place(world, geometry.plane(1.2, 0.8), stripes(3), [0.6, 0.3, 1.2], [0.1, -0.3, 0])
+  world.scene.add(light.hemisphere({ color: '#ffffff', groundColor: '#404040', intensity: 1 }))
+  world.camera.set({ position: [0.3, 0.4, 3], target: [-0.1, 0, -1], fov: 50 })
+}
+
+/** One world of `variant`, held, its targets read. */
+export async function shot(variant: RasterVariant): Promise<RasterReading> {
+  const errors = raised.length
+  tally.modules = tally.rewritten = 0
+  tally.missing = []
+  rewriting = REWRITES[variant]
+  try {
+    return await inWorld(false, async (world) => {
+      populateCutouts(world, variant === 'unordered')
+      const { ids, depth, visibility, size } = await heldTargets(world)
+      return { ids, depth, visibility, size, ...tally, errors: raised.slice(errors) }
+    })
+  } finally {
+    rewriting = []
+  }
+}
+
+/** Every variant of `variants`, one world after the other. */
+export async function run(variants: RasterVariant[]) {
+  const readings: RasterReading[] = []
+  for (const variant of variants) readings.push(await shot(variant))
+  return readings
+}

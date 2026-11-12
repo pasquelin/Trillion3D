@@ -49,8 +49,12 @@ writes them), session options. Depth bucketing (on by default): software cutout 
 nearest first, each under the bucket of its box's view depth, 256 buckets spread by log depth between
 `depthBucketsMinZ` (10 m) and `depthBucketsMaxZ` (1000 m; reference in centimetres), after the
 clusters that read no texture, by a counting sort in the bins' reservation (`visPasses`, before
-`maskKeep`). The cull writes the bucket into the record's tag. As in the reference, the order is made
-only where the scene holds voxel clusters. Hardware cutout and voxel groups use the same buckets.
+`maskKeep`). The cull writes the bucket into the record's tag, on every scene: the reference orders
+wherever its visible-cluster record holds the bucket (only a project without assemblies or voxels
+keeps the short record that lacks it), and the engine's tag always holds it. Hardware cutout and voxel
+groups use the same buckets. The order changes no software pixel (both maxima are order-free); two
+hardware fragments at exactly one depth in one slot go to the later draw, an order the bins' atomic
+scatter already left unspecified within a bucket.
 
 Differences from the reference (four raster switches with no option): the visibility buffer's clear is
 one native `clearBuffer`; lists are sized by the visible-cluster list (`cutMaxVisibleClusters` its
