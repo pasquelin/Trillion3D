@@ -1,13 +1,14 @@
 // A world the edge test of the filtered read (`traceFilteredWgsl.ts`, `vsmPcfEdge`) is proved on, run from the
-// shipped WGSL: a sun's two clipmap levels and a local light's map at its mip 2, a page table over a few pages of
+// shipped WGSL: a sun's two clipmap levels and a spot's map at its mip 2, a page table over a few pages of
 // each — at a map's last edge, one page in a coarser one's place, one mapped to none —, the pool's slices 0 and 1
 // over the pages mapped (a surface, occluders, holes, edges, and dynamic casters slice 0 alone holds), and the edge
-// bounds the shipped selection and build make of them, frame by frame.
+// bounds the shipped selection and build make of them, frame by frame: the sun's pages', none of the spot's.
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { mulberry32, type Random } from '../../../../../../math/src/sequence/random.ts'
 import { f32Bits } from '../../../../../../math/src/float/bits.ts'
+import { maxOf, minOf } from '../../../../../../math/src/sequence/lists.ts'
 import { vsmLayout } from '../layout.ts'
 import { vsmPhysicalPageKernels } from '../physicalPagesWgsl.ts'
 
@@ -26,15 +27,20 @@ export const SUN = 0,
   LOCAL = 2
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 /** A depth unit a hundredth of a unit of the light view's distance (`traceFiltered.test.ts`). */
-const record = (finestMip: number) => ({
+const record = (finestMip: number, lightKind: number) => ({
   shiftedToMapUv: new Mat(IDENTITY),
   planesToMapUv: new Mat(IDENTITY),
   lightViewToClip: new Mat(IDENTITY.map((v, i) => (i === 10 ? -0.01 : v))),
   finestMip,
   tableOrigin: 0,
   cornerSteps: [0, 0],
+  lightKind,
 })
-const RECORDS = [record(0), record(0), record(2)]
+const RECORDS = [
+  record(0, K.LIGHT_KIND_DIRECTIONAL),
+  record(0, K.LIGHT_KIND_DIRECTIONAL),
+  record(2, K.LIGHT_KIND_SPOT),
+]
 type Key = readonly [map: number, mip: number, x: number, y: number]
 const square = (map: number, mip: number, xs: number[], ys: number[]) =>
   xs.flatMap((x) => ys.map((y): Key => [map, mip, x, y]))
@@ -163,7 +169,11 @@ export function edgeWorld(seed: number, slope: readonly [number, number], kinds:
       ['vsmSelectMerges'],
       {
         ...pageScope,
-        vsmPoolPageInfo: pages.map((_, index) => ({ flags: flags(index) })),
+        vsmPoolPageInfo: pages.map((_, index) => ({
+          flags: flags(index),
+          mapId: MAPPED[index]![0],
+        })),
+        vsmProjectionData: RECORDS,
         vsmClearArgs: clearArgs,
         vsmPagesToClearStore: (slot: number, page: number) => void listed.set(slot, page),
       },
@@ -214,7 +224,7 @@ export function receiverOn(world: ReturnType<typeof edgeWorld>, map: number, ran
   const pages = MAPPED.filter(([m, p]) => m === map && p === mip)
   const axis = (k: 2 | 3) => {
     const keys = pages.map((key) => key[k])
-    const [low, high] = [Math.min(...keys), Math.max(...keys) + 1]
+    const [low, high] = [minOf(keys), maxOf(keys) + 1]
     const border = (low + 1 + Math.floor(random() * (high - low))) * PAGE
     const texel =
       random() < 0.5

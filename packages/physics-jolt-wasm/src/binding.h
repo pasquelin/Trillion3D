@@ -159,8 +159,9 @@ inline Slot *slotOf(uint32_t engine) {
 bool runCommands(const uint32_t *words, uint32_t count);
 /// The page's leave for every pair a body being removed was in; its later removal is ignored.
 void leaveAll(uint32_t engine);
-/// Takes the body in slot `index` out of the simulation: its pairs left, its joints and vehicles.
-void removeBody(uint32_t index);
+/// Takes the body in slot `index` out of the simulation: its pairs left, its joints and vehicles;
+/// `wakes`, it leaves the world for good and what rested on it asleep is woken (`REMOVE_WAKES`).
+void removeBody(uint32_t index, bool wakes = false);
 /// The shape an ADD command (`w`, from its opcode) describes, or null when refused.
 JPH::RefConst<JPH::Shape> shapeOf(const uint32_t *w);
 /// An ADD command's mass frame — a primitive's 3 or 12 data words, a cooked shape's past its handle:

@@ -158,46 +158,179 @@ export const VOLUMETRIC_FOG_FILTERS = ['trilinear', 'bicubic', 'tricubic'] as co
  *  `fogScreenSpaceScatteringTemporalWeight`, 0.04 — the weight of the new image in that filter, in 0…1:
  *  low values blur and ghost, high ones leave the jitter showing. */
 export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    choice('volumetricFogQuality', DEFAULT_VOLUMETRIC_FOG_LEVEL, VOLUMETRIC_FOG_LEVELS),
-    choice('volumetricFogReadFilter', 'trilinear', VOLUMETRIC_FOG_FILTERS),
-    flag('volumetricFogUsesHistory', true),
-    flag('volumetricFogMovesSamples', true),
-    number('volumetricFogHistoryShare', 0.9, ANY_NUMBER),
-    nonZero('volumetricFogSliceSpread', 32, 'a finite number but 0, which the slices divide by'),
-    flag('volumetricFogGlow', true),
-    flag('volumetricFogSkipHidden', true),
-    number('volumetricFogLampSoftening', 1, ANY_NUMBER),
-    number('volumetricFogSampleScatter', 0, ANY_NUMBER),
-    number('volumetricFogSurfaceLift', 0.5, ANY_NUMBER),
-    number('volumetricFogLiftRange', 1, ANY_NUMBER),
-    count('volumetricFogVoxelizationSlicesPerPass', 8, 1),
-    integer('volumetricFogVoxelizationShowOnlyPass', -1, [-1, Number.MAX_SAFE_INTEGER]),
-    number('volumetricFogEdgeFade', 0, ANY_NUMBER),
-    number('volumetricFogReadJitter', 0, ANY_NUMBER),
-    flag('volumetricFogLocalShadows', true),
-    flag('volumetricFogRectLightTexture', false),
-    flag('volumetricFogInjectRaytracedLights', false),
-    flag('localFogVolumeSupport', true),
-    flag('localFogVolumes', true),
-    flag('localFogVolumeInVolume', true),
-    number('localFogVolumeMaxVolumeDensity', 1, ANY_NUMBER),
-    number('localFogVolumeStartDistance', 10, ANY_NUMBER),
-    count('localFogVolumeMaxCount', 32, 0),
-    count('localFogVolumeTileSize', 128, 0),
-    flag('localFogVolumeUsesDepthPyramid', true),
-    flag('localFogVolumeOnTranslucent', false),
-    flag('fogEnabled', true),
-    flag('fogReadsAtmosphere', true),
-    flag('fogMatchesVolume', false),
-    flag('fogOrthoHeightAdjustment', true),
-    flag('fogReadsSkyLight', false),
-    choice('fogSeparateComposition', 'auto', FOG_SEPARATE_COMPOSITION),
-    flag('fogScreenSpaceScattering', true),
-    positive('fogScreenSpaceScatteringMaxLuminance', 10),
-    flag('fogScreenSpaceScatteringTemporal', true),
-    number('fogScreenSpaceScatteringTemporalWeight', 0.04, [0, 1]),
-  ] as const))()
+  rulesOf({
+    /** The quality of the fog's volume, which fixes its grid: off draws none (the analytic fog
+     *  alone); low cells of 16 pixels, 64 slices deep, 4 lighting samples where a cell has no
+     *  history; high, the default, 8 pixels, 128 slices, 4 samples; ultra 4 pixels, 128 slices, 16
+     *  samples. Takes one of 'off', 'low', 'high', 'ultra', true or false. @defaultValue "high" */
+    volumetricFogQuality: choice(
+      'volumetricFogQuality',
+      DEFAULT_VOLUMETRIC_FOG_LEVEL,
+      VOLUMETRIC_FOG_LEVELS,
+    ),
+    /** How a surface reads the fog's volume: trilinear, one read; bicubic, a cubic B-spline across
+     *  the screen from four reads; tricubic, across the depth too from eight. Takes one of
+     *  'trilinear', 'bicubic', 'tricubic'. @defaultValue "trilinear" */
+    volumetricFogReadFilter: choice('volumetricFogReadFilter', 'trilinear', VOLUMETRIC_FOG_FILTERS),
+    /** Whether the fog's volume of the image before is blended into this one, so that the samples
+     *  of many images average: smoother, at the cost of some lag on a light that moves.
+     *  @defaultValue true */
+    volumetricFogUsesHistory: flag('volumetricFogUsesHistory', true),
+    /** Whether each image's lighting samples sit at another place in the cell (a low-discrepancy
+     *  sequence), so that the blend over images averages them; effective with
+     *  volumetricFogUsesHistory. @defaultValue true */
+    volumetricFogMovesSamples: flag('volumetricFogMovesSamples', true),
+    /** The share of the previous volume kept in each cell: the nearer 1, the smoother and the
+     *  slower to follow. @defaultValue 0.9 */
+    volumetricFogHistoryShare: number('volumetricFogHistoryShare', 0.9, ANY_NUMBER),
+    /** How the slices are spread along the depth of the fog's volume: the smaller, the more of them
+     *  lie near the eye; a negative number puts them nearer the far end. Takes a finite number but
+     *  0, which the slices divide by. @defaultValue 32 */
+    volumetricFogSliceSpread: nonZero(
+      'volumetricFogSliceSpread',
+      32,
+      'a finite number but 0, which the slices divide by',
+    ),
+    /** Whether the light the fog emits by itself is read: its glow (heightFog.volumetric.glow of
+     *  the sky module) and the emissive light of the objects voxelised into it (material.volume).
+     *  @defaultValue true */
+    volumetricFogGlow: flag('volumetricFogGlow', true),
+    /** Whether a cell wholly behind the surfaces of its pixels is left unlit, which spares its
+     *  lighting and keeps what stands behind a wall out of the history. @defaultValue true */
+    volumetricFogSkipHidden: flag('volumetricFogSkipHidden', true),
+    /** Scale of the cell's size added to the distance a local light's inverse-square falloff is
+     *  taken at, against the spike near the light; the added distance is at least one centimetre.
+     *  @defaultValue 1 */
+    volumetricFogLampSoftening: number('volumetricFogLampSoftening', 1, ANY_NUMBER),
+    /** A random offset, in cells, added to each lighting sample, 0 none; effective with
+     *  volumetricFogMovesSamples. @defaultValue 0 */
+    volumetricFogSampleScatter: number('volumetricFogSampleScatter', 0, ANY_NUMBER),
+    /** Cells: how far a cell's sample is moved out of the depth buffer along the depth, so that a
+     *  cell on a surface does not light itself with what stands behind it; any negative number, not
+     *  at all. @defaultValue 0.5 */
+    volumetricFogSurfaceLift: number('volumetricFogSurfaceLift', 0.5, ANY_NUMBER),
+    /** Cells: how far behind the depth buffer a sample is still brought forward
+     *  (volumetricFogSurfaceLift); only the cells the surface cuts are moved at 1. @defaultValue
+     *  1 */
+    volumetricFogLiftRange: number('volumetricFogLiftRange', 1, ANY_NUMBER),
+    /** The slices of an object voxelised into the fog (a mesh or a fog volume with a volume
+     *  material) that make one pass, at least 1; the passes only divide the slices, the sum is the
+     *  same. Takes a whole number of at least 1. @defaultValue 8 */
+    volumetricFogVoxelizationSlicesPerPass: count('volumetricFogVoxelizationSlicesPerPass', 8, 1),
+    /** From 0, the one pass of each voxelised object that is kept, to see where the passes lie (a
+     *  pass is volumetricFogVoxelizationSlicesPerPass slices from the nearest one the object
+     *  reaches); -1 keeps them all. Takes a whole number of at least -1. @defaultValue -1 */
+    volumetricFogVoxelizationShowOnlyPass: integer('volumetricFogVoxelizationShowOnlyPass', -1, [
+      -1,
+      Number.MAX_SAFE_INTEGER,
+    ]),
+    /** Where above 0, the edge of a spot's cone and of a rectangle's plane fade over this many
+     *  cells of the fog's volume, so that they flicker less; 1 is a good start. @defaultValue 0 */
+    volumetricFogEdgeFade: number('volumetricFogEdgeFade', 0, ANY_NUMBER),
+    /** A random offset, in cells (of 4 to 16 pixels), of the point a surface reads the fog's volume
+     *  at, so that the cells' pixelisation does not show; 0, the default, none. @defaultValue 0 */
+    volumetricFogReadJitter: number('volumetricFogReadJitter', 0, ANY_NUMBER),
+    /** Whether a point, spot or rectangle light whose shadow darkens the fog (shadowsFog) reads its
+     *  shadow map in the volume, so that a shaft of it stops at what blocks it; on by default.
+     *  @defaultValue true */
+    volumetricFogLocalShadows: flag('volumetricFogLocalShadows', true),
+    /** Whether a rectangle light that names a picture (sourceTexture) tints its light in the fog's
+     *  volume by the picture's colour where the ray from the cell meets its face, at the level the
+     *  rectangle's solid angle asks; off by default, where the rectangle lights the volume with its
+     *  plain colour. @defaultValue false */
+    volumetricFogRectLightTexture: flag('volumetricFogRectLightTexture', false),
+    /** Whether the sun and the local lights that cast their shadow by rays (the view's
+     *  rayTracedShadows or the light's castRayTracedShadow) are shadowed in the fog's volume by a
+     *  ray from each cell's first sample through the scene's triangles, toward the light, instead
+     *  of by their shadow maps; off by default. @defaultValue false */
+    volumetricFogInjectRaytracedLights: flag('volumetricFogInjectRaytracedLights', false),
+    /** The project switch of the local fog volumes, read once when the session opens (changing it
+     *  later changes nothing): on by default. false, no program holds any of the local fog volumes'
+     *  code and no pass, buffer or block is made for them: they can still be declared
+     *  (addLocalFogVolume) but are never drawn. @defaultValue true */
+    localFogVolumeSupport: flag('localFogVolumeSupport', true),
+    /** Whether the local fog volumes of the scene (addLocalFogVolume) are drawn: spheres of fog
+     *  whose density thins out radially and with height, lit by the sun and the sky light, over the
+     *  scene's fog; on by default. @defaultValue true */
+    localFogVolumes: flag('localFogVolumes', true),
+    /** Whether the local fog volumes are voxelised into the fog's volume where the scene's fog has
+     *  one, the analytic law then drawing only what lies past the volume's far end; on by default.
+     *  @defaultValue true */
+    localFogVolumeInVolume: flag('localFogVolumeInVolume', true),
+    /** The most extinction, per metre, a local fog volume gives a cell of the fog's volume: the
+     *  density at the bottom of its height law can grow so large that the volume's history leaks; 1
+     *  by default, 0 or more. @defaultValue 1 */
+    localFogVolumeMaxVolumeDensity: number('localFogVolumeMaxVolumeDensity', 1, ANY_NUMBER),
+    /** The distance from the eye, in metres, before which no local fog volume shows, whatever its
+     *  own start distance; 10 by default, used from 0.1 up (a value below is raised to 0.1).
+     *  @defaultValue 10 */
+    localFogVolumeStartDistance: number('localFogVolumeStartDistance', 10, ANY_NUMBER),
+    /** The most local fog volumes a view draws, the farthest and the lowest in priority dropped; 32
+     *  by default, held to 1 to 256. Takes a whole number of at least 0. @defaultValue 32 */
+    localFogVolumeMaxCount: count('localFogVolumeMaxCount', 32, 0),
+    /** The side, in pixels, of the tiles of the screen the local fog volumes are culled by: each
+     *  tile keeps the list of the volumes over it, and a pixel or a cell of the fog walks the list
+     *  of its tile alone; 128 by default, held to 8 to 512; the lists are made for the tile grid
+     *  the view cuts, and only while a view draws a volume. Takes a whole number of at least 0.
+     *  @defaultValue 128 */
+    localFogVolumeTileSize: count('localFogVolumeTileSize', 128, 0),
+    /** Whether a tile's list drops a local fog volume that lies wholly behind the surfaces the
+     *  depth pyramid holds over the volume's footprint, so that no pixel walks a volume it cannot
+     *  show; on by default. @defaultValue true */
+    localFogVolumeUsesDepthPyramid: flag('localFogVolumeUsesDepthPyramid', true),
+    /** Whether the translucent surfaces are fogged by the local fog volumes too; off by default,
+     *  they are fogged by the scene's fog alone. @defaultValue false */
+    localFogVolumeOnTranslucent: flag('localFogVolumeOnTranslucent', false),
+    /** Whether any fog is drawn: the height fog, its volume and the atmosphere's haze over the
+     *  surfaces. false draws the scene as if it had none. @defaultValue true */
+    fogEnabled: flag('fogEnabled', true),
+    /** Whether the atmosphere's light adds to the fog: its sky to the fog's colour, its sun on the
+     *  ground and its second light to the fog's lobe. false leaves the fog its own colour and lobe,
+     *  the lobe then not divided by 4π. @defaultValue true */
+    fogReadsAtmosphere: flag('fogReadsAtmosphere', true),
+    /** Whether the fog is made to match the volume (heightFog.volumetric of the sky module): its
+     *  colour is the volume's glow, its lobe the volume's phase function — from the sun alone, from
+     *  the start — and its light times the volume's particle colour; the glow is then read in the
+     *  engines' own unit, 10 000 times what it reads as otherwise, and follows the density of the
+     *  medium. @defaultValue false */
+    fogMatchesVolume: flag('fogMatchesVolume', false),
+    /** Whether an orthographic view measures the fog from the height its position gives, not from
+     *  its eye: the eye of such a view lies where the box begins, which is not where the air is.
+     *  @defaultValue true */
+    fogOrthoHeightAdjustment: flag('fogOrthoHeightAdjustment', true),
+    /** The project switch of the sky light lighting the height fog, off by default: with it on, a
+     *  fog whose skyLightScattering has a strength above 0 takes the sky light's cube as the colour
+     *  of its in-scattering, in the views that have sky lighting. @defaultValue false */
+    fogReadsSkyLight: flag('fogReadsSkyLight', false),
+    /** Whether the fog is drawn into textures of its own and laid over the image by a last pass:
+     *  auto, the default, when the scene's fog asks for the screen-space scattering
+     *  (heightFog.screenSpaceScattering) and fogScreenSpaceScattering is on; off never; on always,
+     *  the fog then drawn without the blur. Takes one of 'auto', 'off', 'on'. @defaultValue
+     *  "auto" */
+    fogSeparateComposition: choice('fogSeparateComposition', 'auto', FOG_SEPARATE_COMPOSITION),
+    /** Whether the screen-space scattering of the fog is allowed, on by default: the fog is blurred
+     *  in the plane of the screen, with the part of the lit image its scene-colour amount names, to
+     *  stand for its multiple scattering. @defaultValue true */
+    fogScreenSpaceScattering: flag('fogScreenSpaceScattering', true),
+    /** The most luminance a texel holds when the screen-space scattering blurs it, 10 by default,
+     *  held to 0.1 or more: it keeps the blur from saturating on the sun's disc or other very
+     *  bright pixels. Takes a finite number above 0. @defaultValue 10 */
+    fogScreenSpaceScatteringMaxLuminance: positive('fogScreenSpaceScatteringMaxLuminance', 10),
+    /** Whether the second level of the screen-space scattering's blur chain is filtered in time, on
+     *  by default: it is then the first level run through a temporal filter with a history of its
+     *  own (the camera's motion read from the depth, the history held to the colours around the
+     *  pixel), instead of a box average of it, which removes the flicker of the blurred fog.
+     *  @defaultValue true */
+    fogScreenSpaceScatteringTemporal: flag('fogScreenSpaceScatteringTemporal', true),
+    /** The weight of the new image in the temporal filter of the screen-space scattering, 0.04 by
+     *  default, from 0 to 1: low values blur and ghost, high values leave the jitter showing. Takes
+     *  a number from 0 to 1. @defaultValue 0.04 */
+    fogScreenSpaceScatteringTemporalWeight: number(
+      'fogScreenSpaceScatteringTemporalWeight',
+      0.04,
+      [0, 1],
+    ),
+  }))()
 /** The field of one setting of the volume. */
 export type VolumetricFogField = keyof typeof VOLUMETRIC_FOG_RULES
 /** The volume's settings as a host writes them, by their fields: each its value, or nothing for its

@@ -27,14 +27,13 @@ import {
   wayOf,
 } from './ragdollBehaviour.fixture.ts'
 import { at, n, reader, seconds, tuned } from './ragdollBehaviourBody.fixture.ts'
-import { edgeBody, edgeWindow, type EdgeBody } from './ragdollEdgeWindow.fixture.ts'
+import { edgeBody, edgeStepsOff, edgeWindow } from './ragdollEdgeWindow.fixture.ts'
 import { massCentre, motionOf, solesHeight, stepsOf } from './ragdollBehaviourStand.fixture.ts'
 import { evenedMasses, shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 /** The platform's top, m, and its edge ahead of the soles (`z`): 0.25 m in front of the ankles. */
-const TOP = 2
-const EDGE = -0.25
+const [TOP, EDGE] = [2, -0.25]
 /** A shove past what a body of its build holds at the edge, a share past the most it holds there
  *  (`edgeWindow`); the least it teeters before it goes over, s — two quick steps drawn back to the
  *  edge, `STEP_SHORTEST` each at least (`ragdollStep.cpp`) —; the least its trunk bends from its
@@ -47,13 +46,6 @@ const BENT = 0.25
  *  lean back (`teeter.lean`, 0.11 m), held within its heels' rounding — 0.025 m — with both feet
  *  at the edge. */
 const LEANT = 0.01
-
-/** The middle of the shoves `body` holds teetering at the edge, N·s (`edgeWindow`). */
-function holds(body: EdgeBody) {
-  const { middle } = edgeWindow(body, -EDGE)
-  assert.ok(middle !== undefined, `a shove it holds at the edge: ${JSON.stringify(body)}`)
-  return middle
-}
 
 /**
  * The humanoid balancing on a platform `TOP` high, its edge `EDGE`, with `teeter` and `windmill`,
@@ -80,15 +72,16 @@ async function atEdge(
   const hands = [-1, 1].map((side) => ragdoll.part('lowerArm', side as -1 | 1).index)
   const trunk = (['pelvis', 'chest'] as const).map((role) => ragdoll.part(role).index)
   const masses = evenedMasses(ragdoll.asset),
+    down = solesHeight(ragdoll) + 0.02,
     impulse = push(ragdoll)
   let [past, fastest, bent, leant] = [-Infinity, 0, 0, NaN]
   let before = hands.map((k) => tipOf(ragdoll, k))
   shove(ragdoll, FRONT, impulse)
   run.run(180, () => {
-    // A step's landing: a sole down at the top's height while the balance holds — not a foot
-    // falling past that height once it went over.
+    // A step's landing: a sole down at the height it stood at while the balance holds — not a
+    // foot falling past that height once it went over.
     for (const k of calves)
-      if (!run.has(S.lost) && lowestOf(ragdoll, k) <= TOP + 0.02)
+      if (!run.has(S.lost) && lowestOf(ragdoll, k) <= down)
         past = Math.max(past, EDGE - tipOf(ragdoll, k).z)
     const now = hands.map((k) => tipOf(ragdoll, k))
     if (run.has(S.teetering)) {
@@ -101,24 +94,33 @@ async function atEdge(
     }
     before = now
   })
-  const sole = ragdoll.asset.parts[calves[0]].radius
-  return { run, impulse, past, sole, fastest, bent, leant, pelvis: ragdoll.parts[0].position.y }
+  return { run, impulse, past, fastest, bent, leant, pelvis: ragdoll.parts[0].position.y }
 }
 
-/** The shove `ragdoll` holds teetering at the edge, its teeter and windmill as asked (`holds`). */
+/** The middle of the shoves `ragdoll` holds teetering at the edge, N·s, as its teeter and windmill. */
 const held =
   (teeter = 1, windmill = 1) =>
-  (ragdoll: Ragdoll) =>
-    holds(edgeBody(ragdoll, { teeter, windmill }))
+  (ragdoll: Ragdoll) => {
+    const body = edgeBody(ragdoll, { teeter, windmill })
+    const { middle } = edgeWindow(body, -EDGE)
+    assert.ok(middle !== undefined, `a shove it holds at the edge: ${JSON.stringify(body)}`)
+    return middle
+  }
+
+/** The hardest shove `ragdoll` holds teetering at the edge, N·s (`edgeWindow`): one that steps its
+ *  ankle past it with no teeter (`edgeStepsOff`) — a lesser one may land it whole before it. */
+function hardest(ragdoll: Ragdoll) {
+  const body = edgeBody(ragdoll)
+  const [{ high }, off] = [edgeWindow(body, -EDGE), edgeStepsOff(body, -EDGE)]
+  assert.ok(high !== undefined && off !== undefined && off <= high, JSON.stringify({ high, off }))
+  return high
+}
 
 test('shoved within what its build holds at an edge, it steps no foot past it, teeters, arms circling, leans back, and stands 3 s later', async () => {
-  const { run, impulse, past, sole, fastest, leant, pelvis } = await atEdge(1, 1, held())
+  const { run, impulse, past, fastest, leant, pelvis } = await atEdge(1, 1, held())
   const told = `${n(impulse, 1)} N·s`
   assert.ok(run.rose.has(S.teetering), `it teetered at the edge: ${told}`)
-  assert.ok(
-    past <= sole,
-    `no ankle landed past the edge by more than ${sole} m (${n(past)} m): ${told}`,
-  )
+  assert.ok(past <= 0, `no ankle landed past the edge (${n(past)} m past it): ${told}`)
   assert.ok(fastest > 1.5, `its hands circled while it teetered (${n(fastest, 2)} m/s): ${told}`)
   assert.ok(leant >= LEANT, `its centre stood ${n(leant)} m behind its feet as it ended: ${told}`)
   assert.ok(!run.rose.has(S.lost), `its balance held (lost ${at(run.rose.get(S.lost))}): ${told}`)
@@ -133,36 +135,33 @@ test('teetering with its windmill off, its hands stay under 1.5 m/s', async () =
 })
 
 test('shoved past what its build holds there, it teeters 0.4 s — no foot past the edge, arms circling, trunk bent — and only then goes over', async () => {
-  const { run, impulse, past, sole, fastest, bent, pelvis } = await atEdge(1, 1, (ragdoll) => {
-    const { high } = edgeWindow(edgeBody(ragdoll), -EDGE)
-    assert.ok(high !== undefined, `it holds a shove there: ${JSON.stringify(edgeBody(ragdoll))}`)
-    return HARD * high
-  })
+  const hard = (ragdoll: Ragdoll) => HARD * hardest(ragdoll)
+  const { run, impulse, past, fastest, bent, pelvis } = await atEdge(1, 1, hard)
   const [teetered, lost, fallen] = [S.teetering, S.lost, S.fallen].map((bit) => run.rose.get(bit))
   const told = `${n(impulse, 1)} N·s, ${HARD} times the most it holds: teetered ${at(teetered)}, lost ${at(lost)}, fell ${at(fallen)}`
   assert.ok(teetered !== undefined && lost !== undefined && fallen !== undefined, told)
   assert.ok(seconds(lost - teetered) >= TEETERS, `it teetered ${TEETERS} s first: ${told}`)
-  assert.ok(past <= sole, `no ankle landed past the edge (${n(past)} m): ${told}`)
+  assert.ok(past <= 0, `no ankle landed past the edge (${n(past)} m past it): ${told}`)
   assert.ok(fastest > 1.5, `its hands circled (${n(fastest, 2)} m/s): ${told}`)
   assert.ok(bent >= BENT, `its trunk bent ${n(bent)} rad from its pelvis: ${told}`)
   assert.ok(lost <= fallen, `its balance went before it fell: ${told}`)
   assert.ok(pelvis < TOP, `it went over: its pelvis at ${n(pelvis)} m`)
 })
 
-test('its teeter off, the shove it holds with it steps it off the edge and it falls', async () => {
-  const { run, past, pelvis } = await atEdge(0, 1, held())
+test('its teeter off, the hardest shove it holds with it steps it off the edge and it falls', async () => {
+  const kept = await atEdge(1, 1, hardest)
+  assert.ok(!kept.run.rose.has(S.lost), `with its teeter it holds ${n(kept.impulse, 1)} N·s`)
+  const { run, past, pelvis } = await atEdge(0, 1, hardest)
   assert.ok(!run.rose.has(S.teetering), 'no teeter')
-  assert.ok(
-    run.rose.has(S.fallen),
-    `it fell (${at(run.rose.get(S.fallen))}; an ankle ${past.toFixed(3)} m past)`,
-  )
+  assert.ok(past > 0, `an ankle landed past the edge (${n(past)} m past it)`)
+  assert.ok(run.rose.has(S.fallen), `it fell (${at(run.rose.get(S.fallen))})`)
   assert.ok(pelvis < TOP, `off the platform: its pelvis at ${pelvis.toFixed(3)} m`)
 })
 
 test("its tuning's drop raised past the platform's height, the edge is a step down: it steps off", async () => {
   // 2.5 m in legs: deeper than the 2 m drop, which is then ground within reach.
   const drop = 2.5 / HUMANOID.leg
-  const { run, pelvis } = await atEdge(1, 1, held(), { teeter: { drop } })
+  const { run, pelvis } = await atEdge(1, 1, hardest, { teeter: { drop } })
   assert.ok(
     !run.rose.has(S.teetering),
     `no edge: it never teetered (${at(run.rose.get(S.teetering))})`,
@@ -176,9 +175,9 @@ test("its tuning's drop raised past the platform's height, the edge is a step do
 const TEETER_BACK = 0.3
 const STEADY_TIME = 0.5
 const STEADY_SPEED = 0.15
-/** The shove back from the drop once it teeters, N·s: 0.3 m/s, its capture point some 0.1 m back
- *  (ω ≈ 3 rad/s) — behind the edge by more than the teeter's lean and reach, short of a step. */
-const BACK = 20
+/** The shove back from the drop once it teeters, N·s: 0.6 m/s, its capture point some 0.2 m back
+ *  (ω ≈ 3 rad/s) — behind the edge by the teeter's lean and reach within a few frames. */
+const BACK = 40
 /** How far from `TEETER_BACK` after its weight is back its teeter may end, s: the page reads its
  *  capture point a frame or two apart from the module. */
 const BACK_SLACK = 0.15

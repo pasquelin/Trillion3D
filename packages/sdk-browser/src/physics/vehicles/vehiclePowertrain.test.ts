@@ -80,7 +80,7 @@ test('shiftDownRPM: shifting down at a lower rpm leaves the gear at a lower spee
 })
 
 test('maxRPM: half the redline caps one gear at half the speed', async () => {
-  // One gear: its shifts, below the redline as Jolt bounds them, never happen.
+  // One gear: its shifts, below the redline as the physics module bounds them, never happen.
   const top = async (maxRPM: number) => {
     const shifts = { shiftUpRPM: 0.9 * maxRPM, shiftDownRPM: 0.5 * maxRPM }
     const options = { gears: [1], finalDrive: 30, maxRPM, ...shifts }

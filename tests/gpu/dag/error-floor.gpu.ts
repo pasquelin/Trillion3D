@@ -62,7 +62,7 @@ test('the GPU cut agrees with its oracle and with itself unpruned while every po
       packed,
       uniforms,
       pruned: descenteComptee(packed, uniforms, true).plancherCoupe,
-      oracle: evaluateDagSelectionKernel(packed, uniforms),
+      oracle: evaluateDagSelectionKernel(packed, uniforms, []),
     }
   })
   // Each pose cut again with the floor off: what the cut takes unpruned, the reference.

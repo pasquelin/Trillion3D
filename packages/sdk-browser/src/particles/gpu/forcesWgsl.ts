@@ -88,18 +88,28 @@ export const FORCE_TEXT = {
  *  + f·shed` and `dx = v·shed + f·(dt − shed)/k`, `shed = (1 − e^(−k·dt))/k`, written in the shares
  *  of `dt` they are — `(dt − shed)/(k·dt²)` by its series `1/2 − x/6 + x²/24` while `x = k·dt` is
  *  small (below 0.1, where the series is as near as the 32-bit difference, which cancels below it),
- *  and `shed/dt = 1 − x·(dt − shed)/(k·dt²)`
- *  from it —, so a small drag under gravity, and none, move as exactly as a large one. Without
- *  drag, `x += (v + a·dt/2)·dt`, `v += a·dt`. */
+ *  and `shed/dt = 1 − x·(dt − shed)/(k·dt²)` from it, so a small drag under gravity, and none, move
+ *  as exactly as a large one; past it, `shed/dt = (1 − e^(−x))/x`, never 1 less a number near 1,
+ *  which 32 bits round to 0 under a large drag (at `x = 2^25`: the drag would take nothing) —.
+ *  The velocity moves by what pulls it less what the drag takes, `v' = v + (f·dt − v·k·dt)·shed/dt`:
+ *  it settles at `f/k` however `shed/dt` rounds, and reads no exponential below `x = 0.1`. As
+ *  `v·e^(−k·dt) + f·shed`, it would settle `1/(k·dt)` times as far from `f/k` as the GPU's
+ *  exponential is from the true one — WGSL lets it be three units of its last place off. Past
+ *  `x = 16`, where a step keeps less of the velocity, `e^(−16)`, than 32 bits tell from 1
+ *  (`2^−23`), it moves as that law: `1 − x·shed/dt` would keep the velocity's last place as it
+ *  rounds, of either sign, where the law keeps its share `e^(−x)`, and the law's rest,
+ *  `f·shed/(1 − e^(−x))`, is `f/k` there however the exponential rounds. Without drag,
+ *  `x += (v + a·dt/2)·dt`, `v += a·dt`. */
 export const moveText = (drag: boolean) =>
   drag
     ? `let pull = a + params.resistance * s.wind;
  let kt = (params.drag + params.resistance) * dt;
  let fall = exp(-kt);
- let late = select((kt - 1.0 + fall) / (kt * kt), 0.5 - kt / 6.0 + kt * kt / 24.0, kt < 0.1);
- let early = 1.0 - kt * late;
+ let small = kt < 0.1;
+ let late = select((kt - 1.0 + fall) / (kt * kt), 0.5 - kt / 6.0 + kt * kt / 24.0, small);
+ let early = select((1.0 - fall) / kt, 1.0 - kt * late, small);
  var dx = (v * early + pull * (dt * late)) * dt;
- v = v * fall + pull * (dt * early);`
+ v = select(v + (pull * dt - v * kt) * early, v * fall + pull * (dt * early), kt > 16.0);`
     : `var dx = (v + 0.5 * a * dt) * dt;
  v += a * dt;`
 

@@ -50,29 +50,6 @@ Vec3 withinCone(Vec3 way, Vec3 axis, float most) {
   return axis * std::cos(most) + across * std::sin(most);
 }
 
-/// Sweeps the way arm `s`'s wrist points from its shoulder toward `want` over a step of `dt`, from
-/// where the arm points as it starts — its wrist from its shoulder, both where they stand —, its
-/// speed coming up to the arm's over `aim.rise` and slowing as fast to stop there; whether it is
-/// there.
-bool sweepAim(Rig &rig, int s, Vec3 want, float dt) {
-  Targets &t = rig.reflexes.targets;
-  if (!t.aiming[s]) {
-    const Arm &arm = rig.reflexes.arms[s];
-    const RagdollPartState &upper = rig.parts[arm.upper], &lower = rig.parts[arm.lower];
-    t.aiming[s] = true;
-    t.aimSpeed[s] = 0;
-    t.aimWay[s] = (nowAt(lower, lower.tip) - nowAt(upper, upper.joint)).NormalizedOr(want);
-  }
-  Vec3 axis;
-  float left, fastest = rig.tuned[TUNE_AIM_SPEED], rise = fastest / rig.tuned[TUNE_AIM_RISE];
-  Quat::sFromTo(t.aimWay[s], want).GetAxisAngle(axis, left);
-  t.aimSpeed[s] = std::min({fastest, t.aimSpeed[s] + rise * dt, std::sqrt(2 * rise * left)});
-  float most = t.aimSpeed[s] * dt;
-  bool reached = left <= most;
-  t.aimWay[s] = reached ? want : (Quat::sRotation(axis, most) * t.aimWay[s]).Normalized();
-  return reached;
-}
-
 /// An arm's aim once there: its wrist, and its elbow from its shoulder (with no hand).
 struct Hold {
   Vec3 wrist, pole;
@@ -214,6 +191,25 @@ void supportWeapon(Rig &rig, int s, const Weapon &weapon, Vec3 held, Quat heldTu
 
 }  // namespace
 
+bool sweepArm(Rig &rig, int s, Vec3 want, float dt) {
+  Targets &t = rig.reflexes.targets;
+  if (!t.aiming[s]) {
+    const Arm &arm = rig.reflexes.arms[s];
+    const RagdollPartState &upper = rig.parts[arm.upper], &lower = rig.parts[arm.lower];
+    t.aiming[s] = true;
+    t.aimSpeed[s] = 0;
+    t.aimWay[s] = (nowAt(lower, lower.tip) - nowAt(upper, upper.joint)).NormalizedOr(want);
+  }
+  Vec3 axis;
+  float left, fastest = rig.tuned[TUNE_AIM_SPEED], rise = fastest / rig.tuned[TUNE_AIM_RISE];
+  Quat::sFromTo(t.aimWay[s], want).GetAxisAngle(axis, left);
+  t.aimSpeed[s] = std::min({fastest, t.aimSpeed[s] + rise * dt, std::sqrt(2 * rise * left)});
+  float most = t.aimSpeed[s] * dt;
+  bool reached = left <= most;
+  t.aimWay[s] = reached ? want : (Quat::sRotation(axis, most) * t.aimWay[s]).Normalized();
+  return reached;
+}
+
 bool aimArm(Rig &rig, int s, Vec3 point, Vec3 up, float dt, Pose pose) {
   Reflexes &r = rig.reflexes;
   Targets &t = r.targets;
@@ -237,8 +233,17 @@ bool aimArm(Rig &rig, int s, Vec3 point, Vec3 up, float dt, Pose pose) {
   // The arm and what it holds sweep as one about the shoulder from where its wrist points toward
   // there, its elbow bent to the side its joint bends it to.
   Vec3 reach = hold.wrist - shoulder, toWrist = reach.NormalizedOr(way);
-  bool reached = sweepAim(rig, s, toWrist, dt);
+  bool reached = sweepArm(rig, s, toWrist, dt);
   Quat swept = Quat::sFromTo(toWrist, t.aimWay[s]);
+  // What it fires kicks (`Acts::kick`): its wrist is drawn back toward its shoulder by that far —
+  // no nearer than an aim holds it —, the arm and its line raised about the shoulder by
+  // `recoil.climb` of it.
+  if (float back = r.acts.kick[s], held = reach.Length(); back > 0 && held > 1e-4f) {
+    Vec3 across = t.aimWay[s].Cross(up);
+    if (!across.IsNearZero(1e-6f))
+      swept = (Quat::sRotation(across.Normalized(), rig.tuned[TUNE_RECOIL_CLIMB] * back / held) * swept).Normalized();
+    reach *= std::max(held - back, std::min(held, AIM_NEAREST * length)) / held;
+  }
   Vec3 pole = arm.hand < 0 ? swept * hold.pole : elbowSide(rig, arm, t.aimWay[s], -front, up);
   Vec3 wrist = wristFrom(rig, arm, shoulder, shoulder + swept * reach, pole, pose, 0.98f);
   toneArm(rig, arm, AIM_ARM, AIM_ELBOW);

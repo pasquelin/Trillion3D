@@ -4,7 +4,18 @@ import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import type { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
 import type { skinStreams } from '../../../../../sdk-core/src/world/geometry/skin.ts'
+import type { Clip } from '../../../../../sdk-core/src/world/animation/clip.ts'
 import type { GltfNode, GltfWriter } from './document.ts'
+
+/** A clip and the node whose mixer plays it (`GltfExportOptions.animations`): its tracks bind under
+ *  `root` as that mixer binds them, by the same resolver (`Mixer`'s). */
+export interface GltfBoundClip {
+  /** The clip written. */
+  clip: Clip
+  /** The root of the mixer that plays it: what its tracks' node names are found under, and what a
+   *  track of no node name moves. */
+  root: Object3D
+}
 
 /**
  * Why an export left something out, or wrote it otherwise than the engine draws it:
@@ -41,7 +52,21 @@ import type { GltfNode, GltfWriter } from './document.ts'
  * - `uv-set`: a map reading a UV set (`channel`) the geometry wearing it does not hold (`field`
  *   names it): glTF names no set a primitive lacks, the slot is left empty;
  * - `texture-image`: a picture that cannot be read here — a video, a cube, compressed or floating
- *   point texels, or a page without `OffscreenCanvas` — its slot is left empty.
+ *   point texels, or a page without `OffscreenCanvas` — its slot is left empty;
+ * - `animation-track`: a track of a clip (`GltfExportOptions.animations`) glTF has no channel for
+ *   (`field` names it): a field other than `position`, `quaternion`, `scale` and
+ *   `morphTargetInfluences` of the node its mixer binds it to, a node the export does not write, a
+ *   key of another width than the path's (weights: the mesh's written targets, one at least), no
+ *   key, a cubic spline of fewer than two, key times not strictly increasing from 0 s or more, a
+ *   second track on a node's path already moved; the clip's other tracks are written;
+ * - `animation-keys`: a track with keys past its clip's `duration`, which the engine never plays:
+ *   cut there, the value it plays at the end a key (`field` names it);
+ * - `animation-event`: an event the compiler would leave out (`field`: `events[i]`) — no name, a
+ *   time that is not a number of 0 s or more, a duration that is not one —, or every event of a
+ *   clip written with no length (`field`: `events`), which plays no clock: not written;
+ * - `matrix-shear`: a node a clip moves, posed by a matrix (`matrixAutoUpdate` false) that shears —
+ *   a pose no position, rotation and scale hold —: written by the parts read from it, as glTF
+ *   animates the parts alone, the shear lost (a mirror is a negative scale, and kept).
  */
 export type GltfSkipReason =
   | 'loaded-model'
@@ -62,14 +87,19 @@ export type GltfSkipReason =
   | 'texture-transform'
   | 'uv-set'
   | 'texture-image'
+  | 'animation-track'
+  | 'animation-keys'
+  | 'animation-event'
+  | 'matrix-shear'
 
 /** One thing an export left out or wrote approximately (`GltfSkipReason`). */
 export interface GltfSkipped {
-  /** The node, geometry, material or texture concerned. */
-  item: Object3D | Geometry | Material | Texture
+  /** The node, geometry, material, texture or clip concerned. */
+  item: Object3D | Geometry | Material | Texture | Clip
   /** Why. */
   reason: GltfSkipReason
-  /** The field it concerns, when one does: a material's map, a geometry's morphed list. */
+  /** The field it concerns, when one does: a material's map, a geometry's morphed list, a clip's
+   *  track. */
   field?: string
 }
 
@@ -107,6 +137,9 @@ export interface ExportContext {
   readonly children: (o: Object3D) => readonly Object3D[]
   /** The rank each object's node was written at. */
   readonly nodes: Map<Object3D, number>
+  /** The nodes a clip's channel moves, known before the walk (`animationTargets.ts`): each is
+   *  written by its parts, as glTF animates no matrix. */
+  readonly animated: Set<Object3D>
   /** Each material's ranks, by the entry written for its wearers (`Wearer`): one glTF material
    *  per entry they make of it. */
   readonly materials: Map<Material, Map<string, number>>
@@ -145,6 +178,7 @@ export const exportContext = (
     exported,
     children,
     nodes: new Map(),
+    animated: new Set(),
     materials: new Map(),
     textures: new Map(),
     images: new Map(),

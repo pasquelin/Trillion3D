@@ -29,9 +29,13 @@ next coarser level mapped; where none holds it, it is lit.
 A light of no ray (`shadowRayCountDirectional`, `shadowRayCountLocal` at 0) reads its map through
 the filter instead (`trace/traceFilteredWgsl.ts`): the sixteen texels around the receiver, each
 compared with the receiver's plane carried to the texel and lifted by half its climb. Only the
-pixels on a shadow's edge need them, and the projection finds the edge first, from the pool's edge
-bounds (`vsm/edgeBoundsWgsl.ts`: the nearest and the farthest depth of every 4×4 texels of a
-page's slice 0, rebuilt for the pages a frame cleared, drew or merged). For each tile its window's
+pixels on a shadow's edge need them, and the suns' projection finds the edge first, from the pool's
+edge bounds (`vsm/edgeBoundsWgsl.ts`: the nearest and the farthest depth of every 4×4 texels of a
+page's slice 0, rebuilt for the pages of a sun's map a frame cleared, drew or merged). A local
+light's window reads every tap, whatever the host: its windows, receivers near their light and
+often lit at a grazing angle, are seldom decided, and the test read before each one's taps cost
+more than it saved (the open world's eight lamps; `trace/traceFilteredWgsl.ts:vsmPcfEdge` leaves a
+local map to its taps before any read, and a trace of no sun compiles no test). For each tile its window's
 texels lie in, the plane's least and greatest over those texels are taken at the corners of their
 centres, widened by a rounding of 2⁻²⁰ of their terms' size that no order of the taps' own sums
 crosses (`trace/edgeRounding.test.ts`). Where the nearest depth of every tile lies under the
@@ -40,6 +44,10 @@ lies over the greatest, every tap would compare blocked: the weights are summed 
 them, no tap read — but for a subsurface receiver, which reads the occluder's distance only the
 taps give. Any other window reads its taps, as does one with a page that
 is not mapped at its own level or mip (none, or a coarser one in its place, whose texels, depths
-and lift are others); the blended surfaces' traces and the views of the maps bind no bounds and
-read every tap. Whenever the test answers, its answer is the taps', to the bit
-(`trace/edgeTest.test.ts`, `tests/gpu/lighting/shadow-edge.gpu.ts`).
+and lift are others). A blended surface's trace takes the same test for its suns, on the same bounds where the
+device grants its fragment stage one storage buffer past those it binds (`blend/groupLayouts.ts:
+grantsShadowEdges`, the bounds at `BLEND_SHADOW_EDGES_BINDING`): the bounds are the pool's, a tile
+of a page's texels each, so they answer the window of a fragment in front of the opaque depth as
+they answer an opaque pixel's; elsewhere, and in the views of the maps, every tap is read. Whenever
+the test answers, its answer is the taps', to the bit (`trace/edgeTest.test.ts`,
+`tests/gpu/lighting/shadow-edge.gpu.ts`, `tests/gpu/vsm/blend-edge.gpu.ts`).

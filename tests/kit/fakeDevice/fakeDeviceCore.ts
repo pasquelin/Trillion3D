@@ -59,6 +59,7 @@ export function fakeDevice(options: FakeDeviceOptions = {}) {
     textureCopies: [],
     textureBufferCopies: [],
     resolves: [],
+    images: [],
   }
   let seq = 0,
     fences = 0

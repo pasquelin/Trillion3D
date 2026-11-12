@@ -80,7 +80,7 @@ function wrapCaptures(
     })
   }
   const { captureView, captureSurfaceView } = explorer
-  explorer.captureView = (width, height) => aside(() => captureView(width, height))
+  explorer.captureView = (width, height, view) => aside(() => captureView(width, height, view))
   explorer.captureSurfaceView = (pose, size) => aside(() => captureSurfaceView(pose, size))
   // The reference capture draws the main view itself: the loop draws none meanwhile.
   if (reference) {

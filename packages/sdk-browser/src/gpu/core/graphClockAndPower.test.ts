@@ -119,7 +119,7 @@ test('a normalize is the hardware one on every path: no floor, a zero vector lef
   )
   assert.equal(constant(body((g) => g.normalize(g.constant(-3))))[0], -1)
   assert.match(
-    body((g) => g.normalize(g.vectorParameter('v', [0, 0, 0, 1]))),
+    body((g) => g.normalize(g.vectorParameter('v', [0, 0, 0]))),
     /normalize\(v0\)/,
   )
   assert.match(

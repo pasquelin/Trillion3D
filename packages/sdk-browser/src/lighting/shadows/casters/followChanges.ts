@@ -9,7 +9,6 @@
  * nothing here: it is the cull's own channel, behind `shadowInvalidateOnLodDelta`.
  */
 import { boxEmpty, boxesOverlap, boxUnion } from '../../../../../math/src/geometry/box.ts'
-import type { PageSurface } from '../../../geometry/pages/surface.ts'
 import type { PageRec } from '../../../geometry/selection/types.ts'
 import { rootOfPacked } from '../../../geometry/selection/placements.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -64,10 +63,11 @@ function declareResident(rt: FollowRuntime, wants: (rec: PageRec) => boolean) {
 /**
  * Surfaces whose alpha mode or cutoff a page changed: the depth their clusters cast is no longer
  * the one drawn, whether they cut it before or not: the shadow pages over those clusters alone are
- * drawn again at once, as a node shown or hidden is, not when the camera rests.
+ * drawn again at once, as a node shown or hidden is, not when the camera rests. Any set of
+ * surfaces: a cluster's record is matched by the surface it wears.
  */
-export function shadowsFollowSurfaces(rt: FollowRuntime, surfaces: ReadonlySet<PageSurface>) {
-  declareResident(rt, (rec) => surfaces.has(rec.material as PageSurface))
+export function shadowsFollowSurfaces(rt: FollowRuntime, surfaces: ReadonlySet<object>) {
+  declareResident(rt, (rec) => surfaces.has(rec.material))
 }
 
 /** The box being merged by `shadowsFollowCells`: the cluster boxes of one run of a cell, joined while

@@ -18,8 +18,9 @@ import type { CardLimits } from './cardResolution.ts'
 import { setDesiredLevel, type MeshCardsInstance, type Vec3 } from './cardTypes.ts'
 import { processRequests, type CaptureWork } from './captures.ts'
 import { feedbackRequests, type Feedback } from './feedback.ts'
+import { noteOp } from './placementCull.ts'
 import { addMeshCards, removeMeshCards } from './placements.ts'
-import { maxCapturesPerFrame, maxTileCapturesPerFrame, noteOp, type CardView } from './requests.ts'
+import { maxCapturesPerFrame, maxTileCapturesPerFrame, type CardView } from './requests.ts'
 import {
   LOCKED_MIP,
   type HeldRequest,

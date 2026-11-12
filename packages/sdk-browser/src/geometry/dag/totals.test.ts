@@ -43,7 +43,7 @@ test('the totals are taken on what the cut rule draws', () => {
   const { pages, packed, uni } = scene(1)
   // One page in three resident: the rule draws fewer pages than the cut wants.
   const resident = Uint32Array.from({ length: packed.pageCount }, (_, id) => (id % 3 ? 0 : 1))
-  const reading = evaluateDagSelectionKernel(packed, uni, ruleResidency(packed, resident))
+  const reading = evaluateDagSelectionKernel(packed, uni, [], ruleResidency(packed, resident))
   const { selectedTriangles, drawablePageIds } = reading
   assert.ok(selectedTriangles > 0, 'the frame must still draw')
   assert.ok(drawablePageIds!.length < reading.pageIds.length, 'residency must withhold a page')
@@ -55,7 +55,7 @@ test('the totals are taken on what the cut rule draws', () => {
 
 test('the blended share is taken on the same set as the total', () => {
   const { pages, packed, uni } = scene(1)
-  const reading = evaluateDagSelectionKernel(packed, uni)
+  const reading = evaluateDagSelectionKernel(packed, uni, [])
   const dessinables = reading.drawablePageIds!
   const expected = dessinables
     .filter((id) => pages[id].transparent)
@@ -73,7 +73,7 @@ test('with nothing missing, every total is the sum of the drawable pages', () =>
       .reduce((total, id) => total + (pages[id].triangles as number), 0)
   for (const threshold of [0.25, 0.5, 1, 2]) {
     const { packed, uni } = scene(threshold)
-    const reading = evaluateDagSelectionKernel(packed, uni)
+    const reading = evaluateDagSelectionKernel(packed, uni, [])
     const dessinables = reading.drawablePageIds!
     assert.equal(reading.selectedTriangles, sum(dessinables), `threshold ${threshold}: cut`)
     assert.equal(

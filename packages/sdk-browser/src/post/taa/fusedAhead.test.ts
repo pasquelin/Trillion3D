@@ -129,14 +129,20 @@ test('the steps that read translucency drawn smaller than the image are started 
   const blendGpu: object[] = []
   const rt = {
     gpu: { temporal, translucency: { reduced: {} } },
-    blendState: { blendGpu },
+    blendState: { blendGpu, retiredItems: 0 },
     context: {},
   } as unknown as WebgpuPagesRuntime
   startTaaReach(rt, gpu.device)
   assert.equal(gpu.compiled.async, before, 'a scene without a transparent asks none')
   blendGpu.push({})
+  // Its one transparent retired by a class move: started all the same, for the move back, which
+  // draws it at the next image, to find them made.
+  rt.blendState.retiredItems = 1
   startTaaReach(rt, gpu.device)
   assert.equal(gpu.compiled.async, before + 3, 'the relaxation and the rejection, resurrecting too')
+  rt.blendState.retiredItems = 0
+  startTaaReach(rt, gpu.device)
+  assert.equal(gpu.compiled.async, before + 3, 'drawn again: started already')
   assert.equal(pipelinesCompiling(gpu.device), false, 'started, never held')
   await gpu.land()
   const run = executionOf(rt, gpu.device)

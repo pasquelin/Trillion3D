@@ -31,6 +31,7 @@ import {
 import type { AnalysisLayouts } from './analysisLayouts.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 import type { BlurVariant } from '../effects/motionBlur/motionBlurLayout.ts'
+import { createReduced } from './analysisReduced.ts'
 
 /** The analysis's pipelines (`createAnalysisPipelines`). */
 type Pipelines = Awaited<ReturnType<typeof createAnalysisPipelines>>
@@ -361,24 +362,6 @@ function createFusedAsk(device: GPUDevice, programs: Pipelines) {
   }
 }
 
-/** The analysis's `startReduced`, which keeps what was started ahead, one bit an execution, whether
- *  its history resurrects and the step of the grid `targets` are made for, as `createFusedAsk`
- *  does: none before they are made (`shape`), their step not known until then. */
-function createReducedStart(programs: Pipelines, targets: AnalysisTargets) {
-  let startedReduced = 0
-  return (run: TaaExecution, resurrects: boolean) => {
-    const step = targets.shape?.step
-    if (!step) return
-    const variant = variantOf(run),
-      asked = 1 << (4 * variant + 2 * Number(resurrects) + step - 1)
-    if (startedReduced & asked) return
-    startedReduced |= asked
-    if (step === 1) programs.reduced('relaxation', false, variant, step).start()
-    programs.reduced('reject', false, variant, step).start()
-    if (resurrects) programs.reduced('reject', true, variant, step).start()
-  }
-}
-
 /** The analysis's members that read its `targets`, each an accessor `joined` keeps as one: their
  *  bytes, shape, size, grid and views. */
 function targetMembers(targets: AnalysisTargets) {
@@ -480,14 +463,9 @@ export async function createTaaAnalysis(
     /** Asks the nearest velocity that also flattens the motion of a blur of `variant`, where the
      *  device binds what it writes, the frames held until it lands (`fusedDispatch`). */
     askFused: createFusedAsk(device, programs),
-    /** Starts the compile of the steps that read translucency drawn smaller than the image
-     *  (`reduced`), as `run` executes them, of a history that resurrects where `resurrects`, on the
-     *  grid of the step the targets are made for (`shape`), the one the next image binds
-     *  (`drawnWork`): what the first image of a scene whose layers are drawn apart binds, compiled
-     *  ahead of it under the very key that image asks (`stagesOf`), and nothing it does not — none
-     *  before the targets are made, the relaxation where the thin geometry detection runs, on the
-     *  render texels alone (`analysisStepOf`). */
-    startReduced: createReducedStart(programs, targets),
+    /** Starts, or compiles for a caller that waits, the steps that read translucency drawn smaller
+     *  than the image, on the grid of the step the targets are made for (`createReduced`). */
+    ...createReduced(programs, targets),
     /** The programs an analysis of `shape` runs beyond the pass's own, asked where its targets are
      *  made (`allocate`). */
     shapeStages: programs.shapeStages,

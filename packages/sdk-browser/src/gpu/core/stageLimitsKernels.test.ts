@@ -130,6 +130,19 @@ test("the decode, the bins, the measure and the deformation fit WebGPU's default
   withinDefaults(layouts, 'the decode, the bins, the measure and the deformation')
 })
 
+test('the decode of a session that draws no copy binds the seven buffers it ever bound; the copies’ eight, within the defaults', () => {
+  const storage = (copies: boolean) => {
+    const { device, pipelineLayouts: layouts } = fakeDevice()
+    createGpuDecode(device, copies)
+    withinDefaults(layouts, `the decode${copies ? ' of copies' : ''}`)
+    const groups = layouts.flatMap((layout) => [...layout.bindGroupLayouts]) as unknown as {
+      entries: unknown[]
+    }[]
+    return maxOf(groups.map((group) => group.entries.length))
+  }
+  assert.deepEqual([storage(false), storage(true)], [7, 8])
+})
+
 test("the radiance cache's trace through the scene's triangles fits WebGPU's default limits: its group with the cut's tables, the scene trace's beside", () => {
   const { device, pipelineLayouts: layouts } = fakeDevice()
   tracedCacheKernels(device, WORD_LIGHT_FORMAT)

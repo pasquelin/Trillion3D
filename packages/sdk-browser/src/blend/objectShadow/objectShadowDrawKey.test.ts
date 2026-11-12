@@ -45,14 +45,14 @@ test('an animated graph, a new pipeline, a moved water volume or any other input
 })
 
 test('a graph that reads the world’s time moves the atlases while that time moves, never a paused world’s', () => {
-  let now = 2
+  const now = Float64Array.of(2)
   const rt = {
-    context: { worldClock: () => now },
+    context: { worldClock: now },
     run: { drawnTime: 2 },
     vis: { graphsAnimated: WORLD_TIME },
   }
   assert.equal(atlasGraphsMove(rt), false, 'paused since the view’s last image: drawn as they were')
-  now = 2.016
+  now[0] = 2.016
   assert.equal(atlasGraphsMove(rt), true, 'the time moved: drawn again')
   rt.vis.graphsAnimated = 0
   assert.equal(atlasGraphsMove(rt), false, 'no graph reads a clock')

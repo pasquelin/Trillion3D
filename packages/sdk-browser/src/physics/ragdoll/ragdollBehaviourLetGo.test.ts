@@ -61,11 +61,12 @@ const forward = (now: Readonly<Vector3>, was: Readonly<Vector3>) => -(now.z - wa
  *  then go forward, m/s. A leg's goal left where it stood in the world brakes its ankle toward rest
  *  — the pelvis's whole speed behind it —, then brings it under the body in 0.1 s, whipped past the
  *  pelvis; carried with the body from where it stands, it goes as the pelvis does, its way to hang
- *  a few centimetres. */
+ *  a few centimetres: some 3.5 cm over the 0.1 s it comes to hang in (`HANG_TIME`), 0.35 m/s, half
+ *  as fast again at its fastest — half the pelvis's speed, where braked it would lose it all. */
 const THROW = [0, 7, -1.5]
 const FLIGHT = 9
 const LET_GO = 2
-const BEHIND = 0.4
+const BEHIND = 0.5
 const AHEAD = 0.8
 const THROWN = 0.5
 

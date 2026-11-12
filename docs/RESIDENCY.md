@@ -107,9 +107,11 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   (`cut/adoption/delta.ts`); what changed enters a counted group closure of the requests' own
   (`cut/groupClosure.ts`, `apply`); its keys are counted by holder, the root cover apart
   (`cut/adoption/keyUnion.ts`), and a streaming page holding one is requested with the pages it
-  depends on. A frame pays its list, O(requests), sorted; the closure's difference; and a walk of
-  every requested streaming page up its parents when one starts or stops holding a key, the cover
-  moves or a source files keys. Priorities are read by the starts alone, for pages neither started
+  depends on. A frame pays its list, O(requests), sorted in place by the readbacks' sort
+  (`dag/readoutWords.ts`, `sortCounted`: a radix sort past a few thousand pages); the closure's
+  difference; and a walk of every requested streaming page up its parents when one starts or stops
+  holding a key, the cover moves or a source files keys. Priorities are read by the starts alone,
+  for pages neither started
   nor resident: they are walked only on an update that can start one (room under
   `streamingMaxPendingPages`), from the requests whose closure or lifts reach such a page — marked
   down the groups from its records through `structure.sources`, only through groups the requests'

@@ -12,8 +12,9 @@ const all = () => true
 const close = (actual: number, expected: number) =>
   assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`)
 
-/** `clip` standing at `t`, as an action does. */
-const at = (clip: Clip, t: number) => ({ clip, clipTime: () => t })
+/** `clip` standing at `t`, as an action does: a `'once'` clock reads its time as it is, up to its
+ *  clip's end. */
+const at = (clip: Clip, t: number) => ({ clip, loop: 'once' as const, _time: t })
 
 /** Where `follower`, at `t`, stands by `leader` at `lead`; `NaN` when the markers say nothing. */
 const follow = (

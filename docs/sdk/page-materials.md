@@ -20,8 +20,38 @@ A patch sets `baseColor` (linear, 0 to 1), `opacity`, `metalness`, `roughness`, 
 linear `emissive` (nonnegative), `alphaMode` (`'opaque'`, `'mask'`, `'blend'`) or nonzero `tiling`,
 which
 needs a map only that material uses (`MATERIAL_TEXTURE_SHARED`); an invalid one raises
-`INVALID_MATERIAL` before any write. A change that cannot move drawables between opaque, masked and
-blended in place raises `MATERIAL_CLASS_CHANGE` first.
+`INVALID_MATERIAL` before any write.
+
+`alphaMode` moves a material's drawables between opaque, masked and blended in the running session,
+as `assignMaterial` does with a created material of another mode. Between opaque and masked they are
+redrawn in place. Into or out of `'blend'` they join the blended pass, or leave it, as a model loaded
+after the session opened joins it: they keep drawing in their old pass until the new one has
+joined, no frame is held for it and none shows them missing or twice; the pass's programs compile
+meanwhile. Moved back to a class they were drawn in, they draw so from the next frame, nothing
+joined again: toggling a material holds one copy of its drawables per class, never one per write.
+The last write wins: `'blend'` then `'opaque'` before the first move landed leaves them
+opaque. `MATERIAL_CLASS_CHANGE` is raised first, nothing written, where a drawable cannot move: one
+no rows place (a node of a scene file opened without a world), one whose primitive was compiled
+into the blended pass moved out of it, or a session whose blend pass was refused. A move the device refuses while the drawables join keeps their old pass and is said on the
+engine's diagnostic channel (`onDiagnostic`, phase `material-class-move`).
+
+A copy left behind is kept until the session reopens, neither drawn nor deformed. It holds
+no page bytes — it reads the drawable's pages —, but per page a page record and a 52-byte cluster
+record, and per placement a 48-byte placement record; a blended copy adds per placement a 184-byte
+item (its 112-byte record and 72-byte key) and per page a transparent entry, 24 bytes on the CPU
+and about 100 on the GPU, each placement's entries rounded up to 64. Each image, the cut skips its
+placements, one read each; while another blended drawable is drawn, the transparent pass's
+compaction counts its entries, one GPU thread each, and its order skips its items. With no blended
+drawable left drawn, the transparent pass encodes nothing, as in a session that never held one. A
+blended copy is kept per material: a drawable given N blended created materials (`assignMaterial`)
+keeps up to N, and one given back draws its copy again. To try many looks on a blended drawable,
+write one created material (`world.setMaterial`): a write of values never adds a copy.
+
+```ts
+const [glass] = world.materials().filter((m) => m.name === 'Window')
+world.setMaterial(glass.id, { alphaMode: 'blend', opacity: 0.4 }) // drawn blended once joined
+world.setMaterial(glass.id, { alphaMode: 'opaque', opacity: 1 }) // and back, in the same session
+```
 
 `world.createMaterial({ name?, baseColor?, opacity?, metalness?, roughness?, emissive?, alphaMode?,
 alphaCutoff?, map? })` returns its record; with an `ImageBitmap` `map`, a promise to await before

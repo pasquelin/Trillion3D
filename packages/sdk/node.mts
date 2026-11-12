@@ -14,10 +14,12 @@ export type {
   CompiledNodeList,
   CompiledNodeSettings,
   CompilerEvent,
+  CompilerWarning,
   PrepareOptions,
   ProgressPointer,
   ProgressStream,
   ReusedFolder,
+  TablesWarning,
   TerminalProgress,
   TerminalProgressOptions,
 } from '../sdk-core/src/contracts/compilerJob.ts'
@@ -37,7 +39,11 @@ export type {
   SkinnedInstanceWire,
 } from '../sdk-core/src/contracts/objectAbi.ts'
 export { getSdkProvenance } from '../sdk-node/src/compiler/provenance.mts'
-export type { GraphMaterial, GraphTextureFile } from '../sdk-core/src/contracts/graphBakeAbi.ts'
+export type {
+  GraphMaterial,
+  GraphTextureFile,
+  GraphWrap,
+} from '../sdk-core/src/contracts/graphBakeAbi.ts'
 export type {
   HlodApproximation,
   HlodSimplifySettings,

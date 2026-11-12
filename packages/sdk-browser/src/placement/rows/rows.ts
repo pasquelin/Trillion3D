@@ -62,12 +62,19 @@ export type PlacementRows = {
    *  (`../../session/world/raycast.ts`). */
   cells?: (
     | {
+        /** The cell the row lies in; -1 for a row of an HLOD cell's instanced actor. */
         cell: number
+        /** The rank of the row's node among the cell's nodes. */
         node: number
+        /** The placement of the model whose cells placed the row, 0 the first. */
         instance: number
+        /** The HLOD 0 cell the row belongs to. */
         hlod: number
+        /** Whether the row draws as its HLOD 0 actor rather than as the source mesh. */
         proxy: boolean
+        /** The HLOD level of the actor, for a row of an HLOD cell's instanced actor. */
         actor?: number
+        /** The rank of the row's node in the model's source: the node a hit on it names. */
         source?: number
       }
     | undefined
@@ -94,10 +101,26 @@ export type PlacementRows = {
    *  the radius 0 for none: a column of its own, absent until a cell places an instance; kept by a
    *  growth, cleared where a row is parked. */
   rootParent?: Float32Array
+  /** Per row, what a copy of a model's instances carries to its surfaces' graphs
+   *  (`INSTANCE_DATA_STRIDE`): its random number in `[0, 1)` (`perInstanceRandom`), the fade
+   *  group its object's cull distances are (`perInstanceFadeAmount`, `models/copyFades.ts`), 0 for
+   *  none, and the centre of the whole copy's bounds in the row's mesh frame, which its fade is
+   *  measured to — every mesh of a copy measuring to the same point, the reference's instance
+   *  `LocalBoundsCenter` — all 0 for a row of any other placement: a column of its own, absent
+   *  until a copy is written; kept by a growth, cleared where a copy is parked. */
+  instanceData?: Float32Array
+  /** The rows whose copy's data changed since their placement's record was made from them: each
+   *  marks its record once its root follows it (`webgpuPlacements.ts`), no other row. A row no root
+   *  reads yet — parked, left out by the density, its cell not resident — keeps its note until one
+   *  does: at most one a row, and a followed root pays one look-up for it. */
+  instanceMoved?: Set<number>
 }
 
 /** The values a row of the `rootParent` column takes: the error and the ball of a group. */
 const ROOT_PARENT_STRIDE = 5
+/** The values a row of the `instanceData` column takes: the copy's random number, its fade group
+ *  and the centre of the copy's bounds in the row's mesh frame. */
+export const INSTANCE_DATA_STRIDE = 5
 
 /** The optional columns of `PlacementRows`, one definition each: the values a row takes, `stride`,
  *  and how a column of `length` values — `stride` for each row — is made, every row unset: -1 for a
@@ -112,6 +135,10 @@ const ROW_COLUMN_KINDS = {
   },
   farField: { stride: 1, make: (length: number) => new Uint8Array(length) },
   rootParent: { stride: ROOT_PARENT_STRIDE, make: (length: number) => new Float32Array(length) },
+  instanceData: {
+    stride: INSTANCE_DATA_STRIDE,
+    make: (length: number) => new Float32Array(length),
+  },
 } as const
 const ROW_COLUMNS = Object.keys(ROW_COLUMN_KINDS) as (keyof typeof ROW_COLUMN_KINDS)[]
 type RowColumnName = keyof typeof ROW_COLUMN_KINDS
@@ -151,6 +178,7 @@ export function growPlacementRows(before: PlacementRows | null, needed: number) 
     rows.casting.set(before.casting)
     rows.cells = before.cells?.slice()
     rows.cellsMoved = before.cellsMoved
+    rows.instanceMoved = before.instanceMoved
     rows.banks = before.banks
     for (const name of ROW_COLUMNS) {
       const held = before[name]
@@ -189,6 +217,28 @@ export const rowParked = (placement: PlacementOf | undefined) =>
 
 /** How `placement`'s row casts, as its mesh says (`nodeCasting`). */
 export const rowCasting = (placement: PlacementOf) => placement.rows.casting[placement.index]
+
+/** The random number of the copy `placement`'s row carries (`instanceData`), 0 for none: what its
+ *  record, its blended items and the scene trace's words give its graphs. */
+export const rowRandom = (placement: PlacementOf | undefined) =>
+  placement?.rows.instanceData?.[INSTANCE_DATA_STRIDE * placement.index] ?? 0
+
+/** The fade group of the copy `placement`'s row carries (`instanceData`), 0 for none. */
+export const rowFadeGroup = (placement: PlacementOf | undefined) =>
+  placement?.rows.instanceData?.[INSTANCE_DATA_STRIDE * placement.index + 1] ?? 0
+
+/** The centre of the whole copy `placement`'s row belongs to, in the row's mesh frame
+ *  (`instanceData`), into `into`: what the fade of each of its meshes is measured to; the origin for
+ *  a row of no copy. */
+export function rowCopyCentre<T extends Float64Array | Float32Array | number[]>(
+  placement: PlacementOf | undefined,
+  into: T,
+): T {
+  const column = placement?.rows.instanceData,
+    at = INSTANCE_DATA_STRIDE * (placement?.index ?? 0) + 2
+  for (let a = 0; a < 3; a++) into[a] = column?.[at + a] ?? 0
+  return into
+}
 
 /** The distances `placement`'s row is drawn at, none for a row that names none. */
 export const rowDrawDistance = ({ rows, index }: PlacementOf) =>

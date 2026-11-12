@@ -1,7 +1,7 @@
 // A surface the host rewrites in place (`setMaterial`) reaches its one record in the material table
 // at the values refresh, which its clusters and items name: an opaque one's colour writes that
 // record alone, no cluster record; a move between opaque and masked writes its clusters' records
-// again.
+// again, once the masked class landed, the scene moved in place at the frame they take it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -19,6 +19,10 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { backendOf, quadScene, camera } from '../backend/testScenes.fixture.ts'
 import { PAGE_INFO } from '../../visibility/pageInfo.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
+import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { landWhenTold } from '../../materials/table/materialTable.fixture.ts'
+import * as G from '../../scene/host/graph/graph.fixture.ts'
+import { failures, world } from '../prepare/sharedPages.fixture.ts'
 
 test('a blended surface rewritten in place reaches its record at the values refresh', async () => {
   installGpuGlobals()
@@ -121,7 +125,14 @@ test('an opaque surface turned masked cuts every cluster of its material', async
     fixture.material.alphaTest = 0.5
     surfaceWritten(fixture.material)
     backend.refreshMaterials?.(true, { surfaces: [fixture.material], from: 'opaque', to: 'mask' })
-    // The masked class is asked at the next frame entry, the image held until it compiled.
+    // The masked class compiles off the frame, never asked by it: the image is drawn with the
+    // class and the record the clusters wore (`materialHold.ts`), and the image after the class
+    // landed cuts them.
+    backend.render(camera())
+    await backend.flush()
+    assert.equal(masked(), false, 'drawn as it was while the masked class compiles')
+    // Every compile the device was asked landed, the masked class's among them.
+    await pipelinesSettled(device)
     backend.render(camera())
     await backend.flush()
     assert.equal(masked(), true, 'every cluster of the material cuts at its cutoff')
@@ -130,4 +141,28 @@ test('an opaque surface turned masked cuts every cluster of its material', async
     fixture.geometry.dispose()
     fixture.material.dispose()
   }
+})
+
+test('a cutoff written in place moves the scene again at the frame whose rows take it, its class landed: as a material written', async () => {
+  installGpuGlobals()
+  const surface = G.basicSurface({ color: 0xffffff })
+  const a = await world(fakeDevice(BACKEND), surface)
+  // The masked class compiles until the test lands it (`landWhenTold`).
+  const told = landWhenTold(a.rt.vis.materialTable)
+  const scene = () => a.rt.run.gate.revisions.scene
+  // Written as a world's material write reaches the session (`../../session/world/repaint.ts`).
+  surface.alphaTest = 0.5
+  surfaceWritten(surface)
+  a.backend.refreshMaterials?.(true, { surfaces: [surface], from: 'opaque', to: 'mask' })
+  await a.draw(2)
+  // What a frame moves of the scene while the rows keep the class and the values they wore.
+  const before = scene()
+  await a.draw(1)
+  const still = scene() - before
+  const landing = scene()
+  told.compiled = true
+  await a.draw(1)
+  assert.equal(scene() - landing, still + 1, 'the frame that takes the cutoff moves it once more')
+  assert.equal(failures(a), 0)
+  await a.close()
 })

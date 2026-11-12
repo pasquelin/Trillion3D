@@ -8,7 +8,7 @@ export type { ViewOptions, ViewRect, ViewFrameInfo, WorldView } from './views.ts
 export type { LoadOptions } from './scene.ts'
 export { canvasRay } from './raycast.ts'
 export type { CanvasPoint, RaycastOptions } from './raycast.ts'
-export type { HlodHit, Intersection } from '../../api/query/types.ts'
+export type { GuideIntersection, HlodHit, Intersection } from '../../api/query/types.ts'
 export type {
   SavedScene,
   SavedNode,
@@ -20,9 +20,10 @@ export type {
 } from '../saved/format.ts'
 export type { SavedAside } from '../saved/modelAside.ts'
 export type { GlbExport, GltfExport, GltfExportOptions } from '../saved/gltf/export.ts'
-export type { GltfSkipped, GltfSkipReason } from '../saved/gltf/context.ts'
+export type { GltfBoundClip, GltfSkipped, GltfSkipReason } from '../saved/gltf/context.ts'
 export type {
   GltfAccessor,
+  GltfAnimation,
   GltfDocument,
   GltfImage,
   GltfMesh,
@@ -54,3 +55,10 @@ export type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 export type { HlodCellInfo } from '../../diagnostic/world/hlodCellInfo.ts'
 // The world's sound: its listener (`world.listener`), the sound nodes and their settings.
 export * from '../../audio/index.ts'
+export type { ModelSurface } from '../../foliage/modelSurface.ts'
+export type {
+  OverlapBox,
+  SurfaceHit,
+  SurfaceOverlap,
+  SurfaceQueryOptions,
+} from '../../foliage/surfaceQueries.ts'

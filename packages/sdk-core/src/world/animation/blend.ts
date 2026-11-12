@@ -4,6 +4,8 @@ import {
   normalizeQuaternion,
 } from '../../../../math/src/quaternion/quaternion.ts'
 import { POSITION_VALUES, QUATERNION_VALUES } from '../../../../math/src/batch/strides.ts'
+import { storeOf, type Store } from '../fields/fieldCheck.ts'
+import { WEIGHED, handed } from './handOver.ts'
 
 /** The width of each pose value of a node, by its field: a scale has a position's. */
 const POSE_WIDTHS = {
@@ -66,6 +68,9 @@ export class Blend {
    *  the mixer sets straight from its samples, without this blend's sums (`mixer.ts`). */
   readonly pose: boolean
   /** How many numbers the property holds. */ readonly size: number
+  /** A number's unchecked store (`storeOf`), its keys checked when the track was bound
+   *  (`Action.bindingOf`); none where the property is a plain value or not a number. */
+  private readonly store: Store | undefined
   constructor(owner: Record<string, unknown>, field: string, rotation: boolean, size: number) {
     this.owner = owner
     this.field = field
@@ -79,6 +84,7 @@ export class Blend {
       size === POSE_WIDTHS[field as keyof typeof POSE_WIDTHS]
     const held = owner[field] as Held | number | number[],
       under = drawnOver.get(owner)?.(field)
+    this.store = typeof held === 'number' ? storeOf(owner, field) : undefined
     if (under) for (let c = 0; c < size; c++) this.rest[c] = under[c]
     else if (typeof held === 'number') this.rest[0] = held
     else if (Array.isArray(held)) this.rest.set(held.slice(0, size))
@@ -94,9 +100,11 @@ export class Blend {
     this.single = false
     this.adds = false
   }
-  /** Adds one action's sample, counted `weight`; rotations on the sum's hemisphere. A rotation
-   *  arrives unit, as `sample` gives it: alone at weight 1 it is written as it is. */
-  add(value: ArrayLike<number>, weight: number) {
+  /** Adds one action's sample, counted `handed[WEIGHED]` (`handOver.ts`); rotations on the sum's
+   *  hemisphere. A rotation arrives unit, as `sample` gives it: alone at weight 1 it is written as
+   *  it is. */
+  add(value: ArrayLike<number>) {
+    const weight = handed[WEIGHED]
     this.single = !this.filled
     if (!this.filled) {
       // Into a zero sum: no hemisphere to keep, and `0 + x` is `x`, a negative zero made positive.
@@ -112,9 +120,11 @@ export class Blend {
     for (let c = 0; c < this.sum.length; c++) this.sum[c] += sign * weight * value[c]
     this.weight += weight
   }
-  /** Adds an additive action's difference to its clip's reference pose, counted `weight`: a
-   *  vector's difference scaled, a rotation's partial turn from identity composed on. */
-  addDifference(difference: ArrayLike<number>, weight: number) {
+  /** Adds an additive action's difference to its clip's reference pose, counted
+   *  `handed[WEIGHED]`: a vector's difference scaled, a rotation's partial turn from identity
+   *  composed on. */
+  addDifference(difference: ArrayLike<number>) {
+    const weight = handed[WEIGHED]
     if (!this.adds) {
       this.added.fill(0)
       if (this.rotation) this.added[3] = 1
@@ -135,7 +145,10 @@ export class Blend {
   write() {
     // One unit sample at weight 1, nothing added on top: already unit, normalised once only.
     const unit = this.rotation && this.single && this.weight === 1 && !this.adds
-    if (this.weight < 1) this.add(this.rest, 1 - this.weight)
+    if (this.weight < 1) {
+      handed[WEIGHED] = 1 - this.weight
+      this.add(this.rest)
+    }
     const out = this.sum
     // A division by exactly 1 changes no bit.
     if (this.weight !== 1) for (let c = 0; c < out.length; c++) out[c] /= this.weight
@@ -155,8 +168,11 @@ export class Blend {
   /** Sets the property to `out`. */
   private publish(out: Float64Array) {
     const held = this.owner[this.field] as Held | number | number[]
-    if (typeof held === 'number') this.owner[this.field] = out[0]
-    else if (Array.isArray(held)) for (let c = 0; c < out.length; c++) held[c] = out[c]
+    if (typeof held === 'number') {
+      // Through its store, never its checked accessor: the keys were checked when bound.
+      if (this.store) this.store.call(this.owner, out[0] as never)
+      else this.owner[this.field] = out[0]
+    } else if (Array.isArray(held)) for (let c = 0; c < out.length; c++) held[c] = out[c]
     else if (held.setRGB) held.setRGB(out[0], out[1], out[2])
     // Each number passed by name: spreading a typed array walks its iterator.
     else if (!held.set) return
@@ -202,13 +218,16 @@ export class Blends {
     }
     return blend
   }
-  /** Adds one action's sample to `blend` for this frame; a negative weight counts 0. */
-  add(blend: Blend, value: ArrayLike<number>, weight: number) {
-    this.touch(blend).add(value, Math.max(0, weight))
+  /** Adds one action's sample to `blend` for this frame, counted `handed[WEIGHED]`
+   *  (`handOver.ts`); a negative weight counts 0. */
+  add(blend: Blend, value: ArrayLike<number>) {
+    handed[WEIGHED] = Math.max(0, handed[WEIGHED])
+    this.touch(blend).add(value)
   }
-  /** Adds an additive action's difference to `blend` for this frame. */
-  addDifference(blend: Blend, difference: ArrayLike<number>, weight: number) {
-    this.touch(blend).addDifference(difference, Math.max(0, weight))
+  /** Adds an additive action's difference to `blend` for this frame, as `add` counts it. */
+  addDifference(blend: Blend, difference: ArrayLike<number>) {
+    handed[WEIGHED] = Math.max(0, handed[WEIGHED])
+    this.touch(blend).addDifference(difference)
   }
   /** Writes every blend touched this update, then forgets them. */ write() {
     const touched = this.touched

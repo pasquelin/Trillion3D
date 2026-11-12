@@ -38,8 +38,11 @@ const READ_VERSIONS: readonly number[] = [2, 3, 4, 5, 6, SCENE_FORMAT_VERSION]
  * heightmap and weightmaps, never the render data it builds from them.
  */
 export interface SavedTerrain {
+  /** The components along x and z, the grid of the terrain. */
   components: [number, number]
+  /** The distance between two samples, in metres. */
   grain: number
+  /** The grains a quad spans along a side. */
   quad: number
   /** Every sample's height, metres. */
   heights: number[]
@@ -49,9 +52,11 @@ export interface SavedTerrain {
   holes?: number[]
   /** The ranks of the components absent (`Terrain.setComponent`); absent, every one present. */
   absent?: number[]
+  /** The layers, in the order of the bytes of `weights`. */
   layers: TerrainLayer[]
   /** Every sample's weights, a byte a layer; absent, no layer. */
   weights?: number[]
+  /** The physical material of the whole terrain; absent, none is named. */
   physicalMaterial?: TerrainPhysicalMaterial
   /** Each component's physical material, `null` for none; absent, none names one. */
   componentMaterials?: (TerrainPhysicalMaterial | null)[]
@@ -59,6 +64,7 @@ export interface SavedTerrain {
   loadingRange?: number
   /** A terrain without collision; absent, it has one. */
   collision?: false
+  /** The rank of the terrain's material in `materials`. */
   material: number
 }
 

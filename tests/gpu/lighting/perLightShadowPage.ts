@@ -15,6 +15,7 @@ import { settleBy } from '../world/proofWorld.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import {
   beyondNoiseOf,
+  darkenedApartOf,
   darkenedBy,
   whereTheyDiffer,
   type Reading,
@@ -59,6 +60,9 @@ async function image({ castShadow, shadowOnePassProjection, without }: Case, lab
     exposureApplyPhysicalCamera: false,
     shadowOnePassProjection,
     shadowRayCountLocal: 1,
+    // The masks as the projections write them, 0 or 1: the denoise turns an edge into shares between, each path's in its own
+    // format — the packed lanes rounded to sixteenths after every pass, the per-light layer's root kept in eight bits.
+    shadowDenoise: false,
     // Four fresh worlds are read before any holds: their images are compared on one phase of the noise.
     freezeTemporalSequences: true,
     ...without,
@@ -190,6 +194,7 @@ export async function run(): Promise<Reading> {
   return {
     errors: [],
     darkened: { onePass: darkenedBy(onePass, open), perLight: darkenedBy(perLight, open) },
+    darkenedApart: darkenedApartOf(onePass, perLight, open, onePassTimeline.width),
     against: { differing: differentPixels, maxChannelError },
     where: whereTheyDiffer(onePass, perLight, open),
     warmPerLight: {

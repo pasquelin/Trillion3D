@@ -68,23 +68,48 @@ export const runChanged = (
   mask: ExposureMeterMaskImage | undefined,
 ) => curve !== run.curve || mask !== run.mask || readingDiffers(EXPOSURE_RULES, run.used, now)
 
-/** Notes the image `input` in `run`: the next image's seconds are measured from its clock, and a
- *  held exposure counts as one, so that a switch to a measuring method adapts over a normal frame
- *  from the exposure shown. */
-export function noteImage(run: MeterRun, input: MeterInput) {
-  run.clock = input.clock
-  run.seen = input.cut
-  run.curve = input.curve
-  run.mask = input.mask
+/** What an image tells the meter's memory (`MeterRun`): its clock, its cut, its curve table, its
+ *  mask and its settings, copied as it is encoded (`takeNote`) — the input is rewritten by the next
+ *  image —, noted once it is submitted (`noteImage`). */
+export type MeterNote = Pick<MeterRun, 'seen' | 'clock' | 'curve' | 'mask' | 'used'>
+
+/** A note of no image. */
+export const meterNote = (): MeterNote => ({
+  seen: undefined,
+  clock: 0,
+  curve: undefined,
+  mask: undefined,
+  used: {} as ExposureValues,
+})
+
+/** What the image `input` tells the meter, copied into `note`. */
+export function takeNote(note: MeterNote, input: MeterInput) {
+  note.clock = input.clock
+  note.seen = input.cut
+  note.curve = input.curve
+  note.mask = input.mask
+  Object.assign(note.used, input.settings)
+}
+
+/** Notes in `run` the image `note` was taken of, once it is submitted: the next image's seconds are
+ *  measured from its clock, and a held exposure counts as one, so that a switch to a measuring method
+ *  adapts over a normal frame from the exposure shown. An image dropped is never noted: the next one
+ *  moves from the last that ran. */
+export function noteImage(run: MeterRun, note: MeterNote) {
+  run.clock = note.clock
+  run.seen = note.seen
+  run.curve = note.curve
+  run.mask = note.mask
   run.images++
-  Object.assign(run.used, input.settings)
+  Object.assign(run.used, note.used)
 }
 
 /**
  * The writer of the meter's uniform of each image, sent to its buffer `uniform`: the seconds of the
- * world's time since the last image (0 for the first), whether the exposure jumps (the first image
- * or a cut), the pre-exposure the image holds its light multiplied by. It answers the rows of
- * half-resolution pixels the histogram's measure dispatches.
+ * world's time since the last image noted (0 for the first), whether the exposure jumps (the first
+ * image or a cut), the pre-exposure the image holds its light multiplied by. It answers the rows of
+ * half-resolution pixels the histogram's measure dispatches. The image is noted once it is submitted
+ * (`noteImage`), not here.
  */
 export function meterWriter(device: Pick<GPUDevice, 'queue'>, uniform: GPUBuffer, run: MeterRun) {
   const words = new Float32Array(METER_PARAMS.words),
@@ -100,7 +125,6 @@ export function meterWriter(device: Pick<GPUDevice, 'queue'>, uniform: GPUBuffer
     written.masked = input.mask !== undefined
     written.curved = input.curved
     writeMeterParams(words, ints, written)
-    noteImage(run, input)
     // The update this image runs rewrites the exposure buffer: what a held exposure wrote is no longer in it.
     run.inBuffer = false
     device.queue.writeBuffer(uniform, 0, words)
@@ -119,7 +143,8 @@ const next = new Float32Array(HELD_WORDS)
  * compensation; then the scale shown over the pre-exposure `preExposure`, a local mean of 1 and the
  * middle grey. The next measuring image starts from it. Only the words that differ from the ones
  * `run` last wrote go up — from the first to the last of them, in one write — and none while the
- * buffer still holds them: a held exposure that does not change does no work on the GPU.
+ * buffer still holds them: a held exposure that does not change does no work on the GPU. Returns
+ * whether it wrote.
  */
 export function writeHeld(
   device: Pick<GPUDevice, 'queue'>,
@@ -138,8 +163,9 @@ export function writeHeld(
       if (first === HELD_WORDS) first = k
       last = k
     }
-  if (last < 0) return
+  if (last < 0) return false
   run.written.set(next)
   run.inBuffer = true
   device.queue.writeBuffer(buffer, first * 4, next, first, last - first + 1)
+  return true
 }

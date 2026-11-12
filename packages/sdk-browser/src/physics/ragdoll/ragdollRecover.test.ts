@@ -37,7 +37,9 @@ test('a mode set during a recovery ends it: limp again, its bones are drawn on i
 
 test("a mode set during a recovery ends it: 'animated', its bones are the animation's at once (no module)", () => {
   const { page, ragdoll, model, animated } = recovering()
+  assert.ok(!ragdoll.is('animated'), 'recovering')
   ragdoll.mode = 'animated'
+  assert.ok(ragdoll.is('animated'), 'its mode set, the recovery is over')
   page.frame()
   ragdoll.parts.forEach(({ bone }, k) =>
     assert.deepEqual(localOf(model.bone(bone)!), animated[k], `bone ${bone} is the animation's`),
@@ -55,7 +57,9 @@ test('recover blends the fallen pose back into the animation, which it is at the
   assert.notDeepEqual(fallen, animated, 'fallen, its bones are its bodies')
   ragdoll.recover(0.5)
   assert.equal(ragdoll.mode, 'animated')
+  assert.ok(!ragdoll.is('animated'), 'recovering, it is not the animation’s alone yet')
   world.run(15)
+  assert.ok(!ragdoll.is('animated'), 'nor a quarter of a second in')
   const midway = ragdoll.parts.map(({ bone }) => localOf(model.bone(bone)!))
   assert.notDeepEqual(midway, animated, 'a quarter of a second in, it is still on its way')
   assert.notDeepEqual(midway, fallen, 'and no longer where it lay')
@@ -64,6 +68,7 @@ test('recover blends the fallen pose back into the animation, which it is at the
     assert.deepEqual(localOf(model.bone(bone)!), animated[k], `bone ${bone} is the animation's`),
   )
   assert.ok(!ragdoll.fallen, 'animated, it has not fallen')
+  assert.ok(ragdoll.is('animated'), 'its blend done, it is the animation’s alone')
 })
 
 // A clip writes the bones before the ragdoll's frame, every frame: a ragdoll at rest draws its

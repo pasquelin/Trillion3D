@@ -1,5 +1,6 @@
 // The scene trace's culling pass (`sceneCullPass.ts`): encoded each image under every mode, for a ray's walk reads the boxes it writes;
-// nothing before its kernel lands, and every placement then stays in, its box not known.
+// nothing before its kernel lands, and every placement then stays in, its box not known; the copies' kernel for a table that holds
+// their words, once it landed, its groups made again and the swap told, which an accumulation restarts at.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -24,4 +25,54 @@ test('the words and the boxes are written each image, none before the kernel lan
   assert.equal(encode(5), true)
   assert.equal(encode(), true, 'each image')
   assert.equal(gpu.computePasses.length, 2)
+})
+
+test('a table that holds the copies’ words is culled by the copies’ kernel once it landed, by the plain one meanwhile; one without them by the plain one', async () => {
+  const gpu = fakeDevice()
+  const { device } = gpu
+  const buffer = (usage: number) => device.createBuffer({ size: 256, usage })
+  const bound = {
+    params: buffer(GPUBufferUsage.UNIFORM),
+    table: buffer(GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST),
+    views: { nodes: {}, frames: {}, worlds: {}, tree: {} } as unknown as DagReadTables,
+  }
+  const groups = createCullGroups()
+  let swaps = 0
+  const swapped = () => void swaps++
+  const encode = (copies: boolean) =>
+    encodeSceneCull(device, device.createCommandEncoder(), groups, bound, 3, copies, swapped)
+  // The groups the last pass set: made again for the pipeline it runs.
+  const groupsSet = () =>
+    gpu.computePasses
+      .at(-1)!
+      .commands.filter(([name]) => name === 'setBindGroup')
+      .map(([, args]) => (args as unknown[])[1])
+  // The program the last pass set: the copies' measures a copy at its whole copy's centre.
+  const copiesRan = () => {
+    const [, [pipeline]] = gpu.computePasses
+      .at(-1)!
+      .commands.find(([name]) => name === 'setPipeline')! as [string, [GPUComputePipeline]]
+    const { module } = pipeline as unknown as { module: { code: string } }
+    return module.code.includes('stCopyCullDistance')
+  }
+  encode(false)
+  await new Promise((done) => setTimeout(done, 0))
+  assert.equal(encode(true), true, 'the plain kernel while the copies’ one compiles')
+  assert.equal(copiesRan(), false)
+  const plainGroups = groupsSet()
+  assert.equal(swaps, 0)
+  await new Promise((done) => setTimeout(done, 0))
+  assert.equal(encode(true), true)
+  assert.equal(copiesRan(), true, 'landed: the copies’ kernel')
+  assert.equal(swaps, 1, 'told once: an accumulation restarts')
+  const copiesGroups = groupsSet()
+  assert.equal(copiesGroups.length, 2)
+  for (let g = 0; g < 2; g++)
+    assert.notEqual(copiesGroups[g], plainGroups[g], `group ${g} made again`)
+  encode(true)
+  assert.equal(swaps, 1, 'the same kernel: none told')
+  groupsSet().forEach((group, g) => assert.equal(group, copiesGroups[g], `group ${g} kept`))
+  assert.equal(encode(false), true)
+  assert.equal(copiesRan(), false, 'a table without the copies’ words: the plain kernel')
+  assert.equal(swaps, 2)
 })

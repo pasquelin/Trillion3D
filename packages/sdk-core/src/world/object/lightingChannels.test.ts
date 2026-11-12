@@ -18,7 +18,7 @@ test('an object is in channel 0 alone by default, and a write takes a whole set'
   wall.lightingChannels = same
   assert.notEqual(wall.lightingChannels, same, 'the set held is the engine’s, not the page’s')
   for (const bad of [{ channel1: true }, null, 3, { channel0: 1, channel1: 0, channel2: 0 }]) {
-    assert.throws(() => (wall.lightingChannels = bad as never), RangeError)
+    assert.throws(() => (wall.lightingChannels = bad as never), TypeError)
     assert.deepEqual(wall.lightingChannels, same, 'a refused write changes nothing')
   }
 })
@@ -37,8 +37,8 @@ test('a copy takes the channels, and a copy of a default node is in the default 
 test('the owner switches are off by default, booleans, and copied with the node', () => {
   const hands = box()
   assert.deepEqual([hands.ownerNoSee, hands.onlyOwnerSee], [false, false])
-  assert.throws(() => (hands.ownerNoSee = 1 as never), RangeError)
-  assert.throws(() => (hands.onlyOwnerSee = 'yes' as never), RangeError)
+  assert.throws(() => (hands.ownerNoSee = 1 as never), TypeError)
+  assert.throws(() => (hands.onlyOwnerSee = 'yes' as never), TypeError)
   hands.ownerNoSee = true
   hands.onlyOwnerSee = true
   const other = box()

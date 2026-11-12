@@ -62,7 +62,8 @@ test("a gearbox the module cannot run is refused by name, and the module's own i
   refused({ clutch: 0 }, /clutch above 0/)
   refused({ shiftUpRPM: 2000, shiftDownRPM: 2000 }, /shiftDownRPM .* below shiftUpRPM/)
   refused({ shiftDownRPM: -1 }, /shiftDownRPM/)
-  // Jolt's own bounds on its engine and gearbox (`WheeledVehicleController`, its constructor).
+  // The physics module's own bounds on its engine and gearbox (`WheeledVehicleController`, its
+  // constructor).
   refused({ shiftDownRPM: 0 }, /shiftDownRPM above 0/)
   refused({ shiftUpRPM: VEHICLE_SPECS.car.maxRPM }, /shiftUpRPM below maxRPM/)
   refused({ maxRPM: 5000 }, /shiftUpRPM below maxRPM/)
@@ -72,9 +73,10 @@ test("a gearbox the module cannot run is refused by name, and the module's own i
   refused({ switchTime: -0.1 }, /switchTime of 0/)
   refused({ clutchReleaseTime: NaN }, /clutchReleaseTime of 0/)
   refused({ switchLatency: -1 }, /switchLatency of 0/)
-  // Jolt's own gearbox: five gears, 0.5 / 0.3 / 0.5 s, 4000 and 2000 rpm; and none at all in a shift.
-  const jolt = { gears: [2.66, 1.78, 1.3, 1, 0.74], shiftUpRPM: 4000, shiftDownRPM: 2000 }
-  assert.doesNotThrow(make('car', wheels, jolt))
+  // The physics module's own gearbox: five gears, 0.5 / 0.3 / 0.5 s, 4000 and 2000 rpm; and none
+  // at all in a shift.
+  const moduleGearbox = { gears: [2.66, 1.78, 1.3, 1, 0.74], shiftUpRPM: 4000, shiftDownRPM: 2000 }
+  assert.doesNotThrow(make('car', wheels, moduleGearbox))
   assert.doesNotThrow(
     make('car', wheels, { switchTime: 0, clutchReleaseTime: 0, switchLatency: 0 }),
   )

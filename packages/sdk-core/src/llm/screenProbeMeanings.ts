@@ -13,9 +13,9 @@ const PLACEMENT_AND_FILTER_MEANINGS = /* @__PURE__ */ (() =>
   ({
     screenProbes: `How a pixel gets its indirect light: from probes placed on the screen, one a tile of pixels, each tracing the screen, then the scene, then the world's bounce probes, filtered in space and time. A level sets the tile, the rays and the probes' format: ${levelRow('high')}; ${levelRow('ultra')}; ${levelRow('cinematic')}. off lights nothing the screen probes do (the pixels' indirect light is then black while the bounce is on), and the smooth quality preset writes the bounce off with it; the balanced preset is the high level with the irradiance field gathering the light (finalGatherMethod). true is the default level, false is off.`,
     screenProbeQuality:
-      "Scale on the screen probes' rays and tiles: the rays along a probe's side follow its square root (powers of two, 4 to 16); from 6 the tiles are halved, from 4 the jitter of the probes a pixel reads is.",
+      "Scale on the screen probes' rays and tiles: the rays along a probe's side follow its square root (powers of two, clamped to 4 to 16); from 6 the tiles are halved, from 4 the jitter of the probes a pixel reads is.",
     screenProbeUpdateSpeed:
-      "Scale on how fast the indirect light follows a change: the frames a pixel's history holds follow the inverse of its square root, read from 0.5 to 8.",
+      "Scale on how fast the indirect light follows a change: the frames a pixel's history holds follow the inverse of its square root, used from 0.5 to 8 (a value outside is clamped to it; the probes' budget follows it up to 4).",
     screenProbeAdaptiveFraction:
       "Share of the uniform probes the adaptive placement may add where a tile's probes do not cover a surface; 0 places none, above 1 is allowed.",
     screenProbeGatherScale:
@@ -39,9 +39,9 @@ const FILTER_MEANINGS = /* @__PURE__ */ (() =>
     screenProbeTemporal:
       "Whether a pixel's indirect light is blended with its history, reprojected through the last image's view; false, each image stands alone.",
     screenProbeDownsampleFactor:
-      "Pixels along a side of the tile one probe is placed on, from 4 to 64; a negative value takes the level's row.",
+      "Pixels along a side of the tile one probe is placed on, used from 4 to 64 (a value below 4 is raised to 4, and the rule takes up to 64); -1 takes the level's row.",
     screenProbeTracingResolution:
-      "Rays along a side of a probe's octahedron before the quality scales them, 4 to 16 (a power of two); a negative value takes the level's row.",
+      "Rays along a side of a probe's octahedron before the quality scales them, used from 4 to 16 (rounded up to a power of two; a value below 4 is raised to 4, and the rule takes up to 16); -1 takes the level's row.",
     screenProbeNumAdaptiveProbes:
       "Adaptive probes a tile may add (4 takes a 2 by 2 sample grid, 8 a 4 by 2, 16 or more a 4 by 4); a negative value takes the level's row.",
     screenProbeFullResolutionJitterWidth:

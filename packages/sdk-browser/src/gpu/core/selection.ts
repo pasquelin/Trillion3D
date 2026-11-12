@@ -224,6 +224,12 @@ export type GpuSelection = JoinedObject & {
   placementExtent(): readonly number[]
   /** Parks placement `world` — its root enters no descent queue — or takes it back. */
   parkWorld(world: number, parked: boolean): void
+  /** Placement `world`, parked while it waits on its hand-over, `held` of its pages resident, walked
+   *  by the camera's cut for the pages its view reads and never drawn, or let go when `asking` is
+   *  false (`../../geometry/dag/asking.ts`): the revision of the list it entered at — or was asked
+   *  again at, holding more pages resident than as it was last asked for —, none while the list is
+   *  full, for a placement drawn, or let go. */
+  askWorld(world: number, asking: boolean, held?: number): number | undefined
   /** Writes placement `world`'s root mark word (`ClusterRoot.mark`, its reach above, `rootMark`). */
   markWorld(world: number, mark: number): void
   /** Placement `world` is drawn at `distance` from now on, at every distance when none
@@ -239,6 +245,15 @@ export type GpuSelection = JoinedObject & {
   /** Whether a placement the cut holds names a draw distance: the casters and the rays take the
    *  draw distances only then. */
   readonly drawDistances: boolean
+  /** The session draws copies of models' instances that fade, their placements' records in
+   *  `records`: the cut culls such a copy at its whole copy's centre from the image its variant is
+   *  made on and the placement tree's leaves hold those centres (`../../geometry/dag/cutCopies.ts`),
+   *  its group following `records` when they are remade. */
+  drawCopies(records: GPUBuffer): void
+  /** Placement `w`'s record moved the point it is culled at by its draw distance (a copy that fades
+   *  took or left its fade group, or its copy's centre moved): its leaf of the placement tree is
+   *  written again before the next cut (`../../placement/tree/treeLeavesWgsl.ts`). */
+  cullPointMoved(w: number): void
   /** The bits of a view's filter (`SelectionUniforms.filter`) held in the cut's `work`, where its
    *  kernels and the sun's casters read them: the buffer and the word they start at, or none for
    *  a view that filters none (`../../geometry/dag/viewFilterRegion.ts`). */

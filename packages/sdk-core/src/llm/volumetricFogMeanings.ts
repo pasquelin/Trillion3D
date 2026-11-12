@@ -50,7 +50,7 @@ export const VOLUMETRIC_FOG_MEANINGS: Readonly<Record<VolumetricFogField, string
   localFogVolumeMaxVolumeDensity:
     "The most extinction, per metre, a local fog volume gives a cell of the fog's volume: the density at the bottom of its height law can grow so large that the volume's history leaks; 1 by default, 0 or more.",
   localFogVolumeStartDistance:
-    'The distance from the eye, in metres, before which no local fog volume shows, whatever its own start distance; 10 by default, held to at least 0.1.',
+    'The distance from the eye, in metres, before which no local fog volume shows, whatever its own start distance; 10 by default, used from 0.1 up (a value below is raised to 0.1).',
   localFogVolumeMaxCount:
     'The most local fog volumes a view draws, the farthest and the lowest in priority dropped; 32 by default, held to 1 to 256.',
   localFogVolumeTileSize:

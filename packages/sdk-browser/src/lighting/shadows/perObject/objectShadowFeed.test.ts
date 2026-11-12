@@ -114,3 +114,31 @@ test('the casters follow the nodes’ shadow flags and the blend items’ list',
   assert.notEqual(translucentCastersOf(rt, true), held)
   assert.equal(translucentCastersOf(rt, true).length, 1)
 })
+
+test('a node a class move gave another generation casts once, by the root and the surface it draws now, found again at each park and move back', () => {
+  const node = new Object3D()
+  node.castShadow = true
+  const box = [-1, -1, -1, 1, 1, 1]
+  const pane = { transparent: true, transparentShadow: true, blending: 'normal' }
+  const roots = [
+    { localBox: box, pages: [{ drawSource: { node } }], retired: true },
+    { localBox: box, pages: [{ drawSource: { node } }], retired: false },
+  ]
+  const items = [
+    { drawSource: { node }, surface: pane, retired: true },
+    { drawSource: { node }, surface: {}, retired: false },
+  ]
+  const blendState = { blendGpu: items, retireRevision: 0 }
+  const rt = { layout: { selectionRoots: roots }, blendState } as never
+  assert.equal(translucentCastersOf(rt, false).length, 0, 'the pane it no longer wears asks none')
+  // The move back: the pane's generation drawn again, the other parked — every count the same.
+  items[0].retired = roots[0].retired = false
+  items[1].retired = roots[1].retired = true
+  blendState.retireRevision++
+  const casters = translucentCastersOf(rt, false)
+  assert.deepEqual(
+    casters.map(({ rank }) => rank),
+    [0],
+    'its pane asks again: one caster, the root drawn',
+  )
+})

@@ -128,6 +128,10 @@ takes its direct light from a volume built each image (`lighting/translucency/`)
   (`encodeTranslucencyVolume`, `lighting/translucency/frame.ts`).
 - Asking for the volume after opening rebuilds programs (`grantGraphs`; a layout field,
   `session/world/repaint.ts`).
+- The volume's passes are the device's programs, made once (`lighting/translucency/volumePrograms.ts`):
+  a blended layer lit from it that a running session gains compiles them before it joins
+  (`prepareTranslucencyVolume`), and the image it joins in holds none; the injection that reads the
+  sampled lighting's samples is started where first read, the plain one serving until it lands.
 
 One compute pass each image (`lighting/translucency/gpu.ts`), after the shadow maps and the opaque
 surfaces (`frame/render/surfaceLighting.ts`), before the blends, in four steps.

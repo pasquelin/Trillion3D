@@ -16,6 +16,8 @@ import {
   plainLength3,
   subVector3,
   writeCrossVector3,
+  writeDividedVector3,
+  writeDividedVector3From,
   writeNormalizedVector3,
   writeVector3,
 } from './vector.ts'
@@ -209,4 +211,41 @@ test("the fresh tuples hold subVector3's and crossVector3's bits, on every kind"
     }
   assertBits(cross([0, 0, 1], [0, 0, 1]), crossVector3([0, 0, 0], [0, 0, 1], [0, 0, 1]))
   assertBits(subtract([NaN, 0, -0], [0, 0, 0]), [NaN, 0, -0])
+})
+
+/** Vectors down every branch of the divided write: unit (its square sum exactly 1), plain, below
+ *  the length rule's band, past it, zero, of −0s, with a NaN, with an infinity. */
+const DIVIDED = [
+  [0, 0, 1],
+  [1.5, -2.25, 3.125],
+  [1e-160, 2e-160, -3e-160],
+  [1e200, -2e200, 3e200],
+  [0, 0, 0],
+  [-0, 0, -0],
+  [Number.NaN, 1, 2],
+  [Number.POSITIVE_INFINITY, 1, -2],
+]
+
+test('the divided write read from an array writes, bit for bit, what the one handed its numbers writes', () => {
+  // Every bit, a NaN's sign among them.
+  const bits = (a: Float64Array) => Array.from(new BigUint64Array(a.buffer))
+  for (const vector of DIVIDED)
+    for (const negated of [false, true]) {
+      const v = Float64Array.from([7, ...vector, 7]),
+        [x, y, z] = [v[1], v[2], v[3]],
+        what = `${vector}${negated ? ', negated' : ''}`
+      const want = new Float64Array(6),
+        got = new Float64Array(6)
+      if (negated) writeDividedVector3(want, 2, -x, -y, -z)
+      else writeDividedVector3(want, 2, x, y, z)
+      writeDividedVector3From(got, 2, v, 1, negated)
+      assert.deepEqual(bits(got), bits(want), what)
+      // Written over the vector it reads.
+      const read = Float64Array.from(v),
+        wanted = Float64Array.from(v)
+      writeDividedVector3From(read, 1, read, 1, negated)
+      if (negated) writeDividedVector3(wanted, 1, -x, -y, -z)
+      else writeDividedVector3(wanted, 1, x, y, z)
+      assert.deepEqual(bits(read), bits(wanted), `${what}, in place`)
+    }
 })

@@ -5,10 +5,12 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
 
 1. Invalidation: one stale over the previous frame's maps, dispatch sized on the GPU. A moved,
    added or removed instance stales the pages of its previous and new bounds. A diff over the
-   placements (`shadows/casters/castDiffWgsl.ts`, `castDiff.ts`; a thread a placement, run when
-   the scene's revision moved or a placement's word was written) compares each placement's world
-   box and mobility word (`placement/roots/rootBoxes.ts`) with the last seen and appends boxes to
-   the changes' list (`shadows/casters/castChanges.ts`).
+   placements (`shadows/casters/castDiffWgsl.ts`, `castDiff.ts`; run when the scene's revision moved
+   or a placement's word was written, a thread a placement listed: the roots whose boxes the roots
+   pass derived, the words the upload wrote, the arrivals — every placement once a list cannot say,
+   `castDiffList.ts`) compares each placement's world box and mobility word
+   (`placement/roots/rootBoxes.ts`) with the last seen and appends boxes to the changes' list
+   (`shadows/casters/castChanges.ts`).
    - Leaves or arrives: names its box. Static, first move: box left in the static layer, box
      entered in the dynamic.
    - Moving: both ends in the dynamic layer; a map using the receiver cover leaves them out.
@@ -81,9 +83,10 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
 
    **Software raster of the small clusters** (`softwareRaster`, `hardwareRasterEdgePixels`;
    `render/renderSoftwareWgsl.ts`). A cluster whose longest edge (`GpuSelection.edges` times its
-   placement's greatest scale) spans at most `hardwareRasterEdgePixels` pixels at the nearest
-   point of its level of detail's sphere (whole sphere where vertices move) is software, unless
-   its box crosses the map's near or far plane, it is tessellated, or it is a voxel row or a line
+   placement's greatest scale) spans at most `hardwareRasterEdgePixels` pixels (held to 64, the
+   camera's rule: `softwareEdgePixels`) at the nearest point of its level of detail's sphere
+   (whole sphere where vertices move) is software, unless its box crosses the map's near or far
+   plane, it is tessellated, or it is a voxel row or a line
    (`vsmRenderSoftware`). Its records hold a window of up to eight pages a side, page table words
    laid by the bin in the sorted list's end (four to a line; short of room the window is lost and
    the overflow flag is raised), and come first. After the bin, in the same compute pass, the
@@ -120,13 +123,14 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
 
 7. Post render (`vsm/pageManagementEncode.ts:encodeVsmAfterRaster`): the raster's marks folded into
    the pages' words, the static layer of the pages that drew it merged into slice 0, then the edge
-   bounds of every page the frame cleared, drew or merged built from slice 0 — its nearest and its
+   bounds of every page of a sun's map the frame cleared, drew or merged built from slice 0 — its nearest and its
    farthest depth every 4×4 texels, two words a tile, an eighth of a slice (`vsm/edgeBoundsWgsl.ts`,
-   `physicalPagesWgsl.ts:edgeBuild`, listed by `selectMerges` from the pages' drawn bits); a frame
-   that wrote no page lists none and builds nothing, and a word never built reads as no bound. Then
+   `physicalPagesWgsl.ts:edgeBuild`, listed by `selectMerges` from the pages' drawn bits and their map's kind); a frame
+   that wrote no sun's page lists none and builds nothing, and a word never built reads as no bound. Then
    projection into the suns' and local lights' masks (`projection/projectionPass.ts`,
-   `projection/projectionWgsl.ts`, `trace/traceWgsl.ts`): a light of no ray answers each pixel's
-   filtered window from those bounds where they decide it, and reads its sixteen taps elsewhere
+   `projection/projectionWgsl.ts`, `trace/traceWgsl.ts`): a sun of no ray answers each pixel's
+   filtered window from those bounds where they decide it, and reads its sixteen taps elsewhere; a
+   local light of no ray reads its taps at every pixel
    ([Reading the shadow](reading-the-shadow.md#reading-the-shadow)).
 8. The lighting pass reads the masks; the frame end copies counters back a few frames late
    (`lighting/shadows/vsm/frame/vsmFrameEnd.ts`).

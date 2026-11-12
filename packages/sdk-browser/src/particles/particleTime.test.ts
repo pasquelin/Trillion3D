@@ -1,7 +1,8 @@
 // An effect's clock on the WebGPU step and the handle (`emitterSet.ts`): a warm-up's steps encoded
-// round after round in the image's one pass, their words in one write; a restart, or time skipped
-// ahead, empties the pool's window by the queue; a paused pool is drawn and holds the image; the
-// handle's advance and restart ask the next image.
+// round after round in the image's one pass, each round its arena's plan, windows, births and
+// bound, their words in one write; a restart, or time skipped ahead, empties the pool's window by
+// the queue; a paused pool is drawn and holds the image; the handle's advance and restart ask the
+// next image.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
@@ -67,19 +68,20 @@ test('WebGPU: a warm-up’s steps go round after round in the image’s pass, th
   late.advance(1 / 60)
   const { dispatches, labels, log, offsets } = frame([late, early])
   // The image's step of the one, three steps of a fifteenth for the other's warm-up: the first
-  // round both, the next two the warm-up alone.
-  assert.deepEqual(log, [
-    ...['main', '•', '•', 'emit', '•', '•', 'bound', '•', '•'],
-    ...['main', '•', 'emit', '•', 'bound', '•'],
-    ...['main', '•', 'emit', '•', 'bound', '•'],
-  ])
+  // round both, the next two the warm-up alone — each round one dispatch a kind, whatever its pools.
+  const round = ['plan', '•', 'main', '•', 'emit', '•', 'bound', '•']
+  assert.deepEqual(log, [...round, ...round, ...round])
   assert.equal(dispatches, 12)
   assert.deepEqual(
     offsets,
-    [0, 256, 0, 256, 0, 256, 512, 512, 512, 768, 768, 768],
-    'each round at its step’s words',
+    [0, 256, 256, 256, 768, 1024, 1024, 1024, 1280, 1536, 1536, 1536],
+    'each round its sets’ heads, then its entries from their first',
   )
-  assert.deepEqual(labels, ['params', 'steps'], 'its modules, then every step’s words at once')
+  assert.deepEqual(
+    labels,
+    ['arena state', 'arena dispatches', 'arena params', 'steps'],
+    'its window emptied and its modules written once, then every step’s words at once',
+  )
   assert.equal(early.ahead, 0)
 })
 
@@ -92,14 +94,14 @@ test('WebGPU: a restart, and time skipped ahead, empty the pool’s window by th
   pool.restart()
   pool.liveFor = 0
   const restarted = frame([pool, emitter.pool])
-  assert.deepEqual(restarted.labels.slice(0, 2), ['state', 'window dispatch'])
+  assert.deepEqual(restarted.labels.slice(0, 2), ['arena state', 'arena dispatches'])
   assert.deepEqual(
     [...new Uint32Array(writtenBytes(restarted.writes[0]).slice().buffer)],
     [4, 0, 0, 0, 0, 0, 0, 0],
     'a disc’s vertices, no instance, from slot 0',
   )
   emitter.advance(30)
-  assert.deepEqual(frame([pool, emitter.pool]).labels, ['state', 'window dispatch', 'steps'])
+  assert.deepEqual(frame([pool, emitter.pool]).labels, ['arena state', 'arena dispatches', 'steps'])
 })
 
 test('a paused pool is drawn as it stands and lets the image be held', () => {

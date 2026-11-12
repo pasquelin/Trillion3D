@@ -4,14 +4,19 @@
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
 import { wgslStruct } from '../../../../math/src/wgsl/decl.ts'
 
-/** The image's step: the acceleration in the particles' frame and the time; the ring's births —
- *  first slot, count, capacity, the workgroups of the births `bound` folds — and the first birth's
- *  number; where the emitter stood at the last step (`stood`) and stands now (`stands`), its turn and the
- *  velocity a newborn inherits, all in the particles' frame; the pool's word in the image's counts
- *  (`poolCount.ts`); the hash's seed; the wind in the particles' frame and the curl noise's drift, in
- *  lattice cells; the view's clip matrix from the particles' frame and its inverse, and the size the
- *  image is drawn in at the top left of the scene's depth (`drawnWidth`, `drawnHeight`, in the
- *  room the vectors leave), which a colliding step reads the depth by (`collisionWgsl.ts`). */
+/** The image's step of one pool, an entry of its arena's round (`arena.ts`, `stepEncode.ts`): the
+ *  acceleration in the particles' frame and the time; the ring's births — first slot, count,
+ *  capacity, the workgroups of the births `bound` folds — and the first birth's number; where the
+ *  emitter stood at the last step (`stood`) and stands now (`stands`), its turn and the velocity a
+ *  newborn inherits, all in the particles' frame; the pool's word in the image's counts, or
+ *  `NO_TALLY` (`poolCount.ts`); the hash's seed; the wind in the particles' frame and the curl noise's
+ *  drift, in lattice cells; the size the image is drawn in at the top left of the scene's depth
+ *  (`drawnWidth`, `drawnHeight`, in the room the vectors leave), which a colliding step reads the
+ *  depth by (`collisionWgsl.ts`); then where the pool lies in its arena — its member, the first of
+ *  its slots, of its partial windows and of its curves' and its mesh's rows in the tables —, the
+ *  first workgroup of its births in its set's dispatch (`emitStart`), and its set's starts in the
+ *  partials (`setStart`) and entries (`setCount`). Padded to a slot of 256 bytes: a set's entries
+ *  are bound from their first at a dynamic offset. */
 const STEP_FIELDS = [
   ['acceleration', 'vec3f'],
   ['dt', 'f32'],
@@ -30,8 +35,15 @@ const STEP_FIELDS = [
   ['drawnWidth', 'f32'],
   ['pan', 'vec3f'],
   ['drawnHeight', 'f32'],
-  ['clip', 'mat4x4f'],
-  ['unclip', 'mat4x4f'],
+  ['member', 'u32'],
+  ['base', 'u32'],
+  ['partials', 'u32'],
+  ['emitStart', 'u32'],
+  ['setStart', 'u32'],
+  ['setCount', 'u32'],
+  ['curves', 'u32'],
+  ['mesh', 'u32'],
+  ['room', 'array<vec4f,6>'],
 ] as const
 export const STEP = fieldLayout('Step', STEP_FIELDS)
 export const STEP_STRUCT = wgslStruct('Step', [], STEP.wgsl)
@@ -80,3 +92,23 @@ const PARAMS_FIELDS = [
 ] as const
 export const PARAMS = fieldLayout('Params', PARAMS_FIELDS)
 export const PARAMS_STRUCT = wgslStruct('Params', [], PARAMS.wgsl)
+
+/** A colliding pool's view of an image (`collisionWgsl.ts`): the view's clip matrix from the pool's
+ *  frame and its inverse, a slot of its own beside its step's, read through its set's scene depth
+ *  group. */
+export const SIGHT = fieldLayout('Sight', [
+  ['clip', 'mat4x4f'],
+  ['unclip', 'mat4x4f'],
+] as const)
+export const SIGHT_STRUCT = wgslStruct('Sight', [], SIGHT.wgsl)
+
+/** One set's head in a round of an arena (`planWgsl.ts`): its first entry among the round's and
+ *  their count, where its starts lie in the partials, and its dispatch's slot in the arena's
+ *  arguments. */
+export const SET_HEAD = fieldLayout('SetHead', [
+  ['first', 'u32'],
+  ['count', 'u32'],
+  ['starts', 'u32'],
+  ['args', 'u32'],
+] as const)
+export const SET_HEAD_STRUCT = wgslStruct('SetHead', [], SET_HEAD.wgsl)

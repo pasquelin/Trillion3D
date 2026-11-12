@@ -14,8 +14,8 @@ import {
   DISC_TOPOLOGY,
   DISC_VERTICES,
   particleDrawShader,
-  PARTICLE_STATE_HEAD,
 } from '../../../packages/sdk-browser/src/particles/gpu/particlesWgsl.ts'
+import { ARENA_HEAD_BYTES } from '../../../packages/sdk-browser/src/particles/gpu/stateWgsl.ts'
 import {
   DRAW,
   DRAW_FLOATS,
@@ -45,13 +45,14 @@ const LIST = new Uint16Array([0, 1, 2, 2, 1, 3])
 
 type Blend = 'additive' | 'premultiplied'
 
-/** The particles' state: the window — `DISCS` instances from slot 0 — then each disc alive, at a
- *  random place in a 2 m cube, of a random age and life, a radius of 0.15 m and a warm colour. */
+/** The particles' state, an arena's of one pool (`arena.ts`): its window, the first member's —
+ *  `DISCS` instances from slot 0 —, then each disc alive, at a random place in a 2 m cube, of a
+ *  random age and life, a radius of 0.15 m and a warm colour. */
 function stateWords() {
   const next = lcgRandom(755),
-    words = new ArrayBuffer(PARTICLE_STATE_HEAD + DISCS * PARTICLE_FLOATS * 4)
+    words = new ArrayBuffer(ARENA_HEAD_BYTES + DISCS * PARTICLE_FLOATS * 4)
   new Uint32Array(words, 0, 8).set([DISC_VERTICES, DISCS])
-  const slots = new Float32Array(words, PARTICLE_STATE_HEAD)
+  const slots = new Float32Array(words, ARENA_HEAD_BYTES)
   for (let i = 0; i < DISCS; i++) {
     const life = 1 + next(),
       at = i * PARTICLE_FLOATS

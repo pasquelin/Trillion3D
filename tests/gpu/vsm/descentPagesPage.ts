@@ -5,10 +5,13 @@
 // device of its own: one as it ships, whose shadow views visit a cell only where a page they draw can
 // need what it holds (`traversalWgsl.ts`, `vsmDescentCellDraws`), and one under the diagnostic GPU
 // variant `descent-cells-untested`, whose class kernels are never dispatched — every cell untested, the
-// descent of before. Neither opens a world: the proof draws each frame itself, and nothing it draws
-// reads a clock. (The prefiltered distant shadow redraws its suns' maps every frame and its
-// history never holds, so no held image compares two engines: its levels' cell test is proved on its
-// shipped text, `descentCellPages.test.ts`.) After
+// descent of before. Neither opens a world: the proof draws each frame itself. Both draw at one
+// fixed exposure, on one phase of the noise: the automatic exposure adapts by the world's time
+// between two images, the wall clock where the engine has no world (`takeGraphClocks`), so each
+// engine's image would show where its adaptation stood when it held, and a noise follows the
+// image's number, which the hold of each may reach apart. (The prefiltered distant shadow redraws
+// its suns' maps every frame and its history never holds, so no held image compares two engines:
+// its levels' cell test is proved on its shipped text, `descentCellPages.test.ts`.) After
 // each step both read their pages back by their virtual address: what the pool holds under each
 // mapped page of the table, both layers, to the bit, the image, and the cells their shadow views
 // rejected (the descent's rejection count, its placements' and nodes' left out on both engines).
@@ -28,6 +31,7 @@ import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { HELD_WITHIN, image, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runtimeKeepingEngine } from '../../kit/device/pagesRuntime.ts'
 import * as K from '../../kit/device/sharedSceneProof.ts'
+import { untag } from '../../kit/fakeDevice/fakeWebgpuDevice.ts'
 
 /** The descent's count of what it rejects, and its test of a cell (`placementTreeWgsl.ts`): both
  *  engines count the cells alone. */
@@ -134,7 +138,8 @@ type DescentEngine = {
 }
 
 /** `device` made an engine's, under `variant`: its descent's modules count the cells alone (`COUNTED`);
- *  its descent's readout kept as it is made. */
+ *  its descent's readout kept as it is made, known by its label without the session's tag
+ *  (`sessionHandle.ts` joins it to every label the engine writes). */
 function patchDevice(device: GPUDevice, variant?: DescentEngine['variant']): DescentEngine {
   const engine: DescentEngine = { patched: 0, variant }
   const create = device.createShaderModule.bind(device)
@@ -147,7 +152,7 @@ function patchDevice(device: GPUDevice, variant?: DescentEngine['variant']): Des
   const buffer = device.createBuffer.bind(device)
   device.createBuffer = (descriptor) => {
     const made = buffer(descriptor)
-    if (descriptor.label === 'vsm.descent.out') engine.out = made
+    if (untag(descriptor.label) === 'vsm.descent.out') engine.out = made
     return made
   }
   return engine
@@ -183,6 +188,10 @@ async function play(device: GPUDevice, events: unknown[], engine: DescentEngine)
       viewport: [...VIEWPORT],
       shadowMaxPhysicalPages: 1024,
       diagnosticGpuVariant: engine.variant,
+      // One exposure and one phase of the noise on both engines, whenever each holds.
+      exposureMethod: 'manual',
+      exposureApplyPhysicalCamera: false,
+      freezeTemporalSequences: true,
     } as Parameters<typeof K.engine>[3],
     factory,
   )

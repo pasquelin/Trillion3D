@@ -8,13 +8,17 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { DIVISOR_FLOOR, FAR_VALUE } from '../../../../math/src/wgsl/constants.ts'
 
-/** The group and binding of the scene's depth a colliding step reads. */
+/** The group of the scene's depth a colliding step reads, and of its sights — the view's clip
+ *  from each pool's frame and its inverse (`SIGHT`), its set's from their first at a dynamic
+ *  offset —; the pool stepped holds its own in `sight`. */
 export const DEPTH_GROUP = 1
-export const DEPTH_BINDING_TEXT = `@group(${DEPTH_GROUP}) @binding(0) var sceneDepth: texture_depth_2d;`
+export const DEPTH_BINDING_TEXT = `@group(${DEPTH_GROUP}) @binding(0) var sceneDepth: texture_depth_2d;
+@group(${DEPTH_GROUP}) @binding(1) var<storage, read> sights: array<Sight>;
+var<private> sight: Sight;`
 
 /** The scene's point at depth texel `texel` of the image drawn `size` texels at the depth's top
- *  left (`Step.drawnWidth`, `drawnHeight`), clamped within it, in the pool's frame (`Step.unclip`),
- *  and its clip `w` (`Step.clip`): where the depth holds no surface (the sky's, at infinity), a `w`
+ *  left (`Step.drawnWidth`, `drawnHeight`), clamped within it, in the pool's frame (`Sight.unclip`),
+ *  and its clip `w` (`Sight.clip`): where the depth holds no surface (the sky's, at infinity), a `w`
  *  past every bound (`FAR_VALUE`) — as Unreal's sky depth —, so a particle under the sky or beside
  *  it collides with nothing. */
 export const SCENE_POINT_WGSL = wgslBlock(
@@ -24,10 +28,10 @@ export const SCENE_POINT_WGSL = wgslBlock(
 fn scenePoint(texel: vec2i, size: vec2f, s: Step) -> vec4f {
   let at = clamp(texel, vec2i(0), vec2i(size) - 1);
   let ndc = vec2f(1.0, -1.0) * ((vec2f(at) + 0.5) / size * 2.0 - 1.0);
-  let h = s.unclip * vec4f(ndc, textureLoad(sceneDepth, at, 0), 1.0);
+  let h = sight.unclip * vec4f(ndc, textureLoad(sceneDepth, at, 0), 1.0);
   if (abs(h.w) <= DIVISOR_FLOOR) { return vec4f(0.0, 0.0, 0.0, FAR_VALUE); }
   let p = h.xyz / h.w;
-  return vec4f(p, (s.clip * vec4f(p, 1.0)).w);
+  return vec4f(p, (sight.clip * vec4f(p, 1.0)).w);
 }`,
 )
 
@@ -51,7 +55,7 @@ export const COLLISION_TEXT = /* wgsl */ `{
   let reach = length(moved);
   let radius = p.shape.x * params.collide.z + params.collide.w;
   let ahead = x0 + select(vec3f(0.0), moved / reach, reach > 0.0) * radius;
-  let c = s.clip * vec4f(ahead, 1.0);
+  let c = sight.clip * vec4f(ahead, 1.0);
   let ndc = c.xy / c.w;
   let size = vec2f(s.drawnWidth, s.drawnHeight);
   if (reach > 0.0 && c.w > 0.0 && all(abs(ndc) <= vec2f(1.0))) {
@@ -62,7 +66,7 @@ export const COLLISION_TEXT = /* wgsl */ `{
     let bounds = params.collideBounds;
     if (abs(at.w - c.w) < bounds && max(abs(right.w - at.w), abs(down.w - at.w)) <= bounds) {
       // The plane faces the view: against the axis its depth grows along (the clip's \`w\` row).
-      let forward = vec3f(s.clip[0].w, s.clip[1].w, s.clip[2].w);
+      let forward = vec3f(sight.clip[0].w, sight.clip[1].w, sight.clip[2].w);
       var n = normalize(cross(right.xyz - at.xyz, down.xyz - at.xyz));
       n = select(n, -n, dot(n, forward) > 0.0);
       let distance = dot(n, x0 - at.xyz);

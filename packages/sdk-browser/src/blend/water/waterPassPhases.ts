@@ -16,7 +16,8 @@ import {
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { encodeWaterSun } from '../../lighting/shadows/vsm/frame/vsmWaterSun.ts'
 import { encodeFieldWaterSun } from '../../lighting/shadows/classic/fieldShadow/fieldShadowWater.ts'
-import { drawBlendRuns, sharedBlendGroup } from '../draw.ts'
+import { drawBlendRuns } from '../draw.ts'
+import { waterBlendGroup } from './waterBlendGroups.ts'
 import { emptyGroup } from '../transmission/distortionGroups.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { WATER_GROUP, WATER_TILE_PIXELS } from './waterLayout.ts'
@@ -84,11 +85,11 @@ export function encodeDepthPrepass(f: WaterFrame) {
     },
   })
   pass.setViewport(0, 0, width, height, 0, 1)
-  // The variant for a world with exclusion volumes reads the table in the depth pass: the water's group, an empty one at the reflection's
-  // place (the depth runs before the lights, the reflection may not be made).
+  // The variant for a world with exclusion volumes reads the table in the depth pass: the table's group alone at the water's place, an
+  // empty one at the reflection's (the depth runs before the lights, the reflection may not be made).
   if (f.exclusions) {
     pass.setBindGroup(REFLECTION_GROUP, emptyGroup(device))
-    pass.setBindGroup(WATER_GROUP, f.exclusions.shade)
+    pass.setBindGroup(WATER_GROUP, f.exclusions.table)
   }
   const drawn = drawBlendRuns(
     rt,
@@ -263,7 +264,8 @@ export function encodeShading(f: WaterFrame) {
     f.device,
     pass,
     { at: (rank) => f.pipelines.shade(rank, !prepass) },
-    { water: 'only' },
+    // The part of the blend group the shading reads (`waterBlendLayout`).
+    { water: 'only', group: waterBlendGroup(f.rt, f.device, 'shade') },
   )
   pass.end()
   if (f.settings.singleLayerWaterVelocityOutputPass !== 'none' && !velocityInPrepass(f))
@@ -339,9 +341,9 @@ export function encodeComposite(f: WaterFrame) {
     colorAttachments: [colour(f.hdrView, false)],
   })
   pass.setViewport(0, 0, f.width, f.height, 0, 1)
-  pass.setBindGroup(0, sharedBlendGroup(rt, device))
+  pass.setBindGroup(0, waterBlendGroup(rt, device, 'composite'))
   bindForwardReflection(pass, rt, skyLightReadOf(rt))
-  pass.setBindGroup(WATER_GROUP, f.exclusions?.composite ?? waterCompositeGroup(device, targets))
+  pass.setBindGroup(WATER_GROUP, waterCompositeGroup(device, targets))
   pass.setPipeline(pipeline)
   if (f.tiledComposite) pass.drawIndirect(targets.tileArgs, 0)
   else pass.draw(3)

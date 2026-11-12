@@ -52,6 +52,16 @@ test('a default gives way to the declaration of its name that replaces it, in ei
   assert.throws(() => wgslModule(caller, own, other), /'twice' declared twice/)
 })
 
+test('a default fragment gives way to the fragment of its name that replaces it, in its place', () => {
+  const plain = wgslBlock('RECORD', [], 'struct R{a:u32,}', { weak: true })
+  const named = wgslBlock('RECORD', [], 'struct R{a:u32,b:f32,}')
+  const reader = wgslFn('readB', [named], 'fn readB(r:R)->f32{return r.b;}')
+  const user = wgslFn('readA', [plain], 'fn readA(r:R)->u32{return r.a;}')
+  assert.equal(wgslModule(user), written(plain, user), 'alone, it stands')
+  assert.equal(wgslModule(user, reader), written(named, user, reader), 'met first, replaced there')
+  assert.equal(wgslModule(reader, user), written(named, reader, user), 'met after, skipped')
+})
+
 test('a dependency cycle is refused', () => {
   // Frozen declarations cannot point back at themselves; one built by hand can.
   const a: { name: string; kind: 'fn'; deps: WgslDecl[]; text: string } = {

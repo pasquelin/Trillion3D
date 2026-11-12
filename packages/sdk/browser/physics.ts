@@ -85,6 +85,7 @@ export type {
 export type { PhysicsStats } from '../../sdk-browser/src/physics/protocol.ts'
 export type {
   Ragdoll,
+  RagdollActOptions,
   RagdollDamping,
   RagdollEvent,
   RagdollGetUpClips,
@@ -101,6 +102,12 @@ export type {
   RagdollTuning,
   RagdollWeapon,
 } from '../../sdk-browser/src/physics/ragdoll/ragdollTypes.ts'
+export { RAGDOLL_ACT_NAMES, RAGDOLL_ACTS } from '../../sdk-core/src/physics/ragdoll/ragdollActs.ts'
+export type {
+  RagdollActName,
+  RagdollActSpec,
+  RagdollActTake,
+} from '../../sdk-core/src/physics/ragdoll/ragdollActs.ts'
 export {
   RAGDOLL_BEHAVIOURS,
   RAGDOLL_CALLS,

@@ -182,7 +182,11 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  waited for. A session that cannot trace — opening, lost, disposed — answers `null`. */
   castRay(ray: Ray, filter?: RayFilter, bounds?: RayReach): Promise<EngineHit | null>
   /** Current GPU image, bottom-left origin, read back without stalling a frame: the one the last
-   *  flush read when it is still current. */
+   *  flush read when it is still current, else the image last submitted, a frame dropped since
+   *  included. Never an image no frame composed: targets made again at the canvas's size read the
+   *  image the canvas still shows until one is submitted; at another size, or before any image, one
+   *  is drawn first, `CAPTURE_NOT_READY` if it composes none, as while targets are asked the held
+   *  way. */
   capture(): Promise<Uint8Array>
   /** Stands the main view for a reference capture until its release (`../../frame/reference/referenceStand.ts`): render scale
    *  1, no temporal antialiasing, the hold asking no term owed to a clock, its draws forced, the exposure settled then
@@ -307,13 +311,15 @@ export interface EngineContext extends SettingOptions {
   /** Image pixels per CSS pixel, read each frame: the host's `pixelRatio`, which a resize may
    *  change. A line's `linewidth` counts CSS pixels, so a line keeps its look when the pixel ratio changes. */
   pixelRatio?: () => number
-  /** The world's time, in seconds, read at each image (`MeasuredWorldOptions.worldClock`): what the
-   *  automatic exposure adapts on, the difference between two images, and what the `time` of a
-   *  material graph reads (`materials/graph/clocks.ts`). Absent, the image clock. */
-  worldClock?: () => number
-  /** The real seconds the world's frames lived (`MeasuredWorldOptions.realClock`): the image's own
-   *  clock where it is the world's (`worldImageClock`), running on while the world is paused. */
-  realClock?: () => number
+  /** The world's time, in seconds, in its slot `[0]`, read in place at each image
+   *  (`MeasuredWorldOptions.worldClock`): what the automatic exposure adapts on, the difference
+   *  between two images, and what the `time` of a material graph reads
+   *  (`materials/graph/clocks.ts`). Absent, the image clock. */
+  worldClock?: Float64Array
+  /** The real seconds the world's frames lived, in its slot `[0]` (`MeasuredWorldOptions.realClock`):
+   *  the image's own clock where it is the world's (`worldImageClock`), running on while the world
+   *  is paused. */
+  realClock?: Float64Array
   /** The world's record of why each image was drawn or held (`MeasuredWorldOptions.why`), written
    *  by the hold only while a reader is open (`../../diagnostic/why/image.ts`). */
   why?: WhyRecord

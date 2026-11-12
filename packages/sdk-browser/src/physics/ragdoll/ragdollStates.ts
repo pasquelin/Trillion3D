@@ -55,7 +55,7 @@ export function createRagdollStates(capacity: number, ids: { of(id: number): Mad
     // A record of a ragdoll the page gave back to the animation since: nothing to draw.
     if (!m || m.mode === RAGDOLL_MODE.animated) return false
     statusFloat[0] = floats[at + 2]
-    m.ragdoll._told(statusWord[0])
+    m.ragdoll._told(statusWord[0], words[at + 3])
     const key = keyOf(m),
       kept = earlier && keptBefore(words[at], befores![at]) ? earlier : null
     if (!steps2.recordAt(key, m, floats, at + RAGDOLL_STATE_WORDS, kept, byKey[key] !== m))

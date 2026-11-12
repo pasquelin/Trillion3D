@@ -49,6 +49,7 @@ import { surfaceHitReads } from '../../surfaceCache/frame.ts'
 import { surfaceHitCardsEntries } from '../../surfaceCache/hitWgsl.ts'
 import { surfaceCacheLightOf } from '../../surfaceCache/light.ts'
 import { sceneRaysOf } from '../../surfaceCache/lighting/surfaceLighting.ts'
+import { lightingPhase } from '../../surfaceCache/lighting/phase.ts'
 import { rayFogBindEntries } from '../rayFog.ts'
 import { frontStamp } from '../frontLayer.ts'
 import { reflectionGroup, reflectionLightView } from '../group.ts'
@@ -291,7 +292,11 @@ function writeParams(
   const words = new Uint32Array(RTT_PARAMS.words)
   const floats = new Float32Array(words.buffer)
   const P = RTT_PARAMS.at
-  words.set([textures.trace[0], textures.trace[1], textures.block, rt.run.frame & 0xffff], P.size)
+  // The rays' noise turns on the lighting's phase: a view at rest holds the canonical one.
+  words.set(
+    [textures.trace[0], textures.trace[1], textures.block, lightingPhase(rt) & 0xffff],
+    P.size,
+  )
   const flags =
     (tracedRefractionOn(v) ? RTT_FLAG.refraction : 0) |
     (v.rayTracedTranslucencySampleTranslucentReflectionInReflections

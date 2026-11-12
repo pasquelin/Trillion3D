@@ -98,6 +98,8 @@
     "check:structure": "tsc -p tsconfig.core.json --noEmit",
     "check:types:browser": "tsc -p tsconfig.browser.json --noEmit",
     "check:sdk-facade": "node scripts/sdkApi/generate-sdk-facade.ts --check",
+    "check:rule-meanings": "node scripts/sdkApi/rule-meanings.ts --check",
+    "generate:rule-meanings": "node scripts/sdkApi/rule-meanings.ts",
     "generate:shared-rules": "node scripts/build/generate-shared-rules.ts",
     "check:shared-rules": "node scripts/build/generate-shared-rules.ts --check",
     "generate:material-reads": "node scripts/build/generate-material-reads.ts",

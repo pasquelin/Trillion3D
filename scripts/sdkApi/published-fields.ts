@@ -134,6 +134,8 @@ export const NAMED: Readonly<Record<SettingUnit, RegExp>> = {
 /** The numbers whose meaning names a unit they are not counted in, and what they are: each held
  *  to standing, to having no unit and to naming one still, so the list cannot outlive a field. */
 export const NOT_COUNTED: Readonly<Record<string, string>> = {
+  'BLOOM_SCHEMA.convolution.properties.bufferScale':
+    "a share of the image's width, its sentence naming the 6.7 % each side",
   'OBJECT_DEFAULTS_SCHEMA.fields.Material.specularIntensity':
     'an input from 0 to 1, its sentence naming the 4 % and 8 % it reflects',
   'OBJECT_DEFAULTS_SCHEMA.fields.Light.intensity':
@@ -148,12 +150,16 @@ export const NOT_COUNTED: Readonly<Record<string, string>> = {
     "radians per pixel, which Unreal's EUnit has no unit for (a look's sensitivity: Unspecified)",
   'PARTICLE_EMITTER_SCHEMA.properties.timeScale': 'seconds of the effect per second: a ratio',
   'RAGDOLL_SCHEMA.reflexes.balance': 'a reflex from 0 to 1, its sentence naming its reach',
-  'RAGDOLL_SCHEMA.reflexes.writhe': 'a reflex from 0 to 1, its sentence naming its fade',
-  'RAGDOLL_SCHEMA.reflexes.getUp': 'a reflex from 0 to 1, its sentence naming its wait',
   'RAGDOLL_SCHEMA.reflexes.stagger': 'a reflex from 0 to 1, its sentence naming its speeds',
+  'RAGDOLL_SCHEMA.reflexes.windmill':
+    'a reflex from 0 to 1, its sentence naming the fall it waits for and its rates',
   'SEQUENCE_SCHEMA.curve.properties.keys.items.properties.arriveWeight':
     'a length in the plane of seconds and values: no one unit',
   'SKY_SCHEMA.heightFog.falloff': 'per metre, an inverse length no EUnit counts',
+  'SKY_SCHEMA.heightFog.secondLayer.properties.falloff':
+    'per metre, an inverse length no EUnit counts',
+  'SKY_SCHEMA.heightFog.volumetric.properties.glow':
+    'light for each metre a ray crosses, a rate no EUnit counts',
   'SKY_SCHEMA.clouds.placement': 'tiles, then a turn about the vertical: no one unit for its four',
   'WORLD_SETTINGS_SCHEMA.streamingMinRequests.property':
     'a count, its sentence naming its 2 % step',
@@ -162,7 +168,7 @@ export const NOT_COUNTED: Readonly<Record<string, string>> = {
   'WORLD_SETTINGS_SCHEMA.animationBankTimeScale.property': "a scale of the world's seconds",
   'WORLD_SETTINGS_SCHEMA.temporalResurrectionFrames.property': 'a count of frames and their bytes',
   'WORLD_SETTINGS_SCHEMA.shadowDistanceScale.property': "a factor on a light's metres",
-  'WORLD_SETTINGS_SCHEMA.contactShadowBendMaxLights.property': 'a count of lights and their bytes',
+  'WORLD_SETTINGS_SCHEMA.contactShadowMaxLights.property': 'a count of lights and their bytes',
   'WORLD_SETTINGS_SCHEMA.shadowClipmapFirstLevel.property':
     'a level, its sentence naming its reach',
   'WORLD_SETTINGS_SCHEMA.shadowClipmapLastLevel.property': 'a level, its sentence naming its reach',

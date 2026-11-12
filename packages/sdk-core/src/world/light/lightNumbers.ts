@@ -11,6 +11,7 @@ import { LOCAL_NUMBERS } from '../../scene/light/validateLamp.ts'
 import { LIGHT_NUMBER_RULES } from '../../scene/light/lightNumberRules.ts'
 import { BARN_DOOR_DEFAULT_LENGTH, BARN_DOOR_FLAT_ANGLE } from '../../scene/light/lightBarnDoor.ts'
 import { resolveSetting, resolveSettings, type SettingRules } from '../../contracts/settingRules.ts'
+import { defineChecked, fieldKind } from '../fields/fieldCheck.ts'
 import { listen, type Observed } from '../observed.ts'
 import type { Light } from './light.ts'
 import type { LightParameters } from './lightParameters.ts'
@@ -137,23 +138,44 @@ export function lightChanged(light: Light) {
   light._link?.content(light)
 }
 
-/** Defines each of `names` as an accessor of `proto` over the values `valuesOf` gives for a light:
- *  a write is noted on the light and reaches the world at once. */
+/** Defines a light's field `name` on `proto` as an accessor checked as a write by name checks it
+ *  (`defineChecked`): `read` gives it of a light, `hold` holds a value checked already, then the
+ *  write is noted on the light and reaches the world at once — what its unchecked store does too. */
+export function defineLightField<V>(
+  proto: Light,
+  name: string,
+  read: (light: Light) => unknown,
+  hold: (light: Light, value: V) => void,
+) {
+  defineChecked(
+    proto,
+    'Light',
+    name,
+    function (this: Light) {
+      return read(this)
+    },
+    function (this: Light, value: V) {
+      hold(this, value)
+      lightChanged(this)
+    },
+  )
+}
+
+/** Defines each of `names` as an accessor of `proto` over the values `valuesOf` gives for a light,
+ *  checked as a write by name checks it (`defineChecked`): a write is noted on the light and reaches
+ *  the world at once. */
 export function defineWritable<Name extends string, Value>(
   proto: Light,
   names: readonly Name[],
   valuesOf: (light: Light) => Record<Name, Value>,
 ) {
   for (const name of names)
-    Object.defineProperty(proto, name, {
-      get(this: Light) {
-        return valuesOf(this)[name]
-      },
-      set(this: Light, value: Value) {
-        valuesOf(this)[name] = value
-        lightChanged(this)
-      },
-    })
+    defineLightField(
+      proto,
+      name,
+      (light) => valuesOf(light)[name],
+      (light, value: Value) => (valuesOf(light)[name] = value),
+    )
 }
 
 /** Defines each key of `getters` as a read-only property of `proto`, the value its getter gives for
@@ -248,13 +270,22 @@ export function ruledLightSettings<Parameters extends object>(
   const defaults = Object.freeze(resolveSettings(rules, {})) as Record<string, Scalar>
   const group = scalarGroup(names, defaults)
   const states = lightStates<Record<string, Scalar>>(group.fresh, () => [])
+  // A light's field by name is given as its check gives it, its switch read by its rule (`checkValue`,
+  // its maker's or its accessor's); any other setting read by its rule here. Told once a name.
+  const read = Object.fromEntries(
+    names.map((name) => [
+      name,
+      fieldKind('Light', name) === undefined
+        ? (value: unknown) => resolveSetting(rules[name]!, value as never) as Scalar
+        : (value: unknown) => value as Scalar,
+    ]),
+  )
   return {
     take(light: Light, p: Parameters) {
       if (!only(light)) return
       const named = p as Record<string, Scalar | null | undefined>
       for (const name of names)
-        if (named[name] !== undefined)
-          states.of(light)[name] = resolveSetting(rules[name], named[name] as never) as Scalar
+        if (named[name] !== undefined) states.of(light)[name] = read[name]!(named[name])
     },
     copy(light: Light, source: Light) {
       const from = states.peek(source)
@@ -267,16 +298,13 @@ export function ruledLightSettings<Parameters extends object>(
     },
     fromRecord: (record: SceneLight) => group.fromRecord(record) as Parameters,
     define(proto: Light) {
-      for (const [name, rule] of Object.entries(rules))
-        Object.defineProperty(proto, name, {
-          get(this: Light) {
-            return states.of(this)[name]
-          },
-          set(this: Light, value: Scalar) {
-            states.of(this)[name] = resolveSetting(rule, value as never) as Scalar
-            lightChanged(this)
-          },
-        })
+      for (const name of names)
+        defineLightField(
+          proto,
+          name,
+          (light) => states.of(light)[name],
+          (light, value: Scalar) => (states.of(light)[name] = read[name]!(value)),
+        )
     },
   }
 }

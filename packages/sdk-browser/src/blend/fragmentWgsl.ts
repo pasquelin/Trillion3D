@@ -38,22 +38,27 @@ import { oitCollectWgsl } from './oit/oitWgsl.ts'
 import { OIT_DEPTH_FOLDED_WGSL } from './objectShadow/objectShadowSelfWgsl.ts'
 
 /** A blend layer's prologue and the lights it reads (`blendLayer`, `blendLightsSet`, `blendLights`). */
-const blendLayerText = (o: StageOptions) => `${BLEND_DIAGNOSTIC}
+const blendLayerText = (o: StageOptions) => `${blendDiagnosticText(o.shade.copies === true)}
 // A blend layer's surface, its stages' one prologue after their derivatives \`g\`: \`kept\` false for
 // a fragment the material rejects (\`blendKeeps\`), or a dashed line's gap (\`lineDash\`: its distance
 // along the line rides the first coordinate), or a clear one (\`blendClear\`), which the stage discards
-// before anything else is read; else its lobes begun and its surface (\`blendSurface\`).
+// before anything else is read; else its surface begun (\`blendLayerBegin\`).
 struct BlendLayer{kept:bool,s:BlendSurface,}
 // Whether the fragment lays nothing: a layer weighed by its opacity, of none. A decal is mostly that,
 // and each layer of them would light the pixel for nothing.
 fn blendClear(in:VSOut,base:vec4f)->bool{return (${modeIs('normal', 'additive')})&&blendAlpha(in,base)<=0.0&&!${materialFlagOf('sky')};}
+// The surface of a fragment its stage keeps, of base sample \`base\`: its lobes begun, then its surface
+// (\`blendSurface\`). A blend layer's (\`blendLayer\`) and the single-layer water's (\`waterFragment\`).
+fn blendLayerBegin(in:VSOut,front:bool,g:BlendGrads,base:vec4f)->BlendSurface{
+ blendPhysicalBegin(in,g);
+${stageLobes(o) && o.graphs ? ' blendGraphLobes(g.graph);\n' : ''} return blendSurface(in,front,g,base);
+}
 fn blendLayer(in:VSOut,front:bool,g:BlendGrads)->BlendLayer{
  var l:BlendLayer;
  let base=blendBase(in,g);
  if(!blendKeeps(in,base,front)||!lineDash(in.uv.x,in.alphaAo.zw)||blendClear(in,base)){return l;}
- blendPhysicalBegin(in,g);
-${stageLobes(o) && o.graphs ? ' blendGraphLobes(g.graph);\n' : ''} l.kept=true;
- l.s=blendSurface(in,front,g,base);
+ l.kept=true;
+ l.s=blendLayerBegin(in,front,g,base);
  return l;
 }
 // The layer's surface model, thin back, merged coat, declared specular and lobes, set before any light, bounce or
@@ -285,8 +290,12 @@ export const blendFragmentWgsl = (
  *  (`blendDiagnosticCode`), in place of the lit surface: the x-ray view's edges, every other view's
  *  colour the opaque resolve's (`diagnosticColor`), of the cluster word and triangle the vertex
  *  stage passed. Every fragment stage of the runs that colours a
- *  diagnostic view reads it. */
-const BLEND_DIAGNOSTIC = `fn blendDiagnosticOut(in:VSOut,s:BlendSurface,deltas:vec3f)->BlendOut{
+ *  diagnostic view reads it. Where the barycentric weights carry a fourth lane, what a copy of a
+ *  model's instances carries (`copies`, `copyLane.ts`), their derivatives `deltas` carry it too, and
+ *  the edges read the first three. */
+const blendDiagnosticText = (
+  copies: boolean,
+) => `fn blendDiagnosticOut(in:VSOut,s:BlendSurface,deltas:${copies ? 'vec4f' : 'vec3f'})->BlendOut{
   if(s.alpha<=0.01){discard;}
   let mode=blendDiagnosticCode(uni.viewFlags);
   // The x-ray view: the wire colour at the coverage of the barycentrics' edges,
@@ -294,7 +303,7 @@ const BLEND_DIAGNOSTIC = `fn blendDiagnosticOut(in:VSOut,s:BlendSurface,deltas:v
   // colour, premultiplied by its coverage as the pass blends it. The opaque edges are drawn over the
   // image after this pass (\`../visibility/xray.ts\`).
   if(mode==${DIAGNOSTIC_VIEWS.xray.code}u){
-   let coverage=wireframeEdge(in.bary,deltas);
+   let coverage=wireframeEdge(${copies ? 'in.bary.xyz,deltas.xyz' : 'in.bary,deltas'});
    if(coverage==0.0){discard;}
    return BlendOut(vec4f(diagnosticWireColor(false)*coverage,coverage),s.request,vec4f(1.0),vec4f(0.0));
   }

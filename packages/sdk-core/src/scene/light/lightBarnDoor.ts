@@ -11,10 +11,13 @@ import { unused } from './validateBasics.ts'
  * the most; from `BARN_DOOR_FLAT_ANGLE` up they lie folded on the face's plane and shade nothing, a rect's default.
  */
 export interface SceneLightBarnDoor {
-  /** Rect only: the angle, in degrees from 0 to 90, between each barn door and the face's normal; from 88 up the doors
-   *  shade nothing; absent, 88. */
+  /** Rect only: the angle, in degrees from 0 to 90, its four barn doors open away from the face's
+   *  normal (`SceneLight.barnDoorAngle`): the doors shade the face from the points they stand
+   *  between it and, 0 narrowing the beam the most; from 88 up they lie flat and shade nothing.
+   *  Takes a number from 0 to 90. @defaultValue 88 */
   barnDoorAngle?: number
-  /** Rect only: the length of each barn door, in metres, at least 0; 0 shades nothing; absent, 0.2. */
+  /** Rect only: the length of each barn door, in metres, at least 0 (`SceneLight.barnDoorLength`);
+   *  0 shades nothing. Takes a finite number of at least 0. @defaultValue 0.2 */
   barnDoorLength?: number
 }
 
@@ -27,10 +30,17 @@ export const BARN_DOOR_DEFAULT_LENGTH = 0.2
 /** The rules of a rect's doors (`lightNumberRules.ts`): an angle from 0 to `BARN_DOOR_MAX_ANGLE`
  *  degrees and a length of at least 0 metres. */
 export const BARN_DOOR_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    numberSetting('barnDoorAngle', BARN_DOOR_FLAT_ANGLE, [0, BARN_DOOR_MAX_ANGLE]),
-    nonNegativeSetting('barnDoorLength', BARN_DOOR_DEFAULT_LENGTH),
-  ]))()
+  rulesOf({
+    /** Rect only: the angle, in degrees from 0 to 90, its four barn doors open away from the face's
+     *  normal (`SceneLight.barnDoorAngle`): the doors shade the face from the points they stand
+     *  between it and, 0 narrowing the beam the most; from 88 up they lie flat and shade nothing.
+     *  Takes a number from 0 to 90. @defaultValue 88 */
+    barnDoorAngle: numberSetting('barnDoorAngle', BARN_DOOR_FLAT_ANGLE, [0, BARN_DOOR_MAX_ANGLE]),
+    /** Rect only: the length of each barn door, in metres, at least 0
+     *  (`SceneLight.barnDoorLength`); 0 shades nothing. Takes a finite number of at least 0.
+     *  @defaultValue 0.2 */
+    barnDoorLength: nonNegativeSetting('barnDoorLength', BARN_DOOR_DEFAULT_LENGTH),
+  }))()
 
 /** A rect's door angle in degrees: `BARN_DOOR_FLAT_ANGLE` when it names none. */
 const barnDoorAngleOf = (light: Pick<SceneLight, 'barnDoorAngle'>) =>

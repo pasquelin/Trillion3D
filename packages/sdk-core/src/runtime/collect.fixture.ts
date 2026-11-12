@@ -1,16 +1,10 @@
-// The collector, for the proofs that a value is let go of: one helper, whatever the package.
-import { getHeapStatistics, setFlagsFromString } from 'node:v8'
-import { runInNewContext } from 'node:vm'
+// The collector's proofs that a value is let go of and of what a path run each frame allocates, one
+// helper each, whatever the package; the collector itself (`gcOf`) read in the maths, whose tests
+// import nothing outside the package, and handed on from here.
+import { getHeapStatistics } from 'node:v8'
+import { gcOf } from '../../../math/src/collector.fixture.ts'
 
-/** The collector, called on demand: `--expose-gc` set at run time, then read in a new context. */
-export function gcOf() {
-  setFlagsFromString('--expose-gc')
-  try {
-    return runInNewContext('gc') as () => void
-  } catch (cause) {
-    throw new Error('no collector: this Node exposes no `gc` at run time', { cause })
-  }
-}
+export { gcOf }
 
 /** The collector `collectUntil` calls, read once. */
 let collector: (() => void) | undefined

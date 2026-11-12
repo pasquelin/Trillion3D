@@ -10,7 +10,7 @@ import {
 
 const defaults = () =>
   Object.fromEntries(
-    HIT_LIGHTING_RULES.map((rule) => [rule.field, rule.default]),
+    Object.values(HIT_LIGHTING_RULES).map((rule) => [rule.field, rule.default]),
   ) as unknown as HitLightingValues
 
 test('the defaults are the reference ones: off, soft shadows, sky light for standalone reflections only', () => {
@@ -36,8 +36,7 @@ test('the setting turns the pass on, a lighting mode forces every hit, the scala
 test('the reflection bounces default to one, a single ray with no mirror seen in a mirror, and are bounded by 64', () => {
   assert.equal(hitLightingOf(defaults()).bounces, 1)
   assert.equal(hitLightingOf({ ...defaults(), reflectionMaxBounces: 5 }).bounces, 5)
-  const rule = HIT_LIGHTING_RULES.find((r) => r.field === 'reflectionMaxBounces')
-  assert.deepEqual(rule && 'range' in rule && rule.range, [1, 64])
+  assert.deepEqual(HIT_LIGHTING_RULES.reflectionMaxBounces.range, [1, 64])
 })
 
 test('the refraction events default to none, need the project switch, and size the path in vertices', () => {
@@ -47,12 +46,8 @@ test('the refraction events default to none, need the project switch, and size t
   assert.deepEqual([hitLightingOf(traced).refractions, hitLightingOf(traced).vertices], [2, 9])
   const barred = { ...traced, reflectionRayTracedTranslucentRefractions: false }
   assert.deepEqual([hitLightingOf(barred).refractions, hitLightingOf(barred).vertices], [0, 3])
-  const rule = HIT_LIGHTING_RULES.find((r) => r.field === 'reflectionMaxRefractionBounces')
-  assert.deepEqual(rule && 'range' in rule && rule.range, [0, 63])
-  const project = HIT_LIGHTING_RULES.find(
-    (r) => r.field === 'reflectionRayTracedTranslucentRefractions',
-  )
-  assert.equal(project?.default, true)
+  assert.deepEqual(HIT_LIGHTING_RULES.reflectionMaxRefractionBounces.range, [0, 63])
+  assert.equal(HIT_LIGHTING_RULES.reflectionRayTracedTranslucentRefractions.default, true)
 })
 
 test('the screen probes and the radiance cache light their hits only in the mode that is hit lighting, not the reflections-only one, and only where it is allowed', () => {
@@ -82,6 +77,5 @@ test('the light grid defaults are the reference ones: 256 cells a side, 128 ligh
   const { lightGrid } = hitLightingOf(defaults())
   assert.deepEqual(lightGrid, { resolution: 256, maxCount: 128, axis: 3 })
   assert.equal(hitLightingOf({ ...defaults(), rayTracingLightGridAxis: 2 }).lightGrid.axis, 2)
-  const rule = HIT_LIGHTING_RULES.find((r) => r.field === 'rayTracingLightGridResolution')
-  assert.deepEqual(rule && 'range' in rule && rule.range, [1, 2048])
+  assert.deepEqual(HIT_LIGHTING_RULES.rayTracingLightGridResolution.range, [1, 2048])
 })

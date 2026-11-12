@@ -15,6 +15,7 @@ import { createCutOcclusion, type CutOcclusion } from './occlusion.ts'
 import { cutListCaps, limitedCaps, type CutListCaps } from './lists/cutListCaps.ts'
 import { createListFeedback, listOverflowMessage } from './lists/listFeedback.ts'
 import { createRequestSize, requestBounds, type RequestBounds } from './lists/requestSize.ts'
+import { createAskingRows } from './asking.ts'
 
 /** The DAG's GPU resources once made (`createDagResources`). */
 export type DagResources = NonNullable<Awaited<ReturnType<typeof createDagResources>>>
@@ -54,6 +55,7 @@ type CutParts = {
   share: number
   admit: CutAdmission
   bounds: RequestBounds
+  clipPlane: boolean
 }
 
 /** The cut over its parts: the resources, its readbacks and its lists' feedback. */
@@ -68,6 +70,9 @@ function assembleCut(parts: CutParts) {
     textures: rest.textures,
     own: rest.own,
     ...pipeline,
+    /** The project switch its text was made with (`dagSelectionShader`): its variant for a session
+     *  that draws copies is made with it too (`cutCopies.ts`). */
+    clipPlane: rest.clipPlane,
     occlusion: rest.occlusion,
     /** Destroys every buffer and texture the cut made and its pyramid. */
     release: rest.release,
@@ -84,8 +89,14 @@ function assembleCut(parts: CutParts) {
     requestSize: createRequestSize(bounds),
     /** The filter bits `work` holds for the cut in hand (`viewFilterRegion.ts`). */
     filterHeld: { bits: undefined as Uint32Array | undefined },
-    /** The casters' bits `work` holds for the sun's shadows (`viewFilterRegion.ts`, `holdViewFilter`). */
-    castersHeld: { bits: undefined as Uint32Array | undefined },
+    /** The casters' bits `work` holds for the sun's shadows, and where they lie in it, made at their
+     *  first hold for the cut's life (`viewFilterRegion.ts`, `holdViewFilter`). */
+    castersHeld: {
+      bits: undefined as Uint32Array | undefined,
+      region: undefined as { buffer: GPUBuffer; base: number } | undefined,
+    },
+    /** The rows waiting on their hand-over its camera asks for and never draws (`asking.ts`). */
+    asking: createAskingRows(rest.device, made.work, made.workLayout.asking),
   }
   // The frame's copies of the lists, read back in order: made last, within what the tables leave.
   const readbacks = createMainReadbacks(resources, made.readbackBytes)
@@ -189,6 +200,7 @@ export async function createDagResources(
       share,
       admit,
       bounds,
+      clipPlane,
     })
   } catch (error) {
     refused(error instanceof Error ? error.message : String(error))

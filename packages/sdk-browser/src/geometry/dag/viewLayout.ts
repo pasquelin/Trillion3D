@@ -86,6 +86,9 @@ const VIEW_FIELDS = [
   ['depthBuckets', 'u32'],
   ['bucketMinZ', 'f32'],
   ['bucketMaxZ', 'f32'],
+  // The rows waiting on their hand-over the camera's cut asks for and never draws, their list in
+  // `work` behind the frame counters: how many it holds, 0 for none (`asking.ts`, `shader/askingWgsl.ts`).
+  ['askCount', 'u32'],
 ] as const
 
 const LAYOUT = fieldLayout('Uniforms', VIEW_FIELDS)

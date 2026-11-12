@@ -13,7 +13,9 @@ import { isRecord, jsonJobOption, refusal } from './nameMatch.ts'
 
 /** The settings of one group as a host writes them. */
 export interface HairGroupOption {
+  /** Whether the group is drawn stable, so that it does not alias and may look thicker. */
   stableRasterization?: boolean | null
+  /** Whether the group takes the light of the surface under it, as skin does. */
   scatterSceneLighting?: boolean | null
 }
 

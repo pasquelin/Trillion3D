@@ -1,13 +1,20 @@
 // The edge bounds of the pool (`edgeBoundsWgsl.ts`), run from the shipped WGSL: the selection lists the
-// pages whose slice 0 the frame cleared, drew or merged, and no other; the build keeps the nearest and the
-// farthest word of every 4×4 texels of each, read back as their depths; a word never written, or one that
-// is no depth, is no bound.
+// pages of a sun's maps whose slice 0 the frame cleared, drew or merged, and no other; the build keeps the
+// nearest and the farthest word of every 4×4 texels of each, read back as their depths; a word never
+// written, or one that is no depth, is no bound. The frame dispatches the build by its own arguments, behind
+// the merge's.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
+import { pipelinesSettled } from '../../deferred/compileLedger.ts'
+import { encodeVsmAfterRaster } from './pageManagementEncode.ts'
+import { createVsmResources } from './resources.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
 import { f32Bits, fromF32Bits } from '../../../../../math/src/float/bits.ts'
+import { maxOf, minOf } from '../../../../../math/src/sequence/lists.ts'
 import { vsmPhysicalPageKernels } from './physicalPagesWgsl.ts'
 import { vsmLayout } from './layout.ts'
 import { VSM_EDGE_ARGS_WORD } from './edgeBoundsWgsl.ts'
@@ -23,9 +30,14 @@ const VSM = {
 const PAGE = K.VSM_PAGE_TEXELS
 const TILES = PAGE / 4
 
-/** The selection of a pool whose pages carry `flags` (`classic` maps or not): the merge's and the
- *  build's arguments, and the pages each lists. */
-function selected(flags: number[], classic = false) {
+/** The maps' records: a sun's level, then a spot's map. */
+const SUN = 0,
+  SPOT = 1
+const RECORDS = [{ lightKind: K.LIGHT_KIND_DIRECTIONAL }, { lightKind: K.LIGHT_KIND_SPOT }]
+
+/** The selection of a pool whose pages carry `flags`, held by a sun's map unless `maps` names one
+ *  (`classic` maps or not): the merge's and the build's arguments, and the pages each lists. */
+function selected(flags: number[], classic = false, maps: number[] = []) {
   const layout = vsmLayout({ coverMode: 'suns', fullMapCapacity: 1, poolPages: 256, classic })
   const clearArgs = [16, 0, 1, 0, 16, 0, 1, 0],
     listed = new Map<number, number>()
@@ -35,7 +47,8 @@ function selected(flags: number[], classic = false) {
     {
       ...K,
       vsm: { poolPages: flags.length },
-      vsmPoolPageInfo: flags.map((word) => ({ flags: word })),
+      vsmPoolPageInfo: flags.map((word, k) => ({ flags: word, mapId: maps[k] ?? SUN })),
+      vsmProjectionData: RECORDS,
       vsmClearArgs: clearArgs,
       vsmPagesToClearStore: (slot: number, page: number) => void listed.set(slot, page),
     },
@@ -50,7 +63,7 @@ function selected(flags: number[], classic = false) {
   }
 }
 
-test('the build lists every page the frame cleared, drew or merged, held and seen, and no other', () => {
+test('the build lists every page of a sun the frame cleared, drew or merged, held and seen, and no other', () => {
   const [W, D, S, U, V] = [
     K.VSM_PAGE_WANTED,
     K.VSM_META_DYNAMIC_DRAWN,
@@ -66,13 +79,15 @@ test('the build lists every page the frame cleared, drew or merged, held and see
     D, // held by no map
     W | V | D, // a map drawn whole into slice 0
     W | D | S,
+    W | D | S, // a spot's: no window of a local map reads its bounds (`vsmPcfEdge`)
   ]
-  const { merges, edges, args } = selected(pages)
+  const maps = [SUN, SUN, SUN, SUN, SUN, SUN, SUN, SPOT]
+  const { merges, edges, args } = selected(pages, false, maps)
   assert.deepEqual(edges, [0, 1, 5, 6])
-  assert.deepEqual(merges, [1, 6], 'the merges are the ones they were')
+  assert.deepEqual(merges, [1, 6, 7], 'the merges are the ones they were')
   assert.deepEqual(args.slice(VSM_EDGE_ARGS_WORD), [16, 4, 1, 0], 'the (16, pages, 1) of the build')
   // Classic maps take no filtered read: nothing is listed for them.
-  assert.deepEqual(selected(pages, true).edges, [])
+  assert.deepEqual(selected(pages, true, maps).edges, [])
 })
 
 /** The build over pool page `poolIndex` listed alone, its slice-0 words `word(x, y)`: its bounds' words. */
@@ -118,8 +133,8 @@ test('the build keeps the nearest and the farthest depth of every 4×4 texels of
         for (let x = 0; x < 4; x++) tile.push(depths[(4 * ty + y) * PAGE + 4 * tx + x]!)
       const at = read.vsmEdgeWord(poolIndex, [tx, ty])
       assert.equal(at, 2 * ((poolIndex * TILES + ty) * TILES + tx))
-      assert.equal(read.vsmEdgeNearest(bounds.get(at)!), Math.max(...tile), `nearest ${tx},${ty}`)
-      assert.equal(fromF32Bits(bounds.get(at + 1)!), Math.min(...tile), `farthest ${tx},${ty}`)
+      assert.equal(read.vsmEdgeNearest(bounds.get(at)!), maxOf(tile), `nearest ${tx},${ty}`)
+      assert.equal(fromF32Bits(bounds.get(at + 1)!), minOf(tile), `farthest ${tx},${ty}`)
     }
 })
 
@@ -137,4 +152,40 @@ test('a word never written is no bound, nor is a tile holding a word that is no 
     [read.vsmEdgeNearest(bounds.get(next)!), fromF32Bits(bounds.get(next + 1)!)],
     [0.5, 0.5],
   )
+})
+
+/** The indirect dispatches a frame's post render (`encodeVsmAfterRaster`) reads from the clears' arguments, on a set of
+ *  `classic` maps or not, once its pipelines are compiled: each kernel's entry and the byte its arguments start at. */
+async function afterRaster(classic: boolean) {
+  const fake = fakeDevice({
+    limits: { maxStorageBuffersPerShaderStage: 10, maxStorageBufferBindingSize: 1 << 27 },
+  })
+  const layout = { coverMode: 'suns', fullMapCapacity: 1, poolPages: 256, classic } as const
+  const res = createVsmResources(fake.device, layout)
+  const options = { stats: false, lruAllocation: false, fullClears: false }
+  const frame = {
+    ...{ device: fake.device, mapCount: 1 },
+    options: { ...options, skipDynamicInvalidation: false },
+  }
+  const encode = () => {
+    const steps = new ComputeRun().begin(fake.device.createCommandEncoder())
+    encodeVsmAfterRaster(steps, res, frame)
+    steps.end()
+  }
+  // The first frame asks the pipelines, which compile before the next.
+  encode()
+  await pipelinesSettled(fake.device)
+  encode()
+  return fake.dispatches
+    .filter(({ buffer }) => buffer === res.clearArgs)
+    .map(({ entryPoint, offset }) => [entryPoint, offset])
+}
+
+test('the merge reads the first set of the clears’ arguments, the build the set the selection counts its pages in', async () => {
+  // The selection counts the build's pages at `VSM_EDGE_ARGS_WORD + 1` (the first test): its groups' y.
+  assert.deepEqual(await afterRaster(false), [
+    ['vsmMergePages', 0],
+    ['vsmEdgeBuild', 4 * VSM_EDGE_ARGS_WORD],
+  ])
+  assert.deepEqual(await afterRaster(true), [['vsmMergePages', 0]], 'classic maps: no bound built')
 })

@@ -7,11 +7,10 @@
  * look — and what moves it are its modules (`./particleModules.ts`), which the GPU reads. The
  * processor never touches a particle.
  */
-import { GRAVITY_PRESETS } from '../physics/options.ts'
 import type { TranslucencyPass } from '../world/constants/index.ts'
 import type { XYZLike, XYZWLike } from '../world/math/likes.ts'
 import { EngineError } from '../contracts/cache.ts'
-import { checkModules, checkPlace } from './particleChecks.ts'
+import { checkModules, checkPlace, finiteRange } from './particleChecks.ts'
 import { floored, PARTICLE_TOPS } from './particleBounds.ts'
 import type {
   ParticleBirth,
@@ -30,6 +29,7 @@ import type {
 import { PARTICLE_BLENDS, ParticlePool, type ParticleBlend } from './particles.ts'
 import { poolShape, type ParticlePoolSpec } from './poolShape.ts'
 import { maxOf } from '../../../math/src/sequence/lists.ts'
+import { spawnRecord } from './spawnRecord.ts'
 
 /** What an emitter spawns with and moves its particles by: all of it can be changed while it lives
  *  (`ParticleEmitter.update`). */
@@ -71,10 +71,14 @@ export interface ParticleSpawn extends ParticleBirth, ParticleOverLife, Particle
   translucencyPass?: TranslucencyPass
   /** A volume the particles die in. */
   killVolume?: ParticleKillVolume
-  /** When the effect is culled: past a distance, or out of the view (`ParticleCulling`). */
+  /** When the effect is culled: past a distance, or out of the view (`ParticleCulling`). Read when
+   *  the emitter is made and at each `update`: written into after, with no `update`, it changes
+   *  nothing. */
   cull?: ParticleCulling
   /** The share of its rate and bursts spawned at each level of the world's effects quality
-   *  (`ParticleQualityShare`); all of it at every level by default. */
+   *  (`ParticleQualityShare`); all of it at every level by default. Read when the emitter is made
+   *  and at each `update`, as every option: written into after, with no `update`, it changes
+   *  nothing. */
   qualityShare?: ParticleQualityShare
   /** How its particles collide with the scene's depth (`ParticleCollision`); none, they pass
    *  through it. */
@@ -115,8 +119,8 @@ function checked(spawn: ParticleSpawn) {
   const { rate = 0, lifetime = 1, speed = 1, direction = [0, 1, 0], spread = 0 } = spawn
   if (!floored(rate, 'rate'))
     throw new Error('PARTICLE_RATE: a rate is a finite count of particles a second, 0 or more')
-  const [life, pace] = [rangeOf(lifetime), rangeOf(speed)]
-  if (!pace.every(Number.isFinite) || !life.every((x) => floored(x, 'lifetime')))
+  const life = finiteRange(lifetime) && rangeOf(lifetime)
+  if (!finiteRange(speed) || !life || !life.every((x) => floored(x, 'lifetime')))
     throw new Error(
       'PARTICLE_SPAWN: a lifetime is positive and a speed finite, as a number or [min, max]',
     )
@@ -246,21 +250,17 @@ function rewrites(patch: ParticleEmitterUpdate, was: ParticleSpawn) {
   return false
 }
 
-/** `spec` with what the pool reads of it resolved: its blend, its softness, its pass and the
- *  longest life, `most` — its place none: the pool's own (`ParticlePool.place`). */
+/** `spec` with what the pool reads of it resolved — its blend, its softness, its pass and the
+ *  longest life, `most` —, one shape whatever the page wrote (`spawnRecord`). */
 function resolved(spec: ParticleSpawn, most: number) {
-  const size = rangeOf(spec.size ?? 0.1)
+  const given = spec.size ?? 0.1,
+    size = rangeOf(given)
   const softness = spec.softness ?? maxOf(size)
-  if (!size.every((x) => floored(x, 'size')) || !floored(softness, 'softness'))
+  if (
+    !finiteRange(given) ||
+    !size.every((x) => floored(x, 'size')) ||
+    !floored(softness, 'softness')
+  )
     throw new Error('PARTICLE_SIZE: a particle has a finite positive size and softness')
-  return Object.freeze({
-    ...spec,
-    origin: undefined,
-    orientation: undefined,
-    acceleration: spec.acceleration ?? ([0, -GRAVITY_PRESETS.earth, 0] as const),
-    blend: spec.blend ?? 'additive',
-    softness,
-    translucencyPass: spec.translucencyPass ?? 'afterDepthOfField',
-    lifetimeMost: most,
-  })
+  return spawnRecord(spec, softness, most)
 }

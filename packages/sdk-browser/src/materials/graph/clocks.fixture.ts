@@ -11,15 +11,15 @@ type Clocked = { context: object; run: object }
  * `encode` run, its time stamped once it is submitted (`../../frame/render/gpuCut.ts`).
  */
 export function clockedView(rt: Clocked, clocks: GraphClocks = newGraphClocks()) {
-  let now = 1
-  const context = rt.context as { worldClock?: () => number }
+  const now = Float64Array.of(1)
+  const context = rt.context as { worldClock?: Float64Array }
   const run = rt.run as { graphClocks: GraphClocks; drawnTime: number }
-  context.worldClock = () => now
+  context.worldClock = now
   run.graphClocks = clocks
   run.drawnTime = Number.NaN
   return {
     /** Moves the world's time on by `seconds`. */
-    step: (seconds = 0.016) => void (now += seconds),
+    step: (seconds = 0.016) => void (now[0] += seconds),
     /** One image of the view: what `encode` gives. */
     image<T>(encode: () => T) {
       takeGraphClocks(clocks, context.worldClock, 0)

@@ -63,7 +63,6 @@ import { objectShadowContributor } from './vsmObjectShadow.ts'
 import { contributorsHoldKey, contributorsLocal, type MaskContributor } from './maskContributors.ts'
 import { encodeHairSurfaceShadow } from '../../../../hair/surfaceShadowPass.ts'
 import { beginPerLightFrame } from '../projection/perLightPass.ts'
-import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import { followVsmDescentPeak, noteVsmRequestSet } from '../traversal/requests.ts'
 import {
   shadowPageComputeGroup,
@@ -95,7 +94,7 @@ import type { ClassicSettings, ClassicSun } from '../../classic/classicView.ts'
 import { nearInCentimetres } from '../../classic/denseEntries.ts'
 import { encodeFieldShadowSuns } from '../../classic/fieldShadow/fieldShadow.ts'
 import { idleFieldShadow, releaseFieldShadow } from '../../classic/fieldShadow/fieldShadowKit.ts'
-import { vsmRasterScene } from './vsmRasterScene.ts'
+import { vsmRasterHeld, vsmRasterScene } from './vsmRasterScene.ts'
 import { vsmMapSettings } from './vsmFarShadow.ts'
 import { vsmTraceKey } from './vsmProjectionHold.ts'
 import { encodeVsmRender } from '../render/renderPass.ts'
@@ -107,8 +106,6 @@ import { bindCasterInputs, casterDecode, ensureCasterFeed } from '../../casters/
 import { cutListCaps, limitedCaps } from '../../../../geometry/dag/lists/cutListCaps.ts'
 import { storageBufferCap } from '../../../../session/memory/pools.ts'
 import { VSM_RENDER_RECORD_BYTES, vsmRecordCapacity } from '../constants.ts'
-import { listOverflowMessage } from '../../../../geometry/dag/lists/listFeedback.ts'
-import type { CutListCaps } from '../../../../geometry/dag/lists/cutListCaps.ts'
 
 /** What a frame's VSM steps read: the engine, the device, the encoder, the camera, the projection
  *  the raster drew this image with (the TAA jitter in it, `taaRenderProjection`: the depth the
@@ -170,77 +167,80 @@ const recordLimit = (rt: WebgpuPagesRuntime, device: GPUDevice, maps: number) =>
     ),
   )
 
-/** The shadow raster of `lights`, the plan's but the fully cached ones: every resident cluster that may
- *  cast, listed and decoded as the casters of this frame, each map view selecting its own level of
- *  detail of them. */
-export function encodeVsmRaster(
-  { rt, device, encoder, cam, vsm, plan, throttle, atlas }: VsmFrame,
-  lights: readonly VsmBoundLight[],
-) {
+/** The casters of this frame, written into those `vsm`'s raster holds (`vsmRasterHeld`) but for the
+ *  records and the compute rows, which `encodeVsmRaster` sets after the tessellation; none where
+ *  nothing resident may cast — the pages drawn empty — or where a table or the decode is missing —
+ *  the pages wait, none kept as cached. */
+function heldCasters({ rt, device, vsm, plan }: VsmFrame) {
   const { lights: sceneLights, layout, rootWorlds } = rt
   const cut = rt.run.gpuSelection,
     tables = cut?.cutTables()
   const { pageLayout, rootWords } = sceneLights
   const rootBoxes = rootWorlds?.boxes
-  if (!cut || !tables || !pageLayout || !rootWords || !rootBoxes) return
+  if (!cut || !tables || !pageLayout || !rootWords || !rootBoxes) return undefined
   const rows = layout.placement.packedCount,
     candidates = shadowCasterCount(layout.clusters)
   // Nothing resident that may cast: the pages are drawn empty.
   if (rows <= 0 || candidates <= 0) {
     vsm.renderedPlan = plan
-    return
+    return undefined
   }
   // The clusters that may cast, within the cut's cap of candidate clusters.
   const room = Math.min(candidates, cutListCaps(rt.context).candidates)
   const feed = ensureCasterFeed(rt, device, room)
   const pageGroup = shadowPageGroup(rt, device)
   // The decode of the casters compiling, or a table missing: the pages wait, none is kept as cached.
-  if (!pageGroup || !casterDecode(device).ready || !bindCasterInputs(rt, feed)) return
+  if (!pageGroup || !casterDecode(device).ready || !bindCasterInputs(rt, feed)) return undefined
   vsm.renderedPlan = plan
-  const tessellation = vsmShadowTessellation(rt, device, vsm, pageLayout)
-  const records = recordLimit(rt, device, vsm.res.layout.mapSlots)
-  const casters = { cut, tables, feed, rootWords, rootBoxes, rows, candidates, room, records }
+  const { casters } = vsmRasterHeld(vsm, rt)
+  casters.cut = cut
+  casters.tables = tables
+  casters.feed = feed
+  casters.rootWords = rootWords
+  casters.rootBoxes = rootBoxes
+  casters.rows = rows
+  casters.candidates = candidates
+  casters.room = room
+  casters.pageLayout = pageLayout
+  casters.pageGroup = pageGroup
+  return casters
+}
+
+/** The shadow raster of `lights`, the plan's but the fully cached ones: every resident cluster that may
+ *  cast, listed and decoded as the casters of this frame, each map view selecting its own level of
+ *  detail of them. Its casters, scene and frame are the ones the set holds, written again
+ *  (`vsmRasterHeld`). */
+export function encodeVsmRaster(f: VsmFrame, lights: readonly VsmBoundLight[]) {
+  const { rt, device, encoder, cam, vsm, plan, atlas } = f
+  const casters = heldCasters(f)
+  if (!casters) return
+  const held = vsmRasterHeld(vsm, rt)
+  const tessellation = vsmShadowTessellation(rt, device, vsm, casters.pageLayout)
+  casters.records = recordLimit(rt, device, vsm.res.layout.mapSlots)
   // The software half's page rows: the same entries, seen by the compute stage.
   const computeGroup = shadowPageComputeGroup(rt, device)
-  const pageCompute = computeGroup && {
-    layout: shadowPageComputeLayout(device),
-    group: computeGroup,
+  if (computeGroup) {
+    held.compute.layout = shadowPageComputeLayout(device)
+    held.compute.group = computeGroup
   }
-  const scene = vsmRasterScene(
-    rt,
-    cam,
-    plan,
-    { ...casters, pageLayout, pageGroup, pageCompute },
-    tessellation,
-  )
+  casters.pageCompute = computeGroup ? held.compute : undefined
+  const scene = vsmRasterScene(rt, held, cam, plan, tessellation)
   if (atlas?.plan.left.length) sayAtlasTooSmall(rt, vsm, atlas.plan.left.length)
-  const frame = { device, lights, throttle, atlas }
+  const { frame } = held
+  frame.device = device
+  frame.lights = lights
+  frame.throttle = f.throttle
+  frame.atlas = atlas
   // The streaming reads the shadow views' requests of this set (`vsmShadowRequestCuts`).
   noteVsmRequestSet(rt, vsm.res)
   const stats = encodeVsmRender(encoder, vsm.res, frame, scene)
   vsm.stats.render = stats
   if (stats?.roomLimited) sayRoomLimited(rt, vsm, stats.passes === 0 && !stats.empty)
-  followDescentPeak(rt, vsm, tables.descent.caps)
+  // The descent asked past its budget: its pages drawn again, a mark past the caps said.
+  const { peak } = held
+  followVsmDescentPeak(vsm.res, casters.tables.descent.caps, peak.redraw, peak.say)
   // No list within the budget's room: no page drawn, none kept as cached.
   if (stats?.passes === 0 && !stats.empty) vsm.renderedPlan = undefined
-}
-
-/** The shadow views' descent asked past its budget (`followVsmDescentPeak`): every light's pages drawn
- *  again under the budget its mark raised, a mark past the cut's caps `caps` said as the cut's lists say theirs. */
-function followDescentPeak(rt: WebgpuPagesRuntime, vsm: EngineVsm, caps: CutListCaps) {
-  followVsmDescentPeak(
-    vsm.res,
-    caps,
-    () => {
-      vsm.state.cache.invalidate()
-      rt.run.gate.resourcesChanged(CAUSE.shadowNodes)
-    },
-    (overflow) =>
-      rt.diag.engineDiagnostic('gpu-cut-lists', listOverflowMessage(overflow), {
-        kind: 'warning',
-        ...overflow,
-      }),
-  )
 }
 
 const classicSuns: ClassicSun[] = []

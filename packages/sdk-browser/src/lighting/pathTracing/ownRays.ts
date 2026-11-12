@@ -60,7 +60,11 @@ export function pathTracingRays(
   if (!file || !cut) return undefined
   const own = ownOf(rt)
   resolveSurfaceCacheSettings(rt.context, screenProbeSettingsOf(rt).level, own.settings)
-  own.maskHold.settle(sceneMaskProgramsOf(rt.vis.rasters), rt.run.frame, own.report)
+  own.maskHold.settle(
+    sceneMaskProgramsOf(rt.vis.rasters, rt.vis.drawsCopies),
+    rt.run.frame,
+    own.report,
+  )
   const direction = cameraForward<[number, number, number]>([0, 0, 0], cam.world)
   const eye = { settings: own.settings, eye: cam.eye, direction, treeRoot: cut.treeRoot }
   const { sceneTrace, why } = imageSceneTrace(own.sceneTrace, rt, device, file, own.maskHold, eye)
@@ -71,7 +75,7 @@ export function pathTracingRays(
     })
   own.said = why
   if (!sceneTrace) return undefined
-  sceneTrace.cullPlacements(encoder, cut.views)
+  sceneTrace.cullPlacements(encoder, cut.views, rt.vis.fadesCopies)
   return sceneRaysOver(sceneTrace, cut.views, own.settings, rt.run.frame, false)
 }
 

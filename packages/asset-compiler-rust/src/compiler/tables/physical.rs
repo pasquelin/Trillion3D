@@ -106,25 +106,35 @@ fn sheen_overridden(m: &Value) -> bool {
         || extension(m, "KHR_materials_clearcoat").is_some()
 }
 
-/// The physical extensions of `m` the image does not show, as the codes of the message catalogue: the
-/// specular colour, the iridescence, and a sheen another extension overrides. The table keeps the
-/// values of the first two, so a file that declares them reads back whole.
-pub(super) fn unrendered(m: &Value) -> Vec<&'static str> {
+/// The physical extensions of `m` the image does not show, each as its code in the message
+/// catalogue and the words that say what of it is not shown: the specular colour, the iridescence,
+/// and a sheen another extension overrides. The table keeps the values of the first two, so a file
+/// that declares them reads back whole.
+pub(super) fn unrendered(m: &Value) -> Vec<(&'static str, &'static str)> {
     let mut codes = Vec::new();
     if let Some(e) = extension(m, "KHR_materials_specular") {
         let tint = triple(e.get("specularColorFactor"), [1.0; 3]);
         if tint != [1.0; 3] || e.get("specularColorTexture").is_some() {
-            codes.push("gltf-specular-color-not-drawn");
+            codes.push((
+                "gltf-specular-color-not-drawn",
+                "its specular colour is kept, not drawn",
+            ));
         }
     }
     if let Some(e) = extension(m, "KHR_materials_iridescence") {
         if number_or(e.get("iridescenceFactor"), 0.0) > 0.0 || e.get("iridescenceTexture").is_some()
         {
-            codes.push("gltf-iridescence-not-drawn");
+            codes.push((
+                "gltf-iridescence-not-drawn",
+                "its iridescence is kept, not drawn",
+            ));
         }
     }
     if extension(m, "KHR_materials_sheen").is_some() && sheen_overridden(m) {
-        codes.push("gltf-sheen-dropped");
+        codes.push((
+            "gltf-sheen-dropped",
+            "its sheen is dropped: its coat or its transmission takes the surface",
+        ));
     }
     codes
 }

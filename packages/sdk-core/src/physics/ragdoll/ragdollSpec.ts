@@ -17,6 +17,7 @@ export const isRagdollRole = (role: string): role is RagdollRole =>
  *  they meet; they are driven toward it, simulated, and react to hits; or they are a plain ragdoll.
  */
 export type RagdollMode = 'animated' | 'active' | 'limp'
+/** Every mode a ragdoll has (`Ragdoll.mode`). */
 export const RAGDOLL_MODES: readonly RagdollMode[] = ['animated', 'active', 'limp']
 
 /** A number's default and bounds. */
@@ -129,6 +130,7 @@ export type RagdollShotName = keyof typeof RAGDOLL_SHOT
 /** What a shot body's arms do (`RagdollShotReactions.arms`): nothing of their own, a hand to the
  *  wound, both out as for a fall, circling, or kept on their aim. */
 export type RagdollShotArms = keyof typeof RAGDOLL_SHOT_ARMS
+/** Every mode a shot body's arms have, in the order the module numbers them. */
 export const RAGDOLL_SHOT_ARM_MODES = Object.keys(RAGDOLL_SHOT_ARMS) as readonly RagdollShotArms[]
 /** The arms of a shot that names none: a hand goes to the wound. */
 export const RAGDOLL_SHOT_ARMS_DEFAULT: RagdollShotArms = 'wound'

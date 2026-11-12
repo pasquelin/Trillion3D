@@ -1,13 +1,14 @@
-import { addNearest, deservesCards, noteOp, type CardView } from './requests.ts'
 import type { CardLimits } from './cardResolution.ts'
+import { addNearest, deservesCards, noteOp } from './placementCull.ts'
 import { removeMeshCards } from './placements.ts'
 import { groupFlags } from './placementTable.ts'
+import type { CardView } from './requests.ts'
 import type { Placement, SurfaceCache } from './state.ts'
 
 /**
  * THE UPDATE OF THE SCENE DECIDED BY THE GPU (`surfaceCacheGpuDrivenUpdate`): the test that gives mesh
  * cards to the placements near enough to be seen and takes them from those that are not
- * (`cullPlacements`, `requests.ts`) is made by a pass of the GPU over a table of the placements
+ * (`cullPlacements`, `placementCull.ts`) is made by a pass of the GPU over a table of the placements
  * (`groupWords`), which lists the placements to add, with their squared distance, and those to remove.
  * The CPU reads both lists back a few images late (`SceneOps`) and applies them (`applySceneOps`) under the
  * limits of the CPU's test: the nearest adds, twice as many as an image captures, and the removes

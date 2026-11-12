@@ -23,7 +23,8 @@ export interface MaterialParameters {
   emissiveIntensity?: number
   /** A volume material's albedo: the share of the light each channel scatters (`material.volume`). */
   albedo?: ColorInput
-  /** A volume material's extinction: the fraction of light a metre of it takes away. */
+  /** A volume material's extinction: the fraction of light a metre of it takes away, 0 or more,
+   *  held to 65 000 where it is read; 0, the default, adds no medium. */
   extinction?: number
   /** A volume material that gives only its emissive light, no scattering. */
   emissiveOnly?: boolean

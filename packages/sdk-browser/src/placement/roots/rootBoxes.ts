@@ -10,7 +10,7 @@ import { liveBuffer, resourceEntry } from '../../gpu/bind/liveEntries.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { ROOT_BOXES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { OpenPass } from '../../gpu/core/lazyComputePass.ts'
-import { takeMoved } from './rootMoves.ts'
+import { movedList, noteMoved, takeMoved, type MovedList } from './rootMoves.ts'
 import { ROOT_BOXES_ENTRY, ROOT_BOXES_FRAMES_BINDING, ROOT_BOXES_WGSL } from './rootBoxesWgsl.ts'
 import {
   createRootList,
@@ -43,8 +43,11 @@ function createRootBoxesGpu(rt: WebgpuPagesRuntime, device: GPUDevice) {
   ])
   /** How many times the pass wrote boxes: what the shadows' diff of the instances' boxes follows, so a
    *  box written after it ran in a frame is named by the next one (`castDiff.ts`); `boxed`, how many
-   *  roots' boxes it derived in all: the diagnostic `shadowVsmRootsBoxed`. */
-  return { pass, frame, written: 0, boxed: 0 }
+   *  roots' boxes it derived in all: the diagnostic `shadowVsmRootsBoxed`; `derived`, the roots whose
+   *  boxes it derived since the diff took them, the placements the diff walks
+   *  (`../../lighting/shadows/casters/castDiffList.ts`): every root at first, and once a world moved
+   *  that the pass could not follow. */
+  return { pass, frame, written: 0, boxed: 0, derived: movedList() }
 }
 export type RootBoxesGpu = ReturnType<typeof createRootBoxesGpu>
 
@@ -54,13 +57,30 @@ export function disposeRootBoxes(rt: Pick<WebgpuPagesRuntime, 'rootBoxes'>) {
   rt.rootBoxes = undefined
 }
 
+/** @internal Read by rootPasses.test.ts. The roots the pass derives noted in `list`, the shadows'
+ *  diff's (`RootBoxesGpu.derived`): those `named`, or every root, and the first `composed` of the
+ *  frame's composed `ranks`. */
+export function noteDerived(
+  list: MovedList,
+  named: Int32Array | undefined,
+  ranks: ArrayLike<number> | undefined,
+  composed: number,
+) {
+  if (!named) list.whole = true
+  else {
+    noteMoved(list, named)
+    if (ranks) noteMoved(list, ranks, composed)
+  }
+}
+
 /**
  * The world boxes and stretches of the roots whose world moved, into the roots' one compute pass
  * `open` (`rootPasses.ts`), their stretches into `frames`, the cut's frame words: the roots a send
  * moved or made — those a cut took in place before they join included (`rootWorlds.ts`) —, or
  * every root, then the frame's composed roots when the compose worlds pass `composed` them anew
  * (a dispatch over every root holds them already). Nothing while the cut or the worlds are not made —
- * the roots wait for the pass, kept in their list.
+ * the roots wait for the pass, kept in their list, and the shadows' diff, which reads their worlds
+ * too, walks every root.
  */
 export function encodeRootBoxes(
   rt: WebgpuPagesRuntime,
@@ -70,20 +90,24 @@ export function encodeRootBoxes(
   frames: GPUTextureView | undefined,
 ) {
   const held = rt.rootWorlds
-  if (!held?.worlds || !frames) return
-  const pipeline = rootBoxesKernel(device).get()
-  if (!pipeline) return
+  if (!held?.worlds) return
   const listedComposed = composed ? (rt.compose?.frameCount ?? 0) : 0
   if (!held.roots.whole && !held.roots.ranks.count && !listedComposed) return
+  const gpu = (rt.rootBoxes ??= createRootBoxesGpu(rt, device))
+  const pipeline = rootBoxesKernel(device).get()
+  if (!pipeline || !frames) {
+    gpu.derived.whole = true
+    return
+  }
   const named = takeMoved(held.roots),
     listed = named ? named.length : held.held
   const composedToo = named && listedComposed
   if (!listed && !composedToo) return
-  const gpu = (rt.rootBoxes ??= createRootBoxesGpu(rt, device)),
-    roots = held.held,
+  const roots = held.held,
     pass = open.pass
   gpu.written++
   gpu.boxed += listed + (composedToo ? listedComposed : 0)
+  noteDerived(gpu.derived, named, composedToo ? rt.compose!.frameRanks : undefined, listedComposed)
   if (named?.length) sendRootList(device, gpu.pass, named, named.length)
   gpu.frame.frames = frames
   pass.setPipeline(pipeline)

@@ -4,7 +4,10 @@
 // multiple of four, the record rounded to four words.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BLEND_ITEM_WGSL, BLEND_ITEM_WORDS } from './items.ts'
+import { BLEND_COPY_ITEM_WGSL, BLEND_ITEM_WGSL, BLEND_ITEM_WORDS, blendItemWords } from './items.ts'
+import { fieldLayout } from '../gpu/core/fieldLayout.ts'
+import { followsItemLayout } from './resources.ts'
+import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { BLEND_ITEM_SHIPPED } from './itemLayout.fixture.ts'
 import { wgslSource } from '../../../math/src/wgsl/source.fixture.ts'
 
@@ -32,4 +35,45 @@ test('the item record table yields the shipped struct and its WGSL offsets', () 
     'the vec3 on a multiple of four, the record rounded to four words',
   )
   assert.equal(ITEM.opacityClip, 27, 'in the word the vec3 leaves')
+})
+
+test('the copies’ record, the programs’ of a session one of whose graphs reads a copy: the same fields at the same words, the copy’s two beside', () => {
+  const copies = wgslSource(BLEND_COPY_ITEM_WGSL)
+  assert.equal(
+    copies,
+    'struct BlendItem{world:mat4x4f,vertexBase:u32,flags:u32,deform:u32,material:u32,wpo:u32,wpoDisableSq:f32,wpoMost:f32,random:f32,wpoCentre:vec3f,opacityClip:f32,fade:u32,}',
+  )
+  // Its words, as WGSL lays the struct out: the random number in the word the offset leaves before
+  // the centre, the fade past the clip, the record rounded to 32 words.
+  type FieldType = Parameters<typeof fieldLayout>[1][number][1]
+  const layout = fieldLayout(
+    'BlendItem',
+    Array.from(copies.matchAll(/(\w+):(\w+),/g), ([, n, t]) => [n, t as FieldType] as const),
+  )
+  assert.deepEqual([layout.at.random, layout.at.fade, layout.words], [23, 28, 32])
+  for (const [field, word] of Object.entries(BLEND_ITEM_SHIPPED.at))
+    assert.equal(layout.at[field as keyof typeof layout.at], word, `${field} where it ever was`)
+  // A session whose graphs read no copy keeps the record of 28 words.
+  assert.deepEqual(
+    [blendItemWords(false), blendItemWords(undefined), blendItemWords(true)],
+    [BLEND_ITEM_WORDS, BLEND_ITEM_WORDS, 32],
+  )
+  assert.equal(BLEND_ITEM_WORDS, 28)
+})
+
+test('the records are laid out again where the programs in place read the other record', () => {
+  const rt = (words: number, copies: boolean) =>
+    ({
+      blendState: { itemBuffer: {}, itemWords: words },
+      vis: { blendPipelines: { copies } },
+    }) as unknown as WebgpuPagesRuntime
+  assert.deepEqual(
+    [
+      followsItemLayout(rt(BLEND_ITEM_WORDS, false)),
+      followsItemLayout(rt(BLEND_ITEM_WORDS, true)),
+      followsItemLayout(rt(32, true)),
+      followsItemLayout(rt(32, false)),
+    ],
+    [false, true, false, true],
+  )
 })

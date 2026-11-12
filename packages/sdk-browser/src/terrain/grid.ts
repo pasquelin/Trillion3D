@@ -8,14 +8,19 @@ import { TERRAIN_GRAINS } from '../../../sdk-core/src/contracts/terrainOptions.t
  * `levels - 1` is its four corners.
  */
 export type TerrainGrid = {
+  /** The number of components along x, each a square of `grain` quads. */
   readonly componentsX: number
+  /** The number of components along z. */
   readonly componentsZ: number
+  /** The quads a component is a side: one of 16, 32, 64, 128 or 256. */
   readonly grain: number
+  /** The distance in metres between two neighbouring quads. */
   readonly quad: number
   /** Levels a component draws at: `log2(grain) + 1`. */
   readonly levels: number
   /** Samples along x and z: `componentsX · grain + 1`, `componentsZ · grain + 1`. */
   readonly samplesX: number
+  /** The samples along z, counted as `samplesX` is along x. */
   readonly samplesZ: number
 }
 
@@ -97,7 +102,16 @@ export function checkedFinite(values: ArrayLike<number>, what: string) {
 }
 
 /** A region of samples or quads, `[x, z)` to `[x + width, z + depth)`. */
-export type TerrainRegion = { x: number; z: number; width: number; depth: number }
+export type TerrainRegion = {
+  /** The first sample or quad along x. */
+  x: number
+  /** The first sample or quad along z. */
+  z: number
+  /** The region's size along x, in cells. */
+  width: number
+  /** The region's size along z, in cells. */
+  depth: number
+}
 
 /** `region` held to `width` × `depth` cells, or a refusal naming `what` when it leaves them or
  *  `values` is not `cells · stride` long. */

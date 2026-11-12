@@ -21,10 +21,19 @@ test('bloom takes its defaults and refuses a value outside its range', () => {
   const atLeast = (field: string, least: number) =>
     new RegExp(`^TypeError: bloom\\.${field}: must be a finite number of at least ${least}, got`)
   assert.throws(() => effect.bloom({ intensity: -1 }), atLeast('intensity', 0))
-  assert.throws(() => (bloom.intensity = Number.NaN), atLeast('intensity', 0))
+  assert.throws(() => (bloom.intensity = -1), atLeast('intensity', 0))
+  // A member's write is checked as a write by name checks it: a number's kind before its rule.
+  assert.throws(
+    () => (bloom.intensity = Number.NaN),
+    /^TypeError: bloom\.intensity: must be a finite number, got NaN$/,
+  )
   assert.throws(() => (bloom.threshold = -2), atLeast('threshold', -1))
   assert.throws(() => (bloom.sizeScale = -0.5), atLeast('sizeScale', 0))
-  assert.throws(() => effect.bloom({ sizeScale: Infinity }), atLeast('sizeScale', 0))
+  // Its options are checked as a write by name checks them: a number's kind before its rule.
+  assert.throws(
+    () => effect.bloom({ sizeScale: Infinity }),
+    /^TypeError: bloom\.sizeScale: must be a finite number, got Infinity$/,
+  )
   assert.deepEqual([bloom.intensity, bloom.threshold, bloom.sizeScale], [0.675, -1, 4], 'kept')
   assert.throws(() => effect.bloom({ levels: [{ size: -1 }] }), /BLOOM_SIZE:0/)
   assert.throws(() => effect.bloom({ levels: [{}, {}, { tint: [1, -1, 1] }] }), /BLOOM_TINT:2/)
@@ -71,4 +80,29 @@ test('the bloom has two methods, a convolution and a dirt mask, off by the refer
   )
   const wrong = { width: 2, height: 2, pixels: new Float32Array(3) }
   assert.throws(() => effect.bloom({ convolution: { kernel: wrong } }), /pixels a Float32Array/)
+})
+
+test('an option of none is the default, the parts of a bloom no write by name takes too', () => {
+  const none = null as never
+  const bloom = effect.bloom({ intensity: none, levels: none, convolution: none, dirtMask: none })
+  const bare = effect.bloom()
+  assert.equal(bloom.intensity, bare.intensity)
+  assert.deepEqual(bloom.levels, bare.levels)
+  assert.deepEqual([bloom.convolution, bloom.dirtMask], [bare.convolution, bare.dirtMask])
+  const outline = effect.outline({ objects: none, thickness: none, color: none })
+  assert.deepEqual([outline.objects, outline.thickness], [[], effect.outline().thickness])
+})
+
+test('a write holds its one field, the others kept as they are; the rule across fields read again', () => {
+  const bloom = effect.bloom()
+  const { levels, convolution, dirtMask } = bloom
+  bloom.intensity = 2
+  bloom.threshold = 0.5
+  assert.deepEqual([bloom.intensity, bloom.threshold], [2, 0.5])
+  assert.ok(
+    bloom.levels === levels && bloom.convolution === convolution && bloom.dirtMask === dirtMask,
+    'the levels, the convolution and the dirt mask never resolved again',
+  )
+  assert.throws(() => (bloom.method = 'convolution'), /convolution\.kernel/)
+  assert.equal(bloom.method, 'gaussian', 'a refused method changes nothing')
 })

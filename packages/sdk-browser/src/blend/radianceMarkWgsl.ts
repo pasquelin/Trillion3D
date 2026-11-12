@@ -10,6 +10,7 @@ import {
 import { clipDirective, type Clipping } from '../gpu/core/clipDistances.ts'
 import { NO_VERTEX_WORDS } from './cloudVertexText.ts'
 import { blendVertexWgsl, cutBlendByPixel } from './vertexWgsl.ts'
+import { withCopies } from './copyLane.ts'
 import { BLEND_MAPS_WGSL } from './mapsWgsl.ts'
 import { stageSurface } from './stageOptions.ts'
 import { NO_WPO, type WpoSet } from '../materials/graph/wpoProgram.ts'
@@ -86,7 +87,13 @@ export const blendRadianceMarkShader = (
 ) =>
   cutBlendByPixel(
     wgslModule(
-      blendVertexWgsl(false, clipping, NO_VERTEX_WORDS, offsets, graphs.length > 0),
+      blendVertexWgsl(
+        false,
+        clipping,
+        withCopies(NO_VERTEX_WORDS, graphs),
+        offsets,
+        graphs.length > 0,
+      ),
       BLEND_MAPS_WGSL,
       radianceMarkStageWgsl(graphs),
       ...clipDirective(clipping),

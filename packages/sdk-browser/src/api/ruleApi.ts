@@ -56,6 +56,9 @@ export interface ExplorerRuleApi {
    *  an instanced skinned object is drawn in its rest pose and how the scene's animation banks
    *  play their tracks. */
   setAnimation: FamilyWriter<'animation'>
+  /** Writes the foliage's setting `field` (`foliageOptions.ts`): the share of the copies that
+   *  scale with the density drawn, and the scale of a terrain's grass's density. */
+  setFoliage: FamilyWriter<'foliage'>
   /** Writes the shading's setting `field` (`shadingOptions.ts`): how the shading bins hold each
    *  material class's pixels. */
   setShading: FamilyWriter<'shading'>
@@ -261,7 +264,7 @@ export interface ExplorerRuleApi {
    *  hands every cluster to the hardware rasterizer. */
   setSoftwareRaster(on: boolean): void
   /** The projected edge in pixels from which a cluster goes to the hardware rasterizer, from the
-   *  next frame (`hardwareRasterEdgePixels`, `rasterOptions.ts`). */
+   *  next frame (`hardwareRasterEdgePixels`, `rasterOptions.ts`); above 64 it draws as 64. */
   setHardwareRasterEdgePixels(pixels: number): void
   /** Whether the software raster's cutout clusters are ordered nearest first by depth bucket, from
    *  the next frame (`depthBucketing`, `rasterOptions.ts`). */

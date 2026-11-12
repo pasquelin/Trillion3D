@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { gap, ragdollWorld } from './ragdoll.fixture.ts'
-import { made, statusOf } from './ragdollBehaviour.fixture.ts'
+import { lowestOf, made, statusOf } from './ragdollBehaviour.fixture.ts'
 import { centreOf, heard, shove } from './ragdollReflexes.fixture.ts'
-import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The humanoid's front: up across its right (`+x`). */
 const FRONT = [0, 0, -1] as const
@@ -75,6 +75,29 @@ test('thrown up off its feet, it steps from the ground alone, is pushed by no gr
   // leg let go of held toward rest for a frame would take a third of its 22 kg's share (some 12 %).
   const [early, late] = [across[1], across[8]]
   assert.ok(late > 0.9 * early, `its momentum across is its own (${early} m/s, then ${late})`)
+})
+
+test('let go 0.4 m over the ground, it lands on its feet: its balance kept, never fallen, its soles on the ground', async () => {
+  const world = await ragdollWorld()
+  // Its model stays where it was let go: it stands 0.4 m under its animation.
+  const { ragdoll } = made(world, [0, 0.4, 0])
+  ragdoll.reflexes = { getUp: 0 }
+  ragdoll.mode = 'active'
+  const told = heard(ragdoll)
+  let fell = false
+  for (let f = 0; f < 150; f++) {
+    world.run(1)
+    fell ||= ragdoll.fallen
+  }
+  const calves = ([-1, 1] as const).map((side) => ragdoll.part('calf', side).index)
+  const [soles, pelvis] = [
+    minOf(calves.map((k) => lowestOf(ragdoll, k))),
+    ragdoll.parts[0].position.y,
+  ]
+  assert.ok(!told.includes('lostBalance'), `it kept its balance (${told})`)
+  assert.ok(!fell, 'on its feet under its animation, it never read fallen')
+  assert.ok(Math.abs(soles) < 0.01, `its soles stand on the ground (${soles.toFixed(3)} m over it)`)
+  assert.ok(pelvis > 0.85, `its pelvis stands over them (${pelvis.toFixed(3)} m)`)
 })
 
 test('legs whose root is a thigh are no legs to balance on: active, they stand as animated', async () => {

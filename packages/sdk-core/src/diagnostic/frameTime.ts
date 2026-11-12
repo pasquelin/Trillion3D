@@ -7,11 +7,17 @@ import type { FrameVerdict } from '../contracts/metrics.ts'
  * resolution, once per difference it sums). `null` where no value was measured, never 0.
  */
 export interface TimeStat {
+  /** The number of values the window measured. */
   readonly n: number
+  /** The mean of the values, ms. */
   readonly mean: number
+  /** The median of the values, ms. */
   readonly p50: number
+  /** The 95th percentile of the values, ms. */
   readonly p95: number
+  /** The highest value, ms. */
   readonly max: number
+  /** How far each value may stand from the truth, ms, by the clock that read it. */
   readonly boundMs: number
 }
 
@@ -145,7 +151,10 @@ export const UNCLASSIFIED = 'unclassified'
 
 /** A stage's time over the window: its passes' own shares summed per image, and each of its
  *  passes', by label. */
-export type GpuStageTime = TimeStat & { readonly passes: Readonly<Record<string, TimeStat>> }
+export type GpuStageTime = TimeStat & {
+  /** The time of each of the stage's passes over the window, by pass label. */
+  readonly passes: Readonly<Record<string, TimeStat>>
+}
 
 /** The GPU's time over the window (`TimeWindow.gpu`). */
 export interface GpuTimeWindow {
@@ -174,6 +183,7 @@ export interface GpuTimeWindow {
    *  itself when the record no longer holds it, or a reader's first read), and the rounds of the
    *  work outside the images given up —; `null` across two sessions. */
   readonly sampledFrames: number | null
+  /** The samples given up unread, counted as `sampledFrames` says; `null` across two sessions. */
   readonly droppedSamples: number | null
 }
 
@@ -189,10 +199,12 @@ export interface TimeImage extends FrameExplained {
   readonly verdict: FrameVerdict
   /** The time it stayed on screen: to the next frame's rAF timestamp, which a read waits for. */
   readonly intervalMs: number | null
+  /** The frame's main-thread time, ms; `null` unmeasured. */
   readonly cpuMs: number | null
   /** Its GPU time, and the passes submitted outside the images during its frame; `null` untimed or
    *  copies alone. */
   readonly gpuMs: number | null
+  /** The GPU time of the passes submitted outside the images in its frame, ms; `null` untimed. */
   readonly outsideMs: number | null
 }
 
@@ -207,6 +219,7 @@ export interface TimeWindow {
   readonly cpuClockMs: number
   /** The display's refresh, ms, at the last frame; `null` before it is known. */
   readonly refreshMs: number | null
+  /** The frame's interval over the window, with its refresh count and what bounds it. */
   readonly frame: FrameWindow
   /** Each frame's main image, the last 512 of the window, oldest first: the frame last filed
    *  waits for the next read, which brings its interval, and so does a frame of any session whose
@@ -217,12 +230,14 @@ export interface TimeWindow {
    *  instrument's own main-thread time per frame (filing the rows and samples, the reads), ± one
    *  clock step per difference a frame summed, the most of the window's. */
   readonly cpu: Readonly<Record<string, TimeStat>>
+  /** The GPU's time over the window (`GpuTimeWindow`). */
   readonly gpu: GpuTimeWindow
 }
 
 /** What a reader of `world.diagnostic.time` asks: `every`, the images between two GPU samples
  *  (1, the default, times every image; the timer samples at the smallest asked), and `drawStill`. */
 export interface TimeOptions {
+  /** How many images lie between two GPU samples: 1, the default, times every image. */
   readonly every?: number
   /**
    * A measurement mode: while this reader is open, every image a view of the world's sessions
@@ -244,7 +259,11 @@ export interface TimeOptions {
  *  a later read; `flush` resolves once every sample in flight has landed, so a read after it holds
  *  every frame but the last; `close` it. */
 export interface TimeHandle {
+  /** The frames since the handle opened or last read whose GPU samples have all landed. */
   read(): TimeWindow | null
+  /** Resolves once every GPU sample in flight has landed, so a later `read` holds every frame but
+   *  the last. */
   flush(): Promise<void>
+  /** Closes the handle; a `read` after it returns `null`. */
   close(): void
 }

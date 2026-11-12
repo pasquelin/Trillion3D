@@ -3,10 +3,11 @@
 // (`sampleTracks`). Read by the mixer's two writes — the plain one (`mixer.ts`) and the one of
 // layers, masks and root motion (`mixerRich.ts`).
 import type { Blend, Blends } from './blend.ts'
-import type { Track, TrackBinding } from './clip.ts'
+import { placeInClip, type Track, type TrackBinding } from './clip.ts'
 import type { Action } from './mixer.ts'
 import type { RootTake } from './rootTake.ts'
-import { difference, sample } from './sample.ts'
+import { difference, sampleAt } from './sample.ts'
+import { CLIP_AT, WEIGHED, handed } from './handOver.ts'
 import type { Object3D } from '../object/object3d.ts'
 
 /** A track of an action bound once: what it writes and the node that holds it, the blend of that
@@ -100,44 +101,54 @@ function allBound(bound: Bound, tracks: readonly Track[]) {
   return true
 }
 
-/** Track `t` of a clip, `track`, at clip time `time` through `binding`: its first key for a root
- *  bone's track `take` holds — Unreal's root lock (`Action.rootMotion`) —, else its sample. What
- *  every write of a pose reads, masked or not (`sampleTracks`, `mixerRich.ts`). */
+/** A clip at a time, by a loop: an action, as its clip time is read (`clockOf`) — its time the
+ *  plain field (`Action._time`), never its accessor. */
+export type Clocked = Pick<Action, 'clip' | 'loop' | '_time'>
+
+/** Writes where in its clip `action` stands (`Action.clipTime`) into `handed[CLIP_AT]`, for its
+ *  samples to read (`sampleAt`) and the graph's clocks (`syncMarkers.ts`). */
+export function clockOf(action: Clocked) {
+  handed[CLIP_AT] = action._time
+  placeInClip(action.clip, action.loop)
+}
+
+/** Track `t` of a clip, `track`, at clip time `handed[CLIP_AT]` through `binding`: its first key
+ *  for a root bone's track `take` holds — Unreal's root lock (`Action.rootMotion`) —, else its
+ *  sample. What every write of a pose reads, masked or not (`sampleTracks`, `mixerRich.ts`). */
 export const trackValue = (
   take: RootTake | null,
   t: number,
   track: Track,
   binding: TrackBinding,
-  time: number,
 ) =>
   take !== null && (t === take.position || t === take.quaternion)
     ? binding.reference!
-    : sample(track, time, binding)
+    : sampleAt(track, binding)
 
 /**
- * Samples `action`'s clip at clip time `time` into `blends`, each track bound weighed `weight`; an
- * additive action adds its motion from its first key. The root bone's tracks of `take` stay at
- * their first key, Unreal's root lock (`Action.rootMotion`). One sample of an action of the base
- * pose with no mask for every write that lays one — the plain update, the core's while the rich
- * update is on its way and that update (`mixerRich.ts`) —, so each writes the same pose.
+ * Samples `action`'s clip at its clip time into `blends`, each track bound weighed
+ * `handed[WEIGHED]` as the call starts (`handOver.ts`); an additive action adds its motion from its
+ * first key. The root bone's tracks of `take` stay at their first key, Unreal's root lock
+ * (`Action.rootMotion`). One sample of an action of the base pose with no mask for every write that
+ * lays one — the plain update, the core's while the rich update is on its way and that update
+ * (`mixerRich.ts`) —, so each writes the same pose.
  */
-export function sampleTracks(
-  action: Action,
-  blends: Blends,
-  time: number,
-  weight: number,
-  take: RootTake | null,
-) {
-  const additive = action.blendMode === 'additive',
+export function sampleTracks(action: Action, blends: Blends, take: RootTake | null) {
+  const weight = handed[WEIGHED]
+  clockOf(action)
+  const time = handed[CLIP_AT],
+    additive = action.blendMode === 'additive',
     tracks = action.clip.tracks,
     bound = boundFor(action)
   for (let t = 0; t < tracks.length; t++) {
+    // A slot made samples its reference (`Action.bindingOf`) through `handed`: written after it.
     const slot = slotOf(action, bound, t, blends)
     if (!slot) continue
-    const { binding, blend } = slot,
-      value = trackValue(take, t, tracks[t], binding, time)
-    if (additive)
-      blends.addDifference(blend, difference(tracks[t], value, binding.reference!), weight)
-    else blends.add(blend, value, weight)
+    const { binding, blend } = slot
+    handed[CLIP_AT] = time
+    const value = trackValue(take, t, tracks[t], binding)
+    handed[WEIGHED] = weight
+    if (additive) blends.addDifference(blend, difference(tracks[t], value, binding.reference!))
+    else blends.add(blend, value)
   }
 }

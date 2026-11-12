@@ -2,8 +2,9 @@
  * HOW LONG A WORLD WAITS ON A SOURCE JOINED IN PLACE BEFORE IT TAKES THE PLACE OF WHAT DRAWS NOW:
  * a merged cell's mesh, its placements drawing meanwhile (`assemblies/stepping.ts`), and the row a
  * mesh moves to, the one it leaves drawing meanwhile (`batches.ts`, `handOver`). Each waits until
- * the session draws it with every page resident (`PlacementGrowth.sourceResident`), counted in the
- * time between the world's steps.
+ * the session draws it with every page resident (`PlacementGrowth.sourceResident`) — the row a mesh
+ * moves to, with the pages the camera asks of it (`EngineSceneUpdates.sourceAsked`) —, counted in
+ * the time between the world's steps.
  */
 
 /** How long a source may wait on all its pages, counted in the time between steps (`STEP_MS_MAX`

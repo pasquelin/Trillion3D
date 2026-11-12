@@ -1,6 +1,7 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { MOTION_BLUR_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { heldColour } from '../../../gpu/core/heldAttachment.ts'
+import { LazyComputePass } from '../../../gpu/core/lazyComputePass.ts'
 import { resetListIn } from '../../../gpu/dispatch/list.ts'
 import { SCATTER_QUADS, SCATTER_VERTICES } from './dilateWgsl.ts'
 import { FILTER_TILE, FLATTEN_TILE, filterTiles, flattenTiles } from './motionBlurLayout.ts'
@@ -121,6 +122,9 @@ function filter(
 }
 
 const PASS: GPUComputePassDescriptor = { label: MOTION_BLUR_PASS }
+/** The pass that flattens: it opens only when the flatten is encoded, so a blur whose motion the
+ *  temporal pass flattened already encodes no empty pass. Used within one call, never kept open. */
+const FLATTEN = new LazyComputePass(MOTION_BLUR_PASS)
 
 /**
  * Encodes the blur of one image, its lists emptied first: the motion flattened to its tiles — left
@@ -136,19 +140,27 @@ export function encodeMotionBlur(
   draw: MotionBlurDraw,
 ) {
   for (const list of draw.lists) resetListIn(device, encoder, list)
-  let pass = encoder.beginComputePass(PASS)
-  if (!draw.flattened) flatten(pass, draw)
-  let passes = 1
+  const first = FLATTEN.begin(encoder)
+  if (!draw.flattened) flatten(first.pass, draw)
+  let passes = 0
+  let pass: GPUComputePassEncoder
   if (draw.drawn) {
-    pass.end()
+    // The first pass ends before the scatter if the flatten opened it.
+    if (first.end()) passes++
     scatter(encoder, draw)
     pass = encoder.beginComputePass(PASS)
     passes += 2
     if (draw.groups.gatherDrawn) gather(pass, draw, draw.groups.gatherDrawn)
-  } else gather(pass, draw, draw.groups.gather)
+  } else {
+    pass = first.pass
+    passes++
+    gather(pass, draw, draw.groups.gather)
+  }
   classify(pass, draw)
   filter(pass, draw, draw.groups.filter)
   if (draw.groups.second) filter(pass, draw, draw.groups.second)
-  pass.end()
+  // The pass opened on the lazy handle ends through it.
+  if (draw.drawn) pass.end()
+  else first.end()
   return passes
 }

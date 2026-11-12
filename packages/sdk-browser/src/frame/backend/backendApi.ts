@@ -39,6 +39,9 @@ import {
   foreseeWebgpuManifest,
   webgpuSourceResident,
   webgpuSourcePages,
+  webgpuSourceAsked,
+  webgpuSourceLetGo,
+  webgpuSourceSpan,
 } from '../../placement/append/webgpuAppend.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import { addWebgpuWorldRoots } from '../../placement/append/webgpuAppendWorld.ts'
@@ -129,7 +132,7 @@ export function backendSetters(rt: WebgpuPagesRuntime) {
     },
     ...webgpuVertexApi(rt),
     refreshMaterials: (values, alpha) => materials.refreshWebgpuMaterials(rt, values, alpha),
-    materialClassRefusal: (alpha) => materials.webgpuMaterialClassRefusal(alpha, rt.setup.allPages),
+    materialClassRefusal: (alpha) => materials.webgpuMaterialClassRefusal(rt, alpha),
     wearSurface: (assignment) => materials.wearWebgpuSurface(rt, assignment),
     setMemoryBudgets: (budgets) => setWebgpuMemoryBudgets(rt, budgets),
     stopped: () => stopped(rt),
@@ -140,6 +143,9 @@ export function backendSetters(rt: WebgpuPagesRuntime) {
     addWorldRoots: (roots) => addWebgpuWorldRoots(rt, roots as WorldRootsHold),
     sourceResident: (rows, row) => webgpuSourceResident(rt, rows, row),
     sourcePages: (rows, row) => webgpuSourcePages(rt, rows, row),
+    sourceAsked: (rows, row) => webgpuSourceAsked(rt, rows, row),
+    sourceLetGo: (rows, row) => webgpuSourceLetGo(rt, rows, row),
+    sourceSpan: (rows, row) => webgpuSourceSpan(rt, rows, row),
     joinLanded: () => joinLandedRoots(rt),
     ...runtimeMaterialApi(rt),
     setClearColor: (hex) => setWebgpuClearColor(rt, hex),

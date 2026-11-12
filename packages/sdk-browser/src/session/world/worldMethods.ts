@@ -62,7 +62,14 @@ export function worldMethods(parts: WorldParts) {
   const { canvas, frames, pools, state, invalidate, diagnostic, switches } = parts
   const { runtime, physics, live } = parts,
     { mainRect } = parts.views
-  const nodes = worldSceneMethods(() => state.camera, canvas, physics.queried, runtime, mainRect)
+  const nodes = worldSceneMethods(
+    () => state.camera,
+    canvas,
+    physics.queried,
+    runtime,
+    mainRect,
+    switches.guides,
+  )
   // The orbit's pivot at a press, under the pointer, from the rays cast while it hovered
   // (`pointerPivot.ts`).
   const stopPivot = trackPointerPivot(canvas, parts.controls, (at) => nodes.raycast(at))
@@ -94,7 +101,8 @@ export function worldMethods(parts: WorldParts) {
     ...worldTelemetry(live, () => state.disposed),
     /** Resolves once the world has drawn what it will draw: its session open on what its scene
      *  holds — one opened if need be, an empty scene's included —, every change and model load
-     *  asked so far in it, the pages the current view reads resident (`awaitViewPages`).
+     *  asked so far in it, the pages the current view reads resident, each mesh given new triangles
+     *  or another material drawn from them (`awaitViewPages`).
      *  @param options - `onProgress` hears `pages`, `completed` of `total`, as they land. */
     awaitPages: (options?: { onProgress?: (event: JobProgress) => void }) =>
       awaitViewPages(runtime, live, options?.onProgress),

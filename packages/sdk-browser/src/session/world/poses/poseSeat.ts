@@ -80,16 +80,38 @@ export function writeInstances(
   touchRows(state, seat.batch, seat.row + from, seat.row + last)
 }
 
-/** Writes one seated mesh's world matrix — a sprite's row (`spriteRow`), an instanced mesh's
- *  placements (`writeInstances`) — and flags into its row: whether it is shown, how it casts
- *  (`nodeCasting`) and the distance it is drawn within (`seatMaxDrawDistance`). */
+/** Writes one seated mesh's world matrix and flags into the row it is drawn from — whether it is
+ *  shown (`writeRows`) — and into the rows it moves to, hidden (`writeMoves`). */
 export function writeSeat(state: PoseState, mesh: Mesh, seat: Seat, chain: boolean) {
-  const shown = drawnAs(state, mesh, chain)
-  if (isInstancedNode(mesh)) {
-    // Every placement written: the runs written since are no longer to write.
-    dropInstanceMarks(state, mesh)
+  // Every placement written: the runs written since are no longer to write.
+  if (isInstancedNode(mesh)) dropInstanceMarks(state, mesh)
+  writeRows(state, mesh, seat, drawnAs(state, mesh, chain))
+  writeMoves(state, mesh)
+}
+
+/** Writes `seat`, a row `mesh` moves to while it is drawn from another (`../seats.ts`), at its pose,
+ *  hidden. The placements written since the last frame stay marked: the row it is drawn from takes
+ *  them at the frame's write (`writeInstanceRuns`), and the rows it moves to with it. */
+export const writeHidden = (state: PoseState, mesh: Mesh, seat: Seat) =>
+  writeRows(state, mesh, seat, false)
+
+/** Writes the rows `mesh` moves to (`PoseState.movesOf`) at its pose, hidden till its hand-over —
+ *  placements `from` to `to` of an instanced mesh's —, wherever the row it is drawn from is written;
+ *  where the session composes that row, they are linked with it (`poseLinks.ts`, `appendMoveLinks`;
+ *  `poseInstances.ts`, `appendLinks`). */
+export function writeMoves(state: PoseState, mesh: Mesh, from = 0, to = Infinity) {
+  const moves = state.movesOf(mesh)
+  for (let k = 0; k < moves.length; k++)
+    if (isInstancedNode(mesh)) writeInstances(state, mesh, moves[k], false, from, to)
+    else writeRows(state, mesh, moves[k], false)
+}
+
+/** Writes `mesh`'s world matrix — a sprite's row (`spriteRow`), an instanced mesh's placements
+ *  (`writeInstances`) — and flags into the rows of `seat`: whether they are shown, how it casts
+ *  (`nodeCasting`) and the distance it is drawn within (`seatMaxDrawDistance`). */
+function writeRows(state: PoseState, mesh: Mesh, seat: Seat, shown: boolean) {
+  if (isInstancedNode(mesh))
     return writeInstances(state, mesh, seat, shown, 0, mesh.instanceMatrix.count - 1)
-  }
   const rows = seat.batch.rows
   if (!rows || seat.row < 0) return
   const world = mesh.matrixWorld.elements

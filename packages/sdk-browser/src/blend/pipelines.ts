@@ -1,3 +1,4 @@
+import { readsCopies } from './copyLane.ts'
 import { NO_RASTERS, type GraphRasters } from '../materials/graph/graphRasters.ts'
 import type { WpoSet } from '../materials/graph/wpoProgram.ts'
 import { blendWpo } from '../visibility/shader/wpoSets.ts'
@@ -27,7 +28,8 @@ import {
   variantOfBlend,
   waterRank,
 } from './plan/planCull.ts'
-import { blendLayoutsFor, type blendGroupLayouts } from './groupLayouts.ts'
+import { blendLayoutsFor, holdsShadowEdges, type blendGroupLayouts } from './groupLayouts.ts'
+import { BLEND_SHADOW_EDGES_BINDING } from '../gpu/bind/bindLayout.ts'
 import { foldsDepth, type ObjectShadowAtlasRead } from '../gpu/core/objectShadowRead.ts'
 import { createRoutedPipelines } from './routedPipelines.ts'
 import { track } from '../lighting/deferred/compileLedger.ts'
@@ -101,6 +103,8 @@ type BlendProgramSetup = {
   objectShadow: ReturnType<typeof createObjectShadowStage>
   /** How the programs read their object's shadow in the volume read (`blendLayoutsFor`: the project switch `translucentObjectShadows` and a device that grants it), none else. */
   objectShadowRead?: ObjectShadowAtlasRead
+  /** Whether `layout` holds the shadow pool's edge bounds (`holdsShadowEdges`): the programs' trace answers a window from them. */
+  edges: boolean
   /** What the world asked of the programs (`BlendPipelineOptions.world`): its object shadow read asked, whatever the device grants, and the water's cut. */
   world: BlendVariant
   /** The first program's transmissive pipelines of each lobe choice, lobed then lobeless: what
@@ -309,6 +313,7 @@ export async function createWebgpuBlendPipelines(
       layout: blendBindGroupLayout,
       filtered: layouts,
       objectShadowRead: layouts.read,
+      edges: holdsShadowEdges(blendBindGroupLayout),
       transmissionCode,
       variant,
       feedback,
@@ -332,6 +337,7 @@ export async function createWebgpuBlendPipelines(
 type BlendProgramBase = Pick<
   BlendProgramSetup,
   | 'objectShadowRead'
+  | 'edges'
   | 'device'
   | 'layout'
   | 'filtered'
@@ -385,7 +391,11 @@ function blendProgramSetup(
       ? translucentReflectionLight(base.device)
       : undefined,
     translucencyVolume: translucencyVolumeOf(items),
-    translucentShadow: { ...projectShadow, materials: translucentShadowOf(items, waterSunTrace) },
+    translucentShadow: {
+      ...projectShadow,
+      materials: translucentShadowOf(items, waterSunTrace),
+      ...(base.edges && { edges: BLEND_SHADOW_EDGES_BINDING }),
+    },
     scene: { rectLights: translucentRectLights, contact: contactShadowsOf(items), sampledFront },
   }
 }
@@ -552,6 +562,56 @@ const blendAtOf =
     return (filtered ? set.routed.filtered : set.perVariant).at(variant, cullOf(rank))
   }
 
+/** The display-filtered pipelines' layout and module: `module`, the program's, or, on a device that
+ *  grants no seventeenth sampled texture, the one that lights a rectangle plain, made at their first
+ *  use. */
+function filteredOf(
+  setup: BlendProgramSetup,
+  key: ContractKey,
+  module: GPUShaderModule,
+  label: string,
+) {
+  let plain: GPUShaderModule | undefined
+  return {
+    layout: setup.filtered.filtered,
+    module: () =>
+      setup.filtered.pictures
+        ? module
+        : (plain ??= setup.device.createShaderModule({
+            label: `${label} no rectangle pictures`,
+            code: blendModuleCode(setup, key, false),
+          })),
+  }
+}
+
+/** What a program compiles as the scene reaches more of it (`reach`): its modes catching up
+ *  (`catchUp`), and the transmission's, the double passes' and the water's stages, asked again at
+ *  each change of the reach, the frames waiting for it — or, for a layer that has not joined
+ *  (`held` false), started, the layer waiting for it. Returns the call that compiles all it
+ *  reaches now. */
+function followReach(
+  { device, reach }: BlendProgramSetup,
+  catchUp: ReturnType<typeof blendCatchUp>,
+  stages: {
+    transmission: ReturnType<typeof transmissionOf>
+    dualPasses: ReturnType<typeof createDualPasses> | undefined
+    water: ReturnType<typeof createWaterPipelines> | undefined
+  },
+) {
+  const others = () => [
+    stages.transmission?.precompile(reach.state),
+    stages.dualPasses?.precompile(reach.state),
+    stages.water?.prepare(),
+  ]
+  reach.onChange((held) => {
+    const modes = held ? catchUp.ask() : catchUp.prepare()
+    const compiling = Promise.all([modes, ...others()])
+    track(device, compiling, held, 'blend mode programs')
+    return compiling
+  })
+  return () => Promise.all([catchUp.prepare(), ...others()])
+}
+
 /** The module lit with the code `key` leaves in, and its pipelines, each made at its first use or by
  *  `precompile`. */
 async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise<BlendProgram> {
@@ -560,19 +620,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
   const selected = blendVariantPipeline(variant)
   const label = `BLEND${variantLabel(key)}`
   const module = device.createShaderModule({ label, code: blendModuleCode(setup, key, true) })
-  // The display-filtered pipelines' module: this one, or, on a device that grants no seventeenth sampled texture, the one that lights a
-  // rectangle plain, made at their first use.
-  let plain: GPUShaderModule | undefined
-  const filtered = {
-    layout: setup.filtered.filtered,
-    module: () =>
-      setup.filtered.pictures
-        ? module
-        : (plain ??= device.createShaderModule({
-            label: `${label} no rectangle pictures`,
-            code: blendModuleCode(setup, key, false),
-          })),
-  }
+  const filtered = filteredOf(setup, key, module, label)
   const set = blendModeSet(setup, module, filtered, selected)
   const responsiveBlends = responsivePipelines(device, module, layout)
   const holdoutBlends = holdoutPipelines(device, module, layout)
@@ -586,23 +634,14 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
     ? createWaterPipelines(device, module, layout, feedback, setup.waterSeparate, setup.world)
     : undefined
   const blendsCatchUp = blendCatchUp(device, reach, set, responsiveBlends, holdoutBlends, !!variant)
-  const others = () => [
-    transmission?.precompile(reach.state),
-    dualPasses?.precompile(reach.state),
-    water?.prepare(),
-  ]
   // What the program is built with is awaited here; what the scene reaches later is asked, the
-  // frames waiting for it.
-  reach.onChange(() => {
-    blendsCatchUp.ask()
-    const compiling = Promise.all(others())
-    track(device, compiling, true, 'blend mode programs')
-    return compiling
-  })
-  await Promise.all([blendsCatchUp.prepare(), ...others()])
+  // frames waiting for it — or, for a layer that has not joined, started, the layer waiting for it.
+  const compile = followReach(setup, blendsCatchUp, { transmission, dualPasses, water })
+  await compile()
   const pipelines: BlendModePipelines = {
     mask: set.routed.mask,
     graphs: setup.graphs.map((program) => program.id),
+    copies: readsCopies(setup.graphs),
     reads: setup.reads,
     scene: setup.scene,
     translucencyVolume: setup.translucencyVolume,
@@ -619,9 +658,9 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
     reach: reach.reach,
     prepare: (next) => {
       // The scope a layer about to join widens this program's by, taken without telling the programs (the frames wait for none): everything it reaches is compiled here,
-      // the routed modes, the display program, the holdout, the responsive, the transmission, the double passes and the water included.
+      // the routed modes, the display program, the holdout, the responsive, the transmission, the double passes and the water included; then in the other programs, awaited too.
       reach.reach(next, true)
-      return Promise.all([blendsCatchUp.prepare(), ...others()]).finally(reach.announce)
+      return compile().finally(() => reach.announce())
     },
     lit: (frame, lobed) => setup.programs().pick(frame, lobed)?.pipelines,
     litAwaited: (frame, lobed) => setup.programs().awaited(frame, lobed),

@@ -46,7 +46,7 @@ export const FILM_MEANINGS: Readonly<Record<FilmField, string>> = {
   tonemapperQuality:
     "The tonemapper's quality, from 0 to 5 (default 5): under 2 the vignette is off, under 4 the film grain is. The quality levels write 0 at 'smooth', 2 at 'balanced' and 5 at 'fine' and 'cinematic'.",
   tonemapperSharpen:
-    "The tonemapper's sharpening: below 0 (default -1) the scene's own sharpness (environment.sharpness), 0 or more replaces it, read from 0 to 10; 1 is a unit-gain sharpening.",
+    "The tonemapper's sharpening: below 0 (default -1) the scene's own sharpness (environment.sharpness), 0 or more replaces it, used up to 10 (a value above is clamped to 10); 1 is a unit-gain sharpening.",
   sceneColorTintRed:
     "The red of the tint the scene's colour is multiplied by (default 1); the bloom's glow is not tinted.",
   sceneColorTintGreen: "The green of the scene's tint (default 1).",

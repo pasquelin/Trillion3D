@@ -42,7 +42,7 @@ const SPACING = 0.5
  *  ground's push alike: 0.64. Its pendulum then runs at √0.64 = 0.8 of ω, the capture point it
  *  reads short of the one it goes to. */
 const HOLD = 2 * Math.PI * 3 * STEP
-export const KEPT = 1 - (2 * HOLD) / (1 + 2 * HOLD + HOLD * HOLD)
+const KEPT = 1 - (2 * HOLD) / (1 + 2 * HOLD + HOLD * HOLD)
 
 /** A shove of `push` N·s followed along: the centre, its velocity and the one its holds follow; the
  *  momentum taken, the seconds past the feet with no step begun, the steps taken, both ankles, the
@@ -175,7 +175,7 @@ function frame(body: EdgeBody, s: Stance, edge: number, t: number, kept: number)
  * hold taking any): the seconds after it that it began teetering and lost its balance (none:
  * never), and its steps.
  */
-export function edgeRun(body: EdgeBody, edge: number, push: number, kept = KEPT) {
+function edgeRun(body: EdgeBody, edge: number, push: number, kept = KEPT) {
   const s = stanceOf(body, push)
   for (let f = 1; f * STEP <= RUN && s.lost === undefined; f++) frame(body, s, edge, f * STEP, kept)
   return { teetered: s.teetered, lost: s.lost, steps: s.steps }
@@ -193,4 +193,13 @@ export function edgeWindow(body: EdgeBody, edge: number, kept = KEPT) {
     else if (low !== undefined) break
   }
   return { low, high, middle: low === undefined ? undefined : (low + high!) / 2 }
+}
+
+/** The least shove, N·s, that steps `body`'s ankle past an edge `edge` ahead of it with no teeter
+ *  — the least a body kept before it by its ankle alone is drawn back at (none: no shove does) —,
+ *  `kept` as `edgeRun`. */
+export function edgeStepsOff(body: EdgeBody, edge: number, kept = KEPT) {
+  for (let push = SPACING; push <= HARDEST; push += SPACING)
+    if (edgeRun({ ...body, ahead: 0 }, edge, push, kept).teetered !== undefined) return push
+  return undefined
 }

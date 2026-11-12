@@ -82,6 +82,7 @@ test('the sky’s colours are the ones a person picks, each 0 to 1; its coeffici
     'clouds.stormAlbedo',
     'heightFog.color',
     'heightFog.directional.color',
+    'heightFog.volumetric.particleColor',
     'skyLight.color',
     'skyLight.lowerHemisphereColor',
     'skyLight.occlusionTint',
@@ -96,7 +97,9 @@ test('the sky’s colours are the ones a person picks, each 0 to 1; its coeffici
     'atmosphere.rayleighScattering',
     'atmosphere.skyAndAerialPerspectiveLuminanceFactor',
     'atmosphere.skyLuminanceFactor',
+    'heightFog.cubemap.tint',
     'heightFog.skyContribution',
+    'heightFog.volumetric.glow',
     'sun.cloudScatteredLuminanceScale',
   ])
   for (const [name, field] of SKY_FIELDS) {
