@@ -1,7 +1,9 @@
 // The per-light projection's pipeline is asked at a frame's entry (`askPerLightLights`), not only
 // when the pass encodes: only a scene with a shadowed local light on the per-light path asks it. What the
 // path needs is swapped in: the first image waits for it, a later image is drawn without it, and its
-// landing draws the view again — a lamp added in motion never leaves a frame without an image.
+// landing draws the view again — a lamp added in motion never leaves a frame without an image. With masks
+// of their own the frame projects in one pass while its lights cannot be drawn from them, and only where
+// the one pass it binds is compiled: a missing one is swapped in, no frame held for it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -13,9 +15,9 @@ import {
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { settledRt } from '../../../../frame/loop/hold.fixture.ts'
 import { perLightPipelinesOf } from '../projection/perLightPipelines.ts'
-import { pipelinesFor } from '../projection/projectionPipelines.ts'
+import { localsPipeline, pipelinesFor, sunsPipeline } from '../projection/projectionPipelines.ts'
 import { createVsmResources } from '../resources.ts'
-import { askPerLightLights, projectsOnePass } from './vsmAskProjection.ts'
+import { askPerLightLights, projectsOnePass, type OnePassVariant } from './vsmAskProjection.ts'
 
 const LIMITS = { limits: { maxStorageBuffersPerShaderStage: 10 } }
 const resourcesOf = (device: GPUDevice) =>
@@ -98,24 +100,50 @@ test('the exact program of the lights’ key holds the first image; after it a f
   )
 })
 
-test('masks of their own: the frame projects in one pass until its lights can be drawn from them — their projection swapped in, the bound program’s per-light pipelines landed', async () => {
+/** The one pass of the packed mask's one word, over no capsule layer, no strands, no sun: the set's own, made at the open. */
+const PLAIN: OnePassVariant = { format: 'r32uint', capsule: false, hair: false, suns: false }
+
+/** A session past its first image on the per-light path with a shadowed local light, its lighting saying whether it draws them
+ *  from masks of their own (`lit.draws`), on a set whose plain one pass compiled as the open compiles it. */
+async function ownMasks() {
   const device = fakeDevice(LIMITS).device
   noteFirstImage(device)
   const rt = settledRt()
   Object.assign(rt.context, { shadowQuality: 1, shadowOnePassProjection: false })
-  Object.assign(rt.lights.store, { shadowedLocals: 0 })
-  const { layout } = resourcesOf(device)
-  assert.equal(projectsOnePass(rt, device, layout, false), false, 'no shadowed local light')
   Object.assign(rt.lights.store, { shadowedLocals: 1 })
   const lit = { draws: false }
   rt.gpu.deferred = { perLightDraws: () => lit.draws } as never
-  const { projection } = perLightPipelinesOf(pipelinesFor(device, layout))
-  assert.equal(projectsOnePass(rt, device, layout, false), true, 'their projection compiling')
+  const { layout } = resourcesOf(device)
+  const p = pipelinesFor(device, layout)
+  await localsPipeline(p, PLAIN.format).pipeline.prepare()
+  return { device, rt, lit, layout, p }
+}
+
+test('masks of their own: the frame projects in one pass until its lights can be drawn from them — their projection swapped in, the bound program’s per-light pipelines landed', async () => {
+  const { device, rt, lit, layout, p } = await ownMasks()
+  Object.assign(rt.lights.store, { shadowedLocals: 0 })
+  assert.equal(projectsOnePass(rt, device, layout, PLAIN), false, 'no shadowed local light')
+  Object.assign(rt.lights.store, { shadowedLocals: 1 })
+  const { projection } = perLightPipelinesOf(p)
+  assert.equal(projectsOnePass(rt, device, layout, PLAIN), true, 'their projection compiling')
   await pipelinesSettled(device)
   assert.equal(projection.ready, true, 'swapped in by the read, no frame held')
-  assert.equal(projectsOnePass(rt, device, layout, false), true, 'the lit program’s pipelines')
+  assert.equal(projectsOnePass(rt, device, layout, PLAIN), true, 'the lit program’s pipelines')
   lit.draws = true
-  assert.equal(projectsOnePass(rt, device, layout, false), false, 'each light from its own mask')
+  assert.equal(projectsOnePass(rt, device, layout, PLAIN), false, 'each light from its own mask')
   Object.assign(rt.context, { shadowOnePassProjection: true })
-  assert.equal(projectsOnePass(rt, device, layout, false), true, 'the setting’s one pass')
+  assert.equal(projectsOnePass(rt, device, layout, PLAIN), true, 'the setting’s one pass')
+})
+
+test('masks of their own, the one pass the frame binds not compiled: none forced, it is swapped in with no frame held, forced once it landed; the suns’ pass read alone', async () => {
+  const { device, rt, layout, p } = await ownMasks()
+  const capsule = { ...PLAIN, capsule: true }
+  assert.equal(projectsOnePass(rt, device, layout, capsule), false, 'its capsule variant compiling')
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
+  await pipelinesSettled(device)
+  assert.equal(localsPipeline(p, PLAIN.format, 'gbuffer', true).pipeline.ready, true, 'swapped in')
+  assert.equal(projectsOnePass(rt, device, layout, capsule), true, 'landed: the one pass forced')
+  const suns = { ...capsule, suns: true }
+  assert.equal(projectsOnePass(rt, device, layout, suns), false, 'the suns’ pass not compiled')
+  assert.equal(sunsPipeline(p).ready, false, 'read, never asked here: the pass asks it')
 })
