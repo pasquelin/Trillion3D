@@ -146,7 +146,9 @@ function transparentTable(recordOf: (packed: number) => PageRec | undefined) {
     },
     /** Items the table describes, in the order the transparent pass draws them. */
     pagedItems: [] as BlendGpuItem[],
-    /** Items of `pagedItems` lit from the translucency lighting volume (`readsVolume`): the frame asks it in O(1). */
+    /** Items of `pagedItems` lit from the translucency lighting volume (`readsVolume`), but those a
+     *  class move retired, which it counts out and in again (`classMoveParked.ts`): the frame asks
+     *  it in O(1). */
     volumeReaders: 0,
     /** Entries in use, including alignment padding. */
     length: 0,
