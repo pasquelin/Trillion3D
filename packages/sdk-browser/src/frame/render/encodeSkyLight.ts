@@ -230,7 +230,10 @@ export function skyLightSubmitted(rt: WebgpuPagesRuntime) {
   due.host = scene ? host : undefined
   due.input = scene ? input : undefined
   // After the step that sent the image — the views drawn beside it, the page's own code after its
-  // `render()`, a capture it asks there —: no image of that step finds the slot taken.
+  // `render()`, a capture it asks there —: no image of that step finds the slot taken. A microtask,
+  // as no place of the engine follows the page's own code: the frame's close (`cpuFrameEnd`) runs
+  // inside `world.render()`, before the capture `capture.buffer` asks after it, and a flush's
+  // images, an exact read's or a held frame's release reach no close at all.
   if (due.reflections || scene) queueMicrotask(due.start)
 }
 
