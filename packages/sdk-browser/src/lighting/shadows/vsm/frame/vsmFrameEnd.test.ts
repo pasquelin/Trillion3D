@@ -17,8 +17,9 @@ import type { EngineVsm } from './engineVsm.ts'
 import { finishVsmFrame } from './vsmFrameEnd.ts'
 
 /** A set that kept a frame of its sun's maps and projected its mask from it, then planned another
- *  frame and recorded its end into `encoder`; what the next frame finds of the cache. */
-function endedFrame(encoder: GPUCommandEncoder) {
+ *  frame and recorded its end into `encoder` — `throws`: the end's own encode threw midway (its
+ *  stats' accumulation) —; what the next frame finds of the cache. */
+function endedFrame(encoder: GPUCommandEncoder, throws = false) {
   const cache = new VsmCacheManager()
   const sun = cache.lightEntryFor('sun', 1)
   sun.markRendered(1)
@@ -36,7 +37,11 @@ function endedFrame(encoder: GPUCommandEncoder) {
     state: { cache, maps: { shadows } },
     res: { layout: { cacheEnabled: true }, prevFrameKept: true, swapFrames: () => void swaps++ },
     feedback: { encode() {} },
-    accumulate: { encode() {} },
+    accumulate: {
+      encode() {
+        if (throws) throw new Error('ACCUMULATE_ENCODE')
+      },
+    },
     countersOn: false,
     settle: createVsmSettle(),
     stats: createVsmEngineStats(),
@@ -44,7 +49,9 @@ function endedFrame(encoder: GPUCommandEncoder) {
     projectionHold: hold,
   } as unknown as EngineVsm
   const rt = { lights: { vsm }, run: { frame: 2 }, diag: { engineDiagnostic() {} } }
-  finishVsmFrame(rt as never, encoder)
+  const end = () => finishVsmFrame(rt as never, encoder)
+  if (throws) assert.throws(end, /ACCUMULATE_ENCODE/)
+  else end()
   return () => ({
     previous: cache.prevFrame,
     uncached: sun.isInvalidated(),
@@ -134,5 +141,16 @@ test('a frame end whose image is dropped unsubmitted leaves no frame the GPU nev
     found(),
     { previous: null, uncached: true, kept: false, held: false, swaps: 1 },
     'no previous frame, every light uncached, no buffer read as the previous frame, the mask projected again',
+  )
+})
+
+test('a frame end whose own encode throws, its image then dropped, is forgotten: it stands on the queue from its first step', () => {
+  const encoder = {} as GPUCommandEncoder
+  const found = endedFrame(encoder, true)
+  dropSubmitted(encoder)
+  assert.deepEqual(
+    found(),
+    { previous: null, uncached: true, kept: false, held: false, swaps: 0 },
+    'its hooks were set before the encode that threw: the pages are forgotten, nothing swapped',
   )
 })
