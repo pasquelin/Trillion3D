@@ -14,7 +14,6 @@
 //! on the device — refused or not —, a graph known from an earlier compile costing none.
 use super::Library;
 use crate::compiler::args::graphs::{GraphBake, GraphVariant};
-use crate::compiler::args::name_match::name_of;
 use crate::hlod::flatten::gpu::{Checked, Passes};
 use crate::shared_math::abi::DEFAULT_OPACITY_MASK_CLIP;
 use crate::texture::cut::Cut;
@@ -148,8 +147,7 @@ impl Graphs {
         let (mut left_out, mut counted) = (BTreeMap::new(), [0; 2]);
         let mut worn: Vec<(Option<u64>, &GraphVariant, Option<Cut>)> = Vec::new();
         for &id in materials {
-            let material = id.and_then(|id| g.pointer(&format!("/materials/{id}")));
-            let Some(graph) = name_of(material).and_then(|name| options.graph(name)) else {
+            let Some(graph) = id.and_then(|id| options.graph_of(g, id)) else {
                 continue;
             };
             let (Some(surface), GraphBake::Baked { masked, clip, .. }) =

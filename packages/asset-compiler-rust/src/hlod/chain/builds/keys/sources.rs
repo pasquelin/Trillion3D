@@ -3,7 +3,6 @@
 //! cells of a layer baking its materials read it (`Sources::materials`) and as those of a layer
 //! keeping them do (`Sources::kept`): these read no graph.
 use crate::compiler::args::graphs::GraphBake;
-use crate::compiler::args::name_match::name_of;
 use crate::hlod::flatten::merge::{Classes, MAX_HLOD_ATLAS_BYTES};
 use crate::shared_math::abi::MAX_AUTO_HLOD_TEXTURE_SIZE;
 use crate::support::digest::Fingerprint;
@@ -59,12 +58,8 @@ impl Sources {
             .collect();
         let options = o.materials()?;
         let marks = options.graph_marks(g);
-        let graphs: BTreeMap<u64, &GraphBake> = (materials.iter().flatten())
-            .filter(|&&id| marks.get(id as usize).is_some_and(|mark| !mark.is_null()))
-            .filter_map(|&id| {
-                let material = g.pointer(&format!("/materials/{id}"));
-                Some((id, &**options.graph(name_of(material)?)?))
-            })
+        let graphs: Graphs<'_> = (materials.iter().flatten())
+            .filter_map(|&id| Some((id, &**options.graph_of(g, id)?)))
             .collect();
         let uris: BTreeSet<&str> = graphs.values().flat_map(|graph| graph.images()).collect();
         let files = crate::texture::source::graph_image_shas(&uris, root);
