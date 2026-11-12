@@ -90,8 +90,9 @@ const composesOwn = (node: Object3D) => isModel(node) || isInstancedNode(node)
  * `held`: the copies written hidden whatever their chain (`PoseState.held`), which the world's
  * contents hold and let go of (`../leaving.ts`); `keeps`, the models it keeps drawn as they leave;
  * `movesOf`, the seats each mesh moves to while it is drawn from another (`../seats.ts`), which
- * every write of it writes too, hidden: the camera's cut walks them where it stands, and the poses
- * the last image drew follow them, so its first image on one moves it a frame's way.
+ * every write of it writes too, hidden, and a composition links with the rows it is drawn from: the
+ * camera's cut walks them where it stands, and the poses the last image drew follow them, so its
+ * first image on one moves it a frame's way.
  */
 export function createWorldPoses({
   held = new Set(),
