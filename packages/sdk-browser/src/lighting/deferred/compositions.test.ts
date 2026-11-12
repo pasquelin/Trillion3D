@@ -19,7 +19,12 @@ test('the finishing compositions compile off the frame at the first that asks, f
   const compositions = await createCompositions(device, CONTRACT_COMPOSITIONS, 'LIT')
   const compiled = renderPipelines.length,
     failures: unknown[] = []
-  assert.throws(() => compositions.pipeline('asIs', true, 'draw'), /not compiled/)
+  // Asked before they are compiled, the frame composes plain: never a throw, which stops the loop.
+  assert.equal(
+    compositions.pipeline('asIs', true, 'draw'),
+    compositions.pipeline('asIs', false, 'draw'),
+  )
+  assert.equal(compositions.finishes(true), false, 'not yet')
   assert.equal(
     compositions.composesFinish((...failure) => failures.push(failure)),
     false,
@@ -118,7 +123,12 @@ test('a program that finishes nothing never composes it, whatever it is asked', 
   )
   await new Promise((resolve) => setTimeout(resolve))
   assert.equal(renderPipelines.length, compiled)
-  assert.throws(() => compositions.pipeline('flagless', true, 'draw'), /not compiled/)
+  assert.equal(compositions.finishes(true), false)
+  assert.equal(
+    compositions.pipeline('flagless', true, 'draw'),
+    compositions.pipeline('flagless', false, 'draw'),
+    'plain',
+  )
 })
 
 test('a composition handed the finishing’s group binds it as group 1, one handed none binds one group', async () => {
@@ -127,6 +137,19 @@ test('a composition handed the finishing’s group binds it as group 1, one hand
   const image = { color: view() },
     finish = {} as GPUBindGroup,
     failures: unknown[] = []
+  // Handed it before the finishing's pipelines are compiled: composed plain, the group left out.
+  gpu.passes.length = 0
+  lighting.compose(gpu.device.createCommandEncoder(), view(), [0, 0, 0, 1], undefined, {
+    ...image,
+    finish,
+  })
+  const [early] = gpu.passes
+  const earlyPipeline = commandArgs(early.commands, 'setPipeline')[0][0]
+  assert.match(
+    (earlyPipeline as GPURenderPipelineDescriptor).fragment!.module.label!,
+    /_COMPOSE_ASIS$/,
+  )
+  assert.equal(commandArgs(early.commands, 'setBindGroup').length, 1, 'no finishing, one group')
   lighting.composesFinish((...failure) => failures.push(failure))
   await new Promise((resolve) => setTimeout(resolve))
   assert.equal(

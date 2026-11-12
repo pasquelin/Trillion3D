@@ -153,38 +153,41 @@ function droppingPipelines(
 }
 
 /**
- * What a frame binds, chosen among the pipelines of an input keeping every test (`every`, which
- * throws while the finishing ones are not compiled) and those that drop some (`dropped`).
+ * What a frame binds, chosen among the pipelines of an input keeping every test (`of`) and those
+ * that drop some (`dropped`). A frame asking for the finishing before its pipelines are compiled
+ * (`finishes`) is composed plain: no frame binds a pipeline that is not compiled, nor stops on one.
  */
 function choosing(
-  every: (input: ComposeInput, finish: boolean) => InputPipelines,
+  finishes: (asked: boolean) => boolean,
+  of: (finish: boolean) => Record<ComposeInput, InputPipelines>,
   dropped: ReturnType<typeof droppingPipelines>,
 ) {
   return {
     /**
-     * The pipeline `entry` of `input` (`every`) for a frame whose source is drawn below the
-     * display's size (`upscales`) and whose finishing draws the colour fringe (`fringes`), as its
-     * uniforms say: the one that drops the tests the frame answers false once it is compiled — a
-     * frame starts its compile unless `start` is false —, else the one that keeps them all. A plain
-     * program has no fringe: its test is kept, as it does not exist.
+     * The pipeline `entry` of `input` for a frame whose source is drawn below the display's size
+     * (`upscales`) and whose finishing draws the colour fringe (`fringes`), as its uniforms say: the
+     * one that drops the tests the frame answers false once it is compiled — a frame starts its
+     * compile unless `start` is false —, else the one that keeps them all. A plain program has no
+     * fringe: its test is kept, as it does not exist.
      */
     pipeline(
       input: ComposeInput,
-      finish: boolean,
+      asked: boolean,
       entry: Exclude<ComposeEntry, 'canvas'>,
       upscales = true,
       fringes = true,
       start = true,
     ): GPURenderPipeline {
-      const pipelines = every(input, finish),
+      const finish = finishes(asked),
+        pipelines = of(finish)[input],
         kept = fringes || !finish
       if (upscales && kept) return pipelines[entry]
       return dropped(entry, finish, input, upscales, kept, start) ?? pipelines[entry]
     },
     /** The canvas alone's pipeline of `input`, as `pipeline` answers, its compile started: none
      *  until it has landed. */
-    canvas(input: ComposeInput, finish: boolean, upscales = true, fringes = true) {
-      every(input, finish)
+    canvas(input: ComposeInput, asked: boolean, upscales = true, fringes = true) {
+      const finish = finishes(asked)
       return dropped('canvas', finish, input, upscales, fringes || !finish, true)
     },
   }
@@ -212,14 +215,13 @@ export async function createCompositions(
   }
   const plain = await compileAll()
   let finished: Record<ComposeInput, Pipelines> | undefined, finishing: Promise<void> | undefined
-  const dropped = droppingPipelines(device, (finish) => (finish ? finished! : plain))
-  /** The pipelines of `input` keeping every test, finishing the image once `composesFinish` said
-   *  they exist. */
-  const every = (input: ComposeInput, finish: boolean) => {
-    const pipelines = finish ? finished?.[input] : plain[input]
-    if (!pipelines) throw new Error('the finishing compositions are not compiled')
-    return pipelines
-  }
+  /** Whether a composition asked to finish the image (`asked`) does: once the pipelines that
+   *  finish it are compiled (`composesFinish`); before, it composes plain. A pure read. */
+  const finishes = (asked: boolean) => asked && finished !== undefined
+  /** The pipelines keeping every test: those that finish the image where `finish` — `finishes`
+   *  said they are compiled —, else the plain ones. */
+  const of = (finish: boolean) => (finish && finished) || plain
+  const dropped = droppingPipelines(device, of)
   /** The compile of the pipelines that finish the image, started at the first call; `sink` hears
    *  why they cannot be, as a failure of the phase `finish-composition-unavailable`. None for a
    *  program with none of them, nor once they are compiled. */
@@ -241,6 +243,7 @@ export async function createCompositions(
       finishCompile(sink)
       return !!finished
     },
-    ...choosing(every, dropped),
+    finishes,
+    ...choosing(finishes, of, dropped),
   }
 }
