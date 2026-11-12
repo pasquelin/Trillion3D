@@ -1,12 +1,12 @@
 import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
 import type { SurfaceCacheSettings } from '../../contracts/surfaceCacheOptions.ts'
-import { DISTANCE_BINS } from './cardResolution.ts'
 import { createCardSharing, type CardSharing } from './cardSharing.ts'
 import type { Card, MeshCards, MeshCardsInstance } from './cardTypes.ts'
-import { createEyeTravel, createWatch, type EyeTravel, type Watch } from './eyeTravel.ts'
+import { createEyeTravel, type EyeTravel } from './eyeTravel.ts'
 import { createKeyedHeap, type KeyedHeap } from './keyedHeap.ts'
 import { createPageAllocator, type PageAllocator } from './pageAllocator.ts'
-import { createPlacementTable, type PlacementTable } from './placementTable.ts'
+import { createCulling, type PlacementCulling } from './placementTable.ts'
+import { createLaw, type MeshCardsLaw } from './planMemo.ts'
 import { createSpanArray, type SpanArray } from './spanArray.ts'
 
 /**
@@ -160,48 +160,6 @@ const SCENE_OPS_WORDS = 8
 /** Indices each listed once, in the order they came. */
 export type IndexList = ReturnType<typeof createMarkedList>
 
-/** What the cull of the placements keeps between images (`cullPlacements`). */
-interface PlacementCulling {
-  /** The verdicts that hold until the eyes travel past them, and the odometer's epoch they were given under. */
-  readonly watch: Watch
-  /** The placements judged again at the next image, by id: made, moved, given mesh cards or robbed of them, and
-   *  those still waiting to be given them or to lose them. */
-  readonly due: IndexList
-  /** What the cull reads of each placement (`placementTable.ts`). */
-  readonly table: PlacementTable
-  /** The image's placements that want mesh cards and have none, and those that have them and want none, by id. */
-  readonly adds: IndexList
-  readonly removes: IndexList
-  /** The ids of those of `adds` given mesh cards, the nearest first (`addNearest`). */
-  nearest: Int32Array
-}
-
-/** What the law's asking of the mesh cards keeps between images (`planRequests`). */
-interface MeshCardsLaw {
-  /** The mesh cards whose answers hold until the eyes travel past them, and the odometer's epoch they were given
-   *  under. */
-  readonly watch: Watch
-  /** The mesh cards asked again at the next image, by index: made, moved, a card served, or gone; `sorting`, what
-   *  their sort works through (`sortStable`). */
-  readonly due: IndexList
-  sorting: Int32Array
-  /** The mesh cards whose cards asked for their coarsest mip when last asked, ascending, `waitingCount` of them;
-   *  `next`, the list the next image writes. */
-  waiting: Int32Array
-  waitingCount: number
-  next: Int32Array
-  /** The image's requests in the order they are cut, the first `requestCount` of `requests` (written in place, never
-   *  made shorter: an image makes no list), among them the finer pages the feedback asked for (the first of
-   *  `finer`, held and written again by each image); the cards it takes out of the atlas, the requests in each bin,
-   *  and the requests it serves. */
-  readonly requests: SurfaceRequest[]
-  requestCount: number
-  readonly finer: HeldRequest[]
-  readonly hide: IndexList
-  readonly histogram: Int32Array
-  readonly served: SurfaceRequest[]
-}
-
 /** The indices the GPU's tables have not heard of since the last upload, each once. */
 interface SurfaceCacheChanges {
   readonly cards: IndexList
@@ -262,32 +220,6 @@ export interface SurfaceCache {
   readonly changes: SurfaceCacheChanges
   readonly stats: SurfaceCacheStats
 }
-
-/** A cull that holds no verdict: its first image judges every placement. */
-const createCulling = (): PlacementCulling => ({
-  watch: createWatch(),
-  due: createMarkedList(),
-  table: createPlacementTable(),
-  adds: createMarkedList(),
-  removes: createMarkedList(),
-  nearest: new Int32Array(64),
-})
-
-/** A law that holds no answer: its first image asks every mesh cards. */
-const createLaw = (): MeshCardsLaw => ({
-  watch: createWatch(),
-  due: createMarkedList(),
-  sorting: new Int32Array(64),
-  waiting: new Int32Array(64),
-  waitingCount: 0,
-  next: new Int32Array(64),
-  requests: [],
-  requestCount: 0,
-  finer: [],
-  hide: createMarkedList(),
-  histogram: new Int32Array(DISTANCE_BINS),
-  served: [],
-})
 
 /** A surface cache with nothing in it: its atlas is made at the first image. */
 export function createSurfaceCache(settings: SurfaceCacheSettings): SurfaceCache {
