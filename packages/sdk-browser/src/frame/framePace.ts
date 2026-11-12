@@ -11,7 +11,15 @@ import {
   spansSample,
   WORK,
 } from './framePaceWindow.ts'
-import { better, choose, delayOf, FRAME_MARGIN_MS, holds, type Schedule } from './framePaceLaw.ts'
+import {
+  better,
+  choose,
+  delayOf,
+  FRAME_MARGIN_MS,
+  holds,
+  stay,
+  type Schedule,
+} from './framePaceLaw.ts'
 
 /** The share of the window's frames shown late past which the pace slows (`FRAME_DROP_THRESHOLD`). */
 const LATE_SHARE = 0.1
@@ -62,11 +70,15 @@ const slowest = (period: number) => Math.max(1, Math.floor((PAUSE_MS - 1e-6) / p
  * - slower: the schedule in force no longer holding its costs, to the one they hold — but a loop on
  *   time at every refresh, which the pace never slows on its costs alone —, read from the rise on:
  *   the costs before the oldest at their high left out (`sinceRise`), which would read a cost that
- *   rose low for two seconds, a schedule taken on them too short for it and its images late;
+ *   rose low for two seconds, a schedule taken on them too short for it and its images late. The
+ *   least that holds at the delay in force, another delay only where it is better (`rise`);
  * - never past a pause apart (`slowest`): a few heavy images may ask any spacing, and frames drawn a
  *   pause apart (`PAUSE_MS`) would never be judged again, the pace never coming back;
  * - faster: no frame late and a better schedule holding the window (`better`) for `DWELL_MS` —
- *   judged again at each frame, so a cost that falls is followed as it leaves the window.
+ *   another delay's where it is better than the one in force, else the least at its delay
+ *   (`faster`) — judged again at each frame, so a cost that falls is followed as it leaves the
+ *   window. Each delay is turned to only where it is better, so a cost drifting across the edge
+ *   of a later delay, where an earlier one shows a little fewer images, keeps the delay it has.
  *
  * An image the page does not see — withheld while the view loads (`../loop/firstImage.ts`) — paces
  * nothing: the window starts again at the first shown (`resetPace`). Without a GPU time there is
@@ -97,8 +109,10 @@ export function createFramePace() {
     costs: createRing(),
     /** The costs as `measure` last read them, ms. */
     reading: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0 },
-    /** The schedule the reading holds (`choose`), filled in place. */
+    /** The schedule the reading holds (`choose`), and the least it holds at the delay in force
+     *  (`stay`), filled in place. */
     fit: { spacing: 1, late: false } as Schedule,
+    same: { spacing: 1, late: false } as Schedule,
     /** Since when, ms, the window has held a better schedule than the one in force, and at which
      *  delay (`DWELL_MS`); NaN while it holds none. */
     betterSince: NaN,
@@ -218,25 +232,44 @@ function repace(p: FramePace, now: number, period: number) {
     // A loop on time at every refresh is never slowed on its costs alone, nor turned at every
     // refresh: its images keep the delay their work gives them, one spike moving nothing.
     if (p.spacing === 1 && !p.late && (late === 0 || fit.spacing <= 1)) return
-    // A rise: the costs before it would read the new cost low, and the schedule taken on them
-    // would not hold it — its images late till the window forgot them.
-    if (sinceRise(costs, reading.gpu)) {
-      measure(costs, 0, reading)
-      choose(reading, period, FRAME_MARGIN_MS, p.slotted, held, most, fit)
-    }
-    take(p, fit, most, period)
-  } else if (late > 0 || !better(fit, p)) p.betterSince = Number.NaN
-  else dwell(p, now, most, period)
+    rise(p, period, held, most)
+  } else if (late > 0) p.betterSince = Number.NaN
+  else faster(p, now, period, held, most)
 }
 
-/** The better schedule the window holds at `now` (`fit`) taken once it has held one at that delay
+/** The schedule in force no longer holding its costs: they are read from the rise on — the costs
+ *  before it would read the new cost low, and the schedule taken on them would not hold it, its
+ *  images late till the window forgot them (`sinceRise`) —, and the least that holds them at the
+ *  delay in force is taken, another delay's only where it is better (`better`). */
+function rise(p: FramePace, period: number, held: boolean, most: number) {
+  const { costs, reading, fit, same } = p
+  if (sinceRise(costs, reading.gpu)) {
+    measure(costs, 0, reading)
+    choose(reading, period, FRAME_MARGIN_MS, p.slotted, held, most, fit)
+  }
+  stay(p, reading, period, FRAME_MARGIN_MS, p.slotted, held, same)
+  take(p, same.spacing <= most && !better(fit, same) ? same : fit, most, period)
+}
+
+/** A better schedule than the one in force, taken once the window has held it `DWELL_MS`
+ *  (`dwell`): another delay's where it is better than the one in force, else the least at the
+ *  delay in force. */
+function faster(p: FramePace, now: number, period: number, held: boolean, most: number) {
+  const { reading, fit, same } = p
+  stay(p, reading, period, FRAME_MARGIN_MS, p.slotted, held, same)
+  const next = delayOf(fit) !== delayOf(p) && better(fit, p) ? fit : same
+  if (better(next, p)) dwell(p, next, now, most, period)
+  else p.betterSince = Number.NaN
+}
+
+/** The better schedule `next` the window holds at `now` taken once it has held one at that delay
  *  for `DWELL_MS`: one at another delay starts the dwell again. */
-function dwell(p: FramePace, now: number, most: number, period: number) {
-  const delay = delayOf(p.fit)
+function dwell(p: FramePace, next: Schedule, now: number, most: number, period: number) {
+  const delay = delayOf(next)
   if (!(p.betterSince <= now) || delay !== p.betterAt) {
     p.betterSince = now
     p.betterAt = delay
-  } else if (now - p.betterSince >= DWELL_MS) take(p, p.fit, most, period)
+  } else if (now - p.betterSince >= DWELL_MS) take(p, next, most, period)
 }
 
 /** The schedule `fit` taken, the whole spacing `most` where none holds within it. */
