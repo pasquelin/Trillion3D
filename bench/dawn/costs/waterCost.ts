@@ -79,7 +79,7 @@ const report = {
       ? 'Interleaved engine revisions, identical visible water fixture'
       : 'Total water contribution: resident tile visible versus parked, not fullscreen overhead alone',
   sampling:
-    'Serialized frames; earliest-to-latest GPU envelope and submitted spans reported separately; same-clear-colour redraw',
+    'Serialized frames; earliest-to-latest GPU envelope and submitted spans reported separately; each image forced by a clear colour alternating one unit of blue, the camera posed by its row alone',
   displayMode: 'dawn-node',
   displayCapHz: null,
   engines: engines.map(({ path, commit, dirty }) => ({ path, commit, dirty })),
