@@ -1,5 +1,5 @@
 // The maps' cache empties itself when what its pages hold changes — a setting of the pages, the tessellation's capacity, the scale of the level of detail —, once; a setting that
-// moves no page, and the first reading, drop nothing.
+// moves no page, the first reading and a streaming quality hovering at the edge of two steps drop nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { followCacheContent } from './cacheContent.ts'
@@ -38,6 +38,25 @@ test('a change of what the pages hold empties the cache once; the first reading 
   assert.equal(follow(), 3, 'the tessellation’s capacity')
   rt.services.residency.qualityScale = 0.5
   assert.equal(follow(), 4, 'the scale of the level of detail, by the streaming quality')
+})
+
+test('a streaming quality hovering at the edge of two steps empties the cache once at most, its step held', () => {
+  const { rt, follow } = runtime()
+  assert.equal(follow(), 0, 'the first reading')
+  // The first step under 1 begins at a quality of two to the minus a quarter, 0.841: each crossing
+  // of it moved the nearest step, and emptied the cache.
+  for (const quality of [0.82, 0.86, 0.82, 0.86, 0.82]) {
+    rt.services.residency.qualityScale = quality
+    assert.equal(follow(), 0, `a quality of ${quality}: the step drawn at 1 held`)
+  }
+  rt.services.residency.qualityScale = 0.75
+  assert.equal(follow(), 1, 'a fall past a tenth beyond the edge: the coarser step, once')
+  for (const quality of [0.8, 0.83, 0.8]) {
+    rt.services.residency.qualityScale = quality
+    assert.equal(follow(), 1, `a quality of ${quality}: the coarser step held`)
+  }
+  rt.services.residency.qualityScale = 0.86
+  assert.equal(follow(), 2, 'the finer step nearest again: taken at once')
 })
 
 test('the tessellation turned off and on again, or first made, empties the cache: its capacity is none while off', () => {

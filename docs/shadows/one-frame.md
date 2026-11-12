@@ -63,8 +63,11 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
      ([GPU deformation](../engine/gpu-deformation.md#gpu-deformation)).
    - Cull (`render/renderCullWgsl.ts`, a thread a caster and a light), per map and mip view: cut
      rule on the cluster's errors projected by that view (`vsmRenderLodAt`, threshold times two to
-     `shadowGeometryLodBias`, 0.5 by default); frustum (cluster's oriented box in the map's shifted
-     space); page rect clipped to the stale rect; windows of four pages a side (eight for
+     `shadowGeometryLodBias`, 0.5 by default, over the streaming quality scale taken by steps of half
+     an octave, `frame/shadowLodScale.ts`: a coarser step only once the scale's inverse has passed its
+     edge by a tenth more, a finer one at once, so a scale hovering at an edge keeps its step and the
+     cache its pages; a step changed empties the cache); frustum (cluster's oriented box in the
+     map's shifted space); page rect clipped to the stale rect; windows of four pages a side (eight for
      software), a record a window holding a page of the caster's stale layer. Pages joining a
      window are marked drawn; the rect is clipped to pages to draw (`vsmCullMarks`: a device
      granting ten storage buffers a stage binds page table and raster marks in the cull; with
