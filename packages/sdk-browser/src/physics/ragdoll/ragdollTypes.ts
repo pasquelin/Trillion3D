@@ -8,6 +8,7 @@ import type { RagdollActName } from '../../../../sdk-core/src/physics/ragdoll/ra
 import type {
   RagdollBehaviourId,
   RagdollState,
+  RagdollStimulus,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import type {
   RagdollAsset,
@@ -381,15 +382,17 @@ export interface Ragdoll {
   part(role: RagdollRole, side?: -1 | 0 | 1): RagdollPartControl
   /** `part` and every part that hangs from it (Unreal's `SetAllBodiesBelow…`), it first. */
   below(part: number | RagdollPartControl, includeSelf?: boolean): RagdollPartControl[]
-  /** Pushes the part nearest `point` (world) by `impulse` (N·s, world) at that point; returns that
-   *  part. A part moved by the animation takes none: an `'animated'` ragdoll is set `'active'` or
+  /** Pushes the part nearest `point` (world) — or `part`, named — by `impulse` (N·s, world) at
+   *  that point; returns that part. A part moved by the animation takes none: an `'animated'` ragdoll is set `'active'` or
    *  `'limp'` first — in the same frame too: the push lands once its bodies are simulated, as it
    *  does on a ragdoll not made yet, which keeps the last 16 it is given —; one let go by the level
-   *  of detail (`demoted`) takes none. Throws `RangeError` for a point or an impulse not finite.
+   *  of detail (`demoted`) takes none. Throws `RangeError` for a point or an impulse not finite,
+   *  or a part not its own.
    *  @param point - Where it strikes, in the world, metres.
    *  @param impulse - Its push, N·s, in the world.
+   *  @param part - The part struck, or its rank; left out, the one nearest `point`.
    *  @returns The part struck. */
-  hit(point: XYZLike, impulse: XYZLike): RagdollPartControl
+  hit(point: XYZLike, impulse: XYZLike, part?: RagdollPartControl | number): RagdollPartControl
   /** A bullet: pushes the part nearest `point` (world) by `impulse` (N·s, world) there, as `hit`
    *  does, and the body reacts as a shot one — `reactions`, the fields given replacing the
    *  defaults (`RagdollShotReactions`) —; returns that part. Asked before the ragdoll is made, or
@@ -494,7 +497,8 @@ export interface Ragdoll {
   /** Whether every part rests (`'settled'`), until one moves again or it gets up. */
   readonly settled: boolean
   /** Whether it is in `state` (`RAGDOLL_STATES`) as the simulation last told: `'standing'` — on
-   *  its feet: neither `'limp'`, fallen, its balance lost, nor on its knees —, or one its
+   *  its feet: neither `'limp'`, fallen, its balance lost, nor on its knees —, `'animated'` —
+   *  the animation's alone: its mode `'animated'` and no `recover` still blending —, or one its
    *  reflexes tell, as `'stumbling'`, `'teetering'`, `'braced'`, `'kneeling'`, `'overWall'`,
    *  `'faceDown'`, `'gripping'`, or its acts: `'acting'` while one is at work, `'floating'` with
    *  no weight, `'hanging'` lifted off its feet, `'pulled'` while a rope of a `yank`, a `drag` or
@@ -523,11 +527,14 @@ export interface Ragdoll {
   /** Shows the behaviour `id` whole — what a gallery or an editor's preview plays: the reflexes
    *  its row sets, its trigger as `perform` starts it, then what its row does to the body
    *  (`stimulus`: a shove on its trunk — a tip, one sized to carry its weight a set way past its
-   *  soles —, a hit on a part). Throws as `perform` does, the ragdoll
-   *  left as it was.
+   *  soles —, a hit on a part) — or `stimulus`, given in its place: another way, a harder shove,
+   *  none. Throws as `perform` does, and for a stimulus none of `RAGDOLL_STIMULI`, a way none of
+   *  `RAGDOLL_WAYS`, a number not finite or below 0, or a role the body lacks, the ragdoll left
+   *  as it was.
    *  @param id - A row's id.
-   *  @param params - As `perform`'s. */
-  show(id: RagdollBehaviourId, params?: RagdollPerformParams): void
+   *  @param params - As `perform`'s.
+   *  @param stimulus - What is done to the body, in place of the row's. */
+  show(id: RagdollBehaviourId, params?: RagdollPerformParams, stimulus?: RagdollStimulus): void
   /** Whether the physics' level of detail let it go (`world.budget.physics.ragdolls`, beyond
    *  `world.physics.simulationRange`): an `'active'` one is then moved by the animation, a
    *  `'limp'` one lies still, asleep, until it is among the nearest again. */

@@ -60,6 +60,15 @@ test("'limits' and 'softLimits' on a made ragdoll write RAGDOLL_LIMITS, never RA
   assert.deepEqual(limitsOf(springs, calf).slice(4), floated([0.1, 4, 1]), 'its soft limit')
   page.frame()
   assert.deepEqual(ofOp(taken(page.writer), OP.ragdollLimits), [], 'nothing changed: none')
+  // With no margin, each joint's own soft limit again: the humanoid's asset gives none.
+  ragdoll.perform('softLimits', { margin: 0 })
+  page.frame()
+  const [{ floats: own }] = ofOp(taken(page.writer), OP.ragdollLimits)
+  assert.deepEqual(limitsOf(own, calf).slice(4), [0, 0, 0], "the asset's own: none")
+  assert.equal(ragdoll.asset.parts[calf].joint.soft, undefined)
+  ragdoll.perform('softLimits', { margin: 0 })
+  page.frame()
+  assert.deepEqual(ofOp(taken(page.writer), OP.ragdollLimits), [], 'asked again: none')
 })
 
 test("'limits' on a ragdoll not made yet writes no RAGDOLL_LIMITS: its make holds them (no module)", () => {

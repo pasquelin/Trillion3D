@@ -269,6 +269,7 @@ export function frameMade(made: Made, writer: CommandWriter, steps: number, seco
   if (mode === RAGDOLL_MODE.animated && made.ragdoll._status) made.ragdoll._told(0)
   const shown = moved || made.moved || mode !== was
   const recovering = drawMade(made, moved, seconds)
+  made.ragdoll._recovering = recovering
   if (shown) showParts(made)
   return recovering || gettingUp
 }

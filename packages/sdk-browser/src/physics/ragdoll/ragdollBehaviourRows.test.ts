@@ -43,6 +43,33 @@ function held(world: World, ragdoll: Ragdoll) {
   assert.ok(Math.abs(gap() - before) < 0.02, `the box left its hand (${n(gap())} m, ${n(before)})`)
 }
 
+test("shown with a stimulus given in its row's place: none, it stands untouched; the row's own, it stumbles; one that is none is refused", async () => {
+  const row = (RAGDOLL_BEHAVIOURS as readonly RagdollBehaviour[]).find((r) => r.id === 'balance')!
+  const shown = async (stimulus?: Parameters<Ragdoll['show']>[2]) => {
+    const { world, ragdoll } = await staged(row)
+    const told = heard(ragdoll)
+    ragdoll.show('balance', {}, stimulus)
+    world.run(Math.ceil(row.within / STEP))
+    return told
+  }
+  const still = await shown({ kind: 'none' })
+  assert.ok(!still.includes('stumbled'), `no shove, no step (${still})`)
+  assert.ok((await shown()).includes('stumbled'), 'its own shove steps it')
+  const fell = await shown({ kind: 'shove', toward: 'back', speed: 3 })
+  assert.ok(fell.includes('lostBalance'), `a shove of 3 legs a second fells it (${fell})`)
+  const { ragdoll } = await staged(row)
+  const refused = [
+    { kind: 'kick' },
+    { kind: 'shove', toward: 'up', speed: 1 },
+    { kind: 'shove', toward: 'back', speed: -1 },
+    { kind: 'tip', toward: 'back', past: NaN },
+    { kind: 'hit', role: 'tail', toward: 'back', speed: 1 },
+  ] as unknown as Parameters<Ragdoll['show']>[2][]
+  for (const stimulus of refused)
+    assert.throws(() => ragdoll.show('balance', {}, stimulus), RangeError, JSON.stringify(stimulus))
+  assert.ok(!ragdoll.is('stumbling') && ragdoll.reflexes.balance === 1, 'left as it was')
+})
+
 for (const row of RAGDOLL_BEHAVIOURS as readonly RagdollBehaviour[])
   test(`${row.id}: shown as its row says, it tells ${row.events.join(', ') || 'nothing'} and is ${row.ends} within ${row.within} s`, async () => {
     const { world, ragdoll, object } = await staged(row)
