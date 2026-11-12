@@ -36,7 +36,7 @@ test('a texel whose material asks a restart is restarted as a disoccluded one is
   const { isRestarted, asksRestart } = shaderRun<{
     isRestarted: (word: number) => boolean
     asksRestart: (word: number) => boolean
-  }>(rejectShadingShader('rgba8unorm', 'rgba16float'), ['isRestarted', 'asksRestart'], {})
+  }>(rejectShadingShader('rgba8unorm'), ['isRestarted', 'asksRestart'], {})
   const { offScreen, disoccluded, restarts, animated, filled } = REPROJECT_BITS
   assert.deepEqual([offScreen, disoccluded, restarts].map(isRestarted), [true, true, true])
   assert.deepEqual([0, animated, filled].map(isRestarted), [false, false, false])
@@ -49,11 +49,11 @@ test('a texel whose material asks a restart is restarted as a disoccluded one is
   // (which decides the frame a pixel keeps since the merge was folded into it) never resurrects a
   // texel that asks it.
   assert.match(
-    wgslSource(reprojectShader('rgba8unorm')),
+    wgslSource(reprojectShader('rgba16float')),
     /select\(0u,16u,\(mark\.a&16u\)!=0u&&view\.resurrection\.x!=0\.0\)/,
   )
   assert.match(
-    wgslSource(rejectShadingShader('rgba8unorm', 'rgba16float')),
+    wgslSource(rejectShadingShader('rgba8unorm')),
     /closer\[r\]=count\[r\]>[^;]*&&!asksRestart\(word\[r\]\);/,
   )
 })
@@ -134,9 +134,10 @@ test('a vote of the workgroup is true for every lane when any lane holds it, and
 })
 
 test('the LDR luma a texel writes is the byte the anti-aliaser reads, the other bytes of its word kept', () => {
-  // The write is a block of the rejection's entry, run as a function of its own.
-  const write = /if\(view\.quality\.y>0\.0\)\{([^}]*)\}/.exec(PROGRAM)?.[1]
-  assert.ok(write, 'the rejection writes the luma where the level runs the anti-aliaser')
+  // The write is a block of the reprojection's entry, run as a function of its own.
+  const reprojection = wgslSource(reprojectShader('rgba16float'))
+  const write = /if\(view\.quality\.y>0\.0\)\{([^}]*)\}/.exec(reprojection)?.[1]
+  assert.ok(write, 'the reprojection writes the luma where the level runs the anti-aliaser')
   const words = [0, 0, 0]
   // `pack4x8unorm` as the specification has it: four unit floats rounded to bytes, the first low.
   const pack4x8unorm = (v: number[]) =>
@@ -145,7 +146,7 @@ test('the LDR luma a texel writes is the byte the anti-aliaser reads, the other 
       0,
     )
   const { writeLuma } = shaderRun<{ writeLuma: (at: number, scene: number[]) => void }>(
-    `${PROGRAM}\nfn writeLuma(at:u32,scene:vec3f){${write}}`,
+    `${reprojection}\nfn writeLuma(at:u32,scene:vec3f){${write}}`,
     ['writeLuma'],
     { lumaOut: words, pack4x8unorm },
   )
@@ -177,7 +178,7 @@ test('the LDR luma a texel writes is the byte the anti-aliaser reads, the other 
 })
 
 test('the rejection widens its clamp by the blur of the lesser total variation in both modes; the mode is the flicker measure’s alone', () => {
-  const text = wgslSource(rejectShadingShader('rgba8unorm', 'rgba16float'))
+  const text = wgslSource(rejectShadingShader('rgba8unorm'))
   // The shading rejection (the reference's `MeasureRejection`) takes the total variation term whatever the mode.
   assert.match(text, /clampError\[r\]=max\(max\(vec3f\(Q\),leastBlurred\[r\]\),boxSize\[r\]\*/)
   assert.doesNotMatch(text, /select\(vec3f\(0\.0\),leastBlurred/)
@@ -205,7 +206,7 @@ test('the flicker measure lists what it reads that the rejection’s bindings do
   assert.ok(!listed.has(REPROJECTED_WORD_WGSL.name))
   assert.doesNotMatch(measure.text, /textureLoad\(reprojected/)
   // The program holds the display step error once, for the rejection and the measure both.
-  const text = wgslSource(rejectShadingShader('rgba8unorm', 'rgba16float'))
+  const text = wgslSource(rejectShadingShader('rgba8unorm'))
   assert.equal(text.match(/const Q=/g)?.length, 1)
 })
 

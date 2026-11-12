@@ -17,10 +17,11 @@ import { image, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runAccumulation } from '../../kit/device/deviceProof.ts'
 
 /** The tile's rotation, a third of a radian: its edges are oblique. */
-const TURN = 0.33
+export const TURN = 0.33
 
-/** The background and the red tile. */
-function scene() {
+/** The background and the red tile: the analysis grid's proof draws them too
+ *  (`analysisGridPage.ts`). */
+export function scene() {
   const builder = batisseur()
   const backdrop = G.basicSurface({ color: 0x1b3a5c })
   builder.place(backdrop, 'exact-clusters', 4, [0, 0, -2]).name = 'background'
@@ -30,7 +31,7 @@ function scene() {
 }
 
 /** `camera` slid to `x` without changing its optical axis, as `cameraFace` places it. */
-function slide(camera: ReturnType<typeof cameraFace>, x: number) {
+export function slide(camera: ReturnType<typeof cameraFace>, x: number) {
   camera.position.set(x, 0, 3)
   camera.lookAt(x, 0, 0)
   camera.updateMatrixWorld(true)

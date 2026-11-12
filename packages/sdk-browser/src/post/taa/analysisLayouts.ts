@@ -24,13 +24,7 @@ import { MEASURE_BINDINGS } from './flickerLumaWgsl.ts'
 import { REJECT_SHADING_BINDINGS, REJECTION_FORMAT } from './rejectionWgsl.ts'
 import { SPATIAL_AA_BINDINGS } from './spatialAntiAliasingWgsl.ts'
 import type { HistoryFormats } from './historyShape.ts'
-import {
-  ANTI_ALIAS_MASK,
-  LDR_LUMA,
-  storageEntry,
-  type StorageForm,
-  type StorageForms,
-} from './storageForms.ts'
+import { LDR_LUMA, storageEntry, type StorageForm } from './storageForms.ts'
 
 /** Makes the bind group layout of `entries`. */
 type LayoutOf = (entries: GPUBindGroupLayoutEntry[]) => GPUBindGroupLayout
@@ -74,9 +68,10 @@ export const fusedVelocityFits = (limits: GPUSupportedLimits, variant: BlurVaria
 /** The layouts of the analysis's first two passes: the nearest velocity, which reads the frame's
  *  surfaces and the velocity stage's vectors and writes the closest depth, the marks, the occluders
  *  and the reprojection field's words, and the reprojection, which reads the velocity stage's
- *  vectors, the depth, the marks and the histories — the frame's a pixel may be resurrected from
- *  among them — and writes the reprojected shading histories' layers. */
-function texelLayouts(layoutOf: LayoutOf, guide: GPUTextureFormat) {
+ *  vectors, the depth, the marks, the occluders, the thin geometry's coverage history and the image
+ *  and writes the reprojection's word, the field's vector, the scene colour and the LDR luma in
+ *  its form `luma`. */
+function texelLayouts(layoutOf: LayoutOf, luma: StorageForm) {
   return {
     velocity: layoutOf(velocityEntries()),
     reproject: layoutOf([
@@ -85,16 +80,13 @@ function texelLayouts(layoutOf: LayoutOf, guide: GPUTextureFormat) {
       computeTextureEntry(REPROJECT_BINDINGS.closest, 'uint'),
       computeTextureEntry(REPROJECT_BINDINGS.vectors, 'uint'),
       readOnly(REPROJECT_BINDINGS.occluders),
-      computeTextureEntry(REPROJECT_BINDINGS.prevShading, 'float'),
-      computeSamplerEntry(REPROJECT_BINDINGS.historySampler, 'filtering'),
-      computeTextureEntry(REPROJECT_BINDINGS.prevFlicker, 'float'),
-      computeStorageTextureEntry(REPROJECT_BINDINGS.shading, guide, 'write-only', '2d-array'),
-      computeStorageTextureEntry(REPROJECT_BINDINGS.flicker, FLICKER_FORMAT),
       computeStorageTextureEntry(REPROJECT_BINDINGS.word, REPROJECTED_FORMAT),
       computeStorageTextureEntry(REPROJECT_BINDINGS.field, FIELD_FORMAT, 'write-only', '2d-array'),
       computeTextureEntry(REPROJECT_BINDINGS.prevThin, 'float'),
       computeTextureEntry(REPROJECT_BINDINGS.depth, 'depth'),
-      computeTextureEntry(REPROJECT_BINDINGS.resurrectGuide, 'float'),
+      computeTextureEntry(REPROJECT_BINDINGS.current, 'unfilterable-float'),
+      computeBufferEntry(REPROJECT_BINDINGS.sceneColor, 'storage', GPUShaderStage.COMPUTE),
+      storageEntry(LDR_LUMA, luma, 'write', REPROJECT_BINDINGS.luma),
     ]),
   }
 }
@@ -142,22 +134,22 @@ const measureLayouts = (layoutOf: LayoutOf, measure: GPUTextureFormat) => ({
 })
 
 /** The entries of the shading rejection's layout: the image, the translucency, the reprojection word,
- *  the reprojected shading histories' layers, the marks, the thin geometry mask and the depth it
- *  reads, with the reprojected flicker history and the flicker luma the flicker measure reads; the
- *  shading history, the flicker history, the rejection and the reprojection field's layers, the
- *  anti-aliaser's mask and its LDR luma it writes — four storage textures, and up to six where the
- *  device grants them, the mask taking priority for the fifth (`rejectionStorageForms`), each a
- *  buffer else —, the occluder words it empties, and the scene
- *  colour it writes as a storage buffer. */
-const rejectShadingEntries = (
-  guide: GPUTextureFormat,
-  { mask, luma }: StorageForms,
-): GPUBindGroupLayoutEntry[] => [
+ *  the marks, the velocity stage's vectors, the thin geometry mask and the depth it reads, the last
+ *  image's shading history and the resurrected frame's, which it brings to this image through the
+ *  bilinear sampler, with the flicker history and the flicker luma the flicker measure reads, and
+ *  the nearest sampler its grid's gathers read through (`analysisGridWgsl.ts`); the
+ *  shading history, the flicker history, the rejection and the reprojection field's layers it
+ *  writes — four storage textures. */
+const rejectShadingEntries = (guide: GPUTextureFormat): GPUBindGroupLayoutEntry[] => [
   computeUniformEntry(REJECT_SHADING_BINDINGS.view),
   computeTextureEntry(REJECT_SHADING_BINDINGS.current, 'unfilterable-float'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.translucency, 'float'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.word, 'uint'),
-  computeTextureEntry(REJECT_SHADING_BINDINGS.guides, 'float', '2d-array'),
+  computeTextureEntry(REJECT_SHADING_BINDINGS.prevGuide, 'float'),
+  computeTextureEntry(REJECT_SHADING_BINDINGS.resurrectGuide, 'float'),
+  computeSamplerEntry(REJECT_SHADING_BINDINGS.historySampler, 'filtering'),
+  computeSamplerEntry(REJECT_SHADING_BINDINGS.nearestSampler, 'non-filtering'),
+  computeTextureEntry(REJECT_SHADING_BINDINGS.vectors, 'uint'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.marks, 'uint'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.thin, 'float'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.thinHistory, 'float'),
@@ -165,28 +157,22 @@ const rejectShadingEntries = (
   computeStorageTextureEntry(REJECT_SHADING_BINDINGS.guideOut, guide),
   computeStorageTextureEntry(REJECT_SHADING_BINDINGS.rejection, REJECTION_FORMAT),
   computeStorageTextureEntry(REJECT_SHADING_BINDINGS.field, FIELD_FORMAT, 'write-only', '2d-array'),
-  computeBufferEntry(REJECT_SHADING_BINDINGS.occluders, 'storage', GPUShaderStage.COMPUTE),
-  computeBufferEntry(REJECT_SHADING_BINDINGS.sceneColor, 'storage', GPUShaderStage.COMPUTE),
-  storageEntry(LDR_LUMA, luma, 'write', REJECT_SHADING_BINDINGS.luma),
-  storageEntry(ANTI_ALIAS_MASK, mask, 'write', REJECT_SHADING_BINDINGS.antiAliasMask),
-  computeTextureEntry(REJECT_SHADING_BINDINGS.flicker, 'float'),
+  computeTextureEntry(REJECT_SHADING_BINDINGS.prevFlicker, 'float'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.measuredLuma, 'float'),
   computeStorageTextureEntry(REJECT_SHADING_BINDINGS.flickerOut, FLICKER_FORMAT),
 ]
 
-/** The layout of the spatial anti-aliaser's dispatch, its target stored to in `format` (the
- *  device's, `HistoryFormats.antiAlias`). */
-const antiAliasLayout = (
-  layoutOf: LayoutOf,
-  format: GPUTextureFormat,
-  mask: StorageForm,
-  luma: StorageForm,
-) =>
+/** The layout of the spatial anti-aliaser's dispatch: the LDR luma in its form `luma`, the
+ *  rejection and the reprojection word it reads, its target stored to in `format` (the device's,
+ *  `HistoryFormats.antiAlias`) and the occluder words it empties. */
+const antiAliasLayout = (layoutOf: LayoutOf, format: GPUTextureFormat, luma: StorageForm) =>
   layoutOf([
     storageEntry(LDR_LUMA, luma, 'read', SPATIAL_AA_BINDINGS.luma),
     computeUniformEntry(SPATIAL_AA_BINDINGS.view),
-    storageEntry(ANTI_ALIAS_MASK, mask, 'read', SPATIAL_AA_BINDINGS.mask),
+    computeTextureEntry(SPATIAL_AA_BINDINGS.rejection, 'float'),
+    computeTextureEntry(SPATIAL_AA_BINDINGS.word, 'uint'),
     computeStorageTextureEntry(SPATIAL_AA_BINDINGS.out, format),
+    computeBufferEntry(SPATIAL_AA_BINDINGS.occluders, 'storage', GPUShaderStage.COMPUTE),
   ])
 
 /** The bind group layouts of the temporal pass's analysis, one for each of its passes
@@ -199,14 +185,13 @@ export function createAnalysisLayouts(
     antiAlias,
     guide,
     measure,
-    mask,
     luma,
-  }: Pick<HistoryFormats, 'antiAlias' | 'guide' | 'measure' | 'mask' | 'luma'>,
+  }: Pick<HistoryFormats, 'antiAlias' | 'guide' | 'measure' | 'luma'>,
 ) {
   const layoutOf: LayoutOf = (entries) => device.createBindGroupLayout({ entries })
   const fused = new Map<string, GPUBindGroupLayout>()
   return {
-    ...texelLayouts(layoutOf, guide),
+    ...texelLayouts(layoutOf, luma),
     fusedVelocity(variant: BlurVariant) {
       const key = `${variant.directions} ${variant.flat}`
       let layout = fused.get(key)
@@ -216,8 +201,8 @@ export function createAnalysisLayouts(
     thin: thinLayout(layoutOf),
     relaxation: relaxationLayout(layoutOf, measure),
     measure: measureLayouts(layoutOf, measure),
-    rejectShading: layoutOf(rejectShadingEntries(guide, { mask, luma })),
-    antiAlias: antiAliasLayout(layoutOf, antiAlias, mask, luma),
+    rejectShading: layoutOf(rejectShadingEntries(guide)),
+    antiAlias: antiAliasLayout(layoutOf, antiAlias, luma),
   }
 }
 

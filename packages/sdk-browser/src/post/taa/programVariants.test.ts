@@ -140,8 +140,7 @@ test('the wave program gathers the half-size image through the subgroup, the pla
 // The shading rejection's network shuffles across a subgroup of the tile's width and keeps only each
 // subgroup's first and last rows in workgroup memory; any other subgroup runs the plain network.
 test('the shading rejection runs as a wave only where the subgroup is the tile’s width', () => {
-  const text = (wave?: Wave) =>
-    rejectShadingShader('rgba8unorm', 'rgba16float', false, 'buffer', 'buffer', wave)
+  const text = (wave?: Wave) => rejectShadingShader('rgba8unorm', false, wave)
   const plain = text()
   assert.doesNotMatch(plain, /subgroup/)
   assert.equal(text({ lanes: 16, pinned: true }), plain, 'a subgroup of another size')
@@ -160,15 +159,33 @@ test('another execution compiles off the frame, the pass’s own serving meanwhi
   const { device, computePasses } = fakeDevice({ features: ['subgroups'] })
   grantSubgroups(device)
   const temporal = await createTemporalAntialiasing(device, createVelocity(device))
-  temporal.resize(taaShape(8, 4, 'high'), 8, 4)
+  temporal.resize(taaShape(8, 4, 'high'), 8, 4, 2)
   await new Promise((done) => setTimeout(done))
   const plain = taaExecutionOf(device, false, 0)
   const modules = () => resolveLabelsOf(computePasses)
   const encoder = device.createCommandEncoder()
-  temporal.encode(encoder, taaInputs(), [8, 4], taaSlices(), false, undefined, true, plain)
+  temporal.encode(
+    encoder,
+    taaInputs(),
+    [8, 4],
+    taaSlices(),
+    false,
+    TAA_LEVEL_KNOBS.high.work,
+    true,
+    plain,
+  )
   assert.deepEqual(modules(), ['TAA_UPDATE false true wave 32'], 'the base serves')
   await new Promise((done) => setImmediate(done))
-  temporal.encode(encoder, taaInputs(), [8, 4], taaSlices(), false, undefined, true, plain)
+  temporal.encode(
+    encoder,
+    taaInputs(),
+    [8, 4],
+    taaSlices(),
+    false,
+    TAA_LEVEL_KNOBS.high.work,
+    true,
+    plain,
+  )
   assert.deepEqual(modules().slice(1), ['TAA_UPDATE false true plain'])
   temporal.dispose()
 })
@@ -189,18 +206,29 @@ test('the 16-bit variants run where the device grants shader floats of 16 bits a
   assert.doesNotMatch(full, /f16|Half/)
   assert.match(half, /^enable f16;/)
   assert.match(half, /fn findBrowsingH\(c:f16,/)
-  // The luma is read through `lumaOf` whichever its form; the default form is the buffer's.
-  assert.match(half, /fn aaLoad\(p:vec2i,offset:vec2i\)->f16\{return f16\(lumaOf\(/)
+  // The luma is read through `lumaOf` whichever its form (the default form is the buffer's), in 32
+  // bits, and the browse takes it in 16.
+  assert.match(half, /lumas\[k\]=lumaOf\(clampTexel\(/)
+  assert.match(half, /let c=f16\(lumas\[4\]\);/)
   // The position and the offset stay in 32 bits; the 16-bit luma is the program's alone.
   assert.match(half, /fn aaEncode\(offset:vec2f\)->u32/)
   const { device: kit, computePasses } = fakeDevice({ features: ['shader-f16'] })
   const velocity = createVelocity(kit)
   const temporal = await createTemporalAntialiasing(kit, velocity)
-  temporal.resize(taaShape(8, 4, 'high'), 8, 4)
+  temporal.resize(taaShape(8, 4, 'high'), 8, 4, 2)
   const dispatched = (run: ReturnType<typeof taaExecutionOf>) => {
     computePasses.length = 0
     const encoder = kit.createCommandEncoder()
-    temporal.encode(encoder, taaInputs(), [8, 4], taaSlices(), false, undefined, true, run)
+    temporal.encode(
+      encoder,
+      taaInputs(),
+      [8, 4],
+      taaSlices(),
+      false,
+      TAA_LEVEL_KNOBS.high.work,
+      true,
+      run,
+    )
     return computePasses.flatMap(({ commands }) =>
       commandArgs(commands, 'setPipeline')
         .map(([pipeline]) => (pipeline as { module: { label: string } }).module.label)

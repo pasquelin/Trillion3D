@@ -1,14 +1,21 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { FULL_ANALYSIS, type AnalysisWork } from './levels.ts'
+import { FULL_ANALYSIS, analysisStepOf, type AnalysisStep, type AnalysisWork } from './levels.ts'
 import type { TaaInputs } from './inputs.ts'
 import { createAnalysisGroups } from './analysisGroups.ts'
 import { createAnalysisLayouts, fusedVelocityFits } from './analysisLayouts.ts'
-import { DISPATCHES, FUSED_TILE, createAnalysisPipelines, variantOf } from './analysisPipelines.ts'
+import {
+  DISPATCHES,
+  FUSED_TILE,
+  LESSER,
+  createAnalysisPipelines,
+  variantOf,
+} from './analysisPipelines.ts'
 import type { FrameSlices } from './historyFrames.ts'
 import type { TaaExecution } from './waveOps.ts'
 import {
   createAnalysisTargets,
+  gridSideOf,
   type AnalysisShape,
   type AnalysisTargetViews,
 } from './analysisTargets.ts'
@@ -37,32 +44,57 @@ type FusedDispatch = { pipeline: GPUComputePipeline; group: GPUBindGroup }
  *  group's among the groups of an image (`createAnalysisGroups`) — and its program: the one of
  *  `stages` for a history that `resurrects` where it does, as `run` executes it (`variantOf`): the 16-bit ones of
  *  the shading rejection and the anti-aliaser where it asks them and the device has them, the
- *  rejection's wave ones where the wave is the tile's width; the translucency's steps are those of `reduced` where the layers were
+ *  rejection's wave ones where the wave is the tile's width; the shading rejection's on the grid of
+ *  the work's step (`analysisStepOf`: `fine` on the render texels); the translucency's steps are those of `reduced` where the layers were
  *  drawn smaller than the image. */
 function* stagesOf(
-  { stages, reduced: reducedStage }: Pipelines,
+  programs: Pipelines,
   work: AnalysisWork,
   resurrects: boolean,
   run: TaaExecution,
   reduced: boolean,
 ) {
-  const variant = variantOf(run)
+  const step = analysisStepOf(work),
+    asked = variantOf(run)
   for (const [at, dispatch] of DISPATCHES.entries()) {
     const { name } = dispatch
     if ((name === 'thin' || name === 'relaxation') && !work.thin) continue
-    if (name === 'antiAlias' && !work.antiAlias) continue
-    // The steps that read the translucency read the smaller layers through their own programs (`reducedStagesOf`).
-    const stage =
-      reduced && (name === 'reject' || name === 'relaxation')
-        ? reducedStage(name, resurrects, variant)
-        : stages[at][Number(resurrects)][variant]
+    // A twin whose pipeline a driver refused runs the one that does what it does with less, as a
+    // family's twin left out does (`variants`): the chain never waits for one that does not land.
+    let variant = asked,
+      stage = stageAt(programs, at, resurrects, variant, step, reduced)
+    while (variant && stage.refused) {
+      variant = LESSER[variant]!
+      stage = stageAt(programs, at, resurrects, variant, step, reduced)
+    }
     yield { at, dispatch, stage }
   }
 }
 
-/** The dispatches of the analysis over `render` texels, each in its compute pass of
- *  `DISPATCHES`, each over its group of `set` at its place (`stagesOf` for the programs); the nearest velocity's
- *  pipeline is `fused`, the one that flattens the motion blur's motion, where it is given. */
+/** The program of the dispatch `at` of `DISPATCHES` (`stagesOf`) of the `variant` for a history that
+ *  `resurrects` or not, the shading rejection's on the grid of `step`: the steps that read the
+ *  translucency read the smaller layers through their own programs where `reduced`
+ *  (`reducedStagesOf`), the shading rejection on the render texels its own (`fine`). */
+function stageAt(
+  { stages, reduced: reducedStage, fine }: Pipelines,
+  at: number,
+  resurrects: boolean,
+  variant: number,
+  step: AnalysisStep,
+  reduced: boolean,
+) {
+  const { name } = DISPATCHES[at]!
+  return reduced && (name === 'reject' || name === 'relaxation')
+    ? reducedStage(name, resurrects, variant, step)
+    : name === 'reject' && step === 1
+      ? fine.of(resurrects, variant)
+      : stages[at]![Number(resurrects)][variant]!
+}
+
+/** The dispatches of the analysis over `render` texels — the shading rejection over its grid's
+ *  (`gridSideOf`) —, each in its compute pass of `DISPATCHES`, each over its group of `set` at its
+ *  place (`stagesOf` for the programs); the nearest velocity's pipeline is `fused`, the one that
+ *  flattens the motion blur's motion, where it is given. */
 function dispatchAnalysis(
   steps: ComputeRun,
   programs: Pipelines,
@@ -86,9 +118,14 @@ function dispatchAnalysis(
       pass.dispatchWorkgroups(ceilDiv(render[0], FUSED_TILE), ceilDiv(render[1], FUSED_TILE))
       continue
     }
+    // The shading rejection over its grid's texels, the others over the render texels (the step 1).
+    const step = name === 'reject' ? analysisStepOf(work) : 1
     pass.setPipeline(pipeline)
     pass.setBindGroup(0, set[at])
-    pass.dispatchWorkgroups(ceilDiv(render[0], tile[0]), ceilDiv(render[1], tile[1]))
+    pass.dispatchWorkgroups(
+      ceilDiv(gridSideOf(render[0], step), tile[0]),
+      ceilDiv(gridSideOf(render[1], step), tile[1]),
+    )
   }
 }
 
@@ -269,7 +306,8 @@ function fusedDispatch(
  * running it again drops the history (`encodeTaaPass`); the thin geometry detection is left out
  * where the level runs none, the passes that read its mask then reading none (`view.quality.w`).
  * The frames of `slices` are those the image reads, resurrects from and writes; the reprojection
- * and the shading rejection resurrect where they say the history `resurrects`. Without the
+ * and the shading rejection resurrect where they say the history `resurrects`. The two flicker
+ * histories take turns, each image reading the one the last image wrote. Without the
  * anti-aliaser, its target is left as it is: the history update, which takes the neutral offset
  * where the level runs none, reads none (`view.quality.y`). The programs are those `run` executes
  * (`variantOf`): in 16 bits where it asks and the device grants them, the shading rejection and
@@ -281,6 +319,8 @@ function createAnalysisEncoding(
   groups: AnalysisGroups,
   targets: AnalysisTargets,
 ) {
+  /** The flicker history the last image wrote, which this one reads. */
+  let flicker = 0
   return (
     steps: ComputeRun,
     inputs: TaaInputs,
@@ -293,7 +333,8 @@ function createAnalysisEncoding(
     const t = targets.views
     if ((orthographic ? 2 : 1) > t.occluderSlices) targets.addOccluderSlice(t)
     // The groups first: the nearest velocity's that flattens the blur's motion follows their inputs.
-    const set = groups.of(inputs, t, slices)
+    const set = groups.of(inputs, t, slices, flicker)
+    flicker = 1 - flicker
     const fused = fusedDispatch(device, programs, groups, inputs, t)
     const { resurrects } = slices
     dispatchAnalysis(
@@ -318,6 +359,35 @@ function createFusedAsk(device: GPUDevice, programs: Pipelines) {
     if (askedFused.has(variant)) return
     askedFused.add(variant)
     if (fusedVelocityFits(device.limits, variant)) programs.fused(variant).ask()
+  }
+}
+
+/** The analysis's members that read its `targets`, each an accessor `joined` keeps as one: their
+ *  bytes, shape, size, grid and views. */
+function targetMembers(targets: AnalysisTargets) {
+  return {
+    get bytes() {
+      return targets.bytes
+    },
+    /** The shape the targets were made for, none before `allocate`. */
+    get shape() {
+      return targets.shape
+    },
+    /** The size the targets are made at, 0 × 0 before `allocate`. */
+    get width() {
+      return targets.width
+    },
+    get height() {
+      return targets.height
+    },
+    /** The grid the shading analysis runs on, its targets' size and step (`gridSizeOf`). */
+    get shading() {
+      return targets.shading
+    },
+    /** The views of the targets the history update reads (`TAA_BINDINGS`). */
+    get views() {
+      return targets.views
+    },
   }
 }
 
@@ -348,19 +418,23 @@ function createMeasureEncoding(
  * 1. the nearest velocity (`nearestVelocityWgsl.ts`), which finds each texel's closest surface,
  *    scatters the occluder words and, where the level reprojects by the field, writes each
  *    texel's jacobian and boundary;
- * 2. the history reprojection (`reprojectWgsl.ts`), which dilates the velocity stage's vectors by it,
- *    and reads the render-resolution histories the last image wrote into this image's targets — the
- *    shading history of the last image's frame and, where the history resurrects, of the frame a
- *    pixel may be resurrected from — and the occluder words;
+ * 2. the history reprojection (`reprojectWgsl.ts`), which dilates the velocity stage's vectors by it
+ *    and reads the occluder words: each texel's reprojection word and vector; and the image's colour
+ *    for the passes after the analysis, the scene colour the history update reads and the LDR luma
+ *    the anti-aliaser browses;
  * 3. the thin geometry detection (`thinGeometryWgsl.ts`), which writes the thin geometry history
  *    and this image's mask, where the level runs it (`AnalysisWork`);
- * 4. the shading rejection (`rejectionWgsl.ts`), which measures the flicker first
- *    (`flickerMeasureWgsl.ts`), where the level rejects by it, writing the flicker history of this
- *    image's frame, rejects each frame's history widened by the flicker's error, decides the
+ * 4. the shading rejection (`rejectionWgsl.ts`), on the grid of the step the work sets
+ *    (`analysisStepOf`: 2×2 render texels pooled, or the render texels where the thin geometry
+ *    detection runs), which brings its histories to this image — the
+ *    shading history of the last image's frame and, where the history resurrects, of the frame a
+ *    pixel may be resurrected from, and the flicker history (`analysisHistoriesWgsl.ts`) —, measures
+ *    the flicker first (`flickerMeasureWgsl.ts`), where the level rejects by it, writing the flicker
+ *    history of this image, rejects each frame's history widened by the flicker's error, decides the
  *    frame each pixel keeps, writes the rejection the history update reads, the shading history
- *    of this image's frame, the LDR luma, the reprojection of the pixels resurrected, and empties
- *    the occluder words for the next image;
- * 5. the spatial anti-aliaser (`spatialAntiAliasingWgsl.ts`), where the level runs one.
+ *    of this image's frame and the reprojection of the pixels resurrected;
+ * 5. the spatial anti-aliaser (`spatialAntiAliasingWgsl.ts`), which empties the occluder words for
+ *    the next image, and where the level runs one browses the edges the rejection asks it on.
  * Its layouts, programs, targets and groups are `analysisLayouts.ts`, `analysisPipelines.ts`,
  * `analysisTargets.ts` and `analysisGroups.ts`.
  */
@@ -370,7 +444,7 @@ export async function createTaaAnalysis(
   uniform: GPUBuffer,
   packed = true,
 ) {
-  const formats = historyFormatsOf(device.features, packed, device.limits)
+  const formats = historyFormatsOf(device.features, packed)
   const layouts = createAnalysisLayouts(device, formats)
   const programs = await createAnalysisPipelines(device, layouts, formats)
   const groups = createAnalysisGroups(device, layouts, uniform, sampler)
@@ -379,37 +453,22 @@ export async function createTaaAnalysis(
     groups.clear()
     measures.clear()
   })
-  return joined({
-    get bytes() {
-      return targets.bytes
-    },
-    /** The shape the targets were made for, none before `allocate`. */
-    get shape() {
-      return targets.shape
-    },
-    /** The size the targets are made at, 0 × 0 before `allocate`. */
-    get width() {
-      return targets.width
-    },
-    get height() {
-      return targets.height
-    },
-    /** The views of the targets the history update reads (`TAA_BINDINGS`). */
-    get views() {
-      return targets.views
-    },
+  return joined(targetMembers(targets), {
     /** Makes the targets at `w × h` for the history `shape`, the former ones dropped (the histories
-     *  start empty), and asks the programs of a history that resurrects where it has frames to. */
+     *  start empty), and asks the programs it runs beyond the pass's own (`shapeStages`). */
     allocate(w: number, h: number, shape: AnalysisShape) {
       targets.allocate(w, h, shape)
-      if (shape.sequence.storage > 1) programs.askResurrection()
+      for (const stage of programs.shapeStages(shape)) stage?.ask()
     },
     /** Asks the nearest velocity that also flattens the motion of a blur of `variant`, where the
      *  device binds what it writes, the frames held until it lands (`fusedDispatch`). */
     askFused: createFusedAsk(device, programs),
     /** Starts, or compiles for a caller that waits, the steps that read translucency drawn smaller
-     *  than the image (`createReduced`). */
-    ...createReduced(programs),
+     *  than the image, on the grid of the step the targets are made for (`createReduced`). */
+    ...createReduced(programs, targets),
+    /** The programs an analysis of `shape` runs beyond the pass's own, asked where its targets are
+     *  made (`allocate`). */
+    shapeStages: programs.shapeStages,
     /** The programs the analysis of `work` runs for an image (`stagesOf`): the chain's, each step
      *  reading what the one before wrote. */
     stages: (work: AnalysisWork, resurrects: boolean, run: TaaExecution, reduced: boolean) =>
