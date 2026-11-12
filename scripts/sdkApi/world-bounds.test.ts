@@ -91,8 +91,15 @@ test('the spring arm’s published bounds are the ones a possessed pawn’s arm 
     passes(() => checkTarget({ body, arm: { [field]: value } }))
   assert.deepEqual(wrongProbes('SpringArmSettings', possessed), [])
   // `world.controls.armLength = -3` and the like, through the handle's accessors.
-  const controls = () => controlSettingAccessors(() => undefined, () => {})
-  assert.deepEqual(wrongProbes('SpringArmSettings', (field) => switchTakes(controls, field)), [])
+  const controls = () =>
+    controlSettingAccessors(
+      () => undefined,
+      () => {},
+    )
+  assert.deepEqual(
+    wrongProbes('SpringArmSettings', (field) => switchTakes(controls, field)),
+    [],
+  )
 })
 
 test('the physics budget is published whole, each envelope its default and the bounds its writes hold', () => {

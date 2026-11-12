@@ -50,7 +50,13 @@ test('a picture turned about the up axis is copied turned: each face’s block c
   const turns: number[][] = []
   const write = device.queue.writeBuffer.bind(device.queue)
   device.queue.writeBuffer = (...args: Parameters<GPUQueue['writeBuffer']>) => {
-    const [buffer, , data, from = 0, bytes] = args as [GPUBuffer, number, ArrayBuffer, number, number]
+    const [buffer, , data, from = 0, bytes] = args as [
+      GPUBuffer,
+      number,
+      ArrayBuffer,
+      number,
+      number,
+    ]
     if (buffer === copy) {
       const floats = new Float32Array(data.slice(from, from + bytes))
       turns.push([...floats.subarray(COPY_LAYOUT.at.rotation, COPY_LAYOUT.at.rotation + 3)])

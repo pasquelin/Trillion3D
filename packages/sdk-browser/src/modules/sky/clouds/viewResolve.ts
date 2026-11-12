@@ -248,7 +248,10 @@ export function cloudProgramsReady(
   water = false,
 ) {
   const made = (pass: { pipeline: { readonly ready: boolean } }) => pass.pipeline.ready
-  const ready = [made(programs.trace(key)), made(programs.compose(setup, composeKindOf(setup, key)))]
+  const ready = [
+    made(programs.trace(key)),
+    made(programs.compose(setup, composeKindOf(setup, key))),
+  ]
   if (key.holdout) ready.push(made(programs.compose(setup, 'holdout')))
   if (key.emptySpace) ready.push(made(programs.emptySpace(corners)))
   if (setup.depth === 'range')

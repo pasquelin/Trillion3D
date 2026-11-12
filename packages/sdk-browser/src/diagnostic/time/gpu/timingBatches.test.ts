@@ -17,7 +17,11 @@ import type { GpuTimingSample } from './types.ts'
 const fillReadbacks = (f: ReturnType<typeof timedDevice>) => {
   for (const { to, fromOffset, toOffset, size } of f.copies) {
     const first = fromOffset / 8 + 1
-    plant(to, toOffset, Array.from({ length: size / 8 }, (_, j) => BigInt(first + j) * 1000n))
+    plant(
+      to,
+      toOffset,
+      Array.from({ length: size / 8 }, (_, j) => BigInt(first + j) * 1000n),
+    )
   }
 }
 
@@ -145,7 +149,11 @@ test('the raster at the most view passes is timed whole, as the passes are sized
   const encoded = f.computePasses.length + f.passes.length
   assert.deepEqual([stats.passes, encoded], [VSM_MAX_VIEW_PASSES, 2 * VSM_MAX_VIEW_PASSES])
   const slots = f.buffers[1].size / 8
-  plant(f.buffers[1], 0, Array.from({ length: slots }, (_, k) => BigInt(k + 1) * 1000n))
+  plant(
+    f.buffers[1],
+    0,
+    Array.from({ length: slots }, (_, k) => BigInt(k + 1) * 1000n),
+  )
   timer.submitted(encoder, { frame: 1 })
   await timer.flush()
   timer.dispose()

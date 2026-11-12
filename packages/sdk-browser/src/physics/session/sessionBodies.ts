@@ -42,7 +42,16 @@ export function createSessionBodies(
     pushes,
   )
   const poses = createPhysicsPoses(budget.bodies, root, pace)
-  const bodies = createPhysicsBodies(writer, budget, host, root, poses.state, pace, retired, touched)
+  const bodies = createPhysicsBodies(
+    writer,
+    budget,
+    host,
+    root,
+    poses.state,
+    pace,
+    retired,
+    touched,
+  )
   const joints = createPhysicsJoints(writer, bodies, invalidate)
   /** A body leaving takes its joints and vehicles; out for good (asleep, diverged), they break. */
   const retire = (index: number, forGood = false) => {

@@ -29,7 +29,10 @@ function crate(world: World) {
 function contacts(world: World, records: [number, Mesh, Mesh][]) {
   const session = world.physics.session()!
   const id = (mesh: Mesh) => session.engineIdOf(mesh)
-  world.tick([], records.map(([kind, a, b]) => [kind, id(a), id(b)]))
+  world.tick(
+    [],
+    records.map(([kind, a, b]) => [kind, id(a), id(b)]),
+  )
 }
 
 /** A tick in which `a`'s body, as it stands, begins to touch `b`'s. */

@@ -217,8 +217,7 @@ function cloudTraces(device: GPUDevice, shape: AirShape, compiled: Asked['compil
     if (pass) return pass
     const text = cloudTraceKeyText(key)
     pass = traces.get(text)
-    if (!pass)
-      traces.set(text, (pass = createCloudTracePass(device, compiled, key, shape)))
+    if (!pass) traces.set(text, (pass = createCloudTracePass(device, compiled, key, shape)))
     byKey.set(key, pass)
     return pass
   }

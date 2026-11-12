@@ -96,7 +96,10 @@ test('a page’s own data under `physics` on a node that holds no body — a lig
   for (const node of [lamp, bare]) Object.assign(node, { physics: { mass: 3 } })
   scene.add(lamp, bare)
   const json = scene.toJSON()
-  assert.deepEqual(json.children.map((node) => node.physics), [undefined, undefined])
+  assert.deepEqual(
+    json.children.map((node) => node.physics),
+    [undefined, undefined],
+  )
 })
 
 /** A body's saved declaration as the file holds it: JSON, what is unset left out. */

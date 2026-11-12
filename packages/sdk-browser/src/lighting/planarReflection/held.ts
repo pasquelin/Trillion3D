@@ -56,8 +56,7 @@ export type PlanarGpu = ReturnType<typeof createPlanarGpu>
 
 /** `pipeline` once compiled, none while it compiles: a pass skips meanwhile, never asking it — a
  *  mirror added after the first image holds no frame (`createPlanarPipelines`). */
-const landedOf = <P>(pipeline: PreparedPipeline<P>) =>
-  pipeline.ready ? pipeline.get() : undefined
+const landedOf = <P>(pipeline: PreparedPipeline<P>) => (pipeline.ready ? pipeline.get() : undefined)
 
 /** The reflection image of `gpu` at `size` pixels, made again where it is not that size; a new image holds nothing yet. */
 function imageOf(device: GPUDevice, gpu: PlanarGpu, width: number, height: number) {

@@ -3,7 +3,7 @@
 // `tests/gpu/lighting/perLightShadowReading.ts`).
 
 /** The box of the pixels found: first column and row, last column and row; none where none is. */
-type PixelBox =[number, number, number, number] | null
+type PixelBox = [number, number, number, number] | null
 
 /** The greatest difference of the colour channels of the pixel whose first byte is `i`, between `a` and `b`. */
 export const channelDifference = (a: ArrayLike<number>, b: ArrayLike<number>, i: number) =>
