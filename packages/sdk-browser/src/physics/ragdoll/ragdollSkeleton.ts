@@ -1,8 +1,9 @@
 /**
  * THE SKELETON A RAGDOLL IS MADE ON (`RagdollSkeleton`), as Unreal's physics asset simulates on any
  * skeletal mesh component, each body on the component's bone of its name (`USkeletalMeshComponent::
- * InstantiatePhysicsAsset`): a root node and its bones by rank and by name — what an asset binds
- * its parts by (`ragdollBind.ts`) —, each bone's node and its frame at rest. A compiled model's are its file's
+ * InstantiatePhysicsAsset`): a root node and its bones by rank and by the name their file gives
+ * them, whatever the loader made of it (`sourceName`) — what an asset binds its parts by
+ * (`ragdollBind.ts`) —, each bone's node and its frame at rest. A compiled model's are its file's
  * nodes at their rest pose (`LoadedModel.skeleton`, `LoadedModel.bone`); any other root's, the
  * joints of the skinned meshes below it, ranked as their skeleton says (`Skeleton.ranks`), at
  * their bind pose — the inverse of their inverse bind matrices, in the root's frame, which their
@@ -16,6 +17,7 @@ import type { Skeleton } from '../../../../sdk-core/src/world/animation/skeleton
 import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
 import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { sourceName } from '../../scene/host/prepared/nodes.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import type { ModelBone, ModelSkeleton } from '../../session/world/models/modelSkeleton.ts'
 import { compose, createFrames, type Frame } from './ragdollFrames.ts'
@@ -26,7 +28,8 @@ export interface RagdollSkeleton {
   readonly label: string
   /** Whether it has a bone of rank `rank`. */
   has(rank: number): boolean
-  /** The ranks of its bones named `name`, ascending: one a skeleton binds by. */
+  /** The ranks of its bones their file names `name` (`sourceName`), ascending: what an asset's
+   *  part binds by (`RagdollPart.boneName`), whatever the loader's rule made of the name. */
   named(name: string): readonly number[]
   /** The rank of the nearest bone above bone `rank`; -1 for none. */
   parentOf(rank: number): number
@@ -92,24 +95,29 @@ function ranksByName(bones: { name: string; rank: number }[]) {
 }
 
 const noRanks: readonly number[] = []
-/** Each compiled skeleton's bones by name, read once a record (`ranksByName`). */
+/** Each compiled skeleton's bones by the names their file gives them, read once a record
+ *  (`ranksByName`). */
 const namesOf = new WeakMap<ModelSkeleton, ReadonlyMap<string, readonly number[]>>()
 
-/** `skeleton`'s bones by name. */
-function modelNames(skeleton: ModelSkeleton) {
+/** `model`'s bones by the names their file gives them (`sourceName`), not those its loader made
+ *  of them (`ModelBone.name`). */
+function modelNames(model: LoadedModel) {
+  const { skeleton } = model
   let names = namesOf.get(skeleton)
-  if (!names)
-    namesOf.set(
-      skeleton,
-      (names = ranksByName(skeleton.bones.map(({ name, index }) => ({ name, rank: index })))),
-    )
+  if (!names) {
+    const named = skeleton.bones.map(({ index }) => ({
+      name: sourceName(model._graphNodeAt(index)!),
+      rank: index,
+    }))
+    namesOf.set(skeleton, (names = ranksByName(named)))
+  }
   return names
 }
 
 /** A compiled model's skeleton: its file's nodes by rank, at their rest pose. */
 function modelBones(model: LoadedModel): RagdollSkeleton {
   const byRank = new Map(model.skeleton.bones.map((bone) => [bone.index, bone])),
-    byName = modelNames(model.skeleton)
+    byName = modelNames(model)
   return {
     label: `Model ${model.name || model.record.manifestUrl}`,
     has: (rank) => byRank.has(rank),
@@ -185,7 +193,7 @@ function skinnedBones(root: Object3D): RagdollSkeleton {
   })
   if (!seen.size) throw new RangeError(`${label} holds no skinned mesh: no bone for a ragdoll.`)
   const { joints, ranks } = held
-  const byName = ranksByName([...ranks].map(([{ name }, rank]) => ({ name, rank })))
+  const byName = ranksByName([...ranks].map(([node, rank]) => ({ name: sourceName(node), rank })))
   return {
     label,
     has: (rank) => joints.has(rank),
