@@ -5,6 +5,7 @@ import { effectTargetExcess, type BudgetCanvas } from '../../session/memory/memo
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { missingVertices } from '../../../../sdk-core/src/world/geometry/corners.ts'
+import type { GraphSaid } from '../../materials/graph/graphSaid.ts'
 
 /** The page channels open now (`diagnostic.createChannel`): every world notice reaches each,
  *  until the function `subscribe` returned is called. */
@@ -139,29 +140,23 @@ export function noticeDomainNotDrawn(
 }
 
 /**
- * A material whose graph the engine refused (`../../materials/graph/kept.ts`), said by name on
- * `material-graph-refused` with the node refused (`null` where none is) and the checker's words: the
- * surface is drawn from the material's parameters. Said once a material, program and words; once
- * another program of its graph compiles, said on `material-graph-compiled`, and a later refusal
- * said again. `reason` null is that.
+ * What the engine says of a material's graph (`../../materials/graph/graphSaid.ts`), by name: on
+ * `material-graph-refused` its refusal, with the node refused (`null` where none is), the checker's
+ * words and the output a raster dropped (`null`: the graph refused whole, the surface drawn from the
+ * material's parameters); on `material-graph-compiled`, that another program of it compiles again.
+ * Once a world, material, program and words.
  */
-export function noticeGraph(
-  notices: Pick<WorldNotices, 'say'>,
-  material: string,
-  reason: string | null,
-  node: number | null,
-) {
-  if (reason === null)
-    notices.say('material-graph-compiled', `Material "${material}": its graph compiles again`, {
-      kind: 'info',
-      material,
-    })
+export function noticeGraph(notices: Pick<WorldNotices, 'say'>, said: GraphSaid) {
+  const { material, message, reason, node, output } = said
+  if (reason === null) notices.say('material-graph-compiled', message, { kind: 'info', material })
   else
-    notices.say(
-      'material-graph-refused',
-      `Material "${material}" is drawn from its parameters: its graph was refused${node === null ? '' : ` at node ${node}`}: ${reason}`,
-      { kind: 'error', material, node, reason },
-    )
+    notices.say('material-graph-refused', message, {
+      kind: 'error',
+      material,
+      node,
+      reason,
+      output,
+    })
 }
 
 /**
