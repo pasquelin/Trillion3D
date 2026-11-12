@@ -19,6 +19,7 @@ import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { heldTargets, inWorld, raised, type CutReading } from './ownDepthPage.ts'
 import { place, pushed, surface } from './ownDepthScene.ts'
 import type { TargetReading } from './readings.ts'
+import { restTerms, type RestTerms } from './restTerms.ts'
 
 /** A world's variant: drawn as the lots draw (`lot`), or without one of their steps: the cutout
  *  clusters unordered (`unordered`), an opaque row's depth read before its write (`readsOpaque`),
@@ -26,18 +27,14 @@ import type { TargetReading } from './readings.ts'
  *  not seeded with the hardware raster's depth (`unseeded`: the seed's kernel writes nothing); or
  *  without them all at once, as before the lots (`before`). */
 export type RasterVariant =
-  | 'lot'
-  | 'unordered'
-  | 'readsOpaque'
-  | 'atomicIds'
-  | 'unseeded'
-  | 'before'
+  'lot' | 'unordered' | 'readsOpaque' | 'atomicIds' | 'unseeded' | 'before'
 
-/** What a world read: its targets and the cut its held image shows; how many modules of the software raster its device made, how
- *  many rewrites took and the ones whose step's text a module lacked; how many times a compute pass set the hardware depth's seed;
- *  its errors. */
+/** What a world read: its targets, the cut its held image shows and what decided it (`restTerms`); how many modules of the
+ *  software raster its device made, how many rewrites took and the ones whose step's text a module lacked; how many times a compute
+ *  pass set the hardware depth's seed; its errors. */
 export type RasterReading = TargetReading & {
   cut: CutReading
+  rest: RestTerms
   modules: number
   rewritten: number
   missing: string[]
@@ -167,7 +164,8 @@ export async function shot(variant: RasterVariant): Promise<RasterReading> {
     return await inWorld(false, async (world) => {
       populateCutouts(world, UNORDERED.includes(variant))
       const { ids, depth, visibility, size, cut } = await heldTargets(world)
-      return { ids, depth, visibility, size, cut, ...tally, errors: raised.slice(errors) }
+      const rest = restTerms()
+      return { ids, depth, visibility, size, cut, rest, ...tally, errors: raised.slice(errors) }
     })
   } finally {
     rewriting = []
