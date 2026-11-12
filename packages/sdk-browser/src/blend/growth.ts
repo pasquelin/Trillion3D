@@ -269,12 +269,11 @@ async function layersCompiled(rt: WebgpuPagesRuntime, copies: readonly BlendCopy
       rt.blendState.lobed || copies.some((copy) => lobedSurface(copy.surface, limitOf(rt.vis))),
     key = wantsContractLighting(rt) ? keyFor('blend', rt) : FULL_CONTRACT
   await blendPipelines.litAwaited(key, lobed)
+  // Its own once landed; where it and its stand-in were refused, the one the pass draws with.
   const program = blendPipelines.lit(key, lobed)
   const items = itemsOf(rt, copies)
-  if (program) {
-    const widened = reachedBy(items, !!activeResponsive(rt), rt.context.diagnosticGpuVariant)
-    await program.prepare(widened)
-  }
+  const widened = reachedBy(items, !!activeResponsive(rt), rt.context.diagnosticGpuVariant)
+  await program.prepare(widened)
 }
 
 /**

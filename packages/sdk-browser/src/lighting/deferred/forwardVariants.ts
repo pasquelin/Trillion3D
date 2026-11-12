@@ -7,10 +7,27 @@ import {
   type ContractKey,
 } from './contractCuts.ts'
 import { createLitVariants, type LitPrograms } from './contractVariants.ts'
+import { track } from './compileLedger.ts'
 
 /** What a forward pass is told of the lit programs (`LitPrograms`): the key a first frame asks for
  *  while `precompile`, and whom a failed compile is said to. */
 export type ForwardLit = Pick<LitPrograms, 'precompile' | 'key' | 'onFailure'>
+
+/** A lit program as a program swapped in (`compiledOrSwapped`, `swapped`): one object a program, so
+ *  that its landing is followed once. */
+export type SwappedProgram = {
+  /** Whether a ready program serves its key: nothing to swap in. */
+  readonly ready: boolean
+  /** Whether its compile — its stand-in's once it failed — is in flight. */
+  readonly pending: boolean
+  /** Settles once that compile ended: resolved where a program then serves its key, rejected where
+   *  none does (refused, its stand-in still to come): a refusal wakes nothing. */
+  prepare(): Promise<unknown>
+  /** Compiles it, the frames of the pass's device waiting for it: before the session's first image. */
+  ask(): unknown
+  /** Compiles it, no frame waiting: after the session's first image. */
+  start(): unknown
+}
 
 /**
  * A forward pass's lit programs — the translucent layers' (`../../blend/pipelines.ts`) —,
@@ -20,16 +37,19 @@ export type ForwardLit = Pick<LitPrograms, 'precompile' | 'key' | 'onFailure'>
  * narrow key asks for the wide program. Prepare compiles the one a first frame asks for, and waits
  * for it; a frame picks on the opaque lit passes' key (`directLightResources`) and the pass's own
  * lobes (`lobed`, read off its items), lent a ready program that serves it alone — one that leaves
- * out no code the frame needs, never a stand-in lacking a shadow, a rectangle or a lobe —, none
- * while its own compiles. The frame is held for that compile from its entry (`awaited`,
- * `askBlendReach`, which reads the lights' key before the lights move the image), as a lobed one is
- * (`askLobedPrograms`). The first program's failure falls to the twin, whose own is the pass's
- * (thrown); another's is said (`onFailure`), the program with every code path lighting in its
- * place, compiled then.
+ * out no code the frame needs —, none while its own compiles (`pick`). The pass draws with that one,
+ * else with the program it drew with last (`drawnWith`): what the frame needs and no ready program
+ * serves — a shadowed lamp added, a rectangle, a lobe — is swapped in (`swapped`, asked at the
+ * frame's entry by `askBlendReach` through `compiledOrSwapped` on `device`): held for before the
+ * session's first image alone, started after it, no frame held, the layers lit meanwhile without the
+ * code the new light needs, and the view drawn again once it lands. The first program's failure falls
+ * to the twin, whose own is the pass's (thrown); another's is said (`onFailure`), the program with
+ * every code path lighting in its place, compiled then.
  */
 export async function createForwardVariants<P>(
   build: (key: ContractKey) => Promise<P>,
   lit: ForwardLit | undefined,
+  device?: GPUDevice,
 ) {
   let failure: unknown
   const variants = createLitVariants(
@@ -55,11 +75,51 @@ export async function createForwardVariants<P>(
     (await variants.ready(false, false, cutsIn(first))) ??
     (await variants.ready(false, false, twinSet))
   if (!base) throw failure
+  const pick = (key: Partial<ContractKey>, lobed: boolean) =>
+    variants.pick(false, false, withoutContactSet(cutsIn(key, lobed)))
+  /** The program the pass drew with last: the last that served its frame's key. */
+  let drawn = base
+  const swaps = new Map<number, SwappedProgram>()
+  /** The program of the cuts `set` as a program swapped in: ready once a ready program serves it
+   *  (`lent`); it compiles its own, a failed one its stand-in (`exact`). */
+  const swapOf = (set: number) => {
+    let swap = swaps.get(set)
+    if (swap) return swap
+    const compiling = () => {
+      const own = variants.slot(false, false, set)
+      return (own.failed ? variants.exact(false, false, set) : own).pending
+    }
+    swap = {
+      get ready() {
+        return !!variants.lent(false, false, set)
+      },
+      get pending() {
+        return !!compiling()
+      },
+      prepare: async () => {
+        await compiling()
+        if (!variants.lent(false, false, set)) throw new Error('LIT_PROGRAM_REFUSED')
+      },
+      ask: () =>
+        device &&
+        track(device, variants.exact(false, false, set).pending, true, 'blend lit program'),
+      start: () => variants.exact(false, false, set),
+    }
+    swaps.set(set, swap)
+    return swap
+  }
   return {
     /** The program that lights a frame of the lights' key `key` whose items carry a lobe or not, asked
      *  now: the best ready one that serves it, none while its own compiles (`awaited`). */
-    pick: (key: Partial<ContractKey>, lobed: boolean) =>
-      variants.pick(false, false, withoutContactSet(cutsIn(key, lobed))),
+    pick,
+    /** The program a frame of `key` is drawn with, never none: the one `pick` gives, else the one the
+     *  pass drew with last — the layers lit without the code the new key adds until its own lands
+     *  (`swapped`). */
+    drawnWith: (key: Partial<ContractKey>, lobed: boolean) => (drawn = pick(key, lobed) ?? drawn),
+    /** The program of `key` as a program swapped in (`compiledOrSwapped`), the same object at each
+     *  frame of that key. */
+    swapped: (key: Partial<ContractKey>, lobed: boolean) =>
+      swapOf(withoutContactSet(cutsIn(key, lobed))),
     /** The program of `key` once compiled, asked now: none if it and its stand-in failed. */
     ready: (key: Partial<ContractKey>) =>
       variants.ready(false, false, withoutContactSet(cutsIn(key))),
