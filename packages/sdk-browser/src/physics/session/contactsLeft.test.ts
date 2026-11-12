@@ -7,13 +7,11 @@
 // go of in its own `enter` handler — is told it left what it touched, once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EVENT, EVENT_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
+import { EVENT } from '../../../../sdk-core/src/physics/layout.ts'
 import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { eventsAt, resultWords } from '../protocol.ts'
-import { idleTick } from '../worker.fixture.ts'
 import { liveOptions } from './liveOptions.fixture.ts'
 
 type World = Awaited<ReturnType<typeof liveOptions>>
@@ -29,15 +27,9 @@ function crate(world: World) {
 /** A tick of the running session's worker telling `records` in order: each a contact's kind
  *  (`EVENT`) and its two bodies, named by their engine ids as they stand before the tick. */
 function contacts(world: World, records: [number, Mesh, Mesh][]) {
-  const { physics, workers } = world
-  const session = physics.session()!
-  const words = new Uint32Array(resultWords(physics.budget))
-  records.forEach(([kind, a, b], r) => {
-    const at = eventsAt(physics.budget) + r * EVENT_WORDS
-    words.set([kind, session.engineIdOf(a), session.engineIdOf(b)], at)
-  })
-  const events = records.length
-  workers.at(-1)!.onmessage({ data: { ...idleTick, buffer: words.buffer, events } })
+  const session = world.physics.session()!
+  const id = (mesh: Mesh) => session.engineIdOf(mesh)
+  world.tick([], records.map(([kind, a, b]) => [kind, id(a), id(b)]))
 }
 
 /** A tick in which `a`'s body, as it stands, begins to touch `b`'s. */
@@ -80,11 +72,9 @@ test('a listening body whose own enter handler clears its physics: the tick ends
     a.physics!.on('contact', () => heard.push('contact'))
     a.physics!.on('leave', () => heard.push('leave'))
     world.frame(1 / 60)
-    /** The result buffers the page handed back to the worker. */
-    const handed = () => world.sent.filter(({ message }) => message.type === 'buffer').length
-    const before = handed()
+    const before = world.handed()
     meet(world, a, b)
-    assert.equal(handed(), before + 1, 'its tick’s buffer handed back')
+    assert.equal(world.handed(), before + 1, 'its tick’s buffer handed back')
     assert.deepEqual(heard, ['enter', 'contact'], 'the tick told whole')
     world.frame(1 / 60)
     assert.deepEqual(heard, ['enter', 'contact', 'leave'])
@@ -111,8 +101,7 @@ test('a tick of several records for a listening body whose first enter handler c
       }
       a.physics!.on('enter', () => void (a.physics = replaced))
       world.frame(1 / 60)
-      const handed = () => world.sent.filter(({ message }) => message.type === 'buffer').length
-      const before = handed()
+      const before = world.handed()
       // It meets b and c at once, and leaves b again, in one tick.
       contacts(world, [
         [EVENT.begin, a, b],
@@ -120,7 +109,7 @@ test('a tick of several records for a listening body whose first enter handler c
         [EVENT.end, a, b],
       ])
       const how = replace ? 'replaced' : 'cleared'
-      assert.equal(handed(), before + 1, `${how}: its tick’s buffer handed back`)
+      assert.equal(world.handed(), before + 1, `${how}: its tick’s buffer handed back`)
       const told = ['enter b', 'contact b', 'enter c', 'contact c', 'leave b']
       assert.deepEqual(heard, told, `${how}: the tick told whole`)
       world.frame(1 / 60)
