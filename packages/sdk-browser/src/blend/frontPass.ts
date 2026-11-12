@@ -70,14 +70,42 @@ function frontOutputsFor(rt: WebgpuPagesRuntime, lit: boolean, stage: FrontOutpu
   return frontRead
 }
 
+/** The blended `layers` as the records will read them (`writeBlendRecords`): a sky surface is a
+ *  layer of none. */
+const drawnLayers = (layers: readonly BlendedSurface[]) =>
+  layers.filter((layer) => layer.surface.sky !== true)
+
+/**
+ * What the blended `layers` about to join compile that their own surfaces and the settings name,
+ * whatever blend programs will draw them: the programs of the translucency targets that hold them
+ * (`prepareGrantedTranslucency`), with the temporal steps that read smaller ones, and the
+ * translucency lighting volume's stages where one is lit from it (`prepareTranslucencyVolume`).
+ * Started at the join's first step, beside the blend programs built again for them
+ * (`prepareBlendGrowth`), and awaited with the stages their first image binds
+ * (`prepareJoiningStages`), which find them in flight or made: a slow device compiles them while it
+ * compiles those, and the old class is drawn the shorter time. Asynchronous: what refuses them, or
+ * throws, rejects it, which the join's awaits hear.
+ */
+export async function prepareLayerStages(
+  rt: WebgpuPagesRuntime,
+  layers: readonly BlendedSurface[],
+) {
+  const drawn = drawnLayers(layers),
+    passes = drawn.reduce(
+      (set, { surface }) => set | translucencyPassBit(surface.translucencyPass),
+      0,
+    )
+  return Promise.all([prepareGrantedTranslucency(rt, passes), prepareTranslucencyVolume(rt, drawn)])
+}
+
 /**
  * What the first image of the blended `layers` about to join the pass binds that a frame starts only
  * once they joined (`startProgramsAhead`) and that image then asks — the front stages they make the
  * scene's transparents reach (`frontOutputsOf`), the water's cut set too, the depth stage of the
  * translucent object shadows where the programs cast them (`startObjectShadowStage`), and the
- * translucency lighting volume's stages where one is lit from it (`prepareTranslucencyVolume`) —,
- * and the programs of the translucency targets that hold them (`prepareGrantedTranslucency`), which
- * the frame making those targets asks, compiled before they join (`layersCompiled`, `growth.ts`) and,
+ * translucency lighting volume's stages where one is lit from it —, and the programs of the
+ * translucency targets that hold them, which the frame making those targets asks (both started
+ * earlier, `prepareLayerStages`), compiled before they join (`layersCompiled`, `growth.ts`) and,
  * for a session's first layers, before their targets are granted: no frame waits, the old class is
  * drawn meanwhile, and the image they join in finds them made. The view's front layer itself is
  * made full size before they join (`waitsForFrontDepth`).
@@ -85,22 +113,16 @@ function frontOutputsFor(rt: WebgpuPagesRuntime, lit: boolean, stage: FrontOutpu
 export function prepareJoiningStages(rt: WebgpuPagesRuntime, layers: readonly BlendedSurface[]) {
   const pipelines = rt.vis.blendPipelines
   if (!pipelines || !rt.gpu.reflection) return undefined
-  // As the records will read them (`writeBlendRecords`): a sky surface is a layer of none.
-  const drawn = layers.filter((layer) => layer.surface.sky !== true),
+  const drawn = drawnLayers(layers),
     lit = rt.blendState.frontLit || drawn.some((layer) => blendFrontLit(layer.surface)),
-    stage = Math.max(rt.blendState.frontOutputs, frontStageOf(drawn)) as FrontOutputs,
-    passes = drawn.reduce(
-      (set, { surface }) => set | translucencyPassBit(surface.translucencyPass),
-      0,
-    )
+    stage = Math.max(rt.blendState.frontOutputs, frontStageOf(drawn)) as FrontOutputs
   const outputs = frontOutputsFor(rt, lit, stage)?.outputs,
     front = outputs === undefined ? undefined : pipelines.front(outputs)
   return Promise.all([
     front?.prepare(),
     front && pipelines.water?.exclusion && pipelines.front(outputs!, true).prepare(),
     pipelines.world.objectShadow && pipelines.objectShadow.prepare(),
-    prepareGrantedTranslucency(rt, passes),
-    prepareTranslucencyVolume(rt, drawn),
+    prepareLayerStages(rt, layers),
   ])
 }
 
