@@ -26,6 +26,7 @@ import {
 } from './glassView.ts'
 import type { Vec3 } from '../../../packages/math/src/vector/vectorTuple.ts'
 import { followFront, frontOf, type FrontReading } from './glassTraced.ts'
+import { dumpOf, followDump, sceneDump, type SceneCapture, type SceneDump } from './glassDump.ts'
 
 /** Pane A: its centre, its half-side and its yaw (its normal is `(sin yaw, 0, cos yaw)`). */
 const A = { at: [-1.3, 0.7, -2.8] as Vec3, half: 0.7, yaw: 1.1 }
@@ -103,10 +104,18 @@ function cameraOf() {
   return camera
 }
 
-/** The held image of `parts`: RGBA bytes, the top row first, and what the front layer held then (`frontOf`). */
-async function imageOf(device: GPUDevice, events: unknown[], parts: Parts, kind: GlassKind) {
+/** The held image of `parts`: RGBA bytes, the top row first, what the front layer held then (`frontOf`), and where `dumped`, what
+ *  the device held for the replay on the CPU (`dumpOf`). */
+async function imageOf(
+  device: GPUDevice,
+  events: unknown[],
+  parts: Parts,
+  kind: GlassKind,
+  dumped: boolean,
+) {
   const camera = cameraOf()
   followFront(device)
+  followDump(device)
   const { backend, release } = await sunlitEngine(scene(parts, kind), device, events, {
     viewport: [WIDTH, HEIGHT],
     // An exposure of one and neutral local contrasts, as the glass-over-opaque proof's (`../blend/glassOverOpaquePage.ts`): the
@@ -132,7 +141,11 @@ async function imageOf(device: GPUDevice, events: unknown[], parts: Parts, kind:
     })
     const pixels = flipRows(Uint8Array.from(held ?? rendered ?? []), WIDTH)
     const front = await frontOf(device)
-    return { held: held !== null, pixels: Array.from(pixels), front: front && { ...front, census } }
+    const capture = dumped ? await dumpOf(device) : undefined
+    return {
+      ...{ held: held !== null, pixels: Array.from(pixels) },
+      ...{ front: front && { ...front, census }, capture },
+    }
   } finally {
     await release()
   }
@@ -156,29 +169,62 @@ export type GlassReading = {
   seesBase: [number, number][]
   seesFloor: [number, number][]
   behindPane: number[]
+  /** What the whole scene's device and B alone's held, for the replay on the CPU (`glassDump.ts`, `glassReplay.test.ts`). */
+  dump: Partial<Record<Dumped, SceneDump>>
+}
+
+/** The scenes whose devices are dumped: the whole one (A's rays at B) and B alone (B's at the floor). */
+type Dumped = 'full' | 'alone'
+
+const SCENES: Record<ImageName, Parts> = {
+  full: { pane: true, base: true },
+  glowing: { pane: true, base: true, glow: true },
+  rebased: { pane: true, base: true, baseColor: 0xc03030 },
+  alone: { pane: true, base: true, a: false },
+  bare: { pane: false, base: true, a: false },
+  again: { pane: true, base: true },
+  aloneAgain: { pane: true, base: true, a: false },
+}
+
+/** Every scene of `kind` drawn into `result`'s held flags, images and front readings; what the dumped scenes' devices held. */
+async function imagesOf(
+  device: GPUDevice,
+  events: unknown[],
+  kind: GlassKind,
+  result: Partial<GlassReading>,
+) {
+  result.size = [WIDTH, HEIGHT]
+  result.held = []
+  result.images = {} as GlassReading['images']
+  result.front = {}
+  const captures: Partial<Record<Dumped, SceneCapture>> = {}
+  for (const [name, parts] of Object.entries(SCENES) as [ImageName, Parts][]) {
+    const dumped = name === 'full' || name === 'alone'
+    const { held, pixels, front, capture } = await imageOf(device, events, parts, kind, dumped)
+    result.held.push(held)
+    result.images[name] = pixels
+    result.front[name] = front
+    if (capture) captures[name as Dumped] = capture
+  }
+  return captures
+}
+
+/** The dumps of the whole scene, over A's pixels that see B, and of B alone, over B's that see the floor (`sceneDump`). */
+function dumpsOf(result: GlassReading, captures: Partial<Record<Dumped, SceneCapture>>) {
+  const pairs = { full: [...result.seesPane, ...result.seesBase], alone: result.seesFloor }
+  const dump: GlassReading['dump'] = {}
+  for (const name of ['full', 'alone'] as const) {
+    const capture = captures[name]
+    const rgb = result.front[name]?.rgb ?? []
+    const traced = (p: number) => [rgb[3 * p], rgb[3 * p + 1], rgb[3 * p + 2]]
+    if (capture) dump[name] = sceneDump(capture, result.size, pairs[name], traced)
+  }
+  return dump
 }
 
 export const run = (kind: GlassKind) =>
   runOnDevice<GlassReading>(async (device, events, result) => {
-    const scenes: Record<ImageName, Parts> = {
-      full: { pane: true, base: true },
-      glowing: { pane: true, base: true, glow: true },
-      rebased: { pane: true, base: true, baseColor: 0xc03030 },
-      alone: { pane: true, base: true, a: false },
-      bare: { pane: false, base: true, a: false },
-      again: { pane: true, base: true },
-      aloneAgain: { pane: true, base: true, a: false },
-    }
-    result.size = [WIDTH, HEIGHT]
-    result.held = []
-    result.images = {} as GlassReading['images']
-    result.front = {}
-    for (const [name, parts] of Object.entries(scenes) as [ImageName, Parts][]) {
-      const { held, pixels, front } = await imageOf(device, events, parts, kind)
-      result.held.push(held)
-      result.images[name] = pixels
-      result.front[name] = front
-    }
+    const captures = await imagesOf(device, events, kind, result)
     result.seesPane = []
     result.seesBase = []
     result.seesFloor = []
@@ -222,4 +268,6 @@ export const run = (kind: GlassKind) =>
           }
         }
       }
+    // Every field is filled by now.
+    result.dump = dumpsOf(result as GlassReading, captures)
   })

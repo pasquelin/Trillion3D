@@ -14,6 +14,34 @@ const EDGE = 0.8
 /** A traced radiance under a tenth of the floor's light (0.2 linear): left dark. */
 const DARK = 0.02
 
+/** The share of the variance of `y` that `a·u + b·v + c` explains, by least squares (R²): the fit `alone`'s claim reads. */
+export function explained(y: number[], u: number[], v: number[]) {
+  const rows = y.map((_, k) => [u[k], v[k], 1])
+  const normal = [0, 1, 2].map((i) =>
+    [0, 1, 2].map((j) => rows.reduce((s, r) => s + r[i] * r[j], 0)),
+  )
+  const rhs = [0, 1, 2].map((i) => rows.reduce((s, r, k) => s + r[i] * y[k], 0))
+  // Gauss–Jordan on the 3 × 3 normal equations.
+  for (let i = 0; i < 3; i++) {
+    const pivot = normal[i][i] || 1e-12
+    for (let j = 0; j < 3; j++)
+      if (j !== i) {
+        const f = normal[j][i] / pivot
+        for (let k = 0; k < 3; k++) normal[j][k] -= f * normal[i][k]
+        rhs[j] -= f * rhs[i]
+      }
+  }
+  const [a, b, c] = rhs.map((value, i) => value / (normal[i][i] || 1e-12))
+  const average = mean(y)
+  let residual = 0,
+    total = 0
+  y.forEach((value, k) => {
+    residual += (value - (a * u[k] + b * v[k] + c)) ** 2
+    total += (value - average) ** 2
+  })
+  return 1 - residual / (total || 1)
+}
+
 /** A pixel's channels in an image, the mean of the `2 · soft + 1` square around it (`glass.gpu.ts`'s `readersOf`). */
 type Pixel = (image: number[], p: number, soft?: number) => number[]
 /** A pixel's traced radiance (`glass.gpu.ts`'s `tracedAt`). */
