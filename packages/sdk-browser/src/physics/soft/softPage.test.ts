@@ -7,7 +7,7 @@ import {
   DEFAULT_PHYSICS_BUDGET,
 } from '../../../../sdk-core/src/physics/options.ts'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
-import { FLAG, OP } from '../../../../sdk-core/src/physics/layout.ts'
+import { BODY_INDEX, FLAG, OP } from '../../../../sdk-core/src/physics/layout.ts'
 import { ObjectPhysics, type PhysicsHost } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { SOFT_VERTEX_WORDS, SOFT_WORDS } from '../../../../sdk-core/src/physics/soft/softLayout.ts'
 import { type SoftBodyOptions, SOFT_DAMPING } from '../../../../sdk-core/src/physics/soft/soft.ts'
@@ -59,37 +59,48 @@ test('soft-body vertices past their budget are refused with PHYSICS_BUDGET, and 
   assert.equal(bodies.count.softVertices, 0)
 })
 
-/** A cloth of `geometry` in slot 3 under engine id 7, its geometry vertices mapped to the simulated
- *  vertices `map` names; the soft vertices drawn of its records (`createSoftVertices`). */
+/** A cloth of `geometry` in its slot, its geometry vertices mapped to the simulated vertices `map`
+ *  names; its engine `id`, and the soft vertices drawn of its records (`createSoftVertices`). */
 function drawnCloth(geometry = plane(), map = Uint32Array.of(1, 0, 0)) {
   const mesh = new Mesh(geometry, new Material('meshStandard'))
   const physics = new ObjectPhysics({ type: 'cloth' })
-  physics._index = 3
   mesh.physics = physics
-  const bodies = {
-    slots: createBodySlots(10),
-    meshOf: (id: number) => (id === 7 ? (mesh as Bodied) : null),
-    softMap: (index: number) => (index === 3 ? map : null),
-  }
-  return { physics, soft: createSoftVertices(bodies, 10) }
+  const slots = createBodySlots(10)
+  const id = slots.take({ mesh: mesh as Bodied, physics })
+  const bodies = { slots, softMap: (index: number) => (index === (id & BODY_INDEX) ? map : null) }
+  return { mesh, physics, id, soft: createSoftVertices(bodies, 10) }
 }
 
-/** Records of body 9 (one vertex, gone) and body 7 (its vertices at `places`, three numbers each). */
-function softRecords(places: number[]) {
+/** Records of body 9 (one vertex, gone) and body `id` (its vertices at `places`, three numbers
+ *  each). */
+function softRecords(id: number, places: number[]) {
   const words = new Uint32Array(2 + 3 + 2 + places.length)
   words.set([9, 1], 0)
-  words.set([7, places.length / 3], 5)
+  words.set([id, places.length / 3], 5)
   new Float32Array(words.buffer).set(places, 7)
   return words
 }
 
 test('a tick’s soft records reach physics.vertices, each geometry vertex from its simulated one', () => {
-  const { physics, soft } = drawnCloth()
-  const words = softRecords([1, 2, 3, 4, 5, 6])
+  const { physics, id, soft } = drawnCloth()
+  const words = softRecords(id, [1, 2, 3, 4, 5, 6])
   assert.equal(soft.receive({ words, befores: null }, 1), 1, 'the body that left is skipped')
   assert.equal(soft.apply(1, false), false, 'drawn on its newest state')
   assert.deepEqual([...physics.vertices!], [4, 5, 6, 1, 2, 3, 1, 2, 3])
   assert.equal(soft.receive(null, 1), 0)
+})
+
+test('a soft body whose mesh’s physics is cleared or replaced before its tick is drawn into the physics it was made with: nothing throws, the new one holds nothing of it', () => {
+  for (const next of [null, new ObjectPhysics({ type: 'cloth' })]) {
+    const { mesh, physics, id, soft } = drawnCloth()
+    mesh.physics = next
+    const how = next ? 'replaced' : 'cleared'
+    const words = softRecords(id, [1, 2, 3, 4, 5, 6])
+    assert.equal(soft.receive({ words, befores: null }, 1), 1, `${how}: kept`)
+    soft.apply(1, false)
+    assert.deepEqual([...physics.vertices!], [4, 5, 6, 1, 2, 3, 1, 2, 3], how)
+    assert.equal(next?.vertices ?? null, null, how)
+  }
 })
 
 // Drawn where the simulation leaves it, a soft body's normals are made again from every triangle
@@ -97,22 +108,22 @@ test('a tick’s soft records reach physics.vertices, each geometry vertex from 
 test('a soft body’s normals leave out a triangle naming a vertex past its positions', () => {
   const geometry = pastTheLast()
   geometry.setAttribute('normal', new BufferAttribute(new Float32Array(12), 3))
-  const { soft } = drawnCloth(geometry, Uint32Array.of(0, 1, 2, 3))
-  soft.receive({ words: softRecords([1, 1, 1, 4, 1, 1, 4, 5, 1, 9, 9, 9]), befores: null }, 1)
+  const { id, soft } = drawnCloth(geometry, Uint32Array.of(0, 1, 2, 3))
+  soft.receive({ words: softRecords(id, [1, 1, 1, 4, 1, 1, 4, 5, 1, 9, 9, 9]), befores: null }, 1)
   soft.apply(1, false)
   assert.deepEqual([...geometry.attributes.normal.array], [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0])
 })
 
 test('a soft body is drawn at the bodies’ time, between its states of the two steps that bracket it', () => {
-  const { physics, soft } = drawnCloth()
-  soft.receive({ words: softRecords([0, 0, 0, 2, 0, 0]), befores: null }, 1)
-  soft.receive({ words: softRecords([0, 4, 0, 4, 0, 0]), befores: null }, 1)
+  const { physics, id, soft } = drawnCloth()
+  soft.receive({ words: softRecords(id, [0, 0, 0, 2, 0, 0]), befores: null }, 1)
+  soft.receive({ words: softRecords(id, [0, 4, 0, 4, 0, 0]), befores: null }, 1)
   // Half a step on: half way from its record of the step before to its newest.
   assert.equal(soft.apply(0.5, false), true, 'on its way')
   assert.deepEqual([...physics.vertices!], [3, 0, 0, 0, 2, 0, 0, 2, 0])
   // A tick of two steps brings its record of the step before: drawn from there, not from the last.
-  const befores = softRecords([0, 8, 0, 6, 0, 0])
-  soft.receive({ words: softRecords([0, 12, 0, 8, 0, 0]), befores }, 2)
+  const befores = softRecords(id, [0, 8, 0, 6, 0, 0])
+  soft.receive({ words: softRecords(id, [0, 12, 0, 8, 0, 0]), befores }, 2)
   soft.apply(0.25, true)
   assert.deepEqual([...physics.vertices!], [6.5, 0, 0, 0, 9, 0, 0, 9, 0])
   // Late, it is moved on along that step; on time again, landed on its newest.

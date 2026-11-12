@@ -1,13 +1,16 @@
+import { EVENT_WORDS, POSE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
-import type { ToPhysics } from '../protocol.ts'
-import { fakeWorkers, loaded } from '../worker.fixture.ts'
+import { eventsAt, resultWords, type ToPhysics } from '../protocol.ts'
+import { fakeWorkers, idleTick, loaded } from '../worker.fixture.ts'
 import { createWorldPhysics } from '../worldPhysics.ts'
 import type { WorldPhysicsOptions } from '../worldPhysicsOptions.ts'
 
 /** A world's physics on fake workers, on and ready: each message kept with the rank of the worker
  *  it went to; `ended` the ranks of the workers the page ended; `ready` readies the last one;
- *  `start` the start message worker `to` was sent; `frame` a frame `seconds` after the last. */
+ *  `start` the start message worker `to` was sent; `frame` a frame `seconds` after the last;
+ *  `tick` a tick of the last worker, of no step: its pose `records`, then its contact `events`
+ *  (an `EVENT` kind and two engine ids each). */
 export async function liveOptions(options: WorldPhysicsOptions = {}) {
   const sent: { to: number; message: ToPhysics }[] = []
   const { workers, restore } = fakeWorkers((message) =>
@@ -28,5 +31,13 @@ export async function liveOptions(options: WorldPhysicsOptions = {}) {
         { type: 'start' }
       >,
     frame: (seconds: number) => (physics.time(seconds), physics.frame()),
+    tick(records: Uint32Array[], events: number[][] = []) {
+      const { budget } = physics
+      const words = new Uint32Array(resultWords(budget))
+      records.forEach((record, r) => words.set(record, r * POSE_WORDS))
+      events.forEach((event, e) => words.set(event, eventsAt(budget) + e * EVENT_WORDS))
+      const counts = { poses: records.length, events: events.length }
+      workers.at(-1)!.onmessage({ data: { ...idleTick, buffer: words.buffer, ...counts } })
+    },
   }
 }

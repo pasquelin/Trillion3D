@@ -63,18 +63,22 @@ function madeScale(c: Carried, slot: number) {
 }
 
 /** Each thing of `c` whose module state is carried, by what names it in either session — a dynamic
- *  or soft mesh, a model's node a body moves, a ragdoll —: its engine ids in `c` (a ragdoll's
- *  parts by rank) and the scale it was made at — a body made at another since is another body,
- *  whose shape, centre of mass or rest the carried state is not of. Built once a session ends or
- *  opens. */
+ *  or soft mesh still holding the physics its body was made with, a model's node a body moves, a
+ *  ragdoll —: its engine ids in `c` (a ragdoll's parts by rank) and the scale it was made at — a
+ *  body made at another since is another body, whose shape, centre of mass or rest the carried
+ *  state is not of. Built once a session ends or opens. */
 function ownersOf(c: Carried) {
   const owners = new Map<object, { ids: readonly number[]; scale: readonly number[] | null }>()
-  for (const mesh of c.bodies.meshes)
-    if (mesh && (mesh.physics.type === 'dynamic' || isSoftType(mesh.physics.type)))
-      owners.set(mesh, {
-        ids: [engineIdOf(c.bodies, mesh)],
-        scale: madeScale(c, mesh.physics._index),
-      })
+  const { meshes, slots } = c.bodies
+  for (let slot = 0; slot < meshes.length; slot++) {
+    const mesh = meshes[slot],
+      made = slots.physicsAt(slot)
+    // A mesh whose physics the page cleared or replaced since: its body goes at the next frame,
+    // and a new one starts afresh, as it would without the session opened again.
+    if (!mesh || !made || mesh.physics !== made) continue
+    if (made.type === 'dynamic' || isSoftType(made.type))
+      owners.set(mesh, { ids: [engineIdOf(c.bodies, mesh)], scale: madeScale(c, slot) })
+  }
   for (const [slot, moves] of c.bodies.nested)
     owners.set(moves.node, {
       ids: [engineId(slot, c.bodies.generation[slot])],
