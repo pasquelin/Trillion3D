@@ -13,6 +13,7 @@ import { camera } from '../backend/testScenes.fixture.ts'
 import { captureImage } from '../io/hostApi.ts'
 import { flushWebgpuPages } from './flush.ts'
 import { renderWebgpuPages } from './render.ts'
+import { within } from '../../placement/append/classMove.fixture.ts'
 import type { TestContext } from 'node:test'
 import type { ViewCamera } from '../../camera/world.ts'
 
@@ -36,31 +37,32 @@ test('a frame whose cut is held leaves the display holding the image before it: 
   assert.ok(dispatch.mock.callCount() > 0, 'the cut was asked')
   assert.equal(rt.run.imageRevision, revision, 'dropped: no image submitted')
   assert.equal(rt.gpu.composedDisplay, rt.gpu.displayTexture, 'the display holds the image before')
-  assert.equal(await captureImage(rt, draw), read, 'the pixels read at the image in place')
+  const pixels = await within(captureImage(rt, draw), 'the capture')
+  assert.equal(pixels, read, 'the pixels read at the image in place')
   assert.equal(draw.mock.callCount(), 0, 'no frame drawn the page did not ask for')
 })
 
 test('a frame whose cut is held, the image before it not read yet: a flush reads the display, and a capture answers that read, nothing drawn', async (t) => {
   const { rt, draw, hold } = await heldCut(t)
   renderWebgpuPages(rt, awayCamera())
-  await flushWebgpuPages(rt, { image: false })
+  await within(flushWebgpuPages(rt, { image: false }), 'the flush')
   const revision = rt.run.imageRevision
   assert.notEqual(rt.capture.capturedRevision, revision, 'not read back')
   hold()
   renderWebgpuPages(rt, camera())
   assert.equal(rt.run.imageRevision, revision, 'dropped: no image submitted')
-  await flushWebgpuPages(rt)
+  await within(flushWebgpuPages(rt), 'the flush after the dropped frame')
   assert.equal(rt.capture.capturedRevision, revision, 'the flush read the image the display holds')
   const read = rt.capture.capturedPixels
   assert.equal(read?.length, 32 * 32 * 4)
-  assert.equal(await captureImage(rt, draw), read)
+  assert.equal(await within(captureImage(rt, draw), 'the capture'), read)
   assert.equal(draw.mock.callCount(), 0)
 })
 
 test('a frame dropped after it composed — a throw in its encode — leaves the display as it was: what it composed is no image of the display, and a capture reads the image before, nothing drawn', async (t) => {
   const { rt, draw } = await heldCut(t)
   renderWebgpuPages(rt, awayCamera())
-  await flushWebgpuPages(rt, { image: false })
+  await within(flushWebgpuPages(rt, { image: false }), 'the flush')
   const revision = rt.run.imageRevision,
     shown = rt.gpu.displayTexture
   const compose = t.mock.method(rt.gpu.deferred!, 'compose', () => {
@@ -71,8 +73,8 @@ test('a frame dropped after it composed — a throw in its encode — leaves the
   assert.equal(rt.run.imageRevision, revision, 'dropped: no image submitted')
   assert.equal(rt.gpu.composingDisplay, undefined, 'what the frame composed went with it')
   assert.equal(rt.gpu.composedDisplay, shown, 'the display holds the image submitted before')
-  const pixels = await captureImage(rt, draw)
-  assert.equal(pixels.length, 32 * 32 * 4)
+  const pixels = await within(captureImage(rt, draw), 'the capture')
+  assert.equal(pixels?.length, 32 * 32 * 4)
   assert.equal(rt.capture.capturedRevision, revision, 'the image before, read')
   assert.equal(draw.mock.callCount(), 0)
 })

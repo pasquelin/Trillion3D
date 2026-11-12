@@ -28,14 +28,12 @@ import {
   census,
   imagesUntil,
   movingSession,
+  oneImage as image,
   rowSource,
   still,
   surfaceOf,
   writeMode,
 } from './classMove.fixture.ts'
-import { renderWebgpuPages } from '../../frame/render/render.ts'
-import { flushWebgpuPages } from '../../frame/render/flush.ts'
-import { camera } from '../../frame/backend/testScenes.fixture.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
@@ -43,13 +41,6 @@ import type { PageSurface } from '../../geometry/pages/surface.ts'
 
 /** The images the main view held on compiles so far (`heldEmptyByAnswer`). */
 const heldOnPipelines = (rt: WebgpuPagesRuntime) => rt.run.heldEmptyByAnswer.pipelines ?? 0
-
-/** One image drawn as the page draws it, what landed meanwhile joining at its entry. */
-async function image(rt: WebgpuPagesRuntime) {
-  renderWebgpuPages(rt, camera())
-  await rt.growth?.making
-  await flushWebgpuPages(rt)
-}
 
 /** The compiles a joining layer names of its own (`prepareLayerStages`), by their module's label:
  *  the programs of the translucency targets — their compositions, the smaller layers' depth,

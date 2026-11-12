@@ -50,6 +50,32 @@ export const surfaceOf = (opacity?: number) =>
     ...(opacity === undefined ? {} : { transparent: true, opacity }),
   })
 
+/** The turns of the event loop a wait of these proofs gives what it waits for: the mock device
+ *  answers in microtasks, so what lands lands within a few; what a defect holds back — a frame held
+ *  on a compile a test lets land only between images — never does. */
+const WAIT_TURNS = 2000
+
+/** `pending` waited for at most `WAIT_TURNS` turns of the event loop: a wait that would last for
+ *  ever fails at once, by an assertion naming `what`, never at the runner's timeout. */
+export async function within<T>(pending: Promise<T> | undefined, what: string) {
+  if (!pending) return undefined
+  let settled = false
+  const watched = pending.finally(() => void (settled = true))
+  watched.catch(() => undefined)
+  for (let turn = 0; turn < WAIT_TURNS && !settled; turn++)
+    await new Promise((next) => setImmediate(next))
+  assert.ok(settled, `${what} never settled: what it waits for never landed`)
+  return watched
+}
+
+/** One image drawn as the page draws it, what landed meanwhile joining at its entry: the cut a
+ *  join is made with and the image's flush waited for, each a bounded while (`within`). */
+export async function oneImage(rt: WebgpuPagesRuntime) {
+  renderWebgpuPages(rt, camera())
+  await within(rt.growth?.making, 'the cut a join is made with')
+  await within(flushWebgpuPages(rt), 'the image’s flush (a frame held on an answer)')
+}
+
 /** Images drawn, each entry joining what landed, until `done` holds or `most` were drawn. `each`,
  *  asked before each image, returns what is checked once it is drawn. */
 export async function imagesUntil(
@@ -60,9 +86,7 @@ export async function imagesUntil(
 ) {
   for (let image = 0; image < most && !done(); image++) {
     const check = each?.()
-    renderWebgpuPages(rt, camera())
-    await rt.growth?.making
-    await flushWebgpuPages(rt)
+    await oneImage(rt)
     check?.()
   }
   assert.ok(done(), 'what the session was handed landed')
