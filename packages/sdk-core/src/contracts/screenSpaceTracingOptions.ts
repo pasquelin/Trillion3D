@@ -69,6 +69,8 @@ export const SCREEN_SPACE_TRACING_RULES = /* @__PURE__ */ (() =>
     choice('globalIlluminationMethod', 'scene', SCREEN_SPACE_METHODS),
     integer('screenReflectionLevel', 3, [0, 4]),
     number('screenReflectionQuality', 50, [0, 100]),
+    /** The share of the light the screen reflections bring back, from 0 to 100: below 1 the
+     *  trace is skipped. */
     number('screenReflectionIntensity', 100, [0, 100]),
     number('screenReflectionMaxRoughness', 0.6, [0.01, 1]),
     flag('visualizeScreenReflections', false),
