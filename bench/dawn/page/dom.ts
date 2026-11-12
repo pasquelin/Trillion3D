@@ -2,7 +2,7 @@
 // a document with the page's own elements, a frame clock the bench advances itself (no display
 // paces it), the engine's workers on threads and its files read from disk. Nothing is drawn on
 // screen and no browser runs.
-import { FakeCanvas } from './canvas.ts'
+import { FakeCanvas, animationFrameBegins } from './canvas.ts'
 import { FakeElement, FakeOption } from './elements.ts'
 import { BenchImage, BenchOffscreenCanvas, createImageBitmap } from '../capture/images.ts'
 import { installFileFetch } from '../../kit/fileFetch.ts'
@@ -145,8 +145,10 @@ export function installBrowser(
     window: windowEvents,
     document: documentEvents,
     InputEvent,
-    /** Runs the callbacks asked before this frame, at `time` ms; those they ask wait for the next. */
+    /** Runs the callbacks asked before this frame, at `time` ms; those they ask wait for the next.
+     *  The frame begins first: a canvas texture taken from now is this frame's (`canvas.ts`). */
     frame(time: number) {
+      animationFrameBegins()
       ;(document.timeline as { currentTime: number }).currentTime = time
       const due = asked
       asked = new Map()
