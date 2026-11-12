@@ -7,16 +7,19 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { spCommon } from './screen/commonWgsl.ts'
 import { spHistory } from './screen/historyWgsl.ts'
+import { probeFilterShader } from './screen/probeFilterWgsl.ts'
 import { spVectors } from './screen/vectorsWgsl.ts'
 import { traceScreenShader } from './screen/traceWgsl.ts'
 import { SCREEN_PROBE_FLAGS } from './screen/screenProbeLayout.ts'
 
 /** The history of a 64 by 64 image run on the shipped text, seen at a perspective whose device depth is `A + B / w` (`slab` `[1, A, B, 1]`, the
- *  view-projection adding `A + B` to the clip depth): `set` the linear depths the four texels round its centre kept, `mark` which of them
- *  have backface diffuse light, `reproject` the pixel at the centre over the point at the origin. */
-function historyOf(A = 0) {
+ *  view-projection adding `A + B` to the clip depth, and the last image's jitter, the `zw` of `jitter`, to its position; this image's, `xy`):
+ *  `set` the linear depths the four texels round its centre kept, `mark` which of them have backface diffuse light, `reproject` the pixel at
+ *  the centre over the point at the origin. */
+function historyOf(A = 0, jitter: [number, number, number, number] = [0, 0, 0, 0]) {
   const B = 0.1
-  const identity = builtins.mat4x4f(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, A + B, 1)
+  const [, , lastX, lastY] = jitter
+  const identity = builtins.mat4x4f(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, lastX, lastY, A + B, 1)
   const depths = new Map<string, number>()
   const foliages = new Map<string, boolean>()
   const texels = [
@@ -44,7 +47,12 @@ function historyOf(A = 0) {
       scene: [0, 0.01, 0, 0.03],
       motion: [0.005, 10, 0.9, 0],
     },
-    reflectionView: { radianceViewProj: identity, radiance: [64, 64, 0, 0], slab: [1, A, B, 1] },
+    reflectionView: {
+      radianceViewProj: identity,
+      radiance: [64, 64, 0, 0],
+      slab: [1, A, B, 1],
+      jitter,
+    },
     shadingIn,
     depthIn,
     viewToEye: () => [0, 0, 1],
@@ -117,6 +125,22 @@ test('a point the last image showed at its very edge keeps its edge texel whole:
     reproject([0, 0, 1], 0.5, false, [-1 - 0.01 / 64, 0, 0]).weights,
     [0, 0, 0, 0],
     'a position past the edge has no history',
+  )
+})
+
+test('a still pixel reads its own texel of the last image whatever the jitter of either image, never resampled where the change of jitter moved it', () => {
+  // This image, jittered by (1/128, -1/256), draws the point at the centre of the pixel (32, 32); the last, jittered by (-1/128, 3/256),
+  // drew it on the corner of four texels, half a texel up and left: read there, the history would be blended from all four, each image anew.
+  const jitter: [number, number, number, number] = [1 / 128, -1 / 256, -1 / 128, 3 / 256]
+  const { put, reproject } = historyOf(0, jitter)
+  put([32, 32], 1)
+  const kept = reproject([0, 0, 1], 0.5, false, [1 / 64 - jitter[0], -1 / 64 - jitter[1], 0])
+  assert.deepEqual(kept.texel, [32, 32], 'its own texel')
+  assert.deepEqual(kept.weights, [1, 0, 0, 0], 'whole')
+  // The probes' filter in time reads the last image's probes where the same reading puts their point (the rays', `screenProbeGather.test.ts`).
+  assert.match(
+    probeFilterShader(8, [4, 2]),
+    /spMotionOf\(vec2i\(pixel\),probe\.P,stillPast\(clip\)\)/,
   )
 })
 

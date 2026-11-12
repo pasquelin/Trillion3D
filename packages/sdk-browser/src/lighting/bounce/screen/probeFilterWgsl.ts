@@ -10,7 +10,7 @@ import {
   PROBE_PIXEL_BINDINGS,
   bindingTable,
 } from './screenProbeLayout.ts'
-import { spVectors } from './vectorsWgsl.ts'
+import { STILL_PAST_WGSL, spVectors } from './vectorsWgsl.ts'
 
 /** The temporal filter of the probes' bindings: the probes' records and pixels, the last image's records and composited radiance, this image's composited
  *  radiance, the filtered radiance written and the surfaces' vectors. */
@@ -32,7 +32,8 @@ const PLANE_MIN_WEIGHT = 0.1
 /**
  * THE TEMPORAL FILTER OF THE PROBES (`probeFilter`, `screenProbeTemporalFilterProbes`): the radiance a probe's rays composited, blended with the
  * last image's composited radiance of the probes round where its surface stood. A thread a texel of a probe's octahedron. The probe's point goes to
- * where it was in the last image (the camera's motion and its own, `spMotionOf`); inside that image, the four uniform probes round it, in the tiles of
+ * where it was in the last image (its own motion, `spMotionOf`, or, still, the camera's alone, the change of sub-pixel jitter between the two images taken
+ * out, `stillPast`); inside that image, the four uniform probes round it, in the tiles of
  * the last image's jitter, are read at the same texel — each only where it stands on the probe's plane (`exp2(-10000 · (distance / depth)²)` over a tenth); the
  * probes' radiance is not pre-exposed, so it needs no scaling by the exposure between the images —, their mean taking `screenProbeTemporalFilterProbesHistoryWeight` of the
  * texel (none where no probe stood there), the rest being the new radiance. The result is quantized as the 11-11-10 target of the reference is,
@@ -40,7 +41,7 @@ const PLANE_MIN_WEIGHT = 0.1
  */
 const SP_PROBE_FILTER = wgslBlock(
   'SP_PROBE_FILTER',
-  [ndcToPixel, SP_QUANTIZE, SP_TARGET_DITHER],
+  [ndcToPixel, SP_QUANTIZE, SP_TARGET_DITHER, STILL_PAST_WGSL],
   `const SP_FILTER_PLANE_SCALE:f32=${PLANE_SCALE};
 const SP_FILTER_MIN_WEIGHT:f32=${PLANE_MIN_WEIGHT};
 @group(0) @binding(${B.pixels}) var<storage,read> probePixels:array<u32>;
@@ -53,7 +54,7 @@ fn spHistoryRadiance(probe:SpProbe,pixel:vec2u,t:vec2u)->vec4f{
  let clip=reflectionView.radianceViewProj*vec4f(probe.P,1.0);
  let size=reflectionView.radiance.xy;
  if(clip.w<=0.0){return vec4f(0.0);}
- let px=ndcToPixel(spMotionOf(vec2i(pixel),probe.P,clip.xy/clip.w).ndc,size);
+ let px=ndcToPixel(spMotionOf(vec2i(pixel),probe.P,stillPast(clip)).ndc,size);
  if(any(px<vec2f(0.0))||any(px>size)){return vec4f(0.0);}
  let at=(px-vec2f(0.5)-vec2f(spTileJitter(sp.mode.y)))/f32(sp.size.z);
  var radiance=vec3f(0.0);
