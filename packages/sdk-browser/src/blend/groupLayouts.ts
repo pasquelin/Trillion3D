@@ -30,8 +30,8 @@ export const holdsShadowEdges = (layout: GPUBindGroupLayout | undefined) =>
 /** The entries each blend group layout was made of. */
 const LAYOUT_ENTRIES = new WeakMap<GPUBindGroupLayout, readonly GPUBindGroupLayoutEntry[]>()
 
-/** The entries the blend group layout `layout` was made of (`blendLayoutOf`): what a pass that binds part of the group keeps of them, and
- *  what a stage over it is counted by before it is made (`../gpu/core/stageFit.ts`). None for a layout made elsewhere. */
+/** The entries the blend group layout `layout` was made of (`blendLayoutOf`): what a pass that binds part of the group keeps of them
+ *  (`waterBlendLayout`). None for a layout made elsewhere. */
 export const blendLayoutEntriesOf = (layout: GPUBindGroupLayout) => LAYOUT_ENTRIES.get(layout)
 
 /** The blend group's layout on `device`, with the rectangle lights' `pictures`, the object shadow `read` and the edge bounds `edges`. */
