@@ -30,11 +30,12 @@ export const translucencyPrograms = (
   ...(late ? latePipelinesOf(device, scaled) : []),
 ]
 
-/** The size of the frame targets in place: their render size, the display's, and whether the
- *  display has a colour of its own. */
+/** The size of the frame targets in place: their render size and the scale they were made at, the
+ *  display's, and whether the display has a colour of its own. */
 export const sizeInPlace = (gpu: WebgpuPagesRuntime['gpu']): FrameSize => ({
   renderWidth: gpu.allocatedSize[0],
   renderHeight: gpu.allocatedSize[1],
+  scale: gpu.allocatedScale,
   width: gpu.displaySize[0],
   height: gpu.displaySize[1],
   apart: displayApart(gpu),

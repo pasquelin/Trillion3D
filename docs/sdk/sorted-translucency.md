@@ -87,7 +87,12 @@ Differences from the reference (which sorts under a raster-ordered view WebGPU l
   fewer samples. The combination's pipelines, and on a device one sampled texture short the pass that folds the depth into the packed table,
   are compiled with what no frame waits for wherever the project sorts (`oitSortedPixels`), so a layer brought later finds them made; one still
   compiling is waited for the same way, its landing drawing the view again (`blendPipelines`). `await world.awaitPages()` waits for what is
-  in flight — the grant, those pipelines — and draws the view again with it: the image it ends on shows the layers sorted.
+  in flight — the grant, those pipelines — and draws the view again with it: the image it ends on shows the layers sorted. When a scale
+  step changes the translucency targets' extent (#1576), buffers laid out for more pixels serve an image of fewer, keeping as many samples,
+  while its own are made aside, and the buffers of a larger extent are asked with the targets made beside those in place that bring it,
+  within the same room on the budget, and made before those are swapped in, the buffers in place serving the targets in place meanwhile.
+  Refused, or granted fewer nodes than wanted (fragments past them would be summed), the targets are not swapped in: those in place stay, and
+  the larger size waits to be asked again or the scale steps down.
 - The binding limit: the engine asks the adapter for its maximum storage-buffer binding and buffer size, so the cap is the adapter's own, read
   from the device; the engine does not state a figure. At that limit the pool buffer holds `limit / 24` nodes less the slots it owns, and the slots
   are split over the head buffer and the pool buffer so that the samples asked fit (`oitSplit`). For a limit of `2 GiB` and `4` samples: at

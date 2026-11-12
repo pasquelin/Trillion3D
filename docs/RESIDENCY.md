@@ -248,7 +248,9 @@ Public contract (refusal codes, `gpu-out-of-memory`, what the page sees):
 pool is redrawn at half its bytes, down to its floor.
 
 - Pools (`geometry/residency/poolGrants.ts`): floor refused at prepare fails the session.
-- Frame targets (`src/frame/prepare/targetGrant.ts`): Hi-Z leaves first, then frames hold.
+- Frame targets (`src/frame/prepare/targetGrant.ts`): those in place stay drawn into while a new size is
+  funded and made beside them; a refusal is said and asked again after its wait, the scale stepped down where
+  it can. Frames hold only where no targets in place hold all but the size (#1576).
 - Texture pool growth (`src/frame/io/memory.ts`): pool kept, asked again after a wait.
 - Lost device: the loss path.
 
