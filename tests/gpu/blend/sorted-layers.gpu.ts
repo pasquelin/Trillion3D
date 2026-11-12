@@ -14,6 +14,10 @@
 //  - Brought after the first image, then `world.awaitPages()`: the image it ends on is the sorted one.
 //  - Beside a second view of another size, each view holds its own buffers: the main view sorts, both views rest, and the buffers land
 //    once a view.
+//  - Opened without the project switch, then the switch turned on at a still camera: every image drawn is blended (as opened, or as the
+//    run-time switch off draws it) or sorted, pixel for pixel, never another nor blended after sorted, the last one sorted, and the view
+//    rests; turned off, every image is blended from the first one on and the view rests; `awaitPages` ends on the blended image then, on
+//    the sorted one once the switch is turned on again.
 //
 //   node bench/dawn/proofs.ts tests/gpu/blend/sorted-layers.gpu.ts
 import test from 'node:test'
@@ -41,8 +45,19 @@ interface Result extends PageProofResult {
     }
     awaited: { first: boolean; kind: string; samples: Samples }
     twoViews: { rested: boolean; samples: Samples; sortedBuffers: number }
+    toggled: {
+      first: boolean
+      plainIsBlended: boolean
+      on: { images: string[]; rested: boolean }
+      off: { images: string[]; rested: boolean }
+      offAwaited: string
+      onAwaited: { kind: string; samples: Samples }
+    }
   }
 }
+
+/** The kinds of an image of the layers blended in drawing order: opened without the project switch, or with the run-time one off. */
+const BLENDED = ['plain', 'blended']
 
 /** The panes' colours, linear: each a primary of one channel. */
 const RED = [1, 0, 0],
@@ -93,10 +108,11 @@ test('translucent layers sorted per pixel draw the blend by depth, and layers br
     joined: { ...reading.joined, images: reading.joined.images.map(({ kind }) => kind) },
     awaited: reading.awaited,
     twoViews: reading.twoViews,
+    toggled: reading.toggled,
     expected: SORTED,
   }
   publishAndVerify({ ...result, passes: summary })
-  const { sorted, blended, joined, awaited, twoViews } = reading!
+  const { sorted, blended, joined, awaited, twoViews, toggled } = reading!
   assert.ok(sorted.held && blended.held, 'both opened worlds hold')
   assertSorted(sorted.samples, 'opened sorted')
   assert.ok(
@@ -136,4 +152,28 @@ test('translucent layers sorted per pixel draw the blend by depth, and layers br
     twoViews.sortedBuffers <= 2,
     `buffers landing ${twoViews.sortedBuffers} times for two views`,
   )
+  const { on, off } = toggled
+  assert.ok(toggled.first, 'the world opened without the project switch holds')
+  assert.ok(
+    on.rested && on.images.at(-1) === 'sorted',
+    `the switch turned on at a still camera never showed the layers sorted and rested: ${on.images}`,
+  )
+  assert.ok(
+    on.images.every(
+      (kind, at) =>
+        kind === 'sorted' || (BLENDED.includes(kind) && !on.images.slice(0, at).includes('sorted')),
+    ),
+    `an image once the switch was turned on is neither blended nor sorted, or blended after sorted: ${on.images}`,
+  )
+  assert.ok(
+    off.rested && off.images.length > 0 && off.images.every((kind) => BLENDED.includes(kind)),
+    `the switch turned off: an image not blended, or no rest: ${off.images}`,
+  )
+  assert.ok(BLENDED.includes(toggled.offAwaited), `off, awaitPages ended on ${toggled.offAwaited}`)
+  assert.equal(
+    toggled.onAwaited.kind,
+    'sorted',
+    `on again, awaitPages ended on ${toggled.onAwaited.kind}`,
+  )
+  assertSorted(toggled.onAwaited.samples, 'turned on, awaited')
 })
