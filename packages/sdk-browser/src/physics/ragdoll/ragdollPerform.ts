@@ -180,7 +180,9 @@ const GRAVITY = 9.81
 /** The push along `toward` that carries `ragdoll`'s capture point — its centre of mass plus its
  *  velocity over √(g / h), h that centre's height over its soles' lowest point — `past` legs
  *  beyond its soles' front (its feet, else its shins' ends), N·s in the world: its parts as they
- *  stand, at its root's scale, weighed by their masses; a leg `measures.leg`. */
+ *  stand, at its root's scale, weighed by their masses; a leg `measures.leg`. A `RangeError` for a
+ *  body with no sole under its centre — no foot nor calf, or lying with them above it —: no
+ *  capture point, and no push that is not a number reaches the simulation. */
 function tipOf(
   ragdoll: RagdollHandle,
   measures: RagdollMeasures,
@@ -208,7 +210,10 @@ function tipOf(
     }
   })
   centre.multiplyScalar(1 / mass)
-  const omega = Math.sqrt(GRAVITY / (centre.y - low))
+  const height = centre.y - low
+  if (!(height > 0))
+    throw new RangeError('A ragdoll tipped stands on no foot or calf under its centre of mass.')
+  const omega = Math.sqrt(GRAVITY / height)
   const ahead = front - centre.dot(way) + past * measures.leg
   return way.multiplyScalar(mass * omega * ahead)
 }
