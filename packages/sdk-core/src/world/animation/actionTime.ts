@@ -33,11 +33,17 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
  * whose time moves onto its end stops there (`ends`), its fade and blend out ended with it, told by
  * `onFinished`; one that stands still at its end keeps playing, a held last pose. A driver that
  * ends its actions itself passes `ends` false (`animation.graph`); the mixer's update passes the
- * root take it samples (`take`), found once.
+ * root take it samples (`take`), found once. A clock standing still keeps open only the windows
+ * its action still tells (`tellsEvents`): a weight fallen to nothing or its listeners gone close
+ * them, as a move would.
  */
 export function moveAction(action: Action, to: number, ends = true, take = rootTakeOf(action)) {
   const from = action.time
-  if (to === from) return
+  if (to === from) {
+    if (action._opened && !tellsEvents(action, modeOf(action), fadedWeight(action)))
+      endWindows(action)
+    return
+  }
   action.time = to
   // Read only of an action that walks: one that does not moves its time alone, as it always did.
   if (walksClip(action)) walkStretch(action, from, to, modeOf(action), take, fadedWeight(action))

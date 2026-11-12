@@ -138,9 +138,9 @@ export class Action {
   /** Told each window of its clip `onEvent` opened as it closes, with its name — once a move or a
    *  seek leaves the clock outside it, or as the action stops, fades out, is paused (`playingNow`
    *  false: by its mixer's next update), is scrubbed (`Mixer.evaluate`), falls to a weight that
-   *  counts for nothing or loses its listener in a graph: Unreal's `NotifyEnd`. A close an update
-   *  makes is told once it ended, with its events and laps, before its ends (`onFinished`); one a
-   *  page makes — a stop, a seek, a scrub — at once.
+   *  counts for nothing — its clock moving or held — or loses its listener in a graph: Unreal's
+   *  `NotifyEnd`. A close an update makes is told once it ended, with its events and laps, before
+   *  its ends (`onFinished`); one a page makes — a stop, a seek, a scrub — at once.
    *  @defaultValue null */
   onEventEnd: ((name: string, action: Action) => void) | null = null
   /** Told each lap its time starts again: a repeat's start, a ping-pong's turn. */
