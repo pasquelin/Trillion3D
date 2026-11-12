@@ -58,14 +58,21 @@ export function drawnWork(
   temporal: TemporalAntialiasing,
   asked: AnalysisWork,
 ): AnalysisWork {
-  const { frame } = temporal
-  frame.swapPending = false
-  if (!temporal.shape || temporal.shading.step === analysisStepOf(asked)) return asked
-  const swap = swapOf(rt, temporal, asked)
-  if (swap === 'compiled') return asked
-  frame.swapPending = swap === 'compiling'
-  return otherStepOf(asked)
+  const swap = swapsStep(temporal, asked) ? swapOf(rt, temporal, asked) : undefined
+  temporal.frame.swapPending = swap === 'compiling'
+  return workAt(asked, swap)
 }
+
+/** Whether an image of `temporal` swaps the step of its targets to draw `asked`: they are made, for
+ *  the other step of the grid (`analysisStepOf`). */
+const swapsStep = (temporal: TemporalAntialiasing, asked: AnalysisWork) =>
+  !!temporal.shape && temporal.shading.step !== analysisStepOf(asked)
+
+/** The analysis an image draws of `asked` where the swap to its step stands at `swap`, none where
+ *  it makes none (`swapsStep`): it, but on the step the targets hold (`otherStepOf`) while the swap
+ *  is to come or refused. */
+const workAt = (asked: AnalysisWork, swap: Swap | undefined) =>
+  !swap || swap === 'compiled' ? asked : otherStepOf(asked)
 
 /** The last swap each pass was told of (`TemporalAntialiasing.swapTo`), kept in place. */
 const swaps = new WeakMap<
@@ -73,6 +80,22 @@ const swaps = new WeakMap<
   { work: AnalysisWork; reduced: boolean; resurrects: boolean; frame: number; verdict: Swap }
 >()
 type Swap = ReturnType<TemporalAntialiasing['swapTo']>
+
+/** What the programs of a swap depend on beside its analysis (`swapOf`): whether the translucency
+ *  targets are made smaller than the image, and whether the history of `temporal` resurrects. */
+const reducedOf = (rt: WebgpuPagesRuntime) => !!rt.gpu.translucency?.reduced
+const resurrectsOf = (temporal: TemporalAntialiasing) => (temporal.shape?.sequence.storage ?? 1) > 1
+
+/** The swap of `temporal` to `asked` as an image was last told it (`swapOf`), where it was told of
+ *  the programs it asks now (`reducedOf`, `resurrectsOf`); none else. */
+function toldSwap(rt: WebgpuPagesRuntime, temporal: TemporalAntialiasing, asked: AnalysisWork) {
+  const last = swaps.get(temporal)
+  return last?.work === asked &&
+    last.reduced === reducedOf(rt) &&
+    last.resurrects === resurrectsOf(temporal)
+    ? last
+    : undefined
+}
 
 /** How the swap of `temporal` to the analysis `asked` stands (`swapTo`): told once an image — the
  *  image's measure before translucency and its pass draw the same —, and never again once the
@@ -82,37 +105,57 @@ type Swap = ReturnType<TemporalAntialiasing['swapTo']>
  *  smaller, which it knows only once it composed them, after the swap is decided, so the swap waits
  *  for the programs of both sizes. A change of any is told again. */
 function swapOf(rt: WebgpuPagesRuntime, temporal: TemporalAntialiasing, asked: AnalysisWork) {
-  const reduced = !!rt.gpu.translucency?.reduced,
-    resurrects = (temporal.shape?.sequence.storage ?? 1) > 1,
-    at = rt.run.frame
+  const at = rt.run.frame,
+    told = toldSwap(rt, temporal, asked)
+  if (told && (told.frame === at || told.verdict === 'refused')) return told.verdict
   let last = swaps.get(temporal)
-  const told = last?.work === asked && last.reduced === reduced && last.resurrects === resurrects
-  if (told && (last!.frame === at || last!.verdict === 'refused')) return last!.verdict
   if (!last)
     swaps.set(
       temporal,
-      (last = { work: asked, reduced, resurrects, frame: at, verdict: 'compiling' }),
+      (last = { work: asked, reduced: false, resurrects: false, frame: at, verdict: 'compiling' }),
     )
+  const reduced = reducedOf(rt)
   last.verdict = temporal.swapTo(asked, reduced, executionOf(rt, rt.gpu.device!))
   last.work = asked
   last.reduced = reduced
-  last.resurrects = resurrects
+  last.resurrects = resurrectsOf(temporal)
   last.frame = at
   return last.verdict
 }
 
-/** The settings `analysisStepMade` reads, resolved in place. */
+/** The settings `askedWorkOf` reads, resolved in place. */
 const asked = {} as TemporalValues
 
+/** The analysis the next image of a pass at `level` asks: its level's, the world's settings', its
+ *  view's (`workOf`). */
+function askedWorkOf(rt: WebgpuPagesRuntime, level: TemporalAntialiasingLevel) {
+  resolveSettingsStamped(TEMPORAL_RULES, rt.context, asked)
+  return workOf(taaKnobs(level, asked), taaViewCode(rt.run.diagnostic), asked)
+}
+
 /** The step of the analysis grid the targets of `temporal` at `level` are made for: the one the next
- *  image draws (`drawnWork`) of the analysis it asks — its level's, the world's settings', its
- *  view's (`workOf`) —, so that it neither makes them again nor waits for its programs. */
+ *  image draws (`drawnWork`) of the analysis it asks (`askedWorkOf`), so that it neither makes them
+ *  again nor waits for its programs. */
 export function analysisStepMade(
   rt: WebgpuPagesRuntime,
   temporal: TemporalAntialiasing,
   level: TemporalAntialiasingLevel,
 ): AnalysisStep {
-  resolveSettingsStamped(TEMPORAL_RULES, rt.context, asked)
-  const work = workOf(taaKnobs(level, asked), taaViewCode(rt.run.diagnostic), asked)
-  return analysisStepOf(drawnWork(rt, temporal, work))
+  return analysisStepOf(drawnWork(rt, temporal, askedWorkOf(rt, level)))
+}
+
+/** `analysisStepMade` read, nothing written nor started: the swap as an image was last told it
+ *  (`toldSwap`), still to come where none was — the targets take another step only once an image
+ *  or their making is told its programs are compiled. What a count of their bytes reads
+ *  (`frameMadeBytes`): a count tells no swap. */
+export function analysisStepRead(
+  rt: WebgpuPagesRuntime,
+  temporal: TemporalAntialiasing,
+  level: TemporalAntialiasingLevel,
+): AnalysisStep {
+  const work = askedWorkOf(rt, level)
+  const swap = swapsStep(temporal, work)
+    ? (toldSwap(rt, temporal, work)?.verdict ?? 'compiling')
+    : undefined
+  return analysisStepOf(workAt(work, swap))
 }

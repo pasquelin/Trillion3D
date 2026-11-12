@@ -7,7 +7,7 @@ import { textureBytesBeside } from '../io/besidePools.ts'
 import { vertexBytesOf } from '../io/metrics.ts'
 import { taaTargetBytes } from '../../post/taa/historyTargets.ts'
 import { wantedShapeOf } from '../../post/taa/historyShape.ts'
-import { analysisStepMade } from '../../post/taa/imageWork.ts'
+import { analysisStepRead } from '../../post/taa/imageWork.ts'
 import { layerHistoryBytes } from '../../post/taa/layers.ts'
 import { DISPLAY_LAYER_BYTES_PER_PIXEL } from '../../blend/display/displayFilter.ts'
 import { frameExtraBytes, frameTargetAllocation } from './targetAllocation.ts'
@@ -37,13 +37,14 @@ function refreshTargetFunding(rt: WebgpuPagesRuntime, size: FrameSize) {
 }
 
 /**
- * Bytes a frame of `size` makes once its targets are (`makeTargets`), counted in them after: the
- * temporal history at the display's size and its render-resolution targets, made only while the
- * pass is on (`ensureTaaTargets`), and,
+ * @internal Bytes a frame of `size` makes once its targets are (`makeTargets`), counted in them
+ * after: the temporal history at the display's size and its render-resolution targets, made only
+ * while the pass is on (`ensureTaaTargets`), on the grid step their making will take, read without
+ * telling a swap (`analysisStepRead`: a count starts no compile and writes no swap to come), and,
  * while a blend filters a beauty image, its layers at the render size (`beginDisplayFilter`) and
- * their history beside the colour's.
+ * their history beside the colour's. Read by `imageWork.test.ts`.
  */
-function frameMadeBytes(rt: WebgpuPagesRuntime, size: FrameSize) {
+export function frameMadeBytes(rt: WebgpuPagesRuntime, size: FrameSize) {
   const { gpu } = rt,
     filters =
       rt.blendState.filtersDisplay &&
@@ -53,7 +54,7 @@ function frameMadeBytes(rt: WebgpuPagesRuntime, size: FrameSize) {
   const { temporal, temporalLevel } = gpu
   if (!temporal || !taaWanted(gpu)) return layers
   const shape = wantedShapeOf(rt, temporal, temporalLevel, size.width, size.height)
-  const step = analysisStepMade(rt, temporal, temporalLevel)
+  const step = analysisStepRead(rt, temporal, temporalLevel)
   return taaTargetBytes(size, shape, step) + (filters ? layerHistoryBytes(shape) : 0) + layers
 }
 
