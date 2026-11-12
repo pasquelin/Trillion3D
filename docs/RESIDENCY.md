@@ -21,8 +21,14 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 - Missing page (also: memory short, not uploaded, dependency that does not fit, shadow caster the
   pool lacks) falls back to the nearest resident ancestor, coarsening its neighbourhood one level,
   never its primitive nor the root cover.
-- Pruning drops a subtree only if none of its clusters has a missing finer group (`NODE_OPEN`).
+- Pruning drops a leaf on its floor only if none of its clusters has a missing finer group: the
+  kernel reads its pages' `childResident` bits, whole words at once (`leafClosed`, `bitRange`).
   Cut state follows view and pool, not the catalogue (`geometry/cut/viewBound.test.ts`).
+- The cut rule's residency is held once per SHARE — a page array on a node array, every placement
+  of one compiled model (`PackedDag.shares`, `geometry/dag/readiness.ts`): its pages are the same
+  slots of the pool for all of them, so a million placements hold one readiness state and one bit
+  per page, read at the share's cluster records (`infoOf`); the state is kept only while a page of
+  the share is resident.
 
 ## The geometry pool
 
