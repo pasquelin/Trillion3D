@@ -88,6 +88,14 @@ function countVolumeReaders(blendState: WebgpuPagesRuntime['blendState'], by: nu
   if (blendState.table) blendState.table.volumeReaders += by
 }
 
+/** A park or a move back told to what skips the retired items and roots: the object shadows' walks
+ *  (`WebgpuBlendState.retireRevision`), the deformed transparent clusters' rows, written again
+ *  without the retired items' (`DeformedEntries.stale`, `../../deformation/blendedRows.ts`). */
+function retiredMoved(rt: WebgpuPagesRuntime) {
+  rt.blendState.retireRevision++
+  if (rt.vis.deformedEntries) rt.vis.deformedEntries.stale = true
+}
+
 /** The records of `roots` let go of their pages' bytes, as a released source's do. */
 function dropBytes(roots: readonly Ranked[]) {
   for (const { root } of roots) for (const rec of root.pages) rec.array = undefined
@@ -137,7 +145,7 @@ export function retire(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
       rt.vis.deformation?.retire(rank, true)
     }
   const generations = retireItems(rt, leaving)
-  rt.blendState.retireRevision++
+  retiredMoved(rt)
   leaving.forEach(({ source, roots }, k) => {
     if (source) keep(rt, source, generations[k])
     else dropBytes(roots)
@@ -162,7 +170,7 @@ function revive(rt: WebgpuPagesRuntime, { roots, items, readers }: Parked) {
     noteKeyRecord(blendState, rank)
   }
   countVolumeReaders(blendState, readers)
-  blendState.retireRevision++
+  retiredMoved(rt)
 }
 
 /** Whether `generation` stands for every row the live `live` reads, at `source`'s rows, drawn as
