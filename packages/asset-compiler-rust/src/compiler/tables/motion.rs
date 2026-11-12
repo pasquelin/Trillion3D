@@ -63,9 +63,9 @@ struct Channel {
 }
 
 /// A clip as every reader takes it (`channels`): its channels that move a node, their last key
-/// (`played`), its last key over every channel — glTF's length of it, one of no node nor extension
-/// included (a clip of events alone) —, and each such channel whose keys did not read, by its rank
-/// and why (`channels::tell_unread`).
+/// (`played`), its length — glTF's, the last key of those and of each channel of no node nor
+/// extension (a clip of events alone) —, and each such channel of no node whose keys did not read,
+/// by its rank and why (`channels::tell_unread`).
 #[derive(Default)]
 struct Channels {
     moving: Vec<Channel>,
@@ -183,6 +183,13 @@ pub(super) fn animation_table(
             Ok(clip)
         })
         .collect()
+}
+
+/// A warning of the tables about `animation`, rank `rank` in its document: its `code`, the rank,
+/// and words naming the animation then telling `what` was left out (`events.rs`, `channels.rs`).
+fn animation_told(code: &str, animation: &Value, rank: usize, what: &str) -> Value {
+    let message = format!("animation {rank} ({:?}): {what}", name_of(animation));
+    json!({"code": code, "animation": rank, "message": message})
 }
 
 /// The nodes a channel of an animation targets, whatever it drives: their pose, or what hangs

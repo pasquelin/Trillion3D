@@ -39,10 +39,13 @@ counts as none written. Each is reported as an `ANIMATION_EVENT_IGNORED` warning
 compile's `tables` step, naming the animation and the event's place in its list; the clip, its
 other events and the job go on.
 
-**Past the clip's end.** glTF makes a clip as long as its last key. An event at or after that end
-is moved onto it, so it is told as each lap ends rather than never, as Unreal moves a notify past
-its sequence's end. A clip made on the page with an event past its `duration` is told at its end
-the same way, so a clip exported and compiled again tells its events where it did.
+**Past the clip's end.** glTF makes a clip as long as its last key. A channel whose target an
+extension names (`KHR_animation_pointer`, a material's or a light's value animated) is that
+extension's, which the engine does not play: as glTF counts only the channels a reader does not
+ignore, its keys lengthen no clip. An event at or after the clip's end is moved onto it, so it is
+told as each lap ends rather than never, as Unreal moves a notify past its sequence's end. A clip
+made on the page with an event past its `duration` is told at its end the same way, so a clip
+exported and compiled again tells its events where it did.
 
 **Writing them from the engine.** `scene.exportGlb(root, { animations: [clip] })` writes each
 clip's events in this layout ([glTF export](../engine/gltf-export.md#gltf-export)), and keeps the
@@ -50,11 +53,7 @@ clip's `duration` as its length: a track that ends earlier is held to it, one wi
 cut there. A clip none of whose tracks the export writes — a clip of events alone — keeps its
 length on a channel that moves no node (glTF's `target.node` left out), which other glTF
 readers skip. The compiler counts that channel's last key in the clip's length and plays nothing
-on it: played beside a walk, such a clip leaves the walk its whole travel. A channel whose target
-an extension names (`KHR_animation_pointer`, a material's or a light's value animated) is that
-extension's, which the engine does not play: as glTF counts only the channels a reader does not
-ignore, its keys lengthen no clip. A channel of no node whose keys do not read is left out of the
-length and reported as an `ANIMATION_LENGTH_IGNORED` warning (T3D-W247) naming the animation and
-the channel. An event the compiler
-would leave out is not written; the export lists it in `skipped` (`animation-event`, its field
-`events[i]`).
+on it: played beside a walk, such a clip leaves the walk its whole travel. A channel of no node
+whose keys do not read is left out of the length and reported as an `ANIMATION_LENGTH_IGNORED`
+warning (T3D-W247) naming the animation and the channel. An event the compiler would leave out is
+not written; the export lists it in `skipped` (`animation-event`, its field `events[i]`).

@@ -2611,7 +2611,7 @@
       "id": "T3D-W246",
       "code": "ANIMATION_EVENT_IGNORED",
       "level": "warn",
-      "message": "A clip's event is left out of the scene tables; the note names the animation and the event.",
+      "message": "A clip's event, or its whole list of events, is left out of the scene tables; the note names the animation and the event's place in the list.",
       "cause": "An entry of an animation's `extras.events` with no name, a time that is not a number of 0 s or more, or a duration that is not one, or an `extras.events` that is not a list (a `null` list or duration is none) or that lies on a clip of no length, its keys all at 0, which would tell none: the clip, its other events and the job go on",
       "action": "Give the event a name, a time in seconds of the clip from 0 and, for a window, a duration of 0 s or more; `scene.exportGlb` writes them so."
     },

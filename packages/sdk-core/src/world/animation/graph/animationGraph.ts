@@ -121,9 +121,9 @@ class Graph implements AnimationGraph, MixerDriver, Entering {
   /** @internal Tells `onEnter` the state entered and the one left, `pair` naming both
    *  (`#enter`); a graph disposed meanwhile tells nothing more. */
   _entered(pair: number) {
+    if (this.#disposed) return
     const states = this.#states,
       count = states.length
-    if (this.#disposed) return
     this.onEnter?.(states[Math.floor(pair / count)].name, states[pair % count].name)
   }
   #rankOf(name: string) {

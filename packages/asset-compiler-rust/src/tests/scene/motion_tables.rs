@@ -2,6 +2,7 @@
 //! weights and targets, and the scene tables carry its skin and its clip, so the runtime deforms
 //! it on the GPU without reading the scene's binary.
 use super::*;
+use crate::tests::scene::clip_length::tables_told;
 use crate::tests::scene::scene_tables::tables_of;
 
 /// Appends `values` to the fixture's binary as one view and one accessor of `kind`.
@@ -115,7 +116,7 @@ fn a_skinned_morphed_animated_primitive_is_paged_and_its_motion_tabled() {
 /// The table of a clip's events both sides read, the compiler here and the glTF export
 /// (`gltfAnimationEvents.test.ts`): each entry, why one is left out, the tables' list, the
 /// export's.
-pub(in crate::tests) fn clip_events_table() -> Value {
+fn clip_events_table() -> Value {
     serde_json::from_str(include_str!(
         "../../../../../tests/fixtures/clip-events/inputs.json"
     ))
@@ -168,15 +169,7 @@ fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() 
         clip("rest", json!({"events": null})),
     ]);
     write_gltf(&options, &gltf, Some(&bin));
-    let told = std::sync::Mutex::new(Vec::new());
-    let result = compile(&options, |event| {
-        if event["phase"] == "tables" {
-            told.lock().expect("told").push(event);
-        }
-    })
-    .expect("compile");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
-    let tables = read_json(&directory.join("scene-tables.json"));
+    let (tables, told) = tables_told(&options);
     assert_eq!(tables["version"], json!(12), "the tables that carry events");
     let walk = &tables["animations"][0]["events"];
     assert_eq!(walk, &table["tables"], "the table's list, in its order");
@@ -195,9 +188,7 @@ fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() 
     ] {
         assert!(tables["animations"][rank].get("events").is_none(), "{why}");
     }
-    let told = told.into_inner().expect("told");
     let warnings = (told.iter())
-        .flat_map(|event| event["warnings"].as_array().into_iter().flatten())
         .filter(|warning| warning["code"] == "ANIMATION_EVENT_IGNORED")
         .map(|warning| warning["message"].clone())
         .collect::<Vec<_>>();

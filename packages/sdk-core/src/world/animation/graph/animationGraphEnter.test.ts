@@ -5,16 +5,11 @@ import assert from 'node:assert/strict'
 // mixer's actions or forces a state finds the update whole — nothing driven after the graph let go,
 // each window heard open closed once, the next graph of the mixer driven that update. A graph a
 // parameter's function disposes mid-update is driven no further, and the next one still is.
-import { animation } from '../family.ts'
 import { Mixer } from '../mixer.ts'
 import { Object3D } from '../../object/object3d.ts'
+import { clip } from '../mixerEvents.fixture.ts'
 import { createGraph } from './animationGraph.ts'
-import type { ClipEvent } from '../clip.ts'
 import type { AnimationGraph } from './graphTypes.ts'
-
-/** A one-second clip moving the root's render order, its events as given. */
-const clip = (name: string, events: ClipEvent[]) =>
-  animation.clip(name, 1, [animation.numberTrack('.renderOrder', [0, 1], [0, 40])], { events })
 
 /** What `graph` tells, written into `heard`: `name@state` an event, `/name@state` a close,
  *  `from>state` a state entered. */
@@ -30,8 +25,8 @@ function dying(mixer: Mixer, heard: string[]) {
   const graph = createGraph(mixer, {
     parameters: { dead: false },
     states: {
-      idle: { clip: clip('idle', [{ name: 'w', time: 0.1, duration: 0.8 }]) },
-      dead: { clip: clip('dead', [{ name: 'bang', time: 0 }]) },
+      idle: { clip: clip([{ name: 'w', time: 0.1, duration: 0.8 }], 'idle') },
+      dead: { clip: clip([{ name: 'bang', time: 0 }], 'dead') },
     },
     transitions: [{ from: 'idle', to: 'dead', when: [{ param: 'dead', op: '==', value: 1 }] }],
   })
@@ -42,7 +37,7 @@ function dying(mixer: Mixer, heard: string[]) {
 /** A graph on `mixer` of one state whose clip tells `tick` at 0.35 s, written into `heard`. */
 function ticking(mixer: Mixer, heard: string[]) {
   const graph = createGraph(mixer, {
-    states: { beat: { clip: clip('beat', [{ name: 'tick', time: 0.35 }]) } },
+    states: { beat: { clip: clip([{ name: 'tick', time: 0.35 }], 'beat') } },
   })
   graph.onEvent = (event) => heard.push(event)
   return graph
@@ -87,9 +82,9 @@ test('a state a listener forces as another is entered is entered after it, and p
   const graph = createGraph(mixer, {
     parameters: { go: false },
     states: {
-      idle: { clip: clip('idle', []) },
-      walk: { clip: clip('walk', [{ name: 'step', time: 0 }]) },
-      run: { clip: clip('run', [{ name: 'dash', time: 0 }]) },
+      idle: { clip: clip([], 'idle') },
+      walk: { clip: clip([{ name: 'step', time: 0 }], 'walk') },
+      run: { clip: clip([{ name: 'dash', time: 0 }], 'run') },
     },
     transitions: [{ from: 'idle', to: 'walk', when: [{ param: 'go', op: '==', value: 1 }] }],
   })
@@ -118,7 +113,7 @@ test("a graph a parameter's function disposes mid-update drives nothing more, an
         return 0
       },
     },
-    states: { idle: { clip: clip('idle', [{ name: 'w', time: 0.1, duration: 0.8 }]) } },
+    states: { idle: { clip: clip([{ name: 'w', time: 0.1, duration: 0.8 }], 'idle') } },
   })
   hear(graph, heard)
   const next = ticking(mixer, heard)
