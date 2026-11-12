@@ -1,7 +1,7 @@
 /**
- * The host objects a node of the prepared scene carries or is — its camera, its pose — and the
- * loader's rule for naming them, each built as the host loader built it from the same
- * declaration (`./graph.ts` assembles them).
+ * The host objects a node of the prepared scene carries or is — its camera, its pose —, the
+ * loader's rule for naming them and the name it keeps of their file, each built as the host
+ * loader built it from the same declaration (`./graph.ts` assembles them).
  */
 import { RAD2DEG } from '../../../../../math/src/constants.ts'
 import type {
@@ -28,6 +28,15 @@ export function uniqueNames() {
     used.add(candidate)
     return candidate
   }
+}
+
+/** The name `node`'s file gives it, whatever the unique-name rule made of it: the one the
+ *  loader keeps aside for each node its file names (`userData.name`, `graph.ts`), else the name
+ *  it bears — a node built in code, named as its maker chose. What the file's other records name
+ *  it by, as a compiled ragdoll names its bones (`RagdollPart.boneName`). */
+export function sourceName(node: Object3D): string {
+  const kept = node.userData.name
+  return typeof kept === 'string' ? kept : node.name
 }
 
 export function camera(declared: TableCamera) {
