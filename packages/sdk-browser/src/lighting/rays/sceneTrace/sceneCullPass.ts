@@ -56,7 +56,7 @@ export interface SceneCullBound {
 }
 
 /** The pass's two groups, held over what `bound` names, read live (`liveEntries.ts`): made again only when the
- *  pipeline or a resource moved. */
+ *  pipeline or a resource moved; and the kernel the last pass ran. */
 export function createCullGroups() {
   const bound = {} as SceneCullBound
   const tables = heldGroup(),
@@ -66,7 +66,7 @@ export function createCullGroups() {
     bufferEntry(SCENE_CULL_BINDING.params, () => bound.params),
     bufferEntry(SCENE_CULL_BINDING.culled, () => bound.table),
   ]
-  return { bound, tables, own }
+  return { bound, tables, own, kernel: undefined as object | undefined }
 }
 
 /**
@@ -74,7 +74,9 @@ export function createCullGroups() {
  * table at `stParams.cullWord` written: each placement's, nonzero where it is left out, and its world box, under every culling mode, for a
  * ray's walk reads them. While the kernel is not compiled nothing is written, and every placement stays in, its box not known (a
  * table's words begin at zero); the compile starts at the first call. `copies`: the table holds the copies' words of a session
- * that draws copies of models' instances (`SCENE_COPY_WORDS`). Returns whether the words were written.
+ * that draws copies of models' instances (`SCENE_COPY_WORDS`). `swapped` is told when the pass runs another kernel than the
+ * last one did — the copies' landed: the placements it leaves out may change at once, which an accumulation over the traced
+ * image restarts at. Returns whether the words were written.
  */
 export function encodeSceneCull(
   device: GPUDevice,
@@ -83,6 +85,7 @@ export function encodeSceneCull(
   bound: SceneCullBound,
   placements: number,
   copies = false,
+  swapped?: () => void,
 ) {
   // A session that draws copies culls a copy that fades at its whole copy's centre once that kernel is compiled, off the frame;
   // until then, as a session of no copy does.
@@ -90,6 +93,8 @@ export function encodeSceneCull(
   const kernel = asked?.ready ? asked : cullKernel(device)
   if (!kernel.ready || placements === 0) return false
   const pipeline = kernel.pipelineOf(SCENE_CULL_ENTRY)
+  if (groups.kernel !== undefined && groups.kernel !== kernel) swapped?.()
+  groups.kernel = kernel
   Object.assign(groups.bound, bound)
   const pass = encoder.beginComputePass({ label: SCENE_CULL_LABEL })
   pass.setPipeline(pipeline)
