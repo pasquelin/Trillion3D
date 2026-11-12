@@ -23,12 +23,12 @@ test('a capture added after the first image holds no frame: none drawn while its
   noteFirstImage(device)
   let told = 0
   const failures: unknown[] = []
-  const captures = createReflectionCaptures(
-    device,
-    (error) => failures.push(error),
-    () => told++,
-    () => {},
-  )
+  const captures = createReflectionCaptures(device, {
+    failed: (error) => failures.push(error),
+    landed: () => told++,
+    captured: () => {},
+    due: () => {},
+  })
   assert.equal(pipelinesCompiling(device), false, 'started: no frame waits')
   assert.equal(captures.due(run), false, 'none drawn while they compile')
   for (let tries = 0; tries < 5 && told === 0; tries++) await land()
@@ -41,7 +41,12 @@ test('a capture added after the first image holds no frame: none drawn while its
 test('made while the session loads, a capture’s programs are asked: the first image waits for them', async () => {
   const { device, land } = gatedDevice()
   let told = 0
-  const captures = createReflectionCaptures(device, () => {}, () => told++, () => {})
+  const captures = createReflectionCaptures(device, {
+    failed: () => {},
+    landed: () => told++,
+    captured: () => {},
+    due: () => {},
+  })
   assert.equal(pipelinesCompiling(device), true, 'the frames wait')
   for (let tries = 0; tries < 5 && pipelinesCompiling(device); tries++) await land()
   assert.equal(told, 0, 'the first image is drawn with them: nothing to tell')
