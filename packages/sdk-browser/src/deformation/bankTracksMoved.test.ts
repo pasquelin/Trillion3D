@@ -1,9 +1,10 @@
-// Whether what the banked roots draw changed at an image (`createBankTracks().moved`), which the
-// distant lamps' world watch reads (`distantFollow.ts`): while a track a root reads is posed
-// otherwise than by the image before — playing, looping, its keys blended otherwise —, or a root
-// reads another; never from the first image after every track it reads stands — finished, paused,
-// stopped —, whatever the world's clock does. Red without it: no such answer, and the watch moved
-// the distant lamps' stamp while the world's clock ran with any track joined, a finished one too.
+// Whether what a banked root draws changed at an image (`BankedRoot.moved`), which its shadows are
+// told of by a change box (`followReach`) that the distant lamps' world watch reads
+// (`distantFollow.ts`): while a track a root reads is posed otherwise than by the image before —
+// playing, looping, its keys blended otherwise —, or a root reads another; never from the first
+// image after every track it reads stands — finished, paused, stopped —, whatever the world's clock
+// does. Red without it: no such answer, and the watch moved the distant lamps' stamp while the
+// world's clock ran with any track joined, a finished one too.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -64,7 +65,7 @@ function crowd(looping: boolean, read = true) {
     for (const seconds of steps) advanceBankClocks(scene, seconds)
     tracks.write(settings.scale, settings.blend)
     tracks.play(VOTERS, settings.minScreenSize)
-    return tracks.moved
+    return tracks.roots.some((banked) => banked.moved)
   }
   return { image, owner, mesh, settings, track }
 }

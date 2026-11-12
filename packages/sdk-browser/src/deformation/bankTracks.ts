@@ -103,7 +103,7 @@ const trackRecord = (banks: AnimationBanks, item: number): Deformed => ({
 /** What the tracks hold: each one's banks, item, record's rank in the frame and the second it was
  *  posed at by the last image (`posed`, none before its first); the banks joined, where each one's
  *  floats start among all of them, and each item's track; the table the bank pass reads; whether
- *  the last image blended the keys, and whether what the roots draw changed at it (`moved`). */
+ *  the last image blended the keys. */
 type TrackTable = {
   tracks: { banks: AnimationBanks; item: number; entry: number; posed: number }[]
   joined: AnimationBanks[]
@@ -115,7 +115,6 @@ type TrackTable = {
   table: Uint32Array<ArrayBuffer>
   tableFloats: Float32Array<ArrayBuffer>
   blendPosed: boolean
-  moved: boolean
 }
 
 /** The rank of `track` among the tracks, -1 for one of banks no record holds. */
@@ -311,7 +310,7 @@ export function createBankTracks(frame: DeformationFrame) {
     ...{ tracks: [], joined: [], starts: [], firsts: new Map() },
     ...{ floats: 0, revision: 0, interpolate: true },
     ...{ table: new Uint32Array(0), tableFloats: new Float32Array(0) },
-    ...{ blendPosed: true, moved: false },
+    blendPosed: true,
   }
   const shared: SharedOutputs = new WeakMap()
   const { roots, add, plays, named } = createBankedRoots(frame, t)
@@ -336,10 +335,6 @@ export function createBankTracks(frame: DeformationFrame) {
     get interpolate() {
       return t.interpolate
     },
-    /** Whether what the banked roots draw changed at the last image played (`playRoots`). */
-    get moved() {
-      return t.moved
-    },
     join: (banks: AnimationBanks) => joinBanks(t, frame, banks),
     ...{ add, plays, named },
     /** Every banks' floats end to end, each from where its tracks' rows say: what the bank pass
@@ -363,13 +358,14 @@ export function createBankTracks(frame: DeformationFrame) {
  * those that draw it (`animatesForAny`), so that its state depends on no view drawn last and changes
  * only where a view crosses its screen size; its `reads`, its `reach` and whether that moved; a root
  * whose `reads` changed (`flipped`) reads its results anew (`ClusterRoot.deformationOutputs`), its
- * rows to be pointed at them (`rowWord`). Whether what a root draws moved (`BankedRoot.moved`, the
- * change its shadows are told of, `followReach`) and whether any did (`TrackTable.moved`) are
- * against the image before: it reads another track or none (`flipped`: its screen size, its mesh's
- * track), or the track it reads is posed otherwise (`posedOtherwise`) — playing, looping, a pending
- * second taken as its clock pauses, its keys blended otherwise, a track that ended while frames
- * were not drawn —; none from the first image after every track it reads stands: finished, paused,
- * stopped, its owners gone. Nothing is allocated.
+ * rows to be pointed at them (`rowWord`). Whether what a root draws moved (`BankedRoot.moved`: the
+ * change its shadows are told of in this image, a box in the world's changes, `followReach`, which
+ * every plan of a distant light reads) is against the image before: it reads another track or none
+ * (`flipped`: its screen size, its mesh's track), or the track it reads is posed otherwise
+ * (`posedOtherwise`) — playing, looping, a pending second taken as its clock pauses, its keys
+ * blended otherwise, a track that ended while frames were not drawn —; none from the first image
+ * after every track it reads stands: finished, paused, stopped, its owners gone. Nothing is
+ * allocated.
  */
 function playRoots(
   t: TrackTable,
@@ -379,11 +375,6 @@ function playRoots(
   voters: readonly BankVoter[],
   minScreenSize: number,
 ) {
-  let moved = false
-  for (let k = 0; k < roots.length; k++) {
-    playRoot(roots[k], t, frame, shared, voters, minScreenSize)
-    moved ||= roots[k].moved
-  }
+  for (let k = 0; k < roots.length; k++) playRoot(roots[k], t, frame, shared, voters, minScreenSize)
   keepPoses(t)
-  t.moved = moved
 }
