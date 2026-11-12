@@ -31,8 +31,8 @@ import { WATER_GROUP } from './waterLayout.ts'
  */
 export const WATER_EXCLUSION_BINDING = 10
 
-/** The table's texture as the engine lays a record table (`../../gpu/core/recordLayout.ts`): a texel of four words a record, 256 a row,
- *  8192 rows a layer. */
+/** @internal Read by waterExclusionTable.test.ts. The table's texture as the engine lays a record table (`../../gpu/core/recordLayout.ts`):
+ *  a texel of four words a record, 256 a row, 8192 rows a layer. */
 export const WATER_EXCLUSION_TEXELS: RecordLayout = {
   label: 'Trillion3D water exclusion volumes',
   format: 'rgba32uint',
