@@ -6,7 +6,9 @@
 // shadows kept the pose of the last image drawn; and an image with no step, after a moving one,
 // told the change once more. A crowd's state is decided for every view on screen, the finest any
 // asks (`votersOf`, `animatesForAny`). Red without it: two still views on either side of its screen
-// size switched it at each image, which told a change each time.
+// size switched it at each image, which told a change each time. Only a view that draws the crowd
+// votes for it: red where a parked view, or a view whose cut keeps other objects (the six faces of
+// the sky meshes' capture), voted for a crowd it never draws.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -37,10 +39,15 @@ const camAt = (distance: number) =>
 /** One unit cube playing the one track of a bank — a second long, looping where `looping`, of
  *  screen size `size` (negative: it animates at any distance, `animates`) — on the deformation's
  *  runtime (`deformationRuntime`), whose main view looks through `main` and whose persistent views
- *  through `beside`. `drawn` steps the world by each of its seconds, then draws the deformation of
- *  an image of the view at `cam`: the boxes its shadows are told of; `image` an image of the main
- *  view. */
-function crowd(looping: boolean, size = -1, main = camAt(5), beside: EngineCamera[] = []) {
+ *  through `beside`, those `parked` drawing nothing for now. `drawn` steps the world by each of its
+ *  seconds, then draws the deformation of an image of the view at `cam`: the boxes its shadows are
+ *  told of; `image` an image of the main view. */
+function crowd(
+  looping: boolean,
+  size = -1,
+  main = camAt(5),
+  beside: { cam: EngineCamera; parked?: boolean }[] = [],
+) {
   const decoded: DecodedBanks = {
     bakes: [{ joints: 1, frames: 25, inverseAt: 0, keysAt: 12, rate: 24 }],
     items: [
@@ -74,7 +81,11 @@ function crowd(looping: boolean, size = -1, main = camAt(5), beside: EngineCamer
     update: () => frame.update(),
   }
   const { rt, changed } = deformationRuntime(world, frame, [root], { vis: { deformation } })
-  const views = { main: { cam: main }, persistent: beside.map((cam) => ({ cam })) }
+  // Every view draws every root: no cut's filter leaves one out (`castersFilter`).
+  const views = {
+    main: { cam: main, run: {} },
+    persistent: beside.map((view) => ({ ...view, run: {} })),
+  }
   Object.assign(rt, { context: {}, views })
   const drawn = (cam: EngineCamera, ...steps: number[]) => {
     for (const seconds of steps) advanceBankClocks(scene, seconds)
@@ -103,7 +114,7 @@ test('two still views on either side of a crowd’s screen size both draw it, an
   // Of screen size 0.5 it animates from 2 units away, not from 10 (`animates`).
   const near = camAt(2),
     far = camAt(10)
-  const { image, drawn, tracks } = crowd(false, 0.5, near, [far])
+  const { image, drawn, tracks } = crowd(false, 0.5, near, [{ cam: far }])
   // Its track ended before the first image, which reads it (its rest pages before).
   assert.equal(image(0.25, 0.25, 0.25, 0.25, 0.25, 0.25), 1)
   const turns = [drawn(far, 0.25), image(0.25), drawn(far, 0.25), image(0.25)]
@@ -113,4 +124,24 @@ test('two still views on either side of a crowd’s screen size both draw it, an
   const eye = near.eye as number[]
   eye[2] = 10
   assert.deepEqual([image(0.25), drawn(far, 0.25), image(0.25)], [1, 0, 0])
+})
+
+test('a view votes for the crowds it draws alone: a parked view, a view whose cut leaves the crowd out, vote none; a capture votes for its own image', () => {
+  const near = camAt(2),
+    far = camAt(10)
+  // A planar reflection parked near the crowd: the main view, far, decides; its rest pages stand.
+  const parked = crowd(false, 0.5, far, [{ cam: near, parked: true }])
+  assert.equal(parked.image(0.25, 0.25), 0, 'no change: it stays on its rest pages')
+  // A view whose cut keeps other objects (`castersFilter`, a face of the sky meshes' capture).
+  const { tracks } = crowd(false, 0.5, far)
+  const voter = (eye: ArrayLike<number>, hidden?: Uint32Array) => ({ eye, multiple2: 1, hidden })
+  tracks.write(1, true)
+  tracks.play([voter(far.eye), voter(near.eye, new Uint32Array([1]))], -1)
+  assert.equal(tracks.roots[0].flipped, false, 'the near view leaves it out: its rest pages')
+  tracks.play([voter(far.eye), voter(near.eye)], -1)
+  assert.equal(tracks.roots[0].flipped, true, 'drawn by the near view: it animates')
+  // A capture near the crowd: its own image animates it, the next image of the views kept takes
+  // their state back, then nothing more.
+  const capture = crowd(false, 0.5, far)
+  assert.deepEqual([capture.drawn(near, 0.25), capture.image(0.25), capture.image(0.25)], [1, 1, 0])
 })
