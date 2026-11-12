@@ -19,6 +19,7 @@ import {
   PLACEMENT_HOLDOUT,
   PLACEMENT_INFO,
   PLACEMENT_INFO_PLAIN,
+  PLACEMENT_LAYER_WGSL,
   PLACEMENT_PAGE_MARKS,
   PLACEMENT_VELOCITY,
 } from '../../geometry/dag/info/placementInfoLayout.ts'
@@ -27,6 +28,7 @@ import { PAGE_INFO_COPY_STRUCT_WGSL, PAGE_INFO_STRUCT_WGSL } from '../shader/pag
 import { VIS_TRIANGLE_BITS } from '../visWords.ts'
 import { FLAG_HOLDOUT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY } from '../types.ts'
 import { VIS_WORK_WGSL } from './contract.ts'
+import { DEPTH_LAYER_BIAS_UNITS, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 
 /** The decode's bindings, group 0, in their order: the list of visible clusters, the cluster
  *  records, the roots' worlds in doubles, the placements' records and the deformed results of their
@@ -56,7 +58,7 @@ const decodeStructs = wgslVariants((copies) =>
   wgslBlock(
     'DECODE_STRUCTS',
     [],
-    `${CLUSTER_INFO.wgsl}\n${(copies ? PLACEMENT_INFO : PLACEMENT_INFO_PLAIN).wgsl}\n${wgslConsts({ NO_OUTPUTS, FLAG_HOLDOUT, PLACEMENT_EVALUATE, PLACEMENT_HOLDOUT, PLACEMENT_PAGE_MARKS, PLACEMENT_VELOCITY, PLACEMENT_HLOD_SHIFT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY, ROOT_WORLD_VALUES: MATRIX_VALUES })}`,
+    `${CLUSTER_INFO.wgsl}\n${(copies ? PLACEMENT_INFO : PLACEMENT_INFO_PLAIN).wgsl}\n${wgslConsts({ NO_OUTPUTS, FLAG_HOLDOUT, PLACEMENT_EVALUATE, PLACEMENT_HOLDOUT, PLACEMENT_PAGE_MARKS, PLACEMENT_VELOCITY, PLACEMENT_HLOD_SHIFT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY, ROOT_WORLD_VALUES: MATRIX_VALUES, LAYER_UNITS: DEPTH_LAYER_BIAS_UNITS, MAX_DEPTH_LAYER })}`,
   ),
 )
 
@@ -181,7 +183,8 @@ const decodeKernelText = (
  page.clusterHash=c.clusterHash;
  page.selectionIndex=i;
  page.diagnosticWord=diagnosticDrawnAs(c.diagnosticWord,p.switches>>PLACEMENT_HLOD_SHIFT);
- page.depthBias=c.depthBias;
+ // The placement's coplanar layer lifts the cluster's own, the sum capped at the deepest layer.
+ page.depthBias=min(c.depthBias+placementLayer(p.switches)*LAYER_UNITS,LAYER_UNITS*MAX_DEPTH_LAYER);
  page.placement=w;
  page.materialClass=c.materialClass;
  page.deform=p.deform;
@@ -216,7 +219,8 @@ ${copies ? COPY_TEXT : ''} pages[v]=page;
  * none a host table of drawn clusters: the cluster's own record (`ClusterInfo`: its slot, its
  * geometry, its surface — what no placement decides), its placement's world, which the GPU holds in
  * doubles and the record takes in single precision (`toF32`), and its placement's record
- * (`PlacementInfo`: its deformation, the switches of its object's offset, the HLOD level it draws
+ * (`PlacementInfo`: its deformation, the switches of its object's offset, its coplanar layer, which
+ * lifts the cluster's own (`placementLayer`), the HLOD level it draws
  * as, the deformed results of its pages and, in the copies' variant alone (`copies`, a session that
  * draws copies of models' instances), a copy's random number and fade, the fade's two floats packed
  * as half floats: the variant of a session that draws none reads not a word more). The offset's words are the surface's with the object's, as
@@ -234,6 +238,7 @@ export const decodeSource = (copies = false) =>
       VISIBLE_LAYOUT_WGSL,
       VIS_WORK_WGSL,
       DIAGNOSTIC_DRAWN_AS_WGSL,
+      PLACEMENT_LAYER_WGSL,
       doubleAsSingle,
       FLAT_INDEX_WGSL,
       WORKGROUP_THREADS_WGSL,

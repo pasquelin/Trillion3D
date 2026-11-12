@@ -19,8 +19,8 @@ Between cull and rasters the visibility passes decode, order and list the cluste
 - **Decode** (`visibility/decode/decodeWgsl.ts`) writes, per listed cluster, its record (`PageInfo`,
   160 bytes, `visibility/pageInfo.ts`) at its visible-cluster index, from the cluster's record, its
   placement's world (doubles on the GPU, taken in single precision) and its placement's record
-  (`geometry/dag/info/placementInfoLayout.ts`: deformation, offset switches, HLOD level drawn, deformed
-  pages' results; host-written, `geometry/clusters/placementInfo.ts`). A blended cluster has no record.
+  (`geometry/dag/info/placementInfoLayout.ts`: deformation, offset switches, coplanar layer, HLOD level
+  drawn, deformed pages' results; host-written, `geometry/clusters/placementInfo.ts`). A blended cluster has no record.
   A plan kernel writes the pass's ranges and the decode's dispatch; clusters a deformation moves are
   listed for it, between decode and bins (`deformation/computeWgsl.ts`, `deformListed`), as the
   shadow casters' decode lists its own ([GPU deformation](../gpu-deformation.md#gpu-deformation)).
@@ -64,7 +64,8 @@ indirect dispatch.
 
 Both rasterizers write a pixel by one rule, `visWriteWgsl` (`visibility/raster/pixelWgsl.ts`): the
 64-bit maximum of `(depth, identifier)` (depth key = reversed depth's bits raised by the cluster's
-coplanar layer units; identifier `(index + 1) << 8 | triangle`, `index` the cluster's place in the
+coplanar layer units plus its placement's, added at decode and capped at the deepest layer — the
+layer two placed objects in one plane are given, [surfaces in one plane](../../sdk/surfaces-in-one-plane.md); identifier `(index + 1) << 8 | triangle`, `index` the cluster's place in the
 visible-cluster list): the nearest wins, a tie goes to the greater identifier.
 
 - With the optional feature `atomic-vec2u-min-max` (`gpu/core/wideAtomics.ts`, requested at device

@@ -26,9 +26,12 @@ import {
   PLACEMENT_HLOD_SHIFT,
   PLACEMENT_HOLDOUT,
   PLACEMENT_INFO,
+  PLACEMENT_LAYER_MASK,
+  PLACEMENT_LAYER_SHIFT,
   PLACEMENT_PAGE_MARKS,
   PLACEMENT_VELOCITY,
 } from '../../geometry/dag/info/placementInfoLayout.ts'
+import { DEPTH_LAYER_BIAS_UNITS, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { PAGE_INFO } from '../pageInfo.ts'
 import { FLAG_HOLDOUT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY } from '../types.ts'
 import { VIS_TRIANGLE_BITS } from '../visWords.ts'
@@ -165,7 +168,12 @@ export function replayDecode(bytes: DecodeBytes, pass: number) {
       info[c + cluster.diagnosticWord],
       switches >>> PLACEMENT_HLOD_SHIFT,
     )
-    pages.u[out + page.depthBias] = info[c + cluster.depthBias]
+    // The placement's coplanar layer lifts the cluster's own, capped at the deepest layer.
+    const layer = (switches >>> PLACEMENT_LAYER_SHIFT) & PLACEMENT_LAYER_MASK
+    pages.u[out + page.depthBias] = Math.min(
+      info[c + cluster.depthBias] + layer * DEPTH_LAYER_BIAS_UNITS,
+      DEPTH_LAYER_BIAS_UNITS * MAX_DEPTH_LAYER,
+    )
     pages.u[out + page.placement] = w
     pages.u[out + page.materialClass] = info[c + cluster.materialClass]
     pages.u[out + page.deform] = placements.u[p + place.deform]

@@ -1824,7 +1824,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minimum: 1,
         maximum: 2147483647,
       },
-      renderOrder: { type: 'number', description: 'Drawing order among see-through things.' },
+      renderOrder: {
+        type: 'number',
+        description:
+          'Which of two objects shows where their surfaces meet: among see-through things and decals over one pixel, the greater is laid last; where two objects have a face in one plane and those faces overlap (a poster flat on a wall), the greater shows, and of two equal orders the one placed later. Outside such a plane it changes nothing for an opaque object.',
+      },
       visible: { type: 'boolean', description: 'Whether the node and its children are drawn.' },
       castsShadowMaps: {
         type: 'boolean',
@@ -2009,7 +2013,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "How much of its post-process settings the view takes (the reference's Post Process Blend Weight): a number is taken that share of the way from the world's to the camera's, the rest wholly once above 0; 0 or less takes none, 1 or more the camera's whole. A write of another weight redraws; of the one it holds, nothing.",
       },
-      renderOrder: { type: 'number', description: 'Drawing order among see-through things.' },
+      renderOrder: {
+        type: 'number',
+        description:
+          'Which of two objects shows where their surfaces meet: among see-through things and decals over one pixel, the greater is laid last; where two objects have a face in one plane and those faces overlap (a poster flat on a wall), the greater shows, and of two equal orders the one placed later. Outside such a plane it changes nothing for an opaque object.',
+      },
       visible: { type: 'boolean', description: 'Whether the node and its children are drawn.' },
       castShadow: {
         type: 'boolean',
@@ -2175,7 +2183,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Whether the mesh casts shadows: on unless set `false`; set `false`, it still receives the shadows of others.',
       },
-      renderOrder: { type: 'number', description: 'Drawing order among see-through things.' },
+      renderOrder: {
+        type: 'number',
+        description:
+          'Which of two objects shows where their surfaces meet: among see-through things and decals over one pixel, the greater is laid last; where two objects have a face in one plane and those faces overlap (a poster flat on a wall), the greater shows, and of two equal orders the one placed later. Outside such a plane it changes nothing for an opaque object.',
+      },
       visible: { type: 'boolean', description: 'Whether the node and its children are drawn.' },
       castsShadowMaps: {
         type: 'boolean',
@@ -2364,7 +2376,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Whether each segment is a static body of its own triangles, made again with them when an edit bakes it; `false`, the spline is drawn and met by rays alone.',
       },
-      renderOrder: { type: 'number', description: 'Drawing order among see-through things.' },
+      renderOrder: {
+        type: 'number',
+        description:
+          'Which of two objects shows where their surfaces meet: among see-through things and decals over one pixel, the greater is laid last; where two objects have a face in one plane and those faces overlap (a poster flat on a wall), the greater shows, and of two equal orders the one placed later. Outside such a plane it changes nothing for an opaque object.',
+      },
       visible: { type: 'boolean', description: 'Whether the node and its children are drawn.' },
       castShadow: {
         type: 'boolean',
@@ -2906,7 +2922,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         unit: 'seconds',
         readOnly: true,
       },
-      renderOrder: { type: 'number', description: 'Drawing order among see-through things.' },
+      renderOrder: {
+        type: 'number',
+        description:
+          'Which of two objects shows where their surfaces meet: among see-through things and decals over one pixel, the greater is laid last; where two objects have a face in one plane and those faces overlap (a poster flat on a wall), the greater shows, and of two equal orders the one placed later. Outside such a plane it changes nothing for an opaque object.',
+      },
       visible: { type: 'boolean', description: 'Whether the node and its children are drawn.' },
       castShadow: {
         type: 'boolean',
@@ -3458,7 +3478,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'boolean',
         description: 'Whether it acts at all: off, the world hears as if it were not there.',
       },
-      renderOrder: { type: 'number', description: 'Drawing order among see-through things.' },
+      renderOrder: {
+        type: 'number',
+        description:
+          'Which of two objects shows where their surfaces meet: among see-through things and decals over one pixel, the greater is laid last; where two objects have a face in one plane and those faces overlap (a poster flat on a wall), the greater shows, and of two equal orders the one placed later. Outside such a plane it changes nothing for an opaque object.',
+      },
       visible: { type: 'boolean', description: 'Whether the node and its children are drawn.' },
       castShadow: {
         type: 'boolean',

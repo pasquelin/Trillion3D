@@ -11,7 +11,11 @@ import { Quaternion } from '../math/quaternion.ts'
 import { Matrix4 } from '../math/matrix4.ts'
 import type { Box3 } from '../math/box3.ts'
 import type { SceneLink } from './sceneLink.ts'
-import { defineOffsetSwitches, type ShadowCacheInvalidation } from './offsetSwitches.ts'
+import {
+  defineOffsetSwitches,
+  noteRowField,
+  type ShadowCacheInvalidation,
+} from './offsetSwitches.ts'
 import type { ObjectMobility } from '../../contracts/objectAbi.ts'
 import type { LightingChannels } from '../../contracts/lightingChannelsAbi.ts'
 import type { CustomDepthStencilWriteMask } from '../../contracts/customDepthAbi.ts'
@@ -56,12 +60,19 @@ export class Object3D extends TransformNode {
   /** How the node is stretched on each axis. */ readonly scale = new Vector3(1, 1, 1)
   /** Which way is up for `lookAt`. */ readonly up = new Vector3(0, 1, 0)
   private _renderOrder = 0
-  /** Drawing order among see-through things. @defaultValue 0 */
+  /** Which of two objects shows where their surfaces meet: among see-through things and decals over one pixel, the greater
+   *  is laid last; where two objects have a face in one plane and those faces overlap (a poster flat on a wall), the greater
+   *  shows, and of two equal orders the one placed later. Outside such a plane it changes nothing for an opaque object.
+   *  @defaultValue 0 */
   get renderOrder() {
     return this._renderOrder
   }
   set renderOrder(value: number) {
-    this._renderOrder = checkRenderOrder(this, value) as number
+    const order = checkRenderOrder(this, value) as number
+    if (order === this._renderOrder) return
+    this._renderOrder = order
+    // Its rows carry it beside the switches: their readers hear it as they hear a switch's write.
+    noteRowField(this)
   }
   /** Free room for the page's own data. */ userData: Record<string, unknown> = {}
   private _linkedTo: SceneLink | null = null

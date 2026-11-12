@@ -9,12 +9,16 @@ import {
   PLACEMENT_CHANNELS_SHIFT,
   PLACEMENT_EVALUATE,
   PLACEMENT_FIRST_PERSON,
+  PLACEMENT_HLOD_SHIFT,
   PLACEMENT_HOLDOUT,
   PLACEMENT_INFO_BYTES,
   PLACEMENT_INFO_WORDS,
+  PLACEMENT_LAYER_MASK,
+  PLACEMENT_LAYER_SHIFT,
   PLACEMENT_NO_CONTACT_SHADOW,
   PLACEMENT_VELOCITY,
 } from '../dag/info/placementInfoLayout.ts'
+import { MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { OBJECT_VIEW_BITS, objectOffsetRow } from '../rows/page/offsetRow.ts'
 import { offsetSwitchesOf } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
@@ -102,6 +106,7 @@ test('a placement more in the room the records hold is sent at the next flush', 
     centre: () => {},
     drawsCopy: () => {},
     cullMoved: () => {},
+    layer: () => 0,
   })
   const writes: [number, number][] = []
   const device = {
@@ -117,4 +122,34 @@ test('a placement more in the room the records hold is sent at the next flush', 
   info.ensure(1002)
   info.flush(device, buffer, buffer, false)
   assert.deepEqual(writes, [[1001 * PLACEMENT_INFO_BYTES, PLACEMENT_INFO_WORDS]])
+})
+
+// A placement's coplanar layer (`../../placement/coplanar/`) rides in its switches' word, in bits of its own between the
+// object's and the HLOD index (`../../visibility/carriers.test.ts`): the record keeps its twelve words, and no other switch moves.
+test('a placement carries its coplanar layer in bits of its switches, between the object’s and the HLOD index; the record does not grow', () => {
+  assert.equal(PLACEMENT_INFO_WORDS, 12)
+  assert.ok(MAX_DEPTH_LAYER <= PLACEMENT_LAYER_MASK, 'the deepest layer fits')
+  const first = object.mesh(geometry.box(1, 1, 1))
+  first.firstPerson = true
+  const row = objectOffsetRow(first, [0, 0, 0])
+  const words = placementWords([undefined, row, row], 'switches', [], [], 0, [
+    0,
+    3,
+    MAX_DEPTH_LAYER,
+  ])
+  const base = PLACEMENT_EVALUATE | PLACEMENT_VELOCITY
+  assert.deepEqual(
+    words.map((word) => (word >>> PLACEMENT_LAYER_SHIFT) & PLACEMENT_LAYER_MASK),
+    [0, 3, MAX_DEPTH_LAYER],
+  )
+  assert.deepEqual(
+    words.map((word) => word & ~(PLACEMENT_LAYER_MASK << PLACEMENT_LAYER_SHIFT)),
+    [base, base | PLACEMENT_FIRST_PERSON, base | PLACEMENT_FIRST_PERSON],
+    'the other switches as they were',
+  )
+  assert.deepEqual(
+    words.map((word) => word >>> PLACEMENT_HLOD_SHIFT),
+    [0, 0, 0],
+    'the HLOD index untouched',
+  )
 })

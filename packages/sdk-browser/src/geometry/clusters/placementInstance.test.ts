@@ -113,6 +113,7 @@ test('a record of a copy tells the session it draws copies; a record of none tel
     row: (rank) => placed[rank],
     drawsCopy: () => void told++,
     cullMoved: () => {},
+    layer: () => 0,
   })
   info.markAll(3)
   const device = { queue: { writeBuffer() {} } } as unknown as GPUDevice
@@ -142,6 +143,7 @@ test('a record tells whether its copy fades and when the point it is culled at m
     centre: (_rank, into) => into.set(centre),
     drawsCopy: (fade) => void fades.push(fade),
     cullMoved: (rank) => void moved.push(rank),
+    layer: () => 0,
   })
   const device = { queue: { writeBuffer() {} } } as unknown as GPUDevice
   const records = { size: 4 * PLACEMENT_INFO_BYTES } as GPUBuffer

@@ -154,6 +154,10 @@ function switchesOfRoot(root: ClusterRoot<PageRec>, node: Object3D | undefined) 
     : { ...switches, ownerNoSee: false, onlyOwnerSee: false }
 }
 
+/** Whether `node` orders its surfaces among those they meet (`Object3D.renderOrder`, not a switch: an animation plays it
+ *  into its own field): its row carries the order, which the coplanar layers read (`../../placement/coplanar/`). */
+const ordered = (node: Object3D | undefined) => (node?.renderOrder ?? 0) !== 0
+
 /** Reads the roots again: which wear an offset the session holds, their reach, the bits of their objects
  *  and the words of their rows — those of a root whose words changed written again. */
 function readRoots(rt: WebgpuPagesRuntime) {
@@ -168,11 +172,12 @@ function readRoots(rt: WebgpuPagesRuntime) {
       switches = node && objectHoldsSwitches(node) ? switchesOfRoot(root, node) : undefined
     // A root that wears no offset is held only to be declared every image (`always`), or to carry the bits of its
     // object (`objectBits`: first person, holdout, lets the contact shadow rays through, its lighting channels, what its
-    // views see of it). A node that holds no switch has none of them.
+    // views see of it), its custom depth — a node that holds no switch has none of them — or its order (`ordered`).
     const row =
       facts ||
       switches?.shadowCache === 'always' ||
-      (switches && (objectBits(switches) !== 0 || switches.renderCustomDepth))
+      (switches && (objectBits(switches) !== 0 || switches.renderCustomDepth)) ||
+      ordered(node)
         ? objectOffsetRow(node, boundsCentre(root, [0, 0, 0]), facts, switches)
         : undefined
     // Its bounds grow while its offset may be evaluated, wherever the camera is: the object’s own
@@ -188,6 +193,8 @@ function readRoots(rt: WebgpuPagesRuntime) {
       rt.layout.clusters.placementInfo.mark(rank)
       // The shadow raster reads the object's switches in the placement's mobility words.
       rt.lights.mobility.touch(rank)
+      // Its order decides which of the placements lying in one plane with it shows.
+      rt.vis.coplanar?.looked(rank)
     }
     if (grew || changed) markRootEntries(rt, root, 0, root.pages.length - 1)
   }
