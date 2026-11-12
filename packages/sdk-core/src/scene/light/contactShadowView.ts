@@ -22,10 +22,10 @@ export interface ContactShadowView {
    *  screen-space wavefront march from each pixel toward the light. */
   contactShadowMethod: number
   /** How thick the surface a pixel stands for is taken to be when a ray of the wavefront march meets it. */
-  contactShadowBendSurfaceThickness: number
+  contactShadowSurfaceThickness: number
   /** How many lights the wavefront march serves in an image, from 1 to 16; the others cast the stochastic
    *  ray. */
-  contactShadowBendMaxLights: number
+  contactShadowMaxLights: number
   /** How the wavefront shadow's intensity is found: 0 by the hit surface's flag, 1 by its depth over a
    *  fade, 2 the casting intensity everywhere. */
   contactShadowIntensityMode: number
@@ -43,8 +43,8 @@ export const NO_CONTACT_SHADOW_VIEW: Readonly<ContactShadowView> = /* @__PURE__ 
   contactShadowOverrideCastingIntensity: -1,
   contactShadowOverrideNonCastingIntensity: -1,
   contactShadowMethod: 0,
-  contactShadowBendSurfaceThickness: 0.005,
-  contactShadowBendMaxLights: 8,
+  contactShadowSurfaceThickness: 0.005,
+  contactShadowMaxLights: 8,
   contactShadowIntensityMode: 0,
   contactShadowIntensityFadeStart: 1600,
   contactShadowIntensityFadeLength: 800,

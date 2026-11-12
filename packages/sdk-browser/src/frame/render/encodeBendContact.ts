@@ -148,7 +148,7 @@ function marchedLights(
   locals.sort((a, b) => a.distance - b.distance)
   return [...suns, ...locals].slice(
     0,
-    Math.min(contactView.contactShadowBendMaxLights, BEND_MAX_LAYERS),
+    Math.min(contactView.contactShadowMaxLights, BEND_MAX_LAYERS),
   )
 }
 

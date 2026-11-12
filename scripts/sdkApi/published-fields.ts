@@ -162,7 +162,7 @@ export const NOT_COUNTED: Readonly<Record<string, string>> = {
   'WORLD_SETTINGS_SCHEMA.animationBankTimeScale.property': "a scale of the world's seconds",
   'WORLD_SETTINGS_SCHEMA.temporalResurrectionFrames.property': 'a count of frames and their bytes',
   'WORLD_SETTINGS_SCHEMA.shadowDistanceScale.property': "a factor on a light's metres",
-  'WORLD_SETTINGS_SCHEMA.contactShadowBendMaxLights.property': 'a count of lights and their bytes',
+  'WORLD_SETTINGS_SCHEMA.contactShadowMaxLights.property': 'a count of lights and their bytes',
   'WORLD_SETTINGS_SCHEMA.shadowClipmapFirstLevel.property':
     'a level, its sentence naming its reach',
   'WORLD_SETTINGS_SCHEMA.shadowClipmapLastLevel.property': 'a level, its sentence naming its reach',
