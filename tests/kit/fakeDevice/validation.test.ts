@@ -120,9 +120,11 @@ test('a group names each binding of its layout once and no other, refused in the
         resource: { buffer: device.createBuffer({ size: 64, usage: B().STORAGE }) },
       })),
     })
-  assert.throws(() => group(0, 2, 17), /in entries\[2\], binding index 17 not present in the bind/)
-  assert.throws(() => group(0, 0, 2), /in entries\[1\], binding index 0 already used by a previous/)
-  assert.throws(() => group(0), /binding 2 missing/)
+  // The count first, as the device checks it.
+  assert.throws(() => group(0, 2, 17), /Number of entries \(3\) did not match the expected .*\(2\)/)
+  assert.throws(() => group(0), /Number of entries \(1\) did not match/)
+  assert.throws(() => group(0, 17), /in entries\[1\], binding index 17 not present in the bind/)
+  assert.throws(() => group(0, 0), /in entries\[1\], binding index 0 already used by a previous/)
   group(2, 0)
 })
 

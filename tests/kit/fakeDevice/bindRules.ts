@@ -102,8 +102,13 @@ export function checkGroup(
   const held = new Map(layout.entries.map((entry) => [entry.binding, entry]))
   const entries = [...descriptor.entries],
     given = new Set<number>()
-  // Each entry is refused where it stands, in the device's own words, when its binding is one the
-  // layout lacks or one a previous entry took.
+  // In the device's own words and order: a count other than the layout's, then each entry where it
+  // stands, when its binding is one the layout lacks or one a previous entry took. As many entries,
+  // none of them twice: every binding of the layout is given.
+  if (entries.length !== held.size)
+    throw new Error(
+      `${where}: Number of entries (${entries.length}) did not match the expected number of entries (${held.size})`,
+    )
   for (let at = 0; at < entries.length; at++) {
     const { binding, resource } = entries[at]!
     const entry = held.get(binding)
@@ -119,8 +124,6 @@ export function checkGroup(
     const bound = resolve(resource)
     if (bound) checkBinding(`${where} binding ${binding}`, entry, bound, limits, features)
   }
-  for (const binding of held.keys())
-    if (!given.has(binding)) throw new Error(`${where}: binding ${binding} missing`)
 }
 
 export function checkPipelineLayout(
