@@ -65,7 +65,6 @@ export type {
   RagdollVector,
 } from './ragdoll/ragdollAsset.ts'
 export {
-  EUPHORIA_MESSAGES,
   RAGDOLL_BEHAVIOURS,
   RAGDOLL_CALLS,
   RAGDOLL_FAMILIES,
@@ -77,7 +76,6 @@ export {
   RAGDOLL_TRIGGERS,
   RAGDOLL_WAYS,
   ragdollBehaviour,
-  type EuphoriaMessage,
   type RagdollBehaviour,
   type RagdollBehaviourId,
   type RagdollBodyPoint,

@@ -1,5 +1,5 @@
-// THE REFLEXES OF A RAGDOLL — a body that reacts as it falls instead of flopping, as NaturalMotion's
-// Euphoria does — run as its controller (`RagdollController`, `ragdoll.h`) in every fixed step,
+// THE REFLEXES OF A RAGDOLL — a body that reacts as it falls instead of flopping — run as its
+// controller (`RagdollController`, `ragdoll.h`) in every fixed step,
 // before the bodies move: one phase at a time, each reflex a strength from 0 to 1, several blended.
 // Unreal has no such thing; its PhysicalAnimation component is the drive they write into
 // (`ragdollDrive.cpp`). Every value below is declared, or derived from the rig: its masses, its

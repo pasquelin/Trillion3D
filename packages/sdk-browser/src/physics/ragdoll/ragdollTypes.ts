@@ -42,7 +42,7 @@ import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 export type RagdollEvent = (typeof RAGDOLL_EVENTS)[number]
 
 /**
- * A ragdoll's reflexes, as NaturalMotion's Euphoria gives a body: each a strength from 0 (off) to
+ * A ragdoll's reflexes, a body that reacts by itself: each a strength from 0 (off) to
  * 1, several at once, run by the physics each step (`RAGDOLL_SCHEMA.reflexes` says each control
  * law). All at 0, a ragdoll is driven as plainly as before them, at the same cost.
  */
@@ -92,7 +92,7 @@ export interface RagdollReflexes {
 
 /**
  * A ragdoll's damping (`Ragdoll.damping`): Unreal's linear and angular damping of each body, and
- * Euphoria's character damping of a body spinning whole.
+ * the damping of a body spinning whole.
  */
 export interface RagdollDamping {
   /** The share of its speed each part's body loses a second. From 0 to 100. @defaultValue 0.05 */
@@ -113,7 +113,7 @@ export type RagdollTuning = {
   readonly [G in RagdollTuningGroup]: Readonly<RagdollTuningValues[G]>
 }
 
-/** What a bullet makes a body do (`Ragdoll.shot`), each from 0 (off) to 1: Euphoria's shot
+/** What a bullet makes a body do (`Ragdoll.shot`), each from 0 (off) to 1: a shot's
  *  behaviours. Its muscles' — all but `snap` and `spin` — are an `'active'` ragdoll's. */
 export interface RagdollShotReactions {
   /** The flinch as the bullet lands: the struck part's joint twitches away from the shot — some
@@ -149,7 +149,7 @@ export interface RagdollShotReactions {
   arms: RagdollShotArms
 }
 
-/** What a hand aims with (`Ragdoll.weapon`), Euphoria's registered weapon: a simulated object the
+/** What a hand aims with (`Ragdoll.weapon`), its registered weapon: a simulated object the
  *  page jointed to the hand (`joint.fixed(ragdoll.part('hand', 1), object)`), and its line of
  *  fire in the object's own frame. */
 export interface RagdollWeapon {
@@ -324,7 +324,7 @@ export interface Ragdoll {
    *  A `RangeError` past a bound. */
   get damping(): RagdollDamping
   set damping(values: Partial<RagdollDamping>)
-  /** What fits its behaviours to its body (`RAGDOLL_TUNING`, Euphoria's per-character
+  /** What fits its behaviours to its body (`RAGDOLL_TUNING`, its per-character
    *  parameters), each value in its unit — a length in its own legs, arms or heights
    *  (`measures`) —: the defaults, its asset's `tuning` over them, then what the page set, read
    *  only. Set, the values given replace theirs, kept over an asset swapped
@@ -377,13 +377,13 @@ export interface Ragdoll {
   /** Turns its head toward `point` (world) as a neck turns it — aside at most `tuning.look.most`,
    *  up or down `tuning.look.pitch` of that, a point within `tuning.look.behind` of straight
    *  behind keeping the side it turned to —, as far as its neck's limits let it, until `null`:
-   *  Euphoria's head look. An `'active'` ragdoll's; called again as the point moves, each frame
+   *  its head look. An `'active'` ragdoll's; called again as the point moves, each frame
    *  if need be: a call makes nothing, and one asking the point it has changes nothing. Throws
    *  `RangeError` for a point not finite.
    *  @param point - Where it looks, in the world, metres; `null` gives its head back to the
    *  animation. */
   lookAt(point: XYZLike | null): void
-  /** What the hand on `side` aims with (`RagdollWeapon`), `null` for nothing: Euphoria's
+  /** What the hand on `side` aims with (`RagdollWeapon`), `null` for nothing: its
    *  registered weapon and weapon mode — one hand, both hands on one (`support`), one in each,
    *  each arm aiming its own (`aim`). Until its object's body is simulated, the hand waits for it;
    *  given what the hand holds already, nothing changes. Throws `RangeError` for a side that is
@@ -456,7 +456,7 @@ export interface Ragdoll {
    *  the part of its role, on its capsule's side the push comes from, and its joints' limits are
    *  scaled from the asset the page last gave (`setAsset`), however often, and set with its soft
    *  limits on its joints in place — its bodies and their motion, its grips and the hits asked
-   *  kept, as Euphoria's configureLimits on a live character; a body at rest stays at rest, the
+   *  kept, on a live character; a body at rest stays at rest, the
    *  limits holding once it wakes, as Unreal's; asked again as they stand, nothing is sent.
    *  Throws `RangeError`
    *  for an id the catalogue lacks, a param the row lacks, one past its bounds, or the row a

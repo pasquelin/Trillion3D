@@ -1,7 +1,7 @@
 // What a ragdoll has apart from its drive (`ragdoll.h`), whatever its mode while it is simulated:
 // each part's damping (Unreal's body instance damping), the whole body's tumble damped past a spin
-// (Euphoria's character damping of a somersault or a cartwheel), and its joints' soft limits
-// (Unreal's soft constraint, Euphoria's soft limit): a spring that turns a joint back as it nears a
+// (a somersault's or a cartwheel's), and its joints' soft limits (Unreal's soft constraint): a
+// spring that turns a joint back as it nears a
 // limit, the limit itself still Jolt's, hard.
 #include "ragdoll.h"
 #include "ragdollShared.h"

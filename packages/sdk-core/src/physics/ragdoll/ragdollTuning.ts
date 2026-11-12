@@ -1,7 +1,7 @@
 /**
  * What fits a ragdoll's behaviours to its body (`Ragdoll.tuning`, `RagdollAsset.tuning`): every
  * length, time, angle and rate its reflexes and commands are run with, each with its default and
- * bounds — Euphoria's per-character parameters. A length is counted in the body's own measures
+ * bounds — its per-character parameters. A length is counted in the body's own measures
  * (`RagdollMeasures`: a child and a giant both step half a leg), so one table fits any body; the
  * page turns each into metres for the body it drives and hands the module the numbers
  * (`ragdollLayout.ts` RAGDOLL_TUNE), which holds the same table scaled for `RAGDOLL_REFERENCE_BODY`
