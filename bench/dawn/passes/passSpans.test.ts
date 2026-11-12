@@ -24,7 +24,7 @@ function frameOf(spans: readonly [label: string, begin: number, end: number][]):
   return {
     drawn: true,
     frame: null,
-    gpu: readPasses(stamps, passes, true),
+    gpu: readPasses(stamps, passes, null),
     cpuMs: 1,
     wallMs: 1,
     loopMs: 1,

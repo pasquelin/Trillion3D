@@ -2,14 +2,14 @@
 // time carries the bench's two timestamps, so the GPU time of the whole frame is read from the GPU
 // — the union of its passes' spans, passes the GPU overlaps counted once — and never from a host
 // clock a busy main thread would stretch. A pass the engine times keeps its own timestamps: a frame
-// that holds one is marked, its total left out. So is a frame where a pass that encoded work wrote
-// one of its two timestamps and not the other (`halfWritten`): that frame alone.
+// that holds one is marked, its total left out. So is a frame where a pass that encoded direct work
+// wrote one of its two timestamps and not the other (`halfWritten`): that frame alone, named by it.
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import {
   createSlotMemory,
   type Stale,
 } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/slotMemory.ts'
-import { readPasses, type FrameGpu, type TimedPass } from './passSpans.ts'
+import { readPasses, type FrameGpu, type NotWhole, type TimedPass } from './passSpans.ts'
 import { attachmentBytes } from './passSizes.ts'
 import { emptyWork, type PassWork } from './passWorkHooks.ts'
 
@@ -47,15 +47,31 @@ function unwrittenAsZero(stamps: BigInt64Array, stale: Stale) {
   return stamps
 }
 
-/** Whether a pass of `passes` that encoded work holds one timestamp of this frame and not the other
- *  in `stamps` (`unwrittenAsZero`'s): it ran, its time is unknown, and the frame's union is no
- *  more than a lower bound — the engine's `invalid` pair (`sample.ts`). A pass that encoded nothing
- *  reads zero (`readPasses`) and voids nothing: a pass empty every frame never voids every frame. */
-const halfWritten = (stamps: BigInt64Array, passes: Window['passes']) =>
-  passes.some(
-    ({ at, calls, indirect }) =>
-      (calls > 0 || indirect > 0) && (stamps[at] === 0n) !== (stamps[at + 1] === 0n),
-  )
+/** The label of the first pass of `passes` that encoded direct work and holds one timestamp of this
+ *  frame and not the other in `stamps` (`unwrittenAsZero`'s), none where none does: it ran, its
+ *  time is unknown, and the frame's union is no more than a lower bound — the engine's `invalid`
+ *  pair (`sample.ts`). A pass of indirect work alone may have run nothing: it reads `unknown`
+ *  (`readPasses`) and voids nothing, as when it wrote neither stamp; one that encoded nothing reads
+ *  zero. So a pass empty every frame never voids every frame. */
+function halfWritten(stamps: BigInt64Array, passes: Window['passes']) {
+  const half = ({ at, calls }: Window['passes'][number]) =>
+    calls > 0 && (stamps[at] === 0n) !== (stamps[at + 1] === 0n)
+  return passes.find(half)?.label
+}
+
+/** A frame that holds a pass the engine timed (`FrameGpu.notWhole`). */
+const ENGINE: NotWhole = { cause: 'engine' }
+
+/** Why the frame `stamps` time is not whole (`NotWhole`), `null` when it is. */
+function notWholeOf(
+  engineTimed: boolean,
+  stamps: BigInt64Array,
+  passes: Window['passes'],
+): NotWhole | null {
+  if (engineTimed) return ENGINE
+  const pass = halfWritten(stamps, passes)
+  return pass === undefined ? null : { cause: 'half', pass }
+}
 
 /** The pass timer of one device; `quiet` runs the bench's own commands uncounted. */
 export function createPassTimer(quiet: <T>(work: () => T) => T) {
@@ -143,7 +159,7 @@ export function createPassTimer(quiet: <T>(work: () => T) => T) {
       if (handle === current) current = null
       if (!device || !handle) return null
       const { set: s, resolved: from, slot: count, engineTimed, passes, memory, frame } = handle
-      if (!count) return { passes: [], unionMs: 0, gapMs: 0, windowMs: 0, complete: !engineTimed }
+      if (!count) return readPasses([], [], engineTimed ? ENGINE : null)
       const on = device
       const stamps = new BigInt64Array(
         (await quiet(() => {
@@ -154,7 +170,7 @@ export function createPassTimer(quiet: <T>(work: () => T) => T) {
         }))!.buffer,
       )
       const written = unwrittenAsZero(stamps, memory.read(frame))
-      return readPasses(written, passes, !engineTimed && !halfWritten(written, passes))
+      return readPasses(written, passes, notWholeOf(engineTimed, written, passes))
     },
   }
 }

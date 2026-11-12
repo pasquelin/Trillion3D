@@ -9,8 +9,9 @@ import { appendTo, entryOf } from '../../../packages/math/src/sequence/counts.ts
 
 /** What a pass's timestamps say. `ok`: a span. `empty`: stamps of no length, or none and no work
  *  encoded (the driver writes no timestamp for a pass that dispatched nothing): a real zero.
- *  `unknown`: no stamps and only indirect work, which may have been of no size. `lost`: no stamps
- *  and direct work encoded: a lost timer, its pass's time unknown. */
+ *  `unknown`: no pair of this frame (no stamp, or one of the two) and only indirect work, which may
+ *  have been of no size. `lost`: no pair and direct work encoded: a lost timer, its pass's time
+ *  unknown. */
 type PassState = 'ok' | 'empty' | 'unknown' | 'lost'
 /** One timed pass of a frame. `ms`: its own share of the frame's GPU time (the shares add up to
  *  the union). `spanMs`: its begin to its end. `gapMs`: the idle time between what ran before it and
@@ -26,15 +27,20 @@ export type TimedPass = {
   /** What the pass encoded (`passWorkHooks.ts`). */
   work: PassWork
 }
+/** Why a frame's union is not its GPU time (`passTimer.ts`): the engine timed one of its passes
+ *  with its own timestamps (`engine`), or a pass that encoded direct work wrote one timestamp of
+ *  its two (`half`, its label): it ran, its time unknown, the union no more than a lower bound. */
+export type NotWhole = { cause: 'engine' } | { cause: 'half'; pass: string }
+
 /** A frame's passes, the union of their spans, the idle between them, and the window they lie in;
- *  `complete` false when the engine timed one of them itself, or when one that encoded work wrote
- *  one timestamp of its two (`passTimer.ts`): its total is then not the frame's. */
+ *  `notWhole` why its union is not the frame's GPU time, `null` when it is: such a frame is left
+ *  out of the segment's times, and counted (`roundNumbers`). */
 export type FrameGpu = {
   passes: TimedPass[]
   unionMs: number
   gapMs: number
   windowMs: number
-  complete: boolean
+  notWhole: NotWhole | null
 }
 
 /** A span of fewer ms than this is empty: Dawn's timestamps tick at 1 ns, a real pass takes more. */
@@ -60,7 +66,7 @@ const coveredMs = (stretches: readonly (readonly [from: number, to: number])[]) 
 export function readPasses(
   stamps: ArrayLike<bigint>,
   passes: readonly ({ label: string; kind: TimedPass['kind']; at: number } & PassWork)[],
-  complete: boolean,
+  notWhole: NotWhole | null,
 ): FrameGpu {
   const spans: [number, number][] = []
   let covered = -Infinity,
@@ -86,7 +92,7 @@ export function readPasses(
     pass.beginMs = Number.isNaN(pass.beginMs) ? pass.beginMs : pass.beginMs - first
   const unionMs = coveredMs(spans)
   const windowMs = spans.length ? covered - first : 0
-  return { passes: read, unionMs, gapMs: Math.max(0, windowMs - unionMs), windowMs, complete }
+  return { passes: read, unionMs, gapMs: Math.max(0, windowMs - unionMs), windowMs, notWhole }
 }
 
 /** What a frame's passes share, by their own timestamps, the passes of one `key` (a pass's batches,

@@ -1,15 +1,22 @@
-// An A/B's rounds as its verdict reads them: a segment a play held a frame of empty gives that
-// round no time, as its report strikes its times, so the round is left out of the verdict — and
-// its row names the rounds read and the plays that held.
+// An A/B's rounds as its verdict reads them: a segment a play held a frame of empty, or read none
+// of its frames whole, gives that round no time, as its report strikes or doubts its times, so the
+// round is left out of the verdict — and its row names the rounds read and the plays left out.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { BenchPlay } from '../runs/play.ts'
 import { compareRounds, roundsCell } from './ab.ts'
 
-/** A play of one measured segment, `still`, its GPU median `ms`, its frames held empty by answer. */
-const play = (ms: number, heldEmpty: Record<string, number> = {}) =>
+/** A play of one measured segment, `still`, its GPU median `ms` (none: no frame read whole), its
+ *  frames held empty by answer, and the frames it drew. */
+const play = (ms: number | null, heldEmpty: Record<string, number> = {}, drawn = 1) =>
   ({
-    segments: [{ name: 'still', measured: true, numbers: { gpuMs: { median: ms }, heldEmpty } }],
+    segments: [
+      {
+        name: 'still',
+        measured: true,
+        numbers: { gpuMs: ms === null ? null : { median: ms }, heldEmpty, drawn },
+      },
+    ],
   }) as unknown as BenchPlay
 
 test('a round where a side held a frame empty is left out of the verdict and named; none left, no verdict', () => {
@@ -29,4 +36,16 @@ test('a round where a side held a frame empty is left out of the verdict and nam
   assert.equal(roundsCell(none, 3), '0 of 3 (B held 3)', 'its row says every round of B held')
   const [whole] = compareRounds(a, [play(9), play(9), play(9)], 0.05)
   assert.equal(roundsCell(whole!, 3), '3 of 3', 'no hold, nothing named')
+})
+
+test('a round where a side read no frame of a segment whole is left out and named; a segment none read whole keeps its row', () => {
+  const a = [play(10), play(10), play(10)]
+  const [kept] = compareRounds(a, [play(8), play(null), play(8)], 0.05)
+  assert.equal(roundsCell(kept!, 3), '2 of 3 (B no whole frame 1)', 'the round B read nothing of')
+  const unread = [play(null), play(null), play(null)]
+  const [none] = compareRounds(unread, unread, 0.05)
+  assert.ok(none && 'failed' in none, 'a row, its verdict none')
+  assert.equal(roundsCell(none, 3), '0 of 3 (A no whole frame 3, B no whole frame 3)')
+  const still = [play(null, {}, 0), play(null, {}, 0)]
+  assert.deepEqual(compareRounds(still, still, 0.05), [], 'a segment no play drew: no row')
 })

@@ -4,6 +4,7 @@ import { COUNTS, type Counts } from '../machine/device.ts'
 import type { FrameRecord } from '../capture/frames.ts'
 import { emptyWork } from '../passes/passWorkHooks.ts'
 import { benchPasses } from '../passes/benchPasses.ts'
+import type { NotWhole } from '../passes/passSpans.ts'
 import { countsPerFrame, passKey, passTimes, roundNumbers, spread } from './summary.ts'
 import { heldCell, heldEmpty, heldOf, heldText, programsOf } from './reportText.ts'
 
@@ -29,7 +30,7 @@ const frame = (gpuMs: number, sample: FrameRecord['sample'] = null): FrameRecord
     unionMs: gpuMs,
     gapMs: 0,
     windowMs: gpuMs,
-    complete: true,
+    notWhole: null,
   },
   cpuMs: 2,
   wallMs: gpuMs,
@@ -158,11 +159,11 @@ test('the bench timer reads every pass of each frame by label, its batches as on
         unionMs: 6,
         gapMs: 0.5,
         windowMs: 6.5,
-        complete: true,
+        notWhole: null,
       },
     },
     // A frame the engine timed itself is left out: its passes carry the engine's timestamps.
-    { ...frame(9), gpu: { passes: [], unionMs: 0, gapMs: 0, windowMs: 0, complete: false } },
+    { ...frame(9), gpu: { ...frame(9).gpu!, notWhole: { cause: 'engine' } } },
   ])
   const rasters = passes.filter((pass) => pass.name === 'vsm.render.raster *')
   assert.equal(rasters.length, 1)
@@ -177,5 +178,29 @@ test('the bench timer reads every pass of each frame by label, its batches as on
     rasters[0].waitMs,
     0,
     'the wait before a pass (nearest rank of 0 and 0.5) is its own',
+  )
+})
+
+test('a frame not read whole is left out of the GPU time and counted by why; its timers still count', () => {
+  /** A frame whose one pass the timer lost, `notWhole` why it is not whole. */
+  const lost = (notWhole: NotWhole | null): FrameRecord => {
+    const { gpu, ...rest } = frame(40)
+    const passes = gpu!.passes.map((pass) => ({ ...pass, state: 'lost' as const }))
+    return { ...rest, gpu: { ...gpu!, passes, notWhole } }
+  }
+  const half = lost({ cause: 'half', pass: 'Trillion3D temporal antialiasing' })
+  const engine: FrameRecord = {
+    ...frame(9),
+    gpu: { ...frame(9).gpu!, notWhole: { cause: 'engine' } },
+  }
+  const round = roundNumbers([frame(10), half, half, engine])
+  assert.equal(round.gpuMs?.median, 10, 'the frame read whole alone')
+  assert.deepEqual(round.notWhole, { engine: 1, half: { 'temporal antialiasing': 2 } })
+  assert.equal(roundNumbers([half]).gpuMs, null, 'no frame read whole: no GPU time')
+  const [antialiasing] = benchPasses([frame(10), lost(null), half])
+  assert.deepEqual(
+    [antialiasing.n, antialiasing.lost],
+    [2, 2],
+    'its times over the frames read whole, its lost timer over every frame drawn',
   )
 })

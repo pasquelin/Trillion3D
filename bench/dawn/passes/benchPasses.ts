@@ -1,9 +1,9 @@
-// Each pass's GPU time per frame on the bench's own timer, every pass of every frame the engine did
-// not time itself, by label: the time booked to it apart from its wait, its own span and the passes
-// it ran beside, whether its timer can be trusted, and what it encoded (workgroups, invocations,
-// vertices, bytes).
+// Each pass's GPU time per frame on the bench's own timer, every pass of every frame read whole
+// (the engine timed none of it, no pass wrote half its pair), by label: the time booked to it apart
+// from its wait, its own span and the passes it ran beside, whether its timer can be trusted — over
+// every drawn frame —, and what it encoded (workgroups, invocations, vertices, bytes).
 import { gpuPassStageOf } from '../../../packages/sdk-browser/src/diagnostic/time/stage/mapping.ts'
-import { countBy } from '../../../packages/math/src/sequence/counts.ts'
+import { countBy, entryOf } from '../../../packages/math/src/sequence/counts.ts'
 import type { FrameRecord } from '../capture/frames.ts'
 import { emptyWork, type PassWork } from './passWorkHooks.ts'
 import { overlapsOf } from './passSpans.ts'
@@ -17,22 +17,38 @@ const WORK_KEYS = Object.keys(emptyWork()) as (keyof PassWork)[]
 /** The passes a row names as overlapping it, the most shared first. */
 const OVERLAPS_SHOWN = 3
 
-/** The frames whose every pass the bench timed: drawn, and not timed by the engine itself. */
+/** The frames whose every pass the bench timed: drawn, and read whole (`FrameGpu.notWhole`). */
 const timedFrames = (frames: readonly FrameRecord[]) =>
-  frames.filter((frame) => frame.drawn && frame.gpu?.complete)
+  frames.filter((frame) => frame.drawn && frame.gpu?.notWhole === null)
 
-/** A pass's batches as one (`passKey`), its frames' numbers, by frame of `timed`. */
-export function benchPasses(frames: readonly FrameRecord[]) {
-  const timed = timedFrames(frames)
-  type Column = {
-    time: Record<'work' | 'wait' | 'span' | 'shared', number[]>
-    /** By the name of each other pass its span met, the length they shared, every frame added. */
-    met: Map<string, number>
-    encoded: Record<keyof PassWork, number[]>
-    lost: number
-    empty: number
-    unknown: number
+/** How a pass's timer read, in frames: lost (direct work, no pair of timestamps of the frame),
+ *  empty (a true zero), unknown (indirect work alone, no pair: no size, or a lost timer). */
+export type TimerCounts = Record<'lost' | 'empty' | 'unknown', number>
+
+/** By pass (`passKey`), how its timer read over every drawn frame the bench's timer read, whole or
+ *  not: a frame left out of the times (`timedFrames`) still says which timer it lost. */
+export function timerStates(frames: readonly FrameRecord[]) {
+  const by = new Map<string, TimerCounts>()
+  for (const { drawn, gpu } of frames) {
+    if (!drawn || !gpu) continue
+    for (const { label, state } of gpu.passes) {
+      const counts = entryOf(by, passKey(label), () => ({ lost: 0, empty: 0, unknown: 0 }))
+      if (state !== 'ok') counts[state]++
+    }
   }
+  return by
+}
+
+/** A pass's numbers, by frame of the frames read whole. */
+type Column = {
+  time: Record<'work' | 'wait' | 'span' | 'shared', number[]>
+  /** By the name of each other pass its span met, the length they shared, every frame added. */
+  met: Map<string, number>
+  encoded: Record<keyof PassWork, number[]>
+}
+
+/** By pass, its batches as one (`passKey`), its numbers by frame of `timed`, and what it is. */
+function columnsOf(timed: readonly FrameRecord[]) {
   const by = new Map<string, Column>()
   const kinds = new Map<string, { kind: string; stage: string; label: string }>()
   const zeros = () => Array<number>(timed.length).fill(0)
@@ -52,18 +68,12 @@ export function benchPasses(frames: readonly FrameRecord[]) {
             time: { work: zeros(), wait: zeros(), span: zeros(), shared: zeros() },
             met: new Map(),
             encoded: encoded as Column['encoded'],
-            lost: 0,
-            empty: 0,
-            unknown: 0,
           }),
         )
       }
       c.time.work[at] += pass.ms
       c.time.wait[at] += pass.gapMs
       for (const key of WORK_KEYS) c.encoded[key][at] += pass.work?.[key] ?? 0
-      if (pass.state === 'lost') c.lost++
-      if (pass.state === 'empty') c.empty++
-      if (pass.state === 'unknown') c.unknown++
     })
     // A pass's batches as one: its span is the time any of them ran, a stretch two share counted once.
     for (const [name, { spanMs, sharedMs, withMs }] of overlapsOf(passes, names)) {
@@ -73,12 +83,22 @@ export function benchPasses(frames: readonly FrameRecord[]) {
       for (const [other, ms] of withMs) countBy(c.met, other, ms)
     }
   })
+  return { by, kinds }
+}
+
+/** A pass's batches as one (`passKey`), its frames' numbers, by frame of those read whole; how its
+ *  timer read over every drawn frame (`timerStates`). */
+export function benchPasses(frames: readonly FrameRecord[]) {
+  const timed = timedFrames(frames)
+  const states = timerStates(frames)
+  const { by, kinds } = columnsOf(timed)
   const frame = spread(timed.map((record) => record.gpu!.unionMs))?.median ?? 0
   return [...by]
     .map(([name, c]) => {
       const time = spread(c.time.work)!
       const wait = spread(c.time.wait)!
       const span = spread(c.time.span)!
+      const { lost, empty, unknown } = states.get(name)!
       return {
         name,
         ...kinds.get(name)!,
@@ -100,12 +120,13 @@ export function benchPasses(frames: readonly FrameRecord[]) {
           .map(([other, ms]) => ({ name: other, ms: ms / timed.length }))
           .sort((a, b) => b.ms - a.ms)
           .slice(0, OVERLAPS_SHOWN),
-        /** Runs whose timer the driver lost (work encoded, no timestamp); that encoded no work
-         *  (`empty`: a true zero); with only indirect work and no timestamp (`unknown`). */
-        lost: c.lost,
-        empty: c.empty,
-        unknown: c.unknown,
-        doubtful: c.lost > 0 || c.unknown > 0,
+        /** Runs whose timer the driver lost (work encoded, no pair of timestamps); that encoded no
+         *  work (`empty`: a true zero); with only indirect work and no pair (`unknown`): over every
+         *  drawn frame read, whole or not (`timerStates`). */
+        lost,
+        empty,
+        unknown,
+        doubtful: lost > 0 || unknown > 0,
         /** What the pass encodes per frame, the mean — a pass that runs on some frames only is not zero. */
         encoded: Object.fromEntries(
           WORK_KEYS.map((key) => [key, spread(c.encoded[key])?.mean ?? 0]),
