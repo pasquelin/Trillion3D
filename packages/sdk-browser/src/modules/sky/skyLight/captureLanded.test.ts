@@ -150,3 +150,29 @@ test('a specified cubemap given no cube takes the backdrop’s picture: copied o
   assert.ok(!labels.includes('Trillion3D sky light scene copy'), 'no scene copy compiled')
   capture.dispose()
 })
+
+// The capture begun again for another side (`restart`) lets the cube the light read go with its
+// targets: taken back in that image, the picture leaves no cube to make again, and the light it
+// gave is gone all the same.
+test('a picture taken back in the image its cube is begun again for another side tells the light it gave is gone, once', async () => {
+  const { device, capture, input, landings } = capturing('specifiedCubemap')
+  const view = device
+    .createTexture({
+      size: { width: 8, height: 4 },
+      format: 'rgba16float',
+      usage: GPUTextureUsage.TEXTURE_BINDING,
+    })
+    .createView()
+  const backdrop: SkyLightBackdrop = { view, version: 1, turn: [0, 1], scale: 1 }
+  const frame = async (seen: typeof input) => {
+    capture.encode(device.createCommandEncoder(), seen)
+    await new Promise((done) => setImmediate(done))
+  }
+  for (let tries = 0; !landings() && tries < 20; tries++) await frame({ ...input, backdrop })
+  assert.equal(landings(), 1, 'its cube made once its copy is compiled')
+  await frame({ ...input, width: 32 })
+  assert.equal(landings(), 2, 'taken back as its side changed: told')
+  await frame({ ...input, width: 32 })
+  assert.equal(landings(), 2, 'no light, at rest: nothing more')
+  capture.dispose()
+})
