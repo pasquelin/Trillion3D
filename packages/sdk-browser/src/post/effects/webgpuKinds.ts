@@ -36,6 +36,10 @@ type KindResources = {
   /** The compile of programs it was asked for after it was made, while it runs: the image drawn
    *  meanwhile lacks what they give, and is drawn again once they arrive. None where it has none. */
   readonly arriving?: Promise<void>
+  /** Whether every program its passes bound at the last image they were drawn on has landed, read
+   *  live: until then the image is drawn without them, and what reads its passes beside the image
+   *  reads none (`WebgpuEffects.drawsKind`). None where its passes never wait for a program. */
+  readonly landed?: boolean
   /** Sizes what it holds for `count` passes on a `w × h` image; zero passes free it. */
   resize(w: number, h: number, count: number): void
   dispose(): void
