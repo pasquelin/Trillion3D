@@ -52,6 +52,33 @@ fn joint((role, side): (Role, i8), tall: f64) -> [f64; 3] {
     [f64::from(side) * 0.2, share * tall, 0.0]
 }
 
+/// A bone named `name`, its joint at `origin`, under no bone.
+fn named(name: &str, origin: [f64; 3]) -> Bone {
+    Bone {
+        node: 0,
+        name: name.to_string(),
+        parent: None,
+        origin,
+        axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        points: Vec::new(),
+    }
+}
+
+/// A bone whose name says nothing, its joint at `origin`.
+fn bone(origin: [f64; 3]) -> Bone {
+    named("", origin)
+}
+
+/// The masses of `parts`, of the roles and sides `body` gives them, each a `CAPSULE` on the bone
+/// of its rank in `bones` (those past them joined into a part).
+fn weigh(mut parts: Vec<Part>, bones: &[Bone], body: &[(Role, i8)]) -> Vec<f64> {
+    parts.iter_mut().enumerate().for_each(|(at, part)| part.bone = at);
+    let roles: Vec<Role> = body.iter().map(|b| b.0).collect();
+    let sides: Vec<i8> = body.iter().map(|b| b.1).collect();
+    let capsules = vec![CAPSULE; parts.len()];
+    masses((&parts, bones), &capsules, (&roles, &sides), 75.0)
+}
+
 /// The masses of `body`'s parts, their joints where a human `tall` metres tall has them, each a
 /// `CAPSULE`, its vertices from the ground to 1.8 m but those `worn` raises — by rank, the height
 /// they reach —, then those of `others`, `other` parts reaching from and to the heights they name.
@@ -64,14 +91,28 @@ fn weighed(
     worn.iter().for_each(|&(at, high)| parts[at] = part(0.0, high));
     parts.extend(others.iter().map(|&(low, high)| part(low, high)));
     let joints = (body.iter().map(|&b| joint(b, tall))).chain(others.iter().map(|_| [0.0; 3]));
-    let joints: Vec<[f64; 3]> = joints.collect();
-    let roles = (body.iter().map(|b| b.0)).chain(others.iter().map(|_| Role::Other));
-    let roles: Vec<Role> = roles.collect();
-    let sides: Vec<i8> = (body.iter().map(|b| b.1))
-        .chain(others.iter().map(|_| 0))
+    let bones: Vec<Bone> = joints.map(bone).collect();
+    let all: Vec<(Role, i8)> = (body.iter().copied())
+        .chain(others.iter().map(|_| (Role::Other, 0)))
         .collect();
-    let capsules = vec![CAPSULE; parts.len()];
-    masses((&parts, &joints), &capsules, (&roles, &sides), 75.0)
+    weigh(parts, &bones, &all)
+}
+
+/// The body `BODY` without its upper arms' parts — a coarse fit folding them into the chest —,
+/// its joints where a human `tall` metres tall has them, its vertices from the ground to `skin`.
+fn armless(tall: f64, skin: f64) -> (Vec<Part>, Vec<Bone>, Vec<(Role, i8)>) {
+    let body: Vec<(Role, i8)> = (BODY.iter().copied())
+        .filter(|b| b.0 != Role::UpperArm)
+        .collect();
+    let parts = body.iter().map(|_| part(0.0, skin)).collect();
+    let bones = body.iter().map(|&b| bone(joint(b, tall))).collect();
+    (parts, bones, body)
+}
+
+/// The total of `masses`, against 75 kg × (`tall` / 1.8)³, the mass of a body `tall` metres tall.
+fn weighs_as_tall(masses: &[f64], tall: f64) -> bool {
+    let total: f64 = masses.iter().sum();
+    (total - 75.0 * (tall / 1.8).powi(3)).abs() < 1e-9
 }
 
 #[test]
@@ -100,16 +141,15 @@ fn a_hat_or_a_staff_never_makes_the_body_taller() {
 }
 
 #[test]
-fn the_height_is_the_skeletons_to_the_knees_where_the_feet_joined_the_shanks() {
+fn the_height_is_the_skeletons_to_the_knees_where_it_names_no_foot() {
     // A skeleton 1.6 m tall, its vertices still to 1.8 m: 75 × (1.6 / 1.8)³ kg, read from its
-    // shoulders to its ankles, or to its knees once its feet joined its shanks.
-    let want = 75.0 * (1.6f64 / 1.8).powi(3);
+    // shoulders to its ankles, or to its knees where neither a part nor a bone is a foot.
     let footless: Vec<(Role, i8)> = (BODY.iter().copied())
         .filter(|b| b.0 != Role::Foot)
         .collect();
     for body in [&BODY[..], &footless[..]] {
-        let total: f64 = weighed((body, 1.6), &[], &[]).iter().sum();
-        assert!((total - want).abs() < 1e-9, "{} parts: {total} kg", body.len());
+        let masses = weighed((body, 1.6), &[], &[]);
+        assert!(weighs_as_tall(&masses, 1.6), "{} parts: {masses:?}", body.len());
     }
 }
 
@@ -123,12 +163,45 @@ fn a_twist_part_kept_apart_leaves_the_shoulders_where_they_stand() {
         parent: Some(2),
         ..part(0.0, 1.8)
     });
-    let mut joints: Vec<[f64; 3]> = BODY.iter().map(|&b| joint(b, 1.8)).collect();
-    joints.push([-0.5, SHOULDER * 1.8 - 0.3, 0.0]);
-    let roles: Vec<Role> = (BODY.iter().map(|b| b.0)).chain([Role::UpperArm]).collect();
-    let sides: Vec<i8> = (BODY.iter().map(|b| b.1)).chain([-1]).collect();
-    let capsules = vec![CAPSULE; parts.len()];
-    let each = masses((&parts, &joints), &capsules, (&roles, &sides), 75.0);
-    let total: f64 = each.iter().sum();
-    assert!((total - 75.0).abs() < 1e-9, "{total} kg");
+    let mut bones: Vec<Bone> = BODY.iter().map(|&b| bone(joint(b, 1.8))).collect();
+    bones.push(bone([-0.5, SHOULDER * 1.8 - 0.3, 0.0]));
+    let body: Vec<(Role, i8)> = (BODY.iter().copied())
+        .chain([(Role::UpperArm, -1)])
+        .collect();
+    assert!(weighs_as_tall(&weigh(parts, &bones, &body), 1.8));
+}
+
+#[test]
+fn upper_arms_folded_into_the_chest_leave_the_shoulders_where_the_skeleton_holds_them() {
+    // A coarse fit folded both upper arms into the chest: no part of theirs, their bones still
+    // named and standing at the shoulders of a body 1.5 m tall, its skin to 1.8 m. Read from the
+    // bones: 75 × (1.5 / 1.8)³ kg, never the 75 kg of a body 1.8 m tall.
+    let (parts, mut bones, body) = armless(1.5, 1.8);
+    for (name, side) in [("upperarm_l", -1), ("upperarm_r", 1)] {
+        bones.push(named(name, joint((Role::UpperArm, side), 1.5)));
+    }
+    assert!(weighs_as_tall(&weigh(parts, &bones, &body), 1.5));
+}
+
+#[test]
+fn a_skeleton_naming_no_shoulder_is_measured_by_its_skin() {
+    // No part nor bone of an upper arm, the skin of a body 1.5 m tall: 75 × (1.5 / 1.8)³ kg, never
+    // the 75 kg of a body 1.8 m tall.
+    let (parts, bones, body) = armless(1.8, 1.5);
+    assert!(weighs_as_tall(&weigh(parts, &bones, &body), 1.5));
+}
+
+#[test]
+fn a_body_lying_weighs_as_standing() {
+    // The body 1.6 m tall resting along the model's depth, its skin with it: its shoulders 1.6 m ×
+    // 0.779 from its ankles in space, though at one height.
+    let lying = |[x, y, _]: [f64; 3]| [x, 0.1, y];
+    let parts: Vec<Part> = (BODY.iter())
+        .map(|_| Part {
+            points: vec![[0.0, 0.1, 0.0], [0.0, 0.1, 1.6]],
+            ..part(0.0, 0.0)
+        })
+        .collect();
+    let bones: Vec<Bone> = BODY.iter().map(|&b| bone(lying(joint(b, 1.6)))).collect();
+    assert!(weighs_as_tall(&weigh(parts, &bones, &BODY), 1.6));
 }
