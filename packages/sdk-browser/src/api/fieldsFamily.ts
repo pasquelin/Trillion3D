@@ -24,11 +24,13 @@ export type {
 } from '../physics/physicsByName.ts'
 export type {
   PartitionGridByName,
+  PartitionGridField,
   PartitionGridFieldInput,
   PartitionGridFieldValue,
 } from './gridByName.ts'
 export type {
   PartitionSourceByName,
+  PartitionSourceField,
   PartitionSourceFieldInput,
   PartitionSourceFieldValue,
   PartitionSourceFields,
