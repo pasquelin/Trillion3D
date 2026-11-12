@@ -14,9 +14,16 @@
 // over the noise two worlds of one configuration already draw (`NOISE_LEVELS`, the reading's
 // `sameConfiguration`), which no path can be asked to beat.
 // A share strictly between 0 and 1 — a soft source, many rays, an edge the masks' denoise averages —
-// differs by at most 1/15 + 1/255 of the light's term at each rounding of the one-pass mask, which the
-// display curve then scales: it is the one-pass mask's four bits that set the bound, not the eight of
-// the per-light mask, and a dark shadow's levels show it most (36 levels on this floor's edges).
+// has no such bound once the denoise (on by default) runs. Each rounding differs by at most 1/15 + 1/255
+// of the light's term, the one-pass mask's four bits setting it; but the denoise reads the shares it
+// filters: a tap's weight falls with its share's distance from the pixel's (`dnValueWeight`), and its
+// outer taps stand round(2·reach) pixels away, the reach widened by the spread of the shares around
+// (`dnReach`). The two paths round the shares differently (four bits after a dither, eight bits of their
+// root, again after each pass), so they weigh and place their taps differently, and a difference of
+// 1/15 can move an outer tap across an edge: a whole share. The only bound per pixel left is the light's
+// whole term, which a per-light layer left unfiltered meets too. So the default case is not drawn here
+// (this floor's edges differ by up to 36 levels with the denoise on); the per-light layer's denoise is
+// proved on the kit's device (`perLightAfterLayer.test.ts`).
 //
 //   node bench/dawn/proofs.ts tests/gpu/lighting/per-light-shadow.gpu.ts
 import test from 'node:test'

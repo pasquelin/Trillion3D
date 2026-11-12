@@ -45,8 +45,9 @@ async function openedDevice(world: ReturnType<typeof createWorld>) {
  *  the dither square across the light (`shadowSmrtTexelDitherScaleLocal`, `vsmTraceLight`): at an edge some meet the
  *  box and some miss it, a share in eighths. The masks' denoise (`shadowDenoise`, on by default) filters every pixel
  *  whose neighbourhood holds both 0 and 1 — an edge — into a share between, which the one-pass mask then rounds to
- *  4 bits after each pass and the per-light mask to 8. Either share, the two paths differ by the one-pass mask's
- *  rounding, not by the path. */
+ *  4 bits after each pass and the per-light mask to 8. A share in eighths, the two paths differ by their roundings
+ *  alone; a share the denoise made, by more: it weighs and places its taps by the shares it reads, which the two
+ *  paths round differently (`per-light-shadow.gpu.ts`). */
 const HARD_SHARES = { shadowDenoise: false, shadowSmrtTexelDitherScaleLocal: 0 }
 
 /** How a case draws the light's shadow. */
