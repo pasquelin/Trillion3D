@@ -227,21 +227,26 @@ const centre = new Float32Array(3)
 /** Writes what a copy of a model's instances gives an item's graph into its copies' record
  *  (`COPY_LAYOUT`) at `base`: its random number, its fade group's word in `fades`, the copies' table
  *  at the view's scale, and for a copy that fades the centre of the whole copy its fade is measured
- *  to (`PlacementRows.instanceData`); none for an item of no copy. Returns whether a word moved. */
+ *  to (`PlacementRows.instanceData`) — its object's own again once its fade went, as its whole record
+ *  and the opaque one write it (`placementInfo.ts`); none for an item of no copy. Returns whether a
+ *  word moved. */
 export function writeItemCopy(
   floats: Float32Array,
   ints: Uint32Array,
   base: number,
-  { placement }: BlendGpuItem,
+  item: BlendGpuItem,
   fades: Uint32Array,
 ) {
-  const random = Math.fround(rowRandom(placement)),
-    fade = fades[rowFadeGroup(placement)] ?? 0
+  const { placement } = item,
+    random = Math.fround(rowRandom(placement)),
+    fade = fades[rowFadeGroup(placement)] ?? 0,
+    faded = ints[base + ITEM.fade] !== 0
   let moved = floats[base + ITEM.random] !== random || ints[base + ITEM.fade] !== fade
   floats[base + ITEM.random] = random
   ints[base + ITEM.fade] = fade
-  if (!fade) return moved
-  rowCopyCentre(placement, centre)
+  if (fade) rowCopyCentre(placement, centre)
+  else if (faded) centre.set(itemOffsetRow(item).centre)
+  else return moved
   for (let a = 0; a < 3; a++) {
     moved ||= floats[base + ITEM.wpoCentre + a] !== centre[a]
     floats[base + ITEM.wpoCentre + a] = centre[a]!

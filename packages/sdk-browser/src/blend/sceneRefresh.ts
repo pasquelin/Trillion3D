@@ -18,6 +18,7 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { sameMatrixFloat32 } from '../../../math/src/matrix/matrixElements.ts'
 import { frontStageOf } from './frontStage.ts'
 import { wantsResponsive } from '../frame/prepare/responsiveTarget.ts'
+import { copyFadesOf } from '../frame/render/placementTables.ts'
 
 /**
  * Records and the encode plan, rebuilt after a scene change.
@@ -93,14 +94,16 @@ function writeBlendRecords(rt: WebgpuPagesRuntime, queue: GPUQueue, buffer: GPUB
     passes = 0
   const sky: BlendGpuItem[] = [],
     skyRanks: number[] = []
+  // A copy among the items: the session draws copies (`drawsCopies`), its words in this very write.
+  if (!vis.drawsCopies && items.some(itemIsCopy)) {
+    vis.drawsCopies = true
+    blendState.copyFades ??= copyFadesOf(rt)
+  }
   const words = blendState.itemWords,
     fades = copyFadesOfRecords(blendState)
   for (let i = 0; i < items.length; i++) {
     const item = items[i]
     const needs = writeBlendItemRecord(packed, blendState.itemInts, i, item, vis, words)
-    // A copy of a model's instances: the session draws copies from now on (`drawsCopies`), and the
-    // copies' records carry its words.
-    if (!vis.drawsCopies && itemIsCopy(item)) vis.drawsCopies = true
     if (fades) writeItemCopy(packed, blendState.itemInts, i * words, item, fades)
     item.lobed = (needs & ITEM_NEEDS.lobed) !== 0
     const pass = needs >> ITEM_NEEDS.passShift
