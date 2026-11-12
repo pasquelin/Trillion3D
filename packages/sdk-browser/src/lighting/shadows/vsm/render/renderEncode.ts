@@ -367,11 +367,12 @@ function encodeCandidates(
   ctx: VsmRenderContext,
   lists: RenderListGroups,
   world: GPUBindGroup,
-  { descent, info, lights, views }: VsmRasterDescent,
+  raster: VsmRasterDescent,
   occlusion: GPUBindGroup,
 ) {
-  encodeVsmDescent(pass, descent, info, { lights, views }, occlusion)
-  encodeCasters(pass, ctx, lists, world, descent, ctx.candidatesDone)
+  // The frame's lights and views are the extent the descent is encoded for.
+  encodeVsmDescent(pass, raster.descent, raster.info, raster, occlusion)
+  encodeCasters(pass, ctx, lists, world, raster.descent, ctx.candidatesDone)
 }
 
 /** The candidates' kernel over the pages the descent listed — dispatched on the argument it armed —,
@@ -641,7 +642,7 @@ interface ViewPassWork {
   readonly scene: Pick<VsmRenderScene, 'decode'>
   readonly args: GPUBuffer
   readonly lights: number
-  readonly descent: VsmRasterDescent & { viewBase: number }
+  readonly descent: VsmRasterDescent
   readonly occlusion?: VsmRasterOcclusion
   readonly culls: VsmRenderCullPipes
   readonly tessellation: VsmRenderScene['tessellation']
@@ -780,7 +781,7 @@ export function vsmEncodeRaster(
     throttle,
   }: { passes: number; mostMaps: number; lights: number; throttle?: VsmThrottleState },
   empty: boolean,
-  descent: VsmRasterDescent & { viewBase: number },
+  descent: VsmRasterDescent,
   occlusion?: VsmRasterOcclusion,
   atlas?: { raster: AtlasRaster; res: VsmResources; frame: AtlasFrame },
 ) {
@@ -788,7 +789,7 @@ export function vsmEncodeRaster(
   const twoPass = !!occlusion?.twoPass && !!groups.tables.occlusion
   // The throttle's counts are the frame's: cleared here, kept by every pass.
   encoder.clearBuffer(counts, 0, vsmCountWords(throttle?.feedbackWords) * 4)
-  clearVsmDescent(encoder, descent.descent, descent.viewBase)
+  clearVsmDescent(encoder, descent.descent)
   if (empty) {
     encodeCountOnly(encoder, ctx, groups, world, descent)
     return
