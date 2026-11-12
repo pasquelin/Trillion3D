@@ -21,18 +21,11 @@ import {
   CAPTURE_DIFFUSE_LAYOUT,
 } from './captureWgsl.ts'
 
-/**
- * THE PIPELINES OF A REFLECTION CAPTURE'S OWN PASSES, asked at once, off the frame: the face copy and the three diffuse programs
- * (`captureWgsl.ts`), and the cube passes every capture shares with the sky light's (`cubeFilterStages`): the mips, the roughness filter and the harmonics' sum.
- */
-export function createReflectionCapturePipelines(
-  device: GPUDevice,
-  failed: (error: unknown) => void,
-) {
+/** The groups of a capture's face copy — the lit image, its sampler and depth; the copy's block — and of its diffuse programs. */
+function captureLayouts(device: GPUDevice) {
   const FRAGMENT = GPUShaderStage.FRAGMENT
-  const { draw, compute } = askedPipelines(device, failed)
   const layout = (entries: GPUBindGroupLayoutEntry[]) => device.createBindGroupLayout({ entries })
-  const layouts = {
+  return {
     scene: layout([
       computeTextureEntry(0, 'float', '2d', FRAGMENT),
       computeSamplerEntry(1, 'filtering', FRAGMENT),
@@ -52,6 +45,23 @@ export function createReflectionCapturePipelines(
       computeStorageTextureEntry(3, SKY_LIGHT_CUBE_FORMAT, 'write-only', '2d-array'),
     ]),
   }
+}
+
+/**
+ * THE PIPELINES OF A REFLECTION CAPTURE'S OWN PASSES, compiled off the frame: the face copy and the three diffuse programs
+ * (`captureWgsl.ts`), and the cube passes every capture shares with the sky light's (`cubeFilterStages`): the mips, the roughness filter and the harmonics' sum.
+ * Made while the session loads, they are asked — its first image waits for them —; made after it, a capture added later, they are started, no frame held
+ * (`askedPipelines`' `swaps`): no capture is drawn while one of them (`all`) compiles (`ReflectionCaptures.due`), the surfaces reading the stand-in of no
+ * capture meanwhile, and `landed` is called once they all settled, the view drawn again — its image submitted, the capture made.
+ */
+export function createReflectionCapturePipelines(
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+  landed: () => void,
+) {
+  const made = askedPipelines(device, failed, true)
+  const { draw, compute } = made
+  const layouts = captureLayouts(device)
   const copyModule = device.createShaderModule({
     label: 'Trillion3D reflection capture copy',
     code: CAPTURE_COPY_CODE,
@@ -63,7 +73,7 @@ export function createReflectionCapturePipelines(
   const diffuse = (entry: string, label: string) =>
     compute(diffuseModule, layouts.diffuse, entry, label)
   const cubeLayouts = cubeFilterLayouts(device)
-  return {
+  const own = {
     layouts,
     cube: { layouts: cubeLayouts, pipelines: cubeFilterStages(device, compute, cubeLayouts) },
     copy: draw(
@@ -80,6 +90,11 @@ export function createReflectionCapturePipelines(
     ),
     halve: diffuse(CAPTURE_DIFFUSE_ENTRIES.halve, 'Trillion3D reflection capture halve'),
   }
+  // Every pipeline a capture is drawn with: none is drawn before they are all compiled.
+  const all = [own.copy, own.sh, own.reference, own.halve, ...Object.values(own.cube.pipelines)]
+  // Started after the first image (`compiling`): heard once all settled, as no frame waits for them.
+  if (made.compiling()) void Promise.allSettled(all.map((p) => p.prepare())).then(landed)
+  return { ...own, all }
 }
 
 /** What `createReflectionCapturePipelines` made. */
