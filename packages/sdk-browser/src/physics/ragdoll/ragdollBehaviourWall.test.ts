@@ -13,42 +13,33 @@ import {
   centreOf as partCentre,
   dot,
   FRONT,
+  G,
   lowestOf,
-  made,
   minus,
-  personJoints,
   STEP,
-  tune,
-  watch,
+  type World,
 } from './ragdollBehaviour.fixture.ts'
-import { n, reader, seconds } from './ragdollBehaviourBody.fixture.ts'
+import { at, n, seconds } from './ragdollBehaviourBody.fixture.ts'
+import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 import { evenedMasses } from './ragdollMeasures.ts'
-import { centreOf, heard, shove } from './ragdollReflexes.fixture.ts'
+import { FELLS, heard, massCentre, shove } from './ragdollReflexes.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
-/** The wall's near face and far face (`z`), 0.5 m ahead of the soles, 0.2 m thick; the shove on
- *  the trunk, N·s, that loses the balance forward (`ragdollBalance.test.ts`). */
+/** The wall's near face and far face (`z`), 0.5 m ahead of the soles, 0.2 m thick. */
 const NEAR = -0.5
 const FAR = -0.7
-const PUSH = 180
+/** A wall `height` high between them. */
+const wall = (height: number) => (world: World) =>
+  void block(world, [3, height, NEAR - FAR], [0, height / 2, (NEAR + FAR) / 2])
 
-/** The humanoid shoved into a wall `height` high with `overWall`, run 2.5 s: its status and its
- *  centre of mass's `z` at the end. */
+/** The humanoid shoved into a wall `height` high with `overWall` (`FELLS`: its balance lost
+ *  forward), run 2.5 s: its status and its centre of mass's `z` at the end. */
 async function intoWall(height: number, overWall: number) {
-  const world = await ragdollWorld()
-  block(world, [3, height, NEAR - FAR], [0, height / 2, (NEAR + FAR) / 2])
-  const { ragdoll, id } = made(world, [0, 0, 0], { asset: personJoints })
-  ragdoll.reflexes = { overWall, getUp: 0 }
-  ragdoll.mode = 'active'
-  const run = watch(world, id)
-  run.run(30)
-  shove(ragdoll, FRONT, PUSH)
+  const { ragdoll, run } = await standingBody({ scene: wall(height), reflexes: { overWall } })
+  shove(ragdoll, FRONT, FELLS)
   run.run(150)
-  return { run, z: centreOf(ragdoll).z }
+  return { run, z: massCentre(ragdoll).z }
 }
-
-const at = (frame: number | undefined) =>
-  frame === undefined ? 'never' : `${(frame * STEP).toFixed(2)} s`
 
 test('its balance lost against a 0.9 m wall, it goes over: its centre past the far face within 2.5 s', async () => {
   const { run, z } = await intoWall(0.9, 1)
@@ -116,20 +107,14 @@ function aboutTop(now: Vector3[], before: Vector3[], masses: number[], top: XYZL
 /** The humanoid shoved over the low wall, `overWall.spin` at `spin`: frame by frame from the
  *  shove, its motion about the top (`aboutTop`) and whether it goes over the wall. */
 async function overLowWall(spin: number) {
-  const world = await ragdollWorld()
-  block(world, [3, LOW_WALL, NEAR - FAR], [0, LOW_WALL / 2, (NEAR + FAR) / 2])
-  const { ragdoll, id } = made(world, [0, 0, 0], { asset: personJoints })
-  tune(world, id, { overWall: { spin } })
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  const run = reader(world, id)
-  run.run(30)
+  const tuning = { overWall: { spin } }
+  const { ragdoll, run } = await standingBody({ scene: wall(LOW_WALL), tuning })
   const masses = evenedMasses(ragdoll.asset)
   const top = { x: 0, y: LOW_WALL, z: NEAR }
   const places = () => ragdoll.parts.map((_, k) => partCentre(ragdoll, k))
   let before = places()
   const frames: (ReturnType<typeof aboutTop> & { over: boolean })[] = []
-  shove(ragdoll, FRONT, PUSH)
+  shove(ragdoll, FRONT, FELLS)
   run.run(150, () => {
     const now = places()
     frames.push({ ...aboutTop(now, before, masses, top), over: run.has(S.overWall) })
@@ -177,17 +162,14 @@ const HIGH_WALL = 1.05
 const REST_RUN = 7
 
 test('lying against a wall it could not get over, it goes over it no more: never over a wall and at rest at once', async () => {
-  const world = await ragdollWorld()
-  block(world, [3, HIGH_WALL, NEAR - FAR], [0, HIGH_WALL / 2, (NEAR + FAR) / 2])
-  const { ragdoll, id } = made(world, [0, 0, 0], { asset: personJoints })
   // Its way over kept as long as the tuning allows (`overWall.time` at its most, 5 s): what ends it
   // here is its lying.
-  tune(world, id, { overWall: { spin: 0, push: 0, time: 5 } })
-  ragdoll.reflexes = { getUp: 0, writhe: 0 }
-  ragdoll.mode = 'active'
-  const run = reader(world, id)
-  run.run(30)
-  shove(ragdoll, FRONT, PUSH)
+  const { ragdoll, run } = await standingBody({
+    scene: wall(HIGH_WALL),
+    tuning: { overWall: { spin: 0, push: 0, time: 5 } },
+    reflexes: { writhe: 0 },
+  })
+  shove(ragdoll, FRONT, FELLS)
   let both = 0
   run.run(Math.round(REST_RUN / STEP), () => {
     if (run.has(S.overWall) && run.has(S.rested)) both++
@@ -219,7 +201,7 @@ const FALL_LONGEST = 3
 /** The seconds it may take to come to rest once landed: its arms, the brace let go of, hang from
  *  its shoulders and swing, a relaxed arm's swing damped within two of its periods — 2π·√(2L / 3g)
  *  for a 0.6 m arm, 1.3 s — then still for the module's rest time, 0.5 s. */
-const SWING_DIES = 2 * 2 * Math.PI * Math.sqrt((2 * 0.6) / (3 * 9.81)) + 0.5
+const SWING_DIES = 2 * 2 * Math.PI * Math.sqrt((2 * 0.6) / (3 * G)) + 0.5
 
 // Realism: a body come to rest across a wall, a rail or a car's bonnet — its pelvis as high as it
 // stood — has fallen as surely as one on the ground: it lies there at rest, able to get up.
@@ -230,7 +212,7 @@ test('laid limp across a 0.9 m wall, it comes to rest draped over it: it has fal
   const told = heard(ragdoll)
   world.run(2)
   // Standing, its centre of mass's height: how far from its soles along its length it lies.
-  const along = centreOf(ragdoll).y
+  const along = massCentre(ragdoll).y
   block(world, [3, HIP_WALL, NEAR - FAR], [0, HIP_WALL / 2, -along])
   // Face down along `FRONT`, its soles at z 0, its centre over the wall's middle, its belly on it.
   model.quaternion.set(-Math.SQRT1_2, 0, 0, Math.SQRT1_2)

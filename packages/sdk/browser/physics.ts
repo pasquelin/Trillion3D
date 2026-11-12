@@ -46,6 +46,7 @@ export {
   tuningSpec,
 } from '../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 export type {
+  RagdollBodyMeasures,
   RagdollMeasures,
   RagdollTuningGroup,
   RagdollTuningPatch,
@@ -92,6 +93,7 @@ export type {
   RagdollGrabOptions,
   RagdollGuides,
   RagdollHelperColours,
+  RagdollJointPose,
   RagdollOptions,
   RagdollPartControl,
   RagdollPerformParams,
@@ -99,6 +101,9 @@ export type {
   RagdollPickKind,
   RagdollReflexes,
   RagdollShotReactions,
+  RagdollStaged,
+  RagdollStageOptions,
+  RagdollStageWorld,
   RagdollTuning,
   RagdollWeapon,
 } from '../../sdk-browser/src/physics/ragdoll/ragdollTypes.ts'
@@ -155,6 +160,15 @@ export type {
   RagdollShotArms,
   RagdollShotName,
 } from '../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
+export {
+  RAGDOLL_STAGING,
+  stagingValues,
+} from '../../sdk-core/src/physics/ragdoll/ragdollStaging.ts'
+export type {
+  RagdollStagingGroup,
+  RagdollStagingPatch,
+  RagdollStagingValues,
+} from '../../sdk-core/src/physics/ragdoll/ragdollStaging.ts'
 export type {
   RagdollAsset,
   RagdollJoint,

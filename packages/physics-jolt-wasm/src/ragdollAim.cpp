@@ -17,20 +17,9 @@ namespace trillion {
 
 namespace {
 
-/// The aiming shoulder's, elbow's and wrist's muscle, multiples of the page's.
-constexpr float AIM_ARM = 2.5f, AIM_ELBOW = 2.0f, AIM_WRIST = 2.5f;
-/// The supporting arm's.
-constexpr float SUPPORT_ARM = 2.0f, SUPPORT_ELBOW = 1.5f;
-/// How far round a shoulder points its arm from its own way out — ahead, turned halfway to its
-/// side —, radians: across the chest past the front, straight up and down, out past its side to
-/// some thirty degrees behind it, a shoulder's own range: never round behind the back.
-constexpr float AIM_CONE = 1.45f;
-/// The least a hand is held out for a point near it, a share of its arm's length.
-constexpr float AIM_NEAREST = 0.3f;
-/// How far off its shoulder-to-wrist line an animated elbow stands, a share of its upper arm,
-/// below which the animation holds the arm straight; and how far across that line a way must
-/// reach, a sine, to name a side.
-constexpr float ELBOW_BENT = 0.05f;
+/// How far across its shoulder-to-wrist line a way must reach, a sine, to name a side the elbow
+/// bends to: nearer the line, none.
+constexpr float SIDE_NAMED = 0.05f;
 
 /// A weapon's frame in the world now; false when its body is gone or it names none.
 bool weaponFrame(const Weapon &weapon, Vec3 &position, Quat &turn) {
@@ -67,7 +56,7 @@ Hold aimedWrist(const Rig &rig, const Arm &arm, Vec3 shoulder, Vec3 way, Vec3 ta
   Hold hold{shoulder + way * out, Vec3::sZero()};
   if (r.head < 0 || shouldered) return hold;
   const RagdollPartState &head = rig.parts[r.head];
-  Vec3 eye = pose == Pose::Aimed ? aimedAt(head, head.centre) : head.nowCentre;
+  Vec3 eye = centreAs(head, pose);
   Vec3 line = (target - eye).NormalizedOr(way), off = eye - shoulder;
   if (arm.hand < 0) {
     Vec3 centre = shoulder + way * arm.lowerLength, near = eye + line * (centre - eye).Dot(line) - centre;
@@ -82,20 +71,21 @@ Hold aimedWrist(const Rig &rig, const Arm &arm, Vec3 shoulder, Vec3 way, Vec3 ta
 }
 
 /// The side `arm`'s elbow bends out to from the line from its shoulder along `reach`: the side it
-/// stands to in the animation — off the animation's own line; where the animation holds the arm
-/// straight, the side its joint bends it to, away from where its forearm bends about its hinge
-/// (`Arm::hinge`) as the animation turns the upper arm; for an elbow that bends both ways, `back`,
-/// else down —, carried round onto `reach` by the least turn, as its upper arm is turned the least
-/// from the animation's: the side its joint bends it to, its upper arm untwisted.
+/// stands to in the animation — off the animation's own line by `aim.elbowBent` of its upper arm or
+/// more; where the animation holds the arm straighter, the side its joint bends it to, away from
+/// where its forearm bends about its hinge (`Arm::hinge`) as the animation turns the upper arm; for
+/// an elbow that bends both ways, `back`, else down —, carried round onto `reach` by the least turn,
+/// as its upper arm is turned the least from the animation's: the side its joint bends it to, its
+/// upper arm untwisted.
 Vec3 elbowSide(const Rig &rig, const Arm &arm, Vec3 reach, Vec3 back, Vec3 up) {
   const RagdollPartState &upper = rig.parts[arm.upper], &lower = rig.parts[arm.lower];
   Vec3 shoulder = clipAt(upper, upper.joint), elbow = clipAt(lower, lower.joint) - shoulder;
   Vec3 line = (clipAt(lower, lower.tip) - shoulder).NormalizedOr(reach);
   Vec3 bent = elbow - line * elbow.Dot(line);
-  if (bent.Length() >= ELBOW_BENT * arm.upperLength) return Quat::sFromTo(line, reach) * bent;
+  if (bent.Length() >= rig.tuned[TUNE_AIM_ELBOW_BENT] * arm.upperLength) return Quat::sFromTo(line, reach) * bent;
   if (arm.oneWay) bent = upper.atTurn * (upper.tip - upper.joint).NormalizedOr(Vec3::sAxisY()).Cross(arm.hinge);
   else bent = back - line * back.Dot(line);
-  if (bent.Length() < ELBOW_BENT) bent = line * up.Dot(line) - up;
+  if (bent.Length() < SIDE_NAMED) bent = line * up.Dot(line) - up;
   return Quat::sFromTo(line, reach) * bent;
 }
 
@@ -149,11 +139,11 @@ Quat withinTwist(const RagdollPartState &part, Quat parentTurn, Quat turn, Quat 
 /// Turns `arm`'s hand, its wrist at `wrist`, so that its line passes through `point`, a weapon with
 /// a support held level; a weapon's line starts off the wrist and moves with the turn, so it is found
 /// twice. Its forearm takes the turn about its own axis as far as its joint lets it (`withinTwist`)
-/// — a forearm turns the hand over —, its wrist bends the rest.
+/// — a forearm turns the hand over —, its wrist bends the rest, at `aim.wrist` of the page's muscle.
 void turnHand(Rig &rig, const Arm &arm, Vec3 wrist, const Line &line, Vec3 point, Vec3 up, Pose pose) {
   RagdollPartState &hand = rig.parts[arm.hand], &lower = rig.parts[arm.lower];
   const RagdollPartState &upper = rig.parts[lower.parent];
-  Quat upperTurn = pose == Pose::Aimed ? upper.aimTurn : upper.nowTurn;
+  Quat upperTurn = turnAs(upper, pose);
   Quat forearm = pose == Pose::Aimed ? lower.aimTurn : (upperTurn * lower.local).Normalized();
   Quat from = pose == Pose::Aimed ? hand.aimTurn : (lower.nowTurn * hand.local).Normalized(), turn = from;
   for (int k = 0; k < 2; ++k) {
@@ -172,20 +162,21 @@ void turnHand(Rig &rig, const Arm &arm, Vec3 wrist, const Line &line, Vec3 point
     lower.local = (upperTurn.Conjugated() * rolled).Normalized();
     hand.local = (rolled.Conjugated() * turn).Normalized();
   }
-  hand.driveMuscle = std::max(hand.driveMuscle, hand.muscle * AIM_WRIST);
+  tone(hand, rig.tuned[TUNE_AIM_WRIST]);
 }
 
-/// The other hand of arm `s` — on side `side` — on the support of `weapon`, its body at `held`
-/// turned `heldTurn`, its tip there, unless that hand aims elsewhere of its own (`supportsAim`) or
-/// is not free (`handFree`).
-void supportWeapon(Rig &rig, int s, const Weapon &weapon, Vec3 held, Quat heldTurn, Vec3 side, Vec3 up, Pose pose) {
+/// The other hand of arm `s` on the support of `weapon`, its body at `held` turned `heldTurn`, its
+/// tip there, its elbow out as a gripping arm's (`elbowPole`), at `aim.supportArm` and
+/// `aim.supportElbow` of the page's muscle, unless that hand aims elsewhere of its own
+/// (`supportsAim`) or is not free (`handFree`).
+void supportWeapon(Rig &rig, int s, const Weapon &weapon, Vec3 held, Quat heldTurn, Vec3 up, Pose pose) {
   const Targets &t = rig.reflexes.targets;
   const Arm &other = rig.reflexes.arms[1 - s];
   if (((t.aims & handBit(1 - s)) && !supportsAim(t, 1 - s)) || !handFree(rig, 1 - s)) return;
   Vec3 hold = held + heldTurn * weapon.support, from = shoulderOf(rig, other, pose);
   Vec3 back = (from - hold).NormalizedOr(-t.aimWay[s]) * other.handLength;
-  Vec3 wrist = wristFrom(rig, other, from, hold + back, -side * 0.5f - up, pose, 0.98f);
-  toneArm(rig, other, SUPPORT_ARM, SUPPORT_ELBOW);
+  Vec3 wrist = wristFrom(rig, other, from, hold + back, elbowPole(rig, 1 - s, pose, up), pose, rig.tuned[TUNE_AIM_STRAIGHT]);
+  toneArm(rig, other, rig.tuned[TUNE_AIM_SUPPORT_ARM], rig.tuned[TUNE_AIM_SUPPORT_ELBOW]);
   if (other.hand >= 0) turnHand(rig, other, wrist, lineOf(rig, other, weapon, false, held, heldTurn), hold, up, pose);
 }
 
@@ -195,10 +186,10 @@ bool sweepArm(Rig &rig, int s, Vec3 want, float dt) {
   Targets &t = rig.reflexes.targets;
   if (!t.aiming[s]) {
     const Arm &arm = rig.reflexes.arms[s];
-    const RagdollPartState &upper = rig.parts[arm.upper], &lower = rig.parts[arm.lower];
+    const RagdollPartState &upper = rig.parts[arm.upper];
     t.aiming[s] = true;
     t.aimSpeed[s] = 0;
-    t.aimWay[s] = (nowAt(lower, lower.tip) - nowAt(upper, upper.joint)).NormalizedOr(want);
+    t.aimWay[s] = (wristNow(rig, arm) - nowAt(upper, upper.joint)).NormalizedOr(want);
   }
   Vec3 axis;
   float left, fastest = rig.tuned[TUNE_AIM_SPEED], rise = fastest / rig.tuned[TUNE_AIM_RISE];
@@ -218,17 +209,15 @@ bool aimArm(Rig &rig, int s, Vec3 point, Vec3 up, float dt, Pose pose) {
   Vec3 shoulder = shoulderOf(rig, arm, pose), want = point - shoulder;
   float far = want.Length();
   if (far < 1e-4f) return true;
-  const RagdollPartState &pelvis = rig.parts[r.pelvis];
-  Quat trunk = pose == Pose::Aimed ? pelvis.aimTurn : pelvis.nowTurn;
-  Vec3 front = trunk * r.front, side = trunk * r.right * (s ? 1.0f : -1.0f);
-  // The point, no further round than its shoulder points.
-  Vec3 way = withinCone(want / far, (front + side).NormalizedOr(front), AIM_CONE), target = shoulder + way * far;
+  Vec3 front = frontAs(rig, pose), side = rightAs(rig, pose) * signOf(s);
+  // The point, no further round than its shoulder points (`aim.cone`).
+  Vec3 way = withinCone(want / far, (front + side).NormalizedOr(front), rig.tuned[TUNE_AIM_CONE]), target = shoulder + way * far;
   // The wrist is held out at arm's length, drawn in when the other hand holds the weapon too, and
-  // for a point nearer than the hand would reach past it.
+  // for a point nearer than the hand would reach past it — no nearer than `aim.nearest` of its arm.
   const Weapon &weapon = t.weapons[s];
-  float length = arm.upperLength + arm.lowerLength;
-  float out = std::min(rig.tuned[weapon.supported ? TUNE_AIM_SHOULDERED : TUNE_AIM_REACH], 0.98f * length);
-  out = std::min(out, std::max(far - arm.handLength, AIM_NEAREST * length));
+  float length = armOf(arm), nearest = rig.tuned[TUNE_AIM_NEAREST], straight = rig.tuned[TUNE_AIM_STRAIGHT];
+  float out = std::min(rig.tuned[weapon.supported ? TUNE_AIM_SHOULDERED : TUNE_AIM_REACH], straight * length);
+  out = std::min(out, std::max(far - arm.handLength, nearest * length));
   Hold hold = aimedWrist(rig, arm, shoulder, way, target, out, weapon.supported, pose);
   // The arm and what it holds sweep as one about the shoulder from where its wrist points toward
   // there, its elbow bent to the side its joint bends it to.
@@ -242,11 +231,11 @@ bool aimArm(Rig &rig, int s, Vec3 point, Vec3 up, float dt, Pose pose) {
     Vec3 across = t.aimWay[s].Cross(up);
     if (!across.IsNearZero(1e-6f))
       swept = (Quat::sRotation(across.Normalized(), rig.tuned[TUNE_RECOIL_CLIMB] * back / held) * swept).Normalized();
-    reach *= std::max(held - back, std::min(held, AIM_NEAREST * length)) / held;
+    reach *= std::max(held - back, std::min(held, nearest * length)) / held;
   }
   Vec3 pole = arm.hand < 0 ? swept * hold.pole : elbowSide(rig, arm, t.aimWay[s], -front, up);
-  Vec3 wrist = wristFrom(rig, arm, shoulder, shoulder + swept * reach, pole, pose, 0.98f);
-  toneArm(rig, arm, AIM_ARM, AIM_ELBOW);
+  Vec3 wrist = wristFrom(rig, arm, shoulder, shoulder + swept * reach, pole, pose, straight);
+  toneArm(rig, arm, rig.tuned[TUNE_AIM_ARM], rig.tuned[TUNE_AIM_ELBOW]);
   Vec3 held = Vec3::sZero();
   Quat heldTurn = Quat::sIdentity();
   bool armed = weaponFrame(weapon, held, heldTurn);
@@ -262,7 +251,7 @@ bool aimArm(Rig &rig, int s, Vec3 point, Vec3 up, float dt, Pose pose) {
     held = aimedAt(bearer, into * (held - bearer.now));
     heldTurn = (bearer.aimTurn * into * heldTurn).Normalized();
   }
-  supportWeapon(rig, s, weapon, held, heldTurn, side, up, pose);
+  supportWeapon(rig, s, weapon, held, heldTurn, up, pose);
   return reached;
 }
 

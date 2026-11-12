@@ -1,14 +1,13 @@
 //! What a bone's name says of it: a role in a body and a side, or a bone that gives its vertices
 //! to its parent (a finger, a toe, an eye, the jaw, a clavicle, a helper). The name is cut into
 //! words — at separators, at a lower case letter followed by a capital, at a capital followed by
-//! a lower case letter after capitals, between letters and digits —, after the namespace Mixamo
-//! and an FBX path put before a colon or a bar (`mixamorig:LeftArm`, `Armature|Hips`); the words
+//! a lower case letter after capitals, between letters and digits —, after the namespace and the
+//! FBX path a file puts before a colon or a bar (`mixamorig:LeftArm`, `Armature|Hips`); the words
 //! naming a side (`l`, `left`, `r`, `right`) are taken out, as are those of a rig's prefix
 //! (`DEF`, `Bip01`, `CC_Base`, `J_Bip`) and the numbers, and the rest, joined, is matched. It
-//! reads Mixamo (`LeftForeArm`, `LeftUpLeg`, `LeftLeg`), Unreal's mannequin (`upperarm_l`,
-//! `calf_twist_01_l`, `ball_l`), Blender and Rigify (`forearm.L`, `DEF-shin.R`), Character
-//! Creator (`CC_Base_L_Upperarm`), VRM (`J_Bip_L_LowerLeg`), 3ds Max's Biped
-//! (`Bip01 L Forearm`) and Daz (`lShldrBend`, `lThighTwist`).
+//! reads `LeftForeArm`, `LeftUpLeg` and `LeftLeg`, Unreal's mannequin (`upperarm_l`,
+//! `calf_twist_01_l`, `ball_l`), `forearm.L` and `DEF-shin.R`, `CC_Base_L_Upperarm`,
+//! `J_Bip_L_LowerLeg`, `Bip01 L Forearm`, `lShldrBend` and `lThighTwist`.
 
 /// What a part is in a body: the contract's roles (`RagdollRole`), in its order, so a role's rank
 /// is its name's in `abi::RAGDOLL_ROLES`.
@@ -25,6 +24,12 @@ pub(super) enum Role {
     Thigh,
     Calf,
     Foot,
+    /// A creature's (`roles/topology/animal.rs`): a tail's, a wing's, a front and a hind leg's
+    /// parts, each limb a chain of parts of its role from the body out.
+    Tail,
+    Wing,
+    ForeLeg,
+    HindLeg,
     Other,
 }
 
@@ -35,9 +40,18 @@ impl Role {
     }
 
     /// Whether a body has one of it a side: a part named as its parent part joins it (a twist
-    /// bone, a second neck bone). Spine bones stay apart, each a part.
+    /// bone, a second neck bone). Spine bones stay apart, each a part, as do a creature's limbs'.
     pub(super) fn single(self) -> bool {
-        !matches!(self, Role::Spine | Role::Chest | Role::Other)
+        !matches!(
+            self,
+            Role::Spine
+                | Role::Chest
+                | Role::Tail
+                | Role::Wing
+                | Role::ForeLeg
+                | Role::HindLeg
+                | Role::Other
+        )
     }
 
     /// Whether a bone below one named so gives its vertices to it: a skull takes its eyes, jaw,
@@ -50,8 +64,14 @@ impl Role {
     pub(super) fn central(self) -> bool {
         matches!(
             self,
-            Role::Pelvis | Role::Spine | Role::Chest | Role::Neck | Role::Head
+            Role::Pelvis | Role::Spine | Role::Chest | Role::Neck | Role::Head | Role::Tail
         )
+    }
+
+    /// Whether it is a creature's wing or leg: a limb of three hinges (`hinges.rs`), of one side
+    /// whole.
+    pub(super) fn hinged(self) -> bool {
+        matches!(self, Role::Wing | Role::ForeLeg | Role::HindLeg)
     }
 }
 
@@ -62,8 +82,8 @@ pub(super) enum Kind {
     Fold,
     /// A role.
     Part(Role),
-    /// A leg alone: the calf under a thigh or a calf (Mixamo's `LeftLeg`, Maya HumanIK's
-    /// `LeftLegRoll`), the thigh elsewhere.
+    /// A leg alone: the calf under a thigh or a calf (`LeftLeg`, `LeftLegRoll`), the thigh
+    /// elsewhere.
     Leg,
     /// A hip: the pelvis unsided, the thigh sided.
     Hip,
@@ -118,6 +138,15 @@ const FOLD_PARTS: [&str; 18] = [
     "corrective",
     "weapon",
     "socket",
+];
+/// Words naming a creature's limb, on any body, matched whole before any part of a joined name:
+/// a `Wing_L` or a `tail_03` is one, a swing, a ponytail or a coattail stays what the rest of its
+/// name says.
+const LIMB_WORDS: [(&str, Role); 4] = [
+    ("tail", Role::Tail),
+    ("tails", Role::Tail),
+    ("wing", Role::Wing),
+    ("wings", Role::Wing),
 ];
 /// Parts of a joined name and the role each names, matched in this order: an armature is no arm.
 const ROLE_PARTS: [(&str, Kind); 35] = [
@@ -219,12 +248,16 @@ pub(super) fn read(name: &str) -> Named {
     let joined = kept.concat();
     let folds = kept.iter().any(|w| FOLD_WORDS.contains(w))
         || FOLD_PARTS.iter().any(|part| joined.contains(part));
-    let role = ROLE_PARTS.iter().find(|(part, _)| joined.contains(part));
+    let limb = LIMB_WORDS.iter().find(|(word, _)| kept.contains(word));
+    let role = limb.map(|&(_, role)| Kind::Part(role)).or_else(|| {
+        let part = ROLE_PARTS.iter().find(|(part, _)| joined.contains(part));
+        part.map(|&(_, kind)| kind)
+    });
     let kind = match role {
         _ if folds => Kind::Fold,
-        // A pelvis half (Rigify's `DEF-pelvis.L`) gives its vertices to the hips above it.
-        Some((_, Kind::Part(Role::Pelvis))) if side != 0 => Kind::Fold,
-        Some(&(_, kind)) => kind,
+        // A pelvis half (`DEF-pelvis.L`) gives its vertices to the hips above it.
+        Some(Kind::Part(Role::Pelvis)) if side != 0 => Kind::Fold,
+        Some(kind) => kind,
         // A twist or roll bone no limb's name names follows its parent.
         None if kept.iter().any(|w| ["twist", "roll"].contains(w)) => Kind::Fold,
         None => Kind::Part(Role::Other),

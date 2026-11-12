@@ -5,7 +5,7 @@ use super::*;
 use crate::compiler::source::node_transform::world_matrices;
 
 /// The frame of `node` at rest: its origin and its unit axes, its scale left out.
-fn frame(gltf: &Value, node: usize) -> ([f64; 3], [[f64; 3]; 3]) {
+pub(super) fn frame(gltf: &Value, node: usize) -> ([f64; 3], [[f64; 3]; 3]) {
     let m = world_matrices(gltf).expect("worlds")[node];
     let unit = |v: [f64; 3]| v.map(|e| e / (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt());
     let x = unit([m[0], m[1], m[2]]);
@@ -19,7 +19,7 @@ fn frame(gltf: &Value, node: usize) -> ([f64; 3], [[f64; 3]; 3]) {
 }
 
 /// The direction `v` of the bone frame `frame`, in the model.
-fn in_model((_, axes): ([f64; 3], [[f64; 3]; 3]), v: [f64; 3]) -> [f64; 3] {
+pub(super) fn in_model((_, axes): ([f64; 3], [[f64; 3]; 3]), v: [f64; 3]) -> [f64; 3] {
     std::array::from_fn(|e| axes[0][e] * v[0] + axes[1][e] * v[1] + axes[2][e] * v[2])
 }
 
@@ -39,6 +39,21 @@ fn inside(part: &Value, (origin, axes): ([f64; 3], [[f64; 3]; 3]), p: [f64; 3]) 
     off <= part["radius"].as_f64().expect("radius") + 1e-4
 }
 
+/// The part among `parts` holding the vertices of the tube `owner`'s: its bone's, or the nearest
+/// above that is one.
+pub(super) fn holder<'a>(parts: &'a [(String, Value)], owner: &str) -> &'a (String, Value) {
+    let mut key = owner.to_string();
+    loop {
+        if let Some(found) = parts.iter().find(|(k, _)| *k == key) {
+            return found;
+        }
+        key = (body::bones().into_iter())
+            .find(|b| b.key == key)
+            .expect("a bone")
+            .parent;
+    }
+}
+
 #[test]
 fn capsules_hold_most_of_their_vertices() {
     for rig in RIGS {
@@ -46,18 +61,12 @@ fn capsules_hold_most_of_their_vertices() {
         let parts = parts(&body);
         let (mut held, mut all, mut own) = (0, 0, Vec::new());
         for (owner, points) in &body.tubes {
-            // The part holding a tube's vertices: its bone's, or the nearest above that is one.
-            let mut key = owner.clone();
-            let holder = loop {
-                if let Some(found) = parts.iter().find(|(k, _)| *k == key) {
-                    break found;
-                }
-                key = body::bones()
-                    .into_iter()
-                    .find(|b| b.key == key)
-                    .expect("a bone")
-                    .parent;
-            };
+            let holder = holder(&parts, owner);
+            // A foot's capsule rests on its sole, its round section leaving the flat sole's edges
+            // out: `a_foots_capsule_rests_on_its_sole_and_holds_its_foot` holds it.
+            if holder.1["role"] == "foot" {
+                continue;
+            }
             let frame = frame(&body.gltf, body.nodes[&holder.0]);
             let within = points
                 .iter()
@@ -77,6 +86,42 @@ fn capsules_hold_most_of_their_vertices() {
             share >= 0.85 && least >= 0.55,
             "{rig:?}: {share} of the vertices in their capsules, by segment {own:?}"
         );
+    }
+}
+
+#[test]
+fn a_foots_capsule_rests_on_its_sole_and_holds_its_foot() {
+    // The humanoid's foot, 9 cm wide and 8 cm deep with its toes, fits a capsule whose round
+    // section hangs 1.3 cm below the sole: grounded, the capsule's lowest point at rest is the
+    // sole, the lowest of the foot's and the toes' vertices, so the body stands on its soles.
+    for rig in RIGS {
+        let body = humanoid(rig);
+        let parts = parts(&body);
+        for (key, part) in parts.iter().filter(|(_, p)| p["role"] == "foot") {
+            let frame = frame(&body.gltf, body.nodes[key]);
+            let centre = in_model(frame, numbers(&part["center"]));
+            let axis = in_model(frame, rotate(numbers(&part["rotation"]), [0.0, 1.0, 0.0]));
+            let read = |field: &str| part[field].as_f64().expect(field);
+            let bottom = frame.0[1] + centre[1] - read("radius");
+            let lowest = bottom - read("halfHeight") * axis[1].abs();
+            let foot: Vec<[f64; 3]> = (body.tubes.iter())
+                .filter(|(owner, _)| holder(&parts, owner).0 == *key)
+                .flat_map(|(_, points)| points.iter().copied())
+                .collect();
+            let sole = foot.iter().map(|p| p[1]).fold(f64::INFINITY, f64::min);
+            assert!(
+                (lowest - sole).abs() < 1e-5,
+                "{rig:?} {key}: {lowest} m, its sole {sole} m"
+            );
+            // Its round section wider than the foot is deep leaves the sole's edges out; it still
+            // holds the foot it stands on.
+            let within = foot.iter().filter(|&&p| inside(part, frame, p)).count();
+            let share = within as f64 / foot.len() as f64;
+            assert!(
+                share >= 0.4,
+                "{rig:?} {key}: {share} of its vertices in its capsule"
+            );
+        }
     }
 }
 

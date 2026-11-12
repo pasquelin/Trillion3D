@@ -3,13 +3,10 @@
 // bench, in the air, and brace on nothing there.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
-import { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { shove } from './ragdollReflexes.fixture.ts'
-import type { Ragdoll } from './ragdollTypes.ts'
+import { block } from './ragdollBehaviour.fixture.ts'
+import { FELLS, handsOf, shove, standing } from './ragdollReflexes.fixture.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The bench along its fall (`-z`, its front), metres: its half width — its shoulders stand 0.18
@@ -19,8 +16,6 @@ const HALF = 0.06
 const TOP = 0.7
 const NEAR = -1
 const FAR = -2.4
-/** The shove that fells it forward, N·s (`ragdollBrace.test.ts`). */
-const HARD = 180
 /** How high a hand may stand over what is under it as it is told braced, metres: a frame of its
  *  fall, and its forearm's radius when it lies along what it touches. A hand at the height of the
  *  bench's top beside it stands some 0.5 m over the ground. */
@@ -28,18 +23,6 @@ const CLEARANCE = 0.2
 /** How far past the bench's edges, and below its top, a hand still counts as on it, metres: its
  *  forearm's radius and a frame of its fall — the module reads the hand a step before the page. */
 const EDGE = 0.07
-
-/** Where each forearm's far end — the humanoid's hand — stands now. */
-function hands(ragdoll: Ragdoll) {
-  return ragdoll.parts
-    .filter(({ role }) => role === 'lowerArm')
-    .map(({ index, position, quaternion }) =>
-      new Vector3(...ragdoll.asset.parts[index].center)
-        .multiplyScalar(2)
-        .applyQuaternion(quaternion)
-        .add(position),
-    )
-}
 
 /** The height of what stands under the point `p`: the bench's top over it, else the ground's. */
 const groundUnder = (p: Vector3) =>
@@ -49,18 +32,11 @@ const groundUnder = (p: Vector3) =>
 
 test('braced only with a hand down: falling onto a bench, hands in the air beside it brace not', async () => {
   const world = await ragdollWorld()
-  const bench = new Mesh(box(2 * HALF, TOP, NEAR - FAR), new Material('meshStandard'))
-  bench.position.set(0, TOP / 2, (NEAR + FAR) / 2)
-  bench.physics = 'static'
-  world.scene.add(bench)
-  const { ragdoll } = world.place()
-  ragdoll.reflexes = { getUp: 0 }
+  block(world, [2 * HALF, TOP, NEAR - FAR], [0, TOP / 2, (NEAR + FAR) / 2])
+  const { ragdoll } = await standing({ world, reflexes: { getUp: 0 }, frames: 20 })
   let braced = false
   ragdoll.on('braced', () => void (braced = true))
-  world.run(2)
-  ragdoll.mode = 'active'
-  world.run(20)
-  shove(ragdoll, [0, 0, -1], HARD)
+  shove(ragdoll, [0, 0, -1], FELLS)
   let told = 0,
     highest = 0
   for (let f = 0; f < 150; f++) {
@@ -68,7 +44,7 @@ test('braced only with a hand down: falling onto a bench, hands in the air besid
     if (!braced) continue
     braced = false
     told++
-    const over = minOf(hands(ragdoll).map((hand) => hand.y - groundUnder(hand)))
+    const over = minOf(handsOf(ragdoll).map((hand) => hand.y - groundUnder(hand)))
     highest = Math.max(highest, over)
   }
   assert.ok(

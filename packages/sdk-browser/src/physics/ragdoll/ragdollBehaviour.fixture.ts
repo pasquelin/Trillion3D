@@ -5,9 +5,8 @@
  * state words (`RAGDOLL_STATE_WORDS`). Lengths in metres, a frame one fixed step.
  */
 import { NO_INDEX } from '../../../../math/src/constants.ts'
-import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import { OP } from '../../../../sdk-core/src/physics/layout.ts'
-import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
+import { GRAVITY_PRESETS, PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   writeRagdollShot,
@@ -18,7 +17,6 @@ import {
   PART_POSE_WORDS,
   RAGDOLL_SHOT_ARMS,
   RAGDOLL_STATE_WORDS,
-  RAGDOLL_STATUS,
   RAGDOLL_TARGET,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import {
@@ -34,8 +32,12 @@ import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
+import { engineIdOf } from '../simulatedIds.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { taken, type Written } from './ragdollWords.fixture.ts'
+import { capsulePart } from './ragdollModel.fixture.ts'
+import { personJoints } from './ragdollPerson.fixture.ts'
+import { commandsOf, type Written } from './ragdollWords.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 export type World = Awaited<ReturnType<typeof ragdollWorld>>
@@ -45,47 +47,49 @@ export const STEP = PHYSICS_STEP
  *  capsules' ends, 1.8 m under its head's top; a leg of two 0.45 m bones from the hip; an arm of
  *  0.28 m and 0.25 m from the shoulder. */
 export const HUMANOID: RagdollMeasures = { height: 1.8, leg: 0.9, arm: 0.53 }
-/** The humanoid's front: up across its right (`+x`). */
-export const FRONT = [0, 0, -1] as const
+/** The humanoid's own ways in the world (`RagdollWay`, up and down): its front up across its right
+ *  (`+x`). */
+export const WAYS = {
+  front: [0, 0, -1],
+  back: [0, 0, 1],
+  left: [-1, 0, 0],
+  right: [1, 0, 0],
+  up: [0, 1, 0],
+  down: [0, -1, 0],
+} as const
+/** The humanoid's front. */
+export const FRONT = WAYS.front
 export const UP = new Vector3(0, 1, 0)
+/** The test world's gravity, m/s²: the engine's (`GRAVITY_PRESETS.earth`), which `ragdollWorld`
+ *  and `stageWorld` give. */
+export const G = GRAVITY_PRESETS.earth
 
 /** `asset` with a person's joint ranges. */
-export { personJoints } from './ragdollPerson.fixture.ts'
+export { personJoints }
 
 /** `asset` with a hand on each forearm, on the humanoid's `handL` and `handR` bones (ranks 6 and
  *  9): 0.18 m long, 0.4 kg, its wrist a person's (±0.8 rad cones). */
 export function withHands(asset: RagdollAsset): RagdollAsset {
   const hands = ([-1, 1] as const).map((side) => {
     const parent = asset.parts.findIndex((p) => p.role === 'lowerArm' && p.side === side)
-    const s = Math.SQRT1_2
-    return {
-      ...asset.parts[parent],
-      bone: side < 0 ? 6 : 9,
-      parent,
-      role: 'hand' as const,
-      center: [side * 0.09, 0, 0] as [number, number, number],
-      rotation: [0, 0, -side * s, s] as [number, number, number, number],
-      radius: 0.035,
-      halfHeight: 0.055,
-      mass: 0.4,
-      joint: {
-        position: [0, 0, 0] as [number, number, number],
-        twistAxis: [side, 0, 0] as [number, number, number],
-        planeAxis: [0, 1, 0] as [number, number, number],
-        normalHalfCone: 0.8,
-        planeHalfCone: 0.8,
-        twistMin: -0.4,
-        twistMax: 0.4,
-      },
-    }
+    return capsulePart(
+      [side < 0 ? 6 : 9, parent],
+      ['hand', side],
+      [side < 0 ? 'left' : 'right', 0.18, 0.035, 0.4],
+      { normalHalfCone: 0.8, planeHalfCone: 0.8, twistMin: -0.4, twistMax: 0.4 },
+    )
   })
   return { parts: [...asset.parts, ...hands] }
 }
 
+/** The humanoid's asset with a person's joints and hands. */
+export const withPerson = (asset: RagdollAsset) => withHands(personJoints(asset))
+
 /**
- * The humanoid placed in `world` with its soles `at` (`asset` turning its own first), made in the
- * module by frames whose RAGDOLL command `patch` may rewrite before the step takes it; its id there
- * read from that command, then tuned for its body (`tune`, for `measures`).
+ * The humanoid — or a placement of the model `of` — placed in `world` with its soles `at` (`asset`
+ * turning its own first), made in the module by frames whose RAGDOLL command `patch` may rewrite
+ * before the step takes it; its id there read from that command, then tuned for its body (`tune`,
+ * for `measures`).
  */
 export function made(
   world: World,
@@ -94,21 +98,22 @@ export function made(
     asset,
     patch,
     measures,
+    of,
   }: {
     asset?: (a: RagdollAsset) => RagdollAsset
     patch?: (c: Written) => void
     measures?: RagdollMeasures
+    of?: LoadedModel
   } = {},
 ) {
-  const { ragdoll, model } = world.place(at[0], at[2])
+  const { ragdoll, model } = world.place(at[0], at[2], of)
   model.position.y = at[1]
   if (asset) ragdoll.setAsset(asset(ragdoll.asset))
   let id = -1
   while (id < 0) {
     world.frame()
     const all = world.writer.take()
-    const words = { take: () => all } as unknown as CommandWriter
-    const command = taken(words).find((c) => c.op === OP.ragdoll)
+    const command = commandsOf(all).find((c) => c.op === OP.ragdoll)
     if (command) patch?.(command)
     id = command ? command.words[1] : -1
     world.jolt.step(all, STEP)
@@ -181,48 +186,6 @@ export function statusOf(world: World, id: number) {
   return null
 }
 
-/** The status `now` read at `frame` after `status`: each bit that rose or fell, the first time it
- *  does, noted at that frame in `rose` or `fell`. */
-export function noteStatus(
-  now: number,
-  status: number,
-  frame: number,
-  rose: Map<number, number>,
-  fell: Map<number, number>,
-) {
-  for (let bit = 1; bit <= RAGDOLL_STATUS.kneeling; bit <<= 1) {
-    if (now & bit && !(status & bit) && !rose.has(bit)) rose.set(bit, frame)
-    if (!(now & bit) && status & bit && !fell.has(bit)) fell.set(bit, frame)
-  }
-}
-
-/** Runs `world` a frame at a time, `each(frame)` after each, keeping ragdoll `id`'s status: its
- *  bits now, and the frame each first rose and first fell (counted from this watch's start). */
-export function watch(world: World, id: number) {
-  const rose = new Map<number, number>(),
-    fell = new Map<number, number>()
-  let status = 0,
-    frame = 0
-  return {
-    rose,
-    fell,
-    get frame() {
-      return frame
-    },
-    has: (bit: number) => (status & bit) !== 0,
-    run(frames: number, each?: (frame: number) => void) {
-      for (let f = 0; f < frames; f++) {
-        world.run(1)
-        frame++
-        const now = statusOf(world, id) ?? status
-        noteStatus(now, status, frame, rose, fell)
-        status = now
-        each?.(frame)
-      }
-    },
-  }
-}
-
 /** A box of `size` (full extents) centred at `at` in `world`'s scene: static, or dynamic of `mass`
  *  kg. */
 export function block(world: World, size: readonly number[], at: readonly number[], mass = 0) {
@@ -232,6 +195,35 @@ export function block(world: World, size: readonly number[], at: readonly number
   world.scene.add(mesh)
   return mesh
 }
+
+/** `make` run once a process for each list of plain arguments (`JSON.stringify`'s), its promise
+ *  shared by every caller: what it makes is read once made, never changed. */
+export function once<A extends readonly unknown[], R>(make: (...args: A) => Promise<R>) {
+  const kept = new Map<string, Promise<R>>()
+  return (...args: A) => {
+    const key = JSON.stringify(args)
+    let run = kept.get(key)
+    if (!run) kept.set(key, (run = make(...args)))
+    return run
+  }
+}
+
+/** Runs `world` until `done`, `most` seconds at most; whether it came. */
+export function until(world: World, done: () => boolean, most: number) {
+  for (let f = 0; f < most / STEP && !done(); f++) world.run(1)
+  return done()
+}
+/** `until`, a turn of the event loop after each frame: for what a promise settles. */
+export async function waitUntil(world: World, done: () => boolean, most: number) {
+  for (let f = 0; f < most / STEP && !done(); f++) {
+    world.run(1)
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+  return done()
+}
+
+/** The engine id of `mesh`'s body once the page has reconciled it. */
+export const bodyOf = (world: World, mesh: Mesh) => engineIdOf(world.bodies, mesh)
 
 /** Part `k`'s point `local` (its bone's frame) where it stands now. */
 export function pointOf(ragdoll: Ragdoll, k: number, local: ArrayLike<number>) {
@@ -251,13 +243,24 @@ export const tipOf = (ragdoll: Ragdoll, k: number) =>
 /** The way `local` of part `k`'s frame points now. */
 export const wayOf = (ragdoll: Ragdoll, k: number, local: readonly number[]) =>
   new Vector3(local[0], local[1], local[2]).applyQuaternion(ragdoll.parts[k].quaternion)
+/** `ragdoll`'s measures, and the point under its pelvis at its soles — `measures.stand` under it
+ *  —, where its row's points are counted from (`ragdollPerform.ts` pointOf). */
+export function under(ragdoll: Ragdoll) {
+  const { measures } = ragdoll
+  const hip = ragdoll.parts[0].position
+  return { measures, at: new Vector3(hip.x, hip.y - measures.stand, hip.z) }
+}
+/** A bar a test lays, m: 1.2 long across the body, 3 cm square. */
+export const BAR = [1.2, 0.03, 0.03] as const
+/** Part `k`'s capsule's line now, a unit vector. */
+export const lineOf = (ragdoll: Ragdoll, k: number) =>
+  new Vector3(0, 1, 0)
+    .applyQuaternion(new Quaternion(...ragdoll.asset.parts[k].rotation))
+    .applyQuaternion(ragdoll.parts[k].quaternion)
 /** Part `k`'s capsule's lowest height now. */
 export function lowestOf(ragdoll: Ragdoll, k: number) {
   const part = ragdoll.asset.parts[k]
-  const axis = new Vector3(0, 1, 0)
-    .applyQuaternion(new Quaternion(...part.rotation))
-    .applyQuaternion(ragdoll.parts[k].quaternion)
-  return centreOf(ragdoll, k).y - Math.abs(axis.y) * part.halfHeight - part.radius
+  return centreOf(ragdoll, k).y - Math.abs(lineOf(ragdoll, k).y) * part.halfHeight - part.radius
 }
 
 export const dot = (a: XYZLike, b: XYZLike) => a.x * b.x + a.y * b.y + a.z * b.z

@@ -4,9 +4,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/mixer.ts'
-import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
+import { centreOf, lineOf, lowestOf } from './ragdollBehaviour.fixture.ts'
+import { flatGap } from './ragdollBehaviourStand.fixture.ts'
 import { heard, holdClip, shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
@@ -26,23 +26,12 @@ const STEPS = 0.2
  *  may step in turn — a step, not a slide. */
 const LANDED = 0.01
 
-/** The lower end of part `k`'s capsule as it stands now: a calf's, its ankle. */
+/** The lower end of part `k`'s capsule's line as it stands now: a calf's, its ankle. */
 function lowEndOf(ragdoll: Ragdoll, k: number) {
-  const part = ragdoll.asset.parts[k],
-    at = ragdoll.parts[k]
-  const axis = new Vector3(0, 1, 0)
-    .applyQuaternion(new Quaternion(...part.rotation))
-    .applyQuaternion(at.quaternion)
-  const centre = new Vector3(...part.center).applyQuaternion(at.quaternion).add(at.position)
-  return centre.addScaledVector(axis, -Math.sign(axis.y) * part.halfHeight)
+  const axis = lineOf(ragdoll, k)
+  const down = -Math.sign(axis.y) * ragdoll.asset.parts[k].halfHeight
+  return centreOf(ragdoll, k).addScaledVector(axis, down)
 }
-
-/** The height of part `k`'s lowest point. */
-const lowestOf = (ragdoll: Ragdoll, k: number) =>
-  lowEndOf(ragdoll, k).y - ragdoll.asset.parts[k].radius
-
-/** How far `to` is from `from` across the ground, metres. */
-const across = (from: Vector3, to: Vector3) => Math.hypot(to.x - from.x, to.z - from.z)
 
 test('on one foot, pushed, it steps with the leg in the air: the foot it stands on stays where it stands', async () => {
   const world = await ragdollWorld()
@@ -70,8 +59,8 @@ test('on one foot, pushed, it steps with the leg in the air: the foot it stands 
     landed = -1
   for (let f = 0; f < WATCHED && !told.includes('lostBalance'); f++) {
     world.run(1, clips)
-    if (landed < 0) stayed = Math.max(stayed, across(stood, lowEndOf(ragdoll, right)))
-    stepped = Math.max(stepped, across(held, lowEndOf(ragdoll, left)))
+    if (landed < 0) stayed = Math.max(stayed, flatGap(stood, lowEndOf(ragdoll, right)))
+    stepped = Math.max(stepped, flatGap(held, lowEndOf(ragdoll, left)))
     if (landed < 0 && stepped > STEPS && lowestOf(ragdoll, left) < stands + LANDED) landed = f
   }
   assert.ok(told.includes('stumbled'), `it stepped (${told})`)

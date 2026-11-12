@@ -5,6 +5,7 @@
 // whose meaning names a unit they are not counted in (`NOT_COUNTED`).
 import * as LLM from '../../packages/sdk-core/src/llm/index.ts'
 import type { SettingUnit } from '../../packages/sdk-core/src/llm/fieldUnits.ts'
+import type { JsonSchemaProperty } from '../../packages/sdk-core/src/llm/types.ts'
 import { declaredFields } from './object-fields.ts'
 
 /** A published field: where it stands, whether it holds numbers, its meaning and its unit. */
@@ -131,6 +132,25 @@ export const NAMED: Readonly<Record<SettingUnit, RegExp>> = {
   percent: word(`\\bper ?cent(?:age)?\\b|%`),
 }
 
+/** The values of a ragdoll's tuning or staging (`RAGDOLL_SCHEMA.tuning`, `.staging`) counted in no
+ *  unit a form shows — the body's legs, arms or heights, a ratio, a count — whose own sentence
+ *  names the measures of a person it stands for (a hop's 5 to 10 cm): found by that rule, by
+ *  `group.name` in the table's order, so none outlives its value. */
+function bodyMeasured(section: 'tuning' | 'staging') {
+  const groups: Readonly<Record<string, JsonSchemaProperty>> = LLM.RAGDOLL_SCHEMA[section]
+  const names = (text: string) => Object.values(NAMED).some((unit) => unit.test(text))
+  return Object.fromEntries(
+    Object.entries(groups).flatMap(([group, { properties = {} }]) =>
+      Object.entries(properties)
+        .filter(([, field]) => !field.unit && names(field.description))
+        .map(([name]) => [
+          `RAGDOLL_SCHEMA.${section}.${group}.properties.${name}`,
+          "the body's own measure, a ratio or a count, its sentence naming a person's",
+        ]),
+    ),
+  )
+}
+
 /** The numbers whose meaning names a unit they are not counted in, and what they are: each held
  *  to standing, to having no unit and to naming one still, so the list cannot outlive a field. */
 export const NOT_COUNTED: Readonly<Record<string, string>> = {
@@ -153,6 +173,9 @@ export const NOT_COUNTED: Readonly<Record<string, string>> = {
   'RAGDOLL_SCHEMA.reflexes.stagger': 'a reflex from 0 to 1, its sentence naming its speeds',
   'RAGDOLL_SCHEMA.reflexes.windmill':
     'a reflex from 0 to 1, its sentence naming the fall it waits for and its rates',
+  // In `RAGDOLL_SCHEMA`'s order: its reflexes, then its tuning, then its staging.
+  ...bodyMeasured('tuning'),
+  ...bodyMeasured('staging'),
   'SEQUENCE_SCHEMA.curve.properties.keys.items.properties.arriveWeight':
     'a length in the plane of seconds and values: no one unit',
   'SKY_SCHEMA.heightFog.falloff': 'per metre, an inverse length no EUnit counts',
