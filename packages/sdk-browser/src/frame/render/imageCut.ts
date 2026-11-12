@@ -26,8 +26,10 @@ import { cutImage } from './encoder.ts'
  * frame —, and an image fills again only where the field is composited whole or the shadows' cache
  * began again, wholly or for its view (`VsmCacheManager.restart`: a setting of the pages, a set made
  * anew, a frame that shadowed nothing, an image dropped after its plan, a descent budget raised past
- * a raster, a raster skipped — every image while the shadows' tessellation compiles): the image of
- * each view once, the next one keeping what it drew (`keepFrameForNext`). The field's debug settings that composite a clipmap whole at each of its
+ * a raster, a raster skipped — every image while the shadows' tessellation compiles —, a view's sun
+ * clipmap made anew: left unasked past `shadowCacheMaxLightAgeSinceLastRequest` images of other
+ * views, a reflection capture's faces or a mirror long out of sight): the image of each view once,
+ * the next one keeping what it drew (`keepFrameForNext`). The field's debug settings that composite a clipmap whole at each of its
  * turns — `globalDistanceFieldPartialUpdates` off, `globalDistanceFieldForceFullUpdate`,
  * `globalDistanceFieldForceRecacheOnStreaming` — make every image that composites one a fill, cut
  * after it: a submit more an image, beside the whole clipmap's work the setting asks of it. An image

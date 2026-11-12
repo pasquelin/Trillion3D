@@ -103,13 +103,18 @@ export class VsmCacheManager {
 
   /** Finds or creates a light's cache entry: `view`'s own (`''` the main one's), or, with none,
    *  the one every view shares; a sun's first-person clipmap (`typeTag` 1) apart from its regular
-   *  one, both under the light's own id. */
+   *  one, both under the light's own id. A view's own entry made anew — its first, one aged out while
+   *  other views drew, its level count changed, a sun come in — is drawn from nothing: the frame
+   *  fills, the view kept again by its end (`restart`'s rule). */
   lightEntryFor(lightId: string, mapCount: number, view?: string, typeTag: VsmShadowType = 0) {
     const key = vsmCacheKey(lightId, view, typeTag)
     let entry = this.entries.get(key)
     // Level count changed: dropped and recreated.
     if (entry && entry.mapCaches.length !== mapCount) entry = undefined
-    if (!entry) this.entries.set(key, (entry = new VsmLightCache(lightId, mapCount, view, typeTag)))
+    if (!entry) {
+      this.entries.set(key, (entry = new VsmLightCache(lightId, mapCount, view, typeTag)))
+      if (view !== undefined && this.views.has(view)) this.views.set(view, false)
+    }
     entry.seenThisFrame = true
     entry.lastSeenFrame = this.frameStamp
     return entry
@@ -197,9 +202,10 @@ export class VsmCacheManager {
    * restarted (`invalidate`, every view — a setting of the pages, a descent budget raised inside a
    * frame, a frame that shadowed nothing, an image or a frame end dropped), or `view`'s frame whose
    * pages were planned and never drawn (a skipped raster). Its next frame draws its maps from
-   * nothing: a fill, cut in parts as a first image is (`shadowsFill`). The local lights' maps drawn
-   * again alone — a lamp moved or come into view, its turn in the schedule — are no view's fill, as
-   * a sun that turns is not.
+   * nothing: a fill, cut in parts as a first image is (`shadowsFill`). A view's own entry made anew
+   * in its plan unkeeps it too (`lightEntryFor`), that frame drawing it and keeping it. The local
+   * lights' maps drawn again alone — a lamp moved or come into view, its turn in the schedule — are
+   * no view's fill, as a sun that turns is not.
    */
   private restart(view?: string) {
     for (const seen of this.views.keys())
