@@ -9,24 +9,24 @@
 //   - fresh:  the pose is set before the world's first frame, nothing ever moved.
 // After the same settle frames, the four images must be the same one: a shadow that holds a pose
 // the caster has left is a trail. (`animated-caster-trails.gpu.ts` compares them.) Each world tells
-// what its hold drew for after the motion (`Tail`). Where a way differs, the page reads where, and
-// plays the ways again — drawn on past their hold, and with one part of the engine cut at a time —
-// (`animatedCasterResidue.ts`): each reading names a candidate cause.
+// what it drew before its lamp first moved (`Opening`) and what its hold drew for after the motion
+// (`Tail`). Where a way differs, the page reads where, and plays the ways again — drawn on past
+// their hold, and with one part of the engine cut at a time — (`animatedCasterResidue.ts`): each
+// reading names a candidate cause.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
-import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
-import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { animation } from '../../../packages/sdk-core/src/world/animation/family.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
-import { lamp, hopClip, paint, poseOf, writePose, type Pose } from './animatedCasterLamp.ts'
+import { furnish, lamp, hopClip, poseOf, writePose, type Pose } from './animatedCasterLamp.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import { settleBy } from '../world/proofWorld.ts'
 import { drawnPixels } from '../../kit/device/sceneImageProof.ts'
 import {
   WAYS,
   against,
+  followOpening,
   tailOf,
   type Case,
   type Image,
@@ -46,51 +46,6 @@ const LATE_IMAGES = 512
 
 type World = ReturnType<typeof createWorld>
 
-/** The example's desk, wall, board and the things on them. */
-function furnish(world: World) {
-  const put = (
-    shape: ReturnType<typeof geometry.box>,
-    paintOf: ReturnType<typeof paint>,
-    at: [number, number, number],
-    turn = 0,
-  ) => {
-    const mesh = object.mesh(shape, paintOf)
-    mesh.position.set(...at)
-    mesh.rotation.set(0, turn, 0)
-    world.scene.add(mesh)
-  }
-  put(geometry.box(14, 0.3, 7), paint('#6b4128', 0.45), [0, -0.15, 0])
-  put(geometry.box(16, 9, 0.3), paint('#c9bba5', 0.9), [0, 4, -3.6])
-  put(geometry.box(4.4, 2.6, 0.08), paint('#a8784c', 0.95), [1.6, 3.4, -3.42])
-  ;['#f4e27a', '#f2a7a0', '#a9d8c2', '#f7f3ea', '#9ec3f0'].forEach((color, k) =>
-    put(
-      geometry.box(0.7, 0.8, 0.02),
-      paint(color, 0.9),
-      [0.1 + k * 0.72, 3.2 + (k % 2) * 0.55, -3.37],
-      (k - 2) * 0.02,
-    ),
-  )
-  ;['#8c2f39', '#2f5d8c', '#d9a441', '#3d6b45'].forEach((color, k) =>
-    put(
-      geometry.box(1.5 - k * 0.1, 0.24, 1.1),
-      paint(color, 0.7),
-      [-5, 0.12 + k * 0.24, -1.2],
-      k * 0.12 - 0.15,
-    ),
-  )
-  put(geometry.cylinder(0.32, 0.3, 0.7, 32), paint('#e9e4dc', 0.3), [4.5, 0.35, -0.9])
-  put(geometry.torus(0.2, 0.05, 10, 24), paint('#e9e4dc', 0.3), [4.84, 0.38, -0.9])
-  put(geometry.cylinder(0.26, 0.26, 0.8, 24, 1, true), paint('#2f3540', 0.5, 0.6), [3.8, 0.4, -2.2])
-  ;['#e04f3f', '#f2c14e', '#3d7ec9'].forEach((color, k) =>
-    put(geometry.cylinder(0.03, 0.03, 1.1, 8), paint(color, 0.5), [
-      3.72 + k * 0.08,
-      0.75,
-      -2.2 + (k - 1) * 0.07,
-    ]),
-  )
-  put(geometry.box(2.2, 0.01, 1.6), paint('#f5f1e8', 0.95), [-0.6, 0.005, 1.8], 0.12)
-}
-
 /** A fresh world with the example's desk, lamp and lights, under `cut`; the lamp at its rest place, or at `pose` from the
  *  first frame on. */
 async function openScene(canvas: HTMLCanvasElement, cut: SceneCut, pose?: Pose) {
@@ -106,6 +61,7 @@ async function openScene(canvas: HTMLCanvasElement, cut: SceneCut, pose?: Pose) 
     ...cut.world,
   } as Parameters<typeof createWorld>[1])
   await world.ready
+  const opening = followOpening(world)
   world.exposure = 1
   world.scene.background = math.color('#15171d')
   const hero = lamp()
@@ -125,7 +81,7 @@ async function openScene(canvas: HTMLCanvasElement, cut: SceneCut, pose?: Pose) 
     castShadow: false,
   })
   hero.getObjectByName('head')!.add(beam, beam.target)
-  furnish(world)
+  furnish(world.scene)
   // A warm spot from high on the left throws the lamp's shadow across the desk and wall.
   world.scene.add(
     light.spot({
@@ -157,7 +113,7 @@ async function openScene(canvas: HTMLCanvasElement, cut: SceneCut, pose?: Pose) 
       /* not drawing yet */
     }
   }
-  return { world, hero }
+  return { world, hero, opening }
 }
 
 /** The most frames a world is given to open its session. */
@@ -217,8 +173,10 @@ async function runCase(
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'width:320px;height:180px;display:block'
   document.body.append(canvas)
-  const { world, hero } = await openScene(canvas, cut, steps.pose)
+  const { world, hero, opening } = await openScene(canvas, cut, steps.pose)
   try {
+    // No image is drawn between here and the lamp's first move: `before`'s, or the first frame's `drive`.
+    opening.move()
     steps.before?.(hero)
     for (let i = 0; i < MOVE_FRAMES; i++) {
       steps.drive?.(hero, i)
@@ -226,7 +184,7 @@ async function runCase(
       steps.observe?.(hero, i)
     }
     steps.after?.(hero)
-    return await settleCase(world, canvas, steps.late === true)
+    return { ...(await settleCase(world, canvas, steps.late === true)), opening: opening.read() }
   } finally {
     world.dispose()
     canvas.remove()
@@ -291,6 +249,12 @@ export async function run(): Promise<Reading> {
       script: cases.script!.tail,
       jump: cases.jump!.tail,
       fresh: cases.fresh!.tail,
+    },
+    openings: {
+      mixer: cases.mixer!.opening,
+      script: cases.script!.opening,
+      jump: cases.jump!.opening,
+      fresh: cases.fresh!.opening,
     },
   }
   if (WAYS.some((way) => reading.against[way].differing > 0))
