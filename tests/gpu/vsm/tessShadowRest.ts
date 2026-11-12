@@ -41,7 +41,7 @@ export const programs = () => {
   const device = runtimeNow().gpu.device
   return { asked: programsAsked(device), last: lastProgramAsked(device) }
 }
-export type Programs = ReturnType<typeof programs>
+type Programs = ReturnType<typeof programs>
 
 /** Whether every compile in flight on the session now has landed when asked (`landed()`): never, where none is in flight now. */
 export function landingWatch() {
@@ -108,7 +108,7 @@ export async function whyRuns(world: World) {
     close: () => handle.close(),
   }
 }
-export type WhyRuns = Awaited<ReturnType<typeof whyRuns>>
+type WhyRuns = Awaited<ReturnType<typeof whyRuns>>
 
 /** The shadow pages the held image's metrics count (`shadowVsm*`), its times left out. */
 function shadowPages(metrics: FrameMetrics) {

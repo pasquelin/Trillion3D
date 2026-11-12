@@ -35,7 +35,7 @@ const sampleAt = (a: Uint8Array, b: Uint8Array, i: number, width: number) => ({
 })
 
 /** The pixels of `a` and `b`, `width` wide, that differ in any channel, and how. */
-export function apart(a: Uint8Array, b: Uint8Array, width: number) {
+function apart(a: Uint8Array, b: Uint8Array, width: number) {
   const height = a.length / 4 / width
   const box = [width, height, -1, -1]
   const steps = STEP_BINS.map(() => 0),
