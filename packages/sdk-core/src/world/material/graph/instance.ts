@@ -1,6 +1,6 @@
 import type { Texture } from '../../texture/texture.ts'
 import { MaterialGraph } from './api.ts'
-import type { ParameterValue } from './graph.ts'
+import { HOLD_VALUE, type ParameterValue } from './graph.ts'
 import { graphError } from './valueType.ts'
 
 /** The refusal of a write an instance does not make: its program is its parent's; a node refused
@@ -47,7 +47,7 @@ export class GraphInstance extends MaterialGraph {
     Object.defineProperty(this, 'closureRoot', { get: () => parent.closureRoot })
     Object.defineProperty(this, 'version', { get: () => this.writes + parent.version })
     Object.defineProperty(this, 'values', { get: () => this.mergedValues() })
-    for (const [name, value] of Object.entries(values)) this.hold(name, value)
+    for (const [name, value] of Object.entries(values)) this[HOLD_VALUE](name, value)
   }
 
   /** A write of its own: its version is its writes and its parent's. */
@@ -67,9 +67,9 @@ export class GraphInstance extends MaterialGraph {
     return this.merged.values
   }
 
-  /** Holds `value` over the parent's value of the parameter `name`: what a write (`set`, checked
-   *  against the parent's nodes) keeps, and what a copy's values carry. */
-  protected override hold(name: string, value: ParameterValue) {
+  /** @internal Holds `value` over the parent's value of the parameter `name`: what a write (`set`,
+   *  checked against the parent's nodes) keeps, and what a copy's values carry (`HOLD_VALUE`). */
+  override [HOLD_VALUE](name: string, value: ParameterValue) {
     const was = this.overrides.get(name)
     if (isTexture(value)) value._listeners?.subscribe(this.retold)
     this.overrides.set(name, value)

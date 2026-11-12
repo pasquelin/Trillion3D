@@ -14,6 +14,7 @@ import {
 import { Color } from '../../../../sdk-core/src/world/math/color.ts'
 import { Vector2 } from '../../../../sdk-core/src/world/math/vector2.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
+import { HOLD_VALUE } from '../../../../sdk-core/src/world/material/graph/graph.ts'
 import { GraphInstance } from '../../../../sdk-core/src/world/material/graph/instance.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { alphaModeOf } from '../../../../sdk-core/src/contracts/material.ts'
@@ -163,7 +164,9 @@ export function dropsGraphValues(into: Material, from: Material) {
 
 /** The values written to the parameters of `from`'s graph, written to the graph `into` holds: its
  *  program is the same (`materialKey`), its numbers may not be; those `from`'s holds no more dropped
- *  from it, as `dropsGraphValues` found they can be. Whether one was written or dropped. */
+ *  from it, as `dropsGraphValues` found they can be. Each is held as a copy holds it (`HOLD_VALUE`),
+ *  past the check of a page's `set`: `from` holds it as it was written, or as it was saved.
+ *  Whether one was written or dropped. */
 export function writeGraphValues(into: Material, from: Material) {
   const target = into.graph
   let wrote = false
@@ -171,7 +174,7 @@ export function writeGraphValues(into: Material, from: Material) {
   const source = from.graph?.values
   for (const [name, value] of source ?? [])
     if (target.values.get(name) !== value) {
-      target.set(name, value)
+      target[HOLD_VALUE](name, value)
       wrote = true
     }
   if (target instanceof GraphInstance)

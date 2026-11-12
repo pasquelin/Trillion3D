@@ -1,6 +1,6 @@
 import { CallGraph, assertSavable } from './calls.ts'
 import { functionsFromJSON, functionsToJSON } from './functions.ts'
-import type { GraphData, Pin } from './graph.ts'
+import { HOLD_VALUE, type GraphData, type Pin } from './graph.ts'
 import { flattenClosures } from './closureFlatten.ts'
 import { MAX_CLOSURES, assertClosureTree, type ClosureOutput, type Operand } from './closures.ts'
 import { isGraphDomain } from './outputs.ts'
@@ -74,7 +74,7 @@ export class MaterialGraph extends CallGraph {
     graph.replay(functionsFromJSON(data.functions), data.nodes)
     for (const [name, pin] of Object.entries(data.outputs ?? {})) graph.output(name, pin)
     if (data.closures) graph.restoreClosures(data.closures)
-    for (const [name, value] of Object.entries(data.values ?? {})) graph.hold(name, value)
+    for (const [name, value] of Object.entries(data.values ?? {})) graph[HOLD_VALUE](name, value)
     graph.followCollections()
     return graph
   }
@@ -92,7 +92,7 @@ export class MaterialGraph extends CallGraph {
     for (const [name, pin] of Object.entries(this.outputs)) graph.output(name, pin)
     if (this.closureRoot !== undefined)
       graph.restoreClosures({ nodes: this.closureNodes, root: this.closureRoot })
-    for (const [name, value] of this.values) graph.hold(name, value)
+    for (const [name, value] of this.values) graph[HOLD_VALUE](name, value)
     graph.signedAs(this)
     return graph
   }
