@@ -30,7 +30,7 @@ import { dropAside, releaseSet } from './targetsSet.ts'
 import { ensureTaaTargets } from '../../post/taa/prepare.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { displayApart, type FrameSize } from '../backend/state/renderScale.ts'
-import { makeResponsive, wantsResponsive } from './responsiveTarget.ts'
+import { makeResponsive, programsResponsive } from './responsiveTarget.ts'
 import {
   drawsLateTranslucency,
   drawsTranslucency,
@@ -190,7 +190,7 @@ function makeRenderTargets(
     lobes: wantsPhysicalLobes(rt),
     closures: viewClosureMax(rt),
   })
-  if (wantsResponsive(rt)) makeResponsive(rt, device, width, height)
+  if (programsResponsive(rt)) makeResponsive(rt, device, width, height)
 }
 
 /** The display's texture and the views of the display, depth and HDR targets. */
