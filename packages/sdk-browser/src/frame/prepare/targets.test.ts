@@ -19,6 +19,7 @@ import { MEASURE_HEIGHT, MEASURE_WIDTH } from '../../../../../tests/gpu/webgpu/m
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
 import { createResidentSurfaces } from '../../geometry/clusters/surfaces.ts'
+import { shownDisplay } from '../io/displayRead.ts'
 
 /** Both sizes of a frame drawn at the display's. */
 const native = (width: number, height: number) => ({
@@ -226,4 +227,28 @@ test('a new render size at the same display keeps the temporal history, a new di
   assert.equal(released, 1, 'the render size alone: the history stays')
   make(32, 128)
   assert.equal(released, 2, 'another display size: the history goes')
+})
+
+// Targets made again at the display's size keep the display that holds the image the canvas shows,
+// read in their place until a frame composes into them (`shownDisplay`) — made again twice at one
+// image, the same —; at another display size none is kept.
+test('targets made again at the same display keep the display holding the image; another display keeps none', () => {
+  const { rt } = runtime()
+  Object.assign(rt, { vis: {}, capture: { capturing: false } })
+  const make = (width: number) => {
+    const at = { width, height: 32, renderWidth: width / 2, renderHeight: 16, apart: true }
+    makeTargets(rt, rt.gpu.device!, at, frameTargetAllocation(rt, at))
+  }
+  make(64)
+  const shown = rt.gpu.displayTexture!
+  // A frame composed into it.
+  rt.gpu.composedDisplay = shown
+  make(64)
+  assert.notEqual(rt.gpu.displayTexture, shown)
+  assert.equal(shownDisplay(rt), shown, 'read in the place of the targets that hold none')
+  make(64)
+  assert.equal(shownDisplay(rt), shown, 'made again at the same image: the one that holds it')
+  make(128)
+  assert.equal(rt.gpu.shownDisplay, undefined, 'another display size: none kept')
+  assert.equal(shownDisplay(rt), undefined, 'nothing to read before a frame composes')
 })

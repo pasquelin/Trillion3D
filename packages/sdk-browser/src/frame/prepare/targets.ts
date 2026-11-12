@@ -1,5 +1,6 @@
 import { wantsSubsurface } from '../../materials/surface/subsurface.ts'
 import { forgetCapturedImage } from '../backend/state/capture.ts'
+import { keepShownDisplay } from '../io/displayRead.ts'
 import { wantsPhysicalLobes } from './lobesTarget.ts'
 import {
   DEPTH_FORMAT,
@@ -80,15 +81,18 @@ export function targetsHold(rt: WebgpuPagesRuntime, apart: boolean) {
 
 /** Releases the frame targets in place: none is drawn into or presented until the next are made.
  *  The view's temporal history goes with them — a capture draws in a view of its own —, unless
- *  `keepHistory`: the display's size stays, only the render size changes. Targets made
- *  aside for this view go too (`targetsAside.ts`): those in place are what they were to replace. */
+ *  `keepHistory`: the display's size stays, only the render size changes, and the display holding
+ *  the image the canvas shows is kept until a frame composes into the next (`keepShownDisplay`).
+ *  Targets made aside for this view go too (`targetsAside.ts`): those in place are what they were
+ *  to replace. */
 export function releaseTargets(rt: WebgpuPagesRuntime, keepHistory = false) {
   const { gpu, vis, capture } = rt
   dropAside(rt)
+  keepShownDisplay(rt, keepHistory)
   releaseSet(gpu, vis)
   // The targets go, and with them the buffers the sorted layers were collected in, given back whole only here.
   if (gpu.device) disposeOit(gpu.device, gpu)
-  forgetCapturedImage(capture, rt.run.imageRevision)
+  forgetCapturedImage(capture)
   if (!keepHistory) gpu.temporal?.release()
 }
 
