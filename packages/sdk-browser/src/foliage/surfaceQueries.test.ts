@@ -12,7 +12,8 @@ import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import { JOLT_COMMIT } from '../../../sdk-core/src/contracts/writtenFormats.ts'
 import type { Model } from '../physics/tiles/tilePlace.ts'
 import { modelSurface } from './modelSurface.ts'
-import { overlapNow, raycastNow } from './surfaceQueries.ts'
+import { raycastNow } from './surfaceQueries.ts'
+import { overlapNow } from './surfaceOverlap.ts'
 import { surfaceBytes } from './surface.fixture.ts'
 import { markHelper } from '../session/world/helperMark.ts'
 
@@ -193,6 +194,27 @@ test('a world’s queries pass a helper mark by, as its pick does, unless asked'
   const box = { center: { x: 0.5, y: 4, z: 0 }, halfExtents: { x: 0.25, y: 0.25, z: 0.25 } }
   assert.equal(overlapNow(models, box), null)
   assert.equal(overlapNow(models, box, { helpers: true })?.node, 4)
+})
+
+test('a node set to collide with nothing is passed by, as the physics passes it, and met again once set back', async (t) => {
+  served(t)
+  const scene = new Object3D()
+  const rock = model(scene, { base: 'https://models.test/aside/' })
+  scene.updateMatrixWorld(true)
+  await modelSurface(rock)
+  // What of it collides as a loaded model says it (`_collides`): the nodes `setNodeCollision` left.
+  const aside = new Set<number>()
+  rock._collides = () => ({ changes: aside.size, holds: (node) => !aside.has(node) })
+  const down = new Ray(new Vector3(0.5, 10, 0), new Vector3(0, -1, 0))
+  const box = { center: { x: 0.5, y: 4, z: 0 }, halfExtents: { x: 0.25, y: 0.25, z: 0.25 } }
+  assert.deepEqual([raycastNow([rock], down)?.node, overlapNow([rock], box)?.node], [4, 4])
+  aside.add(4)
+  assert.equal(raycastNow([rock], down)?.node, 3, 'node 4 passed by: the floor under it')
+  assert.equal(overlapNow([rock], box), null)
+  aside.delete(4)
+  assert.deepEqual([raycastNow([rock], down)?.node, overlapNow([rock], box)?.node], [4, 4])
+  rock.collision = false
+  assert.equal(raycastNow([rock], down), null, 'a model that collides with nothing, none of it')
 })
 
 test('every tile’s file is asked at once, before the first arrives; a refused one rejects the surface', async (t) => {

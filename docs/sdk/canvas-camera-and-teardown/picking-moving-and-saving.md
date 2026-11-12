@@ -82,7 +82,10 @@ Each model shown is tested at each world it stands at: a placement at its own, a
 at each copy up to its `count` (`instanceId` the copy) — those the foliage density leaves undrawn
 too, as the reference keeps their bodies. A model whose surface was not read is passed by, and so
 are the helper marks — a light's helper, a terrain's grass — unless `helpers` is set, as
-`world.raycast` passes them; before any surface was read, both answer `null` and fetch nothing. Cost: a surface, one file a tile read once a model,
+`world.raycast` passes them; before any surface was read, both answer `null` and fetch nothing. What
+the physics holds no body of is passed by as its own queries pass it: a model whose `collision` is
+`false`, and a node set to collide with nothing (`model.setNodeCollision(node, false)`) or that no
+placed cell of the model draws, met again once it collides. Cost: a surface, one file a tile read once a model,
 and a tree a tile built a task at a time on the page (`O(n log n)`); a query, a box test a world —
 for a model's instances, a product and a sphere test a copy, an inverse for those it may meet — and
 a walk of each tree whose box it meets.
