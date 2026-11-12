@@ -7,10 +7,14 @@ import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { LoadedModel } from '../world/models/loadedModel.ts'
 import { readAside } from './modelAside.ts'
 
-/** A model whose file's nodes bear `names`, by rank: the ranks it set aside, in order. */
-function modelOf(...names: string[]) {
+/** A model whose file's nodes bear `names`, by rank — `undefined` a rank a partition's cell places,
+ *  which its file's nodes hold none at —: the ranks it set aside, in order. */
+function modelOf(...names: (string | undefined)[]) {
   const aside: number[] = []
-  const nodes = names.map((name) => Object.assign(new Object3D(), { name }))
+  const nodes: Object3D[] = []
+  names.forEach((name, rank) => {
+    if (name !== undefined) nodes[rank] = Object.assign(new Object3D(), { name })
+  })
   const model = {
     record: { scene: { nodes } },
     setNodeCollision(rank: number, on: boolean) {
@@ -34,6 +38,18 @@ test('a node set aside is found by its rank where it still bears its name, else 
     { rank: 0, name: 'Gate' },
   ])
   assert.deepEqual(renumbered.aside, [0, 2], 'each by its name, its rank naming another')
+})
+
+test('a node set aside is found by its name past the ranks a partition’s cells place, which its file holds no node at', () => {
+  // Ranks 1 and 3 are cells': the file's nodes hold none there.
+  const { model, aside } = modelOf('Ground', undefined, 'Gate', undefined, 'Fence')
+  const renumbered = [
+    { rank: 0, name: 'Fence' },
+    { rank: 2, name: 'Tower' },
+    { rank: 1, name: '' },
+  ]
+  assert.doesNotThrow(() => readAside(model, renumbered), 'the read goes on')
+  assert.deepEqual(aside, [4, 1], 'by its name past the holes; a cell’s nameless node by its rank')
 })
 
 test('an entry that does not read is left out, the others set, the read going on', () => {
