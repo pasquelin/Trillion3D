@@ -18,9 +18,10 @@ import { RAGDOLL_ACT_FLAG } from '../../../../sdk-core/src/physics/ragdoll/ragdo
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { made, STEP } from './ragdollBehaviour.fixture.ts'
+import { made, personJoints, STEP, withHands } from './ragdollBehaviour.fixture.ts'
 import { n } from './ragdollBehaviourBody.fixture.ts'
 import { seen, type Hook, type Seen } from './ragdollBehaviourStand.fixture.ts'
+import { shove } from './ragdollReflexes.fixture.ts'
 import type { RagdollPerformParams } from './ragdollTypes.ts'
 import { ofOp, taken } from './ragdollWords.fixture.ts'
 
@@ -248,6 +249,31 @@ test('a held act about an object with no body follows it: its point written agai
   drawn.position.set(2, 1, 0)
   assert.deepEqual(points(), [[2, 1, 0]], 'its object moved')
   assert.deepEqual(points(), [], 'its object stands again')
+})
+
+test('a pull is tied at the wrist of a hand and told while its rope holds: pinned by it and shoved over, its wrist stays', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll } = made(world, [0, 0, 0], { asset: (a) => withHands(personJoints(a)) })
+  ragdoll.mode = 'active'
+  world.run(30)
+  // A hand's own place is its bone's: its wrist.
+  const hand = ragdoll.part('hand', 1),
+    at = hand.position.clone()
+  assert.ok(!ragdoll.is('pulled'), 'no rope yet')
+  ragdoll.act('lift', { part: hand, at, value: 0 })
+  shove(ragdoll, [0, 0, -1], 300)
+  let far = 0
+  for (let f = 0; f < 180; f++) {
+    world.run(1)
+    far = Math.max(far, hand.position.distanceTo(at))
+  }
+  // Thrown at 4 m/s, its rope gives 0.11 m as it takes the body; tied at the hand's middle, the
+  // wrist swings 0.26 m off, and sized by the hand's own mass the rope stretches 0.7 m.
+  assert.ok(far < 0.15, `its wrist stayed by the point it is pinned at (${n(far)} m off at most)`)
+  assert.ok(ragdoll.is('pulled'), 'its rope holds')
+  ragdoll.act('lift', null)
+  world.run(2)
+  assert.ok(!ragdoll.is('pulled'), 'let go, no rope holds it')
 })
 
 test('an act refuses what it cannot take, the ragdoll left as it was', async () => {

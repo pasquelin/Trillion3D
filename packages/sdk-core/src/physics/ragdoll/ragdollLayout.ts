@@ -134,7 +134,8 @@ export const RAGDOLL_STATE_WORDS = 3
  *  holds, and a hand reaching for a grab's point within its reach, gripping nothing yet, at the
  *  step the state is written after: a grip on its way; then an act shaping its motion
  *  (`RAGDOLL_ACT`: a lean held, a flinch until it is over), the body floating — nothing weighing on
- *  it —, and hanging: off its feet, borne by its grips or by what lifts it. */
+ *  it —, hanging: off its feet, borne by its grips or by what lifts it; and pulled: a rope of a
+ *  yank, a drag or a lift tied to a part of it, while that rope holds. */
 export const RAGDOLL_STATUS = {
   asleep: 1,
   fallen: 2,
@@ -153,6 +154,7 @@ export const RAGDOLL_STATUS = {
   acting: 16384,
   floating: 32768,
   hanging: 65536,
+  pulled: 131072,
 } as const
 
 /**

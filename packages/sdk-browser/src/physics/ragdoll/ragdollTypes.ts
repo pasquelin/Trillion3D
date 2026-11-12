@@ -201,7 +201,9 @@ export interface RagdollActOptions {
   at?: XYZLike
   /** The object it is about, followed as it moves: its origin, or `at` on it. */
   object?: Object3D
-  /** The part it is on, or its rank; left out, its chest. */
+  /** The part it is on, or its rank; left out, its chest. A pull's rope is tied where one is put
+   *  on a limb: the wrist of a hand or a forearm, the ankle of a foot or a calf; on another part,
+   *  its middle. */
   part?: RagdollPartControl | number
   /** Whether it is on that part's twin too, the same part of the other side: both wrists, both
    *  ankles. A part with no twin is on alone. @defaultValue false */
@@ -495,9 +497,10 @@ export interface Ragdoll {
    *  its feet: neither `'limp'`, fallen, its balance lost, nor on its knees —, or one its
    *  reflexes tell, as `'stumbling'`, `'teetering'`, `'braced'`, `'kneeling'`, `'overWall'`,
    *  `'faceDown'`, `'gripping'`, or its acts: `'acting'` while one is at work, `'floating'` with
-   *  no weight, `'hanging'` lifted off its feet. What a behaviour of the catalogue ends in
-   *  (`ends`). Throws
-   *  `RangeError` for a state none of `RAGDOLL_STATES`.
+   *  no weight, `'hanging'` lifted off its feet, `'pulled'` while a rope of a `yank`, a `drag` or
+   *  a `lift` holds a part of it — a yank's until its time is over, another's until the act is let
+   *  go. What a behaviour of the catalogue ends in (`ends`). Throws `RangeError` for a state none
+   *  of `RAGDOLL_STATES`.
    *  @param state - One of `RAGDOLL_STATES`. */
   is(state: RagdollState): boolean
   /** Starts the behaviour `id` of the catalogue (`RAGDOLL_BEHAVIOURS`) by its trigger — a
