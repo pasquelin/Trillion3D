@@ -34,7 +34,7 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
 4. captured pages are drawn, shaded, resolved, copied in one compute pass (`SURFACE_CACHE_PASS`,
    `surfaceCache` stage of the profile).
 
-- **What a frame walks** (`eyeTravel.ts`, `requests.ts`, `planMemo.ts`). A distance to a box that holds still moves
+- **What a frame walks** (`eyeTravel.ts`, `placementCull.ts`, `requests.ts`, `planMemo.ts`; the cull's memory is made by `createCulling` in `placementTable.ts`, the law's by `createLaw` in `planMemo.ts`). A distance to a box that holds still moves
   no more than the eyes, so an odometer adds, each image, how far the eye that moved most went. Two answers keep, by
   index, the reading they hold until, in the engine's monotone expiry queue (`math/src/sequence/expiryQueue.ts`), so
   that an image reads the answers it passes, not all it holds: a placement's verdict (mesh cards or none,
