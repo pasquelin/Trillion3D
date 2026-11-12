@@ -15,7 +15,9 @@ import { WINDOW_GROUPS_WGSL } from './boundWgsl.ts'
  * into the set's starts in the partials, then their total, and the set's dispatch — in rows past
  * one dimension's groups (`groupGrid`) — into its slot of the arena's arguments, which `main`
  * dispatches by and searches its pool in (`stepWgsl.ts`). A set whose windows are all empty
- * dispatches no workgroup.
+ * dispatches no workgroup. The count its loop runs by, round its barriers, is read from
+ * `var<storage, read>` at the workgroup's index, a value WGSL counts uniform: a `read_write`
+ * binding there would refuse the program.
  */
 export const planWgsl = () =>
   wgslProgram(

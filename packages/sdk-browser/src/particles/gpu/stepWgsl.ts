@@ -95,7 +95,10 @@ fn enter(s: Step, j: u32) {
  *  pool among the births' first workgroups the processor wrote, then steps its share of the births
  *  (`birthLane`). Each lane folds its slot's span — the lane's `xy` —, the first lane writes the
  *  workgroup's partial window where the workgroup holds slots, and a counted pool's last step
- *  tallies its live slots (the lane's `z`), a slot both cover counted by its birth alone. */
+ *  tallies its live slots (the lane's `z`), a slot both cover counted by its birth alone. What they
+ *  return or branch on before a barrier — a set's count, an entry's tally — is read from
+ *  `var<storage, read>` at an index every lane shares, a value WGSL counts uniform: a `read_write`
+ *  binding there would refuse the program. */
 const STEP_ENTRIES_TEXT = /* wgsl */ `var<workgroup> found: u32;
 fn windowEntry(w: u32, n: u32, at: u32) -> u32 {
   if (w >= partials[at + n].x) { return n; }
