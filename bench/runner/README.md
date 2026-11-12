@@ -107,7 +107,8 @@ and a verdict: gain, loss, or noise. A round where either side held a frame of a
 report's `HELD EMPTY`) gives that segment no time: the round is left out of its verdict, and its
 row's `rounds` column says the rounds read of those played and the plays of each side that held
 (`2 of 3 (B held 1)`); so does a play that read none of the segment's frames whole (`B no whole
-frame 1`, its doubts say why); fewer than two rounds read, the segment has no verdict. The proofs,
+frame 1`, its doubts say why), and a play that drew none of it, its still image held (`B drew none
+1`); fewer than two rounds read, the segment has no verdict. The proofs,
 their discovery rule and what is excluded:
 [docs/TESTS.md](../../docs/TESTS.md#gpu-proofs-on-dawn).
 

@@ -1,6 +1,7 @@
-// An A/B's rounds as its verdict reads them: a segment a play held a frame of empty, or read none
-// of its frames whole, gives that round no time, as its report strikes or doubts its times, so the
-// round is left out of the verdict — and its row names the rounds read and the plays left out.
+// An A/B's rounds as its verdict reads them: a segment a play held a frame of empty, read none of
+// its frames whole, or drew none of, gives that round no time, as its report strikes or doubts its
+// times, so the round is left out of the verdict — and its row names the rounds read and the plays
+// left out.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { BenchPlay } from '../runs/play.ts'
@@ -48,4 +49,14 @@ test('a round where a side read no frame of a segment whole is left out and name
   assert.equal(roundsCell(none, 3), '0 of 3 (A no whole frame 3, B no whole frame 3)')
   const still = [play(null, {}, 0), play(null, {}, 0)]
   assert.deepEqual(compareRounds(still, still, 0.05), [], 'a segment no play drew: no row')
+})
+
+test('a round where a side drew no frame of a segment, its still image held, is left out and named', () => {
+  const a = [play(10), play(10), play(10)]
+  const drewNone = () => play(null, {}, 0)
+  const [kept] = compareRounds(a, [play(8), drewNone(), play(8)], 0.05)
+  assert.equal(roundsCell(kept!, 3), '2 of 3 (B drew none 1)', 'the round B drew nothing of')
+  const [none] = compareRounds(a, [drewNone(), drewNone(), drewNone()], 0.05)
+  assert.ok(none && 'failed' in none, 'a row, its verdict none')
+  assert.equal(roundsCell(none, 3), '0 of 3 (B drew none 3)', 'B redrew the still view in no round')
 })
