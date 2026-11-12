@@ -87,9 +87,14 @@ test('a shape or a compound’s part given as no { type } object, or a compound 
   const told = (pattern: RegExp) => (error: unknown) =>
     error instanceof TypeError && pattern.test(error.message)
   const word = 'box' as unknown as PhysicsShape
-  assert.throws(() => new ObjectPhysics({ shape: word }), told(/^A body's shape is .*: not "box"\.$/))
+  assert.throws(
+    () => new ObjectPhysics({ shape: word }),
+    told(/^A body's shape is .*: not "box"\.$/),
+  )
   const bare = { type: 'compound' } as unknown as PhysicsShape
   assert.throws(() => new ObjectPhysics({ shape: bare }), told(/^A compound's parts are a list/))
+  const empty: PhysicsShape = { type: 'compound', parts: [] }
+  assert.throws(() => new ObjectPhysics({ shape: empty }), told(/parts are a list of one or more/))
   const parts = ['sphere'] as unknown as PhysicsPrimitive[]
   const listed = { type: 'compound', parts } as const
   assert.throws(() => new ObjectPhysics({ shape: listed }), told(/part is .*: not "sphere"\.$/))
