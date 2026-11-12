@@ -31,9 +31,14 @@ const FIRST_SLOTS = 1024,
   FIRST_ROWS = 1024
 
 /** An arena: its room of slots and table rows, its free members, its buffers, the slots and members
- *  they hold, the most slots one buffer binds, and `generation`, which counts its buffers made
- *  again — every group that binds them is made again. */
+ *  they hold, the most slots one buffer binds, and `generation`, a stamp its buffers take when they
+ *  are made — at its creation and at each growth —, which no other buffers of any arena ever took:
+ *  a group made over the stamp it reads binds this arena's buffers as they are now, and is made
+ *  again for a pool that moved to another arena as for one whose arena grew. */
 export type Arena = ReturnType<typeof createArena>
+
+/** The last stamp an arena's buffers took (`Arena.generation`). */
+let stamps = 0
 
 /** A buffer of `bytes` on `device`, labelled `name`. */
 const bufferOf = (device: GPUDevice, name: string, bytes: number, usage: number) =>
@@ -75,7 +80,7 @@ export function createArena(device: GPUDevice, slots: number, most: number) {
     tables: bufferOf(device, 'arena tables', rowAt(FIRST_ROWS), STORAGE | COPY_DST | COPY_SRC),
     partials: bufferOf(device, 'arena partials', partialBytes(room), STORAGE),
     args: bufferOf(device, 'arena dispatches', ARGS_BYTES, STORAGE | INDIRECT | COPY_DST),
-    generation: 0,
+    generation: ++stamps,
     /** The step's groups over its buffers (`stepGroups.ts`), made again when one of them is. */
     groups: undefined as ArenaGroups | undefined,
   }
@@ -105,7 +110,7 @@ function grown(arena: Arena, held: GPUBuffer, bytes: number) {
     (encoder) => encoder.copyBufferToBuffer(held, 0, made, 0, held.size),
     held.label,
   )
-  arena.generation++
+  arena.generation = ++stamps
   return made
 }
 

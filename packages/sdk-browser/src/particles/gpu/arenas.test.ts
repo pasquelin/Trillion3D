@@ -3,7 +3,8 @@
 // live particles carried there, every pool beside it stepped as it would be alone, bit for bit;
 // two pools reshaped in one image, one taking the room the other left, keep theirs; a pool given
 // back leaves its member and its room to the next, which finds them cleared, where a room no pool
-// held is left as its buffer was made; and a member given back is taken again lowest first.
+// held is left as its buffer was made; a pool moved to another arena is drawn from the arena it
+// moved to; and a member given back is taken again lowest first.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
@@ -11,6 +12,7 @@ import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 import { ARENA_HEAD_BYTES } from './stateWgsl.ts'
 import { createArena, giveMember, PARTICLE_BYTES, slotAt, takeMember } from './arena.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { PARTICLE_DRAW_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { busy, instancesOf, placedOf, placeOf, world, type World } from './batchedWorld.fixture.ts'
 
 /** Where the last image's words step `pool`: its member and the first of its slots. */
@@ -20,6 +22,21 @@ const placed = ({ gpu }: World, pool: ParticlePool) => placedOf(gpu, pool.seed)
 const bytesOf = (made: World, bytes: Uint8Array, pool: ParticlePool) => {
   const { member, base } = placed(made, pool)
   return placeOf(bytes, pool.capacity, member, base)
+}
+
+/** Each draw of `made`'s last image: the state its group binds (binding 1) and the buffer its
+ *  arguments are read from — its arena's state, for a pool drawn from its window. */
+function drawnStates({ gpu }: World) {
+  const { commands } = gpu.passes.filter(({ label }) => label === PARTICLE_DRAW_PASS).at(-1)!
+  let group: GPUBindGroupDescriptor | undefined
+  const states: unknown[][] = []
+  for (const [name, args] of commands) {
+    if (name === 'setBindGroup' && args[0] === 0) group = args[1] as GPUBindGroupDescriptor
+    if (name !== 'drawIndirect') continue
+    const bound = [...group!.entries][1].resource as GPUBufferBinding
+    states.push([bound.buffer, args[0]])
+  }
+  return states
 }
 
 /** Lands the programs of `worlds` and steps `images` images in each. */
@@ -121,6 +138,9 @@ test('a pool grown past what its arena binds moves to another, its modules writt
   assert.deepEqual(placed(together, together.pools[0]), { member: 0, base: 0 })
   same(together, moved, together.pools[0], alone[0], 'the moved pool')
   same(together, held, together.pools[1], alone[1], 'the pool left')
+  const drawn = drawnStates(together)
+  assert.equal(drawn.length, 2, 'both drawn')
+  for (const [bound, read] of drawn) assert.equal(bound, read, 'its group binds the state it draws')
 })
 
 test('members given back are taken again lowest first, whatever order they came back in', () => {
