@@ -1,8 +1,9 @@
 # A see-through surface reads the sun's shadow, with one sample
 
 A blended or transmissive surface reads each light's shadow map in its own fragment. Three shadow
-settings (`createWorld` options, `world.shadows`, `trillion3d_set_shadows`) are read once at session
-open (later changes do nothing); no quality level writes them:
+settings (`createWorld` options, `world.shadows`, `trillion3d_set_shadows`) are decided when the world
+opens: a write after it is refused by name, said once on the console, and the value read back stays the
+one the world opened with. No quality level writes them:
 
 - `shadowTranslucentQuality` (`0`, or `1`): `0` is one sample of the light's map at the surface's
   point, no ray. `1` is the opaque surfaces' full trace (rays across the light, screen contact ray,
