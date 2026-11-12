@@ -6,7 +6,7 @@ import { preparedPipeline, type PreparedPipeline } from '../../lighting/deferred
 import { reflectedGroups, stageDescriptors } from '../stagePipelines.ts'
 import { cullOf } from '../plan/planCull.ts'
 import { emptyLayout } from '../transmission/distortionGroups.ts'
-import { WATER_EXCLUSION_BINDING } from './waterExclusionTable.ts'
+import { waterExclusionEntry } from './waterExclusionTable.ts'
 import { PLAIN_VARIANT, type BlendVariant } from '../variant.ts'
 import { WATER_BINDINGS, WATER_NORMALS_FORMAT, WATER_SPECULAR_FORMAT } from './waterLayout.ts'
 import {
@@ -63,22 +63,14 @@ const groupLayout = (device: GPUDevice, exclusion: boolean) =>
         buffer: { type: 'read-only-storage' },
       },
       { binding: WATER_BINDINGS.sun, visibility: STAGE.fragment, texture: { sampleType: 'float' } },
-      ...(exclusion
-        ? [
-            {
-              binding: WATER_EXCLUSION_BINDING,
-              visibility: STAGE.fragment,
-              buffer: { type: 'read-only-storage' as const },
-            },
-          ]
-        : []),
+      ...(exclusion ? [waterExclusionEntry()] : []),
     ],
   })
 
 const plainLayout = oncePerDevice((device) => groupLayout(device, false))
 const excludingLayout = oncePerDevice((device) => groupLayout(device, true))
 
-/** The layout of the water's group: with `exclusion`, the variant for a world that holds an exclusion volume, which adds the volumes' table. */
+/** The layout of the water's group: with `exclusion`, the variant for a world that holds an exclusion volume, which adds the volumes' table (a texture, `waterExclusionEntry`). */
 export const waterGroupLayout = (device: GPUDevice, exclusion = false) =>
   (exclusion ? excludingLayout : plainLayout)(device)
 

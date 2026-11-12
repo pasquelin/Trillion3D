@@ -27,7 +27,7 @@ import {
   WATER_TILE_PIXELS,
 } from './waterLayout.ts'
 import { waterGroupLayout } from './waterPipelines.ts'
-import { WATER_EXCLUSION_BINDING } from './waterExclusionTable.ts'
+import { WATER_EXCLUSION_BINDING, type HeldTable } from './waterExclusionTable.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
 import { waterTextures, waterTileBuffers, waterViews } from './waterTargetResources.ts'
 
@@ -91,10 +91,11 @@ export interface WaterTargets {
   /** The group of the shading, and of the composite. */
   shadeGroup: GPUBindGroup
   composite?: GPUBindGroup
-  /** The exclusion volumes' table of the variant for a world that holds some, and the two groups that name it (`waterExclusionsOf`); freed with the targets. */
-  exclusion?: {
-    buffer: GPUBuffer
-    shade: GPUBindGroup
+  /** The exclusion volumes' table of the variant for a world that holds some, its texture's view the groups name, and the groups that
+   *  name it (`waterExclusionsOf`); freed with the targets. */
+  exclusion?: HeldTable & {
+    view?: GPUTextureView
+    shade?: GPUBindGroup
     composite?: GPUBindGroup
     table?: GPUBindGroup
   }
@@ -175,7 +176,7 @@ export function waterGroup(
   device: GPUDevice,
   targets: WaterTargets,
   surface: boolean,
-  exclusions?: GPUBuffer,
+  exclusions?: GPUTextureView,
 ) {
   const stand = standIns(device),
     { views } = targets
@@ -193,9 +194,7 @@ export function waterGroup(
       { binding: WATER_BINDINGS.waterDepth, resource: surface ? views.waterDepth : stand.depth },
       { binding: WATER_BINDINGS.tiles, resource: { buffer: targets.tileList } },
       { binding: WATER_BINDINGS.sun, resource: (surface && views.sun) || stand.colour },
-      ...(exclusions
-        ? [{ binding: WATER_EXCLUSION_BINDING, resource: { buffer: exclusions } }]
-        : []),
+      ...(exclusions ? [{ binding: WATER_EXCLUSION_BINDING, resource: exclusions }] : []),
     ],
   })
 }
@@ -219,7 +218,7 @@ const freeTargets = (targets: WaterTargets, free: (resource: { destroy(): void }
     targets.params,
   ])
     free(resource)
-  if (targets.exclusion) free(targets.exclusion.buffer)
+  if (targets.exclusion) free(targets.exclusion.records)
 }
 
 /** Gives the water's targets back, at dispose. */

@@ -19,6 +19,14 @@ import { createDeferredPlaceholders } from '../../lighting/deferred/setup.ts'
 import { createDeferredView } from '../../lighting/deferred/view.ts'
 import { createWebgpuBlendPipelines } from '../../blend/pipelines.ts'
 import type { BlendGpuItem } from '../../blend/state.ts'
+import { createFrontStages } from '../../blend/frontStage.ts'
+import { blendLayoutsFor } from '../../blend/groupLayouts.ts'
+import { createObjectShadowStage } from '../../blend/objectShadow/objectShadowStage.ts'
+import { createWaterPipelines } from '../../blend/water/waterPipelines.ts'
+import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
+import { NO_WPO } from '../../materials/graph/wpoProgram.ts'
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { BLEND_SHADERS } from './engineShaders.blend.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { limitOf, stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
 import { BLEND_BINDINGS } from '../bind/bindLayout.ts'
@@ -179,6 +187,39 @@ test("the blends and the transmissive stages fit WebGPU's default limits", async
   // instances, the spans with the clusters' identity words after them, and the lists of the local fog volumes it
   // lays over the fog of a vertex.
   assert.equal(stageCounts(layouts, 'Vertex').maxStorageBuffersPerShaderStage, 8)
+})
+
+/** A single-layer water's graph program (`waterOf`): its volume's scattering wired. */
+function waterGraph() {
+  const g = material.graph('surface')
+  g.output('scatteringCoefficients', g.constant(0.2, 0.1, 0.05))
+  const program = programOf({ graph: g, transparent: true })
+  assert.ok(isProgram(program), 'the water graph compiles')
+  return [program]
+}
+
+test("the stages that read the water's exclusion volumes hold the eight storage buffers WebGPU guarantees a fragment stage", async () => {
+  // The water's three passes, the front's cut stage of every output and the object shadow's, in a world that holds a volume: the
+  // table a texture, past the blend group's eight none. Granted past WebGPU's defaults here, counts of their own: the sampled
+  // textures (the water's shading binds thirty where the forward programs reflect the scene), the storage textures (the lit front
+  // layer's tile mark is a fifth) and a vertex stage's ninth storage buffer (the water group's tile list, past the blend group's
+  // eight); the fragment stage holds WebGPU's eight, the blends' edge bounds not granted, every other limit WebGPU's.
+  const { device, pipelineLayouts: layouts } = fakeDevice({
+    limits: {
+      maxSampledTexturesPerShaderStage: 64,
+      maxStorageTexturesPerShaderStage: 8,
+      maxStorageBuffersPerShaderStage: 9,
+      maxStorageBuffersInFragmentStage: 8,
+    },
+  })
+  const world = { exclusion: true, objectShadow: false }
+  const { full } = blendLayoutsFor(device, false)
+  const module = device.createShaderModule({ code: BLEND_SHADERS.BLEND_WATER_EXCLUSION })
+  await createWaterPipelines(device, module, full, true, true, world).prepare()
+  const front = createFrontStages(device, full, undefined, [], NO_WPO, world)
+  for (const outputs of [0, 1, 2, 3] as const) await front(outputs, true).prepare()
+  await createObjectShadowStage(device, undefined, waterGraph(), NO_WPO, world).prepare()
+  assert.equal(stageCounts(layouts, 'Fragment').maxStorageBuffersPerShaderStage, 8)
 })
 
 test("the clouds' shade and the cloud image read per vertex are in every layout, read by the vertex stage alone", async () => {

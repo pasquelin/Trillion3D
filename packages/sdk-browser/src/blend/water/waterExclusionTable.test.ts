@@ -1,13 +1,25 @@
-// The water's exclusion volumes: the table packing, its WGSL test against `excludes` on sample points, the variant's texts and layout.
+// The water's exclusion volumes: the table packing, its WGSL test against `excludes` on sample points, the variant's texts and layout,
+// the texture that holds it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import type { FakeTexture } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { WaterExclusionVolume } from '../../../../sdk-core/src/world/object/waterExclusionVolume.ts'
+import { recordWordAt, writtenTexels } from '../../gpu/core/recordTexture.fixture.ts'
 import { declaredBindings } from '../../gpu/core/wgslLayoutMatch.fixture.ts'
 import { withWaterBody } from './waterBodyLane.ts'
 import { NO_VERTEX_WORDS, cloudVertexText } from '../cloudVertexText.ts'
-import { WATER_EXCLUSION_BINDING, WaterExclusionTable } from './waterExclusionTable.ts'
+import {
+  WATER_EXCLUSION_BINDING,
+  WATER_EXCLUSION_TEXELS,
+  WaterExclusionTable,
+  heldTable,
+  sendTable,
+  waterExclusionEntry,
+  type HeldTable,
+} from './waterExclusionTable.ts'
 import { WATER_GROUP } from './waterLayout.ts'
 import { waterWgsl } from './waterStageWgsl.ts'
 
@@ -33,7 +45,7 @@ function excludedByTable(table: WaterExclusionTable, p: number[], body: number) 
 /** The text less what the variant adds: the table's block, the rank and cut functions, the cut's two tests and the label. */
 function without(code: string) {
   const lines = code.split('\n'),
-    from = lines.findIndex((l) => l.includes('var<storage,read> waterExclusions')),
+    from = lines.findIndex((l) => l.includes('var waterExclusions:')),
     to = lines.findIndex((l) => l.startsWith('fn waterExcluded'))
   if (from >= 0) lines.splice(from, lines.indexOf('}', to) - from + 1)
   return lines
@@ -126,10 +138,60 @@ test('the default texts hold nothing of the volumes; the variant adds the cut an
     assert.ok(!plain.includes(word), word)
   assert.equal(without(variant), without(plain))
   assert.equal((variant.match(/waterCut\(in\)\)\{discard/g) ?? []).length, 2, 'colour and depth')
+  // A texture of words read by load: no storage buffer past the eight the blend group's fragment stage holds.
   const bound = declaredBindings(variant).find((b) => b.name === 'waterExclusions')!
-  assert.equal(bound.group, WATER_GROUP)
-  assert.equal(bound.binding, WATER_EXCLUSION_BINDING)
-  assert.equal(bound.bufferType, 'read-only-storage')
+  assert.deepEqual(
+    [bound.group, bound.binding, bound.kind, bound.sampleType, bound.dimension],
+    [WATER_GROUP, WATER_EXCLUSION_BINDING, 'texture', 'u32', '2d-array'],
+  )
+  assert.deepEqual(waterExclusionEntry().texture, { sampleType: 'uint', viewDimension: '2d-array' })
+})
+
+/** The words `held`'s texture holds from its first texel, `count` of them, as the kit's device keeps them. */
+function heldWords(held: HeldTable, count: number) {
+  const texture = held.records.texture as unknown as FakeTexture
+  return [...texture.words!.subarray(0, count)]
+}
+
+test('the texture holds the table: what differs sent, a volume that moved its own texels alone, and kept through a growth', () => {
+  const gpu = fakeDevice(),
+    table = new WaterExclusionTable(),
+    lake = new Object3D()
+  const near = volume('onlyListed', [lake]),
+    far = volume('allExceptListed', [lake], 10)
+  const pack = (ranks: () => number[], epoch = plan) =>
+    table.pack(new Set([near, far]), ranks, epoch)
+  pack(() => [3, 4])
+  const held = heldTable(gpu.device, table)
+  sendTable(held, table)
+  const whole = () => [...table.words.subarray(0, table.length)]
+  assert.deepEqual(heldWords(held, table.length), whole())
+  const writes = gpu.textureWrites.length
+  far.position.x = 12
+  pack(() => [3, 4])
+  sendTable(held, table)
+  assert.deepEqual(heldWords(held, table.length), whole())
+  // One run within the second volume's record (texels 5 to 8): the head, the first volume and the ranks unsent.
+  const sent = gpu.textureWrites
+    .slice(writes)
+    .map((write) => writtenTexels(WATER_EXCLUSION_TEXELS, write as never))
+  assert.equal(sent.length, 1)
+  const [{ first: at, words }] = sent
+  assert.ok(at >= 5 && at + words.length / 4 <= 9, `texels ${at} + ${words.length / 4}`)
+  assert.deepEqual([...words], whole().slice(at * 4, at * 4 + words.length))
+  sendTable(held, table)
+  assert.equal(gpu.textureWrites.length, writes + 1, 'nothing differs, nothing sent')
+  // Past its first row the texture grows: what it held copied on the GPU, the rest sent.
+  const first = held.records.view
+  pack(() => Array.from({ length: 2000 }, (_, i) => i), plan + 1)
+  sendTable(held, table)
+  assert.notEqual(held.records.view, first, 'a new view: the groups follow')
+  assert.equal(gpu.textureCopies.length, 1)
+  const grown = held.records.texture as unknown as FakeTexture
+  for (let t = 0; t < table.length / 4; t++) {
+    const word = recordWordAt(WATER_EXCLUSION_TEXELS, grown, 'Texel', t)
+    assert.deepEqual([...grown.words!.subarray(word, word + 4)], whole().slice(t * 4, t * 4 + 4))
+  }
 })
 
 test('the body lane finds room in every program, after the lanes the others take', () => {
