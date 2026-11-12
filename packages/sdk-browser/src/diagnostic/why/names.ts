@@ -308,6 +308,8 @@ export const WHY_CAUSES = [
   'volumeGrid',
   'hairStrands',
   'rayTracing',
+  // A program an image was drawn without while it compiled landed: the image is drawn with it.
+  'programLanded',
   // The world's own.
   'animation',
   'physics',
