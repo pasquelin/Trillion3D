@@ -6,11 +6,19 @@ import {
   checkPhysicsBudget,
   collisionBytesOf,
   DEFAULT_PHYSICS_BUDGET,
+  PHYSICS_MODULE_BYTES,
   physicsBudgetOf,
   type PhysicsBudget,
 } from './options.ts'
 
-const declared = { bodies: 7, decorative: 3, softVertices: 11, memoryBytes: 1001 }
+/** A budget of its own: its memory an odd count of bytes past the least a session opens in
+ *  (`PHYSICS_MODULE_BYTES`), so the static collision's share of it is floored. */
+const declared = {
+  bodies: 7,
+  decorative: 3,
+  softVertices: 11,
+  memoryBytes: PHYSICS_MODULE_BYTES + 1001,
+}
 
 /** Asserts `run` refuses a budget by name: its code, and each detail in its message. */
 const refused = (run: () => unknown, details: Record<string, unknown>) =>
@@ -28,12 +36,14 @@ test('a budget keeps what it declares over the defaults, sealed against a key th
   refused(() => physicsBudgetOf({ removed: 7 } as Partial<PhysicsBudget>), { budget: 'removed' })
 })
 
-test('the default budget opens the physics module', () => {
+test('the default budget opens the physics module, the least one its own bytes', () => {
   const build = readFileSync(
     new URL('../../../physics-jolt-wasm/CMakeLists.txt', import.meta.url),
     'utf8',
   )
-  assert.ok(DEFAULT_PHYSICS_BUDGET.memoryBytes >= Number(build.match(/-sINITIAL_MEMORY=(\d+)/)![1]))
+  const initial = Number(build.match(/-sINITIAL_MEMORY=(\d+)/)![1])
+  assert.ok(DEFAULT_PHYSICS_BUDGET.memoryBytes >= initial)
+  assert.equal(PHYSICS_MODULE_BYTES, initial, 'the bound a write is refused under')
 })
 
 test('the static collision holds a share of the memory, never more than all of it', () => {
