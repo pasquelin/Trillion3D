@@ -22,6 +22,7 @@ import { drawSourceOf } from '../../geometry/selection/drawSource.ts'
 import { rootBlends } from '../../geometry/selection/collectBlend.ts'
 import { releaseWebgpuPlacements } from './webgpuRelease.ts'
 import { drawnBlendItems } from '../../blend/drawnItems.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 test('the move back draws the parked generation again in the write itself, no join', async () => {
   const surface = surfaceOf()
@@ -106,13 +107,15 @@ test('toggled blended and opaque four times, a source holds one generation per c
   assert.equal(rt.blendState.blendGpu.length, 1, 'one item made, the transparent table as long')
 })
 
-test('a generation parked before its rows grew is not taken back short of the new rows: the move back draws every row in its class', async () => {
-  const surface = surfaceOf()
-  const source = rowSource(surface)
-  const { rt } = await movingSession([source])
+/** `surface` blended in `rt`, the move landed: the opened generation parked on one row. Then
+ *  `source`'s rows grown by a second, live, as an owner grows them, landed too: the rows grown. */
+async function blendThenGrow(
+  rt: WebgpuPagesRuntime,
+  surface: ReturnType<typeof surfaceOf>,
+  source: ReturnType<typeof rowSource>,
+) {
   writeMode(rt, [surface], 'blend', 0.5)
   await imagesUntil(rt, () => still(rt))
-  // The opened generation parked on one row; the rows grow by a second, live, as an owner grows them.
   const rows = source.rows!,
     grown = growPlacementRows(rows, 2)
   grown.matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 1], 16)
@@ -120,6 +123,14 @@ test('a generation parked before its rows grew is not taken back short of the ne
   webgpuPlacementApi(rt).growPlacements(rows, grown)
   drawSourceOf(source.node!, { meshes: 7, primitives: 0, placements: grown })
   await imagesUntil(rt, () => still(rt))
+  return grown
+}
+
+test('a generation parked before its rows grew is not taken back short of the new rows: the move back draws every row in its class', async () => {
+  const surface = surfaceOf()
+  const source = rowSource(surface)
+  const { rt } = await movingSession([source])
+  const grown = await blendThenGrow(rt, surface, source)
   const drawn = (row: number) => {
     const roots = rt.layout.selectionRoots
     return roots[rootRankOfRow(roots, grown, row)]
@@ -159,15 +170,7 @@ test('a generation parked before its rows grew, which no move back can draw agai
   const source = rowSource(surface)
   const { rt } = await movingSession([source])
   const [opened] = rt.layout.selectionRoots
-  writeMode(rt, [surface], 'blend', 0.5)
-  await imagesUntil(rt, () => still(rt))
-  const rows = source.rows!,
-    grown = growPlacementRows(rows, 2)
-  grown.matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 1], 16)
-  grown.live[1] = 1
-  webgpuPlacementApi(rt).growPlacements(rows, grown)
-  drawSourceOf(source.node!, { meshes: 7, primitives: 0, placements: grown })
-  await imagesUntil(rt, () => still(rt))
+  await blendThenGrow(rt, surface, source)
   assert.ok(opened.retired && opened.pages.some((rec) => rec.array), 'parked, its bytes held')
   assert.equal(writeMode(rt, [surface], 'opaque'), undefined, 'taken')
   await imagesUntil(rt, () => still(rt))
