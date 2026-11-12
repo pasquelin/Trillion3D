@@ -680,7 +680,6 @@ const SELECT_FILTERABLE = {
   specs: [
     { resource: 'filterableArgs', binding: 4, access: 'atomic' },
     { resource: 'filterablePages', binding: 5, access: 'read_write' },
-    { resource: 'projectionData', binding: 6 },
   ] as VsmBindingSpec[],
   deps: [VSM_PREFILTERED_WGSL, VSM_HANDLE_WGSL, VSM_PROJECTION_DATA_READ_WGSL],
   text: /* wgsl */ `
@@ -697,10 +696,12 @@ const SELECT_FILTERABLE = {
 
 /** The pages whose edge bounds the frame builds (`edgeBuild`): a page held by a map that is seen, its
  *  slice 0 cleared, drawn or merged this frame (`VSM_META_DYNAMIC_DRAWN`, `VSM_META_STATIC_DRAWN`:
- *  the clears and the raster's marks set them, the keep rule takes them off a page each frame),
- *  listed after the pool's pages in `pagesToClear` and counted in the build's arguments. */
+ *  the clears and the raster's marks set them, the keep rule takes them off a page each frame), the
+ *  map a sun's — the edge test answers a sun's window alone (`trace/traceFilteredWgsl.ts`, `vsmPcfEdge`);
+ *  a page a sun's map is granted is cleared, so built, that frame —, listed after the pool's pages in
+ *  `pagesToClear` and counted in the build's arguments. */
 const SELECT_EDGES = /* wgsl */ `
- if((flags&VSM_PAGE_WANTED)!=0u&&(flags&VSM_META_UNSEEN)==0u&&(flags&(VSM_META_DYNAMIC_DRAWN|VSM_META_STATIC_DRAWN))!=0u){
+ if((flags&VSM_PAGE_WANTED)!=0u&&(flags&VSM_META_UNSEEN)==0u&&(flags&(VSM_META_DYNAMIC_DRAWN|VSM_META_STATIC_DRAWN))!=0u&&vsmProjectionData[vsmPoolPageInfo[poolIndex].mapId].lightKind==LIGHT_KIND_DIRECTIONAL){
   let edgeAt=atomicAdd(&vsmClearArgs[VSM_EDGE_ARGS_WORD+1u],1u);
   vsmPagesToClearStore(vsm.poolPages+edgeAt,poolIndex);
  }`
@@ -711,7 +712,7 @@ const SELECT_EDGES = /* wgsl */ `
  * is seen, whose view is cached, with its static layer drawn or cleared (`VSM_META_STATIC_DRAWN`).
  * With the prefiltered distant shadow it also lists the pages the filters process
  * (`SELECT_FILTERABLE`), and, unless the maps are classic ones (no filtered read reads them), the
- * pages whose edge bounds are built (`SELECT_EDGES`).
+ * pages whose edge bounds are built (`SELECT_EDGES`); either reads the maps' records.
  */
 function selectMerges(layout: VsmLayout): VsmPmKernel {
   const { specs, deps, text } = layout.prefilteredDistant
@@ -739,7 +740,9 @@ fn vsmSelectMerges(@builtin(global_invocation_id) id:vec3u){
     { resource: 'clearArgs', binding: 2, access: 'atomic' },
     { resource: 'pagesToClear', binding: 3, access: 'read_write' },
   ]
-  return vsmPmKernel(layout, 'SelectMerges', [...plain, ...specs], body)
+  const records: VsmBindingSpec[] =
+    layout.prefilteredDistant || !layout.classic ? [{ resource: 'projectionData', binding: 6 }] : []
+  return vsmPmKernel(layout, 'SelectMerges', [...plain, ...specs, ...records], body)
 }
 
 /** Merges the static layer of the listed pages into the dynamic one, one tile per group: the deeper
