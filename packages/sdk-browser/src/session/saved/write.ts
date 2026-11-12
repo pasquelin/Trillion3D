@@ -22,7 +22,7 @@ import type { Color } from '../../../../sdk-core/src/world/math/color.ts'
 import type { LoadedModel } from '../world/models/loadedModel.ts'
 import { savedAside } from './modelAside.ts'
 import { isHelper, isInternal } from '../world/helperMark.ts'
-import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
+import { hasBody } from '../../physics/bodies/bodied.ts'
 import { savedPhysics } from './physics.ts'
 import {
   notSavable,
@@ -234,11 +234,9 @@ function saveNode(o: Object3D, tables: Tables): SavedNode {
     saved.terrain = { ...made, material: rank(tables.materials, material) }
   }
   if (mesh.isMesh) saveMesh(saved, mesh, tables)
-  // The body of any node that holds one — a mesh's, a group's —, as its `physics` accessor holds
-  // it, the reader setting it back through that accessor: a page's own data under that name on a
-  // node of none (a light, a model) is no body.
-  const body = (o as { physics?: unknown }).physics
-  if (body instanceof ObjectPhysics) saved.physics = plain(savedPhysics(body))
+  // The body of any node that holds one, by the simulation's own rule (`hasBody`) — a mesh's, a
+  // group's; the reader sets it back through its `physics` accessor.
+  if (hasBody(o)) saved.physics = plain(savedPhysics(o.physics))
   if (lamp.isLight) saved.light = saveLight(lamp, tables)
   if (model.isLoadedModel) saved.model = savedModel(model)
   if (volume.isWaterExclusionVolume) {
