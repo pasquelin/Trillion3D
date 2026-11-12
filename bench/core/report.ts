@@ -1,5 +1,5 @@
 // Benchmark rendering: path checking of cited files, accuracy assertion, comparison with
-// domain baseline, fragment stored in `.measure/perf/` and row printed to console.
+// domain baseline, fragment stored in `.mesure/perf/` and row printed to console.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
@@ -16,7 +16,7 @@ import { ligneMd } from './table.ts'
 import type { Measurement } from '../kit/measureTypes.ts'
 import { REPOSITORY_ROOT, readJson } from '../../scripts/git/repository-files.ts'
 
-/** A domain fragment deposited under `.measure/perf/`, for the report's two readers. */
+/** A domain fragment deposited under `.mesure/perf/`, for the report's two readers. */
 export interface Fragment {
   version: 3
   domaine: string

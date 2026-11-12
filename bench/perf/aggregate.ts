@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Assembles fragments dropped by the `*.perf.ts` benches into a single table, on the console and
-// under `.measure/out/perf/`. Regression thresholds come from `bench/core/baseline.ts` and
+// under `.mesure/out/perf/`. Regression thresholds come from `bench/core/baseline.ts` and
 // the rendering of a line from `bench/core/table.ts`: a line and the conclusion of the
 // same table cannot contradict each other, and a bench console shows the same format as the aggregate.
 import { mkdirSync, writeFileSync } from 'node:fs'
