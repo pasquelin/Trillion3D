@@ -203,7 +203,7 @@ export async function abTest(
 const WORDS = { gain: 'REAL GAIN', loss: 'LOSS', noise: 'noise' } as const
 
 /** The verdict as Markdown. */
-function abText(
+export function abText(
   options: BenchOptions,
   sides: [string, string],
   results: SegmentResult[],
@@ -217,7 +217,7 @@ function abText(
     `A: ${sides[0]}`,
     `B: ${sides[1]}`,
     ...(stopped ? [`STOPPED EARLY — ${stopped}`, ''] : []),
-    `${rounds} rounds played, the two sides alternating; a segment's verdict reads the difference B − A (negative: B is faster) of each round where neither side held a frame of the segment empty or read none of its frames whole — \`rounds\`: those read, of those played, and the plays of each side that held one or read no frame whole (their doubts say why), their rounds left out —, its mean and 95 % interval. A gain or a loss needs an interval holding no zero and a mean past ${ms(least, 3)} ms; else noise.`,
+    `${rounds} rounds played, the two sides alternating; a segment's verdict reads the difference B − A (negative: B is faster) of each round where neither side held a frame of the segment empty, read none of its frames whole or drew none of it — \`rounds\`: those read, of those played, and the plays of each side that held one (\`held\`), read no frame whole (\`no whole frame\`, their doubts say why) or drew none, its still image held (\`drew none\`), their rounds left out —, its mean and 95 % interval. A gain or a loss needs an interval holding no zero and a mean past ${ms(least, 3)} ms; else noise.`,
     '',
     table(
       [
