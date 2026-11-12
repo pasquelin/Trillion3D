@@ -15,6 +15,7 @@ import {
   writeMode,
 } from './classMove.fixture.ts'
 import { notDrawn } from '../hidden.ts'
+import { rootRankOfRow } from '../update.ts'
 
 test('a source moved into blend draws blended from the image its records join, its opaque ones parked for good', async () => {
   const surface = surfaceOf()
@@ -69,6 +70,26 @@ test('back and forth before the first move joined: the last write wins and nothi
   const after = census(rt)
   assert.deepEqual([after.live, after.blended, after.retired, after.items], [1, 1, 1, 1])
   assert.equal(after.records, before.records * 2, 'one generation more, no other')
+})
+
+test('a move overtaken once its records joined lands left out: the old class drawn, its row its own', async () => {
+  const surface = surfaceOf()
+  const source = rowSource(surface)
+  const { rt } = await movingSession([source])
+  const before = census(rt)
+  writeMode(rt, [surface], 'blend', 0.5)
+  // No image drawn: its join runs until its roots wait to join, past the catalogue.
+  for (let turn = 0; turn < 200 && !rt.growth?.roots.length; turn++)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.ok(rt.growth?.roots.length, 'the blended generation waits to join')
+  writeMode(rt, [surface], 'opaque')
+  await imagesUntil(rt, () => still(rt))
+  const after = census(rt)
+  assert.deepEqual([after.live, after.blended, after.retired, after.items], [1, 0, 1, 0])
+  assert.equal(after.records, before.records * 2, 'its records kept, parked: the tables only grow')
+  const rank = rootRankOfRow(rt.layout.selectionRoots, source.rows!, 0)
+  assert.equal(rank, 0, 'its row reads the opened root')
+  assert.equal(source.rows!.blended, undefined, 'no item reads its row')
 })
 
 test('two sources wearing one surface both move, each by a join of its own', async () => {
