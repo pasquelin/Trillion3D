@@ -23,8 +23,8 @@ type SunSources = {
   /** The air the lights go through: the environment's atmosphere, none where it is off
    *  (`SceneLightStore.setAirOn`). */
   atmosphere: () => ResolvedAtmosphere | undefined
-  /** Writes the fog's sun into the environment's block, which counts it (`written`). */
-  writeFogSun: (write: (out: Float32Array<ArrayBuffer>) => void) => void
+  /** The environment's block, which holds the fog's sun. */
+  environmentPacked: Float32Array<ArrayBuffer>
   /** Writes a light's declared fields into its slot. */
   write: (slot: number, light: SceneLight) => void
 }
@@ -100,10 +100,14 @@ export function createSunBlocks(sources: SunSources) {
   /** The sun may have changed: the atmosphere's block and the fog's sun in the environment's follow. */
   const settle = () => {
     tints.apply()
-    if (!sources.environment()?.fog) return
-    const sun = heldBy(records, hold.fogSun)
-    sources.writeFogSun((out) => packFogSun(sun, out))
+    if (sources.environment()?.fog)
+      packFogSun(heldBy(records, hold.fogSun), sources.environmentPacked)
   }
+  /** Whether a capture of the sky reads the light `id`, its record and its slot: a light held for
+   *  an index of the air — the atmosphere's block, the clouds it lights and shades, the air its
+   *  maps and the clouds' shade —, or the sun the fog scatters where there is fog. */
+  const reads = (id: string) =>
+    hold.suns.includes(id) || (hold.fogSun === id && !!sources.environment()?.fog)
   return {
     /** The atmosphere's block as the GPU reads it, and its versions. */
     air,
@@ -122,28 +126,38 @@ export function createSunBlocks(sources: SunSources) {
       tints.apply()
       return true
     },
-    /** A light was added, held in the store. */
+    reads,
+    /** A light was added, held in the store: whether a capture of the sky reads it (`reads`). */
     added(light: SceneLight) {
       hold.added(light)
-      if (light.kind !== 'directional') return
-      forward.changed()
-      settle()
+      if (light.kind === 'directional') {
+        forward.changed()
+        settle()
+      }
+      return reads(light.id)
     },
-    /** A light was changed (`previous` as it was, `next` held now). */
+    /** A light was changed (`previous` as it was, `next` held now): whether a capture of the sky
+     *  read it or reads it now (`reads`) — whatever field changed, one added to a light later too. */
     changed(previous: SceneLight, next: SceneLight) {
+      const read = reads(next.id)
       hold.changed(next)
-      if (previous.kind !== 'directional' && next.kind !== 'directional') return
-      forward.changed()
-      settle()
+      if (previous.kind === 'directional' || next.kind === 'directional') {
+        forward.changed()
+        settle()
+      }
+      return read || reads(next.id)
     },
-    /** A light was removed from the store. */
+    /** A light was removed from the store: whether a capture of the sky read it (`reads`). The last
+     *  light taking its slot is none of that: it holds the same numbers in another place. */
     removed(light: SceneLight) {
+      const read = reads(light.id)
       hold.removed(light.id)
       // The slots moved, the forward light's perhaps among them.
       if (light.kind === 'directional') forward.changed()
       else forward.moved()
       // A light that moved into the tinted slot overwrote its tint.
       if (light.kind === 'directional' || tints.any) settle()
+      return read
     },
     /** The environment was set: the atmosphere follows where it is or was the sun's, the fog's sun
      *  always. */
