@@ -28,10 +28,10 @@ const backdropProgram = oncePerDevice((device: GPUDevice) => ({
   module: device.createShaderModule({ label: 'Trillion3D backdrop', code: BACKDROP_CODE }),
 }))
 
-/** The pipeline of the pass, asked once a device and a target list, off the frame: at the far
- *  plane, tested against the scene's depth, writing none; into the lit image alone (a pass of its
- *  own), or first of the sky pass whose texture-feedback target is bound (`feedback`), which it
- *  writes none of. */
+/** The pipeline of the pass, made once a device and a target list, compiled off the frame once
+ *  asked or started: at the far plane, tested against the scene's depth, writing none; into the lit
+ *  image alone (a pass of its own), or first of the sky pass whose texture-feedback target is bound
+ *  (`feedback`), which it writes none of. */
 const backdropPipeline = oncePerDeviceKey((device: GPUDevice, feedback: boolean) => {
   const { layout, module } = backdropProgram(device)
   const colour: GPUColorTargetState[] = [{ format: HDR_FORMAT }]
@@ -43,19 +43,20 @@ const backdropPipeline = oncePerDeviceKey((device: GPUDevice, feedback: boolean)
       depthWriteEnabled: false,
       depthCompare: DEPTH_COMPARE_OR_EQUAL,
     },
-  }).ask()
+  })
 })
 
 /** The pass's program asked on `device`, alone or within a sky pass with no feedback target:
  *  compiled off the frame, before the first image draws, as soon as a backdrop appears, while its
- *  picture goes up. The one within a sky pass whose feedback target is bound is asked where one is
+ *  picture goes up. The one within a sky pass whose feedback target is bound is started where one is
  *  first drawn (`backdropInPass`). */
-export const prepareBackdropPass = (device: GPUDevice) => void backdropPipeline(device, false)
+export const prepareBackdropPass = (device: GPUDevice) => void backdropPipeline(device, false).ask()
 
-/** Whether the backdrop's program within a sky pass of `feedback` is compiled, asked where it is
- *  not: until it is, the backdrop is drawn in a pass of its own ahead of it (`encodeSkyPass.ts`). */
+/** Whether the backdrop's program within a sky pass of `feedback` is compiled, started where it is
+ *  not, no frame waiting for it: until it lands, the backdrop is drawn in a pass of its own ahead of
+ *  the sky pass (`encodeSkyPass.ts`), the image never held for it. */
 export const backdropInPass = (device: GPUDevice, feedback: boolean) =>
-  !!backdropPipeline(device, feedback).get()
+  backdropPipeline(device, feedback).start().ready
 
 /** What one image of the pass is drawn with: the view's inverse matrix and eye, the picture and
  *  how it is shown, the size of the image. Its holder fills one again for each draw. */
