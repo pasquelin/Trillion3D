@@ -79,9 +79,9 @@ export function firstSince(costs: Ring, from: number) {
   return k
 }
 
-/** What the pace reads of its costs (`measure`), ms: the mean work, the GPU time's mean, and the
- *  GPU and CPU times read high. */
-export type Reading = { work: number; gpuMean: number; gpu: number; cpu: number }
+/** What the pace reads of its costs (`measure`), ms: the mean work, the GPU and CPU times' means,
+ *  and both read high. */
+export type Reading = { work: number; gpuMean: number; gpu: number; cpuMean: number; cpu: number }
 
 /** `column` of the costs from the `k`-th oldest on, as one cost cannot move it: its mean and its
  *  highest but one, the costliest left out where three or more are read — a spike, a page landing,
@@ -117,5 +117,6 @@ export function measure(costs: Ring, k: number, reading: Reading) {
   reading.gpuMean = robustRead.mean
   reading.gpu = robustRead.high
   robust(costs, k, CPU, robustRead)
+  reading.cpuMean = robustRead.mean
   reading.cpu = robustRead.high
 }
