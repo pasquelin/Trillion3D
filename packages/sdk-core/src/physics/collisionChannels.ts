@@ -44,7 +44,14 @@ export const maskWords = (mask: bigint): [number, number] => [
 
 /** What a body answers to a channel, from least to most: it does not know it, it passes through
  *  it and reports, it stops against it. */
-export const RESPONSE = { ignore: 0, overlap: 1, block: 2 } as const
+export const RESPONSE = {
+  /** The body does not know the channel. */
+  ignore: 0,
+  /** The body passes through it and reports it. */
+  overlap: 1,
+  /** The body stops against it. */
+  block: 2,
+} as const
 /** The response of each code of `RESPONSE`. */
 const RESPONSE_NAMES = ['ignore', 'overlap', 'block'] as const
 /** A response by name. */

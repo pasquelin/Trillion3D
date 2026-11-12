@@ -61,6 +61,7 @@ export interface ScreenProbeFrameMetrics {
   screenTraces: boolean
   /** Whether their rays were traced against the scene. */
   sceneTraces: boolean
+  /** Whether the image cast its probe rays through the scene's triangles, not only marched them. */
   meshTraces: boolean
   /** Whether the surfaces' vectors of the last image moved the history. */
   velocity: boolean

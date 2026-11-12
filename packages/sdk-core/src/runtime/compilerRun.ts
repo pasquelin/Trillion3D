@@ -84,7 +84,10 @@ export function prepareArguments(
 
 /** A host's compile options `O` as a node list takes them (`listArguments`): a list rewrites no
  *  image address, so it needs no `resourceBaseUrl`. */
-export type ListOptionsOf<O> = Omit<O, 'resourceBaseUrl'> & { resourceBaseUrl?: string }
+export type ListOptionsOf<O> = Omit<O, 'resourceBaseUrl'> & {
+  /** The address the model's files load from; a node list needs none. */
+  resourceBaseUrl?: string
+}
 
 /** `materials` with no material's `graph`: a node list and a ragdoll's fit bake nothing, so the
  *  host translates no graph for them and the compiler reads none. */

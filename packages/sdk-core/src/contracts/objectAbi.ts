@@ -140,7 +140,14 @@ export type SkinnedInstanceWire = {
 }
 /** An object's draw distance as the compiler reads it, each key left out when not named; `min` is
  *  the nearest distance from the eye it is drawn at (0 by default), `max` the farthest. */
-export type DrawDistanceWire = { min?: number; max?: number; perInstance?: boolean }
+export type DrawDistanceWire = {
+  /** The nearest distance from the eye it is drawn at, 0 by default. */
+  min?: number
+  /** The farthest distance from the eye it is drawn at; 0 or left out names none. */
+  max?: number
+  /** Whether an instance is culled by the centre of its bounds, not by their sphere. */
+  perInstance?: boolean
+}
 /** One source's object settings as the compiler reads them, each left out when not named. */
 export type ObjectSettingsWire = {
   /** Whether the object streams on the partition's main grid (`true` by default) or is always
