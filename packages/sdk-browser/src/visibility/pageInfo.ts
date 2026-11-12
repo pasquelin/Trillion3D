@@ -71,8 +71,9 @@ const COPY_FIELDS = [
 /** The record, a copy's words named, as a program that reads them declares it. */
 export const PAGE_INFO = fieldLayout('PageInfo', [...PAGE_FIELDS, ...COPY_FIELDS] as const)
 
-/** The record as a program that reads no word of a copy declares it (`PAGE_INFO_STRUCT_WGSL`): those
- *  words left in the padding, unnamed — the text it had before copies —, the same words. */
+/** The record as a program that reads no word of a copy declares it (`PAGE_INFO_STRUCT_WGSL`): the
+ *  same words, those left unnamed in the padding, so that the text of such a program names nothing of
+ *  a copy. */
 export const PAGE_INFO_PLAIN = fieldLayout('PageInfo', PAGE_FIELDS)
 
 /** The level a row's diagnostic word holds (`pageDiagnosticWord`), a transparent instance's as an

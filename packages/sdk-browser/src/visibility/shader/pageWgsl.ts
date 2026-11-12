@@ -28,8 +28,8 @@ import { GRAPH_INSTANCE_WGSL, INSTANCE_FADE_WGSL } from '../../materials/graph/i
  */
 /** The page-table row's struct, as its one layout table writes it (`../pageInfo.ts`), a copy's words
  *  left in the padding unnamed (`PAGE_INFO_PLAIN`): a default, which a program that reads them holds
- *  in its place (`PAGE_INFO_COPY_STRUCT_WGSL`), so that every other program keeps the text it had
- *  before copies, in a session that draws copies too. */
+ *  in its place (`PAGE_INFO_COPY_STRUCT_WGSL`), so that the text of every other program names nothing
+ *  of a copy, in a session that draws copies too. */
 export const PAGE_INFO_STRUCT_WGSL = wgslBlock('PAGE_INFO_STRUCT_WGSL', [], PAGE_INFO_PLAIN.wgsl, {
   weak: true,
 })

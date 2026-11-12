@@ -53,8 +53,8 @@ export const PLACEMENT_INFO = fieldLayout('PlacementInfo', [
   ['random', 'f32'],
 ] as const)
 
-/** The record as a program that reads no copy's random number declares it: that word left in the
- *  padding, unnamed — the text it had before copies —, the same words. */
+/** The record as a program that reads no copy's random number declares it: the same words, that one
+ *  left unnamed in the padding, so that the text of such a program names nothing of a copy. */
 export const PLACEMENT_INFO_PLAIN = fieldLayout('PlacementInfo', PLACEMENT_FIELDS)
 
 /** Where a copy's fade group lies in its record's `customDepth`, above the custom depth's own 17

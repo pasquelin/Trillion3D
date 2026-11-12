@@ -1,7 +1,7 @@
 // A copy's words in a drawn cluster's record (`PageInfo.random`, `fade`) are named in a program's
 // struct where the program reads them, and only in a program of a session that draws copies: every
-// other program declares the struct a default leaves unnamed (`PAGE_INFO_STRUCT_WGSL`), the text it
-// had before copies. A reader without the named struct would compile on no device.
+// other program declares the struct a default leaves unnamed (`PAGE_INFO_STRUCT_WGSL`), its text
+// naming nothing of a copy. A reader without the named struct would compile on no device.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ENGINE_SHADERS } from '../gpu/core/engineShaders.fixture.ts'

@@ -462,7 +462,7 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
     cullWord,
     worldWord,
     materialWord,
-    /** The revision of the cutouts of the placements' and of the actors' materials, and of the placements' copy words: a number no other table has had, taken again when they change. */
+    /** The revision of the cutouts of the placements' and of the actors' materials, and of the placements' copy words: a number no other table has had, taken again when they change or at `moved`. */
     get revision() {
       return cutouts.revision
     },
