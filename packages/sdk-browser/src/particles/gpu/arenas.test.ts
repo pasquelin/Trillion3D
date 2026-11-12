@@ -12,8 +12,15 @@ import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 import { ARENA_HEAD_BYTES } from './stateWgsl.ts'
 import { createArena, giveMember, PARTICLE_BYTES, slotAt, takeMember } from './arena.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { PARTICLE_DRAW_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { busy, instancesOf, placedOf, placeOf, world, type World } from './batchedWorld.fixture.ts'
+import {
+  busy,
+  instancesOf,
+  lastDraws,
+  placedOf,
+  placeOf,
+  world,
+  type World,
+} from './batchedWorld.fixture.ts'
 
 /** Where the last image's words step `pool`: its member and the first of its slots. */
 const placed = ({ gpu }: World, pool: ParticlePool) => placedOf(gpu, pool.seed)
@@ -26,18 +33,11 @@ const bytesOf = (made: World, bytes: Uint8Array, pool: ParticlePool) => {
 
 /** Each draw of `made`'s last image: the state its group binds (binding 1) and the buffer its
  *  arguments are read from — its arena's state, for a pool drawn from its window. */
-function drawnStates({ gpu }: World) {
-  const { commands } = gpu.passes.filter(({ label }) => label === PARTICLE_DRAW_PASS).at(-1)!
-  let group: GPUBindGroupDescriptor | undefined
-  const states: unknown[][] = []
-  for (const [name, args] of commands) {
-    if (name === 'setBindGroup' && args[0] === 0) group = args[1] as GPUBindGroupDescriptor
-    if (name !== 'drawIndirect') continue
-    const bound = [...group!.entries][1].resource as GPUBufferBinding
-    states.push([bound.buffer, args[0]])
-  }
-  return states
-}
+const drawnStates = ({ gpu }: World) =>
+  lastDraws(gpu).map(({ group, read }) => [
+    ([...group.entries][1].resource as GPUBufferBinding).buffer,
+    read,
+  ])
 
 /** Lands the programs of `worlds` and steps `images` images in each. */
 async function settle(worlds: readonly World[], images: number) {

@@ -10,16 +10,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { leastHeapGrowth } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import type { ParticleEmitterSpec } from '../../../../sdk-core/src/fluids/emitter.ts'
-import { PARTICLE_DRAW_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { DRAW, DRAW_FLOATS, DRAW_SLOTS } from '../drawWords.ts'
 import { headAt } from './arena.ts'
 import type { ParticleView } from './webgpuParticleDraw.ts'
-import { busy, world, type World } from './batchedWorld.fixture.ts'
+import { busy, lastDrawCommands, world, type World } from './batchedWorld.fixture.ts'
 import {
   drawView,
   KINDS,
   LAYERS,
   landed,
+  near,
   playCompany,
   stubbed,
   TARGET,
@@ -27,7 +27,6 @@ import {
 
 /** A whole draw of a case on the fake device (`look`). */
 type Look = ReturnType<typeof look>
-const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
 
 /** One draw of `made`'s pools on the fake device in the view `more` makes: each draw's offset and
  *  the label of the buffer its arguments are read from, the slot its words are bound at, whether
@@ -36,7 +35,7 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
 function look(made: World, more?: Partial<ParticleView>) {
   const { gpu, particles, pools } = made
   particles.draw(pools, drawView(gpu.device.createCommandEncoder(), more))
-  const { commands } = gpu.passes.filter(({ label }) => label === PARTICLE_DRAW_PASS).at(-1)!
+  const commands = lastDrawCommands(gpu)
   const read = (name: string) => commands.filter(([taken]) => taken === name).map(([, a]) => a)
   const groups = read('setBindGroup'),
     draws = read('drawIndirect')

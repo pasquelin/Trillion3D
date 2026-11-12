@@ -234,14 +234,16 @@ test('a culling, a wind, a curl noise and a flipbook are read when made and at e
     wind: ParticleWind = { velocity: [1, 0, 0] },
     curlNoise = { strength: 2 },
     flipbook: ParticleFlipbook = { image: { width: 4, height: 4 }, rate: 10 }
-  const emitter = new ParticleEmitter({ capacity: 4, cull, wind, curlNoise, flipbook }),
-    { spawn } = emitter.pool
-  const seen = () => [
-    spawn.cull?.distance,
-    spawn.wind?.velocity?.[0],
-    spawn.curlNoise?.strength,
-    spawn.flipbook?.rate,
-  ]
+  const emitter = new ParticleEmitter({ capacity: 4, cull, wind, curlNoise, flipbook })
+  const seen = () => {
+    const { spawn } = emitter.pool
+    return [
+      spawn.cull?.distance,
+      spawn.wind?.velocity?.[0],
+      spawn.curlNoise?.strength,
+      spawn.flipbook?.rate,
+    ]
+  }
   assert.deepEqual(seen(), [10, 1, 2, 10])
   cull.distance = 20
   wind.velocity = [3, 0, 0]
@@ -249,12 +251,7 @@ test('a culling, a wind, a curl noise and a flipbook are read when made and at e
   flipbook.rate = 30
   assert.deepEqual(seen(), [10, 1, 2, 10], 'written into, no update: as made')
   emitter.update({ cull, wind, curlNoise, flipbook })
-  const { spawn: now } = emitter.pool
-  assert.deepEqual(
-    [now.cull?.distance, now.wind?.velocity?.[0], now.curlNoise?.strength, now.flipbook?.rate],
-    [20, 3, 4, 30],
-    'given again by an update: followed',
-  )
+  assert.deepEqual(seen(), [20, 3, 4, 30], 'given again by an update: followed')
 })
 
 test('an array the page writes into after the pool read it changes nothing until an update', () => {

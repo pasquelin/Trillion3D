@@ -1,5 +1,5 @@
 // The matrix at the render origin (`renderOrigin.ts`): `m · T(origin)` summed from the arrays where
-// the matrix and the origin lie keeps the bits of the column `transformHomogeneousPoint` wrote from
+// the matrix and the origin lie keeps the bits of the column `transformHomogeneousPoint` writes from
 // the origin handed as numbers — in doubles and in singles, from an offset, written over `m`.
 import test from 'node:test'
 import { matrixAtRenderOrigin } from './renderOrigin.ts'
@@ -8,7 +8,7 @@ import { transformHomogeneousPoint } from '../vector/vector.ts'
 import { assertBits } from '../float/bits.fixture.ts'
 import { HALTON_SWEEP, haltonSpan } from '../sequence/sweep.fixture.ts'
 
-/** `m · T(origin)` into `out` at `at` as it was written: the matrix copied, its last column the
+/** `m · T(origin)` into `out` at `at` by the point form: the matrix copied, its last column the
  *  point `origin` taken by `m`, handed as three numbers. */
 function byPoint(out: Float32Array | Float64Array, m: ArrayLike<number>, origin: number[], at = 0) {
   copyMatrix4(out, m, at)
