@@ -8,9 +8,8 @@
 //! no length. Another key of a target's `extensions` — none, a vendor's — names no target the
 //! engine reads: its channel holds the length as the export's does.
 use super::*;
-
-/// Where a channel's target names what `KHR_animation_pointer` animates.
-const POINTER_TARGET: &str = "/target/extensions/KHR_animation_pointer";
+use crate::compiler::tables::materials::extension;
+use crate::texture::cutouts::FACTORS_ANIMATE;
 
 /// The channels of `animation` that move a node of the document's `nodes`, in its order, each
 /// read once from its sampler (`clip_channel`), their last key, and the clip's length: the last key
@@ -21,7 +20,7 @@ pub(super) fn channels(g: &Value, bin: &[u8], animation: &Value, nodes: usize) -
     let mut read = Channels::default();
     for (at, channel) in values(animation, "channels")?.iter().enumerate() {
         let Some(target) = channel.pointer("/target/node") else {
-            if channel.pointer(POINTER_TARGET).is_some() {
+            if extension(&channel["target"], FACTORS_ANIMATE).is_some() {
                 continue;
             }
             match last_key(g, bin, samplers, channel) {
