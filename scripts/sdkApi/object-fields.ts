@@ -45,6 +45,7 @@ export const OBJECT_DECLARATIONS = {
   CharacterSettings: 'packages/sdk-core/src/collision/characterSettings.ts',
   HeadSettings: 'packages/sdk-browser/src/camera/controls/look.ts',
   CharacterArmSettings: 'packages/sdk-browser/src/camera/controls/characterArm.ts',
+  SpringArmSettings: 'packages/sdk-core/src/collision/springArmSettings.ts',
   Bloom: 'packages/sdk-core/src/world/effect/bloom.ts',
   DepthOfField: 'packages/sdk-core/src/world/effect/depthOfField.ts',
   MotionBlur: 'packages/sdk-core/src/world/effect/motionBlur.ts',
