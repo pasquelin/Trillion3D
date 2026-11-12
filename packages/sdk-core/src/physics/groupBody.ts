@@ -11,25 +11,39 @@ import { ObjectPhysics } from './objectPhysics.ts'
 import type { PhysicsOption } from './options.ts'
 import { isSoftType } from './soft/soft.ts'
 
-/** What a refusal names: the group's name. */
-type Named = { readonly name: string }
+/** What a refusal names: the group's name, and whether it is a spline mesh or a terrain, the
+ *  groups that make themselves solid. */
+type Named = { readonly name: string; readonly isSplineMesh?: true; readonly isTerrain?: true }
 
 /** Every shape a group's body may declare, as a refusal names them. */
 const DECLARED =
   "a box, sphere, capsule or cylinder, { type: 'compound', parts } or a height field"
 
-/** Refused, `PHYSICS_FAILED` naming the group `node`: `why`, then what it takes `instead`. */
+/** What a refusal calls `node`, and the other way it is made solid: a spline mesh's segments and
+ *  a terrain's components by their own collision (`SplineMesh.collision`, the terrain's
+ *  `collision` option), another group's pieces each a mesh's body. */
+const kindOf = (node: Named) =>
+  node.isSplineMesh
+    ? { kind: 'spline mesh', solid: 'leave its segments to its own collision (`collision`)' }
+    : node.isTerrain
+      ? { kind: 'terrain', solid: 'leave its components to its own collision (`collision`)' }
+      : { kind: 'group', solid: 'set physics on a mesh' }
+
+/** Refused, `PHYSICS_FAILED` naming the group `node`, of its kind: `why`, then what it takes
+ *  `instead`. */
 const refused = (node: Named, why: string, instead: string) =>
-  new EngineError('PHYSICS_FAILED', `The group "${node.name}" ${why}: ${instead}.`, {
-    name: node.name,
-  })
+  new EngineError(
+    'PHYSICS_FAILED',
+    `The ${kindOf(node).kind} "${node.name}" ${why}: ${instead}.`,
+    { name: node.name },
+  )
 
 /**
  * The body the group `node` holds once `option` is set on it, `null` for none. Refused at the
- * write, `PHYSICS_FAILED` naming the group, before anything is kept, each refusal saying why: a
- * soft body — read from the raw option, before its settings are read as a body's, whatever shape
- * it gives —, then a body with no shape declared or one read from vertices, told every shape a
- * group takes.
+ * write, `PHYSICS_FAILED` naming the group and its kind, before anything is kept, each refusal
+ * saying why: a soft body — read from the raw option, before its settings are read as a body's,
+ * whatever shape it gives —, then a body with no shape declared or one read from vertices, told
+ * every shape a group takes — a spline mesh or a terrain told of its own collision too.
  */
 export function groupBodyOf(option: PhysicsOption | ObjectPhysics | null, node: Named) {
   if (option === null) return null
@@ -45,7 +59,7 @@ export function groupBodyOf(option: PhysicsOption | ObjectPhysics | null, node: 
     throw refused(
       node,
       'has no geometry to take a shape from',
-      `declare its body's shape (${DECLARED}), or set physics on a mesh`,
+      `declare its body's shape (${DECLARED}), or ${kindOf(node).solid}`,
     )
   return body
 }
