@@ -464,29 +464,41 @@ export class LoadedModel extends Object3D {
    *  what holds its node and let go of with it. `null` for a model no cell draws and none of whose
    *  nodes was ever set aside: every node collides, nothing read per node. */
   _collides(): ModelCollides | null {
+    // Read for every model a frame (`physics/modelOpenings.ts`): the readings are made once, by
+    // methods of their own, so a read makes no context — a function's is made as it starts,
+    // whatever it returns.
+    const aside = this.#aside
+    if (!aside) return this.drawnCells()
+    return (this.#collides ??= this.asideCollides(aside))
+  }
+  /** `_collides` once a node is set aside: what the cells hold (`drawnCells`) less the nodes in
+   *  `aside`, and how many times either moved. */
+  private asideCollides(aside: ReadonlySet<number>): ModelCollides {
     const cells = this.drawnCells(),
-      aside = this.#aside
-    if (!aside) return cells
-    const asideChanges = () => this.#asideChanges
-    return (this.#collides ??= {
+      asideChanges = () => this.#asideChanges
+    return {
       get changes() {
         return (cells?.changes ?? 0) + asideChanges()
       },
       holds: (node: number) => !aside.has(node) && (cells?.holds(node) ?? true),
-    })
+    }
   }
-  /** What the cells that draw this model draw now: how many times the set of source nodes they
-   *  draw moved (`changes`), and whether they hold source node `node` (`holds`) — no cell draws
-   *  it, the core does or it draws nothing, or a placed cell draws it as itself. `null` for a model
-   *  no cell draws. */
+  /** What the cells that draw this model draw now (`cellsDrawing`), made on first ask. */
   private drawnCells(): ModelCollides | null {
-    if (this.#cells !== undefined) return this.#cells
+    if (this.#cells === undefined) this.#cells = this.cellsDrawing()
+    return this.#cells
+  }
+  /** What the cells that draw this model draw: how many times the set of source nodes they draw
+   *  moved (`changes`), and whether they hold source node `node` (`holds`) — no cell draws it, the
+   *  core does or it draws nothing, or a placed cell draws it as itself. `null` for a model no cell
+   *  draws. */
+  private cellsDrawing(): ModelCollides | null {
     const partitions = modelPartitions(this)
-    if (!partitions.length) return (this.#cells = null)
+    if (!partitions.length) return null
     const { streams } = this.record.scene
     // Drawn by a cell: the node is no core node, or the core keeps it for its cell's row.
     const cellDrawn = (node: number) => !this._graphNodeAt(node) || streams.has(node)
-    return (this.#cells = {
+    return {
       get changes() {
         let moves = 0
         for (const { draws } of partitions) moves += draws.changes
@@ -497,7 +509,7 @@ export class LoadedModel extends Object3D {
         for (const { draws } of partitions) if (draws.drawn(node)) return true
         return false
       },
-    })
+    }
   }
   /** Every model of `record` — the one its manifest was read for (`loadModel`), each placement of
    *  it since (`placeModel`) — owns its scene's bank clock, when it has banks: their tracks advance
