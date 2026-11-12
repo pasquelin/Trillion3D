@@ -146,6 +146,12 @@ test('the frame targets hold the responsiveness only while the temporal pass rea
   const plain = made(false)
   assert.ok(!plain.target && !plain.held, 'none: no responsive texture')
   assert.equal(carried.bytes - plain.bytes, 64 * 32, 'the total drops by its bytes')
+  // Every item a class move retired: the programs are still compiled for its marks
+  // (`programsResponsive`), and the target is made with the others, in the bytes they are made of
+  // (`frameTargetAllocation`), never in the move back's image, counted again beside them.
+  rt.blendState.retiredItems = 1
+  const parked = made(true)
+  assert.ok(parked.target && parked.held, 'every item retired: made for the move back')
 })
 
 test('targets that fit ask nothing of the device: the steady frame is free', () => {
