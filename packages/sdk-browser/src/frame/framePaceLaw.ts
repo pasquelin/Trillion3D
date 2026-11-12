@@ -21,7 +21,7 @@ const LATER_GAIN = 1.03
 export type Schedule = { spacing: number; late: boolean }
 
 /** The refreshes each image of `schedule` is shown after its frame began. */
-const delayOf = ({ spacing, late }: Schedule) => Math.ceil(spacing) + (late ? 1 : 0)
+export const delayOf = ({ spacing, late }: Schedule) => Math.ceil(spacing) + (late ? 1 : 0)
 
 /** The GPU time of `j` frames in a row read high: `j` means and the spread of one grown as `√j`,
  *  as the spread of a sum is — not `j` frames each at its high. */
