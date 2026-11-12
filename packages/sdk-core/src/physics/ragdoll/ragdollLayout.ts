@@ -116,11 +116,12 @@ export const PART_POSE_WORDS = 7
 export const RAGDOLL_TELEPORT = 1
 
 /**
- * The ragdolls' state after a step (`jolt_ragdolls`): per ragdoll `id, part count, status`, then
- * each part's frame in the world (`PART_POSE_WORDS`). A ragdoll the animation moves is never
- * written; a simulated one while it moves, and as it comes to rest.
+ * The ragdolls' state after a step (`jolt_ragdolls`): per ragdoll `id, part count, status,
+ * broken` — the parts whose joint is broken (`RAGDOLL_TUNING.fracture`), a bit a part by its rank,
+ * its first 32 —, then each part's frame in the world (`PART_POSE_WORDS`). A ragdoll the animation
+ * moves is never written; a simulated one while it moves, and as it comes to rest.
  */
-export const RAGDOLL_STATE_WORDS = 3
+export const RAGDOLL_STATE_WORDS = 4
 /** The bits of a ragdoll state's `status`: every part asleep; fallen — its root below half its
  *  standing height under where the animation holds it (not on its knees after a shot), or lying
  *  after its fall, on the ground or still off its feet across what bears it — until it is back
@@ -134,8 +135,9 @@ export const RAGDOLL_STATE_WORDS = 3
  *  holds, and a hand reaching for a grab's point within its reach, gripping nothing yet, at the
  *  step the state is written after: a grip on its way; then an act shaping its motion
  *  (`RAGDOLL_ACT`: a lean held, a flinch until it is over), the body floating — nothing weighing on
- *  it —, hanging: off its feet, borne by its grips or by what lifts it; and pulled: a rope of a
- *  yank, a drag or a lift tied to a part of it, while that rope holds. */
+ *  it —, hanging: off its feet, borne by its grips or by what lifts it; pulled: a rope of a yank,
+ *  a drag or a lift tied to a part of it, while that rope holds; and broken: a joint of it
+ *  broken (`RAGDOLL_TUNING.fracture`), until it is whole again. */
 export const RAGDOLL_STATUS = {
   asleep: 1,
   fallen: 2,
@@ -155,6 +157,7 @@ export const RAGDOLL_STATUS = {
   floating: 32768,
   hanging: 65536,
   pulled: 131072,
+  broken: 262144,
 } as const
 
 /**

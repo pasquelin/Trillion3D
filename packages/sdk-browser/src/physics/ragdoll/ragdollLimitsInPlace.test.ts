@@ -1,10 +1,13 @@
 // A role's joints' limits and every joint's soft limit set by a behaviour (`perform('limits')`,
 // `'softLimits'`) are set in place on the made ragdoll's joints (RAGDOLL_LIMITS), on a live
 // character: its bodies, their motion and the hits asked are kept,
-// and a joint bent past a narrower limit comes back within it.
+// and a joint bent past a narrower limit comes back within it. And a joint forced into its limits
+// harder than `tuning.fracture.strength` stands breaks: it turns `fracture.give` past them, tells
+// so, fells a body standing on it, and is whole again once the strength is 0.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BODY_INDEX, OP } from '../../../../sdk-core/src/physics/layout.ts'
+import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import {
   RAGDOLL_LIMITS_PART_WORDS,
   RAGDOLL_LIMITS_WORDS,
@@ -15,7 +18,8 @@ import {
 import { ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
 import type { RagdollHandle } from './ragdoll.ts'
 import { angleOf, STEP, wayOf } from './ragdollBehaviour.fixture.ts'
-import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
+import { staged } from './ragdollBehaviourStand.fixture.ts'
+import { heard, NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { ofOp, taken } from './ragdollWords.fixture.ts'
 
@@ -171,4 +175,85 @@ test('a knee bent past a narrower limit set as it falls comes back within it', a
     knee <= CONE / 2 + 0.02,
     `bent ${bent.toFixed(3)} rad, the knee at ${knee.toFixed(3)} rad, its limit ${(CONE / 2).toFixed(3)}`,
   )
+})
+
+/** Swings `ragdoll`'s left calf about its knee's bending axis at `spin` rad/s for six frames, into
+ *  the knee's limit, then lets it go for 20: the knee's widest swing, rad. */
+function swung(world: Awaited<ReturnType<typeof ragdollWorld>>, ragdoll: Ragdoll, spin: number) {
+  const calf = ragdoll.part('calf', -1)._engine & BODY_INDEX
+  let most = 0
+  for (let f = 0; f < 26; f++) {
+    if (f < 6) world.writer.angularVelocity(calf, [-spin, 0, 0])
+    world.run(1)
+    most = Math.max(most, kneeOf(ragdoll))
+  }
+  return most
+}
+const brokenOf = (ragdoll: Ragdoll) =>
+  ragdoll.parts.filter((part) => part.broken).map((part) => `${part.role} ${part.side}`)
+
+test('a knee swung into its limit harder than its bone stands breaks: it turns a radian past its cone, alone, and is whole again with no strength; four times as strong, it holds', async () => {
+  // From 15 m, it falls on all the while.
+  const strong = await falling(15, 2)
+  strong.ragdoll.tuning = { fracture: { strength: 0.8 } }
+  const held = swung(strong.world, strong.ragdoll, 20)
+  assert.ok(held <= CONE + 0.08, `held at ${held.toFixed(3)} rad, its cone ${CONE.toFixed(3)}`)
+  assert.deepEqual(brokenOf(strong.ragdoll), [], 'none broken')
+  assert.ok(!strong.ragdoll.is('broken'))
+  const { world, ragdoll } = await falling(15, 2)
+  ragdoll.tuning = { fracture: { strength: 0.2 } }
+  const most = swung(world, ragdoll, 20)
+  // Its limits opened by `fracture.give`, 1 rad: it swings to them.
+  assert.ok(most > CONE + 0.9 && most <= CONE + 1.08, `swung to ${most.toFixed(3)} rad`)
+  assert.deepEqual(brokenOf(ragdoll), ['calf -1'], 'its left knee alone')
+  assert.ok(ragdoll.is('broken'), 'told broken')
+  // Open by its `give` as it now stands: narrowed, the knee swung again goes no farther.
+  ragdoll.tuning = { fracture: { give: 0.3 } }
+  world.run(40)
+  const given = swung(world, ragdoll, 20)
+  assert.ok(given <= CONE + 0.38, `open by 0.3 rad, swung to ${given.toFixed(3)} rad`)
+  ragdoll.tuning = { fracture: { strength: 0 } }
+  world.run(40)
+  // Still swinging as it falls, it is held where a whole knee is.
+  const knee = kneeOf(ragdoll)
+  assert.ok(knee <= CONE + 0.08, `whole again, the knee back at ${knee.toFixed(3)} rad`)
+  assert.deepEqual(brokenOf(ragdoll), [])
+  assert.ok(!ragdoll.is('broken'), 'told whole')
+})
+
+test('a knee broken under a body on its feet, its balance is lost at once; whole, the same swing leaves it standing', async () => {
+  const shown = async (strength: number) => {
+    const world = await ragdollWorld()
+    const { ragdoll } = world.place()
+    ragdoll.mode = 'active'
+    ragdoll.reflexes = { getUp: 0 }
+    world.run(60)
+    const told = heard(ragdoll)
+    ragdoll.tuning = { fracture: { strength } }
+    swung(world, ragdoll, 40)
+    return { ragdoll, told }
+  }
+  const whole = await shown(0)
+  assert.deepEqual([brokenOf(whole.ragdoll), whole.told], [[], []], 'nothing broken, nothing told')
+  assert.ok(whole.ragdoll.is('standing'), 'on its feet')
+  const { ragdoll, told } = await shown(0.2)
+  assert.ok(ragdoll.part('calf', -1).broken, `its left knee broken (${brokenOf(ragdoll)})`)
+  assert.equal(told[0], 'lostBalance', `its balance lost (${told})`)
+  assert.ok(!ragdoll.is('standing'), 'off its feet')
+})
+
+test("struck on a hand as its row says, its elbow breaks alone and it stands on, its forearm hanging loose; whole again, its arm is its muscles' again", async () => {
+  const { world, ragdoll } = await staged(ragdollBehaviour('fracture'))
+  const hand = ragdoll.part('hand', 1),
+    up = hand.position.y
+  ragdoll.show('fracture')
+  world.run(60)
+  assert.deepEqual(brokenOf(ragdoll), ['lowerArm 1'], 'its right elbow alone')
+  const hung = up - hand.position.y
+  assert.ok(hung > 0.25, `its hand hangs ${hung.toFixed(3)} m under where its arm held it`)
+  assert.ok(ragdoll.is('standing'), 'on its feet')
+  ragdoll.tuning = { fracture: { strength: 0 } }
+  world.run(90)
+  const back = Math.abs(up - hand.position.y)
+  assert.ok(back < 0.05, `whole again, its hand ${back.toFixed(3)} m from where its arm holds it`)
 })

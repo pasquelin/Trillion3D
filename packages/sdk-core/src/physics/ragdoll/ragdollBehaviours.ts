@@ -55,8 +55,8 @@ export type RagdollFamily = (typeof RAGDOLL_FAMILIES)[number]
  *  to catch it; held back at a drop's edge; its balance lost; a hand braced on the ground, until
  *  it lies; down on its knees; going over a wall; fallen; lying on its front; every part at rest;
  *  a hand gripping; an act at work (`Ragdoll.act`); floating, nothing weighing on it; hanging by
- *  the part that lifts it; pulled, a rope of a yank, a drag or a lift holding a part of it; the
- *  animation's alone (`'animated'`), its mode `'animated'` and no recovery still blending its
+ *  the part that lifts it; pulled, a rope of a yank, a drag or a lift holding a part of it;
+ *  broken, a joint of it past what `RAGDOLL_TUNING.fracture` lets it stand; the animation's alone (`'animated'`), its mode `'animated'` and no recovery still blending its
  *  pose back. Several hold at once. */
 export const RAGDOLL_STATES = [
   'standing',
@@ -74,6 +74,7 @@ export const RAGDOLL_STATES = [
   'floating',
   'hanging',
   'pulled',
+  'broken',
   'animated',
 ] as const
 /** A state a ragdoll is in (`RAGDOLL_STATES`). */
@@ -1648,6 +1649,25 @@ export const RAGDOLL_BEHAVIOURS = [
     events: [],
     ends: 'standing',
     within: 2,
+  },
+  {
+    id: 'fracture',
+    family: 'reaction',
+    summary:
+      'Forced past its limits harder than its bone stands, a joint breaks: it turns loose beyond them and all that hangs below it hangs limp, its body standing on if it can — a leg or its back broken, it falls —, until it is made whole again.',
+    trigger: { kind: 'tuning', group: 'fracture' },
+    params: {
+      ...RAGDOLL_TUNING.fracture,
+      strength: { ...RAGDOLL_TUNING.fracture.strength, default: 0.25 },
+    },
+    tuning: ['fracture'],
+    from: 'standing',
+    needs: FLOOR,
+    reflexes: {},
+    stimulus: { kind: 'hit', role: 'hand', side: 1, toward: 'back', speed: 0.45 },
+    events: [],
+    ends: 'broken',
+    within: 1,
   },
   {
     id: 'stiffness',

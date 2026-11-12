@@ -311,6 +311,10 @@ export interface RagdollPartControl {
    */
   readonly position: Readonly<Vector3>
   readonly quaternion: Readonly<Quaternion>
+  /** Whether its joint to its parent is broken, as the simulation last told (`tuning.fracture`,
+   *  `is('broken')`): it turns past its limits and hangs loose, with all below it, until
+   *  `fracture.strength` is set to 0. A part past the 32nd tells none. */
+  readonly broken: boolean
   /** Its body's id in the simulation while its ragdoll is made there, else -1: what a joint
    *  connects (`joint.fixed(part, object)`). */
   readonly _engine: number
@@ -503,7 +507,9 @@ export interface Ragdoll {
    *  `'faceDown'`, `'gripping'`, or its acts: `'acting'` while one is at work, `'floating'` with
    *  no weight, `'hanging'` lifted off its feet, `'pulled'` while a rope of a `yank`, a `drag` or
    *  a `lift` holds a part of it — a yank's until its time is over, another's until the act is let
-   *  go. What a behaviour of the catalogue ends in (`ends`). Throws `RangeError` for a state none
+   *  go —, `'broken'` while a joint of it is (`tuning.fracture`: forced past its limits harder
+   *  than `strength` lets it stand, it turns loose past them and all below it hangs limp, until
+   *  `strength` is set to 0). What a behaviour of the catalogue ends in (`ends`). Throws `RangeError` for a state none
    *  of `RAGDOLL_STATES`.
    *  @param state - One of `RAGDOLL_STATES`. */
   is(state: RagdollState): boolean

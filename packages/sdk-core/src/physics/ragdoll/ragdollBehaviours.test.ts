@@ -18,7 +18,7 @@ import {
   type RagdollBehaviour,
 } from './ragdollBehaviours.ts'
 import { RAGDOLL_EVENTS, RAGDOLL_REFLEXES, RAGDOLL_SHOT } from './ragdollSpec.ts'
-import { RAGDOLL_TUNING } from './ragdollTuning.ts'
+import { RAGDOLL_TUNING, type RagdollTuningSpec } from './ragdollTuning.ts'
 
 const rows: readonly RagdollBehaviour[] = RAGDOLL_BEHAVIOURS
 /** What the rows use of `pick`, sorted. */
@@ -73,7 +73,15 @@ test('every act the engine has is a row’s, its number a param of the row withi
     const kinds = row.needs.map((need) => need.kind)
     assert.equal(row.from === 'falling', kinds.includes('drop'), `${row.id}: a fall has its drop`)
     if (trigger.kind === 'tuning') {
-      assert.deepEqual(row.params, RAGDOLL_TUNING[trigger.group], `${row.id}: its group's values`)
+      // A value none by default — a behaviour no body has until it is asked — is the row's own
+      // to show by.
+      const group = Object.entries<RagdollTuningSpec>(RAGDOLL_TUNING[trigger.group]).map(
+        ([name, spec]) => [
+          name,
+          spec.default ? spec : { ...spec, default: row.params[name].default },
+        ],
+      )
+      assert.deepEqual(row.params, Object.fromEntries(group), `${row.id}: its group's values`)
       assert.ok(row.tuning.includes(trigger.group), `${row.id}: cites the group it sets`)
     }
     if (trigger.kind !== 'act') continue
