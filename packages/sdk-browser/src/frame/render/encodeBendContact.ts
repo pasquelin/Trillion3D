@@ -102,7 +102,7 @@ function reachOf(
 /** The lights the image marches, the suns first then the local lights nearest the eye, `BEND_MAX_LAYERS` at most. */
 function marchedLights(
   plan: NonNullable<NonNullable<NonNullable<WebgpuPagesRuntime['lights']>['vsm']>['plan']>,
-  store: NonNullable<WebgpuPagesRuntime['lights']>['store'],
+  store: LightStore,
   cam: EngineCamera,
   width: number,
   height: number,
@@ -161,12 +161,15 @@ interface BendShared {
   settings: ReturnType<typeof bendSettingsOf>
 }
 
+/** The store of the lights the contact shadows are marched for. */
+type LightStore = NonNullable<WebgpuPagesRuntime['lights']>['store']
+
 /** One light's march into its layer; false where it is not marched (its pixels stay lit, as the layer was cleared to 1). */
 function marchLayer(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
-  store: NonNullable<WebgpuPagesRuntime['lights']>['store'],
+  store: LightStore,
   output: GPUTextureView | undefined,
   { id, projection, min, max }: Marched,
   { depth, flags, width, height, settings }: BendShared,
@@ -191,21 +194,20 @@ function marchLayer(
   })
 }
 
-/** Every marched light into its layer of `target`, in rank order; returns the marches encoded. */
+/** Every marched light into its layer of `layers`, in rank order; returns the marches encoded. */
 function marchLayers(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
-  store: NonNullable<WebgpuPagesRuntime['lights']>['store'],
-  target: ReturnType<typeof bendTargetFor>,
+  store: LightStore,
+  layers: ReturnType<typeof bendTargetFor>['layers'],
   marching: readonly Marched[],
   shared: BendShared,
 ) {
   let count = 0
   for (let layer = 0; layer < marching.length; layer++) {
     const light = marching[layer]
-    if (light && marchLayer(device, encoder, cam, store, target.layers[layer], light, shared))
-      count++
+    if (light && marchLayer(device, encoder, cam, store, layers[layer], light, shared)) count++
   }
   return count
 }
@@ -260,11 +262,8 @@ export function encodeBendContactShadows(
     target,
     marching.map((m) => m.rank),
   )
-  // Held in a constant: the narrowing of `gpu.depthView` does not reach past the check.
-  const depth = gpu.depthView
-  if (!depth) return 0
-  return marchLayers(device, encoder, cam, store, target, marching, {
-    depth,
+  return marchLayers(device, encoder, cam, store, target.layers, marching, {
+    depth: gpu.depthView,
     flags,
     width,
     height,
