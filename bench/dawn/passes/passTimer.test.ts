@@ -5,13 +5,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { plant } from '../../../tests/kit/fakeDevice/fakeBuffers.ts'
+import { stamp } from '../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { createPassTimer } from './passTimer.ts'
 
 /** A timer on the kit's device with timestamp queries. `frame(work, ...ms)` opens the next window
  *  of the ring (two, taken in turn), wraps a compute pass for each of `work` — the direct
  *  dispatches encoded in it, or `'indirect'` one indirect dispatch alone —, lays `ms` (the device's
- *  clock) in the window's slots from the first, the rest holding what they held, and closes it. */
+ *  clock) in the window's query set from its first slot, the rest holding what they held, and
+ *  closes it: the timer's own resolve and copy carry them (`stamp`). */
 function timed() {
   const { device } = fakeDevice({ features: ['timestamp-query'] })
   const timer = createPassTimer((work) => work())
@@ -25,7 +26,7 @@ function timed() {
       if (encoded === 'indirect') record.indirect = 1
       else record.calls = encoded
     })
-    plant(window.resolved, 0, ms.map((at) => BigInt(at) * 1_000_000n))
+    stamp(window.set, 0, ms.map((at) => BigInt(at) * 1_000_000n))
     return (await timer.close())!
   }
   return { device, timer, frame }

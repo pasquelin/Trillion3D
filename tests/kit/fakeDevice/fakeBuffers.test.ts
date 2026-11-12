@@ -2,10 +2,11 @@
 // write mapping's and a creation's reach the buffer at `unmap`, a read mapping's never, every range
 // handed is detached at `unmap`, and what a device refuses — a range of a buffer not mapped, an
 // offset no multiple of 8, a size no multiple of 4, a range over one handed — is refused. What a
-// test plants before a mapping lands (`plant`) is what the mapping reads.
+// test plants before a mapping lands (`plant`) is what the mapping reads; what it lays in a query
+// set (`stamp`) is what a resolve of the set writes, the slots it names alone.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { plant } from './fakeBuffers.ts'
+import { plant, stamp } from './fakeBuffers.ts'
 import { fakeDevice } from './fakeDevice.ts'
 import type { FakeBuffer } from './fakeRecords.ts'
 
@@ -92,4 +93,26 @@ test('a readback planted before its mapping lands is what the mapping reads, whe
   assert.deepEqual([...new BigUint64Array(read, 8, 2)], [5n, 7n], 'bigints as 64-bit words')
   assert.deepEqual([...new Uint32Array(read, 24, 2)], [9, 0], 'a typed array as its own bytes')
   assert.deepEqual(bytes(buffer).slice(0, 8), new Array(8).fill(0), 'nothing before its offset')
+})
+
+test('a resolve writes the slots a test laid in its query set, those it names alone at its offset; one past the set is refused', () => {
+  const { device } = fakeDevice()
+  const set = device.createQuerySet({ type: 'timestamp', count: 4 })
+  const usage = GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC
+  const destination = device.createBuffer({ size: 48, usage })
+  const words = () => [...new BigUint64Array(Uint8Array.from(bytes(destination)).buffer)]
+  stamp(set, 0, [1n, 2n, 3n, 4n])
+  const encoder = device.createCommandEncoder()
+  encoder.resolveQuerySet(set, 1, 2, destination, 16)
+  device.queue.submit([encoder.finish()])
+  assert.deepEqual(words(), [0n, 0n, 2n, 3n, 0n, 0n], 'its second and third slots, at byte 16')
+  const past = device.createCommandEncoder()
+  assert.throws(() => past.resolveQuerySet(set, 3, 2, destination, 0), /past its query set/)
+  // A set none laid in writes nothing: its destination is what a test planted.
+  plant(destination, 0, [9n])
+  const unlaid = device.createQuerySet({ type: 'timestamp', count: 4 })
+  const again = device.createCommandEncoder()
+  again.resolveQuerySet(unlaid, 0, 4, destination, 0)
+  device.queue.submit([again.finish()])
+  assert.equal(words()[0], 9n, 'what the test planted')
 })
