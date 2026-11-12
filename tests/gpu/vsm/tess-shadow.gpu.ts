@@ -16,6 +16,7 @@ import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { pixelLuminance as lum } from './shadowScene.ts'
 import { spotShadowedPixels } from './tessShadowScene.ts'
+import { printParts } from './tessShadowApart.ts'
 
 /** A pixel counts as shaded where it is this much darker than the same pixel of the floor alone. */
 const SHADED = 20
@@ -127,6 +128,9 @@ test('a tessellated sheet casts the shadow of its displaced shape, the baked she
       }),
     )
   }
+  // Where the three worlds of one history part, what each rested on and how their images differ, printed before any assertion.
+  for (const source of ['sun', 'spot'] as const)
+    printParts(source, outsideSheet(read.images[source]), read.rests, WIDTH)
   for (const source of ['sun', 'spot'] as const) {
     const { tess, baked, open, again } = outsideSheet(read.images[source])
     const shaded = shadedOf(tess, open),
