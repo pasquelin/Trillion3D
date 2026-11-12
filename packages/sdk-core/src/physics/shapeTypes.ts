@@ -21,14 +21,16 @@ const PRIMITIVES: readonly string[] = Object.keys(PRIMITIVE_TYPES)
 const SHAPES: readonly string[] = Object.keys(SHAPE_TYPES)
 
 /** `given` checked a `{ type }` object of one of `types`: refused by name (`TypeError`), `what` in
- *  the refusal, where it is no such object — what was given named — or its type is none of them. */
+ *  the refusal, where it is no such object — what was given named — or its type is none of them.
+ *  The list is written out only in a refusal: a shape taken costs no string. */
 function checkType(given: unknown, types: readonly string[], what: string) {
-  const listed = types.join(', ')
   if (typeof given !== 'object' || given === null)
-    throw new TypeError(`${what} is { type, … } of type ${listed}: not ${JSON.stringify(given)}.`)
+    throw new TypeError(
+      `${what} is { type, … } of type ${types.join(', ')}: not ${JSON.stringify(given)}.`,
+    )
   const { type } = given as { type?: unknown }
   if (!types.includes(type as string))
-    throw new TypeError(`${what} "${String(type)}" is none of ${listed}.`)
+    throw new TypeError(`${what} "${String(type)}" is none of ${types.join(', ')}.`)
 }
 
 /**

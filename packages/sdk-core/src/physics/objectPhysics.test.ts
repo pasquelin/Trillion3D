@@ -10,6 +10,7 @@ import { ANGULAR_DAMPING, LINEAR_DAMPING } from './layout.ts'
 import { ObjectPhysics } from './objectPhysics.ts'
 import { PHYSICS_STEP, type PhysicsPrimitive, type PhysicsShape } from './options.ts'
 import { SOFT_DAMPING } from './soft/soft.ts'
+import { checkedShape } from './shapeTypes.ts'
 
 test('a body keeps the settings it declares, and a type or word alone takes the defaults', () => {
   const shape = { type: 'box', halfExtents: [1, 2, 3] } as const
@@ -98,6 +99,22 @@ test('a shape or a compound’s part given as no { type } object, or a compound 
   const parts = ['sphere'] as unknown as PhysicsPrimitive[]
   const listed = { type: 'compound', parts } as const
   assert.throws(() => new ObjectPhysics({ shape: listed }), told(/part is .*: not "sphere"\.$/))
+})
+
+test('a shape taken writes out no list of the types it is checked against: only a refusal does', (t) => {
+  const shape: PhysicsShape = {
+    type: 'compound',
+    parts: [
+      { type: 'box', halfExtents: [1, 1, 1] },
+      { type: 'sphere', radius: 1 },
+    ],
+  }
+  const joined = t.mock.method(Array.prototype, 'join')
+  const taken = checkedShape(shape),
+    joins = joined.mock.callCount()
+  joined.mock.restore()
+  assert.equal(taken, shape)
+  assert.equal(joins, 0)
 })
 
 test('a soft body that declares no damping loses a hundredth of its speed a step, whatever its type; one declaring its own keeps it', () => {
