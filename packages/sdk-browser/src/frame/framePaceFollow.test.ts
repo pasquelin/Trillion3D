@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
-import { cadence, imagesPerSecond, intervals, run } from './cadence.fixture.ts'
+import { cadence, delaysOf, imagesPerSecond, intervals, run } from './cadence.fixture.ts'
 import { createFramePace, paceCost, paceFrame } from './framePace.ts'
 import { PAUSE_MS } from './refreshClock.ts'
 
@@ -47,6 +47,18 @@ test('a burst of heavy costs spaces the frames under a pause apart, and the pace
     frame(pace.interval * HZ120, 5)
   }
   assert.equal(pace.spacing, 1, 'back at every refresh')
+})
+
+test('a cost that falls to fit four refreshes after an opening of 37 ms is shown at their delay, not the opening’s a refresh later', () => {
+  // 37 ms at 120 Hz: 4.56 refreshes, each image five on; 31.84 ms and its margin fit four whole,
+  // each image four on — the spacing of four refreshes it passes on its way, each image a refresh
+  // later, turns back to it.
+  const control = createScaleControl(undefined)
+  let { at } = run(control, 4, () => 37)
+  at = run(control, 2.2, () => 31.84, at).at
+  const steady = run(control, 2, () => 31.84, at)
+  assert.deepEqual(new Set(delaysOf(steady)), new Set([4]))
+  assert.equal(control.presentsAfter, 3)
 })
 
 test('one heavy image among sparse costs moves no schedule: 17.5 ms at 60 Hz, one in six timed, one of 40 ms', () => {
