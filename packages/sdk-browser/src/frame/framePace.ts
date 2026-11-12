@@ -221,3 +221,49 @@ function wholeAt(p: FramePace, w: number, period: number) {
   p.spacing = w
   p.late = p.slotted && cpu + gpu + FRAME_MARGIN_MS > w * period
 }
+
+/** The main images the flight keeps the due of: past the two the loop admits, the held one and an
+ *  explicit render. */
+const FLIGHT = 4
+
+/**
+ * THE MAIN IMAGES ON THE DEVICE (`loop/slot.ts` `sendImage`, `loop/interactiveFrame.ts`): when each
+ * main image the device took is due on the display — its frame's tick and its delay
+ * (`presentsAfter` + 1 refreshes), NaN for one no tick began (an explicit render) or the pace does
+ * not space —, the last
+ * `FLIGHT` in the order sent. The device answers them in that order, so the `n` it still runs
+ * (`gpuFramesInFlight`) are the newest `n`. State in fields and a typed array: a frame makes no
+ * object.
+ */
+export function createFlight() {
+  return {
+    /** The tick the main frame drawn now began at, ms; NaN once its image is sent, or none began. */
+    begun: NaN,
+    /** The due of the image whose frame holds its submit (`loop/slot.ts` `sendImage`). */
+    held: NaN,
+    /** The dues of the last `FLIGHT` images sent, the `sent`-th next. */
+    dues: new Float64Array(FLIGHT),
+    sent: 0,
+    /** The tick the loop began to wait for the device at (`loop/interactiveFrame.ts`); NaN while it
+     *  waits for none. */
+    waits: NaN,
+  }
+}
+
+export type Flight = ReturnType<typeof createFlight>
+
+/** A main image the device took, due on the display at `due` ms. */
+export function flightSent(f: Flight, due: number) {
+  f.dues[f.sent % FLIGHT] = due
+  f.sent++
+}
+
+/** Whether the oldest of the `inFlight` main images the device still runs is a refresh of `period`
+ *  ms or more past the vsync it was due at, at the tick `at`: shown late whatever comes, and every
+ *  frame begun behind it with it. A refresh, not the vsync itself: the device answers some time
+ *  after its work ends, and an image on time whose answer comes under a refresh late is never taken
+ *  for a late one. */
+export function overdue(f: Flight, inFlight: number, at: number, period: number) {
+  const n = Math.min(inFlight, f.sent, FLIGHT)
+  return n > 0 && at >= f.dues[(f.sent - n) % FLIGHT] + 0.5 * period
+}
