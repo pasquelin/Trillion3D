@@ -34,7 +34,7 @@ const BURSTS = treeLevelCapacity(0) / TREE_SPAN + TREE_SPAN / 4 + 8
 /** The worlds' clock, held: none of their cells goes quiet and merges (`assemblies/`) — on the wall
  *  clock, a loaded machine's frames last long enough for them to —, whose groups above their
  *  placements' roots only a cut made beside takes: the cuts counted are their joins'. */
-const QUIET = () => 0
+const QUIET = new Float64Array(1)
 /** The label of a cut's uniform block (`../../geometry/dag/dagTables.ts`): one a cut made. */
 const CUT_UNIFORMS = 'Trillion3D DAG uniforms'
 /** The verdicts of a frame whose image the display shows (`FrameMetrics.frameVerdict`). */

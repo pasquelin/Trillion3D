@@ -1,16 +1,25 @@
 //! The links between the edges of a triangle list that run one another back between the same two
 //! positions, as the partition reads them (`Links::each`): an edge's one direct link first, then
 //! its further links, the last made first. An edge whose two ends lie on one position is an edge
-//! too: it runs itself back.
+//! too: it runs itself back — in a re-split; a source's triangle that holds one has no area.
+//!
+//! **A triangle of no area** (a source's). A triangle one of whose edges runs from a position to
+//! itself — two of its corners, or three, on one position — carries no surface: a source links
+//! none of its three edges, and none links them; the partition joins it to its part by locality
+//! alone (`clusters.rs`). Linked, a geometry whose lists are still zero, every vertex at one point,
+//! had each of its edges run back by every other and link it: the links as many as the edges
+//! squared, and its cut never came back. A re-split, a reduced group's few thousand triangles at
+//! most, links them as before, as does the border of its group
+//! (`geometry-rust/src/dag/border.rs`): the compiler's levels are built as they were.
 //!
 //! **Making a link** (`Links::link`). Two edges both without a direct link take each other as
 //! theirs; otherwise each is given the other as a further link, unless it already has it.
 //!
 //! **The two ways of linking** (`Linking`):
-//! - a source: an edge run back by exactly one edge, itself perhaps, takes it as its direct link at
-//!   once; then each edge run back by several, in edge order, while it still has no direct link,
-//!   links every one of them, in edge order. An edge can so hold the same edge as its direct link
-//!   and as a further one: the partition then reads it twice.
+//! - a source: an edge run back by exactly one edge takes it as its direct link at once; then each
+//!   edge run back by several, in edge order, while it still has no direct link, links every one
+//!   of them, in edge order. An edge can so hold the same edge as its direct link and as a further
+//!   one: the partition then reads it twice.
 //! - a re-split: each edge, in edge order, links the edges before it that run it back, the latest
 //!   first.
 use crate::edges::DirectedEdges;
@@ -37,13 +46,21 @@ pub struct Links {
 impl Links {
     /// The links of the `corners` edges of a triangle list, edge `e` (from corner `e` to the next
     /// of its triangle) running between the two positions `ends(e)` names, the way `linking`
-    /// names.
+    /// names; a source's triangle of no area links none of its edges (the module's rule).
     pub fn of_ends(corners: usize, ends: impl Fn(usize) -> (u32, u32), linking: Linking) -> Self {
-        let edges = (0..corners).map(|e| {
-            let (a, b) = ends(e);
-            (a, b, e as u32)
-        });
-        let edges = DirectedEdges::of(edges.collect(), |edges| edges.sort_unstable());
+        let mut edges: Vec<(u32, u32, u32)> = (0..corners)
+            .map(|e| {
+                let (a, b) = ends(e);
+                (a, b, e as u32)
+            })
+            .collect();
+        if linking == Linking::Source {
+            let flat: Vec<bool> = (edges.chunks(3))
+                .map(|triangle| triangle.iter().any(|&(a, b, _)| a == b))
+                .collect();
+            edges.retain(|&(_, _, e)| !flat[e as usize / 3]);
+        }
+        let edges = DirectedEdges::of(edges, |edges| edges.sort_unstable());
         Self::of(&edges, corners, linking)
     }
 

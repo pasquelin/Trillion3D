@@ -9,19 +9,26 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 /** How long a thing stays unchanged before the world takes it as still. */
 export const QUIET_MS = 500
 
+/** The milliseconds on `clock`: its slot `[0]`, the real milliseconds a world on a fixed time step
+ *  lived (`createWorldFrames().quietClock`); the wall clock where none. Read every frame, so read in
+ *  place: a slot, never a function chosen at run time, whose number is boxed wherever the optimiser
+ *  does not inline its call (`docs/engine/rules-across-files.md`, "No garbage in a frame"). */
+export const msOn = (clock: Float64Array | undefined) => (clock === undefined ? cpuNow() : clock[0])
+
 /** The time `held`'s waits read, in milliseconds: the wall clock, or, for a world on a fixed time
- *  step (`WorldOptions.fixedTimeStep`), the real seconds its frames lived (`parts.clock`), whatever
+ *  step (`WorldOptions.fixedTimeStep`), the real time its frames lived (`parts.clock`), whatever
  *  its clock's pause and dilation — the reference's `-FixedTimeStep`: two runs of one sequence of
  *  frames then take the same things as still at the same frames (a merge lands when its worker
  *  answers), a paused world's included. */
-export const quietNow = (held: Pick<QuietTimer, 'parts'>) => held.parts.clock?.() ?? cpuNow()
+export const quietNow = (held: Pick<QuietTimer, 'parts'>) => msOn(held.parts.clock)
 
 /** What a quiet timer steps: its one timer and when it fires, what it reads of the world — the clock
- *  it waits on among them (`quietNow`) —, and what it wakes: a frame asked, or a step of its own. */
+ *  it waits on among them (`quietNow`), the real milliseconds in its slot `[0]` —, and what it
+ *  wakes: a frame asked, or a step of its own. */
 export type QuietTimer = {
   timer: ReturnType<typeof setTimeout> | undefined
   timerAt: number
-  parts: { clock?: () => number }
+  parts: { clock?: Float64Array }
   wake(seat: false): void
 }
 

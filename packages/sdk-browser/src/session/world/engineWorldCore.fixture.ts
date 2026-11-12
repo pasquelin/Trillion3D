@@ -43,9 +43,9 @@ export function canvasOf(device: GPUDevice) {
  * engine's own session over a mock device `gpu` made with `device`'s options (`BACKEND`: pipelines
  * built at the call): `opening` hears the source of each opening before the session opens on it;
  * `heard`, where given, the engine's diagnostics (`onDiagnostic`); `clock`, the frames' clock of a
- * world on a fixed time step (`WorldRuntimeInputs.clock`), else the wall clock; `given`, options the
- * session opens with beside the page's own; `camera`, the page's camera, a perspective one at the origin
- * where none is given. `said` keeps every content the session left out (`content-refused`) and
+ * world on a fixed time step, its milliseconds in its slot `[0]` (`WorldRuntimeInputs.clock`), else
+ * the wall clock; `given`, options the session opens with beside the page's own; `camera`, the
+ * page's camera, a perspective one at the origin where none is given. `said` keeps every content the session left out (`content-refused`) and
  * every failure; the world's notices close at the test's end, as a world's do when it stops: none
  * it says past it is heard by a world opened after. `seatOf` is the row a mesh is drawn from, and
  * `draws` whether it draws now: its row live, with every page of it resident (`sourceResident`).
@@ -61,7 +61,7 @@ export function engineWorld(
     camera = new Camera('perspective'),
   }: {
     heard?: (diagnostic: EngineDiagnostic) => void
-    clock?: () => number
+    clock?: Float64Array
     given?: Partial<MeasuredWorldOptions>
     camera?: Camera
   } = {},

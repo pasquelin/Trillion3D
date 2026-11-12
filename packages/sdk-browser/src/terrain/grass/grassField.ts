@@ -65,7 +65,8 @@ export function createField(
 }
 
 /** The outgrown copies whose piece's new ones the world draws now let go — in the frame that draws
- *  those, never one with neither —, those whose piece was let go, and any that waited
+ *  those, never one with neither —, those whose piece was let go or whose new ones the page
+ *  destroyed itself — no world draws those, so none is waited for —, and any that waited
  *  `LEAVE_FRAMES`. */
 function handOver(field: GrassField) {
   const { leaving } = field
@@ -73,7 +74,8 @@ function handOver(field: GrassField) {
   for (let k = 0; k < leaving.length; k++) {
     const left = leaving[k]!,
       next = left.piece.grown
-    if (next && !field.world.drawn(next) && ++left.waited < LEAVE_FRAMES) leaving[kept++] = left
+    if (next?._alive && !field.world.drawn(next) && ++left.waited < LEAVE_FRAMES)
+      leaving[kept++] = left
     else destroyCopies(left.copies)
   }
   leaving.length = kept

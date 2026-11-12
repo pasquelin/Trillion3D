@@ -16,7 +16,7 @@ import {
 } from '../../../diagnostic/world/worldNotices.ts'
 import { changedRanges, copyRanges, LISTS, type VertexUploads } from './dynamicRanges.ts'
 import { createPageMotion, type PageMotion } from '../pageMotion.ts'
-import { fits, heldBox, readInPlace, readingOf, type Reading } from './dynamicRead.ts'
+import { fits, heldBox, onePoint, readInPlace, readingOf, type Reading } from './dynamicRead.ts'
 import type { Cut } from '../cuts.ts'
 import { hostGeometry } from '../geometry.ts'
 
@@ -27,14 +27,17 @@ export const DYNAMIC_UPLOAD_BUDGET_BYTES = 4 * MIB
 
 /** What a dynamic resource holds beside its pages: the box its vertices never leave, the cut that
  *  serves them again in a larger one, the geometry version read into its lists (`Reading`), where
- *  each page has its vertices (`motion`, its pages bounded where they were cut) and the farthest
- *  any vertex lies on an axis from there (`reach`), which every cut grows those bounds by. */
+ *  each page has its vertices (`motion`, its pages bounded where they were cut), the farthest
+ *  any vertex lies on an axis from there (`reach`), which every cut grows those bounds by, and
+ *  whether its cut was made with every vertex at one point (`collapsed`, `onePoint`): its pages
+ *  then group its triangles by rank alone, and the first read that spreads them cuts them anew. */
 export type DynamicHeld = Reading & {
   box: HeldBox
   cut: PageCutPayload
   version: number
   motion: PageMotion
   reach: number
+  collapsed: boolean
 }
 type Options = NonNullable<Parameters<typeof drawnTriangles>[2]>
 type Made = (cut: Cut) => void
@@ -45,7 +48,9 @@ type Made = (cut: Cut) => void
  * turns, naming the mesh —, is cut into pages once, index pages alone (`servePrimitive`), and never
  * again while its triangles keep their corners: a new version is read, and its changed vertices wait
  * for `upload`, which writes them in place under the frame's budget. Vertices that leave the held box
- * serve the same pages again in a larger one — nothing is cut —; corners that change are cut anew.
+ * serve the same pages again in a larger one — nothing is cut —; corners that change are cut anew,
+ * and so are triangles first cut with every vertex at one point, their lists not written yet, once
+ * a rewrite spreads them: those pages grouped them by rank alone (`DynamicHeld.collapsed`).
  * One its rewrites turned dynamic goes back to the static path once quiet on the world's `clock`
  * (`../quietWindow.ts`), every rewrite of it read and uploaded: the meshes drawing it are read again,
  * cut static once (`dynamicSettle.ts`); one declared stays dynamic.
@@ -53,7 +58,7 @@ type Made = (cut: Cut) => void
 export function createWorldDynamic(
   notices: WorldNotices | undefined,
   counts: { cuts: number },
-  clock?: () => number,
+  clock?: Float64Array,
 ) {
   const state: DynamicState = {
     notices,
@@ -126,8 +131,9 @@ export type DynamicState = {
   /** The resources whose vertices lie away from where their pages are bounded: a new session
    *  hears where. */
   reaching: Set<Cut>
-  /** The clock its frames live, its rest reads (`../quietWindow.ts`), none for the wall clock. */
-  clock: (() => number) | undefined
+  /** The clock its frames live, in milliseconds in its slot `[0]`, its rest reads
+   *  (`../quietWindow.ts`), none for the wall clock. */
+  clock: Float64Array | undefined
   /** The world is gone (`createWorldDynamic.dispose`). */
   disposed: boolean
   /** Stops the rest of what the world turned, set by that rest once it has one: the core never
@@ -206,8 +212,9 @@ async function make(
   // runs is another version, read once the resource is made.
   const reading = { ...readingOf(geometry, drawn), version: geometry.version }
   const box = heldBox(drawn, geometry.maxBounds, held?.box)
-  // Its corners unchanged, a larger box serves the same pages again: nothing is cut.
-  const again = held && fits(before.drawn, drawn, box)
+  // Its corners unchanged, a larger box serves the same pages again: nothing is cut — unless they
+  // were cut collapsed, and `drawn` spreads them (`fits`).
+  const again = held && fits(before.drawn, drawn, box, held.collapsed)
   if (!again) state.counts.cuts++
   // Rewritten as it is drawn, its cut is kept by no store (`cutStore.ts`): each stroke's would be
   // hashed and written for an opening that never asks it.
@@ -219,7 +226,8 @@ async function make(
   const motion = createPageMotion(cut, new Float32Array(drawn.positions))
   const runtime = servePrimitive(cut, drawn, motion.boxes)
   const [key, users] = [`dynamic:${state.serial++}`, new Set<Mesh>()]
-  const dynamic: DynamicHeld = { ...reading, box, cut, motion, reach: 0 }
+  const collapsed = again ? held.collapsed : onePoint(drawn.positions)
+  const dynamic: DynamicHeld = { ...reading, box, cut, motion, reach: 0, collapsed }
   // A dynamic resource's vertices are rewritten in place: the engine reads them as floats.
   const host = hostGeometry(drawn)
   host.usage = 'dynamic'
@@ -246,7 +254,7 @@ async function dynamicRead(state: DynamicState, mesh: Mesh, way: string, read: R
   if (state.notices) noticeMissingVertices(state.notices, mesh)
   const drawn = drawnTriangles(geometry, mesh.primitive, options)
   if (!drawn) return null
-  if (before && fits(before.drawn, drawn, dynamicOf(before).box)) {
+  if (before && fits(before.drawn, drawn, dynamicOf(before).box, dynamicOf(before).collapsed)) {
     const lists = dynamicOf(before).next
     for (const [list] of LISTS) lists[list]?.set(drawn[list]!) // `fits`: the same lists
     return pend(state, before, geometry.version)
