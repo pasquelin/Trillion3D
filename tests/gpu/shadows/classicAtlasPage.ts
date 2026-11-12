@@ -33,6 +33,7 @@ import * as K from '../../kit/device/sharedSceneProof.ts'
 import { namingTiers, takeTiers, watchingPasses, type Tiers } from './classicAtlasTiers.ts'
 import { readRays, type Caster, type ProofLights, type Rays } from './classicAtlasRays.ts'
 import { masksOf } from './shadowMasks.ts'
+import { restOf } from './classicAtlasRest.ts'
 
 const VIEWPORT: [number, number] = [256, 256]
 /** The still casters, the camera 3 m before the wall (`K.cameraFace`). */
@@ -100,9 +101,11 @@ const digest = (...words: ArrayLike<number>[]) => {
 
 /** What a step left: its image's digest, its masks', the tiers its last frame bound, the test's count of its masks. */
 export type Step = { image: string; masks: string; tiers: Tiers } & Rays & {
-    /** Whether the engine held the step's frame, and, at a steady step it did not, the hold's reasons. */
+    /** Whether the engine held the step's frame, and, at a steady step it did not, the hold's reasons and the state of
+     *  the shadows' and the textures' terms (`classicAtlasRest.ts`). */
     held: boolean
     why?: unknown
+    rest?: unknown
   }
 
 /** The engine's context of a play: classic shadows, the view at one fixed exposure and one phase of the noise, its
@@ -197,7 +200,7 @@ async function play(device: GPUDevice, events: unknown[], name: string) {
     for (let k = 1; k < STEADY_FRAMES; k++) await frame(step, false)
     const last = await frame(step)
     await keep(step, last, at)
-    if (!last.held) steps[step]!.why = whyNotHeld()
+    if (!last.held) Object.assign(steps[step]!, { why: whyNotHeld(), rest: restOf(runtime()) })
     say(step, 'ends')
   }
   const step = async (label: string, before?: number) => {
