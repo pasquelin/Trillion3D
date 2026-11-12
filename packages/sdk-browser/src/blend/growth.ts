@@ -50,7 +50,7 @@ import { activeResponsive } from '../frame/prepare/responsiveTarget.ts'
 import { keyFor, worldVariant } from '../frame/prepare/contractLight.ts'
 import { wantsContractLighting } from '../frame/prepare/lit.ts'
 import { FULL_CONTRACT } from '../lighting/deferred/contractCuts.ts'
-import { variantKey, type BlendVariant } from './variant.ts'
+import { sameVariant, type BlendVariant } from './variant.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
 
 /** Why the transparent pass cannot take a surface where the session stands, said by name; none
@@ -102,24 +102,18 @@ const followsExclusion = (rt: WebgpuPagesRuntime) => {
   return !water || water.exclusion === worldVariant(rt).exclusion
 }
 
-/** Whether the programs in place are the variant the world asks (`worldVariant`), compared field by field at every frame's entry, nothing
- *  made: the water's cut (the world's where there are no water programs, which hold none to follow), the object shadow read and the
- *  sorting stage; true where there are no programs. */
+/** Whether the programs in place are the variant the world asks (`worldVariant`, `sameVariant`) at every frame's entry, nothing made: the
+ *  water's cut left out where there are no water programs, which hold none to follow; true where there are no programs. The water's
+ *  programs are made with the cut of the programs' variant (`pipelines.ts`), so that variant's is theirs. */
 const followsWorld = (rt: WebgpuPagesRuntime) => {
   const programs = rt.vis.blendPipelines
-  if (!programs) return true
-  const world = worldVariant(rt)
-  return (
-    (!programs.water || programs.water.exclusion === world.exclusion) &&
-    programs.world.objectShadow === world.objectShadow &&
-    !!programs.world.oit === !!world.oit
-  )
+  return !programs || sameVariant(programs.world, worldVariant(rt), !!programs.water)
 }
 
 /** The runtimes whose programs are being built again for the world, by the build in flight (what a barrier waits for, `blendWorldLanding`),
  *  and the variant a refused build was made for (not made again until the plan or the verdict changes). */
 const following = new WeakMap<WebgpuPagesRuntime, Promise<void>>()
-const refusedFor = new WeakMap<WebgpuPagesRuntime, { key: string; plan: number }>()
+const refusedFor = new WeakMap<WebgpuPagesRuntime, { asks: BlendVariant; plan: number }>()
 
 /** The programs the world asks built again for it (`followBlendWorld`, started here where no image has yet), for a barrier to wait for: the
  *  image it ends on is drawn with them — the layers the sorting switch turned on sorts, sorted. None where those in place follow the world. */
@@ -144,21 +138,19 @@ export function followBlendWorld(rt: WebgpuPagesRuntime, device: GPUDevice) {
     before = vis.blendPipelines
   if (!before || followsWorld(rt) || following.has(rt) || vis.feedbackAside) return
   const asks = worldVariant(rt),
-    key = variantKey(asks),
     plan = blendState.planPass,
     refused = refusedFor.get(rt)
-  if (refused?.key === key && refused.plan === plan) return
+  if (refused && refused.plan === plan && sameVariant(refused.asks, asks)) return
   const work = buildGranted(
     rt,
     device,
     blendState.blendGpu,
     !!before.transmission,
-    before.world.objectShadow === asks.objectShadow && !!before.world.oit === !!asks.oit
-      ? undefined
-      : asks,
+    // The layouts change with the object shadow or the sorting alone: the cut leaves them as they are.
+    sameVariant(before.world, asks, false) ? undefined : asks,
   )
     .then((built) => {
-      if (!built) refusedFor.set(rt, { key, plan })
+      if (!built) refusedFor.set(rt, { asks, plan })
       else if (vis.blendPipelines === before && !vis.feedbackAside) {
         vis.blendPipelines = built.blendPipelines
         vis.blendBindGroupLayout = built.blendBindGroupLayout

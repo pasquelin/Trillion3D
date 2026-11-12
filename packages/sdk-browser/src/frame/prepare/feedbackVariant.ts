@@ -4,7 +4,7 @@ import { createWebgpuBlendPipelines } from '../../blend/pipelines.ts'
 import { createWebgpuShadePipelines } from '../../visibility/passes/shadePipelines.ts'
 import { wantsResponsive } from './responsiveTarget.ts'
 import { blendContext, worldVariant } from './contractLight.ts'
-import { variantKey, type BlendVariant } from '../../blend/variant.ts'
+import { sameVariant, type BlendVariant } from '../../blend/variant.ts'
 import { makeFeedbackTarget } from './targets.ts'
 import { keepsEveryOutput } from './emissiveAoLayer.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -80,7 +80,7 @@ export function followFeedback(rt: WebgpuPagesRuntime, device: GPUDevice) {
       aside?.feedback !== want ||
       aside.emissiveAo !== vis.writesEmissiveAo ||
       aside.transmits !== transmitsNow(rt) ||
-      variantKey(aside.world) !== variantKey(variantNow(rt))
+      !sameVariant(aside.world, variantNow(rt))
     ) {
       vis.feedbackAside = want === vis.writesFeedback ? undefined : buildAside(rt, device, want)
     } else if (aside.set) {

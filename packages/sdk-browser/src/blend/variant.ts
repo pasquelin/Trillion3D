@@ -3,7 +3,8 @@
  * table), the project switch `translucentObjectShadows` (the programs read their object's shadow, their group-0 layouts holding the read's bindings), and the
  * project switch `oitSortedPixels` on a device that grants its buffer (`oit`: the programs hold the stage that collects the layers a pixel sorts; with the object
  * shadow read, the read takes the form that leaves the collect group its storage). Programs are made for one variant and built again when the world asks another
- * (`followBlendWorld`, `followFeedback`): asking, "the programs follow it" and "a build was refused for it" are each one comparison of `variantKey`.
+ * (`followBlendWorld`, `followFeedback`): "the programs follow it", "a build was refused for it" and "the feedback set aside was asked for it" are each
+ * `sameVariant`, the one definition of two variants being the same.
  */
 export type BlendVariant = {
   readonly exclusion: boolean
@@ -15,6 +16,16 @@ export type BlendVariant = {
 /** The variant of a world without an exclusion volume and with the object shadow switch off: the programs as they were made before either. */
 export const PLAIN_VARIANT: BlendVariant = { exclusion: false, objectShadow: false }
 
-/** The variant as a string: two variants are the same when their keys are. */
-export const variantKey = (variant: BlendVariant) =>
-  `${variant.exclusion ? 'x' : '-'}${variant.objectShadow ? 'o' : '-'}${variant.oit ? 's' : '-'}`
+/** Every field of `BlendVariant`, which `sameVariant` compares: a field added to the type and not listed here fails the type check. */
+const VARIANT_FIELDS = Object.keys({ exclusion: 0, objectShadow: 0, oit: 0 } satisfies Record<
+  keyof BlendVariant,
+  0
+>) as readonly (keyof BlendVariant)[]
+
+/** Whether `a` and `b` are the same variant: every field the same, an absent one off, nothing made. `exclusion` false leaves the water's cut out,
+ *  for programs that hold no water program, which have no cut to follow. */
+export function sameVariant(a: BlendVariant, b: BlendVariant, exclusion = true) {
+  for (const field of VARIANT_FIELDS)
+    if ((exclusion || field !== 'exclusion') && !!a[field] !== !!b[field]) return false
+  return true
+}
