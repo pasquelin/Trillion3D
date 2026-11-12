@@ -186,6 +186,7 @@ test('verbose adds the info codes and every occurrence under a single line per c
   )
   assert.match(text, /ℹ yard T3D-I\d{3} node-hidden ×1: /)
 })
+
 // Behaviour: the scene tables' warnings (`TablesWarning`) are counted by their code as the DAG's
 // are, each occurrence told by its words: no roots or pages a DAG warning alone carries.
 test("the scene tables' warnings are told by their code and their words", () => {

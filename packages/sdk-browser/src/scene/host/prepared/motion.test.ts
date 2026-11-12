@@ -67,32 +67,39 @@ test('a skinned node bends by its skin, and a clip moves a joint the file left u
   assert.ok(Math.abs(nodes[2].quaternion.z - Math.sin(Math.PI / 8)) < 1e-6)
 })
 
+/** A translation of node 0 over one second, `values` its keys at 0 and 1 s. */
+const hipMove = (values: number[]) => ({
+  node: 0,
+  path: 'translation',
+  interpolation: 'LINEAR',
+  times: [0, 1],
+  values,
+})
+
+/** The graph of tables holding one node, `hip`, and the clips `animations`. */
+const hipGraph = (animations: readonly object[]) =>
+  preparedGraph({
+    tables: {
+      scene: { name: '', nodes: [0] },
+      nodes: [node({ name: 'hip' })],
+      skins: [],
+      animations,
+    } as unknown as PreparedSceneTables,
+    meshes: [] as unknown as TableDocument['meshes'],
+    geometryOf: () => new Geometry(),
+    materialOf: () => Promise.resolve(standardSurface()),
+  })
+
 test('a clip loaded from the tables carries the events its file gives it, and its actions tell them as they play', async () => {
   const events = [
     { name: 'foot_left', time: 0.25 },
     { name: 'swing', time: 0.5, duration: 0.25 },
     { name: 'foot_right', time: 0.75 },
   ]
-  const channel = { node: 0, path: 'translation', interpolation: 'LINEAR' }
-  const tables = {
-    scene: { name: '', nodes: [0] },
-    nodes: [node({ name: 'hip' })],
-    skins: [],
-    animations: [
-      {
-        name: 'walk',
-        channels: [{ ...channel, times: [0, 1], values: [0, 0, 0, 0, 1, 0] }],
-        events,
-      },
-      { name: 'idle', channels: [{ ...channel, times: [0, 1], values: [0, 0, 0, 0, 0, 0] }] },
-    ],
-  } as unknown as PreparedSceneTables
-  const { scene, clips } = await preparedGraph({
-    tables,
-    meshes: [] as unknown as TableDocument['meshes'],
-    geometryOf: () => new Geometry(),
-    materialOf: () => Promise.resolve(standardSurface()),
-  })
+  const { scene, clips } = await hipGraph([
+    { name: 'walk', channels: [hipMove([0, 0, 0, 0, 1, 0])], events },
+    { name: 'idle', channels: [hipMove([0, 0, 0, 0, 0, 0])] },
+  ])
   assert.deepEqual(clips[0].events, events, 'the window keeps its duration')
   assert.equal('events' in clips[1], false, 'a clip with none carries no list')
   installRich() // A listener asks the rich update, its family come.
@@ -107,22 +114,10 @@ test('a clip loaded from the tables carries the events its file gives it, and it
 })
 
 test('a clip of events alone is as long as its tables keep it, and leaves a walk beside it its whole travel', async () => {
-  const channel = { node: 0, path: 'translation', interpolation: 'LINEAR' }
-  const tables = {
-    scene: { name: '', nodes: [0] },
-    nodes: [node({ name: 'hip' })],
-    skins: [],
-    animations: [
-      { name: 'walk', channels: [{ ...channel, times: [0, 1], values: [0, 0, 0, 0, 1, 0] }] },
-      { name: 'beat', channels: [], length: 1.2, events: [{ name: 'tick', time: 1.1 }] },
-    ],
-  } as unknown as PreparedSceneTables
-  const { scene, clips } = await preparedGraph({
-    tables,
-    meshes: [] as unknown as TableDocument['meshes'],
-    geometryOf: () => new Geometry(),
-    materialOf: () => Promise.resolve(standardSurface()),
-  })
+  const { scene, clips } = await hipGraph([
+    { name: 'walk', channels: [hipMove([0, 0, 0, 0, 1, 0])] },
+    { name: 'beat', channels: [], length: 1.2, events: [{ name: 'tick', time: 1.1 }] },
+  ])
   assert.deepEqual([clips[0].duration, clips[1].duration], [1, 1.2])
   assert.equal(clips[1].tracks.length, 0, 'no track holds its length')
   const mixer = animation.createMixer(scene)

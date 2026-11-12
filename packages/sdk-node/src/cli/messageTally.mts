@@ -76,10 +76,9 @@ function tellLines({ entry, count, worst, occurrences }: Counted, label: string,
  * The messages of one job, counted while it compiles and told once at its end: one line per code —
  * how many, the worst case, what to do — never one line per primitive. It reads the primitives' DAG
  * warnings and the scene tables' (`TablesWarning`), the import report on the `import` event, the
- * lights left out on the `lights` event, and
- * the pointer's texture reasons and unsupported modes. Keys the catalogue does not know are counts
- * of something else and are left out. `verbose` adds the info codes and keeps every occurrence;
- * otherwise only the counts and the worst case are kept.
+ * lights left out on the `lights` event, and the pointer's texture reasons and unsupported modes.
+ * Keys the catalogue does not know are counts of something else and are left out. `verbose` adds
+ * the info codes and keeps every occurrence; otherwise only the counts and the worst case are kept.
  */
 export function messageTally(verbose = false) {
   const counted = new Map<string, Counted>()

@@ -79,10 +79,7 @@ test('a node a clip moves posed by a matrix that shears is told, a mirrored one 
     animation.vectorTrack('mirrored.position', [0, 1], [0, 3, 0, 1, 3, 0]),
   ])
   const { glb, skipped } = await scene.exportGlb(undefined, { animations: [sway] })
-  assert.deepEqual(
-    skipped.map(({ item, reason }) => [(item as { name: string }).name, reason]),
-    [['sheared', 'matrix-shear']],
-  )
+  assert.deepEqual(told(skipped), [['sheared', 'matrix-shear', null]])
   const { json } = readGlb(glb)
   const written = json.nodes!.find((node) => node.name === 'mirrored')!
   assert.deepEqual([written.translation, written.matrix], [[0, 3, 0], undefined])

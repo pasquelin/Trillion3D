@@ -223,6 +223,6 @@ function assertAnimation(json: GltfDocument, bin: Uint8Array, animation: GltfAni
 /** `values` rounded to float32, as an accessor stores them. */
 export const asFloats = (values: ArrayLike<number>) => Array.from(Float32Array.from(values))
 
-/** What an export's `skipped` says of its clips, as `[clip, reason, field]`. */
+/** What an export's `skipped` says of its clips and nodes, as `[name, reason, field]`. */
 export const told = (skipped: readonly GltfSkipped[]) =>
   skipped.map(({ item, reason, field }) => [(item as Clip).name, reason, field ?? null])

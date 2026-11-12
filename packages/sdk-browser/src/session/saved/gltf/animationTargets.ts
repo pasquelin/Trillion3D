@@ -61,8 +61,10 @@ function channelOf(context: ExportContext, root: Object3D, track: Track): TrackC
   if (!found || found.owner !== (found.target as unknown) || !sampled(track)) return null
   const path = PATH_OF.get(found.field)
   if (!path || !context.exported.has(found.target)) return null
-  const width = path === 'weights' ? null : path === 'rotation' ? 4 : 3
-  return width === null || trackWidth(track) === width ? { track, node: found.target, path } : null
+  const width = trackWidth(track)
+  return path === 'weights' || width === (path === 'rotation' ? 4 : 3)
+    ? { track, node: found.target, path }
+    : null
 }
 
 /** The channels of `clip` bound under `root`, each track glTF has none for told. */
@@ -70,13 +72,13 @@ function clipChannels(context: ExportContext, root: Object3D, clip: Clip): ClipC
   const channels: TrackChannel[] = [],
     taken = new Set<string>()
   for (const track of clip.tracks) {
-    const channel = channelOf(context, root, track)
-    const key = channel && `${rankOf(context, channel.node)} ${channel.path}`
-    if (!channel || taken.has(key!)) {
+    const channel = channelOf(context, root, track),
+      key = channel ? `${rankOf(context, channel.node)} ${channel.path}` : ''
+    if (!channel || taken.has(key)) {
       skip(context, clip, 'animation-track', track.name)
       continue
     }
-    taken.add(key!)
+    taken.add(key)
     channels.push(channel)
     context.animated.add(channel.node)
   }
