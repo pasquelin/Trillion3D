@@ -126,7 +126,9 @@ async function clockAndCanvasRows(rows: GridRow[], grid: Grid) {
 async function captureRows(rows: GridRow[], grid: Grid) {
   const aside = () => captureColorView(grid.rt, sideCamera(), { width: 16, height: 16 })
   await changeRow(rows, grid, 'a capture drawn aside', aside, ['aside:-1'])
-  await noOpRow(rows, grid, 'the shown image read', () => grid.engine.capture(), 'R3 (a read)')
+  await noOpRow(rows, grid, 'the shown image read', () => grid.engine.capture(), {
+    rule: 'R3 (a read)',
+  })
   const store = grid.context.sceneReflectionCapture!
   const told = (change: () => void) => () => {
     change()

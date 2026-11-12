@@ -33,6 +33,7 @@ import { createWhyRecord } from '../diagnostic/why/record.ts'
 import { openWhy } from '../diagnostic/why/window.ts'
 import { taaForgettingImages } from '../post/taa/landing.ts'
 import { STOCHASTIC_SLOTS } from '../post/taa/frameState.ts'
+import { imagesToForget } from '../lighting/bounce/screen/historyReady.ts'
 import type { GridScene } from './restGridScenes.fixture.ts'
 
 /** The seconds a tick lives: a 60 Hz display's frame. */
@@ -52,11 +53,13 @@ export interface GridSide {
   drawn: boolean
 }
 
-/** How a grid opens: its lights, the settings it opens with beside every family's default, and the
+/** How a grid opens: its lights, the settings it opens with beside every family's default, its
+ *  main view's temporal antialiasing (the world's option, on unless `temporal` is false), and the
  *  device of a session already open on it (a second world on the device). */
 export interface GridOptions {
   lights?: readonly SceneLight[]
   settings?: Record<string, unknown>
+  temporal?: boolean
   device?: ReturnType<typeof fakeDevice>
 }
 
@@ -87,6 +90,7 @@ export async function openGrid(scene: GridScene, options: GridOptions = {}) {
     ...{ source: scene.source, metadata: scene.metadata, indices: scene.indices },
     ...{ draws: scene.draws, gpuDevice: gpu.device, maxResidentPages: 16 },
     ...{ viewport: [...MAIN_SIZE] as [number, number], renderScale: 1 },
+    ...(options.temporal === false && { temporalAntialiasing: false }),
     sceneLights: lights,
     sceneReflectionCapture: createSceneReflectionCaptureStore(),
     ...{ why: record, worldImageClock: true },
@@ -118,13 +122,23 @@ export type Grid = Awaited<ReturnType<typeof openGrid>>
 
 /** A page view added to `grid` (`world.addView`) looking through `eye`: over `rect` of the main
  *  canvas, or on a canvas of its own (64 × 64) with `canvas`; drawn at each tick unless `drawn` is
- *  false. */
+ *  false; its temporal antialiasing the default level unless `temporal` says otherwise. */
 export async function addSide(
   grid: Grid,
-  { rect = SIDE_RECT, canvas = false, drawn = true, eye = sideCamera() } = {},
+  {
+    rect = SIDE_RECT,
+    canvas = false,
+    drawn = true,
+    eye = sideCamera(),
+    temporal = undefined as boolean | undefined,
+  } = {},
 ) {
   const where = canvas ? { canvas: canvasOf(grid.gpu.device) } : { rect }
-  const { view } = await addWebgpuView(grid.rt, { ...where, renderScale: 1 })
+  const { view } = await addWebgpuView(grid.rt, {
+    ...where,
+    renderScale: 1,
+    temporalAntialiasing: temporal,
+  })
   const side: GridSide = { view, camera: eye, drawn }
   grid.sides.push(side)
   return side
@@ -199,6 +213,17 @@ function temporalImages(grid: Grid, view: WebgpuView) {
   return taaForgettingImages(frame, gpu.targetSize[0], gpu.displaySize[0]) + STOCHASTIC_SLOTS + 1
 }
 
+/** The images `view`'s screen probes take to forget the light before a change, beside its temporal
+ *  history: their own history's (`imagesToForget` of `screenProbeMaxFramesAccumulated` as its speed
+ *  scales it), where the probes light the view and keep a history (`screenProbeTemporal`). */
+function probeImages(grid: Grid, view: WebgpuView) {
+  const { rt } = grid,
+    store = rt.bounce.screen
+  if (!viewGpu(rt, view).screenProbes?.indirect || !store) return 0
+  const settings = store.read(rt.context)
+  return settings.values.screenProbeTemporal ? imagesToForget(settings.maxFramesAccumulated) : 0
+}
+
 /** The image that confirms a change once kept (`confirming`) and the cut read back one image after
  *  the image that asked it. */
 const CONFIRM_IMAGES = 2
@@ -211,12 +236,14 @@ const DISTANT_IMAGES = 2
 
 /**
  * K, the images a view of `grid` may draw after a change before it rests: the slowest view's
- * temporal convergence (`temporalImages`), the confirming image and the late cut, the shadow
- * counts, and each of the `distant` lamps' turns. Read after the change: a resize or a setting
- * reshapes the history it counts.
+ * history — its temporal convergence (`temporalImages`) or its screen probes' (`probeImages`),
+ * which run side by side —, the confirming image and the late cut, the shadow counts, and each of
+ * the `distant` lamps' turns. Read after the change: a resize or a setting reshapes the histories.
  */
 export function imagesToRest(grid: Grid, distant = 0) {
   const views = [grid.rt.views.main, ...grid.sides.map((side) => side.view)]
-  const temporal = views.reduce((most, view) => Math.max(most, temporalImages(grid, view)), 0)
-  return temporal + CONFIRM_IMAGES + SHADOW_IMAGES + distant * DISTANT_IMAGES
+  const history = (view: WebgpuView) =>
+    Math.max(temporalImages(grid, view), probeImages(grid, view))
+  const slowest = views.reduce((most, view) => Math.max(most, history(view)), 0)
+  return slowest + CONFIRM_IMAGES + SHADOW_IMAGES + distant * DISTANT_IMAGES
 }

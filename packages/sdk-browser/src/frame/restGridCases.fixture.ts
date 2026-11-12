@@ -3,6 +3,7 @@
 // (`observe`) and judges them by the rule (`restGridRows.fixture.ts`), K read after the change.
 import { imagesToRest, lastChanges, type Grid } from './restGrid.fixture.ts'
 import {
+  AFTER_TICKS,
   REST_TICKS,
   gridRow,
   judgeChange,
@@ -34,30 +35,34 @@ export async function clockRow(rows: GridRow[], grid: Grid, id: string) {
 }
 
 /** R2 for `apply` at rest: the views of `shows` drawn at the next tick, each resting within K
- *  (`imagesToRest`, read after the change, `distant` lamps among the lights), no other view drawn. */
+ *  (`imagesToRest`, read after the change, `distant` lamps among the lights), no other view drawn;
+ *  resting means still `window` ticks. */
 export async function changeRow(
   rows: GridRow[],
   grid: Grid,
   id: string,
   apply: () => unknown,
   shows: readonly string[] | 'all',
-  distant = 0,
+  { distant = 0, window = AFTER_TICKS } = {},
 ) {
   await gridRow(
     rows,
     id,
-    async () => judgeChange(id, await observe(grid, apply), imagesToRest(grid, distant), shows),
+    async () => {
+      const seen = await observe(grid, apply, window)
+      return judgeChange(id, seen, imagesToRest(grid, distant), shows)
+    },
     grid,
   )
 }
 
-/** R3 for `apply` at rest, `rule` naming the case: no view draws an image. */
+/** R3 for `apply` at rest, `rule` naming the case: no view draws an image, still `window` ticks. */
 export async function noOpRow(
   rows: GridRow[],
   grid: Grid,
   id: string,
   apply: () => unknown,
-  rule = 'R3',
+  { rule = 'R3', window = AFTER_TICKS } = {},
 ) {
-  await gridRow(rows, id, async () => judgeNoOp(id, await observe(grid, apply), rule), grid)
+  await gridRow(rows, id, async () => judgeNoOp(id, await observe(grid, apply, window), rule), grid)
 }

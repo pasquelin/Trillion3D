@@ -1,0 +1,124 @@
+// THE REST GRID'S SETTINGS: every setting of every family the rule table holds (`SETTING_FAMILIES`),
+// read from the table — a family or a setting added tomorrow is swept as it is written —, written at
+// rest through the writer a session's setter is (`settingWriter`) into the session's tracked context:
+// another value than the one held draws every view at the next tick and each rests within K (R2); the
+// same value again draws nothing (R3); the value held before written back draws again and rests (R2).
+// On two views of two sizes, no temporal pass and no screen probes (their histories would make each
+// row a hundred images long: the families of R1 and R2 hold them), opaque members and a sorted pane
+// under a sun. The sweep is cut into `SETTING_PARTS` parts, one test file each.
+import type { TestContext } from 'node:test'
+import { SETTING_FAMILIES } from '../../../sdk-core/src/runtime/settingFamilies.ts'
+import {
+  settingFits,
+  settingWriter,
+  type SettingRule,
+} from '../../../sdk-core/src/contracts/settingRules.ts'
+import { addSide, drawBeside, openGrid, type Grid } from './restGrid.fixture.ts'
+import { assertGrid, leftOut, type GridRow } from './restGridRows.fixture.ts'
+import { changeRow, noOpRow, openedRow } from './restGridCases.fixture.ts'
+import { MEMBERS, SUN, gridScene } from './restGridScenes.fixture.ts'
+
+/** The test files the sweep is cut into, each a run of the table's settings in its order. */
+const SETTING_PARTS = 6
+/** The ticks every view stays still after a write to count as resting. */
+const SETTING_TICKS = 12
+/** What every grid of the sweep opens with: no screen probes. */
+const OPENED = { screenProbes: 'off' }
+
+type Rules = Record<string, SettingRule>
+/** One setting of the table: its family, its field and rule, and its family's rules. */
+type Setting = { family: string; field: string; rule: SettingRule; rules: Rules }
+
+/** Every setting of every family of the rule table, in the table's order. */
+const SETTINGS: Setting[] = Object.entries(SETTING_FAMILIES).flatMap(([family, { rules }]) =>
+  Object.entries(rules as Rules).map(([field, rule]) => ({
+    ...{ family, field, rule },
+    rules: rules as Rules,
+  })),
+)
+
+/** The settings of part `part` of `SETTING_PARTS`. */
+function partOf(part: number) {
+  const size = Math.ceil(SETTINGS.length / SETTING_PARTS)
+  return SETTINGS.slice(part * size, (part + 1) * size)
+}
+
+/** A value `rule` takes besides `held`, the one the context holds: a flag turned, the next choice,
+ *  the text marked, a vector moved a quarter, a number one away, else a bound, twice or half of it;
+ *  `undefined` where the rule takes no other. */
+function otherValue(rule: SettingRule, held: unknown): unknown {
+  const fits = (value: unknown) => !Object.is(value, held) && settingFits(rule, value)
+  if (rule.kind === 'flag') return !held
+  if (rule.kind === 'choice') return rule.choices.find(fits)
+  if (rule.kind === 'text') return `${String(held)}-other`
+  if (rule.kind === 'vector') {
+    const parts = held as readonly number[]
+    return [0.25, -0.25].map((step) => parts.map((n) => n + step)).find(fits)
+  }
+  const n = held as number
+  return [n + 1, n - 1, rule.range[0], rule.range[1], n * 2, n / 2].find(fits)
+}
+
+/** The writer of `setting`'s family into `grid`'s context (the session's setter), and the value
+ *  the context holds of it. */
+function writerOf(grid: Grid, { field, rules }: Setting) {
+  const write = settingWriter(rules, grid.context as never)
+  return {
+    held: (grid.context as unknown as Record<string, unknown>)[field],
+    write: (value: unknown) => () => write(field as never, value as never),
+  }
+}
+
+/** The three rows of one setting: another value, the same again, the one before back. */
+async function settingRows(rows: GridRow[], grid: Grid, setting: Setting) {
+  const name = `${setting.family}.${setting.field}`
+  const { held, write } = writerOf(grid, setting)
+  const value = otherValue(setting.rule, held)
+  if (value === undefined)
+    return void rows.push(leftOut(name, 'R2', 'its rule takes no value besides the one held'))
+  const [shown, before] = [JSON.stringify(value), JSON.stringify(held)],
+    window = { window: SETTING_TICKS }
+  await changeRow(rows, grid, `${name} = ${shown}`, write(value), 'all', window)
+  await noOpRow(rows, grid, `${name} = ${shown} again`, write(value), window)
+  await changeRow(rows, grid, `${name} back to ${before}`, write(held), 'all', window)
+}
+
+/** R3: a setting written in a second world of the page, on the same device, drawn in the same
+ *  ticks — nothing of the first world's image. */
+async function secondWorldRow(rows: GridRow[], grid: Grid) {
+  const scene = gridScene([MEMBERS.floor(), MEMBERS.caster()])
+  const second = await openGrid(scene, {
+    ...{ lights: [SUN], settings: OPENED, temporal: false, device: grid.gpu },
+  })
+  drawBeside(grid, second)
+  try {
+    const [first] = SETTINGS
+    const { held, write } = writerOf(second, first)
+    const id = `${first.family}.${first.field} written in a second world on the device`
+    await noOpRow(rows, grid, id, write(otherValue(first.rule, held)))
+  } finally {
+    grid.beside.length = 0
+    await second.engine.dispose()
+  }
+}
+
+/** The sweep's part `part`: its grid opened on two views at rest, then each of its settings'
+ *  rows (`settingRows`); the first part also writes a setting in a second world. */
+export async function settingsPart(t: TestContext, part: number) {
+  t.mock.method(console, 'warn', () => {})
+  t.mock.method(console, 'info', () => {})
+  // A text setting may name a file: nothing is fetched.
+  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
+  const rows: GridRow[] = []
+  const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), MEMBERS.pane()])
+  const grid = await openGrid(scene, { lights: [SUN], settings: OPENED, temporal: false })
+  try {
+    await addSide(grid, { temporal: false })
+    await openedRow(rows, grid, 'two views, no temporal pass, no screen probes: opened')
+    if (part === 0) await secondWorldRow(rows, grid)
+    for (const setting of partOf(part)) await settingRows(rows, grid, setting)
+  } finally {
+    await grid.engine.dispose()
+  }
+  assertGrid(`settings, part ${part + 1} of ${SETTING_PARTS}`, rows)
+}
