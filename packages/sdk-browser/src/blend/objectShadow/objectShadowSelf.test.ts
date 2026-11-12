@@ -175,7 +175,8 @@ async function build(limits: Record<string, number>, oit = false) {
     true,
     undefined,
     false,
-    { lit, world: { exclusion: false, objectShadow: true }, oit },
+    // The sorting is the world's verdict (`BlendVariant.oit`): sixteen textures sort where the read folds the depth (`grantsOit`).
+    { lit, world: { exclusion: false, objectShadow: true, oit } },
   )
   const widest: Record<string, number> = {}
   for (const layout of layouts)
