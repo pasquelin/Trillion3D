@@ -110,7 +110,9 @@ fn a_skinned_morphed_animated_primitive_is_paged_and_its_motion_tabled() {
 // name, a time, a duration for a notify state), reach the scene tables by time, a window's
 // duration kept and a zero one dropped, one past the clip's last key moved onto it (Unreal's
 // `ClampNotifiesAtEndOfSequence`); one laid out otherwise is left out and told on the tables'
-// event, the clip, its other events and the job going on; a clip with none carries no list.
+// event, the clip, its other events and the job going on; a clip with none carries no list. A
+// `null` list or duration is none, as every value the compiler reads (`present`), and an event at
+// −0 is one at 0, in the file's order among them.
 #[test]
 fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() {
     let (root, mut options) = fixture();
@@ -143,12 +145,16 @@ fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() 
         {"name": "long", "time": 0.5, "duration": "forever"},
         {"name": "mark", "time": 0.5},
         {"name": "land", "time": 1.5},
-        {"name": "late", "time": 2, "duration": 0.5}
+        {"name": "late", "time": 2, "duration": 0.5},
+        {"name": "first", "time": 0},
+        {"name": "nought", "time": -0.0},
+        {"name": "step", "time": 0.5, "duration": null}
     ]);
     gltf["animations"] = json!([
         clip("walk", json!({"events": events})),
         clip("idle", json!({})),
         clip("run", json!({"events": {"name": "step"}})),
+        clip("rest", json!({"events": null})),
     ]);
     write_gltf(&options, &gltf, Some(&bin));
     let told = std::sync::Mutex::new(Vec::new());
@@ -164,15 +170,24 @@ fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() 
     assert_eq!(
         tables["animations"][0]["events"],
         json!([
+            {"name": "first", "time": 0.0},
+            {"name": "nought", "time": 0.0},
             {"name": "foot_left", "time": 0.25},
             {"name": "swing", "time": 0.5, "duration": 0.25},
             {"name": "mark", "time": 0.5},
+            {"name": "step", "time": 0.5},
             {"name": "foot_right", "time": 0.75},
             {"name": "land", "time": 1.2},
             {"name": "late", "time": 1.2, "duration": 0.5}
         ]),
-        "by time, the file's order at one time, a window's duration kept, a zero one dropped, \
-         one past the last key at it"
+        "by time, the file's order at one time — −0 as 0 —, a window's duration kept, a zero or \
+         null one dropped, one past the last key at it"
+    );
+    let nought = tables["animations"][0]["events"][1]["time"].as_f64();
+    assert_eq!(
+        nought.map(f64::is_sign_positive),
+        Some(true),
+        "−0 written 0"
     );
     assert!(
         tables["animations"][1].get("events").is_none(),
@@ -181,6 +196,10 @@ fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() 
     assert!(
         tables["animations"][2].get("events").is_none(),
         "a list that is none"
+    );
+    assert!(
+        tables["animations"][3].get("events").is_none(),
+        "a null list, none and untold"
     );
     let told = told.into_inner().expect("told");
     let warnings = (told.iter())

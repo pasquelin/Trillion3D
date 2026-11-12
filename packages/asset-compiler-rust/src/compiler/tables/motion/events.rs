@@ -8,20 +8,22 @@
 //! A clip of events alone keeps its length on a channel of no node, which the tables read its
 //! length off and play not (`super::channels`).
 use super::*;
+use crate::compiler::args::name_match::present;
 
 /// The key of an animation's `extras` its events lie under.
 const EVENTS_EXTRA: &str = "events";
 
 /// The events of `animation`, rank `rank` in its document, by time — those of one time in the
 /// file's order —, each `{"name", "time"}` at the clip's `length` at most, with `"duration"` for a
-/// window; each one the file lays out otherwise is left out, and told in `ignored`.
+/// window; each one the file lays out otherwise is left out, and told in `ignored`. A list or a
+/// duration of `null` is none (`present`), as the compiler reads every value left out.
 pub(super) fn clip_events(
     animation: &Value,
     rank: usize,
     length: f64,
     ignored: &mut Vec<Value>,
 ) -> Vec<Value> {
-    let Some(listed) = animation.get("extras").and_then(|e| e.get(EVENTS_EXTRA)) else {
+    let Some(listed) = present(animation.get("extras").and_then(|e| e.get(EVENTS_EXTRA))) else {
         return Vec::new();
     };
     let Some(listed) = listed.as_array() else {
@@ -51,9 +53,11 @@ fn clip_event(event: &Value, length: f64) -> std::result::Result<(f64, Value), &
     let Some(time) = seconds(event.get("time")) else {
         return Err("has no time of 0 s or more");
     };
-    let time = time.min(length);
+    // −0 read as 0 (−0 + 0 is +0): written `0`, and among the events at 0 in the file's order,
+    // where the sort's total order put it before them.
+    let time = time.min(length) + 0.0;
     let mut read = json!({"name": name, "time": time});
-    if let Some(duration) = event.get("duration") {
+    if let Some(duration) = present(event.get("duration")) {
         let Some(duration) = seconds(Some(duration)) else {
             return Err("has a duration other than 0 s or more");
         };

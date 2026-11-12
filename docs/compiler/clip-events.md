@@ -33,9 +33,10 @@ tables](../format/prepared-scene-tables.md#prepared-scene-tables)).
 
 **What is left out.** An event is left out when its `name` is not a text of one character or more,
 when its `time` is not a number of 0 or more, or when it has a `duration` that is not a number of 0
-or more; `events` is ignored whole when it is not a list. Each is reported as an
-`ANIMATION_EVENT_IGNORED` warning (T3D-W246) on the compile's `tables` step, naming the animation
-and the event; the clip, its other events and the job go on.
+or more; `events` is ignored whole when it is not a list. An `events` or a `duration` of `null`
+counts as none written. Each is reported as an `ANIMATION_EVENT_IGNORED` warning (T3D-W246) on the
+compile's `tables` step, naming the animation and the event; the clip, its other events and the job
+go on.
 
 **Past the clip's end.** glTF makes a clip as long as its last key. An event at or after that end
 is moved onto it, so it is told as each lap ends rather than never, as Unreal moves a notify past
