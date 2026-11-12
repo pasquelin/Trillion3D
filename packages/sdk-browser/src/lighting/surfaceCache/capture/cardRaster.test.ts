@@ -7,7 +7,8 @@
 // group layout"). Over captures in a row, each descent block is the main view's with the capture's
 // own caps, its queue the one its flags' shape holds, and the bytes counted hold the descent's room
 // of nodes whatever the counts before: a shape or a block written from what another capture or
-// count left fails here.
+// count left fails here. The groups the last capture made bind each the resource its pass named for
+// that binding, the entries made of the names alone (`bound`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -19,7 +20,8 @@ import { world } from '../../../frame/prepare/sharedPages.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { MODE_DEPTH, MODE_ID, rasterEntry } from '../../../visibility/raster/contract.ts'
 import { CAPTURE_FORMATS } from '../layout.ts'
-import { cardRasterPipes } from './cardPipes.ts'
+import { cardDescentPipes, cardEndPipes, cardRasterPipes } from './cardPipes.ts'
+import { DAG_BINDING } from '../../../geometry/dag/shader/bindings.ts'
 import { cardRasterBytes, createCardRaster } from './cardRaster.ts'
 import { CARD_DESCENT_SHAPE } from './cardDescentWgsl.ts'
 import { entryWords } from '../../../geometry/dag/shader/descentShape.ts'
@@ -115,18 +117,69 @@ test('a card capture draws through the engine’s path, each group binding what 
     [rasterEntry(MODE_DEPTH), rasterEntry(MODE_ID)],
   )
   // Three captures more: each descent block is the main view's, with this capture's caps.
+  let last = targets(gpu.device)
   for (let frame = 0; frame < 3; frame++) {
     const next = gpu.device.createCommandEncoder()
-    raster.draw(next, targets(gpu.device), [PAGE], [VIEW])
+    raster.draw(next, (last = targets(gpu.device)), [PAGE], [VIEW])
     next.finish()
   }
   const main = rt.run.gpuSelection!.cutTables()!.descent.block
   const blocks = descentBlocks(gpu.writes)
   assert.equal(blocks.length, 4, 'a block a capture')
   for (const block of blocks) assertCaptureBlock(block, main)
+  assertGroupsName(gpu, rt.run.gpuSelection!, last)
   raster.dispose()
   await opened.close()
 })
+
+/** What the last group made over `layout` binds, by binding: a buffer's binding by its buffer. */
+function lastGroup(gpu: ReturnType<typeof fakeDevice>, layout: GPUBindGroupLayout) {
+  const made = gpu.bindGroups.filter((group) => group.layout === layout).at(-1)
+  assert.ok(made, 'the group is made')
+  const named = (resource: GPUBindingResource) =>
+    (resource as GPUBufferBinding).buffer ?? (resource as unknown)
+  return new Map([...made.entries].map(({ binding, resource }) => [binding, named(resource)]))
+}
+
+/** The capture's groups bind, each binding, the resource its pass names for it: the cut's tables
+ *  and the session's for the descent, the last capture's targets `last` for the clears and the
+ *  export, one views' table for all three — a binding given another's resource fails here. */
+function assertGroupsName(
+  gpu: ReturnType<typeof fakeDevice>,
+  cut: NonNullable<WebgpuPagesRuntime['run']['gpuSelection']>,
+  last: ReturnType<typeof targets>,
+) {
+  const tables = cut.cutTables()!
+  const descent = lastGroup(gpu, cardDescentPipes(gpu.device).prepare.groups[0]!)
+  const { nodes, worlds, frames, tree } = tables.views
+  const B = DAG_BINDING
+  const expected = [
+    [B.clusters, tables.clusters],
+    [B.nodes, nodes],
+    [B.worlds, worlds],
+    [B.frames, frames],
+    [B.cold, tables.cold],
+    [B.tree, tree],
+    [B.previous, cut.previous],
+    [B.info, cut.info],
+  ] as const
+  for (const [binding, resource] of expected)
+    assert.equal(descent.get(binding), resource, `${binding}`)
+  const end = cardEndPipes(gpu.device)
+  const ids = lastGroup(gpu, end.clearIds.groups[0]!),
+    surfaces = lastGroup(gpu, end.clearSurfaces.groups[0]!),
+    exported = lastGroup(gpu, end.exportIds.groups[0]!)
+  assert.ok(ids.get(2) === last.ids && ids.get(3) === last.depth, 'the clear of identifiers')
+  assert.ok(
+    surfaces.get(2) === last.albedo &&
+      surfaces.get(3) === last.normal &&
+      surfaces.get(4) === last.emissive,
+    'the clear of surfaces',
+  )
+  assert.ok(exported.get(2) === last.ids && exported.get(3) === last.depth, 'the export')
+  const table = exported.get(1)
+  assert.ok(table && ids.get(1) === table && surfaces.get(1) === table, 'one views’ table')
+}
 
 /** The words of a capture's descent block that are its own, not the main view's. */
 const CAPTURE_WORDS = [
