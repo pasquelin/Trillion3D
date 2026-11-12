@@ -146,7 +146,7 @@ export function stopCaptureAccumulation(rt: WebgpuPagesRuntime) {
   setWebgpuTemporalAntialiasing(rt, 'off', rt.views.active)
 }
 
-/** Renders through the backend while a capture holds it, which `render` otherwise refuses, into
+/** Renders through the backend while a capture holds it, which `render` otherwise holds, into
  *  targets granted first (`grantFrameTargets`). `aspect` is the shape of the surface written
  *  into, when it is not the camera's own. */
 export async function renderForCapture(
@@ -155,16 +155,23 @@ export async function renderForCapture(
   aspect?: number,
 ) {
   await grantFrameTargets(rt, rt.gpu.device!)
+  drawCaptureImage(rt, camera, aspect)
+  // Selection can reveal a first mirror after the initial target grant. Finish that grant
+  // and draw its targets before any capture reads them or returns to the original view.
+  if (targetsMoving(rt)) {
+    await grantFrameTargets(rt, rt.gpu.device!)
+    drawCaptureImage(rt, camera, aspect)
+    if (targetsMoving(rt)) throw new Error('CAPTURE_TARGETS_CHANGED_DURING_RENDER')
+  }
+}
+
+/** One image of the capture's own, the only one drawn while it holds the engine: allowed for its
+ *  render alone, never across a wait, where an image asked meanwhile would be drawn into the
+ *  capture's view (`render.ts`). */
+function drawCaptureImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number | undefined) {
   rt.capture.surfaceRenderAllowed = true
   try {
     renderWebgpuPages(rt, camera, aspect)
-    // Selection can reveal a first mirror after the initial target grant. Finish that grant
-    // and draw its targets before any capture reads them or returns to the original view.
-    if (targetsMoving(rt)) {
-      await grantFrameTargets(rt, rt.gpu.device!)
-      renderWebgpuPages(rt, camera, aspect)
-      if (targetsMoving(rt)) throw new Error('CAPTURE_TARGETS_CHANGED_DURING_RENDER')
-    }
   } finally {
     rt.capture.surfaceRenderAllowed = false
   }

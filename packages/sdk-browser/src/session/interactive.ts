@@ -10,8 +10,8 @@ type Explorer = ReturnType<typeof createExplorerApi>
 /** What the loop reads: the session, its explorer and window, the host's options, the failure. */
 type LoopWiring = Omit<ResizeWiring, 'scheduler'>
 
-/** Captures in flight: an image drawn meanwhile is refused (`SURFACE_CAPTURE_BUSY`), so the loop
- *  draws nothing until the last one asks the view back. */
+/** Captures in flight: an image asked meanwhile draws nothing and is owed (`captureDrawing`), so
+ *  the loop draws nothing until the last one asks the view back. */
 type Captures = { count: number }
 
 /** The loop stops for good: said on the console too, or the canvas would freeze without a word,
