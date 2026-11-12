@@ -11,10 +11,13 @@ import { unused } from './validateBasics.ts'
  * the most; from `BARN_DOOR_FLAT_ANGLE` up they lie folded on the face's plane and shade nothing, a rect's default.
  */
 export interface SceneLightBarnDoor {
-  /** Rect only: the angle, in degrees from 0 to 90, between each barn door and the face's normal; from 88 up the doors
-   *  shade nothing; absent, 88. */
+  /** Rect only: the angle, in degrees from 0 to 90, its four barn doors open away from the face's
+   *  normal (`SceneLight.barnDoorAngle`): the doors shade the face from the points they stand
+   *  between it and, 0 narrowing the beam the most; from 88 up they lie flat and shade nothing.
+   *  Takes a number from 0 to 90. @defaultValue 88 */
   barnDoorAngle?: number
-  /** Rect only: the length of each barn door, in metres, at least 0; 0 shades nothing; absent, 0.2. */
+  /** Rect only: the length of each barn door, in metres, at least 0 (`SceneLight.barnDoorLength`);
+   *  0 shades nothing. Takes a finite number of at least 0. @defaultValue 0.2 */
   barnDoorLength?: number
 }
 
