@@ -1,5 +1,6 @@
 import { GOLDEN_U32 } from '../../../../math/src/constants.ts'
 import { largestAxisScale } from '../../../../math/src/vector/vector.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { FrameClock } from '../../geometry/integration/frameBudget.ts'
 import { ModelInstances } from '../../session/world/models/modelInstances.ts'
@@ -8,6 +9,8 @@ import type { CheckedGrass } from './grassOptions.ts'
 import { growPiece } from './grassBuild.ts'
 import {
   byRankOf,
+  destroyCopies,
+  letGoPiece,
   piecesOf,
   reachOf,
   setGrown,
@@ -71,7 +74,7 @@ function handOver(field: GrassField) {
     const left = leaving[k]!,
       next = left.piece.grown
     if (next && !field.world.drawn(next) && ++left.waited < LEAVE_FRAMES) leaving[kept++] = left
-    else left.copies.destroy()
+    else destroyCopies(left.copies)
   }
   leaving.length = kept
 }
@@ -85,9 +88,7 @@ function leaveOut(field: GrassField, variety: number, reason: string) {
   const { standing } = field
   for (let k = standing.length - 1; k >= 0; k--) {
     const piece = standing[k]!
-    if (piece.variety !== variety) continue
-    piece.grown?.destroy()
-    setGrown(field, piece, undefined)
+    if (piece.variety === variety) letGoPiece(field, piece)
   }
   field.cursor = 0
   field.world.leftOut(variety, reason)
@@ -96,7 +97,8 @@ function leaveOut(field: GrassField, variety: number, reason: string) {
 /** `piece`'s copies of `matrices`, made anew under the field's node with room to spare (`SLACK`):
  *  its variety's model, cull distances and shadow, the random numbers of a seed of its own; none
  *  where the model is copied no more — refused (`INVALID_INSTANCES`): found to stream by cells
- *  since —, its variety then left out (`leaveOut`). */
+ *  since —, its variety then left out (`leaveOut`). Any other throw is no refusal of copies but a
+ *  defect: thrown on as it is, never told as a variety left out. */
 function copiesOf(field: GrassField, piece: FieldPiece, matrices: Float32Array) {
   const v = field.grass.varieties[piece.variety],
     count = matrices.length / 16
@@ -104,7 +106,8 @@ function copiesOf(field: GrassField, piece: FieldPiece, matrices: Float32Array) 
   try {
     copies = new ModelInstances(v.model, Math.min(piece.cells ** 2, Math.ceil(count * SLACK)))
   } catch (error) {
-    leaveOut(field, piece.variety, error instanceof Error ? error.message : String(error))
+    if (!(error instanceof EngineError) || error.code !== 'INVALID_INSTANCES') throw error
+    leaveOut(field, piece.variety, error.message)
     return undefined
   }
   copies.setMatrices(matrices)
@@ -146,7 +149,7 @@ function place(field: GrassField, { piece, revision }: Growing, matrices: Float3
   setGrown(field, piece, copies)
   // Copies the world never drew stand for nothing: let go at once, the ones drawn before them
   // waiting for the new ones, never two of a piece's drawn together.
-  if (before && !field.world.drawn(before)) before.destroy()
+  if (before && !field.world.drawn(before)) destroyCopies(before)
   else if (before) field.leaving.push({ piece, copies: before, waited: 0 })
 }
 
@@ -213,15 +216,12 @@ export function dropField(field: GrassField) {
   const { standing, leaving } = field
   for (let k = 0; k < standing.length; k++) {
     const piece = standing[k]!
-    if (piece.grown?._alive) piece.grown.destroy()
+    destroyCopies(piece.grown)
     piece.grown = undefined
     piece.at = -1
   }
   standing.length = 0
-  for (let k = 0; k < leaving.length; k++) {
-    const { copies } = leaving[k]!
-    if (copies._alive) copies.destroy()
-  }
+  for (let k = 0; k < leaving.length; k++) destroyCopies(leaving[k]!.copies)
   leaving.length = 0
   field.cursor = field.laps = 0
   field.growing = null
