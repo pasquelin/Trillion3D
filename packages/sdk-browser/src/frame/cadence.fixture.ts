@@ -30,8 +30,9 @@ type Page = {
 
 /**
  * A page for `seconds` on a display refreshing every `period` ms, from `at`: at each refresh `k` the
- * loop holds the frame while the control measures the display, else draws unless the main thread
- * still runs the last frame — its `cpu(k)` ms, the display's frame then gone —, its display frame
+ * loop holds the frame while the control measures the display, else draws — begun late where the
+ * main thread still runs the last frame's `cpu(k)` ms, the display's frame gone where they outlast
+ * it — unless its display frame
  * is left out (`skips`) or the device still runs `QUEUED` images sent at an earlier tick (counted
  * in `saturated` where the pace would have drawn); the image costs `gpu(k, s)` ms of GPU time drawn
  * at scale `s` — the controller's where `steer`, else 1 —, begun once the main thread is done with
@@ -70,7 +71,10 @@ export function run(
       control.hold()
       continue
     }
-    if (t < (at.busy ?? 0) - 1e-9) continue
+    // A script that runs past this refresh's start begins its frame that much late, the refresh's
+    // own time drawn; one that runs past its whole interval loses it.
+    const lateBy = Math.max(0, (at.busy ?? 0) - t)
+    if (lateBy >= period - 1e-9) continue
     while (owed.length && owed[0].due <= k) put(k)
     const alone = k < beside
     if (control.skips(t, slotted, alone)) continue
@@ -86,7 +90,7 @@ export function run(
       cost = gpu(k, s)
     if (cpu) {
       const ms = cpu(k)
-      at.busy = t + ms
+      at.busy = t + lateBy + ms
       control.noteCpu(ms)
     }
     const sent = Math.max(at.busy ?? t, due * period)
