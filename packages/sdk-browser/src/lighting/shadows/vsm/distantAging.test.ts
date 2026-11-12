@@ -1,4 +1,6 @@
-// The distant lights over frames: the last mip alone, drawn once and kept, then again one light a frame.
+// The distant lights over frames: the last mip alone, drawn once and kept, then again one light a frame
+// while the world changes — a still world's turns draw nothing (`distantWorld.ts`). Red at the base
+// for the two tests of a still world: every turn drew its light again, and a still view never rested.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VSM_MAP_COARSE, VSM_MIPS, VSM_MAX_SINGLE_PAGE_MAPS } from './constants.ts'
@@ -23,19 +25,22 @@ const lamp = (id: string, z: number, x = 0) => ({
 })
 
 /** The frames of `lights` under the settings `changes`, as the plan sets them up
- *  (`planVirtualShadowFrame`): the schedule, every light's setup, then the frame's end marking
- *  them rendered. Each frame's lights drawn again — their maps invalidated before the frame
- *  ended — by id. */
+ *  (`planVirtualShadowFrame`): the world read (`followDistantWorld`) — changed on the frames
+ *  `changed` names, every frame by default —, the schedule, every light's setup, then the frame's
+ *  end marking them rendered. Each frame's lights drawn again — their maps invalidated before the
+ *  frame ended — by id. */
 function distantFrames(
-  lights: (frame: number) => ReturnType<typeof lamp>[],
+  lights: (frame: number) => (ReturnType<typeof lamp> & { movable?: boolean })[],
   changes: Parameters<typeof mapsOf>[0],
   count: number,
+  changed: (frame: number) => boolean = () => true,
 ) {
   const cache = new VsmCacheManager()
   const drawn: string[][] = []
   const setups: ReturnType<typeof addVsmLocalLightShadow>[][] = []
   for (let n = 1; n <= count; n++) {
     const maps = mapsOf(changes, n)
+    cache.world.note(n, [0], '', VIEW, changed(n))
     cache.beginFrame(n)
     scheduleDistantUpdates(cache, maps.shadows.shadowMaxDistantUpdatePerFrame, n)
     const now = lights(n).map((light) => addVsmLocalLightShadow(cache, light, [EYE_VIEW], maps))
@@ -125,6 +130,32 @@ test('the distant updates a frame: all of them for -1, none for 0 — then only 
   )
   // Drawn as it moves, and once more as its uncached maps turn cached (`WARM_UP`).
   assert.deepEqual(later(moved.drawn), [[], [], ['b'], ['b']])
+})
+
+test("a still world's turns draw nothing; a change has each light drawn again on its turn, as before, until each was drawn since", () => {
+  const { drawn } = distantFrames(FAR, {}, WARM_UP + 9, (frame) => frame === WARM_UP + 4)
+  const turns = drawn.slice(WARM_UP)
+  assert.deepEqual(turns.slice(0, 3), [[], [], []], 'a still world: its turns draw nothing')
+  // The frame of the change and the two after it: one light each, the longest kept first.
+  const after = turns.slice(3, 6)
+  assert.deepEqual(
+    after.map((ids) => ids.length),
+    [1, 1, 1],
+  )
+  assert.deepEqual(new Set(after.flat()), new Set(['a', 'b', 'c']), 'each light once')
+  assert.deepEqual(turns.slice(6), [[], [], []], 'each drawn since the change: still again')
+})
+
+test('a distant light whose resolution bias still falls after it moved is drawn on its turns until drawn at its still bias', () => {
+  // A movable lamp that moves at frame 3, its bias falling back over 4 frames after.
+  const moving = (frame: number) => [{ ...lamp('a', -300, frame >= 3 ? 1 : 0), movable: true }]
+  const { drawn } = distantFrames(moving, { shadowLightActiveFrameCount: 4 }, 10, () => false)
+  // Frames 1-4: made, turned cached, moved, turned cached; 5-7: its bias falls, its turn draws it;
+  // 8-10: drawn at its still bias, its turns draw nothing.
+  assert.deepEqual(
+    drawn.map((ids) => ids.length),
+    [1, 1, 1, 1, 1, 1, 1, 0, 0, 0],
+  )
 })
 
 test('the distant schedule turns once a scene frame, whatever the views and the plans set up in it', () => {

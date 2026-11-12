@@ -34,7 +34,12 @@ the last mip alone, page always marked (whatever `shadowMarkCoarsePagesLocal` sa
 then kept (caster invalidations skip it); redrawn on its turn or when its key changes (moved,
 turned, resized). Each frame `shadowMaxDistantUpdatePerFrame` (`1`) distant
 lights with a whole cache, longest-waiting first, get a turn (`-1` all, `0` none: key change only).
-Turns go once per scene frame, whatever the view count.
+Turns go once per scene frame, whatever the view count. A turn redraws its light only where what the
+map would draw changed since it was drawn (`vsm/distantWorld.ts`): the gate's view, scene or
+resources revision, a page or a texture tile landed, the pool's resolution bias, a deformation, the
+casts' diff asked, a change box, a cut not yet taken under the view's poses, a graph or an animation
+bank on a moving clock, the view's camera, or the light's own bias and flags. A still world's turns
+draw nothing, so a still view rests; while the world changes, the schedule is the one above.
 
 ```js
 world.shadows = { shadowDistantLightMode: 0 } // no light is distant: every local light follows its casters

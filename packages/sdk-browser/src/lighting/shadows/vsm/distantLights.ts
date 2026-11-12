@@ -5,7 +5,8 @@
  * invalidations of the casters leave it alone (`VsmLightCache.mayHoldCachedPages`), and it is drawn
  * again only on its turn in a schedule, `shadowMaxDistantUpdatePerFrame` lights a frame, the ones
  * left longest first — or at once where its own key changes: it moved, was turned, was resized, or
- * stopped being distant.
+ * stopped being distant. Its turn draws it only where what it would draw changed since it was drawn
+ * (`distantWorld.ts`): a still world's turns draw nothing, and a still view rests.
  */
 import { VSM_MIPS } from './constants.ts'
 import type { VsmCacheManager } from './cacheManager.ts'

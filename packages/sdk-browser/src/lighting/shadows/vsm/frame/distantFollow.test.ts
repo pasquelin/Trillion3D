@@ -1,0 +1,129 @@
+// What the distant lights' maps are drawn from, read before each plan (`followDistantWorld`): every
+// writer of what such a map draws moves the world's stamp (`VsmWorldWatch.changedAt`) for the plan
+// that reads it, and a plan that reads the world as the last one did moves none. Red at the base,
+// where nothing read it and a distant light's turn drew it again on every frame of a still world.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
+import { WORLD_TIME } from '../../../../materials/graph/clocks.ts'
+import type { CastDiffAsk } from '../../casters/castDiff.ts'
+import { VsmCacheManager } from '../cacheManager.ts'
+import { followDistantWorld } from './distantFollow.ts'
+
+/** A deformation as the read sees it: its records' revision and its banks' tracks. */
+type Deformation = { frame: { revision: number }; tracks: { count: number } }
+
+/** A still world as the read sees it, its parts each case moves: the gate, the clocks, what landed,
+ *  the deformation, the change boxes, the cut and the active view. */
+function stillWorld() {
+  const clock = { now: 1 }
+  const changes = {
+    boxes: 0,
+    count() {
+      return this.boxes
+    },
+  }
+  const world = {
+    run: {
+      gate: { revisions: { view: 1, scene: 1, resources: 1 } },
+      cutPosesHeld: true,
+      drawnTime: 1,
+    },
+    context: { worldClock: () => clock.now },
+    vis: { graphsAnimated: 0, deformation: undefined as Deformation | undefined },
+    services: { residency: { arrivals: 0 } },
+    lights: { changes },
+    views: { active: { id: '' } },
+  }
+  return { world, clock }
+}
+type World = ReturnType<typeof stillWorld>['world']
+
+/** The plans of the views of `world` seen through `camera`, one a call, the casts' diff `diff` asked
+ *  where given: whether the world changed for that plan. */
+function plans(world: World, camera: Float64Array) {
+  const cache = new VsmCacheManager()
+  return {
+    cache,
+    plan(diff: Partial<CastDiffAsk> | null = null) {
+      const rt = world as unknown as WebgpuPagesRuntime
+      followDistantWorld(rt, cache, camera, diff as CastDiffAsk | null)
+      cache.beginFrame(cache.frameStamp + 1, world.views.active.id)
+      return cache.world.changedAt === cache.frameStamp
+    },
+  }
+}
+
+test('a plan that reads the world as the last one did moves no stamp; the first plan does', () => {
+  const { world } = stillWorld()
+  const { plan } = plans(world, new Float64Array(16))
+  assert.deepEqual([plan(), plan(), plan()], [true, false, false])
+})
+
+test('every writer of what a distant map draws moves the stamp for the plan that reads it, once', () => {
+  const { world } = stillWorld()
+  const camera = new Float64Array(16)
+  const { cache, plan } = plans(world, camera)
+  plan()
+  const { revisions } = world.run.gate
+  /** Each writer, and the casts' diff it asks: the plan that reads it changes, the next not. */
+  const writers: [string, () => Partial<CastDiffAsk> | null][] = [
+    ['the view revision', () => (revisions.view++, null)],
+    ['the scene revision', () => (revisions.scene++, null)],
+    ['the resources revision', () => (revisions.resources++, null)],
+    ['a geometry page landed', () => (world.services.residency.arrivals++, null)],
+    ['the pool resolution bias', () => ((cache.pressureBias += 0.5), null)],
+    [
+      'a caster deformed',
+      () => {
+        world.vis.deformation = { frame: { revision: 1 }, tracks: { count: 0 } }
+        return null
+      },
+    ],
+    ['the casts diff asked', () => ({ diff: true })],
+    ['the camera', () => ((camera[0] += 1), null)],
+  ]
+  for (const [name, write] of writers)
+    assert.deepEqual([plan(write()), plan()], [true, false], name)
+})
+
+test('a change that lasts moves the stamp at every plan it lasts; one read by the world clock, while the clock moves', () => {
+  const { world, clock } = stillWorld()
+  const { plan } = plans(world, new Float64Array(16))
+  plan()
+  const lasting: [string, (on: boolean) => void, boolean][] = [
+    ['change boxes', (on) => void (world.lights.changes.boxes = on ? 1 : 0), false],
+    ['a cut not taken under the poses', (on) => void (world.run.cutPosesHeld = !on), false],
+    [
+      'a graph on the world clock',
+      (on) => void (world.vis.graphsAnimated = on ? WORLD_TIME : 0),
+      true,
+    ],
+    [
+      'a bank track',
+      (on) => {
+        world.vis.deformation = { frame: { revision: 1 }, tracks: { count: on ? 1 : 0 } }
+      },
+      true,
+    ],
+  ]
+  for (const [name, set, readsClock] of lasting) {
+    set(true)
+    const moving = [0, 1].map(() => ((clock.now += 1 / 60), plan()))
+    // The clock stands (a paused world): what reads it moves no stamp, what does not still does.
+    world.run.drawnTime = clock.now
+    const paused = plan()
+    set(false)
+    assert.deepEqual([...moving, paused, plan()], [true, true, !readsClock, false], name)
+  }
+})
+
+test("each view's plan reads its own camera: a view's first plan changes, two still views drawn in turn do not", () => {
+  const { world } = stillWorld()
+  const { plan } = plans(world, new Float64Array(16))
+  plan()
+  world.views.active.id = 'pane'
+  const first = plan()
+  const turns = [0, 1, 2, 3].map((k) => ((world.views.active.id = k % 2 ? 'pane' : ''), plan()))
+  assert.deepEqual([first, ...turns], [true, false, false, false, false])
+})

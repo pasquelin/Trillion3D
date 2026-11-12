@@ -131,6 +131,9 @@ export function planFrames() {
     const prevSlots = state.cache.prevFrame?.mapCount ?? 0
     const camera = { view, projection, eye, perspective: true }
     const lights = world.lights.map((light) => ({ light }))
+    // What the distant lights' maps are drawn from, as the plan reads it (`followDistantWorld`):
+    // the eye, and the boxes that moved.
+    state.cache.world.note(state.frameStamp + 1, eye, '', view, boxes.length > 0)
     state.maps = { ...VSM_DEFAULT_MAPS, frame: scene++ }
     const plan = planVirtualShadowFrame(state, lights, camera, { width: 800, height: 600 })
     if (plan.overflow) throw new Error('planFrames: the tables overflowed')

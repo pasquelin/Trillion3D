@@ -14,6 +14,7 @@ import {
 import { clamp, clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { VsmLightCache, vsmCacheKey, type VsmShadowType } from './lightCache.ts'
 import type { VsmMapIds } from './mapIds.ts'
+import { VsmWorldWatch } from './distantWorld.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { VSM_DEFAULT_SHADOWS, type VsmLightMove } from './mapSettings.ts'
 
@@ -38,6 +39,9 @@ export class VsmCacheManager {
   /** The scene frame the distant lights' schedule last turned at (`scheduleDistantUpdates`); -1
    *  never. */
   distantRotatedAt = -1
+  /** What the distant lights' maps are drawn from, and the plan it last changed for: a turn draws
+   *  a light again only where it changed since (`VsmWorldWatch`). */
+  readonly world = new VsmWorldWatch()
   /** The pool pressure bias. */
   pressureBias = 0
   private lastFrameOverBudget = 0
@@ -125,6 +129,7 @@ export class VsmCacheManager {
   dropView(view: string) {
     for (const [key, entry] of this.entries) if (entry.view === view) this.entries.delete(key)
     this.views.delete(view)
+    this.world.dropView(view)
   }
 
   /** Claims ids for the entries no light referenced this frame, which keep their pages until they age

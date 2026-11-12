@@ -1,10 +1,14 @@
-// A still world whose sun's shadow maps keep no page from one frame to the next is held, as a still
-// world whose maps keep theirs is: the page (`keepsNothingHoldPage.ts`) opens a floor and a box under a
-// casting sun in a fresh world a case — the defaults, a box standing for a first-person one (the sun's
-// first-person clipmap), `shadowPrefilteredDistant`, `shadowForceInvalidateDirectional`, `shadowCache`
-// off — and draws each until its view holds. Red at the base for the first-person, prefiltered and
-// forced cases: such a map, drawn uncached on every frame, was a cause of the maps' settle on every
-// frame, and the view was drawn at the display's rate for ever (`shadowsPending`).
+// A still world whose shadow maps draw on without anything moving is held, as a still world whose
+// maps keep their pages is: the page (`keepsNothingHoldPage.ts`) opens a floor and a box in a fresh
+// world a case and draws each until its view holds. Under a casting sun: the defaults, a box standing
+// for a first-person one (the sun's first-person clipmap), `shadowPrefilteredDistant`,
+// `shadowForceInvalidateDirectional`, `shadowCache` off — red at 507fb06799's parent for the
+// first-person, prefiltered and forced cases: such a map, drawn uncached on every frame, was a cause
+// of the maps' settle on every frame. Under a distant spot (`shadowDistantLightMode` 2) — red before
+// the distant turn's cure: its turn in the schedule drew it again on every frame. Then that spot's box
+// moves: the world holds again, and its image is a fresh world's of the box where it moved to — the
+// moved box's shadow drawn anew, never the one its last turn left — beyond the noise of two worlds of
+// one pose, while it differs from the image before the move.
 //
 //   node bench/dawn/proofs.ts tests/gpu/vsm/keeps-nothing-hold.gpu.ts
 import test from 'node:test'
@@ -12,7 +16,11 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 
-test('a still world whose sun keeps no page is held: a first-person stand-in, the prefiltered distant shadow, the forced invalidation, the cache off', async () => {
+/** Levels two worlds of one pose may differ by: the order of the sums over the frames' own noise
+ *  (`../lighting/perLightShadowReading.ts` `NOISE_LEVELS`, 3, and one). */
+const BOUND_LEVELS = 4
+
+test('a still world whose maps draw on without anything moving is held: a first-person stand-in, the prefiltered distant shadow, the forced invalidation, the cache off, a distant spot', async () => {
   const page = (await loadPage(
     resolve(import.meta.dirname, 'keepsNothingHoldPage.ts'),
     'keepsNothingHold',
@@ -21,15 +29,24 @@ test('a still world whose sun keeps no page is held: a first-person stand-in, th
   const read = await runOnDawn(page.run, undefined, errors)
   console.log(JSON.stringify(read))
   assert.deepEqual(errors, [])
+  const { readings, distantMoved } = read
   // The stand-in gives the sun its first-person clipmap: more maps than the witness plans.
   assert.ok(
-    (read.firstPerson.maps ?? 0) > (read.witness.maps ?? 0),
-    `the first-person clipmap planned: ${read.firstPerson.maps} maps, ${read.witness.maps} without`,
+    (readings.firstPerson.maps ?? 0) > (readings.witness.maps ?? 0),
+    `the first-person clipmap planned: ${readings.firstPerson.maps} maps, ${readings.witness.maps} without`,
   )
-  for (const [name, reading] of Object.entries(read))
+  for (const [name, reading] of Object.entries(readings))
     assert.equal(
       reading.held,
       true,
       `${name}: drawn ${reading.drawn} images, the last for ${reading.lastBecause}`,
     )
+  // The distant spot's box moved: held again, its shadow the fresh one.
+  const { still, moved, freshHeld, againstBefore, againstFresh } = distantMoved
+  assert.deepEqual([still.held, moved.held, freshHeld.held], [true, true, true])
+  assert.ok(againstBefore.maxChannelError > BOUND_LEVELS, 'the box and its shadow moved')
+  assert.ok(
+    againstFresh.maxChannelError <= BOUND_LEVELS,
+    `the moved box's shadow is a fresh world's: ${againstFresh.differing} pixels differ, by up to ${againstFresh.maxChannelError}`,
+  )
 })
