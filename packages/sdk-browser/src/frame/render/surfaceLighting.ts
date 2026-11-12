@@ -94,6 +94,7 @@ import {
 import { reflects, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { encodeViewOverrides, finishUncomposed } from './viewOverrides.ts'
 import { encodeDecalEmission, encodeDecals } from '../../decals/decalFrame.ts'
+import { composingOnCanvas, placedOver } from '../io/displayRead.ts'
 
 /** The translucency lighting volume's compute pass, after the lit surfaces. */
 const volumeRun = new ComputeRun()
@@ -328,11 +329,12 @@ function encodeOverImage(
   encodeSceneDebug(rt, device, encoder, cam)
 }
 
-/** Whether the display colour is written beside the canvas: where something reads it, a filter
- *  or an overlay drawn over it (`shown` none), else the canvas alone, which holds the image
+/** @internal Whether the display colour is written beside the canvas: where something reads it, a
+ *  filter or an overlay drawn over it (`shown` none), or a view placed on the main view's canvas,
+ *  which puts its image back from it (`placedOver`); else the canvas alone, which holds the image
  *  (`composed`) for the held frames. A reader of the display colour composes it again from what is
  *  kept (`freshDisplay`). */
-const writesDisplayOf = (
+export const writesDisplayOf = (
   rt: WebgpuPagesRuntime,
   shown: GPUTextureView | undefined,
   filter: ReturnType<typeof beginDisplayFilter>,
@@ -340,7 +342,8 @@ const writesDisplayOf = (
   !shown ||
   !!filter ||
   !!rt.context.effects?.stage('after-tone-mapping').length ||
-  displayBlendablesDrawn(rt)
+  displayBlendablesDrawn(rt) ||
+  placedOver(rt.views)
 
 /** The display image composed from the image the chain left (`image`), and what follows it: the display filter,
  *  the chain's passes after tone mapping, the canvas, the guides, the transparents' maps swapped, the lit image
@@ -369,7 +372,9 @@ function composeImage(
   run.gpuDrawCalls++
   const writesDisplay = writesDisplayOf(rt, shown, filter)
   // The display's state once this image is submitted (`displaySubmitted`); dropped, it is not.
-  gpu.composingCanvas = writesDisplay ? undefined : { clear, composed, asIs, source }
+  gpu.composingCanvas = writesDisplay
+    ? undefined
+    : composingOnCanvas(gpu, clear, composed, asIs, source)
   gpu.composingDisplay = gpu.displayTexture
   // The linear image the materials in the place of the tone mapper read.
   noteToneSource(rt, composed?.color ?? gpu.hdrView!, !!accumulated)
