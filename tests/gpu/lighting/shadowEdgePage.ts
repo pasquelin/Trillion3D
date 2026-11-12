@@ -16,10 +16,9 @@ import { material } from '../../../packages/sdk-core/src/world/material/index.ts
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
-import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
-import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { TAU } from '../../../packages/math/src/constants.ts'
 import { settleBy } from '../world/proofWorld.ts'
+import { MASK_CHANNELS, maskWords } from '../shadows/shadowMasks.ts'
 import { openedDevice } from './perLightShadowPage.ts'
 
 // The runtime of each world, read for its masks.
@@ -127,32 +126,6 @@ const SCENES = {
 }
 export type SceneName = keyof typeof SCENES
 
-/** The words of a mask's every texel, `channels` a texel, read by a kernel (its formats hold no copy). */
-async function maskWords(
-  device: GPUDevice,
-  texture: GPUTexture,
-  kind: 'f32' | 'u32',
-  channels: number,
-) {
-  const view = texture.createView({ dimension: '2d', baseArrayLayer: 0, arrayLayerCount: 1 })
-  const read =
-    kind === 'f32' ? 'bitcast<vec4u>(textureLoad(mask,id.xy,0))' : 'textureLoad(mask,id.xy,0)'
-  const code = `@group(0) @binding(0) var mask:texture_2d<${kind}>;
-@group(0) @binding(1) var<storage,read_write> words:array<u32>;
-@compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id:vec3u){
- let size=textureDimensions(mask);
- if(any(id.xy>=size)){return;}
- let texel=${read};
- for(var c=0u;c<${channels}u;c++){words[(id.y*size.x+id.x)*${channels}u+c]=texel[c];}
-}`
-  const pipeline = device.createComputePipeline(autoKernel(device.createShaderModule({ code })))
-  const groups = [ceilDiv(texture.width, 8), ceilDiv(texture.height, 8)] as const
-  const bytes = texture.width * texture.height * channels * 4
-  return computeReadback(device, pipeline, bytes, groups, { inputs: [view], words: 'u32' })
-}
-
-const CHANNELS = { r32uint: 1, rg32uint: 2, rgba32uint: 4 } as const
-
 type Masks = { suns: number[]; locals: number[]; channels: number }
 
 /** The masks of every scene, framed in turn and settled, drawn in a fresh world under the switch `mode`. */
@@ -205,7 +178,7 @@ async function masksOf(mode: EdgeProof) {
       await world.awaitPages()
       const mask = runtime()?.lights.vsm?.mask
       if (!mask) throw new Error(`${scene} (${mode}): no shadow mask`)
-      const channels = mask.locals ? CHANNELS[mask.localFormat] : 0
+      const channels = mask.locals ? MASK_CHANNELS[mask.localFormat] : 0
       masks[scene] = {
         suns: await maskWords(opened, mask.suns, 'f32', 1),
         locals: mask.locals ? await maskWords(opened, mask.locals, 'u32', channels) : [],
