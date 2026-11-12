@@ -16,7 +16,7 @@ import { addSoftBody } from '../soft/softBodies.ts'
 import { createBodyLedger } from './bodyLedger.ts'
 import type { Pace } from '../step/stepClock.ts'
 import { createBodySlots, type SlotOwner } from './bodySlots.ts'
-import type { Touching } from '../contacts/contacts.ts'
+import { leaveOf, type Touching } from '../contacts/contacts.ts'
 
 /** A body's flag bits as its settings ask; a hidden mesh's decorative body is out of view, its
  *  soft body sends no vertices (its rigid body moves for game code as any other). */
@@ -78,20 +78,34 @@ function addCommand(
   }
 }
 
-/** How a slot is held, claimed against the budget, released and removed: a mesh's body removed
- *  takes its contact pairs out of `touching`, which no event of its own names any more. */
+/** The character's capsule, by its engine id, and the eye it carries (`SessionParts.touched`). */
+type Capsule = { readonly id: number; readonly eye: Object3D | null }
+
+/** The contact pairs open, by listening body (`emitContacts`), and what their handlers are told an
+ *  engine id is: the character's capsule the eye it carries, any other its slot's node. */
+function bodyContacts(slots: BodySlots, capsule: Capsule) {
+  const touching: Touching = new Map()
+  const objectOf = (id: number) => (id === capsule.id ? capsule.eye : slots.objectOf(id))
+  return { touching, objectOf }
+}
+
+/** What the claims read: the slots, what they count, the soft bodies' vertex maps, the contacts. */
+type ClaimParts = {
+  slots: BodySlots
+  ledger: BodyLedger
+  softMaps: (Uint32Array | null)[]
+} & ReturnType<typeof bodyContacts>
+
+/** How a slot is held, claimed against the budget, released and removed: a mesh's body released
+ *  tells its handlers `leave` of each pair it has open first (`leaveOf`) — the module's own leaves
+ *  name its engine id, which names no mesh once released. */
 function createBodyClaims(
   writer: CommandWriter,
-  parts: {
-    slots: BodySlots
-    ledger: BodyLedger
-    softMaps: (Uint32Array | null)[]
-    touching: Touching
-  },
+  parts: ClaimParts,
   host: PhysicsHost,
   state: NonNullable<ObjectPhysics['_state']>,
 ) {
-  const { slots, ledger, softMaps, touching } = parts
+  const { slots, ledger, softMaps } = parts
   const { count } = ledger
   /** The bodies made once in this simulation, by their physics. */
   const made = new WeakSet<Bodied['physics']>()
@@ -128,6 +142,8 @@ function createBodyClaims(
   }
   /** A slot's body removed — `made`, it reached the module —, and the slot freed for the next. */
   const release = (index: number, made = true) => {
+    const mesh = slots.meshes[index]
+    if (mesh) leaveOf(mesh, parts)
     if (made) writer.remove(index)
     slots.release(index)
     count.bodies--
@@ -137,8 +153,6 @@ function createBodyClaims(
   const removeAt = (index: number) => {
     const p = slots.physicsAt(index)
     if (!p) return
-    // Its pairs' leaves name its engine id, which names no mesh once released: dropped here.
-    touching.delete(slots.meshes[index]!)
     release(index)
     if (p.decorative) count.decorative--
     p._detach()
@@ -266,13 +280,30 @@ function reconcileBodies(
     for (const node of nodes) if (!waiting.has(node) && hangsUnder(node, root)) add(node)
 }
 
+/** The bodies brought in line with the scene (`reconcileBodies`), the meshes in it whose body was
+ *  refused waiting, tried again at each reconcile, as they came: `arrived`, the nodes that came
+ *  into it since the last reconcile, none for a read of the whole scene. */
+function createBodyReconcile(
+  root: Object3D,
+  slots: BodySlots,
+  retired: WeakSet<Bodied['physics']>,
+  edit: { removeAt: (index: number) => void; add: (mesh: Bodied) => void },
+) {
+  const waiting = new Set<Object3D>()
+  return (
+    stale: ReadonlySet<Object3D>,
+    refused: (error: unknown) => void,
+    arrived?: readonly Object3D[],
+  ) => reconcileBodies(root, slots, { retired, waiting }, edit, { stale, arrived }, refused)
+}
+
 /**
  * The bodies of a world, by slot: which mesh holds each, and what they count against the budget,
  * simulated in fixed steps of `pace.fixedStep` seconds, the step a soft body is made at read as it
  * is. `retired` holds the bodies taken out — asleep decorative or refused ones, their mesh left
  * where it came to rest — until their `physics` is set again: the world's, kept by the session
  * opened after. Adding and removing write commands; nothing reaches the worker before the frame's
- * flush.
+ * flush. `capsule` is the character's, whose contacts name the eye it carries (none by default).
  */
 export function createPhysicsBodies(
   writer: CommandWriter,
@@ -282,16 +313,14 @@ export function createPhysicsBodies(
   state: NonNullable<ObjectPhysics['_state']>,
   pace: Pace,
   retired = new WeakSet<Bodied['physics']>(),
+  capsule: Capsule = { id: -1, eye: null },
 ) {
   const slots = createBodySlots(budget.bodies)
   /** What the bodies count against the budget (`bodyLedger.ts`); a soft body's vertex map. */
   const ledger = createBodyLedger(budget)
   const softMaps: (Uint32Array | null)[] = []
-  /** Meshes in the scene whose body was refused, tried again at each reconcile, as they came. */
-  const waiting = new Set<Object3D>()
-  /** The contact pairs each listening body's handlers heard open (`emitContacts`). */
-  const touching: Touching = new Map()
-  const claims = createBodyClaims(writer, { slots, ledger, softMaps, touching }, host, state)
+  const contacts = bodyContacts(slots, capsule)
+  const claims = createBodyClaims(writer, { slots, ledger, softMaps, ...contacts }, host, state)
   const { claim, release, removeAt } = claims
   const add = createBodyAdder(writer, root, pace, { ledger, softMaps, claims })
   const edit = { removeAt, add }
@@ -307,8 +336,8 @@ export function createPhysicsBodies(
     removeAt,
     /** The mesh an engine id names, or `null` once that body left its slot. */
     meshOf: slots.meshOf,
-    /** The contact pairs open, by listening body (`Touching`), each body's let go of with it. */
-    touching,
+    /** The pairs open, each body's left with it, and what names their sides (`bodyContacts`). */
+    ...contacts,
     /** Who holds each slot, by engine id (`createBodySlots`). */
     slots,
     /** Each geometry vertex's simulated vertex, for the soft body in slot `index`. */
@@ -325,13 +354,8 @@ export function createPhysicsBodies(
       removeAt(index)
       if (p) retired.add(p)
     },
-    /** The bodies in line with the scene (`reconcileBodies`): `arrived`, the nodes that came into
-     *  it since the last reconcile, none for a read of the whole scene. */
-    reconcile: (
-      stale: ReadonlySet<Object3D>,
-      refused: (error: unknown) => void,
-      arrived?: readonly Object3D[],
-    ) => reconcileBodies(root, slots, { retired, waiting }, edit, { stale, arrived }, refused),
+    /** The bodies in line with the scene (`createBodyReconcile`). */
+    reconcile: createBodyReconcile(root, slots, retired, edit),
     /** Every body the world holds, removed (physics turned off or the world disposed). */
     clear() {
       for (let i = 0; i < slots.meshes.length; i++) removeAt(i)
