@@ -294,6 +294,9 @@ function turned(
     : delay
 }
 
+/** Whether `spacing` is a fraction of refreshes: neither whole nor none (Infinity). */
+const fractional = (spacing: number) => spacing % 1 > 0
+
 /**
  * THE SCHEDULE AT `delay`, sized on the costs to come raised by the reading's noise, `noise` ms
  * (`raise`), so that a cost a little over its reading shows no image late at a delay that stays —
@@ -304,6 +307,12 @@ function turned(
  * with no margin — the band that keeps a cost swaying within it from moving the spacing —, but for
  * a least that shows more images with no frame of the window late; else the least is taken, at each
  * judgement.
+ *
+ * The noise never costs the delay its fraction: where the costs to come hold one at it with the
+ * margin and only their noise passes its far edge — the frame after a short interval ending past
+ * its slot —, that fraction is taken, with no frame of the window late, rather than the whole
+ * spacing, while the delay waits within its band for the reading to turn it (`turned`): a cost that
+ * drifts up to an edge it never passes shows every image it allows.
  */
 function within(
   p: FramePace,
@@ -315,7 +324,7 @@ function within(
   most: number,
   late: number,
 ) {
-  const { same, slotted, reading } = p,
+  const { same, fit, slotted, reading } = p,
     raised = raise(coming, noise, p.trend.slope > 0, p.moved),
     kept = delay === delayOf(p) && holds(p, raised, period, slotted, held)
   stay(delay, raised, period, FRAME_MARGIN_MS, slotted, held, same)
@@ -323,6 +332,12 @@ function within(
     if (late === 0 && better(same, p)) take(p, same, most, period)
     return
   }
+  if (
+    late === 0 &&
+    !fractional(same.spacing) &&
+    fractional(stay(delay, coming, period, FRAME_MARGIN_MS, slotted, held, fit).spacing)
+  )
+    return take(p, fit, most, period)
   if (
     !(same.spacing <= most) &&
     !(stay(delay, reading, period, FRAME_MARGIN_MS, slotted, held, same).spacing <= most)
