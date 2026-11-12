@@ -112,17 +112,9 @@ test('a combination an image wanted after the first image draws the view again a
 })
 
 test('the depth fold an image that sorts wanted after the first image draws the view again as it lands', async () => {
-  const { device } = fakeDevice()
-  noteFirstImage(device)
+  const { device, causes, rt } = sorting([{}], 'foldedDepth')
   startOitCombine(device)
   await pipelinesSettled(device)
-  const { causes, gate } = told()
-  const rt = {
-    context: {},
-    run: { gate },
-    vis: { blendPipelines: { oit: {}, objectShadowRead: 'foldedDepth' } },
-    gpu: {},
-  } as never as WebgpuPagesRuntime
   const sorted = prepareOit(rt, device, {} as GPUCommandEncoder, {} as never, false)
   assert.equal(sorted, undefined, 'the fold compiling: the layers drawn blended')
   assert.deepEqual(causes, [])

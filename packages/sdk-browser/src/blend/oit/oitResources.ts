@@ -334,7 +334,7 @@ type Diagnose = Parameters<typeof grantedPool>[0]['diagnose']
 /** What the asks of a view's buffers tell — its runtime: the diagnostics of a refused pool
  *  (`grantedPool`), and the frame gate an answer that changes the next image draws the view again
  *  by (`CAUSE.sortedBuffers`). */
-export interface OitHost {
+interface OitHost {
   readonly diag: { readonly engineDiagnostic: Diagnose }
   readonly run: { readonly gate: LandingGate }
 }

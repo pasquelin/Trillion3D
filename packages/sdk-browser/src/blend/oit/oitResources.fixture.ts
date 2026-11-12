@@ -4,7 +4,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { dropSubmitted, openEncoder } from '../../gpu/core/frameRetire.ts'
 import { BUDGET_EXCEEDED } from '../../gpu/core/ledgerBooks.ts'
 import { oitPoolWords } from './oitLayout.ts'
-import { disposeOit, oitBuffersOf, type OitHost } from './oitResources.ts'
+import { disposeOit, oitBuffersOf } from './oitResources.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 
 export const PIXELS = 10_000
@@ -43,7 +43,7 @@ export function session(
   const host = {
     diag: { engineDiagnostic: (phase: string) => void diagnostics.push(phase) },
     run: { gate: gate ?? { resourcesChanged: (cause: number) => void causes.push(cause) } },
-  } as OitHost
+  } as Parameters<typeof oitBuffersOf>[5]
   const warn = console.warn
   console.warn = (text: string) => void warnings.push(text)
   const owner = {}
