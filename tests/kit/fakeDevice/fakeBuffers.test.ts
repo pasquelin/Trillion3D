@@ -1,5 +1,6 @@
 // The kit's buffers map as a device maps them: a range asked of a mapping is those bytes alone, a
-// write mapping's and a creation's reach the buffer at `unmap`, a read mapping's never.
+// write mapping's and a creation's reach the buffer at `unmap`, a read mapping's never, and every
+// range handed is detached at `unmap`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from './fakeDevice.ts'
@@ -39,4 +40,18 @@ test('a buffer mapped at its creation, or for writing, takes what its range was 
   new Uint8Array(written.getMappedRange(0, 4)).set([5, 6, 7, 8])
   written.unmap()
   assert.deepEqual(bytes(written), [5, 6, 7, 8, 0, 0, 0, 0])
+})
+
+test('every range a mapping handed is detached at unmap: a reader that kept one reads nothing', async () => {
+  const { device } = fakeDevice()
+  const buffer = device.createBuffer({ size: 8, usage: GPUBufferUsage.MAP_READ })
+  await buffer.mapAsync(GPUMapMode.READ)
+  const ranges = [buffer.getMappedRange(0, 4), buffer.getMappedRange(4, 4)]
+  buffer.unmap()
+  assert.deepEqual(
+    ranges.map((range) => range.byteLength),
+    [0, 0],
+    'detached',
+  )
+  assert.equal(buffer.getMappedRange().byteLength, 8, 'unmapped, its store whole again')
 })
