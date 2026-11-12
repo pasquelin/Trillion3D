@@ -4,13 +4,13 @@
  * that draws it nowhere. A mesh drawn from a row that is given another batch — another geometry,
  * another material entry, the copy of an entry it shared, a material's `side` or `transparent`
  * written, a feature turned on — keeps drawing from that row while the rows it moves to are taken
- * hidden and join the session; it is handed over to the newest of them that draws with every page
- * resident (`handOver`), the row it leaves parked in the same write. A page that rebuilds a mesh
- * every frame thus draws, at worst, the one the session joined last.
+ * hidden and join the session; it is handed over to the newest of them that draws with the pages
+ * the camera asks of it resident (`handOver`, `draws`), the row it leaves parked in the same write.
+ * A page that rebuilds a mesh every frame thus draws, at worst, the one the session joined last.
  */
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { clearRootParents, type PlacementRows } from '../../placement/rows/rows.ts'
-import type { PlacementGrowth } from '../../placement/engineSceneUpdates.ts'
+import type { EngineSceneUpdates, PlacementGrowth } from '../../placement/engineSceneUpdates.ts'
 import type { Cut } from './cuts.ts'
 import type { MaterialEntry } from './materials/materials.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
@@ -237,16 +237,23 @@ export const waitsOnHandOver = (state: BatchState, mesh: Mesh) =>
   movesOf(state, mesh).some((seat) => waitsOnPages(state, seat))
 
 /** Whether `seat`, one a mesh moves to, draws now: waiting on its pages (`waitsOnPages`), drawn
- *  with every one resident — `resident`; at once on a session that cannot tell —, or waited on
- *  them `LIVE_MS`, `dt` more counted. */
+ *  with every page the camera's last readback asks of it resident, under the view in place —
+ *  `asked`, which lists it for the camera's cut to walk —; under a view the camera has left since,
+ *  or on a session that cannot tell the pages asked, with every page resident — `resident`; at once
+ *  on a session that cannot tell —; or once it waited `LIVE_MS`, `dt` more counted. */
 function draws(
   state: BatchState,
   seat: Next,
   resident: PlacementGrowth['sourceResident'],
   dt: number,
+  asked?: EngineSceneUpdates['sourceAsked'],
 ) {
   if (!waitsOnPages(state, seat)) return false
-  return !resident || resident(seat.batch.rows!, seat.row) || (seat.waited += dt) >= LIVE_MS
+  const rows = seat.batch.rows!
+  const pages = asked?.(rows, seat.row)
+  if (pages === 'asked') return true
+  if (pages !== 'waiting' && (!resident || resident(rows, seat.row))) return true
+  return (seat.waited += dt) >= LIVE_MS
 }
 
 /** How far `mesh` draws from the seat it is drawn from (`Arrival`): coming while it waits on a
@@ -277,11 +284,12 @@ export function handOver(
   seated: (mesh: Mesh) => void,
   resident: PlacementGrowth['sourceResident'],
   dt: number,
+  asked?: EngineSceneUpdates['sourceAsked'],
 ) {
   let waiting = false
   for (const [mesh, moves] of state.next) {
     let at = moves.length - 1
-    while (at >= 0 && !draws(state, moves[at], resident, dt)) at--
+    while (at >= 0 && !draws(state, moves[at], resident, dt, asked)) at--
     if (at >= 0) {
       moveTo(state, mesh, at)
       seated(mesh)

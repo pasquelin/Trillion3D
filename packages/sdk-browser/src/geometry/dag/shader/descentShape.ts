@@ -48,6 +48,9 @@ export interface DescentShape {
   readonly asks?: string
   /** What the frame's resets add for the camera's lists: its visible clusters (`visibleWgsl.ts`). */
   readonly resets: string
+  /** Whether the descent walks the rows waiting on their hand-over, asking their pages and drawing
+   *  none (`askingWgsl.ts`): the camera's alone. */
+  readonly asking?: boolean
 }
 
 /** The camera's cut: one view, its block of the uniform buffer (`viewsWgsl.ts`). */
@@ -59,7 +62,10 @@ export const CAMERA_DESCENT: DescentShape = {
   floor: 'camera',
   cellOutside: 'outsideView(lo,hi)',
   priority: 'leafPriority(node,viewWorld(w))',
-  resets: '\n resetVisible();',
+  // Queue 0 counts the rows waiting on their hand-over behind its roots (`openAsked`).
+  resets:
+    '\n resetVisible();\n if(cutView.askCount>0u){atomicAdd(&work[queueCounter(0u)],cutView.askCount);}',
+  asking: true,
 }
 
 /** The test of a leaf too coarse, by the shape's `floor`: a condition of `node`, `w`, `c` and `e`. */

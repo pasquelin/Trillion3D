@@ -56,6 +56,12 @@ export const refusalOf = (session: Pick<PlacementGrowth, 'stopped'>, reason: str
  *  still. */
 export type SourcePages = 'resident' | 'given-up' | 'missing'
 
+/** How a row hidden while a mesh waits on its hand-over to it draws under the camera's last
+ *  readback (`EngineSceneUpdates.sourceAsked`): with every page that readback asks of it resident,
+ *  under the view in place — or the budget holding the cut coarser —; under a view the camera has
+ *  left since; or not yet. */
+export type SourceAsked = 'asked' | 'moved' | 'waiting'
+
 /** What an owner hands a session that grows its instance buffers in place (`growth/growth.ts`). */
 export type PlacementGrowth = {
   /** Whether the session takes nothing any more — released, closing, or its device lost —: what a
@@ -110,6 +116,13 @@ export interface EngineSceneUpdates extends PlacementGrowth {
    *  (`SourcePages`). The world's read alone, kept off `PlacementGrowth`, which a partition's
    *  public frame reaches. */
   sourcePages?(rows: PlacementRows, row: number): SourcePages
+  /** How row `row` of `rows`, joined (`addPlacements`) and hidden while a mesh waits on its
+   *  hand-over to it, draws under the camera's last readback (`SourceAsked`): the camera's cut walks
+   *  it for the pages its view reads, never drawing it, and nothing else of it is asked for
+   *  (`append/webgpuAppend.ts`, `webgpuSourceAsked`). The world's seats' read alone
+   *  (`session/world/seats.ts`): an assembly and a model's placement wait on every page
+   *  (`sourceResident`). */
+  sourceAsked?(rows: PlacementRows, row: number): SourceAsked
   /** Moves a named node of the prepared scene; applied to the next frame, without allocation (R8). */
   setTransform(nodeName: string, matrix: Float32Array): void
   /** `setTransform` on nodes of the prepared scene the host holds, sixteen floats each, one pass. */

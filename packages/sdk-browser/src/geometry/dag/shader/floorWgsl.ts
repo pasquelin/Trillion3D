@@ -57,6 +57,14 @@ export const COUNTER = {
 /** Words of the frame counters. */
 export const FRAME_COUNTERS = 29
 
+/** The most rows the camera's cut asks for and never draws at once (`../asking.ts`,
+ *  `askingWgsl.ts`); one past it waits its turn, drawn meanwhile from the row it leaves. Declared,
+ *  not derived: the meshes a burst of code-made ones hands over together, a few dozen, each walked
+ *  only down to the pages its view asks. */
+export const ASK_ROWS = 64
+/** Words of their list in `work`, behind the frame counters: a placement and its root node a row. */
+export const ASK_WORDS = 2 * ASK_ROWS
+
 /**
  * Layout of the `work` buffer, in words, as the kernel reads it — `counterBase()` and the frame
  * counters from `listsWgsl.ts`, then the lists' group counts. Set HERE and nowhere else: the engine
@@ -69,7 +77,8 @@ export const FRAME_COUNTERS = 29
  * each (`blendMaskWgsl.ts`), under half a byte a page for both: a binding holds those of a quarter
  * billion. Behind them the frame counters (`COUNTER`); each list read indirectly
  * keeps its dispatch argument's x then y among them (`openSlice`), which the arming kernel copies
- * to the argument (`armWgsl.ts`). Behind them the filter's bits, one a placement of the
+ * to the argument (`armWgsl.ts`). Behind them the rows waiting on their hand-over the camera asks
+ * for (`ASK_WORDS`, `askingWgsl.ts`), then the filter's bits, one a placement of the
  * `worldCount` the cut holds (`viewFilterWgsl.ts`), then as many for the shadows' casters: none
  * for a layout made without placements, a bench's.
  */
@@ -89,13 +98,17 @@ export function dagWorkLayout(blockCount: number, worldCount = 0) {
     postClusterGroups: base + COUNTER.postClusterGroups,
     /** The three descent queues' arguments, one pair each. */
     queueGroups: base + COUNTER.queueGroups,
-    /** The view's filter, a bit a placement, behind the counters: written by the host before
-     *  a cut whose view filters (`../viewFilterRegion.ts`), read by `filteredOut`. */
-    filter: base + FRAME_COUNTERS,
+    /** The rows waiting on their hand-over the camera's cut asks for, behind the counters: a
+     *  placement and its root node each, written by the host as one enters or leaves
+     *  (`../asking.ts`), read by `openAsked`. */
+    asking: base + FRAME_COUNTERS,
+    /** The view's filter, a bit a placement, behind them: written by the host before a cut whose
+     *  view filters (`../viewFilterRegion.ts`), read by `filteredOut`. */
+    filter: base + FRAME_COUNTERS + ASK_WORDS,
     /** Behind it the bits the shadows' casters follow — the view's filter but for the roots its
      *  occlusion test hides —, held for the sun's casters beside the cut (`../viewFilterRegion.ts`). */
-    casters: base + FRAME_COUNTERS + ceilDiv(worldCount, 32),
-    words: base + FRAME_COUNTERS + 2 * ceilDiv(worldCount, 32),
+    casters: base + FRAME_COUNTERS + ASK_WORDS + ceilDiv(worldCount, 32),
+    words: base + FRAME_COUNTERS + ASK_WORDS + 2 * ceilDiv(worldCount, 32),
   }
 }
 

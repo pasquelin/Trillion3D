@@ -83,6 +83,8 @@ test('every field starts where WGSL puts it, by its own alignment', () => {
     ['depthBuckets', 124],
     ['bucketMinZ', 125],
     ['bucketMaxZ', 126],
+    // The rows the camera's cut asks for and never draws (`asking.ts`), in the word left behind.
+    ['askCount', 127],
   ]
   for (const [field, word] of asWritten) assert.equal(viewWord(field), word, field)
 })

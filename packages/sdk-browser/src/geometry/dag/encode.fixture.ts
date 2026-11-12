@@ -86,6 +86,8 @@ export function cutResources(levelCount = 3, pageCount = 4096) {
     work: { nom: 'work' },
     dispatchArgs: { nom: 'dispatchArgs' },
     packed: {},
+    // No row waiting on its hand-over (`asking.ts`).
+    asking: { count: 0 },
     bindGroup: {},
     armPipeline: step('dagArm'),
     armGroup: { nom: 'armGroup' },

@@ -224,6 +224,11 @@ export type GpuSelection = JoinedObject & {
   placementExtent(): readonly number[]
   /** Parks placement `world` — its root enters no descent queue — or takes it back. */
   parkWorld(world: number, parked: boolean): void
+  /** Placement `world`, parked while it waits on its hand-over, walked by the camera's cut for the
+   *  pages its view reads and never drawn, or let go when `asking` is false
+   *  (`../../geometry/dag/asking.ts`): the revision of the list it entered at, none while the list is
+   *  full, for a placement drawn, or let go. */
+  askWorld(world: number, asking: boolean): number | undefined
   /** Writes placement `world`'s root mark word (`ClusterRoot.mark`, its reach above, `rootMark`). */
   markWorld(world: number, mark: number): void
   /** Placement `world` is drawn at `distance` from now on, at every distance when none

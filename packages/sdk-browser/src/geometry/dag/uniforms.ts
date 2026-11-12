@@ -38,6 +38,8 @@ export type CutTablesAt = {
   shape?: FlagShape
   filter?: number
   visibleCap?: number
+  /** The rows waiting on their hand-over the camera's cut asks for (`asking.ts`). */
+  asking?: { readonly count: number }
 }
 
 /** A readback's requests as its reader holds them: typed lists read by their count. */
@@ -116,6 +118,8 @@ export function writeDagUniforms(
   // its filter's bits (`shader/viewFilterWgsl.ts`), 0 unless the view has them.
   target.set(uniforms.clipPlane, W('clipPlane'))
   ints[W('filterBase')] = uniforms.filter ? (at.filter ?? 0) : 0
+  // The rows waiting on their hand-over the camera asks for (`asking.ts`): none without a list.
+  ints[W('askCount')] = at.asking?.count ?? 0
   // A packing no placement of which names a distance tests none: the cut reads no distance word
   // (`shader/drawDistanceWgsl.ts`).
   if (!packed.drawDistance) ints[W('cullOff')] |= CULL_NO_DRAW_DISTANCES

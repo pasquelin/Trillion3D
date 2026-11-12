@@ -7,6 +7,7 @@ import { behind } from '../../gpu/core/behind.ts'
 import type { MainCut } from './dispatch.ts'
 import { countWord, priorityWord } from './readoutWords.ts'
 import { askListCap } from './queueGrowth.ts'
+import { stampAsked } from './asking.ts'
 
 // The readback side of the main view's dispatch (`dispatch.ts`): a buffer of its ring taken, the
 // copy read behind the reads in flight, parsed and adopted when it may be.
@@ -17,13 +18,16 @@ export const readFor = (state: DagRuntimeState, next: SelectionUniforms) =>
 
 /** What a main readback was copied from: the cut `serial` under `captured`, and — stamped at its
  *  submit (`readMain`) — the poses and the withdrawals in place
- *  (`DagRuntimeState.withdrawnRevision`); `cut`, the main view's it lands in. */
+ *  (`DagRuntimeState.withdrawnRevision`) and the list of rows the camera asks for (`asking.ts`): a
+ *  row that enters it makes the next cut another, so a copy is never of a cut made before;
+ *  `cut`, the main view's it lands in. */
 export type MainCopy = {
   cut: MainCut
   captured: SelectionUniforms
   serial: number
   world: number
   withdrawn: number
+  asked: number
 }
 
 /** A copy taken: the ring's buffer (`resources.readbacks`) and what it is copied from. */
@@ -33,7 +37,7 @@ export type Copy = { buffer: GPUBuffer; tag: MainCopy }
  *  none when the ring has none. */
 export function takeCopy(cut: MainCut, captured: SelectionUniforms, serial = -1): Copy | undefined {
   const { resources } = cut,
-    tag: MainCopy = { cut, captured, serial, world: 0, withdrawn: 0 }
+    tag: MainCopy = { cut, captured, serial, world: 0, withdrawn: 0, asked: -1 }
   const buffer = resources.readbacks.take(tag, resources.readbackBytes)
   return buffer && { buffer, tag }
 }
@@ -43,6 +47,7 @@ export function takeCopy(cut: MainCut, captured: SelectionUniforms, serial = -1)
 export function readMain(cut: MainCut, { buffer, tag }: Copy) {
   tag.world = cut.state.worldRevision
   tag.withdrawn = cut.state.withdrawnRevision
+  tag.asked = cut.resources.asking.revision
   cut.resources.readbacks.submitted(buffer)
 }
 
@@ -83,5 +88,6 @@ export function landMain(range: ArrayBuffer, _staging: GPUBuffer, read: MainCopy
   // only make the cut a frame late, as a camera's.
   if (parsed && read.withdrawn === state.withdrawnRevision) {
     state.last = { uniforms: read.captured, result: parsed, worldRevision: read.world }
+    stampAsked(state.last, read.asked)
   } else if (!parsed) state.readback = undefined
 }
