@@ -4,7 +4,9 @@
 // (`penumbraScene.ts`), drawn opaque, then blended at full opacity: the two images shade alike.
 // The sun traces its disk by rays (`shadowRayCountDirectional`): with none, the default, its map
 // is read through a filter of a few texels, a shadow with no penumbra, which shades a third of the
-// receiver; and no bounced light reaches either receiver (`blendShadowPage.ts`).
+// receiver; and no bounced light reaches either receiver (`blendShadowPage.ts`). Its line prints,
+// before the verdict, what separates the causes of two receivers shaded apart
+// (`blendShadowReading.ts`).
 //
 //   node bench/dawn/proofs.ts tests/gpu/vsm/blend-shadow.gpu.ts
 import test from 'node:test'
@@ -23,7 +25,7 @@ test('a blended receiver is shadowed as the opaque one, penumbra for penumbra', 
     resolve(import.meta.dirname, 'blendShadowPage.ts'),
     'blendShadow',
   )) as PageProofResult & Shots
-  const { opaque, blend, open, blocks } = result
+  const { opaque, blend, open, blocks, readings } = result
   publishAndVerify({ ...result, passes: {} })
   for (const [name, shot] of Object.entries({ opaque, blend, open }))
     assert.ok(shot.held && shot.pixels.length > 0, `${name}: not held`)
@@ -49,7 +51,7 @@ test('a blended receiver is shadowed as the opaque one, penumbra for penumbra', 
   console.log(
     JSON.stringify({
       ...{ pixels, shaded, apart, worst, blocks },
-      ...{ meanA: sumA / pixels, meanB: sumB / pixels },
+      ...{ meanA: sumA / pixels, meanB: sumB / pixels, readings },
     }),
   )
   assert.ok(shaded > pixels / 2, `the slats shade the receiver: ${shaded} of ${pixels}`)

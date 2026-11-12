@@ -1,74 +1,32 @@
 // Page of the blended receiver's shadow proof (`blend-shadow.gpu.ts`): the real WebGPU engine on
 // the generated penumbra scene (`penumbraScene.ts`), lit by its wide sun traced by rays and by
 // nothing else, read back held — the receiver opaque, the same receiver blended, and the opaque
-// one with the slats taken away.
+// one with the slats taken away; then, for the readings alone (`blendShadowReading.ts`), the opaque
+// one with its mask not denoised and the blended one with no slats.
 import { createSceneLightStore } from '../../../packages/sdk-core/src/scene/light/store.ts'
 import { engine, release } from '../../kit/device/sharedSceneProof.ts'
 import { untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
-import { pixelLuminance, SHADOW_PAGES_LIGHT } from './shadowScene.ts'
+import { SHADOW_PAGES_LIGHT } from './shadowScene.ts'
 import { VSM_UNFILTERED_RAYS } from '../../../packages/sdk-core/src/contracts/shadowMapOptions.ts'
 import { WIDE_SUN, penumbraCamera, penumbraScene, type Receiver } from './penumbraScene.ts'
-import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
+import { difference, readings, type Difference, type Readings } from './blendShadowReading.ts'
+import type { EngineContext } from '../../../packages/sdk-browser/src/session/engine/types.ts'
 
 type Shot = { held: boolean; pixels: number[] }
 
-/** How the blended image differs from the opaque one, for the diagnostic line: the pixels more than
- *  two steps apart, the worst step and where it lies with both colours, the blocks of 8 x 8
- *  pixels whose means differ by more than two steps, with the worst block, and the darkest pixel
- *  of each image — a light one receiver takes in the shade and the other lacks lifts its darkest
- *  alone, a shadow drawn otherwise leaves both alike. */
-export type Difference = {
-  apart: number
-  worst: number
-  worstAt: { x: number; y: number; opaque: number[]; blend: number[] }
-  blocks: number
-  worstBlock: number
-  darkest: { opaque: number; blend: number }
-}
-
 export type Shots = Record<'opaque' | 'blend' | 'open', Shot> & {
   blocks?: Difference
+  readings?: Readings
 }
 
-const BLOCK = 8
-
-function difference(a: Uint8Array, b: Uint8Array): Difference {
-  const side = Math.round(Math.sqrt(a.length / 4)),
-    across = Math.floor(side / BLOCK)
-  const sums = new Float64Array(across * across)
-  let apart = 0,
-    worst = 0,
-    at = 0
-  const darkest = { opaque: 255, blend: 255 }
-  for (let i = 0; i < side * side; i++) {
-    const d = Math.abs(pixelLuminance(a, i) - pixelLuminance(b, i))
-    darkest.opaque = Math.min(darkest.opaque, pixelLuminance(a, i))
-    darkest.blend = Math.min(darkest.blend, pixelLuminance(b, i))
-    if (d > 2) apart++
-    if (d > worst) [worst, at] = [d, i]
-    const [x, y] = [i % side, Math.floor(i / side)]
-    if (x < across * BLOCK && y < across * BLOCK)
-      sums[Math.floor(y / BLOCK) * across + Math.floor(x / BLOCK)] +=
-        pixelLuminance(a, i) - pixelLuminance(b, i)
-  }
-  const means = Array.from(sums, (sum) => Math.abs(sum) / (BLOCK * BLOCK))
-  return {
-    apart,
-    worst,
-    worstAt: {
-      x: at % side,
-      y: Math.floor(at / side),
-      opaque: Array.from(a.subarray(4 * at, 4 * at + 4)),
-      blend: Array.from(b.subarray(4 * at, 4 * at + 4)),
-    },
-    blocks: means.filter((m) => m > 2).length,
-    worstBlock: maxOf(means),
-    darkest,
-  }
-}
-
-async function shot(device: GPUDevice, events: unknown[], receiver: Receiver, open: boolean) {
+async function shot(
+  device: GPUDevice,
+  events: unknown[],
+  receiver: Receiver,
+  open: boolean,
+  more: Partial<EngineContext> = {},
+) {
   const prepared = penumbraScene(receiver, { open })
   const sceneLights = createSceneLightStore()
   sceneLights.add(WIDE_SUN)
@@ -87,6 +45,7 @@ async function shot(device: GPUDevice, events: unknown[], receiver: Receiver, op
     // one brightens the shaded image (`SHADOW_PAGES_LIGHT`).
     translucencyGi: false,
     ...SHADOW_PAGES_LIGHT,
+    ...more,
   })
   try {
     await backend.prepare()
@@ -101,7 +60,16 @@ export const run = () =>
   runOnDevice<Shots>(async (device, events, result) => {
     const opaque = (result.opaque = await shot(device, events, 'opaque', false))
     const blend = (result.blend = await shot(device, events, 'blend', false))
-    result.open = await shot(device, events, 'opaque', true)
+    const open = (result.open = await shot(device, events, 'opaque', true))
+    // The opaque receiver's trace as the projection stored it, its mask not denoised: the denoise
+    // filters an opaque pixel's mask, never a blended fragment's share. And the blended receiver's
+    // own lit plateau, with no slats.
+    const raw = await shot(device, events, 'opaque', false, { shadowDenoise: false })
+    const openBlend = await shot(device, events, 'blend', true)
     const bytes = (taken: Shot) => Uint8Array.from(taken.pixels)
     result.blocks = difference(bytes(opaque), bytes(blend))
+    result.readings = readings({
+      ...{ opaque: bytes(opaque), blend: bytes(blend), open: bytes(open) },
+      ...{ raw: bytes(raw), openBlend: bytes(openBlend) },
+    })
   })
