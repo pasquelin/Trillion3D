@@ -35,9 +35,10 @@ export type { SeenView } from './stepPlan.ts'
  *  draw, the pipelines, the image's records, words — their layout's scope (`lay`) — and rounds, its
  *  counts and sorts, the pass, the view the pools are culled against and the image's, the scene
  *  depth's group, the planner of a pool's steps (`stepPlan.ts`), whether one arena binds a pool, and
- *  the states whose particles the image re-expresses with their words' slots (`poolReshape.ts`). Its
- *  literal, and its layout's, name every field, `undefined` where none is yet: one shape
- *  (docs/engine/rules-across-files.md, "No garbage in a frame"). */
+ *  the states whose particles the image re-expresses with their words' slots (`poolReshape.ts`) —
+ *  the first `reframes` its own, written in place and let go at the next image, never emptied by
+ *  their length. Its literal, and its layout's, name every field, `undefined` where none is yet:
+ *  one shape (docs/engine/rules-across-files.md, "No garbage in a frame"). */
 type ImageScope = {
   device: GPUDevice
   layouts: ReturnType<typeof stepLayouts>
@@ -59,6 +60,7 @@ type ImageScope = {
   binds: (pool: ParticlePool) => boolean
   reframed: PoolState[]
   reframeSlots: number[]
+  reframes: number
 }
 
 /**
@@ -113,7 +115,7 @@ export function createWebgpuParticles(
     view: cullView(),
     seen: undefined,
     depth: depthGroup(device, layouts.depthLayout),
-    ...{ reframed: [], reframeSlots: [] },
+    ...{ reframed: [], reframeSlots: [], reframes: 0 },
     plan: createStepPlanner({
       ...{ device, arenas, pipelines, records, counts, of: made.of },
       seen: () => scope.seen,
@@ -168,8 +170,8 @@ function readyPool(scope: ImageScope, pool: ParticlePool, kept: PoolState | unde
   if (kept.capacity !== pool.capacity && scope.binds(pool))
     reshapeState(device, scope.arenas, pool, kept)
   if (reframeState(scope.slots, lay.stepped.slots, pool, kept)) {
-    scope.reframed.push(kept)
-    scope.reframeSlots.push(lay.stepped.slots++)
+    scope.reframed[scope.reframes] = kept
+    scope.reframeSlots[scope.reframes++] = lay.stepped.slots++
   }
   return refreshModules(device, kept, pool)
 }
@@ -186,7 +188,8 @@ function stepImage(
 ) {
   const { records, counts, sorts, made, drawn, lay } = scope
   records.clear()
-  lay.stepped.slots = scope.reframed.length = scope.reframeSlots.length = 0
+  ;(scope.reframed as unknown[]).fill(undefined, 0, scope.reframes)
+  lay.stepped.slots = scope.reframes = 0
   counts.begin()
   sorts.begin(seen)
   const counting = counts.ready()
@@ -208,7 +211,7 @@ function stepImage(
   sorts.lay(lay.stepped)
   made.keep(pools)
   scope.arenas.prepare(encoder)
-  if (!common || (!count && !sorts.any && !scope.reframed.length)) return 0
+  if (!common || (!count && !sorts.any && !scope.reframes)) return 0
   return encodeImage(scope, encoder, common, count)
 }
 
@@ -239,7 +242,7 @@ function encodeImage(
   const computing = pass.begin(encoder).pass
   const depth = scope.depth(seen?.depth, slots)
   const dispatches =
-    encodeReframes(computing, common.reframe, scope.reframed, scope.reframeSlots, slots) +
+    encodeReframes(computing, common.reframe, scope, slots) +
     encodeSteps(computing, common, slots, depth, rounds, count) +
     sorts.encode(computing)
   pass.end()
