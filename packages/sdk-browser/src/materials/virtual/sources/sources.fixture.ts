@@ -51,6 +51,7 @@ export function sourcesOver(map: Texture, held: TexturePreview | null = chain) {
       [map],
       () => (held ? { preview: held, read: undefined } : undefined),
       encoding,
+      'color',
     ),
     poolOf: () => pool,
   } as unknown as WebgpuTileAtlas

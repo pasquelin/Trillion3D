@@ -60,7 +60,10 @@ const ioregReading = (done: (value: number | null) => void) =>
  *  frames included: how busy the GPU was, not by whom. The bench cannot take its own share out: the
  *  figure is the accelerator's, its averaging its own, and the bench times only the passes it wraps
  *  in a frame, never its own commands. */
-export function watchGpu(everyMs = 500, take = ioregReading) {
+export function watchGpu(
+  everyMs = 500,
+  take: (done: (value: number | null) => void) => void = ioregReading,
+) {
   const read: number[] = []
   let last = -Infinity,
     out = false

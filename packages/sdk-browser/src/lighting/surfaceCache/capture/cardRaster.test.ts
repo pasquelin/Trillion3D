@@ -96,12 +96,13 @@ test('a card capture draws through the engine’s path, each group binding what 
     await new Promise((settle) => setTimeout(settle, 0))
   assert.equal(raster.failure, undefined, 'every pipeline of the capture compiles')
   assert.ok(raster.ready(0), 'the placement the cut holds can be drawn')
-  // Compiled, its readiness lists its pipes no more: three frames asked, no list made.
-  const lists = t.mock.method(Array.prototype, 'map')
+  // Compiled, its readiness reads its pipes no more, nor lists them (the list is made only to read
+  // them): three frames asked, the raster's depth pipe, one of the list, never read.
+  const depth = t.mock.getter(cardRasterPipes(gpu.device).depth.prepared, 'ready')
   for (let frame = 0; frame < 3; frame++) raster.ready(0)
-  const listed = lists.mock.callCount()
-  lists.mock.restore()
-  assert.equal(listed, 0, 'no list of the pipes once all are compiled')
+  const read = depth.mock.callCount()
+  depth.mock.restore()
+  assert.equal(read, 0, 'no pipe read, no list made, once all are compiled')
 
   capturing = true
   const encoder = gpu.device.createCommandEncoder()
@@ -142,8 +143,8 @@ test('a card capture draws through the engine’s path, each group binding what 
 function lastGroup(gpu: ReturnType<typeof fakeDevice>, layout: GPUBindGroupLayout) {
   const made = gpu.bindGroups.filter((group) => group.layout === layout).at(-1)
   assert.ok(made, 'the group is made')
-  const named = (resource: GPUBindingResource) =>
-    (resource as GPUBufferBinding).buffer ?? (resource as unknown)
+  const named = (resource: GPUBindingResource): unknown =>
+    'buffer' in resource ? resource.buffer : resource
   return new Map([...made.entries].map(({ binding, resource }) => [binding, named(resource)]))
 }
 
