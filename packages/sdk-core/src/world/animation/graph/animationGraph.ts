@@ -45,6 +45,8 @@ class Graph implements AnimationGraph, MixerDriver, Entering {
   }
   #disposed = false
   #weight = 1
+  /** @internal The update it was last driven in (`MixerDriver._drove`). */
+  _drove = -1
   constructor(mixer: Mixer, definition: GraphDefinition) {
     installRich()
     this.mixer = mixer

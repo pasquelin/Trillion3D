@@ -57,6 +57,9 @@ export type MixerDriver = {
   /** @internal One tick of `seconds`, before the mixer samples: whether a clock or a fade of it
    *  moved, so that its world draws the next frame. */
   _drive(seconds: number): boolean
+  /** @internal The update it was last driven in (`richClock.frame`): each driven once an update,
+   *  whatever its walk lets go of. */
+  _drove: number
 }
 
 /** What a mixer keeps for this update, made once (`Mixer._rich`): its playing actions by layer,
@@ -580,15 +583,17 @@ function updateRich(
   if (!seeking) {
     // Left to this update from now on only by what its drivers and fades leave it (`stepFades`).
     mixer._pending = false
-    // Each driver once, though one lets itself or an earlier one go (a graph a parameter's function
-    // disposes): the walk goes on after where the driver stands now, or stood.
-    const drivers = mixer._drivers
+    // Each driver once (`_drove`), whichever a drive lets go of — itself, those before or after
+    // it, a graph a parameter's function disposes —: a list changed under the walk is walked again
+    // from its start, the drivers already driven passed.
+    const drivers = mixer._drivers,
+      frame = richClock.frame
     for (let i = 0; i < drivers.length; i++) {
       const driver = drivers[i]
+      if (driver._drove === frame) continue
+      driver._drove = frame
       moving = driver._drive(seconds) || moving
-      if (drivers[i] === driver) continue
-      const at = drivers.indexOf(driver)
-      i = at >= 0 ? at : i - 1
+      if (drivers[i] !== driver) i = -1
     }
     moving = stepFades(mixer, actions, seconds, null) || moving
   }

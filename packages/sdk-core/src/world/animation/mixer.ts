@@ -526,8 +526,9 @@ export class Mixer {
   readonly rootMotion: RootMotion = { position: new Vector3(), quaternion: new Quaternion() }
   /** Whether each update moves and turns `root` by the root motion it took. */
   applyRootMotion = false
-  /** @internal What ticks ahead of each update (`animation.graph`). */
-  readonly _drivers: { _drive(seconds: number): boolean }[] = []
+  /** @internal What ticks ahead of each update (`animation.graph`), and the update each was last
+   *  driven in (`mixerRich.ts`'s `MixerDriver`). */
+  readonly _drivers: { _drive(seconds: number): boolean; _drove: number }[] = []
   constructor(root: Object3D) {
     this.root = root
   }
