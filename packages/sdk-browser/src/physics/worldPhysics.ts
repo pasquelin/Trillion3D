@@ -247,7 +247,8 @@ type PhysicsRuntime = {
 /**
  * The world's physics, `world.physics`: off until enabled, and then the physics engine in a worker. The
  * worker and its WebAssembly are fetched on first use; bodies set before are queued. Every body
- * is an ordinary mesh with `physics` set (`mesh.physics`). A `headless` world's physics starts no
+ * is an ordinary node with `physics` set: a mesh (`mesh.physics`) or a group of a declared shape
+ * (`group.physics`). A `headless` world's physics starts no
  * session: on or off, it holds its fields and simulates nothing, and a query asked of it is refused
  * for its reason (`headless.refusal`). Unreal's test world makes a physics scene that does not
  * simulate (`ShouldSimulatePhysics(false)`); here the session is the simulation, Jolt in a worker,
