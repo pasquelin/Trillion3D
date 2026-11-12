@@ -20,20 +20,33 @@ const SHAPE_TYPES = {
 const PRIMITIVES: readonly string[] = Object.keys(PRIMITIVE_TYPES)
 const SHAPES: readonly string[] = Object.keys(SHAPE_TYPES)
 
+/** `given` checked a `{ type }` object of one of `types`: refused by name (`TypeError`), `what` in
+ *  the refusal, where it is no such object — what was given named — or its type is none of them. */
+function checkType(given: unknown, types: readonly string[], what: string) {
+  const listed = types.join(', ')
+  if (typeof given !== 'object' || given === null)
+    throw new TypeError(`${what} is { type, … } of type ${listed}: not ${JSON.stringify(given)}.`)
+  const { type } = given as { type?: unknown }
+  if (!types.includes(type as string))
+    throw new TypeError(`${what} "${String(type)}" is none of ${listed}.`)
+}
+
 /**
  * `shape` as a body declares it, checked where the body is made (`ObjectPhysics`): a type of shape
- * the engine makes, a compound's parts each a primitive. A type of none is refused by name
- * (`TypeError`) at the page's write: a mesh's is no longer made the hull of its vertices unsaid, a
- * group's no longer refused at its frame as a shape its scale bends, a compound's part no longer
- * read as nothing inside the frame.
+ * the engine makes, a compound's parts a list, each a primitive. One of none, or no `{ type }`
+ * object, is refused by name (`TypeError`) at the page's write: a mesh's is no longer made the hull
+ * of its vertices unsaid, a group's no longer refused at its frame as a shape its scale bends, a
+ * compound's part no longer read as nothing inside the frame, nor its missing list told by the
+ * runtime.
  */
 export function checkedShape(shape: PhysicsShape | undefined) {
   if (!shape) return shape
-  if (!SHAPES.includes(shape.type))
-    throw new TypeError(`A body's shape "${shape.type}" is none of ${SHAPES.join(', ')}.`)
-  if (shape.type === 'compound')
-    for (const part of shape.parts)
-      if (!PRIMITIVES.includes(part.type))
-        throw new TypeError(`A compound's part "${part.type}" is none of ${PRIMITIVES.join(', ')}.`)
+  checkType(shape, SHAPES, "A body's shape")
+  if (shape.type !== 'compound') return shape
+  if (!Array.isArray(shape.parts)) {
+    const listed = PRIMITIVES.join(', ')
+    throw new TypeError(`A compound's parts are a list of { type, … } of type ${listed}.`)
+  }
+  for (const part of shape.parts) checkType(part, PRIMITIVES, "A compound's part")
   return shape
 }
