@@ -11,7 +11,7 @@ import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distan
 import { OBJECT_BOUNDS_STRIDE, OBJECT_DATA_STRIDE } from './layout.ts'
 import { recordWords, writeObjectRecord, type ObjectSource } from './objectRecords.ts'
 import { createPlacementRows } from '../../placement/rows/rows.ts'
-import { seatInstanceData } from '../../session/world/models/copyData.ts'
+import { seatInstanceData } from '../../session/world/models/copySeat.ts'
 import { atlas, field as unitField, rootAt, type Root } from './objectTracker.fixture.ts'
 import { createObjectTracker } from './objectTracker.ts'
 
