@@ -16,7 +16,7 @@ import { addSoftBody } from '../soft/softBodies.ts'
 import { createBodyLedger } from './bodyLedger.ts'
 import type { Pace } from '../step/stepClock.ts'
 import { createBodySlots, type SlotOwner } from './bodySlots.ts'
-import { leaveOf, type Touching } from '../contacts/contacts.ts'
+import { leaveOf, type Left, type Touching } from '../contacts/contacts.ts'
 
 /** A body's flag bits as its settings ask; a hidden mesh's decorative body is out of view, its
  *  soft body sends no vertices (its rigid body moves for game code as any other). */
@@ -82,12 +82,14 @@ function addCommand(
 type Capsule = { readonly id: number; readonly eye: Object3D | null }
 
 /** The contact pairs open, by the `physics` each listening body was made with (`emitContacts`),
- *  whose handlers hear its events (`physicsOf`), and what they are told an engine id is: the
- *  character's capsule the eye it carries, any other its slot's node. */
+ *  whose handlers hear its events (`physicsOf`), the leaves of the bodies let go of waiting to be
+ *  told (`tellLeft`), and what they are told an engine id is: the character's capsule the eye it
+ *  carries, any other its slot's node. */
 function bodyContacts(slots: BodySlots, capsule: Capsule) {
   const touching: Touching = new Map()
+  const left: Left[] = []
   const objectOf = (id: number) => (id === capsule.id ? capsule.eye : slots.objectOf(id))
-  return { touching, objectOf, physicsOf: slots.physicsOf }
+  return { touching, left, objectOf, physicsOf: slots.physicsOf }
 }
 
 /** What the claims read: the slots, what they count, the soft bodies' vertex maps, the contacts. */
@@ -98,9 +100,10 @@ type ClaimParts = {
 } & ReturnType<typeof bodyContacts>
 
 /** How a slot is held, claimed against the budget, released and removed: a mesh's body released
- *  tells the handlers of the `physics` it was made with — whatever the mesh holds since — `leave`
- *  of each pair it has open first (`leaveOf`): the module's own leaves name its engine id, which
- *  names no mesh once released. */
+ *  queues `leave` of each pair it has open for the handlers of the `physics` it was made with —
+ *  whatever the mesh holds since —, told after the walk or the page's write that let it go
+ *  (`leaveOf`, `tellLeft`): the module's own leaves name its engine id, which names no mesh once
+ *  released. */
 function createBodyClaims(
   writer: CommandWriter,
   parts: ClaimParts,
@@ -338,7 +341,8 @@ export function createPhysicsBodies(
     removeAt,
     /** The mesh an engine id names, or `null` once that body left its slot. */
     meshOf: slots.meshOf,
-    /** The pairs open, each body's left with it, and what names their sides (`bodyContacts`). */
+    /** The pairs open, each body's queued to be left with it (`left`), and what names their sides
+     *  (`bodyContacts`). */
     ...contacts,
     /** Who holds each slot, by engine id (`createBodySlots`). */
     slots,

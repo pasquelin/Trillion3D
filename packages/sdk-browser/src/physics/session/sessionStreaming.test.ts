@@ -20,6 +20,7 @@ function idleParts(streamed: number[][]) {
     ragdolls: null,
     pushes: { write() {} },
     character: { flush() {} },
+    bodies: { left: [] },
   } as unknown as SessionParts
 }
 
