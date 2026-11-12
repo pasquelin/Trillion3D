@@ -10,18 +10,23 @@ import { FRONT_TRACED_FORMAT } from '../../../packages/sdk-browser/src/lighting/
 import { SURFACE_FORMATS } from '../../../packages/sdk-browser/src/materials/surface/surfaceBuffer.ts'
 import { HEIGHT, WIDTH } from './glassView.ts'
 
-/** The front layer's textures' label (`frontLayer.ts`), with the suffix a view's resources may carry. */
-const FRONT_LABEL = /^Trillion3D reflection front layer( @t3d:\d+)?$/
+/** The front layer's textures' labels (`frontLayer.ts`), with the suffix a view's resources may carry: the traced radiance's
+ *  apart (`TRACED_LABEL`), since the layer's history has its format and usage and is made after it. */
+const FRONT_LABEL = /^Trillion3D reflection front layer( traced)?( @t3d:\d+)?$/
+const TRACED_LABEL = /^Trillion3D reflection front layer traced( @t3d:\d+)?$/
+
+/** A texture of the front layer and its label. */
+type Made = { texture: GPUTexture; label: string }
 
 /** The front layer's textures each device made since `followFront` last emptied its list, oldest first. */
-const made = new WeakMap<GPUDevice, GPUTexture[]>()
+const made = new WeakMap<GPUDevice, Made[]>()
 
 /** Keeps the front layer's textures `device` makes from now on: the list emptied, the next engine's alone. */
 export function followFront(device: GPUDevice) {
   if (!made.has(device))
     hookAfter(device as unknown as Proto, 'createTexture', (_self, [descriptor], texture) => {
-      if (FRONT_LABEL.test((descriptor as GPUTextureDescriptor).label ?? ''))
-        made.get(device)?.push(texture as GPUTexture)
+      const label = (descriptor as GPUTextureDescriptor).label ?? ''
+      if (FRONT_LABEL.test(label)) made.get(device)?.push({ texture: texture as GPUTexture, label })
     })
   made.set(device, [])
 }
@@ -57,8 +62,8 @@ export type FrontReading = { rgb: number[]; flags: number[]; sizes: [number, num
 
 /** The newest of the front layer's textures `device` made that `test` passes, read a pixel of the image each: `at`
  *  gives a pixel's first word, scaled to the texture's width (its rows past the image's height are not read). */
-async function pixelsOf(device: GPUDevice, test: (texture: GPUTexture) => boolean) {
-  const texture = made.get(device)?.findLast(test)
+async function pixelsOf(device: GPUDevice, test: (entry: Made) => boolean) {
+  const texture = made.get(device)?.findLast(test)?.texture
   if (!texture) return undefined
   const words = await wordsOf(device, texture)
   const scale = texture.width / WIDTH
@@ -70,15 +75,16 @@ async function pixelsOf(device: GPUDevice, test: (texture: GPUTexture) => boolea
 
 /** The front layer as the last image drawn left it (`FrontReading`), undefined where the engine made none. */
 export async function frontOf(device: GPUDevice): Promise<FrontReading | undefined> {
-  const has = (texture: GPUTexture, usage: number) => (texture.usage & usage) !== 0
-  // The traced radiance is a kernel's texture, never drawn into; the flags are the pass's target.
+  // The traced radiance by its own label; the flags are the pass's target, the one texture of their format it draws into.
   const traced = await pixelsOf(
     device,
-    (t) => t.format === FRONT_TRACED_FORMAT && !has(t, GPUTextureUsage.RENDER_ATTACHMENT),
+    ({ texture, label }) => TRACED_LABEL.test(label) && texture.format === FRONT_TRACED_FORMAT,
   )
   const flags = await pixelsOf(
     device,
-    (t) => t.format === SURFACE_FORMATS[3] && has(t, GPUTextureUsage.RENDER_ATTACHMENT),
+    ({ texture }) =>
+      texture.format === SURFACE_FORMATS[3] &&
+      (texture.usage & GPUTextureUsage.RENDER_ATTACHMENT) !== 0,
   )
   if (!traced || !flags) return undefined
   const pixels = Array.from({ length: WIDTH * HEIGHT }, (_, p) => p)
