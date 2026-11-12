@@ -11,6 +11,7 @@ import { DRAW_DISTANCE_MARK } from '../frameTable.ts'
 import { TREE_SPAN } from '../placement/placementTree.ts'
 import { SCENE_CULL_UNDRAWN } from '../../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
 import { dagBindEntries, DAG_COPIES_BINDING } from './bindings.ts'
+import { dagSelectionShader } from './shader.ts'
 import { drawKernel, placement } from './drawDistance.fixture.ts'
 import { vsmCandidatesEntries } from '../../../lighting/shadows/vsm/render/renderParams.ts'
 import { VSM_RENDER_COPIES_BINDING } from '../../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts'
@@ -152,6 +153,14 @@ test('the copies’ variants bind the placements’ records past every binding, 
   assert.ok(!at(dagBindEntries()).includes(DAG_COPIES_BINDING))
   assert.deepEqual(at(dagBindEntries(true)), [...at(dagBindEntries()), DAG_COPIES_BINDING])
   assert.ok(maxOf(at(dagBindEntries())) < DAG_COPIES_BINDING)
+  // The cut's module holds the arming kernel's variables too (`armWgsl.ts`): none shares a binding.
+  for (const clip of [false, true]) {
+    const bindings = Array.from(
+      dagSelectionShader(clip, true).matchAll(/@group\(0\)\s*@binding\((\d+)\)/g),
+      ([, binding]) => binding,
+    )
+    assert.equal(new Set(bindings).size, bindings.length, `bindings ${bindings}`)
+  }
   assert.ok(!at(vsmCandidatesEntries()).includes(VSM_RENDER_COPIES_BINDING))
   assert.deepEqual(at(vsmCandidatesEntries(true)), [
     ...at(vsmCandidatesEntries()),
