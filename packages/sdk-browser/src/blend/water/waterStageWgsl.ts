@@ -76,8 +76,8 @@ const waterKeepsText = (
 `
 
 /** The head of the water's fragment, up to its lit section: the fragments its depth keeps (`waterKeeps`), their surface begun as a
- *  blend layer's is (`blendLayer`). */
-const waterFragmentHeadText = (o: StageOptions) => `fn waterFragment(in:VSOut,front:bool)->WaterOut{
+ *  blend layer's is (`blendLayerBegin`). */
+const WATER_FRAGMENT_HEAD_TEXT = `fn waterFragment(in:VSOut,front:bool)->WaterOut{
  let flags=in.ids.y;
  // Every derivative wants uniform control flow: taken before the coverage test returns.
  let deltas=fwidth(in.bary);
@@ -86,8 +86,7 @@ const waterFragmentHeadText = (o: StageOptions) => `fn waterFragment(in:VSOut,fr
  let g=blendGrads(in);
  let base=blendBase(in,g);
  if(!waterKeeps(in,base,front)){discard;return WATER_NONE;}
- blendPhysicalBegin(in,g);
-${stageLobes(o) && o.graphs ? ' blendGraphLobes(g.graph);\n' : ''} let s=blendSurface(in,front,g,base);
+ let s=blendLayerBegin(in,front,g,base);
  if((flags&${FLAG_DIAGNOSTIC_VIEW}u)!=0u){return WaterOut(blendDiagnosticOut(in,s,deltas).color,s.request,vec4f(0.0),vec4f(0.0),vec4f(0.0));}
  let V=blendToEye(in);
  let unlit=(flags&${FLAG_UNLIT_VIEW}u)!=0u;
@@ -216,7 +215,7 @@ const waterStage = (o: StageOptions, exclusion: boolean) =>
     (exclusion ? WATER_CUT_TEXT : '') +
       waterKeepsText(exclusion) +
       WATER_LIGHT_HELPERS_TEXT +
-      waterFragmentHeadText(o) +
+      WATER_FRAGMENT_HEAD_TEXT +
       waterLitWgsl(o) +
       waterFragmentTailWgsl(o.shade) +
       waterCompositeWgsl() +
