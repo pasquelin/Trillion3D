@@ -62,11 +62,11 @@ function kernelBackend(
   rule?: (packed: PackedDag) => CutRuleAt,
 ): CutBackend {
   const { packed, uniforms } = stripUniforms(dag, threshold)
-  const wanted = evaluateDagSelectionKernel(packed, uniforms).drawablePageIds ?? []
+  const wanted = evaluateDagSelectionKernel(packed, uniforms, []).drawablePageIds ?? []
   const decide = rule?.(packed)
   return (resident) => {
     const residency = ruleResidency(packed, resident)
-    const result = evaluateDagSelectionKernel(packed, uniforms, residency, decide)
+    const result = evaluateDagSelectionKernel(packed, uniforms, [], residency, decide)
     return { drawn: result.drawablePageIds ?? [], wanted }
   }
 }

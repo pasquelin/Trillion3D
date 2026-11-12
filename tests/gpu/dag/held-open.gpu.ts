@@ -37,7 +37,7 @@ test('a table of open counts too small for them cuts as one that holds them all,
   const { adapter, readings } = await runSelectionKernel(cases)
   const model = pack(),
     resident = new Uint8Array(model.pageCount).fill(1)
-  const expected = evaluateDagSelectionKernel(model, uniforms, ruleResidency(model, resident))
+  const expected = evaluateDagSelectionKernel(model, uniforms, [], ruleResidency(model, resident))
   const counts = cases.map((c) => c.packed.heldOpen!.entries)
   console.log(JSON.stringify({ adapter, counts, drawn: readings.map((r) => r.drawn.length) }))
   assert.ok(

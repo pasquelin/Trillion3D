@@ -113,7 +113,7 @@ test('the CPU cut, the oracle and the GPU keep the fine cluster off the axis', a
       uniforms.cameraWorld,
     )
     cuts[`oracle, ${variant}`] = names(
-      evaluateDagSelectionKernel(packed, uniforms).drawablePageIds ?? [],
+      evaluateDagSelectionKernel(packed, uniforms, []).drawablePageIds ?? [],
     )
     return { name: variant, packed, uniforms }
   })
