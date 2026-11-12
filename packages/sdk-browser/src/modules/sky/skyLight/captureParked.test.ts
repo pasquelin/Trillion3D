@@ -2,6 +2,7 @@
 // what its faces read moves — the picture, the fog, the clouds, the sun, the place —, never as the
 // camera moves (counted: nothing drawn, nothing dispatched); and a picture written into a specified
 // cubemap given no cube (a film) is made again on the capture's slices, the ready cube read meanwhile.
+// Made whole at each image, a look that moves at each begins the bounce's light at none of them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -13,16 +14,12 @@ import { skyLightInput } from './skyLightInput.fixture.ts'
 /** A turn of the loop the programs compile in. */
 const settle = () => new Promise((done) => setImmediate(done))
 
-/** A capture of a light of `light` over the backdrop, sliced a face a frame, on a recording device. */
-function capturing(light: Record<string, unknown>) {
+/** A capture of a light of `light` over the backdrop, sliced a face a frame (or whole at each,
+ *  `sliced` false), on a recording device; `landed` hears the cubes it tells. */
+function capturing(light: Record<string, unknown>, { sliced = true, landed = () => {} } = {}) {
   const kit = fakeDevice()
   const { device } = kit
-  const capture = createSkyLightCapture(
-    device,
-    () => {},
-    DEFAULT_AIR_SHAPE,
-    () => {},
-  )
+  const capture = createSkyLightCapture(device, () => {}, DEFAULT_AIR_SHAPE, landed)
   const base = skyLightInput(device, {})
   const part = {
     ...base.part,
@@ -30,7 +27,7 @@ function capturing(light: Record<string, unknown>) {
     quality: {
       ...base.part.quality,
       skyLightRealTimeCapture: true,
-      skyLightTimeSlicing: true,
+      skyLightTimeSlicing: sliced,
       skyLightFacesPerFrame: 1,
       skyLightCloudDivider: 2,
       skyLightCaptureSupersample: 1,
@@ -93,6 +90,32 @@ test('a still sky over the backdrop is captured no more as the camera moves; wha
   const still = work()
   await frame(undefined, { lit: 2, position: [0, 1, 0] })
   assert.ok(work() > still, 'the light moved: captured again')
+  capture.dispose()
+})
+
+// Made whole at each image (not sliced), a real-time cube over the backdrop follows what lies over
+// it moving at each image — the clouds' drift, the eye's adaptation — as a light without a backdrop
+// follows its sky: the bounce's light is begun again for the picture handed again, never at each
+// image of a look that moves at each, where it was begun again at every image while it moved.
+test('made whole at each image over the backdrop, a real-time cube tells the picture written once, never a look that moves at each image', async () => {
+  let landings = 0
+  const { capture, shown, frame } = capturing(
+    { realTimeCapture: true },
+    { sliced: false, landed: () => landings++ },
+  )
+  for (let tries = 0; tries < 40 && !capture.ready; tries++) await frame()
+  for (let at = 0; at < 40; at++) await frame()
+  assert.equal(capture.owed, false, 'its cube made whole of it')
+  const rested = landings
+  for (let at = 0; at < 10; at++) await frame()
+  assert.equal(landings, rested, 'at rest: nothing told')
+  for (let at = 0; at < 10; at++) await frame(undefined, { lit: 2 + at })
+  assert.equal(landings, rested, 'the sun or the fog moving at each image: followed, never told')
+  const written = { ...shown, version: 2 }
+  await frame(written)
+  assert.equal(landings, rested + 1, 'a picture written: told once, in its image')
+  for (let at = 0; at < 10; at++) await frame(written)
+  assert.equal(landings, rested + 1, 'at rest again: nothing')
   capture.dispose()
 })
 

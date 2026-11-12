@@ -91,8 +91,9 @@ function encodeFrame(
  * `landed` is told, once, whenever the cube the light reads is made whole with a light the rays
  * have not read, or let go: a specified cubemap's or the backdrop picture's of another key, a
  * picture written again once the cubes it owes are made (`capturePicture.ts`), a captured scene's,
- * a real-time cube owed — what it reads moved (`owe`, a backdrop handed or moved), a program
- * landed (`heard`) — once made, a cube no longer given; never at rest, nor for a program landing
+ * a real-time cube owed — what it reads moved (`owe`, a backdrop handed), a program landed
+ * (`heard`), what lies over a backdrop moved where it is sliced — once made, a cube let go; never
+ * at rest, nor at each image for a look that moves at each, nor for a program landing
  * that remakes no cube the light reads. A real-time capture says what moved by `owed`. A program
  * made before the session's first image holds the frames; one made after it is started, the light
  * keeping the cube it had and the view drawn on until it lands, then until a cube begun with it is
@@ -231,6 +232,12 @@ function encodeCapture(held: CaptureHeld, encoder: GPUCommandEncoder, input: Sky
   const { t, now } = held.followed.follow(input)
   const handed = input.backdrop !== held.pictured
   held.pictured = input.backdrop
+  // What a cube made whole tells: what was owed before this image's look — a move told (`owe`), a
+  // landing heard, the slices under way — or the backdrop handed, written, turned, scaled or taken
+  // back. What the look sees move in this image alone is followed, as a light without a backdrop
+  // follows its sky: told once a cube under way holds it (sliced), never at each image a cube made
+  // whole at each follows a look that moves at each (the clouds' drift, the eye's adaptation).
+  const owing = held.state.owed > 0 || handed
   if (now === 'realTime') {
     // What lies over the backdrop is looked at only while one is shown: a frame without one reads none of it.
     const moved = input.backdrop !== undefined && held.look.moved(input)
@@ -240,7 +247,6 @@ function encodeCapture(held: CaptureHeld, encoder: GPUCommandEncoder, input: Sky
     // camera that moves costs nothing, as a copied picture's (`captureLook.ts`).
     if (input.backdrop && held.state.complete && held.state.owed === 0) return
   }
-  const owing = held.state.owed > 0
   held.stepped = encodeFrame(held.parts, held.state, encoder, t, now, input)
   if (held.stepped && owing && held.state.owed === 0) held.landed()
 }
