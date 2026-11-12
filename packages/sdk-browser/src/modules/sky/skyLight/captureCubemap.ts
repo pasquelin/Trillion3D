@@ -50,6 +50,15 @@ const newHolds = (w: 0 | 1, shared: CubemapShared): CubemapHolds => ({
   done: false,
 })
 
+/** What a reader reads of the copies' programs: the cubemap's and the captured scene's layouts and
+ *  pipelines, the layouts made at the first call, each pipeline asked where it is wanted; whether one
+ *  made since still compiles (`askedPipelines`); whether one landed since the last call, told once. */
+const copyPrograms = (shared: CubemapShared) => ({
+  pipelines: () => cubemapPipelinesOf(shared),
+  compiling: () => shared.pipelines?.compiling() ?? false,
+  landed: () => shared.pipelines?.landed() ?? false,
+})
+
 /**
  * The capture of a specified cubemap, and of the cube it blends to (`SkyLightInputs.blend`,
  * `SetCubemapBlend`): `encode` this frame's work — the source first, the destination in the frames
@@ -96,13 +105,7 @@ export function createCubemapCapture(
     get owed() {
       return (source.sliced?.owed ?? 0) > 0
     },
-    /** The cubemap's and the captured scene's layouts and pipelines, the layouts made at the first
-     *  call, each pipeline asked where it is wanted. */
-    pipelines: () => cubemapPipelinesOf(shared),
-    /** Whether a copy's pipeline made since still compiles (`askedPipelines`). */
-    compiling: () => shared.pipelines?.compiling() ?? false,
-    /** Whether a copy's pipeline made since landed since the last call, told once. */
-    landed: () => shared.pipelines?.landed() ?? false,
+    ...copyPrograms(shared),
     get done() {
       return source.done
     },
