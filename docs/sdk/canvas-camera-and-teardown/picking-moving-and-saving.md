@@ -19,7 +19,7 @@
   as its material's `size`.
 - Sprites, hidden objects and `helper` marks are passed by (`{ helpers: true }` meets marks).
   `{ objects }` limits the subtrees, `{ skip }` passes subtrees by, `{ reach }` bounds the distance
-  (0 or more, `INVALID_RAYCAST_REACH` else).
+  (a number of 0 or more, `INVALID_RAYCAST_REACH` else, as `world.raycastNow` reads its own).
   A loaded model counts one placement at a time, through the model or any node holding it: skipping
   the player's Hero still meets a decor Hero of the same manifest. A node inside a loaded model
   (`model.getObjectByName`, `model.bone`) names what it and its subtree place in that placement:
