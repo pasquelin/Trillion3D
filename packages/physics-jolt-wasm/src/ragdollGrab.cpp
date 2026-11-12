@@ -218,7 +218,7 @@ void holdGrip(Rig &rig, int s, Vec3 shoulder, Vec3 pole, float dt, Pose pose) {
   if (joint.GetEnabled() && Vec3(on - at).Length() > 2 * rig.tuned[TUNE_GRAB_NEAR]) return openGrips(rig, handBit(s));
   bool fast = gripsFast(t, s);
   if (t.grabStrength[s] > 0) {
-    float felt = dt / std::max(rig.tuned[TUNE_BODY_REACTION], dt);
+    float felt = dt / std::max(reactionOf(rig), dt);
     float width = 2 * rig.parts[arm.hand >= 0 ? arm.hand : arm.lower].radius;
     float pull = fast ? jointPull(t.grip[s], FIXED) + jointTwist(t.grip[s], FIXED) / width : jointPull(t.grip[s], POINT);
     t.strain[s] += (pull / dt - t.strain[s]) * felt;
@@ -248,7 +248,7 @@ void closeOn(Rig &rig, int s, Vec3 point, Vec3 moving, Vec3 goal) {
   const RagdollPartState &end = rig.parts[h];
   float near = rig.tuned[TUNE_GRAB_NEAR];
   Vec3 tip = handTip(rig, arm), speed = end.speed + end.spin.Cross(tip - end.nowCentre) - moving;
-  if (speed.Length() * rig.tuned[TUNE_BODY_REACTION] > near) return;
+  if (speed.Length() * reactionOf(rig) > near) return;
   constexpr float STILL = 0.25f * TOUCH * TOUCH;
   bool still = t.missed[s] && (end.nowCentre - t.missedEnd[s]).LengthSq() < STILL &&
                (goal - t.missedGoal[s]).LengthSq() < STILL;

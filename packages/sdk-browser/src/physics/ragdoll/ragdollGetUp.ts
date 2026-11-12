@@ -126,7 +126,9 @@ export function getUpFrame(made: Made, seconds: number) {
   }
   const reflex = ragdoll.reflexes.getUp
   const rested = (ragdoll._status & RAGDOLL_STATUS.rested) !== 0
-  if (!rested || reflex <= 0 || ragdoll.mode !== 'active' || made.demoted) {
+  // An act that keeps it down (a curl, a knock-out) held, it waits for it to be let go of.
+  const held = reflex <= 0 || ragdoll.mode !== 'active' || made.demoted || ragdoll._acts.down
+  if (!rested || held) {
     getUp.rested = 0
     return false
   }

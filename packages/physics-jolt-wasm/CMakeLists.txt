@@ -61,14 +61,14 @@ if (NOT EMSCRIPTEN)
   # The native bench (`bench/native.cpp`), for comparison with the web module; never shipped.
   add_executable(joltBench bench/native.cpp src/world.cpp src/filters.cpp src/contacts.cpp src/commands.cpp src/shapes.cpp src/report.cpp src/restore.cpp src/carry.cpp src/overlap.cpp src/character.cpp
     src/buoyancy.cpp src/submerged.cpp src/polyVolume.cpp src/joints.cpp src/jointSettings.cpp src/jointMotors.cpp src/keptPath.cpp src/vehicles.cpp src/vehicleSettings.cpp src/soft.cpp src/softContacts.cpp src/waterPlanes.cpp src/roundVolume.cpp
-    src/ragdoll.cpp src/ragdollDrive.cpp src/ragdollReflexes.cpp src/ragdollBalance.cpp src/ragdollStep.cpp src/ragdollBrace.cpp src/ragdollLying.cpp src/ragdollPassive.cpp src/ragdollEdge.cpp src/ragdollWall.cpp src/ragdollWindmill.cpp src/ragdollLook.cpp src/ragdollAim.cpp src/ragdollGrab.cpp src/ragdollTargets.cpp src/ragdollShot.cpp src/terrain.cpp src/terrainLift.cpp src/terrainWheels.cpp ${PROFILE_SOURCES})
+    src/ragdoll.cpp src/ragdollDrive.cpp src/ragdollReflexes.cpp src/ragdollBalance.cpp src/ragdollStep.cpp src/ragdollBrace.cpp src/ragdollLying.cpp src/ragdollPassive.cpp src/ragdollEdge.cpp src/ragdollWall.cpp src/ragdollWindmill.cpp src/ragdollLook.cpp src/ragdollAim.cpp src/ragdollGrab.cpp src/ragdollTargets.cpp src/ragdollShot.cpp src/ragdollActs.cpp src/terrain.cpp src/terrainLift.cpp src/terrainWheels.cpp ${PROFILE_SOURCES})
   target_link_libraries(joltBench PRIVATE Jolt)
   target_compile_options(joltBench PRIVATE -O3 -fno-rtti)
   return()
 endif ()
 
 add_executable(${NAME} src/world.cpp src/filters.cpp src/contacts.cpp src/commands.cpp src/shapes.cpp src/report.cpp src/restore.cpp src/carry.cpp src/overlap.cpp src/character.cpp
-  src/buoyancy.cpp src/submerged.cpp src/polyVolume.cpp src/joints.cpp src/jointSettings.cpp src/jointMotors.cpp src/keptPath.cpp src/vehicles.cpp src/vehicleSettings.cpp src/soft.cpp src/softContacts.cpp src/waterPlanes.cpp src/roundVolume.cpp src/ragdoll.cpp src/ragdollDrive.cpp src/ragdollReflexes.cpp src/ragdollBalance.cpp src/ragdollStep.cpp src/ragdollBrace.cpp src/ragdollLying.cpp src/ragdollPassive.cpp src/ragdollEdge.cpp src/ragdollWall.cpp src/ragdollWindmill.cpp src/ragdollLook.cpp src/ragdollAim.cpp src/ragdollGrab.cpp src/ragdollTargets.cpp src/ragdollShot.cpp src/terrain.cpp src/terrainLift.cpp src/terrainWheels.cpp ${SOURCES} ${PROFILE_SOURCES})
+  src/buoyancy.cpp src/submerged.cpp src/polyVolume.cpp src/joints.cpp src/jointSettings.cpp src/jointMotors.cpp src/keptPath.cpp src/vehicles.cpp src/vehicleSettings.cpp src/soft.cpp src/softContacts.cpp src/waterPlanes.cpp src/roundVolume.cpp src/ragdoll.cpp src/ragdollDrive.cpp src/ragdollReflexes.cpp src/ragdollBalance.cpp src/ragdollStep.cpp src/ragdollBrace.cpp src/ragdollLying.cpp src/ragdollPassive.cpp src/ragdollEdge.cpp src/ragdollWall.cpp src/ragdollWindmill.cpp src/ragdollLook.cpp src/ragdollAim.cpp src/ragdollGrab.cpp src/ragdollTargets.cpp src/ragdollShot.cpp src/ragdollActs.cpp src/terrain.cpp src/terrainLift.cpp src/terrainWheels.cpp ${SOURCES} ${PROFILE_SOURCES})
 target_link_libraries(${NAME} PRIVATE Jolt)
 set_target_properties(${NAME} PROPERTIES SUFFIX ".wasm")
 # Jolt is built without RTTI: a constraint of ours derived from its classes (`keptPath.cpp`) too.

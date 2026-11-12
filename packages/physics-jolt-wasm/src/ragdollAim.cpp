@@ -239,6 +239,15 @@ bool aimArm(Rig &rig, int s, Vec3 point, Vec3 up, float dt, Pose pose) {
   Vec3 reach = hold.wrist - shoulder, toWrist = reach.NormalizedOr(way);
   bool reached = sweepAim(rig, s, toWrist, dt);
   Quat swept = Quat::sFromTo(toWrist, t.aimWay[s]);
+  // What it fires kicks (`Acts::kick`): its wrist is drawn back toward its shoulder by that far —
+  // no nearer than an aim holds it —, the arm and its line raised about the shoulder by
+  // `recoil.climb` of it.
+  if (float back = r.acts.kick[s], held = reach.Length(); back > 0 && held > 1e-4f) {
+    Vec3 across = t.aimWay[s].Cross(up);
+    if (!across.IsNearZero(1e-6f))
+      swept = (Quat::sRotation(across.Normalized(), rig.tuned[TUNE_RECOIL_CLIMB] * back / held) * swept).Normalized();
+    reach *= std::max(held - back, std::min(held, AIM_NEAREST * length)) / held;
+  }
   Vec3 pole = arm.hand < 0 ? swept * hold.pole : elbowSide(rig, arm, t.aimWay[s], -front, up);
   Vec3 wrist = wristFrom(rig, arm, shoulder, shoulder + swept * reach, pole, pose, 0.98f);
   toneArm(rig, arm, AIM_ARM, AIM_ELBOW);

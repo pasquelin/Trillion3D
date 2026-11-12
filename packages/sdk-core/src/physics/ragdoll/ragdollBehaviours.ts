@@ -14,6 +14,7 @@
  * a push as the speed it gives the whole body, in its legs a second (a push of `speed` is
  * `speed × leg × mass` N·s).
  */
+import { RAGDOLL_ACTS, type RagdollActName, type RagdollActSpec } from './ragdollActs.ts'
 import type { RagdollRole } from './ragdollAsset.ts'
 import {
   RAGDOLL_CONTROLS,
@@ -29,11 +30,12 @@ import {
   type RagdollReflexName,
   type RagdollShotName,
 } from './ragdollSpec.ts'
-import type { RagdollTuningGroup } from './ragdollTuning.ts'
+import { RAGDOLL_TUNING, type RagdollTuningGroup, type RagdollTuningUnit } from './ragdollTuning.ts'
 
 /** What a behaviour is about: how the body is posed and driven, its balance on its feet, its
  *  fall, a hit and what it answers, a bullet's reactions, its head and arms, what is held to it,
- *  and what shapes every other. */
+ *  what the world does to it — pushed, pulled, lifted, blown —, the condition it is in — its
+ *  health, a limb it spares, its fatigue —, and what shapes every other. */
 export const RAGDOLL_FAMILIES = [
   'pose',
   'balance',
@@ -42,14 +44,18 @@ export const RAGDOLL_FAMILIES = [
   'shot',
   'arms',
   'attach',
+  'force',
+  'condition',
   'config',
 ] as const
+/** A family of behaviours (`RAGDOLL_FAMILIES`). */
 export type RagdollFamily = (typeof RAGDOLL_FAMILIES)[number]
 
 /** Where a ragdoll is (`Ragdoll.is`): on its feet, its balance kept (`'standing'`); taking a step
  *  to catch it; held back at a drop's edge; its balance lost; a hand braced on the ground, until
  *  it lies; down on its knees; going over a wall; fallen; lying on its front; every part at rest;
- *  a hand gripping. Several hold at once. */
+ *  a hand gripping; an act at work (`Ragdoll.act`); floating, nothing weighing on it; hanging by
+ *  the part that lifts it. Several hold at once. */
 export const RAGDOLL_STATES = [
   'standing',
   'stumbling',
@@ -62,16 +68,24 @@ export const RAGDOLL_STATES = [
   'faceDown',
   'settled',
   'gripping',
+  'acting',
+  'floating',
+  'hanging',
 ] as const
+/** A state a ragdoll is in (`RAGDOLL_STATES`). */
 export type RagdollState = (typeof RAGDOLL_STATES)[number]
 
 /** The state a row's showing starts from: `'active'` and settled on its feet; lying at rest
- *  after a fall of its own; gripping what `grab` took; or whatever it is in. */
-export const RAGDOLL_STARTS = ['standing', 'lying', 'gripping', 'any'] as const
+ *  after a fall of its own; gripping what `grab` took; on its feet, its arm pointed where the row
+ *  `aim` points it; `'active'` and let go in the air, its soles as high above the ground as its
+ *  row's drop says (`needs`); or whatever it is in. */
+export const RAGDOLL_STARTS = ['standing', 'lying', 'gripping', 'aiming', 'falling', 'any'] as const
+/** A state a row's showing starts from (`RAGDOLL_STARTS`). */
 export type RagdollStart = (typeof RAGDOLL_STARTS)[number]
 
 /** A way across the ground in the body's own frame. */
 export const RAGDOLL_WAYS = ['front', 'back', 'left', 'right'] as const
+/** A way across the ground (`RAGDOLL_WAYS`). */
 export type RagdollWay = (typeof RAGDOLL_WAYS)[number]
 
 /** A point by the body: `right` and `front` of where it stands, `up` from its soles, each in its
@@ -82,10 +96,10 @@ export interface RagdollBodyPoint {
   readonly front: number
 }
 
-/** What a param is counted in: a plain number, seconds, radians, hertz, newtons, or the body's
- *  legs a second (a push: `speed × leg × mass` N·s). */
-export type RagdollParamUnit =
-  'ratio' | 'seconds' | 'radians' | 'hertz' | 'newtons' | 'legsPerSecond'
+/** What a param is counted in: hertz, newtons, or a tuning value's unit — a plain number,
+ *  seconds, radians, radians a second, a length in the body's legs, arms or heights, or its legs a
+ *  second (a push: `speed × leg × mass` N·s). */
+export type RagdollParamUnit = RagdollTuningUnit | 'hertz' | 'newtons'
 
 /** A value `Ragdoll.perform` takes for a row: a number with its default, bounds and unit; one of
  *  a list; or a point of the world, its default given by the body (`RagdollBodyPoint`). */
@@ -113,21 +127,25 @@ export const RAGDOLL_CALLS = [
   'weapon',
   'grab',
   'release',
+  'resetTuning',
 ] as const
+/** A call a row starts by (`RAGDOLL_CALLS`). */
 export type RagdollCall = (typeof RAGDOLL_CALLS)[number]
 
 /** What a row sets on a ragdoll: its mode, its muscles' strength, its hold, the blend of a role's
- *  parts and those below, its damping, the reach of a role's joints' limits, every joint's soft
- *  limit. */
+ *  parts and those below, the muscle of a role's parts, its damping, the reach of a role's joints'
+ *  limits, every joint's soft limit. */
 export const RAGDOLL_SETTINGS = [
   'mode',
   'strength',
   'hold',
   'blend',
+  'partStrength',
   'damping',
   'limits',
   'softLimits',
 ] as const
+/** A setting a row sets (`RAGDOLL_SETTINGS`). */
 export type RagdollSetting = (typeof RAGDOLL_SETTINGS)[number]
 
 /**
@@ -136,7 +154,12 @@ export type RagdollSetting = (typeof RAGDOLL_SETTINGS)[number]
  * its arms' mode —, shown by a shot with that reaction alone. `'call'`: one of the ragdoll's
  * methods, its params the row's. `'setting'`: a value set on the ragdoll. `'joint'`: a joint the
  * page adds to the world between a part and what it holds (`joint.fixed(ragdoll.part(…), object)`),
- * which no ragdoll can add itself: `perform` refuses the row.
+ * which no ragdoll can add itself: `perform` refuses the row. `'act'`: an act of `Ragdoll.act`,
+ * its options the row's params — `weight`; `toward`, a way across the ground from where the body
+ * stands; `at`, a point; `role` and `side`, the part it is on, `side` alone the side it is asked
+ * of; the param `value` names, the act's own number —, a way of its own for `random`, about the
+ * object its scene holds for `object`. `'tuning'`: a group of `Ragdoll.tuning`, its values the
+ * row's params.
  */
 export type RagdollTrigger =
   | { readonly kind: 'reflex'; readonly key: RagdollReflexName }
@@ -144,15 +167,33 @@ export type RagdollTrigger =
   | { readonly kind: 'call'; readonly method: RagdollCall }
   | { readonly kind: 'setting'; readonly path: RagdollSetting }
   | { readonly kind: 'joint' }
-export const RAGDOLL_TRIGGERS = ['reflex', 'shot', 'call', 'setting', 'joint'] as const
+  | {
+      readonly kind: 'act'
+      readonly act: RagdollActName
+      readonly value?: string
+      readonly random?: true
+      readonly object?: true
+    }
+  | { readonly kind: 'tuning'; readonly group: RagdollTuningGroup }
+/** Every kind of trigger a row starts by. */
+export const RAGDOLL_TRIGGERS = [
+  'reflex',
+  'shot',
+  'call',
+  'setting',
+  'joint',
+  'act',
+  'tuning',
+] as const
 
 /**
  * What the scene holds for a row, lengths in the body's measures: the ground it stands on; a
  * platform it stands on whose edge is `ahead` legs in front of its soles' front — its toes, its
  * shins' ends with no feet —, the ground `height` heights below; a wall `height` heights tall,
- * `ahead` legs in front of it; a fixed point to take hold of
- * (the row's param `at`); a simulated object within reach; a weapon — a simulated object jointed
- * to its right hand.
+ * its near face `ahead` legs in front of the body's own place — where its model stands, between
+ * its ankles, not its soles' front —; a fixed point to take hold of (the row's param `at`); a
+ * simulated object within reach; a weapon — a simulated object jointed to its right hand; a drop —
+ * nothing under its soles for `height` heights, where a row that starts `'falling'` is let go.
  */
 export type RagdollNeed =
   | { readonly kind: 'floor' }
@@ -161,7 +202,17 @@ export type RagdollNeed =
   | { readonly kind: 'anchor' }
   | { readonly kind: 'object' }
   | { readonly kind: 'weapon' }
-export const RAGDOLL_NEEDS = ['floor', 'ledge', 'wall', 'anchor', 'object', 'weapon'] as const
+  | { readonly kind: 'drop'; readonly height: number }
+/** Every kind of thing a row's scene holds. */
+export const RAGDOLL_NEEDS = [
+  'floor',
+  'ledge',
+  'wall',
+  'anchor',
+  'object',
+  'weapon',
+  'drop',
+] as const
 
 /**
  * What is done to the body once the row is started, for it to show: nothing more; a shove on its
@@ -182,6 +233,7 @@ export type RagdollStimulus =
       readonly toward: RagdollWay
       readonly speed: number
     }
+/** Every kind of thing done to the body for a row to show. */
 export const RAGDOLL_STIMULI = ['none', 'shove', 'tip', 'hit'] as const
 
 /** A row of the catalogue. */
@@ -249,6 +301,57 @@ const PLAIN = Object.fromEntries(Object.keys(RAGDOLL_REFLEXES).map((key) => [key
 /** A shove that makes a person step, and one that throws them down. */
 const STEP: RagdollStimulus = { kind: 'shove', toward: 'front', speed: 0.65 }
 const FELL: RagdollStimulus = { kind: 'shove', toward: 'front', speed: 2.9 }
+
+/** An act's share among what the body does, a way across the ground, a point by the body, and the
+ *  part an act is on. */
+const SHARE = { weight: number({ default: 1, minimum: 0, maximum: 1 }) }
+const way = (toward: RagdollWay) => ({ ...SHARE, toward: option(toward, RAGDOLL_WAYS) })
+const ahead = { ...SHARE, at: point(0, 0.6, 1) }
+const on = (role: RagdollRole, side: -1 | 1 = 1) => ({
+  role: option(role, RAGDOLL_ROLES),
+  side: option(side, [-1, 1]),
+})
+/** An act's own number as a row's param, `initial` in place of its default. */
+function amount(name: RagdollActName, initial?: number): RagdollParam {
+  const { default: usual, minimum, maximum, unit } = (RAGDOLL_ACTS[name] as RagdollActSpec).value!
+  return { default: initial ?? usual, minimum, maximum, unit }
+}
+/** Lying where it fell: a row that ends down sets no get-up. */
+const STAYS = { getUp: 0 } as const
+
+/** What a row of an act says beyond its name: the rest as a body asked it on its feet. */
+type Shown = Partial<Omit<RagdollBehaviour, 'id' | 'family' | 'summary' | 'trigger'>> &
+  Pick<Extract<RagdollTrigger, { kind: 'act' }>, 'value' | 'random' | 'object'>
+
+/** The row `id` of the act `name`: started `'standing'` on the ground with its own reflexes,
+ *  nothing done to it, on its feet 2 s after, but for what `shown` says. */
+function acted<I extends string>(
+  id: I,
+  family: RagdollFamily,
+  name: RagdollActName,
+  summary: string,
+  { value, random, object, ...shown }: Shown = {},
+): RagdollBehaviour & { readonly id: I } {
+  const about = { ...(value && { value }), ...(random && { random }), ...(object && { object }) }
+  return {
+    id,
+    family,
+    summary,
+    trigger: { kind: 'act', act: name, ...about },
+    params: SHARE,
+    tuning: [],
+    from: 'standing',
+    needs: FLOOR,
+    reflexes: {},
+    stimulus: NOTHING,
+    events: [],
+    ends: 'standing',
+    within: 2,
+    ...shown,
+  }
+}
+const THING: readonly RagdollNeed[] = [{ kind: 'floor' }, { kind: 'object' }]
+const DROP: readonly RagdollNeed[] = [{ kind: 'floor' }, { kind: 'drop', height: 1 }]
 
 /** Every behaviour a ragdoll has. */
 export const RAGDOLL_BEHAVIOURS = [
@@ -799,6 +902,534 @@ export const RAGDOLL_BEHAVIOURS = [
     events: [],
     ends: 'standing',
     within: 2,
+  },
+  acted(
+    'lean',
+    'balance',
+    'lean',
+    'Leans its weight and bends its trunk a way while it keeps its feet.',
+    {
+      params: way('front'),
+      tuning: ['lean'],
+    },
+  ),
+  acted(
+    'leanRandom',
+    'balance',
+    'lean',
+    'Leans a way of its own that wanders, as a body that cannot keep still.',
+    {
+      random: true,
+      tuning: ['lean'],
+    },
+  ),
+  acted(
+    'leanToPoint',
+    'balance',
+    'lean',
+    'Leans toward a point of the world, wherever it stands from it.',
+    {
+      params: ahead,
+      tuning: ['lean'],
+    },
+  ),
+  acted('leanToObject', 'balance', 'lean', 'Leans toward an object and follows it as it moves.', {
+    object: true,
+    needs: THING,
+    tuning: ['lean'],
+  }),
+  acted(
+    'hipsLean',
+    'balance',
+    'hipsLean',
+    'Pushes its hips a way while its trunk bends back over its feet.',
+    {
+      params: way('right'),
+      tuning: ['lean'],
+    },
+  ),
+  acted(
+    'hipsLeanRandom',
+    'balance',
+    'hipsLean',
+    'Pushes its hips a way of its own that wanders, its trunk kept over its feet.',
+    {
+      random: true,
+      tuning: ['lean'],
+    },
+  ),
+  acted(
+    'hipsLeanToPoint',
+    'balance',
+    'hipsLean',
+    'Pushes its hips toward a point of the world, its trunk kept over its feet.',
+    {
+      params: ahead,
+      tuning: ['lean'],
+    },
+  ),
+  acted(
+    'hipsLeanToObject',
+    'balance',
+    'hipsLean',
+    'Pushes its hips toward an object and follows it as it moves.',
+    {
+      object: true,
+      needs: THING,
+      tuning: ['lean'],
+    },
+  ),
+  acted(
+    'forceLean',
+    'balance',
+    'forceLean',
+    'Pushes its trunk a way by a share of its weight, which its ankles and hips hold or its steps follow.',
+    {
+      params: way('front'),
+      tuning: ['lean'],
+    },
+  ),
+  acted(
+    'forceLeanRandom',
+    'balance',
+    'forceLean',
+    'Pushes its trunk a way that wanders, as a body jostled in a crowd.',
+    {
+      random: true,
+      tuning: ['lean'],
+    },
+  ),
+  acted(
+    'forceLeanToPoint',
+    'balance',
+    'forceLean',
+    'Pushes its trunk toward a point of the world, as a body drawn there.',
+    {
+      params: ahead,
+      tuning: ['lean'],
+    },
+  ),
+  acted(
+    'forceLeanToObject',
+    'balance',
+    'forceLean',
+    'Pushes its trunk toward an object and follows it as it moves.',
+    {
+      object: true,
+      needs: THING,
+      tuning: ['lean'],
+    },
+  ),
+  acted(
+    'crouch',
+    'pose',
+    'crouch',
+    'Lowers its pelvis and folds its trunk over its knees, on its feet.',
+    {
+      tuning: ['crouch'],
+    },
+  ),
+  acted(
+    'foetal',
+    'pose',
+    'curl',
+    'Curls up where it lies, its knees to its chest and its hands by them.',
+    {
+      value: 'hug',
+      params: { ...SHARE, hug: amount('curl') },
+      tuning: ['curl'],
+      from: 'lying',
+      reflexes: STAYS,
+      ends: 'fallen',
+      within: 3,
+    },
+  ),
+  acted(
+    'rollUp',
+    'pose',
+    'curl',
+    'Lets itself down from its feet and rolls up into a ball, its arms round its knees.',
+    {
+      value: 'hug',
+      params: { ...SHARE, hug: amount('curl', 1) },
+      tuning: ['curl'],
+      reflexes: STAYS,
+      ends: 'fallen',
+      within: 4,
+    },
+  ),
+  acted('tuck', 'fall', 'curl', 'Tucks into a ball in the air and lands so, rolling.', {
+    value: 'hug',
+    params: { ...SHARE, hug: amount('curl', 1) },
+    tuning: ['curl'],
+    from: 'falling',
+    needs: DROP,
+    reflexes: STAYS,
+    events: ['fallen'],
+    ends: 'fallen',
+    within: 4,
+  }),
+  acted(
+    'pedalLegs',
+    'fall',
+    'pedal',
+    'Pedals its legs in the air as it falls, a half turn apart.',
+    {
+      value: 'rate',
+      params: { ...SHARE, rate: amount('pedal'), side: option(0, [-1, 0, 1]) },
+      tuning: ['pedal'],
+      from: 'falling',
+      needs: DROP,
+      reflexes: STAYS,
+      events: ['fallen'],
+      ends: 'fallen',
+      within: 4,
+    },
+  ),
+  acted(
+    'circleArms',
+    'arms',
+    'circleArms',
+    'Circles its free arms about its shoulders, whatever else it does.',
+    {
+      value: 'rate',
+      params: { ...SHARE, rate: amount('circleArms'), side: option(0, [-1, 0, 1]) },
+      tuning: ['circle'],
+    },
+  ),
+  acted(
+    'shiver',
+    'reaction',
+    'shiver',
+    'Trembles in every joint, its muscles tense, as in cold or fear.',
+    {
+      tuning: ['shiver'],
+    },
+  ),
+  acted(
+    'electrocute',
+    'reaction',
+    'spasm',
+    'Seizes every joint in hard, fast jerks, its back arched, and falls where it stands.',
+    {
+      tuning: ['spasm'],
+      reflexes: STAYS,
+      events: ['lostBalance', 'fallen'],
+      ends: 'fallen',
+      within: 4,
+    },
+  ),
+  acted(
+    'onFire',
+    'reaction',
+    'flail',
+    'Beats its own body with its hands, driven about on its feet, and rolls once it lies.',
+    {
+      tuning: ['flail'],
+      ends: 'acting',
+      within: 3,
+    },
+  ),
+  acted(
+    'dazed',
+    'reaction',
+    'sway',
+    'Wanders on its feet, its head hanging, its arms slack and its answers slow.',
+    {
+      tuning: ['sway'],
+      within: 4,
+    },
+  ),
+  acted(
+    'flinch',
+    'reaction',
+    'flinch',
+    'Raises its guard toward what comes at it, bends away and ducks, for a moment.',
+    {
+      params: way('front'),
+      tuning: ['flinch'],
+    },
+  ),
+  acted(
+    'dodge',
+    'reaction',
+    'dodge',
+    'Throws itself aside off its planted feet, bent and ducked, its steps catching it.',
+    {
+      params: way('left'),
+      tuning: ['dodge'],
+      within: 3,
+    },
+  ),
+  acted(
+    'force',
+    'force',
+    'force',
+    'Pushes a part by a share of its weight for as long as it is held, along a way or toward a point.',
+    {
+      value: 'force',
+      params: { ...way('back'), ...on('chest'), force: amount('force', 0.1) },
+    },
+  ),
+  acted(
+    'yanked',
+    'force',
+    'yank',
+    'Jerks a part a way for a moment, the limb giving and the body after it.',
+    {
+      value: 'speed',
+      params: { ...way('front'), ...on('hand'), speed: amount('yank') },
+      tuning: ['pull'],
+    },
+  ),
+  acted(
+    'dragged',
+    'force',
+    'drag',
+    'Draws a part along by a rope it reels in, the body following along the ground.',
+    {
+      value: 'speed',
+      params: { ...way('front'), ...on('hand'), speed: amount('drag') },
+      tuning: ['pull'],
+      from: 'lying',
+      reflexes: STAYS,
+      ends: 'fallen',
+      within: 3,
+    },
+  ),
+  acted(
+    'lifted',
+    'force',
+    'lift',
+    'Lifts it off its feet by a part: it hangs from it, neither landed nor braced.',
+    {
+      value: 'speed',
+      params: { ...SHARE, ...on('chest'), speed: amount('lift') },
+      tuning: ['pull'],
+      ends: 'hanging',
+      within: 3,
+    },
+  ),
+  acted(
+    'blast',
+    'force',
+    'blast',
+    'Throws every part away from a point, upward too, weaker the farther, its muscles stunned and its head guarded.',
+    {
+      value: 'speed',
+      params: { ...SHARE, at: point(0, 0.2, 0.6), speed: amount('blast') },
+      tuning: ['blast'],
+      reflexes: STAYS,
+      events: ['fallen'],
+      ends: 'fallen',
+      within: 4,
+    },
+  ),
+  acted(
+    'pushStream',
+    'force',
+    'stream',
+    'Pushes each part as a stream of air or water flowing past it does, by its side’s area and the square of the flow’s speed.',
+    {
+      value: 'speed',
+      params: { ...way('back'), speed: amount('stream') },
+      tuning: ['stream'],
+      ends: 'acting',
+      within: 3,
+    },
+  ),
+  acted(
+    'zeroG',
+    'force',
+    'weightless',
+    'Takes its weight off: it floats, no balance and no landing, its limbs in the posture nothing weighs on.',
+    {
+      tuning: ['weightless'],
+      ends: 'floating',
+    },
+  ),
+  acted(
+    'recoil',
+    'arms',
+    'recoil',
+    'Kicks what an aiming hand fires back along its line of fire and up: its arm gives, its line climbs, and both come back.',
+    {
+      value: 'speed',
+      params: { ...SHARE, side: option(1, [-1, 1]), speed: amount('recoil') },
+      tuning: ['recoil'],
+      from: 'aiming',
+    },
+  ),
+  acted(
+    'health',
+    'condition',
+    'health',
+    'Weakens every muscle and hold, slows its answers and sags its stance as its health ebbs.',
+    {
+      value: 'health',
+      params: { ...SHARE, health: amount('health') },
+      tuning: ['health'],
+    },
+  ),
+  acted(
+    'selfAvoidance',
+    'arms',
+    'avoid',
+    'Keeps its reaching hands out of its own trunk and head.',
+    {
+      tuning: ['avoid'],
+    },
+  ),
+  acted(
+    'injuredArm',
+    'condition',
+    'injuredArm',
+    'Spares an arm: its muscles weak, no reflex posing it.',
+    {
+      params: { ...SHARE, side: option(1, [-1, 1]) },
+      tuning: ['injured'],
+    },
+  ),
+  acted(
+    'injuredLeg',
+    'condition',
+    'injuredLeg',
+    'Spares a leg: its muscles weak, its weight on the other.',
+    {
+      params: { ...SHARE, side: option(1, [-1, 1]) },
+      tuning: ['injured'],
+    },
+  ),
+  acted('fatigue', 'condition', 'fatigue', 'Wears it out over a time: weaker, lower, stooped.', {
+    value: 'seconds',
+    params: { ...SHARE, seconds: amount('fatigue') },
+    tuning: ['fatigue'],
+    within: 6,
+  }),
+  acted(
+    'knockout',
+    'condition',
+    'giveWay',
+    'Lets every muscle go at once: its legs give and it drops, neither braced nor writhing.',
+    {
+      value: 'seconds',
+      params: { ...SHARE, seconds: amount('giveWay') },
+      reflexes: STAYS,
+      events: ['lostBalance', 'fallen'],
+      ends: 'fallen',
+      within: 4,
+    },
+  ),
+  acted(
+    'headShot',
+    'shot',
+    'giveWay',
+    'Drops dead at a bullet in the head: every muscle gone at once, thrown the way it struck.',
+    {
+      value: 'seconds',
+      params: { ...SHARE, seconds: amount('giveWay', 0) },
+      reflexes: STAYS,
+      stimulus: { kind: 'hit', role: 'head', toward: 'back', speed: 0.13 },
+      events: ['lostBalance', 'fallen'],
+      ends: 'fallen',
+      within: 4,
+    },
+  ),
+  acted(
+    'shotRelax',
+    'shot',
+    'giveWay',
+    'Goes slack over a time after a bullet: its muscles ebb, its legs give and it sinks.',
+    {
+      value: 'seconds',
+      params: { ...SHARE, seconds: amount('giveWay', 1.5) },
+      reflexes: STAYS,
+      stimulus: { kind: 'hit', role: 'chest', toward: 'back', speed: 0.13 },
+      events: ['lostBalance', 'fallen'],
+      ends: 'fallen',
+      within: 6,
+    },
+  ),
+  acted(
+    'friction',
+    'config',
+    'friction',
+    'Scales the friction of every part, its share of what it rubs against: a greased body slides on, one caked in mud stops short.',
+    {
+      value: 'scale',
+      params: { ...SHARE, scale: amount('friction') },
+      from: 'lying',
+      reflexes: STAYS,
+      stimulus: { kind: 'shove', toward: 'front', speed: 2 },
+      ends: 'fallen',
+      within: 3,
+    },
+  ),
+  {
+    id: 'stiffness',
+    family: 'config',
+    summary:
+      'Sets its muscles’ own spring, their rate and their damping: a loose body that gives, a stiff one that barely does.',
+    trigger: { kind: 'tuning', group: 'muscle' },
+    params: RAGDOLL_TUNING.muscle,
+    tuning: ['muscle'],
+    from: 'standing',
+    needs: FLOOR,
+    reflexes: PLAIN,
+    stimulus: { kind: 'hit', role: 'lowerArm', side: -1, toward: 'front', speed: 0.33 },
+    events: [],
+    ends: 'standing',
+    within: 2,
+  },
+  {
+    id: 'partStrength',
+    family: 'config',
+    summary:
+      'Sets the muscle of a role’s parts and of those hanging from them: a limp arm on a body that stands.',
+    trigger: { kind: 'setting', path: 'partStrength' },
+    params: {
+      role: option('upperArm', RAGDOLL_ROLES),
+      strength: number({ ...RAGDOLL_CONTROLS.partStrength, default: 0.1 }),
+    },
+    tuning: [],
+    from: 'standing',
+    needs: FLOOR,
+    reflexes: {},
+    stimulus: NOTHING,
+    events: [],
+    ends: 'standing',
+    within: 2,
+  },
+  {
+    id: 'balanceSettings',
+    family: 'config',
+    summary:
+      'Sets how it steps to catch its balance: how far, how fast, how high its foot, how many steps in a row.',
+    trigger: { kind: 'tuning', group: 'step' },
+    params: RAGDOLL_TUNING.step,
+    tuning: ['step'],
+    from: 'standing',
+    needs: FLOOR,
+    reflexes: {},
+    stimulus: STEP,
+    events: ['stumbled'],
+    ends: 'standing',
+    within: 3,
+  },
+  {
+    id: 'balanceReset',
+    family: 'config',
+    summary: 'Gives back its tuning as its asset holds it, every value the page set forgotten.',
+    trigger: { kind: 'call', method: 'resetTuning' },
+    params: {},
+    tuning: [],
+    from: 'standing',
+    needs: FLOOR,
+    reflexes: {},
+    stimulus: NOTHING,
+    events: [],
+    ends: 'standing',
+    within: 1,
   },
 ] as const satisfies readonly RagdollBehaviour[]
 

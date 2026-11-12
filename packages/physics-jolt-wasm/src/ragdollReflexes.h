@@ -34,12 +34,12 @@
 //    (`body.reaction`; the next steps of a row at once), a sole down, the leg in the air of a body
 //    on one foot, else the leg on ξ's side (else the farther one) swings its ankle to ξ plus its
 //    own place under the animated pose, set on the ground found within a drop (`teeter.drop`) of
-//    it, in 0.9/ω seconds — one drawn back before an edge as much quicker as it is shorter, never
-//    under `STEP_SHORTEST` —, lifted `STEP_LIFT` of the leg by sin²(π s) — off the ground and onto it
+//    it, in `step.time`/ω seconds — one drawn back before an edge as much quicker as it is shorter, never
+//    under `step.shortest` —, lifted `step.lift` of the leg by sin²(π s) — off the ground and onto it
 //    from rest —, its target following ξ for the first `STEP_RETARGET` of the swing, and stands
 //    where its foot came down on the ground — come down on none, it hangs; off the ground past
 //    `HOP_TIME`, both do, coming to hang under the body over `HANG_TIME` —; a step longer than
-//    `STEP_REACH`·balance legs, `MAX_STEPS` steps in a row, no foot down for `UNSUPPORTED_TIME`, a
+//    `step.reach`·balance legs, `step.most` steps in a row, no foot down for `UNSUPPORTED_TIME`, a
 //    step on its way or not, the trunk tilted past 60° or the pelvis dropped `DROP_LOST` of a leg
 //    lose the balance: the holds let go and the body falls. So does a fall the balance never saw
 //    — off, or on legs the animation moves —: the root dropped below half its standing height
@@ -183,7 +183,12 @@
 //    every strength 0, arms that neither reach, brace nor circle — is a plain hit: no reflex runs
 //    for it, and a shot it is taking goes on. A loose arm or a kneeling leg is posed afresh each
 //    step from the animation's pose of it on its parent, a twitch coming on top, never kept.
+// 12. THE ACTS the page asks (`ragdollActs.h`, where their laws are written) — a lean, a crouch, a
+//    curl, a tremble, a force, a pull, a blast, a limb spared —: through the stance, the poses and
+//    the drive above, each by its weight.
 #pragma once
+
+#include "ragdollActs.h"
 
 #include <Jolt/Jolt.h>
 
@@ -413,9 +418,11 @@ struct Reflexes {
   /// whether they circle at this step and did at the one before.
   float windmillAngle = 0, windmillWay = 1, windmillRate = 0, windmillLag = 0;
   bool circling = false, circled = false;
-  /// What the page asks its head and hands to reach, and the shot it reacts to.
+  /// What the page asks its head and hands to reach, the shot it reacts to, and what it is asked
+  /// to do beyond its reflexes (`ragdollActs.h`).
   Targets targets;
   Shot shot;
+  Acts acts;
 };
 
 /// Whether a ragdoll in `mode` (`RagdollMode`) runs its reflexes: an active one any, a limp one its
@@ -469,6 +476,10 @@ constexpr float HEAD_HIT_TIME = 0.8f;
 /// Standing, a hit on the head lifts the arms beside it, aimed, over a step of `dt`: up a reaction
 /// after the hit, down once its time is over, never whole in a step (`ragdollBrace.cpp`).
 void guardStanding(Rig &rig, float dt);
+/// Bows the head forward by `angle`, radians: its motor target, and its aim about its joint, turned
+/// about the body's right in its own frame, its muscle at least `muscle` of the page's
+/// (`ragdollBrace.cpp`).
+void bowHead(Rig &rig, float angle, float muscle);
 
 /// How a reflex poses a limb: by the aims a standing body's holds reach, or by its joints' motor
 /// targets from where its parts stand now, as a falling body's.
@@ -508,6 +519,18 @@ constexpr float WINDMILL_ACCEL = 40.0f;
 bool windmillTime(const Rig &rig);
 /// Circles both arms by `weight` for a step of `dt`, posed as `pose`.
 void windmillArms(Rig &rig, float weight, float dt, Pose pose);
+/// The circle an arm turns on: the shoulders' axis and the way of the circle's top across it, as a
+/// pose reads them; how far from its shoulder the hand goes round, metres, and the circle's tilt
+/// out from the shoulders' plane: its share in that plane, and across it.
+struct Circle {
+  JPH::Vec3 axis, raised;
+  float reach, inPlane, outward;
+};
+/// The circle of `rig`'s arms as `pose` reads its trunk, `reach` metres wide, tilted `spread` out.
+Circle circleOf(const Rig &rig, float reach, float spread, Pose pose);
+/// Poses arm `s` on `circle` at `angle` about its axis, its elbow out; aimed, by `share` of the way
+/// from where the stance holds its hand: a weak circle is small, and none jumps there.
+void circleArm(Rig &rig, int s, const Circle &circle, float angle, float share, Pose pose);
 
 // The targets (`ragdollLook.cpp`, `ragdollAim.cpp`, `ragdollGrab.cpp`, `ragdollTargets.cpp`).
 /// Takes a RAGDOLL_TARGET or a RAGDOLL_WEAPON at `w` for `rig`; a side with no arm takes no aim

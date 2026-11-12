@@ -108,6 +108,7 @@ const COUNTS = {
   RAGDOLL_TUNE_WORDS: ragdoll.RAGDOLL_TUNE_WORDS,
   RAGDOLL_LIMITS_WORDS: ragdoll.RAGDOLL_LIMITS_WORDS,
   RAGDOLL_LIMITS_PART_WORDS: ragdoll.RAGDOLL_LIMITS_PART_WORDS,
+  RAGDOLL_ACT_WORDS: ragdoll.RAGDOLL_ACT_WORDS,
 }
 
 /** A tuning value's name in the module: `TUNE_`, its group and its name in capitals. */
@@ -173,6 +174,11 @@ enum RagdollRole : uint32_t { ${named(ragdoll.RAGDOLL_ROLE, 'ROLE_').join(', ')}
 enum RagdollTarget : uint32_t { ${named(ragdoll.RAGDOLL_TARGET, 'RAGDOLL_TARGET_').join(', ')} };
 enum RagdollHand : uint32_t { ${named(ragdoll.RAGDOLL_HAND, 'RAGDOLL_HAND_').join(', ')} };
 enum RagdollShotArms : uint32_t { ${named(ragdoll.RAGDOLL_SHOT_ARMS, 'SHOT_ARMS_').join(', ')} };
+
+/// What a ragdoll is asked to do beyond its reflexes (ragdollLayout.ts RAGDOLL_ACT), by number,
+/// and the bits of an act's flags (RAGDOLL_ACT_FLAG).
+enum RagdollAct : uint32_t { ${named(ragdoll.RAGDOLL_ACT, 'ACT_').join(', ')}, ACT_COUNT };
+enum RagdollActFlag : uint32_t { ${named(ragdoll.RAGDOLL_ACT_FLAG, 'ACT_FLAG_').join(', ')} };
 
 /// A ragdoll's tuning values by rank (ragdollTuning.ts RAGDOLL_TUNING, RAGDOLL_TUNE's floats), and
 /// each one's default for the reference body, lengths in metres: what a ragdoll runs on until a

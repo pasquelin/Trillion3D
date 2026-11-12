@@ -148,9 +148,9 @@ export const NOT_COUNTED: Readonly<Record<string, string>> = {
     "radians per pixel, which Unreal's EUnit has no unit for (a look's sensitivity: Unspecified)",
   'PARTICLE_EMITTER_SCHEMA.properties.timeScale': 'seconds of the effect per second: a ratio',
   'RAGDOLL_SCHEMA.reflexes.balance': 'a reflex from 0 to 1, its sentence naming its reach',
-  'RAGDOLL_SCHEMA.reflexes.writhe': 'a reflex from 0 to 1, its sentence naming its fade',
-  'RAGDOLL_SCHEMA.reflexes.getUp': 'a reflex from 0 to 1, its sentence naming its wait',
   'RAGDOLL_SCHEMA.reflexes.stagger': 'a reflex from 0 to 1, its sentence naming its speeds',
+  'RAGDOLL_SCHEMA.reflexes.windmill':
+    'a reflex from 0 to 1, its sentence naming the fall it waits for and its rates',
   'SEQUENCE_SCHEMA.curve.properties.keys.items.properties.arriveWeight':
     'a length in the plane of seconds and values: no one unit',
   'SKY_SCHEMA.heightFog.falloff': 'per metre, an inverse length no EUnit counts',

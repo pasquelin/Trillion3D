@@ -312,7 +312,7 @@ void measureStatus(Rig &rig) {
   // Lying still, put to sleep by this step: at rest in it, told with its sleep. A rig the level of
   // detail paused keeps its phase.
   if (asleep && rig.controller && rig.mode != RAGDOLL_ASLEEP) restAsleep(rig);
-  uint32_t bits = rig.reflexes.bits | handStatus(rig);
+  uint32_t bits = rig.reflexes.bits | handStatus(rig) | actStatus(rig);
   rig.status = (asleep ? RAGDOLL_STATUS_ASLEEP : 0) | (fallen ? RAGDOLL_STATUS_FALLEN : 0) | bits;
 }
 
@@ -381,6 +381,7 @@ uint32_t wordsOf(const uint32_t *w) {
     case RAGDOLL_WEAPON: return RAGDOLL_WEAPON_WORDS;
     case RAGDOLL_SHOT: return RAGDOLL_SHOT_WORDS;
     case RAGDOLL_LIMITS: return RAGDOLL_LIMITS_WORDS + w[2] * RAGDOLL_LIMITS_PART_WORDS;
+    case RAGDOLL_ACT: return RAGDOLL_ACT_WORDS;
     default: return RAGDOLL_TUNE_WORDS + w[2];
   }
 }
@@ -429,6 +430,7 @@ bool run(Rig &rig, const uint32_t *w) {
     case RAGDOLL_WEAPON: return (setWeapon(rig, w), true);
     case RAGDOLL_SHOT: return (takeShot(rig, w), true);
     case RAGDOLL_LIMITS: return limit(rig, w);
+    case RAGDOLL_ACT: return setAct(rig, w);
     default: return tune(rig, w);
   }
 }
@@ -453,6 +455,7 @@ void dropRagdollOf(uint32_t index) {
   Rig *rig = rigAt(w.slots[index].rig);
   if (!rig) return;
   releaseGrips(*rig, RAGDOLL_HAND_LEFT | RAGDOLL_HAND_RIGHT);
+  dropActs(*rig);
   // It holds and carries nothing more, and no other ragdoll grips, aims with or carries its parts:
   // a grip left on one would keep a body freed with the ragdoll.
   for (Weapon &weapon : rig->reflexes.targets.weapons) {

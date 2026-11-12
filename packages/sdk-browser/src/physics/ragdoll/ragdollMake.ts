@@ -195,6 +195,7 @@ export function makeMade(c: RagdollParts, ids: Ids, r: RagdollHandle): Made | nu
   writeTune(made, writer)
   writeDrive(made, writer)
   r._reach.remade()
+  r._acts.remade()
   r._scale = scale
   r._session = { invalidate: c.invalidate }
   r._engines = engines

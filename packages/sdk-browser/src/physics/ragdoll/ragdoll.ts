@@ -22,6 +22,7 @@ import {
   RAGDOLL_MODES,
   type RagdollMode,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
+import type { RagdollActName } from '../../../../sdk-core/src/physics/ragdoll/ragdollActs.ts'
 import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type {
   RagdollMeasures,
@@ -30,6 +31,7 @@ import type {
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { ActControl } from './ragdollAct.ts'
 import { bindAsset } from './ragdollBind.ts'
 import { frozenCopy } from './ragdollFrozen.ts'
 import { createGetUp } from './ragdollGetUp.ts'
@@ -50,6 +52,7 @@ import {
 import { TuningControl } from './ragdollTune.ts'
 import type {
   Ragdoll,
+  RagdollActOptions,
   RagdollDamping,
   RagdollEvent,
   RagdollGetUpClips,
@@ -115,9 +118,10 @@ export class RagdollHandle implements Ragdoll {
   #hold: number = RAGDOLL_CONTROLS.hold.default
   readonly #reflexes = new ReflexControl(() => this._asked())
   readonly #damping = new DampingControl(() => this._asked())
-  /** Where its head and hands reach (`ragdollReach.ts`), and its tuning (`ragdollTune.ts`): each
-   *  written by the frame that follows a change. */
+  /** Where its head and hands reach (`ragdollReach.ts`), what it is asked to do (`ragdollAct.ts`),
+   *  and its tuning (`ragdollTune.ts`): each written by the frame that follows a change. */
   readonly _reach = new ReachControl(() => this._session?.invalidate())
+  readonly _acts = new ActControl(() => this._session?.invalidate())
   readonly _tuning: TuningControl
   readonly #events = new Map(RAGDOLL_EVENTS.map((event) => [event, createListeners()]))
   getUpClips: RagdollGetUpClips | null = null
@@ -238,6 +242,11 @@ export class RagdollHandle implements Ragdoll {
     this._tuning.set(patch)
     if (this._tuning.changes !== was) this._session?.invalidate()
   }
+  resetTuning() {
+    const was = this._tuning.changes
+    this._tuning.forget(this.#asset)
+    if (this._tuning.changes !== was) this._session?.invalidate()
+  }
   get measures() {
     return this._measures ?? measuresOf(this)
   }
@@ -331,6 +340,12 @@ export class RagdollHandle implements Ragdoll {
     this._reach.release(side)
     // Nothing left to grab, a grip its new bodies were to take again is let go.
     if (!this._reach.grabbing) this._regrip = false
+  }
+  act(name: RagdollActName, options: RagdollActOptions | null = {}) {
+    this._acts.act(name, options, this.#parts.length)
+  }
+  acting(name: RagdollActName) {
+    return this._acts.acting(name)
   }
   fall() {
     this.mode = 'limp'
