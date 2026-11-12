@@ -7,6 +7,7 @@ import type { Engine } from '../engine/types.ts'
 import type { RootTarget } from '../../api/query/types.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import type { ViewRect } from './views.ts'
+import type { Guides } from '../../guides/guideSet.ts'
 
 /**
  * A world's moves by name, and the methods it exposes over the nodes of its scene.
@@ -56,11 +57,13 @@ export function worldSceneMethods(
   },
   /** The rectangle of the canvas the main view is drawn over (`world.viewport`). */
   viewport: () => ViewRect | undefined,
+  /** The world's guides (`world.guides`), which a raycast meets where asked. */
+  guides: Guides,
 ) {
   return {
     /** A promise of the nearest object under a canvas point (CSS pixels) or along a world ray, or
      *  `null`: the node the page added, the world point and normal hit, the distance, the drawn
-     *  triangle (`createWorldRaycast`). */
+     *  triangle — or, asked, the guide met there (`createWorldRaycast`). */
     raycast: createWorldRaycast(
       camera,
       canvas,
@@ -70,6 +73,7 @@ export function worldSceneMethods(
       () => runtime.opened(),
       viewport,
       () => runtime.leftBehind(),
+      guides,
     ),
     /**
      * Moves the node `nodeName` so that its world pose is `matrix`: a node the page does not keep

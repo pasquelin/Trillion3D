@@ -6,9 +6,8 @@ import { createControlBase } from '../../camera/controls/base.ts'
 import { canvasRay, type CanvasPoint } from '../../session/world/raycast.ts'
 import type { ViewRect } from '../../session/world/views.ts'
 import type { ColorInput } from '../../../../sdk-core/src/world/math/color.ts'
-import { viewAspect } from '../../session/world/raycast.ts'
 import { drawnRect } from '../../session/world/viewRect.ts'
-import type { PickView } from './transformPick.ts'
+import { readPickView, type PickView } from '../guidePickView.ts'
 import type { buildTransformHandles } from './transformHandles.ts'
 import type { createHandlePick } from './transformPick.ts'
 import type { TransformEvent, TransformHost } from './transform.ts'
@@ -17,7 +16,6 @@ import {
   type DragPose,
   type DragStart,
   type TransformHandle,
-  type TransformMode,
   type TransformSnap,
 } from './transformMath.ts'
 
@@ -33,7 +31,6 @@ const litWith = (h: TransformHandle) =>
 /** What the pointer reads of the control it drives. */
 type Control = {
   object: () => Object3D | null
-  mode: () => TransformMode
   /** The drag that begins on `handle` along the first ray `from`. */
   start: (handle: TransformHandle, from: Ray) => DragStart
   snap: () => TransformSnap
@@ -95,22 +92,13 @@ function createViewArea(host: TransformHost) {
   }
 }
 
-/** The view the pointer at `point` is read in, as the pick measures pixels in it (`PickView`): the
- *  host's camera, the picture it draws in its rectangle last read or the whole canvas, the point in
- *  it. One record a control, rewritten at each pick. */
+/** The view the pointer at `point` is read in, as the pick measures pixels in it (`readPickView`):
+ *  the host's camera, the picture it draws in its rectangle last read or the whole canvas, the
+ *  point in it. One record a control, rewritten at each pick. */
 function pickView(host: TransformHost, area: ReturnType<typeof createViewArea>) {
   const view: PickView = { camera: host.camera, aspect: 1, width: 0, height: 0, x: 0, y: 0 }
-  return (point: CanvasPoint) => {
-    const rect = area.picture(),
-      { canvas } = host
-    view.camera = host.camera
-    view.aspect = viewAspect(canvas, rect)
-    view.width = rect ? rect.width : canvas.clientWidth
-    view.height = rect ? rect.height : canvas.clientHeight
-    view.x = point.x - (rect?.x ?? 0)
-    view.y = point.y - (rect?.y ?? 0)
-    return view
-  }
+  return (point: CanvasPoint) =>
+    readPickView(view, host.camera, host.canvas, area.picture(), point)
 }
 
 /** What the pointer reads of the handles in the host's view: where it is read (`createViewArea`),
@@ -128,7 +116,7 @@ function pointerReads(
   const rayAt = (point: CanvasPoint) =>
     canvasRay(host.camera, host.canvas, point, moveRay, area.last)
   const view = pickView(host, area)
-  const handleAt = (point: CanvasPoint) => pick(rayAt(point), control.mode(), view(point))
+  const handleAt = (point: CanvasPoint) => pick(rayAt(point), view(point))
   const hover = createHover(host, parts.root, highlight, handleAt)
   const rest = (point: CanvasPoint) => (area.holds(point) ? hover.at(point) : hover.leave())
   return { area, rayAt, handleAt, hover, rest }
@@ -240,14 +228,14 @@ function createHover(
 }
 
 /**
- * The pointer of a transform control. The handle under the pointer is picked on the handles alone
- * as it moves (`createHandlePick`), at once, and lit: the handles are drawn over the whole image,
- * so a handle the pointer is on is the one it takes, inside an object or behind one, as Unreal's
- * widget wins before the world. A press — a capture listener, heard before the camera controller on
- * the same canvas — on a handle is kept from every later listener, the camera resting for the
- * whole drag, its controller never having heard it; a touch, which has no hover, picks at its
- * press. Each move writes the pose `dragTransform` asks for, through the object's parents; the
- * release lights what the pointer rests on. A press beside the handles is left alone.
+ * The pointer of a transform control. The handle under the pointer is picked on the control's own
+ * guides as it moves (`createHandlePick`), at once, and lit: the handles are drawn over the whole
+ * image, so a handle the pointer is on is the one it takes, inside an object or behind one, as
+ * Unreal's widget wins before the world. A press — a capture listener, heard before the camera
+ * controller on the same canvas — on a handle is kept from every later listener, the camera
+ * resting for the whole drag, its controller never having heard it; a touch, which has no hover,
+ * picks at its press. Each move writes the pose `dragTransform` asks for, through the object's
+ * parents; the release lights what the pointer rests on. A press beside the handles is left alone.
  */
 export function trackTransformDrag(
   host: TransformHost,
