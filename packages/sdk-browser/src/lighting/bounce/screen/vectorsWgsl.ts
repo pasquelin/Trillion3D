@@ -20,6 +20,27 @@ export const SURFACE_PAST_WGSL = wgslBlock(
 )
 
 /**
+ * WHERE A STILL POINT IS READ IN THE LAST IMAGE (`stillPast`): the device position the camera's motion alone carries the pixel it
+ * was found at to — its point's in the last image's view-projection (`clip`, `ReflectionView.radianceViewProj`), the change of
+ * sub-pixel jitter between the two images taken out (`ReflectionView.jitter`: the last image's `zw` off, this image's `xy` back on),
+ * as the vectors, drawn without it, carry a point that moves by itself (`surfacePast`): a still view reads its history texel for
+ * texel. The reference's `GetHistoryScreenPosition`, whose `ClipToPrevClip` holds no jitter, for its reflections' screen hits, its
+ * probes' and its reservoirs' alike, and `ReprojectHit` for the translucent surfaces'. A march puts a hit where its ray enters the
+ * pixel whose depth it met, on that pixel's edge: moved by the change of jitter, it would fall back, about one image in two, into the
+ * pixel the ray came from, the surface the ray passed in front of, and take that light. The one reading every pass shares: the
+ * screen hits of the bounce (`spHitHistory`), of the reflections (`reflectionPast`) and of the translucent surfaces
+ * (`translucentScreen`), the reflections' histories (`temporalHistory`, `rttHistoryOf`) and the reservoirs' (`rsPast`).
+ */
+export const STILL_PAST_WGSL = wgslBlock(
+  'STILL_PAST_WGSL',
+  [],
+  `fn stillPast(clip:vec4f)->vec2f{
+ let jitter=reflectionView.jitter;
+ return clip.xy/clip.w-jitter.zw+jitter.xy;
+}`,
+)
+
+/**
  * WHAT THE SURFACES MOVE BY, from the vectors the velocity stage drew for this image (`sceneVectors` at `binding`, two
  * words a render texel). `spMotionOf` reads it at `pixel`, the surface at the world point `P`: `ndc`, where that surface
  * stood, `before`, the world point it stood at, and its world displacement `speed`. A dynamic pixel stood at the device

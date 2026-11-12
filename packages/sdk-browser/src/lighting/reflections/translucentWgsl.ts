@@ -12,6 +12,7 @@ import { bounceBindingsWgsl } from '../bounce/gridWgsl.ts'
 import { spCacheRead } from '../bounce/screen/cacheReadWgsl.ts'
 import { spCommon } from '../bounce/screen/commonWgsl.ts'
 import { SP_FIXED_TOLERANCE } from '../bounce/screen/traceFeatureWgsl.ts'
+import { STILL_PAST_WGSL } from '../bounce/screen/vectorsWgsl.ts'
 import {
   SS_FURTHEST_WGSL,
   SS_RAY_OF_CLIP_WGSL,
@@ -44,7 +45,7 @@ const TRANSLUCENT_CACHE_ROUGHEST = '0.35'
  *   along `R` (`translucentScreenRay`: the ray from `P` over at most the fragment's depth, stopped short of the eye plane and extended to the border of the screen, its
  *   tolerance on the slope `SLOPE_TOLERANCE`; `ssCast` in `SCREEN_STEPS` steps, the first moved by the interleaved gradient noise of the fragment's pixel at the
  *   image's turn less a half (`ReflectionView.temporal.y`), rougher surfaces looking at coarser levels) whose hit
- *   takes the last lit image where the hit stood in it (the last view-projection, the image's pixel read bilinear, held inside its border), faded at the border of both
+ *   takes the last lit image at the pixel it was found at, where the camera's motion alone carries it (`stillPast`; the image's pixel read bilinear, held inside its border), faded at the border of both
  *   images and by `saturate(2 − 6.6 · rough)`, taken out of the pre-exposure it was lit with. The answer above is kept by what the hit's alpha leaves of it:
  *   `answer · (1 − alpha) + hit`. The march reads the pyramid as the image drew it, the nearest transparent surface folded in (`HIZ_FOLD_WGSL`); a hit is kept only where
  *   the opaque depth of its pixel (`hizOpaqueDepth`, one load, on hits only) lies within the ray's tolerance, so that a pane never reflects itself.
@@ -69,6 +70,7 @@ export const translucentReflectionWgsl = (group: number, light: LightAtlasFormat
       SS_FURTHEST_WGSL,
       SS_RAY_OF_CLIP_WGSL,
       SP_FIXED_TOLERANCE,
+      STILL_PAST_WGSL,
       bilinear3,
       interleavedGradientNoise,
       makeFinite3,
@@ -130,7 +132,7 @@ fn translucentScreen(P:vec3f,R:vec3f,rough:f32,pixel:vec2f)->vec4f{
  let last=reflectionView.radianceViewProj*vec4f(hitPoint,1.0);
  if(last.w<=0.0){return vec4f(0.0);}
  let thisNdc=(marched.hit.xy-vec2f(0.5))*vec2f(2.0,-2.0);
- let lastNdc=last.xy/last.w;
+ let lastNdc=stillPast(last);
  let share=min(screenEdgeVignette(thisNdc),screenEdgeVignette(lastNdc))*saturate(2.0-6.6*rough);
  let light=translucentLastImage(ndcToPixel(lastNdc,reflectionView.radiance.xy))*reflectionView.radiance.w;
  return vec4f(light*share,share);

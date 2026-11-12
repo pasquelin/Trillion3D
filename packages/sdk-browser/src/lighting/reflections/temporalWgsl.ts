@@ -14,7 +14,7 @@ import { REFLECTION_SURFACES_WGSL } from './surfacesWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 import { ACCUMULATION_WGSL } from '../../post/taa/accumulationWgsl.ts'
 import { YCOCG_WGSL } from '../../post/taa/ycocgWgsl.ts'
-import { SURFACE_PAST_WGSL } from '../bounce/screen/vectorsWgsl.ts'
+import { STILL_PAST_WGSL, SURFACE_PAST_WGSL } from '../bounce/screen/vectorsWgsl.ts'
 import { REFLECTION_VECTORS_WGSL } from './past.ts'
 
 /** The border of the resolved pixels a tile of the accumulation stages around its own, the
@@ -36,7 +36,7 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   weighing one, gives their mean, the centre, and `clampScale` standard deviations, the extent.
  * - TWO HISTORIES: one reprojected from the surface,
  *   the pixel's point `P` through the last image's view-projection (`ReflectionView.radianceViewProj`,
- *   the one previous view of the engine), both images' jitter taken off (`temporalHistoryNdc`) — carried further by the surface's own motion where the pixel
+ *   the one previous view of the engine), the change of jitter between the two images taken out (`stillPast`) — carried further by the surface's own motion where the pixel
  *   moves by itself, the vector the velocity stage drew less the camera's (`temporalOwnMotion`) and the depth step it drew
  *   less the camera's (`temporalOwnDepth`), the hit's history by the same motion —, its four texels kept as their depth lies within
  *   the history distance threshold of the reprojected one, jittered by the image's noise and widened as
@@ -79,6 +79,7 @@ export const REFLECTION_TEMPORAL_WGSL = wgslBlock(
     ndcToPixel,
     pixelToNdc,
     SURFACE_PAST_WGSL,
+    STILL_PAST_WGSL,
     REFLECTION_VECTORS_WGSL,
     slabPerspective,
     interleavedGradientNoise,
@@ -161,13 +162,6 @@ fn temporalOwnDepth(coord:vec2i,nowZ:f32,cameraZ:f32)->f32{
 /** A history: its radiance in the denoiser's space, its luminance's second moment there, its count,
  *  whether it holds. */
 struct TemporalHistory{radiance:vec3f,moment:f32,count:f32,valid:bool,}
-/** Where a point seen at \`clip\` (its position through the last, jittered, view-projection) lies in the history, which holds the
- *  pixels of every image at their centre: the jitter of either view-projection is taken off, as the vectors are drawn
- *  (\`temporalOwnMotion\`), and the pixel's own centre put back (\`jitter.xy\`), so a still view reads its history texel for texel. */
-fn temporalHistoryNdc(clip:vec4f)->vec2f{
- let jitter=reflectionView.jitter;
- return clip.xy/clip.w-jitter.zw+jitter.xy;
-}
 /** The history of the point the last image saw at \`clip\` (its position through the last
  *  view-projection), carried by the surface's own motion \`own\` (\`temporalOwnMotion\`, its device depth \`temporalOwnDepth\` in \`z\`:
  *  the depth the history is expected at is the point's less that step); \`surface\`,
@@ -177,7 +171,7 @@ fn temporalHistory(clip:vec4f,own:vec3f,surface:bool,N:vec3f,V:vec3f,noise:f32)-
  var held=TemporalHistory(vec3f(0.0),0.0,0.0,false);
  if(clip.w<=0.0){return held;}
  let size=reflectionView.radiance.xy;
- let screen=ndcToPixel(temporalHistoryNdc(clip)-own.xy,size);
+ let screen=ndcToPixel(stillPast(clip)-own.xy,size);
  if(any(screen<vec2f(0.0))||any(screen>size)){return held;}
  let at=clamp(screen,vec2f(0.51),size-vec2f(0.51))-vec2f(0.5);
  let corner=vec2i(floor(at));
