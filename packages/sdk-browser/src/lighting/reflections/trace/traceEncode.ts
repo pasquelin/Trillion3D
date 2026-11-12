@@ -466,7 +466,7 @@ export function encodeReflectionTrace(
       }
       if (label === REFLECTION_SCENE_PASS) cache?.reads(pass, grids.tracing)
     }
-    // The opaque depth of this image, kept after every kernel that reads the last image's, for the next image's hits.
+    // The depth this image's march walked (`reflectionKeptDepth`, `../past.ts`: the opaque one, the nearest transparent folded over it where the image folds the transparents), kept after every kernel that reads the last image's, for the next image's hits.
     if (label === REFLECTION_KEEP_DEPTH_PASS) {
       pass.setPipeline(stages.keepDepth)
       pass.setBindGroup(0, groups.keepDepth)
