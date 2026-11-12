@@ -23,6 +23,10 @@ const reader = Object.assign(async () => new Uint8Array(0), { store: createPageC
 const record = (side = 1) =>
   new Texture({ data: new Uint8Array(side * side * 4), width: side, height: side })
 const encoding = poolEncoding('bc7')
+/** The texture laid out in the colour atlas, as the session lays a colour map out
+ *  (`../../frame/prepare/textureSteps.ts`): its bytes take the lossless lane there too. */
+const catalogue = (maps: Texture[], chainFor: Parameters<typeof tileCatalogue>[1]) =>
+  tileCatalogue(maps, chainFor, encoding, 'color')
 
 for (const [name, chain] of [
   ['whole in the sidecar', chainOf(4, 4, 0)],
@@ -30,8 +34,7 @@ for (const [name, chain] of [
 ] as const)
   test(`a texture whose chain is ${name} is laid out from its picture while live, from its chain again given back`, () => {
     const map = record()
-    const entryOf = () =>
-      tileCatalogue([map], () => ({ preview: chain, read: reader }), encoding)[1]
+    const entryOf = () => catalogue([map], () => ({ preview: chain, read: reader }))[1]
     const cooked = entryOf()
     assert.notEqual(cooked.source.kind, 'host')
     assert.deepEqual([cooked.layout.width, cooked.layout.height], [chain.width, chain.height])
@@ -53,7 +56,7 @@ for (const [name, chain] of [
 
 test('a texture no chain stands for is its picture, live or not, and says no chain waits for it', () => {
   const map = record(2)
-  const entryOf = () => tileCatalogue([map], () => undefined, encoding)[1]
+  const entryOf = () => catalogue([map], () => undefined)[1]
   const plain = entryOf()
   liveImages.add(map)
   assert.deepEqual(entryOf(), plain)
@@ -64,12 +67,12 @@ test('a texture no chain stands for is its picture, live or not, and says no cha
 test('a slot laid out from a chain no longer fits its record once live, nor a live one once given back', () => {
   const map = record()
   const chained = () => ({ preview: chainOf(4, 4, 0), read: reader })
-  const [, cooked] = tileCatalogue([map], chained, encoding)
+  const [, cooked] = catalogue([map], chained)
   assert.equal(pictureFits(cooked), true, 'a chain fits its record')
   liveImages.add(map)
   assert.equal(pictureFits(cooked), false, 'live: the chain no longer fits')
   map.image = { data: new Uint8Array(64), width: 4, height: 4 }
-  const [, live] = tileCatalogue([map], chained, encoding)
+  const [, live] = catalogue([map], chained)
   assert.equal(pictureFits(live), true, 'the picture fits its own slot')
   map.image = { data: new Uint8Array(16), width: 2, height: 2 }
   assert.equal(pictureFits(live), false, 'a picture of another size no longer does')
@@ -81,6 +84,6 @@ test('a slot laid out from a chain no longer fits its record once live, nor a li
     'given back: the picture no longer fits, whatever its size',
   )
   assert.equal(pictureFits(cooked), true, 'and the chain fits again')
-  const [, plain] = tileCatalogue([record(4)], () => undefined, encoding)
+  const [, plain] = catalogue([record(4)], () => undefined)
   assert.equal(pictureFits(plain), true, 'a picture no chain stands for fits by its size alone')
 })
