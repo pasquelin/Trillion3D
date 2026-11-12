@@ -3639,12 +3639,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       paused: {
         type: 'boolean',
         description:
-          "Whether the world's time stands still (the reference's `SetGamePaused`): no material graph's `time`, clip, sequence, particle, physics step, pawn's controller step or sound of the world moves — a sound marked `ui` plays on —; the world is still drawn, its camera moved.",
+          "Whether the world's time stands still (Unreal's `SetGamePaused`): no material graph's `time`, clip, sequence, particle, physics step, pawn's controller step or sound of the world moves — a sound marked `ui` plays on —; the world is still drawn, its camera moved.",
       },
       timeDilation: {
         type: 'number',
         description:
-          "How fast the world's time runs against the real time, a factor of no unit, as the reference's (`AWorldSettings::TimeDilation`): 0.25 is a slow motion, every clocked part of the world slowed with it — a sound's pitch too —, 2 twice as fast; a finite number from 0.0001 to 20, the reference's global bounds.",
+          "How fast the world's time runs against the real time, a factor of no unit, as Unreal's (`AWorldSettings::TimeDilation`): 0.25 is a slow motion, every clocked part of the world slowed with it — a sound's pitch too —, 2 twice as fast; a finite number from 0.0001 to 20, Unreal's global bounds.",
         minimum: 0.0001,
         maximum: 20,
       },
