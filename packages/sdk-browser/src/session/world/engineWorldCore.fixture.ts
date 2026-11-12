@@ -44,7 +44,9 @@ export function canvasOf(device: GPUDevice) {
  * world on a fixed time step (`WorldRuntimeInputs.clock`), else the wall clock; `given`, options the
  * session opens with beside the page's own; `camera`, the page's camera, a perspective one at the origin
  * where none is given. `said` keeps every content the session left out
- * (`content-refused`) and every failure; `seatOf` is the row a mesh is drawn from, and `draws`
+ * (`content-refused`) and every failure; the world's notices close at the test's end, as a world's
+ * do when it stops: none it says past it is heard by a world opened after. `seatOf` is the row a
+ * mesh is drawn from, and `draws`
  * whether it draws now: its row live, with every page of it resident (`sourceResident`).
  */
 export function engineWorld(
@@ -84,6 +86,7 @@ export function engineWorld(
     )
   }
   const scene = new Scene(() => Promise.reject(new Error('no loader')))
+  const notices = createWorldNotices()
   const runtime = createWorldRuntime({
     ...{ canvas, scene, open, ready: () => Promise.resolve() },
     camera: () => camera,
@@ -94,12 +97,20 @@ export function engineWorld(
     display: () => ({ exposure: 1, toneMapping: 'filmic' }),
     modules: createWorldModules({ canvas, changed: () => {} }),
     diagnostic: {
-      notices: createWorldNotices(),
+      notices,
       failed: (error) => void said.failed.push(String(error)),
       opening() {},
     },
   })
-  t.after(() => runtime.dispose())
+  // Its notices close with it, as a world's do when it stops (`handles.ts`, `worldDiagnostic`):
+  // what its work in flight says once its session is gone reaches no world opened after it.
+  t.after(() => {
+    try {
+      runtime.dispose()
+    } finally {
+      notices.close()
+    }
+  })
   const seatOf = (mesh: Mesh) => scene._link!.seat?.(mesh) as Seat | null
   const draws = (mesh: Mesh) => {
     const seat = seatOf(mesh),
