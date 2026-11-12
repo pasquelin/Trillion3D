@@ -6,7 +6,7 @@
 // without graphs is pinned beside, in `programText.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { textsDigest } from '../gpu/core/textsDigest.fixture.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
 import { isProgram, programOf } from '../materials/graph/surfaceProgram.ts'
@@ -16,13 +16,6 @@ import { blendObjectShadowShader } from './objectShadow/objectShadowWgsl.ts'
 import { blendRadianceMarkShader } from './radianceMarkWgsl.ts'
 import { transmitWgsl } from './transmission/transmitWgsl.ts'
 import { waterWgsl } from './water/waterStageWgsl.ts'
-
-/** One digest of `texts`, each closed by a zero. */
-const digest = (texts: string[]) => {
-  const hash = createHash('sha256')
-  for (const text of texts) hash.update(text).update('\0')
-  return hash.digest('hex')
-}
 
 /** The program of a translucent graph that reads no copy: a colour, an opacity by the time and a
  *  normal. */
@@ -95,7 +88,7 @@ test('the translucent stages of a session that draws no copy are develop’s tex
     graphBlocks: [wgslModule(own.compiled.wgsl), wgslModule(body.compiled.wgsl)],
   }
   const digests = Object.fromEntries(
-    Object.entries(texts).map(([name, list]) => [name, digest(list)]),
+    Object.entries(texts).map(([name, list]) => [name, textsDigest(list)]),
   )
   assert.deepEqual(digests, DEVELOP)
 })
