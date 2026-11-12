@@ -4,7 +4,8 @@
  * frame nothing did, so a still view at rest draws them no more. What they show is the view's
  * cascades (its eye, its turn, its projection, its target and its size), the sun's resolution bias
  * (the screen's and its own moves'), its far shadow's edge, its own light's record, the lights added
- * and removed, the settings, the casters and the texture tiles a masked caster's cutout reads
+ * and removed, the settings, the casters and the texture atlases' texels a masked caster's cutout
+ * reads — the tiles served and every host picture copied in, a page's canvas or video included
  * (`VsmMapSettings.moves`); its direction and its own shadow settings are its cache key
  * (`VsmLightCache.updateClipmap`). A change of another light moves none of them. Each sun's entry
  * holds the inputs it was last drawn whole under.
@@ -15,7 +16,7 @@ import type { VsmMapSettings, VsmMovedLights, VsmShadowMoves } from '../vsm/mapS
 /** Where the inputs are held: the view and the projection, 16 words each, the eye and the view's
  *  target, 3 each, then the camera's kind, the view's size, its floor width, the sun's resolution
  *  bias, its far shadow's edge, its light's revision, the lights added and removed, the settings'
- *  revision and the texture tiles landed, one word each. */
+ *  revision and the writes of the texture atlases' texels, one word each. */
 const VIEW_AT = 0,
   PROJECTION_AT = 16,
   EYE_AT = 32,
@@ -76,14 +77,14 @@ function readInputs(
   now[WORDS_AT + 6] = revisionOf(moves.lights, lightId)
   now[WORDS_AT + 7] = moves.lights.membersEpoch
   now[WORDS_AT + 8] = moves.settings
-  now[WORDS_AT + 9] = moves.tiles
+  now[WORDS_AT + 9] = moves.texels
 }
 
 /**
  * Whether the classic sun of the cache entry `entry` is drawn whole this frame: a caster changed, or
  * an input differs from those it was last drawn whole under — the `camera`, the `viewport`, its far
  * shadow's `edge`, its resolution bias `levelBias`, its light's revision, the lights added and
- * removed, the shadow settings' revision or the texture tiles landed —, or no plan says what moved
+ * removed, the shadow settings' revision or the writes of the atlases' texels —, or no plan says what moved
  * (`maps.moves` absent). Nothing is allocated but an entry's record, once.
  */
 export function classicSunMoved(

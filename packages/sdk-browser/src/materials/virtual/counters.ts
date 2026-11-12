@@ -24,6 +24,15 @@ export function createTileCounters() {
     landed() {
       return this.served + this.refreshed
     },
+    /** The places any host picture was copied into (`./sources/sources.ts`, `refreshHost`): a
+     *  model's image, live or given back, and a page's canvas or video, which `refreshed` leaves out. */
+    copied: 0,
+    /** Every write of the atlases' texels a material reads: the tiles served and the places a host
+     *  picture was copied into. What a still classic sun's cascades follow, a masked caster's cutout
+     *  reading them (`noteShadowMoves`); the cards follow `landed`. A method, as `landed`. */
+    texelsWritten() {
+      return this.served + this.copied
+    },
     /** The tiles the last pass left pending, waiting for their bytes or deferred to the next pass (`leave`). */
     pending: 0,
     /** Those of `pending` at the coarsest tile level of their texture: what the cache's cards read (`coarseMissing`), and what its light waits for. */

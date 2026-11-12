@@ -75,7 +75,7 @@ const moves: VsmShadowMoves = {
   lights: NO_LIGHTS,
   settings: Number.NaN,
   casters: true,
-  tiles: Number.NaN,
+  texels: Number.NaN,
 }
 const mapSettings = {
   ...{ shadows, frame: 0, dof: noDofBias(), firstPerson: { active: false } },
@@ -95,9 +95,9 @@ export function vsmMapSettings(rt: WebgpuPagesRuntime): VsmMapSettings {
  *  boxes are read: the light store, each sun reading its own light's revision in it; the shadow
  *  settings' revision (`followShadowSettings`, 0 before any reading); whether a caster changed (a box
  *  the world declared, or a run of the placements' diff or of their state per view, each of which may
- *  append a change; the room the list is asked each frame, `reserveCasts`, is none); and the texture
- *  tiles landed, which a masked caster's cutout reads (`TileCounters.landed`, the count the surface
- *  cache's cards follow). */
+ *  append a change; the room the list is asked each frame, `reserveCasts`, is none); and the writes of
+ *  the texture atlases' texels, which a masked caster's cutout reads (`TileCounters.texelsWritten`:
+ *  the tiles served and every host picture copied in, a page's canvas or video included). */
 export function noteShadowMoves(
   rt: WebgpuPagesRuntime,
   ask: Pick<CastDiffAsk, 'diff' | 'state'> | null,
@@ -105,7 +105,7 @@ export function noteShadowMoves(
   moves.lights = rt.lights.store
   moves.settings = watches.get(rt)?.revision ?? 0
   moves.casters = rt.lights.changes.count() > 0 || (!!ask && (ask.diff || ask.state))
-  moves.tiles = rt.vis.textures?.residency.tally.landed() ?? 0
+  moves.texels = rt.vis.textures?.residency.tally.texelsWritten() ?? 0
 }
 
 /** Whether the suns take a first-person clipmap this frame (`shadowFirstPersonClipmap`, an object in the
