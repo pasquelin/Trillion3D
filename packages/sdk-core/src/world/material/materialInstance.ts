@@ -1,8 +1,9 @@
 import { createListeners } from '../../runtime/listeners.ts'
-import { copyMaterial, ownCopy, type Material } from './material.ts'
+import { copyMaterial, ownCopy, wearGraph, type Material } from './material.ts'
 import { MaterialGraph } from './graph/api.ts'
 import type { ParameterValue } from './graph/graph.ts'
 import { GraphInstance, heldCopy } from './graph/instance.ts'
+import { assertParameterValue } from './graph/parameterValue.ts'
 import { graphError } from './graph/valueType.ts'
 
 /** A material instance (`materialInstance`): a material, its parent named. */
@@ -78,6 +79,8 @@ export function materialInstance(
   if (!parent?.isMaterial) throw graphError('an instance needs a parent material')
   if (!parent.graph && Object.keys(values).length)
     throw graphError('an instance writes the parameters of its parent’s graph: it wears none')
+  for (const [name, value] of Object.entries(values))
+    assertParameterValue(parent.graph!, name, value)
   let graph: GraphInstance | undefined
   let writes = 0
   let name = `${(parent.name as string) || parent.kind}_Inst`
@@ -157,8 +160,13 @@ function instanceTraps(
 
 /** The copy a world's material table keeps of `material` (`createWorldMaterials`): its
  *  copy (`clone`), its graph as the table holds it (`heldCopy`) — an instance's over one copy of
- *  its parent, shared by every instance of it. */
-export const heldMaterialCopy = (material: Material) =>
-  copyMaterial(material, (value) =>
+ *  its parent, shared by every instance of it —, standing for `material` where its program is
+ *  refused (`wearGraph`): every copy of it is said refused as that material, once, whatever other
+ *  material wears the same graph. */
+export function heldMaterialCopy(material: Material) {
+  const copy = copyMaterial(material, (value) =>
     value instanceof MaterialGraph ? heldCopy(value) : ownCopy(value),
   )
+  if (copy.graph) wearGraph(copy.graph, material)
+  return copy
+}

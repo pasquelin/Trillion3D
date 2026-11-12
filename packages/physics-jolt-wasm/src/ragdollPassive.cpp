@@ -1,7 +1,7 @@
 // What a ragdoll has apart from its drive (`ragdoll.h`), whatever its mode while it is simulated:
 // each part's damping (Unreal's body instance damping), the whole body's tumble damped past a spin
-// (Euphoria's character damping of a somersault or a cartwheel), and its joints' soft limits
-// (Unreal's soft constraint, Euphoria's soft limit): a spring that turns a joint back as it nears a
+// (a somersault's or a cartwheel's), and its joints' soft limits (Unreal's soft constraint): a
+// spring that turns a joint back as it nears a
 // limit, the limit itself still Jolt's, hard.
 #include "ragdoll.h"
 #include "ragdollShared.h"
@@ -144,7 +144,8 @@ void applyPassive(Rig &rig, float dt) {
   const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
   for (size_t i = 1; i < rig.parts.size(); ++i) {
     const RagdollPartState &part = rig.parts[i];
-    if (part.softMargin <= 0 || part.driveKinematic) continue;
+    // A broken joint's limits are open past where its soft limit would turn it back.
+    if (part.softMargin <= 0 || part.driveKinematic || part.broken) continue;
     BodyLockWrite child(locks, rig.ragdoll->GetBodyID(int(i))), parent(locks, rig.ragdoll->GetBodyID(part.parent));
     if (!child.Succeeded() || !parent.Succeeded() || !child.GetBody().IsActive()) continue;
     softLimit(parent.GetBody(), child.GetBody(), part, dt);

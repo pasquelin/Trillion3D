@@ -164,6 +164,42 @@ world.controls.armPitch = -Math.PI / 3 // or a top view
 world.controls.armParent = model.bone('head') // or a camera on the head
 ```
 
+## The character's first-person camera
+
+First person is the same arm at `armLength` 0: the camera stands at the arm's origin and the look
+turns it alone (`armFollowsLook`), and an arm of no length sweeps nothing, as Unreal's arm traces
+nothing at a `TargetArmLength` of 0. That is Unreal's first-person template: a camera on the
+first-person mesh's `head` socket, turning as the look (`bUsePawnControlRotation`), with no spring
+arm. With no other setting the origin is the eye, on the body's axis, inside a model's head. Two
+settings stand it elsewhere, each read where the frame drew the body, and `armOffset`
+(`[0, 0, 0]`) is best left at none: it turns with the pitch, under the eye looking down.
+
+- **Before the eyes**: `armPivot`, a point of the body's frame turned by the look's yaw alone —
+  `[0, 1.52, -0.12]` stands 12 cm before the default eye. Looking down turns the camera, never moves
+  it: it does not enter the head, and it lowers with a crouch as the eye does.
+- **On a bone**: `armParent` a bone of the character's model (`model.bone('head')`), `armPivot` a
+  point in that bone's frame, scaled as the bone is (Unreal's camera's relative location to the
+  socket): the camera rides the head's nod and sway of this frame's clips — the world places it
+  after the clips and the physics —, the look still turning it alone.
+
+```js
+world.controls.kind = 'character' // first person: armLength 0, following the look
+world.controls.armPivot = [0, 1.52, -0.12] // before the eyes, whatever the pitch
+// or on the head as the clips move it, the point before the eyes in the head bone's frame
+world.controls.armParent = model.bone('head')
+world.controls.armPivot = [0, 0.05, -0.12]
+```
+
+The template also draws the character's own body apart, by three settings; the engine holds two of
+them ([object
+switches](../material-graph/world-position-offset.md#world-position-offset-and-object-switches)):
+the body hidden from its owner's view, its shadow kept (`firstPersonWorldSpaceRepresentation` on the
+body's model, Unreal's `SetOwnerNoSee` with `WorldSpaceRepresentation`), and the arms and the weapon
+drawn as first-person ones (`firstPerson`, Unreal's `FirstPerson` primitive type). The third is not
+in the engine: Unreal draws the first-person primitives at a field of view of their own
+(`FirstPersonFieldOfView`, 70°) and pressed toward the camera (`FirstPersonScale`, 0.6), so they
+never enter a wall; here they are drawn at the camera's field of view and their own size.
+
 ## The character's gravity
 
 Gravity is `world.physics.gravity` times `world.controls.gravityScale` (1; 0 floats the body),

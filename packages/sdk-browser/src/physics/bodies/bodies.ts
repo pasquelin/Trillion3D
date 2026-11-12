@@ -99,18 +99,44 @@ type ClaimParts = {
   softMaps: (Uint32Array | null)[]
 } & ReturnType<typeof bodyContacts>
 
-/** How a slot is held, claimed against the budget, released and removed: a mesh's body released
- *  queues `leave` of each pair it has open for the handlers of the `physics` it was made with —
- *  whatever the mesh holds since —, told after the walk or the page's write that let it go
- *  (`leaveOf`, `tellLeft`): the module's own leaves name its engine id, which names no mesh once
- *  released. */
+/** How a slot's body is released and removed: a mesh's body released queues `leave` of each pair
+ *  it has open for the handlers of the `physics` it was made with — whatever the mesh holds
+ *  since —, told after the walk or the page's write that let it go (`leaveOf`, `tellLeft`): the
+ *  module's own leaves name its engine id, which names no mesh once released. */
+function createBodyRelease(writer: CommandWriter, parts: ClaimParts) {
+  const { slots, ledger, softMaps } = parts
+  const { count } = ledger
+  /** A slot's body removed — `made`, it reached the module; `wakes`, it leaves the world for good
+   *  and what rested on it is woken —, and the slot freed for the next. */
+  const release = (index: number, made = true, wakes = false) => {
+    const p = slots.physicsAt(index)
+    if (p) leaveOf(p, parts)
+    if (made) writer.remove(index, wakes)
+    slots.release(index)
+    count.bodies--
+    ledger.give(index)
+    softMaps[index] = null
+  }
+  /** The body of slot `index` taken out; `wakes`, for good — its mesh out of the scene or its
+   *  `physics` changed —, where one retired or a world closing only leaves the simulation. */
+  const removeAt = (index: number, wakes = false) => {
+    const p = slots.physicsAt(index)
+    if (!p) return
+    release(index, true, wakes)
+    if (p.decorative) count.decorative--
+    p._detach()
+  }
+  return { release, removeAt }
+}
+
+/** How a slot is held, claimed against the budget, released and removed (`createBodyRelease`). */
 function createBodyClaims(
   writer: CommandWriter,
   parts: ClaimParts,
   host: PhysicsHost,
   state: NonNullable<ObjectPhysics['_state']>,
 ) {
-  const { slots, ledger, softMaps } = parts
+  const { slots, ledger } = parts
   const { count } = ledger
   /** The bodies made once in this simulation, by their physics. */
   const made = new WeakSet<Bodied['physics']>()
@@ -145,23 +171,7 @@ function createBodyClaims(
     ledger.hold(id & BODY_INDEX, bytes, softVertices)
     return id
   }
-  /** A slot's body removed — `made`, it reached the module —, and the slot freed for the next. */
-  const release = (index: number, made = true) => {
-    const p = slots.physicsAt(index)
-    if (p) leaveOf(p, parts)
-    if (made) writer.remove(index)
-    slots.release(index)
-    count.bodies--
-    ledger.give(index)
-    softMaps[index] = null
-  }
-  const removeAt = (index: number) => {
-    const p = slots.physicsAt(index)
-    if (!p) return
-    release(index)
-    if (p.decorative) count.decorative--
-    p._detach()
-  }
+  const { release, removeAt } = createBodyRelease(writer, parts)
   return { hold, startsAsleep, claim, release, removeAt }
 }
 
@@ -253,7 +263,7 @@ function reconcileBodies(
   root: Object3D,
   slots: BodySlots,
   held: { retired: WeakSet<Bodied['physics']>; waiting: Set<Object3D> },
-  edit: { removeAt: (index: number) => void; add: (mesh: Bodied) => void },
+  edit: { removeAt: (index: number, wakes?: boolean) => void; add: (mesh: Bodied) => void },
   changed: { stale: ReadonlySet<Object3D>; arrived?: readonly Object3D[] },
   refused: (error: unknown) => void,
 ) {
@@ -262,7 +272,8 @@ function reconcileBodies(
   const { stale, arrived } = changed
   for (let i = 0; i < meshes.length; i++) {
     const mesh = meshes[i]
-    if (mesh && (!mesh._link || mesh.physics !== physicsAt(i) || stale.has(mesh))) edit.removeAt(i)
+    if (mesh && (!mesh._link || mesh.physics !== physicsAt(i) || stale.has(mesh)))
+      edit.removeAt(i, true)
   }
   const add = (node: Object3D) => {
     // One that holds its body, asks none or was taken out waits for nothing.
@@ -292,7 +303,7 @@ function createBodyReconcile(
   root: Object3D,
   slots: BodySlots,
   retired: WeakSet<Bodied['physics']>,
-  edit: { removeAt: (index: number) => void; add: (mesh: Bodied) => void },
+  edit: { removeAt: (index: number, wakes?: boolean) => void; add: (mesh: Bodied) => void },
 ) {
   const waiting = new Set<Object3D>()
   return (

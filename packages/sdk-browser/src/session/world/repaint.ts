@@ -4,7 +4,10 @@
  * (`materials/materials.ts`).
  */
 import {
+  heldParameters,
+  HOLD,
   MATERIAL_BOOKKEEPING,
+  materialParameters,
   ownCopy,
   type Material,
 } from '../../../../sdk-core/src/world/material/material.ts'
@@ -12,6 +15,7 @@ import { Color } from '../../../../sdk-core/src/world/math/color.ts'
 import { Vector2 } from '../../../../sdk-core/src/world/math/vector2.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import {
+  HOLD_VALUE,
   isVectorValue,
   ownParameter,
   type ParameterValue,
@@ -102,16 +106,16 @@ function valueKey(value: unknown, pictures = true, values = true): string {
 /** The material's parameters as one string, by name; `values` false leaves the value fields out,
  *  which is what two materials must share for one to be repainted into the other's entry;
  *  `pictures` false leaves out what its textures' pictures are at. Its name draws nothing and is
- *  left out: an instance that writes nothing over its parent but a name is its parent's entry. */
+ *  left out: an instance that writes nothing over its parent but a name is its parent's entry; so is
+ *  a field it leaves unset, which every material holds from the start. */
 export function materialKey(material: Material, values = true, pictures = true) {
-  const fields = Object.keys(material)
-    .filter(
-      (name) =>
-        !MATERIAL_BOOKKEEPING.has(name) && name !== 'name' && (values || !isValue(material, name)),
-    )
+  const names = ['kind']
+  for (const [name] of heldParameters(material))
+    if (name !== 'name' && (values || !isValue(material, name))) names.push(name)
+  return names
     .sort()
     .map((name) => `${name}=${valueKey(material[name], pictures, values)}`)
-  return fields.join(';')
+    .join(';')
 }
 
 /** Writes `material`'s values into its sole entry, when nothing but values changed: opaque or
@@ -122,18 +126,29 @@ function repaintValues({ sources }: MaterialsState, material: Material, entry: M
   if (only?.size !== 1 || !only.has(material)) return false
   if (materialKey(material, false) !== materialKey(entry.material, false)) return false
   if (!dropsGraphValues(entry.material, material)) return false
+  const into = entry.material
+  const hold = into[HOLD]
+  let held = false
   // Only the fields the material holds: a kind never gains a field it does not declare.
-  for (const field of Object.keys(material)) {
+  for (const [field, value] of materialParameters(material)) {
     if (!isValue(material, field)) continue
-    const value = material[field],
-      into = entry.material[field]
+    const was = into[field]
+    // A field both leave unset, which every material has from the start, is no write; nor is one
+    // the entry holds already.
+    if ((value == null && was == null) || value === was) continue
     // A colour or a vector the entry does not hold yet — a specular written after it was made — is
     // a copy: the entry never shares what the page writes in place.
-    if (value instanceof Color && into instanceof Color) into.copy(value)
-    else if (value instanceof Vector2 && into instanceof Vector2) into.copy(value)
-    else entry.material[field] = ownCopy(value)
+    if (value instanceof Color && was instanceof Color) was.copy(value)
+    else if (value instanceof Vector2 && was instanceof Vector2) was.copy(value)
+    // Held as a copy holds it (`HOLD`), its wearers told once below: what the material holds was
+    // checked when it was written.
+    else {
+      hold.call(into, field, ownCopy(value), false)
+      held = true
+    }
   }
-  writeGraphValues(entry.material, material)
+  if (held) into.needsUpdate = true
+  writeGraphValues(into, material)
   return true
 }
 
@@ -159,22 +174,24 @@ export function dropsGraphValues(into: Material, from: Material) {
 const sameParameter = (held: ParameterValue | undefined, value: ParameterValue) =>
   isVectorValue(value) ? isVectorValue(held) && sameValues(held, value) : held === value
 
-/** `value` written into the parameter `name` of the entry's graph `target`: a vector into the array
- *  the entry owns, none made at each write; a copy where it owns none — a first value, or one an
- *  instance takes over the parent's copy that every instance shares. */
+/** `value` written into the parameter `name` of the entry's graph `target`, held as a copy holds it
+ *  (`HOLD_VALUE`), past the check of a page's `set`: a vector into the array the entry owns, its
+ *  count made the value's, none made at each write; a copy where it owns none — a first value, or
+ *  one an instance takes over the parent's copy that every instance shares. */
 function writeParameter(target: MaterialGraph, name: string, value: ParameterValue) {
   const held = target.values.get(name)
   const owned = !(target instanceof GraphInstance) || target.overrides.has(name)
   if (isVectorValue(value) && owned && isVectorValue(held)) {
     copyInto(held as number[], value)
-    target.set(name, held)
-  } else target.set(name, ownParameter(value))
+    target[HOLD_VALUE](name, held)
+  } else target[HOLD_VALUE](name, ownParameter(value))
 }
 
 /** The values written to the parameters of `from`'s graph, written to the graph `into` holds: its
  *  program is the same (`materialKey`), its numbers may not be; those `from`'s holds no more dropped
  *  from it, as `dropsGraphValues` found they can be. A value it holds already — a vector by its
- *  numbers — is no write. Whether one was written or dropped. */
+ *  numbers — is no write. Each is held unchecked (`writeParameter`): `from` holds it as it was
+ *  written, or as it was saved. Whether one was written or dropped. */
 export function writeGraphValues(into: Material, from: Material) {
   const target = into.graph
   let wrote = false

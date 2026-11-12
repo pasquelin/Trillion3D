@@ -157,9 +157,9 @@ test('a view votes for the crowds it draws alone: a parked view, a view whose cu
   })
   tracks.write(1, true)
   tracks.play([voter(far.eye), voter(near.eye, new Uint32Array([1]))], -1)
-  assert.equal(tracks.roots[0].flipped, false, 'the near view leaves it out: its rest pages')
+  assert.equal(tracks.playing[0].flipped, false, 'the near view leaves it out: its rest pages')
   tracks.play([voter(far.eye), voter(near.eye)], -1)
-  assert.equal(tracks.roots[0].flipped, true, 'drawn by the near view: it animates')
+  assert.equal(tracks.playing[0].flipped, true, 'drawn by the near view: it animates')
   // A capture near the crowd: its own image animates it, the next image of the views kept takes
   // their state back, then nothing more.
   const capture = crowd(false, 0.5, far)
@@ -176,7 +176,7 @@ test('a face of the sky meshes’ capture draws sky surfaces alone: near a crowd
   assert.equal(face.plays(), 1, 'played for the main image alone')
   // A crowd that wears a sky surface: the face draws it, and votes for it.
   const sky = crowd(false, 0.5, far, [{ cam: near, overrides: SKY_FACE }])
-  sky.tracks.roots[0].root.worn = { surface: { sky: true } } as never
+  sky.tracks.playing[0].root.worn = { surface: { sky: true } } as never
   assert.deepEqual([sky.drawn(near, 0.25), sky.image(0.25)], [1, 1])
   assert.equal(sky.plays(), 2)
 })

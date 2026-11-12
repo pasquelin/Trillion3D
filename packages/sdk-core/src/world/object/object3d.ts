@@ -19,6 +19,16 @@ import type { ShadowCapsuleBody } from '../../contracts/capsuleShadowOptions.ts'
 import type { ObjectPhysics } from '../../physics/objectPhysics.ts'
 import { groupBodyOf } from '../../physics/groupBody.ts'
 import type { PhysicsOption } from '../../physics/options.ts'
+import { defineStore, nodeChecker, nodeType, switchChecker } from '../fields/fieldCheck.ts'
+
+/** The checks of a node's fields its accessors below run, each kind read once: a write of a light or
+ *  a mesh is checked as a write by name of it checks it (`fieldCheck.ts`). */
+const checkRenderOrder = nodeChecker('renderOrder'),
+  checkVisible = switchChecker('visible'),
+  checkCastShadow = switchChecker('castShadow'),
+  checkCastsShadowMaps = switchChecker('castsShadowMaps'),
+  checkFarField = switchChecker('farField'),
+  checkEditorHelper = switchChecker('editorHelper')
 
 /** Scratch values of the pose methods below — the world reads too: none of them allocates. */
 const aim = new Vector3(),
@@ -39,7 +49,14 @@ export class Object3D extends TransformNode {
   /** How the node is turned, as a quaternion. */ readonly quaternion = new Quaternion()
   /** How the node is stretched on each axis. */ readonly scale = new Vector3(1, 1, 1)
   /** Which way is up for `lookAt`. */ readonly up = new Vector3(0, 1, 0)
-  /** Drawing order among see-through things. @defaultValue 0 */ renderOrder = 0
+  private _renderOrder = 0
+  /** Drawing order among see-through things. @defaultValue 0 */
+  get renderOrder() {
+    return this._renderOrder
+  }
+  set renderOrder(value: number) {
+    this._renderOrder = checkRenderOrder(this, value) as number
+  }
   /** Free room for the page's own data. */ userData: Record<string, unknown> = {}
   private _linkedTo: SceneLink | null = null
   constructor() {
@@ -64,6 +81,10 @@ export class Object3D extends TransformNode {
     return super.visible
   }
   override set visible(value: boolean) {
+    this.holdVisible(checkVisible(this, value) as boolean)
+  }
+  /** Holds `value`, checked already: by the accessor, or when its animation was bound. */
+  private holdVisible(value: boolean) {
     const was = super.visible
     super.visible = value
     if (super.visible !== was) this._link?.pose(this)
@@ -76,6 +97,10 @@ export class Object3D extends TransformNode {
     return this._castShadow
   }
   set castShadow(value: boolean) {
+    this.holdCastShadow(checkCastShadow(this, value) as boolean)
+  }
+  /** Holds `value`, checked already. */
+  private holdCastShadow(value: boolean) {
     if (value === this._castShadow) return
     noteNodeWrite(this)
     this._castShadow = value
@@ -95,6 +120,10 @@ export class Object3D extends TransformNode {
     return this._castsShadowMaps
   }
   set castsShadowMaps(value: boolean) {
+    this.holdCastsShadowMaps(checkCastsShadowMaps(this, value) as boolean)
+  }
+  /** Holds `value`, checked already. */
+  private holdCastsShadowMaps(value: boolean) {
     if (value === this._castsShadowMaps) return
     noteNodeWrite(this)
     this._castsShadowMaps = value
@@ -110,6 +139,10 @@ export class Object3D extends TransformNode {
     return this._farField
   }
   set farField(value: boolean) {
+    this.holdFarField(checkFarField(this, value) as boolean)
+  }
+  /** Holds `value`, checked already. */
+  private holdFarField(value: boolean) {
     if (value === this._farField) return
     noteNodeWrite(this)
     this._farField = value
@@ -397,29 +430,47 @@ export class Object3D extends TransformNode {
    */
   get editorHelper() {
     return (
-      (isLight(this) || !this.castShadow) &&
+      (nodeType(this) === 'Light' || !this.castShadow) &&
       !this.affectIndirectLighting &&
       !this.visibleInReflections &&
       !this.visibleInRayTracing &&
       !this.affectDistanceFieldLighting
     )
   }
-  set editorHelper(on: boolean) {
+  set editorHelper(written: boolean) {
+    const on = checkEditorHelper(this, written) as boolean
     this.traverse((node) => {
       // A mesh casts by default, any other node only when asked (`castShadow`); a light's is its own.
-      if (!isLight(node)) node.castShadow = !on && (node as { isMesh?: boolean }).isMesh === true
+      const type = nodeType(node)
+      if (type !== 'Light') node.castShadow = !on && type === 'Mesh'
       node.affectIndirectLighting = !on
       node.visibleInReflections = !on
       node.visibleInRayTracing = !on
       node.affectDistanceFieldLighting = !on
     })
   }
+  // Each checked field's unchecked store (`defineStore`): what a copy and a bound animation write.
+  static {
+    const proto = Object3D.prototype
+    defineStore(proto, 'renderOrder', function (this: Object3D, value: number) {
+      this._renderOrder = value
+    })
+    defineStore(proto, 'visible', function (this: Object3D, value: boolean) {
+      this.holdVisible(value)
+    })
+    defineStore(proto, 'castShadow', function (this: Object3D, value: boolean) {
+      this.holdCastShadow(value)
+    })
+    defineStore(proto, 'castsShadowMaps', function (this: Object3D, value: boolean) {
+      this.holdCastsShadowMaps(value)
+    })
+    defineStore(proto, 'farField', function (this: Object3D, value: boolean) {
+      this.holdFarField(value)
+    })
+  }
 }
 
 defineOffsetSwitches(Object3D.prototype)
-
-/** Whether `node` is a light (`Light.isLight`), whose `castShadow` says whether the light casts. */
-const isLight = (node: Object3D) => (node as { isLight?: boolean }).isLight === true
 
 /** A node that groups others: one body of the physics, its children moving with it, when its
  *  `physics` declares a shape. */

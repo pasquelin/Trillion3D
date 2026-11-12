@@ -6,22 +6,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { SceneChain } from '../filters/sceneChain.ts'
-import { EXPOSURE_AT } from './frame.ts'
+import { EXPOSURE_AT, exposureChanged } from './frame.ts'
 import { EXPOSURE_BYTES, SCALES_AT, SHOWN_AT } from './meterLayout.ts'
 import { meterPrograms } from './meterPrograms.ts'
 import { createTaaFrameState } from '../taa/frameState.ts'
+import { dropSubmitted } from '../../gpu/core/frameRetire.ts'
 import { AT, within } from './meter.fixture.ts'
-import { image, metersOf, readyDevice, viewOf } from './exposureFrame.fixture.ts'
+import { encodedImage, image, metersOf, readyDevice, viewOf } from './exposureFrame.fixture.ts'
 
 test('the exposure adapts on the world’s clock: a world held still moves it by none, slow motion by its own seconds', async () => {
   const { device, buffers } = await readyDevice()
-  let world = 10
-  const rt = viewOf(device, { worldClock: () => world })
+  const world = Float64Array.of(10)
+  const rt = viewOf(device, { worldClock: world })
   const meters = metersOf(buffers)
   // The wall clock leaps five seconds at each image while the world lived 16 ms, none, 4 ms.
   const seconds: number[] = []
   for (const [k, lived] of [0, 0.016, 0, 0.004].entries()) {
-    world += lived
+    world[0] += lived
     image(rt, device, 5000 * (k + 1))
     seconds.push(meters.uniform()[AT.speeds + 3])
   }
@@ -42,19 +43,19 @@ test('an engine with no world adapts on the image clock, the wall clock taken on
 
 test('a held exposure is written into the exposure buffer each image and a switch back adapts from it', async () => {
   const { device, buffers, copies } = await readyDevice()
-  let world = 0
-  const rt = viewOf(device, { worldClock: () => world })
+  const world = new Float64Array(1)
+  const rt = viewOf(device, { worldClock: world })
   const meters = metersOf(buffers)
   const speeds = () => meters.uniform()[AT.speeds + 3]
   const jump = () => meters.uniform()[AT.response + 3]
   // Automatic for two images, then the manual method for a world's ten seconds, then automatic.
   image(rt, device, 0)
-  world = 0.016
+  world[0] = 0.016
   image(rt, device, 16)
   assert.equal(jump(), 0, 'a step, not a jump')
   Object.assign(rt.context, { exposureMethod: 'manual' })
   for (const at of [10, 10.016]) {
-    world = at
+    world[0] = at
     const pre = image(rt, device, at * 1000)
     // f/4, 1/60 s, ISO 100: white point 960, the bias 1: 2/960 over the pre-exposure, the grey of
     // the local bias alone (the bias cancels in a manual exposure's grey).
@@ -75,7 +76,7 @@ test('a held exposure is written into the exposure buffer each image and a switc
   assert.ok(copies.some((copy) => copy.fromOffset === SHOWN_AT && copy.toOffset === EXPOSURE_AT))
   // Back to the histogram, a world's 16 ms later: a normal frame from the held exposure.
   Object.assign(rt.context, { exposureMethod: 'histogram' })
-  world = 10.032
+  world[0] = 10.032
   image(rt, device, 10032)
   within(speeds(), 0.016, 1e-6, 'the seconds since the last image, held or not')
   assert.equal(jump(), 0, 'no jump: the exposure moves from the one shown')
@@ -192,6 +193,25 @@ test('a measuring image rewrites the exposure buffer: the held exposure after it
     held + 1,
     'the update rewrote the buffer: the held words go up again',
   )
+})
+
+test('an image dropped tells the meter nothing: the next moves by the world’s seconds since the last that ran, and the settings it never showed draw the view again', async () => {
+  const { device, buffers } = await readyDevice()
+  let world = 0
+  const rt = viewOf(device, { worldClock: () => world })
+  const speeds = () => metersOf(buffers).uniform()[AT.speeds + 3]
+  image(rt, device, 0)
+  assert.equal(exposureChanged(rt), false, 'at rest on its settings')
+  world = 0.016
+  Object.assign(rt.context, { localExposureMiddleGreyBias: 1 })
+  const dropped = device.createCommandEncoder()
+  encodedImage(rt, device, dropped, 16)
+  dropSubmitted(dropped)
+  assert.equal(exposureChanged(rt), true, 'its settings never shown: drawn again')
+  world = 0.032
+  image(rt, device, 32)
+  within(speeds(), 0.032, 1e-6, 'the seconds since the image that ran')
+  assert.equal(exposureChanged(rt), false, 'shown now')
 })
 
 test('leaving the basic method forgets the groups over its grid: none holds its texture, a return makes them again', async () => {

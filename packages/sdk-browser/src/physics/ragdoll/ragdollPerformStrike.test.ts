@@ -82,6 +82,8 @@ test('shown on a body without the part its row strikes, it throws and the ragdol
   // 'activePose' turns every reflex off and makes it active, then hits the left forearm.
   assert.throws(() => ragdoll.show('activePose'), /no part lowerArm on side -1/)
   assert.deepEqual([ragdoll.mode, reflexes()], ['animated', before])
+  // A setting on a role the body lacks would set nothing: refused the same.
+  assert.throws(() => ragdoll.perform('partStrength', { role: 'foot' }), /no part of role 'foot'/)
 })
 
 test("a state or a param named as every object's own is none of them: a RangeError (no module)", () => {

@@ -5,6 +5,7 @@ import { rigViewTemporal, setWebgpuTemporalAntialiasing } from '../../../post/ta
 import { temporalAntialiasingLevel } from '../../../../../sdk-core/src/contracts/materialOptions.ts'
 import type { TemporalAntialiasingLevel } from '../../../../../sdk-core/src/contracts/compilerAbi.ts'
 import { releaseSettledCapture } from '../../io/captureAside.ts'
+import { freshDisplay } from '../../io/displayRead.ts'
 import { renderWebgpuPages } from '../../render/render.ts'
 import { createViewGpuTiming } from '../../prepare/timing.ts'
 import type { WebgpuPagesRuntime } from '../runtime.ts'
@@ -67,6 +68,10 @@ export async function addWebgpuView(rt: WebgpuPagesRuntime, options: WebgpuViewO
   view.gpu.presenter = presenter
   view.timing.gpuTiming = createViewGpuTiming(rt, device, view)
   rt.views.persistent.push(view)
+  // Placed on the main canvas, it puts the main view's image back from its display
+  // (`mainCanvasImage`), which the main view writes from now on (`placedOver`): an image composed
+  // onto the canvas alone before is composed into it now, never inside this view's frame.
+  if (at) freshDisplay(rt, viewGpu(rt, rt.views.main))
   try {
     // What presents it, compiled before its first frame does; refused, its present asks it again
     // and the device says why, as any refused pipeline.

@@ -90,9 +90,9 @@ function worldOn(
   return { runtime, switches, handed, given, openMeasuredWorld }
 }
 
-/** `world`, its device lost, opens no session until `held` grants it again, then opens one on it;
- *  disposed after. */
-async function opensOnRegrant(
+/** No session of `world` opens until its device, lost, is granted again (`held`), and one opens on
+ *  it then; the world disposed after. */
+async function opensOnceGranted(
   world: ReturnType<typeof worldOn>,
   held: ReturnType<typeof regrantedDevice>,
 ) {
@@ -122,7 +122,7 @@ test('a device lost while a model loads for the opening is granted again before 
   world.runtime.ask()
   await until(() => model !== undefined)
   model!()
-  await opensOnRegrant(world, held)
+  await opensOnceGranted(world, held)
 })
 
 test('a device lost while the session’s code is fetched is granted again before the session opens on it', async (t) => {
@@ -134,7 +134,7 @@ test('a device lost while the session’s code is fetched is granted again befor
     return { openMeasuredWorld: world.openMeasuredWorld }
   })
   world.runtime.ask()
-  await opensOnRegrant(world, held)
+  await opensOnceGranted(world, held)
 })
 
 test('a session reads the world’s time on its clock, and the image’s own on the real seconds lived', async (t) => {

@@ -1,5 +1,6 @@
 import { wearOffsets } from './offsets.ts'
-import type { ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
+import { withModuleData, type ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
+import { SKY_MODULE } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
 import type { PhysicsOption } from '../../../../sdk-core/src/physics/options.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
@@ -49,6 +50,12 @@ const TYPED: Record<string, new (values: number[]) => ArrayLike<number>> = {
   Int32Array,
   Uint32Array,
 }
+
+/** A cube's numbers the sky word saved as an array (`plainSky`), made a typed array once, at the
+ *  read: the module reads a cube by its array (`SKY_MODULE.data`), and each write of the sky after
+ *  holds this one. */
+const cubeNumbers = (value: unknown) =>
+  Array.isArray(value) ? Float32Array.from(value as number[]) : value
 
 /** A shape again: its family call, or its vertices. */
 function readGeometry(saved: SavedGeometry): Geometry {
@@ -328,6 +335,9 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
   for (const child of before) scene.remove(child)
   for (const child of children) scene.add(child)
   scene.background = json.background && new Color().setRGB(...json.background)
-  scene.sky = json.sky ?? legacySky(json, skyLight) ?? null
+  scene.sky =
+    (json.sky && withModuleData(SKY_MODULE, json.sky, cubeNumbers)) ??
+    legacySky(json, skyLight) ??
+    null
   if (camera && json.camera) readCamera(json.camera, camera)
 }

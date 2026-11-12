@@ -88,21 +88,23 @@ function drawsNone(
  *  clocks under the run-time settings, each banked root's state taken for the views on screen that
  *  draw it (`votersOf`) — the finest any asks, so that two views on either side of a root's screen
  *  size do not switch it at each image —, the rows of a root whose state changed pointed at what it
- *  reads now, and every banked root's reach followed. An image whose view draws no banked root plays
- *  nothing: the next image that draws one takes what changed since. */
+ *  reads now, and every banked root's reach followed — those a class move parked left out
+ *  (`BankedRoot.resting`, `playing`). An image whose view draws no banked root it plays plays
+ *  nothing: the next image that draws one takes what changed since. With every banked root parked,
+ *  the table is written with no track used: the bank pass poses none. */
 function playTracks(rt: WebgpuPagesRuntime, deformation: SessionDeformation, cam: EngineCamera) {
   const { tracks } = deformation
   if (!tracks.count) return
-  const views = votersOf(rt, cam)
-  if (drawsNone(views[0], tracks.roots)) return
+  const { playing } = tracks,
+    views = votersOf(rt, cam)
+  if (playing.length > 0 && drawsNone(views[0], playing)) return
   tracks.write(
     readAnimationSetting(rt, 'animationBankTimeScale'),
     readAnimationSetting(rt, 'animationBankInterpolation'),
   )
   tracks.play(views, readAnimationSetting(rt, 'animationMinScreenSize'))
-  const { roots } = tracks
-  for (let k = 0; k < roots.length; k++) {
-    const { rank, root, flipped, reach, moved } = roots[k]
+  for (let k = 0; k < playing.length; k++) {
+    const { rank, root, flipped, reach, moved } = playing[k]
     if (flipped) {
       followRootBlocks(rt, root, rank)
       // Whether it deforms is what it reads: its shadow word is written again.
@@ -131,11 +133,12 @@ export function updateWebgpuDeformation(rt: WebgpuPagesRuntime, cam: EngineCamer
     frame = deformation.frame
   const moved = deformation.update(rt.run.frame)
   const ranks = deformation.recordRanks
-  // A session's records may run ahead of the roots its cut has drawn yet.
+  // A session's records may run ahead of the roots its cut has drawn yet; one a class move parked
+  // rests (`ClusterRoot.retired`): its reach is followed by no frame.
   for (let k = 0; k < ranks.length && ranks[k] < roots.length; k++) {
     const i = ranks[k],
       entry = deformation.entryOf(i)
-    if (deformation.tracks.plays(i)) continue
+    if (deformation.tracks.plays(i) || roots[i].retired) continue
     followReach(rt, i, frame.reach[entry], frame.dirty[entry] === 1)
     // A record that moved invalidates the root's shadows as a move does: cached as dynamic, static
     // again once it has not moved for the frames a move settles in.

@@ -10,7 +10,7 @@ export type PartitionSourceFields = Pick<
   PartitionSource,
   'enabled' | 'priority' | 'targetState' | 'targetBehavior'
 >
-/** A field of a source a form names. */
+/** A field of a source a form names (`PartitionSourceFields`). */
 export type PartitionSourceField = keyof PartitionSourceFields
 /** What field `N` holds; any field's value where the name is read at run time. */
 export type PartitionSourceFieldValue<N extends string> = N extends PartitionSourceField

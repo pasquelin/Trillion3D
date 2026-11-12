@@ -72,7 +72,7 @@ function drawDof(
     reduced && upsampleGroup(device, reduced.host, reduced.set!, reduced.cam),
   )
   frame.layersComposed ||= !!layers
-  if (made.stale) targets.tablesBuilt(plan.bokeh)
+  if (made.stale) targets.tablesBuilt(encoder, plan.bokeh)
   state.drew = true
   markDrawn(mine, plan, frame)
   return output

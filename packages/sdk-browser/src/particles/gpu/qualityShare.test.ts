@@ -1,7 +1,7 @@
 // An effect's rate at the world's effects quality (`qualityShare.ts`), as Niagara's emitter
 // scalability scales its spawn count by quality level: the world sets each pool's level at its
-// frames, the step spawns its share of the rate — seen or not, culled none —, and a wrong share
-// refuses its pool by name, told once.
+// frames, the step spawns its share of the rate — seen or not, culled none —, the one the emitter
+// was made or updated with, and a wrong share refuses its pool by name, told once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
@@ -16,7 +16,8 @@ import type { QualityLevel } from '../../../../sdk-core/src/runtime/qualityLevel
 import type { BeforeFrameInfo } from '../../session/world/frames/frames.ts'
 import { createParticleSet } from '../emitterSet.ts'
 import { STEP } from './stepLayout.ts'
-import { rateShare } from './qualityShare.ts'
+import { shareInto } from './qualityShare.ts'
+import { ringOf } from './poolStep.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
 import { WorldClock } from '../../session/world/frames/worldClock.ts'
 
@@ -82,14 +83,30 @@ test("a burst spawns its share at the world's effects level, rounded down, one a
 })
 
 test('culled it spawns nothing whatever its share; a wrong share spawns nothing', () => {
-  const { pool } = new ParticleEmitter({ capacity: 8, qualityShare: SHARE })
+  const { pool } = new ParticleEmitter({ capacity: 8, qualityShare: SHARE }),
+    ring = ringOf(pool)
+  const share = () => (shareInto(ring, pool), ring.share)
   pool.effects = 'balanced'
-  assert.equal(rateShare(pool), 0.5)
+  assert.equal(share(), 0.5)
   pool.culled = true
-  assert.equal(rateShare(pool), 0)
+  assert.equal(share(), 0)
   pool.culled = false
   pool.respawn({ ...pool.spawn, qualityShare: { balanced: Number.NaN } }, false)
-  assert.equal(rateShare(pool), 0)
+  assert.equal(share(), 0)
+})
+
+test('the rate’s share is the one the emitter was made or updated with, not one written into its record after', () => {
+  const shares = { balanced: 0.5 }
+  const emitter = new ParticleEmitter({ capacity: 8, qualityShare: shares }),
+    { pool } = emitter,
+    ring = ringOf(pool)
+  const share = () => (shareInto(ring, pool), ring.share)
+  pool.effects = 'balanced'
+  assert.equal(share(), 0.5)
+  shares.balanced = 0.25
+  assert.equal(share(), 0.5, 'written into, no update')
+  emitter.update({ qualityShare: shares })
+  assert.equal(share(), 0.25, 'given again by an update')
 })
 
 test('a wrong share refuses its pool by name, told once, as the device refuses one past its binding', async () => {

@@ -7,6 +7,7 @@ import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { GraphStore } from '../../../../../sdk-core/src/world/material/graph/graph.ts'
+import { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/api.ts'
 import { GraphInstance } from '../../../../../sdk-core/src/world/material/graph/instance.ts'
 import { collectionSlot } from '../../../../../sdk-core/src/world/material/graph/collections.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
@@ -266,6 +267,34 @@ test('a thousand instances are kept over one copy of their parent: no node added
     held[0].parent,
     'the parent written since: a copy of it as it is now',
   )
+})
+
+test('a saved graph of three numbers on a parameter of four, and another of the same program, are written in place as they were saved', () => {
+  const saved = (tint: number[]) =>
+    MaterialGraph.fromJSON({
+      domain: 'surface',
+      nodes: [
+        {
+          id: 0,
+          kind: 'vectorParameter',
+          props: { name: 'tint', value: [1, 0.9, 0.7, 1] },
+          inputs: {},
+        },
+      ],
+      outputs: { baseColor: { node: 0, output: 0 } },
+      values: { tint },
+    })
+  const table = createWorldMaterials()
+  const lamp = material.meshStandard({ graph: saved([1, 0.5, 0.2]) })
+  const entry = table.entryOf(lamp)
+  lamp.graph = saved([0.2, 0.5, 1])
+  assert.equal(table.entryOf(lamp), entry, 'read again in place, never refused')
+  assert.deepEqual(
+    entry.material.graph!.values.get('tint'),
+    [0.2, 0.5, 1],
+    'the copy holds its numbers',
+  )
+  assert.deepEqual(table.takeRepainted(), [{ entry, values: true }])
 })
 
 test('a collection written each frame refreshes the open session with its values: never a seat nor a reopen', async (t) => {

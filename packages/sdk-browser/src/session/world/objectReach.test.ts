@@ -41,9 +41,9 @@ test('the switches hold their defaults, refuse what they cannot hold, and a copy
     node.maxDrawDistance,
   ]
   assert.deepEqual(read(), [true, true, true, 0])
-  assert.throws(() => (node.visibleInRayTracing = 1 as never), RangeError)
-  assert.throws(() => (node.maxDrawDistance = -1), RangeError)
-  assert.throws(() => (node.maxDrawDistance = Infinity), RangeError)
+  assert.throws(() => (node.visibleInRayTracing = 1 as never), TypeError)
+  assert.throws(() => (node.maxDrawDistance = -1), TypeError)
+  assert.throws(() => (node.maxDrawDistance = Infinity), TypeError)
   assert.deepEqual(read(), [true, true, true, 0], 'a refused write changes nothing')
   node.visibleInReflections = false
   node.visibleInRayTracing = false

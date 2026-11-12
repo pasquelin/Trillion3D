@@ -175,11 +175,14 @@ export interface EngineSceneUpdates extends PlacementGrowth {
    *  `values` false when only their textures moved — a picture, a sampling, a placement —: the
    *  frame follows those itself, and nothing a value feeds, a page-table row, is written again.
    *  `alpha` when surfaces changed alpha mode or cutoff, a class change the engine said it takes
-   *  (`materialClassRefusal`): their drawables go to the family the open would give them, and
-   *  what their cutout shadowed is drawn again. */
+   *  (`materialClassRefusal`): their drawables go to the family the open would give them — one
+   *  moved into or out of the blended pass joins the session again in it, drawn in its old one
+   *  until it has joined (`append/classMove.ts`) —, and what their cutout shadowed is drawn
+   *  again. */
   refreshMaterials(values?: boolean, alpha?: AlphaChange): void
   /** Why the engine cannot move these surfaces from `from` to `to` inside the session, `undefined`
-   *  when it can; asked before any write. */
+   *  when it can; asked before any write. A refusal the engine meets only as the drawables join
+   *  their new pass is said on its diagnostic channel, the old pass kept. */
   materialClassRefusal(alpha: AlphaChange): string | undefined
   /** The source meshes of `assignment` wear its surface from now on, one their owner keeps
    *  (#847): their records follow it, before `refreshMaterials(true, assignment)`; a mesh no

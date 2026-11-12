@@ -1,6 +1,6 @@
 import { CallGraph, assertSavable } from './calls.ts'
 import { functionsFromJSON, functionsToJSON } from './functions.ts'
-import { ownParameter, type GraphData, type Pin } from './graph.ts'
+import { HOLD_VALUE, ownParameter, type GraphData, type Pin } from './graph.ts'
 import { flattenClosures } from './closureFlatten.ts'
 import { MAX_CLOSURES, assertClosureTree, type ClosureOutput, type Operand } from './closures.ts'
 import { isGraphDomain } from './outputs.ts'
@@ -64,8 +64,9 @@ export class MaterialGraph extends CallGraph {
     }
   }
 
-  /** A graph made again from `data`, every node and wire checked as when it was made; a collection
-   *  it reads that is made gives its live value over the one saved (`followCollection`). */
+  /** A graph made again from `data`, every node and wire checked as when it was made, the values
+   *  written to its parameters held as they were saved, drawn as they were; a collection it reads
+   *  that is made gives its live value over the one saved (`followCollection`). */
   static fromJSON(data: GraphData) {
     if (!data || !isGraphDomain(data.domain) || !Array.isArray(data.nodes))
       throw graphError('not a saved graph')
@@ -73,7 +74,7 @@ export class MaterialGraph extends CallGraph {
     graph.replay(functionsFromJSON(data.functions), data.nodes)
     for (const [name, pin] of Object.entries(data.outputs ?? {})) graph.output(name, pin)
     if (data.closures) graph.restoreClosures(data.closures)
-    for (const [name, value] of Object.entries(data.values ?? {})) graph.set(name, value)
+    for (const [name, value] of Object.entries(data.values ?? {})) graph[HOLD_VALUE](name, value)
     graph.followCollections()
     return graph
   }
@@ -92,7 +93,7 @@ export class MaterialGraph extends CallGraph {
     if (this.closureRoot !== undefined)
       graph.restoreClosures({ nodes: this.closureNodes, root: this.closureRoot })
     // Its own numbers: a vector the page writes in place is not written in the copy.
-    for (const [name, value] of this.values) graph.set(name, ownParameter(value))
+    for (const [name, value] of this.values) graph[HOLD_VALUE](name, ownParameter(value))
     graph.signedAs(this)
     return graph
   }

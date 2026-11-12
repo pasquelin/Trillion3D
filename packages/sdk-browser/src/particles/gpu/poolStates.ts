@@ -1,8 +1,10 @@
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 
-const moving = (pool: ParticlePool) => pool.moving
 /** True while one of `pools` moves: the image changes, and is not held. */
-export const anyMoving = (pools?: readonly ParticlePool[]) => !!pools?.some(moving)
+export function anyMoving(pools?: readonly ParticlePool[]) {
+  for (let at = 0; pools && at < pools.length; at++) if (pools[at].moving) return true
+  return false
+}
 
 /**
  * Each pool's GPU state: `of` makes a pool's state the first time it moves, `drop` gives one back,
@@ -39,7 +41,7 @@ export function createPoolStates<State>(
     /** Frees the state of every pool not among `pools`, the world's on this image. */
     keep(pools: readonly ParticlePool[]) {
       let held = 0
-      for (const pool of pools) if (made.has(pool)) held++
+      for (let at = 0; at < pools.length; at++) if (made.has(pools[at])) held++
       if (made.size > held) release(pools)
     },
     dispose: () => release([]),

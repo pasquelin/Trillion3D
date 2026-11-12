@@ -338,6 +338,39 @@ export function writeDividedVector3(out: NumberSink, at: number, x: number, y: n
   out[at + 2] = z / length
 }
 
+/** `writeDividedVector3` of the vector at `v[vAt]`, each component negated where `negated` (a
+ *  unary minus: a NaN's sign flips as it would), its bits for every input. The three are read here,
+ *  before the first write, so `out` may be `v`: a frame's path hands no number to a call — V8 boxes
+ *  one a call it does not inline takes —, and only the far branch of the length rule calls
+ *  `hypot3`, as `length3OfSquared` does. */
+export function writeDividedVector3From(
+  out: NumberSink,
+  at: number,
+  v: ArrayLike<number>,
+  vAt: number,
+  negated = false,
+) {
+  let x = v[vAt],
+    y = v[vAt + 1],
+    z = v[vAt + 2]
+  if (negated) {
+    x = -x
+    y = -y
+    z = -z
+  }
+  const s = x * x + y * y + z * z
+  if (s === 1) {
+    out[at] = x
+    out[at + 1] = y
+    out[at + 2] = z
+    return
+  }
+  const length = (s < NORMAL_SQUARES || s === Infinity ? +hypot3(x, y, z) : Math.sqrt(s)) || 1
+  out[at] = x / length
+  out[at + 1] = y / length
+  out[at + 2] = z / length
+}
+
 /**
  * The vector at `v[vAt]` made unit into `out` at `outAt`, or zero when its squared length is below
  * `minLengthSq`: `sq = x·x + y·y + z·z`, then each component times `1 / Math.sqrt(sq)` — the bits of

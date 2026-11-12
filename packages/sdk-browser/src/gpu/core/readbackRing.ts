@@ -280,13 +280,13 @@ export function createReadbackRing<T = number>(
     bytes: 0,
     take(tag, bytes = options.bytes) {
       if (state.destroyed) return undefined
-      const last = chain ? undefined : pending.pop()
+      // Read in place: popped and pushed again, the list gives its store back and takes another.
+      const last = chain ? undefined : pending[pending.length - 1]
       if (last && last.buffer.size >= bytes) {
         last.tag = tag as T
-        pending.push(last)
         return last.buffer
       }
-      if (last) free.push(last)
+      if (last) free.push(pending.pop()!)
       const staging = freeOf(bytes)
       if (!staging) return undefined
       staging.tag = tag as T

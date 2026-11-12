@@ -56,6 +56,9 @@ export interface ExplorerRuleApi {
    *  an instanced skinned object is drawn in its rest pose and how the scene's animation banks
    *  play their tracks. */
   setAnimation: FamilyWriter<'animation'>
+  /** Writes the foliage's setting `field` (`foliageOptions.ts`): the share of the copies that
+   *  scale with the density drawn, and the scale of a terrain's grass's density. */
+  setFoliage: FamilyWriter<'foliage'>
   /** Writes the shading's setting `field` (`shadingOptions.ts`): how the shading bins hold each
    *  material class's pixels. */
   setShading: FamilyWriter<'shading'>

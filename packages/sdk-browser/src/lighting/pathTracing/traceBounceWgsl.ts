@@ -8,7 +8,15 @@ import { strongIntegerHash } from '../sobolScramblingWgsl.ts'
 import { pixelToNdc, unprojectPoint } from '../../../../math/src/wgsl/projection.ts'
 import { SCENE_MASK_END, sceneMaskWgsl } from '../rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneHitCornersWgsl } from '../rays/sceneTrace/sceneHitCornersWgsl.ts'
-import { PT_HIT_KIND, PT_HIT_WGSL } from './hitRecordWgsl.ts'
+import {
+  PT_COPY_HIT_WGSL,
+  PT_COPY_STORE_TEXT,
+  PT_COPY_VEC_WGSL,
+  PT_HIT_KIND,
+  PT_HIT_WGSL,
+  ptHitCopyText,
+} from './hitRecordWgsl.ts'
+import { SCENE_COPY_WGSL } from '../rays/sceneTrace/sceneCopyWgsl.ts'
 import { PT_T_MAX_WGSL } from './lightsWgsl.ts'
 import { PT_AIR_FLAG } from './airMediumWgsl.ts'
 import { PT_AIR_WGSL, PT_GROUND_CLASS } from './airWgsl.ts'
@@ -35,21 +43,25 @@ export const PT_TRACE_STAGE_BINDINGS = {
  * surfaces off, traces nothing and ends the path; where the air is traced the ray goes through it up to the nearest of the surface and the planet, through the clouds in the way too where they are traced (`clouds`, `ptVolumeTrack`), the throughput the walk begins with kept for the lamps' light of the volume (`PtPath.segment`, `pathTracingVolumeMISMode`); bounce 0 sends the camera's ray through the pixel point the path's jitter gives, ignoring the back faces of the surfaces as the raster does (the view of the kind of hit keeps them); every ray goes through the scene (`stTrace`, asking the barycentric
  * weights) and what it meets is given its attributes at the point (`stHitSurface`: texture coordinate, shading normal, vertex colour; the material is read at the finest of its textures, as the reference reads it with no derivative) and the surface its placement wears (`ptPlacements`, `PT_PLACEMENT_WORDS` a placement, its class by whether the triangle has attributes). A ray that meets
  * nothing escapes. Only the camera's ray meets a sky mesh (`ST_MEET_SKY`): the rays of the later bounces and the shadow rays go through it, to the sky light and to the miss, so the sky is not counted twice; none follows `rayTracingExcludeSky` (`ST_PATH_RAY`).
+ * Where the session draws copies of models' instances whose graphs read them (`copies`), a hit also carries its copy's random number and fade from the eye
+ * (`stCopyOf`, measured to the centre of the whole copy as the raster's resolve measures it), past its record (`PT_COPY_HIT_WGSL`); a session that draws none
+ * runs this program without a word of them.
  */
 export const PT_TRACE_BOUNCE_WGSL = (
   scene: { group: number; first: number },
   programs: SceneMaskPrograms = NO_SCENE_MASKS,
   clouds = false,
+  copies = false,
 ) =>
   wgslBlock(
-    `PT_TRACE_BOUNCE_WGSL(${scene.group},${scene.first},${sceneMaskKey(programs)}${clouds ? ',clouds' : ''})`,
+    `PT_TRACE_BOUNCE_WGSL(${scene.group},${scene.first},${sceneMaskKey(programs)}${clouds ? ',clouds' : ''}${copies ? ',copies' : ''})`,
     [
       PT_VIEW_WGSL,
       PT_ROUND_WGSL,
       PT_VIEW_FLAGS_WGSL,
       strongIntegerHash,
       PT_STATE_WGSL,
-      PT_HIT_WGSL,
+      ...(copies ? [PT_COPY_HIT_WGSL, PT_COPY_VEC_WGSL, SCENE_COPY_WGSL] : [PT_HIT_WGSL]),
       PT_T_MAX_WGSL,
       PT_AIR_WGSL,
       ...(clouds ? [PT_CLOUD_MARCH_WGSL] : []),
@@ -72,7 +84,7 @@ fn ptCameraOrigin(at:vec2f)->vec3f{
 }
 fn ptStoreHit(index:u32,h:PtHit){
  let words=ptPackHit(h);
- for(var k=0u;k<6u;k++){ptHits[index*6u+k]=words[k];}
+ for(var k=0u;k<6u;k++){ptHits[index*6u+k]=words[k];}${copies ? PT_COPY_STORE_TEXT : ''}
 }
 /** The hit of a path that has ended: nothing, which the shade and the finish of the bounce leave alone. */
 fn ptEndHit(index:u32){
@@ -147,7 +159,7 @@ fn ptTraceBounce(path:ptr<function,PtPath>,bounce:u32,pixel:vec2i,index:u32){
  let at=hit.placement*${PT_PLACEMENT_WORDS}u;
  h.material=ptPlacements[at];
  h.flags=select(ptPlacements[at+2u],ptPlacements[at+1u],h.attributed);
- h.classKey=select(ptPlacements[at+4u],ptPlacements[at+3u],h.attributed);
+ h.classKey=select(ptPlacements[at+4u],ptPlacements[at+3u],h.attributed);${copies ? ptHitCopyText('stCopyOf(hit.placement)') : ''}
  // The views whose value only the trace knows keep it in the row flags and are shaded as no class: the hash of the instance (with the triangle's or the record's), or the object's lighting channels.
  let capture=ptCapture();
  if(capture!=0u){

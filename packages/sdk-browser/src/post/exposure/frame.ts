@@ -152,8 +152,9 @@ export function exposureChanged(rt: WebgpuPagesRuntime) {
  * into the composition's uniform (`createExposureMeter`). `scene` is the chain begun on the image
  * (`beginFinishScene`), whose half-size image the histogram reads and the basic method draws its
  * grid from. Nothing for an unlit view or one
- * the diagnostics show in raw values (`raw`). While the measure's programs are not compiled the
- * image is shown at the exposure the CPU knows over the pre-exposure (`PreExposure.shown`). The meter is made at the first image that
+ * the diagnostics show in raw values (`raw`). With no scene, or while the measure's programs are not
+ * compiled, the image is shown at the exposure the CPU knows over the pre-exposure
+ * (`PreExposure.shown`), which the meter keeps as what it was shown at (`unmeasured`). The meter is made at the first image that
  * needs it. `settings` are the image's (`exposureSettings`), read once for the finishing as well;
  * `pre` its pre-exposure (`preExposureOf`).
  */
@@ -187,4 +188,5 @@ export function encodeExposure(
   else if (rt.views.active.overrides.mean) meter.show(encoder, gpu.deferred.uniform, EXPOSURE_AT)
   else if (scene && exposureProgramsReady(device, basic))
     meter.encode(encoder, meterInput, gpu.deferred.uniform, EXPOSURE_AT)
+  else meter.unmeasured(encoder, pre.shown)
 }

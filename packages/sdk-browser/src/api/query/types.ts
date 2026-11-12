@@ -2,6 +2,7 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { PlacementOf } from '../../placement/rows/rows.ts'
 import type { JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
+import type { GuideHandle } from '../../guides/guideSet.ts'
 
 /** Where a ray meets what the world draws (`world.raycast`): the object hit, the world point and the
  *  surface's normal there, how far along the ray, and which drawn triangle. */
@@ -22,6 +23,24 @@ export interface Intersection {
   instanceId?: number
   /** For what a partition or a world's HLOD draws, the HLOD cell hit and the level it draws as. */
   hlod?: HlodHit
+}
+
+/** Where a canvas point meets a guide (`world.raycast` asked its `guides`): the guide, which part
+ *  of it, the world point and how far along the ray. Told from a scene's hit by `guide`. */
+export interface GuideIntersection {
+  /** The guide met: the handle `guides.lines`, `points` or `add` answered. */
+  guide: GuideHandle
+  /** The node of the object `guides.add` drew whose mesh the part met is of — of a helper, of a
+   *  page's mesh drawn as faces —; `null` for a guide `lines` or `points` drew. */
+  object: Object3D | null
+  /** The segment, dot or triangle met, its rank among those `object`'s mesh draws, or among those
+   *  of `positions` — two ends a segment, one position a dot. */
+  index: number
+  /** The world point met: where the ray meets a face, else the point of the line or the dot
+   *  nearest the ray. */
+  point: Vector3
+  /** How far along the ray `point` lies, world units. */
+  distance: number
 }
 
 /** The HLOD cell a hit lies in (`WorldRoots.chain`, its rank there) and the level it draws as, the

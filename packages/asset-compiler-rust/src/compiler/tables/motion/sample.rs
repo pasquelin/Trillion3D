@@ -21,10 +21,10 @@ pub(super) type Trs = ([f64; 3], [f64; 4], [f64; 3]);
 /// `PATHS` order, each none where the clip leaves that part to the node's rest pose.
 pub(super) type Posed<'c> = [Option<&'c Channel>; POSE_PATHS];
 
-/// A clip read for sampling: its channels, each read once from its sampler's accessors, the
-/// channels posing each node it moves (by rank among `channels`), its duration — its last key
-/// over every channel, as the runtime measures a clip — and the rate its bank samples it at
-/// (`bake_rate`).
+/// A clip read for sampling: its channels that move a node, each read once from its sampler's
+/// accessors (`channels.rs`), the channels posing each node it moves (by rank among
+/// `channels`), its duration — the clip's length (`Channels::last`), as the runtime measures a
+/// clip — and the rate its bank samples it at (`bake_rate`).
 pub(super) struct Clip {
     channels: Vec<Channel>,
     posing: BTreeMap<usize, [Option<usize>; POSE_PATHS]>,
@@ -37,7 +37,8 @@ impl Clip {
     /// a key — three for `CUBICSPLINE`: in-tangent, value, out-tangent — and at least one key.
     pub(super) fn read(g: &Value, bin: &[u8], rank: usize) -> Result<Self> {
         let animation = item(values(g, "animations")?, rank, "animation")?;
-        let channels = super::channels(g, bin, animation, values(g, "nodes")?.len())?;
+        let read = super::channels(g, bin, animation, values(g, "nodes")?.len())?;
+        let channels = read.moving;
         let mut posing = BTreeMap::<usize, [Option<usize>; POSE_PATHS]>::new();
         for (at, channel) in channels.iter().enumerate() {
             if channel.path >= POSE_PATHS {
@@ -54,8 +55,7 @@ impl Clip {
             }
             posing.entry(channel.node).or_default()[channel.path] = Some(at);
         }
-        let last = channels.iter().filter_map(|channel| channel.times.last());
-        let duration = last.map(|&time| f64::from(time)).fold(0.0, f64::max);
+        let duration = f64::from(read.last);
         Ok(Self {
             channels,
             posing,
@@ -171,4 +171,48 @@ pub(super) fn local((translation, rotation, scale): &Trs, posed: &Posed, t: f64)
         turned.unwrap_or(*rotation),
         three(scaled, *scale),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// A document of one node and one clip, whose one channel aimed at `target` translates from 0
+    /// to 1.5 s, and its binary.
+    fn one_channel(target: Value) -> (Value, Vec<u8>) {
+        let floats: [f32; 8] = [0.0, 1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+        let bin: Vec<u8> = floats.iter().flat_map(|f| f.to_le_bytes()).collect();
+        let g = json!({
+            "nodes": [{}],
+            "bufferViews": [
+                {"buffer": 0, "byteOffset": 0, "byteLength": 8},
+                {"buffer": 0, "byteOffset": 8, "byteLength": 24}
+            ],
+            "accessors": [
+                {"bufferView": 0, "componentType": 5126, "type": "SCALAR", "count": 2},
+                {"bufferView": 1, "componentType": 5126, "type": "VEC3", "count": 2}
+            ],
+            "animations": [{"samplers": [{"input": 0, "output": 1}],
+                "channels": [{"sampler": 0, "target": target}]}]
+        });
+        (g, bin)
+    }
+
+    // Behaviour: a channel of no node (glTF's `target.node` undefined: a clip of events the
+    // engine's glTF export wrote) poses no node of a bank's clip, its last key the clip's duration
+    // all the same, as the tables read it; one aimed at the node poses it.
+    #[test]
+    fn a_channel_of_no_node_poses_nothing_and_keeps_the_duration() {
+        let cases = [
+            (json!({"path": "translation"}), false),
+            (json!({"node": 0, "path": "translation"}), true),
+        ];
+        for (target, poses) in cases {
+            let (g, bin) = one_channel(target.clone());
+            let clip = Clip::read(&g, &bin, 0).expect("the clip read");
+            assert_eq!(clip.posed(0).is_some(), poses, "{target}");
+            assert_eq!(clip.duration, 1.5, "{target}");
+        }
+    }
 }

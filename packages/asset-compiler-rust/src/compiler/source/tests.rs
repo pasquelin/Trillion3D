@@ -49,6 +49,18 @@ fn glb_parts_locate_the_bin_and_refuse_a_wrong_length() {
     );
 }
 
+// A GLB container of another version than 2 is refused as a glTF document of a version the reader
+// does not take (`UNSUPPORTED_VERSION`, T3D-E103), never as a manifest's format
+// (`UNSUPPORTED_FORMAT`, T3D-E009), whose message names the source folder's `manifest.json`.
+#[test]
+fn a_glb_of_another_container_version_is_refused_as_a_version() {
+    let mut bytes = encode_glb(&json!({"buffers":[{"byteLength":4}]}), &[5, 6, 7, 8]);
+    bytes[4..8].copy_from_slice(&1u32.to_le_bytes());
+    let refusal = parse_glb_parts(&bytes).unwrap_err();
+    assert_eq!(refusal.code, "UNSUPPORTED_VERSION", "{}", refusal.message);
+    assert!(refusal.message.ends_with("got 1"), "{}", refusal.message);
+}
+
 #[test]
 fn multiple_buffers_still_pack_and_validate_embedded_length() {
     let g = json!({"buffers":[{"byteLength":4},{"uri":"next.bin","byteLength":4}]});

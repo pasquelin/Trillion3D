@@ -2,10 +2,17 @@
 //! weights and targets, and the scene tables carry its skin and its clip, so the runtime deforms
 //! it on the GPU without reading the scene's binary.
 use super::*;
+use crate::tests::scene::clip_length::tables_told;
 use crate::tests::scene::scene_tables::tables_of;
 
 /// Appends `values` to the fixture's binary as one view and one accessor of `kind`.
-fn push(gltf: &mut Value, bin: &mut Vec<u8>, values: &[f32], kind: &str, count: usize) -> usize {
+pub(in crate::tests) fn push(
+    gltf: &mut Value,
+    bin: &mut Vec<u8>,
+    values: &[f32],
+    kind: &str,
+    count: usize,
+) -> usize {
     let offset = bin.len();
     for value in values {
         bin.extend_from_slice(&value.to_le_bytes());
@@ -102,6 +109,169 @@ fn a_skinned_morphed_animated_primitive_is_paged_and_its_motion_tabled() {
         channel["values"][5],
         json!(0.70710677),
         "the shortest decimal of the f32"
+    );
+    fs::remove_dir_all(root).expect("cleanup");
+}
+
+/// The table of a clip's events both sides read, the compiler here and the glTF export
+/// (`gltfAnimationEvents.test.ts`): each entry, why one is left out, the tables' list, the
+/// export's.
+fn clip_events_table() -> Value {
+    serde_json::from_str(include_str!(
+        "../../../../../tests/fixtures/clip-events/inputs.json"
+    ))
+    .expect("the clip events' table")
+}
+
+// Behaviour: a clip's events, as its animation's `extras.events` lays them (Unreal's notifies: a
+// name, a time, a duration for a notify state), reach the scene tables by time, a window's
+// duration kept and a zero or `null` one dropped, one past the clip's last key moved onto it
+// (Unreal's `ClampNotifiesAtEndOfSequence`), an event at −0 one at 0 in the file's order; one laid
+// out otherwise — a name that is no text or none, a time that is no number of 0 s or more, a
+// duration that is none, an entry that is no object — is left out and told on the tables' event,
+// the clip, its other events and the job going on: each entry of the table the export reads too.
+// A clip with none carries no list, nor one whose list is no list (told) or `null` (untold).
+#[test]
+fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() {
+    let table = clip_events_table();
+    let (root, mut options) = fixture();
+    options.scope = "full".into();
+    let mut bin = fs::read(options.source.join("mesh.bin")).expect("read bin");
+    let mut gltf = read_gltf(&options);
+    // A last key no f32 holds exactly: the tables' shortest decimal of it is the clip's length.
+    let times = push(&mut gltf, &mut bin, &[0.0, 1.2], "SCALAR", 2);
+    let moves = push(&mut gltf, &mut bin, &[0., 0., 0., 0., 1., 0.], "VEC3", 2);
+    gltf["buffers"][0]["byteLength"] = json!(bin.len());
+    fs::write(options.source.join("mesh.bin"), &bin).expect("write bin");
+    gltf["nodes"]
+        .as_array_mut()
+        .expect("nodes")
+        .push(json!({"name": "hip"}));
+    // The fixture declares no scene: its roots said outright, the hip the clips move among them — a
+    // node the scene does not reach names no node in a split's tables (`renumber`).
+    gltf["scenes"] = json!([{"nodes": [0, 1, 2]}]);
+    let clip = |name: &str, extras: Value| {
+        json!({"name": name, "samplers": [{"input": times, "output": moves}],
+            "channels": [{"sampler": 0, "target": {"node": 2, "path": "translation"}}],
+            "extras": extras})
+    };
+    let inputs = table["inputs"].as_array().expect("inputs");
+    let events: Vec<Value> = inputs.iter().map(|row| row["event"].clone()).collect();
+    assert_eq!(
+        table["length"],
+        json!(1.2),
+        "the clip's length the table is written for"
+    );
+    gltf["animations"] = json!([
+        clip("walk", json!({"events": events})),
+        clip("idle", json!({})),
+        clip("run", json!({"events": {"name": "step"}})),
+        clip("rest", json!({"events": null})),
+    ]);
+    write_gltf(&options, &gltf, Some(&bin));
+    let (tables, told) = tables_told(&options);
+    assert_eq!(tables["version"], json!(12), "the tables that carry events");
+    let walk = &tables["animations"][0]["events"];
+    assert_eq!(walk, &table["tables"], "the table's list, in its order");
+    let nought = (walk.as_array().expect("events").iter())
+        .find(|event| event["name"] == "nought")
+        .and_then(|event| event["time"].as_f64());
+    assert_eq!(
+        nought.map(f64::is_sign_positive),
+        Some(true),
+        "−0 written 0"
+    );
+    for (rank, why) in [
+        (1, "a clip with none"),
+        (2, "a list that is none"),
+        (3, "a null list"),
+    ] {
+        assert!(tables["animations"][rank].get("events").is_none(), "{why}");
+    }
+    let warnings = (told.iter())
+        .filter(|warning| warning["code"] == "ANIMATION_EVENT_IGNORED")
+        .map(|warning| warning["message"].clone())
+        .collect::<Vec<_>>();
+    let mut expected: Vec<Value> = (inputs.iter().enumerate())
+        .filter_map(|(at, row)| {
+            let why = row["told"].as_str()?;
+            Some(json!(format!(
+                "animation 0 (\"walk\"): extras.events[{at}] {why}: left out"
+            )))
+        })
+        .collect();
+    expected.push(json!(
+        "animation 2 (\"run\"): extras.events is not a list: left out"
+    ));
+    assert_eq!(
+        warnings, expected,
+        "each entry left out told, the null list untold"
+    );
+    fs::remove_dir_all(root).expect("cleanup");
+}
+
+// A channel of no node (glTF's `target.node` undefined, what the engine's glTF export writes for a
+// clip of events alone) is no channel of the tables, its last key the clip's `length` and the
+// bound of its events; a clip of a channel on a node, as ever.
+#[test]
+fn a_channel_of_no_node_keeps_the_clip_length_and_is_no_channel() {
+    let (root, mut options) = fixture();
+    options.scope = "full".into();
+    let mut bin = fs::read(options.source.join("mesh.bin")).expect("read bin");
+    let mut gltf = read_gltf(&options);
+    let times = push(&mut gltf, &mut bin, &[0.0, 1.2], "SCALAR", 2);
+    let rest = push(&mut gltf, &mut bin, &[0., 0., 0., 0., 0., 0.], "VEC3", 2);
+    gltf["buffers"][0]["byteLength"] = json!(bin.len());
+    fs::write(options.source.join("mesh.bin"), &bin).expect("write bin");
+    let clip = |name: &str, target: Value| {
+        json!({"name": name, "samplers": [{"input": times, "output": rest}],
+            "channels": [{"sampler": 0, "target": target}],
+            "extras": {"events": [{"name": "land", "time": 1.1}, {"name": "end", "time": 2}]}})
+    };
+    gltf["animations"] = json!([
+        clip("events", json!({"path": "translation"})),
+        clip("moving", json!({"node": 0, "path": "translation"})),
+    ]);
+    write_gltf(&options, &gltf, Some(&bin));
+    let tables = tables_of(&options);
+    let events = json!([{"name": "land", "time": 1.1}, {"name": "end", "time": 1.2}]);
+    let held = &tables["animations"][0];
+    assert_eq!(held["channels"], json!([]), "no channel of it");
+    assert_eq!(held["length"], json!(1.2), "its last key the clip's length");
+    assert_eq!(held["events"], events, "the bound of its events");
+    let moving = &tables["animations"][1];
+    assert_eq!(
+        moving["channels"].as_array().map(Vec::len),
+        Some(1),
+        "a channel"
+    );
+    assert!(moving.get("length").is_none(), "as long as its last key");
+    assert_eq!(moving["events"], events);
+    fs::remove_dir_all(root).expect("cleanup");
+}
+
+// A key time that is no number, in a channel that moves a node, refuses the job by the name of what
+// it read — the sampler's key times (`NONFINITE_ATTRIBUTE`, `sampler.input`), not a vertex
+// position —; no clip is tabled whose length would read 0 and pull its events there.
+#[test]
+fn a_key_time_that_is_no_number_is_refused_by_its_name() {
+    let (root, mut options) = fixture();
+    options.scope = "full".into();
+    let mut bin = fs::read(options.source.join("mesh.bin")).expect("read bin");
+    let mut gltf = read_gltf(&options);
+    let times = push(&mut gltf, &mut bin, &[0.0, f32::INFINITY], "SCALAR", 2);
+    let moves = push(&mut gltf, &mut bin, &[0.0; 6], "VEC3", 2);
+    gltf["buffers"][0]["byteLength"] = json!(bin.len());
+    fs::write(options.source.join("mesh.bin"), &bin).expect("write bin");
+    gltf["animations"] = json!([{"name": "walk", "samplers": [{"input": times, "output": moves}],
+        "channels": [{"sampler": 0, "target": {"node": 0, "path": "translation"}}],
+        "extras": {"events": [{"name": "land", "time": 1}]}}]);
+    write_gltf(&options, &gltf, Some(&bin));
+    let error = compile(&options, |_| {}).expect_err("a key time of no number");
+    assert_eq!(error.code, "NONFINITE_ATTRIBUTE", "{error:?}");
+    assert!(
+        error.message.contains("sampler.input is not finite"),
+        "{error:?}"
     );
     fs::remove_dir_all(root).expect("cleanup");
 }
