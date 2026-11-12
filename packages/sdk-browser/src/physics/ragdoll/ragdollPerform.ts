@@ -72,6 +72,7 @@ const BITS = {
   floating: RAGDOLL_STATUS.floating,
   hanging: RAGDOLL_STATUS.hanging,
   pulled: RAGDOLL_STATUS.pulled,
+  broken: RAGDOLL_STATUS.broken,
 } as const satisfies Record<Exclude<RagdollState, 'standing' | 'animated'>, number>
 /** What a body on its feet is not. */
 const DOWN = RAGDOLL_STATUS.fallen | RAGDOLL_STATUS.lost | RAGDOLL_STATUS.kneeling
