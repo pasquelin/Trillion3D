@@ -160,7 +160,9 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * (`preparing`) the first image waits for the kinds of the effect chain and the compositions that
  * finish it too, drawn whole; one that a stand-in draws the same image without, or that only a later
  * image binds, is started by each frame entry, no frame held, and by prepare once every program the
- * first image binds landed (`startProgramsAhead`). Every ask is keyed by the options and what the
+ * first image binds landed (`startProgramsAhead`). After prepare, the classes writing the emission
+ * layer and the programs an effect pass needs are started, not asked: the image is drawn without
+ * them until they landed, then with them, never held. Every ask is keyed by the options and what the
  * scene holds, never by what is in view: prepare asks them the same way before the first frame, and
  * a frame after the first image finds them asked (`../../session/world/programsAhead.test.ts`). A
  * session lost, or not prepared, asks nothing.
