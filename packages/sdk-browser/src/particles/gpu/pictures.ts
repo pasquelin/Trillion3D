@@ -5,12 +5,14 @@
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 import type { HostImage } from '../../../../sdk-core/src/contracts/hostImage.ts'
 import { drawImageLevels, heldImageTexture } from '../../post/filters/heldImage.ts'
-import { filterPrograms } from '../../post/filters/filterPrograms.ts'
+import { filterPrograms, type FilterPairs } from '../../post/filters/filterPrograms.ts'
 import { mipLevelCountFor } from '../../materials/texture/tiles.ts'
 import { PARTICLE_DRAW_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 /** The format a picture is held in: display colours read as linear light, a straight opacity. */
 const PICTURE_FORMAT: GPUTextureFormat = 'rgba8unorm-srgb'
+/** The program that draws a picture's levels, asked at every image a pool has a picture. */
+const HALVE: FilterPairs = [['halve', PICTURE_FORMAT]]
 
 /** What a pool's draw keeps of its picture: the picture it named, and its view once it is ready. */
 export type PictureHold = { pictureOf?: HostImage; picture?: GPUTextureView }
@@ -52,7 +54,7 @@ export function createParticlePictures(device: GPUDevice, fail: (error: unknown)
     const levels = mipLevelCountFor(image.width, image.height),
       texture = picture.held.of(image, levels)
     if (!drawImageLevels(device, encoder, texture, levels, PICTURE_FORMAT, PARTICLE_DRAW_PASS))
-      return void filterPrograms(device).ask([['halve', PICTURE_FORMAT]])
+      return void filterPrograms(device).ask(HALVE)
     return (picture.view = texture.createView())
   }
   return {
@@ -73,8 +75,8 @@ export function createParticlePictures(device: GPUDevice, fail: (error: unknown)
     /** Asks the program that draws the pictures' levels off the frame, where one of `pools` has a
      *  picture: the frame entry's, the image held until it lands. */
     ask(pools: readonly ParticlePool[]) {
-      for (const pool of pools)
-        if (pool.spawn.flipbook) return filterPrograms(device).ask([['halve', PICTURE_FORMAT]])
+      for (let at = 0; at < pools.length; at++)
+        if (pools[at].spawn.flipbook) return filterPrograms(device).ask(HALVE)
     },
     /** Gives `kept`'s picture back. */
     forget(kept: PictureHold) {

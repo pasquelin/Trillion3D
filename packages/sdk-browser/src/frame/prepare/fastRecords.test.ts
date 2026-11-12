@@ -1,7 +1,8 @@
 // The records a frame reads by name keep V8's fast properties: a struct's words (`fieldLayout`), a
-// session's layout and its cluster state, a surface's record, a readback ring, the card raster, the
-// particles' scene depth and a guide packing's vertex pair. Each was a dictionary — members given
-// one by one past a few, an accessor in a literal —, every read of it a lookup by name.
+// session's layout and its cluster state, a surface's record, a readback ring, the card raster and a
+// guide packing's vertex pair. Each was a dictionary — members given one by one past a few, an
+// accessor in a literal —, every read of it a lookup by name. The particles' scene depth is no
+// record: the step's layout reads the image's view from fields of its own (`roundLayout.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dictionaries, saturateEmptyShape } from '../../../../math/src/fastProperties.fixture.ts'
@@ -17,7 +18,6 @@ import { fieldSettingsOf } from '../../lighting/surfaceCache/frame.ts'
 import { GLOBAL_DISTANCE_FIELD_RULES } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
 import { settingsRecord, trackSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { createCardRaster } from '../../lighting/surfaceCache/capture/cardRaster.ts'
-import { sceneDepth } from '../../particles/gpu/stepPlan.ts'
 import { createVertexPair } from '../../guides/vertexPair.ts'
 import { createGuidePacking } from '../../guides/guidePack.ts'
 import { world } from './sharedPages.fixture.ts'
@@ -105,19 +105,15 @@ test('a readback ring keeps fast properties, its bytes those of the buffers it h
   assert.equal(ring.bytes, 0)
 })
 
-test('the card raster, the particles’ scene depth and a guide packing’s vertex pair keep fast properties', async () => {
+test('the card raster and a guide packing’s vertex pair keep fast properties', async () => {
   const gpu = fakeDevice()
   const { rt } = await world(gpu, declareSurface({ family: 'standard' }))
-  const layout = gpu.device.createBindGroupLayout({ entries: [] })
   for (let made = 0; made < 2; made++) {
     const raster = createCardRaster(rt, gpu.device, () => [])
-    const depth = sceneDepth(gpu.device, layout)
     const pair = createVertexPair(gpu.device, 'guides')
-    assert.deepEqual(dictionaries({ raster, depth, pair }), [], `made ${made}`)
+    assert.deepEqual(dictionaries({ raster, pair }), [], `made ${made}`)
     assert.equal(raster.ready(0), false, 'a placement the cut holds no rank of is not drawn')
     assert.equal(raster.failure, undefined)
-    depth.see({ viewProj: [1], eye: [0, 0, 0], time: 0, drawn: [2] })
-    assert.deepEqual([depth.viewProj, depth.drawn], [[1], [2]], 'what the image saw, read live')
     assert.equal(pair.instances, undefined, 'none made yet')
     assert.equal(pair.grow({ ...createGuidePacking(), count: 1 }), undefined)
     assert.ok(pair.instances, 'the instances made, read live')

@@ -1,7 +1,7 @@
 // A pool's space switched while it lives (`poolReshape.ts`, `reframeWgsl.ts`): its live particles
 // re-expressed in the new frame by the shipped program, first in the image's pass, over the window
-// the last bound wrote, where they stood in the world; a dead one, or one past the window, left; a
-// switch made before the pool held a particle owed to none.
+// the last bound wrote in its arena, where they stood in the world; a dead one, or one past the
+// window, left; a switch made before the pool held a particle owed to none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
@@ -14,19 +14,23 @@ import {
 } from '../../../../math/src/quaternion/quaternion.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
-import { PARTICLE_STATE_HEAD } from './particlesWgsl.ts'
-import { reframeWgsl } from './reframeWgsl.ts'
+import { ARENA_HEAD_BYTES } from './stateWgsl.ts'
+import { REFRAME, reframeWgsl } from './reframeWgsl.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 type Bound = { entries: { resource: { buffer: { data: Uint8Array } } }[] }
 const floatsOf = ({ data }: { data: Uint8Array }) =>
   new Float32Array(data.buffer, data.byteOffset, data.byteLength / 4)
-const HEAD = PARTICLE_STATE_HEAD / 4
+const HEAD = ARENA_HEAD_BYTES / 4
 
-/** `reframe` dispatched with `bind`, run by the shipped program on the bytes the group binds. */
-function reframeKernel(bind: Bound) {
+/** `reframe` dispatched with `bind` at `offsets`, run by the shipped program on the bytes the group
+ *  binds: its words at their offset among the image's, the pool's window its member's head of its
+ *  arena's state, its slots from its first. */
+function reframeKernel(bind: Bound, [offset]: readonly number[]) {
   const [words, state] = bind.entries.map(({ resource }) => resource.buffer)
-  const rows = floatsOf(words),
+  const framed = floatsOf(words).subarray(offset / 4),
+    placed = new Uint32Array(framed.buffer, framed.byteOffset, REFRAME.words),
+    member = placed[REFRAME.at.member],
     floats = floatsOf(state),
     head = new Uint32Array(state.data.buffer, state.data.byteOffset, HEAD)
   const vec = (at: number) => Array.from(floats.subarray(at, at + 4))
@@ -34,9 +38,15 @@ function reframeKernel(bind: Bound) {
     const at = HEAD + slot * PARTICLE_FLOATS
     return { position: vec(at), velocity: vec(at + 4), shape: vec(at + 8), color: vec(at + 12) }
   })
+  const rows = [0, 1, 2].map((row) => Array.from(framed.subarray(row * 4, row * 4 + 4)))
   const scope = {
-    framing: { rows: [0, 1, 2].map((row) => Array.from(rows.subarray(row * 4, row * 4 + 4))) },
-    state: { window: { first: head[4], instances: head[1] }, particles },
+    framing: { rows, member, base: placed[REFRAME.at.base] },
+    state: {
+      heads: Object.assign([], {
+        [member]: { first: head[member * 8 + 4], instances: head[member * 8 + 1] },
+      }),
+      particles,
+    },
   }
   const run = shaderRun<{ reframe: (id: number[], n: number[]) => void }>(
     reframeWgsl(),
@@ -79,7 +89,8 @@ const SLOTS = [
  *  `before` done to its emitter before its first image, its programs landed and `SLOTS` written. */
 async function reframing(before: (emitter: ParticleEmitter) => void = () => {}) {
   const gpu = fakeDevice({
-    kernel: (entry, bind) => (entry === 'reframe' ? () => reframeKernel(bind as Bound) : undefined),
+    kernel: (entry, bind, offsets = [0]) =>
+      entry === 'reframe' ? () => reframeKernel(bind as Bound, offsets) : undefined,
   })
   const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
   const emitter = new ParticleEmitter({
@@ -97,7 +108,7 @@ async function reframing(before: (emitter: ParticleEmitter) => void = () => {}) 
     emitter.advance(0.01)
     frame()
   }
-  const state = gpu.buffers.find(({ label }) => label === `${PARTICLES_PASS} state`)!
+  const state = gpu.buffers.filter(({ label }) => label === `${PARTICLES_PASS} arena state`).at(-1)!
   const floats = floatsOf(state)
   new Uint32Array(state.data.buffer, state.data.byteOffset, HEAD).set([4, 3, 0, 0, 0])
   SLOTS.forEach((words, slot) => floats.set(words, HEAD + slot * PARTICLE_FLOATS))
