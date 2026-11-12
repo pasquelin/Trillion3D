@@ -352,10 +352,12 @@ const drawing = (state: ContentsState, node: Object3D) =>
     ? state.joins.shown(node)
     : (state.batches.seats.get(node as Mesh)?.row ?? -1) >= 0
 
-/** Whether `model`, which the scene lost, is drawn still: taken away this frame, leaving, or
- *  destroyed meanwhile — what its change set lets go (`letModelGo`). */
-const stays = (state: ContentsState, model: LoadedModel) =>
-  state.went.has(model) || state.destroyed.has(model) || waits(state.leavings, model, 'leavers')
+/** Whether `node`, which the scene lost, is drawn still: taken away this frame, leaving, or — a
+ *  model — destroyed meanwhile; what its change set lets go (`letGo`), none else. */
+const stays = (state: ContentsState, node: Object3D) =>
+  state.went.has(node) ||
+  state.destroyed.has(node as LoadedModel) ||
+  waits(state.leavings, node, 'leavers')
 
 /** What entered and left the scene since the last take joins the frame's change set (`queue`);
  *  the meshes that entered or moved between parents are read by the next resolve (`stale`), and a
@@ -385,7 +387,12 @@ async function resolve(state: ContentsState, landed?: () => void) {
   const waiting = new Set(reading)
   const land = (mesh: Mesh, cut: Cut | null) => {
     waiting.delete(mesh)
-    if (!members.meshes.has(mesh)) return forget(state, mesh)
+    // One the scene lost meanwhile is seated no more; one its change set keeps drawn — a take of
+    // the frame's prologue came between this read and its landing — is let go by that set alone.
+    if (!members.meshes.has(mesh)) {
+      if (!stays(state, mesh)) forget(state, mesh)
+      return
+    }
     state.resolved.set(
       mesh,
       cut && { cut, entry: materials.entryOf(firstMaterial(mesh.material)!) },
