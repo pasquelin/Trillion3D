@@ -1,10 +1,17 @@
 // A bench report's text: a segment that held a frame empty is flagged and its times struck through,
-// and its detail lists the programs asked, each label once with its count.
+// and its detail lists the programs asked, each label once with its count; the engine's idle before
+// its sampled images is printed beside the image's GPU time, its absence as such.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { BenchReport } from './merge.ts'
+import type { FrameMetrics } from '../../../packages/sdk-core/src/contracts/metrics.ts'
+import type { FrameRecord } from '../capture/frames.ts'
+import { sampleOf } from '../capture/imageNumbers.ts'
+import type { Counts } from '../machine/device.ts'
+import type { BenchPlay } from '../runs/play.ts'
+import { mergePlays, type BenchReport } from './merge.ts'
 import { reportText } from './reportText.ts'
 import { segmentDetail } from './segmentText.ts'
+import { passTimes, roundNumbers } from './summary.ts'
 
 type Segment = BenchReport['segments'][number]
 
@@ -16,6 +23,7 @@ const segment = (name: string, heldEmpty: Record<string, number>, programsAsked:
     measured: true,
     gpuMs: { median: 4, min: 3, max: 5 },
     engineGpuMs: null,
+    engineGpuIdleMs: null,
     cpuMs: null,
     wallMs: null,
     worstGpuMs: null,
@@ -86,9 +94,10 @@ test('a segment that held a frame empty is named HELD EMPTY in the table, its ti
   const text = reportText(report([segment('still', { pipelines: 2 }), segment('move', {})]))
   const held = row(text, 'still')
   assert.equal(held[0], 'still HELD EMPTY')
-  assert.deepEqual(held.slice(1, 9), [
+  assert.deepEqual(held.slice(1, 10), [
     '~~4.00 (3.00–5.00)~~',
     '~~120~~',
+    '~~—~~',
     '~~—~~',
     '~~—~~',
     '~~—~~',
@@ -122,6 +131,83 @@ test('a play merged from a run file older than the held and programs counts prin
   assert.equal(
     segmentDetail(merged).find((line) => line.startsWith('Programs asked')),
     'Programs asked (first play): not recorded.',
+  )
+})
+
+/** A frame drawn whose metrics carried `metrics`' sample of the engine's timer (`sampleOf`), every
+ *  other number absent. */
+const drawn = (metrics: Partial<FrameMetrics>): FrameRecord => ({
+  drawn: true,
+  frame: null,
+  gpu: null,
+  cpuMs: 2,
+  wallMs: 8,
+  loopMs: 1,
+  counts: {} as Counts,
+  engineCpuMs: null,
+  engineGpuMs: null,
+  sample: sampleOf(metrics as FrameMetrics),
+  counters: {},
+  heldOn: null,
+  programs: [],
+})
+
+/** One play of `segments`, each its frames by name, summed by the play's own rule
+ *  (`roundNumbers`), nothing else measured. */
+const play = (segments: Record<string, FrameRecord[]>) =>
+  ({
+    bench: report([]).bench,
+    gpuBusy: { before: null, after: null },
+    readySeconds: 1,
+    calibration: { median: 1, gbPerSecond: 10 },
+    machine: null,
+    segments: Object.entries(segments).map(([name, frames]) => ({
+      name,
+      measured: true,
+      numbers: roundNumbers(frames),
+      passes: passTimes(frames),
+      benchPasses: [],
+      passTotals: null,
+      doubts: [],
+      counts: {},
+      image: null,
+      shots: [],
+      captures: [],
+      refused: [],
+      taaFormats: {},
+    })),
+    cpu: null,
+    cpuSteps: null,
+    engine: {},
+    errors: [],
+  }) as unknown as BenchPlay
+
+test("the engine's idle before its sampled images is printed beside the image's GPU time and kept in the run's JSON; a capture with none prints its absence, never 0", () => {
+  const sampled = (frame: number, gpuIdleMs: number | null) =>
+    drawn({ gpuPassMs: { frame, totalMs: 4, passes: [] }, gpuIdleMs })
+  const untimed = drawn({ gpuPassMs: null, gpuIdleMs: null })
+  const merged = mergePlays([
+    play({
+      // An image sampled with its neighbour, read by two frames: the first has no image before
+      // it timed whole.
+      timed: [sampled(12, null), sampled(13, 0.4), sampled(13, 0.4)],
+      // The device without `timestamp-query`: no sample, no idle.
+      untimed: [untimed, untimed],
+      // Samples no neighbour was timed with.
+      unpaired: [sampled(12, null), sampled(24, null)],
+    }),
+  ])
+  // The run's JSON is the merged report (`run.ts`): its key, the plays' medians.
+  const [timed, none, unpaired] = merged.segments
+  assert.equal(timed.engineGpuIdleMs?.median, 0.4)
+  assert.deepEqual([none.engineGpuIdleMs, unpaired.engineGpuIdleMs], [null, null], 'never 0')
+  const text = reportText(merged)
+  const head = row(text, 'segment')
+  const idle = head.indexOf('engine GPU idle ms')
+  assert.equal(idle, head.indexOf('engine GPU ms') + 1, "beside the image's GPU time")
+  assert.deepEqual(
+    ['timed', 'untimed', 'unpaired'].map((name) => row(text, name)[idle]),
+    ['0.40', '—', '—'],
   )
 })
 
