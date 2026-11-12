@@ -15,7 +15,7 @@ import {
   withComments,
 } from './rule-comments.ts'
 import ts from 'typescript'
-import { declarationOf, keyedBy } from './rule-pairings.ts'
+import { besideTables, declarationOf, keyedBy } from './rule-pairings.ts'
 import {
   ANY_NUMBER,
   choiceSetting,
@@ -150,4 +150,12 @@ test("a meanings table typed by its rules' keys names its table, read only or pa
   assert.equal(typeOf('Readonly<Record<keyof SceneFog, string>>'), null)
   assert.equal(typeOf('Readonly<Record<keyof typeof SHAPE_RULES, number>>'), null)
   assert.equal(typeOf('Readonly<Record<ShapeField, string>>'), null)
+})
+
+test('a table written beside its options interface takes the sentences of its members', () => {
+  const beside = [...besideTables.values()].filter(({ at }) =>
+    at.startsWith('packages/sdk-core/src/contracts/streamingSourceOptions.ts:'),
+  )
+  assert.ok(beside.length >= 7, `${beside.length} members`)
+  assert.ok(beside.some(({ description }) => /^Its radius in metres/.test(description)))
 })

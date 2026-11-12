@@ -5,8 +5,8 @@
 // meaning where the kit pairs the rule with one (`rule-pairings.ts`), read at run time — a constant
 // its module does not export is exposed for this reading alone —; else, where the kit publishes
 // the rule as a field of one of its objects (`objectMakers.ts`), that field's declaration's comment
-// — the one in the rule's own file where several fields publish it. `rule-comments.ts` makes the
-// comment.
+// — the one in the rule's own file where several fields publish it —; else the comment of its
+// field in the options interface written beside its table. `rule-comments.ts` makes the comment.
 //
 //   node scripts/sdkApi/rule-meanings.ts           writes the comments
 //   node scripts/sdkApi/rule-meanings.ts --check   fails where one differs, or one is by hand
@@ -29,6 +29,7 @@ import {
   type CommentEdit,
 } from './rule-comments.ts'
 import {
+  besideTables,
   declarationOf,
   entries,
   exposed,
@@ -172,6 +173,16 @@ for (const [property, key] of renames) {
   place(rel(source.fileName), source, property, text.get(key), property.name.getText())
 }
 
+// A rule still undescribed takes the sentence of the options interface written beside its table.
+const fromFields = text.size - meanings
+for (const [key, { description }] of besideTables) {
+  const { file, table, field } = entries.get(key)!
+  const reading =
+    !text.has(key) && description && table !== null && tableReadings.get(`${file}#${table}`)
+  if (reading)
+    text.set(key, commentText(description, (await valueOf(reading))[field] as SettingRule))
+}
+
 const report = process.argv.indexOf('--report')
 if (report > 0)
   writeFileSync(
@@ -219,7 +230,7 @@ for (const [file, list] of edits) {
     await writeGenerated(file, after).catch((error: Error) => stale.push(error.message))
 }
 console.log(
-  `${meanings} rule entries mirror their meaning, ${text.size - meanings} their published field's declaration, ${entries.size - text.size} have none; ${renames.size} renamed entries`,
+  `${meanings} rule entries mirror their meaning, ${fromFields} their published field's declaration, ${text.size - meanings - fromFields} the options interface beside their table, ${entries.size - text.size} have none; ${renames.size} renamed entries`,
 )
 if (disagree.length || handwritten.length || stale.length) {
   for (const line of stale) console.error(line)
