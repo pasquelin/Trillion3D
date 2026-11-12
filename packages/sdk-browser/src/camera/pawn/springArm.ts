@@ -1,4 +1,5 @@
 import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
+import { isZeroVector3 } from '../../../../math/src/vector/vector.ts'
 import type { ArmProbe } from '../../../../sdk-core/src/collision/characterSettings.ts'
 import type { SpringArmSettings } from '../../../../sdk-core/src/collision/springArmSettings.ts'
 import type { Guides } from '../../guides/guideSet.ts'
@@ -59,8 +60,6 @@ export interface ArmPlan {
 const holds = (s: SpringArmSettings) =>
   s.armPitch !== null || !s.armInheritPitch || !s.armInheritYaw || !s.armInheritRoll
 
-const isZero = (v: ArrayLike<number>) => v[0] === 0 && v[1] === 0 && v[2] === 0
-
 /** Works `plan` out of the settings `s`. */
 function planArm(plan: ArmPlan, s: SpringArmSettings) {
   plan.reads = s.armRotationLag || holds(s)
@@ -71,8 +70,8 @@ function planArm(plan: ArmPlan, s: SpringArmSettings) {
     !plan.reads &&
     !s.armLag &&
     s.armLength === 0 &&
-    isZero(s.armTargetOffset) &&
-    isZero(s.armOffset)
+    isZeroVector3(s.armTargetOffset) &&
+    isZeroVector3(s.armOffset)
   plan.marks = s.armDrawLagMarkers && s.armLag
   plan.step = Math.max(s.armLagMaxTimeStep, LEAST_STEP)
 }
