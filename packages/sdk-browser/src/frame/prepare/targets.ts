@@ -16,11 +16,8 @@ import {
   disposeTranslucency,
   translucencyBytes,
 } from '../../blend/translucency.ts'
-import {
-  askComposePipelines,
-  askLatePipeline,
-  upsamplePipelinesOf,
-} from '../../blend/translucencyCompose.ts'
+import { upsamplePipelinesOf } from '../../blend/translucencyCompose.ts'
+import { sizeInPlace, translucencyPrograms } from './translucencyPrograms.ts'
 import { disposeOit } from '../../blend/oit/oitResources.ts'
 import { chainCompiled } from '../../lighting/deferred/fullscreen.ts'
 import { readSeparateTranslucencySetting } from '../../../../sdk-core/src/contracts/separateTranslucencyOptions.ts'
@@ -277,13 +274,7 @@ export function followTranslucency(rt: WebgpuPagesRuntime) {
   scratch[7] = gpu.displaySize[1]
   const last = followed.get(old)
   if (last && last.every((value, at) => value === scratch[at])) return
-  const size = {
-    renderWidth: gpu.allocatedSize[0],
-    renderHeight: gpu.allocatedSize[1],
-    width: gpu.displaySize[0],
-    height: gpu.displaySize[1],
-    apart: displayApart(gpu),
-  } satisfies FrameSize
+  const size = sizeInPlace(gpu)
   const extent = translucencyExtentOf(rt, size)
   if (translucencyFits(old, extent)) return void followed.set(old, [...scratch])
   if (extent.scaled && !reducedCompiled(device, !!old.late)) return
@@ -322,13 +313,11 @@ function makeTranslucencyTargets(rt: WebgpuPagesRuntime, device: GPUDevice, size
     late ? lateImageSize(size) : undefined,
     translucencyExtentOf(rt, size),
   )
-  const scaled = !!gpu.translucency.reduced
-  if (gpu.translucency.active) askComposePipelines(device, scaled)
-  if (scaled) {
-    translucencyDepthPipelines(device).forEach((pipeline) => pipeline.ask())
-    upsampleResponsivePipelines(device).forEach((pipeline) => pipeline.ask())
-  }
-  if (late) askLatePipeline(device, scaled)
+  // Compiled before the frame that makes them for layers that joined (`prepareGrantedTranslucency`):
+  // asked here, they hold no image.
+  const { active, reduced } = gpu.translucency
+  for (const program of translucencyPrograms(device, active, !!reduced, late))
+    program.ask()
 }
 
 /**
