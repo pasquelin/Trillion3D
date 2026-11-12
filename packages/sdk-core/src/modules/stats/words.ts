@@ -2683,6 +2683,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.captureAccumulation': word('capture accumulation', 'A capture accumulates its images.'),
   'cause.targetsMade': word('targets made', 'The image targets were made again.'),
   'cause.cameraPost': word('camera post-process', "The camera's post-process settings changed."),
+  'cause.reflectionRecapture': word(
+    'reflections recaptured',
+    'The page asked the reflection captures again: the view drawn once to start them.',
+  ),
   'cause.taaLevel': word('TAA level', "The temporal antialiasing's level changed."),
   'cause.taaRigged': word('TAA rigged', 'The temporal antialiasing was set up again.'),
   'cause.vertexPoolGrown': word('vertex pool grown', 'The vertex pool grew.'),

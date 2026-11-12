@@ -87,6 +87,9 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   /** The store of the objects voxelised into the fog's volume, or the one of the local fog volumes, has changed: the
    *  next frame will read it. */
   refreshFogVolumes(): void
+  /** The page asked the reflection captures again: the main view alone draws once, whose image's
+   *  look starts them (`encodeReflectionCapture.ts` `recaptureReflections`). */
+  recaptureReflections(): void
   /** The sky module's resolved parts for the engine to draw — the sky light's capture, the clouds
    *  with their shadow maps; `undefined` when the module is off, which releases what an earlier word
    *  made. Takes effect at the next frame. */

@@ -13,6 +13,7 @@ import { dropTaaHistory } from '../../post/taa/landing.ts'
 import { followFrameDifference } from '../../diagnostic/see/frameDifference.ts'
 import { applySkyToRuntime } from '../render/encodeCloudsSky.ts'
 import { reflectionCaptureHosts } from '../render/reflectionCaptureState.ts'
+import { recaptureReflections } from '../render/encodeReflectionCapture.ts'
 import { renderPlanarReflections } from '../render/encodePlanarReflection.ts'
 import { renderSkyMeshes, type PersistentViews } from '../render/encodeSkyMeshes.ts'
 import { renderCustomDepth } from '../render/encodeCustomDepth.ts'
@@ -93,6 +94,7 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     refreshFogVolumes() {
       refreshFogVolumes(rt)
     },
+    recaptureReflections: () => recaptureReflections(rt),
     // The engine draws the scene aside for a captured sky light (`captureHdrViews`).
     applySky: (sky) => applySkyToRuntime(rt, sky, backend),
     captureDrawing: () => captureDrawing(rt.capture),
