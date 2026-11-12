@@ -20,7 +20,7 @@ import { resolve } from 'node:path'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import type { GlassKind, GlassReading } from './glassPage.ts'
 import type { FrontReading } from './glassTraced.ts'
-import { aloneSplit } from './glassAlone.ts'
+import { aloneSplit, darkPattern } from './glassAlone.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import {
@@ -37,9 +37,7 @@ const FOLLOWS = 0.9
 function correlate(x: number[], y: number[]) {
   const n = x.length
   const [mx, my] = [mean(x), mean(y)]
-  let sxy = 0,
-    sxx = 0,
-    syy = 0
+  let [sxy, sxx, syy] = [0, 0, 0]
   for (let k = 0; k < n; k++) {
     sxy += (x[k] - mx) * (y[k] - my)
     sxx += (x[k] - mx) ** 2
@@ -194,7 +192,7 @@ function aloneFit({ images, seesFloor }: GlassReading, { pixel }: Readers) {
  *  - `answered` near 0: the trace left the front surface untraced (`frame.front`, its tiles, `trace/trace.ts`);
  *  - `pane`, `base` or `alone` r near 0: the rays do not meet what they must (the march, its refusals, the scene stage);
  *  - those high, the image's near 0: the pane's fragment does not read the trace (`forwardFront`, `forward.ts`).
- * And B alone's rays by what they meet (`split`, `glassAlone.ts`): which of them the trace loses.
+ * And B alone's rays by what they meet (`split`, `glassAlone.ts`), A's and B's dark pixels by where they lie (`dark`, `darkPattern`).
  */
 function frontReading(reading: GlassReading, { changes, pixel }: Readers) {
   const { front, images, seesPane, seesBase, seesFloor } = reading
@@ -206,6 +204,8 @@ function frontReading(reading: GlassReading, { changes, pixel }: Readers) {
     (f.flags[p] & SURFACE_MODEL_MASK) === MODEL_FLAG.physical
   const lit = (f: FrontReading) => (p: number) => maxOf(tracedAt(f.rgb, p)) > 0
   const sees = [...seesPane, ...seesBase]
+  const darkOf = (pairs: [number, number][], f: FrontReading) =>
+    darkPattern(pairs, f.rgb, reflects(f), reading.size, tracedAt)
   // The traced radiance at A against the image, both between the full scene and `other` (`traced`, `image`).
   const between = (pairs: [number, number][], traced: FrontReading, image: number[]) =>
     changes(pairs, [full.rgb, traced.rgb], [images.full, image], tracedAt)
@@ -232,6 +232,7 @@ function frontReading(reading: GlassReading, { changes, pixel }: Readers) {
       once(aloneOf(aloneAgain.rgb, images.aloneAgain)),
     ),
     split: aloneSplit(seesFloor, [alone.rgb, images.alone], reading.size, { pixel, tracedAt }),
+    dark: [darkOf(sees, full), darkOf(seesFloor, alone)],
   }
 }
 
