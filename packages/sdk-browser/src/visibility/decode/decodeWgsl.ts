@@ -51,7 +51,7 @@ const B = DECODE_BINDING
 const PLAN_BINDING = { visible: 0, work: 1, args: 2 } as const
 
 /** The records the decode reads, the placement's with a copy's random number named in the copies'
- *  variant alone (`copies`): the decode of a session that draws none keeps the text it had before. */
+ *  variant alone (`copies`): the decode of a session that draws none names nothing of a copy. */
 const decodeStructs = wgslVariants((copies) =>
   wgslBlock(
     'DECODE_STRUCTS',
