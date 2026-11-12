@@ -127,7 +127,7 @@ const MATTE_BOX_RULES = Array.from({ length: MATTE_BOX_FLAGS }, (_, at) => ({
 }))
 
 /** The matte box's flags an option names: a flag or a field left out is the default. */
-function resolveMatteBox(flags: readonly MatteBoxFlag[] | undefined) {
+export function resolveMatteBox(flags: readonly MatteBoxFlag[] | undefined) {
   if (flags === undefined) return NO_FLAGS
   if (!Array.isArray(flags) || flags.length > MATTE_BOX_FLAGS)
     return refusal('depthOfField')(`matteBox must list at most ${MATTE_BOX_FLAGS} flags`)

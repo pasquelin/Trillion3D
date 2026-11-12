@@ -30,6 +30,8 @@ export async function presentedWhole(device: GPUDevice, counts: { taken: number 
   drawFinalImage(rt, device)
   rt.gpu.composedDisplay = image
   presenter.present(device.createCommandEncoder(), image, 4, 4)
+  // Submitted: the canvas holds what it drew (`canvasRecord`).
+  presenter.submitted()
   rt.run.imageRevision = 1
   return { rt, canvas, presenter, image }
 }

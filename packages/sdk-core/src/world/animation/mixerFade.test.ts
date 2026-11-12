@@ -216,7 +216,7 @@ test('a montage played again while it plays starts anew over its earlier instanc
   const write = richUpdate.write!,
     walked = new Set<number>()
   richUpdate.write = (on, actions, ...rest) => (
-    walked.add(actions.size),
+    walked.add(actions.length),
     write(on, actions, ...rest)
   )
   for (let again = 0; again < 5; again++) {

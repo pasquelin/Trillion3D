@@ -83,7 +83,13 @@ export type SettingRule =
       /** The range each of its numbers takes, both ends included; absent, any finite number. */
       readonly range?: SettingRange
     }
-  | { readonly kind: 'text'; readonly field: string; readonly default: string }
+  | {
+      readonly kind: 'text'
+      readonly field: string
+      readonly default: string
+      /** Whether it refuses the empty string: a name that must name something. */
+      readonly nonEmpty?: true
+    }
 /** Settings by a name: the one their reader gives them, or their field. */
 export type SettingRules = Readonly<Record<string, SettingRule>>
 /** The values of `T`'s settings, by the names `T` gives them, every one named. */
@@ -261,6 +267,10 @@ export const linearRgbSetting = <F extends string>(
 /** A text of field `field` and default `value`: any string, a name to match (empty: none named). */
 export const textSetting = <F extends string>(field: F, value: string) =>
   ({ kind: 'text', field, default: value }) as const
+/** A name of field `field` that names something: a string of at least one character, as Unreal's
+ *  property refuses an empty name its metadata asks for (`NoEmpty`); none (`''`) by default. */
+export const nameSetting = <F extends string>(field: F) =>
+  ({ kind: 'text', field, default: '', nonEmpty: true }) as const
 
 /** The rules `rules` list, by their field. */
 export const rulesOf = <const T extends readonly SettingRule[]>(rules: T) =>
@@ -284,7 +294,7 @@ export function settingTakes(rule: SettingRule) {
   if (rule.kind === 'flag') return 'true or false'
   if (rule.kind === 'choice')
     return `one of ${rule.choices.map((name) => `'${name}'`).join(', ')}${isLevelRule(rule) ? ', true or false' : ''}`
-  if (rule.kind === 'text') return 'a string'
+  if (rule.kind === 'text') return rule.nonEmpty ? 'a string of at least one character' : 'a string'
   if (rule.kind === 'vector')
     return `an array of ${rule.default.length} finite numbers${rule.range ? `, each ${rangeWords(rule.range)}` : ''}`
   return (
@@ -340,7 +350,7 @@ export function resolveNamed(
 export function settingFits(rule: SettingRule, value: unknown) {
   if (rule.kind === 'flag') return typeof value === 'boolean'
   if (rule.kind === 'choice') return typeof value === 'string' && rule.choices.includes(value)
-  if (rule.kind === 'text') return typeof value === 'string'
+  if (rule.kind === 'text') return typeof value === 'string' && !(rule.nonEmpty && value === '')
   // The bounds read by index: a destructuring walks an iterator, made at each check.
   if (rule.kind === 'vector') {
     const range = rule.range ?? ANY_NUMBER,

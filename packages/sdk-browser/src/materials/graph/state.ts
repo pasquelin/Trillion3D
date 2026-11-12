@@ -38,6 +38,9 @@ export interface Uses {
   textures: boolean
   /** Whether a sparse volume texture is read, which the host binds the volumes of. */
   sparseVolumes: boolean
+  /** Whether what the placement gives a copy of a model's instances is read (`perInstanceRandom`,
+   *  `perInstanceFadeAmount`): a pass that knows the drawn cluster's record has it. */
+  instance: boolean
   sets: number
 }
 
@@ -70,6 +73,7 @@ export const noUses = (): Uses => ({
   vectorNoise: false,
   textures: false,
   sparseVolumes: false,
+  instance: false,
   sets: 0,
 })
 
@@ -84,6 +88,7 @@ export function mergeUses(into: Uses, from: Uses) {
   into.vectorNoise ||= from.vectorNoise
   into.textures ||= from.textures
   into.sparseVolumes ||= from.sparseVolumes
+  into.instance ||= from.instance
   into.sets |= from.sets
 }
 
@@ -179,7 +184,10 @@ export class State {
     return made
   }
 
-  /** The value of the output of the node `pin` names, its component mask applied. */
+  /** The value of the output of the node `pin` names, its component mask applied. A vector
+   *  parameter's pins are masks of its slot of four whatever its count: a wire made by rank (a saved
+   *  graph's, an editor's) reads the slot — zeros past two numbers, an alpha of 1 after three —; the
+   *  count is checked at the page's call (`channel`, `componentMask`). */
   value(pin: Pin): Value {
     const node = this.graph.nodes[pin.node]
     let whole = this.memo.get(node.id)

@@ -11,6 +11,7 @@ import { particleDrawShader } from './particlesWgsl.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
+import { drawScope } from './drawScope.fixture.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
@@ -24,16 +25,16 @@ function corner(spawn: ParticleSpawn, velocity: number[]) {
     shape: [0.5, 0.5, 0, 0],
     color: [1, 1, 1, 1],
   }
-  const scope = {
-    draw: {
+  const scope = drawScope(
+    {
       clip: new Mat(IDENTITY),
       right: [1, 0, 0],
       up: [0, 1, 0],
       ending: [0, 0, 0, 0],
       stretch: spawn.stretch ?? 0,
     },
-    state: { window: { first: 0 }, particles: [particle] },
-  }
+    [particle],
+  )
   const { vs } = shaderRun<{ vs: (v: number, i: number) => { local: number[] } }>(
     particleDrawShader(drawModules(pool.spawn)),
     ['vs'],

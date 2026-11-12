@@ -26,6 +26,7 @@ import { materialTableWgsl } from '../materials/table/materialWgsl.ts'
 import { requestLoopFn } from '../materials/virtual/requestWgsl.ts'
 import { FACING_MATERIAL_MASK } from './facing.ts'
 import { WORDS } from './vertexReadsWgsl.ts'
+import { BLEND_COPY_OF_WGSL, readsCopies } from './copyLane.ts'
 
 /**
  * THE GRAPHS OF THE TRANSPARENT PASS: the blend module holds the functions of every program of the
@@ -112,7 +113,7 @@ function contextOf({ compiled }: SurfaceProgram, lobes: boolean) {
  ctx.world=in.view;ctx.eye=uni.eye.xyz;ctx.origin=vec3f(0.0);
  ctx.viewForward=mgViewForward(uni.viewProj,uni.eye.xyz,in.view);
  ctx.vertexNormal=unitOrZero(in.normal.xyz);ctx.pixelNormal=ctx.vertexNormal;
-${compiled.uses.colour ? ' ctx.vertexColor=in.color;\n' : ''} ctx.time=uni.time;ctx.realTime=uni.realTime;
+${compiled.uses.colour ? ' ctx.vertexColor=in.color;\n' : ''}${compiled.uses.instance ? ' mgInstance=blendCopyOf(in.bary.w);\n' : ''} ctx.time=uni.time;ctx.realTime=uni.realTime;
 `
 }
 
@@ -264,6 +265,7 @@ ${cases}
       [
         unitOrZero,
         ...(model ? [shadingFlagsOfNumber] : []),
+        ...(readsCopies(programs) ? [BLEND_COPY_OF_WGSL] : []),
         VIEW_FORWARD_WGSL,
         materialTableWgsl(binding),
         ...programs.flatMap((p) => [p.compiled.wgsl, graphLoadWgsl(p.compiled, binding)]),

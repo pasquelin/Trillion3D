@@ -1,3 +1,4 @@
+import { BLEND_ITEM_WORDS } from './items.ts'
 import { transparentOcclusionState } from './transparent/entryCorners.ts'
 import { createChangedRuns } from '../geometry/residency/ranges.ts'
 import type { DrawSource } from '../geometry/selection/drawSource.ts'
@@ -46,6 +47,9 @@ export type BlendGpuItem = {
   /** True while the host hides the source mesh or one of its ancestors: skipped as a parked
    *  row's item is (`placement/hidden.ts`). */
   hidden?: boolean
+  /** True on the item of a generation a class move replaced: skipped for good, whatever its row
+   *  says (`placement/append/classMoveSettle.ts`). */
+  retired?: boolean
   drawSource?: DrawSource
   sourceGeometry: Geometry
   /** Its local box, six bounds flat: what its pages lie in (`BlendCopy.localBox`), read
@@ -88,6 +92,13 @@ export function createWebgpuBlendState(context: SkyQualityOptions = {}) {
     /** Whether the translucent programs read the clouds' shade at each vertex. */
     cloudShade: readAtOpen(SKY_QUALITY_RULES, context, 'cloudShadowOnTranslucent'),
     blendGpu,
+    /** How many of `blendGpu` a class move retired (`BlendGpuItem.retired`): the others are those
+     *  the pass draws (`drawnItems.ts`). */
+    retiredItems: 0,
+    /** Moves at each park and each move back of a class move (`classMoveParked.ts`): what the walks
+     *  that skip retired items and roots are found again by (the object shadows' casters and ranges),
+     *  where a count stays the same through a swap. */
+    retireRevision: 0,
     /** The draws' index by node, its slots made at its first read (`../frame/render/movedNode.ts`). */
     blendIndex: { revision: 0 } as NodeIndex,
     visibleBlend,
@@ -187,6 +198,13 @@ function recordState(view: Float32Array<ArrayBuffer>) {
     /** A blended placement's row turned to draw as another HLOD level — its cell's HLOD 0 actor or
      *  back (`RowCell.proxy`) —: its items' records follow at the next image (`ITEM_HLOD`). */
     proxiesMoved: false,
+    /** The copies' fade groups' table the records hold the words of (`writeItemCopy`): another — a
+     *  group made or let go, a new scale of the view's distances — writes them at the next image;
+     *  none while the session draws no copy. */
+    copyFades: undefined as Uint32Array | undefined,
+    /** The words of a record the records were laid out for (`blendItemWords`): the programs in
+     *  place's (`BlendModePipelines.copies`), the records laid out again when they read another. */
+    itemWords: BLEND_ITEM_WORDS as number,
     viewBuffer: undefined as GPUBuffer | undefined,
     /** The view's `reduced` words as the image's passes set them: (1, 1), then this image's ratio (`selectReduced`). */
     reducedBuffer: undefined as GPUBuffer | undefined,

@@ -17,8 +17,9 @@
 // fresh object of each kind, and their schema, read from the declarations, into its table of the
 // objects' defaults (`shared-rules/objectDefaults.ts`) — what each kind of material reads is
 // printed apart, its probe minutes long (`generate-material-reads.ts`); a material's, a light's and
-// a mesh's fields by name, read from their declarations, into the table their `set` refuses by
-// (`shared-rules/fieldTables.ts`).
+// a mesh's fields by name, read from their declarations, into the table their `set` and their
+// makers refuse by, and the world options `Fields.settings` refuses by name into a table of their
+// own (`shared-rules/fieldTables.ts`).
 // The printer reads the source's own syntax tree and keeps
 // every operation in its order, so each language computes what the source writes, operand for
 // operand. `--check` (a gate of `pnpm run validate`) fails when a printed file is not what its
@@ -37,7 +38,7 @@ import { writtenFormatsTs } from './shared-rules/formats.ts'
 import { hairStrandsAbiRust } from './shared-rules/hairStrands.ts'
 import { hypotHeader } from './shared-rules/hypot.ts'
 import { lightmapBakeAbiRust } from './shared-rules/lightmapBake.ts'
-import { fieldTablesTs } from './shared-rules/fieldTables.ts'
+import { fieldTablesTs, worldOptionTablesTs } from './shared-rules/fieldTables.ts'
 import { materialNodeDescriptionsTs } from './shared-rules/materialNodes.ts'
 import { meshAbiRust } from './shared-rules/meshAbi.ts'
 import { meshCardsAbiRust } from './shared-rules/meshCards.ts'
@@ -95,6 +96,7 @@ const outputs: Record<string, () => string> = {
   'packages/sdk-core/src/llm/materialNodeDescriptions.ts': materialNodeDescriptionsTs,
   'packages/sdk-core/src/llm/objectDefaultsSchema.ts': objectDefaultsTs,
   'packages/sdk-core/src/world/fields/fieldTables.ts': fieldTablesTs,
+  'packages/sdk-core/src/world/fields/worldOptionTables.ts': worldOptionTablesTs,
 }
 
 const stale: string[] = []

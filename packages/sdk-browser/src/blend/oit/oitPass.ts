@@ -21,6 +21,7 @@ import type { RankedPipelines } from '../stagePipelines.ts'
 import type { OitPipelines } from './oitPipelines.ts'
 import { copyOitPixel, oitCursorWord } from './oitDebug.ts'
 import { OIT_CLEAR_BYTES, OIT_GROUP } from './oitLayout.ts'
+import { drawnBlendItems } from '../drawnItems.ts'
 import {
   clearOitDemand,
   copyOitDemand,
@@ -81,11 +82,11 @@ const oitAsked = (rt: WebgpuPagesRuntime) =>
   (read(rt, 'oitPassType') & OIT_PASS_SEPARATE) !== 0
 
 /** Whether the image will sort, by what is known before its draw (`prepareOit`'s conditions): the setting, the stage that collects in the programs, a
- *  layer among the items, the targets made. */
+ *  layer among the items the pass draws (`drawnBlendItems`), the targets made. */
 const sorts = (rt: WebgpuPagesRuntime) =>
   oitAsked(rt) &&
   !!rt.vis.blendPipelines?.oit &&
-  rt.blendState.blendGpu.length > 0 &&
+  drawnBlendItems(rt.blendState) > 0 &&
   !!rt.gpu.translucency
 
 /**
@@ -102,11 +103,12 @@ export function startOitStages(rt: WebgpuPagesRuntime, device: GPUDevice) {
 
 /**
  * At a frame's entry, the sorted translucency's first buffers asked of the device where the image will sort (`prepareOit`'s conditions that are known before the draw: the setting, the
- * stage compiled, a layer among the items, the targets made), so that before the session's first image the frame that discovers the need is held on the answer (`deviceAnswer`)
- * like those after it; after it no frame is held, the layers drawn blended until the combination and the buffers landed (`oitCombineCompiled`, `oitBuffersAwaited`), each
- * landing drawing the view again, a still one too. The display
+ * stage compiled, a layer among the items the pass draws (`drawnBlendItems`), the targets made), so that before the session's first image the frame that discovers the need
+ * is held on the answer (`deviceAnswer`) like those after it; after it no frame is held, the layers drawn blended until the combination and the buffers landed
+ * (`oitCombineCompiled`, `oitBuffersAwaited`), each landing drawing the view again, a still one too. The display
  * filter is known at the draw alone: the buffers asked for an image it filters are kept for the next one that sorts. A view that no longer sorts — a switch
- * turned off, the programs built without the stage, its layers gone — gives back what it holds, an ask in flight included (`giveBack`).
+ * turned off, the programs built without the stage, its layers gone or every one retired by a class move — gives back what it holds, an ask in flight
+ * included (`giveBack`).
  */
 export function askOit(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu } = rt

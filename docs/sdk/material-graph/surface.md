@@ -21,7 +21,7 @@ const waves = g.textureSample(new Texture(waveImage), {
 })
 g.output(
   'baseColor',
-  g.multiply(g.channel(waves, 'rgb'), g.vectorParameter('tint', [0.6, 0.8, 1, 1])),
+  g.multiply(g.channel(waves, 'rgb'), g.vectorParameter('tint', [0.6, 0.8, 1])),
 )
 g.output('opacity', g.multiply(g.channel(waves, 'a'), 0.7))
 g.output('roughness', g.add(0.1, g.multiply(g.sine(g.time(), 4), 0.05)))

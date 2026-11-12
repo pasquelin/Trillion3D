@@ -1,7 +1,7 @@
 /**
  * A ragdoll's behaviours run from their catalogue (`RAGDOLL_BEHAVIOURS`): `Ragdoll.perform` starts
- * a row by its trigger — a reflex's weight, a shot with one reaction, a call, a setting —, its
- * params the row's, each at its default unless given; `Ragdoll.show` runs a row's whole showing —
+ * a row by its trigger — a reflex's weight, a shot with one reaction, a call, a setting, an act, a
+ * group of its tuning —, its params the row's, each at its default unless given; `Ragdoll.show` runs a row's whole showing —
  * the reflexes it sets, its trigger, then what is done to the body —; `Ragdoll.is` reads the state
  * a row ends in. One case a trigger's kind, a call or a setting: no row has code of its own.
  *
@@ -21,6 +21,8 @@ import type {
   RagdollSoftLimit,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
+  RAGDOLL_STIMULI,
+  RAGDOLL_WAYS,
   ragdollBehaviour,
   type RagdollBehaviour,
   type RagdollBodyPoint,
@@ -30,8 +32,12 @@ import {
   type RagdollWay,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import type { RagdollMeasures } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
+import type {
+  RagdollMeasures,
+  RagdollTuningPatch,
+} from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import {
+  RAGDOLL_ROLES,
   RAGDOLL_SHOT,
   type RagdollMode,
   type RagdollShotArms,
@@ -45,6 +51,7 @@ import { evenedMasses } from './ragdollMeasures.ts'
 import { shotReactions, type Strike } from './ragdollStrikes.ts'
 import type {
   Ragdoll,
+  RagdollActOptions,
   RagdollPartControl,
   RagdollPerformParams,
   RagdollShotReactions,
@@ -62,14 +69,27 @@ const BITS = {
   faceDown: RAGDOLL_STATUS.faceDown,
   settled: RAGDOLL_STATUS.asleep | RAGDOLL_STATUS.rested,
   gripping: RAGDOLL_STATUS.gripping,
-} as const satisfies Record<Exclude<RagdollState, 'standing'>, number>
+  acting: RAGDOLL_STATUS.acting,
+  floating: RAGDOLL_STATUS.floating,
+  hanging: RAGDOLL_STATUS.hanging,
+  pulled: RAGDOLL_STATUS.pulled,
+  broken: RAGDOLL_STATUS.broken,
+} as const satisfies Record<Exclude<RagdollState, 'standing' | 'animated'>, number>
 /** What a body on its feet is not. */
 const DOWN = RAGDOLL_STATUS.fallen | RAGDOLL_STATUS.lost | RAGDOLL_STATUS.kneeling
 
 /** Whether a ragdoll of `mode` whose simulation last told `status` is in `state`: on its feet
- *  unless limp, fallen, its balance lost or on its knees — an `'animated'` one always. */
-export function ragdollIs(status: number, mode: RagdollMode, state: RagdollState) {
+ *  unless limp, fallen, its balance lost or on its knees — an `'animated'` one always —; the
+ *  animation's alone once its mode is `'animated'` and it is not `recovering`, its pose still
+ *  blending back into it. */
+export function ragdollIs(
+  status: number,
+  mode: RagdollMode,
+  state: RagdollState,
+  recovering = false,
+) {
   if (state === 'standing') return mode !== 'limp' && (status & DOWN) === 0
+  if (state === 'animated') return mode === 'animated' && !recovering
   if (!Object.hasOwn(BITS, state))
     throw new RangeError(`A ragdoll is in no state '${String(state)}'.`)
   return (status & BITS[state]) !== 0
@@ -272,9 +292,10 @@ function withJoints(asset: RagdollAsset, change: JointChange): RagdollAsset {
   }
 }
 
-/** Whether `b` is joint `a`'s soft limit, field by field. */
-const sameSoft = ({ soft: a }: RagdollJoint, b: RagdollSoftLimit) =>
-  !!a && a.margin === b.margin && a.frequency === b.frequency && a.damping === b.damping
+/** Whether `b` is joint `a`'s soft limit, field by field — or neither has one. */
+const sameSoft = ({ soft: a }: RagdollJoint, b: RagdollSoftLimit | undefined) =>
+  a === b ||
+  (!!a && !!b && a.margin === b.margin && a.frequency === b.frequency && a.damping === b.damping)
 
 /** Whether `change` leaves every joint of `asset` as it stands: each field it gives the joint's
  *  own. */
@@ -283,7 +304,7 @@ function unchanged(asset: RagdollAsset, change: JointChange) {
     if (part.parent < 0) return true
     const given = change(part, k)
     return (Object.keys(given) as (keyof RagdollJoint)[]).every((key) =>
-      key === 'soft' ? sameSoft(part.joint, given.soft!) : part.joint[key] === given[key],
+      key === 'soft' ? sameSoft(part.joint, given.soft) : part.joint[key] === given[key],
     )
   })
 }
@@ -323,9 +344,10 @@ function set(ragdoll: RagdollHandle, row: RagdollBehaviour, path: string, values
   else if (path === 'strength') ragdoll.strength = values.strength as number
   else if (path === 'hold') ragdoll.hold = values.hold as number
   else if (path === 'damping') ragdoll.damping = values as Record<string, number>
-  else if (path === 'blend') {
+  else if (path === 'partStrength' || path === 'blend') {
+    const key = path === 'blend' ? 'blend' : 'strength'
     for (const top of ragdoll.parts.filter((part) => part.role === values.role))
-      for (const part of ragdoll.below(top, true)) part.blend = values.blend as number
+      for (const part of ragdoll.below(top, true)) part[key] = values[key] as number
   } else if (path === 'limits') {
     const given = ragdoll._given.parts
     const scaled = ({ role }: RagdollPart, k: number) =>
@@ -333,7 +355,11 @@ function set(ragdoll: RagdollHandle, row: RagdollBehaviour, path: string, values
     limitJoints(ragdoll, scaled)
   } else if (path === 'softLimits') {
     const soft = { margin: values.margin, frequency: values.frequency, damping: values.damping }
-    limitJoints(ragdoll, () => ({ soft: soft as RagdollSoftLimit }))
+    // No margin: each joint's own soft limit again, as the asset the page gave has it.
+    const given = ragdoll._given.parts
+    limitJoints(ragdoll, (_, k) => ({
+      soft: soft.margin === 0 ? given[k].joint.soft : (soft as RagdollSoftLimit),
+    }))
   } else throw new RangeError(`'${row.id}': no setting '${path}'.`)
 }
 
@@ -346,6 +372,7 @@ function call(
 ) {
   const at = () => pointOf(ragdoll, measures(), values.at as XYZLike | RagdollBodyPoint)
   if (method === 'fall') ragdoll.fall()
+  else if (method === 'resetTuning') ragdoll.resetTuning()
   else if (method === 'recover') ragdoll.recover(values.seconds as number)
   else if (method === 'hit') strike(ragdoll, blow!, null)
   else if (method === 'shot') strike(ragdoll, blow!, shotReactions())
@@ -383,6 +410,31 @@ function blowOf(ragdoll: RagdollHandle, measures: RagdollMeasures, values: Value
   return blowOn(ragdoll, part, push)
 }
 
+/** What a row's act is asked with (`Ragdoll.act`), from its `values` on a body of `measures`: its
+ *  weight, the number its trigger names, a way across the ground from where the body stands, a
+ *  point, the part of its role — `side` where the body has two, its twin too with `twin` —, else
+ *  the side it is asked of; a way of its own, or about `object`, as its trigger says. */
+function askOf(
+  ragdoll: RagdollHandle,
+  trigger: Extract<RagdollBehaviour['trigger'], { kind: 'act' }>,
+  values: Values,
+  measures: () => RagdollMeasures,
+  object: Object3D | undefined,
+) {
+  const ask: { -readonly [K in keyof RagdollActOptions]: RagdollActOptions[K] } = {
+    weight: values.weight as number,
+  }
+  if (trigger.value) ask.value = values[trigger.value] as number
+  if (trigger.random) ask.random = true
+  if (trigger.object) ask.object = object
+  if (values.toward) ask.toward = wayOf(ragdoll, values.toward as RagdollWay)
+  if (values.at) ask.at = pointOf(ragdoll, measures(), values.at as XYZLike | RagdollBodyPoint)
+  if (values.role) ask.part = struck(ragdoll, values.role as RagdollRole, values.side as number)
+  else if (values.side !== undefined) ask.side = values.side as -1 | 0 | 1
+  if (values.twin) ask.twin = true
+  return ask
+}
+
 /** Whether a row's trigger strikes the body: a shot's, or a call to hit or shoot. */
 const strikes = (trigger: RagdollBehaviour['trigger']) =>
   trigger.kind === 'shot' ||
@@ -392,8 +444,9 @@ const strikes = (trigger: RagdollBehaviour['trigger']) =>
  *  the row needs them: before its make, each read measures it anew —, and the blow its trigger
  *  strikes, found on the body framed (`RagdollHandle._frame`); a `RangeError`, nothing of the
  *  ragdoll changed, for
- *  the row a joint of the world's makes — nothing of the ragdoll's starts it —, a weapon's row
- *  given no object, or a blow on a part the body lacks. */
+ *  the row a joint of the world's makes — nothing of the ragdoll's starts it —, a row about an
+ *  object — a weapon's, an act's — given none, or a blow, an act or a setting on a part the body
+ *  lacks. */
 function started(ragdoll: RagdollHandle, id: string, given: RagdollPerformParams) {
   const row = ragdollBehaviour(id),
     { trigger } = row
@@ -404,11 +457,18 @@ function started(ragdoll: RagdollHandle, id: string, given: RagdollPerformParams
   const values = paramsOf(row, given)
   if (trigger.kind === 'call' && trigger.method === 'weapon' && !given.object)
     throw new RangeError(`'${row.id}': give the object its hand holds (object).`)
+  if (trigger.kind === 'act' && trigger.object && !given.object)
+    throw new RangeError(`'${row.id}': give the object it is about (object).`)
+  const { role } = values
+  if (trigger.kind === 'setting' && role && !ragdoll.parts.some((part) => part.role === role))
+    throw new RangeError(`'${row.id}': the body has no part of role '${String(role)}'.`)
   ragdoll._frame()
   let read: RagdollMeasures | null = null
   const measures = () => (read ??= ragdoll.measures)
   const blow = strikes(trigger) ? blowOf(ragdoll, measures(), values) : null
-  return { row, trigger, values, measures, blow }
+  const ask =
+    trigger.kind === 'act' ? askOf(ragdoll, trigger, values, measures, given.object) : null
+  return { row, trigger, values, measures, blow, ask }
 }
 type Started = ReturnType<typeof started>
 
@@ -418,6 +478,9 @@ function start(ragdoll: RagdollHandle, s: Started, object?: Object3D) {
   if (trigger.kind === 'reflex') ragdoll.reflexes = { [trigger.key]: values.weight as number }
   else if (trigger.kind === 'shot') shoot(ragdoll, trigger.key, values, s.blow!)
   else if (trigger.kind === 'call') call(ragdoll, trigger.method, s, object)
+  else if (trigger.kind === 'act') ragdoll.act(trigger.act, s.ask)
+  else if (trigger.kind === 'tuning')
+    ragdoll.tuning = { [trigger.group]: values } as RagdollTuningPatch
   else set(ragdoll, row, trigger.path, values)
 }
 
@@ -451,15 +514,40 @@ function stimulusBlows(
   return trunk.map((part) => blowOn(ragdoll, part, push))
 }
 
+/** `stimulus` as a page gave it: one of `RAGDOLL_STIMULI`, its way one of `RAGDOLL_WAYS`, its
+ *  number finite and not below 0, its role one of `RAGDOLL_ROLES`; else a `RangeError`. */
+function checkedStimulus(stimulus: RagdollStimulus) {
+  const { kind } = stimulus
+  if (!RAGDOLL_STIMULI.includes(kind))
+    throw new RangeError(
+      `A ragdoll is shown by ${RAGDOLL_STIMULI.join(', ')}, not '${String(kind)}'.`,
+    )
+  if (kind === 'none') return stimulus
+  const amount = kind === 'tip' ? stimulus.past : stimulus.speed
+  if (!RAGDOLL_WAYS.includes(stimulus.toward) || !(Number.isFinite(amount) && amount >= 0))
+    throw new RangeError(
+      `A ragdoll's '${kind}' goes one of ${RAGDOLL_WAYS.join(', ')}, by 0 or more.`,
+    )
+  if (kind === 'hit' && !RAGDOLL_ROLES.includes(stimulus.role))
+    throw new RangeError(`A ragdoll's hit is on a part of ${RAGDOLL_ROLES.join(', ')}.`)
+  return stimulus
+}
+
 /** Shows the behaviour `id` on `ragdoll` (`Ragdoll.show`): the reflexes its row sets, its trigger,
- *  then what is done to the body — all of it found before anything changes. */
+ *  then what is done to the body — its row's stimulus, or the one given in its place —, all of it
+ *  found before anything changes. */
 export function showBehaviour(
   ragdoll: RagdollHandle,
   id: string,
   given: RagdollPerformParams = {},
+  stimulus?: RagdollStimulus,
 ) {
   const row = started(ragdoll, id, given),
-    blows = stimulusBlows(ragdoll, row.measures, row.row.stimulus)
+    blows = stimulusBlows(
+      ragdoll,
+      row.measures,
+      stimulus ? checkedStimulus(stimulus) : row.row.stimulus,
+    )
   ragdoll.reflexes = row.row.reflexes
   start(ragdoll, row, given.object)
   for (const blow of blows) strike(ragdoll, blow, null)

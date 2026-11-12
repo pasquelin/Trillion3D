@@ -99,9 +99,21 @@ export interface GraphDefinition {
 export interface AnimationGraph {
   /** The mixer it plays its clips on. */ readonly mixer: Mixer
   /** How much the whole graph counts, 0 to 1: its states' weights taken by it. */ weight: number
-  /** Told each event (`Clip.events`) of the clip leading a state that counts, with the state. */
+  /** Told each event (`Clip.events`) of the clip leading a state that counts, with the state: a
+   *  window (`ClipEvent.duration`) as it opens (`Action.onEvent`). */
   onEvent: ((name: string, state: string) => void) | null
-  /** Told each state entered, with the state left. */
+  /** Told each window of the clip leading a state as it closes, with the state — one opened as
+   *  `onEvent` tells, whether one listens or not —: once the clock leaves it, or as its clip stops
+   *  leading, its state is left or the graph disposed (`Action.onEventEnd`).
+   *  @defaultValue null */
+  onEventEnd: ((name: string, state: string) => void) | null
+  /** Told each state entered, with the state left: once the update that entered it ended, after
+   *  the events, laps and closes it passed and before its ends (`Action.onFinished`). One forced
+   *  (`setState`) is told before that call returns when the page makes it; made inside an update
+   *  or by a listener — a parameter's function, `onEvent`, `onEnter` —, once that update or that
+   *  listener's round of calls ended. A listener that disposes the graph, stops the mixer's
+   *  actions or forces a state finds the update whole.
+   *  @defaultValue null */
   onEnter: ((state: string, from: string) => void) | null
   /** The state it plays: the last one entered. */ readonly state: string
   /** The value of the parameter `name`, a boolean as one (`RangeError` for one it lacks). */
@@ -111,7 +123,8 @@ export interface AnimationGraph {
   /** How much the state `name` counts now, 0 to 1 (`RangeError` for one it lacks). */
   stateWeight(name: string): number
   /** Goes to the state `name` whatever the ways say, fading over `seconds` (0) — a script's
-   *  forced state; the ways lead on from it (`RangeError` for one it lacks). */
+   *  forced state; the ways lead on from it (`RangeError` for one it lacks). Its entry is told to
+   *  `onEnter` as that says. */
   setState(name: string, seconds?: number): this
   /** Stops its clips and lets go of them and of its mixer: its states play no more, and a graph
    *  made again on the mixer finds it as this one did. */

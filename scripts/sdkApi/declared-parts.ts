@@ -1,6 +1,7 @@
 // The parts of a field a form draws that its declaration's symbol gives (`object-fields.ts`): its
 // meaning on one line, the unit its `@unit` tag names (`SettingUnit`, Unreal's `meta=(Units=…)`),
-// whether a page writes it, and a set's switches or named numbers.
+// whether a page writes it, a set's switches or named numbers, and the brand of the object its
+// setter takes beside its word.
 import ts from 'typescript'
 import { SETTING_UNITS, type SettingUnit } from '../../packages/sdk-core/src/llm/fieldUnits.ts'
 
@@ -90,4 +91,25 @@ export function membersOf(
     const unit = unitOf(checker, one)
     return { name: one.name, description: meaningOf(checker, one), ...(unit && { unit }) }
   })
+}
+
+/** The brand of the object the setter of `symbol` takes beside the word its getter gives — an
+ *  object type of a member `is…` always `true`, as a light profile's `isLightProfile` —; none where
+ *  it takes no such object. */
+export function brandOf(checker: ts.TypeChecker, symbol: ts.Symbol) {
+  const parameter = symbol.declarations?.find(ts.isSetAccessor)?.parameters[0]
+  if (!parameter) return undefined
+  const taken = checker.getTypeAtLocation(parameter)
+  for (const part of taken.isUnion() ? taken.types : [taken]) {
+    if (!(part.flags & ts.TypeFlags.Object)) continue
+    const brand = part
+      .getProperties()
+      .find(
+        (member) =>
+          /^is[A-Z]/.test(member.name) &&
+          checker.typeToString(checker.getTypeOfSymbol(member)) === 'true',
+      )
+    if (brand) return brand.name
+  }
+  return undefined
 }

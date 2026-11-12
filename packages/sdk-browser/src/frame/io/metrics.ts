@@ -334,6 +334,8 @@ function disposeBlend(rt: WebgpuPagesRuntime) {
   // Its rows no longer read by a blend item (`PlacementRows.blended`).
   for (const { placement } of blendState.blendGpu) if (placement) delete placement.rows.blended
   blendState.blendGpu.length = 0
+  // None retired among none: the counts read zero drawn (`drawnBlendItems`).
+  blendState.retiredItems = 0
   blendState.dirtySpans.clear()
   pagedBlendCopies.clear()
   blendState.visibleBlend.length = 0

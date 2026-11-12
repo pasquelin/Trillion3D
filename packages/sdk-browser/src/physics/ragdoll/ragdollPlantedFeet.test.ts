@@ -64,3 +64,30 @@ test('pushed lightly, it sways at its hips and takes no step: its planted feet d
   )
   assert.ok(slid < SLIDE, `a planted sole slid ${slid.toFixed(4)} m, at most ${SLIDE}`)
 })
+
+/** How far under the ground a model is set, metres: its soles on the ground — its animation holds
+ *  them 5 cm over it —, and 8 cm in it, as a sole's capsule thicker than the foot it wraps stands. */
+const ON = 0.05
+const IN = 0.13
+
+/** Made `low` under the ground and left to stand 3 s: its pelvis's height and what it told. */
+async function stoodLow(low: number) {
+  const world = await ragdollWorld()
+  const { ragdoll, model } = world.place()
+  model.position.y = -low
+  const told = heard(ragdoll)
+  world.run(2)
+  ragdoll.mode = 'active'
+  world.run(180)
+  return { y: ragdoll.part('pelvis').position.y, told }
+}
+
+test('made with its soles 8 cm in the ground, it stands on it: lifted out, as high as one made with its soles on the ground, its balance kept', async () => {
+  const on = await stoodLow(ON)
+  const sunk = await stoodLow(IN)
+  assert.ok(!sunk.told.includes('lostBalance'), `it kept its balance (${sunk.told})`)
+  assert.ok(
+    Math.abs(sunk.y - on.y) < 0.01,
+    `its pelvis at ${sunk.y.toFixed(3)} m, ${on.y.toFixed(3)} m made on the ground`,
+  )
+})

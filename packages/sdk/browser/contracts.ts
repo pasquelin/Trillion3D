@@ -23,9 +23,11 @@ export type {
   CompiledNodeList,
   CompiledNodeSettings,
   CompilerEvent,
+  CompilerWarning,
   PrepareOptions,
   ProgressPointer,
   ReusedFolder,
+  TablesWarning,
 } from '../../sdk-core/src/contracts/compilerJob.ts'
 export type {
   DepthOfFieldOptions,

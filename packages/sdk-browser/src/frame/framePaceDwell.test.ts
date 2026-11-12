@@ -179,14 +179,18 @@ test('a cost that falls never turns the delay later: 24 ms falling to 16 over 8 
   assert.equal(later, 0, `${later} turns later of ${turnsOf(ran.afters)}`)
 })
 
-test('a drift of ±20 % over 20 s timed one image in twelve and the next shows its images late only at a turn of the delay: 37 ms at 120 Hz', () => {
-  // The costs filed a quarter to half a second apart while the cost moves up to 2.3 ms a second: a
-  // schedule kept on the costs filed last, with no margin, shows images a refresh late at each rise.
+test('a drift of ±20 % over 20 s timed one image in twelve and the next, every image where the schedule has less room than the margin, shows its images late only at a turn of the delay but for the one to three begun before its rise can be read: 37 ms at 120 Hz', () => {
+  // 4.56 refreshes at delay 5 leave the frame after a short interval 0.25 ms to spare: the drift
+  // takes it 0.11 s in, and its rise is read from its third or fourth cost, about 0.2 s in, the
+  // images begun between shown a refresh late whatever the timer. Timed one in twelve, its costs
+  // came half a second apart, and the images were late till the second half-second.
   const cost = drift(37),
     { ran } = played(cost, 20, cost, 0, 12),
     delays = delaysOf(ran),
+    late = delays.filter((delay, i) => delay > ran.afters[i] + 1).length,
     changes = delays.slice(1).filter((delay, i) => delay !== delays[i]).length,
     crossings = crossingsOf(ran.begun, cost)
+  assert.ok(late <= 3, `${late} images late`)
   assert.ok(changes <= crossings, `${changes} changes of delay, ${crossings} crossings`)
   assert.ok(turnsOf(ran.afters) <= crossings, `${turnsOf(ran.afters)} turns`)
 })

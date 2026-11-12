@@ -1,4 +1,5 @@
 import { ANIMATION_RULES } from '../contracts/animationOptions.ts'
+import { FOLIAGE_RULES } from '../contracts/foliageOptions.ts'
 import { AMBIENT_OCCLUSION_RULES } from '../contracts/ambientOcclusionOptions.ts'
 import { AMBIENT_CUBEMAP_RULES } from '../contracts/ambientCubemapOptions.ts'
 import { REFLECTION_CAPTURE_RULES } from '../contracts/reflectionCaptureOptions.ts'
@@ -99,6 +100,7 @@ export const SETTING_FAMILIES = {
   cut: { rules: CUT_RULES, group: 'viewDistance', world: 'scene' },
   dynamicResolution: { rules: DYNAMIC_RESOLUTION_RULES, group: 'viewDistance', world: 'scene' },
   animation: { rules: ANIMATION_RULES, group: 'viewDistance', world: 'scene' },
+  foliage: { rules: FOLIAGE_RULES, group: 'foliage', world: 'scene' },
   shading: { rules: SHADING_RULES, group: 'viewDistance', world: 'image' },
   exposure: {
     rules: EXPOSURE_RULES,

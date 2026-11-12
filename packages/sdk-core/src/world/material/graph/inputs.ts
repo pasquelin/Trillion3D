@@ -1,13 +1,15 @@
 import type { Texture } from '../../texture/texture.ts'
 import type { Pin } from './graph.ts'
-import type {
-  NodeProp,
-  NoiseFunction,
-  SPARSE_ADDRESS_MODES,
-  SPARSE_MIP_MODES,
-  VectorNoiseFunction,
+import {
+  wholePin,
+  type NodeProp,
+  type NoiseFunction,
+  type SPARSE_ADDRESS_MODES,
+  type SPARSE_MIP_MODES,
+  type VectorNoiseFunction,
 } from './nodeSpecs.ts'
 import { MathGraph } from './math.ts'
+import { graphError } from './valueType.ts'
 import type { SceneTextureId } from '../postProcessMaterial.ts'
 import { given, type Wire } from './wired.ts'
 
@@ -54,9 +56,14 @@ export class InputGraph extends MathGraph {
   scalarParameter(name: string, value = 0) {
     return this.addNode('scalarParameter', { name, value })
   }
-  /** A vector or colour parameter, named, with its default value. */
+  /** A vector or colour parameter of two to four numbers, named, with its default value: the wire
+   *  it gives is its whole value (`rg`, `rgb` or `rgba`, a float of its count), and `set` takes as
+   *  many numbers. */
   vectorParameter(name: string, value: readonly number[] = [0, 0, 0, 1]) {
-    return this.addNode('vectorParameter', { name, value: [...value] })
+    if (!(value.length >= 2 && value.length <= 4))
+      throw graphError('a vector parameter holds two to four numbers', { node: this.nodes.length })
+    const { node } = this.addNode('vectorParameter', { name, value: [...value] })
+    return { node, output: wholePin(value.length) }
   }
   /** A texture as an object, to wire into the `texture` input of samples. */
   textureObject(texture: Texture) {
@@ -138,6 +145,18 @@ export class InputGraph extends MathGraph {
   /** The position of the object (of the light, in a light function). */
   objectPosition(cameraRelative = false) {
     return this.addNode('objectPosition', { cameraRelative })
+  }
+  /** The random number in `[0, 1)` of the copy of a model's instances drawn, each copy its own and
+   *  the same at every image and in every pass, opaque or translucent — held to one of 16 384 parts,
+   *  at its middle (the reference's `PerInstanceRandom`); 0 on any other object. */
+  perInstanceRandom() {
+    return this.addNode('perInstanceRandom')
+  }
+  /** How much of the copy of a model's instances drawn is left by its fade: 1 nearer than its
+   *  start cull distance, falling to 0 at its end (the reference's `PerInstanceFadeAmount`); 1 on
+   *  any other object. */
+  perInstanceFadeAmount() {
+    return this.addNode('perInstanceFadeAmount')
   }
   /** The normal of the vertex, in the world. */
   vertexNormal() {

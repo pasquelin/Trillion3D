@@ -1,11 +1,12 @@
-// THE REFLEXES OF A RAGDOLL — a body that reacts as it falls instead of flopping, as NaturalMotion's
-// Euphoria does — run as its controller (`RagdollController`, `ragdoll.h`) in every fixed step,
+// THE REFLEXES OF A RAGDOLL — a body that reacts as it falls instead of flopping — run as its
+// controller (`RagdollController`, `ragdoll.h`) in every fixed step,
 // before the bodies move: one phase at a time, each reflex a strength from 0 to 1, several blended.
 // Unreal has no such thing; its PhysicalAnimation component is the drive they write into
 // (`ragdollDrive.cpp`). Every value below is declared, or derived from the rig: its masses, its
 // legs' and arms' lengths, its pendulum's height. Deterministic: the same commands and step give
 // the same drive, bit for bit; nothing allocates past the make but a hand closing on a grip — its
-// joint, and its place among what the rig carries (`ragdollGrab.cpp` grip).
+// joint, and its place among what the rig carries (`ragdollGrab.cpp` grip) — and a pull's rope as
+// it is tied (`ragdollActs.cpp` reel).
 //
 // CONTROL LAWS (c the centre of mass, v its velocity, g gravity, up against it, flat() the part of
 // a vector across up, h the centre's height over the feet, ω = √(|g| / h)):
@@ -25,7 +26,9 @@
 //    ground then pushes the centre by a = ω²·(flat(c) − p − d), through a sole on it alone, which
 //    drives ξ to r at the rate ω. The
 //    animated pose is held around the real centre of mass — its parts' world holds aimed there
-//    carry their weight and keep its shape but give the centre no horizontal force —, the legs
+//    carry their weight and keep its shape but give the centre no horizontal force; off the
+//    ground, what they change of its parts' momentum together is taken back from them all, its
+//    centre's flight its own —, the legs
 //    reach their planted ankles by two-bone IK (knees bending as the animation's) within
 //    `balance.legReach` of their length — a ready stance's knees, some 23° bent —, the pelvis lowered
 //    when they cannot; the hip strategy bends the trunk toward the fall by the share of the
@@ -35,16 +38,20 @@
 //    (`body.reaction`; the next steps of a row at once), a sole down, the leg in the air of a body
 //    on one foot, else the leg on ξ's side (else the farther one) swings its ankle to ξ plus its
 //    own place under the animated pose, set on the ground found within a drop (`teeter.drop`) of
-//    it, in 0.9/ω seconds — one drawn back before an edge as much quicker as it is shorter, never
-//    under `STEP_SHORTEST` —, lifted `STEP_LIFT` of the leg by sin²(π s) — off the ground and onto it
+//    it, in `step.time`/ω seconds — one drawn back before an edge as much quicker as it is shorter, never
+//    under `step.shortest` —, lifted `step.lift` of the leg by sin²(π s) — off the ground and onto it
 //    from rest —, its target following ξ for the first `STEP_RETARGET` of the swing, and stands
 //    where its foot came down on the ground — come down on none, it hangs; off the ground past
 //    `HOP_TIME`, both do, coming to hang under the body over `HANG_TIME` —; a step longer than
-//    `STEP_REACH`·balance legs, `MAX_STEPS` steps in a row, no foot down for `UNSUPPORTED_TIME`, a
-//    step on its way or not, the trunk tilted past 60° or the pelvis dropped `DROP_LOST` of a leg
-//    lose the balance: the holds let go and the body falls. So does a fall the balance never saw
-//    — off, or on legs the animation moves —: the root dropped below half its standing height
-//    (`RAGDOLL_STATUS_FALLEN`).
+//    `step.reach`·balance legs, `step.most` steps in a row, no foot down for longer than a fall of
+//    `fall.land` lasts — from less it lands on its feet; never sooner than `UNSUPPORTED_TIME`,
+//    and no later when a lift or its own grip holds it up, or it left the ground faster than such
+//    a fall lands —, a step on its way or not, the trunk tilted past 60° or the pelvis dropped
+//    `DROP_LOST` of a leg under its stance lose the balance: the holds let go and the body falls.
+//    Its stance stands on the ground under its lowest planted sole (`Reflexes::level`), however
+//    far under its animation that is — down a kerb, landed from a drop —, and on its feet there it
+//    has not fallen. A fall the balance never saw — off, or on legs the animation moves — is one
+//    too: the root dropped below half its standing height (`RAGDOLL_STATUS_FALLEN`).
 // 2. BRACE (`ragdollBrace.cpp`), falling: the impact is predicted from the chest's ballistic path,
 //    c(t) = c + v·t + g·t²/2 over `PREDICT_TIME`, cast through the scene in `PREDICT_CHORDS` chords
 //    against what the ragdoll collides with; each hand reaches the impact point beside its shoulder,
@@ -85,7 +92,8 @@
 //    puts it to sleep; moved again, faster than `STIR_FAST` times rest or for `REST_TIME`, it lies
 //    anew from the pose it was moved from.
 // 5. GET UP is the page's (`ragdollGetUp.ts`): rested, it is put on the matching get-up clip's
-//    first frame where it lies, or stood where it lies, through `recover`.
+//    first frame where it lies — its model moved there, and down onto the ground it lies on —, or
+//    stood where it lies, through `recover`.
 // 6. STAGGER (`ragdollReflexes.cpp`): a hit — an impulse on a part, or a moving body striking one
 //    with a blow J past m·`stagger.struck`·`stagger.speed` (`contacts.cpp`) — makes the part and
 //    those hanging from it yield, y = stagger·min(1, |J| / (m·`stagger.speed`)) of their muscle and
@@ -184,7 +192,12 @@
 //    every strength 0, arms that neither reach, brace nor circle — is a plain hit: no reflex runs
 //    for it, and a shot it is taking goes on. A loose arm or a kneeling leg is posed afresh each
 //    step from the animation's pose of it on its parent, a twitch coming on top, never kept.
+// 12. THE ACTS the page asks (`ragdollActs.h`, where their laws are written) — a lean, a crouch, a
+//    curl, a tremble, a force, a pull, a blast, a limb spared —: through the stance, the poses and
+//    the drive above, each by its weight.
 #pragma once
+
+#include "ragdollActs.h"
 
 #include <Jolt/Jolt.h>
 
@@ -266,8 +279,8 @@ struct Targets {
   /// Whether its head is still turned by a look: turned back, both angles are exactly 0.
   bool lookTurned() const { return lookYaw != 0 || lookPitch != 0; }
   /// The hands that aim, and the point of the world each aims at; what each aims with; whether each
-  /// arm is on its way, the way it points from its shoulder, swept toward its aim, and the speed its
-  /// sweep has come up to, rad/s.
+  /// arm is on its way, the way it points from its shoulder, swept toward its aim — or toward what
+  /// it reaches for (`sweepArm`) —, and the speed its sweep has come up to, rad/s.
   uint32_t aims = 0;
   JPH::Vec3 aim[2] = {JPH::Vec3::sZero(), JPH::Vec3::sZero()};
   Weapon weapons[2];
@@ -281,7 +294,8 @@ struct Targets {
   /// too —, newtons, felt over the body's reaction time (`holdGrip`), its wrist as it gripped, from
   /// its shoulder in its trunk's frame: where the arm holds a body that moves with it; and whether
   /// its point stood beyond its reach at the last step: its arm, stretched toward it, goes with the
-  /// body, held at no point (`handHeld`).
+  /// body, held at no point (`handHeld`); and how far off the surface it reaches for its end is held
+  /// on its way there, metres (`grabStep`).
   uint32_t grabs = 0;
   JPH::BodyID grabBody[2];
   JPH::Vec3 grab[2] = {JPH::Vec3::sZero(), JPH::Vec3::sZero()};
@@ -290,6 +304,7 @@ struct Targets {
   float strain[2] = {0, 0};
   JPH::Vec3 gripped[2] = {JPH::Vec3::sZero(), JPH::Vec3::sZero()};
   bool far[2] = {false, false};
+  float hover[2] = {0, 0};
   /// Whether each reaching hand's end touched nothing it grabs as it last asked the scene, and where
   /// its end's centre and the goal its end is laid toward stood then: still there, it asks nothing
   /// (`ragdollGrab.cpp` closeOn).
@@ -366,6 +381,14 @@ struct Reflexes {
   /// swung; the seconds its capture point has stood past its feet with no step begun.
   int swing = -1, steps = 0, last = -1;
   float swingTime = 0, swingSpan = 0, steady = 0, unsupported = 0, reacting = 0;
+  /// Whether it balances at this step with no sole down: its holds then keep its shape and leave
+  /// its centre its own (`applyDrive`); whether its balance held at this step: on its own feet it
+  /// has not fallen, however far under its animation it stands (`measureStatus`).
+  bool aloft = false, balanced = false;
+  /// How far over where its animation stands — its lower sole — the ground under its lowest
+  /// planted sole is, along up (under it: negative): its stance stands there, and its steps look
+  /// for their ground from there — down a kerb, landed from a drop, up a stair.
+  float level = 0;
   JPH::Vec3 swingFrom = JPH::Vec3::sZero(), swingTo = JPH::Vec3::sZero();
   /// The centre of mass and its velocity at this step (`measureParts`), the bodies it carries
   /// counted, and its mass with them; its parts' own centre and velocity; its spin about that
@@ -414,9 +437,11 @@ struct Reflexes {
   /// whether they circle at this step and did at the one before.
   float windmillAngle = 0, windmillWay = 1, windmillRate = 0, windmillLag = 0;
   bool circling = false, circled = false;
-  /// What the page asks its head and hands to reach, and the shot it reacts to.
+  /// What the page asks its head and hands to reach, the shot it reacts to, and what it is asked
+  /// to do beyond its reflexes (`ragdollActs.h`).
   Targets targets;
   Shot shot;
+  Acts acts;
 };
 
 /// Whether a ragdoll in `mode` (`RagdollMode`) runs its reflexes: an active one any, a limp one its
@@ -470,6 +495,10 @@ constexpr float HEAD_HIT_TIME = 0.8f;
 /// Standing, a hit on the head lifts the arms beside it, aimed, over a step of `dt`: up a reaction
 /// after the hit, down once its time is over, never whole in a step (`ragdollBrace.cpp`).
 void guardStanding(Rig &rig, float dt);
+/// Bows the head forward by `angle`, radians: its motor target, and its aim about its joint, turned
+/// about the body's right in its own frame, its muscle at least `muscle` of the page's
+/// (`ragdollBrace.cpp`).
+void bowHead(Rig &rig, float angle, float muscle);
 
 /// How a reflex poses a limb: by the aims a standing body's holds reach, or by its joints' motor
 /// targets from where its parts stand now, as a falling body's.
@@ -480,11 +509,17 @@ enum class Pose : uint8_t { Aimed, Loose };
 /// edge known: then drawn back to keep it whole before it, the body teetering, `worth` whether a
 /// step there still goes somewhere — or sets a foot in the air down.
 bool drawnBack(Rig &rig, const Leg &leg, JPH::Vec3 from, JPH::Vec3 &landing, JPH::Vec3 up, bool &worth);
-/// Whether `landing`, where a step of `leg` from `from` would put its ankle over no ground within a
-/// drop, is past a drop's edge: the edge found under the soles — from the foot the body stands on
-/// when `from` is over the drop too — and kept, the landing drawn back before it (`drawnBack`);
-/// false with the teeter off.
-bool pastEdge(Rig &rig, const Leg &leg, JPH::Vec3 from, JPH::Vec3 &landing, JPH::Vec3 up, bool &worth);
+/// How far past its ankle at `landing` `leg`'s sole reaches along its step from `from`, across up:
+/// where ground is looked for too, a sole standing whole before a drop — none (zero) with the
+/// teeter off, an edge known (`drawnBack` keeps it before that one) or a step in place.
+JPH::Vec3 soleAhead(const Rig &rig, const Leg &leg, JPH::Vec3 from, JPH::Vec3 landing, JPH::Vec3 up);
+/// Whether `landing`, where a step of `leg` from `from` would put its ankle, is past a drop's edge:
+/// over no ground within a drop — or, landed on some, its sole's far end `ahead` of it
+/// (`soleAhead`; zero: the ankle itself) over none —, the edge found under the soles — from the
+/// foot the body stands on when `from` is over the drop too — and kept, the landing drawn back
+/// before it (`drawnBack`); false with the teeter off, and for a landed sole the edge leaves whole
+/// on the ground.
+bool pastEdge(Rig &rig, const Leg &leg, JPH::Vec3 from, JPH::Vec3 &landing, JPH::Vec3 up, JPH::Vec3 ahead, bool &worth);
 /// How far the balance's reference is leaned back from the edge it teeters at, across up.
 JPH::Vec3 teeterLean(const Rig &rig);
 /// Whether a body teetering may hold on with its capture point `out` metres past its feet.
@@ -509,6 +544,18 @@ constexpr float WINDMILL_ACCEL = 40.0f;
 bool windmillTime(const Rig &rig);
 /// Circles both arms by `weight` for a step of `dt`, posed as `pose`.
 void windmillArms(Rig &rig, float weight, float dt, Pose pose);
+/// The circle an arm turns on: the shoulders' axis and the way of the circle's top across it, as a
+/// pose reads them; how far from its shoulder the hand goes round, metres, and the circle's tilt
+/// out from the shoulders' plane: its share in that plane, and across it.
+struct Circle {
+  JPH::Vec3 axis, raised;
+  float reach, inPlane, outward;
+};
+/// The circle of `rig`'s arms as `pose` reads its trunk, `reach` metres wide, tilted `spread` out.
+Circle circleOf(const Rig &rig, float reach, float spread, Pose pose);
+/// Poses arm `s` on `circle` at `angle` about its axis, its elbow out; aimed, by `share` of the way
+/// from where the stance holds its hand: a weak circle is small, and none jumps there.
+void circleArm(Rig &rig, int s, const Circle &circle, float angle, float share, Pose pose);
 
 // The targets (`ragdollLook.cpp`, `ragdollAim.cpp`, `ragdollGrab.cpp`, `ragdollTargets.cpp`).
 /// Takes a RAGDOLL_TARGET or a RAGDOLL_WEAPON at `w` for `rig`; a side with no arm takes no aim
@@ -523,6 +570,12 @@ bool lookAt(Rig &rig, JPH::Vec3 point, float weight, float dt, Pose pose);
 /// Poses the head and the arms for the page's look and aim, and notes whether they reached them
 /// (`Targets::settled`); a shot's look, while it lasts, comes first (`poseShot`).
 void poseTargets(Rig &rig, float dt, Pose pose);
+/// Sweeps the way arm `s`'s wrist points from its shoulder toward `want` over a step of `dt`, from
+/// where the arm points as it starts — its wrist from its shoulder, both where they stand —, its
+/// speed coming up to the arm's (`aim.speed`) over `aim.rise` and slowing as fast to stop there
+/// (`Targets::aimWay`); whether it is there. One sweep an arm: its aim's, or its reach for what it
+/// grabs, each going on from where the other left it.
+bool sweepArm(Rig &rig, int s, JPH::Vec3 want, float dt);
 /// Points arm `s` at `point`, its weapon's line through it, a step of `dt` at the arm's speed —
 /// drawn in for a point nearer than its hand, no further round than its shoulder points —, `up`
 /// against gravity; whether it has reached it.
@@ -572,6 +625,9 @@ void countHeld(JPH::BodyID body, bool on);
 /// Has `rig`'s controller chosen anew and run at the next step, whatever rest it was at; with none
 /// left, its holds and kinematic parts go back from the reflexes' aims to the animation's targets.
 void wakeRig(Rig &rig);
+/// Wakes `rig`'s bodies, where its drive simulates them, and its controller (`wakeRig`): what is
+/// asked of a body at rest — an act, a tuning — it answers in this very step.
+void rouseRig(Rig &rig);
 /// The arm's bit of `RagdollHand`: 0 the left, 1 the right.
 constexpr uint32_t handBit(int s) { return s ? 2u : 1u; }
 
@@ -583,6 +639,11 @@ void takeShot(Rig &rig, const uint32_t *w);
 void shotStep(Rig &rig, float dt);
 /// Poses the shot body's trunk, head and arms, as `pose`.
 void poseShot(Rig &rig, float dt, Pose pose);
+/// Reaches arm `s`'s hand for `wound`, a point of its own body, by `weight`: its elbow down, out
+/// and ahead of the trunk, as a hand comes to the body's front from below — to its other side as
+/// well, the trunk not in the way. `up` is the world's (`upward`). A shot's hand on its wound; a
+/// hand asked to a part (`act('clutch')`).
+void reachWound(Rig &rig, int s, JPH::Vec3 wound, float weight, JPH::Vec3 up, Pose pose);
 /// Whether the balance just lost drops the shot body to its knees; then it kneels.
 bool beginKneel(Rig &rig);
 /// On its knees for a step of `dt`; false once it falls on, or is let go of (no longer active).

@@ -91,9 +91,11 @@ function inertiasOf(ragdoll: Ragdoll) {
 
 /** How far `ragdoll`'s sole stands ahead of its ankle along `way` and behind it with its rounding
  *  — the ends within its radius of the lower one, as its support reads them (`footprint`) —, how
- *  far its capsule reaches ahead (`ahead`), both ends, as a step kept before an edge reads it
- *  (`ragdollEdge.cpp` soleReach), and its rounding: from its foot's joint, else its calf's lower
- *  end — a calf's upper end is its knee, over its sole. */
+ *  far its capsule reaches ahead (`ahead`), both ends as its animation holds them — the fixtures'
+ *  bones unturned, a part's frame the world's (`ragdoll.fixture.ts` BONES), not as its knees have
+ *  given since —, as a step kept before an edge reads it (`ragdollEdge.cpp` soleReach), and its
+ *  rounding: from its foot's joint, else its calf's lower end — a calf's upper end is its knee,
+ *  over its sole. */
 function soleOf(ragdoll: Ragdoll, way: Vector3) {
   const k = solesOf(ragdoll)[1],
     part = ragdoll.asset.parts[k]
@@ -107,10 +109,16 @@ function soleOf(ragdoll: Ragdoll, way: Vector3) {
       : ends[ends[0].y === low ? 0 : 1]
   const along = (list: Vector3[]) => list.map((end) => dot(end.clone().sub(ankle), way))
   const standing = along(ends.filter((end) => end.y - low <= part.radius))
+  const local = (p: ArrayLike<number>) => new Vector3(p[0], p[1], p[2])
+  const held = new Vector3(0, part.halfHeight, 0).applyQuaternion(new Quaternion(...part.rotation))
+  const clip = [held, held.clone().negate()].map((end) => end.add(local(part.center)))
+  const joint =
+    part.role === 'foot' ? local(part.joint.position) : clip[clip[0].y <= clip[1].y ? 0 : 1]
+  const reach = clip.map((end) => dot(end.clone().sub(joint), way))
   return {
     front: maxOf(standing) + part.radius,
     heel: part.radius - minOf(standing),
-    ahead: Math.max(maxOf(along(ends)), 0) + part.radius,
+    ahead: Math.max(maxOf(reach), 0) + part.radius,
     pad: part.radius,
   }
 }

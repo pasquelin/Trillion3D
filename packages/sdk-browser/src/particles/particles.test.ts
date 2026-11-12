@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { written } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { destroyRetired } from '../gpu/core/frameRetire.ts'
 import { holdWebgpuFrame, keepWebgpuFrame } from '../frame/loop/hold.ts'
 import { drawFinalImage, settledRt } from '../frame/loop/hold.fixture.ts'
 import { ParticleEmitter, type ParticleEmitterSpec } from '../../../sdk-core/src/fluids/emitter.ts'
@@ -14,6 +15,8 @@ import { createWebgpuParticles } from './gpu/webgpuParticles.ts'
 import { PARTICLES_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { GRAVITY_PRESETS } from '../../../sdk-core/src/physics/options.ts'
 import { STEP } from './gpu/stepLayout.ts'
+import { ARENA_HEAD_BYTES } from './gpu/stateWgsl.ts'
+import { PARTICLE_BYTES } from './gpu/arena.ts'
 
 /** Each compute pass `gpu` began: its label and its dispatches, `window` for one the GPU sizes. */
 const computePassesOf = (gpu: ReturnType<typeof fakeDevice>) =>
@@ -42,16 +45,20 @@ test('WebGPU: one timed pass; the processor writes the step’s words, never a p
   await tick()
   assert.equal(particles.run([pool], encoder), 0, 'its set of modules compiles at its first step')
   await tick()
-  assert.equal(particles.run([pool], encoder), 3)
-  // The live window, sized by the GPU; the births; then the one workgroup that writes the draw's
-  // window.
-  assert.deepEqual(computePassesOf(gpu), [{ label: PARTICLES_PASS, dispatches: ['window', 1, 1] }])
+  assert.equal(particles.run([pool], encoder), 4)
+  // Its arena's plan of the windows; the live window, sized by the GPU; the births; then the one
+  // workgroup that writes the draw's window.
+  assert.deepEqual(computePassesOf(gpu), [
+    { label: PARTICLES_PASS, dispatches: [1, 'window', 1, 1] },
+  ])
   assert.deepEqual(
     writtenTo(gpu),
-    ['params', 'steps'],
-    'its modules once, the image’s steps: no birth record',
+    ['arena state', 'arena dispatches', 'arena params', 'steps'],
+    'its window and its dispatch emptied, its modules once, the image’s steps: no birth record',
   )
-  const words = new Uint8Array(written(gpu.writes[1])).buffer
+  // Its entry, after its round's sets' heads.
+  const steps = gpu.writes.find(({ buffer }) => buffer.label.endsWith(' steps'))!
+  const words = new Uint8Array(written(steps)).buffer.slice(STEP.words * 4)
   assert.deepEqual(
     [...new Float32Array(words, 0, 4)],
     [0, -GRAVITY_PRESETS.earth, 0, 0.01].map(Math.fround),
@@ -63,11 +70,18 @@ test('WebGPU: one timed pass; the processor writes the step’s words, never a p
     'first slot, births, capacity, their workgroups, first birth number, seed',
   )
   assert.equal(particles.run([pool], encoder), 0, 'no birth, no time: no pass')
-  const made = 'state, modules, draw words, partials and window dispatch made once, the steps'
+  const made =
+    'its arena’s state, modules, tables, partials and dispatches, its draw words, the steps and the counts, made once'
   const own = gpu.buffers.filter(({ label }) => !label?.endsWith('empty'))
-  assert.equal(own.length, 6, made)
+  assert.equal(own.length, 8, made)
   particles.run([], encoder)
-  assert.equal(gpu.destroyed.length, 5, 'a pool the world let go of gives its buffers back')
+  assert.equal(gpu.destroyed.length, 1, 'a pool the world let go of gives its draw words back')
+  destroyRetired(gpu.device)
+  assert.equal(
+    gpu.destroyed.length,
+    6,
+    'and its arena, left by its last pool, once the image is submitted',
+  )
 })
 
 test('WebGPU: an image writes a moving pool’s step alone; its modules again once the page changes them', async () => {
@@ -89,15 +103,19 @@ test('WebGPU: an image writes a moving pool’s step alone; its modules again on
   emitter.update({ drag: 1 })
   assert.deepEqual(
     frame(),
-    [['params'], 0, 0],
+    [['arena params'], 0, 0],
     'a step module changed: its words, its program compiling',
   )
   await tick()
   assert.deepEqual(frame(), [['steps'], 0, 0], 'its program landed')
   emitter.update({ sizeOverLife: [{ at: 0, value: 1 }] })
-  assert.deepEqual(frame(), [['curves', 'params', 'steps'], 1, 1], 'a curve: its table, made once')
+  assert.deepEqual(
+    frame(),
+    [['arena tables', 'arena params', 'steps'], 0, 0],
+    'a curve: its rows of its arena’s tables, nothing made',
+  )
   emitter.update({ sizeOverLife: [{ at: 0, value: 2 }] })
-  assert.deepEqual(frame(), [['curves', 'params', 'steps'], 0, 0])
+  assert.deepEqual(frame(), [['arena tables', 'arena params', 'steps'], 0, 0])
 })
 
 test('WebGPU: a page changing what the image reads every frame writes the step’s words alone, no module’s', async () => {
@@ -132,7 +150,7 @@ test('WebGPU: a page changing what the image reads every frame writes the step�
     { curlNoise: { strength: 2 } },
     { lifetime: 5 },
   ] as const)
-    assert.deepEqual(frame(patch), ['params', 'steps'], JSON.stringify(patch))
+    assert.deepEqual(frame(patch), ['arena params', 'steps'], JSON.stringify(patch))
 })
 
 test('WebGPU: emitters of one set of modules share one program; a module none uses is in no text', async () => {
@@ -165,8 +183,8 @@ test('WebGPU: a pool whose time runs before its first birth dispatches no empty 
   pool.advance(0.01)
   particles.run([pool], encoder)
   await tick()
-  assert.equal(particles.run([pool], encoder), 3)
-  assert.deepEqual(computePassesOf(gpu)[0].dispatches, ['window', 1, 1])
+  assert.equal(particles.run([pool], encoder), 4)
+  assert.deepEqual(computePassesOf(gpu)[0].dispatches, [1, 'window', 1, 1])
 })
 
 test('WebGPU: a step that cannot compile is heard, and its pools stop asking frames', async () => {
@@ -197,11 +215,15 @@ test("WebGPU: a still frame is held until one of the world's pools moves", () =>
   assert.equal(rt.run.frameHeld, false)
 })
 
-// The device bounds a pool, no texture size: past its storage binding a pool is refused by name,
-// once, and stops asking frames; one it binds is stepped.
+// The device bounds a pool, no texture size: past what one arena binds — its storage binding past
+// its members' windows — a pool is refused by name, once, and stops asking frames; one it binds is
+// stepped.
 test('WebGPU: a pool past the device storage binding is refused by name, told once', async () => {
   const heard: unknown[] = [],
-    limits = { maxStorageBufferBindingSize: 1024, maxBufferSize: 1 << 20 }
+    limits = {
+      maxStorageBufferBindingSize: ARENA_HEAD_BYTES + 64 * PARTICLE_BYTES,
+      maxBufferSize: 1 << 20,
+    }
   const { device } = fakeDevice({ limits })
   const particles = createWebgpuParticles(device, (e) => heard.push(e))
   const [wide, held] = [100, 8].map((capacity) => emitterOf({ capacity }).pool)

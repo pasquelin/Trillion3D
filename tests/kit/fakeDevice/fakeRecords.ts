@@ -170,12 +170,25 @@ export type FakeDeviceOptions = {
   /** With `timed`, the detail is asked (`isTimedApart`): a pass for each step of a run. */
   timedApart?: boolean
   /** A test's own double of the kernel `entryPoint` dispatched with group `bind`, called as it is
-   *  encoded: the work it returns runs in the kit's double's place, none for the kit's own. */
+   *  encoded: the work it returns runs in the kit's double's place, none for the kit's own. `call`
+   *  holds the dispatch — its workgroups and rows, or its arguments' buffer and offset —, every
+   *  group set with its offsets, and the pipeline (its module's code among it). */
   kernel?: (
     entryPoint: string,
     bind: unknown,
     offsets?: readonly number[],
+    call?: KernelCall,
   ) => (() => void) | undefined
+}
+
+/** The groups a compute pass has set, by index, each with its dynamic offsets. */
+export type KernelGroups = Array<{ bind: unknown; offsets?: number[] } | undefined>
+
+/** A dispatch as a test's double reads it (`FakeDeviceOptions.kernel`): its grid or its arguments'
+ *  buffer (`FakeDispatch`), every group set, and its pipeline — its module's code among it. */
+export type KernelCall = Omit<FakeDispatch, 'pass' | 'entryPoint'> & {
+  groups: KernelGroups
+  pipeline?: { entryPoint: string; module?: { code?: string } }
 }
 
 /** A pages backend run whole on the device: a MiB a buffer and a binding, its pipelines built at

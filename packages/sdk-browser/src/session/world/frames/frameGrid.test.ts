@@ -15,21 +15,24 @@ const word = lcgImulWord(7)
 const noise = () => word() / 2 ** 31 - 1
 
 /** A world's frames on a mocked clock: `frame(at, refresh)` steps the frame at `at` ms, draws it
- *  with the scale control's `refresh` (null: none known), and returns the seconds stepped. */
+ *  with the scale control's `refresh` (null: none known), and returns the seconds stepped;
+ *  `stepped.seconds`, what the last step lived, as its early hooks are told it. */
 function world(t: TestContext) {
   const clock = { now: 0 }
   t.mock.method(performance, 'now', () => clock.now)
   const frames = createWorldFrames(),
     scene = new Object3D(),
-    told: { delta: number; time: number }[] = []
+    told: { delta: number; time: number }[] = [],
+    stepped = { seconds: Number.NaN }
   frames.add(({ delta, time }) => told.push({ delta, time }))
+  frames.before(({ delta }) => void (stepped.seconds = delta))
   const frame = (at: number, refresh: number | null) => {
     clock.now = at
-    const seconds = frames.advance()
+    frames.step(null, scene)
     frames.dispatch({ ...NOT_DRAWN, displayRefreshMs: refresh })
-    return seconds
+    return stepped.seconds
   }
-  return { clock, frames, scene, told, frame }
+  return { clock, frames, scene, told, stepped, frame }
 }
 
 test('jittered timestamps of a 120 Hz display advance by exactly one period, two where one dropped', (t) => {
@@ -132,17 +135,19 @@ test('a refresh change restarts the grid, and 10 000 frames never drift from the
 })
 
 test('a display frame stepped again advances nothing, and its frame is told the period once', (t) => {
-  const { frames, frame, clock, scene, told } = world(t)
+  const { frames, frame, clock, scene, told, stepped } = world(t)
   let at = 1000
   for (let f = 0; f < 10; f++) frame((at += P120), P120)
   const one = told.at(-1)!.delta,
     time = told.at(-1)!.time
   // The page's own `render()` and the loop in one display frame; a still frame stepped again.
   clock.now = at += P120
-  assert.ok(Object.is(frames.advance(), one))
+  frames.step(null, scene)
+  assert.ok(Object.is(stepped.seconds, one))
   assert.equal(frames.step(null, scene), false)
   clock.now = at + 0.3
-  assert.equal(frames.advance(), 0)
+  frames.step(null, scene)
+  assert.equal(stepped.seconds, 0)
   frames.dispatch({ ...NOT_DRAWN, displayRefreshMs: P120 })
   assert.ok(Object.is(told.at(-1)!.delta, one))
   assert.ok(Math.abs(told.at(-1)!.time - time - one) < 1e-9)
