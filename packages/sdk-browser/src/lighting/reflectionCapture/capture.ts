@@ -18,12 +18,8 @@ import { writeBlock } from '../../modules/sky/skyLight/captureInputs.ts'
 import { BLOCK_STRIDE, CUBE_FACES } from '../../modules/sky/skyLight/layout.ts'
 import { encodeCaptureDiffuse } from './captureDiffuse.ts'
 import { holdReflectionCaptureRead, reflectionCaptureStandInCube } from './captureRead.ts'
-import {
-  retryable,
-  tellRunEnd,
-  type ReflectionCaptureHearers,
-  type RunEnd,
-} from './captureRun.ts'
+import { retryable } from '../../frame/io/captureSlot.ts'
+import { tellRunEnd, type ReflectionCaptureHearers, type RunEnd } from './captureRun.ts'
 import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
 import {
   MAX_REFLECTION_CAPTURES,
