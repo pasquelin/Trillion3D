@@ -293,7 +293,6 @@ export function deferredLightingHarness() {
     failCompilation: () => rejectGate(new Error('CONTRACT_COMPILE_FAILED')),
   }
 }
-
 export const view = () => ({}) as GPUTextureView
 export const surface = {
   views: () => [view(), view(), view(), view()],
