@@ -19,8 +19,8 @@ use trillion3d_math::vector::vecn::{dot, length, sub};
 const MAX_WEIGHT_SETS: usize = 8;
 /// How far each transform a skinning matrix is made of — a node's position, turn and scale, or the
 /// inverse bind — may move a point of the figure once its numbers are rounded to `f32`, in `f32`
-/// epsilons of the figure's reach: up to about 12 for a node's quaternion and position, about 3
-/// for an inverse bind, the rest left for the exporter's own arithmetic.
+/// epsilons of the figure's reach (`skinning`): up to about 12 for a node's quaternion and
+/// position, about 3 for an inverse bind, the rest left for the exporter's own arithmetic.
 const EPSILONS_PER_TRANSFORM: f64 = 16.0;
 /// The fewest points a bone's vertices grow by.
 const MIN_GROWTH: usize = 64;
@@ -60,13 +60,15 @@ impl Bone {
 }
 
 /// A joint's skinning matrix, `world · bind`; the identity when it moves no point within `reach`
-/// of the origin farther than the rounding of `bind` and of the `nodes` transforms composed into
-/// `world` can: the joint is bound where it stands.
-fn joint_matrix(world: &Mat4, bind: &Mat4, (nodes, reach): (usize, f64)) -> Mat4 {
+/// of the origin, along any axis, farther than the rounding of `bind` and of the `nodes`
+/// transforms composed into `world` can, `EPSILONS_PER_TRANSFORM` `f32` epsilons of `reach` each:
+/// the joint is bound where it stands.
+fn joint_matrix(world: &Mat4, bind: &Mat4, nodes: usize, reach: f64) -> Mat4 {
     let m = multiply_matrix4_from_zero(world, bind);
     let transforms = (nodes + 1) as f64;
     let noise = EPSILONS_PER_TRANSFORM * transforms * f64::from(f32::EPSILON) * reach;
-    // How far row `row` of `m` moves a point within `reach` from where the identity leaves it.
+    // At most how far `m` moves a point within `reach`, along axis `row`, from where the identity
+    // leaves it.
     let moved = |row: usize| {
         let turned: f64 = (0..3)
             .map(|column| (m[4 * column + row] - IDENTITY[4 * column + row]).abs())
@@ -79,9 +81,10 @@ fn joint_matrix(world: &Mat4, bind: &Mat4, (nodes, reach): (usize, f64)) -> Mat4
     }
 }
 
-/// The skinning matrix of each of `joints`, `skin`'s: its world at rest times its inverse bind, or
-/// the identity for none (`joint_matrix`); its world composes it and each node above it, `above`
-/// giving each node's parent, and the figure reaches as far from the origin as its farthest joint.
+/// The skinning matrix of each of `joints`, `skin`'s (`joint_matrix`): its world at rest times its
+/// inverse bind, the identity for a skin that carries none. A joint's world composes it and each
+/// node above it, `above` giving each node's parent; the figure reaches as far from the origin as
+/// its farthest joint.
 fn skinning(
     (g, bin): (&Value, &[u8]),
     skin: &Value,
@@ -99,7 +102,7 @@ fn skinning(
                 None => IDENTITY,
             };
             let nodes = std::iter::successors(Some(joint), |&at| above[at]).count();
-            joint_matrix(&world[joint], &bind, (nodes, reach))
+            joint_matrix(&world[joint], &bind, nodes, reach)
         })
         .collect();
     Ok(matrices)
