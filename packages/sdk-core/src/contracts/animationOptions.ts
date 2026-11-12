@@ -20,11 +20,11 @@ import {
  *  under which an instanced skinned object stops animating — the diameter of its bounds over the
  *  view's height —, the banks' keys blended, the world's own pace. */
 export const ANIMATION_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegative('animationMinScreenSize', 0.1),
-    flag('animationBankInterpolation', true),
-    number('animationBankTimeScale', 1, ANY),
-  ] as const))()
+  rulesOf({
+    animationMinScreenSize: nonNegative('animationMinScreenSize', 0.1),
+    animationBankInterpolation: flag('animationBankInterpolation', true),
+    animationBankTimeScale: number('animationBankTimeScale', 1, ANY),
+  }))()
 /** The animation setting `field` of a runtime's context (`contextReader`): its default where the
  *  context holds none. */
 export const readAnimationSetting = /* @__PURE__ */ contextReader(ANIMATION_RULES)

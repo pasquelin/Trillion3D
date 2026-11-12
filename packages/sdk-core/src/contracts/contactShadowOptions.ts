@@ -36,22 +36,35 @@ import {
  *   begins and its length, read in mode 1.
  */
 export const CONTACT_SHADOW_RULES = /* @__PURE__ */ (() =>
-  [
-    flag('contactShadows', true),
-    number('contactShadowOverrideLength', -1, ANY_NUMBER),
-    flag('contactShadowOverrideLengthInWorldSpace', false),
-    number('contactShadowOverrideCastingIntensity', -1, ANY_NUMBER),
-    number('contactShadowOverrideNonCastingIntensity', -1, ANY_NUMBER),
-    integer('contactShadowMethod', 0, [0, 1]),
-    number('contactShadowBendSurfaceThickness', 0.005, [0.00001, 1]),
-    integer('contactShadowBendMaxLights', 8, [1, 16]),
-    integer('contactShadowIntensityMode', 0, [0, 2]),
-    number('contactShadowIntensityFadeStart', 1600, [0, 1e9]),
-    number('contactShadowIntensityFadeLength', 800, [0.0001, 1e9]),
-  ] as const)()
-
-/** The same rules by their field: what the frame reads the view's settings with (`ContactShadowView`). */
-export const CONTACT_SHADOW_VIEW_RULES = /* @__PURE__ */ rulesOf(CONTACT_SHADOW_RULES)
+  rulesOf({
+    contactShadows: flag('contactShadows', true),
+    contactShadowOverrideLength: number('contactShadowOverrideLength', -1, ANY_NUMBER),
+    contactShadowOverrideLengthInWorldSpace: flag('contactShadowOverrideLengthInWorldSpace', false),
+    contactShadowOverrideCastingIntensity: number(
+      'contactShadowOverrideCastingIntensity',
+      -1,
+      ANY_NUMBER,
+    ),
+    contactShadowOverrideNonCastingIntensity: number(
+      'contactShadowOverrideNonCastingIntensity',
+      -1,
+      ANY_NUMBER,
+    ),
+    contactShadowMethod: integer('contactShadowMethod', 0, [0, 1]),
+    contactShadowBendSurfaceThickness: number(
+      'contactShadowBendSurfaceThickness',
+      0.005,
+      [0.00001, 1],
+    ),
+    contactShadowBendMaxLights: integer('contactShadowBendMaxLights', 8, [1, 16]),
+    contactShadowIntensityMode: integer('contactShadowIntensityMode', 0, [0, 2]),
+    contactShadowIntensityFadeStart: number('contactShadowIntensityFadeStart', 1600, [0, 1e9]),
+    contactShadowIntensityFadeLength: number(
+      'contactShadowIntensityFadeLength',
+      800,
+      [0.0001, 1e9],
+    ),
+  }))()
 
 /** The field of one contact shadow setting of the view. */
-export type ContactShadowField = (typeof CONTACT_SHADOW_RULES)[number]['field']
+export type ContactShadowField = keyof typeof CONTACT_SHADOW_RULES

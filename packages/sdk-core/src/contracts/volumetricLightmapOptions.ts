@@ -26,14 +26,20 @@ import {
  *  `volumetricLightmapVisualizeMinScreenFraction`, 0.001 — the least share of the screen a sphere takes,
  *  measured with the projection's horizontal scale (the width), so that a far one does not alias. */
 export const VOLUMETRIC_LIGHTMAP_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('volumetricLightmap', true),
-    number('volumetricLightmapLoadingRange', 64, [1, 100000]),
-    number('volumetricLightmapBrickMemory', 30, [1, 65536]),
-    flag('volumetricLightmapVisualize', false),
-    nonNegative('volumetricLightmapVisualizeRadiusScale', 0.01),
-    nonNegative('volumetricLightmapVisualizeMinScreenFraction', 0.001),
-  ] as const))()
+  rulesOf({
+    volumetricLightmap: flag('volumetricLightmap', true),
+    volumetricLightmapLoadingRange: number('volumetricLightmapLoadingRange', 64, [1, 100000]),
+    volumetricLightmapBrickMemory: number('volumetricLightmapBrickMemory', 30, [1, 65536]),
+    volumetricLightmapVisualize: flag('volumetricLightmapVisualize', false),
+    volumetricLightmapVisualizeRadiusScale: nonNegative(
+      'volumetricLightmapVisualizeRadiusScale',
+      0.01,
+    ),
+    volumetricLightmapVisualizeMinScreenFraction: nonNegative(
+      'volumetricLightmapVisualizeMinScreenFraction',
+      0.001,
+    ),
+  }))()
 /** The field of the lightmap's setting. */
 export type VolumetricLightmapField = keyof typeof VOLUMETRIC_LIGHTMAP_RULES
 /** The lightmap's setting as a host writes it: its value, or nothing for its default. */

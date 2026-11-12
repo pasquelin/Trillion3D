@@ -61,17 +61,49 @@ const REQUESTS_RANGE: SettingRange = [4096, 1_048_576]
  *  before its install, at that rate: each frame gives it what the time since the frame before
  *  allows, and the pages behind it wait —, negative for none. */
 export const STREAMING_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    count('streamingMaxPendingPages', DEFAULT_STREAMING_MAX_PENDING_PAGES, 1),
-    count('streamingMaxInstallsPerFrame', DEFAULT_STREAMING_MAX_INSTALLS_PER_FRAME, 1),
-    number('streamingQualityMinPoolPercent', DEFAULT_STREAMING_QUALITY_MIN_POOL_PERCENT, [10, 100]),
-    number('streamingQualityMaxPoolPercent', DEFAULT_STREAMING_QUALITY_MAX_POOL_PERCENT, [10, 100]),
-    number('streamingQualityMinScale', DEFAULT_STREAMING_QUALITY_MIN_SCALE, [0.1, 1]),
-    integer('streamingNumRetries', DEFAULT_STREAMING_NUM_RETRIES, NUM_RETRIES),
-    integer('streamingMinRequests', DEFAULT_STREAMING_MIN_REQUESTS, REQUESTS_RANGE),
-    integer('streamingMaxRequests', DEFAULT_STREAMING_MAX_REQUESTS, REQUESTS_RANGE),
-    number('streamingBandwidthLimit', DEFAULT_STREAMING_BANDWIDTH_LIMIT, ANY),
-  ] as const))()
+  rulesOf({
+    streamingMaxPendingPages: count(
+      'streamingMaxPendingPages',
+      DEFAULT_STREAMING_MAX_PENDING_PAGES,
+      1,
+    ),
+    streamingMaxInstallsPerFrame: count(
+      'streamingMaxInstallsPerFrame',
+      DEFAULT_STREAMING_MAX_INSTALLS_PER_FRAME,
+      1,
+    ),
+    streamingQualityMinPoolPercent: number(
+      'streamingQualityMinPoolPercent',
+      DEFAULT_STREAMING_QUALITY_MIN_POOL_PERCENT,
+      [10, 100],
+    ),
+    streamingQualityMaxPoolPercent: number(
+      'streamingQualityMaxPoolPercent',
+      DEFAULT_STREAMING_QUALITY_MAX_POOL_PERCENT,
+      [10, 100],
+    ),
+    streamingQualityMinScale: number(
+      'streamingQualityMinScale',
+      DEFAULT_STREAMING_QUALITY_MIN_SCALE,
+      [0.1, 1],
+    ),
+    streamingNumRetries: integer('streamingNumRetries', DEFAULT_STREAMING_NUM_RETRIES, NUM_RETRIES),
+    streamingMinRequests: integer(
+      'streamingMinRequests',
+      DEFAULT_STREAMING_MIN_REQUESTS,
+      REQUESTS_RANGE,
+    ),
+    streamingMaxRequests: integer(
+      'streamingMaxRequests',
+      DEFAULT_STREAMING_MAX_REQUESTS,
+      REQUESTS_RANGE,
+    ),
+    streamingBandwidthLimit: number(
+      'streamingBandwidthLimit',
+      DEFAULT_STREAMING_BANDWIDTH_LIMIT,
+      ANY,
+    ),
+  }))()
 /** The field of one streaming setting. */
 export type StreamingField = keyof typeof STREAMING_RULES
 /** The streaming settings as a host writes them: each its value, or nothing for its default. */

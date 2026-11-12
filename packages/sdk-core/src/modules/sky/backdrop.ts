@@ -33,11 +33,11 @@ import { isTexture, type Texture } from '../../texture/contract.ts'
  *   texture's `colorSpace`, as a material's colour map reads them.
  */
 export const BACKDROP_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegative('intensity', 1),
-    number('rotation', 0, ANY),
-    flag('visible', true),
-  ] as const))()
+  rulesOf({
+    intensity: nonNegative('intensity', 1),
+    rotation: number('rotation', 0, ANY),
+    visible: flag('visible', true),
+  }))()
 
 /** The part as the frame reads it: its settings and its picture. */
 export interface BackdropPart {

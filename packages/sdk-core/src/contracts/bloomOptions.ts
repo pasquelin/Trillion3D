@@ -126,13 +126,16 @@ export const BLOOM_LEVEL_COUNT = 6
  *   four was fixed in the filter.
  */
 export const BLOOM_PASS_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    choiceSetting('method', 'gaussian', BLOOM_METHODS),
-    nonNegative('intensity', 0.675),
-    nonNegative('gaussianIntensity', 1),
-    { ...numberSetting('threshold', -1, atLeast(-1)), takes: 'a finite number of at least -1' },
-    nonNegative('sizeScale', 4),
-  ] as const))()
+  rulesOf({
+    method: choiceSetting('method', 'gaussian', BLOOM_METHODS),
+    intensity: nonNegative('intensity', 0.675),
+    gaussianIntensity: nonNegative('gaussianIntensity', 1),
+    threshold: {
+      ...numberSetting('threshold', -1, atLeast(-1)),
+      takes: 'a finite number of at least -1',
+    },
+    sizeScale: nonNegative('sizeScale', 4),
+  }))()
 
 /**
  * The levels, finest to widest: sizes 0.3, 1, 2, 10, 30 and 64, tints 0.3465, 0.138, 0.1176,

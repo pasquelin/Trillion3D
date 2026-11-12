@@ -140,32 +140,32 @@ export const VOXEL_REMEMBER_BELOW_RAYS = 32
  *    left unbuilt (`false`, the default, as the reference does not build an assembly where its
  *    project switch is off). */
 export const MESH_BUILD_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flagSetting('storedTangents', false),
-    numberSetting('keptTriangles', 1, [0, 1]),
-    nonNegativeSetting('trimmedError', 0),
-    flagSetting('dropNearCollapsed', false),
-    integerSetting('alwaysResidentKib', 0, [0, MAX_ALWAYS_RESIDENT_KIB]),
-    flagSetting('recomputeNormals', true),
-    flagSetting('recomputeTangents', true),
-    flagSetting('useMikkTSpace', true),
-    flagSetting('computeWeightedNormals', false),
-    nonNegativeSetting('skinnedWeldPosition', 2e-7),
-    nonNegativeSetting('skinnedWeldNormal', 0.00002),
-    nonNegativeSetting('skinnedWeldTexture', 1 / 1024),
-    countSetting('voxelRays', 64, 0),
-    integerSetting('voxelLevel', 0, INT32_RANGE),
-    numberSetting('voxelBackUp', 0, ANY_NUMBER),
-    flagSetting('voxelSeparable', false),
-    flagSetting('voxelNdf', true),
-    flagSetting('voxelOpacity', false),
-    flagSetting('allowAssemblies', false),
-    ...Object.values(DISTANCE_FIELD_RULES),
-    integerSetting('maxMeshCards', 12, [0, MAX_MESH_CARDS]),
-    numberSetting('meshCardMinDensity', 0.2, [0, 1]),
-    numberSetting('meshCardNormalThreshold', 0.25, [0, 1]),
-    ...Object.values(DISPLACEMENT_BAKE_RULES),
-  ]))()
+  rulesOf({
+    storedTangents: flagSetting('storedTangents', false),
+    keptTriangles: numberSetting('keptTriangles', 1, [0, 1]),
+    trimmedError: nonNegativeSetting('trimmedError', 0),
+    dropNearCollapsed: flagSetting('dropNearCollapsed', false),
+    alwaysResidentKib: integerSetting('alwaysResidentKib', 0, [0, MAX_ALWAYS_RESIDENT_KIB]),
+    recomputeNormals: flagSetting('recomputeNormals', true),
+    recomputeTangents: flagSetting('recomputeTangents', true),
+    useMikkTSpace: flagSetting('useMikkTSpace', true),
+    computeWeightedNormals: flagSetting('computeWeightedNormals', false),
+    skinnedWeldPosition: nonNegativeSetting('skinnedWeldPosition', 2e-7),
+    skinnedWeldNormal: nonNegativeSetting('skinnedWeldNormal', 0.00002),
+    skinnedWeldTexture: nonNegativeSetting('skinnedWeldTexture', 1 / 1024),
+    voxelRays: countSetting('voxelRays', 64, 0),
+    voxelLevel: integerSetting('voxelLevel', 0, INT32_RANGE),
+    voxelBackUp: numberSetting('voxelBackUp', 0, ANY_NUMBER),
+    voxelSeparable: flagSetting('voxelSeparable', false),
+    voxelNdf: flagSetting('voxelNdf', true),
+    voxelOpacity: flagSetting('voxelOpacity', false),
+    allowAssemblies: flagSetting('allowAssemblies', false),
+    ...DISTANCE_FIELD_RULES,
+    maxMeshCards: integerSetting('maxMeshCards', 12, [0, MAX_MESH_CARDS]),
+    meshCardMinDensity: numberSetting('meshCardMinDensity', 0.2, [0, 1]),
+    meshCardNormalThreshold: numberSetting('meshCardNormalThreshold', 0.25, [0, 1]),
+    ...DISPLACEMENT_BAKE_RULES,
+  }))()
 /** The precision of a mesh's position grid, a whole number from `MIN_POSITION_PRECISION` to
  *  `MAX_POSITION_PRECISION` (`page/format.ts`): its pages place every position on cells of
  *  `2^-n` centimetre. Left out, the precision follows the mesh's density — seven less the mean base-2
@@ -327,11 +327,11 @@ export type HlodShapePreservation = (typeof HLOD_SHAPE_PRESERVATIONS)[number]
  *    — for texture sets holding values that do not blend, as indices —: `true` or `false`, the
  *    default. */
 export const HLOD_SHAPE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    choiceSetting(VOXELIZE_EXTRA, 'none', HLOD_SHAPE_PRESERVATIONS),
-    nonNegativeSetting('edgeLengthBound', 0),
-    flagSetting('holdTextureCoordinates', false),
-  ]))()
+  rulesOf({
+    [VOXELIZE_EXTRA]: choiceSetting(VOXELIZE_EXTRA, 'none', HLOD_SHAPE_PRESERVATIONS),
+    edgeLengthBound: nonNegativeSetting('edgeLengthBound', 0),
+    holdTextureCoordinates: flagSetting('holdTextureCoordinates', false),
+  }))()
 /** The settings a `merge` or `simplify` layer's `meshBuild` names for the mesh of each actor it
  *  builds, as the reference reads them from the layer: what its finest level keeps, whether its
  *  near-collapsed triangles are dropped and its always-resident size — a mesh's own settings,

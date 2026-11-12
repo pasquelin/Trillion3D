@@ -40,17 +40,27 @@ import {
  *   view's depth crosses it — the reference's fade of the whole scene's dynamic shadow to its static one, none here.
  */
 export const LIGHT_SHADOW_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    distance('shadowDistance', 400),
-    count('shadowCascades', 4, 0),
-    { ...number('shadowCascadeExponent', 3, atLeast(1)), takes: 'a finite number of at least 1' },
-    number('shadowCascadeTransition', 0.1, [0, 1]),
-    flag('distanceFieldShadows', true),
-    distance('distanceFieldShadowDistance', 512),
-    positive('distanceFieldShadowTraceDistance', 100, 'a finite number of metres above 0'),
-    nonNegative('distanceFieldShadowRayStartOffsetDepthScale', 0.003),
-    number('shadowDistanceFadeoutFraction', 0.1, [0, 1]),
-  ] as const))()
+  rulesOf({
+    shadowDistance: distance('shadowDistance', 400),
+    shadowCascades: count('shadowCascades', 4, 0),
+    shadowCascadeExponent: {
+      ...number('shadowCascadeExponent', 3, atLeast(1)),
+      takes: 'a finite number of at least 1',
+    },
+    shadowCascadeTransition: number('shadowCascadeTransition', 0.1, [0, 1]),
+    distanceFieldShadows: flag('distanceFieldShadows', true),
+    distanceFieldShadowDistance: distance('distanceFieldShadowDistance', 512),
+    distanceFieldShadowTraceDistance: positive(
+      'distanceFieldShadowTraceDistance',
+      100,
+      'a finite number of metres above 0',
+    ),
+    distanceFieldShadowRayStartOffsetDepthScale: nonNegative(
+      'distanceFieldShadowRayStartOffsetDepthScale',
+      0.003,
+    ),
+    shadowDistanceFadeoutFraction: number('shadowDistanceFadeoutFraction', 0.1, [0, 1]),
+  }))()
 
 /** The field of one shadow setting of a light. */
 export type LightShadowField = keyof typeof LIGHT_SHADOW_RULES

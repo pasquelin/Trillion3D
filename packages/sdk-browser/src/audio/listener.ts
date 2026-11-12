@@ -32,22 +32,22 @@ export type ListenerNeeds = Pick<AudioNeeds, 'camera' | 'frames' | 'clock'> & {
  *  more, and two switches —: its setters' one rule, a write by name's too, and the bounds the LLM
  *  kit publishes of it. */
 export const LISTENER_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegativeSetting('volume', 1),
-    flagSetting('paused', false),
-    nonNegativeSetting('timeScale', 1),
-    nonNegativeSetting('maxVoices', 32),
-    nonNegativeSetting('occlusionTraces', 8),
-    flagSetting('hrtf', false),
-  ]))()
+  rulesOf({
+    volume: nonNegativeSetting('volume', 1),
+    paused: flagSetting('paused', false),
+    timeScale: nonNegativeSetting('timeScale', 1),
+    maxVoices: nonNegativeSetting('maxVoices', 32),
+    occlusionTraces: nonNegativeSetting('occlusionTraces', 8),
+    hrtf: flagSetting('hrtf', false),
+  }))()
 /** What a class's mix takes (`mixClass`): a level, a pitch and a fade, each a finite number of 0 or
  *  more. */
 const MIX_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegativeSetting('volume', 1),
-    nonNegativeSetting('pitch', 1),
-    nonNegativeSetting('fadeTime', 0),
-  ]))()
+  rulesOf({
+    volume: nonNegativeSetting('volume', 1),
+    pitch: nonNegativeSetting('pitch', 1),
+    fadeTime: nonNegativeSetting('fadeTime', 0),
+  }))()
 /** The fields of a class's mix (`MIX_RULES`), each checked where a mix names it. */
 const MIX_FIELDS = /* @__PURE__ */ ruleFields(MIX_RULES)
 

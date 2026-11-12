@@ -48,15 +48,15 @@ export interface BloomKernelImage {
 
 /** What a page may pass to `effect.bloom({ convolution })` besides the kernel, by field. */
 const BLOOM_CONVOLUTION_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegative('intensity', 1),
-    nonNegative('scatterDispersion', 1),
-    nonNegative('size', 1),
-    number('preFilterMin', 7, ANY_NUMBER),
-    number('preFilterMax', 15000, ANY_NUMBER),
-    number('preFilterMult', 15, ANY_NUMBER),
-    nonNegative('bufferScale', 0.133),
-  ] as const))()
+  rulesOf({
+    intensity: nonNegative('intensity', 1),
+    scatterDispersion: nonNegative('scatterDispersion', 1),
+    size: nonNegative('size', 1),
+    preFilterMin: number('preFilterMin', 7, ANY_NUMBER),
+    preFilterMax: number('preFilterMax', 15000, ANY_NUMBER),
+    preFilterMult: number('preFilterMult', 15, ANY_NUMBER),
+    bufferScale: nonNegative('bufferScale', 0.133),
+  }))()
 
 /** What a page may pass to `effect.bloom({ convolution })`. Each field left out is its default,
  *  the reference's own (`BLOOM_CONVOLUTION_RULES`):

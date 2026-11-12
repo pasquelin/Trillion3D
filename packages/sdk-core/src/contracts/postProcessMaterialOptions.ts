@@ -10,12 +10,12 @@ import { flagSetting as flag, rulesOf, contextReader, type SettingOptions } from
  * `postProcessAllowBlendModes` (true) lets a material that outputs alpha blend by it; off, it replaces the pixel.
  */
 export const POST_PROCESS_MATERIAL_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('postProcessMaterials', true),
-    flag('postProcessDisableMaterials', false),
-    flag('postProcessAllowStencilTest', true),
-    flag('postProcessAllowBlendModes', true),
-  ] as const))()
+  rulesOf({
+    postProcessMaterials: flag('postProcessMaterials', true),
+    postProcessDisableMaterials: flag('postProcessDisableMaterials', false),
+    postProcessAllowStencilTest: flag('postProcessAllowStencilTest', true),
+    postProcessAllowBlendModes: flag('postProcessAllowBlendModes', true),
+  }))()
 
 /** The post-process material setting `field` of a runtime's context (`contextReader`): its default where the context holds none. */
 export const readPostProcessMaterialSetting = /* @__PURE__ */ contextReader(

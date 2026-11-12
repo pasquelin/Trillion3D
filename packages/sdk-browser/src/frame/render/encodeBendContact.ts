@@ -5,7 +5,7 @@ import {
   transformPointRow,
   transformPointRowOf,
 } from '../../../../math/src/vector/vector.ts'
-import { CONTACT_SHADOW_VIEW_RULES } from '../../../../sdk-core/src/contracts/contactShadowOptions.ts'
+import { CONTACT_SHADOW_RULES } from '../../../../sdk-core/src/contracts/contactShadowOptions.ts'
 import { resolveSettingsStamped } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   NO_CONTACT_SHADOW_VIEW,
@@ -206,7 +206,7 @@ export function encodeBendContactShadows(
 ) {
   // No context: every setting is its default, the method 0.
   if (!rt.context) return 0
-  resolveSettingsStamped(CONTACT_SHADOW_VIEW_RULES, rt.context, contactView)
+  resolveSettingsStamped(CONTACT_SHADOW_RULES, rt.context, contactView)
   const { gpu } = rt
   const store = rt.lights?.store
   const flags = gpu?.surfaces?.views()[FLAGS_VIEW]

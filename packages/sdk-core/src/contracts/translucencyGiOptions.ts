@@ -77,39 +77,102 @@ const TRANSLUCENCY_GI_LIGHTING_DATA_FORMATS = ['global', 'r11g11b10', 'rgba16', 
  *  `translucencyGiTemporalHistoryWeight`, 0.9 — the share of the history kept;
  *  `translucencyGiTemporalMaxRayDirections`, 8 — the turns the cone directions take before they come round. */
 export const TRANSLUCENCY_GI_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('translucencyGi', true),
-    flag('translucencyGiTraceFromVolume', true),
-    gatedFlag('translucencyGiHardwareRayTracing', true, 'rayTracingEnable'),
-    flag('translucencyGiRadianceCache', true),
-    flag('translucencyGiShareRadianceCacheWithOpaque', false),
-    count('translucencyGiRadianceCacheClipmapBias', 3, 0),
-    positive('translucencyGiRadianceCacheClipmapWorldExtent', 25),
-    number('translucencyGiRadianceCacheClipmapDistributionBase', 2, atLeast(1)),
-    integer('translucencyGiRadianceCacheGridResolution', 24, [1, 256]),
-    integer('translucencyGiRadianceCacheProbeResolution', 8, [8, 64]),
-    integer('translucencyGiRadianceCacheNumMipmaps', 3, [1, 3]),
-    count('translucencyGiRadianceCacheNumProbesToTraceBudget', 100, 1),
-    integer('translucencyGiRadianceCacheProbeAtlasResolutionInProbes', 128, [1, 255]),
-    nonNegative('translucencyGiRadianceCacheReprojectionRadiusScale', 10),
-    choice('translucencyGiLightingDataFormat', 'rgba16', TRANSLUCENCY_GI_LIGHTING_DATA_FORMATS),
-    integer('translucencyGiGridPixelSize', 32, [1, 1024]),
-    number('translucencyGiGridDistributionLogZScale', 1, atLeast(1e-6)),
-    nonNegative('translucencyGiGridDistributionLogZOffset', 1),
-    number('translucencyGiGridDistributionZScale', 4, atLeast(0.01)),
-    number('translucencyGiEndDistance', 80, [0.01, 1000]),
-    integer('translucencyGiTracingResolution', 3, [1, 16]),
-    nonNegative('translucencyGiMaxRayIntensity', 20),
-    number('translucencyGiGridCenterOffsetFromDepthBuffer', 0.5, atLeast(-1)),
-    nonNegative('translucencyGiOffsetThresholdToAcceptDepthBufferOffset', 1),
-    flag('translucencyGiSpatialFilter', true),
-    count('translucencyGiSpatialFilterSampleCount', 3, 1),
-    number('translucencyGiSpatialFilterStandardDeviation', 5, atLeast(0.1)),
-    flag('translucencyGiTemporalReprojection', true),
-    flag('translucencyGiTemporalJitter', true),
-    number('translucencyGiTemporalHistoryWeight', 0.9, [0, 1]),
-    count('translucencyGiTemporalMaxRayDirections', 8, 1),
-  ] as const))()
+  rulesOf({
+    translucencyGi: flag('translucencyGi', true),
+    translucencyGiTraceFromVolume: flag('translucencyGiTraceFromVolume', true),
+    translucencyGiHardwareRayTracing: gatedFlag(
+      'translucencyGiHardwareRayTracing',
+      true,
+      'rayTracingEnable',
+    ),
+    translucencyGiRadianceCache: flag('translucencyGiRadianceCache', true),
+    translucencyGiShareRadianceCacheWithOpaque: flag(
+      'translucencyGiShareRadianceCacheWithOpaque',
+      false,
+    ),
+    translucencyGiRadianceCacheClipmapBias: count('translucencyGiRadianceCacheClipmapBias', 3, 0),
+    translucencyGiRadianceCacheClipmapWorldExtent: positive(
+      'translucencyGiRadianceCacheClipmapWorldExtent',
+      25,
+    ),
+    translucencyGiRadianceCacheClipmapDistributionBase: number(
+      'translucencyGiRadianceCacheClipmapDistributionBase',
+      2,
+      atLeast(1),
+    ),
+    translucencyGiRadianceCacheGridResolution: integer(
+      'translucencyGiRadianceCacheGridResolution',
+      24,
+      [1, 256],
+    ),
+    translucencyGiRadianceCacheProbeResolution: integer(
+      'translucencyGiRadianceCacheProbeResolution',
+      8,
+      [8, 64],
+    ),
+    translucencyGiRadianceCacheNumMipmaps: integer(
+      'translucencyGiRadianceCacheNumMipmaps',
+      3,
+      [1, 3],
+    ),
+    translucencyGiRadianceCacheNumProbesToTraceBudget: count(
+      'translucencyGiRadianceCacheNumProbesToTraceBudget',
+      100,
+      1,
+    ),
+    translucencyGiRadianceCacheProbeAtlasResolutionInProbes: integer(
+      'translucencyGiRadianceCacheProbeAtlasResolutionInProbes',
+      128,
+      [1, 255],
+    ),
+    translucencyGiRadianceCacheReprojectionRadiusScale: nonNegative(
+      'translucencyGiRadianceCacheReprojectionRadiusScale',
+      10,
+    ),
+    translucencyGiLightingDataFormat: choice(
+      'translucencyGiLightingDataFormat',
+      'rgba16',
+      TRANSLUCENCY_GI_LIGHTING_DATA_FORMATS,
+    ),
+    translucencyGiGridPixelSize: integer('translucencyGiGridPixelSize', 32, [1, 1024]),
+    translucencyGiGridDistributionLogZScale: number(
+      'translucencyGiGridDistributionLogZScale',
+      1,
+      atLeast(1e-6),
+    ),
+    translucencyGiGridDistributionLogZOffset: nonNegative(
+      'translucencyGiGridDistributionLogZOffset',
+      1,
+    ),
+    translucencyGiGridDistributionZScale: number(
+      'translucencyGiGridDistributionZScale',
+      4,
+      atLeast(0.01),
+    ),
+    translucencyGiEndDistance: number('translucencyGiEndDistance', 80, [0.01, 1000]),
+    translucencyGiTracingResolution: integer('translucencyGiTracingResolution', 3, [1, 16]),
+    translucencyGiMaxRayIntensity: nonNegative('translucencyGiMaxRayIntensity', 20),
+    translucencyGiGridCenterOffsetFromDepthBuffer: number(
+      'translucencyGiGridCenterOffsetFromDepthBuffer',
+      0.5,
+      atLeast(-1),
+    ),
+    translucencyGiOffsetThresholdToAcceptDepthBufferOffset: nonNegative(
+      'translucencyGiOffsetThresholdToAcceptDepthBufferOffset',
+      1,
+    ),
+    translucencyGiSpatialFilter: flag('translucencyGiSpatialFilter', true),
+    translucencyGiSpatialFilterSampleCount: count('translucencyGiSpatialFilterSampleCount', 3, 1),
+    translucencyGiSpatialFilterStandardDeviation: number(
+      'translucencyGiSpatialFilterStandardDeviation',
+      5,
+      atLeast(0.1),
+    ),
+    translucencyGiTemporalReprojection: flag('translucencyGiTemporalReprojection', true),
+    translucencyGiTemporalJitter: flag('translucencyGiTemporalJitter', true),
+    translucencyGiTemporalHistoryWeight: number('translucencyGiTemporalHistoryWeight', 0.9, [0, 1]),
+    translucencyGiTemporalMaxRayDirections: count('translucencyGiTemporalMaxRayDirections', 8, 1),
+  }))()
 /** What each quality preset writes over the defaults, the reference's own scalability rows of this volume: the second level (`balanced`) makes
  *  cells of 128 pixels, marches no distance field from them, filters nothing and shares the world's probes' cache; the third (`fine`) cells of
  *  64 pixels, no march, and a cache of its own of 70 probes traced an image; the fourth (`max`) is the defaults, cells of 32 pixels with the

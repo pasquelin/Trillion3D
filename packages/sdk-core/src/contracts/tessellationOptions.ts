@@ -42,15 +42,27 @@ const DEFAULT_PATCHES = 2_097_152
  *   lights; off, the casters of that kind of light keep the flat shape their triangles describe.
  */
 export const TESSELLATION_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('tessellation', true),
-    positive('tessellationDicingRate', 2, 'a finite number of pixels above zero'),
-    count('tessellationMaxPatchesPerGroup', 5, 1),
-    integer('tessellationMaxCandidatePatches', DEFAULT_PATCHES, PATCH_ENTRIES),
-    integer('tessellationMaxVisiblePatches', DEFAULT_PATCHES, PATCH_ENTRIES),
-    flag('tessellationShadowsDirectional', true),
-    flag('tessellationShadowsLocal', true),
-  ] as const))()
+  rulesOf({
+    tessellation: flag('tessellation', true),
+    tessellationDicingRate: positive(
+      'tessellationDicingRate',
+      2,
+      'a finite number of pixels above zero',
+    ),
+    tessellationMaxPatchesPerGroup: count('tessellationMaxPatchesPerGroup', 5, 1),
+    tessellationMaxCandidatePatches: integer(
+      'tessellationMaxCandidatePatches',
+      DEFAULT_PATCHES,
+      PATCH_ENTRIES,
+    ),
+    tessellationMaxVisiblePatches: integer(
+      'tessellationMaxVisiblePatches',
+      DEFAULT_PATCHES,
+      PATCH_ENTRIES,
+    ),
+    tessellationShadowsDirectional: flag('tessellationShadowsDirectional', true),
+    tessellationShadowsLocal: flag('tessellationShadowsLocal', true),
+  }))()
 /** The tessellation setting `field` of a runtime's context (`contextReader`): its default where the
  *  context holds none. */
 export const readTessellationSetting = /* @__PURE__ */ contextReader(TESSELLATION_RULES)

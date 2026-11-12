@@ -65,24 +65,24 @@ export const SHADOW_GEOMETRY_LOD_BIAS_LIMIT = 100
  *  (`CONTACT_SHADOW_RULES`), the capsule shadows' (`CAPSULE_SHADOW_RULES`), the ray-traced shadows' (`RAY_TRACED_SHADOW_RULES`), the ray-traced sky light's (`RAY_TRACED_SKY_LIGHT_RULES`) and the shadow maps' own
  *  (`SHADOW_MAP_RULES`). */
 export const SHADOW_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
+  rulesOf({
     /** The factor on every sun's shadow distance (`shadowDistance`, metres): its near levels
      *  reach that far times it; 0 gives the far-shadow culling nothing to test against, so it
      *  culls nothing. */
-    number('shadowDistanceScale', 1, [0, 2]),
-    flag('farShadowCulling', true),
-    integer('shadowNearLevels', 10, [0, 10]),
-    number('shadowOverlapScale', 1, [0, 2]),
-    flag('shadowFarField', true),
-    flag('shadowMultipassViews', true),
+    shadowDistanceScale: number('shadowDistanceScale', 1, [0, 2]),
+    farShadowCulling: flag('farShadowCulling', true),
+    shadowNearLevels: integer('shadowNearLevels', 10, [0, 10]),
+    shadowOverlapScale: number('shadowOverlapScale', 1, [0, 2]),
+    shadowFarField: flag('shadowFarField', true),
+    shadowMultipassViews: flag('shadowMultipassViews', true),
     // No bound but the one the shaders need (`SHADOW_GEOMETRY_LOD_BIAS_LIMIT`).
-    number('shadowGeometryLodBias', 0.5, [
+    shadowGeometryLodBias: number('shadowGeometryLodBias', 0.5, [
       -SHADOW_GEOMETRY_LOD_BIAS_LIMIT,
       SHADOW_GEOMETRY_LOD_BIAS_LIMIT,
     ]),
-    flag('shadowOcclusionCulling', true),
-    flag('shadowDynamicHzb', false),
-    flag('shadowOcclusionFullUpdate', false),
+    shadowOcclusionCulling: flag('shadowOcclusionCulling', true),
+    shadowDynamicHzb: flag('shadowDynamicHzb', false),
+    shadowOcclusionFullUpdate: flag('shadowOcclusionFullUpdate', false),
     ...SUN_SHADOW_RULES,
     ...CONTACT_SHADOW_RULES,
     ...CAPSULE_SHADOW_RULES,
@@ -90,7 +90,7 @@ export const SHADOW_RULES = /* @__PURE__ */ (() =>
     ...RAY_TRACED_SHADOW_RULES,
     ...RAY_TRACED_SKY_LIGHT_RULES,
     ...SHADOW_MAP_RULES,
-  ] as const))()
+  }))()
 /** What the quality levels below the top write of the shadow settings: the sun's four rows — the
  *  scale on every sun's shadow distance, how many near levels it has, the scale on their overlap and
  *  whether the distance-field cascade follows them, which shape the edge of the far-shadow test

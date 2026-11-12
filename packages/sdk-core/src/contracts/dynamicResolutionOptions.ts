@@ -51,19 +51,35 @@ const HISTORY_SIZES: SettingRange = [1, 4096]
  *    or than the budget less its headroom, is not over budget by its GPU time: lowering the
  *    resolution would not shorten it. The CPU time is the engine's own for the image, the one thread's. */
 export const DYNAMIC_RESOLUTION_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegative('dynamicResolutionFrameTimeBudgetMs', 0),
-    number('dynamicResolutionThrottlingMaxPercent', 0, PERCENT),
-    number('dynamicResolutionHeadroomPercent', 10, [0, 99]),
-    number('dynamicResolutionOverBudgetHeadroomPercent', 0, [0, 99]),
-    integer('dynamicResolutionHistorySize', 16, HISTORY_SIZES),
-    nonNegative('dynamicResolutionFrameWeightExponent', 0.9),
-    count('dynamicResolutionChangePeriod', 8, 0),
-    number('dynamicResolutionIncreaseAmortization', 0.9, BLEND),
-    number('dynamicResolutionChangePercentThreshold', 2, PERCENT),
-    count('dynamicResolutionMaxOverBudgetFrames', 2, 0),
-    flag('dynamicResolutionUseCpuTimeLogic', false),
-  ] as const))()
+  rulesOf({
+    dynamicResolutionFrameTimeBudgetMs: nonNegative('dynamicResolutionFrameTimeBudgetMs', 0),
+    dynamicResolutionThrottlingMaxPercent: number(
+      'dynamicResolutionThrottlingMaxPercent',
+      0,
+      PERCENT,
+    ),
+    dynamicResolutionHeadroomPercent: number('dynamicResolutionHeadroomPercent', 10, [0, 99]),
+    dynamicResolutionOverBudgetHeadroomPercent: number(
+      'dynamicResolutionOverBudgetHeadroomPercent',
+      0,
+      [0, 99],
+    ),
+    dynamicResolutionHistorySize: integer('dynamicResolutionHistorySize', 16, HISTORY_SIZES),
+    dynamicResolutionFrameWeightExponent: nonNegative('dynamicResolutionFrameWeightExponent', 0.9),
+    dynamicResolutionChangePeriod: count('dynamicResolutionChangePeriod', 8, 0),
+    dynamicResolutionIncreaseAmortization: number(
+      'dynamicResolutionIncreaseAmortization',
+      0.9,
+      BLEND,
+    ),
+    dynamicResolutionChangePercentThreshold: number(
+      'dynamicResolutionChangePercentThreshold',
+      2,
+      PERCENT,
+    ),
+    dynamicResolutionMaxOverBudgetFrames: count('dynamicResolutionMaxOverBudgetFrames', 2, 0),
+    dynamicResolutionUseCpuTimeLogic: flag('dynamicResolutionUseCpuTimeLogic', false),
+  }))()
 /** The field of one setting of the dynamic resolution. */
 export type DynamicResolutionField = keyof typeof DYNAMIC_RESOLUTION_RULES
 /** The dynamic resolution's settings as a host writes them, by their fields: each its value, or

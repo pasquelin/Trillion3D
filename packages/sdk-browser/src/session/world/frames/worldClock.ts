@@ -13,10 +13,10 @@ const MAX_TIME_DILATION = 20
 
 /** What the world's clock's fields take: a pause, a dilation within Unreal's global bounds. */
 export const WORLD_CLOCK_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flagSetting('paused', false),
-    numberSetting('timeDilation', 1, [MIN_TIME_DILATION, MAX_TIME_DILATION]),
-  ]))()
+  rulesOf({
+    paused: flagSetting('paused', false),
+    timeDilation: numberSetting('timeDilation', 1, [MIN_TIME_DILATION, MAX_TIME_DILATION]),
+  }))()
 
 /** `value` as the clock's `name`, refused by name where its rule (`WORLD_CLOCK_RULES`) does not take
  *  it (`memberSetting`). */

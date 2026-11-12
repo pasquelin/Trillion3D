@@ -27,26 +27,26 @@ export type StreamingSourceTarget = 'activated' | 'loaded'
 /** A source's own settings, the reference's defaults: streaming, a normal priority (0 the
  *  highest, 255 the lowest), the cells activated, every grid targeted (`include` of none). */
 export const STREAMING_SOURCE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    text('name', ''),
-    flag('enabled', true),
-    integer('priority', 128, [0, 255]),
-    choice('targetState', 'activated', ['activated', 'loaded']),
-    choice('targetBehavior', 'include', ['include', 'exclude']),
-  ] as const))()
+  rulesOf({
+    name: text('name', ''),
+    enabled: flag('enabled', true),
+    priority: integer('priority', 128, [0, 255]),
+    targetState: choice('targetState', 'activated', ['activated', 'loaded']),
+    targetBehavior: choice('targetBehavior', 'include', ['include', 'exclude']),
+  }))()
 
 /** A shape's settings, the reference's defaults: each grid's own loading range unscaled, a radius
  *  of 100 m otherwise, a whole sphere, at the source, opening along its forward (`-z`). */
 export const STREAMING_SHAPE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('useGridRange', true),
-    nonNegative('rangeScale', 1),
-    nonNegative('radius', 100),
-    flag('sector', false),
-    number('sectorAngle', 360, [0, 360]),
-    vector('location', [0, 0, 0]),
-    vector('axis', [0, 0, -1]),
-  ] as const))()
+  rulesOf({
+    useGridRange: flag('useGridRange', true),
+    rangeScale: nonNegative('rangeScale', 1),
+    radius: nonNegative('radius', 100),
+    sector: flag('sector', false),
+    sectorAngle: number('sectorAngle', 360, [0, 360]),
+    location: vector('location', [0, 0, 0]),
+    axis: vector('axis', [0, 0, -1]),
+  }))()
 
 /** A shape, every setting resolved. */
 export type StreamingSourceShapeValues = SettingValues<typeof STREAMING_SHAPE_RULES>

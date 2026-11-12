@@ -50,25 +50,25 @@ import { LIGHT_SHAFT_LIGHT_RULES, type LightShaftLight } from './lightShafts.ts'
  *   transmittance and the disk's colour factor.
  */
 export const SUN_LIGHT_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegative('intensity', 6),
-    colour('color', [1, 1, 1]),
-    flag('useTemperature', true),
-    number('temperatureKelvin', DEFAULT_TEMPERATURE_KELVIN, ANY),
-    number('angle', 0.7357, [0, 180]),
-    vector('rotation', [-16.2856, 43.7319, 112.3607]),
-    nonNegative('shadowDistance', 200),
-    flag('castShadow', true),
-    flag('distanceFieldShadows', false),
-    nonNegative('distanceFieldShadowDistance', 300),
-    flag('shadowsAir', true),
-    flag('shadowsFog', true),
-    LIGHT_NUMBER_RULES.fogScattering,
-    LIGHT_NUMBER_RULES.atmosphereSunIndex,
-    LIGHT_NUMBER_RULES.forwardShadingPriority,
-    flag('transmittancePerPixel', false),
-    colour('sunDiskTint', [1, 1, 1]),
-  ] as const))()
+  rulesOf({
+    intensity: nonNegative('intensity', 6),
+    color: colour('color', [1, 1, 1]),
+    useTemperature: flag('useTemperature', true),
+    temperatureKelvin: number('temperatureKelvin', DEFAULT_TEMPERATURE_KELVIN, ANY),
+    angle: number('angle', 0.7357, [0, 180]),
+    rotation: vector('rotation', [-16.2856, 43.7319, 112.3607]),
+    shadowDistance: nonNegative('shadowDistance', 200),
+    castShadow: flag('castShadow', true),
+    distanceFieldShadows: flag('distanceFieldShadows', false),
+    distanceFieldShadowDistance: nonNegative('distanceFieldShadowDistance', 300),
+    shadowsAir: flag('shadowsAir', true),
+    shadowsFog: flag('shadowsFog', true),
+    fogScattering: LIGHT_NUMBER_RULES.fogScattering,
+    atmosphereSunIndex: LIGHT_NUMBER_RULES.atmosphereSunIndex,
+    forwardShadingPriority: LIGHT_NUMBER_RULES.forwardShadingPriority,
+    transmittancePerPixel: flag('transmittancePerPixel', false),
+    sunDiskTint: colour('sunDiskTint', [1, 1, 1]),
+  }))()
 
 /** The light's own settings as resolved. */
 type SunLightSettings = SettingValues<typeof SUN_LIGHT_RULES>

@@ -57,25 +57,35 @@ const TRANSLUCENCY_CASCADE_LAST = 1
  *  `translucencyVolumeDebug`, off — the boxes of the two cascades, those of the marked cells, and a table of their sizes and of the cells in view and marked written over the image;
  *  `translucencyVolumeDebugFreezePosition`, off — the cascades stay where the image before left them, whatever the camera does. */
 export const TRANSLUCENCY_VOLUME_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('translucencyVolume', true),
-    integer('translucencyVolumeDim', 64, [4, 2048]),
-    nonNegative('translucencyVolumeInnerDistance', 15),
-    nonNegative('translucencyVolumeOuterDistance', 50),
-    flag('translucencyVolumeBlur', true),
-    flag('translucencyVolumeTemporal', false),
-    number('translucencyVolumeHistoryWeight', 0.9, [0, 1]),
-    nonNegative('translucencyVolumePositionOffsetRadius', 0),
-    flag('translucencyVolumeAdaptToPerspective', false),
-    number('translucencyVolumeMinFov', 45, atLeast(0)),
-    number('translucencyVolumeFovSnap', 10, atLeast(0.001)),
-    flag('translucencyVolumeMarkVoxels', false),
-    flag('translucencyVolumeVisualize', false),
-    nonNegative('translucencyVolumeVisualizeRadiusScale', 2),
-    integer('translucencyVolumeVisualizeCascadeIndex', -1, [-1, TRANSLUCENCY_CASCADE_LAST]),
-    flag('translucencyVolumeDebug', false),
-    flag('translucencyVolumeDebugFreezePosition', false),
-  ] as const))()
+  rulesOf({
+    translucencyVolume: flag('translucencyVolume', true),
+    translucencyVolumeDim: integer('translucencyVolumeDim', 64, [4, 2048]),
+    translucencyVolumeInnerDistance: nonNegative('translucencyVolumeInnerDistance', 15),
+    translucencyVolumeOuterDistance: nonNegative('translucencyVolumeOuterDistance', 50),
+    translucencyVolumeBlur: flag('translucencyVolumeBlur', true),
+    translucencyVolumeTemporal: flag('translucencyVolumeTemporal', false),
+    translucencyVolumeHistoryWeight: number('translucencyVolumeHistoryWeight', 0.9, [0, 1]),
+    translucencyVolumePositionOffsetRadius: nonNegative(
+      'translucencyVolumePositionOffsetRadius',
+      0,
+    ),
+    translucencyVolumeAdaptToPerspective: flag('translucencyVolumeAdaptToPerspective', false),
+    translucencyVolumeMinFov: number('translucencyVolumeMinFov', 45, atLeast(0)),
+    translucencyVolumeFovSnap: number('translucencyVolumeFovSnap', 10, atLeast(0.001)),
+    translucencyVolumeMarkVoxels: flag('translucencyVolumeMarkVoxels', false),
+    translucencyVolumeVisualize: flag('translucencyVolumeVisualize', false),
+    translucencyVolumeVisualizeRadiusScale: nonNegative(
+      'translucencyVolumeVisualizeRadiusScale',
+      2,
+    ),
+    translucencyVolumeVisualizeCascadeIndex: integer(
+      'translucencyVolumeVisualizeCascadeIndex',
+      -1,
+      [-1, TRANSLUCENCY_CASCADE_LAST],
+    ),
+    translucencyVolumeDebug: flag('translucencyVolumeDebug', false),
+    translucencyVolumeDebugFreezePosition: flag('translucencyVolumeDebugFreezePosition', false),
+  }))()
 /** The field of one setting of the volume. */
 export type TranslucencyVolumeField = keyof typeof TRANSLUCENCY_VOLUME_RULES
 /** The volume's settings as a host writes them, by their fields: each its value, or nothing for its

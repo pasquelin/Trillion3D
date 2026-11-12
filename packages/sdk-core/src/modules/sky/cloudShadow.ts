@@ -45,18 +45,22 @@ import type { SkyQualityValues } from './quality.ts'
  *   the map.
  */
 export const CLOUD_SHADOW_LIGHT_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('shadowsClouds', false),
-    flag('castCloudShadows', false),
-    nonNegative('cloudShadowStrength', 1),
-    nonNegative('cloudShadowOnAtmosphereStrength', 1),
-    nonNegative('cloudShadowOnSurfaceStrength', 1),
-    number('cloudShadowDepthBiasKm', 0, ANY),
-    number('cloudShadowExtentKm', 150, atLeast(1)),
-    number('cloudShadowResolutionScale', 1, atLeast(0.25)),
-    number('cloudShadowRaySamplesScale', 1, atLeast(0.25)),
-    linearRgbSetting('cloudScatteredLuminanceScale', [1, 1, 1], atLeast(0)),
-  ] as const))()
+  rulesOf({
+    shadowsClouds: flag('shadowsClouds', false),
+    castCloudShadows: flag('castCloudShadows', false),
+    cloudShadowStrength: nonNegative('cloudShadowStrength', 1),
+    cloudShadowOnAtmosphereStrength: nonNegative('cloudShadowOnAtmosphereStrength', 1),
+    cloudShadowOnSurfaceStrength: nonNegative('cloudShadowOnSurfaceStrength', 1),
+    cloudShadowDepthBiasKm: number('cloudShadowDepthBiasKm', 0, ANY),
+    cloudShadowExtentKm: number('cloudShadowExtentKm', 150, atLeast(1)),
+    cloudShadowResolutionScale: number('cloudShadowResolutionScale', 1, atLeast(0.25)),
+    cloudShadowRaySamplesScale: number('cloudShadowRaySamplesScale', 1, atLeast(0.25)),
+    cloudScatteredLuminanceScale: linearRgbSetting(
+      'cloudScatteredLuminanceScale',
+      [1, 1, 1],
+      atLeast(0),
+    ),
+  }))()
 
 export type CloudShadowLight = SettingValues<typeof CLOUD_SHADOW_LIGHT_RULES>
 

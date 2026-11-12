@@ -43,11 +43,11 @@ const ANISOTROPY: SettingRange = [1, 16]
  *  sample is the taps along the footprint (on) or one read at the level the elongation moves
  *  (off), the same at every quality level. */
 export const TEXTURE_FILTERING_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    integer('textureMaxAnisotropy', 8, ANISOTROPY),
-    integer('virtualTextureMaxAnisotropy', 8, ANISOTROPY),
-    flag('virtualTextureAnisotropicFiltering', false),
-  ] as const))()
+  rulesOf({
+    textureMaxAnisotropy: integer('textureMaxAnisotropy', 8, ANISOTROPY),
+    virtualTextureMaxAnisotropy: integer('virtualTextureMaxAnisotropy', 8, ANISOTROPY),
+    virtualTextureAnisotropicFiltering: flag('virtualTextureAnisotropicFiltering', false),
+  }))()
 /** The texture filtering setting `field` of a runtime's context (`contextReader`): its default
  *  where the context holds none. */
 export const readTextureFilteringSetting = /* @__PURE__ */ contextReader(TEXTURE_FILTERING_RULES)

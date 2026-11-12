@@ -33,27 +33,31 @@ import {
  * - `capsuleIndirectSelfShadowingIntensity` (0.8, from 0 to 1): how much of the indirect capsule shadow an object's own surface keeps.
  */
 export const CAPSULE_SHADOW_RULES = /* @__PURE__ */ (() =>
-  [
-    flag('capsuleShadows', true),
-    flag('capsuleDirectShadows', true),
-    flag('capsuleIndirectShadows', true),
-    flag('capsuleShadowsFullResolution', false),
-    positive('capsuleMaxDirectOcclusionDistance', 4),
-    positive('capsuleMaxIndirectOcclusionDistance', 2),
-    number('capsuleShadowFadeAngleFromVertical', 60 * DEG2RAD, [0, Math.PI]),
-    positive('capsuleIndirectConeAngle', 22.5 * DEG2RAD),
-    nonNegative('capsuleSkyAngleScale', 0.6),
-    positive('capsuleMinSkyAngle', 15),
-    number('capsuleIndirectSelfShadowingIntensity', 0.8, [0, 1]),
-  ] as const)()
-
-/** The same rules by their field: what the frame reads the view's settings with. */
-export const CAPSULE_SHADOW_VIEW_RULES = /* @__PURE__ */ rulesOf(CAPSULE_SHADOW_RULES)
+  rulesOf({
+    capsuleShadows: flag('capsuleShadows', true),
+    capsuleDirectShadows: flag('capsuleDirectShadows', true),
+    capsuleIndirectShadows: flag('capsuleIndirectShadows', true),
+    capsuleShadowsFullResolution: flag('capsuleShadowsFullResolution', false),
+    capsuleMaxDirectOcclusionDistance: positive('capsuleMaxDirectOcclusionDistance', 4),
+    capsuleMaxIndirectOcclusionDistance: positive('capsuleMaxIndirectOcclusionDistance', 2),
+    capsuleShadowFadeAngleFromVertical: number('capsuleShadowFadeAngleFromVertical', 60 * DEG2RAD, [
+      0,
+      Math.PI,
+    ]),
+    capsuleIndirectConeAngle: positive('capsuleIndirectConeAngle', 22.5 * DEG2RAD),
+    capsuleSkyAngleScale: nonNegative('capsuleSkyAngleScale', 0.6),
+    capsuleMinSkyAngle: positive('capsuleMinSkyAngle', 15),
+    capsuleIndirectSelfShadowingIntensity: number(
+      'capsuleIndirectSelfShadowingIntensity',
+      0.8,
+      [0, 1],
+    ),
+  }))()
 
 /** The field of one capsule shadow setting. */
-export type CapsuleShadowField = (typeof CAPSULE_SHADOW_RULES)[number]['field']
+export type CapsuleShadowField = keyof typeof CAPSULE_SHADOW_RULES
 /** The capsule shadow settings, every field set. */
-export type CapsuleShadowSettings = SettingValues<typeof CAPSULE_SHADOW_VIEW_RULES>
+export type CapsuleShadowSettings = SettingValues<typeof CAPSULE_SHADOW_RULES>
 
 /** Whether the lights' capsule shadows are cast. */
 export const capsuleDirectOn = (
@@ -74,11 +78,11 @@ export const capsuleIndirectOn = (
  *   dark it would be.
  */
 export const OBJECT_CAPSULE_SHADOW_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('castCapsuleDirectShadow', false),
-    flag('castCapsuleIndirectShadow', false),
-    number('capsuleIndirectShadowMinVisibility', 0.1, [0, 1]),
-  ] as const))()
+  rulesOf({
+    castCapsuleDirectShadow: flag('castCapsuleDirectShadow', false),
+    castCapsuleIndirectShadow: flag('castCapsuleIndirectShadow', false),
+    capsuleIndirectShadowMinVisibility: number('capsuleIndirectShadowMinVisibility', 0.1, [0, 1]),
+  }))()
 
 /** One shape of an object's shadow body, fitted to a bone: a sphere, or a capsule (`length` the straight part's, along the shape's z axis turned by
  *  `rotation`, a quaternion x, y, z, w), in the space of the bone `bone`, in metres. */

@@ -15,13 +15,13 @@ import { INT32, INT32_FROM_ZERO } from './qualityRanges.ts'
  *  `lightShaftFirstPassDistance` (0.1): the fraction of the distance to the light the first pass
  *  blurs over. */
 export const IMAGE_EFFECTS_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('lightShafts', true),
-    integer('lightShaftDownsample', 2, [1, 8]),
-    flag('lightShaftTemporalFilter', true),
-    integer('lightShaftBlurPasses', 3, INT32_FROM_ZERO),
-    number('lightShaftFirstPassDistance', 0.1, ANY_NUMBER),
-  ] as const))()
+  rulesOf({
+    lightShafts: flag('lightShafts', true),
+    lightShaftDownsample: integer('lightShaftDownsample', 2, [1, 8]),
+    lightShaftTemporalFilter: flag('lightShaftTemporalFilter', true),
+    lightShaftBlurPasses: integer('lightShaftBlurPasses', 3, INT32_FROM_ZERO),
+    lightShaftFirstPassDistance: number('lightShaftFirstPassDistance', 0.1, ANY_NUMBER),
+  }))()
 
 /** The sky light's settings by field: `skyLightRealTimeCapture` (on), whether the platform allows
  *  the sky light's real-time capture at all; `skyLightTimeSlicing` (on), whether the sky light's capture
@@ -41,17 +41,17 @@ export const IMAGE_EFFECTS_RULES = /* @__PURE__ */ (() =>
  *  `skyLightCaptureLodDistanceScale` (1): the factor the detail of a captured scene is asked at,
  *  a value of zero or less being 1. */
 export const INDIRECT_LIGHT_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('skyLightRealTimeCapture', true),
-    flag('skyLightTimeSlicing', true),
-    integer('skyLightFacesPerFrame', 2, [1, 6]),
-    integer('skyLightCloudDivider', 2, [1, 8]),
-    number('skyLightIntensityScale', 1, ANY_NUMBER),
-    flag('skyLightShadowFromOpaque', false),
-    flag('skyLightAlwaysClear', false),
-    flag('skyLightDepthBuffer', true),
-    integer('skyLightResolutionOverride', 0, INT32),
-    integer('skyLightCubemapMaxResolution', -1, INT32),
-    integer('skyLightCaptureSupersample', 1, [1, 8]),
-    number('skyLightCaptureLodDistanceScale', 1, ANY_NUMBER),
-  ] as const))()
+  rulesOf({
+    skyLightRealTimeCapture: flag('skyLightRealTimeCapture', true),
+    skyLightTimeSlicing: flag('skyLightTimeSlicing', true),
+    skyLightFacesPerFrame: integer('skyLightFacesPerFrame', 2, [1, 6]),
+    skyLightCloudDivider: integer('skyLightCloudDivider', 2, [1, 8]),
+    skyLightIntensityScale: number('skyLightIntensityScale', 1, ANY_NUMBER),
+    skyLightShadowFromOpaque: flag('skyLightShadowFromOpaque', false),
+    skyLightAlwaysClear: flag('skyLightAlwaysClear', false),
+    skyLightDepthBuffer: flag('skyLightDepthBuffer', true),
+    skyLightResolutionOverride: integer('skyLightResolutionOverride', 0, INT32),
+    skyLightCubemapMaxResolution: integer('skyLightCubemapMaxResolution', -1, INT32),
+    skyLightCaptureSupersample: integer('skyLightCaptureSupersample', 1, [1, 8]),
+    skyLightCaptureLodDistanceScale: number('skyLightCaptureLodDistanceScale', 1, ANY_NUMBER),
+  }))()

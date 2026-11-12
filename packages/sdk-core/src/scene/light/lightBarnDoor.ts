@@ -27,10 +27,10 @@ export const BARN_DOOR_DEFAULT_LENGTH = 0.2
 /** The rules of a rect's doors (`lightNumberRules.ts`): an angle from 0 to `BARN_DOOR_MAX_ANGLE`
  *  degrees and a length of at least 0 metres. */
 export const BARN_DOOR_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    numberSetting('barnDoorAngle', BARN_DOOR_FLAT_ANGLE, [0, BARN_DOOR_MAX_ANGLE]),
-    nonNegativeSetting('barnDoorLength', BARN_DOOR_DEFAULT_LENGTH),
-  ]))()
+  rulesOf({
+    barnDoorAngle: numberSetting('barnDoorAngle', BARN_DOOR_FLAT_ANGLE, [0, BARN_DOOR_MAX_ANGLE]),
+    barnDoorLength: nonNegativeSetting('barnDoorLength', BARN_DOOR_DEFAULT_LENGTH),
+  }))()
 
 /** A rect's door angle in degrees: `BARN_DOOR_FLAT_ANGLE` when it names none. */
 const barnDoorAngleOf = (light: Pick<SceneLight, 'barnDoorAngle'>) =>

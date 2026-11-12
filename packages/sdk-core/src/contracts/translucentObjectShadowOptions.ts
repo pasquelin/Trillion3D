@@ -22,14 +22,14 @@ import { flagSetting as flag, nonNegativeSetting as nonNegative, rulesOf } from 
  * Run-time settings, as `./settingRules.ts` says; the quality levels write none of them.
  */
 export const TRANSLUCENT_OBJECT_SHADOW_RULES = /* @__PURE__ */ (() =>
-  [flag('translucentObjectShadows', false)] as const)()
+  rulesOf({ translucentObjectShadows: flag('translucentObjectShadows', false) }))()
 
 /** The field of the view's translucent object shadow setting. */
-export type TranslucentObjectShadowField = (typeof TRANSLUCENT_OBJECT_SHADOW_RULES)[number]['field']
+export type TranslucentObjectShadowField = keyof typeof TRANSLUCENT_OBJECT_SHADOW_RULES
 
 /** The object's setting: whether it casts a volumetric translucent shadow. */
 export const OBJECT_TRANSLUCENT_SHADOW_RULES = /* @__PURE__ */ (() =>
-  rulesOf([flag('castVolumetricTranslucentShadow', false)] as const))()
+  rulesOf({ castVolumetricTranslucentShadow: flag('castVolumetricTranslucentShadow', false) }))()
 
 /** @internal The light's setting: whether it lets translucent surfaces cast into its shadow; on. */
 export const LIGHT_TRANSLUCENT_SHADOW_DEFAULT = true
@@ -38,14 +38,17 @@ export const LIGHT_TRANSLUCENT_SHADOW_DEFAULT = true
  *  what the surface reads of its own shadow when the sun's is drawn for it: the scale on the density it crosses, a second gradient (its scale and its weight), the exponent
  *  of the backscattering lobe of a subsurface surface, and the extinction the density is divided by, per channel. */
 export const MATERIAL_TRANSLUCENT_SHADOW_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegative('translucentShadowDensityScale', 0.5),
-    nonNegative('translucentShadowStartOffset', 100),
-    nonNegative('translucentSelfShadowDensityScale', 2),
-    nonNegative('translucentSelfShadowSecondDensityScale', 10),
-    nonNegative('translucentSelfShadowSecondOpacity', 0),
-    nonNegative('translucentBackscatteringExponent', 30),
-  ] as const))()
+  rulesOf({
+    translucentShadowDensityScale: nonNegative('translucentShadowDensityScale', 0.5),
+    translucentShadowStartOffset: nonNegative('translucentShadowStartOffset', 100),
+    translucentSelfShadowDensityScale: nonNegative('translucentSelfShadowDensityScale', 2),
+    translucentSelfShadowSecondDensityScale: nonNegative(
+      'translucentSelfShadowSecondDensityScale',
+      10,
+    ),
+    translucentSelfShadowSecondOpacity: nonNegative('translucentSelfShadowSecondOpacity', 0),
+    translucentBackscatteringExponent: nonNegative('translucentBackscatteringExponent', 30),
+  }))()
 
 /** The extinction the density a surface reads of its own shadow is divided by, per channel, when it sets none. */
 export const TRANSLUCENT_MULTIPLE_SCATTERING_EXTINCTION_DEFAULT = [1, 0.833, 0.588] as const

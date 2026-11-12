@@ -17,11 +17,11 @@ import {
  *   whose entry says `allowSampledLighting` (none, unless it does), 2 all.
  */
 export const SIMPLE_LIGHT_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('allowSimpleLights', true),
-    flag('hairSimpleLights', true),
-    integer('sampledSimpleLights', 1, [0, 2]),
-  ] as const))()
+  rulesOf({
+    allowSimpleLights: flag('allowSimpleLights', true),
+    hairSimpleLights: flag('hairSimpleLights', true),
+    sampledSimpleLights: integer('sampledSimpleLights', 1, [0, 2]),
+  }))()
 
 /** The field of one setting of the simple lights. */
 export type SimpleLightField = keyof typeof SIMPLE_LIGHT_RULES

@@ -95,13 +95,13 @@ export const DISTANCE_FIELD_MIP_BYTES = 56
 
 /** The mesh build settings of a distance field, with their defaults, the reference's. */
 export const DISTANCE_FIELD_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flagSetting('distanceField', true),
-    numberSetting('distanceFieldScale', 1, atLeast(0)),
-    flagSetting('distanceFieldTwoSided', false),
-    numberSetting('distanceFieldDensity', 0.2, ANY_NUMBER),
-    countSetting('distanceFieldMaxResolution', 256, 1),
-  ]))()
+  rulesOf({
+    distanceField: flagSetting('distanceField', true),
+    distanceFieldScale: numberSetting('distanceFieldScale', 1, atLeast(0)),
+    distanceFieldTwoSided: flagSetting('distanceFieldTwoSided', false),
+    distanceFieldDensity: numberSetting('distanceFieldDensity', 0.2, ANY_NUMBER),
+    distanceFieldMaxResolution: countSetting('distanceFieldMaxResolution', 256, 1),
+  }))()
 
 /** The fields of `DISTANCE_FIELD_RULES`, in order. */
 export const DISTANCE_FIELD_SETTINGS = /* @__PURE__ */ ruleFields(DISTANCE_FIELD_RULES)

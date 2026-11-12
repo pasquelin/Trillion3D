@@ -135,38 +135,50 @@ const LINEAR_RANGE = /* @__PURE__ */ atLeast(0)
  * defaults (`ATMOSPHERE_DEFAULTS`) and of the kinds the schema publishes (`../../llm/skySchema.ts`).
  */
 export const ATMOSPHERE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    positiveSetting('planetRadius', 6360),
-    positiveSetting('height', 60),
-    numberSetting('groundHeight', 0, ANY_NUMBER),
-    vectorSetting('groundPosition', [0, 0]),
-    colourSetting('groundAlbedo', [0.402, 0.402, 0.402]),
-    linearRgbSetting('rayleighScattering', [0.005802, 0.013558, 0.0331], LINEAR_RANGE),
-    positiveSetting('rayleighScaleHeight', 8),
-    linearRgbSetting('mieScattering', [0.003996, 0.003996, 0.003996], LINEAR_RANGE),
-    linearRgbSetting('mieAbsorption', [0.000444, 0.000444, 0.000444], LINEAR_RANGE),
-    numberSetting('mieAnisotropy', 0.8, [-0.999, 0.999]),
-    positiveSetting('mieScaleHeight', 1.2),
-    linearRgbSetting('ozoneAbsorption', [0.00065, 0.001881, 0.000085], LINEAR_RANGE),
-    numberSetting('multiScatteringFactor', 1, [0, 100]),
-    linearRgbSetting('skyLuminanceFactor', [1, 1, 1], LINEAR_RANGE),
-    linearRgbSetting('skyAndAerialPerspectiveLuminanceFactor', [1, 1, 1], LINEAR_RANGE),
-    nonNegativeSetting('aerialPerspectiveDistanceScale', 1),
-    nonNegativeSetting('aerialPerspectiveStartDepth', 0.1),
-    nonNegativeSetting('heightFogContribution', 1),
-    numberSetting('minSunElevation', -90, [-90, 90]),
-    numberSetting('sampleCountScale', 1, atLeast(LEAST_SAMPLE_SCALE)),
-    flagSetting('inMainView', true),
-    flagSetting('holdout', false),
-  ] as const))()
+  rulesOf({
+    planetRadius: positiveSetting('planetRadius', 6360),
+    height: positiveSetting('height', 60),
+    groundHeight: numberSetting('groundHeight', 0, ANY_NUMBER),
+    groundPosition: vectorSetting('groundPosition', [0, 0]),
+    groundAlbedo: colourSetting('groundAlbedo', [0.402, 0.402, 0.402]),
+    rayleighScattering: linearRgbSetting(
+      'rayleighScattering',
+      [0.005802, 0.013558, 0.0331],
+      LINEAR_RANGE,
+    ),
+    rayleighScaleHeight: positiveSetting('rayleighScaleHeight', 8),
+    mieScattering: linearRgbSetting('mieScattering', [0.003996, 0.003996, 0.003996], LINEAR_RANGE),
+    mieAbsorption: linearRgbSetting('mieAbsorption', [0.000444, 0.000444, 0.000444], LINEAR_RANGE),
+    mieAnisotropy: numberSetting('mieAnisotropy', 0.8, [-0.999, 0.999]),
+    mieScaleHeight: positiveSetting('mieScaleHeight', 1.2),
+    ozoneAbsorption: linearRgbSetting(
+      'ozoneAbsorption',
+      [0.00065, 0.001881, 0.000085],
+      LINEAR_RANGE,
+    ),
+    multiScatteringFactor: numberSetting('multiScatteringFactor', 1, [0, 100]),
+    skyLuminanceFactor: linearRgbSetting('skyLuminanceFactor', [1, 1, 1], LINEAR_RANGE),
+    skyAndAerialPerspectiveLuminanceFactor: linearRgbSetting(
+      'skyAndAerialPerspectiveLuminanceFactor',
+      [1, 1, 1],
+      LINEAR_RANGE,
+    ),
+    aerialPerspectiveDistanceScale: nonNegativeSetting('aerialPerspectiveDistanceScale', 1),
+    aerialPerspectiveStartDepth: nonNegativeSetting('aerialPerspectiveStartDepth', 0.1),
+    heightFogContribution: nonNegativeSetting('heightFogContribution', 1),
+    minSunElevation: numberSetting('minSunElevation', -90, [-90, 90]),
+    sampleCountScale: numberSetting('sampleCountScale', 1, atLeast(LEAST_SAMPLE_SCALE)),
+    inMainView: flagSetting('inMainView', true),
+    holdout: flagSetting('holdout', false),
+  }))()
 
 /** The ozone layer's fields by rule, each a number of at least 0. */
 export const OZONE_LAYER_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegativeSetting('altitude', 25),
-    nonNegativeSetting('width', 15),
-    nonNegativeSetting('peak', 1),
-  ] as const))()
+  rulesOf({
+    altitude: nonNegativeSetting('altitude', 25),
+    width: nonNegativeSetting('width', 15),
+    peak: nonNegativeSetting('peak', 1),
+  }))()
 
 /** The atmosphere of a scene that sets none of a field: its rules' defaults. */
 const ATMOSPHERE_DEFAULTS: ResolvedAtmosphere = /* @__PURE__ */ (() =>

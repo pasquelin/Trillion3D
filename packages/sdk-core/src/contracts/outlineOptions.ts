@@ -19,9 +19,9 @@ const OUTLINE_MAX_THICKNESS = 32
 
 /** The line's width, by field (`OUTLINE_COLOR` says its default and its sensitivity). */
 export const OUTLINE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    {
+  rulesOf({
+    thickness: {
       ...positiveSetting('thickness', 2, `a number above 0, at most ${OUTLINE_MAX_THICKNESS}`),
       range: [0, OUTLINE_MAX_THICKNESS],
     },
-  ] as const))()
+  }))()

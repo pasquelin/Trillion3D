@@ -45,18 +45,21 @@ const LIGHT_FUNCTION_SIZE_RANGE = [2, 16] as const
  *  `lightFunctionBounce` (on) — the bounce's lights (the probes' rays, the screen probes' scene
  *  traces) read it —; `lightFunctionTranslucent` (off) — the translucent layers read it. */
 export const LIGHT_FUNCTION_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('lightFunctionAtlas', true),
-    integer('lightFunctionSlotResolution', 128, [LIGHT_FUNCTION_SLOT_LEAST, 32768]),
-    integer('lightFunctionAtlasSize', 4, LIGHT_FUNCTION_SIZE_RANGE),
-    integer('lightFunctionMaxLights', -1, [-1, INT32_RANGE[1]]),
-    choice('lightFunctionFormat', 'grey', LIGHT_FUNCTION_FORMATS),
-    flag('lightFunctionDeferred', true),
-    flag('lightFunctionFog', true),
-    positive('lightFunctionFogSupersample', 2),
-    flag('lightFunctionBounce', true),
-    flag('lightFunctionTranslucent', false),
-  ] as const))()
+  rulesOf({
+    lightFunctionAtlas: flag('lightFunctionAtlas', true),
+    lightFunctionSlotResolution: integer('lightFunctionSlotResolution', 128, [
+      LIGHT_FUNCTION_SLOT_LEAST,
+      32768,
+    ]),
+    lightFunctionAtlasSize: integer('lightFunctionAtlasSize', 4, LIGHT_FUNCTION_SIZE_RANGE),
+    lightFunctionMaxLights: integer('lightFunctionMaxLights', -1, [-1, INT32_RANGE[1]]),
+    lightFunctionFormat: choice('lightFunctionFormat', 'grey', LIGHT_FUNCTION_FORMATS),
+    lightFunctionDeferred: flag('lightFunctionDeferred', true),
+    lightFunctionFog: flag('lightFunctionFog', true),
+    lightFunctionFogSupersample: positive('lightFunctionFogSupersample', 2),
+    lightFunctionBounce: flag('lightFunctionBounce', true),
+    lightFunctionTranslucent: flag('lightFunctionTranslucent', false),
+  }))()
 /** The field of one setting of the light functions. */
 export type LightFunctionField = keyof typeof LIGHT_FUNCTION_RULES
 /** The light functions' settings as a host writes them, by their fields: each its value, or nothing

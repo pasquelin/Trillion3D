@@ -89,31 +89,43 @@ const DEPTH_OF_FIELD_TEMPORALS = ['low', 'high'] as const
  *   the image in the history.
  */
 export const DEPTH_OF_FIELD_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    choice('depthOfFieldQuality', 'on', DEPTH_OF_FIELD_LEVELS),
-    integer('depthOfFieldGatherDivisor', 2, [1, 2]),
-    choice('depthOfFieldAccumulator', 'high', DEPTH_OF_FIELD_ACCUMULATORS),
-    nonNegative('depthOfFieldDistinctionLimit', 0),
-    flag('depthOfFieldGatherBokeh', false),
-    choice('depthOfFieldPostfilter', 'median', DEPTH_OF_FIELD_POSTFILTERS),
-    integer('depthOfFieldRingCount', 4, [3, 5]),
-    count('depthOfFieldMaxMips', 4, 1),
-    choice('depthOfFieldForegroundScatter', 'additive', DEPTH_OF_FIELD_FOREGROUND_SCATTERS),
-    choice('depthOfFieldBackgroundScatter', 'occlusion', DEPTH_OF_FIELD_BACKGROUND_SCATTERS),
-    flag('depthOfFieldScatterBokeh', true),
-    number('depthOfFieldScatterMinRadius', 3, atLeast(3)),
-    number('depthOfFieldScatterMaxRatio', 0.1, [0, 1]),
-    nonNegative('depthOfFieldScatterNeighborColor', 10),
-    choice('depthOfFieldRecombine', 'low', DEPTH_OF_FIELD_RECOMBINES),
-    flag('depthOfFieldRecombineBokeh', false),
-    nonNegative('depthOfFieldRecombineMinBlur', 0.1),
-    nonNegative('depthOfFieldMaxForegroundRadius', 0.025),
-    nonNegative('depthOfFieldMaxBackgroundRadius', 0.025),
-    number('depthOfFieldSlightFocusRejection', 0, [0, 0.125]),
-    choice('depthOfFieldTemporalQuality', 'high', DEPTH_OF_FIELD_TEMPORALS),
-    number('depthOfFieldBilateralStrength', 0, [0, 1]),
-    number('depthOfFieldTemporalCurrentWeight', 0.04, [0, 1]),
-  ] as const))()
+  rulesOf({
+    depthOfFieldQuality: choice('depthOfFieldQuality', 'on', DEPTH_OF_FIELD_LEVELS),
+    depthOfFieldGatherDivisor: integer('depthOfFieldGatherDivisor', 2, [1, 2]),
+    depthOfFieldAccumulator: choice('depthOfFieldAccumulator', 'high', DEPTH_OF_FIELD_ACCUMULATORS),
+    depthOfFieldDistinctionLimit: nonNegative('depthOfFieldDistinctionLimit', 0),
+    depthOfFieldGatherBokeh: flag('depthOfFieldGatherBokeh', false),
+    depthOfFieldPostfilter: choice('depthOfFieldPostfilter', 'median', DEPTH_OF_FIELD_POSTFILTERS),
+    depthOfFieldRingCount: integer('depthOfFieldRingCount', 4, [3, 5]),
+    depthOfFieldMaxMips: count('depthOfFieldMaxMips', 4, 1),
+    depthOfFieldForegroundScatter: choice(
+      'depthOfFieldForegroundScatter',
+      'additive',
+      DEPTH_OF_FIELD_FOREGROUND_SCATTERS,
+    ),
+    depthOfFieldBackgroundScatter: choice(
+      'depthOfFieldBackgroundScatter',
+      'occlusion',
+      DEPTH_OF_FIELD_BACKGROUND_SCATTERS,
+    ),
+    depthOfFieldScatterBokeh: flag('depthOfFieldScatterBokeh', true),
+    depthOfFieldScatterMinRadius: number('depthOfFieldScatterMinRadius', 3, atLeast(3)),
+    depthOfFieldScatterMaxRatio: number('depthOfFieldScatterMaxRatio', 0.1, [0, 1]),
+    depthOfFieldScatterNeighborColor: nonNegative('depthOfFieldScatterNeighborColor', 10),
+    depthOfFieldRecombine: choice('depthOfFieldRecombine', 'low', DEPTH_OF_FIELD_RECOMBINES),
+    depthOfFieldRecombineBokeh: flag('depthOfFieldRecombineBokeh', false),
+    depthOfFieldRecombineMinBlur: nonNegative('depthOfFieldRecombineMinBlur', 0.1),
+    depthOfFieldMaxForegroundRadius: nonNegative('depthOfFieldMaxForegroundRadius', 0.025),
+    depthOfFieldMaxBackgroundRadius: nonNegative('depthOfFieldMaxBackgroundRadius', 0.025),
+    depthOfFieldSlightFocusRejection: number('depthOfFieldSlightFocusRejection', 0, [0, 0.125]),
+    depthOfFieldTemporalQuality: choice(
+      'depthOfFieldTemporalQuality',
+      'high',
+      DEPTH_OF_FIELD_TEMPORALS,
+    ),
+    depthOfFieldBilateralStrength: number('depthOfFieldBilateralStrength', 0, [0, 1]),
+    depthOfFieldTemporalCurrentWeight: number('depthOfFieldTemporalCurrentWeight', 0.04, [0, 1]),
+  }))()
 /** The field of one setting of how the depth of field is drawn. */
 export type DepthOfFieldField = keyof typeof DEPTH_OF_FIELD_RULES
 /** The settings of how the depth of field is drawn as a host writes them, by their fields: each its
