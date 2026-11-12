@@ -1,0 +1,133 @@
+/**
+ * The standing body as its module reads it (`ragdollReflexes.h` law 1): its centre of mass from
+ * its parts' masses as Jolt runs them (`evenedMasses`), its velocity and its capture point from
+ * it, and its soles' steps: when one leaves the ground and when it comes back down.
+ * Lengths in metres, a frame one fixed step.
+ */
+import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
+import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
+import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import { centreOf, lowestOf, STEP } from './ragdollBehaviour.fixture.ts'
+import { evenedMasses } from './ragdollReflexes.fixture.ts'
+import type { Ragdoll } from './ragdollTypes.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
+
+/** Gravity, m/s². */
+export const G = 9.81
+/** The least height over the ground a capture point's pendulum is read at, metres. */
+const LEAST_HEIGHT = 0.05
+
+/** `ragdoll`'s centre of mass now, its parts' capsule centres weighed by `masses`. */
+export function massCentre(ragdoll: Ragdoll, masses: readonly number[]) {
+  const sum = new Vector3()
+  let mass = 0
+  masses.forEach((m, k) => {
+    sum.addScaledVector(centreOf(ragdoll, k), m)
+    mass += m
+  })
+  return sum.multiplyScalar(1 / mass)
+}
+
+/**
+ * Follows `ragdoll`'s centre of mass as its module weighs it (`evenedMasses`): `read()` after each
+ * frame takes the centre and its velocity over that frame; `capture(ground)` is the capture point
+ * across up, ξ = c + v / ω with ω = √(G / h), h the centre's height over `ground`.
+ */
+export function motionOf(ragdoll: Ragdoll) {
+  const masses = evenedMasses(ragdoll.asset)
+  const centre = massCentre(ragdoll, masses),
+    velocity = new Vector3()
+  return {
+    masses,
+    centre,
+    velocity,
+    read() {
+      const now = massCentre(ragdoll, masses)
+      velocity
+        .copy(now)
+        .sub(centre)
+        .multiplyScalar(1 / STEP)
+      centre.copy(now)
+    },
+    capture(ground: number) {
+      const omega = Math.sqrt(G / Math.max(centre.y - ground, LEAST_HEIGHT))
+      return new Vector3(centre.x + velocity.x / omega, ground, centre.z + velocity.z / omega)
+    },
+    /** Its centre's speed across up now, m/s. */
+    across: () => Math.hypot(velocity.x, velocity.z),
+  }
+}
+
+/** The parts `ragdoll` stands on, left then right: its feet, else its calves. */
+export function solesOf(ragdoll: Ragdoll) {
+  const { parts } = ragdoll.asset
+  return ([-1, 1] as const).map((side) => {
+    const foot = parts.findIndex((p) => p.role === 'foot' && p.side === side)
+    return foot >= 0 ? foot : parts.findIndex((p) => p.role === 'calf' && p.side === side)
+  })
+}
+
+/** How high over the ground a sole is up — a step on its way —, and how near the ground it is
+ *  down again, metres. */
+export const LIFT = 0.02
+export const TOUCH = 0.01
+
+/** A sole's step: its part's rank, the frames it went up and came back down (none: still up),
+ *  and its capsule's centre then. */
+export interface SoleStep {
+  sole: number
+  up: number
+  from: Vector3
+  down?: number
+  to?: Vector3
+}
+
+/** The height `ragdoll`'s soles stand at now, metres: the lower one's lowest point — as far over
+ *  the ground as its animation holds them. */
+export const solesHeight = (ragdoll: Ragdoll) =>
+  minOf(solesOf(ragdoll).map((k) => lowestOf(ragdoll, k)))
+
+/**
+ * Follows `ragdoll`'s soles from the height they stand at, `ground` (`solesHeight`, read as it
+ * stands): `read(frame)` after each frame. A step is a sole's lowest point up past `LIFT` over
+ * that height, then back within `TOUCH` of it; one that falls past it never comes down on it.
+ */
+export function stepsOf(ragdoll: Ragdoll, ground: number) {
+  const soles = solesOf(ragdoll)
+  const steps: SoleStep[] = []
+  const open: (SoleStep | null)[] = soles.map(() => null)
+  return {
+    soles,
+    steps,
+    read(frame: number) {
+      soles.forEach((k, s) => {
+        const height = lowestOf(ragdoll, k) - ground,
+          step = open[s]
+        if (!step && height > LIFT) {
+          const up: SoleStep = { sole: k, up: frame, from: centreOf(ragdoll, k) }
+          steps.push(up)
+          open[s] = up
+        } else if (step && Math.abs(height) < TOUCH) {
+          step.down = frame
+          step.to = centreOf(ragdoll, k)
+          open[s] = null
+        }
+      })
+    },
+  }
+}
+
+/** The angle, radians, between level and the long axis of part `k`'s capsule now. */
+export function tiltOf(ragdoll: Ragdoll, k: number) {
+  const axis = new Vector3(0, 1, 0)
+    .applyQuaternion(new Quaternion(...ragdoll.asset.parts[k].rotation))
+    .applyQuaternion(ragdoll.parts[k].quaternion)
+  return Math.asin(Math.min(1, Math.abs(axis.y)))
+}
+
+/** The distance between `a` and `b` across up, metres. */
+export const flatGap = (a: XYZLike, b: XYZLike) => Math.hypot(a.x - b.x, a.z - b.z)
+
+/** The total of `ragdoll`'s asset masses, kg. */
+export const massOf = (ragdoll: Ragdoll) =>
+  ragdoll.asset.parts.reduce((sum, part) => sum + part.mass, 0)

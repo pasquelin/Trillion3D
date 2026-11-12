@@ -1,6 +1,10 @@
 import { wrap } from '../../../../math/src/scalar/reals.ts'
 import { unit } from '../../../../math/src/vector/vectorTuple.ts'
-import type { Joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
+import {
+  isJointPart,
+  type Joint,
+  type JointEnd,
+} from '../../../../sdk-core/src/physics/joint/joint.ts'
 import type { SixDofAxis } from '../../../../sdk-core/src/physics/joint/jointOptions.ts'
 import {
   conjugateQuaternion,
@@ -13,7 +17,6 @@ import {
   subVector3,
 } from '../../../../math/src/vector/vector.ts'
 import { readVec3, type Vec3Input } from '../../../../sdk-core/src/world/math/vector3.ts'
-import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import { PI } from '../../../../math/src/constants.ts'
 
@@ -39,10 +42,16 @@ const SIX_DOF_AXES: readonly SixDofAxis[] = ['x', 'y', 'z', 'turnX', 'turnY', 't
 /** A six-DOF's axis as the MOTOR command names it. */
 export const sixDofAxis = (axis: SixDofAxis | undefined) => SIX_DOF_AXES.indexOf(axis ?? 'x')
 
-/** A world frame (`point, axis, normal`) in the frame of `node`'s body; the world's as it is. */
-function frameIn(node: Object3D | null, point: Vec, axis: Vec, normal: Vec) {
-  if (!node) return [...point, ...axis, ...normal]
-  const { position: p, quaternion: q } = worldPoseOf(node)
+/** Where the body of `end` stands in the world: a node's, or a ragdoll's part's as it was shown. */
+const poseOf = (end: JointEnd) =>
+  isJointPart(end)
+    ? { position: end.position.elements, quaternion: end.quaternion.elements }
+    : worldPoseOf(end)
+
+/** A world frame (`point, axis, normal`) in the frame of `end`'s body; the world's as it is. */
+function frameIn(end: JointEnd | null, point: Vec, axis: Vec, normal: Vec) {
+  if (!end) return [...point, ...axis, ...normal]
+  const { position: p, quaternion: q } = poseOf(end)
   const back = conjugateQuaternion<number[]>([0, 0, 0, 0], q)
   const local = turn(back, subVector3<Vec>([0, 0, 0], point, p))
   return [...local, ...turn(back, axis), ...turn(back, normal)]
@@ -52,7 +61,7 @@ function frameIn(node: Object3D | null, point: Vec, axis: Vec, normal: Vec) {
  *  distance's or a pulley's rope; `extra`, the kind's own words. */
 export function framesOf(joint: Joint) {
   const { a, b, kind, options: o } = joint
-  const origin = (node: Object3D) => Array.from(worldPoseOf(node).position) as Vec
+  const origin = (end: JointEnd) => Array.from(poseOf(end).position) as Vec
   const anchor = o.anchor ? readVec3(o.anchor) : origin(a)
   const ends = kind === 'distance' || kind === 'pulley'
   const other = !ends ? anchor : o.anchorB ? readVec3(o.anchorB) : b ? origin(b) : anchor
@@ -76,7 +85,7 @@ export function framesOf(joint: Joint) {
 
 /** A path's points in `node`'s frame: each `position, tangent, normal`, the tangents those of a
  *  smooth curve through them, the normals carried along from the world's up. */
-function trackIn(node: Object3D | null, path: readonly Vec3Input[], loop: boolean) {
+function trackIn(node: JointEnd | null, path: readonly Vec3Input[], loop: boolean) {
   const points = path.map(readVec3)
   const n = points.length
   let normal: Vec = [0, 1, 0]

@@ -5,7 +5,7 @@
  * (`../../llm/ragdollSchema.ts`) publishes.
  */
 import type { RagdollRole } from './ragdollAsset.ts'
-import { RAGDOLL_ROLE } from './ragdollLayout.ts'
+import { RAGDOLL_ROLE, RAGDOLL_SHOT_ARMS } from './ragdollLayout.ts'
 
 /** Every role a part may have, `'other'` last, in the order the module numbers them. */
 export const RAGDOLL_ROLES = Object.keys(RAGDOLL_ROLE) as readonly RagdollRole[]
@@ -52,25 +52,102 @@ export const RAGDOLL_REFLEXES = {
   /** Keeps the centre of mass over the feet — ankles, hips, then a step to the capture point —;
    *  its strength scales the hips' reach and the longest step. */
   balance: { default: 1, minimum: 0, maximum: 1 },
-  /** Falling, reaches the hands for the predicted impact, elbows soft. */
+  /** Falling, reaches the hands for the predicted impact, elbows soft; braced while a hand is
+   *  down on a surface, until it lies. */
   brace: { default: 1, minimum: 0, maximum: 1 },
   /** Guards the head with the arms and drops the chin when it would strike first or is hit. */
   protectHead: { default: 1, minimum: 0, maximum: 1 },
-  /** Lying, moves weakly about where it fell for up to three seconds, then relaxes. */
+  /** Lying, moves weakly about where it fell a while (`RAGDOLL_TUNING.writhe`), then relaxes. */
   writhe: { default: 0.5, minimum: 0, maximum: 1 },
-  /** At rest after a fall of its own, gets up: sooner the stronger. */
+  /** At rest after a fall of its own, gets up: sooner the stronger (`RAGDOLL_TUNING.getUp`). */
   getUp: { default: 1, minimum: 0, maximum: 1 },
   /** A hit — `hit`, or a moving body striking a part — makes the part struck and those hanging
-   *  from it yield, the balance stepping to catch the push. */
+   *  from it yield (`RAGDOLL_TUNING.stagger`), the balance stepping to catch the push. */
   stagger: { default: 1, minimum: 0, maximum: 1 },
+  /** Balancing at a drop's edge, no step lands past it: held back, it leans away, arms out,
+   *  until it steadies or goes over. */
+  teeter: { default: 1, minimum: 0, maximum: 1 },
+  /** Its balance lost against a low wall — between its knees and its chest —, it goes over it,
+   *  trunk first, legs after. */
+  overWall: { default: 1, minimum: 0, maximum: 1 },
+  /** Falling far, or held back at an edge, the arms circle the way the body turns — at an edge,
+   *  the way it would tip over it —, taking its spin. */
+  windmill: { default: 1, minimum: 0, maximum: 1 },
 } as const satisfies Record<string, Bounded>
 
 /** A reflex's name (`RAGDOLL_REFLEXES`). */
 export type RagdollReflexName = keyof typeof RAGDOLL_REFLEXES
 
+/**
+ * A ragdoll's damping (`Ragdoll.damping`), Unreal's body instance damping and Euphoria's character
+ * damping: each part's body loses `linear` of its speed and `angular` of its spin a second; the
+ * whole body's spin about its centre of mass — a somersault, a cartwheel — loses `tumble` of what
+ * it has past `tumbleAbove` rad/s a second.
+ */
+export const RAGDOLL_DAMPING = {
+  /** The share of its speed each part's body loses a second (Unreal's linear damping). */
+  linear: { default: 0.05, minimum: 0, maximum: 100 },
+  /** The share of its spin each part's body loses a second (Unreal's angular damping). */
+  angular: { default: 0.05, minimum: 0, maximum: 100 },
+  /** The share a second the whole body loses of its spin about its centre of mass past
+   *  `tumbleAbove` (Euphoria's character damping); 0 lets it tumble freely. */
+  tumble: { default: 0, minimum: 0, maximum: 100 },
+  /** The spin, rad/s, a tumble is damped above. */
+  tumbleAbove: { default: 0, minimum: 0, maximum: 100 },
+} as const satisfies Record<string, Bounded>
+
+/** A damping's name (`RAGDOLL_DAMPING`). */
+export type RagdollDampingName = keyof typeof RAGDOLL_DAMPING
+
+/**
+ * What a bullet makes a body do (`Ragdoll.shot`), Euphoria's shot behaviours, each a strength from
+ * 0 (off) to 1 with its default: `snap`, the flinch of its joints as the bullet lands; `spin`, the
+ * turn a hit off its axis gives it; `guts`, doubling over a hit in the belly; `knees`, dropping to
+ * its knees before it falls when the shot loses its balance; `look`, its head turned to the wound,
+ * then to where the shot came from.
+ */
+export const RAGDOLL_SHOT = {
+  /** The flinch as the bullet lands: a twitch of the struck part's joint and, less, of each up
+   *  to the pelvis, by its muscles alone (`RAGDOLL_TUNING.shot.snapAngle`, `snapTime`). */
+  snap: { default: 1, minimum: 0, maximum: 1 },
+  /** The turn about its height a hit off its axis gives it — its balance off as well —, lent by
+   *  the ground through a foot on it; in the air the bullet's own push alone turns it. */
+  spin: { default: 0.5, minimum: 0, maximum: 1 },
+  /** Doubling over a hit in the belly: spine and neck bent forward, knees giving. */
+  guts: { default: 1, minimum: 0, maximum: 1 },
+  /** Dropping to its knees, a moment, after the shot or as it loses its balance, before it goes
+   *  limp and falls on: an `'active'` body's on its feet, whatever its balance reflex. */
+  knees: { default: 0, minimum: 0, maximum: 1 },
+  /** Its head turned to the wound, then to where the shot came from: below 1, that share of the
+   *  way there from where the page's look holds it (`lookAt`), else from the animation's. */
+  look: { default: 1, minimum: 0, maximum: 1 },
+} as const satisfies Record<string, Bounded>
+
+/** A shot reaction's name (`RAGDOLL_SHOT`). */
+export type RagdollShotName = keyof typeof RAGDOLL_SHOT
+
+/** What a shot body's arms do (`RagdollShotReactions.arms`): nothing of their own, a hand to the
+ *  wound, both out as for a fall, circling, or kept on their aim. */
+export type RagdollShotArms = keyof typeof RAGDOLL_SHOT_ARMS
+export const RAGDOLL_SHOT_ARM_MODES = Object.keys(RAGDOLL_SHOT_ARMS) as readonly RagdollShotArms[]
+/** The arms of a shot that names none: a hand goes to the wound. */
+export const RAGDOLL_SHOT_ARMS_DEFAULT: RagdollShotArms = 'wound'
+
+/** A grip's controls (`Ragdoll.grab`): the pull, newtons, past which a hand lets go (0: never),
+ *  and how far the gripping arms bend to lift the body, from 0 (it hangs) to 1. */
+export const RAGDOLL_GRIP = {
+  /** The pull, newtons, past which a gripping hand lets go — 5000 at most, some ten times a strong
+   *  hand's grip; one holding fast what it carries counts its twist too, as the pull it makes at
+   *  the fingers —; 0 never lets go. */
+  strength: { default: 0, minimum: 0, maximum: 5000 },
+  /** How far the gripping arms bend to lift the body: 0 hangs at arm's length, 1 a pull-up. */
+  pull: { default: 0, minimum: 0, maximum: 1 },
+} as const satisfies Record<string, Bounded>
+
 /** What a ragdoll tells (`Ragdoll.on`): a step to catch its balance, its balance lost, a hand
  *  braced on the ground, its root fallen below half its standing height, every part at rest, and
- *  up again after a get-up. */
+ *  up again after a get-up; held back at a drop's edge, going over a low wall, a hand gripping
+ *  what `grab` reached for and the last one letting go, down on its knees after a shot. */
 export const RAGDOLL_EVENTS = [
   'stumbled',
   'lostBalance',
@@ -78,6 +155,11 @@ export const RAGDOLL_EVENTS = [
   'fallen',
   'settled',
   'gotUp',
+  'teetering',
+  'overWall',
+  'grabbed',
+  'released',
+  'kneeled',
 ] as const
 
 /** The colours a ragdoll's guides are drawn in by default (`helper.ragdoll`,
@@ -90,7 +172,8 @@ export const RAGDOLL_GUIDE_COLOURS = {
   hovered: '#ffff00',
 } as const
 
-/** Seconds a ragdoll at rest waits before it gets up, by `1 - getUp` of it: none at 1. */
+/** Seconds a ragdoll at rest waits before it gets up, by `1 - getUp` of it — none at 1 —: the
+ *  default of `RAGDOLL_TUNING.getUp.wait`. */
 export const GET_UP_WAIT = 2
 
 /** The bounds of a part's and a joint's numbers, as `checkRagdollAsset` (`ragdollCheck.ts`) holds
@@ -105,19 +188,48 @@ export const RAGDOLL_PART_BOUNDS = {
   twistMax: { minimum: -Math.PI, maximum: Math.PI },
 } as const
 
-/** `value` held to `bound`, a non-finite one or one past it refused by `name`. */
-function within(name: string, { minimum, maximum }: Bounded, value: number) {
+/** The bounds of a swing cone's middle (`RagdollJoint.planeCentre`, `normalCentre`), each left
+ *  out for 0. */
+export const RAGDOLL_CENTRE_BOUNDS = {
+  planeCentre: { minimum: -Math.PI, maximum: Math.PI },
+  normalCentre: { minimum: -Math.PI, maximum: Math.PI },
+} as const
+
+/** The bounds of a joint's soft limit (`RagdollJoint.soft`): how far before the limit its spring
+ *  begins, radians; the spring's frequency, Hz; its damping ratio. */
+export const RAGDOLL_SOFT_BOUNDS = {
+  margin: { exclusiveMinimum: 0, maximum: Math.PI },
+  frequency: { exclusiveMinimum: 0, maximum: 30 },
+  damping: { minimum: 0, maximum: 4 },
+} as const
+
+/** `value` held to `bound`, a non-finite one or one past it refused by its name — `name` between
+ *  `before` and `after`, joined for a refusal alone: a value checked each frame makes no string. */
+function within(bound: Bounded, value: number, name: string, before = '', after = '') {
+  const { minimum, maximum } = bound
   if (!Number.isFinite(value) || value < minimum || value > maximum)
     throw new RangeError(
-      `A ragdoll's ${name} is a number from ${minimum} to ${maximum}, not ${value}.`,
+      `A ragdoll's ${before}${name}${after} is a number from ${minimum} to ${maximum}, not ${value}.`,
     )
   return value
 }
 
 /** `value` held to the bounds of control `name`, a non-finite one refused by name. */
 export const boundedControl = (name: keyof typeof RAGDOLL_CONTROLS, value: number) =>
-  within(name, RAGDOLL_CONTROLS[name], value)
+  within(RAGDOLL_CONTROLS[name], value, name)
 
 /** `value` held to the bounds of reflex `name`, a non-finite one refused by name. */
 export const boundedReflex = (name: RagdollReflexName, value: number) =>
-  within(`${name} reflex`, RAGDOLL_REFLEXES[name], value)
+  within(RAGDOLL_REFLEXES[name], value, name, '', ' reflex')
+
+/** `value` held to the bounds of damping `name`, a non-finite one refused by name. */
+export const boundedDamping = (name: RagdollDampingName, value: number) =>
+  within(RAGDOLL_DAMPING[name], value, name, '', ' damping')
+
+/** `value` held to the bounds of shot reaction `name`, a non-finite one refused by name. */
+export const boundedShot = (name: RagdollShotName, value: number) =>
+  within(RAGDOLL_SHOT[name], value, name, "shot's ")
+
+/** `value` held to the bounds of grip control `name`, a non-finite one refused by name. */
+export const boundedGrip = (name: keyof typeof RAGDOLL_GRIP, value: number) =>
+  within(RAGDOLL_GRIP[name], value, name, "grip's ")

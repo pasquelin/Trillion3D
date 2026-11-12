@@ -2,15 +2,33 @@ import type { CommandWriter } from '../commands.ts'
 import { OP } from '../layout.ts'
 import {
   PART_POSE_WORDS,
+  RAGDOLL_DRIVE_FLOATS,
   RAGDOLL_DRIVE_PART_WORDS,
+  RAGDOLL_LIMITS_PART_WORDS,
   RAGDOLL_PART_WORDS,
-  RAGDOLL_REFLEX_FLOATS,
+  RAGDOLL_SHOT_WORDS,
+  RAGDOLL_TARGET_WORDS,
+  RAGDOLL_WEAPON_WORDS,
   RAGDOLL_WORDS,
 } from './ragdollLayout.ts'
 
-/** The head words each command is written with, filled in place: a frame's commands allocate
- *  nothing. */
-const head = new Uint32Array(RAGDOLL_WORDS)
+/** The head words RAGDOLL is written with, and the four — `op, id` and two words — that head
+ *  RAGDOLL_DRIVE, RAGDOLL_POSE, RAGDOLL_TUNE and RAGDOLL_LIMITS, filled in place: a frame's
+ *  commands allocate nothing. */
+const HEAD_WORDS = 4
+const made = new Uint32Array(RAGDOLL_WORDS)
+const head = new Uint32Array(HEAD_WORDS)
+/** A target's, a weapon's and a shot's whole words, filled in place through their float views. */
+const target = new Uint32Array(RAGDOLL_TARGET_WORDS),
+  targetFloats = new Float32Array(target.buffer)
+const weapon = new Uint32Array(RAGDOLL_WEAPON_WORDS),
+  weaponFloats = new Float32Array(weapon.buffer)
+const shot = new Uint32Array(RAGDOLL_SHOT_WORDS),
+  shotFloats = new Float32Array(shot.buffer)
+/** The support of a weapon no other hand holds. */
+const NO_SUPPORT: readonly number[] = [0, 0, 0]
+/** The reactions' slots of RAGDOLL_SHOT, between its impulse and its arms. */
+const REACTIONS = RAGDOLL_SHOT_WORDS - 10
 
 /** `head` holding `op, id, a, b`. */
 function headOf(op: number, id: number, a: number, b: number) {
@@ -21,22 +39,35 @@ function headOf(op: number, id: number, a: number, b: number) {
   return head
 }
 
+/** The three numbers of `v` into `floats` from `at`. */
+function three(floats: Float32Array, at: number, v: ArrayLike<number>) {
+  floats[at] = v[0]
+  floats[at + 1] = v[1]
+  floats[at + 2] = v[2]
+}
+
 /**
  * Makes the ragdoll `id` of `parts` (`RAGDOLL_PART_WORDS` a part, floats in place, the engine id
- * and the parent as words), its bodies made with `filter` (`ragdollLayout.ts` RAGDOLL).
+ * and the parent as words), its bodies made with `filter`, lying on as `status` tells — the status
+ * it had, made again where its bodies stood; 0 for a first make (`ragdollLayout.ts` RAGDOLL).
  */
 export function writeRagdoll(
   writer: CommandWriter,
   id: number,
-  filter: number,
+  { filter, status }: { filter: number; status: number },
   parts: Uint32Array,
 ) {
-  writer.put(headOf(OP.ragdoll, id, parts.length / RAGDOLL_PART_WORDS, filter))
+  made[0] = OP.ragdoll
+  made[1] = id
+  made[2] = parts.length / RAGDOLL_PART_WORDS
+  made[3] = filter
+  made[4] = status
+  writer.put(made)
   writer.put(parts)
 }
 
 /** What ragdoll `id` is asked for: its `mode` (`RAGDOLL_MODE`), then in `drive` its reflexes'
- *  strengths (`RAGDOLL_REFLEX_FLOATS`) and per part `muscle, hold, kinematic`
+ *  strengths and its damping (`RAGDOLL_DRIVE_FLOATS`) and per part `muscle, hold, kinematic`
  *  (`RAGDOLL_DRIVE_PART_WORDS` floats a part). */
 export function writeRagdollDrive(
   writer: CommandWriter,
@@ -44,7 +75,7 @@ export function writeRagdollDrive(
   mode: number,
   drive: Float32Array,
 ) {
-  const parts = (drive.length - RAGDOLL_REFLEX_FLOATS) / RAGDOLL_DRIVE_PART_WORDS
+  const parts = (drive.length - RAGDOLL_DRIVE_FLOATS) / RAGDOLL_DRIVE_PART_WORDS
   writer.put(headOf(OP.ragdollDrive, id, mode, parts), drive)
 }
 
@@ -57,4 +88,82 @@ export function writeRagdollPose(
   poses: Float32Array,
 ) {
   writer.put(headOf(OP.ragdollPose, id, poses.length / PART_POSE_WORDS, Math.max(1, steps)), poses)
+}
+
+/** What ragdoll `id`'s head or hands are asked to reach (`ragdollLayout.ts` RAGDOLL_TARGET):
+ *  `kind` (`RAGDOLL_TARGET`) for the hands `hands` (`RAGDOLL_HAND` bits), the point `at` in the
+ *  world on the body of engine id `body` (`NO_INDEX`: the world's), a grip's `strength` and
+ *  `pull`. */
+export function writeRagdollTarget(
+  writer: CommandWriter,
+  id: number,
+  { kind, hands, body }: { kind: number; hands: number; body: number },
+  at: ArrayLike<number>,
+  strength: number,
+  pull: number,
+) {
+  target[0] = OP.ragdollTarget
+  target[1] = id
+  target[2] = kind
+  target[3] = hands
+  target[4] = body
+  three(targetFloats, 5, at)
+  targetFloats[8] = strength
+  targetFloats[9] = pull
+  writer.put(target)
+}
+
+/** What the hand on `side` (0 the left, 1 the right) of ragdoll `id` aims with
+ *  (`ragdollLayout.ts` RAGDOLL_WEAPON): the body of engine id `body` (`NO_INDEX`: none), and in
+ *  its frame its `muzzle`, its line's `direction`, and the other hand's `support` (`null`: none),
+ *  told by the word `supported`. */
+export function writeRagdollWeapon(
+  writer: CommandWriter,
+  id: number,
+  { side, body }: { side: number; body: number },
+  line: { muzzle: ArrayLike<number>; direction: ArrayLike<number> },
+  support: ArrayLike<number> | null,
+) {
+  weapon[0] = OP.ragdollWeapon
+  weapon[1] = id
+  weapon[2] = side
+  weapon[3] = body
+  three(weaponFloats, 4, line.muzzle)
+  three(weaponFloats, 7, line.direction)
+  three(weaponFloats, 10, support ?? NO_SUPPORT)
+  weapon[13] = support ? 1 : 0
+  writer.put(weapon)
+}
+
+/** A bullet on part `part` of ragdoll `id` (`ragdollLayout.ts` RAGDOLL_SHOT): its `point` and
+ *  `impulse` (N·s) in the world, each reaction's strength (`RAGDOLL_SHOT`'s five, in order; one
+ *  `reactions` leaves out, 0) and what the arms do (`RAGDOLL_SHOT_ARMS`). */
+export function writeRagdollShot(
+  writer: CommandWriter,
+  id: number,
+  part: number,
+  { point, impulse }: { point: ArrayLike<number>; impulse: ArrayLike<number> },
+  reactions: ArrayLike<number>,
+  arms: number,
+) {
+  shot[0] = OP.ragdollShot
+  shot[1] = id
+  shot[2] = part
+  three(shotFloats, 3, point)
+  three(shotFloats, 6, impulse)
+  for (let i = 0; i < REACTIONS; i++) shotFloats[9 + i] = i < reactions.length ? reactions[i] : 0
+  shot[RAGDOLL_SHOT_WORDS - 1] = arms
+  writer.put(shot)
+}
+
+/** What fits ragdoll `id`'s behaviours to its body (`ragdollLayout.ts` RAGDOLL_TUNE): `values`,
+ *  every value of `RAGDOLL_TUNING` in its order, lengths in metres (`scaledTuning`). */
+export function writeRagdollTune(writer: CommandWriter, id: number, values: Float32Array) {
+  writer.put(headOf(OP.ragdollTune, id, values.length, 0), values)
+}
+
+/** Each joint's limits of ragdoll `id` set in place (`ragdollLayout.ts` RAGDOLL_LIMITS): `limits`
+ *  holds per part its four limits and its soft limit (`RAGDOLL_LIMITS_PART_WORDS` floats). */
+export function writeRagdollLimits(writer: CommandWriter, id: number, limits: Float32Array) {
+  writer.put(headOf(OP.ragdollLimits, id, limits.length / RAGDOLL_LIMITS_PART_WORDS, 0), limits)
 }

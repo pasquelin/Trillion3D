@@ -1,0 +1,393 @@
+/**
+ * What fits a ragdoll's behaviours to its body (`Ragdoll.tuning`, `RagdollAsset.tuning`): every
+ * length, time, angle and rate its reflexes and commands are run with, each with its default and
+ * bounds — Euphoria's per-character parameters. A length is counted in the body's own measures
+ * (`RagdollMeasures`: a child and a giant both step half a leg), so one table fits any body; the
+ * page turns each into metres for the body it drives and hands the module the numbers
+ * (`ragdollLayout.ts` RAGDOLL_TUNE), which holds the same table scaled for `RAGDOLL_REFERENCE_BODY`
+ * until then (`packages/physics-jolt-wasm/src/layout.h`).
+ *
+ * One table for the runtime, `RAGDOLL_SCHEMA` (`../../llm/ragdollSchema.ts`) and an editor's
+ * panel: a behaviour's group is listed by its name, a value by its unit and bounds.
+ */
+
+import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { GET_UP_WAIT, RAGDOLL_CONTROLS } from './ragdollSpec.ts'
+
+/** What a tuning value is counted in: a plain number; seconds; radians; radians a second; a length
+ *  of the body's own — legs, arms, heights (`RagdollMeasures`) —; or a speed, in its legs a
+ *  second. */
+export type RagdollTuningUnit =
+  | 'ratio'
+  | 'seconds'
+  | 'radians'
+  | 'radiansPerSecond'
+  | 'legs'
+  | 'arms'
+  | 'heights'
+  | 'legsPerSecond'
+
+/** A tuning value's default, bounds and unit. */
+export interface RagdollTuningSpec {
+  /** The value a ragdoll runs on when neither its asset nor its page sets one, in `unit`. */
+  readonly default: number
+  /** The least it may be, in `unit`. */
+  readonly minimum: number
+  /** The most it may be, in `unit`. */
+  readonly maximum: number
+  /** What it is counted in: a length of the body's own is scaled to each body. */
+  readonly unit: RagdollTuningUnit
+}
+
+/**
+ * A body's own measures at rest, metres, which its lengths are counted in: `leg` from a hip's joint
+ * to the sole, `arm` from a shoulder's joint to the hand's tip, `height` from the sole to the top
+ * of the head. A leg with no foot ends at its calf's sole, an arm with no hand at its forearm's
+ * tip; a body with no leg or no arm at all is given a person's share of its height for it
+ * (`RAGDOLL_PROPORTIONS`).
+ */
+export interface RagdollMeasures {
+  /** From its lowest capsule to the top of its head at rest, metres, along its model's up. */
+  readonly height: number
+  /** From a hip's joint down the knee's and the ankle's to the sole, metres — to its calf's
+   *  sole, with no foot —: the legs' mean. */
+  readonly leg: number
+  /** From a shoulder's joint down the elbow's and the wrist's to the hand's tip, metres — to its
+   *  forearm's tip, with no hand —: the arms' mean. */
+  readonly arm: number
+}
+
+/** The adult the module's own table is scaled for, a ragdoll no page has tuned yet. */
+export const RAGDOLL_REFERENCE_BODY: RagdollMeasures = { height: 1.75, leg: 0.93, arm: 0.77 }
+/** A person's leg and arm as shares of the height (Drillis and Contini's segment lengths: thigh
+ *  0.245, shank 0.246, ankle 0.039; upper arm 0.186, forearm 0.146, hand 0.108). */
+export const RAGDOLL_PROPORTIONS = { leg: 0.53, arm: 0.44 } as const
+
+const spec =
+  (unit: RagdollTuningUnit) =>
+  (value: number, minimum: number, maximum: number): RagdollTuningSpec => ({
+    default: value,
+    minimum,
+    maximum,
+    unit,
+  })
+const ratio = spec('ratio'),
+  seconds = spec('seconds'),
+  radians = spec('radians'),
+  perSecond = spec('radiansPerSecond'),
+  legs = spec('legs'),
+  arms = spec('arms'),
+  legSpeed = spec('legsPerSecond')
+
+/** Every tuning value by behaviour, then by name: `default, minimum, maximum` in its unit. The
+ *  order is the module's (`RAGDOLL_TUNING_NAMES`): a value is added at its group's end, a group at
+ *  the table's end. */
+export const RAGDOLL_TUNING = {
+  /** The body's own answers, whatever the behaviour. */
+  body: {
+    /** Between what happens to it and its first willed answer — a step to catch its balance, its
+     *  arms to its head, a hand to a wound, the head turned —: a person's 0.15 to 0.25 s. */
+    reaction: seconds(0.15, 0, 2),
+  },
+  /** `reflexes.balance`: standing on its feet. */
+  balance: {
+    /** The fastest its hips bend its trunk to hold its weight over its feet: a person's trunk
+     *  swings 2 to 4 rad/s catching itself. */
+    hipSpeed: perSecond(3, 0.5, 20),
+    /** How far a standing leg reaches its ankle, a share of its length: a ready stance's knee,
+     *  bent some 23° at 0.98 — near straight, its knee swings far as its hip moves. */
+    legReach: ratio(0.98, 0.9, 0.999),
+    /** How far its hips bend its trunk to its side, a share of how far forward: a person's bends
+     *  some 0.1 to 0.25 rad sideways. */
+    hipSide: ratio(0.4, 0, 1),
+    /** How far its hips bend its trunk back, a share of how far forward. */
+    hipBack: ratio(0.6, 0, 1),
+  },
+  /** `reflexes.teeter`: held back at a drop's edge. */
+  teeter: {
+    /** How far below the feet the ground must be missing for an edge: less is a step down. */
+    drop: legs(0.45, 0.1, 10),
+    /** How far back from the edge the body leans its weight. */
+    lean: legs(0.12, 0, 0.5),
+    /** How far past its feet its weight may run before it goes over. */
+    reach: legs(0.15, 0, 1),
+  },
+  /** `reflexes.overWall`: going over a low wall as the balance is lost. */
+  overWall: {
+    /** How far ahead of the pelvis, along the fall, a wall is met. */
+    reach: legs(0.6, 0.1, 2),
+    /** The lowest top it goes over, above the feet: lower is stepped on or tripped over. */
+    low: legs(0.5, 0.1, 1),
+    /** How far the trunk bends over the wall's top. */
+    bend: radians(0.9, 0, 1.6),
+    /** The fastest it is turned about the wall's top. */
+    spin: perSecond(3, 0, 10),
+    /** What carries it along the fall, a share of its weight. */
+    push: ratio(0.3, 0, 2),
+    /** The longest it tries. */
+    time: seconds(1.2, 0.1, 5),
+  },
+  /** `reflexes.windmill`: the arms circling as it falls far or teeters. */
+  windmill: {
+    /** The arms' rate for each rad/s the body spins. */
+    gain: ratio(2, 0, 10),
+    /** Their slowest and fastest rates: a person's 1 to 2.2 turns a second. */
+    slow: perSecond(6.3, 0, 30),
+    fast: perSecond(14, 0, 30),
+    /** How far from the shoulder the hands aim to circle: spun fast, the arms fly out to their
+     *  length. */
+    reach: arms(0.85, 0.2, 1),
+    /** How far one arm runs behind the other, and how far each circle leans out from the body's
+     *  side. */
+    phase: radians(0.5, 0, 3.14),
+    spread: radians(0.35, 0, 1.5),
+  },
+  /** `lookAt`: the head turned to a point. */
+  look: {
+    /** The furthest the head turns from its animated turn. */
+    most: radians(1.2, 0, 3.14),
+    /** The fastest it turns: a person's head, 5 to 8 rad/s. */
+    speed: perSecond(6, 0.1, 30),
+    /** The share of the turn its neck takes, where it has one. */
+    neck: ratio(0.4, 0, 1),
+    /** How far it raises or bows the head, a share of `most`: a neck's flexion 50° and extension
+     *  60° to a rotation of 80° (AAOS). */
+    pitch: ratio(0.7, 0, 1.5),
+    /** How near straight behind a point keeps the side the head is turned to: a head turned one
+     *  way does not swing round the other as the point crosses behind it. */
+    behind: radians(0.35, 0, 1.5),
+  },
+  /** `aim`: an arm pointed at a point, with what it holds. */
+  aim: {
+    /** How far out the hand is held: near straight, its elbow bent some 20°, so its hand comes
+     *  to the line of sight with the wrist within a wrist's range. */
+    reach: arms(0.98, 0.2, 1),
+    /** The fastest the arm sweeps to its aim. */
+    speed: perSecond(5, 0.1, 30),
+    /** How far out the hand is held when the other hand supports what it aims with. */
+    shouldered: arms(0.55, 0.2, 1),
+    /** How long the arm takes to come up to its sweep's speed, and to slow from it: a person's
+     *  pointing arm speeds up and slows down (Flash and Hogan's bell-shaped reach). */
+    rise: seconds(0.35, 0.02, 2),
+  },
+  /** `grab`: a hand reaching for a point and gripping it. */
+  grab: {
+    /** How far a hand reaches. */
+    reach: arms(1, 0.2, 1.5),
+    /** How near its tip must come to grip. */
+    near: arms(0.08, 0.01, 0.5),
+    /** How far apart two hands take one point, each half of it to its side. */
+    apart: arms(0.12, 0, 1),
+    /** The gripping arms' muscle at full `pull`, a multiple of the page's: what lifts the body. */
+    hang: ratio(8, 0, 40),
+  },
+  /** `shot`: a bullet's reactions. */
+  shot: {
+    /** How far the struck joint jerks at full `snap`, at the twitch's peak: a flinch, some ten
+     *  degrees; each joint up to the pelvis jerks less, the other way. */
+    snapAngle: radians(0.2, 0, 0.8),
+    /** When the twitch peaks after the bullet; it has died away by some five times that. */
+    snapTime: seconds(0.05, 0.02, 0.5),
+    /** The share of the bullet's turning about the body's axis — its parts' masses about it and
+     *  their own inertia — given to the whole body through a foot on the ground: half of it at
+     *  full `spin`. */
+    spinGain: ratio(1, 0, 4),
+    /** The fastest it is turned so, and the time the turn is given over. */
+    spinMost: perSecond(4, 0, 20),
+    spinTime: seconds(0.15, 0.02, 2),
+    /** How far the trunk doubles over a hit in the belly, and for how long. */
+    gutsBend: radians(0.8, 0, 1.6),
+    gutsTime: seconds(1.2, 0.1, 10),
+    /** How long it still stands before it drops to its knees; sooner if its balance is lost. */
+    kneesAfter: seconds(0.5, 0, 5),
+    /** How long its knees take to fold, and how long it stays on them at full `knees`. */
+    kneelFold: seconds(0.45, 0.1, 5),
+    kneelTime: seconds(1.5, 0, 20),
+    /** On its knees, how far its thighs lean back from upright — 0 kneels tall, more sits back
+     *  toward its heels —, and how far its trunk stoops forward. */
+    kneelSit: radians(0.3, 0, 1.2),
+    kneelStoop: radians(0.12, 0, 0.6),
+    /** How long the shot's arms react — a hand on the wound, both out, circling —, from the
+     *  body's reaction on: in over a fifth of a second, out over its last three tenths. */
+    holdWound: seconds(3, 0, 60),
+    /** How long the head stays on the wound before it turns to where the bullet came from. */
+    lookWound: seconds(0.7, 0, 10),
+    /** Standing, its spin given, the fastest its stance turns back to the animation's heading: a
+     *  person turning on the spot. Never none: a stance left turned would hold the shot on. */
+    turnBack: perSecond(1.5, 0.1, 20),
+  },
+  /** `reflexes.getUp`: up again after a fall of its own. */
+  getUp: {
+    /** How long it lies at rest before it rises, by `1 - getUp` of it: none at a `getUp` of 1. */
+    wait: seconds(GET_UP_WAIT, 0, 60),
+    /** How long its drawn pose blends into the animation it rises by (`recover`'s). */
+    blend: seconds(RAGDOLL_CONTROLS.recover.default, 0, 5),
+  },
+  /** `reflexes.writhe`: lying after its fall. */
+  writhe: {
+    /** How long its weak motion lasts at a `writhe` of 1, fading to none, before it relaxes:
+     *  `writhe` of it at less. */
+    time: seconds(3, 0, 30),
+    /** How far each joint swings about the pose it lies in as the writhe begins. */
+    angle: radians(0.35, 0, 1),
+    /** How long the slowest joint's swing takes; each other joint swings at its own rate, up to
+     *  twice as fast. */
+    period: seconds(2.5, 0.2, 20),
+    /** Its muscle at a `writhe` of 1, a share of the page's, fading with the motion. */
+    tone: ratio(0.5, 0, 1),
+  },
+  /** `reflexes.stagger`: giving where a hit strikes it. */
+  stagger: {
+    /** How long the part struck takes to gather itself, its give fading to none. */
+    time: seconds(0.4, 0.05, 5),
+    /** The speed a blow would give the part struck — its impulse over its mass — at which it and
+     *  those hanging from it give fully: 2 m/s on `RAGDOLL_REFERENCE_BODY`. */
+    speed: legSpeed(2 / RAGDOLL_REFERENCE_BODY.leg, 0.1, 20),
+    /** The share of `speed` a moving body's blow must give the part it strikes, and those
+     *  hanging from it, to be a hit: below it, a touch — a foot set on a crate, a hand brushing a
+     *  passing body. */
+    struck: ratio(0.25, 0, 1),
+  },
+  /** A fall, whichever reflexes answer it: when it has landed. */
+  fall: {
+    /** Off its feet — across a wall, a rail, a car's bonnet —, how slowly its centre of mass must
+     *  move, gathering no speed, for a quarter second for its fall to have landed however high it
+     *  lies: 0.05 m/s on `RAGDOLL_REFERENCE_BODY`. */
+    landStill: legSpeed(
+      0.05 / RAGDOLL_REFERENCE_BODY.leg,
+      0.01 / RAGDOLL_REFERENCE_BODY.leg,
+      0.5 / RAGDOLL_REFERENCE_BODY.leg,
+    ),
+  },
+} as const satisfies Record<string, Record<string, RagdollTuningSpec>>
+
+/** A behaviour that holds tuning values (`RAGDOLL_TUNING`). */
+export type RagdollTuningGroup = keyof typeof RAGDOLL_TUNING
+/** A ragdoll's tuning: each value of `RAGDOLL_TUNING`, in its unit. */
+export type RagdollTuningValues = {
+  [G in RagdollTuningGroup]: { [N in keyof (typeof RAGDOLL_TUNING)[G]]: number }
+}
+/** Some of a ragdoll's tuning: what an asset or a page sets, the rest left as it is. */
+export type RagdollTuningPatch = {
+  readonly [G in RagdollTuningGroup]?: {
+    readonly [N in keyof (typeof RAGDOLL_TUNING)[G]]?: number
+  }
+}
+
+const GROUPS = RAGDOLL_TUNING as Record<string, Record<string, RagdollTuningSpec>>
+/** Every value's group, name and unit, in the order the module holds them: read once. */
+const VALUES = Object.entries(GROUPS).flatMap(([group, values]) =>
+  Object.entries(values).map(([name, { unit }]) => ({ group, name, unit })),
+)
+/** Every value's `group.name`, in the order the module holds them. */
+export const RAGDOLL_TUNING_NAMES: readonly string[] = VALUES.map(
+  ({ group, name }) => `${group}.${name}`,
+)
+/** How many values a tuning holds: the floats of RAGDOLL_TUNE. */
+export const RAGDOLL_TUNING_COUNT = RAGDOLL_TUNING_NAMES.length
+
+/**
+ * The spec of a tuning value: its default, bounds and unit.
+ * @param name - The value's `group.name`, one of `RAGDOLL_TUNING_NAMES`.
+ * @returns Its entry of `RAGDOLL_TUNING`.
+ */
+export function tuningSpec(name: string): RagdollTuningSpec {
+  const dot = name.indexOf('.')
+  return GROUPS[name.slice(0, dot)]![name.slice(dot + 1)]!
+}
+
+/**
+ * A ragdoll's tuning at its defaults.
+ * @returns Every value of `RAGDOLL_TUNING` at its default, a new object the caller may change.
+ */
+export function defaultTuning(): RagdollTuningValues {
+  const tuning: Record<string, Record<string, number>> = {}
+  for (const [group, values] of Object.entries(GROUPS)) {
+    const made: Record<string, number> = (tuning[group] = {})
+    for (const [name, value] of Object.entries(values)) made[name] = value.default
+  }
+  return tuning as RagdollTuningValues
+}
+
+/** A value a tuning patch names, as `RAGDOLL_TUNING` reads it: its group, its name, the value given
+ *  and its spec — `null` for a name the group lacks —; a group the table lacks, or whose values
+ *  are no object, is one entry of `name` and `spec` `null`. */
+export interface RagdollTuningEntry {
+  readonly group: string
+  readonly name: string | null
+  readonly value: unknown
+  readonly spec: RagdollTuningSpec | null
+}
+
+/**
+ * Each value `patch` names, against the table: a group or a name of the table's own, never one
+ * every object inherits (`constructor`) — what `patchTuning` sets and `checkRagdollTuning` checks.
+ * @param patch - Values by behaviour then by name, as a page or a file gives them.
+ * @returns Each value given; a group none of the table's, or not values by name, once.
+ */
+export function* tuningEntries(patch: object): Generator<RagdollTuningEntry> {
+  for (const [group, values] of Object.entries(patch as Record<string, unknown>)) {
+    const specs = Object.hasOwn(GROUPS, group) ? GROUPS[group] : null
+    if (!specs || !values || typeof values !== 'object') {
+      yield { group, name: null, value: values, spec: null }
+      continue
+    }
+    for (const [name, value] of Object.entries(values))
+      yield { group, name, value, spec: Object.hasOwn(specs, name) ? specs[name] : null }
+  }
+}
+
+/**
+ * Sets in `tuning` each value `patch` names, held within its bounds; a value that is no finite
+ * number, a group or a name the table lacks, is left out (`checkRagdollTuning` names them).
+ * @param tuning - The values to change, every one of `RAGDOLL_TUNING` (`defaultTuning`).
+ * @param patch - The values to set, by behaviour then by name.
+ * @returns Whether any value changed.
+ */
+export function patchTuning(tuning: RagdollTuningValues, patch: RagdollTuningPatch) {
+  const into = tuning as Record<string, Record<string, number>>
+  let changed = false
+  for (const { group, name, value, spec } of tuningEntries(patch)) {
+    if (!spec || typeof value !== 'number' || !Number.isFinite(value)) continue
+    const held = clamp(value, spec.minimum, spec.maximum)
+    if (into[group]![name!] === held) continue
+    into[group]![name!] = held
+    changed = true
+  }
+  return changed
+}
+
+/**
+ * What one unit of a tuning value is for a body: metres for a length of its own, metres a second
+ * for a speed in its legs a second, 1 for the others.
+ * @param unit - The value's unit.
+ * @param measures - The body's measures, metres (`Ragdoll.measures`).
+ * @returns The factor that turns the value into the module's.
+ */
+export function tuningScale(unit: RagdollTuningUnit, measures: RagdollMeasures) {
+  if (unit === 'legs' || unit === 'legsPerSecond') return measures.leg
+  if (unit === 'arms') return measures.arm
+  return unit === 'heights' ? measures.height : 1
+}
+
+/**
+ * A tuning as the module reads it (`ragdollLayout.ts` RAGDOLL_TUNE): each length in metres for a
+ * body, in `RAGDOLL_TUNING_NAMES`' order.
+ * @param tuning - Every value, in its unit.
+ * @param measures - The body's measures, metres (`Ragdoll.measures`).
+ * @param into - Where the floats are written: `RAGDOLL_TUNING_COUNT` of them, a new array by
+ *  default.
+ * @returns `into`.
+ */
+export function scaledTuning(
+  tuning: RagdollTuningValues,
+  measures: RagdollMeasures,
+  into: Float32Array = new Float32Array(RAGDOLL_TUNING_COUNT),
+) {
+  const held = tuning as Record<string, Record<string, number>>
+  for (let at = 0; at < VALUES.length; at++) {
+    const { group, name, unit } = VALUES[at]
+    into[at] = held[group]![name]! * tuningScale(unit, measures)
+  }
+  return into
+}

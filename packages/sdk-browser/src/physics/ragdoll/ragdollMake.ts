@@ -1,13 +1,19 @@
 /**
  * A ragdoll made in a session's module and let go of: its parts in body slots of the budget, one
- * RAGDOLL of its rig's words at the animation's pose, its first drive; and back, every slot freed
- * (REMOVE: the module takes the whole ragdoll out at the first) and its bones given back to the
- * animation.
+ * RAGDOLL of its rig's words at the animation's pose, its body measured and its tuning, its first
+ * drive; and back, every slot freed (REMOVE: the module takes the whole ragdoll out at the first)
+ * and its bones given back to the animation.
  */
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { engineErrorOf } from '../../../../sdk-core/src/contracts/errorCodes.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { resolveCollision } from '../../../../sdk-core/src/physics/collisionChannels.ts'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
-import { PART_POSE_WORDS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
+import {
+  PART_POSE_WORDS,
+  RAGDOLL_STATUS,
+  RAGDOLL_TELEPORT,
+} from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { writeRagdoll } from '../../../../sdk-core/src/physics/ragdoll/ragdollCommands.ts'
 import {
   conjugateQuaternion,
@@ -15,13 +21,15 @@ import {
   normalizeQuaternion,
   rotateByQuaternion,
 } from '../../../../math/src/quaternion/quaternion.ts'
+import { length3 } from '../../../../math/src/vector/vector.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import type { SessionParts } from '../session/sessionParts.ts'
-import type { createSimulatedIds } from '../simulatedIds.ts'
+import { engineIdOf, type createSimulatedIds } from '../simulatedIds.ts'
 import type { RagdollHandle } from './ragdoll.ts'
-import { createMade, showParts, writeDrive, type Made } from './ragdollMade.ts'
+import { createMade, showParts, writeDrive, writeTune, type Made } from './ragdollMade.ts'
+import { measureBody } from './ragdollMeasures.ts'
 import { createRagdollPose } from './ragdollPose.ts'
-import { createRagdollRig } from './ragdollRig.ts'
+import { createRagdollRig, type RagdollRig } from './ragdollRig.ts'
 import { skeletonOf } from './ragdollSkeleton.ts'
 
 /** What a session hands its ragdolls. */
@@ -37,14 +45,45 @@ function scaleOf(root: RagdollHandle['model']) {
   return (Math.abs(x) + Math.abs(y) + Math.abs(z)) / 3
 }
 
-/** The rig and pose of `r` on its root's skeleton, at its scale now, its rest turned as its bones'
- *  top parent stands. */
+/** The rig of `r` on its root's skeleton, at its scale now, its rest turned as its bones' top
+ *  parent stands (`RagdollRig.top`): what its body is measured and its guides drawn from. */
+export function scaledRigOf(r: Pick<RagdollHandle, 'model' | 'asset'>) {
+  const scale = scaleOf(r.model)
+  return { scale, rig: createRagdollRig(skeletonOf(r.model), r.asset, scale, r.model) }
+}
+
+/** `r`'s rig (`scaledRigOf`) and the pose it is read, targeted and drawn by. */
 export function rigOf(r: Pick<RagdollHandle, 'model' | 'asset'>) {
-  const skeleton = skeletonOf(r.model),
-    scale = scaleOf(r.model)
-  const top = skeleton.node(r.asset.parts[0].bone)?.parent ?? r.model
-  const rig = createRagdollRig(skeleton, r.asset, scale, worldPoseOf(top).quaternion)
+  const { scale, rig } = scaledRigOf(r)
   return { scale, rig, pose: createRagdollPose(rig, r.model) }
+}
+
+/** The measures of `r`'s body (`ragdollMeasures.ts`) from its `rig` at `scale`, along its model's
+ *  up. */
+function measured(r: Pick<RagdollHandle, 'model' | 'asset'>, rig: RagdollRig, scale: number) {
+  const up = rotateByQuaternion(new Float64Array(3), worldPoseOf(r.model).quaternion, 0, 1, 0)
+  return measureBody({ parts: r.asset.parts, rest: rig.rest, scale, up })
+}
+
+/** The measures of `r`'s body as it stands now, made or not (`Ragdoll.measures`). */
+export function measuresOf(r: Pick<RagdollHandle, 'model' | 'asset'>) {
+  const { scale, rig } = scaledRigOf(r)
+  return measured(r, rig, scale)
+}
+
+/** `r`'s parts framed where its animation holds them, at its root's scale: a ragdoll none of whose
+ *  bodies stood yet is struck where it is drawn (`Ragdoll.hit`). Its pose is made once for what it
+ *  is made of (`RagdollHandle._framer`), read anew each call. */
+export function frameOnAnimation(r: RagdollHandle) {
+  const pose = (r._framer ??= rigOf(r).pose)
+  pose.read()
+  pose.target()
+  for (let k = 0; k < r.parts.length; k++) {
+    const { position, quaternion } = r.parts[k]
+    position.fromArray(pose.targets, k * PART_POSE_WORDS)
+    quaternion.fromArray(pose.targets, k * PART_POSE_WORDS + 3)
+  }
+  r._scale = scaleOf(r.model)
 }
 
 /** A body slot for each part of `r`; `null`, none held, past the budget (told to `failed`). */
@@ -81,13 +120,30 @@ function carried(now: Float32Array, targets: Float32Array, k: number, ref: numbe
   now.set(back, o + 3)
 }
 
-/** Where `r`'s bodies are made: where its parts stand when they were simulated (made again),
- *  else on the animation (`targets`), `PART_POSE_WORDS` a part. A part no body framed — a bone an
- *  asset swapped in gave a part (`setAsset`) — hangs from its nearest framed part above it, or,
- *  for the root, from the first framed part, as the animation holds it. */
+/** Whether `r`, `'active'`, had its root's target carried past `RAGDOLL_TELEPORT` to `targets`
+ *  since its last made ragdoll was let go of: the page moved its model, and its bodies are put
+ *  there at once, as a pose carrying them so far puts them (`ragdoll.cpp` pose) — a limp one keeps
+ *  where it lies. */
+function carriedAway(r: RagdollHandle, targets: Float32Array) {
+  const { root } = r._dropped
+  const by = length3(targets[0] - root[0], targets[1] - root[1], targets[2] - root[2])
+  return r.mode === 'active' && by > RAGDOLL_TELEPORT
+}
+
+/** The status `r`'s bodies are made with where they stood (RAGDOLL's `status`): the one they had —
+ *  one at rest lies on at rest —, but for a sleep the level of detail put them in, which is no
+ *  rest: one let go of in its fall falls on. */
+const statusHeld = (r: RagdollHandle) =>
+  r._dropped.demoted ? r._status & ~RAGDOLL_STATUS.asleep : r._status
+
+/** Where `r`'s bodies are made: where its parts stand when they were simulated (made again) and
+ *  it is neither asked `'animated'` nor carried away (`carriedAway`) since, else on the animation
+ *  (`targets`), `PART_POSE_WORDS` a part. A part no body framed — a bone an asset swapped in gave
+ *  a part (`setAsset`) — hangs from its nearest framed part above it, or, for the root, from the
+ *  first framed part, as the animation holds it. */
 function framesNow(r: RagdollHandle, targets: Float32Array) {
   const framed = r.parts.findIndex((part) => part._framed)
-  if (!r._shown || framed < 0) return targets
+  if (!r._shown || r.mode === 'animated' || framed < 0 || carriedAway(r, targets)) return targets
   const now = new Float32Array(targets.length)
   r.parts.forEach(({ position, quaternion, _framed }, k) => {
     if (!_framed) return
@@ -102,36 +158,59 @@ function framesNow(r: RagdollHandle, targets: Float32Array) {
   return now
 }
 
-/** Makes `r` in the module under an id of `ids`; `null` past the budget. */
+/** What `r` is made of, read before anything of the session is taken: its rig and its pose at the
+ *  animation's, its collision's filter; `null`, told to `failed`, for a ragdoll its root no longer
+ *  makes — a skin taken from under a raw root, a collision of no profile, no filter left —: a
+ *  session leaves out what does not read, and goes on. */
+function readMade({ writer, failed }: RagdollParts, r: RagdollHandle) {
+  try {
+    const rigged = rigOf(r)
+    rigged.pose.read()
+    rigged.pose.target()
+    return { ...rigged, filter: writer.filter(resolveCollision(r.collision, 'Ragdoll'), false) }
+  } catch (error) {
+    failed(engineErrorOf(error, 'PHYSICS_FAILED', 'A ragdoll was left out'))
+    return null
+  }
+}
+
+/** Makes `r` in the module under an id of `ids`; `null` for one that does not read (`readMade`),
+ *  or past the budget. */
 export function makeMade(c: RagdollParts, ids: Ids, r: RagdollHandle): Made | null {
   const { writer } = c
-  const { scale, rig, pose } = rigOf(r)
-  pose.read()
-  pose.target()
+  const read = readMade(c, r)
+  if (!read) return null
+  const { scale, rig, pose, filter } = read
   const engines = claimParts(c, r)
   if (!engines) return null
   pose.drawsOver(true)
   const start = framesNow(r, pose.targets)
-  const made = createMade(r, -1, engines, rig, pose, start)
+  r._measures = measured(r, rig, scale)
+  const idOf = (node: Object3D) => engineIdOf(c.bodies, node)
+  const made = createMade(r, -1, { engines, idOf }, rig, pose, start)
   made.id = ids.take(made)
-  const filter = writer.filter(resolveCollision(r.collision, 'Ragdoll'), false)
-  writeRagdoll(writer, made.id, filter, rig.words(engines, start))
+  // Made where its bodies stood, it hands them the status they had (`statusHeld`).
+  const status = start === pose.targets ? 0 : statusHeld(r)
+  writeRagdoll(writer, made.id, { filter, status }, rig.words(engines, start, pose.targets))
+  writeTune(made, writer)
   writeDrive(made, writer)
+  r._reach.remade()
   r._scale = scale
-  r._session = {
-    invalidate: c.invalidate,
-    hit(k, point, impulse) {
-      const index = engines[k] & BODY_INDEX
-      writer.impulseAt(index, [impulse.x, impulse.y, impulse.z], [point.x, point.y, point.z])
-      c.invalidate()
-    },
-  }
+  r._session = { invalidate: c.invalidate }
+  r._engines = engines
+  // Its bodies stand: its parts are framed by them from now on.
+  r._framer = null
   showParts(made)
   return made
 }
 
-/** Lets go of `made`: its slots freed, its id given back, its bones the animation's again. */
-export function dropMade({ bodies }: RagdollParts, ids: Ids, made: Made) {
+/** Lets go of `made`, to make it `again` or for good: what its next make is measured against kept
+ *  on its ragdoll (`_dropped`), its slots freed, its id given back, its bones the animation's
+ *  again. */
+export function dropMade({ bodies }: RagdollParts, ids: Ids, made: Made, again: boolean) {
+  const { ragdoll } = made
+  ragdoll._dropped.root.set(made.pose.targets.subarray(0, 3))
+  ragdoll._dropped.demoted = made.demoted
   for (const engine of made.engines) bodies.release(engine & BODY_INDEX)
   ids.release(made.id)
   // A root destroyed has no bone to give back.
@@ -140,8 +219,8 @@ export function dropMade({ bodies }: RagdollParts, ids: Ids, made: Made) {
     made.pose.restore()
   }
   made.pose.drawsOver(false)
-  const { ragdoll } = made
   ragdoll._session = null
+  ragdoll._engines = null
   ragdoll._demoted = false
-  ragdoll._told(0)
+  ragdoll._unmade(again)
 }

@@ -170,7 +170,7 @@ test('VIEW carries the eye, the facing, the cone and the range', () => {
   assert.deepEqual([...floats.subarray(1, VIEW_WORDS)], [1, 2, 3, 0, 0, -1, 0.5, 400])
 })
 
-test('JOINT carries its ids and frames, its motor, then its own words; MOTOR its new motor', () => {
+test('JOINT carries its ids and frames, its motor, breaks and apart, then its own words; MOTOR its new motor', () => {
   const writer = new CommandWriter()
   const frameA = [1, 2, 3, 4, 5, 6, 7, 8, 9],
     frameB = [11, 12, 13, 14, 15, 16, 17, 18, 19]
@@ -183,6 +183,7 @@ test('JOINT carries its ids and frames, its motor, then its own words; MOTOR its
       motor: { mode: 2, axis: 5, target: 6, maxForce: 7 },
       breakForce: 8,
       breakTorque: 10,
+      apart: true,
       extra,
     },
   })
@@ -194,7 +195,7 @@ test('JOINT carries its ids and frames, its motor, then its own words; MOTOR its
   assert.deepEqual([...joint.subarray(0, 8)], [OP.joint, 23, 8, 31, 0xffffffff, 2, 5, extra.length])
   assert.deepEqual(
     [...jointFloats.subarray(8, JOINT_WORDS + extra.length)],
-    [...frameA, ...frameB, ...limits, 6, 7, 8, 10, ...extra],
+    [...frameA, ...frameB, ...limits, 6, 7, 8, 10, 1, ...extra],
   )
   const motor = read(joint.slice(JOINT_WORDS + extra.length))
   assert.deepEqual([...motor.words.subarray(0, 4)], [OP.motor, 23, 1, 4])

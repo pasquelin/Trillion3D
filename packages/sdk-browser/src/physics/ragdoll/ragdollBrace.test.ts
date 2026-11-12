@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { bareTerrain } from '../../terrain/terrainFrame.fixture.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
+import { personJoints } from './ragdollPerson.fixture.ts'
 import { contactsOver, heard, NO_REFLEXES, shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
@@ -10,9 +11,13 @@ import { minOf } from '../../../../math/src/sequence/lists.ts'
 const forearms = (ragdoll: Ragdoll) =>
   ragdoll.parts.filter((p) => p.role === 'lowerArm').map((p) => p.index)
 
-test('falling forward, its hands reach the ground before its chest', async () => {
+test('falling forward, its hands reach the ground before its chest and stay on it as it comes down onto them', async () => {
   const world = await ragdollWorld()
   const { ragdoll } = world.place()
+  // A person's shoulders and elbows: the humanoid's 45° cones hold its arms out to its sides, stiff
+  // struts at their limits that touch only once its chest is down to them, the trunk pivoting on
+  // them and lifting them; a person's arm reaches under its shoulder and bends at the elbow.
+  ragdoll.setAsset(personJoints(ragdoll.asset))
   const told = heard(ragdoll)
   world.run(2)
   ragdoll.mode = 'active'
@@ -23,11 +28,17 @@ test('falling forward, its hands reach the ground before its chest', async () =>
   const hand = minOf(forearms(ragdoll).map((k) => first[k]))
   assert.ok(hand < Infinity, 'a hand reached the ground')
   assert.ok(hand < first[chest], `the hands touched first (frame ${hand}, chest ${first[chest]})`)
+  const low = minOf(forearms(ragdoll).map((k) => heights[k]))
   assert.ok(
-    first[chest] === Infinity || minOf(forearms(ragdoll).map((k) => heights[k])) <= 0.01,
-    'when the chest touches, a hand is down',
+    first[chest] === Infinity || low <= 0.01,
+    `when the chest touches (frame ${first[chest]}), a hand is down (the lower ${low.toFixed(3)} m up)`,
   )
-  assert.ok(told.includes('braced'), `it told it braced (${told})`)
+  // Its hands kept down, it braced once for this fall.
+  const braced = told.filter((event) => event === 'braced').length
+  assert.equal(braced, 1, `it told it braced once (${told})`)
+  // Come to lie, its hands brace it no more.
+  world.run(60)
+  assert.ok(!ragdoll.is('braced'), `lying, it is braced no more (${told})`)
 })
 
 /** The frame the head and the forearms first touch the ground, its model dropped head first with

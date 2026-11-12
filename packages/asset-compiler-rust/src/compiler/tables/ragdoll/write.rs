@@ -1,24 +1,27 @@
 //! The ragdoll as the scene tables carry it (`RagdollAsset`): a capsule and a joint a part, in its
-//! bone's frame at rest, its scale left out, its mass, and its bone's rank and name.
-//!
-//! Masses: a body of height `h` — its vertices' extent along the model's up — weighs
-//! `mass × (h / 1.8)³` kilograms (75 kg at 1.8 m by default, a mass growing with the cube of
-//! the size), shared by its parts in proportion to their capsules' volumes: one density for the
-//! whole body, as Unreal weighs a body by its volume at its material's density (1 g/cm³ by
-//! default), that density the one that gives the body its mass.
+//! bone's frame at rest, its scale left out, its mass (`mass.rs`), and its bone's rank and name.
+//! A limb's capsule runs along its bone (an upper arm, a forearm, a thigh, a shank), a trunk
+//! part's across the body (a pelvis, a spine, a chest), any other's as `capsule.rs` finds it. A
+//! part holding no vertex (a root held for its children) is a sphere centred on its child parts'
+//! joints, half as wide as its narrowest child. A joint's swing centres are written where they are
+//! not 0 (`planeCentre`, `normalCentre`, `joints.rs`). A twist part kept apart (`bodyForAll`, a
+//! bone asked) is held straight on its segment's part above, turning its share of the twist where
+//! the segment goes on through it, held fast where only a twist part of its own or a pad hangs
+//! from it, or nothing.
 use super::super::motion::short;
-use super::capsule::{fit, Capsule, MIN_RADIUS};
-use super::joints::joint;
-use super::roles::{centre, Body, UP};
+use super::anatomy::NECK;
+use super::capsule::{fit, Capsule, Lead, Scratch, MIN_RADIUS};
+use super::joints::{joint, palm, Rest};
+use super::mass::masses;
+use super::names::Role;
+use super::roles::{Body, UP};
 use super::select::Part;
 use super::skinned::Bone;
 use crate::compiler::args::RagdollSettings;
 use serde_json::{json, Value};
 use trillion3d_math::vector::vec3::{cross, unit};
-use trillion3d_math::vector::vecn::length;
+use trillion3d_math::vector::vecn::{length, mean};
 
-/// The height, in metres, the job's `mass` is the mass of.
-const REFERENCE_HEIGHT: f64 = 1.8;
 /// The shortest bone, in metres, whose direction a capsule or a joint follows.
 const SHORTEST_BONE: f64 = 0.01;
 
@@ -55,22 +58,39 @@ fn toward_child(bones: &[Bone], parts: &[Part], at: usize) -> Option<[f64; 3]> {
         .flatten()
 }
 
-/// Each part's capsule; a part holding no vertex (a root held for its children) a sphere at its
-/// bone's origin, half as wide as its narrowest child.
-fn capsules(bones: &[Bone], parts: &[Part], share: f64) -> Vec<Capsule> {
-    let fitted: Vec<Option<Capsule>> = (parts.iter().enumerate())
-        .map(|(at, part)| {
+/// What sets the capsule's axis of a part of role `role`, `child` the direction toward its one
+/// child part, `twist` its twist axis, `left` the body's left, in its bone's frame.
+fn lead(role: Role, child: Option<[f64; 3]>, twist: Option<[f64; 3]>, left: [f64; 3]) -> Lead {
+    match (role, twist) {
+        (Role::UpperArm | Role::LowerArm | Role::Thigh | Role::Calf, Some(t)) => Lead::Fixed(t),
+        (Role::Pelvis | Role::Spine | Role::Chest, _) => Lead::Fixed(left),
+        _ => Lead::Bone(child),
+    }
+}
+
+/// Each part's capsule, its axis led by `leads`; a part holding no vertex a sphere on its child
+/// parts' joints, half as wide as its narrowest child.
+fn capsules(bones: &[Bone], parts: &[Part], leads: &[Lead], share: f64) -> Vec<Capsule> {
+    // The numbers and the points a fit reads, held from part to part.
+    let (mut scratch, mut local) = (Scratch::default(), Vec::new());
+    let fitted: Vec<Option<Capsule>> = (parts.iter().zip(leads))
+        .map(|(part, &lead)| {
             let bone = &bones[part.bone];
-            let local: Vec<[f64; 3]> = part.points.iter().map(|&p| bone.local(p)).collect();
-            fit(&local, toward_child(bones, parts, at), share)
+            local.clear();
+            local.extend(part.points.iter().map(|&p| bone.local(p)));
+            fit(&local, lead, share, &mut scratch)
         })
         .collect();
     (fitted.iter().enumerate())
         .map(|(at, capsule)| {
             capsule.unwrap_or_else(|| {
-                let narrowest = (parts.iter().zip(&fitted))
-                    .filter(|(part, _)| part.parent == Some(at))
-                    .filter_map(|(_, c)| c.map(|c| c.radius))
+                let bone = &bones[parts[at].bone];
+                let children =
+                    (parts.iter().zip(&fitted)).filter(|(part, _)| part.parent == Some(at));
+                let joints: Vec<[f64; 3]> = (children.clone())
+                    .map(|(part, _)| bone.local(bones[part.bone].origin))
+                    .collect();
+                let narrowest = (children.filter_map(|(_, c)| c.map(|c| c.radius)))
                     .fold(f64::INFINITY, f64::min);
                 let radius = if narrowest.is_finite() {
                     narrowest / 2.0
@@ -78,7 +98,10 @@ fn capsules(bones: &[Bone], parts: &[Part], share: f64) -> Vec<Capsule> {
                     MIN_RADIUS
                 };
                 Capsule {
-                    center: [0.0; 3],
+                    center: match joints.is_empty() {
+                        true => [0.0; 3],
+                        false => mean(joints.iter().copied()),
+                    },
                     axis: [0.0, 1.0, 0.0],
                     radius: radius.max(MIN_RADIUS),
                     half_height: 0.0,
@@ -88,45 +111,121 @@ fn capsules(bones: &[Bone], parts: &[Part], share: f64) -> Vec<Capsule> {
         .collect()
 }
 
-/// Each part's mass, in kilograms: the body's (`mass × (h / 1.8)³`) shared by volume.
-fn masses(parts: &[Part], capsules: &[Capsule], mass: f64) -> Vec<f64> {
-    let heights = parts
+/// Whether part `at` continues its parent part's segment: of its role and side, a role a body has
+/// one of a side (a twist part kept apart, a second neck part).
+fn continues(parts: &[Part], body: &Body, at: usize) -> bool {
+    let (role, side) = (body.roles[at], body.sides[at]);
+    let same = |p: usize| body.roles[p] == role && body.sides[p] == side;
+    role.single() && parts[at].parent.is_some_and(same)
+}
+
+/// Each part's share of its range — of its bend, side turn and twist — and its segment's first
+/// part: a spine or chest part a share of the thoracolumbar range as many as the body has, a neck
+/// and a head theirs of the cervical range (`NECK`), the whole to one holding the other; a segment
+/// of several parts (a twist part kept apart) its first part's share, its bend and side turn the
+/// first part's alone, its twist split evenly between its first part and those the segment goes
+/// on through (the body's next segment hangs from them, or from a part of the segment that does),
+/// any other held fast — Unreal's mannequin hangs its twist bones beside the segment's next, its
+/// correctives and pads under them.
+fn shares(parts: &[Part], body: &Body) -> (Vec<[f64; 3]>, Vec<usize>) {
+    let roles = &body.roles;
+    let trunk = roles
         .iter()
-        .flat_map(|part| part.points.iter().map(|p| p[1]));
-    let (low, high) = heights.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), y| {
-        (l.min(y), h.max(y))
+        .filter(|r| matches!(r, Role::Spine | Role::Chest))
+        .count();
+    let role_of = |p: Option<usize>| p.map(|p| roles[p]);
+    let headed = (parts.iter().zip(roles))
+        .any(|(part, &role)| role == Role::Head && role_of(part.parent) == Some(Role::Neck));
+    let continuing: Vec<bool> = (0..parts.len())
+        .map(|at| continues(parts, body, at))
+        .collect();
+    // Whether the segment goes on through each part, children first: a part of the body's next
+    // segment hangs from it, or a part of its own segment the segment goes on through.
+    let mut through = vec![false; parts.len()];
+    for at in (0..parts.len()).rev() {
+        let goes_on = match continuing[at] {
+            true => through[at],
+            false => roles[at] != Role::Other,
+        };
+        if let Some(p) = parts[at].parent {
+            through[p] |= goes_on;
+        }
+    }
+    // Each part's segment's first part, parents first, and how many parts its twist turns through.
+    let mut first: Vec<usize> = (0..parts.len()).collect();
+    let mut count = vec![0usize; parts.len()];
+    for at in 0..parts.len() {
+        if let Some(p) = parts[at].parent.filter(|_| continuing[at]) {
+            first[at] = first[p];
+        }
+        if first[at] == at || through[at] {
+            count[first[at]] += 1;
+        }
+    }
+    let shares = (0..parts.len()).map(|at| {
+        let lead = first[at];
+        let necked = role_of(parts[lead].parent) == Some(Role::Neck);
+        let whole = match roles[lead] {
+            Role::Spine | Role::Chest => [1.0 / trunk as f64; 3],
+            Role::Neck if headed => NECK,
+            Role::Head if necked => NECK.map(|n| 1.0 - n),
+            _ => [1.0; 3],
+        };
+        let twist = whole[2] / count[lead] as f64;
+        match (lead == at, through[at]) {
+            (true, _) => [whole[0], whole[1], twist],
+            (false, true) => [0.0, 0.0, twist],
+            (false, false) => [0.0; 3],
+        }
     });
-    let height = if high > low {
-        high - low
-    } else {
-        REFERENCE_HEIGHT
-    };
-    let body = mass * (height / REFERENCE_HEIGHT).powi(3);
-    let volume: f64 = capsules.iter().map(Capsule::volume).sum();
-    capsules
-        .iter()
-        .map(|c| body * c.volume() / volume)
-        .collect()
+    (shares.collect(), first)
 }
 
 /// The ragdoll the parts make, as the scene tables write it.
 pub(super) fn table(bones: &[Bone], parts: &[Part], body: &Body, s: &RagdollSettings) -> Value {
-    let capsules = capsules(bones, parts, s.radius_percentile);
-    let masses = masses(parts, &capsules, s.mass);
     let left = cross(UP, body.facing);
+    let bone = |at: usize| &bones[parts[at].bone];
+    let child: Vec<Option<[f64; 3]>> = (0..parts.len())
+        .map(|at| toward_child(bones, parts, at))
+        .collect();
+    // The twist: toward its child's joint, else its vertices' mean, else its capsule's axis.
+    let toward: Vec<Option<[f64; 3]>> = (0..parts.len())
+        .map(|at| {
+            child[at].or_else(|| {
+                unit(bone(at).local(parts[at].mean)).filter(|_| !parts[at].points.is_empty())
+            })
+        })
+        .collect();
+    let leads: Vec<Lead> = (0..parts.len())
+        .map(|at| lead(body.roles[at], child[at], toward[at], bone(at).turned(left)))
+        .collect();
+    let capsules = capsules(bones, parts, &leads, s.radius_percentile);
+    let masses = masses(parts, &capsules, (&body.roles, &body.sides), s.mass);
+    let twists: Vec<[f64; 3]> = (0..parts.len())
+        .map(|at| bone(at).in_model(toward[at].unwrap_or(capsules[at].axis)))
+        .collect();
+    let (shares, first) = shares(parts, body);
     let written = (parts.iter().enumerate()).map(|(at, part)| {
-        let bone = &bones[part.bone];
+        let bone = bone(at);
         let capsule = &capsules[at];
-        // The twist: toward its child's joint, else its vertices' mean, else its capsule's axis.
-        let toward = toward_child(bones, parts, at)
-            .or_else(|| unit(bone.local(centre(bones, part))).filter(|_| !part.points.is_empty()))
-            .unwrap_or(capsule.axis);
-        let frame = (bone.turned(body.facing), bone.turned(left));
-        let joint = joint(body.roles[at], part.parent.is_none(), toward, frame);
+        let role = body.roles[at];
+        let hand = (role == Role::Hand)
+            .then(|| palm(&part.points, part.mean, twists[at]))
+            .flatten();
+        let rest = Rest {
+            role,
+            side: body.sides[at],
+            twist: twists[at],
+            parent: part.parent.map(|p| twists[p]),
+            palm: hand,
+            share: shares[at],
+            twisting: first[at] != at,
+        };
+        let joint = joint(&rest, (body.facing, left));
         let mut row = json!({
             "bone": bone.node,
             "parent": part.parent.map_or(-1, |p| p as i64),
-            "role": body.roles[at].name(),
+            "role": role.name(),
             "side": body.sides[at],
             "center": shorts(capsule.center),
             "rotation": shorts(turning_y_onto(capsule.axis)),
@@ -135,14 +234,23 @@ pub(super) fn table(bones: &[Bone], parts: &[Part], body: &Body, s: &RagdollSett
             "mass": short(masses[at] as f32),
             "joint": {
                 "position": shorts([0.0; 3]),
-                "twistAxis": shorts(joint.twist),
-                "planeAxis": shorts(joint.plane),
+                "twistAxis": shorts(bone.turned(joint.twist)),
+                "planeAxis": shorts(bone.turned(joint.plane)),
                 "normalHalfCone": short(joint.normal_cone as f32),
                 "planeHalfCone": short(joint.plane_cone as f32),
-                "twistMin": short((0.0 - joint.twist_limit) as f32),
-                "twistMax": short(joint.twist_limit as f32),
+                "twistMin": short(joint.twist_min as f32),
+                "twistMax": short(joint.twist_max as f32),
             },
         });
+        // A swing centre of 0, the cone about the rest pose, is left out, as the contract reads it.
+        for (key, centre) in [
+            ("planeCentre", joint.plane_centre),
+            ("normalCentre", joint.normal_centre),
+        ] {
+            if centre.abs() >= NOISE {
+                row["joint"][key] = short(centre as f32);
+            }
+        }
         // Its bone's name, which binds it on any skeleton whatever rank its node takes in a file
         // saved again (Unreal's `BoneName`); a bone its source leaves unnamed binds by its rank.
         if !bone.name.is_empty() {
@@ -152,3 +260,6 @@ pub(super) fn table(bones: &[Bone], parts: &[Part], body: &Body, s: &RagdollSett
     });
     json!({ "parts": written.collect::<Vec<_>>() })
 }
+
+#[cfg(test)]
+mod tests;

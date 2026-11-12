@@ -1,11 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BODY_INDEX, POSE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
+import { BODY_INDEX, OP, POSE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
+import {
+  RAGDOLL_PART_AT,
+  RAGDOLL_WORDS,
+} from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { gap, localOf, ragdollWorld } from './ragdoll.fixture.ts'
+import { gap, localOf, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
+import { ofOp, taken } from './ragdollWords.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 test('setAsset remakes the ragdoll where it lies, the part changed, every body kept', async () => {
@@ -164,4 +169,50 @@ test("animated again, it is back on the animation at once, a paused world's too:
     Math.abs(drop) < 0.01,
     `its pelvis starts from rest where it stood (${drop.toFixed(4)} m)`,
   )
+})
+
+test("set 'animated' and made again in one frame, its bodies are made on the animation, not where it lay (no module)", () => {
+  const page = ragdollPage()
+  const { ragdoll, asset } = page.place()
+  ragdoll.mode = 'limp'
+  page.frame()
+  const id = ofOp(taken(page.writer), OP.ragdoll)[0].words[1]
+  page.tick(id, ragdoll, 0, [0, -0.5, 0])
+  page.frame()
+  assert.ok(Math.abs(ragdoll.parts[0].position.y - 0.5) < 1e-6, 'it lies')
+  ragdoll.mode = 'animated'
+  ragdoll.setAsset(asset)
+  page.frame()
+  const [made] = ofOp(taken(page.writer), OP.ragdoll)
+  const pelvis = made.floats[RAGDOLL_WORDS + RAGDOLL_PART_AT.now + 1]
+  assert.ok(Math.abs(pelvis - 1) < 1e-6, `its pelvis made where the animation holds it (${pelvis})`)
+})
+
+test('its asset is a copy of its own, frozen whole: the page changes it neither through what it gave nor through it (no module)', () => {
+  const page = ragdollPage()
+  const { ragdoll, asset } = page.place()
+  const { parts } = ragdoll.asset,
+    pelvis = parts[0]
+  const read = () => [
+    pelvis.radius,
+    pelvis.center[1],
+    pelvis.joint.twistMax,
+    pelvis.joint.position[0],
+  ]
+  const was = read()
+  type Loose = { radius: number; center: number[]; joint: { twistMax: number } }
+  const given = asset.parts[0] as unknown as Loose
+  given.radius = 0.5
+  given.center[1] = 9
+  given.joint.twistMax = 1
+  assert.deepEqual(read(), was, 'what it was given changed: not its own')
+  const own = pelvis as unknown as {
+    radius: number
+    joint: { twistMax: number; position: number[] }
+  }
+  assert.throws(() => (own.radius = 0.5), TypeError)
+  assert.throws(() => (own.joint.twistMax = 1), TypeError)
+  assert.throws(() => (own.joint.position[0] = 1), TypeError)
+  assert.throws(() => ((pelvis.center as number[])[1] = 9), TypeError)
+  assert.deepEqual(read(), was, 'through it: refused')
 })

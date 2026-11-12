@@ -26,51 +26,107 @@ over the skinned vertices, then a few over the bones; the runtime reads it once,
      around its vertices in its frame, its merged children's sizes added — is under `minBoneSize`,
      or that holds fewer than `minVertices` vertices, joins its parent; one under `minWeldSize` is
      passed over. When no bone is large enough, the merge is tried again at 1 cm, as Unreal does.
-     A part named as its parent part is, on its side (a twist bone, a second neck bone), joins it.
-     `bodyForAll` keeps every bone with a vertex.
+     A part named as its parent part is, on its side (a twist bone, a second neck bone), joins it;
+     of hands or of feet of one side hanging from one part (a foot and an ankle helper), the one
+     holding the most vertices stays, the others give it theirs — a creature's legs side by side
+     all stay. `bodyForAll` keeps every bone with a vertex.
    - Several roots are held by the bone above them all, as Unreal forces the root body, its body
      built from its own vertices and those that joined it, even where it had joined its parent.
-3. **Roles and sides.** By the names first (Mixamo `mixamorig:LeftForeArm`, the mannequin's
-   `lowerarm_l`, Blender `forearm.L`, Character Creator, VRM, Biped, Daz); they hold when they name a
-   pelvis, a head, and an upper arm and a thigh each side, the chest being the spine part the upper
-   arms hang from. Else the tree: the pelvis is where three chains or more meet nearest the root, the
-   chain reaching highest goes up through the spine to the chest and on to the head, the pelvis's two
-   chains reaching down are the legs, the chest's two reaching farthest across the arms. Anything else
-   is `other`. A part off the middle takes the side its name says, else the side its rest position
-   lies on across the model's facing (glTF faces `+Z`, its left `+X`; the named sides or the feet
-   give it).
+3. **Roles and sides** (`rust/compiler/tables/ragdoll/roles.rs`). By the names first (Mixamo
+   `mixamorig:LeftForeArm`, the mannequin's `lowerarm_l`, Blender `forearm.L`, Character
+   Creator, VRM, Biped, Daz); they hold when they name one pelvis, a head, and an upper arm and a
+   thigh each side, the chest being the spine part the upper arms hang from. Else the tree
+   (`roles/topology.rs`): the pelvis is where three chains or more meet nearest the root; the
+   chain reaching highest goes up through the spine to the chest and on through the neck to the
+   head, the part past the chain's first holding the most vertices, every part under it the
+   head's (a jaw, the eyes, a hat); the pelvis's two chains reaching lowest are the legs, the
+   chest's two reaching farthest across the arms. A limb is cut by its segments' lengths, never by
+   its parts' ranks, so a twist part shifts nothing: an arm's first part is a clavicle (`other`)
+   when shorter than half the rest and its joint lies, across the chest's axis toward the
+   shoulder, under half as far as the next's (a clavicle drawn from the sternum lies in front of
+   the axis); a leg's foot is its first part past the second turned 25° or more off the vertical
+   at least 0.7 of the way along it (past a bent knee), an arm's hand its first part past the
+   second where the chain turns 45° or more (a prop held) at least 0.7 of the way to its last
+   joint (past a bent elbow) or splits into fingers past half the way (past the elbow), else its
+   first part 0.7 of the way to its fingertips (a finger in line with its hand), else its last;
+   the knee or the elbow is the joint nearest the share of the way a human's thigh or upper arm
+   takes (Drillis and Contini: half the leg, 0.56 of the arm); every part under a foot or a hand
+   is the foot's or the hand's. Known misses of the tree alone, which named rigs never reach: a
+   forearm part within about 2 cm of the wrist, or a long prop held in line (a whip, a chain),
+   can become the hand; a rig with no neck part whose head holds a jaw, an eye or a hat kept
+   apart makes that part the head and the head a neck; a hat holding more vertices than the head
+   is the head; a neck part past the first holding more than the head (a hood, a scarf, a
+   creature's long neck) is the head, the head joining it. Human roles only for a body
+   standing as one — a head, two thighs and two upper arms, each segment counted once however many
+   parts it holds, and a chest higher above the pelvis than it lies beside it —: a dog, a spider
+   or a body lying down is no human, every part `other`. The parts of a segment after its first
+   then join it (`bodyForAll` or a bone asked keeps them: a twist part or a second neck part with
+   its segment's role, a jaw under a head, a finger or a prop under a hand `other`). A part off
+   the middle takes the side its name says, else the side its rest position lies on across the
+   model's facing (glTF faces `+Z`, its left `+X`; the named sides or the feet give it).
 4. **Capsules**, in the bone's frame at rest, its scale left out, in metres: along the bone toward its
    child where the vertices' principal axis lies within 30° of it, else that principal axis; radius
    the `radiusPercentile` share of the vertices' distances to the axis; centred on their extent
    along it (first to ninety-ninth percentile); its cylinder as long as the same share of the
    vertices within the radius needs to lie in it, so a rounded head or a tapered end ends near the
    skin.
-5. **Joints** at the bone's origin, twisting along the bone (toward its child's joint; at a chain's
-   end toward the mean of its vertices, the bone's direction as its skin gives it, where Unreal
-   twists about the bone's own axis, which a glTF bone's frame does not give), bending about
-   `twist × facing` (the body's left where the bone points along the facing). Limits by role, in
-   degrees (`rust/compiler/tables/ragdoll/joints.rs`):
+5. **Joints** at the bone's origin (`rust/compiler/tables/ragdoll/joints.rs`), twisting along the
+   bone (toward its child's joint; at a chain's end toward the mean of its vertices, the bone's
+   direction as its skin gives it, where Unreal twists about the bone's own axis, which a glTF bone's
+   frame does not give). Their limits are a human's ranges of motion (AAOS, Kapandji;
+   `anatomy.rs`), in degrees, measured from the joint's anatomical neutral — standing straight, arms
+   along the body —, never from the pose the model rests in, so a T-pose, an A-pose or a model drawn
+   with its knees bent gets the same joints:
 
-   | Role | Twist ± | Plane (bend) | Normal (sideways) |
-   | - | - | - | - |
-   | spine, chest | 10 | 20 | 15 |
-   | neck | 30 | 30 | 30 |
-   | head | 30 | 30 | 20 |
-   | upper arm | 45 | 80 | 80 |
-   | lower arm, calf | 5 | 70 | 0 |
-   | hand | 10 | 40 | 25 |
-   | thigh | 20 | 60 | 40 |
-   | foot | 10 | 35 | 20 |
-   | other | 15 | 30 | 30 |
+   | Role | Neutral | Bend toward | Bend | Sideways | Twist |
+   | - | - | - | - | - | - |
+   | spine, chest (shared) | rest | front | -25 to 80 | ±35 | ±45 |
+   | neck, head (shared) | rest | front | -60 to 50 | ±45 | ±80 |
+   | upper arm | down | front | -50 to 180 | -45 to 180 | -90 to 70 |
+   | lower arm | along | front | -3 to 145 | ±5 | ±80 |
+   | hand | along | palm | ±75 | ±25 | ±5 |
+   | thigh | down | front | -30 to 120 | -30 to 45 | ±40 |
+   | calf | along | back | -3 to 140 | ±5 | ±10 |
+   | foot | carried | up | -50 to 20 | -20 to 10 | -15 to 35 |
+   | pelvis (not the root), other | rest | front | ±30 | ±30 | ±15 |
 
-   From Unreal's default constraint (45° twist and cones, `ConstraintTypes.cpp`), Jolt's human
-   ragdoll (`RagdollLoader.cpp`) and the body's ranges of motion: the mannequin's Physics Asset keeps
-   its own values in a binary asset no source file prints. A cone is centred on the rest pose: an
-   elbow's or a knee's 0 to 140° is ±70° about the straight limb until the contract carries a cone's
-   offset.
-6. **Masses.** A body `h` metres tall (its vertices' extent along `+Y`) weighs `mass × (h / 1.8)³`
-   kilograms, its parts sharing it in proportion to their capsules' volumes, one density for the body,
-   as Unreal weighs a body by its volume at its material's density.
+   A bend turns the part toward its direction (flexion), a sideways turn outward on both sides
+   (abduction), a twist the front — a foot's sole — toward the middle (internal rotation,
+   inversion); the spine's and the chest's parts share the thoracolumbar range, the neck and the
+   head the cervical one. The swing cone is centred on the range's middle (`planeCentre`,
+   `normalCentre`: a knee's 143° is a cone of 71.5° whose middle is 68.5° into its bend), its twist
+   counted from that middle; the rest pose is held a degree inside (a model drawn past the human
+   range keeps its rest), a bend measured near the pole it turns about — a T-pose arm — weighing by
+   the arc it makes, so rounding in a T-pose never widens a shoulder; the rest is held as Jolt
+   tests a swing (the ellipse of the half cones' half sines); each cone ends within a half turn of
+   the rest, its middle moved toward the rest where a human cone about its own middle would pass
+   it. The shoulder's flexion and abduction each span more than a half turn, so its swing is no
+   box's but a cone fixed in the trunk about the arm raised 70° in a plane 40° forward of the
+   frontal plane (the scapular plane, the joint's resting position): an ellipse of 120° toward
+   overhead and hanging and 95° across, its plane axis turned about the arm so the ellipse stays
+   the same in the trunk however the arm rests — overhead, forward, out, hanging, 50° of
+   extension, the hand behind the back, on the other shoulder and behind the head within it; 60°
+   of extension, the arm 60° behind the frontal plane or 50° past forward across the chest at the
+   shoulder's height, straight back and back-and-up out of it (AAOS: extension 50 to 60,
+   horizontal abduction 45, horizontal adduction 130). An arm resting within some 13° of hanging
+   lies along the ellipse's long axis, which would end more than a half turn from it: it gets a
+   circle of 117° every way, which also leaves it 70° of extension, 79° behind the frontal plane
+   and 159° across. Its twist, 70° in and 90° out, is counted from the arm held straight out to
+   its side (AAOS's posture), the rest carried there by the shortest arc, so a hanging, an
+   A-posed and a T-posed arm turn alike. A twist part kept apart is held straight on its
+   segment's part above, a degree each way; the segment's twist is shared between its first part
+   and the twist parts it goes on through (the next segment hangs from them), any other (the
+   mannequin's, beside the next segment, its correctives and pads under it) held fast. Every
+   angle is fdlibm's: the same bytes natively and in the compiler's WebAssembly module.
+6. **Masses** (`mass.rs`). A human body `h` metres tall — its human parts' extent along `+Y`, a
+   hat or a staff left out — weighs `mass × (h / 1.8)³` kilograms, shared by its segments as a
+   human's is (Winter's table 4.1, after Dempster: head and neck 8.1 %, trunk 49.7 %, upper arm
+   2.8 %, forearm 1.6 %, hand 0.6 %, thigh 10 %, shank 4.65 %, foot 1.45 %), a segment's share
+   split between its parts by their capsules' volumes; a hand or a foot merged by its size into
+   its forearm or shank gives that part its share. Its `other` parts weigh their capsules' volume
+   at the body's mean density. Any other body — a dog, a snake — weighs its capsules' volume at a
+   human's density (`mass` per 0.075 m³), as Unreal weighs a body by its volume at its material's
+   density.
 
 | Setting | Meaning | Default |
 | - | - | - |

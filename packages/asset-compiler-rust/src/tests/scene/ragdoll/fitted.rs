@@ -1,5 +1,5 @@
-//! What the ragdoll fits to the humanoid: capsules that hold their vertices, joints of the role
-//! table bending about the axes a body bends about, and a human's mass.
+//! What the ragdoll fits to the humanoid: capsules that hold their vertices, joints bending about
+//! the axes a body bends about within a human's ranges, and a human's mass shared as a human's.
 use super::build::rotate;
 use super::*;
 use crate::compiler::source::node_transform::world_matrices;
@@ -80,62 +80,65 @@ fn capsules_hold_most_of_their_vertices() {
     }
 }
 
-/// Twist, plane and normal limits by role, in degrees: the table of `ragdoll/joints.rs`.
-const LIMITS: [(&str, [f64; 3]); 11] = [
-    ("spine", [10.0, 20.0, 15.0]),
-    ("chest", [10.0, 20.0, 15.0]),
-    ("neck", [30.0, 30.0, 30.0]),
-    ("head", [30.0, 30.0, 20.0]),
-    ("upperArm", [45.0, 80.0, 80.0]),
-    ("lowerArm", [5.0, 70.0, 0.0]),
-    ("hand", [10.0, 40.0, 25.0]),
-    ("thigh", [20.0, 60.0, 40.0]),
-    ("calf", [5.0, 70.0, 0.0]),
-    ("foot", [10.0, 35.0, 20.0]),
-    ("other", [15.0, 30.0, 30.0]),
-];
-
 #[test]
-fn joints_follow_the_role_table_about_the_axes_a_body_bends_about() {
+fn joints_bend_about_the_axes_a_body_bends_about_within_human_ranges() {
     for rig in RIGS {
         let body = humanoid(rig);
         for (k, (key, part)) in parts(&body).iter().enumerate() {
             let joint = &part["joint"];
-            let read = ["twistMax", "planeHalfCone", "normalHalfCone"]
-                .map(|f| joint[f].as_f64().expect(f));
-            let expected = match k {
-                0 => [0.0; 3],
-                _ => LIMITS
-                    .iter()
-                    .find(|(r, _)| part["role"] == *r)
-                    .expect("a role")
-                    .1
-                    .map(f64::to_radians),
-            };
-            for (got, want) in read.iter().zip(expected) {
-                assert!(
-                    (got - want).abs() < 1e-6,
-                    "{rig:?} {key}: {read:?} not {expected:?}"
-                );
+            let read = |f: &str| joint[f].as_f64().unwrap_or(0.0);
+            let (min, max) = (read("twistMin"), read("twistMax"));
+            // The rest's twist counted from the cone's middle: the middle's own twist undone.
+            let (a, b) = (read("planeCentre") / 2.0, read("normalCentre") / 2.0);
+            let rest = -2.0 * (a.sin() * b.sin()).atan2(a.cos() * b.cos());
+            // Every part's rest twist within its limits, the rounding of `f32` aside.
+            let within = min - 1e-6 <= rest && rest <= max + 1e-6;
+            assert!(within, "{rig:?} {key}: rest twist {rest} in {min} to {max}");
+            if k > 0 {
+                assert!(read("planeHalfCone") > 0.0 && read("normalHalfCone") > 0.0);
             }
-            assert_eq!(
-                joint["twistMin"].as_f64(),
-                joint["twistMax"].as_f64().map(|t| 0.0 - t)
-            );
             let twist: [f64; 3] = numbers(&joint["twistAxis"]);
             let plane: [f64; 3] = numbers(&joint["planeAxis"]);
             let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
             assert!((dot(twist, twist) - 1.0).abs() < 1e-5 && dot(twist, plane).abs() < 1e-5);
             let frame = frame(&body.gltf, body.nodes[key]);
             let (twist, plane) = (in_model(frame, twist), in_model(frame, plane));
-            // A knee bends about the body's left, an elbow in a T-pose about the up.
+            let (cone, centre) = (read("planeHalfCone"), read("planeCentre"));
+            // A knee bends about the body's left, 140° back and 3° past straight: a cone of 71.5°
+            // whose middle is 68.5° into its bend; an elbow in a T-pose about the up, 145°.
+            let near = |got: f64, want: f64| (got - want.to_radians()).abs() < 0.02;
             match part["role"].as_str() {
-                Some("calf") => assert!(plane[0].abs() > 0.99 && twist[1] < -0.99, "{rig:?} {key}"),
+                Some("calf") => assert!(
+                    plane[0].abs() > 0.99
+                        && twist[1] < -0.99
+                        && near(cone, 71.5)
+                        && near(centre.abs(), 68.5),
+                    "{rig:?} {key}: {cone} about {centre}"
+                ),
                 Some("lowerArm") => assert!(
-                    plane[1].abs() > 0.99 && twist[0].abs() > 0.99,
-                    "{rig:?} {key}"
+                    plane[1].abs() > 0.99
+                        && twist[0].abs() > 0.99
+                        && near(cone, 74.0)
+                        && near(centre.abs(), 71.0),
+                    "{rig:?} {key}: {cone} about {centre}"
                 ),
                 Some("neck") => assert!(plane[0].abs() > 0.99 && twist[1] > 0.99, "{rig:?} {key}"),
+                // A shoulder in a T-pose, whatever rounding its arm carries: an ellipse of 95°
+                // across and 120° up and down (`anatomy::SHOULDER`), the arm turning from its rest
+                // 90° out and 70° in — out the left's way on the left.
+                Some("upperArm") => {
+                    let out = if part["side"].as_i64() < Some(0) {
+                        90.0
+                    } else {
+                        70.0
+                    };
+                    let turns = [min - rest, max - min].map(f64::to_degrees);
+                    let twists = (turns[0] + out).abs() < 1e-3 && (turns[1] - 160.0).abs() < 1e-3;
+                    assert!(
+                        near(cone, 95.0) && near(read("normalHalfCone"), 120.0) && twists,
+                        "{rig:?} {key}: {cone} about {centre}, twist {turns:?}°"
+                    );
+                }
                 _ => {}
             }
         }
@@ -158,6 +161,9 @@ fn the_body_weighs_what_a_human_of_its_height_weighs() {
         // 1.82 m tall: 75 × (1.82 / 1.8)³ kg.
         assert!((total - 77.5).abs() < 0.1, "{rig:?}: {total} kg");
         assert!(parts.iter().all(|(_, p)| p["mass"].as_f64() > Some(0.0)));
-        assert!(mass("thigh_l") > 3.0 * mass("hand_l"), "{rig:?}");
+        // Each segment its human share (Winter), an `other` clavicle aside: a thigh 10 %, a hand
+        // 0.6 %.
+        assert!((mass("thigh_l") / total - 0.1).abs() < 0.003, "{rig:?}");
+        assert!((mass("hand_l") / total - 0.006).abs() < 0.0005, "{rig:?}");
     }
 }

@@ -1,0 +1,82 @@
+// What a ragdoll tells of its grips (`ragdoll.ts` _told, `ragdollReach.ts` opened): each hand's
+// grip is told by its own bit (`RAGDOLL_STATUS.leftGripping`, `rightGripping`); a hand whose grip
+// the simulation opened — pulled past its strength — is asked again by the next grab of the same
+// point, the other hand, still holding, is not; a grip a remake held is told on while the new
+// bodies reach for it, and let go once they reach for none. Realism: a hand a jolt tore off a bar
+// closes on it again while it is still asked to hold on, and a body made again that reaches for
+// nothing holds nothing.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { OP } from '../../../../sdk-core/src/physics/layout.ts'
+import {
+  RAGDOLL_HAND,
+  RAGDOLL_STATUS,
+  RAGDOLL_TARGET,
+} from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
+import { ragdollPage } from './ragdoll.fixture.ts'
+import { heard } from './ragdollReflexes.fixture.ts'
+import { madeIn, ofOp, taken } from './ragdollWords.fixture.ts'
+
+const { gripping, leftGripping, rightGripping, reaching } = RAGDOLL_STATUS
+const { left, right, on } = RAGDOLL_HAND
+/** A bar of the world over the body, and a grip of 100 N on it. */
+const BAR = { x: 0, y: 2, z: 0 }
+const GRIP = { strength: 100 }
+
+/** An `'active'` ragdoll made on the page: `tick(status)` hands the page a state of its made
+ *  ragdoll telling `status`; `remake()` swaps its asset and makes it again; `grabs()` runs a frame
+ *  and reads the hands of each grab target it wrote. */
+function gripper() {
+  const page = ragdollPage()
+  const { ragdoll, asset } = page.place()
+  ragdoll.mode = 'active'
+  let { id } = madeIn(page)
+  return {
+    ragdoll,
+    told: heard(ragdoll),
+    tick: (status: number) => page.tick(id, ragdoll, status),
+    remake() {
+      ragdoll.setAsset(asset)
+      id = madeIn(page).id
+    },
+    grabs() {
+      page.frame()
+      return ofOp(taken(page.writer), OP.ragdollTarget)
+        .filter(({ words }) => words[2] === RAGDOLL_TARGET.grab)
+        .map(({ words }) => words[3])
+    },
+  }
+}
+
+test('a grip pulled open is asked again by the next grab of the same point, hand by hand: the hand still holding is not (no module)', () => {
+  const { ragdoll, told, tick, grabs } = gripper()
+  ragdoll.grab(BAR, GRIP)
+  assert.deepEqual(grabs(), [left | right | on], 'both hands on the bar in one write')
+  tick(gripping | leftGripping | rightGripping)
+  ragdoll.grab(BAR, GRIP)
+  assert.deepEqual(grabs(), [], 'held already: nothing')
+  // A jolt pulls the right hand's grip past its strength: the simulation lets go of its grab.
+  tick(gripping | leftGripping)
+  ragdoll.grab(BAR, GRIP)
+  assert.deepEqual(grabs(), [right | on], 'the right hand reaches again, the left one holds')
+  ragdoll.grab(BAR, GRIP)
+  assert.deepEqual(grabs(), [], 'asked once more: written once')
+  tick(0)
+  ragdoll.grab(BAR, GRIP)
+  assert.deepEqual(grabs(), [left | on], 'the left one opened too')
+  assert.deepEqual(told, ['grabbed', 'released'])
+})
+
+test('made again while it grips, its new bodies reaching tell nothing; reaching for none, its grip is told let go (no module)', () => {
+  const { ragdoll, told, tick, remake } = gripper()
+  ragdoll.grab(BAR, { hands: 1 })
+  tick(gripping | rightGripping)
+  remake()
+  tick(reaching)
+  assert.deepEqual([told, ragdoll.gripping], [['grabbed'], true], 'its new bodies reach again')
+  tick(0)
+  assert.deepEqual([told, ragdoll.gripping], [['grabbed', 'released'], false], 'none reaching')
+  tick(reaching)
+  tick(gripping | rightGripping)
+  assert.deepEqual([told, ragdoll.gripping], [['grabbed', 'released', 'grabbed'], true])
+})

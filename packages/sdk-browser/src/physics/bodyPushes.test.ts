@@ -2,7 +2,9 @@
 // stepped on the committed module.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import { CUBE_INERTIA, CUBE_MASS, pushRig, rounded } from './bodyPushes.fixture.ts'
+import { maxOf, minOf } from '../../../math/src/sequence/lists.ts'
 
 /** A cube pushed by `force` newtons along x for one second of frames `seconds` apart, the clock at
  *  `timeScale`, then left alone a little: its speed, m/s. */
@@ -71,3 +73,38 @@ test('a spin written turns the body at that rate, read back after the step; zero
   rig.frames(1 / 60, 0.25)
   assert.deepEqual(rounded(cube.physics!.angularVelocity), [0, 0, 0])
 })
+
+/** Half a metre or half a radian a second given to a cube, each way a page gives it: slow enough
+ *  that one step moves it less than Jolt's sleep test lets a body about to sleep move. */
+const BLOWS: Record<string, (cube: Mesh) => void> = {
+  'an impulse': (cube) => cube.physics!.applyImpulse(0.5 * CUBE_MASS, 0, 0),
+  'a velocity': (cube) => cube.physics!.velocity.set(0.5, 0, 0),
+  'a force through a point': (cube) =>
+    cube.physics!.applyForce({ x: 30 * CUBE_MASS, y: 0, z: 0 }, cube.position),
+  'a spin': (cube) => cube.physics!.angularVelocity.set(0, 0.5, 0),
+  'a torque': (cube) => cube.physics!.applyTorque({ x: 0, y: 30 * CUBE_INERTIA, z: 0 }),
+}
+
+for (const [given, blow] of Object.entries(BLOWS))
+  test(`${given} given to a still body in the step it would fall asleep on moves it`, async () => {
+    // Jolt sleeps a body that moved little over half a second, whatever its speed at the end of
+    // it: twelve cubes, each struck one step later than the last, from before that time to after.
+    const rig = await pushRig()
+    const cubes = Array.from({ length: 12 }, (_, i) => rig.cube(3 * i))
+    rig.frames(1 / 60, 24 / 60)
+    for (const cube of cubes) {
+      blow(cube)
+      rig.frame(1 / 60)
+    }
+    rig.frames(1 / 60, 1)
+    const speeds = cubes.map((cube) => cube.physics!.velocity.x + cube.physics!.angularVelocity.y)
+    assert.deepEqual(
+      rounded({ x: minOf(speeds), y: maxOf(speeds), z: 0 }),
+      [0.5, 0.5, 0],
+      `${speeds}`,
+    )
+    assert.ok(
+      cubes.every((cube) => !cube.physics!.asleep),
+      'none sleeps, moving',
+    )
+  })

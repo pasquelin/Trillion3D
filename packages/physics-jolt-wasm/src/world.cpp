@@ -95,8 +95,11 @@ void removeBody(uint32_t index) {
   leaveAll(slot.engine);
   dropJoints(index);
   dropVehicles(index);
+  forgetBody(id);
   slot = Slot{};
   BodyInterface &bodies = instance.system->GetBodyInterfaceNoLock();
+  // A static body gone changes what stands still (`World::staticEpoch`).
+  if (bodies.GetMotionType(id) == EMotionType::Static) ++instance.staticEpoch;
   bodies.RemoveBody(id);
   bodies.DestroyBody(id);
 }

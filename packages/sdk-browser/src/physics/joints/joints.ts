@@ -1,8 +1,11 @@
 import { JOINT, MOTOR } from '../../../../sdk-core/src/physics/layout.ts'
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
-import type { Joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
+import {
+  isJointPart,
+  type Joint,
+  type JointEnd,
+} from '../../../../sdk-core/src/physics/joint/joint.ts'
 import type { JointMotor } from '../../../../sdk-core/src/physics/joint/jointOptions.ts'
-import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { hasBody, type Bodied } from '../bodies/bodied.ts'
 import type { createPhysicsBodies } from '../bodies/bodies.ts'
 import { framesOf, sixDofAxis } from './jointFrames.ts'
@@ -32,6 +35,11 @@ function limitsOf(joint: Joint, length: number) {
   ]
 }
 
+/** Whether `end` is a body out for good, its `physics` in `gone`: never a ragdoll's part, whose
+ *  body is made and let go of with its ragdoll. */
+const goneEnd = (gone: WeakSet<object>, end: JointEnd | null) =>
+  !!end && !isJointPart(end) && hasBody(end) && gone.has(end.physics)
+
 /** The joints made in the simulation, and how a joint is made there or taken out. */
 function createJointLinks(
   writer: CommandWriter,
@@ -47,8 +55,10 @@ function createJointLinks(
       invalidate()
     },
   }
-  /** The engine id of a joint end: `NO_INDEX` for the world, -1 while its body is not simulated. */
-  const idOf = (node: Object3D | null) => engineIdOf(bodies, node)
+  /** The engine id of a joint end: `NO_INDEX` for the world, -1 while its body is not simulated —
+   *  a ragdoll's part's while its ragdoll is made. */
+  const idOf = (end: JointEnd | null) =>
+    end && isJointPart(end) ? end._engine : engineIdOf(bodies, end)
   const drop = (joint: Joint) => {
     writer.unjoint(joint._id)
     slots.release(joint._id)
@@ -73,6 +83,7 @@ function createJointLinks(
       motor: motorOf(joint.motor),
       breakForce: joint.options.breakForce ?? 0,
       breakTorque: joint.options.breakTorque ?? 0,
+      apart: joint.options.collide === false,
       extra: frames.extra,
     })
     made.set(joint, { a, b })
@@ -86,7 +97,8 @@ function createJointLinks(
  * The joints of a session: which are made in the simulation, under which id (a slot and its
  * generation, as a body's engine id). A joint is made once both its bodies are simulated, and
  * taken out when one leaves, is rebuilt, or the joint is removed or breaks — as it does when a
- * body leaves for good.
+ * body leaves for good. A ragdoll's part's body is made and let go of with its ragdoll, which the
+ * session reconciles first: a joint on it is made again with it.
  */
 export function createPhysicsJoints(
   writer: CommandWriter,
@@ -97,7 +109,7 @@ export function createPhysicsJoints(
   /** The `physics` of the bodies out for good (asleep decorative, or diverged), until set anew:
    *  a joint on one breaks. */
   const gone = new WeakSet<object>()
-  const out = (node: Object3D | null) => !!node && hasBody(node) && gone.has(node.physics)
+  const out = (end: JointEnd | null) => goneEnd(gone, end)
   /** Out of the simulation, and told it broke. */
   const snap = (joint: Joint) => {
     drop(joint)

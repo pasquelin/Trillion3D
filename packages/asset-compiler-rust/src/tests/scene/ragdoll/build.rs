@@ -146,9 +146,25 @@ fn joints(rig: Rig, bones: &[Bone], first: usize) -> (Skeleton<'_>, Vec<Value>) 
     (skeleton, written)
 }
 
+/// `bones` with each twist bone carrying its limb's next segment: the forearm under the upper
+/// arm's twist bone, the calf under the thigh's.
+fn chained(bones: &mut [Bone]) {
+    for bone in bones.iter_mut() {
+        if bone.key.starts_with("lowerarm") || bone.key.starts_with("calf") {
+            bone.parent = bone
+                .parent
+                .replace("upperarm", "twistarm")
+                .replace("thigh", "twistleg");
+        }
+    }
+}
+
 /// The humanoid as rig `rig` names and builds it.
 pub(crate) fn humanoid(rig: Rig) -> Humanoid {
-    let bones = bones();
+    let mut bones = bones();
+    if rig == Rig::Numbered {
+        chained(&mut bones);
+    }
     let first = if rig == Rig::Mixamo { 2 } else { 1 };
     let (skeleton, joint_nodes) = joints(rig, &bones, first);
     let mut order: Vec<(usize, String)> = skeleton

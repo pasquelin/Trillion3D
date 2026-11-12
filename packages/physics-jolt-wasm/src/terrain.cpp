@@ -229,6 +229,8 @@ bool heightFieldCommand(const uint32_t *w) {
   }
   // The contacts on the old ground are measured again.
   bodies.InvalidateContactCache(slot.id);
+  // Its heights or its holes changed what stands still (`World::staticEpoch`).
+  ++world.staticEpoch;
   settleOver(frame, over);
   return true;
 }

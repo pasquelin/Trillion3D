@@ -2,15 +2,16 @@
 //! rest and the vertices that count for it, in the model's space —, parents first. A vertex is
 //! skinned by the joints' rest poses, `Σ wᵢ · world(jointᵢ) · inverseBindᵢ · v` over its weights
 //! brought to a sum of one, so a bind pose that is not the rest pose still gives the skin as the
-//! model stands.
+//! model stands. A bone's frame is the one the runtime builds (`frames.rs`), so a capsule written
+//! in it stands where the runtime puts it, a mirrored bone's too.
 use super::super::motion::{f32s, inverse_binds, joints};
+use super::frames::rest_frames;
 use super::skeleton::{choose, published};
 use super::*;
 use crate::compiler::accessor::types::reserve_more;
 use crate::compiler::source::node_transform::Mat4;
 use trillion3d_math::matrix::{multiply_matrix4_from_zero, transform_point};
-use trillion3d_math::vector::vec3::{cross, frame_across, unit};
-use trillion3d_math::vector::vecn::{dot, scale, sub};
+use trillion3d_math::vector::vecn::{dot, sub};
 
 /// The weight sets a vertex may carry, `JOINTS_k` and `WEIGHTS_k`, read until one is missing.
 const MAX_WEIGHT_SETS: usize = 8;
@@ -26,7 +27,8 @@ pub(super) struct Bone {
     pub parent: Option<usize>,
     /// Its origin at rest, in the model.
     pub origin: [f64; 3],
-    /// Its axes at rest in the model, unit and right-handed: its turn, its scale left out.
+    /// Its axes at rest in the model, unit and right-handed: its turn as the runtime composes it,
+    /// no scale in it (`frames.rs`).
     pub axes: [[f64; 3]; 3],
     /// The vertices that count for it, at rest, in the model.
     pub points: Vec<[f64; 3]>,
@@ -42,16 +44,12 @@ impl Bone {
     pub(super) fn local(&self, p: [f64; 3]) -> [f64; 3] {
         self.turned(sub(p, self.origin))
     }
-}
 
-/// The unit, right-handed axes of the linear part of `m`, its scale left out; a mirrored frame
-/// keeps its first two axes and the third their cross product.
-fn axes_of(m: &Mat4) -> [[f64; 3]; 3] {
-    let column = |k: usize| [m[4 * k], m[4 * k + 1], m[4 * k + 2]];
-    let x = unit(column(0)).unwrap_or([1.0, 0.0, 0.0]);
-    let y = column(1);
-    let y = unit(sub(y, scale(x, dot(x, y)))).unwrap_or_else(|| frame_across(x));
-    [x, y, cross(x, y)]
+    /// This bone's direction `v` in the model.
+    pub(super) fn in_model(&self, v: [f64; 3]) -> [f64; 3] {
+        let [x, y, z] = self.axes;
+        std::array::from_fn(|e| x[e] * v[0] + y[e] * v[1] + z[e] * v[2])
+    }
 }
 
 /// The skinning matrix of each of `joints`, `skin`'s: its world at rest times its inverse bind.
@@ -160,7 +158,7 @@ fn gather(
 /// The joints of the skeleton the published skinned meshes (`mesh_map`) bend, as bones, parents
 /// first — by depth, then by node —, each with the vertices that count for it (`gather`), `world`
 /// giving each node's world at rest; none, and no hierarchy walked, when no published node is
-/// skinned.
+/// skinned. Only the skeleton's nodes and those above them are composed (`frames.rs`).
 pub(super) fn read(
     (g, bin): (&Value, &[u8]),
     (mesh_map, world): (&BTreeMap<usize, usize>, &[Mat4]),
@@ -192,15 +190,17 @@ pub(super) fn read(
             gather((g, bin), primitive, &skin, any, &mut points)?;
         }
     }
-    let bones = (skeleton.nodes.iter().zip(&skeleton.parents).zip(points)).map(
-        |((&node, &parent), points)| Bone {
+    let frames = rest_frames(nodes, &skeleton.above, &skeleton.nodes)?;
+    let placed = skeleton.nodes.iter().zip(&skeleton.parents).zip(frames);
+    let bones = placed
+        .zip(points)
+        .map(|(((&node, &parent), (origin, axes)), points)| Bone {
             node,
             name: nodes[node]["name"].as_str().unwrap_or_default().to_string(),
             parent,
-            origin: [world[node][12], world[node][13], world[node][14]],
-            axes: axes_of(&world[node]),
+            origin,
+            axes,
             points,
-        },
-    );
+        });
     Ok(bones.collect())
 }
