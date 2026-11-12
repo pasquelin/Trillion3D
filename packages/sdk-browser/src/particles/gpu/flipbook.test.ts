@@ -51,7 +51,7 @@ function program(book: Partial<ParticleFlipbook> | undefined, ages: number[], bo
     book ? ['vs', 'shade', 'birthOf'] : ['vs', 'shade'],
     {
       draw,
-      state: { window: { first: 0 }, particles },
+      state: { heads: [{ first: 0 }], particles },
       depth: { load: () => 1 },
       picture: { sample: (uv: number[]) => [uv[0], uv[1], 0.5, 0.25] },
       pictureSampler: {},

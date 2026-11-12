@@ -9,6 +9,7 @@ import { PLAIN_LOOK } from '../../gpu/core/engineShaders.particles.fixture.ts'
 import { drawModules } from './moduleSet.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
+import { drawScope } from './drawScope.fixture.ts'
 import { ParticleEmitter, type ParticleSpawn } from '../../../../sdk-core/src/fluids/emitter.ts'
 
 const near = (a: number, b: number, tolerance = 1e-5) => Math.abs(a - b) <= tolerance
@@ -65,18 +66,21 @@ function drawn(spawn: ParticleSpawn, life: number, corner = 3) {
     shape: [0.5, 0.5, 0, 1],
     color: [1, 1, 1, 1],
   }
-  const scope = {
-    draw: {
+  const scope = drawScope(
+    {
       clip: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
       right: [1, 0, 0],
       up: [0, 1, 0],
       ending: [0, 0, 0, 0],
     },
-    state: { window: { first: 0 }, particles: [particle] },
-    curves: Array.from({ length: CURVE_FLOATS / 4 }, (_, i) => [
-      ...table.subarray(i * 4, i * 4 + 4),
-    ]),
-  }
+    [particle],
+    { first: 0 },
+    {
+      tables: Array.from({ length: CURVE_FLOATS / 4 }, (_, i) => [
+        ...table.subarray(i * 4, i * 4 + 4),
+      ]),
+    },
+  )
   const { vs } = shaderRun<{ vs: (v: number, i: number) => { local: number[]; color: number[] } }>(
     particleDrawShader(look),
     ['vs'],
@@ -128,10 +132,11 @@ test('the draw turns a particle by its spin, at its rate or by its curve', () =>
   assert.ok(near(curved[0], 0.5 * (Math.cos(1) + Math.sin(1)), 2e-3), `${curved}`)
 })
 
-test('a look without a curve reads no table, one with a curve binds it', () => {
-  assert.ok(!particleDrawShader(PLAIN_LOOK).includes('curves'))
+test('a look without a curve reads no table, one with a curve binds its arena’s, from its rows', () => {
+  assert.ok(!particleDrawShader(PLAIN_LOOK).includes('tables'))
   const look = drawModules(
     new ParticleEmitter({ capacity: 1, sizeOverLife: [{ at: 0, value: 1 }] }).pool.spawn,
   )
-  assert.ok(particleDrawShader(look).includes('var<storage, read> curves'))
+  const text = particleDrawShader(look)
+  assert.ok(text.includes('var<storage, read> tables') && text.includes('curveBase = draw.curves'))
 })

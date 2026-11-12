@@ -1,14 +1,15 @@
-// The engine's particle step (#420) on a real GPU: the committed programs compile — the step of a
-// set of modules and `bound` —, a pool's newborns are drawn on the GPU from their birth numbers and
-// move as the shipped program says when the processor runs it (`stepRun.fixture.ts`), slot for
-// slot to float precision, ten kilometres from the world origin too; a slot nobody gave birth into
-// stays untouched; a 60 s life dies after 60 s of 144 Hz steps and ages no more (#759). After each
-// image the window the draw reads its indirect arguments from holds the live slots' span: four
-// vertices, as many instances as from the first live slot to the last, none once all are dead
-// (#755) — across workgroups too, their partial windows folded by `bound`. Both folds of a
-// workgroup's lanes, by subgroup where the device has them and through workgroup memory, give the
-// same state. The words are the engine's (`writeParams`, `writeStepWords`); only this proof reads
-// the state back.
+// The engine's particle step (#420) on a real GPU: the committed programs compile — an arena's
+// `plan`, the step of a set of modules and `bound` —, a pool's newborns are drawn on the GPU from
+// their birth numbers and move as the shipped program says when the processor runs it
+// (`stepRun.fixture.ts`), slot for slot to float precision, ten kilometres from the world origin too;
+// a slot nobody gave birth into stays untouched; a 60 s life dies after 60 s of 144 Hz steps and
+// ages no more (#759). After each image the window the draw reads its indirect arguments from holds
+// the live slots' span: four vertices, as many instances as from the first live slot to the last,
+// none once all are dead (#755) — across workgroups too, their partial windows folded by `bound`.
+// Both folds of a workgroup's lanes, by subgroup where the device has them and through workgroup
+// memory, give the same state. The pool is the one member of its arena, its slots the arena's first
+// (`arena.ts`); the words are the engine's (`writeParams`, `writeStepWords`, `writePlaceWords`'s
+// place); only this proof reads the state back.
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -21,16 +22,31 @@ import {
 import {
   DISC_VERTICES,
   particleGroups,
-  PARTICLE_ARGS_BYTES,
-  PARTICLE_PARTIAL_BYTES,
-  PARTICLE_STATE_HEAD,
 } from '../../../packages/sdk-browser/src/particles/gpu/particlesWgsl.ts'
-import { boundWgsl, stepWgsl } from '../../../packages/sdk-browser/src/particles/gpu/stepWgsl.ts'
+import { stepWgsl } from '../../../packages/sdk-browser/src/particles/gpu/stepWgsl.ts'
+import { boundWgsl } from '../../../packages/sdk-browser/src/particles/gpu/boundWgsl.ts'
+import { planWgsl } from '../../../packages/sdk-browser/src/particles/gpu/planWgsl.ts'
 import { stepModules } from '../../../packages/sdk-browser/src/particles/gpu/moduleSet.ts'
 import { writeParams } from '../../../packages/sdk-browser/src/particles/gpu/paramWords.ts'
-import { PARAMS } from '../../../packages/sdk-browser/src/particles/gpu/stepLayout.ts'
+import {
+  PARAMS,
+  SET_HEAD,
+  STEP,
+} from '../../../packages/sdk-browser/src/particles/gpu/stepLayout.ts'
 import { stepLayouts } from '../../../packages/sdk-browser/src/particles/gpu/particleStep.ts'
 import { stepRun } from '../../../packages/sdk-browser/src/particles/gpu/stepRun.fixture.ts'
+import {
+  ARENA_HEAD_BYTES,
+  ARENA_MEMBERS,
+  NO_TALLY,
+} from '../../../packages/sdk-browser/src/particles/gpu/stateWgsl.ts'
+import {
+  PARTICLE_BYTES,
+  partialsAt,
+  setArgsAt,
+} from '../../../packages/sdk-browser/src/particles/gpu/arena.ts'
+import { slotsOf } from '../../../packages/sdk-browser/src/particles/gpu/arenas.ts'
+import { WORDS_PAST } from '../../../packages/sdk-browser/src/particles/gpu/stepGroups.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 
@@ -42,7 +58,31 @@ type Steps = { programs: string[]; capacity: number; images: Image[] }
  *  times — once where it has births. */
 type Planned = [patch: ParticleSpawn, births: number, dt: number, times: number]
 
-const SLOT_BYTES = PARTICLE_FLOATS * 4
+/** Bytes of a slot of the image's words: the round's set's head, then the pool's entry. */
+const SLOT = 256
+
+/** The image's words: its round's one set's head — its entry the first, one of it, its starts the
+ *  first, its dispatch the first set's —, then the pool's entry, `step` with its place: member 0,
+ *  slots from the arena's first, its partial windows the first member's, no tally, its births from
+ *  its set's first workgroup. */
+function roundWords(step: readonly number[]) {
+  const words = new Uint32Array((2 * SLOT) / 4)
+  words.set([0, 1, 0, ARENA_MEMBERS], SET_HEAD.at.first)
+  const entry = words.subarray(SLOT / 4)
+  entry.set(step)
+  const at = STEP.at
+  for (const [field, value] of [
+    [at.member, 0],
+    [at.base, 0],
+    [at.partials, partialsAt(0)],
+    [at.emitStart, 0],
+    [at.setStart, 0],
+    [at.setCount, 1],
+    [at.tally, NO_TALLY],
+  ])
+    entry[field] = value
+  return words
+}
 
 /** The images of `steps` under each fold the device has: after each, the window's eight words and
  *  every slot read back. */
@@ -51,10 +91,10 @@ async function step({ programs, capacity, images }: Steps) {
   if (!gpu) throw new Error('no WebGPU adapter')
   const { device } = gpu
   const folds = [false, ...(device.features.has('subgroups') ? [true] : [])]
-  const { layout, boundLayout } = stepLayouts(device)
-  const { UNIFORM, STORAGE, INDIRECT, COPY_DST, COPY_SRC } = GPUBufferUsage
+  const { layout, boundLayout, planLayout } = stepLayouts(device)
+  const { STORAGE, INDIRECT, COPY_DST, COPY_SRC } = GPUBufferUsage
   const buffer = (size: number, usage: number) => device.createBuffer({ size, usage })
-  const stateBytes = PARTICLE_STATE_HEAD + capacity * SLOT_BYTES
+  const stateBytes = ARENA_HEAD_BYTES + capacity * PARTICLE_BYTES
   const byFold: { window: number[]; particles: number[] }[][] = []
   for (const subgroups of folds) {
     const pipeline = async (code: string, entryPoint: string, on: GPUBindGroupLayout) => {
@@ -68,41 +108,59 @@ async function step({ programs, capacity, images }: Steps) {
       })
     }
     const code = programs[subgroups ? 1 : 0]
-    const [main, emit, bound] = await Promise.all([
+    const [plan, main, emit, bound] = await Promise.all([
+      pipeline(planWgsl(), 'plan', planLayout),
       pipeline(code, 'main', layout),
       pipeline(code, 'emit', layout),
       pipeline(boundWgsl(subgroups), 'bound', boundLayout),
     ])
-    const uniform = buffer(256, UNIFORM | COPY_DST),
-      params = buffer(PARAMS.words * 4, UNIFORM | COPY_DST),
-      state = buffer(stateBytes, STORAGE | INDIRECT | COPY_DST | COPY_SRC),
-      partials = buffer(2 * particleGroups(capacity) * PARTICLE_PARTIAL_BYTES, STORAGE),
-      args = buffer(PARTICLE_ARGS_BYTES, STORAGE | INDIRECT | COPY_DST),
-      empty = buffer(16, STORAGE)
+    const words = buffer(SLOT + WORDS_PAST, STORAGE | COPY_DST),
+      params = buffer(PARAMS.words * 4, STORAGE | COPY_DST),
+      state = buffer(
+        ARENA_HEAD_BYTES + slotsOf(capacity) * PARTICLE_BYTES,
+        STORAGE | INDIRECT | COPY_DST | COPY_SRC,
+      ),
+      partials = buffer(partialsAt(slotsOf(capacity)) * 8, STORAGE),
+      args = buffer(2 * ARENA_MEMBERS * 16, STORAGE | INDIRECT | COPY_DST),
+      tables = buffer(16, STORAGE),
+      counts = buffer(16, STORAGE)
     device.queue.writeBuffer(state, 0, new Uint32Array([DISC_VERTICES]))
     device.queue.writeBuffer(args, 0, new Uint32Array([0, 1, 1]))
-    const groupOf = (on: GPUBindGroupLayout, buffers: GPUBuffer[]) =>
+    const run = (size: number) => ({ buffer: words, size })
+    const groupOf = (on: GPUBindGroupLayout, resources: GPUBufferBinding[]) =>
       device.createBindGroup({
         layout: on,
-        entries: buffers.map((made, binding) => ({ binding, resource: { buffer: made } })),
+        entries: resources.map((resource, binding) => ({ binding, resource })),
       })
-    const group = groupOf(layout, [uniform, params, state, partials, empty, empty]),
-      bounds = groupOf(boundLayout, [uniform, state, partials, args])
+    const own = (...made: GPUBuffer[]) => made.map((held) => ({ buffer: held }))
+    const group = groupOf(layout, [
+        run(WORDS_PAST),
+        ...own(params, state, partials, tables, counts),
+      ]),
+      planned = groupOf(planLayout, [
+        run(SET_HEAD.words * 4),
+        run(WORDS_PAST),
+        ...own(state, partials, args),
+      ]),
+      bounds = groupOf(boundLayout, [run(WORDS_PAST), ...own(state, partials, args)])
     const read: (typeof byFold)[number] = []
     for (const image of images) {
       device.queue.writeBuffer(params, 0, new Float32Array(image.params))
-      device.queue.writeBuffer(uniform, 0, new Uint32Array(image.step))
+      device.queue.writeBuffer(words, 0, roundWords(image.step))
       const encoder = device.createCommandEncoder()
       const pass = encoder.beginComputePass()
       for (let n = 0; n < image.times; n++) {
-        pass.setBindGroup(0, group, [0])
+        pass.setBindGroup(0, planned, [0, SLOT])
+        pass.setPipeline(plan)
+        pass.dispatchWorkgroups(1)
+        pass.setBindGroup(0, group, [SLOT])
         pass.setPipeline(main)
-        pass.dispatchWorkgroupsIndirect(args, 0)
+        pass.dispatchWorkgroupsIndirect(args, setArgsAt(0))
         if (image.births) {
           pass.setPipeline(emit)
           pass.dispatchWorkgroups(image.births)
         }
-        pass.setBindGroup(0, bounds, [0])
+        pass.setBindGroup(0, bounds, [SLOT])
         pass.setPipeline(bound)
         pass.dispatchWorkgroups(1)
       }
@@ -111,7 +169,7 @@ async function step({ programs, capacity, images }: Steps) {
       const range = (await readGpuBuffer(device, state, stateBytes))!.buffer
       read.push({
         window: Array.from(new Uint32Array(range, 0, 8)),
-        particles: Array.from(new Float32Array(range, PARTICLE_STATE_HEAD)),
+        particles: Array.from(new Float32Array(range, ARENA_HEAD_BYTES)),
       })
     }
     byFold.push(read)

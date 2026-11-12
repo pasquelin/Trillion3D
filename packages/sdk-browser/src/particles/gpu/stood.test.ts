@@ -39,7 +39,8 @@ async function world(spec: Partial<ParticleEmitterSpec> = {}) {
     particles.run([pool], gpu.device.createCommandEncoder())
     const write = gpu.writes.slice(from).find(({ buffer }) => buffer.label.endsWith(' steps'))
     if (!write) return undefined
-    const floats = new Float32Array(writtenBytes(write).slice().buffer)
+    // Its first step's entry, after its round's sets' heads.
+    const floats = new Float32Array(writtenBytes(write).slice().buffer).subarray(STEP.words)
     const x = (field: 'stood' | 'stands' | 'inherit') => floats[STEP.at[field]]
     return { stood: x('stood'), stands: x('stands'), inherit: x('inherit'), dt: floats[STEP.at.dt] }
   }

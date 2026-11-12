@@ -16,6 +16,7 @@ import { particleDrawShader } from './particlesWgsl.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { structOf } from './stepRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
+import { drawScope } from './drawScope.fixture.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
@@ -52,10 +53,11 @@ function sorted(
 ) {
   const capacity = particles.length,
     instances = capacity - first
-  const state = { window: { first, instances }, particles }
+  const state = { heads: [{ first, instances }], particles }
   const list = [...SORTED_START, ...new Array<number>(capacity).fill(0)]
   const words = new Array<number>(POOL_SORT_WORDS + poolScratchWords(capacity, capacity)).fill(0)
-  const scope = { state, sorted: list, sortWords: words, sortStep: { eye, capacity, forward } }
+  const sortStep = { eye, capacity, forward, member: 0, base: 0 }
+  const scope = { state, sorted: list, sortWords: words, sortStep }
   const code = depthSortWgsl(key)
   // The range, a workgroup of 64 lanes: started, every lane, then flushed — its two barriers.
   for (let group = 0; group * 64 < instances; group++) {
@@ -140,11 +142,14 @@ test('a sort is none, viewDepth or viewDistance; its draw reads the list where i
   const { vs } = shaderRun<{ vs: (v: number, i: number) => { local: number[] } }>(
     particleDrawShader(drawModules(pool.spawn)),
     ['vs'],
-    {
-      draw: { ...structOf(DRAW, words.buffer), ...axes },
-      state: { window: { first: 0 }, particles },
-      sorted: { slots: [2, 0, 1] },
-    },
+    drawScope(
+      { ...structOf(DRAW, words.buffer), ...axes },
+      particles,
+      { first: 0 },
+      {
+        sorted: { slots: [2, 0, 1] },
+      },
+    ),
   )
   assert.deepEqual([vs(0, 0).local[2], vs(0, 1).local[2]], [-3, -1], 'slot 2, then slot 0')
 })

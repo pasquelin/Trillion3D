@@ -1,6 +1,6 @@
-// The particle step's pipelines (`webgpuParticles.ts`): the layouts of its groups, `bound` and
-// `reframe` compiled once, and `main` and `emit` compiled once a set of modules (`moduleSet.ts`) — the
-// first pool of a set starts its compile, every pool of that set steps with it once it lands.
+// The particle step's pipelines (`webgpuParticles.ts`): the layouts of its groups, `bound`, `plan`
+// and `reframe` compiled once, and `main` and `emit` compiled once a set of modules (`moduleSet.ts`) —
+// the first pool of a set starts its compile, every pool of that set steps with it once it lands.
 import { gpuCapsOf, nativeOrPolyfill } from '../../gpu/core/gpuCaps.ts'
 import { createCheckedShaderModule } from '../../gpu/core/shaderModule.ts'
 import { buildComputeStage } from '../../gpu/core/computeStages.ts'
@@ -9,11 +9,13 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
-import { boundWgsl, stepWgsl } from './stepWgsl.ts'
-import { REFRAME_BYTES, reframeWgsl } from './reframeWgsl.ts'
+import { stepWgsl } from './stepWgsl.ts'
+import { boundWgsl } from './boundWgsl.ts'
+import { planWgsl } from './planWgsl.ts'
+import { REFRAME, reframeWgsl } from './reframeWgsl.ts'
 import type { StepModules } from './moduleSet.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { STEP } from './stepLayout.ts'
+import { SET_HEAD, SIGHT, STEP } from './stepLayout.ts'
 
 /** The pipelines of a set's two entries (`stepWgsl`), and whether they read the scene's depth from
  *  a second group (`collisionWgsl.ts`). */
@@ -23,38 +25,49 @@ export type StepPipelines = {
   collides: boolean
 }
 
-/** The step's buffers — its words, the modules' words, the state, the partial windows, the curves'
- *  table and a mesh shape's triangles —, and the bound's — its words, the state, the partials and
- *  the window dispatch: the layouts of `main` and `emit`, and of `bound`; the scene's depth a
- *  colliding step reads, in a group of its own; and a re-expression's words and the state
- *  (`reframeWgsl.ts`). The step's words are a slot of the image's (`stepSlots.ts`), read at its
- *  dynamic offset. */
+/** A read-only run of the image's words at a dynamic offset, `bytes` of them at least. */
+const wordsEntry = (binding: number, bytes: number): GPUBindGroupLayoutEntry => ({
+  ...computeBufferEntry(binding, 'read-only-storage'),
+  buffer: { type: 'read-only-storage', hasDynamicOffset: true, minBindingSize: bytes },
+})
+
+/** The step's groups: `main`'s and `emit`'s — the entries of the image's round (from their set's
+ *  first), the arena's modules' words, state, partials, tables, and the image's counts —;
+ *  `bound`'s — the round's entries, the state, the partials, the arena's dispatches —; `plan`'s —
+ *  the round's sets' heads and entries, the state read, the partials and the dispatches —; the
+ *  scene's depth with the colliding pools' sights, a colliding step's second group; and a
+ *  re-expression's — its words at a dynamic offset, the arena's state (`reframeWgsl.ts`). */
 export function stepLayouts(device: GPUDevice) {
-  const words = computeUniformEntry(0, { hasDynamicOffset: true, minBindingSize: STEP.words * 4 })
-  const layoutOf = (types: GPUBufferBindingType[]) =>
-    device.createBindGroupLayout({
-      entries: [words, ...types.map((type, at) => computeBufferEntry(at + 1, type))],
-    })
+  const layoutOf = (entries: GPUBindGroupLayoutEntry[]) =>
+    device.createBindGroupLayout({ label: PARTICLES_PASS, entries })
+  const step = wordsEntry(0, STEP.words * 4)
+  const buffers = (types: GPUBufferBindingType[], from: number) =>
+    types.map((type, at) => computeBufferEntry(at + from, type))
   return {
-    layout: layoutOf(['uniform', 'storage', 'storage', 'read-only-storage', 'read-only-storage']),
-    boundLayout: layoutOf(['storage', 'storage', 'storage']),
-    depthLayout: device.createBindGroupLayout({
-      entries: [computeTextureEntry(0, 'depth')],
-    }),
-    reframeLayout: device.createBindGroupLayout({
-      entries: [
-        computeUniformEntry(0, { minBindingSize: REFRAME_BYTES }),
-        computeBufferEntry(1, 'storage'),
-      ],
-    }),
+    layout: layoutOf([
+      step,
+      ...buffers(['read-only-storage', 'storage', 'storage', 'read-only-storage', 'storage'], 1),
+    ]),
+    boundLayout: layoutOf([step, ...buffers(['storage', 'storage', 'storage'], 1)]),
+    planLayout: layoutOf([
+      wordsEntry(0, SET_HEAD.words * 4),
+      wordsEntry(1, STEP.words * 4),
+      ...buffers(['read-only-storage', 'storage', 'storage'], 2),
+    ]),
+    depthLayout: layoutOf([computeTextureEntry(0, 'depth'), wordsEntry(1, SIGHT.words * 4)]),
+    reframeLayout: layoutOf([
+      computeUniformEntry(0, { hasDynamicOffset: true, minBindingSize: REFRAME.words * 4 }),
+      computeBufferEntry(1, 'storage'),
+    ]),
   }
 }
 
-/** The step's pipelines: `bound`'s and `reframe`'s once, and each set of modules' once, compiled off
- *  the thread — folded by subgroup where the device has them, through workgroup memory elsewhere.
- *  `of` gives a set's pipelines once they landed, nothing while they compile, `null` when they could
- *  not be made (`fail` heard why); `bound` the same for `bound`, which lands with `reframe`: no pool
- *  is stepped, so none holds a particle, before a switch of its space can be re-expressed. */
+/** The step's pipelines: `bound`'s, `plan`'s and `reframe`'s once, and each set of modules' once,
+ *  compiled off the thread — folded by subgroup where the device has them, through workgroup memory
+ *  elsewhere. `of` gives a set's pipelines once they landed, nothing while they compile, `null` when
+ *  they could not be made (`fail` heard why); `bound` the same for `bound`, `plan` and `reframe`
+ *  together: no pool is stepped, so none holds a particle, before a switch of its space can be
+ *  re-expressed. */
 export function createStepPipelines(
   device: GPUDevice,
   layouts: ReturnType<typeof stepLayouts>,
@@ -82,28 +95,37 @@ export function createStepPipelines(
     )
   }
   const sets = new Map<string, StepPipelines | null | undefined>()
-  let bound: GPUComputePipeline | null | undefined, reframe: GPUComputePipeline | undefined
+  let common: CommonPipelines | null | undefined
   Promise.all([
     build(boundWgsl(native), 'bound', ['bound'], [layouts.boundLayout]),
+    build(planWgsl(), 'plan', ['plan'], [layouts.planLayout]),
     build(reframeWgsl(), 'reframe', ['reframe'], [layouts.reframeLayout]),
   ])
-    .then(([[made], [turned]]) => ((reframe = turned), (bound = made)))
-    .catch((error) => ((bound = null), fail(error)))
+    .then(([[bound], [plan], [reframe]]) => (common = { bound, plan, reframe }))
+    .catch((error) => ((common = null), fail(error)))
+  /** Starts compiling the pipelines of `modules` under `key`, kept in `sets` as they land. */
+  const compile = (key: string, modules: StepModules) => {
+    sets.set(key, undefined)
+    const collides = modules.collision,
+      groups = collides ? [layouts.layout, layouts.depthLayout] : [layouts.layout]
+    build(stepWgsl(native, modules), `[${key}]`, ['main', 'emit'], groups)
+      .then(([main, emit]) => sets.set(key, { main, emit, collides }))
+      .catch((error) => (sets.set(key, null), fail(error)))
+  }
   return {
-    bound: () => bound,
-    /** `reframe`'s pipeline, landed with `bound`. */
-    reframe: () => reframe,
-    /** The pipelines of `modules`, whose key (`moduleKey`) is `key`. */
+    bound: () => common,
+    /** The pipelines of `modules`, whose key (`moduleKey`) is `key`. It defines no function: one
+     *  that reads its arguments makes V8 allocate a context at every call, every image. */
     of(key: string, modules: StepModules) {
-      if (!sets.has(key)) {
-        sets.set(key, undefined)
-        const collides = modules.collision,
-          groups = collides ? [layouts.layout, layouts.depthLayout] : [layouts.layout]
-        build(stepWgsl(native, modules), `[${key}]`, ['main', 'emit'], groups)
-          .then(([main, emit]) => sets.set(key, { main, emit, collides }))
-          .catch((error) => (sets.set(key, null), fail(error)))
-      }
+      if (!sets.has(key)) compile(key, modules)
       return sets.get(key)
     },
   }
+}
+
+/** The pipelines every arena runs: a round's plan and bound, and a pool's re-expression. */
+export type CommonPipelines = {
+  bound: GPUComputePipeline
+  plan: GPUComputePipeline
+  reframe: GPUComputePipeline
 }

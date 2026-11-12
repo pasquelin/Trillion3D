@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
+import { drawScope } from './drawScope.fixture.ts'
 import { runPoolSort } from '../../gpu/sort/sortRun.fixture.ts'
 import { POOL_SORT_WORDS, poolScratchWords } from '../../gpu/sort/sortWords.ts'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
@@ -52,10 +53,10 @@ test('a ribbon lists its live particles from the oldest round the ring, two vert
   const list = [...SORTED_START, ...new Array<number>(6).fill(0)]
   const words = new Array<number>(POOL_SORT_WORDS + poolScratchWords(6, 6)).fill(0)
   const scope = {
-    state: { window: { first: 0, instances: 6 }, particles },
+    state: { heads: [{ first: 0, instances: 6 }], particles },
     sorted: list,
     sortWords: words,
-    sortStep: { eye: [0, 0, 0], forward: [0, 0, -1], capacity: 6, cursor: 3 },
+    sortStep: { eye: [0, 0, 0], forward: [0, 0, -1], capacity: 6, cursor: 3, member: 0, base: 0 },
   }
   runPoolSort(depthSortWgsl('birth'), HOST, scope, 6, mulberry32(5))
   assert.deepEqual(list.slice(0, 2), [10, 1], 'five particles: ten vertices, one instance')
@@ -74,11 +75,14 @@ function vertex(spec: Partial<ParticleEmitterSpec>, particles: ReturnType<typeof
   const { vs } = shaderRun<{ vs: (v: number, i: number) => Out }>(
     particleDrawShader(drawModules(pool.spawn)),
     ['vs'],
-    {
-      draw: { ...structOf(DRAW, words.buffer), ...view },
-      state: { window: { first: 0 }, particles },
-      sorted: { head: [2 * total, 1, 0, 0, 0, 0, 0, 0], slots: particles.map((_, i) => i) },
-    },
+    drawScope(
+      { ...structOf(DRAW, words.buffer), ...view },
+      particles,
+      { first: 0 },
+      {
+        sorted: { head: [2 * total, 1, 0, 0, 0, 0, 0, 0], slots: particles.map((_, i) => i) },
+      },
+    ),
   )
   const out = vs(v, 0)
   const round = (x: number[]) => x.map((n) => Math.round(n * 1e5) / 1e5 + 0)
@@ -147,7 +151,11 @@ test('on the device a ribbon is ordered after the steps, by birth, and drawn fro
   }
   let drawn = { dispatches: 0, draws: 0 }
   for (let i = 0; i < 8 && !drawn.draws; i++, await tick()) drawn = frame()
-  assert.deepEqual(frame(), { dispatches: 2 + 6, draws: 1 }, 'its window, its bound, its order')
+  assert.deepEqual(
+    frame(),
+    { dispatches: 3 + 6, draws: 1 },
+    'its plan, window and bound, its order',
+  )
   const pass = gpu.computePasses
     .at(-1)!
     .commands.flatMap(([name, [x]]) =>

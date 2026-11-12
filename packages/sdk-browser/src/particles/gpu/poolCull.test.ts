@@ -22,7 +22,7 @@ function culling(spec: Partial<ParticleEmitterSpec>) {
     ring = ringOf(pool),
     view = cullView()
   const at = (time: number, eye: number[] = [0, 0, 0]) => {
-    seeView(view, VIEW_PROJ, eye, time)
+    seeView(view, { viewProj: VIEW_PROJ, eye, time })
     cullPool(pool, ring, view)
     return pool.culled
   }

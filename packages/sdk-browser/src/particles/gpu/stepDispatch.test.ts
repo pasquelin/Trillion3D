@@ -1,7 +1,8 @@
-// The particle step of several pools switches pipeline three times a frame, not three times a
-// pool: every pool's live window, its workgroups the GPU's, then every pool's records, then every
-// pool's bound, each pool's record workgroups in its step words for `bound` to fold their partial
-// windows. A device with subgroups folds a workgroup's lanes by subgroup.
+// The particle step of several pools of one arena and one set of modules is four dispatches a round,
+// not three a pool: the plan of their windows, every pool's live window in one — its workgroups the
+// GPU's —, every pool's records in one, then every pool's bound in one, each pool's record
+// workgroups in its step words for `bound` to fold their partial windows. A device with subgroups
+// folds a workgroup's lanes by subgroup.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
@@ -10,7 +11,8 @@ import { written } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ParticleEmitter } from '../../../../sdk-core/src/fluids/emitter.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
 import { particleGroups } from './particlesWgsl.ts'
-import { boundWgsl, stepWgsl } from './stepWgsl.ts'
+import { stepWgsl } from './stepWgsl.ts'
+import { boundWgsl } from './boundWgsl.ts'
 import { stepModules } from './moduleSet.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { groupWidth } from '../../gpu/dispatch/grid.ts'
@@ -32,7 +34,7 @@ const logOf = (gpu: ReturnType<typeof fakeDevice>) =>
     ),
   )
 
-test('pools step their windows, then their records, then bound; each knows its workgroups', async () => {
+test('pools of a set are planned, then step their windows, their records and their bound together; each knows its workgroups', async () => {
   const gpu = fakeDevice()
   const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
   const pools = [3, 200].map((born) => {
@@ -43,18 +45,27 @@ test('pools step their windows, then their records, then bound; each knows its w
   })
   const encoder = gpu.device.createCommandEncoder()
   for (let i = 0; i < 2; i++, await tick()) particles.run(pools, encoder)
-  assert.equal(particles.run(pools, encoder), 6)
+  assert.equal(particles.run(pools, encoder), 4)
   const groups = [1, particleGroups(200)]
   assert.deepEqual(logOf(gpu), [
-    ...['main', 'window', 'window'],
-    ...['emit', ...groups.map(String)],
-    ...['bound', '1', '1', 'end'],
+    ...['plan', '1', 'main', 'window'],
+    ...['emit', String(groups[0] + groups[1])],
+    ...['bound', '2', 'end'],
   ])
-  // One write of every step's words, a slot of 256 bytes each.
+  // One write of every step's words, a slot of 256 bytes each: the round's sets' heads, then each
+  // pool's entry, its records from the set's workgroup its predecessors' end at.
   const [steps] = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' steps'))
   const words = new Uint32Array(new Uint8Array(written(steps)).buffer)
-  const counts = groups.map((_, slot) => words[slot * 64 + STEP.at.groups])
-  assert.deepEqual(counts, groups, "each step's words: the record workgroups bound folds")
+  const entry = (slot: number, field: keyof typeof STEP.at) =>
+    words[(1 + slot) * 64 + STEP.at[field]]
+  assert.deepEqual(
+    groups.map((_, slot) => [entry(slot, 'groups'), entry(slot, 'emitStart')]),
+    [
+      [groups[0], 0],
+      [groups[1], groups[0]],
+    ],
+    "each step's words: the record workgroups bound folds, the first among its set's",
+  )
 })
 
 test('records past one dimension of a dispatch step in rows of 65,535 groups', async () => {

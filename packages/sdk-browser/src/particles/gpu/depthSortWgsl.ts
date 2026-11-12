@@ -20,13 +20,16 @@ import { STATE_WGSL } from './stateWgsl.ts'
 export type SortKey = 'viewDepth' | 'viewDistance' | 'birth'
 
 /** A sort's words, a slot of the image's step slots (`stepSlots.ts`): the eye and the view's
- *  forward axis in the pool's frame, the pool's capacity, the most its list holds, and its ring's
- *  next slot, where the oldest births lie (`PoolRing.cursor`). */
+ *  forward axis in the pool's frame, the pool's capacity, the most its list holds, its ring's
+ *  next slot, where the oldest births lie (`PoolRing.cursor`), and where it lies in its arena — its
+ *  member, whose window it sorts, and its first slot (`arena.ts`). */
 export const SORT_STEP = fieldLayout('SortStep', [
   ['eye', 'vec3f'],
   ['capacity', 'u32'],
   ['forward', 'vec3f'],
   ['cursor', 'u32'],
+  ['member', 'u32'],
+  ['base', 'u32'],
 ] as const)
 
 /** Words of a sorted list before its slots: the draw's indirect arguments — a disc's vertices, the
@@ -47,7 +50,7 @@ const RANGE_TEXT = /* wgsl */ `var<workgroup> low: atomic<u32>;
 var<workgroup> high: atomic<u32>;
 fn rangeStart() { atomicStore(&low, 0x7f800000u); atomicStore(&high, 0u); }
 fn rangeLane(k: u32) {
-  if (k < state.window.instances && sortAlive(k)) {
+  if (k < state.heads[sortStep.member].instances && sortAlive(k)) {
     let bits = bitcast<u32>(sortKey(k));
     atomicMin(&low, bits);
     atomicMax(&high, bits);
@@ -78,11 +81,12 @@ const KEY_RANK_TEXT = `
 /** A live slot's rank by birth: the slots from the ring's next on were born a turn before those
  *  under it, so rank higher — listed first. */
 const BIRTH_RANK_TEXT = `
-  return select(0u, 1u, state.window.first + j >= sortStep.cursor);`
+  return select(0u, 1u, state.heads[sortStep.member].first + j >= sortStep.cursor);`
 
 /**
  * The sort's program of key `key` on the kit's layout (`../../gpu/sort/sortKit.ts`): the pool's
- * state read, the sort's words, the list written, the sort's step at a dynamic offset. A key is 0 or
+ * arena's state read — its window, its slots from its first —, the sort's words, the list written —
+ * the pool's own slots —, the sort's step at a dynamic offset. A key is 0 or
  * more — a particle behind the eye takes the nearest place —, its bits ordered as the numbers are;
  * a slot's rank is its key's share of the range in `POOL_RANKS` steps, the farthest the highest, so
  * listed first; a ribbon's, the ring's turn it was born in. The places' total sets the draw's
@@ -95,13 +99,14 @@ export const depthSortWgsl = (key: SortKey) =>
 @group(0) @binding(1) var<storage, read_write> sortWords: array<atomic<u32>>;
 @group(0) @binding(2) var<storage, read_write> sorted: array<atomic<u32>>;
 @group(0) @binding(3) var<uniform> sortStep: SortStep;
-fn poolSlotCount() -> u32 { return state.window.instances; }
+fn poolSlotCount() -> u32 { return state.heads[sortStep.member].instances; }
+fn sortSlot(j: u32) -> u32 { return state.heads[sortStep.member].first + j; }
 fn sortAlive(j: u32) -> bool {
-  let p = state.particles[state.window.first + j];
+  let p = state.particles[sortStep.base + sortSlot(j)];
   return p.position.w < p.velocity.w;
 }
 fn sortKey(j: u32) -> f32 {
-  let d = state.particles[state.window.first + j].position.xyz - sortStep.eye;
+  let d = state.particles[sortStep.base + sortSlot(j)].position.xyz - sortStep.eye;
   return max(${key === 'viewDepth' ? 'dot(d, sortStep.forward)' : 'length(d)'}, 0.0);
 }
 fn poolSlotRank(j: u32) -> u32 {
@@ -113,7 +118,7 @@ fn poolPlaced(total: u32) {
   atomicStore(&sorted[${LOW}u], 0x7f800000u);
   atomicStore(&sorted[${HIGH}u], 0u);
 }
-fn poolEmit(at: u32, j: u32) { atomicStore(&sorted[${SORTED_HEAD}u + at], state.window.first + j); }
+fn poolEmit(at: u32, j: u32) { atomicStore(&sorted[${SORTED_HEAD}u + at], sortSlot(j)); }
 ${RANGE_TEXT}`,
     [
       STATE_WGSL,
