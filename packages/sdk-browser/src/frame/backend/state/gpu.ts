@@ -36,12 +36,11 @@ import type { LightShaftsGpu } from '../../../modules/sky/lightShafts/frame.ts'
 import type { CloudViewGpu } from '../../../modules/sky/clouds/viewTargets.ts'
 import type { HairViewGpu } from '../../../hair/viewGpu.ts'
 
-/** GPU resources of the image: page cache, frame targets and presentation. */
 /** What an image composed onto the canvas alone was composed from (`composePass`'s arguments), its
  *  own: the image it read — the lit image itself where nothing was composed from it —, its words
  *  copied and its views named, never the view's scratch nor the lighting's binding, which the
  *  view's next image rewrites (`../../io/displayRead.ts`, `composingOnCanvas`). */
-interface CanvasOnly {
+export interface CanvasOnly {
   clear: GPUColor
   composed: ComposedImage
   asIs: boolean
@@ -69,6 +68,7 @@ export interface ImageScratch {
   canvas: readonly [CanvasOnly, CanvasOnly]
 }
 
+/** GPU resources of the image: page cache, frame targets and presentation. */
 export interface WebgpuGpuState {
   /** The session's handle on the device (`gpu/core/deviceOwners.ts`), from `prepare`: everything
    *  the session creates goes through it, so that the labels name the session. */
