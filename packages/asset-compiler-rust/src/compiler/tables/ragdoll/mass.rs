@@ -1,7 +1,10 @@
 //! Each part's mass, in kilograms. A human body — one whose parts the fit gave human roles — `h`
 //! metres tall weighs `mass × h³ / 1.8³` (75 kg at 1.8 m by default), its height read from its
-//! skeleton, never from its skin (`height`): so a hat, hair or a prop held, whose vertices the
-//! head or the hand holds, never makes it taller nor heavier. It is shared by its segments
+//! skeleton, never from its skin (`height`), the joints of its bones joined into a part as much as
+//! those of its parts: so a hat, hair or a prop held, whose vertices the head or the hand holds,
+//! never makes it taller nor heavier, and a coarse fit that folds its arms into its chest leaves
+//! its height as it was. Only a skeleton naming no shoulder or no leg is measured by its skin
+//! (`skin_height`). It is shared by its segments
 //! as a human's is (Winter, *Biomechanics and Motor Control of Human Movement*, 2009, table 4.1,
 //! after Dempster 1955): head and neck 8.1 %, trunk 49.7 %, upper arm 2.8 %, forearm 1.6 %, hand
 //! 0.6 %, thigh 10 %, shank 4.65 %, foot 1.45 %; a segment's share split by volume between its
@@ -14,8 +17,9 @@
 //! by default, as Unreal weighs a body by its volume at its material's density): never a mass
 //! from its height alone.
 use super::capsule::Capsule;
-use super::names::Role;
+use super::names::{read, role_in, Role};
 use super::select::Part;
+use super::skinned::Bone;
 use trillion3d_math::vector::vecn::{length, mean, sub};
 
 /// The height, in metres, the job's `mass` is the mass of.
@@ -61,38 +65,74 @@ fn limb_end(k: u8) -> u8 {
     }
 }
 
-/// The height of the human body whose `parts` of roles `roles` have their joints at `joints`, in
-/// the model: the span from its shoulders' joints — its upper arms', each segment's first part's —
-/// to its ankles', else its knees' or its hips' where its feet or its shanks joined the segment
-/// above, each side's mean taken, over the share of a human's height between them; whatever its
-/// rest pose, a T- or an A-pose, standing or lying. `REFERENCE_HEIGHT` for a body lacking them.
-fn height(parts: &[Part], joints: &[[f64; 3]], roles: &[Role]) -> f64 {
-    // The mean joint of the segments of role `role`, each at its first part.
-    let joint = |role: Role| {
-        let first = |at: &usize| parts[*at].parent.is_none_or(|p| roles[p] != role);
-        let found: Vec<[f64; 3]> = (0..parts.len())
-            .filter(|&at| roles[at] == role)
-            .filter(first)
-            .map(|at| joints[at])
-            .collect();
-        (!found.is_empty()).then(|| mean(found.iter().copied()))
-    };
-    let low = LEG.iter().find_map(|&(role, share)| Some((joint(role)?, share)));
-    let span = joint(Role::UpperArm).zip(low);
-    let h = span.map_or(0.0, |(top, (low, share))| {
-        length(sub(top, low)) / (SHOULDER - share)
-    });
-    if h > 0.0 {
-        h
+/// The mean joint of the segments of role `role` among `count` joints — `of(at)` the role, the
+/// parent and the place of each —, each segment at its first, whose parent is of another role;
+/// none where none is of it.
+fn segments_joint(
+    count: usize,
+    role: Role,
+    of: impl Fn(usize) -> (Role, Option<usize>, [f64; 3]),
+) -> Option<[f64; 3]> {
+    let found: Vec<[f64; 3]> = (0..count)
+        .map(&of)
+        .filter(|&(r, parent, _)| r == role && parent.is_none_or(|p| of(p).0 != role))
+        .map(|(.., at)| at)
+        .collect();
+    (!found.is_empty()).then(|| mean(found.iter().copied()))
+}
+
+/// Each bone's role by its name, down the skeleton (`names::read`, `role_in`): what its name says
+/// it is, whether it made a part or joined one.
+fn named_roles(bones: &[Bone]) -> Vec<Role> {
+    let mut roles: Vec<Role> = Vec::with_capacity(bones.len());
+    for bone in bones {
+        let parent = bone.parent.map(|p| roles[p]);
+        roles.push(role_in(read(&bone.name), parent));
+    }
+    roles
+}
+
+/// The height the skin gives a body whose skeleton names no shoulder or no leg: its human parts'
+/// vertices' extent along the model's up; `REFERENCE_HEIGHT` for a skin of no extent.
+fn skin_height(parts: &[Part], roles: &[Role]) -> f64 {
+    let human = (parts.iter().zip(roles)).filter(|(_, &role)| role != Role::Other);
+    let heights = human.flat_map(|(part, _)| part.points.iter().map(|p| p[1]));
+    let span = (f64::INFINITY, f64::NEG_INFINITY);
+    let (low, high) = heights.fold(span, |(l, h), y| (l.min(y), h.max(y)));
+    if high > low {
+        high - low
     } else {
         REFERENCE_HEIGHT
     }
 }
 
-/// Each part's mass: `parts` with their joints `joints` in the model, their `capsules`, `roles`
-/// and `sides`, the job's `mass`.
+/// The height of the human body whose `parts` of roles `roles` hang from the skeleton `bones`, in
+/// the model: the span from its shoulders' joints to its ankles', else its knees' or its hips',
+/// each the mean of its segments' first joints, over the share of a human's height between them —
+/// a span in space, so a T- or an A-pose, standing or lying, give the same. A joint is its parts',
+/// else that of the bones its names say are so (`named_roles`), joined into a part by the fit or
+/// not: a coarse fit folding the arms into the chest, or a foot into its shank, leaves the joints
+/// where the skeleton holds them. A body whose skeleton names none of them is measured by its skin
+/// (`skin_height`).
+fn height(parts: &[Part], bones: &[Bone], roles: &[Role]) -> f64 {
+    let named = named_roles(bones);
+    let joint = |role: Role| {
+        let part = |at: usize| (roles[at], parts[at].parent, bones[parts[at].bone].origin);
+        let bone = |at: usize| (named[at], bones[at].parent, bones[at].origin);
+        segments_joint(parts.len(), role, part).or_else(|| segments_joint(bones.len(), role, bone))
+    };
+    let low = LEG.iter().find_map(|&(role, share)| Some((joint(role)?, share)));
+    let span = joint(Role::UpperArm).zip(low);
+    match span.map(|(top, (low, share))| length(sub(top, low)) / (SHOULDER - share)) {
+        Some(h) if h > 0.0 => h,
+        _ => skin_height(parts, roles),
+    }
+}
+
+/// Each part's mass: `parts` hanging from the skeleton `bones`, their `capsules`, `roles` and
+/// `sides`, the job's `mass`.
 pub(super) fn masses(
-    (parts, joints): (&[Part], &[[f64; 3]]),
+    (parts, bones): (&[Part], &[Bone]),
     capsules: &[Capsule],
     (roles, sides): (&[Role], &[i8]),
     mass: f64,
@@ -102,7 +142,7 @@ pub(super) fn masses(
     if roles.iter().all(|&r| r == Role::Other) {
         return volumes.iter().map(|v| v * mass / HUMAN_VOLUME).collect();
     }
-    let h = height(parts, joints, roles);
+    let h = height(parts, bones, roles);
     let body = mass * (h * h * h) / (REFERENCE_HEIGHT * REFERENCE_HEIGHT * REFERENCE_HEIGHT);
     let density = body / total;
     // Each segment — by its rank and side —, its share and the volume of its parts.
