@@ -112,12 +112,15 @@ export function validate(
 export const cutoffOf = (surface: PageSurface, patch: SceneMaterialPatch) =>
   patch.alphaCutoff ?? (surface.alphaTest || MASK_CUTOFF)
 
+/** The factors a patch writes, in one list: no list is made at each write. */
+const FACTORS = ['opacity', 'metalness', 'roughness'] as const
+
 /** The factors of the patch that differ from those `surface` holds, written into it: a family
  *  without metal keeps neither metalness nor roughness. Whether one was written. */
 function writeFactors(surface: PageSurface, patch: SceneMaterialPatch) {
   const metalRough = metalRoughFamily(surface.family)
   let moved = false
-  for (const field of ['opacity', 'metalness', 'roughness'] as const) {
+  for (const field of FACTORS) {
     const value = patch[field]
     if (value === undefined || value === surface[field]) continue
     if (field !== 'opacity' && !metalRough) continue
