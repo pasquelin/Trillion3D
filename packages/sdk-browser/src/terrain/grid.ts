@@ -8,14 +8,19 @@ import { TERRAIN_GRAINS } from '../../../sdk-core/src/contracts/terrainOptions.t
  * `levels - 1` is its four corners.
  */
 export type TerrainGrid = {
+  /** The number of components along x, each a square of `grain` quads. */
   readonly componentsX: number
+  /** The number of components along z. */
   readonly componentsZ: number
+  /** The quads a component is a side: one of 16, 32, 64, 128 or 256. */
   readonly grain: number
+  /** The distance in metres between two neighbouring quads. */
   readonly quad: number
   /** Levels a component draws at: `log2(grain) + 1`. */
   readonly levels: number
   /** Samples along x and z: `componentsX · grain + 1`, `componentsZ · grain + 1`. */
   readonly samplesX: number
+  /** The samples along z, counted as `samplesX` is along x. */
   readonly samplesZ: number
 }
 

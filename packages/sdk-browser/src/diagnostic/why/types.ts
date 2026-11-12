@@ -14,12 +14,15 @@ export interface WhyImage {
   /** The same image's number in the world, which no session restarts, and its time since the
    *  world started, whole ms (`FrameMetrics.image`, `imageAtMs`). */
   image: number
+  /** The time since the world started, in whole milliseconds. */
   atMs: number
   /** The view's place among those of its role: 0 the main view, a page's view its index among the
    *  world's views (`ViewFrameMetrics.index`), an engine view its own (a mirror's among those
    *  drawn, a sky face's face); -1 a view drawn aside. */
   view: number
+  /** The role of the view the image belongs to. */
   role: WhyViewRole
+  /** What became of the image (`FrameVerdict`). */
   verdict: FrameVerdict
   /** The one reason the hold drew it by, as `FrameMetrics.drawnBecause`; `null` held. */
   because: string | null
@@ -48,9 +51,13 @@ export interface WhyImage {
 
 /** How many images of a window had each name; names no image had are left out. */
 export interface WhyCountsByName {
+  /** Images per verdict. */
   verdicts: Record<string, number>
+  /** Images per reason. */
   reasons: Record<string, number>
+  /** Images per term. */
   terms: Record<string, number>
+  /** Images per cause. */
   causes: Record<string, number>
 }
 
@@ -60,9 +67,13 @@ export interface WhyCountsByName {
  *  accumulated must reach the `needed` it fills with, at the end of a cycle of the jitter's
  *  phases. */
 export interface WhyProgress {
+  /** Images since the main view last changed; `null` for a view that never changed. */
   sinceChange: number | null
+  /** Images the temporal history takes to forget the view before. */
   forgetting: number
+  /** Images the temporal history has accumulated. */
   images: number
+  /** Images the temporal history must accumulate, at the end of a cycle of the jitter's phases. */
   needed: number
 }
 
@@ -79,6 +90,7 @@ export interface WhyWindow {
    *  sessions the world opens: all that `counts` covers, detailed or not (`to - from + 1` images,
    *  the last of them `images`); `null` with none recorded. */
   frames: { from: number; to: number } | null
+  /** The images of the window, oldest first; at most the last 512 are detailed. */
   images: WhyImage[]
   /** The counts by view role: the main view's apart from the page's views and the engine's own;
    *  a role with no image in the window is left out. */
