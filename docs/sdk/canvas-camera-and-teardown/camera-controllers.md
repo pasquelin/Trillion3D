@@ -131,8 +131,10 @@ pitch, lowered on a crouch as the eye is), or a node `armParent` hangs it from (
 back to the body, as Unreal moves a destroyed parent's children up), moved by `armTargetOffset` in
 the world. `armOffset` (Unreal's `SocketOffset`, `[right, up, back]` m in the arm's frame) looks
 over a shoulder, in first person too. A write that is not a setting — a point of other than three
-finite numbers, a parent that is not a node — is refused with a `TypeError`, nothing changed; a
-point is kept as a copy, so the page's own array is its own.
+finite numbers, a parent that is not a node, a number past the bound `SPRING_ARM_SCHEMA` publishes
+(`armLength`, `armProbeRadius`, `armLagSpeed`, `armLagMaxDistance`, `armRotationLagSpeed` below 0,
+`armLagMaxTimeStep` below 1/200) — is refused with a `TypeError`, nothing changed, by a write as by
+`possess`; a point is kept as a copy, so the page's own array is its own.
 
 The arm turns as the look (`armFollowsLook`, Unreal's `bUsePawnControlRotation`: the character's
 default) or as its parent, axis by axis: `armInheritPitch`, `armInheritYaw`, `armInheritRoll`
