@@ -19,7 +19,8 @@ class Graph implements AnimationGraph, MixerDriver {
   /** Told each event (`Clip.events`) of the clip leading a state that counts, with the state: a
    *  window as it opens. */
   onEvent: ((name: string, state: string) => void) | null = null
-  /** Told each window `onEvent` opened as it closes, with the state. */
+  /** Told each window of the clip leading a state as it closes, with the state — one opened as
+   *  `onEvent` tells, whether one listens or not. */
   onEventEnd: ((name: string, state: string) => void) | null = null
   /** Told each state entered, with the state left. */
   onEnter: ((state: string, from: string) => void) | null = null

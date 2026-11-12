@@ -22,8 +22,7 @@ export type MarkerNames = (name: string) => boolean
 
 /** Where a lap of `clip` stands at its time `out.at` by its markers `valid` names: the time of the
  *  marker before (`from`, one lap back if none), of the one after (`to`, one lap on if none) and
- *  their ranks; `false` when no marker counts. The time handed in the record, never as a number a
- *  call takes, which V8 would box where it does not inline the call. */
+ *  their ranks; `false` when no marker counts. The time handed in the record (`handOver.ts`). */
 function between(clip: Clip, valid: MarkerNames, out: Span) {
   const markers = clip.markers ?? [],
     d = clip.duration,
@@ -66,7 +65,7 @@ export const synced = { time: 0 }
  * Whether `follower` has a time matching where `leader` stands, by the markers `valid` names — put
  * in `synced.time`; `false` when they share none, or the follower holds no pair of the leader's two.
  * Of several pairs, the one nearest where the follower stands. Each clip time read in place
- * (`clockOf`), never one a call returns.
+ * (`clockOf`).
  */
 export function markerSync(leaderAt: Clocked, followerAt: Clocked, valid: MarkerNames): boolean {
   const leader = leaderAt.clip,

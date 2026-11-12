@@ -171,7 +171,7 @@ export function blendWeights(
       dx = at[2 * b] - at[2 * a],
       dy = at[2 * b + 1] - at[2 * a + 1],
       length2 = dx * dx + dy * dy
-    // `saturate`'s clamp, as the optimiser's own operations: no call to hand the fraction to.
+    // `saturate`'s expression (`handOver.ts`).
     const t =
       length2 > 0
         ? Math.min(1, Math.max(0, ((px - at[2 * a]) * dx + (py - at[2 * a + 1]) * dy) / length2))

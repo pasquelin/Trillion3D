@@ -34,7 +34,7 @@ export function sampleAt(tr: Track, bound: TrackBinding) {
   while (i < times.length - 1 && times[i + 1] <= t) i++
   bound.key = i
   const j = Math.min(i + 1, times.length - 1)
-  // `saturate`'s clamp, as the optimiser's own operations: no call to hand the fraction to.
+  // `saturate`'s expression (`handOver.ts`).
   const span = times[j] - times[i],
     w = span > 0 ? Math.min(1, Math.max(0, (t - times[i]) / span)) : 0
   if (tr.interpolation === 'step' || w === 0) {
@@ -58,7 +58,7 @@ export function sampleAt(tr: Track, bound: TrackBinding) {
     bound.arcKey = i
     return slerpOnArcUnit(out, 0, values, i * size, values, j * size, w, arc, 0)
   } else {
-    // `mix`'s `a · (1 − w) + b · w`, written here: no call to hand the numbers to.
+    // `mix`'s expression, `a · (1 − w) + b · w` (`handOver.ts`).
     for (let c = 0; c < size; c++)
       out[c] = values[i * size + c] * (1 - w) + values[j * size + c] * w
   }

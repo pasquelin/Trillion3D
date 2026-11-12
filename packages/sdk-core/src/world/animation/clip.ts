@@ -1,7 +1,7 @@
-import { CLIP_AT, handed } from './handOver.ts'
 // What a clip is: the data a mixer plays, the slot a track's samples are written into, and where
 // a clip stands at a time. It imports nothing of the mixer's — `sample.ts`, `wind.ts` and
 // `mixerHold.ts` read from here, and none of them needs the module that plays a clip.
+import { CLIP_AT, handed } from './handOver.ts'
 
 /** What a track animates: a number, a vector, a rotation, a colour, or a list of numbers — a
  *  mesh's morph weights, `node.morphTargetInfluences`. */
@@ -44,7 +44,8 @@ export type ClipWindow = ClipEvent & { readonly duration: number }
   /** The clip's name. */ readonly name: string
   /** How long the clip lasts, in seconds. */ readonly duration: number
   /** The tracks it plays. */ readonly tracks: Track[]
-  /** Its events, by time: an action tells each one it passes (`Action.onEvent`). */
+  /** Its events, by time (`ClipEvent`): an action tells each one it passes (`Action.onEvent`), and
+   *  each window's close (`Action.onEventEnd`). */
   readonly events?: readonly ClipEvent[]
   /** Its sync markers, by time: the clips of a blend line up on the names they share, the left
    *  foot of a walk on the left foot of a run (`animation.graph`). */
@@ -71,17 +72,10 @@ export function trackWidth(tr: Track) {
   return tr.values.length / tr.times.length / (tr.interpolation === 'cubic' ? 3 : 1)
 }
 
-/** Where in `clip` an action of loop mode `loop` stands `time` seconds in (`placeInClip`). */
-export function clipTimeOf(clip: Clip, loop: 'once' | 'repeat' | 'pingpong', time: number) {
-  handed[CLIP_AT] = time
-  placeInClip(clip, loop)
-  return handed[CLIP_AT]
-}
-
 /** Turns `handed[CLIP_AT]`, seconds of an action's time, into where in `clip` an action of loop
  *  mode `loop` stands then, in place (`handOver.ts`): held at the end, wrapped round (`wrap`'s
- *  `((t % n) + n) % n`, written here: a number a call gives back is boxed where V8 does not inline
- *  it), or played back and forth — what an update's samples read (`sampleAt`). */
+ *  `((t % n) + n) % n`), or played back and forth — what an update's samples read (`sampleAt`) and
+ *  `Action.clipTime` answers (`clockOf`). */
 export function placeInClip(clip: Clip, loop: 'once' | 'repeat' | 'pingpong') {
   const time = handed[CLIP_AT],
     d = clip.duration || 1
