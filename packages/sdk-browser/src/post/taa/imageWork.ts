@@ -16,16 +16,13 @@ import {
 import type { TemporalAntialiasingLevel } from '../../../../sdk-core/src/contracts/compilerAbi.ts'
 import type { TemporalAntialiasing } from './temporalAntialiasing.ts'
 import { executionOf } from './waveOps.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
-/** `make` applied to an analysis once: the same analysis gives the same object, so that an image
- *  allocates none. */
+/** `make` applied to an analysis once (`entryOf`): the same analysis gives the same object, so
+ *  that an image allocates none. */
 const madeOnce = (make: (work: AnalysisWork) => AnalysisWork) => {
   const made = new WeakMap<AnalysisWork, AnalysisWork>()
-  return (work: AnalysisWork) => {
-    let other = made.get(work)
-    if (!other) made.set(work, (other = make(work)))
-    return other
-  }
+  return (work: AnalysisWork) => entryOf(made, work, make)
 }
 
 /** The analyses of a level without the flicker measure: a flicker period of 0 runs none. */
