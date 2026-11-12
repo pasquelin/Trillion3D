@@ -37,3 +37,10 @@ export function captureSlotFreed(rt: {
   capture.slotWanted = false
   rt.run.gate.resourcesChanged(CAUSE.captureDue)
 }
+
+/** Whether an engine capture refused with `error` is asked again at a later look, the one rule of
+ *  the sky light's scene and the reflection captures: the slot held by another capture
+ *  (`SURFACE_CAPTURE_BUSY`), whose release draws the views (`captureSlotFreed`), or nothing the
+ *  engine can draw yet (`CAPTURE_NOT_READY`), what readies it drawing the views as it lands. */
+export const retryable = (error: unknown) =>
+  error instanceof Error && /^(SURFACE_CAPTURE_BUSY|CAPTURE_NOT_READY)/.test(error.message)

@@ -4,6 +4,7 @@ import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import type { SkyLightPart } from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
 import type { ViewCamera } from '../../../camera/world.ts'
 import type { HdrViewsJob } from '../../../frame/io/hdrCapture.ts'
+import { retryable } from '../../../frame/io/captureSlot.ts'
 import type { ViewOverrides } from '../../../frame/backend/state/viewOverrides.ts'
 import { copyBlockGroup, copyFacePass, createCopyWords } from './captureCopy.ts'
 import type { SkyLightInputs } from './captureInputs.ts'
@@ -116,10 +117,6 @@ function copyFace(
     scale: [drawn[0] / allocated[0], drawn[1] / allocated[1], 1, 1],
   })
 }
-
-/** A capture the engine could not start yet: it is asked again at the next look. */
-const retryable = (error: unknown) =>
-  error instanceof Error && /^(SURFACE_CAPTURE_BUSY|CAPTURE_NOT_READY)/.test(error.message)
 
 /** What a scene capture holds between its calls. */
 interface SceneHolds extends CopyHolds {
