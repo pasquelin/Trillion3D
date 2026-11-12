@@ -54,7 +54,7 @@ import { setViewOriginCast } from '../../lighting/shadows/vsm/frame/vsmViewOrigi
 import type { GpuDeviceClaim } from '../../gpu/core/deviceOwners.ts'
 import type { WorldCells } from '../../geometry/dag/worlds/worldCells.ts'
 import { holdsWebgpuFrame, pendingWebgpuFrame, skipsWebgpuFrame } from '../loop/interactiveFrame.ts'
-import { dropHeld } from '../loop/slot.ts'
+import { dropOwed } from '../loop/slot.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { setMainRenderScale } from './state/renderScale.ts'
 import { standReference } from '../reference/referenceStand.ts'
@@ -184,7 +184,7 @@ export function disposeSession(rt: WebgpuPagesRuntime, session: PagesSession) {
   session.claim?.release()
   markWebgpuLost(rt)
   // A frame holding its submit for its slot is dropped unsent: its encoder holds nothing past it.
-  dropHeld(rt)
+  dropOwed(rt)
   return (session.closing ??= (
     setup.preparing
       ? setup.preparing.then(
