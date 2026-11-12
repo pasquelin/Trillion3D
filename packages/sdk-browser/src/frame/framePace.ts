@@ -41,8 +41,8 @@ const slowest = (period: number) => Math.max(1, Math.floor((PAUSE_MS - 1e-6) / p
  * the next tick (`loop/slot.ts`), its CPU time spent while it waits — where the main view's image
  * is the only one the loop draws (`alone`). Never a second refresh: one frame holds at most. The
  * pace takes the least spacing that holds, a later delay only where it saves a margin
- * (`choose`), and keeps it while it holds with no margin (`holds`): the delay turns only through
- * that band, never to and fro at a crossing (`better`).
+ * (`choose`), and keeps it while it holds with no margin but its images' presents (`holds`): the
+ * delay turns only through that band, never to and fro at a crossing (`better`).
  *
  * Over the last `SAMPLE_MS` of drawn frames (`framePaceWindow.ts`): each frame's GPU time and the
  * CPU time of the engine's image — the two overlap, frame n+1 encoded while the GPU runs frame n

@@ -6,12 +6,15 @@ and the frames' own cost space them: a scene the device cannot draw on every tic
 order (2.25 ticks: 2, 2, 2, 3), each image shown a fixed number of ticks after its frame began.
 The 1 ms of margin assumes an image is shown at the first vsync after its work and its present's
 copy end on the device — no compositor deadline before that vsync, the copy within the margin; a
-device proof that sees images a tick late on time by this rule says the margin is too short.
+device proof that sees images a tick late on time by this rule says the margin is too short. Each
+copy is a quarter of it, and the device runs it before the next frame's work: a run of more than
+four frames queued on one another — short intervals in a row — owes each of its copies, so the
+spacing is sized by the run's last image, not by the cycle's mean.
 The pace takes the least spacing whose every image is shown on time at one delay: `ceil(s)` ticks
 on, or a tick later — at the next frame's tick for a whole spacing; for a fraction, a frame begun
 before the last image went on the canvas holding its work till that present, while the main view
 is the only view drawn — where that shows 3 % more images at least. It keeps it while it holds
-with no margin, so the delay turns only past a 1-ms band, never to and fro. Its costs are read
+with no margin but its copies, so the delay turns only past that band, never to and fro. Its costs are read
 without the costliest of two seconds: one heavy image moves nothing; a rise is followed within two
 samples, a fall once the costlier ones leave the two seconds. A loop on time at every tick
 is never slowed on its costs; more than a tenth of two seconds of frames late slow it, in one step,
