@@ -62,6 +62,22 @@ test('sampled textures notify material wearers while bookkeeping and disposal st
   assert.equal(writes, 3)
 })
 
+test('a number, a flag or a name written as the material holds it tells no wearer; another value does', () => {
+  const material = new Material('meshStandard', { roughness: 0.4 })
+  let writes = 0
+  material._listeners.subscribe(() => writes++)
+  const version = material.version
+  material.roughness = 0.4
+  material.transparent = false
+  material.side = 'front'
+  assert.equal(writes, 0, 'as it is: no wearer told')
+  assert.equal(material.version, version, 'as it is: no revision')
+  material.roughness = 0.5
+  assert.equal(writes, 1, 'another value: told once')
+  material.needsUpdate = true
+  assert.equal(writes, 2, 'the explicit change is told as ever')
+})
+
 test('cloned materials own revisions, callbacks and color channels independently', () => {
   const source = new Material('meshPhong', { specular: new Color([0.2, 0.3, 0.4]) })
   let sourceChanges = 0,
