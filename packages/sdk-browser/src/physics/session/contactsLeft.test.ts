@@ -7,7 +7,7 @@
 // go of in its own `enter` handler — is told it left what it touched, once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EVENT } from '../../../../sdk-core/src/physics/layout.ts'
+import { EVENT, EVENT_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
 import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
@@ -26,15 +26,22 @@ function crate(world: World) {
   return mesh
 }
 
-/** A tick of the running session's worker in which `a`'s body, as it stands, begins to touch
- *  `b`'s. */
-function meet(world: World, a: Mesh, b: Mesh) {
+/** A tick of the running session's worker telling `records` in order: each a contact's kind
+ *  (`EVENT`) and its two bodies, named by their engine ids as they stand before the tick. */
+function contacts(world: World, records: [number, Mesh, Mesh][]) {
   const { physics, workers } = world
   const session = physics.session()!
   const words = new Uint32Array(resultWords(physics.budget))
-  words.set([EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)], eventsAt(physics.budget))
-  workers.at(-1)!.onmessage({ data: { ...idleTick, buffer: words.buffer, events: 1 } })
+  records.forEach(([kind, a, b], r) => {
+    const at = eventsAt(physics.budget) + r * EVENT_WORDS
+    words.set([kind, session.engineIdOf(a), session.engineIdOf(b)], at)
+  })
+  const events = records.length
+  workers.at(-1)!.onmessage({ data: { ...idleTick, buffer: words.buffer, events } })
 }
+
+/** A tick in which `a`'s body, as it stands, begins to touch `b`'s. */
+const meet = (world: World, a: Mesh, b: Mesh) => contacts(world, [[EVENT.begin, a, b]])
 
 test('a listening body whose physics is cleared or replaced while it touches: the physics that heard enter hears leave, and the frames go on', async () => {
   for (const replace of [false, true]) {
@@ -84,6 +91,44 @@ test('a listening body whose own enter handler clears its physics: the tick ends
     assert.equal(world.physics.handle.error, null)
   } finally {
     world.restore()
+  }
+})
+
+// Each record names its bodies afresh (`physicsOf`): the second of the tick is read after the
+// first one's handlers ran, so it alone tells "the physics its body was made with" from "the
+// mesh's physics now".
+test('a tick of several records for a listening body whose first enter handler clears or replaces its physics: the physics its body was made with hears the rest of that tick and its leave, the new one nothing', async () => {
+  for (const replace of [false, true]) {
+    const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
+    try {
+      const [a, b, c] = [crate(world), crate(world), crate(world)]
+      const heard: string[] = []
+      const named = (other: unknown) => (other === b ? 'b' : other === c ? 'c' : String(other))
+      const replaced = replace ? new ObjectPhysics('dynamic') : null
+      for (const name of ['enter', 'contact', 'leave'] as const) {
+        a.physics!.on(name, ({ other }) => heard.push(`${name} ${named(other)}`))
+        replaced?.on(name, () => heard.push(`${name} told the new physics`))
+      }
+      a.physics!.on('enter', () => void (a.physics = replaced))
+      world.frame(1 / 60)
+      const handed = () => world.sent.filter(({ message }) => message.type === 'buffer').length
+      const before = handed()
+      // It meets b and c at once, and leaves b again, in one tick.
+      contacts(world, [
+        [EVENT.begin, a, b],
+        [EVENT.begin, a, c],
+        [EVENT.end, a, b],
+      ])
+      const how = replace ? 'replaced' : 'cleared'
+      assert.equal(handed(), before + 1, `${how}: its tick’s buffer handed back`)
+      const told = ['enter b', 'contact b', 'enter c', 'contact c', 'leave b']
+      assert.deepEqual(heard, told, `${how}: the tick told whole`)
+      world.frame(1 / 60)
+      assert.deepEqual(heard, [...told, 'leave c'], `${how}: its leave`)
+      assert.equal(world.physics.handle.error, null, how)
+    } finally {
+      world.restore()
+    }
   }
 })
 
