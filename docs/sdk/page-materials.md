@@ -35,6 +35,18 @@ no rows place (a node of a scene file opened without a world), one whose primiti
 into the blended pass moved out of it, or a session whose blend pass was refused. A move the device refuses while the drawables join keeps their old pass and is said on the
 engine's diagnostic channel (`onDiagnostic`, phase `material-class-move`).
 
+A copy left behind is kept until the session reopens, neither drawn nor deformed. It holds
+no page bytes — it reads the drawable's pages —, but per page a page record and a 52-byte cluster
+record, and per placement a 48-byte placement record; a blended copy adds per placement a 184-byte
+item (its 112-byte record and 72-byte key) and per page a transparent entry, 24 bytes on the CPU
+and about 100 on the GPU, each placement's entries rounded up to 64. Each image, the cut skips its
+placements, one read each; while another blended drawable is drawn, the transparent pass's
+compaction counts its entries, one GPU thread each, and its order skips its items. With no blended
+drawable left drawn, the transparent pass encodes nothing, as in a session that never held one. A
+blended copy is kept per material: a drawable given N blended created materials (`assignMaterial`)
+keeps up to N, and one given back draws its copy again. To try many looks on a blended drawable,
+write one created material (`world.setMaterial`): a write of values never adds a copy.
+
 ```ts
 const [glass] = world.materials().filter((m) => m.name === 'Window')
 world.setMaterial(glass.id, { alphaMode: 'blend', opacity: 0.4 }) // drawn blended once joined
