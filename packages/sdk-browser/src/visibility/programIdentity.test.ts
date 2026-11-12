@@ -7,7 +7,7 @@
 // by a one-off run of the same calls; a deliberate change of one of these texts takes a new digest.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { textsDigest } from '../gpu/core/textsDigest.fixture.ts'
 import { decodePlanSource, decodeSource } from './decode/decodeWgsl.ts'
 import { binsSource } from './bins/binsWgsl.ts'
 import { measureSource } from '../geometry/dag/info/measureWgsl.ts'
@@ -22,13 +22,6 @@ import { SHADE_SHADER } from './shader/shadeWgsl.ts'
 import { VIS_SHADER } from './shader/visShader.fixture.ts'
 import { maskGraphSets } from '../gpu/core/engineShaders.mask.fixture.ts'
 import { CUSTOM_DEPTH_SHADERS } from '../gpu/core/engineShaders.customDepth.fixture.ts'
-
-/** One digest of `texts`, each closed by a zero. */
-const digest = (texts: string[]) => {
-  const hash = createHash('sha256')
-  for (const text of texts) hash.update(text).update('\0')
-  return hash.digest('hex')
-}
 
 /** Develop's digests of the same texts, printed there. */
 const DEVELOP = {
@@ -72,12 +65,12 @@ test('the visibility’s programs of a session that draws no copy are develop’
   ]
   assert.deepEqual(
     {
-      decode: digest([decodeSource(), decodePlanSource()]),
-      bins: digest([binsSource(1), binsSource(3)]),
-      raster: digest(raster),
-      tessellation: digest(tessellation),
-      shade: digest(shade),
-      customDepth: digest(Object.values(CUSTOM_DEPTH_SHADERS)),
+      decode: textsDigest([decodeSource(), decodePlanSource()]),
+      bins: textsDigest([binsSource(1), binsSource(3)]),
+      raster: textsDigest(raster),
+      tessellation: textsDigest(tessellation),
+      shade: textsDigest(shade),
+      customDepth: textsDigest(Object.values(CUSTOM_DEPTH_SHADERS)),
     },
     DEVELOP,
   )

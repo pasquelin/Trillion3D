@@ -1,25 +1,18 @@
 // The path tracer's programs of a session that draws no copy of a model's instances are develop's
 // texts, byte for byte: the trace and the finish, with and without clouds, the finish with the
-// weight of a closure chosen too, the shade of a hit with no graph, and the programs the copies never
-// touched — accumulation, arguments, air depth, light grid, sky table. Each digest is develop's, printed there by a one-off
-// run of the same calls; a deliberate change of one of these texts takes a new digest.
-// The copies' variants are other texts, which name the copies' words.
+// weight of a closure chosen too, the shade of a hit with no graph, and the programs that hold
+// nothing of a copy — accumulation, arguments, air depth, light grid, sky table. Each digest is
+// develop's, printed there by a one-off run of the same calls; a deliberate change of one of these
+// texts takes a new digest. The copies' variants are other texts, which name the copies' words.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { textsDigest } from '../../gpu/core/textsDigest.fixture.ts'
 import { PT_ACCUMULATE_WGSL } from './accumulateProgram.ts'
 import { PT_AIR_DEPTH_WGSL } from './airDepthWgsl.ts'
 import { PT_ARGS_WGSL } from './argsProgram.ts'
 import { PT_GRID_BUILD_WGSL, PT_SKY_BUILD_WGSL } from './buildPrograms.ts'
 import { shadeHitProgram } from './shadeHitWgsl.ts'
 import { ptFinishProgram, ptTraceProgram } from './traceProgram.ts'
-
-/** One digest of `texts`, each closed by a zero. */
-const digest = (texts: string[]) => {
-  const hash = createHash('sha256')
-  for (const text of texts) hash.update(text).update('\0')
-  return hash.digest('hex')
-}
 
 const BOTH = [false, true]
 
@@ -44,10 +37,10 @@ test('the path tracer’s programs of a session that draws no copy are develop�
   ]
   assert.deepEqual(
     {
-      trace: digest(BOTH.map((clouds) => ptTraceProgram(undefined, clouds))),
-      finish: digest(finishes),
-      shade: digest(BOTH.map((weighted) => shadeHitProgram(undefined, weighted))),
-      others: digest(others),
+      trace: textsDigest(BOTH.map((clouds) => ptTraceProgram(undefined, clouds))),
+      finish: textsDigest(finishes),
+      shade: textsDigest(BOTH.map((weighted) => shadeHitProgram(undefined, weighted))),
+      others: textsDigest(others),
     },
     DEVELOP,
   )
