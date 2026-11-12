@@ -241,7 +241,7 @@ export const waterDepthPrepassWanted = (rt: WebgpuPagesRuntime) =>
 
 /** Whether the programs keep the sun apart from the rest of the water's light: either project switch that
  *  asks for the separated term (`singleLayerWaterShadersSupportDistanceFieldShadow`,
- *  `singleLayerWaterShadersSupportVsmFiltering`), read when the session opens. */
+ *  `singleLayerWaterShadersSupportVsmFiltering`), read when the session opens, a later write refused by name. */
 export const waterSeparates = (rt: {
   context: Parameters<typeof readSingleLayerWaterSetting>[0]['context']
 }) =>
