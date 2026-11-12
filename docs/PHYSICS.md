@@ -611,7 +611,8 @@ by member, whole, by name or at `createWorld`, before any session reads it. Defa
 ## Compiled models
 
 A model loaded by `scene.load()` collides with its own triangles (cook: `physics.json`,
-[FORMAT.md](FORMAT.md)); tiles stream in around every moving body — as far as the shape it collides
+[FORMAT.md](FORMAT.md)); tiles stream in around every dynamic body (a kinematic one, which goes
+where the page drives it, wants none: `moversOf`) — as far as the shape it collides
 with reaches from its origin, a group's declared one too, plus a second of its travel
 (`bodyReach.test.ts`) — and the eye — the pawn in hand's
 (Unreal's view target's eyes), else the camera — up to simulation range, nearest first, within half of `budget.physics.memoryBytes`. Other format or engine-build cook:
