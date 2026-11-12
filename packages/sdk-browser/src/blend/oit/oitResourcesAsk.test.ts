@@ -1,9 +1,60 @@
-// The sorted translucency buffers asked of the device: awaited by the frame, refused, given back during the ask.
+// The sorted translucency buffers asked of the device: awaited by the frame, refused, given back during the ask. After the session's first image
+// neither they nor the combination's pipelines hold a frame: the layers are drawn blended until they land.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dropSubmitted } from '../../gpu/core/frameRetire.ts'
-import { disposeOit, oitBuffersAwaited, oitBuffersOf, type OitBuffers } from './oitResources.ts'
+import {
+  disposeOit,
+  oitBuffersAwaited,
+  oitBuffersOf,
+  oitCombineCompiled,
+  type OitBuffers,
+} from './oitResources.ts'
 import { PIXELS, SAMPLES, headsOf, session, settle, started } from './oitResources.fixture.ts'
+import {
+  heldCompiles,
+  noteFirstImage,
+  pipelinesSettled,
+} from '../../lighting/deferred/compileLedger.ts'
+import { OIT_COMBINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+
+test('the first buffers asked after the session’s first image hold no frame: the layers are drawn blended until they land', async () => {
+  const s = session(Infinity)
+  try {
+    noteFirstImage(s.gpu.device)
+    const encoder = s.encode()
+    assert.equal(
+      oitBuffersOf(s.gpu.device, s.owner, encoder, PIXELS, SAMPLES, s.diagnose),
+      undefined,
+      'asked: none yet, the layers drawn blended',
+    )
+    assert.equal(oitBuffersAwaited(s.owner), undefined, 'no frame waits for them')
+    await settle()
+    dropSubmitted(encoder)
+    assert.ok(await s.image(), 'landed: the next image sorts')
+  } finally {
+    s.finish()
+  }
+})
+
+test('the combination asked after the session’s first image holds no frame: the layers are drawn blended until it lands', async () => {
+  const { device } = fakeDevice()
+  noteFirstImage(device)
+  const waited = () => heldCompiles(device).filter((label) => label === OIT_COMBINE_PASS)
+  assert.equal(oitCombineCompiled(device), false, 'compiling: nothing composed')
+  assert.deepEqual(waited(), [], 'no frame waits for it')
+  await pipelinesSettled(device)
+  assert.equal(oitCombineCompiled(device), true, 'landed')
+  // Before a session's first image it is asked, that image waiting for it, sorted.
+  const loading = fakeDevice().device
+  assert.equal(oitCombineCompiled(loading), false)
+  assert.ok(
+    heldCompiles(loading).some((label) => label === OIT_COMBINE_PASS),
+    'the first image waits for it',
+  )
+  await pipelinesSettled(loading)
+})
 
 test('the first buffers are waited for by the frame while they are asked, and not once granted or refused', async () => {
   const s = session(Infinity)

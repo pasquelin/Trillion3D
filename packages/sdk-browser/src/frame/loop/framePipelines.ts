@@ -10,7 +10,7 @@ import { askRootPasses, startRootPasses } from '../../placement/roots/rootPasses
 import { askBlendReach } from '../../blend/askReach.ts'
 import { startFrontStages } from '../../blend/frontPass.ts'
 import { startObjectShadowStage } from '../../blend/objectShadow/objectShadowDraw.ts'
-import { askOit } from '../../blend/oit/oitPass.ts'
+import { askOit, startOitStages } from '../../blend/oit/oitPass.ts'
 import { askEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import { wantsEmissiveAo } from '../prepare/emissiveAoLayer.ts'
 import { askLobedPrograms, planLitTables, startLobedProgram } from '../prepare/contractLight.ts'
@@ -284,11 +284,12 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
  * The programs no frame waits for that the options and the scene's content reach — the classes the
  * surface cache's capture shades with, the displaced classes of the scene's displaced surfaces, the
  * lobed lit program of its lobed surfaces, the front stages of its transparents and the depth stage
- * of their object shadows, the temporal pass's steps over smaller translucency, the water's subgroup
- * tile list, the kernels of the tree the cut follows, the root boxes kernel and the composition's
- * kernels whatever the scene holds —, started after every program a frame binds was asked: by each
- * frame entry, and by prepare once those the first image binds landed (`finishPreparation`), so
- * they never delay it; the image that first needs one finds it made.
+ * of their object shadows, the sorted translucency's combination where the project sorts it, the
+ * temporal pass's steps over smaller translucency, the water's subgroup tile list, the kernels of
+ * the tree the cut follows, the root boxes kernel and the composition's kernels whatever the scene
+ * holds —, started after every program a frame binds was asked: by each frame entry, and by prepare
+ * once those the first image binds landed (`finishPreparation`), so they never delay it; the image
+ * that first needs one finds it made.
  */
 export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device
@@ -304,6 +305,7 @@ export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   startLobedProgram(rt)
   startFrontStages(rt)
   startObjectShadowStage(rt)
+  startOitStages(rt, device)
   startTaaReach(rt, device)
   startWaterWaved(rt, device)
 }

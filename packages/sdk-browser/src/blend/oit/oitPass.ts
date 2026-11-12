@@ -1,7 +1,7 @@
 import { layersDepth, layersSize } from '../reducedView.ts'
 import { foldOitDepth, foldedDepthPublished } from '../objectShadow/objectShadowSelf.ts'
 import { foldsDepth as readFoldsDepth } from '../../gpu/core/objectShadowRead.ts'
-import { depthFoldReady } from '../objectShadow/objectShadowDepthFold.ts'
+import { depthFoldReady, startDepthFold } from '../objectShadow/objectShadowDepthFold.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
@@ -26,6 +26,7 @@ import {
   oitCombinePipelines,
   oitCombineCompiled,
   oitPassGroups,
+  startOitCombine,
   type OitBuffers,
 } from './oitResources.ts'
 
@@ -69,9 +70,21 @@ const oitAsked = (rt: WebgpuPagesRuntime) =>
   read(rt, 'oitSortedPixelsEnable') && (read(rt, 'oitPassType') & OIT_PASS_SEPARATE) !== 0
 
 /**
+ * By each frame entry, and by prepare once the first image's programs landed (`startProgramsAhead`): where the session's programs collect the layers a pixel sorts — the
+ * project's switch (`oitSortedPixels`), read once at open —, the combination's pipelines, and the pass that folds the depth into the packed table where the device binds it
+ * there (`foldsDepth`), started with what no frame waits for: the first transparent, at load or brought after the first image, finds them made.
+ */
+export function startOitStages(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (!rt.vis.blendPipelines?.oit) return
+  startOitCombine(device)
+  if (foldsDepth(rt)) startDepthFold(device)
+}
+
+/**
  * At a frame's entry, the sorted translucency's first buffers asked of the device where the image will sort (`prepareOit`'s conditions that are known before the draw: the setting, the
- * stage compiled, a layer among the items, the targets made), so the frame that discovers the need is held on the answer (`deviceAnswer`) like those after it. The display filter is
- * known at the draw alone: the buffers asked for an image it filters are kept for the next one that sorts.
+ * stage compiled, a layer among the items, the targets made), so that before the session's first image the frame that discovers the need is held on the answer (`deviceAnswer`)
+ * like those after it; after it no frame is held, the layers drawn blended until the combination and the buffers landed (`oitCombineCompiled`, `oitBuffersAwaited`). The display
+ * filter is known at the draw alone: the buffers asked for an image it filters are kept for the next one that sorts.
  */
 export function askOit(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu } = rt
