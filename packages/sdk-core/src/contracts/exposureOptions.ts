@@ -206,7 +206,7 @@ export const EXPOSURE_RULES = /* @__PURE__ */ (() =>
     exposureBlackBucketWeight: number('exposureBlackBucketWeight', 0, [0, 1]),
     /** How a pixel's luminance is read for the histogram: 'uniform' the mean of its three channels,
      *  'ntsc' the legacy video weights, 'workingSpace' the weights of the sRGB primaries. Takes one
-     *  of 'uniform', 'ntsc', 'workingSpace'. @defaultValue 'uniform' */
+     *  of 'uniform', 'ntsc', 'workingSpace'. @defaultValue "uniform" */
     exposureLuminanceMethod: choice(
       'exposureLuminanceMethod',
       'uniform',
@@ -232,7 +232,7 @@ export const EXPOSURE_RULES = /* @__PURE__ */ (() =>
      *  coarse grid of the image, a sixty-fourth of its size on each axis, a cheaper measure that
      *  the metering mask weighs, 'manual' no measure: the exposure is the camera's, from its
      *  settings and the bias. Takes one of 'histogram', 'basic', 'manual'. @defaultValue
-     *  'histogram' */
+     *  "histogram" */
     exposureMethod: choice('exposureMethod', 'histogram', EXPOSURE_METHODS),
     /** Where the method is 'manual': true takes the exposure from the camera's aperture (the depth
      *  of field's, f/4 where there is none), exposureCameraShutterSpeed and exposureCameraIso,

@@ -63,7 +63,7 @@ export const LIGHT_CONTACT_SHADOW_RULES = /* @__PURE__ */ (() =>
     /** Whether this light's shadow is found by rays through the scene's triangles instead of its
      *  shadow maps: 'disabled' never, 'useProjectSetting' (the default) where the view's
      *  rayTracedShadows is on, 'enabled' always. Takes one of 'disabled', 'useProjectSetting',
-     *  'enabled'. @defaultValue 'useProjectSetting' */
+     *  'enabled'. @defaultValue "useProjectSetting" */
     castRayTracedShadow: choice(
       'castRayTracedShadow',
       'useProjectSetting',

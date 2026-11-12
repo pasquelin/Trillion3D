@@ -401,7 +401,7 @@ export const HLOD_SHAPE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** What the mesh keeps of its shape as its DAG is built: none, or area, its simplification
      *  keeping the area its border loses; voxels far away are a voxel layer's (default none). Takes
-     *  one of 'none', 'area'. @defaultValue 'none' */
+     *  one of 'none', 'area'. @defaultValue "none" */
     [VOXELIZE_EXTRA]: choiceSetting(VOXELIZE_EXTRA, 'none', HLOD_SHAPE_PRESERVATIONS),
     /** A collapse costs at least the square of each edge it makes over this bound, in units where
      *  the group's mean triangle is a quarter to a half of a unit across, so no long sliver

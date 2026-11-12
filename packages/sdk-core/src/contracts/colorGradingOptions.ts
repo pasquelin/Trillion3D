@@ -334,7 +334,7 @@ export const COLOR_GRADING_RULES = /* @__PURE__ */ (() => ({
     /** How the scene's 'filmic' display curve turns light into colour: 'filmic' (default), the film
      *  curve; or 'standardAces', the standard output transform of the film industry's colour
      *  system, which the film curve's settings, the correction's polynomial and the display gamma's
-     *  ratio do not shape. Takes one of 'filmic', 'standardAces'. @defaultValue 'filmic' */
+     *  ratio do not shape. Takes one of 'filmic', 'standardAces'. @defaultValue "filmic" */
     tonemappingMethod: choice('tonemappingMethod', 'filmic', TONEMAPPING_METHODS),
     /** The factor the light is multiplied by before the standard output transform, from 0 (default
      *  1.5); only the method 'standardAces' reads it. Takes a finite number of at least 0.
@@ -375,7 +375,7 @@ export const COLOR_GRADING_RULES = /* @__PURE__ */ (() => ({
     /** How whiteTemperature and whiteTint are read: 'whiteBalance' (default), the white the scene
      *  was lit by, which is taken to white; or 'colorTemperature', the colour of the light the
      *  image is turned toward. Takes one of 'whiteBalance', 'colorTemperature'. @defaultValue
-     *  'whiteBalance' */
+     *  "whiteBalance" */
     temperatureType: choice('temperatureType', 'whiteBalance', TEMPERATURE_TYPES),
     /** The white balance's temperature in kelvins (default 6500, which with a tint of 0 leaves the
      *  light as it is). @defaultValue 6500 */
@@ -416,7 +416,7 @@ export const COLOR_GRADING_RULES = /* @__PURE__ */ (() => ({
     /** The curve that takes the display-linear colour to its value: 'default' (default), the
      *  method's own — sRGB for the film curve, the power 2.4 for 'standardAces' —, 'srgb', or
      *  'bt1886', the power 2.4 of a studio display. Takes one of 'default', 'srgb', 'bt1886'.
-     *  @defaultValue 'default' */
+     *  @defaultValue "default" */
     sdrInverseEotf: choice('sdrInverseEotf', 'default', SDR_EOTFS),
     /** The texels a side of the cube the colour is baked into once and every pixel reads (default
      *  32), a whole number from 2: a larger cube follows the curve more closely, costs more to bake
@@ -426,7 +426,7 @@ export const COLOR_GRADING_RULES = /* @__PURE__ */ (() => ({
     lutSize: integer('lutSize', 32, [2, INT32_RANGE[1]]),
     /** How a light addresses the cube: 'log' (default), by its logarithm, or 'pq', by the
      *  perceptual quantizer of a high-range display. Takes one of 'log', 'pq'. @defaultValue
-     *  'log' */
+     *  "log" */
     lutShaper: choice('lutShaper', 'log', LUT_SHAPERS),
   }),
   ...GRADE_RULES,

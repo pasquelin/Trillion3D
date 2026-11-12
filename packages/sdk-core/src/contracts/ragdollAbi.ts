@@ -55,7 +55,7 @@ export const RAGDOLL_RULES = /* @__PURE__ */ (() =>
     minVertices: integerSetting('minVertices', 8, [1, 1000000]),
     /** Which bones a vertex counts for: 'dominant', the bone of its largest weight, or 'any', every
      *  bone weighting it (Unreal's VertWeight; default 'dominant'). Takes one of 'dominant', 'any'.
-     *  @defaultValue 'dominant' */
+     *  @defaultValue "dominant" */
     vertexWeight: choiceSetting('vertexWeight', 'dominant', RAGDOLL_VERTEX_WEIGHTS),
     /** Whether every bone with a vertex makes a part, none joined to its parent — fingers, toes,
      *  eyes and helper bones still give theirs away (Unreal's bBodyForAll; default false).

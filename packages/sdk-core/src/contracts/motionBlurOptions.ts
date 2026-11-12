@@ -87,7 +87,7 @@ export const MOTION_BLUR_RULES = /* @__PURE__ */ (() =>
     /** The quality of the motion blur, which fixes how many samples a pixel gathers along its
      *  streak: off draws none, low 4, medium 8, high 12, veryHigh 16 (veryHigh the default). Takes
      *  one of 'off', 'low', 'medium', 'high', 'veryHigh', true or false. @defaultValue
-     *  'veryHigh' */
+     *  "veryHigh" */
     motionBlurQuality: choiceSetting('motionBlurQuality', 'veryHigh', MOTION_BLUR_LEVELS),
     /** Whether a tile whose streak is longer, in pixels, than the samples a pixel takes is gathered
      *  at half the resolution of the image; false by default. @defaultValue false */

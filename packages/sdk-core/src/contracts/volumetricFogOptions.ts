@@ -162,7 +162,7 @@ export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
     /** The quality of the fog's volume, which fixes its grid: off draws none (the analytic fog
      *  alone); low cells of 16 pixels, 64 slices deep, 4 lighting samples where a cell has no
      *  history; high, the default, 8 pixels, 128 slices, 4 samples; ultra 4 pixels, 128 slices, 16
-     *  samples. Takes one of 'off', 'low', 'high', 'ultra', true or false. @defaultValue 'high' */
+     *  samples. Takes one of 'off', 'low', 'high', 'ultra', true or false. @defaultValue "high" */
     volumetricFogQuality: choice(
       'volumetricFogQuality',
       DEFAULT_VOLUMETRIC_FOG_LEVEL,
@@ -170,7 +170,7 @@ export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
     ),
     /** How a surface reads the fog's volume: trilinear, one read; bicubic, a cubic B-spline across
      *  the screen from four reads; tricubic, across the depth too from eight. Takes one of
-     *  'trilinear', 'bicubic', 'tricubic'. @defaultValue 'trilinear' */
+     *  'trilinear', 'bicubic', 'tricubic'. @defaultValue "trilinear" */
     volumetricFogReadFilter: choice('volumetricFogReadFilter', 'trilinear', VOLUMETRIC_FOG_FILTERS),
     /** Whether the fog's volume of the image before is blended into this one, so that the samples
      *  of many images average: smoother, at the cost of some lag on a light that moves.
@@ -306,7 +306,7 @@ export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
      *  auto, the default, when the scene's fog asks for the screen-space scattering
      *  (heightFog.screenSpaceScattering) and fogScreenSpaceScattering is on; off never; on always,
      *  the fog then drawn without the blur. Takes one of 'auto', 'off', 'on'. @defaultValue
-     *  'auto' */
+     *  "auto" */
     fogSeparateComposition: choice('fogSeparateComposition', 'auto', FOG_SEPARATE_COMPOSITION),
     /** Whether the screen-space scattering of the fog is allowed, on by default: the fog is blurred
      *  in the plane of the screen, with the part of the lit image its scene-colour amount names, to
