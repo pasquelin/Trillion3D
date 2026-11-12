@@ -1,6 +1,7 @@
 // The cutout is the hard threshold in every raster and every image. A stippled threshold would turn
 // the leaves of a still, temporally antialiased image into blotches; nothing reads a stipple word.
-// The camera's passes, a pixel finer than its texels among them: `cutoutPasses.test.ts`.
+// The camera's passes, a pixel finer than its texels among them: `cutoutPasses.test.ts`. A graph's
+// mask reads what a drawn copy of a model's instances carries, as masked foliage fades.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maskKeepWgsl } from './pageWgsl.ts'
@@ -17,6 +18,8 @@ import { DITHER_MODEL_BIT } from '../../materials/surface/surfaceModelWord.ts'
 import { VIS_BINDINGS } from '../../gpu/bind/bindLayout.ts'
 import type { PixelProgram } from '../../materials/graph/pixelProgram.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
+import { toHalf } from '../../../../math/src/float/half.ts'
 
 test('the cutout is the hard threshold: the mask test, with the dash, vertex alpha and opacity', () => {
   // The mask test reads `maskAlpha(...)>=m.cut` after the flag test, its surface's record read
@@ -56,11 +59,14 @@ test('every raster calls it as before the stipple, and no shader reads a stipple
     assert.doesNotMatch(source, /stipple/i, name)
 })
 
-/** The graph of a mask that is the first texture coordinate's u: kept past the clip value. */
-function rampMask() {
+type Graph = ReturnType<typeof material.graph>
+
+/** The graph of a mask that is the first texture coordinate's u, or what `output` wires: kept past
+ *  the clip value. */
+function rampMask(output = (g: Graph) => g.componentMask(g.texCoord(0), 'r')) {
   const g = material.graph('surface')
   g.output('baseColor', g.constant(1, 0, 0))
-  g.output('opacityMask', g.componentMask(g.texCoord(0), 'r'))
+  g.output('opacityMask', output(g))
   const mask = graphRastersOf([{ graph: g }]).pixelPrograms[0]
   assert.ok(mask, 'the mask compiles')
   return mask
@@ -76,6 +82,10 @@ interface MaskWorld {
   realTime?: number
   frame?: number
   noise?: boolean
+  /** The drawn cluster's record past its flags and surface (a copy's random number and fade), and
+   *  the camera in the world. */
+  page?: object
+  eye?: readonly number[]
 }
 
 /** The blue noise the runs read: a number of the pixel and the frame, in tenths. */
@@ -92,6 +102,7 @@ function runMask(mask: PixelProgram, cut: number, world: MaskWorld = {}) {
     realTime = 0,
     frame = 0,
     noise = true,
+    eye = [0, 0, 0],
   } = world
   const keep = maskKeepWgsl(
     maskAlphaWgsl(false),
@@ -113,13 +124,13 @@ function runMask(mask: PixelProgram, cut: number, world: MaskWorld = {}) {
     maskAlpha: () => 1,
     graphFrame: {
       clock: [0, realTime, 0, 0],
-      eye: [0, 0, 0, noise ? 1 : 0],
+      eye: [...eye, noise ? 1 : 0],
       before: [0, 0, 0],
       frame,
     },
     blueNoiseScalar: noiseAt,
   })
-  const page = { flags: 128, material: 0 }
+  const page = { flags: 128, material: 0, ...world.page }
   return {
     at: (u: number, pixel = [-1, -1]) => run.maskKeepAt(page, [u, 0], 1, [0, 0], [0, 0], pixel),
     plain: (u: number) => run.maskKeep(page, [u, 0], 1, [0, 0], [0, 0]),
@@ -143,6 +154,27 @@ test('a graph mask cuts the row where its output is below the clip value, in the
   // A clip value of zero or below is a value: the mask is kept where it is not below it.
   assert.deepEqual([0.3, 0.5].map(runMask(mask, 0).plain), [true, true])
   assert.deepEqual([-0.3, 0.1].map(runMask(mask, -0.2).plain), [false, true])
+})
+
+test('a mask reads the drawn copy’s random number and fade from its record, the fade measured from the eye to its bounds', () => {
+  const random = rampMask((g) => g.perInstanceRandom())
+  const drawing = (value: number) => ({ page: { random: value, fade: 0 } })
+  assert.deepEqual(
+    [0.3, 0.7].map((value) => runMask(random, 0.5, drawing(value)).plain(0)),
+    [false, true],
+  )
+  // A copy whose bounds are centred 100 m along x, fading from 40 to 60 m: all of it left at 30 m
+  // from the eye, a quarter at 55 m; all of it at any distance with no fade.
+  const fading = rampMask((g) => g.perInstanceFadeAmount())
+  const page = {
+    random: 0,
+    fade: (toHalf(40) | (toHalf(1 / 20) << 16)) >>> 0,
+    world: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 100, 0, 0, 1]),
+    wpoCentre: [0, 0, 0],
+  }
+  const at = (metres: number, fade = page.fade) =>
+    runMask(fading, 0.5, { page: { ...page, fade }, eye: [100 + metres, 0, 0] }).plain(0)
+  assert.deepEqual([at(30), at(55), at(5000, 0)], [true, false, true])
 })
 
 test('the clip value is the one the material names, else its alpha test, else 0.3333', () => {

@@ -25,6 +25,24 @@ export function frameStart(): number {
   return typeof time === 'number' ? time : cpuNow()
 }
 
+/** `frameStart` written in `into[0]`, for a reader run every frame: a number a call returns is
+ *  boxed wherever the optimiser does not inline the call, one in a typed slot is not
+ *  (`docs/engine/rules-across-files.md`, "No garbage in a frame"). The timestamp goes to the slot
+ *  as it is read, never first held in a value that may be `undefined` too, which boxes it.
+ *  `frameStart` stays apart for the readers that keep the number or hand it on: the box a browser
+ *  makes of the timestamp passes through it as it is. */
+export function frameStartInto(into: Float64Array) {
+  const timeline = globalThis.document?.timeline
+  if (timeline) {
+    const time = timeline.currentTime
+    if (typeof time === 'number') {
+      into[0] = time
+      return
+    }
+  }
+  into[0] = cpuNow()
+}
+
 /** A timer that never holds a Node process open on its own; a browser has no such notion. */
 export function later(report: () => void, delayMs: number) {
   const timer = setTimeout(report, delayMs)

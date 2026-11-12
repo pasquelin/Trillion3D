@@ -3,6 +3,7 @@ import { OP } from '../layout.ts'
 import {
   PART_POSE_WORDS,
   RAGDOLL_DRIVE_FLOATS,
+  RAGDOLL_ACT_WORDS,
   RAGDOLL_DRIVE_PART_WORDS,
   RAGDOLL_LIMITS_PART_WORDS,
   RAGDOLL_PART_WORDS,
@@ -18,13 +19,16 @@ import {
 const HEAD_WORDS = 4
 const made = new Uint32Array(RAGDOLL_WORDS)
 const head = new Uint32Array(HEAD_WORDS)
-/** A target's, a weapon's and a shot's whole words, filled in place through their float views. */
+/** A target's, a weapon's, a shot's and an act's whole words, filled in place through their float
+ *  views. */
 const target = new Uint32Array(RAGDOLL_TARGET_WORDS),
   targetFloats = new Float32Array(target.buffer)
 const weapon = new Uint32Array(RAGDOLL_WEAPON_WORDS),
   weaponFloats = new Float32Array(weapon.buffer)
 const shot = new Uint32Array(RAGDOLL_SHOT_WORDS),
   shotFloats = new Float32Array(shot.buffer)
+const act = new Uint32Array(RAGDOLL_ACT_WORDS),
+  actFloats = new Float32Array(act.buffer)
 /** The support of a weapon no other hand holds. */
 const NO_SUPPORT: readonly number[] = [0, 0, 0]
 /** The reactions' slots of RAGDOLL_SHOT, between its impulse and its arms. */
@@ -166,4 +170,28 @@ export function writeRagdollTune(writer: CommandWriter, id: number, values: Floa
  *  holds per part its four limits and its soft limit (`RAGDOLL_LIMITS_PART_WORDS` floats). */
 export function writeRagdollLimits(writer: CommandWriter, id: number, limits: Float32Array) {
   writer.put(headOf(OP.ragdollLimits, id, limits.length / RAGDOLL_LIMITS_PART_WORDS, 0), limits)
+}
+
+/** What ragdoll `id` is asked to do (`ragdollLayout.ts` RAGDOLL_ACT): the act `kind`
+ *  (`RAGDOLL_ACT`) with its `flags` (`RAGDOLL_ACT_FLAG`), about the body of engine id `body` and
+ *  the part of rank `part` (`NO_INDEX`: none), its way or its point `at`, its `weight` and its own
+ *  `value`. */
+export function writeRagdollAct(
+  writer: CommandWriter,
+  id: number,
+  { kind, flags, body, part }: { kind: number; flags: number; body: number; part: number },
+  at: ArrayLike<number>,
+  weight: number,
+  value: number,
+) {
+  act[0] = OP.ragdollAct
+  act[1] = id
+  act[2] = kind
+  act[3] = flags
+  act[4] = body
+  act[5] = part
+  three(actFloats, 6, at)
+  actFloats[9] = weight
+  actFloats[10] = value
+  writer.put(act)
 }

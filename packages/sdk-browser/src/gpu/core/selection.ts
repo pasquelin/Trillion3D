@@ -245,6 +245,15 @@ export type GpuSelection = JoinedObject & {
   /** Whether a placement the cut holds names a draw distance: the casters and the rays take the
    *  draw distances only then. */
   readonly drawDistances: boolean
+  /** The session draws copies of models' instances that fade, their placements' records in
+   *  `records`: the cut culls such a copy at its whole copy's centre from the image its variant is
+   *  made on and the placement tree's leaves hold those centres (`../../geometry/dag/cutCopies.ts`),
+   *  its group following `records` when they are remade. */
+  drawCopies(records: GPUBuffer): void
+  /** Placement `w`'s record moved the point it is culled at by its draw distance (a copy that fades
+   *  took or left its fade group, or its copy's centre moved): its leaf of the placement tree is
+   *  written again before the next cut (`../../placement/tree/treeLeavesWgsl.ts`). */
+  cullPointMoved(w: number): void
   /** The bits of a view's filter (`SelectionUniforms.filter`) held in the cut's `work`, where its
    *  kernels and the sun's casters read them: the buffer and the word they start at, or none for
    *  a view that filters none (`../../geometry/dag/viewFilterRegion.ts`). */

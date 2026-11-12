@@ -152,7 +152,8 @@ interface Holder {
  * A crate of `mass` kg (5 by default) on a stand before its chest, gripped at its sides by `hands`
  * (both by default) at `strength`, then `frames` frames moved by `move(frame)` (counted from the
  * grip): frame by frame how far the crate has left its place in the right hand's frame, and its
- * height; its status's rises and falls.
+ * height; its status's rises and falls. Its sides stand 5 mm from the hands' faces, half of what a
+ * hand closes across: both hands close on it the step they are asked, however the body stands.
  */
 async function crateHeld(
   move: (frame: number, holder: Holder) => void,
@@ -161,7 +162,7 @@ async function crateHeld(
 ) {
   const { world, ragdoll, run, animate, hands: parts, meshes } = await holding()
   const { middle, gap } = betweenHands(ragdoll, parts)
-  const side = gap - 0.02,
+  const side = gap - 0.01,
     high = middle.y - side / 2
   const stand = block(world, [side, high, side], [middle.x, high / 2, middle.z])
   meshes.push(block(world, [side, side, side], middle.toArray(), mass))

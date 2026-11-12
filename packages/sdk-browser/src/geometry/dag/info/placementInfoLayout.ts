@@ -19,15 +19,23 @@ import {
  * `switches` the object's offset switches (`PLACEMENT_EVALUATE`, `PLACEMENT_VELOCITY`, its marks and
  * lighting channels) and, from
  * `PLACEMENT_HLOD_SHIFT`, the HLOD index the placement draws as (`drawnAsHlod`); `wpoDisableSq`,
- * `wpoCentre` and `wpoMost` the words of the object's offset (`../../rows/page/offsetRow.ts`);
+ * `wpoCentre` and `wpoMost` the words of the object's offset (`../../rows/page/offsetRow.ts`), the centre
+ * — of the whole copy's bounds, in its primitive's space (`PlacementRows.instanceData`) — written for
+ * a copy that fades, which the fade of each of its meshes is measured to as the reference measures it
+ * to an instance's `LocalBoundsCenter`;
  * `outputs` the first of the placement's deformed results in the outputs' buffer (two words a page
  * of the placement, `NO_OUTPUTS` for a placement that deforms none of its pages); `infoShift` what
  * a page's index adds to reach its cluster record, `pageBase` the packed rank of the placement's
  * first page (`DagCutLinks.pageBase`); `customDepth` the object's custom depth word (`customDepthWord`,
  * `../../../../../sdk-core/src/contracts/customDepthAbi.ts`): its request, stencil value and write mask, which the custom depth's emission reads
- * through the `placement` of a drawn cluster. It sits in the padding of the record, which does not grow.
+ * through the `placement` of a drawn cluster, and above them, from `PLACEMENT_FADE_SHIFT`, a copy's
+ * fade group (`perInstanceFadeAmount`): its object's fade parameters, the reference's
+ * `InstancingFadeOutParams` of a primitive, in the table the decode reads (`fades`,
+ * `../../../session/world/models/copyFades.ts`), 0 for none. `random` is the random number of a
+ * copy of a model's instances (`perInstanceRandom`, the reference's `PerInstanceRandom`), 0 for
+ * every other placement. Both sit in what the record held free: it does not grow.
  */
-export const PLACEMENT_INFO = fieldLayout('PlacementInfo', [
+const PLACEMENT_FIELDS = [
   ['deform', 'u32'],
   ['switches', 'u32'],
   ['wpoDisableSq', 'f32'],
@@ -37,7 +45,22 @@ export const PLACEMENT_INFO = fieldLayout('PlacementInfo', [
   ['infoShift', 'u32'],
   ['pageBase', 'u32'],
   ['customDepth', 'u32'],
+] as const
+
+/** The record, a copy's random number named, as a program that reads it declares it. */
+export const PLACEMENT_INFO = fieldLayout('PlacementInfo', [
+  ...PLACEMENT_FIELDS,
+  ['random', 'f32'],
 ] as const)
+
+/** The record as a program that reads no copy's random number declares it: the same words, that one
+ *  left unnamed in the padding, so that the text of such a program names nothing of a copy. */
+export const PLACEMENT_INFO_PLAIN = fieldLayout('PlacementInfo', PLACEMENT_FIELDS)
+
+/** Where a copy's fade group lies in its record's `customDepth`, above the custom depth's own 17
+ *  bits: 15 bits, 32 767 groups. */
+export const PLACEMENT_FADE_SHIFT = 17,
+  PLACEMENT_FADE_GROUPS = 1 << (32 - PLACEMENT_FADE_SHIFT)
 
 /** Words of a record, and its bytes. */
 export const PLACEMENT_INFO_WORDS = PLACEMENT_INFO.words,

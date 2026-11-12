@@ -51,8 +51,10 @@ use textures::texture_table;
 /// Version 9 names the table rank of each flattened material the world's HLOD actors wear
 /// (`hlodMaterials`, `../hlod/flatten`). Version 10 adds to the partition's root the box around what
 /// its cells hold (`content`, `partition/write.rs`). Version 11 carries the ragdoll fitted to the
-/// model's skin (`ragdoll`, `ragdoll.rs`), `null` for none.
-const SCENE_TABLES_VERSION: u32 = 11;
+/// model's skin (`ragdoll`, `ragdoll.rs`), `null` for none. Version 12 gives a clip its events
+/// (`events`, `motion/events.rs`) and, where a channel of no node outlasts its channels, its
+/// length (`length`, `motion.rs`).
+const SCENE_TABLES_VERSION: u32 = 12;
 /// The node table's version: 4 says whether each node declares itself visible
 /// (`KHR_node_visibility`), 5 names the skin a node bends its mesh by, 6 names no light, 7 says
 /// which animated nodes stream — their mesh drawn only by their cell's row, their own host mesh
@@ -106,11 +108,19 @@ impl Materials {
             None => json!({}),
         };
         let mut entry = material_entry(&source, key.1);
-        // What the file declares and the image does not show, told once for the material.
-        for code in physical::unrendered(&source) {
-            let told = json!({"code": code, "material": source.get("name")});
-            if !self.ignored.contains(&told) {
-                self.ignored.push(told);
+        // What the file declares and the image does not show, told once for the material — as its
+        // first tangent variant is made —, by its rank and in words, as every warning of the tables
+        // is (the default material declares none).
+        let told_before = self.interned.contains_key(&(declared, !key.1));
+        if let Some(id) = declared.filter(|_| !told_before) {
+            let label = match name_of(&source) {
+                "" => id.to_string(),
+                name => name.to_string(),
+            };
+            for (code, what) in physical::unrendered(&source) {
+                let message = format!("material {label}: {what}");
+                self.ignored
+                    .push(json!({"code": code, "material": id, "message": message}));
             }
         }
         if let Some(&level) = declared

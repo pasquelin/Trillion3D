@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { FIT_RAGDOLL_OPTION, LIST_NODES_OPTION } from '../contracts/compilerAbi.ts'
-import { fitRagdollFlag, listArguments, readyAnswer, type CompilerErrorOf } from './compilerRun.ts'
+import {
+  compilerStreams,
+  fitRagdollFlag,
+  listArguments,
+  readyAnswer,
+  type CompilerErrorOf,
+} from './compilerRun.ts'
+import type { CompilerEvent } from '../contracts/compilerJob.ts'
 
 /** The errors of these tests: the code and the detail, as a host makes them. */
 const error: CompilerErrorOf = (code, detail) => new Error(`${code}: ${detail ?? ''}`)
@@ -34,4 +41,20 @@ test("a node list's command line is its compile's after the flag, with or withou
   assert.deepEqual(fit.slice(0, 2), [`${FIT_RAGDOLL_OPTION}=[12,3]`, 'city.fbx'])
   assert.ok(fit.includes('--ragdoll={"mass":60}'), String(fit))
   assert.equal(fitRagdollFlag([]), '--fit-ragdoll', 'none forced: the flag alone')
+})
+
+// Behaviour: the scene tables' warnings reach the page's listener (`onProgress`) as the compiler
+// prints them, typed as theirs (`TablesWarning`), not as a DAG warning's.
+test("the scene tables' warnings reach the listener, typed as theirs", () => {
+  const heard: CompilerEvent[] = []
+  const streams = compilerStreams(
+    error,
+    (failure) => assert.fail(String(failure)),
+    (event) => heard.push(event),
+  )
+  const warning = { code: 'ANIMATION_EVENT_IGNORED', animation: 0, message: 'left out' }
+  streams.events(`${JSON.stringify({ event: 'progress', phase: 'tables', warnings: [warning] })}\n`)
+  const [told] = heard[0].warnings!
+  assert.deepEqual(told, warning)
+  assert.equal(told.code === 'ANIMATION_EVENT_IGNORED' ? told.animation : null, 0)
 })

@@ -5,35 +5,50 @@
 // samples and blends them as any actions, by their layer and bones, with their root motion. Its
 // code is a family of its own, fetched by the first `animation.graph`: a page with no graph loads
 // none of it, and a mixer with no graph runs as it always did.
-import type { Action, Mixer } from '../mixer.ts'
+import type { Mixer } from '../mixer.ts'
 import { driveMixer, installRich, type MixerDriver } from '../mixerRich.ts'
+import { tellEntered, told, type Entering } from '../mixerLog.ts'
+import { flush } from '../actionTell.ts'
 import { GraphParameters } from './graphParameters.ts'
-import { StateRun } from './graphStates.ts'
+import { StateRun, type Hearing } from './graphStates.ts'
 import { Machine, wayOf } from './graphMachine.ts'
 import type { AnimationGraph, GraphDefinition } from './graphTypes.ts'
 
 /** A state machine of clips and blend spaces playing on a mixer (`animation.graph`): the page's
  *  `AnimationGraph`, kept off the API so the class stays in its family's chunk. */
-class Graph implements AnimationGraph, MixerDriver {
+class Graph implements AnimationGraph, MixerDriver, Entering {
   /** The mixer it plays its clips on. */ readonly mixer: Mixer
-  /** Told each event (`Clip.events`) of the clip leading a state that counts, with the state. */
+  /** Told each event (`Clip.events`) of the clip leading a state that counts, with the state: a
+   *  window as it opens. */
   onEvent: ((name: string, state: string) => void) | null = null
-  /** Told each state entered, with the state left. */
+  /** Told each window of the clip leading a state as it closes, with the state — one opened as
+   *  `onEvent` tells, whether one listens or not. */
+  onEventEnd: ((name: string, state: string) => void) | null = null
+  /** Told each state entered, with the state left: once the update that entered it ended, after
+   *  the events, laps and closes it passed and before its ends (`onFinished`). One forced
+   *  (`setState`) is told before that call returns when the page makes it; made inside an update
+   *  or by a listener — a parameter's function, `onEvent`, `onEnter` —, once that update or that
+   *  listener's round of calls ended (`flush`). A listener that disposes the graph, stops the
+   *  mixer's actions or forces a state finds the update whole. */
   onEnter: ((state: string, from: string) => void) | null = null
   readonly #parameters: GraphParameters
   readonly #states: StateRun[]
   readonly #ranks = new Map<string, number>()
   readonly #machine: Machine
-  /** Each state's listener of its leader's events, made once. */
-  readonly #tells: ((name: string, action: Action) => void)[]
-  /** Hears each state the machine enters: the state entered, in its sync group, and told. */
+  /** Each state's listeners of its leader's events and windows' ends, made the first time a
+   *  listener hears (`#hearingOf`): a graph nobody listens to makes none. */
+  #hearings: Hearing[] | undefined
+  /** Hears each state the machine enters: the state entered, in its sync group, and held for
+   *  `onEnter` until the update ends (`tellEntered`), the two states as one number. */
   readonly #enter = (to: number, from: number) => {
     const state = this.#states[to]
     if (state.weight <= 0 || !state.active) state.enter(this.#groupOf(state))
-    this.onEnter?.(state.name, this.#states[from].name)
+    if (this.onEnter) tellEntered(this, to * this.#states.length + from)
   }
   #disposed = false
   #weight = 1
+  /** @internal The update it was last driven in (`MixerDriver._drove`). */
+  _drove = -1
   constructor(mixer: Mixer, definition: GraphDefinition) {
     installRich()
     this.mixer = mixer
@@ -46,7 +61,6 @@ class Graph implements AnimationGraph, MixerDriver {
       (name) =>
         new StateRun(name, definition.states[name], mixer, definition, this.#parameters, instance),
     )
-    this.#tells = this.#states.map((state) => (name: string) => this.onEvent?.(name, state.name))
     const ways = (definition.transitions ?? []).map((way) =>
       wayOf(way, this.#ranks, this.#parameters),
     )
@@ -87,10 +101,14 @@ class Graph implements AnimationGraph, MixerDriver {
     return this.#machine.weightOf(this.#rankOf(name))
   }
   /** Goes to the state `name` whatever the ways say, fading over `seconds` — a script's forced
-   *  state; the machine's ways lead on from it. */
+   *  state; the machine's ways lead on from it. Its entry is told as `onEnter` says. */
   setState(name: string, seconds = 0) {
-    this.#machine.take(this.#rankOf(name), seconds, true, this.#enter)
+    const rank = this.#rankOf(name),
+      from = told.count
+    this.#machine.blending = seconds
+    this.#machine.take(rank, true, this.#enter)
     this.mixer._wake()
+    flush(from)
     return this
   }
   /** Stops its clips and lets go of them and of its mixer (`Mixer._forget`): its states play no
@@ -104,6 +122,14 @@ class Graph implements AnimationGraph, MixerDriver {
     }
     driveMixer(this.mixer, this, false)
   }
+  /** @internal Tells `onEnter` the state entered and the one left, `pair` naming both
+   *  (`#enter`); a graph disposed meanwhile tells nothing more. */
+  _entered(pair: number) {
+    if (this.#disposed) return
+    const states = this.#states,
+      count = states.length
+    this.onEnter?.(states[Math.floor(pair / count)].name, states[pair % count].name)
+  }
   #rankOf(name: string) {
     const rank = this.#ranks.get(name)
     if (rank === undefined) throw new RangeError(`The graph has no state '${name}'.`)
@@ -112,15 +138,23 @@ class Graph implements AnimationGraph, MixerDriver {
   /** The state of `state`'s sync group that counts most, other than it; `null`, none. */
   #groupOf(state: StateRun) {
     if (state.syncGroup === null) return null
+    const states = this.#states
     let best: StateRun | null = null
-    for (const other of this.#states)
-      if (
-        other !== state &&
-        other.syncGroup === state.syncGroup &&
-        other.weight > (best?.weight ?? 0)
-      )
-        best = other
+    for (let i = 0; i < states.length; i++) {
+      const other = states[i]
+      if (other === state || other.syncGroup !== state.syncGroup) continue
+      if (other.weight > (best === null ? 0 : best.weight)) best = other
+    }
     return best
+  }
+  /** The listeners of the events of the clip leading the state of rank `rank`, made for every
+   *  state once. */
+  #hearingOf(rank: number) {
+    this.#hearings ??= this.#states.map(({ name: state }) => ({
+      event: (name: string) => this.onEvent?.(name, state),
+      end: (name: string) => this.onEventEnd?.(name, state),
+    }))
+    return this.#hearings[rank]
   }
   /** @internal One update of `seconds`, ahead of the mixer's: parameters read, ways taken, fades
    *  moved, each state that counts weighed and moved, each that no longer counts let go. Whether a
@@ -131,15 +165,19 @@ class Graph implements AnimationGraph, MixerDriver {
       states = this.#states,
       machine = this.#machine
     parameters.read(this.mixer.root)
+    // A parameter's function, the page's, may have let it go.
+    if (this.#disposed) return false
     let moved = machine.step(states, parameters, this.#enter)
     machine.advance(seconds)
     moved ||= machine.fading
-    machine.weighAll(states, this.#weight)
+    machine.scale = this.#weight
+    machine.weighAll(states)
     for (let rank = 0; rank < states.length; rank++) {
       const state = states[rank]
       if (state.weight > 0) {
         if (!state.active) state.enter(this.#groupOf(state))
-        moved = state.update(seconds, parameters, this.onEvent ? this.#tells[rank] : null) || moved
+        const hears = this.onEvent || this.onEventEnd ? this.#hearingOf(rank) : null
+        moved = state.update(seconds, parameters, hears) || moved
       } else if (state.active) state.leave()
     }
     return moved

@@ -49,7 +49,12 @@ import {
 import { VSM_RENDER_FIRST_SLOT, VSM_RENDER_PARAMS_BYTES } from './renderParams.ts'
 import { RASTER_PASS_MAIN, RASTER_PASS_POST } from '../../../../visibility/raster/contract.ts'
 import type { VsmListName } from './renderLists.ts'
-import { renderCulls, type VsmRenderContext, type VsmRenderCullPipes } from './renderPipes.ts'
+import {
+  renderCulls,
+  vsmRenderCandidatesCopiesPipe,
+  type VsmRenderContext,
+  type VsmRenderCullPipes,
+} from './renderPipes.ts'
 import type { VsmThrottleState } from '../throttle.ts'
 import type { VsmRenderScene } from './renderPass.ts'
 import {
@@ -162,6 +167,10 @@ export interface RenderListGroups {
   rootWords: GPUBuffer
   sorted: GPUBuffer
   cand: GPUBindGroup
+  /** The candidates' pipe of a session that draws copies of models' instances that fade
+   *  (`VsmRenderScene.copies`, `vsmRenderCandidatesCopiesPipe`), and its group 0 over the
+   *  placements' records too; none otherwise. */
+  candCopies?: { pipe: VsmComputePipe; group: GPUBindGroup }
   /** The casters' closing kernels' group 0, over the stats buffer they flag an overflow in. */
   done: GPUBindGroup
   views1: GPUBindGroup
@@ -287,7 +296,8 @@ function rowsMoved(
   next[11] = b.lights
   next[12] = scene.edges
   next[13] = stats
-  next.length = 14
+  next[14] = scene.copies
+  next.length = 15
   return ctx.bound.moved()
 }
 
@@ -302,23 +312,26 @@ function listGroups(
   const group = (layout: GPUBindGroupLayout, buffers: (GPUBuffer | GPUBufferBinding)[]) =>
     vsmBufferGroup(ctx.device, layout, buffers)
   const { views, lights, candidates, counts, records, sorted, args } = b
+  const cand = [
+    params,
+    scene.info,
+    scene.rootWords,
+    scene.rootBoxes,
+    scene.casters,
+    candidates,
+    counts,
+    // A cut that names no edges hands the candidates a word of none: every cluster hardware's.
+    scene.edges ?? noFilter(ctx.device),
+  ]
+  const pipe = scene.copies && vsmRenderCandidatesCopiesPipe(ctx.device)
   return {
     params,
     lights,
     counts,
     rootWords: scene.rootWords,
     sorted,
-    cand: group(ctx.candidates.groups[0], [
-      params,
-      scene.info,
-      scene.rootWords,
-      scene.rootBoxes,
-      scene.casters,
-      candidates,
-      counts,
-      // A cut that names no edges hands the candidates a word of none: every cluster hardware's.
-      scene.edges ?? noFilter(ctx.device),
-    ]),
+    cand: group(ctx.candidates.groups[0], cand),
+    candCopies: pipe && { pipe, group: group(pipe.groups[0], [...cand, scene.copies!]) },
     done: group(ctx.candidatesDone.groups[0], [params, scene.casters, counts, stats]),
     views1: group(ctx.views.groups[1], [params, views, counts, lights]),
     cull1: group(ctx.cull.groups[1], [params, views, candidates, counts, records]),
@@ -447,9 +460,9 @@ function encodeCandidates(
   encodeCasters(pass, ctx, groups.lists, world, descent, ctx.candidatesDone)
 }
 
-/** The candidates' kernel over the pages the descent listed — dispatched on the argument it armed —,
- *  then the kernel `done` that closes their list, in `pass`. */
-function encodeCasters(
+/** @internal The candidates' kernel over the pages the descent listed — dispatched on the argument
+ *  it armed —, then the kernel `done` that closes their list, in `pass`. */
+export function encodeCasters(
   pass: GPUComputePassEncoder,
   ctx: VsmRenderContext,
   lists: RenderListGroups,
@@ -457,11 +470,16 @@ function encodeCasters(
   descent: VsmDescent,
   done: VsmComputePipe,
 ) {
-  const candidates = ctx.candidates.pipeline
+  // A session that draws copies measures a copy that fades to its whole copy's centre once that
+  // variant is compiled, off the frame; until then, as a session of no copy does.
+  const copies = lists.candCopies,
+    prepared = copies?.pipe.prepared.start()
+  const ready = !!prepared?.ready
+  const candidates = ready ? prepared.get() : ctx.candidates.pipeline
   const closing = done.pipeline
   if (!candidates || !closing) return
   pass.setPipeline(candidates)
-  pass.setBindGroup(0, lists.cand, VSM_RENDER_FIRST_SLOT)
+  pass.setBindGroup(0, ready ? copies!.group : lists.cand, VSM_RENDER_FIRST_SLOT)
   pass.setBindGroup(VSM_RENDER_WORLD_GROUP, world)
   pass.dispatchWorkgroupsIndirect(descent.args, VSM_DESCENT_LISTED_ARGS)
   pass.setPipeline(closing)

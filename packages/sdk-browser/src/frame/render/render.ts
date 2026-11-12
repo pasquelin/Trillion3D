@@ -9,7 +9,8 @@ import { advanceImageNumber } from '../loop/imageNumber.ts'
 import { followFirstImage } from '../loop/firstImage.ts'
 import { requestFrameTargets } from '../prepare/targetGrant.ts'
 import { refreshBlendScene } from '../../blend/sceneRefresh.ts'
-import { followBlendScene } from '../../blend/resources.ts'
+import { copyFadesOf } from './placementTables.ts'
+import { followBlendScene, followsItemLayout, mountBlendResources } from '../../blend/resources.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { followLiveTextures } from '../io/memory.ts'
 import { followFeedback } from '../prepare/feedbackVariant.ts'
@@ -179,9 +180,20 @@ function drawFrameInputs(
   marks.blendStart = cpuNow()
   // A transparent item READS the world matrix of its source mesh: nothing is to be copied. Only
   // its world box, which is a computation, is remade — and only when the scene has changed matrices.
-  if ((worldsMoved || blendState.proxiesMoved) && gpuDevice) {
-    // A blended row turned to draw as its HLOD 0 actor or back writes its items' flags too.
+  // A blended row turned to draw as its HLOD 0 actor or back writes its items' flags too, and a
+  // copy's random number or fade its words (`writeItemCopy`).
+  const fades = copyFadesOf(rt)
+  // The records laid out again for the programs in place where those read the other layout: a graph
+  // that reads what a copy carries joined, or left (`blendItemWords`).
+  if (gpuDevice && followsItemLayout(rt)) {
+    blendState.copyFades = fades
+    mountBlendResources(rt, gpuDevice)
+  } else if (
+    (worldsMoved || blendState.proxiesMoved || fades !== blendState.copyFades) &&
+    gpuDevice
+  ) {
     blendState.proxiesMoved = false
+    blendState.copyFades = fades
     // Records, boxes and the plan follow the scene, not the camera: it is here, and nowhere in
     // the image, that the transparent list is walked again — its poses alone while no material
     // moved (`refreshBlendScene`).

@@ -67,6 +67,9 @@ export interface CloudVertexText {
   readonly cloudOver: string
   /** The stage's `words` hold a fourth word, the order of the fragment's primitive in the pass (`withOitOrder`); false without it. */
   readonly ordered?: boolean
+  /** A graph of the program reads what a copy of a model's instances carries: the vertex stage hands
+   *  it over in the fourth lane of the barycentric weights (`withCopies`, `copyLane.ts`). */
+  readonly copies?: boolean
 }
 
 /** What the vertex stage hands over beside the fog: nothing, a stage that reads no fog (the front stage). */

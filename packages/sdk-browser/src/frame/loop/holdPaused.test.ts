@@ -38,12 +38,13 @@ const WORLD_TIMED = {
   },
 }
 
-/** A view of a world paused at 2 s, established with its images drawn at that time (`keptImage`). */
+/** A view of a world paused at 2 s, established with its images drawn at that time (`keptImage`);
+ *  `clock`, the world's time in its slot. */
 function worldAt(start: (rt: WebgpuPagesRuntime) => void) {
-  const clock = { now: 2 }
+  const clock = Float64Array.of(2)
   const made = establishedRt((rt) => {
     start(rt)
-    rt.context.worldClock = () => clock.now
+    rt.context.worldClock = clock
   })
   return { ...made, clock }
 }
@@ -53,7 +54,7 @@ test('a paused world’s view settles through what moves by its time, and is dra
     const { rt, device, clock } = worldAt(start)
     for (let frame = 0; frame < 3; frame++)
       assert.equal(holdWebgpuFrame(rt, device), true, `${name}: held while the world is paused`)
-    clock.now = 2.016
+    clock[0] = 2.016
     assert.equal(holdWebgpuFrame(rt, device), false, `${name}: drawn once its time moved`)
     assert.equal(rt.run.drawnBecause, name)
   }
@@ -62,7 +63,7 @@ test('a paused world’s view settles through what moves by its time, and is dra
 test('a still view of a playing heterogeneous volume is drawn at each image while the world’s time runs', () => {
   const { rt, device, clock } = worldAt(WORLD_TIMED.heterogeneousVolumesPlaying)
   for (let frame = 0; frame < 4; frame++) {
-    clock.now += 0.016
+    clock[0] += 0.016
     assert.equal(holdWebgpuFrame(rt, device), false, `image ${frame} drawn: its time runs`)
     assert.equal(rt.run.drawnBecause, 'heterogeneousVolumesPlaying')
     // The image drawn: its time stamped, the frame kept (`keptImage`, `../render/gpuCut.ts`).
@@ -104,30 +105,30 @@ test('a running world’s exposure that adapts is drawn for it, its settings’ 
     } as never
   })
   tested = 0
-  clock.now = 2.016
+  clock[0] = 2.016
   assert.equal(holdWebgpuFrame(rt, device), false)
   assert.equal(rt.run.drawnBecause, 'exposure')
   assert.equal(tested, 0, 'its settings not tested while it adapts')
 })
 
 test('what reads a clock moves where that clock moved: the real one always, the world’s since the view’s last image, neither while a reference stands them', () => {
-  let now = 1
+  const now = Float64Array.of(1)
   const rt = {
-    context: { worldClock: () => now } as { worldClock?: () => number },
+    context: { worldClock: now } as { worldClock?: Float64Array },
     run: { drawnTime: 1, gate: { hold: { asks: {} } } },
   } as unknown as Parameters<typeof clockMoves>[0]
   assert.equal(clockMoves(rt, 0), false, 'nothing read')
   assert.equal(clockMoves(rt, WORLD_TIME), false, 'the world’s time stands')
   assert.equal(clockMoves(rt, REAL_TIME), true)
   assert.equal(clockMoves(rt, WORLD_TIME | REAL_TIME), true)
-  now = 1.5
+  now[0] = 1.5
   assert.equal(clockMoves(rt, WORLD_TIME), true, 'the world’s time moved')
   ;(rt.run.gate as { hold: { asks: unknown } }).hold.asks = STANDING_ASKS
   assert.equal(clockMoves(rt, WORLD_TIME | REAL_TIME), false, 'a reference stands both')
   // No world: its time is the wall clock, which always moves; before the view's first image, too.
   rt.context.worldClock = undefined
   assert.equal(worldTimeMoved(rt), true)
-  rt.context.worldClock = () => now
+  rt.context.worldClock = now
   rt.run.drawnTime = NaN
   assert.equal(worldTimeMoved(rt), true)
 })

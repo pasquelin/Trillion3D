@@ -53,6 +53,7 @@ const castersOf = (tables: CutTables, drawDistances = false) =>
 const runtimeOf = (context: Record<string, unknown>) =>
   ({
     context,
+    gpu: {},
     vis: { rasters: NO_RASTERS },
     run: { gate: { pixelError: 1 }, selectionUniforms: {} },
     services: { residency: { qualityScale: 1 } },

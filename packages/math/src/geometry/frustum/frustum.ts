@@ -1,4 +1,5 @@
-import { dotVector3Xyz, length3 } from '../../vector/vector.ts'
+import { dotVector3Xyz, NORMAL_SQUARES } from '../../vector/vector.ts'
+import { hypot3 } from '../../float/hypot.ts'
 
 /**
  * Planes of a viewing frustum, stored flat: twenty-four floats, four per plane `a, b, c, d`,
@@ -25,37 +26,10 @@ export const FAR_PLANE_SLOT = 4
 /** Float count for the six planes of a frustum. */
 export const FRUSTUM_PLANE_VALUES = 24
 
-/** Stores the plane `a, b, c, d` at `at`, scaled to a unit normal: one division by the normal's
- *  length, then four products; a normal of no length — a bound the matrix does not have — stores
- *  `(0, 0, 0, 1)`, the plane every point satisfies. Everything is computed in double precision
- *  before the store, so a single-precision output rounds only once. The components travel as
- *  arguments, not through a module buffer: measured twice as fast, the compiler inlines the call
- *  and none are wrapped. */
-function storeUnitPlane(
-  out: Float32Array | Float64Array,
-  at: number,
-  a: number,
-  b: number,
-  c: number,
-  d: number,
-) {
-  const length = length3(a, b, c)
-  if (length === 0) {
-    out[at] = 0
-    out[at + 1] = 0
-    out[at + 2] = 0
-    out[at + 3] = 1
-    return
-  }
-  const reciprocal = 1 / length
-  out[at] = a * reciprocal
-  out[at + 1] = b * reciprocal
-  out[at + 2] = c * reciprocal
-  out[at + 3] = d * reciprocal
-}
-
-/** `frustumPlanesFromMatrix`'s raw planes, held between the build and the normalisation. */
-const RAW_PLANES = /* @__PURE__ */ new Float64Array(FRUSTUM_PLANE_VALUES)
+/** `frustumPlanesFromMatrix`'s raw planes, held between the build and the normalisation; and
+ *  `frustumFarPlane`'s. */
+const RAW_PLANES = /* @__PURE__ */ new Float64Array(FRUSTUM_PLANE_VALUES),
+  RAW_FAR = /* @__PURE__ */ new Float64Array(4)
 
 /**
  * The six normalized planes of the frustum of a clip matrix — a view-projection, or a
@@ -68,15 +42,46 @@ export function frustumPlanesFromMatrix(out: Float32Array | Float64Array, m: Arr
   // The raw planes in doubles first (`clipPlanesFromMatrix`), then each made unit into `out`: a
   // single-precision `out` rounds once, and `out` may share memory with `m`.
   clipPlanesFromMatrix(RAW_PLANES, m)
-  for (let at = 0; at < FRUSTUM_PLANE_VALUES; at += 4)
-    storeUnitPlane(
-      out,
-      at,
-      RAW_PLANES[at],
-      RAW_PLANES[at + 1],
-      RAW_PLANES[at + 2],
-      RAW_PLANES[at + 3],
-    )
+  for (let at = 0; at < FRUSTUM_PLANE_VALUES; at += 4) storeUnitPlane(out, at, RAW_PLANES, at)
+}
+
+/** Stores the raw plane at `rawAt` of `raw` into `out` at `at`, scaled to a unit normal: one
+ *  division by the normal's length — `length3`'s rule, read here from the array —, then four
+ *  products; a normal of no length — a bound the matrix does not have — stores `(0, 0, 0, 1)`, the
+ *  plane every point satisfies. Everything is computed in double precision before the store, so a
+ *  single-precision output rounds only once. No number is handed to a call
+ *  (docs/engine/rules-across-files.md, "No garbage in a frame"): a zero normal is known without
+ *  one, and only the far branch of the length rule, for components below about 1e-146 or past
+ *  about 1e154, calls `hypot3`. */
+function storeUnitPlane(
+  out: Float32Array | Float64Array,
+  at: number,
+  raw: Float64Array,
+  rawAt: number,
+) {
+  const a = raw[rawAt],
+    b = raw[rawAt + 1],
+    c = raw[rawAt + 2],
+    d = raw[rawAt + 3]
+  const s = a * a + b * b + c * c
+  const length =
+    a === 0 && b === 0 && c === 0
+      ? 0
+      : s < NORMAL_SQUARES || s === Infinity
+        ? +hypot3(a, b, c)
+        : Math.sqrt(s)
+  if (length === 0) {
+    out[at] = 0
+    out[at + 1] = 0
+    out[at + 2] = 0
+    out[at + 3] = 1
+    return
+  }
+  const reciprocal = 1 / length
+  out[at] = a * reciprocal
+  out[at + 1] = b * reciprocal
+  out[at + 2] = c * reciprocal
+  out[at + 3] = d * reciprocal
 }
 
 /**
@@ -146,18 +151,16 @@ export function frustumFarPlane(
 ) {
   if (!Number.isFinite(far)) return
   // The four read before the first store, so `out` may share memory with `view`.
-  const a = view[2],
-    b = view[6],
-    c = view[10],
-    d = view[14] + far
+  RAW_FAR[0] = view[2]
+  RAW_FAR[1] = view[6]
+  RAW_FAR[2] = view[10]
+  RAW_FAR[3] = view[14] + far
   if (normalize) {
-    storeUnitPlane(out, at, a, b, c, d)
+    storeUnitPlane(out, at, RAW_FAR, 0)
     return
   }
-  out[at] = a
-  out[at + 1] = b
-  out[at + 2] = c
-  out[at + 3] = d
+  // One word at a time, as `storeUnitPlane` writes: no builtin copy between kinds of array.
+  for (let c = 0; c < 4; c++) out[at + c] = RAW_FAR[c]
 }
 
 /** The signed distance of `(x, y, z)` to the plane `a, b, c, d` stored at `p[at]` — a distance

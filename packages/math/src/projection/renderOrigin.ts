@@ -1,6 +1,5 @@
 import { copyMatrix4, type NumberSink } from '../matrix/matrix4.ts'
 import { invertMatrix4 } from '../matrix/matrix4Inverse.ts'
-import { transformHomogeneousPoint } from '../vector/vector.ts'
 
 /**
  * THE RENDER FRAME. A scene posed far from the world origin shimmers: the GPU
@@ -50,7 +49,9 @@ export function worldToRenderOrigin<T extends NumberSink>(
  * Writes `m · T(origin)`: the same matrix, applied to a point referred to `origin`. Only the
  * fourth column changes, and it equals `m · (origin, 1)` — computed in the precision of the inputs
  * before the write rounding, so the composition adds no error beyond what the
- * kernel already bounds. `at` as above.
+ * kernel already bounds. `at` as above. Each row is summed as `transformPointRow` sums it — the
+ * same terms in the same order, `transformHomogeneousPoint`'s bits —, the origin read here, no
+ * number handed to a call (docs/engine/rules-across-files.md, "No garbage in a frame").
  */
 export function matrixAtRenderOrigin<T extends NumberSink>(
   out: T,
@@ -59,7 +60,12 @@ export function matrixAtRenderOrigin<T extends NumberSink>(
   at = 0,
 ) {
   copyMatrix4(out, m, at)
-  return transformHomogeneousPoint(out, m, origin[0], origin[1], origin[2], at + 12)
+  const x = origin[0],
+    y = origin[1],
+    z = origin[2]
+  for (let row = 0; row < 4; row++)
+    out[at + 12 + row] = m[row] * x + m[4 + row] * y + m[8 + row] * z + m[12 + row]
+  return out
 }
 
 /**

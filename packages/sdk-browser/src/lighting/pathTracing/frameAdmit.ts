@@ -19,7 +19,8 @@ import {
 import { skyTableSize } from './skyWgsl.ts'
 import { PT_STEPS } from './viewWgsl.ts'
 
-/** The tiles, the bounce levels and the room each of the resources needs, as one key: a view whose key moved is made again. */
+/** The tiles, the bounce levels and the room each of the resources needs, as one key: a view whose key moved is made again — the hits
+ *  with a copy's words beside where they carry them (`copies`). */
 export function resourcesOf(
   device: GPUDevice,
   settings: PathTracingSettings,
@@ -28,6 +29,7 @@ export function resourcesOf(
   skySize: number,
   airHeld: boolean,
   weighted: boolean,
+  copies = false,
 ) {
   const tile = tileSideOf(device, settings.pathTracingDispatchSize)
   const tiles = tilesOf(size, tile)
@@ -39,7 +41,18 @@ export function resourcesOf(
   // The held air's table and its parameters are made as the settings ask, so the table's side is part of the key and of what the ledger is asked for. The clouds' map is made again in place and admitted on its own (`admitCloudMap`; its bytes follow the tables, `PathTracingGpu.volumeBytes`), so that the clouds' textures arriving, or a refusal of the map, does not make the view again.
   const airSide = airHeld ? settings.pathTracingAtmosphereOpticalDepthLUTResolution : 0
   const tables = airBytesOf(airSide)
-  const key = [size, tile, bounces, capacity, grid, resolution, sky, airSide, weighted].join('|')
+  const key = [
+    size,
+    tile,
+    bounces,
+    capacity,
+    grid,
+    resolution,
+    sky,
+    airSide,
+    weighted,
+    copies,
+  ].join('|')
   return {
     tile,
     tiles,
@@ -51,6 +64,7 @@ export function resourcesOf(
     tables,
     airSide,
     weighted,
+    copies,
     key,
   }
 }
@@ -87,6 +101,7 @@ export function admitResources(
     room.sky,
     room.tables,
     room.weighted,
+    room.copies,
   )
   const admitted = ledgerAdmitted(device, {
     held: old && { bytes: state.bytes + old.volumeBytes(), dispose: () => old.destroy() },
@@ -105,6 +120,7 @@ export function admitResources(
         room.sky,
         room.airSide,
         room.weighted,
+        room.copies,
       ),
   })
   if (!admitted.value) {

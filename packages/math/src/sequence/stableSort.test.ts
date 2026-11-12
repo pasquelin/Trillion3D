@@ -1,5 +1,8 @@
 // The stable sort orders as the built-in: ties in their order, the tail past the count untouched,
-// over arrays and typed arrays, and over indices by the keys they name.
+// over arrays and typed arrays, and over indices by the keys they name. It makes nothing: measured
+// as the optimiser compiles it, escape analysis off, on a process of its own (imported first), on
+// arrays of objects before any typed array is sorted.
+import { grown, SAMPLES } from '../heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mulberry32 } from './random.ts'
@@ -27,6 +30,20 @@ test('a list sorts as the built-in sorts it, ties in their order, in lists of ev
       }
     }
   }
+})
+
+test('ten thousand sorts of three hundred items create no object', () => {
+  const random = mulberry32(3)
+  const items = Array.from({ length: 300 }, (_, at) => ({ key: Math.floor(random() * 50), at }))
+  const list = items.slice(),
+    scratch: Item[] = []
+  const sort = () => {
+    for (let i = 0; i < items.length; i++) list[i] = items[i]
+    sortStable(list, list.length, byKeyDown, scratch)
+  }
+  sort()
+  const bytes = grown(sort, [sortStable])
+  assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} sorts`)
 })
 
 test('indices sorted by the keys they name keep the order they were listed in where their keys tie', () => {

@@ -6,6 +6,7 @@ import { deformCountWord, deformOutputWord } from '../../deformation/outputs.ts'
 import {
   NO_OUTPUTS,
   PLACEMENT_EVALUATE,
+  PLACEMENT_FADE_SHIFT,
   PLACEMENT_HLOD_SHIFT,
   PLACEMENT_INFO,
   PLACEMENT_INFO_BYTES,
@@ -14,6 +15,7 @@ import {
   PLACEMENT_VELOCITY,
 } from '../dag/info/placementInfoLayout.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
+import { rowFadeGroup, rowRandom, type PlacementOf } from '../../placement/rows/rows.ts'
 
 /** What the placement records are made from, read when a record is made. */
 export type PlacementInfoSource = {
@@ -30,6 +32,21 @@ export type PlacementInfoSource = {
   outputs(rank: number): readonly (DeformationOutput | undefined)[] | undefined
   /** The pages placement `rank` holds. */
   pageCount(rank: number): number
+  /** The row placement `rank` reads, none for a placement of no row: a copy of a model's instances
+   *  carries its random number and its fade group there (`PlacementRows.instanceData`). */
+  row(rank: number): PlacementOf | undefined
+  /** The centre of the whole copy placement `rank` belongs to in its primitive's space, into
+   *  `into` (`rowCopyCentre`): what a copy's fade is measured to, every mesh of the copy at the
+   *  same point. */
+  centre(rank: number, into: Float64Array): void
+  /** Told at each record made of a copy of a model's instances (one that carries a random number or
+   *  a fade group): the session draws copies from then on (`WebgpuVisState.drawsCopies`), and copies
+   *  that fade where this one does (`fades`, `WebgpuVisState.fadesCopies`). */
+  drawsCopy(fades: boolean): void
+  /** Told when placement `rank`'s record moves the point it is culled at by its draw distance: a
+   *  copy that took or left its fade group, or whose copy's centre moved — the tree's leaf that
+   *  holds that point is written again (`GpuSelection.cullPointMoved`). */
+  cullMoved(rank: number): void
 }
 
 /** What the tables hold: the records' words and floats, the results, and what is to be sent. */
@@ -80,6 +97,13 @@ const make = (s: InfoTables, rank: number) => {
   const evaluate = object?.evaluate ?? true,
     velocity = object?.velocity ?? true
   words[base + at.deform] = source.deformWord(rank)
+  // A copy of a model's instances: its random number, and its fade group above the custom depth's
+  // bits, its fade measured to the centre of the whole copy (`PlacementRows.instanceData`).
+  const row = source.row(rank),
+    group = rowFadeGroup(row),
+    random = rowRandom(row)
+  if (random || group) source.drawsCopy(group !== 0)
+  const faded = words[base + at.customDepth] >>> PLACEMENT_FADE_SHIFT !== 0
   words[base + at.switches] =
     (evaluate ? PLACEMENT_EVALUATE : 0) |
     (velocity ? PLACEMENT_VELOCITY : 0) |
@@ -87,12 +111,24 @@ const make = (s: InfoTables, rank: number) => {
     (source.hlod(rank) << PLACEMENT_HLOD_SHIFT)
   floats[base + at.wpoDisableSq] = (object?.disable ?? 0) ** 2
   floats[base + at.wpoMost] = object?.most ?? 0
-  for (let a = 0; a < 3; a++) floats[base + at.wpoCentre + a] = object?.centre[a] ?? 0
   words[base + at.outputs] = s.outputsBase[rank] >= 0 ? s.outputsBase[rank] : NO_OUTPUTS
   words[base + at.infoShift] = source.infoShift(rank)
   words[base + at.pageBase] = source.pageBase(rank)
-  words[base + at.customDepth] = object?.customDepth ?? 0
+  floats[base + at.random] = random
+  words[base + at.customDepth] = (object?.customDepth ?? 0) | (group << PLACEMENT_FADE_SHIFT)
+  if (group) source.centre(rank, centre)
+  // A copy that fades took or left its group, or its centre moved: the point it is culled at did.
+  let moved = faded !== (group !== 0)
+  for (let a = 0; a < 3; a++) {
+    const value = Math.fround(group ? centre[a] : (object?.centre[a] ?? 0))
+    moved ||= group !== 0 && floats[base + at.wpoCentre + a] !== value
+    floats[base + at.wpoCentre + a] = value
+  }
+  if (moved) source.cullMoved(rank)
 }
+
+/** Scratch: a copy's centre. */
+const centre = new Float64Array(3)
 
 /** The deformed results of every placement laid out again, two words a page, the placements that
  *  deform none holding none. */

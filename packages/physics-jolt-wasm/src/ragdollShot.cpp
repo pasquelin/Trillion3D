@@ -246,9 +246,8 @@ void blendArm(Rig &rig, const Arm &arm, float weight, Posing posing) {
   }
 }
 
-/// Reaches arm `s`'s hand for `wound`, by `weight`: its elbow down, out and ahead of the trunk, as
-/// a hand comes to the body's front from below — to its other side as well, the trunk not in the
-/// way. `up` is the world's (`upward`).
+}  // namespace
+
 void reachWound(Rig &rig, int s, Vec3 wound, float weight, Vec3 up, Pose pose) {
   const Reflexes &r = rig.reflexes;
   const Arm &arm = r.arms[s];
@@ -263,6 +262,8 @@ void reachWound(Rig &rig, int s, Vec3 wound, float weight, Vec3 up, Pose pose) {
     toneArm(rig, arm, WOUND_TONE, WOUND_TONE);
   });
 }
+
+namespace {
 
 /// Holds both arms out, by `weight`, toward where the shot body falls: from each shoulder at arm's
 /// length along its way across `up` — the bullet's push while it is not yet on its way — and down,
@@ -532,7 +533,7 @@ void shotStep(Rig &rig, float dt) {
     loseBalance(rig);
   // It lasts while a reaction is on, it kneels, or its spin turns it.
   bool spun = shot.spinLeft != 0 || shot.turned != 0;
-  if (shot.time > rig.tuned[TUNE_BODY_REACTION] + shotLasts(rig) && shot.kneel < 0 && !spun) shot.time = -1;
+  if (shot.time > reactionOf(rig) + shotLasts(rig) && shot.kneel < 0 && !spun) shot.time = -1;
 }
 
 void poseShot(Rig &rig, float dt, Pose pose) {
@@ -542,7 +543,7 @@ void poseShot(Rig &rig, float dt, Pose pose) {
   if (shot.time < 0 || shot.limp) return;
   Vec3 up = upward();
   poseSnap(rig, pose);
-  float since = shot.time - rig.tuned[TUNE_BODY_REACTION];
+  float since = shot.time - reactionOf(rig);
   // Where the wound is aimed, standing: what the hand reaches for is where the body is going.
   const RagdollPartState &struck = rig.parts[shot.part];
   Vec3 wound = pose == Pose::Aimed ? aimedAt(struck, shot.wound) : nowAt(struck, shot.wound);

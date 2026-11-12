@@ -65,6 +65,13 @@ export type {
   RagdollVector,
 } from './ragdoll/ragdollAsset.ts'
 export {
+  RAGDOLL_ACT_NAMES,
+  RAGDOLL_ACTS,
+  type RagdollActName,
+  type RagdollActSpec,
+  type RagdollActTake,
+} from './ragdoll/ragdollActs.ts'
+export {
   RAGDOLL_BEHAVIOURS,
   RAGDOLL_CALLS,
   RAGDOLL_FAMILIES,
