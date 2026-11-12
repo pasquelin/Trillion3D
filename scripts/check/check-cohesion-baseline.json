@@ -24,12 +24,6 @@
     "reason": "A table, one meaning a reflection setting, beside the rules it explains: no logic to split, only entries."
   },
   {
-    "function": "packages/sdk-browser/src/lighting/pathTracing/finishWgsl.ts::PT_FINISH_BOUNCE_WGSL",
-    "lines": 279,
-    "complexity": 12,
-    "reason": "A shader assembled in one piece: the rest of a path tracer's bounce in one block text (the hit's surface, the light it gathers and draws, the next ray), its 160-line `ptFinishBounce` most of it and its helpers (the hit's load among them, as the text has ever held it) sharing the path's state and the bindings it declares; the clouds and the weighted closures are switches of a few lines inside it, and a piece apart would only cut one program's text in two."
-  },
-  {
     "function": "packages/sdk-browser/src/lighting/pathTracing/traceBounceWgsl.ts::PT_TRACE_BOUNCE_WGSL",
     "lines": 126,
     "complexity": 8,
