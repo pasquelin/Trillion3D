@@ -262,22 +262,21 @@ function comingOf(p: FramePace, period: number) {
 }
 
 /**
- * THE DELAY: the refreshes each image is shown after its frame began, kept while the costs as filed
- * stay within its band — on the reading alone, never on the rise it carries (`comingOf`), which
- * comes and goes with a few costs. The band's two edges are a margin apart — the delay in force kept
- * while it holds a schedule with none, an earlier one taken only where it holds one with it — and
- * moved apart again by the reading's noise, `noise` ms (`errorOf`): the upper one by all of it, the
- * earlier's by its mean's share, so that a reading that crosses one of them and back within its
- * noise turns nothing: one turn a crossing. (Out of its reach, the schedule leaves it at once:
- * `within`.)
+ * THE DELAY: the refreshes each image is shown after its frame began, a state on the costs as filed
+ * — never on the rise they carry (`comingOf`), which comes and goes with a few costs. Each delay
+ * holds a band of costs: up to the cost past which it holds no schedule under its own number of
+ * refreshes (`upward`). The images a second of the schedules choose the schedule within a delay,
+ * never the delay: two delays' least spacings climb the cost in steps that interleave, so that
+ * their counts cross both ways within a millisecond of a cost that drifts. The band's two edges
+ * are a margin apart and moved apart again by the reading's noise, `noise` ms (`errorOf`), so that
+ * a reading that crosses one of them and back within its noise turns nothing: one turn a crossing.
+ * (Out of its reach, the schedule leaves it at once: `within`.)
  *
  * - Past its upper edge (`upward`): to the later delay.
- * - Under the earlier's edge, with no frame of the window late and no rise read — a delay turned
- *   down on a rise would turn back as it goes on: the reading raised by its noise as the schedule
- *   at a delay is sized on it (`raise`: its high as filed), so that the earlier's edge is where that
- *   schedule leaves its fraction, shows as many images at an earlier delay as its least here, or as
- *   the schedule in force, a heavier one a cost that fell leaves; to that delay — where it is past
- *   no upper edge of its own: a reading that turns a delay down never turns it back up at once.
+ * - Under an earlier delay's edge, with no frame of the window late and no rise read — a delay
+ *   turned down on a rise would turn back as it goes on: the reading raised by its noise as the
+ *   schedule at a delay is sized on it (`raise`: its high as filed), the margin kept, at the delay
+ *   the law takes for it (`choose`) where it is earlier — and past no upper edge of its own.
  */
 function turned(
   p: FramePace,
@@ -287,20 +286,20 @@ function turned(
   most: number,
   late: number,
 ) {
-  const { reading, moved, fit, same, slotted } = p,
+  const { reading, moved, fit, slotted } = p,
     delay = delayOf(p)
   if (upward(p, delay, noise, period, held, most)) return delayOf(fit)
   if (late > 0 || p.trend.slope > 0) return delay
   raise(reading, noise, false, moved)
-  choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit)
-  stay(delay, moved, period, FRAME_MARGIN_MS, slotted, held, same)
-  const to = delayOf(fit)
-  if (!(to < delay && (better(fit, same) || better(fit, p)))) return delay
+  const to = delayOf(choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit))
+  if (!(to < delay)) return delay
   return upward(p, to, noise, period, held, most) ? delay : to
 }
 
-/** Whether `delay` is past its upper edge: the reading lowered by its noise shows `LATER_GAIN` more
- *  images at a later delay, into `fit`, than its least at `delay` with no margin (`better`). */
+/** Whether `delay` is past its upper edge: the reading — lowered by its noise but where a rise is
+ *  read — holds no schedule under `delay` refreshes there with no margin, and shows `LATER_GAIN`
+ *  more images at a later delay, into `fit`, than its least at `delay` (`better`). A cost that falls
+ *  never passes it: the least at a delay only grows with the cost. */
 function upward(
   p: FramePace,
   delay: number,
@@ -310,9 +309,9 @@ function upward(
   most: number,
 ) {
   const { reading, moved, fit, same, slotted } = p
-  shift(reading, -noise, moved)
+  shift(reading, p.trend.slope > 0 ? 0 : -noise, moved)
+  if (stay(delay, moved, period, 0, slotted, held, same).spacing < delay) return false
   choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit)
-  stay(delay, moved, period, 0, slotted, held, same)
   return fit.spacing <= most && delayOf(fit) > delay && better(fit, same)
 }
 
