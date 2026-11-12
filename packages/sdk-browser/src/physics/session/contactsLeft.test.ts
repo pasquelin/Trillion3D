@@ -207,6 +207,42 @@ test('a leave handler that writes the budget — its session ends and opens agai
   }
 })
 
+test('a leave told at a tick’s start whose handler ends the session — writes the budget, or turns the physics off —: told once, the tick ends whole, its buffer handed back, and the frames go on, the session opened again making every body', async () => {
+  for (const end of ['budget', 'off'] as const) {
+    const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
+    try {
+      const { physics } = world
+      const [a, b] = [crate(world), crate(world)]
+      const heard: string[] = []
+      a.physics!.on('enter', () => heard.push('enter'))
+      a.physics!.on('leave', () => {
+        heard.push('leave')
+        if (end === 'budget') physics.handle.budget.bodies = 16
+        else physics.handle.enabled = false
+      })
+      world.frame(1 / 60)
+      meet(world, a, b)
+      // Made again at its new scale inside the page's write: its leave waits for the next tick.
+      a.scale.setScalar(2)
+      const before = world.handed()
+      world.tick([])
+      assert.deepEqual(heard, ['enter', 'leave'], `${end}: told once, in the tick`)
+      assert.equal(world.handed(), before + 1, `${end}: its buffer handed back`)
+      world.frame(1 / 60)
+      if (end === 'budget') world.ready()
+      world.frame(1 / 60)
+      assert.deepEqual(heard, ['enter', 'leave'], `${end}: nothing told again`)
+      assert.equal(physics.handle.error, null, end)
+      assert.equal(physics.handle.enabled, end === 'budget', end)
+      const opened = physics.session()
+      for (const body of end === 'budget' ? [a, b] : [])
+        assert.notEqual(opened!.engineIdOf(body), -1, 'made by the session opened again')
+    } finally {
+      world.restore()
+    }
+  }
+})
+
 test('a listening body made again at a new scale while it touches hears its leave after the page’s write, never inside it: at the next tick before its events, or at the end of the next frame', async () => {
   for (const next of ['tick', 'frame']) {
     const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
