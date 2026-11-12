@@ -32,6 +32,9 @@ test('a written picture or a turn shows at once, and the light reads what the im
   const written = follow({ map })!
   assert.notEqual(written.version, first.version, 'shown, and handed the light, at once')
   assert.equal(written.view, first.view, 'filled in place')
+  // The sky light's cube holds the turn as it is handed (`cubemapKey`): a new one would be another
+  // turn, the cube made anew at each write and the bounce's light begun again at each.
+  assert.equal(written.turn, first.turn, 'the same turn while its rotation holds')
   assert.equal(follow({ map, rotation: 90 })!.turn[0], 1, 'a turn too')
   releaseSkyBackdrop(rt)
 })
