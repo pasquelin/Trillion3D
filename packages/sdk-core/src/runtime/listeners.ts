@@ -1,14 +1,15 @@
 /**
  * The listeners of something that tells them: `subscribe` adds one and gives back what removes it (`unsubscribe` removes one by itself),
  * `emit` tells each the arguments (a listener that leaves while it is told is still told this
- * once), `clear` drops them all. The methods sit on the prototype and use `this`: one handed on
- * unbound throws when it is called. Their types refuse one destructured, but a method passed as a
- * callback or stored in a field compiles, so hand on `(args) => listeners.emit(args)`.
+ * once), `tell` too, a listener's throw reported and the next told, `clear` drops them all. The
+ * methods sit on the prototype and use `this`: one handed on unbound throws when it is called.
+ * Their types refuse one destructured, but a method passed as a callback or stored in a field
+ * compiles, so hand on `(args) => listeners.emit(args)`.
  */
 class ListenerSet<Args extends unknown[]> {
   /** Made at the first listener: a material or a geometry nobody hears holds none. */
   #heard: Set<(...args: Args) => void> | null = null
-  /** The listeners as they were at the last emit of several, until one comes or goes. */
+  /** The listeners as they were at the last emit of several or tell, until one comes or goes. */
   #told: ((...args: Args) => void)[] | null = null
 
   /** How many listeners are held. */
@@ -32,6 +33,23 @@ class ListenerSet<Args extends unknown[]> {
     if (heard.size === 1) for (const listener of heard) listener(...args)
     else if (heard.size) for (const listener of (this.#told ??= [...heard])) listener(...args)
   }
+  /**
+   * Tells each listener the arguments from inside the engine's own work — a physics tick's
+   * contacts, a joint's break —: what one throws goes to `report`, and the next is told all the
+   * same, as a DOM event's listeners are, so a page's throw never stops the work that told it. It
+   * walks the listeners as they were when it began, one alone too (`emit` tells one alone in
+   * place): one added meanwhile waits for the next, one that leaves meanwhile is still told.
+   */
+  tell(this: ListenerSet<Args>, report: (error: unknown) => void, ...args: Args) {
+    const heard = this.#heard
+    if (heard?.size)
+      for (const listener of (this.#told ??= [...heard]))
+        try {
+          listener(...args)
+        } catch (error) {
+          report(error)
+        }
+  }
   clear(this: ListenerSet<Args>) {
     this.#heard?.clear()
     this.#told = null
@@ -44,6 +62,7 @@ export function createListeners<Args extends unknown[] = []>(): {
   subscribe(this: object, listener: (...args: Args) => void): () => void
   unsubscribe(this: object, listener: (...args: Args) => void): void
   emit(this: object, ...args: Args): void
+  tell(this: object, report: (error: unknown) => void, ...args: Args): void
   clear(this: object): void
 } {
   return new ListenerSet<Args>()
@@ -51,21 +70,3 @@ export function createListeners<Args extends unknown[] = []>(): {
 
 /** The listeners of something that tells them. */
 export type Listeners<Args extends unknown[] = []> = ReturnType<typeof createListeners<Args>>
-
-/**
- * Tells `event` to each of a page's `handlers` from inside the engine's own work — a physics tick's
- * contacts, a joint's break —: what one throws goes to `report`, and the next is told all the same,
- * as a DOM event's listeners are, so the page's throw never stops the work that told it.
- */
-export function tellEach<Event>(
-  handlers: Iterable<(event: Event) => void>,
-  event: Event,
-  report: (error: unknown) => void,
-) {
-  for (const handler of handlers)
-    try {
-      handler(event)
-    } catch (error) {
-      report(error)
-    }
-}

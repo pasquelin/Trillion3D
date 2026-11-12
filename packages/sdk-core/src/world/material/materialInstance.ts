@@ -41,6 +41,7 @@ function relayListeners(source: () => Heard): Heard {
       if (own.size === 0) source().unsubscribe(relay)
     },
     emit: (values?: boolean) => own.emit(values),
+    tell: (report: (error: unknown) => void, values?: boolean) => own.tell(report, values),
     clear() {
       own.clear()
       source().unsubscribe(relay)

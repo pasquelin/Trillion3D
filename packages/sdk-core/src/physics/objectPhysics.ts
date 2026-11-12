@@ -1,6 +1,6 @@
 import { Vector3 } from '../world/math/vector3.ts'
 import { listen } from '../world/observed.ts'
-import { tellEach } from '../runtime/listeners.ts'
+import { createListeners, type Listeners } from '../runtime/listeners.ts'
 import type { Object3D } from '../world/object/object3d.ts'
 import type { XYZLike } from '../world/math/likes.ts'
 import type { CollisionOptions } from './collisionChannels.ts'
@@ -93,10 +93,8 @@ export class ObjectPhysics {
   private _gravityScale: number
   private _friction: number | undefined
   private _restitution: number | undefined
-  private readonly handlers = new Map<ContactEventName, Set<(event: ContactEvent) => void>>()
-  /** The handlers set, over every event: what `listens` reads each time the body's flags are
-   *  written, with no walk of the sets. */
-  private handled = 0
+  private readonly handlers = new Map<ContactEventName, Listeners<[ContactEvent]>>()
+  /** The handlers held, every event: what `listens` reads. */ private handled = 0
   /** The world simulating this body, set while it does. */ _host: PhysicsHost | null = null
   /** The body's slot in the simulation, -1 outside one. */ _index = -1
   /** Where its world keeps its bodies' last step, by slot (flat arrays written by the
@@ -154,8 +152,7 @@ export class ObjectPhysics {
     this.read()
     return this._spin
   }
-  /** Reads both velocities from the world's arrays when a step wrote them since they were last
-   *  read. */
+  /** Reads both velocities from the world's arrays when a step wrote them since their last read. */
   private read() {
     const state = this._state,
       i = this._index
@@ -280,12 +277,15 @@ export class ObjectPhysics {
   on(event: ContactEventName, handler: (event: ContactEvent) => void) {
     const wanted = this.listens
     let set = this.handlers.get(event)
-    if (!set) this.handlers.set(event, (set = new Set()))
-    if (!set.has(handler)) this.handled++
-    set.add(handler)
+    if (!set) this.handlers.set(event, (set = createListeners<[ContactEvent]>()))
+    this.handled -= set.size
+    set.subscribe(handler)
+    this.handled += set.size
     if (!wanted) this._host?.flagged(this)
     return () => {
-      if (set.delete(handler)) this.handled--
+      this.handled -= set.size
+      set.unsubscribe(handler)
+      this.handled += set.size
       if (!this.listens) this._host?.flagged(this)
     }
   }
@@ -293,8 +293,8 @@ export class ObjectPhysics {
   get listens() {
     return this.handled > 0
   }
-  /** Hands an event to each of this body's handlers, what one throws to `report` (`tellEach`). */
+  /** Hands an event to each of this body's handlers, what one throws to `report` (`tell`). */
   _emit(name: ContactEventName, event: ContactEvent, report: (error: unknown) => void) {
-    tellEach(this.handlers.get(name) ?? [], event, report)
+    this.handlers.get(name)?.tell(report, event)
   }
 }

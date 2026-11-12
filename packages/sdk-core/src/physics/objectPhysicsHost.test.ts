@@ -242,3 +242,21 @@ test('a contact handler that throws is handed to the report, once, and the bodyâ
   assert.deepEqual(reported, [thrown])
   assert.deepEqual(seen, [touch], 'the next handler told')
 })
+
+test('a contact handler that lets itself go and sets itself again in its own call hears that event once, and the next one once', () => {
+  const body = new ObjectPhysics('dynamic')
+  let heard = 0,
+    off = () => {}
+  const handler = () => {
+    // Bounded: a walk of the live handlers meets it again at their end, again and again.
+    if (++heard > 3) return
+    off()
+    off = body.on('enter', handler)
+  }
+  off = body.on('enter', handler)
+  body._emit('enter', touch, unheard)
+  assert.equal(heard, 1)
+  body._emit('enter', touch, unheard)
+  assert.equal(heard, 2)
+  assert.equal(body.listens, true, 'still listening')
+})

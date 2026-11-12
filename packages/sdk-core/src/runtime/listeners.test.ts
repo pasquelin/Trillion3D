@@ -137,6 +137,44 @@ test('several listeners told again and again copy the set once, and again only w
   }
 })
 
+test('tell hands what a listener throws to the report, once, and tells the next all the same; emit lets it through', () => {
+  const listeners = createListeners<[string]>()
+  const thrown = new Error('the page’s own'),
+    reported: unknown[] = [],
+    heard: string[] = []
+  listeners.subscribe(() => {
+    throw thrown
+  })
+  listeners.subscribe((word) => heard.push(word))
+  listeners.tell((error) => void reported.push(error), 'x')
+  assert.deepEqual([reported, heard], [[thrown], ['x']])
+  assert.throws(
+    () => listeners.emit('y'),
+    (error) => error === thrown,
+  )
+  assert.deepEqual(heard, ['x'], 'emit stops at the throw')
+})
+
+test('tell walks the listeners as they were when it began, one alone too: one that leaves and comes back in its own call is told once, one it adds waits for the next', () => {
+  const listeners = createListeners()
+  const unheard = (error: unknown) => assert.fail(`nothing thrown: ${String(error)}`)
+  let told = 0,
+    late = 0
+  const added = () => void late++
+  const again = () => {
+    // Bounded: a walk of the live set meets it again at its end, again and again.
+    if (++told > 3) return
+    listeners.unsubscribe(again)
+    listeners.subscribe(again)
+    listeners.subscribe(added)
+  }
+  listeners.subscribe(again)
+  listeners.tell(unheard)
+  assert.deepEqual([told, late], [1, 0])
+  listeners.tell(unheard)
+  assert.deepEqual([told, late], [2, 1])
+})
+
 test('a method handed on unbound does not compile', () => {
   const set = createListeners()
   // @ts-expect-error `this` is the set: `() => set.emit()` instead.

@@ -1,5 +1,5 @@
 // A page's handler that throws from inside the physics' own work — a tick's contacts, the leaves a
-// frame tells, a joint's break — costs the engine nothing of its own (`tellEach`, `reportThrown`):
+// frame tells, a joint's break — costs the engine nothing of its own (`tell`, `reportThrown`):
 // what it threw is reported once, said on the console and handed to the platform's `reportError`
 // as an uncaught error is; the body's other handlers, the tick's later records, its rest and its
 // results, the worker's buffer, every other joint and the frame all go on. Realism: a `leave`
