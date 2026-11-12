@@ -106,7 +106,8 @@ async function drawExactImage(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera)
 
 /**
  * The current image, bottom row first: the one the last flush read back when it is still current,
- * else the display texture copied into a mapped buffer (`readbackImage`, one read at a time) —
+ * else the display texture copied into a mapped buffer (`readbackImage`, one read at a time;
+ * targets that hold no image yet are not read, the image the canvas keeps showing answers) —
  * awaited, never the canvas, never a present, and no frame waits for it: the copy is queued behind
  * the image's own work and any later frame behind the copy. `draw` draws a frame as the backend does.
  */
