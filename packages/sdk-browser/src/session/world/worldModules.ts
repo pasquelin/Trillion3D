@@ -98,7 +98,6 @@ export function createWorldModules(host: {
     },
   })
   const write = (source: RenderSettingSource, name: ModuleName, value: ModuleOption) => {
-    if (name === 'sky') checkSkyOption(value)
     manager.set(source, name, value)
     context.panel = host.canvas.parentElement ?? undefined
     manager.apply(context)
@@ -109,11 +108,15 @@ export function createWorldModules(host: {
     get sky(): WorldSky {
       return sky ?? NO_SKY
     },
-    /** The scene's word on the sky module (`scene.sky`). */
+    /** The scene's word on the sky module (`scene.sky`), which the scene checked as it took it. */
     scene: (value: ModuleOption) => write('scene', 'sky', value),
-    /** The page's words (`world.modules`): they hold over the scene's. */
+    /** The page's words (`world.modules`): they hold over the scene's. A sky option no source could
+     *  hold is refused before it is written, and nothing changes. */
     page: {
-      set: (name: ModuleName, value: ModuleOption) => write('page', name, value),
+      set(name: ModuleName, value: ModuleOption) {
+        if (name === 'sky') checkSkyOption(value)
+        write('page', name, value)
+      },
       clear: (name: ModuleName) => write('page', name, null),
       state: (name: ModuleName) => manager.state(name),
     },

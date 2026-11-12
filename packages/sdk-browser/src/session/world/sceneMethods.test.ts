@@ -4,6 +4,7 @@ import { namedMove } from './sceneMethods.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { Scene } from './scene.ts'
 import { createWorldModules, NO_SKY } from './worldModules.ts'
+import { checkSkyOption } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
 
 test('a move by name asks a frame only when the node moved', () => {
   const scene = new Object3D(),
@@ -34,6 +35,40 @@ test('the scene’s sky word is checked, held and told to the world; a refused o
   assert.equal(heard.length, 1)
   scene.sky = null
   assert.deepEqual([scene.sky, heard.at(-1)], [null, null])
+})
+
+// The scene checks its word as it takes it; the world writes it as it is, checked once: a drag of
+// the backdrop writes the sky each image, and each check resolves every part again.
+test('the scene’s sky word is checked once a write, by the scene; a page’s word by the world', () => {
+  let reads = 0
+  const word = () => ({
+    sun: {
+      get intensity() {
+        reads++
+        return 8
+      },
+    },
+  })
+  const counted = (write: () => void) => {
+    reads = 0
+    write()
+    return reads
+  }
+  const modules = () => createWorldModules({ canvas: {} as never, changed: () => {} })
+  const scene = new Scene()
+  const linked = modules()
+  scene._link = { sky: linked.scene } as never
+  const once = counted(() => checkSkyOption(word()))
+  const applied = counted(() => modules().scene(word()))
+  assert.ok(once > 0 && applied > 0)
+  assert.equal(
+    counted(() => (scene.sky = word())),
+    once + applied,
+    'one check, one apply',
+  )
+  const page = modules()
+  assert.throws(() => page.page.set('sky', { sun: { nope: 1 } }), /sun/)
+  assert.equal(page.page.state('sky').enabled, false, 'refused: nothing written')
 })
 
 test('the sky module is off and empty until a source switches it on, and the page’s word holds over the scene’s', () => {
