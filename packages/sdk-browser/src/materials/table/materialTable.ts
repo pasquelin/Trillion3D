@@ -5,13 +5,24 @@ import type { MaterialLayers } from '../../geometry/rows/page/pageRowMaterial.ts
 import type { MaterialSurface } from './materialRecord.ts'
 import { uploadMaterials } from './materialUpload.ts'
 import { takeRank, writeEntry } from './materialWrite.ts'
-import { summarize } from './materialSummary.ts'
+import { readAhead, summarize, type Ahead } from './materialSummary.ts'
+import {
+  dropHolds,
+  hold,
+  holdEnded,
+  holdEnds,
+  holdLanded,
+  keepSlot,
+  recordWaits,
+  type TableClasses,
+} from './materialHold.ts'
 import { freeGraphBlock } from './graphRecord.ts'
 import {
   createMaterialRecords,
   surfaceSeen,
   type MaterialEntry,
   type MaterialRecords,
+  type SurfaceSeen,
 } from './materialState.ts'
 
 /**
@@ -30,7 +41,9 @@ import {
  * grown on the GPU.
  * `follow` writes the records of the surfaces written since it last ran, and says whether one of
  * them changed what its rows or items read beside the record (`materialSummary.ts`): only then are
- * they written again. An open world's surfaces come and go: the table holds none of them alive
+ * they written again. A write that moves a surface's rows into a resolve class not compiled yet
+ * leaves its record and the rows of every surface that reads it as they were until that class
+ * landed (`materialHold.ts`). An open world's surfaces come and go: the table holds none of them alive
  * (weak maps), and the rank of a surface the collector took — no page, row or item names it any
  * longer — is handed to the next surface, so the table is as tall as the surfaces alive.
  */
@@ -72,6 +85,36 @@ class Table {
    *  beside its record — their flags, their resolve class, a fact the frame derives from them —,
    *  which are then to be written again. */
   follow = (layers: MaterialLayers) => follow(this.#p, layers)
+  /** The classes a value written in place moves a surface's rows into are read of `classes`: until
+   *  they landed, its material's record and the rows of every surface that reads it keep what they
+   *  wore (`materialHold.ts`), no frame held on their compile. */
+  takeClassesBy = (classes: TableClasses) => {
+    this.#p.classes = classes
+  }
+  /** Settles once a hold ends where a record one of `surfaces` reads is held — asked again then —;
+   *  none where none is: what a source joining wearing them waits on before its classes are read
+   *  (`../../placement/append/classGate.ts`). */
+  holdEnds = (surfaces: Iterable<object>) => holdEnds(this.#p, surfaces)
+  /** Whether slot `slot` of the atlas `kind`, which the session gives back now, is kept until the
+   *  holds end: a held record reads it through the rows worn (`materialHold.ts`). It is given back
+   *  through `giveSlotsBackBy`'s function once none does. */
+  keepSlot = (kind: 'color' | 'data', slot: number) => keepSlot(this.#p, kind, slot)
+  /** What gives back a slot kept for a hold once no hold reads it (`keepSlot`). */
+  giveSlotsBackBy = (giveBack: (kind: 'color' | 'data', slot: number) => void) => {
+    this.#p.giveBack = giveBack
+  }
+  /** The surfaces whose rows took the values they were held from since the last call, handed once
+   *  to `reader` with `arg` — what reads their flags beyond the rows: the shadow pages over their
+   *  clusters —, then let go: the table keeps none alive and makes no set. Nothing when none did. */
+  followReleased = <A>(reader: (arg: A, surfaces: ReadonlySet<object>) => void, arg: A) => {
+    const { released } = this.#p
+    if (!released.size) return
+    try {
+      reader(arg, released)
+    } finally {
+      released.clear()
+    }
+  }
   /** Whether a surface that dithers its cutout was written (`MaterialRecords.dithers`). */
   get dithers() {
     return this.#p.dithers
@@ -94,14 +137,15 @@ class Table {
    *  written since the last call sent up — nothing sent when none was: the one call every pass
    *  makes before a group names the texture (`uploadMaterials`). */
   viewFor = (device: GPUDevice) => uploadMaterials(this.#p, device)
-  /** The device's resources gone: the texture dropped, and the writes no longer followed — the
-   *  records of the surfaces read after are written as their versions say. */
+  /** The device's resources gone: the texture dropped, the writes no longer followed and no record
+   *  held — the records of the surfaces read after are written as their versions say. */
   dispose = () => {
     const p = this.#p
     p.records?.destroy()
     p.records = undefined
     if (p.journal) surfaceJournals.close(p.journal)
     p.journal = undefined
+    dropHolds(p)
   }
 }
 
@@ -118,7 +162,16 @@ function recordOf(p: MaterialRecords, mat: MaterialSurface, layers: MaterialLaye
   const plain = variantPlain(mat)
   let entry = p.entries.get(plain)
   if (!entry) {
-    entry = { rank: takeRank(p), lobes: -1, graph: undefined, epoch: -1, source: undefined }
+    entry = {
+      rank: takeRank(p),
+      lobes: -1,
+      graph: undefined,
+      epoch: -1,
+      source: undefined,
+      wornBy: [],
+      held: false,
+      waits: undefined,
+    }
     p.entries.set(plain, entry)
     p.surfaces[entry.rank] = new WeakRef(plain)
     p.reclaim.register(plain, entry)
@@ -131,37 +184,84 @@ function recordOf(p: MaterialRecords, mat: MaterialSurface, layers: MaterialLaye
   return entry
 }
 
-/** The record written again from `mat`, and whether its rows' summary moved noted for `follow`. */
+/**
+ * The record written again from `mat`, and whether its rows' summary moved noted for `follow` —
+ * none of it while the record is held (`materialHold.ts`): it and the rows of every surface that
+ * reads it keep what they wore, the classes worn drawn with the values they wore until those they
+ * move into compiled, then all take the new values at once (`endHold`). A surface first read while
+ * its record is held takes the values ahead into its rows, and joins once the hold ended
+ * (`holdEnds`). `checked`: the hold of its record just ended, nothing more to wait on.
+ */
 function refresh(
   p: MaterialRecords,
   mat: MaterialSurface,
   entry: MaterialEntry,
   layers: MaterialLayers,
+  checked = false,
 ) {
-  const changed = writeEntry(p, mat, entry, layers)
   let seen = p.seen.get(mat)
   const first = !seen
   if (!seen) {
     seen = surfaceSeen(entry.rank)
     p.seen.set(mat, seen)
+    entry.wornBy.push(new WeakRef(mat))
   }
   if (mat.ditherOpacityMask === true) p.dithers = true
   if (mat.side === 'double') p.twoSided = true
+  if (!checked && recordWaits(p, entry, layers)) {
+    hold(p, entry)
+    if (first) wear(p, seen, mat, readAhead(mat, layers), false, true)
+    seen.version = mat.version
+    seen.epoch = entry.epoch = p.epoch
+    return
+  }
+  // A write that moves the rows back to classes they can draw ends the hold of every wearer.
+  if (!checked && entry.held) return endHold(p, entry, layers)
+  const changed = writeEntry(p, mat, entry, layers)
+  wear(p, seen, mat, readAhead(mat, layers), changed, first)
+  seen.version = mat.version
+  seen.epoch = entry.epoch = p.epoch
+  if (entry.source?.deref() !== mat) entry.source = new WeakRef(mat)
+}
+
+/** What `mat` brings to its rows, read ahead (`ahead`), taken into `seen` (`summarize`): a summary
+ *  moved noted for `follow`, an offset fact moved for the roots' offsets. */
+function wear(
+  p: MaterialRecords,
+  seen: SurfaceSeen,
+  mat: MaterialSurface,
+  ahead: Readonly<Ahead>,
+  changed: boolean,
+  first: boolean,
+) {
   const { wpo, wpoMost, graph } = seen.row
-  if (summarize(seen, mat, layers, changed, first)) p.moved = true
+  if (summarize(seen, mat, ahead, changed, first)) p.moved = true
   // A surface that wears no offset, and wore none, is no change of the roots' offsets.
   if (
     wpo !== seen.row.wpo ||
     (seen.row.wpo !== 0 && (wpoMost !== seen.row.wpoMost || graph !== seen.row.graph))
   )
     p.offsetEpoch++
-  seen.version = mat.version
-  seen.epoch = entry.epoch = p.epoch
-  if (entry.source?.deref() !== mat) entry.source = new WeakRef(mat)
 }
 
-/** The written surfaces' records, every one's after a census; whether a summary moved since. */
+/** `entry`'s hold ended, every class its wearers' rows move into compiled: the record written
+ *  again, and each wearer's rows with it in this one follow, each handed to `followReleased`. */
+function endHold(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLayers) {
+  holdEnded(p, entry)
+  for (const worn of entry.wornBy) {
+    const mat = worn.deref()
+    if (!mat) continue
+    refresh(p, mat, entry, layers, true)
+    p.released.add(mat)
+  }
+}
+
+/** The written surfaces' records, every one's after a census; whether a summary moved since. The
+ *  held records first, each released once nothing its wearers move into still compiles: a surface
+ *  written again since is then not written twice. */
 function follow(p: MaterialRecords, layers: MaterialLayers) {
+  if (p.waiting.size)
+    for (const entry of p.waiting) if (holdLanded(p, entry, layers)) endHold(p, entry, layers)
   const journal = (p.journal ??= surfaceJournals.open())
   for (const mat of journal) {
     const entry = p.entries.get(variantPlain(mat))

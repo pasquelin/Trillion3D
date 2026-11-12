@@ -2,7 +2,17 @@
 // cards' (`classGate.ts`), its graphs' among them (`../../session/world/restyleNextFrame.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { compiledClasses, joiningClasses } from './classGate.ts'
+import { setImmediate as turn } from 'node:timers/promises'
+import { compiledClasses, joiningClasses, objectClassesCompiled } from './classGate.ts'
+import { createMaterialTable } from '../../materials/table/materialTable.ts'
+import { NO_RASTERS } from '../../materials/graph/graphRasters.ts'
+import { surfaceOf } from '../../geometry/pages/surface.ts'
+import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
+import { surfaceVariant } from '../../geometry/pages/surfaceVariant.ts'
+import { emptyGeometryBlock } from '../../geometry/rows/page/pageRowMaterial.ts'
+import type { PageRec } from '../../geometry/selection/types.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import * as G from '../../scene/host/graph/graph.fixture.ts'
 
 /** A class pipeline whose compile the test lands or refuses. */
 function pending() {
@@ -95,4 +105,54 @@ test('an object that joins with the set writing the layer waits for the displace
   displaced.get(4)!.land()
   await gate
   assert.equal(entered, true, 'it enters once every class the switch binds landed')
+})
+
+test('a source wearing a record a value written in place holds reads its classes once the hold ended, and joins once they compiled', async () => {
+  const table = createMaterialTable()
+  const state = { compiled: false }
+  table.takeClassesBy({
+    added: (_mat, _worn, _ahead, waits) => void waits.keys.push(1),
+    landed: () => state.compiled,
+  })
+  const layers = { mapLayer: new Map(), dataLayer: new Map() }
+  const plain = surfaceOf(G.basicSurface())
+  table.surface(plain, layers)
+  table.follow(layers)
+  // A cutoff set in place: its rows move into the masked class, which compiles.
+  plain.alphaTest = 0.5
+  surfaceWritten(plain)
+  table.follow(layers)
+  // A mesh with vertex colours joins wearing the material: its variant reads the record held.
+  const coloured = surfaceVariant(plain, new Map(), {
+    ...{ vertexColors: true, flatShading: false, twoSided: false },
+  })
+  const attributes = {}
+  const pages = [{ material: coloured, attributes, transparent: false } as unknown as PageRec]
+  const block = { ...emptyGeometryBlock(), count: 3, hasNormal: true, hasColor: true }
+  const asked: number[] = []
+  const shadeClasses = {
+    of: (key: number) => (asked.push(key), { prepare: () => Promise.resolve() }),
+    displaced: () => ({ prepare: () => Promise.resolve() }),
+  }
+  const vis = { ...layers, shadeClasses, materialTable: table, rasters: NO_RASTERS }
+  const rt = {
+    vis: { ...vis, geometryBlocks: new Map([[attributes, block]]), writesEmissiveAo: false },
+    ...{ gpu: { device: {} }, context: {} },
+  } as unknown as WebgpuPagesRuntime
+  let entered = false
+  const gate = objectClassesCompiled(rt, pages).then(() => (entered = true))
+  for (let k = 0; k < 4; k++) await turn()
+  assert.deepEqual(
+    asked,
+    [],
+    'no class read while the hold stands: its rows would read the record worn',
+  )
+  assert.equal(entered, false, 'it waits on the hold')
+  state.compiled = true
+  table.follow(layers)
+  // Bounded in turns: a gate that never opens fails, never hangs.
+  for (let k = 0; k < 8 && !entered; k++) await turn()
+  assert.equal(entered, true, 'it enters once the hold ended')
+  assert.ok(asked.length > 0, 'its classes compiled after the hold')
+  await gate
 })

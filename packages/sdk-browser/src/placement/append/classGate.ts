@@ -1,5 +1,6 @@
 import type { PageRec } from '../../geometry/selection/types.ts'
 import { createShadeCensus, type ShadeCensus } from '../../visibility/passes/shadeCensus.ts'
+import { tableRows } from '../../materials/table/tableClasses.ts'
 import type { ShadeClasses } from '../../visibility/passes/shadePipelines.ts'
 import { displacedKeys } from '../../visibility/tessellation/prismFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -20,8 +21,10 @@ import { followGraphRasters } from '../../frame/prepare/lateGraphs.ts'
  * outputs they do not hold joins them first, its modules made again as a graph the session's
  * surfaces came to wear is (`followGraphRasters`), and its classes are made over them. An object that
  * brings the first surface that emits or occludes waits for the set that writes that layer too
- * (`joiningClasses`). A class a material changed into after the object joined is asked by the frames,
- * which are held on it: the surface is drawn already, and no class stands in for it.
+ * (`joiningClasses`). A class a value written in place moves a surface into after the object joined
+ * is compiled before its rows carry it, the classes and the record they wore drawn meanwhile
+ * (`../../materials/table/materialHold.ts`); an object that joins wearing a record so held waits for
+ * the hold to end, then reads the classes its rows carry from then on.
  *
  * A class the device refuses to compile does not keep the object out for ever: it enters, its
  * surfaces unshaded (`dispatchClasses` skips a class that is not compiled), the refusal said
@@ -64,15 +67,28 @@ export function joiningClasses(
   return { classes: session.withEmissiveAo(), keys: [...keys], displaced }
 }
 
-/** The classes of the opaque `pages` of a source about to join, compiled before it does: its
- *  graphs' over the session's rasters once those hold their cutouts and offsets, and the set that
- *  writes the emission layer where it brings the first surface that needs it (`joiningClasses`). */
+/** The classes of the opaque `pages` of a source about to join, compiled before it does: those its
+ *  rows will carry, as the material table holds them (`tableRows`), its graphs' over the session's
+ *  rasters once those hold their cutouts and offsets, and the set that writes the emission layer
+ *  where it brings the first surface that needs it (`joiningClasses`). A record one of its surfaces
+ *  reads that a write in place holds (`../../materials/table/materialHold.ts`) is waited out first,
+ *  and again where one came to be held while its classes compiled: its rows never carry values
+ *  ahead of a record laid out for the classes worn. */
 export async function objectClassesCompiled(rt: WebgpuPagesRuntime, pages: readonly PageRec[]) {
   const { vis, gpu } = rt
-  if (!vis.shadeClasses || !gpu.device) return
-  const joining = createShadeCensus(pages, vis.geometryBlocks, vis)
-  followGraphRasters(rt, gpu.device, joining)
-  await vis.rasterRebuild
-  const { classes, keys, displaced } = joiningClasses(vis, joining, displacedKeys(rt))
-  return compiledClasses(classes, keys, !!rt.surfaceCache, displaced)
+  for (;;) {
+    const device = gpu.device
+    if (!vis.shadeClasses || !device) return
+    const joining = createShadeCensus(pages, vis.geometryBlocks, vis, tableRows(vis))
+    const held = vis.materialTable.holdEnds(joining.surfaces)
+    if (held) {
+      await held
+      continue
+    }
+    followGraphRasters(rt, device, joining)
+    await vis.rasterRebuild
+    const { classes, keys, displaced } = joiningClasses(vis, joining, displacedKeys(rt))
+    await compiledClasses(classes, keys, !!rt.surfaceCache, displaced)
+    if (!vis.materialTable.holdEnds(joining.surfaces)) return
+  }
 }
