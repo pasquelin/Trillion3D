@@ -8,7 +8,7 @@ import {
 } from './constants.ts'
 import type { VsmCacheManager } from './cacheManager.ts'
 import type { VsmOverflowLog } from './overflowLog.ts'
-import { noteVsmBias, type VsmSettle } from '../../../frame/backend/state/vsmSettle.ts'
+import type { VsmViewSettles } from '../../../frame/backend/state/vsmSettle.ts'
 
 /** Bytes of one readback: the 3-word message, then the overflow flags word of the frame. */
 const READBACK_BYTES = FEEDBACK_MESSAGE_BYTES + 4
@@ -20,21 +20,22 @@ const FLAGS_WORD = FEEDBACK_MESSAGE_BYTES / 4
 export const vsmFeedbackReadbackBytes = (maxInFlight = 3) => maxInFlight * READBACK_BYTES
 
 /** @internal A readback `mapped` landed at `now`: the pool's free pages move the resolution bias
- *  (`VsmCacheManager.readPoolFeedback`), a cause of the maps' `settle` where it is not the bias the
- *  last plan used (`noteVsmBias`), and the overflow log takes the frame's flags. */
+ *  (`VsmCacheManager.readPoolFeedback`), a cause of every view's settle (`settles`) where it is not
+ *  the bias that view's last plan used (`noteVsmBias`): the bias is every view's. The overflow log
+ *  takes the frame's flags. */
 export function landPoolFeedback(
   mapped: ArrayBuffer,
   now: number,
   cache: VsmCacheManager,
   overflow: VsmOverflowLog,
-  settle: VsmSettle,
+  settles: VsmViewSettles,
 ) {
   const words = new Uint32Array(mapped)
   let pagesShort = 0
   if (words[0] === (VSM_FEEDBACK_POOL as number)) {
     const freePages = words[1] | 0
     const lastBias = new Float32Array(mapped, PRESSURE_WORD * 4, 1)[0]
-    noteVsmBias(settle, cache.readPoolFeedback(freePages, lastBias))
+    settles.noteBias(cache.readPoolFeedback(freePages, lastBias))
     // The pool is short of the pages asked when its free count goes negative.
     pagesShort = Math.max(0, -freePages)
     if (pagesShort === 0) overflow.poolServed()
@@ -57,13 +58,13 @@ export class VsmFeedbackReadback {
     device: GPUDevice,
     cache: VsmCacheManager,
     overflow: VsmOverflowLog,
-    settle: VsmSettle,
+    settles: VsmViewSettles,
     maxInFlight = 3,
   ) {
     this.ring = createReadbackRing(
       device,
       { label: 'vsm.feedbackReadback', bytes: READBACK_BYTES, count: maxInFlight },
-      (mapped) => landPoolFeedback(mapped, performance.now(), cache, overflow, settle),
+      (mapped) => landPoolFeedback(mapped, performance.now(), cache, overflow, settles),
     )
   }
 
