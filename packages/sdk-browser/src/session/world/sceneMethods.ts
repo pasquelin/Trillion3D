@@ -115,7 +115,9 @@ const surfaceQueries = (runtime: { readonly models: ReadonlySet<LoadedModel> }) 
    * passed by unless asked, and what the physics holds no body of (a model whose `collision` is
    * false, a node set to collide with nothing, `setNodeCollision`); a model's instances at each
    * copy drawn — among their `count`, kept at their world's foliage density, of a scale that is
-   * not 0 —, however far it stands from the eye; `null` for none, and before any surface was read.
+   * not 0 —, however far it stands from the eye; `null` for none. A model whose surface was not
+   * read is not there for the query: `null` then does not mean the ray missed it — read its
+   * surface first (`await model.surface()`). Before any surface was read, `null` at once.
    * @param ray - The world ray; its direction need not be unit.
    * @param options - `objects`, `skip`, `reach` (0 or more) and `helpers` as `raycast` reads them.
    * @throws `INVALID_RAYCAST` for an origin that is not finite, a direction of no finite length
@@ -129,7 +131,8 @@ const surfaceQueries = (runtime: { readonly models: ReadonlySet<LoadedModel> }) 
   /**
    * The first triangle a world box meets of the surfaces the scene's models hold, at once — as
    * the reference's `OverlapBlockingTestByChannel` against complex collision, which a foliage
-   * type's collision with the world tests —: each model as `raycastNow` tests it; `null` for none.
+   * type's collision with the world tests —: each model as `raycastNow` tests it, its surface
+   * read first; `null` for none.
    * @param box - Its `center`, `halfExtents` and `rotation` (a quaternion, made unit; none, the
    *   world's axes).
    * @throws `INVALID_OVERLAP` for a centre that is not finite, half extents that are no finite

@@ -2,6 +2,7 @@ import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import type { Ray } from '../../../sdk-core/src/world/math/volumes.ts'
 import { rotationMatrix4 } from '../../../math/src/matrix/matrix4Compose.ts'
 import { length3 } from '../../../math/src/vector/vector.ts'
+import { hypot4 } from '../../../math/src/float/hypot.ts'
 import type { OverlapBox, SurfaceQueryOptions } from './surfaceQueries.ts'
 import type { OrientedBox } from './surfaceTree.ts'
 
@@ -37,15 +38,23 @@ function finiteXyz(v: unknown): v is { x: number; y: number; z: number } {
   return !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z)
 }
 
+/** No options: every model, none passed by, any reach, no helper. */
+const NO_OPTIONS: SurfaceQueryOptions = Object.freeze({})
+
+/** `list`, the option `name` of a query, refused by `code` unless a list or unset. */
+function checkedList(list: unknown, name: string, code: 'INVALID_RAYCAST' | 'INVALID_OVERLAP') {
+  if (list !== undefined && !Array.isArray(list))
+    throw new EngineError(code, `${name} is a list of objects`, { [name]: list })
+}
+
 /** `options`, none for unset, its lists arrays where given: refused by `code` otherwise. */
 function checkedOptions(
   options: SurfaceQueryOptions | undefined,
   code: 'INVALID_RAYCAST' | 'INVALID_OVERLAP',
 ): SurfaceQueryOptions {
-  const given = options ?? {}
-  for (const name of ['objects', 'skip'] as const)
-    if (given[name] !== undefined && !Array.isArray(given[name]))
-      throw new EngineError(code, `${name} is a list of objects`, { [name]: given[name] })
+  const given = options ?? NO_OPTIONS
+  checkedList(given.objects, 'objects', code)
+  checkedList(given.skip, 'skip', code)
   return given
 }
 
@@ -91,8 +100,9 @@ const refusedBox = (why: string, details: Record<string, unknown>) =>
 function unitTurn(rotation: OverlapBox['rotation']) {
   if (rotation === undefined) return [0, 0, 0, 1]
   const { x, y, z, w } = (rotation ?? {}) as Partial<NonNullable<OverlapBox['rotation']>>
-  const parts = [x, y, z, w]
-  const length = parts.every(Number.isFinite) ? Math.hypot(x!, y!, z!, w!) : NaN
+  const finite =
+    Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z) && Number.isFinite(w)
+  const length = finite ? hypot4(x!, y!, z!, w!) : NaN
   if (!(length > 0 && Number.isFinite(length)))
     throw refusedBox('a turn of four finite parts, of a length above 0', { rotation })
   return [x! / length, y! / length, z! / length, w! / length]

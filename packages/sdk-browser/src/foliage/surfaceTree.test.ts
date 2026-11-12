@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readSurface } from './surfaceFile.ts'
-import { boxOverlap, rayHit, surfaceTree, type SurfaceTree } from './surfaceTree.ts'
+import { boxOverlap, nearest, rayHit, surfaceTree, type SurfaceTree } from './surfaceTree.ts'
 import { surfaceBytes } from './surface.fixture.ts'
 
 /** Two quads of 2 × 2 m at y 0 and y 1, over x and z from -1 to 1: four triangles. */
@@ -64,8 +64,8 @@ function chain(levels: number): SurfaceTree {
 
 test('a tree of any depth is walked whole: its walk holds every node it pushes', () => {
   const tree = chain(300)
-  const hit = rayHit(tree, [0, 0, 0], [1, 0, 0], Infinity)!
-  assert.deepEqual([hit.t, tree.ranks[hit.slot]], [1, 300], 'the deepest, at x 1')
+  const slot = rayHit(tree, [0, 0, 0], [1, 0, 0], Float64Array.of(Infinity))
+  assert.deepEqual([nearest[0], tree.ranks[slot]], [1, 300], 'the deepest, at x 1')
   const box = { centre: [1, 0, 0], axes: AXES, half: [0.1, 0.1, 0.1] }
   assert.equal(boxOverlap(tree, [0.9, -0.1, -0.1, 1.1, 0.1, 0.1], box, IDENTITY), 300)
 })
