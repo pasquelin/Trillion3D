@@ -83,19 +83,27 @@ export const rootsOnGpu = (rt: WebgpuPagesRuntime): RootsOnGpu => ({
 const rootsRun = (rt: WebgpuPagesRuntime) => !!rt.layout.selectionRoots.length || !!rt.growth?.spare
 
 /** Asks, at a frame's entry (`../../frame/loop/framePipelines.ts`), the kernel the roots' passes
- *  bind: the root boxes pass, once they run. The tree's kernels are started (`startRootPasses`). */
+ *  bind: the root boxes pass, once they run — started ahead in every session, as the tree's
+ *  kernels are (`startRootPasses`). */
 export function askRootPasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (rootsRun(rt)) rootBoxesKernel(device).ask()
 }
 
-/** Starts, with what no frame waits for (`startProgramsAhead`), the kernels of the tree the cut —
- *  that one made for the first roots included — follows, or keeps asleep in its room, and of the
- *  tree of a cut made beside it, landed and not adopted yet (`GrowthInFlight.ready`): their leaves'
- *  and their refit's, of their width now, after every program the first image binds. A tree fits
- *  once both landed and keeps its open boxes meanwhile: a tree that wakes, whose leaves widen in
- *  place as a placement takes an assembly's group (`writeRootParentWords`) at whatever frame the
- *  world's quiet window lands on, or that the adopted cut brings, holds no image. */
+/** Starts, with what no frame waits for (`startProgramsAhead`), after every program the first image
+ *  binds:
+ *  - the root boxes pass's kernel, in every session. One whose roots run asked it at prepare, the
+ *    first image waiting (`askRootPasses`); one opened on no root and no cut kept for its first
+ *    roots — the device refused that cut's room (`../../frame/prepare/cut.ts`) — takes its first
+ *    roots into a cut made beside after its first image, whose adoption finds it made, where its
+ *    ask would hold every frame until it landed;
+ *  - the kernels of the tree the cut — that one made for the first roots included — follows, or
+ *    keeps asleep in its room, and of the tree of a cut made beside it, landed and not adopted yet
+ *    (`GrowthInFlight.ready`): their leaves' and their refit's, of their width now. A tree fits once
+ *    both landed and keeps its open boxes meanwhile: a tree that wakes, whose leaves widen in place
+ *    as a placement takes an assembly's group (`writeRootParentWords`) at whatever frame the world's
+ *    quiet window lands on, or that the adopted cut brings, holds no image. */
 export function startRootPasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  rootBoxesKernel(device).start()
   if (!rootsRun(rt)) return
   const cut = rt.run.gpuSelection ?? rt.growth?.spare
   if (cut?.treeFollowed) startTreeKernels(device, cut.treeParented)

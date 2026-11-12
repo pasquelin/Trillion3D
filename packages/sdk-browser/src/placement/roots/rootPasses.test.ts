@@ -1,6 +1,7 @@
 // The roots' pass settles its command buffer whatever the end of its compute pass or the drop of the encoder throws
 // (`rootPasses.ts`): an encoder left open would hold every resource retired meanwhile. A cut's tree
-// has its kernels compiled ahead, no frame waiting for them (`startRootPasses`).
+// has its kernels compiled ahead, no frame waiting for them (`startRootPasses`), and every session
+// the root boxes kernel, a session opened on no root included.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -8,10 +9,19 @@ import { destroyRetired, onSettled, retire } from '../../gpu/core/frameRetire.ts
 import { createImagePart } from '../../frame/render/encoder.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { sendRootWorlds } from './rootWorlds.ts'
-import { rootsOnGpu, startRootPasses } from './rootPasses.ts'
-import { heldCompiles, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { askRootPasses, rootsOnGpu, startRootPasses } from './rootPasses.ts'
+import { rootBoxesKernel } from './rootBoxes.ts'
+import {
+  heldCompiles,
+  noteFirstImage,
+  pipelinesSettled,
+} from '../../lighting/deferred/compileLedger.ts'
 import { LEAF_STRIDE_CONSTANT } from '../../geometry/dag/placement/placementTree.ts'
-import { TREE_LEAVES_PASS, TREE_REFIT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import {
+  ROOT_BOXES_PASS,
+  TREE_LEAVES_PASS,
+  TREE_REFIT_PASS,
+} from '../../diagnostic/time/stage/passLabels.ts'
 
 /** A runtime whose roots' pass opens on the part `make` returns and ends as `end` does. */
 function rootsRuntime(end: (opened: GPUCommandEncoder) => void) {
@@ -107,4 +117,22 @@ test("what no frame waits for compiles the kernels of its cut's tree, its leaves
       { compiled: [`${TREE_LEAVES_PASS} ${width}`, `${TREE_REFIT_PASS} ${width}`], held: [] },
       `${width}: its leaves' and refit's kernels compiled ahead, no frame waiting`,
     )
+})
+
+test('a session opened on no root and no cut kept for its first starts the root boxes kernel ahead, no frame waiting: the cut its first roots take after its first image finds it made', async () => {
+  const fake = fakeDevice(),
+    device = fake.device as unknown as GPUDevice
+  const rt = { layout: { selectionRoots: [] }, run: {} } as never as Parameters<
+    typeof startRootPasses
+  >[0]
+  const waited = () => heldCompiles(device).filter((label) => label === ROOT_BOXES_PASS)
+  startRootPasses(rt, device)
+  assert.equal(rootBoxesKernel(device).pending, true, 'started with what no frame waits for')
+  assert.deepEqual(waited(), [], 'no frame waits for it')
+  await pipelinesSettled(device)
+  noteFirstImage(device)
+  // Its first roots, in a cut made beside and adopted after its first image.
+  Object.assign(rt.layout, { selectionRoots: [{}] })
+  askRootPasses(rt, device)
+  assert.deepEqual(waited(), [], 'their first frame asks a kernel made, holding none')
 })

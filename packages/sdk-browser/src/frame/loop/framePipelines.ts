@@ -285,16 +285,16 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
  * surface cache's capture shades with, the displaced classes of the scene's displaced surfaces, the
  * lobed lit program of its lobed surfaces, the front stages of its transparents and the depth stage
  * of their object shadows, the temporal pass's steps over smaller translucency, the water's subgroup
- * tile list, the kernels of the tree the cut follows, the composition's kernels whatever the scene
- * holds —, started after every program a frame binds was asked: by each frame entry, and by
- * prepare once those the first image binds landed (`finishPreparation`), so they never delay it;
- * the image that first needs one finds it made.
+ * tile list, the kernels of the tree the cut follows, the root boxes kernel and the composition's
+ * kernels whatever the scene holds —, started after every program a frame binds was asked: by each
+ * frame entry, and by prepare once those the first image binds landed (`finishPreparation`), so
+ * they never delay it; the image that first needs one finds it made.
  */
 export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device
   if (!device || rt.run.lost) return
-  // The tree's kernels, once the cut its roots' passes run beside is adopted or made for the first
-  // roots (`startRootPasses` reads that cut).
+  // The root boxes kernel, every session's; the tree's kernels, once the cut its roots' passes run
+  // beside is adopted or made for the first roots (`startRootPasses` reads that cut).
   startRootPasses(rt, device)
   // The composition's: the first parent that moves — at load, or brought after the first image —
   // finds them made (`takesLinks`).
