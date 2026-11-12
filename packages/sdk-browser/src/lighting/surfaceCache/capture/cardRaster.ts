@@ -225,27 +225,86 @@ function createDescent(device: GPUDevice): Descent {
   }
 }
 
+/** The resources a group's identity names (`HeldGroup`), in the order its family writes them. */
+type Named = readonly unknown[]
+
 /** The bind group `held` keeps over the `count` resources written in its identity's `next`, of `layout`,
- *  made again when one of them moved; its `entries` are asked only then. */
+ *  made again when one of them moved, its `entries` then made of them: one function of the module, no
+ *  closure made at each capture. */
 function bound(
   device: GPUDevice,
   held: HeldGroup,
   layout: GPUBindGroupLayout,
   count: number,
-  entries: () => GPUBindGroupEntry[],
+  entries: (named: Named) => GPUBindGroupEntry[],
 ) {
-  held.identity.next.length = count
+  const { next } = held.identity
+  next.length = count
   if (held.identity.moved() || !held.group)
     held.group = device.createBindGroup({
       label: 'Trillion3D card capture',
       layout,
-      entries: entries(),
+      entries: entries(next),
     })
   return held.group
 }
 
-const buffersAt = (...buffers: GPUBuffer[]): GPUBindGroupEntry[] =>
-  buffers.map((buffer, binding) => ({ binding, resource: { buffer } }))
+/** The buffer and the view named at `k`. */
+const bufferAt = (named: Named, k: number) => named[k] as GPUBuffer
+const viewAt = (named: Named, k: number) => named[k] as GPUTextureView
+
+/** Each resource named, a buffer, bound at its rank. */
+const buffersAt = (named: Named): GPUBindGroupEntry[] =>
+  named.map((buffer, binding) => ({ binding, resource: { buffer: buffer as GPUBuffer } }))
+
+/** The descent's cut group over what `groupsOf` names: the clusters, the cut's tables, the
+ *  descent's own buffers, the visible list and the clusters' information. */
+const cutEntries = (named: Named): GPUBindGroupEntry[] => [
+  { binding: 0, resource: viewAt(named, 0) },
+  ...dagDescentEntries(
+    {
+      uniform: bufferAt(named, 2),
+      flags: viewAt(named, 3),
+      out: bufferAt(named, 4),
+      work: bufferAt(named, 5),
+    },
+    {
+      nodes: viewAt(named, 1),
+      worlds: viewAt(named, 6),
+      frames: viewAt(named, 7),
+      cold: viewAt(named, 8),
+      tree: viewAt(named, 9),
+      previous: viewAt(named, 10),
+    },
+  ),
+  { binding: 11, resource: { buffer: bufferAt(named, 11) } },
+  { binding: 12, resource: { buffer: bufferAt(named, 12) } },
+]
+
+/** The descent's arming over the work and the arguments `groupsOf` names. */
+const armEntries = (named: Named) => dagArmEntries(bufferAt(named, 0), bufferAt(named, 1))
+
+/** The clears over what `encodeClear` names, the views' table then the atlas's targets; the export
+ *  over what `encodeExport` names, its work, the table, the identifiers, the depth and the atlas's
+ *  side. */
+const clearIdsEntries = (named: Named): GPUBindGroupEntry[] => [
+  { binding: 1, resource: { buffer: bufferAt(named, 0) } },
+  { binding: 2, resource: viewAt(named, 1) },
+  { binding: 3, resource: viewAt(named, 2) },
+]
+const clearSurfacesEntries = (named: Named): GPUBindGroupEntry[] => [
+  { binding: 1, resource: { buffer: bufferAt(named, 0) } },
+  { binding: 2, resource: viewAt(named, 1) },
+  { binding: 3, resource: viewAt(named, 2) },
+  { binding: 4, resource: viewAt(named, 3) },
+]
+const exportEntries = (named: Named): GPUBindGroupEntry[] => [
+  { binding: 0, resource: { buffer: bufferAt(named, 0) } },
+  { binding: 1, resource: { buffer: bufferAt(named, 1) } },
+  { binding: 2, resource: viewAt(named, 2) },
+  { binding: 3, resource: viewAt(named, 3) },
+  { binding: 4, resource: { buffer: bufferAt(named, 4) } },
+]
 
 /** What the decode names, rewritten each frame. */
 const decodeInputs = {} as DecodeInputs
@@ -384,34 +443,20 @@ function groupsOf(device: GPUDevice, d: Descent, b: Buffers, s: Session, t: CutT
   next[10] = s.cut.previous
   next[11] = b.visible
   next[12] = s.cut.info
-  const cut = bound(device, d.groups.cut, pipesOf.prepare.groups[0]!, 13, () => [
-    { binding: 0, resource: t.clusters },
-    ...dagDescentEntries(
-      { uniform: d.uniform, flags: d.flags!.view, out: d.out!, work: d.work! },
-      { ...t.views, cold: t.cold, previous: s.cut.previous },
-    ),
-    { binding: 11, resource: { buffer: b.visible } },
-    { binding: 12, resource: { buffer: s.cut.info } },
-  ])
+  const cut = bound(device, d.groups.cut, pipesOf.prepare.groups[0]!, 13, cutEntries)
   next = d.groups.card.identity.next
   next[0] = b.params
   next[1] = b.table
   next[2] = b.counts
-  const card = bound(device, d.groups.card, pipesOf.prepare.groups[1]!, 3, () =>
-    buffersAt(b.params, b.table, b.counts),
-  )
+  const card = bound(device, d.groups.card, pipesOf.prepare.groups[1]!, 3, buffersAt)
   next = d.groups.arm.identity.next
   next[0] = d.work!
   next[1] = d.args
-  const arm = bound(device, d.groups.arm, pipesOf.arm.groups[0]!, 2, () =>
-    dagArmEntries(d.work!, d.args),
-  )
+  const arm = bound(device, d.groups.arm, pipesOf.arm.groups[0]!, 2, armEntries)
   next = d.groups.rows.identity.next
   next[0] = b.visible
   next[1] = b.pages
-  const rows = bound(device, d.groups.rows, cardEndPipes(device).rows.groups[0]!, 2, () =>
-    buffersAt(b.visible, b.pages),
-  )
+  const rows = bound(device, d.groups.rows, cardEndPipes(device).rows.groups[0]!, 2, buffersAt)
   return { cut, card, arm, rows }
 }
 
@@ -467,11 +512,7 @@ function encodeClear(
   ids[2] = targets.depth
   clear.setBindGroup(
     0,
-    bound(device, d.groups.clearIds, end.clearIds.groups[0]!, 3, () => [
-      { binding: 1, resource: { buffer: b.table } },
-      { binding: 2, resource: targets.ids },
-      { binding: 3, resource: targets.depth },
-    ]),
+    bound(device, d.groups.clearIds, end.clearIds.groups[0]!, 3, clearIdsEntries),
   )
   clear.setPipeline(end.clearIds.pipeline!)
   clear.dispatchWorkgroups(PAGE_SIZE / EXPORT_TILE, PAGE_SIZE / EXPORT_TILE, n)
@@ -482,12 +523,7 @@ function encodeClear(
   surfaces[3] = targets.emissive
   clear.setBindGroup(
     0,
-    bound(device, d.groups.clearSurfaces, end.clearSurfaces.groups[0]!, 4, () => [
-      { binding: 1, resource: { buffer: b.table } },
-      { binding: 2, resource: targets.albedo },
-      { binding: 3, resource: targets.normal },
-      { binding: 4, resource: targets.emissive },
-    ]),
+    bound(device, d.groups.clearSurfaces, end.clearSurfaces.groups[0]!, 4, clearSurfacesEntries),
   )
   clear.setPipeline(end.clearSurfaces.pipeline!)
   clear.dispatchWorkgroups(PAGE_SIZE / EXPORT_TILE, PAGE_SIZE / EXPORT_TILE, n)
@@ -580,13 +616,7 @@ function encodeExport(
   next[4] = b.atlas
   exported.setBindGroup(
     0,
-    bound(device, d.groups.export, end.exportIds.groups[0]!, 5, () => [
-      { binding: 0, resource: { buffer: b.work } },
-      { binding: 1, resource: { buffer: b.table } },
-      { binding: 2, resource: targets.ids },
-      { binding: 3, resource: targets.depth },
-      { binding: 4, resource: { buffer: b.atlas } },
-    ]),
+    bound(device, d.groups.export, end.exportIds.groups[0]!, 5, exportEntries),
   )
   exported.setPipeline(end.exportIds.pipeline!)
   exported.dispatchWorkgroups(PAGE_SIZE / EXPORT_TILE, PAGE_SIZE / EXPORT_TILE, n)
