@@ -53,6 +53,7 @@ import {
 } from './projection/projectionData.ts'
 import { VSM_MAP_LEVEL_INDEX_SHIFT, VSM_MAP_PREFILTERED_DISTANT } from './prefilteredConstants.ts'
 import { viewOrigin } from './viewOrigin.ts'
+import { classicSunMoved } from '../classic/stillCascades.ts'
 import type { VsmCacheManager } from './cacheManager.ts'
 import type { VsmLightCache } from './lightCache.ts'
 
@@ -510,16 +511,14 @@ export function createVsmClipmap(
     camera.viewId ?? '',
     shadowType,
   )
-  // A clipmap that keeps nothing from one frame to the next is drawn uncached (the first-person
-  // one always, and biased as a moving light).
-  updateEntry(
-    cacheEntry,
-    light,
-    firstLevel,
-    !cache.cacheEnabled || config.forceInvalidate,
-    config.useCover,
-  )
   const levelBias = lightLevelBias(cache, light, maps, lightDirection, screenBias)
+  // A clipmap that keeps nothing from one frame to the next is drawn uncached (the first-person
+  // one always, and biased as a moving light); a classic sun's cascades on a frame that moved them.
+  const edge = light.cascades?.edge ?? 0
+  const whole =
+    config.forceInvalidate &&
+    (!config.keepsStill || classicSunMoved(cacheEntry, camera, viewport, edge, levelBias, maps))
+  updateEntry(cacheEntry, light, firstLevel, !cache.cacheEnabled || whole, config.useCover)
 
   const clipmap = fillClipmap(cacheEntry, light, lightDirection, origin, firstLevel, levelBias)
   snapLastLevel(ox, oy, oz, lastLevel)

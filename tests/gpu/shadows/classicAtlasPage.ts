@@ -2,8 +2,8 @@
 // (`shadowVirtualEnable` off), drawn into the atlas and joined to the pool.
 // - The scene: a wall, four still casters and a mover before it, under a shadowed sun, a shadowed point lamp and a
 //   shadowed spot. The point lamp's six faces and the spot's map are drawn each frame beside the sun's cascades.
-// - The play is the same on two engines, each on a device of its own: the view drawn steady (a fixed count of frames:
-//   a classic view never rests, `STEADY_FRAMES`); the mover's steps; a step in which its surface turns two-sided, so the
+// - The play is the same on two engines, each on a device of its own: the view drawn steady (a fixed count of frames,
+//   `STEADY_FRAMES`); the mover's steps; a step in which its surface turns two-sided, so the
 //   table holds a two-sided row from then on and the tiers drawn change; more steps, two still frames, and the view
 //   drawn steady again.
 // - Both engines draw on one fixed exposure and one phase of the noise.
@@ -165,10 +165,10 @@ const engineOptions = (why: ReturnType<typeof whyRecorder>['why']) =>
  *  included: past them the play fails naming them. */
 const COMPILE_FRAMES = 600
 /**
- * The frames a still view is drawn before it is read. A classic view never rests: its maps are drawn again each
- * image, so its shadows never count as settled (`vsmUnsettled`, `landedRendered`). So the proof reads it after a
- * fixed count of frames, the same on both devices: past the sixty or so images the histories forget a change in
- * (`HELD_WITHIN`'s reason). Whether the view held is printed, with the hold's reasons where it did not.
+ * The frames a still view is drawn before it is read, the same on both devices: past the sixty or so images the
+ * histories forget a change in (`HELD_WITHIN`'s reason). A hold is not waited for: the mover stays cached as dynamic for
+ * a hundred frames after its last step (`shadowCacheFramesStaticThreshold`), its pages drawn again each image till then.
+ * Whether the view held is printed, with the hold's reasons where it did not.
  */
 const STEADY_FRAMES = 72
 

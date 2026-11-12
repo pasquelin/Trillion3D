@@ -27,6 +27,18 @@ export interface VsmMapSettings {
    *  scene holding an object that stands for a first-person one; rewritten each frame
    *  (`frame/vsmFarShadow.ts`). Absent, no. */
   readonly firstPerson?: { active: boolean }
+  /** What may have moved what a classic sun's cascades show (`classicSunMoved`), rewritten each frame
+   *  by the plan: the light store's epoch, the settings' revision (`settingsRevision`) and whether a
+   *  caster changed — a box the world declared, a diff of the placements encoded. Absent, anything
+   *  may have. */
+  readonly moves?: VsmShadowMoves
+}
+
+/** What the plan says may have moved this frame (`VsmMapSettings.moves`). */
+export interface VsmShadowMoves {
+  lights: number
+  settings: number
+  casters: boolean
 }
 
 /** The settings of a setup whose host gives none. */
@@ -139,6 +151,10 @@ export interface VsmClipmapConfig {
   /** Whether the clipmap keeps no page from one frame to the next: all its levels are drawn again
    *  each frame (`shadowForceInvalidateDirectional`; a first-person clipmap always). */
   forceInvalidate: boolean
+  /** Whether such a clipmap keeps its pages on a frame where nothing it shows moved
+   *  (`classicSunMoved`): a classic sun's cascades without `shadowCsmCaching`, which keep nothing
+   *  across a change alone. */
+  keepsStill: boolean
   /** Whether the depth a level's moving casters are culled by ends at the level's own radius
    *  (`shadowClipmapCullDynamicTightly`); a clipmap that keeps no page also cuts its depth range
    *  there. */
@@ -162,7 +178,8 @@ export interface VsmClipmapConfig {
 const config: VsmClipmapConfig = {
   ...{ firstLevel: 0, lastLevel: 0, coarseFrom: -1, coarseTo: -1, keepsDynamic: false },
   ...{ wpoDisable: false, wpoLodBias: 0, wpoInvalidatesOnScale: false },
-  ...{ forceInvalidate: false, cullTightly: true, useCover: true, prefilteredDistant: false },
+  ...{ forceInvalidate: false, keepsStill: false, cullTightly: true, useCover: true },
+  prefilteredDistant: false,
   ...{ orthoEstimateLevels: true, orthoLodBias: 0 },
 }
 
@@ -177,6 +194,7 @@ export function vsmFirstPersonClipmapConfig(shadows: ShadowValues) {
   config.coarseFrom = -1
   config.coarseTo = -1
   config.forceInvalidate = true
+  config.keepsStill = false
   return config
 }
 
@@ -188,6 +206,7 @@ export function vsmClipmapConfig(shadows: ShadowValues) {
   if (shadows.shadowPrefilteredDistant) {
     config.prefilteredDistant = true
     config.forceInvalidate = true
+    config.keepsStill = false
     config.cullTightly = true
   }
   return config
@@ -204,10 +223,11 @@ function viewClipmapConfig(shadows: ShadowValues) {
   config.wpoDisable = shadows.shadowClipmapWpoDisableDistance
   config.wpoLodBias = shadows.shadowClipmapWpoDisableDistanceLodBias
   config.wpoInvalidatesOnScale = shadows.shadowClipmapWpoDisableDistanceInvalidateOnScaleChange
-  // Classic cascades are drawn whole each image unless `shadowCsmCaching` keeps them (the pages a sliding cascade still covers are then reused).
-  config.forceInvalidate =
-    shadows.shadowForceInvalidateDirectional ||
-    (!shadows.shadowVirtualEnable && !shadows.shadowCsmCaching)
+  // Classic cascades are drawn whole on each image that moves what they show unless
+  // `shadowCsmCaching` keeps them (the pages a sliding cascade still covers are then reused).
+  const classicWhole = !shadows.shadowVirtualEnable && !shadows.shadowCsmCaching
+  config.forceInvalidate = shadows.shadowForceInvalidateDirectional || classicWhole
+  config.keepsStill = classicWhole && !shadows.shadowForceInvalidateDirectional
   config.cullTightly = shadows.shadowClipmapCullDynamicTightly
   config.useCover = shadows.shadowUseReceiverMaskDirectional
   config.orthoEstimateLevels = shadows.shadowOrthoEstimateClipmapLevels
