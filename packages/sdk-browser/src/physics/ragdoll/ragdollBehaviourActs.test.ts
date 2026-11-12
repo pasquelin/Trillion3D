@@ -2,7 +2,8 @@
 // row of the catalogue says, measured on the test humanoid: each row shown as its row says
 // (`staged`, `ragdoll.show`) beside the same body left alone — or shown with other params —, one
 // number a row that the behaviour moves and nothing else does (`PROOFS`). And the page writes an
-// act once: held and asked again as it stands, nothing; over by itself, each time it is asked.
+// act once: held and asked again as it stands, nothing; over by itself, each time it is asked;
+// about an object with no body, again as the object moves.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
@@ -16,6 +17,7 @@ import {
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import { RAGDOLL_ACT_FLAG } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { centreOf, made, STEP } from './ragdollBehaviour.fixture.ts'
 import { n } from './ragdollBehaviourBody.fixture.ts'
@@ -108,16 +110,16 @@ const is = (state: RagdollState): Measure => ({
 const less = (by: Measure): Measure => ({ what: `${by.what} less`, of: (s) => -by.of(s) })
 /** How soon it has fallen, s. */
 const sooner: Measure = { what: 'it has fallen sooner', of: (s) => -s.fell * STEP }
-/** How low its step's lift is tuned, in its legs. */
-const lower: Measure = { what: 'its step is tuned lower', of: (s) => -s.ragdoll.tuning.step.lift }
 
 /** A row's proof: `by` is `least` greater shown — with the params `shown` — than `plain` (left
- *  alone unless params are given), `first` done to the body before either. */
+ *  alone unless params are given; the row `beside` shown with them, when given), `first` done to
+ *  the body before either. */
 interface Proof {
   readonly by: Measure
   readonly least: number
   readonly shown?: RagdollPerformParams
   readonly plain?: RagdollPerformParams
+  readonly beside?: RagdollBehaviourId
   readonly first?: Hook
 }
 const proof = (by: Measure, least: number, more: Omit<Proof, 'by' | 'least'> = {}): Proof => ({
@@ -179,8 +181,11 @@ const PROOFS: Readonly<Record<string, Proof>> = {
   }),
   partStrength: proof(less(travels('hand')), 1, { first: circling }),
   balanceSettings: proof(reaches('calf', 'up'), 0.05, { shown: { lift: 0.3 }, plain: {} }),
-  balanceReset: proof(lower, 0.2, {
+  // Its step tuned high first, the reset's own step beside the high one the tuning's row shows.
+  balanceReset: proof(less(reaches('calf', 'up')), 0.05, {
     first: (ragdoll) => (ragdoll.tuning = { step: { lift: 0.3 } }),
+    plain: { lift: 0.3 },
+    beside: 'balanceSettings',
   }),
 }
 
@@ -194,9 +199,11 @@ test('every row an act or a group of the tuning starts has its proof', () => {
   )
 })
 
-for (const [id, { by, least, shown = {}, plain = null, first }] of Object.entries(PROOFS))
-  test(`${id}: ${by.what}, ${least} more than ${plain ? 'with other params' : 'left alone'}`, async (t) => {
-    const got = by.of(await seen(id, shown, first)) - by.of(await seen(id, plain, first))
+for (const [id, { by, least, shown = {}, plain = null, beside = id, first }] of Object.entries(
+  PROOFS,
+))
+  test(`${id}: ${by.what}, ${least} more than ${beside !== id ? beside : plain ? 'with other params' : 'left alone'}`, async (t) => {
+    const got = by.of(await seen(id, shown, first)) - by.of(await seen(beside, plain, first))
     t.diagnostic(`${id}: ${by.what} ${n(got)}`)
     assert.ok(got >= least, `${by.what}: ${n(got)} more, ${least} asked`)
   })
@@ -231,6 +238,26 @@ test('a held act is written once, again when it changes, is let go of or its rag
     assert.deepEqual(written(), [[11, 1]], 'a flinch starts each time')
     assert.ok(!ragdoll.acting('flinch'), 'over by itself, it is not held')
   }
+})
+
+test('a held act about an object with no body follows it: its point written again when the object has moved, not while it stands', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll } = made(world)
+  const drawn = new Object3D()
+  drawn.position.set(0, 1, -2)
+  world.scene.add(drawn)
+  /** The point of each act the next frame writes. */
+  const points = () => {
+    world.frame(0)
+    return ofOp(taken(world.writer), OP.ragdollAct).map(({ floats }) => [...floats.subarray(6, 9)])
+  }
+  points()
+  ragdoll.act('lean', { object: drawn })
+  assert.deepEqual(points(), [[0, 1, -2]])
+  assert.deepEqual(points(), [], 'its object stands')
+  drawn.position.set(2, 1, 0)
+  assert.deepEqual(points(), [[2, 1, 0]], 'its object moved')
+  assert.deepEqual(points(), [], 'its object stands again')
 })
 
 test('an act refuses what it cannot take, the ragdoll left as it was', async () => {

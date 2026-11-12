@@ -96,10 +96,10 @@ export interface RagdollBodyPoint {
   readonly front: number
 }
 
-/** What a param is counted in: hertz, newtons, or a tuning value's unit — a plain number,
- *  seconds, radians, radians a second, a length in the body's legs, arms or heights, or its legs a
- *  second (a push: `speed × leg × mass` N·s). */
-export type RagdollParamUnit = RagdollTuningUnit | 'hertz' | 'newtons'
+/** What a param is counted in: newtons, or a tuning value's unit — a plain number, a count,
+ *  seconds, hertz, radians, radians a second, a length in the body's legs, arms or heights, or its
+ *  legs a second (a push: `speed × leg × mass` N·s). */
+export type RagdollParamUnit = RagdollTuningUnit | 'newtons'
 
 /** A value `Ragdoll.perform` takes for a row: a number with its default, bounds and unit; one of
  *  a list; or a point of the world, its default given by the body (`RagdollBodyPoint`). */
@@ -1419,17 +1419,18 @@ export const RAGDOLL_BEHAVIOURS = [
   {
     id: 'balanceReset',
     family: 'config',
-    summary: 'Gives back its tuning as its asset holds it, every value the page set forgotten.',
+    summary:
+      'Gives back its tuning as its asset holds it, every value the page set forgotten: shoved, it steps as its asset has it step.',
     trigger: { kind: 'call', method: 'resetTuning' },
     params: {},
     tuning: [],
     from: 'standing',
     needs: FLOOR,
     reflexes: {},
-    stimulus: NOTHING,
-    events: [],
+    stimulus: STEP,
+    events: ['stumbled'],
     ends: 'standing',
-    within: 1,
+    within: 3,
   },
 ] as const satisfies readonly RagdollBehaviour[]
 

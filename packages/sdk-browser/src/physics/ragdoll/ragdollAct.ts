@@ -3,9 +3,10 @@
  * ragdoll, each ask checked as it is made, and written to the module (`ragdollLayout.ts`
  * RAGDOLL_ACT) by the next frame of its made ragdoll, after its drive — its own number in metres
  * for its body. Made again, the acts it holds are written anew; one over by itself is written
- * once, and forgotten by a remake. An act about an object names its body by its engine id: about
- * where the object stands while that body is not simulated, and written again when its body is
- * made again. An act held, asked again as it stands, changes nothing: a page calls it each frame.
+ * once, and forgotten by a remake. An act about an object names its body by its engine id — the
+ * module carries its point with that body —: about where the object stands while it has no
+ * simulated body, written again as the object moves, and when its body is made again. An act
+ * held, asked again as it stands, changes nothing: a page calls it each frame.
  */
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
@@ -27,7 +28,7 @@ import {
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
-import { toLocal } from './ragdollReach.ts'
+import { same, toLocal } from './ragdollReach.ts'
 import { finiteXyz } from './ragdollStrikes.ts'
 import type { RagdollActOptions } from './ragdollTypes.ts'
 
@@ -45,8 +46,8 @@ const READS = {
 
 /** An act as asked: whether it is on, its flags but `on`, the object it is about, the rank of the
  *  part it is on, its way or point — in its object's frame —, its weight and its own number, in
- *  its unit; the body last written for its object (-1: not simulated then), and whether a write
- *  is owed. */
+ *  its unit; the body last written for its object (-1: not simulated then) and, for one not
+ *  simulated, its point in the world as written; and whether a write is owed. */
 interface Asked {
   on: boolean
   flags: number
@@ -56,6 +57,7 @@ interface Asked {
   weight: number
   value: number
   body: number
+  readonly wrote: Float64Array
   owed: boolean
 }
 const createAsked = (): Asked => ({
@@ -67,6 +69,7 @@ const createAsked = (): Asked => ({
   weight: 0,
   value: 0,
   body: NO_INDEX,
+  wrote: new Float64Array(3),
   owed: false,
 })
 
@@ -200,7 +203,7 @@ export class ActControl {
   }
   /** Writes what is owed for the made ragdoll `id` of `measures`, an object named by its body's
    *  engine id (`idOf`): each act asked or let go of since, and each held about an object whose
-   *  body is no longer the one written. */
+   *  body is no longer the one written, or that, with no simulated body, has moved since. */
   write(
     writer: CommandWriter,
     id: number,
@@ -212,16 +215,18 @@ export class ActControl {
       const act = this.#acts[kind]
       if (!act) continue
       const body = act.on && act.object ? idOf(act.object) : NO_INDEX
-      if (!act.owed && (!act.on || !act.object || body === act.body)) continue
-      const spec: RagdollActSpec = RAGDOLL_ACTS[RAGDOLL_ACT_NAMES[kind]]
       let at: ArrayLike<number> = act.at
-      // Its object's body not simulated: about where the object holds its point now.
+      // Its object's body not simulated: about where the object holds its point now, which no
+      // body carries for the module — written again when the object has moved.
       if (body === -1) {
         const { position, quaternion } = worldPoseOf(act.object!)
         rotateByQuaternion(world, quaternion, act.at[0], act.at[1], act.at[2])
         for (let i = 0; i < 3; i++) world[i] += position[i]
         at = world
-      }
+        if (!act.owed && act.body === -1 && same(act.wrote, world)) continue
+        act.wrote.set(world)
+      } else if (!act.owed && (!act.on || !act.object || body === act.body)) continue
+      const spec: RagdollActSpec = RAGDOLL_ACTS[RAGDOLL_ACT_NAMES[kind]]
       named.kind = kind
       named.flags = act.flags | (act.on ? RAGDOLL_ACT_FLAG.on : 0)
       named.body = body === -1 ? NO_INDEX : body
