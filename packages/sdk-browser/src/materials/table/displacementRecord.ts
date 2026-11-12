@@ -54,6 +54,12 @@ const held = (d: DisplacementRecords, rank: number) =>
     (d.ints[rank * DISPLACEMENT_WORDS + F.map + 2] ?? 0)) !==
   0
 
+/** The data-atlas slot of the height map the record of rank `rank` reads, 0 for none: no record,
+ *  or a height a graph gives. What a record held from a write in place reads
+ *  (`materialHold.ts`). */
+export const displacementSlot = (d: DisplacementRecords, rank: number) =>
+  d.ints[rank * DISPLACEMENT_WORDS + F.map] ?? 0
+
 type Displaced = NonNullable<VisMaterial['displacement']>
 
 /** Fills `scratch` with the record of a displaced surface: the height map's slot, or the graph
