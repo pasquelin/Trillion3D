@@ -28,17 +28,29 @@ export interface VsmMapSettings {
    *  (`frame/vsmFarShadow.ts`). Absent, no. */
   readonly firstPerson?: { active: boolean }
   /** What may have moved what a classic sun's cascades show (`classicSunMoved`), rewritten each frame
-   *  by the plan: the light store's epoch, the settings' revision (`settingsRevision`) and whether a
-   *  caster changed — a box the world declared, a diff of the placements encoded. Absent, anything
-   *  may have. */
+   *  by the plan: the light store, the settings' revision (`settingsRevision`), whether a caster
+   *  changed — a box the world declared, a diff of the placements encoded — and the texture tiles
+   *  landed. Absent, anything may have. */
   readonly moves?: VsmShadowMoves
+}
+
+/** The light store as a sun's cascades read it (`SceneLightStore`): a light's slot, the revision of
+ *  each slot, which a change of its light alone moves, and the count of the lights added and
+ *  removed, which moves the slots. */
+export interface VsmMovedLights {
+  slotOf(id: string): number
+  readonly revision: ArrayLike<number>
+  readonly membersEpoch: number
 }
 
 /** What the plan says may have moved this frame (`VsmMapSettings.moves`). */
 export interface VsmShadowMoves {
-  lights: number
+  lights: VsmMovedLights
   settings: number
   casters: boolean
+  /** The texture tiles landed so far (`TileCounters.landed`: those served and the places a live image
+   *  was copied into), which a masked caster's cutout reads. */
+  tiles: number
 }
 
 /** The settings of a setup whose host gives none. */

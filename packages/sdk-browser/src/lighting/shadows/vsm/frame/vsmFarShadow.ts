@@ -20,7 +20,7 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { hasDistanceFields } from '../../../distanceField/frame.ts'
 import { breakHeldFrame } from '../../../../frame/backend/state/view.ts'
 import { noDofBias } from '../dofBias.ts'
-import type { VsmMapSettings } from '../mapSettings.ts'
+import type { VsmMapSettings, VsmMovedLights, VsmShadowMoves } from '../mapSettings.ts'
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 
@@ -69,9 +69,17 @@ export function followShadowSettings(rt: WebgpuPagesRuntime) {
 
 /** The shadow settings the session holds, resolved into the one object each call rewrites. */
 const shadows = {} as ShadowValues
+/** The light store before any plan's note: no light, its counts unknown. */
+const NO_LIGHTS: VsmMovedLights = { slotOf: () => -1, revision: [], membersEpoch: Number.NaN }
+const moves: VsmShadowMoves = {
+  lights: NO_LIGHTS,
+  settings: Number.NaN,
+  casters: true,
+  tiles: Number.NaN,
+}
 const mapSettings = {
   ...{ shadows, frame: 0, dof: noDofBias(), firstPerson: { active: false } },
-  moves: { lights: Number.NaN, settings: Number.NaN, casters: true },
+  moves,
 }
 
 /** The shadow settings the session holds and the scene frame, as the maps' setup reads them
@@ -84,18 +92,20 @@ export function vsmMapSettings(rt: WebgpuPagesRuntime): VsmMapSettings {
 
 /** What may have moved this frame what a classic sun's cascades show (`VsmMapSettings.moves`), noted
  *  by the plan once the placements are followed (`ask`, `followRoots`) and before the world's change
- *  boxes are read: the light store's epoch, the shadow settings' revision (`followShadowSettings`, 0
- *  before any reading), and whether a caster changed — a box the world declared, or a run of the
- *  placements' diff or of their state per view, each of which may append a change. The room the list
- *  is asked each frame (`reserveCasts`) is none. */
+ *  boxes are read: the light store, each sun reading its own light's revision in it; the shadow
+ *  settings' revision (`followShadowSettings`, 0 before any reading); whether a caster changed (a box
+ *  the world declared, or a run of the placements' diff or of their state per view, each of which may
+ *  append a change; the room the list is asked each frame, `reserveCasts`, is none); and the texture
+ *  tiles landed, which a masked caster's cutout reads (`TileCounters.landed`, the count the surface
+ *  cache's cards follow). */
 export function noteShadowMoves(
   rt: WebgpuPagesRuntime,
   ask: Pick<CastDiffAsk, 'diff' | 'state'> | null,
 ) {
-  const { moves } = mapSettings
-  moves.lights = rt.lights.store.epoch
+  moves.lights = rt.lights.store
   moves.settings = watches.get(rt)?.revision ?? 0
   moves.casters = rt.lights.changes.count() > 0 || (!!ask && (ask.diff || ask.state))
+  moves.tiles = rt.vis.textures?.residency.tally.landed() ?? 0
 }
 
 /** Whether the suns take a first-person clipmap this frame (`shadowFirstPersonClipmap`, an object in the
