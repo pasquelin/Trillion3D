@@ -121,11 +121,18 @@ async function imageOf(device: GPUDevice, events: unknown[], parts: Parts, kind:
     reflectionQuality: 'ultra',
     reflectionFrontLayer: true,
     hizFoldTransparents: true,
+    // The reflections' counters (`census.ts`): of the rays the last traced image cast, those the screen answered and those it left to
+    // the scene stage — the floor and the bases are unlit, so they are the panes' rays alone. The image is the same.
+    reflectionStatistics: true,
   })
   try {
-    const { settled: held, rendered } = await untilHeld(backend, camera)
+    let census: FrontReading['census'] = null
+    const { settled: held, rendered } = await untilHeld(backend, camera, ({ metrics }) => {
+      census = metrics.reflections ?? null
+    })
     const pixels = flipRows(Uint8Array.from(held ?? rendered ?? []), WIDTH)
-    return { held: held !== null, pixels: Array.from(pixels), front: await frontOf(device) }
+    const front = await frontOf(device)
+    return { held: held !== null, pixels: Array.from(pixels), front: front && { ...front, census } }
   } finally {
     await release()
   }
