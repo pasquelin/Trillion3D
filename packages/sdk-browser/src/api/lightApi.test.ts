@@ -87,6 +87,68 @@ test('imported lights are the same detached copies', () => {
   assert.equal(api.importedLights()[0].position![1], 2)
 })
 
+type LightApi = ReturnType<typeof createExplorerLightApi>
+type Write = (api: LightApi) => void
+
+/** Each writer of the light API: a write of what the store holds — a colour or a vector through a
+ *  new array of the same numbers —, then one of another value. */
+const WRITES: readonly (readonly [string, Write, Write])[] = [
+  [
+    'colour',
+    (api) => api.setLight('l0', { color: [1, 0.5, 0.25] }),
+    (api) => api.setLight('l0', { color: [1, 0.8, 0.6] }),
+  ],
+  [
+    'intensity',
+    (api) => api.setLight('l0', { intensity: 4 }),
+    (api) => api.setLight('l0', { intensity: 5 }),
+  ],
+  ['range', (api) => api.setLight('l0', { range: 10 }), (api) => api.setLight('l0', { range: 12 })],
+  [
+    'position',
+    (api) => api.setLight('l0', { position: [1, 2, 3] }),
+    (api) => api.setLight('l0', { position: [1, 2, 4] }),
+  ],
+  [
+    'direction',
+    (api) => api.setLight('l0', { direction: [0, -1, 0] }),
+    (api) => api.setLight('l0', { direction: [0, 0, -1] }),
+  ],
+  [
+    'casting',
+    (api) => api.setLight('l0', { castsShadow: true }),
+    (api) => api.setLight('l0', { castsShadow: false }),
+  ],
+  ['lighting view', (api) => api.setLightingView('auto'), (api) => api.setLightingView('lit')],
+  [
+    'environment',
+    (api) => api.setEnvironment({ exposure: 1.5 }),
+    (api) => api.setEnvironment({ exposure: 2 }),
+  ],
+]
+
+test('a light, the view or the environment written as the store holds them asks the engine nothing; written changed, once', () => {
+  for (const [name, asItIs, changed] of WRITES) {
+    let refreshes = 0
+    const store = createSceneLightStore()
+    const api = createExplorerLightApi({
+      check: () => {},
+      store,
+      imported: [],
+      engine: { id: 'engine', refreshSceneLights: () => void refreshes++ } as unknown as Engine,
+    })
+    api.addLight(structuredClone(LAMP))
+    api.setEnvironment({ exposure: 1.5 })
+    refreshes = 0
+    const epoch = store.epoch
+    asItIs(api)
+    assert.equal(refreshes, 0, `${name} written as it is: the engine is asked nothing`)
+    assert.equal(store.epoch, epoch, `${name} written as it is: no change published`)
+    changed(api)
+    assert.equal(refreshes, 1, `${name} written changed: the engine reads the store again, once`)
+  }
+})
+
 test('the environment read back is a copy of the held exposure', () => {
   const { store, api } = session()
   api.setEnvironment({ exposure: 1.5 })
