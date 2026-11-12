@@ -13,7 +13,7 @@ const ARM_FRONT = [0.14, 0, -0.05]
 const FROM_FRONT = [0, 0, BULLET]
 /** Its fall's reflexes: the brace alone poses its arms. */
 const BRACED = { brace: 1, protectHead: 0, windmill: 0 }
-const SNAP_ANGLE = tuned('shot.snapAngle', 0.2)
+const SNAP_ANGLE = tuned('shot.snapAngle')
 /** Frames followed: 0.6 s, twice the snap's span (`SNAP_OVER` 6 × shot.snapTime 0.05 s). */
 const WATCHED = 36
 /** The most the struck arm's turn on its chest may part from the bare shot's, in shot.snapAngle:

@@ -145,8 +145,8 @@ async function snapped(aloft: boolean, reactions: Partial<typeof DEFAULT_REACTIO
   return frames
 }
 
-const SNAP_ANGLE = tuned('shot.snapAngle', 0.2)
-const SNAP_TIME = tuned('shot.snapTime', 0.05)
+const SNAP_ANGLE = tuned('shot.snapAngle')
+const SNAP_TIME = tuned('shot.snapTime')
 /** How near the twitch's peak stands to shot.snapTime, s: a joint answers its drive a step or two
  *  behind, and a flinch peaks some 0.05 to 0.1 s after what startled it. */
 const SNAP_SLACK = 0.05

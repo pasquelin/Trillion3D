@@ -31,23 +31,7 @@ const SWING = 4
 const SOFT: RagdollSoftLimit = { margin: 0.3, frequency: 6, damping: 1 }
 
 /** The humanoid with its right elbow's cones `CONE`, its soft limit `soft`. */
-const elbow =
-  (soft?: RagdollSoftLimit) =>
-  (asset: RagdollAsset): RagdollAsset => ({
-    parts: asset.parts.map((part) =>
-      part.role === 'lowerArm' && part.side === 1
-        ? {
-            ...part,
-            joint: {
-              ...part.joint,
-              normalHalfCone: CONE,
-              planeHalfCone: CONE,
-              ...(soft && { soft }),
-            },
-          }
-        : part,
-    ),
-  })
+const elbow = (soft?: RagdollSoftLimit) => ranged(CONE, CONE, soft)
 
 /**
  * A limp humanoid in no gravity whose right forearm is swung at `SWING` rad/s about its elbow's
