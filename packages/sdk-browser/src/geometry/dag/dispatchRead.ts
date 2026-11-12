@@ -1,7 +1,7 @@
 import type { SelectionUniforms } from '../../gpu/core/selection.ts'
 import { stampMatches } from './owner/cutOwner.ts'
 import type { DagRuntimeState } from './runtime/runtimeState.ts'
-import { readDagSlot } from './readbackSlot.ts'
+import { readDagSlot, slotRead } from './readbackSlot.ts'
 import { unlessRefused } from '../../gpu/core/readbackRing.ts'
 import { behind } from '../../gpu/core/behind.ts'
 import type { MainCut } from './dispatch.ts'
@@ -64,23 +64,21 @@ export function chainMain(read: () => Promise<void>, { cut: { state } }: MainCop
   )
 }
 
+/** Where a main readback's lists lie, written at each landing and read within it. */
+const mainSlot = slotRead()
+
 /** A main readback mapped (the ring's `read`): parsed into the arrays of its turn and adopted when
  *  it may be. */
 export function landMain(range: ArrayBuffer, _staging: GPUBuffer, read: MainCopy) {
   const { cut } = read,
     { resources, state, scratch } = cut
-  const { outputBytes, readbackBytes: copied, listCap, listFeedback, listCaps } = resources
-  const { parsed, demand } = readDagSlot(
-    range,
-    {
-      bytes: copied,
-      drawnWordOffset: outputBytes / 4,
-      priorityWordOffset: priorityWord(listCap),
-      countWordOffset: countWord(listCap),
-      scratch: scratch[cut.reads++ % scratch.length],
-    },
-    { feedback: listFeedback, caps: listCaps },
-  )
+  const { listCap } = resources
+  mainSlot.bytes = resources.readbackBytes
+  mainSlot.drawnWordOffset = resources.outputBytes / 4
+  mainSlot.priorityWordOffset = priorityWord(listCap)
+  mainSlot.countWordOffset = countWord(listCap)
+  mainSlot.scratch = scratch[cut.reads++ % scratch.length]
+  const { parsed, demand } = readDagSlot(range, mainSlot, resources)
   // What the cut asked of its lists moves the readout's ranks and the visible list's room, made
   // again before the next cut.
   if (!state.disposed) askListCap(resources, state, demand, parsed?.peaks)

@@ -5,7 +5,9 @@ import type { CutListCaps } from './lists/cutListCaps.ts'
 import type { SelectionResult } from '../../gpu/core/selection.ts'
 
 /** Where a readback's lists lie and what they are read into: the bytes copied, the drawn list's
- *  first word, the requests' priorities' first word, their page counts', and the read's arrays. */
+ *  first word, the requests' priorities' first word, their page counts', and the read's arrays.
+ *  Read within the call alone: a caller writes one record of its own at each landing
+ *  (`slotRead`). */
 export type SlotRead = {
   bytes: number
   drawnWordOffset: number
@@ -13,6 +15,18 @@ export type SlotRead = {
   countWordOffset: number
   scratch: DagOutputScratch
 }
+
+/** A record a caller writes at each landing (`SlotRead`), its read's arrays given at the first. */
+export const slotRead = (): SlotRead => ({
+  bytes: 0,
+  drawnWordOffset: 0,
+  priorityWordOffset: 0,
+  countWordOffset: 0,
+  scratch: undefined as unknown as DagOutputScratch,
+})
+
+/** The marks of a cut's lists and the caps they hold: the cut's resources (`../resources.ts`). */
+type SlotLists = { listFeedback: ListFeedback; listCaps: CutListCaps }
 
 /**
  * THE ONE READ OF A CUT'S READBACK, the main view's (`dispatch.ts`) and a view's drawn aside
@@ -22,11 +36,7 @@ export type SlotRead = {
  * noted against the caps they hold (`lists/listFeedback.ts`), and given back. A cut past a list's
  * cap drew what fit: its readback is the image's, adopted as any.
  */
-export function readDagSlot(
-  range: ArrayBuffer,
-  read: SlotRead,
-  lists: { feedback: ListFeedback; caps: CutListCaps },
-) {
+export function readDagSlot(range: ArrayBuffer, read: SlotRead, lists: SlotLists) {
   // One view of the words copied, the drawn list's header among them, for the demand and the parse.
   const ints = new Uint32Array(range, 0, Math.floor(read.bytes / 4))
   const demand = listDemand(ints, read.drawnWordOffset)
@@ -34,7 +44,7 @@ export function readDagSlot(
   slotAt.priorities = read.priorityWordOffset
   slotAt.counts = read.countWordOffset
   const parsed = parseDagOutput(range, 0, read.bytes, slotAt, read.scratch, ints)
-  if (parsed.peaks) lists.feedback(parsed.peaks, lists.caps)
+  if (parsed.peaks) lists.listFeedback(parsed.peaks, lists.listCaps)
   slotLanded.parsed = parsed
   slotLanded.demand = demand
   return slotLanded
