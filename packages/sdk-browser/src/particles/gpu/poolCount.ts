@@ -17,7 +17,7 @@ const IN_FLIGHT = 3
 /** The counted pools of an image, kept from image to image, the first `count` its own: each one,
  *  its state, and the restarts and the state's epoch it stood at (`PoolState.epoch`). Written in
  *  place, never emptied by its length (docs/engine/rules-across-files.md, "No garbage in a
- *  frame"). */
+ *  frame"); let go once its counts are read, or when it is started again (`release`). */
 type Counted = {
   count: number
   readonly pools: ParticlePool[]
@@ -33,6 +33,13 @@ const counted = (): Counted => ({ count: 0, pools: [], states: [], restarts: [],
 const current = (read: Counted, at: number) =>
   read.pools[at].restarts === read.restarts[at] && read.states[at].epoch === read.epochs[at]
 
+/** Lets go of the pools and states `l` lists, its count 0: none given back is held by a list. */
+function release(l: Counted) {
+  ;(l.pools as unknown[]).fill(undefined, 0, l.count)
+  ;(l.states as unknown[]).fill(undefined, 0, l.count)
+  l.count = 0
+}
+
 /** Lists `pool` and its state `kept` in `l`, with the restarts and the epoch they stood at; returns
  *  its word. */
 function listIn(l: Counted, pool: ParticlePool, kept: PoolState) {
@@ -46,7 +53,7 @@ function listIn(l: Counted, pool: ParticlePool, kept: PoolState) {
 
 /** The readback ring on `device` the counts come back through, the `tag`th of `lists` the pools its
  *  words are the counts of: each pool's `alive` set, unless its count is no longer its own
- *  (`current`). */
+ *  (`current`), the list then let go. */
 const countsRing = (device: GPUDevice, lists: readonly Counted[]) =>
   createReadbackRing<number>(
     device,
@@ -56,6 +63,7 @@ const countsRing = (device: GPUDevice, lists: readonly Counted[]) =>
         values = new Uint32Array(mapped)
       for (let at = 0; at < read.count; at++)
         if (current(read, at)) read.pools[at].alive = values[at]
+      release(read)
     },
   )
 
@@ -83,9 +91,9 @@ export function createPoolCounts(device: GPUDevice) {
     get words() {
       return words
     },
-    /** Starts the image's list. */
+    /** Starts the image's list, what it held let go: an image that copied no counts left it. */
     begin() {
-      lists[list].count = 0
+      release(lists[list])
     },
     /** Lists `pool` and its state `kept`; returns its word. */
     take: (pool: ParticlePool, kept: PoolState) => listIn(lists[list], pool, kept),

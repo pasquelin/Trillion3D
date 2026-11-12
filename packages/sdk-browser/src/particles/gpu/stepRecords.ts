@@ -54,11 +54,12 @@ const fresh = (): StepRecord =>
   }) satisfies Record<keyof StepRecord, unknown> as unknown as StepRecord
 
 /**
- * An image's step records: `take` keeps one more, copied from the planner's step; `ordered` gives
- * their keys by arena (its index among the renderer's), round and set — a set's ordinal its key's,
- * the first time a key is seen —, then the order they were taken in. A set's ordinal is below
- * `SETS`: the sets of modules are fewer (`moduleSet.ts`, 768 at most). The keys' list is made again
- * only when the records' count changes.
+ * An image's step records: `clear` starts the image's, the last image's let go of their states,
+ * pools and sets — a pool given back is held by no record —; `take` keeps one more, copied from the
+ * planner's step; `ordered` gives their keys by arena (its index among the renderer's), round and
+ * set — a set's ordinal its key's, the first time a key is seen —, then the order they were taken
+ * in. A set's ordinal is below `SETS`: the sets of modules are fewer (`moduleSet.ts`, 768 at most).
+ * The keys' list is made again only when the records' count changes.
  */
 export function createStepRecords() {
   const records: StepRecord[] = [],
@@ -72,6 +73,10 @@ export function createStepRecords() {
       return count
     },
     clear() {
+      for (let at = 0; at < count; at++) {
+        const record: Partial<StepRecord> = records[at]
+        record.kept = record.pool = record.set = undefined
+      }
       count = 0
     },
     take(
