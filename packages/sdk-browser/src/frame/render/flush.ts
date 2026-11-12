@@ -8,9 +8,7 @@ import { bounceState } from '../backend/state/bounce.ts'
 import { renderWebgpuPages } from './render.ts'
 import { freshDisplay } from '../io/displayRead.ts'
 import { settlePose } from '../../materials/virtual/converge.ts'
-import { deviceAnswer } from '../loop/deviceAnswer.ts'
-import { oitLanding } from '../../blend/oit/oitPass.ts'
-import { blendWorldLanding } from '../../blend/growth.ts'
+import { barrierAnswer } from './barrierAnswer.ts'
 import { releaseHeld } from '../loop/slot.ts'
 import { waitOutCaptures } from '../io/captureSlot.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -123,14 +121,6 @@ async function readBackImage(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
     )
   }
 }
-
-/** What the barrier waits for, the pose drawn after each (`flushWebgpuPages`): what the device
- *  answers for the frame (`deviceAnswer`) — the lit program is one: a drained pose is a lit pose —,
- *  then what the sorted translucency swapped in after the first image, no frame held on it
- *  (`oitLanding`), and the blend programs built again for a switch written since (`blendWorldLanding`):
- *  the image the barrier ends on holds the layers sorted. */
-const barrierAnswer = (rt: WebgpuPagesRuntime) =>
-  deviceAnswer(rt) ?? oitLanding(rt) ?? blendWorldLanding(rt)
 
 /** The GPU cut's readback, and the aside cut's, settled and adopted. */
 async function adoptFlushedCut(
