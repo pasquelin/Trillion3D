@@ -1,7 +1,8 @@
 // A terrain's grass at the end of what it grows: a variety whose model is copied no more is told
-// once by name and left out, the rest growing on, no frame throwing; a new density, a drop and a
-// dispose let every copy go at once, those standing and the outgrown ones waiting, each destroyed
-// once; a variety of no reach or no density has no piece.
+// once by name and left out, the rest growing on, no frame throwing — any other throw thrown on, no
+// variety told left out —; a new density, a drop and a dispose let every copy go at once, those
+// standing and the outgrown ones waiting, each destroyed once, copies the page destroyed itself
+// never again; a variety of no reach or no density has no piece.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadedModel, meshLinks } from '../../session/world/models/models.fixture.ts'
@@ -43,6 +44,42 @@ test('a variety whose model is copied no more is told once and left out, its cop
   settle(step)
   assert.equal(leftOut.length, 2, 'told once')
   assert.equal(node.children.length, 2)
+})
+
+test('a throw other than the refusal of copies leaves no variety out: it is thrown on as it is', () => {
+  // Its one cell still to read: copied while it is.
+  const model = loadedModel(meshLinks(1), { partitions: [{}] }).loaded
+  model.record.cell = { page: { url: 'cell.bin', bytes: 1, sha256: '' } }
+  const { step, leftOut } = narrow(undefined, [shortGrass(model)])
+  // A defect met as its copies are made, no model copied no more.
+  Object.defineProperty(model.record, 'cell', {
+    get: () => {
+      throw new TypeError('a defect')
+    },
+  })
+  assert.throws(() => settle(step), TypeError)
+  assert.deepEqual(leftOut, [], 'no variety told left out')
+})
+
+test('copies the page destroyed itself are let go with their piece, never destroyed again', () => {
+  const model = loadedModel(meshLinks(1)).loaded
+  const { node, step, frame, paint, leftOut } = narrow(undefined, [shortGrass(model)])
+  /** The first copies under the field's node, reached and destroyed by the page. */
+  const destroyFirst = () => (node.children[0] as ModelInstances).destroy()
+  settle(step)
+  destroyFirst()
+  // Every eye past the discard band: each piece let go, the one the page destroyed among them.
+  frame([500, 1, 8])
+  settle(step)
+  assert.equal(node.children.length, 0)
+  // Grown again, the page destroys one, then the model: the variety left out, every piece let go.
+  frame([8, 1, 8])
+  settle(step)
+  destroyFirst()
+  model.destroy()
+  paint(1)
+  settle(step)
+  assert.deepEqual([node.children.length, leftOut.length], [0, 1])
 })
 
 /** A narrow field whose first piece, outgrown, waits for its successor, which no image draws yet;

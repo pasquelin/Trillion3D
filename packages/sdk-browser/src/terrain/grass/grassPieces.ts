@@ -140,6 +140,19 @@ export function byRankOf(data: TerrainSamples, pieces: readonly FieldPiece[]) {
 export const reachOf = (grass: CheckedGrass) =>
   grass.varieties.reduce((most, v) => Math.max(most, GROW_BAND * v.endCullDistance), 0)
 
+/** `copies` destroyed, unless destroyed already: the page may reach them under the field's node
+ *  and destroy them itself, and a node is not destroyed twice (`STALE_SCENE_NODE`). The one way a
+ *  field lets its copies go. */
+export function destroyCopies(copies: ModelInstances | null | undefined) {
+  if (copies?._alive) copies.destroy()
+}
+
+/** `piece`'s copies destroyed (`destroyCopies`) and the piece let go (`setGrown`). */
+export function letGoPiece(field: GrassField, piece: FieldPiece) {
+  destroyCopies(piece.grown)
+  setGrown(field, piece, undefined)
+}
+
 /** `piece`'s copies from now on: those grown, `null` grown and none kept, `undefined` let go — the
  *  field's standing pieces following, a piece let go taking the last one's rank. */
 export function setGrown(
