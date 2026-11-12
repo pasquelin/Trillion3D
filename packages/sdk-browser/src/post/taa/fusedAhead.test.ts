@@ -121,7 +121,7 @@ test('the steps that read translucency drawn smaller than the image are started 
   const blendGpu: object[] = []
   const rt = {
     gpu: { temporal, translucency: { reduced: {} } },
-    blendState: { blendGpu },
+    blendState: { blendGpu, retiredItems: 0 },
     context: {},
     run: {},
   } as unknown as WebgpuPagesRuntime

@@ -1,0 +1,94 @@
+// What the transparent pass asks at a frame's entry follows the items it draws (`drawnBlendItems`):
+// with every item a class move retired, no scope is widened and no frame held for a program no item
+// draws with — the program of the frame's lights is started alone, for the move back to find it
+// made —, as in a session that never held a blend; with one drawn, the frame waits for it. The
+// counts the pass publishes are those of the items it draws.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { askBlendReach } from './askReach.ts'
+import { pipelinesCompiling, programsAsked } from '../lighting/deferred/compileLedger.ts'
+import { transparentCounts } from '../frame/backend/state/transparentCounts.ts'
+import { wantsResponsive } from '../frame/prepare/responsiveTarget.ts'
+import { startFrontStages } from './frontPass.ts'
+import { startObjectShadowStage } from './objectShadow/objectShadowDraw.ts'
+import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+
+test('every item retired, a new light key holds no frame and widens no scope, its program started for the move back; drawn, the frame waits for it', () => {
+  const { device } = fakeDevice()
+  const reached: object[] = []
+  // The program of the new key, compiling for as long as the test runs.
+  const compiling = new Promise<void>(() => {})
+  const blendPipelines = {
+    reach: (next: object) => void reached.push({ ...next }),
+    litAwaited: () => compiling,
+  }
+  const rt = {
+    vis: { blendPipelines },
+    blendState: {
+      blendGpu: [{}],
+      retiredItems: 1,
+      ...{ refracts: false, chromatic: false, filtersDisplay: false, lobed: false },
+      ...{ responsive: false, planModes: [] },
+    },
+    gpu: { device },
+    lights: { store: { unlit: true } },
+    context: {},
+  } as unknown as WebgpuPagesRuntime
+  const asked = programsAsked(device)
+  askBlendReach(rt)
+  assert.equal(pipelinesCompiling(device), false, 'no frame held for a program nothing draws with')
+  assert.equal(programsAsked(device), asked + 1, 'its compile started')
+  assert.deepEqual(reached, [], 'no scope widened')
+  rt.blendState.retiredItems = 0
+  askBlendReach(rt)
+  assert.equal(pipelinesCompiling(device), true, 'drawn: the frame waits for the program')
+  assert.equal(reached.length, 1, 'and the scope follows the frame')
+})
+
+test('the pass counts the surfaces it draws, none a class move retired', () => {
+  const items = [{}, {}, {}]
+  const counts = transparentCounts({
+    blendState: { blendGpu: items, visibleBlend: items, retiredItems: 2 },
+    run: { blendFrustumRejected: 0, blendDrawCalls: 1, blendSubmittedTriangles: 3 },
+  } as unknown as WebgpuPagesRuntime)
+  assert.deepEqual([counts.candidates, counts.visibleMeshes], [1, 1])
+})
+
+test('every item retired, the stages ahead of the pass start nothing and no responsive target is wanted; one drawn again, they are', () => {
+  const started: string[] = []
+  const stage = (name: string) => ({
+    start: () => void started.push(name),
+    ask: () => void started.push(`${name} asked`),
+  })
+  const blendPipelines = {
+    front: () => stage('front'),
+    water: undefined,
+    world: { objectShadow: true },
+    objectShadow: stage('object shadow'),
+  }
+  const rt = {
+    gpu: {
+      reflection: { front: { wanted: true }, settings: () => ({ frontLayer: true }) },
+      temporalLevel: 'max',
+    },
+    vis: { blendPipelines },
+    blendState: {
+      blendGpu: [{}],
+      retiredItems: 1,
+      ...{ frontLit: false, frontOutputs: 1, waterItems: [], responsive: true },
+    },
+    context: {},
+  } as unknown as WebgpuPagesRuntime
+  const ahead = () => {
+    startFrontStages(rt)
+    startObjectShadowStage(rt)
+  }
+  ahead()
+  assert.deepEqual(started, [], 'nothing started for a pass that draws nothing')
+  assert.equal(wantsResponsive(rt), false, 'no responsive target cleared each image')
+  rt.blendState.retiredItems = 0
+  ahead()
+  assert.deepEqual(started, ['front', 'object shadow'])
+  assert.equal(wantsResponsive(rt), true)
+})

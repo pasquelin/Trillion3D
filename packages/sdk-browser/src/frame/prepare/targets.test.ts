@@ -92,7 +92,10 @@ test('a capture whose view holds the pass has its history costed and made like a
 test('a blended scene costs the responsiveness only when the temporal pass reads it', () => {
   const { rt } = runtime()
   const glass = { surface: surfaceOf(standardSurface({ roughness: 0.5 })) }
-  Object.assign(rt, { blendState: { blendGpu: [glass] }, vis: { ...rt.vis, asIsShown: false } })
+  Object.assign(rt, {
+    blendState: { blendGpu: [glass], retiredItems: 0 },
+    vis: { ...rt.vis, asIsShown: false },
+  })
   rt.gpu.temporalLevel = 'off'
   const base = frameTargetAllocation(rt, native(64, 32))
   rt.vis.asIsShown = true
@@ -119,7 +122,7 @@ test('the frame targets hold the responsiveness only while the temporal pass rea
   const { rt } = runtime()
   const glass = { surface: surfaceOf(standardSurface({ roughness: 1 })) }
   Object.assign(rt, {
-    blendState: { blendGpu: [glass], responsive: false },
+    blendState: { blendGpu: [glass], retiredItems: 0, responsive: false },
     vis: { asIsShown: false },
     capture: { capturing: false },
   })

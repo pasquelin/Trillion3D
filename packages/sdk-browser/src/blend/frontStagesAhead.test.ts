@@ -20,7 +20,7 @@ test('the front stages are started ahead where the scene holds a transparent, th
   const rt = {
     gpu: { reflection: { front: { wanted: true }, settings: () => ({ frontLayer: true }) } },
     vis: { blendPipelines },
-    blendState: { blendGpu, frontLit: false, frontOutputs: 1, waterItems: [] },
+    blendState: { blendGpu, retiredItems: 0, frontLit: false, frontOutputs: 1, waterItems: [] },
     context: {},
   } as unknown as Parameters<typeof startFrontStages>[0]
   startFrontStages(rt)

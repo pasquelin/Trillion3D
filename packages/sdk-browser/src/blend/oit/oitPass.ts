@@ -17,6 +17,7 @@ import type { RankedPipelines } from '../stagePipelines.ts'
 import type { OitPipelines } from './oitPipelines.ts'
 import { copyOitPixel, oitCursorWord } from './oitDebug.ts'
 import { OIT_CLEAR_BYTES, OIT_GROUP } from './oitLayout.ts'
+import { drawnBlendItems } from '../drawnItems.ts'
 import {
   clearOitDemand,
   copyOitDemand,
@@ -70,12 +71,12 @@ const oitAsked = (rt: WebgpuPagesRuntime) =>
 
 /**
  * At a frame's entry, the sorted translucency's first buffers asked of the device where the image will sort (`prepareOit`'s conditions that are known before the draw: the setting, the
- * stage compiled, a layer among the items, the targets made), so the frame that discovers the need is held on the answer (`deviceAnswer`) like those after it. The display filter is
+ * stage compiled, a layer among the items the pass draws (`drawnBlendItems`), the targets made), so the frame that discovers the need is held on the answer (`deviceAnswer`) like those after it. The display filter is
  * known at the draw alone: the buffers asked for an image it filters are kept for the next one that sorts.
  */
 export function askOit(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu } = rt
-  if (!oitAsked(rt) || !rt.vis.blendPipelines?.oit || !rt.blendState.blendGpu.length) return
+  if (!oitAsked(rt) || !rt.vis.blendPipelines?.oit || !drawnBlendItems(rt.blendState)) return
   if (!gpu.translucency || !oitCombineCompiled(device)) return
   const [width, height] = gpu.translucency.extent
   if (width * height <= 1) return

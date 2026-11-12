@@ -61,7 +61,7 @@ function flushState(adopts?: () => boolean, armed = true) {
     },
     setup: { bootstrap: [] },
     context: { gpuCanvas: undefined },
-    blendState: { blendGpu: [], visibleBlend: [], blendIndex: { revision: 0 } },
+    blendState: { blendGpu: [], visibleBlend: [], retiredItems: 0, blendIndex: { revision: 0 } },
     // The unlit view: the frame entry asks no program of the device (`askGlobalPasses`).
     lights: { store: { unlit: true, unlitAsked: true, count: 0 } },
     // No bounce asked: the frame entry asks no screen probes' program (`screenProbesCast`).
