@@ -15,9 +15,9 @@ import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
  * of the HTTP loader (`RETRY_AFTER_CAP_MS`) has passed since it on the engine's one CPU clock
  * (`../../diagnostic/time/stopwatch.ts`). `get` starts the import and
  * answers the module once it has arrived, `undefined` until then; `arrived` says it has;
- * `settled` waits for the round in flight and `load` for the module itself, refused as the round
- * was. A frame never reads a module that has not arrived: what uses it waits for it first
- * (`families.ts`).
+ * `settled` answers the round in flight — one promise for the whole round, never rejected — and
+ * `load` waits for the module itself, refused as the round was. A frame never reads a module that
+ * has not arrived: what uses it waits for it first (`families.ts`).
  * @param family - The family's name, which its refusal names.
  * @param load - The module's dynamic import, a relative specifier as the bundle folds it.
  * @param refused - Told each final refusal, the page's error channel.

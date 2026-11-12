@@ -26,9 +26,10 @@ test('one world waiting for the pawn family holds no other: its own session alon
   const coming = new Promise<void>((done) => (come = done))
   const load = families.pawn.load.bind(families.pawn),
     get = families.pawn.get.bind(families.pawn)
-  const arriving = coming.then(load)
-  t.mock.method(families.pawn, 'load', () => arriving)
-  t.mock.method(families.pawn, 'settled', () => arriving.then(() => {}))
+  // One round, as the loader's (`onDemand.ts`): one promise its whole way.
+  const arriving = coming.then(load),
+    round = arriving.then(() => {})
+  t.mock.method(families.pawn, 'settled', () => round)
   t.mock.method(families.pawn, 'get', () => (families.pawn.arrived ? get() : undefined))
   const gpu = fakeDevice(BACKEND)
   const worlds = [0, 1].map(() =>
