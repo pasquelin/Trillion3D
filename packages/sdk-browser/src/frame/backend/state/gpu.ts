@@ -2,6 +2,7 @@ import type { ScreenReflection } from '../../../lighting/reflections/gpu.ts'
 import type { GpuPageCache } from '../../../geometry/pages/pool/pages.ts'
 import type { createGpuPresenter } from '../../../gpu/core/presentation.ts'
 import type { ComposeSource, createDeferredLighting } from '../../../lighting/deferred/deferred.ts'
+import type { Composer } from '../../../lighting/deferred/composer.ts'
 import type { ComposedImage } from '../../../lighting/deferred/program.ts'
 import type { OverlayFrame } from '../../../post/effects/webgpuKinds.ts'
 import type { SurfaceBuffer } from '../../../materials/surface/surfaceBuffer.ts'
@@ -43,6 +44,9 @@ interface CanvasOnly {
   composed: ComposedImage | undefined
   asIs: boolean
   source: ComposeSource
+  /** The composer it was composed with, which composes it again (`freshDisplay`): the lighting
+   *  another view lit since composes with its own. */
+  composer: Composer
 }
 
 /** The images the passes after the lighting hand on, each rewritten by every image of the view: an image

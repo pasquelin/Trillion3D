@@ -104,7 +104,8 @@ Lit compositions bind tone table, sampler and reading uniform (bindings 4 to 6 w
 diagnostic view: `readsAsIs`) composes with surfaces' flags and base colour (bindings 2 and 3,
 `lighting/deferred/shaders.ts`): an as-is pixel shows base colour with sRGB transfer alone, no dither,
 transparents over it not shown. Finishing pipelines compile off-frame (`composesFinish`); until then
-image drawn plain.
+image drawn plain: a composition handed the finishing's group before they are compiled composes
+plain and leaves the group out (`finishes`), never stopping the frame.
 
 ## The tone table
 
