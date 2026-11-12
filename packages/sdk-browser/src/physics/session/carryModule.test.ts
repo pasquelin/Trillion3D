@@ -1,8 +1,9 @@
 // A module made in another's place takes on its state (`jolt_carry_save`, `jolt_carry_load`): the
 // same scene made in a fresh module, the old one's state read in after the commands that make it
 // and before its first step, steps on as the module never replaced does, step for step — a car
-// driven hard keeps its speed, engine, gear and wheels turning (no slip at the first step), a
-// cloth mid-swing its vertices where they were and as they moved, a falling ragdoll its parts'
+// driven hard keeps its speed, engine, gear and wheels turning, its rear wheels' spin past their
+// rolling too (no slip at the first step), a cloth mid-swing its vertices where they were and as
+// they moved, a falling ragdoll its parts'
 // velocities. What it does not carry — the contacts' and joints' last impulses — leaves a gap
 // within the tolerances. Run on the committed module: red until it is built with `carry.cpp`.
 import test from 'node:test'
@@ -85,11 +86,16 @@ test('a car driven hard and a cloth mid-swing, carried into a fresh module, step
     b.rig.run(1)
     const [now, then] = [wheelTurns(b.rig), wheelTurns(a.rig)]
     if (s === 1) {
-      // Rolling as it rolled: the rear wheel's spin over the step against the body's speed.
+      // Spinning as it spun: the rear wheel's spin over the step against the body's speed. At full
+      // throttle in first it spins past its rolling, the gear held at the redline
+      // (`vehiclePowertrain.test.ts`): a spin the body's speed does not give back, the carry alone
+      // hands it on. Read as a turn under a quarter of one, which the angle between two turns
+      // never folds.
+      const spun = between(turns[REAR], then[REAR])
+      assert.ok(spun > 0.1 && spun < Math.PI / 2, `the module never replaced spins: ${spun} rad`)
       const slip = (turn: number[], speed: number) =>
         ((between(turns[REAR], turn) / PHYSICS_STEP) * a.radius - speed) / speed
       const kept = slip(then[REAR], a.vehicle.speed)
-      assert.ok(Math.abs(kept) < 0.5, `the module never replaced rolls: slip ${kept}`)
       assert.ok(Math.abs(slip(now[REAR], b.vehicle.speed) - kept) < 0.02, 'no slip at the carry')
     }
     const step = `step ${s}`
