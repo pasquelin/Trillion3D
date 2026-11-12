@@ -6,7 +6,7 @@ import { recordPassLabels } from './deviceProof.ts'
 import { stageBindingCounts } from '../fakeDevice/limitRules.ts'
 
 /** A stage of a pipeline binding more of a kind than its device grants. */
-export type PastLimit = { pipeline: string; kind: string; count: number; limit: number }
+type PastLimit = { pipeline: string; kind: string; count: number; limit: number }
 
 /** What the watch heard since it was last read (`take`): the devices' limits it counted against, the uncaptured errors,
  *  the labels of the render passes encoded, the stages past their device's limits and, for the pipelines `named`
