@@ -74,12 +74,18 @@ function lightReads(inputs: Inputs, required: () => SceneLightStore) {
 function lightWrites(inputs: Inputs, required: () => SceneLightStore) {
   const { check, engine } = inputs
   const notify = () => engine.refreshSceneLights()
+  /** `write` made on the store; the engine asked to read it again where its epoch moved. A light,
+   *  the view or the environment written as the store holds them moves nothing (`setLight`,
+   *  `setTableEnvironment`) and asks the engine nothing: a page that writes them each frame rests. */
+  const written = (write: (store: SceneLightStore) => void) => {
+    check()
+    const store = required(),
+      epoch = store.epoch
+    write(store)
+    if (store.epoch !== epoch) notify()
+  }
   return {
-    setLightingView(view: SceneLightingView) {
-      check()
-      required().setView(view)
-      notify()
-    },
+    setLightingView: (view: SceneLightingView) => written((store) => store.setView(view)),
     addLight(light: SceneLight) {
       check()
       required().add(light)
@@ -91,21 +97,15 @@ function lightWrites(inputs: Inputs, required: () => SceneLightStore) {
       check()
       if (required().setSimpleLights(entries)) engine.refreshSimpleLights()
     },
-    setLight(id: string, patch: Partial<Omit<SceneLight, 'id'>>) {
-      check()
-      required().set(id, patch)
-      notify()
-    },
+    setLight: (id: string, patch: Partial<Omit<SceneLight, 'id'>>) =>
+      written((store) => store.set(id, patch)),
     removeLight(id: string) {
       check()
       required().remove(id)
       notify()
     },
-    setEnvironment(environment: SceneEnvironment) {
-      check()
-      required().setEnvironment(environment)
-      notify()
-    },
+    setEnvironment: (environment: SceneEnvironment) =>
+      written((store) => store.setEnvironment(environment)),
     /** The sky module's resolved parts for the engine to draw — the sky light's capture, the clouds
      *  and their shadows —, none when the module is off (`Engine.applySky`). Takes effect at the next
      *  frame. */
