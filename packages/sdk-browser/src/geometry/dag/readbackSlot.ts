@@ -2,6 +2,7 @@ import { parseDagOutput, type DagOutputScratch } from './uniforms.ts'
 import { listDemand } from './lists/listCap.ts'
 import type { ListFeedback } from './lists/listFeedback.ts'
 import type { CutListCaps } from './lists/cutListCaps.ts'
+import type { SelectionResult } from '../../gpu/core/selection.ts'
 
 /** Where a readback's lists lie and what they are read into: the bytes copied, the drawn list's
  *  first word, the requests' priorities' first word, their page counts', and the read's arrays. */
@@ -26,13 +27,21 @@ export function readDagSlot(
   read: SlotRead,
   lists: { feedback: ListFeedback; caps: CutListCaps },
 ) {
-  const demand = listDemand(range, read.drawnWordOffset)
-  const at = {
-    drawn: read.drawnWordOffset,
-    priorities: read.priorityWordOffset,
-    counts: read.countWordOffset,
-  }
-  const parsed = parseDagOutput(range, 0, read.bytes, at, read.scratch)
+  // One view of the words copied, the drawn list's header among them, for the demand and the parse.
+  const ints = new Uint32Array(range, 0, Math.floor(read.bytes / 4))
+  const demand = listDemand(ints, read.drawnWordOffset)
+  slotAt.drawn = read.drawnWordOffset
+  slotAt.priorities = read.priorityWordOffset
+  slotAt.counts = read.countWordOffset
+  const parsed = parseDagOutput(range, 0, read.bytes, slotAt, read.scratch, ints)
   if (parsed.peaks) lists.feedback(parsed.peaks, lists.caps)
-  return { parsed, demand }
+  slotLanded.parsed = parsed
+  slotLanded.demand = demand
+  return slotLanded
 }
+
+/** Where a readback's lists lie, written at each read and read by the parse within it. */
+const slotAt = { drawn: 0, priorities: 0, counts: 0 }
+/** What a read hands back, written at each read: both callers take its fields at once
+ *  (`dispatchRead.ts`, `asideSlots.ts`). */
+const slotLanded = { parsed: undefined as unknown as SelectionResult, demand: 0 }
