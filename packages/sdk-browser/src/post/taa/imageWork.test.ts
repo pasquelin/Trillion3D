@@ -50,21 +50,23 @@ test('the analysis made at a step has its programs asked with its targets: its f
   }
 })
 
-/** What the device of a pass is made with: its translucency drawn smaller than the image
- *  (`reduced`), shown by every image, or by none before the image the step swaps at (`'atSwap'`,
- *  its targets made smaller all along), its features and subgroups (`waves`), the pipelines its
- *  driver refuses for good. */
-interface Device {
+/** What a run of a pass is made with: its translucency drawn smaller than the image (`reduced`),
+ *  shown by every image, or by none before the image the step swaps at (`'atSwap'`, its targets
+ *  made smaller all along), its device's features and subgroups (`waves`), the pipelines its driver
+ *  refuses for good; and what asks the step 1: the thin geometry detection turned on, or an
+ *  analysis view shown (`view`). */
+interface Run {
   reduced?: true | 'atSwap'
   waves?: boolean
   refuses?: (descriptor: GPUComputePipelineDescriptor) => boolean
+  view?: boolean
 }
 
-/** The step of the targets of each image a pass draws after the thin geometry detection is turned
- *  on at run time — a compile landing between two of them —, and whether the swap was still to come
- *  (`swapPending`); each image is drawn, none waiting for a program, its measures taken before the
- *  translucency on the targets the pass reads. */
-async function afterThinTurnedOn({ reduced, waves, refuses }: Device = {}) {
+/** The step of the targets of each image a pass draws after the step 1 is asked at run time — a
+ *  compile landing between two of them —, and whether the swap was still to come (`swapPending`);
+ *  each image is drawn, none waiting for a program, its measures taken before the translucency on
+ *  the targets the pass reads. */
+async function afterStepOneAsked({ reduced, waves, refuses, view }: Run = {}) {
   const { rt, device, frame } = runtime(waves ? { features: ['subgroups'] } : undefined)
   if (waves) grantSubgroups(device)
   if (refuses) refusePipelines(device, refuses)
@@ -88,7 +90,9 @@ async function afterThinTurnedOn({ reduced, waves, refuses }: Device = {}) {
   let encoded = 0
   const encode = temporal.encode
   temporal.encode = (...args) => (encoded++, encode(...args))
-  Object.assign(rt.context, { temporalThinGeometry: true })
+  // The first analysis view (`FIRST_ANALYSIS_VIEW`), which runs the whole analysis (`workOf`).
+  if (view) Object.assign(rt.run, { diagnostic: 'taa-flicker' })
+  else Object.assign(rt.context, { temporalThinGeometry: true })
   const steps: number[] = [],
     pending: boolean[] = []
   for (let image = 0; image < 8; image++) {
@@ -113,7 +117,7 @@ const swapsOf = (steps: number[]) => steps.filter((step, k) => k > 0 && step !==
 
 /** Asserts the images of `run` swapped once to the step 1, the view drawing on (`taaConverging`)
  *  while the swap was to come. */
-function swappedOnce({ steps, pending }: Awaited<ReturnType<typeof afterThinTurnedOn>>) {
+function swappedOnce({ steps, pending }: Awaited<ReturnType<typeof afterStepOneAsked>>) {
   assert.equal(steps[0], 2, 'the first image after it draws the step the targets hold')
   assert.deepEqual(swapsOf(steps), [1], `one swap: ${steps}`)
   assert.deepEqual(
@@ -127,32 +131,38 @@ function swappedOnce({ steps, pending }: Awaited<ReturnType<typeof afterThinTurn
 // on with the step the targets hold until the programs of the step asked are compiled, then the
 // targets are made again for it, once.
 test('the thin geometry detection turned on at run time holds no image: the step swaps once, its programs compiled', async () => {
-  swappedOnce(await afterThinTurnedOn())
+  swappedOnce(await afterStepOneAsked())
+})
+
+// The same where an analysis view is shown at run time: it runs the thin geometry detection, so
+// asks the step 1, and the images go on with the step the targets hold until its programs answer.
+test('an analysis view shown at run time holds no image: the step swaps once', async () => {
+  swappedOnce(await afterStepOneAsked({ view: true }))
 })
 
 // The same with translucency drawn smaller than the image: its own programs of the step asked
 // (`reduced`) are compiled before the swap too.
 test('turned on while translucency is drawn smaller, the swap waits for its programs too', async () => {
-  swappedOnce(await afterThinTurnedOn({ reduced: true }))
+  swappedOnce(await afterStepOneAsked({ reduced: true }))
 })
 
 // The same where no image showed the smaller layers before the very image of the swap: that image
 // binds their programs of the step asked, which its swap, decided before it composed them, waited
 // for too — the targets were made smaller.
 test('translucency drawn smaller first shown at the swap holds no image', async () => {
-  swappedOnce(await afterThinTurnedOn({ reduced: 'atSwap' }))
+  swappedOnce(await afterStepOneAsked({ reduced: 'atSwap' }))
 })
 
 // A twin the driver refuses (a wave rejection on the render texels) is no program the image runs
 // (`fineStagesOf`): the swap waits for none.
 test('turned on where the driver refuses the wave rejections, the swap comes all the same', async () => {
-  swappedOnce(await afterThinTurnedOn({ waves: true, refuses: (d) => !!d.label?.includes('wave') }))
+  swappedOnce(await afterStepOneAsked({ waves: true, refuses: (d) => !!d.label?.includes('wave') }))
 })
 
 // A program of the step asked the device refused for good never lands: the images keep the step the
 // targets hold, a whole image, and the view is free to rest.
 test('turned on where the device refuses the render texels’ rejection, the step stays and the view may rest', async () => {
-  const { steps, pending } = await afterThinTurnedOn({
+  const { steps, pending } = await afterStepOneAsked({
     refuses: (d) => d.compute.constants?.STEP === 1,
   })
   assert.deepEqual(swapsOf(steps), [], `no swap: ${steps}`)
