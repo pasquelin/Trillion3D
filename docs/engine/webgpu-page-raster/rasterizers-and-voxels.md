@@ -3,8 +3,9 @@
 Two rasterizers write the visibility buffer, chosen per cluster (`visibility/raster/`) by the cluster
 cull (`rasteredInHardware`, `geometry/dag/shader/visibleWgsl.ts`): a cluster whose box crosses the near
 or far plane or reaches behind the view's clip plane, or whose longest edge projects at
-`hardwareRasterEdgePixels` (32 default) or more at the nearest point of its LOD sphere, goes to
-hardware; every other to the software raster. A cluster with moving vertices (dynamic geometry,
+`hardwareRasterEdgePixels` (32 default; above 64 it reads as 64, the box the software triangle setup
+keeps, `softwareEdgePixels` in `visibility/raster/contract.ts`) or more at the nearest point of its LOD
+sphere, goes to hardware; every other to the software raster. A cluster with moving vertices (dynamic geometry,
 deformation, offset) is judged at the sphere around its box grown by its reach, with its rest edge. The
 edge is measured once on the GPU (`geometry/dag/info/measure.ts`), one f32 a record, zero until then:
 unmeasured edge or no box goes to hardware. Lines, sprites and voxels always go to hardware;

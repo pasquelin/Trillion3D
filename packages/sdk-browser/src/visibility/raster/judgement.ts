@@ -3,6 +3,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { SelectionUniforms } from '../../gpu/core/selection.ts'
 import { readRasterSetting } from '../../../../sdk-core/src/contracts/rasterOptions.ts'
 import { tessellationWanted } from '../tessellation/wanted.ts'
+import { softwareEdgePixels } from './contract.ts'
 
 /** The span of the depth buckets, in metres, kept between images. */
 const BUCKETS = { minZ: 0, maxZ: 0 }
@@ -11,8 +12,8 @@ const BUCKETS = { minZ: 0, maxZ: 0 }
  * What the cluster cull judges the rasters by (`SelectionUniforms.raster`, the cull
  * `../../geometry/dag/shader/visibleWgsl.ts`), for the view `cam` drawn `height` pixels tall, written
  * into `uniforms`: whether the software raster is on (the `softwareRaster` option), the view's pixels per
- * unit at depth one over `hardwareRasterEdgePixels` — the edge a cluster goes to the hardware raster
- * at —, whether the frame tessellates the displaced surfaces (the clusters whose surface is displaced are
+ * unit at depth one over `hardwareRasterEdgePixels` held to 64 (`softwareEdgePixels`) — the edge a
+ * cluster goes to the hardware raster at —, whether the frame tessellates the displaced surfaces (the clusters whose surface is displaced are
  * then neither rastered: the seeding of the patches takes them) and the span the depth buckets
  * spread over (`depthBucketsMinZ`, `depthBucketsMaxZ`), absent while the buckets are off.
  *
@@ -34,8 +35,7 @@ export function writeRasterJudgement(
     buckets: undefined,
   })
   raster.software = readRasterSetting(rt, 'softwareRaster')
-  raster.hardwareEdge =
-    (0.5 * cam.projection[5]! * height) / readRasterSetting(rt, 'hardwareRasterEdgePixels')
+  raster.hardwareEdge = (0.5 * cam.projection[5]! * height) / softwareEdgePixels(rt)
   // The tessellation draws the image's displaced surfaces when it is wanted and the raster holds it.
   raster.tessellation = tessellationWanted(rt)
   if (readRasterSetting(rt, 'depthBucketing')) {

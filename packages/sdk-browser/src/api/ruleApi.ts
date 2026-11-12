@@ -261,7 +261,7 @@ export interface ExplorerRuleApi {
    *  hands every cluster to the hardware rasterizer. */
   setSoftwareRaster(on: boolean): void
   /** The projected edge in pixels from which a cluster goes to the hardware rasterizer, from the
-   *  next frame (`hardwareRasterEdgePixels`, `rasterOptions.ts`). */
+   *  next frame (`hardwareRasterEdgePixels`, `rasterOptions.ts`); above 64 it draws as 64. */
   setHardwareRasterEdgePixels(pixels: number): void
   /** Whether the software raster's cutout clusters are ordered nearest first by depth bucket, from
    *  the next frame (`depthBucketing`, `rasterOptions.ts`). */
