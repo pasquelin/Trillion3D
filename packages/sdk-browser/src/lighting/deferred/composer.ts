@@ -10,6 +10,23 @@ type Composition = { group: GPUBindGroup; input: ComposeInput }
  *  group binds: a base made again under the same flags, or another uniform, makes the group again. */
 type Kept = { composition: Composition; base: GPUTextureView | undefined; uniform: GPUBuffer }
 
+/** A composition group's entries: the colour `view`, the view uniform `uniform`, the as-is pixels'
+ *  flags and base colour where it holds them (`asIs`), and, for a lit chain, the tone table `table`,
+ *  its sampler and its reading uniform (`tone`). */
+const entriesOf = (
+  view: GPUTextureView,
+  uniform: GPUBuffer,
+  asIs: readonly GPUTextureView[],
+  tone: DeferredBindings['tone'],
+  table: GPUTextureView | undefined,
+) =>
+  sequentialEntries([
+    view,
+    { buffer: uniform },
+    ...asIs,
+    ...(tone ? [table!, tone.sampler, { buffer: tone.reading }] : []),
+  ])
+
 /**
  * THE COMPOSITION OF THE LIT IMAGE: its pipelines (`createCompositions`) and the bind groups they
  * read the image through. A group reads the lit image or the image composed from it, the surface
@@ -42,14 +59,6 @@ export async function createComposer(
       base = views[0]
       flags = views[3]
     },
-    /** The lit image `bind` named last, which a composition of no image reads. */
-    get hdr() {
-      return hdr
-    },
-    /** The surfaces `bind` named last, whose flags and base colour the as-is pixels read. */
-    get surface() {
-      return surface
-    },
     /** The group reading the lit image, or `image`, with the surface's flags and base colour, and
      *  the input its pipelines compose (`compositions`); `undefined` before `bind`. A frame that
      *  holds no as-is pixel (`asIs` false) binds the colour alone. `uniform` is the view uniform it
@@ -72,12 +81,7 @@ export async function createComposer(
       if (kept && kept.uniform === uniform && (!asIs || kept.base === base))
         return kept.composition
       const input = asIs ? 'asIs' : 'flagless'
-      const entries = sequentialEntries([
-        view,
-        { buffer: uniform },
-        ...(asIs ? [flags!, base!] : []),
-        ...(tone ? [table!, tone.sampler, { buffer: tone.reading }] : []),
-      ])
+      const entries = entriesOf(view, uniform, asIs ? [flags!, base!] : [], tone, table)
       const group = device.createBindGroup({ layout: compositions.layouts[input], entries })
       const composition = { group, input } as const
       byFlags.set(key, { composition, base, uniform })
