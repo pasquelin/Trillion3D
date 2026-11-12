@@ -113,8 +113,7 @@ const levelTestWgsl = (shape: DescentShape) =>
  *  distance (\`outsideDrawDistance\`), the group above its root (\`outsideRootParent\`), the view's
  *  clip plane (\`outsideClipPlane\`), its box in the frustum, then under the pyramid. Kept, it is accepted (\`acceptNode\`): no error of its
  *  own is compared, the root's children are. The previous pyramid alone hiding it, the instance is
- *  held whole for the post pass. A row waiting on its hand-over reads its root from its entry, and
- *  neither it nor its nodes are held for the post pass: it only asks (\`askingWgsl.ts\`). */
+ *  held whole for the post pass. */
 fn testRoot(dst:u32,w:u32){
  if(filteredOut(w)){return;}
  let root=${shape.asking ? 'select(rootOf(w),askedRoot,askingRow)' : 'rootOf(w)'};let node=nodeAt(root);let mark=markOf(w);deformReach=markReach(mark);
@@ -202,8 +201,7 @@ fn acceptNode(dst:u32,index:u32,node:CullNode,w:u32){
 /** A leaf kept and seen: ONE request for its pages — the first of them, counted from the
  *  placement's first, how many, and the leaf's priority (\`leafPriority\`) —, whatever they hold
  *  resident unless the shape says otherwise (\`asks\`); its pages are candidates only when it is loaded (\`leafLoaded\`), else the cut draws
- *  its parent, whose finer group is not resident (\`childResident\`), and never those of a row waiting
- *  on its hand-over (\`askingRow\`). */
+ *  its parent, whose finer group is not resident (\`childResident\`). */
 fn depositLeaf(node:CullNode,w:u32){
  let first=pageBaseOf(w)+node.firstPage;
  ${asked(shape, `requestPage(first,node.pageCount,${shape.priority});`)}
@@ -224,7 +222,10 @@ fn dagLevel${q}(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups)
 
 /** The level descent of `shape` (`descentShape.ts`): the camera's cut's (`DAG_LEVEL_WGSL`), or a
  *  views descent's, which reads each entry's view with it and tests a node's subtree by its views'
- *  rule. */
+ *  rule. The camera's (`DescentShape.asking`) also walks the rows waiting on their hand-over: a
+ *  root read from its entry, its nodes tagged, none held for the post pass nor listed as a
+ *  candidate (`askingWgsl.ts`); a descent that asks nothing carries none of it, not a word of its
+ *  text. */
 export const dagLevelWgsl = (shape: DescentShape) =>
   wgslBlock(
     shape.views ? 'DAG_LEVEL_VIEWS_WGSL' : 'DAG_LEVEL_WGSL',
