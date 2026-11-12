@@ -624,7 +624,8 @@ async function granted<R extends { destroy(): void }>(device: GPUDevice, make: (
  * asks, #1576), under an out-of-memory scope and tentatively on the memory budget; `ahead`, asked before the rows need it (`growsAhead`, `askFirstTable`), no image waiting for it. The table is adopted
  * at the start of an image once granted (`adoptTable`), never used before, and the one the view had is retired only then: a table the layers cannot hold, or the device refuses, leaves the one the view
  * had. One is asked at a time. A refusal records the size that failed and is not asked again at that many rows or more; fewer rows are asked exactly. It is told once a device as a `gpu-out-of-memory`
- * diagnostic: a table asked ahead says the one in place serves on; a table the records need, refused or not asked again past a refusal, says the surfaces take no shadow of their own.
+ * diagnostic (`sayRefused`): a table asked ahead says the one in place serves on; a table the records need, refused or not asked again past a refusal, says the surfaces take no shadow of their own.
+ * Asked at every image while a refusal stands, it makes nothing — no closure, no words but those said once.
  */
 function askTable(
   rt: WebgpuPagesRuntime,
@@ -637,47 +638,69 @@ function askTable(
 ) {
   if (kit.pending) return
   const retry = kit.refused > 0 && kit.refusedStorage === storage
-  // Grown ahead, the table in place serves on: said, and a table the records need is said again.
-  const say = (why: string, failed: number) => {
-    if (refusals.has(device)) return
-    if (!ahead) refusals.add(device)
-    rt.diag.engineDiagnostic(
-      'gpu-out-of-memory',
-      `Translucent object shadows: ${why}, ${ahead ? 'asked before the records need it: the table in place serves on' : 'the surfaces take no shadow of their own'}`,
-      outOfMemoryContext('shadow', failed * ROW_BYTES),
-    )
-  }
   if (retry && rows >= kit.refused) {
-    if (!ahead) say(`the packed table needs ${rows} rows, the device refused ${kit.refused}`, rows)
+    // Said once a device, its words made then.
+    if (!ahead && !refusals.has(device))
+      sayRefused(rt, device, `the packed table needs ${rows} rows, the device refused ${kit.refused}`, rows, false)
     return
   }
   // Past a refusal, the exact rows.
   const made = packedTableSize(rows, retry ? 0 : held, device.limits.maxTextureArrayLayers)
-  const refuse = (why: string, failed: number) => {
-    kit.refused = failed
-    kit.refusedStorage = storage
-    say(why, failed)
-  }
   // A table smaller than the rows asked would be written out of its bounds.
   if (made.rows < rows) {
-    refuse(`the packed table needs ${rows} rows, the device holds ${made.rows}`, rows)
+    const why = `the packed table needs ${rows} rows, the device holds ${made.rows}`
+    refuseTable(rt, device, kit, storage, ahead, why, rows)
     return
   }
-  makeTable(device, kit, made, storage, refuse)
+  makeTable(rt, device, kit, made, storage, ahead)
+}
+
+/** Tells `device`'s session, once a device, that the table of `failed` rows was refused for `why` (`askTable`): a table asked `ahead` says the one in place
+ *  serves on — said again at its next refusal —, one the records need says the surfaces take no shadow of their own. */
+function sayRefused(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  why: string,
+  failed: number,
+  ahead: boolean,
+) {
+  if (refusals.has(device)) return
+  if (!ahead) refusals.add(device)
+  rt.diag.engineDiagnostic(
+    'gpu-out-of-memory',
+    `Translucent object shadows: ${why}, ${ahead ? 'asked before the records need it: the table in place serves on' : 'the surfaces take no shadow of their own'}`,
+    outOfMemoryContext('shadow', failed * ROW_BYTES),
+  )
+}
+
+/** The table of `failed` rows refused for `why`, of the usage `storage` asks: not asked again at as many rows or more (`askTable`), and said (`sayRefused`). */
+function refuseTable(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  kit: Kit,
+  storage: boolean,
+  ahead: boolean,
+  why: string,
+  failed: number,
+) {
+  kit.refused = failed
+  kit.refusedStorage = storage
+  sayRefused(rt, device, why, failed, ahead)
 }
 
 /**
  * The packed table of `made`'s size asked of the device for `kit` (`askTable`), written by a pass
  * where `storage`: the table made aside once granted, adopted at an image's start (`adoptTable`),
  * destroyed as it lands where the view let it go meanwhile; refused — out of memory, or a failure —,
- * forgotten and said by `refuse`.
+ * forgotten and said (`refuseTable`), `ahead` as it was asked.
  */
 function makeTable(
+  rt: WebgpuPagesRuntime,
   device: GPUDevice,
   kit: Kit,
   made: ReturnType<typeof packedTableSize>,
   storage: boolean,
-  refuse: (why: string, failed: number) => void,
+  ahead: boolean,
 ) {
   const pending: PendingTable = { settled: false, stale: false, needed: false }
   kit.pending = pending
@@ -697,7 +720,8 @@ function makeTable(
       if (pending.stale || kit.pending !== pending) return void texture?.destroy()
       if (!texture) {
         kit.pending = undefined
-        refuse(`the device is out of memory for a ${made.size.join(' x ')} table`, made.rows)
+        const why = `the device is out of memory for a ${made.size.join(' x ')} table`
+        refuseTable(rt, device, kit, storage, ahead, why, made.rows)
         return
       }
       pending.made = {
@@ -711,7 +735,7 @@ function makeTable(
       pending.settled = true
       if (kit.pending !== pending) return
       kit.pending = undefined
-      refuse('the device could not make the table', made.rows)
+      refuseTable(rt, device, kit, storage, ahead, 'the device could not make the table', made.rows)
     },
   )
 }
