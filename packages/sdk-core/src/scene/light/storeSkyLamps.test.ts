@@ -87,7 +87,7 @@ for (const fogged of [false, true]) {
   })
 }
 
-test('the fog set, changed or taken away, and the air’s own numbers, each ask one capture', () => {
+test('the fog set, changed or taken away, and the air taken away, each ask one capture', () => {
   const store = storeUnderAir(false, [SUN])
   assert.deepEqual(
     moved(store, () => store.setEnvironment(airOf(true))),
