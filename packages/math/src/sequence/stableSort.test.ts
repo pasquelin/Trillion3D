@@ -1,5 +1,8 @@
 // The stable sort orders as the built-in: ties in their order, the tail past the count untouched,
-// over arrays and typed arrays.
+// over arrays and typed arrays, and over indices by the keys they name. It makes nothing: measured
+// as the optimiser compiles it, escape analysis off, on a process of its own (imported first), on
+// arrays of objects before any typed array is sorted.
+import { grown, SAMPLES } from '../heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mulberry32 } from './random.ts'
@@ -26,6 +29,40 @@ test('a list sorts as the built-in sorts it, ties in their order, in lists of ev
         assert.deepEqual(list.slice(count), items.slice(count), 'the tail past the count untouched')
       }
     }
+  }
+})
+
+test('ten thousand sorts of three hundred items create no object', () => {
+  const random = mulberry32(3)
+  const items = Array.from({ length: 300 }, (_, at) => ({ key: Math.floor(random() * 50), at }))
+  const list = items.slice(),
+    scratch: Item[] = []
+  const sort = () => {
+    for (let i = 0; i < items.length; i++) list[i] = items[i]
+    sortStable(list, list.length, byKeyDown, scratch)
+  }
+  sort()
+  const bytes = grown(sort, [sortStable])
+  assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} sorts`)
+})
+
+test('indices sorted by the keys they name keep the order they were listed in where their keys tie', () => {
+  // As the surface cache sorts the placements it judged by the order they were made (`placementCull.ts`).
+  const random = mulberry32(1571)
+  for (const count of [0, 1, 2, 17, 40, 333]) {
+    const keys = Float64Array.from({ length: count }, () => Math.floor(random() * 4))
+    const byKey = (a: number, b: number) => keys[a] - keys[b]
+    const list = Int32Array.from({ length: count + 2 }, (_, at) =>
+      at < count ? count - 1 - at : -1,
+    )
+    const expected = Array.from(list.subarray(0, count)).sort(byKey)
+    sortStable(list, count, byKey, new Int32Array(count))
+    assert.deepEqual(Array.from(list.subarray(0, count)), expected, `${count} indices, 4 keys`)
+    assert.deepEqual(
+      Array.from(list.subarray(count)),
+      [-1, -1],
+      'the tail past the count untouched',
+    )
   }
 })
 

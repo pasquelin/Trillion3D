@@ -1,5 +1,6 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { families } from '../../session/host/families.ts'
+import { DEFAULT_PAGE_WORKERS } from '../../session/engine/common.ts'
 import { sha256Hex } from '../streaming/sha256Hex.ts'
 import type {
   PageCutPayload,
@@ -12,7 +13,11 @@ import type { Measured } from '../../../../sdk-core/src/lighting/distanceFieldGp
 import type * as WorkCode from './workCode.ts'
 
 const counters = { checked: 0, checkMs: 0 }
-let admissionLimit = 1
+/** The admission the pool is bounded by: a session's (`configurePageWorkers`), else the one a
+ *  session takes by default. A world cuts its meshes before its first session opens and configures
+ *  it, and the pool its first cut opens is never resized: bounded by one worker, the first world of
+ *  a page cut and refined every mesh of its life one at a time. */
+let admissionLimit = DEFAULT_PAGE_WORKERS
 
 /** Bounds the pool to the admission already in force for page transfers. Call before the
  *  first task; a later call does not resize an already-open pool. */
@@ -95,6 +100,11 @@ export const fieldTasks = {
   finish: async (mesh: number, positions: Float32Array, doubleSided: boolean, measured: Measured) =>
     (await work()).fieldTasks.finish(mesh, positions, doubleSided, measured),
 }
+
+/** How many long tasks — a mesh's coarser levels being cut (`../../session/world/cuts.ts`) — may
+ *  hold the pool's workers at once: every worker but one, which stays free for the tasks a frame
+ *  waits on, and one at least — a pool of one worker, or none, its tasks then on the main thread. */
+export const longTaskSlots = () => Math.max(1, (arrivedWork()?.poolWorkers() ?? 1) - 1)
 
 /** Pages checked, their cumulative digest time, and the pool's size (0 once it broke, `null`
  *  before it opened). `null` counts when nothing was checked: an unmeasured metric is not a zero. */

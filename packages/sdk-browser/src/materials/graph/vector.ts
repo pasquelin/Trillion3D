@@ -6,6 +6,7 @@ import {
   widthOf,
   describeType,
   assertNumeric,
+  maskRefused,
 } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
 import { fract } from '../../../../math/src/scalar/reals.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
@@ -131,9 +132,7 @@ export function mask(e: Emitter, x: Value, picked: string): Value {
   const offered = x.type === 'flex' ? 4 : widthOf(x.type)
   const at = [...'rgba'].flatMap((c, i) => (picked.includes(c) ? [i] : []))
   if (!isNumeric(x.type) || !at.length || at.some((i) => i >= offered))
-    throw graphError(
-      `Not enough components in ${describeType(x.type)} for component mask ${picked}`,
-    )
+    throw maskRefused(x.type, picked)
   const type = at.length === 1 ? 'flex' : vectorType(at.length)
   if (x.type === 'flex') return { ...splat(x, at.length), type }
   if (x.constant)

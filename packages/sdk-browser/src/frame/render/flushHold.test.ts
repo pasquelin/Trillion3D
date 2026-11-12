@@ -61,7 +61,7 @@ function flushState(adopts?: () => boolean, armed = true) {
     },
     setup: { bootstrap: [] },
     context: { gpuCanvas: undefined },
-    blendState: { blendGpu: [], visibleBlend: [], blendIndex: { revision: 0 } },
+    blendState: { blendGpu: [], visibleBlend: [], retiredItems: 0, blendIndex: { revision: 0 } },
     // The unlit view: the frame entry asks no program of the device (`askGlobalPasses`).
     lights: { store: { unlit: true, unlitAsked: true, count: 0 } },
     // No bounce asked: the frame entry asks no screen probes' program (`screenProbesCast`).
@@ -114,7 +114,10 @@ test('a flush under image: false settles the pages and reads no image back', asy
   const { rt } = flushState(undefined, false)
   let touched = 0
   const device = new Proxy({}, { get: () => (touched++, () => assert.fail('image read back')) })
-  Object.assign(rt.gpu, { device, displayTexture: {} })
+  // An image submitted into the display, as a page's world holds once it drew one
+  // (`displaySubmitted`): a display no image was submitted into holds none, and no flush reads it.
+  const display = {}
+  Object.assign(rt.gpu, { device, displayTexture: display, composedDisplay: display })
   rt.run.imageRevision = 1
   await flushWebgpuPages(rt, { image: false })
   assert.equal(touched, 0, 'a wait for pages must take no picture')

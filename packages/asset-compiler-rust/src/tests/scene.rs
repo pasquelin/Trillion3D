@@ -1,4 +1,5 @@
 use super::*;
+mod clip_length;
 pub(in crate::tests) mod cuts;
 pub(in crate::tests) mod extension_tables;
 mod fallback_meshes;

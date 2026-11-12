@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {
   copyInto,
   sameElements,
+  sameLinearNear,
   sameMatrixBits,
   sameMatrixFloat32,
   sameRange,
@@ -95,4 +96,14 @@ test('sameRange of two kinds compares their numbers: an Int32Array against a pla
   assert.equal(sameRange(Int32Array.of(1, 2), [1, 3], 2), false)
   assert.equal(sameRange(Float32Array.of(1.5), Float64Array.of(1.5), 1), true)
   assert.equal(sameRange(Float32Array.of(1.1), Float64Array.of(1.1), 1), false)
+})
+
+test('sameLinearNear: the 3×3 within a float of its largest number, the translation and last row aside', () => {
+  const a = [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 5, 6, 7, 1]
+  const at = (i: number, value: number) => a.map((held, k) => (k === i ? value : held))
+  assert.ok(sameLinearNear(a, at(5, 2 + 1e-6)), 'a float off, at a scale of 2')
+  assert.ok(!sameLinearNear(a, at(4, 0.01)), 'a shear lost')
+  assert.ok(!sameLinearNear(a, at(8, 1e-5)), 'the third column read too')
+  for (const i of [3, 7, 12, 15]) assert.ok(sameLinearNear(a, at(i, 9)), `${i} aside`)
+  assert.ok(!sameLinearNear(a, at(10, NaN)), 'a NaN agrees with nothing')
 })

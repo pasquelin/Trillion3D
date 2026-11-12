@@ -93,18 +93,32 @@ export type PartitionGridOption = boolean | PartitionGridSettings
 /** A grid as the compiler reads it: every setting of every scheme named, a scheme's own only when
  *  the job names it. */
 export type PartitionGridSettingsWire = {
+  /** The side of a cell of the finest level, in metres. */
   cellSize: number
+  /** The distance from the view, in metres, within which a cell loads. */
   loadingRange: number
+  /** The grid's load priority, a whole number from 0; the lower loads sooner. */
   priority: number
+  /** The grid's origin, as `x` and `z` on the ground, or `x`, `y`, `z` under `hashSet`. */
   origin: [number, number] | [number, number, number]
+  /** Whether a load waits for its cells near the view when streaming is slow. */
   blockOnSlowStreaming?: boolean
+  /** The bounds a cell of the finest level streams by. */
   streamBounds?: PartitionStreamBounds
+  /** Whether the grid lies flat on the ground, with its HLOD grids, rather than cutting height. */
   flat?: boolean
+  /** Each HLOD level's grid by level, from 0; `null` where a level has none. */
   hlodGrids?: (PartitionHlodGrid | null)[]
+  /** The names of the HLOD layers that have grids on this main grid. */
   hlodLayers?: string[]
+  /** The grids of HLOD layers' own, each naming the layers it streams. */
   hlodLayerGrids?: (PartitionHlodGrid & { layers: string[] })[]
+  /** Whether each level's cells nest in the next one's. */
   nestedLevels?: boolean
+  /** Whether a wished cell pulls in every coarser cell overlapping it. */
   pullCoarser?: boolean
+  /** Whether an object whose ground box is no larger than a finest cell goes to the cell under its
+   *  centre. */
   smallByCentre?: boolean
 }
 
@@ -239,7 +253,10 @@ export const resolvePartitionGrid = (
 
 /** One grid of `partitionGrids`: its name — left out, the first grid's is the default's — and the
  *  settings `partitionGrid` takes. */
-export type PartitionGridEntry = PartitionGridSettings & { name?: string }
+export type PartitionGridEntry = PartitionGridSettings & {
+  /** The grid's name; left out, the first grid is the default grid. */
+  name?: string
+}
 
 /** The streaming grids: one or more entries, the first the default grid. */
 export type PartitionGridsOption = readonly PartitionGridEntry[]

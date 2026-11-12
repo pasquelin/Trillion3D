@@ -46,7 +46,9 @@ export const passKey = (name: string) =>
     '',
   )
 
-/** The engine's timing samples of `frames`, each once: a sample is read again until the next. */
+/** The engine's timing samples of `frames`, each once: a sample is read again until the next, the
+ *  last frame's kept, whose idle holds the corrections of the work between the images timed after
+ *  it was read. */
 function samplesOf(frames: readonly FrameRecord[]) {
   const seen = new Map<number, NonNullable<FrameRecord['sample']>>()
   for (const { sample } of frames) if (sample) seen.set(sample.frame, sample)
@@ -124,27 +126,9 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
   const drawn = frames.filter((frame) => frame.drawn)
   const complete = drawn.filter((frame) => frame.gpu?.complete)
   const gpu = complete.map((frame) => frame.gpu!.unionMs)
+  const samples = samplesOf(drawn)
   const wall = spread(drawn.map((frame) => frame.wallMs))?.median ?? Infinity
-  /** The frames whose window lasted twice the median, each with what it made or sent — a
-   *  pipeline compiled, memory made, bytes uploaded — that the other frames did not. */
-  const hitches = frames.flatMap((frame, i) =>
-    frame.drawn && frame.wallMs > 2 * wall
-      ? [
-          {
-            frame: i,
-            wallMs: frame.wallMs,
-            cpuMs: frame.cpuMs,
-            gpuMs: frame.gpu?.unionMs ?? null,
-            pipelinesMade: frame.counts.pipelinesMade,
-            buffersMade: frame.counts.buffersMade,
-            bufferBytesMade: frame.counts.bufferBytesMade,
-            texturesMade: frame.counts.texturesMade,
-            writtenBytes: frame.counts.writtenBytes,
-            submits: frame.counts.submits,
-          },
-        ]
-      : [],
-  )
+  const hitches = hitchesOf(frames, wall)
   const lastDrawn = frames.findLastIndex((frame) => frame.drawn)
   return {
     frames: frames.length,
@@ -164,7 +148,10 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
     cpuMs: spread(drawn.map((frame) => frame.cpuMs)),
     wallMs: spread(drawn.map((frame) => frame.wallMs)),
     loopMs: spread(drawn.map((frame) => frame.loopMs)),
-    engineGpuMs: spread(samplesOf(drawn).map(sampleTotal)),
+    engineGpuMs: spread(samples.map(sampleTotal)),
+    /** The device's idle before each image the engine sampled, at most (`EngineSample.idleMs`):
+     *  `null` where the engine published none, never 0. */
+    engineGpuIdleMs: spread(samples.map((sample) => sample.idleMs ?? Number.NaN)),
     engineFrameGpuMs: spread(drawn.map((frame) => frame.engineGpuMs ?? NaN)),
     engineCpuMs: spread(drawn.map((frame) => frame.engineCpuMs ?? NaN)),
     worstGpuMs: Math.max(0, maxOf(gpu)),
@@ -179,6 +166,30 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
     /** The labels of the programs the engine asked during the segment, in the order asked. */
     programsAsked: frames.flatMap((frame) => frame.programs),
   }
+}
+
+/** The frames of `frames` that drew and whose window lasted twice `wallMs`, the segment's median,
+ *  each by its index with what it made or sent — a pipeline compiled, memory made, bytes uploaded —
+ *  that the other frames did not. */
+function hitchesOf(frames: readonly FrameRecord[], wallMs: number) {
+  return frames.flatMap((frame, i) =>
+    frame.drawn && frame.wallMs > 2 * wallMs
+      ? [
+          {
+            frame: i,
+            wallMs: frame.wallMs,
+            cpuMs: frame.cpuMs,
+            gpuMs: frame.gpu?.unionMs ?? null,
+            pipelinesMade: frame.counts.pipelinesMade,
+            buffersMade: frame.counts.buffersMade,
+            bufferBytesMade: frame.counts.bufferBytesMade,
+            texturesMade: frame.counts.texturesMade,
+            writtenBytes: frame.counts.writtenBytes,
+            submits: frame.counts.submits,
+          },
+        ]
+      : [],
+  )
 }
 
 /** The frames of `frames` held empty, counted by the answer each was held on. */

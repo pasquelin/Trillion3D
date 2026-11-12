@@ -20,6 +20,7 @@ import {
   flagShapeWords,
   VIEWS_NODE_ROOM,
   viewsNodeBudget,
+  type FlagShape,
 } from '../../../geometry/dag/flagSections.ts'
 import { stagedOutputBytes } from '../../../geometry/dag/layout.ts'
 import { viewWord } from '../../../geometry/dag/viewLayout.ts'
@@ -105,8 +106,19 @@ const storage = () => GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
 /** The rows the capture holds room for, `views` views at most. */
 const rowsFor = (views: number) => clamp(views * ROWS_PER_VIEW, LEAST_ROWS, MOST_ROWS)
 
+/** The flags of the descent's room of nodes for some views (`roomFlagWords`): its queue written at
+ *  each count, the rest fixed. */
+const roomShape: FlagShape = { queueWords: 0, candCap: 0, nodeBudget: VIEWS_NODE_ROOM }
+
+/** The words of the flags of the descent's room of nodes for `views` views. */
+function roomFlagWords(views: number) {
+  roomShape.queueWords = entryWords(CARD_DESCENT_SHAPE) * (views + VIEWS_NODE_ROOM)
+  return flagShapeWords(roomShape)
+}
+
 /** The bytes the capture holds beside the atlases for a capture atlas of `side` texels and `views`
- *  views a frame: the visibility buffer, the table of views, the rows and the descent's room of nodes. */
+ *  views a frame: the visibility buffer, the table of views, the rows and the descent's room of nodes.
+ *  Counted at each image the cache draws (`../frame.ts`, `ensureGpu`): nothing is made. */
 export function cardRasterBytes(side: number, views: number) {
   const rows = rowsFor(views)
   return (
@@ -116,12 +128,7 @@ export function cardRasterBytes(side: number, views: number) {
     rows * PAGE_BYTES +
     4 * (DEFORM.at + DEFORM.list + rows) +
     CARD_REQUEST_BYTES +
-    4 *
-      flagShapeWords({
-        queueWords: entryWords(CARD_DESCENT_SHAPE) * (views + VIEWS_NODE_ROOM),
-        candCap: 0,
-        nodeBudget: VIEWS_NODE_ROOM,
-      })
+    4 * roomFlagWords(views)
   )
 }
 
@@ -177,6 +184,8 @@ type Buffers = ReturnType<typeof createBuffers>
 /** The descent's buffers, which follow the cut they read: its uniform block, its lists, its readout. */
 interface Descent {
   readonly block: Uint32Array<ArrayBuffer>
+  /** The shape of its flags this capture, written at each (`prepareDescent`). */
+  readonly shape: FlagShape
   readonly uniform: GPUBuffer
   readonly args: GPUBuffer
   out?: GPUBuffer
@@ -197,6 +206,7 @@ function createDescent(device: GPUDevice): Descent {
   device.queue.writeBuffer(args, 0, DAG_ARGS_INITIAL)
   return {
     block: new Uint32Array(DAG_UNIFORM_BYTES / 4),
+    shape: { queueWords: 0, candCap: 0, nodeBudget: 0 },
     uniform: device.createBuffer({
       label: 'Trillion3D card capture descent uniform',
       size: DAG_UNIFORM_BYTES,
@@ -215,27 +225,86 @@ function createDescent(device: GPUDevice): Descent {
   }
 }
 
+/** The resources a group's identity names (`HeldGroup`), in the order its family writes them. */
+type Named = readonly unknown[]
+
 /** The bind group `held` keeps over the `count` resources written in its identity's `next`, of `layout`,
- *  made again when one of them moved; its `entries` are asked only then. */
+ *  made again when one of them moved, its `entries` then made of them: one function of the module, no
+ *  closure made at each capture. */
 function bound(
   device: GPUDevice,
   held: HeldGroup,
   layout: GPUBindGroupLayout,
   count: number,
-  entries: () => GPUBindGroupEntry[],
+  entries: (named: Named) => GPUBindGroupEntry[],
 ) {
-  held.identity.next.length = count
+  const { next } = held.identity
+  next.length = count
   if (held.identity.moved() || !held.group)
     held.group = device.createBindGroup({
       label: 'Trillion3D card capture',
       layout,
-      entries: entries(),
+      entries: entries(next),
     })
   return held.group
 }
 
-const buffersAt = (...buffers: GPUBuffer[]): GPUBindGroupEntry[] =>
-  buffers.map((buffer, binding) => ({ binding, resource: { buffer } }))
+/** The buffer and the view named at `k`. */
+const bufferAt = (named: Named, k: number) => named[k] as GPUBuffer
+const viewAt = (named: Named, k: number) => named[k] as GPUTextureView
+
+/** Each resource named, a buffer, bound at its rank. */
+const buffersAt = (named: Named): GPUBindGroupEntry[] =>
+  named.map((buffer, binding) => ({ binding, resource: { buffer: buffer as GPUBuffer } }))
+
+/** The descent's cut group over what `groupsOf` names: the clusters, the cut's tables, the
+ *  descent's own buffers, the visible list and the clusters' information. */
+const cutEntries = (named: Named): GPUBindGroupEntry[] => [
+  { binding: 0, resource: viewAt(named, 0) },
+  ...dagDescentEntries(
+    {
+      uniform: bufferAt(named, 2),
+      flags: viewAt(named, 3),
+      out: bufferAt(named, 4),
+      work: bufferAt(named, 5),
+    },
+    {
+      nodes: viewAt(named, 1),
+      worlds: viewAt(named, 6),
+      frames: viewAt(named, 7),
+      cold: viewAt(named, 8),
+      tree: viewAt(named, 9),
+      previous: viewAt(named, 10),
+    },
+  ),
+  { binding: 11, resource: { buffer: bufferAt(named, 11) } },
+  { binding: 12, resource: { buffer: bufferAt(named, 12) } },
+]
+
+/** The descent's arming over the work and the arguments `groupsOf` names. */
+const armEntries = (named: Named) => dagArmEntries(bufferAt(named, 0), bufferAt(named, 1))
+
+/** The clears over what `encodeClear` names, the views' table then the atlas's targets; the export
+ *  over what `encodeExport` names, its work, the table, the identifiers, the depth and the atlas's
+ *  side. */
+const clearIdsEntries = (named: Named): GPUBindGroupEntry[] => [
+  { binding: 1, resource: { buffer: bufferAt(named, 0) } },
+  { binding: 2, resource: viewAt(named, 1) },
+  { binding: 3, resource: viewAt(named, 2) },
+]
+const clearSurfacesEntries = (named: Named): GPUBindGroupEntry[] => [
+  { binding: 1, resource: { buffer: bufferAt(named, 0) } },
+  { binding: 2, resource: viewAt(named, 1) },
+  { binding: 3, resource: viewAt(named, 2) },
+  { binding: 4, resource: viewAt(named, 3) },
+]
+const exportEntries = (named: Named): GPUBindGroupEntry[] => [
+  { binding: 0, resource: { buffer: bufferAt(named, 0) } },
+  { binding: 1, resource: { buffer: bufferAt(named, 1) } },
+  { binding: 2, resource: viewAt(named, 2) },
+  { binding: 3, resource: viewAt(named, 3) },
+  { binding: 4, resource: { buffer: bufferAt(named, 4) } },
+]
 
 /** What the decode names, rewritten each frame. */
 const decodeInputs = {} as DecodeInputs
@@ -299,14 +368,16 @@ function prepareDescent(
 ) {
   const { descent: info } = tables
   const most = b.views * MOST_VIEWS
-  const nodeBudget = viewsNodeBudget(
+  // The flags' shape this capture, into the one the descent holds.
+  const { shape } = d
+  shape.nodeBudget = viewsNodeBudget(
     nodes,
     Math.min(info.block[viewWord('nodeBudget')]!, most),
     Math.min(info.caps.nodes, most),
   )
-  const candCap = Math.max(1, Math.min(info.caps.candidates, pageCount, most))
-  const queueCap = entryWords(CARD_DESCENT_SHAPE) * (b.views + nodeBudget)
-  const flagWords = flagShapeWords({ queueWords: queueCap, candCap, nodeBudget })
+  shape.candCap = Math.max(1, Math.min(info.caps.candidates, pageCount, most))
+  shape.queueWords = entryWords(CARD_DESCENT_SHAPE) * (b.views + shape.nodeBudget)
+  const flagWords = flagShapeWords(shape)
   const listCap = cardRequestRanks(info.listCap)
   d.out = sizedBuffer(
     device,
@@ -331,21 +402,28 @@ function prepareDescent(
       GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     )
   }
-  const W = viewWord
-  d.block.set(info.block.subarray(0, d.block.length))
-  d.block[W('listCap')] = listCap
-  d.block[W('queueCap')] = queueCap
-  d.block[W('candCap')] = candCap
-  d.block[W('nodeBudget')] = nodeBudget
-  // No pyramid, no filter, no placement tree, one root a view (`cardDescentWgsl.ts`).
-  d.block[W('occlusion')] = 0
-  d.block[W('cullOff')] = 0
-  d.block[W('filterBase')] = 0
-  d.block[W('treeTop')] = 0
-  d.block[W('alwaysCount')] = 0
-  d.block[W('worldCount')] = 1
-  device.queue.writeBuffer(d.uniform, 0, d.block)
+  writeDescentBlock(device, d, info.block, listCap)
   return listCap
+}
+
+/** The descent's uniform block: the main view's `main`, word by word — no view of it is made —, with
+ *  the capture's readout ranks `listCap` and the caps of its flags' shape. */
+function writeDescentBlock(device: GPUDevice, d: Descent, main: Uint32Array, listCap: number) {
+  const W = viewWord,
+    { block, shape } = d
+  for (let k = 0, words = Math.min(block.length, main.length); k < words; k++) block[k] = main[k]!
+  block[W('listCap')] = listCap
+  block[W('queueCap')] = shape.queueWords
+  block[W('candCap')] = shape.candCap
+  block[W('nodeBudget')] = shape.nodeBudget
+  // No pyramid, no filter, no placement tree, one root a view (`cardDescentWgsl.ts`).
+  block[W('occlusion')] = 0
+  block[W('cullOff')] = 0
+  block[W('filterBase')] = 0
+  block[W('treeTop')] = 0
+  block[W('alwaysCount')] = 0
+  block[W('worldCount')] = 1
+  device.queue.writeBuffer(d.uniform, 0, block)
 }
 
 /** The groups the kernels of the descent, the cull and the rows bind, their resources written in place. */
@@ -365,34 +443,20 @@ function groupsOf(device: GPUDevice, d: Descent, b: Buffers, s: Session, t: CutT
   next[10] = s.cut.previous
   next[11] = b.visible
   next[12] = s.cut.info
-  const cut = bound(device, d.groups.cut, pipesOf.prepare.groups[0]!, 13, () => [
-    { binding: 0, resource: t.clusters },
-    ...dagDescentEntries(
-      { uniform: d.uniform, flags: d.flags!.view, out: d.out!, work: d.work! },
-      { ...t.views, cold: t.cold, previous: s.cut.previous },
-    ),
-    { binding: 11, resource: { buffer: b.visible } },
-    { binding: 12, resource: { buffer: s.cut.info } },
-  ])
+  const cut = bound(device, d.groups.cut, pipesOf.prepare.groups[0]!, 13, cutEntries)
   next = d.groups.card.identity.next
   next[0] = b.params
   next[1] = b.table
   next[2] = b.counts
-  const card = bound(device, d.groups.card, pipesOf.prepare.groups[1]!, 3, () =>
-    buffersAt(b.params, b.table, b.counts),
-  )
+  const card = bound(device, d.groups.card, pipesOf.prepare.groups[1]!, 3, buffersAt)
   next = d.groups.arm.identity.next
   next[0] = d.work!
   next[1] = d.args
-  const arm = bound(device, d.groups.arm, pipesOf.arm.groups[0]!, 2, () =>
-    dagArmEntries(d.work!, d.args),
-  )
+  const arm = bound(device, d.groups.arm, pipesOf.arm.groups[0]!, 2, armEntries)
   next = d.groups.rows.identity.next
   next[0] = b.visible
   next[1] = b.pages
-  const rows = bound(device, d.groups.rows, cardEndPipes(device).rows.groups[0]!, 2, () =>
-    buffersAt(b.visible, b.pages),
-  )
+  const rows = bound(device, d.groups.rows, cardEndPipes(device).rows.groups[0]!, 2, buffersAt)
   return { cut, card, arm, rows }
 }
 
@@ -404,9 +468,10 @@ function createRasterGroup(device: GPUDevice) {
   return (b: Buffers, s: Session, ids: GPUTextureView) => {
     if (bindingsOf[0] !== b.work || bindingsOf[1] !== b.table) {
       bindingsOf = [b.work, b.table]
+      const pipes = cardRasterPipes(device)
       bindings = createRasterBindings(
         device,
-        { raster: cardRasterPipes(device).depth.groups[0]! },
+        { layout: pipes.depth.groups[0]!, entries: pipes.entries },
         b.work,
         () => b.table,
         false,
@@ -447,11 +512,7 @@ function encodeClear(
   ids[2] = targets.depth
   clear.setBindGroup(
     0,
-    bound(device, d.groups.clearIds, end.clearIds.groups[0]!, 3, () => [
-      { binding: 1, resource: { buffer: b.table } },
-      { binding: 2, resource: targets.ids },
-      { binding: 3, resource: targets.depth },
-    ]),
+    bound(device, d.groups.clearIds, end.clearIds.groups[0]!, 3, clearIdsEntries),
   )
   clear.setPipeline(end.clearIds.pipeline!)
   clear.dispatchWorkgroups(PAGE_SIZE / EXPORT_TILE, PAGE_SIZE / EXPORT_TILE, n)
@@ -462,12 +523,7 @@ function encodeClear(
   surfaces[3] = targets.emissive
   clear.setBindGroup(
     0,
-    bound(device, d.groups.clearSurfaces, end.clearSurfaces.groups[0]!, 4, () => [
-      { binding: 1, resource: { buffer: b.table } },
-      { binding: 2, resource: targets.albedo },
-      { binding: 3, resource: targets.normal },
-      { binding: 4, resource: targets.emissive },
-    ]),
+    bound(device, d.groups.clearSurfaces, end.clearSurfaces.groups[0]!, 4, clearSurfacesEntries),
   )
   clear.setPipeline(end.clearSurfaces.pipeline!)
   clear.dispatchWorkgroups(PAGE_SIZE / EXPORT_TILE, PAGE_SIZE / EXPORT_TILE, n)
@@ -492,6 +548,7 @@ function encodeCull(
   inputs.rootWorlds = s.worlds
   inputs.placements = s.placements.buffer
   inputs.outputs = s.placements.outputs
+  inputs.fades = s.placements.fades
   inputs.pages = b.pages
   inputs.work = b.decodeWork
   inputs.args = b.decodeArgs
@@ -560,13 +617,7 @@ function encodeExport(
   next[4] = b.atlas
   exported.setBindGroup(
     0,
-    bound(device, d.groups.export, end.exportIds.groups[0]!, 5, () => [
-      { binding: 0, resource: { buffer: b.work } },
-      { binding: 1, resource: { buffer: b.table } },
-      { binding: 2, resource: targets.ids },
-      { binding: 3, resource: targets.depth },
-      { binding: 4, resource: { buffer: b.atlas } },
-    ]),
+    bound(device, d.groups.export, end.exportIds.groups[0]!, 5, exportEntries),
   )
   exported.setPipeline(end.exportIds.pipeline!)
   exported.dispatchWorkgroups(PAGE_SIZE / EXPORT_TILE, PAGE_SIZE / EXPORT_TILE, n)
@@ -660,6 +711,25 @@ function disposeHeld(held: RasterHeld) {
   held.buffers = held.descent = undefined
 }
 
+/** Whether every stage of the raster on `device` is compiled, as a function: its pipes asked at its first call, a failure
+ *  handed to `failed`; read no more, nor any list of them made, once all are compiled, a pipeline made staying made
+ *  (`PreparedPipeline.ready`). */
+function cardPipesCompiled(device: GPUDevice, failed: (error: unknown) => void) {
+  let asked = false
+  let pipes: ReturnType<typeof askCardPipes> = []
+  let compiledAll = false
+  return () => {
+    if (compiledAll) return true
+    if (!asked) {
+      asked = true
+      pipes = askCardPipes(device, failed)
+    }
+    // Every stage is asked, each missing one now: the capture draws only once all are compiled.
+    compiledAll = chainReady(...pipes.map((pipe) => pipe.prepared)) && cardDecode(device).ready
+    return compiledAll
+  }
+}
+
 /**
  * The raster of the cards' views of the session `rt` on `device`. `ranksOf` is the ranks, in the cut's
  * tables, of the roots a placement of the cache stands for, one for each primitive of its mesh, none where the cut holds none.
@@ -670,23 +740,13 @@ export function createCardRaster(
   ranksOf: (placement: number) => readonly number[],
 ): CardRaster {
   let failure: unknown
-  let asked = false
-  let pipes: ReturnType<typeof askCardPipes> = []
   const held: RasterHeld = {}
   const rasterGroup = createRasterGroup(device)
   const sources: CardViewSource[] = []
   const order: number[] = []
   const drawn: number[] = []
   const session = {} as Session
-  /** The pipes, asked once. */
-  const compiled = () => {
-    if (!asked) {
-      asked = true
-      pipes = askCardPipes(device, (error) => void (failure ??= error))
-    }
-    // Every stage is asked, each missing one now: the capture draws only once all are compiled.
-    return chainReady(...pipes.map((pipe) => pipe.prepared)) && cardDecode(device).ready
-  }
+  const compiled = cardPipesCompiled(device, (error) => void (failure ??= error))
   compiled()
 
   return joined({

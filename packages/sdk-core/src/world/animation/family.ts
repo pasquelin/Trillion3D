@@ -1,5 +1,5 @@
 import type { Object3D } from '../object/object3d.ts'
-import type { Clip, ClipMoment, Track, TrackKind } from './clip.ts'
+import type { Clip, ClipEvent, ClipMoment, Track, TrackKind } from './clip.ts'
 import { Mixer } from './mixer.ts'
 import { Skeleton } from './skeleton.ts'
 import { solveTwoBoneIK } from './ik.ts'
@@ -16,7 +16,7 @@ const track =
 
 /** A clip's named instants (`animation.clip`): what its actions tell, what its blends line up on. */
 export interface ClipMoments {
-  /** Its events (`Clip.events`). */ events?: readonly ClipMoment[]
+  /** Its events (`Clip.events`). */ events?: readonly ClipEvent[]
   /** Its sync markers (`Clip.markers`). */ markers?: readonly ClipMoment[]
 }
 

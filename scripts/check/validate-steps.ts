@@ -50,6 +50,7 @@ export const VALIDATE_GROUPS = {
     'check:no-js',
     'check:webgpu-only',
     'check:sdk-facade',
+    'check:rule-meanings',
     ...TREE_GATES,
   ],
   typescript: [

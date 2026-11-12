@@ -52,6 +52,6 @@ test('an object holds the three properties, saved only off their defaults', () =
     customDepthStencilValue: 3,
     customDepthStencilWriteMask: 8,
   })
-  assert.throws(() => (mesh.customDepthStencilValue = 256), RangeError)
+  assert.throws(() => (mesh.customDepthStencilValue = 256), TypeError)
   assert.throws(() => (mesh.customDepthStencilWriteMask = 3 as never), RangeError)
 })

@@ -4,8 +4,9 @@ import { forceEvictEntireCache, processRequests, type CaptureWork } from './capt
 import { followEyes } from './eyeTravel.ts'
 import type { Feedback } from './feedback.ts'
 import { applySceneOps, type SceneOps } from './gpuDriven.ts'
+import { cullPlacements } from './placementCull.ts'
 import { removeAllMeshCards, updateAtlasSize } from './placements.ts'
-import { cullPlacements, maxTileCapturesPerFrame, planRequests, type CardView } from './requests.ts'
+import { maxTileCapturesPerFrame, planRequests, type CardView } from './requests.ts'
 import type { SurfaceCache } from './state.ts'
 
 /**

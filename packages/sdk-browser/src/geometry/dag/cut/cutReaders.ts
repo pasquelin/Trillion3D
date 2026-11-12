@@ -57,51 +57,110 @@ export type CutTables = {
   }
 }
 
-/** The cells and the groups of `tree` (`CutTables.descent.tree`). */
+/** The shape of each tree a cut's tables were read for: its levels never move once laid out
+ *  (`placementTreeShape`). */
+const shapes = new WeakMap<PlacementTree, NonNullable<CutTables['descent']['tree']>>()
+
+/** The cells and the groups of `tree` (`CutTables.descent.tree`), made once a tree: the shadow
+ *  views' descent reads it every frame (`../../../lighting/shadows/vsm/traversal/traversalPass.ts`). */
 function treeShape(tree?: PlacementTree) {
-  const groups = tree?.levels.at(-1)
-  return groups && { cells: groups.base, groups: groups.count }
+  if (!tree) return undefined
+  let shape = shapes.get(tree)
+  if (!shape) {
+    const groups = tree.levels.at(-1)!
+    shapes.set(tree, (shape = { cells: groups.base, groups: groups.count }))
+  }
+  return shape
 }
 
-/** The tables of `resources` as a pass beside the cut reads them (`CutTables`), as they stand now:
- *  each view the one a growth made last (`RecordTexture.hold`). */
-const cutTablesOf = (resources: DagResources): CutTables => {
+/** The tables of `resources` as a pass beside the cut reads them (`CutTables`), as they stand now,
+ *  written into `into`: each view the one a growth made last (`RecordTexture.hold`), `block` the
+ *  main view's uniform block. */
+function writeTables(resources: DagResources, block: Uint32Array, into: CutTables) {
   const { cutTables, frames, treeTable, packed } = resources
-  return {
-    views: {
-      nodes: cutTables.nodes.view,
-      frames: frames.rows.view,
-      worlds: frames.worlds.view,
-      tree: treeTable.view,
-    },
-    clusters: cutTables.clusters.view,
-    cold: cutTables.cold.view,
-    pages: resources.pageCount,
-    treeRoot: packed.placementTree ? 0 : NO_INDEX,
-    placements: packed.live?.worlds ?? packed.worldCount,
-    cutLinks: packed.cutLinks,
-    recordShift: packed.recordShift,
-    recordCount: packed.recordCount,
-    infoShift: packed.infoShift,
-    infoCount: packed.infoCount,
-    descent: {
-      block: new Uint32Array(resources.uniformData.buffer),
-      tree: treeShape(packed.placementTree),
-      levels: levelsDispatched(resources),
-      rootSlots: liveQueueZeroEntries(packed),
-      entries: instanceEntries(packed),
-      blockCount: resources.blockCount,
-      liveBlocks: liveBlocks(resources),
-      listCap: resources.listCap,
-      caps: resources.listCaps,
-    },
-  }
+  const { views, descent } = into
+  views.nodes = cutTables.nodes.view
+  views.frames = frames.rows.view
+  views.worlds = frames.worlds.view
+  views.tree = treeTable.view
+  into.clusters = cutTables.clusters.view
+  into.cold = cutTables.cold.view
+  into.pages = resources.pageCount
+  into.treeRoot = packed.placementTree ? 0 : NO_INDEX
+  into.placements = packed.live?.worlds ?? packed.worldCount
+  into.cutLinks = packed.cutLinks
+  into.recordShift = packed.recordShift
+  into.recordCount = packed.recordCount
+  into.infoShift = packed.infoShift
+  into.infoCount = packed.infoCount
+  descent.block = block
+  descent.tree = treeShape(packed.placementTree)
+  descent.levels = levelsDispatched(resources)
+  descent.rootSlots = liveQueueZeroEntries(packed)
+  descent.entries = instanceEntries(packed)
+  descent.blockCount = resources.blockCount
+  descent.liveBlocks = liveBlocks(resources)
+  descent.listCap = resources.listCap
+  descent.caps = resources.listCaps
+  return into
 }
+
+/** The fields two readings are told apart by: those `writeTables` wrote, the reading's own but the
+ *  two objects it holds, and each of theirs. */
+type ReadingKeys = {
+  top: (keyof CutTables)[]
+  views: (keyof CutTables['views'])[]
+  descent: (keyof CutTables['descent'])[]
+}
+
+/** The fields of `written`, a reading as `writeTables` wrote it. */
+const readingKeys = (written: CutTables): ReadingKeys => ({
+  top: (Object.keys(written) as (keyof CutTables)[]).filter(
+    (key) => key !== 'views' && key !== 'descent',
+  ),
+  views: Object.keys(written.views) as ReadingKeys['views'],
+  descent: Object.keys(written.descent) as ReadingKeys['descent'],
+})
+
+/** Whether `a` and `b` hold the same value at each of `keys`. */
+function sameAt<T>(a: T, b: T, keys: readonly (keyof T)[]) {
+  for (let i = 0; i < keys.length; i++) if (a[keys[i]] !== b[keys[i]]) return false
+  return true
+}
+
+/** Whether the readings `a` and `b` hold the same value at every field of `keys`. */
+const sameReading = (a: CutTables, b: CutTables, keys: ReadingKeys) =>
+  sameAt(a, b, keys.top) &&
+  sameAt(a.views, b.views, keys.views) &&
+  sameAt(a.descent, b.descent, keys.descent)
+
+/** A reading of its own, which no later write moves. */
+const copyOf = (now: CutTables): CutTables => ({
+  ...now,
+  views: { ...now.views },
+  descent: { ...now.descent },
+})
 
 /**
- * What the passes beside a camera cut read of it (`GpuSelection`): its tables (`cutTables`), read again at each call, none once
- * `live` says it is released.
+ * What the passes beside a camera cut read of it (`GpuSelection`): its tables (`cutTables`), read
+ * again at each call, none once `live` says it is released. A reading is the same object for as long
+ * as each of its fields holds — the views a growth makes again, the placement tree a packing lays or
+ * wakes, the levels the residency reaches, the placements its roots fill, the lists' caps —, a new
+ * one from the first call after one moved: a reading handed out never changes, so a reader that
+ * keeps one keeps what it read (`../../../lighting/rays/rayRecords.ts`), and two readings are one
+ * object only where every field is the same.
  */
 export function cutReaders({ resources }: { resources: DagResources }, live: () => boolean) {
-  return { cutTables: () => (live() ? cutTablesOf(resources) : undefined) }
+  // The main view's block, one view of it for the cut's life: each cut writes its words.
+  const block = new Uint32Array(resources.uniformData.buffer)
+  let now: CutTables | undefined, held: CutTables | undefined, keys: ReadingKeys | undefined
+  return {
+    cutTables() {
+      if (!live()) return undefined
+      now = writeTables(resources, block, now ?? ({ views: {}, descent: {} } as CutTables))
+      keys ??= readingKeys(now)
+      if (!held || !sameReading(held, now, keys)) held = copyOf(now)
+      return held
+    },
+  }
 }

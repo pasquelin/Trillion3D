@@ -126,6 +126,7 @@ export function readSortedList(ints: Uint32Array, at: number, into: number[], ra
   const count = clamp(ints.length - at - SELECTION_HEADER_WORDS, 0, Math.min(ints[at] ?? 0, ranks))
   const start = at + SELECTION_HEADER_WORDS
   const run = sortingRun(count)
-  run.set(ints.subarray(start, start + count))
+  // Word by word: no view of the readback is made.
+  for (let k = 0; k < count; k++) run[k] = ints[start + k]!
   return sortedInto(run, into)
 }

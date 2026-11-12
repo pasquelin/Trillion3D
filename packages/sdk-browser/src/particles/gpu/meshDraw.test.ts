@@ -1,13 +1,14 @@
 // A pool drawn as a mesh a particle (`ParticleBirth.mesh`, `meshDrawWgsl.ts`, `meshDraw.ts`), the
 // shipped draw run on the processor: the mesh's corners scaled by the size — the height by the
 // aspect —, tumbling about an axis its birth draws or along its velocity; on the device its corners
-// uploaded once a mesh, its heads holding its corners a particle, its pipelines a culled triangle
-// list, its group binding the corners.
+// uploaded once a mesh into rows of its arena's tables, its heads holding its corners a particle, its
+// pipelines a culled triangle list, its group binding its arena's tables.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
+import { drawScope } from './drawScope.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { writtenBytes } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import {
@@ -19,6 +20,7 @@ import { particleDrawShader } from './particlesWgsl.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { structOf } from './stepRun.fixture.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
+import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 /** A triangle in the xy plane, and its corners as the draw reads them. */
@@ -44,11 +46,15 @@ function program(spec: Partial<ParticleEmitterSpec>, velocity: number[], rotatio
     shape: [0.5, 1, rotation, 0],
     color: [1, 1, 1, 1],
   }
-  return shaderRun<Program>(particleDrawShader(drawModules(pool.spawn)), ['vs', 'meshTurn'], {
-    draw: { ...structOf(DRAW, words.buffer), clip: new Mat(IDENTITY) },
-    state: { window: { first: 0 }, particles: [particle, particle, particle, particle] },
-    corners: [0, 1, 2].map((c) => CORNERS.slice(c * 4, c * 4 + 4)),
-  })
+  return shaderRun<Program>(
+    particleDrawShader(drawModules(pool.spawn)),
+    ['vs', 'meshTurn'],
+    drawScope(
+      { ...structOf(DRAW, words.buffer), clip: new Mat(IDENTITY) },
+      [particle, particle, particle, particle],
+      { tables: [0, 1, 2].map((c) => CORNERS.slice(c * 4, c * 4 + 4)) },
+    ),
+  )
 }
 
 test('a mesh stands at its particle, scaled by its size, its height by its aspect', () => {
@@ -109,7 +115,7 @@ function lastFloats(gpu: ReturnType<typeof fakeDevice>, suffix: string) {
   return [...new Float32Array(writtenBytes(write).slice().buffer)]
 }
 
-test('on the device its corners are uploaded once a mesh, its heads hold them, its triangles culled', async () => {
+test('on the device its corners take rows of its arena’s tables, its heads hold them, its triangles culled', async () => {
   const gpu = fakeDevice(),
     step = createWebgpuParticles(gpu.device, (e) => assert.fail(`${e}`))
   const pool = new ParticleEmitter({ capacity: 8, lifetime: 2, mesh: TRIANGLE }).pool
@@ -130,16 +136,16 @@ test('on the device its corners are uploaded once a mesh, its heads hold them, i
   let draws = 0
   for (let i = 0; i < 8 && !draws; i++, await tick()) draws = frame()
   assert.equal(draws, 1)
-  const corners = gpu.buffers.filter((b) => b.label?.endsWith(' mesh corners'))
-  assert.equal(corners.length, 1)
-  assert.deepEqual(lastFloats(gpu, ' mesh corners'), CORNERS)
+  const tables = gpu.buffers.filter((b) => b.label?.endsWith(' arena tables'))
+  assert.equal(tables.length, 1, 'no buffer of its own')
+  assert.deepEqual(lastFloats(gpu, ' arena tables'), CORNERS)
   const heads = gpu.writes.filter(
     ({ buffer, offset }) => buffer.label?.endsWith(' state') && offset === 0,
   )
   assert.deepEqual(
     heads.map((write) => new Uint32Array(writtenBytes(write).slice().buffer)[0]),
-    [3],
-    'three corners a particle',
+    [4, 3],
+    'an empty window, then three corners a particle',
   )
   const pipelines = gpu.renderPipelines.filter((p) => p.label?.includes('particle draw'))
   assert.ok(
@@ -147,25 +153,26 @@ test('on the device its corners are uploaded once a mesh, its heads hold them, i
       (p) => p.primitive?.topology === 'triangle-list' && p.primitive.cullMode === 'back',
     ),
   )
-  const [group] = gpu.bindGroups.filter((g) => [...g.entries].length === 8).slice(-1)
-  assert.equal(([...group.entries][7].resource as { buffer: GPUBuffer }).buffer, corners[0])
-  // Its mesh gone, a disc's four, its corners given back.
+  const [group] = gpu.bindGroups.filter((g) => [...g.entries].length === 7).slice(-1)
+  assert.equal(([...group.entries][3].resource as { buffer: GPUBuffer }).buffer, tables[0])
+  // Its mesh gone, a disc's four.
   pool.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2 }).pool.spawn, true)
   frame()
   const last = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(' state')).at(-1)!
   assert.equal(new Uint32Array(writtenBytes(last).slice().buffer)[0], 4)
-  assert.ok(gpu.destroyed.includes(corners[0]))
-  // Given a mesh of indices, its corners read through them, its group binding them; the pool gone,
-  // they go with it.
+  // Given a mesh of indices, its corners read through them, in the rows the last gave back; the
+  // pool gone, its arena goes with it.
   const mesh = { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [2, 1, 0] }
   pool.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2, mesh }).pool.spawn, true)
   for (let i = 0; i < 6 && !frame(); i++) await tick()
-  assert.deepEqual(lastFloats(gpu, ' mesh corners'), [0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1])
-  const again = gpu.buffers.filter((b) => b.label?.endsWith(' mesh corners')).at(-1)!
-  const [regrouped] = gpu.bindGroups.filter((g) => [...g.entries].length === 8).slice(-1)
-  assert.equal(([...regrouped.entries][7].resource as { buffer: GPUBuffer }).buffer, again)
+  const corners = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(' arena tables')).at(-1)!
+  assert.deepEqual(
+    [corners.offset, lastFloats(gpu, ' arena tables')],
+    [0, [0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1]],
+  )
   step.run([], gpu.device.createCommandEncoder())
-  assert.ok(gpu.destroyed.includes(again))
+  destroyRetired(gpu.device)
+  assert.ok(gpu.destroyed.includes(tables[0]))
 })
 
 test("a sorted mesh's list and an emptied window hold its corners a particle", async () => {

@@ -1,11 +1,13 @@
 // A capture while the display moves: it never reads an image kept at another size or drawn at a shape
 // the size left; the exact one is a frame, drawn once what the device owes it came (`displayMoving.ts`).
+// Nor targets no image of their size was submitted into: the image is drawn first, then read.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { flushWebgpuPages } from '../render/flush.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
 import { captureImage } from '../io/hostApi.ts'
 import { moving, movingBackend } from './displayMoving.fixture.ts'
+import { within } from '../../placement/append/classMove.fixture.ts'
 
 test('a capture never reads an image kept at another size: it draws the exact one, and reads it', async (t) => {
   const { rt, frame, shown, draw } = await moving(t)
@@ -18,6 +20,28 @@ test('a capture never reads an image kept at another size: it draws the exact on
   assert.deepEqual(shown(), [44, 32], 'at the size asked')
   assert.equal(pixels.length, 44 * 32 * 4)
   assert.equal(draw.mock.callCount(), 1, 'one image drawn for it')
+})
+
+test('a capture of targets made at another size whose frame was dropped — no image of their size submitted, no display kept — draws the image first and reads it', async (t) => {
+  const { rt, frame, shown, draw } = await moving(t)
+  // The frame that makes them has its cut held (its tables made again): it draws nothing.
+  const held = t.mock.method(rt.run.gpuSelection!, 'dispatch', () => undefined)
+  await within(frame(40, 32), 'the frame at the new size')
+  held.mock.restore()
+  assert.deepEqual(shown(), [40, 32])
+  assert.notEqual(rt.gpu.composedDisplay, rt.gpu.displayTexture, 'no image submitted into them')
+  assert.equal(rt.gpu.shownDisplay, undefined, 'another size: none kept')
+  const pixels = await within(captureImage(rt, draw), 'the capture')
+  assert.equal(draw.mock.callCount(), 1, 'one image drawn for it')
+  assert.equal(pixels?.length, 40 * 32 * 4)
+})
+
+test('a capture of targets no image was submitted into, while their cut stays held, is refused by name', async (t) => {
+  const { rt, frame, draw } = await moving(t)
+  t.mock.method(rt.run.gpuSelection!, 'dispatch', () => undefined)
+  await within(frame(40, 32), 'the frame at the new size')
+  await assert.rejects(within(captureImage(rt, draw), 'the capture'), /CAPTURE_NOT_READY/)
+  assert.equal(draw.mock.callCount(), 1, 'the image asked once, dropped as its cut is held')
 })
 
 test('a capture never reads an image drawn at a shape the size left, back at the targets’ size', async (t) => {

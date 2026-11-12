@@ -170,6 +170,7 @@ three thresholds; `min` groups read the lower of the two (no processor index: gr
 | `indirectLight` | graphics | 18, 42, 115 |
 | `imageEffects` | graphics | 18, 42, 115 |
 | `textures` | graphics | 18, 42, 115 |
+| `foliage` | graphics | 18, 42, 115 |
 
 Levels 0 to 3 are `smooth` to `max`: the benchmark never chooses `cinematic`. Resolution stays the
 page's `renderScale` or `quality.resolution`, else the display-based default. No GPU timestamps, or
@@ -205,6 +206,13 @@ Group settings at `max`:
   `skyLightIntensityScale` 1.
 - `effects`: the atmosphere's eleven settings, the sky and the haze on the surfaces marched.
 - `textures`: nothing; no wired setting.
+- `foliage` (the reference's `sg.FoliageQuality`): `foliageDensityScale` and `grassDensityScale` 1,
+  written 0, 0.4 and 0.8 by the three levels below `max` (`foliage.DensityScale`,
+  `grass.DensityScale`). `world.foliage` reads and writes them: the copies of a model's instances
+  that scale with the density (`enableDensityScaling`) draw copy `i` where its random number is not
+  above `foliageDensityScale`, as the reference's cluster build keeps an instance — a new density
+  writes those copies' rows again, nothing for the others —; a terrain's grass grows at its
+  density times `grassDensityScale`. The view distance's group scales the copies' cull distances.
 
 ```js
 world.quality.preset = 'fine' // the effects' and shadows' level 2: fewer samples, smaller tables

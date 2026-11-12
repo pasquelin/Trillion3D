@@ -8,12 +8,15 @@ import {
 
 /** One blendable the image holds: a post-process material and the weight it joins the image with, 0 (excluded) to 1. */
 export interface WeightedBlendable {
+  /** The post-process material the image joins. */
   readonly material: Material
+  /** How much of the material joins the image, above 0 and at most 1. */
   readonly weight: number
 }
 
 /** A blendable of a chain, ready to draw: its material, its place in the chain and the parameter values its weight leaves. */
 export interface ChainedBlendable {
+  /** The post-process material to draw. */
   readonly material: Material
   /** The weight the material's parameters are blended in with: 1 draws them as they are, under 1 they are mixed with the neutral
    *  state the graph's nodes hold. */

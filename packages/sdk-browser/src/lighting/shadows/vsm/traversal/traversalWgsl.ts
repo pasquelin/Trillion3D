@@ -139,6 +139,7 @@ import { vsmCasterLayerBlock, VSM_RENDER_EDGE_SCALE_WGSL } from '../render/rende
 import { VSM_CASTER_SPHERE_WGSL, VSM_PREV_SHIFT_WGSL } from '../render/renderCandidatesWgsl.ts'
 import { VSM_OCCLUSION_TEST_WGSL } from '../occlusion/occlusionTestWgsl.ts'
 import { VSM_RENDER_MAP_VIEW_WGSL } from '../render/renderViewsWgsl.ts'
+import { descentDrawnText } from './descentDrawnWgsl.ts'
 
 /** The shadow views' descent (`../../../../geometry/dag/shader/descentShape.ts`). */
 export const VSM_DESCENT_SHAPE: DescentShape = {
@@ -295,10 +296,9 @@ fn vsmDescentBoxOf(pd:VsmProjectionData,w:u32,lo:vec3f,hi:vec3f,growth:f32)->Vsm
  return vsmDescentBox(pd,high,low,axes);
 }`
 
-/** What the running entry's view holds of a node's box, and whether it draws any of it. */
-const descentViewText = (
-  prefiltered: boolean,
-) => `/** What the running entry's view holds of a node's box: whether the placement is out of the view for
+/** What the running entry's view holds of a node's box; whether it draws any of it is
+ *  `descentDrawnText`'s (`./descentDrawnWgsl.ts`), which follows it. */
+const descentViewText = `/** What the running entry's view holds of a node's box: whether the placement is out of the view for
  *  want of a lighting channel the light shares (\`shut\`, the other fields then unset), its map's record,
  *  the box in that map (grown by the reach \`growth\` the map allows), the lens of its mip and, once a
  *  hook asks them, the edge scales of the node's ball (\`vsmDescentScales\`). A node is tested by
@@ -329,34 +329,6 @@ fn vsmDescentBegin(w:u32,lo:vec3f,hi:vec3f){
  *  draws none of the clusters under it (\`vsmDescentNotDrawn\`), or the placement is shut. */
 fn outsideFrustum(w:u32,lo:vec3f,hi:vec3f)->bool{
  return descentHeld.shut||!vsmDescentBoxInMap(descentHeld.pd,descentHeld.box)||vsmDescentNotDrawn(w,descentHeld.pd.handle,descentHeld.pd,descentHeld.box);
-}
-/** Whether the running entry's view of map \`h\` (\`pd\`) draws none of the clusters of placement \`w\`
- *  under the node box \`box\`, in the layer the placement draws into (\`vsmCasterLayer\`, the cull's
- *  rule, decided for the placement as the reference decides it for an instance): a placement cached
- *  still whose surfaces wear an offset that may invalidate has its clusters that evaluate it in the
- *  dynamic layer too. A cell of the tree (no placement) draws something. */
-fn vsmDescentNotDrawn(w:u32,h:VsmHandle,pd:VsmProjectionData,box:VsmDescentBox)->bool{
- if(w>=vsmRootCount()){return false;}
- let roots=vsmRootWords(w);
- let layer=vsmCasterLayer((roots.word&${MOBILITY_MOVING | MOBILITY_DEFORMS}u)!=0u,roots.viewBits,pd);
- if(vsmDescentDraws(h,pd,box,layer,vsmCasterUsesCover(layer,pd))){return false;}
- if(!layer.staticLayer||(roots.word&${MOBILITY_OFFSET_INVALIDATES}u)==0u){return true;}
- let offsets=vsmCasterLayer(true,roots.viewBits,pd);
- return !vsmDescentDraws(h,pd,box,offsets,vsmCasterUsesCover(offsets,pd));
-}
-/** Whether a caster under the node box \`box\` could be drawn into map \`h\`'s (\`pd\`) mip of the running
- *  entry in layer \`layer\`, as the cull asks a caster's: the dynamic layer within the map's dynamic
- *  depth range, and a page of the layer to draw under the box (its fine pages taken too), over a
- *  receiver of the cover where \`cover\` asks it (\`vsmRenderCullViews\`'s \`useCover\`). */
-fn vsmDescentDraws(h:VsmHandle,pd:VsmProjectionData,box:VsmDescentBox,layer:VsmCasterLayer,cover:bool)->bool{
- let mip=descentMip();
- return vsmDescentDrawsAt(h,pd,box,vsmMipPixels(box.cull,mip),mip,layer,cover);
-}
-/** \`vsmDescentDraws\` on the pixels \`pixels\` the box covers of mip \`mip\` (\`vsmMipPixels\`), which a
- *  cell asks of each layer its class holds. */
-fn vsmDescentDrawsAt(h:VsmHandle,pd:VsmProjectionData,box:VsmDescentBox,pixels:vec4i,mip:u32,layer:VsmCasterLayer,cover:bool)->bool{
- if(!vsmCasterInDepthRange(layer,box.cull,pd)){return false;}
- return vsmTouchesMappedPixels(h,mip,vsmClipToStaleRect(pixels,h,mip,layer.staticLayer,layer.transitioned),${prefiltered ? 'vsmCasterMarkMask(layer,box.cull,pd)' : 'layer.markMask'},false,cover);
 }`
 
 /** The scales of a node's ball and whether its error shows. */
@@ -472,7 +444,7 @@ fn vsmDescentCellBall(lo:vec3f,hi:vec3f)->vec4f{
  *  page to draw under the box hides it. */`
 
 const descentBallText = (prefiltered: boolean) =>
-  /* wgsl */ `${descentGrowthText}\n${descentViewText(prefiltered)}\n${descentScalesText}\n${descentClosedText}\n${descentCellText}`
+  /* wgsl */ `${descentGrowthText}\n${descentViewText}${descentDrawnText(prefiltered)}\n${descentScalesText}\n${descentClosedText}\n${descentCellText}`
 
 /** The classes of the placement tree's nodes, made each frame the descent runs, before its levels. */
 const descentClassesText = /* wgsl */ `

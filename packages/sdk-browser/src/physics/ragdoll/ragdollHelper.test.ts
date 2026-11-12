@@ -77,7 +77,9 @@ test('a ray picks the capsule it meets first, exactly, and follows the parts', a
   ragdoll.fall()
   world.run(200)
   guides.update()
-  // Above the head's capsule's centre where it lies now.
+  // Above the head's capsule's centre where it lies now, its joint's cone passed by: bent on its
+  // chest as it lies, the head may lie under the cone its chest carries.
+  for (const cone of guides.children[chest].children.slice(1)) cone.visible = false
   const lying = new Vector3(...top.center).applyQuaternion(head.quaternion).add(head.position)
   const ray = new Ray(new Vector3(lying.x, lying.y + 3, lying.z), new Vector3(0, -1, 0))
   assert.deepEqual(

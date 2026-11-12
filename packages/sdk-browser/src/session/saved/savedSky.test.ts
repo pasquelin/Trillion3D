@@ -21,12 +21,16 @@ test('the sky word is saved with the scene and read back', async () => {
   assert.deepEqual(scene.sky, { clouds: false, sun: { intensity: 8 } })
 })
 
-test('a sky light cubemap held in a typed array is saved as numbers and read back as the same picture', async () => {
+test('a sky light cubemap held in a typed array is saved as numbers and read back as the same picture, in a typed array made once', async () => {
   const scene = sceneWithLoads([])
   const texels = Float32Array.from({ length: 6 * 3 }, (_, i) => i / 4)
-  scene.sky = { skyLight: { sourceType: 'specifiedCubemap', cubemap: { size: 1, texels } } }
+  scene.sky = {
+    skyLight: { sourceType: 'specifiedCubemap', cubemap: { size: 1, texels } },
+    heightFog: { cubemap: { size: 1, texels } },
+  }
   const saved = scene.toJSON()
-  const skyOf = (world: Scene) => world.sky as { skyLight: { cubemap: { texels: number[] } } }
+  type Cubed = { cubemap: { texels: ArrayLike<number> } }
+  const skyOf = (world: Scene) => world.sky as { skyLight: Cubed; heightFog: Cubed }
   const word = saved.sky as ReturnType<typeof skyOf>
   assert.deepEqual(
     word.skyLight.cubemap.texels,
@@ -35,7 +39,12 @@ test('a sky light cubemap held in a typed array is saved as numbers and read bac
   )
   scene.sky = null
   await scene.fromJSON(JSON.parse(JSON.stringify(saved)))
-  assert.deepEqual(Array.from(skyOf(scene).skyLight.cubemap.texels), Array.from(texels))
+  const { skyLight, heightFog } = skyOf(scene)
+  assert.deepEqual(Array.from(skyLight.cubemap.texels), Array.from(texels))
+  // The array the module reads a cube by (`SKY_MODULE.data`): every write of the sky after the read
+  // holds this one, read through once, never an array of numbers keyed again at each write.
+  assert.ok(skyLight.cubemap.texels instanceof Float32Array, 'the sky light cube: a typed array')
+  assert.ok(heightFog.cubemap.texels instanceof Float32Array, 'the fog cube: a typed array')
 })
 
 test('a backdrop’s picture is refused by name, as a material’s texture; its settings alone are saved', () => {

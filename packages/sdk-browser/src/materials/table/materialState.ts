@@ -6,6 +6,9 @@ import { MATERIAL_RECORD_WORDS } from './materialLayout.ts'
 import { emptySurfaceRow } from '../../geometry/rows/surfaceRow.ts'
 import { createDisplacementRecords } from './displacementRecord.ts'
 import type { GraphBlock } from './graphRecord.ts'
+import type { ClassKeys } from '../../visibility/passes/shadeCensus.ts'
+import type { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
+import { createHolds } from './materialHold.ts'
 
 /**
  * A record's place in the table: its rank, its lobe extension's index (−1: none), the atlas epoch
@@ -19,6 +22,17 @@ export type MaterialEntry = {
   graph: GraphBlock | undefined
   epoch: number
   source: WeakRef<MaterialSurface> | undefined
+  /** The surfaces that read the record — its material's own and its variants' (`variantPlain`),
+   *  whose values are one —, each noted at its first read, held weakly: a write in place holds the
+   *  record with the rows of all of them, or of none (`materialHold.ts`). */
+  wornBy: WeakRef<MaterialSurface>[]
+  /** The classes its wearers' rows move into while the record and their rows keep what they wore
+   *  (`materialHold.ts`), which the hold waits on: made at the record's first hold, kept and
+   *  refilled after. */
+  waits: ClassKeys | undefined
+  /** What a source joining while the record is held waits on (`holdEnds`): made at the first
+   *  join that asks, settled as this hold ends, never as another's. */
+  ended: ReturnType<typeof createDeferred<void>> | undefined
 }
 
 /**
@@ -89,6 +103,8 @@ export function createMaterialRecords(release: (entry: MaterialEntry) => void) {
      *  the shadow raster makes the pipelines of its two-sided tiers then. Never unset. */
     twoSided: false,
     journal: undefined as Set<PageSurface> | undefined,
+    /** The records a write in place holds, and what reads them (`materialHold.ts`). */
+    ...createHolds(),
   }
 }
 export type MaterialRecords = ReturnType<typeof createMaterialRecords>

@@ -7,6 +7,7 @@ import { WORLD_ROOT_MARK } from '../worlds/worldLinks.ts'
 import { DRAW_MARKS, ROOT_PARENT_MARK } from '../frameTable.ts'
 import {
   flushRuntime,
+  askRoot,
   parkRoot,
   updateRuntimeResidency,
   writeDrawDistance,
@@ -20,6 +21,7 @@ import { fitsDagRoots } from '../pack/packAppend.ts'
 import { cutReaders } from '../cut/cutReaders.ts'
 import { cutBytes } from '../cut/cutBuffers.ts'
 import { holdViewFilter } from '../viewFilterRegion.ts'
+import { followCutCopies } from '../cutCopies.ts'
 import { NO_PLACEMENT_BOXES, NO_PLACEMENT_EXTENT } from '../placement/placementBoxes.ts'
 import { laidTree } from '../placement/placementTree.ts'
 
@@ -202,16 +204,23 @@ type PlacementsFace = JoinedObject &
     | 'appendRoots'
     | 'fitsRoots'
     | 'parkWorld'
+    | 'askWorld'
     | 'markWorld'
     | 'drawDistanceWorld'
     | 'rootParentWorld'
     | 'drawDistances'
+    | 'drawCopies'
+    | 'cullPointMoved'
     | 'holdFilter'
   >
 
 /** The growth of the cut's lists, and the roots and placements a host moves. */
 export function selectionPlacements(run: DagRun, live: () => boolean): PlacementsFace {
   const { resources, state } = run
+  // The cut's variant for copies runs once the tree's groups hold the copies' cull points, and only
+  // while the cut is live — one made after the cut was let go never takes its place: one question,
+  // made once, which every image's `drawCopies` hands on.
+  const copiesReady = () => live() && (run.tree?.holdsCopyPoints ?? true)
   return joined({
     get growing() {
       return state.growing
@@ -224,6 +233,7 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
     appendRoots: (roots) => appendRoots(run, roots),
     fitsRoots: (roots) => fitsDagRoots(resources.packed, roots),
     parkWorld: (w, parked) => live() && parkRoot(run, w, parked),
+    askWorld: (w, asking, held) => (live() ? askRoot(run, w, asking, held) : undefined),
     // A placement of the world DAG keeps its mark (`WORLD_ROOT_MARK`), one that names a draw
     // distance its bits (`DRAW_MARKS`, `drawDistanceWorld`) and an instance of an assembly its own
     // (`ROOT_PARENT_MARK`, `rootParentWorld`), whatever the root's bits.
@@ -239,6 +249,8 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
     get drawDistances() {
       return !!resources.packed.drawDistance
     },
+    drawCopies: (records) => void (live() && followCutCopies(resources, records, copiesReady)),
+    cullPointMoved: (w) => void (live() && run.tree?.touch(w)),
     holdFilter: (bits) => (live() ? holdViewFilter(resources, bits) : undefined),
   })
 }

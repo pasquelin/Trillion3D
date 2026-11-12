@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import type { RayTracedAmbientOcclusionSettings } from '../../../../../sdk-core/src/contracts/rayTracedAmbientOcclusionOptions.ts'
-import { RAY_TRACED_SHADOW_VIEW_RULES } from '../../../../../sdk-core/src/contracts/rayTracedShadowOptions.ts'
+import { RAY_TRACED_SHADOW_RULES } from '../../../../../sdk-core/src/contracts/rayTracedShadowOptions.ts'
 import { contextReader } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import { dagReadGroupEntries, dagReadLayoutEntries } from '../../../geometry/dag/shader/bindings.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -84,7 +84,7 @@ export function releaseRayTracedAo(gpu: { viewKey?: object }) {
   releaseOcclusionDenoise(gpu)
 }
 
-const readShadow = contextReader(RAY_TRACED_SHADOW_VIEW_RULES)
+const readShadow = contextReader(RAY_TRACED_SHADOW_RULES)
 
 /** What the occlusion's rays cast through: the scene trace the lighting made for this image and the compiled stage over the graph programs it holds. */
 export interface RayTracedAoStage {

@@ -136,7 +136,10 @@ export type DrawDistance = Readonly<Required<DrawDistanceSettings>>
  *  the placement only while that error shows at the ball's distance: far away the group's own
  *  clusters draw in its stead. */
 export type RootParent = Readonly<{
+  /** The screen error of the group that stands in for the root. */
   error: number
+  /** The ball the group is projected through: its centre, then its radius, in the placement's
+   *  primitive space. */
   sphere: readonly [number, number, number, number]
 }>
 export type ClusterRoot<T> = {
@@ -195,6 +198,9 @@ export type ClusterRoot<T> = {
   parked?: boolean
   /** True while the host hides the source node or one of its ancestors (`placement/hidden.ts`). */
   hidden?: boolean
+  /** True on a generation a class move replaced (`placement/append/classMoveSettle.ts`): parked
+   *  for good, whatever its row says, read by no row's follow, cloned for no new row. */
+  retired?: boolean
   /** Its mark, absent when 0: its surface's sprite bits (`spriteMark`), set at collection, and its
    *  casting bits (`castingMark.ts`) while its mesh or row casts no shadow or casts far ones
    *  (`followPlacementRows`, `followHostVisibility`). */

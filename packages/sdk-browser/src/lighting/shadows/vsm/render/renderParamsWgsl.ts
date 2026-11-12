@@ -74,7 +74,7 @@ export const vsmRenderTiersDrawn = ({ twoSided, voxels }: CompiledTiers) =>
 /** The pages a side of the window a record draws spans: the reference's raster windows, the cull
  *  emitting a record a window of a caster's page rect and the raster drawing it over a viewport of
  *  that many pages (`renderRasterWgsl.ts`): the hardware raster's (`VSM_RASTER_WINDOW_PAGES`, 4) and
- *  the software raster's (`NANITE_VSM_PAGE_TABLE_CACHE_DIM`, 8, the page table entries its group
+ *  the software raster's (8, the reference's page table cache side: the page table entries its group
  *  keeps in its own memory, `renderSoftwareWgsl.ts`). */
 export const VSM_RENDER_WINDOW_PAGES = 4
 export const VSM_RENDER_WINDOW_PAGES_SOFTWARE = WINDOW_PAGE_SIDE

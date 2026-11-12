@@ -20,7 +20,7 @@ import {
   type Clipping,
 } from '../../gpu/core/clipDistances.ts'
 import { planeDistance } from '../../../../math/src/wgsl/geometry.ts'
-import { CURVE_WGSL, curveBinding } from './curveTable.ts'
+import { CURVE_WGSL, tableBinding } from './curveTable.ts'
 import type { DrawModules } from './moduleSet.ts'
 import {
   flipbookWgsl,
@@ -32,7 +32,7 @@ import {
 import { SORTED_BINDING_TEXT } from './depthSortWgsl.ts'
 import { STATE_WGSL } from './stateWgsl.ts'
 import { ribbonVertexText } from './ribbonWgsl.ts'
-import { MESH_CORNERS_BINDING_TEXT, meshDecls, meshVertexText } from './meshDrawWgsl.ts'
+import { meshDecls, meshVertexText } from './meshDrawWgsl.ts'
 
 // The particle state the step writes (`stepWgsl.ts`) and the draw reads (`webgpuParticleDraw.ts`), and
 // the draw's program.
@@ -42,19 +42,6 @@ export const DISC_VERTICES = 4
 /** The disc's topology: corner `v` at `(v & 1, v >> 1)` scaled to ±1, the strip's two triangles
  *  the square's halves. */
 export const DISC_TOPOLOGY: GPUPrimitiveTopology = 'triangle-strip'
-
-/** Bytes of a pool's state before its particles: the draw's indirect arguments — a disc's
- *  vertices, the instances the step's window holds — then the window's first slot and three pad
- *  words. */
-export const PARTICLE_STATE_HEAD = 32
-
-/** Bytes of a step workgroup's partial window: its lowest live slot as a complement, one past its
- *  highest, 0 and 0 without one. */
-export const PARTICLE_PARTIAL_BYTES = 8
-
-/** Bytes of a pool's window dispatch: its workgroups along x, its rows of them along y past one
- *  dimension's (`groupGrid`), then 1, written by `bound`. */
-export const PARTICLE_ARGS_BYTES = 12
 
 /** The workgroups covering `slots` slots. */
 export const particleGroups = (slots: number) => ceilDiv(slots, WORKGROUP_THREADS)
@@ -86,10 +73,11 @@ const facingText = (m: DrawModules) =>
 
 /** The vertex stage's text of a sprite, `dead` what it returns for a corner drawn nowhere: a sorted
  *  pool's instances its list's slots, the farthest first (`depthSortWgsl.ts`), each a disc across the
- *  view — or along its velocity —, turned by its rotation. */
+ *  view — or along its velocity —, turned by its rotation; a pool's slots from its first in its
+ *  arena's (`draw.base`). */
 const spriteText = (m: DrawModules, dead: string) => `
-  let slot = ${m.sorted ? 'sorted.slots[i]' : 'state.window.first + i'};
-  let p = state.particles[slot];
+  let slot = ${m.sorted ? 'sorted.slots[i]' : 'state.heads[draw.member].first + i'};
+  let p = state.particles[draw.base + slot];
   var o: Out;
   o.at = vec4f(2, 2, 2, 1);
   if (!(p.position.w < p.velocity.w)) { return ${dead}; }
@@ -99,8 +87,8 @@ const spriteText = (m: DrawModules, dead: string) => `
   o.local = p.position.xyz + axisRight * (side.x * turn.x + side.y * turn.y) + axisUp * (side.y * turn.x - side.x * turn.y);
   o.at = draw.clip * vec4f(o.local, 1);`
 
-/** The binding of the curves' table in the draw's group. */
-const DRAW_CURVES_BINDING = 3
+/** The binding of the arena's tables in the draw's group: the curves', a mesh's corners. */
+const DRAW_TABLES_BINDING = 3
 
 /** The fragment stage of the modules `m`: the texel it covers with (`texelText`) — its colour
  *  multiplying the particle's, its opacity the coverage's —, soft where it nears the scene's depth
@@ -133,8 +121,9 @@ struct Routed { @location(0) color: vec4f, @location(1) tint: vec4f, @location(2
 }`
 
 /** Per slot of the step's window, a disc across the view, its size, turn and colour changing with
- *  age as its modules `m` say, soft at its
- *  edge and where it nears the scene's depth along the view; one module, two fragment entries.
+ *  age as its modules `m` say, soft at its edge and where it nears the scene's depth along the view,
+ *  the pool's window, slots and table rows those of its member of its arena's (`writePlaceDraw`);
+ *  one module, two fragment entries.
  *  `fs` writes the lit colour. `fsRouted`, an image with display layers
  *  (`../../blend/display/displayFilter.ts`): where the mask is set, the disc maps the tint and the added
  *  value by its display colour, not the lit image. */
@@ -144,12 +133,11 @@ const particleDrawWgsl = (m: DrawModules, clipping?: Clipping) => {
     /* wgsl */ `@group(0) @binding(0) var<uniform> draw: Draw;
 @group(0) @binding(1) var<storage, read> state: State;
 @group(0) @binding(2) var depth: texture_depth_2d;
-${curves ? curveBinding(DRAW_CURVES_BINDING) : ''}
+${curves || m.mesh !== 'none' ? tableBinding(DRAW_TABLES_BINDING) : ''}
 ${m.flipbook === 'none' ? '' : PICTURE_BINDINGS_TEXT}
 ${m.sorted ? SORTED_BINDING_TEXT : ''}
-${m.mesh === 'none' ? '' : MESH_CORNERS_BINDING_TEXT}
 struct Out { ${outOf(m).join(', ')} }${clipping === 'distance' ? `\n${clippedStructText('Out', outOf(m))}` : ''}
-@vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> ${clipReturnType('Out', clipping)} {${
+@vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> ${clipReturnType('Out', clipping)} {${curves ? '\n  curveBase = draw.curves;' : ''}${
       m.ribbon !== 'none'
         ? ribbonVertexText(m, clipReturn('Out', clipping, 'o', '1.0'), lookText(m))
         : m.mesh !== 'none'

@@ -1,4 +1,4 @@
-import { retire } from '../../../gpu/core/frameRetire.ts'
+import { commitOnSubmit, isSettledEncoder, retire } from '../../../gpu/core/frameRetire.ts'
 import { DEPTH_OF_FIELD_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { sizedImage } from '../../filters/sizedImage.ts'
 import { sameBokeh, type BokehModel } from './bokehModel.ts'
@@ -51,13 +51,19 @@ function planResources(device: GPUDevice) {
 }
 
 /** The bokeh tables, made when a plan first needs one and filled when the bokeh model they are built
- *  from moves. */
+ *  from moves: built for it once the encoder that fills them is submitted (`commitOnSubmit`), and
+ *  for the passes after them in it while it is open — a frame dropped filled nothing, and the next
+ *  image fills them again. */
 function tableResources(device: GPUDevice) {
-  let luts: LutImages | undefined, built: BokehModel | undefined
+  let luts: LutImages | undefined, built: BokehModel | undefined, building: BokehModel | undefined
+  let filling: GPUCommandEncoder | undefined
   const release = () => {
     if (luts) for (const { texture } of Object.values(luts)) retire(device, texture)
-    luts = built = undefined
+    luts = built = building = filling = undefined
   }
+  const filled = () => void ((built = building), (filling = undefined))
+  /** The bokeh the tables hold for the passes encoded next. */
+  const holding = () => (filling && !isSettledEncoder(filling) ? building : built)
   return {
     /** Makes the tables where `needed` and drops them where not; whether that changed. */
     ensure(needed: boolean) {
@@ -70,10 +76,15 @@ function tableResources(device: GPUDevice) {
       return luts
     },
     /** Whether the tables are to be built: they exist and are not built for this bokeh model. */
-    stale: (bokeh: BokehModel) => !!luts && !(built && sameBokeh(built, bokeh)),
-    /** The tables were encoded for `bokeh`. */
-    built(bokeh: BokehModel) {
-      built = bokeh
+    stale(bokeh: BokehModel) {
+      const held = holding()
+      return !!luts && !(held && sameBokeh(held, bokeh))
+    },
+    /** The tables' passes for `bokeh` were encoded into `encoder`. */
+    built(encoder: GPUCommandEncoder, bokeh: BokehModel) {
+      building = bokeh
+      filling = encoder
+      commitOnSubmit(encoder, filled)
     },
     get bytes() {
       return luts ? bytesOf(Object.values(luts), []) : 0
@@ -87,7 +98,8 @@ function tableResources(device: GPUDevice) {
  * plan do not remake them by turns:
  * - the images and buffers of a plan, made when the plan's key moves (`DofPlan.key`) — a resize, another
  *   ring count or divisor, another layer gathered —;
- * - the bokeh tables (`tablesStale`; `tablesBuilt` once a frame encoded their passes).
+ * - the bokeh tables (`tablesStale`; `tablesBuilt` as a frame encodes their passes, built once it is
+ *   submitted).
  * `generation` counts the times what the groups name was made again.
  */
 export function createDofTargets(device: GPUDevice) {

@@ -150,6 +150,20 @@ const vertexColor: Handler = (s, n) => {
   return { type: 'f4', code: `${s.context}.vertexColor` }
 }
 
+/** What the placement gives a copy of a model's instances, `lane` of `mgInstance`
+ *  (`GRAPH_INSTANCE_WGSL`, its host sets it): in a surface alone, which a copy draws, `absent` in any
+ *  other domain. The fade is held as the share it took away, so a host that names no copy, zero,
+ *  leaves all of it. */
+const perInstance =
+  (lane: 'x' | 'y', absent: number): Handler =>
+  (s) => {
+    if (s.domain !== 'surface') return flex(absent)
+    s.uses.instance = true
+    return lane === 'x'
+      ? { type: 'flex', code: 'mgInstance.x' }
+      : s.e.local('flex', '(1.0-mgInstance.y)')
+  }
+
 /** The nodes that bring a value in, by kind. */
 export const INPUT_HANDLERS: Partial<Record<NodeKind, Handler>> = {
   constant: (s, n) => {
@@ -165,6 +179,8 @@ export const INPUT_HANDLERS: Partial<Record<NodeKind, Handler>> = {
   worldPosition,
   cameraPosition,
   objectPosition: world('origin', 'objectPosition', false),
+  perInstanceRandom: perInstance('x', 0),
+  perInstanceFadeAmount: perInstance('y', 1),
   vertexNormal: world('vertexNormal', 'vertexNormal', true),
   pixelNormal,
   vertexColor,

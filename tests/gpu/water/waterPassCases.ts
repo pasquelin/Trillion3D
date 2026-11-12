@@ -12,6 +12,7 @@ import {
 interface WaterMaterial {
   tint: [number, number, number]
   ior: number
+  roughness: number
   attenuationDistance: number
   attenuationColor: [number, number, number]
 }
@@ -20,6 +21,7 @@ interface WaterMaterial {
 export const WATER: WaterMaterial = {
   tint: [0.85, 0.95, 1],
   ior: 1.33,
+  roughness: 0.05,
   attenuationDistance: 6,
   attenuationColor: [0.35, 0.72, 0.68],
 }
@@ -32,7 +34,7 @@ export const waterSurface = (transmission: number, thickness: number) =>
     transparent: true,
     opacity: 1,
     side: G.DOUBLE_SIDE,
-    roughness: 0.05,
+    roughness: WATER.roughness,
     transmission,
     ior: WATER.ior,
     thickness,

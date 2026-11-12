@@ -25,10 +25,12 @@ interface ShapeBase {
 }
 /** Born at the emitter's place. */
 export interface ParticlePointShape extends ShapeBase {
+  /** The shape's kind: a point at the offset. */
   kind: 'point'
 }
 /** Born inside a box, or on its faces. */
 export interface ParticleBoxShape extends ShapeBase {
+  /** The shape's kind: a box. */
   kind: 'box'
   /** Its full size along the emitter's axes. @defaultValue [1, 1, 1] */
   size?: ParticleVector
@@ -37,16 +39,18 @@ export interface ParticleBoxShape extends ShapeBase {
 }
 /** Born inside a sphere, or on it. */
 export interface ParticleSphereShape extends ShapeBase {
+  /** The shape's kind: a sphere. */
   kind: 'sphere'
-  /** @defaultValue 1 */
+  /** Its radius in metres. @defaultValue 1 */
   radius?: number
   /** Born on the sphere instead of inside. @defaultValue false */
   surface?: boolean
 }
 /** Born inside an upright cylinder about the emitter's up axis, or on its side. */
 export interface ParticleCylinderShape extends ShapeBase {
+  /** The shape's kind: a cylinder. */
   kind: 'cylinder'
-  /** @defaultValue 1 */
+  /** Its radius in metres. @defaultValue 1 */
   radius?: number
   /** Its full height, centred on the offset. @defaultValue 1 */
   height?: number
@@ -55,8 +59,9 @@ export interface ParticleCylinderShape extends ShapeBase {
 }
 /** Born on a disc across the emitter's up axis, or on a ring of it. */
 export interface ParticleDiscShape extends ShapeBase {
+  /** The shape's kind: a disc. */
   kind: 'disc'
-  /** @defaultValue 1 */
+  /** Its outer radius in metres. @defaultValue 1 */
   radius?: number
   /** The hole's radius: born between it and `radius`, by area; equal to it, on the circle alone.
    *  @defaultValue 0 */
@@ -64,6 +69,7 @@ export interface ParticleDiscShape extends ShapeBase {
 }
 /** Born on a mesh's surface, each triangle by its area. */
 export interface ParticleMeshShape extends ShapeBase {
+  /** The shape's kind: a mesh. */
   kind: 'mesh'
   /** Its vertices, three numbers each, in the emitter's frame. */
   positions: ArrayLike<number>
@@ -82,16 +88,20 @@ export type ParticleShape =
 /** A key of a curve over a particle's life: its value at `at`, the share of the life lived, 0 at
  *  birth and 1 at death; linear between keys, held before the first and after the last. */
 export interface ParticleKey {
-  /** @defaultValue 0 */
+  /** The share of the life lived at which the key sits, from 0 at birth to 1 at death.
+   *  @defaultValue 0 */
   at: number
-  /** @defaultValue 1 */
+  /** The curve's factor at that share, multiplying what the particle was born with.
+   *  @defaultValue 1 */
   value: number
 }
 /** A key of the colour curve (`ParticleKey`). */
 export interface ParticleColorKey {
-  /** @defaultValue 0 */
+  /** The share of the life lived at which the key sits, from 0 at birth to 1 at death.
+   *  @defaultValue 0 */
   at: number
-  /** @defaultValue [1, 1, 1, 1] */
+  /** The colour and opacity at that share, multiplying the particle's own.
+   *  @defaultValue [1, 1, 1, 1] */
   color: ParticleColor
 }
 
@@ -166,7 +176,9 @@ export interface ParticleBirth {
   /** Seconds of its travel a velocity-aligned sprite's length takes beside its size: a streak as
    *  long as the way it goes across the view in that time (a stretched billboard). @defaultValue 0 */
   stretch?: number
-  /** Its sprite's picture, a grid of frames it plays (`ParticleFlipbook`); none, a round disc. */
+  /** Its sprite's picture, a grid of frames it plays (`ParticleFlipbook`); none, a round disc. Read
+   *  when the emitter is made and at each `update`: written into after, with no `update`, it
+   *  changes nothing. */
   flipbook?: ParticleFlipbook
   /** The order its pool's particles are drawn in, each image (Niagara's sort mode): as they lie in
    *  the pool (`'none'`), or the farthest first along the view (`'viewDepth'`) or from the eye
@@ -260,15 +272,23 @@ export interface ParticleVortex {
 export interface ParticleForces {
   /** The share of its velocity a particle loses a second, exactly integrated. @defaultValue 0 */
   drag?: number
+  /** Air pulling the particles' velocity toward its own (`ParticleWind`); none by default. Read
+   *  when the emitter is made and at each `update`: written into after, with no `update`, it
+   *  changes nothing. */
   wind?: ParticleWind
+  /** A swirling field moving the particles in eddies (`ParticleCurlNoise`); none by default. Read
+   *  when the emitter is made and at each `update`: written into after, with no `update`, it
+   *  changes nothing. */
   curlNoise?: ParticleCurlNoise
+  /** A point the particles are pulled toward, or pushed from; none by default. */
   attractor?: ParticleAttractor
+  /** A whirl turning the particles about an axis; none by default. */
   vortex?: ParticleVortex
 }
 
 /** A volume a particle dies in. */
 export interface ParticleKillVolume {
-  /** @defaultValue "box" */
+  /** The volume's shape: a box or a sphere. @defaultValue "box" */
   kind?: 'box' | 'sphere'
   /** Its centre from the emitter, in the emitter's frame. @defaultValue [0, 0, 0] */
   center?: ParticleVector
@@ -327,14 +347,14 @@ export interface ParticleCulling {
  *  by quality level: 0.25 spawns a quarter of the rate, 0 none; a burst its floor, one at least. A
  *  finite number of 0 or more, else the pool is refused at its next image (`PARTICLE_QUALITY`). */
 export interface ParticleQualityShare {
-  /** @defaultValue 1 */
+  /** The share spawned at the `smooth` quality level, 0 or more. @defaultValue 1 */
   smooth?: number
-  /** @defaultValue 1 */
+  /** The share spawned at the `balanced` quality level, 0 or more. @defaultValue 1 */
   balanced?: number
-  /** @defaultValue 1 */
+  /** The share spawned at the `fine` quality level, 0 or more. @defaultValue 1 */
   fine?: number
-  /** @defaultValue 1 */
+  /** The share spawned at the `max` quality level, 0 or more. @defaultValue 1 */
   max?: number
-  /** @defaultValue 1 */
+  /** The share spawned at the `cinematic` quality level, 0 or more. @defaultValue 1 */
   cinematic?: number
 }

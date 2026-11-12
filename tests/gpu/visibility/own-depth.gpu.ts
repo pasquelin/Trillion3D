@@ -11,18 +11,19 @@
 // built to tie where something separates the surfaces, the pushed sheet on a sheet of its plane, a strip cut by both rasters. Coplanar
 // sheets of the software raster over hardware ones (`fight`) are measured, not held to it: the export gives a tie to the greater
 // identifier, whose row the cull's atomic appends number, so two worlds drawn alike already differ there; it prints what two kept
-// worlds, two dropped ones and a kept and a dropped one differ by. Two different surfaces laid exactly in one plane with nothing
-// between them already fight before the stage, their winner per pixel unspecified: the second test measures them and holds only the
-// share of their overlap the earlier slot wins alike with the stage and before it.
+// worlds, two dropped ones and a kept and a dropped one differ by, and holds that two worlds drawn alike let the software
+// raster win as many pixels (a world read before its cut came to rest won half). Two different surfaces laid exactly in one plane
+// with nothing between them already fight before the stage, their winner per pixel unspecified: the second test measures them and
+// holds only the share of their overlap the earlier slot wins alike with the stage and before it.
 //
 //   node bench/dawn/proofs.ts tests/gpu/visibility/own-depth.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
-import { VIS_TRIANGLE_BITS } from '../../../packages/sdk-browser/src/visibility/visWords.ts'
 import type { OwnDepthCase, OwnDepthReading } from './ownDepthPage.ts'
 import type { OwnDepthScene } from './ownDepthScene.ts'
+import { compareReadings as compare, distinct, softwarePixels as software } from './readings.ts'
 
 const SCENES = ['plain', 'offset', 'software', 'tie'] as const satisfies readonly OwnDepthScene[]
 /** Each scene drawn as before the stage, with it, then as before again: the witness; then the sheets that fight, kept and dropped
@@ -41,54 +42,7 @@ const LEAST_IDS: Record<(typeof SCENES)[number], number> = {
 }
 /** The fewest pixels the software raster must win where it draws: a scene of few would prove little of the merge. */
 const LEAST_SOFTWARE = 2000
-const TRIANGLE = (1 << VIS_TRIANGLE_BITS) - 1
 
-/** The pixels where the identifiers `a` and `b` name other triangles, under the one-to-one renaming of their rows the pixels before
- *  them made (a row is the cluster's place in the list of visible clusters, which the cull's appends order), and the first of them. */
-function renamed(a: Uint32Array, b: Uint32Array, width: number) {
-  const there = new Map<number, number>(),
-    back = new Map<number, number>()
-  let count = 0,
-    at = ''
-  for (let i = 0; i < a.length; i++) {
-    const [ra, rb] = [a[i] >>> VIS_TRIANGLE_BITS, b[i] >>> VIS_TRIANGLE_BITS]
-    const same =
-      (a[i] & TRIANGLE) === (b[i] & TRIANGLE) &&
-      (a[i] === 0) === (b[i] === 0) &&
-      (there.get(ra) ?? rb) === rb &&
-      (back.get(rb) ?? ra) === ra
-    if (same) {
-      there.set(ra, rb)
-      back.set(rb, ra)
-    } else if (count++ === 0) at = `(${i % width},${Math.floor(i / width)}) ${a[i]} ≠ ${b[i]}`
-  }
-  return { count, at }
-}
-
-/** The depth words of `b` against `a`: the pixels one unit apart (`b` the farther, the nearer), and those further apart. */
-function depthSteps(a: Uint32Array, b: Uint32Array) {
-  const steps = { farther: 0, nearer: 0, more: 0, largest: 0 }
-  for (let i = 0; i < a.length; i++) {
-    const step = b[i] - a[i]
-    if (step === -1) steps.farther++
-    else if (step === 1) steps.nearer++
-    else if (step !== 0) steps.more++
-    steps.largest = Math.max(steps.largest, Math.abs(step))
-  }
-  return steps
-}
-
-/** The distinct non-zero words of `words`. */
-const distinct = (words: Uint32Array) => new Set(words.filter((w) => w !== 0)).size
-/** The pixels the software raster won: drawn, and not the hardware raster's identifier. */
-const software = ({ ids, visibility }: OwnDepthReading) =>
-  visibility.reduce((n, id, i) => n + (id !== 0 && id !== ids[i] ? 1 : 0), 0)
-/** What `b` read against `a`: the pixels whose hardware identifiers, and whose visibility, name other triangles; the depth's steps. */
-const compare = (a: OwnDepthReading, b: OwnDepthReading) => ({
-  ids: renamed(a.ids, b.ids, a.size[0]),
-  visibility: renamed(a.visibility, b.visibility, a.size[0]),
-  depth: depthSteps(a.depth, b.depth),
-})
 /** The page that opens the worlds. */
 const ownDepthPage = async () =>
   (await loadPage(
@@ -114,12 +68,13 @@ test('the layer-0 slots drawn without a depth output name the same triangles on 
   SCENES.forEach((scene, k) => {
     const [kept, dropped, witness] = readings.slice(3 * k, 3 * k + 3)
     const compared = { dropped: compare(kept, dropped), witness: compare(kept, witness) }
+    // Each of the three worlds' own counts: a world read before its cut came to rest (a coarser level, another raster) shows here.
     console.log(
       JSON.stringify({
         scene,
         size: kept.size,
-        distinctHardwareIds: distinct(kept.ids),
-        softwarePixels: [software(kept), software(dropped)],
+        distinctHardwareIds: [kept, dropped, witness].map(({ ids }) => distinct(ids)),
+        softwarePixels: [kept, dropped, witness].map(software),
         ownDepth: dropped.ownDepth,
         ...compared,
       }),
@@ -174,6 +129,8 @@ test('the layer-0 slots drawn without a depth output name the same triangles on 
     }),
   )
   assert.ok(software(dropped) >= LEAST_SOFTWARE, `fight: ${software(dropped)} software pixels`)
+  assert.equal(software(kept), software(keptAgain), 'fight: kept twice, software pixels')
+  assert.equal(software(dropped), software(droppedAgain), 'fight: dropped twice, software pixels')
 })
 
 /** How far apart the shares of the overlap the earlier slot wins may lie, with the stage and before it: one in a hundred (measured,

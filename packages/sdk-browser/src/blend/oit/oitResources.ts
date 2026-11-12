@@ -44,7 +44,7 @@ import {
  * guarantee), and the two buffers the fragments are collected in (the head and the pool, `oitLayout.ts`) are a ninth and a tenth. A device that
  * grants fewer keeps every layer blended in the order it is drawn, and the programs are made without the stage that collects.
  */
-const OIT_STORAGE_BUFFERS = 10
+export const OIT_STORAGE_BUFFERS = 10
 /** @internal Read by oit.test.ts. */
 export const grantsOit = (device: Pick<GPUDevice, 'limits'>) =>
   grantsStageStorage(device, 'fragment', OIT_STORAGE_BUFFERS)

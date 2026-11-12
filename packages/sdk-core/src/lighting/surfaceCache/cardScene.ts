@@ -1,3 +1,4 @@
+import { maxStretch } from '../../../../math/src/projection/projectionOracles.ts'
 import {
   dotScalar3,
   length3,
@@ -90,17 +91,21 @@ function isOrthogonal(m: ArrayLike<number>) {
   )
 }
 
-/** Puts `instance` at the matrix `m`: its scale, and its rotation without the scale. */
+/** The rows of a rotation laid out as the columns of a matrix, four numbers apart, as `maxStretch` reads them: a
+ *  matrix and its transpose stretch alike. */
+const ROWS = new Float64Array(12)
+
+/** Puts `instance` at the matrix `m`: its scale, its rotation without the scale, and how much that stretches. */
 function placeInstance(instance: MeshCardsInstance, m: ArrayLike<number>) {
   instance.localToWorld.set(m)
   axisScales(m, instance.scale)
   for (let axis = 0; axis < 3; axis++) {
     // A vanishing axis, its scale 0, is not divided.
     const reach = instance.scale[axis] || 1
-    instance.rotation[axis * 3] = m[axis * 4] / reach
-    instance.rotation[axis * 3 + 1] = m[axis * 4 + 1] / reach
-    instance.rotation[axis * 3 + 2] = m[axis * 4 + 2] / reach
+    for (let k = 0; k < 3; k++)
+      ROWS[axis * 4 + k] = instance.rotation[axis * 3 + k] = m[axis * 4 + k] / reach
   }
+  instance.stretch = maxStretch(ROWS)
 }
 
 /** Makes the axes `x`, `y`, `z` an orthonormal frame about `z`: `x` and `y` lose what they hold of
@@ -319,6 +324,7 @@ export function buildMeshCards(
     localToWorld: new Float64Array(16),
     scale: new Float64Array(3),
     rotation: new Float64Array(9),
+    stretch: 1,
     resolutionScale: 1,
     mostlyTwoSided: mesh.mostlyTwoSided,
     emissive: properties.emissive,

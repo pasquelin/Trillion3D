@@ -64,8 +64,8 @@ export const SLOT_APPEND_EMPTY = 1
 export const SLOT_APPEND_AVAILABLE = 2
 export const SLOT_ADDRESSES = 3
 const SLOT_COUNT = 4
-/** Cleared indirect arguments: two 4-word sets (`VSM_CLEAR_ARGS_EMPTY`), the clears' and the merge's, then
- *  the edge bounds' build's (`VSM_EDGE_ARGS_WORD`). */
+/** Cleared indirect arguments: two 4-word sets (`VSM_CLEAR_ARGS_EMPTY`): the clears' (then the merge's),
+ *  and the edge bounds' build's (`VSM_EDGE_ARGS_WORD`). */
 const ARGS_INIT = new Uint32Array([...VSM_CLEAR_ARGS_EMPTY, ...VSM_CLEAR_ARGS_EMPTY])
 export const ARGS_INIT_BYTES = ARGS_INIT.byteLength
 

@@ -2,7 +2,7 @@ import { sizedBuffer } from '../gpu/core/sizedBuffer.ts'
 import { resized } from '../../../math/src/sequence/resized.ts'
 import { ROW_WORDS } from '../visibility/types.ts'
 import { PAGE_INFO } from '../visibility/pageInfo.ts'
-import { BLEND_ITEM_WORDS, ITEM_FLAG_BITS, ITEM_FLAGS_WORD } from '../blend/items.ts'
+import { ITEM_FLAG_BITS, ITEM_FLAGS_WORD } from '../blend/items.ts'
 import type { WebgpuBlendState } from '../blend/state.ts'
 import type { TransparentTable } from '../blend/transparent/table.ts'
 import type { SessionDeformation } from './session.ts'
@@ -31,12 +31,13 @@ export const createDeformedEntries = (): DeformedEntries => ({
  * same (`../blend/vertexWgsl.ts`). These rows are what the stage needs of it, the words the vertex
  * stage builds its page from: one row an entry of `table` whose span counts vertices of its own — a
  * float-pool block is deformed by its own rows, `pooledRows.ts`, and its span counts none — in the
- * order of the items.
+ * order of the items — none of an item a class move retired, which no pass draws (written again
+ * at each park and move back, `stale`).
  */
 export function writeDeformedEntries(
   held: DeformedEntries,
   table: TransparentTable,
-  { blendGpu, itemInts }: Pick<WebgpuBlendState, 'blendGpu' | 'itemInts'>,
+  { blendGpu, itemInts, itemWords }: Pick<WebgpuBlendState, 'blendGpu' | 'itemInts' | 'itemWords'>,
   session: Pick<SessionDeformation, 'wordOfWorld'>,
 ) {
   const { spans, pageOfEntry, itemRanges } = table
@@ -44,10 +45,10 @@ export function writeDeformedEntries(
   held.count = 0
   for (let rank = 0; rank < blendGpu.length; rank++) {
     const item = blendGpu[rank]
-    if (item.pagedIndex === undefined) continue
+    if (item.pagedIndex === undefined || item.retired) continue
     const first = itemRanges[item.pagedIndex * 2],
       entries = itemRanges[item.pagedIndex * 2 + 1],
-      flags = itemInts[rank * BLEND_ITEM_WORDS + ITEM_FLAGS_WORD] & ITEM_FLAG_BITS
+      flags = itemInts[rank * itemWords + ITEM_FLAGS_WORD] & ITEM_FLAG_BITS
     let deform = -1
     const words = (held.words = resized(held.words, (held.count + entries) * ROW_WORDS))
     for (let entry = first; entry < first + entries; entry++) {

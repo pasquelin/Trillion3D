@@ -14,6 +14,7 @@ import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d
 import type { ModelInstances } from './modelInstances.ts'
 import { copiedCell } from './modelInstanceCell.ts'
 import { placedMatrix } from './placementPose.ts'
+import type { CopyData } from './copyData.ts'
 
 /**
  * THE ROWS OF THE ONE CELL A MODEL'S INSTANCES COPY, written with the copies' own
@@ -23,8 +24,9 @@ import { placedMatrix } from './placementPose.ts'
  * times the node's pose within the graph (the node it hangs under times its own), live while the
  * object is shown, the copy among the `count` and the node it hangs under, or the streamed node it
  * is drawn from, none it hides; casting as its mesh, shadowless with the object; drawn within the
- * object's `maxDrawDistance`, else at the node's own distances. A slot's material does not reach
- * it, as for the cells' rows of any placement (`placedMaterials.ts`).
+ * object's `maxDrawDistance`, else at the node's own distances; carrying the copy's random number,
+ * its fade and the centre of the whole copy in the node's frame as the copy's own rows do. A slot's material does not reach it, as for the cells'
+ * rows of any placement (`placedMaterials.ts`).
  */
 
 /** Scratch: a node's local under a copy, and its row. */
@@ -77,10 +79,11 @@ function seatCopyDistance(
 /**
  * The writer of the rows `model`'s copies took of its model's one cell, shown as `shown` says, what
  * the object hides and the nodes' facts read once; none for a model that took none. `locals` the
- * values each copy links; `write(at, copy, world, drawn, block, held)` writes copy `at`, its
- * matrix `copy` under the object's `world`, drawn as `drawn` says: with `links`, each row linked
- * there at its local, a view of `block` from `held`, its matrix left to the session; otherwise
- * written. It returns where the next local lies in `block`.
+ * values each copy links; `write(at, copy, world, drawn, block, held, data)` writes copy `at`,
+ * its matrix `copy` under the object's `world`, drawn as `drawn` says, carrying what `data` gives it
+ * (`copyData`):
+ * with `links`, each row linked there at its local, a view of `block` from `held`, its matrix left
+ * to the session; otherwise written. It returns where the next local lies in `block`.
  */
 export function cellRowsWriter(
   model: ModelInstances,
@@ -91,6 +94,8 @@ export function cellRowsWriter(
   const cell = copiedCell(model)
   if (!cell) return undefined
   const nodes = cell.nodes.map((node) => cellNodeRows(node, model, hides, shown))
+  // The centre of the whole copy in each node's frame, found at the first copy a write carries.
+  let centres: Float64Array[] | undefined
   return {
     locals: nodes.length * MATRIX_VALUES,
     write(
@@ -100,8 +105,10 @@ export function cellRowsWriter(
       drawn: boolean,
       block: Float64Array | undefined,
       held: number,
+      data: CopyData | undefined,
     ) {
       // The copy's row of each node, the same row in every primitive of its mesh.
+      if (data) centres ??= nodes.map(({ local }) => data.centreIn(local))
       for (let n = 0; n < nodes.length; n++) {
         const node = nodes[n],
           index = cell.rows[at * nodes.length + n]
@@ -113,6 +120,7 @@ export function cellRowsWriter(
           if (links) links.push({ rows, index, local })
           writePlacementRow(rows, index, matrix, node.live[k] && drawn, node.casting[k])
           seatCopyDistance(rows, index, node.own, node.distance)
+          if (data) data.seat(rows, index, at, centres![n]!)
         }
       }
       return held

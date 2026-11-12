@@ -63,8 +63,19 @@ import {
   vsmRenderContext,
   type VsmRenderContext,
 } from './renderPipes.ts'
-import { vsmViewPasses, vsmViewsPerPass, type VsmViewPass } from './renderViewPasses.ts'
-import { renderGroups, vsmEncodeRaster, vsmWorldGroup } from './renderEncode.ts'
+import {
+  vsmViewPasses,
+  vsmViewsPerPass,
+  type VsmViewPass,
+  type VsmViewPasses,
+} from './renderViewPasses.ts'
+import {
+  renderGroups,
+  vsmEncodeRaster,
+  vsmRasterWork,
+  vsmWorldGroup,
+  type VsmRasterWork,
+} from './renderEncode.ts'
 import { VSM_RENDER_COUNT_WORDS, vsmViewsLaid, type CompiledTiers } from './renderParamsWgsl.ts'
 import { createAtlasRaster, type AtlasFrame } from '../../classic/atlas/atlasRaster.ts'
 import { vsmOcclusionContext, vsmTwoPass } from '../occlusion/occlusionPass.ts'
@@ -82,7 +93,7 @@ import {
   vsmDescentPeakNodes,
 } from '../traversal/requests.ts'
 import type { VsmThrottleState } from '../throttle.ts'
-import { flagSectionStart, viewsNodeBudget } from '../../../../geometry/dag/flagSections.ts'
+import { viewsNodeBudget } from '../../../../geometry/dag/flagSections.ts'
 import { viewWord } from '../../../../geometry/dag/viewLayout.ts'
 
 /**
@@ -144,6 +155,10 @@ export interface VsmRenderScene {
    *  placement that names one; those of the instances of an instanced mesh only while the host did not
    *  turn their cull off (`instances`, `cutDrawDistanceCulling`). */
   drawDistance?: { scale: number; instances: boolean }
+  /** The placements' records of a session that draws copies of models' instances
+   *  (`WebgpuVisState.drawsCopies`), which the candidates measure a copy that fades to its whole
+   *  copy's centre by (`renderCandidatesWgsl.ts`, `copies`); none in a session that draws none. */
+  copies?: GPUBuffer
   /** The families the frame's pipelines were compiled for (the plan's `tiers`): the raster draws
    *  no tier past them (`vsmEncodeRaster`). */
   tiers: CompiledTiers
@@ -214,6 +229,13 @@ const layout: VsmRenderLayout = {
   passes: [],
 }
 const sizes = {} as VsmListSizes
+/** What the frame's lists are sized for (`sizeLists`): the records, whether the budget's room held
+ *  them short, and the descent's sizes. Rewritten by each frame, read while it is encoded. */
+const sized = {
+  records: 0,
+  roomLimited: false,
+  descentSizes: { views: 0, lights: 0, nodeBudget: 0, candCap: 0 } as DescentSizes,
+}
 
 /**
  * Renders the casters of this frame into the pages marked and allocated this frame.
@@ -229,194 +251,225 @@ export function encodeVsmRender(
   // The views' bound: every map of the frame's lights, in the view passes their maps fill; the GPU
   // lists those with pages to draw.
   const limit = vsmViewsPerPass(device.limits, scene.multipassViews)
-  const { list: passes, maps, mostMaps, mostMips } = vsmViewPasses(frame.lights, limit)
-  if (maps === 0 || scene.packedPages <= 0) return
+  const passes = vsmViewPasses(frame.lights, limit)
+  if (passes.maps === 0 || scene.packedPages <= 0) return
   // The lists are sized for one caster at least, the slot of the candidates' parameters held; the
   // room itself is the scene's.
   const room = scene.rowCount,
     empty = room <= 0
   const ctx = vsmRenderContext(res, device, scene.pageLayout, scene.rasters)
-  const { throttle } = frame
-  const sized = sizeLists(ctx, res, scene, frame, { passes, mostMaps, mostMips })
-  if (!sized) return { passes: 0, records: 0, roomLimited: true, empty: false }
-  const { records, roomLimited, descentSizes } = sized
-  const bound = bindFrame(ctx, res, scene, frame, { room, records, passes, descentSizes })
-  const { lists, groups, descent, world } = bound
-  const lights = frame.lights.length,
-    { views } = descentSizes
+  const stats = (ctx.stats ??= { passes: 0, records: 0, roomLimited: false, empty: false })
+  if (!sizeLists(ctx, res, scene, frame, passes)) return said(stats, 0, 0, true, false)
+  const work = bindFrame(ctx, res, scene, frame, room, passes)
   // The leaves the shadow views asked for in the last frame, to the streaming, read back at the start of
   // this one, before its descent clears them.
-  encodeVsmDescentRequests(device, encoder, res, descent.out!, descent.listCap)
-  vsmEncodeRaster(
-    encoder,
-    ctx,
-    groups,
-    world,
-    scene,
-    lists.args,
-    { passes: passes.length, mostMaps, lights, throttle },
-    empty,
-    { descent, info: scene.descent.info, lights, views, viewBase: bound.viewBase },
-    occlusionOf(res, device, scene),
-    frame.atlas && {
-      raster: (ctx.atlas ??= createAtlasRaster(device, ctx.layout, scene.pageLayout, ctx.held)),
-      res,
-      frame: frame.atlas,
-    },
-  )
+  encodeVsmDescentRequests(device, encoder, res, work.descent.out!, work.descent.listCap)
+  writeWork(work, res, scene, frame, passes, empty)
+  vsmEncodeRaster(encoder, work)
   // The counts the cull made are the frame's feedback, which the next frame's throttle reads.
+  const { throttle } = frame
   if (throttle)
     encoder.copyBufferToBuffer(
-      lists.counts,
+      ctx.buffers.counts!,
       VSM_RENDER_COUNT_WORDS * 4,
       throttle.feedback[vsmFrameParity(res)],
       0,
       throttle.feedbackWords * 4,
     )
-  return { passes: empty ? 0 : passes.length, records, roomLimited, empty }
+  const drawn = empty ? 0 : passes.list.length
+  return said(stats, drawn, sized.records, sized.roomLimited, empty)
 }
 
-/** The occlusion's two culls this frame, while the previous frame's pyramid and tables are kept
- *  (`vsmTwoPass`); none where the set holds no occlusion. */
-function occlusionOf(res: VsmResources, device: GPUDevice, scene: VsmRenderScene) {
-  const ctx = vsmOcclusionContext(res, device)
-  return (
-    ctx && { ctx, res, fullUpdate: scene.occlusionFullUpdate ?? false, twoPass: vsmTwoPass(res) }
-  )
+/** `stats` written with what a frame's raster encoded (`VsmRenderStats`). */
+function said(
+  stats: VsmRenderStats,
+  passes: number,
+  records: number,
+  roomLimited: boolean,
+  empty: boolean,
+) {
+  stats.passes = passes
+  stats.records = records
+  stats.roomLimited = roomLimited
+  stats.empty = empty
+  return stats
 }
 
-/** The frame's lists sized — the view `passes`, at most `mostMaps` maps and `mostMips` mip views in
- *  one — for the records
- *  the frames asked, or as held where the budget's room refuses their growth (`recordsWithinRoom`),
- *  with the descent's sizes; none where not even that fits. */
+/** The frame the raster works over written into `work` (`VsmRasterWork`), beside what `bindFrame`
+ *  wrote: the set, the scene, the view passes and the most maps one holds, the lights and the views
+ *  the descent lists at most, the throttle, whether no caster is drawn, the occlusion's two culls —
+ *  its context, none where the set holds no occlusion, whether its pyramid is built again over every
+ *  page and whether the previous frame's pyramid and tables are kept (`vsmTwoPass`) —, and a classic
+ *  frame's atlas, its raster made the first frame that draws one. */
+function writeWork(
+  work: VsmRasterWork,
+  res: VsmResources,
+  scene: VsmRenderScene,
+  frame: VsmRenderFrame,
+  passes: VsmViewPasses,
+  empty: boolean,
+) {
+  const { ctx } = work
+  work.res = res
+  work.scene = scene
+  work.passes = passes.list.length
+  work.mostMaps = passes.mostMaps
+  work.lights = frame.lights.length
+  work.views = sized.descentSizes.views
+  work.throttle = frame.throttle
+  work.empty = empty
+  work.occlusion = vsmOcclusionContext(res, frame.device)
+  work.fullUpdate = scene.occlusionFullUpdate ?? false
+  work.keptPyramid = vsmTwoPass(res)
+  work.atlas = frame.atlas
+  if (frame.atlas)
+    ctx.atlas ??= createAtlasRaster(frame.device, ctx.layout, scene.pageLayout, ctx.held)
+}
+
+/** The frame's lists sized (`sized`) — the view passes, at most `mostMaps` maps and `mostMips` mip
+ *  views in one — for the records the frames asked, or as held where the budget's room refuses their
+ *  growth (`recordsWithinRoom`), with the descent's sizes, grown or, where a device has no room for
+ *  the nodes the views may open or their peak asks, a light's; false where not even that fits. */
 function sizeLists(
   ctx: VsmRenderContext,
   res: VsmResources,
   scene: VsmRenderScene,
   frame: VsmRenderFrame,
-  {
-    passes,
-    mostMaps,
-    mostMips,
-  }: { passes: readonly Pick<VsmViewPass, 'mips'>[]; mostMaps: number; mostMips: number },
+  passes: VsmViewPasses,
 ) {
   const lights = frame.lights.length
-  const sized = (records: number) =>
-    vsmListSizes(
-      sizes,
-      ctx.slots,
-      passes.length,
-      mostMaps,
-      mostMips,
-      lights,
-      Math.max(1, scene.rowCount),
-      records,
-      frame.throttle?.feedbackWords,
-      vsmViewsLaid(ctx.device),
-    )
-  const fits = (descentSizes: DescentSizes) => {
-    const within = recordsWithinRoom(
-      ctx,
-      scene,
-      (records) =>
-        vsmListGrowth(ctx.buffers, sized(records)) +
-        vsmDescentGrowth(res, scene.descent, descentSizes),
-    )
-    return within && { ...within, descentSizes }
+  descentSizesOf(res, scene, lights, passes.list, true)
+  if (!recordsWithinRoom(ctx, res, scene, frame, passes)) {
+    descentSizesOf(res, scene, lights, passes.list, false)
+    if (!recordsWithinRoom(ctx, res, scene, frame, passes)) return false
   }
-  // A device with no room for the nodes the views may open, or their peak asks, keeps a light's.
-  const within =
-    fits(descentSizesOf(res, scene, lights, passes, true)) ??
-    fits(descentSizesOf(res, scene, lights, passes, false))
-  if (!within) return undefined
-  sized(within.records)
-  return within
+  listSizes(ctx, scene, frame, passes, sized.records)
+  return true
+}
+
+/** The frame's list sizes (`sizes`) at `records` records. */
+function listSizes(
+  ctx: VsmRenderContext,
+  scene: VsmRenderScene,
+  frame: VsmRenderFrame,
+  passes: VsmViewPasses,
+  records: number,
+) {
+  return vsmListSizes(
+    sizes,
+    ctx.slots,
+    passes.list.length,
+    passes.mostMaps,
+    passes.mostMips,
+    frame.lights.length,
+    Math.max(1, scene.rowCount),
+    records,
+    frame.throttle?.feedbackWords,
+    vsmViewsLaid(ctx.device),
+  )
 }
 
 /** The frame's lists grown and written — the lights, the parameters —, its groups, the descent
- *  prepared over them and the candidates' group over the cut's tables and the descent's flags. */
+ *  prepared over them and the candidates' group over the cut's tables and the descent's flags: the
+ *  raster's work, its groups, cut group, descent and arguments written. */
 function bindFrame(
   ctx: VsmRenderContext,
   res: VsmResources,
   scene: VsmRenderScene,
   frame: VsmRenderFrame,
-  at: {
-    room: number
-    records: number
-    passes: VsmRenderLayout['passes']
-    descentSizes: ReturnType<typeof descentSizesOf>
-  },
+  room: number,
+  passes: VsmViewPasses,
 ) {
   const { device } = ctx
   const lists = vsmEnsureLists(ctx, RENDER_LABEL, sizes)
   vsmWriteLights(device, lists.lights, frame.lights)
+  const work = vsmRasterWork(ctx)
   const groups = renderGroups(ctx, res, scene, lists)
-  const { descent, viewBase } = prepareVsmDescent(
+  const descent = prepareVsmDescent(
     res,
     device,
     scene.descent,
-    at.descentSizes,
+    sized.descentSizes,
     groups.lists,
     // A frame with room for no caster only counts them: no node waits for a pass that is not run.
-    vsmTwoPass(res) && at.room > 0,
+    vsmTwoPass(res) && room > 0,
   )
   // The candidates read the pages the descent listed behind its queue (`candBase`).
-  const lights = frame.lights.length
-  const { queueCap } = descent,
-    { candCap, nodeBudget } = at.descentSizes
-  Object.assign(layout, {
-    listedBase: flagSectionStart(1, { queueWords: queueCap, candCap, nodeBudget }),
-    casterCap: at.room,
-    lights,
-  })
-  layout.viewCap = at.descentSizes.views
-  layout.recordCapacity = at.records
-  layout.passes = at.passes
+  layout.listedBase = descent.listedBase
+  layout.casterCap = room
+  layout.lights = frame.lights.length
+  layout.viewCap = sized.descentSizes.views
+  layout.recordCapacity = sized.records
+  layout.passes = passes.list
   vsmWriteRenderParams(device, scene, layout, lists.params, ctx.slots)
   const listed = descent.flags!.view
-  const world = vsmWorldGroup(device, ctx.world, ctx.candidates.groups[1], scene.world, listed)
-  return { lists, groups, descent, viewBase, world }
+  work.world = vsmWorldGroup(device, ctx.world, ctx.candidates.groups[1], scene.world, listed)
+  work.descent = descent
+  work.info = scene.descent.info
+  work.args = lists.args
+  return work
 }
 
-/** The descent's lists for `lights` lights: every view's queue 0, a view a map and a mip of it that
- *  may have a page to draw (the view `passes`' `mips`), the nodes they may open, `grown` (`viewsNodeBudget`:
- *  the main view's budget a view within the room, a light at least, twice what its peak asked past its
- *  budget within the cut's own cap, `cutMaxNodes`) or a light's alone, each packed page once. */
+/** The descent's lists for `lights` lights (`sized.descentSizes`): every view's queue 0, a view a map
+ *  and a mip of it that may have a page to draw (the view `passes`' `mips`), the nodes they may open,
+ *  `grown` (`viewsNodeBudget`: the main view's budget a view within the room, a light at least, twice
+ *  what its peak asked past its budget within the cut's own cap, `cutMaxNodes`) or a light's alone,
+ *  each packed page once. */
 function descentSizesOf(
   res: VsmResources,
   scene: VsmRenderScene,
   lights: number,
   passes: readonly Pick<VsmViewPass, 'mips'>[],
   grown: boolean,
-): DescentSizes {
+) {
   const { block, caps } = scene.descent.info
   const nodes = block[viewWord('nodeBudget')]!
-  const views = Math.max(
-    1,
-    passes.reduce((sum, pass) => sum + pass.mips, 0),
-  )
+  let mips = 0
+  for (let p = 0; p < passes.length; p++) mips += passes[p]!.mips
+  const views = Math.max(1, mips)
   const peak = Math.min(2 * vsmDescentPeakNodes(res), caps.nodes)
-  return {
-    views,
-    lights,
-    nodeBudget: grown
-      ? viewsNodeBudget(nodes * views, Math.max(nodes * lights, peak), caps.nodes)
-      : Math.max(1, nodes * lights),
-    candCap: Math.max(1, scene.packedPages),
-  }
+  const into = sized.descentSizes
+  into.views = views
+  into.lights = lights
+  into.nodeBudget = grown
+    ? viewsNodeBudget(nodes * views, Math.max(nodes * lights, peak), caps.nodes)
+    : Math.max(1, nodes * lights)
+  into.candCap = Math.max(1, scene.packedPages)
 }
 
 /** The records' list as the frames asked it (`scene.recordCapacity`), or as held where the budget's
- *  room refuses its growth (`grows`, the bytes the lists ask at a capacity); none where not even
- *  that fits. */
+ *  room refuses its growth — the bytes the lists and the descent's ask at a capacity, those the
+ *  descent's sizes take (`sized.descentSizes`) —, written into `sized`; false where not even that
+ *  fits. */
 function recordsWithinRoom(
   ctx: VsmRenderContext,
+  res: VsmResources,
   scene: VsmRenderScene,
-  grows: (records: number) => number,
+  frame: VsmRenderFrame,
+  passes: VsmViewPasses,
 ) {
   const room = ledgerRoom(ctx.device)
-  if (grows(scene.recordCapacity) <= room)
-    return { records: scene.recordCapacity, roomLimited: false }
-  const records = clampLowWins(scene.recordCapacity, 1, heldRecords(ctx))
-  return grows(records) <= room ? { records, roomLimited: true } : undefined
+  sized.roomLimited = growthAt(ctx, res, scene, frame, passes, scene.recordCapacity) > room
+  if (!sized.roomLimited) {
+    sized.records = scene.recordCapacity
+    return true
+  }
+  sized.records = clampLowWins(scene.recordCapacity, 1, heldRecords(ctx))
+  return growthAt(ctx, res, scene, frame, passes, sized.records) <= room
+}
+
+/** The bytes the frame's lists and its descent's (at `sized.descentSizes`) ask past what they hold,
+ *  at `records` records. */
+function growthAt(
+  ctx: VsmRenderContext,
+  res: VsmResources,
+  scene: VsmRenderScene,
+  frame: VsmRenderFrame,
+  passes: VsmViewPasses,
+  records: number,
+) {
+  return (
+    vsmListGrowth(ctx.buffers, listSizes(ctx, scene, frame, passes, records)) +
+    vsmDescentGrowth(res, scene.descent, sized.descentSizes)
+  )
 }

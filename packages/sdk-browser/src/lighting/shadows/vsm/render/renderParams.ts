@@ -18,6 +18,7 @@ import type { VsmBoundLight } from '../mapViews.ts'
 import { VSM_RENDER_PARAMS } from './renderParamsWgsl.ts'
 import type { VsmRenderScene } from './renderPass.ts'
 import type { VsmViewPass } from './renderViewPasses.ts'
+import { VSM_RENDER_COPIES_BINDING } from './renderCandidatesWgsl.ts'
 
 /** What the casters take of the main view: its eye and its rotation, for a sun's far-shadow test,
  *  the draw distances and the size of an object on it; and the error in a map's pixels a cluster
@@ -47,14 +48,16 @@ export const VSM_RENDER_FIRST_SLOT: readonly number[] = [0]
 export const vsmRenderParamsEntry = (binding: number) =>
   computeUniformEntry(binding, { hasDynamicOffset: true, minBindingSize: VSM_RENDER_PARAMS_BYTES })
 
-/** Group 0 of a candidates kernel (`VSM_RENDER_CASTERS_WGSL`): the parameters, the three tables it
+/** Group 0 of a candidates kernel (`vsmRenderCandidatesWgsl`): the parameters, the three tables it
  *  reads — the clusters' records, the placements' words and boxes —, the list of casters, the
- *  candidates and the counters it writes, and the clusters' edges. */
-export const vsmCandidatesEntries = () => [
+ *  candidates and the counters it writes, and the clusters' edges; with `copies`, the placements'
+ *  records of a session that draws copies (`VSM_RENDER_COPIES_BINDING`). */
+export const vsmCandidatesEntries = (copies = false) => [
   vsmRenderParamsEntry(0),
   ...[1, 2, 3].map((b) => computeBufferEntry(b, 'read-only-storage', COMPUTE)),
   ...[4, 5, 6].map((b) => computeBufferEntry(b, 'storage', COMPUTE)),
   computeBufferEntry(7, 'read-only-storage', COMPUTE),
+  ...(copies ? [computeBufferEntry(VSM_RENDER_COPIES_BINDING, 'read-only-storage', COMPUTE)] : []),
 ]
 
 /** Group 0 of the casters' closing kernels (`vsmRenderCastersDoneWgsl`): the parameters, the list of
@@ -137,7 +140,8 @@ function vsmRenderParams(
   const { f, u } = image
   const { at } = VSM_RENDER_PARAMS
   for (let a = 0; a < 3; a++) writeSplitDouble(eye, a, 4 + a, camera.eye[a])
-  frame.passes.forEach((pass, p) => {
+  for (let p = 0; p < frame.passes.length; p++) {
+    const pass = frame.passes[p]!
     const o = p * slotWords
     for (let a = 0; a < 3; a++) {
       f[o + at.eyeHigh + a] = eye[a]
@@ -160,7 +164,7 @@ function vsmRenderParams(
     u[o + at.tessellated] = tessellation?.kinds ?? 0
     // No software half without its page rows: every cluster the hardware raster's.
     f[o + at.hardwareEdge] = pageCompute ? (hardwareEdge ?? 0) : 0
-  })
+  }
 }
 
 // The frame's scratch of the raster's parameters, rewritten each frame (what reaches a buffer is
@@ -208,10 +212,11 @@ export function vsmWriteLights(
   const words = lights.length * 4
   if (lightImage.length < words)
     lightImage = new Uint32Array(new ArrayBuffer(grownLength(lightImage.length, words) * 4))
-  lights.forEach(({ firstId, count, channels }, k) => {
+  for (let k = 0; k < lights.length; k++) {
+    const { firstId, count, channels } = lights[k]!
     lightImage[4 * k] = firstId
     lightImage[4 * k + 1] = count
     lightImage[4 * k + 2] = channels ?? DEFAULT_LIGHTING_CHANNELS_MASK
-  })
+  }
   writeChanged(device, buffer, lightImage, 0, words)
 }

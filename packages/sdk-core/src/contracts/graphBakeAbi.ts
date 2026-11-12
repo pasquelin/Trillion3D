@@ -15,14 +15,23 @@ import type { MaterialGraph } from '../world/material/graph/api.ts'
  *  are read from the last (`flipY`, the engine's default), and its placement (`repeat`, `offset`,
  *  `rotation`, `repeatFirst`). */
 export type GraphTextureFile = {
+  /** The image file, by its path from the source's folder. */
   image: string
+  /** `srgb` for colours or `linear` for data; the node's own setting when not named. */
   colorSpace?: 'srgb' | 'linear'
+  /** How the image wraps past its edge along u; the node's own setting when not named. */
   wrapS?: GraphWrap
+  /** How the image wraps past its edge along v; the node's own setting when not named. */
   wrapT?: GraphWrap
+  /** Whether the rows are read from the last; the engine's default when not named. */
   flipY?: boolean
+  /** The number of times the image repeats along u and v of the placement. */
   repeat?: readonly [number, number]
+  /** The offset of the placement along u and v. */
   offset?: readonly [number, number]
+  /** The turn of the placement. */
   rotation?: number
+  /** Whether the repeat is applied before the turn, as glTF orders them. */
   repeatFirst?: boolean
 }
 
@@ -31,8 +40,11 @@ export type GraphTextureFile = {
  *  own clip value (`Material.opacityMaskClipValue`) where it names one: its HLOD cuts a mask where
  *  the runtime does (`maskClipValue`), as Unreal bakes a masked material at its clip value. */
 export type GraphMaterial = {
+  /** The graph, made with `MaterialGraph` or its saved form. */
   graph: MaterialGraph | GraphData
+  /** The image each texture node of the graph reads, by the node's rank. */
   textures?: Readonly<Record<number, GraphTextureFile>>
+  /** The clip value of the material's opacity mask, where it names one. */
   opacityMaskClipValue?: number
 }
 
@@ -47,8 +59,9 @@ export const GRAPH_TEXTURE_KEYS = ['image', 'srgb', 'wrapS', 'wrapT', 'flipY', '
 export const DEFAULT_OPACITY_MASK_CLIP = 0.3333
 /** How a graph's texture wraps a coordinate past its edge, along one axis (`WrapMode`). */
 export const GRAPH_WRAPS = ['repeat', 'clamp', 'mirror'] as const
-/** How a graph's texture wraps a coordinate past its edge (`GRAPH_WRAPS`). */
-type GraphWrap = (typeof GRAPH_WRAPS)[number]
+/** How a graph's texture wraps a coordinate past its edge, along one axis: `'repeat'`, `'clamp'`
+ *  or `'mirror'` (`GRAPH_WRAPS`). */
+export type GraphWrap = (typeof GRAPH_WRAPS)[number]
 /** A texture a graph's bake reads, in the order of its slots: its image file, by its path from the
  *  source's folder, whether its colours are decoded from sRGB, its wraps, whether its rows are read
  *  from the last, and its UV transform — the affine 2 × 3 part of `Texture.transform`, by columns,

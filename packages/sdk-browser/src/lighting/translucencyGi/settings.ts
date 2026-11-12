@@ -18,6 +18,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { sceneBuildsFogVolume } from '../../frame/render/fogSettings.ts'
 import { litImageShown } from '../../frame/prepare/contractLight.ts'
 import { bounceLitImage } from '../bounce/screen/cast.ts'
+import { drawnBlendItems } from '../../blend/drawnItems.ts'
 
 /** The volume's settings as this image reads them: one object, rewritten. */
 const resolved = {} as TranslucencyGiValues
@@ -25,9 +26,9 @@ export const translucencyGiSettings = (rt: WebgpuPagesRuntime) =>
   resolveSettingsStamped(TRANSLUCENCY_GI_RULES, rt.context, resolved)
 
 /** Whether the scene holds anything that reads the volume, in view or not, so that one that comes into view finds it settled: a blended
- *  surface, the fog's cells or a heterogeneous volume. */
+ *  surface the transparent pass draws — not one a class move retired (`drawnBlendItems`) —, the fog's cells or a heterogeneous volume. */
 const hasReaders = (rt: WebgpuPagesRuntime) =>
-  rt.blendState.blendGpu.length > 0 ||
+  drawnBlendItems(rt.blendState) > 0 ||
   sceneBuildsFogVolume(rt) ||
   !!rt.context.sceneHeterogeneousVolumes?.count
 

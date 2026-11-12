@@ -24,11 +24,13 @@ export type {
 } from '../physics/physicsByName.ts'
 export type {
   PartitionGridByName,
+  PartitionGridField,
   PartitionGridFieldInput,
   PartitionGridFieldValue,
 } from './gridByName.ts'
 export type {
   PartitionSourceByName,
+  PartitionSourceField,
   PartitionSourceFieldInput,
   PartitionSourceFieldValue,
   PartitionSourceFields,
@@ -105,6 +107,22 @@ export interface Fields {
     target: T,
     name: KnownName<N, FieldName<FieldOwnerOf<T>>>,
   ): FieldValue<FieldOwnerOf<T>, N>
+  /**
+   * The default of the field `name` for the kind of `target`: what a fresh object of that kind
+   * holds, as the maker of that kind makes it of no option (`light.spot()`, `material.meshPhysical()`,
+   * a mesh of its primitive, an effect pass of its class), as Unreal's class default object holds
+   * it — a spot's and a point's each their own maker's —, read as `get` reads it: a colour its
+   * linear `[r, g, b]`, a field the kind leaves unset `null`. Read once a kind, then shared and
+   * frozen: a call allocates nothing. A material instance's default is its parent's value
+   * (`byName.get(instance.parent, name)`, read at the call), as Unreal's reset to default reads an
+   * instance's archetype.
+   * @throws TypeError for any other target, or naming a field its type takes none of.
+   * @example byName.defaultOf(light.spot(), 'intensity') // 5000
+   */
+  defaultOf<T extends FieldTarget, N extends string>(
+    target: T,
+    name: KnownName<N, FieldName<FieldOwnerOf<T>>>,
+  ): Readonly<FieldValue<FieldOwnerOf<T>, N>>
   /** A world's settings by rule, by their family's name and their own (`WorldSettingsByName`). */
   readonly settings: WorldSettingsByName
   /** A world's running physics' fields by name (`PhysicsByName`). */

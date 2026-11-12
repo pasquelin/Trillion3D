@@ -145,3 +145,21 @@ test('the session’s camera passes carry the dither whatever graphs they hold: 
   assert.match(text, /maskKeepAt\(page,in\.tc\.xy,in\.tc\.z,gx,gy,in\.position\.xy\)/)
   assert.doesNotMatch(text, /maskGraphValue/, 'and no graph function when it holds no graph')
 })
+
+test('a raster of a session that draws copies gives a mask that reads a copy the drawn cluster’s words, and no other mask', () => {
+  for (const name of ['RASTER_MASKED_COPIES', 'RASTER_MASKED_SHADOW_COPIES']) {
+    const text = ENGINE_SHADERS[name]!
+    assert.match(
+      text,
+      /if\(m\.graph!=0u\)\{if\(maskReadsCopy\(m\)\)\{instanceMask\(page\);\}return /,
+      name,
+    )
+    assert.match(
+      text,
+      /fn maskReadsCopy\(m:Material\)->bool\{\s*let id=materialGraphHead\(m\.graph\)\.x;\s*return id==\d+u;/,
+      name,
+    )
+  }
+  for (const name of ['VIS_MASKED', 'RASTER_MASKED', 'VSM_RENDER_RASTER_MASKED'])
+    assert.doesNotMatch(ENGINE_SHADERS[name]!, /instanceMask|maskReadsCopy|mgInstance/, name)
+})

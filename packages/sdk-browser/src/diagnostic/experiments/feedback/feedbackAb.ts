@@ -7,7 +7,7 @@ import { freshDisplay } from '../../../frame/io/displayRead.ts'
 import { readGpuImage } from '../../../gpu/core/readback.ts'
 import { createWebgpuBlendPipelines } from '../../../blend/pipelines.ts'
 import { createWebgpuShadePipelines } from '../../../visibility/passes/shadePipelines.ts'
-import { wantsResponsive } from '../../../frame/prepare/responsiveTarget.ts'
+import { programsResponsive } from '../../../frame/prepare/responsiveTarget.ts'
 import { blendContext } from '../../../frame/prepare/contractLight.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
@@ -92,7 +92,7 @@ export async function prepareFeedbackAb(
     undefined,
     false,
     rt.vis.blendBindGroupLayout,
-    wantsResponsive(rt),
+    programsResponsive(rt),
     blendContext(rt),
   )
   if (rt.blendState.transmissive > 0 && !rt.vis.blendPipelines?.transmission)

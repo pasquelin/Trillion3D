@@ -17,9 +17,16 @@
 - **What replaces a drawn source waits until it draws**: a mesh given another batch — another
   geometry, another material entry, the copy of an entry it shared, a material's `side` or
   `transparent` written — draws from the row it holds while the row it moves to is taken hidden and
-  joins the session; it is handed over to the newest such row that draws with every page resident
-  (`sourceResident`), the row it leaves parked in the same write (`session/world/seats.ts`,
-  `handOver`): no image draws it nowhere or twice. The row joins the cut in the change list of the
+  joins the session; it is handed over to the newest such row that draws with every page the
+  camera asks of it resident — the camera's cut walks the hidden row for the pages its view reads
+  and draws none of it, read from a readback cut after its pages last landed, the descent reaching
+  one level past the pages resident (`geometry/dag/asking.ts`, `sourceAsked`), the hidden row written
+  with the mesh at each move while it waits, or composed with it on the GPU where its drawn row is
+  (`session/world/poses/poseSeat.ts`, `writeMoves`) and
+  walked no more once the mesh lets it go (`sourceLetGo`); every page while the
+  camera keeps moving (`sourceResident`) —, the row it leaves parked in the same write
+  (`session/world/seats.ts`, `handOver`): no image draws it nowhere or twice. The row joins the cut
+  in the change list of the
   frame that draws it (`session/world/contents.ts`, `handOver`, `joinLanded`), its pages read in
   their pool slots, which that frame flags resident: the new look is in the image of the frame that
   follows its join — the next one for a resource cut, the one after its pipelines compiled for a
@@ -59,8 +66,15 @@
   callbacks once (`physics/followNode.ts`), sorts in place through a kept scratch
   (`math/src/sequence/stableSort.ts`: the built-in sort makes work arrays at each call) and keeps
   a table by slot in typed arrays rather than a map emptied each frame
-  (`materials/virtual/slotCoverage.ts`) — each proved in bytes by
-  `frame/scale/scaleControlAlloc.fixture.ts`.
+  (`materials/virtual/slotCoverage.ts`); a function run every frame defines no closure that reads
+  its parameters — its context is made at each call, an early return or not
+  (`particles/gpu/stepGroups.ts`, `arenaGroups`) —; a record read every frame is made by one
+  literal naming every field in one order, each number field a number from its construction — a
+  field read over records of several shapes is a generic load, and a fraction stored where
+  `undefined` stood first is boxed (`sdk-core/src/fluids/spawnRecord.ts`, `ParticlePool.ahead`) —;
+  a list refilled every frame is written in place with a count, never emptied by `length = 0`,
+  which gives its store back (`particles/gpu/poolCount.ts`) — each proved in bytes by
+  `math/src/heapGrowth.fixture.ts` and `particles/gpu/stepAllocation.test.ts`.
 - **The jitter stays in the image**: the cut reads it only in the render matrix its boxes are
   projected with and the frustum planes of that matrix (a box the raster covers in the half pixel it
   moves is never rejected before it), never in a level of detail or a request; the stochastic terms

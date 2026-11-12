@@ -143,7 +143,8 @@ test('the light of a ray cast through the scene’s triangles is dithered by a h
     traceAtlasAt: (rank: number, local: number[]) => number[]
     cacheDither: (at: number[]) => number
   }>(CACHE_TRACED_PROGRAM, ['traceAtlasAt', 'cacheDither'], {
-    bounce: { frame: [0, 0, 11, 0] },
+    // The image's noise phase 11, whose turn modulo eight the dither hashes; the pool's own count 6, which it does not read.
+    bounce: { frame: [11, 0, 6, 0] },
     rand3dPcg16: (p: number[]) => (hashed.push(p), [16384, 0, 0]),
   })
   assert.deepEqual(kit.traceAtlasAt(0, [3, 2]), [3, 2])
@@ -162,7 +163,7 @@ test('the march through the global distance field writes the light of a ray as f
       traceRayLight: (light: number[], rank: number, local: number[]) => number[]
       traceMeanLight: (light: number[], at: number[]) => number[]
     }>(program, [name], {
-      bounce: { frame: [0, 0, 11, 0] },
+      bounce: { frame: [11, 0, 6, 0] },
       rand3dPcg16: () => [16384, 0, 0],
     })
   // A light between two steps of the 11-11-10 word's mantissas, in each channel.

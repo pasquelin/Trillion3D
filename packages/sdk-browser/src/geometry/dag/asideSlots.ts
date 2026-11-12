@@ -4,7 +4,7 @@ import { DAG_READBACK_SLOTS } from './layout.ts'
 import { listWords } from './readoutWords.ts'
 import type { DagRuntimeState } from './runtime/runtimeState.ts'
 import type { DagResources } from './resources.ts'
-import { readDagSlot } from './readbackSlot.ts'
+import { readDagSlot, slotRead } from './readbackSlot.ts'
 import { createReadbackRing, unlessRefused } from '../../gpu/core/readbackRing.ts'
 import { behind } from '../../gpu/core/behind.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
@@ -74,6 +74,9 @@ export function createAsideSlots(resources: DagResources, state: DagRuntimeState
   return Object.assign(slots, { ring })
 }
 
+/** Where an aside readback's lists lie, written at each landing and read within it. */
+const asideSlot = slotRead()
+
 /** A copy mapped (the ring's `read`), parsed into `scratch`: the next copy sized by what the cut
  *  asked, and the readback adopted when it holds the whole cut on the residency in place. */
 function readAsideSlot(
@@ -90,17 +93,12 @@ function readAsideSlot(
   const { resources, state, slots } = own,
     { ranks, listCap } = read,
     drawn = listWords(ranks)
-  const { parsed, demand } = readDagSlot(
-    range,
-    {
-      bytes: asideCopyBytes(ranks),
-      drawnWordOffset: drawn,
-      priorityWordOffset: 2 * drawn,
-      countWordOffset: 2 * drawn + ranks,
-      scratch,
-    },
-    { feedback: resources.listFeedback, caps: resources.listCaps },
-  )
+  asideSlot.bytes = asideCopyBytes(ranks)
+  asideSlot.drawnWordOffset = drawn
+  asideSlot.priorityWordOffset = 2 * drawn
+  asideSlot.countWordOffset = 2 * drawn + ranks
+  asideSlot.scratch = scratch
+  const { parsed, demand } = readDagSlot(range, asideSlot, resources)
   // The next copy follows what the cut asks, twice it, within the list.
   if (demand > slots.copied || 4 * demand < slots.copied)
     slots.copied = clamp(2 * demand, ASIDE_LEAST_RANKS, listCap)

@@ -1,11 +1,5 @@
 import { noteNodeWrite } from '../../scene/core/nodeEdits.ts'
-import {
-  nonNegativeSetting,
-  rulesOf,
-  settingFits,
-  settingTakes,
-  type SettingRule,
-} from '../../contracts/settingRules.ts'
+import { settingFits, settingTakes, type SettingRule } from '../../contracts/settingRules.ts'
 import {
   NO_SHADOW_CAPSULES,
   OBJECT_CAPSULE_SHADOW_RULES,
@@ -14,12 +8,16 @@ import {
   type ShadowCapsuleBody,
 } from '../../contracts/capsuleShadowOptions.ts'
 import {
-  CUSTOM_DEPTH_STENCIL_VALUE_RULE,
   isCustomDepthStencilWriteMask,
   type CustomDepthStencilWriteMask,
 } from '../../contracts/customDepthAbi.ts'
+import { defineStore, fieldKind, nodeChecker } from '../fields/fieldCheck.ts'
 import { OBJECT_TRANSLUCENT_SHADOW_RULES } from '../../contracts/translucentObjectShadowOptions.ts'
-import { OBJECT_MOBILITIES, type ObjectMobility } from '../../contracts/objectAbi.ts'
+import {
+  OBJECT_MOBILITIES,
+  OBJECT_SWITCH_RULES,
+  type ObjectMobility,
+} from '../../contracts/objectAbi.ts'
 import {
   DEFAULT_LIGHTING_CHANNELS,
   internLightingChannels,
@@ -235,18 +233,6 @@ function switchRule<K extends SwitchKey>(
   }
 }
 
-/** The rules of a node's numbers whose bounds are fixed, by its property, as Unreal declares a
- *  component's `ClampMin` beside its property: a world position offset's disable distance and a
- *  draw distance of at least 0 metres, a custom stencil value a whole number from 0 to 255. Read by
- *  the switches' checks (`ruledSwitch`) and published with the node's fields (`FIELD_RANGES`); the
- *  capsule shadow's own are its options' (`OBJECT_CAPSULE_SHADOW_RULES`). */
-export const OBJECT_SWITCH_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegativeSetting('worldPositionOffsetDisableDistance', 0),
-    CUSTOM_DEPTH_STENCIL_VALUE_RULE,
-    nonNegativeSetting('maxDrawDistance', 0),
-  ]))()
-
 /** The switch `key` held to `rule`: a value the rule refuses is refused, in its words. */
 const ruledSwitch = <K extends SwitchKey>(key: K, rule: SettingRule) =>
   switchRule(
@@ -369,15 +355,15 @@ function refuse(property: string, rule: (typeof SWITCHES)[OffsetSwitchProperty],
   if (problem) throw new RangeError(problem)
 }
 
-/** Gives `node` the one switch `property`, its rule and the value written; nothing if the node holds it so already.
- *  @throws RangeError naming the value refused. */
+/** Gives `node` the one switch of `rule`, the value written, checked already; nothing if the node
+ *  holds it so already.
+ *  @throws RangeError where a first-person object would also be its own world-space representation
+ *  (`commit`): the one rule across two switches, which no check of one field reads. */
 function assignRule(
   node: SwitchNode,
-  property: string,
   rule: (typeof SWITCHES)[OffsetSwitchProperty],
   value: unknown,
 ) {
-  refuse(property, rule, value)
   const current = offsetSwitchesOf(node)
   if (rule.read(current) === rule.held(value)) return
   const next = { ...current }
@@ -390,7 +376,10 @@ function assignRule(
  * against its rule before the first is written, and the switches that would result against each other (a first-person object is never
  * also its own world-space representation); the node's table is then written once, its revision and the count of edits moving once,
  * for the switches that changed, and not at all where none did.
- * @throws RangeError naming the first value refused.
+ * @throws RangeError naming the first value a switch's own rule refuses — a saved node's, read back
+ * (`assignOffsetSwitches`), a copy's —, or a first-person object made its own world-space
+ * representation; a page's write is refused by the check of the field instead (`nodeChecker`, the
+ * `TypeError` of `Fields.set`).
  */
 function assignRules(
   node: SwitchNode,
@@ -405,8 +394,9 @@ function assignRules(
   if (next) commit(node, next)
 }
 
-/** Gives `node` the switches `values` names, by their node properties, or none of them (`assignRules`).
- *  @throws RangeError naming the first value refused. */
+/** Gives `node` the switches `values` names, by their node properties, or none of them
+ *  (`assignRules`): a saved node's, read back.
+ *  @throws RangeError naming the first value a switch's own rule refuses (`assignRules`). */
 export function assignOffsetSwitches(node: SwitchNode, values: OffsetSwitchValues) {
   assignRules(
     node,
@@ -445,9 +435,17 @@ export function offsetSwitchValues(
   )
 }
 
-/** Defines the switches as properties of `proto`, a scene node's prototype. */
+/** Defines the switches as properties of `proto`, a scene node's prototype: each field a light or
+ *  a mesh takes by name checked as a write by name of it checks it, with its very error
+ *  (`nodeChecker`, its kinds read once) — any other node's as a mesh's, named `object` —; a switch
+ *  no write by name takes (`shadowCapsules`, the stencil mask) by its own rule, with its
+ *  `RangeError`. Each held as its unchecked store too (`defineStore`). */
 export function defineOffsetSwitches(proto: object) {
-  for (const [property, rule] of RULES)
+  for (const [property, rule] of RULES) {
+    const check = fieldKind('Mesh', property) === undefined ? undefined : nodeChecker(property)
+    defineStore(proto, property, function (this: SwitchNode, value: unknown) {
+      assignRule(this, rule, value)
+    })
     Object.defineProperty(proto, property, {
       configurable: true,
       enumerable: true,
@@ -455,9 +453,11 @@ export function defineOffsetSwitches(proto: object) {
         return rule.read(offsetSwitchesOf(this))
       },
       set(this: SwitchNode, written: unknown) {
-        assignRule(this, property, rule, written)
+        if (check === undefined) refuse(property, rule, written)
+        assignRule(this, rule, check === undefined ? written : check(this, written))
       },
     })
+  }
 }
 
 /** Gives `into` the switches of `source`, as a copy of a node does. */

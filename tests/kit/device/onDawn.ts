@@ -7,6 +7,7 @@ import { installDawn } from '../../../bench/dawn/machine/device.ts'
 import { takeBenchLock } from '../../../bench/dawn/runs/lock.ts'
 import { assertProofEntryPoint } from '../../../bench/dawn/proofs.ts'
 import { installBrowser } from '../../../bench/dawn/page/dom.ts'
+import { holdToProofProfile } from './proofProfile.ts'
 // The engine opens on the SDK module as it opens on its device: its lots and page codec run there.
 // Node cannot fetch the module by its URL, so the kit hands it the bytes the repository ships.
 import '../../../packages/sdk-browser/src/wasm/sdkWasm.fixture.ts'
@@ -17,14 +18,15 @@ let installed = false
  * Dawn and the page browser on this process, once: its animation frames run sixty times a second
  * as a browser runs them (`animationFrame`). A page module is imported only after it: its
  * constants read the WebGPU globals. The GPU is opened under the machine's bench lock — shared
- * with `pnpm run test:gpu` that started the proof, taken by a proof run on its own.
+ * with `pnpm run test:gpu` that started the proof, taken by a proof run on its own —, its adapters
+ * held to the proof's profile (`TRILLION3D_PROOF_PROFILE`, `proofProfile.ts`).
  */
 export function installProofGpu() {
   if (installed) return
   assertProofEntryPoint()
   takeBenchLock(`GPU proof ${process.argv[1] ?? ''}`)
   installed = true
-  installDawn()
+  holdToProofProfile(installDawn())
   const browser = installBrowser(
     { width: 800, height: 600, ratio: 1 },
     pathToFileURL(`${process.cwd()}/`).href,

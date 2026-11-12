@@ -50,7 +50,9 @@ export function instanceEntries(
   const zero = packed.placementTree
     ? queueZeroEntries(packed)
     : tree.levels[0].count + Math.max(1, packed.worldCount ?? 0)
-  return zero + tree.levels.reduce((cells, level) => cells + level.count, 0) + tree.capacity
+  let cells = 0
+  for (let l = 0; l < tree.levels.length; l++) cells += tree.levels[l].count
+  return zero + cells + tree.capacity
 }
 
 /**
@@ -85,8 +87,12 @@ const FLAG_SECTIONS: readonly FlagSection[] = [
 
 /** First word of section `s` of a `flags` of `shape`: the kernel's list bases — the descent array,
  *  the candidates, then the post pass's held items (`candBase`, `postNodeBase`). */
-export const flagSectionStart = (s: number, shape: FlagShape) =>
-  FLAG_SECTIONS.slice(0, s).reduce((start, section) => start + section.words(shape), 0)
+export function flagSectionStart(s: number, shape: FlagShape) {
+  let start = 0
+  for (let k = 0, end = Math.min(s, FLAG_SECTIONS.length); k < end; k++)
+    start += FLAG_SECTIONS[k].words(shape)
+  return start
+}
 
 /** The first word of section `s` as the kernel computes it: the words of the sections before it. */
 export const flagSectionStartExpression = (s: number) =>

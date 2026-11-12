@@ -1,4 +1,5 @@
 import { FEATURE_CLASS_KEYS } from '../../visibility/shader/materialClass.ts'
+import { sayRefusal } from './graphSaid.ts'
 import { refuseGraph } from './kept.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import type { SurfaceProgram } from './surfaceProgram.ts'
@@ -50,6 +51,9 @@ const byProgram = new Map<string, Map<number, GraphClass>>()
 const classes: (GraphClass | undefined)[] = []
 /** The censuses taken (`releaseGraphClasses`). */
 let census = 0
+/** The classes made: what a wearer's classes read of a copy is read again once one was made, or a
+ *  census taken (`classesReadCopies`). */
+let classesMade = 0
 /** The programs named as past the keys, once each. */
 const named = new Set<string>()
 
@@ -80,8 +84,30 @@ function oldestReleased() {
   return undefined
 }
 
+/** The words of a program past the keys. */
+const PAST_THE_KEYS = `the resolve holds at most ${FEATURE_CLASS_KEYS} classes of graph programs at once: a surface past them is drawn from its parameters`
+
+/** The program entries told they are past the keys (`pastTheKeys`). */
+const toldPast = new WeakSet<SurfaceProgram>()
+
+/** Names `program` past the keys: once with the other refused graphs for each text and features
+ *  (`named`), and once to each other program entry that asks — a world's copy of the material among
+ *  them (`sayRefusal`, which says each world's once). */
+function pastTheKeys(program: SurfaceProgram, features: number) {
+  const id = `${program.compiled.key}|${features}`
+  if (!named.has(id)) {
+    named.add(id)
+    toldPast.add(program)
+    refuseGraph(PAST_THE_KEYS, program.graph)
+  } else if (!toldPast.has(program)) {
+    toldPast.add(program)
+    if (program.graph) sayRefusal(program.graph, PAST_THE_KEYS)
+  }
+}
+
 /** The key of the class of `program` over the features `features`, made at its first ask; none
- *  once every key of the graphs is taken by classes in use (named once). */
+ *  once every key of the graphs is taken by classes in use (named once, and said to each program
+ *  entry that asks: `pastTheKeys`). */
 export function graphClassKey(program: SurfaceProgram, features: number) {
   const text = program.compiled.key
   const held = byProgram.get(text)?.get(features)
@@ -91,14 +117,8 @@ export function graphClassKey(program: SurfaceProgram, features: number) {
   }
   const reused = oldestReleased()
   const slot = reused ? reused.key - FEATURE_CLASS_KEYS : classes.length
-  const id = `${text}|${features}`
   if (slot >= FEATURE_CLASS_KEYS) {
-    if (!named.has(id)) {
-      named.add(id)
-      refuseGraph(
-        `the resolve holds at most ${FEATURE_CLASS_KEYS} classes of graph programs at once: a surface past them is drawn from its parameters`,
-      )
-    }
+    pastTheKeys(program, features)
     return undefined
   }
   if (reused) {
@@ -114,12 +134,43 @@ export function graphClassKey(program: SurfaceProgram, features: number) {
   byFeatures.set(features, made)
   byProgram.set(text, byFeatures)
   classes[slot] = made
+  classesMade++
   return made.key
 }
 
 /** The class of the key `key`, none for a key of the features. */
 export const graphClassOf = (key: number): GraphClass | undefined =>
   key >= FEATURE_CLASS_KEYS ? classes[key - FEATURE_CLASS_KEYS] : undefined
+
+/** What each wearer's classes read of a copy (`classesReadCopies`): the answer, and the census and
+ *  the classes made it was read at. */
+type CopyReaders = { census: number; made: number; reads: boolean }
+const copyReadersOf = new WeakMap<object, CopyReaders>()
+
+/** Whether a class `wearer` — a session, by its visibility state — wore at its last census reads what
+ *  a copy of a model's instances carries (`Uses.instance`): the path tracer's hits then carry a
+ *  copy's words, in a session that draws copies (`../../lighting/pathTracing/frame.ts`). Another
+ *  wearer's classes, and a class it let go, count for nothing. Asked every image, its classes read
+ *  again only once a census was taken or a class made since. */
+export function classesReadCopies(wearer: object) {
+  let held = copyReadersOf.get(wearer)
+  if (!held) copyReadersOf.set(wearer, (held = { census: -1, made: -1, reads: false }))
+  if (held.census !== census || held.made !== classesMade) {
+    held.census = census
+    held.made = classesMade
+    held.reads = wearsCopyReader(wornBy.get(wearer))
+  }
+  return held.reads
+}
+
+/** Whether a class among `keys` reads what a copy carries. */
+function wearsCopyReader(keys: ReadonlySet<number> | undefined) {
+  if (keys) for (const key of keys) if (readsCopy(graphClassOf(key))) return true
+  return false
+}
+
+/** Whether class `made` reads what a copy carries. */
+const readsCopy = (made: GraphClass | undefined) => made?.program.compiled.uses.instance === true
 
 /** What tells the pipelines of a key apart over time: the class the key stands for now, since a key
  *  released is taken by another class; the key itself for one of the features. */

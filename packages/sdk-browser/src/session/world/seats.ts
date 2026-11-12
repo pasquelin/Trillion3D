@@ -4,13 +4,13 @@
  * that draws it nowhere. A mesh drawn from a row that is given another batch — another geometry,
  * another material entry, the copy of an entry it shared, a material's `side` or `transparent`
  * written, a feature turned on — keeps drawing from that row while the rows it moves to are taken
- * hidden and join the session; it is handed over to the newest of them that draws with every page
- * resident (`handOver`), the row it leaves parked in the same write. A page that rebuilds a mesh
- * every frame thus draws, at worst, the one the session joined last.
+ * hidden and join the session; it is handed over to the newest of them that draws with the pages
+ * the camera asks of it resident (`handOver`, `draws`), the row it leaves parked in the same write.
+ * A page that rebuilds a mesh every frame thus draws, at worst, the one the session joined last.
  */
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { clearRootParents, type PlacementRows } from '../../placement/rows/rows.ts'
-import type { PlacementGrowth } from '../../placement/engineSceneUpdates.ts'
+import type { EngineSceneUpdates, PlacementGrowth } from '../../placement/engineSceneUpdates.ts'
 import type { Cut } from './cuts.ts'
 import type { MaterialEntry } from './materials/materials.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
@@ -67,6 +67,13 @@ export type BatchState = {
   refused: (what: string, reason: string) => void
   /** Told when a batch's join settled with meshes waiting in it: a seat pass grows its rows now. */
   landed: () => void
+  /** Told when a mesh drawn from a row takes the rows it moves to: they are written at its pose,
+   *  hidden — the camera's cut walks them at it for the pages its view asks (`webgpuSourceAsked`). */
+  hidden: (mesh: Mesh, seat: Seat) => void
+  /** Told when a row a mesh moved to is let go before its hand-over to it — the mesh went back,
+   *  left, or was handed over to a newer row —: the camera's cut walks it no more, and a mesh that
+   *  takes it again is asked for anew (`EngineSceneUpdates.sourceLetGo`). */
+  released: (seat: Seat) => void
   /** The batches the session refused and said, until the next opening. */
   refusals: Set<Batch>
   /** The batches handed to the session, not yet taken or refused. */
@@ -141,11 +148,13 @@ function unwear(state: BatchState, mesh: Mesh, batch: Batch, handedOff = false) 
   else if (handedOff) state.emptied.add(batch)
 }
 
-/** `mesh` lets go of `seats`: it wears their batches no more, their rows parked. */
+/** `mesh` lets go of `seats`, rows it moved to: it wears their batches no more, their rows parked,
+ *  each taken told (`BatchState.released`). */
 function letGo(state: BatchState, mesh: Mesh, seats: readonly Seat[], handedOff = false) {
   for (const seat of seats) {
     unwear(state, mesh, seat.batch, handedOff)
     park(state, mesh, seat)
+    if (seat.row >= 0) state.released(seat)
   }
 }
 
@@ -160,7 +169,7 @@ function leave(state: BatchState, mesh: Mesh, handedOff = false) {
 const NO_MOVES: readonly Next[] = []
 
 /** The seats `mesh` moved to since the one it is drawn from, oldest first. */
-const movesOf = (state: BatchState, mesh: Mesh) => state.next.get(mesh) ?? NO_MOVES
+export const movesOf = (state: BatchState, mesh: Mesh) => state.next.get(mesh) ?? NO_MOVES
 
 /** `mesh`'s seat in `batch`, which it wears: the one it moves to there, else the one it is drawn
  *  from. */
@@ -191,10 +200,10 @@ function moveTo(state: BatchState, mesh: Mesh, at: number) {
 
 /**
  * Seats `mesh` in `batch`. A mesh drawn from a row draws from it still: its rows in `batch` are
- * taken hidden, and it is handed over once they draw (`handOver`); one back on a batch it is drawn
- * from or moves to lets go of those it moved to after it. True for a new row whose matrix needs
- * writing; false when waiting, moving or already seated. Rereading dynamic geometry does not move
- * its pose (#573).
+ * taken hidden, written at its pose (`BatchState.hidden`), and it is handed over once they draw
+ * (`handOver`); one back on a batch it is drawn from or moves to lets go of those it moved to after
+ * it. True for a new row whose matrix needs writing; false when waiting, moving or already seated.
+ * Rereading dynamic geometry does not move its pose (#573).
  */
 export function seatOn(state: BatchState, mesh: Mesh, batch: Batch) {
   const drawn = state.seats.get(mesh)
@@ -210,6 +219,7 @@ export function seatOn(state: BatchState, mesh: Mesh, batch: Batch) {
     const moving = state.next.get(mesh)
     if (moving) moving.push(seat)
     else state.next.set(mesh, [seat])
+    if (seat.row >= 0) state.hidden(mesh, seat)
     return false
   }
   leave(state, mesh)
@@ -231,17 +241,29 @@ export function unseat(state: BatchState, mesh: Mesh) {
 const waitsOnPages = (state: BatchState, { batch, row }: Seat) =>
   row >= 0 && !!batch.rows && !state.refusals.has(batch)
 
+/** Whether `mesh` moves to a seat that waits on its pages (`waitsOnPages`): a hand-over a frame or
+ *  a wait for the world's image moves on (`handOver`). */
+export const waitsOnHandOver = (state: BatchState, mesh: Mesh) =>
+  movesOf(state, mesh).some((seat) => waitsOnPages(state, seat))
+
 /** Whether `seat`, one a mesh moves to, draws now: waiting on its pages (`waitsOnPages`), drawn
- *  with every one resident — `resident`; at once on a session that cannot tell —, or waited on
- *  them `LIVE_MS`, `dt` more counted. */
+ *  with every page the camera's last readback asks of it resident, under the view in place —
+ *  `asked`, which lists it for the camera's cut to walk —; under a view the camera has left since,
+ *  or on a session that cannot tell the pages asked, with every page resident — `resident`; at once
+ *  on a session that cannot tell —; or once it waited `LIVE_MS`, `dt` more counted. */
 function draws(
   state: BatchState,
   seat: Next,
   resident: PlacementGrowth['sourceResident'],
   dt: number,
+  asked?: EngineSceneUpdates['sourceAsked'],
 ) {
   if (!waitsOnPages(state, seat)) return false
-  return !resident || resident(seat.batch.rows!, seat.row) || (seat.waited += dt) >= LIVE_MS
+  const rows = seat.batch.rows!
+  const pages = asked?.(rows, seat.row)
+  if (pages === 'asked') return true
+  if (pages !== 'waiting' && (!resident || resident(rows, seat.row))) return true
+  return (seat.waited += dt) >= LIVE_MS
 }
 
 /** How far `mesh` draws from the seat it is drawn from (`Arrival`): coming while it waits on a
@@ -272,11 +294,12 @@ export function handOver(
   seated: (mesh: Mesh) => void,
   resident: PlacementGrowth['sourceResident'],
   dt: number,
+  asked?: EngineSceneUpdates['sourceAsked'],
 ) {
   let waiting = false
   for (const [mesh, moves] of state.next) {
     let at = moves.length - 1
-    while (at >= 0 && !draws(state, moves[at], resident, dt)) at--
+    while (at >= 0 && !draws(state, moves[at], resident, dt, asked)) at--
     if (at >= 0) {
       moveTo(state, mesh, at)
       seated(mesh)

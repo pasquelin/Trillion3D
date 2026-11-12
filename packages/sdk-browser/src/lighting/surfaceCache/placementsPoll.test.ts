@@ -1,5 +1,6 @@
 // The poll of the surface cache's placements (`placements.ts`): due only when what it reads moved — a root, a
-// surface, a channel, the rays' tracing —; where roots alone were written, see `placementsWritten.test.ts`.
+// surface, a channel, the rays' tracing —, a surface written in place telling its placement what it wears; where
+// roots alone were written, see `placementsWritten.test.ts`.
 import test, { afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import type { CardRoot } from './placements.ts'
@@ -44,6 +45,44 @@ test('a surface written through its home makes the next sync walk the placements
   worn.hidden = false
   placements.sync(cache, roots, 0, () => 1, true, 0)
   assert.equal(cache.placements.size, 0, 'the write was heard once: no walk since')
+})
+
+test('a surface written in place tells its placement what it wears now: glass made opaque, a lamp too small lit', () => {
+  const cache = cacheOf()
+  const placements = placementsOf([])
+  const glass = { version: 0, transparent: true, emissive: [0, 0, 0] }
+  const lamp = { version: 0, transparent: false, emissive: [0, 0, 0] }
+  // A box of 8 centimetres: under the least face a card takes (`surfaceCacheMeshCardsMinSize`), over an emissive one's.
+  const small = Float64Array.of(-0.04, -0.04, -0.04, 0.04, 0.04, 0.04)
+  const roots: CardRoot[] = [
+    { ...root(0, true), worn: { surface: glass } },
+    { ...root(5, true), localBox: small, worn: { surface: lamp } },
+  ]
+  const told = () => {
+    placements.sync(cache, roots, 0, () => 1, true, 0)
+    return [...cache.placements.values()].map((held) => [held.opaqueOrMasked, held.emissive])
+  }
+  assert.deepEqual(
+    told(),
+    [[false, false]],
+    'the glass, translucent; the dark lamp too small to follow',
+  )
+  const { version } = placements
+  glass.transparent = false
+  surfaceWritten(glass as unknown as PageSurface)
+  assert.deepEqual(told(), [[true, false]], 'the glass made opaque')
+  assert.equal(placements.version, version, 'the same placements held')
+  lamp.emissive = [1, 1, 1]
+  surfaceWritten(lamp as unknown as PageSurface)
+  assert.deepEqual(
+    told(),
+    [
+      [true, false],
+      [true, true],
+    ],
+    'the lamp lit, followed',
+  )
+  assert.ok(placements.version > version, 'one more placement held: the version moved')
 })
 
 test('lighting channels are read again when their count moves, and only then', () => {

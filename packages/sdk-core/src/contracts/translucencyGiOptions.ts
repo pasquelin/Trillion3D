@@ -77,39 +77,158 @@ const TRANSLUCENCY_GI_LIGHTING_DATA_FORMATS = ['global', 'r11g11b10', 'rgba16', 
  *  `translucencyGiTemporalHistoryWeight`, 0.9 — the share of the history kept;
  *  `translucencyGiTemporalMaxRayDirections`, 8 — the turns the cone directions take before they come round. */
 export const TRANSLUCENCY_GI_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('translucencyGi', true),
-    flag('translucencyGiTraceFromVolume', true),
-    gatedFlag('translucencyGiHardwareRayTracing', true, 'rayTracingEnable'),
-    flag('translucencyGiRadianceCache', true),
-    flag('translucencyGiShareRadianceCacheWithOpaque', false),
-    count('translucencyGiRadianceCacheClipmapBias', 3, 0),
-    positive('translucencyGiRadianceCacheClipmapWorldExtent', 25),
-    number('translucencyGiRadianceCacheClipmapDistributionBase', 2, atLeast(1)),
-    integer('translucencyGiRadianceCacheGridResolution', 24, [1, 256]),
-    integer('translucencyGiRadianceCacheProbeResolution', 8, [8, 64]),
-    integer('translucencyGiRadianceCacheNumMipmaps', 3, [1, 3]),
-    count('translucencyGiRadianceCacheNumProbesToTraceBudget', 100, 1),
-    integer('translucencyGiRadianceCacheProbeAtlasResolutionInProbes', 128, [1, 255]),
-    nonNegative('translucencyGiRadianceCacheReprojectionRadiusScale', 10),
-    choice('translucencyGiLightingDataFormat', 'rgba16', TRANSLUCENCY_GI_LIGHTING_DATA_FORMATS),
-    integer('translucencyGiGridPixelSize', 32, [1, 1024]),
-    number('translucencyGiGridDistributionLogZScale', 1, atLeast(1e-6)),
-    nonNegative('translucencyGiGridDistributionLogZOffset', 1),
-    number('translucencyGiGridDistributionZScale', 4, atLeast(0.01)),
-    number('translucencyGiEndDistance', 80, [0.01, 1000]),
-    integer('translucencyGiTracingResolution', 3, [1, 16]),
-    nonNegative('translucencyGiMaxRayIntensity', 20),
-    number('translucencyGiGridCenterOffsetFromDepthBuffer', 0.5, atLeast(-1)),
-    nonNegative('translucencyGiOffsetThresholdToAcceptDepthBufferOffset', 1),
-    flag('translucencyGiSpatialFilter', true),
-    count('translucencyGiSpatialFilterSampleCount', 3, 1),
-    number('translucencyGiSpatialFilterStandardDeviation', 5, atLeast(0.1)),
-    flag('translucencyGiTemporalReprojection', true),
-    flag('translucencyGiTemporalJitter', true),
-    number('translucencyGiTemporalHistoryWeight', 0.9, [0, 1]),
-    count('translucencyGiTemporalMaxRayDirections', 8, 1),
-  ] as const))()
+  rulesOf({
+    /** Whether the translucency global illumination volume is made each image: a grid of cells
+     *  fitted to the view whose indirect light see-through surfaces (blend, water, transmission)
+     *  read with one fetch. true by default. @defaultValue true */
+    translucencyGi: flag('translucencyGi', true),
+    /** Whether each cell marches the global distance field before it reads the radiance cache; true
+     *  by default. @defaultValue true */
+    translucencyGiTraceFromVolume: flag('translucencyGiTraceFromVolume', true),
+    /** Whether the cones of the cells are cast through the scene's triangles (where the scene has
+     *  acceleration structures, once the program is compiled) instead of marched through the global
+     *  distance field; true by default. @defaultValue true */
+    translucencyGiHardwareRayTracing: gatedFlag(
+      'translucencyGiHardwareRayTracing',
+      true,
+      'rayTracingEnable',
+    ),
+    /** Whether the cells read a radiance cache for the light the march leaves; true by default.
+     *  @defaultValue true */
+    translucencyGiRadianceCache: flag('translucencyGiRadianceCache', true),
+    /** Whether the volume reads the world's radiance cache (the screen probes' cache) instead of
+     *  one of its own; false by default. @defaultValue false */
+    translucencyGiShareRadianceCacheWithOpaque: flag(
+      'translucencyGiShareRadianceCacheWithOpaque',
+      false,
+    ),
+    /** Cascades, a whole number from 0; 3 by default. Takes a whole number of at least 0.
+     *  @defaultValue 3 */
+    translucencyGiRadianceCacheClipmapBias: count('translucencyGiRadianceCacheClipmapBias', 3, 0),
+    /** Metres, above 0; 25 by default (2500 centimetres in the reference). Takes a finite number
+     *  above 0. @defaultValue 25 */
+    translucencyGiRadianceCacheClipmapWorldExtent: positive(
+      'translucencyGiRadianceCacheClipmapWorldExtent',
+      25,
+    ),
+    /** From 1; 2 by default. Takes a number of at least 1. @defaultValue 2 */
+    translucencyGiRadianceCacheClipmapDistributionBase: number(
+      'translucencyGiRadianceCacheClipmapDistributionBase',
+      2,
+      atLeast(1),
+    ),
+    /** Whole number from 1 to 256; 24 by default. Takes a whole number from 1 to 256. @defaultValue
+     *  24 */
+    translucencyGiRadianceCacheGridResolution: integer(
+      'translucencyGiRadianceCacheGridResolution',
+      24,
+      [1, 256],
+    ),
+    /** Whole number from 8 to 64; 8 by default. Takes a whole number from 8 to 64. @defaultValue
+     *  8 */
+    translucencyGiRadianceCacheProbeResolution: integer(
+      'translucencyGiRadianceCacheProbeResolution',
+      8,
+      [8, 64],
+    ),
+    /** Whole number from 1 to 3; 3 by default. Takes a whole number from 1 to 3. @defaultValue 3 */
+    translucencyGiRadianceCacheNumMipmaps: integer(
+      'translucencyGiRadianceCacheNumMipmaps',
+      3,
+      [1, 3],
+    ),
+    /** Whole number from 1; 100 by default. Takes a whole number of at least 1. @defaultValue
+     *  100 */
+    translucencyGiRadianceCacheNumProbesToTraceBudget: count(
+      'translucencyGiRadianceCacheNumProbesToTraceBudget',
+      100,
+      1,
+    ),
+    /** Whole number from 1 to 255; 128 by default. Takes a whole number from 1 to 255.
+     *  @defaultValue 128 */
+    translucencyGiRadianceCacheProbeAtlasResolutionInProbes: integer(
+      'translucencyGiRadianceCacheProbeAtlasResolutionInProbes',
+      128,
+      [1, 255],
+    ),
+    /** From 0; 10 by default. Takes a finite number of at least 0. @defaultValue 10 */
+    translucencyGiRadianceCacheReprojectionRadiusScale: nonNegative(
+      'translucencyGiRadianceCacheReprojectionRadiusScale',
+      10,
+    ),
+    /** One of global, r11g11b10, rgba16 or rgba32; rgba16 by default (global follows
+     *  lightingDataFormat). Takes one of 'global', 'r11g11b10', 'rgba16', 'rgba32'. @defaultValue
+     *  "rgba16" */
+    translucencyGiLightingDataFormat: choice(
+      'translucencyGiLightingDataFormat',
+      'rgba16',
+      TRANSLUCENCY_GI_LIGHTING_DATA_FORMATS,
+    ),
+    /** Pixels, a whole number from 1 to 1024; 32 by default. Takes a whole number from 1 to 1024.
+     *  @defaultValue 32 */
+    translucencyGiGridPixelSize: integer('translucencyGiGridPixelSize', 32, [1, 1024]),
+    /** Per metre, above 0; 1 by default (0.01 per centimetre). Takes a number of at least 0.000001.
+     *  @defaultValue 1 */
+    translucencyGiGridDistributionLogZScale: number(
+      'translucencyGiGridDistributionLogZScale',
+      1,
+      atLeast(1e-6),
+    ),
+    /** From 0; 1 by default. Takes a finite number of at least 0. @defaultValue 1 */
+    translucencyGiGridDistributionLogZOffset: nonNegative(
+      'translucencyGiGridDistributionLogZOffset',
+      1,
+    ),
+    /** Slices per doubling of the depth, above 0; 4 by default. Takes a number of at least 0.01.
+     *  @defaultValue 4 */
+    translucencyGiGridDistributionZScale: number(
+      'translucencyGiGridDistributionZScale',
+      4,
+      atLeast(0.01),
+    ),
+    /** Metres from the camera, 0.01 to 1000; 80 by default. Takes a number from 0.01 to 1000.
+     *  @defaultValue 80 */
+    translucencyGiEndDistance: number('translucencyGiEndDistance', 80, [0.01, 1000]),
+    /** Whole number from 1 to 16; 3 by default. Takes a whole number from 1 to 16. @defaultValue
+     *  3 */
+    translucencyGiTracingResolution: integer('translucencyGiTracingResolution', 3, [1, 16]),
+    /** From 0; 20 by default. Takes a finite number of at least 0. @defaultValue 20 */
+    translucencyGiMaxRayIntensity: nonNegative('translucencyGiMaxRayIntensity', 20),
+    /** Cells, from -1; 0.5 by default. Takes a number of at least -1. @defaultValue 0.5 */
+    translucencyGiGridCenterOffsetFromDepthBuffer: number(
+      'translucencyGiGridCenterOffsetFromDepthBuffer',
+      0.5,
+      atLeast(-1),
+    ),
+    /** Cells, from 0; 1 by default. Takes a finite number of at least 0. @defaultValue 1 */
+    translucencyGiOffsetThresholdToAcceptDepthBufferOffset: nonNegative(
+      'translucencyGiOffsetThresholdToAcceptDepthBufferOffset',
+      1,
+    ),
+    /** Whether the cones light is filtered along the three axes of the grid; true by default.
+     *  @defaultValue true */
+    translucencyGiSpatialFilter: flag('translucencyGiSpatialFilter', true),
+    /** Cells either side of the filter centre, a whole number from 1; 3 by default (a 7 tap
+     *  filter). Takes a whole number of at least 1. @defaultValue 3 */
+    translucencyGiSpatialFilterSampleCount: count('translucencyGiSpatialFilterSampleCount', 3, 1),
+    /** Cells, from 0.1; 5 by default. Takes a number of at least 0.1. @defaultValue 5 */
+    translucencyGiSpatialFilterStandardDeviation: number(
+      'translucencyGiSpatialFilterStandardDeviation',
+      5,
+      atLeast(0.1),
+    ),
+    /** Whether the volume is blended with the volume of the image before, reprojected; true by
+     *  default. @defaultValue true */
+    translucencyGiTemporalReprojection: flag('translucencyGiTemporalReprojection', true),
+    /** Whether the point of a cell the light is traced from, and the cone directions, turn from one
+     *  image to the next so the history averages them; true by default. @defaultValue true */
+    translucencyGiTemporalJitter: flag('translucencyGiTemporalJitter', true),
+    /** Share of the history kept each image, 0 to 1; 0.9 by default. Takes a number from 0 to 1.
+     *  @defaultValue 0.9 */
+    translucencyGiTemporalHistoryWeight: number('translucencyGiTemporalHistoryWeight', 0.9, [0, 1]),
+    /** Whole number from 1; 8 by default. Takes a whole number of at least 1. @defaultValue 8 */
+    translucencyGiTemporalMaxRayDirections: count('translucencyGiTemporalMaxRayDirections', 8, 1),
+  }))()
 /** What each quality preset writes over the defaults, the reference's own scalability rows of this volume: the second level (`balanced`) makes
  *  cells of 128 pixels, marches no distance field from them, filters nothing and shares the world's probes' cache; the third (`fine`) cells of
  *  64 pixels, no march, and a cache of its own of 70 probes traced an image; the fourth (`max`) is the defaults, cells of 32 pixels with the

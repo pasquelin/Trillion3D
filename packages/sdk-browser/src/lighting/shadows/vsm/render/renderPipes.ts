@@ -73,7 +73,8 @@ import { shadowPageComputeEntries } from '../../casters/pageGroup.ts'
 import { hasSubgroups } from '../../../../gpu/core/subgroups.ts'
 import type { AtlasRaster } from '../../classic/atlas/atlasRaster.ts'
 import { ATLAS_RASTER_BINDING } from '../../classic/atlas/atlasTileWgsl.ts'
-import type { RasterTables, RenderListGroups } from './renderEncode.ts'
+import type { RasterTables, RenderListGroups, VsmRasterWork } from './renderEncode.ts'
+import type { VsmRenderStats } from './renderPass.ts'
 import type { VsmListName } from './renderLists.ts'
 import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 
@@ -160,6 +161,19 @@ export function vsmRenderComputePipes(device: GPUDevice, layout: VsmLayout) {
   }
 }
 type VsmRenderKernels = ReturnType<typeof vsmRenderComputePipes>
+
+/** The candidates' pipe of a session that draws copies of models' instances (`copies`,
+ *  `vsmRenderCandidatesWgsl`): asked of a device by the first frame that binds copies' records alone,
+ *  its group 1 the same as the plain one's. */
+export const vsmRenderCandidatesCopiesPipe = oncePerDevice((device: GPUDevice) =>
+  vsmComputePipe(
+    device,
+    `${RENDER_LABEL}.candidatesCopies`,
+    vsmRenderCandidatesWgsl(true),
+    VSM_RENDER_CASTERS_ENTRY,
+    [vsmCandidatesEntries(true), vsmCandidatesWorldEntries()],
+  ),
+)
 
 /** What a raster pipeline is made for: the raster's text of a layout and, asked the first time a
  *  table holds a voxel row, its voxel rows' text (`renderVoxelWgsl.ts`), on the shadow page group. */
@@ -392,6 +406,10 @@ export interface VsmRenderContext extends VsmRenderKernels {
   tables: VsmPerFrameSet<RasterTables>
   /** The candidates' group over the camera cut's world switch (`vsmWorldGroup`). */
   world: HeldGroup
+  /** What its raster works with at a frame (`vsmRasterWork`) and what a frame's raster said
+   *  (`encodeVsmRender`), made at its first frame and written again at each. */
+  work?: VsmRasterWork
+  stats?: VsmRenderStats
 }
 
 /** The pass labels of the raster and view pass `p`'s parameter offset in `slots`: made once for

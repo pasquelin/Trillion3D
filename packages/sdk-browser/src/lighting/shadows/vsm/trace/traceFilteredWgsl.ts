@@ -1,7 +1,7 @@
 /**
  * THE FILTERED READ OF A LIGHT WITH NO RAY (`VsmProjectionView.traceRays` 0, the trace's
- * `vsmTraceLight`): the shadow three.js draws with its soft filter (`PCFSoftShadowMap`), a
- * deliberate departure from the reference, whose light of no ray takes one unfiltered tap. The
+ * `vsmTraceLight`): a soft percentage-closer filter, a deliberate departure from the reference,
+ * whose light of no ray takes one unfiltered tap. The
  * 4 by 4 texels around the receiver's point in its map, weighted by a 3 by 3 box drawn bilinearly
  * ((1 − f, 1, 1, f) on each axis, f the point's place between texel centres, over 9): the share
  * moves smoothly with the point, so a map's texel steps, stretched along a grazing light, never
@@ -19,12 +19,16 @@
  * sun's depth and UV a unit of distance, a local map's at the receiver's distance from its light. The occluder distance
  * is the mean of the blocked texels' depths, weighted as they are.
  *
- * THE EDGE TEST (a host that binds the pool's edge bounds, `../edgeBoundsWgsl.ts`: the projection's passes). Only the
- * pixels on a shadow's edge need the filter: before any tap, the window is compared through the bounds of the 4×4 tiles
- * its texels lie in (`vsmPcfEdge`). Where every texel it reads compares lit, the share is 1 without a tap; where every
+ * THE EDGE TEST OF A SUN'S WINDOW (a host that binds the pool's edge bounds, `../edgeBoundsWgsl.ts`, and traces suns: the
+ * projection's suns' passes, a blended surface's trace on a device that grants it, `../../../direct/shadowTraceWgsl.ts`).
+ * Only the pixels on a shadow's edge need the filter: before any tap, the window is compared through the bounds of the 4×4
+ * tiles its texels lie in (`vsmPcfEdge`). Where every texel it reads compares lit, the share is 1 without a tap; where every
  * one compares blocked, the weights are summed as the taps sum them without a read — for a receiver whose share alone is
  * read, the occluder's distance being the taps' alone. The test is conservative: it answers only what the taps answer, to
- * the bit, and leaves every other window to them.
+ * the bit, and leaves every other window to them. A local light's window is the taps' at once, whatever the host: its
+ * windows, receivers near their light and often lit at a grazing angle, are seldom decided, and the test read before each
+ * one's taps cost the open world's eight lamps more than it saved (`vsm.projection` on its pebble bed, 10.8 → 12.5 ms); the
+ * bounds are built for a sun's pages alone (`SELECT_EDGES`, `../physicalPagesWgsl.ts`).
  */
 import { type WgslDecl, wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { perspectiveDivide } from '../../../../../../math/src/wgsl/projection.ts'
@@ -57,8 +61,10 @@ const VSM_PCF_EDGE_ROUNDING:f32=${wgslF32(VSM_PCF_EDGE_ROUNDING)};
  *  compares lit; \`VSM_PCF_UMBRA\` (asked by \`umbra\`) where the farthest of each lies over the plane's greatest, so that every
  *  texel compares blocked; \`VSM_PCF_TAPS\` otherwise. The texels are the taps' own, held inside the map; their pages are read
  *  as the taps read them (\`vsmPageKept\`), and one not mapped at the window's level or mip — none, or a coarser one in its
- *  place, whose texels, depths and lift are others — leaves the window to the taps. */
+ *  place, whose texels, depths and lift are others — leaves the window to the taps. A local map's window is left to them
+ *  before any read: no bound of its pages is built. */
 fn vsmPcfEdge(ray:ptr<function,VsmRay>,h:VsmHandle,point:vec3f,slope:vec2f,position:vec2f,size:f32,halfClimb:f32,umbra:bool)->u32{
+ if(!(*ray).clipmap){return VSM_PCF_TAPS;}
  let last=vec2i(i32(size)-1);
  let first=vec2i(floor(position))-1;
  let lo=clamp(first,vec2i(0),last);
@@ -194,7 +200,7 @@ fn vsmLocalFiltered(m:VsmLightMap,rayStart:f32,normal:vec3f,sceneDepth:f32,share
 `
 
 /** The sun's and a local light's filtered reads, sampling the pages of `pool`; `visualize` as the ray's (`vsmTraceRayWgsl`);
- *  with `edge`, the host binds the pool's edge bounds and the window takes the edge test (`vsmPcfEdge`). */
+ *  with `edge`, the host binds the pool's edge bounds and a sun's window takes the edge test (`vsmPcfEdge`). */
 export const vsmTraceFilteredWgsl = (pool: WgslDecl, visualize = false, edge = false) =>
   wgslBlock(
     `vsmTraceFilteredWgsl(${visualize ? 'visualize, ' : ''}${edge ? 'edge' : 'taps'})`,

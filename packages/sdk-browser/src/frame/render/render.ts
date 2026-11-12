@@ -2,6 +2,8 @@ import { blueNoiseLanded } from '../../gpu/noise/blueNoiseTextures.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import { renderGpuCut } from './gpuCut.ts'
+import { shadowsFollowSurfaces } from '../../lighting/shadows/casters/followChanges.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { uploadWorlds } from './worldUpload.ts'
 import { holdWebgpuFrame } from '../loop/hold.ts'
 import { countMainImage, taaRuns } from '../backend/state/renderScale.ts'
@@ -9,7 +11,8 @@ import { advanceImageNumber } from '../loop/imageNumber.ts'
 import { followFirstImage } from '../loop/firstImage.ts'
 import { requestFrameTargets } from '../prepare/targetGrant.ts'
 import { refreshBlendScene } from '../../blend/sceneRefresh.ts'
-import { followBlendScene } from '../../blend/resources.ts'
+import { copyFadesOf } from './placementTables.ts'
+import { followBlendScene, followsItemLayout, mountBlendResources } from '../../blend/resources.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { followLiveTextures } from '../io/memory.ts'
 import { followFeedback } from '../prepare/feedbackVariant.ts'
@@ -116,6 +119,17 @@ function enterImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number |
   return gpuDevice
 }
 
+/** The surfaces whose rows took the values a write in place held them from
+ *  (`MaterialTable.followReleased`): the scene moves in place now, as at a material written
+ *  (`../io/refreshMaterials.ts`) — the write moved it while the rows still drew the values they
+ *  wore —, so what follows the scene's revision draws them anew: a path traced image starts over,
+ *  never mixing in samples of the values they wore. The shadow pages over their clusters cut them
+ *  as they now are. */
+function heldValuesTaken(rt: WebgpuPagesRuntime, surfaces: ReadonlySet<object>) {
+  rt.run.gate.movedInPlace(CAUSE.materialChanged)
+  shadowsFollowSurfaces(rt, surfaces)
+}
+
 /** The scene inputs followed before the hold: the atlases' records, the surfaces' records, the
  *  live textures, the feedback output and the pipelines asked. */
 function followSceneInputs(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
@@ -135,6 +149,9 @@ function followSceneInputs(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
     vis.shadeCensus?.moved()
     followBlendScene(rt, gpuDevice)
   }
+  // A surface whose rows took the values a write in place held them from, once the classes they
+  // move into landed (`materialHold.ts`): the scene moved in place now (`heldValuesTaken`).
+  vis.materialTable.followReleased(heldValuesTaken, rt)
   followLiveTextures(rt)
   // The shadow settings are the view's quality: a change moves the view's revision before the hold.
   followShadowSettings(rt)
@@ -162,10 +179,8 @@ function drawFrameInputs(
   pixelError: number,
   cam: WebgpuPagesRuntime['run']['gate']['cam'],
 ) {
-  const { run, gpu, blendState } = rt,
+  const { run, blendState } = rt,
     marks = rt.timing.marks
-  // This frame is drawn: the canvas holds its display colour only once the frame presents it.
-  gpu.presenter?.forget()
   run.diagnosticPixelError = pixelError
   // Nothing is held by default: only adoption of an already-read readback declares it, and every
   // path that does not go through it — a pending image, a view's first cut — remakes everything.
@@ -179,9 +194,20 @@ function drawFrameInputs(
   marks.blendStart = cpuNow()
   // A transparent item READS the world matrix of its source mesh: nothing is to be copied. Only
   // its world box, which is a computation, is remade — and only when the scene has changed matrices.
-  if ((worldsMoved || blendState.proxiesMoved) && gpuDevice) {
-    // A blended row turned to draw as its HLOD 0 actor or back writes its items' flags too.
+  // A blended row turned to draw as its HLOD 0 actor or back writes its items' flags too, and a
+  // copy's random number or fade its words (`writeItemCopy`).
+  const fades = copyFadesOf(rt)
+  // The records laid out again for the programs in place where those read the other layout: a graph
+  // that reads what a copy carries joined, or left (`blendItemWords`).
+  if (gpuDevice && followsItemLayout(rt)) {
+    blendState.copyFades = fades
+    mountBlendResources(rt, gpuDevice)
+  } else if (
+    (worldsMoved || blendState.proxiesMoved || fades !== blendState.copyFades) &&
+    gpuDevice
+  ) {
     blendState.proxiesMoved = false
+    blendState.copyFades = fades
     // Records, boxes and the plan follow the scene, not the camera: it is here, and nowhere in
     // the image, that the transparent list is walked again — its poses alone while no material
     // moved (`refreshBlendScene`).

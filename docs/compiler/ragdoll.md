@@ -19,6 +19,16 @@ over the skinned vertices, then a few over the bones; the runtime reads it once,
    (`Σ wᵢ · world(jointᵢ) · inverseBindᵢ · v`) and counts for the bone of its largest weight
    (`vertexWeight: "any"`: every bone weighting it), as Unreal's `CalcBoneVertInfos`. No published
    node skinned: nothing is read or walked.
+   A joint whose rest pose is its bind pose but for the rounding of the file's `f32` numbers
+   leaves its vertices exactly where the file has them: its skinning matrix is taken for the
+   identity when it moves no point of the figure, along any axis, farther than that rounding can —
+   16 `f32` epsilons of the farthest joint's distance from the origin for the bind, and as many
+   again for each node from the root down to the joint; with every joint at the origin, where that
+   distance is zero, its turn alone is held to as many epsilons, unscaled. For a joint five nodes
+   deep that is about 20 µm in a human standing at the origin and about a millimetre in one
+   modelled 100 m from it, growing with the joint's depth and that distance: a joint posed off its
+   bind by less is read as bound where it stands, one posed farther keeps its offset. A skin with
+   no inverse binds is skinned by its joints' worlds as the file has them.
 2. **The bones that make a part.**
    - By its name, a finger, a thumb, a toe, an eye, the jaw, a clavicle or shoulder, a helper (IK,
      pole, end, socket, weapon) gives its vertices to its parent.

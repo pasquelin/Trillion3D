@@ -20,6 +20,7 @@ import {
   copyPose,
   createFrames,
   localOf,
+  sameNumbers,
   samePose,
   type Frame,
 } from './ragdollFrames.ts'
@@ -69,21 +70,34 @@ function tell(st: PoseState) {
   st.posed.length = 0
 }
 
-/** Reads bone `c`'s node into the animation; whether it moved. A part's bone still holding what
- *  the ragdoll left there is not the animation's: the animation's last stands. One the ragdoll
- *  drew that holds the animation's last again — a clip wrote it over the drawing before the
- *  ragdoll's frame — moved too: the drawing is put back, as Unreal's physics blend runs after the
- *  animation every frame. */
-function readBone({ rig, anim, wrote, written }: PoseState, c: number) {
-  const node = rig.nodes[c],
-    p = node.position.elements,
-    q = node.quaternion.elements,
-    k = rig.partOf[c]
-  const kept = takeScale(anim.at[c], node.scale.elements),
+/** Whether part `k`'s bone still holds the position (`p`) or the turn (`q`) the ragdoll last drew
+ *  there: each on its own — a clip of turns alone writes over the turn and leaves the place. */
+function holdsDrawn({ rig, wrote, written }: PoseState, k: number, field: 'p' | 'q') {
+  const { position, quaternion } = rig.nodes[rig.partAt[k]]
+  return (
+    wrote[k] === 1 &&
+    sameNumbers(written.at[k][field], (field === 'p' ? position : quaternion).elements)
+  )
+}
+
+/** Reads bone `c`'s node into the animation; whether it moved. What a part's bone still holds of
+ *  what the ragdoll left there — its place, its turn — is not the animation's: the animation's
+ *  last stands, of each. One the ragdoll drew that holds the animation's last again — a clip wrote
+ *  it over the drawing before the ragdoll's frame, whole or its turn alone — moved too: the drawing
+ *  is put back, the ragdoll's blend running after the animation every frame. */
+function readBone(st: PoseState, c: number) {
+  const { rig, anim, wrote } = st,
+    node = rig.nodes[c],
+    k = rig.partOf[c],
+    last = anim.at[c]
+  const kept = takeScale(last, node.scale.elements),
     drawn = k >= 0 && wrote[k] === 1
-  if (drawn && samePose(written.at[k], p, q)) return !kept
-  if (samePose(anim.at[c], p, q)) return !kept || drawn
-  copyPose(anim.at[c], p, q)
+  const [place, turn] = drawn ? [holdsDrawn(st, k, 'p'), holdsDrawn(st, k, 'q')] : [false, false]
+  if (place && turn) return !kept
+  const p = place ? last.p : node.position.elements,
+    q = turn ? last.q : node.quaternion.elements
+  if (samePose(last, p, q)) return !kept || drawn
+  copyPose(last, p, q)
   return true
 }
 
@@ -163,34 +177,36 @@ function drawPose(st: PoseState, weights: Float32Array, fromSnapshot: boolean) {
   tell(st)
 }
 
-/** Whether part `k`'s bone still holds what the ragdoll last drew there. */
-function holdsDrawing({ rig, wrote, written }: PoseState, k: number) {
-  const { position, quaternion } = rig.nodes[rig.partAt[k]]
-  return wrote[k] === 1 && samePose(written.at[k], position.elements, quaternion.elements)
-}
-
-/** Every part's bone the ragdoll left holding its own pose goes back to the animation. */
+/** What every part's bone still holds of the ragdoll's own pose — its place, its turn — goes
+ *  back to the animation. */
 function restorePose(st: PoseState) {
   const { rig, anim, wrote, posed } = st
   for (let k = 0; k < rig.partAt.length; k++) {
     const c = rig.partAt[k],
       { position, quaternion } = rig.nodes[c]
-    if (!holdsDrawing(st, k)) continue
-    if (samePose(anim.at[c], position.elements, quaternion.elements)) continue
-    poseQuietly(rig.nodes[c], anim.at[c].p, anim.at[c].q)
+    const p = holdsDrawn(st, k, 'p') ? anim.at[c].p : position.elements,
+      q = holdsDrawn(st, k, 'q') ? anim.at[c].q : quaternion.elements
+    if (sameNumbers(p, position.elements) && sameNumbers(q, quaternion.elements)) continue
+    poseQuietly(rig.nodes[c], p, q)
     posed.push(rig.nodes[c])
   }
   wrote.fill(0)
   tell(st)
 }
 
-/** What the animation holds of each part's bone while it holds the ragdoll's drawing: an action
- *  that binds it then takes that as its rest (`drawOver`). */
+/** What the animation holds of each part's bone — its place, its turn — while that holds the
+ *  ragdoll's drawing: an action that binds it then takes that as its rest (`drawOver`). */
 function heldUnder(st: PoseState) {
   return Array.from(st.rig.partAt, (c, k): HeldUnder => {
     const { p, q } = st.anim.at[c]
     return (field) =>
-      !holdsDrawing(st, k) ? null : field === 'position' ? p : field === 'quaternion' ? q : null
+      field === 'position'
+        ? holdsDrawn(st, k, 'p')
+          ? p
+          : null
+        : field === 'quaternion' && holdsDrawn(st, k, 'q')
+          ? q
+          : null
   })
 }
 

@@ -18,6 +18,7 @@ import { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import { shaderRun } from '../../texture/shaderRun.fixture.ts'
 import { bakeGraph } from './bakeProgram.ts'
 import { BAKE_PRELUDE } from './bakeWgsl.ts'
+import { rand3dPcg16 } from '../noiseHash.fixture.ts'
 
 type Baked = Extract<GraphBakeWire, { drawn: unknown }>
 type Point = { uv0: number[]; uv1: number[]; world: number[]; normal: number[]; colour: number[] }
@@ -48,6 +49,7 @@ function run<T = Shade>(wire: GraphVariantWire, uv: number[], reads: number[][] 
   const entry = `${wire.entry}${name}`
   const program = shaderRun<Record<string, (...args: unknown[]) => T>>(code, [entry], {
     mgNeighbour: [],
+    rand3dPcg16,
     bake_word: (at: number) => [...words.slice(at * 4, at * 4 + 4)],
     graph_texture_size: () => [4, 4],
     graph_texture: (slot: number, at: number[], dx: number[], dy: number[]) => {
@@ -144,6 +146,26 @@ test('what depends on the time or the camera reads its frozen value: the camera 
   assert.deepEqual(near(shade.metallic), [1], 'the pixel normal is the vertex normal')
   const told = baked(g).drawn.frozen.map(({ kind }) => kind)
   assert.ok(told.includes('pixel normal'), told.join())
+})
+
+test('what a copy of a model’s instances carries reads none, as on a mesh that is no copy: a random number of 0, nothing faded', () => {
+  const g = material.graph('surface')
+  g.output('roughness', g.add(g.perInstanceRandom(), g.constant(0.25)))
+  g.output('metallic', g.perInstanceFadeAmount())
+  const shade = run(baked(g).drawn, [0.5, 0.5])
+  assert.deepEqual(near(shade.roughness), [0.25], 'the random number is 0')
+  assert.deepEqual(near(shade.metallic), [1], 'nothing faded')
+})
+
+test('a graph reading a vector noise bakes, its functions the prelude’s', () => {
+  const g = material.graph('surface')
+  g.output('baseColor', g.vectorNoise({ position: g.constant(0.5, 0.5, 0.5) }))
+  const wire = baked(g).drawn
+  assert.ok(wire.code.includes('mgVectorCellnoise('), 'the graph calls it')
+  assert.ok(!wire.code.includes('fn mgVectorCellnoise'), 'declared once, in the prelude')
+  // The hash of the cell the position lies in, the lattice's origin, each word to a unit.
+  const cell = rand3dPcg16([0, 0, 0]).map((word) => word / 65535)
+  assert.deepEqual(near(run(wire, [0.5, 0.5]).baseColor), near(cell), 'that cell’s colour')
 })
 
 test('a graph of closures bakes the one closure its tree folds into, as Unreal bakes a simplified material', () => {

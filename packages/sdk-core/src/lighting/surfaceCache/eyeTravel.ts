@@ -6,7 +6,8 @@ import type { Vec3 } from './cardTypes.ts'
 
 /**
  * THE EYES' ODOMETER, and the answers it keeps until the eyes may have changed them: an image of the surface cache asks
- * again only what the eyes' travel can have changed (`cullPlacements`, `planRequests`, `requests.ts`).
+ * again only what the eyes' travel can have changed (`cullPlacements`, `placementCull.ts`; `planRequests`,
+ * `requests.ts`).
  *
  * A distance from an eye to a box that holds still moves no more than the eye does, and the least over the eyes no
  * more than the eye that moved most. So the odometer adds, at each image, how far the eye that moved most went since
@@ -106,10 +107,10 @@ export function followEyes(
 }
 
 /** The reading an answer true at the reading `travel` has now holds until, the eyes free to travel `room` centimetres
- *  (`roomOf`): whole steps of it, never past `MAX_READING`, which the odometer does not pass; the reading itself where
- *  none is left — the answer holds while no eye moves. `Infinity` for an answer no eye can change. */
+ *  (`roomOf`): whole steps of it, never past `MAX_READING`, which the odometer does not pass — so an answer no eye can
+ *  change is held there too, and counts among those a jump is weighed against (`createWatch`) —; the reading itself
+ *  where none is left — the answer holds while no eye moves. */
 export function heldUntil(travel: EyeTravel, room: number) {
-  if (room === Infinity) return Infinity
   return room > 0
     ? Math.min(travel.reading + Math.floor(room * STEPS_PER_CM), MAX_READING)
     : travel.reading

@@ -28,10 +28,15 @@ import type { BankClock } from '../../world/animation/bankClock.ts'
 /** One skin's clip, sampled: its joints, its frames, where its inverse binds and its keys start
  *  in the pool, in floats, and the rate its keys are sampled at, in frames a second. */
 export type BankBake = {
+  /** The number of joints in the skin. */
   readonly joints: number
+  /** The number of frames in the clip. */
   readonly frames: number
+  /** Where the inverse binds start in the pool, in floats. */
   readonly inverseAt: number
+  /** Where the keys start in the pool, in floats. */
   readonly keysAt: number
+  /** The rate the keys are sampled at, in frames a second. */
   readonly rate: number
 }
 
@@ -39,28 +44,45 @@ export type BankBake = {
  *  rate, the screen size under which it rests, its sampled bounds in its skin frame's space —
  *  `[minX, minY, minZ, maxX, maxY, maxZ]`, scaled as its job asked — and its mesh's rank. */
 export type BankItem = {
+  /** The rank of the bake it plays in the bakes. */
   readonly bake: number
+  /** Whether its track loops. */
   readonly looping: boolean
+  /** The second, in its clip, that it starts from. */
   readonly position: number
+  /** Its play rate, a multiple of the clock's time: 1 plays the clip as sampled. */
   readonly playRate: number
+  /** The screen size under which it rests: 0 takes the run-time setting, negative never rests. */
   readonly minScreenSize: number
+  /** Its sampled bounds in its skin frame's space, `[minX, minY, minZ, maxX, maxY, maxZ]`. */
   readonly bounds: Float64Array
+  /** The rank of its mesh. */
   readonly mesh: number
 }
 
 /** The banks as their file holds them. */
 export type DecodedBanks = {
+  /** Every skin's clip, in the file's order. */
   readonly bakes: readonly BankBake[]
+  /** Every object's play, in the file's order. */
   readonly items: readonly BankItem[]
   /** Every bake's inverse binds and keys, end to end. */
   readonly pool: Float32Array
 }
 
 /** The scene's banks and the clock its tracks play by (`createBankClock`). */
-export type AnimationBanks = DecodedBanks & { readonly clock: BankClock }
+export type AnimationBanks = DecodedBanks & {
+  /** The clock the tracks play by, made by `createBankClock`. */
+  readonly clock: BankClock
+}
 
 /** A bank's track of `item` as a placement plays it: the banks, and the item's rank in them. */
-export type BankTrack = { readonly banks: AnimationBanks; readonly item: number }
+export type BankTrack = {
+  /** The banks the item is in. */
+  readonly banks: AnimationBanks
+  /** The item's rank in those banks. */
+  readonly item: number
+}
 
 /** Each banks' tracks, by item, made on first ask (`bankTrack`). */
 const tracksOf = new WeakMap<AnimationBanks, BankTrack[]>()

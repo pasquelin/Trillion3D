@@ -1,12 +1,19 @@
 # Live material values
 
 A material written on `color`, `emissive`, `emissiveIntensity`, `metalness`, `roughness` or
-`opacity` repaints in place, opaque or blended, session kept. A change it cannot hold in place
+`opacity` repaints in place, opaque or blended, session kept. A value written in place that moves
+the surface into a shading program the session has not compiled yet (a cutoff set, a displacement
+turned on, another shading model) draws it as it was — that program and its values —
+until the new one compiled off the thread, then as it is now: no image waits on the compile, and
+none draws a program over values it does not read. Every mesh wearing the material, its vertex
+coloured, flat or two-sided ones among them, moves at once, and a mesh that joins wearing it
+meanwhile enters once it moved. A change it cannot hold in place
 (texture, kind, side, transparency, values another material object shares) is copy-on-write: the
 copy is a new material, and meshes wearing it join the running session; the session is never
 reopened for it. A mesh given another material or geometry is drawn as it was until the session
-draws it anew with every page resident, then as it is now, in the same image: no image shows it
-missing or twice (at most thirty seconds of images: a mesh whose pages never all fit is then drawn
+draws it anew with every page its view asks resident (every page while the camera keeps moving),
+then as it is now, in the same image: no image shows it missing or twice (at most thirty seconds
+of images: a mesh whose pages never all fit is then drawn
 as the session can). `world.diagnostic.sessions` counts sessions a world opened: one, unless the
 device was lost or an option changed (`session-reopen`, `cause`).
 

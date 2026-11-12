@@ -17,9 +17,31 @@
   perspective, a reach in orthographic), as Unreal reads its hit proxies around the pointer: a lamp
   body's outline taken a few pixels off; `normal` facing the ray; a point is hit on its dot, as wide
   as its material's `size`.
+- `{ guides: true }`, or a list of guide handles, meets `world.guides` too, on the CPU at once, as
+  the view draws them — at a canvas point alone, a `Ray` passing them by: the guide under the point
+  (a face the ray meets, a line or a dot within half its width), else the one nearest it within
+  `linePixels` CSS pixels of its drawn edge, as Unreal reads its hit proxies around the pointer. One
+  of the foreground answers before anything of the scene, and no ray is traced; one of the scene's
+  layer answers where it stands nearer along the ray than what the scene draws there. A hidden
+  guide, one drawn for another camera's views (`camera`) or another world's, is never met; nor
+  is one past `reach`. The hit is then a `GuideIntersection`: `guide` (the handle), `object` (the
+  node of the object `guides.add` drew whose mesh was met, `null` for `lines` and `points`),
+  `index` (the segment, dot or triangle met), `point` and `distance`. Paid when asked, never per
+  frame; a guide whose box stands farther than the tolerance is passed by unread.
+- `{ view }`, a view the world added (`world.addView`), reads the canvas point in its rectangle
+  through its camera and measures every pixel there (`linePixels`, `guides`): each of four views
+  on one canvas picks in its own. The world's main view unset.
+
+```js
+// Bones drawn as guides, picked at a click in whichever view of the quad it falls in.
+const at = { x: e.offsetX, y: e.offsetY }
+const hit = await world.raycast(at, { view, guides: bones, linePixels: 8 })
+if (hit && 'guide' in hit) select(boneOfGuide.get(hit.guide))
+```
+
 - Sprites, hidden objects and `helper` marks are passed by (`{ helpers: true }` meets marks).
   `{ objects }` limits the subtrees, `{ skip }` passes subtrees by, `{ reach }` bounds the distance
-  (0 or more, `INVALID_RAYCAST_REACH` else).
+  (a number of 0 or more, `INVALID_RAYCAST_REACH` else, as `world.raycastNow` reads its own).
   A loaded model counts one placement at a time, through the model or any node holding it: skipping
   the player's Hero still meets a decor Hero of the same manifest. A node inside a loaded model
   (`model.getObjectByName`, `model.bone`) names what it and its subtree place in that placement:
@@ -55,6 +77,71 @@
   the picture; one on the bars is left alone by the control. A cine camera keeps its film's shape by
   default ([sequencer](../sequencer.md#cine-camera)).
 
+## At once: a model's surface
+
+`world.raycast` answers once the GPU drew the ray's image; a brush that places foliage asks in the
+same call. `await model.surface()` reads a compiled model's collision surface once for every
+placement of it — the triangles its cook's colliders are made of, each collider at each node placing
+it, in the model's own frame (`positions`, `indices`, and per triangle its source `nodes` and glTF
+`materials`) — and holds it: what a fill covers, as the reference's `ApplyPaintBucket_Add` covers a
+mesh's triangles. A mesh's surface is its collision cut, within its measured tolerance of what is
+drawn; a regular grid's, the grid as drawn; a node drawing through a skin places none. The nodes
+stand where the file put them. Its code is a family of its own (`modelSurface`), fetched by the
+first call; a model compiled with no cook, or cooked before its tiles held their surfaces (physics
+cook stage 13), is refused (`MODEL_SURFACE`).
+
+Then, at once, against every surface held:
+
+- `world.raycastNow(ray, { objects, skip, reach, helpers })`: the nearest triangle the world ray meets, either
+  face — `{ object, instanceId?, point, normal, distance, triangle, node, material }`, `triangle` its
+  rank in `model.surface()`, `normal` facing as the triangle's winding does in the world, a mirror
+  included — or `null`; the reference's line trace against complex collision. Its direction need
+  not be unit; `reach` is 0 or more, as `world.raycast` reads it.
+- `world.overlapNow({ center, halfExtents, rotation? }, { objects, skip, helpers })`: the first triangle the
+  world box meets, or `null`; the reference's `OverlapBlockingTestByChannel`, which a foliage type's
+  collision with the world tests. Its `rotation` is a quaternion made unit.
+
+Of several copies a box meets, or copies a ray hits at one distance, the one named is the first the
+walk of their boxes reaches, not the lowest `instanceId`.
+
+Each call checks its input at once, the surfaces' code arrived or not, and refuses what it cannot
+ask by name, never `null`: a ray whose origin is not finite or whose direction has no finite length
+above 0, `objects` or `skip` that is no list (`INVALID_RAYCAST`), a reach below 0 or not a number
+(`INVALID_RAYCAST_REACH`); a box whose centre is not finite, whose half extents are no finite numbers
+of 0 or more, whose rotation is not finite or of no length, a list that is none (`INVALID_OVERLAP`).
+
+Each model shown is tested at each world it stands at: a placement at its own, a model's instances
+at each copy drawn (`instanceId` the copy): among its `count`, kept at its world's foliage density
+(`enableDensityScaling`), of a scale that is not 0 — a copy hidden by a scale of 0, past the count
+or left out by the density is not met, one past its `maxDrawDistance` is, as its surface stands
+whatever the eye; a scale under about 1e-108 a side, whose volume no double holds, is one of 0. A
+model's instances are met though they collide with nothing (`collision` is always `false` for
+them): they are what a brush places and erases by. A query meets only the surfaces already read: a
+model whose surface was not read (`await model.surface()`) is not there for it, so `null` does not
+mean the ray or the box missed that model — read its surface first. Before any surface was read,
+both answer `null` and fetch nothing. The helper marks — a light's helper, a terrain's grass — are
+passed by unless `helpers` is set, as `world.raycast` passes them. What the physics holds no body
+of is passed by as its own queries pass it: a placement whose `collision` is `false` — not a
+model's instances, met as said above —, and a node set to collide with nothing
+(`model.setNodeCollision(node, false)`) or that no placed cell of the model draws, met again once it
+collides. A read of a surface stops, refused (`MODEL_SURFACE`), when every placement of its model
+is destroyed meanwhile. Cost: a surface, one
+file a tile read once a model, and a tree a tile built a task at a time on the page
+(`O(n log n)`); a model's instances, a tree of their copies' boxes built at their first query
+(`O(n log n)`), the copies written since kept in a list beside it until it outgrows `4 √n`; a
+query, a box test a world — for a model's instances, the nodes of their tree and the copies whose
+boxes it meets —, and a walk of each tile's tree whose box it meets. A query's walk makes nothing,
+whatever the models, copies and tiles it meets: what a call makes is its checked input and its
+answer.
+
+```js
+const rock = await world.scene.load('assets/rock/manifest.json')
+await rock.surface()
+const hit = world.raycastNow(new Ray(brushTop, down), { reach: 200 })
+if (hit && !world.overlapNow({ center: hit.point, halfExtents: fernHalf }, { skip: [ferns] }))
+  ferns.setMatrixAt(next++, placedAt(hit.point, hit.normal))
+```
+
 ## Transform handles
 
 `controls.transform(world, options)` puts move, turn, scale handles on one object: `attach(object)`,
@@ -69,9 +156,9 @@ step.
   and the scale cubes (`cubeScale`, below 5 ÷ `tipScale`, each scale shaft ending where its cube
   begins) a share of what `tipScale` gives, in the colours asked (`colors`: `x`, `y`, `z`,
   `center`, `active`); a share or a flag that is none is refused (`INVALID_TRANSFORM_HANDLES`).
-  Unreal's look by default; as three.js draws them, if asked: each axis's arrow and scale arm on
-  its negative side too (`bothSides`), plane squares in scale mode, clear of the centre cube,
-  scaling along their two axes (`scalePlanes`); plane squares and centre translucent
+  Unreal's look by default; as three.js draws them, if asked: each axis's tip and scale cube on
+  its negative side too, with no shaft (`bothSides`), plane squares in scale mode, clear of the
+  centre cube, scaling along their two axes (`scalePlanes`); plane squares and centre translucent
   (`planeOpacity`, `centerOpacity`, three.js's 0.5 and 0.25; opaque while lit); shafts as lines
   `stemWidth` CSS pixels wide; in rotate mode, a ring facing the camera that turns freely (`xyz`,
   Unreal's arcball) and an outer one half as large again that turns about the view's axis
@@ -79,11 +166,13 @@ step.
   whole while the view looks down its axis (`halfRings`); an octahedron at the centre that moves
   on the plane facing the view (`centerMove`). Drawn as guides of the foreground (`world.guides`),
   never in the scene: whole over the image, an arrow inside a wall included, as Unreal's widget.
-- The handle under the pointer is picked on the handles alone, at once, and lit (`active`), a
-  plane square with the two axes it moves along; met by none, the handle nearest the pointer
-  within `pickTolerance` CSS pixels (5, Unreal's hit proxy size; 0 under the pointer alone). A press
-  on one takes it before the camera controller hears it, whatever of the world stands in front, as
-  Unreal's widget wins before the world. A touch picks at its press.
+- The handle under the pointer is picked at once and lit (`active`), a plane square with the two
+  axes it moves along, by the guides' own pick — the one `world.raycast` meets `guides` with — on
+  the control's guides alone: met by none, the handle nearest the pointer within `pickTolerance`
+  CSS pixels (5, Unreal's hit proxy size; 0 under the pointer alone); a handle not drawn (no room
+  under the guides' ceiling) is not taken. A press on one takes it before the camera controller
+  hears it, whatever of the world stands in front, as Unreal's widget wins before the world. A
+  touch picks at its press.
 - The handles are sized and drawn for the host's camera alone, in the views that look through it,
   and the pointer is read in the host's `viewport` rectangle (a `WorldView`'s, `world.viewport`):
   four views on one canvas each carry a control of their own, as each Unreal viewport draws its own
@@ -125,14 +214,20 @@ Calls during a read run in order, each replacing the last.
 
 ## Exporting glTF
 
-`await scene.exportGlb(root?, { camera? })` writes the scene, or the subtree `root` placed where
-the scene shows it, as a binary glTF 2.0 file another tool reads back — an editor's
-`Models/<stem>.glb`, a viewer, another engine — and resolves to `{ glb, skipped }`: `glb` the
-file's bytes (`Uint8Array`), `skipped` what it left out or wrote otherwise than the engine draws it.
-`await scene.exportGltf(root?, { camera?, bufferUri? })` resolves to `{ json, buffers, skipped }`:
-the `.gltf` document and the bytes of its one buffer, named `bufferUri` (`'scene.bin'` unset).
-A terrain is written as each present component at its finest level, a mesh each, as Unreal's
-glTF exporter writes a landscape's components at its export level (0 by default).
+`await scene.exportGlb(root?, { camera?, animations? })` writes the scene, or the subtree `root`
+placed where the scene shows it, as a binary glTF 2.0 file another tool reads back — an editor's
+`Models/<stem>.glb`, a viewer, another engine — and resolves to `{ glb, skipped }`: `glb` the file's
+bytes (`Uint8Array`), `skipped` what it left out or wrote otherwise than the engine draws it.
+`animations` (none unset) writes clips as the file's animations, each track on the node the mixer
+that plays it binds it to — `{ clip, root }` under its mixer's root (two models' `hip` apart), a
+clip alone under `root` —, each clip as long as its `duration` and its events in its animation's
+`extras.events`, which the compiler reads back into the clip the model plays ([Clip
+events](../../compiler/clip-events.md#clip-events)).
+`await scene.exportGltf(root?, { camera?, bufferUri?, animations? })` resolves to
+`{ json, buffers, skipped }`: the `.gltf` document and the bytes of its one buffer, named
+`bufferUri` (`'scene.bin'` unset). A terrain is written as each present component at its finest
+level, a mesh each, as Unreal's glTF exporter writes a landscape's components at its export level
+(0 by default).
 
 ```js
 const { glb, skipped } = await world.scene.exportGlb(undefined, { camera: world.camera })
@@ -142,7 +237,7 @@ for (const { item, reason, field } of skipped) console.warn(item.name, reason, f
 
 Written: the nodes and their poses, names, `userData` (as `extras`) and visibility; each mesh's
 geometry from its vertex lists, its groups as primitives with their materials, its skin, its morph
-targets and the weights it wears them at (no animation: a clip's pose is the one held); an
+targets and the weights it wears them at; the clips given (`animations`) with their events; an
 instanced mesh's placements (`EXT_mesh_gpu_instancing`); materials as metal-rough ones with their
 `KHR_materials_*` (emission past 1, transmission, ior, volume, clear coat, sheen, specular,
 iridescence, anisotropy, unlit) and their pictures as PNG with their samplers and

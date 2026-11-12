@@ -9,12 +9,19 @@ import type { QualityGroup } from './renderSettings.ts'
  *  each test's own index, the work asked and the work the graphics tests ran at
  *  (`steppedWorkScale`, `hardwareBenchmark.ts`), and the graphics multiplier. */
 export type HardwareBenchmarkResult = {
+  /** The processor index; `null` where no worker ran its tests. */
   cpuIndex: number | null
+  /** The graphics index; `null` without GPU timestamps or with a test unmeasured. */
   gpuIndex: number | null
+  /** Each processor test's own index. */
   cpuSteps: number[]
+  /** Each graphics test's own index. */
   gpuSteps: number[]
+  /** The work asked of the tests, a whole number of at least 1. */
   workScale: number
+  /** The work the graphics tests ran at, a whole number of at least 1. */
   gpuWorkScale: number
+  /** The graphics multiplier, above 0. */
   gpuMultiplier: number
 }
 
@@ -27,8 +34,8 @@ const GPU_ROW: PerfIndexRow = { kind: 'gpu', thresholds: [18, 42, 115] }
 const MIN_ROW: PerfIndexRow = { kind: 'min', thresholds: [18, 42, 105] }
 
 /** Each quality group's row. The indirect light reads the reference's global illumination row and
- *  its reflections' row, the same; the reference's foliage, shading and landscape groups have no
- *  group here. */
+ *  its reflections' row, the same; the foliage reads its own (`GPU 18 42 115`); the reference's
+ *  shading and landscape groups have no group here. */
 const PERF_INDEX_ROWS: Readonly<Record<QualityGroup, PerfIndexRow>> = {
   viewDistance: MIN_ROW,
   edgeSmoothing: GPU_ROW,
@@ -37,6 +44,7 @@ const PERF_INDEX_ROWS: Readonly<Record<QualityGroup, PerfIndexRow>> = {
   imageEffects: GPU_ROW,
   textures: GPU_ROW,
   effects: MIN_ROW,
+  foliage: GPU_ROW,
 }
 
 /** The level, 0 to 3, `row` gives the indices: the thresholds its index is not below. A row of kind

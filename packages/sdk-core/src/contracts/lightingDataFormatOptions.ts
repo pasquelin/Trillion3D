@@ -14,7 +14,11 @@ export type LightingDataFormat = (typeof LIGHTING_DATA_FORMATS)[number]
  * `texture-formats-tier1`; a device without it stores half floats, rounded to the 11-11-10 floats' precision where the format asks it.
  */
 export const LIGHTING_DATA_FORMAT_RULES = /* @__PURE__ */ (() =>
-  rulesOf([choice('lightingDataFormat', 'r11g11b10', LIGHTING_DATA_FORMATS)] as const))()
+  rulesOf({
+    /** One of r11g11b10, rgba16 or rgba32; r11g11b10 by default. Takes one of 'r11g11b10',
+     *  'rgba16', 'rgba32'. @defaultValue "r11g11b10" */
+    lightingDataFormat: choice('lightingDataFormat', 'r11g11b10', LIGHTING_DATA_FORMATS),
+  }))()
 
 /** The fields of the lighting data format's settings. */
 export type LightingDataFormatField = keyof typeof LIGHTING_DATA_FORMAT_RULES

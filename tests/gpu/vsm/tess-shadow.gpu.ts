@@ -5,7 +5,9 @@
 //  (2) it is the shadow of the very geometry displaced on the CPU into a dense mesh of static triangles (no tessellation), to the tolerance of the
 //      neighbouring shadow proofs (`blend-shadow.gpu.ts`): the images agree block by block, and the tessellated sheet leaves no hole of light;
 //  (3) under a spot hanging in the slab the sheet is displaced through, whose near plane cuts the ridges, the shadow has no hole along that plane;
-//  (4) two worlds of the same scene draw the same image (A/A).
+//  (4) three worlds of the same scene draw the same image (A/A). Their worlds draw no bounced light, occlusion or reflections, on one
+//      phase of the noise (`tessShadowPage.ts`, `open`): the shadow's path is a page's, and nothing whose history holds as many images
+//      as a world happened to draw parts them.
 //
 //   node bench/dawn/proofs.ts tests/gpu/vsm/tess-shadow.gpu.ts
 import test from 'node:test'
@@ -16,6 +18,7 @@ import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { pixelLuminance as lum } from './shadowScene.ts'
 import { spotShadowedPixels } from './tessShadowScene.ts'
+import { printParts } from './tessShadowApart.ts'
 
 /** A pixel counts as shaded where it is this much darker than the same pixel of the floor alone. */
 const SHADED = 20
@@ -127,8 +130,11 @@ test('a tessellated sheet casts the shadow of its displaced shape, the baked she
       }),
     )
   }
+  // Where the three worlds of one history part, what each rested on and how their images differ, printed before any assertion.
+  for (const source of ['sun', 'spot'] as const)
+    printParts(source, outsideSheet(read.images[source]), read.rests, WIDTH)
   for (const source of ['sun', 'spot'] as const) {
-    const { tess, baked, open, again } = outsideSheet(read.images[source])
+    const { tess, baked, open, again, again2 } = outsideSheet(read.images[source])
     const shaded = shadedOf(tess, open),
       bakedShaded = shadedOf(baked, open)
     const [shade, bakedShade] = [count(shaded), count(bakedShaded)]
@@ -199,11 +205,16 @@ test('a tessellated sheet casts the shadow of its displaced shape, the baked she
         `${source} ${kind}: patches lost`,
       )
     }
-    // (5) A/A.
+    // (5) A/A, and once more: three worlds of one scene draw one image, the first of the page or of a light's as the others.
     assert.equal(
       compareImages(tess, again).differentPixels,
       0,
       `${source}: two worlds draw the same image`,
+    )
+    assert.equal(
+      compareImages(again, again2).differentPixels,
+      0,
+      `${source}: a third world draws it too`,
     )
   }
   // (1) The sun's shadow edge on the floor, beyond the sheet, is the wave of the ridges: its position along the sun's direction varies from row to row

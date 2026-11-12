@@ -1,6 +1,7 @@
 // A pool's steps of an image as the renderer takes them (`poolStep.ts`): the ring's slots and birth
 // numbers, the rate's births, the clamp, the time scale and the pause, time asked ahead cut into
-// steps — what leaves nothing alive skipped —, and a restart that replays the same steps.
+// steps — what leaves nothing alive skipped —, a restart that replays the same steps, and steps
+// that allocate nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -8,12 +9,11 @@ import {
   type ParticleEmitterSpec,
 } from '../../../../sdk-core/src/fluids/emitter.ts'
 import { MAX_STEP } from '../../../../sdk-core/src/fluids/particles.ts'
-import { planSteps, restarted, ringOf, type ParticleStep } from './poolStep.ts'
+import { leastHeapGrowth } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { MOST_STEPS, planSteps, restarted, ringOf, type ParticleStep } from './poolStep.ts'
 
-/** Steps one pool takes in one image at the most (`MOST_STEPS`). */
-const MOST_STEPS = 64
-
-/** An emitter, its ring, and its image's steps, each as `first+count#born dt` with its clock. */
+/** An emitter, its ring, the step and the plan its steps are written in, and its image's steps,
+ *  each as `first+count#born dt` with its clock. */
 function stepping(spec: ParticleEmitterSpec) {
   const emitter = new ParticleEmitter(spec),
     { pool } = emitter,
@@ -43,7 +43,7 @@ function stepping(spec: ParticleEmitterSpec) {
     )
     return steps
   }
-  return { emitter, pool, ring, image, planned }
+  return { emitter, pool, ring, step, planned, image }
 }
 
 test('births take the ring’s next slots, numbered from the first; an image’s past its room are dropped', () => {
@@ -205,4 +205,42 @@ test('a restart numbers the births from 0 again: the same steps replay the same 
   emitter.update({ warmup: 0 })
   pool.restart()
   assert.deepEqual(image(1 / 60)[0].at, '0+0#0')
+})
+
+/** Pools whose pages wrote other options, in other orders: what a world steps beside a pool. */
+const COMPANY: ParticleEmitterSpec[] = [
+  { lifetime: [0.25, 0.75], capacity: 8, drag: 2, timeScale: 0.75, rate: 90 },
+  { capacity: 16, rate: 30.5, wind: { velocity: [1, 0, 0.5] }, size: 0.2 },
+  { curlNoise: { strength: 3 }, capacity: 32, sort: 'viewDepth', lifetime: 1.5, rate: 45 },
+  { capacity: 12, warmup: 0.25, cull: { distance: 40.5 }, rate: 60, lifetime: 0.4 },
+  { capacity: 24, inheritVelocity: 0.5, rate: 12.5, lifetime: 2.5 },
+]
+
+test('a pool’s steps of an image allocate nothing among pools of other options, its own time or time asked ahead', () => {
+  let taken = 0
+  const took = () => void taken++
+  // The company stepped first, as a world steps it: every site of the steps has seen its options,
+  // whatever ran before.
+  const company = COMPANY.map(stepping)
+  for (let image = 0; image < 300; image++)
+    for (const { pool, ring, step, planned } of company) {
+      pool.advance(1 / 60)
+      planSteps(pool, ring, step, took, planned)
+    }
+  for (const ahead of [0, 1 / 240]) {
+    const { emitter, pool, ring, step, planned } = stepping({
+      capacity: 64,
+      rate: 600,
+      lifetime: 0.5,
+    })
+    const image = () => {
+      pool.advance(1 / 60)
+      if (ahead) emitter.advance(ahead)
+      planSteps(pool, ring, step, took, planned)
+    }
+    taken = 0
+    const least = leastHeapGrowth(image)
+    assert.ok(least < 50_000, `${least} bytes over ten thousand images, ${ahead} s ahead`)
+    assert.ok(taken > 0 && planned.taken === 1, 'one step an image')
+  }
 })

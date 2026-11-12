@@ -22,15 +22,15 @@ const ALONG: Record<Exclude<DrawModules['ribbon'], 'none'>, string> = {
 export const ribbonVertexText = (m: DrawModules, dead: string, look: string) => `
   let total = sorted.head[0] / 2u;
   let k = min(v >> 1u, max(total, 1u) - 1u);
-  let p = state.particles[sorted.slots[k]];
+  let p = state.particles[draw.base + sorted.slots[k]];
   var o: Out;
   o.at = vec4f(2, 2, 2, 1);
   if (total < 2u || !(p.position.w < p.velocity.w)) { return ${dead}; }
   let side = f32(v & 1u) * 2.0 - 1.0;
   o.corner = vec2f(0.0, side);
   let life = p.position.w / p.velocity.w;${look}
-  let ahead = state.particles[sorted.slots[min(k + 1u, total - 1u)]].position.xyz;
-  let behind = state.particles[sorted.slots[max(k, 1u) - 1u]].position.xyz;
+  let ahead = state.particles[draw.base + sorted.slots[min(k + 1u, total - 1u)]].position.xyz;
+  let behind = state.particles[draw.base + sorted.slots[max(k, 1u) - 1u]].position.xyz;
   let across = cross(ahead - behind, draw.forward);
   let span = length(across);
   let axis = select(draw.right, across / span, span > DIVISOR_FLOOR);

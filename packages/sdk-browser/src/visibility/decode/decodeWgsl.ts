@@ -3,7 +3,7 @@ import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { doubleAsSingle } from '../../../../math/src/wgsl/f32.ts'
 import { ceilDivWgsl } from '../../../../math/src/wgsl/integer.ts'
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
-import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { wgslBlock, wgslVariants } from '../../../../math/src/wgsl/decl.ts'
 import {
   FLAT_INDEX_WGSL,
   GROUP_GRID_WGSL,
@@ -14,21 +14,25 @@ import { CLUSTER_INFO } from '../../geometry/dag/info/clusterInfoLayout.ts'
 import {
   NO_OUTPUTS,
   PLACEMENT_EVALUATE,
+  PLACEMENT_FADE_SHIFT,
   PLACEMENT_HLOD_SHIFT,
   PLACEMENT_HOLDOUT,
   PLACEMENT_INFO,
+  PLACEMENT_INFO_PLAIN,
   PLACEMENT_PAGE_MARKS,
   PLACEMENT_VELOCITY,
 } from '../../geometry/dag/info/placementInfoLayout.ts'
 import { DIAGNOSTIC_DRAWN_AS_WGSL } from '../../diagnostic/see/colors.ts'
-import { PAGE_INFO_STRUCT_WGSL } from '../shader/pageWgsl.ts'
+import { PAGE_INFO_COPY_STRUCT_WGSL, PAGE_INFO_STRUCT_WGSL } from '../shader/pageWgsl.ts'
 import { VIS_TRIANGLE_BITS } from '../visWords.ts'
 import { FLAG_HOLDOUT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY } from '../types.ts'
 import { VIS_WORK_WGSL } from './contract.ts'
 
 /** The decode's bindings, group 0, in their order: the list of visible clusters, the cluster
  *  records, the roots' worlds in doubles, the placements' records and the deformed results of their
- *  pages, then what it writes: the decoded clusters and the work buffer. Seven storage buffers. */
+ *  pages, then what it writes: the decoded clusters and the work buffer — seven storage buffers —, and
+ *  in the copies' variant alone the copies' fade groups (\`copyFades.ts\`): eight, the least a stage
+ *  is granted. */
 const DECODE_BINDING = {
   visible: 0,
   info: 1,
@@ -37,6 +41,7 @@ const DECODE_BINDING = {
   outputs: 4,
   pages: 5,
   work: 6,
+  fades: 7,
 } as const
 const B = DECODE_BINDING
 
@@ -45,10 +50,14 @@ const B = DECODE_BINDING
  *  so that no dispatch reads its arguments from a buffer its own group binds writable. */
 const PLAN_BINDING = { visible: 0, work: 1, args: 2 } as const
 
-const DECODE_STRUCTS = wgslBlock(
-  'DECODE_STRUCTS',
-  [],
-  `${CLUSTER_INFO.wgsl}\n${PLACEMENT_INFO.wgsl}\n${wgslConsts({ NO_OUTPUTS, FLAG_HOLDOUT, PLACEMENT_EVALUATE, PLACEMENT_HOLDOUT, PLACEMENT_PAGE_MARKS, PLACEMENT_VELOCITY, PLACEMENT_HLOD_SHIFT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY, ROOT_WORLD_VALUES: MATRIX_VALUES })}`,
+/** The records the decode reads, the placement's with a copy's random number named in the copies'
+ *  variant alone (`copies`): the decode of a session that draws none names nothing of a copy. */
+const decodeStructs = wgslVariants((copies) =>
+  wgslBlock(
+    'DECODE_STRUCTS',
+    [],
+    `${CLUSTER_INFO.wgsl}\n${(copies ? PLACEMENT_INFO : PLACEMENT_INFO_PLAIN).wgsl}\n${wgslConsts({ NO_OUTPUTS, FLAG_HOLDOUT, PLACEMENT_EVALUATE, PLACEMENT_HOLDOUT, PLACEMENT_PAGE_MARKS, PLACEMENT_VELOCITY, PLACEMENT_HLOD_SHIFT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY, ROOT_WORLD_VALUES: MATRIX_VALUES })}`,
+  ),
 )
 
 /**
@@ -131,8 +140,25 @@ fn worldOf(w:u32)->mat4x4f{
 fn leaveEmpty(v:u32){pages[v].indexCount=0u;pages[v].deformOutput=0u;}
 `
 
+/** The copies' fade groups (\`copyFades.ts\`), bound by the copies' variant alone. */
+const FADES_BINDING_TEXT = `@group(0) @binding(${B.fades}) var<storage,read> fades:array<u32>;
+`
+
+/** What the copies' variant writes of a copy of a model's instances: its random number (in its record's last free word), the
+ *  centre of the whole copy its fade is measured to, and its fade group's start and scale (\`fades\`, the view's scale in them;
+ *  group 0 holds none, and so does a group past the table) — read where its record names a number or a group alone. */
+const COPY_TEXT = ` let fade=p.customDepth>>${PLACEMENT_FADE_SHIFT}u;
+ if(p.random!=0.0||fade!=0u){
+  page.random=p.random;
+  page.wpoCentre=p.wpoCentre;
+  if(fade!=0u&&fade<arrayLength(&fades)){page.fade=fades[fade];}
+ }
+`
+
 /** The decode kernel: a cluster's record from its placement. */
-const DECODE_KERNEL_TEXT = `@compute @workgroup_size(WORKGROUP_THREADS) fn decode(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
+const decodeKernelText = (
+  copies: boolean,
+) => `@compute @workgroup_size(WORKGROUP_THREADS) fn decode(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
  let t=flatIndex(id,n,WORKGROUP_THREADS);
  let at=PASS*RANGE_WORDS;
  let swCount=atomicLoad(&work[at+RANGE_SW_COUNT]);
@@ -172,7 +198,7 @@ const DECODE_KERNEL_TEXT = `@compute @workgroup_size(WORKGROUP_THREADS) fn decod
  page.wpoCentre=select(vec3f(0.0),p.wpoCentre,moves);
  page.wpoDisableSq=select(0.0,p.wpoDisableSq,moves);
  page.wpoMost=select(0.0,max(p.wpoMost,c.wpoMost),moves);
- pages[v]=page;
+${copies ? COPY_TEXT : ''} pages[v]=page;
  if(page.deformOutput!=0u&&page.deformCount!=0u&&page.indexCount!=0u){
   let k=atomicAdd(&work[DEFORM_COUNT],1u);
   atomicStore(&work[DEFORM_LIST+k],v);
@@ -191,20 +217,25 @@ const DECODE_KERNEL_TEXT = `@compute @workgroup_size(WORKGROUP_THREADS) fn decod
  * geometry, its surface — what no placement decides), its placement's world, which the GPU holds in
  * doubles and the record takes in single precision (`toF32`), and its placement's record
  * (`PlacementInfo`: its deformation, the switches of its object's offset, the HLOD level it draws
- * as, the deformed results of its pages). The offset's words are the surface's with the object's, as
+ * as, the deformed results of its pages and, in the copies' variant alone (`copies`, a session that
+ * draws copies of models' instances), a copy's random number and fade, the fade's two floats packed
+ * as half floats: the variant of a session that draws none reads not a word more). The offset's words are the surface's with the object's, as
  * the object says: zero when the object does not evaluate the surface's offset, unless the surface
  * always does. A blended cluster has no record here, the blend pass draws it from its own: its slot is left empty (`leaveEmpty`). A cluster
  * whose vertices a deformation moves is listed for the deformation, which runs between the decode
  * and the rasters (`../../deformation/computeWgsl.ts`).
  */
-export const decodeSource = () =>
-  wgslProgram(`${DECODE_BINDINGS_TEXT}${DECODE_KERNEL_TEXT}`, [
-    PAGE_INFO_STRUCT_WGSL,
-    DECODE_STRUCTS,
-    VISIBLE_LAYOUT_WGSL,
-    VIS_WORK_WGSL,
-    DIAGNOSTIC_DRAWN_AS_WGSL,
-    doubleAsSingle,
-    FLAT_INDEX_WGSL,
-    WORKGROUP_THREADS_WGSL,
-  ])
+export const decodeSource = (copies = false) =>
+  wgslProgram(
+    `${DECODE_BINDINGS_TEXT}${copies ? FADES_BINDING_TEXT : ''}${decodeKernelText(copies)}`,
+    [
+      copies ? PAGE_INFO_COPY_STRUCT_WGSL : PAGE_INFO_STRUCT_WGSL,
+      decodeStructs(copies),
+      VISIBLE_LAYOUT_WGSL,
+      VIS_WORK_WGSL,
+      DIAGNOSTIC_DRAWN_AS_WGSL,
+      doubleAsSingle,
+      FLAT_INDEX_WGSL,
+      WORKGROUP_THREADS_WGSL,
+    ],
+  )

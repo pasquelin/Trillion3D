@@ -98,13 +98,13 @@ test("a paused world's frames move none of its clocked parts, and each is still 
   for (let k = 0; k < 6; k++) world.frame()
   const held = world.lived(),
     drawn = world.told.drawn,
-    real = world.frames.real()
+    real = world.frames.real[0]
   for (const [part, seconds] of Object.entries(held)) close(seconds, 0.05, `${part} ran first`)
   world.clock.paused = true
   for (let k = 0; k < 30; k++) assert.equal(world.frame(), false, `frame ${k} asks no other`)
   assert.deepEqual(world.lived(), held, 'thirty frames, not a second lived by any part')
   assert.equal(world.told.drawn, drawn + 30, 'every frame drawn, its hooks told')
-  close(world.frames.real() - real, 0.3, "the image's own clock ran on")
+  close(world.frames.real[0] - real, 0.3, "the image's own clock ran on")
   assert.equal(world.pool.moving, false, 'the pool holds the image: none born, none moved')
   const asked = world.asked()
   world.frame()
@@ -126,7 +126,7 @@ test('a dilated world lives the dilation’s share of every real second, in ever
     close(seconds, 0.4, `${part} at its pace`)
     close(slowed[part as keyof typeof slowed], 0.1, `${part} at a quarter of it`)
   }
-  close(slow.frames.real(), plain.frames.real(), 'the real seconds the same')
+  close(slow.frames.real[0], plain.frames.real[0], 'the real seconds the same')
   // Changed on the way, the time already lived is kept: the next seconds at the new pace.
   slow.clock.timeDilation = 2
   for (let k = 0; k < 10; k++) slow.frame()
@@ -138,16 +138,17 @@ test('on the display’s clock, a slow world’s loop is still judged on its rea
   let now = 1000
   t.mock.method(performance, 'now', () => now)
   const frames = createWorldFrames(),
+    scene = new Object3D(),
     metrics = { ...NOT_DRAWN, displayRefreshMs: 1000 / 120 }
   frames.worldClock.timeDilation = 0.1
   for (let k = 0; k < 240; k++) {
     now = 1000 + (k * 1000) / 120
-    frames.advance()
+    frames.step(null, scene)
     frames.dispatch(metrics)
   }
   // Two seconds of a 120 Hz display: no frame read as a pause of the loop, none of its time lost.
-  close(frames.real(), 239 / 120, 'the real seconds lived, every interval of them')
-  close(frames.clock(), 23.9 / 120, 'a tenth of them the world’s')
+  close(frames.real[0], 239 / 120, 'the real seconds lived, every interval of them')
+  close(frames.clock[0], 23.9 / 120, 'a tenth of them the world’s')
 })
 
 test('the clock refuses by name what it does not take, and tells each change once', (t) => {
@@ -187,7 +188,7 @@ test('a world that never pauses lives its real seconds to the bit, and pays noth
   world.frames.before(({ delta }) => void deltas.push(delta))
   for (let k = 0; k < 1000; k++) {
     world.frame()
-    assert.ok(Object.is(world.frames.clock(), world.frames.real()), `frame ${k}: the same time`)
+    assert.ok(Object.is(world.frames.clock[0], world.frames.real[0]), `frame ${k}: the same time`)
   }
   assert.ok(
     deltas.slice(1).every((delta) => Object.is(delta, STEP_MS / 1000)),
@@ -198,11 +199,12 @@ test('a world that never pauses lives its real seconds to the bit, and pays noth
 
 test('a world on a fixed step reads its waits on its real seconds, a paused world’s too; one on the wall clock reads the wall clock', (t) => {
   t.mock.method(performance, 'now', () => 1000)
-  const frames = createWorldFrames(undefined, STEP_MS)
+  const frames = createWorldFrames(undefined, STEP_MS),
+    scene = new Object3D()
   frames.worldClock.paused = true
-  for (let k = 0; k < 4; k++) frames.advance()
+  for (let k = 0; k < 4; k++) frames.step(null, scene)
   assert.equal(frames.quietClock?.(), 3 * STEP_MS, 'three steps after the first, paused')
-  assert.equal(frames.clock(), 0, 'the world’s time stood')
+  assert.equal(frames.clock[0], 0, 'the world’s time stood')
   assert.equal(createWorldFrames().quietClock, undefined)
 })
 

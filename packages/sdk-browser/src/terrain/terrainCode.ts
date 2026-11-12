@@ -165,6 +165,7 @@ export function createTerrain(world: World, options: TerrainOptions) {
     // A build left, or a level waiting on its hand-over, asks the frame that goes on with it.
     if (state.pending) world.invalidate()
   })
+  stateOf(terrain).clock = held.clock
   stateOf(terrain).detach = () => {
     stop()
     dropClock(world, held)
@@ -190,3 +191,7 @@ export function readTerrain(world: World, saved: SavedTerrain, material: Materia
   }
   return terrain
 }
+
+/** The state of `land` where it is a terrain, none for anything else (`heldStateOf`): what grows on a
+ *  terrain reads through the family (`grass/grassCode.ts`). */
+export { heldStateOf } from './terrain.ts'
