@@ -39,8 +39,8 @@ function timedDevice() {
       held[2 * k] = stamps ? ns(stamps[0]) : (held[2 * k] ?? 0n)
       held[2 * k + 1] = stamps ? ns(stamps[1]) : (held[2 * k + 1] ?? 0n)
     })
-    const read = (await timer.close())!
-    return [read.unionMs, read.passes.map(({ label, state, dropped }) => [label, state, dropped])]
+    const gpu = (await timer.close())!
+    return [gpu.unionMs, gpu.passes.map(({ label, state, dropped }) => [label, state, dropped])]
   }
   return frame
 }
