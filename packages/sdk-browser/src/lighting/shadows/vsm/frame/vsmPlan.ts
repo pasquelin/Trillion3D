@@ -62,6 +62,7 @@ import { chainReady, type PreparedPipeline } from '../../../deferred/fullscreen.
 import { marksWater, viewMarkingOf } from './vsmFrontLayer.ts'
 import { vsmProjectionPipeline } from '../projection/projectionPipelines.ts'
 import { onePassMaskFormat } from '../projection/maskFormat.ts'
+import { onePassVariantsAhead } from './onePassAhead.ts'
 import {
   readShadowSetting,
   type ShadowValues,
@@ -243,6 +244,8 @@ function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: 
     )
       .prepare()
       .then(() => undefined),
+    // The one pass the per-light path falls back to, in the variants this session's features ask.
+    ...onePassVariantsAhead(rt, device, layout).map((compile) => compile.then(() => undefined)),
     ...(readShadowSetting(rt, 'shadowDenoise')
       ? prepareDenoise(device, [
           ...(readShadowSetting(rt, 'shadowDenoiseIterationsDirectional')
@@ -524,8 +527,8 @@ function planMaps(
     // Each view keeps its suns' clipmaps, centred on its own origin.
     viewId: rt.views.active.id,
   }
-  // A view parked asks the pool nothing: what its feedback said holds the bias no longer.
-  vsm.state.cache.followParked(rt.views.persistent)
+  // A view parked, or one the page no longer asks, asks the pool nothing: what its feedback said holds the bias no longer.
+  vsm.state.cache.followParked(rt.views.persistent, rt.views.mainImages)
   return planVirtualShadowFrame(
     vsm.state,
     list,
