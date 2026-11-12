@@ -9,6 +9,10 @@ import type { PackedDag } from '../types.ts'
 import type { CutRuleAt } from './predicates.fixture.ts'
 import { type SelectionResult, type SelectionUniforms } from '../../../gpu/core/selection.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
+import { dagWorkLayout } from '../shader/floorWgsl.ts'
+import { viewWord } from '../viewLayout.ts'
 
 /**
  * Node oracle for the kernel, in the same shape the shader uses. Not called by the renderer.
@@ -19,14 +23,22 @@ import { NO_INDEX } from '../../../../../math/src/constants.ts'
  *
  * `levels`: the levels the cut dispatches (`levelsDispatched`, `../encode.ts`), all of them by
  * default: the work the descent deposits past them is never read (`dagOracleDescent`).
+ *
+ * `asking`: the rows waiting on their hand-over (`askedRows`), a placement then its root node
+ * each, parked: walked from that root as the kernel walks them (`../shader/askingWgsl.ts`), their
+ * leaves asking their pages, none of them drawn nor a candidate. Every caller names them, none
+ * included: a cut that leaves them out is not the device's.
  */
 export function evaluateDagSelectionKernel(
-  packed: PackedDag,
+  given: PackedDag,
   uniforms: SelectionUniforms,
+  asking: readonly number[],
   resident?: DagCutResidency,
   rule?: CutRuleAt,
   levels?: number,
 ): DagOracleResult {
+  const packed = withAskedRoots(given, asking),
+    asks = (w: number) => packed !== given && given.rootNodes[w] !== packed.rootNodes[w]
   if (
     resident &&
     (resident.ready.length !== packed.pageCount || resident.childReady.length !== packed.pageCount)
@@ -40,8 +52,9 @@ export function evaluateDagSelectionKernel(
   // The per-primitive prologue and per-node verdict are those of `math.fixture.ts`,
   // written once: frontier counting rereads them, and neither it nor the oracle can drift alone.
   const frames = dagViewFrames(packed, uniforms)
-  // Descent, mirror of `../shader/levelWgsl.ts`, set aside: it returns each node's verdict.
-  const nodeFlags = dagOracleDescent(packed, frames, oracleWorldCovers(packed), levels)
+  // Descent, mirror of `../shader/levelWgsl.ts`: each node's verdict, a leaf open by its child bits.
+  const covers = oracleWorldCovers(packed)
+  const nodeFlags = dagOracleDescent(packed, frames, covers, levels, asking, resident?.childReady)
   const { visible, draws } = createDagOraclePredicates({ records, nodeFlags, ...frames, rule })
   /** The camera's requests (`depositLeaf`, `../shader/levelWgsl.ts`): one a kept leaf, seen or not
    *  by the frustum and the cut rule — its first page, its page count, its priority — in page
@@ -88,8 +101,10 @@ export function evaluateDagSelectionKernel(
         pageIds.push(i + k)
         loaded ||= !!resident?.ready[i + k]
       }
-      if (loaded) candidates += count
+      if (loaded && !asks(w)) candidates += count
     }
+    // A row waiting on its hand-over only asks.
+    if (asks(w)) continue
     if (!visible(i)) {
       frustumRejected++
       continue
@@ -103,7 +118,7 @@ export function evaluateDagSelectionKernel(
   const drawablePageIds: number[] = []
   for (let i = 0; i < livePages; i++) {
     const w = worldOf(records, i)
-    if (w === NO_INDEX || hides(i) || !visible(i)) continue
+    if (w === NO_INDEX || hides(i) || asks(w) || !visible(i)) continue
     const ready = !resident || !!resident.ready[i],
       childReady = !resident || !!resident.childReady[i]
     if (!draws(i, frames.pixelError, ready, childReady)) continue
@@ -127,6 +142,25 @@ export function evaluateDagSelectionKernel(
     // (`../visible/layout.ts`).
     work: { ...nodeFlags.work, candidates, live: drawablePageIds.length },
   }
+}
+
+/** `packed` with the root of each row of `asking` named, as its entry names it to the kernel
+ *  (`openAsked`): `packed` itself when none asks. */
+function withAskedRoots(packed: PackedDag, asking: readonly number[]): PackedDag {
+  if (!asking.length) return packed
+  const rootNodes = Uint32Array.from(packed.rootNodes)
+  for (let k = 0; k < asking.length; k += 2) rootNodes[asking[k]] = asking[k + 1]
+  return { ...packed, rootNodes }
+}
+
+/** The rows waiting on their hand-over a cut walks, as the kernel reads them: the count its view
+ *  block holds (`askCount`), their pairs in `work` behind the frame counters — placed by the pages
+ *  the block counts (`clusterCount`, `counterBase`, `dagWorkLayout`) —, a placement then its root
+ *  node each (`../asking.ts`). */
+export function askedRows(work: Uint32Array, cutView: Uint32Array) {
+  const pages = cutView[viewWord('clusterCount')]
+  const at = dagWorkLayout(ceilDiv(pages, WORKGROUP_THREADS)).asking
+  return Array.from(work.subarray(at, at + 2 * cutView[viewWord('askCount')]))
 }
 
 /** The cut rule's residency, one entry per page: the bit sets its host uploads, read back

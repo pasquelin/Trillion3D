@@ -45,18 +45,44 @@ import type { SkyQualityValues } from './quality.ts'
  *   the map.
  */
 export const CLOUD_SHADOW_LIGHT_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('shadowsClouds', false),
-    flag('castCloudShadows', false),
-    nonNegative('cloudShadowStrength', 1),
-    nonNegative('cloudShadowOnAtmosphereStrength', 1),
-    nonNegative('cloudShadowOnSurfaceStrength', 1),
-    number('cloudShadowDepthBiasKm', 0, ANY),
-    number('cloudShadowExtentKm', 150, atLeast(1)),
-    number('cloudShadowResolutionScale', 1, atLeast(0.25)),
-    number('cloudShadowRaySamplesScale', 1, atLeast(0.25)),
-    linearRgbSetting('cloudScatteredLuminanceScale', [1, 1, 1], atLeast(0)),
-  ] as const))()
+  rulesOf({
+    /** Whether the cloud march reads the light's opaque shadow map where it samples the clouds'
+     *  light; a level's sun turns it on. @defaultValue false */
+    shadowsClouds: flag('shadowsClouds', false),
+    /** Whether the light has a cloud shadow map: a map seen along the light of where the cloud
+     *  begins and how much light it lets through, read by the surfaces, the air and the fog.
+     *  @defaultValue false */
+    castCloudShadows: flag('castCloudShadows', false),
+    /** Weight of the light's cloud shadow map, at least 0: its extinction and optical depth are
+     *  multiplied by it; 0 makes no map. Takes a finite number of at least 0. @defaultValue 1 */
+    cloudShadowStrength: nonNegative('cloudShadowStrength', 1),
+    /** How much of the cloud shadow the air takes, at least 0; read by the air, not by the map.
+     *  Takes a finite number of at least 0. @defaultValue 1 */
+    cloudShadowOnAtmosphereStrength: nonNegative('cloudShadowOnAtmosphereStrength', 1),
+    /** How much of the cloud shadow the surfaces take, at least 0; read by the surfaces, not by the
+     *  map. Takes a finite number of at least 0. @defaultValue 1 */
+    cloudShadowOnSurfaceStrength: nonNegative('cloudShadowOnSurfaceStrength', 1),
+    /** Kilometres added to the depth where the cloud begins in the shadow map: a positive bias
+     *  moves the shadow away from the light. @defaultValue 0 */
+    cloudShadowDepthBiasKm: number('cloudShadowDepthBiasKm', 0, ANY),
+    /** Radius in kilometres round the camera the cloud shadow map covers, from 1. Takes a number of
+     *  at least 1. @defaultValue 150 */
+    cloudShadowExtentKm: number('cloudShadowExtentKm', 150, atLeast(1)),
+    /** Factor on the map's 512 texels a side, from 0.25: more is a sharper shadow for more memory.
+     *  Takes a number of at least 0.25. @defaultValue 1 */
+    cloudShadowResolutionScale: number('cloudShadowResolutionScale', 1, atLeast(0.25)),
+    /** Factor on the 16 samples a ray of the map takes through the cloud, from 0.25. Takes a number
+     *  of at least 0.25. @defaultValue 1 */
+    cloudShadowRaySamplesScale: number('cloudShadowRaySamplesScale', 1, atLeast(0.25)),
+    /** Linear factor per channel on the light inside the clouds, a scale and not a colour; read by
+     *  the cloud march, not by the map. Takes an array of 3 finite numbers, each of at least 0.
+     *  @defaultValue [1, 1, 1] */
+    cloudScatteredLuminanceScale: linearRgbSetting(
+      'cloudScatteredLuminanceScale',
+      [1, 1, 1],
+      atLeast(0),
+    ),
+  }))()
 
 export type CloudShadowLight = SettingValues<typeof CLOUD_SHADOW_LIGHT_RULES>
 

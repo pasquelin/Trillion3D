@@ -26,7 +26,9 @@ export interface TextureSampleOptions {
   mip?: Wire
   /** The name of a texture parameter replacing the node's texture (`set`). */
   name?: string
+  /** How `mip` is read: `'none'` for no mip, `'level'` as a mip level or `'bias'` as a bias. */
   mipMode?: MipMode
+  /** The texture coordinate set read when `uv` is not wired; 0 by default. */
   constCoordinate?: number
 }
 
@@ -41,10 +43,13 @@ export interface SparseVolumeSampleOptions {
   mip?: Wire
   /** The derivatives of the coordinate, read by the mode `derivative`. */
   ddx?: Pin
+  /** The derivative of the coordinate along the screen's second axis, read with `ddx`. */
   ddy?: Pin
   /** The name of a sparse volume parameter replacing the node's volume (`set`). */
   name?: string
+  /** How `mip` is read: `'none'`, `'level'`, `'bias'` or `'derivative'` (from `ddx` and `ddy`). */
   mipMode?: (typeof SPARSE_MIP_MODES)[number]
+  /** How a coordinate outside 0 to 1 is read: `'clamp'` (by default), `'wrap'` or `'mirror'`. */
   address?: (typeof SPARSE_ADDRESS_MODES)[number]
   /** The attribute texture the read gives, 0 or 1. */
   attributes?: 0 | 1
@@ -222,7 +227,9 @@ export interface VectorNoiseOptions {
 
 /** The options of a noise: what the node's properties are (`NODE_SPECS.noise`). */
 export interface NoiseOptions {
+  /** The point the noise is taken at, wired; the world position when not wired. */
   position?: Pin
+  /** The width under which the levels finer than it fade away, wired or a number; 0 by default. */
   filterWidth?: Wire
   /** Whether a wired `position` is relative to the camera (`false`: in the world). */
   relativeToCamera?: boolean
@@ -235,12 +242,15 @@ export interface NoiseOptions {
   turbulence?: boolean
   /** How many noises are added, 1 to 10 (6). */
   levels?: number
+  /** The value the lowest output of the noise (0) maps to; -1 by default. */
   outputMin?: number
+  /** The value the highest output of the noise (1) maps to; 1 by default. */
   outputMax?: number
   /** The factor each level's frequency grows by (2). */
   levelScale?: number
   /** Whether `gradient`, `gradientAlu`, `valueAlu` and `voronoi` repeat every `repeatSize` cells. */
   tiling?: boolean
+  /** The period, in cells, of the repeat when `tiling` is on; 512 by default. */
   repeatSize?: number
   /** How many cells `voronoi` searches, 1 to 4: 8, 16, 27 and 32 (1). */
   quality?: number
@@ -248,20 +258,30 @@ export interface NoiseOptions {
 
 /** The options of a panner. */
 export interface PannerOptions {
+  /** The coordinate slid; the coordinate set `constCoordinate` when not wired. */
   coordinate?: Pin
+  /** The time the slide is taken over, wired; the game time when not wired. */
   time?: Pin
   /** The speed along u and v, per second: two numbers, or a wire of a vector whose x and y it is. */
   speed?: readonly [number, number] | Pin
+  /** The coordinate set read when `coordinate` is not wired; 0 by default. */
   constCoordinate?: number
+  /** Whether the slid offset keeps only its fractional part, so that it wraps; off by default. */
   fractionalPart?: boolean
 }
 
 /** The options of a rotator. */
 export interface RotatorOptions {
+  /** The coordinate turned; the coordinate set `constCoordinate` when not wired. */
   coordinate?: Pin
+  /** The time the turn is taken over, wired; the game time when not wired. */
   time?: Pin
+  /** The x of the centre the coordinate turns about; 0.5 by default. */
   centerX?: number
+  /** The y of the centre the coordinate turns about; 0.5 by default. */
   centerY?: number
+  /** The turn per second, in radians; 0.25 by default. */
   speed?: number
+  /** The coordinate set read when `coordinate` is not wired; 0 by default. */
   constCoordinate?: number
 }

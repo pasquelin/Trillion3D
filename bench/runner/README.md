@@ -47,7 +47,22 @@ It opens on **the five biggest gains**: the ms, the pass, its `file:line` and fu
 numbers prove (`wait`, `bandwidth`, `launch`, `occupancy`, `wasted work`, else `unproven`). Then, per
 segment:
 
-- the frame's GPU time on every frame: median, p95, min, max, the middle half and the deviation;
+- the frame's GPU time on every frame: median, p95, min, max, the middle half and the deviation.
+  **What the frame time counts**: the union of the begin-to-end spans of the passes stamped in the
+  frame, overlaps once. A slot holds a stamp of its frame only above the greatest stamp its timer
+  window read back before: the timer reuses its two windows every other frame and the driver writes
+  no stamp for a pass without a call, so a slot the frame did not write keeps an earlier frame's. A
+  pass with no stamp of its frame is left out — a real zero where it encoded nothing, a lost timer
+  (a doubt) where it encoded a draw, a dispatch, an indirect call or an attachment it stores;
+  each is counted by label and listed under its segment, so the pass that opens empty is fixed
+  where it is opened. The segments' table prints the union, the passes' booked times added and the
+  engine's timer side by side, and a doubt is named where the union leaves the booked sum or the
+  engine's timer by more than 0.5 ms;
+- the plays' agreement: a segment whose frame p50 is more than 1.5 times the median of the same
+  segment over every play, its own included (the lower of two), is slow; the device's GPU use
+  (`ioreg`, begun between frames every 0.5 s at most through each segment, the bench's own frames
+  included) is printed beside it, its play is played again (twice at most) and replaced, and a
+  segment still slow after the replays is named in the report;
 - each pass's **booked time apart from its wait** and its **own span**: the idle before it, the time
   the bench books to it (`booked`), its begin to its end (`own span`; for a pass of several batches,
   the time any of them ran), the part of that span other passes ran in (`shared`), the passes it ran beside (`overlapped by`), a `misread` flag; and **a

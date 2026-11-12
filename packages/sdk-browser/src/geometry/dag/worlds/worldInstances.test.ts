@@ -74,7 +74,7 @@ function covers(s: ReturnType<typeof placedTwice>, drawn: readonly number[]) {
 function cut(s: ReturnType<typeof placedTwice>) {
   const resident = new Uint8Array(s.packed.pageCount).fill(1)
   const uniforms = cameraSelectionUniforms(s.cam, 1, [1280, 720])
-  return evaluateDagSelectionKernel(s.packed, uniforms, ruleResidency(s.packed, resident))
+  return evaluateDagSelectionKernel(s.packed, uniforms, [], ruleResidency(s.packed, resident))
     .drawablePageIds!
 }
 

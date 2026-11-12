@@ -201,12 +201,13 @@ test('a reader beside the cut holds the casters’ bits behind the cut’s, none
     cut = new Uint32Array(2),
     room = resources(104)
   assert.equal(holdViewFilter(room, undefined), undefined)
-  assert.deepEqual(holdViewFilter(room, bits), { buffer: work, base: 102 })
-  assert.deepEqual(holdViewFilter(room, bits), { buffer: work, base: 102 })
+  const region = holdViewFilter(room, bits)
+  assert.deepEqual(region, { buffer: work, base: 102 })
+  assert.equal(holdViewFilter(room, bits), region, 'one region while it stands, none made a frame')
   assert.deepEqual(writes, [408], 'sent once, behind the cut’s region')
   // The cut's own filter, written in the same submission, lands in its region and leaves the casters' held.
   writeViewFilter(room, cut)
-  assert.deepEqual(holdViewFilter(room, bits), { buffer: work, base: 102 })
+  assert.equal(holdViewFilter(room, bits), region)
   assert.deepEqual(writes, [408, 400], 'each region its own bits')
   assert.equal(holdViewFilter(resources(102), bits), undefined, 'a cut with no room for them')
 })

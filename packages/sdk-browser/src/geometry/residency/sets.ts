@@ -161,6 +161,9 @@ function setsQueries(s: Sets) {
     },
     /** True when this image asks the cache for the key, even past the page budget. */
     requests: (key: number) => s.desired.has(key),
+    /** `requests` of `page`'s key: what a row waiting on its hand-over waits on
+     *  (`../../placement/append/webgpuAppend.ts`, `webgpuSourceAsked`). */
+    asks: (page: PageRec) => s.desired.has(keyOf(page)),
     /** True when the pool accepted the page: the pinned cover, or a desired page the streaming
      *  started or holds. One it has not started is drawn by its nearest resident ancestor and never
      *  awaited. */

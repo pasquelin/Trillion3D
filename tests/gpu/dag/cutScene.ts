@@ -16,8 +16,8 @@ import { packedWorldsToRenderOrigin } from '../../../packages/sdk-browser/src/ge
 /**
  * The scene, one placement per pose, its camera, and the worlds brought back to that camera's
  * render origin. The hierarchy is the compiler's, one node per detail tier under the root. Every
- * page is resident, through the engine's own upload — both bit sets of the cut rule and each
- * node's open count: ready bits alone would make the drawn cut depend on the descent.
+ * page is resident, through the engine's own upload — both bit sets of the cut rule: ready bits
+ * alone would make the drawn cut depend on the descent.
  */
 export function sceneView(leaves: number, levels: number, poses = [new Matrix4()]) {
   const roots = sceneRoots(scenePages(leaves, levels), poses)

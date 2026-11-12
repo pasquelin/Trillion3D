@@ -101,6 +101,33 @@ test('a group binds each entry with a resource of its kind, usage, format and al
   group({ buffer: uniform, offset: 256 }, level, srgb)
 })
 
+test('a group names each binding of its layout once and no other, refused in the device’s words', () => {
+  // A group naming a binding its layout lacks lost the device at a card capture's first image
+  // ("In entries[16], binding index 17 not present in the bind group layout").
+  const { device } = fakeDevice()
+  const visibility = GPUShaderStage.COMPUTE
+  const layout = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility, buffer: { type: 'storage' } },
+      { binding: 2, visibility, buffer: { type: 'storage' } },
+    ],
+  })
+  const group = (...bindings: number[]) =>
+    device.createBindGroup({
+      layout,
+      entries: bindings.map((binding) => ({
+        binding,
+        resource: { buffer: device.createBuffer({ size: 64, usage: B().STORAGE }) },
+      })),
+    })
+  // The count first, as the device checks it.
+  assert.throws(() => group(0, 2, 17), /Number of entries \(3\) did not match the expected .*\(2\)/)
+  assert.throws(() => group(0), /Number of entries \(1\) did not match/)
+  assert.throws(() => group(0, 17), /in entries\[1\], binding index 17 not present in the bind/)
+  assert.throws(() => group(0, 0), /in entries\[1\], binding index 0 already used by a previous/)
+  group(2, 0)
+})
+
 test('a buffer maps for copies alone, whole words when mapped at creation', () => {
   const { device } = fakeDevice()
   const read = B().MAP_READ

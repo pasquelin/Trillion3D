@@ -36,5 +36,5 @@ export const MOTION_BLUR_MEANINGS: Readonly<Record<MotionBlurField, string>> =
     motionBlurMaxOverride:
       "A longest streak, in percent of the image's width, from 0 up, that replaces the pass's max for the whole view; -1 by default, which leaves the pass's.",
     motionBlurTargetFpsOverride:
-      "A frame rate, a whole number from 0 to 120 (0 follows the rate the page runs at), that replaces the pass's targetFps for the whole view; -1 by default, which leaves the pass's.",
+      "A frame rate, a whole number from -1 to 120 (0 follows the rate the page runs at), that replaces the pass's targetFps for the whole view; -1, the default, leaves the pass's.",
   }))()

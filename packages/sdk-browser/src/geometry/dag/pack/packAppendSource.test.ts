@@ -10,6 +10,8 @@ import { scene, TABLES } from './packAppend.fixture.ts'
 import { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
 import { scenePages, sceneRoots } from '../cut/cutFrontierScene.fixture.ts'
 import { DAG_NODE_FLOATS, type DagRoot } from '../types.ts'
+import { createDagResidencyUpload } from '../residencyUpload.ts'
+import { childBase, residentWords } from '../layout.ts'
 
 /** `roots` drawn by another source of the same primitive: the page array a new surface makes, which
  *  the placements of that source share. */
@@ -30,6 +32,35 @@ test('roots of another source of a packed primitive append on its records, as a 
   for (const table of TABLES) assert.deepEqual(grown[table], whole[table], table)
   assert.equal(grown.recordCount, whole.recordCount, 'no record added: the words are the same')
   assert.equal(grown.live!.infos, whole.live!.infos, 'a set of cluster records for its surface')
+  assert.deepEqual(grown.shares, whole.shares, 'its share listed, as a packing of all lists it')
+  assert.equal(grown.shares.length, 2, 'a share for each surface')
+})
+
+test('the share a source brings has its bits with nothing resident sent at once, as a packing of all holds them', () => {
+  const { roots, capacity: asked } = scene()
+  const capacity = { ...asked, ahead: true }
+  const worn = [...roots.slice(0, 3), ...otherSource(roots.slice(3))]
+  const whole = packDagSelection(worn, capacity),
+    grown = packDagSelection(worn.slice(0, 3), capacity)
+  createDagResidencyUpload({ packed: whole, cold: () => {} })
+  const sent: number[] = []
+  const upload = createDagResidencyUpload({
+    packed: grown,
+    cold: (offset, _data, _from, bytes) => void sent.push(offset / 4, bytes / 4),
+  })
+  sent.length = 0
+  assert.ok(appendDagRoots(grown, worn.slice(3)))
+  upload.append()
+  // Both sets' words, the one the cut rule's readiness raises and the one of its child groups.
+  const words = 2 * residentWords(grown.pageCount),
+    bits = (packed: typeof whole) => new Uint32Array(packed.coldWords.buffer, 0, words)
+  assert.deepEqual(bits(grown), bits(whole), 'the bits a packing of every root raises')
+  // The new share's records, a word run in each set: no word before them is sent again.
+  const per = roots[0].pages.length,
+    first = per >>> 5,
+    last = (2 * per - 1) >>> 5
+  const run = [first, last - first + 1]
+  assert.deepEqual(sent, [...run, childBase(grown.pageCount) + first, last - first + 1])
 })
 
 test('a source whose records differ from the primitive’s is not appended: it needs its own', () => {

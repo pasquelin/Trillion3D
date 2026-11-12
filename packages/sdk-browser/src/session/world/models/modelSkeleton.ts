@@ -25,7 +25,9 @@ export interface ModelBone {
   readonly parent: number
   /** Its rest pose, in its parent's frame. */
   readonly position: readonly [number, number, number]
+  /** Its rest rotation, as a quaternion, in its parent's frame. */
   readonly quaternion: readonly [number, number, number, number]
+  /** Its rest scale on each axis. */
   readonly scale: readonly [number, number, number]
 }
 
@@ -44,6 +46,7 @@ export interface ModelSkin {
 export interface ModelSkeleton {
   /** Every node of the file the model holds, by rank; a node a partition's cell places is not. */
   readonly bones: readonly ModelBone[]
+  /** The skins of the file, each with its joints and inverse bind matrices. */
   readonly skins: readonly ModelSkin[]
   /** The ragdoll its compile fitted to its skin, which `model.ragdoll()` is made of; `null` for a
    *  model that carries none. */

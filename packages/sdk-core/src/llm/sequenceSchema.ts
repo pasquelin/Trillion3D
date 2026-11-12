@@ -140,6 +140,7 @@ const axes: JsonSchemaProperty = {
 
 /** The schema of a sequence: its settings, its curves and steps, each kind of track and section. */
 export const SEQUENCE_SCHEMA = {
+  /** The settings of the sequence: its playback range, speed, loops and end. */
   sequence: {
     start: seconds('The playback range first second.', 0),
     end: seconds('The playback range last second.'),
@@ -157,6 +158,7 @@ export const SEQUENCE_SCHEMA = {
     },
   },
   curve: CURVE,
+  /** The kinds of track a sequence may hold, each with the fields its channel takes. */
   tracks: {
     number: { ...BINDING, channel: CURVE },
     bool: { ...BINDING, channel: steps('boolean') },

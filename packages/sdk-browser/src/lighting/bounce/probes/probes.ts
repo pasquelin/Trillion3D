@@ -38,6 +38,10 @@ export interface ProbeOptions {
   beforeUpdate?: AfterUpdate
   /** Whether the cells take adaptive probes where the pixels miss the interpolation (`irradianceFieldAdaptivePlacement`): the irradiance field's cache alone. */
   adaptive?: boolean
+  /** The image's noise phase, read at each encode (`lightingPhase`): the rays, the marks and the cache's dither turn on it, so that a
+   *  view at rest holds the noise of its canonical phase whatever image the probes were rigged at; the pool's own image count, which
+   *  started at the rig, where none is named. */
+  phase?: () => number
 }
 
 /**
@@ -169,7 +173,7 @@ export async function createGpuBounceProbes(
     options.beforeUpdate,
   )
   const parts: ProbeParts = { cascades, pool: rig.pool, uniform, cache }
-  const encoder = createProbeEncoder(parts, lights, settings)
+  const encoder = createProbeEncoder(parts, lights, settings, options.phase)
   restartCache.remade = encoder.discard
   const follow = createPlacementFollow({
     boxes: () => scene.boxes(),

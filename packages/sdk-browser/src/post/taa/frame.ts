@@ -26,7 +26,8 @@ import type { LentJitter } from '../../frame/backend/state/viewOverrides.ts'
 import type { TaaInputs } from './inputs.ts'
 import { followVelocity, keepImage, readVelocityInputs } from './velocityFrame.ts'
 import { taaViewCode } from '../../visibility/shader/shadeMode.ts'
-import { FULL_ANALYSIS, taaKnobs, type AnalysisWork } from './levels.ts'
+import { analysisStepOf, taaKnobs, type AnalysisStep, type AnalysisWork } from './levels.ts'
+import { drawnWork, workOf } from './imageWork.ts'
 import {
   TEMPORAL_RULES,
   THIN_GEOMETRY_SHADING_RANGES,
@@ -34,7 +35,6 @@ import {
 } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import { resolveSettingsStamped } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { FLAGS_VIEW } from '../../materials/surface/surfaceOutputs.ts'
-import { FIRST_ANALYSIS_VIEW } from './rejectionShared.ts'
 import { writesResponsive } from '../../frame/prepare/responsiveTarget.ts'
 import { keepFrame, planFrame, type FrameSlices } from './historyFrames.ts'
 import { sameShape, wantedShapeOf, type HistoryShape } from './historyShape.ts'
@@ -48,22 +48,6 @@ const translucencyDrawn = new Float32Array(2)
 const historyTerms = {} as { -readonly [K in keyof TaaHistoryTerms]: TaaHistoryTerms[K] }
 /** The pass's settings this image, resolved in place: the one reading of them every image makes. */
 const settings = {} as TemporalValues
-
-/** The analyses of a level without the flicker measure, made once for each: a flicker period of 0
- *  runs none. */
-const withoutFlicker = new WeakMap<AnalysisWork, AnalysisWork>()
-const flickerlessOf = (work: AnalysisWork) => {
-  let made = withoutFlicker.get(work)
-  if (!made) withoutFlicker.set(work, (made = { ...work, flicker: false }))
-  return made
-}
-
-/** The analysis the level and the settings ask of an image of view `viewCode`. */
-function workOf(knobs: ReturnType<typeof taaKnobs>, viewCode: number) {
-  const shown = viewCode >= FIRST_ANALYSIS_VIEW
-  const work = shown ? FULL_ANALYSIS : settings.temporalThinGeometry ? knobs.thinWork : knobs.work
-  return !shown && settings.temporalFlickeringPeriod === 0 ? flickerlessOf(work) : work
-}
 
 /** What the thin coverage measure reads of this image, rewritten by each. */
 const measured = {} as MeasuredScene
@@ -89,7 +73,11 @@ export function measureBeforeTranslucency(
   if (!temporal?.frame.active || !vis.visView || !vis.pageTable || !gpu.surfaces) return
   if (measuredAt.get(temporal) === run.frame) return
   resolveSettingsStamped(TEMPORAL_RULES, rt.context, settings)
-  const work = workOf(taaKnobs(gpu.temporalLevel, settings), taaViewCode(run.diagnostic))
+  const work = imageWorkOf(
+    rt,
+    temporal,
+    workOf(taaKnobs(gpu.temporalLevel, settings), taaViewCode(run.diagnostic), settings),
+  )
   if (!work.flicker && !work.thin) return
   const scale = 2 ** settings.temporalShadingExposureOffset
   measured.ids = vis.visView
@@ -277,9 +265,10 @@ function readSharedInputs(
 type Temporal = NonNullable<WebgpuPagesRuntime['gpu']['temporal']>
 
 /** Remakes the history where the level and these settings ask another shape — a level of another
- *  size, a setting of the resurrection —, which starts again; the pass itself, where the history
- *  formats the setting asks are not the ones it was made with. Returns the shape asked. */
-function fitHistory(rt: WebgpuPagesRuntime, temporal: Temporal) {
+ *  size, a setting of the resurrection — or the analysis another `step` of its grid, which starts
+ *  again; the pass itself, where the history formats the setting asks are not the ones it was made
+ *  with. Returns the shape asked. */
+function fitHistory(rt: WebgpuPagesRuntime, temporal: Temporal, step: AnalysisStep) {
   const { gpu } = rt
   if (temporal.packed !== settings.temporalHistoryPacked) remakeTemporalFormats(rt, temporal)
   const shape = wantedShapeOf(
@@ -289,12 +278,22 @@ function fitHistory(rt: WebgpuPagesRuntime, temporal: Temporal) {
     gpu.displaySize[0],
     gpu.displaySize[1],
   )
-  if (!temporal.shape || !sameShape(temporal.shape, shape)) {
+  if (!temporal.shape || !sameShape(temporal.shape, shape) || temporal.shading.step !== step) {
     const before = temporal.historyBytes
-    if (temporal.resize(shape, ...gpu.allocatedSize)) dropTaaHistory(temporal.frame)
+    if (temporal.resize(shape, ...gpu.allocatedSize, step)) dropTaaHistory(temporal.frame)
     gpu.targetBytes += temporal.historyBytes - before
   }
   return shape
+}
+
+/** The analysis this image draws of the one `asked` (`drawnWork`), its targets made for its grid's
+ *  step by the measures taken before the translucency, the first to read them, so that the pass
+ *  after reads the targets of the same step (`fitHistory`, which the pass runs too). */
+function imageWorkOf(rt: WebgpuPagesRuntime, temporal: Temporal, asked: AnalysisWork) {
+  const work = drawnWork(rt, temporal, asked),
+    step = analysisStepOf(work)
+  if (temporal.shading.step !== step) fitHistory(rt, temporal, step)
+  return work
 }
 
 /** What the uniform of an image says besides the camera and the settings: the history's shape and
@@ -347,6 +346,7 @@ function writeImageUniform(
     historyTerms,
     pre.now,
     shownTranslucencyDrawn(gpu, translucencyDrawn),
+    temporal.shading,
   )
 }
 
@@ -367,6 +367,19 @@ function keepTaaImage(
   state.sample = (state.sample + 1) % state.phases
 }
 
+/** Whether this image runs the pass `temporal`: on, the surfaces drawn, and the vectors and the
+ *  placements' motion of the velocity stage, drawn before the lighting (`encodeVelocity`), measured
+ *  and read into its inputs — the pass reads them, and its decisions about this image. Nothing is
+ *  flattened for the motion blur until the image asks it (`fuseMotionBlur`). */
+function readMotion(rt: WebgpuPagesRuntime, temporal: Temporal | undefined): temporal is Temporal {
+  const { velocity, surfaces } = rt.gpu
+  if (temporal) temporal.inputs.flatten = undefined
+  if (!temporal?.frame.active || !surfaces || !velocity?.measured) return false
+  if (!readVelocityInputs(rt, temporal.inputs)) return false
+  temporal.inputs.vectors = velocity.vectors
+  return true
+}
+
 /**
  * Encodes this image's temporal pass and its display layers; returns the accumulated image
  * composition reads, `undefined` when none. Writes the uniform, advances the jitter, keeps the
@@ -385,17 +398,11 @@ export function encodeTaaPass(
   current: GPUTextureView,
   responsive?: Responsive,
 ): AccumulatedImage | undefined {
-  const temporal = rt.gpu.temporal,
-    velocity = rt.gpu.velocity,
-    { gpu, run } = rt
-  // Nothing is flattened for the motion blur until this image asks it (below).
-  if (temporal) temporal.inputs.flatten = undefined
-  // The vectors and the placements' motion are the velocity stage's, drawn before the lighting
-  // (`encodeVelocity`): the pass reads them, and its decisions about this image.
-  if (!temporal?.frame.active || !gpu.surfaces || !velocity?.measured) return undefined
-  const { inputs } = temporal
-  if (!readVelocityInputs(rt, inputs)) return undefined
-  inputs.vectors = velocity.vectors
+  const { gpu, run } = rt,
+    { temporal } = gpu
+  if (!readMotion(rt, temporal)) return undefined
+  const { inputs } = temporal,
+    velocity = gpu.velocity!
   const state = temporal.frame,
     { moved, still } = velocity
   inputs.filter = writtenFilter(gpu.displayFilter) // `displayFilter.ts`
@@ -403,9 +410,9 @@ export function encodeTaaPass(
   const pre = preExposureOf(rt)
   const knobs = taaKnobs(gpu.temporalLevel, settings),
     viewCode = taaViewCode(run.diagnostic)
-  const work = workOf(knobs, viewCode),
+  const work = drawnWork(rt, temporal, workOf(knobs, viewCode, settings)),
     restart = analysisRestarts(state, work)
-  const shape = fitHistory(rt, temporal)
+  const shape = fitHistory(rt, temporal, analysisStepOf(work))
   // The frames this image reads and writes in the history, which starts again with the analysis.
   const holds = state.hasHistory && !restart
   const slices = planFrame(state.ring, holds)

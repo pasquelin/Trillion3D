@@ -31,16 +31,21 @@ export interface FunctionInputOptions {
 
 /** A material function as a saved world holds it. */
 export interface FunctionData {
+  /** The name the function is saved under. */
   readonly name: string
+  /** The nodes of the function's own sub-graph, as a graph holds them. */
   readonly nodes: readonly GraphNode[]
   /** Its outputs in the order a call gives them, each a name and the wire it returns. */
   readonly outputs: readonly (readonly [string, Pin])[]
+  /** The functions it calls, by name, each as a saved world holds it; none where unsaid. */
   readonly functions?: Readonly<Record<string, FunctionData>>
 }
 
 /** An output of a function: its name and the wire it returns. */
 export interface FunctionOutput {
+  /** The name the call gives this output in its results. */
   readonly name: string
+  /** The wire the output returns. */
   readonly pin: Pin
 }
 

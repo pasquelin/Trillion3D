@@ -5,14 +5,13 @@ import { CAPSULE_SHADOW_MEANINGS } from '../llm/capsuleShadowMeanings.ts'
 import { resolveSetting, resolveSettings } from './settingRules.ts'
 import {
   CAPSULE_SHADOW_RULES,
-  CAPSULE_SHADOW_VIEW_RULES,
   OBJECT_CAPSULE_SHADOW_RULES,
   capsuleDirectOn,
   capsuleIndirectOn,
 } from './capsuleShadowOptions.ts'
 
 test('the capsule shadows are on at half resolution, with the reference reach', () => {
-  const defaults = resolveSettings(CAPSULE_SHADOW_VIEW_RULES, {})
+  const defaults = resolveSettings(CAPSULE_SHADOW_RULES, {})
   assert.equal(defaults.capsuleShadows, true)
   assert.equal(defaults.capsuleDirectShadows, true)
   assert.equal(defaults.capsuleIndirectShadows, true)
@@ -34,10 +33,7 @@ test('each takes what its rule says, and nothing else', () => {
     'capsuleIndirectShadows',
     'capsuleShadowsFullResolution',
   ] as const)
-    assert.throws(
-      () => resolveSetting(CAPSULE_SHADOW_VIEW_RULES[field], 1 as never),
-      /true or false/,
-    )
+    assert.throws(() => resolveSetting(CAPSULE_SHADOW_RULES[field], 1 as never), /true or false/)
   // A reach divides: above 0. So does an angle that is a cone's: above 0.
   for (const field of [
     'capsuleMaxDirectOcclusionDistance',
@@ -45,29 +41,29 @@ test('each takes what its rule says, and nothing else', () => {
     'capsuleIndirectConeAngle',
     'capsuleMinSkyAngle',
   ] as const) {
-    assert.equal(resolveSetting(CAPSULE_SHADOW_VIEW_RULES[field], 3), 3, field)
-    assert.throws(() => resolveSetting(CAPSULE_SHADOW_VIEW_RULES[field], 0), /above 0/, field)
-    assert.throws(() => resolveSetting(CAPSULE_SHADOW_VIEW_RULES[field], -1), /above 0/, field)
+    assert.equal(resolveSetting(CAPSULE_SHADOW_RULES[field], 3), 3, field)
+    assert.throws(() => resolveSetting(CAPSULE_SHADOW_RULES[field], 0), /above 0/, field)
+    assert.throws(() => resolveSetting(CAPSULE_SHADOW_RULES[field], -1), /above 0/, field)
   }
-  assert.equal(resolveSetting(CAPSULE_SHADOW_VIEW_RULES.capsuleSkyAngleScale, 0), 0)
-  assert.throws(() => resolveSetting(CAPSULE_SHADOW_VIEW_RULES.capsuleSkyAngleScale, -0.1))
-  assert.equal(resolveSetting(CAPSULE_SHADOW_VIEW_RULES.capsuleShadowFadeAngleFromVertical, 0), 0)
+  assert.equal(resolveSetting(CAPSULE_SHADOW_RULES.capsuleSkyAngleScale, 0), 0)
+  assert.throws(() => resolveSetting(CAPSULE_SHADOW_RULES.capsuleSkyAngleScale, -0.1))
+  assert.equal(resolveSetting(CAPSULE_SHADOW_RULES.capsuleShadowFadeAngleFromVertical, 0), 0)
   assert.throws(() =>
-    resolveSetting(CAPSULE_SHADOW_VIEW_RULES.capsuleShadowFadeAngleFromVertical, Math.PI + 0.1),
+    resolveSetting(CAPSULE_SHADOW_RULES.capsuleShadowFadeAngleFromVertical, Math.PI + 0.1),
   )
 })
 
 test('the master switch gates both kinds', () => {
-  const on = resolveSettings(CAPSULE_SHADOW_VIEW_RULES, {})
+  const on = resolveSettings(CAPSULE_SHADOW_RULES, {})
   assert.ok(capsuleDirectOn(on) && capsuleIndirectOn(on))
-  const off = resolveSettings(CAPSULE_SHADOW_VIEW_RULES, { capsuleShadows: false })
+  const off = resolveSettings(CAPSULE_SHADOW_RULES, { capsuleShadows: false })
   assert.ok(!capsuleDirectOn(off) && !capsuleIndirectOn(off))
-  const direct = resolveSettings(CAPSULE_SHADOW_VIEW_RULES, { capsuleIndirectShadows: false })
+  const direct = resolveSettings(CAPSULE_SHADOW_RULES, { capsuleIndirectShadows: false })
   assert.ok(capsuleDirectOn(direct) && !capsuleIndirectOn(direct))
 })
 
 test('each says what it means, and none speaks of the reference', () => {
-  for (const { field } of CAPSULE_SHADOW_RULES) {
+  for (const { field } of Object.values(CAPSULE_SHADOW_RULES)) {
     const text = CAPSULE_SHADOW_MEANINGS[field]
     assert.ok(text.length > 20, field)
     assert.doesNotMatch(text, /reference/i, field)

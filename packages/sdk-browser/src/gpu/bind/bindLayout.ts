@@ -264,6 +264,10 @@ export const BLEND_LIGHT_PROFILE_RECT_BINDINGS = {
   rectAtlas: BLEND_RECT_BINDINGS.atlas,
   rectSampler: BLEND_RECT_BINDINGS.sampler,
 } as const
+/** Where a transparent's fragment reads the shadow pool's edge bounds (`../../lighting/shadows/vsm/edgeBoundsWgsl.ts`), in group 0
+ *  past the object shadow's: a read-only storage buffer past the fragment stage's eight, so the layout holds it only on a device that
+ *  grants it (`grantsShadowEdges`, `../../blend/groupLayouts.ts`); else the trace reads every tap. */
+export const BLEND_SHADOW_EDGES_BINDING = 56
 /** What a transparent's fragment traces its shadow with (`directShadowWgsl`): the blue noise is a
  *  read-only storage texture, read by load (`loadOnly`). */
 export const BLEND_TRACE_BINDINGS = {

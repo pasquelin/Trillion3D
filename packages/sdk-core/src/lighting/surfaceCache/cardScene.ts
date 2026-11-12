@@ -1,3 +1,4 @@
+import { maxStretch } from '../../../../math/src/projection/projectionOracles.ts'
 import {
   dotScalar3,
   length3,
@@ -90,17 +91,21 @@ function isOrthogonal(m: ArrayLike<number>) {
   )
 }
 
-/** Puts `instance` at the matrix `m`: its scale, and its rotation without the scale. */
+/** The rows of a rotation laid out as the columns of a matrix, four numbers apart, as `maxStretch` reads them: a
+ *  matrix and its transpose stretch alike. */
+const ROWS = new Float64Array(12)
+
+/** Puts `instance` at the matrix `m`: its scale, its rotation without the scale, and how much that stretches. */
 function placeInstance(instance: MeshCardsInstance, m: ArrayLike<number>) {
   instance.localToWorld.set(m)
   axisScales(m, instance.scale)
   for (let axis = 0; axis < 3; axis++) {
     // A vanishing axis, its scale 0, is not divided.
     const reach = instance.scale[axis] || 1
-    instance.rotation[axis * 3] = m[axis * 4] / reach
-    instance.rotation[axis * 3 + 1] = m[axis * 4 + 1] / reach
-    instance.rotation[axis * 3 + 2] = m[axis * 4 + 2] / reach
+    for (let k = 0; k < 3; k++)
+      ROWS[axis * 4 + k] = instance.rotation[axis * 3 + k] = m[axis * 4 + k] / reach
   }
+  instance.stretch = maxStretch(ROWS)
 }
 
 /** Makes the axes `x`, `y`, `z` an orthonormal frame about `z`: `x` and `y` lose what they hold of
@@ -313,11 +318,13 @@ export function buildMeshCards(
   if (kept.length === 0) return undefined
   const instance: MeshCardsInstance = {
     placement,
+    index: -1,
     firstCard: 0,
     numCards: kept.length,
     localToWorld: new Float64Array(16),
     scale: new Float64Array(3),
     rotation: new Float64Array(9),
+    stretch: 1,
     resolutionScale: 1,
     mostlyTwoSided: mesh.mostlyTwoSided,
     emissive: properties.emissive,
@@ -325,7 +332,8 @@ export function buildMeshCards(
     lookup: new Uint32Array(AXIS_DIRECTIONS),
     lawEyes: new Float64Array(0),
     lawSlack: 0,
-    lawStamp: 0,
+    lawRequests: [],
+    lawRequestCount: 0,
   }
   placeInstance(instance, m)
   const cards = kept.map((at, local) => makeCard(mesh.cards[at], at, local))
@@ -354,7 +362,7 @@ export function moveMeshCards(
     z = scale[2]
   placeInstance(instance, m)
   // A new scale gives its cards other boxes: the law is asked about them again. A move or a turn reaches the law
-  // through the eyes, which it takes in the space of the mesh cards (`planMemo.ts`).
+  // through the eyes, which it takes in the space of the mesh cards (`planMemo.ts`) when the move is told.
   if (scale[0] !== x || scale[1] !== y || scale[2] !== z) instance.lawSlack = 0
   for (const card of cards) {
     placeCard(card, instance)
@@ -363,16 +371,19 @@ export function moveMeshCards(
   return true
 }
 
+/** How far the point `(dx, dy, dz)` from a box's centre lies past its side along `axis`, whose half length is `half`:
+ *  a function of its own, not a closure made at each distance. */
+const pastSide = (axis: Float64Array, half: number, dx: number, dy: number, dz: number) =>
+  Math.max(Math.abs(dotScalar3(dx, dy, dz, axis[0], axis[1], axis[2])) - half, 0)
+
 /** The distance from the point `(x, y, z)`, centimetres, to the box of `card` in the world. */
 export function cardDistance(card: Card, x: number, y: number, z: number) {
   const dx = x - card.origin[0],
     dy = y - card.origin[1],
     dz = z - card.origin[2]
-  const reach = (axis: Float64Array, half: number) =>
-    Math.max(Math.abs(dotScalar3(dx, dy, dz, axis[0], axis[1], axis[2])) - half, 0)
   return length3(
-    reach(card.axisX, card.extent[0]),
-    reach(card.axisY, card.extent[1]),
-    reach(card.axisZ, card.extent[2]),
+    pastSide(card.axisX, card.extent[0], dx, dy, dz),
+    pastSide(card.axisY, card.extent[1], dx, dy, dz),
+    pastSide(card.axisZ, card.extent[2], dx, dy, dz),
   )
 }

@@ -17,7 +17,10 @@ import {
   readDagUniforms,
 } from './fakeDag.ts'
 import { boundData, viewTexture, worldsAtEye } from './fakeWorldPose.ts'
-import { evaluateDagSelectionKernel } from '../../../packages/sdk-browser/src/geometry/dag/oracle/oracle.fixture.ts'
+import {
+  askedRows,
+  evaluateDagSelectionKernel,
+} from '../../../packages/sdk-browser/src/geometry/dag/oracle/oracle.fixture.ts'
 import {
   dagRecords,
   flagsOf,
@@ -108,6 +111,11 @@ export function descentLevels(dag: PackedDag) {
     : undefined
 }
 
+/** What an image of the camera's cut drew (`dagWanted`, one record a cut, in order): the packed
+ *  pages it drew clusters from, and those of them not resident at that image — a hole. Proofs read
+ *  a mesh's presence in an image here, apart from any rule of the engine's. */
+export type FakeImage = { readonly drawn: readonly number[]; readonly missing: readonly number[] }
+
 export function simulateComputeDispatch(
   computePipeline:
     | {
@@ -121,6 +129,7 @@ export function simulateComputeDispatch(
   offsets?: readonly number[],
   groups?: number,
   rows?: number,
+  images?: FakeImage[],
 ) {
   if (computePipeline?.entryPoint === 'transcode' && computeBind?.entries)
     return simulatePageInstall(computeBind, groups ?? 0)
@@ -160,11 +169,12 @@ export function simulateComputeDispatch(
   if (stage !== 'dagWanted') return
   const { uniforms } = readDagUniforms(byBinding.get(DAG_SLOT.cutView)!.data)
   // The rule's residency lives in bits behind the cold records: the double rereads it through the
-  // shared decoder, in the buffer the host writes, where the shader reads it.
+  // shared decoder, in the buffer the host writes, where the shader reads it: a page's bit at its
+  // share's cluster record (`infoShift`).
   const cold = words(byBinding.get(DAG_SLOT.cold)!.data)
   const resident = {
-    ready: residentFlags(cold, dag.pageCount),
-    childReady: residentFlags(cold, dag.pageCount, childBase(dag.pageCount)),
+    ready: residentFlags(cold, dag),
+    childReady: residentFlags(cold, dag, childBase(dag.pageCount)),
   }
   // World matrices are read IN THE BOUND TABLE, where the shader reads them, each translation at
   // the eye of the same uniform block as the kernel reads it (`fakeWorldPose.ts`): the view and
@@ -181,10 +191,18 @@ export function simulateComputeDispatch(
   const result = evaluateDagSelectionKernel(
     { ...dag, worlds, rootNodes },
     uniforms,
+    // The rows waiting on their hand-over, walked from the list the host wrote (`askingWgsl.ts`).
+    askedRows(
+      words(byBinding.get(DAG_SLOT.work)!.data),
+      words(byBinding.get(DAG_SLOT.cutView)!.data),
+    ),
     resident,
     undefined,
     descentLevels(dag),
   )
+  // The image's record: the pages it draws from, and those of them not resident at it.
+  const from = result.drawablePageIds ?? []
+  images?.push({ drawn: from, missing: from.filter((page) => !resident.ready[page]) })
   const work = byBinding.get(DAG_SLOT.work)!.data
   const ints = words(byBinding.get(DAG_SLOT.out)!.data)
   // A blended cluster is drawn by the blend pass: its bit in the frame's mask (`markBlended`).

@@ -10,7 +10,10 @@ import {
   type SettingRule,
   type SettingRules,
 } from '../../contracts/settingRules.ts'
-import { MATERIAL_TRANSLUCENT_SHADOW_RULES } from '../../contracts/translucentObjectShadowOptions.ts'
+import {
+  MATERIAL_TRANSLUCENT_SHADOW_RULES,
+  OBJECT_TRANSLUCENT_SHADOW_RULES,
+} from '../../contracts/translucentObjectShadowOptions.ts'
 import { VOLUME_MATERIAL_RULES } from '../../contracts/volumeMaterial.ts'
 import { OBJECT_CAPSULE_SHADOW_RULES } from '../../contracts/capsuleShadowOptions.ts'
 import { LIGHT_SHADOW_RULES } from '../../contracts/lightShadowOptions.ts'
@@ -31,9 +34,10 @@ import { MOTION_BLUR_PASS_RULES } from '../../contracts/motionBlurOptions.ts'
 import { OUTLINE_RULES } from '../../contracts/outlineOptions.ts'
 import type { FieldOwner } from './fieldTypes.ts'
 
-/** A node's own: its switches' (`OBJECT_SWITCH_RULES`) and its capsule shadow's
- *  (`OBJECT_CAPSULE_SHADOW_RULES`). */
-const NODE = [OBJECT_SWITCH_RULES, OBJECT_CAPSULE_SHADOW_RULES]
+/** A node's own: its switches' (`OBJECT_SWITCH_RULES`), its capsule shadow's
+ *  (`OBJECT_CAPSULE_SHADOW_RULES`) and its translucent shadow's
+ *  (`OBJECT_TRANSLUCENT_SHADOW_RULES`). */
+const NODE = [OBJECT_SWITCH_RULES, OBJECT_CAPSULE_SHADOW_RULES, OBJECT_TRANSLUCENT_SHADOW_RULES]
 
 /** A light's own numbers' rules: its validation's (`LIGHT_NUMBER_RULES`) but for its cones, which
  *  the light takes as it records them (`lightRecord.ts`) — an outer one any above 0, one past a

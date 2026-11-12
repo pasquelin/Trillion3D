@@ -7,7 +7,7 @@
 import { ownedReadbacks } from '../../gpu/core/ownedReadback.ts'
 import { createSelectionUniforms, type GpuCut } from '../../gpu/core/selection.ts'
 import { OUT_COUNT, stagedOutputBytes } from '../dag/layout.ts'
-import { countWord, listWords, PEAK_NODES, priorityWord } from '../dag/readoutWords.ts'
+import { copiedWords, countWord, listWords, PEAK_NODES, priorityWord } from '../dag/readoutWords.ts'
 import { createDagOutputScratch, parseDagOutput, type DagOutputScratch } from '../dag/uniforms.ts'
 import { writeCuts, type ViewReadbacks } from './queueState.ts'
 
@@ -17,25 +17,34 @@ export const REQUESTS_IN_FLIGHT = 3
 /** The uniforms of the readbacks a descent hands the streaming: a block no one writes. */
 const NO_UNIFORMS = createSelectionUniforms()
 
-/** The cut a landed copy of a readout of `listCap` ranks stands for, read into `scratch`: a new cut at each landing, its
- *  lists those of the owner's two scratches the cut it replaces does not hold, so no list is made and the last cut taken
- *  keeps its lists until the landing after next. The streaming reads its result's requests alone, within the update that
- *  takes it (`queueCuts`, `take`): the uniforms are the blank block of a view that drew no image, and the revision the
- *  oldest, as a cut that holds none. */
-function landedCut(mapped: ArrayBuffer, listCap: number, scratch: DagOutputScratch): GpuCut {
-  const at = {
-    drawn: 0,
-    priorities: priorityWord(listCap),
-    counts: countWord(listCap),
-    requestsOnly: true,
-  }
-  const parsed = parseDagOutput(mapped, 0, stagedOutputBytes(listCap), at, scratch)
+/** Where a landed readout of some ranks holds its lists (`parseDagOutput`'s `at`), written for each landing. */
+type ListsAt = { drawn: number; priorities: number; counts: number; requestsOnly: boolean }
+
+/** The cut a landed copy of a readout of `listCap` ranks stands for, read into `scratch` with the lists' places written
+ *  into `at`: a new cut at each landing — the streaming tells a fresh readback by its cuts' identity (`freshCuts`,
+ *  `./queueState.ts`) —, its lists those of the owner's two scratches the cut it replaces does not hold, so no list is
+ *  made and the last cut taken keeps its lists until the landing after next. The streaming reads its result's requests
+ *  alone, within the update that takes it (`queueCuts`, `take`): the uniforms are the blank block of a view that drew no
+ *  image, and the revision the oldest, as a cut that holds none. */
+function landedCut(
+  mapped: ArrayBuffer,
+  words: Uint32Array,
+  listCap: number,
+  scratch: DagOutputScratch,
+  at: ListsAt,
+): GpuCut {
+  at.priorities = priorityWord(listCap)
+  at.counts = countWord(listCap)
+  const parsed = parseDagOutput(mapped, 0, stagedOutputBytes(listCap), at, scratch, words)
   return {
     uniforms: NO_UNIFORMS,
     worldRevision: 0,
     result: parsed,
   }
 }
+
+/** What a copy is tagged with: the ranks of its readout and the image it was taken at. */
+type Copy = { listCap: number; frame: number }
 
 /** What an owner's descent has brought back: the cut it asks for now, with the image of its copy, and the most nodes it asked past its
  *  budget where it writes them (`PEAK_NODES`), with the mark its owner last followed. */
@@ -44,25 +53,65 @@ type Landed = {
   at: number
   peak: number
   followed: number
+  /** The rise of that mark `peakRise` hands, written at each rise. */
+  rise: { from: number; to: number }
   /** The two scratches the landings are read into, in turn, and the one the next takes. */
   scratches: readonly [DagOutputScratch, DagOutputScratch]
   turn: number
+  /** Where the landings' lists lie, written at each landing (`landedCut`). */
+  lists: ListsAt
   /** The views' readbacks with the owner's cut behind them, written in place (`behind`). */
   readbacks: { cuts: GpuCut[]; first: GpuCut | null }
+  /** The tag of the copy in each staging buffer of the ring, and the one the next copy is written into, held by no buffer:
+   *  a copy in flight keeps its own until it lands, the ring holding up to `REQUESTS_IN_FLIGHT` of them (`take`). */
+  copies: WeakMap<GPUBuffer, Copy>
+  spare: Copy
 }
-
-/** What a copy is tagged with: the ranks of its readout and the image it was taken at. */
-type Copy = { readonly listCap: number; readonly frame: number }
 
 /** What an owner's descent holds before anything landed. */
 const landedNone = (): Landed => ({
   at: 0,
   peak: 0,
   followed: 0,
+  rise: { from: 0, to: 0 },
   scratches: [createDagOutputScratch(), createDagOutputScratch()] as const,
   turn: 0,
+  lists: { drawn: 0, priorities: 0, counts: 0, requestsOnly: true },
   readbacks: { cuts: [], first: null },
+  copies: new WeakMap(),
+  spare: { listCap: 0, frame: 0 },
 })
+
+/** The tag of the copy into `staging`, `copy`, held as that buffer's: the tag it held before, which no copy in flight
+ *  holds any more, is the next copy's to write (`Landed.spare`). A buffer the ring made anew brings a tag of its own. */
+function heldCopy(own: Landed, staging: GPUBuffer, copy: Copy) {
+  own.spare = own.copies.get(staging) ?? { listCap: 0, frame: 0 }
+  own.copies.set(staging, copy)
+}
+
+/** Reads `own`'s copy landed in `mapped`, tagged `copy`: its peak raises the owner's mark, and its cut becomes the one the
+ *  owner asks for, unless with `holdImages` it asks nothing. */
+function landCopy(own: Landed, mapped: ArrayBuffer, copy: Copy, holdImages: number) {
+  const { listCap } = copy
+  // One view of the words the copy holds, for its reads and the parse: its peak and its count lie
+  // within them (`copiedWords`), so they read as over the whole buffer.
+  const words = new Uint32Array(mapped, 0, copiedWords(listCap))
+  own.peak = Math.max(own.peak, words[listWords(listCap) + PEAK_NODES] ?? 0)
+  if (holdImages && !words[OUT_COUNT]) return
+  own.cut = landedCut(mapped, words, listCap, own.scratches[own.turn], own.lists)
+  own.turn ^= 1
+  own.at = copy.frame
+}
+
+/** The rise of `own`'s mark since its owner last followed it, and the mark before, written into its one record (`rise`);
+ *  none where it did not rise. */
+function peakRiseOf(own: Landed | undefined) {
+  if (!own || own.peak <= own.followed) return undefined
+  const { rise } = own
+  rise.from = own.followed
+  rise.to = own.followed = own.peak
+  return rise
+}
 
 /** The cut `own` asks for at image `frame`: with `holdImages`, its last that asked anything, that many images at most. */
 const landedOf = (own: Landed | undefined, frame: number, holdImages: number) =>
@@ -86,13 +135,7 @@ export function descentRequests(label: string, holdImages = 0) {
   const rings = ownedReadbacks<Landed, Copy>(
     { label, bytes: 4, count: REQUESTS_IN_FLIGHT },
     landedNone,
-    (own, mapped, { listCap, frame }) => {
-      own.peak = Math.max(own.peak, new Uint32Array(mapped)[listWords(listCap) + PEAK_NODES] ?? 0)
-      if (holdImages && !new Uint32Array(mapped, 0, 1)[OUT_COUNT]) return
-      own.cut = landedCut(mapped, listCap, own.scratches[own.turn])
-      own.turn ^= 1
-      own.at = frame
-    },
+    (own, mapped, copy) => landCopy(own, mapped, copy, holdImages),
   )
   return {
     /** The copy of the owner's readout `out` of `listCap` ranks at image `frame`, on `device`: another device, a new ring. */
@@ -105,8 +148,14 @@ export function descentRequests(label: string, holdImages = 0) {
       frame = 0,
     ) {
       const bytes = stagedOutputBytes(listCap)
-      const staging = rings.on(device, owner).ring.take({ listCap, frame }, bytes)
-      if (staging) encoder.copyBufferToBuffer(out, 0, staging, 0, bytes)
+      const own = rings.on(device, owner),
+        copy = own.spare
+      copy.listCap = listCap
+      copy.frame = frame
+      const staging = own.ring.take(copy, bytes)
+      if (!staging) return
+      heldCopy(own, staging, copy)
+      encoder.copyBufferToBuffer(out, 0, staging, 0, bytes)
     },
     /** After the frame's submit: the copy maps. */
     submitted: rings.submitted,
@@ -117,14 +166,9 @@ export function descentRequests(label: string, holdImages = 0) {
     release: (owner: object) => void rings.dispose(owner),
     /** The most nodes the owner's descent asked past its budget. */
     peakNodes: (owner: object) => rings.peek(owner)?.peak ?? 0,
-    /** That mark where it rose since the last call, and the mark before. */
-    peakRise(owner: object) {
-      const own = rings.peek(owner)
-      if (!own || own.peak <= own.followed) return undefined
-      const from = own.followed
-      own.followed = own.peak
-      return { from, to: own.peak }
-    },
+    /** That mark where it rose since the last call, and the mark before: the owner's one record, written at each rise and
+     *  read by the caller at once (`followPeak`). */
+    peakRise: (owner: object) => peakRiseOf(rings.peek(owner)),
     /** The cut the owner asks for at image `frame`, as the streaming reads a cut's. */
     landed: (owner: object, frame = 0) => landedOf(rings.peek(owner), frame, holdImages),
     /** The views' readbacks `handed` with the cut the owner asks for at image `frame` behind them, written into the list the

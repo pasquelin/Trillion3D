@@ -10,6 +10,7 @@ import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { frameStart } from '../../scheduling.ts'
 import { drawsLit } from '../../../visibility/shader/shadeMode.ts'
 import { taaWanted } from './gpu.ts'
+import { replacesStages } from '../../../diagnostic/experiments/gpuVariant.ts'
 
 /** The main view's render scale, asked from its next image (`Engine.setRenderScale`): its bounds,
  *  and the resources the image reads moved. */
@@ -29,7 +30,7 @@ export function setMainRenderScale(rt: WebgpuPagesRuntime, scale: RenderScale | 
  */
 function scaledBounds(rt: WebgpuPagesRuntime): RenderScaleBounds | undefined {
   const { bounds } = rt.views.active.scale
-  const scaled = !rt.capture.capturing && !rt.context.diagnosticGpuVariant
+  const scaled = !rt.capture.capturing && !replacesStages(rt.context.diagnosticGpuVariant)
   return scaled && bounds.min < 1 ? bounds : undefined
 }
 

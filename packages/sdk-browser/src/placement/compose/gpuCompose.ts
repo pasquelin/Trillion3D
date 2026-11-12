@@ -48,7 +48,14 @@ import { installComposedWorld } from './gpuComposeWorld.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** A row linked to a parent: its rows, its rank there, its mesh's local matrix. */
-export type PlacementLink = { rows: PlacementRows; index: number; local: ArrayLike<number> }
+export type PlacementLink = {
+  /** The rows the linked row is in. */
+  rows: PlacementRows
+  /** Its rank in `rows`. */
+  index: number
+  /** Its mesh's local matrix, which the parent's world moves. */
+  local: ArrayLike<number>
+}
 
 /** A parent's world alone moves its slot: the frame hears it as any engine pose write. */
 function settleAlone(

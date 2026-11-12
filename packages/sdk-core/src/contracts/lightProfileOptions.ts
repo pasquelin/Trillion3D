@@ -23,12 +23,25 @@ import { LIGHT_PROFILE_SLICES } from '../scene/light/contracts.ts'
  *   `light-profile-atlas`), and its figures as text.
  */
 export const LIGHT_PROFILE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    integer('lightProfileAtlasResolution', 256, [16, 4096]),
-    integer('lightProfileAtlasMaxProfiles', 32, [1, LIGHT_PROFILE_SLICES]),
-    flag('lightProfileAtlasForceUpdate', false),
-    flag('lightProfileAtlasDebug', false),
-  ] as const))()
+  rulesOf({
+    /** The texels a side of a slice of the atlas of the light profiles, from 16 to 4096; 256 by
+     *  default. Takes a whole number from 16 to 4096. @defaultValue 256 */
+    lightProfileAtlasResolution: integer('lightProfileAtlasResolution', 256, [16, 4096]),
+    /** The most profiles the atlas of the light profiles holds, from 1 to 32; 32 by default. Takes
+     *  a whole number from 1 to 32. @defaultValue 32 */
+    lightProfileAtlasMaxProfiles: integer('lightProfileAtlasMaxProfiles', 32, [
+      1,
+      LIGHT_PROFILE_SLICES,
+    ]),
+    /** Whether every profile is written into the atlas of the light profiles again at every image;
+     *  false by default. @defaultValue false */
+    lightProfileAtlasForceUpdate: flag('lightProfileAtlasForceUpdate', false),
+    /** Whether the atlas of the light profiles is drawn over the image, each slice in a grid with a
+     *  green border when a profile is in it and a grey one when it is free, with its figures as
+     *  text (resolution, slices used, occupancy, profiles held, format); false by default.
+     *  @defaultValue false */
+    lightProfileAtlasDebug: flag('lightProfileAtlasDebug', false),
+  }))()
 
 /** The field of one setting of the light profiles' atlas. */
 export type LightProfileField = keyof typeof LIGHT_PROFILE_RULES

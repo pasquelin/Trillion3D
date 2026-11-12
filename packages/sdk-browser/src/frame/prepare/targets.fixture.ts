@@ -13,6 +13,7 @@ export function runtime() {
     frame: { hasHistory: true, ring: createFrameRing() },
     packed: true,
     wanted: createShapeMemo(device),
+    shading: { grid: [0, 0], step: 2 as const },
     /** Notes the render size the targets are made at. */
     resize(_shape: unknown, w: number, h: number) {
       resized.push([w, h])

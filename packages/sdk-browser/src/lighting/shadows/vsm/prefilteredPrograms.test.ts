@@ -138,8 +138,9 @@ test('the programs bind no more storage buffers than they did, and the new ones 
     const [off, on] = [programs(OFF, stats), programs(ON, stats)]
     for (const name of Object.keys(off))
       if (name !== 'selectMerges') assert.equal(storage(on[name]), storage(off[name]), name)
-    // The selection lists the filtered pages: the arguments, the lists, the records of the maps.
-    assert.deepEqual([storage(off.selectMerges), storage(on.selectMerges)], [3, 6])
+    // The selection lists the filtered pages: the arguments, the lists; the records of the maps, which the edge bounds'
+    // selection reads too.
+    assert.deepEqual([storage(off.selectMerges), storage(on.selectMerges)], [4, 6])
   }
   // The propagation: the records, the requests, the cover and the per-page ids.
   assert.equal(storage(vsmFilterableKernels(ON).propagateFilterable.code), 4)

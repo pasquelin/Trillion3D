@@ -56,6 +56,12 @@ export const refusalOf = (session: Pick<PlacementGrowth, 'stopped'>, reason: str
  *  still. */
 export type SourcePages = 'resident' | 'given-up' | 'missing'
 
+/** How a row hidden while a mesh waits on its hand-over to it draws under the camera's last
+ *  readback (`EngineSceneUpdates.sourceAsked`): with every page that readback — cut after its pages
+ *  last landed — asks of it resident, under the view in place — or the budget holding the cut
+ *  coarser —; under a view the camera has left since; or not yet. */
+export type SourceAsked = 'asked' | 'moved' | 'waiting'
+
 /** What an owner hands a session that grows its instance buffers in place (`growth/growth.ts`). */
 export type PlacementGrowth = {
   /** Whether the session takes nothing any more — released, closing, or its device lost —: what a
@@ -110,6 +116,22 @@ export interface EngineSceneUpdates extends PlacementGrowth {
    *  (`SourcePages`). The world's read alone, kept off `PlacementGrowth`, which a partition's
    *  public frame reaches. */
   sourcePages?(rows: PlacementRows, row: number): SourcePages
+  /** How row `row` of `rows`, joined (`addPlacements`) and hidden while a mesh waits on its
+   *  hand-over to it, draws under the camera's last readback (`SourceAsked`): the camera's cut walks
+   *  it for the pages its view reads, never drawing it, and nothing else of it is asked for
+   *  (`append/webgpuAppend.ts`, `webgpuSourceAsked`). The world's seats' read alone
+   *  (`session/world/seats.ts`): an assembly and a model's placement wait on every page
+   *  (`sourceResident`). */
+  sourceAsked?(rows: PlacementRows, row: number): SourceAsked
+  /** Row `row` of `rows`, which `sourceAsked` read while a mesh waited on its hand-over to it, is let
+   *  go before that hand-over — the mesh went back, left, or was handed over to a newer row
+   *  (`session/world/seats.ts`, `letGo`) —: the camera's cut walks it for no page any more, and a
+   *  mesh that takes it again is asked for anew (`append/webgpuAppend.ts`, `webgpuSourceLetGo`). */
+  sourceLetGo?(rows: PlacementRows, row: number): void
+  /** The packed pages row `row` of `rows` draws from, its first and how many; none for a row no
+   *  root reads (`append/webgpuAppend.ts`, `webgpuSourceSpan`): what the world's proofs find a mesh
+   *  by among the pages an image drew from. */
+  sourceSpan?(rows: PlacementRows, row: number): { base: number; count: number } | undefined
   /** Moves a named node of the prepared scene; applied to the next frame, without allocation (R8). */
   setTransform(nodeName: string, matrix: Float32Array): void
   /** `setTransform` on nodes of the prepared scene the host holds, sixteen floats each, one pass. */

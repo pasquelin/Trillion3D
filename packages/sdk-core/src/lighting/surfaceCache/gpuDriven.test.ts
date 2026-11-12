@@ -5,14 +5,10 @@ import { SURFACE_CACHE_RULES } from '../../contracts/surfaceCacheOptions.ts'
 import { resolveSettingsInto, type SettingValues } from '../../contracts/settingRules.ts'
 import { cardLimits } from './cardResolution.ts'
 import type { MeshCards } from './cardTypes.ts'
-import {
-  applySceneOps,
-  GROUP_FLAGS,
-  GROUP_WORDS,
-  NO_MESH_CARDS_WORD,
-  writeGroupWords,
-} from './gpuDriven.ts'
-import { createSurfaceCache, type Placement } from './state.ts'
+import { applySceneOps, GROUP_WORDS, NO_MESH_CARDS_WORD, writeGroupWords } from './gpuDriven.ts'
+import { followEyes } from './eyeTravel.ts'
+import { GROUP_FLAGS, writeRow } from './placementTable.ts'
+import { createSurfaceCache, type Placement, type SurfaceCache } from './state.ts'
 import { updateSurfaceCache } from './update.ts'
 
 const defaults = {} as SettingValues<typeof SURFACE_CACHE_RULES>
@@ -20,6 +16,7 @@ resolveSettingsInto(SURFACE_CACHE_RULES, {}, defaults)
 
 const placement = (id: number, meshCards = -1): Placement => ({
   id,
+  order: id,
   world: new Float64Array(16),
   mesh: {
     cards: [],
@@ -45,6 +42,18 @@ const view = {
   addTranslucent: true,
 }
 const limits = cardLimits(defaults, false, view.reach)
+
+/** Puts `placement` in `cache`, its row written, as the cache's own placements are. */
+function place(cache: SurfaceCache, placement: Placement) {
+  cache.placements.set(placement.id, placement)
+  writeRow(cache.culling.table, placement)
+}
+
+/** Applies `ops` at the image whose eyes are those of `view`, read by the odometer first as an image does. */
+function apply(cache: SurfaceCache, ops: Parameters<typeof applySceneOps>[1]) {
+  followEyes(cache.travel, view.origins, limits, view.addTranslucent)
+  applySceneOps(cache, ops, view, limits)
+}
 
 const bits = (value: number) => new Uint32Array(Float32Array.of(value).buffer)[0]!
 
@@ -73,12 +82,12 @@ test('a placement is a record of the centre and half sides of its box, its mesh 
 
 test('the lists read back are applied: the adds that still want cards are counted with their ids, the others skipped', () => {
   const cache = createSurfaceCache({ ...defaults, surfaceCacheGpuDrivenUpdate: true })
-  cache.placements.set(0, placement(0))
-  cache.placements.set(1, { ...placement(1), validMeshCards: false })
+  place(cache, placement(0))
+  place(cache, { ...placement(1), validMeshCards: false })
   // Three adds: the placement 0, the placement 1 (cannot have cards), the placement 7 (gone).
   const add = new Uint32Array([3, 0, 0, 0, bits(25), 1, bits(4), 7, bits(1)])
   const remove = new Uint32Array([1, 0])
-  applySceneOps(cache, { add, remove }, view, limits)
+  apply(cache, { add, remove })
   assert.equal(cache.stats.meshCardsToAdd, 1)
   assert.deepEqual(Array.from(cache.stats.addOps.slice(0, 2)), [1, 0])
   assert.deepEqual(Array.from(cache.stats.removeOps.slice(0, 2)), [1, 0])
@@ -87,7 +96,7 @@ test('the lists read back are applied: the adds that still want cards are counte
 test('with the setting on the update applies the lists and leaves the CPU test alone', () => {
   const settings = { ...defaults, surfaceCacheGpuDrivenUpdate: true }
   const cache = createSurfaceCache(settings)
-  cache.placements.set(0, { ...placement(0), opaqueOrMasked: true })
+  place(cache, { ...placement(0), opaqueOrMasked: true })
   const view = {
     origins: [[0, 0, 0]] as [number, number, number][],
     orthographic: false,
@@ -105,8 +114,8 @@ test('with the setting on the update applies the lists and leaves the CPU test a
 test('a remove of a placement that wants its cards again is skipped', () => {
   const cache = createSurfaceCache({ ...defaults, surfaceCacheGpuDrivenUpdate: true })
   const near = { ...placement(0, 3), visible: true, opaqueOrMasked: true }
-  cache.placements.set(0, near)
-  applySceneOps(cache, { add: new Uint32Array([0]), remove: new Uint32Array([1, 0]) }, view, limits)
+  place(cache, near)
+  apply(cache, { add: new Uint32Array([0]), remove: new Uint32Array([1, 0]) })
   assert.equal(near.meshCards, 3)
   assert.equal(near.visible, true)
 })
@@ -114,13 +123,8 @@ test('a remove of a placement that wants its cards again is skipped', () => {
 test('the counts of the lists stay in the debug table between two lists', () => {
   const settings = { ...defaults, surfaceCacheGpuDrivenUpdate: true }
   const cache = createSurfaceCache(settings)
-  cache.placements.set(0, placement(0))
-  applySceneOps(
-    cache,
-    { add: new Uint32Array([1, 0, 0, bits(9)]), remove: new Uint32Array([0]) },
-    view,
-    limits,
-  )
+  place(cache, placement(0))
+  apply(cache, { add: new Uint32Array([1, 0, 0, bits(9)]), remove: new Uint32Array([0]) })
   updateSurfaceCache(cache, settings, view)
   assert.equal(cache.stats.addOps[0], 1)
 })

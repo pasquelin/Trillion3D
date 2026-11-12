@@ -53,6 +53,7 @@ import { wantsContractLighting } from '../frame/prepare/lit.ts'
 import { FULL_CONTRACT } from '../lighting/deferred/contractCuts.ts'
 import { variantKey, type BlendVariant } from './variant.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
+import { stageVariant } from '../diagnostic/experiments/gpuVariant.ts'
 
 /** Why the transparent pass cannot take a surface where the session stands, said by name; none
  *  when it can. */
@@ -274,7 +275,11 @@ async function layersCompiled(rt: WebgpuPagesRuntime, copies: readonly BlendCopy
   // already, every build and every write of their records widening them by them
   // (`programsResponsive`, `refreshBlendScene`).
   const responsive = joinsResponsive(rt, copies),
-    widened = reachedBy(itemsOf(rt, copies), responsive, rt.context.diagnosticGpuVariant)
+    widened = reachedBy(
+      itemsOf(rt, copies),
+      responsive,
+      stageVariant(rt.context.diagnosticGpuVariant),
+    )
   await Promise.all([
     blendPipelines.lit(key, lobed)?.prepare(widened),
     prepareJoiningStages(rt, copies),

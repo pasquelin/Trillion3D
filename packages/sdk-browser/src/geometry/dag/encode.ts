@@ -186,8 +186,10 @@ function arm(pass: GPUComputePassEncoder, { armPipeline, armGroup, bindGroup }: 
   pass.setBindGroup(0, bindGroup)
 }
 
-/** The entries of queue 0 now, one `dagPrepare` thread each (`liveQueueZeroEntries`). */
-const levelEntries = ({ packed }: DagResources) => liveQueueZeroEntries(packed)
+/** The entries of queue 0 now, one `dagPrepare` thread each (`liveQueueZeroEntries`), and behind
+ *  them the rows waiting on their hand-over the camera asks for (`asking.ts`). */
+const levelEntries = ({ packed, asking }: DagResources) =>
+  liveQueueZeroEntries(packed) + asking.count
 
 /** The blocks of the pages the packing's roots fill (`PackedDag.live`), its whole capacity's
  *  without a count of them: a block a thread of `dagPrepare`, and of every descent's prepare beside

@@ -23,7 +23,11 @@ const stopListening = worldNoticeListeners.subscribe(({ phase, context }) => {
   )
     contentRefusals.push(context)
 })
+/** The notices of the runtimes made here still open: each closes with its runtime
+ *  (`runtimeOf`), the rest once the file's tests ended. */
+const openNotices = new Set<ReturnType<typeof createWorldNotices>>()
 after(() => {
+  for (const notices of openNotices) notices.close()
   stopListening()
   assert.deepEqual(contentRefusals, [], 'a content change was refused by the session')
   Reflect.set(globalThis, 'location', saved.location)
@@ -32,8 +36,10 @@ after(() => {
 export type Open = NonNullable<Parameters<typeof createWorldRuntime>[0]['open']>
 
 /** A runtime on a canvas stand-in, whose every failure is handed to `failed`; `more` sets the
- *  inputs a test reads itself (the page's camera, the loads in flight). */
-export const runtimeOf = (
+ *  inputs a test reads itself (the page's camera, the loads in flight). Its notices close when it
+ *  is disposed, as a world's close when it stops (`handles.ts`, `worldDiagnostic`): what its work
+ *  in flight says once its session is gone reaches no runtime made after it. */
+export function runtimeOf(
   scene: Scene,
   ready: Promise<void>,
   failed: (error: unknown) => void,
@@ -41,8 +47,9 @@ export const runtimeOf = (
   opening: () => void = () => {},
   canvas = { width: 1, height: 1 } as HTMLCanvasElement,
   more: Partial<Parameters<typeof createWorldRuntime>[0]> = {},
-) =>
-  createWorldRuntime({
+) {
+  const notices = createWorldNotices()
+  const runtime = createWorldRuntime({
     canvas,
     scene,
     ready: () => ready,
@@ -55,9 +62,21 @@ export const runtimeOf = (
     drawn: () => false,
     display: () => ({ exposure: 1, toneMapping: 'filmic' }),
     modules: createWorldModules({ canvas, changed: () => {} }),
-    diagnostic: { notices: createWorldNotices(), failed, opening },
+    diagnostic: { notices, failed, opening },
     ...more,
   })
+  openNotices.add(notices)
+  const dispose = runtime.dispose
+  runtime.dispose = () => {
+    try {
+      dispose()
+    } finally {
+      notices.close()
+      openNotices.delete(notices)
+    }
+  }
+  return runtime
+}
 
 /** A session stand-in: what the runtime writes into it — lights, view, environment — is kept. */
 export function sessionStandIn() {
