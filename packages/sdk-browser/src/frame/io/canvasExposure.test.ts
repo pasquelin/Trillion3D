@@ -4,8 +4,9 @@
 // uniform, which the CPU reads back frames late: a frame of the view encoded after it and dropped
 // wrote its own guess there through the queue, and only the view's meter still holds the measure
 // (`ExposureMeter.reshow`). A held exposure is put back from the number the CPU wrote for the image:
-// the frame dropped wrote its own into the exposure buffer, through the queue too. The tone table is
-// put back first (`ToneLut.restore`).
+// the frame dropped wrote its own into the exposure buffer, through the queue too. An image the
+// meter measured nothing of is put back at the CPU's scale it was shown at, never the buffer's last
+// measure. The tone table is put back first (`ToneLut.restore`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { commitSubmitted, dropSubmitted } from '../../gpu/core/frameRetire.ts'
@@ -16,6 +17,7 @@ import {
   metersOf,
   readyDevice,
   viewOf,
+  type ImageParts,
 } from '../../post/exposure/exposureFrame.fixture.ts'
 import { freshDisplay } from './displayRead.ts'
 
@@ -60,9 +62,9 @@ async function shownAlone(exposure: unknown, settings: object = {}) {
    *  the lighting writes them (the CPU's scale, `writeExposureWords`), what the update leaves in the
    *  exposure buffer as the device runs it (`measured`), then submitted with its display composed
    *  onto the canvas alone (`displaySubmitted`), or dropped. */
-  function image(wall: number, submitted: boolean, measured?: number) {
+  function image(wall: number, submitted: boolean, measured?: number, parts?: ImageParts) {
     const encoder = device.createCommandEncoder()
-    const pre = encodedImage(rt, device, encoder, wall)
+    const pre = encodedImage(rt, device, encoder, wall, parts)
     device.queue.writeBuffer(uniform, EXPOSURE_AT, new Float32Array([pre.shown]))
     if (measured !== undefined) metersOf(buffers).exposure()[SHOWN_AT / 4] = measured
     if (!submitted) return dropSubmitted(encoder)
@@ -104,4 +106,16 @@ test('a held exposure: the image composed again after a frame of its view droppe
   assert.equal(view.recompose(), true)
   assert.equal(view.scale(), shown, 'the number the image was shown at, bit for bit')
   assert.deepEqual(view.steps, ['table', 'composed, 0 copied'], 'the buffer holds the other')
+})
+
+test('an image the meter measured nothing of, no scene begun, is composed again at the CPU’s scale it was shown at, not the buffer’s last measure', async () => {
+  const view = await shownAlone('auto')
+  view.image(0, true, 0.37)
+  const measured = view.scale()
+  view.image(16, true, undefined, { scene: null })
+  const shown = view.scale()
+  assert.notEqual(shown, measured, 'shown at the CPU’s scale, nothing copied over it')
+  assert.equal(view.recompose(), true)
+  assert.equal(view.scale(), shown, 'its own scale again, bit for bit')
+  assert.deepEqual(view.steps, ['table', 'composed, 0 copied'], 'written, not copied')
 })
