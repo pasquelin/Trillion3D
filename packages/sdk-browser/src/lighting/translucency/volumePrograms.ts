@@ -207,29 +207,32 @@ const volumeStages = oncePerDevice((device: GPUDevice) => {
   }
 })
 
-/** `stages` asked now, off the frame — the frames wait for those still compiling, none for those
- *  made —, `failed` hearing a refusal: what a view's volume binds. */
+/** `stages` compiled from now on, off the frame, `failed` hearing a refusal: asked — the frames
+ *  wait for those still compiling, none for those made — where the volume binds them (`held`), only
+ *  started where another serves until they land. */
 function askedStages<S extends Record<string, VolumeStage>>(
   stages: S,
   failed: (error: unknown) => void,
+  held = true,
 ) {
   for (const { pipeline } of Object.values(stages)) {
-    pipeline.ask()
+    if (held) pipeline.ask()
+    else pipeline.start()
     pipeline.prepare().catch(failed)
   }
   return stages
 }
 
-/** The volume's stages a view's volume binds, asked (`askedStages`), `failed` hearing a refusal: the
- *  injection, the temporal filter and the blur at once; the sampled injection at its first call, the
- *  plain one serving until it is `ready`; the marked cells' at their first call, once the setting
- *  is on. */
+/** The volume's stages a view's volume binds (`askedStages`), `failed` hearing a refusal: the
+ *  injection, the temporal filter and the blur asked at once; the marked cells' asked at their
+ *  first call, once the setting is on; the sampled injection started at its first call, no frame
+ *  waiting for it — the plain one serves until it is `ready`. */
 export function askVolumeStages(device: GPUDevice, failed: (error: unknown) => void) {
   const stages = volumeStages(device)
   const { inject, temporal, blur } = stages
   return {
     ...askedStages({ inject, temporal, blur }, failed),
-    sampledInject: oncePerCall(() => askedStages(stages.sampledInject(), failed)),
+    sampledInject: oncePerCall(() => askedStages(stages.sampledInject(), failed, false)),
     markedPipelines: oncePerCall(() => askedStages(stages.markedPipelines(), failed)),
   }
 }
