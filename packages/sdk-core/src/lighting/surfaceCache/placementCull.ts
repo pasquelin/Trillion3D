@@ -1,6 +1,6 @@
 import { boxPointDistance } from '../../../../math/src/geometry/boxDistance.ts'
-import { sortIndicesByKey } from '../../../../math/src/sequence/heap.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
+import { sortStable } from '../../../../math/src/sequence/stableSort.ts'
 import type { CardLimits } from './cardResolution.ts'
 import { heldUntil, roomOf } from './eyeTravel.ts'
 import { addMeshCards, removeMeshCards } from './placements.ts'
@@ -134,8 +134,9 @@ function judgeDue(cache: SurfaceCache, view: CardView, limits: CardLimits) {
     judge(cache, id, limits, addTranslucent)
     stats.placementsCulled++
   }
-  sortIndicesByKey(adds.list, adds.count, table.orders)
-  sortIndicesByKey(removes.list, removes.count, table.orders)
+  culling.sorting = resized(culling.sorting, Math.max(adds.count, removes.count))
+  sortStable(adds.list, adds.count, culling.byOrder, culling.sorting)
+  sortStable(removes.list, removes.count, culling.byOrder, culling.sorting)
 }
 
 /**

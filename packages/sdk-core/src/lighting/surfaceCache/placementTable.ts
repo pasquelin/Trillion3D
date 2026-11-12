@@ -87,19 +87,27 @@ export interface PlacementCulling {
   readonly due: IndexList
   /** What the cull reads of each placement. */
   readonly table: PlacementTable
-  /** The image's placements that want mesh cards and have none, and those that have them and want none, by id. */
+  /** The image's placements that want mesh cards and have none, and those that have them and want none, by id; the
+   *  order they are sorted in, that of their rows' `orders`, and what their sort works through (`sortStable`). */
   readonly adds: IndexList
   readonly removes: IndexList
+  readonly byOrder: (a: number, b: number) => number
+  sorting: Int32Array
   /** The ids of those of `adds` given mesh cards, the nearest first (`addNearest`). */
   nearest: Int32Array
 }
 
 /** A cull that holds no verdict: its first image judges every placement. */
-export const createCulling = (): PlacementCulling => ({
-  watch: createWatch(),
-  due: createMarkedList(),
-  table: createPlacementTable(),
-  adds: createMarkedList(),
-  removes: createMarkedList(),
-  nearest: new Int32Array(64),
-})
+export function createCulling(): PlacementCulling {
+  const table = createPlacementTable()
+  return {
+    watch: createWatch(),
+    due: createMarkedList(),
+    table,
+    adds: createMarkedList(),
+    removes: createMarkedList(),
+    byOrder: (a, b) => table.orders[a] - table.orders[b],
+    sorting: new Int32Array(64),
+    nearest: new Int32Array(64),
+  }
+}
