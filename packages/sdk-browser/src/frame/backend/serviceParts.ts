@@ -54,6 +54,7 @@ export function createClusterSyncFor(rt: WebgpuPagesCore) {
   return createClusterResidency({
     clusters,
     packedPages,
+    roots: rt.layout.selectionRoots,
     follower,
     cacheReady: () => !!gpu.cache,
     target() {
@@ -66,6 +67,7 @@ export function createClusterSyncFor(rt: WebgpuPagesCore) {
     },
     write: createInfoWriter(rt.vis),
     classes: rt.vis.presentClasses,
+    drawnClasses: rt.vis.drawnClasses,
     cardClasses: rt.vis.cardClasses,
     displacedClasses: rt.vis.displacedClasses,
     casterClocks: rt.vis.casterClocks,

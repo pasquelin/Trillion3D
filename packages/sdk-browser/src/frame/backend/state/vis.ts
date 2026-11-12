@@ -64,16 +64,21 @@ export interface WebgpuVisState {
   /** Classes the resident clusters wear (`../../../materials/classes/materialPasses.ts`), and those of
    *  them the tessellation takes (`../../../visibility/tessellation/prismFrame.ts`). */
   presentClasses: PresentClasses
+  /** The classes of the resident clusters a view draws: those of the present ones one placement of
+   *  which is neither parked nor hidden (`../../../geometry/clusters/shownPrimitives.ts`). */
+  drawnClasses: PresentClasses
   /** The classes a capture of the cards shades: the present ones and those of the blended clusters the cards draw (`drawsIntoCards`). */
   cardClasses: PresentClasses
   displacedClasses: PresentClasses
   /** The clocks the raster outputs of the resident casters' graphs read, as a tally of the masks
    *  (`timeReadOf`) their clusters wear (`../../../geometry/clusters/clusterResidency.ts`,
-   *  `rasterClocksOf`): what the shadow maps draw of them moves with, read by the distant lights'
-   *  watch (`../../../lighting/shadows/vsm/frame/distantFollow.ts`). */
+   *  `rasterClocksOf`), those one placement of which the maps draw — not parked
+   *  (`../../../geometry/clusters/shownPrimitives.ts`): what the shadow maps draw of them moves with,
+   *  read by the distant lights' watch (`../../../lighting/shadows/vsm/frame/distantFollow.ts`). */
   casterClocks: PresentClasses
-  /** The clocks the graphs of the classes the last image drew read (`timeReadOf`), 0 for none: the image is drawn again where one
-   *  moved (`clockMoves`), and the cards with it (`../../../materials/graph/surfaceClasses.ts`, `readsTime`). */
+  /** The clocks the last image's drawn clusters move with (`timeReadOf`), 0 for none: those the graphs of the classes the views draw
+   *  read (`drawnClasses`, `readsTime`) and those the casters' raster outputs read (`casterClocks`) — a caster hidden while it casts
+   *  moves its shadow alone. The image is drawn again where one moved (`clockMoves`), and the cards with it. */
   graphsAnimated: number
   /** The graph masks and offsets the session's modules are made with (`maskSets.ts`, `wpoSets.ts`):
    *  the programs its surfaces wear, held at its open (`../../prepare/visibility.ts`), none until it
@@ -193,6 +198,7 @@ export function createWebgpuVisState(): WebgpuVisState {
     shadeClasses: undefined,
     shadeCensus: undefined,
     presentClasses: createPresentClasses(),
+    drawnClasses: createPresentClasses(),
     cardClasses: createPresentClasses(),
     displacedClasses: createPresentClasses(),
     casterClocks: createPresentClasses(),

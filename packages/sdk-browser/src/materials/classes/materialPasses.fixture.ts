@@ -55,6 +55,9 @@ export function resolveFixture(classes: number[], compiled: number[]) {
         keys: () => ordinary.keys(),
       },
       presentClasses,
+      // Every resident cluster shown, none casting a clock.
+      drawnClasses: presentClasses,
+      casterClocks: createPresentClasses(),
       cardClasses: createPresentClasses(),
       displacedClasses: createPresentClasses(),
       visView: 'ids',
