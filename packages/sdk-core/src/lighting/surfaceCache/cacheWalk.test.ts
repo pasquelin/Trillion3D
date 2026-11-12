@@ -2,8 +2,8 @@
 // may have moved (`eyeTravel.ts`, `planMemo.ts`): over a generated world with movers, placements turned and one
 // turning in place, an atlas too small for its cards, captures cut at a budget, the feedback's finer pages, an eye
 // that flies, walks, stops, is joined by another and jumps, every decision of every image — the requests served and their order, the cards given and taken,
-// the placements given mesh cards and robbed of them, in their order — is the full walk's (`fullWalk.fixture.ts`);
-// and a still view over a still world walks nothing.
+// the placements given mesh cards and robbed of them, in their order — is the full walk's (`fullWalk.fixture.ts`), a
+// world emptied while cards wait for room and placed anew too; and a still view over a still world walks nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SURFACE_CACHE_RULES } from '../../contracts/surfaceCacheOptions.ts'
@@ -191,6 +191,25 @@ test('a still view over a still world judges no placement and asks no card; a mo
   assert.equal(walked[151].culled, 6, 'a move of half a hundred metres: the movers judged')
   assert.ok(walked[151].asked > 0 && walked[151].asked <= 6 * 6, 'and their cards asked, no other')
   for (const image of walked.slice(160)) assert.deepEqual(image, { culled: 0, asked: 0 })
+})
+
+test('every placement taken out while cards wait for room, then new ones placed, decides as the full walk', () => {
+  // Image 40 takes every placement out, some of their mesh cards waiting for room; image 41 has none; image 42 places
+  // five anew, whose mesh cards take the first indices again, below those that waited.
+  let waited = -1
+  sameDecisions(() => world(300), 60, {
+    view: () => ({ origins: [[-3000, 170, 500]], orthographic: false, reach: 20000 }),
+    settings: () => settings,
+    before: (i, cache) => {
+      if (i === 40) {
+        for (let at = 0; at < cache.law.waitingCount; at++)
+          waited = Math.max(waited, cache.law.waiting[at])
+        for (const id of [...cache.placements.keys()]) removePlacement(cache, id)
+      }
+      if (i === 42) for (let id = 0; id < 5; id++) place(cache, id, 3, id * 10 - 30, 1, 5)
+    },
+  })
+  assert.ok(waited >= 5, `the mesh cards up to ${waited} waited for room as the placements went`)
 })
 
 test('an image whose eye is not a point is followed by the same decisions as the full walk', () => {
