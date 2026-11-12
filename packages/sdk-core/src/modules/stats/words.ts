@@ -2679,7 +2679,6 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.reflectionChanged': word('mirror changed', "A planar reflection's settings changed."),
   'cause.customDepthMoved': word('custom depth jitter', "The custom depth's jitter moved."),
   'cause.referenceReleased': word('reference over', 'A reference capture gave the view back.'),
-  'cause.shadowSettings': word('shadow settings', 'The shadow settings changed.'),
   'cause.shadowOrigin': word('shadow origin', "The shadows' origin moved."),
   'cause.captureAccumulation': word('capture accumulation', 'A capture accumulates its images.'),
   'cause.targetsMade': word('targets made', 'The image targets were made again.'),
