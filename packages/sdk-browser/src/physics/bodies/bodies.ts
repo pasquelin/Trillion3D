@@ -198,8 +198,8 @@ function createBodyAdder(
         addSoftBody(writer, mesh, pose, size, take, softMaps, flags, pace.fixedStep, carries),
       )
     }
-    if (p.type === 'dynamic') owner.reach = reachOf(mesh, size)
     const shape = resolveShape(mesh.geometry, size, p.type, p.shape, mesh.name)
+    if (p.type === 'dynamic') owner.reach = reachOf(shape)
     const id = claim(shape.triangles * TRIANGLE_BYTES, 0, owner)
     const type = p.type // not a soft one: it returned above
     const filter = writer.filter(
