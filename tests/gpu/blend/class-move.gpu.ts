@@ -17,7 +17,12 @@
 //    nor draw of their own, which blended they encode;
 //  - a lit glass's first move, in a session under the temporal pass whose translucency is drawn at
 //    half the image, holds no image either: the translucency lighting volume's stages, the smaller
-//    targets' programs and the temporal steps that read them compile while the opaque glass draws.
+//    targets' programs and the temporal steps that read them compile while the opaque glass draws —
+//    for as long as the device takes (`landedMs`), the session never saying it kept the class.
+//
+// Each move's images are drawn as a page draws them, until eight show the new class, within the
+// time the proof gives compiles (`compilesDeadline`): a cold device compiles a move's programs in
+// seconds, whatever the count of images drawn meanwhile.
 //
 //   node bench/dawn/proofs.ts tests/gpu/blend/class-move.gpu.ts
 import test from 'node:test'
@@ -52,7 +57,11 @@ interface Result extends PageProofResult {
     opaqueFromFirst: number
     blendedAgainFromOpened: number
     transparentPasses: { first: string[]; blended: string[]; opaque: string[] }
-    litReducedFirstMove: Pick<Moved, 'after' | 'heldEmpty' | 'heldOn' | 'asked'>
+    litReducedFirstMove: Pick<Moved, 'after' | 'heldEmpty' | 'heldOn' | 'asked'> & {
+      opaque: number
+      landedMs: number
+      kept: unknown[]
+    }
   }
 }
 
@@ -92,6 +101,7 @@ test('a material moved into and out of the blend pass in a running session draws
   assert.deepEqual(opaque, first, 'opaque again, the transparents encode what they did before')
   const lit = reading.litReducedFirstMove,
     litWhy = `held on ${JSON.stringify(lit.heldOn)}, asked ${JSON.stringify(lit.asked)}`
+  assert.deepEqual(lit.kept, [], `the lit glass at half size kept its class, ${litWhy}`)
   assert.equal(lit.after, 8, `the lit glass at half size never drew blended, ${litWhy}`)
   assert.equal(lit.heldEmpty, 0, `the lit glass at half size: an image held empty, ${litWhy}`)
 })
