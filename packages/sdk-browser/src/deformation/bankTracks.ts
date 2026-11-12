@@ -80,7 +80,8 @@ type BankedRoot = {
   /** The track's rank it reads, `OWN` or `REST`. */
   reads: number
   /** This frame: whether `reads` changed, how far its pages reach past their rest boxes, and
-   *  whether what it draws moved — what it reads moved, or it reads another. */
+   *  whether what it draws moved since the image before — what it reads is posed otherwise
+   *  (`posedOtherwise`), or it reads another. */
   flipped: boolean
   reach: number
   moved: boolean
@@ -166,23 +167,22 @@ function writeTrackTable(t: TrackTable, timeScale: number, blend: boolean) {
   }
 }
 
-/** Whether a track a root reads this image (`BANK_TRACK.used`, which `playRoot` marked) is posed
- *  otherwise than by the last image — at another second, or its keys blended otherwise —, each
- *  track's second then kept as the one it was posed at. The last image's, never the clock's step
- *  before (`BankClock.previous`): steps taken by frames not drawn, or none between two images,
- *  are seen as the image sees them. */
-function posedAgain(t: TrackTable) {
-  const { tracks, table } = t,
-    reblended = t.interpolate !== t.blendPosed
+/** Whether track `rank` is posed otherwise than by the last image (`posed`, which `keepPoses`
+ *  kept): at another second, or its keys blended otherwise. The last image's, never the clock's step
+ *  before (`BankClock.previous`): steps taken by frames not drawn, or none between two images, are
+ *  seen as the image sees them. */
+function posedOtherwise(t: TrackTable, rank: number) {
+  const { banks, item, posed } = t.tracks[rank]
+  return t.interpolate !== t.blendPosed || banks.clock.time[item] !== posed
+}
+
+/** This image's blend and each track's second kept as those it was posed at, once every root has
+ *  played (`posedOtherwise` reads the last image's). */
+function keepPoses(t: TrackTable) {
+  const { tracks } = t
   t.blendPosed = t.interpolate
-  let again = false
-  for (let i = 0, row = 0; i < tracks.length; i++, row += BANK_TRACK.words) {
-    const track = tracks[i],
-      second = track.banks.clock.time[track.item]
-    if (table[row + BANK_TRACK.used] === 1 && (reblended || second !== track.posed)) again = true
-    track.posed = second
-  }
-  return again
+  for (let i = 0; i < tracks.length; i++)
+    tracks[i].posed = tracks[i].banks.clock.time[tracks[i].item]
 }
 
 /** What one banked root reads this frame, seen by `cam` (`createBankTracks`.`play`). */
@@ -209,7 +209,7 @@ function playRoot(
     t.table[reads * BANK_TRACK.words + BANK_TRACK.used] = 1
     const { banks, item } = t.tracks[reads]
     banked.reach = boundsReach(banks.items[item].bounds, root.localBox)
-    banked.moved = banks.clock.time[item] !== banks.clock.previous[item]
+    banked.moved = posedOtherwise(t, reads)
   } else if (reads === OWN) {
     banked.reach = frame.reach[banked.entry]
     banked.moved = frame.dirty[banked.entry] === 1
@@ -322,11 +322,13 @@ export function createBankTracks(frame: DeformationFrame) {
  * What each banked root of `roots` reads this frame, seen by `cam` under the run-time setting
  * `minScreenSize` (the header's rule): its `reads`, its `reach` and whether that moved; a root
  * whose `reads` changed (`flipped`) reads its results anew (`ClusterRoot.deformationOutputs`), its
- * rows to be pointed at them (`rowWord`). And whether what they draw changed since the image
- * before (`TrackTable.moved`): a root reads another track or none (`flipped`: its screen size, its
- * mesh's track), or a track one reads is posed otherwise (`posedAgain`) — playing, looping, a
- * pending second taken as its clock pauses, its keys blended otherwise —; none from the first image
- * after every track read stands: finished, paused, stopped, its owners gone. Nothing is allocated.
+ * rows to be pointed at them (`rowWord`). Whether what a root draws moved (`BankedRoot.moved`, the
+ * change its shadows are told of, `followReach`) and whether any did (`TrackTable.moved`) are
+ * against the image before: it reads another track or none (`flipped`: its screen size, its mesh's
+ * track), or the track it reads is posed otherwise (`posedOtherwise`) — playing, looping, a pending
+ * second taken as its clock pauses, its keys blended otherwise, a track that ended while frames
+ * were not drawn —; none from the first image after every track it reads stands: finished, paused,
+ * stopped, its owners gone. Nothing is allocated.
  */
 function playRoots(
   t: TrackTable,
@@ -338,10 +340,11 @@ function playRoots(
 ) {
   const p = cam.projection,
     multiple = Math.max(p[0], p[5])
-  let flipped = false
+  let moved = false
   for (let k = 0; k < roots.length; k++) {
     playRoot(roots[k], t, frame, shared, cam, multiple, minScreenSize)
-    flipped ||= roots[k].flipped
+    moved ||= roots[k].moved
   }
-  t.moved = posedAgain(t) || flipped
+  keepPoses(t)
+  t.moved = moved
 }
