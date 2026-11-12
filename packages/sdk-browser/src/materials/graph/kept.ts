@@ -1,9 +1,6 @@
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
-import { graphWearer } from '../../../../sdk-core/src/world/material/material.ts'
 import { errorText } from '../../../../sdk-core/src/runtime/errorText.ts'
-import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
-import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { log } from '../../diagnostic/events/log.ts'
+import { sayCompiled, sayRefusal } from './graphSaid.ts'
 
 /**
  * WHAT COMPILING A GRAPH GAVE, KEPT: a pass compiles the graph a surface, a volume or a light function
@@ -22,69 +19,11 @@ const refused: string[] = []
 /** What a take of no refusal gives: the same empty list each frame, nothing made. */
 const NONE: readonly string[] = Object.freeze([])
 
-/**
- * Who hears what the engine says of a material's graph (`sayRefusal`): its refusal — the material's
- * name, the checker's words, the node refused (null where none is) —, or, `reason` null, that it
- * compiles again. The worlds open hear it (`worldDiagnostic`), each saying it on its channel.
- */
-export const graphRefusalListeners =
-  createListeners<[material: string, reason: string | null, node: number | null]>()
-
-/** What was said of each material (or graph no material wears): the program its refusals were
- *  said for, and their words. */
-const said = new WeakMap<object, { program: string; reasons: Set<string> }>()
-
-/** The name a refusal gives the material wearing `graph` (`graphWearer`). */
-function wearerName(graph: MaterialGraph) {
-  const material = graphWearer(graph)
-  if (!material) return '(a graph no material wears)'
-  return (material.name as string | undefined) || `(unnamed ${material.kind})`
-}
-
-/** The node an error names, null where it names none. */
-const nodeOf = (error: unknown) =>
-  error instanceof EngineError && typeof error.details.node === 'number' ? error.details.node : null
-
-/**
- * Says the refusal `error` of `graph` on the console and to the worlds (`graphRefusalListeners`),
- * once for its material, its program and its words: a copy of the material, another pass reading the
- * same program, a frame after, say nothing more; another program, or other words, are said.
- */
-function sayRefusal(graph: MaterialGraph, error: unknown) {
-  const key = graphWearer(graph) ?? graph
-  const program = graph.signature()
-  let told = said.get(key)
-  if (!told || told.program !== program) {
-    told = { program, reasons: new Set<string>() }
-    said.set(key, told)
-  }
-  const reason = errorText(error)
-  if (told.reasons.has(reason)) return
-  told.reasons.add(reason)
-  const material = wearerName(graph)
-  const node = nodeOf(error)
-  const at = node === null ? '' : ` at node ${node}`
-  log.warn(
-    `Material "${material}" is drawn from its parameters: its graph was refused${at}: ${reason}`,
-  )
-  graphRefusalListeners.emit(material, reason, node)
-}
-
-/** Forgets the refusals said of the material wearing `graph` once another program of it compiles,
- *  and says it compiles again: a refusal after is said anew. */
-function sayCompiled(graph: MaterialGraph) {
-  const key = graphWearer(graph) ?? graph
-  const told = said.get(key)
-  if (!told || told.program === graph.signature()) return
-  said.delete(key)
-  graphRefusalListeners.emit(wearerName(graph), null, null)
-}
-
-/** A graph a pass could not compile: named with the others, and said of the material wearing
- *  `graph` where it is given (`sayRefusal`). */
-export function refuseGraph(error: unknown, graph?: MaterialGraph) {
+/** A graph a pass could not compile — whole, or its `output` alone, which a raster drops —: named
+ *  with the others, and said of the material wearing `graph` where it is given (`sayRefusal`). */
+export function refuseGraph(error: unknown, graph?: MaterialGraph, output: string | null = null) {
   refused.push(errorText(error))
-  if (graph) sayRefusal(graph, error)
+  if (graph) sayRefusal(graph, error, output)
 }
 
 /** The refusals made since the last call: what the frame names once (`material-graph-refused`). */

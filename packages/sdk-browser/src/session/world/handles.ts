@@ -3,7 +3,7 @@ import {
   noticeGraph,
   type WorldNotices,
 } from '../../diagnostic/world/worldNotices.ts'
-import { graphRefusalListeners } from '../../materials/graph/kept.ts'
+import { hearGraphs } from '../../materials/graph/graphSaid.ts'
 import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
 import { diagnosticRefusal } from '../../api/diagnosticApi.ts'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
@@ -49,7 +49,7 @@ export function worldDiagnostic(
     console.error('[trillion3d] An optional family did not load', cause)
   }
   familyRefusals.subscribe(refused)
-  const unhearGraphs = hearGraphs(notices)
+  const unhearGraphs = sayGraphsOn(notices)
   return {
     /** What the page holds: the view mode and the HLOD cell shown, read and written; the sessions
      *  opened and why the last one failed, read only. */
@@ -92,12 +92,12 @@ export function worldDiagnostic(
   }
 }
 
-/** Says on `notices` each material's graph the engine refuses, or that compiles again
- *  (`../../materials/graph/kept.ts`), until the function it gives is called. */
-const hearGraphs = (notices: WorldNotices) =>
-  graphRefusalListeners.subscribe((material, reason, node) =>
-    noticeGraph(notices, material, reason, node),
-  )
+/** Says on `notices` what the engine says of the graphs the world draws — a refusal, or that one
+ *  compiles again (`../../materials/graph/graphSaid.ts`) —, the world keyed by its notices, which
+ *  its contents' table claims its copies under (`contents.ts`), until the function it gives is
+ *  called. */
+const sayGraphsOn = (notices: WorldNotices) =>
+  hearGraphs(notices, (said) => noticeGraph(notices, said))
 
 /** What a page's callback threw that the world went on through — a pawn's `onPossessed` or
  *  `onUnpossessed`, `world.controls`' dispose included —: named on the handle, an engine error as it
