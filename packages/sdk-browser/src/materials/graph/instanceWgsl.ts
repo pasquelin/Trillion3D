@@ -34,8 +34,8 @@ export const recordCopy = (page: string, world: string, eye: string): CopyExpres
 /** What a copy of a model's instances carries to a graph that reads it (`Uses.instance`): its random
  *  number and the share its fade takes away (`perInstanceRandom`, `perInstanceFadeAmount`), set by
  *  the graph's host before it calls an output (`instanceContext`), zeros where none is set. A private
- *  of its own rather than a member of `MgContext`: a graph that reads no copy declares the context
- *  as it ever was. */
+ *  of its own rather than a member of `MgContext`: a graph that reads no copy declares a context
+ *  that holds no word of it. */
 export const GRAPH_INSTANCE_WGSL = wgslBlock(
   'GRAPH_INSTANCE_WGSL',
   [],

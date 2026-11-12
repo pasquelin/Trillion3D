@@ -18,6 +18,7 @@ import {
 } from './objectTable.ts'
 import type { ObjectSource } from './objectRecords.ts'
 import { rowCopyCentre, rowFadeGroup } from '../../placement/rows/rows.ts'
+import { transformPointRow } from '../../../../math/src/vector/vector.ts'
 import { createWrittenItems } from '../../geometry/selection/writtenItems.ts'
 
 export { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes, type TrackedRoot } from './objectTable.ts'
@@ -167,9 +168,8 @@ const local = new Float64Array(3),
 function cullCentreOf(root: TrackedRoot) {
   if (!rowFadeGroup(root.placement)) return undefined
   rowCopyCentre(root.placement, local)
-  const m = root.world.elements
   for (let r = 0; r < 3; r++)
-    cull[r] = m[r] * local[0] + m[4 + r] * local[1] + m[8 + r] * local[2] + m[12 + r]
+    cull[r] = transformPointRow(root.world.elements, r, local[0], local[1], local[2])
   return cull
 }
 

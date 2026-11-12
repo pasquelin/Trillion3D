@@ -84,6 +84,21 @@ const LEAF_CULL_POINT_WGSL = wgslFn(
 }`,
 )
 
+/** The declarations the pass's text reads, in either text (`treeLeavesWgsl`). */
+const TREE_LEAVES_PARTS = [
+  LISTED_ROOTS_WGSL,
+  fromF32,
+  doubleAsSingle,
+  affineAxis,
+  markReachWgsl,
+  reachUnboundedWgsl,
+  dAdd,
+  dSub,
+  CARRIED_BOX_WGSL,
+  nodeTableWgsl('nodes', { group: 0, binding: TREE_LEAVES_NODES_BINDING }),
+  frameTableWgsl('frames', { group: 0, binding: TREE_LEAVES_FRAMES_BINDING, access: 'read' }),
+]
+
 /** The pass's text: one thread a placement, each writing its leaf (`writeLeaf`); with `copies`, the
  *  text of a session that draws copies that fade (`leafWithCullPoint`). */
 export const treeLeavesWgsl = (copies: boolean) =>
@@ -140,21 +155,8 @@ fn writeLeaf(w:u32){
  let w=listedRank(g,n);
  if(w!=NO_INDEX){writeLeaf(w);}
 }`,
-    [
-      LISTED_ROOTS_WGSL,
-      fromF32,
-      doubleAsSingle,
-      affineAxis,
-      markReachWgsl,
-      reachUnboundedWgsl,
-      dAdd,
-      dSub,
-      CARRIED_BOX_WGSL,
-      nodeTableWgsl('nodes', { group: 0, binding: TREE_LEAVES_NODES_BINDING }),
-      frameTableWgsl('frames', { group: 0, binding: TREE_LEAVES_FRAMES_BINDING, access: 'read' }),
-      ...(copies ? [LEAF_CULL_POINT_WGSL] : []),
-    ],
+    [...TREE_LEAVES_PARTS, ...(copies ? [LEAF_CULL_POINT_WGSL] : [])],
   )
 
-/** The pass's text in a session that draws no copy that fades: the one it ran before copies. */
+/** The pass's text in a session that draws no copy that fades, which binds no record. */
 export const TREE_LEAVES_WGSL = treeLeavesWgsl(false)

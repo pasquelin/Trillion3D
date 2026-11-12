@@ -14,6 +14,7 @@ import {
   PT_COPY_VEC_WGSL,
   PT_HIT_KIND,
   PT_HIT_WGSL,
+  ptHitCopyText,
 } from './hitRecordWgsl.ts'
 import { SCENE_COPY_WGSL } from '../rays/sceneTrace/sceneCopyWgsl.ts'
 import { PT_T_MAX_WGSL } from './lightsWgsl.ts'
@@ -158,7 +159,7 @@ fn ptTraceBounce(path:ptr<function,PtPath>,bounce:u32,pixel:vec2i,index:u32){
  let at=hit.placement*${PT_PLACEMENT_WORDS}u;
  h.material=ptPlacements[at];
  h.flags=select(ptPlacements[at+2u],ptPlacements[at+1u],h.attributed);
- h.classKey=select(ptPlacements[at+4u],ptPlacements[at+3u],h.attributed);${copies ? COPY_HIT_TEXT : ''}
+ h.classKey=select(ptPlacements[at+4u],ptPlacements[at+3u],h.attributed);${copies ? ptHitCopyText('stCopyOf(hit.placement)') : ''}
  // The views whose value only the trace knows keep it in the row flags and are shaded as no class: the hash of the instance (with the triangle's or the record's), or the object's lighting channels.
  let capture=ptCapture();
  if(capture!=0u){
@@ -172,10 +173,3 @@ fn ptTraceBounce(path:ptr<function,PtPath>,bounce:u32,pixel:vec2i,index:u32){
  ptStoreHit(index,h);
 }`,
   )
-
-/** What a copy's hit carries in the copies' variant: its random number and its fade from the eye, measured to the centre of the whole
- *  copy as the raster's resolve measures it (`stCopyOf`). */
-const COPY_HIT_TEXT = `
- let copy=stCopyOf(hit.placement);
- h.random=copy.x;
- h.fadeOut=copy.y;`
