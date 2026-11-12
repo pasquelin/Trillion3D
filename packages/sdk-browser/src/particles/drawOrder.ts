@@ -62,14 +62,22 @@ function sortInPlace(into: ParticlePool[], n: number) {
   for (let k = 0; sorted !== into && k < n; k++) into[k] = sorted[k]
 }
 
+/** Lets go of the pools past the first `n` of `into` that a former image left there: each image
+ *  leaves the slots past its own count empty, so those pools end at the first empty slot. The walk
+ *  is as long as the slots it frees, never as long as the list once grew. */
+function letGoPast(into: ParticlePool[], n: number) {
+  const held = into as (ParticlePool | undefined)[]
+  for (let k = n; k < held.length && held[k] !== undefined; k++) held[k] = undefined
+}
+
 /** The pools that draw (`drawsPool`), the first of `into` — their count returned, the pools past
- *  them let go, its length kept —, by their sort priority — the lower behind —, then far to near
- *  from `eye` by origin: one emitter's smoke over the one behind it; those of one place — one
- *  effect's — by their sort order hint, then their emitter's order, the lower first, then in the
- *  order they came. Each key a stable sort of its own, the least first, each of the three but the
- *  distance taken only where a pool sets it, its field read in the loop that writes the keys: nothing
- *  sorted within a pool, nothing allocated (docs/engine/rules-across-files.md, "No garbage in a
- *  frame"). */
+ *  them let go (`letGoPast`), its length kept —, by their sort priority — the lower behind —, then
+ *  far to near from `eye` by origin: one emitter's smoke over the one behind it; those of one place
+ *  — one effect's — by their sort order hint, then their emitter's order, the lower first, then in
+ *  the order they came. Each key a stable sort of its own, the least first, each of the three but
+ *  the distance taken only where a pool sets it, its field read in the loop that writes the keys:
+ *  nothing sorted within a pool, nothing allocated (docs/engine/rules-across-files.md, "No garbage
+ *  in a frame"). */
 export function drawOrder(
   pools: readonly ParticlePool[],
   eye: Vec,
@@ -87,7 +95,7 @@ export function drawOrder(
     if (sortOrderHint || emitterOrder) ordered = true
     into[n++] = pool
   }
-  ;(into as unknown[]).fill(undefined, n)
+  letGoPast(into, n)
   if (ordered) {
     for (let k = 0; k < n; k++) keys[k] = -(into[k].spawn.emitterOrder ?? 0)
     sortInPlace(into, n)
