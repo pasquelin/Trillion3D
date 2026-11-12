@@ -109,10 +109,11 @@ async function holdOf(name: CaseName): Promise<HoldReading> {
     const holding = await settleBy(await openedDevice(world), () => {
       world.render()
       const metrics = lastFrameOf(world)
-      maps = metrics?.shadowVsmMaps ?? maps
+      // A held frame plans no map: the maps are the last drawn image's.
       if (metrics && !metrics.frameHeld) {
         drawn++
         lastBecause = metrics.drawnBecause ?? null
+        maps = metrics.shadowVsmMaps ?? maps
       }
       return metrics
     })
