@@ -2,6 +2,7 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { ObjectPhysics } from '../../../../../sdk-core/src/physics/objectPhysics.ts'
 import type { Batch } from '../batches.ts'
 import type { ModelSession } from '../models/modelJoin.ts'
 import { createWorldAssemblies } from './assemblies.ts'
@@ -122,14 +123,14 @@ test('a placement still waiting only waits again when it moves, its group read o
 test('a placement that waits leaves its group once quiet if it no longer names it', (t) => {
   const { assemblies, calls, seats, advance } = world(t)
   const placed = mesh(0, {
-    physics: { type: 'static' },
+    physics: new ObjectPhysics('static'),
     traverse: (visit: (node: unknown) => void) => visit(placed),
   })
   const stone = batch()
   seats.set(placed, { batch: stone, row: 0 })
   assemblies.seated(placed, stone)
   assemblies.moved(placed as unknown as Object3D)
-  ;(placed as unknown as { physics: unknown }).physics = { type: 'dynamic' }
+  ;(placed as unknown as { physics: unknown }).physics = new ObjectPhysics('dynamic')
   advance(500)
   assemblies.step(sourceResident)
   const before = calls.shown
@@ -159,12 +160,12 @@ test('a mesh seated twice in the same batch joins once; in another batch it leav
 
 test('a mesh seated again in the same batch, now a body the simulation moves, leaves its group', (t) => {
   const { assemblies, calls } = world(t)
-  const placed = mesh(0, { physics: { type: 'static' } })
+  const placed = mesh(0, { physics: new ObjectPhysics('static') })
   const stone = batch()
   assemblies.seated(placed, stone)
-  ;(placed as unknown as { physics: unknown }).physics = { type: 'dynamic' }
+  ;(placed as unknown as { physics: unknown }).physics = new ObjectPhysics('dynamic')
   assemblies.seated(placed, stone)
-  ;(placed as unknown as { physics: unknown }).physics = { type: 'static' }
+  ;(placed as unknown as { physics: unknown }).physics = new ObjectPhysics('static')
   assemblies.seated(placed, stone)
   assert.equal(calls.shown, 2, 'it left, then joined again once static')
 })

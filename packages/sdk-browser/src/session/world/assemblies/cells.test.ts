@@ -6,6 +6,7 @@ import { castAs } from './merged.ts'
 import { assignOffsetSwitches } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
+import { ObjectPhysics } from '../../../../../sdk-core/src/physics/objectPhysics.ts'
 
 /** The cell and root limits `cells.ts` sizes by. */
 const CELL_PLACEMENTS = 256,
@@ -61,17 +62,22 @@ test('a surface without its roots, one cut each frame, one moved after its cut o
   assert.equal(assemblyGroup(mesh(), batch({ nodes: ['objectPosition'] })), null)
   assert.notEqual(assemblyGroup(mesh(), batch({ nodes: ['worldPosition'] })), null)
   // A body the simulation moves writes its row itself; a static one stays where it is put.
-  assert.equal(assemblyGroup(mesh({ physics: { type: 'dynamic' } }), batch()), null)
-  assert.equal(assemblyGroup(mesh({ physics: { type: 'kinematic' } }), batch()), null)
+  assert.equal(assemblyGroup(mesh({ physics: new ObjectPhysics('dynamic') }), batch()), null)
+  assert.equal(assemblyGroup(mesh({ physics: new ObjectPhysics('kinematic') }), batch()), null)
   // A raft's mast rides the raft: a part of a moving body joins none, of a static one does.
-  const raft = { physics: { type: 'dynamic' }, parent: null }
+  const raft = { physics: new ObjectPhysics('dynamic'), parent: null }
   assert.equal(assemblyGroup(mesh({ parent: raft }), batch()), null)
-  const quay = { physics: { type: 'static' }, parent: null }
+  const quay = { physics: new ObjectPhysics('static'), parent: null }
   assert.notEqual(assemblyGroup(mesh({ parent: quay }), batch()), null)
   assert.equal(
-    assemblyGroup(mesh({ physics: { type: 'static' } }), batch()),
+    assemblyGroup(mesh({ physics: new ObjectPhysics('static') }), batch()),
     assemblyGroup(mesh(), batch()),
   )
+})
+
+test('a page’s own data under `physics` on a node of no body — a light, a bare node — is no body: what hangs under it joins its group', () => {
+  const marker = { physics: { type: 'dynamic' }, parent: null }
+  assert.notEqual(assemblyGroup(mesh({ parent: marker }), batch()), null)
 })
 
 test("a placement stands at its world matrix's translation", () => {
