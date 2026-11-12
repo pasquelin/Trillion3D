@@ -3,6 +3,7 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import { renderGpuCut } from './gpuCut.ts'
 import { shadowsFollowSurfaces } from '../../lighting/shadows/casters/followChanges.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { uploadWorlds } from './worldUpload.ts'
 import { holdWebgpuFrame } from '../loop/hold.ts'
 import { countMainImage, taaRuns } from '../backend/state/renderScale.ts'
@@ -118,6 +119,17 @@ function enterImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number |
   return gpuDevice
 }
 
+/** The surfaces whose rows took the values a write in place held them from
+ *  (`MaterialTable.followReleased`): the scene moves in place now, as at a material written
+ *  (`../io/refreshMaterials.ts`) — the write moved it while the rows still drew the values they
+ *  wore —, so what follows the scene's revision draws them anew: a path traced image starts over,
+ *  never mixing in samples of the values they wore. The shadow pages over their clusters cut them
+ *  as they now are. */
+function heldValuesTaken(rt: WebgpuPagesRuntime, surfaces: ReadonlySet<object>) {
+  rt.run.gate.movedInPlace(CAUSE.materialChanged)
+  shadowsFollowSurfaces(rt, surfaces)
+}
+
 /** The scene inputs followed before the hold: the atlases' records, the surfaces' records, the
  *  live textures, the feedback output and the pipelines asked. */
 function followSceneInputs(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
@@ -138,8 +150,8 @@ function followSceneInputs(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
     followBlendScene(rt, gpuDevice)
   }
   // A surface whose rows took the values a write in place held them from, once the classes they
-  // move into landed (`materialHold.ts`): the shadow pages over its clusters cut it as it now is.
-  vis.materialTable.followReleased(shadowsFollowSurfaces, rt)
+  // move into landed (`materialHold.ts`): the scene moved in place now (`heldValuesTaken`).
+  vis.materialTable.followReleased(heldValuesTaken, rt)
   followLiveTextures(rt)
   // The shadow settings are the view's quality: a change moves the view's revision before the hold.
   followShadowSettings(rt)
