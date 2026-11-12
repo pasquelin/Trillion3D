@@ -47,11 +47,11 @@ export function drop(from: number) {
   told.count = from
 }
 
-/** Ends a frame of the listeners' calls: a world's walk of its mixers (`advanceMixers`), or a
- *  page's own update outside one (`Mixer.update`). Once nothing is held, the room past four times
- *  the most the frames held lately (`told.held`) is given back down to twice that, `KEPT` at
- *  least: a frame that holds as much as the last makes nothing. That most then counts a thousandth
- *  less (`EASE`). */
+/** Ends a frame of the listeners' calls: a world's walk of its mixers (`advanceMixers`) — a frame
+ *  with no mixer playing too —, or a page's own update outside one (`Mixer.update`). Once nothing
+ *  is held, the room past four times the most the frames held lately (`told.held`) is given back
+ *  down to twice that, `KEPT` at least: a frame that holds as much as the last makes nothing. That
+ *  most then counts a thousandth less (`EASE`). */
 export function easeTold() {
   const { calls } = told
   if (told.count === 0 && calls.length > KEPT && calls.length > 4 * told.held)

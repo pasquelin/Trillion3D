@@ -870,8 +870,13 @@ export function playingOn(root: Object3D, other: Mixer | null = null): Mixer | n
  *  whose owners it holds (`advanceBankClocks`); true while one of their clocks still moves. */
 export function advanceMixers(scene: Object3D, seconds: number) {
   let active = advanceBankClocks(scene, seconds)
-  // No mixer playing: no walk, nothing made — a world with no clip pays nothing a frame.
-  if (playing.length === 0) return active
+  // No mixer playing: no walk, nothing made. The frame of the listeners' calls ends all the same,
+  // outside a walk, so the room a burst took is given back once every mixer stopped (`easeTold`); a
+  // walk under way ends its own.
+  if (playing.length === 0) {
+    if (walked === 0) easeTold()
+    return active
+  }
   // From the walk found: a listener of a written pose that advances again stacks its own walk. The
   // walk is a copy: a mixer an update stops or plays is walked or not from the next frame on.
   const from = walked,
