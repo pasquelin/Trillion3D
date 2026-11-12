@@ -1,4 +1,4 @@
-// Performance baselines of a domain: `.measure/baselines/<domain>.json`, outside repository because
+// Performance baselines of a domain: `.mesure/baselines/<domain>.json`, outside repository because
 // timing is only valid on the machine that recorded it. Each row is retrieved by the key pair
 // measurement/case, never by its source file: multiple benchmarks measure the same file.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -17,7 +17,7 @@ interface BaselineRow {
   nsParElement: number | null
 }
 
-/** A domain baseline file, `.measure/baselines/<domain>.json`. */
+/** A domain baseline file, `.mesure/baselines/<domain>.json`. */
 export interface BaselineFile {
   version: 3
   domaine: string

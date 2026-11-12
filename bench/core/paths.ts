@@ -9,7 +9,7 @@ export const BASELINES = join(REPOSITORY_ROOT, '.mesure', 'baselines')
 /** Moves `measureOutput`'s root: the proof import test points its children at its own scratch. */
 const MEASURE_OUT = 'TRILLION3D_MEASURE_OUT'
 
-/** Where a bench, cook or browser proof writes: `.measure/out/<batch>/…`, off git (AGENTS.md). */
+/** Where a bench, cook or browser proof writes: `.mesure/out/<batch>/…`, off git (AGENTS.md). */
 export const measureOutput = (...parts: string[]) =>
   join(process.env[MEASURE_OUT] ?? join(REPOSITORY_ROOT, '.mesure', 'out'), ...parts)
 
