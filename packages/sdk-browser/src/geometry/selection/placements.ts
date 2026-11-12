@@ -17,7 +17,7 @@ export function rootOf<R>(roots: readonly R[], rank: number): R {
 /** The ranks one bucket of `PlacementIndex.bucketRoot` covers, as a power of two: one table word
  *  each, a sixteenth of a word a rank, and the scan behind a bucket's word crosses only the roots
  *  that begin inside it. */
-export const PLACEMENT_BUCKET_SHIFT = 4
+const PLACEMENT_BUCKET_SHIFT = 4
 
 /** A root the layout ranked: its pages and the packed rank of its first page. */
 type Ranked = { packedBase?: number; pages: readonly unknown[] }
