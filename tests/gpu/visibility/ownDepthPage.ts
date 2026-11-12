@@ -196,8 +196,17 @@ function decided(world: ReturnType<typeof createWorld>) {
 }
 
 /** What a held image shows of its cut: its clusters and triangles, the pages resident and the pages loaded so far. */
-const cutShown = (m: FrameMetrics) =>
-  [m.clusters, m.selectedTriangles, m.residentPages, m.pageLoads].join()
+export type CutReading = Pick<
+  FrameMetrics,
+  'clusters' | 'selectedTriangles' | 'residentPages' | 'pageLoads'
+>
+const cutOf = (m: FrameMetrics): CutReading => ({
+  clusters: m.clusters,
+  selectedTriangles: m.selectedTriangles,
+  residentPages: m.residentPages,
+  pageLoads: m.pageLoads,
+})
+const cutShown = (m: FrameMetrics) => Object.values(cutOf(m)).join()
 
 /**
  * `world` drawn until its cut is at rest, the metrics of its held image: the pages its view reads resident (`awaitPages`), three
@@ -223,7 +232,8 @@ async function cutAtRest(world: ReturnType<typeof createWorld>, device: GPUDevic
   throw new Error(`the world never came to rest in ${REST_MS / 1000} s`)
 }
 
-/** `world` drawn until it opens and its cut is at rest (`cutAtRest`), its targets read, and its device. */
+/** `world` drawn until it opens and its cut is at rest (`cutAtRest`), its targets read, its device, and the cut its held image
+ *  shows. */
 export async function heldTargets(world: ReturnType<typeof createWorld>) {
   let opened = false
   for (let i = 0; i < OPENING_FRAMES && !opened; i++) {
@@ -239,7 +249,7 @@ export async function heldTargets(world: ReturnType<typeof createWorld>) {
   if (!opened) throw new Error(`the world drew nothing after ${OPENING_FRAMES} frames`)
   const device = sessionOf(world).gpuDevice
   if (!device) throw new Error('the world holds no device')
-  await cutAtRest(world, device)
+  const rest = await cutAtRest(world, device)
   await device.queue.onSubmittedWorkDone()
   const target = (label: string) => {
     // A label carries its session's mark (`@t3d:n`): the newest session's comes last.
@@ -256,7 +266,7 @@ export async function heldTargets(world: ReturnType<typeof createWorld>) {
     target('Trillion3D opaque depth'),
     target('Trillion3D visibility'),
   )
-  return { ...read, device }
+  return { ...read, device, cut: cutOf(rest) }
 }
 
 /** One world of `scene`, held, its targets read. */
