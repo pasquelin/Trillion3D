@@ -7,12 +7,12 @@ import assert from 'node:assert/strict'
 import {
   REFRESH_MS,
   createClock,
-  createLoadingTracker,
   runFrames,
   settleLoading,
   tickClock,
   type FrameRig,
 } from './frames.ts'
+import { createLoadingTracker } from './loadingTracker.ts'
 
 /** A rig whose world draws a quiet image at each frame — the k-th held empty on `heldOn[k]` when
  *  given —, the calls its readers of the frame time heard, in order, and when each frame began. */

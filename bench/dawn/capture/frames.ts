@@ -13,6 +13,7 @@ import type { FrameGpu } from '../passes/passSpans.ts'
 import { watchedOf } from '../page/watched.ts'
 import { settleWorkers } from '../../kit/worker.ts'
 import { engineNumbers, imageNumber } from './imageNumbers.ts'
+import { createLoadingTracker } from './loadingTracker.ts'
 
 /** The display interval the bench's clock advances by, ms: a 120 Hz display. */
 export const REFRESH_MS = 1000 / 120
@@ -69,54 +70,6 @@ export type BenchClock = ReturnType<typeof createClock>
 export function tickClock(clock: BenchClock) {
   if (!clock.frozen) clock.time += clock.step
   clock.frame++
-}
-
-/** The engine counters that say the pages are still arriving: the geometry pages loaded and the texture tiles served, which only grow. */
-const LOADING_COUNTERS = ['pageLoads', 'textureTilesServed'] as const
-/** The pages in flight: while any is, the loading is not over, whatever the counters did. */
-const IN_FLIGHT = 'pagesLoading'
-
-/** One number of the metrics, or the named failure of a bench whose engine does not report it. */
-function loadingMetric(metrics: Record<string, unknown> | null | undefined, key: string) {
-  const value = metrics?.[key]
-  if (typeof value !== 'number')
-    throw new Error(
-      `BENCH_LOADING: the engine's metrics carry no number ${key}, so the loading cannot be told over`,
-    )
-  return value
-}
-
-/**
- * Says when the loading is over: no page in flight and the counters of `LOADING_COUNTERS` not moved for `quiet` images in a row — the texture tiles left out once
- * `texturesIgnored` (their discovery by the feedback trickles on in a still view: a tile a few pixels read is found late, none is evicted). `push` takes the metrics of
- * each image drawn and answers whether the loading is over; a metric the engine does not report fails the bench by name.
- */
-export function createLoadingTracker(quiet: number) {
-  let geometry = '',
-    tiles = 0,
-    flying = 0,
-    still = 0,
-    stillGeometry = 0
-  return {
-    push(metrics: Record<string, unknown> | null | undefined, texturesIgnored = false) {
-      const [pages, served] = LOADING_COUNTERS.map((key) => loadingMetric(metrics, key))
-      flying = loadingMetric(metrics, IN_FLIGHT)
-      const now = `${LOADING_COUNTERS[0]} ${pages}`
-      stillGeometry = now === geometry && !flying ? stillGeometry + 1 : 0
-      still = stillGeometry && served === tiles ? still + 1 : 0
-      geometry = now
-      tiles = served
-      return (texturesIgnored ? stillGeometry : still) >= quiet
-    },
-    /** The texture tiles served by the last image. */
-    get tiles() {
-      return tiles
-    },
-    /** The counters of the last image, named: what a loading that never ends was still doing. */
-    get last() {
-      return `${geometry}, ${LOADING_COUNTERS[1]} ${tiles}, ${IN_FLIGHT} ${flying}`
-    },
-  }
 }
 
 /** Every so many images of a loading, the bench prints its counters: a loading that never ends shows what still moves. */
