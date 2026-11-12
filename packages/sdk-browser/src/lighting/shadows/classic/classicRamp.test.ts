@@ -4,10 +4,12 @@
 // `vsmDepthPerDistance` for a spot). The shipped `classicSun` and `classicSpot` run in JavaScript (`shaderRun`), every
 // texel of their filter's window holding one stored depth, at depth scales their maps have: a cascade is drawn in a
 // clipmap level deep a thousand times its radius (`shadowClipmapZRangeScale`), a spot's map is a perspective one whose
-// depth a unit of distance takes falls with the square of the distance from its near plane (0.1 cm).
+// depth a unit of distance takes falls with the square of the distance from its near plane (0.1 cm). The sun's is also
+// shaded in f32 (`F32_SCOPE`), at the fine depths of a deep cascade.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { F32_SCOPE } from '../../shaderRunF32.fixture.ts'
 import { vsmLayout } from '../vsm/layout.ts'
 import { vsmSunsProjectionWgsl } from '../vsm/projection/projectionWgsl.ts'
 import { cascadeBiasInDistance, spotBiasInDistance } from './classicBias.fixture.ts'
@@ -53,9 +55,10 @@ type Shadows = {
 }
 
 /** The shipped shadows of a receiver at map depth `receiver`, every texel of the window holding `stored`, a unit of
- *  distance `perDistance` deep in the map. */
-const shadowsOf = (stored: number, receiver: number, perDistance: number) =>
+ *  distance `perDistance` deep in the map; shaded in f32 (`F32_SCOPE`) where `f32`. */
+const shadowsOf = (stored: number, receiver: number, perDistance: number, f32 = false) =>
   shaderRun<Shadows>(program, ['classicSun', 'classicSpot'], {
+    ...(f32 ? F32_SCOPE : {}),
     vsmView: {
       isOrtho: 0,
       classic,
@@ -134,4 +137,21 @@ test('a sun’s and a spot’s classic shadow fall over the reference’s ramp i
           `${name}, ${perDistance} a unit, ${before} before: ${got}`,
         )
       }
+})
+
+// Shaded in f32, the GPU's precision, at the depths near 0.001 a cascade deep a thousand times its radius holds: the
+// transition takes the depths' difference before its scale of about a million, so each texel's visibility follows the
+// ramp, where a product of each depth with the scale would round it to steps of an eighth or a quarter.
+test('a sun’s classic shadow shaded in f32 falls over its ramp at the fine depths of a deep cascade', () => {
+  const perDistance = 100 / (4096 * 1001)
+  const receiver = Math.fround(0.001)
+  for (const share of [0.1, 0.3, 0.55, 0.85]) {
+    const stored = Math.fround(receiver + share * SUN_RAMP * perDistance)
+    const texel = 1 - (stored - receiver) / (SUN_RAMP * perDistance)
+    const got = KINDS[0]!.shadow(shadowsOf(stored, receiver, perDistance, true))
+    assert.ok(
+      Math.abs(got - texel * texel) < 1e-3,
+      `a caster ${share} of the ramp before: ${got}, want ${texel * texel}`,
+    )
+  }
 })

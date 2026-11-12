@@ -41,7 +41,7 @@ fn classicFiltered(h:VsmHandle,clipmap:bool,mip:u32,uv:vec2f,receiver:f32,transi
   for(var x=0u;x<6u;x++){
    let at=(first+vec2f(f32(x),f32(y))+0.5)/size;
    let stored=classicDepthAt(h,clipmap,mip,at);
-   values[y*6u+x]=select(1.0,classicTransitionVisibility(1.0-stored.y,1.0-receiver,transitionScale),stored.x>0.5);
+   values[y*6u+x]=select(1.0,classicTransitionVisibility(stored.y,receiver,transitionScale),stored.x>0.5);
   }
  }
  return classicShaped(classicPcf5x5(fraction,values),sharpen);
@@ -212,7 +212,7 @@ fn vsmClassicShadow(light:VsmProjectionLight,P:vec3f,n:vec3f,axis:vec3f,dist:f32
 
 /**
  * THE CLASSIC SHADOW OF ONE LIGHT AT ONE RECEIVER (`shadowVirtualEnable` off), in place of the soft rays' trace (`vsmTraceWgsl`, `classic`): the filter of
- * `pcf.ts` over the dense maps the dense marking asked (`vsmMarkDense`), the view's words `vsmView.classic` (`classicView.ts`) saying how.
+ * `pcfWgsl.ts` over the dense maps the dense marking asked (`vsmMarkDense`), the view's words `vsmView.classic` (`classicView.ts`) saying how.
  *
  * - A SUN is drawn in cascades by the view's depth: the splits, the fade and the sphere that bounds each are `cascadeSplits.ts`' in the shader, the map of its
  *   own (`vsmClipmapCascadeMap`) the one `denseEntries.ts` asked pages of. A receiver in two cascades — a cascade is drawn past its split by its fade — takes the least of their shadows, each

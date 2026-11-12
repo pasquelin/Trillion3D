@@ -1,7 +1,9 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 
 /**
- * THE FILTER OF A CLASSIC SHADOW IN THE SHADERS (`pcf.ts` is its twin, and says what each function is): the visibility of a texel, the 5 by 5 window's filter over the 36
+ * THE FILTER OF A CLASSIC SHADOW IN THE SHADERS (`pcf.fixture.ts` is its twin, and says what each function is): the visibility of a texel in the map's reversed depth,
+ * from the difference of its stored depth and the receiver's taken before the transition scale (a cascade's is about a million, at which a product of each depth
+ * would round to a quarter), the 5 by 5 window's filter over the 36
  * visibilities a kernel fetched (row by row), the blur's correction, a cascade's weight, the transition scale of a receiver, a sun's fade-out to the light unshadowed
  * from the depth `fadeout.x` over `1 / fadeout.y` (`shadowFadeout`, none at 0); the sharpening a light asks
  * of its filtered visibility (`SceneLight.shadowSharpen`): its distance from one half stretched by `1 + 7 · sharpen`, the penumbra eight times narrower at 1,
@@ -12,8 +14,8 @@ export const CLASSIC_PCF_WGSL = wgslBlock(
   'CLASSIC_PCF_WGSL',
   [],
   `
-fn classicTransitionVisibility(stored:f32,depth:f32,scale:f32)->f32{
- return saturate(stored*scale-(depth*scale-1.0));
+fn classicTransitionVisibility(stored:f32,receiver:f32,scale:f32)->f32{
+ return saturate(1.0-(stored-receiver)*scale);
 }
 fn classicPcfWeights(fraction:f32)->array<f32,6>{
  return array<f32,6>(1.0-fraction,1.0,1.0,1.0,1.0,fraction);
