@@ -24,7 +24,7 @@ import { headAt } from './arena.ts'
 import { drawGroup, drawLayout } from './drawGroups.ts'
 
 /** What the draw keeps in a pool's step state: its place in its arena (`Placement`), its words, its
- *  group with the depth and its arena's generation it was made on (none: made again at the next
+ *  group with the depth and its arena's stamp it was made on (none: made again at the next
  *  draw — a new picture or list, or another place, forgets it), its curves' rows among its arena's
  *  tables, the modules its look compiles and their key (`poolModules.ts`), its ring — whose next
  *  birth number gives each slot its particle's —, and its picture (`pictures.ts`). */
@@ -72,8 +72,10 @@ function beginDraw(
 }
 
 /** How the image shows a pool, after its own words: `tone`'s scale and curve (1 and 0 without
- *  one) and pre-exposure (1), the tone table's baking words `bake`, whether it is `unlit`, and the
- *  `width × height` the image draws in. */
+ *  one, or one too short to hold them) and pre-exposure (1), the tone table's baking words `bake`,
+ *  whether it is `unlit`, and the `width × height` the image draws in. Each word is stored as it is
+ *  read — a tone's beside a number, never beside an `undefined`, which would box it (`tone?.[at]`
+ *  merged the two) —, and the baking words one at a time: the frame's draw allocates nothing. */
 function writeShowWords(
   words: Float32Array,
   tone: ArrayLike<number> | undefined,
@@ -82,13 +84,15 @@ function writeShowWords(
   width: number,
   height: number,
 ) {
-  words[DRAW.at.exposure] = tone?.[DIRECT_AT.shown] ?? 1
-  words[DRAW.at.curve] = tone?.[4] ?? 0
+  const toned = tone ? tone.length : 0
+  words[DRAW.at.exposure] = DIRECT_AT.shown < toned ? tone![DIRECT_AT.shown] : 1
+  words[DRAW.at.curve] = 4 < toned ? tone![4] : 0
   words[DRAW.at.unlit] = unlit ? 1 : 0
   words[DRAW.at.drawn] = width
   words[DRAW.at.drawn + 1] = height
-  words[DRAW.at.preExposure] = tone?.[DIRECT_AT.preExposure] ?? 1
-  if (bake) words.set(bake, DRAW.at.bake)
+  words[DRAW.at.preExposure] = DIRECT_AT.preExposure < toned ? tone![DIRECT_AT.preExposure] : 1
+  const baked = bake ? bake.length : 0
+  for (let at = 0; at < baked; at++) words[DRAW.at.bake + at] = bake![at]
 }
 
 /** What an image draws the pools with: `encoder`, the translucency `target` of `size` — the size the
