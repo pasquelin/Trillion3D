@@ -133,6 +133,22 @@ test('a guide past the farthest asked is passed by, under the pointer or within 
   assert.equal(at(220, 204, { far: 11 })?.entry.handle, line)
 })
 
+test('a line through the near plane is met where it is drawn, from that plane on; a dot nearer, never', () => {
+  const { guides, at } = scene()
+  // From five units ahead of the eye to ten behind it, a unit right of the axis: drawn from
+  // x = 286 px rightwards at y = 200 px, its end behind the near plane slid onto it.
+  const line = guides.lines({ positions: [1, 0, 5, 1, 0, 20], width: 2, foreground: true })
+  const met = at(320, 200, { tolerance: 0 })
+  assert.equal(met?.entry.handle, line, 'under the pointer, on its drawn part')
+  assert.ok(met!.distance > 0, `${met?.distance}: ahead of the eye`)
+  assert.equal(at(320, 204)?.entry.handle, line, 'within the tolerance of its drawn edge')
+  assert.equal(at(100, 200), null, 'never on the side its part behind the eye would mirror to')
+  // A dot a twentieth of a unit ahead, nearer than the near plane (0.1): clipped, not drawn.
+  const dot = scene()
+  dot.guides.points({ positions: [0, 0, 9.95], size: 6, foreground: true })
+  assert.equal(dot.at(200, 200), null)
+})
+
 test('a hit names the mesh its piece was drawn from, and the segment, triangle or dot met', () => {
   const { guides, at } = scene()
   const pair = new Group(),

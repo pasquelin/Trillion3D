@@ -4,7 +4,12 @@ import {
   segmentDistance2,
   triangleDistance2,
 } from '../../../math/src/geometry/planarDistance.ts'
-import { drawnView, drawnZoom, perspectiveSlope } from '../../../math/src/projection/camera.ts'
+import {
+  drawnView,
+  drawnZoom,
+  perspectiveNear,
+  perspectiveSlope,
+} from '../../../math/src/projection/camera.ts'
 import { length2, transformAffinePoint } from '../../../math/src/vector/vector.ts'
 import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { viewAspect, type CanvasPoint } from '../session/world/raycast.ts'
@@ -48,46 +53,87 @@ const BOX_SLACK = 1e-6
 
 const viewInverse = new Float64Array(16),
   seen = new Float64Array(4),
-  placed = new Float64Array(3),
   toView = new Float64Array(16)
+/** The points last taken into the view (`inView`), three numbers each: a corner, or the two ends
+ *  of a segment. */
+const placed = new Float64Array(6)
 /** Where the corners last projected land (`landedAt`), CSS pixels: two numbers a corner. */
 const flat = new Float64Array(6)
+/** How far ahead of the eye the view read last draws from (`readView`): a perspective camera's
+ *  near plane (`perspectiveNear`), none for an orthographic one. */
+let nearPlane = -Infinity
 /** The box of each piece in its guide's frame, low corner then high: made at its first pick and
  *  kept on it — a rewrite makes a new piece. */
 const boxes = new WeakMap<GuidePiece, Float64Array>()
 
-/** The view's projection, read once a pick: the camera's view matrix, and its slope — or, 0 for an
- *  orthographic camera, its box (`seen`) — at the zoom it is drawn at (`drawnZoom`). */
+/** The view's projection, read once a pick: the camera's view matrix, its near plane, and its
+ *  slope — or, 0 for an orthographic camera, its box (`seen`) — at the zoom it is drawn at
+ *  (`drawnZoom`). */
 export function readView(view: PickView) {
   const { camera, aspect } = view
   camera.updateWorldMatrix(true, false)
   invertMatrix4(viewInverse, camera.matrixWorld.elements)
   const zoom = drawnZoom(camera)
   if (camera.projection === 'orthographic') drawnView(camera, aspect, zoom, seen)
-  return camera.projection === 'perspective' ? perspectiveSlope(camera.fov, zoom) : 0
+  const perspective = camera.projection === 'perspective'
+  nearPlane = perspective ? perspectiveNear(camera.near) : -Infinity
+  return perspective ? perspectiveSlope(camera.fov, zoom) : 0
 }
 
 /** A guide placed by `matrix` taken into the view read last (`readView`): what `landedAt` reads. */
 export const inView = (matrix: Float64Array) => void multiplyMatrix4(toView, viewInverse, matrix)
 
-/** Where the point `(x, y, z)` of the guide taken into the view (`inView`) lands in it, CSS pixels,
- *  written into `flat` at `at`; false for a point behind the eye. `slope` is a perspective
- *  camera's (`readView`), 0 an orthographic one's. */
-function landedAt(view: PickView, slope: number, x: number, y: number, z: number, at: number) {
-  transformAffinePoint(placed, toView, x, y, z)
+/** Where the view point `placed[from…]` lands in the view, CSS pixels, written into `flat` at
+ *  `at`; false for a point behind the eye. `slope` is a perspective camera's (`readView`), 0 an
+ *  orthographic one's. */
+function projected(view: PickView, slope: number, from: number, at: number) {
+  const x = placed[from]!,
+    y = placed[from + 1]!
   let sx: number, sy: number
   if (slope > 0) {
-    const ahead = -placed[2]!
+    const ahead = -placed[from + 2]!
     if (!(ahead > 0)) return false
-    sx = placed[0]! / (ahead * slope * view.aspect)
-    sy = placed[1]! / (ahead * slope)
+    sx = x / (ahead * slope * view.aspect)
+    sy = y / (ahead * slope)
   } else {
-    sx = (placed[0]! - seen[0]!) / seen[2]!
-    sy = (placed[1]! - seen[1]!) / seen[3]!
+    sx = (x - seen[0]!) / seen[2]!
+    sy = (y - seen[1]!) / seen[3]!
   }
   flat[at] = ((sx + 1) / 2) * view.width
   flat[at + 1] = ((1 - sy) / 2) * view.height
   return true
+}
+
+/** Where the point `(x, y, z)` of the guide taken into the view (`inView`) lands in it, CSS pixels,
+ *  written into `flat` at `at` (`projected`); false for a point behind the eye. */
+function landedAt(view: PickView, slope: number, x: number, y: number, z: number, at: number) {
+  transformAffinePoint(placed, toView, x, y, z)
+  return projected(view, slope, 0, at)
+}
+
+/** Moves the end of `placed` at `from` toward the one at `to`, by `share` of the way. */
+function slide(from: number, to: number, share: number) {
+  for (let c = 0; c < 3; c++)
+    placed[from + c] = placed[from + c]! + (placed[to + c]! - placed[from + c]!) * share
+}
+
+/** Where segment or dot `k` of `piece`, its guide taken into the view (`inView`), lands as the
+ *  guide pass draws it, written into `flat`: an end nearer than the near plane slid onto it along
+ *  the segment, as `lineClip` slides it (`./guideCorner.ts`); false where both ends lie nearer — a
+ *  dot nearer —, which draws nothing. */
+function segmentLanded(view: PickView, slope: number, piece: GuidePiece, k: number) {
+  const { ends, dots } = piece
+  const a = k * (dots ? 3 : 6),
+    b = dots ? a : a + 3
+  transformAffinePoint(placed, toView, ends[a]!, ends[a + 1]!, ends[a + 2]!, 0)
+  transformAffinePoint(placed, toView, ends[b]!, ends[b + 1]!, ends[b + 2]!, 3)
+  // How far past the near plane each end lies: a negative one is nearer than it.
+  const pastA = -placed[2]! - nearPlane,
+    pastB = -placed[5]! - nearPlane
+  if (!(pastA >= 0 || pastB >= 0)) return false
+  if (pastA < 0) slide(0, 3, pastA / (pastA - pastB))
+  else if (pastB < 0) slide(3, 0, pastB / (pastB - pastA))
+  return projected(view, slope, 0, 0) && projected(view, slope, 3, 2)
 }
 
 /** The box of `piece` in its guide's frame (`boxes`). */
@@ -133,17 +179,19 @@ export function passedBy(view: PickView, slope: number, piece: GuidePiece, reach
 }
 
 /** How far the pointer stands from element `k` of `piece` as it is drawn, in pixels, its guide
- *  taken into the view (`inView`): from a triangle — 0 inside it —, or from a segment or a dot
- *  less half its width; Infinity for one a corner of which lies behind the eye. */
+ *  taken into the view (`inView`): from a triangle — 0 inside it —, Infinity for one a corner of
+ *  which lies behind the eye; or from a segment or a dot less half its width, a segment through
+ *  the near plane read from that plane on, one wholly nearer — a dot nearer — Infinity, as the
+ *  guide pass draws them (`segmentLanded`). */
 export function elementGap(view: PickView, slope: number, piece: GuidePiece, k: number) {
-  const { ends, faces, dots } = piece
-  const corners = faces ? 3 : 2,
-    step = faces ? 9 : dots ? 3 : 6
-  for (let c = 0; c < corners; c++) {
-    const at = k * step + (dots ? 0 : 3 * c)
+  if (!piece.faces)
+    return segmentLanded(view, slope, piece, k)
+      ? segmentDistance2(view.x, view.y, flat[0]!, flat[1]!, flat[2]!, flat[3]!) - piece.width / 2
+      : Infinity
+  const { ends } = piece
+  for (let c = 0; c < 3; c++) {
+    const at = 9 * k + 3 * c
     if (!landedAt(view, slope, ends[at]!, ends[at + 1]!, ends[at + 2]!, 2 * c)) return Infinity
   }
-  return faces
-    ? triangleDistance2(view.x, view.y, flat)
-    : segmentDistance2(view.x, view.y, flat[0]!, flat[1]!, flat[2]!, flat[3]!) - piece.width / 2
+  return triangleDistance2(view.x, view.y, flat)
 }
