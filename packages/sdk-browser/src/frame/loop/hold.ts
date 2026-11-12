@@ -19,6 +19,7 @@ import { BECAUSE, DRAWN_BECAUSE, VERDICT } from '../../diagnostic/why/names.ts'
 import { isFinalImage } from '../render/finalImage.ts'
 import { lowestBit } from '../../../../math/src/scalar/bits.ts'
 import { isAsked } from '../../diagnostic/time/gpu/cadence.ts'
+import type { KeptComposition } from '../../lighting/deferred/deferred.ts'
 /**
  * What a held frame actually did, published as such.
  *
@@ -80,39 +81,54 @@ function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: boolean
     (presenter.holds(displayTexture, width, height, at) && !placedOver(rt.views))
   )
     return false
-  // The canvas lost the image: the display colour is composed again where it was not written —
-  // none while the targets hold no image yet, the canvas keeping the one it shows.
-  if (!freshDisplay(rt)) return false
+  // An image for the canvas alone (`canvasOnly`) is composed onto it whole again, in one pass; else
+  // the display colour is made fresh (`freshDisplay`, none while the targets hold no image), copied.
+  const kept =
+    !at && !run.lost && gpu.composedDisplay === displayTexture ? gpu.canvasOnly : undefined
+  if (!kept && !freshDisplay(rt)) return false
   // No image's: work outside the images, timed under its own label while the frame's time is read.
   const encoder = device.createCommandEncoder({ label: 'Trillion3D held present' })
   const { active, main } = rt.views
-  const presented = presenter.present(
-    encoder,
-    displayTexture,
-    width,
-    height,
-    at,
-    active === main || active.ownsCanvas,
-    active.frame,
-  )
+  const presented = kept
+    ? composeKept(rt, encoder, kept)
+    : presenter.present(
+        encoder,
+        displayTexture,
+        width,
+        height,
+        at,
+        active === main || active.ownsCanvas,
+        active.frame,
+      )
   device.queue.submit([encoder.finish()])
   run.imageRevision++
   return presented
 }
 
+/** The image `kept` composed onto the whole canvas, the tone table baked again first in the grade
+ *  its view drew it in (`WebgpuView.toneDrawn`, as `freshDisplay` does): the canvas holds it. */
+function composeKept(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder, kept: KeptComposition) {
+  const { gpu } = rt,
+    [width, height] = gpu.displaySize,
+    grade = rt.views.active.toneDrawn
+  if (grade) gpu.deferred!.toneLut.encode(encoder, grade.values, grade.rank)
+  gpu.deferred!.recompose(encoder, gpu.displayView!, kept, gpu.presenter!.targetView(width, height))
+  gpu.presenter!.composed(gpu.displayTexture!, width, height)
+  return true
+}
+
 /**
- * A PACED IMAGE IS PUT ON THE CANVAS AT ITS SLOT. At each tick the interactive loop reads, `at`
- * (`skipsWebgpuFrame`): where the pace spaces the frames (`ScaleControl.presentsAfter`), the main
- * image the loop draws at a tick goes on the canvas at its slot's last tick, never with its own
- * submit (`../render/encoder.ts` `waitsForSlot`), so it is shown as its slot ends whether its work
- * ends a refresh before it or within it — the reference's pacer presents at the frame's start and
- * its interval; WebGPU names no time, so the copy waits for its tick, the queue for the work. Work
- * that runs past the slot is shown as it ends, as before. A tick the loop leaves out (`skips`) puts
- * the image owed on the canvas once its due tick came (`presentDue`); a tick it draws puts one still
- * owed (its tick lost, a hidden page) on the canvas first, then is the tick its own image dates from
- * (`presentFrom`) — none under a view placed over the main canvas, whose present takes the main
- * image each frame (`placedOver`). The copy is the held frame's (`presentHeld`), none where the
- * canvas holds the image.
+ * A PACED IMAGE IS PUT ON THE CANVAS AT ITS SLOT. At each tick the loop reads, `at`, where the pace
+ * spaces the frames (`ScaleControl.presentsAfter`), the main image the loop draws goes on the canvas
+ * at its slot's last tick, never with its frame (`../render/encoder.ts` `waitsForSlot`, asked where
+ * the composition chooses its target): shown as its slot ends whether its work ends a refresh
+ * before or within it, as the reference's pacer presents at the frame's start and its interval;
+ * the queue waits for the work, which past the slot is shown as it ends. A tick the loop leaves out
+ * (`skips`) puts the image owed on the canvas once due (`presentDue`); a tick it draws puts one
+ * still owed on it first (a tick lost, a hidden page), then dates its own (`presentFrom`) — none
+ * under a view placed over the main canvas (`placedOver`). The present is the held frame's
+ * (`presentHeld`): an image for the canvas alone composed onto it then, its frame having composed
+ * nothing (`KeptComposition`), else the display colour copied.
  */
 export function presentAtSlot(rt: WebgpuPagesRuntime, at: number, skips: boolean) {
   const { run, gpu } = rt
@@ -227,6 +243,7 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (drawsForced(rt) && answered && !awaited)
     return drawImage(rt, drawnVerdict(rt, false), BECAUSE.forced, 0)
   run.frameHeld = answered && isStillFrame(rt)
+  run.presentFrom = NaN // no image of this tick waits for a slot: a later render presents its own
   const verdict = !answered
     ? VERDICT.heldOnAnswer
     : awaited

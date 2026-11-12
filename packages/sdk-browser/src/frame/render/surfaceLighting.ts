@@ -4,7 +4,7 @@ import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { clearValueOf } from '../../../../sdk-core/src/world/math/packedColour.ts'
 import { directTiles } from './directTiles.ts'
 import { encodeDirectLights } from './encodeLights.ts'
-import { imagePart } from './encoder.ts'
+import { imagePart, waitsForSlot } from './encoder.ts'
 import { encodeShadingFurnace } from '../../lighting/deferred/furnaceFrame.ts'
 import { viewUniformCopy } from '../../lighting/deferred/viewCopy.ts'
 import { encodeLightShapes } from '../../lighting/lightShape/frame.ts'
@@ -172,21 +172,51 @@ function encodeImageChain(
   return { accumulated, composed }
 }
 
-/** @internal The swap-chain view the image is composed onto, none when it composes offscreen: a
- *  capture, a diagnostic variant, what is drawn over the composed image — a guide (`guided`), mesh
- *  edges (`meshEdgesOf`) — or a view placed at a canvas rectangle composes offscreen; an image
- *  withheld — till the view has loaded, or while a load blocks on slow streaming — composes
- *  offscreen and is never shown (`../loop/firstImage.ts`). */
-export function presentationOf(rt: WebgpuPagesRuntime, guided: boolean) {
-  const { gpu, run, capture } = rt
-  return capture.capturing ||
-    guided ||
-    !!meshEdgesOf(rt) ||
-    !!rt.views.active.rect ||
-    run.imageWithheld ||
-    composesOffscreen(rt.context.diagnosticGpuVariant)
-    ? undefined
-    : gpu.presenter?.targetView(...gpu.displaySize)
+/** Whether the image is composed onto the canvas, not offscreen: a capture, a diagnostic variant,
+ *  what is drawn over the composed image — a guide (`guided`), mesh edges (`meshEdgesOf`) — or a
+ *  view placed at a canvas rectangle composes offscreen; an image withheld — till the view has
+ *  loaded, or while a load blocks on slow streaming — composes offscreen and is never shown
+ *  (`../loop/firstImage.ts`). */
+const composesOnCanvas = (rt: WebgpuPagesRuntime, guided: boolean) =>
+  !rt.capture.capturing &&
+  !guided &&
+  !meshEdgesOf(rt) &&
+  !rt.views.active.rect &&
+  !rt.run.imageWithheld &&
+  !composesOffscreen(rt.context.diagnosticGpuVariant)
+
+/** @internal The swap-chain view the image is composed onto, none when it composes offscreen
+ *  (`composesOnCanvas`). */
+export const presentationOf = (rt: WebgpuPagesRuntime, guided: boolean) =>
+  composesOnCanvas(rt, guided) ? rt.gpu.presenter?.targetView(...rt.gpu.displaySize) : undefined
+
+/** Where the image `composeImage` draws goes, refilled each image (`targetOf`). */
+const target = {
+  /** The canvas's view it is composed onto now: none where it composes offscreen or waits. */
+  presentation: undefined as GPUTextureView | undefined,
+  /** The debug views drawn onto the canvas in its place: the frame difference, the atlas. */
+  difference: undefined as ReturnType<typeof differenceOf>,
+  atlas: false,
+  /** Whether it waits for its slot, and is composed onto the canvas alone then (`keeps`). */
+  slot: false,
+  keeps: false,
+}
+
+/** Where the image goes: onto the canvas now (`presentationOf`), or — a paced main image
+ *  (`./encoder.ts` `waitsForSlot`) — at its slot (`../loop/hold.ts` `presentAtSlot`): composed onto
+ *  the canvas then, from what it keeps, where it would be composed onto it now (`keeps`); else
+ *  composed into the display colour, which is put on the canvas then. A debug view drawn onto the
+ *  canvas in its place — the frame difference, the surface cache's atlas — waits for none. */
+function targetOf(rt: WebgpuPagesRuntime, device: GPUDevice, guided: boolean) {
+  const onCanvas = composesOnCanvas(rt, guided),
+    difference = onCanvas ? differenceOf(rt, device) : undefined,
+    atlas = onCanvas && atlasViewReady(rt)
+  target.slot = !difference && !atlas && waitsForSlot(rt)
+  target.keeps = onCanvas && target.slot
+  target.presentation = target.slot ? undefined : presentationOf(rt, guided)
+  target.difference = target.presentation && difference
+  target.atlas = !!target.presentation && atlas
+  return target
 }
 
 /** The surfaces lit into the HDR target: the lighting passes bound to the image's resources, its jitter, its
@@ -330,22 +360,23 @@ function encodeOverImage(
 }
 
 /** Whether the display colour is written beside the canvas: where something reads it, a filter
- *  or an overlay drawn over it (`shown` none), else the canvas alone, which holds the image
- *  (`composed`) for the held frames. A reader of the display colour composes it again from what is
- *  kept (`freshDisplay`). */
+ *  or an overlay drawn over it (`canvas` false: the image is not composed onto the canvas, now or
+ *  at its slot), else the canvas alone, which holds the image (`composed`) for the held frames. A
+ *  reader of the display colour composes it again from what is kept (`freshDisplay`). */
 const writesDisplayOf = (
   rt: WebgpuPagesRuntime,
-  shown: GPUTextureView | undefined,
+  canvas: boolean,
   filter: ReturnType<typeof beginDisplayFilter>,
 ) =>
-  !shown ||
+  !canvas ||
   !!filter ||
   !!rt.context.effects?.stage('after-tone-mapping').length ||
   displayBlendablesDrawn(rt)
 
 /** The display image composed from the image the chain left (`image`), and what follows it: the display filter,
  *  the chain's passes after tone mapping, the canvas, the guides, the transparents' maps swapped, the lit image
- *  adopted as the view's lit image. Returns whether it landed on the presented swap-chain view. */
+ *  adopted as the view's lit image. Returns whether it is put on the canvas without the frame's
+ *  present: composed onto it now, or at its slot. */
 function composeImage(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -359,33 +390,27 @@ function composeImage(
   const { gpu, run } = rt
   const { accumulated, composed } = image
   const guided = guidesShown(rt)
-  const presentation = presentationOf(rt, guided)
   // The frame-difference view composes the display image alone, then draws its difference with
-  // the image before onto the canvas (`frameDifference.ts`).
-  const difference = presentation && differenceOf(rt, device)
-  // The views of the surface cache's atlas draw it onto the canvas in place of the image
-  // (`lighting/surfaceCache/debug.ts`).
-  const atlas = !!presentation && atlasViewReady(rt)
+  // the image before onto the canvas (`frameDifference.ts`); the views of the surface cache's
+  // atlas draw it onto the canvas in place of the image (`lighting/surfaceCache/debug.ts`).
+  const { presentation, difference, atlas, slot, keeps } = targetOf(rt, device, guided)
   const shown = difference || atlas ? undefined : presentation
   run.gpuDrawCalls++
   // Where nothing reads the display colour, the canvas alone gets the image, read through the
   // view's own copy of the view uniform: what it was composed from is kept, the view's own, and a
   // held frame or a read composes it again (`freshDisplay`) — a view drawn since, placed on the
   // canvas, a mirror's or a capture's, lights the shared lighting and writes its uniform.
-  const own = writesDisplayOf(rt, shown, filter) ? undefined : viewUniformCopy(gpu, device)
+  const own = writesDisplayOf(rt, !!shown || keeps, filter)
+    ? undefined
+    : viewUniformCopy(gpu, device)
   gpu.composedDisplay = gpu.displayTexture
   // The linear image the materials in the place of the tone mapper read.
   noteToneSource(rt, composed?.color ?? gpu.hdrView!, !!accumulated)
-  gpu.canvasOnly = gpu.deferred!.compose(
-    encoder,
-    gpu.displayView!,
-    clear,
-    shown,
-    composed,
-    asIs,
-    source,
-    own,
-  )
+  // Composed onto the canvas alone at its slot, the image is kept for it, composed nothing now.
+  gpu.canvasOnly =
+    keeps && own
+      ? gpu.deferred!.keep(encoder, clear, composed, asIs, source, own)
+      : gpu.deferred!.compose(encoder, gpu.displayView!, clear, shown, composed, asIs, source, own)
   if (filter) endDisplayFilter(rt, filter, encoder, accumulated?.filter, shown)
   // The chain's passes after tone mapping, over the display image whole: an outline's line.
   encodeOverlayEffects(rt, device, encoder, shown)
@@ -403,7 +428,7 @@ function composeImage(
   // Every pass of the image that reads or writes the HDR target is encoded: the lit image becomes
   // the view's lit image, and the HDR target the next image lights is the other one.
   adoptLitImage(gpu)
-  return !!presentation
+  return !!presentation || slot
 }
 
 /** The tone table the composition reads the display value from, baked again where a setting or the

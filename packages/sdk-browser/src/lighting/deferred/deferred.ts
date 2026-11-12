@@ -701,16 +701,51 @@ function composePasses(composerOf: () => Composer, uniform: DeferredView, state:
       const { hdr, surface } = state
       return { clear, composed, asIs, upscales, composer, hdr: hdr!, surface: surface!, own: copy }
     },
-    /** Composes again into `view` alone an image composed onto the canvas alone, from what it kept
-     *  (`KeptComposition`): its composer bound again to the view's own lit image and surfaces, read
-     *  through the view's own copy of the uniform — the words the canvas got, whatever view lit the
-     *  shared lighting or wrote its uniform since. */
-    recompose(encoder: GPUCommandEncoder, view: GPUTextureView, kept: KeptComposition) {
+    /** What `compose` keeps of an image for the canvas alone, read through `own`, composing nothing
+     *  now: the canvas is taken later and the image composed onto it then (`recompose`) — a paced
+     *  image, at its slot (`frame/loop/hold.ts` `presentAtSlot`). */
+    keep(
+      encoder: GPUCommandEncoder,
+      clear: GPUColor,
+      composed: ComposedImage | undefined,
+      asIs: boolean,
+      source: ComposeSource,
+      own: GPUBuffer,
+    ): KeptComposition {
+      const composer = composerOf()
+      if (!composer.composition(composed, asIs, own)) throw new Error('SURFACE_NOT_BOUND')
+      const upscales = uniform.writeSource(source.drawn, source.shown, source.surface)
+      uniform.copyInto(encoder, own)
+      const { hdr, surface } = state
+      return { clear, composed, asIs, upscales, composer, hdr: hdr!, surface: surface!, own }
+    },
+    /** Composes again into `view` alone an image composed onto the canvas alone, or kept for it
+     *  (`keep`), from what it kept (`KeptComposition`): its composer bound again to the view's own
+     *  lit image and surfaces, read through the view's own copy of the uniform — the words the
+     *  canvas got, whatever view lit the shared lighting or wrote its uniform since. Onto `canvas`
+     *  instead where one is handed: alone where its pipeline is compiled, `view` with it until then
+     *  (`composeDraw`). */
+    recompose(
+      encoder: GPUCommandEncoder,
+      view: GPUTextureView,
+      kept: KeptComposition,
+      canvas?: GPUTextureView,
+    ) {
       const { composer, composed } = kept
       composer.bind(kept.surface, kept.hdr)
       const composition = composer.composition(composed, kept.asIs, kept.own)
       if (!composition) throw new Error('SURFACE_NOT_BOUND')
-      draw(encoder, composer, composition, view, kept.clear, composed, kept.upscales)
+      draw(
+        encoder,
+        composer,
+        composition,
+        view,
+        kept.clear,
+        composed,
+        kept.upscales,
+        canvas,
+        !!canvas,
+      )
     },
   }
 }

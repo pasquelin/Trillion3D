@@ -263,22 +263,27 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
   distanceFieldsSubmitted(rt)
 }
 
-/** Whether the main image goes on the canvas at its slot's last tick rather than with its own
- *  submit (`../loop/hold.ts` `presentAtSlot`): the image of the tick the loop drew it at
- *  (`presentFrom`, read once) where the pace spaces the frames, its due tick then noted
- *  (`presentDue`) — half a refresh before its slot's last, for the timestamps' jitter. */
-function waitsForSlot({ run, views }: WebgpuPagesCore) {
+/** Whether the main image goes on the canvas at its slot's last tick rather than with the frame
+ *  (`../loop/hold.ts` `presentAtSlot`), asked once an image, where its target is chosen
+ *  (`surfaceLighting.ts` `composeImage`): the image of the tick the loop drew it at (`presentFrom`,
+ *  read once) where the pace spaces the frames, and one shown — no capture, no image withheld or
+ *  composed off-screen —, its due tick then noted (`presentDue`) — half a refresh before its slot's
+ *  last, for the timestamps' jitter. */
+export function waitsForSlot({ run, views, capture, context }: WebgpuPagesCore) {
   if (views.active !== views.main) return false
   const from = run.presentFrom,
     { presentsAfter: after, refreshMs: period } = views.main.scale
   run.presentFrom = NaN
-  if (!Number.isFinite(from) || after === 0 || period === null) return false
+  const shown =
+    !capture.capturing && !run.imageWithheld && !composesOffscreen(context.diagnosticGpuVariant)
+  if (!shown || !Number.isFinite(from) || after === 0 || period === null) return false
   run.presentDue = from + (after - 0.5) * period
   return true
 }
 
 /** The display colour presented before the frame is submitted, unless the variant composes
- *  off-screen, the image is withheld, or it is the main image the pace holds to its slot. */
+ *  off-screen or the image is withheld; never where the image was put on the canvas otherwise —
+ *  composed onto it, or held to its slot (`waitsForSlot`) —, which `presented` says. */
 function presentDisplay(rt: WebgpuPagesCore, encoder: GPUCommandEncoder) {
   const { run, gpu, capture, context } = rt
   // The off-screen variant does not touch the swap chain in any way: neither a composition target
@@ -286,13 +291,7 @@ function presentDisplay(rt: WebgpuPagesCore, encoder: GPUCommandEncoder) {
   // Nor does an image withheld — till the view has loaded, or while a load blocks on slow
   // streaming (`../loop/firstImage.ts`).
   const offscreen = composesOffscreen(context.diagnosticGpuVariant) || run.imageWithheld
-  if (
-    !offscreen &&
-    gpu.presenter &&
-    gpu.displayTexture &&
-    !capture.capturing &&
-    !waitsForSlot(rt)
-  ) {
+  if (!offscreen && gpu.presenter && gpu.displayTexture && !capture.capturing) {
     // The display colour at its size: a frame drawn below it is the resolve's input, never shown.
     // The main view at a rectangle of its canvas clears the canvas first (`world.viewport`), as a
     // view placed on a canvas of its own does; one placed on the main canvas fills its bars.

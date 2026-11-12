@@ -12,7 +12,9 @@ import { renderWebgpuPages } from '../render/render.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
-import { submitColorCopy } from '../render/encoder.ts'
+import { submitColorCopy, waitsForSlot } from '../render/encoder.ts'
+import { awayCamera, drawnQuad } from '../backend/drawnQuad.fixture.ts'
+import { skipsWebgpuFrame } from './interactiveFrame.ts'
 import { askDrawingSize } from '../../gpu/core/drawingSize.ts'
 import type { WebgpuView } from '../backend/state/view.ts'
 
@@ -197,12 +199,14 @@ async function paced(after: number) {
   const hold = (refreshes: number) =>
     Object.defineProperty(scale, 'presentsAfter', { value: refreshes, configurable: true })
   hold(after)
-  /** The loop draws an image at refresh `k`: canvas textures its own submit took. */
+  /** The loop draws an image at refresh `k`, its target chosen as the composition chooses it — its
+   *  slot, or the canvas with its submit (`waitsForSlot`): canvas textures its own submit took. */
   const draw = (k: number) => {
     presentAtSlot(parts.rt, k * HZ120, false)
     parts.presenter.forget()
     parts.spent()
-    submitColorCopy(parts.rt, parts.device, parts.device.createCommandEncoder(), 4, 4)
+    const slot = waitsForSlot(parts.rt)
+    submitColorCopy(parts.rt, parts.device, parts.device.createCommandEncoder(), 4, 4, slot)
     return parts.spent()[1]
   }
   return { ...parts, hold, draw }
@@ -234,4 +238,43 @@ test('at every refresh, or under a view placed over the main canvas, the image l
   assert.equal(draw(1), 1, 'its present taken over by the view placed on the main canvas')
   rt.views.persistent.length = 0
   assert.equal(draw(6), 0, 'paced again')
+})
+
+test('a paced frame drawn through the composition takes no canvas texture: the loop puts its image on the canvas at its slot', async () => {
+  // The quad's runtime presenting into a host canvas that counts the textures taken from it.
+  let taken = 0
+  const context = {
+    configure() {},
+    unconfigure() {},
+    getCurrentTexture: () => (taken++, { createView: () => ({}) }),
+  }
+  const canvas = { width: 32, height: 32, getContext: () => context } as unknown
+  const { rt } = await drawnQuad({ gpuCanvas: canvas as HTMLCanvasElement })
+  const { scale } = rt.views.main
+  // Paced at five refreshes of 120 Hz: drawn at refresh 0, refreshes 1 to 4 left out.
+  Object.defineProperty(scale, 'refreshMs', { value: HZ120 })
+  Object.defineProperty(scale, 'presentsAfter', { value: 4 })
+  /** The loop's tick at refresh `k`, on the document's timeline (`frameStart`): textures taken. */
+  const tick = (k: number, skips: boolean) => {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, 'document'),
+      timeline = { currentTime: k * HZ120 }
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { timeline } })
+    Object.defineProperty(scale, 'skips', { configurable: true, value: () => skips })
+    taken = 0
+    try {
+      assert.equal(skipsWebgpuFrame(rt), skips)
+    } finally {
+      if (previous) Object.defineProperty(globalThis, 'document', previous)
+      else Reflect.deleteProperty(globalThis, 'document')
+    }
+    return taken
+  }
+  tick(0, false)
+  taken = 0
+  // A camera moved: the frame is drawn, composed, submitted.
+  renderWebgpuPages(rt, awayCamera())
+  assert.equal(taken, 0, 'its frame takes no canvas texture')
+  for (let k = 1; k < 4; k++) assert.equal(tick(k, true), 0, `nothing at refresh ${k}`)
+  assert.equal(tick(4, true), 1, 'put on the canvas at refresh 4, the last of its slot')
+  assert.equal(tick(5, false), 0, 'once')
 })
