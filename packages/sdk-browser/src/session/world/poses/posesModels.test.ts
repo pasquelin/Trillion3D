@@ -146,6 +146,25 @@ test('a model its world keeps drawn out of the scene keeps its link and its rows
   assert.deepEqual([draws.rowed[0].rows.live[0], draws.rowed[1].rows.live[0]], [1, 1])
 })
 
+test('a model its world keeps drawn out of the scene keeps no link into another session', () => {
+  // The link was the session's that closed: the next one holds none of it.
+  const { loaded, poses, links, frame, composer } = rig(() => true)
+  loaded.position.set(1, 0, 0)
+  poses.moved(loaded)
+  frame()
+  loaded.removeFromParent()
+  composer.key = {}
+  frame()
+  assert.deepEqual(
+    links.map(({ links: count, whole }) => [count, whole]),
+    [
+      [2, true],
+      [0, true],
+    ],
+    'unlinked',
+  )
+})
+
 test('a model placed under another moves alone: the one above is not written again', () => {
   const { loaded, poses, links, frame } = rig()
   loaded.position.set(1, 0, 0)
