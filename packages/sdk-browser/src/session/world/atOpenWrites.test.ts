@@ -178,7 +178,8 @@ test('the meaning of each switch decided when the world opens says so, and no ot
   const properties = settingRuleProperties() as Record<string, { description?: string }>
   const decided = new Set(DECIDED.map(({ field }) => field))
   for (const field of decided)
-    assert.match(properties[field]?.description ?? '', /decided when the world opens/, field)
+    // A sentence of its own begins with a capital: "Decided when the world opens: …".
+    assert.match(properties[field]?.description ?? '', /decided when the world opens/i, field)
   for (const [field, { description = '' }] of Object.entries(properties))
     if (!decided.has(field))
       assert.doesNotMatch(
