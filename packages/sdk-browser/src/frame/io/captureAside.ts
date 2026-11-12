@@ -21,7 +21,7 @@ import { rigViewTemporal, setWebgpuTemporalAntialiasing } from '../../post/taa/p
 import { readCutSetting } from '../../../../sdk-core/src/contracts/cutOptions.ts'
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { growthInFlight } from '../../placement/growth/growthOf.ts'
-import { captureSlotFreed, captureSlotTaken } from './captureSlot.ts'
+import { captureSlotFreed, captureSlotTaken, drawingAside } from './captureSlot.ts'
 
 /** Targets asked of the device, or pools funded again beside them, while a capture draws:
  *  it waits for them and draws again, never reading pages a funding moved. */
@@ -76,6 +76,8 @@ export async function captureAside<T>(
   // draw (`../../lighting/shadows/vsm/frame/vsmEncode.ts`), and the capture waits for them to settle
   // (`shadowsUnsettled`).
   capture.capturing = true
+  // What the engine is asked meanwhile waits for it (`captureDrawing`), never refused.
+  const letGo = drawingAside(capture)
   // A view of its own identity: its suns' clipmaps and per-view shadow entries are the capture's, never the main view's.
   const view = createWebgpuView(size.width, size.height, {
     role: VIEW_ROLE.aside,
@@ -102,6 +104,7 @@ export async function captureAside<T>(
     } finally {
       capture.capturing = false
       captureSlotFreed(rt)
+      letGo()
     }
   }
 }

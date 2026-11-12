@@ -6,6 +6,7 @@ import { frameTargetsAwaited } from '../prepare/targetGrant.ts'
 import { displayOwed, restDisplay } from '../prepare/displayMoving.ts'
 import { asideTargets } from '../prepare/targetsAside.ts'
 import { deviceAnswer } from '../loop/deviceAnswer.ts'
+import { waitOutCaptures } from './captureSlot.ts'
 import { defaultEngineCamera } from '../../camera/engineCamera.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -84,19 +85,23 @@ export function syncResident(rt: WebgpuPagesRuntime) {
   renderWebgpuPages(rt, run.lastCamera)
 }
 
+/** What a wait for a capture draws after it where the caller draws the frame itself. */
+const DRAWN_AFTER = () => {}
+
 /**
  * The exact size drawn, to be read, for targets kept while the display moves, which hold no image of
  * the size asked (`displayMoving.ts`), drawn as a frame is, with the views beside it (`draw`). What
  * the device still answers for the frame comes first, targets made aside too, which would hold back
- * the size asked. Nothing awaited after this draw lets another frame in. None to read while another
- * capture holds the engine, or no frame drew yet.
+ * the size asked, and a capture drawing aside, whose frame owed is this draw (`waitOutCaptures`).
+ * Nothing awaited after this draw lets another frame in. None to read while no frame drew yet.
  */
 async function drawExactImage(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera) => void) {
   const { run, gpu, capture } = rt
   await deviceAnswer(rt)
   await asideTargets(rt)?.done
+  await waitOutCaptures(capture, DRAWN_AFTER)
   if (!displayOwed(rt)) return
-  if (run.lastCamera && !capture.capturing) {
+  if (run.lastCamera) {
     restDisplay(rt)
     draw(run.lastCamera)
     if (gpu.composedDisplay === gpu.displayTexture && !displayOwed(rt)) return
@@ -117,6 +122,9 @@ export async function captureImage(rt: WebgpuPagesRuntime, draw: (camera: ViewCa
   // A flush reading this image back already: its read serves the capture too.
   if (capture.capturePending) await capture.capturePending.catch(() => undefined)
   if (displayOwed(rt)) await drawExactImage(rt, draw)
+  // A capture drawing aside is waited out, the frame owed drawn: the image read is the view's now,
+  // never refused for it, never the one of before it.
+  await waitOutCaptures(capture, () => run.lastCamera && !run.lost && draw(run.lastCamera))
   if (capture.capturedPixels && capture.capturedRevision === run.imageRevision)
     return capture.capturedPixels
   // No frame drawn yet, or targets not granted: no image is held.

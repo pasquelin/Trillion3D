@@ -11,6 +11,7 @@ import { settlePose } from '../../materials/virtual/converge.ts'
 import { deviceAnswer } from '../loop/deviceAnswer.ts'
 import { oitLanding } from '../../blend/oit/oitPass.ts'
 import { releaseHeld } from '../loop/slot.ts'
+import { waitOutCaptures } from '../io/captureSlot.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { transparentCounts } from '../backend/state/transparentCounts.ts'
 import { sendCoverageBudget } from '../../diagnostic/events/engineDiagnostic.ts'
@@ -128,11 +129,28 @@ async function readBackImage(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
  *  (`oitLanding`): the image the barrier ends on holds the layers sorted. */
 const barrierAnswer = (rt: WebgpuPagesRuntime) => deviceAnswer(rt) ?? oitLanding(rt)
 
+/** The GPU cut's readback, and the aside cut's, settled and adopted. */
+async function adoptFlushedCut(
+  rt: WebgpuPagesRuntime,
+  selection: NonNullable<WebgpuPagesRuntime['run']['gpuSelection']>,
+) {
+  const { run, services, diag } = rt
+  try {
+    await selection.flush()
+    await run.asideCut?.flush()
+    // Origin of the resource change: adoption of a readback rewrote the cut lists.
+    if (services.adoptViewCut()) run.gate.resourcesChanged(CAUSE.cutAdopted)
+  } catch (error) {
+    // Said, never a lost device: only `device.lost` says that (#1483).
+    diag.diagnosticFailure('gpu-selection-flush-failed', error)
+  }
+}
+
 /** Settles everything the last render left in flight: texture tiles, residency, timing, the GPU
  *  selection readback and the explicit image readback — skipped under `image: false`: a wait for
  *  pages takes no picture, and a view the world's loop keeps redrawing never holds one still. */
 export async function flushWebgpuPages(rt: WebgpuPagesRuntime, options: { image?: boolean } = {}) {
-  const { run, gpu, capture, timing, diag, services } = rt,
+  const { run, gpu, capture, timing, services } = rt,
     gpuDevice = gpu.device
   // A frame holding its submit for its last image's slot is sent: the wait is for its work too.
   releaseHeld(rt)
@@ -146,6 +164,9 @@ export async function flushWebgpuPages(rt: WebgpuPagesRuntime, options: { image?
   const redraw = () => {
     if (run.lastCamera && !capture.capturing && !run.lost) renderWebgpuPages(rt, run.lastCamera)
   }
+  // A capture drawing aside is waited out, the image owed then drawn: the flush settles the image
+  // of the view as it stands, never refused, never the image of before the capture.
+  await waitOutCaptures(capture, redraw)
   // A frame held on a device answer (`holdWebgpuFrame`) drew nothing, no cut to adopt below: the
   // answer is waited for and the pose drawn, as `pendingWebgpuFrame` does, then what an image
   // swapped in (`barrierAnswer`). A redraw may ask again (a view resized meanwhile); a refused
@@ -168,17 +189,9 @@ export async function flushWebgpuPages(rt: WebgpuPagesRuntime, options: { image?
   }
   await timing.gpuTiming?.flush()
   reportProgress(rt)
-  if (run.gpuSelection) {
-    try {
-      await run.gpuSelection.flush()
-      await run.asideCut?.flush()
-      // Origin of the resource change: adoption of a readback rewrote the cut lists.
-      if (services.adoptViewCut()) run.gate.resourcesChanged(CAUSE.cutAdopted)
-    } catch (error) {
-      // Said, never a lost device: only `device.lost` says that (#1483).
-      diag.diagnosticFailure('gpu-selection-flush-failed', error)
-    }
-  }
+  if (run.gpuSelection) await adoptFlushedCut(rt, run.gpuSelection)
+  // One an image of the flush started (`skyLightSubmitted`) likewise, before the image is read.
+  await waitOutCaptures(capture, redraw)
   if (
     options.image !== false &&
     gpuDevice &&

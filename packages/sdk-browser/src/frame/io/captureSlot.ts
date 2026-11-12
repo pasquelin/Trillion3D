@@ -1,3 +1,4 @@
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuCaptureState } from '../backend/state/capture.ts'
 
@@ -38,6 +39,46 @@ export function captureSlotFreed(rt: {
   if (!capture.slotWanted || captureSlotTaken(capture)) return
   capture.slotWanted = false
   rt.run.gate.resourcesChanged(CAUSE.captureDue)
+}
+
+/** The drawing aside under way of each capture state (`captureAside`), settled as it lets go. */
+const drawings = new WeakMap<WebgpuCaptureState, Promise<void>>()
+
+/** A capture begins to draw aside, the slot taken (`captureAside`): what is asked of the engine
+ *  meanwhile waits for it (`captureDrawing`). Returns what settles that wait, called as it lets the
+ *  slot go, after the views are asked again (`captureSlotFreed`). */
+export function drawingAside(capture: WebgpuCaptureState) {
+  const { promise, resolve } = createDeferred<void>()
+  drawings.set(capture, promise)
+  return () => {
+    if (drawings.get(capture) === promise) drawings.delete(capture)
+    resolve()
+  }
+}
+
+/**
+ * WHAT IS ASKED WHILE A CAPTURE DRAWS ASIDE WAITS FOR IT — a sky light's captured scene, a
+ * reflection capture, a page's own —, never refused: a frame the page asks is drawn once it lets
+ * go (`frameWaits`), an image asked of the engine is held and owed (`render.ts`), a flush or a read
+ * of the image waits it out (`waitOutCaptures`). Settles as the capture lets the slot go; none
+ * while none draws. The slot is marked wanted: its release draws the views once (the cause
+ * `captureDue`), so the image owed is drawn by the first frame after, a still view's too.
+ */
+export function captureDrawing(capture: WebgpuCaptureState) {
+  if (!capture.capturing) return undefined
+  capture.slotWanted = true
+  return drawings.get(capture)
+}
+
+/** Every capture drawing aside waited out (`captureDrawing`), `redraw` drawing after each the
+ *  image owed, then a turn of the queue given to a capture that image starts (`skyLightSubmitted`):
+ *  none draws aside once this settles, in the step it settles in. */
+export async function waitOutCaptures(capture: WebgpuCaptureState, redraw: () => void) {
+  for (let drawing = captureDrawing(capture); drawing; drawing = captureDrawing(capture)) {
+    await drawing
+    redraw()
+    await Promise.resolve()
+  }
 }
 
 /** Whether an engine capture refused with `error` is asked again at a later look, the one rule of

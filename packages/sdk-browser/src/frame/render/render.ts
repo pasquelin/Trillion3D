@@ -28,6 +28,7 @@ import { followSkyQuality } from './airState.ts'
 import { followOffsets } from './offsetReach.ts'
 import { beginTimingFrame } from '../prepare/timing.ts'
 import { enterCameraContext } from './cameraPost.ts'
+import { captureDrawing } from '../io/captureSlot.ts'
 
 /** Renders one image in the context of the camera it is drawn from (`enterCameraContext`): the
  *  session's own, or its camera's post-process over it, for that image alone. */
@@ -46,7 +47,10 @@ export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, as
 /** Renders one image: refreshes the scene inputs a row depends on, then hands the frame to the GPU
  *  cut, the engine's one cut (#1483), whichever view is drawn. */
 function renderImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number | undefined) {
-  const { run } = rt
+  const { run, capture } = rt
+  // An image asked while a capture draws aside is not drawn, never refused: every view keeps the
+  // image it shows, and the first frame after the capture draws the one owed (`captureDrawing`).
+  if (capture.capturing && !capture.surfaceRenderAllowed) return void captureDrawing(capture)
   // A frame that holds its submit for its last image's slot is sent before any other image
   // begins: nothing reaches the device ahead of its work (`../loop/slot.ts`).
   releaseHeld(rt)
@@ -91,10 +95,9 @@ const isMainImage = ({ views, capture }: WebgpuPagesRuntime) =>
 /** The image's entry: the session checked, the grown placements joined, the scale paced and the
  *  gate entered. Returns the device the image draws on. */
 function enterImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number | undefined) {
-  const { run, gpu, capture, context } = rt,
+  const { run, gpu, context } = rt,
     { source } = rt.setup,
     gpuDevice = gpu.device
-  if (capture.capturing && !capture.surfaceRenderAllowed) throw new Error('SURFACE_CAPTURE_BUSY')
   if (context.signal?.aborted) context.signal.throwIfAborted()
   if (run.lost) throw new Error('WEBGPU_LOST')
   if (!gpuDevice || !gpu.cache) throw new Error('WEBGPU_UNAVAILABLE')

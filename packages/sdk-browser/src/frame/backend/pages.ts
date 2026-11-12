@@ -28,6 +28,7 @@ import {
 } from './backendApi.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { stampMainImage } from '../prepare/timing.ts'
+import { captureDrawing } from '../io/captureSlot.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 /** What the sky meshes' capture draws and gives up its faces' views with. */
 const persistentViews: PersistentViews = {
@@ -44,6 +45,9 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
   const session: PagesSession = {}
   /** A frame's image: the page's, or the one a capture asks at its exact size. */
   const drawFrame = (camera: ViewCamera) => {
+    // A frame asked while a capture draws aside draws nothing, its views drawn aside before the
+    // main one included: owed, drawn by the first frame after the capture (`captureDrawing`).
+    if (rt.capture.capturing) return void captureDrawing(rt.capture)
     // The frame's stamp, which the views drawn aside before the main one share (`ImageClock`).
     stampMainImage(rt)
     // The mirrored views of the planar reflections are drawn first: the main image reads the ones of its own camera.
@@ -87,6 +91,7 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     },
     // The engine draws the scene aside for a captured sky light (`captureHdrViews`).
     applySky: (sky) => applySkyToRuntime(rt, sky, backend),
+    captureDrawing: () => captureDrawing(rt.capture),
     /** The only engine that carries the contract's shadow atlas: everything else is read in its methods. */
     lighting: { shadows: true },
     ...backendSetters(rt),
