@@ -17,7 +17,7 @@ import { TREE_LEAVES_WGSL, treeLeavesWgsl } from '../../../placement/tree/treeLe
 test('a session that draws no copy runs its cut’s and its casters’ texts, and develop’s for the rays and the leaves', () => {
   assert.equal(
     textsDigest([dagSelectionShader(false), dagSelectionShader(true)]),
-    '8b61a62f1f51838f5c8c49e285dac836bca59366ee1c68c0c80a0c4a6628abc1',
+    '64a61e68e985d7b131ffad97e3dbb3c3c761847dab68692f774430913f22a16e',
     'the camera’s cut',
   )
   assert.equal(
