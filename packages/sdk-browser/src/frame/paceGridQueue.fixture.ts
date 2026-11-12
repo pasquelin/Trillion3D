@@ -63,9 +63,12 @@ export type Shot = {
   /** Its GPU time and the main thread's time from its tick to its submit (its CPU lead), ms. */
   gpu: number
   lead: number
-  /** The pace's `presentsAfter` and measured refresh as the image was composed. */
+  /** The pace's `presentsAfter` and measured refresh as the image was composed; when its slot was
+   *  due, ms, as the engine's slot recorded it (`presentDue`, then `OwedImage.due`), NaN for an
+   *  image with no slot — the name a present of it carries. */
   after: number
   refresh: number | null
+  due: number
   /** Whether its GPU time is filed through the engine's timer cadence. */
   sampled: boolean
   /** Whether its frame held its submit, and how long past its CPU time it was sent, ms. */
@@ -101,6 +104,7 @@ export const shotOf = (
   lead,
   after,
   refresh,
+  due: NaN,
   sampled: false,
   held: false,
   heldMs: 0,
