@@ -63,7 +63,11 @@ function changes(begun: number[], of: (k: number) => number) {
 /** `drift(t)` played from `SETTLE_MS` for 20 s, timed one image in `every` and the next, its costs
  *  `sway` of it either way from image to image: the delay's turns and the law's own along the
  *  drift's path. */
-function turnsAndCrossings(drift: (t: number) => number, every: number, sway = () => 0) {
+function turnsAndCrossings(
+  drift: (t: number) => number,
+  every: number,
+  sway: (image: number) => number = () => 0,
+) {
   const { begun, delays } = paced((t, i) => drift(t) * (1 + sway(i)), SETTLE_MS + 20000, every)
   return {
     turns: changes(begun, (k) => delays[k]),
