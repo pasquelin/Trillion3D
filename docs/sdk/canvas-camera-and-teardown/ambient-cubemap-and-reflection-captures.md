@@ -59,7 +59,10 @@ toward the edge; where captures overlap the smallest is read first, the sky ligh
 light the rough reflection of opaque surfaces (the lobe share neither the screen nor the scene's rays
 answer), over the sky light's; where the scene's reflection ray is answered, the capture adds nothing.
 A capture is drawn between two images, one at a time, and again when its place moves or a face
-setting changes; `explorer.recaptureReflectionCaptures()` redraws all.
+setting changes; `explorer.recaptureReflectionCaptures()` redraws all. The first capture added after
+the first image holds no frame: its programs compile behind the images, the surfaces reading no
+capture meanwhile, and the view is drawn again once they land (the cause `reflectionPrograms` of
+`world.diagnostic.why`).
 
 A page places one in its scene as a node, as Unreal places a Sphere or Box Reflection Capture actor in
 a level: `object.reflectionCapture(settings)` takes the fields above but `id` and `matrix`, its node
@@ -139,6 +142,8 @@ camera is perspective. Clipped to the plane only when the world has `cutClipPlan
 by the main view's opaque surfaces alone (not translucent surfaces, strands, water's own reflection or
 `world.addView` views); wins over screen, scene and environment reflection where its fade is whole.
 Lit by lights and sky light, no traced reflection, light shaft or effect. Drawn before the main view.
+The first one added after the first image holds no frame: its programs compile behind the images, the
+image showing no mirror meanwhile, and the views are drawn again once they land (`reflectionPrograms`).
 
 ```js
 // the world is made with createWorld({ cutClipPlane: true }), so the image is clipped to the plane

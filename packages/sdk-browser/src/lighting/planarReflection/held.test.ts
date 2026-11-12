@@ -16,7 +16,7 @@ const setup = () => {
   const planar = createPlanarGpu(gpu)
   const reflection = resolvePlanarReflection({ id: 'lake' })
   const pipelines = {
-    prefilter: { get: () => ({}) },
+    prefilter: { ready: true, get: () => ({}) },
     layouts: { prefilter: {} },
   } as unknown as PlanarPipelines
   const encode = (scale: number) => {
