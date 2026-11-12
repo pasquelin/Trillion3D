@@ -1,5 +1,6 @@
 /** What `fakeDevice()` records and the options it takes, apart so the device stays readable. */
 import type { PackedDag } from '../../../packages/sdk-browser/src/geometry/dag/types.ts'
+import { bytesOf } from './globals.ts'
 
 export type Numbers =
   Float32Array | Float64Array | Int32Array | Uint32Array | Uint16Array | Uint8Array
@@ -116,17 +117,19 @@ export function replayWrites(bytes: ArrayBuffer, writes: FakeWrite[]) {
   }
 }
 
-export const copyOf = (data: BufferSource): Numbers =>
-  data instanceof ArrayBuffer ? new Uint8Array(data.slice(0)) : (data as Numbers).slice()
+/** `data` as the numbers a queue's write counts in: a typed array's own elements, the bytes of
+ *  anything else WebGPU takes — an `ArrayBuffer`, a `SharedArrayBuffer`, a `DataView`'s window
+ *  (`bytesOf`). */
+export const numbersOf = (data: GPUAllowSharedBufferSource): Numbers =>
+  ArrayBuffer.isView(data) && !(data instanceof DataView) ? (data as Numbers) : bytesOf(data)
+
+/** A copy of what `data` holds (`numbersOf`). */
+export const copyOf = (data: GPUAllowSharedBufferSource): Numbers => numbersOf(data).slice()
 
 /** A copy of the window a `writeBuffer` sends out of `data`: `dataOffset` and `size` count its
- *  elements, bytes for an `ArrayBuffer`. */
-export const windowOf = (data: BufferSource, dataOffset = 0, size?: number): Numbers => {
-  const end = size === undefined ? undefined : dataOffset + size
-  return data instanceof ArrayBuffer
-    ? new Uint8Array(data.slice(dataOffset, end))
-    : (data as Numbers).slice(dataOffset, end)
-}
+ *  elements (`numbersOf`), bytes but for a typed array. */
+export const windowOf = (data: GPUAllowSharedBufferSource, dataOffset = 0, size?: number) =>
+  numbersOf(data).slice(dataOffset, size === undefined ? undefined : dataOffset + size)
 
 /** A buffer or texture creation `refuse` is asked about, and how it fails: `'throw'` throws
  *  `NO_MEMORY` at the call; `'oom'` returns the resource and leaves an out-of-memory error in the
