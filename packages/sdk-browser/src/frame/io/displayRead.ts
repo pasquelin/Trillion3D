@@ -1,4 +1,11 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { viewGpu } from '../backend/state/view.ts'
+
+/** What of a view's GPU share says which display holds its image (`freshDisplay`). */
+type DisplayShare = Pick<
+  WebgpuPagesRuntime['gpu'],
+  'displayTexture' | 'composedDisplay' | 'canvasOnly' | 'displayView' | 'shownDisplay'
+>
 
 /**
  * Makes the display texture the image last shown before a reader copies it or the canvas is given
@@ -9,11 +16,16 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
  * display, what was last submitted into it (`displaySubmitted`), which a frame dropped leaves as it
  * was: targets just made hold none until an image composed for them is submitted — the device
  * granted them while the frames were held —, and are never presented, the canvas keeping the image
- * it shows, whose display is kept meanwhile (`keepShownDisplay`).
+ * it shows, whose display is kept meanwhile (`keepShownDisplay`). `gpu`: the view's share whose
+ * display is read, the drawn view's by default; the device and the lighting are the session's.
  */
-export function freshDisplay(rt: Pick<WebgpuPagesRuntime, 'gpu' | 'run'>) {
-  const { gpu, run } = rt
-  const { canvasOnly: kept, device, deferred, displayView } = gpu
+export function freshDisplay(
+  rt: Pick<WebgpuPagesRuntime, 'gpu' | 'run'>,
+  gpu: DisplayShare = rt.gpu,
+) {
+  const { run } = rt,
+    { device, deferred } = rt.gpu
+  const { canvasOnly: kept, displayView } = gpu
   if (!gpu.displayTexture || gpu.composedDisplay !== gpu.displayTexture) return false
   if (!kept || !device || !deferred || !displayView || run.lost) return true
   const encoder = device.createCommandEncoder({ label: 'Trillion3D display colour' })
@@ -66,8 +78,21 @@ export function dropShownDisplay({ gpu, capture }: Pick<WebgpuPagesRuntime, 'gpu
  *  the display, where an image composed for it was submitted (`freshDisplay`); else the display
  *  its targets had before, kept at the same size until one is (`keepShownDisplay`); none where none
  *  is kept — another display size, no image submitted yet. */
-export const shownDisplay = (rt: Pick<WebgpuPagesRuntime, 'gpu' | 'run'>) =>
-  freshDisplay(rt) ? rt.gpu.displayTexture : rt.gpu.shownDisplay
+export const shownDisplay = (
+  rt: Pick<WebgpuPagesRuntime, 'gpu' | 'run'>,
+  gpu: DisplayShare = rt.gpu,
+) => (freshDisplay(rt, gpu) ? gpu.displayTexture : gpu.shownDisplay)
+
+/** The image the main view's canvas shows, at its display's size — the display that holds it
+ *  (`shownDisplay`), composed again where it went to the canvas alone —, whichever view is drawn:
+ *  what a view placed on that canvas puts back first where it takes the canvas's texture first in a
+ *  task (`presenter.keepWith`). None where no display holds one. */
+export function mainCanvasImage(rt: Pick<WebgpuPagesRuntime, 'gpu' | 'run' | 'views'>) {
+  const main = viewGpu(rt, rt.views.main),
+    image = shownDisplay(rt, main),
+    [width, height] = main.displaySize
+  return image && { image, width: width!, height: height! }
+}
 
 /**
  * An image was submitted from the drawn view: one composed for its display (`composingDisplay`)
