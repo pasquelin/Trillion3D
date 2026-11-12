@@ -1,14 +1,10 @@
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import { pawnKind } from '../../../camera/pawn/pawnUse.ts'
-import { CHARACTER_ARM_DEFAULTS } from '../../../../../sdk-core/src/collision/springArmSettings.ts'
 import type { ControlSetting, Controller } from './controlsSettings.ts'
-import type { ControlState, HandsDeps, PawnHands } from './controlsSlot.ts'
+import { ARM_SETTINGS, type ControlState, type HandsDeps, type PawnHands } from './controlsSlot.ts'
 import type { Pawn } from '../../../camera/pawn/pawn.ts'
 import { armOf } from './possession.ts'
 import { pawnSteps } from './pawnSteps.ts'
-
-/** The settings of the spring arm, which the controller in place works its arm out of again. */
-const ARM: ReadonlySet<string> = new Set(Object.keys(CHARACTER_ARM_DEFAULTS))
 
 /** What a character holds that places nothing by itself: its hooks, and its input, judged by the
  *  moves it asks (`controlsSlot.ts`'s `wake`). */
@@ -65,7 +61,7 @@ export function createPawnHands(state: ControlState, deps: HandsDeps): PawnHands
     },
     heard(name) {
       // The arm works out what its frames branch on at the write, never in a frame.
-      if (ARM.has(name)) state.current?.armChanged?.()
+      if (ARM_SETTINGS.has(name)) state.current?.armChanged?.()
       return pawnKind(state.kind) && !UNPLACED.has(name)
     },
     bind(live) {
