@@ -17,6 +17,7 @@ import {
   type OutputCall,
 } from '../../materials/graph/outputsOf.ts'
 import { VIEW_FORWARD_WGSL } from '../../materials/graph/program.ts'
+import { PAGE_INFO_COPY_STRUCT_WGSL } from './pageWgsl.ts'
 import {
   INSTANCE_FADE_WGSL,
   instanceContext,
@@ -75,14 +76,15 @@ export interface ShadeGraph {
 
 type Held = ReturnType<typeof heldOutputs>
 
-/** The pixel's context and the values it reads, held for the tile request too. */
+/** The pixel's context and the values it reads, held for the tile request too; where the graph reads
+ *  what a copy carries, the record's struct with a copy's words named (`recordCopy` reads them). */
 const pixelWgsl = (g: CompiledGraph) =>
   wgslBlock(
     `shadeGraphPixel(${g.hash})`,
     [
       graphLoadWgsl(g, SHADE_BINDINGS.material),
       VIEW_FORWARD_WGSL,
-      ...(g.uses.instance ? [INSTANCE_FADE_WGSL] : []),
+      ...(g.uses.instance ? [PAGE_INFO_COPY_STRUCT_WGSL, INSTANCE_FADE_WGSL] : []),
       ...(g.functions.specular ? [specularFlag] : []),
     ],
     `var<private> mgPixel:MgContext;

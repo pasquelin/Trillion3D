@@ -24,7 +24,7 @@ import {
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { toHalf } from '../../../../math/src/float/half.ts'
-import { PAGE_INFO_STRUCT_WGSL } from '../../visibility/shader/pageWgsl.ts'
+import { PAGE_INFO_COPY_STRUCT_WGSL } from '../../visibility/shader/pageWgsl.ts'
 import { Mat } from '../texture/shaderRunMatrix.fixture.ts'
 
 test('a surface reads the copy’s random number and the share its fade leaves from its context', () => {
@@ -93,7 +93,7 @@ test('the resolve and the offset read a copy’s fade to the centre of its bound
     wgslModule(
       wgslBlock(
         'COPY_CONTEXT_RUN',
-        [PAGE_INFO_STRUCT_WGSL, GRAPH_INSTANCE_WGSL, INSTANCE_FADE_WGSL],
+        [PAGE_INFO_COPY_STRUCT_WGSL, GRAPH_INSTANCE_WGSL, INSTANCE_FADE_WGSL],
         `fn copyOf(page:PageInfo,eye:vec3f)->vec2f{
 ${instanceContext(recordCopy('page', 'page.world', 'eye'))} return mgInstance;
 }`,

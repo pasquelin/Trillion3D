@@ -35,7 +35,7 @@ import {
  * copy of a model's instances (`perInstanceRandom`, the reference's `PerInstanceRandom`), 0 for
  * every other placement. Both sit in what the record held free: it does not grow.
  */
-export const PLACEMENT_INFO = fieldLayout('PlacementInfo', [
+const PLACEMENT_FIELDS = [
   ['deform', 'u32'],
   ['switches', 'u32'],
   ['wpoDisableSq', 'f32'],
@@ -45,8 +45,17 @@ export const PLACEMENT_INFO = fieldLayout('PlacementInfo', [
   ['infoShift', 'u32'],
   ['pageBase', 'u32'],
   ['customDepth', 'u32'],
+] as const
+
+/** The record, a copy's random number named, as a program that reads it declares it. */
+export const PLACEMENT_INFO = fieldLayout('PlacementInfo', [
+  ...PLACEMENT_FIELDS,
   ['random', 'f32'],
 ] as const)
+
+/** The record as a program that reads no copy's random number declares it: that word left in the
+ *  padding, unnamed — the text it had before copies —, the same words. */
+export const PLACEMENT_INFO_PLAIN = fieldLayout('PlacementInfo', PLACEMENT_FIELDS)
 
 /** Where a copy's fade group lies in its record's `customDepth`, above the custom depth's own 17
  *  bits: 15 bits, 32 767 groups. */

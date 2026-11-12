@@ -28,7 +28,7 @@ test('the cut, the casters and the rays of a session that draws no copy run the 
   )
   assert.equal(
     digest([vsmRenderCandidatesWgsl()]),
-    '1ab3cf3bf9213f86900e14e7ce71a2340c30a71f0d547dd6613e7ce100fb038c',
+    '9f4f6f0e22b31b6f7d41275f174c63d9ac7e43720f06585432d807e630039aa9',
     'the casters’ candidates',
   )
   assert.equal(

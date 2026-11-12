@@ -14,7 +14,13 @@ import { createPlacementRows } from '../../placement/rows/rows.ts'
 import { seatInstanceData } from '../../session/world/models/copyData.ts'
 import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
 import { decodeSource } from '../../visibility/decode/decodeWgsl.ts'
-import { PLACEMENT_FADE_SHIFT, PLACEMENT_INFO_BYTES } from '../dag/info/placementInfoLayout.ts'
+import {
+  PLACEMENT_FADE_SHIFT,
+  PLACEMENT_INFO,
+  PLACEMENT_INFO_BYTES,
+  PLACEMENT_INFO_PLAIN,
+} from '../dag/info/placementInfoLayout.ts'
+import { PAGE_INFO, PAGE_INFO_PLAIN } from '../../visibility/pageInfo.ts'
 
 /** Three placements: the first of no row, the second a copy of fade group 3 drawing 0.25, the
  *  third a copy of no fade drawing 0.75. */
@@ -71,7 +77,14 @@ test('the copies’ decode reads a copy’s random, centre and group’s word fo
   const binding = '@group(0) @binding(7) var<storage,read> fades:array<u32>;\n'
   assert.match(copies, copy)
   assert.ok(copies.includes(binding), 'the copies’ decode binds the fade groups')
-  assert.equal(copies.replace(copy, '').replace(binding, ''), plain, 'nothing else differs')
+  // The records' structs name a copy's words in the copies' decode alone, in their padding.
+  const unnamed = copies
+    .replace(copy, '')
+    .replace(binding, '')
+    .replace(PAGE_INFO.wgsl, PAGE_INFO_PLAIN.wgsl)
+    .replace(PLACEMENT_INFO.wgsl, PLACEMENT_INFO_PLAIN.wgsl)
+  assert.equal(unnamed, plain, 'nothing else differs')
+  assert.ok(plain.includes(PAGE_INFO_PLAIN.wgsl) && plain.includes(PLACEMENT_INFO_PLAIN.wgsl))
   // The decode of a session that draws no copy: the placement's words the decode read before a
   // copy carried any, and no table of fade groups.
   const read = (source: string) => [...new Set(source.match(/\bp\.\w+/g))].sort()
