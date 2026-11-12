@@ -47,7 +47,7 @@ export function heldFrame() {
     residency: { counters: { walkedRequests: 0, walkedUnits: 0 } },
   })
   Object.assign(rt.lights, { memory: { bias: 0, events: [] } })
-  Object.assign(rt.blendState, { visibleBlend: [] })
+  Object.assign(rt.blendState, { visibleBlend: [], retiredItems: 0 })
   // Two identical frames arm the hold.
   keepWebgpuFrame(rt as WebgpuPagesRuntime)
   keepWebgpuFrame(rt as WebgpuPagesRuntime)
