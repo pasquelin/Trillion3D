@@ -123,23 +123,27 @@ export const oitCombinePipelines = oncePerDevice((device: GPUDevice) => {
   ]
 })
 
-/** Whether every combination pipeline is compiled: none while any of them compiles. Each is asked
- *  while the session drawing on `device` has not shown its first image — that image waits for it,
- *  sorted —, started after it, no frame held (`askedWhileLoading`): the layers are drawn blended
- *  until they land. Read by index: nothing allocated. */
+/** Whether every combination pipeline is compiled: none while any of them compiles. One that is not
+ *  is asked while the session drawing on `device` has not shown its first image — that image waits
+ *  for it, sorted —, started after it, no frame held (`askedWhileLoading`): the layers are drawn
+ *  blended until they land. Read by index, a compiled one only read: nothing allocated, and nothing
+ *  asked of the ledger once all landed — twice a drawn frame where the project sorts. */
 export function oitCombineCompiled(device: GPUDevice) {
   const pipelines = oitCombinePipelines(device)
   let compiled = true
   for (let k = 0; k < pipelines.length; k++) {
-    askedWhileLoading(device, pipelines[k])
-    if (!pipelines[k].ready) compiled = false
+    const pipeline = pipelines[k]
+    if (pipeline.ready) continue
+    compiled = false
+    askedWhileLoading(device, pipeline)
   }
   return compiled
 }
 
-/** The combination's pipelines started with what no frame waits for (`startOitStages`). */
+/** The combination's pipelines started with what no frame waits for (`startOitStages`), by index. */
 export function startOitCombine(device: GPUDevice) {
-  for (const pipeline of oitCombinePipelines(device)) pipeline.start()
+  const pipelines = oitCombinePipelines(device)
+  for (let k = 0; k < pipelines.length; k++) pipelines[k].start()
 }
 
 /**

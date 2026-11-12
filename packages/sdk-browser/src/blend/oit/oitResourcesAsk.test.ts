@@ -96,6 +96,23 @@ test('the combination asked after the session’s first image holds no frame: th
   await pipelinesSettled(loading)
 })
 
+test('the combination compiled is only read: a drawn frame starts and asks none of its pipelines', async () => {
+  const { device } = fakeDevice()
+  noteFirstImage(device)
+  oitCombineCompiled(device)
+  await pipelinesSettled(device)
+  const calls: string[] = []
+  for (const pipeline of oitCombinePipelines(device)) {
+    const { start, ask } = pipeline
+    Object.assign(pipeline, {
+      start: () => (calls.push('start'), start()),
+      ask: () => (calls.push('ask'), ask()),
+    })
+  }
+  for (let frame = 0; frame < 3; frame++) assert.equal(oitCombineCompiled(device), true)
+  assert.deepEqual(calls, [], 'compiled: nothing asked of the ledger')
+})
+
 test('the first buffers are waited for by the frame while they are asked, and not once granted or refused', async () => {
   const s = session(Infinity)
   try {
