@@ -33,19 +33,21 @@ function checkType(given: unknown, types: readonly string[], what: string) {
 
 /**
  * `shape` as a body declares it, checked where the body is made (`ObjectPhysics`): a type of shape
- * the engine makes, a compound's parts a list, each a primitive. One of none, or no `{ type }`
- * object, is refused by name (`TypeError`) at the page's write: a mesh's is no longer made the hull
- * of its vertices unsaid, a group's no longer refused at its frame as a shape its scale bends, a
- * compound's part no longer read as nothing inside the frame, nor its missing list told by the
- * runtime.
+ * the engine makes, a compound's parts a list of one or more, each a primitive. One of none, or no
+ * `{ type }` object, is refused by name (`TypeError`) at the page's write: a mesh's is no longer
+ * made the hull of its vertices unsaid, a group's no longer refused at its frame as a shape its
+ * scale bends, a compound's part no longer read as nothing inside the frame, nor its missing list
+ * told by the runtime, nor its empty one refused by the physics worker.
  */
 export function checkedShape(shape: PhysicsShape | undefined) {
   if (!shape) return shape
   checkType(shape, SHAPES, "A body's shape")
   if (shape.type !== 'compound') return shape
-  if (!Array.isArray(shape.parts)) {
+  if (!Array.isArray(shape.parts) || shape.parts.length === 0) {
     const listed = PRIMITIVES.join(', ')
-    throw new TypeError(`A compound's parts are a list of { type, … } of type ${listed}.`)
+    throw new TypeError(
+      `A compound's parts are a list of one or more { type, … } of type ${listed}.`,
+    )
   }
   for (const part of shape.parts) checkType(part, PRIMITIVES, "A compound's part")
   return shape

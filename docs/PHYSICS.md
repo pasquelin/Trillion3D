@@ -118,8 +118,8 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
   ground it changed and lifts by what it rose what raised ground would bury, the character too
   (`heightField.test.ts`); the terrain's components are such bodies
   ([terrain](sdk/terrain.md#collision)). Unbuildable shape, or stretched/mirrored compound:
-  `PHYSICS_FAILED` (mesh named). A shape `type` none of these, or a compound part none of the four
-  primitives: `TypeError` naming it at the write (`objectPhysics.test.ts`).
+  `PHYSICS_FAILED` (mesh named). A shape `type` none of these, a compound part none of the four
+  primitives, or a compound of no parts: `TypeError` naming it at the write (`objectPhysics.test.ts`).
 - **Place.** Dynamic body = direct scene child (`PHYSICS_NESTED`). `position.set` teleports dynamic,
   drives kinematic there, pushing what it meets.
 - **Group.** `group.physics` is a mesh's, its shape declared: a group has no geometry to take one
