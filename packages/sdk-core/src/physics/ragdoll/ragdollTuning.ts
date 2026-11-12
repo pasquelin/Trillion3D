@@ -11,6 +11,7 @@
  * panel: a behaviour's group is listed by its name, a value by its unit and bounds.
  */
 
+import { HALF_PI, TAU } from '../../../../math/src/constants.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { RAGDOLL_CONTROLS } from './ragdollSpec.ts'
 
@@ -288,7 +289,7 @@ export const RAGDOLL_TUNING = {
      *  hips' axis for it to need no twist: its tangent, 0.364 at 20°. */
     within: ratio(0.364, 0, 5),
     /** The tilt from what its trunk is turned toward past which it is tucked wholly (`tuck`). */
-    tuckTilt: radians(Math.PI / 2, 0.1, 3.14),
+    tuckTilt: radians(HALF_PI, 0.1, 3.14),
     /** How far a circling elbow points back from its hand's way round, a share of how far it points
      *  out to its side: bent as a circling arm is. */
     bend: ratio(0.3, 0, 1),
@@ -706,7 +707,7 @@ export const RAGDOLL_TUNING = {
     /** The legs' muscle while they pedal, a multiple of the page's. */
     tone: ratio(1.5, 0, 4),
     /** How far round its turn a knee folds most after its hip comes up: a sixth of a turn. */
-    lead: radians(Math.PI / 3, 0, Math.PI),
+    lead: radians(TAU / 6, 0, Math.PI),
   },
   /** `act('circleArms')`: its arms circling as asked, whatever its body does. */
   circle: {
@@ -731,7 +732,7 @@ export const RAGDOLL_TUNING = {
      *  rank's steps (its rank mod 3), and how far behind the one before its tremble runs: no two
      *  joints together. */
     spread: ratio(0.23, 0, 1),
-    phase: radians(1.7, 0, 2 * Math.PI),
+    phase: radians(1.7, 0, TAU),
   },
   /** `act('spasm')`: every muscle seized at once, a current through it. */
   spasm: {
@@ -744,7 +745,7 @@ export const RAGDOLL_TUNING = {
     /** How much faster than the first each joint jerks, a share of its rate for each of its rank's
      *  steps (its rank mod 4), and how far behind the one before its jerk runs. */
     spread: ratio(0.31, 0, 1),
-    phase: radians(2.3, 0, 2 * Math.PI),
+    phase: radians(2.3, 0, TAU),
   },
   /** `act('flail')`: beating at its own body, staggering about, rocking once down. */
   flail: {
@@ -773,7 +774,7 @@ export const RAGDOLL_TUNING = {
     /** How fast its weight wanders across its front, a share of the rate it wanders along it, and
      *  how far ahead that wander starts. */
     across: ratio(0.62, 0.1, 3),
-    phase: radians(1.3, 0, 2 * Math.PI),
+    phase: radians(1.3, 0, TAU),
   },
   /** `act('flinch')`: recoiling from what comes at it. */
   flinch: {
@@ -1406,7 +1407,7 @@ export const RAGDOLL_TUNING = {
     blowFrom: ratio(0.5, 0, 1),
     /** How far round its arc ahead of its wrist its arm is driven — its follow-through's end at the
      *  most —: the shortest turn there goes the way round its arc. */
-    ahead: radians(Math.PI / 2, 0.3, 3),
+    ahead: radians(HALF_PI, 0.3, 3),
   },
   /** `act('carried')`: borne by what carries it — another's arms, a strap, a stretcher. */
   carried: {

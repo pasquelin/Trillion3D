@@ -29,7 +29,6 @@ import type {
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 import type {
   RagdollBodyMeasures,
-  RagdollTuningGroup,
   RagdollTuningPatch,
   RagdollTuningValues,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
