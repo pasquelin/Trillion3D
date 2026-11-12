@@ -13,7 +13,7 @@ import type { createWorld } from '../../../packages/sdk-browser/src/session/worl
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { DEPTH_SEED_LABEL } from '../../../packages/sdk-browser/src/visibility/raster/depthSeed.ts'
-import type { Proto } from '../../../bench/dawn/page/hook.ts'
+import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { heldTargets, inWorld, raised } from './ownDepthPage.ts'
 import { place, pushed, surface } from './ownDepthScene.ts'
 import type { TargetReading } from './readings.ts'
@@ -25,11 +25,12 @@ import type { TargetReading } from './readings.ts'
 export type RasterVariant = 'lot' | 'unordered' | 'readsOpaque' | 'atomicIds' | 'unseeded'
 
 /** What a world read: its targets; how many modules of the software raster its device made, how many rewrites took and the ones
- *  whose step's text a module lacked; its errors. */
+ *  whose step's text a module lacked; how many times a compute pass set the hardware depth's seed; its errors. */
 export type RasterReading = TargetReading & {
   modules: number
   rewritten: number
   missing: string[]
+  seeds: number
   errors: string[]
 }
 
@@ -65,9 +66,12 @@ const REWRITES: Record<RasterVariant, readonly Rewrite[]> = {
   ],
 }
 
-/** The rewrites of the world opening now, and what its device made. */
+/** The rewrites of the world opening now, and what its device made and set. */
 let rewriting: readonly Rewrite[] = []
-const tally = { modules: 0, rewritten: 0, missing: [] as string[] }
+const tally = { modules: 0, rewritten: 0, missing: [] as string[], seeds: 0 }
+hookAfter(GPUComputePassEncoder.prototype as unknown as Proto, 'setPipeline', (_, [pipeline]) => {
+  if ((pipeline as GPUComputePipeline).label.includes(DEPTH_SEED_LABEL)) tally.seeds++
+})
 {
   const device = GPUDevice.prototype as unknown as Proto
   const original = device.createShaderModule!
@@ -123,7 +127,7 @@ export function populateCutouts(world: ReturnType<typeof createWorld>, unordered
 /** One world of `variant`, held, its targets read. */
 export async function shot(variant: RasterVariant): Promise<RasterReading> {
   const errors = raised.length
-  tally.modules = tally.rewritten = 0
+  tally.modules = tally.rewritten = tally.seeds = 0
   tally.missing = []
   rewriting = REWRITES[variant]
   try {
