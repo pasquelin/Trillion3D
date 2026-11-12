@@ -45,7 +45,7 @@ import { contactShadowsOf, translucencyVolumeOf } from '../materials/surface/ble
 import { readSingleLayerWaterSetting } from '../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
 import { composeItems } from '../placement/compose/gpuCompose.ts'
 import { mountBlendResources, prepareBlendKernels } from './resources.ts'
-import { prepareJoiningStages } from './frontPass.ts'
+import { prepareJoiningStages, prepareLayerStages } from './frontPass.ts'
 import { lobedSurface } from './items.ts'
 import { activeResponsive, joinsResponsive } from '../frame/prepare/responsiveTarget.ts'
 import { keyFor, worldVariant } from '../frame/prepare/contractLight.ts'
@@ -282,8 +282,10 @@ async function layersCompiled(rt: WebgpuPagesRuntime, copies: readonly BlendCopy
 /**
  * What the copies need compiled before they join: the vertices of their pages no quantized page
  * covers (`loadUnpaged`), the kernels of the transparent pass, the compaction and the occlusion
- * test — none for a source that brings no copy, which draws in no pass of them. False when the
- * device refuses a kernel, the source then being refused (the next opening is told by name).
+ * test — none for a source that brings no copy, which draws in no pass of them —, the programs
+ * their own surfaces name started first, beside the blend programs' (`prepareLayerStages`). False
+ * when the device refuses a kernel, the source then being refused (the next opening is told by
+ * name).
  */
 export async function prepareBlendGrowth(
   rt: WebgpuPagesRuntime,
@@ -293,6 +295,8 @@ export async function prepareBlendGrowth(
 ) {
   await loadUnpaged(pages)
   if (!copies.length) return true
+  // Started, not awaited: `layersCompiled` awaits them with the stages their first image binds.
+  void prepareLayerStages(rt, copies).catch(() => undefined)
   await prepareBlendKernels(rt, device)
   if (
     copies.some(transmits) &&
