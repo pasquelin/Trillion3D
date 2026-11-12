@@ -131,7 +131,11 @@ export function mergeModuleParts(
 
 /** `holder` with the field at `keys` passed through `read`, the objects on its way copied; as it
  *  is where the way stops short. */
-function withField(holder: unknown, keys: readonly string[], read: (value: unknown) => unknown) {
+function withField(
+  holder: unknown,
+  keys: readonly string[],
+  read: (value: unknown) => unknown,
+): unknown {
   const [key, ...rest] = keys
   if (!isRecord(holder) || !Object.hasOwn(holder, key!)) return holder
   const value: unknown = holder[key!]
