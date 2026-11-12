@@ -72,7 +72,7 @@ function createReflectionTargets(device: GPUDevice, width: number, height: numbe
     [width, height],
     REFLECTION_GRID_FORMAT,
   )
-  // The opaque depth of the last image the trace kept (`past.ts`).
+  // The depth the march walked in the last image the trace kept (`reflectionKeptDepth`, `past.ts`): the opaque one, a covering pane folded over it where the image folds the transparents.
   const depth = createKernelTexture(
     device,
     'Trillion3D reflection depth',

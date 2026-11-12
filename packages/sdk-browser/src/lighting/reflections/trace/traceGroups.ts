@@ -103,7 +103,7 @@ export type TraceResources = {
   device: GPUDevice
   targetView: GPUTextureView
   resolvedView: GPUTextureView
-  /** The opaque depth of the last image the trace ran on (`../past.ts`). */
+  /** The depth the march walked in the last image the trace ran on (`reflectionKeptDepth`, `../past.ts`): the opaque one, a covering pane folded over it where the image folds the transparents. */
   depthView: GPUTextureView
   grids: ReflectionGrids
   census: ReflectionCensus
