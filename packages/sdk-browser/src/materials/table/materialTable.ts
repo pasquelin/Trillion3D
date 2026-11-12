@@ -110,8 +110,9 @@ class Table {
     this.#p.giveBack = giveBack
   }
   /** The surfaces whose rows took the values they were held from since the last call, handed once
-   *  to `reader` with `arg` — what reads their flags beyond the rows: the shadow pages over their
-   *  clusters —, then let go: the table keeps none alive and makes no set. Nothing when none did. */
+   *  to `reader` with `arg` — what follows them beyond the rows: the scene's revision, the shadow
+   *  pages over their clusters —, then let go: the table keeps none alive and makes no set. Nothing
+   *  when none did. */
   followReleased = <A>(reader: (arg: A, surfaces: ReadonlySet<object>) => void, arg: A) => {
     const { released } = this.#p
     if (!released.size) return

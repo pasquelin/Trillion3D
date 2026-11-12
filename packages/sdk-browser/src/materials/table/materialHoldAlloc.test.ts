@@ -8,7 +8,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMaterialTable } from './materialTable.ts'
 import { landWhenTold, layers } from './materialTable.fixture.ts'
-import { surfaceOf } from '../../geometry/pages/surface.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 
@@ -16,7 +15,7 @@ test('a frame that tries the held records again makes no iterator and no list', 
   const table = createMaterialTable()
   const told = landWhenTold(table)
   const l = layers()
-  const worn = Array.from({ length: 8 }, () => surfaceOf(G.basicSurface()))
+  const worn = Array.from({ length: 8 }, () => G.basicSurface())
   for (const surface of worn) table.surface(surface, l)
   // Its journal opened: the writes from now on are heard.
   table.follow(l)
