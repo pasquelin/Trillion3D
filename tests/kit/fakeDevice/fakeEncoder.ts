@@ -1,4 +1,5 @@
 import { simulateComputeDispatch, type ComputeBind } from './fakeCompute.ts'
+import { resolveStamped } from './fakeBuffers.ts'
 import { createUsageScope } from './scopeRules.ts'
 import type {
   FakeCopy,
@@ -200,6 +201,7 @@ export function createFakeCommandEncoderFactory(
       ) {
         commands.push('resolve')
         records.resolves.push({ querySet, first, count, destination, offset })
+        act(resolveStamped(querySet, first, count, destination, offset))
       },
       finish: () => (deferred ? { ops } : {}),
     }

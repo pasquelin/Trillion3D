@@ -39,6 +39,39 @@ export function plant(
   ;(buffer as unknown as FakeBuffer).data.set(bytes, offset)
 }
 
+/** A query set a test laid the GPU's values in (`stamp`). */
+type StampedQuerySet = GPUQuerySet & { stamped?: BigUint64Array }
+
+/** Lays `values` in `querySet`'s slots from `first` on, as the GPU writes its timestamps there: a
+ *  resolve of the set then writes the slots it names at its offset (`resolveStamped`), so the code
+ *  under test resolves, copies and reads them at its own ranges and offsets — a range resolved
+ *  short leaves slots unwritten. A slot none laid holds zero. */
+export function stamp(querySet: GPUQuerySet, first: number, values: readonly bigint[]) {
+  const set = querySet as StampedQuerySet
+  set.stamped ??= new BigUint64Array(set.count)
+  set.stamped.set(values, first)
+}
+
+/** The write of a resolve of `count` slots of `querySet` from `first` into `destination` at byte
+ *  `offset`, run when the device runs it: the slots a test laid (`stamp`), the range checked now
+ *  as a device checks it — inside the set and the destination —; nothing for a set none laid in,
+ *  whose destination a test plants itself (`plant`). */
+export function resolveStamped(
+  querySet: GPUQuerySet,
+  first: number,
+  count: number,
+  destination: GPUBuffer,
+  offset: number,
+) {
+  const slots = (querySet as StampedQuerySet).stamped
+  if (!slots) return () => {}
+  const target = (destination as unknown as FakeBuffer).data
+  if (first + count > slots.length || offset + count * 8 > target.length)
+    throw new Error(`A resolve of ${count} slots from ${first} past its query set or destination`)
+  const bytes = new Uint8Array(slots.buffer, first * 8, count * 8)
+  return () => target.set(bytes, offset)
+}
+
 /** An entry of a bind group as a fake dispatch reads it: a buffer's binding, or a view's. */
 export type BoundBuffer = { binding: number; resource: { buffer: { data: Uint8Array } } }
 
