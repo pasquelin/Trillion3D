@@ -99,9 +99,10 @@ pub fn cluster(positions: &[f32], indices: &[u32], caps: Caps, keep_order: bool)
 /// edges in order (`links.rs`, the way `linking` names): edges that run between the same two
 /// positions in opposite directions, none for a source's triangle of no area; a triangle of a
 /// small island links its nearest triangles of other islands at `LOCALITY_COST`
-/// (`Partitioner::locality_links`, by the centres of the triangles within `bounds`). The halves of a large cut run on `fork`. A re-split of at most
-/// `max` triangles is one part as it is; a source's, however small, is one part in the Morton
-/// order of its triangles' centres, ties by rank.
+/// (`Partitioner::locality_links`, by the centres of the triangles within `bounds`). The halves
+/// of a large cut run on `fork`. A re-split of at most `max` triangles is one part as it is; a
+/// source's, however small, is one part in the Morton order of its triangles' centres, ties by
+/// rank.
 ///
 /// Beside the parts, per corner of their triangles, the edges an edge carries out of its part:
 /// the count `carried` holds for its corner (zero past its end), plus each link of its edge to a
