@@ -5,9 +5,12 @@
 
 /** The display's refresh, ms. */
 export const REFRESH = 1000 / 120
-/** The display time the car takes to get under way from the world's first frame, refreshes: two
- *  seconds. */
-export const UNDER_WAY = 240
+/** The display time from the world's first frame to the first frame judged, refreshes: five
+ *  seconds — the car's start, then the frame pace's first two-second window (`frame/framePace.ts`:
+ *  it opens once the refresh is measured and the images' costs land, its first change came 2.5 s
+ *  past the first frame at a ratio of 3) and one change of it more, two seconds again. The pace's
+ *  cadence is promised past them (`docs/sdk/loop.md`, Loop), never while it converges. */
+export const UNDER_WAY = 600
 /** The frames under way the cadence is judged on at least, whatever the GPU's load: more than a
  *  second's worth on every refresh. */
 export const JUDGED = 121
