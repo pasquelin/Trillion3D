@@ -132,7 +132,7 @@ async function sleptThenHit() {
 
 /** The digest `sleptThenHit` draws, pinned: what the simulation of a plain active ragdoll asleep,
  *  then hit, gives. */
-const SLEPT_THEN_HIT_PIN = ''
+const SLEPT_THEN_HIT_PIN = 'c82f3c09'
 
 test('a plain active ragdoll that slept, then was hit, moves as pinned: any change of its simulation turns this red', async () => {
   assert.equal((await sleptThenHit()).digest, SLEPT_THEN_HIT_PIN)
@@ -166,7 +166,7 @@ async function fallCasts(protectHead: number) {
 
 /** The digest `fallCasts(0)` draws, pinned: what the simulation of a fall with its head unguarded
  *  gives. */
-const FALL_UNGUARDED_PIN = ''
+const FALL_UNGUARDED_PIN = '4628cdee'
 
 test('a fall with its head unguarded moves as pinned: any change of its simulation turns this red', async () => {
   assert.equal((await fallCasts(0)).digest, FALL_UNGUARDED_PIN)
