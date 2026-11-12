@@ -78,8 +78,10 @@ write of it does not. A captured scene draws it in its faces and is captured aga
 alone, not as it turns, scales or plays (`captureSceneSchedule.ts`), as Unreal dirties a capture by the
 light's own setters only. Each program is asked where it is wanted and not before (`backdropSky`,
 `createCubemapPipelines`' copies): a world that sets a backdrop asks its light's as soon as the part
-appears (`prepareBackdrop`). A part holds its texture by its identity (`partsKey`, `Texture.id`): its
-writes reach the frame by its version, and the world hears that texture's writes alone for a frame
+appears (`prepareBackdrop`). A part holds its texture by its identity (`partsKey`, `Texture.id`), and
+every bulk value — a sky light's cube given as data, any typed array or buffer — by its own, none of
+its elements read, so a write of the backdrop's `rotation` beside a large cube costs the sky's
+settings alone. The texture's writes reach the frame by its version, and the world hears that texture's writes alone for a frame
 while the sky runs, the sky's start, update and stop owning the hearing (`createWorldModules`'s
 `pictured`, `textureJournals.hear`), which a disposal leaves heard. A picture barred — refused, or
 disposed — holds nothing and owes no image (`skyBackdropPending`) until it is written again. Without a
