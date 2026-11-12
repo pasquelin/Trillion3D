@@ -1,6 +1,7 @@
 // The kit's buffers map as a device maps them: a range asked of a mapping is those bytes alone, a
-// write mapping's and a creation's reach the buffer at `unmap`, a read mapping's never, and every
-// range handed is detached at `unmap`.
+// write mapping's and a creation's reach the buffer at `unmap`, a read mapping's never, every range
+// handed is detached at `unmap`, and what a device refuses — a range of a buffer not mapped, an
+// offset no multiple of 8, a size no multiple of 4, a range over one handed — is refused.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from './fakeDevice.ts'
@@ -8,6 +9,9 @@ import type { FakeBuffer } from './fakeRecords.ts'
 
 /** The bytes `buffer` holds, as the device's copies and kernels read them. */
 const bytes = (buffer: GPUBuffer) => [...(buffer as unknown as FakeBuffer).data]
+
+/** WebGPU's refusal of a mapping or a range. */
+const REFUSED = { name: 'OperationError' }
 
 test('a range asked of a mapping is those bytes alone; a read mapping writes nothing back', async () => {
   const { device } = fakeDevice()
@@ -21,7 +25,7 @@ test('a range asked of a mapping is those bytes alone; a read mapping writes not
   await buffer.mapAsync(GPUMapMode.READ, 8, 8)
   const range = buffer.getMappedRange(8, 4)
   assert.deepEqual([...new Uint8Array(range)], [8, 9, 10, 11], 'the four bytes from the eighth')
-  assert.throws(() => buffer.getMappedRange(4, 4), { name: 'OperationError' }, 'outside the map')
+  assert.throws(() => buffer.getMappedRange(0, 8), REFUSED, 'outside the map')
   new Uint8Array(range).fill(255)
   buffer.unmap()
   assert.deepEqual(bytes(buffer).slice(8, 12), [8, 9, 10, 11], 'a read mapping writes nothing')
@@ -30,11 +34,12 @@ test('a range asked of a mapping is those bytes alone; a read mapping writes not
 test('a buffer mapped at its creation, or for writing, takes what its range was written at unmap', async () => {
   const { device } = fakeDevice()
   const usage = GPUBufferUsage.COPY_SRC
-  const made = device.createBuffer({ size: 8, usage, mappedAtCreation: true })
-  new Uint8Array(made.getMappedRange(4, 4)).set([1, 2, 3, 4])
-  assert.deepEqual(bytes(made), [0, 0, 0, 0, 0, 0, 0, 0], 'nothing reaches it while mapped')
+  const made = device.createBuffer({ size: 16, usage, mappedAtCreation: true })
+  new Uint8Array(made.getMappedRange(8, 4)).set([1, 2, 3, 4])
+  assert.deepEqual(bytes(made), new Array(16).fill(0), 'nothing reaches it while mapped')
   made.unmap()
-  assert.deepEqual(bytes(made), [0, 0, 0, 0, 1, 2, 3, 4], 'the range where it was asked')
+  assert.deepEqual(bytes(made).slice(8, 12), [1, 2, 3, 4], 'the range where it was asked')
+  assert.deepEqual(bytes(made).slice(0, 8), new Array(8).fill(0))
   const written = device.createBuffer({ size: 8, usage: usage | GPUBufferUsage.MAP_WRITE })
   await written.mapAsync(GPUMapMode.WRITE, 0, 4)
   new Uint8Array(written.getMappedRange(0, 4)).set([5, 6, 7, 8])
@@ -44,14 +49,32 @@ test('a buffer mapped at its creation, or for writing, takes what its range was 
 
 test('every range a mapping handed is detached at unmap: a reader that kept one reads nothing', async () => {
   const { device } = fakeDevice()
-  const buffer = device.createBuffer({ size: 8, usage: GPUBufferUsage.MAP_READ })
+  const buffer = device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ })
   await buffer.mapAsync(GPUMapMode.READ)
-  const ranges = [buffer.getMappedRange(0, 4), buffer.getMappedRange(4, 4)]
+  const ranges = [buffer.getMappedRange(0, 8), buffer.getMappedRange(8, 8)]
   buffer.unmap()
   assert.deepEqual(
     ranges.map((range) => range.byteLength),
     [0, 0],
     'detached',
   )
-  assert.equal(buffer.getMappedRange().byteLength, 8, 'unmapped, its store whole again')
+  assert.throws(() => buffer.getMappedRange(), REFUSED, 'unmapped, it hands no range')
+})
+
+test('a mapping or a range a device refuses is refused: no multiple of 8 nor of 4, past it, over a range handed', async () => {
+  const { device } = fakeDevice()
+  const buffer = device.createBuffer({ size: 32, usage: GPUBufferUsage.MAP_READ })
+  assert.throws(() => buffer.getMappedRange(), REFUSED, 'never mapped')
+  await assert.rejects(buffer.mapAsync(GPUMapMode.READ, 4), REFUSED, 'an offset no multiple of 8')
+  await assert.rejects(buffer.mapAsync(GPUMapMode.READ, 0, 6), REFUSED, 'a size no multiple of 4')
+  await assert.rejects(buffer.mapAsync(GPUMapMode.READ, 16, 32), REFUSED, 'past the buffer')
+  await buffer.mapAsync(GPUMapMode.READ)
+  for (const [offset, size] of [
+    [4, 4],
+    [8, 6],
+  ] as const)
+    assert.throws(() => buffer.getMappedRange(offset, size), REFUSED, `${offset}+${size}`)
+  buffer.getMappedRange(8, 8)
+  assert.throws(() => buffer.getMappedRange(0, 16), REFUSED, 'over a range handed')
+  assert.equal(buffer.getMappedRange(16, 16).byteLength, 16, 'beside it, taken')
 })
