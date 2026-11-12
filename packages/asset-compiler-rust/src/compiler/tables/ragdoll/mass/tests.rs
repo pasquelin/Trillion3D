@@ -142,6 +142,49 @@ fn a_hat_or_a_staff_never_makes_the_body_taller() {
     assert!((total - 75.0).abs() < 1e-9, "{total} kg");
 }
 
+/// Each part of `BODY`'s share of the body, its left forearm's with its merged hand's.
+const PROPORTIONS: [f64; 13] = [
+    0.497, 0.081, 0.028, 0.022, 0.028, 0.016, 0.006, 0.1, 0.0465, 0.0145, 0.1, 0.0465, 0.0145,
+];
+
+#[test]
+fn a_staff_held_never_makes_an_other_part_lighter() {
+    // `BODY` 1.8 m tall, each part a ball of its share of a human's 0.075 m³, and a backpack of its
+    // own, an `other` part: the backpack weighs 75 kg over the body's volume and its own, its
+    // share. Its right hand's capsule swollen 1.4 m long up a staff it holds, or its left
+    // forearm's, which holds its merged hand, every part weighs exactly the same.
+    let body: Vec<(Role, i8)> = BODY.iter().copied().chain([(Role::Other, 0)]).collect();
+    let roles: Vec<Role> = body.iter().map(|b| b.0).collect();
+    let sides: Vec<i8> = body.iter().map(|b| b.1).collect();
+    let parts: Vec<Part> = (0..body.len())
+        .map(|at| Part {
+            bone: at,
+            ..part(0.0, 1.8)
+        })
+        .collect();
+    let bones: Vec<Bone> = (BODY.iter().map(|&b| bone(joint(b, 1.8))))
+        .chain([bone([0.0; 3])])
+        .collect();
+    let ball = |volume: f64| Capsule {
+        radius: (0.75 * volume / std::f64::consts::PI).cbrt(),
+        half_height: 0.0,
+        ..CAPSULE
+    };
+    let mut capsules: Vec<Capsule> = PROPORTIONS.iter().map(|s| ball(s * HUMAN_VOLUME)).collect();
+    capsules.push(CAPSULE);
+    let masses_of =
+        |capsules: &[Capsule]| masses((&parts, &bones), capsules, (&roles, &sides), 75.0);
+    let bare = masses_of(&capsules);
+    let backpack = CAPSULE.volume();
+    let want = 75.0 * backpack / (HUMAN_VOLUME + backpack);
+    assert!((bare[13] - want).abs() < 1e-9, "the backpack weighs {} kg", bare[13]);
+    for at in [6, 3] {
+        let mut held = capsules.clone();
+        held[at].half_height = 0.7;
+        assert_eq!(masses_of(&held), bare, "the part of rank {at} swollen");
+    }
+}
+
 #[test]
 fn the_height_is_the_skeletons_to_the_knees_where_it_names_no_foot() {
     // A skeleton 1.6 m tall, its vertices still to 1.8 m: 75 × (1.6 / 1.8)³ kg, read from its
