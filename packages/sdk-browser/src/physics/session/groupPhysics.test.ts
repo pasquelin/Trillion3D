@@ -105,7 +105,8 @@ const HOLDINGS: Record<string, () => Object3D[]> = {
 }
 
 /** Bodies a group cannot stand on: no shape declared, as options or made already; a shape read
- *  from vertices it does not have; a soft body, whose vertices are a geometry's. */
+ *  from vertices it does not have; a soft body, whose vertices are a geometry's — even one a page
+ *  gives a shape its type does not take. */
 const SHAPELESS: (PhysicsOption | ObjectPhysics)[] = [
   { type: 'dynamic', mass: 2 },
   'static',
@@ -113,6 +114,7 @@ const SHAPELESS: (PhysicsOption | ObjectPhysics)[] = [
   { type: 'dynamic', shape: { type: 'hull' } },
   { type: 'static', shape: { type: 'triangles' } },
   { type: 'cloth' },
+  { type: 'cloth', shape: { type: 'box', halfExtents: [1, 1, 1] } } as PhysicsOption,
 ]
 
 test('a body of no declared shape set on a group is refused at the write, naming it, whatever it holds; the frames go on, its meshes bodies of their own', async () => {
