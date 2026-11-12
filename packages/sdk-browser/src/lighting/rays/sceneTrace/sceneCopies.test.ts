@@ -198,7 +198,7 @@ test('a placement’s copy words are its row’s random number, its group’s wo
   const { copyMoves } = rt.vis
   const since = (mark: number) => {
     const moved = read.moved(mark)!
-    return { ranks: moved.ranks.slice(moved.from), mark: moved.mark }
+    return { ranks: moved.ranks.slice(moved.from), mark: moved.reach }
   }
   assert.deepEqual(since(0), { ranks: [], mark: 0 })
   noteCopyMoved(copyMoves, 2)
@@ -257,7 +257,7 @@ test('the copy words follow the placements’ materials once the session draws c
     },
     {
       stamp,
-      moved: (mark: number) => ({ ranks: moves, from: mark, mark: moves.length }),
+      moved: (mark: number) => ({ ranks: moves, from: mark, reach: moves.length }),
     },
   ) as TracedCopyReader<{ mesh: number; rank: number }>
   // Roots of no primitive of the file: their records none, their copy words their own.
