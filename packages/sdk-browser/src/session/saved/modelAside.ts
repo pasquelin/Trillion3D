@@ -36,11 +36,12 @@ function rankOf(model: LoadedModel, entry: unknown) {
 /** Sets aside in `model` each node `entries` names (`rankOf`); one that does not read — no such
  *  pair, a node the file no longer has — is reported (`log.warn`) and left out, the others set. */
 export function readAside(model: LoadedModel, entries: unknown) {
-  for (const entry of Array.isArray(entries) ? entries : []) {
+  if (entries === undefined) return
+  if (!Array.isArray(entries))
+    return log.warn('scene: a model’s nodes set aside are no list, left out', { entries })
+  for (const entry of entries) {
     const rank = rankOf(model, entry)
     if (rank >= 0) model.setNodeCollision(rank, false)
     else log.warn('scene: a model node set aside does not read, left out', { entry })
   }
-  if (entries !== undefined && !Array.isArray(entries))
-    log.warn('scene: a model’s nodes set aside are no list, left out', { entries })
 }
