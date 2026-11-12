@@ -541,7 +541,8 @@ function handOver(state: ContentsState, session?: ModelSession) {
 
 /** The rows meshes moved to and let go before their hand-over (`letGone`) leave the camera's ask
  *  list (`EngineSceneUpdates.sourceLetGo`): its cut walks them for no page any more, and a mesh that
- *  takes one again is asked for anew. A session gone holds no list: none is told. */
+ *  takes one again is asked for anew. A step with no session tells none; a session opened since
+ *  lists none of the rows the last one let go, and is told of them as of any row it never listed. */
 function tellLetGone({ letGone }: ContentsState, session?: ModelSession) {
   const told = session?.sourceLetGo
   for (const { batch, row } of letGone) if (told && batch.rows) told(batch.rows, row)
@@ -725,8 +726,6 @@ function plan(state: ContentsState) {
   state.went.clear()
   for (const node of settle(state.leavings, () => 'whole')) letGo(state, node)
   const kept = batches.reopen()
-  // The next session lists no row: none of those the last one let go is told it.
-  state.letGone.length = 0
   state.assemblies.reopened()
   scene.updateMatrixWorld()
   // Each wearer writes the rows it holds, once: an instanced mesh's every placement at once.
