@@ -24,6 +24,7 @@ import {
   type LandingGate,
 } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { COLOUR_ONLY } from '../../materials/surface/materialBlending.ts'
 import { OIT_COMBINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { OIT_COMBINE_DUAL_WGSL, OIT_COMBINE_WGSL } from './oitWgsl.ts'
@@ -264,6 +265,11 @@ interface OitGroups {
   readonly combine: GPUBindGroup
 }
 
+/** The GPU group a view is drawn with (`rt.gpu`): one object, whose members are traded with the view drawn, so what follows is kept under
+ *  the view's own key (`viewKey`) — each view its buffers, their grant, their demand —, given back with the view's targets (`disposeOit`). */
+type ViewGpu = Parameters<typeof viewKey>[0]
+
+/** The buffers each view holds, by its key. */
 const held = new WeakMap<object, OitBuffers>()
 
 const groupsOf = (device: GPUDevice, buffers: OitBuffers, params: GPUBuffer): OitGroups => {
@@ -426,7 +432,7 @@ function madeBuffers(device: GPUDevice, shape: Ask, draw: OitPoolDraw): Grant {
 }
 
 /**
- * The buffers of the view `owner` for `pixels` pixels (the extent of the translucency targets: an image drawn smaller uses the first of them, with
+ * The buffers of the view drawn with `gpu` (its own, `ViewGpu`) for `pixels` pixels (the extent of its translucency targets: an image drawn smaller uses the first of them, with
  * a pitch of its own width, and moves nothing) keeping `samples` fragments each, made again when either changes. `encoder` is the image's: the first
  * pass prepared on an encoder starts the image. Every buffer comes from the engine's budget API: asked of the device apart from the frame, under its
  * out-of-memory scope and tentatively on the memory budget, and adopted at the start of an image once granted, never used before; until the first
@@ -442,13 +448,14 @@ function madeBuffers(device: GPUDevice, shape: Ask, draw: OitPoolDraw): Grant {
  */
 export function oitBuffersOf(
   device: GPUDevice,
-  owner: object,
+  gpu: ViewGpu,
   encoder: GPUCommandEncoder,
   pixels: number,
   asked: number,
   host: OitHost,
 ): OitBuffers | undefined {
-  const own = demands.of(device, owner)
+  const owner = viewKey(gpu),
+    own = demands.of(device, owner)
   const first = own.encoder?.deref() !== encoder
   let current = held.get(owner)
   if (first) {
@@ -523,11 +530,12 @@ function askFirstBuffers(
  */
 export function askOitBuffers(
   device: GPUDevice,
-  owner: object,
+  gpu: ViewGpu,
   pixels: number,
   asked: number,
   host: OitHost,
 ) {
+  const owner = viewKey(gpu)
   if (held.get(owner) || asks.has(owner)) return
   const own = demands.of(device, owner)
   if (own.granted || own.refusal) return
@@ -747,16 +755,15 @@ function refused(device: GPUDevice, own: OwnedOit, shape: Ask, nodes: number | u
 const firstGrant = (flight: Flight | undefined) =>
   flight && !flight.dead ? grantPending(flight.grant) : undefined
 
-/** The sorted translucency's buffers `owner` waits for the device to grant while it holds none, for the frame loop to hold the frame on (`deviceAnswer`): asked before the
- *  session's first image alone (`Flight.awaited`). */
-export const oitBuffersAwaited = (owner: object) => {
-  const flight = asks.get(owner)
+/** The sorted translucency's buffers the view drawn with `gpu` waits for the device to grant while it holds none, for the frame loop to hold the frame on
+ *  (`deviceAnswer`): asked before the session's first image alone (`Flight.awaited`). */
+export const oitBuffersAwaited = (gpu: ViewGpu) => {
+  const flight = asks.get(viewKey(gpu))
   return flight?.awaited ? firstGrant(flight) : undefined
 }
 
-/** The first buffers of `owner` in flight, whether the frames wait for them or not: what a barrier waits for (`oitLanding`). */
-export const oitBuffersLanding = (owner: object) => firstGrant(asks.get(owner))
-
+/** The first buffers of the view drawn with `gpu` in flight, whether the frames wait for them or not: what a barrier waits for (`oitLanding`). */
+export const oitBuffersLanding = (gpu: ViewGpu) => firstGrant(asks.get(viewKey(gpu)))
 /**
  * After the image's fragments are composed: the largest count of nodes the passes asked of the pool, kept in the head buffer by the combination, is
  * copied to be read a few images late (each pass copies it, the last copy being the largest), then the pass's own count is cleared for the next pass.
@@ -773,8 +780,8 @@ export function clearOitDemand(encoder: GPUCommandEncoder, { buffer, own }: OitB
 }
 
 /** After the frame's submit: the copy of the demand maps. The passes and the parameters belong to the encoder, which counts a submit and an abandon alike. */
-export function oitSubmitted(owner: object) {
-  demands.peek(owner)?.ring.submitted()
+export function oitSubmitted(gpu: ViewGpu) {
+  demands.peek(viewKey(gpu))?.ring.submitted()
 }
 
 function releaseBuffers(device: GPUDevice, owner: object) {
@@ -786,8 +793,10 @@ function releaseBuffers(device: GPUDevice, owner: object) {
   held.delete(owner)
 }
 
-/** Gives the view `owner`'s buffers, the demand it counted and its parameters back. */
-export function disposeOit(device: GPUDevice, owner: object) {
+/** Gives the buffers of the view drawn with `gpu`, the demand it counted and its parameters back: with its targets (`releaseTargets`), its
+ *  release included, or the switch turned off; another view's stay. */
+export function disposeOit(device: GPUDevice, gpu: ViewGpu) {
+  const owner = viewKey(gpu)
   releaseBuffers(device, owner)
   const flight = asks.get(owner)
   if (flight) flight.dead = true
