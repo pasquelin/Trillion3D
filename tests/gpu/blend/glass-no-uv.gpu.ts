@@ -4,11 +4,10 @@
 // the pipelines of the variant without it, the device was lost and the whole image went
 // (`followFeedback`, `../../../packages/sdk-browser/src/blend/growth.ts`).
 //
-// The line it prints says, for each glass, where the joined image differs from the fresh open's and
-// what separates the causes (`Readings`, `glassNoUvPage.ts`): a pair that differs while two fresh
-// worlds (`again`) agree is the join's; one whose difference goes with the bounced light off
-// (`unbounced`) is the bounce's; one that stays with it off, the join's own where `againUnbounced`
-// agrees, on the glass or not (`onGlass`), or a noise of any two worlds where it does not.
+// Its worlds have the bounced light off: the proof's subject is the glass, and the bounce's settled
+// image follows the join and the world's clock, which its own proofs bound. So the joined image
+// equals the fresh open's pixel for pixel, and the line it prints gives, for each glass, the
+// shares and the reading of the joined pair (`Readings`, `glassNoUvPage.ts`).
 //
 //   node bench/dawn/proofs.ts tests/gpu/blend/glass-no-uv.gpu.ts
 import test from 'node:test'
@@ -32,6 +31,9 @@ test('a glass without texture coordinates is drawn, opened with the world or joi
   const shares = result.shares!
   for (const kind of ['ball', 'pictured ball', 'model']) {
     assert.ok(shares[kind] > 0.02, `${kind}: the row and the glass are drawn (${shares[kind]})`)
-    assert.equal(shares[`${kind} joined`], shares[kind], `${kind}: joined, the same image`)
+    const { pixels, bySteps, onGlass, at } = result.readings![kind].joined
+    const where = JSON.stringify({ pixels, bySteps, onGlass, at })
+    assert.equal(pixels, 0, `${kind}: joined, the same image pixel for pixel (${where})`)
+    assert.equal(shares[`${kind} joined`], shares[kind], `${kind}: joined, the same coverage`)
   }
 })

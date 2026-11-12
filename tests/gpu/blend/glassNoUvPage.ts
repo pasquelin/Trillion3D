@@ -3,9 +3,9 @@
 // (KHR transmission) —, opened together or the glass joining the running session. Generated scenes:
 // no file of the site.
 //
-// Its readings tell where a joined image differs from the fresh open's (`Readings`): each glass is
-// opened four more times — a second fresh world, then the fresh and joined pair and a third fresh
-// world with the bounced light off (`world.bounce`) — and each pair is compared pixel by pixel.
+// Each glass is opened twice, fresh and joined, with the bounced light off (`world.bounce`): the
+// proof's subject is the glass, and the bounce's settled image follows the join and the world's
+// clock, which its own proofs bound. The pair is compared pixel by pixel (`Readings`).
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
@@ -116,13 +116,14 @@ async function addGlass(world: World, kind: Glass) {
 }
 
 /** The image a world holds drawing the opaque row and the glass `kind`, opened on both
- *  (`together`) or the glass joining it, with the bounced light or without (`bounce`); a joined
- *  world without it also gives its image before the glass (`alone`). */
-async function read(kind: Glass, together: boolean, bounce = true) {
+ *  (`together`) or the glass joining it; a joined world also gives its image before the glass
+ *  (`alone`). The bounced light is off: its settled image follows the join and the world's clock,
+ *  and its own proofs bound that, so the glass's path is what the two worlds compare. */
+async function read(kind: Glass, together: boolean) {
   const { world, close } = open()
   try {
-    // Off before the first image, so no probe is rigged; left untouched otherwise, as it was.
-    if (!bounce) world.bounce = false
+    // Off before the first image, so no probe is rigged.
+    world.bounce = false
     await world.ready
     // The coverage is a threshold on the colours: an automatic exposure, converged to a few
     // thousandths of a stop apart in two worlds, moves pixels across it.
@@ -130,7 +131,7 @@ async function read(kind: Glass, together: boolean, bounce = true) {
     row(world, geometry.box(0.9, 0.9, 0.9), opaque, -1)
     if (together) await addGlass(world, kind)
     const before = await changed(world, '')
-    const alone = together || bounce ? undefined : await imageOf(world)
+    const alone = together ? undefined : await imageOf(world)
     if (!together) {
       await addGlass(world, kind)
       await changed(world, before)
@@ -141,31 +142,17 @@ async function read(kind: Glass, together: boolean, bounce = true) {
   }
 }
 
-/** Where the joined image of a glass lies from the fresh open's (`apart`), and what separates the
- *  causes: `joined`, the proof's pair; `again`, two fresh worlds; `unbounced`, the pair with the
- *  bounced light off; `againUnbounced`, two fresh worlds with it off; `shares`, the covered share of
- *  each of the six worlds in that order (fresh, joined, again, then the same without the bounce). */
-export type Readings = Record<
-  'joined' | 'again' | 'unbounced' | 'againUnbounced',
-  ReturnType<typeof apart>
-> & { shares: number[] }
+/** Where the joined image of a glass lies from the fresh open's (`apart`): `joined`, the proof's
+ *  pair; `shares`, the covered share of the fresh world then of the joined one. */
+export type Readings = { joined: ReturnType<typeof apart>; shares: number[] }
 
-/** The six worlds of glass `kind` and their readings; the proof's pair drawn first, as it always was. */
+/** The two worlds of glass `kind` and their reading. */
 async function readingsOf(kind: Glass): Promise<Readings> {
   const fresh = await read(kind, true),
-    joined = await read(kind, false),
-    again = await read(kind, true)
-  const freshOff = await read(kind, true, false),
-    joinedOff = await read(kind, false, false),
-    againOff = await read(kind, true, false)
-  const footprint = footprintOf(joinedOff.alone!, joinedOff.image)
-  const images = [fresh, joined, again, freshOff, joinedOff, againOff].map((taken) => taken.image)
+    joined = await read(kind, false)
   return {
-    joined: apart(fresh.image, joined.image, footprint),
-    again: apart(fresh.image, again.image, footprint),
-    unbounced: apart(freshOff.image, joinedOff.image, footprint),
-    againUnbounced: apart(freshOff.image, againOff.image, footprint),
-    shares: images.map((image) => covered(image.body)),
+    joined: apart(fresh.image, joined.image, footprintOf(joined.alone!, joined.image)),
+    shares: [fresh.image, joined.image].map((image) => covered(image.body)),
   }
 }
 
