@@ -51,3 +51,21 @@ export function createListeners<Args extends unknown[] = []>(): {
 
 /** The listeners of something that tells them. */
 export type Listeners<Args extends unknown[] = []> = ReturnType<typeof createListeners<Args>>
+
+/**
+ * Tells `event` to each of a page's `handlers` from inside the engine's own work — a physics tick's
+ * contacts, a joint's break —: what one throws goes to `report`, and the next is told all the same,
+ * as a DOM event's listeners are, so the page's throw never stops the work that told it.
+ */
+export function tellEach<Event>(
+  handlers: Iterable<(event: Event) => void>,
+  event: Event,
+  report: (error: unknown) => void,
+) {
+  for (const handler of handlers)
+    try {
+      handler(event)
+    } catch (error) {
+      report(error)
+    }
+}

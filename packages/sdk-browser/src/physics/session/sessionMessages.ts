@@ -10,10 +10,9 @@ type Message<T extends FromPhysics['type']> = Extract<FromPhysics, { type: T }>
 /** What a tick's contacts are told through (`emitContacts`): made once a session. */
 type Contacts = Parameters<typeof emitContacts>[3]
 
-/** The states one tick delivered (`readResults`); the buffer goes back to the worker and the
- *  frame is asked for whatever its handlers do: one that throws in the tick's events stops the
- *  rest of that tick, as a throw does, never the worker, which would wait for its buffer for
- *  ever. */
+/** The states one tick delivered (`readResults`), read whole whatever the page's handlers throw
+ *  (`reportThrown`); the buffer goes back to the worker and the frame is asked for even past a
+ *  throw of the engine's own, so the worker never waits for its buffer for ever. */
 function receiveResults(
   c: SessionParts,
   posed: SessionParts['bodies'],

@@ -1,4 +1,4 @@
-import { createListeners } from '../../runtime/listeners.ts'
+import { tellEach } from '../../runtime/listeners.ts'
 import type { Quaternion } from '../../world/math/quaternion.ts'
 import type { Vector3 } from '../../world/math/vector3.ts'
 import type { Object3D } from '../../world/object/object3d.ts'
@@ -58,7 +58,7 @@ function required(kind: JointKind, b: JointEnd | null, options: JointOptions) {
 export class Joint {
   private _motor: JointMotor | null
   private _broken = false
-  private readonly handlers = createListeners()
+  private readonly handlers = new Set<() => void>()
   /** The world simulating this joint, set while it does: what a write on it asks of the
    *  simulation — the motor changed. */
   _host: { motor(joint: Joint): void } | null = null
@@ -98,17 +98,19 @@ export class Joint {
     return this._broken
   }
   /**
-   * Calls `handler` when the joint breaks.
+   * Calls `handler` when the joint breaks; a throw is reported, the simulation goes on.
    * @returns A function that removes the handler.
    */
   on(event: 'break', handler: () => void) {
-    return this.handlers.subscribe(handler)
+    this.handlers.add(handler)
+    return () => void this.handlers.delete(handler)
   }
-  /** The simulation broke it. */
-  _break() {
+  /** The simulation broke it: each handler subscribed then told once — one a handler removes
+   *  meanwhile too —, what one throws handed to `report` (`tellEach`). */
+  _break(report: (error: unknown) => void) {
     if (this._broken) return
     this._broken = true
-    this.handlers.emit()
+    tellEach([...this.handlers], undefined, report)
   }
 }
 

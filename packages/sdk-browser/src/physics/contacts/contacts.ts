@@ -4,6 +4,7 @@ import type {
   ObjectPhysics,
 } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { reportThrown } from '../pageThrown.ts'
 
 /** The pairs each listening body touches, by the engine id of the other side, under the `physics`
  *  its body was made with — the one that heard `enter`, whatever its mesh holds since —: those its
@@ -26,7 +27,9 @@ function track(touching: Touching, self: ObjectPhysics, other: number, name: Con
 }
 
 /** Hands the event to `self`'s handlers, built only when it has one: the other side named by
- *  `objectOf` from its engine id `other`; its pair listed open or closed (`touching`). */
+ *  `objectOf` from its engine id `other`; its pair listed open or closed (`touching`). What a
+ *  handler throws is reported (`reportThrown`): the tick's other handlers and records, its rest and
+ *  its results are read all the same. */
 const emit = (
   self: ObjectPhysics | null,
   other: number,
@@ -38,7 +41,7 @@ const emit = (
   if (!self?.listens) return
   if (name !== 'contact') track(c.touching, self, other, name)
   const point = { x: floats[at + 4], y: floats[at + 5], z: floats[at + 6] }
-  self._emit(name, { other: c.objectOf(other), impulse: floats[at + 3], point })
+  self._emit(name, { other: c.objectOf(other), impulse: floats[at + 3], point }, reportThrown)
 }
 
 /** What a session's contacts are told through: `physicsOf` names the `physics` an engine id's body
@@ -69,11 +72,13 @@ export function leaveOf(self: ObjectPhysics, c: LeaveParts) {
 /** The leaves `leaveOf` queued told, in order — at rest, no impulse, as the module's own leave —:
  *  at the end of the frame (`sessionFrame.ts`), at the next tick before its events
  *  (`emitContacts`), or as the session ends (`leaveAll`). A handler may change the scene, or end
- *  the session, safely. */
+ *  the session, safely; what one throws is reported, the rest told and the frame done. */
 export function tellLeft(left: Left[]) {
   // Each taken off before it is told: a handler that ends the session tells the rest itself.
-  for (let next = left.shift(); next; next = left.shift())
-    next.physics._emit('leave', { other: next.other, impulse: 0, point: { x: 0, y: 0, z: 0 } })
+  for (let next = left.shift(); next; next = left.shift()) {
+    const event = { other: next.other, impulse: 0, point: { x: 0, y: 0, z: 0 } }
+    next.physics._emit('leave', event, reportThrown)
+  }
 }
 
 /** Every pair still open told `leave` before its session ends, after the leaves queued already: a
