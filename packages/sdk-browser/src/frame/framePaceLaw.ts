@@ -12,6 +12,9 @@ export const FRAME_MARGIN_MS = 1
 const PRESENT_MS = 0.25
 /** A cost this far past a whole number of refreshes still fits it, ms (`REFRESH_RATE_MARGIN`). */
 const ROUNDING_MS = 0.0005
+/** Whether `room` ms falls short of `need` by more than `ROUNDING_MS`: a refresh measured a last
+ *  bit under its true length never takes a schedule that holds to the bit for one that does not. */
+const lacks = (room: number, need: number) => room + ROUNDING_MS < need
 /** The images a second a later delay must show over an earlier one, both holding, to be taken: a
  *  refresh of latency for 3 % more, whatever the display's rate. */
 const LATER_GAIN = 1.03
@@ -44,7 +47,7 @@ const windows = (period: number) => ceilDiv(period, FRAME_MARGIN_MS - PRESENT_MS
  *  evenest order, its work waits for `chained(j) − floor(j·s)·period` at most. None where the
  *  frame alone does not fit. */
 function windowsFrom(spacing: number, r: Reading, room: number, period: number, margin: number) {
-  if (room < spareOf(0, margin)) return Infinity
+  if (lacks(room, spareOf(0, margin))) return Infinity
   for (let j = 1; j <= windows(period); j++) {
     const k = ceilDiv(chained(r, j) + spareOf(j, margin) - room - ROUNDING_MS, period)
     spacing = Math.max(spacing, k / j)
@@ -62,7 +65,7 @@ function heldFrom(
   period: number,
   margin: number,
 ) {
-  if (room < spareOf(0, margin)) return Infinity
+  if (lacks(room, spareOf(0, margin))) return Infinity
   for (let j = 1; j <= windows(period); j++) {
     const k = ceilDiv(
       chained(r, j) + spareOf(j, margin) - room - ROUNDING_MS - j * n * period,
@@ -134,7 +137,7 @@ function heldIn(
   const n = delay - 2
   if (!slotted || !fits(r, n, period)) return Infinity
   const start = Math.max(period, lateBy(r, n, period) + r.cpu)
-  if (start + margin > 2 * period) return Infinity
+  if (lacks(2 * period - start, margin)) return Infinity
   const long = delay * period - lateBy(r, n + 1, period) - r.cpu - r.gpu,
     short = delay * period - start - r.gpu,
     after = windowsFrom(Math.max(least, n), r, long, period, margin),
