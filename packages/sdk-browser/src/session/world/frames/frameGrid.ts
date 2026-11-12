@@ -1,11 +1,4 @@
-import {
-  COARSE_MS,
-  onGrid,
-  resolutionAfter,
-  samePeriod,
-  slack,
-  SUPPORT,
-} from '../../../frame/refreshClock.ts'
+import { COARSE_MS, GRID_TOLERANCE, resolutionAfter, SUPPORT } from '../../../frame/refreshClock.ts'
 import { frameStartInto } from '../../../frame/scheduling.ts'
 
 /**
@@ -41,8 +34,11 @@ import { frameStartInto } from '../../../frame/scheduling.ts'
  * State in an object's fields, as the refresh clock keeps it: a number written there is stored in
  * place, never a new box a frame. The timestamp is read into a typed slot (`stamp`), and no call of
  * the grid's own takes or returns a number, which is boxed wherever the optimiser does not inline
- * the call (`docs/engine/rules-across-files.md`, "No garbage in a frame"); while a refresh is known,
- * the refresh clock's one-line tests take them (`samePeriod`, `slack`, `onGrid`).
+ * the call (`docs/engine/rules-across-files.md`, "No garbage in a frame"); nor does one of the
+ * refresh clock's: its one-line tests — the same period (`samePeriod`), the tolerance (`slack`), an
+ * interval on the grid (`onGrid`) — are written out here on the grid's fields, their arithmetic and
+ * `GRID_TOLERANCE` as they are, and the timer's rounding (`resolutionAfter`) is asked only until a
+ * timestamp shows a fraction, handed till then a small whole number, which is never boxed.
  */
 export function createFrameGrid() {
   const s: GridState = {
@@ -122,7 +118,11 @@ function refreshed(s: GridState, ms: number | null | undefined) {
   if (!(s.refresh > 0)) {
     s.period = Number.NaN
     s.run = 0
-  } else if (!(s.period > 0) || !samePeriod(s.refresh, s.period)) {
+  } else if (
+    !(s.period > 0) ||
+    // Not the same period (`samePeriod`): further from it than a timer strays.
+    !(Math.abs(s.refresh - s.period) <= GRID_TOLERANCE * s.period)
+  ) {
     s.period = s.refresh
     s.run = 0
   }
@@ -143,14 +143,18 @@ function frame(s: GridState, grid: GridTime) {
     return
   }
   if (period > 0) {
-    const tolerance = slack(period, s.resolution),
+    // How far a timestamp may stray from the grid (`slack`): a share of the period, a rounded
+    // timer's rounding at least.
+    const tolerance = Math.max(GRID_TOLERANCE * period, s.resolution),
       gap = now - s.seen
     // The display frame read again: no time elapsed.
     if (Math.abs(gap) <= tolerance) {
       grid.delta = 0
       return
     }
-    s.run = onGrid(gap, period, tolerance) ? s.run + 1 : 0
+    // The interval a whole number of periods, one at least, within the tolerance (`onGrid`).
+    const whole = Math.max(1, Math.round(gap / period))
+    s.run = Math.abs(gap - whole * period) <= tolerance ? s.run + 1 : 0
     s.seen = now
     if (s.run >= SUPPORT) {
       const k = Math.round((now - s.start) / period),
