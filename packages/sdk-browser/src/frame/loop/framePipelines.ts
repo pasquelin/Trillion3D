@@ -99,17 +99,24 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
 }
 
+/** The capture's class set and the census revision whose classes it last started (`startCardClasses`). */
+const cardsStarted = new WeakMap<ShadeCensus, { cards: ShadeClasses; revision: number }>()
+
 /** The resolve classes the surface cache's capture shades with (`ShadeClasses.cards`), started for
  *  every class of the census before the cache stands, where the scene carries cards
  *  (`sceneHoldsCards`) and the options demand the cache — the bounce's probes read it at their hits
  *  (`demandSurfaceCache`) —, of the set the frames switch to (`askShadeClasses`): the cache's first
- *  capture finds them made, and its entry's ask holds no frame. */
+ *  capture finds them made, and its entry's ask holds no frame. Once a census and a set: an entry
+ *  that moved neither walks no class, as `startDisplacedClasses`. */
 function startCardClasses(rt: WebgpuPagesRuntime) {
   const { vis } = rt,
     census = vis.shadeCensus,
     classes = vis.shadeClasses
   if (rt.surfaceCache || !rt.bounce.wanted || !census || !classes || !sceneHoldsCards(rt)) return
   const cards = (layerOwed(rt) ? classes.withEmissiveAo() : classes).cards()
+  const at = cardsStarted.get(census)
+  if (at?.cards === cards && at.revision === census.revision) return
+  cardsStarted.set(census, { cards, revision: census.revision })
   for (const key of census.keys) cards.of(key).start()
 }
 

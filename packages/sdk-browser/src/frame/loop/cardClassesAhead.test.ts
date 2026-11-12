@@ -22,3 +22,25 @@ test('the cards’ classes are started ahead where the bounce demands the cache,
   assert.deepEqual(started(), [5, 9], 'every class of the census')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
 })
+
+// Every frame entry runs the list, a held one too: the classes are walked once a census, as the
+// displaced classes are, never at each entry while the cache is not made.
+test('an entry that moved nothing walks the cards’ classes no more, a census taken anew walks them again', async () => {
+  const kit = armed(),
+    { rt } = kit
+  const counted = census([5, 9])
+  Object.assign(rt.vis, { shadeCensus: counted, shadeClasses: await classes(kit, [5, 9]) })
+  Object.assign(rt.context, { meshCards: [{}] })
+  Object.assign(rt, { bounce: { ...rt.bounce, wanted: true } })
+  const cards = rt.vis.shadeClasses!.cards()
+  const of = cards.of.bind(cards)
+  let walked = 0
+  cards.of = (key) => (walked++, of(key))
+  startProgramsAhead(rt)
+  assert.equal(walked, 2, 'every class of the census, once')
+  startProgramsAhead(rt)
+  assert.equal(walked, 2, 'nothing moved: no class walked again')
+  Object.assign(counted, { revision: 1 })
+  startProgramsAhead(rt)
+  assert.equal(walked, 4, 'the census taken anew: its classes started again')
+})
