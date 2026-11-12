@@ -10,6 +10,7 @@
 import test from 'node:test'
 import { MAIN_KEY, drawBeside, openGrid, type Grid } from './restGrid.fixture.ts'
 import { assertGrid, leftOut, type GridRow } from './restGridRows.fixture.ts'
+import { gridTest } from './restGridRun.fixture.ts'
 import { changeRow, noOpRow, primitiveOf } from './restGridCases.fixture.ts'
 import { FRONT_LAMP, MEMBERS, SUN, gridScene, memberOf } from './restGridScenes.fixture.ts'
 import type { SceneMaterialPatch } from '../api/materialValues.ts'
@@ -171,8 +172,7 @@ const LEFT_OUT = [
 ]
 
 test('the rest grid, R2 and R3 on one view: each change at rest draws at the next tick and rests within K; a write of what is held draws nothing', async (t) => {
-  t.mock.method(console, 'warn', () => {})
-  t.mock.method(console, 'info', () => {})
+  gridTest(t)
   const rows: GridRow[] = [...LEFT_OUT]
   const grid = await openGrid(gridScene([MEMBERS.floor(), MEMBERS.caster()]), { lights: [SUN] })
   try {
@@ -182,5 +182,5 @@ test('the rest grid, R2 and R3 on one view: each change at rest draws at the nex
   } finally {
     await grid.engine.dispose()
   }
-  assertGrid('R2 and R3, one view', rows)
+  assertGrid('restGridChanges: R2 and R3, one view', rows)
 })

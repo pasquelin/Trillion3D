@@ -8,10 +8,14 @@
 //      with its delay (a program made after the change is swapped in; the in-motion rows hold that
 //      no tick goes without one).
 //   R3 NO-OP — no view draws an image.
+//   RA ANIMATED — while a setting whose meaning says the image animates is on, every view is drawn
+//      at every tick, and once K has passed for the term the engine declares of it alone: anything
+//      else still drawn then is RED (the grain must not keep the shadows awake).
 // A capture's own images (`aside:-1`) are its work, never another view drawn; its images beyond one
-// a tick are LISTED with their number and tick.
-import { CAUSE } from '../diagnostic/why/names.ts'
-import { rowOf, type Seen } from './restGridRows.fixture.ts'
+// a tick are LISTED with their number and tick. A view that never rests, drawn at its last tick by a
+// term that draws every image, is noted undeclared: nothing the row wrote says its image animates.
+import { CAUSE, EVERY_IMAGE_TERMS } from '../diagnostic/why/names.ts'
+import { rowOf, type Seen, type ViewSeen } from './restGridRows.fixture.ts'
 
 /** Whether `key` names a view a capture draws aside. */
 const isCapture = (key: string) => key.startsWith('aside:')
@@ -20,7 +24,10 @@ const isCapture = (key: string) => key.startsWith('aside:')
 export function judgeRest(id: string, seen: Seen, k: number, rule = 'R1') {
   const over = Object.values(seen.views).some((view) => view.drawn > k)
   const expected = `every view rests within ${k} images, then still for good`
-  return rowOf(id, rule, expected, seen, { red: over || seen.restFrom < 0 })
+  return rowOf(id, rule, expected, seen, {
+    red: over || seen.restFrom < 0,
+    notes: undeclaredNotes(seen),
+  })
 }
 
 /** The notes of the views that show a change: red where one is never drawn (stale) or draws more
@@ -73,6 +80,26 @@ function otherNotes(seen: Seen, showing: readonly string[]) {
   return { notes, red, listed }
 }
 
+/** The term that draws every image (`EVERY_IMAGE_TERMS`) `view`'s last image was drawn by, if any. */
+function lastTerm(view: ViewSeen) {
+  const by = view.drawnBy.at(-1)
+  return by && (EVERY_IMAGE_TERMS as readonly string[]).includes(by) ? by : undefined
+}
+
+/** Where the world never rested: each view still drawn at its last tick by a term that draws every
+ *  image, which nothing the row wrote declares (`restGridDeclared.fixture.ts`). */
+function undeclaredNotes(seen: Seen) {
+  if (seen.restFrom >= 0) return []
+  return Object.entries(seen.views).flatMap(([key, view]) => {
+    const term = lastTerm(view)
+    return term && view.last === seen.ticks
+      ? [
+          `${key} drawn at every image for ${term}: undeclared, nothing the row wrote says its image animates`,
+        ]
+      : []
+  })
+}
+
 /**
  * R2: the views of `shows` — 'all', every view drawn but a capture's — draw the change, at most `k`
  * images each, then every view rests; the other views are judged by `otherNotes`. `shows` empty: a
@@ -88,8 +115,31 @@ export function judgeChange(id: string, seen: Seen, k: number, shows: readonly s
   return rowOf(id, rule, expected, seen, {
     red: shown.red || other.red || seen.restFrom < 0,
     listed: shown.listed || other.listed,
-    notes: [...shown.notes, ...other.notes],
+    notes: [...shown.notes, ...other.notes, ...undeclaredNotes(seen)],
   })
+}
+
+/**
+ * RA: while what the row wrote animates the image — a setting whose meaning says so, `term` the
+ * one the engine declares of it (`EVERY_IMAGE_TERMS`) —, every view but a capture's is drawn at
+ * every tick, and from the tick after `k` by `term` alone: any other reason still drawing a view
+ * then is red, named. `k` 0: nothing but the animation from the first tick (the value written
+ * again).
+ */
+export function judgeAnimated(id: string, seen: Seen, k: number, term: string) {
+  const notes: string[] = []
+  const views = Object.entries(seen.views).filter(([key]) => !isCapture(key))
+  for (const [key, view] of views) {
+    const ticks = new Set(view.drawnAt).size
+    if (ticks < seen.ticks) notes.push(`${key} drawn at ${ticks} ticks of ${seen.ticks}`)
+    const others = view.drawnBy.filter((by, at) => view.drawnAt[at] > k && by !== term)
+    if (others.length)
+      notes.push(`${key} drawn past t${k} for [${[...new Set(others)]}] beside ${term}`)
+  }
+  if (!views.length) notes.push('no view drawn')
+  const from = k ? `from t${k + 1}` : 'from t1'
+  const expected = `every view drawn at every tick of ${seen.ticks}, ${from} for ${term} alone`
+  return rowOf(id, 'RA', expected, seen, { red: notes.length > 0, notes })
 }
 
 /** R2, where a change makes the image move for as long as it lasts: each view of `shows` draws
@@ -130,5 +180,8 @@ export function judgeOpening(id: string, seen: Seen, k: number, changed: Record<
   const notes = keys.map(
     (key) => `${key} changed last at image ${changed[key]}, ${after(key)} from it`,
   )
-  return rowOf(id, 'R1', expected, seen, { red: over || seen.restFrom < 0, notes })
+  return rowOf(id, 'R1', expected, seen, {
+    red: over || seen.restFrom < 0,
+    notes: [...notes, ...undeclaredNotes(seen)],
+  })
 }

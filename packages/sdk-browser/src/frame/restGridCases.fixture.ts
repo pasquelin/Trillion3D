@@ -11,12 +11,12 @@ import {
   observe,
   type GridRow,
 } from './restGridRows.fixture.ts'
-import { judgeChange, judgeNoOp, judgeOpening } from './restGridJudges.fixture.ts'
+import { judgeAnimated, judgeChange, judgeNoOp, judgeOpening } from './restGridJudges.fixture.ts'
 
 /** R1 at the opening of `grid`, nothing drawn yet (`judgeOpening`, K read once it rests,
  *  `distant` lamps among its lights), then still `REST_TICKS` ticks. */
-export async function openedRow(rows: GridRow[], grid: Grid, id: string, distant = 0) {
-  await gridRow(rows, id, async () => {
+export function openedRow(rows: GridRow[], grid: Grid, id: string, distant = 0) {
+  return gridRow(rows, id, async () => {
     const seen = await observe(grid, () => {}, REST_TICKS)
     return judgeOpening(id, seen, imagesToRest(grid, distant), lastChanges(grid))
   })
@@ -34,37 +34,69 @@ export async function clockRow(rows: GridRow[], grid: Grid, id: string) {
   )
 }
 
-/** R2 for `apply` at rest (`judgeChange`): the views of `shows` draw it, each resting within K
- *  (`imagesToRest`, read after the change, `distant` lamps among the lights); resting means still
- *  `window` ticks. */
-export async function changeRow(
+/** R2 for `apply` (`judgeChange`): the views of `shows` draw it, each resting within K
+ *  (`imagesToRest`, read after the change, `distant` lamps among the lights) and the `settle` images
+ *  the write's meaning bounds its own settle by (`restGridDeclared.fixture.ts`); resting means still
+ *  `window` ticks. At rest first unless `before` is false: a write that sets back what the row
+ *  before wrote is applied whatever that row left. */
+export function changeRow(
   rows: GridRow[],
   grid: Grid,
   id: string,
   apply: () => unknown,
   shows: readonly string[] | 'all',
-  { distant = 0, window = AFTER_TICKS } = {},
+  { distant = 0, window = AFTER_TICKS, settle = 0, before = true } = {},
 ) {
-  await gridRow(
+  return gridRow(
     rows,
     id,
     async () => {
       const seen = await observe(grid, apply, window)
-      return judgeChange(id, seen, imagesToRest(grid, distant), shows)
+      return judgeChange(id, seen, imagesToRest(grid, distant) + settle, shows)
     },
     grid,
+    { before },
   )
 }
 
 /** R3 for `apply` at rest, `rule` naming the case: no view draws an image, still `window` ticks. */
-export async function noOpRow(
+export function noOpRow(
   rows: GridRow[],
   grid: Grid,
   id: string,
   apply: () => unknown,
   { rule = 'R3', window = AFTER_TICKS } = {},
 ) {
-  await gridRow(rows, id, async () => judgeNoOp(id, await observe(grid, apply, window), rule), grid)
+  return gridRow(
+    rows,
+    id,
+    async () => judgeNoOp(id, await observe(grid, apply, window), rule),
+    grid,
+  )
+}
+
+/** The ticks an animated image is watched past K. */
+const ANIMATED_TICKS = 20
+
+/** RA for `apply` (`judgeAnimated`): what it writes animates the image for `term`, so every view is
+ *  drawn at every tick, by `term` alone from K on — K read before the write, which reshapes no
+ *  history —, watched `ANIMATED_TICKS` ticks past it; at rest first unless `before` is false.
+ *  `again`: the value written again, the world already animating: `term` alone from the first
+ *  tick, nothing asked at rest before. */
+export function animatedRow(
+  rows: GridRow[],
+  grid: Grid,
+  id: string,
+  apply: () => unknown,
+  term: string,
+  { again = false, before = !again } = {},
+) {
+  const body = async () => {
+    const k = again ? 0 : imagesToRest(grid)
+    const seen = await observe(grid, apply, Infinity, k + ANIMATED_TICKS)
+    return judgeAnimated(id, seen, k, term)
+  }
+  return gridRow(rows, id, body, grid, { before })
 }
 
 /** The primitive a page names the member `name` of `grid`'s scene by (`assignMaterial`): its
