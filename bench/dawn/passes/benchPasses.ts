@@ -140,8 +140,8 @@ export function passTotals(frames: readonly FrameRecord[]) {
 }
 
 /** The passes the union left out over the timed frames of `frames`, by label (`passKey`) and
- *  reason, each with the frames it missed, the most first: a pass that encoded nothing, or whose
- *  stamps lay outside its frame's window (`readPasses`). */
+ *  reason, each with the frames it missed, the most first: a pass whose slot held no stamp of its
+ *  frame, that encoded nothing or whose timer was lost (`readPasses`). */
 export function droppedPasses(frames: readonly FrameRecord[]) {
   const by = new Map<string, { label: string; reason: DropReason; frames: number }>()
   for (const { gpu } of timedFrames(frames))

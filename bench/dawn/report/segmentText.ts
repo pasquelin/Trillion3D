@@ -29,7 +29,7 @@ function droppedText(segment: Segment) {
   const dropped = segment.dropped ?? []
   if (!dropped.length) return 'No pass left out of the frame time.'
   const why = (reason: string) =>
-    reason === 'no-work' ? 'encoded nothing' : 'stamps outside the frame'
+    reason === 'no-work' ? 'encoded nothing' : 'encoded work, no timestamp of its frame'
   return (
     'Passes left out of the frame time (the union):\n' +
     dropped
