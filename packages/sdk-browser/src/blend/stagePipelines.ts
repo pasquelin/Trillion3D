@@ -16,6 +16,7 @@ import type { BlendGpuItem } from './state.ts'
 import type { ReachedBy } from './reach.ts'
 import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
 import type { SwappedProgram } from '../lighting/deferred/forwardVariants.ts'
+import type { LandingGate } from '../lighting/deferred/compileLedger.ts'
 import type { TranslucentMaterialShadow } from '../lighting/direct/shadowWgsl.ts'
 import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
 import {
@@ -264,11 +265,10 @@ export interface BlendModePipelines extends RankedPipelines {
    *  made, which they hold the code of (`translucentShadowOf`): a surface asking more is drawn by a
    *  program built again (`grantGraphs`). */
   readonly translucentShadow?: TranslucentMaterialShadow
-  /** The pipelines of the program a frame of the lights' key `key` is lit with, its items `lobed`
-   *  or not (`createForwardVariants`'s `drawnWith`): the one that serves it once ready, else the one
-   *  the pass drew with last, while the one that serves it is swapped in (`litSwapped`). Never none. */
-  lit(key: Partial<ContractKey>, lobed: boolean): BlendModePipelines
-  /** The program of `key` as a program swapped in (`compiledOrSwapped`, asked by `askBlendReach` and by the draws, `litBlendPipelines`). */
+  /** The pipelines of the program a frame of the lights' key `key` is lit with, its items `lobed` or not (`drawnWith`): the one that serves
+   *  it once ready, else the one the pass drew with last, the one that serves it swapped in where `gate` hears it land. Never none. */
+  lit(key: Partial<ContractKey>, lobed: boolean, gate?: LandingGate): BlendModePipelines
+  /** The program of `key` as a program swapped in (`compiledOrSwapped`, asked by `askBlendReach`). */
   litSwapped(key: Partial<ContractKey>, lobed: boolean): SwappedProgram
   /** Widens the scope this program is made for by `next` and compiles what it reaches, off the frame and with no frame waiting (`blendCatchUp.prepare`). A layer
    *  joining the session has it all before it does (`prepareBlendGrowth`). */
