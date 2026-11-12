@@ -42,8 +42,8 @@ const STEP_S = 1 / 60
  *  frame's gap holds. */
 const ANSWER_TURNS = 3
 /** The main view's size, and a page view's rectangle of the main canvas: another size. */
-export const MAIN_SIZE: [number, number] = [32, 32]
-export const SIDE_RECT: PresentRect = { x: 4, y: 4, width: 16, height: 8 }
+const MAIN_SIZE: [number, number] = [32, 32]
+const SIDE_RECT: PresentRect = { x: 4, y: 4, width: 16, height: 8 }
 
 /** A page view of the grid (`world.addView`): its camera, whether the world draws it at each tick
  *  — a view the world leaves undrawn is parked by its frame cap —, and its record. */
@@ -64,7 +64,7 @@ export interface GridOptions {
 }
 
 /** The main camera: the scene's front view, every member in it. */
-export const mainCamera = () => camera()
+const mainCamera = () => camera()
 
 /** A page view's camera: beside the main one, the same scene in view. */
 export function sideCamera() {
