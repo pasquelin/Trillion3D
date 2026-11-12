@@ -13,6 +13,8 @@ import { Object3D } from '../object/object3d.ts'
 import { installRich } from './mixerRich.ts'
 import { createGraph } from './graph/animationGraph.ts'
 import { endWindows, tellEvents } from './actionEvents.ts'
+import { dispatch, hold } from './actionTell.ts'
+import { ENDS, EVENTS, told } from './mixerLog.ts'
 import { gcOf } from '../../runtime/collect.fixture.ts'
 import { SWING, clip, heard as heardOf } from './mixerEvents.fixture.ts'
 import type { ClipEvent } from './clip.ts'
@@ -212,14 +214,19 @@ test('opening and closing windows, lap after lap, makes nothing', async () => {
     { name: 'b', time: 0.25, duration: 0.5 },
     { name: 'c', time: 0.5, duration: 0.375 },
   ])
-  let told = 0
-  action.onEvent = action.onEventEnd = () => told++
-  // Each lap opens the three, closes `a` where the clock leaves it at 0.625 — the later two moved
-  // down —, then the two others.
+  let listened = 0
+  action.onEvent = action.onEventEnd = () => listened++
+  // Each lap opens the three and closes `a` where the clock leaves it at 0.625 — the later two
+  // moved down —, held and told as an update does (`writeRich`), then closes the two others as a
+  // page's stop does, told at once.
   const laps = (count: number) => {
     for (let lap = 0; lap < count; lap++) {
-      tellEvents(action, 0, 0.625, false, true)
+      const from = told.count,
+        was = hold(true)
+      tellEvents(action, 0, 0.625, false, EVENTS | ENDS)
       endWindows(action, false, 0.625)
+      hold(was)
+      dispatch(from)
       endWindows(action)
     }
   }
@@ -240,7 +247,7 @@ test('opening and closing windows, lap after lap, makes nothing', async () => {
   await new Promise((resolve) => setTimeout(resolve, 50))
   observer.disconnect()
   assert.equal(collections, 0, 'no collection while the laps ran')
-  assert.deepEqual([told, action._opened], [6 * 210_000, 0])
+  assert.deepEqual([listened, action._opened, told.count], [6 * 210_000, 0, 0])
 })
 
 test("a graph tells its leader's windows to `onEventEnd`, ends them as the state is left, and tells a state's first move", () => {

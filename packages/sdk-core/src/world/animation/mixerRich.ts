@@ -6,10 +6,10 @@
 // it closes once its clock leaves it or it stops playing (`actionEvents.ts`). A mixer that asks
 // none of them never comes here (`Mixer.update`): its update is the one it always was. Nothing
 // here is made per frame: the order, the layers' sums, the root's blends and its move are kept.
-// The CDN core holds none of it: the animation graph's
-// family carries it, and installs it (`installRich`) once it arrived — before it, a mixer that asks
-// it logs what its clocks pass and its seeks (`mixerLog.ts`) and its world's frame waits for it
-// (`mixer.ts`); the ragdoll's family too, whose get-up plays a montage (`ragdollGetUp.ts`).
+// The CDN core holds none of it: the animation graph's family carries it, and installs it
+// (`installRich`) once it arrived — before it, a mixer that asks it logs what its clocks pass and
+// its seeks (`mixerLog.ts`) and its world's frame waits for it (`mixer.ts`); the ragdoll's family
+// too, whose get-up plays a montage (`ragdollGetUp.ts`).
 import {
   dotQuaternion,
   multiplyQuaternion,
@@ -21,8 +21,9 @@ import { difference } from './sample.ts'
 import { laysOver, richUpdate, type Action, type Mixer } from './mixer.ts'
 import { boundFor, sampleTracks, slotOf, trackValue } from './actionSlots.ts'
 import { maskOf } from './actionMask.ts'
-import { dispatch, moveAction, tell, walkStretch } from './actionTime.ts'
+import { moveAction, walkStretch } from './actionTime.ts'
 import { endWindows, leaveWindows } from './actionEvents.ts'
+import { dispatch, hold } from './actionTell.ts'
 import {
   END,
   ENDED,
@@ -41,6 +42,7 @@ import {
   logOf,
   numberAt,
   stepFades,
+  tell,
   told,
   type Log,
 } from './mixerLog.ts'
@@ -326,9 +328,10 @@ const facing = new Float64Array(4),
  * Walks what `mixer` made while this update was on its way (`Mixer._log`), in the order it made it,
  * group by group: each update walked (`walkUpdate`) and what it passed told at its end, from
  * `from` on in `told` (`dispatch`), each seek posed again (`poseSeek`) — both, a group folded past
- * the cap. Whether an update it walked moved the root: their moves summed in `state.logged`, which
- * the first update after them publishes ahead of its own (`publishRoot`), as Unreal accumulates
- * each tick's root motion (`FAnimMontageInstance::Advance`).
+ * the cap —; then the windows an action it walked holds open left where its clock stands now
+ * (`leaveWhereNow`). Whether an update it walked moved the root: their moves summed in
+ * `state.logged`, which the first update after them publishes ahead of its own (`publishRoot`), as
+ * Unreal accumulates each tick's root motion (`FAnimMontageInstance::Advance`).
  */
 function walkLog(
   mixer: Mixer,
@@ -348,7 +351,23 @@ function walkLog(
     poseSeek(mixer, actions, blends, state, log, head, end)
     head = end
   }
+  leaveWhereNow(log)
+  dispatch(from)
   return owes
+}
+
+/** Leaves the windows each action `log` holds a record of keeps open where its clock stands now,
+ *  once its logged stretches were walked (`walkLog`): those that do not hold its time closed — a
+ *  seek's that posed now, logged for none (`Mixer._log`) —, and all of them where it plays no more —
+ *  one stopped, faded out or let go meanwhile, whose stretches the walk opened them on —, as the
+ *  seek and the stop closed them where that update was there all along. */
+function leaveWhereNow({ actions }: Log) {
+  for (let r = 0; r < actions.length; r++) {
+    const action = actions[r]
+    if (!action?._opened) continue
+    if (action.playingNow) leaveWindows(action, action.time, action.timeScale < 0)
+    else endWindows(action)
+  }
 }
 
 /** The record after the group `head` heads in `log`: the next group's head, or the end of `log`. */
@@ -368,7 +387,8 @@ function runEnd({ actions }: Log, r: number, end: number) {
 
 /** Poses again the actions the seek of the group `head` heads in `log`, up to `end`, posed
  *  (`POSED`), alone at their times — what another action writes, the update after rewrites; one
- *  that left the mixer since (`Mixer._forget`) is the mixer's no more, posed and set by none —;
+ *  that left the mixer since (`Mixer._forget`) is the mixer's no more, posed and set by none —,
+ *  each closing the windows it holds open that its time leaves, as the seek did (`Action.seek`);
  *  then gives each action back its state. A group whose head poses none (`closeGroup`) is left. */
 function poseSeek(
   mixer: Mixer,
@@ -391,6 +411,7 @@ function poseSeek(
   for (let r = head + 1; r < end; r++) {
     const action = log.actions[r]!
     if (numberAt(log, r, KIND) !== POSED || !actions.has(action)) continue
+    leaveWindows(action, numberAt(log, r, TO), action.timeScale < 0)
     action.playingNow = true
     action.time = numberAt(log, r, TO)
   }
@@ -405,18 +426,24 @@ function poseSeek(
 /**
  * Walks the update whose group `head` heads in `log`, up to `end`, as this update would have, with
  * the root bone and the flag of root motion it had (`openGroup`): its fade outs' ends held first
- * (`onFinished`), then each action's records the lowest layer first (`byLayer`) — the stretch its
- * clock passed, its events and root motion, then its end, as its action stood then (`MODE`) —, to
- * be told as the update told them (`dispatch`); its root motion blended by the weights and layers
- * it logged, an action's stretches counted by their lengths (`byLength`), moves the root
- * (`blendRoot`) and is summed into `state.logged`. Whether it moved the root.
+ * (`onFinished`), the windows their actions held open closed with them, as their stop closed them,
+ * then each action's records the lowest layer first (`byLayer`) — the stretch its clock passed,
+ * its events and root motion by the weight it counted, then its end, as its action stood then
+ * (`MODE`, `WEIGHT`) —, to be told as the update told them (`dispatch`); its root motion blended
+ * by the weights and layers it logged, an action's stretches counted by their lengths
+ * (`byLength`), moves the root (`blendRoot`) and is summed into `state.logged`. Whether it moved
+ * the root.
  */
 function walkUpdate(mixer: Mixer, state: RichState, log: Log, head: number, end: number) {
   // An update of its own: each root take's move starts again (`takeStretch`).
   richClock.frame++
   const bone = log.bones[numberAt(log, head, FROM)]
-  for (let r = head + 1; r < end; r++)
-    if (numberAt(log, r, KIND) === FADED) tell(log.actions[r]!, END)
+  for (let r = head + 1; r < end; r++) {
+    const action = log.actions[r]!
+    if (numberAt(log, r, KIND) !== FADED) continue
+    if (action._opened) endWindows(action)
+    tell(action, END)
+  }
   const runs = byLayer(state, log, head, end)
   let took = false
   for (let i = 0; i < runs.length; i++) {
@@ -435,7 +462,7 @@ function walkUpdate(mixer: Mixer, state: RichState, log: Log, head: number, end:
         long = Math.abs(to - from)
       // The take found once a stretch, for its walk and the run's root motion.
       take = mode & ROOT ? rootTakeOf(action, bone, true) : null
-      if (from !== to) walkStretch(action, from, to, mode, take)
+      if (from !== to) walkStretch(action, from, to, mode, take, numberAt(log, r, WEIGHT))
       if (kind === ENDED) tell(action, END)
       weight = byLength(weight, length, numberAt(log, r, WEIGHT), long)
       length += long
@@ -470,9 +497,9 @@ function byLayer(state: RichState, log: Log, head: number, end: number) {
  * moved (neither in a seek or an `evaluate`), each playing action, the lowest layer first,
  * advanced and sampled, the layers folded and the blends written; the root motion it took
  * published, after that of the updates walked — by an update, never by a seek, which leaves
- * `mixer.rootMotion` as it stands —; what its clocks and fades passed told last (`dispatch`), its
- * events and laps, then its ends, so a listener that seeks or updates finds this update whole, as
- * Unreal dispatches its notifies, then its montages' ends.
+ * `mixer.rootMotion` as it stands —; what its clocks and fades passed, held meanwhile (`hold`),
+ * told last (`dispatch`), its events, laps and closes, then its ends, so a listener that seeks or
+ * updates finds this update whole, as Unreal dispatches its notifies, then its montages' ends.
  * Whether a clock, a fade or a driver still moves: an action held (`timeScale` 0), a graph on a
  * held pose, ask no frame.
  */
@@ -483,8 +510,29 @@ function writeRich(
   seconds: number,
   seeking: boolean,
 ) {
-  const state = (mixer._rich ??= richState()) as RichState,
-    from = told.length
+  const from = told.count,
+    was = hold(true)
+  let moving: boolean
+  try {
+    moving = updateRich(mixer, actions, blends, seconds, seeking, from)
+  } finally {
+    hold(was)
+  }
+  dispatch(from)
+  return moving
+}
+
+/** `writeRich`'s update, what it tells held from `from` on in `told`; whether a clock, a fade or a
+ *  driver still moves. */
+function updateRich(
+  mixer: Mixer,
+  actions: ReadonlySet<Action>,
+  blends: Blends,
+  seconds: number,
+  seeking: boolean,
+  from: number,
+) {
+  const state = (mixer._rich ??= richState()) as RichState
   // Nothing logged nor fading, nothing read: an update's one read of what it is left (`_pending`).
   if (mixer._pending && walkLog(mixer, actions, blends, state, from)) state.owes = true
   richClock.frame++
@@ -513,7 +561,6 @@ function writeRich(
   foldOvers(state)
   blends.write()
   if (!seeking) publishRoot(mixer, state, took)
-  dispatch(from)
   return moving
 }
 

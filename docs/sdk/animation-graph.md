@@ -41,26 +41,27 @@ action also has, as Unreal's animation system has them:
   leaves the clock outside it — a window a repeat's seam passes through, or a seek lands in, stays
   open, as Unreal's `SetPosition` sets the time alone —, or as the action stops, fades out, is
   paused (`playingNow` false: by its mixer's next update, as Unreal ends a paused montage's notify
-  states), is scrubbed (`mixer.evaluate`), falls to a weight that counts for nothing or stops leading its
-  graph's state; a window held open as its listeners leave closes, told to nobody, so one heard
-  again opens with its begin. Each stretch of a move (a lap) tells in Unreal's order
+  states), is scrubbed (`mixer.evaluate`), falls to a weight that counts for nothing or stops
+  leading its graph's state; a window held open as its listeners leave closes, told to nobody, so
+  one heard again opens with its begin. Each stretch of a move (a lap) tells in Unreal's order
   (`TriggerAnimNotifies`): its instants in the clock's order — backward from the latest down —, then
   the closings of the windows open it no longer meets, then the openings, in the order the clock
   enters them (forward at their start, backward at their end); the move done, the windows it left
-  close. A listener that stops its action closes what it held open and ends the move — no lap told
-  after it, no root motion taken past the stretch it stopped in —, as Unreal's
-  `FAnimMontageInstance::Advance` steps a montage while it plays alone; a `'once'` action its
-  listener plays again or seeks back at its end plays on, told no end. A move's laps are those its
-  pose reads (`clipTime`), whichever side of a seam a clock's time rounds to. An action whose weight by its fade is below 1e-5
-  tells nothing (Unreal's `ZERO_ANIMWEIGHT_THRESH`, a notify told at it and above). Only an action
-  whose clip has a window keeps a list of the open ones. `action.onLoop(action)` hears each lap,
-  `action.onFinished(action)` a `'once'` action's end or a fade out's. A clock standing still tells
-  nothing; a `'once'` action standing still at its end keeps playing its last pose.
+  close. A move's laps are those its pose reads (`clipTime`), whichever side of a seam a clock's
+  time rounds to. An action whose weight by its fade is below 1e-5 tells nothing (Unreal's
+  `ZERO_ANIMWEIGHT_THRESH`, a notify told at it and above). Only an action whose clip has a window
+  keeps a list of the open ones. `action.onLoop(action)` hears each lap, `action.onFinished(action)`
+  a `'once'` action's end or a fade out's. A clock standing still tells nothing; a `'once'` action
+  standing still at its end keeps playing its last pose.
   What an update passes is told once it ended — its pose written, its root motion published —:
-  its events and laps in the order it passed them, then its ends (`onFinished`, a fade out's and a
-  `'once'` action's) in theirs, as Unreal's `UAnimInstance::DispatchQueuedAnimEvents` triggers its
-  notifies, then its montages' ends, after its update: a listener that seeks or updates the mixer
-  finds that update whole.
+  its events, its windows' openings and closings and its laps in the order it passed them, then its
+  ends (`onFinished`, a fade out's and a `'once'` action's) in theirs, as Unreal's
+  `UAnimInstance::DispatchQueuedAnimEvents` triggers its notifies, then its montages' ends, after
+  its update: a listener that seeks, stops or updates the mixer finds that update whole — a stop
+  leaves the laps and the root motion of the move it stopped told and taken, and a `'once'` action
+  its listener plays again at its end is told that end all the same. A close a page makes
+  (`action.stop()`, `action.seek()`, `mixer.evaluate()`, a graph disposed) is told before that
+  call returns; one a listener makes, after what the update passed.
 - **Root motion**: `mixer.rootBone` names the bone that carries the character's move (best at its
   feet, Unreal's root bone). An action with `rootMotion` has that bone held at its clip's first key,
   and its move — each stretch its clock passes, read from where the bone stood, so a turn turns the
