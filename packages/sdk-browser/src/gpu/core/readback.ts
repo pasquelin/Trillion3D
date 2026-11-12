@@ -3,7 +3,7 @@ import { copyRowBytes } from './copyRowBytes.ts'
 import { texelBytesOf } from './textureBytes.ts'
 
 /** Bytes of a captured texel: an RGBA8 image's, as an `r32float` target's. */
-export const CAPTURE_TEXEL_BYTES = texelBytesOf('rgba8unorm')
+const CAPTURE_TEXEL_BYTES = texelBytesOf('rgba8unorm')
 
 /**
  * The readbacks the proof tools and an explicit capture do, and that no frame does.

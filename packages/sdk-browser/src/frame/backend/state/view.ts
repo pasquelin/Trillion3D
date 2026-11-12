@@ -86,6 +86,9 @@ export const TARGET_GPU_KEYS = [
 export const VIEW_GPU_KEYS = [
   ...TARGET_GPU_KEYS,
   'targetGrant',
+  // The display the view's targets before held, kept while those in place hold no image: never a
+  // set's member, which a swap of targets would trade away (`../../io/displayRead.ts`).
+  'shownDisplay',
   'temporal',
   'temporalLevel',
   'exposure',

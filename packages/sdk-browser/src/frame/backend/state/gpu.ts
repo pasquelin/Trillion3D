@@ -79,6 +79,10 @@ export interface WebgpuGpuState {
   /** The display texture an image was last composed for (`displayTexture` while it holds one):
    *  targets just made hold none until a frame composes into them (`../../io/displayRead.ts`). */
   composedDisplay: GPUTexture | undefined
+  /** The display the targets before held, kept while those in place hold no image: the one the
+   *  canvas shows, read in their place until a frame that composed into them is submitted
+   *  (`../../io/displayRead.ts`, `keepShownDisplay`). The view's own; none at another display size. */
+  shownDisplay: GPUTexture | undefined
   /** The images the passes after the lighting hand on (`ImageScratch`). */
   images: ImageScratch
   /** What transparents ask of virtual textures, one tile rank per pixel: a target, never a fragment-
@@ -233,6 +237,7 @@ export function createWebgpuGpuState(viewport: readonly [number, number]): Webgp
     displayView: undefined,
     canvasOnly: undefined,
     composedDisplay: undefined,
+    shownDisplay: undefined,
     images: createImageScratch(),
     feedbackTexture: undefined,
     feedbackView: undefined,

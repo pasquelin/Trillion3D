@@ -10,6 +10,7 @@ import { defaultEngineCamera } from '../../camera/engineCamera.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { breakHeldFrame } from '../backend/state/view.ts'
+import { shownDisplay } from './displayRead.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
@@ -84,32 +85,41 @@ export function syncResident(rt: WebgpuPagesRuntime) {
   renderWebgpuPages(rt, run.lastCamera)
 }
 
+/** Whether the image to read is still to be drawn: the display is of no shape its size asks
+ *  (`displayOwed`), or no display holds an image of its size — targets made at another size, or
+ *  none composed yet, that no frame composed into (`shownDisplay`). */
+const imageOwed = (rt: WebgpuPagesRuntime) => displayOwed(rt) || !shownDisplay(rt)
+
 /**
- * The exact size drawn, to be read, for targets kept while the display moves, which hold no image of
- * the size asked (`displayMoving.ts`), drawn as a frame is, with the views beside it (`draw`). What
- * the device still answers for the frame comes first, targets made aside too, which would hold back
- * the size asked. Nothing awaited after this draw lets another frame in. None to read while another
- * capture holds the engine, or no frame drew yet.
+ * The image to read drawn first where it is owed (`imageOwed`): the exact size for targets kept
+ * while the display moves (`displayMoving.ts`), or an image of the display's size for targets that
+ * hold none, drawn as a frame is, with the views beside it (`draw`). What the device still answers
+ * for the frame comes first, targets made aside too, which would hold back the size asked. Nothing
+ * awaited after this draw lets another frame in. None to read while another capture holds the
+ * engine, no frame drew yet, or the frame drawn composed none.
  */
 async function drawExactImage(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera) => void) {
-  const { run, gpu, capture } = rt
+  const { run, capture } = rt
   await deviceAnswer(rt)
   await asideTargets(rt)?.done
-  if (!displayOwed(rt)) return
+  if (!imageOwed(rt)) return
   if (run.lastCamera && !capture.capturing) {
     restDisplay(rt)
     draw(run.lastCamera)
-    if (gpu.composedDisplay === gpu.displayTexture && !displayOwed(rt)) return
+    if (!imageOwed(rt)) return
   }
   throw new Error('CAPTURE_NOT_READY: render before capture')
 }
 
 /**
  * The current image, bottom row first: the one the last flush read back when it is still current,
- * else the display texture copied into a mapped buffer (`readbackImage`, one read at a time;
- * targets that hold no image yet are not read, the image the canvas keeps showing answers) —
- * awaited, never the canvas, never a present, and no frame waits for it: the copy is queued behind
- * the image's own work and any later frame behind the copy. `draw` draws a frame as the backend does.
+ * else the display copied into a mapped buffer (`readbackImage`, one read at a time) — awaited,
+ * never the canvas, never a present, and no frame waits for it: the copy is queued behind the
+ * image's own work and any later frame behind the copy. Targets no frame composed into yet are
+ * never read: at the display's size, the display before them, which the canvas keeps showing, is
+ * read in their place; at another size, or before any image, the image is drawn first
+ * (`drawExactImage`), `CAPTURE_NOT_READY` where that frame composes none. `draw` draws a frame as
+ * the backend does.
  */
 export async function captureImage(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera) => void) {
   const { run, gpu, capture } = rt,
@@ -117,7 +127,7 @@ export async function captureImage(rt: WebgpuPagesRuntime, draw: (camera: ViewCa
   if (run.lost) throw new Error('WEBGPU_LOST')
   // A flush reading this image back already: its read serves the capture too.
   if (capture.capturePending) await capture.capturePending.catch(() => undefined)
-  if (displayOwed(rt)) await drawExactImage(rt, draw)
+  if (imageOwed(rt)) await drawExactImage(rt, draw)
   if (capture.capturedPixels && capture.capturedRevision === run.imageRevision)
     return capture.capturedPixels
   // No frame drawn yet, or targets not granted: no image is held.
@@ -125,7 +135,9 @@ export async function captureImage(rt: WebgpuPagesRuntime, draw: (camera: ViewCa
   if (!gpuDevice || !gpu.displayTexture || !run.lastCamera || busy)
     throw new Error('CAPTURE_NOT_READY: render before capture')
   // A frame submitted meanwhile is queued after the copy: the pixels are this revision's still.
-  const pixels = await readbackImage(rt, gpuDevice)
+  const read = readbackImage(rt, gpuDevice)
+  if (!read) throw new Error('CAPTURE_NOT_READY: render before capture')
+  const pixels = await read
   if (run.lost) throw new Error('WEBGPU_LOST')
   return pixels
 }
