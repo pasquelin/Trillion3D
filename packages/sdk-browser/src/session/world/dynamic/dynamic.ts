@@ -53,7 +53,7 @@ type Made = (cut: Cut) => void
 export function createWorldDynamic(
   notices: WorldNotices | undefined,
   counts: { cuts: number },
-  clock?: () => number,
+  clock?: Float64Array,
 ) {
   const state: DynamicState = {
     notices,
@@ -126,8 +126,9 @@ export type DynamicState = {
   /** The resources whose vertices lie away from where their pages are bounded: a new session
    *  hears where. */
   reaching: Set<Cut>
-  /** The clock its frames live, its rest reads (`../quietWindow.ts`), none for the wall clock. */
-  clock: (() => number) | undefined
+  /** The clock its frames live, in milliseconds in its slot `[0]`, its rest reads
+   *  (`../quietWindow.ts`), none for the wall clock. */
+  clock: Float64Array | undefined
   /** The world is gone (`createWorldDynamic.dispose`). */
   disposed: boolean
   /** Stops the rest of what the world turned, set by that rest once it has one: the core never

@@ -15,14 +15,14 @@ import type { ModelSession } from './models/modelJoin.ts'
 
 test('a copy held hidden merges in no cell; let go, it merges once quiet', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  let now = 0
+  const now = new Float64Array(1)
   const scene = object.group(),
     paint = material.meshStandard()
   // What the copies replace casts in no shadow map: it joins no assembly of its own.
   const old = object.mesh(geometry.box(1, 1, 1), paint)
   old.castsShadowMaps = false
   scene.add(old)
-  const contents = createWorldContents(scene, createWorldNotices(), () => now)
+  const contents = createWorldContents(scene, createWorldNotices(), now)
   contents.changed(scene)
   await contents.resolve()
   contents.seat()
@@ -53,7 +53,7 @@ test('a copy held hidden merges in no cell; let go, it merges once quiet', async
   // Frames 100 ms apart, the work between two let run: past the quiet window, a merge landed.
   const frames = async (count: number) => {
     for (let k = 0; k < count; k++) {
-      now += 100
+      now[0] += 100
       t.mock.timers.tick(100)
       for (let turn = 0; turn < 5; turn++) await new Promise((go) => setImmediate(go))
       await contents.resolve()
