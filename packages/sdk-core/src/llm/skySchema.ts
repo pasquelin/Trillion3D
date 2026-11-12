@@ -96,38 +96,53 @@ const sunProperties = () =>
  *  meaning; a colour a person picks marked `format: 'color'`, a coefficient or a scale per channel
  *  `format: 'linear-rgb'`, a number counted in a unit marked it (`unit`, `SKY_UNITS`). Built by a
  *  call marked pure: a bundle that never reads it drops it and its meanings. */
-export const SKY_SCHEMA: Readonly<
-  Record<
-    'atmosphere' | 'sun' | 'skyLight' | 'heightFog' | 'clouds' | 'backdrop',
-    Record<string, JsonSchemaProperty>
-  >
-> = /* @__PURE__ */ (() => ({
-  atmosphere: withUnits(
-    partProperties(ATMOSPHERE_RULES, ATMOSPHERE_MEANINGS, {
-      ozoneLayer: [OZONE_LAYER_RULES, OZONE_LAYER_MEANINGS],
-    }),
-    SKY_UNITS.atmosphere,
-  ),
-  sun: withUnits(sunProperties(), SKY_UNITS.sun),
-  skyLight: withUnits(ruled(SKY_LIGHT_RULES, SKY_LIGHT_MEANINGS), SKY_UNITS.skyLight),
-  // The level's fog, denser and lower than the component's (`HEIGHT_FOG_LEVEL`): what a part that
-  // names neither field draws.
-  heightFog: withUnits(
-    atLevel(
-      partProperties(HEIGHT_FOG_RULES, HEIGHT_FOG_MEANINGS, {
-        directional: [FOG_DIRECTIONAL_RULES, FOG_DIRECTIONAL_MEANINGS],
-        skyLightScattering: [FOG_SKY_LIGHT_RULES, FOG_SKY_LIGHT_MEANINGS],
+export const SKY_SCHEMA = /* @__PURE__ */ (() =>
+  ({
+    // Typed by the object itself, never a `Record` of the part names: each keeps its comment here.
+    /** The atmosphere part's fields: the planet and its ground, the air's scattering and
+     *  absorption that colour the sky and the light through it, and the ozone layer, an object of
+     *  its own (`ozoneLayer`); lengths in kilometres but the ground's height and place, in metres,
+     *  and angles in degrees. */
+    atmosphere: withUnits(
+      partProperties(ATMOSPHERE_RULES, ATMOSPHERE_MEANINGS, {
+        ozoneLayer: [OZONE_LAYER_RULES, OZONE_LAYER_MEANINGS],
       }),
-      HEIGHT_FOG_LEVEL,
+      SKY_UNITS.atmosphere,
     ),
-    SKY_UNITS.heightFog,
-  ),
-  clouds: withUnits(
-    {
-      ...ruled(CLOUD_RULES, CLOUD_MEANINGS),
-      ...ruled(CLOUD_MATERIAL_RULES, CLOUD_MATERIAL_MEANINGS),
-    },
-    SKY_UNITS.clouds,
-  ),
-  backdrop: withUnits(ruled(BACKDROP_RULES, BACKDROP_MEANINGS), SKY_UNITS.backdrop),
-}))()
+    /** The sun part's fields: its directional light — its illuminance in lux, its colour or
+     *  temperature, its disk's angle and its rotation in degrees, its shadows —, its light shafts
+     *  and its cloud shadow map, their defaults the default level's sun's, which also turns on the
+     *  shafts' occlusion and the shadows on the clouds (`SUN_LEVEL_FIELDS`). */
+    sun: withUnits(sunProperties(), SKY_UNITS.sun),
+    /** The sky light part's fields: the light the sky casts on the world, its source and capture,
+     *  its colour below the horizon, its distance-field occlusion, the clouds' occlusion of it and
+     *  what its ray-traced lighting reads. */
+    skyLight: withUnits(ruled(SKY_LIGHT_RULES, SKY_LIGHT_MEANINGS), SKY_UNITS.skyLight),
+    /** The height fog part's fields, with its sun lobe (`directional`) and its sky light scattering
+     *  (`skyLightScattering`) each an object of its own; their defaults are the default level's
+     *  fog, denser and lower than the fog component's (`HEIGHT_FOG_LEVEL`), what a part that names
+     *  no other law of fog draws. Heights and distances in metres. */
+    heightFog: withUnits(
+      atLevel(
+        partProperties(HEIGHT_FOG_RULES, HEIGHT_FOG_MEANINGS, {
+          directional: [FOG_DIRECTIONAL_RULES, FOG_DIRECTIONAL_MEANINGS],
+          skyLightScattering: [FOG_SKY_LIGHT_RULES, FOG_SKY_LIGHT_MEANINGS],
+        }),
+        HEIGHT_FOG_LEVEL,
+      ),
+      SKY_UNITS.heightFog,
+    ),
+    /** The clouds part's fields: the layer, a shell round the planet ray marched from the eye —
+     *  its altitude and thickness, how far and with how many samples it is traced —, and its
+     *  cloud material; distances in kilometres. */
+    clouds: withUnits(
+      {
+        ...ruled(CLOUD_RULES, CLOUD_MEANINGS),
+        ...ruled(CLOUD_MATERIAL_RULES, CLOUD_MATERIAL_MEANINGS),
+      },
+      SKY_UNITS.clouds,
+    ),
+    /** The backdrop part's settings: what its picture's light is multiplied by, its turn about the
+     *  up axis in degrees and whether it is shown; the picture itself, a texture, is no setting. */
+    backdrop: withUnits(ruled(BACKDROP_RULES, BACKDROP_MEANINGS), SKY_UNITS.backdrop),
+  }) as const)()
