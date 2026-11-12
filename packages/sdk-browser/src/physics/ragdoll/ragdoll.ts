@@ -300,17 +300,27 @@ export class RagdollHandle implements Ragdoll {
   hit(point: XYZLike, impulse: XYZLike, part?: RagdollPartControl | number): RagdollPartControl {
     const at = finiteXyz('hit point', point),
       push = finiteXyz('hit impulse', impulse)
-    if (part === undefined) return this._strike(this.#nearest(at), at, push, null)
-    const rank = typeof part === 'number' ? part : part.index
-    if (this.#parts[rank] === undefined || (typeof part !== 'number' && this.#parts[rank] !== part))
-      throw new RangeError(`A ragdoll's hit is on one of its parts, not ${rank}.`)
-    return this._strike(rank, at, push, null)
+    return this._strike(this.#struck('hit', at, part), at, push, null)
   }
-  shot(point: XYZLike, impulse: XYZLike, reactions?: Partial<RagdollShotReactions>) {
+  shot(
+    point: XYZLike,
+    impulse: XYZLike,
+    reactions?: Partial<RagdollShotReactions>,
+    part?: RagdollPartControl | number,
+  ) {
     const at = finiteXyz('shot point', point),
       push = finiteXyz('shot impulse', impulse),
       reacts = shotReactions(reactions)
-    return this._strike(this.#nearest(at), at, push, reacts)
+    return this._strike(this.#struck('shot', at, part), at, push, reacts)
+  }
+  /** The rank of the part a `what` at `at` (world) strikes: `part`'s — one of its own, or its rank
+   *  —, else the nearest's; a `RangeError` for a part not its own. */
+  #struck(what: string, at: readonly number[], part?: RagdollPartControl | number) {
+    if (part === undefined) return this.#nearest(at)
+    const rank = typeof part === 'number' ? part : part.index
+    if (this.#parts[rank] === undefined || (typeof part !== 'number' && this.#parts[rank] !== part))
+      throw new RangeError(`A ragdoll's ${what} is on one of its parts, not ${rank}.`)
+    return rank
   }
   /** The rank of the part whose capsule, as it stands, is nearest `point` (world). */
   #nearest(point: readonly number[]) {

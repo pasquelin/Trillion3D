@@ -397,22 +397,25 @@ export interface Ragdoll {
    *  @param part - The part struck, or its rank; left out, the one nearest `point`.
    *  @returns The part struck. */
   hit(point: XYZLike, impulse: XYZLike, part?: RagdollPartControl | number): RagdollPartControl
-  /** A bullet: pushes the part nearest `point` (world) by `impulse` (N·s, world) there, as `hit`
-   *  does, and the body reacts as a shot one — `reactions`, the fields given replacing the
+  /** A bullet: pushes the part nearest `point` (world) — or `part`, one of its own, wherever the
+   *  point is nearest — by `impulse` (N·s, world) there, as `hit` does, and the body reacts as a
+   *  shot one — `reactions`, the fields given replacing the
    *  defaults (`RagdollShotReactions`) —; returns that part. Asked before the ragdoll is made, or
    *  in the frame its mode changes — the very frame of the `fall()` that lets it go —, it lands
    *  once its bodies are simulated, the last 16 asked before it is made; one `'animated'`, or let
    *  go by the level of detail (`demoted`), takes none. Throws `RangeError`
-   *  for a point or an impulse not finite, a reaction past 0 to 1 or none of a shot's, or arms
-   *  none of its modes.
+   *  for a point or an impulse not finite, a reaction past 0 to 1 or none of a shot's, arms
+   *  none of its modes, or a part not its own.
    *  @param point - Where the bullet strikes, in the world, metres.
    *  @param impulse - Its push, N·s, in the world.
    *  @param reactions - How the body reacts; left out, the defaults.
+   *  @param part - The part struck, or its rank; left out, the one nearest `point`.
    *  @returns The part struck. */
   shot(
     point: XYZLike,
     impulse: XYZLike,
     reactions?: Partial<RagdollShotReactions>,
+    part?: RagdollPartControl | number,
   ): RagdollPartControl
   /** Turns its head toward `point` (world) as a neck turns it — aside at most `tuning.look.most`,
    *  up or down `tuning.look.pitch` of that, a point within `tuning.look.behind` of straight
