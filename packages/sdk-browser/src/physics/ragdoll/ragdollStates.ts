@@ -15,10 +15,6 @@ import { keptBefore, type TickRecords } from '../protocol.ts'
 import { createTwoSteps } from '../step/twoSteps.ts'
 import { keyOf, type Made } from './ragdollMade.ts'
 
-/** The floats of a status word, read as the word it is. */
-const statusFloat = new Float32Array(1),
-  statusWord = new Uint32Array(statusFloat.buffer)
-
 /** `made`'s bodies drawn at `t` of their step: between its two states, past 1 their step
  *  continued (`interpolateAll`), at 1 on the newest. */
 function placeBodies(made: Made, t: number) {
@@ -43,40 +39,45 @@ export function createRagdollStates(capacity: number, ids: { of(id: number): Mad
   }
   // A ragdoll a stepped tick said nothing of stands where its last step left it.
   const land = (key: number) => byKey[key] && placeBodies(byKey[key], 1)
-  /** Takes the record at `at` of a tick; whether it changed its ragdoll's states. */
+  /** Takes the record at `at` of a tick that had `heard` the page's first waking messages; whether
+   *  it changed its ragdoll's states. */
   const take = (
     records: TickRecords,
     floats: Float32Array,
     earlier: Float32Array | null,
     at: number,
+    heard: number,
   ) => {
     const { words, befores } = records,
       m = ids.of(words[at])
-    // A record of a ragdoll the page gave back to the animation since: nothing to draw.
-    if (!m || m.mode === RAGDOLL_MODE.animated) return false
-    statusFloat[0] = floats[at + 2]
-    m.ragdoll._told(statusWord[0], words[at + 3])
+    // A record of a ragdoll the page gave back to the animation since, nothing to draw — but one
+    // with a part torn off, which lies where it went in every mode.
+    if (!m || (m.mode === RAGDOLL_MODE.animated && !words[at + 4])) return false
+    m.ragdoll._told(words[at + 2], words[at + 3], words[at + 4], heard)
     const key = keyOf(m),
       kept = earlier && keptBefore(words[at], befores![at]) ? earlier : null
     if (!steps2.recordAt(key, m, floats, at + RAGDOLL_STATE_WORDS, kept, byKey[key] !== m))
       return false
     byKey[key] = m
-    for (let k = 0; k < m.list.length; k++)
-      slerpArc(m.arcs, k * 3, m.from, k * 7 + 3, m.to, k * 7 + 3)
+    for (let k = 0; k < m.list.length; k++) {
+      const turn = k * PART_POSE_WORDS + 3
+      slerpArc(m.arcs, k * 3, m.from, turn, m.to, turn)
+    }
     return true
   }
   return {
     /** Draws every ragdoll on its way at `t` of its step; whether one still is. */
     apply: (t: number, waiting: boolean) => steps2.apply(t, waiting, alive, drawAll),
-    /** A tick's records, after `steps` fixed steps; whether one changed. */
-    receive(records: TickRecords | null, steps: number) {
+    /** A tick's records, after `steps` fixed steps, the tick having `heard` the page's first waking
+     *  messages (`PhysicsResults.heard`); whether one changed. */
+    receive(records: TickRecords | null, steps: number, heard: number) {
       steps2.begin(steps)
       let received = false
       if (records) {
         const floats = floatsOf(records.words)!,
           earlier = floatsOf(records.befores)
         for (let at = 0; at < records.words.length;) {
-          received = take(records, floats, earlier, at) || received
+          received = take(records, floats, earlier, at, heard) || received
           at += RAGDOLL_STATE_WORDS + records.words[at + 1] * PART_POSE_WORDS
         }
       }

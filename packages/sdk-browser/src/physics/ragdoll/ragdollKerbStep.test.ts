@@ -4,19 +4,15 @@
 // be stopped by it: no foot is lifted up the wall.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
-import { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { heard, shove } from './ragdollReflexes.fixture.ts'
+import { block, lowestOf } from './ragdollBehaviour.fixture.ts'
+import { solesOf } from './ragdollBehaviourStand.fixture.ts'
+import { shove, standing, STEPS_ONCE } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
-/** The shove that makes it step and stay up, N·s (`ragdollBalance.test.ts`); a harder one, whose
- *  step goes past a kerb's edge 0.1 m ahead of its ankles. */
-const STEP = 40
+/** A shove harder than the one that makes it step once (`STEPS_ONCE`), N·s: its step goes past a
+ *  kerb's edge 0.1 m ahead of its ankles. */
 const OFF = 70
 /** The kerb: its height and its edge (`z`; the humanoid faces `-z`), metres. */
 const KERB = 0.15
@@ -35,30 +31,13 @@ const FACE = -0.3
 const WALL = 0.6
 const LIFTED = 0.15
 
-/** The height of part `k`'s lowest point: its capsule as it stands now. */
-function lowestOf(ragdoll: Ragdoll, k: number) {
-  const part = ragdoll.asset.parts[k],
-    at = ragdoll.parts[k]
-  const axis = new Vector3(0, 1, 0)
-    .applyQuaternion(new Quaternion(...part.rotation))
-    .applyQuaternion(at.quaternion)
-  const centre = new Vector3(...part.center).applyQuaternion(at.quaternion).add(at.position)
-  return centre.y - Math.abs(axis.y) * part.halfHeight - part.radius
-}
-
-/** The heights of its soles: its calves' lowest points. */
-const soles = (ragdoll: Ragdoll) =>
-  ragdoll.parts.filter(({ role }) => role === 'calf').map(({ index }) => lowestOf(ragdoll, index))
+/** The heights of its soles' lowest points, its calves' with no foot. */
+const soles = (ragdoll: Ragdoll) => solesOf(ragdoll).map((k) => lowestOf(ragdoll, k))
 
 test('on flat ground, a step lands its sole as high over the ground as it stood', async () => {
-  const world = await ragdollWorld()
-  const { ragdoll } = world.place()
-  const told = heard(ragdoll)
-  world.run(2)
-  ragdoll.mode = 'active'
-  world.run(30)
+  const { world, ragdoll, told } = await standing()
   const stood = maxOf(soles(ragdoll))
-  shove(ragdoll, [0, 0, -1], STEP)
+  shove(ragdoll, [0, 0, -1], STEPS_ONCE)
   for (let f = 0; f < 60 && !told.includes('stumbled'); f++) world.run(1)
   assert.ok(told.includes('stumbled'), `it stepped (${told})`)
   // Its steps over, it stands.
@@ -73,16 +52,8 @@ test('on flat ground, a step lands its sole as high over the ground as it stood'
 
 test('stepping off a kerb, the foot comes down as high over the road below as it stood on the kerb', async () => {
   const world = await ragdollWorld()
-  const kerb = new Mesh(box(2, KERB, 1.6), new Material('meshStandard'))
-  kerb.position.set(0, KERB / 2, EDGE + 0.8)
-  kerb.physics = 'static'
-  world.scene.add(kerb)
-  const { ragdoll, model } = world.place()
-  model.position.y = KERB
-  const told = heard(ragdoll)
-  world.run(2)
-  ragdoll.mode = 'active'
-  world.run(30)
+  block(world, [2, KERB, 1.6], [0, KERB / 2, EDGE + 0.8])
+  const { ragdoll, told } = await standing({ world, at: [0, KERB, 0] })
   const stood = maxOf(soles(ragdoll)) - KERB
   shove(ragdoll, [0, 0, -1], OFF)
   // While it keeps its balance: a fall brings any foot down.
@@ -100,17 +71,10 @@ test('stepping off a kerb, the foot comes down as high over the road below as it
 
 test('pushed toward a wall too high to step on, its step goes level: no foot is lifted up the wall', async () => {
   const world = await ragdollWorld()
-  const wall = new Mesh(box(2, WALL, 0.4), new Material('meshStandard'))
-  wall.position.set(0, WALL / 2, FACE - 0.2)
-  wall.physics = 'static'
-  world.scene.add(wall)
-  const { ragdoll } = world.place()
-  const told = heard(ragdoll)
-  world.run(2)
-  ragdoll.mode = 'active'
-  world.run(30)
+  block(world, [2, WALL, 0.4], [0, WALL / 2, FACE - 0.2])
+  const { ragdoll, told } = await standing({ world })
   const stood = maxOf(soles(ragdoll))
-  shove(ragdoll, [0, 0, -1], STEP)
+  shove(ragdoll, [0, 0, -1], STEPS_ONCE)
   let highest = stood
   for (let f = 0; f < 90 && !told.includes('lostBalance'); f++) {
     world.run(1)

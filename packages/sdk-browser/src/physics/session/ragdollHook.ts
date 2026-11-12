@@ -19,8 +19,10 @@ export interface SessionRagdolls {
     eye: ArrayLike<number>,
     reach: number,
   ): boolean
-  /** A tick's ragdoll states, after `steps` fixed steps; whether one moved. */
-  receive(records: TickRecords | null, steps: number): boolean
+  /** A tick's ragdoll states, after `steps` fixed steps, the tick having `heard` the page's first
+   *  waking messages (`PhysicsResults.heard`): what a ragdoll asked in a later one it does not
+   *  answer. Whether one moved. */
+  receive(records: TickRecords | null, steps: number, heard: number): boolean
   /** The worker refused or lost the bodies of these engine ids: a ragdoll of theirs is made again.
    */
   refused(ids: readonly number[]): void

@@ -8,17 +8,8 @@ import assert from 'node:assert/strict'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type { RagdollTuningPatch } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
-import {
-  block,
-  FRONT,
-  made,
-  minus,
-  personJoints,
-  STEP,
-  tipOf,
-  tune,
-} from './ragdollBehaviour.fixture.ts'
+import { mean } from '../../../../math/src/scalar/quantile.ts'
+import { FRONT, minus, STEP, tipOf } from './ragdollBehaviour.fixture.ts'
 import {
   AHEAD,
   armsForward,
@@ -28,18 +19,19 @@ import {
   jointOf,
   n,
   rankOf,
-  reader,
   wrap,
 } from './ragdollBehaviourBody.fixture.ts'
-import { edgeBody, edgeWindow } from './ragdollEdgeWindow.fixture.ts'
+import { heldShove } from './ragdollEdgeWindow.fixture.ts'
+import { standingBody } from './ragdollBehaviourShot.fixture.ts'
+import { ledge } from './ragdollBehaviourStand.fixture.ts'
 import type { Ragdoll, RagdollReflexes } from './ragdollTypes.ts'
 import { shove } from './ragdollReflexes.fixture.ts'
 
-/** The platform's top and its edge ahead of the soles, as `ragdollBehaviourTeeter.test.ts` has
- *  them; a shove past what a body of its build holds there, N·s (`edgeWindow`): it teeters some
- *  0.4 s on two quick steps drawn back to the edge, then goes over. */
+/** The platform's top and its edge ahead of the soles, m; a shove past what a body of its build
+ *  holds there, N·s (`edgeWindow`): it teeters some 0.4 s on two quick steps drawn back to the
+ *  edge, then goes over. */
 const TOP = 2
-const EDGE = -0.25
+const EDGE = 0.25
 const HARD = 60
 /** Seconds the circling takes to come (`ragdollBalance.cpp` CIRCLE_RISE). */
 const CIRCLE_RISE = 0.2
@@ -56,11 +48,7 @@ const START_STRAY = 0.5
 const WATCHED = 0.6
 
 /** The middle of the shoves `ragdoll` holds teetering at the edge, N·s (`edgeWindow`). */
-function held(ragdoll: Ragdoll) {
-  const { middle } = edgeWindow(edgeBody(ragdoll), -EDGE)
-  assert.ok(middle !== undefined, 'a shove it holds at the edge')
-  return middle
-}
+const held = (ragdoll: Ragdoll) => heldShove(ragdoll, EDGE)
 
 /**
  * The humanoid on a platform `TOP` high, its edge `EDGE` ahead, reflexes `reflexes` over the
@@ -75,14 +63,15 @@ async function atLedge(
   push: (ragdoll: Ragdoll) => number,
   animate?: (model: Parameters<typeof armsForward>[0]) => () => void,
 ) {
-  const world = await ragdollWorld()
-  block(world, [4, TOP, 4], [0, TOP / 2, EDGE + 2])
-  const { ragdoll, model, id } = made(world, [0, TOP, 0], { asset: personJoints })
-  tune(world, id, tuning)
-  ragdoll.reflexes = { getUp: 0, ...reflexes }
-  ragdoll.mode = 'active'
-  const arms = animate?.(model)
-  const run = reader(world, id)
+  const body = await standingBody({
+    at: [0, TOP, 0],
+    scene: (world) => void ledge(world, TOP, FRONT, EDGE),
+    tuning,
+    reflexes,
+    animate,
+    settle: 0,
+  })
+  const { ragdoll, run, animate: arms } = body
   const lowers = [rankOf(ragdoll, 'lowerArm', -1), rankOf(ragdoll, 'lowerArm', 1)]
   const uppers = [rankOf(ragdoll, 'upperArm', -1), rankOf(ragdoll, 'upperArm', 1)]
   const read = () => {
@@ -135,10 +124,7 @@ test('teetering, the circle begins at the angle its arms stand at: held forward,
     (model) => armsForward(model, DOWN, AHEAD),
   )
   assert.ok(began !== undefined, 'it teetered at the edge')
-  const stood = [0, 1].map((s) => {
-    const angles = settle.slice(-10).map((frame) => frame.angles[s])
-    return angles.reduce((sum, angle) => sum + angle, 0) / angles.length
-  })
+  const stood = [0, 1].map((s) => mean(settle.slice(-10).map((frame) => frame.angles[s])))
   const watched = frames
     .slice(began, began + Math.round(WATCHED / STEP))
     .filter((frame) => frame.teetering)

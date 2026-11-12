@@ -45,6 +45,9 @@ JPH::ValidateResult validateTerrain(const JPH::Body &a, const JPH::SubShapeID &s
 /// material's on a height field, where it names one, else the body's own.
 float frictionAt(const JPH::Body &body, const JPH::SubShapeID &id);
 float restitutionAt(const JPH::Body &body, const JPH::SubShapeID &id);
+/// The friction two materials of frictions `a` and `b` meet at: the mean of theirs, the world's
+/// rule for every contact (`world.cpp`) and a ragdoll sole's grip on its ground alike.
+inline float combinedFriction(float a, float b) { return 0.5f * (a + b); }
 
 /// The closest hit of `ray` through what `blocks` and `ignored` let it meet, on either face of a
 /// mesh's or a field's triangles, holes passed through.

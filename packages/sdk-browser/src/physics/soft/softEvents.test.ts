@@ -75,13 +75,14 @@ test('a soft body removed while it touches sends its leave, and a sensor lets it
     step(jolt, writer.take()).some((e) => e[0] === EVENT.end && e[1] + e[2] === CLOTH + BOX),
     'removed, its leave is sent',
   )
-  // A sensor box across the cloth's fall: an enter with no impulse, and the cloth reaches the floor.
+  // A sensor box across the cloth's fall: an overlap's enter with no impulse — no real touch —, and
+  // the cloth reaches the floor.
   const through = await softWorld()
   const add = new CommandWriter()
   add.add(body(BOX, 0, 0.5, 0.3, FLAG.sensor | FLAG.events))
   through.step(add.take(), 0)
   const record = flatCloth(through, 1, [], false)
-  const sensed = until(through, EVENT.begin, CLOTH, BOX)
+  const sensed = until(through, EVENT.overlap, CLOTH, BOX)
   assert.ok(sensed && sensed[3] === 0, `the sensor hears it: ${sensed}`)
   // Laid flat, the cloth's own −z is the world's down: it fell its metre to the floor.
   assert.ok(at(settle(through, record, 2), 60)[2] < -0.95, 'it falls through the sensor')

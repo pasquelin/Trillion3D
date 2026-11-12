@@ -9,8 +9,16 @@ import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ra
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { centreOf, FRONT, pointOf, STEP, tipOf } from './ragdollBehaviour.fixture.ts'
 import { at, DEG, deg, n, rankOf, tuned } from './ragdollBehaviourBody.fixture.ts'
-import { CHEST_FRONT, FROM_FRONT, kneeling, trunkTilt } from './ragdollBehaviourKneel.fixture.ts'
-import { after, fire, shotBody } from './ragdollBehaviourShot.fixture.ts'
+import { kneeling, trunkTilt } from './ragdollBehaviourKneel.fixture.ts'
+import {
+  after,
+  ARMS_OFF,
+  CHEST_FRONT,
+  fire,
+  FROM_FRONT,
+  shotBody,
+  SPINE_FRONT,
+} from './ragdollBehaviourShot.fixture.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** Frames on its knees before it is pushed or let go. */
@@ -121,8 +129,6 @@ test('its time on its knees up, it goes limp there: the hand it pressed on the w
   )
 })
 
-/** The fall's reflexes that pose the arms, off. */
-const ARMS_OFF = { brace: 0, protectHead: 0, windmill: 0 }
 /** Seconds it is followed falling on, at most, and how far its forearms' tips may stand from a
  *  body made limp there with its arm reflexes off, metres. */
 const FALL_ON = 1.5
@@ -189,8 +195,6 @@ test('its time on its knees up, an arm the page aims falls on limp too: its hand
   )
 })
 
-/** The belly's front, in the spine's bone frame. */
-const SPINE_FRONT = [0, 0.1, -0.11]
 /** When the fold is read, s after the bullet, and the least lean then: the stoop and half the
  *  gut shot's fold (`shot.kneelStoop` + `shot.gutsBend` / 2, 30° at the defaults) on its way. */
 const FOLD_READ = 0.8

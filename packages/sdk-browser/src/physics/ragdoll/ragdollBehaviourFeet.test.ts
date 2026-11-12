@@ -7,7 +7,7 @@
 // is stepped down and up onto; pushed over, the feet end on the ground and never through it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
@@ -18,46 +18,15 @@ import {
   HUMANOID,
   lowestOf,
   made,
-  personJoints,
   STEP,
   type World,
 } from './ragdollBehaviour.fixture.ts'
-import { at, n, reader } from './ragdollBehaviourBody.fixture.ts'
+import { SETTLE } from './ragdollBehaviourBodies.fixture.ts'
+import { at, frames, n, reader } from './ragdollBehaviourBody.fixture.ts'
 import { flatGap, massOf, solesOf, stepsOf, tiltOf } from './ragdollBehaviourStand.fixture.ts'
-import { FOOTED, withFeet } from './ragdollFeet.fixture.ts'
-import type { RagdollReflexes } from './ragdollTypes.ts'
+import { ON_FEET, shod, standingBody } from './ragdollBehaviourShot.fixture.ts'
+import { FOOTED } from './ragdollFeet.fixture.ts'
 import { shove } from './ragdollReflexes.fixture.ts'
-
-/** The humanoid on feet, with a person's joints. */
-const shod = (asset: RagdollAsset) => withFeet(personJoints(asset))
-/** Frames it settles before anything is asked of it. */
-const SETTLE = 30
-const max = (values: readonly number[]) => values.reduce((m, v) => Math.max(m, v), -Infinity)
-
-/**
- * The humanoid with its soles `at`, on feet (`shod`, tuned for `FOOTED`) or on its calves' ends
- * (`personJoints`, tuned for `HUMANOID`), in a world `scene` builds first, active with `reflexes`
- * over the defaults, its get-up off, settled `SETTLE` frames.
- */
-async function standing(
-  feet: boolean,
-  at: readonly number[] = [0, 0, 0],
-  scene?: (world: World) => void,
-  reflexes: Partial<RagdollReflexes> = {},
-) {
-  const world = await ragdollWorld()
-  scene?.(world)
-  const { ragdoll, id } = made(
-    world,
-    at,
-    feet ? { asset: shod, measures: FOOTED } : { asset: personJoints },
-  )
-  ragdoll.reflexes = { getUp: 0, ...reflexes }
-  ragdoll.mode = 'active'
-  const run = reader(world, id)
-  run.run(SETTLE)
-  return { ragdoll, run }
-}
 
 /** Seconds it stands; seconds its feet are given to settle before they are read. */
 const STAND = 3
@@ -84,7 +53,7 @@ test('on its feet, it stands 3 s still: no step, no fall, its pelvis within 2 cm
   const places: Vector3[] = []
   let tilt = 0,
     off = 0
-  run.run(Math.round(STAND / STEP), (frame) => {
+  run.run(frames(STAND), (frame) => {
     if (frame * STEP < FLAT_FROM) return
     places.push(ragdoll.parts[0].position.clone())
     for (const k of feet) {
@@ -93,7 +62,7 @@ test('on its feet, it stands 3 s still: no step, no fall, its pelvis within 2 cm
     }
   })
   const aside = flatGap(places[0], model.position)
-  const wander = max(places.map((place) => flatGap(place, places[0])))
+  const wander = maxOf(places.map((place) => flatGap(place, places[0])))
   const told = `its pelvis stood ${n(aside)} m from its model's place and wandered ${n(wander)} m from there; its feet ${n(tilt)} rad from level and ${n(off)} m from the ground at most; stumbled ${at(run.rose.get(S.stumbling))}, fell ${at(run.rose.get(S.fallen))}`
   assert.ok(!run.rose.has(S.stumbling), `no step: ${told}`)
   assert.ok(!run.rose.has(S.fallen), `no fall: ${told}`)
@@ -115,17 +84,17 @@ const BACK = 0.03
 const BACK_TIME = 2
 
 test("a shove that steps the humanoid on its shins' ends is caught on the toes of the one on feet: no step, back in place within 2 s", async () => {
-  const bare = await standing(false)
+  const bare = await standingBody()
   const push = TOES_SPEED * HUMANOID.leg * massOf(bare.ragdoll)
   shove(bare.ragdoll, FRONT, push)
-  bare.run.run(Math.round(1 / STEP))
+  bare.run.run(frames(1))
   assert.ok(bare.run.rose.has(S.stumbling), `${n(push)} N·s steps the humanoid with no feet`)
-  const { ragdoll, run } = await standing(true)
+  const { ragdoll, run } = await standingBody(ON_FEET)
   const place = ragdoll.parts[0].position.clone()
   const away = () => flatGap(ragdoll.parts[0].position, place)
   shove(ragdoll, FRONT, push)
   let farthest = 0
-  run.run(Math.round(BACK_TIME / STEP), () => {
+  run.run(frames(BACK_TIME), () => {
     farthest = Math.max(farthest, away())
   })
   const back = away()
@@ -146,14 +115,14 @@ const SLIDE = 0.01
 const PLANTED = 0.5
 
 test('shoved harder, it takes one step: the stepping foot lands flat, and no planted foot slides', async () => {
-  const { ragdoll, run } = await standing(true)
+  const { ragdoll, run } = await standingBody(ON_FEET)
   const feet = stepsOf(ragdoll, 0)
-  const frames: { tilts: number[]; places: Vector3[] }[] = []
+  const kept: { tilts: number[]; places: Vector3[] }[] = []
   shove(ragdoll, FRONT, STEP_SPEED * FOOTED.leg * massOf(ragdoll))
-  run.run(Math.round(2 / STEP), (frame) => {
-    // Each step's frames are counted as `frames`' indices.
+  run.run(frames(2), (frame) => {
+    // Each step's frames are counted as `kept`'s indices.
     feet.read(frame - SETTLE - 1)
-    frames.push({
+    kept.push({
       tilts: feet.soles.map((k) => tiltOf(ragdoll, k)),
       places: feet.soles.map((k) => centreOf(ragdoll, k)),
     })
@@ -164,15 +133,15 @@ test('shoved harder, it takes one step: the stepping foot lands flat, and no pla
   const [step] = feet.steps
   assert.ok(step.down !== undefined, `its foot came down: ${told}`)
   const s = feet.soles.indexOf(step.sole)
-  const landing = frames.slice(step.down, step.down + Math.round(LANDING / STEP) + 1)
-  const tilt = max(landing.map((frame) => frame.tilts[s]))
+  const landing = kept.slice(step.down, step.down + frames(LANDING) + 1)
+  const tilt = maxOf(landing.map((frame) => frame.tilts[s]))
   assert.ok(tilt <= LANDS_FLAT, `it landed within ${LANDS_FLAT} rad of level (${n(tilt)}): ${told}`)
-  const planted = frames.slice(step.down, step.down + Math.round(PLANTED / STEP) + 1)
+  const planted = kept.slice(step.down, step.down + frames(PLANTED) + 1)
   const slid = feet.soles.map((_, j) =>
-    max(planted.map((frame) => flatGap(frame.places[j], planted[0].places[j]))),
+    maxOf(planted.map((frame) => flatGap(frame.places[j], planted[0].places[j]))),
   )
   assert.ok(
-    max(slid) <= SLIDE,
+    maxOf(slid) <= SLIDE,
     `its feet slid ${slid.map((d) => n(d)).join(', ')} m over ${PLANTED} s after it landed: ${told}`,
   )
 })
@@ -190,10 +159,10 @@ test('shoved at a kerb, it steps down it and up one: the stepping foot ends on t
     // Down: the ground it stands on is the kerb. Up: the kerb is ahead.
     const kerb = (world: World) =>
       void block(world, [4, KERB, 4], [0, KERB / 2, down ? KERB_EDGE + 2 : KERB_EDGE - 2])
-    const { ragdoll, run } = await standing(true, [0, from, 0], kerb)
+    const { ragdoll, run } = await standingBody({ ...ON_FEET, at: [0, from, 0], scene: kerb })
     const feet = stepsOf(ragdoll, from)
     shove(ragdoll, FRONT, STEP_SPEED * FOOTED.leg * massOf(ragdoll))
-    run.run(Math.round(KERB_RUN / STEP), (frame) => feet.read(frame))
+    run.run(frames(KERB_RUN), (frame) => feet.read(frame))
     const name = down ? 'down' : 'up'
     const [step] = feet.steps
     assert.ok(step, `${name}: it stepped (lost ${at(run.rose.get(S.lost))})`)
@@ -217,10 +186,10 @@ const FEET_DOWN = 0.03
 const UNDER = 0.03
 
 test('pushed over forward, bracing, it falls and rests with its feet on the ground, no part ever 3 cm under it', async () => {
-  const { ragdoll, run } = await standing(true, [0, 0, 0], undefined, { brace: 1 })
+  const { ragdoll, run } = await standingBody({ ...ON_FEET, reflexes: { brace: 1 } })
   shove(ragdoll, FRONT, OVER)
   let deepest = Infinity
-  run.run(Math.round(FALL_RUN / STEP), () => {
+  run.run(frames(FALL_RUN), () => {
     for (let k = 0; k < ragdoll.parts.length; k++) deepest = Math.min(deepest, lowestOf(ragdoll, k))
   })
   const feet = solesOf(ragdoll).map((k) => lowestOf(ragdoll, k))

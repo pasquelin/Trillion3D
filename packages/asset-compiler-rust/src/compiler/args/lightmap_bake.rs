@@ -8,7 +8,7 @@
 //! A job naming no bake compiles as before, its cache key unchanged. Read and checked here once;
 //! what does not read is the job's refusal (`INVALID_OPTIONS`, `validate_compile_options`).
 use super::name_match::present;
-use super::reader::number;
+use super::reader::{number, whole};
 use crate::compiler::validate::OPTIONS;
 use crate::volumetric_lightmap::bake::abi::*;
 use crate::volumetric_lightmap::bake::{BakeSettings, SkySettings};
@@ -21,16 +21,6 @@ use serde_json::{Map, Value};
 pub struct LightmapBakeOptions {
     settings: Option<BakeSettings>,
     identity: Option<Value>,
-}
-
-/// A whole number setting within its range.
-fn whole(map: &Map<String, Value>, key: &str, range: (u32, u32), into: &mut u32) -> Result<()> {
-    if let Some(value) = present(map.get(key)) {
-        let takes = format!("a whole number from {} to {}", range.0, range.1);
-        let bounds = (i64::from(range.0), i64::from(range.1));
-        *into = OPTIONS.whole(value, key, bounds, &takes)? as u32;
-    }
-    Ok(())
 }
 
 /// The boxes of `volumes`: each a lower then an upper corner, three finite numbers each, the

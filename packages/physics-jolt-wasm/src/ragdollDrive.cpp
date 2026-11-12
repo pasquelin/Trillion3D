@@ -5,13 +5,15 @@
 // strength of its muscle, a share of what its subtree weighs —, and held toward its target in the
 // world by its velocities (the world-space drive of Unreal's physical animation, its
 // `bIsLocalSimulation` off): a hit moves it, the hold brings it back.
-#include "ragdoll.h"
+#include "ragdollArms.h"
+#include "ragdollStep.h"
 
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Constraints/SwingTwistConstraint.h>
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 using namespace JPH;
 
@@ -23,22 +25,19 @@ uint32_t driveVisits = 0;
 
 namespace {
 
-/// A hold of 1 springs a part back toward its target at this frequency, Hz, critically damped,
-/// and carries its whole weight: a held part does not sag, and a hit of 5 m/s moves it some 10 cm.
-constexpr float HOLD_HZ = 3.0f;
-
-/// Turns the motors of the joint of `part` (the constraint `joint`) toward its drive: a muscle of
-/// strength 1 a spring of `hertz`, its damping ratio `damping` (`RAGDOLL_TUNING`'s `muscle`), its
-/// torque at most `MUSCLE_LOADS` of its load.
-void driveJoint(SwingTwistConstraint &joint, const RagdollPartState &part, float hertz, float damping, float dt) {
-  if (part.driveMuscle <= 0 || part.driveKinematic) {
+/// Turns the motors of the joint of `part` (the constraint `joint`) of `rig` toward its drive: a
+/// muscle of strength 1 a spring of `muscle.frequency`, its damping ratio `muscle.damping`, no
+/// stiffer than a step resolves (`stiffestHz`), its torque at most `muscle.loads` of its load; slack
+/// — no muscle, or moved by the animation —, off (`RagdollPartState::motors`).
+void driveJoint(SwingTwistConstraint &joint, RagdollPartState &part, const Rig &rig, float dt) {
+  part.motors = part.driveMuscle > 0 && !part.driveKinematic;
+  if (!part.motors) {
     joint.SetSwingMotorState(EMotorState::Off);
     joint.SetTwistMotorState(EMotorState::Off);
     return;
   }
-  // A spring stays below a quarter of the step's rate: stiffer, it would only ring.
-  hertz = std::min(hertz * part.driveMuscle, 0.25f / dt);
-  float torque = part.driveMuscle * MUSCLE_LOADS * part.load;
+  float hertz = std::min(rig.tuned[TUNE_MUSCLE_FREQUENCY] * part.driveMuscle, stiffestHz(dt)), damping = rig.tuned[TUNE_MUSCLE_DAMPING];
+  float torque = torqueAt(rig, part, part.driveMuscle);
   for (MotorSettings *motor : {&joint.GetSwingMotorSettings(), &joint.GetTwistMotorSettings()}) {
     motor->mSpringSettings = SpringSettings(ESpringMode::FrequencyAndDamping, hertz, damping);
     motor->SetTorqueLimit(torque);
@@ -64,17 +63,20 @@ struct Target {
 };
 
 /// Holds `body` toward `target` over a step of `dt`: a spring on its centre of mass and on its
-/// turn, its stiffness `hold`, the target's own motion followed; the gravity of the step taken off
-/// by `carry`, the share of its weight held.
-void holdBody(Body &body, const Target &target, float hold, float carry, float dt, Vec3 gravity) {
-  float omega = 2 * JPH_PI * HOLD_HZ * hold;
+/// turn, critically damped, `hertz` at a `hold` of 1 (`muscle.hold`: a held part does not sag, and
+/// a hit of 5 m/s moves it some 10 cm at 3 Hz), the target's own motion followed; the gravity of the
+/// step taken off by `carry`, the share of its weight held. What the ground's push gives it over the
+/// step, `pushed` m/s — a force the world integrates after it (`pushOffGround`) — is a speed it moves
+/// at over the step all the same: its damping takes its share of it, as of any speed it moves at.
+void holdBody(Body &body, const Target &target, float hertz, float hold, float carry, float dt, Vec3 gravity, Vec3 pushed) {
+  float omega = 2 * JPH_PI * hertz * hold;
   Vec3 centre = body.GetShape()->GetCenterOfMass();
   Vec3 to = target.at + target.atTurn * centre, before = target.before + target.beforeTurn * centre;
   Vec3 error = to - Vec3(body.GetCenterOfMassPosition()), follow = (to - before) / dt;
   Vec3 turn = (target.atTurn * body.GetRotation().Conjugated()).Normalized().GetAngularVelocity(1.0f);
   Vec3 spin = (target.atTurn * target.beforeTurn.Conjugated()).Normalized().GetAngularVelocity(dt);
   Vec3 v = body.GetLinearVelocity(), w = body.GetAngularVelocity();
-  body.SetLinearVelocityClamped(v + springStep(error, v, follow, omega, dt) - carry * gravity * dt);
+  body.SetLinearVelocityClamped(v + springStep(error, v + pushed, follow, omega, dt) - carry * gravity * dt);
   body.SetAngularVelocityClamped(w + springStep(turn, w, spin, omega, dt));
 }
 
@@ -83,7 +85,8 @@ void holdBody(Body &body, const Target &target, float hold, float carry, float d
 /// now, as stiffly as the part is held, its weight borne as the part's own. A hand held alone would
 /// swing a weapon many times its turning weight about the wrist rather than turn it. A weapon both
 /// hands aim is held once: by the right hand, by the left where the right's end is not held — its
-/// hold 0, or moved kinematic.
+/// hold 0, or moved kinematic. A weapon weighs as the world's `gravity` pulls it, whatever its body
+/// is left of its own weight (`Acts::weigh`).
 void holdWeapons(const Rig &rig, float dt, Vec3 gravity) {
   const Targets &t = rig.reflexes.targets;
   const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
@@ -109,17 +112,70 @@ void holdWeapons(const Rig &rig, float dt, Vec3 gravity) {
     Vec3 on = into * (Vec3(body.GetPosition()) - part.now);
     Target target{part.aim + part.aimTurn * on, part.aimBefore + part.aimBeforeTurn * on,
                   (part.aimTurn * turn).Normalized(), (part.aimBeforeTurn * turn).Normalized()};
-    holdBody(body, target, part.driveHold, part.carry, dt, gravity * body.GetMotionProperties()->GetGravityFactor());
+    holdBody(body, target, rig.tuned[TUNE_MUSCLE_HOLD], part.driveHold, part.carry, dt, gravity * body.GetMotionProperties()->GetGravityFactor(),
+             Vec3::sZero());
+  }
+}
+
+/// What the holds of a body in the air gave its parts at a step (`applyDrive`), about `origin` — its
+/// centre of mass as the step began (`Reflexes::own`): near them all, no world coordinate summed
+/// —: their momentum and angular momentum, their mass, its moment about the origin, and their
+/// turning inertia there, kg·m².
+struct Given {
+  Vec3 origin, momentum = Vec3::sZero(), turning = Vec3::sZero(), moment = Vec3::sZero();
+  Mat44 inertia = Mat44::sZero();
+  float mass = 0;
+};
+
+/// Counts in `given` what a hold gave `body`, of `mass`, that moved at `was` and turned at `spun`
+/// before it: its momentum, and its angular momentum — its centre's about the origin and its own.
+void count(Given &given, const Body &body, float mass, Vec3 was, Vec3 spun) {
+  Vec3 at = Vec3(body.GetCenterOfMassPosition()) - given.origin, pushed = (body.GetLinearVelocity() - was) * mass;
+  // Its own turning inertia in the world, R·I·Rᵀ, R its principal axes as it stands now.
+  const MotionProperties &motion = *body.GetMotionProperties();
+  Mat44 axes = Mat44::sRotation(body.GetRotation() * motion.GetInertiaRotation());
+  Mat44 own = axes.Multiply3x3(Mat44::sScale(motion.GetInverseInertiaDiagonal().Reciprocal())).Multiply3x3RightTransposed(axes);
+  given.momentum += pushed;
+  given.turning += at.Cross(pushed) + own.Multiply3x3(body.GetAngularVelocity() - spun);
+  given.moment += at * mass;
+  given.inertia += own + (Mat44::sScale(at.LengthSq()) - Mat44::sOuterProduct(at, at)) * mass;
+  given.mass += mass;
+}
+
+/// Takes back from the parts of `rig` it counted — those held, awake — what `given` says the holds
+/// gave them together: each part's velocity changed as one rigid body's moving and turning about
+/// their centre would be, by the momentum they were given over their mass and the angular momentum
+/// about their centre over their turning inertia there. They leave the body's momentum and its
+/// angular momentum as the step found them, the shape the holds gave it kept: in the air its own
+/// muscles move its limbs, never its whole.
+void takeBack(Rig &rig, const Given &given) {
+  const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
+  Vec3 centre = given.moment / given.mass, back = given.momentum / -given.mass;
+  Vec3 turning = given.turning - centre.Cross(given.momentum);
+  Mat44 about = given.inertia - (Mat44::sScale(centre.LengthSq()) - Mat44::sOuterProduct(centre, centre)) * given.mass, inverse;
+  // A sum of bodies' inertias is never singular: what a degenerate one leaves is the turn untaken.
+  Vec3 turn = inverse.SetInversed3x3(about) ? -inverse.Multiply3x3(turning) : Vec3::sZero();
+  for (size_t i = 0; i < rig.parts.size(); ++i) {
+    if (rig.parts[i].driveHold <= 0) continue;
+    BodyLockWrite lock(locks, rig.ragdoll->GetBodyID(int(i)));
+    if (!lock.Succeeded() || !lock.GetBody().IsActive()) continue;
+    Body &body = lock.GetBody();
+    Vec3 at = Vec3(body.GetCenterOfMassPosition()) - given.origin - centre;
+    body.SetLinearVelocityClamped(body.GetLinearVelocity() + back + turn.Cross(at));
+    body.SetAngularVelocityClamped(body.GetAngularVelocity() + turn);
   }
 }
 
 }  // namespace
 
 void stepTargets(Rig &rig) {
+  // Its targets still since the step before, each `before` stands on its `at` already.
+  if (!rig.left && !rig.stepped) return;
   for (RagdollPartState &part : rig.parts) {
     part.before = part.at;
     part.beforeTurn = part.atTurn;
   }
+  rig.stepped = rig.left != 0;
   if (!rig.left) return;
   float share = 1.0f / float(rig.left--);
   for (RagdollPartState &part : rig.parts) {
@@ -133,10 +189,12 @@ void stepTargets(Rig &rig) {
 void followPose(Rig &rig, float) {
   bool limp = rig.mode == RAGDOLL_LIMP, animated = rig.mode == RAGDOLL_ANIMATED;
   for (RagdollPartState &part : rig.parts) {
-    part.driveKinematic = animated || (!limp && part.kinematic);
+    // A part torn off is a free body (`ragdollTear.cpp`): never the animation's.
+    part.driveKinematic = !part.torn && (animated || (!limp && part.kinematic));
     part.driveMuscle = limp ? 0.0f : part.muscle;
     part.driveHold = limp ? 0.0f : part.hold;
-    if (part.parent >= 0) part.local = (rig.parts[part.parent].atTurn.Conjugated() * part.atTurn).Normalized();
+    // Animated, no motor of its runs: none reads its target.
+    if (part.parent >= 0 && !animated) rebase(rig, part);
   }
 }
 
@@ -145,23 +203,28 @@ void applyDrive(Rig &rig, float dt) {
   World &w = world();
   BodyInterface &bodies = w.system->GetBodyInterfaceNoLock();
   const BodyLockInterfaceNoLock &locks = w.system->GetBodyLockInterfaceNoLock();
-  Vec3 gravity = w.system->GetGravity();
-  // What its holds carry is the share of its weight an act leaves it (`Acts::weigh`).
-  if (rig.reflexes.acts.live) gravity *= rig.reflexes.acts.weigh;
-  float hertz = rig.tuned[TUNE_MUSCLE_FREQUENCY], damping = rig.tuned[TUNE_MUSCLE_DAMPING];
-  // Balancing with no sole down, nothing pushes it: what its holds give its parts together is
-  // counted, and taken back from them all (`Reflexes::aloft`) — a part the animation moves holds
-  // the body to it, and nothing is taken back.
+  // What its holds carry — the share of its weight an act leaves it (`gravityOn`) — and how stiffly
+  // (`muscle.hold`), and what the ground's push gives the parts it moves over the step, held to the
+  // reflexes' aims (`Reflexes::pushed`), read at its first part held: a rig no hold drives reads none.
+  Vec3 gravity = Vec3::sZero(), pushed = Vec3::sZero();
+  float hertz = 0;
+  bool weighed = false;
+  // Balancing with no sole down, nothing pushes it nor turns it: what its holds give its parts
+  // together — their momentum and their angular momentum — is counted, and taken back from them
+  // all (`Reflexes::aloft`, `takeBack`) — a part the animation moves holds the body to it, and
+  // nothing is taken back. Falling or lying, no part is held: nothing to take back.
   auto moved = [](const RagdollPartState &part) { return part.driveKinematic; };
   bool aloft = rig.aimed && rig.reflexes.aloft && std::none_of(rig.parts.begin(), rig.parts.end(), moved);
-  Vec3 given = Vec3::sZero();
-  float held = 0;
+  std::optional<Given> given;
+  if (aloft) given.emplace(Given{rig.reflexes.own});
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     RagdollPartState &part = rig.parts[i];
     BodyID id = rig.ragdoll->GetBodyID(int(i));
     EMotionType type = part.driveKinematic ? EMotionType::Kinematic : EMotionType::Dynamic;
     if (part.motion != type) bodies.SetMotionType(id, part.motion = type, EActivation::Activate);
-    if (part.constraint) driveJoint(*part.constraint, part, hertz, damping, dt);
+    // A slack joint whose motors are off already is left as it is.
+    bool slack = part.driveMuscle <= 0 || part.driveKinematic;
+    if (part.constraint && (!slack || part.motors)) driveJoint(*part.constraint, part, rig, dt);
     if (part.driveKinematic) {
       // Aimed, it moves with the reflexes' pose; else with the animation's, while it moves.
       if (rig.aimed) bodies.MoveKinematic(id, RVec3(part.aim), part.aimTurn, dt);
@@ -174,21 +237,23 @@ void applyDrive(Rig &rig, float dt) {
     BodyLockWrite lock(locks, id);
     if (!lock.Succeeded() || !lock.GetBody().IsActive()) continue;
     // The reflexes' aim, else the animation's target, the hold carrying its share of the weight.
-    Vec3 was = aloft ? lock.GetBody().GetLinearVelocity() : Vec3::sZero();
+    Body &body = lock.GetBody();
+    if (!weighed) {
+      gravity = gravityOn(rig);
+      hertz = rig.tuned[TUNE_MUSCLE_HOLD];
+      if (rig.aimed) pushed = rig.reflexes.pushed * dt;
+      weighed = true;
+    }
+    Vec3 was = aloft ? body.GetLinearVelocity() : Vec3::sZero(), spun = aloft ? body.GetAngularVelocity() : Vec3::sZero();
     if (rig.aimed)
-      holdBody(lock.GetBody(), {part.aim, part.aimBefore, part.aimTurn, part.aimBeforeTurn}, part.driveHold, part.carry, dt, gravity);
+      holdBody(body, {part.aim, part.aimBefore, part.aimTurn, part.aimBeforeTurn}, hertz, part.driveHold, part.carry, dt, gravity,
+               fixedPart(rig, int(i)) ? Vec3::sZero() : pushed);
     else
-      holdBody(lock.GetBody(), {part.at, part.before, part.atTurn, part.beforeTurn}, part.driveHold, part.driveHold, dt, gravity);
-    if (!aloft) continue;
-    given += (lock.GetBody().GetLinearVelocity() - was) * part.mass;
-    held += part.mass;
+      holdBody(body, {part.at, part.before, part.atTurn, part.beforeTurn}, hertz, part.driveHold, part.driveHold, dt, gravity, Vec3::sZero());
+    if (given) count(*given, body, part.mass, was, spun);
   }
-  for (size_t i = 0; held > 0 && i < rig.parts.size(); ++i) {
-    if (rig.parts[i].driveHold <= 0) continue;
-    BodyLockWrite lock(locks, rig.ragdoll->GetBodyID(int(i)));
-    if (lock.Succeeded() && lock.GetBody().IsActive()) lock.GetBody().SetLinearVelocity(lock.GetBody().GetLinearVelocity() - given / held);
-  }
-  if (rig.aimed && rig.reflexes.targets.aims) holdWeapons(rig, dt, gravity);
+  if (given && given->mass > 0) takeBack(rig, *given);
+  if (rig.aimed && rig.reflexes.targets.aims) holdWeapons(rig, dt, w.system->GetGravity());
   rig.redrive = false;
   if (rig.moving) --rig.moving;
 }
