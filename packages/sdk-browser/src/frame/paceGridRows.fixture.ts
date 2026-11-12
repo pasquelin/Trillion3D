@@ -118,24 +118,36 @@ async function settledRow(hz: number, cost: number, lead: Lead, variant: 'steady
   return row(headOf(hz, cost, lead, variant), body, breaks, underC(j, hz, cost))
 }
 
-/** One spike among steady costs: it never changes the schedule (rule (e)), which holds (b), (c)
- *  and (d) before it and once its queue drained. */
+/** How long the work one spike of `spike` ms leaves behind a cost of `cost` ms takes to drain, ms:
+ *  at most `spike − cost` of it, and a schedule that changes not (rule (e)) and shows the most
+ *  images that hold (rules (a), (c)) gives each frame of `cost + 1` ms its 1 ms margin to drain. */
+const drainOf = (spike: number, cost: number) =>
+  (Math.max(0, spike - cost) / MARGIN_MS) * (cost + MARGIN_MS)
+
+/** One spike among steady costs: it never changes the schedule (rule (e)) — no turn of the delay
+ *  there and back, the same delays and intervals before and after —, which holds (b), (c) and (d)
+ *  before it and once its queue drained (`drainOf`), judged two seconds. */
 async function spikeRow(hz: number, cost: number, lead: Lead, variant: 'spike 40' | 'spike 100') {
-  const to = EVENT_END_MS - TAIL_MS,
-    shown = display(hz, EVENT_END_MS / 1000),
-    load = loadOf(variant, cost, lead)
-  const { shots, vsyncs, failures } = await play(await createStage(), shown, load)
+  const spike = spikeOf(variant),
+    from = EVENT_MS + spike + DRAIN_MS + drainOf(spike, cost),
+    to = from + 2000,
+    shown = display(hz, (to + TAIL_MS) / 1000)
+  const { shots, vsyncs, failures } = await play(
+    await createStage(),
+    shown,
+    loadOf(variant, cost, lead),
+  )
   const before = judge(shots, vsyncs, SETTLE_MS, EVENT_MS),
-    after = judge(shots, vsyncs, EVENT_MS + spikeOf(variant) + DRAIN_MS, to),
+    after = judge(shots, vsyncs, from, to),
     all = judge(shots, vsyncs, SETTLE_MS, to),
     breaks = [...broken(before, hz, cost, ' before'), ...broken(after, hz, cost, ' after')]
-  if (all.turns > 0) breaks.push('e the schedule turned')
+  if (all.turns > 1) breaks.push('e the schedule turned and back')
   const same =
     keysOf(before.delays) === keysOf(after.delays) &&
     keysOf(before.intervals) === keysOf(after.intervals)
   if (!same) breaks.push('e another schedule after')
   const listed = [...underC(before, hz, cost, ' before'), ...underC(after, hz, cost, ' after')]
-  const body = `before ${shows(before)}; after ${shows(after)}; pace turns ${all.turns}; ${floors(hz, cost)}`
+  const body = `before ${shows(before)}; after, from ${fixed(from - EVENT_MS)} ms past the spike, ${shows(after)}; pace turns ${all.turns}; ${floors(hz, cost)}`
   return row(headOf(hz, cost, lead, variant), body, [...breaks, ...said(failures)], listed)
 }
 

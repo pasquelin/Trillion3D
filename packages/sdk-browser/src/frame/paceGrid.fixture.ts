@@ -1,18 +1,13 @@
 // The frame loop's own code played on a display and one GPU queue that owe nothing to it
-// (`paceGridQueue.fixture.ts`), for the pace grid (`paceGrid*.test.ts`): a runtime reduced to what
-// the loop reads (`loop/hold.fixture.ts` `settledRt`) on the kit's device, presenting into a canvas
-// that counts the textures taken from it, as the slot's own units run it
-// (`loop/holdPresent.test.ts`). At each tick the display gives — as the main thread frees where it
-// is still busy, its timestamp the refresh's; none where it is busy past the next refresh —, the
-// loop runs as the scheduler calls it: its admission, its pace and its slot (`loop/interactiveFrame.ts`
-// `skipsWebgpuFrame`, `holdsWebgpuFrame`), then a frame — the image's entry ticks the main view's
-// scale control as `countMainImage` does on a device with GPU timestamps, its composition asks its
-// target (`render/encoder.ts` `waitsForSlot`), and its submit is the loop's (`loop/slot.ts`
-// `sendImage`, `render/encoder.ts` `submitColorCopy`) once the main thread has spent the load's
-// CPU lead. The scene is none: a frame costs what the load says, its GPU time filed through the
-// scale control as the engine's timer does at a fixed scale — one image in `READER_EVERY` and the
-// one after it, while the pace wants costs (`prepare/timing.ts`, `ScaleControl.pacing`), a refresh
-// after its work ended (the readback mapped).
+// (`paceGridQueue.fixture.ts`), for the pace grid: the kit's settled runtime (`settledRt`) and
+// device, as the slot's units run them (`loop/holdPresent.test.ts`). At each tick the display gives
+// — late as the main thread frees, none once it is busy past the next refresh —, the scheduler's
+// calls: admission, pace and slot (`skipsWebgpuFrame`, `holdsWebgpuFrame`), then a frame — the
+// entry's tick of the scale control (`countMainImage`, GPU timestamps), its target
+// (`waitsForSlot`), the loop's submit (`sendImage`, `submitColorCopy`) once its CPU lead is spent.
+// A frame costs what the load says, its GPU time filed as the engine's timer does at a fixed scale
+// — one image in `READER_EVERY` and the next while the pace wants costs, a refresh after its work.
+// Each canvas texture taken puts on the image the engine's slot names as it takes it (`named`).
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { READER_EVERY } from '../diagnostic/time/gpu/cadence.ts'
@@ -40,37 +35,37 @@ const SIDE = 4
 /** The images whose work may still run on the device, scanned back from the last drawn. */
 const RECENT = 16
 
-/** What the loop asks of the main view's scale control; a pacer that is not the engine's answers
- *  the same calls (`paceGridRows.fixture.ts`). */
-export type Pacer = Pick<
-  ScaleControl,
-  'skips' | 'tick' | 'presentsAfter' | 'refreshMs' | 'pacing' | 'drew' | 'noteCpu' | 'observe'
->
-
 /** What frame `i`, begun at `t` ms, costs: its GPU time and its CPU lead, ms. */
 export type Load = { gpu: (i: number, t: number) => number; lead: (i: number, t: number) => number }
 
-/** The kit's device, its presenter, the display colour and the canvas textures taken; the run the
- *  queue's submits are heard for. */
+/** The kit's device, its presenter and the display colour; the run the queue's submits and the
+ *  canvas's takes are heard for. */
 export type Stage = {
   device: GPUDevice
   presenter: ReturnType<typeof createGpuPresenter>
   image: GPUTexture
-  taken: { count: number }
   heard: { sim?: Sim }
 }
+
+/** What a canvas texture taken puts on the canvas: an image the slot names, the frame's own image
+ *  (`'own'`), or none the slot names (the last image again). */
+type Taken = Shot | 'own' | undefined
 
 type Sim = {
   rt: ReturnType<typeof settledRt>
   stage: Stage
-  pacer: Pacer
+  pacer: ScaleControl
   load: Load
   shots: Shot[]
-  /** The images composed for their slot, not yet on the canvas, oldest first. */
-  waiting: Shot[]
   /** The frame each command buffer was finished from. */
   tags: WeakMap<GPUCommandBuffer, Shot>
   queue: ReturnType<typeof createQueue>
+  /** The canvas textures taken since the last submit, each named (`named`). */
+  takes: Taken[]
+  /** The owed image's due as the phase began (`OwedImage.due`), NaN once its present was heard;
+   *  whether the phase is a frame's (its submit) or a tick's (its slot). */
+  owed: number
+  inFrame: boolean
   /** The GPU times the timer has read and not yet handed over, and when each lands, ms. */
   samples: { at: number; gpu: number }[]
   /** The images put on the canvas in the task under way. */
@@ -78,22 +73,18 @@ type Sim = {
   vsyncs: Float64Array
   failures: string[]
   /** The model's time of the submit under way and its refresh's task; when the main thread is
-   *  free; the canvas textures counted; the last image sampled and the last put on the canvas. */
-  clock: { at: number; task: number; busy: number; seen: number; sampled: number; last?: Shot }
+   *  free; the last image sampled and the last put on the canvas. */
+  clock: { at: number; task: number; busy: number; sampled: number; last?: Shot }
 }
 
-/** A run played: every image drawn, the display's refreshes, what the engine reported failing. */
-type Played = { shots: Shot[]; vsyncs: Float64Array; failures: string[] }
-
-/** The kit's device with a presenter on a counting canvas, its program compiled, the display colour
- *  made, and its queue heard. */
+/** The kit's device with a presenter on a canvas whose every take is named, its program compiled,
+ *  the display colour made, and its queue heard. */
 export async function createStage(): Promise<Stage> {
   installGpuGlobals()
   const { device } = fakeDevice(),
-    taken = { count: 0 },
     heard: Stage['heard'] = {}
   const take = () => {
-    taken.count++
+    if (heard.sim) heard.sim.takes.push(named(heard.sim))
     return { createView: () => ({}) }
   }
   const context = { configure() {}, unconfigure() {}, getCurrentTexture: take }
@@ -109,16 +100,45 @@ export async function createStage(): Promise<Stage> {
     if (heard.sim) heardSubmit(heard.sim, list)
     submit(list)
   }
-  return { device, presenter, image, taken, heard }
+  return { device, presenter, image, heard }
 }
 
-/** A submit the queue takes: a frame's work where one of its buffers is a frame's, its own image
- *  on the canvas with it where a canvas texture was taken since the last submit; else a present on
- *  its own, the image waiting first put on the canvas — or, none waiting, the last put again. */
+/** The owed image's due on the engine's slot record, NaN with none owed. */
+const owedDue = ({ run }: Sim['rt']) => run.owed?.due ?? NaN
+
+/** The image the slot names for a canvas texture taken now: the owed image whose record the slot
+ *  has just cleared to present it (`release`), else at a tick the image whose slot is due
+ *  (`presentDue`, cleared after its present), else the frame's own (its submit takes the canvas). */
+function named(s: Sim): Taken {
+  if (Number.isFinite(s.owed) && owedDue(s.rt) !== s.owed) {
+    const due = s.owed
+    s.owed = NaN
+    return dueOf(s, due)
+  }
+  const { presentDue } = s.rt.run
+  return s.inFrame || !Number.isFinite(presentDue) ? 'own' : dueOf(s, presentDue)
+}
+
+/** The image whose slot was due at `due` ms: the oldest not yet on the canvas, else the last. */
+function dueOf(s: Sim, due: number) {
+  let last: Shot | undefined
+  for (let i = Math.max(0, s.shots.length - RECENT); i < s.shots.length; i++) {
+    const shot = s.shots[i]
+    if (!(Math.abs(shot.due - due) <= 1e-6)) continue
+    if (shot.presents === 0) return shot
+    last = shot
+  }
+  return last
+}
+
+/** A submit the queue takes: a frame's work where one of its buffers is a frame's; where a canvas
+ *  texture was taken since the last submit, the image it was named for put on the canvas — the
+ *  frame's own with its work, or one the slot named —, the last again where none was named. */
 function heardSubmit(s: Sim, buffers: readonly GPUCommandBuffer[]) {
   const { clock } = s,
-    took = s.stage.taken.count > clock.seen
-  clock.seen = s.stage.taken.count
+    took = s.takes.length > 0,
+    name = s.takes[s.takes.length - 1]
+  s.takes.length = 0
   let frame: Shot | undefined
   for (const buffer of buffers) frame = s.tags.get(buffer) ?? frame
   const end = run(s.queue, clock.at, frame ? frame.gpu : took ? PRESENT_MS : 0)
@@ -129,17 +149,15 @@ function heardSubmit(s: Sim, buffers: readonly GPUCommandBuffer[]) {
     if (frame.sampled) s.samples.push({ at: end + periodAt(s.vsyncs, clock.task), gpu: frame.gpu })
   }
   if (!took) return
-  // An image taking the canvas with its own submit leaves every older one waiting unshown.
-  if (frame) s.waiting.length = 0
-  const shot = frame ?? s.waiting.shift() ?? clock.last
+  const shot = (name === 'own' ? frame : name) ?? clock.last
   if (!shot) return
   clock.last = shot
   if (put(s.queue, shot, clock.task, end)) s.handed.push(shot)
 }
 
 /** `load` played on `shown` through the loop, its pace the engine's own (the main view's scale
- *  control) or `pacer`. */
-export async function play(stage: Stage, shown: Display, load: Load, pacer?: Pacer) {
+ *  control) or `pacer`'s. */
+export async function play(stage: Stage, shown: Display, load: Load, pacer?: ScaleControl) {
   const s = simOn(stage, shown, load, pacer),
     timeline = { currentTime: 0 },
     previous = Object.getOwnPropertyDescriptor(globalThis, 'document')
@@ -166,11 +184,11 @@ export async function play(stage: Stage, shown: Display, load: Load, pacer?: Pac
   showAll(s.shots, shown.vsyncs)
   // The device's answers the run's submits left (`countInFlight`) land on its own runtime.
   await new Promise((done) => setImmediate(done))
-  return { shots: s.shots, vsyncs: shown.vsyncs, failures: s.failures } satisfies Played
+  return { shots: s.shots, vsyncs: shown.vsyncs, failures: s.failures }
 }
 
 /** A run on `stage`: a settled runtime of its own presenting through the stage's presenter. */
-function simOn(stage: Stage, shown: Display, load: Load, pacer?: Pacer): Sim {
+function simOn(stage: Stage, shown: Display, load: Load, pacer?: ScaleControl): Sim {
   const rt = settledRt(),
     failures: string[] = []
   Object.assign(rt.gpu, {
@@ -180,23 +198,24 @@ function simOn(stage: Stage, shown: Display, load: Load, pacer?: Pacer): Sim {
   })
   rt.run.imageRevision = 1
   Object.assign(rt.diag, { diagnosticFailure: (code: string) => void failures.push(code) })
-  if (pacer) rt.views.main.scale = pacer as unknown as ScaleControl
+  if (pacer) rt.views.main.scale = pacer
   stage.presenter.forget()
-  const clock = { at: 0, task: 0, busy: -Infinity, seen: stage.taken.count, sampled: -Infinity }
   return {
     rt,
     stage,
-    pacer: rt.views.main.scale as Pacer,
+    pacer: rt.views.main.scale,
     load,
     shots: [],
-    waiting: [],
     tags: new WeakMap(),
     queue: createQueue(),
+    takes: [],
+    owed: NaN,
+    inFrame: false,
     samples: [],
     handed: [],
     vsyncs: shown.vsyncs,
     failures,
-    clock,
+    clock: { at: 0, task: 0, busy: -Infinity, sampled: -Infinity },
   }
 }
 
@@ -214,6 +233,8 @@ function tick(s: Sim, k: number, ts: number, now: number) {
   clock.at = clock.busy = now
   clock.task = k
   rt.run.gpuFramesInFlight = inFlight(s.shots, now)
+  s.owed = owedDue(rt)
+  s.inFrame = false
   if (!skipsWebgpuFrame(rt) && !holdsWebgpuFrame(rt)) frame(s, k, ts, now)
   for (const shot of s.handed) shot.end = Math.max(shot.end, clock.busy)
   s.handed.length = 0
@@ -239,11 +260,11 @@ function frame(s: Sim, k: number, ts: number, now: number) {
   shot.sampled = sampled(s, i)
   s.shots.push(shot)
   // Its composition: a display colour the canvas does not hold yet, put on the canvas with the
-  // frame's submit or at its slot.
+  // frame's submit or at its slot, whose due the slot records (`presentDue`).
   s.stage.presenter.forget()
   rt.gpu.composedDisplay = s.stage.image
   const slot = waitsForSlot(rt)
-  if (slot) s.waiting.push(shot)
+  if (slot) shot.due = rt.run.presentDue
   const encoder = device.createCommandEncoder(),
     finish = encoder.finish.bind(encoder)
   encoder.finish = (descriptor?: GPUCommandBufferDescriptor) => {
@@ -253,6 +274,8 @@ function frame(s: Sim, k: number, ts: number, now: number) {
   }
   rt.timing.frameEncoder = encoder
   clock.at = clock.busy = shot.cpuEnd = now + shot.lead
+  s.owed = owedDue(rt)
+  s.inFrame = true
   sendImage(rt, device, encoder, SIDE, SIDE, slot)
   shot.held = holdsImage(rt)
   pacer.drew(1, false)
