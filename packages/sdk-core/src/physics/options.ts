@@ -36,6 +36,7 @@ export type PhysicsShape =
  * A body that is static alone, its scale positive.
  */
 export type PhysicsHeightField = {
+  /** The kind of shape: always `'heightField'`. */
   type: 'heightField'
   /** Samples along each side, 3 at least. */
   sampleCount: number

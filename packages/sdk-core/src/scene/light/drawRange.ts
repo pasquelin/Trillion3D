@@ -44,7 +44,12 @@ export const coneSphereRadius = (range: number, cosine: number) =>
 /** The view's settings the lights' draw range is folded with (`ShadowValues`): the share of the screen
  *  below which a light is left out and the factor on the draw distances the lights name. */
 export interface LightRangeView {
+  /**
+   * The share of the screen per metre of distance below which a light is left out; 0.03 by
+   * default.
+   */
   lightMinScreenRadius: number
+  /** The factor on the draw distances the lights name; 1 by default. */
   lightMaxDrawDistanceScale: number
 }
 

@@ -108,9 +108,14 @@ export const DISTANCE_FIELD_SETTINGS = /* @__PURE__ */ ruleFields(DISTANCE_FIELD
 
 /** A source's distance field settings as the compiler reads them, each left out when not named. */
 export type MeshDistanceFieldSettingsWire = {
+  /** Whether the mesh's signed distance field is built; `false` builds none. */
   distanceField?: boolean
+  /** The resolution scale of the field; 0 builds none, and above 1 reaches the full maximum. */
   distanceFieldScale?: number
+  /** Whether the field is built as if every triangle were two-sided. */
   distanceFieldTwoSided?: boolean
+  /** The voxels a centimetre of a mesh of scale 1 holds, in any finite number. */
   distanceFieldDensity?: number
+  /** The most voxels along one axis the mesh's field holds. */
   distanceFieldMaxResolution?: number
 }

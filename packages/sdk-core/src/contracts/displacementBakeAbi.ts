@@ -68,15 +68,21 @@ export type DisplacementEdgeSplit = (typeof DISPLACEMENT_EDGE_SPLITS)[number]
 
 /** A height map as the compiler reads it: the magnitude and the center left out where not named. */
 export type DisplacementMapWire = {
+  /** The image the height is read from, as a glTF texture info: `{ index }` alone. */
   texture: { index: number }
+  /** How far the height 1 lies from `center` along the normal, in centimetres; 0 where left out. */
   magnitude?: number
+  /** The height that stays on the surface; 0 where left out. */
   center?: number
 }
 
 /** A source's baked displacement settings as the compiler reads them, each left out when not named. */
 export type MeshDisplacementBakeSettingsWire = {
+  /** The height maps of the mesh, the first the one its triangles read; none where left out. */
   displacementMaps?: readonly DisplacementMapWire[]
+  /** The set of texture coordinates the maps are read at, from 0; 0 where left out. */
   displacementUvChannel?: number
+  /** How the tessellation shares the vertex it adds on an edge; the default where left out. */
   displacementEdgeSplit?: DisplacementEdgeSplit
 }
 
