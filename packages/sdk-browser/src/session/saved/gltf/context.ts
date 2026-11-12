@@ -62,7 +62,8 @@ export interface GltfBoundClip {
  * - `animation-keys`: a track with keys past its clip's `duration`, which the engine never plays:
  *   cut there, the value it plays at the end a key (`field` names it);
  * - `animation-event`: an event the compiler would leave out (`field`: `events[i]`) — no name, a
- *   time that is not a number of 0 s or more, a duration that is not one —: not written;
+ *   time that is not a number of 0 s or more, a duration that is not one —, or every event of a
+ *   clip written with no length (`field`: `events`), which plays no clock: not written;
  * - `matrix-shear`: a node a clip moves, posed by a matrix (`matrixAutoUpdate` false) that shears —
  *   a pose no position, rotation and scale hold —: written by the parts read from it, as glTF
  *   animates the parts alone, the shear lost (a mirror is a negative scale, and kept).

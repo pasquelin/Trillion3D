@@ -13,7 +13,8 @@
  * events are the animation's `extras.events`, `{ name, time }` with a window's `duration`, the
  * layout the compiler reads back into `Clip.events`
  * (`asset-compiler-rust/src/compiler/tables/motion/events.rs`, docs/compiler/clip-events.md); one
- * the compiler would leave out is told (`animation-event`).
+ * the compiler would leave out is told (`animation-event`), and so is the whole list of a clip of
+ * no length.
  */
 import {
   isWindow,
@@ -188,10 +189,16 @@ const isSeconds = (value: unknown) => isFiniteNumber(value) && value >= 0
 /** `clip`'s events as the animation's `extras` lays them — a name, a time, a window's `duration`
  *  —, each the compiler would leave out (`events.rs`: no name, a time or a duration that is not a
  *  number of 0 s or more, an entry that is no object) told and left out; a `duration` of `null` is
- *  none, as the compiler reads it. The two sides read one table of entries in their tests
+ *  none, as the compiler reads it. A clip written with no length (`lasts` false: its keys all at
+ *  0), which plays no clock, tells none: its list is left out whole and told once (`events`), as
+ *  the compiler leaves it. The two sides read one table of entries in their tests
  *  (tests/fixtures/clip-events/inputs.json). */
-function eventsOf(context: ExportContext, clip: Clip) {
+function eventsOf(context: ExportContext, clip: Clip, lasts: boolean) {
   const events: ClipEvent[] = []
+  if (!lasts && clip.events?.length) {
+    skip(context, clip, 'animation-event', 'events')
+    return events
+  }
   clip.events?.forEach((event, at) => {
     // A clip read from JSON may hold an entry that is no object: one with no name.
     const { name, time, duration } = (event as Partial<ClipEvent> | null) ?? {},
@@ -215,13 +222,20 @@ function animationOf(context: ExportContext, inputs: Inputs, { clip, channels }:
     targets: Channel[] = []
   const add = ([sampler, target]: Made) =>
     targets.push({ sampler: samplers.push(sampler) - 1, target })
+  // The clip's length as the compiler reads it back: its end, else the last key it wrote.
+  let lasting = end ?? 0
   for (const channel of channels) {
     const made = written(context, inputs, clip, channel, end)
-    if (made) add(made)
-    else skip(context, clip, 'animation-track', channel.track.name)
+    if (!made) {
+      skip(context, clip, 'animation-track', channel.track.name)
+      continue
+    }
+    add(made)
+    const times = channel.track.times
+    if (end === null) lasting = Math.max(lasting, times[times.length - 1])
   }
   if (!targets.length) add(lengthChannel(context, inputs, end))
-  const events = eventsOf(context, clip)
+  const events = eventsOf(context, clip, lasting > 0)
   return {
     ...(clip.name && { name: clip.name }),
     samplers,

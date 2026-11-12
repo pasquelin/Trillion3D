@@ -141,7 +141,8 @@ track glTF has no channel for (`animation-track`, by `field`: another field, a n
 key of another width than the path's or the mesh's written targets, no key, a cubic spline of one
 key, key times not strictly increasing from 0, a second track on a node's path), a track with keys
 past its clip's end (`animation-keys`: cut there), an event the compiler would leave out
-(`animation-event`, by `field`: `events[i]`), and a node a clip moves posed by a shearing
+(`animation-event`, by `field`: `events[i]`, or `events` for every event of a clip written with no
+length), and a node a clip moves posed by a shearing
 matrix (`matrix-shear`: the shear lost).
 
 Proof: `session/saved/gltf/*.test.ts` read each file back by the container's rules and hold its
