@@ -15,6 +15,7 @@ import { changeRow, clockRow, openedRow } from './restGridCases.fixture.ts'
 import {
   BACK_LAMP,
   FRONT_LAMP,
+  LAMP_SHADOWS,
   MEMBERS,
   SUN,
   backCamera,
@@ -23,23 +24,26 @@ import {
   type ClockedOutput,
 } from './restGridScenes.fixture.ts'
 
-/** Every lamp distant. */
-const DISTANT = { shadowDistantLightMode: 2 }
+/** Every lamp distant, each with its map (`LAMP_SHADOWS`). */
+const DISTANT = { ...LAMP_SHADOWS, shadowDistantLightMode: 2 }
 /** The ticks a moving image is watched drawn at every tick. */
 const MOVING_TICKS = 20
 
 /** What a probe holds from before a move: the shadow set's cache then — a pool regrown or a new list
- *  of lights makes another set, its plan stamps from 0 again (`vsmRegrow.ts`, `vsmGrant.ts`) — and
- *  the plan stamp it last set up (`VsmCacheManager.frameStamp`), -1 with no maps. */
-function beforeMove(grid: Grid) {
+ *  of lights makes another set, its plan stamps from 0 again (`vsmRegrow.ts`, `vsmGrant.ts`) —, the
+ *  plan stamp it last set up (`VsmCacheManager.frameStamp`, the set's, no entry's), -1 with no
+ *  maps, and whether lamp `id` held a map in it (an entry): a row on a lamp with none tests nothing. */
+function beforeMove(grid: Grid, id: string) {
   const cache = grid.rt.lights.vsm?.state.cache
-  return { cache, stamp: cache?.frameStamp ?? -1 }
+  const had = [...(cache?.entries.values() ?? [])].some((entry) => entry.lightId === id)
+  return { cache, stamp: cache?.frameStamp ?? -1, had }
 }
 
 /** Whether lamp `id`'s shadow was drawn after the move (`VsmLightCache.renderedFrame`): by the set of
  *  before, at a plan after its stamp, or by a set made since — made after the move, its every draw
- *  is after it. With what the probe read, for a red row: the set kept or remade, the world watch's
- *  `changedAt`, and each entry of the lamp's drawn plan, whether it is fully cached and owes a turn. */
+ *  is after it. With what the probe read, for a red row: whether the lamp held a map before the
+ *  move, the set kept or remade, the world watch's `changedAt`, and each entry of the lamp's drawn
+ *  plan, whether it is fully cached and owes a turn. */
 function drawnAfter(grid: Grid, id: string, before: ReturnType<typeof beforeMove>) {
   const cache = grid.rt.lights.vsm?.state.cache
   const kept = cache === before.cache,
@@ -53,7 +57,7 @@ function drawnAfter(grid: Grid, id: string, before: ReturnType<typeof beforeMove
   const set = !cache ? 'gone' : kept ? 'kept' : 'remade'
   return {
     drawn: entries.some((entry) => entry.renderedFrame > after),
-    read: `set ${set}; stamp before ${before.stamp}; changedAt ${changedAt}; ${each.join(' | ') || 'no entry'}`,
+    read: `a map before the move ${before.had}; set ${set}; set stamp before ${before.stamp}; changedAt ${changedAt}; ${each.join(' | ') || 'no entry'}`,
   }
 }
 
@@ -71,15 +75,15 @@ async function underLamp(
     rows,
     id,
     async () => {
-      const before = beforeMove(grid),
+      const before = beforeMove(grid, lamp),
         at = memberOf(grid.scene, member).position
       const seen = await observe(grid, () => (at.x += 0.1))
       const made = judgeChange(id, seen, imagesToRest(grid, 2), shows)
       const { drawn, read } = drawnAfter(grid, lamp, before)
-      const red = made.red || !drawn
+      const red = made.red || !before.had || !drawn
       return {
         ...made,
-        expected: `${made.expected}; lamp ${lamp}'s shadow drawn after the move, by any set`,
+        expected: `${made.expected}; lamp ${lamp} with a map before the move, its shadow drawn after it, by any set`,
         observed: `${made.observed}; lamp ${lamp} drawn after the move: ${drawn}${red ? `; probe: ${read}` : ''}`,
         red,
       }
