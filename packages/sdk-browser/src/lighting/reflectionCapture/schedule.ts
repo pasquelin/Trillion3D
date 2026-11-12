@@ -78,6 +78,18 @@ export function lookAtCaptures(
   return due
 }
 
+/** The first of `captures` given a layer whose held key differs from its own (`lookAtCaptures`'
+ *  order): the capture a run draws next; none when none is due. */
+export const firstDue = (
+  held: Map<string, CaptureHeld>,
+  captures: readonly ResolvedReflectionCapture[],
+  settings: ReflectionCaptureSettings,
+  skyDistance?: number,
+) =>
+  captures.find(
+    (c) => held.has(c.id) && held.get(c.id)!.key !== captureKey(c, settings, skyDistance),
+  )
+
 /** The host asks every capture again. */
 export function recaptureAll(held: Map<string, CaptureHeld>) {
   for (const h of held.values()) h.key = ''

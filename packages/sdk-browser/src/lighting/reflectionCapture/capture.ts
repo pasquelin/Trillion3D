@@ -15,7 +15,8 @@ import {
   type FilterStage,
 } from '../../modules/sky/skyLight/captureFilter.ts'
 import { writeBlock } from '../../modules/sky/skyLight/captureInputs.ts'
-import { BLOCK_STRIDE, CUBE_FACES, groupsOver } from '../../modules/sky/skyLight/layout.ts'
+import { BLOCK_STRIDE, CUBE_FACES } from '../../modules/sky/skyLight/layout.ts'
+import { encodeCaptureDiffuse } from './captureDiffuse.ts'
 import { holdReflectionCaptureRead, reflectionCaptureStandInCube } from './captureRead.ts'
 import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
 import {
@@ -30,6 +31,7 @@ import { packReflectionCaptures, reflectionCaptureSorted } from './records.ts'
 import {
   captureEye,
   captureKey,
+  firstDue,
   lookAtCaptures,
   recaptureAll,
   type CaptureHeld,
@@ -74,6 +76,10 @@ export interface CaptureRun {
 
 /** Whether a pipeline is compiled: a module's predicate, a look at the captures making none. */
 const isCompiled = (pipeline: { readonly ready: boolean }) => pipeline.ready
+
+/** A capture the engine could not start yet is asked again at the next look. */
+const retryable = (error: unknown) =>
+  error instanceof Error && /^(SURFACE_CAPTURE_BUSY|CAPTURE_NOT_READY)/.test(error.message)
 
 /** `landed`: the capture's pipelines, started after the first image, settled (`createReflectionCapturePipelines`). `captured`: a
  *  capture made, between two images, its record written: the views are drawn again with it, a still one too. */
@@ -223,52 +229,6 @@ export function createReflectionCaptures(
     )
   }
 
-  /** The diffuse light of capture layer `layer` into the small mips of its cube: the exhaustive convolution, convolved into the temporary
-   *  cube, halved and copied into the mips, or the harmonics of the cube evaluated into the mips. */
-  function diffuse(
-    encoder: GPUCommandEncoder,
-    t: CaptureTargets,
-    layer: number,
-    reference: boolean,
-  ) {
-    const pass = encoder.beginComputePass({ label: 'Trillion3D reflection capture diffuse' })
-    const run = (pipeline: GPUComputePipeline | undefined, group: GPUBindGroup, side: number) => {
-      if (!pipeline) return
-      pass.setPipeline(pipeline)
-      pass.setBindGroup(0, group)
-      pass.dispatchWorkgroups(groupsOver(side), groupsOver(side), CUBE_FACES)
-    }
-    if (reference) {
-      run(own.reference.get(), t.groups.reference, 1 << (t.resultMips.length - 1))
-      t.groups.halve.forEach((group, k) =>
-        run(own.halve.get(), group, 1 << (t.resultMips.length - 2 - k)),
-      )
-      pass.end()
-      for (const l of t.resultMips) {
-        // Temporary mip `m` is the cube of 8 >> m texels, the capture's mip `mips - 4 + m` when it has four small ones.
-        const m = t.resultMips.length - 1 - l
-        encoder.copyTextureToTexture(
-          { texture: t.temporary, mipLevel: m },
-          {
-            texture: t.filtered,
-            mipLevel: t.mips - 1 - l,
-            origin: { x: 0, y: 0, z: layer * CUBE_FACES },
-          },
-          { width: 1 << l, height: 1 << l, depthOrArrayLayers: CUBE_FACES },
-        )
-      }
-      return
-    }
-    const sums = own.cube.pipelines.capturedIrradiance.get()
-    if (sums) {
-      pass.setPipeline(sums)
-      pass.setBindGroup(0, t.groups.harmonics)
-      pass.dispatchWorkgroups(1)
-    }
-    t.resultMips.forEach((l) => run(own.sh.get(), t.groups.sh[layer][l], 1 << l))
-    pass.end()
-  }
-
   /** The mips, the filter and the diffuse light of the captured cube into capture layer `layer`, in one submit. */
   function finish(t: CaptureTargets, layer: number, run: CaptureRun) {
     const encoder = device.createCommandEncoder({ label: 'Trillion3D reflection capture' })
@@ -281,13 +241,9 @@ export function createReflectionCaptures(
       run.settings.reflectionCaptureDiffuse &&
       t.resultMips.length === CAPTURE_DIFFUSE_RESULT_MIPS
     )
-      diffuse(encoder, t, layer, run.settings.reflectionCaptureDiffuseReference)
+      encodeCaptureDiffuse(own, encoder, t, layer, run.settings.reflectionCaptureDiffuseReference)
     device.queue.submit([encoder.finish()])
   }
-
-  /** A capture the engine could not start yet is asked again at the next look. */
-  const retryable = (error: unknown) =>
-    error instanceof Error && /^(SURFACE_CAPTURE_BUSY|CAPTURE_NOT_READY)/.test(error.message)
 
   /** Draws the capture `c` aside and makes its cube; whether it made it. */
   async function capture(host: SceneCaptureHost, c: ResolvedReflectionCapture, run: CaptureRun) {
@@ -360,10 +316,7 @@ export function createReflectionCaptures(
     async run(host: SceneCaptureHost) {
       if (!latest || running) return
       const next = latest
-      const first = next.captures.find(
-        (c) =>
-          held.has(c.id) && held.get(c.id)!.key !== captureKey(c, next.settings, next.skyDistance),
-      )
+      const first = firstDue(held, next.captures, next.settings, next.skyDistance)
       if (!first || !targets) return
       running = true
       try {
