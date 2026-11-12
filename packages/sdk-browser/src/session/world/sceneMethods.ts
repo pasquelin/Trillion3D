@@ -111,8 +111,9 @@ const surfaceQueries = (runtime: { readonly models: ReadonlySet<LoadedModel> }) 
    * the reference's line trace against complex collision, which a foliage brush places by —: each
    * model shown whose surface was read (`await model.surface()`), a model's instances at each copy
    * up to its count (those the foliage density leaves undrawn too, as the reference keeps their
-   * bodies), either face, the helper marks passed by unless asked; `null` for none, and before any
-   * surface was read.
+   * bodies), either face, the helper marks passed by unless asked, and what the physics holds no
+   * body of (a node set to collide with nothing, `setNodeCollision`); `null` for none, and before
+   * any surface was read.
    * @param ray - The world ray; its direction need not be unit.
    * @param options - `objects`, `skip`, `reach` (above 0) and `helpers` as `raycast` reads them.
    * @throws `INVALID_RAYCAST_REACH` for a reach not above 0.
