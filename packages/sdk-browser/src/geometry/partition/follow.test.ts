@@ -164,6 +164,41 @@ test('a row drawn from a placement’s own object of a streamed mesh is hidden a
   assert.equal(mesh.links[0].placements!.live[0], 1, 'shown again: drawn')
 })
 
+test('a core parent the composition refuses a slot while its kernels compile has its rows written at its world times their local, each frame, until a frame makes its slot', () => {
+  const outer = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  let compiled = false
+  const slots: object[] = []
+  // The session's composition, which takes a parent's first links once its kernels landed.
+  const compose = (slot: object, _world: ArrayLike<number>, links: readonly unknown[]) => {
+    if (!links.length) return true
+    if (!compiled) return false
+    slots.push(slot)
+    return true
+  }
+  const frame: CellFrame = { world: () => outer, compose }
+  const at: Placement = {
+    mesh: placedMesh([{}], [object.mesh(geometry.box(1, 1, 1))]),
+    row: 0,
+    parent: object.group(),
+    local: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 1]),
+  }
+  const writes = createPlacementWrites(createTouchedRows(), frame, () => [[at]])
+  frame.composed = writes.composed(compose)
+  const x = () => at.mesh.links[0].placements!.matrices[12]
+  writes.write(at)
+  writes.settle([at.parent])
+  assert.equal(x(), 2, 'refused: the row at its parent’s world times its local')
+  outer[12] = 40
+  writes.follow([])
+  assert.equal(x(), 42, 'still refused: written again where the frame moved it')
+  compiled = true
+  writes.follow([])
+  assert.equal(slots.length, 1, 'its slot made once they landed')
+  outer[12] = 80
+  writes.follow([])
+  assert.equal(x(), 42, 'composed: its world sent alone, no row written')
+})
+
 test('a frame move reaches every slot even when a row is linked before the next follow', () => {
   const host = object.mesh(geometry.box(1, 1, 1))
   const outer = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
