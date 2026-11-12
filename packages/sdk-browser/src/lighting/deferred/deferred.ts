@@ -614,7 +614,7 @@ function fogBehindWaterPass(
 
 /** The size of the image a composition reads, `drawn`, of the display it shows it at, `shown`, and
  *  of the surfaces a debug view's as-is pixels are read from, `surface` (`drawn` where absent). */
-export type ComposeSource = {
+type ComposeSource = {
   drawn: readonly number[]
   shown: readonly number[]
   surface?: readonly number[]
