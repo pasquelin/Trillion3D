@@ -14,14 +14,15 @@ const sameRect = (rect: PresentRect, inRect: boolean, at: PresentRect | undefine
 
 /** An image a canvas holds, or one drawn on it: at its size, over it whole or at a rectangle of
  *  it the rest cleared (`inRect`, `rect`). */
-type CanvasImage = {
+export type CanvasImage = {
   image?: GPUTexture
   width: number
   height: number
   inRect: boolean
   rect: PresentRect
 }
-const canvasImage = (): CanvasImage => ({
+/** A record of an image on a canvas, none written yet: made once, written in place after. */
+export const canvasImage = (): CanvasImage => ({
   width: 0,
   height: 0,
   inRect: false,
