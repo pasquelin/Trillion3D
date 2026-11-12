@@ -224,9 +224,7 @@ fn a_channel_of_no_node_keeps_the_clip_length_and_is_no_channel() {
         clip("moving", json!({"node": 0, "path": "translation"})),
     ]);
     write_gltf(&options, &gltf, Some(&bin));
-    let result = compile(&options, |_| {}).expect("compile");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
-    let tables = read_json(&directory.join("scene-tables.json"));
+    let tables = tables_of(&options);
     let events = json!([{"name": "land", "time": 1.1}, {"name": "end", "time": 1.2}]);
     let held = &tables["animations"][0];
     assert_eq!(held["channels"], json!([]), "no channel of it");
