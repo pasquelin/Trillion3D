@@ -26,6 +26,7 @@ import { viewGpu, type WebgpuView } from './backend/state/view.ts'
 import type { PresentRect } from '../gpu/core/presentAt.ts'
 import { resolvedFamilies } from '../session/engine/familySettings.ts'
 import type { EngineContext } from '../session/engine/types.ts'
+import type { EngineDiagnostic } from '../diagnostic/events/types.ts'
 import { canvasOf } from '../session/world/engineWorldCore.fixture.ts'
 import { createTextureCaches } from '../materials/texture/textureCaches.ts'
 import { createPageCache } from '../geometry/streaming/pageCache.ts'
@@ -84,6 +85,8 @@ export async function openGrid(scene: GridScene, options: GridOptions = {}) {
   for (const light of options.lights ?? []) lights.add(light)
   const clock = { world: 0, real: 0, runs: false }
   const record = createWhyRecord()
+  // What the engine says while it opens (no trace: `summary`), named if the opening fails; then dropped.
+  const said: EngineDiagnostic[] = []
   const context = trackSettings({
     ...resolvedFamilies(options.settings ?? {}),
     textureCaches: createTextureCaches(createPageCache()),
@@ -93,13 +96,15 @@ export async function openGrid(scene: GridScene, options: GridOptions = {}) {
     ...(options.temporal === false && { temporalAntialiasing: false }),
     sceneLights: lights,
     sceneReflectionCapture: createSceneReflectionCaptureStore(),
-    ...{ why: record, worldImageClock: true },
+    ...{ why: record, worldImageClock: true, diagnosticDetail: 'summary' as const },
+    onDiagnostic: (event: EngineDiagnostic) => void (said.length < 64 && said.push(event)),
     worldClock: () => clock.world,
     realClock: () => clock.real,
   }) as EngineContext
   const rt = createWebgpuPagesRuntime(context)
   const engine = webgpuPagesEngine(context, rt)
-  await engine.prepare()
+  await prepared(engine, said)
+  said.length = 0
   const sides: GridSide[] = []
   return {
     scene,
@@ -114,6 +119,22 @@ export async function openGrid(scene: GridScene, options: GridOptions = {}) {
     camera: mainCamera(),
     /** The other worlds of the page each tick draws after this one's (`drawBeside`). */
     beside: [] as { draw(): void }[],
+  }
+}
+
+/** `engine` prepared; a preparation that fails is thrown with the failures the engine said while
+ *  it prepared (`said`, its `…-failed` diagnostics), the one place a refused build is named. */
+async function prepared(engine: { prepare(): Promise<void> }, said: readonly EngineDiagnostic[]) {
+  try {
+    await engine.prepare()
+  } catch (error) {
+    const failures = said
+      .filter(({ phase }) => phase.endsWith('-failed') || phase.endsWith('-error'))
+      .map(({ phase, context }) => `${phase} ${JSON.stringify(context)}`)
+    const message = error instanceof Error ? error.message : String(error)
+    throw new Error(`the session did not open: ${message} [${failures.join('; ')}]`, {
+      cause: error,
+    })
   }
 }
 
