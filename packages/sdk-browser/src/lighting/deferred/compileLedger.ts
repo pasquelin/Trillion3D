@@ -98,12 +98,14 @@ type Compiling = { readonly pending: boolean; readonly label?: string; prepare()
  * image that wants it follows its retry. A caller whose path a refusal changes (a fallback program chosen) would wake its view itself:
  * none does today.
  */
-export const followCompile = (pipeline: Compiling, ended: (landed: boolean) => void) =>
-  !!follow(pipeline, ended)
+export function followCompile(pipeline: Compiling, ended: (landed: boolean) => void) {
+  if (!pipeline.pending) return false
+  follow(pipeline, ended)
+  return true
+}
 
-/** `followCompile`'s work: the compile followed, none where `pipeline` compiles no more. */
+/** `followCompile`'s work, on a `pipeline` that compiles still: the compile followed. */
 function follow(pipeline: Compiling, ended: (landed: boolean) => void) {
-  if (!pipeline.pending) return undefined
   const compile = pipeline.prepare()
   compile.then(
     () => ended(true),
@@ -118,8 +120,9 @@ const followed = new WeakSet<object>()
 /**
  * `gate` told `cause` once `pipeline` lands, where it compiles still (`followCompile`): its landing draws the view again, a still one
  * too, as no frame asks it meanwhile. Followed once a compile — a lookup while it compiles, nothing once it ended —, for a caller that
- * asks at each frame's entry; a refused compile tells nothing. In `device`'s ledger meanwhile as a program swapped in: no frame waits
- * for it, a page's read does (`swapsSettled`).
+ * asks at each frame's entry; a refused compile tells nothing. Nothing is made unless it is followed: a pipeline refused and waiting
+ * for its retry, asked at each frame's entry, allocates nothing. In `device`'s ledger meanwhile as a program swapped in: no frame
+ * waits for it, a page's read does (`swapsSettled`).
  */
 export function followLanding(
   device: GPUDevice,
@@ -127,13 +130,11 @@ export function followLanding(
   gate: LandingGate,
   cause: number,
 ) {
-  if (followed.has(pipeline)) return
-  const ended = (landed: boolean) => {
+  if (!pipeline.pending || followed.has(pipeline)) return
+  const compile = follow(pipeline, (landed) => {
     followed.delete(pipeline)
     if (landed) gate.resourcesChanged(cause)
-  }
-  const compile = follow(pipeline, ended)
-  if (!compile) return
+  })
   followed.add(pipeline)
   enter(device, compile, SWAPPED, pipeline.label)
 }
