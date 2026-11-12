@@ -1,5 +1,8 @@
 import type { SurfaceCacheFrameMetrics } from '../../../../sdk-core/src/contracts/surfaceCacheMetrics.ts'
-import { refreshOwed } from '../../../../sdk-core/src/lighting/surfaceCache/captures.ts'
+import {
+  recaptureOwed,
+  refreshOwed,
+} from '../../../../sdk-core/src/lighting/surfaceCache/captures.ts'
 import { updateFrameFrozen } from '../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
 import { advanceFrame } from '../../../../sdk-core/src/lighting/surfaceCache/update.ts'
 import type { SurfaceCacheFrameState } from './frame.ts'
@@ -39,12 +42,14 @@ export function metricsOf(
   }
 }
 
-/** Whether a page was captured before what the cards draw last changed: the refresh owes it a capture, and the frame is not held
- *  before it has, or a still view would keep what was drawn from the parents of what landed. */
+/** Whether a page owes a capture: one captured before what every card draws last changed, which the refresh owes, or one asked to be captured again
+ *  (`recaptureOwed`: a material written, what it read landed). The frame is not held before it has one, or a still view would keep what was drawn
+ *  from the parents of what landed. */
 export const cardsOwed = ({
   cache,
   cardsOwedAt,
-}: Pick<SurfaceCacheFrameState, 'cache' | 'cardsOwedAt'>) => refreshOwed(cache, cardsOwedAt)
+}: Pick<SurfaceCacheFrameState, 'cache' | 'cardsOwedAt'>) =>
+  refreshOwed(cache, cardsOwedAt) || recaptureOwed(cache)
 
 /** What closes an image: why the capture or the raster could not be made, if they could not; whether
  *  the cache still waits for work; the clock; the image's metrics from its `account`. */

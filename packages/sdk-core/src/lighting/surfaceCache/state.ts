@@ -137,7 +137,7 @@ export interface Placement {
 /** What the passes of an image counted. */
 interface SurfaceCacheStats {
   /** The placements that wanted mesh cards, the cards that wanted a level, the finer pages
-   *  requested. */
+   *  requested that an update serves (`servesFinePage`). */
   meshCardsToAdd: number
   lockedCardsToUpdate: number
   hiResPagesToAdd: number

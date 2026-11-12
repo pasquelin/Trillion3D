@@ -83,4 +83,10 @@ test('the frame is not held while the cards ask, nor while a page is older than 
   state.cardsOwedAt = 4
   closeImage(state, NOTHING, 0)
   assert.equal(state.busy, false, 'one captured since owes none')
+  state.cache.recapture.add(state.cache.frame, 0)
+  closeImage(state, NOTHING, 0)
+  assert.equal(state.busy, true, 'a page asked to be captured again')
+  state.cache.recapture.clear()
+  closeImage(state, NOTHING, 0)
+  assert.equal(state.busy, false, 'captured again')
 })

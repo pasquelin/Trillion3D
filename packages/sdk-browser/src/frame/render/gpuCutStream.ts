@@ -12,6 +12,7 @@ import {
   submitPart,
 } from './encoder.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { texturesHearEvery } from '../../materials/virtual/imageWord.ts'
 
 /** The cut of the drawn view: the main one, or the view's own beside it on the same tables
  *  (`../../geometry/dag/aside.ts`), made at its first image. None for a scene without a cluster. */
@@ -56,6 +57,8 @@ export function streamCutResidency(rt: WebgpuPagesRuntime, _gpuDevice: GPUDevice
   // found no place for a tile grows its pool, which is a resource change when it lands.
   if (pumpResidentTiles(rt.vis.textures, run.frame, run.textureConverging))
     run.gate.resourcesChanged(CAUSE.tilesServed)
+  // Whether the image hears every pixel, decided on what the pass left, before any pass asks its word (`texturesHearEvery`).
+  texturesHearEvery(rt)
   void followTexturePressure(rt)
   marks.tilesEnd = cpuNow()
 }
