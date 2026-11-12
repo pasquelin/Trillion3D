@@ -72,6 +72,15 @@ export function firstLate(frames: Ring) {
   return frames.at[slot(frames, k)]
 }
 
+/** The costs filed before the oldest whose GPU time is `high` or more left out, two kept at least:
+ *  where the cost rose, those before the rise would read it low. Whether any went. */
+export function sinceRise(costs: Ring, high: number) {
+  let k = 0
+  while (k < costs.count - 2 && costs.values[slot(costs, k) * COLUMNS + GPU] < high) k++
+  for (let j = 0; j < k; j++) drop(costs)
+  return k > 0
+}
+
 /** The first of the costs filed from `from` ms on, the newest at least. */
 export function firstSince(costs: Ring, from: number) {
   let k = costs.count - 1
