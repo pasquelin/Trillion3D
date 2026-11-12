@@ -184,10 +184,11 @@ function restart(held: CaptureHeld) {
  *  stepping it from the next frame on: the landing is the capture's state from then on, the same
  *  answer to every reader, until that cube is whole. */
 function heard(held: CaptureHeld) {
-  if (!held.parts.landed()) return held.parts.compiling()
-  restartCube(held.state)
-  held.stepped = true
-  return true
+  if (held.parts.landed()) {
+    restartCube(held.state)
+    held.stepped = true
+  }
+  return held.parts.compiling()
 }
 
 /** Whether the ready cube may not show what the capture reads yet, while it steps — a real-time
@@ -196,7 +197,9 @@ function heard(held: CaptureHeld) {
  *  that cannot step, refused, owes no frame until it does again. A landing costs one cube of
  *  frames (`restartCube`): 17 with the defaults, one where the capture is not sliced. */
 function owedOf(held: CaptureHeld) {
-  return (held.state.owed > 0 && held.stepped) || held.parts.cubemap.owed || heard(held)
+  // Heard at each read, before any other answer: a landing is never left to a later image.
+  const compiling = heard(held)
+  return (held.state.owed > 0 && held.stepped) || held.parts.cubemap.owed || compiling
 }
 
 /** Makes the program the light of `part` reads the backdrop's picture with — a real-time capture's

@@ -122,19 +122,27 @@ function slicedInput(device: GPUDevice) {
 
 const SHADED = 'Trillion3D sky light sky shadowed'
 
-// A program landing after the first image begins the cube under way again with it (`restartCube`): a
-// real-time capture made over the frames is owed until that cube is whole — one cube of slices, never
-// one step and a still view resting on the cube of before.
-test('a program landing on a sliced capture owes the view one whole cube made with it, then rests', async () => {
+/** A sliced real-time capture on a gated device, its programs landed, the session past its first
+ *  image and its cubes made whole (at rest); `frame` encodes one frame, shaded or not. */
+async function slicedAtRest() {
   const kit = gatedDevice()
   const { device } = kit
   const capture = createSkyLightCapture(device, () => {}, DEFAULT_AIR_SHAPE, () => {})
   for (let tries = 0; tries < 5 && !capture.ready; tries++) await kit.land()
   noteFirstImage(device)
   const input = slicedInput(device)
-  const frame = (shaded: boolean) => capture.encode(device.createCommandEncoder(), input(shaded))
-  for (let at = 0; at < 30; at++) frame(false)
+  const frame = (shaded = false) => capture.encode(device.createCommandEncoder(), input(shaded))
+  for (let at = 0; at < 30; at++) frame()
   assert.equal(capture.owed, false, 'its cubes whole, nothing moved: at rest')
+  return { ...kit, capture, frame, input }
+}
+
+// A program landing after the first image begins the cube under way again with it (`restartCube`): a
+// real-time capture made over the frames is owed until that cube is whole — one cube of slices, never
+// one step and a still view resting on the cube of before.
+test('a program landing on a sliced capture owes the view one whole cube made with it, then rests', async () => {
+  const kit = await slicedAtRest()
+  const { device, capture, frame } = kit
   const layer = capture.read()!.layer
   // The sky shaded by the opaque scene, written after the first image: its program is started.
   frame(true)
@@ -149,5 +157,34 @@ test('a program landing on a sliced capture owes the view one whole cube made wi
   assert.notEqual(capture.read()!.layer, layer, 'the cube made with it is the ready one')
   const shaded = kit.draws.filter((draw) => (draw.pipeline as { label?: string }).label === SHADED)
   assert.ok(shaded.length >= CUBE_FACES, `its faces drawn with the shaded sky: ${shaded.length}`)
+  capture.dispose()
+})
+
+// An image reads whether the capture is owed more than once — the hold, then the step before and after
+// (`encodeSkyCapture`), whose answers differing say a cube was shown —: a landing is the capture's
+// state, the same answer to each, never one taken by the first reader.
+test('after a landing every read of whether the capture is owed answers alike, before its step and after it', async () => {
+  const { capture, frame, land } = await slicedAtRest()
+  frame(true)
+  await land()
+  const reads = [capture.owed, capture.owed]
+  frame(true)
+  reads.push(capture.owed)
+  assert.deepEqual(reads, [true, true, true], 'one step: no cube shown, no light restarted')
+  capture.dispose()
+})
+
+test('a landing is heard at the read that follows it, even while a move keeps the capture owed: one cube from it', async () => {
+  const { capture, frame, input, land } = await slicedAtRest()
+  // A face of the sky meshes moved: the cube under way and the next owed.
+  capture.owe()
+  frame()
+  // A program none of its faces waits for, started meanwhile: the backdrop's sky, no backdrop handed.
+  capture.prepareBackdrop(input(false).part)
+  await land()
+  let frames = 0
+  for (; capture.owed && frames < 100; frames++) frame()
+  // Begun again at once, the cube holds the move and the program: not the two owed, then a third.
+  assert.equal(frames, 23, `one cube begun again at once: ${frames} frames`)
   capture.dispose()
 })

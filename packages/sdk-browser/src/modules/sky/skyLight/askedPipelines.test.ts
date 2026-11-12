@@ -67,6 +67,7 @@ test('whether a landed capture owes a still view frames is read with nothing mad
   const capture = createSkyLightCapture(device, () => {}, DEFAULT_AIR_SHAPE, () => {})
   for (let tries = 0; tries < 5 && !capture.ready; tries++) await land()
   assert.equal(capture.owed, true, 'landed: owed until a cube made with its programs is whole')
+  assert.equal(capture.owed, true, 'read again, as an image reads it: the same answer')
   const least = leastHeapGrowth(() => void capture.owed)
   assert.ok(least < 50_000, `${least} bytes over ten thousand reads`)
   capture.dispose()
