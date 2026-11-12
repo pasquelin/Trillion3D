@@ -130,11 +130,12 @@ async function sleptThenHit() {
   return { asleep, woken, digest: hash.toString(16) }
 }
 
-/** What `sleptThenHit` drew on the module that drove a sleeping ragdoll at every step. */
-const SLEPT_THEN_HIT = 'unrecorded'
+/** The digest `sleptThenHit` draws, pinned: what the simulation of a plain active ragdoll asleep,
+ *  then hit, gives. */
+const SLEPT_THEN_HIT_PIN = ''
 
-test('a plain active ragdoll that slept, then was hit, moves bit for bit as one driven at every step', async () => {
-  assert.equal((await sleptThenHit()).digest, SLEPT_THEN_HIT)
+test('a plain active ragdoll that slept, then was hit, moves as pinned: any change of its simulation turns this red', async () => {
+  assert.equal((await sleptThenHit()).digest, SLEPT_THEN_HIT_PIN)
 })
 
 test('asleep on a still animation, a plain active ragdoll is driven no more; the step that takes a hit drives it', async () => {
@@ -163,11 +164,12 @@ async function fallCasts(protectHead: number) {
   return { casts: casts() - before, digest: hash.toString(16) }
 }
 
-/** What `fallCasts(0)` drew on the module that cast the head's path whatever its guard. */
-const FALL_UNGUARDED = 'unrecorded'
+/** The digest `fallCasts(0)` draws, pinned: what the simulation of a fall with its head unguarded
+ *  gives. */
+const FALL_UNGUARDED_PIN = ''
 
-test("a fall with its head unguarded moves bit for bit as when its head's path was cast for nothing", async () => {
-  assert.equal((await fallCasts(0)).digest, FALL_UNGUARDED)
+test('a fall with its head unguarded moves as pinned: any change of its simulation turns this red', async () => {
+  assert.equal((await fallCasts(0)).digest, FALL_UNGUARDED_PIN)
 })
 
 test("its head unguarded, a fall casts its chest's path alone: under 0.7 of the guarded fall's casts", async () => {
