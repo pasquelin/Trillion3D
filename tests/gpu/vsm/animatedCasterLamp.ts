@@ -1,4 +1,5 @@
-// The desk lamp of the animated caster page: its paints, its jointed hierarchy, the clip that hops it across the desk, and its pose read and written.
+// The pieces of the animated caster page: the paints, the desk and what stands on it, the desk lamp's jointed hierarchy,
+// the clip that hops it across the desk, and its pose read and written.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
@@ -26,6 +27,51 @@ const lampPaint = {
   body: paint('#e8e2d6', 0.35, 0.1),
   joint: paint('#2c2e33', 0.3, 0.9),
   bulb: paint('#000000', 0.4, 0, { emissive: '#fff1c8', emissiveIntensity: 6 }),
+}
+
+/** The example's desk, wall, board and the things on them, added to `scene`. */
+export function furnish(scene: Pick<Object3D, 'add'>) {
+  const put = (
+    shape: ReturnType<typeof geometry.box>,
+    paintOf: ReturnType<typeof paint>,
+    at: [number, number, number],
+    turn = 0,
+  ) => {
+    const mesh = object.mesh(shape, paintOf)
+    mesh.position.set(...at)
+    mesh.rotation.set(0, turn, 0)
+    scene.add(mesh)
+  }
+  put(geometry.box(14, 0.3, 7), paint('#6b4128', 0.45), [0, -0.15, 0])
+  put(geometry.box(16, 9, 0.3), paint('#c9bba5', 0.9), [0, 4, -3.6])
+  put(geometry.box(4.4, 2.6, 0.08), paint('#a8784c', 0.95), [1.6, 3.4, -3.42])
+  ;['#f4e27a', '#f2a7a0', '#a9d8c2', '#f7f3ea', '#9ec3f0'].forEach((color, k) =>
+    put(
+      geometry.box(0.7, 0.8, 0.02),
+      paint(color, 0.9),
+      [0.1 + k * 0.72, 3.2 + (k % 2) * 0.55, -3.37],
+      (k - 2) * 0.02,
+    ),
+  )
+  ;['#8c2f39', '#2f5d8c', '#d9a441', '#3d6b45'].forEach((color, k) =>
+    put(
+      geometry.box(1.5 - k * 0.1, 0.24, 1.1),
+      paint(color, 0.7),
+      [-5, 0.12 + k * 0.24, -1.2],
+      k * 0.12 - 0.15,
+    ),
+  )
+  put(geometry.cylinder(0.32, 0.3, 0.7, 32), paint('#e9e4dc', 0.3), [4.5, 0.35, -0.9])
+  put(geometry.torus(0.2, 0.05, 10, 24), paint('#e9e4dc', 0.3), [4.84, 0.38, -0.9])
+  put(geometry.cylinder(0.26, 0.26, 0.8, 24, 1, true), paint('#2f3540', 0.5, 0.6), [3.8, 0.4, -2.2])
+  ;['#e04f3f', '#f2c14e', '#3d7ec9'].forEach((color, k) =>
+    put(geometry.cylinder(0.03, 0.03, 1.1, 8), paint(color, 0.5), [
+      3.72 + k * 0.08,
+      0.75,
+      -2.2 + (k - 1) * 0.07,
+    ]),
+  )
+  put(geometry.box(2.2, 0.01, 1.6), paint('#f5f1e8', 0.95), [-0.6, 0.005, 1.8], 0.12)
 }
 
 /** The lamp: a base and two arms and a shade, each joint a named group. */
