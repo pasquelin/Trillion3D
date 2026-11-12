@@ -20,7 +20,7 @@ The measurement rules (same input and budgets, `null` for the unmeasured, CPU an
     node bench/dawn/suite.ts [<page[:scenario]>,…]        # at most 5 scenes, never more
     node bench/dawn/run.ts <page> --dissect <pass label> [--dissect-segment <name>]
     node bench/dawn/run.ts <page> --ab <checkout A> <checkout B> [--rounds 6] [--least 0.05]
-    node bench/dawn/run.ts <page> --ab <setting>[=<A>,<B>] [--ab-rounds 2]   # one play, A B B A
+    node bench/dawn/run.ts <page> --ab <setting>[=<A>,<B>] [--ab-rounds 2]   # one play, A B B A; --rounds, --least, --repeat refused
     node bench/dawn/run.ts <page> --scenario <s> --truth [--truth-dir <dir>]   # each camera's truth image
     node bench/dawn/run.ts <page> --scenario <s> --truth-from <dir>            # FLIP against the truths
     pnpm run test:gpu                  # the GPU proofs on Dawn (bench/dawn/proofs.ts)

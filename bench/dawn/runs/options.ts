@@ -83,7 +83,7 @@ export function benchOptions(args = process.argv.slice(2)) {
   refuseTruthRuns(values)
   if (values.ab && values.dissect)
     throw new Error('usage: --dissect and --ab are two runs, one at a time')
-  refuseAbSwitchRuns(values)
+  refuseAbSwitchRuns(values, args)
   if (values.ab && (!Number.isInteger(rounds) || rounds < 2))
     throw new Error(`BENCH_AB: --rounds ${values.rounds}: two rounds at least, a whole number`)
   if (values.ab && !(least >= 0))
@@ -179,8 +179,10 @@ function refuseTruthRuns(values: Record<string, unknown>) {
 
 /** Refuses by name a setting flipped inside one play (`--ab <setting>`) that does not read as one,
  *  what it is not played with — a dissect, a truth drawn or judged, a CPU profile, `BENCH_VARIANTS`,
- *  runs of their own —, and a count of rounds that is no whole number past zero. */
-function refuseAbSwitchRuns(values: Record<string, unknown>) {
+ *  runs of their own —, the flags of other runs it cannot honour (`--rounds`, `--least` are the
+ *  checkouts' A/B, `--repeat` the plays of a run: its rounds are `--ab-rounds`), and a count of
+ *  rounds that is no whole number past zero. */
+function refuseAbSwitchRuns(values: Record<string, unknown>, args: string[]) {
   if (!values['ab-switch']) return
   readAbAsk(values['ab-switch'] as string)
   const beside = ['dissect', 'ab-images', 'truth', 'truth-from', 'cpu-profile']
@@ -189,6 +191,13 @@ function refuseAbSwitchRuns(values: Record<string, unknown>) {
   if (process.env.BENCH_VARIANTS) beside.push('BENCH_VARIANTS')
   if (beside.length)
     throw new Error(`BENCH_AB: --ab <setting> plays alone, not with ${beside.join(', ')}`)
+  const ignored = ['rounds', 'least', 'repeat'].filter((name) =>
+    args.some((arg) => arg === `--${name}` || arg.startsWith(`--${name}=`)),
+  )
+  if (ignored.length)
+    throw new Error(
+      `BENCH_AB: --ab <setting> is one play of --ab-rounds laps: ${ignored.map((name) => `--${name}`).join(', ')} would be ignored (--rounds and --least belong to --ab <checkout A> <checkout B>)`,
+    )
   const rounds = Number(values['ab-rounds'])
   if (!Number.isInteger(rounds) || rounds < 1)
     throw new Error(
