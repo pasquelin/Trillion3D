@@ -43,24 +43,42 @@ const DEFAULT_PATCHES = 2_097_152
  */
 export const TESSELLATION_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Whether a material that names a displacement and switches its tessellation on is cut into
+     *  micro-triangles and displaced along its normals each frame; true by default. @defaultValue
+     *  true */
     tessellation: flag('tessellation', true),
+    /** The size, in pixels, of the micro-triangles a displaced triangle is diced to, above 0; 2 by
+     *  default. Takes a finite number of pixels above zero. @defaultValue 2 */
     tessellationDicingRate: positive(
       'tessellationDicingRate',
       2,
       'a finite number of pixels above zero',
     ),
+    /** The patches one group of the dicing pass takes at most, a whole number of at least 1; 5 by
+     *  default, held to what a group holds at three threads a patch. Takes a whole number of at
+     *  least 1. @defaultValue 5 */
     tessellationMaxPatchesPerGroup: count('tessellationMaxPatchesPerGroup', 5, 1),
+    /** The patches the splitting queue holds at most for an image, a whole number from 1; 2 097 152
+     *  by default. Takes a whole number from 1 to 134217727. @defaultValue 2097152 */
     tessellationMaxCandidatePatches: integer(
       'tessellationMaxCandidatePatches',
       DEFAULT_PATCHES,
       PATCH_ENTRIES,
     ),
+    /** The patches the visible list holds at most for an image, a whole number from 1; 2 097 152 by
+     *  default. Takes a whole number from 1 to 134217727. @defaultValue 2097152 */
     tessellationMaxVisiblePatches: integer(
       'tessellationMaxVisiblePatches',
       DEFAULT_PATCHES,
       PATCH_ENTRIES,
     ),
+    /** Whether a displaced material casts its displaced shape into the shadow maps of the
+     *  directional lights (suns), cut into micro-triangles for each shadow map page like the image;
+     *  true by default. @defaultValue true */
     tessellationShadowsDirectional: flag('tessellationShadowsDirectional', true),
+    /** Whether a displaced material casts its displaced shape into the shadow maps of the local
+     *  lights (points and spots), cut into micro-triangles for each shadow map page like the image;
+     *  true by default. @defaultValue true */
     tessellationShadowsLocal: flag('tessellationShadowsLocal', true),
   }))()
 /** The tessellation setting `field` of a runtime's context (`contextReader`): its default where the

@@ -26,12 +26,29 @@ import { floorPow2 } from '../../../math/src/scalar/integers.ts'
  */
 export const REFLECTION_CAPTURE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Whether the reflection captures of the scene light the surfaces (true, the default): each
+     *  captures the scene from its place into a cube, read by the rough reflections that neither
+     *  the screen nor the scene answer, under the sky light. @defaultValue true */
     reflectionCaptures: flag('reflectionCaptures', true),
+    /** The side in texels of every capture's cube, 128 by default, from 16 to 1024; the power of
+     *  two at or below it is taken. Takes a whole number from 16 to 1024. @defaultValue 128 */
     reflectionCaptureResolution: integer('reflectionCaptureResolution', 128, [16, 1024]),
+    /** How many times the cube's side the scene is drawn at for each face before it is reduced (1
+     *  by default, from 1 to 8). Takes a whole number from 1 to 8. @defaultValue 1 */
     reflectionCaptureSupersample: integer('reflectionCaptureSupersample', 1, [1, 8]),
+    /** The nearest distance, in metres, the scene is drawn from the capture (0.05 by default).
+     *  Takes a finite number above 0. @defaultValue 0.05 */
     reflectionCaptureNearPlane: positive('reflectionCaptureNearPlane', 0.05),
+    /** Whether the lights' functions show in the captures (false, the default). @defaultValue
+     *  false */
     reflectionCaptureLightFunctions: flag('reflectionCaptureLightFunctions', false),
+    /** Whether the four smallest mips of a capture's cube hold its diffuse light and the surfaces
+     *  take their diffuse light from the captures where they reach, in place of the sky light's
+     *  (false, the default). @defaultValue false */
     reflectionCaptureDiffuse: flag('reflectionCaptureDiffuse', false),
+    /** With reflectionCaptureDiffuse, whether the diffuse light is the exhaustive convolution of
+     *  the cube (true, the default) or is evaluated from nine harmonics summed from the cube.
+     *  @defaultValue true */
     reflectionCaptureDiffuseReference: flag('reflectionCaptureDiffuseReference', true),
   }))()
 

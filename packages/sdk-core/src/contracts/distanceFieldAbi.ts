@@ -96,10 +96,26 @@ export const DISTANCE_FIELD_MIP_BYTES = 56
 /** The mesh build settings of a distance field, with their defaults, the reference's. */
 export const DISTANCE_FIELD_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Whether the mesh's signed distance field is built, in bricks of voxels around its surface,
+     *  for the distance-field occlusion of the sky light and the software ray tracing; false builds
+     *  none, and with it the sun's distance-field shadow of the mesh (default true). @defaultValue
+     *  true */
     distanceField: flagSetting('distanceField', true),
+    /** The mesh's distance field resolution scale: the voxels a unit of its size holds are the
+     *  density times this scale; 0 builds no field for the mesh, a scale above 1 lets it reach the
+     *  full maximum resolution where one at most 1 reaches its half (default 1). Takes a number of
+     *  at least 0. @defaultValue 1 */
     distanceFieldScale: numberSetting('distanceFieldScale', 1, atLeast(0)),
+    /** Whether the distance field is built as if every triangle were two-sided, so that no back
+     *  face makes a voxel inside the mesh; the mesh's double-sided materials are two-sided either
+     *  way (default false). @defaultValue false */
     distanceFieldTwoSided: flagSetting('distanceFieldTwoSided', false),
+    /** The voxels a centimetre of a mesh of distance field scale 1 holds, any finite number (the
+     *  field's bricks are rounded and held between 1 and what the maximum resolution allows);
+     *  changing it rebuilds every field (default 0.2). @defaultValue 0.2 */
     distanceFieldDensity: numberSetting('distanceFieldDensity', 0.2, ANY_NUMBER),
+    /** The most voxels along one axis a mesh's distance field holds; a mesh of scale 1 or less
+     *  holds half of it (default 256). Takes a whole number of at least 1. @defaultValue 256 */
     distanceFieldMaxResolution: countSetting('distanceFieldMaxResolution', 256, 1),
   }))()
 

@@ -11,9 +11,18 @@ import { flagSetting as flag, rulesOf, contextReader, type SettingOptions } from
  */
 export const POST_PROCESS_MATERIAL_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Whether the post-process materials the image holds (world.effects.blendables) are drawn;
+     *  true by default. @defaultValue true */
     postProcessMaterials: flag('postProcessMaterials', true),
+    /** Turns every post-process material off whatever postProcessMaterials says; false by default.
+     *  @defaultValue false */
     postProcessDisableMaterials: flag('postProcessDisableMaterials', false),
+    /** Whether a post-process material with enableStencilTest draws only the pixels whose custom
+     *  stencil passes its comparison (it needs customDepth 3); true by default. @defaultValue
+     *  true */
     postProcessAllowStencilTest: flag('postProcessAllowStencilTest', true),
+    /** Whether a post-process material with blendableOutputAlpha blends by its opacity output; true
+     *  by default. @defaultValue true */
     postProcessAllowBlendModes: flag('postProcessAllowBlendModes', true),
   }))()
 

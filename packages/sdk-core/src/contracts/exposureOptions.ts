@@ -172,43 +172,122 @@ const EXPOSURE_LUMINANCE_METHODS = ['uniform', 'ntsc', 'workingSpace'] as const
  */
 export const EXPOSURE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Stops added to the target of the automatic exposure: the mean of the image lands at 0.18
+     *  times two to the bias, before the display curve. @defaultValue 1 */
     exposureBias: number('exposureBias', 1, ANY),
+    /** Lowest mean luminance the automatic exposure follows, in EV100 (a stop is a doubling of
+     *  luminance, EV100 0 a luminance of 1). @defaultValue -10 */
     exposureMinBrightness: number('exposureMinBrightness', -10, ANY),
+    /** Highest mean luminance the automatic exposure follows, in EV100. @defaultValue 20 */
     exposureMaxBrightness: number('exposureMaxBrightness', 20, ANY),
+    /** Lowest stop of luminance the exposure's histogram spans; read no higher than one stop under
+     *  exposureHistogramLogMax. @defaultValue -10 */
     exposureHistogramLogMin: number('exposureHistogramLogMin', -10, ANY),
+    /** Highest stop of luminance the exposure's histogram spans; a pixel over it counts in the
+     *  highest bucket. @defaultValue 20 */
     exposureHistogramLogMax: number('exposureHistogramLogMax', 20, ANY),
+    /** Share of the pixels, darkest first, in percent from 1 to 99, left out of the mean; read no
+     *  higher than exposureHighPercent. Takes a number from 1 to 99. @defaultValue 10 */
     exposureLowPercent: number('exposureLowPercent', 10, [1, 99]),
+    /** Share of the pixels, darkest first, in percent from 1 to 99, past which the brightest are
+     *  left out of the mean. Takes a number from 1 to 99. @defaultValue 90 */
     exposureHighPercent: number('exposureHighPercent', 90, [1, 99]),
+    /** Stops a second of the world's time the automatic exposure moves when the view brightens; 0
+     *  holds it. Takes a finite number of at least 0. @defaultValue 3 */
     exposureSpeedUp: nonNegative('exposureSpeedUp', 3),
+    /** Stops a second of the world's time the automatic exposure moves when the view darkens; 0
+     *  holds it. Takes a finite number of at least 0. @defaultValue 1 */
     exposureSpeedDown: nonNegative('exposureSpeedDown', 1),
+    /** Distance in stops from its target inside which the automatic exposure slows from its linear
+     *  speed to an exponential approach. Takes a finite number of at least 0. @defaultValue 1.5 */
     exposureTransitionDistance: nonNegative('exposureTransitionDistance', 1.5),
+    /** How much the darkest bucket of the exposure's histogram, the pixels of no light, counts: 0
+     *  ignores them, 1 counts them as any pixel. Takes a number from 0 to 1. @defaultValue 0 */
     exposureBlackBucketWeight: number('exposureBlackBucketWeight', 0, [0, 1]),
+    /** How a pixel's luminance is read for the histogram: 'uniform' the mean of its three channels,
+     *  'ntsc' the legacy video weights, 'workingSpace' the weights of the sRGB primaries. Takes one
+     *  of 'uniform', 'ntsc', 'workingSpace'. @defaultValue 'uniform' */
     exposureLuminanceMethod: choice(
       'exposureLuminanceMethod',
       'uniform',
       EXPOSURE_LUMINANCE_METHODS,
     ),
+    /** Whether every light is written to the image already multiplied by the exposure of the image
+     *  before, and the composition divides it back out: the picture is the same, the half floats
+     *  keep their range at any exposure, and the histories (temporal pass, fog volume, clouds,
+     *  reflections) are brought to the new number by the ratio of the two. false writes every light
+     *  as it is. @defaultValue true */
     preExposure: flag('preExposure', true),
+    /** When above 0, the pre-exposure every light is multiplied by, in place of the exposure of the
+     *  image before; 0 keeps that exposure. Takes a finite number of at least 0. @defaultValue 0 */
     preExposureOverride: nonNegative('preExposureOverride', 0),
+    /** Stops, from -16 to 16: the lighting kept from one image to the next (the sky light's
+     *  real-time capture) is written multiplied by 2 to the minus this number and read multiplied
+     *  by its inverse, so the half floats it is stored in neither clip nor lose precision over the
+     *  exposure range: 4 covers about -8 to +12 stops of exposure, 8 about -4 to +16. Takes a
+     *  number from -16 to 16. @defaultValue 4 */
     cachedLightingPreExposure: number('cachedLightingPreExposure', 4, [-16, 16]),
+    /** How the automatic exposure is found: 'histogram' the mean between two percentiles of the
+     *  image's histogram of log luminance, 'basic' the weighted mean of its log luminance over a
+     *  coarse grid of the image, a sixty-fourth of its size on each axis, a cheaper measure that
+     *  the metering mask weighs, 'manual' no measure: the exposure is the camera's, from its
+     *  settings and the bias. Takes one of 'histogram', 'basic', 'manual'. @defaultValue
+     *  'histogram' */
     exposureMethod: choice('exposureMethod', 'histogram', EXPOSURE_METHODS),
+    /** Where the method is 'manual': true takes the exposure from the camera's aperture (the depth
+     *  of field's, f/4 where there is none), exposureCameraShutterSpeed and exposureCameraIso,
+     *  EV100 = log2(aperture squared times shutter speed times 100 over ISO); false reads the
+     *  camera as EV100 0, the bias alone setting the exposure. @defaultValue true */
     exposureApplyPhysicalCamera: flag('exposureApplyPhysicalCamera', true),
+    /** The camera's shutter speed in 1/s, from 0.01 to 8000, which the 'manual' method's physical
+     *  camera reads: 60 is a sixtieth of a second. Takes a number from 0.01 to 8000. @defaultValue
+     *  60 */
     exposureCameraShutterSpeed: number('exposureCameraShutterSpeed', 60, [0.01, 8000]),
+    /** The camera sensor's sensitivity, 1 or more, which the 'manual' method's physical camera
+     *  reads. Takes a number of at least 1. @defaultValue 100 */
     exposureCameraIso: number('exposureCameraIso', 100, atLeast(1)),
+    /** The camera lens' attenuation, 0.01 or more: 0.78 makes lighting unitless (a luminance of 1
+     *  is EV100 0, the exposure's EV100s being read from 0.78 over this number times a luminance of
+     *  1); a lower one raises the luminance the EV100s are read from. Takes a number of at least
+     *  0.01. @defaultValue 0.78 */
     exposureLensAttenuation: number('exposureLensAttenuation', 0.78, atLeast(0.01)),
+    /** Scale of the smooth light of the neighbourhood above middle grey, from 0 up: under 1 the
+     *  highlights come down, 1 leaves them; 0.8 by default, which turns the local exposure on; 1
+     *  for both contrasts with a detail strength of 1 turns it off. Takes a finite number of at
+     *  least 0. @defaultValue 0.8 */
     localExposureHighlightContrast: nonNegative('localExposureHighlightContrast', 0.8),
+    /** Scale of the smooth light of the neighbourhood under middle grey, from 0 up: under 1 the
+     *  shadows come up, 1 leaves them; 0.8 by default. Takes a finite number of at least 0.
+     *  @defaultValue 0.8 */
     localExposureShadowContrast: nonNegative('localExposureShadowContrast', 0.8),
+    /** Scale of what each pixel adds to the light around it, from 0 up: 1 keeps the detail as it
+     *  is, 0 flattens it. Takes a finite number of at least 0. @defaultValue 1 */
     localExposureDetailStrength: nonNegative('localExposureDetailStrength', 1),
+    /** Share of the base layer taken from a wide blur of the luminance, from 0 to 1; the rest comes
+     *  from the bilateral grid, which follows edges but rings at them. Takes a number from 0 to 1.
+     *  @defaultValue 0.6 */
     localExposureBlurBlend: number('localExposureBlurBlend', 0.6, [0, 1]),
+    /** Width of the luminance blur, in percent of the image, read at 1/32 of the image's size.
+     *  Takes a finite number of at least 0. @defaultValue 50 */
     localExposureBlurSize: nonNegative('localExposureBlurSize', 50),
+    /** Stops added to the middle grey the base layer is pulled toward; an automatic exposure
+     *  already moves it by exposureBias. @defaultValue 0 */
     localExposureMiddleGreyBias: number('localExposureMiddleGreyBias', 0, ANY),
+    /** Distance in stops above middle grey inside which the base layer keeps its own contrast, from
+     *  0 up. Takes a finite number of at least 0. @defaultValue 0 */
     localExposureHighlightThreshold: nonNegative('localExposureHighlightThreshold', 0),
+    /** Distance in stops under middle grey inside which the base layer keeps its own contrast, from
+     *  0 up. Takes a finite number of at least 0. @defaultValue 0 */
     localExposureShadowThreshold: nonNegative('localExposureShadowThreshold', 0),
+    /** How sharply the highlight contrast takes over past its threshold, from 0 to 1: 1 the
+     *  sharpest. Takes a number from 0 to 1. @defaultValue 1 */
     localExposureHighlightThresholdStrength: number(
       'localExposureHighlightThresholdStrength',
       1,
       [0, 1],
     ),
+    /** How sharply the shadow contrast takes over past its threshold, from 0 to 1: 1 the sharpest.
+     *  Takes a number from 0 to 1. @defaultValue 1 */
     localExposureShadowThresholdStrength: number('localExposureShadowThresholdStrength', 1, [0, 1]),
   }))()
 /** The field of one setting of the automatic exposure. */

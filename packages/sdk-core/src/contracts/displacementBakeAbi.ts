@@ -55,10 +55,16 @@ export const DISPLACEMENT_EDGE_SPLITS = ['seams', 'always-duplicate'] as const
 /** The settings of the baked displacement but its maps, which are a list of objects. */
 export const DISPLACEMENT_BAKE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** The set of texture coordinates the height maps are read at; a mesh without that set reads
+     *  (0, 0) everywhere (default 0). Takes a whole number from 0 to 7. @defaultValue 0 */
     displacementUvChannel: integerSetting('displacementUvChannel', 0, [
       0,
       MAX_DISPLACEMENT_UV_CHANNEL,
     ]),
+    /** How the tessellation shares the vertex it adds on an edge: seams, one for the triangles on
+     *  both sides unless a material or a texture coordinate differs across the edge, where each
+     *  side has its own; always-duplicate, one a side whatever the edge (default seams). Takes one
+     *  of 'seams', 'always-duplicate'. @defaultValue 'seams' */
     displacementEdgeSplit: choiceSetting(
       'displacementEdgeSplit',
       'seams',

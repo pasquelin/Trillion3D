@@ -44,58 +44,95 @@ const RAY_TRACED_AO_MODES = ['auto', 'off', 'on'] as const
 /** The rules of the ray-traced occlusion, each with the reference's default. */
 export const RAY_TRACED_AMBIENT_OCCLUSION_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** The ray-traced occlusion's switch (the reference's -1 / 0 / 1): 'off' never, 'on' always,
+     *  'auto' (the default) where rayTracedAmbientOcclusionEnabled is on. Takes one of 'auto',
+     *  'off', 'on'. @defaultValue 'auto' */
     rayTracedAmbientOcclusion: choice('rayTracedAmbientOcclusion', 'auto', RAY_TRACED_AO_MODES),
+    /** The scalability switch that lets the ray-traced occlusion be on at all; true by default, and
+     *  off whatever it is while the project's rayTracing switch is off. @defaultValue true */
     rayTracedAmbientOcclusionAllowed: gatedFlag(
       'rayTracedAmbientOcclusionAllowed',
       true,
       'rayTracingEnable',
     ),
+    /** The post-process volume's switch of the ray-traced occlusion, read where
+     *  rayTracedAmbientOcclusion is 'auto'; false by default. @defaultValue false */
     rayTracedAmbientOcclusionEnabled: flag('rayTracedAmbientOcclusionEnabled', false),
+    /** The rays a pixel casts for the ray-traced occlusion, from 0 (none: the pixel is unoccluded);
+     *  -1 (the default) leaves it to rayTracedAmbientOcclusionPostProcessSamplesPerPixel. Takes a
+     *  whole number from -1 to 2147483647. @defaultValue -1 */
     rayTracedAmbientOcclusionSamplesPerPixel: integer(
       'rayTracedAmbientOcclusionSamplesPerPixel',
       -1,
       [-1, INT32_MAX],
     ),
+    /** The post-process volume's rays a pixel casts for the ray-traced occlusion, from 1; 1 by
+     *  default. Takes a whole number from 1 to 65536. @defaultValue 1 */
     rayTracedAmbientOcclusionPostProcessSamplesPerPixel: integer(
       'rayTracedAmbientOcclusionPostProcessSamplesPerPixel',
       1,
       [1, 65536],
     ),
+    /** The farthest, in metres, a ray of the ray-traced occlusion goes, from 0 to 100; 2 by
+     *  default. Takes a number from 0 to 100. @defaultValue 2 */
     rayTracedAmbientOcclusionRadius: number('rayTracedAmbientOcclusionRadius', 200 / CM, [
       0,
       10000 / CM,
     ]),
+    /** How much a blocked ray darkens, from 0 (the ray-traced occlusion is not drawn) to 1 (it
+     *  blocks all); 1 by default. Takes a number from 0 to 1. @defaultValue 1 */
     rayTracedAmbientOcclusionIntensity: number('rayTracedAmbientOcclusionIntensity', 1, [0, 1]),
+    /** Whether the geometry occludes the ray-traced occlusion from both of its faces; false by
+     *  default, back faces are passed. @defaultValue false */
     rayTracedAmbientOcclusionTwoSidedGeometry: flag(
       'rayTracedAmbientOcclusionTwoSidedGeometry',
       false,
     ),
+    /** Whether the ray-traced occlusion's rays cut the masked surfaces by their mask; false by
+     *  default, every triangle is opaque to them. @defaultValue false */
     rayTracedAmbientOcclusionMaterials: flag('rayTracedAmbientOcclusionMaterials', false),
+    /** Whether the ray-traced occlusion's result is denoised, from the occlusion and the distance
+     *  of the nearest blocker its rays found: reconstruction, pre-convolutions, a rejection
+     *  pre-convolution, accumulation over the images and an optional convolution of the history;
+     *  true by default. @defaultValue true */
     rayTracedAmbientOcclusionDenoiser: flag('rayTracedAmbientOcclusionDenoiser', true),
+    /** The most samples of the ray-traced occlusion denoiser's reconstruction, from 1 to 56; 16 by
+     *  default. Takes a whole number from 1 to 56. @defaultValue 16 */
     rayTracedAmbientOcclusionDenoiserReconstructionSamples: integer(
       'rayTracedAmbientOcclusionDenoiserReconstructionSamples',
       16,
       [1, 56],
     ),
+    /** The pre-convolution passes of the ray-traced occlusion denoiser after its reconstruction,
+     *  from 0 to 4; 2 by default. Takes a whole number from 0 to 4. @defaultValue 2 */
     rayTracedAmbientOcclusionDenoiserPreConvolution: integer(
       'rayTracedAmbientOcclusionDenoiserPreConvolution',
       2,
       [0, 4],
     ),
+    /** The spread, in pixels, of the first pre-convolution of the ray-traced occlusion denoiser,
+     *  doubling with each pass, from 0 to 64; 4 by default. Takes a number from 0 to 64.
+     *  @defaultValue 4 */
     rayTracedAmbientOcclusionDenoiserKernelSpreadFactor: number(
       'rayTracedAmbientOcclusionDenoiserKernelSpreadFactor',
       4,
       [0, 64],
     ),
+    /** Whether the denoised ray-traced occlusion is accumulated over the images; true by default.
+     *  @defaultValue true */
     rayTracedAmbientOcclusionDenoiserTemporalAccumulation: flag(
       'rayTracedAmbientOcclusionDenoiserTemporalAccumulation',
       true,
     ),
+    /** The samples of the convolution of the ray-traced occlusion's accumulated history, from 1 to
+     *  56; 1 (the default) runs none. Takes a whole number from 1 to 56. @defaultValue 1 */
     rayTracedAmbientOcclusionDenoiserHistoryConvolutionSamples: integer(
       'rayTracedAmbientOcclusionDenoiserHistoryConvolutionSamples',
       1,
       [1, 56],
     ),
+    /** The spread, in pixels, of the convolution of the ray-traced occlusion's accumulated history,
+     *  from 0 to 64; 7 by default. Takes a number from 0 to 64. @defaultValue 7 */
     rayTracedAmbientOcclusionDenoiserHistoryConvolutionKernelSpreadFactor: number(
       'rayTracedAmbientOcclusionDenoiserHistoryConvolutionKernelSpreadFactor',
       7,

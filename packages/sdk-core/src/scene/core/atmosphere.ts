@@ -136,47 +136,97 @@ const LINEAR_RANGE = /* @__PURE__ */ atLeast(0)
  */
 export const ATMOSPHERE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Radius of the planet in kilometres. Takes a finite number above 0. @defaultValue 6360 */
     planetRadius: positiveSetting('planetRadius', 6360),
+    /** Thickness of the air above the ground in kilometres. Takes a finite number above 0.
+     *  @defaultValue 60 */
     height: positiveSetting('height', 60),
+    /** Height in scene metres of the planet's ground: its top meets the scene there. @defaultValue
+     *  0 */
     groundHeight: numberSetting('groundHeight', 0, ANY_NUMBER),
+    /** Where on the ground plane the planet's top stands, [x, z] in scene metres: the sphere's
+     *  centre lies under it. Takes an array of 2 finite numbers. @defaultValue [0, 0] */
     groundPosition: vectorSetting('groundPosition', [0, 0]),
+    /** The planet's ground colour below the horizon: the share of light it bounces. Takes an array
+     *  of 3 finite numbers, each of at least 0. @defaultValue [0.402, 0.402, 0.402] */
     groundAlbedo: colourSetting('groundAlbedo', [0.402, 0.402, 0.402]),
+    /** Rayleigh scattering at the ground, per kilometre and per colour channel. Takes an array of 3
+     *  finite numbers, each of at least 0. @defaultValue [0.005802, 0.013558, 0.0331] */
     rayleighScattering: linearRgbSetting(
       'rayleighScattering',
       [0.005802, 0.013558, 0.0331],
       LINEAR_RANGE,
     ),
+    /** Height in kilometres over which the Rayleigh density falls by a factor e. Takes a finite
+     *  number above 0. @defaultValue 8 */
     rayleighScaleHeight: positiveSetting('rayleighScaleHeight', 8),
+    /** Mie scattering at the ground, per kilometre and per colour channel. Takes an array of 3
+     *  finite numbers, each of at least 0. @defaultValue [0.003996, 0.003996, 0.003996] */
     mieScattering: linearRgbSetting('mieScattering', [0.003996, 0.003996, 0.003996], LINEAR_RANGE),
+    /** Mie absorption at the ground, per kilometre and per colour channel. Takes an array of 3
+     *  finite numbers, each of at least 0. @defaultValue [0.000444, 0.000444, 0.000444] */
     mieAbsorption: linearRgbSetting('mieAbsorption', [0.000444, 0.000444, 0.000444], LINEAR_RANGE),
+    /** How much the haze keeps the light forward, from 0 to 0.999: 0 spreads it evenly. Takes a
+     *  number from -0.999 to 0.999. @defaultValue 0.8 */
     mieAnisotropy: numberSetting('mieAnisotropy', 0.8, [-0.999, 0.999]),
+    /** Height in kilometres over which the Mie density falls by a factor e. Takes a finite number
+     *  above 0. @defaultValue 1.2 */
     mieScaleHeight: positiveSetting('mieScaleHeight', 1.2),
+    /** Ozone absorption at the layer's peak, per kilometre and per colour channel. Takes an array
+     *  of 3 finite numbers, each of at least 0. @defaultValue [0.00065, 0.001881, 0.000085] */
     ozoneAbsorption: linearRgbSetting(
       'ozoneAbsorption',
       [0.00065, 0.001881, 0.000085],
       LINEAR_RANGE,
     ),
+    /** Multiplier of the light scattered more than once, in [0, 100]. Takes a number from 0 to 100.
+     *  @defaultValue 1 */
     multiScatteringFactor: numberSetting('multiScatteringFactor', 1, [0, 100]),
+    /** Multiplier of the sky's radiance per colour channel; the sky only, not the haze. Takes an
+     *  array of 3 finite numbers, each of at least 0. @defaultValue [1, 1, 1] */
     skyLuminanceFactor: linearRgbSetting('skyLuminanceFactor', [1, 1, 1], LINEAR_RANGE),
+    /** Multiplier of the radiance scattered into the sky and the haze, per colour channel. Takes an
+     *  array of 3 finite numbers, each of at least 0. @defaultValue [1, 1, 1] */
     skyAndAerialPerspectiveLuminanceFactor: linearRgbSetting(
       'skyAndAerialPerspectiveLuminanceFactor',
       [1, 1, 1],
       LINEAR_RANGE,
     ),
+    /** Scale of the distance the haze builds up over: more is hazier. Takes a finite number of at
+     *  least 0. @defaultValue 1 */
     aerialPerspectiveDistanceScale: nonNegativeSetting('aerialPerspectiveDistanceScale', 1),
+    /** Distance from the eye in kilometres before which a surface is not hazed. Takes a finite
+     *  number of at least 0. @defaultValue 0.1 */
     aerialPerspectiveStartDepth: nonNegativeSetting('aerialPerspectiveStartDepth', 0.1),
+    /** Share of the sky's light the scene's fog takes on as its own colour. Takes a finite number
+     *  of at least 0. @defaultValue 1 */
     heightFogContribution: nonNegativeSetting('heightFogContribution', 1),
+    /** Lowest elevation in degrees the sun's transmittance is read at: a sun below it is lit as if
+     *  it stood there. Takes a number from -90 to 90. @defaultValue -90 */
     minSunElevation: numberSetting('minSunElevation', -90, [-90, 90]),
+    /** Scale of the samples the air is marched with, from 0.25: below 1 cheaper and coarser, above
+     *  1 finer, up to the quality caps. Takes a number of at least 0.25. @defaultValue 1 */
     sampleCountScale: numberSetting('sampleCountScale', 1, atLeast(LEAST_SAMPLE_SCALE)),
+    /** Whether the sky, the sun's disk and the haze are drawn in the view the camera sees; off, the
+     *  sky is black and nothing is hazed, and the light the air gives is unchanged. @defaultValue
+     *  true */
     inMainView: flagSetting('inMainView', true),
+    /** Whether the sky holds its light out: drawn black, a hole punched in the image's alpha by its
+     *  coverage, where the alpha holdout is in effect. @defaultValue false */
     holdout: flagSetting('holdout', false),
   }))()
 
 /** The ozone layer's fields by rule, each a number of at least 0. */
 export const OZONE_LAYER_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Height in kilometres of the densest air of the layer. Takes a finite number of at least 0.
+     *  @defaultValue 25 */
     altitude: nonNegativeSetting('altitude', 25),
+    /** Distance in kilometres from the peak to where the layer ends. Takes a finite number of at
+     *  least 0. @defaultValue 15 */
     width: nonNegativeSetting('width', 15),
+    /** Density at the peak, a share of the absorption coefficient. Takes a finite number of at
+     *  least 0. @defaultValue 1 */
     peak: nonNegativeSetting('peak', 1),
   }))()
 

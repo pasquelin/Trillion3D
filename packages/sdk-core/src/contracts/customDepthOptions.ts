@@ -19,7 +19,14 @@ import {
  */
 export const CUSTOM_DEPTH_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Whether the custom depth is drawn, a whole number from 0 to 3 (1 by default): 0 off, 1 on
+     *  with its targets made when an object sets renderCustomDepth and let go after, 2 on with its
+     *  targets kept once made, 3 as 2 with the stencil written too (the objects'
+     *  customDepthStencilValue through their customDepthStencilWriteMask). Takes a whole number
+     *  from 0 to 3. @defaultValue 1 */
     customDepth: integer('customDepth', 1, [0, 3]),
+    /** Whether the custom depth keeps the temporal jitter of the view; true by default.
+     *  @defaultValue true */
     customDepthTemporalAAJitter: flag('customDepthTemporalAAJitter', true),
   }))()
 
