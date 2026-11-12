@@ -25,7 +25,10 @@ import type { Object3D } from '../world/object/object3d.ts'
 export type StreamingSourceTarget = 'activated' | 'loaded'
 
 /** A source's own settings, the reference's defaults: streaming, a normal priority (0 the
- *  highest, 255 the lowest), the cells activated, every grid targeted (`include` of none). */
+ *  highest, 255 the lowest), the cells activated, every grid targeted (`include` of none).
+ *  @unpublished name: a page's label for the source, its node's name unless one is given, a member
+ *  of its own and no setting a form edits (`PartitionSourceFields`,
+ *  `packages/sdk-browser/src/api/sourceByName.ts`). */
 export const STREAMING_SOURCE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Its name, for a page's own lists: the node's name unless one is given. @defaultValue '' */

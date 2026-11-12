@@ -53,7 +53,9 @@ import { refusal } from './nameMatch.ts'
  *  - `barrelRadius` (5) and `barrelLength` (0): the lens barrel that clips the bokeh at the edge of
  *    the image (cat's eye), its radius and its length in centimetres, the radius at least half the
  *    aperture and half a centimetre; a length of 0 is no barrel.
- *  The three matte box flags are `matteBox`. */
+ *  The three matte box flags are `matteBox`.
+ *  @unpublished petzvalExclusionBoxWidth, petzvalExclusionBoxHeight: the pass publishes them as one
+ *  pair, `DepthOfField.petzvalExclusionBox`, whose rule is made of these two. */
 export const DEPTH_OF_FIELD_VOLUME_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The volume's switch; off draws nothing. @defaultValue true */

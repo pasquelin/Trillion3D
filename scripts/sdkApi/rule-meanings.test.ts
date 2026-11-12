@@ -10,6 +10,7 @@ import {
   commentText,
   declaredSentences,
   defaultText,
+  unpublishedOf,
   firstSentence,
   takesText,
   withComments,
@@ -158,4 +159,19 @@ test('a table written beside its options interface takes the sentences of its me
   )
   assert.ok(beside.length >= 7, `${beside.length} members`)
   assert.ok(beside.some(({ description }) => /^Its radius in metres/.test(description)))
+})
+
+test('a table says why the kit publishes some of its rules, or none of them, in an @unpublished tag', () => {
+  assert.deepEqual(unpublishedOf('a, b: published as one pair, `ab`.'), {
+    fields: ['a', 'b'],
+    reason: 'published as one pair, `ab`.',
+  })
+  assert.deepEqual(unpublishedOf('  name:\n   a label, no setting.'), {
+    fields: ['name'],
+    reason: 'a label, no setting.',
+  })
+  assert.deepEqual(unpublishedOf('Every rule here is read by the host alone: none is a setting.'), {
+    fields: null,
+    reason: 'Every rule here is read by the host alone: none is a setting.',
+  })
 })
