@@ -114,8 +114,8 @@ test('a scale change with targets in place is made aside: never held, old ones f
 })
 
 // The display in place holds the image the canvas shows: swapped out, it is kept and read in the
-// place of the display swapped in, which holds none until a frame composes into it; once such a
-// frame is submitted, it goes.
+// place of the display swapped in, which holds none until an image composed for it is submitted
+// (`displaySubmitted`); then it goes.
 test('the display swapped out is read until a frame composed into the targets swapped in is submitted, then goes', async () => {
   const s = await session()
   try {

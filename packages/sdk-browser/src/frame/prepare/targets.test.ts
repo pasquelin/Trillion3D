@@ -241,7 +241,7 @@ test('targets made again at the same display keep the display holding the image;
   }
   make(64)
   const shown = rt.gpu.displayTexture!
-  // A frame composed into it.
+  // An image submitted into it.
   rt.gpu.composedDisplay = shown
   make(64)
   assert.notEqual(rt.gpu.displayTexture, shown)

@@ -71,14 +71,21 @@ export interface WebgpuGpuState {
    *  it (`../../prepare/targets.ts`). */
   displayTexture: GPUTexture | undefined
   displayView: GPUTextureView | undefined
-  /** Set where the last image was composed straight onto the canvas, the display texture not
-   *  written: what it was composed from, to compose it again into the display texture for a reader
-   *  (`../../io/displayRead.ts`). Undefined where the display texture holds the image; it goes
-   *  with the targets it names. */
+  /** Set where the last image submitted was composed straight onto the canvas, the display texture
+   *  not written: what it was composed from, to compose it again into the display texture for a
+   *  reader (`../../io/displayRead.ts`). Undefined where the display texture holds the image; it
+   *  goes with the targets it names. Written at the submit alone (`displaySubmitted`). */
   canvasOnly: CanvasOnly | undefined
-  /** The display texture an image was last composed for (`displayTexture` while it holds one):
-   *  targets just made hold none until a frame composes into them (`../../io/displayRead.ts`). */
+  /** The display texture the last image submitted was composed for (`displayTexture` while it
+   *  holds one): a fact of the display, written at the submit alone (`displaySubmitted`), which a
+   *  frame dropped leaves as it was; targets just made hold none until an image composed for them
+   *  is submitted (`../../io/displayRead.ts`). */
   composedDisplay: GPUTexture | undefined
+  /** The display the image being encoded is composed for, and what it is composed from where it
+   *  goes to the canvas alone: the display's state once that image is submitted (`composedDisplay`,
+   *  `canvasOnly`), nothing once it is dropped (`abandonFrameEncoder`). */
+  composingDisplay: GPUTexture | undefined
+  composingCanvas: CanvasOnly | undefined
   /** The display the targets before held, kept while those in place hold no image: the one the
    *  canvas shows, read in their place until a frame that composed into them is submitted
    *  (`../../io/displayRead.ts`, `keepShownDisplay`). The view's own; none at another display size. */
@@ -237,6 +244,8 @@ export function createWebgpuGpuState(viewport: readonly [number, number]): Webgp
     displayView: undefined,
     canvasOnly: undefined,
     composedDisplay: undefined,
+    composingDisplay: undefined,
+    composingCanvas: undefined,
     shownDisplay: undefined,
     images: createImageScratch(),
     feedbackTexture: undefined,
