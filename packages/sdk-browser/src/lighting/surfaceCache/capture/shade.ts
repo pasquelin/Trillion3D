@@ -16,6 +16,7 @@ import { shadeResources } from '../../../gpu/bind/shadeBindings.ts'
 import type { OpenPass } from '../../../gpu/core/lazyComputePass.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { classesLanded } from '../../deferred/fullscreen.ts'
 import { cardClassesCompiled } from './cardClasses.ts'
 import type { ShadeClasses } from '../../../visibility/passes/shadePipelines.ts'
 import type { CardImage } from './raster.ts'
@@ -103,13 +104,8 @@ const createResolveUniform = (device: GPUDevice) =>
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
 
-/** Whether the classes `keys` of `classes` are all compiled: a read, none asked. */
-function classesReady(classes: ShadeClasses, keys: readonly number[]) {
-  for (let at = 0; at < keys.length; at++) if (!classes.of(keys[at]!).ready) return false
-  return true
-}
-
-/** Each class of `classes` over `keys` shaded over its bin of `bins`, in `pass`. */
+/** Each class of `classes` over `keys` shaded over its bin of `bins`, in `pass`: one the device
+ *  refused skipped, its cards unshaded, as the image's surfaces are (`materialPasses.ts`). */
 function dispatchClasses(
   pass: GPUComputePassEncoder,
   classes: ShadeClasses,
@@ -117,7 +113,9 @@ function dispatchClasses(
   keys: CardImage['classKeys'],
 ) {
   for (let at = 0; at < keys.length; at++) {
-    pass.setPipeline(classes.of(keys[at]!).get()!)
+    const stage = classes.of(keys[at]!)
+    if (!stage.ready) continue
+    pass.setPipeline(stage.get()!)
     bins.dispatch(pass, at)
   }
 }
@@ -167,10 +165,10 @@ export function createCardShading(rt: WebgpuPagesRuntime, device: GPUDevice, sid
       if (!own || !rt.vis.shadeClasses) return false
       const g = groupOf(image, ids)
       if (!g || !image.classKeys.length) return false
-      // The classes of the capture compile off the frame, none asked: one missing holds the whole
-      // shade back.
+      // The classes of the capture compile off the frame, none asked: one still compiling holds
+      // the whole shade back, one refused is skipped (`dispatchClasses`).
       const classes = rt.vis.shadeClasses.cards()
-      if (!classesReady(classes, image.classKeys)) return false
+      if (!classesLanded(classes, image.classKeys)) return false
       writeUniform(rt, words, ints, image, side)
       device.queue.writeBuffer(uniform, 0, words)
       own.assign(image.classKeys, false)

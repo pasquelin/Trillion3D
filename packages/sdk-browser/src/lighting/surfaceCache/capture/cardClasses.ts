@@ -5,8 +5,9 @@
  * one not compiled is swapped in (`compiledOrSwapped`): asked while the session loads, its first
  * image waiting for it; after it started, no frame held on it — the cache waits, its clocks with it
  * (`../frame.ts`, `updateImage`) —, a barrier waiting for it (`swapsSettled`), its landing drawing
- * the view again. A class the capture shaded without while it compiled would leave its cards
- * unshaded until they are captured again.
+ * the view again. One the device refused counts as landed: the capture shades without it, its cards
+ * unshaded, as the image's surfaces are (`shade.ts`, `dispatchClasses`). A class the capture shaded
+ * without while it compiled would leave its cards unshaded until they are captured again.
  */
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { presentClassKeys } from '../../../gpu/core/presentClasses.ts'
@@ -23,8 +24,8 @@ type Landed = {
   presentAt: number
 }
 
-/** Whether every twin of `keys` in `cards` is compiled on `device`, each not compiled swapped in —
- *  every one, whatever the first answers. */
+/** Whether no twin of `keys` in `cards` still compiles on `device`, each not compiled swapped in —
+ *  every one, whatever the first answers —: one refused counts as landed. */
 function twinsLanded(
   device: GPUDevice,
   gate: LandingGate,
@@ -32,8 +33,10 @@ function twinsLanded(
   keys: readonly number[],
 ) {
   let landed = true
-  for (let at = 0; at < keys.length; at++)
-    if (!compiledOrSwapped(device, cards.of(keys[at]!), gate, CAUSE.programLanded)) landed = false
+  for (let at = 0; at < keys.length; at++) {
+    const twin = cards.of(keys[at]!)
+    if (!compiledOrSwapped(device, twin, gate, CAUSE.programLanded) && twin.pending) landed = false
+  }
   return landed
 }
 
