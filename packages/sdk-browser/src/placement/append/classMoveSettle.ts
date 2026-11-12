@@ -2,7 +2,7 @@
  * A CLASS MOVE'S NEW GENERATION LANDS (`classMove.ts`), in the step that joins the roots waiting
  * between two images (`../webgpuGrownCut.ts`, `adoptGrownCut`). The generation that leaves — the
  * one its rows drew, or the new one where the last write asks another class, its rows were grown
- * meanwhile, its source left, or the pass took none of its items — is parked for good and read by
+ * meanwhile, its source left, or the pass did not take its items — is parked for good and read by
  * no row's follow any more (`ClusterRoot.retired`), its items drawn no more, in that same step: the
  * image that follows draws the source once, in the class it asks, at the residency of the pages
  * both generations read. The rows' index is read again, and each source moved again where the last
@@ -100,8 +100,8 @@ function retire(rt: WebgpuPagesRuntime, ranked: readonly Ranked[]) {
 
 /**
  * The landed moves change hands, `added` joined from rank `first` and their copies the pass: the
- * replaced generation leaves (`retire`) — or the new one, where it is not kept or the pass took
- * none of its items, said by name —; the rows' index is read again, the rows no item reads any more
+ * replaced generation leaves (`retire`) — or the new one, where it is not kept or the pass did not
+ * take its items, said by name —; the rows' index is read again, the rows no item reads any more
  * are no blended rows (`PlacementRows.blended`), and each source is moved again where the last
  * write asks another class than the one it draws in now.
  */
@@ -116,7 +116,7 @@ export function settleClassMoves(
     const fresh = generation.roots.map((root, k) => ({ root, rank: at + k }))
     // An item per copy, or the old class stays: never half a move.
     const taken = !generation.copies.length || itemsOn(rt, fresh) === generation.copies.length
-    if (keeps && !taken) tellClassKept(rt, source, 'the transparent pass took none of its items')
+    if (keeps && !taken) tellClassKept(rt, source, 'the transparent pass did not take its items')
     retire(rt, keeps && taken ? leaving : fresh)
   }
   forgetRowRoots(rt.layout.selectionRoots)
