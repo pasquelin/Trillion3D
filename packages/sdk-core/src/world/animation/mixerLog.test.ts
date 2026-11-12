@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 // What the updates and seeks made while the mixers' update of layers, masks and root motion is on
 // its way (`mixerRich.ts`) log for it (`Mixer._log`, `mixerLog.ts`): once it arrived it walks them
-// in the order they were made, update by update as it would have walked them — the fade outs' ends
-// first, then each action the lowest layer first, its events then its end —, each one's root
-// motion blended by the weights it had and their moves summed, as Unreal sums its ticks' root
+// in the order they were made, update by update as it would have walked them — each action the
+// lowest layer first, its events, then the ends, its fade outs' and its actions' —, each one's
+// root motion blended by the weights it had and their moves summed, as Unreal sums its ticks' root
 // motion.
 import { animation } from './family.ts'
 import type { Track } from './clip.ts'
@@ -190,7 +190,7 @@ test("an event of an update made before a seek is told before that seek's pose, 
   )
 })
 
-test("an update's fade outs' ends are told first, then each action's events the lowest layer first, as the rich update tells them", () => {
+test("an update's events are told each action the lowest layer first, then its fade outs' ends, as the rich update tells them", () => {
   const { late, loaded } = lateAndLoadedOf(
     () => {
       const on = slideRoot(),
@@ -211,7 +211,7 @@ test("an update's fade outs' ends are told first, then each action's events the 
     ],
     2,
   )
-  assert.deepEqual(loaded[2], ['out finished', 'walk at 0', 'over at 0'])
+  assert.deepEqual(loaded[2], ['walk at 0', 'over at 0', 'out finished'])
   assert.deepEqual(late[2], loaded[2], 'once it arrived')
 })
 

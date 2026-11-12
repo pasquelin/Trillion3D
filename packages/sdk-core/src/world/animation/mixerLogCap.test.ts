@@ -181,6 +181,29 @@ test("past 4096 records a 'once' action's ends join: one played again to its end
   )
 })
 
+test("past 4096 records a stretch joins its action's stretch that went the same way over both, never turned: a clock set back past where the update before it started, before each of 10,000 updates, keeps the log bounded, and once the rich update arrived its event is told", () => {
+  onItsWay()
+  const on = slideRoot(),
+    action = slideAction(on, 'walk', 1, [{ time: 0.5, name: 'mid' }]).play()
+  let most = 0
+  for (let f = 0; f < 10_000; f++) {
+    // Each update starts 0.02 s before the one before it started, and moves 1/60 s forward.
+    action.time = 200 - f * 0.02
+    on.mixer.update(1 / 60)
+    most = Math.max(most, logged(on.mixer))
+  }
+  assert.ok(most <= 4096, `at most 4096 records: ${most}`)
+  installRich()
+  on.mixer.update(0)
+  // Once the log reached 4096 records the stretches join one, from 0.02 s up to 123.28 s: each of
+  // its 123 laps tells its event, none lost however far back its clock was set.
+  assert.ok(
+    on.told.length >= 123,
+    `its event told each lap its late stretches spanned: ${on.told.length}`,
+  )
+  assert.ok(drained(on.mixer), 'walked once it arrived')
+})
+
 test('a seek of the same actions as the seek before, a layer waiting for the rich update, replaces it: a bake of seeks keeps one', () => {
   onItsWay()
   const r = rig(),
