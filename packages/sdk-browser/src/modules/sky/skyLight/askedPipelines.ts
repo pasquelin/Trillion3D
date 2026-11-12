@@ -59,21 +59,27 @@ export function askedPipelines(
       )
     },
     compiled,
-    /** Whether a pipeline started here still compiles (`stillCompiling`). */
+    /** Whether a pipeline started here still compiles, or landed since the last look
+     *  (`stillCompiling`). */
     compiling: () => stillCompiling(started),
   }
 }
 
-/** Whether a pipeline of `started` still compiles, those landed or refused let go of the list — a
- *  refused one would keep the view drawn for a cube that never comes, one asked holds the frames
- *  itself —: a still view, whose started pipelines all landed, walks none and makes nothing (the
- *  every-image terms read it, `skyCaptureOwed`). */
+/** Whether a pipeline of `started` still compiles, or landed since the last look — it lands between
+ *  two images, and the image after it, which reads it, is drawn —, each landed or refused let go of
+ *  the list: a refused one would keep the view drawn for a cube that never comes, one asked holds
+ *  the frames itself. A still view, whose started pipelines all landed, walks none and makes nothing
+ *  (the every-image terms read it, `skyCaptureOwed`). */
 function stillCompiling(started: PreparedPipeline<unknown>[]) {
-  let kept = 0
-  for (let k = 0; k < started.length; k++)
-    if (started[k]!.pending) started[kept++] = started[k]!
+  let kept = 0,
+    landed = false
+  for (let k = 0; k < started.length; k++) {
+    const pipeline = started[k]!
+    if (pipeline.pending) started[kept++] = pipeline
+    else landed ||= pipeline.ready
+  }
   started.length = kept
-  return kept > 0
+  return kept > 0 || landed
 }
 
 /** A pipeline made when first wanted (`ask`), and asked then: nothing is compiled for a pass a

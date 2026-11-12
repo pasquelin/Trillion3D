@@ -10,6 +10,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { texture } from '../../materials/live/index.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import {
+  buildBackdropPicture,
+  makeBackdropPicture,
+  releaseBackdropPicture,
+} from '../../modules/sky/backdrop/picture.ts'
 import { releaseSkyBackdrop, skyBackdropPending } from './skyBackdrop.ts'
 import { backdropRuntime } from './skyBackdrop.fixture.ts'
 
@@ -37,6 +42,25 @@ test('a backdrop that appears after the first image holds no frame, nothing land
   const views = await untilShown(kit, floats())
   assert.equal(views[0], undefined, 'its programs compiling: the background it had, no light')
   assert.ok(views.at(-1), 'shown, and lighting, from the frame they landed')
+  assert.equal(skyBackdropPending(kit.rt), false, 'at rest')
+  releaseSkyBackdrop(kit.rt)
+})
+
+test('its pass’s program landing between two images of a still view, the image after it is drawn, and shows it', async () => {
+  const kit = backdropRuntime({ session: true })
+  noteFirstImage(kit.device)
+  const map = floats()
+  // The programs that build its picture landed already: the pass's program alone compiles.
+  const picture = makeBackdropPicture(kit.device, map)
+  for (let tries = 0; tries < 8 && !picture.built; tries++) {
+    buildBackdropPicture(picture)
+    await kit.land()
+  }
+  releaseBackdropPicture(kit.device, picture)
+  assert.equal(kit.follow({ map }), undefined, 'its pass’s program compiling')
+  await kit.land()
+  assert.equal(skyBackdropPending(kit.rt), true, 'landed since the last image: the next one drawn')
+  assert.ok(kit.follow({ map }), 'shown by it')
   assert.equal(skyBackdropPending(kit.rt), false, 'at rest')
   releaseSkyBackdrop(kit.rt)
 })
