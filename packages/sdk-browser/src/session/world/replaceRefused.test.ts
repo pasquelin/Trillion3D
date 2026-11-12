@@ -65,12 +65,12 @@ test('a copy whose read fails is refused by name, what it replaces let go at onc
 })
 
 test(`a copy whose read neither lands nor fails is waited ${LIVE_MS} ms at most on the world's clock: what it replaces is drawn till then, let go after`, async (t) => {
-  let now = 0
-  const world = engineWorld(t, undefined, BACKEND, { clock: () => now })
+  const now = new Float64Array(1)
+  const world = engineWorld(t, undefined, BACKEND, { clock: now })
   const { mesh, copy } = await replacedByBroken(t, world, true)
   const led = await pageFrames(world, () => [mesh, copy], meshSeen(world), {
     frames: LIVE_MS / STEP_MS + 50,
-    between: () => ((now += STEP_MS), task()),
+    between: () => ((now[0] += STEP_MS), task()),
   })
   const left = led.findIndex(({ drawn }) => drawn && !drawn.includes(mesh))
   assert.ok(left >= LIVE_MS / STEP_MS - 1, `drawn till the bound: left at frame ${left}`)
