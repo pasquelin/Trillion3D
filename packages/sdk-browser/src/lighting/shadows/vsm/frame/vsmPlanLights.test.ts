@@ -36,6 +36,8 @@ function runtimeOf(lights: SceneLight[]) {
     gpu: { targetSize: [1000, 1000] },
     context: {},
     run: { frame: 0 },
+    // The session's views, whose main images count the scene frames the maps' settings read (`vsmMapSettings`).
+    views: { mainImages: 0 },
   } as unknown as WebgpuPagesRuntime
 }
 
