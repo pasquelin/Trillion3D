@@ -1,5 +1,6 @@
 import { NO_INDEX } from '../../../../math/src/constants.ts'
-import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { copyInto, sameValues } from '../../../../math/src/matrix/matrixElements.ts'
+import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 
 /** The ids of the ignore sets the arms of a session use (`CAST_AT.ignoredSet`, 1 and above): one
@@ -15,13 +16,7 @@ export function createIgnoreSetIds() {
 }
 
 /** The ignore sets' ids (`createIgnoreSetIds`). */
-export type IgnoreSetIds = ReturnType<typeof createIgnoreSetIds>
-
-/** Whether `node` is `root` or hangs under it. */
-function under(node: Object3D | null, root: Object3D) {
-  for (let at = node; at; at = at.parent) if (at === root) return true
-  return false
-}
+type IgnoreSetIds = ReturnType<typeof createIgnoreSetIds>
 
 /** No body: what a set given back holds in the module. */
 const NONE = new Uint32Array(0)
@@ -66,9 +61,8 @@ export function pawnBodies(
     node.traverse(collect)
     bodiesOf(nodes, found)
     found.sort((a, b) => a - b)
-    if (found.length === ids.length && found.every((id, k) => id === ids[k])) return
-    ids.length = 0
-    appendAll(ids, found)
+    if (sameValues(found, ids)) return
+    copyInto(ids, found)
     if (ids.length < 2) return giveBack()
     set ||= sets.take()
     ignore(set, Uint32Array.from(ids))
@@ -87,12 +81,12 @@ export function pawnBodies(
     /** A body was made (`made`) or let go of, by its node and engine id: one under the pawn's
      *  node, or one of its own, has the bodies read again at the next sweep. */
     heard(changed: Object3D, id: number, made: boolean) {
-      if (made ? under(changed, node) : ids.includes(id)) stale = true
+      if (made ? hangsUnder(changed, node) : ids.includes(id)) stale = true
     },
     /** The tree changed under `parent` — a node added under it, taken from it, moved —: one under
      *  the pawn's node has the bodies read again, a body moved in or out keeping its own. */
     moved(parent: Object3D) {
-      if (under(parent, node)) stale = true
+      if (hangsUnder(parent, node)) stale = true
     },
     /** The pawn let go of: its set given back, emptied. */
     dispose: giveBack,
