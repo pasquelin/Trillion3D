@@ -25,7 +25,7 @@ function followReach(rt: WebgpuPagesRuntime, rank: number, reach: number, moved:
 /** The tracks of the animation banks this frame (`bankTracks.ts`): their table written from the
  *  clocks under the run-time settings, each banked root's state taken for the view `cam`, the rows
  *  of a root whose state changed pointed at what it reads now, and every banked root's reach
- *  followed. */
+ *  followed — those a class move parked left out (`BankedRoot.resting`). */
 function playTracks(rt: WebgpuPagesRuntime, deformation: SessionDeformation, cam: EngineCamera) {
   const { tracks } = deformation
   if (!tracks.count) return
@@ -34,9 +34,9 @@ function playTracks(rt: WebgpuPagesRuntime, deformation: SessionDeformation, cam
     readAnimationSetting(rt, 'animationBankInterpolation'),
   )
   tracks.play(cam, readAnimationSetting(rt, 'animationMinScreenSize'))
-  const { roots } = tracks
-  for (let k = 0; k < roots.length; k++) {
-    const { rank, root, flipped, reach, moved } = roots[k]
+  const { playing } = tracks
+  for (let k = 0; k < playing.length; k++) {
+    const { rank, root, flipped, reach, moved } = playing[k]
     if (flipped) {
       followRootBlocks(rt, root, rank)
       // Whether it deforms is what it reads: its shadow word is written again.
