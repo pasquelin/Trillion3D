@@ -1,4 +1,5 @@
 import { FEATURE_CLASS_KEYS } from '../../visibility/shader/materialClass.ts'
+import { sayRefusal } from './graphSaid.ts'
 import { refuseGraph } from './kept.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import type { SurfaceProgram } from './surfaceProgram.ts'
@@ -80,8 +81,30 @@ function oldestReleased() {
   return undefined
 }
 
+/** The words of a program past the keys. */
+const PAST_THE_KEYS = `the resolve holds at most ${FEATURE_CLASS_KEYS} classes of graph programs at once: a surface past them is drawn from its parameters`
+
+/** The program entries told they are past the keys (`pastTheKeys`). */
+const toldPast = new WeakSet<SurfaceProgram>()
+
+/** Names `program` past the keys: once with the other refused graphs for each text and features
+ *  (`named`), and once to each other program entry that asks — a world's copy of the material among
+ *  them (`sayRefusal`, which says each world's once). */
+function pastTheKeys(program: SurfaceProgram, features: number) {
+  const id = `${program.compiled.key}|${features}`
+  if (!named.has(id)) {
+    named.add(id)
+    toldPast.add(program)
+    refuseGraph(PAST_THE_KEYS, program.graph)
+  } else if (!toldPast.has(program)) {
+    toldPast.add(program)
+    if (program.graph) sayRefusal(program.graph, PAST_THE_KEYS)
+  }
+}
+
 /** The key of the class of `program` over the features `features`, made at its first ask; none
- *  once every key of the graphs is taken by classes in use (named once). */
+ *  once every key of the graphs is taken by classes in use (named once, and said to each program
+ *  entry that asks: `pastTheKeys`). */
 export function graphClassKey(program: SurfaceProgram, features: number) {
   const text = program.compiled.key
   const held = byProgram.get(text)?.get(features)
@@ -91,15 +114,8 @@ export function graphClassKey(program: SurfaceProgram, features: number) {
   }
   const reused = oldestReleased()
   const slot = reused ? reused.key - FEATURE_CLASS_KEYS : classes.length
-  const id = `${text}|${features}`
   if (slot >= FEATURE_CLASS_KEYS) {
-    if (!named.has(id)) {
-      named.add(id)
-      refuseGraph(
-        `the resolve holds at most ${FEATURE_CLASS_KEYS} classes of graph programs at once: a surface past them is drawn from its parameters`,
-        program.graph,
-      )
-    }
+    pastTheKeys(program, features)
     return undefined
   }
   if (reused) {
