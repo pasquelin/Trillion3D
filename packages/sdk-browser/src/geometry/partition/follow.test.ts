@@ -199,6 +199,46 @@ test('a core parent the composition refuses a slot while its kernels compile has
   assert.equal(x(), 42, 'composed: its world sent alone, no row written')
 })
 
+test('a refused core parent whose rows all left, then given a cell, has that cell’s rows written at its world times their local until a frame makes its slot with them', () => {
+  const outer = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 40, 0, 0, 1])
+  let compiled = false
+  const taken: number[] = []
+  // The session's composition: a parent holding no row takes nothing, its first links are taken
+  // once its kernels landed.
+  const compose = (_slot: object, _world: ArrayLike<number>, links: readonly unknown[]) => {
+    if (!links.length) return true
+    if (!compiled) return false
+    taken.push(links.length)
+    return true
+  }
+  const frame: CellFrame = { world: () => outer, compose }
+  const parent = object.group()
+  const placement = (x: number): Placement => ({
+    mesh: placedMesh([{}], [object.mesh(geometry.box(1, 1, 1))]),
+    row: 0,
+    parent,
+    local: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1]),
+  })
+  const held: Placement[][] = []
+  const writes = createPlacementWrites(createTouchedRows(), frame, () => held)
+  frame.composed = writes.composed(compose)
+  const [left, came] = [placement(2), placement(3)]
+  held.push([left])
+  writes.write(left)
+  writes.settle([parent])
+  // Its cell leaves: the next frame makes a slot of no row for the parent still in use.
+  held.length = 0
+  writes.follow([])
+  held.push([came])
+  writes.write(came)
+  writes.settle([parent])
+  const x = came.mesh.links[0].placements!.matrices[12]
+  assert.equal(x, 43, 'refused: the new row at its parent’s world times its local')
+  compiled = true
+  writes.follow([])
+  assert.deepEqual(taken, [1], 'its slot made with the new row once the kernels landed')
+})
+
 test('a frame move reaches every slot even when a row is linked before the next follow', () => {
   const host = object.mesh(geometry.box(1, 1, 1))
   const outer = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])

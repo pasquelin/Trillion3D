@@ -290,8 +290,12 @@ const settleWrites = (w: Writes, asked: Iterable<Object3D>) => {
   for (const parent of asked) if (!slots.has(parent)) opening.add(parent)
   for (const [parent, added] of pending) {
     const slot = slots.get(parent)
-    if (slot) frame.compose(slot, worldOf(w, parent), added, false)
-    else opening.add(parent)
+    // A slot made for a parent holding no row holds nothing of the composition's: its first
+    // links are refused while the kernels compile (`CellFrame.compose`), and the parent opens
+    // again, whole.
+    if (slot && frame.compose(slot, worldOf(w, parent), added, false) !== false) continue
+    slots.delete(parent)
+    opening.add(parent)
   }
   pending.clear()
   openSlots(w, opening)
@@ -335,7 +339,8 @@ export function createPlacementWrites(
   return {
     write: (placement: Placement, linking = true) => write(w, placement, linking),
     /** The rows `write` took since the last `settle` are linked to their parents: a parent with a
-     *  slot is given them, one without has its slot made with every row it holds. */
+     *  slot is given them, one without — or whose slot, made while it held no row, the composition
+     *  refused them — has its slot made with every row it holds. */
     settle: (asked: Iterable<Object3D>) => settleWrites(w, asked),
     /** Each slot is sent its parent's world as it stands now — the composition alone decides
      *  whether it moved (`settleSlot`) —, a parent in use without a slot (its rows placed before
