@@ -6,15 +6,25 @@ import { drawnBlendItems } from '../../blend/drawnItems.ts'
 import { responsiveCode } from '../../visibility/types.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 
-/** Whether the image has a responsive target, which its transparents write: a blended image whose
- *  temporal pass reads the responsiveness an item's surface carries (`responsive`). Any other scene
- *  — one whose every item a class move retired too (`drawnBlendItems`) — draws and allocates no such
- *  target. */
-export const wantsResponsive = (rt: WebgpuPagesRuntime) =>
-  drawnBlendItems(rt.blendState) > 0 && rt.blendState.responsive && taaWanted(rt.gpu)
+/**
+ * Whether the blend programs are compiled for the responsiveness pass: the temporal pass runs and
+ * an item of the pass marks a responsiveness (`responsive`), one a class move retired included —
+ * kept for the move back, which then draws its marks from its first image, no frame waiting, as
+ * the stages ahead of the pass are started for it. What the programs are built and widened with
+ * reads it (`buildBlendPipelines`, the feedback variant, a layer's join); what an image draws and
+ * asks reads `wantsResponsive`.
+ */
+export const programsResponsive = (rt: WebgpuPagesRuntime) =>
+  rt.blendState.blendGpu.length > 0 && rt.blendState.responsive && taaWanted(rt.gpu)
 
-/** Whether the `layers` about to join make the image want the responsive target once drawn
- *  (`wantsResponsive`): the temporal pass runs and one of them, not a sky surface, marks a
+/** Whether the image writes the responsiveness into a target of its own, which its temporal pass
+ *  reads: the programs are compiled for it (`programsResponsive`) and an item it marks for is
+ *  drawn — none while a class move retired every item (`drawnBlendItems`). */
+export const wantsResponsive = (rt: WebgpuPagesRuntime) =>
+  drawnBlendItems(rt.blendState) > 0 && programsResponsive(rt)
+
+/** Whether the `layers` about to join make the programs compiled for the responsiveness pass once
+ *  drawn (`programsResponsive`): the temporal pass runs and one of them, not a sky surface, marks a
  *  responsiveness (`marksResponsive`, a level that is not `off`) — so the programs they reach are
  *  compiled responsive before they join (`layersCompiled`, `../../blend/growth.ts`). */
 export const joinsResponsive = (
