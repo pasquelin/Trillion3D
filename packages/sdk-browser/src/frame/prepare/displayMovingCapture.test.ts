@@ -1,5 +1,6 @@
 // A capture while the display moves: it never reads an image kept at another size or drawn at a shape
 // the size left; the exact one is a frame, drawn once what the device owes it came (`displayMoving.ts`).
+// Nor targets that hold no image of their size: the image is drawn first, then read.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { flushWebgpuPages } from '../render/flush.ts'
@@ -18,6 +19,15 @@ test('a capture never reads an image kept at another size: it draws the exact on
   assert.deepEqual(shown(), [44, 32], 'at the size asked')
   assert.equal(pixels.length, 44 * 32 * 4)
   assert.equal(draw.mock.callCount(), 1, 'one image drawn for it')
+})
+
+test('a capture of targets that hold no image, no display before them kept, draws the image first and reads it', async (t) => {
+  const { rt, draw } = await moving(t)
+  // As after targets made at another size by a frame that composed nothing: no image to read.
+  rt.gpu.composedDisplay = undefined
+  const pixels = await captureImage(rt, draw)
+  assert.equal(draw.mock.callCount(), 1, 'one image drawn for it')
+  assert.equal(pixels.length, 32 * 32 * 4)
 })
 
 test('a capture never reads an image drawn at a shape the size left, back at the targets’ size', async (t) => {
