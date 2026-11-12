@@ -7,6 +7,9 @@
 // 0.9 metres. The boxes are kept as numbers too: the proof finds the point of the crate a pixel
 // shows by a ray, and whether another camera sees that point.
 import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
+import { HALF_PI } from '../../../packages/math/src/constants.ts'
+import { clamp, clampLowWins } from '../../../packages/math/src/scalar/reals.ts'
+import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import type { SceneLight } from '../../../packages/sdk-core/src/scene/light/contracts.ts'
 import { Vector3 } from '../../../packages/sdk-core/src/world/math/vector3.ts'
 import { batisseur, square } from '../../kit/device/sharedSceneProof.ts'
@@ -41,14 +44,13 @@ export function crateBoxes(): Box[] {
 /** The six faces of `box`, each a unit square (built in the xy plane, facing +z) placed, turned and
  *  stretched onto it. */
 function boxFaces({ centre: [x, y, z], size: [sx, sy, sz] }: Box) {
-  const half = Math.PI / 2
   return [
     { at: [x, y, z + sz / 2], turn: [0, 0, 0], width: sx, height: sy },
     { at: [x, y, z - sz / 2], turn: [0, Math.PI, 0], width: sx, height: sy },
-    { at: [x + sx / 2, y, z], turn: [0, half, 0], width: sz, height: sy },
-    { at: [x - sx / 2, y, z], turn: [0, -half, 0], width: sz, height: sy },
-    { at: [x, y + sy / 2, z], turn: [-half, 0, 0], width: sx, height: sz },
-    { at: [x, y - sy / 2, z], turn: [half, 0, 0], width: sx, height: sz },
+    { at: [x + sx / 2, y, z], turn: [0, HALF_PI, 0], width: sz, height: sy },
+    { at: [x - sx / 2, y, z], turn: [0, -HALF_PI, 0], width: sz, height: sy },
+    { at: [x, y + sy / 2, z], turn: [-HALF_PI, 0, 0], width: sx, height: sz },
+    { at: [x, y - sy / 2, z], turn: [HALF_PI, 0, 0], width: sx, height: sz },
   ]
 }
 
@@ -70,7 +72,7 @@ export function crateScene() {
 
 /** The editor's sun, its shadow cast or not. */
 export function crateSun(castsShadow: boolean): SceneLight {
-  const length = Math.hypot(...SUN_AT)
+  const length = length3(...SUN_AT)
   return {
     id: 'crate-sun',
     kind: 'directional',
@@ -108,8 +110,10 @@ export function firstHit(origin: Vector3, direction: Vector3, boxes: readonly Bo
       }
       const a = (low - o[k]!) / d[k]!,
         b = (high - o[k]!) / d[k]!
-      near = Math.max(near, Math.min(a, b))
-      far = Math.min(far, Math.max(a, b))
+      // The slab entered at the nearer of `a` and `b`, left at the farther: `near` raised to the
+      // one, `far` lowered to the other.
+      near = clampLowWins(a, near, b)
+      far = clamp(a, b, far)
     }
     if (far >= near && near > 0 && near < nearest) nearest = near
   }
