@@ -252,7 +252,7 @@ export const WHY_CAUSES = [
   // projection or viewport; its depth range or quality; and what breaks a view's held image —
   // the simple lights, a sky face waiting, a mirror drawn, a mirror's settings, the custom depth's
   // jitter, the shadow settings or origin, a capture's accumulation, targets made, the camera's
-  // post-process.
+  // post-process, the reflection captures the page asked again.
   'cameraCut',
   'viewMoved',
   'viewQuality',
@@ -266,6 +266,7 @@ export const WHY_CAUSES = [
   'captureAccumulation',
   'targetsMade',
   'cameraPost',
+  'reflectionRecapture',
   // The resources revision.
   'skyQuality',
   'skyCubeLanded',
