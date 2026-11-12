@@ -1498,7 +1498,7 @@ export const RAGDOLL_BEHAVIOURS = [
     'strike',
     'Throws a fist at a point, its weight behind it, and brings it back: a punch; with both hands, a shove.',
     {
-      params: { ...SHARE, at: point(0, 0.78, 0.4), side: option(1, [-1, 0, 1]) },
+      params: { ...SHARE, at: point(0, 0.7, 0.3), side: option(1, [-1, 0, 1]) },
       tuning: ['strike'],
     },
   ),
@@ -1508,7 +1508,7 @@ export const RAGDOLL_BEHAVIOURS = [
     'strike',
     'Shoves what stands before it with both hands, its weight behind them: another body, a door.',
     {
-      params: { ...SHARE, at: point(0, 0.75, 0.4), side: option(0, [-1, 0, 1]) },
+      params: { ...SHARE, at: point(0, 0.68, 0.3), side: option(0, [-1, 0, 1]) },
       tuning: ['strike'],
     },
   ),
