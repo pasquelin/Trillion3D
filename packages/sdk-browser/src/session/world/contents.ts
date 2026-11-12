@@ -324,11 +324,14 @@ function moved(state: ContentsState, node: Object3D) {
   state.assemblies.moved(node)
 }
 
+/** `mesh`, which left the scene, let go: no seat, no resource, nothing of it to read — `stale` is
+ *  emptied by a resolve alone, which a headless world never runs (`runtime.ts`). */
 function forget(state: ContentsState, mesh: Mesh) {
   state.seatEpoch++
   state.assemblies.left(mesh)
   state.resolved.delete(mesh)
   state.unseated.delete(mesh)
+  state.stale.delete(mesh)
   state.cuts.leave(mesh)
   state.batches.unseat(mesh)
 }
