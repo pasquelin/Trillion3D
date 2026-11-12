@@ -268,6 +268,15 @@ export interface FrameMetrics
   programsAskedLate?: number | null
   /** The label of the last of them, `null` while none was asked. */
   lastProgramAskedLate?: string | null
+  /** The images of the session's views submitted in parts since it opened: an image that fills — its
+   *  global distance field composited whole, its shadow maps drawn into a cache that holds no frame
+   *  — is cut at its fills, so that no command buffer holds the GPU past the system's watchdog, each
+   *  part a submit of its own. A world that has composited its field and drawn its shadows once
+   *  cuts none until its field is composited whole again or its shadows' cache begins again. */
+  imagesCut?: number | null
+  /** The parts the queue took of those images, each a submit: `imageCutParts - imagesCut` is the
+   *  submits the cuts added. */
+  imageCutParts?: number | null
   /** Sticky loading error; failed URLs require an explorer reload after three attempts. */
   streamingError?: string | null
   /** Latest GPU pass sample of this backend. The device times an image only for a reader — the

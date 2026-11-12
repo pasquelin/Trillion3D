@@ -44,6 +44,8 @@ export const ENGINE_METRIC_KEYS = [
   'heldOn',
   'programsAskedLate',
   'lastProgramAskedLate',
+  'imagesCut',
+  'imageCutParts',
   'submittedTriangles',
   'transparentMeshes',
   'transparentFrustumRejected',

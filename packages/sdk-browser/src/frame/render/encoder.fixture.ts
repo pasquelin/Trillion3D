@@ -6,7 +6,15 @@ import { submitColorCopy } from './encoder.ts'
 export function submitting(device: GPUDevice) {
   const quiet = { capturing: false }
   const rt = {
-    run: { imageRevision: 0, timedSamples: 0, frame: 0, gate: {}, gpuDrawCalls: 0 },
+    run: {
+      imageRevision: 0,
+      timedSamples: 0,
+      frame: 0,
+      gate: {},
+      gpuDrawCalls: 0,
+      imagesCut: 0,
+      imageCutParts: 0,
+    },
     gpu: { device },
     timing: { frameEncoder: undefined, gpuTiming: undefined, lastQueueSubmitMs: 0 },
     capture: quiet,

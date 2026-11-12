@@ -30,6 +30,8 @@ function runCounters(
   | 'frame'
   | 'imageRevision'
   | 'timedSamples'
+  | 'imagesCut'
+  | 'imageCutParts'
   | 'diagnostic'
   | 'meshEdges'
   | 'diagnosticPixelError'
@@ -53,6 +55,8 @@ function runCounters(
     frame: 0,
     imageRevision: 0,
     timedSamples: 0,
+    imagesCut: 0,
+    imageCutParts: 0,
     diagnostic: 'beauty',
     meshEdges: null,
     diagnosticPixelError: 0,
