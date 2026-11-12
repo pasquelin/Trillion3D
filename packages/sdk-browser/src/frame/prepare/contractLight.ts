@@ -53,6 +53,7 @@ import { waterTraces } from '../../blend/water/waterReflection.ts'
 import { waterSeparates } from '../../blend/water/waterTargets.ts'
 import type { BlendVariant } from '../../blend/variant.ts'
 import { oitProgramsAsked } from '../../blend/oit/oitResources.ts'
+import { settingsRevision } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { readOrderIndependentTranslucencySetting as readOitSetting } from '../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
 import { waterExclusionVolumes } from '../../blend/water/waterExclusions.ts'
 import { volumetricShadowsOn } from '../../lighting/shadows/perObject/objectShadowFeed.ts'
@@ -112,15 +113,42 @@ export const litPrograms = (rt: WebgpuPagesRuntime): LitPrograms => ({
   localFog: rt.setup.localFog,
 })
 
-/** What the world asks of the blend programs now (`BlendVariant`): the project switch `oitSortedPixels` read at each image, so a write of it after
- *  the open is followed as the object shadow's is (`followBlendWorld`); on a device that cannot bind the sorted buffers it asks nothing, and says
- *  so once (`oitProgramsAsked`). */
-export const worldVariant = (rt: WebgpuPagesRuntime): BlendVariant => ({
-  exclusion: waterExclusionVolumes(rt).volumes.size > 0,
-  // Only a volumetric caster's surfaces read their object's shadow back: a scene of panes alone keeps the programs as they were.
-  objectShadow: volumetricShadowsOn(rt),
-  oit: oitProgramsAsked(readOitSetting(rt, 'oitSortedPixels'), rt.gpu.device),
-})
+/** Each runtime's variant of the world (`worldVariant`) and what it was made at: the settings' revision, whether the world holds a water
+ *  exclusion volume, the device. */
+const asked = new WeakMap<
+  WebgpuPagesRuntime,
+  { variant: BlendVariant; settings: number; exclusion: boolean; device: GPUDevice | undefined }
+>()
+
+/**
+ * What the world asks of the blend programs now (`BlendVariant`): the project switch `oitSortedPixels`, so a write of it after the open is
+ * followed as the object shadow's is (`followBlendWorld`); on a device that cannot bind the sorted buffers it asks nothing, and says so once
+ * (`oitProgramsAsked`). Read at every frame's entry, it is kept while nothing it reads moved — the settings' revision (`settingsRevision`),
+ * the water's exclusion volumes, the device —: an entry at rest makes no variant. A context nothing tracks (a kit's) has no revision and is
+ * read each time.
+ */
+export function worldVariant(rt: WebgpuPagesRuntime): BlendVariant {
+  const settings = settingsRevision(rt.context),
+    exclusion = waterExclusionVolumes(rt).volumes.size > 0,
+    device = rt.gpu.device,
+    held = asked.get(rt)
+  if (held && held.settings === settings && held.exclusion === exclusion && held.device === device)
+    return held.variant
+  const variant: BlendVariant = {
+    exclusion,
+    // Only a volumetric caster's surfaces read their object's shadow back: a scene of panes alone keeps the programs as they were.
+    objectShadow: volumetricShadowsOn(rt),
+    oit: oitProgramsAsked(readOitSetting(rt, 'oitSortedPixels'), device),
+  }
+  if (!held) asked.set(rt, { variant, settings, exclusion, device })
+  else {
+    held.variant = variant
+    held.settings = settings
+    held.exclusion = exclusion
+    held.device = device
+  }
+  return variant
+}
 
 /** The variant the programs are built for: the programs in place keep their object shadow and sorting verdicts (their layout is the one bound),
  *  only `followBlendWorld` builds them for the settings'; the world's where there are none. The water's cut is the world's. */
