@@ -150,13 +150,14 @@ test('a GPU timer gone silent puts the pace back at every refresh', () => {
   assert.ok(cadence(free.begun).has(2), [...cadence(free.begun)].join(' '))
 })
 
-test('a cost of 31.84 ms at 120 Hz after an opening of 37 ms comes to every fourth refresh within a window', () => {
+test('a cost of 31.84 ms at 120 Hz after an opening of 37 ms comes to every fourth refresh within a window and its dwell', () => {
   const control = createScaleControl(undefined)
   // The opening's images, shown: 38 ms with the margin, spaced by four refreshes and five.
   let { at } = run(control, 4, () => 37)
   assert.deepEqual(cadence(run(control, 0.5, () => 37, at).begun), new Set([4, 5]), 'opening')
-  // 32.84 ms with the margin fit four (33.33 ms): reached within a window of the cost settling.
-  at = run(control, 2.2, () => 31.84, at).at
+  // 32.84 ms with the margin fit four (33.33 ms): reached within a window of the cost settling and
+  // the half second a better schedule is held before it is taken.
+  at = run(control, 3, () => 31.84, at).at
   assert.deepEqual(cadence(run(control, 2, () => 31.84, at).begun), new Set([4]))
 })
 
@@ -171,7 +172,7 @@ test('so at 60 Hz and at 144 Hz: a heavier opening never holds the play one refr
       page = { period },
       control = createScaleControl(undefined)
     let { at } = run(control, 4.5, () => 37, undefined, page)
-    at = run(control, 2.2, () => cost, at, page).at
+    at = run(control, 3, () => cost, at, page).at
     const steady = intervals(run(control, 2, () => cost, at, page).begun, period)
     assert.deepEqual(new Set(steady), new Set([paced]), `${hz} Hz`)
   }

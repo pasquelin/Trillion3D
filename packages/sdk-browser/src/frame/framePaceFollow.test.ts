@@ -55,7 +55,7 @@ test('a cost that falls to fit four refreshes after an opening of 37 ms is shown
   // later, turns back to it.
   const control = createScaleControl(undefined)
   let { at } = run(control, 4, () => 37)
-  at = run(control, 2.2, () => 31.84, at).at
+  at = run(control, 3, () => 31.84, at).at
   const steady = run(control, 2, () => 31.84, at)
   assert.deepEqual(new Set(delaysOf(steady)), new Set([4]))
   assert.equal(control.presentsAfter, 3)
@@ -101,11 +101,11 @@ test('one 100-ms image among 37-ms ones at 120 Hz keeps the schedule and its del
   assert.deepEqual(cadence(spiked.begun.slice(-40)), new Set([4, 5]))
 })
 
-test('a cost that falls is followed within a window, as its mean falls', () => {
+test('a cost that falls is followed within a window and its dwell, as its mean falls', () => {
   const control = createScaleControl(undefined)
   const slow = run(control, 5, () => 30)
   assert.deepEqual(cadence(run(control, 1, () => 30, slow.at).begun), new Set([3, 4]))
-  const fallen = run(control, 2.2, () => 5, slow.at)
+  const fallen = run(control, 3, () => 5, slow.at)
   assert.deepEqual(cadence(run(control, 1, () => 5, fallen.at).begun), new Set([1]))
 })
 
@@ -113,12 +113,12 @@ test('a cost a margin under three refreshes comes back to them; one of exactly t
   // 24 ms and the margin are three refreshes at 120 Hz to the bit: every third refresh.
   const under = createScaleControl(undefined)
   let { at } = run(under, 5, () => 30)
-  at = run(under, 2.5, () => 24, at).at
+  at = run(under, 3, () => 24, at).at
   assert.deepEqual(cadence(run(under, 2, () => 24, at).begun), new Set([3]))
   // 25 ms leave no margin in three: 26 ms apart, three refreshes and now and then four.
   const exact = createScaleControl(undefined)
   at = run(exact, 5, () => 30).at
-  at = run(exact, 2.5, () => 25, at).at
+  at = run(exact, 3, () => 25, at).at
   const steady = run(exact, 2, () => 25, at).begun
   assert.deepEqual(cadence(steady), new Set([3, 4]))
   assert.ok(Math.abs(imagesPerSecond(steady) - 1000 / 26) < 0.5, `${imagesPerSecond(steady)}`)
