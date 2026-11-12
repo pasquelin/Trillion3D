@@ -104,7 +104,7 @@ test('the frame uniform holds the depth terms, the sizes and the scales', () => 
 test('a material uniform holds the clocks, the plain colour, the flags and the mixed values of the graph', () => {
   const g = material.graph('postProcess')
   g.output('emissive', g.channel(g.vectorParameter('tint', [0, 0, 0, 1]), 'rgb'))
-  g.set('tint', [1, 1, 1])
+  g.set('tint', [1, 1, 1, 1])
   const m = material.postProcess({
     graph: g,
     stencilCompare: 'equal',

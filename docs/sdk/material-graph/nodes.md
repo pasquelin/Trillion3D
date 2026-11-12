@@ -5,7 +5,7 @@ Unwired inputs use the node's constant (default in brackets).
 | Group | Calls |
 | - | - |
 | Constants | `constant(x)` to `constant(x, y, z, w)`; `channel(wire, 'rgb' \| 'r' \| 'a'…)` picks an output (sample: rgb, r, g, b, a, rgba) |
-| Parameters | `scalarParameter(name, 0)`, `vectorParameter(name, [0, 0, 0, 1])`, `textureParameter(name, texture)`; `g.set(name, value)` |
+| Parameters | `scalarParameter(name, 0)`, `vectorParameter(name, [0, 0, 0, 1])` (two to four numbers: its wire is a float2, float3 or float4, its outputs rgb, r, g, b, a, rgba, rg), `textureParameter(name, texture)`; `g.set(name, value)` |
 | Textures | `textureSample(texture, { uv, texture, mip, mipMode: 'none' \| 'level' \| 'bias', constCoordinate: 0, name })`, `textureObject(texture)` |
 | Coordinates | `texCoord(index = 0, uTiling = 1, vTiling = 1)`, `time(period?, ignorePause = false)` (`period` 0 holds it still), `panner({ speed: [u, v], coordinate, time, fractionalPart })`, `rotator({ centerX: 0.5, centerY: 0.5, speed: 0.25, coordinate, time })` |
 | World | `worldPosition(cameraRelative)`, `cameraPosition()`, `objectPosition()`, `vertexNormal()`, `pixelNormal()`, `cameraVector()` (unit, to camera), `vertexColor()` (rgb, r, g, b, a: the geometry's colours, white where it has none; carried by the opaque resolve and the transparent pass, refused by a raster's output) |
@@ -20,6 +20,16 @@ Unwired inputs use the node's constant (default in brackets).
 A number for a wire is that node's constant: `g.multiply(tex, 2)`, `g.lerp(a, b, 0.25)`.
 `mipMode` `'level'` reads level `mip` (0 full size), `'bias'` adds `mip` to the footprint's level.
 
+- **Vector parameters.** A vector parameter is as wide as the numbers it is made with, two to four:
+  `vectorParameter('wet', [0.2, 0.4, 0.6, 1])` is a float4, and `componentMask(wet, 'ba')` reads its
+  third and fourth. Its outputs keep their ranks (rgb is the first); `channel` and `componentMask`
+  refuse one past its numbers at the call (`INVALID_MATERIAL`, "Not enough components in float3 for
+  component mask ba"). A wire made by rank (`addNode`, a saved graph) reads the parameter's slot of
+  four: zeros past two numbers, an alpha of 1 after three.
+  `g.set(name, value)` and an instance's values take as many numbers as the parameter holds; another
+  count, a number or a texture is refused, naming it ("parameter 'wet' takes 4 numbers, not 3").
+  A saved graph is read back with the ranks and values it was saved with: the program and the
+  image it was saved with.
 - **Footprints.** A read takes its footprint from its coordinate at the pixels beside and below; a
   read whose coordinate holds another read takes the other's footprint at the pixel itself.
 - **Texture coordinates.** First set `texCoord(0)`; `texCoord(1)` to `texCoord(3)` read where the

@@ -13,6 +13,7 @@
 import type { Object3D } from '../object/object3d.ts'
 import { Blends } from './blend.ts'
 import { trackWidth, type Clip, type Track, type TrackBinding } from './clip.ts'
+import { checkKeys } from '../fields/fieldCheck.ts'
 import { sample, sampleAt } from './sample.ts'
 import { CLIP_AT, FADE, GOAL, UNTIL, WEIGHED, handed } from './handOver.ts'
 import {
@@ -392,7 +393,11 @@ export class Action {
     const found = resolve(this.mixer.root, tr.name)
     if (!found) return null
     const { target, ...place } = found
-    const value = new Float64Array(trackWidth(tr))
+    const width = trackWidth(tr),
+      cubic = tr.interpolation === 'cubic'
+    // A number's keys checked once, as a write of its field checks them: its frames write its store.
+    if (width === 1) checkKeys(place.owner, place.field, tr.values, cubic ? 1 : 0, cubic ? 3 : 1)
+    const value = new Float64Array(width)
     this.bindings.set(tr, (bound = { ...place, key: 0, value }))
     this.targets.push({ track: tr, node: target, at: at ?? this.clip.tracks.indexOf(tr) })
     bound.reference = Float64Array.from(sample(tr, tr.times[0] ?? 0, bound))

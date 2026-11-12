@@ -124,8 +124,10 @@ exactly its `byteLength`, or a relative `%XX`-escaped path in the file's folder 
 (`buffers/scene.bin`); a path climbing out is refused. Strip and fan primitives become triangle
 lists; points and lines are left out (`primitive-mode-not-imported`). `extensionsRequired` naming an
 unimplemented extension: refused (`UNSUPPORTED_EXTENSION`); only in `extensionsUsed`: read, counted
-under `extension-not-implemented`. `asset` version below 2.0 or `minVersion` above 2.0: refused
-(`UNSUPPORTED_VERSION`).
+under `extension-not-implemented`. `asset` version below 2.0 or `minVersion` above 2.0, or a GLB
+container whose header version is not 2: refused (`UNSUPPORTED_VERSION`, T3D-E103);
+`UNSUPPORTED_FORMAT` (T3D-E009) names a manifest's format alone — the source folder's, or a binary
+manifest of the cache another compiler wrote.
 
 ```json
 { "asset": { "version": "2.0" },

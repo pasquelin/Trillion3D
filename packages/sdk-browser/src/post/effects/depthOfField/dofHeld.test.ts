@@ -9,6 +9,7 @@ import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRu
 import type { ResolveFrame } from '../webgpuKinds.ts'
 import { fitHistory, markDrawn } from './dofHistory.ts'
 import { newHeld, planOf, stepsOf, writeUniforms, type Held } from './dofHeld.ts'
+import { commitSubmitted, dropSubmitted } from '../../../gpu/core/frameRetire.ts'
 
 /** Whatever the GPU is asked for: itself, called, read or built, a number where one is read. */
 const anything: unknown = new Proxy(function () {}, {
@@ -72,4 +73,25 @@ test('a lens animated image by image keeps drawing, accumulated in time or not',
     assert.ok(kept.at(-1), `${temporal}: and kept after, the lens alone moving: ${kept}`)
     assert.ok([...held.made].every(Boolean), `${temporal}: groups for each identity, none missing`)
   }
+})
+
+// The bokeh tables are filled for a bokeh once the frame whose passes fill them is submitted
+// (`commitOnSubmit`): a frame dropped filled nothing, and the next image fills them again — where the
+// bokeh was recorded as the passes were encoded, tables just made, blank, or of the bokeh before
+// were drawn through until the lens moved again.
+test('the bokeh tables a frame dropped was to fill are filled by the next image', () => {
+  const held = newHeld(gpu)
+  const plan = planOf(held, new DepthOfField({ focusDistance: 2 }), frameOf(false), SETTINGS)
+  held.targets.ensure(plan)
+  const { bokeh } = plan
+  assert.equal(held.targets.tablesStale(bokeh), true, 'the tables of its blades made, unfilled')
+  const dropped = {} as GPUCommandEncoder
+  held.targets.tablesBuilt(dropped, bokeh)
+  assert.equal(held.targets.tablesStale(bokeh), false, 'filled for the passes after them')
+  dropSubmitted(dropped)
+  assert.equal(held.targets.tablesStale(bokeh), true, 'no pass filled them: filled again')
+  const submitted = {} as GPUCommandEncoder
+  held.targets.tablesBuilt(submitted, bokeh)
+  commitSubmitted(submitted)
+  assert.equal(held.targets.tablesStale(bokeh), false, 'filled for its bokeh')
 })

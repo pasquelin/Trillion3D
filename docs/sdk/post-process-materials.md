@@ -54,7 +54,7 @@ statue.customDepthStencilValue = 7
 
 const g = material.graph('postProcess')
 const scene = g.channel(g.sceneTexture('postProcessInput0'), 'rgb')
-const tinted = g.multiply(scene, g.vectorParameter('tint', [1, 0.4, 0.2, 1]))
+const tinted = g.multiply(scene, g.vectorParameter('tint', [1, 0.4, 0.2]))
 g.output('emissive', tinted)
 
 const tint = material.postProcess({

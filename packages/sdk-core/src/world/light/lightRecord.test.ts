@@ -16,8 +16,13 @@ test('only a lamp giving light is recorded', () => {
     lampRecord(new Light('point', { intensity: 0 }), 'a', () => 9),
     null,
   )
+  // Its maker and its member refuse a number none: one held anyway, written straight into its
+  // store, is never recorded either.
+  const dark = new Light('point')
+  assert.throws(() => (dark.intensity = NaN), /^TypeError: light\.intensity: must be a finite/)
+  dark._values.intensity = NaN
   assert.equal(
-    lampRecord(new Light('point', { intensity: NaN }), 'a', () => 9),
+    lampRecord(dark, 'a', () => 9),
     null,
   )
 })
@@ -97,13 +102,14 @@ test('a directional lamp is the air’s sun or its second light: the index reach
     false,
     'back to the default',
   )
+  // Written or given to its maker, refused with the TypeError of `Fields.set`.
   assert.throws(
     () => (moon.atmosphereSunIndex = 2 as 0),
-    /atmosphereSunIndex must be a whole number from 0 to 1/,
+    /^TypeError: light\.atmosphereSunIndex: must be a whole number from 0 to 1, got 2$/,
   )
   assert.throws(
     () => new Light('directional', { atmosphereSunIndex: -1 as 0 }),
-    /must be a whole number from 0 to 1/,
+    /^TypeError: light\.atmosphereSunIndex: must be a whole number from 0 to 1, got -1$/,
   )
 })
 

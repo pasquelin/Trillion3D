@@ -6,7 +6,7 @@ import { outputColorDiagnostic } from '../../diagnostic/events/presentationDiagn
 import { directLightingState } from './encodeLights.ts'
 import { bounceState } from '../backend/state/bounce.ts'
 import { renderWebgpuPages } from './render.ts'
-import { freshDisplay } from '../io/displayRead.ts'
+import { shownDisplay } from '../io/displayRead.ts'
 import { settlePose } from '../../materials/virtual/converge.ts'
 import { deviceAnswer } from '../loop/deviceAnswer.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -48,15 +48,19 @@ function reportProgress(rt: WebgpuPagesRuntime) {
 }
 
 /** The settled image read back, one read per revision: whoever asks while the current image's read
- *  is under way waits for it. Kept for the revision it was read at. */
+ *  is under way waits for it. Kept for the revision it was read at. A frame dropped leaves the
+ *  display holding the image before it, which is read. Targets made again that no image was
+ *  submitted into yet hold none (`freshDisplay`) and are never read: the display the targets
+ *  before held, which the canvas keeps showing, is read in their place (`shownDisplay`). None where
+ *  none is kept — another display size, no image submitted yet —: nothing to read. */
 export function readbackImage(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
   const { run, gpu, capture, signal } = rt
   if (capture.capturePending && capture.pendingRevision === run.imageRevision)
     return capture.capturePending
-  freshDisplay(rt)
+  const texture = shownDisplay(rt)
+  if (!texture) return undefined
   const revision = run.imageRevision,
-    [width, height] = gpu.displaySize,
-    texture = gpu.displayTexture!
+    [width, height] = gpu.displaySize
   const pending = readGpuImage(gpuDevice, texture, width, height, signal)
     .then((pixels) => {
       if (run.lost || revision !== run.imageRevision) return pixels
@@ -98,10 +102,13 @@ function logFirstReadback(
   })
 }
 
-/** Reads the settled image back once per submission, logging the first readback's colours. */
+/** Reads the settled image back once per submission, logging the first readback's colours; none
+ *  while the targets hold no image of the display's size (`shownDisplay`). */
 async function readBackImage(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
   const { run, gpu, capture, diag } = rt
-  const pixels = await readbackImage(rt, gpuDevice)
+  const read = readbackImage(rt, gpuDevice)
+  if (!read) return
+  const pixels = await read
   if (run.lost) throw new Error('WEBGPU_LOST')
   if (capture.capturedRevision !== run.imageRevision)
     throw new Error('CAPTURE_CHANGED_DURING_FLUSH')

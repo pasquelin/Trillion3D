@@ -236,3 +236,30 @@ test('a skeleton helper draws a line from each node to its parent, following the
   lines.update()
   assert.ok(near(direction(), [1, 0, 0]), `along x once the spine is straight: ${direction()}`)
 })
+
+test('a skeleton helper writes nothing on a still frame: no visibility, no pose', () => {
+  const { model } = character()
+  const lines = helper.skeleton(model)
+  let writes = 0
+  const shown = Object.getOwnPropertyDescriptor(Object3D.prototype, 'visible')!
+  for (const mark of lines.children) {
+    Object.defineProperty(mark, 'visible', {
+      configurable: true,
+      get: () => shown.get!.call(mark) as boolean,
+      set: (value: boolean) => (writes++, shown.set!.call(mark, value)),
+    })
+    for (const held of [mark.position, mark.quaternion, mark.scale] as unknown as Record<
+      string,
+      unknown
+    >[])
+      for (const name of ['copy', 'set']) {
+        const own = held[name] as (...values: unknown[]) => unknown
+        held[name] = (...values: unknown[]) => (writes++, own.apply(held, values))
+      }
+  }
+  lines.update()
+  assert.equal(writes, 0, 'a still pose writes nothing')
+  model.getObjectByName('spine')!.rotation.set(0, 0, 0)
+  lines.update()
+  assert.ok(writes > 0, 'a pose that moved is written')
+})

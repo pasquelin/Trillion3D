@@ -134,6 +134,38 @@ function morphedOnBone(joints: number[] = [0, 0, 0, 0]) {
   }
 }
 
+test('a resting record, its root parked by a class move, is walked by no frame; walked again, it is written cold', () => {
+  const { bone, mesh, placed } = morphedOnBone()
+  const frame = createDeformationFrame([placed])
+  frame.update()
+  mesh.morphTargetInfluences[0] = 2
+  frame.update()
+  assert.equal(frame.moving[0], 1, 'moving as it rests')
+  frame.rest(0, true)
+  assert.deepEqual([frame.moving[0], frame.dirty[0]], [0, 0], 'its flags down')
+  const { skeleton } = mesh
+  const palette = skeleton.palette.bind(skeleton)
+  let palettes = 0
+  skeleton.palette = (...args: Parameters<typeof palette>) => (palettes++, palette(...args))
+  bone.scale.set(3, 1, 1)
+  bone.updateMatrixWorld(true)
+  mesh.morphTargetInfluences[0] = 3
+  assert.equal(frame.pending(), false, 'nothing read stale: a still view holds')
+  assert.equal(frame.update(), false, 'nothing written, nothing sent')
+  assert.equal(palettes, 0, 'no palette written')
+  const at = recordLayout(placed.shape).weights
+  assert.deepEqual([...frame.block.slice(at, at + 2)], [2, 1], 'the record as it rested')
+  frame.rest(0, false)
+  assert.equal(frame.update(), true, 'written again, and sent')
+  assert.equal(palettes, 1, 'its palette written once')
+  assert.deepEqual(
+    [...frame.block.slice(at, at + 2)],
+    [3, 3],
+    'cold: its pose the last frame’s too',
+  )
+  assert.deepEqual([frame.moving[0], frame.dirty[0]], [0, 1], 'no motion from where it rested')
+})
+
 test('a morph’s reach follows the palette’s stretch: kept while it stands, measured when it is written', () => {
   const { bone, mesh, placed } = morphedOnBone()
   const frame = createDeformationFrame([placed])
@@ -155,6 +187,17 @@ test('a morph’s reach follows the palette’s stretch: kept while it stands, m
   assert.equal(frame.reach[0], 1)
 })
 
+/** `placed`'s skeleton made six bones, each stretched four times along x: longer than its record,
+ *  it writes its palette over the block past it. */
+function growPastRecord(placed: ReturnType<typeof morphedOnBone>['placed']) {
+  const bones = Array.from({ length: 6 }, () => object.group())
+  bones.forEach((bone) => {
+    bone.scale.set(4, 1, 1)
+    bone.updateMatrixWorld(true)
+  })
+  ;(placed.mesh as { skeleton: unknown }).skeleton = animation.skeleton(bones)
+}
+
 // A skeleton longer than its record writes over what follows: the neighbour's palette, which no
 // input of its own moved, reads back as what the block holds, never a stretch kept from before.
 test('a skeleton grown past its record leaves no kept stretch in the block it wrote over', () => {
@@ -163,14 +206,24 @@ test('a skeleton grown past its record leaves no kept stretch in the block it wr
   const frame = createDeformationFrame([placed, next.placed])
   frame.update()
   assert.equal(frame.reach[1], 1)
-  const bones = Array.from({ length: 6 }, () => object.group())
-  bones.forEach((bone) => {
-    bone.scale.set(4, 1, 1)
-    bone.updateMatrixWorld(true)
-  })
-  ;(placed.mesh as { skeleton: unknown }).skeleton = animation.skeleton(bones)
+  growPastRecord(placed)
   frame.update()
   assert.ok(frame.reach[1] > 1, `${frame.reach[1]}: its palette was written over`)
+})
+
+// The walk keeps the block's order: a record walked again after it rested is walked before the
+// records that follow it in the block, so what it writes past its own is seen by them that frame.
+test('a record walked again after it rested is walked in the block’s order: grown past its record, the record after it keeps no stretch it wrote over', () => {
+  const { placed } = morphedOnBone()
+  const next = morphedOnBone()
+  const frame = createDeformationFrame([placed, next.placed])
+  frame.update()
+  frame.rest(0, true)
+  frame.update()
+  frame.rest(0, false)
+  growPastRecord(placed)
+  frame.update()
+  assert.ok(frame.reach[1] > 1, `${frame.reach[1]}: its palette was written over that frame`)
 })
 
 const softOf = (

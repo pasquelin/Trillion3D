@@ -2,7 +2,7 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { FEEDBACK_BYTES } from '../../materials/surface/surfaceBuffer.ts'
 import { createWebgpuBlendPipelines } from '../../blend/pipelines.ts'
 import { createWebgpuShadePipelines } from '../../visibility/passes/shadePipelines.ts'
-import { wantsResponsive } from './responsiveTarget.ts'
+import { programsResponsive } from './responsiveTarget.ts'
 import { blendContext, worldVariant } from './contractLight.ts'
 import { variantKey, type BlendVariant } from '../../blend/variant.ts'
 import { makeFeedbackTarget } from './targets.ts'
@@ -147,7 +147,7 @@ async function feedbackPipelines(
       undefined,
       feedback,
       vis.blendBindGroupLayout,
-      wantsResponsive(rt),
+      programsResponsive(rt),
       // The transmissive stages in place have their twin in this variant, copies joined or not.
       { ...blendContext(rt), holdsTransmission: transmitsNow(rt) },
     )

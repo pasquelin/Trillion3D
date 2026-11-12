@@ -35,7 +35,7 @@ export interface TransformStyle {
   /** The scale cubes alone, the centre one included, as a share of the ones `tipScale` gives;
    *  a scale shaft ends where its cube begins, so a cube is shorter than the arm. @defaultValue 1 */
   cubeScale?: number
-  /** Each axis's arms on its negative side too — an arrow to move, a shaft and cube to scale —, as
+  /** Each axis's ends on its negative side too — a tip to move, a cube to scale, no shaft —, as
    *  three.js draws them; Unreal's widget draws the positive side alone. @defaultValue false */
   bothSides?: boolean
   /** Plane squares in scale mode too, scaling along their two axes, as three.js draws them.

@@ -160,9 +160,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Material', field: 'friction', default: null },
     { type: 'Material', field: 'restitution', default: null },
     { type: 'Material', field: 'domain', default: 'surface' },
+    { type: 'Material', kind: 'meshPhysical', field: 'transmission', default: 0 },
     { type: 'Material', kind: 'meshPhysical', field: 'ior', default: 1.5 },
     { type: 'Material', kind: 'meshPhysical', field: 'thickness', default: 0 },
-    { type: 'Material', kind: 'meshPhysical', field: 'transmission', default: 0 },
     { type: 'Material', kind: 'meshPhong', field: 'shininess', default: 30 },
     { type: 'Material', kind: 'meshToon', field: 'shadingModel', default: 'toon' },
     { type: 'Material', kind: 'points', field: 'size', default: 1 },
@@ -173,8 +173,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Material', kind: 'lineDashed', field: 'gapSize', default: 1 },
     { type: 'Material', kind: 'lineDashed', field: 'scale', default: 1 },
     { type: 'Material', kind: 'sprite', field: 'transparent', default: true },
-    { type: 'Material', kind: 'sprite', field: 'rotation', default: 0 },
     { type: 'Material', kind: 'sprite', field: 'sizeAttenuation', default: true },
+    { type: 'Material', kind: 'sprite', field: 'rotation', default: 0 },
     { type: 'Material', kind: 'volume', field: 'domain', default: 'volume' },
     { type: 'Material', kind: 'volume', field: 'albedo', default: [1, 1, 1], format: 'color' },
     { type: 'Material', kind: 'volume', field: 'extinction', default: 0 },
@@ -1316,7 +1316,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'string',
         enum: ['unitless', 'candelas', 'lumens', 'nits', 'ev'],
         description:
-          "The unit a point, spot or rectangle light's `intensity` is written in (`LIGHT_UNITS`): `'unitless'` by default; any other value is refused (`INVALID_SCENE_LIGHT`). A write reaches the world at once and keeps the number: the light's strength changes with it.",
+          "The unit a point, spot or rectangle light's `intensity` is written in (`LIGHT_UNITS`): `'unitless'` by default; any other value is refused with the `TypeError` of `Fields.set`, the light unchanged. A write reaches the world at once and keeps the number: the light's strength changes with it.",
       },
       distance: {
         type: 'number',
@@ -1445,7 +1445,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       forwardShadingPriority: {
         type: 'integer',
         description:
-          "Directional only: the light's priority for the one directional light the forward readers take — the translucent surfaces' cloud shade, the volumetric fog (`SceneLight.forwardShadingPriority`): a whole number of at least 0, the highest chosen, equals going to the brightest; 0 by default. A write reaches the world at once; any other value is refused (`INVALID_SCENE_LIGHT`).",
+          "Directional only: the light's priority for the one directional light the forward readers take — the translucent surfaces' cloud shade, the volumetric fog (`SceneLight.forwardShadingPriority`): a whole number of at least 0, the highest chosen, equals going to the brightest; 0 by default. A write reaches the world at once; any other value is refused with the `TypeError` of `Fields.set`.",
         minimum: 0,
       },
       useTemperature: {
@@ -1535,7 +1535,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       iesProfile: {
         type: 'string',
         description:
-          "Point and spot only: the light profile that shapes its light, read toward its `target` and round its node's own up. Written, a profile a page read from an IES file (`loader.lightProfile`), as Unreal's IES Texture, or the id of one a cache holds (`SceneLight.iesProfile`: an imported light's is the profile file its cache holds); read, the id of the one it wears, a profile read's own (`LightProfile.id`). A read profile's id written to any lamp makes it wear that profile, which the lamp then holds as Unreal's light holds its texture; `null` for none.",
+          "Point and spot only: the light profile that shapes its light, read toward its `target` and round its node's own up. Written, a profile a page read from an IES file (`loader.lightProfile`), as Unreal's IES Texture, or the id of one a cache holds (`SceneLight.iesProfile`: an imported light's is the profile file its cache holds); read, the id of the one it wears, a profile read's own (`LightProfile.id`). A read profile's id written to any lamp makes it wear that profile, which the lamp then holds as Unreal's light holds its texture; `null` for none. An id of no character is refused with the `TypeError` of `Fields.set`, written or given to its maker.",
         nullable: true,
       },
       useIesBrightness: {
@@ -1559,7 +1559,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'string',
         enum: ['static', 'stationary', 'movable'],
         description:
-          "How the light is meant to move and be lit: `'static'` (baked, it casts no dynamic shadow), `'stationary'` (it does not move; its colour and intensity may change) or `'movable'` (fully dynamic); `'stationary'` by default, every kind's. Any other value is refused (`INVALID_SCENE_LIGHT`). A write reaches the world at once.",
+          "How the light is meant to move and be lit: `'static'` (baked, it casts no dynamic shadow), `'stationary'` (it does not move; its colour and intensity may change) or `'movable'` (fully dynamic); `'stationary'` by default, every kind's. Any other value is refused with the `TypeError` of `Fields.set`. A write reaches the world at once.",
       },
       atmosphereSun: {
         type: 'boolean',
@@ -1574,7 +1574,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       atmosphereSunIndex: {
         type: 'integer',
         description:
-          "Which of the atmosphere's two lights this directional light may be, 0 or 1 (a sun and a moon, or two suns): of the lights that may be one, the brightest is held for each index; 0 by default. Any other value is refused (`INVALID_SCENE_LIGHT`). A write reaches the world at once.",
+          "Which of the atmosphere's two lights this directional light may be, 0 or 1 (a sun and a moon, or two suns): of the lights that may be one, the brightest is held for each index; 0 by default. Any other value is refused with the `TypeError` of `Fields.set`. A write reaches the world at once.",
         minimum: 0,
         maximum: 1,
       },
