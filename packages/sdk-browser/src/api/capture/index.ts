@@ -42,7 +42,8 @@ export const capture = {
    * @param world - The world to capture.
    * @param size - The image's width and height.
    * @throws `INVALID_CAPTURE` for a width or a height that is no whole number of pixels from 1, at
-   *   once, or that is past the widest texture the device makes (`maxTextureDimension2D`), once the
+   *   once, or that is past the widest texture the device makes (`maxTextureDimension2D`), or an
+   *   image read back through a buffer larger than the device makes (`maxBufferSize`), once the
    *   world is drawn.
    */
   buffer: pixels,
