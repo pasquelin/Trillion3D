@@ -187,13 +187,14 @@ const isSeconds = (value: unknown) => isFiniteNumber(value) && value >= 0
 
 /** `clip`'s events as the animation's `extras` lays them — a name, a time, a window's `duration`
  *  —, each the compiler would leave out (`events.rs`: no name, a time or a duration that is not a
- *  number of 0 s or more) told and left out. */
+ *  number of 0 s or more) told and left out; a `duration` of `null` is none, as the compiler reads
+ *  it. */
 function eventsOf(context: ExportContext, clip: Clip) {
   const events: ClipEvent[] = []
   clip.events?.forEach((event, at) => {
     const { name, time, duration } = event,
       read = typeof name === 'string' && name && isSeconds(time)
-    if (!read || !(duration === undefined || isSeconds(duration)))
+    if (!read || !(duration == null || isSeconds(duration)))
       skip(context, clip, 'animation-event', `events[${at}]`)
     else events.push(isWindow(event) ? { name, time, duration: event.duration } : { name, time })
   })
