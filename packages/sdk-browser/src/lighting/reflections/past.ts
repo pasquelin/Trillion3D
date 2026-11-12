@@ -34,6 +34,10 @@ export const REFLECTION_VECTORS_WGSL = wgslBlock(
  * texel (`reflectionDepthHistory`, written after each image's trace, `keepDepth`; this image's own where the one held is not
  * the last image's, `ReflectionView.traced.y`) lies from the depth the place is expected at, `z`, by less than `thickness` (the setting's,
  * `ReflectionView.historyThickness`) times a share from a half to twice by `noise`: the hit then lands on what the last image showed there.
+ * `reflectionKeptDepth`: the depth an image keeps at a pixel, and stands in with where the one held is not the last image's — the depth the march
+ * walks (`hizFrontDepth`): the opaque depth, and the nearest transparent surface's folded over it where the image folds it in
+ * (`hizFoldTransparents`), as the lit image shows that surface there. A pane the march met is a surface the last image showed: measured against the
+ * opaque depth behind it, every hit on a pane was refused and no surface reflected one; the fold off, the opaque depth, bit for bit.
  *
  * The kept depth is read at a texel only (`textureLoad`), so it is bound as a sampled texture or, where `stored`, as a read-only storage texture:
  * the scene stage through the scene's triangles binds it the second way, the sampled textures of its stage being the sixteen WebGPU allows
@@ -70,16 +74,18 @@ fn reflectionPastTexel(past:ReflectionPast)->vec2i{
  let size=reflectionView.radiance.xy;
  return vec2i(clamp(past.pixel,vec2f(0.5),size-vec2f(0.5)));
 }
+/** The depth this image shows at pixel \`p\`, which a hit landing there is measured against: the one the march walks. */
+fn reflectionKeptDepth(p:vec2i)->f32{return hizFrontDepth(p);}
 fn reflectionPastAgrees(past:ReflectionPast,noise:f32,thickness:f32)->bool{
  if(!past.valid){return false;}
  let at=reflectionPastTexel(past);
- let kept=select(hizOpaqueDepth(at),textureLoad(reflectionDepthHistory,at${stored ? '' : ',0'}).r,reflectionView.traced.y!=0u);
+ let kept=select(reflectionKeptDepth(at),textureLoad(reflectionDepthHistory,at${stored ? '' : ',0'}).r,reflectionView.traced.y!=0u);
  return abs(kept-past.z)<thickness*mix(0.5,2.0,noise);
 }
-/** The opaque depth of this image, kept for the next image's hits (\`reflectionDepthHistory\`): a thread a pixel. */
+/** The depth this image shows (\`reflectionKeptDepth\`), kept for the next image's hits (\`reflectionDepthHistory\`): a thread a pixel. */
 @compute @workgroup_size(${REFLECTION_SIDE},${REFLECTION_SIDE})
 fn keepDepth(@builtin(global_invocation_id) id:vec3u){
  if(any(vec2f(id.xy)>=view.viewport.xy)){return;}
- textureStore(reflectionDepthKeep,vec2i(id.xy),vec4f(hizOpaqueDepth(vec2i(id.xy)),0.0,0.0,0.0));
+ textureStore(reflectionDepthKeep,vec2i(id.xy),vec4f(reflectionKeptDepth(vec2i(id.xy)),0.0,0.0,0.0));
 }`,
   )
