@@ -27,10 +27,10 @@ import {
  *   that does not;
  * - `contactShadowMethod` (0): how the lights' rays are cast: 0 the short stochastic ray every lit pixel casts, 1 the screen-space
  *   shadow of a wavefront marched from each pixel toward the light, a texture of the light's own made before the lighting;
- * - `contactShadowBendSurfaceThickness` (0.005): how thick the surface a pixel stands for is taken to be when a ray of the wavefront meets it;
+ * - `contactShadowSurfaceThickness` (0.005): how thick the surface a pixel stands for is taken to be when a ray of the wavefront meets it;
  * - `contactShadowIntensityMode` (0): how the wavefront shadow's intensity is found: 0 by the hit surface's `castContactShadow` flag, 1 by
  *   its depth, from the non-casting intensity to the casting one over a fade, 2 the casting intensity everywhere;
- * - `contactShadowBendMaxLights` (8, 1 to 16): how many lights the wavefront march serves in an image, the suns first then the local lights nearest the eye;
+ * - `contactShadowMaxLights` (8, 1 to 16): how many lights the wavefront march serves in an image, the suns first then the local lights nearest the eye;
  *   the others cast their stochastic ray. Each costs a layer of the image's size (4 bytes a pixel);
  * - `contactShadowIntensityFadeStart` (1600) and `contactShadowIntensityFadeLength` (800): the depth (centimetres) where that fade
  *   begins and its length, read in mode 1.
@@ -74,14 +74,10 @@ export const CONTACT_SHADOW_RULES = /* @__PURE__ */ (() =>
     /** How thick, from just above 0 to 1, the surface a pixel stands for is taken to be when a ray
      *  of the wavefront shadow meets it, as a share of the depth left between the pixel and the far
      *  plane: 0.005 by default. Takes a number from 0.00001 to 1. @defaultValue 0.005 */
-    contactShadowBendSurfaceThickness: number(
-      'contactShadowBendSurfaceThickness',
-      0.005,
-      [0.00001, 1],
-    ),
+    contactShadowSurfaceThickness: number('contactShadowSurfaceThickness', 0.005, [0.00001, 1]),
     /** How many lights the wavefront shadow serves in an image, from 1 to 16: 8 by default. Takes a
      *  whole number from 1 to 16. @defaultValue 8 */
-    contactShadowBendMaxLights: integer('contactShadowBendMaxLights', 8, [1, 16]),
+    contactShadowMaxLights: integer('contactShadowMaxLights', 8, [1, 16]),
     /** How the wavefront shadow's intensity is found: 0, the default, by the surface the ray hit
      *  (contactShadowCastingIntensity if its object casts contact shadows, else
      *  contactShadowNonCastingIntensity); 1, by the depth of the shadowed pixel, from the

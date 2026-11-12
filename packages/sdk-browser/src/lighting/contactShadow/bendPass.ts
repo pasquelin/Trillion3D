@@ -49,7 +49,7 @@ const stateOf = oncePerDevice((device: GPUDevice): BendState => {
 /** The settings of the march (`contactShadowMethod` 1): the view's (`ContactShadowView`) with the unit of the fade in metres. */
 export interface BendSettings {
   mode: BendIntensityMode
-  /** The thickness of a pixel's surface, a share of the depth left to the far plane (`contactShadowBendSurfaceThickness`). */
+  /** The thickness of a pixel's surface, a share of the depth left to the far plane (`contactShadowSurfaceThickness`). */
   surfaceThickness: number
   /** The depth where the shadow begins to fade from the non-casting intensity to the casting one, and the length of the fade, metres. */
   fadeStart: number
@@ -59,7 +59,7 @@ export interface BendSettings {
 /** The march's settings from the view's (`ContactShadowView`): the fade's depths in metres. */
 export const bendSettingsOf = (view: ContactShadowView): BendSettings => ({
   mode: view.contactShadowIntensityMode as BendIntensityMode,
-  surfaceThickness: view.contactShadowBendSurfaceThickness,
+  surfaceThickness: view.contactShadowSurfaceThickness,
   fadeStart: view.contactShadowIntensityFadeStart / CENTIMETRES_PER_METRE,
   fadeLength: view.contactShadowIntensityFadeLength / CENTIMETRES_PER_METRE,
 })
