@@ -69,27 +69,29 @@ export function moveAction(action: Action, ends = true, take = rootTakeOf(action
  * moving its clock, by the loop and the listeners `mode` says it had (`modeOf`) and the weight it
  * counted (its weight by its fade, `handed[COUNTED]`), the root motion of `take` taken: a clock's
  * move (`moveAction`), or one an update made while the rich update was on its way logged for it
- * (`Mixer._log`), walked once its clock stands elsewhere. Then closes the windows of its clip open
- * that do not hold the clock where the stretch leaves it (`leaveWindows`): all of them, told where a
- * listener hears, for a move that tells nothing (`tellsEvents`) — Unreal's diff of a frame's notify
- * states.
+ * (`Mixer._log`, `logged`), walked once its clock stands elsewhere — a log's stretch, which may join
+ * many updates, walked whole, a move bounded to `MOST_LAPS` laps. Then closes the windows of its
+ * clip open that do not hold the clock where the stretch leaves it (`leaveWindows`): all of them,
+ * told where a listener hears, for a move that tells nothing (`tellsEvents`) — Unreal's diff of a
+ * frame's notify states.
  */
-export function walkStretch(action: Action, mode: number, take: RootTake | null) {
+export function walkStretch(action: Action, mode: number, take: RootTake | null, logged = false) {
   const from = handed[SINCE],
     to = handed[UNTIL],
     d = action.clip.duration
   if (!(d > 0)) return
   const tells = tellsEvents(action, mode)
   if (mode & (REPEAT | PINGPONG)) {
-    if (tells || take || mode & LAPS) walkLaps(action, mode, tells, take)
+    if (tells || take || mode & LAPS) walkLaps(action, mode, tells, take, logged)
   } else if (tells || take) {
     // `clamp`'s expression (`handOver.ts`).
     const a = Math.min(d, Math.max(0, from)),
       b = Math.min(d, Math.max(0, to))
     handed[START] = a
     handed[STOP] = b
-    // The end is passed when a move reaches it: an event at the end is told then.
-    if (a !== b) stretch(action, to > from && to >= d, mode, tells, take)
+    // The end the move goes to is passed when it reaches it — the clip's end forward, its start
+    // backward —: an event there is told then, as the clock stands there for good.
+    if (a !== b) stretch(action, to > from ? to >= d : to <= 0, mode, tells, take)
   }
   if (!action._opened) return
   if (!tells) return endWindows(action)
@@ -97,10 +99,28 @@ export function walkStretch(action: Action, mode: number, take: RootTake | null)
   leaveWindows(action, to < from, mode)
 }
 
+/** The most laps one update's move walks. Unreal gathers a move's notifies over 1 000 laps at
+ *  most, its first ones (`UAnimSequenceBase::GetAnimNotifies`, `MaxLoopCount` clamped to 2 to
+ *  1 000: Engine/Source/Runtime/Engine/Private/Animation/AnimSequenceBase.cpp:398-404); a move
+ *  past them here — a hitch, a speed of 1e30 — walks its first `MOST_LAPS − 1` and, in place of
+ *  the last of Unreal's, the one its clock lands in, so its windows stand where its clock does; the
+ *  laps between are told nothing and their root motion is not taken. A stretch of the log, the
+ *  engine's own record of the updates made while the rich update was on its way, joined past its
+ *  cap (`mixerLog.ts`'s `joins`), is walked whole: none of its updates moved that far. */
+const MOST_LAPS = 1000
+
 /** Each lap of a repeat or a ping-pong clip `action` plays that its time passes from
- *  `handed[SINCE]` to `handed[UNTIL]` — the laps the clock stands in (`lapOf`) —, walked as a
- *  stretch (`stretch`) and told as it ends where `mode` listens to its laps. */
-function walkLaps(action: Action, mode: number, tells: boolean, take: RootTake | null) {
+ *  `handed[SINCE]` to `handed[UNTIL]` — the laps the clock stands in (`lapOf`), `MOST_LAPS` at
+ *  most for a move, all of them for a stretch of the log (`logged`) —, walked as a stretch
+ *  (`stretch`) and told as it ends where `mode` listens to its laps. A clock that is no number,
+ *  infinite, or past 2⁵³ laps walks none: it stands in no lap it counts. */
+function walkLaps(
+  action: Action,
+  mode: number,
+  tells: boolean,
+  take: RootTake | null,
+  logged: boolean,
+) {
   // A repeat's lap left through its seam is passed to its end: an event on the seam's side of the
   // lap left is told then, one on the other side as the next lap opens. A ping-pong's turn is the
   // start of the lap after it, which it walks backward.
@@ -112,10 +132,16 @@ function walkLaps(action: Action, mode: number, tells: boolean, take: RootTake |
     step = back ? -1 : 1,
     first = lapOf(action, SINCE, back),
     last = lapOf(action, UNTIL, back)
+  // A clock that is no number, infinite, or past the laps a double counts one by one walks none.
+  if (!(Math.max(Math.abs(first), Math.abs(last)) <= Number.MAX_SAFE_INTEGER)) return
+  // Where a move past `MOST_LAPS` laps leaps to the lap it lands in; nowhere for one within, nor
+  // for a stretch of the log.
+  const leap = !logged && Math.abs(last - first) >= MOST_LAPS ? first + step * (MOST_LAPS - 1) : NaN
   // Backwards a lap holds its end and not its start: a clock that lands on a seam ends the lap it
   // left there, as one forwards ends the lap it left on reaching its end, so a move tells the same
   // laps and events in one step as in several.
   for (let lap = first; back ? lap >= last : lap <= last; lap += step) {
+    if (lap === leap) lap = last
     const a = lap === first ? from - lap * d : back ? d : 0,
       b = lap === last ? to - lap * d : back ? 0 : d,
       turned = pingpong && lap % 2 !== 0
