@@ -150,7 +150,7 @@ function filterStages(
  * cube is read by a sampler that takes the nearest texel and the nearest level, which the face
  * composition's cloud read does not use; the captured cube's harmonics read it bilinearly.
  * `compiling`: whether one of them started after the first image, those made when first wanted
- * included, still compiles.
+ * included, still compiles; `landed`: whether one landed since it was last asked, told once.
  */
 export function createSkyLightPipelines(
   device: GPUDevice,
@@ -158,12 +158,13 @@ export function createSkyLightPipelines(
   shape: AirShape,
 ) {
   const layouts = skyLightLayouts(device, shape)
-  const { draw, compute, compiled, compiling } = askedPipelines(device, failed, true)
+  const { draw, compute, compiled, compiling, landed } = askedPipelines(device, failed, true)
   const module = (label: string, code: string) => device.createShaderModule({ label, code })
   return {
     layouts,
     shape,
     compiling,
+    landed,
     /** The sky shaded by the opaque scene (`skyLightShadowFromOpaque`): compiled when first asked, the
      *  unshaded one drawing until it is. */
     skyShadowed: lazily(() =>

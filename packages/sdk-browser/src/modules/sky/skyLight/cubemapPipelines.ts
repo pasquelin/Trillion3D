@@ -52,12 +52,13 @@ function cubemapLayouts(device: GPUDevice) {
  * scene's lit image into a face (`copySceneFaceMain`) and the copy of the sky module's backdrop
  * into the faces of a specified cubemap given no cube (`copyPanoramaFaceMain`): a world compiles
  * the copies its light reads alone, asked before the session's first image, started after it
- * (`askedPipelines`' `swaps`; `compiling`, whether one started still compiles). Nothing of them is
+ * (`askedPipelines`' `swaps`; `compiling`, whether one started still compiles, `landed`, whether
+ * one landed since it was last asked). Nothing of them is
  * compiled by a light that captures its sky in real time.
  */
 export function createCubemapPipelines(device: GPUDevice, failed: (error: unknown) => void) {
   const layouts = cubemapLayouts(device)
-  const { draw, compiling } = askedPipelines(device, failed, true)
+  const { draw, compiling, landed } = askedPipelines(device, failed, true)
   let module: GPUShaderModule | undefined
   const copy = (groups: GPUBindGroupLayout[], entry: string, label: string) =>
     lazily(() =>
@@ -75,6 +76,7 @@ export function createCubemapPipelines(device: GPUDevice, failed: (error: unknow
   return {
     layouts,
     compiling,
+    landed,
     /** The copy of a specified cubemap. */
     copy: copy([layouts.source, layouts.block], COPY_ENTRY, 'Trillion3D sky light cubemap copy'),
     /** The copy of a scene's lit image. */

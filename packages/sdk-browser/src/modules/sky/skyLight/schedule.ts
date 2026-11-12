@@ -69,6 +69,16 @@ export const newCaptureState = (): CaptureState => ({
  *  whole; a quiet view is drawn until then (`skyCaptureOwed`). */
 export const oweCubes = (state: CaptureState) => void (state.owed = 2)
 
+/** A program the capture draws with landed: the cube under way, begun without it, is begun again —
+ *  its first step at the next frame, the ready one read meanwhile — and the capture owes that one
+ *  cube (its 16 slices and the swap with the defaults, 17 frames; one where the capture is not
+ *  sliced): one landing, one cube, which holds every move before it. */
+export function restartCube(state: CaptureState) {
+  state.step = -1
+  state.subStep = 0
+  state.owed = 1
+}
+
 /** The settings the schedule reads. */
 export interface ScheduleOptions {
   timeSlice: boolean

@@ -101,6 +101,8 @@ export function createCubemapCapture(
     pipelines: () => cubemapPipelinesOf(shared),
     /** Whether a copy's pipeline made since still compiles (`askedPipelines`). */
     compiling: () => shared.pipelines?.compiling() ?? false,
+    /** Whether a copy's pipeline made since landed since the last call, told once. */
+    landed: () => shared.pipelines?.landed() ?? false,
     get done() {
       return source.done
     },

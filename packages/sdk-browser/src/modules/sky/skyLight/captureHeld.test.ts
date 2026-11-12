@@ -1,8 +1,9 @@
 // The sky light's programs hold the frames only before the session's first image (`askedPipelines`,
 // `askedWhileLoading`): made after it — a sky light that appears, a backdrop it reads, the clouds it
 // traces, a capture made again for another shape of the air — they are started, no frame held, the
-// light reading the cube it had while its capture owes the view frames until they land; made before
-// it, they are asked, as prepare's own are, and owe none (the hold waits for them).
+// light reading the cube it had while its capture owes the view frames until they land, then until a
+// cube made with them is whole; made before it, they are asked, as prepare's own are, and owe none
+// (the hold waits for them).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
@@ -13,6 +14,7 @@ import { createSkyLightCapture } from './capture.ts'
 import { createSkyLightPipelines } from './pipelines.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import type { SkyLightInputs } from './captureInputs.ts'
+import { BLOCK_STRIDE, CUBE_FACES } from './layout.ts'
 
 /** A capture on a gated device whose session showed its first image or not (`shown`), its light
  *  captured in real time with a backdrop shown (`prepareBackdrop`). */
@@ -41,8 +43,7 @@ test('after the first image the sky light’s programs, its backdrop’s among t
   assert.equal(capture.owed, true, 'the view drawn on until they land')
   await landAll()
   assert.equal(capture.ready, true)
-  assert.equal(capture.owed, true, 'landed between two images: the image after it is drawn')
-  assert.equal(capture.owed, false, 'drawn: nothing owed at rest')
+  assert.equal(capture.owed, true, 'landed: owed until a cube made with them is whole')
   capture.dispose()
 })
 
@@ -65,13 +66,88 @@ test('the capture’s tracing of the clouds, first wanted after the first image,
     const made = createSkyLightPipelines(device, () => {}, DEFAULT_AIR_SHAPE)
     const compiling = () => pipelinesCompiling(device) || made.compiling()
     for (let tries = 0; tries < 5 && compiling(); tries++) await land()
+    // The capture's own programs landed: told, before the clouds' program is wanted.
+    made.landed()
     const { pipeline } = made.cloudTrace(KEY)
     assert.equal(pipeline.ready, false, 'compiling: the faces draw no cloud yet')
     assert.equal(pipelinesCompiling(device), !shown, shown ? 'no frame held' : 'held')
     assert.equal(made.compiling(), shown, shown ? 'the view drawn on' : 'the hold waits')
     await land()
     assert.equal(pipeline.ready, true)
-    assert.equal(made.compiling(), shown, 'landed: the image after it drawn where it was started')
-    assert.equal(compiling(), false, 'drawn: nothing held, nothing owed')
+    assert.equal(made.landed(), shown, 'its landing told where it was started')
+    assert.equal(compiling(), false, 'nothing held, nothing compiling')
   }
+})
+
+const STORAGE = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  UNIFORM = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+
+/** The inputs of a real-time capture of 16 texels sliced a face a frame, over the air, its sky
+ *  shaded by the opaque scene where `shaded` says (`skyLightShadowFromOpaque`, the maps handed). */
+function slicedInput(device: GPUDevice) {
+  const base = skyLightInput(device, {})
+  const buffer = (usage: number) => device.createBuffer({ size: BLOCK_STRIDE * 6, usage })
+  const maps = {
+    pageTable: buffer(STORAGE),
+    projectionData: buffer(STORAGE),
+    uniforms: buffer(UNIFORM),
+    pool: buffer(STORAGE),
+    view: buffer(UNIFORM),
+  }
+  const light = {
+    ...base.part.light,
+    realTimeCapture: true,
+    affectsWorld: true,
+    mobility: 'movable',
+  }
+  const quality = {
+    ...base.part.quality,
+    skyLightRealTimeCapture: true,
+    skyLightTimeSlicing: true,
+    skyLightFacesPerFrame: 1,
+    skyLightCloudDivider: 2,
+    skyLightCaptureSupersample: 1,
+  }
+  return (shaded: boolean) =>
+    ({
+      ...base,
+      width: 16,
+      position: [0, 0, 0],
+      atmosphere: true,
+      lit: 1,
+      air: { ...base.air, maps },
+      part: { ...base.part, light, quality: { ...quality, skyLightShadowFromOpaque: shaded } },
+    }) as unknown as SkyLightInputs
+}
+
+const SHADED = 'Trillion3D sky light sky shadowed'
+
+// A program landing after the first image begins the cube under way again with it (`restartCube`): a
+// real-time capture made over the frames is owed until that cube is whole — one cube of slices, never
+// one step and a still view resting on the cube of before.
+test('a program landing on a sliced capture owes the view one whole cube made with it, then rests', async () => {
+  const kit = gatedDevice()
+  const { device } = kit
+  const capture = createSkyLightCapture(device, () => {}, DEFAULT_AIR_SHAPE, () => {})
+  for (let tries = 0; tries < 5 && !capture.ready; tries++) await kit.land()
+  noteFirstImage(device)
+  const input = slicedInput(device)
+  const frame = (shaded: boolean) => capture.encode(device.createCommandEncoder(), input(shaded))
+  for (let at = 0; at < 30; at++) frame(false)
+  assert.equal(capture.owed, false, 'its cubes whole, nothing moved: at rest')
+  const layer = capture.read()!.layer
+  // The sky shaded by the opaque scene, written after the first image: its program is started.
+  frame(true)
+  assert.equal(pipelinesCompiling(device), false, 'no frame held')
+  assert.equal(capture.owed, true, 'compiling: the view drawn on, the light keeping its cube')
+  await kit.land()
+  let frames = 0
+  for (; capture.owed && frames < 100; frames++) frame(true)
+  // 22 slices a face a frame (six faces of sky, six of clouds, ten of mips, filter and harmonics),
+  // swapped in at the frame after.
+  assert.equal(frames, 23, `one cube made with it, never one step nor two cubes: ${frames} frames`)
+  assert.notEqual(capture.read()!.layer, layer, 'the cube made with it is the ready one')
+  const shaded = kit.draws.filter((draw) => (draw.pipeline as { label?: string }).label === SHADED)
+  assert.ok(shaded.length >= CUBE_FACES, `its faces drawn with the shaded sky: ${shaded.length}`)
+  capture.dispose()
 })
