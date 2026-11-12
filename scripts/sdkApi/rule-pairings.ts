@@ -362,3 +362,37 @@ export function declarationOf(type: string, path: readonly string[]): string | n
   const { line } = declaration.getSourceFile().getLineAndCharacterOfPosition(declaration.getStart())
   return `${file}:${line + 1}`
 }
+
+/** The sentences of the options interface written beside each table — the one interface of the
+ *  table's own file whose own members name every field of the table (`StreamingSourceShape` beside
+ *  `STREAMING_SHAPE_RULES`) —, by entry, each its member's declaration and comment on one line:
+ *  the source of a rule neither a meaning nor a field the kit publishes describes. */
+export const besideTables = new Map<string, { at: string; description: string }>()
+for (const table of tables) {
+  const rules = table.entries.flatMap((entry) => (entry.kind === 'rule' ? [entry] : []))
+  const source = program.getSourceFile(join(REPOSITORY_ROOT, table.file))
+  if (!rules.length || !source || rules.length !== table.entries.length) continue
+  const covering = source.statements.filter(
+    (one): one is ts.InterfaceDeclaration =>
+      ts.isInterfaceDeclaration(one) &&
+      rules.every(({ key }) =>
+        one.members.some(
+          (member) => ts.isPropertySignature(member) && member.name.getText() === key,
+        ),
+      ),
+  )
+  if (covering.length !== 1) continue
+  for (const member of covering[0]!.members) {
+    const entry = rules.find(({ key }) => member.name?.getText() === key)
+    const symbol = entry && member.name && checker.getSymbolAtLocation(member.name)
+    if (!symbol) continue
+    const { line } = source.getLineAndCharacterOfPosition(member.getStart())
+    besideTables.set(`${table.file}:${entry.node.getStart(table.source)}`, {
+      at: `${table.file}:${line + 1}`,
+      description: ts
+        .displayPartsToString(symbol.getDocumentationComment(checker))
+        .replace(/\s+/g, ' ')
+        .trim(),
+    })
+  }
+}
