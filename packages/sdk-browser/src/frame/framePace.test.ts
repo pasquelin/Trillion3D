@@ -238,10 +238,14 @@ test('a cost swaying 0.3 ms about the margin under three refreshes comes to them
   const { at } = run(control, 5, () => 30)
   // 24 ± 0.3 ms over five seconds: the window's mean crosses three refreshes less the margin.
   const sway = (k: number) => 24 + 0.3 * Math.sin((2 * Math.PI * k * HZ120) / 5000)
-  const begun = run(control, 12, sway, at).begun
-  // Within one sway of the window holding it alone, every third refresh, and there it stays.
-  const last = begun.filter((when) => when >= begun[0] + 8000)
-  assert.deepEqual(cadence(last), new Set([3]))
+  const { begun, shown } = run(control, 12, sway, at)
+  // Within one sway of the window holding it alone, every third refresh, and there it stays: the
+  // window's crests (its mean past 24 ms, past three refreshes with the margin) end at 13.5 s and
+  // start again at 16 s, and a spacing that followed them past three would put each image a
+  // refresh later from there on, one image shown a refresh after its frame's step.
+  const from = begun.findIndex((when) => when >= begun[0] + 8000)
+  assert.deepEqual(cadence(begun.slice(from)), new Set([3]))
+  assert.deepEqual(intervals(shown.slice(from)), intervals(begun.slice(from)), 'shown as begun')
 })
 
 test('images of 3.8 to 4.1 refreshes in turn are each shown the refreshes after the last their frame began after it', () => {
