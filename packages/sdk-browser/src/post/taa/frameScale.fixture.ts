@@ -22,6 +22,8 @@ export function runtime(option: RenderScale = { min: 0.5, max: 1 }, display = DI
       temporalLevel: 'max',
       targetSize: [...display],
       allocatedSize: [...display],
+      // Made at the display's size: the most an image is drawn at in them (`renderedSize`).
+      allocatedScale: 1,
       displaySize: display,
       colorTexture: {},
       displayTexture: {},
