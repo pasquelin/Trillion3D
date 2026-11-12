@@ -468,8 +468,8 @@ export interface Ragdoll {
   /** Shows the behaviour `id` whole — what a gallery or an editor's preview plays: the reflexes
    *  its row sets, its trigger as `perform` starts it, then what its row does to the body
    *  (`stimulus`: a shove on its trunk — a tip, one sized to carry its weight a set way past its
-   *  soles —, a hit on a part). Throws as `perform` does, the ragdoll
-   *  left as it was.
+   *  soles —, a hit on a part). Throws as `perform` does — and for a tip on a body with no foot
+   *  or calf under its centre of mass —, the ragdoll left as it was.
    *  @param id - A row's id.
    *  @param params - As `perform`'s. */
   show(id: RagdollBehaviourId, params?: RagdollPerformParams): void
