@@ -192,8 +192,9 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   nothing more (`StatsAsk.details`); a sampling chosen holds whatever the window. The panel opens
   `world.diagnostic.why` only while it is open (its image strip, under the sparkline on its time
   axis; the details window's `Why` tab's section is built while that tab is shown; it also lists, from
-  the frame's metrics, the main view's images held empty by answer, the answer holding it now and
-  the programs asked since the first image with the last one's label: `heldRows`), closed by a
+  the frame's metrics, the main view's images held empty by answer, the answer holding it now, the
+  programs asked since the first image with the last one's label, and the images of the session's
+  views cut at their fills with the parts the queue took of them: `heldRows`), closed by a
   fold's report (`collect.ts`,
   `lazyReader.release`), so a page whose panel stays folded records no why image; the strip draws
   the why images (the time
