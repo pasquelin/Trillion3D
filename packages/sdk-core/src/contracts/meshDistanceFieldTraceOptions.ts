@@ -45,25 +45,85 @@ import {
  *   `meshDistanceFieldTraceCullGridZScale` (`...CullGridDistributionZScale`, 4): how the depth is cut into slices.
  */
 export const MESH_DISTANCE_FIELD_TRACE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('meshDistanceFieldTrace', false),
-    flag('meshDistanceFieldTraceAllow', true),
-    flag('meshDistanceFieldDetailTraces', true),
-    flag('screenProbeMeshDistanceFieldTrace', true),
-    flag('reflectionMeshDistanceFieldTrace', true),
-    flag('directLightingMeshDistanceFieldTrace', true),
-    nonNegative('meshDistanceFieldTraceDistance', 180),
-    nonNegative('meshDistanceFieldTraceEndDistance', 4000),
-    count('meshDistanceFieldTraceAverageCulledCount', 512, 1),
-    nonNegative('meshDistanceFieldTraceRadiusThreshold', 30),
-    nonNegative('meshDistanceFieldTraceNotCoveredExpandSurfaceScale', 0.6),
-    nonNegative('meshDistanceFieldTraceNotCoveredMinStepScale', 32),
-    nonNegative('meshDistanceFieldTraceDitheredTransparencyStepThreshold', 0.1),
-    count('meshDistanceFieldTraceCullGridPixelSize', 64, 1),
-    positive('meshDistanceFieldTraceCullGridLogZScale', 0.01),
-    nonNegative('meshDistanceFieldTraceCullGridLogZOffset', 1),
-    nonNegative('meshDistanceFieldTraceCullGridZScale', 4),
-  ] as const))()
+  rulesOf({
+    /** Whether the rays of the indirect light and the reflections march the meshes' own distance
+     *  fields over the first stretch of each ray, in place of the global distance field alone (off
+     *  by default): more exact, and dearer where meshes overlap. @defaultValue false */
+    meshDistanceFieldTrace: flag('meshDistanceFieldTrace', false),
+    /** The quality's allowance of the meshes' fields trace (on by default): the trace runs only
+     *  where this and meshDistanceFieldTrace are both on. @defaultValue true */
+    meshDistanceFieldTraceAllow: flag('meshDistanceFieldTraceAllow', true),
+    /** The view's own switch of the detail traces (on by default). @defaultValue true */
+    meshDistanceFieldDetailTraces: flag('meshDistanceFieldDetailTraces', true),
+    /** Whether the screen probes' rays march the meshes' fields (on by default, where the trace is
+     *  on). @defaultValue true */
+    screenProbeMeshDistanceFieldTrace: flag('screenProbeMeshDistanceFieldTrace', true),
+    /** Whether the opaque reflections' rays march the meshes' fields (on by default, where the
+     *  trace is on). @defaultValue true */
+    reflectionMeshDistanceFieldTrace: flag('reflectionMeshDistanceFieldTrace', true),
+    /** Whether the surface cache's shadow rays march the meshes' fields (on by default, where the
+     *  trace is on). @defaultValue true */
+    directLightingMeshDistanceFieldTrace: flag('directLightingMeshDistanceFieldTrace', true),
+    /** The farthest a ray marches the meshes' fields, in centimetres (180 by default), also how far
+     *  a mesh's field is reached past its bounds when the view is culled; the global distance field
+     *  takes the ray over from there. Takes a finite number of at least 0. @defaultValue 180 */
+    meshDistanceFieldTraceDistance: nonNegative('meshDistanceFieldTraceDistance', 180),
+    /** The farthest from the camera a mesh is marched at, in centimetres (4000 by default); a ray
+     *  from a surface nearer than a sixth of it is whole, then fades to none at it. Takes a finite
+     *  number of at least 0. @defaultValue 4000 */
+    meshDistanceFieldTraceEndDistance: nonNegative('meshDistanceFieldTraceEndDistance', 4000),
+    /** The meshes a cell of the view grid is expected to list (512 by default), which sizes the
+     *  lists. Takes a whole number of at least 1. @defaultValue 512 */
+    meshDistanceFieldTraceAverageCulledCount: count(
+      'meshDistanceFieldTraceAverageCulledCount',
+      512,
+      1,
+    ),
+    /** The radius, in centimetres (30 by default), under which a mesh's bounding sphere leaves it
+     *  out of the grid unless it emits light, divided by the view's scene detail. Takes a finite
+     *  number of at least 0. @defaultValue 30 */
+    meshDistanceFieldTraceRadiusThreshold: nonNegative('meshDistanceFieldTraceRadiusThreshold', 30),
+    /** For a mesh that is mostly two-sided (foliage), the scale of the surface's expansion (0.6 by
+     *  default). Takes a finite number of at least 0. @defaultValue 0.6 */
+    meshDistanceFieldTraceNotCoveredExpandSurfaceScale: nonNegative(
+      'meshDistanceFieldTraceNotCoveredExpandSurfaceScale',
+      0.6,
+    ),
+    /** For a mesh that is mostly two-sided, the scale of the least step (32 by default). Takes a
+     *  finite number of at least 0. @defaultValue 32 */
+    meshDistanceFieldTraceNotCoveredMinStepScale: nonNegative(
+      'meshDistanceFieldTraceNotCoveredMinStepScale',
+      32,
+    ),
+    /** For a mesh that is mostly two-sided, the noise under which a dithered ray is stopped at each
+     *  step (0.1 by default). Takes a finite number of at least 0. @defaultValue 0.1 */
+    meshDistanceFieldTraceDitheredTransparencyStepThreshold: nonNegative(
+      'meshDistanceFieldTraceDitheredTransparencyStepThreshold',
+      0.1,
+    ),
+    /** The pixels along a cell of the view grid the meshes are culled to (64 by default), rounded
+     *  down to a power of two. Takes a whole number of at least 1. @defaultValue 64 */
+    meshDistanceFieldTraceCullGridPixelSize: count(
+      'meshDistanceFieldTraceCullGridPixelSize',
+      64,
+      1,
+    ),
+    /** The scale of the logarithm of the depth in the grid's slices (0.01 by default). Takes a
+     *  finite number above 0. @defaultValue 0.01 */
+    meshDistanceFieldTraceCullGridLogZScale: positive(
+      'meshDistanceFieldTraceCullGridLogZScale',
+      0.01,
+    ),
+    /** The offset of the logarithm of the depth in the grid's slices (1 by default). Takes a finite
+     *  number of at least 0. @defaultValue 1 */
+    meshDistanceFieldTraceCullGridLogZOffset: nonNegative(
+      'meshDistanceFieldTraceCullGridLogZOffset',
+      1,
+    ),
+    /** The slices of the grid for each doubling of the depth (4 by default). Takes a finite number
+     *  of at least 0. @defaultValue 4 */
+    meshDistanceFieldTraceCullGridZScale: nonNegative('meshDistanceFieldTraceCullGridZScale', 4),
+  }))()
 
 /** The fields of the meshes' fields trace's settings. */
 export type MeshDistanceFieldTraceField = keyof typeof MESH_DISTANCE_FIELD_TRACE_RULES

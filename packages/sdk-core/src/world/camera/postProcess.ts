@@ -126,7 +126,9 @@ type PostFamily = keyof typeof FAMILY_FIELDS
 /** The display's two numbers a camera's post-process sets over the world's own (`world.vignette`,
  *  `world.sharpness`): Unreal's `VignetteIntensity` and `Sharpen`. */
 const DISPLAY_RULES = {
+  /** The vignette darkening the corners of the image, at least 0. */
   vignette: nonNegativeSetting('vignette', DEFAULT_VIGNETTE),
+  /** The sharpening of the image, from 0 to `SHARPEN_MOST`. */
   sharpness: numberSetting('sharpness', 0, [0, SHARPEN_MOST]),
 } as const
 

@@ -16,8 +16,8 @@ import {
   assertSoundProof,
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
-import { linearToSrgb8 } from '../../../packages/math/src/color/color.ts'
-import { BACKGROUND, GROUND, WATER } from './waterPassCases.ts'
+import { linearToSrgb8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
+import { BACKGROUND, CASES, GROUND, WATER, type WaterCase } from './waterPassCases.ts'
 
 interface WaterCaseReading {
   name: string
@@ -32,23 +32,35 @@ interface Result extends PageProofResult {
   cases?: WaterCaseReading[]
 }
 
-/** Fresnel at normal incidence: what the face-on centre reflects, and does not transmit. */
-const f0 = ((WATER.ior - 1) / (WATER.ior + 1)) ** 2
-/** The basin's centre: the ground, tinted, attenuated over its depth, less the reflected share. */
-const basin = GROUND.color.map((ground, i) => {
-  const sigma = -Math.log(WATER.attenuationColor[i]) / WATER.attenuationDistance
-  return linearToSrgb8((1 - f0) * WATER.tint[i] * ground * Math.exp(-sigma * GROUND.depth))
-})
-/** In front of nothing, the transmitted share covers nothing: the background stays, less Fresnel. */
-const nothing = [BACKGROUND >> 16, (BACKGROUND >> 8) & 255, BACKGROUND & 255].map((c) =>
-  Math.round(c * (1 - f0)),
+/** What a dielectric that gives no specular reflects at normal incidence: 0.08 × the default specular 0.5 (`surfaceF0`). Its index of
+ *  refraction bends the light through the layer; it does not set the reflectance. */
+const F0 = 0.08 * 0.5
+
+/** The page's background in linear light: the scene's colour where nothing is drawn, which a layer over it multiplies as any scene. */
+const NOTHING = [BACKGROUND >> 16, (BACKGROUND >> 8) & 255, BACKGROUND & 255].map((byte) =>
+  srgbToLinear(byte / 255),
 )
-const EXPECTED: Record<string, number[]> = {
-  basin,
-  'declared-deeper': basin,
-  'nothing-behind': nothing,
-  blend: WATER.tint.map(linearToSrgb8),
+
+/**
+ * A case's centre, face-on, as the thin translucent layer composes it (`docs/sdk/material-graph/thin-translucent.md`; `thinLayerOf`,
+ * `thinAdd`), under no declared light — the page declares none: the lit layer shows its colour, nothing is reflected. The lit layer covers
+ * `top`, the largest of one minus the transmission, the metalness (none) and the roughness; what lies behind keeps the base colour, the
+ * attenuation over the thickness down to the opaque scene behind at most — all of it where nothing lies behind —, what Fresnel leaves at
+ * entry and again at exit, and what the lit layer does not cover. The ground lies behind the tile's centre, or aside of it, where the
+ * centre sees the page's background.
+ */
+function composed(kase: WaterCase) {
+  const top = Math.max(1 - kase.transmission, WATER.roughness),
+    aside = kase.groundX !== 0
+  const behind = aside ? NOTHING : GROUND.color,
+    path = Math.min(kase.thickness, aside ? Infinity : GROUND.depth)
+  return WATER.tint.map((tint, i) => {
+    const absorbed = tint * WATER.attenuationColor[i] ** (path / WATER.attenuationDistance)
+    return linearToSrgb8(top * tint + absorbed * (1 - F0) ** 2 * (1 - top) * behind[i])
+  })
 }
+
+const EXPECTED = Object.fromEntries(CASES.map((kase) => [kase.name, composed(kase)]))
 /** Display levels the composition may round to on a channel. */
 const TOLERANCE = 3
 

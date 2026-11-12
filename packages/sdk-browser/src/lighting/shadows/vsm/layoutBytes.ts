@@ -80,7 +80,7 @@ export function setBufferSizes(layout: VsmLayout): Record<VsmSetBuffer, number> 
     stats: VSM_STATS_WORDS * 4,
     feedback: FEEDBACK_MESSAGE_BYTES,
     pagesToClear: (2 * maxPages + 1) * 4,
-    // Two indirect sets: the clears' and the merge's, then the edge bounds' build (`VSM_EDGE_ARGS_WORD`).
+    // Two indirect sets: the clears' (then the merge's), and the edge bounds' build's (`VSM_EDGE_ARGS_WORD`).
     clearArgs: 32,
     // None for classic maps: no filtered read reads them.
     edgeBounds: layout.classic ? 0 : maxPages * VSM_EDGE_PAGE_BYTES,

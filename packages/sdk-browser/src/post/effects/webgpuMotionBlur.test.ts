@@ -51,22 +51,36 @@ test('a motion blur compiles once, then runs the passes its settings name', asyn
   }
 })
 
-test('a blur set up ahead of the temporal pass leaves its flattening to the nearest velocity that wrote it', async () => {
-  const dispatchesOf = async (limits: Record<string, number>, wrote: boolean) => {
-    const made = await loaded({ limits })
-    const chain = [effect.motionBlur({})]
-    made.after.ready(chain)
-    await made.effects.settled()
-    const { encoder } = recorder(made.gpu)
-    const frame = frameOf(made.gpu, 64, 32, {})
-    const flatten = made.after.fuse(chain, frame)
-    if (flatten) {
-      Object.assign(frame, { flatten })
-      flatten.written = wrote
-    }
-    made.after.resolve(encoder, chain, input, frame)
-    return { flatten, entries: dispatchedEntries(made.gpu.dispatches) }
+/** One blur of a chain set up ahead of the temporal pass, which wrote the motion or did not. */
+const dispatchesOf = async (
+  limits: Record<string, number>,
+  wrote: boolean,
+  settings: object = {},
+) => {
+  const made = await loaded({ limits })
+  const chain = [effect.motionBlur({})]
+  made.after.ready(chain)
+  await made.effects.settled()
+  const { encoder } = recorder(made.gpu)
+  const frame = frameOf(made.gpu, 64, 32, settings)
+  const flatten = made.after.fuse(chain, frame)
+  if (flatten) {
+    Object.assign(frame, { flatten })
+    flatten.written = wrote
   }
+  made.after.resolve(encoder, chain, input, frame)
+  return {
+    flatten,
+    entries: dispatchedEntries(made.gpu.dispatches),
+    passes: made.after.passes,
+    // The dispatches each compute pass made: a pass with none is an empty pass.
+    dispatchesPerPass: made.gpu.computePasses.map(
+      ({ commands }) => commands.filter(([name]) => name.startsWith('dispatch')).length,
+    ),
+  }
+}
+
+test('a blur set up ahead of the temporal pass leaves its flattening to the nearest velocity that wrote it', async () => {
   const wide = { maxStorageTexturesPerShaderStage: 8 }
   // The temporal pass wrote the motion: the blur's dispatches begin at its spread.
   const written = await dispatchesOf(wide, true)
@@ -82,6 +96,27 @@ test('a blur set up ahead of the temporal pass leaves its flattening to the near
   const narrow = await dispatchesOf({ maxStorageTexturesPerShaderStage: 4 }, true)
   assert.equal(narrow.flatten, undefined)
   assert.deepEqual(narrow.entries, [...HEAD, ...FILTERS])
+})
+
+test('a blur whose motion the temporal pass flattened opens no compute pass that dispatches nothing', async () => {
+  const wide = { maxStorageTexturesPerShaderStage: 8 }
+  for (const scatter of [false, true]) {
+    const settings = { motionBlurScatter: scatter }
+    const written = await dispatchesOf(wide, true, settings)
+    assert.ok(written.dispatchesPerPass.length > 0)
+    assert.ok(
+      written.dispatchesPerPass.every((count) => count > 0),
+      `scatter ${scatter}: a compute pass dispatched nothing (${written.dispatchesPerPass})`,
+    )
+    // Scattered: the spread's draws, then the compute pass; read: the one compute pass. The dispatches
+    // are the blur's without its flatten, as before: the image is the same work.
+    assert.equal(written.passes, scatter ? 2 : 1)
+    assert.deepEqual(written.entries, [...HEAD.slice(scatter ? 2 : 1), ...FILTERS])
+    // The flatten not written by the temporal pass: its own pass opens, and it dispatches.
+    const waiting = await dispatchesOf(wide, false, settings)
+    assert.ok(waiting.dispatchesPerPass.every((count) => count > 0))
+    assert.equal(waiting.passes, scatter ? 3 : 1)
+  }
 })
 
 test('the uniform holds the motion scaled to pixels, rewritten only where it changes', async () => {

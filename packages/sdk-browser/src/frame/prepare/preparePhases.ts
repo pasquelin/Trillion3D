@@ -19,6 +19,8 @@ import { type WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { askFramePipelines, startProgramsAhead } from '../loop/framePipelines.ts'
 import { createShadeCensus } from '../../visibility/passes/shadeCensus.ts'
+import { sessionClasses, tableRows } from '../../materials/table/tableClasses.ts'
+import { releaseSlot } from '../io/appendTexture.ts'
 
 /** A step of prepare: refused once the backend closed or the device was lost
  *  (`preparePages.ts`). */
@@ -87,8 +89,14 @@ export async function prepareMaterials(
   const census = takeMaterialTextures(rt)
   vis.writesFeedback = wantsFeedback(rt)
   // Nor an emission-and-occlusion layer for a scene none of whose surfaces emits or occludes: the
-  // census of the surfaces its opaque pages wear, on their geometry, says (`shadeCensus.ts`).
-  vis.shadeCensus = createShadeCensus(allPages, vis.geometryBlocks, vis)
+  // census of the surfaces its opaque pages wear, on their geometry, says (`shadeCensus.ts`). It
+  // reads the classes the rows carry, as the material table holds them: a value written in place
+  // that moves a surface into a class not compiled yet leaves its rows and its record as they were
+  // until that class landed, no frame held on it (`materialHold.ts`); a slot the held record reads
+  // stays resident until then, given back after.
+  vis.shadeCensus = createShadeCensus(allPages, vis.geometryBlocks, vis, tableRows(vis))
+  vis.materialTable.takeClassesBy(sessionClasses(rt))
+  vis.materialTable.giveSlotsBackBy((kind, slot) => releaseSlot(rt, kind, slot))
   vis.writesEmissiveAo = wantsEmissiveAo(rt)
   await grantFrameTargets(rt, gpuDevice)
   // The deformation stage's compute, its pipelines asked at the prepare's start

@@ -56,16 +56,11 @@ Vec3 guardOf(const RagdollPartState &head, Vec3 centre, Vec3 toward, Vec3 right,
   return centre + toward * (head.radius + GUARD_AHEAD) + right * (side * (head.radius + GUARD_AHEAD * 0.5f));
 }
 
-/// Drops the chin by `weight` of `CHIN`: the head's motor target, and its aim, turned forward about
-/// the body's right in its own frame, its muscle at least `weight` of the page's.
-void dropChin(Rig &rig, float weight) {
-  if (rig.reflexes.head < 0 || weight <= 0) return;
-  RagdollPartState &head = rig.parts[rig.reflexes.head];
-  Quat chin = Quat::sRotation((head.nowTurn.Conjugated() * rightNow(rig)).NormalizedOr(Vec3::sAxisX()), -CHIN * weight);
-  head.local = (head.local * chin).Normalized();
-  head.aimTurn = (head.aimTurn * chin).Normalized();
-  head.driveMuscle = std::max(head.driveMuscle, head.muscle * weight);
-}
+/// Drops the chin by `weight` of `CHIN`, the head's muscle at least `weight` of the page's.
+void dropChin(Rig &rig, float weight) { bowHead(rig, CHIN * weight, weight); }
+
+/// How strongly `rig` guards its head: its reflex, or the guard an act raises.
+float guardOn(const Reflexes &r) { return std::max(r.protectHead, r.acts.guard); }
 
 /// The weight, N, each hand of `hands` (`handBit`s) down carries of `rig`: the body a plank between
 /// those hands and its legs' ends on the ground — a sole, a knee —, its weight shared as its centre
@@ -198,7 +193,7 @@ void armsInFall(Rig &rig, float tone, float dt, Vec3 up) {
   r.headTime = r.head >= 0 && r.protectHead > 0 ? impactOf(rig, rig.parts[r.head].nowCentre, rig.parts[r.head].speed, r.headImpact) : -1;
   bool headFirst = r.headTime >= 0 && r.headTime < PROTECT_TIME && (r.impactTime < 0 || r.headTime <= r.impactTime + HEAD_FIRST_SLACK);
   bool hit = r.headHit > 0 && r.headHit <= HEAD_HIT_TIME;
-  float guard = headFirst || hit ? r.protectHead : 0.0f;
+  float guard = headFirst || hit ? guardOn(r) : 0.0f;
   // Braced while a hand is down — from the step it touches: no reach drives it on into the ground —;
   // none down for `BRACE_LOST`, it reaches for its next impact.
   uint32_t hands = r.brace > 0 && r.impactTime >= 0 ? handsDown(rig, up) : 0;
@@ -223,11 +218,25 @@ void poseFalling(Rig &rig, float dt) {
 
 }  // namespace
 
+void bowHead(Rig &rig, float angle, float muscle) {
+  if (rig.reflexes.head < 0 || angle <= 0) return;
+  RagdollPartState &head = rig.parts[rig.reflexes.head];
+  Quat chin = Quat::sRotation((head.nowTurn.Conjugated() * rightNow(rig)).NormalizedOr(Vec3::sAxisX()), -angle);
+  head.local = (head.local * chin).Normalized();
+  // Its aim turns about its joint, as its motor's target does: turned about its own frame's
+  // origin, the aim leaves its neck and a standing body's hold pulls the head — and the body
+  // after it — off it.
+  aimAt(head, aimedAt(head, head.joint), (head.aimTurn * chin).Normalized());
+  rig.reflexes.reposed = true;
+  head.driveMuscle = std::max(head.driveMuscle, head.muscle * muscle);
+}
+
 void fall(Rig &rig, float dt) {
   Reflexes &r = rig.reflexes;
-  // Gone limp on its knees after a shot (`ragdollShot.cpp`), nothing holds nor poses it as it falls
-  // on, what the page asks of its head and hands included.
-  float tone = rig.mode == RAGDOLL_ACTIVE && !r.shot.limp ? FALL_TONE : 0.0f;
+  // Gone limp on its knees after a shot (`ragdollShot.cpp`), or its muscles gone (`Acts::out`),
+  // nothing holds nor poses it as it falls on, what the page asks of its head and hands included.
+  bool limp = r.shot.limp || r.acts.out;
+  float tone = rig.mode == RAGDOLL_ACTIVE && !limp ? FALL_TONE : 0.0f;
   // Falling, no part is the animation's: each is simulated, held by its muscle alone.
   for (RagdollPartState &part : rig.parts) {
     part.driveMuscle = part.muscle * tone;
@@ -238,14 +247,15 @@ void fall(Rig &rig, float dt) {
   // On its knees it neither lands nor braces: it holds there, then falls on (`ragdollShot.cpp`);
   // gone limp there, nothing poses it.
   if (kneel(rig, dt)) {
-    if (!r.shot.limp) poseFalling(rig, dt);
+    if (!limp) poseFalling(rig, dt);
     return;
   }
-  // What hangs by its hands has not landed, and neither braces nor circles its free arm. Landed:
+  // What hangs by its hands, or is borne off its feet by a pull (`Acts::borne`), has not landed, and
+  // neither braces nor circles its free arm. Landed:
   // slow once fallen or long into the fall; still off its feet (`fall.landStill`), on whatever bears
   // it — across a wall, a rail, a car's bonnet —, its clock held while its speed rises: a topple
   // begun next to its pivot gathers speed from none, however slow it still is.
-  bool gripping = r.targets.grip[0] || r.targets.grip[1], fallen = (rig.status & RAGDOLL_STATUS_FALLEN) != 0;
+  bool gripping = r.targets.grip[0] || r.targets.grip[1] || r.acts.borne, fallen = (rig.status & RAGDOLL_STATUS_FALLEN) != 0;
   bool down = fallen || r.time > FALL_LONGEST;
   float speed = r.velocity.Length(), was = r.lastSpeed;
   r.lastSpeed = speed;
@@ -253,18 +263,19 @@ void fall(Rig &rig, float dt) {
   r.slow = !landing ? 0 : !down && speed > was ? r.slow : r.slow + dt;
   if (r.slow > LAND_TIME) return beginLying(rig);
   overWall(rig, dt);
-  if (!gripping && !r.shot.limp && (r.brace > 0 || r.protectHead > 0 || r.windmill > 0)) armsInFall(rig, tone, dt, up);
-  if (!r.shot.limp) poseFalling(rig, dt);
+  if (!gripping && !limp && (r.brace > 0 || guardOn(r) > 0 || r.windmill > 0)) armsInFall(rig, tone, dt, up);
+  if (!limp) poseFalling(rig, dt);
 }
 
 void guardStanding(Rig &rig, float dt) {
   Reflexes &r = rig.reflexes;
-  bool wanted = r.head >= 0 && r.protectHead > 0 && r.headHit > 0 && r.headHit <= HEAD_HIT_TIME;
+  float strength = guardOn(r);
+  bool wanted = r.head >= 0 && strength > 0 && r.headHit > 0 && r.headHit <= HEAD_HIT_TIME;
   r.guard = wanted ? std::min(1.0f, r.guard + dt / GUARD_RISE) : std::max(0.0f, r.guard - dt / GUARD_RISE);
   if (r.guard <= 0 || r.head < 0) return;
   // Each hand goes from where the stance holds it to beside the head, its elbow out and away from
   // the hit, by the guard's weight: a hand's own speed, no jump of its aim.
-  float weight = smooth(r.guard) * r.protectHead;
+  float weight = smooth(r.guard) * strength;
   Vec3 right = rig.parts[r.pelvis].aimTurn * r.right;
   const RagdollPartState &head = rig.parts[r.head];
   for (int s = 0; s < 2; ++s) {

@@ -5,7 +5,7 @@
 // declarations in, takes new digests.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { textsDigest } from '../gpu/core/textsDigest.fixture.ts'
 import { blendVertexWgsl } from './vertexWgsl.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { blendShader } from './shader.ts'
@@ -172,7 +172,9 @@ const VERTEX = '29d456dabaf20ef5f078d1a1550860ac5a3dda9a7a331e8d8b1af4de56aff33d
 // (`VsmProjectionLight.sourceWord`, the 1286 review's packed bias word, L LOW): a classic view's
 // bias word whose bits are a NaN's or a subnormal's reaches the trace whole; the soft rays read
 // the same float through `bitcast<f32>`.
-const BLEND = 'd9b09346cc8bcc0729c8da3e9a45f66cdc690192de3cb262aa2ed6518bee6095'
+// Retaken when a kept layer's surface became a function of its own, the single-layer water's too
+// (`blendLayerBegin`): the same operations, in the same order.
+const BLEND = '352e73a489c0183b34e81fc781c83a142baf5ce54311a3f7f6f92849e96c44aa'
 
 const CUTS = ['narrow', 'unshadowed', 'rectless', 'sunless', 'localless', 'lobeless'] as const
 /** Every contract key: bit `k` of the rank sets `CUTS[k]`. */
@@ -182,18 +184,18 @@ const KEYS = Array.from(
     Object.fromEntries(CUTS.map((cut, k) => [cut, (bits & (1 << k)) !== 0])) as ContractKey,
 )
 
-const digest = (texts: string[]) => {
-  const hash = createHash('sha256')
-  for (const text of texts) hash.update(text).update('\0')
-  return hash.digest('hex')
-}
-
+// The texts are those of a program that reads no word of a copy of a model's instances: the page
+// record leaves a copy's words unnamed in its padding (`PAGE_INFO_STRUCT_WGSL`), and no lane, no word
+// of the item record past its 28, no context field of a copy enters them.
 test('the blend vertex stage text is pinned, lobed and lobeless', () => {
-  assert.equal(digest([true, false].map((lobes) => wgslModule(blendVertexWgsl(lobes)))), VERTEX)
+  assert.equal(
+    textsDigest([true, false].map((lobes) => wgslModule(blendVertexWgsl(lobes)))),
+    VERTEX,
+  )
 })
 
 test('the blend module text is pinned under every contract key', () => {
-  assert.equal(digest(KEYS.map((key) => blendShader(key))), BLEND)
+  assert.equal(textsDigest(KEYS.map((key) => blendShader(key))), BLEND)
 })
 
 // Retaken when the texture sets a map reads grew to four (the record's two-bit `channels`).

@@ -55,11 +55,17 @@ export interface TableTextureSlot {
  *  engine's `TextureFilter` it is: the one table between the two, read by the prepared loader at
  *  load. */
 export const TABLE_FILTERS = {
+  /** The nearest texel, with no mip level. */
   nearest: 'nearest',
+  /** The four nearest texels blended, with no mip level. */
   linear: 'linear',
+  /** The nearest texel of the nearest mip level. */
   'nearest-mip-nearest': 'nearestMipNearest',
+  /** The four nearest texels blended, in the nearest mip level. */
   'linear-mip-nearest': 'linearMipNearest',
+  /** The nearest texel, blended between the two nearest mip levels. */
   'nearest-mip-linear': 'nearestMipLinear',
+  /** The four nearest texels blended, then blended between the two nearest mip levels. */
   'linear-mip-linear': 'linearMipLinear',
 } as const satisfies Record<string, TextureFilter>
 
@@ -86,7 +92,10 @@ export interface TableTexture {
 /** A material's displacement in the tables: the slot of its height map, read in its first channel
  *  as a data texture, and what the compiler resolved of the material's `extras` (`DISPLACEMENT_EXTRA`):
  *  the magnitude and the centre, the fade range in pixels or `null` for no fade. */
-export type TableDisplacement = DisplacementWire & { map: TableTextureSlot }
+export type TableDisplacement = DisplacementWire & {
+  /** The slot of the material's height map. */
+  map: TableTextureSlot
+}
 /**
  * A surface as the engine reads it. One glTF material is one entry per tangent variant: a primitive
  * that declares no tangent is shaded in a frame rebuilt from its triangle, which flips

@@ -31,6 +31,7 @@ import type { RagdollAsset } from '../../../../../sdk-core/src/physics/ragdoll/r
 import type { Ragdoll, RagdollOptions } from '../../../physics/ragdoll/ragdollTypes.ts'
 import { families } from '../../host/families.ts'
 import type { ModelCell } from './modelCellRead.ts'
+import type { ModelSurface } from '../../../foliage/modelSurface.ts'
 
 /** A model's scene as its record shows it: the graph its loader built, without the world roots it
  *  opened, which the model keeps to itself for its world's sessions, nor the ragdoll its tables
@@ -41,7 +42,12 @@ export type ModelScene = Omit<ExplorerScene, 'worldRoots' | 'ragdoll'>
  *  times the set of source nodes that do moved, and whether source node `node` does — the cells
  *  that draw the model hold it (no cell draws it, or a placed cell does) and the page did not set
  *  it aside (`setNodeCollision`). A body or a collider lives while its node is held. */
-export type ModelCollides = { readonly changes: number; holds(node: number): boolean }
+export type ModelCollides = {
+  /** How many times the set of collision source nodes has changed. */
+  readonly changes: number
+  /** Whether source node `node` collides: its cells hold it and the page did not set it aside. */
+  holds(node: number): boolean
+}
 
 /** A compiled model as the world holds it: its manifest, and the graph its loader built. */
 export type ModelRecord = {
@@ -212,6 +218,19 @@ export class LoadedModel extends Object3D {
   ragdoll(asset?: RagdollAsset, options?: RagdollOptions): Promise<Ragdoll> {
     return families.ragdoll.load().then(({ makeRagdoll }) => makeRagdoll(this, asset, options))
   }
+  /**
+   * Its collision surface (`ModelSurface`): the triangles its cook's colliders are made of, every
+   * collider at each node that places it, in its own frame — a mesh's collision cut, within its
+   * tolerance of what is drawn —, read once for every placement of its model and held from then on
+   * for `world.raycastNow` and `world.overlapNow`, which test it at once. Its code is a family of its
+   * own, fetched on the first call. Refused (`MODEL_SURFACE`) for a model compiled with no cook,
+   * cooked before its tiles held their surfaces, or whose every placement was destroyed before the
+   * read was through.
+   * @example const { positions, indices } = await rock.surface() // the triangles a fill covers
+   */
+  surface(): Promise<ModelSurface> {
+    return families.modelSurface.load().then(({ modelSurface }) => modelSurface(this))
+  }
   /** Its material slots by rank — each table material one of its meshes wears, with its name —
    *  and what this placement wears in each (`setMaterial`), `null` for its file's. */
   get materials(): ModelMaterialSlot[] {
@@ -272,7 +291,7 @@ export class LoadedModel extends Object3D {
   #worldRoots: readonly WorldRootsHold[] = []
   /** Its partitions' placements, for a model placed again (`modelPartitions`). */
   #partitions: Readonly<ExplorerScene['partitions']> | undefined
-  /** What its cells draw (`drawnCells`), made on first ask. */
+  /** What its cells draw (`#drawnCells`), made on first ask. */
   #cells: ModelCollides | null | undefined
   /** The ranks of its file's nodes set to collide with nothing (`setNodeCollision`): none until
    *  one is; and how many times they changed. */
@@ -459,45 +478,50 @@ export class LoadedModel extends Object3D {
     return drawsThroughSkin(this.record.scene.nodes ?? [], index)
   }
   /** What of this model collides now, as the physics reads it: whether source node `node` does
-   *  (`holds`) — the cells that draw this model hold it (`drawnCells`) and no `setNodeCollision`
+   *  (`holds`) — the cells that draw this model hold it (`#drawnCells`) and no `setNodeCollision`
    *  set it aside —, and how many times that moved (`changes`). A body or a collider is made with
    *  what holds its node and let go of with it. `null` for a model no cell draws and none of whose
-   *  nodes was ever set aside: every node collides, nothing read per node. */
+   *  nodes was ever set aside: every node collides, nothing read per node. Made once, its closures
+   *  apart (`#drawnCells`, `#collidesAside`): a query asking it per model makes nothing, not even
+   *  their scope. */
   _collides(): ModelCollides | null {
-    const cells = this.drawnCells(),
-      aside = this.#aside
-    if (!aside) return cells
+    if (this.#cells === undefined) this.#cells = this.#drawnCells()
+    if (!this.#aside) return this.#cells
+    return (this.#collides ??= this.#collidesAside(this.#cells, this.#aside))
+  }
+  /** What collides once a node was set aside (`_collides`): the cells' answer, `aside` taken out. */
+  #collidesAside(cells: ModelCollides | null, aside: Set<number>): ModelCollides {
     const asideChanges = () => this.#asideChanges
-    return (this.#collides ??= {
+    return {
       get changes() {
         return (cells?.changes ?? 0) + asideChanges()
       },
       holds: (node: number) => !aside.has(node) && (cells?.holds(node) ?? true),
-    })
+    }
   }
   /** What the cells that draw this model draw now: how many times the set of source nodes they
    *  draw moved (`changes`), and whether they hold source node `node` (`holds`) — no cell draws
    *  it, the core does or it draws nothing, or a placed cell draws it as itself. `null` for a model
-   *  no cell draws. */
-  private drawnCells(): ModelCollides | null {
-    if (this.#cells !== undefined) return this.#cells
+   *  no cell draws. Made once, kept in `#cells` (`_collides`). */
+  #drawnCells(): ModelCollides | null {
     const partitions = modelPartitions(this)
-    if (!partitions.length) return (this.#cells = null)
+    if (!partitions.length) return null
     const { streams } = this.record.scene
     // Drawn by a cell: the node is no core node, or the core keeps it for its cell's row.
     const cellDrawn = (node: number) => !this._graphNodeAt(node) || streams.has(node)
-    return (this.#cells = {
+    return {
       get changes() {
         let moves = 0
-        for (const { draws } of partitions) moves += draws.changes
+        for (let k = 0; k < partitions.length; k++) moves += partitions[k]!.draws.changes
         return moves
       },
       holds(node: number) {
         if (!cellDrawn(node)) return true
-        for (const { draws } of partitions) if (draws.drawn(node)) return true
+        for (let k = 0; k < partitions.length; k++)
+          if (partitions[k]!.draws.drawn(node)) return true
         return false
       },
-    })
+    }
   }
   /** Every model of `record` — the one its manifest was read for (`loadModel`), each placement of
    *  it since (`placeModel`) — owns its scene's bank clock, when it has banks: their tracks advance
@@ -515,11 +539,12 @@ export class LoadedModel extends Object3D {
    *  that draws it is told — each lets it go once what its change list brought draws, its cells
    *  hidden then (`ModelJoins.told`) —; none did, its cells stand hidden now and its rank is given
    *  back at once. The last of its record's models to stand gives its images back to their cooked
-   *  chains (`resetImage`). */
+   *  chains (`resetImage`), and lets its surface go — a read of it on its way stops (`surface()`). */
   protected override _destroying() {
     const left = modelsStanding(this.record) - 1
     standing.set(this.record, left)
     if (!left && families.modelImages.arrived) families.modelImages.get()!.releaseModelImages(this)
+    if (!left && families.modelSurface.arrived) families.modelSurface.get()!.releaseSurface(this)
     this.#frozen = Float64Array.from(resolveCameraWorld(this).worldMatrix)
     this.#owed = 0
     for (const gone of this.#watchers) if (gone(this)) this.#owed++

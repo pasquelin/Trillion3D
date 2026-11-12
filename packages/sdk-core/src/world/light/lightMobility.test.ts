@@ -27,9 +27,11 @@ test('a write is kept, copied and recorded only against the default', () => {
 })
 
 test('a mobility that is none of the three is refused', () => {
-  assert.throws(() => (new Light('point').mobility = 'fixed' as never), {
-    code: 'INVALID_SCENE_LIGHT',
-  })
+  // Its member refuses it as a write by name does; a record, by its validation.
+  assert.throws(
+    () => (new Light('point').mobility = 'fixed' as never),
+    /^TypeError: light\.mobility: must be one of 'static', 'stationary', 'movable', got fixed$/,
+  )
   const light: SceneLight = { ...lamp(), mobility: 'fixed' as never }
   assert.throws(() => validateSceneLight(light), { code: 'INVALID_SCENE_LIGHT' })
   assert.equal(mobilityOf(lamp()), 'stationary')

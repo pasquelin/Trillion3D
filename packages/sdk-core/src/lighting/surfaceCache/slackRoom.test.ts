@@ -16,8 +16,8 @@ import {
 } from './cardResolution.ts'
 import { roomOf } from './eyeTravel.ts'
 import { binSlack } from './planMemo.ts'
-import { GROUP_FLAGS, createPlacementTable } from './placementTable.ts'
-import { verdictSlack, wantsCards } from './requests.ts'
+import { verdictSlack, wantsCards } from './placementCull.ts'
+import { GROUP_FLAGS, createCulling } from './placementTable.ts'
 
 const settings = {} as SettingValues<typeof SURFACE_CACHE_RULES>
 resolveSettingsInto(SURFACE_CACHE_RULES, {}, settings)
@@ -32,7 +32,7 @@ test('a verdict holds over the room of its slack, a hair from its turn too', () 
   const random = lcgRandom(5)
   let held = 0
   // The row of one placement, written again for each.
-  const table = createPlacementTable()
+  const { table } = createCulling()
   for (let k = 0; k < 100000; k++) {
     table.extents[0] = 5 + random() * 2000
     const emissive = random() < 0.2

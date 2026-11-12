@@ -9,7 +9,11 @@ import { commandArgs } from '../../../../../../../tests/kit/fakeDevice/fakeRende
 import { vsmLocalsProjectionWgsl, vsmSunsProjectionWgsl } from './projectionWgsl.ts'
 import { vsmPerLightProjectionWgsl } from './perLightProjectionWgsl.ts'
 import { vsmFragmentTraceWgsl } from '../../../direct/shadowTraceWgsl.ts'
-import { VSM_TRACE_KINDS_BOTH } from '../trace/traceWgsl.ts'
+import {
+  VSM_TRACE_KINDS_BOTH,
+  VSM_TRACE_KINDS_LOCAL,
+  VSM_TRACE_KINDS_SUN,
+} from '../trace/traceWgsl.ts'
 import { VSM_PROJECTION_MAX_PASS_LIGHTS, VSM_PROJECTION_VIEW_BYTES } from './projectionView.ts'
 import { writeVsmProjectionFrame, type VsmProjectionLight } from './projectionPass.ts'
 import { camera, sun } from './projectionScene.fixture.ts'
@@ -168,6 +172,34 @@ test('the ray count that bounds the loop is the kind’s, a lane’s light not b
       /let rays=select\(vsmView\.traceRays\.y,vsmView\.traceRays\.x,VSM_TRACE_KINDS==1u\);/,
     )
   }
+})
+
+test('the suns’ passes answer a window from the edge bounds before its taps; the local lights’ passes read every tap', () => {
+  const tested = (module: string) => module.includes('fn vsmPcfEdge(')
+  for (const input of ['gbuffer', 'strands', 'water'] as const)
+    assert.ok(tested(vsmSunsProjectionWgsl(LAYOUT, input)), `the suns’ pass over ${input}`)
+  const locals = {
+    onePass: LOCALS,
+    strands: vsmLocalsProjectionWgsl(LAYOUT, 'rg32uint', 'strands'),
+    perLight: vsmPerLightProjectionWgsl(LAYOUT),
+  }
+  for (const [pass, module] of Object.entries(locals))
+    assert.equal(tested(module), false, `the local lights’ ${pass} pass`)
+  // Every tap, as the local lights' pass read them before the bounds: the window's answer is the taps' own.
+  assert.match(functionsOf(LOCALS, ['vsmPcfWindow']), /let edge=VSM_PCF_TAPS;/)
+})
+
+test('a blended trace given the bounds takes the suns’ test, which leaves a local map to its taps; one of no sun takes none', () => {
+  const traced = (kinds: number) =>
+    wgslSource(vsmFragmentTraceWgsl(0, { view: 0, noise: 1 }, kinds, undefined, false, 9))
+  // The suns' pass's test (`edgeTest.test.ts` runs it): a local map's window is the taps' before any read.
+  const edge = functionsOf(SUNS, ['vsmPcfEdge'])
+  assert.ok(edge.includes('if(!(*ray).clipmap){return VSM_PCF_TAPS;}'), edge)
+  for (const kinds of [VSM_TRACE_KINDS_SUN, VSM_TRACE_KINDS_BOTH])
+    assert.equal(functionsOf(traced(kinds), ['vsmPcfEdge']), edge, `kinds ${kinds}`)
+  const sunless = traced(VSM_TRACE_KINDS_LOCAL)
+  assert.equal(sunless.includes('fn vsmPcfEdge('), false, 'a trace of no sun holds the test')
+  assert.match(functionsOf(sunless, ['vsmPcfWindow']), /let edge=VSM_PCF_TAPS;/)
 })
 
 test('a local light with no ray holds its filtered read and leaves the march, never the function', () => {

@@ -79,23 +79,33 @@ bool drawnBack(Rig &rig, const Leg &leg, Vec3 from, Vec3 &landing, Vec3 up, bool
   return true;
 }
 
-bool pastEdge(Rig &rig, const Leg &leg, Vec3 from, Vec3 &landing, Vec3 up, bool &worth) {
+Vec3 soleAhead(const Rig &rig, const Leg &leg, Vec3 from, Vec3 landing, Vec3 up) {
+  const Reflexes &r = rig.reflexes;
+  if (r.teeter <= 0 || r.edged) return Vec3::sZero();
+  Vec3 way = flat(landing - from, up).NormalizedOr(Vec3::sZero());
+  return way * soleReach(rig, leg, way, up);
+}
+
+bool pastEdge(Rig &rig, const Leg &leg, Vec3 from, Vec3 &landing, Vec3 up, Vec3 ahead, bool &worth) {
   Reflexes &r = rig.reflexes;
   worth = false;
   if (r.teeter <= 0) return false;
   float drop = rig.tuned[TUNE_TEETER_DROP];
-  // Ground is looked for under the soles, as a landing's is (`onGround`).
-  Vec3 sole = up * ankleOver(rig, leg, up);
+  bool landed = !ahead.IsNearZero();
+  // Ground is looked for under the soles, as a landing's is (`onGround`): under the ankle's, or
+  // — that one landed — under its sole's far end.
+  Vec3 sole = up * ankleOver(rig, leg, up), far = landing + ahead;
   // A foot over the drop finds the edge from the one the body stands on; a body over it has no
   // edge to stop at, a step in place no line to find one along.
   const Leg &other = &leg == &r.legs[0] ? r.legs[1] : r.legs[0];
   bool over = !grounded(rig, from - sole, up, drop);
-  if (over && !other.planted) return true;
+  if (over && !other.planted) return !landed;
   Vec3 origin = over ? other.ankle : from;
-  if (flat(landing - origin, up).IsNearZero(1e-8f)) return true;
-  findEdge(rig, origin - sole, landing - sole, up, drop, leg.upper + leg.lower);
+  if (flat(far - origin, up).IsNearZero(1e-8f)) return !landed;
+  findEdge(rig, origin - sole, far - sole, up, drop, leg.upper + leg.lower);
+  // A sole the edge found leaves whole on the ground lands where it was put.
+  if (!drawnBack(rig, leg, from, landing, up, worth) && landed) return false;
   r.bits |= RAGDOLL_STATUS_TEETERING;
-  static_cast<void>(drawnBack(rig, leg, from, landing, up, worth));
   return true;
 }
 

@@ -1,8 +1,9 @@
 // The catalogue of a ragdoll's behaviours holds true names only (`ragdollBehaviours.ts`): every
-// reflex, shot reaction, tuning group and event a row cites exists, every one the engine has is
-// cited by a row, and each closed list holds what the rows use and nothing more.
+// reflex, shot reaction, act, tuning group and event a row cites exists, every one the engine has
+// is cited by a row, and each closed list holds what the rows use and nothing more.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { RAGDOLL_ACT_NAMES, RAGDOLL_ACTS, type RagdollActSpec } from './ragdollActs.ts'
 import {
   RAGDOLL_BEHAVIOURS,
   RAGDOLL_CALLS,
@@ -17,7 +18,7 @@ import {
   type RagdollBehaviour,
 } from './ragdollBehaviours.ts'
 import { RAGDOLL_EVENTS, RAGDOLL_REFLEXES, RAGDOLL_SHOT } from './ragdollSpec.ts'
-import { RAGDOLL_TUNING } from './ragdollTuning.ts'
+import { RAGDOLL_TUNING, type RagdollTuningSpec } from './ragdollTuning.ts'
 
 const rows: readonly RagdollBehaviour[] = RAGDOLL_BEHAVIOURS
 /** What the rows use of `pick`, sorted. */
@@ -60,6 +61,43 @@ test('every reflex, shot reaction, tuning group and event the engine has is a ro
   for (const row of rows)
     for (const reflex of Object.keys(row.reflexes))
       assert.ok(reflex in RAGDOLL_REFLEXES, `${row.id}: ${reflex} is a reflex`)
+})
+
+test('every act the engine has is a row’s, its number a param of the row within the act’s bounds, and what a row is about is in its scene', () => {
+  assert.deepEqual(
+    used((row) => (row.trigger.kind === 'act' ? [row.trigger.act] : [])),
+    sorted(RAGDOLL_ACT_NAMES),
+  )
+  for (const row of rows) {
+    const { trigger } = row
+    const kinds = row.needs.map((need) => need.kind)
+    assert.equal(row.from === 'falling', kinds.includes('drop'), `${row.id}: a fall has its drop`)
+    if (trigger.kind === 'tuning') {
+      // A value none by default — a behaviour no body has until it is asked — is the row's own
+      // to show by.
+      const group = Object.entries<RagdollTuningSpec>(RAGDOLL_TUNING[trigger.group]).map(
+        ([name, spec]) => [
+          name,
+          spec.default ? spec : { ...spec, default: row.params[name].default },
+        ],
+      )
+      assert.deepEqual(row.params, Object.fromEntries(group), `${row.id}: its group's values`)
+      assert.ok(row.tuning.includes(trigger.group), `${row.id}: cites the group it sets`)
+    }
+    if (trigger.kind !== 'act') continue
+    const act: RagdollActSpec = RAGDOLL_ACTS[trigger.act]
+    assert.equal(trigger.value !== undefined, act.value !== undefined, `${row.id}: its number`)
+    assert.equal(!!trigger.object, kinds.includes('object'), `${row.id}: its object`)
+    assert.ok('weight' in row.params, `${row.id}: its weight`)
+    if (!trigger.value) continue
+    const param = row.params[trigger.value]
+    assert.ok(param && 'minimum' in param, `${row.id}: ${trigger.value} is a number of its params`)
+    assert.deepEqual(
+      [param.minimum, param.maximum, param.unit],
+      [act.value!.minimum, act.value!.maximum, act.value!.unit],
+      `${row.id}.${trigger.value}: the act's bounds and unit`,
+    )
+  }
 })
 
 test('each closed list holds what the rows use, and nothing a row does not', () => {

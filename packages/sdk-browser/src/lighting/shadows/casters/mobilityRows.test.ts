@@ -241,6 +241,7 @@ test('every arrival is told once: a new placement, one that casts again, one tha
     mobility.arrivals.forEach((word, at) => {
       for (let bit = 0; bit < 32; bit++) if (word & (1 << bit)) ranks.push(at * 32 + bit)
     })
+    mobility.carryArrivals()
     mobility.clearArrivals()
     return ranks
   }

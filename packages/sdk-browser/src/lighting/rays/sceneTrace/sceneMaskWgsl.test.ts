@@ -123,6 +123,23 @@ test('the programs the rays cut by are the cutting ones of the session’s raste
   assert.equal(sceneMaskProgramsOf(rasters), sceneMaskProgramsOf(rasters))
 })
 
+test('a session that draws copies reads whether a mask reads a copy once a set, not at every image', () => {
+  let reads = 0
+  const program = {
+    key: 'reads its uses once',
+    cuts: true,
+    get uses() {
+      reads++
+      return { instance: false }
+    },
+  }
+  const rasters = { ...NO_RASTERS, pixelPrograms: [program] } as unknown as typeof NO_RASTERS
+  const set = sceneMaskProgramsOf(rasters, true)
+  const once = reads
+  for (let k = 0; k < 4; k++) assert.equal(sceneMaskProgramsOf(rasters, true), set)
+  assert.equal(reads, once, 'asked again: no program read')
+})
+
 test('rasters that made another array of programs cutting by the same ones give the set made before', () => {
   const graph = material.graph('surface')
   graph.output('baseColor', graph.constant(1, 0, 0))

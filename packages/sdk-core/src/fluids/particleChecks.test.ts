@@ -53,6 +53,21 @@ test('a place, a look and a colour are refused by name', () => {
   refused({ inheritVelocity: Infinity }, 'PARTICLE_LOOK')
 })
 
+test('a number in an array, or a range of one or three, is refused by name: the words would read no number', () => {
+  refused({ lifetime: [0.5] as never }, 'PARTICLE_SPAWN')
+  refused({ speed: [1, 2, 3] as never }, 'PARTICLE_SPAWN')
+  refused({ size: [0.5] as never, softness: 1 }, 'PARTICLE_SIZE')
+  refused({ rotation: [1] as never }, 'PARTICLE_LOOK')
+  refused({ sortPriority: [0.5] as never }, 'PARTICLE_LOOK')
+  refused(
+    { flipbook: { image: { width: 2, height: 2 }, startFrame: [1] as never } },
+    'PARTICLE_FLIPBOOK',
+  )
+  refused({ curlNoise: { strength: [2] as never } }, 'PARTICLE_FORCE')
+  // A range of two and a number stay ranges.
+  new ParticleEmitter({ capacity: 4, lifetime: [0.5, 1], speed: 2, size: [0.1, 0.2], spin: 1 })
+})
+
 test('a shape is refused by name', () => {
   refused({ shape: { kind: 'cone' } as never }, 'PARTICLE_SHAPE')
   refused({ shape: { kind: 'sphere', radius: 0 } }, 'PARTICLE_SHAPE')

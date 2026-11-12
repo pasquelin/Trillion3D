@@ -69,37 +69,43 @@ bool windmillTime(const Rig &rig) {
   return pull > 1e-6f && fall >= 0 && t * t * pull > fall * fall;
 }
 
-void windmillArms(Rig &rig, float weight, float dt, Pose pose) {
-  Reflexes &r = rig.reflexes;
-  if (weight <= 0) return;
+Circle circleOf(const Rig &rig, float reach, float spread, Pose pose) {
+  const Reflexes &r = rig.reflexes;
   const RagdollPartState &pelvis = rig.parts[r.pelvis], &chest = rig.parts[r.chest];
   bool aimed = pose == Pose::Aimed;
   Vec3 axis = ((aimed ? pelvis.aimTurn : pelvis.nowTurn) * r.right).NormalizedOr(Vec3::sAxisX());
   Vec3 trunk = aimed ? aimedAt(chest, chest.centre) - aimedAt(pelvis, pelvis.centre) : chest.nowCentre - pelvis.nowCentre;
   Vec3 raised = (trunk - axis * trunk.Dot(axis)).NormalizedOr(axis.GetNormalizedPerpendicular());
-  turnCircle(rig, axis, raised, dt, pose);
-  float spread = rig.tuned[TUNE_WINDMILL_SPREAD], reach = rig.tuned[TUNE_WINDMILL_REACH], share = std::min(weight, 1.0f);
-  // The circle tilted `spread` out from the shoulders' plane: its share in it, and across it.
-  float inPlane = std::cos(spread), outward = std::sin(spread);
+  return {axis, raised, reach, std::cos(spread), std::sin(spread)};
+}
+
+void circleArm(Rig &rig, int s, const Circle &circle, float angle, float share, Pose pose) {
+  const Arm &arm = rig.reflexes.arms[s];
+  Vec3 out = circle.axis * (s ? 1.0f : -1.0f);
+  Vec3 round = Quat::sRotation(circle.axis, angle) * circle.raised;
+  Vec3 shoulder = shoulderOf(rig, arm, pose);
+  Vec3 goal = shoulder + (round * circle.inPlane + out * circle.outward) * circle.reach, pole = out - round * 0.3f;
+  if (pose == Pose::Aimed) {
+    const RagdollPartState &upper = rig.parts[arm.upper], &lower = rig.parts[arm.lower];
+    Vec3 wrist = aimedAt(lower, lower.tip), bent = (aimedAt(upper, upper.tip) - shoulder).NormalizedOr(out);
+    goal = wrist + (goal - wrist) * share;
+    pole = bent + (pole - bent) * share;
+  }
+  armTo(rig, arm, goal, pole, pose, 0.98f);
+}
+
+void windmillArms(Rig &rig, float weight, float dt, Pose pose) {
+  Reflexes &r = rig.reflexes;
+  if (weight <= 0) return;
+  Circle circle = circleOf(rig, rig.tuned[TUNE_WINDMILL_REACH], rig.tuned[TUNE_WINDMILL_SPREAD], pose);
+  turnCircle(rig, circle.axis, circle.raised, dt, pose);
+  float share = std::min(weight, 1.0f);
   for (int s = 0; s < 2; ++s) {
-    const Arm &arm = r.arms[s];
     // A hand that aims, or is not free (`handFree`), keeps to it.
     if ((r.targets.aims & handBit(s)) || !handFree(rig, s)) continue;
     // The second arm a phase behind the first, whichever way they turn.
-    Vec3 out = axis * (s ? 1.0f : -1.0f);
-    Vec3 round = Quat::sRotation(axis, r.windmillAngle - (s ? r.windmillLag : 0.0f)) * raised;
-    Vec3 shoulder = shoulderOf(rig, arm, pose), goal = shoulder + (round * inPlane + out * outward) * reach;
-    Vec3 pole = out - round * 0.3f;
-    if (aimed) {
-      // Standing, each hand's aim goes from where the stance holds it to the circle by the
-      // weight: a weak windmill circles small, and none jumps there.
-      const RagdollPartState &upper = rig.parts[arm.upper], &lower = rig.parts[arm.lower];
-      Vec3 wrist = aimedAt(lower, lower.tip), bent = (aimedAt(upper, upper.tip) - shoulder).NormalizedOr(out);
-      goal = wrist + (goal - wrist) * share;
-      pole = bent + (pole - bent) * share;
-    }
-    armTo(rig, arm, goal, pole, pose, 0.98f);
-    toneArm(rig, arm, WINDMILL_ARM * weight, WINDMILL_ELBOW * weight);
+    circleArm(rig, s, circle, r.windmillAngle - (s ? r.windmillLag : 0.0f), share, pose);
+    toneArm(rig, r.arms[s], WINDMILL_ARM * weight, WINDMILL_ELBOW * weight);
   }
 }
 

@@ -2,6 +2,7 @@
 // row and its winding are those of its root. One record serves every placement of its primitive, so
 // an instance — a (placement, page) pair — is named by its packed rank, never by the record alone.
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { bucketsOf, lastAtMostIn } from '../../../../math/src/scalar/search.ts'
 
 /** What a reader takes of the roots, by rank: their worlds. */
@@ -17,7 +18,7 @@ export function rootOf<R>(roots: readonly R[], rank: number): R {
 /** The ranks one bucket of `PlacementIndex.bucketRoot` covers, as a power of two: one table word
  *  each, a sixteenth of a word a rank, and the scan behind a bucket's word crosses only the roots
  *  that begin inside it. */
-export const PLACEMENT_BUCKET_SHIFT = 4
+const PLACEMENT_BUCKET_SHIFT = 4
 
 /** A root the layout ranked: its pages and the packed rank of its first page. */
 type Ranked = { packedBase?: number; pages: readonly unknown[] }
@@ -49,8 +50,8 @@ export function rootOfPacked(index: PlacementIndex, packed: number) {
  *  reaches past them: the buckets those ranks open begin in it. A packing that places its roots one
  *  by one keeps the buckets this way, with no rebuild. */
 export function openBuckets(index: PlacementIndex, root: number, from: number) {
-  const first = Math.ceil(from / 2 ** PLACEMENT_BUCKET_SHIFT),
-    end = Math.ceil(index.packedCount / 2 ** PLACEMENT_BUCKET_SHIFT)
+  const first = ceilDiv(from, 2 ** PLACEMENT_BUCKET_SHIFT),
+    end = ceilDiv(index.packedCount, 2 ** PLACEMENT_BUCKET_SHIFT)
   let buckets = index.bucketRoot ?? new Int32Array(0)
   if (buckets.length < end) {
     const grown = new Int32Array(Math.max(end, 2 * buckets.length))

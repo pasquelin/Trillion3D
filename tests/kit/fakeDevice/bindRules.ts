@@ -10,7 +10,8 @@ import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
  * The binding rules a device validates when a layout, a group or a pipeline layout is made, as the
  * kit's devices check them (`validation.ts`): a storage texture's format is one WebGPU stores to,
  * read-write access only on the 32-bit single-channel formats; a group binds every entry of its
- * layout and no other, each with a resource of the entry's kind — a buffer with the entry's usage
+ * layout once and no other — a binding its layout lacks named as the device names it —, each
+ * with a resource of the entry's kind — a buffer with the entry's usage
  * at an aligned offset, a view with texture or storage binding in its usage (a storage view in the
  * entry's format, one mip), a sampler —; a layout, and a pipeline layout over all its groups,
  * holds no more groups, and no stage more bindings of a kind, than the device's limits: those its
@@ -98,14 +99,31 @@ export function checkGroup(
   const layout = descriptor.layout as unknown as { label?: string; entries?: Entry[] }
   if (!layout?.entries) return
   const where = `[BindGroup over "${layout.label ?? ''}"]`
-  const given = new Map([...descriptor.entries].map((e) => [e.binding, e.resource]))
-  for (const entry of layout.entries) {
-    if (!given.has(entry.binding)) throw new Error(`${where}: binding ${entry.binding} missing`)
-    const bound = resolve(given.get(entry.binding))
-    if (bound) checkBinding(`${where} binding ${entry.binding}`, entry, bound, limits, features)
+  const held = new Map(layout.entries.map((entry) => [entry.binding, entry]))
+  const entries = [...descriptor.entries],
+    given = new Set<number>()
+  // In the device's own words and order: a count other than the layout's, then each entry where it
+  // stands, when its binding is one the layout lacks or one a previous entry took. As many entries,
+  // none of them twice: every binding of the layout is given.
+  if (entries.length !== held.size)
+    throw new Error(
+      `${where}: Number of entries (${entries.length}) did not match the expected number of entries (${held.size})`,
+    )
+  for (let at = 0; at < entries.length; at++) {
+    const { binding, resource } = entries[at]!
+    const entry = held.get(binding)
+    if (!entry)
+      throw new Error(
+        `${where}: in entries[${at}], binding index ${binding} not present in the bind group layout`,
+      )
+    if (given.has(binding))
+      throw new Error(
+        `${where}: in entries[${at}], binding index ${binding} already used by a previous entry`,
+      )
+    given.add(binding)
+    const bound = resolve(resource)
+    if (bound) checkBinding(`${where} binding ${binding}`, entry, bound, limits, features)
   }
-  if (given.size !== layout.entries.length)
-    throw new Error(`${where}: ${given.size} entries for ${layout.entries.length} in the layout`)
 }
 
 export function checkPipelineLayout(

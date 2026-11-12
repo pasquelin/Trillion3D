@@ -160,9 +160,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Material', field: 'friction', default: null },
     { type: 'Material', field: 'restitution', default: null },
     { type: 'Material', field: 'domain', default: 'surface' },
+    { type: 'Material', kind: 'meshPhysical', field: 'transmission', default: 0 },
     { type: 'Material', kind: 'meshPhysical', field: 'ior', default: 1.5 },
     { type: 'Material', kind: 'meshPhysical', field: 'thickness', default: 0 },
-    { type: 'Material', kind: 'meshPhysical', field: 'transmission', default: 0 },
     { type: 'Material', kind: 'meshPhong', field: 'shininess', default: 30 },
     { type: 'Material', kind: 'meshToon', field: 'shadingModel', default: 'toon' },
     { type: 'Material', kind: 'points', field: 'size', default: 1 },
@@ -173,8 +173,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Material', kind: 'lineDashed', field: 'gapSize', default: 1 },
     { type: 'Material', kind: 'lineDashed', field: 'scale', default: 1 },
     { type: 'Material', kind: 'sprite', field: 'transparent', default: true },
-    { type: 'Material', kind: 'sprite', field: 'rotation', default: 0 },
     { type: 'Material', kind: 'sprite', field: 'sizeAttenuation', default: true },
+    { type: 'Material', kind: 'sprite', field: 'rotation', default: 0 },
     { type: 'Material', kind: 'volume', field: 'domain', default: 'volume' },
     { type: 'Material', kind: 'volume', field: 'albedo', default: [1, 1, 1], format: 'color' },
     { type: 'Material', kind: 'volume', field: 'extinction', default: 0 },
@@ -513,8 +513,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
     },
     { type: 'PartitionSourceFields', field: 'enabled', default: true },
-    { type: 'PartitionSourceFields', field: 'targetState', default: 'activated' },
     { type: 'PartitionSourceFields', field: 'priority', default: 128 },
+    { type: 'PartitionSourceFields', field: 'targetState', default: 'activated' },
     { type: 'PartitionSourceFields', field: 'targetBehavior', default: 'include' },
     { type: 'Sound', field: 'type', default: 'Sound' },
     { type: 'Sound', field: 'autoplay', default: true },
@@ -1043,7 +1043,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       extinction: {
         type: 'number',
         description:
-          "A volume material's extinction: the fraction of light a metre of it takes away.",
+          "A volume material's extinction: the fraction of light a metre of it takes away, 0 or more, held to 65 000 where it is read; 0, the default, adds no medium.",
         minimum: 0,
         nullable: true,
       },
@@ -1316,7 +1316,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'string',
         enum: ['unitless', 'candelas', 'lumens', 'nits', 'ev'],
         description:
-          "The unit a point, spot or rectangle light's `intensity` is written in (`LIGHT_UNITS`): `'unitless'` by default; any other value is refused (`INVALID_SCENE_LIGHT`). A write reaches the world at once and keeps the number: the light's strength changes with it.",
+          "The unit a point, spot or rectangle light's `intensity` is written in (`LIGHT_UNITS`): `'unitless'` by default; any other value is refused with the `TypeError` of `Fields.set`, the light unchanged. A write reaches the world at once and keeps the number: the light's strength changes with it.",
       },
       distance: {
         type: 'number',
@@ -1445,7 +1445,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       forwardShadingPriority: {
         type: 'integer',
         description:
-          "Directional only: the light's priority for the one directional light the forward readers take — the translucent surfaces' cloud shade, the volumetric fog (`SceneLight.forwardShadingPriority`): a whole number of at least 0, the highest chosen, equals going to the brightest; 0 by default. A write reaches the world at once; any other value is refused (`INVALID_SCENE_LIGHT`).",
+          "Directional only: the light's priority for the one directional light the forward readers take — the translucent surfaces' cloud shade, the volumetric fog (`SceneLight.forwardShadingPriority`): a whole number of at least 0, the highest chosen, equals going to the brightest; 0 by default. A write reaches the world at once; any other value is refused with the `TypeError` of `Fields.set`.",
         minimum: 0,
       },
       useTemperature: {
@@ -1535,7 +1535,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       iesProfile: {
         type: 'string',
         description:
-          "Point and spot only: the light profile that shapes its light, read toward its `target` and round its node's own up. Written, a profile a page read from an IES file (`loader.lightProfile`), as Unreal's IES Texture, or the id of one a cache holds (`SceneLight.iesProfile`: an imported light's is the profile file its cache holds); read, the id of the one it wears, a profile read's own (`LightProfile.id`). A read profile's id written to any lamp makes it wear that profile, which the lamp then holds as Unreal's light holds its texture; `null` for none.",
+          "Point and spot only: the light profile that shapes its light, read toward its `target` and round its node's own up. Written, a profile a page read from an IES file (`loader.lightProfile`), as Unreal's IES Texture, or the id of one a cache holds (`SceneLight.iesProfile`: an imported light's is the profile file its cache holds); read, the id of the one it wears, a profile read's own (`LightProfile.id`). A read profile's id written to any lamp makes it wear that profile, which the lamp then holds as Unreal's light holds its texture; `null` for none. An id of no character is refused with the `TypeError` of `Fields.set`, written or given to its maker.",
         nullable: true,
       },
       useIesBrightness: {
@@ -1559,7 +1559,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'string',
         enum: ['static', 'stationary', 'movable'],
         description:
-          "How the light is meant to move and be lit: `'static'` (baked, it casts no dynamic shadow), `'stationary'` (it does not move; its colour and intensity may change) or `'movable'` (fully dynamic); `'stationary'` by default, every kind's. Any other value is refused (`INVALID_SCENE_LIGHT`). A write reaches the world at once.",
+          "How the light is meant to move and be lit: `'static'` (baked, it casts no dynamic shadow), `'stationary'` (it does not move; its colour and intensity may change) or `'movable'` (fully dynamic); `'stationary'` by default, every kind's. Any other value is refused with the `TypeError` of `Fields.set`. A write reaches the world at once.",
       },
       atmosphereSun: {
         type: 'boolean',
@@ -1574,7 +1574,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       atmosphereSunIndex: {
         type: 'integer',
         description:
-          "Which of the atmosphere's two lights this directional light may be, 0 or 1 (a sun and a moon, or two suns): of the lights that may be one, the brightest is held for each index; 0 by default. Any other value is refused (`INVALID_SCENE_LIGHT`). A write reaches the world at once.",
+          "Which of the atmosphere's two lights this directional light may be, 0 or 1 (a sun and a moon, or two suns): of the lights that may be one, the brightest is held for each index; 0 by default. Any other value is refused with the `TypeError` of `Fields.set`. A write reaches the world at once.",
         minimum: 0,
         maximum: 1,
       },
@@ -2793,21 +2793,23 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     },
     PartitionSourceFields: {
       enabled: { type: 'boolean', description: 'Whether it streams.' },
+      priority: {
+        type: 'integer',
+        description:
+          'Its priority, 0 (the highest) to 255 (the lowest): a cell several sources wish ranks by the highest of theirs, before its level and its distance.',
+        minimum: 0,
+        maximum: 255,
+      },
       targetState: {
         type: 'string',
         enum: ['activated', 'loaded'],
         description: 'What it asks of the cells it reaches.',
       },
-      priority: {
-        type: 'integer',
-        description: 'Its priority, 0 (the highest) to 255 (the lowest).',
-        minimum: 0,
-        maximum: 255,
-      },
       targetBehavior: {
         type: 'string',
         enum: ['include', 'exclude'],
-        description: 'How `targetGrids` reads (`StreamingSourceOptions.targetBehavior`).',
+        description:
+          'How `targetGrids` reads: `include` streams the grids it names, every grid where it names none; `exclude`, every grid but those.',
       },
     },
     Sound: {
@@ -3653,16 +3655,19 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       volume: {
         type: 'number',
         description: "The level's multiplier of every sound of the class, 0 or more.",
+        minimum: 0,
         nullable: true,
       },
       pitch: {
         type: 'number',
         description: "The pitch's and speed's multiplier of every sound of the class, 0.125 to 4.",
+        minimum: 0,
         nullable: true,
       },
       fadeTime: {
         type: 'number',
         description: 'Seconds the level eases over to its new value.',
+        minimum: 0,
         unit: 'seconds',
         nullable: true,
       },
@@ -4043,7 +4048,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       intensity: {
         type: 'number',
-        description: 'Multiplier of the whole glow, 0 or more; 0 is off.',
+        description:
+          "Multiplier of the whole glow, 0 or more; 0 is off, 1 adds the glow at the tints' own strength.",
         minimum: 0,
       },
       gaussianIntensity: {
@@ -4054,7 +4060,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       threshold: {
         type: 'number',
         description:
-          'The luminance past which a pixel glows, −1 or more; −1 lets every pixel glow.',
+          "The luminance, in the image's exposed radiance, past which a pixel glows, −1 or more; −1 lets every pixel glow, in proportion to its radiance.",
         minimum: -1,
       },
       sizeScale: {

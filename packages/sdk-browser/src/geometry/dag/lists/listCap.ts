@@ -24,9 +24,9 @@ export function cutHeldSlots(limits: Limits, pageCount: number, rows: number, le
 }
 
 /** Ranks the cut asked of its readout, kept or not: the camera requests' counter, and the drawn
- *  list's behind them, both counted past the cap (`../shader/snapshotWgsl.ts`, `../shader/finishWgsl.ts`). */
-export function listDemand(bytes: ArrayBuffer, drawnWordOffset: number) {
-  const ints = new Uint32Array(bytes, 0, drawnWordOffset + 1)
+ *  list's behind them, both counted past the cap (`../shader/snapshotWgsl.ts`, `../shader/finishWgsl.ts`),
+ *  read in the readback's words `ints`, which hold the drawn list's header (`../readbackSlot.ts`). */
+export function listDemand(ints: Uint32Array, drawnWordOffset: number) {
   return Math.max(ints[OUT_COUNT], drawnWordOffset ? ints[drawnWordOffset] : 0)
 }
 

@@ -30,6 +30,7 @@ export const PARTICLES_AGE_UPDATES = ['tick', 'desiredAge'] as const
  *  section): cleared and spawning nothing before `start`, started again from its beginning there,
  *  spawning until `end`. */
 export interface ParticlesTrack {
+  /** Always `'particles'`: the track's kind. */
   readonly kind: 'particles'
   /** The effect. */
   effect: SequenceParticleEffect

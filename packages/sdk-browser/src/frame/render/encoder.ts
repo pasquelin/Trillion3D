@@ -24,6 +24,7 @@ import { viewProj } from '../backend/helpers.ts'
 import { enginePose } from '../../camera/world.ts'
 import { composesOffscreen } from '../../diagnostic/experiments/gpuVariant.ts'
 import type { WebgpuPagesCore } from '../backend/runtime.ts'
+import { displaySubmitted, keepCanvasImage } from '../io/displayRead.ts'
 import { queueSubmits, rawEncoder } from '../../gpu/core/sessionHandle.ts'
 import { distanceFieldsSubmitted } from '../../lighting/distanceField/frame.ts'
 import { hzbOcclusionSubmitted } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
@@ -203,14 +204,17 @@ function dropHeld(rt: WebgpuPagesCore, last: GPUCommandEncoder) {
 }
 
 /** Drops the open command buffer — with the parts a cut held before it (`cutImage`) — and settles the
- *  selection whose readback would have ridden in it. The passes they held never ran. */
+ *  selection whose readback would have ridden in it. The passes they held never ran: the display and
+ *  the canvas keep the image last submitted, which a canvas texture the frame took is given
+ *  (`keepCanvasImage`) — a task never ends on a canvas texture taken and left blank. */
 export function abandonFrameEncoder(rt: WebgpuPagesCore) {
   const { timing } = rt
   const dropped = timing.frameEncoder
   if (!dropped) return
   timing.frameEncoder = undefined
-  // Nothing it composed reaches the display: held frames do not present it (`freshDisplay`).
-  rt.gpu.composedDisplay = undefined
+  // Nothing it composed reaches the display, which keeps the image last submitted into it
+  // (`displaySubmitted`).
+  rt.gpu.composingDisplay = rt.gpu.composingCanvas = undefined
   // Each release runs whatever another threw; the first error is thrown once all ran.
   runAll([
     () => cardCaptureDropped(rt.run),
@@ -218,6 +222,7 @@ export function abandonFrameEncoder(rt: WebgpuPagesCore) {
     () => dropSubmitted(dropped),
     () => settleFrameSelection(timing, false),
     () => settleTimedImage(rt, dropped, false, true),
+    () => keepCanvasImage(rt),
   ])
 }
 
@@ -434,9 +439,9 @@ function countInFlight(run: WebgpuPagesCore['run'], device: GPUDevice) {
 
 /** The image the queue took, closed: the timed image as soon as the queue is confirmed to have taken
  *  it, before anything that reads back, inspects or traces — its number is the timing samples' own —,
- *  then its readbacks, the inspection asked, its revision and its trace. Each step runs whatever
- *  another threw, so a closing that throws strands no readback; the first error is thrown once all
- *  ran. */
+ *  then its readbacks, the inspection asked, its revision with the display's state where it was
+ *  composed for the display (`displaySubmitted`), and its trace. Each step runs whatever another
+ *  threw, so a closing that throws strands no readback; the first error is thrown once all ran. */
 function closeSubmitted(
   rt: WebgpuPagesCore,
   encoder: GPUCommandEncoder,
@@ -454,7 +459,10 @@ function closeSubmitted(
     () => {
       if (main && !capture.capturing) run.inspect?.()
     },
-    () => void run.imageRevision++,
+    () => {
+      run.imageRevision++
+      displaySubmitted(rt)
+    },
     () => traceSubmit(rt, width, height),
   ])
 }

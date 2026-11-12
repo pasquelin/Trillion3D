@@ -102,6 +102,9 @@ export interface MeshCardsInstance {
   /** Row k is the unit vector of the k-th axis of the object space in the world: a world vector
    *  taken to the object space by the dot product of each row with it. */
   readonly rotation: Float64Array
+  /** The most `rotation` stretches a step (`maxStretch`): 1 for axes at right angles, a little more for axes that
+   *  stand a hair off them, so an eye's step in the space of its mesh cards may be a little longer than in the world. */
+  stretch: number
   /** A factor on the resolution of its cards. */
   readonly resolutionScale: number
   readonly mostlyTwoSided: boolean

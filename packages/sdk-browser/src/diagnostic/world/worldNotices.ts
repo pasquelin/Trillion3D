@@ -5,6 +5,7 @@ import { effectTargetExcess, type BudgetCanvas } from '../../session/memory/memo
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { missingVertices } from '../../../../sdk-core/src/world/geometry/corners.ts'
+import type { GraphSaid } from '../../materials/graph/graphSaid.ts'
 
 /** The page channels open now (`diagnostic.createChannel`): every world notice reaches each,
  *  until the function `subscribe` returned is called. */
@@ -136,6 +137,26 @@ export function noticeDomainNotDrawn(
     `A material of the ${domain} domain is worn by a mesh's surface, which draws the surface domain alone (${reason}): drawn as the default material`,
     { kind: 'warning', domain, reason },
   )
+}
+
+/**
+ * What the engine says of a material's graph (`../../materials/graph/graphSaid.ts`), by name: on
+ * `material-graph-refused` its refusal, with the node refused (`null` where none is), the checker's
+ * words and the output a raster dropped (`null`: the graph refused whole, the surface drawn from the
+ * material's parameters); on `material-graph-compiled`, that another program of it compiles again.
+ * Once a world, material, program and words.
+ */
+export function noticeGraph(notices: Pick<WorldNotices, 'say'>, said: GraphSaid) {
+  const { material, message, reason, node, output } = said
+  if (reason === null) notices.say('material-graph-compiled', message, { kind: 'info', material })
+  else
+    notices.say('material-graph-refused', message, {
+      kind: 'error',
+      material,
+      node,
+      reason,
+      output,
+    })
 }
 
 /**

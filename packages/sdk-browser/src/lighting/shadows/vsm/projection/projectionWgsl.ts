@@ -81,7 +81,7 @@ export const vsmProjectionGroups = (pixels: number) => ceilDiv(pixels, VSM_PROJE
 
 /** Group 0: the VSM tables the projection reads, the overflow flags the local lights' pass sets
  *  (`VSM_OVERFLOW_ONE_PASS_MAX_LIGHTS`), the pool's slice 0, which every trace reads, and its edge
- *  bounds, which the filtered read answers from where it can (`../edgeBoundsWgsl.ts`). */
+ *  bounds, which the suns' filtered read answers from where it can (`../edgeBoundsWgsl.ts`). */
 export const VSM_PROJECTION_VSM_SPECS: readonly VsmBindingSpec[] = [
   { resource: 'uniforms', binding: 0 },
   { resource: 'pageTable', binding: 1 },
@@ -185,7 +185,8 @@ export const STRANDS_TILE_SLICE_WGSL = tileSliceWgsl('vsmLightGrid')
 
 /** What the traces of a pass of `kinds` over the pixels of `input` take; a pass of the views of the virtual shadow maps (`visualize`,
  *  `visualizeWgsl.ts`) keeps the page its last ray read, binds the tables `specs` name and reads every tap (it shows the
- *  occluder's distance); the projection's own passes answer from the pool's edge bounds where they decide. */
+ *  occluder's distance). The suns' passes answer a window from the pool's edge bounds where they decide it; a pass of local
+ *  lights compiles no test and reads every tap (`vsmTraceWgsl`, `../trace/traceFilteredWgsl.ts`). */
 export const traceDeps = (
   layout: VsmLayout,
   kinds: number,

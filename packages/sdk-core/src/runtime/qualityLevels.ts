@@ -25,6 +25,7 @@ import { SUBSURFACE_SCATTERING_PRESET_LEVELS } from '../contracts/subsurfaceScat
 import { TRANSLUCENCY_GI_PRESET_LEVELS } from '../contracts/translucencyGiOptions.ts'
 import { TRANSLUCENCY_VOLUME_PRESET_LEVELS } from '../contracts/translucencyVolumeOptions.ts'
 import { VOLUMETRIC_FOG_PRESET_LEVELS } from '../contracts/volumetricFogOptions.ts'
+import { FOLIAGE_PRESET_LEVELS } from '../contracts/foliageOptions.ts'
 import { QUALITY_GROUPS, type QualityGroup, type RenderSettingValue } from './renderSettings.ts'
 import type { QualityPreset } from './qualityNames.ts'
 
@@ -207,6 +208,9 @@ export const QUALITY_LEVELS: QualityLevels = {
       ...TRANSLUCENCY_GI_PRESET_LEVELS.cinematic,
     },
   },
+  // The foliage's levels write the share of the copies that scale with the density drawn and the
+  // grass's density (`FOLIAGE_PRESET_LEVELS`), the reference's `FoliageQuality` rows.
+  foliage: FOLIAGE_PRESET_LEVELS,
   // The textures' levels write the anisotropy ceilings (`TEXTURE_FILTERING_PRESET_LEVELS`): the
   // reference's texture quality rows 0 to 2; its top and cinematic rows hold the defaults.
   textures: {

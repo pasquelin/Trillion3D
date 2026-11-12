@@ -23,6 +23,9 @@ export interface CookedTile {
   triangles: number
   /** Its box in the primitive's frame: min x, y, z, max x, y, z. */
   bounds: [number, number, number, number, number, number]
+  /** The triangles its shape is cooked from, as the page reads them (`T3SF`, cook stage 13 on):
+   *  an object beside the manifest; none in a cook of an earlier stage. */
+  surface?: { url: string; sha256: string; bytes: number }
 }
 
 /** The collision of one compiled primitive: a DAG cut in tiles, or one height field. */

@@ -16,7 +16,7 @@ export type WgslDecl = {
   /** The declaration as the shader reads it; a fragment's declarations, as written. */
   readonly text: string
   /** A default: a program that lists another declaration of the same name takes that one in its
-   *  place, and keeps this one only when it lists none (`wgslFn`'s `weak`). */
+   *  place, and keeps this one only when it lists none (`wgslFn`'s and `wgslBlock`'s `weak`). */
   readonly weak?: true
 }
 
@@ -65,9 +65,14 @@ export const wgslStruct = (name: string, deps: readonly WgslDecl[], text: string
   declare('struct', name, deps, text)
 
 /** A shader fragment `name`: `text` declares what several programs share, written as is, after
- *  the declarations and fragments it uses (`deps`). A program holds one text a fragment name. */
-export const wgslBlock = (name: string, deps: readonly WgslDecl[], text: string) =>
-  declare('block', name, deps, text)
+ *  the declarations and fragments it uses (`deps`). A program holds one text a fragment name; with
+ *  `weak`, a default, which a program that lists another fragment of the name holds in its place. */
+export const wgslBlock = (
+  name: string,
+  deps: readonly WgslDecl[],
+  text: string,
+  options: { weak?: true } = {},
+) => declare('block', name, deps, text, options.weak)
 
 /** A value built for each state of a flag, `build(false)` and `build(true)` once — a declaration, or the
  *  splices of a text —: the function returned gives the one a flag picks. */

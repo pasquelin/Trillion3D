@@ -24,8 +24,9 @@ const AFTER = 60
 const SWAY = 0.3
 const PERIOD = 90
 /** A raised floor's height, m: its top past what a sole's casts reach under it (four of its radii,
- *  0.2 m) from the ground below; a plank's, as high as the floor beside it, and its mass, kg. */
-const FLOOR = 0.5
+ *  0.2 m) from the ground below, and past what it lands from on its feet (`fall.land`, 0.45 m); a
+ *  plank's, as high as the floor beside it, and its mass, kg. */
+const FLOOR = 0.8
 const PLANK = 0.3
 const PLANK_MASS = 20
 /** Where the right calf's ankle stands across, m: 0.1 right of the body's middle

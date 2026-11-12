@@ -135,7 +135,7 @@ export function armed(body: AimBody, side: -1 | 1, gun: Gun) {
 
 /** How far a gun at `pose` is rolled about its bore from upright, radians: its top's turn from up,
  *  both across the bore. */
-export function cantOf(pose: BodyPose) {
+function cantOf(pose: BodyPose) {
   const bore = new Vector3(1, 0, 0).applyQuaternion(pose.quaternion)
   return Math.abs(turnAbout(new Vector3(0, 1, 0).applyQuaternion(pose.quaternion), UP, bore))
 }

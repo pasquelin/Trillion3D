@@ -75,9 +75,9 @@
       "id": "T3D-E009",
       "code": "UNSUPPORTED_FORMAT",
       "level": "error",
-      "message": "The source folder's `manifest.json` has a format version this compiler does not read.",
-      "cause": "Source `manifest.json` not ready, wrong format version, or files changed since it was written",
-      "action": "Write the source folder again with this version of Trillion3D."
+      "message": "A manifest has a format version this compiler does not read: the source folder's `manifest.json`, or a binary manifest another compiler left in the cache folder.",
+      "cause": "Source `manifest.json` written by another version of Trillion3D, or a cache folder's binary manifest written by another compiler and met when the cache is pruned",
+      "action": "Write the source folder again with this version of Trillion3D, or compile into an empty cache folder."
     },
     {
       "id": "T3D-E010",
@@ -244,7 +244,7 @@
       "code": "UNSUPPORTED_VERSION",
       "level": "error",
       "message": "The glTF document is of a version the reader does not take.",
-      "cause": "An `asset.minVersion` above 2.0, or an `asset.version` below 2.0 with no `minVersion`.",
+      "cause": "An `asset.minVersion` above 2.0, an `asset.version` below 2.0 with no `minVersion`, or a GLB container whose header version is not 2.",
       "action": "Export the model again as glTF 2.0."
     },
     {
@@ -2443,9 +2443,9 @@
       "id": "T3D-E101",
       "code": "NONFINITE_ATTRIBUTE",
       "level": "error",
-      "message": "A vertex attribute is not a finite number.",
-      "cause": "A normal, tangent, texture coordinate or colour component that is NaN or infinite, in the source or once a spline bent the mesh (the message names the attribute, and the node for a spline).",
-      "action": "Clean the mesh in its authoring tool (remove NaN or infinite values) and export again."
+      "message": "A vertex attribute, or a skin's or an animation's number, is not finite.",
+      "cause": "A normal, tangent, texture coordinate, colour, joint or weight component, a skin's inverse bind matrix or an animation's key time or value that is NaN or infinite, in the source or once a spline bent the mesh (the message names the attribute or the field read, `sampler.input` for key times, and the node for a spline).",
+      "action": "Clean the mesh or the animation in its authoring tool (remove NaN or infinite values) and export again."
     },
     {
       "id": "T3D-W225",
@@ -2606,6 +2606,22 @@
       "message": "A material graph does not compile and its HLOD bakes the material as its glTF holds it; the note names the world actor, the material, and the node or the device's reason where there is one.",
       "cause": "The job's host refused the graph (`materials[name].graph`): a node that does not compile on a surface, a texture node naming no image in `textures`, or a texture's settings the engine does not read; or the graph's code does not compile on the job's device, alone or in the program of every graph of the job, which a run that builds HLOD cells checks — the compile cache then keeps neither the product nor the cells baking it, so a run on a device compiling it bakes it",
       "action": "Fix the node the note names, or name the image the texture node reads, then compile again; for code the job's device refuses, compile the job on a machine whose GPU compiles it."
+    },
+    {
+      "id": "T3D-W246",
+      "code": "ANIMATION_EVENT_IGNORED",
+      "level": "warn",
+      "message": "A clip's event, or its whole list of events, is left out of the scene tables; the note names the animation and the event's place in the list.",
+      "cause": "An entry of an animation's `extras.events` with no name, a time that is not a number of 0 s or more, or a duration that is not one, or an `extras.events` that is not a list (a `null` list or duration is none) or that lies on a clip of no length, its keys all at 0, which would tell none: the clip, its other events and the job go on",
+      "action": "Give the event a name, a time in seconds of the clip from 0 and, for a window, a duration of 0 s or more; `scene.exportGlb` writes them so."
+    },
+    {
+      "id": "T3D-W247",
+      "code": "ANIMATION_LENGTH_IGNORED",
+      "level": "warn",
+      "message": "A channel of no node whose keys do not read is left out of its clip's length; the note names the animation and the channel.",
+      "cause": "A glTF animation channel with no `target.node` and no extension naming its target — what `scene.exportGlb` writes to keep a clip's length — whose sampler or key times do not read (an index out of range, a time that is not a finite number): glTF ignores such a channel, so the clip is as long as its other channels and the job goes on",
+      "action": "Fix the channel's sampler and its input accessor, or export the clip again with `scene.exportGlb`."
     },
     {
       "id": "T3D-E109",

@@ -8,7 +8,7 @@ import { PT_CLOUD_BYTES, PT_CLOUD_MAP_FORMAT } from './cloudMediumWgsl.ts'
 import { PT_LIGHT_TABLE_WORDS } from './lightTable.ts'
 import { PT_GRID_DATA_WIDTH } from './lightGridWgsl.ts'
 import { PT_LIGHT_FLOATS, PT_LIGHT_MAXIMUM } from './lightRecords.ts'
-import { PT_HIT_BYTES } from './hitRecordWgsl.ts'
+import { ptHitBytes } from './hitRecordWgsl.ts'
 import { ptHitMaterialSlotBytes } from './hitMaterialWgsl.ts'
 import { PT_STATE_BYTES } from './pathWgsl.ts'
 import {
@@ -67,8 +67,119 @@ export const volumeTablesBytes = (airSide: number, cloudSide: number) =>
 export const airBytesOf = (airSide: number) =>
   volumeTablesBytes(airSide, 0) + (airSide > 0 ? airParameterBytes(airSide) : 0)
 
+/** The bytes of the lights' table with room for `capacity` lights. */
+const lightTableBytes = (capacity: number) =>
+  (PT_LIGHT_TABLE_WORDS + capacity * PT_LIGHT_FLOATS) * 4
+
+/** What makes the tracer's resources on `device` for a view of `size`, each kept in `made` to be destroyed with the others: a
+ *  texture (of the view's size unless `w` by `h`), the buffers of at least 16 bytes it holds — read and written by its kernels
+ *  (`storage`), written by the host too (`written`), a uniform the host writes (`uniform`), the arguments of indirect dispatches
+ *  (`indirect`) — and any other resource it keeps (`kept`). */
+function pathTracingMakers(
+  device: GPUDevice,
+  made: { destroy(): void }[],
+  [width, height]: readonly [number, number],
+) {
+  const kept = <T extends { destroy(): void }>(resource: T) => {
+    made.push(resource)
+    return resource
+  }
+  const buffer = (label: string, bytes: number, usage: GPUBufferUsageFlags) =>
+    kept(
+      device.createBuffer({
+        label: `Trillion3D path tracer ${label}`,
+        size: Math.max(16, bytes),
+        usage,
+      }),
+    )
+  return {
+    kept,
+    texture: (label: string, format: GPUTextureFormat, mips = 1, w = width, h = height) =>
+      kept(
+        device.createTexture({
+          label: `Trillion3D path tracer ${label}`,
+          size: [w, h],
+          format,
+          mipLevelCount: mips,
+          usage: storageTexture(),
+        }),
+      ),
+    storage: (label: string, bytes: number) => buffer(label, bytes, GPUBufferUsage.STORAGE),
+    written: (label: string, bytes: number) =>
+      buffer(label, bytes, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST),
+    uniform: (label: string, bytes: number) =>
+      buffer(label, bytes, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST),
+    indirect: (label: string, bytes: number) =>
+      buffer(label, bytes, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT),
+  }
+}
+type PathTracingMakers = ReturnType<typeof pathTracingMakers>
+
+/** The accumulated images of parity `parity`, their error chain of `levels` levels. */
+function imageSet(make: PathTracingMakers, parity: number, levels: number): PathTracingImages {
+  const variance = make.texture(`variance ${parity}`, PT_VARIANCE_FORMAT, levels)
+  return {
+    radiance: make.texture(`radiance ${parity}`, PT_RADIANCE_FORMAT),
+    albedo: make.texture(`albedo ${parity}`, PT_AOV_FORMAT),
+    normal: make.texture(`normal ${parity}`, PT_AOV_FORMAT),
+    variance,
+    varianceTop: variance.createView({ baseMipLevel: 0, mipLevelCount: 1 }),
+    depth: make.texture(`depth ${parity}`, PT_DEPTH_FORMAT),
+  }
+}
+
+/** The light grid's cells, `resolution` a side in three layers, which the finish of a bounce reads its lights from. */
+const lightGridCells = (device: GPUDevice, resolution: number) =>
+  device.createTexture({
+    label: 'Trillion3D path tracer light grid',
+    size: [resolution, resolution, 3],
+    format: PT_GRID_FORMAT,
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
+  })
+
+/** The light grid's lists: room for `capacity` lights in each cell of a grid `resolution` a side in three layers, in rows of
+ *  `PT_GRID_DATA_WIDTH`. */
+const lightGridLists = (make: PathTracingMakers, resolution: number, capacity: number) =>
+  make.texture(
+    'light grid lists',
+    PT_GRID_FORMAT,
+    1,
+    PT_GRID_DATA_WIDTH,
+    Math.max(1, ceilDiv(capacity * 3 * resolution * resolution, PT_GRID_DATA_WIDTH)),
+  )
+
+/** The uniforms of the error chain's levels past the first, one at least: each level's size with the next's (`writeLevelSizes`). */
+const errorLevelsOf = (make: PathTracingMakers, levels: number) =>
+  Array.from({ length: Math.max(levels - 1, 1) }, (_, level) =>
+    make.uniform(`error level ${level}`, 16),
+  )
+
+/** The sizes of the error chain of a view of `size`, written once: the view's with its `levels` (`dims`), and each level's with
+ *  the next's (`errorLevels`). */
+function writeLevelSizes(
+  device: GPUDevice,
+  dims: GPUBuffer,
+  errorLevels: readonly GPUBuffer[],
+  [width, height]: readonly [number, number],
+  levels: number,
+) {
+  device.queue.writeBuffer(dims, 0, new Uint32Array([width, height, levels, 0]))
+  errorLevels.forEach((level, at) =>
+    device.queue.writeBuffer(
+      level,
+      0,
+      new Int32Array([
+        Math.max(width >> at, 1),
+        Math.max(height >> at, 1),
+        Math.max(width >> (at + 1), 1),
+        Math.max(height >> (at + 1), 1),
+      ]),
+    ),
+  )
+}
+
 /** The bytes the path tracer asks of the device's budget for a view of `size` traced in tiles of `tile`: the accumulated images (two of each, the variance with its chain), the camera normals,
- *  the paths' states and queue, the dispatch blocks, the lights, the light grid and its lists, and the sky's tables. */
+ *  the paths' states, hits (with a copy's words where the hits carry them, `copies`) and queue, the dispatch blocks, the lights, the light grid and its lists, and the sky's tables. */
 export function pathTracingBytes(
   size: readonly [number, number],
   tile: number,
@@ -80,6 +191,7 @@ export function pathTracingBytes(
   skySize: number,
   tables = 0,
   weighted = false,
+  copies = false,
 ) {
   const pixels = size[0] * size[1]
   const chain = Array.from(
@@ -95,11 +207,11 @@ export function pathTracingBytes(
   const sky = skyTableBytes(skySize)
   return Math.ceil(
     images +
-      paths * (PT_STATE_BYTES + PT_HIT_BYTES + ptHitMaterialSlotBytes(weighted)) +
+      paths * (PT_STATE_BYTES + ptHitBytes(copies) + ptHitMaterialSlotBytes(weighted)) +
       queueWords(bounceLevels, paths) * 4 +
       bounceLevels * PT_STEPS * 12 +
       blockCount * PT_VIEW_STRIDE +
-      (PT_LIGHT_TABLE_WORDS + lightCapacity * PT_LIGHT_FLOATS) * 4 +
+      lightTableBytes(lightCapacity) +
       gridCells * 3 * 4 +
       lists +
       sky +
@@ -112,7 +224,7 @@ export class PathTracingGpu {
   readonly images: readonly [PathTracingImages, PathTracingImages]
   readonly cameraNormals: GPUTexture
   readonly states: GPUBuffer
-  /** What each path's ray met this bounce (`PT_HIT_BYTES` a path) and the material the shade of the hits gave it (`ptHitMaterialSlotBytes`: the layout with the weight of the slab only where the view's pixels hold several closures). */
+  /** What each path's ray met this bounce (`ptHitBytes` a path: a copy's words past the records where the hits carry them) and the material the shade of the hits gave it (`ptHitMaterialSlotBytes`: the layout with the weight of the slab only where the view's pixels hold several closures). */
   readonly hits: GPUBuffer
   readonly materials: GPUBuffer
   /** The surfaces the cut's placements wear (`hitPlacements.ts`), made again when it outgrows. */
@@ -181,6 +293,7 @@ export class PathTracingGpu {
     skySize: number,
     airSide: number,
     weighted = false,
+    copies = false,
   ) {
     this.device = device
     this.size = size
@@ -191,135 +304,38 @@ export class PathTracingGpu {
     this.lightCapacity = lightCapacity
     this.gridCapacity = gridCapacity
     this.airSide = airSide
-    const [width, height] = size
     const levels = varianceLevels(size)
-    const texture = (label: string, format: GPUTextureFormat, mips = 1, w = width, h = height) => {
-      const made = device.createTexture({
-        label: `Trillion3D path tracer ${label}`,
-        size: [w, h],
-        format,
-        mipLevelCount: mips,
-        usage: storageTexture(),
-      })
-      this.made.push(made)
-      return made
-    }
-    const buffer = (label: string, bytes: number, usage: GPUBufferUsageFlags) => {
-      const made = device.createBuffer({
-        label: `Trillion3D path tracer ${label}`,
-        size: Math.max(16, bytes),
-        usage,
-      })
-      this.made.push(made)
-      return made
-    }
-    const imageSet = (parity: number): PathTracingImages => {
-      const variance = texture(`variance ${parity}`, PT_VARIANCE_FORMAT, levels)
-      return {
-        radiance: texture(`radiance ${parity}`, PT_RADIANCE_FORMAT),
-        albedo: texture(`albedo ${parity}`, PT_AOV_FORMAT),
-        normal: texture(`normal ${parity}`, PT_AOV_FORMAT),
-        variance,
-        varianceTop: variance.createView({ baseMipLevel: 0, mipLevelCount: 1 }),
-        depth: texture(`depth ${parity}`, PT_DEPTH_FORMAT),
-      }
-    }
-    this.images = [imageSet(0), imageSet(1)]
-    this.cameraNormals = texture('camera normals', PT_AOV_FORMAT)
+    const make = pathTracingMakers(device, this.made, size)
+    this.images = [imageSet(make, 0, levels), imageSet(make, 1, levels)]
+    this.cameraNormals = make.texture('camera normals', PT_AOV_FORMAT)
     const paths = tile * tile
-    this.states = buffer('states', paths * PT_STATE_BYTES, GPUBufferUsage.STORAGE)
-    this.hits = buffer('hits', paths * PT_HIT_BYTES, GPUBufferUsage.STORAGE)
-    this.materials = buffer(
-      'hit materials',
-      paths * ptHitMaterialSlotBytes(weighted),
-      GPUBufferUsage.STORAGE,
-    )
-    this.placements = buffer('placements', 16, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST)
-    this.queue = buffer(
-      'queue',
-      queueWords(bounceLevels, paths) * 4,
-      GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    )
-    this.args = buffer(
-      'dispatch arguments',
-      bounceLevels * PT_STEPS * 12,
-      GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
-    )
-    this.blocks = buffer(
-      'dispatch parameters',
-      blockCount * PT_VIEW_STRIDE,
-      GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    )
-    this.lights = buffer(
-      'lights',
-      (PT_LIGHT_TABLE_WORDS + lightCapacity * PT_LIGHT_FLOATS) * 4,
-      GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    )
-    this.gridParams = buffer(
-      'light grid parameters',
-      64,
-      GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    )
-    this.grid = this.device.createTexture({
-      label: 'Trillion3D path tracer light grid',
-      size: [gridResolution, gridResolution, 3],
-      format: PT_GRID_FORMAT,
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
-    })
-    this.made.push(this.grid)
-    const rows = Math.max(
-      1,
-      ceilDiv(gridCapacity * 3 * gridResolution * gridResolution, PT_GRID_DATA_WIDTH),
-    )
-    this.gridData = texture('light grid lists', PT_GRID_FORMAT, 1, PT_GRID_DATA_WIDTH, rows)
-    this.sky = createSkyTable(device, skySize, 'Trillion3D path tracer')
-    this.made.push(this.sky)
+    this.states = make.storage('states', paths * PT_STATE_BYTES)
+    this.hits = make.storage('hits', paths * ptHitBytes(copies))
+    this.materials = make.storage('hit materials', paths * ptHitMaterialSlotBytes(weighted))
+    this.placements = make.written('placements', 16)
+    this.queue = make.written('queue', queueWords(bounceLevels, paths) * 4)
+    this.args = make.indirect('dispatch arguments', bounceLevels * PT_STEPS * 12)
+    this.blocks = make.uniform('dispatch parameters', blockCount * PT_VIEW_STRIDE)
+    this.lights = make.written('lights', lightTableBytes(lightCapacity))
+    this.gridParams = make.uniform('light grid parameters', 64)
+    this.grid = make.kept(lightGridCells(device, gridResolution))
+    this.gridData = lightGridLists(make, gridResolution, gridCapacity)
+    this.sky = make.kept(createSkyTable(device, skySize, 'Trillion3D path tracer'))
     this.gridView = this.grid.createView({ dimension: '2d-array' })
     this.gridDataView = this.gridData.createView()
-    this.atmosphere = buffer(
-      'atmosphere',
-      PT_AIR_BYTES,
-      GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    )
+    this.atmosphere = make.uniform('atmosphere', PT_AIR_BYTES)
     // The table and its parameters are made with the rest, so that the budget's admission of the tracer covers them whole.
-    this.airDepth = texture(
-      'air optical depth',
-      PT_AIR_DEPTH_FORMAT,
-      1,
-      Math.max(airSide, 1),
-      Math.max(airSide, 1),
-    )
+    const airTexels = Math.max(airSide, 1)
+    this.airDepth = make.texture('air optical depth', PT_AIR_DEPTH_FORMAT, 1, airTexels, airTexels)
     this.airDepthView = this.airDepth.createView()
     if (airSide > 0)
-      this.airParameters = buffer(
-        'air optical depth parameters',
-        airParameterBytes(airSide),
-        GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      )
-    this.cloud = buffer('clouds', PT_CLOUD_BYTES, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST)
-    this.errorLevels = Array.from({ length: Math.max(levels - 1, 1) }, (_, level) =>
-      buffer(`error level ${level}`, 16, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST),
-    )
-    this.display = buffer('display', 48, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST)
-    this.normalView = buffer('normal space', 64, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST)
-    this.varianceDims = buffer(
-      'variance sizes',
-      16,
-      GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    )
-    device.queue.writeBuffer(this.varianceDims, 0, new Uint32Array([width, height, levels, 0]))
-    this.errorLevels.forEach((level, at) =>
-      device.queue.writeBuffer(
-        level,
-        0,
-        new Int32Array([
-          Math.max(width >> at, 1),
-          Math.max(height >> at, 1),
-          Math.max(width >> (at + 1), 1),
-          Math.max(height >> (at + 1), 1),
-        ]),
-      ),
-    )
+      this.airParameters = make.uniform('air optical depth parameters', airParameterBytes(airSide))
+    this.cloud = make.uniform('clouds', PT_CLOUD_BYTES)
+    this.errorLevels = errorLevelsOf(make, levels)
+    this.display = make.uniform('display', 48)
+    this.normalView = make.uniform('normal space', 64)
+    this.varianceDims = make.uniform('variance sizes', 16)
+    writeLevelSizes(device, this.varianceDims, this.errorLevels, size, levels)
   }
 
   /** The images of the clouds' acceleration map made again `side` texels across (the map starts over at the next sample, whose build reads nothing of them). */

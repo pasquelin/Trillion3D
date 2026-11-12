@@ -20,7 +20,8 @@ export const CLOUD_MEANINGS: Readonly<Record<keyof typeof CLOUD_RULES, string>> 
   viewSamplesScale:
     'Factor on the samples a view ray takes (96 at 1, at most the quality cap), from 0.05.',
   reflectionSamplesScale: 'Factor on the samples of a ray in a reflection, from 0.05.',
-  shadowSamplesScale: 'Factor on the samples of a shadow ray (10 at 1, at most 24), from 0.05.',
+  shadowSamplesScale:
+    'Factor on the samples of a shadow ray (10 at 1, at most the quality cap), from 0.05.',
   reflectionShadowSamplesScale: 'Factor on the samples of a shadow ray in a reflection, from 0.05.',
   shadowRayLengthKm: 'How far in kilometres a shadow ray goes toward a light, from 0.01.',
   opaqueBelow:

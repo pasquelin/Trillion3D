@@ -2,7 +2,8 @@
 // worlds, a device each: with the edge test (`'test'`, the engine's), with the sixteen taps alone
 // (`'taps'`) and with the test's answers swapped (`'flip'`). Each world frames the scenes in turn, settles, and its
 // suns' and local lights' masks are read back word for word. The test's masks against the taps': every word the same.
-// Against the swapped answers': the pixels whose window the test answered, without a tap.
+// Against the swapped answers': the pixels whose window the test answered, without a tap — the suns' alone, the local
+// lights' pass taking no test (`projectionWgsl.ts`, `traceDeps`).
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
@@ -15,9 +16,9 @@ import { material } from '../../../packages/sdk-core/src/world/material/index.ts
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
-import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
-import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
+import { TAU } from '../../../packages/math/src/constants.ts'
 import { settleBy } from '../world/proofWorld.ts'
+import { MASK_CHANNELS, maskWords } from '../shadows/shadowMasks.ts'
 import { openedDevice } from './perLightShadowPage.ts'
 
 // The runtime of each world, read for its masks.
@@ -44,6 +45,27 @@ const sun = (at: [number, number, number]) => {
   made.position.set(...at)
   return made
 }
+/** Four hundred pebbles, flattened balls of 8 cm on a jittered grid 8 m across round (`x`, `z`), as the open world's bed. */
+const pebbles = (x: number, z: number) => {
+  const shape = geometry.sphere(0.08, 12, 12)
+  const stone = material.meshStandard({ color: '#9d8f7c' })
+  return Array.from({ length: 400 }, (_, k) => {
+    const mesh = object.mesh(shape, stone)
+    const [i, j] = [(k % 20) - 9.5, Math.floor(k / 20) - 9.5]
+    const [dx, dz] = [0.4 * i + 0.12 * Math.sin(7 * k), 0.4 * j + 0.12 * Math.cos(5 * k)]
+    mesh.position.set(x + dx, 0.03, z + dz)
+    mesh.scale.set(1.2, 0.7, 1)
+    return mesh
+  })
+}
+/** Eight shadowed point lamps on a ring 6 m round (`x`, `z`), 1.4 m high, reaching 9 m: the open world's. */
+const lamps = (x: number, z: number) =>
+  Array.from({ length: 8 }, (_, k) => {
+    const turn = (k / 8) * TAU
+    const position: [number, number, number] = [x + 6 * Math.cos(turn), 1.4, z + 6 * Math.sin(turn)]
+    const color = k % 2 ? '#ffb45e' : '#8ec5ff'
+    return light.point({ color, intensity: 14, distance: 9, position })
+  })
 
 /** The generated scenes, side by side in one world under one sun: what each sets out, and the camera's place and aim
  *  that frames it. */
@@ -93,34 +115,16 @@ const SCENES = {
       [120, 0.3, 0],
     ],
   },
+  /** The pebbles under a ring of eight lamps, the sun over them: several shadowed local lights at a pixel. */
+  lampRing: {
+    casters: () => [...pebbles(-150, 80), ...lamps(-150, 80)],
+    camera: [
+      [-147.8, 0.9, 83.2],
+      [-151, 0, 79],
+    ],
+  },
 }
 export type SceneName = keyof typeof SCENES
-
-/** The words of a mask's every texel, `channels` a texel, read by a kernel (its formats hold no copy). */
-async function maskWords(
-  device: GPUDevice,
-  texture: GPUTexture,
-  kind: 'f32' | 'u32',
-  channels: number,
-) {
-  const view = texture.createView({ dimension: '2d', baseArrayLayer: 0, arrayLayerCount: 1 })
-  const read =
-    kind === 'f32' ? 'bitcast<vec4u>(textureLoad(mask,id.xy,0))' : 'textureLoad(mask,id.xy,0)'
-  const code = `@group(0) @binding(0) var mask:texture_2d<${kind}>;
-@group(0) @binding(1) var<storage,read_write> words:array<u32>;
-@compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id:vec3u){
- let size=textureDimensions(mask);
- if(any(id.xy>=size)){return;}
- let texel=${read};
- for(var c=0u;c<${channels}u;c++){words[(id.y*size.x+id.x)*${channels}u+c]=texel[c];}
-}`
-  const pipeline = device.createComputePipeline(autoKernel(device.createShaderModule({ code })))
-  const groups = [ceilDiv(texture.width, 8), ceilDiv(texture.height, 8)] as const
-  const bytes = texture.width * texture.height * channels * 4
-  return computeReadback(device, pipeline, bytes, groups, { inputs: [view], words: 'u32' })
-}
-
-const CHANNELS = { r32uint: 1, rg32uint: 2, rgba32uint: 4 } as const
 
 type Masks = { suns: number[]; locals: number[]; channels: number }
 
@@ -154,7 +158,8 @@ async function masksOf(mode: EdgeProof) {
       sun([6, 10, 4]),
       light.hemisphere({ color: '#8aa4ff', groundColor: '#3b2c22', intensity: 0.5 }),
     )
-    for (const { casters } of Object.values(SCENES)) world.scene.add(...casters())
+    for (const { casters } of Object.values(SCENES))
+      for (const caster of casters()) world.scene.add(caster)
     const opened = await openedDevice(world)
     if (!opened) throw new Error(`${mode}: no device`)
     const masks = {} as Record<SceneName, Masks>
@@ -173,7 +178,7 @@ async function masksOf(mode: EdgeProof) {
       await world.awaitPages()
       const mask = runtime()?.lights.vsm?.mask
       if (!mask) throw new Error(`${scene} (${mode}): no shadow mask`)
-      const channels = mask.locals ? CHANNELS[mask.localFormat] : 0
+      const channels = mask.locals ? MASK_CHANNELS[mask.localFormat] : 0
       masks[scene] = {
         suns: await maskWords(opened, mask.suns, 'f32', 1),
         locals: mask.locals ? await maskWords(opened, mask.locals, 'u32', channels) : [],
@@ -200,8 +205,21 @@ const apart = (a: number[], b: number[], channels: number) => {
   return { words, pixels: pixels.size }
 }
 
-/** Each scene's reading: the words compared, those the test's masks differ by from the taps', and the pixels it
- *  answered without a tap and their share of the view. */
+/** The pixels whose local lights' mask holds two shares or more that let light through: four bits a light, `channels`
+ *  words a pixel (`maskFormat.ts`). */
+const twoLightsOf = (words: number[], channels: number) => {
+  let pixels = 0
+  for (let at = 0; channels > 0 && at < words.length; at += channels) {
+    let lights = 0
+    for (let c = 0; c < channels; c++)
+      for (let word = words[at + c]!; word !== 0; word >>>= 4) if (word & 15) lights++
+    if (lights >= 2) pixels++
+  }
+  return pixels
+}
+
+/** Each scene's reading: the words compared, those the test's masks differ by from the taps', the pixels it answered
+ *  without a tap and their share of the view, and the pixels two local lights or more reach. */
 export async function read() {
   const [tested, taps, flipped] = [
     await masksOf('test'),
@@ -226,6 +244,7 @@ export async function read() {
       },
       answered,
       share: { suns: answered.suns / pixels, locals: answered.locals / pixels },
+      twoLights: twoLightsOf(t.locals, t.channels),
     }
   })
 }

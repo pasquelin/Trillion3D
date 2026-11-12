@@ -135,6 +135,8 @@ function selected(pages: { flags: number; mapId: number }[]) {
     vsmProjectionOf: (h: { id: number }) => ({
       flags: h.id === 1 ? VSM_MAP_PREFILTERED_DISTANT : 0,
     }),
+    // The maps are a sun's levels: their pages' edge bounds are built.
+    vsmProjectionData: [0, 1, 2].map(() => ({ lightKind: K.LIGHT_KIND_DIRECTIONAL })),
     vsmFilterableArgs: args,
     vsmFilterablePagesStore: (i: number, value: number) => void (lists[i] = value),
     vsmClearArgs: clearArgs,

@@ -6,12 +6,12 @@
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { stepWgsl } from './stepWgsl.ts'
-import { PARAMS, STEP } from './stepLayout.ts'
+import { PARAMS, SIGHT, STEP } from './stepLayout.ts'
 import { stepModules, type StepModules } from './moduleSet.ts'
 import { writeParams } from './paramWords.ts'
-import { writeStepWords } from './stepWords.ts'
+import { writeSight, writeStepWords } from './stepWords.ts'
 import { planSteps, restarted, ringOf, type ParticleStep } from './poolStep.ts'
-import { bakeCurves, CURVE_FLOATS } from './curveTable.ts'
+import { bakeCurves, CURVE_FLOATS, CURVE_ROWS } from './curveTable.ts'
 import { meshTriangles } from './meshShape.ts'
 import { particleGroups } from './particlesWgsl.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
@@ -47,7 +47,7 @@ const rounded = (value: unknown): unknown =>
 
 /** What makes the program's arithmetic the GPU's: each operator's result and each exponential
  *  rounded to 32 bits (`rounded`), where `shaderRun` computes in doubles. */
-const F32 = {
+export const F32 = {
   $b: (op: string, a: never, b: never) => rounded(builtins.$b(op, a, b)),
   exp: (x: never) => rounded(builtins.exp(x)),
 }
@@ -71,6 +71,17 @@ export function structOf(layout: { wgsl: string; at: Record<string, number> }, w
 const vec4s = (words: Float32Array) =>
   Array.from({ length: words.length / 4 }, (_, i) => Array.from(words.subarray(i * 4, i * 4 + 4)))
 
+/** A colliding pool's view of `depth`'s image, as the step reads it (`Sight`). */
+function sightOf(pool: ParticlePool, depth: RunDepth) {
+  const buffer = new ArrayBuffer(SIGHT.words * 4)
+  writeSight(
+    { floats: new Float32Array(buffer), uints: new Uint32Array(buffer) },
+    0,
+    poolClip(pool, depth.viewProj),
+  )
+  return structOf(SIGHT, buffer)
+}
+
 const dead = (): RunParticle => ({
   position: [0, 0, 0, 0],
   velocity: [0, 0, 0, 0],
@@ -83,14 +94,16 @@ const dead = (): RunParticle => ({
  * pool emptied at a restart or a skip ahead, its time ahead in steps — and runs each one's slots —
  * the window the last step left and its births — through the program of the pool's modules
  * (`modules`, read from its spawn by default), colliding with `depth` where it has one, its
- * arithmetic in 32 bits with `f32` (`F32`); `particles` holds the slots, `alive` the live ones.
+ * arithmetic in 32 bits with `f32` (`F32`, or the hooks it gives — a GPU's exponential, say);
+ * `particles` holds the slots, `alive` the live ones.
  */
 export function stepRun(
   pool: ParticlePool,
   modules: StepModules = stepModules(pool.spawn),
   depth?: RunDepth,
-  f32 = false,
+  f32: boolean | Partial<typeof F32> = false,
 ) {
+  const arithmetic = f32 === true ? F32 : f32 || {}
   const particles = Array.from({ length: pool.capacity }, dead)
   const words = new ArrayBuffer(STEP.words * 4),
     target = { floats: new Float32Array(words), uints: new Uint32Array(words) },
@@ -98,6 +111,7 @@ export function stepRun(
     planned = { taken: 0, emptied: false },
     step: ParticleStep = { first: 0, count: 0, dt: 0, born: 0, clock: 0, from: new Float64Array(3) }
   let window = [0, 0]
+  // The pool alone in its arena: its slots from the first, its curves' rows then its mesh's.
   const scope = () => {
     const spawn = pool.spawn,
       mesh = spawn.shape?.kind === 'mesh' ? meshTriangles(spawn.shape) : undefined
@@ -106,25 +120,27 @@ export function stepRun(
       spawn,
       mesh?.count,
     )
+    const curves = vec4s(bakeCurves(new Float32Array(new ArrayBuffer(CURVE_FLOATS * 4)), spawn))
     return {
       params: structOf(PARAMS, params.buffer),
-      state: { window: { first: window[0], instances: window[1] }, particles },
+      state: { heads: [{ first: window[0], instances: window[1] }], particles },
       partials: [],
-      curves: vec4s(bakeCurves(new Float32Array(new ArrayBuffer(CURVE_FLOATS * 4)), spawn)),
-      mesh: mesh ? vec4s(mesh.words) : [],
+      tables: [...curves, ...(mesh ? vec4s(mesh.words) : [])],
+      curveBase: 0,
+      meshBase: CURVE_ROWS,
       sceneDepth: depth,
+      sight: depth && sightOf(pool, depth),
     }
   }
   /** Runs one step's slots; returns its words as the engine writes them. */
   const run = (taken: Readonly<ParticleStep>) => {
-    const sight = depth && poolClip(pool, depth.viewProj)
     const groups = particleGroups(taken.count)
-    writeStepWords(target, 0, pool, taken, groups, sight, depth && (depth.drawn ?? depth.size))
+    writeStepWords(target, 0, pool, taken, groups, depth && (depth.drawn ?? depth.size))
     const s = structOf(STEP, words)
     const program = shaderRun<{ stepSlot: (i: number, s: object) => boolean }>(
       stepWgsl(false, modules),
       ['stepSlot'],
-      { step: s, ...scope(), ...(f32 ? F32 : {}) },
+      { step: s, ...scope(), ...arithmetic },
     )
     const slots = [
       ...Array.from({ length: window[1] }, (_, n) => window[0] + n),

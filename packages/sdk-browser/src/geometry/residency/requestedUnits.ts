@@ -7,6 +7,7 @@ import { createPageCatalogue, type PageList } from '../selection/catalogue.ts'
 import { hasPage } from '../rows/page/pageSlots.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import { byteLengths } from '../../../../math/src/sequence/byteLengths.ts'
+import { sortCounted } from '../dag/readoutWords.ts'
 import type { PageUnits } from './pageUnits.ts'
 import { liftsTo, type RequestList } from './requestReach.ts'
 
@@ -33,8 +34,9 @@ export type KeptOptions = {
 type Kept = {
   o: KeptOptions
   recordOf: (packed: number) => PageRec | undefined
-  /** This update's asked pages, sorted, and their difference with the last update's. */
-  list: Int32Array
+  /** This update's asked pages, sorted, read up to the count `listAsked` gives, and their
+   *  difference with the last update's. */
+  list: Uint32Array
   asked: ReturnType<typeof createCutDelta>
   /** The keys of the pages the closure holds, counted by holder, the cover's out of `members`. */
   pageKeys: ReturnType<typeof createKeyUnion>
@@ -93,8 +95,10 @@ function followClosure(k: Kept) {
   }
 }
 
-/** Every page the request lists `lists` and the prefetches `asking` name, sorted, into `k.list`:
- *  a request names its page and the ones its count takes from there. */
+/** Every page the request lists `lists` and the prefetches `asking` name, sorted, into `k.list`,
+ *  and how many: a request names its page and the ones its count takes from there. Sorted in
+ *  place by the readbacks' own sort (`sortCounted`, a radix sort past a few thousand pages), never
+ *  the native sort of a view of the list: one integer order, whichever sort gives it. */
 function listAsked(k: Kept, lists: readonly RequestList[], asking: readonly (readonly number[])[]) {
   let n = 0
   for (const { pages, counts, count } of lists) {
@@ -108,7 +112,8 @@ function listAsked(k: Kept, lists: readonly RequestList[], asking: readonly (rea
     if (k.list.length < n + pages.length) k.list = resized(k.list, n + pages.length)
     for (const page of pages) k.list[n++] = page
   }
-  return k.list.subarray(0, n).sort()
+  sortCounted(k.list, n)
+  return n
 }
 
 /** `unit` requested in this walk, then each streaming page it depends on, as the lifts reach them:
@@ -152,7 +157,7 @@ function keptState(o: KeptOptions) {
   const k: Kept = {
     o,
     recordOf: createPageCatalogue(o.packedPages).recordOf,
-    list: new Int32Array(64),
+    list: new Uint32Array(64),
     asked: createCutDelta(),
     pageKeys: createKeyUnion({
       members: createDenseKeySet(),
@@ -203,8 +208,9 @@ export function createRequestedUnits(o: KeptOptions) {
      *  the requested streaming pages follow. */
     take(lists: readonly RequestList[], asking: readonly (readonly number[])[]) {
       k.walked = 0
-      const list = listAsked(k, lists, asking)
-      k.asked.apply(list, list.length)
+      // Listed first: the list may grow into another array.
+      const asked = listAsked(k, lists, asking)
+      k.asked.apply(k.list, asked)
       if (k.asked.enteredCount + k.asked.exitedCount) {
         o.closure.apply(k.asked)
         followClosure(k)

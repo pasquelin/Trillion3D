@@ -37,15 +37,21 @@ export const VOLUME_FADE_START = 0.6
  *  0, held to 65 000 where it is read — the one rule its member, a write by name and its resolution
  *  (`resolveVolumeMaterial`) hold it to. */
 export const VOLUME_MATERIAL_RULES = /* @__PURE__ */ (() =>
-  rulesOf([nonNegativeSetting('extinction', 0)] as const))()
+  rulesOf({
+    /** A volume material's extinction: the fraction of light a metre of it takes away, 0 or more,
+     *  held to 65 000 where it is read; 0, the default, adds no medium. Takes a finite number of at
+     *  least 0. @defaultValue 0 */
+    extinction: nonNegativeSetting('extinction', 0),
+  }))()
 
 /** The outputs of a volume material, as a host writes them; every field is optional. */
 export interface VolumeMaterialOptions {
   /** The share of the light each channel scatters, linear, in [0, 1] (held to it); white by
    *  default. */
   albedo?: LinearRgb
-  /** The fraction of light a metre of the object takes away, 0 or more (held to 65 000); 0 by
-   *  default, so an object that names none adds no medium. */
+  /** A volume material's extinction: the fraction of light a metre of it takes away, 0 or more,
+   *  held to 65 000 where it is read; 0, the default, adds no medium. Takes a finite number of at
+   *  least 0. @defaultValue 0 */
   extinction?: number
   /** The light the object gives off per metre, linear, 0 or more (held to 65 000); black by
    *  default. */
@@ -57,9 +63,13 @@ export interface VolumeMaterialOptions {
 
 /** A volume material with every output set and held to its range. */
 export interface VolumeMaterial {
+  /** The share of the light each channel scatters, linear, from 0 to 1. */
   albedo: LinearRgb
+  /** The fraction of light a metre of the object takes away, 0 or more. */
   extinction: number
+  /** The light the object gives off per metre, linear, 0 or more. */
   emissive: LinearRgb
+  /** Whether only the emissive light counts, the albedo and the extinction being zero. */
   emissiveOnly: boolean
 }
 

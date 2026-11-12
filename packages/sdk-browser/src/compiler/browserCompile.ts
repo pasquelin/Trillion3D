@@ -24,7 +24,9 @@ export const BROWSER_RAM_BUDGET_MB = 3072
 /** A model's sources: every file it reads by its path from the model's folder, and the one to
  *  compile among them (a glTF's buffers and images, an OBJ's library, lie beside it). */
 export interface BrowserSource {
+  /** The files the model reads, each by its path from the model's folder. */
   files: ReadonlyMap<string, Uint8Array>
+  /** The path, among `files`, of the file to compile. */
   main: string
 }
 
@@ -52,7 +54,10 @@ export interface BrowserPrepareOptions extends Omit<
 }
 
 /** What `prepareInBrowser` returns: `prepare`'s result, and the cache folder, file by file. */
-export type BrowserCompilation = CompilationResult & { files: Map<string, Uint8Array> }
+export type BrowserCompilation = CompilationResult & {
+  /** The compiled folder, file by file, by path from its root. */
+  files: Map<string, Uint8Array>
+}
 
 /**
  * Compiles the model `source` in the page, as `prepare` compiles it on a machine.

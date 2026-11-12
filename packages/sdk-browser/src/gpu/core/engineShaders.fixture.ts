@@ -27,6 +27,7 @@ import { decodePlanSource, decodeSource } from '../../visibility/decode/decodeWg
 import { binsSource } from '../../visibility/bins/binsWgsl.ts'
 import { measureSource } from '../../geometry/dag/info/measureWgsl.ts'
 import { depthExportShader, exportSource } from '../../visibility/raster/exportWgsl.ts'
+import { depthSeedSource } from '../../visibility/raster/depthSeedWgsl.ts'
 import { REWRITE_CODE } from '../../lighting/deferred/surfaceRewriteWgsl.ts'
 import { diceSource } from '../../visibility/tessellation/diceWgsl.ts'
 import { planSource } from '../../visibility/tessellation/planWgsl.ts'
@@ -53,6 +54,7 @@ import { HAIR_SHADERS } from './engineShaders.hair.fixture.ts'
 import { HETEROGENEOUS_VOLUME_SHADERS } from './engineShaders.heterogeneousVolumes.fixture.ts'
 import { CAPSULE_SHADOW_SHADERS } from './engineShaders.capsuleShadows.fixture.ts'
 import { PATH_TRACING_SHADERS } from './engineShaders.pathTracing.fixture.ts'
+import { copyShaders } from './engineShaders.copies.fixture.ts'
 import { RECT_LIGHT_ATLAS_SHADERS } from './engineShaders.rectLightAtlas.fixture.ts'
 import { TOON_SHADERS } from './engineShaders.toon.fixture.ts'
 import { HIT_LIGHTING_SHADERS } from './engineShaders.hitLighting.fixture.ts'
@@ -170,6 +172,8 @@ export const ENGINE_SHADERS: Record<string, string> = {
   RASTER_EXPORT_WIDE: exportSource(true),
   RASTER_DEPTH_EXPORT: depthExportShader(true),
   RASTER_DEPTH_EXPORT_NARROW: depthExportShader(false),
+  // The hardware depth's seed of the plane of keys, without the 64-bit word (`depthSeed.ts`).
+  RASTER_DEPTH_SEED: depthSeedSource(),
   TESSELLATION_SEED: seedSource(),
   TESSELLATION_PLAN: planSource(),
   TESSELLATION_SPLIT: splitSource(),
@@ -256,6 +260,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   ...HETEROGENEOUS_VOLUME_SHADERS,
   ...CAPSULE_SHADOW_SHADERS,
   ...PATH_TRACING_SHADERS,
+  ...copyShaders(),
   ...RECT_LIGHT_ATLAS_SHADERS,
   ...TOON_SHADERS,
   ...HIT_LIGHTING_SHADERS,

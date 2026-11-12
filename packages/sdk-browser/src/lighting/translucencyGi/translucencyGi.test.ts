@@ -241,13 +241,14 @@ test('the volume is made where it is enabled, the lit image shown, the screen pr
     bounce?: boolean
     unlit?: boolean
     blends?: number
+    retired?: number
     fog?: boolean
     volumes?: number
   }) =>
     ({
       vis: {},
       context: { sceneHeterogeneousVolumes: { count: more.volumes ?? 0 } },
-      blendState: { blendGpu: { length: more.blends ?? 1 } },
+      blendState: { blendGpu: { length: more.blends ?? 1 }, retiredItems: more.retired ?? 0 },
       bounce: { wanted: more.bounce ?? true },
       lights: {
         store: {
@@ -265,6 +266,11 @@ test('the volume is made where it is enabled, the lit image shown, the screen pr
   assert.equal(wanted(scene({ bounce: false }), values), false, 'no screen probes cast')
   assert.equal(wanted(scene({ unlit: true }), values), false, 'the lit image is not shown')
   assert.equal(wanted(scene({ blends: 0 }), values), false, 'nothing reads it')
+  assert.equal(
+    wanted(scene({ blends: 1, retired: 1 }), values),
+    false,
+    'its only blended surface moved out of blend by a class move: nothing reads it',
+  )
   assert.equal(wanted(scene({ blends: 0, fog: true }), values), true, 'the fog’s cells read it')
   assert.equal(wanted(scene({ blends: 0, volumes: 1 }), values), true, 'a volume reads it')
 })

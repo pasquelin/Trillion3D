@@ -3,8 +3,9 @@
 Two rasterizers write the visibility buffer, chosen per cluster (`visibility/raster/`) by the cluster
 cull (`rasteredInHardware`, `geometry/dag/shader/visibleWgsl.ts`): a cluster whose box crosses the near
 or far plane or reaches behind the view's clip plane, or whose longest edge projects at
-`hardwareRasterEdgePixels` (32 default) or more at the nearest point of its LOD sphere, goes to
-hardware; every other to the software raster. A cluster with moving vertices (dynamic geometry,
+`hardwareRasterEdgePixels` (32 default; above 64 it reads as 64, the box the software triangle setup
+keeps, `softwareEdgePixels` in `visibility/raster/contract.ts`) or more at the nearest point of its LOD
+sphere, goes to hardware; every other to the software raster. A cluster with moving vertices (dynamic geometry,
 deformation, offset) is judged at the sphere around its box grown by its reach, with its rest edge. The
 edge is measured once on the GPU (`geometry/dag/info/measure.ts`), one f32 a record, zero until then:
 unmeasured edge or no box goes to hardware. Lines, sprites and voxels always go to hardware;
@@ -49,8 +50,12 @@ writes them), session options. Depth bucketing (on by default): software cutout 
 nearest first, each under the bucket of its box's view depth, 256 buckets spread by log depth between
 `depthBucketsMinZ` (10 m) and `depthBucketsMaxZ` (1000 m; reference in centimetres), after the
 clusters that read no texture, by a counting sort in the bins' reservation (`visPasses`, before
-`maskKeep`). The cull writes the bucket into the record's tag. As in the reference, the order is made
-only where the scene holds voxel clusters. Hardware cutout and voxel groups use the same buckets.
+`maskKeep`). The cull writes the bucket into the record's tag, on every scene: the reference orders
+wherever its visible-cluster record holds the bucket (only a project without assemblies or voxels
+keeps the short record that lacks it), and the engine's tag always holds it. Hardware cutout and voxel
+groups use the same buckets. The order changes no software pixel (both maxima are order-free); two
+hardware fragments at exactly one depth in one slot go to the later draw, an order the bins' atomic
+scatter already left unspecified within a bucket.
 
 Differences from the reference (four raster switches with no option): the visibility buffer's clear is
 one native `clearBuffer`; lists are sized by the visible-cluster list (`cutMaxVisibleClusters` its
@@ -74,9 +79,22 @@ visible-cluster list): the nearest wins, a tie goes to the greater identifier.
   in the last place (on Apple's GPU the rasterizer's depth and the fragment's `position.z` differ by
   that unit on about 2 % of the pixels). Two different surfaces laid exactly in one plane with no
   layer between them fight, as they did before the stage, their winner per pixel unspecified; a
-  coplanar layer or a line's layer keeps the winner. Software writes two 32-bit planes, a depth key by `atomicMax`,
+  coplanar layer or a line's layer keeps the winner. Software writes two 32-bit planes, a depth key by `atomicMax`
+  (an opaque row's without reading the pixel first, as the reference's fixed-function write; a cutout row's
+  after a read that lets a hidden fragment leave before its mask),
   then, once both passes' depths are down, the identifier of each fragment whose key is the pixel's, by
-  `atomicMax`; the export merges the rasters, nearer winning, a tie to the greater identifier.
+  `atomicMax`; the export merges the rasters, nearer winning, a tie to the greater identifier. The
+  identifier phase tests a key against the image's final depth, the pyramid's level 0 the last build
+  wrote (`rasterPasses`): the nearer of both rasters' depths, read through the cache where the plane
+  of keys, bound writable beside the identifiers, would take an atomic load; a fragment behind a
+  hardware surface leaves there before its mask, its identifier one the export would drop. Where a
+  resident class may cut (a cutout's or a graph's: `cutoutsPresent`, `visibility/passes/slotWalk.ts`),
+  before the main pass's software depth, one dispatch stores the main hardware half's depth into the cleared
+  plane of keys (`visibility/raster/depthSeed.ts`, the bits of the depth, a negative zero the far
+  plane's), so a cutout fragment behind a hardware surface also leaves at the depth phase's read; the
+  seed never exceeds the final hardware depth and the export compares a software key with that same
+  stored depth, so no winner moves, the layer-0 unit included. The post pass's half is not seeded. Its
+  pipeline compiles off the frame; until it lands the plane is not seeded.
 
 Difference: fragments of different identifiers at the same depth from the hardware raster alone go to
 the later draw (depth test greater or equal). The host switch

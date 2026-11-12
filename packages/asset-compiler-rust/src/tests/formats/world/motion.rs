@@ -216,3 +216,25 @@ fn a_clip_moving_an_unreached_node_tells_only_what_it_poses() {
     );
     clean([dir, cache]);
 }
+
+// Behaviour: a clip of events alone, its length on a channel of no node (glTF's `target.node`
+// undefined, what the engine's glTF export writes), in a model with a node above a root the world
+// holds still, moves nothing there: no motion is told left out.
+#[test]
+fn a_clip_of_events_alone_above_a_still_root_tells_nothing() {
+    let dir = scratch("world", "beat");
+    let held = json!({"sampler":0,"target":{"path":"rotation"}});
+    let clip = json!([{"channels":[held],"samplers":[{"input":0,"output":1}],
+        "extras":{"events":[{"name":"step","time":0}]}}]);
+    let above = json!([{"name":"Above","children":[1]},{"name":"Prop","mesh":0}]);
+    let scenes = json!({"scenes":[{"nodes":[1]}],"animations":clip});
+    model(&dir, "Models/Beat/beat.gltf", above, scenes);
+    let cache = scratch("world", "beat-cache");
+    let actors = json!([{"id":"b","source":"Models/Beat/beat.gltf"}]);
+    let (_, manifest) = told(&dir, &cache, actors);
+    assert!(
+        !tells(&manifest, "world-actor-content-dropped", &["node 0"]),
+        "{manifest}"
+    );
+    clean([dir, cache]);
+}

@@ -1,6 +1,8 @@
 import { families } from '../session/host/families.ts'
 import type { World } from '../session/world/world.ts'
 import type { Terrain as TerrainNode, TerrainOptions } from '../terrain/terrain.ts'
+import type { TerrainGrass as GrassNode } from '../terrain/grass/grassCode.ts'
+import type { TerrainGrassOptions } from '../terrain/grass/grassOptions.ts'
 
 /**
  * The `terrain` family: the reference's landscape. Its code is a chunk of its own, fetched by the
@@ -21,12 +23,34 @@ export const terrain = {
   async create(world: World, options: TerrainOptions): Promise<TerrainNode> {
     return (await families.terrain.load()).createTerrain(world, options)
   },
+  /**
+   * Grass grown on `land` where its layer `options.layer` is painted, as the reference's landscape
+   * grass type: each variety's compiled model copied on a jittered grid of its density, a copy kept
+   * where the layer's weight is not below a number drawn, set on the surface, scaled, turned and
+   * aligned; grown near the views' eyes and let go far from them, again where the terrain is
+   * written, anew at a new `world.foliage.grassDensityScale` (`TerrainGrass`). Its code is a chunk
+   * of its own, fetched by the first call. Refused by name (`INVALID_GRASS`).
+   * @param world - The world `land` stands in.
+   * @param land - The terrain it grows on (`terrain.create`).
+   * @param options - Its layer and varieties.
+   * @example const meadow = await terrain.grass(world, land, {
+   *   layer: 'grass',
+   *   varieties: [{ model: blades, density: 400, endCullDistance: 60, scaleX: [0.8, 1.2] }],
+   * })
+   */
+  async grass(world: World, land: TerrainNode, options: TerrainGrassOptions): Promise<GrassNode> {
+    return (await families.terrainGrass.load()).createGrass(world, land, options)
+  },
 }
 
 /** A terrain `terrain.create` made: a node of the scene, its components hanging under it
  *  (`../terrain/terrain.ts`). */
 export type Terrain = TerrainNode
 export type { TerrainOptions } from '../terrain/terrain.ts'
+/** Grass `terrain.grass` grew: its node under the terrain, its copies' count, its `dispose`
+ *  (`../terrain/grass/grassCode.ts`). */
+export type TerrainGrass = GrassNode
+export type { GrassVariety, TerrainGrassOptions } from '../terrain/grass/grassOptions.ts'
 export type { TerrainGrid, TerrainRegion } from '../terrain/grid.ts'
 export type { TerrainStreamingEvent } from '../terrain/state.ts'
 export type { TerrainLayer, TerrainPhysicalMaterial, TerrainSurface } from '../terrain/layers.ts'
