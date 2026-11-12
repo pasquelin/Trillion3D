@@ -1,6 +1,6 @@
 // What reads the blended items beside the transparent pass skips those a class move retired
 // (`classMoveParked.ts`), and reads them again once the move back draws them: the translucency
-// lighting volume's readers.
+// lighting volume's readers, the deformed transparent clusters' rows.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
@@ -13,6 +13,7 @@ import {
   writeMode,
 } from './classMove.fixture.ts'
 import { readsVolume } from '../../materials/surface/blendLightSource.ts'
+import { retire } from './classMoveParked.ts'
 
 /** A lit glass: a blended surface of the default lit model, which the volume lights. */
 const litGlass = () =>
@@ -38,4 +39,20 @@ test('a lit glass moved out of the blend pass is no reader of the translucency v
   assert.equal(writeMode(rt, [surface], 'blend', 0.5), undefined, 'taken')
   await imagesUntil(rt, () => still(rt) && census(rt).blended === 1)
   assert.equal(table.volumeReaders, 1, 'drawn again: read again')
+})
+
+// The rows the deformed transparent clusters read are written again at a park, without the parked
+// items — no frame deforms what no pass draws —, as at a move back with them, where rows written
+// meanwhile would leave the glass drawn again undeformed (`DeformedEntries.stale`).
+test('a blended generation parked has the deformed transparent clusters’ rows written again without it', async () => {
+  const { rt } = await movingSession([rowSource(litGlass())])
+  const [root] = rt.layout.selectionRoots
+  const rows = { stale: false }
+  rt.vis.deformedEntries = rows as unknown as NonNullable<typeof rt.vis.deformedEntries>
+  try {
+    retire(rt, [{ roots: [{ root, rank: 0 }] }])
+    assert.equal(rows.stale, true, 'written again without its items')
+  } finally {
+    delete rt.vis.deformedEntries
+  }
 })
