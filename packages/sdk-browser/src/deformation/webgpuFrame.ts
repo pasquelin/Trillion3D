@@ -49,14 +49,14 @@ function vote(
   const voter = (voters[votes++] ??= {
     eye: cam.eye,
     multiple2: 0,
-    hidden: undefined,
+    leftOut: undefined,
     skyAlone: false,
   })
   const p = cam.projection,
     multiple = Math.max(p[0], p[5])
   voter.eye = cam.eye
   voter.multiple2 = multiple * multiple
-  voter.hidden = uniforms && castersFilter(uniforms)
+  voter.leftOut = uniforms && castersFilter(uniforms)
   voter.skyAlone = !!overrides.skyMeshCapture
 }
 
