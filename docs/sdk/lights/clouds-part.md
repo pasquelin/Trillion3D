@@ -95,7 +95,8 @@ world.skyQuality = { cloudDebugView: null } // given back to the preset: the clo
 drawn, so a translucent surface behind a cloud would be drawn over it. Two options fix this, both
 read per vertex:
 
-- `cloudShadowOnTranslucent` (project switch, `false`, read once at session open): the clouds'
+- `cloudShadowOnTranslucent` (project switch, `false`, decided when the world opens: a later write is
+  refused by name, the value left): the clouds'
   shadow maps also shade translucent surfaces. The forward directional light's shade is read from
   its clouds' shadow map at each vertex and interpolated. It applies where the forward light is one
   of the air's two lights with a map this image: sky quality `cloudShadowMap` on (default), light's
