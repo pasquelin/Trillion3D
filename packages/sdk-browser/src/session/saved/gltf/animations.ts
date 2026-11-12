@@ -8,12 +8,12 @@
  * the clip's `duration` by a key of its last value (a cubic spline's last out-tangent flattened,
  * as the engine holds it), one with keys past it cut there (`animation-keys`), and a clip none of
  * whose channels is written — of events alone — keeps it on a channel of no node from 0 to its
- * end, which glTF's readers skip (`target.node` undefined: the compiler, three.js, Blender) and
- * whose last key the compiler keeps as the clip's length
- * (`asset-compiler-rust/src/compiler/tables/motion.rs`). Its events are the animation's
- * `extras.events`, `{ name, time }` with a window's `duration`, the layout the
- * compiler reads back into `Clip.events` (`asset-compiler-rust/src/compiler/tables/motion/events.rs`,
- * docs/compiler/clip-events.md); one the compiler would leave out is told (`animation-event`).
+ * end, which moves nothing (`target.node` undefined: glTF readers skip it) and whose last key the
+ * compiler keeps as the clip's length (`asset-compiler-rust/src/compiler/tables/motion.rs`). Its
+ * events are the animation's `extras.events`, `{ name, time }` with a window's `duration`, the
+ * layout the compiler reads back into `Clip.events`
+ * (`asset-compiler-rust/src/compiler/tables/motion/events.rs`, docs/compiler/clip-events.md); one
+ * the compiler would leave out is told (`animation-event`).
  */
 import {
   trackWidth,
@@ -174,7 +174,7 @@ function written(
 /** The channel that keeps a clip's length where none of its own is written: a translation of no
  *  node from 0 to the end `end` (at 0 alone for a clip of no length) — glTF's `target.node`
  *  undefined, which moves nothing: the compiler keeps its last key as the clip's length and makes
- *  no track of it, three.js and Blender skip it. */
+ *  no track of it, other glTF readers skip it. */
 function lengthChannel(context: ExportContext, inputs: Inputs, end: number | null): Made {
   const times = new Float32Array(end === null ? [0] : [0, end]),
     values = new Float32Array(times.length * 3)
