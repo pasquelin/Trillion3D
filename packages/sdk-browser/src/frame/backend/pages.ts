@@ -46,8 +46,10 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
   /** A frame's image: the page's, or the one a capture asks at its exact size. */
   const drawFrame = (camera: ViewCamera) => {
     // A frame asked while a capture draws aside draws nothing, its views drawn aside before the
-    // main one included: owed, drawn by the first frame after the capture (`captureDrawing`).
-    if (rt.capture.capturing) return void captureDrawing(rt.capture)
+    // main one included: owed, drawn by the first frame after the capture (`captureDrawing`). A
+    // closed or lost session's is refused as ever, by its image (`render.ts`).
+    if (rt.capture.capturing && !run.lost && !rt.context.signal?.aborted)
+      return void captureDrawing(rt.capture)
     // The frame's stamp, which the views drawn aside before the main one share (`ImageClock`).
     stampMainImage(rt)
     // The mirrored views of the planar reflections are drawn first: the main image reads the ones of its own camera.
