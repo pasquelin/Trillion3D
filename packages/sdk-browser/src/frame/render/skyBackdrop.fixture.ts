@@ -1,26 +1,30 @@
 // What the backdrop's tests run on: a runtime of what the backdrop reads, and pictures that load.
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { sessionHandle, sessionTag } from '../../gpu/core/sessionHandle.ts'
 import { resolveBackdrop } from '../../../../sdk-core/src/modules/sky/backdrop.ts'
 import { followSkyBackdrop } from './skyBackdrop.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
-/** A runtime of what the backdrop reads: the frame's number, its device, what is said. */
-export function backdropRuntime() {
+/** A runtime of what the backdrop reads: the frame's number, its device, what is said. `session`:
+ *  its device a session's handle on the kit's (`sessionHandle`), as a page's session draws on —
+ *  what the device's own programs compile, its frames wait for none of (`sharedGpuDevice`). */
+export function backdropRuntime({ session = false } = {}) {
   const gpu = gatedDevice(BACKEND)
+  const device = session ? sessionHandle(gpu.device, sessionTag(1)).device : gpu.device
   const said: string[] = []
   const run = { frame: 0 }
   const rt = {
     run,
-    gpu: { device: gpu.device },
+    gpu: { device },
     diag: { diagnosticFailure: (code: string) => said.push(code) },
   } as unknown as WebgpuPagesRuntime
   /** One image's look at the part of `fields`, or at none. */
   const follow = (fields: Record<string, unknown> | undefined) => {
     run.frame++
-    return followSkyBackdrop(rt, gpu.device, fields && resolveBackdrop(fields))
+    return followSkyBackdrop(rt, device, fields && resolveBackdrop(fields))
   }
-  return { rt, said, follow, ...gpu }
+  return { rt, said, follow, ...gpu, device }
 }
 
 /** A picture element, loading until `complete` is set. */

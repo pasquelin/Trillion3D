@@ -42,9 +42,8 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
  * `../../materials/live/`). A hidden backdrop (`visible` off) keeps its picture and does nothing
  * else; a texture disposed (`texture.dispose`) is let go until it is written again. Nothing is held,
  * nothing drawn, without a backdrop with a picture. Its pass's program holds the frames only before
- * the session's first image (`backdropPass`): a backdrop that appears after it is shown — and lights —
- * from the frame its program lands, the image keeping the background it had meanwhile, the view
- * drawn on (`skyBackdropPending`), never a frame held.
+ * the session's first image (`backdropPass`): one that appears after it shows and lights from the
+ * frame its program lands, the old background kept, the view drawn on (`skyBackdropPending`).
  */
 interface BackdropState {
   part?: BackdropPart
@@ -76,14 +75,9 @@ const states = new WeakMap<WebgpuPagesRuntime, BackdropState>()
 const marks = (mark: BackdropState['barred'], map: Texture) =>
   mark?.map === map && mark.version === map.version
 
-/** Whether the pass's program of `rt` holds the frames: before the session's first image. */
-const passOf = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
-  backdropPass(device, !!rt.run.initialLoad)
-
-/** A backdrop's state on `device`: the image's program asked or started at once (`passOf`), compiled
- *  while the picture goes up, and the disposals heard. */
-function newState(rt: WebgpuPagesRuntime, device: GPUDevice): BackdropState {
-  passOf(rt, device)
+/** A backdrop's state on `device`: its program made at once (`backdropPass`), disposals heard. */
+function newState(device: GPUDevice): BackdropState {
+  backdropPass(device)
   return {
     device,
     pass: backdropHolds(),
@@ -194,7 +188,7 @@ function turnOf(state: BackdropState, part: BackdropPart) {
  * Follows the backdrop part at the start of an image: its pictures held and built as its texture
  * moves, and what the image shows of the one held, which the sky light reads too — the same object
  * while it reads the same —, which it returns. None while no picture is built or its pass's program
- * has not landed (`passOf`), where it is refused or disposed, and while the backdrop is hidden; none
+ * has not landed (`backdropPass`), where it is refused or disposed, and while the backdrop is hidden; none
  * without a picture, what an earlier one held given back.
  */
 export function followSkyBackdrop(
@@ -207,13 +201,13 @@ export function followSkyBackdrop(
     if (state) dropBackdrop(rt, device, state)
     return undefined
   }
-  if (!state) states.set(rt, (state = newState(rt, device)))
+  if (!state) states.set(rt, (state = newState(device)))
   state.part = part
   hearDisposals(device, state)
   if (!backdropShown(part)) return (state.shown = undefined)
   const picture = pictureOf(rt, device, state, part.map)
   // Its program not landed: the image keeps the background it had, the light the sky it had.
-  if (!picture || !passOf(rt, device).ready) return (state.shown = undefined)
+  if (!picture || !backdropPass(device).ready) return (state.shown = undefined)
   const turn = turnOf(state, part),
     { intensity } = part.settings,
     { shown } = state
@@ -238,7 +232,7 @@ export function skyBackdropPending(rt: WebgpuPagesRuntime) {
   if (!part || !backdropShown(part) || marks(state.barred, part.map)) return false
   if (state.loading === part.map) return false
   const { held } = state
-  return !held || !quiet(state, held, part.map) || passOf(rt, state.device).pending
+  return !held || !quiet(state, held, part.map) || backdropPass(state.device).pending
 }
 
 /** Whether the sky module shows a backdrop: its light's programs are asked as soon as it appears,

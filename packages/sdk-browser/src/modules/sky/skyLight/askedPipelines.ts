@@ -4,31 +4,31 @@ import {
   preparedPipeline,
   type PreparedPipeline,
 } from '../../../lighting/deferred/fullscreen.ts'
+import { askedWhileLoading } from '../../../lighting/deferred/compileLedger.ts'
 import { madeOnce } from '../../../gpu/core/madeOnce.ts'
-
-/** A sky pipeline's hold: always, the frames held for it (`PreparedPipeline.ask`). */
-const ALWAYS = () => true
 
 /**
  * THE PIPELINES OF THE SKY LIGHT'S PASSES, each compiled at once, off the frame, its compilation's
- * failure handed to `failed`: a fullscreen draw into one colour target, and a compute stage over
- * one bind group. Known ahead, made ahead; arrived later, swapped in: one made while `held()` says
- * the session has not shown its first image is asked (`PreparedPipeline.ask`) — the first image
- * waits for it —, one made after it is started, no frame held: the light keeps the cube it had and
- * its capture owes the view frames while one compiles (`compiling`, `SkyLightCapture.owed`), its
- * new cube made from the frame it lands. `held` by default holds always (a session's own passes
- * name theirs).
+ * failure handed to `failed`: a fullscreen draw into one colour target, a compute stage over one
+ * bind group, or a stage made elsewhere (`compiled`, the clouds' tracing). Each is asked (the frames
+ * wait for it), unless `swaps`: known ahead, made ahead; arrived later, swapped in — one made before
+ * the session's first image is asked, the first image waiting for it, one made after it is started,
+ * no frame held (`askedWhileLoading`): the light keeps the cube it had and its capture owes the view
+ * frames while one compiles (`compiling`, `SkyLightCapture.owed`), its new cube made from the frame
+ * it lands. The sky light's capture swaps them; a planar reflection's and a reflection capture's ask
+ * them.
  */
 export function askedPipelines(
   device: GPUDevice,
   failed: (error: unknown) => void,
-  held: () => boolean = ALWAYS,
+  swaps = false,
 ) {
-  const made: PreparedPipeline<unknown>[] = []
+  /** The pipelines started after the first image. */
+  const started: PreparedPipeline<unknown>[] = []
   const compiled = <P extends PreparedPipeline<unknown>>(pipeline: P) => {
-    if (held()) pipeline.ask()
+    if (!swaps) pipeline.ask()
+    else if (askedWhileLoading(device, pipeline)) started.push(pipeline)
     pipeline.prepare().catch(failed)
-    made.push(pipeline)
     return pipeline
   }
   return {
@@ -58,9 +58,10 @@ export function askedPipelines(
         ),
       )
     },
-    /** Whether a pipeline made here still compiles, none refused counted (a refused one would keep
-     *  the view drawn for a cube that never comes). */
-    compiling: () => made.some((pipeline) => pipeline.pending),
+    compiled,
+    /** Whether a pipeline started here still compiles, none refused counted (a refused one would
+     *  keep the view drawn for a cube that never comes). One asked holds the frames itself. */
+    compiling: () => started.some((pipeline) => pipeline.pending),
   }
 }
 

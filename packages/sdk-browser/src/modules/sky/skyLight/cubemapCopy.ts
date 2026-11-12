@@ -15,9 +15,6 @@ export interface CubemapShared {
   readonly device: GPUDevice
   readonly failed: (error: unknown) => void
   readonly filters: FilterStage
-  /** Whether a pipeline made now holds the frames: before the session's first image
-   *  (`askedPipelines`). */
-  readonly held?: () => boolean
   /** Made when the first cubemap is captured (`cubemapPipelinesOf`). */
   pipelines?: CubemapPipelines
   copyBlock?: { for: SkyLightTargets; group: GPUBindGroup }
@@ -27,10 +24,10 @@ export interface CubemapShared {
   readonly landed: () => void
 }
 
-/** The copies' layouts and pipelines `shared` holds, made at the first ask, held or started as
- *  `held` says (`createCubemapPipelines`). */
+/** The copies' layouts and pipelines `shared` holds, made at the first ask
+ *  (`createCubemapPipelines`). */
 export const cubemapPipelinesOf = (shared: CubemapShared) =>
-  (shared.pipelines ??= createCubemapPipelines(shared.device, shared.failed, shared.held))
+  (shared.pipelines ??= createCubemapPipelines(shared.device, shared.failed))
 
 /** The capture of one cube: the source (`w` 0) or the blend's destination (`w` 1, `SetCubemapBlend`), each its own
  *  filtered cube and harmonics, captured in a frame of its own (they share the copy's block). */

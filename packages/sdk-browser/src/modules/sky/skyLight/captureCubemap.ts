@@ -62,9 +62,8 @@ export function createCubemapCapture(
   failed: (error: unknown) => void,
   filters: FilterStage,
   landed: () => void,
-  held?: () => boolean,
 ) {
-  const shared: CubemapShared = { device, failed, filters, held, words: createCopyWords(), landed }
+  const shared: CubemapShared = { device, failed, filters, words: createCopyWords(), landed }
   const [source, destination] = [newHolds(0, shared), newHolds(1, shared)]
   /** The fraction of the destination the lighting reads, clamped to 0 .. 1: `blend` of an unfinished or absent destination is 0. */
   let fraction = 0
