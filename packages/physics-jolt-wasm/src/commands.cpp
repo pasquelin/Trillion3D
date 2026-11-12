@@ -125,7 +125,7 @@ void runOnBody(const uint32_t *w, Slot &slot, uint32_t index) {
   BodyInterface &bodies = world.system->GetBodyInterfaceNoLock();
   switch (w[0]) {
     case REMOVE:
-      removeBody(index);
+      removeBody(index, (w[1] & REMOVE_WAKES) != 0);
       break;
     case TELEPORT:
       // A static body moved changes what stands still (`World::staticEpoch`).
@@ -208,7 +208,8 @@ uint32_t worldCommand(const uint32_t *w) {
 /// Runs a command that names one body by its slot (`namesBody`): false on an error, set.
 bool bodyCommand(const uint32_t *w) {
   World &world = trillion::world();
-  uint32_t op = w[0], index = w[1];
+  // REMOVE's slot word says too whether the body leaves for good (`REMOVE_WAKES`).
+  uint32_t op = w[0], index = op == REMOVE ? w[1] & ~REMOVE_WAKES : w[1];
   if (!namesBody(op)) return (world.error = BAD_COMMAND, false);
   if (index >= world.slots.size()) return (world.error = UNKNOWN_BODY, false);
   Slot &slot = world.slots[index];

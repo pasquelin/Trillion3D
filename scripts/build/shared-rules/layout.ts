@@ -199,6 +199,9 @@ enum Error : uint32_t { ${errors.join(', ')} };
 /// so a record naming a body that left is never read as the one that took its slot.
 constexpr uint32_t INDEX_MASK = ${layout.BODY_INDEX}u;
 
+/// Set on REMOVE's slot word when the body leaves the world for good (layout.ts REMOVE_WAKES).
+constexpr uint32_t REMOVE_WAKES = ${layout.REMOVE_WAKES}u;
+
 /// A query's miss and the id of no body (math constants.ts NO_INDEX).
 constexpr uint32_t MISS = ${NO_INDEX}u;
 

@@ -6,7 +6,7 @@
  */
 import { TAU } from '../../../math/src/constants.ts'
 
-export const PHYSICS_LAYOUT_VERSION = 30
+export const PHYSICS_LAYOUT_VERSION = 31
 
 /** Command opcodes, the first word of each command. */
 export const OP = {
@@ -250,6 +250,11 @@ export const FLAG = { sensor: 1, ccd: 2, events: 4, hidden: 8, asleep: 16, decor
  * then never read as the body that took its slot; the other commands name the slot alone.
  */
 export const BODY_INDEX = 0x00ffffff
+/** Set on REMOVE's slot word when the body leaves the world for good — its mesh taken out of the
+ *  scene, its `physics` taken away —: what rested on it asleep is woken, the bodies about its
+ *  bounds. Left out when it only leaves the simulation — a tile or a cell streamed out, debris
+ *  retired, the world closing —: what rests on it sleeps on as it stands, for its return. */
+export const REMOVE_WAKES = 0x80000000
 /** Where the generation starts in an engine id, and how many a slot counts before wrapping. */
 export const GENERATION_SHIFT = 24
 export const GENERATIONS = 128
