@@ -6,7 +6,8 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameTargetsAwaited, madePending } from '../prepare/targetGrant.ts'
 import { asidePending, swapAsideTargets } from '../prepare/targetsAside.ts'
 import { displayOwed } from '../prepare/displayMoving.ts'
-import { freshDisplay } from '../io/displayRead.ts'
+import { presentHeld } from './present.ts'
+import { owesPresent } from './slot.ts'
 import { deviceAnswering, targetsAwaitedOn } from './deviceAnswer.ts'
 import { NOISE_PHASE, unsettledMask } from './unsettled.ts'
 import { traceDrawnFrame, traceHeldOnAnswer } from '../../diagnostic/why/holdTrace.ts'
@@ -19,7 +20,6 @@ import { BECAUSE, DRAWN_BECAUSE, VERDICT } from '../../diagnostic/why/names.ts'
 import { isFinalImage } from '../render/finalImage.ts'
 import { lowestBit } from '../../../../math/src/scalar/bits.ts'
 import { isAsked } from '../../diagnostic/time/gpu/cadence.ts'
-import type { KeptComposition } from '../../lighting/deferred/deferred.ts'
 /**
  * What a held frame actually did, published as such.
  *
@@ -53,88 +53,6 @@ function recordHeldFrameWork(rt: WebgpuPagesRuntime, presented: boolean, submitM
   timing.rowFilled = true
   // The detailed sample describes an encoded frame; this one is not, and does not republish one.
   timing.cpuSample = undefined
-}
-
-/** Whether the main view is drawn and a view is placed at a rectangle of its canvas (`world.addView({ rect })`): that view's present draws over what the
- *  main view's took that frame, and keeps nothing of it the frame after (`presentOn`), so the main view presents at each frame, held or drawn. */
-export function placedOver({ active, main, persistent }: WebgpuPagesRuntime['views']) {
-  if (active !== main) return false
-  for (let at = 0; at < persistent.length; at++) if (!persistent[at]!.ownsCanvas) return true
-  return false
-}
-
-/** Whether the held image was presented again: nothing is shown while nothing is drawn yet, targets are not granted or hold no image yet (`freshDisplay`: granted
- *  while the frames were held, the canvas keeping the one it shows), or the image is withheld — till the view has loaded, or while a load blocks on slow streaming
- *  (`firstImage.ts`); nor while its canvas still shows it as it was presented, whole or at its rectangle (`holds`) — a view placed on the main canvas holds
- *  nothing there, and no view is placed over the main one (`placedOver`). */
-function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: boolean) {
-  const { run, gpu } = rt
-  const { presenter, displayTexture } = gpu,
-    [width, height] = gpu.displaySize,
-    at = rt.views.active.rect
-  if (
-    !presenter ||
-    !displayTexture ||
-    run.imageRevision <= 0 ||
-    run.imageWithheld ||
-    awaited ||
-    (presenter.holds(displayTexture, width, height, at) && !placedOver(rt.views))
-  )
-    return false
-  // An image for the canvas alone (`canvasOnly`) is composed onto it whole again, in one pass; else
-  // the display colour is made fresh (`freshDisplay`, none while the targets hold no image), copied.
-  const kept =
-    !at && !run.lost && gpu.composedDisplay === displayTexture ? gpu.canvasOnly : undefined
-  if (!kept && !freshDisplay(rt)) return false
-  // No image's: work outside the images, timed under its own label while the frame's time is read.
-  const encoder = device.createCommandEncoder({ label: 'Trillion3D held present' })
-  const { active, main } = rt.views
-  const presented = kept
-    ? composeKept(rt, encoder, kept)
-    : presenter.present(
-        encoder,
-        displayTexture,
-        width,
-        height,
-        at,
-        active === main || active.ownsCanvas,
-        active.frame,
-      )
-  device.queue.submit([encoder.finish()])
-  run.imageRevision++
-  return presented
-}
-
-/** The image `kept` composed onto the whole canvas, the tone table baked again first in the grade
- *  its view drew it in (`WebgpuView.toneDrawn`, as `freshDisplay` does): the canvas holds it. */
-function composeKept(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder, kept: KeptComposition) {
-  const { gpu } = rt,
-    [width, height] = gpu.displaySize,
-    grade = rt.views.active.toneDrawn
-  if (grade) gpu.deferred!.toneLut.encode(encoder, grade.values, grade.rank)
-  gpu.deferred!.recompose(encoder, gpu.displayView!, kept, gpu.presenter!.targetView(width, height))
-  gpu.presenter!.composed(gpu.displayTexture!, width, height)
-  return true
-}
-
-/**
- * A PACED IMAGE IS PUT ON THE CANVAS AT ITS SLOT. At each tick the loop reads, `at`, where the pace
- * spaces the frames (`ScaleControl.presentsAfter`), the main image the loop draws goes on the canvas
- * `ceil(spacing) − 1` ticks later, never with its frame (`../render/encoder.ts` `waitsForSlot`):
- * shown a refresh later whether its work ends a refresh before or within that one, as the
- * reference's pacer presents at the frame's start and its interval. Never past the next frame's
- * tick: the device runs its work in the order submitted, and a present behind the next frame's work
- * would wait for it; work past the slot is shown as it ends. A tick the loop leaves out (`skips`)
- * puts the image owed on the canvas once due (`presentDue`); a tick it draws puts one still owed on
- * it first (its due tick, a tick lost, a hidden page), then dates its own (`presentFrom`) where the
- * images go at their `slot`, not under a view placed over the canvas; as a held frame presents. */
-export function presentAtSlot(rt: WebgpuPagesRuntime, at: number, skips: boolean, slot: boolean) {
-  const { run, gpu } = rt
-  if (Number.isFinite(run.presentDue) && (!skips || run.presentDue <= at)) {
-    run.presentDue = NaN
-    if (gpu.device && !run.lost) presentHeld(rt, gpu.device, frameTargetsAwaited(rt))
-  }
-  if (!skips) run.presentFrom = slot ? at : NaN
 }
 
 /** Why a drawn view is drawn again although nothing in it is unsettled (`BECAUSE`): its hold never
@@ -259,8 +177,9 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
   recordHeld(rt, verdict)
   // Whether this held frame is an image of the view's number is `advanceImageNumber`'s rule (`imageNumber.ts`), applied by the frame entry.
+  // An image owed at its slot goes on the canvas there, never earlier (`slot.ts`).
   const start = cpuNow()
-  const presented = presentHeld(rt, device, awaited)
+  const presented = !owesPresent(rt) && presentHeld(rt, device, awaited)
   recordHeldFrameWork(rt, presented, msSince(start))
   return true
 }

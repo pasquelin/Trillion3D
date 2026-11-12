@@ -703,7 +703,7 @@ function composePasses(composerOf: () => Composer, uniform: DeferredView, state:
     },
     /** What `compose` keeps of an image for the canvas alone, read through `own`, composing nothing
      *  now: the canvas is taken later and the image composed onto it then (`recompose`) — a paced
-     *  image, at its slot (`frame/loop/hold.ts` `presentAtSlot`). */
+     *  image, at its slot (`frame/loop/slot.ts` `presentAtSlot`). */
     keep(
       encoder: GPUCommandEncoder,
       clear: GPUColor,

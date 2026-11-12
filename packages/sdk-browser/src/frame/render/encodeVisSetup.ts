@@ -15,7 +15,8 @@ import { writeWebgpuVisibilityUniforms } from '../../visibility/passes/uniforms.
 import { binningSteps, writeBinOptions } from '../../visibility/passes/binning.ts'
 import { RASTER_PASS_MAIN, RASTER_PASS_POST } from '../../visibility/raster/contract.ts'
 import { skyLightSubmitted } from './encodeSkyLight.ts'
-import { imagePart, submitColorCopy, withRenderEncoder } from './encoder.ts'
+import { imagePart, withRenderEncoder } from './encoder.ts'
+import { afterImage, sendImage } from '../loop/slot.ts'
 import { encodeSurfaceLighting } from './surfaceLighting.ts'
 import type { GpuRasterInput } from '../../visibility/raster/types.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -56,11 +57,12 @@ export function encodeEmptySurfaces(
     EMPTY.colorAttachments = surfaceColorAttachments(gpu.surfaces!)
     encoder.beginRenderPass(EMPTY).end()
     const presented = encodeSurfaceLighting(rt, device, encoder, cam)
-    // An image cut at its fills is submitted from its last part (`imageCut.ts`).
-    submitColorCopy(rt, device, imagePart(rt, encoder), height, width, presented)
+    // An image cut at its fills is submitted from its last part (`imageCut.ts`), held behind the
+    // last image's present where its frame was drawn before that slot (`../loop/slot.ts`).
+    sendImage(rt, device, imagePart(rt, encoder), height, width, presented)
   })
-  // A captured scene that is due is drawn between this image and the next.
-  skyLightSubmitted(rt)
+  // A captured scene that is due is drawn between this image and the next, once this one is sent.
+  afterImage(rt, skyLightSubmitted)
   return run.blendSubmittedTriangles
 }
 
