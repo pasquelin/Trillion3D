@@ -14,8 +14,9 @@ export type RagdollActName = keyof typeof RAGDOLL_ACT
 /** What an act is about: a way across the ground (`'way'`: toward a point or an object, along a
  *  way, or one of its own), a point (`'point'`), a way in the world (`'push'`: along a way, or
  *  toward a point or an object), the same or straight up with none (`'up'`), the part it is on
- *  (`'part'`), the side it is asked of (`'side'`). */
-export type RagdollActTake = 'way' | 'point' | 'push' | 'up' | 'part' | 'side'
+ *  (`'part'`), that part's twin of the other side too (`'twin'`), the side it is asked of
+ *  (`'side'`). */
+export type RagdollActTake = 'way' | 'point' | 'push' | 'up' | 'part' | 'twin' | 'side'
 
 /** One act of `RAGDOLL_ACTS`. */
 export interface RagdollActSpec {
@@ -119,29 +120,30 @@ export const RAGDOLL_ACTS = {
   },
   force: {
     summary:
-      'Pushes a part by a share of its weight, along a way or toward a point: on its feet, it leans into the push.',
+      'Pushes a part — its twin too, when asked — by a share of its weight, along a way or toward a point: on its feet, it leans into the push.',
     lasts: 'held',
-    takes: ['push', 'part'],
+    takes: ['push', 'part', 'twin'],
     value: value('the force, in multiples of its weight', [0.3, 0, 20]),
   },
   yank: {
-    summary: 'Jerks a part toward a point or along a way for a moment, the limb giving.',
+    summary:
+      'Jerks a part — its twin too, when asked — toward a point or along a way for a moment, the limb giving.',
     lasts: 'once',
-    takes: ['push', 'part'],
+    takes: ['push', 'part', 'twin'],
     value: speed('the speed the part is drawn at', 1, 40),
   },
   drag: {
     summary:
-      'Draws a part toward a point or along a way by a rope it reels in: the body follows, on its feet or along the ground.',
+      'Draws a part — its twin too, when asked: both wrists, both ankles — toward a point or along a way by a rope it reels in: the body follows, on its feet or along the ground.',
     lasts: 'held',
-    takes: ['push', 'part'],
+    takes: ['push', 'part', 'twin'],
     value: speed('the speed the part is drawn at', 1.5, 40),
   },
   lift: {
     summary:
-      'Lifts it by a part toward a point or along a way, up by `pull.lift` with neither: off its feet it hangs, neither landed nor braced.',
+      'Lifts it by a part — its twin too, when asked — toward a point or along a way, up by `pull.lift` with neither: off its feet it hangs, neither landed nor braced; at no speed its rope holds the part where it is, a body pinned.',
     lasts: 'held',
-    takes: ['up', 'part'],
+    takes: ['up', 'part', 'twin'],
     value: speed('the speed the part is lifted at', 1, 40),
   },
   blast: {
@@ -234,6 +236,12 @@ export const RAGDOLL_ACTS = {
       'Brings its free hands to the front of a part of its own body — its chest with none named — and holds them there: its heart, its throat, a wound.',
     lasts: 'held',
     takes: ['part', 'side'],
+  },
+  strike: {
+    summary:
+      'Throws its free hands — one, when a side is asked — at a point, an object or along a way, its weight behind them, and brings them back: a punch, a shove with both hands.',
+    lasts: 'once',
+    takes: ['push', 'side'],
   },
 } as const satisfies Record<RagdollActName, RagdollActSpec>
 

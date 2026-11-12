@@ -156,8 +156,9 @@ export type RagdollSetting = (typeof RAGDOLL_SETTINGS)[number]
  * page adds to the world between a part and what it holds (`joint.fixed(ragdoll.part(…), object)`),
  * which no ragdoll can add itself: `perform` refuses the row. `'act'`: an act of `Ragdoll.act`,
  * its options the row's params — `weight`; `toward`, a way across the ground from where the body
- * stands; `at`, a point; `role` and `side`, the part it is on, `side` alone the side it is asked
- * of; the param `value` names, the act's own number —, a way of its own for `random`, about the
+ * stands; `at`, a point; `role` and `side`, the part it is on — `twin` 1, its twin of the other
+ * side too —, `side` alone the side it is asked of; the param `value` names, the act's own number
+ * —, a way of its own for `random`, about the
  * object its scene holds for `object`. `'tuning'`: a group of `Ragdoll.tuning`, its values the
  * row's params.
  */
@@ -197,7 +198,9 @@ export const RAGDOLL_TRIGGERS = [
  * flight of `steps` stairs going down in front of it from the landing it stands on, each `rise`
  * heights lower and `run` legs deep, the first's edge `ahead` legs in front of its soles' front;
  * a fixed bar across its way to take hold of, `up` heights above the point under its pelvis a
- * leg down and `front` heights ahead of it (the row's param `at`).
+ * leg down and `front` heights ahead of it (the row's param `at`); water, its surface `up` heights
+ * above that point (the row's param `at`): nothing of the scene's bears the body up, its row's
+ * act does.
  */
 export type RagdollNeed =
   | { readonly kind: 'floor' }
@@ -215,6 +218,7 @@ export type RagdollNeed =
       readonly ahead: number
     }
   | { readonly kind: 'bar'; readonly up: number; readonly front: number }
+  | { readonly kind: 'water'; readonly up: number }
 /** Every kind of thing a row's scene holds. */
 export const RAGDOLL_NEEDS = [
   'floor',
@@ -226,6 +230,7 @@ export const RAGDOLL_NEEDS = [
   'drop',
   'stairs',
   'bar',
+  'water',
 ] as const
 
 /**
@@ -959,7 +964,7 @@ export const RAGDOLL_BEHAVIOURS = [
     id: 'holdBar',
     family: 'arms',
     summary:
-      'Takes hold of a bar with both hands, each laid on it where its arm meets it, and grips: a rail, a pole, handlebars.',
+      'Takes hold of a bar over its head with both hands, each laid on it where its arm meets it, and grips: a pull-up bar, a bus’s rail, a branch.',
     trigger: { kind: 'call', method: 'grab' },
     params: {
       at: point(0, 1.01, 0.148),
@@ -1284,6 +1289,28 @@ export const RAGDOLL_BEHAVIOURS = [
     },
   ),
   acted(
+    'braceForImpact',
+    'reaction',
+    'guard',
+    'Holds its guard toward an object and follows it as it comes: braced for what is thrown at it.',
+    {
+      object: true,
+      needs: THING,
+    },
+  ),
+  acted(
+    'injuredOnGround',
+    'reaction',
+    'clutch',
+    'Lying wounded, brings its hands to its wound and holds them there.',
+    {
+      params: { ...SHARE, ...on('chest') },
+      from: 'lying',
+      reflexes: STAYS,
+      ends: 'fallen',
+    },
+  ),
+  acted(
     'force',
     'force',
     'force',
@@ -1328,6 +1355,73 @@ export const RAGDOLL_BEHAVIOURS = [
       value: 'speed',
       params: { ...SHARE, ...on('chest'), speed: amount('lift') },
       tuning: ['pull'],
+      ends: 'hanging',
+      within: 3,
+    },
+  ),
+  acted(
+    'hangFoot',
+    'attach',
+    'lift',
+    'Hauls it up by a leg to a point above: it goes over and hangs head down, a body in a snare.',
+    {
+      value: 'speed',
+      params: { ...SHARE, ...on('calf'), at: point(0, 1.6, 0), speed: amount('lift') },
+      tuning: ['pull'],
+      events: ['lostBalance'],
+      ends: 'hanging',
+      within: 5,
+    },
+  ),
+  acted(
+    'hangWrists',
+    'attach',
+    'lift',
+    'Hauls it up by both wrists to a point above: it hangs at arm’s length, its feet off the ground.',
+    {
+      value: 'speed',
+      params: {
+        ...SHARE,
+        ...on('hand'),
+        twin: option(1, [0, 1]),
+        at: point(0, 1.5, 0),
+        speed: amount('lift'),
+      },
+      tuning: ['pull'],
+      events: ['lostBalance'],
+      ends: 'hanging',
+      within: 5,
+    },
+  ),
+  acted(
+    'bound',
+    'attach',
+    'drag',
+    'Ties both wrists to a point: its hands drawn together there and held; thrown, it goes no further than its arms let it.',
+    {
+      value: 'speed',
+      params: {
+        ...SHARE,
+        ...on('hand'),
+        twin: option(1, [0, 1]),
+        at: point(0, 0.6, 0.2),
+        speed: amount('drag'),
+      },
+      tuning: ['pull'],
+      within: 3,
+    },
+  ),
+  acted(
+    'pinned',
+    'attach',
+    'lift',
+    'Pins a part where it is, a rope to a point reeled at no speed — an arrow through it, a nail, a hook —: thrown, the body goes nowhere and hangs from it.',
+    {
+      value: 'speed',
+      params: { ...SHARE, ...on('chest'), at: point(0, 0.73, 0), speed: amount('lift', 0) },
+      tuning: ['pull'],
+      stimulus: FELL,
+      events: ['lostBalance'],
       ends: 'hanging',
       within: 3,
     },
@@ -1379,6 +1473,7 @@ export const RAGDOLL_BEHAVIOURS = [
       value: 'lift',
       params: { ...SHARE, at: point(0, 1.2, 0), lift: amount('afloat') },
       tuning: ['water', 'weightless'],
+      needs: [{ kind: 'floor' }, { kind: 'water', up: 1.2 }],
       ends: 'floating',
       within: 3,
     },
@@ -1393,8 +1488,28 @@ export const RAGDOLL_BEHAVIOURS = [
       params: { ...SHARE, at: point(0, 3, 0), lift: amount('afloat', 0.9) },
       tuning: ['water', 'weightless'],
       from: 'falling',
-      needs: DROP,
+      needs: [...DROP, { kind: 'water', up: 3 }],
       ends: 'floating',
+    },
+  ),
+  acted(
+    'strike',
+    'arms',
+    'strike',
+    'Throws a fist at a point, its weight behind it, and brings it back: a punch; with both hands, a shove.',
+    {
+      params: { ...SHARE, at: point(0, 0.78, 0.4), side: option(1, [-1, 0, 1]) },
+      tuning: ['strike'],
+    },
+  ),
+  acted(
+    'shoveOther',
+    'arms',
+    'strike',
+    'Shoves what stands before it with both hands, its weight behind them: another body, a door.',
+    {
+      params: { ...SHARE, at: point(0, 0.75, 0.4), side: option(0, [-1, 0, 1]) },
+      tuning: ['strike'],
     },
   ),
   acted(
@@ -1514,6 +1629,22 @@ export const RAGDOLL_BEHAVIOURS = [
       within: 3,
     },
   ),
+  {
+    id: 'landJump',
+    family: 'fall',
+    summary:
+      'Lands on its feet from a drop its legs take — a step down, a kerb, a low wall jumped off —, its knees giving, and keeps its balance; from higher, its balance is lost in the air and it falls.',
+    trigger: { kind: 'tuning', group: 'fall' },
+    params: RAGDOLL_TUNING.fall,
+    tuning: ['fall', 'step'],
+    from: 'falling',
+    needs: [{ kind: 'floor' }, { kind: 'drop', height: 0.15 }],
+    reflexes: {},
+    stimulus: NOTHING,
+    events: [],
+    ends: 'standing',
+    within: 2,
+  },
   {
     id: 'stiffness',
     family: 'config',

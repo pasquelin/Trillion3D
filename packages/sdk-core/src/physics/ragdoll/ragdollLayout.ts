@@ -254,8 +254,17 @@ export const RAGDOLL_ACT = {
   afloat: 28,
   guard: 29,
   clutch: 30,
+  strike: 31,
 } as const
 /** The bits of RAGDOLL_ACT's `flags`: whether the act is set (unset: let go); the left side, the
- *  right one; whether `x, y, z` is a point rather than a way; and whether its way is its own,
- *  changing by itself. */
-export const RAGDOLL_ACT_FLAG = { on: 1, left: 2, right: 4, point: 8, random: 16 } as const
+ *  right one; whether `x, y, z` is a point rather than a way; whether its way is its own,
+ *  changing by itself; and whether it is on its part's twin too, the same part of the other
+ *  side. */
+export const RAGDOLL_ACT_FLAG = {
+  on: 1,
+  left: 2,
+  right: 4,
+  point: 8,
+  random: 16,
+  twin: 32,
+} as const

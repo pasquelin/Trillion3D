@@ -268,6 +268,10 @@ export const RAGDOLL_TUNING = {
       0.01 / RAGDOLL_REFERENCE_BODY.leg,
       0.5 / RAGDOLL_REFERENCE_BODY.leg,
     ),
+    /** The highest drop it lands on its feet: off the ground, its balance is lost once no foot
+     *  has been down for longer than a fall from that height lasts — a step down, a kerb, a low
+     *  wall jumped off are landed, its legs giving; 0 loses it as soon as a hop is past. */
+    land: legs(0.5, 0, 3),
   },
   /** Its muscles' own spring, whatever drives them. */
   muscle: {
@@ -472,6 +476,15 @@ export const RAGDOLL_TUNING = {
     /** What slows it, kg/m³: 1000 water, some 1700 mud — each part under the surface is slowed
      *  as its side's area and the square of its speed through it. */
     density: density(1000, 0, 20000),
+  },
+  /** `act('strike')`: a hand thrown at a point. */
+  strike: {
+    /** How long the blow lasts, out and back: a jab's 0.3 to 0.5 s. */
+    time: seconds(0.4, 0.1, 3),
+    /** The striking arm's muscle, a multiple of the page's: what throws the hand. */
+    tone: ratio(6, 0, 40),
+    /** How far its weight goes behind the blow. */
+    lean: legs(0.06, 0, 0.5),
   },
 } as const satisfies Record<string, Record<string, RagdollTuningSpec>>
 
