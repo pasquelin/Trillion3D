@@ -60,11 +60,13 @@ struct Channel {
     values: Vec<f32>,
 }
 
-/// A clip as every reader takes it (`channels`): its channels that move a node, and its last key
-/// over every channel — glTF's length of it, one of no node included (a clip of events alone).
+/// A clip as every reader takes it (`channels`): its channels that move a node, their last key
+/// (`played`), and its last key over every channel — glTF's length of it, one of no node included
+/// (a clip of events alone).
 #[derive(Default)]
 struct Channels {
     moving: Vec<Channel>,
+    played: f32,
     last: f32,
 }
 
@@ -163,13 +165,9 @@ pub(super) fn animation_table(
                 .collect();
             let mut clip = json!({"name": name_of(animation), "channels": tabled});
             // The clip's length as the table writes a key (`short`) and the loader reads it
-            // (`clipsOf`): the last key of its channels, or a `"length"` where one of no node
-            // outlasts them.
+            // (`clipsOf`), written as `"length"` where a channel of no node outlasts the rest.
             let length = short(read.last).as_f64().unwrap_or(0.0);
-            let played = (read.moving.iter())
-                .filter_map(|channel| channel.times.last().copied())
-                .fold(0.0, f32::max);
-            if read.last > played {
+            if read.last > read.played {
                 clip["length"] = json!(length);
             }
             let events = events::clip_events(animation, rank, length, ignored);
@@ -182,8 +180,9 @@ pub(super) fn animation_table(
 }
 
 /// The channels of `animation` that move a node of the document's `nodes`, in its order, each
-/// read once from its sampler (`clip_channel`), and the last key of all its channels, one of no
-/// node included (`last_key`): the one reading of a clip, the animation table's and the banks'.
+/// read once from its sampler (`clip_channel`), their last key, and the last key of all its
+/// channels, one of no node included (`last_key`): the one reading of a clip, the tables' and the
+/// banks'.
 fn channels(g: &Value, bin: &[u8], animation: &Value, nodes: usize) -> Result<Channels> {
     let samplers = values(animation, "samplers")?;
     let mut read = Channels::default();
@@ -198,6 +197,7 @@ fn channels(g: &Value, bin: &[u8], animation: &Value, nodes: usize) -> Result<Ch
         };
         let one = clip_channel(g, bin, samplers, channel, target, nodes)?;
         if let Some(&last) = one.times.last() {
+            read.played = read.played.max(last);
             read.last = read.last.max(last);
         }
         read.moving.push(one);
