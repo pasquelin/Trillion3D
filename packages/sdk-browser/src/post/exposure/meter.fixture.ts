@@ -12,7 +12,14 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import type { SceneChain } from '../filters/sceneChain.ts'
 import { METER_PARAMS, METER_WORDS, WEIGHT_ONE } from './meterLayout.ts'
 import { luminanceReading, writeMeterParams } from './meterParams.ts'
-import { meterWriter, startingRun, type MeterInput } from './meterRun.ts'
+import {
+  meterNote,
+  meterWriter,
+  noteImage,
+  startingRun,
+  takeNote,
+  type MeterInput,
+} from './meterRun.ts'
 import { ADAPT_WGSL } from './meterWgsl.ts'
 
 export const AT = METER_PARAMS.at
@@ -94,7 +101,16 @@ export function writerOver(settings: ExposureValues) {
   const device = {
     queue: { writeBuffer: (_: unknown, __: number, data: Float32Array) => sent.push(data.slice()) },
   } as unknown as GPUDevice
-  const write = meterWriter(device, {} as GPUBuffer, startingRun())
+  const run = startingRun(),
+    note = meterNote(),
+    writer = meterWriter(device, {} as GPUBuffer, run)
+  /** An image written, then submitted: the meter notes it (`noteImage`). */
+  const write = (input: MeterInput) => {
+    const rows = writer(input)
+    takeNote(note, input)
+    noteImage(run, note)
+    return rows
+  }
   const image = (clock: number, cut: number | undefined = 0, over = settings): MeterInput => ({
     image: {} as GPUTextureView,
     scene: {} as SceneChain,

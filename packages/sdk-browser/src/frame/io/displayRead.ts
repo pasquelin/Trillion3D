@@ -4,23 +4,33 @@ import { viewGpu } from '../backend/state/view.ts'
 import type { ComposeSource } from '../../lighting/deferred/deferred.ts'
 import type { ComposedImage } from '../../lighting/deferred/program.ts'
 import type { CanvasImage } from '../../gpu/core/canvasRecord.ts'
+import { EXPOSURE_AT } from '../../post/exposure/frame.ts'
 
-/** What of a view's GPU share says which display holds its image (`freshDisplay`). */
+/** What of a view's GPU share says which display holds its image, and the exposure it was shown at
+ *  (`freshDisplay`). */
 type DisplayShare = Pick<
   WebgpuPagesRuntime['gpu'],
-  'displayTexture' | 'composedDisplay' | 'canvasOnly' | 'displayView' | 'shownDisplay'
+  'displayTexture' | 'composedDisplay' | 'canvasOnly' | 'displayView' | 'shownDisplay' | 'exposure'
 >
 
 /**
  * Makes the display texture the image last shown before a reader copies it or the canvas is given
  * it again. An image composed straight onto the canvas (`canvasOnly`) left it behind: it is
- * composed once more from what its record holds (`composingOnCanvas`) — the image it read, its size
- * words —, into the display texture alone — no scene pass runs, so no history, clock or frame
- * number moves and the pixels are those the canvas got, a frame of the view dropped since
- * (`abandonFrameEncoder`) having written none. What it does not hold are the words the session's
- * lighting keeps for every view, the exposure among them, as the last image encoded wrote them:
- * the view's own while no other view draws between its images — one placed on its canvas makes it
- * write its display (`placedOver`). Returns whether the display texture holds an image — a fact of the
+ * composed once more into the display texture alone — no scene pass runs, so no history, clock or
+ * frame number moves —, from what the composition reads that a frame of the view dropped since
+ * (`abandonFrameEncoder`) may have rewritten, put back as that image read it: the image and its size
+ * words, from its record (`composingOnCanvas`); the tone table, baked again as the last bake
+ * submitted left it where one was dropped with its frame since (`ToneLut.restore`) — another view's
+ * grade where one drew between —; the scale the exposure showed it at, from the view's meter
+ * (`ExposureMeter.reshow`) — the one the GPU measured on it, not the CPU's guess a frame encoded
+ * after it wrote. The rest is as the last image encoded wrote it, through the queue: the words the
+ * session's lighting keeps for every view — the display curve's rank, the raw output, the
+ * sharpening, the alpha — and the finishing's uniform — its settings, the vignette, the image number
+ * the dither and the grain follow. They are the view's own image's while no frame of it was dropped
+ * since and no other view drew between its images (one placed on its canvas makes it write its
+ * display, `placedOver`); a frame dropped leaves its own there, the same in a view whose settings
+ * did not move but for the dither's and the grain's pattern, which follow the image's number.
+ * Returns whether the display texture holds an image — a fact of the
  * display, what was last submitted into it (`displaySubmitted`), which a frame dropped leaves as it
  * was: targets just made hold none until an image composed for them is submitted — the device
  * granted them while the frames were held —, and are never presented, the canvas keeping the image
@@ -36,7 +46,9 @@ export function freshDisplay(
   const { canvasOnly: kept, displayView } = gpu
   if (!gpu.displayTexture || gpu.composedDisplay !== gpu.displayTexture) return false
   if (!kept || !device || !deferred || !displayView || run.lost) return true
+  deferred.toneLut.restore()
   const encoder = device.createCommandEncoder({ label: 'Trillion3D display colour' })
+  gpu.exposure?.reshow(encoder, deferred.uniform, EXPOSURE_AT)
   deferred.compose(
     encoder,
     displayView,

@@ -6,12 +6,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { SceneChain } from '../filters/sceneChain.ts'
-import { EXPOSURE_AT } from './frame.ts'
+import { EXPOSURE_AT, exposureChanged } from './frame.ts'
 import { EXPOSURE_BYTES, SCALES_AT, SHOWN_AT } from './meterLayout.ts'
 import { meterPrograms } from './meterPrograms.ts'
 import { createTaaFrameState } from '../taa/frameState.ts'
+import { dropSubmitted } from '../../gpu/core/frameRetire.ts'
 import { AT, within } from './meter.fixture.ts'
-import { image, metersOf, readyDevice, viewOf } from './exposureFrame.fixture.ts'
+import { encodedImage, image, metersOf, readyDevice, viewOf } from './exposureFrame.fixture.ts'
 
 test('the exposure adapts on the world’s clock: a world held still moves it by none, slow motion by its own seconds', async () => {
   const { device, buffers } = await readyDevice()
@@ -192,6 +193,25 @@ test('a measuring image rewrites the exposure buffer: the held exposure after it
     held + 1,
     'the update rewrote the buffer: the held words go up again',
   )
+})
+
+test('an image dropped tells the meter nothing: the next moves by the world’s seconds since the last that ran, and the settings it never showed draw the view again', async () => {
+  const { device, buffers } = await readyDevice()
+  let world = 0
+  const rt = viewOf(device, { worldClock: () => world })
+  const speeds = () => metersOf(buffers).uniform()[AT.speeds + 3]
+  image(rt, device, 0)
+  assert.equal(exposureChanged(rt), false, 'at rest on its settings')
+  world = 0.016
+  Object.assign(rt.context, { localExposureMiddleGreyBias: 1 })
+  const dropped = device.createCommandEncoder()
+  encodedImage(rt, device, dropped, 16)
+  dropSubmitted(dropped)
+  assert.equal(exposureChanged(rt), true, 'its settings never shown: drawn again')
+  world = 0.032
+  image(rt, device, 32)
+  within(speeds(), 0.032, 1e-6, 'the seconds since the image that ran')
+  assert.equal(exposureChanged(rt), false, 'shown now')
 })
 
 test('leaving the basic method forgets the groups over its grid: none holds its texture, a return makes them again', async () => {
