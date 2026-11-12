@@ -122,7 +122,10 @@ test('the pipelines of the modes a layer brings are compiled before it joins, wi
   assert.equal(calls.render, 0, 'no frame made one')
 })
 
-test('a layer that has not joined holds no frame for the other programs: they compile what it reaches with no frame waiting, and its widening settles once they did', async () => {
+/** The blend programs of a normal item, and the second program, the one the frames of other lights
+ *  draw with, made; from then on the device answers each compile when the test lets it
+ *  (`waiting`). `next`: a layer of the multiply mode about to join. */
+async function twoPrograms() {
   const mount = mountDevice()
   const key = { ...FULL_CONTRACT, narrow: true, unshadowed: true, rectless: true }
   const { blendPipelines } = await createWebgpuBlendPipelines(
@@ -134,17 +137,20 @@ test('a layer that has not joined holds no frame for the other programs: they co
     false,
     { lit: { precompile: true, key } },
   )
-  // A second program, the one the frames of other lights draw with.
   blendPipelines.lit(FULL_CONTRACT, true)
   await settled()
   const other = blendPipelines.lit(FULL_CONTRACT, true)!
-  // From now on the device answers each compile when the test lets it.
   const waiting: (() => void)[] = []
   const compile = mount.device.createRenderPipelineAsync.bind(mount.device)
   mount.device.createRenderPipelineAsync = (descriptor) =>
     new Promise<GPURenderPipeline>((made) => waiting.push(() => made(compile(descriptor))))
   const variants = [variantOfBlend('multiply', 'unlit')]
   const next = { variants, responsive: false, refracts: false, chromatic: false, filtered: false }
+  return { mount, blendPipelines, other, waiting, next }
+}
+
+test('a layer that has not joined holds no frame for the other programs: they compile what it reaches with no frame waiting, and its widening settles once they did', async () => {
+  const { mount, blendPipelines, other, waiting, next } = await twoPrograms()
   let joined = false
   const widening = blendPipelines.prepare(next).then(() => (joined = true))
   for (let round = 0; round < 20 && !joined; round++) {
@@ -158,6 +164,27 @@ test('a layer that has not joined holds no frame for the other programs: they co
   for (const cull of [0, 1, 2])
     assert.ok(other.at(first('multiply') + cull, false), 'the other program found it made')
   assert.equal(mount.renderPipelines.length, made, 'compiled before the layer could join')
+})
+
+// Two layers of one source joining at once — a mesh of two primitives given one blended material —
+// widen the same scope: the first to land tells the other programs (`announce`), and the second,
+// which has nothing new to tell, joins once those compiles landed too. Before, it joined at once,
+// and a change of the lights' key had its first image draw it with a program lacking its mode.
+test('two layers joining at once both wait for the other programs: the second, told nothing new, joins once the compiles the first told them of landed', async () => {
+  const { blendPipelines, other, waiting, next } = await twoPrograms()
+  // Whether the other program held the layers' mode, each cull, when each layer could join.
+  const found: boolean[] = []
+  const joins = [0, 1].map(() =>
+    blendPipelines.prepare(next).then(() => {
+      found.push([0, 1, 2].every((cull) => !!other.at(first('multiply') + cull, false)))
+    }),
+  )
+  for (let round = 0; round < 20 && found.length < 2; round++) {
+    for (const land of waiting.splice(0)) land()
+    await settled()
+  }
+  await Promise.all(joins)
+  assert.deepEqual(found, [true, true], 'neither joined before the other program compiled its mode')
 })
 
 test('the project switch picks the transparents’ text once: none of the plane’s code without it, every pipeline’s with it, one set', async () => {
