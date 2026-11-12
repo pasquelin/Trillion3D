@@ -838,7 +838,7 @@ function updateImage(
 }
 
 /** Whether a placement is captured: ready to draw and wearing whole textures (`texturesPending`); counts the objects held back for their textures, each once however many pages ask. The classes the capture shades with (`cards`) are
- *  asked with the frames waiting for them, so no image is drawn, nor a card captured, while one compiles: no gate of its own. */
+ *  waited on by the image's update itself (`CardShading.ready`, `capture/cardClasses.ts`), swapped in with no frame held, so no card is captured while one compiles: no gate of its own. */
 function captureGate(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
   const held = new Set<Parameters<CardRaster['ready']>[0]>()
   const counters = rt.vis.textures?.counters

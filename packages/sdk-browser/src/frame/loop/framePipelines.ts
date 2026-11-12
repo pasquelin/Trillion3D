@@ -62,7 +62,9 @@ const layerOwed = (rt: WebgpuPagesRuntime) =>
  * (`withEmissiveAo`) alone (`layeredReady`) — before the session's first image the frames wait for
  * them; after it the images go on with the set in place, without the layer, each landing drawing
  * the view again (`programLanded`) —, which replaces the set at the first frame entry that finds
- * them all compiled. Nothing is read or allocated while nothing moved.
+ * them all compiled. Nothing is read or allocated while nothing moved. The twins the surface
+ * cache's capture shades with (`cards`) are its own to swap in, none asked here
+ * (`../../lighting/surfaceCache/capture/cardClasses.ts`).
  */
 function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt,
@@ -93,12 +95,6 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
     for (const key of census.keys) classes.of(key).ask()
     asked.set(census, classes)
   }
-  // The capture of the surface cache's cards shades with its own twin (`cards`): the classes it
-  // dispatches (`CardImage.classKeys`, the present ones) are asked once a cache stands.
-  if (rt.surfaceCache) {
-    const cards = vis.shadeClasses!.cards()
-    for (const key of presentClassKeys(vis.cardClasses)) cards.of(key).ask()
-  }
 }
 
 /** Whether every class of the census, and every displaced class of the scene, is compiled in the set
@@ -123,8 +119,8 @@ const cardsStarted = new WeakMap<ShadeCensus, { cards: ShadeClasses; revision: n
  *  every class of the census before the cache stands, where the scene carries cards
  *  (`sceneHoldsCards`) and the options demand the cache — the bounce's probes read it at their hits
  *  (`demandSurfaceCache`) —, of the set the frames switch to (`askShadeClasses`): the cache's first
- *  capture finds them made, and its entry's ask holds no frame. Once a census and a set: an entry
- *  that moved neither walks no class, as `startDisplacedClasses`. */
+ *  capture finds them made, or swaps in what is not (`cardClassesCompiled`). Once a census and a
+ *  set: an entry that moved neither walks no class, as `startDisplacedClasses`. */
 function startCardClasses(rt: WebgpuPagesRuntime) {
   const { vis } = rt,
     census = vis.shadeCensus,

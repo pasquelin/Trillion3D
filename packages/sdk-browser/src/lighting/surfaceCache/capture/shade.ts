@@ -16,8 +16,7 @@ import { shadeResources } from '../../../gpu/bind/shadeBindings.ts'
 import type { OpenPass } from '../../../gpu/core/lazyComputePass.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { presentClassKeys } from '../../../gpu/core/presentClasses.ts'
-import { chainReady } from '../../deferred/fullscreen.ts'
+import { cardClassesCompiled } from './cardClasses.ts'
 import type { ShadeClasses } from '../../../visibility/passes/shadePipelines.ts'
 import type { CardImage } from './raster.ts'
 
@@ -104,11 +103,10 @@ const createResolveUniform = (device: GPUDevice) =>
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
 
-/** Whether the classes `keys` of `classes` are all compiled, each missing one asked now. */
+/** Whether the classes `keys` of `classes` are all compiled: a read, none asked. */
 function classesReady(classes: ShadeClasses, keys: readonly number[]) {
-  let ready = true
-  for (const key of keys) ready = chainReady(classes.of(key)) && ready
-  return ready
+  for (let at = 0; at < keys.length; at++) if (!classes.of(keys[at]!).ready) return false
+  return true
 }
 
 /** Each class of `classes` over `keys` shaded over its bin of `bins`, in `pass`. */
@@ -118,25 +116,15 @@ function dispatchClasses(
   bins: ShadeBins,
   keys: CardImage['classKeys'],
 ) {
-  keys.forEach((key, at) => {
-    pass.setPipeline(classes.of(key).get()!)
+  for (let at = 0; at < keys.length; at++) {
+    pass.setPipeline(classes.of(keys[at]!).get()!)
     bins.dispatch(pass, at)
-  })
+  }
 }
 
 /** The surfaces the classes write for a capture atlas of `side` texels: the emission and occlusion, the subsurface and the lobes. */
 const createShadeSurfaces = (device: GPUDevice, side: number): SurfaceBuffer =>
   createSurfaceBuffer(device, side, side, { emissiveAo: true, subsurface: true, lobes: true })
-
-/** Whether the classes of the present materials are compiled for the capture and the group layout of the shade is made. */
-function shadeClassesReady(rt: WebgpuPagesRuntime) {
-  const classes = rt.vis.shadeClasses
-  return (
-    !!classes &&
-    !!rt.vis.shadeBindGroupLayout &&
-    classesReady(classes.cards(), presentClassKeys(rt.vis.cardClasses))
-  )
-}
 
 /** The capture's shading, made for a capture atlas of `side` texels. */
 export function createCardShading(rt: WebgpuPagesRuntime, device: GPUDevice, side: number) {
@@ -147,6 +135,7 @@ export function createCardShading(rt: WebgpuPagesRuntime, device: GPUDevice, sid
   const words = new Float32Array(SHADE_UNIFORM.words)
   const ints = new Uint32Array(words.buffer)
   const groupOf = createShadeGroup(rt, device, uniform, surfaces)
+  const classesCompiled = cardClassesCompiled(rt, device)
   // The bins compile off the frame: the capture shades once they are ready.
   void createShadeBins(device).then(
     (made) => void (bins = made),
@@ -157,9 +146,12 @@ export function createCardShading(rt: WebgpuPagesRuntime, device: GPUDevice, sid
     bytes: surfaces.allocationBytes,
     /** The surfaces the classes write, which the resolve reads. */
     surfaces,
-    /** Whether the capture can be shaded now: its bins are compiled and so are its classes of the present materials. */
+    /** Whether the capture can be shaded now: its bins are compiled, the group layout of the shade
+     *  is made and its classes landed (`cardClassesCompiled`), swapped in meanwhile, no frame held
+     *  on them. */
     get ready() {
-      return !!bins && shadeClassesReady(rt)
+      const landed = classesCompiled()
+      return !!bins && !!rt.vis.shadeBindGroupLayout && landed
     },
     /** What stopped the bins from being made, none while they are or are being. */
     get failure() {
@@ -175,7 +167,8 @@ export function createCardShading(rt: WebgpuPagesRuntime, device: GPUDevice, sid
       if (!own || !rt.vis.shadeClasses) return false
       const g = groupOf(image, ids)
       if (!g || !image.classKeys.length) return false
-      // The classes of the capture compile off the frame: a class missing holds the whole shade back.
+      // The classes of the capture compile off the frame, none asked: one missing holds the whole
+      // shade back.
       const classes = rt.vis.shadeClasses.cards()
       if (!classesReady(classes, image.classKeys)) return false
       writeUniform(rt, words, ints, image, side)

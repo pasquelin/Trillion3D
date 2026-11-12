@@ -40,8 +40,9 @@ import {
   CARD_PARAMS,
   cardPixelError,
 } from './cardDescentWgsl.ts'
-import { chainReady } from '../../deferred/fullscreen.ts'
-import { askCardPipes, cardDescentPipes, cardEndPipes, cardRasterPipes } from './cardPipes.ts'
+import { compiledOrSwapped } from '../../deferred/compileLedger.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { cardDescentPipes, cardEndPipes, cardRasterPipes, startCardPipes } from './cardPipes.ts'
 import {
   cardTableWords,
   nodesOfViews,
@@ -715,22 +716,25 @@ function disposeHeld(held: RasterHeld) {
   held.buffers = held.descent = undefined
 }
 
-/** Whether every stage of the raster on `device` is compiled, as a function: its pipes asked at its first call, a failure
- *  handed to `failed`; read no more, nor any list of them made, once all are compiled, a pipeline made staying made
- *  (`PreparedPipeline.ready`). */
-function cardPipesCompiled(device: GPUDevice, failed: (error: unknown) => void) {
-  let asked = false
-  let pipes: ReturnType<typeof askCardPipes> = []
+/** Whether every stage of the raster of `rt` on `device` is compiled, as a function: its pipes started at its first call, a
+ *  failure handed to `failed`, each one not compiled swapped in (`compiledOrSwapped`) — asked while the session loads, its first
+ *  image waiting for it; after it started, no frame held, a barrier waiting for it, its landing drawing the view again —; read no
+ *  more, nor any list of them made, once all are compiled, a pipeline made staying made (`PreparedPipeline.ready`). */
+function cardPipesCompiled(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+) {
+  let pipes: ReturnType<typeof startCardPipes> | undefined
   let compiledAll = false
   return () => {
     if (compiledAll) return true
-    if (!asked) {
-      asked = true
-      pipes = askCardPipes(device, failed)
-    }
-    // Every stage is asked, each missing one now: the capture draws only once all are compiled.
-    compiledAll = chainReady(...pipes.map((pipe) => pipe.prepared)) && cardDecode(device).ready
-    return compiledAll
+    pipes ??= startCardPipes(device, failed)
+    // Every stage is swapped in, each missing one now: the capture draws only once all are compiled.
+    let compiled = cardDecode(device).ready
+    for (const { prepared } of pipes)
+      if (!compiledOrSwapped(device, prepared, rt.run.gate, CAUSE.programLanded)) compiled = false
+    return (compiledAll = compiled)
   }
 }
 
@@ -748,7 +752,7 @@ export function createCardRaster(
   const rasterGroup = createRasterGroup(device)
   const drawn: number[] = []
   const session = {} as Session
-  const compiled = cardPipesCompiled(device, (error) => void (failure ??= error))
+  const compiled = cardPipesCompiled(rt, device, (error) => void (failure ??= error))
   compiled()
 
   return joined({
