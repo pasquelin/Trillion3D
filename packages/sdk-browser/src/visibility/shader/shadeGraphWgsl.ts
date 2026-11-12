@@ -16,13 +16,13 @@ import {
   outputCall,
   type OutputCall,
 } from '../../materials/graph/outputsOf.ts'
+import { VIEW_FORWARD_WGSL } from '../../materials/graph/program.ts'
 import {
   INSTANCE_FADE_WGSL,
   instanceContext,
   recordCopy,
-  VIEW_FORWARD_WGSL,
   type CopyExpressions,
-} from '../../materials/graph/program.ts'
+} from '../../materials/graph/instanceWgsl.ts'
 import { graphLoadWgsl } from '../../materials/graph/tableValues.ts'
 import { SPECULAR_FLAG_MASK, specularFlag } from '../../materials/surface/surfaceSpecular.ts'
 import { PIXEL_MODEL } from '../../materials/surface/pixelModel.ts'

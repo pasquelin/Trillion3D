@@ -5,8 +5,9 @@ import {
   GRAPH_OUTPUTS,
   type GraphOutput,
 } from '../../../../../sdk-core/src/world/material/graph/outputs.ts'
-import { NOISE_WGSL } from '../noiseWgsl.ts'
-import { GRAPH_CONTEXT, GRAPH_INSTANCE_WGSL, NEIGHBOURS_WGSL, sampleLevelWgsl } from '../program.ts'
+import { NOISE_WGSL, VECTOR_NOISE_WGSL } from '../noiseWgsl.ts'
+import { GRAPH_CONTEXT, NEIGHBOURS_WGSL, sampleLevelWgsl } from '../program.ts'
+import { GRAPH_INSTANCE_WGSL } from '../instanceWgsl.ts'
 
 /**
  * WHAT THE HLOD BAKE READS A GRAPH THROUGH, written once here and printed whole into the compiler's
@@ -112,8 +113,8 @@ fn colorSample(slot:u32,uv:vec2f,dx:vec2f,dy:vec2f,sampled:bool)->vec4f{return g
 
 /** Every declaration a graph compiled for the bake reads beside its own block, written once in the
  *  bake's program: the context, what a copy carries (none), the neighbours a footprint is found at,
- *  the colour read, the read of a level, the noise, and the point, the outputs and the context the
- *  bake gives. */
+ *  the colour read, the read of a level, the noise and the vector noise, and the point, the outputs
+ *  and the context the bake gives. */
 export const BAKE_PRELUDE = [
   GRAPH_CONTEXT,
   GRAPH_INSTANCE_WGSL,
@@ -121,6 +122,7 @@ export const BAKE_PRELUDE = [
   BAKE_SAMPLE_WGSL,
   sampleLevelWgsl(BAKE_SAMPLE_WGSL),
   NOISE_WGSL,
+  VECTOR_NOISE_WGSL,
   BAKE_POINT,
   BAKE_SHADE,
   BAKE_DEFAULT,

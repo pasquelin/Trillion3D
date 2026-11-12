@@ -155,6 +155,19 @@ test('what a copy of a model’s instances carries reads none, as on a mesh that
   assert.deepEqual(near(shade.metallic), [1], 'nothing faded')
 })
 
+test('a graph reading a vector noise bakes, its functions the prelude’s', () => {
+  const g = material.graph('surface')
+  g.output('baseColor', g.vectorNoise({ position: g.constant(0.5, 0.5, 0.5) }))
+  const wire = baked(g).drawn
+  assert.ok(wire.code.includes('mgVectorCellnoise('), 'the graph calls it')
+  assert.ok(!wire.code.includes('fn mgVectorCellnoise'), 'declared once, in the prelude')
+  const shade = run(wire, [0.5, 0.5])
+  assert.ok(
+    [shade.baseColor].flat().every((c) => c >= 0 && c <= 1),
+    'a cell’s colour',
+  )
+})
+
 test('a graph of closures bakes the one closure its tree folds into, as Unreal bakes a simplified material', () => {
   for (const blended of [true, false]) {
     const g = material.graph('surface')

@@ -1,5 +1,5 @@
 import { wgslBlock, wgslFn } from '../../../math/src/wgsl/decl.ts'
-import { INSTANCE_FADE_WGSL } from '../materials/graph/program.ts'
+import { INSTANCE_FADE_WGSL } from '../materials/graph/instanceWgsl.ts'
 import type { SurfaceProgram } from '../materials/graph/surfaceProgram.ts'
 import type { CloudVertexText } from './cloudVertexText.ts'
 

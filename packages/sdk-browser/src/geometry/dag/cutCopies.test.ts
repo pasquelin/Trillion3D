@@ -8,7 +8,7 @@ import { placementField } from './placement/placementTree.fixture.ts'
 import { createGpuDagSelection } from './selection/selection.ts'
 import { packDagSelection } from './pack/pack.ts'
 import { hostStretches } from './hostStretches.fixture.ts'
-import { DAG_COPIES_BINDING } from './shader/bindings.ts'
+import { cutRecordsBound } from './shader/copyCull.fixture.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -30,14 +30,6 @@ async function settle() {
   for (let k = 0; k < 50; k++) await new Promise((resolve) => setImmediate(resolve))
 }
 
-/** The records each group the device made binds at the copies' binding, in order. */
-const recordsBound = (groups: GPUBindGroupDescriptor[]) =>
-  groups.flatMap(({ entries }) =>
-    [...entries]
-      .filter(({ binding }) => binding === DAG_COPIES_BINDING)
-      .map(({ resource }) => (resource as GPUBufferBinding).buffer),
-  )
-
 /** Whether the device was given the copies' text of the cut. */
 const copiesText = (fake: Awaited<ReturnType<typeof cutOnFake>>['fake']) =>
   fake.computePipelines.some(({ compute }) =>
@@ -48,7 +40,7 @@ test('a cut named no records runs the text and the layout it ran before copies',
   const { fake } = await cutOnFake()
   await settle()
   assert.equal(copiesText(fake), false)
-  assert.deepEqual(recordsBound(fake.bindGroups), [])
+  assert.deepEqual(cutRecordsBound(fake.bindGroups), [])
 })
 
 test('named the records, the cut takes its copies’ variant once made, its group over them; again, nothing more', async () => {
@@ -57,7 +49,7 @@ test('named the records, the cut takes its copies’ variant once made, its grou
   selection.drawCopies(records)
   await settle()
   assert.equal(copiesText(fake), true, 'the copies’ text compiled')
-  const bound = recordsBound(fake.bindGroups)
+  const bound = cutRecordsBound(fake.bindGroups)
   assert.equal(bound.at(-1), records, 'its group over the records')
   const groups = fake.bindGroups.length
   selection.drawCopies(records)
@@ -68,7 +60,7 @@ test('named the records, the cut takes its copies’ variant once made, its grou
   const grown = { label: 'grown records' } as unknown as GPUBuffer
   selection.drawCopies(grown)
   assert.equal(fake.bindGroups.length, groups + 1, 'remade records: one group, at once')
-  assert.equal(recordsBound(fake.bindGroups).at(-1), grown)
+  assert.equal(cutRecordsBound(fake.bindGroups).at(-1), grown)
   await settle()
   assert.equal(fake.computePipelines.length, pipelines, 'and no text made again')
 })
@@ -80,5 +72,5 @@ test('records remade while the variant is made are the ones its group binds once
   selection.drawCopies(first)
   selection.drawCopies(second)
   await settle()
-  assert.equal(recordsBound(fake.bindGroups).at(-1), second)
+  assert.equal(cutRecordsBound(fake.bindGroups).at(-1), second)
 })
