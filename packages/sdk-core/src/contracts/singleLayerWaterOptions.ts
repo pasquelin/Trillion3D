@@ -81,81 +81,153 @@ const WATER_VELOCITY_PASSES = ['depthPrepass', 'none', 'basePass'] as const
 /** The water's run-time settings by field, each with the reference's default. */
 export const SINGLE_LAYER_WATER_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Whether the single-layer water is drawn; true by default. @defaultValue true */
     singleLayerWater: flag('singleLayerWater', true),
+    /** The reflection technique of the water: 'enabled' (the default), the traced front layer as
+     *  the rest of the scene reflects, always on the water; 'disabled', no reflection; 'captures',
+     *  the reflection captures and the sky only; 'screenSpace', the screen march and the captures,
+     *  no scene ray. Takes one of 'enabled', 'disabled', 'captures', 'screenSpace'. @defaultValue
+     *  'enabled' */
     singleLayerWaterReflection: choice('singleLayerWaterReflection', 'enabled', WATER_REFLECTIONS),
+    /** Times fewer pixels a side (1 or 2) the water reflections are traced at; 1 by default. Takes
+     *  a whole number from 1 to 2. @defaultValue 1 */
     singleLayerWaterReflectionDownsample: integer(
       'singleLayerWaterReflectionDownsample',
       1,
       [1, 2],
     ),
+    /** Whether the downsampling of the water reflections is across alone, blocks of
+     *  singleLayerWaterReflectionDownsample pixels by one, when that is 2; false by default.
+     *  @defaultValue false */
     singleLayerWaterReflectionCheckerboard: flag('singleLayerWaterReflectionCheckerboard', false),
+    /** Whether a pixel of the water rebuilds its reflection from the rays round it; false by
+     *  default, the water's reflections being mostly mirrors. @defaultValue false */
     singleLayerWaterReflectionReconstruction: flag(
       'singleLayerWaterReflectionReconstruction',
       false,
     ),
+    /** Whether the water reflections are denoised, temporally and spatially; false by default.
+     *  @defaultValue false */
     singleLayerWaterReflectionDenoising: flag('singleLayerWaterReflectionDenoising', false),
+    /** Whether the screen march's reflection on the water is filtered by the temporal pass; true by
+     *  default. @defaultValue true */
     singleLayerWaterReflectionTemporal: flag('singleLayerWaterReflectionTemporal', true),
+    /** Whether the reflection composite over the water draws only the 8 by 8 tiles that hold water;
+     *  true by default. @defaultValue true */
     singleLayerWaterTiledComposite: flag('singleLayerWaterTiledComposite', true),
+    /** Whether the copy of the scene the water refracts is made only on the tiles that hold water;
+     *  true by default. @defaultValue true */
     singleLayerWaterTiledSceneColorCopy: flag('singleLayerWaterTiledSceneColorCopy', true),
+    /** Whether the tiles that hold water are listed with subgroup operations where the device
+     *  grants them; true by default. @defaultValue true */
     singleLayerWaterWaveOps: flag('singleLayerWaterWaveOps', true),
+    /** Whether the water's depth is drawn first, ahead of its shading; true by default.
+     *  @defaultValue true */
     singleLayerWaterDepthPrepass: flag('singleLayerWaterDepthPrepass', true),
+    /** Whether the water's depth is cleared over the view alone, not the whole target; true by
+     *  default. @defaultValue true */
     singleLayerWaterOptimizedClear: flag('singleLayerWaterOptimizedClear', true),
+    /** Whether the height fog is also laid on the scene seen through the water, at the depth of
+     *  what lies behind it, when the camera is above the water; false by default. @defaultValue
+     *  false */
     singleLayerWaterUnderwaterFogWhenCameraIsAboveWater: flag(
       'singleLayerWaterUnderwaterFogWhenCameraIsAboveWater',
       false,
     ),
+    /** Whether the camera is tested against the water bodies each image (a body: the volume under
+     *  the footprint of a water surface, down to mesh.waterBody.depth, or to the geometry of the
+     *  scene under the surface at the camera when unset; only bodies with
+     *  mesh.waterBody.underwaterPostProcess are weighed, and not those a WaterExclusionVolume
+     *  (object.waterExclusion()) excludes where the camera stands in it); true by default.
+     *  @defaultValue true */
     singleLayerWaterUnderwaterTest: flag('singleLayerWaterUnderwaterTest', true),
+    /** Metres of the sphere swept from the camera up by the same distance to find the water bodies
+     *  near it; 1 by default. Takes a finite number of at least 0. @defaultValue 1 */
     singleLayerWaterUnderwaterTraceDistance: nonNegative(
       'singleLayerWaterUnderwaterTraceDistance',
       1,
     ),
+    /** Metres of the sphere at the camera that verifies the camera overlaps a body once it is under
+     *  the body's surface; 0.1 by default. Takes a finite number of at least 0. @defaultValue
+     *  0.1 */
     singleLayerWaterUnderwaterPreciseTraceDistance: nonNegative(
       'singleLayerWaterUnderwaterPreciseTraceDistance',
       0.1,
     ),
+    /** When the water writes its velocity, the vector the temporal pass and the motion blur read of
+     *  a pixel: 'depthPrepass' (the default) right after the water's depth is drawn (without the
+     *  depth pass, with the shading), 'basePass' with the shading, 'none' never, the pixel then
+     *  moving as the surface behind it. Takes one of 'depthPrepass', 'none', 'basePass'.
+     *  @defaultValue 'depthPrepass' */
     singleLayerWaterVelocityOutputPass: choice(
       'singleLayerWaterVelocityOutputPass',
       'depthPrepass',
       WATER_VELOCITY_PASSES,
     ),
+    /** Whether the water programs keep the sun apart from the rest of the water's light, for the
+     *  sun's distance-field shadow; true by default. @defaultValue true */
     singleLayerWaterShadersSupportDistanceFieldShadow: flag(
       'singleLayerWaterShadersSupportDistanceFieldShadow',
       true,
     ),
+    /** Whether the sun's light on the water is kept apart and shadowed by the classic
+     *  distance-field cascade of the sun (shadowVirtualEnable off), traced on the water's depth and
+     *  upsampled over the tiles that hold water; true by default. @defaultValue true */
     singleLayerWaterDistanceFieldShadow: flag('singleLayerWaterDistanceFieldShadow', true),
+    /** Whether the water programs hold the full trace of the sun's shadow that
+     *  singleLayerWaterVsmFiltering turns on; false by default. @defaultValue false */
     singleLayerWaterShadersSupportVsmFiltering: flag(
       'singleLayerWaterShadersSupportVsmFiltering',
       false,
     ),
+    /** Whether the sun's shadow on the water is the full trace the opaque surfaces get, not one
+     *  sample of the shadow map; false by default. @defaultValue false */
     singleLayerWaterVsmFiltering: flag('singleLayerWaterVsmFiltering', false),
+    /** Whether the clouds shade the sun on the water; false by default. @defaultValue false */
     singleLayerWaterCloudShadow: flag('singleLayerWaterCloudShadow', false),
+    /** Times fewer pixels a side (1 or 2) the copy of the scene the water refracts is made at; 1 by
+     *  default. Takes a whole number from 1 to 2. @defaultValue 1 */
     singleLayerWaterRefractionDownsample: integer(
       'singleLayerWaterRefractionDownsample',
       1,
       [1, 2],
     ),
+    /** Whether the refraction is skipped where it shows little (see the distance, Fresnel and depth
+     *  cullings below); false by default. @defaultValue false */
     singleLayerWaterRefractionCulling: flag('singleLayerWaterRefractionCulling', false),
+    /** Metres from the camera past which the refraction is skipped, from 0; 0 by default, no
+     *  distance culling. Takes a finite number of at least 0. @defaultValue 0 */
     singleLayerWaterRefractionDistanceCulling: nonNegative(
       'singleLayerWaterRefractionDistanceCulling',
       0,
     ),
+    /** Metres over which the refraction fades out before the distance culling, from 0; 4 by
+     *  default. Takes a finite number of at least 0. @defaultValue 4 */
     singleLayerWaterRefractionDistanceCullingFadeRange: nonNegative(
       'singleLayerWaterRefractionDistanceCullingFadeRange',
       4,
     ),
+    /** Fresnel reflectance, from 0 to 1, above which the refraction is skipped; 0 by default, no
+     *  Fresnel culling. Takes a number from 0 to 1. @defaultValue 0 */
     singleLayerWaterRefractionFresnelCulling: number(
       'singleLayerWaterRefractionFresnelCulling',
       0,
       [0, 1],
     ),
+    /** Fresnel range over which the refraction fades out before the Fresnel culling, from 0; 0.2 by
+     *  default. Takes a finite number of at least 0. @defaultValue 0.2 */
     singleLayerWaterRefractionFresnelCullingFadeRange: nonNegative(
       'singleLayerWaterRefractionFresnelCullingFadeRange',
       0.2,
     ),
+    /** Metres of water depth below which the refraction is skipped, from 0; 0 by default, no depth
+     *  culling. Takes a finite number of at least 0. @defaultValue 0 */
     singleLayerWaterRefractionDepthCulling: nonNegative(
       'singleLayerWaterRefractionDepthCulling',
       0,
     ),
+    /** Metres of depth over which the refraction fades out before the depth culling, from 0; 1 by
+     *  default. Takes a finite number of at least 0. @defaultValue 1 */
     singleLayerWaterRefractionDepthCullingFadeRange: nonNegative(
       'singleLayerWaterRefractionDepthCullingFadeRange',
       1,

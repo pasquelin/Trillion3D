@@ -89,25 +89,75 @@ const CM = CENTIMETRES_PER_METRE
  */
 export const AMBIENT_OCCLUSION_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** The master switch of the screen-space ambient occlusion: the contact shadow a crease, a
+     *  corner or the foot of a wall casts on the light that comes from all round, found in the
+     *  depth the image drew. @defaultValue true */
     ambientOcclusion: flag('ambientOcclusion', true),
+    /** How much of the occlusion shows, from 0 (none: off) to 1 (all of it). Takes a number from 0
+     *  to 1. @defaultValue 0.5 */
     ambientOcclusionIntensity: number('ambientOcclusionIntensity', 0.5, [0, 1]),
+    /** The share of what the base pass left in the picture — a surface's emission — that the
+     *  occlusion darkens, from 0 to 1. Takes a number from 0 to 1. @defaultValue 1 */
     ambientOcclusionStaticFraction: number('ambientOcclusionStaticFraction', 1, [0, 1]),
+    /** How far from a point, in metres, a surface may be and occlude it. Takes a number of at least
+     *  0.001. @defaultValue 2 */
     ambientOcclusionRadius: number('ambientOcclusionRadius', 200 / CM, atLeast(0.1 / CM)),
+    /** Whether the radius is the world's, in metres, rather than the view's, which is the radius at
+     *  4 m from the eye and grows with the distance. @defaultValue false */
     ambientOcclusionRadiusInWorldSpace: flag('ambientOcclusionRadiusInWorldSpace', false),
+    /** The distance from the eye, in metres, where the occlusion has faded to nothing, so that far
+     *  surfaces take none. Takes a finite number of at least 0. @defaultValue 80 */
     ambientOcclusionFadeDistance: nonNegative('ambientOcclusionFadeDistance', 8000 / CM),
+    /** How many metres before ambientOcclusionFadeDistance the occlusion starts to fade. Takes a
+     *  finite number of at least 0. @defaultValue 50 */
     ambientOcclusionFadeRadius: nonNegative('ambientOcclusionFadeRadius', 5000 / CM),
+    /** The exponent the occlusion is raised to: more makes the occluded corners darker and the rest
+     *  lighter. Takes a number of at least 0.1. @defaultValue 2 */
     ambientOcclusionPower: number('ambientOcclusionPower', 2, atLeast(0.1)),
+    /** How far a point is lifted off its surface along its normal before the search, in thousandths
+     *  of its depth: more avoids self-occlusion on slopes and shows less of a crease. Takes a
+     *  finite number of at least 0. @defaultValue 3 */
     ambientOcclusionBias: nonNegative('ambientOcclusionBias', 3),
+    /** The quality the search runs at, from 0 to 100: it picks how many resolutions the disc search
+     *  runs at (1 below 35, 2 below 70, 3 over) and how many samples a pixel takes, the steps of
+     *  the horizon search's directions. Takes a number of at least 0. @defaultValue 50 */
     ambientOcclusionQuality: number('ambientOcclusionQuality', 50, atLeast(0)),
+    /** How much of the coarser resolution is blended into the finer one, from 0.1 to 1. Takes a
+     *  number of at least 0.1. @defaultValue 0.6 */
     ambientOcclusionMipBlend: number('ambientOcclusionMipBlend', 0.6, atLeast(0.1)),
+    /** How the radius grows over each coarser resolution, a factor of at least 0.5; larger spreads
+     *  the occlusion wider at the coarser levels. Takes a number of at least 0.5. @defaultValue
+     *  1.7 */
     ambientOcclusionMipScale: number('ambientOcclusionMipScale', 1.7, atLeast(0.5)),
+    /** The depth step, per centimetre and over the resolution, under which the neighbours that the
+     *  coarser levels' setup halves count as one surface. Takes a finite number of at least 0.
+     *  @defaultValue 0.01 */
     ambientOcclusionMipThreshold: nonNegative('ambientOcclusionMipThreshold', 0.01),
+    /** The resolutions the search runs at: 1 to 3, 0 none (no occlusion); -1 follows the quality.
+     *  Takes a whole number from -1 to 3. @defaultValue -1 */
     ambientOcclusionLevels: integer('ambientOcclusionLevels', -1, [-1, 3]),
+    /** A ceiling on the quality, from 0 to 100; 100 holds none, and a negative value forces the
+     *  quality its absolute value names. Takes a number from -100 to 100. @defaultValue 100 */
     ambientOcclusionMaxQuality: number('ambientOcclusionMaxQuality', 100, [-100, 100]),
+    /** How fast the samples of the search climb the depth pyramid's coarser levels along the
+     *  search; 0 reads the finest level only, and 1 or less never leaves it. Takes a number from 0
+     *  to 100. @defaultValue 0.4 */
     ambientOcclusionMipLevelFactor: number('ambientOcclusionMipLevelFactor', 0.4, [0, 100]),
+    /** A scale on the radius, from 0.1 to 15. Takes a number from 0.1 to 15. @defaultValue 1 */
     ambientOcclusionRadiusScale: number('ambientOcclusionRadiusScale', 1, [0.1, 15]),
+    /** Whether the occlusion is also drawn where the bounce lights the pixels (the world's probes
+     *  and the screen probes), occluding their light: it applies only when the screen probes' own
+     *  short-range occlusion (screenProbeShortRangeOcclusion) is off; false by default, the probes'
+     *  occlusion alone is used. @defaultValue false */
     ambientOcclusionWithScreenProbes: flag('ambientOcclusionWithScreenProbes', false),
+    /** How the disc search is made, from 0 to 3: 0 the pixel passes of the quality's resolutions
+     *  (the default); 1 to 3 the single compute pass, which makes one resolution at most, takes the
+     *  normals the depth gives rather than the surfaces' own and blurs nothing among a quad of
+     *  pixels. Takes a whole number from 0 to 3. @defaultValue 0 */
     ambientOcclusionCompute: integer('ambientOcclusionCompute', 0, [0, 3]),
+    /** Whether the compute pass is smoothed, a box of four taps two texels apart, in an image that
+     *  does not accumulate in time (the noise it leaves would show); true by default. @defaultValue
+     *  true */
     ambientOcclusionComputeSmooth: flag('ambientOcclusionComputeSmooth', true),
     ...AMBIENT_OCCLUSION_HORIZON_RULES,
     ...RAY_TRACED_AMBIENT_OCCLUSION_RULES,

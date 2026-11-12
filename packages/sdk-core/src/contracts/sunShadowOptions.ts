@@ -46,23 +46,51 @@ import {
  */
 export const SUN_SHADOW_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** The factor on every light's `distanceFieldShadowDistance`: how far the sun's distance-field
-     *  cascade reaches, which is laid only where that is past its near levels. */
+    /** Factor from 0.0001 to 10000 on the distanceFieldShadowDistance of every directional light:
+     *  below 1 shortens the distance-field cascade, above 1 lengthens it. Takes a number from
+     *  0.0001 to 10000. @defaultValue 1 */
     distanceFieldDistanceScale: number('distanceFieldDistanceScale', 1, [0.0001, 10000]),
+    /** Whether a sun may have a distance-field shadow cascade at all (true, the default): the
+     *  master switch of the feature. @defaultValue true */
     distanceFieldShadowing: flag('distanceFieldShadowing', true),
+    /** The steps of a ray traced through the distance fields of the meshes: 0 lays no cascade, 1
+     *  twenty, 2 thirty-two, 3 (the default) sixty-four. Takes a whole number from 0 to 3.
+     *  @defaultValue 3 */
     distanceFieldShadowQuality: integer('distanceFieldShadowQuality', 3, [0, 3]),
+    /** The side, in meters, of the tiles across the light the meshes the surface cache's cards
+     *  trace the suns through are listed in, above 0, 2 by default: smaller tiles list fewer meshes
+     *  each and more tiles. Takes a finite number of metres above 0. @defaultValue 2 */
     distanceFieldShadowTileSize: positive(
       'distanceFieldShadowTileSize',
       2,
       'a finite number of metres above 0',
     ),
+    /** The factor on the distance a two-sided mesh's surface is expanded by where its distance
+     *  field is traced for the cards, 1 by default; it makes the shadows of leaves and cloth match
+     *  the shadow maps'. Takes a finite number of at least 0. @defaultValue 1 */
     distanceFieldShadowTwoSidedBias: nonNegative('distanceFieldShadowTwoSidedBias', 1),
+    /** The meshes a tile of those lists has room for on average, 128 by default, at least 1: the
+     *  room of the lists is that number times the tiles; a tile past it loses meshes (its shadow
+     *  flickers), a larger number spends memory. Takes a whole number of at least 1. @defaultValue
+     *  128 */
     distanceFieldShadowObjectsPerTile: count('distanceFieldShadowObjectsPerTile', 128, 1),
+    /** Whether the tiles' lists lie one after the other in the room, a tile taking only what it
+     *  holds (true, the default), or each tile has a place of its own, the room over the tiles, and
+     *  a tile past its place loses meshes (false). @defaultValue true */
     distanceFieldShadowCompactTiles: flag('distanceFieldShadowCompactTiles', true),
+    /** The texels, at least 32 and 2048 by default, across the shadow space of those lists whose
+     *  grid its origin is snapped to (4 texels a step, 4 texels off each side): the tile grid then
+     *  moves in steps with the camera. Takes a whole number from 32 to 2147483647. @defaultValue
+     *  2048 */
     distanceFieldShadowSnapResolution: integer('distanceFieldShadowSnapResolution', 2048, [
       32,
       INT32_MAX,
     ]),
+    /** Whether the sun's distance-field cascade is traced at the image's size (true) or at half of
+     *  it and upsampled with the depth as the weight (false, the default). @defaultValue false */
     distanceFieldShadowFullResolution: flag('distanceFieldShadowFullResolution', false),
+    /** Factor from 0 to 1 on the length of the far fade of the sun's distance-field cascade: 1 (the
+     *  default) fades it over the same share of its length as the other cascades, 0 cuts it off
+     *  sharply at its far end. Takes a number from 0 to 1. @defaultValue 1 */
     distanceFieldFarTransitionScale: number('distanceFieldFarTransitionScale', 1, [0, 1]),
   }))()

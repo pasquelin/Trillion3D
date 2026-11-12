@@ -10,7 +10,11 @@ import { flagSetting as flag, rulesOf, type SettingOptions } from './settingRule
  * `rayTracing`: the settings are held flat on the engine's context, where `rayTracing` is the scene's ray-tracing file.
  */
 export const RAY_TRACING_RULES = /* @__PURE__ */ (() =>
-  rulesOf({ rayTracingEnable: flag('rayTracingEnable', true) }))()
+  rulesOf({
+    /** Whether the world traces rays through the scene's triangles at all; true by default, as a
+     *  new project has it. @defaultValue true */
+    rayTracingEnable: flag('rayTracingEnable', true),
+  }))()
 
 /** The fields of the ray tracing switch's settings. */
 export type RayTracingField = keyof typeof RAY_TRACING_RULES

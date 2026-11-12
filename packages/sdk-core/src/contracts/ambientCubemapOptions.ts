@@ -26,9 +26,18 @@ import { resolveSkyLightCubemap, type SkyLightCubemap } from '../modules/sky/sky
  */
 export const AMBIENT_CUBEMAP_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** The red of the tint the ambient cubemap's light is multiplied by, from 0, 1 by default: a
+     *  linear colour, written as its three channels beside ambientCubemapTintGreen and
+     *  ambientCubemapTintBlue. Takes a finite number of at least 0. @defaultValue 1 */
     ambientCubemapTintRed: nonNegative('ambientCubemapTintRed', 1),
+    /** The green of the tint the ambient cubemap's light is multiplied by, from 0, 1 by default.
+     *  Takes a finite number of at least 0. @defaultValue 1 */
     ambientCubemapTintGreen: nonNegative('ambientCubemapTintGreen', 1),
+    /** The blue of the tint the ambient cubemap's light is multiplied by, from 0, 1 by default.
+     *  Takes a finite number of at least 0. @defaultValue 1 */
     ambientCubemapTintBlue: nonNegative('ambientCubemapTintBlue', 1),
+    /** The scale of the ambient cubemap's light, from 0, 1 by default; it multiplies the tint.
+     *  Takes a finite number of at least 0. @defaultValue 1 */
     ambientCubemapIntensity: nonNegative('ambientCubemapIntensity', 1),
   }))()
 

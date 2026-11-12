@@ -46,18 +46,42 @@ const LIGHT_FUNCTION_SIZE_RANGE = [2, 16] as const
  *  traces) read it —; `lightFunctionTranslucent` (off) — the translucent layers read it. */
 export const LIGHT_FUNCTION_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Whether the light functions are drawn: a light that wears a light function material
+     *  multiplies its colour, point by point, by what the material gives there; the materials are
+     *  drawn once each into one atlas that the lighting, the volumetric fog and the translucent
+     *  layers read. true by default; false draws none and every light shines plain. @defaultValue
+     *  true */
     lightFunctionAtlas: flag('lightFunctionAtlas', true),
+    /** The texels a side of an atlas slot, one slot a material, at least 32; 128 by default. Takes
+     *  a whole number from 32 to 32768. @defaultValue 128 */
     lightFunctionSlotResolution: integer('lightFunctionSlotResolution', 128, [
       LIGHT_FUNCTION_SLOT_LEAST,
       32768,
     ]),
+    /** The slots a side of the atlas, from 2 to 16, so 4 gives 16 materials, the default, and 16
+     *  gives 256. Takes a whole number from 2 to 16. @defaultValue 4 */
     lightFunctionAtlasSize: integer('lightFunctionAtlasSize', 4, LIGHT_FUNCTION_SIZE_RANGE),
+    /** The most lights that read the atlas, the nearest to the eye kept, a sun counting as at the
+     *  eye; a light past it shines plain. -1, the default, no limit. Takes a whole number from -1
+     *  to 2147483647. @defaultValue -1 */
     lightFunctionMaxLights: integer('lightFunctionMaxLights', -1, [-1, INT32_RANGE[1]]),
+    /** What an atlas texel holds: 'grey', the default, the mean of the colour, one channel;
+     *  'colour', the three channels. Takes one of 'grey', 'colour'. @defaultValue 'grey' */
     lightFunctionFormat: choice('lightFunctionFormat', 'grey', LIGHT_FUNCTION_FORMATS),
+    /** Whether the lighting of the opaque image and the translucency volume's injection read the
+     *  atlas (diffuse and specular alike); true by default. @defaultValue true */
     lightFunctionDeferred: flag('lightFunctionDeferred', true),
+    /** Whether the volumetric fog's lights read the atlas; true by default. @defaultValue true */
     lightFunctionFog: flag('lightFunctionFog', true),
+    /** The side of the texture the fog's sun light function is drawn into, over the volume's cells
+     *  along the axis the sun faces most; a number above 0, 2 by default. Takes a finite number
+     *  above 0. @defaultValue 2 */
     lightFunctionFogSupersample: positive('lightFunctionFogSupersample', 2),
+    /** Whether the bounce's lights read the atlas, the probes' rays and the screen probes' scene
+     *  traces: a surface they hit is lit through the light functions; true by default.
+     *  @defaultValue true */
     lightFunctionBounce: flag('lightFunctionBounce', true),
+    /** Whether the translucent layers read the atlas; false by default. @defaultValue false */
     lightFunctionTranslucent: flag('lightFunctionTranslucent', false),
   }))()
 /** The field of one setting of the light functions. */

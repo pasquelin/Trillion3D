@@ -141,28 +141,97 @@ export const VOXEL_REMEMBER_BELOW_RAYS = 32
  *    project switch is off). */
 export const MESH_BUILD_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Whether the pages store the build's tangents — the source's glTF TANGENT unless the build
+     *  rebuilds them (recomputeNormals, recomputeTangents) or the source has none —, which the
+     *  shading takes in place of the frame it rebuilds from the triangle (default false).
+     *  @defaultValue false */
     storedTangents: flagSetting('storedTangents', false),
+    /** The share of the source's triangles the finest level may hold: under 1, the finest detail is
+     *  cut away once the DAG is built, down to the coarsest cut holding more than that share
+     *  (default 1). Takes a number from 0 to 1. @defaultValue 1 */
     keptTriangles: numberSetting('keptTriangles', 1, [0, 1]),
+    /** The error the finest level must reach, in percent of the mesh's size (the square root of the
+     *  smaller of twice its area and a quarter of its box's surface): above 0, the finest detail is
+     *  cut away down to the coarsest cut whose error is under it (default 0). Takes a finite number
+     *  of at least 0. @defaultValue 0 */
     trimmedError: nonNegativeSetting('trimmedError', 0),
+    /** Whether a triangle two of whose corners lie within 200 nanometres of each other on every
+     *  axis is dropped before the build; false drops only one two of whose corners are one point
+     *  (default false). @defaultValue false */
     dropNearCollapsed: flagSetting('dropNearCollapsed', false),
+    /** How much of the mesh stays resident whatever the view, in KiB: its root pages, 32 KiB each,
+     *  hold at least that much of its coarsest clusters, pinned in the geometry pool; 0 keeps one
+     *  root page, the least (default 0). Takes a whole number from 0 to 4294967295. @defaultValue
+     *  0 */
     alwaysResidentKib: integerSetting('alwaysResidentKib', 0, [0, MAX_ALWAYS_RESIDENT_KIB]),
+    /** Whether the build rebuilds every normal from the triangles, two triangles sharing an edge
+     *  smoothed together, the source's normals dropped, and every stored tangent with them; false
+     *  keeps the source's, rebuilding only a normal that is nothing. @defaultValue true */
     recomputeNormals: flagSetting('recomputeNormals', true),
+    /** Whether the build rebuilds every stored tangent; false keeps the source's when it keeps its
+     *  normals too. @defaultValue true */
     recomputeTangents: flagSetting('recomputeTangents', true),
+    /** Whether the tangents the build rebuilds are MikkTSpace's; false sums each vertex's
+     *  triangles' tangents (default true). @defaultValue true */
     useMikkTSpace: flagSetting('useMikkTSpace', true),
+    /** Whether the normals the build rebuilds weigh each triangle by its area times its angle at
+     *  the vertex; false weighs them alike (default false). @defaultValue false */
     computeWeightedNormals: flagSetting('computeWeightedNormals', false),
+    /** How far, in metres on every axis, two corners of a skinned mesh may lie apart and be welded
+     *  into one vertex (default 2e-7). Takes a finite number of at least 0. @defaultValue 2e-7 */
     skinnedWeldPosition: nonNegativeSetting('skinnedWeldPosition', 2e-7),
+    /** How far, on every axis, two unit normals, tangents or bitangents of a skinned mesh may
+     *  differ and their corners be welded into one vertex (default 0.00002). Takes a finite number
+     *  of at least 0. @defaultValue 0.00002 */
     skinnedWeldNormal: nonNegativeSetting('skinnedWeldNormal', 0.00002),
+    /** How far two texture coordinates of a skinned mesh may differ and their corners be welded
+     *  into one vertex (default 0.0009765625). Takes a finite number of at least 0. @defaultValue
+     *  0.0009765625 */
     skinnedWeldTexture: nonNegativeSetting('skinnedWeldTexture', 1 / 1024),
+    /** How many rays are cast across each voxel of a voxelized mesh to sample its surface: at most
+     *  1024, a count past 1 rounded up to a multiple of 16; 0 or 1 casts one ray, a voxel then
+     *  covered whole or not at all and no coverage handed over to its neighbours (default 64).
+     *  Takes a whole number of at least 0. @defaultValue 64 */
     voxelRays: countSetting('voxelRays', 64, 0),
+    /** The level of the mesh's DAG from which every group is voxels, whatever its triangles' error:
+     *  0 leaves a group voxels only where they are finer than its triangles; from 1, every group of
+     *  that level or above is voxels (default 0). Takes a whole number from -2147483648 to
+     *  2147483647. @defaultValue 0 */
     voxelLevel: integerSetting('voxelLevel', 0, INT32_RANGE),
     voxelBackUp: numberSetting('voxelBackUp', 0, ANY_NUMBER),
+    /** Whether the rays of a voxel run along its three axes alone, each through one face and a hit
+     *  counting only within the voxel's depth, the voxel covered whole where every ray along an
+     *  axis hits and a ray through its centre does; false casts rays in every direction (default
+     *  false). @defaultValue false */
     voxelSeparable: flagSetting('voxelSeparable', false),
+    /** Whether a voxel fits an isotropic distribution to the normals its rays hit — its normal the
+     *  fit's axis, its record keeping the ratio of the fit's two widths, the shading roughening
+     *  with the length of their mean —; false keeps the direction of their mean alone and no ratio
+     *  (default true). @defaultValue true */
     voxelNdf: flagSetting('voxelNdf', true),
+    /** Whether the coverage stays with its voxels, none handed over to the neighbours of a voxel
+     *  dropped and every voxel a ray hit kept; false hands the coverage over until no more voxels
+     *  are left than it sums to. @defaultValue false */
     voxelOpacity: flagSetting('voxelOpacity', false),
+    /** Whether the assembly the mesh's glTF extras.assembly names is built: parts (meshes by their
+     *  rank, each with an optional materialRemap, a glTF material for each of its primitives) and
+     *  nodes (a part and a glTF node's matrix, or translation, rotation and scale each); each node
+     *  of the assembly is then a node of the scene under every node that places the mesh, carrying
+     *  its part's mesh, whose pages are written once however many nodes name it. @defaultValue
+     *  false */
     allowAssemblies: flagSetting('allowAssemblies', false),
     ...DISTANCE_FIELD_RULES,
+    /** The most cards the compiler keeps for the mesh: boxes, each looking at the mesh along one of
+     *  the six axis directions, that cover its surface and that a surface cache captures the mesh
+     *  into. Takes a whole number from 0 to 32. @defaultValue 12 */
     maxMeshCards: integerSetting('maxMeshCards', 12, [0, MAX_MESH_CARDS]),
+    /** How much of its box's face the surfaces a card covers must fill for the card to be kept,
+     *  from 0 to 1; changing it rebuilds every mesh's cards (default 0.2). Takes a number from 0 to
+     *  1. @defaultValue 0.2 */
     meshCardMinDensity: numberSetting('meshCardMinDensity', 0.2, [0, 1]),
+    /** How squarely a surface must face a card's direction to be covered by it, the cosine of the
+     *  angle between them, from 0 to 1; changing it rebuilds every mesh's cards (default 0.25).
+     *  Takes a number from 0 to 1. @defaultValue 0.25 */
     meshCardNormalThreshold: numberSetting('meshCardNormalThreshold', 0.25, [0, 1]),
     ...DISPLACEMENT_BAKE_RULES,
   }))()
@@ -328,8 +397,18 @@ export type HlodShapePreservation = (typeof HLOD_SHAPE_PRESERVATIONS)[number]
  *    default. */
 export const HLOD_SHAPE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** What the mesh keeps of its shape as its DAG is built: none, or area, its simplification
+     *  keeping the area its border loses; voxels far away are a voxel layer's (default none). Takes
+     *  one of 'none', 'area'. @defaultValue 'none' */
     [VOXELIZE_EXTRA]: choiceSetting(VOXELIZE_EXTRA, 'none', HLOD_SHAPE_PRESERVATIONS),
+    /** A collapse costs at least the square of each edge it makes over this bound, in units where
+     *  the group's mean triangle is a quarter to a half of a unit across, so no long sliver
+     *  appears; 0 bounds nothing (default 0). Takes a finite number of at least 0. @defaultValue
+     *  0 */
     edgeLengthBound: nonNegativeSetting('edgeLengthBound', 0),
+    /** Whether texture coordinates are taken from the vertices a collapse keeps instead of solved,
+     *  counting nothing in the error, for texture sets holding values that do not blend (default
+     *  false). @defaultValue false */
     holdTextureCoordinates: flagSetting('holdTextureCoordinates', false),
   }))()
 /** The settings a `merge` or `simplify` layer's `meshBuild` names for the mesh of each actor it

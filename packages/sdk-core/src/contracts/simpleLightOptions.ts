@@ -18,8 +18,16 @@ import {
  */
 export const SIMPLE_LIGHT_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Whether the simple lights the host hands to an image (particle and effect lights the scene
+     *  does not hold) are taken; true by default. @defaultValue true */
     allowSimpleLights: flag('allowSimpleLights', true),
+    /** Whether the hair strands are lit by the simple lights; true by default. @defaultValue
+     *  true */
     hairSimpleLights: flag('hairSimpleLights', true),
+    /** Which simple lights the sampled lighting takes, where a view lights with it: 0 none (the
+     *  classic pass lights them all), 1 the ones whose entry sets allowSampledLighting (the
+     *  default; an entry allows none by default, so none), 2 all. Takes a whole number from 0 to 2.
+     *  @defaultValue 1 */
     sampledSimpleLights: integer('sampledSimpleLights', 1, [0, 2]),
   }))()
 
