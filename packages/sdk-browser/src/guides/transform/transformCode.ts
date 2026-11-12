@@ -17,7 +17,7 @@ import { buildTransformHandles, type TransformPart } from './transformHandles.ts
 import { showParts } from './transformFacing.ts'
 import { createHandlePick } from './transformPick.ts'
 import { handleScreenSize } from './transformView.ts'
-import type { GuideHandle } from '../guideSet.ts'
+import { engineGuide, type GuideHandle } from '../guideSet.ts'
 import type { TransformHeld, TransformHost, TransformState, TransformWork } from './transform.ts'
 import type { DragStart, TransformHandle, TransformMode, TransformSpace } from './transformMath.ts'
 
@@ -26,33 +26,38 @@ type Parts = ReturnType<typeof buildTransformHandles>
 /** What draws the handles of the mode shown as guides of the foreground, their faces flat in their
  *  colours and their lines `stemWidth` wide (`Guides.add`), read again from their parts — none while
  *  no object holds them: the mode's group as one guide, and each part that turns with the view
- *  (`showParts`) as one of its own, placed and shown or hidden as it turns. `sync` is called
- *  whenever what they show changed (a mode, a colour, a part of the group shown or hidden). */
+ *  (`showParts`) as one of its own, placed and shown or hidden as it turns; `own` lists them all,
+ *  what the pointer picks (`createHandlePick`). `sync` is called whenever what they show changed (a
+ *  mode, a colour, a part of the group shown or hidden). */
 function createHandleDrawing(host: TransformHost, parts: Parts, state: TransformState) {
   let drawn: GuideHandle | undefined, seenBy: Camera | undefined
   /** The guides of the parts of the mode drawn that turn with the view, beside them. */
   const turned: { part: TransformPart; guide: GuideHandle }[] = []
+  const own: GuideHandle[] = []
   const group = () => parts.groups[state.mode]
   const clear = () => {
     drawn?.remove()
     drawn = undefined
     for (const { guide } of turned) guide.remove()
-    turned.length = 0
+    turned.length = own.length = 0
   }
   return {
+    own: own as readonly GuideHandle[],
     /** Draws the handles of the mode shown anew, for the views of the host's camera alone; none
      *  while no object holds them, nor while the guides hold no room for them (`GUIDE_CEILING`):
-     *  picked all the same, drawn again at the next change. */
+     *  drawn again at the next change, and taken once drawn. */
     sync() {
       clear()
       seenBy = host.camera
       if (!state.object) return
       const layer = { faces: true, foreground: true, camera: seenBy, width: parts.stemWidth }
+      // The control's own guides, which a page clearing its guides leaves (`engineGuide`).
+      const add = (object: Object3D) => engineGuide(host.guides.add(object, layer))
       try {
-        drawn = host.guides.add(group(), layer)
+        own.push((drawn = add(group())))
         for (const part of parts.turning)
-          if (part.mode === state.mode)
-            turned.push({ part, guide: host.guides.add(part.mesh, layer) })
+          if (part.mode === state.mode) turned.push({ part, guide: add(part.mesh) })
+        for (const { guide } of turned) own.push(guide)
       } catch (error) {
         if (!(error instanceof EngineError) || error.code !== 'GUIDE_CEILING') throw error
         clear()
@@ -122,11 +127,13 @@ function createHandleFit(host: TransformHost, parts: Parts, state: TransformStat
 }
 
 /** The handles fitted to the object and drawn: `fit` places them, drawn again where a part was
- *  shown or hidden, or `anew`; `sync` draws them again where they stand; `start` begins a drag. */
+ *  shown or hidden, or `anew`; `sync` draws them again where they stand; `start` begins a drag;
+ *  `own` lists the guides drawn. */
 function createHandlePlacing(host: TransformHost, parts: Parts, state: TransformState) {
   const drawing = createHandleDrawing(host, parts, state)
   const handleFit = createHandleFit(host, parts, state)
   return {
+    own: drawing.own,
     start: handleFit.start,
     sync() {
       drawing.sync()
@@ -191,11 +198,10 @@ function createTransformActions(held: {
 export function startTransformControl(held: TransformHeld): TransformWork {
   const { host, options, look, root, state, emit, controls } = held
   const parts = buildTransformHandles(options, root, look)
-  const { fit, sync, start } = createHandlePlacing(host, parts, state)
-  const pick = createHandlePick(parts.parts, root, parts.pickTolerance, parts.stemWidth)
+  const { fit, sync, start, own } = createHandlePlacing(host, parts, state)
+  const pick = createHandlePick(host.guides, parts.parts, own, parts.pickTolerance)
   const control = {
     object: () => state.object,
-    mode: () => state.mode,
     start,
     snap: () => controls.snap,
     fit: () => fit(),

@@ -80,7 +80,7 @@ function opacitiesOf(look: TransformLook) {
  * cube to scale, as thick, with tips, cubes and squares as large and in the colours `style` asks
  * (its `look`, checked: `transformLook`) — and three.js's parts where asked, on `root`. Every
  * part is a mesh of the `geometry` family in an unlit material, which the control draws as guides
- * of the foreground (`Guides.add`), over the whole image, and picks on its own
+ * of the foreground (`Guides.add`), over the whole image, and picks as those guides
  * (`transformPick.ts`); a part that turns with the view hangs from the root apart from its mode's
  * group, in `turning`, drawn and placed on its own. Each handle owns ONE material, shared by all
  * its parts: writing its colour — the highlight of a hovered or dragged handle — repaints one entry
@@ -181,24 +181,24 @@ function centreParts(part: PartMaker, look: Look) {
   part({ handle: 'screen', mode: 'rotate', facing: 'camera' }, look.screenRing, [0, 0, 0])
 }
 
-/** The parts of `axis`: its arms — on its negative side too if asked —, its ring — or its half
- *  turned toward the camera, and the whole one for when it looks down the axis —, and the plane
- *  square facing it, in scale mode too if asked. */
+/** The parts of `axis`: its arms — and their ends alone on its negative side, if asked —, its
+ *  ring — or its half turned toward the camera, and the whole one for when it looks down the
+ *  axis —, and the plane square facing it, in scale mode too if asked. */
 function axisParts(part: PartMaker, axis: 'x' | 'y' | 'z', look: Look) {
   const along = (distance: number) => ['x', 'y', 'z'].map((c) => (c === axis ? distance : 0))
   const on = (mode: TransformMode) => ({ handle: axis, mode, axis, lies: 'along' as const })
   const [a, b, c] = ALONG[axis]
   const line = look.stemWidth !== undefined
   // An arrow and a scale arm, each a shaft from the centre to where its end begins; on the
-  // negative side, turned a half turn about the part's own z first.
-  const arms = (sign: 1 | -1) => {
-    const turn = sign > 0 ? ALONG[axis] : [a, b, c + Math.PI]
-    part(on('translate'), look.arrowShaft, along((sign * (1 - look.tip)) / 2), turn, line)
+  // negative side the tip and the cube alone, as three.js draws them, the tip turned a half turn
+  // about the part's own z first.
+  const ends = (sign: 1 | -1, turn: readonly number[]) => {
     part(on('translate'), look.cone, along(sign * (1 - look.tip / 2)), turn)
-    part(on('scale'), look.scaleShaft, along((sign * (1 - look.cube)) / 2), turn, line)
     part(on('scale'), look.box, along(sign * (1 - look.cube / 2)))
   }
-  arms(1)
+  part(on('translate'), look.arrowShaft, along((1 - look.tip) / 2), ALONG[axis], line)
+  part(on('scale'), look.scaleShaft, along((1 - look.cube) / 2), ALONG[axis], line)
+  ends(1, ALONG[axis])
   const ring = { handle: axis, mode: 'rotate', axis, lies: 'faces' } as const
   if (look.halfRings) {
     part({ ...ring, facing: 'half' }, look.halfRing, [0, 0, 0], AROUND[axis])
@@ -211,6 +211,6 @@ function axisParts(part: PartMaker, axis: 'x' | 'y' | 'z', look: Look) {
     part({ handle, mode, axis, lies: 'faces' }, look.square, centre, AROUND[axis])
   }
   facing('translate', look.side)
-  if (look.bothSides) arms(-1)
+  if (look.bothSides) ends(-1, [a, b, c + Math.PI])
   if (look.scalePlanes) facing('scale', look.scaleSquareAt)
 }

@@ -11,7 +11,8 @@ import type { NodeKind } from '../world/material/graph/nodeSpecs.ts'
 export const MATERIAL_NODE_DESCRIPTIONS: Readonly<Record<NodeKind, string>> = {
   constant: 'A constant of one to four numbers.',
   scalarParameter: 'A scalar parameter, named, with its default value.',
-  vectorParameter: 'A vector or colour parameter, named, with its default value.',
+  vectorParameter:
+    'A vector or colour parameter of two to four numbers, named, with its default value: the wire it gives is its whole value (`rg`, `rgb` or `rgba`, a float of its count), and `set` takes as many numbers.',
   textureObject: 'A texture as an object, to wire into the `texture` input of samples.',
   textureParameter: 'A texture object that a parameter of this name replaces (`set`).',
   textureSample:

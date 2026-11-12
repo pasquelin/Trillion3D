@@ -33,7 +33,7 @@ function runtime(traceEnabled: boolean) {
       poolHolds: () => true,
     },
     timing: {},
-    blendState: { blendGpu: [], visibleBlend: [] },
+    blendState: { blendGpu: [], visibleBlend: [], retiredItems: 0 },
     capture: { capturing: true },
     views: { main: {}, active: {} },
     context: {},

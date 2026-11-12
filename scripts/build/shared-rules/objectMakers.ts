@@ -6,7 +6,7 @@
 // tables its controller is made of (`createCharacterCameraControls`); each effect pass the fields
 // by name take (`fieldPasses`) made of no option.
 import { Material, material } from '../../../packages/sdk-core/src/world/material/index.ts'
-import { MATERIAL_BOOKKEEPING } from '../../../packages/sdk-core/src/world/material/material.ts'
+import { heldParameters } from '../../../packages/sdk-core/src/world/material/material.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { camera } from '../../../packages/sdk-core/src/world/camera/index.ts'
 import { Mesh, type Primitive } from '../../../packages/sdk-core/src/world/object/mesh.ts'
@@ -41,6 +41,7 @@ import { HUMAN_BODY } from '../../../packages/sdk-core/src/collision/characterSe
 import { HEAD_DEFAULTS } from '../../../packages/sdk-browser/src/camera/controls/look.ts'
 import { ARM_DEFAULTS } from '../../../packages/sdk-browser/src/camera/controls/characterArm.ts'
 import { fieldPasses } from '../../../packages/sdk-core/src/world/fields/fieldOwners.ts'
+import { classDefault } from '../../../packages/sdk-core/src/world/fields/fieldDefaults.ts'
 import type { PassOwner } from '../../../packages/sdk-core/src/world/fields/fieldTypes.ts'
 import { declaredLiterals, type ObjectType } from '../../sdkApi/object-fields.ts'
 
@@ -75,9 +76,10 @@ export interface Maker {
   readonly members?: Readonly<Record<string, Readonly<Record<string, SettingRule>>>>
 }
 
-/** A material's own fields that are its parameters, never its bookkeeping. */
+/** A material's own fields that are its parameters, never its bookkeeping, and that it holds: a
+ *  field it leaves unset, which every material holds from the start, is none of its kind's own. */
 const parameters = (object: object) =>
-  Object.keys(object).filter((key) => key !== 'kind' && !MATERIAL_BOOKKEEPING.has(key))
+  Array.from(heldParameters(object as Material), ([key]) => key)
 
 /** The members of `material` that, called with nothing, make a material, by the kind they make:
  *  its kinds. A member that needs an argument (`graph`, `instance`, `function`,
@@ -132,12 +134,12 @@ const settings = <T extends object>(
 /** Each effect pass the fields by name take, made of no option, its rules the ones its members
  *  hold it to (`FIELD_RANGES`). */
 const PASS_MAKERS = Object.fromEntries(
-  Object.entries(fieldPasses()).map(([type, make]): [string, Maker] => [
+  Object.keys(fieldPasses()).map((type): [string, Maker] => [
     type,
     {
       plain: null,
       kinds: () => [],
-      make: () => ({ object: make(), release() {} }),
+      make: () => classDefault(type as PassOwner, type),
       ranges: FIELD_RANGES[type as PassOwner],
     },
   ]),
@@ -162,20 +164,15 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
   Material: {
     plain: 'meshStandard',
     kinds: () => [...materialMembers().keys()],
-    make(kind) {
-      const made = materialMembers().get(kind!)!()
-      return { object: made, release: () => made.dispose() }
-    },
+    // The class default object `Fields.defaultOf` reads: a material of its kind alone.
+    make: (kind) => classDefault('Material', kind!),
     extras: (object, plain) => parameters(object).filter((key) => !parameters(plain).includes(key)),
     ranges: FIELD_RANGES.Material,
   },
   Light: {
     plain: 'point',
     kinds: () => Object.keys(light),
-    make(kind) {
-      const made = light[kind as keyof typeof light]()
-      return { object: made, release: () => [made.target, made].forEach((n) => n.destroy()) }
-    },
+    make: (kind) => classDefault('Light', kind!),
     rules: [SUN_LIGHT_RULES, LIGHT_SHAFT_LIGHT_RULES, CLOUD_SHADOW_LIGHT_RULES],
     ranges: FIELD_RANGES.Light,
   },

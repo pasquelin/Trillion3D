@@ -18,7 +18,7 @@ import { placementsOf, type Placed } from '../../placement/roots/roots.ts'
 import type { DrawSource } from './drawSource.ts'
 import { rowCasting, rowDrawDistance, rowRootParent } from '../../placement/rows/rows.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { blendOf, noteCollected, pagesBlend, wears } from './collectBlend.ts'
+import { pagesBlend } from './collectBlend.ts'
 /** One primitive drawn by pages: its source mesh, the surface it wears, its records and shape —
  *  shared by every placement. */
 type Drawn = {
@@ -134,7 +134,6 @@ export function createCollector(
     // The surface record the source wears: this collection and everything it feeds hold it.
     const surface = sourceSurface(draw)
     const template = templates.pagesOf(primitive)
-    noteCollected(draw)
     const transparent = pagesBlend(primitive, surface)
     const shape = templates.shapeOf(primitive, template)
     const distanceField =
@@ -175,7 +174,7 @@ export function collectClusterPages(
   for (const draw of draws) collector.add(draw, into)
   const { worlds } = collector
   return {
-    ...{ roots, allPages, worlds, blendOf, wears },
+    ...{ roots, allPages, worlds },
     collector,
     requests: indexPageRequests(allPages),
     prepared: metadata.primitives.reduce((n, p) => n + p.pages.length, 0),
