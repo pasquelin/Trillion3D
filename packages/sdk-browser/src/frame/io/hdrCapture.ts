@@ -36,17 +36,20 @@ export interface HdrViewsJob {
  * its own (`captureAside`) that holds the job's overrides: no effect chain, no exposure, no tone
  * curve — the image the lighting wrote, taken away by the job's copy before the radiance turn —,
  * never presented. A camera's cut is drawn whole before the next (`drawResidentCut`); the main
- * view's targets, cut and history are left as they were.
+ * view's targets, cut and history are left as they were. The capture slot is taken at the call, in
+ * the step that checks it (`assertCaptureReady`, `captureAside`): the program that rewrites the
+ * surfaces is awaited once the slot is held, and its copy given back before the slot is let go, so
+ * a capture asked at the same submit finds the slot held and waits, never draws beside this one.
  */
 export async function captureHdrViews(rt: WebgpuPagesRuntime, job: HdrViewsJob) {
   const { device, main } = assertCaptureReady(rt)
-  if (rewritesSurfaces(job.overrides)) await prepareSurfaceRewrite(device)
   const size = { width: job.size, height: job.size }
-  try {
-    await captureAside(
-      rt,
-      size,
-      async () => {
+  await captureAside(
+    rt,
+    size,
+    async () => {
+      try {
+        if (rewritesSurfaces(job.overrides)) await prepareSurfaceRewrite(device)
         for (const [at, camera] of job.cameras.entries()) {
           let taken = false
           // The projection has no far plane, and the camera of a face keeps none; a camera that
@@ -66,10 +69,11 @@ export async function captureHdrViews(rt: WebgpuPagesRuntime, job: HdrViewsJob) 
           // An image never drawn leaves nothing to take: the capture is refused, not made blank.
           if (!taken) throw new Error('CAPTURE_NOT_READY: no image was drawn for a camera')
         }
-      },
-      job.overrides,
-    )
-  } finally {
-    releaseSurfaceRewrite(device)
-  }
+      } finally {
+        // The slot still held: the copy given back is this capture's, never the next one's.
+        releaseSurfaceRewrite(device)
+      }
+    },
+    job.overrides,
+  )
 }

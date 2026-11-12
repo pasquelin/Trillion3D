@@ -4,11 +4,13 @@ import type { WebgpuCaptureState } from '../backend/state/capture.ts'
 /**
  * THE CAPTURE SLOT: one capture holds the engine at a time — one drawing aside (`captureAside`), or
  * a `capture.surface` result the page has not disposed —, and another is refused
- * (`SURFACE_CAPTURE_BUSY`, `assertCaptureReady`). The engine's own captures, a sky light's scene
- * and the reflection captures, started from an image's submit, wait for it instead
- * (`captureSlotFree`); its release draws the views once (`captureSlotFreed`, the cause
- * `captureDue`), whose next look starts them: a still view never waits on a camera move for them,
- * and draws nothing for a slot no capture waits for.
+ * (`SURFACE_CAPTURE_BUSY`, `assertCaptureReady`). It is taken in the step that checks it, never
+ * after an await: every capture calls `captureAside` in the step of its check, and a
+ * `capture.surface` result holds it before its drawing lets it go. The engine's own captures, a
+ * sky light's scene and the reflection captures, started from an image's submit, wait for it
+ * instead (`captureSlotFree`), each started in the step of that check; its release draws the
+ * views once (`captureSlotFreed`, the cause `captureDue`), whose next look starts them: a still
+ * view never waits on a camera move for them, and draws nothing for a slot no capture waits for.
  */
 
 /** Whether a capture holds the slot. */

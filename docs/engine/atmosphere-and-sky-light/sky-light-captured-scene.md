@@ -26,10 +26,11 @@ drawn aside the interactive loop holds its frames (`Engine.holdsFrame`, `holdsWe
 image of its own would be refused (`SURFACE_CAPTURE_BUSY`), and a light written into a running
 world once stopped the loop so; it draws again once the capture gave the view back. A page's own
 `world.render()` meanwhile is still refused by name. Reflection captures draw aside the same way.
-One capture holds the engine at a time (`frame/io/captureSlot.ts`): a captured scene or a
-reflection capture due while another holds it — a capture aside, a `capture.surface` result not
-disposed — is not started and waits; the slot let go draws the views once (`captureSlotFreed`, the
-cause `captureDue`), whose submit starts it, so a still view never waits on a camera move.
+One capture holds the engine at a time (`frame/io/captureSlot.ts`), taken in the step that checks
+it: a captured scene or a reflection capture due while another holds it — a capture aside, one
+started at the same submit, a `capture.surface` result not disposed — is not started and waits; the
+slot let go draws the views once (`captureSlotFreed`, the cause `captureDue`), whose submit starts
+it, so a still view never waits on a camera move.
 
 ```ts
 const part = resolveSkyLight({
