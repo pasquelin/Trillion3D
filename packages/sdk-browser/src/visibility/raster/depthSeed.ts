@@ -49,7 +49,9 @@ const SEED_PIXEL_WGSL = wgslFn(
  * the very value seeded: a fragment of coplanar layer 0, whose key the rasterizer's depth stands for
  * within one unit (`../shader/visWgsl.ts`), ties, wins or loses as before. The pyramid reads the
  * nearer of the two, which the seed does not move. The post pass's half is not seeded: its clusters
- * are the few the main pass's pyramid showed anew, not worth a second walk of the image.
+ * are the few the main pass's pyramid showed anew, not worth a second walk of the image. Nor is an
+ * image whose resident classes cut nothing (`cutoutsPresent`): a software cluster of an opaque row
+ * writes its key blind, the seed would spare it nothing.
  */
 export const depthSeedSource = () =>
   wgslProgram(

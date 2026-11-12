@@ -19,24 +19,37 @@ import { CLASS_FEATURE } from '../shader/classWords.ts'
 /** The kind of rows bin `bin` of a half holds (`BIN_KIND`). */
 const binKind = (bin: number) => Math.floor(bin / CULL_BINS) as BinKind
 
-/** Whether the scene holds a voxel cluster: a class of the resident clusters is a voxel's. The voxel
- *  slots are walked only then. */
-export function voxelsPresent(rt: WebgpuPagesRuntime) {
+/** What a feature's reading last found for a set of classes, and the listing it found it in. */
+type FeatureSeen = WeakMap<PresentClasses, { revision: number; present: boolean }>
+
+/** Whether a class of the resident clusters is one `wears` keeps: read again only when the classes
+ *  were listed anew, what was found kept in `seen`. */
+function classPresent(rt: WebgpuPagesRuntime, wears: (key: number) => boolean, seen: FeatureSeen) {
   const classes = rt.vis.presentClasses,
     keys = presentClassKeys(classes)
-  let seen = voxelsSeen.get(classes)
-  if (seen?.revision === classes.revision) return seen.present
+  let held = seen.get(classes)
+  if (held?.revision === classes.revision) return held.present
   let present = false
-  for (let i = 0; !present && i < keys.length; i++)
-    present = keys[i] < FEATURE_CLASS_KEYS && (keys[i] & CLASS_FEATURE.VOXEL) !== 0
-  if (!seen) voxelsSeen.set(classes, (seen = { revision: 0, present }))
-  seen.revision = classes.revision
-  seen.present = present
+  for (let i = 0; !present && i < keys.length; i++) present = wears(keys[i])
+  if (!held) seen.set(classes, (held = { revision: 0, present }))
+  held.revision = classes.revision
+  held.present = present
   return present
 }
+const voxelsSeen: FeatureSeen = new WeakMap(),
+  cutoutsSeen: FeatureSeen = new WeakMap()
+/** A voxel's class; a class that may cut its pixels out: a cutout's (`HAS_MASK`) or a graph's, whose
+ *  mask its key does not say. */
+const voxelClass = (key: number) => key < FEATURE_CLASS_KEYS && (key & CLASS_FEATURE.VOXEL) !== 0,
+  cutoutClass = (key: number) => key >= FEATURE_CLASS_KEYS || (key & CLASS_FEATURE.HAS_MASK) !== 0
 
-/** What `voxelsPresent` last found for a set of classes, and the listing it found it in. */
-const voxelsSeen = new WeakMap<PresentClasses, { revision: number; present: boolean }>()
+/** Whether the scene holds a voxel cluster: a class of the resident clusters is a voxel's. The voxel
+ *  slots are walked only then. */
+export const voxelsPresent = (rt: WebgpuPagesRuntime) => classPresent(rt, voxelClass, voxelsSeen)
+
+/** Whether the scene may hold a cutout cluster (`cutoutClass`): the software raster's plane of keys
+ *  is seeded with the hardware depth only then (`../raster/depthSeed.ts`). */
+export const cutoutsPresent = (rt: WebgpuPagesRuntime) => classPresent(rt, cutoutClass, cutoutsSeen)
 
 /** Whether bin `bin` of a half is walked: a voxel bin only while the scene holds a voxel cluster,
  *  and never the two-sided one, which no voxel cluster takes (`FLAG_BACK`); a software bin only by a

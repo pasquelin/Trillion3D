@@ -126,14 +126,14 @@ function rasterEncoders(
       pass: RasterPass,
       steps: BinningSteps,
     ) => encodeBinning(r, encoder, input, pass, steps),
-    /** The software depth of `pass`'s list, after its hardware slots' — the main pass's, on a
-     *  device without the 64-bit word, their depth seeded into the plane first (`./depthSeed.ts`),
-     *  from the image `input` —: steps of the run `steps`. Returns the number of compute
-     *  dispatches encoded. */
-    encodeDepth(steps: ComputeRun, pass: RasterPass, input: GpuRasterInput) {
+    /** The software depth of `pass`'s list, after its hardware slots': steps of the run `steps`.
+     *  Given the image `seeding`, the main pass's plane, the one just cleared, is first seeded with
+     *  their depth on a device without the 64-bit word (`./depthSeed.ts`). Returns the number of
+     *  compute dispatches encoded. */
+    encodeDepth(steps: ComputeRun, pass: RasterPass, seeding?: GpuRasterInput) {
       const main = pass === RASTER_PASS_MAIN
       const passes = main ? MAIN_ONLY : POST_ONLY
-      return encodeMode(r, steps, passes, MODE_DEPTH, main ? input : undefined)
+      return encodeMode(r, steps, passes, MODE_DEPTH, main ? seeding : undefined)
     },
     /** The depth both rasters wrote so far, exported into the pyramid's level zero in a dispatch of
      *  its own: for a build that reads level zero (the primed pyramid's); the image's own build
