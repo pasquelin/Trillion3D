@@ -18,6 +18,9 @@ import { releaseWebgpuPlacements } from './webgpuRelease.ts'
 import { pendingClassMoves } from './classMoves.ts'
 import { landedClassMoves } from './classMoveSettle.ts'
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import type { AlphaChange, SurfaceAssignment } from '../engineSceneUpdates.ts'
+import { webgpuMaterialClassRefusal } from '../../frame/io/refreshMaterials.ts'
 
 test('a move into a blend pass the session was refused is refused by name, nothing written', async () => {
   const surface = surfaceOf()
@@ -29,6 +32,28 @@ test('a move into a blend pass the session was refused is refused by name, nothi
   assert.equal(writeMode(rt, [surface], 'blend', 0.5), refused)
   assert.equal(surface.transparent, false, 'nothing written')
   assert.deepEqual(census(rt), before, 'no move, the old class drawn')
+})
+
+test('a source its compile cut into the blend pass is refused leaving it by name, written or given an opaque surface', () => {
+  const surface = surfaceOf(0.5)
+  const source = rowSource(surface)
+  const rt = {
+    context: { draws: [source] },
+    setup: { collector: { primitiveOf: () => ({ pass: 'clustered-blend' }) } },
+    vis: { blendPipelines: {} },
+  } as unknown as WebgpuPagesRuntime
+  const refusal = (alpha: AlphaChange) => webgpuMaterialClassRefusal(rt, alpha) ?? ''
+  const compiled = /compiled into the blended pass/
+  assert.match(refusal({ surfaces: [surface], from: 'blend', to: 'opaque' }), compiled)
+  const opaque = surfaceOf()
+  const given: SurfaceAssignment = {
+    surfaces: [opaque],
+    from: 'blend',
+    to: 'opaque',
+    meshes: new Map([[source, opaque]]),
+  }
+  assert.match(refusal(given), compiled, 'given an opaque surface')
+  assert.equal(refusal({ surfaces: [surface], from: 'opaque', to: 'blend' }), '', 'blended still')
 })
 
 test('a move the catalogue refuses as its source joins again keeps the old class, said by name', async () => {

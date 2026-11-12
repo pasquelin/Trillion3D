@@ -13,7 +13,7 @@ import {
 import { shadowsFollowSurfaces } from '../../lighting/shadows/casters/followChanges.ts'
 import type { PageMaterials } from '../../geometry/pages/pageMesh.ts'
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
-import { pagesBlend } from '../../geometry/selection/collectBlend.ts'
+import { pagesBlend, surfaceBlends } from '../../geometry/selection/collectBlend.ts'
 import { blendRefusal } from '../../blend/growth.ts'
 import {
   classMoveWearers,
@@ -36,6 +36,10 @@ function surfaceAfter(alpha: AlphaChange, source: DrawSource) {
 const LAID_OUT_AT_OPEN =
   'its forward pass is laid out when the session opens, and no rows place it to join it again'
 
+/** Why a drawable whose primitive the compiler cut into the blended pass (`clustered-blend`)
+ *  leaves it for no surface: written or given an opaque one, it would stay blended. */
+const COMPILED_BLENDED = 'its primitive was compiled into the blended pass, which it never leaves'
+
 /**
  * Opaque and masked clusters are drawn by the same visibility passes, told apart by the flag and
  * cutoff the cluster records' writer rereads off the surface (`../../geometry/clusters/infoWrite.ts`),
@@ -44,7 +48,8 @@ const LAID_OUT_AT_OPEN =
  * out of the blended pass — or, drawn blended, given another surface, which its copies wear —
  * joins the session again in its new class (`../../placement/append/classMove.ts`), the old class
  * drawn until the new one has joined. Refused by name, before any write: a drawable no rows place,
- * which no join takes (`LAID_OUT_AT_OPEN`), and one moved into the blended pass of a session whose blend
+ * which no join takes (`LAID_OUT_AT_OPEN`), one whose primitive was compiled blended moved out of
+ * that pass (`COMPILED_BLENDED`), and one moved into the blended pass of a session whose blend
  * pass was refused (`blendRefusal`). A drawable whose primitive the session does not draw yet joins
  * in what it wears when it comes.
  */
@@ -54,8 +59,10 @@ export function webgpuMaterialClassRefusal(rt: WebgpuPagesRuntime, alpha: AlphaC
   for (const source of classMoveWearers(rt, alpha)) {
     const primitive = collector.primitiveOf({ meshes: source.mesh, primitives: source.primitives })
     if (!primitive) continue
+    const after = surfaceAfter(alpha, source)
+    if (primitive.pass === 'clustered-blend' && !surfaceBlends(after)) return COMPILED_BLENDED
     const now = pagesBlend(primitive, sourceSurface(source)),
-      then = pagesBlend(primitive, surfaceAfter(alpha, source))
+      then = pagesBlend(primitive, after)
     // Out of the blended pass before and after, or in it, its surface written in place.
     if ((!now && !then) || (now && then && !isAssignment(alpha))) continue
     if (!source.rows) return LAID_OUT_AT_OPEN

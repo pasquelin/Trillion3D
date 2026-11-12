@@ -31,8 +31,8 @@ meanwhile. Moved back to a class they were drawn in, they draw so from the next 
 joined again: toggling a material holds one copy of its drawables per class, never one per write.
 The last write wins: `'blend'` then `'opaque'` before the first move landed leaves them
 opaque. `MATERIAL_CLASS_CHANGE` is raised first, nothing written, where a drawable cannot move: one
-no rows place (a node of a scene file opened without a world), or a session whose blend pass was
-refused. A move the device refuses while the drawables join keeps their old pass and is said on the
+no rows place (a node of a scene file opened without a world), one whose primitive was compiled
+into the blended pass moved out of it, or a session whose blend pass was refused. A move the device refuses while the drawables join keeps their old pass and is said on the
 engine's diagnostic channel (`onDiagnostic`, phase `material-class-move`).
 
 ```ts
