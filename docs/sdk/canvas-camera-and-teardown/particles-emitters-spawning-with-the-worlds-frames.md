@@ -12,10 +12,10 @@ reallocates it in place at the next image, its newest live particles kept where 
 ring going on where it stood; another `emitPerFrame` takes effect at once (one that was never set
 follows the capacity); another `space` leaves every live particle where it stands, re-expressed in
 the new frame by one dispatch. A capacity past what one of the device's storage bindings holds
-refuses the pool by name (`PARTICLE_CAPACITY`), its particles kept, until one it binds is given. A module left out costs
-no shader work: the GPU programs are compiled once per set of modules an emitter uses, shared by
-the emitters of that set. The schema of every field, with its default and bounds, is
-`PARTICLE_EMITTER_SCHEMA` (`trillion3d/llm`).
+refuses the pool by name (`PARTICLE_CAPACITY`), its particles kept, until one it binds is given. A
+module left out costs no shader work: the GPU programs are compiled once per set of modules an
+emitter uses, shared by the emitters of that set. The schema of every field, with its default and
+bounds, is `PARTICLE_EMITTER_SCHEMA` (`trillion3d/llm`).
 
 ```js
 const fire = world.particles.add({
@@ -244,8 +244,7 @@ names no level or is not a finite number of 0 or more refuses the pool at its ne
 
 `handle.alive` is its live particles at the GPU's last count, read back a few images late, never
 waited for (Niagara's GPU instance count): 0 until the first count lands. Reading it once keeps its
-pool counted, by its last step of each image, no dispatch of its own; a pool nobody reads costs
-nothing.
+pool counted as it steps; a pool nobody reads costs nothing.
 
 ```js
 const smoke = world.particles.add({
