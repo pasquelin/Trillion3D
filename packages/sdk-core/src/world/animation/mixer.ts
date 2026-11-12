@@ -314,7 +314,9 @@ export class Action {
     bound.reference = Float64Array.from(sample(tr, tr.times[0] ?? 0, bound))
     return bound
   }
-  /** Starts playing; what it asks of its mixer beyond a blend is fetched now. */ play() {
+  /** Starts playing; what it asks of its mixer beyond a blend is fetched now. Played again while
+   *  it plays, nothing changes and no frame is asked: a page may call it at every tick. */ play() {
+    if (this.playingNow) return this
     this.playingNow = true
     playing.add(this.mixer)
     this.mixer.root._link?.pose(this.mixer.root)
