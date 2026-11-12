@@ -21,9 +21,11 @@
 // (`dnReach`). The two paths round the shares differently (four bits after a dither, eight bits of their
 // root, again after each pass), so they weigh and place their taps differently, and a difference of
 // 1/15 can move an outer tap across an edge: a whole share. The only bound per pixel left is the light's
-// whole term, which a per-light layer left unfiltered meets too. So the default case is not drawn here
-// (this floor's edges differ by up to 36 levels with the denoise on); the per-light layer's denoise is
-// proved on the kit's device (`perLightAfterLayer.test.ts`).
+// whole term, which a per-light layer left unfiltered meets too. So the default case is not compared
+// with the one-pass image here (this floor's edges differ by up to 36 levels with the denoise on); the
+// per-light layer's denoise is proved on the kit's device (`perLightAfterLayer.test.ts`), and the path's
+// handing it to its frame here: the per-light image with the denoise on differs from the one without
+// beyond the worlds' noise (`denoised`).
 //
 //   node bench/dawn/proofs.ts tests/gpu/lighting/per-light-shadow.gpu.ts
 import test from 'node:test'
@@ -57,5 +59,11 @@ test('a shadowed spot lit by its own draw is the image the one-pass projection d
   assert.ok(
     read.against.maxChannelError <= BOUND_LEVELS,
     `images differ by ${read.against.maxChannelError}`,
+  )
+  // The path hands its frame the mask denoise (`takePerLightPath`): with it on, a light's layer is
+  // filtered at the shadow's edges, beyond the noise of two worlds of one configuration.
+  assert.ok(
+    read.denoised.maxChannelError > BOUND_LEVELS,
+    `the denoise changes the per-light image by ${read.denoised.maxChannelError} levels`,
   )
 })

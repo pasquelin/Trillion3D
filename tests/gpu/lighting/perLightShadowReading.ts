@@ -25,6 +25,9 @@ export type Reading = {
   /** Two fresh worlds of the one-pass configuration against each other: what the frames' own noise puts between two images that
    *  differ in no setting, which no path can be asked to beat. */
   sameConfiguration: { differing: number; maxChannelError: number }
+  /** The per-light image against the per-light one with the mask denoise on (the default): what the denoise of a light's layer
+   *  changes at the shadow's edges. */
+  denoised: { differing: number; maxChannelError: number }
   /** The pixels the two paths differ on by more than the noise of the world itself (`NOISE_LEVELS`): their count, their bounding box, how many lie
    *  in the shadow (darkened by it in either image) and how many in the light's lit cone (`open` brighter than the ambient floor), and
    *  `SAMPLES` of them with the three images' colours. */
