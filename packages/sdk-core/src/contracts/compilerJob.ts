@@ -291,9 +291,13 @@ export type CompiledNodeSettings = Required<
  *  `match.index` names —, its name if it has one, its parent's rank, whether it draws a mesh, and
  *  what the job's rules can name it by and give it. */
 export interface CompiledNode {
+  /** Its rank in the scene, the number a rule's `match.index` names. */
   index: number
+  /** Its name; `null` when it has none. */
   name: string | null
+  /** The rank of its parent node; `null` for a root. */
   parent: number | null
+  /** Whether it draws a mesh. */
   mesh: boolean
   /** Its mesh's name; `null` for no mesh or an unnamed one. */ meshName: string | null
   /** The material name of each primitive of its mesh, in order: `null` for an unnamed material or
@@ -311,7 +315,9 @@ export interface CompiledNode {
  *  converted as a compile converts them —, and the roots of the scene the document shows. */
 export interface CompiledNodeList {
   /** Always `'ready'`. */ status: 'ready'
+  /** Every node of the scene, each with its `index`. */
   nodes: CompiledNode[]
+  /** The ranks of the nodes at the top of the scene the document shows. */
   roots: number[]
 }
 

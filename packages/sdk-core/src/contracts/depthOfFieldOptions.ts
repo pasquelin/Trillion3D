@@ -91,14 +91,20 @@ export const PETZVAL_EXCLUSION_BOX_RULE = /* @__PURE__ */ (() => {
  *  (−90 to 90 degrees), its rotation around it (0 to 360) and its length (0, none, or more, in
  *  centimetres). */
 export interface MatteBoxFlag {
+  /** The flag's angle with the barrel, −90 to 90 degrees; 0 where left out. */
   pitch?: number
+  /** The flag's rotation around the barrel, 0 to 360 degrees; 0 where left out. */
   roll?: number
+  /** The flag's length in centimetres, 0 or more; 0 (none) where left out. */
   length?: number
 }
 /** A matte box flag as the engine reads it. */
 export interface ResolvedMatteBoxFlag {
+  /** The angle with the barrel, −90 to 90 degrees. */
   readonly pitch: number
+  /** The rotation around the barrel, 0 to 360 degrees. */
   readonly roll: number
+  /** The length in centimetres, 0 or more. */
   readonly length: number
 }
 /** Panels a matte box holds. */
@@ -107,10 +113,12 @@ const MATTE_BOX_FLAGS = 3
 /** What a page may pass to `effect.depthOfField`: any of the scalar settings
  *  (`DEPTH_OF_FIELD_VOLUME_RULES`) and the matte box's three flags; a field left out is the default. */
 export interface DepthOfFieldOptions extends SettingOptions<typeof DEPTH_OF_FIELD_VOLUME_RULES> {
+  /** The matte box's panels, in order; a panel or a field left out is the default. */
   matteBox?: readonly MatteBoxFlag[]
 }
 /** The depth of field as the engine reads it: every field set. */
 export interface ResolvedDepthOfField extends SettingValues<typeof DEPTH_OF_FIELD_VOLUME_RULES> {
+  /** The matte box's three flags, every field set; a flag with none drawn reads 0 throughout. */
   readonly matteBox: readonly ResolvedMatteBoxFlag[]
 }
 
