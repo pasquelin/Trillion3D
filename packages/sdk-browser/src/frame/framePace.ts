@@ -121,6 +121,9 @@ export function createFramePace() {
      *  in place. */
     fit: { spacing: 1, late: false } as Schedule,
     same: { spacing: 1, late: false } as Schedule,
+    /** The least spacing the costs as filed asked at the delay in force at the last judgement
+     *  (`turned`), refreshes; NaN for none. */
+    asked: NaN,
     /** The last display frame the browser began, ms, and the time from the one before it
      *  (`paceTick`); NaN before two. */
     ticked: NaN,
@@ -152,6 +155,7 @@ export function resetPace(p: FramePace) {
   p.spacing = p.interval = 1
   p.ahead = 0
   p.late = false
+  p.asked = NaN
   p.trend.slope = p.trend.every = 0
   clearRing(p.frames)
   clearRing(p.costs)
@@ -222,8 +226,10 @@ function repace(p: FramePace, period: number) {
   if (late > LATE_SHARE * frames.count) {
     if (most === p.spacing) return
     measure(costs, firstSince(costs, firstLate(frames)), reading)
-    // Slower, the frames are judged anew: those late at the faster pace would slow it again.
+    // Slower, the frames are judged anew: those late at the faster pace would slow it again, and
+    // what the costs asked at the faster delay is no cost that fell.
     clearRing(frames)
+    p.asked = NaN
     choose(comingOf(p, period), period, FRAME_MARGIN_MS, p.slotted, held, most, fit)
     if (fit.spacing > p.spacing) take(p, fit, most, period)
     else wholeAt(p, Math.min(Math.floor(p.spacing) + 1, most), period)
@@ -266,7 +272,10 @@ function comingOf(p: FramePace, period: number) {
  *   down on a rise would turn back as it goes on: the reading raised by its noise as the schedule
  *   at a delay is sized on it (`raise`: its high as filed), so that the earlier's edge is where that
  *   schedule leaves its fraction, shows as many images at an earlier delay as its least here, or as
- *   the schedule in force, a heavier one a cost that fell leaves; to that delay.
+ *   the least the costs as filed asked here at the judgement before (`asked`) — a cost that fell
+ *   through the edge, the heavier schedule it leaves —; to that delay. Never as many as a schedule
+ *   sized on a rise's projection: a cost that rose to the very edge and turns there never fell
+ *   through it, and its delay stays.
  */
 function turned(
   p: FramePace,
@@ -277,16 +286,20 @@ function turned(
   late: number,
 ) {
   const { reading, moved, fit, same, slotted } = p,
-    delay = delayOf(p)
+    delay = delayOf(p),
+    asked = p.asked
+  p.asked = NaN
   shift(reading, -noise, moved)
   choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit)
   stay(delay, moved, period, 0, slotted, held, same)
   if (fit.spacing <= most && delayOf(fit) > delay && better(fit, same)) return delayOf(fit)
-  if (late > 0 || p.trend.slope > 0) return delay
   raise(reading, noise, false, moved)
+  p.asked = stay(delay, moved, period, FRAME_MARGIN_MS, slotted, held, same).spacing
+  if (late > 0 || p.trend.slope > 0) return delay
   choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit)
-  stay(delay, moved, period, FRAME_MARGIN_MS, slotted, held, same)
-  return delayOf(fit) < delay && (better(fit, same) || better(fit, p)) ? delayOf(fit) : delay
+  if (!(delayOf(fit) < delay && (better(fit, same) || fit.spacing <= asked + 1e-9))) return delay
+  p.asked = fit.spacing
+  return delayOf(fit)
 }
 
 /** Whether `spacing` is a fraction of refreshes: neither whole nor none (Infinity). */
