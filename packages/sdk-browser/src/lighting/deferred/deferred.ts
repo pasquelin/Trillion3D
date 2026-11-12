@@ -311,8 +311,9 @@ function compositionCalls(composerOf: () => Composer, statics: Statics, view: De
      *  that finishes (`askFinish`); none once they are compiled. */
     finishCompile: (sink: (phase: string, error: unknown) => void) =>
       statics.litComposed()?.compositions.finishCompile(sink),
-    /** Composes the lit image, or the one handed in (`composePass`). */
-    compose: composePass(composerOf, view),
+    /** Composes the lit image, or the one handed in, and composes again an image the canvas alone
+     *  got (`composePasses`). */
+    ...composePasses(composerOf, view),
   }
 }
 
@@ -635,33 +636,91 @@ function composeDescriptors() {
   }
 }
 
-/** The lighting's `compose`: composes the lit image, or `composed`: the temporal output, or the
- *  effect chain's, finished by its group when it has one and the composition's finishing pipelines
- *  are compiled (`finishes`; else plain), a debug view's as-is pixels drawn over it
- *  from the surfaces; reading none when `asIs` says none is in the frame. `source` is the size of the image composed and the display's, which it upscales to
- *  where it was drawn below it (`writeSource`); none, an image at the display's size. With a
- *  `presentation`, the display colour `view` is written as well unless `writesDisplay` is false.
- *  `composer` is the composer it composes with: the one of the program the frame is lit with
- *  (`composerOf`), or the one an image composed before was composed with, which a held frame or a
- *  read composes again (`canvasOnly`) — another view lit since by a program of its own, or by
- *  none, changes nothing of it. Returns the composer it composed with. */
-function composePass(composerOf: () => Composer, uniform: DeferredView) {
+/** What an image composed onto the canvas alone keeps, the view's own, to be composed again into
+ *  the display colour (`recompose`): the background, the image the chain left and its finishing,
+ *  whether it held as-is pixels and whether it was drawn below the display's size (`upscales`), the
+ *  composer it was composed with, the lit image and the surfaces that composer was bound to, and
+ *  the view's own copy of the view uniform it read (`viewUniformCopy`). Nothing of it is shared:
+ *  another view's image rewrites none of it. */
+export interface KeptComposition {
+  clear: GPUColor
+  composed: ComposedImage | undefined
+  asIs: boolean
+  upscales: boolean
+  composer: Composer
+  hdr: GPUTextureView
+  surface: SurfaceBuffer
+  own: GPUBuffer
+}
+
+/** The lighting's `compose` and `recompose`, one draw (`composeDraw`). */
+function composePasses(composerOf: () => Composer, uniform: DeferredView) {
+  const draw = composeDraw()
+  return {
+    /** Composes the lit image, or `composed`: the temporal output, or the effect chain's, finished
+     *  by its group when it has one and the composition's finishing pipelines are compiled
+     *  (`finishes`; else plain), a debug view's as-is pixels drawn over it from the surfaces;
+     *  reading none when `asIs` says none is in the frame, with the composer of the program the
+     *  frame is lit with (`composerOf`). `source` is the size of the image composed and the
+     *  display's, which it upscales to where it was drawn below it (`writeSource`); none, an image
+     *  at the display's size. With a `presentation`, the display colour `view` is written as well,
+     *  unless the view hands `own`, its own copy of the view uniform (`viewUniformCopy`): nothing
+     *  reads the display colour this image, the canvas alone gets it, read through that copy, the
+     *  lighting's copied into it once its words are written; what composes it again is returned
+     *  (`KeptComposition`), none else. */
+    compose(
+      encoder: GPUCommandEncoder,
+      view: GPUTextureView,
+      clear: GPUColor,
+      presentation?: GPUTextureView,
+      composed?: ComposedImage,
+      asIs = true,
+      source: ComposeSource = AT_DISPLAY,
+      own?: GPUBuffer,
+    ): KeptComposition | undefined {
+      const composer = composerOf(),
+        copy = presentation && own
+      const composition = composer.composition(composed, asIs, copy)
+      const upscales = uniform.writeSource(source.drawn, source.shown, source.surface)
+      if (!composition) throw new Error('SURFACE_NOT_BOUND')
+      // The canvas alone: the lighting's words copied into the view's own first, which it reads.
+      if (copy) uniform.copyInto(encoder, copy)
+      draw(encoder, composer, composition, view, clear, composed, upscales, presentation, !!copy)
+      if (!copy) return undefined
+      const { hdr, surface } = composer
+      return { clear, composed, asIs, upscales, composer, hdr: hdr!, surface: surface!, own: copy }
+    },
+    /** Composes again into `view` alone an image composed onto the canvas alone, from what it kept
+     *  (`KeptComposition`): its composer bound again to the view's own lit image and surfaces, read
+     *  through the view's own copy of the uniform — the words the canvas got, whatever view lit the
+     *  shared lighting or wrote its uniform since. */
+    recompose(encoder: GPUCommandEncoder, view: GPUTextureView, kept: KeptComposition) {
+      const { composer, composed } = kept
+      composer.bind(kept.surface, kept.hdr)
+      const composition = composer.composition(composed, kept.asIs, kept.own)
+      if (!composition) throw new Error('SURFACE_NOT_BOUND')
+      draw(encoder, composer, composition, view, kept.clear, composed, kept.upscales)
+    },
+  }
+}
+
+/** The draw of `composition` by `composer`'s pipelines into `view`, and the canvas `presentation`
+ *  with it (`compose`): the canvas alone where `alone` says, until its pipeline lands both, through
+ *  what is compiled already. */
+function composeDraw() {
   const { target, shown, plain, presented, canvasOnly } = composeDescriptors()
   const groups: GPUBindGroup[] = []
   return (
     encoder: GPUCommandEncoder,
+    composer: Composer,
+    composition: NonNullable<ReturnType<Composer['composition']>>,
     view: GPUTextureView,
     clear: GPUColor,
+    composed: ComposedImage | undefined,
+    upscales: boolean,
     presentation?: GPUTextureView,
-    composed?: ComposedImage,
-    asIs = true,
-    source: ComposeSource = AT_DISPLAY,
-    writesDisplay = true,
-    composer: Composer = composerOf(),
+    alone = false,
   ) => {
-    const composition = composer.composition(composed, asIs)
-    const upscales = uniform.writeSource(source.drawn, source.shown, source.surface)
-    if (!composition) throw new Error('SURFACE_NOT_BOUND')
     target.view = view
     target.clearValue = clear
     if (presentation) {
@@ -672,9 +731,6 @@ function composePass(composerOf: () => Composer, uniform: DeferredView) {
       finish = compositions.finishes(!!composed?.finish) ? composed?.finish : undefined,
       fringes = composed?.fringes ?? true,
       { input } = composition
-    // The canvas alone where nothing reads the display colour this frame (`writesDisplay` false);
-    // until its pipeline lands, both, through what is compiled already.
-    const alone = !!presentation && !writesDisplay
     const canvas = alone ? compositions.canvas(input, !!finish, upscales, fringes) : undefined
     const kind = presentation ? 'present' : 'draw'
     const pipeline =
@@ -688,6 +744,5 @@ function composePass(composerOf: () => Composer, uniform: DeferredView) {
       pipeline,
       groups,
     )
-    return composer
   }
 }

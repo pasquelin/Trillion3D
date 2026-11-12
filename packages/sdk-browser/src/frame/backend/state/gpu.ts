@@ -1,8 +1,10 @@
 import type { ScreenReflection } from '../../../lighting/reflections/gpu.ts'
 import type { GpuPageCache } from '../../../geometry/pages/pool/pages.ts'
 import type { createGpuPresenter } from '../../../gpu/core/presentation.ts'
-import type { ComposeSource, createDeferredLighting } from '../../../lighting/deferred/deferred.ts'
-import type { Composer } from '../../../lighting/deferred/composer.ts'
+import type {
+  createDeferredLighting,
+  KeptComposition,
+} from '../../../lighting/deferred/deferred.ts'
 import type { ComposedImage } from '../../../lighting/deferred/program.ts'
 import type { OverlayFrame } from '../../../post/effects/webgpuKinds.ts'
 import type { SurfaceBuffer } from '../../../materials/surface/surfaceBuffer.ts'
@@ -38,17 +40,6 @@ import type { CloudViewGpu } from '../../../modules/sky/clouds/viewTargets.ts'
 import type { HairViewGpu } from '../../../hair/viewGpu.ts'
 
 /** GPU resources of the image: page cache, frame targets and presentation. */
-/** What an image composed onto the canvas alone was composed from (`composePass`'s arguments). */
-interface CanvasOnly {
-  clear: GPUColor
-  composed: ComposedImage | undefined
-  asIs: boolean
-  source: ComposeSource
-  /** The composer it was composed with, which composes it again (`freshDisplay`): the lighting
-   *  another view lit since composes with its own. */
-  composer: Composer
-}
-
 /** The images the passes after the lighting hand on, each rewritten by every image of the view: an image
  *  allocates none. They name the view's own textures, so they are the view's, never a module's — a
  *  second world, or view, would write its views into the ones the first keeps (`canvasOnly`). */
@@ -76,10 +67,10 @@ export interface WebgpuGpuState {
   displayTexture: GPUTexture | undefined
   displayView: GPUTextureView | undefined
   /** Set where the last image was composed straight onto the canvas, the display texture not
-   *  written: what it was composed from, to compose it again into the display texture for a reader
-   *  (`../../io/displayRead.ts`). Undefined where the display texture holds the image; it goes
-   *  with the targets it names. */
-  canvasOnly: CanvasOnly | undefined
+   *  written: what it was composed from, the view's own, to compose it again into the display
+   *  texture for a reader (`KeptComposition`, `../../io/displayRead.ts`). Undefined where the
+   *  display texture holds the image; it goes with the targets it names. */
+  canvasOnly: KeptComposition | undefined
   /** The display texture an image was last composed for (`displayTexture` while it holds one):
    *  targets just made hold none until a frame composes into them (`../../io/displayRead.ts`). */
   composedDisplay: GPUTexture | undefined

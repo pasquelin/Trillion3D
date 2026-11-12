@@ -11,9 +11,15 @@ something reads the display colour, else the canvas alone (a pipeline compiled a
 frame; until then both are written), so the image is tone mapped once. A reader finding the display
 colour left behind (`displayStale`: a capture, the host's image readback) has the pose drawn again
 with it; a held frame the canvas lost draws instead of presenting. The image the canvas alone got is
-composed again into the display colour, for a held frame or a read, by the composer it was composed
-with (`gpu.canvasOnly`, `freshDisplay`): a view drawn since — a mirror's, a capture's face — lit the
-shared lighting with a program of its own, or with none. The display colour is the copy a
+composed again into the display colour, for a held frame or a read, from what it kept, the view's
+own (`gpu.canvasOnly`, `freshDisplay`, `recompose`): the composer it was composed with, bound again
+to the view's lit image and surfaces, its finishing, and the view's own copy of the view uniform —
+the exposure, the curve, the sharpening, the alpha and raw switches the canvas got —, which the
+composition onto the canvas alone reads, copied from the lighting's at that image (`viewUniformCopy`,
+336 bytes on the GPU an image, nothing at rest); the tone table is baked again in the view's grade
+where another was baked since. A view drawn since — placed on the canvas (`world.addView({ viewport
+})`), a mirror's, a capture's face — lit the shared lighting and wrote its uniform with its own,
+which change nothing of it. The display colour is the copy a
 capture, a view placed at a rectangle of the canvas and an offscreen composition read; it stays
 because the canvas cannot serve them (§ 21.2 and § 21.4 of the WebGPU specification).
 

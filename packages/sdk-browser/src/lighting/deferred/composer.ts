@@ -6,9 +6,9 @@ import type { ComposedImage, DeferredBindings } from './program.ts'
 
 /** A composition: its group, and the input its pipelines compose (`compositions`). */
 type Composition = { group: GPUBindGroup; input: ComposeInput }
-/** A composition kept under its colour and flags, with the base colour its group binds: a base made
- *  again under the same flags makes the group again. */
-type Kept = { composition: Composition; base: GPUTextureView | undefined }
+/** A composition kept under its colour and flags, with the base colour and the view uniform its
+ *  group binds: a base made again under the same flags, or another uniform, makes the group again. */
+type Kept = { composition: Composition; base: GPUTextureView | undefined; uniform: GPUBuffer }
 
 /**
  * THE COMPOSITION OF THE LIT IMAGE: its pipelines (`createCompositions`) and the bind groups they
@@ -16,7 +16,8 @@ type Kept = { composition: Composition; base: GPUTextureView | undefined }
  * flags and base colour a debug view's as-is pixels are drawn from (`AS_IS_PIXEL`), and, for a lit
  * chain, the tone table, its sampler and its reading uniform. They are kept weakly keyed by every
  * view they read, and made again when the tone table's texture is another. `bind` names the image
- * and the surface the frame lights; a frame that composes before any is bound composes nothing.
+ * and the surface the frame lights — a recomposition binds those of the view it composes again
+ * (`recompose`) —; a frame that composes before any is bound composes nothing.
  */
 export async function createComposer(
   device: GPUDevice,
@@ -41,10 +42,19 @@ export async function createComposer(
       base = views[0]
       flags = views[3]
     },
+    /** The lit image `bind` named last, which a composition of no image reads. */
+    get hdr() {
+      return hdr
+    },
+    /** The surfaces `bind` named last, whose flags and base colour the as-is pixels read. */
+    get surface() {
+      return surface
+    },
     /** The group reading the lit image, or `image`, with the surface's flags and base colour, and
      *  the input its pipelines compose (`compositions`); `undefined` before `bind`. A frame that
-     *  holds no as-is pixel (`asIs` false) binds the colour alone. */
-    composition(image?: ComposedImage, asIs = true) {
+     *  holds no as-is pixel (`asIs` false) binds the colour alone. `uniform` is the view uniform it
+     *  reads: the lighting's, or a view's own copy of it (`viewUniformCopy`). */
+    composition(image?: ComposedImage, asIs = true, uniform = bindings.uniform) {
       const view = image?.color ?? hdr,
         // The flagless group is kept under its colour: no flags view is ever a colour one.
         key = asIs ? flags : view
@@ -59,17 +69,18 @@ export async function createComposer(
       let byFlags = composed.get(view)
       if (!byFlags) composed.set(view, (byFlags = new WeakMap()))
       const kept = byFlags.get(key)
-      if (kept && (!asIs || kept.base === base)) return kept.composition
+      if (kept && kept.uniform === uniform && (!asIs || kept.base === base))
+        return kept.composition
       const input = asIs ? 'asIs' : 'flagless'
       const entries = sequentialEntries([
         view,
-        { buffer: bindings.uniform },
+        { buffer: uniform },
         ...(asIs ? [flags!, base!] : []),
         ...(tone ? [table!, tone.sampler, { buffer: tone.reading }] : []),
       ])
       const group = device.createBindGroup({ layout: compositions.layouts[input], entries })
       const composition = { group, input } as const
-      byFlags.set(key, { composition, base })
+      byFlags.set(key, { composition, base, uniform })
       return composition
     },
     release() {
