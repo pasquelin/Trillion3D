@@ -182,7 +182,7 @@ function setChannels(cache: SurfaceCache, placement: Placement, mask: number) {
  * Tells the cache that the placement `id` — a small whole number, the placement's rank in the table
  * that takes it to its mesh cards — is a mesh at a matrix. A placement the cache follows already
  * with the same mesh and properties is moved; another is made anew. A placement whose largest face is
- * too small for a card is not followed at all.
+ * too small for a card is not followed at all. Whether the cache follows it.
  */
 export function setPlacement(cache: SurfaceCache, id: number, source: PlacementSource) {
   const emissive = source.emissive ?? false
@@ -203,10 +203,10 @@ export function setPlacement(cache: SurfaceCache, id: number, source: PlacementS
     cache.changes.groups.add(id)
     moveCards(cache, known)
     setChannels(cache, known, lightingChannels)
-    return
+    return true
   }
   if (known) removePlacement(cache, id)
-  if (!isTracked(source.world, source.cards, cache.settings, emissive)) return
+  if (!isTracked(source.world, source.cards, cache.settings, emissive)) return false
   const placement: Placement = {
     id,
     order: cache.placementsMade++,
@@ -226,6 +226,7 @@ export function setPlacement(cache: SurfaceCache, id: number, source: PlacementS
   cache.placements.set(id, placement)
   cullAgain(cache, placement)
   cache.changes.groups.add(id)
+  return true
 }
 
 /** Forgets the placement `id`: its cards leave the scene, and its verdict the cull's watch. */
