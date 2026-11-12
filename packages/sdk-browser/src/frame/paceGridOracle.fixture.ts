@@ -14,7 +14,7 @@ import { createScaleControl, type ScaleControl } from './scale/scaleControl.ts'
 type Answers = Pick<ScaleControl, 'skips' | 'presentsAfter' | 'refreshMs'>
 
 /** `control`, the engine's scale control, answering the loop with `answers` in place of its pace. */
-export function answer(control: ScaleControl, answers: Answers) {
+function answer(control: ScaleControl, answers: Answers) {
   Object.defineProperties(control, {
     skips: { configurable: true, value: answers.skips },
     presentsAfter: { configurable: true, value: answers.presentsAfter },
