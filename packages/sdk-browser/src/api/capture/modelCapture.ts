@@ -51,8 +51,12 @@ const sphere = [0, 0, 0, 0]
 export function framingCamera(model: Boxed, aspect: number, direction = ORBIT) {
   const { min, max } = model.bounds
   const [x, y, z, radius] = placedSphere(sphere, model.matrixWorld.elements, [
-    ...[min.x, min.y, min.z],
-    ...[max.x, max.y, max.z],
+    min.x,
+    min.y,
+    min.z,
+    max.x,
+    max.y,
+    max.z,
   ])
   const length = length3(direction[0], direction[1], direction[2])
   if (!(radius! > 0) || !Number.isFinite(radius))

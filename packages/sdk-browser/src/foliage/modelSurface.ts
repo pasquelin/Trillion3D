@@ -3,6 +3,7 @@ import type { CookedPhysics, CookedTile } from '../../../sdk-core/src/physics/co
 import { composeMatrix4 } from '../../../math/src/matrix/matrix4Compose.ts'
 import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
 import { transformPointRow } from '../../../math/src/vector/vector.ts'
+import { BOX_VALUES, boxEmpty, boxTransform, boxUnionBox } from '../../../math/src/geometry/box.ts'
 import { checked } from '../geometry/cluster/checked.ts'
 import { cookedPhysics } from '../physics/cooked/cookedReads.ts'
 import { cookedHref, type Model } from '../physics/tiles/tilePlace.ts'
@@ -108,30 +109,9 @@ async function tileSurface(
   return built
 }
 
-/** The box `placement` gives the corners `low`–`high`, grown into `box`. */
-function growBox(
-  box: Float64Array,
-  placement: Float64Array,
-  low: ArrayLike<number>,
-  high: ArrayLike<number>,
-) {
-  for (let corner = 0; corner < 8; corner++) {
-    const p = [
-      corner & 1 ? high[0] : low[0],
-      corner & 2 ? high[1] : low[1],
-      corner & 4 ? high[2] : low[2],
-    ]
-    for (let a = 0; a < 3; a++) {
-      const value = transformPointRow(placement, a, p[0], p[1], p[2])
-      box[a] = Math.min(box[a], value)
-      box[3 + a] = Math.max(box[3 + a], value)
-    }
-  }
-}
-
-/** An empty box: its low corner past its high one. */
-const emptyBox = () =>
-  Float64Array.of(Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity)
+/** A placed tile's triangles as the surface joins them: its surface, its placement in the model's
+ *  frame, its node and its material. */
+type Part = { surface: TileSurface; placement: Float64Array; node: number; material: number }
 
 /** The surface of `cooked`, `model`'s, every collider at each of its instances: every tile's file
  *  asked at once, their trees built one after another. */
@@ -142,8 +122,9 @@ async function assemble(model: Model, cooked: CookedPhysics): Promise<HeldSurfac
   for (const instance of placed)
     for (const tile of cooked.colliders[instance.collider].tiles) tileFile(model, tile, files)
   const tiles: PlacedTile[] = [],
-    parts: { surface: TileSurface; placement: Float64Array; node: number; material: number }[] = []
-  const box = emptyBox()
+    parts: Part[] = []
+  const box = new Float64Array(BOX_VALUES)
+  boxEmpty(box, 0)
   let triangles = 0,
     vertices = 0
   for (const instance of placed) {
@@ -158,10 +139,9 @@ async function assemble(model: Model, cooked: CookedPhysics): Promise<HeldSurfac
     for (const tile of cookedTiles) {
       const surface = await tileSurface(model, tile, files, trees)
       if (!surface.tree) continue
-      const own = emptyBox()
-      growBox(own, placement, tile.bounds.slice(0, 3), tile.bounds.slice(3))
-      for (let a = 0; a < 3; a++)
-        [box[a], box[3 + a]] = [Math.min(box[a], own[a]), Math.max(box[3 + a], own[3 + a])]
+      const own = new Float64Array(BOX_VALUES)
+      boxTransform(own, 0, tile.bounds, 0, placement)
+      boxUnionBox(box, 0, own)
       const node = instance.node,
         of = material ?? -1
       tiles.push({
@@ -182,16 +162,7 @@ async function assemble(model: Model, cooked: CookedPhysics): Promise<HeldSurfac
 }
 
 /** The placed tiles' triangles as one surface in the model's frame. */
-function joined(
-  parts: readonly {
-    surface: TileSurface
-    placement: Float64Array
-    node: number
-    material: number
-  }[],
-  vertices: number,
-  triangles: number,
-): ModelSurface {
+function joined(parts: readonly Part[], vertices: number, triangles: number): ModelSurface {
   const positions = new Float32Array(3 * vertices),
     indices = new Uint32Array(3 * triangles),
     nodes = new Int32Array(triangles),

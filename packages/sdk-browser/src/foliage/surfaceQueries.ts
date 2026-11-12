@@ -2,13 +2,14 @@ import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { Ray } from '../../../sdk-core/src/world/math/volumes.ts'
 import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
-import { multiplyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
+import { copyMatrix4, multiplyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
 import { placedSphere } from '../../../math/src/geometry/sphere.ts'
 import {
+  crossVector3,
   length3,
+  transformAffinePoint,
   transformDirectionRow,
-  transformPointRow,
 } from '../../../math/src/vector/vector.ts'
 import type { Model } from '../physics/tiles/tilePlace.ts'
 import type { ModelCollides } from '../session/world/models/loadedModel.ts'
@@ -50,9 +51,13 @@ export interface SurfaceHit {
 
 /** What a model's surface answers a box (`world.overlapNow`): the first triangle met. */
 export interface SurfaceOverlap {
+  /** The model met — a placement of it, or a model's instances. */
   object: Object3D
+  /** For a model's instances, the copy met. */
   instanceId?: number
+  /** The triangle met, its rank in `model.surface()`. */
   triangle: number
+  /** The rank of the source node whose collider holds it, and its glTF material (-1 for none). */
   node: number
   material: number
 }
@@ -60,8 +65,11 @@ export interface SurfaceOverlap {
 /** A box in the world: its centre, its half extents along its axes, and its turn (none: the world's
  *  axes). */
 export interface OverlapBox {
+  /** Its centre, in the world. */
   center: { x: number; y: number; z: number }
+  /** Half its size along each of its axes, world units, finite and 0 or more. */
   halfExtents: { x: number; y: number; z: number }
+  /** Its turn, a unit quaternion; none, the world's axes. */
   rotation?: { x: number; y: number; z: number; w: number }
 }
 
@@ -114,7 +122,7 @@ function worldOf(model: Model, index: number | undefined) {
   const own = model.matrixWorld.elements as Float64Array
   if (index === undefined || !isCopies(model)) world.set(own)
   else {
-    copy.set(model.instanceMatrix.array.subarray(16 * index, 16 * index + 16))
+    copyMatrix4(copy, model.instanceMatrix.array, 0, 16 * index)
     multiplyMatrix4(world, own, copy)
   }
   invertMatrix4(inverse, world)
@@ -143,7 +151,7 @@ export function eachWorld(
   const own = model.matrixWorld.elements as Float64Array,
     matrices = model.instanceMatrix.array
   for (let index = 0; index < model.count; index++) {
-    copy.set(matrices.subarray(16 * index, 16 * index + 16))
+    copyMatrix4(copy, matrices, 0, 16 * index)
     multiplyMatrix4(world, own, copy)
     if (!near(placedSphere(sphere, world, box))) continue
     invertMatrix4(inverse, world)
@@ -151,11 +159,7 @@ export function eachWorld(
   }
 }
 
-/** `m` applied to the point `p` (`point`) or the direction (`direction`), into `out`. */
-export const point = (out: number[], m: ArrayLike<number>, p: ArrayLike<number>) => {
-  for (let a = 0; a < 3; a++) out[a] = transformPointRow(m, a, p[0], p[1], p[2])
-  return out
-}
+/** `m` applied to the direction `p`, its translation left out and its length kept, into `out`. */
 const direction = (out: number[], m: ArrayLike<number>, p: ArrayLike<number>) => {
   for (let a = 0; a < 3; a++) out[a] = transformDirectionRow(m, a, p[0], p[1], p[2])
   return out
@@ -171,31 +175,40 @@ type Best = {
   model?: Model
 }
 
+/** Scratch of a ray against a model: its direction's reciprocal, and the ray in a tile's frame. */
+const reciprocal = [0, 0, 0],
+  tileOrigin = [0, 0, 0],
+  tileDirection = [0, 0, 0]
+
 /** The ray `o + t · d`, in a model's frame, against each of its tiles nearer than `best.t` whose
  *  node collides (`collides`, none: every node). */
 function rayAgainst(
-  { held, collides }: { held: HeldSurface; collides: ModelCollides | null },
+  { model, held, collides }: { model: Model; held: HeldSurface; collides: ModelCollides | null },
   o: number[],
   d: number[],
   best: Best,
-  model: Model,
   index?: number,
 ) {
-  const inv = d.map((x) => 1 / x)
-  if (rayBoxEntry(held.box, 0, o, inv, best.t) === Infinity) return
-  const to = [0, 0, 0],
-    dir = [0, 0, 0]
-  held.tiles.forEach((tile, k) => {
-    if (collides && !collides.holds(tile.node)) return
-    if (rayBoxEntry(tile.box, 0, o, inv, best.t) === Infinity) return
+  for (let a = 0; a < 3; a++) reciprocal[a] = 1 / d[a]
+  if (rayBoxEntry(held.box, 0, o, reciprocal, best.t) === Infinity) return
+  for (let k = 0; k < held.tiles.length; k++) {
+    const tile = held.tiles[k]
+    if (collides && !collides.holds(tile.node)) continue
+    if (rayBoxEntry(tile.box, 0, o, reciprocal, best.t) === Infinity) continue
     const hit = rayHit(
       tile.tree,
-      point(to, tile.inverse, o),
-      direction(dir, tile.inverse, d),
+      transformAffinePoint(tileOrigin, tile.inverse, o[0], o[1], o[2]),
+      direction(tileDirection, tile.inverse, d),
       best.t,
     )
-    if (hit) Object.assign(best, { t: hit.t, held, tile: k, slot: hit.slot, index, model })
-  })
+    if (!hit) continue
+    best.t = hit.t
+    best.held = held
+    best.tile = k
+    best.slot = hit.slot
+    best.index = index
+    best.model = model
+  }
 }
 
 /** The world normal of the triangle at `best`'s slot, as its winding orients it. */
@@ -205,11 +218,7 @@ function normalOf(best: Required<Best>) {
     at = 9 * best.slot
   const e1 = [0, 1, 2].map((a) => c[at + 3 + a] - c[at + a]),
     e2 = [0, 1, 2].map((a) => c[at + 6 + a] - c[at + a])
-  const n = [
-    e1[1] * e2[2] - e1[2] * e2[1],
-    e1[2] * e2[0] - e1[0] * e2[2],
-    e1[0] * e2[1] - e1[1] * e2[0],
-  ]
+  const n = crossVector3([0, 0, 0], e1, e2)
   // A normal goes to the world by the inverse transpose of the placement that brings it there.
   worldOf(best.model, best.index)
   multiplyMatrix4(local, tile.inverse as Float64Array, inverse)
@@ -247,14 +256,24 @@ export function raycastNow(models: Iterable<Model>, ray: Ray, options: SurfaceQu
   const lo = [0, 0, 0],
     ld = [0, 0, 0]
   // A copy whose sphere the ray passes by, or meets past the best hit, is passed by.
-  const near = ([x, y, z, r]: number[]) => {
+  const near = (sphere: number[]) => {
+    const x = sphere[0],
+      y = sphere[1],
+      z = sphere[2],
+      r = sphere[3]
     const along = (x - o[0]) * d[0] + (y - o[1]) * d[1] + (z - o[2]) * d[2]
     const off = length3(x - o[0] - along * d[0], y - o[1] - along * d[1], z - o[2] - along * d[2])
     return off <= r && along + r >= 0 && along - r < best.t
   }
   for (const one of tested(models, options))
     eachWorld(one.model, one.held.box, near, (index, back) =>
-      rayAgainst(one, point(lo, back, o), direction(ld, back, d), best, one.model, index),
+      rayAgainst(
+        one,
+        transformAffinePoint(lo, back, o[0], o[1], o[2]),
+        direction(ld, back, d),
+        best,
+        index,
+      ),
     )
   if (!best.held) return null
   const found = best as Required<Best>
