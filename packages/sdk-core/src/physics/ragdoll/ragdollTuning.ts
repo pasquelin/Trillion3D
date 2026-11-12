@@ -166,12 +166,12 @@ export const RAGDOLL_TUNING = {
     /** How far out the hand is held: near straight, its elbow bent some 20°, so its hand comes
      *  to the line of sight with the wrist within a wrist's range. */
     reach: arms(0.98, 0.2, 1),
-    /** The fastest the arm sweeps to its aim. */
+    /** The fastest the arm sweeps to its aim — and to what it reaches for (`grab`). */
     speed: perSecond(5, 0.1, 30),
     /** How far out the hand is held when the other hand supports what it aims with. */
     shouldered: arms(0.55, 0.2, 1),
     /** How long the arm takes to come up to its sweep's speed, and to slow from it: a person's
-     *  pointing arm speeds up and slows down (Flash and Hogan's bell-shaped reach). */
+     *  pointing or reaching arm speeds up and slows down (Flash and Hogan's bell-shaped reach). */
     rise: seconds(0.35, 0.02, 2),
   },
   /** `grab`: a hand reaching for a point and gripping it. */

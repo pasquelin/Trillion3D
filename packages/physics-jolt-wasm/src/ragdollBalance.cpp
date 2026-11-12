@@ -139,12 +139,13 @@ void aimLegs(Rig &rig) {
 }
 
 /// Moves the aims so that their centre of mass is the body's own, across up — what holds the pose
-/// then gives its centre no push —: every part but the legs that reach their ankles' aims, which
-/// reach them anew from the hips as moved, lowered as far as that reach then asks, never raised;
-/// the arms whose hands are held at a point reach it anew from the shoulders as moved. A leg or an
-/// arm reaching anew carries its own centre about half as far as its hip or shoulder
-/// (`PLANTED_FOLLOWS`); what that leaves is moved once more. Returns how far it lowered the pelvis:
-/// past a planted leg's length across up, the drop that loses the balance, none made.
+/// then gives its centre no push; a part held by none counted where it stands —: every part but
+/// the legs that reach their ankles' aims, which reach them anew from the hips as moved, lowered as
+/// far as that reach then asks, never raised; the arms whose hands are held at a point reach it
+/// anew from the shoulders as moved. A leg or an arm reaching anew carries its own centre about
+/// half as far as its hip or shoulder (`PLANTED_FOLLOWS`); what that leaves is moved once more.
+/// Returns how far it lowered the pelvis: past a planted leg's length across up, the drop that
+/// loses the balance, none made.
 float centreStance(Rig &rig, Vec3 up) {
   Reflexes &r = rig.reflexes;
   std::vector<RagdollPartState> &parts = rig.parts;
@@ -152,16 +153,22 @@ float centreStance(Rig &rig, Vec3 up) {
   float lowered = 0;
   for (int pass = 0; pass < 2; ++pass) {
     Vec3 sum = Vec3::sZero();
-    float follows = 0;
+    float follows = 0, loose = 0;
+    // A part no hold draws to its aim — an arm hanging from its grip (`holdGrip`), a part the page
+    // holds by none — is pushed by none: it counts where it stands, and goes with no aim. Counted
+    // where it is aimed, what holds the others would push the body by as far as it stands from it.
+    auto unheld = [&](int i) { return parts[size_t(i)].driveHold <= 0; };
     for (size_t i = 0; i < parts.size(); ++i) {
-      sum += aimedAt(parts[i], parts[i].centre) * parts[i].mass;
-      if (reachingPart(rig, int(i))) follows += parts[i].mass;
+      sum += (unheld(int(i)) ? parts[i].nowCentre : aimedAt(parts[i], parts[i].centre)) * parts[i].mass;
+      if (unheld(int(i))) loose += parts[i].mass;
+      else if (reachingPart(rig, int(i))) follows += parts[i].mass;
     }
     for (int s = 0; s < 2; ++s)
       for (int i : {r.arms[s].upper, r.arms[s].lower, r.arms[s].hand})
-        if (held[s] && i >= 0) follows += parts[i].mass;
+        if (held[s] && i >= 0 && !unheld(i)) follows += parts[size_t(i)].mass;
     // The pose's own centre is set under the parts' own: what the body carries is no part of it.
-    Vec3 move = flat(flat(r.own, up) - sum / r.mass, up) * (r.mass / std::max(r.mass - (1 - PLANTED_FOLLOWS) * follows, 1e-3f));
+    float moved = r.mass - (1 - PLANTED_FOLLOWS) * follows - loose;
+    Vec3 move = flat(flat(r.own, up) - sum / r.mass, up) * (r.mass / std::max(moved, 1e-3f));
     if (move.LengthSq() < CENTRED * CENTRED) break;
     float drop = dropToReach(rig, up, move);
     if (drop > 1e8f) return drop;
