@@ -121,13 +121,18 @@ test('turned off then on while the first buffers are in flight: asked anew at on
     askOit(rt, d.device)
     const old = oitBuffersLanding(rt.gpu)
     assert.ok(old, 'in flight')
+    const asked = d.ledger.bytes
+    assert.ok(asked > start, 'the set in flight is counted from its ask')
     context.oitSortedPixelsEnable = false
     askOit(rt, d.device)
     assert.equal(oitBuffersLanding(rt.gpu), undefined, 'given back: nothing waited for')
+    destroyRetired(d.device)
+    assert.equal(d.ledger.bytes, start, 'its set given back at once, before its answer lands')
     context.oitSortedPixelsEnable = true
     askOit(rt, d.device)
     const anew = oitBuffersLanding(rt.gpu)
     assert.ok(anew && anew !== old, 'asked anew at once, not after the old answer')
+    assert.equal(d.ledger.bytes, asked, 'one set counted, never two')
     await Promise.all([old, anew])
     await settle()
     assert.deepEqual(d.causes, [CAUSE.sortedBuffers], 'the new answer alone draws the view')

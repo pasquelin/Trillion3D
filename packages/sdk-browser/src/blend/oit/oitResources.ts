@@ -219,12 +219,28 @@ interface Grant {
   readonly fitting: number
   destroy(): void
 }
-/** The ask of a view in flight, one at a time: `dead` once the view was given back (`disposeOit`), which forgets it — the view's next ask is its own —, the grant landing is then destroyed and counts for nothing; `grant` the grant of buffers made whole where the view holds none — `awaited`: the frames
- *  wait for it, asked before the session drawing on the device showed its first image (`firstImageShown`); after it no frame waits, the layers drawn blended until the grant lands. */
+/** The ask of a view in flight, one at a time: `dead` once the view was given back (`disposeOit`), which forgets it — the view's next ask is its own — and
+ *  destroys at once the set it `made` (made as the ask is asked, under the device's verdict to come), so that a view toggled off and on holds one set,
+ *  never one more each toggle; its answer then lands on nothing, no cause, no refusal, nothing taken. `grant` the grant of buffers made whole where the
+ *  view holds none — `awaited`: the frames wait for it, asked before the session drawing on the device showed its first image (`firstImageShown`); after
+ *  it no frame waits, the layers drawn blended until the grant lands. */
 interface Flight {
   dead: boolean
+  made: Grant | undefined
   grant: DeviceGrant | undefined
   awaited: boolean
+}
+/** What a dead flight's halving makes (`Flight.dead`): nothing, a set no view will take. */
+const NOTHING_MADE: Grant = {
+  head: undefined,
+  pool: undefined,
+  pixels: 0,
+  asked: 0,
+  samples: 0,
+  low: 0,
+  nodes: 0,
+  fitting: 0,
+  destroy() {},
 }
 const asks = new WeakMap<object, Flight>()
 const DEMAND_READBACKS = 2
@@ -435,12 +451,16 @@ function madeBuffers(device: GPUDevice, shape: Ask, draw: OitPoolDraw): Grant {
     const pool = ledgerReplacing(device, replaced, () =>
       poolBuffer(device, pixels, samples, low, draw.nodes),
     )
+    let gone = false
     return {
       ...grant,
       head,
       pool,
       nodes: draw.nodes,
+      // Once: a view given back destroys its ask's set at once (`disposeOit`), and that ask's landing again.
       destroy() {
+        if (gone) return
+        gone = true
         head?.destroy()
         pool.destroy()
       },
@@ -694,14 +714,20 @@ function growth(
  * Asks the device for the buffers `shape` names, apart from the frame, through the engine's pool grant (`grantedPool`: the halving rule, the device's
  * out-of-memory scope, the budget's tentative admission, the `gpu-out-of-memory` diagnostic). The answer lands in `own.granted`; a refusal lowers what
  * the view may ask for (`own.cap`, `own.maxSamples`), starts the clock of its retry (`own.refusal`) and is said once per device; a failure of the ask itself is a
- * refusal too. One ask at a time for a view; the grant of a view given back meanwhile (`disposeOit`) is destroyed and counts for nothing. Where the view holds
+ * refusal too. One ask at a time for a view, and one set: a view given back meanwhile (`disposeOit`) forgets its ask and destroys at once the set it made
+ * (`Flight.made`), a halving after that makes none, and the answer lands on nothing, so a view asked again at once asks anew beside no other set. Where the view holds
  * no buffers the frames wait for the answer (`oitBuffersAwaited`), before the session's first image alone (`Flight.awaited`). An answer that changes the
  * view's next image — buffers to adopt, or its first ones refused, asked again with fewer samples — draws the view again, a still one too (`CAUSE.sortedBuffers`):
  * no frame asks the device meanwhile.
  */
 function ask(device: GPUDevice, owner: object, own: OwnedOit, shape: Ask, host: OitHost) {
   if (asks.has(owner)) return
-  const flight: Flight = { dead: false, grant: undefined, awaited: !firstImageShown(device) }
+  const flight: Flight = {
+    dead: false,
+    made: undefined,
+    grant: undefined,
+    awaited: !firstImageShown(device),
+  }
   asks.set(owner, flight)
   // The view's first buffers: it holds none.
   const first = !shape.current && !shape.upgrading
@@ -721,7 +747,7 @@ function ask(device: GPUDevice, owner: object, own: OwnedOit, shape: Ask, host: 
     name: 'oit',
     budgetBytes: bytes,
     draw,
-    make: (pool) => madeBuffers(device, shape, pool),
+    make: (pool) => (flight.made = flight.dead ? NOTHING_MADE : madeBuffers(device, shape, pool)),
     diagnose: host.diag.engineDiagnostic,
   }).then(
     (granted) => {
@@ -836,6 +862,7 @@ export function disposeOit(device: GPUDevice, gpu: ViewGpu) {
   const flight = asks.get(owner)
   if (flight) {
     flight.dead = true
+    flight.made?.destroy()
     asks.delete(owner)
   }
   const own = demands.dispose(owner)
