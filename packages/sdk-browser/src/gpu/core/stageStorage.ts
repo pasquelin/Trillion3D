@@ -61,7 +61,7 @@ function stageTextureBudget<Name extends string>(
 }
 
 /**
- * @internal THE ORDERED OPTIONAL SAMPLED TEXTURES OF THE BLENDS' WIDEST FRAGMENT STAGE (past the sixteen WebGPU guarantees), the one list every grant, layout and asked limit derives from: the rectangle lights'
+ * @internal THE ORDERED OPTIONAL SAMPLED TEXTURES OF THE BLENDS' WIDEST FRAGMENT STAGE (past the sixteen WebGPU guarantees), the one list every grant and layout derives from (the device asks all its adapter offers): the rectangle lights'
  * pictures' atlas (`grantsRectPictures`), the reflection group's six (the depth pyramid's, the last lit image and the cache's four: `grantsTranslucentReflection`), the sorted translucency's collect
  * depth texture (bound by the programs that sort whatever the device grants, so `required`), then the blends' own object shadow (the packed table and the subjects' atlas, `objectShadowAtlasRead`).
  */
@@ -73,10 +73,6 @@ export const BLEND_TEXTURE_FEATURES = [
 ] as const satisfies readonly StageTextureFeature[]
 
 const WITHOUT_COLLECT = BLEND_TEXTURE_FEATURES.filter((feature) => feature.name !== 'collect')
-
-/** The sampled textures the engine asks a fragment stage of, where its adapter offers them: the guarantee and every feature of the list (`WEBGPU_REQUIRED_LIMITS`). */
-export const BLEND_SAMPLED_TEXTURES_ASKED =
-  GUARANTEED_SAMPLED_TEXTURES + BLEND_TEXTURE_FEATURES.reduce((sum, { count }) => sum + count, 0)
 
 /** How `device`'s sampled textures are spent by the blends' list; `sorts`: the programs bind the sorted translucency's collect texture too. */
 export const blendTextureBudget = (device: Pick<GPUDevice, 'limits'>, sorts = false) =>
