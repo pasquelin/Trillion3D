@@ -85,8 +85,9 @@ function namedRow(
 }
 
 /** The main view's images held empty since its session opened, by the answer each was held on,
- *  the answer holding it now, and the programs asked since its first image with the last one's
- *  label beside their count (words stand for a row's number: `StatsRow.text`), from `last`, its
+ *  the answer holding it now, the programs asked since its first image with the last one's
+ *  label beside their count (words stand for a row's number: `StatsRow.text`), and the images of
+ *  the session's views cut at their fills with the parts the queue took of them, from `last`, its
  *  last frame's metrics. */
 function heldRows(last: FrameMetrics): StatsRow[] {
   const { programsAskedLate: late = null, lastProgramAskedLate: label } = last
@@ -94,6 +95,8 @@ function heldRows(last: FrameMetrics): StatsRow[] {
     namedRow(HELD_EMPTY, last.heldEmptyByAnswer ?? {}),
     said('why.heldOn', last.heldOn),
     count('why.programsAskedLate', late, label ? { text: `${late} (${label})` } : {}),
+    count('why.imagesCut', last.imagesCut ?? null),
+    count('why.imageCutParts', last.imageCutParts ?? null),
   ]
 }
 
@@ -200,7 +203,7 @@ function costRows(time: TimeWindow | null, panel: PanelCost | null): StatsRow[] 
 /**
  * The `why` tab of the panel from `tally`: the images by view role, the frames read, the chosen
  * `role`'s verdicts, unsettled reasons, every-image terms and causes, the main view's images held
- * empty and programs asked late (`heldRows`, the `last` frame's metrics), its
+ * empty, programs asked late and images cut (`heldRows`, the `last` frame's metrics), its
  * convergence, the image the viewer points at on the strip (else the last) with its time, and
  * what the instruments cost (`time`, the panel's `panel`). Its total is the role's images.
  */
