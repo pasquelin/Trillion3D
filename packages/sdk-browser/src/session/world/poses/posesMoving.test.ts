@@ -169,3 +169,28 @@ test('a parent whose child moves to another row composes that row with the child
   assert.deepEqual(linked, [{ node: parent, links: [], whole: false }], 'its world alone')
   assert.ok(!sends(drawn) && !sends(next), 'no row written: the session composes both')
 })
+
+test('a parent composed before its child moves to another row is written whole and linked again with that row at the next seat epoch: the row follows it', () => {
+  const parent = object.group(),
+    child = object.mesh(geometry.box(1, 1, 1))
+  parent.add(child)
+  const drawn = seatOn(1),
+    next = seatOn(1)
+  const moves: Seat[] = []
+  const { poses, frame, links, linked, composer } = moving(child, drawn, moves, true, parent)
+  poses.moved(parent)
+  frame()
+  assert.ok(links(drawn) && !links(next), 'composed with the row it is drawn from')
+  // The child given another batch: every seating moves the seat epoch (`contents.ts`, `seat`).
+  moves.push(next)
+  composer.epoch++
+  parent.position.set(4, 0, 0)
+  poses.moved(parent)
+  frame()
+  assert.deepEqual(rowOf(next), [4, 0], 'written at the parent’s world, hidden')
+  assert.ok(linked.some((call) => call.node === parent && call.whole) && links(next), 'linked')
+  parent.position.set(6, 0, 0)
+  poses.moved(parent)
+  frame()
+  assert.deepEqual(linked, [{ node: parent, links: [], whole: false }], 'then its world alone')
+})
