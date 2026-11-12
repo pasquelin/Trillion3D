@@ -7,7 +7,6 @@ import type { createWorldLights } from './lights.ts'
 import type { createWorldVolumes } from './volumes.ts'
 import type { createWorldDecals } from './decals.ts'
 import type { createWorldBackground } from './background.ts'
-import { createWorldSky } from './skyWrite.ts'
 import type { worldReopens } from './reopen.ts'
 import type { followPageCamera } from './camera.ts'
 import type { namedMove } from './sceneMethods.ts'
@@ -260,7 +259,6 @@ function repaintContents(
 export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
   const { inputs, state, contents, lights, volumes, decals, background, invalidate } = parts
   const { poses, cuts } = contents
-  const sky = createWorldSky(() => inputs.modules.sky)
   const uploads = vertexUploads(
     () => state.explorer,
     () =>
@@ -302,9 +300,10 @@ export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
       })
       // The rectangles' pictures their lights hold, handed to the session's atlas once each, again where written.
       session.syncRectLightPictures(lights.pictures)
-      // The sky module's parts, after the lights its sun is, where the module resolved others: the
-      // clouds, their shadow maps and the sky light's capture read the lights themselves.
-      sky.write(session)
+      // The sky module's parts, after the lights its sun is: the engine takes a word it holds as
+      // none (`applySkyToRuntime`), the clouds, their shadow maps and the sky light's capture
+      // reading the lights themselves.
+      session.applySky(inputs.modules.sky.resolved)
     } else if (state.picturesChanged) session.syncRectLightPictures(lights.pictures)
     state.lightsChanged = state.picturesChanged = false
     volumes.sync(session)
