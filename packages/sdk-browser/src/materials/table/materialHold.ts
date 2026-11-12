@@ -8,10 +8,10 @@
  * landed, the record and every wearer's rows take the new values in one `follow`. A class is never
  * drawn over a record laid out for another, and no image waits on a compile.
  *
- * A source that joins wearing a held record waits for the hold to end (`holdEnds`,
- * `../../placement/append/classGate.ts`). An atlas slot the rows worn name stays resident while
- * they are held (`keepSlot`): a held record never reads a slot given back, or another texture's
- * taken there since.
+ * A source that joins wearing a held record waits for that hold to end (`holdEnds`,
+ * `../../placement/append/classGate.ts`). An atlas slot the held record reads stays resident while
+ * it is held (`keepSlot`): a held record never reads a slot given back, or another texture's taken
+ * there since. A slot so kept that the session wears again is the session's (`slotWorn`).
  */
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { variantPlain } from '../../geometry/pages/surfaceVariant.ts'
@@ -20,8 +20,10 @@ import type { SurfaceRow } from '../../geometry/rows/surfaceRow.ts'
 import type { ClassKeys } from '../../visibility/passes/shadeCensus.ts'
 import { PHYSICAL_COLOUR_MAP_FIELDS, PHYSICAL_MAP_FIELDS } from '../../visibility/materialType.ts'
 import type { MaterialSurface } from './materialRecord.ts'
-import { classMayMove, readAhead } from './materialSummary.ts'
-import type { MaterialEntry, MaterialRecords } from './materialState.ts'
+import { classMayMove, readAhead, type Ahead } from './materialSummary.ts'
+import { displacementSlot } from './displacementRecord.ts'
+import { graphNamesSlot } from './graphRecord.ts'
+import type { MaterialEntry, MaterialRecords, SurfaceSeen } from './materialState.ts'
 
 /** What the table asks of the session's classes (`./tableClasses.ts`, `sessionClasses`). */
 export type TableClasses = {
@@ -42,12 +44,10 @@ export const createHolds = () => ({
   classes: undefined as TableClasses | undefined,
   /** The records held with their wearers' rows, in the order they were held — a list, walked by
    *  index, so a `follow` that tries them again allocates nothing; a record is held while it is
-   *  in it (`isHeld`) —, and what a source joining a held record waits on, settled as one ends
-   *  (`holdEnds`). */
+   *  in it (`isHeld`). */
   waiting: [] as MaterialEntry[],
-  ended: undefined as ReturnType<typeof createDeferred<void>> | undefined,
   /** The atlas slots the session gave back while a held record read them — the colour atlas's
-   *  positive, the data atlas's negative —, and what gives each back once none does
+   *  positive, the data atlas's negative, each once —, and what gives each back once none does
    *  (`keepSlot`). */
   kept: [] as number[],
   giveBack: undefined as ((kind: 'color' | 'data', slot: number) => void) | undefined,
@@ -57,11 +57,29 @@ export const createHolds = () => ({
 })
 
 /**
+ * Whether the write of a surface whose rows wear `seen` and would carry `ahead` (`readAhead`) may
+ * hold `entry`'s record or end its hold, its wearers read then (`recordWaits`): the session's
+ * classes stand, and the record is held, or the surface is read for the first time (`first`), or
+ * its own rows move class (`classMayMove`). A write that leaves the surface's rows in their class
+ * moves no other wearer's: their values are one, and what a variant adds to its rows — its faces,
+ * its vertex colours — no write changes. A colour or a factor written so reads no other wearer:
+ * nothing more than its own rows read.
+ */
+export const writeMayHold = (
+  p: MaterialRecords,
+  entry: MaterialEntry,
+  seen: SurfaceSeen,
+  ahead: Readonly<Ahead>,
+  first: boolean,
+) => !!p.classes && (first || isHeld(p, entry) || classMayMove(seen, ahead))
+
+/**
  * Whether the record of `entry` is held: the rows of a surface that reads it would move, read ahead
  * of them, into a class that still compiles (`TableClasses`). The classes they move into are
  * gathered anew into `entry.waits` and started. A wearer whose rows were never written wears no
  * class yet; one the collector took is let go. No record is held before the session's classes
- * stand. Read at a write, and once the classes waited on landed: never at each frame.
+ * stand. Read at a write that may move a class (`writeMayHold`), and once the classes waited on
+ * landed: never at each frame.
  */
 export function recordWaits(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLayers) {
   const { classes } = p
@@ -101,13 +119,13 @@ export function hold(p: MaterialRecords, entry: MaterialEntry) {
   if (!isHeld(p, entry)) p.waiting.push(entry)
 }
 
-/** `entry`'s hold ended: what waits on one ending asks again (`holdEnds`), and the slots kept for
- *  it that no other hold reads are given back. */
+/** `entry`'s hold ended: what waits on it asks again (`holdEnds`) — what waits on another hold
+ *  sleeps on —, and the slots kept for it that no other hold reads are given back. */
 export function holdEnded(p: MaterialRecords, entry: MaterialEntry) {
   const place = p.waiting.indexOf(entry)
   if (place >= 0) p.waiting.splice(place, 1)
-  p.ended?.resolve()
-  p.ended = undefined
+  entry.ended?.resolve()
+  entry.ended = undefined
   for (let at = p.kept.length - 1; at >= 0; at--) {
     const code = p.kept[at],
       colour = code > 0,
@@ -118,13 +136,13 @@ export function holdEnded(p: MaterialRecords, entry: MaterialEntry) {
   }
 }
 
-/** Settles once a hold ends where a record one of `surfaces` reads is held — asked again then —;
- *  none where none is: what a source joining wearing them waits on before its classes are read. */
+/** Settles once the hold of a held record one of `surfaces` reads ended — asked again then —; none
+ *  where none is: what a source joining wearing them waits on before its classes are read. */
 export function holdEnds(p: MaterialRecords, surfaces: Iterable<object>) {
   if (!p.waiting.length) return undefined
   for (const surface of surfaces) {
     const entry = p.entries.get(variantPlain(surface))
-    if (entry && isHeld(p, entry)) return (p.ended ??= createDeferred()).promise
+    if (entry && isHeld(p, entry)) return (entry.ended ??= createDeferred()).promise
   }
   return undefined
 }
@@ -147,19 +165,33 @@ function rowNames(row: SurfaceRow, colour: boolean, slot: number) {
   return false
 }
 
-/** Whether a held record reads slot `slot` of an atlas through the rows its wearers wore. */
+/** Whether the held record of `entry` reads slot `slot` of the colour atlas, or of the data atlas
+ *  where not `colour`: by the rows its wearers wore (`rowNames`), the textures of the graph its
+ *  values were written for (`graphNamesSlot`), or its height map (`displacementSlot`). */
+function recordReads(p: MaterialRecords, entry: MaterialEntry, colour: boolean, slot: number) {
+  if (!colour && displacementSlot(p.displaced, entry.rank) === slot) return true
+  const { wornBy, graph } = entry
+  for (let at = 0; at < wornBy.length; at++) {
+    const mat = wornBy[at].deref(),
+      seen = mat && p.seen.get(mat)
+    if (!seen) continue
+    const { row } = seen
+    if (rowNames(row, colour, slot)) return true
+    if (colour && graph && row.graph && graphNamesSlot(p.ints, graph, row.graph, slot)) return true
+  }
+  return false
+}
+
+/** Whether a held record reads slot `slot` of the colour atlas, or of the data atlas where not
+ *  `colour` (`recordReads`). */
 function heldReads(p: MaterialRecords, colour: boolean, slot: number) {
-  for (const entry of p.waiting)
-    for (const worn of entry.wornBy) {
-      const mat = worn.deref(),
-        seen = mat && p.seen.get(mat)
-      if (seen && rowNames(seen.row, colour, slot)) return true
-    }
+  for (let at = 0; at < p.waiting.length; at++)
+    if (recordReads(p, p.waiting[at], colour, slot)) return true
   return false
 }
 
 /** Whether slot `slot` of the atlas `kind`, which the session gives back now, is kept until the
- *  holds end: a held record reads it through the rows worn. It is given back by
+ *  holds end: a held record reads it (`recordReads`). It is given back by
  *  `MaterialRecords.giveBack` once none does (`holdEnded`). Slot 0 names no texture. */
 export function keepSlot(p: MaterialRecords, kind: 'color' | 'data', slot: number) {
   const colour = kind === 'color'
@@ -168,12 +200,21 @@ export function keepSlot(p: MaterialRecords, kind: 'color' | 'data', slot: numbe
   return true
 }
 
+/** Slot `slot` of the atlas `kind` is worn by the session again — a texture it gave back taken anew
+ *  while the slot stood resident for a hold —: the session's to give back, no longer the hold's
+ *  (`keepSlot`). Given back again, it is kept once more where a hold still reads it. */
+export function slotWorn(p: MaterialRecords, kind: 'color' | 'data', slot: number) {
+  const at = p.kept.indexOf(kind === 'color' ? slot : -slot)
+  if (at >= 0) p.kept.splice(at, 1)
+}
+
 /** The device's resources gone: no record is held any longer, each wearer of one held written at
- *  its next read — as its version says —, and what waited on a hold ending asks again. The slots
- *  kept for them go with the texture streamer, destroyed beside the table
- *  (`../../frame/io/drops.ts`): none is given back. */
+ *  its next read — as its version says —, what waited on a hold ending asks again, and no surface
+ *  released before is handed to a reader after. The slots kept for them go with the texture
+ *  streamer, destroyed beside the table (`../../frame/io/drops.ts`): none is given back. */
 export function dropHolds(p: MaterialRecords) {
   p.kept.length = 0
+  p.released.clear()
   // Each hold ended in the order they were held, each leaving the list.
   while (p.waiting.length) {
     const entry = p.waiting[0]
