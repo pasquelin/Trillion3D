@@ -3633,6 +3633,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "The world's time, in seconds, at its last frame: what its frames lived since it began, each real second counted `timeDilation` times, none while `paused`. Read only; 0 before the first frame.",
+        unit: 'seconds',
         readOnly: true,
       },
       paused: {
@@ -3643,7 +3644,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       timeDilation: {
         type: 'number',
         description:
-          "World seconds a real second lives (`AWorldSettings::TimeDilation`): 0.25 is a slow motion, every clocked part of the world slowed with it — a sound's pitch too —, 2 twice as fast; a finite number from 0.0001 to 20, Unreal's global bounds.",
+          "How fast the world's time runs against the real time, a factor of no unit, as Unreal's (`AWorldSettings::TimeDilation`): 0.25 is a slow motion, every clocked part of the world slowed with it — a sound's pitch too —, 2 twice as fast; a finite number from 0.0001 to 20, Unreal's global bounds.",
         minimum: 0.0001,
         maximum: 20,
       },
