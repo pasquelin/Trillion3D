@@ -1,4 +1,5 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { commitOnSubmit } from '../../gpu/core/frameRetire.ts'
 import {
   airGroupsOver,
   sameCloudShadow,
@@ -98,12 +99,16 @@ function encodeImageTables(
  *
  * The air alone — its coefficients — builds the transmittance and the multiple-scattering tables,
  * once and again only when it is set. The image builds the sky table around the eye, the haze
- * volume and the sky's mean radiance for the fog, small, every image.
+ * volume and the sky's mean radiance for the fog, small, every image. The version is the tables'
+ * once the encoder that builds them is submitted (`commitOnSubmit`): a frame dropped built nothing,
+ * and the next image builds them again.
  */
 export function createAirEncoder(device: GPUDevice, resources: AirResources) {
   const { frameBuffer } = resources
   let over: AirGroups | undefined
-  let builtVersion = -1
+  let builtVersion = -1,
+    building = -1
+  const built = () => void (builtVersion = building)
   const computeDescriptor: GPUComputePassDescriptor = { label: 'Trillion3D air' }
   return {
     /** The groups over the light buffer of the last image, none before the first. */
@@ -122,9 +127,12 @@ export function createAirEncoder(device: GPUDevice, resources: AirResources) {
       device.queue.writeBuffer(frameBuffer, 0, inputs.frame)
       const pass = encoder.beginComputePass(computeDescriptor)
       // Every table's pipeline is compiled (`AtmosphereGpu.ready`, asked by `askAtmosphere`): the
-      // version recorded is built.
+      // version is built once this encoder is submitted.
       const rebuild = builtVersion !== inputs.version
-      builtVersion = inputs.version
+      if (rebuild) {
+        building = inputs.version
+        commitOnSubmit(encoder, built)
+      }
       encodeImageTables(pass, resources, over, inputs, rebuild)
       // The sky's mean radiance for the fog follows the sun and the air as they move, every image.
       run(pass, resources.pass('distantSky'), over.distantSky, 1)
