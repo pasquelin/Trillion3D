@@ -14,24 +14,14 @@ import {
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { centreOf, dot, FRONT, HUMANOID, pointOf } from './ragdollBehaviour.fixture.ts'
-import { G, massCentre, solesHeight, solesOf } from './ragdollBehaviourStand.fixture.ts'
-import { evenedMasses } from './ragdollReflexes.fixture.ts'
+import { centreOf, dot, FRONT, G, HUMANOID, lineOf, pointOf } from './ragdollBehaviour.fixture.ts'
+import { solesHeight, solesOf } from './ragdollBehaviourStand.fixture.ts'
+import { evenedMasses, massCentre } from './ragdollReflexes.fixture.ts'
+import { rodLength } from './ragdollTurning.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
-
-/** The module's numbers (`ragdollBalance.cpp`, `ragdollReflexes.h`): the trunk's whole bend, rad;
- *  the fastest the arms' circling changes its rate, rad/s². */
-const HIP_BEND = 0.5
-export const WINDMILL_ACCEL = 40
 
 /** A body at an edge as its balance reads it (`edgeBody`). */
 export type EdgeBody = ReturnType<typeof edgeBody>
-
-/** Part `k`'s capsule's line now, a unit vector. */
-const lineOf = (ragdoll: Ragdoll, k: number) =>
-  new Vector3(0, 1, 0)
-    .applyQuaternion(new Quaternion(...ragdoll.asset.parts[k].rotation))
-    .applyQuaternion(ragdoll.parts[k].quaternion)
 
 /** What parts `ks` of `ragdoll` take of its angular momentum about its centre turning about `axis`
  *  through `pivot` as they stand now, kg·m², masses evened: each a rod its capsule long, less what
@@ -43,9 +33,8 @@ function turnedInertia(ragdoll: Ragdoll, ks: readonly number[], pivot: Vector3, 
   let inertia = 0,
     mass = 0
   for (const k of ks) {
-    const { halfHeight, radius } = ragdoll.asset.parts[k]
     const arm = centreOf(ragdoll, k).sub(pivot)
-    const length = 2 * (halfHeight + radius),
+    const length = rodLength(ragdoll.asset.parts[k]),
       along = dot(lineOf(ragdoll, k), axis)
     const rod = (length ** 2 * (1 - along ** 2)) / 12
     inertia += masses[k] * (arm.lengthSq() - dot(arm, axis) ** 2 + rod)
@@ -127,10 +116,16 @@ function soleOf(ragdoll: Ragdoll, way: Vector3) {
  * `ragdoll` standing, as its balance reads it shoved toward its front (`FRONT`) — its masses as the
  * module evens them, its tuning `tuning` over the defaults for a body of `leg`, its teeter and
  * windmill strengths —: its mass, kg, its pendulum's rate, 1/s, its leg, m; its soles (`soleOf`),
- * m; what its trunk's bend at `hipSpeed` and its arms' circling at `slow` (rad/s) take of its
- * angular momentum, N·m·s, and the lever each spends it at, m — the trunk's torque charged for the
- * stop that ends its turn, τ·(1 − e^(−ω·T)), the arms' as they come up to speed —; its reaction, s;
- * its teeter's lean back and reach past its feet, m.
+ * m; what its trunk's bend at `hipSpeed` to `balance.hipBend` and its arms' circling at `slow`
+ * (rad/s) — its rate changing at `accel`, rad/s² — take of its angular momentum, N·m·s, and the
+ * lever each spends it at, m — the trunk's torque charged for the stop that ends its turn,
+ * τ·(1 − e^(−ω·T)), the arms' as they come up to speed —; its reaction, s; its teeter's lean back
+ * and reach past its feet, m; and the rest of its tuning its balance reads at an edge, as the
+ * module reads it: its holds' rate (`muscle.hold`), Hz; the share of its soles' rounding its
+ * reference may stand past them (`balance.leanWithin`); how far past what its momentum brings back
+ * its capture point goes before a step (`step.slack`) and the shortest step worth taking at an edge
+ * (`teeter.least`), m; how long its arms take to come to their circle there (`teeter.circle`), s;
+ * its steps (`step`).
  */
 export function edgeBody(
   ragdoll: Ragdoll,
@@ -147,10 +142,10 @@ export function edgeBody(
     mass = masses.reduce((sum, m) => sum + m, 0)
   const omega = Math.sqrt(G / (massCentre(ragdoll, masses).y - solesHeight(ragdoll)))
   const inertia = inertiasOf(ragdoll)
-  const { hipSpeed } = values.balance,
-    { slow } = values.windmill
+  const { hipSpeed, hipBend, leanWithin } = values.balance,
+    { slow, accel } = values.windmill
   const trunk = inertia.trunk * hipSpeed,
-    turned = (trunk * hipSpeed) / HIP_BEND
+    turned = (trunk * hipSpeed) / hipBend
   return {
     mass,
     omega,
@@ -158,12 +153,19 @@ export function edgeBody(
     ...soleOf(ragdoll, new Vector3(...FRONT)),
     trunk,
     arms: inertia.arms * slow * windmill,
-    trunkLever: (turned * (1 - Math.exp((-omega * HIP_BEND) / hipSpeed))) / (mass * G),
-    armsLever: (inertia.arms * WINDMILL_ACCEL * windmill) / (mass * G),
+    trunkLever: (turned * (1 - Math.exp((-omega * hipBend) / hipSpeed))) / (mass * G),
+    armsLever: (inertia.arms * accel * windmill) / (mass * G),
     hipSpeed,
     slow,
+    accel,
     reaction: values.body.reaction,
     lean: values.teeter.lean * leg * teeter,
     reach: values.teeter.reach * leg * teeter,
+    hold: values.muscle.hold,
+    leanWithin,
+    slack: values.step.slack * leg,
+    least: values.teeter.least * leg,
+    circle: values.teeter.circle,
+    step: values.step,
   }
 }

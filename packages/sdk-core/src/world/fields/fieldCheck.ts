@@ -274,11 +274,16 @@ export function checkKeys(
 /** The key of a prototype's unchecked stores, by field (`defineStore`). */
 const STORES: unique symbol = Symbol('stores')
 
+/** The key under which a store names the field it writes its value into and does nothing more
+ *  (`defineBacked`). */
+const BACKING: unique symbol = Symbol('backing')
+
 /** A field's unchecked store: what its checked accessor writes once the value is checked. The
  *  engine's own write past the check — a copy's of a value checked when it was written, an
  *  animation's whose keys were checked when it was bound —, as Unreal's own code sets a property
- *  without its editor's metadata. */
-export type Store = (this: unknown, value: never) => void
+ *  without its editor's metadata. One that only writes the field behind the accessor names it
+ *  (`backingOf`). */
+export type Store = ((this: unknown, value: never) => void) & { readonly [BACKING]?: string }
 
 /** An owner whose prototypes hold stores. */
 type Stored = { [STORES]?: Record<string, Store> }
@@ -295,6 +300,20 @@ function storesOf(proto: object): Record<string, Store> {
 export function defineStore<T>(proto: object, field: string, set: (this: T, value: never) => void) {
   storesOf(proto)[field] = set as Store
 }
+
+/** Holds `proto`'s field `field`, an accessor of `proto`, in each owner's field `backing`: its
+ *  unchecked store writes the value there and does nothing more, and names it (`backingOf`). */
+export function defineBacked(proto: object, field: string, backing: string) {
+  const store = function (this: Record<string, unknown>, value: never) {
+    this[backing] = value
+  }
+  defineStore(proto, field, Object.assign(store, { [BACKING]: backing }))
+}
+
+/** The field `store` writes its value into and does nothing more (`defineBacked`), none where it
+ *  does more or there is none: what an animation's frame writes a number into straight, where a
+ *  number handed to a call V8 did not inline is boxed (`handOver.ts`). */
+export const backingOf = (store: Store | undefined): string | undefined => store?.[BACKING]
 
 /** `owner`'s unchecked store of `field`, none where its class holds none (a plain value, an
  *  object's own field): what a copy and a bound animation write, called with `owner`. */

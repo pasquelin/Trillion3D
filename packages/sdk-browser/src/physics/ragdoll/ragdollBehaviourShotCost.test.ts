@@ -4,13 +4,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { made, personJoints, pointOf, shoot, STEP } from './ragdollBehaviour.fixture.ts'
-import { rankOf } from './ragdollBehaviourBody.fixture.ts'
-import { BULLET } from './ragdollBehaviourShot.fixture.ts'
+import { made, personJoints, pointOf, shoot } from './ragdollBehaviour.fixture.ts'
+import { frames, rankOf } from './ragdollBehaviourBody.fixture.ts'
+import { BULLET, CHEST_FRONT } from './ragdollBehaviourShot.fixture.ts'
 import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 
-/** The chest's front, in its bone's frame. */
-const CHEST_FRONT = [0, 0.15, -0.13]
 /** Frames it stands or lies before the shot. */
 const SETTLE = 20
 /** The seconds after the bullet the steps are counted over: a snap alone is over by
@@ -34,7 +32,7 @@ async function snapVisits(limp: boolean) {
   const before = visits()
   shoot(world, id, chest, { point, impulse: [0, 0, BULLET] }, { snap: 1 })
   const counts: number[] = []
-  for (let f = 0; f < Math.round(QUIET_TO / STEP); f++) {
+  for (let f = 0; f < frames(QUIET_TO); f++) {
     world.run(1)
     counts.push(visits() - before)
   }
@@ -43,7 +41,7 @@ async function snapVisits(limp: boolean) {
 
 /** The reflex steps of `counts` up to `QUIET_FROM`, and from there to the end. */
 function split(counts: readonly number[]) {
-  const from = Math.round(QUIET_FROM / STEP) - 1
+  const from = frames(QUIET_FROM) - 1
   return { during: counts[from], after: counts[counts.length - 1] - counts[from] }
 }
 

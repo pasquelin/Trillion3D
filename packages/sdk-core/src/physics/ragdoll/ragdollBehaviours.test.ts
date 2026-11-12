@@ -72,33 +72,67 @@ test('every act the engine has is a row’s, its number a param of the row withi
     const { trigger } = row
     const kinds = row.needs.map((need) => need.kind)
     assert.equal(row.from === 'falling', kinds.includes('drop'), `${row.id}: a fall has its drop`)
-    if (trigger.kind === 'tuning') {
-      // A value none by default — a behaviour no body has until it is asked — is the row's own
-      // to show by.
-      const group = Object.entries<RagdollTuningSpec>(RAGDOLL_TUNING[trigger.group]).map(
-        ([name, spec]) => [
-          name,
-          spec.default ? spec : { ...spec, default: row.params[name].default },
-        ],
-      )
-      assert.deepEqual(row.params, Object.fromEntries(group), `${row.id}: its group's values`)
-      assert.ok(row.tuning.includes(trigger.group), `${row.id}: cites the group it sets`)
+    assert.equal(row.from === 'riding', kinds.includes('vehicle'), `${row.id}: a ride its vehicle`)
+    // The group it starts, or sets first: each of its values a param of the row, in the group's
+    // bounds and unit, whatever its default — a person's, where the row sets one —; no name of one
+    // group another's, the param one group's value alone.
+    const groups = [trigger.kind === 'tuning' ? trigger.group : undefined, row.tuned]
+    const names = groups.flatMap((group) => (group ? Object.keys(RAGDOLL_TUNING[group]) : []))
+    assert.deepEqual(
+      names.filter((name, at) => names.indexOf(name) !== at),
+      [],
+      `${row.id}: a name of two of its groups`,
+    )
+    for (const group of groups) {
+      if (!group) continue
+      assert.ok(row.tuning.includes(group), `${row.id}: cites the group it sets`)
+      for (const [name, spec] of Object.entries<RagdollTuningSpec>(RAGDOLL_TUNING[group])) {
+        const param = row.params[name]
+        assert.ok(param && 'minimum' in param, `${row.id}.${name}: a number of its params`)
+        assert.deepEqual(
+          [param.minimum, param.maximum, param.unit],
+          [spec.minimum, spec.maximum, spec.unit],
+          `${row.id}.${name}: the group's bounds and unit`,
+        )
+      }
     }
     if (trigger.kind !== 'act') continue
     const act: RagdollActSpec = RAGDOLL_ACTS[trigger.act]
+    // Its own number named where its act has one: a param in the act's bounds and unit, as `acted`
+    // makes it.
     assert.equal(trigger.value !== undefined, act.value !== undefined, `${row.id}: its number`)
-    assert.equal(!!trigger.object, kinds.includes('object'), `${row.id}: its object`)
+    // What it is about is its scene's object — or crate, or the part of another body it names, or
+    // the vehicle it rides in —; one it starts carrying is its start's.
+    const object =
+      kinds.includes('object') ||
+      kinds.includes('vehicle') ||
+      (kinds.includes('crate') && row.from !== 'carrying') ||
+      row.needs.some((need) => need.kind === 'character' && need.about !== undefined)
+    assert.equal(!!trigger.object, object, `${row.id}: its object`)
     assert.ok('weight' in row.params, `${row.id}: its weight`)
-    if (!trigger.value) continue
-    const param = row.params[trigger.value]
-    assert.ok(param && 'minimum' in param, `${row.id}: ${trigger.value} is a number of its params`)
-    assert.deepEqual(
-      [param.minimum, param.maximum, param.unit],
-      [act.value!.minimum, act.value!.maximum, act.value!.unit],
-      `${row.id}.${trigger.value}: the act's bounds and unit`,
-    )
+    // The acts asked along with it: each with its number if it has one, in its act's bounds and
+    // unit, the params it takes the row's, none of them its own act's number.
+    for (const along of trigger.with ?? []) {
+      const spec: RagdollActSpec = RAGDOLL_ACTS[along.act]
+      const where = `${row.id}: ${along.act} along`
+      assert.equal(along.value !== undefined, spec.value !== undefined, `${where}, its number`)
+      if (along.value) ownNumber(row, along.value, spec)
+      for (const name of [...(along.takes ?? []), ...(along.value ? [along.value] : [])])
+        assert.ok(name in row.params && name !== trigger.value, `${where} takes ${name}`)
+    }
   }
 })
+
+/** Asserts that `row`'s param `name` is a number in the bounds and unit of `act`'s own number. */
+function ownNumber(row: RagdollBehaviour, name: string, act: RagdollActSpec) {
+  const param = row.params[name]
+  assert.ok(param && 'minimum' in param, `${row.id}: ${name} is a number of its params`)
+  assert.deepEqual(
+    [param.minimum, param.maximum, param.unit],
+    [act.value!.minimum, act.value!.maximum, act.value!.unit],
+    `${row.id}.${name}: the act's bounds and unit`,
+  )
+}
 
 test('each closed list holds what the rows use, and nothing a row does not', () => {
   const calls = used((row) => (row.trigger.kind === 'call' ? [row.trigger.method] : []))

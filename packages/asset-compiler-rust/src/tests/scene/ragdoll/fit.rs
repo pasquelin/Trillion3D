@@ -49,7 +49,7 @@ fn the_fit_a_host_asks_is_the_ragdoll_its_compile_publishes() {
     // `mass × (1.82 / 1.8)³`.
     let every = json!({"bodyForAll": true, "mass": 60});
     for (rig, job, (parts, mass)) in [
-        (Rig::Mixamo, None, (None, 75.0)),
+        (Rig::Namespaced, None, (None, 75.0)),
         (Rig::Mannequin, Some(every), (Some(23), 60.0)),
     ] {
         let published = compiled(rig, job.clone())["ragdoll"].clone();

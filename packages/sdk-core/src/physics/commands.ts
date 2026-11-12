@@ -190,7 +190,8 @@ export class CommandWriter {
   teleport(index: number, position: ArrayLike<number>, quaternion: ArrayLike<number>) {
     this.pose(OP.teleport, index, position, quaternion)
   }
-  /** Drives a kinematic body to a pose over the next step, pushing what it meets. */
+  /** Drives a kinematic body to a pose over the fixed steps of the frame it is sent in, pushing
+   *  what it meets, and stops it there: none sent, it stands still. */
   moveKinematic(index: number, position: ArrayLike<number>, quaternion: ArrayLike<number>) {
     this.pose(OP.moveKinematic, index, position, quaternion)
   }

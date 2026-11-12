@@ -29,11 +29,14 @@ import type { RagdollShotReactions } from './ragdollTypes.ts'
 export interface Strike {
   /** The part struck, by rank. */
   readonly part: number
-  /** The point and the impulse, N·s, in the world. */
-  readonly point: readonly number[]
+  /** The point, in the world — `null` for the part's centre of mass: a push of its momentum alone,
+   *  no blow its reflexes answer (a staged drop's run and spin) —, and the impulse, N·s, in the
+   *  world. */
+  readonly point: readonly number[] | null
   readonly impulse: readonly number[]
   /** A shot's reactions (`RAGDOLL_SHOT`'s strengths, in its order) and its arms
-   *  (`RAGDOLL_SHOT_ARMS`); `null` for a hit. */
+   *  (`RAGDOLL_SHOT_ARMS`) — a shot has a point —; `null` for a hit, or a push at the centre of
+   *  mass. */
   readonly shot: { readonly reactions: Float32Array; readonly arms: number } | null
 }
 
@@ -119,7 +122,8 @@ export function nearestPart(
 }
 
 /** Writes each of `strikes` on the made ragdoll `id`, its parts' bodies `engines`: a hit an
- *  impulse at its point, a shot a RAGDOLL_SHOT; the queue left empty. */
+ *  impulse at its point — a blow its reflexes answer (`IMPULSE_AT`) —, a push at the centre of
+ *  mass a plain impulse (`IMPULSE`), a shot a RAGDOLL_SHOT; the queue left empty. */
 export function writeStrikes(
   strikes: Strike[],
   writer: CommandWriter,
@@ -127,9 +131,11 @@ export function writeStrikes(
   engines: readonly number[],
 ) {
   for (let i = 0; i < strikes.length; i++) {
-    const { part, point, impulse, shot } = strikes[i]
-    if (shot) writeRagdollShot(writer, id, part, strikes[i], shot.reactions, shot.arms)
-    else writer.impulseAt(engines[part] & BODY_INDEX, impulse, point)
+    const { part, point, impulse, shot } = strikes[i],
+      body = engines[part] & BODY_INDEX
+    if (!point) writer.impulse(body, impulse)
+    else if (shot) writeRagdollShot(writer, id, part, { point, impulse }, shot.reactions, shot.arms)
+    else writer.impulseAt(body, impulse, point)
   }
   strikes.length = 0
 }

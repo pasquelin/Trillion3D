@@ -53,7 +53,7 @@ export const RESPONSE = {
   block: 2,
 } as const
 /** The response of each code of `RESPONSE`. */
-const RESPONSE_NAMES = ['ignore', 'overlap', 'block'] as const
+export const RESPONSE_NAMES = ['ignore', 'overlap', 'block'] as const
 /** A response by name. */
 export type CollisionResponse = keyof typeof RESPONSE
 
@@ -68,9 +68,11 @@ interface ProfileSpec {
   responses?: Partial<Record<CollisionChannel, CollisionResponse>>
 }
 
+/** The engine's own eight body channels, the first of `COLLISION_CHANNELS`. */
+export const ENGINE_CHANNELS = COLLISION_CHANNELS.slice(0, 8)
 /** Every body channel of the engine's own eight, set to `response`. */
 const engineEight = (response: CollisionResponse) =>
-  Object.fromEntries(COLLISION_CHANNELS.slice(0, 8).map((name) => [name, response])) as Partial<
+  Object.fromEntries(ENGINE_CHANNELS.map((name) => [name, response])) as Partial<
     Record<CollisionChannel, CollisionResponse>
   >
 

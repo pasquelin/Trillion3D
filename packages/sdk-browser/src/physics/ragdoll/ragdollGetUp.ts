@@ -1,15 +1,25 @@
 /**
  * THE GET-UP (`Ragdoll.reflexes.getUp`), the page's reflex beside the module's
  * (`packages/physics-jolt-wasm/src/ragdollReflexes.h`, law 5): an `'active'` ragdoll the module
- * told at rest after a fall of its own waits `1 - getUp` of its tuning's `getUp.wait`, then rises.
- * Its model is turned about up and moved across it so that its animation's pelvis — the get-up
- * clip of the side it lies on (`getUpClips`) posed at its first frame, else the animation it has —
- * lies where its body's lies, turned by the yaw between them, and set on the ground it lies on —
- * its body's lowest point: fallen off a ledge, it rises where it landed, not toward a model left
- * up there —; its pose is drawn from its bodies there, kept, and blended into the animation as
- * `recover` blends it, over its tuning's `getUp.blend`. The clip plays as a get-up montage, over
- * the model's own animation, and blends out into it at its end. Once the blend is done and the
- * clip has played, it is `'active'` again and tells `'gotUp'`. Nothing per frame allocates.
+ * told at rest after a fall of its own waits `1 - getUp` of its tuning's `getUp.wait`, then rises —
+ * by the get-up clip of the side it lies on (`getUpClips`), else by its own muscles.
+ * With a clip, its model is turned about up and moved across it so that its animation's pelvis —
+ * the clip posed at its first frame — lies where its body's lies, turned by the yaw between them,
+ * and set on the ground it lies on — its body's lowest point: fallen off a ledge, it rises where it
+ * landed, not toward a model left up there —; its pose is drawn from its bodies there, kept, and
+ * blended into the animation as `recover` blends it, over its tuning's `getUp.blend`. The clip
+ * plays as a get-up montage, over the model's own animation, and blends out into it at its end.
+ * Once the blend is done and the clip has played, it is `'active'` again and tells `'gotUp'`.
+ * With none, a body with two arms is asked `act('rise')` — up by its own muscles against the ground,
+ * where it lies (`ragdollActs.h` law 14), no blend —; once the module tells it on its feet it is let
+ * go of, its model is set where it stands, facing as it does, and it tells `'gotUp'`; lain back too
+ * weak — at rest again after it had left its rest —, it is let go of too, lies at rest — asleep, if
+ * nothing stirs it — and tries again after `getUp.wait`, `getUp.retry` times longer for each try
+ * lain back in a row past the first; stirred out of its rest meanwhile, from its plain wait. A rise
+ * its page asks (`act('rise')`) is the get-up's own, ended and told as one it asked itself — asked
+ * of a body on its feet, it lasts until the body has been down and is up again. A body with no two
+ * arms to push on rises by the blend into its animation, as with a clip. Nothing per frame
+ * allocates.
  */
 import {
   conjugateQuaternion,
@@ -18,15 +28,43 @@ import {
 } from '../../../../math/src/quaternion/quaternion.ts'
 import { length2 } from '../../../../math/src/vector/vector.ts'
 import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
+import type { Clip } from '../../../../sdk-core/src/world/animation/clip.ts'
 import { Mixer, playingOn, type Action } from '../../../../sdk-core/src/world/animation/mixer.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import type { Made } from './ragdollMade.ts'
+import { bitAt } from './ragdollParts.ts'
 
-/** A ragdoll's get-up: the seconds it has rested, the mixer and the action of the clip it rises
- *  by, and whether it rises. Its ragdoll's, kept over its remakes: a rise goes on on its new
- *  bodies. */
+/** A ragdoll's get-up: the seconds it has rested — rising by its own muscles, those it has lain
+ *  since asked, no answer yet —, the mixer and the action of the clip it rises by, whether it
+ *  rises, whether by its own muscles (`act('rise')`), whether it has been down (fallen) since that
+ *  rise was asked, whether the module has told it out of its rest since, and how many of its rises
+ *  by its own muscles in a row lay back. Its ragdoll's, kept over its remakes: a rise goes on on
+ *  its new bodies. */
 export function createGetUp() {
-  return { rested: 0, mixer: null as Mixer | null, action: null as Action | null, rising: false }
+  return {
+    rested: 0,
+    mixer: null as Mixer | null,
+    action: null as Action | null,
+    rising: false,
+    unaided: false,
+    down: false,
+    stirred: false,
+    failed: 0,
+  }
+}
+
+/** A rise by its own muscles its page asked of `getUp`'s ragdoll (`act('rise')`, `asked`) is the
+ *  get-up's own: it lasts until the body has been down and is up again — asked of a body on its
+ *  feet, it waits for it to fall —, then is let go of, its model set where it stands and `'gotUp'`
+ *  told, as one it asked itself (`risenUnaided`); let go of by its page (`asked` false), the get-up
+ *  lets go of it too. A rise going on — its own, or a blend — goes on. */
+export function pageRise(getUp: ReturnType<typeof createGetUp>, asked: boolean) {
+  if (asked && !getUp.rising) {
+    getUp.rising = getUp.unaided = true
+    getUp.rested = 0
+    getUp.stirred = getUp.down = false
+  } else if (!asked && getUp.unaided) getUp.rising = getUp.unaided = false
 }
 
 /** Scratch: the yaw, a turn, the parent's turn and its inverse, a vector. */
@@ -36,35 +74,37 @@ const yaw = new Float64Array(4),
   inverse = new Float64Array(4),
   out = new Float64Array(3)
 
-/** The get-up clip of `made`'s ragdoll for the side it lies on, posed at its first frame and
+/** `clip`, `made`'s ragdoll's get-up clip for the side it lies on, posed at its first frame and
  *  played once, as Unreal plays a get-up montage: over the model's own animation — on the mixer
  *  playing on the model —, whole at once, blended out into it at its end. Nothing animating the
- *  model, on a mixer of its own, its last frame kept. `null` for none. */
-function startClip(made: Made, faceDown: boolean) {
+ *  model, on a mixer of its own, its last frame kept. */
+function startClip(made: Made, clip: Clip) {
   const { ragdoll } = made,
     getUp = ragdoll._getUp
-  const clip = faceDown ? ragdoll.getUpClips?.faceDown : ragdoll.getUpClips?.faceUp
-  if (!clip) return null
   const own = playingOn(ragdoll.model, getUp.mixer)
   if (own) return own.playMontage(clip, { blendIn: 0 }).seek(0)
   getUp.mixer ??= new Mixer(ragdoll.model)
   return getUp.mixer.playMontage(clip, { blendIn: 0, blendOut: 0 }).seek(0)
 }
 
-/** The height of the lowest point of `made`'s body now, along up: the ground it lies on. */
+/** The height of the lowest point of `made`'s body now, along up, its capsules at its root's
+ *  scale: the ground it lies on — a part torn off the body's no more, wherever it went (the root
+ *  never is). */
 function groundOf(made: Made) {
   const { pose, ragdoll } = made,
-    { parts } = ragdoll.asset
+    { parts } = ragdoll.asset,
+    { _torn: torn, _scale: scale } = ragdoll
   let low = Infinity
   for (let k = 0; k < parts.length; k++) {
+    if (bitAt(torn, k)) continue
     const { p, q } = pose.part(k, true),
       { center, rotation, halfHeight, radius } = parts[k]
-    rotateByQuaternion(out, q, center[0], center[1], center[2])
+    rotateByQuaternion(out, q, center[0] * scale, center[1] * scale, center[2] * scale)
     const centre = p[1] + out[1]
     // Its capsule's line: up as its own turn stands it in its body's frame, then in the world.
     rotateByQuaternion(out, rotation, 0, 1, 0)
     rotateByQuaternion(out, q, out[0], out[1], out[2])
-    low = Math.min(low, centre - Math.abs(out[1]) * halfHeight - radius)
+    low = Math.min(low, centre - Math.abs(out[1]) * halfHeight * scale - radius * scale)
   }
   return low
 }
@@ -83,8 +123,19 @@ function placeModel(made: Made) {
   const [ox, oy, oz] = worldPoseOf(model).position
   const my = groundOf(made) - oy
   rotateByQuaternion(out, yaw, clip.p[0] - ox, clip.p[1] - oy, clip.p[2] - oz)
-  const mx = body.p[0] - ox - out[0],
-    mz = body.p[2] - oz - out[2]
+  moveModel(model, yaw, body.p[0] - ox - out[0], my, body.p[2] - oz - out[2])
+}
+
+/** Turns `model` by `by` about its origin and moves it by `mx, my, mz`, both in the world, through
+ *  its parent's frame: a page's own placing of its model — the get-up's, a showing's staging
+ *  (`ragdollStage.ts`). */
+export function moveModel(
+  model: Object3D,
+  by: ArrayLike<number>,
+  mx: number,
+  my: number,
+  mz: number,
+) {
   let scale = { x: 1, y: 1, z: 1 }
   parentTurn.set([0, 0, 0, 1])
   if (model.parent) {
@@ -92,9 +143,9 @@ function placeModel(made: Made) {
     parentTurn.set(parent.quaternion)
     scale = parent.scale
   }
-  // A turn about up in the world is P⁻¹·yaw·P on the local turn; a move, P⁻¹·move over the scale.
+  // A turn in the world is P⁻¹·by·P on the local turn; a move, P⁻¹·move over the scale.
   conjugateQuaternion(inverse, parentTurn)
-  multiplyQuaternion(turn, yaw, parentTurn)
+  multiplyQuaternion(turn, by, parentTurn)
   multiplyQuaternion(turn, inverse, turn)
   multiplyQuaternion(turn, turn, model.quaternion.elements)
   rotateByQuaternion(out, inverse, mx, my, mz)
@@ -103,29 +154,89 @@ function placeModel(made: Made) {
   model.quaternion.set(turn[0], turn[1], turn[2], turn[3])
 }
 
-/** `made`'s ragdoll rises: its model placed onto its body, its targets and its pose taken there, the
- *  pose drawn, then recovered (`recover`, begun by this frame). The frame's own read then sees no
- *  move: the targets it sends are these. */
+/** The roles of an arm's parts: one of them torn off, the arm is none (`ragdollTear.cpp`). */
+const ARM_ROLES: ReadonlySet<string> = new Set(['upperArm', 'lowerArm', 'hand'])
+
+/** Whether `ragdoll` has the two arms a rise by its own muscles pushes on — each down to its forearm,
+ *  no part of it torn off (`ragdollActs.h` law 14) —; its two legs it has, or it never gets up
+ *  (`RAGDOLL_STATUS.passive`). An arm lost, it rises by the blend. */
+function armed(ragdoll: Made['ragdoll']) {
+  const { parts } = ragdoll
+  return ([-1, 1] as const).every((side) => {
+    const has = (role: string) => parts.some((part) => part.role === role && part.side === side)
+    const torn = parts.some((part) => part.side === side && part.torn && ARM_ROLES.has(part.role))
+    return has('upperArm') && has('lowerArm') && !torn
+  })
+}
+
+/** `made`'s ragdoll rises: with no clip for the side it lies on and two arms, asked to by its own
+ *  muscles (`act('rise')`); else its model placed onto its body, its targets and its pose taken
+ *  there, the pose drawn, then recovered (`recover`, begun by this frame) into the clip, or into its
+ *  animation with none — the frame's own read then sees no move: the targets it sends are these. */
 function rise(made: Made) {
   const { ragdoll, pose } = made,
     getUp = ragdoll._getUp
   getUp.rested = 0
-  getUp.action = startClip(made, (ragdoll._status & RAGDOLL_STATUS.faceDown) !== 0)
+  getUp.rising = true
+  const faceDown = (ragdoll._status & RAGDOLL_STATUS.faceDown) !== 0
+  const clip = faceDown ? ragdoll.getUpClips?.faceDown : ragdoll.getUpClips?.faceUp
+  getUp.unaided = !clip && armed(ragdoll)
+  if (getUp.unaided) {
+    // Its own rise starts where it lies at rest: down already.
+    getUp.stirred = false
+    getUp.down = true
+    ragdoll.act('rise')
+    return
+  }
+  getUp.action = clip ? startClip(made, clip) : null
   pose.read()
   placeModel(made)
   pose.read()
   pose.target()
   pose.draw(made.weights, false)
   ragdoll.recover(ragdoll.tuning.getUp.blend)
-  getUp.rising = true
 }
 
-/** `made`'s ragdoll rising: up once its blend is done and its clip played, `'active'` again; let
- *  go of when the page set a mode or asked a recovery meanwhile (`_recover`). */
-function risen(made: Made) {
+/** `made`'s ragdoll rising by its own muscles: up once the module tells it on its feet after it has
+ *  been down (`RAGDOLL_STATUS.fallen`) — asked on its feet, nothing of its rise is read till it
+ *  falls —, its model set where it stands, facing as it does (`placeModel`) — its animation goes on
+ *  from there, never turning it back to where it fell from —, `'gotUp'` told; lain back too weak — at
+ *  rest again once out of it —, or never out of it over `tuning.getUp.wait` — a rise the module
+ *  does not take up —, it waits its rest anew, one more try lain back (`waitOf`); let go of when the
+ *  page set a mode, asked a recovery or the level of detail let it go meanwhile. Its rise is let go
+ *  of whichever ends it. */
+function risenUnaided(made: Made, asked: boolean, seconds: number) {
+  const { ragdoll } = made,
+    getUp = ragdoll._getUp
+  const stopped = asked || ragdoll.mode !== 'active' || made.demoted
+  getUp.down ||= (ragdoll._status & RAGDOLL_STATUS.fallen) !== 0
+  if (!getUp.down && !stopped) return
+  const lies = (ragdoll._status & RAGDOLL_STATUS.rested) !== 0
+  getUp.stirred ||= !lies
+  if (!getUp.stirred) getUp.rested += seconds
+  const lain = lies && (getUp.stirred || getUp.rested > ragdoll.tuning.getUp.wait)
+  const up = ragdoll.is('standing')
+  if (!up && !stopped && !lain) return
+  getUp.rising = getUp.unaided = false
+  getUp.rested = 0
+  if (up) getUp.failed = 0
+  else if (!stopped) getUp.failed++
+  ragdoll.act('rise', null)
+  if (!up || stopped) return
+  // Placed by its animation as it is now; the frame's own read sees its model moved, and sends it.
+  made.pose.read()
+  placeModel(made)
+  ragdoll._emit('gotUp')
+}
+
+/** `made`'s ragdoll rising: by its own muscles (`risenUnaided`); else up once its blend is done and
+ *  its clip played, `'active'` again; let go of when the page set a mode or asked a recovery
+ *  meanwhile (`_recover`). */
+function risen(made: Made, seconds: number) {
   const { ragdoll } = made,
     getUp = ragdoll._getUp
   const asked = ragdoll._recover !== null
+  if (getUp.unaided) return risenUnaided(made, asked, seconds)
   if (!asked && (made.recovery.left > 0 || getUp.action?.playingNow)) return
   getUp.rising = false
   if (asked) return void getUp.action?.stop()
@@ -134,26 +245,45 @@ function risen(made: Made) {
   ragdoll._emit('gotUp')
 }
 
+/** How long `ragdoll` rests before it rises, seconds: `1 - getUp` of its `getUp.wait`; after
+ *  `failed` rises by its own muscles lain back in a row, that wait `getUp.retry` times longer for
+ *  each past the first — a body too weak to rise tries less and less often, at rest meanwhile. */
+function waitOf(ragdoll: Made['ragdoll']) {
+  const { failed } = ragdoll._getUp,
+    { wait, retry } = ragdoll.tuning.getUp
+  return wait * (failed > 0 ? retry ** (failed - 1) : 1 - ragdoll.reflexes.getUp)
+}
+
 /** `made`'s get-up this frame, `seconds` on: the rest it waits, its rise, its end; whether it waits
- *  or rises. */
+ *  or rises. A body on its feet reads its rest alone. */
 export function getUpFrame(made: Made, seconds: number) {
   const { ragdoll } = made,
     getUp = ragdoll._getUp
   if (getUp.rising) {
-    risen(made)
+    risen(made, seconds)
     return getUp.rising
   }
-  const reflex = ragdoll.reflexes.getUp
-  const rested = (ragdoll._status & RAGDOLL_STATUS.rested) !== 0
-  // An act that keeps it down (a curl, a knock-out) held, it waits for it to be let go of.
-  const held = reflex <= 0 || ragdoll.mode !== 'active' || made.demoted || ragdoll._acts.down
-  if (!rested || held) {
+  // Stirred out of its rest, what kept it down may be gone: it tries again from its plain wait.
+  if ((ragdoll._status & RAGDOLL_STATUS.rested) === 0) {
+    getUp.rested = 0
+    getUp.failed = 0
+    return false
+  }
+  // An act that keeps it down (a curl, a knock-out) held, it waits for it to be let go of; a body
+  // with nothing to stand on never gets up (`RAGDOLL_STATUS.passive`).
+  const held =
+    ragdoll.reflexes.getUp <= 0 ||
+    ragdoll.mode !== 'active' ||
+    made.demoted ||
+    ragdoll._acts.down ||
+    (ragdoll._status & RAGDOLL_STATUS.passive) !== 0
+  if (held) {
     getUp.rested = 0
     return false
   }
   // Made again where it rests, it is drawn from its next frame: its wait goes on from there.
   if (!made.drew) return false
   getUp.rested += seconds
-  if (getUp.rested >= (1 - reflex) * ragdoll.tuning.getUp.wait) rise(made)
+  if (getUp.rested >= waitOf(ragdoll)) rise(made)
   return true
 }

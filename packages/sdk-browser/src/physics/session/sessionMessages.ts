@@ -19,11 +19,13 @@ function receiveResults(c: SessionParts, posed: SessionParts['bodies'], m: Physi
   emitContacts(words, eventsAt(c.budget), m.events, {
     meshOf: bodies.meshOf,
     objectOf: c.objectOf,
+    partOf: bodies.slots.partOf,
+    struck: bodies.slots.struck,
     touching: c.touching,
   })
   c.character.hear?.(m.character, m.feet, m.steps)
   c.vehicles.receive(m.vehicles, m.steps)
-  const ragdolls = c.ragdolls?.receive(m.ragdolls, m.steps) ?? false
+  const ragdolls = c.ragdolls?.receive(m.ragdolls, m.steps, m.heard) ?? false
   s.redraw = true
   // The world a scene query tells moves with a body that moved and with the page's commands the
   // tick ran (`spent`: a body added, moved or removed, a tile streamed in), which a query asked

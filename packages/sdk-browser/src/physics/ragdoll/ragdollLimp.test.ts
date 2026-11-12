@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ragdollWorld } from './ragdoll.fixture.ts'
+import { until } from './ragdollBehaviour.fixture.ts'
 
 test('a limp ragdoll falls, tells it, and settles on the ground', async () => {
   const world = await ragdollWorld()
@@ -15,7 +16,7 @@ test('a limp ragdoll falls, tells it, and settles on the ground', async () => {
     `animated, it stands where the animation does (${standing})`,
   )
   ragdoll.fall()
-  world.run(600)
+  assert.ok(until(world, () => ragdoll.settled, 10), 'it came to rest within 10 s')
   const pelvis = ragdoll.parts[0].position.y
   assert.ok(pelvis < 0.3, `its pelvis lies on the ground (${pelvis.toFixed(3)} m)`)
   for (const part of ragdoll.parts)

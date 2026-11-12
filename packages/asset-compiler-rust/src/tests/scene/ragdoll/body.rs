@@ -1,25 +1,25 @@
 //! A humanoid 1.82 m tall, standing in a T-pose facing `+Z`, skinned to the skeleton a rig names
-//! its way: Mixamo's (`mixamorig:LeftForeArm`, under an armature scaled to centimetres), Unreal's
-//! mannequin (`lowerarm_l`, its twist and IK bones, its two neck bones, each bone's `x` along it),
-//! or names that say nothing: plain Blender names (`Bone.007`, on Mixamo's tree), or numbered
-//! joints (`joint12`) on the mannequin's tree, its twist bones carrying the next segment. Each
-//! segment of the body is a tube of rings weighted to its bone, its first ring shared with the
-//! parent bone; fingers, a thumb, eyes and toes are tubes of their own.
+//! its way: namespaced names (`mixamorig:LeftForeArm`, under an armature scaled to centimetres),
+//! Unreal's mannequin (`lowerarm_l`, its twist and IK bones, its two neck bones, each bone's `x`
+//! along it), or names that say nothing: plain names (`Bone.007`, on the namespaced rig's tree),
+//! or numbered joints (`joint12`) on the mannequin's tree, its twist bones carrying the next
+//! segment. Each segment of the body is a tube of rings weighted to its bone, its first ring shared
+//! with the parent bone; fingers, a thumb, eyes and toes are tubes of their own.
 
 /// The rigs the humanoid is named and built by.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Rig {
-    Mixamo,
+    Namespaced,
     Mannequin,
     Plain,
     /// The mannequin's bones numbered, each twist bone carrying its limb's next segment — the
-    /// forearm under the upper arm's, the calf under the thigh's —, as Daz's `lShldrTwist` carries
+    /// forearm under the upper arm's, the calf under the thigh's —, as `lShldrTwist` carries
     /// `lForearmBend` (`build.rs`).
     Numbered,
 }
 
-/// A bone: its key, its parent's, where it stands (the left one; `_r` mirrors it), and its Mixamo
-/// and mannequin names, `""` where the rig has none.
+/// A bone: its key, its parent's, where it stands (the left one; `_r` mirrors it), and its
+/// namespaced rig's and mannequin names, `""` where the rig has none.
 type Joint = (
     &'static str,
     &'static str,
@@ -224,13 +224,13 @@ const SEGMENTS: [Segment; 22] = [
     ("toe_l", [0.1, 0.03, 0.13], [0.1, 0.03, 0.2], [0.045, 0.025]),
 ];
 
-/// A bone of the humanoid: its key, its parent's, where it stands, its Mixamo and mannequin
-/// names (`""` where the rig has none).
+/// A bone of the humanoid: its key, its parent's, where it stands, its namespaced rig's and
+/// mannequin names (`""` where the rig has none).
 pub(super) struct Bone {
     pub key: String,
     pub parent: String,
     pub at: [f64; 3],
-    mixamo: String,
+    namespaced: String,
     mannequin: String,
 }
 
@@ -243,14 +243,14 @@ fn right(key: &str) -> String {
 /// Every bone of the humanoid, parents first: the middle and left ones, then the right twins,
 /// mirrored across `x = 0`.
 pub(super) fn bones() -> Vec<Bone> {
-    let bone = |&(key, parent, at, mixamo, mannequin): &Joint, twin: bool| Bone {
+    let bone = |&(key, parent, at, namespaced, mannequin): &Joint, twin: bool| Bone {
         key: if twin { right(key) } else { key.into() },
         parent: if twin { right(parent) } else { parent.into() },
         at: if twin { [-at[0], at[1], at[2]] } else { at },
-        mixamo: if twin {
-            mixamo.replace("Left", "Right")
+        namespaced: if twin {
+            namespaced.replace("Left", "Right")
         } else {
-            mixamo.into()
+            namespaced.into()
         },
         mannequin: if twin {
             right(mannequin)
@@ -279,11 +279,12 @@ impl Bone {
     /// The name rig `rig` gives it, the `rank`-th bone of its rig; none where the rig has no such
     /// bone.
     pub(super) fn name(&self, rig: Rig, rank: usize) -> Option<String> {
+        let namespaced = !self.namespaced.is_empty();
         match rig {
-            Rig::Mixamo => (!self.mixamo.is_empty()).then(|| format!("mixamorig:{}", self.mixamo)),
+            Rig::Namespaced => namespaced.then(|| format!("mixamorig:{}", self.namespaced)),
             Rig::Mannequin => (!self.mannequin.is_empty()).then(|| self.mannequin.clone()),
             Rig::Numbered => (!self.mannequin.is_empty()).then(|| format!("joint{rank}")),
-            Rig::Plain => (!self.mixamo.is_empty()).then(|| match rank {
+            Rig::Plain => namespaced.then(|| match rank {
                 0 => "Bone".to_string(),
                 _ => format!("Bone.{rank:03}"),
             }),

@@ -4,59 +4,48 @@
 #include "ragdollScene.h"
 #include "ragdollStep.h"
 
-#include <Jolt/Physics/Body/BodyInterface.h>
-
 using namespace JPH;
 
 namespace trillion {
 
 namespace {
 
-/// A face is a wall's when its normal stands within this of level (the sine of 30°); the body
-/// must move toward it faster than this, m/s.
-constexpr float WALL_LEVEL = 0.5f, WALL_SPEED = 0.3f;
 /// The casts that look for its face, spread from the lowest top it goes over up to the pelvis.
 constexpr int WALL_CASTS = 4;
-/// How far behind the face the top is looked for, a share of the reach; the knees' tuck, radians;
-/// the trunk's and the legs' muscle going over, multiples of the page's; the seconds the turn
-/// takes to come.
-constexpr float WALL_BEHIND = 0.15f, WALL_TUCK = 1.0f, WALL_TONE = 1.5f, WALL_RISE = 0.25f;
 
 /// Folds the body over the wall's top: the trunk bent `bend` toward the way over, shared by the
-/// parts of its spine, the thighs raised and the shins folded, their muscles firm.
+/// parts of its spine, the thighs raised and the shins folded `overWall.tuck`, their muscles firm
+/// (`overWall.tone` of the page's).
 void foldOver(Rig &rig, float bend, Vec3 up) {
   Reflexes &r = rig.reflexes;
   Vec3 over = up.Cross(r.wallWay).NormalizedOr(Vec3::sAxisX());
-  Vec3 front = rig.parts[r.pelvis].nowTurn * r.front;
-  int spine = 0;
-  for (const RagdollPartState &part : rig.parts) spine += part.role == ROLE_SPINE || part.role == ROLE_CHEST;
-  for (RagdollPartState &part : rig.parts) {
-    if (part.parent < 0 || (part.role != ROLE_SPINE && part.role != ROLE_CHEST)) continue;
-    bendLoose(rig, part, over, bend / float(spine));
-    part.driveMuscle = std::max(part.driveMuscle, part.muscle * WALL_TONE * r.overWall);
-  }
+  Vec3 front = frontAs(rig, Pose::Loose);
+  float tone = rig.tuned[TUNE_OVER_WALL_TONE], tuck = rig.tuned[TUNE_OVER_WALL_TUCK] * r.overWall;
+  bendTrunk(rig, over, bend, tone * r.overWall);
   for (const Leg &leg : r.legs) {
     if (leg.calf < 0) continue;
     RagdollPartState &thigh = rig.parts[leg.thigh], &calf = rig.parts[leg.calf];
     // A thigh turns toward the body's front about its own axis across it; a shin away from it.
     Vec3 raise = (thigh.nowTurn * (thigh.tip - thigh.joint)).Cross(front), fold = (calf.nowTurn * (calf.tip - calf.joint)).Cross(front);
-    if (!raise.IsNearZero(1e-8f)) bendLoose(rig, thigh, raise.Normalized(), WALL_TUCK * r.overWall);
-    if (!fold.IsNearZero(1e-8f)) bendLoose(rig, calf, fold.Normalized(), -WALL_TUCK * r.overWall);
-    thigh.driveMuscle = std::max(thigh.driveMuscle, thigh.muscle * WALL_TONE * r.overWall);
-    calf.driveMuscle = std::max(calf.driveMuscle, calf.muscle * WALL_TONE * r.overWall);
+    if (!raise.IsNearZero(1e-8f)) bendLoose(rig, thigh, raise.Normalized(), tuck);
+    if (!fold.IsNearZero(1e-8f)) bendLoose(rig, calf, fold.Normalized(), -tuck);
+    thigh.driveMuscle = std::max(thigh.driveMuscle, thigh.muscle * tone * r.overWall);
+    calf.driveMuscle = std::max(calf.driveMuscle, calf.muscle * tone * r.overWall);
   }
 }
 
 /// Carries the body over on the speed it met the wall with: turned whole about the wall's top
 /// toward the rate the angular momentum that speed brought about it turns it at as its parts stand
 /// — folded, faster; never more momentum than it came with — `spin` at most, coming over
-/// `WALL_RISE`, and kept at that speed along the way by `push` m/s² at most: its legs push it on, no
-/// faster than it came — what the turn about the top gives its centre along the way is taken off
-/// its going, its translation become its turn.
+/// `overWall.rise`, and kept at that speed along the way by `push` m/s² at most: its legs push it
+/// on, no faster than it came — what the turn about the top gives its centre along the way is taken
+/// off its going, its translation become its turn. A part torn off is none of it. A force and a
+/// torque on each part through what it bears on (`PushOff`), no speed written: the wall — one that
+/// gives (`Reflexes::wallOn`) — pushed back as hard at its top.
 void carryOver(Rig &rig, float spin, float push, Vec3 up, float dt) {
   Reflexes &r = rig.reflexes;
   Vec3 axis = up.Cross(r.wallWay).NormalizedOr(Vec3::sAxisX());
-  // Its turn about the top now, each part a point about the axis.
+  // Its turn about the top now, each part a point about the axis — a torn one of no mass to it.
   float turning = 0, inertia = 0;
   for (const RagdollPartState &part : rig.parts) {
     Vec3 arm = part.nowCentre - r.wallTop;
@@ -66,17 +55,16 @@ void carryOver(Rig &rig, float spin, float push, Vec3 up, float dt) {
   }
   float now = inertia > 1e-6f ? turning / inertia : 0.0f;
   float asked = inertia > 1e-6f ? std::min(spin, r.mass * r.wallMoment / inertia) : 0.0f;
-  float more = Clamp(asked - now, 0.0f, asked * dt / WALL_RISE);
+  float more = Clamp(asked - now, 0.0f, asked * dt / rig.tuned[TUNE_OVER_WALL_RISE]);
   // The turn carries its centre along the way by its height over the top.
   float gain = more * (r.own - r.wallTop).Dot(up);
   float on = Clamp(r.wallSpeed - r.velocity.Dot(r.wallWay) - gain, -std::max(gain, 0.0f), push * dt);
-  BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
-  for (size_t i = 0; i < rig.parts.size(); ++i) {
-    const RagdollPartState &part = rig.parts[i];
-    if (part.driveKinematic) continue;
-    Vec3 turn = axis * more;
-    bodies.AddLinearAndAngularVelocity(rig.ragdoll->GetBodyID(int(i)), turn.Cross(part.nowCentre - r.wallTop) + r.wallWay * on, turn);
-  }
+  // The change of speed and of turn over the step, as the accelerations that give it.
+  Vec3 turn = axis * (more / dt), along = r.wallWay * (on / dt);
+  PushOff carry(rig);
+  for (size_t i = 0; i < rig.parts.size(); ++i)
+    carry.give(int(i), turn.Cross(rig.parts[i].nowCentre - r.wallTop) + along, turn);
+  carry.back(r.wallOn, r.wallTop);
 }
 
 }  // namespace
@@ -86,12 +74,17 @@ void endWall(Reflexes &r) {
   r.bits &= ~uint32_t(RAGDOLL_STATUS_OVER_WALL);
 }
 
+float wallAlong(const Rig &rig, Vec3 from, Vec3 way, Vec3 &normal) {
+  float met = castNormal(rig, from, way, normal);
+  return met >= 0 && std::abs(normal.Dot(upward())) <= rig.tuned[TUNE_OVER_WALL_LEVEL] ? met : -1.0f;
+}
+
 void meetWall(Rig &rig) {
   Reflexes &r = rig.reflexes;
   if (r.overWall <= 0 || r.wallTime >= 0) return;
   Vec3 up = upward(), way = flat(r.velocity, up);
   float speed = way.Length();
-  if (speed < WALL_SPEED) return;
+  if (speed < rig.tuned[TUNE_OVER_WALL_SPEED]) return;
   way /= speed;
   const RagdollPartState &pelvis = rig.parts[r.pelvis];
   // A body turns over a top below its centre of mass: one above it stops it.
@@ -100,19 +93,22 @@ void meetWall(Rig &rig) {
   // a wall lower than the pelvis is met below it.
   float lowest = feet + rig.tuned[TUNE_OVER_WALL_LOW], share = -1;
   for (int k = 0; k < WALL_CASTS; ++k) {
-    Vec3 normal, from = pelvis.nowCentre + up * ((lowest - pelvis.nowCentre.Dot(up)) * float(k) / float(WALL_CASTS - 1));
-    float met = castScene(rig, from, way * reach, &normal);
-    if (met >= 0 && std::abs(normal.Dot(up)) <= WALL_LEVEL && (share < 0 || met < share)) share = met;
+    Vec3 from = pelvis.nowCentre + up * ((lowest - pelvis.nowCentre.Dot(up)) * float(k) / float(WALL_CASTS - 1)), normal;
+    float met = wallAlong(rig, from, way * reach, normal);
+    if (met >= 0 && (share < 0 || met < share)) share = met;
   }
   if (share < 0) return;
-  // Its top: cast down from its centre's height, just behind the face.
-  Vec3 face = pelvis.nowCentre + way * (reach * share), above = face + way * (WALL_BEHIND * reach);
+  // Its top: cast down from its centre's height, just behind the face — `overWall.behind` of the
+  // reach.
+  Vec3 face = pelvis.nowCentre + way * (reach * share), above = face + way * (rig.tuned[TUNE_OVER_WALL_BEHIND] * reach);
   above += up * (high - above.Dot(up));
   float span = high - feet - rig.tuned[TUNE_OVER_WALL_LOW];
   if (span <= 0) return;
-  float down = castScene(rig, above, up * -span);
+  Met top;
+  float down = castScene(rig, above, up * -span, &top, up);
   // No top between its knees and its centre: too low to stop it, or too high to go over.
   if (down <= 0) return;
+  r.wallOn = top;
   r.wallTime = 0;
   r.wallTop = face + up * (high - span * down - face.Dot(up));
   r.wallWay = way;
@@ -143,7 +139,7 @@ bool overWall(Rig &rig, float dt) {
   if (!thighs) over = (r.own - r.wallTop).Dot(r.wallWay) > 0 && (r.own - r.wallTop).Dot(up) < 0;
   if (over || r.overWall <= 0 || r.wallTime > rig.tuned[TUNE_OVER_WALL_TIME]) return (endWall(r), false);
   foldOver(rig, rig.tuned[TUNE_OVER_WALL_BEND] * r.overWall, up);
-  float pull = world().system->GetGravity().Length(), push = rig.tuned[TUNE_OVER_WALL_PUSH] * r.overWall * pull;
+  float push = rig.tuned[TUNE_OVER_WALL_PUSH] * r.overWall * pullOn(rig);
   carryOver(rig, rig.tuned[TUNE_OVER_WALL_SPIN] * r.overWall, push, up, dt);
   return true;
 }

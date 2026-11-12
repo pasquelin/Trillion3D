@@ -2,7 +2,7 @@
 // — aside about its own up, no further than a neck turns, then up or down about its turned right,
 // less far —, its neck taking its share, no faster than a head does.
 #include "ragdoll.h"
-#include "ragdollShared.h"
+#include "ragdollArms.h"
 
 using namespace JPH;
 
@@ -58,7 +58,7 @@ void turnBy(Rig &rig, RagdollPartState &part, Quat by, Quat parentTurn, Quat par
     aimAt(part, aimedAt(rig.parts[part.parent], part.onParent), (by * part.aimTurn).Normalized());
     rig.reflexes.reposed = true;
   } else part.local = ((parentBy * parentTurn).Conjugated() * by * parentTurn * part.local).Normalized();
-  part.driveMuscle = std::max(part.driveMuscle, part.muscle);
+  tone(part, 1);
 }
 
 }  // namespace
@@ -75,7 +75,7 @@ bool lookAt(Rig &rig, Vec3 point, float weight, float dt, Pose pose) {
   Quat over = necked ? rig.parts[neck.parent].nowTurn : Quat::sIdentity();
   Quat above = necked ? (over * neck.local).Normalized() : neck.nowTurn;
   Quat base = pose == Pose::Aimed ? head.aimTurn : (above * head.local).Normalized();
-  Vec3 way = point - (pose == Pose::Aimed ? aimedAt(head, head.centre) : head.nowCentre);
+  Vec3 way = point - centreAs(head, pose);
   Quat looked;
   bool reached = turnLooked(rig, base, way, weight, dt, looked);
   Quat by = (base * looked * base.Conjugated()).Normalized();

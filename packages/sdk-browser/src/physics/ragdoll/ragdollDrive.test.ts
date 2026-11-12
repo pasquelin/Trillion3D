@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { OP } from '../../../../sdk-core/src/physics/layout.ts'
 import {
-  RAGDOLL_DAMPING as DAMPING_AT,
+  RAGDOLL_DAMPING_AT as DAMPING_AT,
   RAGDOLL_DRIVE_WORDS,
   RAGDOLL_REFLEX,
   RAGDOLL_TUNE_WORDS,
@@ -16,23 +16,15 @@ import {
   scaledTuning,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import { ragdollPage } from './ragdoll.fixture.ts'
+import { placed } from './ragdollReach.fixture.ts'
 import { ofOp, taken } from './ragdollWords.fixture.ts'
 import type { RagdollReflexes } from './ragdollTypes.ts'
-
-/** A ragdoll made on the page, its first frame's words taken. */
-function made() {
-  const page = ragdollPage()
-  const { ragdoll, asset } = page.place()
-  page.frame()
-  page.writer.take()
-  return { page, ragdoll, asset }
-}
 
 /** The commands of `op` the page wrote since, taken. */
 const written = (page: ReturnType<typeof ragdollPage>, op: number) => ofOp(taken(page.writer), op)
 
 test("the drive carries the module's reflexes at their words, then the damping, then the parts", () => {
-  const { page, ragdoll } = made()
+  const { page, ragdoll } = placed()
   ragdoll.reflexes = { teeter: 0.25, overWall: 0.5, windmill: 0.75, getUp: 0 }
   ragdoll.damping = { linear: 2, angular: 3, tumble: 4, tumbleAbove: 5 }
   page.frame()
@@ -53,7 +45,7 @@ test("the drive carries the module's reflexes at their words, then the damping, 
 })
 
 test('the damping: live or set whole, bounded, a name none refused, a write only for a change', () => {
-  const { page, ragdoll } = made()
+  const { page, ragdoll } = placed()
   const { damping } = ragdoll
   assert.deepEqual(
     [damping.linear, damping.angular, damping.tumble, damping.tumbleAbove],
@@ -73,7 +65,7 @@ test('the damping: live or set whole, bounded, a name none refused, a write only
 })
 
 test('its mode, strength, hold and a part’s strength and blend set to what they hold: no drive', () => {
-  const { page, ragdoll } = made()
+  const { page, ragdoll } = placed()
   const part = ragdoll.parts[1]
   ragdoll.mode = 'limp'
   ragdoll.strength = 2
@@ -122,7 +114,7 @@ test('the tuning is written as it is made, each length for its body, then only w
 })
 
 test("an asset's tuning is over the defaults, the page's over it, kept when the asset is swapped", () => {
-  const { page, ragdoll, asset } = made()
+  const { page, ragdoll, asset } = placed()
   const values = () => [ragdoll.tuning.teeter.drop, ragdoll.tuning.teeter.lean]
   ragdoll.setAsset({ ...asset, tuning: { teeter: { drop: 0.8, lean: 0.2 } } })
   assert.ok(Object.isFrozen(ragdoll.asset.tuning?.teeter), "the asset's tuning frozen")

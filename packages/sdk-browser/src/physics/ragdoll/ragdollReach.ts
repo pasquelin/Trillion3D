@@ -14,8 +14,10 @@
  * nothing: a page calls them each frame.
  */
 import { NO_INDEX } from '../../../../math/src/constants.ts'
+import { sameRange } from '../../../../math/src/matrix/matrixElements.ts'
 import { lengthVector3, normalizeVector3 } from '../../../../math/src/vector/vector.ts'
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
+import type { JointEnd } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import {
   writeRagdollTarget,
   writeRagdollWeapon,
@@ -28,7 +30,7 @@ import {
 import { boundedGrip, RAGDOLL_GRIP } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { worldPoseOf } from '../bodies/bodyFrame.ts'
+import { endPoseOf } from '../joints/jointFrames.ts'
 import { finiteXyz, refuseNotFinite } from './ragdollStrikes.ts'
 import type { RagdollGrabOptions, RagdollWeapon } from './ragdollTypes.ts'
 
@@ -62,8 +64,7 @@ function handsOf(side: number, what: string) {
 }
 
 /** Whether `a` and `b` hold the same three numbers. */
-export const same = (a: ArrayLike<number>, b: ArrayLike<number>) =>
-  a[0] === b[0] && a[1] === b[1] && a[2] === b[2]
+const same = (a: ArrayLike<number>, b: ArrayLike<number>) => sameRange(a, b, 3)
 /** How far, metres, a grip's point may move in its object's frame and still be the one it grips:
  *  what a page naming each frame where the object carries the point rounds it by. */
 const KEPT = 1e-6
@@ -86,11 +87,11 @@ function put(out: Float64Array, { x, y, z }: XYZLike) {
 
 /** The point a grab asks: in the world, then in its object's frame. */
 const asked = new Float64Array(3)
-/** `at`, a point of the world, into `object`'s frame in place, its scale left out: turned about
- *  the object's place by the conjugate of its turn, `rotateByQuaternion`'s arithmetic written out
- *  so that no number leaves the call. */
-export function toLocal(object: Object3D, at: Float64Array) {
-  const { position: p, quaternion: q } = worldPoseOf(object)
+/** `at`, a point of the world, into `object`'s frame in place — a node's, or another ragdoll's
+ *  part's —, its scale left out: turned about the object's place by the conjugate of its turn,
+ *  `rotateByQuaternion`'s arithmetic written out so that no number leaves the call. */
+export function toLocal(object: JointEnd, at: Float64Array) {
+  const { position: p, quaternion: q } = endPoseOf(object)
   const x = at[0] - p[0],
     y = at[1] - p[1],
     z = at[2] - p[2]
@@ -141,6 +142,7 @@ export const createReachSent = () => ({
   grips: [NO_INDEX, NO_INDEX],
   weapons: [NO_INDEX, NO_INDEX],
 })
+/** What one made ragdoll last wrote of its reach (`createReachSent`). */
 export type ReachSent = ReturnType<typeof createReachSent>
 
 /** The engine id of an object's body: -1 while it is not simulated. */

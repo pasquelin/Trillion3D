@@ -23,7 +23,13 @@ export type SlotOwner =
   | { model: Model; tile: Placed }
   | { model: Model; soft: CookedMade }
   | { model: Model; body: CookedMadeBody }
-  | { model: Object3D; ragdoll: { _partOf(id: number): RagdollPartControl | null } }
+  | {
+      model: Object3D
+      ragdoll: {
+        _partOf(id: number): RagdollPartControl | null
+        _struck(id: number, by: Object3D | null): void
+      }
+    }
 
 /** The node a slot's owner stands for: a page's mesh, or the model of a cooked or ragdoll body. */
 const nodeOf = (owner: SlotOwner) => ('mesh' in owner ? owner.mesh : owner.model)
@@ -102,6 +108,12 @@ export function createBodySlots(size: number) {
     partOf(id: number) {
       const owner = of(id)
       return owner && 'ragdoll' in owner ? owner.ragdoll._partOf(id) : null
+    },
+    /** Tells the ragdoll whose part engine id `id` names that `by` struck it with a blow its
+     *  reflexes answered (`Ragdoll.on('struck')`); a body that left since tells none. */
+    struck(id: number, by: Object3D | null) {
+      const owner = of(id)
+      if (owner && 'ragdoll' in owner) owner.ragdoll._struck(id, by)
     },
     /** Pushes onto `out` the engine id of every body whose node is one of `nodes`: a page's mesh,
      *  a model's cooked tiles, bodies and soft bodies, a ragdoll's parts by its root. */

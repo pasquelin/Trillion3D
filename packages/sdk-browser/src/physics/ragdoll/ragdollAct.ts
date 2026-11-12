@@ -5,54 +5,86 @@
  * for its body. Made again, the acts it holds are written anew; one over by itself is written
  * once, and forgotten by a remake. An act about an object names its body by its engine id — the
  * module carries its point with that body —: about where the object stands while it has no
- * simulated body, written again as the object moves, and when its body is made again. An act
- * held, asked again as it stands, changes nothing: a page calls it each frame.
+ * simulated body, written again as the object moves, and when its body is made again; one about
+ * that body itself (`'object'`, `'ragdoll'` among its takes: what it holds, pushes, rides or is
+ * strapped to) waits for it, as a grab does. An act held, asked again as it stands, changes
+ * nothing: a page calls it each frame.
  */
 import { NO_INDEX } from '../../../../math/src/constants.ts'
+import { sameRange } from '../../../../math/src/matrix/matrixElements.ts'
 import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
+import { isJointPart, type JointEnd } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import {
   RAGDOLL_ACT_NAMES,
+  RAGDOLL_ACT_READS,
   RAGDOLL_ACTS,
   type RagdollActName,
   type RagdollActSpec,
+  type RagdollActTake,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollActs.ts'
 import { writeRagdollAct } from '../../../../sdk-core/src/physics/ragdoll/ragdollCommands.ts'
 import {
   RAGDOLL_ACT,
   RAGDOLL_ACT_FLAG,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
+import { RAGDOLL_ACT_WEIGHT, within } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 import {
   tuningScale,
   type RagdollMeasures,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { worldPoseOf } from '../bodies/bodyFrame.ts'
-import { same, toLocal } from './ragdollReach.ts'
+import { endPoseOf } from '../joints/jointFrames.ts'
+import { toLocal } from './ragdollReach.ts'
 import { finiteXyz } from './ragdollStrikes.ts'
 import type { RagdollActOptions } from './ragdollTypes.ts'
 
-/** The acts that keep a body off its feet while they are held: it does not get up under them. */
-const DOWN: readonly RagdollActName[] = ['curl', 'spasm', 'giveWay', 'weightless']
-/** What each take reads of an act's options. */
-const READS = {
-  way: ['toward', 'at', 'object', 'random'],
-  point: ['at', 'object'],
-  push: ['toward', 'at', 'object'],
-  up: ['toward', 'at', 'object'],
-  part: ['part'],
-  twin: ['twin'],
-  side: ['side'],
-} as const
+/** The acts that keep a body off its feet while they are held, by number: it does not get up under
+ *  them — seated against its wall, crawling, carried and set down, riding in its seat or thrown
+ *  out of it, strapped to what bears it. */
+const DOWN = Int32Array.from(
+  [
+    'curl',
+    'spasm',
+    'giveWay',
+    'weightless',
+    'wallSlide',
+    'crawl',
+    'carried',
+    'ride',
+    'belt',
+  ] as const satisfies readonly RagdollActName[],
+  (name) => RAGDOLL_ACT[name],
+)
+/** The takes an act cannot do without, first among its takes; of them, those about an object's
+ *  body. */
+const REQUIRED: ReadonlySet<RagdollActTake> = new Set(['way', 'point', 'push', 'object', 'ragdoll'])
+const BODIES: ReadonlySet<RagdollActTake> = new Set(['object', 'ragdoll'])
+/** What each act takes, by number: the options it reads (`RAGDOLL_ACT_READS`); whether it cannot
+ *  do without a way, a point or an object, and an object above all; whether it is about another
+ *  ragdoll's part; and whether it is about its object's body, which it waits for. */
+const TAKES = RAGDOLL_ACT_NAMES.map((name) => {
+  const { takes, value } = RAGDOLL_ACTS[name] as RagdollActSpec
+  const keys = new Set<string>(['weight', ...(value ? ['value'] : [])])
+  for (const take of takes) for (const key of RAGDOLL_ACT_READS[take]) keys.add(key)
+  return {
+    keys,
+    required: REQUIRED.has(takes[0]),
+    object: BODIES.has(takes[0]),
+    other: takes.includes('ragdoll'),
+    bound: takes.some((take) => BODIES.has(take)),
+  }
+})
 
-/** An act as asked: whether it is on, its flags but `on`, the object it is about, the rank of the
- *  part it is on, its way or point — in its object's frame —, its weight and its own number, in
- *  its unit; the body last written for its object (-1: not simulated then) and, for one not
- *  simulated, its point in the world as written; and whether a write is owed. */
+/** An act as asked: whether it is on, its flags but `on`, the object it is about — a node, or
+ *  another ragdoll's part —, the rank of the part it is on, its way or point — in its object's
+ *  frame —, its weight and its own number, in its unit; the body last written for its object (-1:
+ *  not simulated then) and, for one not simulated, its point in the world as written; and whether a
+ *  write is owed. */
 interface Asked {
   on: boolean
   flags: number
-  object: Object3D | null
+  object: JointEnd | null
   part: number
   readonly at: Float64Array
   weight: number
@@ -74,45 +106,57 @@ const createAsked = (): Asked => ({
   owed: false,
 })
 
-/** A number of `what` from `minimum` to `maximum`; a `RangeError` for another. */
-function bounded(what: string, value: number, minimum: number, maximum: number) {
-  if (!(value >= minimum && value <= maximum))
-    throw new RangeError(`A ragdoll's ${what} is from ${minimum} to ${maximum}, not ${value}.`)
-  return value
-}
-
 /** Scratch: what an ask reads before any of it is kept, and a point in the world. */
 const read = createAsked(),
   world = new Float64Array(3)
 /** What a write names, filled in place: a write makes nothing. */
 const named = { kind: 0, flags: 0, body: NO_INDEX, part: NO_INDEX }
 
-/** Reads `options` for the act `name` into `read`, a body of `parts` parts: each option one the act
- *  takes, in its bounds, and what it cannot do without given — else a `RangeError`. */
-function readAsk(name: RagdollActName, options: RagdollActOptions, parts: number) {
-  const spec: RagdollActSpec = RAGDOLL_ACTS[name]
-  const takes = new Set<string>(['weight', ...(spec.value ? ['value'] : [])])
-  for (const take of spec.takes) for (const key of READS[take]) takes.add(key)
-  for (const key of Object.keys(options))
-    if (!takes.has(key)) throw new RangeError(`A ragdoll's act '${name}' takes no '${key}'.`)
-  read.weight = bounded(`act '${name}' weight`, options.weight ?? 1, 0, 1)
-  const { value } = spec
-  read.value = value
-    ? bounded(`act '${name}' value`, options.value ?? value.default, value.minimum, value.maximum)
-    : 0
-  read.flags = options.side === -1 ? RAGDOLL_ACT_FLAG.left : 0
-  if (options.side === 1) read.flags = RAGDOLL_ACT_FLAG.right
-  read.part = NO_INDEX
-  if (options.part !== undefined) {
-    const rank = typeof options.part === 'number' ? options.part : options.part.index
-    if (!(Number.isInteger(rank) && rank >= 0 && rank < parts))
-      throw new RangeError(`A ragdoll's act '${name}' is on one of its parts, not ${rank}.`)
-    read.part = rank
-  }
-  if (options.twin) read.flags |= RAGDOLL_ACT_FLAG.twin
-  read.object = options.object ?? null
+/** Refuses an option of `options` the act `name` does not take (`TAKES`). */
+function refuseUntaken(name: RagdollActName, options: RagdollActOptions) {
+  const { keys } = TAKES[RAGDOLL_ACT[name]]
+  for (const key in options)
+    if (Object.hasOwn(options, key) && !keys.has(key))
+      throw new RangeError(`A ragdoll's act '${name}' takes no '${key}'.`)
+}
+
+/** The flags of `side`: -1 the left, 1 the right, 0 — or none — both; a `RangeError` for another. */
+function sideFlags(name: RagdollActName, side: number | undefined) {
+  if (side === undefined || side === 0) return 0
+  if (side === -1) return RAGDOLL_ACT_FLAG.left
+  if (side === 1) return RAGDOLL_ACT_FLAG.right
+  throw new RangeError(`A ragdoll's act '${name}' is on side -1, 0 or 1, not ${side}.`)
+}
+
+/** The rank of the part `part` names among `parts` — one of them, or its rank —, `NO_INDEX` for
+ *  none; a `RangeError` for another's part, one made stale by an asset swapped, or a rank it lacks. */
+function readPart(name: RagdollActName, part: RagdollActOptions['part'], parts: readonly JointEnd[]) {
+  if (part === undefined) return NO_INDEX
+  const rank = typeof part === 'number' ? part : part.index
+  const own = typeof part === 'number' || parts[rank] === part
+  if (!(Number.isInteger(rank) && rank >= 0 && rank < parts.length && own))
+    throw new RangeError(`A ragdoll's act '${name}' is on one of its parts, not ${rank}.`)
+  return rank
+}
+
+/** The object of `options` the act `name` is about, `null` for none; a `RangeError` for none
+ *  given to an act about its object's body, or another ragdoll's part asked of one about it and
+ *  given a node or a part of the body's own (`parts`). */
+function readObject(name: RagdollActName, options: RagdollActOptions, parts: readonly JointEnd[]) {
+  const { object, other } = TAKES[RAGDOLL_ACT[name]]
+  const about = options.object ?? null
+  if (object && !about)
+    throw new RangeError(`A ragdoll's act '${name}' is about an object: give it (object).`)
+  if (other && about && (!isJointPart(about) || parts.includes(about)))
+    throw new RangeError(`A ragdoll's act '${name}' is about another ragdoll's part.`)
+  return about
+}
+
+/** Reads into `read` what the act `name` is about: a way of its own, a point — on its object, in
+ *  the object's frame —, a way; a `RangeError` for a way of no length, or for none of them asked
+ *  of an act that cannot do without one. */
+function readAbout(name: RagdollActName, options: RagdollActOptions) {
   read.at.fill(0)
-  const about = spec.takes[0]
   if (options.random) read.flags |= RAGDOLL_ACT_FLAG.random
   else if (options.at || read.object) {
     read.flags |= RAGDOLL_ACT_FLAG.point
@@ -121,10 +165,27 @@ function readAsk(name: RagdollActName, options: RagdollActOptions, parts: number
     if (options.at && read.object) toLocal(read.object, read.at)
   } else if (options.toward) {
     read.at.set(finiteXyz(`act '${name}' way`, options.toward))
-    if (!read.at.some((x) => x !== 0))
+    if (read.at[0] === 0 && read.at[1] === 0 && read.at[2] === 0)
       throw new RangeError(`A ragdoll's act '${name}' goes no way.`)
-  } else if (about === 'way' || about === 'point' || about === 'push')
-    throw new RangeError(`A ragdoll's act '${name}' takes ${READS[about].join(', or ')}.`)
+  } else if (TAKES[RAGDOLL_ACT[name]].required) {
+    const [about] = (RAGDOLL_ACTS[name] as RagdollActSpec).takes
+    throw new RangeError(`A ragdoll's act '${name}' takes ${RAGDOLL_ACT_READS[about].join(', or ')}.`)
+  }
+}
+
+/** Reads `options` for the act `name` into `read`, a body of `parts`: each option one the act
+ *  takes, in its bounds — its side one of the three, its part one of the body's —, and what it
+ *  cannot do without given — else a `RangeError`. A value checked makes no string. */
+function readAsk(name: RagdollActName, options: RagdollActOptions, parts: readonly JointEnd[]) {
+  const { value } = RAGDOLL_ACTS[name] as RagdollActSpec
+  refuseUntaken(name, options)
+  const weight = options.weight ?? RAGDOLL_ACT_WEIGHT.default
+  read.weight = within(RAGDOLL_ACT_WEIGHT, weight, name, "act '", "' weight")
+  read.value = value ? within(value, options.value ?? value.default, name, "act '", "' value") : 0
+  read.flags = sideFlags(name, options.side) | (options.twin ? RAGDOLL_ACT_FLAG.twin : 0)
+  read.part = readPart(name, options.part, parts)
+  read.object = readObject(name, options, parts)
+  readAbout(name, options)
 }
 
 /** Whether `a` asks what `b` does. */
@@ -151,7 +212,8 @@ export class ActControl {
   }
   /** Whether an act held keeps the body off its feet (`DOWN`): it does not get up under it. */
   get down() {
-    return DOWN.some((name) => this.#acts[RAGDOLL_ACT[name]]?.on)
+    for (let i = 0; i < DOWN.length; i++) if (this.#acts[DOWN[i]]?.on) return true
+    return false
   }
   /** Whether the act `name` is held. */
   acting(name: RagdollActName) {
@@ -162,8 +224,8 @@ export class ActControl {
       throw new RangeError(`A ragdoll has no act '${String(name)}'.`)
     return RAGDOLL_ACT[name]
   }
-  /** Asks the act `name` of a body of `parts` parts as `options` say, or lets go of it (`null`). */
-  act(name: RagdollActName, options: RagdollActOptions | null, parts: number) {
+  /** Asks the act `name` of a body of `parts` as `options` say, or lets go of it (`null`). */
+  act(name: RagdollActName, options: RagdollActOptions | null, parts: readonly JointEnd[]) {
     const kind = this.#kind(name),
       act = (this.#acts[kind] ??= createAsked())
     if (!options) {
@@ -215,34 +277,56 @@ export class ActControl {
     if (!this.#owed && !this.#objects) return
     for (let kind = 0; kind < this.#acts.length; kind++) {
       const act = this.#acts[kind]
-      if (!act) continue
-      const body = act.on && act.object ? idOf(act.object) : NO_INDEX
-      let at: ArrayLike<number> = act.at
-      // Its object's body not simulated: about where the object holds its point now, which no
-      // body carries for the module — written again when the object has moved.
-      if (body === -1) {
-        const { position, quaternion } = worldPoseOf(act.object!)
-        rotateByQuaternion(world, quaternion, act.at[0], act.at[1], act.at[2])
-        for (let i = 0; i < 3; i++) world[i] += position[i]
-        at = world
-        if (!act.owed && act.body === -1 && same(act.wrote, world)) continue
-        act.wrote.set(world)
-      } else if (!act.owed && (!act.on || !act.object || body === act.body)) continue
-      const spec: RagdollActSpec = RAGDOLL_ACTS[RAGDOLL_ACT_NAMES[kind]]
-      named.kind = kind
-      named.flags = act.flags | (act.on ? RAGDOLL_ACT_FLAG.on : 0)
-      named.body = body === -1 ? NO_INDEX : body
-      named.part = act.part
-      const scale = spec.value ? tuningScale(spec.value.unit, measures) : 1
-      writeRagdollAct(writer, id, named, at, act.weight, act.value * scale)
-      act.body = body
-      if (act.owed) this.#owed--
-      act.owed = false
-      // Over by itself, it is held no more: asked again, it starts anew.
-      if (act.on && spec.lasts === 'once') {
-        if (act.object) this.#objects--
-        act.on = false
-      }
+      if (act) this.#write(writer, id, measures, idOf, kind, act)
     }
+  }
+  /** Writes `act`, of number `kind`, when its point or way is to be written (`#atOf`). */
+  #write(
+    writer: CommandWriter,
+    id: number,
+    measures: RagdollMeasures,
+    idOf: (o: Object3D) => number,
+    kind: number,
+    act: Asked,
+  ) {
+    // Another ragdoll's part names its body itself (`RagdollPartControl._engine`).
+    const object = act.on ? act.object : null
+    const body = !object ? NO_INDEX : isJointPart(object) ? object._engine : idOf(object)
+    const at = this.#atOf(act, kind, body)
+    if (!at) return
+    const spec = RAGDOLL_ACTS[RAGDOLL_ACT_NAMES[kind]] as RagdollActSpec
+    named.kind = kind
+    named.flags = act.flags | (act.on ? RAGDOLL_ACT_FLAG.on : 0)
+    // No body simulated (-1) is `NO_INDEX` as the command's word holds it.
+    named.body = body
+    named.part = act.part
+    const scale = spec.value ? tuningScale(spec.value.unit, measures) : 1
+    writeRagdollAct(writer, id, named, at, act.weight, act.value * scale)
+    act.body = body
+    this.#written(act, spec)
+  }
+  /** The point or way `act`, of number `kind`, writes about `body`, or `null` when nothing is to be
+   *  written: not owed, and its object's body the one written; or about its object's body
+   *  (`TAKES.bound`), not simulated yet — owed, it waits for it. With no body simulated (-1), about
+   *  where its object holds its point now, which no body carries for the module: written again when
+   *  the object has moved. */
+  #atOf(act: Asked, kind: number, body: number): ArrayLike<number> | null {
+    if (body !== -1) return act.owed || (act.on && act.object && body !== act.body) ? act.at : null
+    if (TAKES[kind].bound) return null
+    const { position, quaternion } = endPoseOf(act.object!)
+    rotateByQuaternion(world, quaternion, act.at[0], act.at[1], act.at[2])
+    for (let i = 0; i < 3; i++) world[i] += position[i]
+    if (!act.owed && act.body === -1 && sameRange(act.wrote, world, 3)) return null
+    act.wrote.set(world)
+    return world
+  }
+  /** `act` written, owed no more; over by itself, it is held no more: asked again, it starts
+   *  anew. */
+  #written(act: Asked, spec: RagdollActSpec) {
+    if (act.owed) this.#owed--
+    act.owed = false
+    if (!act.on || spec.lasts !== 'once') return
+    if (act.object) this.#objects--
+    act.on = false
   }
 }

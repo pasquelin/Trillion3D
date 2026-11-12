@@ -14,18 +14,14 @@
 
 namespace trillion {
 
-/// The torque a muscle of strength 1 gives at most (`ragdollDrive.cpp`), in multiples of its load
-/// (`RagdollPartState::load`): it holds its limb out against three times its weight.
-constexpr float MUSCLE_LOADS = 3.0f;
-
 /// One part of a ragdoll: its body slot, its target in the world, what the page asks of it and
 /// what this step drives it by.
 struct RagdollPartState {
   uint32_t slot = 0;
   int parent = -1;
-  /// The target the page sent last (`to`), the one of this step (`at`), reached evenly over the
-  /// steps the page gave it (`Rig::left`), and the one of the step before (`before`): the target
-  /// moves by their difference over a step.
+  /// The target the page sent last (`to`) — turned by the poses the page asks, `Rig::poses` —, the
+  /// one of this step (`at`), reached evenly over the steps the page gave it (`Rig::left`), and the
+  /// one of the step before (`before`): the target moves by their difference over a step.
   JPH::Vec3 to = JPH::Vec3::sZero(), at = JPH::Vec3::sZero(), before = JPH::Vec3::sZero();
   JPH::Quat toTurn = JPH::Quat::sIdentity(), atTurn = JPH::Quat::sIdentity(),
             beforeTurn = JPH::Quat::sIdentity();
@@ -35,18 +31,25 @@ struct RagdollPartState {
   bool kinematic = true;
   /// Whether its joint is broken (`ragdollFracture.cpp`), and whether it hangs loose — it, or a
   /// part it hangs from, broken —: its `muscle` and `hold` none until it is whole again, whatever
-  /// the page asks (`askMuscle`, `askHold`, kept for then).
-  bool broken = false, loose = false;
+  /// the page asks (`askMuscle`, `askHold`, kept for then); whether it is torn off — its joint, or
+  /// one it hangs from, gone for good (`ragdollTear.cpp`): loose, a free body no law of the body's
+  /// reads, its `mass` none to the reflexes.
+  bool broken = false, loose = false, torn = false;
   float askMuscle = 0, askHold = 0;
-  /// The torque its joint's limits hold, N·m, evened over `fracture.time`: what breaks it.
-  float strain = 0;
+  /// The torque its joint's limits hold, N·m, evened over `fracture.time`: what breaks it; its
+  /// asset's mass over its capsule's volume, kg/m³ — under a person's (`fracture.density`), its
+  /// capsule is drawn wider than its bone (`ragdollFracture.cpp`); the pull its joint holds, N,
+  /// evened the same: what tears it (`tear.strength`).
+  float strain = 0, density = 0, tension = 0;
   /// This step's drive, the controller's: the motor's target turn of the part in its parent part's
   /// frame, its strength, the hold, and whether the part is moved by the animation.
   JPH::Quat local = JPH::Quat::sIdentity();
   float driveMuscle = 0, driveHold = 0;
   bool driveKinematic = true;
-  /// The motion type its body was last given (`applyDrive`, a shot's `freeParts`): dynamic as made.
+  /// The motion type its body was last given (`applyDrive`, a shot's `freeParts`): dynamic as made;
+  /// whether its joint's motors were last switched on (`driveJoint`): off as Jolt makes them.
   JPH::EMotionType motion = JPH::EMotionType::Dynamic;
+  bool motors = false;
   /// The torque, N·m, its subtree's weight makes about its joint held out straight: what its
   /// muscle's strength is a multiple of (`ragdollDrive.cpp`).
   float load = 0;
@@ -72,9 +75,11 @@ struct RagdollPartState {
   JPH::Vec3 aim = JPH::Vec3::sZero(), aimBefore = JPH::Vec3::sZero();
   JPH::Quat aimTurn = JPH::Quat::sIdentity(), aimBeforeTurn = JPH::Quat::sIdentity();
   float carry = 0;
-  /// How much a hit makes it yield, fading (`stagger.time`); its turn in its parent's in the pose it
-  /// lies in (`ragdollLying.cpp`).
-  float yield = 0;
+  /// How much a hit makes it yield, fading (`stagger.time`), and a bullet's wound at its whole
+  /// (`bullet.give`, gathered as the shot's `woundLeft`); the share of it under the world's water as
+  /// the water last told it (`noteRagdollWater`, read while `Media::wetAt` is this step's), in the
+  /// padding before `lie`; its turn in its parent's in the pose it lies in (`ragdollLying.cpp`).
+  float yield = 0, wound = 0, wet = 0;
   JPH::Quat lie = JPH::Quat::sIdentity();
   /// Its joint to its parent (null for the root), its limits — the swing's half cones about the
   /// joint's normal axis and about its plane axis, the twist's range, radians, and the sines of
@@ -84,16 +89,49 @@ struct RagdollPartState {
   JPH::SwingTwistConstraint *constraint = nullptr;
   float aboutNormal = 0, aboutPlane = 0, twistMin = 0, twistMax = 0, sineNormal = 0, sinePlane = 0;
   float softMargin = 0, softOmega = 0, softDamping = 0;
+  /// Its frame in the rest pose (RAGDOLL's), kept from the make: what the body's turning inertias
+  /// and its chest's height are read from, at the make and as a limb is torn off (`mapMoments`).
+  JPH::Vec3 restAt = JPH::Vec3::sZero();
+  JPH::Quat restTurn = JPH::Quat::sIdentity();
 };
 
 /// The angle below which Jolt holds a joint's cone or twist locked (its `cLockedAngle`): a locked
 /// axis has no range to be soft in.
 constexpr float LOCKED_ANGLE = JPH::DegreesToRadians(0.5f);
 
-/// A body jointed to a part by the page (`joints.cpp`): what the body carries, its balance counts.
+/// No ragdoll (`Carried::rig`, `Holder::rig`).
+constexpr uint32_t NO_RIG = ~0u;
+
+/// A body jointed to a part by the page (`joints.cpp`), or held by a hand's grip (`ragdollGrab.cpp`)
+/// — fast, or by a point on another ragdoll's part —: what the body carries, its balance counts; the
+/// joint, the part it is on by rank — what holds it —, and the ragdoll whose part it is, by its id's
+/// slot (`NO_RIG`: none), read once as it is held.
 struct Carried {
   JPH::BodyID body;
   uint32_t joint = 0;
+  int part = -1;
+  uint32_t rig = NO_RIG;
+};
+
+/// Another ragdoll's hand gripping a part of a ragdoll (`ragdollGrab.cpp` grip): that ragdoll by its
+/// id's slot, and its hand (0 the left, 1 the right).
+struct Holder {
+  uint32_t rig = NO_RIG;
+  int hand = 0;
+};
+
+/// The pose the page asks of a part (RAGDOLL_JOINT_POSE, `ragdollJointPose.cpp`): its turn about
+/// its joint in the joint's constraint space, asked and as far as it has come; the target the page
+/// last sent the part, which its posed one (`RagdollPartState::to`) is carried from; its joint's
+/// limits as Jolt holds them (`limitsOf`), set as it is asked and as its limits change; and whether
+/// its target is carried off the page's — by its pose, or by a part above it posed —, beside what
+/// each pass reads, before the limits.
+struct JointPose {
+  JPH::Quat asked = JPH::Quat::sIdentity(), now = JPH::Quat::sIdentity();
+  JPH::Vec3 to = JPH::Vec3::sZero();
+  JPH::Quat toTurn = JPH::Quat::sIdentity();
+  bool carried = false;
+  JPH::SwingTwistConstraintPart limits;
 };
 
 struct Rig;
@@ -113,12 +151,15 @@ struct Rig {
   JPH::Ref<JPH::RagdollSettings> settings;
   JPH::Ref<JPH::Ragdoll> ragdoll;
   /// The page's id of the ragdoll (slot and generation), its mode (`RagdollMode`) and its status
-  /// after the last step (`RagdollStatus`).
-  uint32_t id = 0, mode = RAGDOLL_ANIMATED, status = 0;
+  /// after the last step (`RagdollStatus`); `RAGDOLL_STATUS_PASSIVE` with no two legs to stand on,
+  /// found at the make (`twoLegs`).
+  uint32_t id = 0, mode = RAGDOLL_ANIMATED, status = 0, passive = 0;
   /// Steps left to reach the page's last targets, and whether the parts' motion types and motors
-  /// are to be set again (a new drive).
+  /// are to be set again (a new drive); whether a part's pose still turns toward the one asked
+  /// (`easeJointPoses`); whether its targets moved at the last step (`stepTargets`): still since,
+  /// each part's `before` stands on its `at`.
   uint32_t left = 0;
-  bool redrive = true;
+  bool redrive = true, posing = false, stepped = false;
   /// Steps whose kinematic parts still move: the one that reaches the targets, then the one that
   /// stops them there.
   uint32_t moving = 0;
@@ -134,33 +175,85 @@ struct Rig {
   float low = 0;
   std::vector<RagdollPartState> parts;
   RagdollController controller = nullptr;
-  /// Its reflexes (`ragdollReflexes.h`), and whether their holds reach each part's `aim` rather
-  /// than the animation's target this step.
+  /// The object types whose bodies' blows its reflexes answer (RAGDOLL_COLLISION, `collide`;
+  /// `ragdollReacts`, read on each strike beside `controller`): all of them as made; and whether a
+  /// blow they answer is written for the page (RAGDOLL_COLLISION's `struck`, `noteRagdollHit`) —
+  /// in the padding before the flags below: none as made.
+  uint64_t struckBy = ~uint64_t(0);
+  bool tellsBlows = false;
+  /// Read at each step beside `controller`, before its reflexes: whether their holds reach each
+  /// part's `aim` rather than the animation's target this step; whether a joint of its has a soft
+  /// limit; whether its parts were measured this step (`measureParts`) and its spin read
+  /// (`bodySpin`), and whether every one slept then; the damping of the whole body's spin about its
+  /// centre of mass, 1/s, past `tumbleAbove` rad/s (RAGDOLL_DRIVE's `RAGDOLL_DAMPING`).
+  bool aimed = false, soft = false, measured = false, spun = false, asleep = false;
+  float tumble = 0, tumbleAbove = 0;
+  /// Its reflexes (`ragdollReflexes.h`).
   Reflexes reflexes;
-  bool aimed = false;
-  /// Its damping (RAGDOLL_DRIVE's `RAGDOLL_DAMPING`): each part's body, 1/s, as last set on it;
-  /// the whole body's spin about its centre of mass, 1/s, past `tumbleAbove` rad/s.
-  float linearDamping = -1, angularDamping = -1, tumble = 0, tumbleAbove = 0;
-  /// Whether a joint of its has a soft limit; whether its parts were measured this step
-  /// (`measureParts`) and its spin read (`bodySpin`), and whether every one slept then.
-  bool soft = false, measured = false, spun = false, asleep = false;
+  /// Its damping (RAGDOLL_DRIVE's `RAGDOLL_DAMPING`): each part's body, 1/s, as last set on it.
+  float linearDamping = -1, angularDamping = -1;
   /// Made again where it lay at rest (`lieAtRest`) and not driven since: its first drive wakes none
   /// of its bodies and starts no phase of its reflexes anew.
   bool lies = false;
-  /// The bodies the page jointed to its parts (`carryBody`).
+  /// The bodies the page jointed to its parts (`carryBody`) and its grips carry (`Carried`); the
+  /// other ragdolls' hands that grip its parts (`Holder`), each listed as its grip closes and taken
+  /// off as it opens: what joins it to other bodies is read with no walk of every ragdoll.
   std::vector<Carried> carried;
+  std::vector<Holder> holders;
   /// What fits its behaviours to its body (RAGDOLL_TUNE, `RagdollTune`): lengths in metres.
   float tuned[TUNE_COUNT] = {};
-  /// How many of its joints are broken (`ragdollFracture.cpp`).
-  uint32_t broken = 0;
+  /// How many of its joints are broken (`ragdollFracture.cpp`), and how many torn off
+  /// (`ragdollTear.cpp`).
+  uint32_t broken = 0, torn = 0;
+  /// The group filter that keeps all its parts apart (RAGDOLL_COLLISION's `self` off, `collide`),
+  /// made the first time it is asked (none: as made).
+  JPH::Ref<JPH::GroupFilter> apart;
+  /// Its parts' poses (`JointPose`, one a part), none until the page asks one.
+  std::vector<JointPose> poses;
+  /// Its feet's joints' limits as Jolt holds them (`limitsOf`), left, right — none for a leg with
+  /// no foot —, set at the make and as its limits change: what a foot laid on a slope is held
+  /// within (`fitFoot`).
+  JPH::SwingTwistConstraintPart footLimits[2];
 };
+
+/// The stiffest a spring of a ragdoll's is driven at over a step of `dt` seconds, Hz: a quarter of
+/// the step's rate — stiffer, it would only ring (a muscle's motor, a soft limit).
+inline float stiffestHz(float dt) { return 0.25f / dt; }
 
 /// The body's reaction time now, seconds: `body.reaction`, as many times longer as its acts slow
 /// it (`Acts::slow`).
 inline float reactionOf(const Rig &rig) { return rig.tuned[TUNE_BODY_REACTION] * rig.reflexes.acts.slow; }
+/// The share of a `time` seconds long a step of `dt` covers: all of it in a step as long or longer.
+inline float stepShare(float time, float dt) { return dt / std::max(time, dt); }
+/// The share of the way to what it feels now a step of `dt` brings what the body has come to feel:
+/// a reaction behind (`reactionOf`), all of it at once in a step as long.
+inline float reactionShare(const Rig &rig, float dt) { return stepShare(reactionOf(rig), dt); }
+/// The share of its muscles and holds left to it now: what its acts leave (`Acts::strength`), less
+/// what a bullet's wear took and has not given back (`bullet.wear`, `woundLeft`) — the one strength
+/// every grip, lift, drag and throw reads, as its drive is weakened by both (`weaken`, `yieldHits`).
+inline float strengthOf(const Rig &rig) {
+  const Reflexes &r = rig.reflexes;
+  return r.shot.wounded ? r.acts.strength * (1 - r.shot.worn * woundLeft(rig, r.shot)) : r.acts.strength;
+}
 
+/// The radius of the capsule at `c` (a RAGDOLL part's `RAGDOLL_AT_CAPSULE` words), metres: no
+/// thinner than a millimetre — its body's shape, and what the reflexes read of it.
+float capsuleRadius(const uint32_t *c);
 /// The rig whose id slot is `index`, or null.
 Rig *rigAt(uint32_t index);
+/// `rig`'s id's slot: what `rigAt` finds it by, its parts' collision group.
+inline uint32_t rigIndex(const Rig &rig) { return rig.id & INDEX_MASK; }
+/// The ragdoll whose part is in slot `index`, or null: a slot no ragdoll's part.
+inline Rig *rigOfSlot(uint32_t index) {
+  const std::vector<Slot> &slots = world().slots;
+  return index < slots.size() && slots[index].part ? rigAt(slots[index].rig) : nullptr;
+}
+/// The rank of `rig`'s part in slot `slot`, a slot of one of its parts.
+inline int rankOfSlot(const Rig &rig, uint32_t slot) {
+  int rank = 0;
+  while (rig.parts[size_t(rank)].slot != slot) ++rank;
+  return rank;
+}
 /// Sets each part's drive for a step of `dt` seconds from the page's targets and asks: the pose
 /// follower, the default controller (`RagdollController`).
 void followPose(Rig &rig, float dt);
@@ -169,15 +262,45 @@ void applyDrive(Rig &rig, float dt);
 /// Sets the limits of `part`'s joint on its live constraint: its own, each opened `give` radians,
 /// its frames and its cone's middle kept.
 void setLimits(RagdollPartState &part, float give);
-/// Breaks each joint of `rig` whose limits held more than its bone stands over the last step, of
-/// `dt` seconds (`ragdollFracture.cpp`); with no `fracture.strength`, nothing is read.
-void breakParts(Rig &rig, float dt);
+/// Reads what `rig`'s joints held over the last step, of `dt` seconds, in one walk
+/// (`ragdollFracture.cpp`): breaks each whose limits held more than its bone stands, then tears off
+/// the one most past what its flesh stands (`tearPart`); with neither `fracture.strength` nor
+/// `tear.strength`, nothing is read.
+void strainJoints(Rig &rig, float dt);
+/// Tears `rig`'s part `at` off for good, with all that hangs from it (`ragdollTear.cpp`): its joint
+/// off, loose, of no mass to the reflexes, broken no more, meeting the body (`meetTorn`), and the
+/// limbs they were of lost.
+void tearPart(Rig &rig, size_t at);
+/// Lets every part of `rig` torn off meet every part still on it, in each group filter of its own —
+/// as made and all apart (`collide`'s `self` off) —: torn off, a limb meets its body as any other
+/// body does; the parts of a limb torn off together stay as they were made. None torn, nothing.
+void meetTorn(const Rig &rig);
 /// Takes `rig`'s `fracture` tuning as it now stands: each broken joint open by its `give`; with no
-/// `strength`, every one whole again — its limits its own, its muscles the page's.
+/// `strength`, every one whole again — its limits its own, its muscles the page's. With no
+/// `tear.strength`, the pull its joints' flesh held is forgotten.
 void tuneBreaks(Rig &rig);
 /// Moves the rig's targets one step on (`at` toward `to`, `before` where it stood), the steps left
 /// counted down.
 void stepTargets(Rig &rig);
+
+// A part's pose asked by the page (`ragdollJointPose.cpp`); a rig with none runs none of it.
+/// Takes the RAGDOLL_JOINT_POSE at `w` for `rig`, turned to over the next steps; false for a part
+/// the ragdoll lacks.
+bool setJointPose(Rig &rig, const uint32_t *w);
+/// The page's targets just written into `rig`'s parts (RAGDOLL_POSE) kept as its animation's, its
+/// parts posed on them.
+void takeJointPoseTargets(Rig &rig);
+/// Starts the pose of `rig`'s part `i` anew from none: a part the animation took or gave back turns
+/// to its pose from where it stands rather than leaps there — that part alone.
+void restartJointPose(Rig &rig, size_t i);
+/// Turns each pose of `rig` toward the one asked over a step of `dt`, at `pose.speed` at most, its
+/// targets posed anew; every one let go of and turned back, the rig holds none.
+void easeJointPoses(Rig &rig, float dt);
+/// `part`'s own joint limits as Jolt holds its joint (`ClampSwingTwist`'s), in `limits`.
+void limitsOf(const RagdollPartState &part, JPH::SwingTwistConstraintPart &limits);
+/// `turn`, `part`'s on its parent part, held within its joint's `limits` (`limitsOf`) about the
+/// joint's own axes: its swing within its cone, its twist within its range.
+JPH::Quat withinLimits(const RagdollPartState &part, const JPH::SwingTwistConstraintPart &limits, JPH::Quat turn);
 /// Every rig made, by its id's slot; one with no `ragdoll` is free.
 std::vector<Rig> &allRigs();
 

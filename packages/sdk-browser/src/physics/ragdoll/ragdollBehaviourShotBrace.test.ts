@@ -5,15 +5,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { lowestOf, STEP } from './ragdollBehaviour.fixture.ts'
-import { at, rankOf } from './ragdollBehaviourBody.fixture.ts'
-import { after, BULLET, fire, shotBody } from './ragdollBehaviourShot.fixture.ts'
-import { shove } from './ragdollReflexes.fixture.ts'
+import { at, frames, rankOf } from './ragdollBehaviourBody.fixture.ts'
+import { after, fire, FROM_FRONT, shotBody, SPINE_FRONT } from './ragdollBehaviourShot.fixture.ts'
+import { FELLS, shove } from './ragdollReflexes.fixture.ts'
 
-/** The belly's front, in the spine's bone frame; a bullet from in front. */
-const SPINE_FRONT = [0, 0.1, -0.11]
-const FROM_FRONT = [0, 0, BULLET]
-/** The shove that throws it back as it is shot, N·s on its trunk; the seconds it is watched. */
-const SHOVE = 180
+/** The seconds it is watched after the shove that throws it back as it is shot (`FELLS`). */
 const WATCHED = 2
 /** The chest down: its lowest point this close over the ground, metres. */
 const LANDED = 0.03
@@ -29,9 +25,9 @@ async function thrownBack(arms: 'wound' | 'none') {
   after(body, 1)
   const [chest, shot] = [rankOf(ragdoll, 'chest'), body.run.frame]
   fire(body, rankOf(ragdoll, 'spine'), SPINE_FRONT, FROM_FRONT, {}, arms)
-  shove(ragdoll, [0, 0, 1], SHOVE)
+  shove(ragdoll, [0, 0, 1], FELLS)
   let landed: number | undefined
-  after(body, Math.round(WATCHED / STEP), (frame) => {
+  after(body, frames(WATCHED), (frame) => {
     if (landed === undefined && lowestOf(ragdoll, chest) <= LANDED) landed = frame
   })
   const braced = body.run.rose.get(S.braced)

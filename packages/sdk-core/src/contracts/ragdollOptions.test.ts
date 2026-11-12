@@ -39,6 +39,18 @@ test('ragdoll settings that do not read are refused by name, schema and resolver
   assert.throws(() => wire({ bones: 2 } as never), /ragdoll has no field bones/)
 })
 
+test('ragdoll settings that make no body are refused by name, as the compiler refuses them', () => {
+  for (const [option, words] of [
+    [{ massShares: [0.5, 0.08, 0.03, 0.02, 0, 0.1, 0.05, 0.02] }, /massShares must each be above 0/],
+    [{ thighLimits: [10, 0, -30, 45, -40, 40] }, /thighLimits must hold each least at most/],
+    [{ tailLimits: [-30, 30, -30, 30, 10, -10] }, /tailLimits must hold each least at most/],
+  ] as const)
+    assert.throws(() => wire(option as never), words, JSON.stringify(option))
+  // A locked turn, its least its most, is a range of motion as any other.
+  const locked = { handLimits: [-75, 75, 0, 0, -5, 5] }
+  assert.deepEqual(wire(locked), locked)
+})
+
 test('the job contract points to the ragdoll rules and copies none of their defaults', () => {
   const source = readFileSync(new URL('./compilerJob.ts', import.meta.url), 'utf8')
   const doc = /\/\*\*(?:(?!\*\/)[^])*\*\/\s*ragdoll\?:/.exec(source)![0]
