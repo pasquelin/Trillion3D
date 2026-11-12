@@ -1,7 +1,8 @@
 // Given back to the animation — `mode = 'animated'`, or `recover()` — a ragdoll stands, neither
 // fallen nor settled, read so at once, before its next frame; a tick its bodies told before the
 // module took the mode changes none of it. Taken from the animation again before a frame sent it,
-// it reads what its bodies told, and tells none of it a second time.
+// it reads what its bodies told, and tells none of it a second time — a tick told late meanwhile
+// too —; a bit that rose meanwhile is told once, by the next tick.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
@@ -59,4 +60,39 @@ test('given back to the animation and taken from it again before a frame sent it
   // Its bodies, never given back, tell what they told.
   page.tick(id, ragdoll, lying)
   assert.deepEqual(told, [], 'nothing told a second time')
+})
+
+test('given back to the animation, a tick its bodies told late, then taken from it again before a frame sent it: it reads as it lay and tells nothing a second time (no module)', () => {
+  const page = ragdollPage()
+  const { ragdoll } = page.place()
+  ragdoll.mode = 'limp'
+  const { id } = madeIn(page)
+  const lying = DOWN | gripping | leftGripping
+  page.tick(id, ragdoll, lying)
+  const told = heard(ragdoll)
+  ragdoll.mode = 'animated'
+  // A tick its bodies told before the module took the mode.
+  page.tick(id, ragdoll, lying)
+  ragdoll.mode = 'limp'
+  const now = [...reads(ragdoll), ragdoll.gripping]
+  assert.deepEqual(now, [false, true, true, true, true], 'limp again: as it lay')
+  page.tick(id, ragdoll, lying)
+  assert.deepEqual(told, [], 'nothing told a second time')
+})
+
+test('a bit its bodies told rising while it was given back is told once, by the tick after it is taken from the animation before a frame sent it (no module)', () => {
+  const page = ragdollPage()
+  const { ragdoll } = page.place()
+  ragdoll.mode = 'limp'
+  const { id } = madeIn(page)
+  const falling = fallen | lost
+  page.tick(id, ragdoll, falling)
+  const told = heard(ragdoll)
+  ragdoll.mode = 'animated'
+  // Come to rest before the module took the mode.
+  page.tick(id, ragdoll, falling | rested)
+  assert.deepEqual(told, [], 'nothing told while the animation holds it')
+  ragdoll.mode = 'limp'
+  page.tick(id, ragdoll, falling | rested)
+  assert.deepEqual(told, ['settled'], 'its rest told once, its fall not again')
 })
