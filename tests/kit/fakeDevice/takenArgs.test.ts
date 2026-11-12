@@ -180,6 +180,21 @@ test('a call that would record bytes, and a device call with no entry, are refus
   assert.throws(made, /no entry in CALLS/, 'no entry')
 })
 
+test('a creation is taken before it is checked: its descriptor read once, the buffer made of the size checked', () => {
+  const { device, buffers } = fakeDevice()
+  let reads = 0
+  // A size read again after its check would be made 6, a size the check never saw.
+  const descriptor = {
+    usage: GPUBufferUsage.STORAGE,
+    get size() {
+      return ++reads === 1 ? 16 : 6
+    },
+  }
+  device.createBuffer(descriptor)
+  assert.equal(reads, 1, 'read once, at the call')
+  assert.equal(buffers.at(-1)!.size, 16, 'made of what was checked')
+})
+
 test('a queue write reads a SharedArrayBuffer and a DataView by their bytes, a window past the view refused', () => {
   const kit = fakeDevice()
   const { device } = kit
