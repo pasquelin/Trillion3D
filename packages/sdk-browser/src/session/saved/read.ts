@@ -1,5 +1,6 @@
 import { wearOffsets } from './offsets.ts'
 import type { ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
+import type { PhysicsOption } from '../../../../sdk-core/src/physics/options.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { RECIPES } from '../../../../sdk-core/src/world/geometry/recipes.ts'
@@ -182,7 +183,6 @@ function readCamera(saved: SavedCamera, camera: Camera) {
 /** The mesh or sprite a saved node held, over the geometries and materials read. */
 function readMesh(
   saved: NonNullable<SavedNode['mesh']>,
-  physics: SavedNode['physics'],
   geometries: Geometry[],
   materials: Material[],
 ) {
@@ -196,9 +196,15 @@ function readMesh(
     if (center) sprite.center.set(center[0], center[1])
     o = sprite
   } else o = new Mesh(geometries[geometry], matter, primitive as Primitive)
-  if (physics) (o as Mesh).physics = physics
   if (saved.waterBody) (o as Mesh).waterBody = { ...saved.waterBody }
   return o
+}
+
+/** Gives `o` the body its saved node declares, through its own `physics` — a mesh's, a group's,
+ *  whichever node holds one —, once it wears its name, which a refusal names. A node that holds
+ *  none (a light, a bare node) is given none. */
+function readBody(o: Object3D, physics: SavedNode['physics']) {
+  if (physics && 'physics' in o) (o as { physics: PhysicsOption }).physics = physics
 }
 
 /** A model or a terrain that could not be read leaves the scene as it was: every load still running
@@ -271,7 +277,7 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
   const node = async (saved: SavedNode): Promise<Object3D> => {
     let o: Object3D
     if (saved.mesh) {
-      o = readMesh(saved.mesh, saved.physics, geometries, materials)
+      o = readMesh(saved.mesh, geometries, materials)
     } else if (saved.light?.kind === 'sky') {
       if (saved.visible) skyLight = saved.light
       o = new Object3D() // its place and children stay; its light is the sky module's part
@@ -293,6 +299,7 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
     } else o = saved.kind === 'group' ? new Group() : new Object3D()
     built.set(saved, o)
     wear(o, saved)
+    readBody(o, saved.physics)
     const children = await Promise.all(saved.children.map(node))
     for (const child of children) o.add(child)
     return o

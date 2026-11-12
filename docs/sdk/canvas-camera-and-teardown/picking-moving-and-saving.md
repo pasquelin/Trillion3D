@@ -102,9 +102,10 @@ step.
 
 `scene.toJSON(camera)` writes versioned JSON (`format: 'trillion3d-scene'`, `formatVersion: 7`):
 hierarchy, poses, each shape by its building call (`geometry.box(2, 1, 1)`; changed or hand-written
-ones by vertices), materials by parameters, bodies as `physics` declared them (at rest), lights,
-background, the sky module's word (`sky`), camera pose. Shared shapes and materials written once,
-loaded models by manifest address, `helper` marks omitted. A terrain is its own kind (`terrain`):
+ones by vertices), materials by parameters, bodies — a mesh's or a group's — as `physics` declared
+them (at rest), lights, background, the sky module's word (`sky`), camera pose. Shared shapes and
+materials written once, loaded models by manifest address, `helper` marks omitted. A terrain is its
+own kind (`terrain`):
 its options and what was written into it — heights, offsets, holes, absent components, weights,
 physical materials —, never the meshes, keepers and collision it makes for itself, as Unreal saves
 a landscape's height and weight maps. Textures, picture environments, shader materials and numbers

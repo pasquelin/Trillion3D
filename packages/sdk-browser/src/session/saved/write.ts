@@ -22,6 +22,7 @@ import type { Color } from '../../../../sdk-core/src/world/math/color.ts'
 import type { LoadedModel } from '../world/models/loadedModel.ts'
 import { savedAside } from './modelAside.ts'
 import { isHelper, isInternal } from '../world/helperMark.ts'
+import { hasBody } from '../../physics/bodies/bodied.ts'
 import { savedPhysics } from './physics.ts'
 import {
   notSavable,
@@ -233,6 +234,8 @@ function saveNode(o: Object3D, tables: Tables): SavedNode {
     saved.terrain = { ...made, material: rank(tables.materials, material) }
   }
   if (mesh.isMesh) saveMesh(saved, mesh, tables)
+  // The body of any node the simulation makes one of — a mesh's, a group's —, by its own rule.
+  if (hasBody(o)) saved.physics = plain(savedPhysics(o.physics))
   if (lamp.isLight) saved.light = saveLight(lamp, tables)
   if (model.isLoadedModel) saved.model = savedModel(model)
   if (volume.isWaterExclusionVolume) {
@@ -308,7 +311,7 @@ function saveLightFunction(lamp: Light, materials: Tables['materials']) {
   }
 }
 
-/** A mesh's shape and materials by their ranks, its sprite centre and its physics. */
+/** A mesh's shape and materials by their ranks, its sprite centre and its water body. */
 function saveMesh(saved: SavedNode, mesh: Mesh, { geometries, materials }: Tables) {
   const worn = mesh.material
   saved.mesh = {
@@ -319,5 +322,4 @@ function saveMesh(saved: SavedNode, mesh: Mesh, { geometries, materials }: Table
   const center = mesh instanceof Sprite ? mesh.center : undefined
   if (center) saved.mesh.center = [center.x, center.y]
   if (mesh.waterBody) saved.mesh.waterBody = { ...mesh.waterBody }
-  if (mesh.physics) saved.physics = plain(savedPhysics(mesh.physics))
 }

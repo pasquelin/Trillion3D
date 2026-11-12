@@ -4,6 +4,7 @@ import { Scene } from '../world/scene.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import type { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { PhysicsOption } from '../../../../sdk-core/src/physics/options.ts'
 import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { ANGULAR_DAMPING, LINEAR_DAMPING } from '../../../../sdk-core/src/physics/layout.ts'
@@ -57,6 +58,35 @@ test("a saved scene keeps each mesh's body as it was declared, and a mesh withou
   const bare = noModel()
   bare.add(object.mesh(geometry.box(1, 1, 1)))
   assert.equal(bare.toJSON().children[0].physics, undefined)
+})
+
+// Realism: the pistol a ragdoll holds, two pieces under one declared box, and a raft of two
+// pontoons, saved with the scene a page keeps and read back into another.
+test("a saved scene keeps a group's body as it was declared — a box, a compound —, its pieces with it, and a group without one gets none", async () => {
+  const scene = noModel()
+  const pistol = object.group()
+  const [slide, grip] = [geometry.box(0.03, 0.03, 0.19), geometry.box(0.03, 0.1, 0.05)]
+  pistol.add(object.mesh(slide), object.mesh(grip))
+  const held = { type: 'box', halfExtents: [0.02, 0.07, 0.1] } as const
+  pistol.physics = { type: 'dynamic', mass: 0.9, shape: held }
+  const pontoon = { type: 'box', halfExtents: [0.4, 0.2, 2] } as const
+  const parts = [-1, 1].map((x) => ({ ...pontoon, position: [x, 0, 0] as const }))
+  const raft = object.group()
+  raft.physics = { type: 'dynamic', friction: 0.4, shape: { type: 'compound', parts } }
+  scene.add(pistol, raft, object.group())
+  const json = JSON.parse(JSON.stringify(scene.toJSON()))
+  assert.equal(json.children[2].physics, undefined, 'a group of no body saves none')
+  const again = noModel()
+  await again.fromJSON(json)
+  const read = again.children as Group[]
+  for (const [k, was] of [pistol, raft].entries()) {
+    const is = read[k].physics
+    assert.ok(is, `${k}: its body read back`)
+    for (const name of ['type', 'mass', 'shape', 'friction', 'damping'] as const)
+      assert.deepEqual(is[name], was.physics![name], `${k}: ${name}`)
+  }
+  assert.equal(read[0].children.length, 2, 'its pieces with it')
+  assert.equal(read[2].physics, null)
 })
 
 /** A body's saved declaration as the file holds it: JSON, what is unset left out. */

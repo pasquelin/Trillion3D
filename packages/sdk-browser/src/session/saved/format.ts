@@ -213,7 +213,9 @@ export interface SavedNode extends SavedPose, OffsetSwitchValues {
    *  collide with nothing (`LoadedModel.setNodeCollision`), by rank and name, where there are any:
    *  a file compiled again finds each by its name where its rank names another (`readAside`). */
   model?: { url: string; collision?: false; noCollision?: SavedAside[] }
-  /** A mesh's body, as `mesh.physics` declares it. */
+  /** The node's body, as its `physics` declares it: a mesh's, a group's — any node the simulation
+   *  makes one of, written and read by one rule. A reader before groups held bodies drops a
+   *  group's; absent, none. */
   physics?: PhysicsOption
   /** A terrain, as what makes it again. */
   terrain?: SavedTerrain
