@@ -1,64 +1,132 @@
 // The pawn family failing to load: the possession is kept, no frame waits for the family nor asks it
-// again — a round that failed is told once by the family, the next is the page's to ask, setting
-// its controls again —, and a world that no longer needs it waits for nothing; no rejection is left
-// unhandled. No fixture loads the family first.
-import test from 'node:test'
+// again — a try that fails is told once, by the family —, a world that no longer needs it waits for
+// nothing, and no rejection is left unhandled. The controls wait on: the next try, which a rebuild
+// starts — the character's kind set again, a pawn possessed, a new camera —, asks one frame once the
+// family has come, which makes the controller (`controlsSlot.ts`, `hear`). The family is the
+// engine's own loader on a chunk the test refuses, then gives.
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
+import { RETRY_AFTER_CAP_MS } from '../../../geometry/cluster/retryCap.ts'
 import { fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
-import { families } from '../../host/families.ts'
+import { families, familyRefusals } from '../../host/families.ts'
+import { onDemand } from '../../host/onDemand.ts'
 import { frameFamilies } from '../../frameFamilies.ts'
 import type { MeasuredWorldOptions } from '../../options.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
 
-test('a pawn family that fails to load keeps the possession, holds no frame, and is asked again by the page alone', async (t) => {
-  const unhandled: unknown[] = []
-  process.on('unhandledRejection', (error) => void unhandled.push(error))
-  assert.equal(families.pawn.arrived, false)
-  // Every round fails, as a chunk the network refuses.
-  const refusal = new EngineError('FAMILY_LOAD_FAILED', 'the pawn family did not load')
-  const get = t.mock.method(families.pawn, 'get', () => undefined)
-  const load = t.mock.method(families.pawn, 'load', () => Promise.reject(refusal))
+/** The pawn family on the engine's loader (`onDemand`), its chunk refused while `chunk.fails`, then
+ *  the real one: the families' table's for the test, the loader's wait on a mocked timer, each
+ *  refusal it tells counted (`told`). */
+function failingFamily(t: TestContext) {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const chunk = { fails: true },
+    real = families.pawn
+  const family = onDemand(
+    'pawn',
+    async () => {
+      if (chunk.fails) throw new Error('offline')
+      return real.load()
+    },
+    (error) => familyRefusals.emit(error),
+  )
+  families.pawn = family
+  const told: unknown[] = []
+  const hear = (error: unknown) => void told.push(error)
+  familyRefusals.subscribe(hear)
+  t.after(() => {
+    families.pawn = real
+    familyRefusals.unsubscribe(hear)
+  })
+  return { family, chunk, told }
+}
+
+/** `world.controls` from the orbit, on the camera `view` holds, the frames it asks counted. */
+function counted() {
+  const view = { camera: new Camera('perspective') }
   const asked = { frames: 0 }
   const controls = worldControlsHandle(
     'orbit',
-    () => new Camera('perspective'),
+    () => view.camera,
     fixtureSurface(400).element,
     () => void asked.frames++,
   )
-  const loop = controlsLoop(controls)
+  return { controls, loop: controlsLoop(controls), asked, view }
+}
+
+test('a pawn family that fails to load keeps the possession, holds no frame, and is asked again by no frame', async (t) => {
+  const unhandled: unknown[] = []
+  const heard = (error: unknown) => void unhandled.push(error)
+  process.on('unhandledRejection', heard)
+  t.after(() => void process.off('unhandledRejection', heard))
+  const { family, told } = failingFamily(t)
+  const get = t.mock.method(family, 'get')
+  const { controls, loop, asked } = counted()
   // The options a session draws its frames with, the controls' loop among them.
   const session: MeasuredWorldOptions = { manifestUrl: '', pawns: loop }
   controls.kind = 'character'
-  await new Promise((done) => setTimeout(done, 0))
-  // The round failed: nothing to draw anew, no frame asked; the controls wait, no frame does.
-  assert.deepEqual([load.mock.callCount(), asked.frames], [1, 0], 'one round, no frame asked')
+  await family.settled()
+  // The try failed, told once: nothing to draw anew, no frame asked; the controls wait, no frame does.
+  assert.deepEqual([told.length, asked.frames], [1, 0], 'told once, no frame asked')
   assert.deepEqual([loop.waiting, frameFamilies(session)], [true, []], 'no frame waits for it')
-  // The frames draw on and never ask the family again: no new round, no new refusal told.
+  // The frames draw on and never ask the family again.
   const gets = get.mock.callCount()
   loop.update(1 / 60)
   loop.update(1 / 60)
-  assert.deepEqual([get.mock.callCount(), load.mock.callCount()], [gets, 1], 'no ask from a frame')
-  // A pawn taken meanwhile is taken at the call, its controller still waited for.
+  assert.equal(get.mock.callCount(), gets, 'no ask from a frame')
+  // A pawn taken meanwhile is taken at the call, its controller still waited for; given back to the
+  // character, then to none: the controls wait for nothing.
   const pawn = { body: new Object3D() }
   controls.possess(pawn)
-  assert.deepEqual([controls.kind, controls.pawn], ['pawn', pawn], 'taken at the call')
-  // Given back to the character the world waits for, then to none: its controls wait for nothing.
+  assert.deepEqual([controls.kind, controls.pawn, loop.waiting], ['pawn', pawn, true])
   controls.unpossess()
   controls.kind = 'none'
   assert.deepEqual([controls.kind, loop.waiting], ['none', false])
-  // Taken again — the page's ask —, and the family come at last: the controller made at the next
-  // frame.
-  controls.possess(pawn)
-  assert.equal(load.mock.callCount(), 2, 'the page asked it again')
-  get.mock.restore()
-  load.mock.restore()
-  await families.pawn.load()
-  loop.update(1 / 60)
-  assert.deepEqual([controls.pawn, loop.waiting, typeof loop.place], [pawn, false, 'function'])
   controls.dispose()
-  await new Promise((done) => setTimeout(done, 0))
+  await new Promise(setImmediate)
   assert.deepEqual(unhandled, [])
+})
+
+/** The family refused under the character, then asked again by `ask`: once that try's wait is over
+ *  and the family has come, exactly one frame is asked, nothing more told, and that frame makes the
+ *  controller. */
+async function askedAgain(t: TestContext, ask: (handle: ReturnType<typeof counted>) => void) {
+  const { family, chunk, told } = failingFamily(t)
+  const handle = counted()
+  handle.controls.kind = 'character'
+  await family.settled()
+  assert.deepEqual([told.length, handle.asked.frames, handle.loop.waiting], [1, 0, true], 'refused')
+  ask(handle)
+  const frames = handle.asked.frames,
+    trying = family.settled()
+  chunk.fails = false
+  t.mock.timers.tick(RETRY_AFTER_CAP_MS)
+  await trying
+  assert.deepEqual([handle.asked.frames - frames, told.length], [1, 1], 'come: one frame asked')
+  handle.loop.update(1 / 60)
+  assert.deepEqual([handle.loop.waiting, typeof handle.loop.place], [false, 'function'], 'made')
+  return handle
+}
+
+test('asked again by the character set again, the family that came asks one frame, which makes it', async (t) => {
+  const { controls } = await askedAgain(t, ({ controls }) => void (controls.kind = 'character'))
+  assert.equal(controls.pawn, 'character')
+  controls.dispose()
+})
+
+test('asked again by a pawn possessed, the family that came asks one frame, which makes it', async (t) => {
+  const pawn = { body: new Object3D() }
+  const { controls } = await askedAgain(t, ({ controls }) => controls.possess(pawn))
+  assert.deepEqual([controls.kind, controls.pawn], ['pawn', pawn])
+  controls.dispose()
+})
+
+test('asked again by a new camera, the family that came asks one frame, which makes it', async (t) => {
+  const { controls } = await askedAgain(t, (handle) => {
+    handle.view.camera = new Camera('perspective')
+    handle.controls.follow()
+  })
+  assert.equal(controls.pawn, 'character')
+  controls.dispose()
 })

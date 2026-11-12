@@ -12,7 +12,8 @@ export type { ControlsLoop } from './controlsSlot.ts'
  * frame waits for it: each draws on with no controller, the camera where it stands, and `rebuild`
  * makes the controller in the first frame once it has come — what it throws the frame's, never a
  * rejection. A frame never asks the family itself: a round that failed is told once, on the world's
- * `diagnostic.error`, and the next is the page's to ask, setting its controls again.
+ * `diagnostic.error`, and the next is started by a rebuild while the controls wait (`hear`,
+ * `controlsSlot.ts`) or by a session's opening (`familyUse.ts`).
  */
 export function createControlsLoop(
   state: ControlState,

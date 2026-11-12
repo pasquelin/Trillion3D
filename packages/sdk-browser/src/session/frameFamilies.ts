@@ -16,9 +16,9 @@ const used: FamilyName[] = []
  * use — transmission, deformation — are its engine's, awaited where it prepares them; the engine
  * paints its diagnostic views itself. The controls of what the player drives (the pawn family)
  * draw nothing: no frame waits for them — the world draws on with the controls it has, and makes
- * theirs at the first frame once they came (`world/controls/controlsLoop.ts`); only the opening
- * loads them with its scene (`familyUse.ts`, `sessionFamilies`). Read every frame: nothing is
- * allocated.
+ * theirs at the first frame once they came (`world/controls/controlsLoop.ts`); of the waits, the
+ * opening's alone holds for them, loading them with its scene (`familyUse.ts`, `sessionFamilies`).
+ * Read every frame: nothing is allocated.
  */
 export function frameFamilies(held: Held): readonly FamilyName[] {
   used.length = 0

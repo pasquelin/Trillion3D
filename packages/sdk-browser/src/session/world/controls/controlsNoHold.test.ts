@@ -61,7 +61,7 @@ test('a pawn family that fails holds no frame: told once on the world’s error,
   const told = said.mock.calls.filter(({ arguments: [what] }) => /did not load/.test(String(what)))
   assert.equal(told.length, 1, 'told once')
   assert.equal(world.diagnostic.error?.code, 'FAMILY_LOAD_FAILED')
-  assert.equal(controlsLoop(world.controls).waiting, true, 'its controls wait on, the page to ask')
+  assert.equal(controlsLoop(world.controls).waiting, true, 'its controls wait on, no frame asking')
 })
 
 test('switched to the character, then a pawn possessed, while the pawn family comes: no frame held, the controller made the frame after it came', async (t) => {
@@ -72,9 +72,10 @@ test('switched to the character, then a pawn possessed, while the pawn family co
   const coming = new Promise<void>((done) => (come = done))
   const load = families.pawn.load.bind(families.pawn),
     get = families.pawn.get.bind(families.pawn)
-  const arriving = coming.then(load)
-  t.mock.method(families.pawn, 'load', () => arriving)
-  t.mock.method(families.pawn, 'settled', () => arriving.then(() => {}))
+  // One round, as the loader's (`onDemand.ts`): one promise its whole way.
+  const arriving = coming.then(load),
+    round = arriving.then(() => {})
+  t.mock.method(families.pawn, 'settled', () => round)
   t.mock.method(families.pawn, 'get', () => (families.pawn.arrived ? get() : undefined))
   const { world, lived } = await drawingWorld(t)
   const loop = controlsLoop(world.controls)
