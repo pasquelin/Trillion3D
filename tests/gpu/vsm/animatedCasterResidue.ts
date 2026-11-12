@@ -41,7 +41,11 @@ const INDIRECT_OFF = { screenProbes: false, reflectionQuality: 'off', ambientOcc
  *   cache's light with every tile lit at every update (`cacheFullUpdate`), so that its settle blends each tile as many
  *   times as it runs — a residue it takes away is the cache held with tiles its updates had not reached enough times;
  * - what stays with the indirect light cut, attributed: to the shadow maps' cache (`indirectShadowCache`), to the room
- *   spot's shadow at all (`indirectRoomShadow`; a count left there is the direct image: the bulb's spot, the lamp's cut).
+ *   spot's shadow at all (`indirectRoomShadow`; a count left there is the direct image: the bulb's spot, the lamp's cut);
+ * - the field every trace of the indirect light marches — the global distance field and its object grid,
+ *   composited region by region as placements move — composited whole at every image (`fieldFullUpdate`): a
+ *   residue it takes away (all but the cached shadow's, `indirect`'s box) is a region of the field composited
+ *   for a pose the lamp left; one it leaves is the cards' own state (their pages, their resolutions).
  */
 const CUTS: Record<string, SceneCut> = {
   shadowCache: { world: { shadowCache: false } },
@@ -55,6 +59,8 @@ const CUTS: Record<string, SceneCut> = {
   cacheFullUpdate: { world: { surfaceCacheLightingForceFullUpdate: true } },
   indirectShadowCache: { world: { ...INDIRECT_OFF, shadowCache: false } },
   indirectRoomShadow: { world: INDIRECT_OFF, roomShadow: false },
+  // Last, so that the cuts before it keep the worlds' order they were read in.
+  fieldFullUpdate: { world: { globalDistanceFieldForceFullUpdate: true } },
 }
 
 /** The ways a play holds, in their order. */
