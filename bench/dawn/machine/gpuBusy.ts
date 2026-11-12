@@ -21,6 +21,12 @@ function gpuUtilization(): number | null {
   }
 }
 
+/** The median and highest of the readings. */
+const readingOf = (read: number[]) => {
+  const { medianeMs: median } = stats(read)
+  return { median, max: maxOf(read) }
+}
+
 /** Above this median share the GPU is called busy: the run is marked disturbed in its report. */
 const BUSY_PERCENT = 30
 
@@ -34,8 +40,8 @@ export async function gpuBusy(samples = 8, everyMs = 250) {
     if (i < samples - 1) await sleep(everyMs)
   }
   if (!read.length) return null
-  const { medianeMs: median } = stats(read)
-  return { median, max: maxOf(read), busy: median > BUSY_PERCENT }
+  const reading = readingOf(read)
+  return { ...reading, busy: reading.median > BUSY_PERCENT }
 }
 
 /** The gauge read every `everyMs` while the caller works, without stopping its event loop: `stop()`
@@ -54,7 +60,7 @@ export function watchGpu(everyMs = 500) {
     stop() {
       clearInterval(timer)
       if (!read.length) return null
-      return { median: stats(read).medianeMs, max: maxOf(read), n: read.length }
+      return { ...readingOf(read), n: read.length }
     },
   }
 }
