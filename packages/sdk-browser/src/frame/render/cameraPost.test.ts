@@ -195,6 +195,22 @@ test('another world’s writes, every frame, never break a still view drawn in i
   assert.equal(breaks.mock.callCount(), 0)
 })
 
+test('a camera’s context over a context nothing tracks is not tracked: a value its host writes in place is read at the next reading', () => {
+  // A kit's context: its host writes it in place and tells nothing (`settingsWritten`).
+  const base = { exposureBias: 1 } as unknown as EngineContext
+  const page = new Camera('perspective')
+  page.postProcessSettings = { exposureBias: 3 }
+  page.postProcessBlendWeight = 0.5
+  const context = cameraContext(base, drawnFrom(page))
+  assert.ok(Number.isNaN(settingsRevision(context)), 'not tracked: read each time')
+  const reading = {} as Record<string, unknown>
+  resolveSettingsStamped(EXPOSURE_RULES, context as never, reading as never)
+  assert.equal(reading.exposureBias, 2, 'half of the way from the host’s')
+  ;(base as unknown as Record<string, unknown>).exposureBias = 3
+  resolveSettingsStamped(EXPOSURE_RULES, context as never, reading as never)
+  assert.equal(reading.exposureBias, 3, 'written in place: read at the next reading')
+})
+
 test('a camera that outlives its session holds nothing of that session’s context', async () => {
   const page = new Camera('perspective')
   page.postProcessSettings = { exposureBias: 3 }
