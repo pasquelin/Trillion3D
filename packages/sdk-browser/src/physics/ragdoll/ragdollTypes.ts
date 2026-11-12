@@ -203,6 +203,9 @@ export interface RagdollActOptions {
   object?: Object3D
   /** The part it is on, or its rank; left out, its chest. */
   part?: RagdollPartControl | number
+  /** Whether it is on that part's twin too, the same part of the other side: both wrists, both
+   *  ankles. A part with no twin is on alone. @defaultValue false */
+  twin?: boolean
   /** The side it is asked of: -1 the left, 1 the right, 0 both. @defaultValue 0 */
   side?: -1 | 0 | 1
   /** A way of its own, which wanders: instead of `toward`, `at` and `object`. */

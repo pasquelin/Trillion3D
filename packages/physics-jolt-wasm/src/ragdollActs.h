@@ -37,13 +37,19 @@
 //  5. FLINCH: the head's guard raised toward what comes (`ragdollBrace.cpp`'s guard), the trunk
 //     bent away, ducked, for `flinch.time`. DODGE: thrown the way asked at `dodge.speed` over
 //     `dodge.push` by all but its planted soles — its steps catch it —, bent that way and ducked.
+//     STRIKE: its free hands — one, with a side asked — thrown at a point, or as far as the arm
+//     reaches along a way, the arm's muscle `strike.tone`, its weight `strike.lean` behind the
+//     blow, out and back within `strike.time`.
 //  6. FORCE: value·w·W on a part — the chest with none asked — along a way or toward a point.
 //     YANK, DRAG, LIFT: a rope from the part to its point — or far along its way; a lift given
 //     neither, `pull.lift` straight up —, reeled in at the act's speed, a soft distance joint
 //     solved with the body's own: it pulls no harder than `pull.force`·w·W — past it the reel
 //     waits —, a yank for `pull.time`, the pulled limb giving; dragged, its steps follow as a
 //     forced lean's. Lifted off its feet it hangs (`RAGDOLL_STATUS_HANGING`), neither landed nor
-//     braced.
+//     braced, the lifted limb's holds let go — its rope carries it, not the stance —; a lift at
+//     no speed is a rope of the length it is made at: its part pinned there.
+//     With its TWIN (`ACT_FLAG_TWIN`) a force or a pull is on the same part of the other side
+//     too, each by a rope of its own: both wrists, both ankles.
 //     LEANING INTO A PUSH: what a force or a stream holds on it, F across up, moves a pendulum
 //     as a centre a/ω² further along it would (c̈ = ω²·(c − p) + a, a = F/M): the balance reads
 //     its capture point there (`Acts::push`, `ragdollBalance.cpp`), so its weight comes to rest
@@ -111,8 +117,9 @@ struct Act {
   JPH::Vec3 kept = JPH::Vec3::sZero();
 };
 
-/// The ropes the pulls reel in (`ragdollActs.cpp`): a yank's, a drag's, a lift's.
-constexpr int ROPES = 3;
+/// The ropes the pulls reel in (`ragdollActs.cpp`): a yank's, a drag's, a lift's, each its part's
+/// then its twin's.
+constexpr int ROPES = 6;
 
 /// What a ragdoll is asked to do, and what it asks of this step.
 struct Acts {
@@ -139,7 +146,7 @@ struct Acts {
   float kick[2] = {0, 0};
   /// The pulls' ropes, and how long each is, metres.
   JPH::Ref<JPH::TwoBodyConstraint> rope[ROPES];
-  float ropeLength[ROPES] = {0, 0, 0};
+  float ropeLength[ROPES] = {0, 0, 0, 0, 0, 0};
 };
 
 /// Takes the RAGDOLL_ACT at `w` for `rig`: asked, asked anew, or let go of; false for an act the
