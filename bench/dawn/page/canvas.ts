@@ -12,6 +12,14 @@ const noPixels = (width: number, height: number) => ({
   data: new Uint8ClampedArray(Math.abs(width * height) * 4),
   colorSpace: 'srgb',
 })
+/** `createImageData` of an `ImageData`'s size, or of `width` × `height`; one number alone is
+ *  refused, as a browser reads a lone argument as an `ImageData`. */
+function newPixels(width: number | ImageData, height?: number) {
+  if (typeof width !== 'number') return noPixels(width.width, width.height)
+  if (height === undefined)
+    throw new TypeError("createImageData: parameter 1 is not of type 'ImageData'")
+  return noPixels(width, height)
+}
 /** The methods of a 2D context that hand an object back in a browser, each handing back one that
  *  holds nothing; every other method draws nothing. */
 const ANSWERS = new Map<string | symbol, (...args: never[]) => unknown>([
@@ -24,11 +32,7 @@ const ANSWERS = new Map<string | symbol, (...args: never[]) => unknown>([
     'getImageData',
     (_x: number, _y: number, width: number, height: number) => noPixels(width, height),
   ],
-  [
-    'createImageData',
-    (width: number | ImageData, height = 0) =>
-      typeof width === 'number' ? noPixels(width, height) : noPixels(width.width, width.height),
-  ],
+  ['createImageData', newPixels],
 ])
 const nothing = () => {}
 const answerOf = (key: string | symbol) => ANSWERS.get(key) ?? nothing
