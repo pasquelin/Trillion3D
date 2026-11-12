@@ -626,10 +626,14 @@ function encodeExport(
   exported.end()
 }
 
-/** What the raster keeps between two images: the buffers of the views' pages and the descent's. */
+/** What the raster keeps between two images: the buffers of the views' pages and the descent's, the views of an image and their
+ *  order (`collectViews`, `writeCardViews`), and the cache's pages it draws, its descent's copy marked with (`encodeCardRequests`). */
 interface RasterHeld {
   buffers?: Buffers
   descent?: Descent
+  readonly sources: CardViewSource[]
+  readonly order: number[]
+  readonly marks: number[]
 }
 
 /** A view of `pages` for each rank in the cut of their primitives, in `sources`, and which pages they are, in `drawn`: how many. A
@@ -654,7 +658,8 @@ function collectViews(
   return sources.length
 }
 
-/** The views `sources` (`n` of them) drawn into `targets`: the views' table and parameters written, then the descent's clear, the cull, the raster and the export. */
+/** The views `held.sources` (`n` of them) of the cache's pages `held.marks` drawn into `targets`: the views' table and parameters written, then the
+ *  descent's clear, the cull — its requests copied, marked with the pages —, the raster and the export. */
 function encodeViews(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -664,9 +669,8 @@ function encodeViews(
   s: NonNullable<ReturnType<typeof sessionOf>>,
   tables: NonNullable<ReturnType<NonNullable<ReturnType<typeof sessionOf>>['cut']['cutTables']>>,
   targets: Targets,
-  sources: readonly CardViewSource[],
-  order: number[],
 ) {
+  const { sources, order, marks } = held
   const n = sources.length
   if (held.buffers?.side !== targets.side || held.buffers.views !== targets.viewRows) {
     held.buffers?.dispose()
@@ -692,7 +696,7 @@ function encodeViews(
   )
   encodeClear(device, encoder, d, b, targets, n)
   encodeCull(device, encoder, d, b, s, tables, n)
-  encodeCardRequests(rt.run, device, encoder, d.out!, listCap)
+  encodeCardRequests(rt.run, device, encoder, d.out!, listCap, marks)
   encodeCardRowCount(rt, device, encoder, b.counts, b.rows)
   encodeRaster(device, encoder, b, rasterGroup(b, s, targets.ids))
   encodeExport(device, encoder, d, b, targets, n)
@@ -740,10 +744,8 @@ export function createCardRaster(
   ranksOf: (placement: number) => readonly number[],
 ): CardRaster {
   let failure: unknown
-  const held: RasterHeld = {}
+  const held: RasterHeld = { sources: [], order: [], marks: [] }
   const rasterGroup = createRasterGroup(device)
-  const sources: CardViewSource[] = []
-  const order: number[] = []
   const drawn: number[] = []
   const session = {} as Session
   const compiled = cardPipesCompiled(device, (error) => void (failure ??= error))
@@ -759,19 +761,11 @@ export function createCardRaster(
       const s = sessionOf(rt, session)
       const tables = s?.cut.cutTables()
       if (!s || !tables || !compiled()) return undefined
-      if (!collectViews(sources, drawn, pages, views, targets.viewRows, ranksOf)) return undefined
-      const b = encodeViews(
-        rt,
-        device,
-        encoder,
-        held,
-        rasterGroup,
-        s,
-        tables,
-        targets,
-        sources,
-        order,
-      )
+      if (!collectViews(held.sources, drawn, pages, views, targets.viewRows, ranksOf))
+        return undefined
+      held.marks.length = 0
+      for (let at = 0; at < drawn.length; at++) held.marks.push(pages[drawn[at]!]!.page)
+      const b = encodeViews(rt, device, encoder, held, rasterGroup, s, tables, targets)
       return {
         pages: drawn,
         rows: b.pages,

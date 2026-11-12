@@ -3,79 +3,10 @@
 // or another's given up included.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createTilePump } from './pump.ts'
-import { createTileCounters } from './counters.ts'
+import { pumpOf } from './pump.fixture.ts'
 import { verifyImages } from './convergeRules.ts'
-import { createFrameBudget } from '../../geometry/integration/frameBudget.ts'
-import type { TileRequest } from './requests.ts'
 import { texturesPending } from '../../lighting/surfaceCache/capture/objectTextures.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
-
-/** A pump over `count` requests that every serve lands, or, under `serving`, serves as it says: the
- *  tiles it landed, by their order, how many times it said a colour tile landed and the atlas's
- *  evictions. */
-function pumpOf(
-  count: number,
-  serving?: (tx: number, atlas: { evictions: number }, landed: Set<number>) => string,
-  level = 2,
-) {
-  const landed = new Set<number>(),
-    failed: string[] = [],
-    said = { colour: 0 }
-  const atlas = {
-    kind: 'color' as const,
-    // Texture 1 has three tile levels below its tail: level 2 is its coarsest.
-    textures: { 1: { layout: { tail: 3 } } },
-    evictions: 0,
-    resides: ({ tx }: { tx: number }) => landed.has(tx),
-    poolOf: () => ({ tileBytes: 1 }),
-  }
-  const list = Array.from({ length: count }, (_, tx) => ({
-    atlas,
-    key: { slot: 1, level, tx, ty: 0 },
-    weight: 1,
-  })) as unknown as TileRequest[]
-  const wanted = { list, from: 0, to: count }
-  const requests = {
-    frame: 1,
-    askedCount: 0,
-    asked: [],
-    take: () => wanted,
-    clearAsked() {},
-    defer: (from: number) => void (wanted.from = Math.min(from, wanted.to)),
-    get deferred() {
-      return wanted.to - wanted.from
-    },
-  }
-  const sources = {
-    serve: (_: unknown, key: { tx: number }) => {
-      if (serving) return serving(key.tx, atlas, landed)
-      landed.add(key.tx)
-      return 'served'
-    },
-    endPass() {},
-  }
-  const counters = createTileCounters()
-  const pump = createTilePump({
-    device: { createCommandEncoder: () => ({}) },
-    clock: createFrameBudget(Infinity, { now: () => 0 }),
-    budgetMs: 1e6,
-    budgetBytes: Number.MAX_SAFE_INTEGER,
-    color: atlas,
-    sources,
-    requests,
-    counters,
-    tally: createTileCounters(),
-    residency: { follow() {} },
-    flushAll() {},
-    onFailure: (phase: string, error: unknown) => {
-      if (!serving) assert.fail(`${phase}: ${String(error)}`)
-      failed.push(phase)
-    },
-    onColorChanged: () => void said.colour++,
-  } as unknown as Parameters<typeof createTilePump>[0])
-  return { atlas, pump, landed, said, failed, counters }
-}
 
 test('a pass lands 32 tiles at most, the rest waiting for the next', () => {
   const { pump, landed } = pumpOf(40)
@@ -101,7 +32,7 @@ test('a pass that landed colour tiles says so once, however many, and one that l
   assert.equal(said.colour, 2, 'nothing left to land: no signal')
 })
 
-test('a texture counts the tiles of its colour that landed: what a view that draws it alone follows', () => {
+test('a texture counts its tiles that landed: what a view that draws it alone follows, and the cards that wear it', () => {
   const { pump, atlas } = pumpOf(40)
   const entry = atlas.textures[1] as { landed?: number }
   assert.equal(entry.landed, undefined)
@@ -111,6 +42,14 @@ test('a texture counts the tiles of its colour that landed: what a view that dra
   assert.equal(entry.landed, 40)
   pump(3)
   assert.equal(entry.landed, 40, 'nothing left to land')
+})
+
+test('a texture of the data atlas counts its tiles that landed too, and no colour is said to change', () => {
+  const { pump, atlas, said } = pumpOf(40, undefined, 2, 'data')
+  const entry = atlas.textures[1] as { landed?: number }
+  pump(1)
+  assert.equal(entry.landed, 32)
+  assert.equal(said.colour, 0)
 })
 
 test('a pass says the colour atlas changed when a write failed after its place was taken', () => {

@@ -66,9 +66,15 @@ export type WebgpuTileFeedback = JoinedObject & {
   /** Counts `entries` ranks from now on, in new buffers: a page table grew. What came
    *  back, or is coming, counted the ranks before: dropped, never read. */
   grow(entries: number): void
-  /** Word the uniform carries: the phase, or "every pixel" during a convergence, whether the
-   *  speaking pixels name what is missing, and the pick turn. */
+  /** Word the uniform carries: the phase, or "every pixel" during a convergence or on an image
+   *  of a still view that hears every pixel (`hearEvery`), whether the speaking pixels name what is
+   *  missing, and the pick turn. */
   phaseWord(every: boolean, missing?: boolean): number
+  /** Whether this image of a still view hears every pixel (`texturesHearEvery`): said once an
+   *  image, before any pass asks its word, so every pass of it and its reduction speak alike. */
+  hearEvery(every: boolean): void
+  /** Whether an image's feedback is on its way back: copied, not yet read. */
+  inFlight(): boolean
   /** Copies the list to a free readback buffer and empties it, in the image; the eviction queues
    *  of `cut` ride behind it, handed to it when they land (`evictSort.ts`). */
   encode(encoder: GPUCommandEncoder, cut?: TileQueueCut): void
@@ -77,8 +83,9 @@ export type WebgpuTileFeedback = JoinedObject & {
   /** The image is submitted: the copy it carried maps; the phase advances, and the pick with a
    *  whole phase round. */
   submitted(): void
-  /** The last tiles that came back, once; `undefined` until some have come back. */
-  take(): FeedbackHits | undefined
+  /** The tiles of every copy that came back since the last take, in the order they landed, once:
+   *  read before the next take. */
+  take(): readonly FeedbackHits[]
   /** Held when every in-flight read has come back. */
   settled(): Promise<void>
   destroy(): void
@@ -86,22 +93,70 @@ export type WebgpuTileFeedback = JoinedObject & {
 
 type MutableHits = { count: number; index: Uint32Array; weight: Uint32Array }
 
-/** Each readback buffer's record: the eviction queues it carries behind its list and where they
- *  start, and the tiles that came back in it, kept per generation — nothing allocated per image. */
+/** Each readback buffer's record: the eviction queues it carries behind its list and where they start. */
 type Staged = {
   cut: TileQueueCut | undefined
   at: number
-  came?: { generation: number; read: Uint32Array; hits: MutableHits }
 }
 
-/** What the feedback changes as images pass: the current generation of buffers, the last tiles
- *  that came back, the phase and the pick turn, and whether this image encoded its copy. */
+/**
+ * The lists of the copies that came back and were not taken yet, in the order they landed, and those handed at the last take, read until the
+ * next: every image is heard. Two copies may land between the same two passes — the GPU answers against the display's frames —; where the
+ * later took the earlier's place, the earlier image's pixels went unheard while the pass that took the later counted as a quiet hearing, and a
+ * still view, one of its two images that hear every pixel (`hearsEveryPixel`) lost, held without the tiles its pixels named. The records of
+ * a generation's `capacity` are reused from one landing to the next: nothing allocated per image.
+ */
+export function createHeardLists(capacity: number) {
+  type Slot = { read: Uint32Array; hits: MutableHits }
+  const landed: Slot[] = [],
+    handed: Slot[] = [],
+    spare: Slot[] = [],
+    heard: FeedbackHits[] = []
+  const freshSlot = (): Slot => {
+    const read = new Uint32Array(Math.max(4, 1 + 2 * capacity))
+    return {
+      read,
+      hits: {
+        count: 0,
+        index: read.subarray(1, 1 + capacity),
+        weight: read.subarray(1 + capacity, 1 + 2 * capacity),
+      },
+    }
+  }
+  return {
+    /** A copy came back: `view` its count, then `capacity` ranks, then their weights. */
+    land(view: Uint32Array) {
+      const slot = spare.pop() ?? freshSlot()
+      const count = Math.min(view[0]!, capacity)
+      slot.read.set(view.subarray(0, 1 + count))
+      slot.read.set(view.subarray(1 + capacity, 1 + capacity + count), 1 + capacity)
+      slot.hits.count = count
+      landed.push(slot)
+    },
+    /** The lists landed since the last take, in order; those handed then were read and go spare. */
+    take(): readonly FeedbackHits[] {
+      while (handed.length) spare.push(handed.pop()!)
+      heard.length = 0
+      for (const slot of landed) {
+        handed.push(slot)
+        heard.push(slot.hits)
+      }
+      landed.length = 0
+      return heard
+    },
+  }
+}
+
+/** What the feedback changes as images pass: the current generation of buffers, the tiles of the
+ *  copies that came back in it, the phase and the pick turn, and whether this image encoded its copy. */
 type FeedbackState = {
   gen: ReturnType<typeof feedbackBuffers>
-  latest: FeedbackHits | undefined
+  heard: ReturnType<typeof createHeardLists>
   phase: number
   pick: number
   encoded: boolean
+  /** The image's still hearing (`hearEvery`). */
+  still: boolean
 }
 
 const createStaged = () => {
@@ -114,32 +169,12 @@ const createStaged = () => {
 }
 
 /** A readback landed: the queues it carried are followed, and the tiles of the current generation
- *  become the last that came back. */
+ *  join those that came back (`createHeardLists`). */
 function landFeedback(fb: FeedbackState, record: Staged, mapped: ArrayBuffer, generation: number) {
   // A queue names places, never ranks: read whatever the generation.
   if (record.cut) record.cut.read(new Uint32Array(mapped, record.at, TILE_QUEUE_BYTES / 4))
   if (generation !== fb.gen.generation) return
-  const { capacity, words } = fb.gen
-  let slot = record.came
-  if (slot?.generation !== generation) {
-    const read = new Uint32Array(Math.max(4, words))
-    slot = {
-      generation,
-      read,
-      hits: {
-        count: 0,
-        index: read.subarray(1, 1 + capacity),
-        weight: read.subarray(1 + capacity, 1 + 2 * capacity),
-      },
-    }
-    record.came = slot
-  }
-  const view = new Uint32Array(mapped, 0, words)
-  const count = Math.min(view[0], capacity)
-  slot.read.set(view.subarray(0, 1 + count))
-  slot.read.set(view.subarray(1 + capacity, 1 + capacity + count), 1 + capacity)
-  slot.hits.count = count
-  fb.latest = slot.hits
+  fb.heard.land(new Uint32Array(mapped, 0, fb.gen.words))
 }
 
 /** Copies the list to a free readback buffer and empties it, the queues of `cut` behind it. */
@@ -170,7 +205,20 @@ function growFeedback(device: GPUDevice, fb: FeedbackState, ranks: number) {
   retire(device, fb.gen.list)
   fb.gen = next
   fb.encoded = false
-  fb.latest = undefined
+  fb.heard = createHeardLists(next.capacity)
+}
+
+/** A feedback's state before its first image: its first generation of buffers, nothing come back, the first phase and pick. */
+const freshFeedback = (device: GPUDevice, entries: number): FeedbackState => {
+  const gen = feedbackBuffers(device, entries, 0)
+  return {
+    gen,
+    heard: createHeardLists(gen.capacity),
+    phase: 0,
+    pick: 0,
+    encoded: false,
+    still: false,
+  }
 }
 
 /**
@@ -181,13 +229,7 @@ function growFeedback(device: GPUDevice, fb: FeedbackState, ranks: number) {
  * image not yet submitted may name them.
  */
 export function createWebgpuTileFeedback(device: GPUDevice, entries: number): WebgpuTileFeedback {
-  const fb: FeedbackState = {
-    gen: feedbackBuffers(device, entries, 0),
-    latest: undefined,
-    phase: 0,
-    pick: 0,
-    encoded: false,
-  }
+  const fb = freshFeedback(device, entries)
   const stagedOf = createStaged()
   const ring = createReadbackRing<number>(
     device,
@@ -214,10 +256,12 @@ export function createWebgpuTileFeedback(device: GPUDevice, entries: number): We
     },
     grow: (ranks) => growFeedback(device, fb, ranks),
     phaseWord: (every, missing = false) =>
-      (every ? FEEDBACK_EVERY : 0) |
+      (every || fb.still ? FEEDBACK_EVERY : 0) |
       (missing ? FEEDBACK_MISSING : 0) |
       reversedMortonOffset(fb.phase, FEEDBACK_STRIDE) |
       (fb.pick << PICK_SHIFT),
+    hearEvery: (every) => void (fb.still = every),
+    inFlight: () => ring.held() > 0,
     encode: (encoder, cut) => encodeFeedback(fb, ring, stagedOf, encoder, cut),
     submitted() {
       fb.phase = (fb.phase + 1) % FEEDBACK_EVERY
@@ -226,11 +270,7 @@ export function createWebgpuTileFeedback(device: GPUDevice, entries: number): We
       fb.encoded = false
       ring.submitted()
     },
-    take() {
-      const counts = fb.latest
-      fb.latest = undefined
-      return counts
-    },
+    take: () => fb.heard.take(),
     available: () => ring.available(),
     settled: () => ring.settled(),
     destroy() {

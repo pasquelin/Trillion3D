@@ -47,3 +47,31 @@ export function texturesPending(
   }
   return false
 }
+
+/** The atlases' textures by slot (`WebgpuTileAtlas.textures`), what `landed` is counted on. */
+interface LandedTextures {
+  readonly color: { readonly textures: readonly ({ landed?: number } | undefined)[] }
+  readonly data: { readonly textures: readonly ({ landed?: number } | undefined)[] }
+}
+
+/**
+ * The tiles landed of the textures `surface` wears, in either atlas (`TileTexture.landed`): a sum that moves when a tile of one of them lands
+ * or leaves, which changes what a capture of the surface samples; a tile of any other texture does not (`skyTilesLanded`, the sky's rule).
+ * Which level a capture samples is the GPU's to know: every level of a texture it wears counts.
+ */
+export function texturesLanded(
+  atlases: LandedTextures,
+  slots: TextureSlots,
+  surface: object | undefined,
+) {
+  if (!surface) return 0
+  const textures = texturesOf(surface as PageSurface)
+  let landed = 0
+  for (let i = 0; i < textures.length; i++) {
+    const { texture, kind } = textures[i]
+    const color = kind === 'color'
+    const slot = layerSlot(color ? slots.mapLayer : slots.dataLayer, texture)
+    if (slot > 0) landed += (color ? atlases.color : atlases.data).textures[slot]?.landed ?? 0
+  }
+  return landed
+}

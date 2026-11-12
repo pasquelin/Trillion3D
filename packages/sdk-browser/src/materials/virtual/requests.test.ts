@@ -49,7 +49,7 @@ function requests(feedback: Array<ReturnType<typeof hits> | undefined>, color: n
   return {
     counters,
     queue: createTileRequests({
-      feedback: { take: () => feedback.shift() } as never,
+      feedback: { take: () => [feedback.shift()].filter((hits) => hits !== undefined) } as never,
       color,
       data: atlas(2),
       counters,
@@ -70,6 +70,25 @@ test('fresh feedback is served heaviest first, across both atlases, and counted'
   )
   assert.equal(counters.requested, 3)
   assert.equal(counters.missingAverage, 2, 'each named tile is two levels coarser than asked')
+})
+
+test('the feedbacks of two images heard by one pass are one list: a tile both name is one request with both counts', () => {
+  const counters = createTileCounters()
+  const queue = createTileRequests({
+    feedback: { take: () => [hits([1, 0, 2]), hits([0, 4, 3])] } as never,
+    color: atlas(3),
+    data: atlas(2),
+    counters,
+  })
+  assert.deepEqual(
+    served(queue.take(1)).map((r) => [r.weight, r.key.tx]),
+    [
+      [5, 2],
+      [4, 1],
+      [1, 0],
+    ],
+    'the earlier image heard as the later',
+  )
 })
 
 test('a deferred remainder is offered again until fresh feedback replaces it', () => {
@@ -105,7 +124,7 @@ test('a deferred remainder is offered again until fresh feedback replaces it', (
 test('feedback from an image before a drop never requests retired texture tiles', () => {
   const counters = createTileCounters()
   const queue = createTileRequests({
-    feedback: { take: () => hits([9, 3]) } as never,
+    feedback: { take: () => [hits([9, 3])] } as never,
     color: atlas(1, true),
     data: atlas(1),
     counters,

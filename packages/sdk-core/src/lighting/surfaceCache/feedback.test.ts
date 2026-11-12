@@ -133,3 +133,29 @@ test('a single report keeps a mapped page, though it takes more to ask for one: 
   assert.deepEqual(report(cache, cardIndex, resLevel + 1, 0, 1), [], 'one report asks for nothing')
   assert.equal(report(cache, cardIndex, resLevel + 1, 0, 2).length, 1, 'two do')
 })
+
+test('a page the update would not serve is no work left: a card the view does not keep, or a level under its coarsest, asks every image and keeps no still view drawing', () => {
+  const { cache, cardIndex, resLevel } = finerPage()
+  const card = cache.cards.at(cardIndex)
+  const asked = (level: number) => {
+    const requests = report(cache, cardIndex, level, 0, 2)
+    const work = processRequests(cache, requests, 8)
+    return { asked: cache.stats.hiResPagesToAdd, served: work.pages.length }
+  }
+  assert.deepEqual(
+    asked(resLevel + 1),
+    { asked: 1, served: 1 },
+    'a finer page of a kept card: asked, served',
+  )
+  assert.deepEqual(
+    asked(card.minResLevel - 1),
+    { asked: 0, served: 0 },
+    'under its coarsest: dropped, no work left',
+  )
+  card.visible = false
+  assert.deepEqual(
+    asked(resLevel + 2),
+    { asked: 0, served: 0 },
+    'a card the view does not keep: dropped, no work left',
+  )
+})

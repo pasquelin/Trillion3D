@@ -75,7 +75,8 @@ export async function run(kase: FeedbackCase) {
     device.queue.submit([encoder.finish()])
     feedback.submitted()
     await feedback.settled()
-    const hits = feedback.take()
+    // One image, one copy settled: the one list it heard.
+    const [hits] = feedback.take()
     listed.push({
       ranks: hits ? Array.from(hits.index.subarray(0, hits.count)) : [],
       weights: hits ? Array.from(hits.weight.subarray(0, hits.count)) : [],

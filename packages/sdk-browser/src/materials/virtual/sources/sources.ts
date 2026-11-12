@@ -147,10 +147,11 @@ function holdLevels(
  *  no longer fits its slot, which its owner is told — its size moved, its tiles laid out at the old
  *  one, or it went live over its cooked chain or was given back —, and for a cooked chain, whose
  *  texels are its own. A model's image, live or given back (`writtenImages`) — over a chain or
- *  not —, counts the places it copied as refreshed: the cards follow them as they follow tiles
- *  landing (`../../../lighting/surfaceCache/landingFollow.ts`), no tile served; and the sessions
- *  drawing it are told (`onPictureMoved`). A page's canvas or video, copied image after image, is
- *  neither. Every picture's places copied are counted `copied`, which a still classic sun follows. */
+ *  not —, counts the places it copied as refreshed, and on its texture (`TileTexture.landed`): the
+ *  cards follow them as they follow tiles landing (`../../../lighting/surfaceCache/landingFollow.ts`),
+ *  those that wear it captured again (`texturesLanded`), no tile served; and the sessions drawing it
+ *  are told (`onPictureMoved`). A page's canvas or video, copied image after image, is neither.
+ *  Every picture's places copied are counted `copied`, which a still classic sun follows. */
 function refreshHost(sources: Sources, atlas: WebgpuTileAtlas, slot: number) {
   const entry = atlas.textures[slot]
   if (!pictureFills(entry)) {
@@ -167,6 +168,7 @@ function refreshHost(sources: Sources, atlas: WebgpuTileAtlas, slot: number) {
   sources.counters.copied += copied
   if (!writtenImages.has(source.map)) return true
   sources.counters.refreshed += copied
+  entry.landed = (entry.landed ?? 0) + copied
   sources.onPictureMoved?.(source.map, atlas.kind)
   return true
 }
