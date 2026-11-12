@@ -277,7 +277,12 @@ function newContentsState(
   const cuts = createWorldCuts(notices, clock),
     materials = materialsTelling(notices),
     hidden = new Set<Object3D>(),
-    poses = createWorldPoses({ held: hidden, keeps: (model) => stays(state, model) })
+    poses = createWorldPoses({
+      held: hidden,
+      keeps: (model) => stays(state, model),
+      // The rows a mesh moves to follow it with the one it is drawn from, hidden.
+      movesOf: (mesh) => batches.movesOf(mesh),
+    })
   const ranks = createWorldRanks()
   const refused = (what: string, reason: string) => noticeRefused(notices, what, reason)
   const worldModels = createWorldModels(ranks)

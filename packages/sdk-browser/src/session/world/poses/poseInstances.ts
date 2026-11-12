@@ -16,7 +16,7 @@ import {
   type PoseFrame,
   type PoseState,
 } from './poseState.ts'
-import { writeInstances } from './poseSeat.ts'
+import { writeInstances, writeMoves } from './poseSeat.ts'
 import { isModelInstances, type ModelInstances } from '../models/modelInstances.ts'
 import { modelRowsWritten, writeModel } from './poseLinks.ts'
 import { appendAll } from '../../../../../math/src/sequence/lists.ts'
@@ -43,10 +43,10 @@ function instanceLinks(mesh: PageInstancedMesh, seat: Seat, from: number, to: nu
   return links
 }
 
-/** Writes `mesh`'s rows whole and links them under its world, when the session composes. The
- *  CPU writes every matrix still: the placement tree orders the placements by them and boxes them
- *  first (`placementTree.ts`). The update ranges a hand write named after its `needsUpdate` are
- *  spent with it. */
+/** Writes `mesh`'s rows whole — those it moves to with them, hidden (`writeMoves`) — and links them
+ *  under its world, when the session composes. The CPU writes every matrix still: the placement
+ *  tree orders the placements by them and boxes them first (`placementTree.ts`). The update ranges
+ *  a hand write named after its `needsUpdate` are spent with it. */
 function writeWhole(
   state: PoseState,
   frame: PoseFrame,
@@ -55,9 +55,11 @@ function writeWhole(
   shown: boolean,
 ) {
   const last = mesh.instanceMatrix.count - 1
-  dropInstanceMarks(state, mesh as Object3D as Mesh)
+  const key = mesh as Object3D as Mesh
+  dropInstanceMarks(state, key)
   mesh.instanceMatrix.clearUpdateRanges()
   writeInstances(state, mesh, seat, shown, 0, last)
+  writeMoves(state, key)
   const { composer } = frame
   if (!composer || last < 0) {
     dropLink(state, mesh)
@@ -73,7 +75,8 @@ function writeWhole(
 /**
  * A moved instanced mesh, drawn as its chain says unless held (`drawnAs`): linked under the
  * session's composition, drawn, casting and drawn within a distance as it was, its world sent
- * alone, no row written; otherwise written whole (`writeWhole`).
+ * alone, no row of it written but those it moves to, which no composition holds (`writeMoves`);
+ * otherwise written whole (`writeWhole`).
  */
 export function writeInstanced(
   state: PoseState,
@@ -95,6 +98,7 @@ export function writeInstanced(
   if (!still) return writeWhole(state, frame, mesh, seat, shown)
   // Placements written meanwhile are written after every move (`writeInstanceRuns`).
   composer.link(mesh, mesh.matrixWorld.elements, NONE, false)
+  writeMoves(state, mesh as Object3D as Mesh)
 }
 
 /** Marks placements `from` to `to` of `node`, an instanced mesh or a model's instances, written:
@@ -132,8 +136,9 @@ function writeCopies(state: PoseState, frame: PoseFrame, model: ModelInstances, 
   if (links?.length) composer!.link(model, model.matrixWorld.elements, links, false)
 }
 
-/** Writes the placements marked in `mesh` alone, their matrices linked again in one call where
- *  the session composes it; all of them marked, the mesh whole. */
+/** Writes the placements marked in `mesh` alone — into the rows it moves to too, hidden
+ *  (`writeMoves`) —, their matrices linked again in one call where the session composes it; all of
+ *  them marked, the mesh whole. */
 function writeRuns(
   state: PoseState,
   frame: PoseFrame,
@@ -152,6 +157,7 @@ function writeRuns(
     const from = pairs[2 * k]!,
       to = pairs[2 * k + 1]!
     writeInstances(state, mesh, seat, shown, from, to)
+    writeMoves(state, key, from, to)
     appendAll(links, instanceLinks(mesh, seat, from, to))
   }
   dropInstanceMarks(state, key)

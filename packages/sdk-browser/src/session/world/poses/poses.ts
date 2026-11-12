@@ -39,10 +39,18 @@ const NO_SEATS: ReadonlyMap<Mesh, Seat> = new Map()
 const isModel: (node: Object3D) => node is LoadedModel = isLoadedModel
 
 /** A change list with nothing moved, written or linked. */
-/** The copies a world holds hidden and the models it keeps drawn as they leave (`PoseState`). */
-type Holds = Partial<Pick<PoseState, 'held' | 'keeps'>>
+/** The copies a world holds hidden, the models it keeps drawn as they leave and the seats each mesh
+ *  moves to (`PoseState`). */
+type Holds = Partial<Pick<PoseState, 'held' | 'keeps' | 'movesOf'>>
 
-const newPoseState = (held: Set<Object3D>, keeps: PoseState['keeps']): PoseState => ({
+/** The seats of a mesh that moves to none. */
+const NO_MOVES: readonly Seat[] = []
+
+const newPoseState = (
+  held: Set<Object3D>,
+  keeps: PoseState['keeps'],
+  movesOf: PoseState['movesOf'],
+): PoseState => ({
   moved: new NodeMarks(),
   posedModels: new NodeMarks(),
   ranges: new Map(),
@@ -58,6 +66,7 @@ const newPoseState = (held: Set<Object3D>, keeps: PoseState['keeps']): PoseState
   keeps,
   composedCasting: new WeakMap(),
   composedDistance: new WeakMap(),
+  movesOf,
 })
 
 /** A node whose rows the session composes under its own world, whose children it never composes:
@@ -79,10 +88,17 @@ const composesOwn = (node: Object3D) => isModel(node) || isInstancedNode(node)
  * on its own — its pose, its visibility, its casting — is written as any seat is, and the session
  * parks, takes or marks it from that write as it does every row.
  * `held`: the copies written hidden whatever their chain (`PoseState.held`), which the world's
- * contents hold and let go of (`../leaving.ts`); `keeps`, the models it keeps drawn as they leave.
+ * contents hold and let go of (`../leaving.ts`); `keeps`, the models it keeps drawn as they leave;
+ * `movesOf`, the seats each mesh moves to while it is drawn from another (`../seats.ts`), which
+ * every write of it writes too, hidden: the camera's cut walks them where it stands, and the poses
+ * the last image drew follow them, so its first image on one moves it a frame's way.
  */
-export function createWorldPoses({ held = new Set(), keeps = () => false }: Holds = {}) {
-  const state = newPoseState(held, keeps)
+export function createWorldPoses({
+  held = new Set(),
+  keeps = () => false,
+  movesOf = () => NO_MOVES,
+}: Holds = {}) {
+  const state = newPoseState(held, keeps, movesOf)
   const touchRange = (owner: RowsOwner, from: number, to: number) =>
     touchRows(state, owner, from, to)
   return joined({

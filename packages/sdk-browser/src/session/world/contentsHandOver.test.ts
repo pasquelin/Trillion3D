@@ -15,6 +15,7 @@ import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import type { Batch, Seat } from './batches.ts'
 import { createWorldContents } from './contents.ts'
 import type { ModelSession } from './models/modelJoin.ts'
+import { eachRun } from './poses/rowRuns.fixture.ts'
 
 /** The scene of the editor's first level: a cube and a floor, painted alike by two materials. */
 async function cubeAndFloor() {
@@ -38,7 +39,7 @@ async function cubeAndFloor() {
     addPlacements: async (source) => void handed.push(source as Batch),
     sourceResident: (rows) => drawn.has(rows),
   }
-  return { contents, cube, floor, cubePaint, drawn, handed, session }
+  return { contents, scene, cube, floor, cubePaint, floorPaint, drawn, handed, session }
 }
 
 /** Whether `seat`'s row is drawn. */
@@ -94,5 +95,32 @@ test('a switch written moves its mesh without a frame that draws it nowhere', as
   contents.handOver(session)
   assert.equal(contents.seats.get(cube)!.batch, moving)
   assert.equal(rowsDrawn(cube, [held.batch, moving]), 1)
+  contents.cuts.dispose()
+})
+
+/** Where row `row` of `batch` stands on x. */
+const xOf = ({ batch, row }: Seat) => batch.rows!.matrices[row * 16 + 12]
+
+// The camera's cut walks the row a mesh moves to where the mesh stands (`webgpuSourceAsked`), and
+// the poses the last image drew follow it: its first image on it moves it a frame's way.
+test('the row a mesh moves to follows it while it waits, hidden, sent at each frame it moves', async () => {
+  const { contents, scene, cube, cubePaint, handed, session } = await cubeAndFloor()
+  cubePaint.roughness = 0.2
+  contents.stale(cube)
+  await contents.resolve()
+  contents.seat(session)
+  const [copy] = handed
+  const next = { batch: copy, row: copy.owners.indexOf(cube) }
+  for (const x of [2, 4]) {
+    cube.position.set(x, 0, 0)
+    contents.moved(cube)
+    const sent: number[] = []
+    const send = eachRun((rows, from, to) => void (rows === copy.rows && sent.push(from, to)))
+    contents.poses.apply(scene, contents.seats, contents.models, send)
+    assert.deepEqual([xOf(next), live(next)], [x, false], `at ${x}: where it stands, hidden`)
+    assert.ok(sent[0] <= next.row && next.row <= sent[1], `at ${x}: sent`)
+    assert.equal(xOf(contents.seats.get(cube)!), x, `at ${x}: drawn there from the row it holds`)
+    assert.equal(contents.handOver(session), true, 'its new row waits on its pages')
+  }
   contents.cuts.dispose()
 })
