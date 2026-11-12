@@ -1,8 +1,10 @@
-import { RESPONSIVE_BYTES, createResponsive } from '../../blend/responsive.ts'
+import { RESPONSIVE_BYTES, createResponsive, marksResponsive } from '../../blend/responsive.ts'
 import { RESPONSIVE_CLEAR_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { taaWanted } from '../backend/state/gpu.ts'
 import { drawnBlendItems } from '../../blend/drawnItems.ts'
+import { responsiveCode } from '../../visibility/types.ts'
+import type { PageSurface } from '../../geometry/pages/surface.ts'
 
 /** Whether the image has a responsive target, which its transparents write: a blended image whose
  *  temporal pass reads the responsiveness an item's surface carries (`responsive`). Any other scene
@@ -10,6 +12,20 @@ import { drawnBlendItems } from '../../blend/drawnItems.ts'
  *  target. */
 export const wantsResponsive = (rt: WebgpuPagesRuntime) =>
   drawnBlendItems(rt.blendState) > 0 && rt.blendState.responsive && taaWanted(rt.gpu)
+
+/** Whether the `layers` about to join make the image want the responsive target once drawn
+ *  (`wantsResponsive`): the temporal pass runs and one of them, not a sky surface, marks a
+ *  responsiveness (`marksResponsive`, a level that is not `off`) — so the programs they reach are
+ *  compiled responsive before they join (`layersCompiled`, `../../blend/growth.ts`). */
+export const joinsResponsive = (
+  rt: WebgpuPagesRuntime,
+  layers: readonly { surface: PageSurface }[],
+) =>
+  taaWanted(rt.gpu) &&
+  layers.some(
+    ({ surface }) =>
+      surface.sky !== true && marksResponsive(surface) && responsiveCode(surface.responsive) !== 0,
+  )
 
 /** Whether this image's blend pass writes the responsiveness, which is then cleared first and the
  *  temporal analysis reads. */
