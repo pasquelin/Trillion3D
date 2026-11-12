@@ -92,7 +92,9 @@ class Graph implements AnimationGraph, MixerDriver {
   /** Goes to the state `name` whatever the ways say, fading over `seconds` — a script's forced
    *  state; the machine's ways lead on from it. */
   setState(name: string, seconds = 0) {
-    this.#machine.take(this.#rankOf(name), seconds, true, this.#enter)
+    const rank = this.#rankOf(name)
+    this.#machine.blending = seconds
+    this.#machine.take(rank, true, this.#enter)
     this.mixer._wake()
     return this
   }
@@ -115,14 +117,13 @@ class Graph implements AnimationGraph, MixerDriver {
   /** The state of `state`'s sync group that counts most, other than it; `null`, none. */
   #groupOf(state: StateRun) {
     if (state.syncGroup === null) return null
+    const states = this.#states
     let best: StateRun | null = null
-    for (const other of this.#states)
-      if (
-        other !== state &&
-        other.syncGroup === state.syncGroup &&
-        other.weight > (best?.weight ?? 0)
-      )
-        best = other
+    for (let i = 0; i < states.length; i++) {
+      const other = states[i]
+      if (other === state || other.syncGroup !== state.syncGroup) continue
+      if (other.weight > (best === null ? 0 : best.weight)) best = other
+    }
     return best
   }
   /** The listeners of the events of the clip leading the state of rank `rank`, made for every
@@ -146,7 +147,8 @@ class Graph implements AnimationGraph, MixerDriver {
     let moved = machine.step(states, parameters, this.#enter)
     machine.advance(seconds)
     moved ||= machine.fading
-    machine.weighAll(states, this.#weight)
+    machine.scale = this.#weight
+    machine.weighAll(states)
     for (let rank = 0; rank < states.length; rank++) {
       const state = states[rank]
       if (state.weight > 0) {

@@ -8,6 +8,7 @@
 import type { Action, Mixer } from './mixer.ts'
 import type { ClipEvent } from './clip.ts'
 import { rootTakeOf } from './rootTake.ts'
+import { FADE, GOAL, SINCE, UNTIL, handed } from './handOver.ts'
 
 /** Whether `action` walks the stretches its clock passes (`actionTime.ts`): it listens to its
  *  events, their ends or its laps, takes root motion, or holds a window of its clip open, which its
@@ -15,13 +16,21 @@ import { rootTakeOf } from './rootTake.ts'
 export const walksClip = (action: Action) =>
   action.onEvent || action.onEventEnd || action.onLoop || action.rootMotion || action._opened
 
-/** What `action` counts in its mixer's blend: its weight by its fade's factor (`Action._fade`). */
-export const fadedWeight = (action: Action) => action.weight * action._fade
+/** Writes what `action` counts in its mixer's blend — its weight by its fade's factor
+ *  (`Action._fade`) — into `handed[slot]` (`handOver.ts`): a product handed on in place, never one a
+ *  call returns. */
+export function weighFaded(action: Action, slot: number) {
+  handed[slot] = action._weight * action._fade
+}
 
-/** Whether `action`'s clock moving from `from` to `to` takes it onto its end: a `'once'` action's
- *  move forward reaching its clip's end — one standing still there plays on. */
-export const endsAt = (action: Action, from: number, to: number) =>
-  action.loop === 'once' && to > from && to >= action.clip.duration
+/** Whether `action`'s clock moving from `handed[SINCE]` to `handed[UNTIL]` (`handOver.ts`) takes it
+ *  onto its end: a `'once'` action's move forward reaching its clip's end — one standing still there
+ *  plays on. */
+export function endsAt(action: Action) {
+  const from = handed[SINCE],
+    to = handed[UNTIL]
+  return action.loop === 'once' && to > from && to >= action.clip.duration
+}
 
 /** Ends `action`, a `'once'` action its clock took onto its end (`endsAt`): stopped there, its
  *  fade and blend out ended. */
@@ -34,9 +43,14 @@ export function finish(action: Action) {
  *  (`finish`), sampled one last time — one standing still at its end keeps its pose and plays on.
  *  Whether it ended. */
 export function advance(action: Action, seconds: number) {
-  const from = action.time,
-    to = (action.time = from + seconds * action.timeScale),
-    ended = endsAt(action, from, to)
+  const from = action._time,
+    to = from + seconds * action._timeScale
+  // Its time set in place, as `moveAction` sets it (`Action._timeTo`).
+  handed[GOAL] = to
+  action._timeTo()
+  handed[SINCE] = from
+  handed[UNTIL] = to
+  const ended = endsAt(action)
   if (ended) finish(action)
   return ended
 }
@@ -76,9 +90,11 @@ const LAST_MOMENT = 1e-6
  *  reaches it — Unreal's `FAnimMontageInstance::Advance` auto blend out, over the time left. */
 function startBlendOut(action: Action) {
   if (!(action._blendOut >= 0) || action._fadeRate < 0 || action.loop !== 'once') return
-  const left = (action.clip.duration - action.time) / action.timeScale
-  if (action.timeScale > 0 && left <= Math.max(action._blendOut, LAST_MOMENT))
-    action.fadeOut(Math.max(left, 0))
+  const left = (action.clip.duration - action._time) / action._timeScale
+  if (!(action._timeScale > 0 && left <= Math.max(action._blendOut, LAST_MOMENT))) return
+  // Its fade's seconds handed in place (`Action._fadeOut`), as `fadeOut` would take them.
+  handed[FADE] = Math.max(left, 0)
+  action._fadeOut()
 }
 
 /** Moves `action`'s fade by `seconds`, up to 1 or down to 0 by the sign of its rate; once it is
@@ -109,17 +125,18 @@ function stepFade(action: Action, seconds: number) {
  */
 export function stepFades(
   mixer: Mixer,
-  actions: ReadonlySet<Action>,
+  actions: readonly Action[],
   seconds: number,
   log: Log | null,
 ) {
   let fading = false,
     held = false
-  for (const action of actions) {
+  for (let i = 0; i < actions.length; i++) {
+    const action = actions[i]
     if (!action.playingNow) continue
     startBlendOut(action)
     if (action._fadeRate !== 0 && stepFade(action, seconds) && action.onFinished)
-      if (log) push(log, action, 0, 0, 0, action.layer, FADED, 0)
+      if (log) push(log, action, 0, 0, 0, action._layer, FADED, 0)
       else tell(action, END)
     fading ||= action._fadeRate !== 0
     held ||= action._fade !== 1
@@ -129,7 +146,7 @@ export function stepFades(
 }
 
 /** The numbers of a record of the log (`Log`), at these offsets: where its action's clock stood
- *  and where the update took it — a seek's time, at `TO` —, the weight it counted (`fadedWeight`),
+ *  and where the update took it — a seek's time, at `TO` —, the weight it counted (`weighFaded`),
  *  the layer it stood in, its kind and what the walk reads of its action (`modeOf`). A group's
  *  head holds its mixer's root bone, by its rank in `Log.bones`, at `FROM`, 1 at `TO` when the
  *  mixer moved its root by its root motion (`Mixer.applyRootMotion`), and `POSED` at `KIND` when
@@ -251,16 +268,16 @@ export function openGroup(log: Log, { rootBone, applyRootMotion }: Mixer) {
  *  — the stretch it passed, for its events and root motion, with the weight it counts, the layer it
  *  stands in and what the walk reads of it (`modeOf`, `ROOT`), and its end, to tell after them. */
 export function moveHeld(log: Log, action: Action, seconds: number) {
-  const from = action.time,
+  const from = action._time,
     ended = advance(action, seconds) && action.onFinished
   if (walksClip(action) || ended)
     push(
       log,
       action,
       from,
-      action.time,
-      fadedWeight(action),
-      action.layer,
+      action._time,
+      action._weight * action._fade,
+      action._layer,
       ended ? ENDED : PASSED,
       modeOf(action) | (rootTakeOf(action) ? ROOT : 0),
     )
@@ -268,7 +285,7 @@ export function moveHeld(log: Log, action: Action, seconds: number) {
 
 /** Logs `action`, posed by a seek, at the time it stands at, into the seek's group of `log`. */
 export const logPosed = (log: Log, action: Action) =>
-  push(log, action, 0, action.time, 0, action.layer, POSED, 0)
+  push(log, action, 0, action._time, 0, action._layer, POSED, 0)
 
 /**
  * Closes the group `head` heads, the last of `log`, a seek's (`seek`) or an update's: one that

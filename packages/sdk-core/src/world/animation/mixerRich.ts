@@ -19,11 +19,12 @@ import {
 import { Blend, type Blends } from './blend.ts'
 import { difference } from './sample.ts'
 import { laysOver, richUpdate, type Action, type Mixer } from './mixer.ts'
-import { boundFor, sampleTracks, slotOf, trackValue } from './actionSlots.ts'
+import { boundFor, clockOf, sampleTracks, slotOf, trackValue } from './actionSlots.ts'
+import { CLIP_AT, COUNTED, GOAL, SINCE, UNTIL, WEIGHED, handed } from './handOver.ts'
 import { maskOf } from './actionMask.ts'
 import { moveAction, walkStretch } from './actionTime.ts'
 import { endWindows, leaveWindows } from './actionEvents.ts'
-import { dispatch, hold } from './actionTell.ts'
+import { dispatch, drop, hold } from './actionTell.ts'
 import {
   END,
   ENDED,
@@ -38,7 +39,7 @@ import {
   TO,
   WEIGHT,
   byLength,
-  fadedWeight,
+  weighFaded,
   logOf,
   numberAt,
   stepFades,
@@ -119,30 +120,44 @@ export function driveMixer(mixer: Mixer, driver: MixerDriver, on: boolean) {
   if (!on && at >= 0) drivers.splice(at, 1)
 }
 
-/** Inserts `item` into `order` by `key`, its key into `keys` alongside: after the items of a key
- *  not above it, so that each key keeps the order its items came in. Makes nothing. */
-function insertBy<T>(order: T[], keys: number[], item: T, key: number) {
-  let at = order.length
-  order.push(item)
-  keys.push(key)
+/** Inserts `item` into the first `count` of `order` by its key, which its caller wrote at
+ *  `keys[count]` — handed in place, never as a number a call takes —, the key into `keys`
+ *  alongside: after the items of a key not above it, so that each key keeps the order its items
+ *  came in. How many both hold then. */
+function insertBy<T>(order: T[], keys: number[], count: number, item: T) {
+  const key = keys[count]
+  let at = count
   for (; at > 0 && keys[at - 1] > key; at--) {
     order[at] = order[at - 1]
     keys[at] = keys[at - 1]
   }
   order[at] = item
   keys[at] = key
+  return count + 1
+}
+
+/** `order` and `keys` cut to their first `count`, written over from the start the next time: a
+ *  list's length set back to 0 gives its room up and the next one written makes it again, where one
+ *  written over keeps it, so an update that sorts as many as the last makes nothing. */
+function cut<T>(order: T[], keys: number[], count: number) {
+  order.length = count
+  keys.length = count
+  return order
 }
 
 /** The playing actions, the lowest layer first, in their order within a layer (`insertBy`). One
  *  not playing that holds windows of its clip open — a pause between two updates — closes them
  *  (`endWindows`), as Unreal ends the notify states of a montage paused, whose frame gathers none. */
-function ordered({ order, keys }: RichState, actions: ReadonlySet<Action>) {
-  order.length = 0
-  keys.length = 0
-  for (const action of actions)
-    if (action.playingNow) insertBy(order, keys, action, action.layer)
-    else if (action._opened) endWindows(action)
-  return order
+function ordered({ order, keys }: RichState, actions: readonly Action[]) {
+  let count = 0
+  for (let i = 0; i < actions.length; i++) {
+    const action = actions[i]
+    if (action.playingNow) {
+      keys[count] = action._layer
+      count = insertBy(order, keys, count, action)
+    } else if (action._opened) endWindows(action)
+  }
+  return cut(order, keys, count)
 }
 
 /** The sums of the layer above the base a blend gathers this update: that layer's weighted
@@ -150,23 +165,19 @@ function ordered({ order, keys }: RichState, actions: ReadonlySet<Action>) {
  *  its source pose (`FAnimInstanceProxy::SlotEvaluatePose`). */
 type Over = { layer: number; sum: Float64Array; weight: number; filled: boolean; frame: number }
 
-/** Adds one sample of an action of `layer`, above the base, to `blend`: the layers under it summed
- *  so far are folded first (`foldOver`), then the samples of `layer`, summed, replace them by their
- *  weight. The actions come layer by layer, the lowest first (`ordered`). */
-function addOver(
-  state: RichState,
-  blend: Blend,
-  value: ArrayLike<number>,
-  weight: number,
-  layer: number,
-) {
-  const over = (blend._over ??= {
-    layer: 0,
-    sum: new Float64Array(blend.size),
-    weight: 0,
-    filled: false,
-    frame: -1,
-  }) as Over
+/** Adds one sample of an action of `layer`, above the base, counted `handed[WEIGHED]`
+ *  (`handOver.ts`), to `blend`: the layers under it summed so far are folded first (`foldOver`),
+ *  then the samples of `layer`, summed, replace them by their weight. The actions come layer by
+ *  layer, the lowest first (`ordered`). */
+function addOver(state: RichState, blend: Blend, value: ArrayLike<number>, layer: number) {
+  const weight = handed[WEIGHED],
+    over = (blend._over ??= {
+      layer: 0,
+      sum: new Float64Array(blend.size),
+      weight: 0,
+      filled: false,
+      frame: -1,
+    }) as Over
   if (over.frame !== richClock.frame) {
     over.frame = richClock.frame
     over.layer = 0
@@ -193,7 +204,10 @@ function foldOver(blend: Blend, over: Over) {
   over.layer = 0
   if (!over.filled) return
   over.filled = false
-  if (blend.weight < 1) blend.add(blend.rest, 1 - blend.weight)
+  if (blend.weight < 1) {
+    handed[WEIGHED] = 1 - blend.weight
+    blend.add(blend.rest)
+  }
   const out = blend.sum,
     sum = over.sum,
     under = blend.weight,
@@ -223,13 +237,16 @@ function foldOvers(state: RichState) {
  * Samples `action` into `blends` at its clock: each track by its mask, the root bone's tracks of
  * its root take `take` locked at its clip's first key, a layer above the base over the layers
  * under it. An action of the base with no mask is the core's sample (`sampleTracks`), which the
- * core's write while this update is on its way shares.
+ * core's write while this update is on its way shares. Its clip time and weights are handed in
+ * place (`handOver.ts`).
  */
 function sampleAction(state: RichState, action: Action, blends: Blends, take: RootTake | null) {
-  const weight = fadedWeight(action),
-    time = action.clipTime()
-  if (!laysOver(action)) return sampleTracks(action, blends, time, weight, take)
-  const layer = action.layer,
+  weighFaded(action, WEIGHED)
+  if (!laysOver(action)) return sampleTracks(action, blends, take)
+  const weight = handed[WEIGHED]
+  clockOf(action)
+  const time = handed[CLIP_AT],
+    layer = action._layer,
     additive = action.blendMode === 'additive',
     tracks = action.clip.tracks,
     bound = boundFor(action)
@@ -239,35 +256,36 @@ function sampleAction(state: RichState, action: Action, blends: Blends, take: Ro
     const slot = slotOf(action, bound, t, blends)
     if (action._mask === undefined) mask = maskOf(action)
     if (!slot || (mask && mask[t] === 0)) continue
-    const w = mask ? weight * mask[t] : weight,
-      binding = slot.binding,
-      value = trackValue(take, t, tracks[t], binding, time)
-    if (additive)
-      blends.addDifference(slot.blend, difference(tracks[t], value, binding.reference!), w)
-    else if (layer === 0) blends.add(slot.blend, value, w)
-    else addOver(state, blends.touch(slot.blend), value, Math.max(0, w), layer)
+    const binding = slot.binding
+    // Written each track: a slot made samples its reference (`Action.bindingOf`) through `handed`.
+    handed[CLIP_AT] = time
+    const value = trackValue(take, t, tracks[t], binding)
+    handed[WEIGHED] = Math.max(0, mask ? weight * mask[t] : weight)
+    if (additive) blends.addDifference(slot.blend, difference(tracks[t], value, binding.reference!))
+    else if (layer === 0) blends.add(slot.blend, value)
+    else addOver(state, blends.touch(slot.blend), value, layer)
   }
 }
 
 /** The move of a take whose clock stood still this frame. */
 const STILL = stillMove()
 
-/** Adds the move of root take `take` to the root's blends, counted `weight` (below 0, none), in
- *  `layer`; the first of an update (`first`) clears them first. */
-function addRoot(state: RichState, take: RootTake, weight: number, layer: number, first: boolean) {
-  const move = moveOf(take) ?? STILL
+/** Adds the move of root take `take` to the root's blends, counted `handed[WEIGHED]` (below 0,
+ *  none), in `layer`; the first of an update (`first`) clears them first. */
+function addRoot(state: RichState, take: RootTake, layer: number, first: boolean) {
+  const weight = Math.max(0, handed[WEIGHED]),
+    move = moveOf(take) ?? STILL
   if (first) {
     state.position.clear()
     state.quaternion.clear()
   }
-  weight = Math.max(0, weight)
-  if (layer === 0) {
-    state.position.add(move.all, weight)
-    state.quaternion.add(move.turn, weight)
-  } else {
-    addOver(state, state.position, move.all, weight, layer)
-    addOver(state, state.quaternion, move.turn, weight, layer)
-  }
+  // Written before each add: a layer's fold tops a blend up by its rest (`foldOver`).
+  handed[WEIGHED] = weight
+  if (layer === 0) state.position.add(move.all)
+  else addOver(state, state.position, move.all, layer)
+  handed[WEIGHED] = weight
+  if (layer === 0) state.quaternion.add(move.turn)
+  else addOver(state, state.quaternion, move.turn, layer)
 }
 
 /** Writes the root motion the root's blends hold into `state.move`, seen from the root, its bone
@@ -335,7 +353,7 @@ const facing = new Float64Array(4),
  */
 function walkLog(
   mixer: Mixer,
-  actions: ReadonlySet<Action>,
+  actions: readonly Action[],
   blends: Blends,
   state: RichState,
   from: number,
@@ -365,8 +383,12 @@ function leaveWhereNow({ actions }: Log) {
   for (let r = 0; r < actions.length; r++) {
     const action = actions[r]
     if (!action?._opened) continue
-    if (action.playingNow) leaveWindows(action, action.time, action.timeScale < 0)
-    else endWindows(action)
+    if (!action.playingNow) {
+      endWindows(action)
+      continue
+    }
+    handed[UNTIL] = action._time
+    leaveWindows(action, action._timeScale < 0)
   }
 }
 
@@ -392,7 +414,7 @@ function runEnd({ actions }: Log, r: number, end: number) {
  *  then gives each action back its state. A group whose head poses none (`closeGroup`) is left. */
 function poseSeek(
   mixer: Mixer,
-  actions: ReadonlySet<Action>,
+  actions: readonly Action[],
   blends: Blends,
   state: RichState,
   log: Log,
@@ -402,23 +424,27 @@ function poseSeek(
   const { kept, playing, times } = state
   let count = 0
   if (numberAt(log, head, KIND) !== POSED) return
-  for (const action of actions) {
+  for (let i = 0; i < actions.length; i++) {
+    const action = actions[i]
     kept[count] = action
     playing[count] = action.playingNow
-    times[count++] = action.time
+    times[count++] = action._time
     action.playingNow = false
   }
   for (let r = head + 1; r < end; r++) {
     const action = log.actions[r]!
-    if (numberAt(log, r, KIND) !== POSED || !actions.has(action)) continue
-    leaveWindows(action, numberAt(log, r, TO), action.timeScale < 0)
+    if (numberAt(log, r, KIND) !== POSED || !actions.includes(action)) continue
+    handed[UNTIL] = numberAt(log, r, TO)
+    leaveWindows(action, action._timeScale < 0)
     action.playingNow = true
-    action.time = numberAt(log, r, TO)
+    handed[GOAL] = numberAt(log, r, TO)
+    action._timeTo()
   }
   writeRich(mixer, actions, blends, 0, true)
   for (let i = 0; i < count; i++) {
     kept[i].playingNow = playing[i]
-    kept[i].time = times[i]
+    handed[GOAL] = times[i]
+    kept[i]._timeTo()
   }
   kept.length = 0
 }
@@ -462,14 +488,20 @@ function walkUpdate(mixer: Mixer, state: RichState, log: Log, head: number, end:
         long = Math.abs(to - from)
       // The take found once a stretch, for its walk and the run's root motion.
       take = mode & ROOT ? rootTakeOf(action, bone, true) : null
-      if (from !== to) walkStretch(action, from, to, mode, take, numberAt(log, r, WEIGHT))
+      if (from !== to) {
+        handed[SINCE] = from
+        handed[UNTIL] = to
+        handed[COUNTED] = numberAt(log, r, WEIGHT)
+        walkStretch(action, mode, take)
+      }
       if (kind === ENDED) tell(action, END)
       weight = byLength(weight, length, numberAt(log, r, WEIGHT), long)
       length += long
       layer = numberAt(log, r, LAYER)
     }
     if (!take || !(weight > 0)) continue
-    addRoot(state, take, weight, layer, !took)
+    handed[WEIGHED] = weight
+    addRoot(state, take, layer, !took)
     took = true
   }
   if (!took) return false
@@ -484,11 +516,12 @@ function walkUpdate(mixer: Mixer, state: RichState, log: Log, head: number, end:
  *  their order within a layer (`ordered`). */
 function byLayer(state: RichState, log: Log, head: number, end: number) {
   const { records, keys } = state
-  records.length = 0
-  keys.length = 0
-  for (let r = head + 1; r < end; r = runEnd(log, r, end))
-    insertBy(records, keys, r, numberAt(log, r, LAYER))
-  return records
+  let count = 0
+  for (let r = head + 1; r < end; r = runEnd(log, r, end)) {
+    keys[count] = numberAt(log, r, LAYER)
+    count = insertBy(records, keys, count, r)
+  }
+  return cut(records, keys, count)
 }
 
 /**
@@ -505,7 +538,7 @@ function byLayer(state: RichState, log: Log, head: number, end: number) {
  */
 function writeRich(
   mixer: Mixer,
-  actions: ReadonlySet<Action>,
+  actions: readonly Action[],
   blends: Blends,
   seconds: number,
   seeking: boolean,
@@ -515,6 +548,9 @@ function writeRich(
   let moving: boolean
   try {
     moving = updateRich(mixer, actions, blends, seconds, seeking, from)
+  } catch (thrown) {
+    drop(from)
+    throw thrown
   } finally {
     hold(was)
   }
@@ -526,7 +562,7 @@ function writeRich(
  *  driver still moves. */
 function updateRich(
   mixer: Mixer,
-  actions: ReadonlySet<Action>,
+  actions: readonly Action[],
   blends: Blends,
   seconds: number,
   seeking: boolean,
@@ -550,12 +586,16 @@ function updateRich(
     const action = order[i]
     action.unbindStale()
     const take = rootTakeOf(action)
-    // A seek moves no clock.
-    if (!seeking) moveAction(action, action.time + seconds * action.timeScale, true, take)
-    moving ||= action.playingNow && action.timeScale !== 0
+    // A seek moves no clock. Where it takes the clock, handed in place (`handOver.ts`).
+    if (!seeking) {
+      handed[GOAL] = action._time + seconds * action._timeScale
+      moveAction(action, true, take)
+    }
+    moving ||= action.playingNow && action._timeScale !== 0
     sampleAction(state, action, blends, take)
     if (!take) continue
-    addRoot(state, take, fadedWeight(action), action.layer, !took)
+    weighFaded(action, WEIGHED)
+    addRoot(state, take, action._layer, !took)
     took = true
   }
   foldOvers(state)
