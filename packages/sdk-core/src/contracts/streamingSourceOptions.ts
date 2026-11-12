@@ -31,7 +31,7 @@ export type StreamingSourceTarget = 'activated' | 'loaded'
  *  `packages/sdk-browser/src/api/sourceByName.ts`). */
 export const STREAMING_SOURCE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Its name, for a page's own lists: the node's name unless one is given. @defaultValue '' */
+    /** Its name, for a page's own lists: the node's name unless one is given. @defaultValue "" */
     name: text('name', ''),
     /** Whether it streams. @defaultValue true */
     enabled: flag('enabled', true),
@@ -40,11 +40,11 @@ export const STREAMING_SOURCE_RULES = /* @__PURE__ */ (() =>
      *  @defaultValue 128 */
     priority: integer('priority', 128, [0, 255]),
     /** What it asks of the cells it reaches. Takes one of 'activated', 'loaded'. @defaultValue
-     *  'activated' */
+     *  "activated" */
     targetState: choice('targetState', 'activated', ['activated', 'loaded']),
     /** How `targetGrids` reads: `include` streams the grids it names, every grid where it names
      *  none; `exclude`, every grid but those. Takes one of 'include', 'exclude'. @defaultValue
-     *  'include' */
+     *  "include" */
     targetBehavior: choice('targetBehavior', 'include', ['include', 'exclude']),
   }))()
 
@@ -118,13 +118,13 @@ export interface StreamingSourceOptions {
    *  @defaultValue 128 */
   priority?: number
   /** What it asks of the cells it reaches. Takes one of 'activated', 'loaded'. @defaultValue
-   *  'activated' */
+   *  "activated" */
   targetState?: StreamingSourceTarget
   /** The grids it streams, by their names (`StreamingGrid.name`, `WorldPartition.grids`), told
    *  apart without regard to case, as `targetBehavior` reads them. @defaultValue [] */
   targetGrids?: readonly string[]
   /** How `targetGrids` reads: `include` streams the grids it names, every grid where it names none;
-   *  `exclude`, every grid but those. Takes one of 'include', 'exclude'. @defaultValue 'include' */
+   *  `exclude`, every grid but those. Takes one of 'include', 'exclude'. @defaultValue "include" */
   targetBehavior?: 'include' | 'exclude'
   /** Its shapes; none, one sphere of each grid's loading range. @defaultValue [] */
   shapes?: readonly StreamingSourceShape[]

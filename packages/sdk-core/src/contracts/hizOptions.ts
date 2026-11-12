@@ -80,7 +80,7 @@ export const HIZ_RULES = /* @__PURE__ */ (() =>
      *  depth of the opaque image, each texel at its centre, mip by mip; 'planes' reads each pixel
      *  as a plane, half its slopes' sum nearer and farther at its edge, which keeps a hit on a
      *  grazing surface that the centre alone passes over. Takes one of 'reference', 'planes'.
-     *  @defaultValue 'reference' */
+     *  @defaultValue "reference" */
     hizTrace: choice('hizTrace', 'reference', HIZ_TRACES),
     /** Whether the trace layers of the pyramid hold, beside the opaque depth, the nearest
      *  transparent surface of each pixel, so that a ray stops at glass; off by default, the traces
@@ -90,7 +90,7 @@ export const HIZ_RULES = /* @__PURE__ */ (() =>
      *  to sixteen texels a side of a level fine enough to hold its rectangle (the half-resolution
      *  mip at the finest) and rejects the clusters wholly behind it; 'reference' reads four texels
      *  a side of the lowest level that holds it. Takes one of 'finer', 'reference'. @defaultValue
-     *  'finer' */
+     *  "finer" */
     hizTransparentTest: choice('hizTransparentTest', 'finer', HIZ_TRANSPARENT_TESTS),
     /** Whether the screen probes' 'reference' screen trace goes down to the full-resolution depth,
      *  which is more accurate and adds incoherency to the inner loop (true, the default), or stops
@@ -137,7 +137,7 @@ export const HIZ_RULES = /* @__PURE__ */ (() =>
      *  'whenMissing', for an image whose view has no pyramid of the image before — its first, one
      *  after a resize, one after a cut of the camera —; 'always', for every image, the previous
      *  image's pyramid being left aside. Takes one of 'whenMissing', 'always', 'off'. @defaultValue
-     *  'off' */
+     *  "off" */
     hizPrime: choice('hizPrime', 'off', HIZ_PRIMES),
     /** How much smaller than the image the primed draw is: its width and height are the image's
      *  shifted right by one more than this, 2 by default, so an eighth of the image's, never under

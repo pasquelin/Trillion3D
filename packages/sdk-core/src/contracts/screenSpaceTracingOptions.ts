@@ -68,12 +68,12 @@ export const SCREEN_SPACE_TRACING_RULES = /* @__PURE__ */ (() =>
     /** What answers the reflections: scene (the default), the rays traced through the scene;
      *  screen, a ray marched through the depth the image drew, which reads the last lit image where
      *  it meets a surface; off, nothing, so a surface reflects the captures and the sky light
-     *  alone. Takes one of 'off', 'scene', 'screen', true or false. @defaultValue 'scene' */
+     *  alone. Takes one of 'off', 'scene', 'screen', true or false. @defaultValue "scene" */
     reflectionMethod: choice('reflectionMethod', 'scene', SCREEN_SPACE_METHODS),
     /** What answers the indirect diffuse light: scene (the default), the screen probes and the
      *  world's light; screen, cosine rays marched through the depth the image drew, which read the
      *  last lit image; off, none. Takes one of 'off', 'scene', 'screen', true or false.
-     *  @defaultValue 'scene' */
+     *  @defaultValue "scene" */
     globalIlluminationMethod: choice('globalIlluminationMethod', 'scene', SCREEN_SPACE_METHODS),
     /** The cap of the quality of the screen reflections, from 0 to 4 (3 by default): 0 turns them
      *  off; the level they trace at is the lowest of this cap and what screenReflectionQuality

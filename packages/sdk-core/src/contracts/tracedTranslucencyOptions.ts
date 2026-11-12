@@ -39,11 +39,11 @@ const FOLLOW_OR = <const F extends string>(follow: F) => [follow, 'off', 'on'] a
 export const TRACED_TRANSLUCENCY_RULES = /* @__PURE__ */ rulesOf({
   /** The scene's translucency method: 'raster' (the default) draws the see-through surfaces with
    *  the raster passes, 'rayTraced' casts rays through the scene's triangles for them (see
-   *  rayTracedTranslucency). Takes one of 'raster', 'rayTraced'. @defaultValue 'raster' */
+   *  rayTracedTranslucency). Takes one of 'raster', 'rayTraced'. @defaultValue "raster" */
   translucencyType: choice('translucencyType', 'raster', TRANSLUCENCY_TYPES),
   /** Whether the translucency is traced: 'translucencyType' (the default) follows translucencyType,
    *  'off' and 'on' decide for it. Takes one of 'translucencyType', 'off', 'on'. @defaultValue
-   *  'translucencyType' */
+   *  "translucencyType" */
   rayTracedTranslucency: choice(
     'rayTracedTranslucency',
     'translucencyType',
@@ -56,7 +56,7 @@ export const TRACED_TRANSLUCENCY_RULES = /* @__PURE__ */ rulesOf({
   rayTracedTranslucencyForceOpaque: flag('rayTracedTranslucencyForceOpaque', false),
   /** Whether the traced translucency bends its rays through refractive surfaces:
    *  'translucencyRefraction' (the default) follows that switch, 'off' and 'on' decide for it.
-   *  Takes one of 'translucencyRefraction', 'off', 'on'. @defaultValue 'translucencyRefraction' */
+   *  Takes one of 'translucencyRefraction', 'off', 'on'. @defaultValue "translucencyRefraction" */
   rayTracedTranslucencyRefraction: choice(
     'rayTracedTranslucencyRefraction',
     'translucencyRefraction',

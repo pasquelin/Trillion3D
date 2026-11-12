@@ -294,13 +294,13 @@ const CLOUD_TARGET_RULES = /* @__PURE__ */ (() =>
      *  above zero; 'emptySpaceSkipping', red the same share for the material's empty-space output,
      *  green the distance the empty-space table starts the ray at over the table's depth (read with
      *  cloudEmptySpaceSkipping on), the light of the clouds in the other channels. Takes one of
-     *  'none', 'conservativeDensity', 'emptySpaceSkipping'. @defaultValue 'none' */
+     *  'none', 'conservativeDensity', 'emptySpaceSkipping'. @defaultValue "none" */
     cloudDebugView: choice('cloudDebugView', 'none', CLOUD_DEBUG_VIEWS),
     /** Size the clouds are traced at: 'quarterToHalf' a quarter of the view rebuilt at half, then
      *  enlarged; 'half' half of the view, then enlarged; 'quarterToFull' a quarter rebuilt at the
      *  full size, where a cloud cannot hide behind an opaque mesh; 'full' the full size, with
      *  nothing rebuilt. Takes one of 'quarterToHalf', 'half', 'quarterToFull', 'full'.
-     *  @defaultValue 'quarterToHalf' */
+     *  @defaultValue "quarterToHalf" */
     cloudTraceSize: choice('cloudTraceSize', 'quarterToHalf', CLOUD_TRACE_SIZES),
     /** Whether the clouds are traced into a target of their own, at the size cloudTraceSize says,
      *  and laid over the scene. @defaultValue true */
@@ -308,7 +308,7 @@ const CLOUD_TARGET_RULES = /* @__PURE__ */ (() =>
     /** The way the traced clouds are laid over the scene: 'bilinear'; 'bilinearJitter';
      *  'nearestDepth', the nearest with a depth test; 'bilinearJitterClosest', with a jitter
      *  keeping the closest; 'bilateral'. Takes one of 'bilinear', 'bilinearJitter', 'nearestDepth',
-     *  'bilinearJitterClosest', 'bilateral'. @defaultValue 'bilateral' */
+     *  'bilinearJitterClosest', 'bilateral'. @defaultValue "bilateral" */
     cloudUpsampling: choice('cloudUpsampling', 'bilateral', CLOUD_UPSAMPLINGS),
     /** Size of the clouds' target, read from 0.1 to 1 (a value beyond is read as the nearer end);
      *  read only with a cloudTraceSize of 'quarterToFull'. @defaultValue 1 */

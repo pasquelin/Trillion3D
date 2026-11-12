@@ -158,7 +158,7 @@ export const FILM_RULES = /* @__PURE__ */ (() =>
     chromaticAberrationStartOffset: number('chromaticAberrationStartOffset', 0, [0, 1]),
     /** The colour fringe's quality: 'off' draws no fringe whatever its intensity, 'high' (default)
      *  reads three samples a pixel. Takes one of 'off', 'high', true or false. @defaultValue
-     *  'high' */
+     *  "high" */
     chromaticAberrationQuality: choice('chromaticAberrationQuality', 'high', FRINGE_LEVELS),
     /** Caps the colour fringe: -1 (default) leaves its intensity as it is, 0 or more caps it there,
      *  -2 forces an extreme one, 5, to look at the fringe. Takes a number of at least -2.
@@ -166,7 +166,7 @@ export const FILM_RULES = /* @__PURE__ */ (() =>
     chromaticAberrationMax: number('chromaticAberrationMax', -1, atLeast(-2)),
     /** The shape of the vignette's falloff: 'cosineFourthLaw' (default), the law of a lens, or
      *  'oval', whose edge is vignetteSizeX and vignetteSizeY and whose fall is vignetteSoftness.
-     *  Takes one of 'cosineFourthLaw', 'oval'. @defaultValue 'cosineFourthLaw' */
+     *  Takes one of 'cosineFourthLaw', 'oval'. @defaultValue "cosineFourthLaw" */
     vignetteType: choice('vignetteType', 'cosineFourthLaw', VIGNETTE_TYPES),
     /** The red of the colour the vignette darkens toward (default 0, black). Takes a finite number
      *  of at least 0. @defaultValue 0 */
@@ -220,7 +220,7 @@ export const FILM_RULES = /* @__PURE__ */ (() =>
     primitiveAlphaHoldout: flag('primitiveAlphaHoldout', false),
     /** Where the accumulated holdout is laid over the image's alpha: 'beforeDepthOfField'
      *  (default), with the translucent layers, or 'afterDepthOfField', with the post stages. Takes
-     *  one of 'beforeDepthOfField', 'afterDepthOfField'. @defaultValue 'beforeDepthOfField' */
+     *  one of 'beforeDepthOfField', 'afterDepthOfField'. @defaultValue "beforeDepthOfField" */
     translucencyHoldoutLocation: choice(
       'translucencyHoldoutLocation',
       'beforeDepthOfField',

@@ -112,7 +112,7 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
     sampledLightsDirectional: flag('sampledLightsDirectional', false),
     /** How a light that names no shadow method is shadowed by the sampled lighting: 'rayTracing'
      *  (the default), traced rays, or 'virtualShadowMap', the virtual shadow maps. Takes one of
-     *  'rayTracing', 'virtualShadowMap'. @defaultValue 'rayTracing' */
+     *  'rayTracing', 'virtualShadowMap'. @defaultValue "rayTracing" */
     sampledLightsShadowMethod: choiceSetting(
       'sampledLightsShadowMethod',
       'rayTracing',

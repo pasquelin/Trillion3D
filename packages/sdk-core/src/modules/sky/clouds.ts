@@ -62,7 +62,7 @@ export const CLOUD_RULES = /* @__PURE__ */ (() =>
      *  Takes a finite number of at least 0. @defaultValue 0 */
     nearestStartKm: nonNegative('nearestStartKm', 0),
     /** Where the longest path traced is measured from: 'layerEntry', where the ray enters the
-     *  layer, or 'eye'. Takes one of 'layerEntry', 'eye'. @defaultValue 'layerEntry' */
+     *  layer, or 'eye'. Takes one of 'layerEntry', 'eye'. @defaultValue "layerEntry" */
     marchLengthFrom: choice('marchLengthFrom', 'layerEntry', TRACING_MODES),
     /** Longest path in kilometres a ray is traced over, from 0.1. Takes a number of at least 0.1.
      *  @defaultValue 50 */

@@ -42,7 +42,7 @@ export const SHADING_RULES = /* @__PURE__ */ (() =>
     /** How the material pass bins each material's pixels before shading them: 'auto' as the
      *  material's shading asks (by pixel for every material of the engine, whose gradients are its
      *  triangles' own), 'pixel' every pixel alone, 'quad' every pixel with its 2 × 2 quad. Takes
-     *  one of 'auto', 'pixel', 'quad'. @defaultValue 'auto' */
+     *  one of 'auto', 'pixel', 'quad'. @defaultValue "auto" */
     shadeBinningMode: choice('shadeBinningMode', 'auto', SHADE_BINNING_MODES),
     /** Whether the eye shading model lights its iris by an iris normal of its own: true, the
      *  graph's clearCoatBottomNormal output (the surface's normal where it is not wired) is the

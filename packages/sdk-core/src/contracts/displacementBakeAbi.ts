@@ -64,7 +64,7 @@ export const DISPLACEMENT_BAKE_RULES = /* @__PURE__ */ (() =>
     /** How the tessellation shares the vertex it adds on an edge: seams, one for the triangles on
      *  both sides unless a material or a texture coordinate differs across the edge, where each
      *  side has its own; always-duplicate, one a side whatever the edge (default seams). Takes one
-     *  of 'seams', 'always-duplicate'. @defaultValue 'seams' */
+     *  of 'seams', 'always-duplicate'. @defaultValue "seams" */
     displacementEdgeSplit: choiceSetting(
       'displacementEdgeSplit',
       'seams',

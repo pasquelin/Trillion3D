@@ -54,7 +54,7 @@ export const AMBIENT_OCCLUSION_HORIZON_RULES = /* @__PURE__ */ (() =>
      *  one to three resolutions and counts what rises above the surface; 'horizon' searches, along
      *  a few directions in the image, the highest horizon each side of the pixel, integrates the
      *  sky that is left against the normal, and filters the result in space and in time. Takes one
-     *  of 'disc', 'horizon'. @defaultValue 'disc' */
+     *  of 'disc', 'horizon'. @defaultValue "disc" */
     ambientOcclusionMethod: choice('ambientOcclusionMethod', 'disc', AMBIENT_OCCLUSION_METHODS),
     /** Whether the horizon method reads the surfaces' own normals rather than the normals the depth
      *  gives; false by default. @defaultValue false */

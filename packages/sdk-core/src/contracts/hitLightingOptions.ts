@@ -67,7 +67,7 @@ export const HIT_LIGHTING_RULES = /* @__PURE__ */ rulesOf({
    *  and 'hitLightingForReflections' light every hit of the reflections where it stands;
    *  'hitLighting' alone lights the hits of the screen probes' rays and of the radiance cache's
    *  rays the same way (the other two keep the surface cache for them). Takes one of
-   *  'surfaceCache', 'hitLighting', 'hitLightingForReflections'. @defaultValue 'surfaceCache' */
+   *  'surfaceCache', 'hitLighting', 'hitLightingForReflections'. @defaultValue "surfaceCache" */
   hardwareRayTracingLightingMode: choice(
     'hardwareRayTracingLightingMode',
     'surfaceCache',
@@ -85,7 +85,7 @@ export const HIT_LIGHTING_RULES = /* @__PURE__ */ rulesOf({
   ),
   /** 'off', 'hard' (a shadow ray to the light's centre) or 'soft' (the default: a ray to a point of
    *  its source) for the lights evaluated at the hit. Takes one of 'off', 'hard', 'soft', true or
-   *  false. @defaultValue 'soft' */
+   *  false. @defaultValue "soft" */
   hardwareRayTracingHitLightingShadowMode: choice(
     'hardwareRayTracingHitLightingShadowMode',
     'soft',
@@ -94,7 +94,7 @@ export const HIT_LIGHTING_RULES = /* @__PURE__ */ rulesOf({
   /** The sky light's unshadowed irradiance at the hit in place of the surface cache's indirect
    *  light: 'off', 'on', or 'standalone' (the default: on only without surface-cache indirect
    *  lighting, so never in this engine). Takes one of 'off', 'on', 'standalone', true or false.
-   *  @defaultValue 'standalone' */
+   *  @defaultValue "standalone" */
   hardwareRayTracingHitLightingSkylight: choice(
     'hardwareRayTracingHitLightingSkylight',
     'standalone',
@@ -113,7 +113,7 @@ export const HIT_LIGHTING_RULES = /* @__PURE__ */ rulesOf({
   /** 'opaque' (every surface blocks), 'masked' (the default: masked surfaces are cut by their
    *  alpha) or 'fractional' (masked surfaces are cut, translucent ones let through the share their
    *  coverage leaves) for the shadow rays of the hit lighting. Takes one of 'opaque', 'masked',
-   *  'fractional'. @defaultValue 'masked' */
+   *  'fractional'. @defaultValue "masked" */
   hardwareRayTracingHitLightingShadowTranslucencyMode: choice(
     'hardwareRayTracingHitLightingShadowTranslucencyMode',
     'masked',

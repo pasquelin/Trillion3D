@@ -66,7 +66,7 @@ export const LIGHT_FUNCTION_RULES = /* @__PURE__ */ (() =>
      *  to 2147483647. @defaultValue -1 */
     lightFunctionMaxLights: integer('lightFunctionMaxLights', -1, [-1, INT32_RANGE[1]]),
     /** What an atlas texel holds: 'grey', the default, the mean of the colour, one channel;
-     *  'colour', the three channels. Takes one of 'grey', 'colour'. @defaultValue 'grey' */
+     *  'colour', the three channels. Takes one of 'grey', 'colour'. @defaultValue "grey" */
     lightFunctionFormat: choice('lightFunctionFormat', 'grey', LIGHT_FUNCTION_FORMATS),
     /** Whether the lighting of the opaque image and the translucency volume's injection read the
      *  atlas (diffuse and specular alike); true by default. @defaultValue true */

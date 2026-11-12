@@ -267,7 +267,7 @@ const visibilityRules = () =>
     hairVisibilityCoverageMapping: flag('hairVisibilityCoverageMapping', false),
     /** How a pixel of strands takes its velocity from the velocity of its samples (closest, average
      *  or max): the nearest sample's, the mean of the samples', or the largest of them; closest by
-     *  default. Takes one of 'closest', 'average', 'max'. @defaultValue 'closest' */
+     *  default. Takes one of 'closest', 'average', 'max'. @defaultValue "closest" */
     hairVelocityType: choice('hairVelocityType', 'closest', VELOCITY_TYPES),
     /** Velocity, from 0 to 512, in the reference's pixel unit (a quarter pixel at 1: the unit is
      *  one half over the smaller side of the image in the screen's -1 to 1 span), above which a
@@ -296,7 +296,7 @@ const visibilityRules = () =>
      *  'afterSeparateTranslucent' and 'afterTranslucentBeforeDepthOfField' after them too (the
      *  separate translucency is composed after the depth of field). Takes one of
      *  'afterTranslucent', 'beforeTranslucent', 'afterSeparateTranslucent',
-     *  'afterTranslucentBeforeDepthOfField'. @defaultValue 'afterTranslucent' */
+     *  'afterTranslucentBeforeDepthOfField'. @defaultValue "afterTranslucent" */
     hairStrandsComposition: choice('hairStrandsComposition', 'afterTranslucent', COMPOSITIONS),
     /** Whether the surfaces the strands cover cast contact shadows; true by default. @defaultValue
      *  true */
@@ -413,7 +413,7 @@ const volumeRules = () =>
      *  when the world is lit by probes; 'adhoc' the reflected direction and the fibre's multiple
      *  scattering gathered from the cache or the sky, the hair on the way counted in the voxels;
      *  'uniform' directions spread evenly over the sphere, each weighed by the fibre's response and
-     *  the voxels' visibility. Takes one of 'sh', 'adhoc', 'uniform'. @defaultValue 'sh' */
+     *  the voxels' visibility. Takes one of 'sh', 'adhoc', 'uniform'. @defaultValue "sh" */
     hairEnvironmentIntegration: choice(
       'hairEnvironmentIntegration',
       'sh',
@@ -579,7 +579,7 @@ const lightRules = () =>
     hairVoxelInjectOpaqueMarkCount: count('hairVoxelInjectOpaqueMarkCount', 6, 0),
     /** How the voxelization and the march are jittered: 'randomized' (default) a different offset
      *  each image, 'none' no offset, 'constant' the same offset every image. Takes one of
-     *  'randomized', 'none', 'constant'. @defaultValue 'randomized' */
+     *  'randomized', 'none', 'constant'. @defaultValue "randomized" */
     hairVoxelJitter: choice('hairVoxelJitter', 'randomized', VOXEL_JITTERS),
     /** Rays, a whole number from 1 to 16, that a pixel of the strands casts toward a light through
      *  its shadow map (1 by default); never more than the light casts. Takes a whole number from 1
@@ -623,7 +623,7 @@ const debugRules = () =>
     hairDeepShadowDebugShadowBounds: flag('hairDeepShadowDebugShadowBounds', false),
     /** How the view hair-voxels-density marches the volume: 'linear' (default) a voxel a step,
      *  'mip' through the levels of the pages. Takes one of 'linear', 'mip'. @defaultValue
-     *  'linear' */
+     *  "linear" */
     hairVoxelDebugTraversal: choice('hairVoxelDebugTraversal', 'linear', VOXEL_DEBUG_TRAVERSALS),
     /** Whether the view hair-voxels-density draws the strands' count along each pixel's ray, from
      *  green to red; true by default. @defaultValue true */

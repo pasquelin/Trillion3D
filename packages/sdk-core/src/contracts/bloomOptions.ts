@@ -59,7 +59,7 @@ export interface BloomLevelOptions {
 /** What a page may pass to `effect.bloom`. */
 export interface BloomOptions {
   /** How the glow is made: `'gaussian'` or `'convolution'`. Takes one of 'gaussian', 'convolution'.
-   *  @defaultValue 'gaussian' */
+   *  @defaultValue "gaussian" */
   method?: BloomMethod
   /** Multiplier of the whole glow, 0 or more; 0 is off, 1 adds the glow at the tints' own strength.
    *  Takes a finite number of at least 0. @defaultValue 0.675 */
@@ -133,7 +133,7 @@ export const BLOOM_LEVEL_COUNT = 6
 export const BLOOM_PASS_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** How the glow is made: `'gaussian'` or `'convolution'`. Takes one of 'gaussian',
-     *  'convolution'. @defaultValue 'gaussian' */
+     *  'convolution'. @defaultValue "gaussian" */
     method: choiceSetting('method', 'gaussian', BLOOM_METHODS),
     /** Multiplier of the whole glow, 0 or more; 0 is off, 1 adds the glow at the tints' own
      *  strength. Takes a finite number of at least 0. @defaultValue 0.675 */

@@ -56,7 +56,7 @@ export const BLOOM_RULES = /* @__PURE__ */ (() =>
     /** The quality of the bloom, which fixes how many of the six Gaussian levels draw, the widest
      *  first: off draws no bloom of either method, lowest and low the three widest, medium four,
      *  high five, highest all six, the default. Takes one of 'off', 'lowest', 'low', 'medium',
-     *  'high', 'highest', true or false. @defaultValue 'highest' */
+     *  'high', 'highest', true or false. @defaultValue "highest" */
     bloomQuality: choice('bloomQuality', 'highest', BLOOM_QUALITY_LEVELS),
     /** A bright centre given to the Gaussian blur, from 0 (the plain blur, the default) to 1 and
      *  over (each pass keeps its centre texel and blurs nothing): above 0 both passes, a cross of

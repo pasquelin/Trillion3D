@@ -645,7 +645,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
     shadowShowClipmapStats: integer('shadowShowClipmapStats', -1, [-1, INT32_RANGE[1]]),
     /** Which sections of the virtual shadow maps' statistics are written over the image: the empty
      *  string (the default) none; 'all' or '1' every section; 'basic' the basic ones; else section
-     *  names separated by commas, case ignored. @defaultValue '' */
+     *  names separated by commas, case ignored. @defaultValue "" */
     shadowShowStats: text('shadowShowStats', ''),
     /** Where the virtual shadow map views (the diagnostic modes 'virtual-shadow-map-shadow-factor',
      *  '…-clipmap-or-mip', '…-virtual-page', '…-cached-page', '…-ray-count', '…-general-debug',
@@ -661,7 +661,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
     /** Which light the virtual shadow map views show, by its name: the empty string (the default)
      *  all the lights that cast, their colours added; else the light whose name is exactly that,
      *  or, failing one, the first whose name contains it, shown alone and with the full colours.
-     *  @defaultValue '' */
+     *  @defaultValue "" */
     shadowVisualizeLightName: text('shadowVisualizeLightName', ''),
     /** How bright the overdraw view ('virtual-shadow-map-overdraw') shows each draw of a texel, as
      *  a percentage (15, the default; 0 to 100): a texel drawn n times is coloured by 1 - 2^(-n x

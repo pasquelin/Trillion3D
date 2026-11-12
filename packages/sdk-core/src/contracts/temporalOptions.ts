@@ -120,18 +120,18 @@ export const TEMPORAL_RULES = /* @__PURE__ */ (() =>
     /** Whether the temporal anti-aliasing keeps older frames to bring a pixel's detail back after a
      *  disocclusion: 'level' (the default) as the level of temporalAntialiasing says (medium and
      *  above), 'on' or 'off' whatever the level. Takes one of 'level', 'on', 'off'. @defaultValue
-     *  'level' */
+     *  "level" */
     temporalResurrection: choice('temporalResurrection', 'level', FOLLOWS_LEVEL),
     /** Whether the temporal anti-aliasing reprojects its history by a field — a vector, its
      *  jacobian and a boundary — rather than by the dilated vector alone, so a fast geometric edge
      *  is not extruded: 'level' (the default) as the level of temporalAntialiasing says (high and
      *  above), 'on' or 'off' whatever the level. Takes one of 'level', 'on', 'off'. @defaultValue
-     *  'level' */
+     *  "level" */
     temporalReprojectionField: choice('temporalReprojectionField', 'level', FOLLOWS_LEVEL),
     /** Whether the temporal anti-aliasing widens its shading rejection by the flicker measure, so a
      *  texel that oscillates is let ghost to steady the image: 'level' (the default) as the level
      *  of temporalAntialiasing says (high and above), 'on' or 'off' whatever the level. Takes one
-     *  of 'level', 'on', 'off'. @defaultValue 'level' */
+     *  of 'level', 'on', 'off'. @defaultValue "level" */
     temporalShadingRejectionFlickering: choice(
       'temporalShadingRejectionFlickering',
       'level',
@@ -141,7 +141,7 @@ export const TEMPORAL_RULES = /* @__PURE__ */ (() =>
      *  is steadier and controls the rejection better but ghosts more; 'responsive' widens the clamp
      *  by the blur of the lesser total variation of the input's change and of the input, so it
      *  rejects less and ghosts less, with blockier artifacts. Takes one of 'responsive',
-     *  'stability'. @defaultValue 'stability' */
+     *  'stability'. @defaultValue "stability" */
     temporalShadingRejectionMode: choice(
       'temporalShadingRejectionMode',
       'stability',
@@ -284,7 +284,7 @@ export const TEMPORAL_RULES = /* @__PURE__ */ (() =>
      *  two-sided foliage alone, 'foliageAndHair' it and the hair, 'all' every lit surface,
      *  'varying' (the default) every lit surface, the foliage relaxed with the dilation and the
      *  other surfaces by their edge alone. Takes one of 'foliage', 'foliageAndHair', 'all',
-     *  'varying'. @defaultValue 'varying' */
+     *  'varying'. @defaultValue "varying" */
     temporalThinGeometryShadingRange: choice(
       'temporalThinGeometryShadingRange',
       'varying',
@@ -299,7 +299,7 @@ export const TEMPORAL_RULES = /* @__PURE__ */ (() =>
      *  sample of the four pixels a texel covers, and the chain's own pass only where neither draws;
      *  'high' has the chain's own pass draw it from the image, four filtered samples of the 4 × 4
      *  pixels around a texel, which keeps a bright pixel steadier as it moves, at the cost of that
-     *  pass. Takes one of 'low', 'high'. @defaultValue 'low' */
+     *  pass. Takes one of 'low', 'high'. @defaultValue "low" */
     temporalDownsampleQuality: choice('temporalDownsampleQuality', 'low', ['low', 'high']),
   }))()
 /** The temporal pass setting `field` of a runtime's context (`contextReader`): its default where the

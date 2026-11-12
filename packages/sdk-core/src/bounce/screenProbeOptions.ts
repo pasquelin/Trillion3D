@@ -150,7 +150,7 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     /** How a pixel gets its indirect light: from probes placed on the screen, one a tile of pixels,
      *  each tracing the screen, then the scene, then the world's bounce probes, filtered in space
      *  and time. Takes one of 'off', 'high', 'ultra', 'cinematic', true or false. @defaultValue
-     *  'ultra' */
+     *  "ultra" */
     screenProbes: choice('screenProbes', DEFAULT_SCREEN_PROBE_LEVEL, SCREEN_PROBE_LEVELS),
     /** Scale on the screen probes' rays and tiles: the rays along a probe's side follow its square
      *  root (powers of two, clamped to 4 to 16); from 6 the tiles are halved, from 4 the jitter of
@@ -362,7 +362,7 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     /** How a probe keeps its irradiance: 'level' the level's row, 'sh3' spherical harmonics,
      *  'octahedral' an octahedral map; an occlusion applied during the integration with the bent
      *  normal always takes the harmonics. Takes one of 'level', 'sh3', 'octahedral'. @defaultValue
-     *  'level' */
+     *  "level" */
     screenProbeIrradianceFormat: choice(
       'screenProbeIrradianceFormat',
       'level',
@@ -829,7 +829,7 @@ const RADIANCE_CACHE_RULES = /* @__PURE__ */ (() =>
      *  traced at twice the resolution, and again at four times within the supersample distance),
      *  half the side where no screen probe's pixels reach the probe; full, the whole side for every
      *  probe; half, half the side; supersampled, twice the side, averaged down. Takes one of
-     *  'automatic', 'half', 'full', 'supersampled'. @defaultValue 'automatic' */
+     *  'automatic', 'half', 'full', 'supersampled'. @defaultValue "automatic" */
     screenProbeRadianceCacheTraceTiles: choice(
       'screenProbeRadianceCacheTraceTiles',
       'automatic',
@@ -1055,7 +1055,7 @@ const IRRADIANCE_FIELD_RULES = /* @__PURE__ */ (() =>
      *  one ray a tile of pixels through the scene's triangles whose hit is kept in a reservoir
      *  resampled in time and space and upsampled to the pixels: needs the scene traces and their
      *  hardware ray tracing. Takes one of 'screenProbes', 'irradianceField', 'reservoirs'.
-     *  @defaultValue 'screenProbes' */
+     *  @defaultValue "screenProbes" */
     finalGatherMethod: choice('finalGatherMethod', 'screenProbes', FINAL_GATHER_METHODS),
     /** The levels of probes of the irradiance field, from 1 (4 by default); each is wider than the
      *  one before by irradianceFieldClipmapDistributionBase. Takes a whole number from 1 to 6.
@@ -1146,7 +1146,7 @@ const IRRADIANCE_FIELD_RULES = /* @__PURE__ */ (() =>
      *  the best of 64 places within a quarter of a cell round a probe that stands within a
      *  twentieth of a cell of a surface of the global distance field; none, probes stay on their
      *  cell's centre. Takes one of 'none', 'gbuffer', 'globalDistanceField'. @defaultValue
-     *  'gbuffer' */
+     *  "gbuffer" */
     radianceCacheIrradianceProbeOffsetMode: choice(
       'radianceCacheIrradianceProbeOffsetMode',
       'gbuffer',
@@ -1243,7 +1243,7 @@ const RESERVOIR_GATHER_RULES = /* @__PURE__ */ (() =>
      *  them, 'jitteredBilinear' a bilinear read at a jittered place that falls back to the
      *  unjittered one, 'passthrough' the nearest reservoir alone (for debugging; it computes no
      *  variance, so the bilateral filter blurs only the disocclusions the accumulation finds).
-     *  Takes one of 'jitteredBilinear', 'spiral', 'passthrough'. @defaultValue 'spiral' */
+     *  Takes one of 'jitteredBilinear', 'spiral', 'passthrough'. @defaultValue "spiral" */
     reservoirGatherUpsampleMethod: choice(
       'reservoirGatherUpsampleMethod',
       'spiral',

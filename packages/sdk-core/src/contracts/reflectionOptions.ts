@@ -193,7 +193,7 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
      *  surface reads the world's probes alone, and the quality preset 'smooth' writes it,
      *  'balanced' and 'fine' write high; the preset 'cinematic' writes cinematic. true is the
      *  default level, false is off. Takes one of 'off', 'medium', 'high', 'ultra', 'cinematic',
-     *  true or false. @defaultValue 'ultra' */
+     *  true or false. @defaultValue "ultra" */
     reflectionQuality: choice('reflectionQuality', DEFAULT_REFLECTION_LEVEL, REFLECTION_LEVELS),
     /** Whether a reflected ray first looks at what the screen shows (on by default): it marches the
      *  depth the image drew and reads the last lit image where it meets a surface. @defaultValue

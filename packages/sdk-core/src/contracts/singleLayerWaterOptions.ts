@@ -87,7 +87,7 @@ export const SINGLE_LAYER_WATER_RULES = /* @__PURE__ */ (() =>
      *  the rest of the scene reflects, always on the water; 'disabled', no reflection; 'captures',
      *  the reflection captures and the sky only; 'screenSpace', the screen march and the captures,
      *  no scene ray. Takes one of 'enabled', 'disabled', 'captures', 'screenSpace'. @defaultValue
-     *  'enabled' */
+     *  "enabled" */
     singleLayerWaterReflection: choice('singleLayerWaterReflection', 'enabled', WATER_REFLECTIONS),
     /** Times fewer pixels a side (1 or 2) the water reflections are traced at; 1 by default. Takes
      *  a whole number from 1 to 2. @defaultValue 1 */
@@ -158,7 +158,7 @@ export const SINGLE_LAYER_WATER_RULES = /* @__PURE__ */ (() =>
      *  a pixel: 'depthPrepass' (the default) right after the water's depth is drawn (without the
      *  depth pass, with the shading), 'basePass' with the shading, 'none' never, the pixel then
      *  moving as the surface behind it. Takes one of 'depthPrepass', 'none', 'basePass'.
-     *  @defaultValue 'depthPrepass' */
+     *  @defaultValue "depthPrepass" */
     singleLayerWaterVelocityOutputPass: choice(
       'singleLayerWaterVelocityOutputPass',
       'depthPrepass',
