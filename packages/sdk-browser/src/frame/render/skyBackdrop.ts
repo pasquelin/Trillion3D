@@ -221,18 +221,18 @@ export function followSkyBackdrop(
   return state.shown
 }
 
-/** Whether the backdrop shown moved past what the device holds of it — one being built beside it,
- *  its texture written, its pass's program compiling —: a quiet view is drawn on until it caught up;
- *  never for a picture barred, which shows nothing, nor for one that loads, whose write as it lands
- *  asks the image, nor for a program refused. The sky light's own pace is its capture's
- *  (`skyCaptureOwed`). */
+/** Whether the backdrop shown moved past what the device holds of it — one built beside it, its
+ *  texture written, its pass's program not yet drawn with (compiling, or landed since the last
+ *  image) —: a quiet view is drawn on until it caught up; never for a picture barred, nor one that
+ *  loads (its landing asks the image), nor a program refused. The light's pace: `skyCaptureOwed`. */
 export function skyBackdropPending(rt: WebgpuPagesRuntime) {
   const state = states.get(rt),
     part = state?.part
   if (!part || !backdropShown(part) || marks(state.barred, part.map)) return false
   if (state.loading === part.map) return false
   const { held } = state
-  return !held || !quiet(state, held, part.map) || backdropPass(state.device).pending
+  if (!held || !quiet(state, held, part.map)) return true
+  return !state.shown && !backdropPass(state.device).refused
 }
 
 /** Whether the sky module shows a backdrop: its light's programs are asked as soon as it appears,
