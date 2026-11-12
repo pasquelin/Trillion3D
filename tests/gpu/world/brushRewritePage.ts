@@ -9,6 +9,7 @@ import { Box3 } from '../../../packages/sdk-core/src/world/math/box3.ts'
 import { Vector3 } from '../../../packages/sdk-core/src/world/math/vector3.ts'
 import type { Mesh } from '../../../packages/sdk-core/src/world/object/mesh.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import {
   drawnFromIn,
   lastFrameOf,
@@ -161,7 +162,7 @@ export async function play(
     step(at)
     reds.push(await drawn(world))
     seats.note(at)
-    const after = at - Math.max(-1, ...seats.at.flat())
+    const after = at - Math.max(-1, maxOf(seats.at.flat()))
     if (at + 1 >= least && (!done || (done(seats.at, seats.refinedAt) && after >= PLAY_AFTER)))
       break
   }
