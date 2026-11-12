@@ -19,7 +19,8 @@ import { resolve } from 'node:path'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import type { GlassKind, GlassReading } from './glassPage.ts'
 import type { FrontReading } from './glassTraced.ts'
-import { aloneSplit, darkPattern } from './glassAlone.ts'
+import { aloneSplit, darkPattern, explained } from './glassAlone.ts'
+import { writeFileSync } from 'node:fs'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import {
@@ -54,34 +55,6 @@ const variance = (x: number[], m = mean(x)) => mean(x.map((v) => (v - m) ** 2))
 
 /** The share of a reading's variance (`signal`) its noise's variance (`noise`) leaves, at least zero. */
 const kept = (signal: number, noise: number) => Math.max(0, 1 - noise / (signal || 1))
-
-/** The share of the variance of `y` that `a·u + b·v + c` explains, by least squares (R²). */
-function explained(y: number[], u: number[], v: number[]) {
-  const rows = y.map((_, k) => [u[k], v[k], 1])
-  const normal = [0, 1, 2].map((i) =>
-    [0, 1, 2].map((j) => rows.reduce((s, r) => s + r[i] * r[j], 0)),
-  )
-  const rhs = [0, 1, 2].map((i) => rows.reduce((s, r, k) => s + r[i] * y[k], 0))
-  // Gauss–Jordan on the 3 × 3 normal equations.
-  for (let i = 0; i < 3; i++) {
-    const pivot = normal[i][i] || 1e-12
-    for (let j = 0; j < 3; j++)
-      if (j !== i) {
-        const f = normal[j][i] / pivot
-        for (let k = 0; k < 3; k++) normal[j][k] -= f * normal[i][k]
-        rhs[j] -= f * rhs[i]
-      }
-  }
-  const [a, b, c] = rhs.map((value, i) => value / (normal[i][i] || 1e-12))
-  const average = mean(y)
-  let residual = 0,
-    total = 0
-  y.forEach((value, k) => {
-    residual += (value - (a * u[k] + b * v[k] + c)) ** 2
-    total += (value - average) ** 2
-  })
-  return 1 - residual / (total || 1)
-}
 
 /** What a claim correlates: a change at the pairs' pixels (`here`) and where each one's ray meets (`there`), three channels a pixel. */
 type Changes = { here: number[]; there: number[] }
@@ -295,5 +268,10 @@ for (const kind of KINDS)
       resolve(import.meta.dirname, 'glassPage.ts'),
       'reflectionGlass',
     )) as typeof import('./glassPage.ts')
-    checkGlass(await runOnDawn(page.run, kind))
+    const result = await runOnDawn(page.run, kind)
+    // `TRILLION3D_DUMP=<prefix>`: what the whole scene's device and B alone's held, a file a kind, for the replay on the CPU
+    // (`glassReplay.test.ts`); the proof's line keeps only its readings.
+    const prefix = process.env.TRILLION3D_DUMP
+    if (prefix) writeFileSync(`${prefix}-${kind}.json`, JSON.stringify(result.dump ?? null))
+    checkGlass(result)
   })
