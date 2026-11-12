@@ -7,22 +7,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import {
-  EVENT,
-  EVENT_WORDS,
-  MOTION,
-  OP,
-  POSE_WORDS,
-  SHAPE,
-} from '../../../../sdk-core/src/physics/layout.ts'
+import { EVENT, MOTION, OP, SHAPE } from '../../../../sdk-core/src/physics/layout.ts'
 import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import type { PhysicsOption } from '../../../../sdk-core/src/physics/options.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { eventsAt, resultWords, type ToPhysics } from '../protocol.ts'
-import { idleTick, poseRecord } from '../worker.fixture.ts'
+import type { ToPhysics } from '../protocol.ts'
+import { poseRecord } from '../worker.fixture.ts'
 import { liveOptions } from './liveOptions.fixture.ts'
 
 type World = Awaited<ReturnType<typeof liveOptions>>
@@ -58,16 +51,6 @@ function addOf(world: World, id: number) {
   return { words: words.subarray(at), floats }
 }
 
-/** A tick of `world`'s worker of no step: its pose `records`, then its contact `events`. */
-function tick(world: World, records: Uint32Array[], events: number[][] = []) {
-  const { budget } = world.physics
-  const words = new Uint32Array(resultWords(budget))
-  records.forEach((record, r) => words.set(record, r * POSE_WORDS))
-  events.forEach((event, e) => words.set(event, eventsAt(budget) + e * EVENT_WORDS))
-  const counts = { poses: records.length, events: events.length }
-  world.workers.at(-1)!.onmessage({ data: { ...idleTick, buffer: words.buffer, ...counts } })
-}
-
 test('a group whose body declares its shape is one body, as a mesh is: made of that box and mass, its pieces posed with it, its contacts heard; cleared, let go; set again in the scene, made again', async () => {
   const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
   try {
@@ -86,12 +69,12 @@ test('a group whose body declares its shape is one body, as a mesh is: made of t
     assert.deepEqual([...add.floats.subarray(13, 17)], [0.02, 0.07, 0.1, 0.9].map(Math.fround))
     assert.equal(add.floats[7], 2, 'made where it stands')
     // Where its body is, the group is drawn, and its pieces with it.
-    tick(world, [poseRecord(id, [0, 0.5, 0, 0, 0, 0, 1])])
+    world.tick([poseRecord(id, [0, 0.5, 0, 0, 0, 0, 1])])
     world.frame(1 / 60)
     slide.updateWorldMatrix(true, false)
     assert.equal(group.position.y, 0.5)
     assert.ok(Math.abs(slide.matrixWorld.elements[13] - 0.57) < 1e-6, 'its slide carried')
-    tick(world, [], [[EVENT.begin, id, session.engineIdOf(crate)]])
+    world.tick([], [[EVENT.begin, id, session.engineIdOf(crate)]])
     group.physics = null
     world.frame(1 / 60)
     assert.deepEqual(heard, ['enter true', 'leave true'], 'its handlers hear its contacts')

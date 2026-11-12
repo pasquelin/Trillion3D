@@ -1,7 +1,7 @@
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import type { PhysicsHost } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { physicsMatterOf } from '../../../../sdk-core/src/physics/matter.ts'
-import { flagsOf } from '../bodies/bodies.ts'
+import { physicsFlags } from '../bodies/bodies.ts'
 import type { Bodied } from '../bodies/bodied.ts'
 import type { createPendingPushes } from './sessionPushes.ts'
 
@@ -64,8 +64,9 @@ export function createSessionHost(
       invalidate()
     },
     flagged(body) {
+      // The body's own flags: its mesh may hold no physics since, or another not made yet.
       const mesh = meshes()[body._index]
-      if (mesh) writer.flags(body._index, flagsOf(mesh))
+      if (mesh) writer.flags(body._index, physicsFlags(body, mesh.visible))
       invalidate()
     },
     heightField(body, what, region) {

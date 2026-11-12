@@ -36,9 +36,10 @@ function bodiesOf(capacity: number) {
 /** A frame drawn on the newest states (`along` 1), with no worker to wait for. */
 const ON_NEWEST = 1
 
-/** One mesh in slot 0 at generation 0, as a tick's records name it. */
+/** One mesh in slot 0 at generation 0, as a tick's records name it, made with its physics. */
 const lone = (mesh: Bodied) => ({
   ...{ meshes: [mesh], nested: new Map(), generation: new Uint8Array(1) },
+  slots: { physicsAt: () => mesh.physics },
   retire() {},
 })
 

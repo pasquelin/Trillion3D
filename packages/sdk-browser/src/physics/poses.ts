@@ -8,6 +8,7 @@ import {
 import { PHYSICS_STEP } from '../../../sdk-core/src/physics/options.ts'
 import { slerpArc } from '../../../math/src/quaternion/quaternion.ts'
 import { sameRange } from '../../../math/src/matrix/matrixElements.ts'
+import type { ObjectPhysics } from '../../../sdk-core/src/physics/objectPhysics.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { Bodied } from './bodies/bodied.ts'
 import type { NodeMove } from './cooked/cookedBodies.ts'
@@ -17,11 +18,13 @@ import { beforesAt, keptBefore } from './protocol.ts'
 import { createTwoSteps, FROM } from './step/twoSteps.ts'
 import type { Pace } from './step/stepClock.ts'
 
-/** The bodies a tick's records name, by slot: meshes, moved compiled nodes, generations. */
+/** The bodies a tick's records name, by slot: meshes, moved compiled nodes, generations, and the
+ *  physics each mesh's body was made with (`slots.physicsAt`), whatever the mesh holds since. */
 export interface PosedBodies {
   readonly meshes: readonly (Bodied | null)[]
   readonly nested: ReadonlyMap<number, NodeMove>
   readonly generation: Uint8Array
+  readonly slots: { physicsAt(index: number): ObjectPhysics | null }
   retire(index: number): void
 }
 
@@ -90,17 +93,19 @@ const posedAt = (
   at: number,
 ) => sameRange(places, floats, 3, p, at + 1) && sameRange(turns, floats, 4, q, at + 4)
 
-/** A body new to its slot starts from its own pose, whatever the slot listed before it. */
+/** A body new to its slot starts from its own pose, whatever the slot listed before it;
+ *  decorative as the `physics` it was made with is — its mesh may hold none since, or another. */
 function bindSlot(
   store: PoseStore,
   index: number,
   g: number,
   mesh: Bodied | null | undefined,
   made: NodeMove | undefined,
+  physics: ObjectPhysics | null,
 ) {
   if (mesh) store.placer.bind(index, g, mesh)
   else if (made) store.placer.bindNode(index, g, made.node, made.scale)
-  store.decorative[index] = mesh?.physics.decorative ? 1 : 0
+  store.decorative[index] = physics?.decorative ? 1 : 0
 }
 
 /** The record's sleep, tick and velocities into the last step's state; whether it is asleep. */
@@ -162,7 +167,7 @@ function receiveRecord(
   // A body that left its slot, or a model's moving no node (`bodies/bodySlots.ts`), draws nothing.
   if (g !== (head >>> GENERATION_SHIFT) % GENERATIONS || !(mesh || made)) return 0
   const fresh = bound[index] !== g
-  if (fresh) bindSlot(store, index, g, mesh, made)
+  if (fresh) bindSlot(store, index, g, mesh, made, bodies.slots.physicsAt(index))
   const asleep = noteState(store, floats, at, head, index)
   if (asleep && store.decorative[index]) {
     place(index, floats, at + 1)
