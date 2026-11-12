@@ -1,7 +1,7 @@
 // A still view reads whether the sky light's capture owes it frames at every image
 // (`skyCaptureOwed`, `everyImage.ts`): whether a program started after the first image still
-// compiles walks only those still compiling — one landed is told once more, the image after it
-// landing drawn, then leaves the list with any refused — and makes nothing, so a view at rest walks
+// compiles walks only those still compiling — one landed or refused leaves the list, a landing told
+// once (`landed`), which the capture makes its own state — and makes nothing, so a view at rest walks
 // no pipeline and allocates nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -34,25 +34,31 @@ function program(device: GPUDevice) {
   return { made, state }
 }
 
-test('a program started after the first image is looked at while it compiles, told once more as it landed — the image after it is drawn —, then no more', () => {
+test('a program started after the first image is looked at while it compiles, its landing told once, then nothing is walked', () => {
   const { device } = gatedDevice()
   noteFirstImage(device)
   const { made, state } = program(device)
   assert.equal(made.compiling(), true, 'compiling: the view drawn on')
+  assert.equal(made.landed(), false, 'nothing landed yet')
   state.compiling = false
-  assert.equal(made.compiling(), true, 'landed between two images: the image after it is drawn')
-  assert.equal(made.compiling(), false, 'drawn: at rest')
+  assert.equal(made.compiling(), false, 'landed between two images: compiling no more')
+  assert.equal(made.landed(), true, 'its landing told to the caller, which makes it its state')
+  assert.equal(made.landed(), false, 'once')
   const read = state.reads
-  for (let image = 0; image < 100; image++) made.compiling()
+  for (let image = 0; image < 100; image++) {
+    made.compiling()
+    made.landed()
+  }
   assert.equal(state.reads, read, 'a still view walks no pipeline')
 })
 
-test('a program refused keeps no view drawn', () => {
+test('a program refused keeps no view drawn, and lands nothing', () => {
   const { device } = gatedDevice()
   noteFirstImage(device)
   const { made, state } = program(device)
   Object.assign(state, { compiling: false, refused: true })
   assert.equal(made.compiling(), false, 'refused: no image owed')
+  assert.equal(made.landed(), false, 'no cube to make with it')
 })
 
 test('whether a landed capture owes a still view frames is read with nothing made', async () => {
@@ -60,8 +66,7 @@ test('whether a landed capture owes a still view frames is read with nothing mad
   noteFirstImage(device)
   const capture = createSkyLightCapture(device, () => {}, DEFAULT_AIR_SHAPE, () => {})
   for (let tries = 0; tries < 5 && !capture.ready; tries++) await land()
-  assert.equal(capture.owed, true, 'landed: the image after it drawn')
-  assert.equal(capture.owed, false, 'at rest')
+  assert.equal(capture.owed, true, 'landed: owed until a cube made with its programs is whole')
   const least = leastHeapGrowth(() => void capture.owed)
   assert.ok(least < 50_000, `${least} bytes over ten thousand reads`)
   capture.dispose()
