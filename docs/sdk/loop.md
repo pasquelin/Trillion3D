@@ -3,16 +3,19 @@
 The world draws a frame on every display tick while the page shows. A hidden page, `maxFrameRate`
 and the frames' own cost space them: a scene the device cannot draw on every tick is begun every
 `s` ticks on average, `s` its frames' cost and 1 ms, on the whole ticks around it in the evenest
-order (2.25 ticks: 2, 2, 2, 3), as many images a second as the cost allows; where a frame begun a
-short interval after another would end past the ticks it is shown after — a cost in the upper part
-of its tick interval, or behind a CPU time that leaves its GPU time no room — each image is shown a
-tick later, a frame begun before the last image went on the canvas sending its work at that
-present, while the main view is the only view drawn; else the spacing is the whole ticks it fits.
-More than a tenth of two seconds of frames late slow it, in one step, to what the frames since the
-first late one fit, and a cost past what it holds slows it too, never past 50 ms; none late, it
-comes back as soon as the two seconds' mean cost fits a shorter one (the automatic swap interval of
-the reference's mobile frame pacer). Images withheld while the view loads pace nothing: the play is
-paced by its own cost from its first image. A paced image goes on the canvas `ceil(s) − 1` ticks
+order (2.25 ticks: 2, 2, 2, 3), each image shown a fixed number of ticks after its frame began.
+The pace takes the least spacing whose every image is shown on time at one delay: `ceil(s)` ticks
+on, or a tick later — at the next frame's tick for a whole spacing; for a fraction, a frame begun
+before the last image went on the canvas holding its work till that present, while the main view
+is the only view drawn — where that saves 1 ms of interval at least. It keeps it while it holds
+with no margin, so the delay turns only past a 1-ms band, never to and fro. Its costs are read
+without the costliest of two seconds: one heavy image moves nothing. A loop on time at every tick
+is never slowed on its costs; more than a tenth of two seconds of frames late slow it, in one step,
+to what the frames since the first late one hold, a whole tick at least where they hold the
+spacing in force, never a pause apart; none late, it comes back as soon as the window holds a
+better schedule (the automatic swap interval of the reference's mobile frame pacer). Images
+withheld while the view loads pace nothing: the play is paced by its own cost from its first
+image. A paced image goes on the canvas `ceil(s) − 1` ticks
 after its frame began — `ceil(s)` where shown a tick later —, not as its work ends — composed onto
 it then where nothing else draws on it —, so each image is shown after the one before by the ticks
 its frame began after the last one's, the time the world stepped; an image whose work runs past is
