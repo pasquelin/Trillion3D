@@ -6,7 +6,7 @@ import {
   ParticleEmitter,
   type ParticleEmitterSpec,
 } from '../../../../sdk-core/src/fluids/emitter.ts'
-import { stepRun } from './stepRun.fixture.ts'
+import { F32, stepRun } from './stepRun.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { stepWgsl } from './stepWgsl.ts'
 import { stepModules } from './moduleSet.ts'
@@ -14,9 +14,13 @@ import { stepModules } from './moduleSet.ts'
 const DT = 1 / 64
 
 /** One particle of `spec` born still at the origin then stepped `steps` times of `DT`, where the
- *  first step's birth takes no time, its arithmetic in 32 bits with `f32` as the GPU's: its place
- *  and velocity after each step. */
-function path(spec: Partial<ParticleEmitterSpec>, steps: number, f32 = false) {
+ *  first step's birth takes no time, its arithmetic in 32 bits with `f32` as the GPU's (`stepRun`):
+ *  its place and velocity after each step. */
+function path(
+  spec: Partial<ParticleEmitterSpec>,
+  steps: number,
+  f32: boolean | Partial<typeof F32> = false,
+) {
   const emitter = new ParticleEmitter({
     capacity: 1,
     lifetime: 100,
@@ -76,6 +80,24 @@ test('a small drag under gravity moves as exactly in 32 bits as the GPU steps it
     assert.ok(Math.abs(speed[1] / v - 1) < 0.01, `drag ${k}: velocity ${speed[1]} vs ${v}`)
     assert.ok(Math.abs(x[1] / y - 1) < 0.01, `drag ${k}: place ${x[1]} vs ${y}`)
   }
+})
+
+/** `y`, a 32-bit float of (0, 1), `units` units of its last place above. */
+const above = (y: number, units: number) =>
+  Math.fround(y + units * 2 ** (Math.floor(Math.log2(y)) - 23))
+
+test('a drag below k·dt = 0.1 reads no exponential: one three units of its last place off moves the same', () => {
+  // WGSL lets a GPU's `exp` be three units of its last place off near 0; the velocity once settled
+  // 1/(k·dt) times as far from the pull over the drag.
+  const spec: Partial<ParticleEmitterSpec> = {
+    drag: 2,
+    acceleration: [0, -9.8, 0],
+    direction: [1, 0, 0],
+    speed: 3,
+  }
+  const exact = path(spec, 64, true),
+    off = path(spec, 64, { ...F32, exp: (x: never) => above(Math.fround(Math.exp(x)), 3) })
+  assert.deepEqual(off, exact)
 })
 
 test('the curl noise swirls without gathering: its field has no divergence, and the seed makes another', () => {

@@ -89,8 +89,12 @@ export const FORCE_TEXT = {
  *  of `dt` they are — `(dt − shed)/(k·dt²)` by its series `1/2 − x/6 + x²/24` while `x = k·dt` is
  *  small (below 0.1, where the series is as near as the 32-bit difference, which cancels below it),
  *  and `shed/dt = 1 − x·(dt − shed)/(k·dt²)`
- *  from it —, so a small drag under gravity, and none, move as exactly as a large one. Without
- *  drag, `x += (v + a·dt/2)·dt`, `v += a·dt`. */
+ *  from it —, so a small drag under gravity, and none, move as exactly as a large one. The velocity
+ *  moves by what pulls it less what the drag takes, `v' = v + (f·dt − v·k·dt)·shed/dt`: it settles
+ *  at `f/k` however `shed/dt` rounds, and reads no exponential below `x = 0.1`. As `v·e^(−k·dt) +
+ *  f·shed`, it settled `1/(k·dt)` times as far from `f/k` as the GPU's exponential is from the true
+ *  one — WGSL lets it be three units of its last place off. Without drag, `x += (v + a·dt/2)·dt`,
+ *  `v += a·dt`. */
 export const moveText = (drag: boolean) =>
   drag
     ? `let pull = a + params.resistance * s.wind;
@@ -99,7 +103,7 @@ export const moveText = (drag: boolean) =>
  let late = select((kt - 1.0 + fall) / (kt * kt), 0.5 - kt / 6.0 + kt * kt / 24.0, kt < 0.1);
  let early = 1.0 - kt * late;
  var dx = (v * early + pull * (dt * late)) * dt;
- v = v * fall + pull * (dt * early);`
+ v += (pull * dt - v * kt) * early;`
     : `var dx = (v + 0.5 * a * dt) * dt;
  v += a * dt;`
 
