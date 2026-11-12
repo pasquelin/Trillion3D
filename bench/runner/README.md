@@ -98,7 +98,11 @@ adds a pass's launch: they give the shares of the steps inside a pass, never its
 memory, stopped there, plays each on the frame, and tells the cost of each step between two plays of
 the shader whole (their drift is the noise floor). `--ab` plays two checkouts' engines on the bench's
 own page, alternating A B / B A for the rounds, and gives the mean difference with its 95 % interval
-and a verdict: gain, loss, or noise. The proofs, their discovery rule and what is excluded:
+and a verdict: gain, loss, or noise. A round where either side held a frame of a segment empty (its
+report's `HELD EMPTY`) gives that segment no time: the round is left out of its verdict, and its
+row's `rounds` column says the rounds read of those played and the plays of each side that held
+(`2 of 3 (B held 1)`); fewer than two rounds read, the segment has no verdict. The proofs, their
+discovery rule and what is excluded:
 [docs/TESTS.md](../../docs/TESTS.md#gpu-proofs-on-dawn).
 
 **Truth images** (`bench/dawn/truth/`). `--truth` plays the scenario once on its page in the engine's
