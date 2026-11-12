@@ -2,7 +2,7 @@
 // hide or an order changes it; every order of arrival gives the same layers.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
+import { LINE_DEPTH_LAYER, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { flatFaces } from './flatFaces.ts'
 import { boxTriangles, placedWorld, quad, type Placed } from './coplanar.fixture.ts'
 import { objectOffsetRow } from '../../geometry/rows/page/offsetRow.ts'
@@ -162,6 +162,33 @@ test('a stack deeper than the layers is held at the last and counted', () => {
   assert.deepEqual(layers.slice(0, MAX_DEPTH_LAYER + 1), [...Array(MAX_DEPTH_LAYER + 1).keys()])
   assert.deepEqual(layers.slice(MAX_DEPTH_LAYER + 1), [MAX_DEPTH_LAYER, MAX_DEPTH_LAYER])
   assert.deepEqual([w.last().deepest, w.last().clamped], [MAX_DEPTH_LAYER, 2])
+})
+
+test('a line takes the deepest layer a placement holds, which its own lifts it above: over a poster on a wall, over a poster on that one, back down with them', () => {
+  const placed: Placed[] = [{ faces: quad(0, 0, 4, 4) }, { over: true }]
+  const w = placedWorld(placed)
+  placed.forEach((_, r) => w.layers.place(r))
+  assert.deepEqual(w.flush(), [0, 0], 'no face layered: the line on its own layer alone')
+  // Its own layer over every face's: drawn over the one it lies on, whichever.
+  const lifted = () => {
+    const layers = w.flush()
+    for (let r = 2; r < placed.length; r++) assert.ok(LINE_DEPTH_LAYER + layers[1] > layers[r])
+    return layers
+  }
+  placed.push({ faces: quad(1, 1, 2, 2) })
+  w.layers.place(2)
+  w.changes.length = 0
+  assert.deepEqual(lifted(), [0, 1, 1], 'a poster on the wall')
+  assert.ok(w.changes.includes(1), 'the line’s record written again')
+  placed.push({ faces: quad(1.2, 1.2, 1.8, 1.8) })
+  w.layers.place(3)
+  assert.deepEqual(lifted(), [0, 2, 1, 2], 'a poster on the poster')
+  placed[2].hidden = placed[3].hidden = true
+  w.layers.move(2)
+  w.layers.move(3)
+  w.changes.length = 0
+  assert.deepEqual(w.flush(), [0, 0, 0, 0], 'the posters gone')
+  assert.ok(w.changes.includes(1), 'the line’s record written again')
 })
 
 test('renderOrder: a page’s write is heard by the readers of the rows, its row carries it, a value not finite is refused', () => {

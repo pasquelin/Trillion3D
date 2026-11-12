@@ -25,6 +25,9 @@ wall.renderOrder = 1 // now the wall shows over the poster
 - A face over a face over a face goes up a step each: a poster on a poster on a wall. Fifteen steps
   at most (`MAX_DEPTH_LAYER`); a pile deeper shares the last step, and the engine says so once a
   session through its diagnostics (`coplanar-layers-clamped`, a warning).
+- A line — a guide, a debug line, a wireframe — shows over every face it lies on, a step above it
+  whatever that face's step below the last: it takes the deepest step an object holds, and its own
+  one more. Where no object is stacked, it draws exactly as before.
 - `renderOrder` changes nothing else for an opaque object; among see-through things and decals it
   still orders what is laid last over a pixel.
 
@@ -54,7 +57,7 @@ runtime geometry, one entry per face of a placed object.
 - **Compiled assets**: their primitives carry no flat-face table yet, so a compiled model's faces
   are not matched against others (the compiler stacks the coplanar surfaces of one asset itself,
   its coplanar cuts, [compiler internals](../compiler/internals.md)).
-- See-through (blended) surfaces, deformed meshes (skin, morph, a geometry the host rewrites),
-  lines and points: they are sorted or drawn by their own passes.
+- See-through (blended) surfaces, deformed meshes (skin, morph, a geometry the host rewrites) and
+  points: they are sorted or drawn by their own passes.
 - Curved surfaces fight only where their flat facets do: a table keeps the 64 largest planes of a
   geometry.

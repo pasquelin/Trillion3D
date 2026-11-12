@@ -17,12 +17,13 @@ export function grownWords<T extends Words>(list: T, count: number, fill = 0): T
  *  flush before when it is the coming one), and whether a placement was found above it since it was last looked at. */
 export const MARK_WORDS = 6
 
-/** What the coplanar detector holds by placement rank: its serial (0, not placed), its order, its layer, its first placed face,
- *  and its marks (`MARK_WORDS`). */
+/** What the coplanar detector holds by placement rank: its serial (0, not placed), its order, its layer, whether it is drawn
+ *  over the faces it lies on (1, `CoplanarSource.drawnOver`), its first placed face, and its marks (`MARK_WORDS`). */
 export type RankWords = {
   serial: Float64Array
   order: Float64Array
   layer: Uint8Array
+  over: Uint8Array
   head: Int32Array
   mark: Uint32Array
   stamp: number

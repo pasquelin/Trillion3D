@@ -34,14 +34,21 @@ const sourceOf = (rt: WebgpuPagesRuntime): CoplanarSource => ({
   },
   world: (rank) => rt.layout.selectionRoots[rank].world.elements,
   order: (rank) => rootSource(rt.layout.selectionRoots[rank])?.renderOrder ?? 0,
+  drawnOver: (rank) => drawnOver(rt.layout.selectionRoots[rank]),
 })
+
+/** Whether `root` is drawn over the faces it lies on: a runtime primitive whose pages carry a layer of their own — line quads,
+ *  one coplanar layer over the faces they outline (`LINE_DEPTH_LAYER`, `../../geometry/runtime/runtimePrimitive.ts`). */
+const drawnOver = (root: Roots[number] | undefined) =>
+  !!root?.runtime && (root.pages[0]?.depthLayer ?? 0) > 0
 
 /**
  * THE SESSION'S COPLANAR LAYERS (`coplanarLayers.ts`): a placement is looked at when its root joins the session (`layOut`, in
  * the order of their ranks, which is the order they were placed in), when a row is seated on another object (`seated`: a new
  * serial), and when its root moves, is shown or hidden, or its object's `renderOrder` changes (`looked`); the layers that changed
  * are written into the placements' records before the cut reads them (`flushCoplanarLayers`). The primitives the detector does
- * not read — compiled ones, which carry no flat-face table yet, blended, deformed or line surfaces — stay on layer 0.
+ * not read — compiled ones, which carry no flat-face table yet, blended or deformed surfaces — stay on layer 0; lines take the
+ * deepest layer held (`drawnOver`), their own lifting them over every face.
  */
 export function createSessionCoplanar(rt: WebgpuPagesRuntime) {
   let layers: CoplanarLayers = createCoplanarLayers(sourceOf(rt))
