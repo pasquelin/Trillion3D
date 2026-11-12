@@ -120,8 +120,8 @@ function inputsOf(rt: WebgpuPagesRuntime, state: SkyLightState): SkyLightInputs 
     width: skyLightCubeWidth(source.part, gpu.device.limits.maxTextureDimension2D),
     preExposure: capturePreExposure(rt),
     frame: rt.run.frame,
-    // What the faces read of the lights: the air, its suns, the environment, the fog's sun — never
-    // a lamp, whose change would make the sky's cube again for nothing.
+    // What the faces read of the lights: the air, its suns — whichever field, their slices —, the
+    // environment and the fog's sun; never a lamp.
     lit: rt.lights.store.skyInputsEpoch,
     position: source.position,
     air: around?.air,
