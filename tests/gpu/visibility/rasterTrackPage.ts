@@ -12,7 +12,6 @@ import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
-import { DEPTH_SEED_LABEL } from '../../../packages/sdk-browser/src/visibility/raster/depthSeed.ts'
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { heldTargets, inWorld, raised } from './ownDepthPage.ts'
 import { place, pushed, surface } from './ownDepthScene.ts'
@@ -36,8 +35,10 @@ export type RasterReading = TargetReading & {
 
 /** A rewrite of the modules the engine makes under `label`: the step's text `lot`, given back the text `before` it replaced. */
 type Rewrite = { label: string; lot: string; before: string }
-/** The software raster's module label (`../../../packages/sdk-browser/src/visibility/raster/raster.ts`). */
-const RASTER_MODULE = 'Trillion3D software raster'
+/** The software raster's module label (`../../../packages/sdk-browser/src/visibility/raster/raster.ts`), and the hardware depth's
+ *  seed's, its module's and its pipeline's (`depthSeed.ts` there). */
+const RASTER_MODULE = 'Trillion3D software raster',
+  DEPTH_SEED_LABEL = 'Trillion3D software depth seed'
 
 /** Each variant's rewrites: none for the lots themselves, nor for the unordered world, which turns a setting off. */
 const REWRITES: Record<RasterVariant, readonly Rewrite[]> = {

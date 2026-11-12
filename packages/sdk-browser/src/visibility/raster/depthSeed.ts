@@ -16,7 +16,7 @@ import { pixelOffset } from './pixelWgsl.ts'
 import type { GpuRasterInput } from './types.ts'
 
 /** The seed's module and pipeline label, its entry point and the side of its square groups. */
-export const DEPTH_SEED_LABEL = 'Trillion3D software depth seed'
+const DEPTH_SEED_LABEL = 'Trillion3D software depth seed'
 const SEED_ENTRY = 'seedDepth',
   SEED_SIDE = 8
 
@@ -53,7 +53,7 @@ const SEED_PIXEL_WGSL = wgslFn(
  * image whose resident classes cut nothing (`cutoutsPresent`): a software cluster of an opaque row
  * writes its key blind, the seed would spare it nothing.
  */
-export const depthSeedSource = () =>
+const depthSeedSource = () =>
   wgslProgram(
     `@group(0) @binding(0) var<storage,read_write> work:array<u32>;
 @group(0) @binding(1) var<uniform> uni:Uniforms;
