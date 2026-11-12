@@ -31,8 +31,12 @@ import { createWhyRecord } from '../diagnostic/why/record.ts'
 import { openWhy } from '../diagnostic/why/window.ts'
 import type { GridScene } from './restGridScenes.fixture.ts'
 
-/** The seconds a tick lives: a 60 Hz display's frame. */
-const STEP_S = 1 / 60
+/** The ticks a second of the real clock holds: a 60 Hz display's frames. */
+export const TICK_RATE = 60
+/** The seconds a tick lives. */
+const STEP_S = 1 / TICK_RATE
+/** The ticks every grid of the process has drawn (`tick`): what a file spent, counted. */
+export const ticked = { count: 0 }
 /** The turns of the event loop a tick leaves the device's answers after its images: what a display
  *  frame's gap holds. */
 const ANSWER_TURNS = 3
@@ -122,9 +126,13 @@ export async function openGrid(scene: GridScene, options: GridOptions = {}) {
     camera: eye,
     /** The other worlds of the page each tick draws after this one's (`drawBeside`). */
     beside: [] as { draw(): void }[],
-    /** The row that stopped this session for allocating without end (`observe`): no row plays on
-     *  it after; a file that can opens a fresh one. */
-    spentAt: undefined as string | undefined,
+    /** Why no row plays on this session any more, its row named — one that allocated without end
+     *  (`observe`) —: a file that can opens a fresh one. */
+    stopped: undefined as string | undefined,
+    /** Why a row that asks the world at rest before its write is not played on this session — the
+     *  world did not rest before the row named (`gridRow`) —: a write that follows it all the same
+     *  (`before` false), a family written back, or a fresh session clears it. */
+    unrested: undefined as string | undefined,
   }
 }
 
@@ -190,6 +198,7 @@ export const sideKey = (index: number) => `pageView:${index}`
  *  (`../render/flush.ts`), never a step of a world's loop. The device's logs are emptied after it
  *  (`forgetLogs`). Returns the images it recorded, every view's. */
 export async function tick(grid: Grid) {
+  ticked.count++
   drawFrame(grid)
   for (const other of grid.beside) other.draw()
   for (let turn = 0; turn < ANSWER_TURNS; turn++) await new Promise((next) => setTimeout(next, 0))

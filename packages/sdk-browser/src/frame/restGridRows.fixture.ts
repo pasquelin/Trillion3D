@@ -1,68 +1,45 @@
 // The rest grid's rows: what each view drew after a change applied at rest — its images, the tick of
 // its first and last, the causes they named and the reasons they were drawn by —, and whether every
 // view rested again; judged by the rule (`restGridJudges.fixture.ts`). Every row is kept, RED (the
-// rule broken), LISTED (a cost or a delay the table shows without judging) or green; a test asserts
-// once that none is red, the whole table in its message: the red rows are what a cure works from.
+// rule broken), LISTED (a cost or a delay the table shows without judging, or a row not played and
+// why) or green; a test asserts once that none is red, the whole table in its message: the red rows
+// are what a cure works from. A row that finds the world drawing before its write is red once, and
+// the rows after it that ask the world at rest are listed, not played: one red, never a cascade.
 import assert from 'node:assert/strict'
-import { writeSync } from 'node:fs'
-import { setFlagsFromString } from 'node:v8'
-import { runInNewContext } from 'node:vm'
 import { HELD_FRAME_VERDICTS } from '../../../sdk-core/src/contracts/metrics.ts'
 import type { WhyImage } from '../diagnostic/why/types.ts'
 import { tick, type Grid } from './restGrid.fixture.ts'
-
-/** The heap a row may grow by over its start: past it, read again after a full collection, the row
- *  stops — it allocates without end — and its session with it. */
-const HEAP_BOUND = 512 * 2 ** 20
-/** The ticks between two readings of the heap. */
-const HEAP_EVERY = 10
-// A full collection on demand, to tell garbage not yet collected from what a row holds: run only
-// where a reading is past the bound.
-setFlagsFromString('--expose-gc')
-const collect = runInNewContext('gc') as () => void
-const heapUsed = () => process.memoryUsage().heapUsed
-const mb = (bytes: number) => Math.round(bytes / 2 ** 20)
-
-/** The row being played: its name, the heap at its start, and what stopped it, if anything did. */
-const playing = { id: '', start: 0, stopped: '' }
-
-/** `line` to the error stream at once: a process that dies of its heap leaves it. */
-function say(line: string) {
-  try {
-    writeSync(2, `${line}\n`)
-  } catch {
-    process.stderr.write(`${line}\n`)
-  }
-}
-
-/** Whether the heap grew past the bound over the row's start, a full collection run: then the row
- *  stops and `grid`'s session with it, the images of its last tick (`last`, at `at`) named. */
-function allocatesWithoutEnd(grid: Grid, at: number, last: readonly WhyImage[]) {
-  if (heapUsed() - playing.start <= HEAP_BOUND) return false
-  collect()
-  const grown = heapUsed() - playing.start
-  if (grown <= HEAP_BOUND) return false
-  const images = last.map(
-    (image) =>
-      `${image.role}:${image.view} ${image.verdict} because ${image.because} [${image.reasons}]`,
-  )
-  playing.stopped = `allocates without end: the heap ${mb(grown)} MB over the row's start at t${at}, past ${mb(HEAP_BOUND)} MB; its last tick: ${images.join('; ') || 'no image'}`
-  grid.spentAt = playing.id
-  return true
-}
+import { imagesToRest } from './restGridHorizons.fixture.ts'
+import {
+  HEAP_BOUND,
+  HEAP_EVERY,
+  allocatesWithoutEnd,
+  begun,
+  heldByRunner,
+  mb,
+  playing,
+  say,
+  spent,
+} from './restGridRun.fixture.ts'
 
 /** The ticks a settled world is stepped to prove it rests (R1). */
 export const REST_TICKS = 300
 /** The ticks a view must stay still after a change to count as resting again (R2, R3). */
 export const AFTER_TICKS = 30
 /** The ticks not still past which a world that has not rested is taken to draw for ever: above every
- *  K the grid's scenes reach (125 at the main view's 32 x 32), twice over. */
+ *  K the grid's scenes reach (125 at the main view's 32 x 32, 187 a light shape's fade in). */
 const FOREVER = 250
+/** The still ticks a world shows before a row's change is applied: it is at rest. */
+const BEFORE_TICKS = 3
+/** The ticks past K a world is given to rest before a row's write (`played`), or once a family is
+ *  written back. */
+export const REST_MARGIN = 10
 
 /** What one view drew over a row's ticks: its images, the ticks of its first and last, its images
  *  beyond the first in a tick and the tick of the first such, its frames held on an answer, the
- *  session image number of each image (`WhyImage.frame`), the causes its images named, the reasons
- *  they were drawn by, and its last verdict. */
+ *  session image number of each image (`WhyImage.frame`), the tick and the reason of each image
+ *  (`drawnAt`, `drawnBy`), the causes its images named, the reasons they were drawn by, and its last
+ *  verdict. */
 export interface ViewSeen {
   drawn: number
   first: number
@@ -71,6 +48,8 @@ export interface ViewSeen {
   extraAt: number
   held: number
   frames: number[]
+  drawnAt: number[]
+  drawnBy: string[]
   causes: string[]
   because: string[]
   verdict: string
@@ -85,7 +64,8 @@ export interface Seen {
 }
 
 /** One row of the table: what the rule asks and what the engine did, red where it breaks the rule,
- *  listed where it shows a cost or a delay the rule does not judge. */
+ *  listed where it shows a cost or a delay the rule does not judge; `rested` false where a view was
+ *  still drawing when its ticks ended. */
 export interface GridRow {
   id: string
   rule: string
@@ -93,6 +73,7 @@ export interface GridRow {
   observed: string
   red: boolean
   listed: boolean
+  rested?: boolean
 }
 
 const added = (list: string[], name: string | null) => {
@@ -102,7 +83,7 @@ const added = (list: string[], name: string | null) => {
 /** A view's record before its first image of a row. */
 const unseen = (): ViewSeen => ({
   ...{ drawn: 0, first: -1, last: -1, extra: 0, extraAt: -1, held: 0, frames: [] },
-  ...{ causes: [], because: [], verdict: '' },
+  ...{ drawnAt: [], drawnBy: [], causes: [], because: [], verdict: '' },
 })
 
 /** Whether `image` was drawn: neither still nor held on an answer. */
@@ -125,6 +106,8 @@ function tally(seen: Seen, at: number, images: readonly WhyImage[]) {
     view.drawn++
     view.last = at
     view.frames.push(image.frame)
+    view.drawnAt.push(at)
+    view.drawnBy.push(String(image.because))
     if (view.first < 0) view.first = at
     added(view.because, image.because)
   }
@@ -132,8 +115,9 @@ function tally(seen: Seen, at: number, images: readonly WhyImage[]) {
 }
 
 /** `change` applied to `grid` at rest, then its ticks until every view stayed still `window`
- *  ticks in a row: `FOREVER` ticks not still at most, `limit` ticks in all where given, and none
- *  past a heap grown without end (`allocatesWithoutEnd`, read every `HEAP_EVERY` ticks). */
+ *  ticks in a row: `FOREVER` ticks not still at most, `limit` ticks in all where given, none past a
+ *  heap grown without end (`allocatesWithoutEnd`, read every `HEAP_EVERY` ticks) nor past the
+ *  runner's time limit (`heldByRunner`). */
 export async function observe(
   grid: Grid,
   change: () => unknown,
@@ -145,6 +129,7 @@ export async function observe(
   let quiet = 0,
     busy = 0
   while (seen.ticks < limit && quiet < window && busy < FOREVER) {
+    heldByRunner(`at tick ${seen.ticks + 1} of the row "${playing.id}"`)
     const images = await tick(grid)
     const still = tally(seen, ++seen.ticks, images)
     quiet = still ? quiet + 1 : 0
@@ -178,7 +163,7 @@ export const rowOf = (
   seen: Seen,
   { red = false, listed = false, notes = [] as readonly string[] } = {},
 ): GridRow => ({
-  ...{ id, rule, expected, red, listed },
+  ...{ id, rule, expected, red, listed, rested: seen.restFrom >= 0 },
   observed: [described(seen), ...notes].join('; '),
 })
 
@@ -190,39 +175,48 @@ const thrown = (id: string, done: number, error: unknown) =>
     { cause: error },
   )
 
-/** The still ticks a world shows before a row's change is applied: it is at rest. */
-const BEFORE_TICKS = 3
+/** The row `body` makes; with `grid` and `before`, the world first brought to rest — `BEFORE_TICKS`
+ *  still, within K and `REST_MARGIN` ticks —: one that does not rest makes the row red as it
+ *  stands, its write not applied, and the rows after it that ask the world at rest are not played on
+ *  that session (`Grid.unrested`). */
+async function played(id: string, body: () => Promise<GridRow>, grid?: Grid, before = true) {
+  if (!grid || !before) return body()
+  const within = imagesToRest(grid) + REST_MARGIN
+  const seen = await observe(grid, () => {}, BEFORE_TICKS, within + BEFORE_TICKS)
+  if (seen.restFrom >= 0) return body()
+  grid.unrested = `the world did not rest before the row "${id}"`
+  const expected = `the world at rest before the change, within ${within} ticks`
+  const notes = ['its write not applied; no row that asks the world at rest plays after it here']
+  return rowOf(id, '-', expected, seen, { red: true, notes })
+}
 
-/** The row `body` makes; with `grid`, the world first brought to rest (`BEFORE_TICKS`): one that
- *  does not rest makes the row red as it stands, its change never applied — the row before it left
- *  the world drawing. */
-async function played(id: string, body: () => Promise<GridRow>, grid?: Grid) {
-  const before = grid && (await observe(grid, () => {}, BEFORE_TICKS))
-  if (before && before.restFrom < 0)
-    return rowOf(id, '-', 'the world at rest before the change', before, { red: true })
-  return body()
+/** The row `id` not played on `grid`, and why; none where it may play. */
+function notPlayed(id: string, grid: Grid | undefined, before: boolean) {
+  const why = grid?.stopped ?? (before ? grid?.unrested : undefined)
+  return why ? leftOut(id, '-', `its session stopped: ${why}`) : undefined
 }
 
 /**
- * The row `body` makes, appended to `rows` (`played`); a throw stops the test there (`thrown`). Its
- * name goes to the error stream before it plays, with the heap then, and its line once made: a
- * process that dies leaves the row it died on. A row whose heap grows without end is stopped red
- * (`allocatesWithoutEnd`), its session with it: a row on a session stopped is not played.
+ * The row `body` makes, appended to `rows` and returned (`played`, `before` asking the world at
+ * rest first); a throw stops the test there (`thrown`), and so does the runner's time limit. The
+ * event loop is let turn before it. Its name goes to the error stream before it plays, with the heap
+ * then, and its line once made: a process that dies leaves the row it died on. A row whose heap
+ * grows without end is stopped red (`allocatesWithoutEnd`), its session with it.
  */
 export async function gridRow(
   rows: GridRow[],
   id: string,
   body: () => Promise<GridRow>,
   grid?: Grid,
+  { before = true } = {},
 ) {
-  if (grid?.spentAt) {
-    const reason = `its session stopped at the row "${grid.spentAt}", which allocated without end`
-    return void rows.push(leftOut(id, '-', reason))
-  }
-  say(`rest grid: ON ${id} (heap ${mb(heapUsed())} MB)`)
-  Object.assign(playing, { id, start: heapUsed(), stopped: '' })
+  heldByRunner(`before the row "${id}" (after ${rows.length} rows)`)
+  await new Promise((next) => setImmediate(next))
+  const left = notPlayed(id, grid, before)
+  if (left) return told(rows, left)
+  begun(id)
   try {
-    const made = await played(id, body, grid)
+    const made = await played(id, body, grid, before)
     const row = playing.stopped
       ? {
           ...{ ...made, red: true, listed: false },
@@ -230,14 +224,20 @@ export async function gridRow(
           observed: `${playing.stopped}; ${made.observed}`,
         }
       : made
-    rows.push(row)
-    say(`rest grid: ${lineOf(row)}`)
+    return told(rows, row)
   } catch (error) {
     throw thrown(id, rows.length, error)
   }
 }
 
-/** A row the fake device cannot play, kept in the table with its reason, never red. */
+/** `row` appended to `rows`, its line said; returned. */
+export function told(rows: GridRow[], row: GridRow) {
+  rows.push(row)
+  say(`rest grid: ${lineOf(row)}`)
+  return row
+}
+
+/** A row the grid does not play, kept in the table with its reason, never red. */
 export const leftOut = (id: string, rule: string, reason: string): GridRow => ({
   ...{ id, rule, expected: 'left out', red: false, listed: true },
   observed: `not played: ${reason}`,
@@ -248,10 +248,11 @@ const lineOf = ({ id, rule, expected, observed, red, listed }: GridRow) =>
   `${red ? 'RED   ' : listed ? 'LISTED' : 'green '} | ${id} | ${rule} | expected: ${expected} | observed: ${observed}`
 
 /** Asserts once that no row of `rows` is red, the whole table in the message: the red rows, then
- *  the listed ones, then the green. */
+ *  the listed ones, then the green; the file's last line said before (`spent`). */
 export function assertGrid(name: string, rows: readonly GridRow[]) {
   const red = rows.filter((made) => made.red),
     listed = rows.filter((made) => !made.red && made.listed)
+  spent(name, rows.length, red.length, listed.length)
   const table = [...red, ...listed, ...rows.filter((made) => !made.red && !made.listed)]
   assert.deepEqual(
     red.map(({ id }) => id),

@@ -9,6 +9,7 @@ import test from 'node:test'
 import { MAIN_KEY, addSide, openGrid, sideKey, type Grid } from './restGrid.fixture.ts'
 import { imagesToRest } from './restGridHorizons.fixture.ts'
 import { assertGrid, gridRow, leftOut, observe, type GridRow } from './restGridRows.fixture.ts'
+import { gridTest } from './restGridRun.fixture.ts'
 import { judgeChange, judgeMoving, judgeStood } from './restGridJudges.fixture.ts'
 import { changeRow, clockRow, openedRow } from './restGridCases.fixture.ts'
 import {
@@ -177,11 +178,10 @@ const LEFT_OUT = [
 ]
 
 test('the rest grid under distant lamps: two views each with its own lamp rest and draw each lamp after a change under it; a time-reading member hidden while the clock runs lets the view rest', async (t) => {
-  t.mock.method(console, 'warn', () => {})
-  t.mock.method(console, 'info', () => {})
+  gridTest(t)
   const rows: GridRow[] = [...LEFT_OUT]
   await twoLampRows(rows)
   for (const output of ['worldPositionOffset', 'opacityMask'] as const)
     await hiddenReaderRows(rows, output)
-  assertGrid('distant lamps', rows)
+  assertGrid('restGridDistant: distant lamps', rows)
 })

@@ -10,6 +10,7 @@
 import test from 'node:test'
 import { addSide, openGrid, type Grid } from './restGrid.fixture.ts'
 import { assertGrid, type GridRow } from './restGridRows.fixture.ts'
+import { gridTest } from './restGridRun.fixture.ts'
 import { motionRow, primitiveOf } from './restGridCases.fixture.ts'
 import { settingSetter } from './restGridSession.fixture.ts'
 import { FRONT_LAMP, MEMBERS, SUN, gridScene } from './restGridScenes.fixture.ts'
@@ -50,8 +51,7 @@ function changes(grid: Grid): [string, () => unknown][] {
 }
 
 test('the rest grid in motion: a change that needs something made never leaves a tick without an image of a drawn view', async (t) => {
-  t.mock.method(console, 'warn', () => {})
-  t.mock.method(console, 'info', () => {})
+  gridTest(t)
   const rows: GridRow[] = []
   const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), MEMBERS.pane()])
   const grid = await openGrid(scene, { lights: [SUN] })
@@ -61,5 +61,5 @@ test('the rest grid in motion: a change that needs something made never leaves a
   } finally {
     await grid.engine.dispose()
   }
-  assertGrid('in motion', rows)
+  assertGrid('restGridMotion: in motion', rows)
 })
