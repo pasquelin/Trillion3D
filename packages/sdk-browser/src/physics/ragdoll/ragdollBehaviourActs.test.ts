@@ -11,7 +11,6 @@ import { OP } from '../../../../sdk-core/src/physics/layout.ts'
 import type { RagdollRole } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   RAGDOLL_BEHAVIOURS,
-  ragdollBehaviour,
   type RagdollBehaviourId,
   type RagdollState,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
@@ -19,10 +18,10 @@ import { RAGDOLL_ACT_FLAG } from '../../../../sdk-core/src/physics/ragdoll/ragdo
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { centreOf, made, STEP } from './ragdollBehaviour.fixture.ts'
+import { made, STEP } from './ragdollBehaviour.fixture.ts'
 import { n } from './ragdollBehaviourBody.fixture.ts'
-import { staged } from './ragdollBehaviourStand.fixture.ts'
-import type { Ragdoll, RagdollPerformParams } from './ragdollTypes.ts'
+import { seen, type Hook, type Seen } from './ragdollBehaviourStand.fixture.ts'
+import type { RagdollPerformParams } from './ragdollTypes.ts'
 import { ofOp, taken } from './ragdollWords.fixture.ts'
 
 /** The humanoid's own ways in the world: its front is -z, its right +x. */
@@ -36,33 +35,6 @@ const WAYS = {
 } as const
 type Way = keyof typeof WAYS
 const along = (v: Vector3, way: Way) => v.x * WAYS[way][0] + v.y * WAYS[way][1] + v.z * WAYS[way][2]
-
-/** A showing as it went: the ragdoll at its end, each part's capsule centre frame by frame, and
- *  the frame it had fallen by (its last, if never). */
-interface Seen {
-  readonly ragdoll: Ragdoll
-  readonly frames: Vector3[][]
-  readonly fell: number
-}
-type Hook = (ragdoll: Ragdoll) => void
-
-/** The row `id` staged and run for its `within`: shown with `params`, or — `null` — left alone
- *  with the reflexes its showing sets; `first` done to the body before either. */
-async function seen(id: string, params: RagdollPerformParams | null, first?: Hook): Promise<Seen> {
-  const row = ragdollBehaviour(id)
-  const { world, ragdoll, object } = await staged(row)
-  first?.(ragdoll)
-  if (params) ragdoll.show(id as RagdollBehaviourId, object ? { ...params, object } : params)
-  else ragdoll.reflexes = row.reflexes
-  const frames: Vector3[][] = []
-  let fell = -1
-  for (let f = 0; f < row.within / STEP; f++) {
-    world.run(1)
-    frames.push(ragdoll.asset.parts.map((_, k) => centreOf(ragdoll, k)))
-    if (fell < 0 && ragdoll.is('fallen')) fell = f
-  }
-  return { ragdoll, frames, fell: fell < 0 ? frames.length : fell }
-}
 
 /** One number of a showing, greater the more the behaviour shows. */
 interface Measure {
@@ -165,6 +137,15 @@ const PROOFS: Readonly<Record<string, Proof>> = {
   blast: proof(ends('pelvis', 'back'), 0.5),
   pushStream: proof(ends('chest', 'back'), 0.05),
   zeroG: proof(is('floating'), 1),
+  buoyancy: proof(ends('pelvis', 'up'), 0.15),
+  underwater: proof(ends('pelvis', 'up'), 0.5),
+  parry: proof(ends('hand', 'up'), 0.15),
+  clutch: proof(closes('hand', 'chest'), 0.3),
+  shotFromBehind: proof(reaches('chest', 'front'), 0.01),
+  punch: proof(reaches('head', 'left'), 0.03),
+  rollDownStairs: proof(ends('pelvis', 'down'), 0.8),
+  holdBar: proof(is('gripping'), 1),
+  aimSettings: proof(closes('hand', 'chest'), 0.1, { shown: { reach: 0.4 }, plain: {} }),
   recoil: proof(reaches('hand', 'back'), 0.05),
   health: proof(ends('pelvis', 'down'), 0.03, { shown: { health: 0 } }),
   selfAvoidance: proof(closes('hand', 'chest', -1), 0.02, { first: inward }),

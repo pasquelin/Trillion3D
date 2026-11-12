@@ -2,7 +2,8 @@
  * The standing body as its module reads it (`ragdollReflexes.h` law 1): its centre of mass from
  * its parts' masses as Jolt runs them (`evenedMasses`), its velocity and its capture point from
  * it, and its soles' steps: when one leaves the ground and when it comes back down; and the
- * humanoid stood in the scene a row of the catalogue is shown in (`staged`).
+ * humanoid stood in the scene a row of the catalogue is shown in (`staged`), and that showing
+ * frame by frame (`seen`).
  * Lengths in metres, a frame one fixed step.
  */
 import assert from 'node:assert/strict'
@@ -10,6 +11,7 @@ import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import {
   ragdollBehaviour,
   type RagdollBehaviour,
+  type RagdollBehaviourId,
   type RagdollNeed,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
@@ -29,7 +31,7 @@ import {
   type World,
 } from './ragdollBehaviour.fixture.ts'
 import { evenedMasses } from './ragdollReflexes.fixture.ts'
-import type { Ragdoll } from './ragdollTypes.ts'
+import type { Ragdoll, RagdollPerformParams } from './ragdollTypes.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** Gravity, m/s². */
@@ -171,6 +173,14 @@ function built(world: World, need: RagdollNeed): { stand?: number; object?: Mesh
     block(world, [3, top, 0.2], [0, top / 2, near - 0.1])
   }
   if (need.kind === 'drop') return { stand: need.height * height }
+  if (need.kind === 'stairs') {
+    const [rise, run] = [need.rise * height, need.run * leg]
+    const [top, edge] = [need.steps * rise, -(SOLE + need.ahead * leg)]
+    block(world, [4, top, 4], [0, top / 2, edge + 2])
+    for (let k = 1; k < need.steps; k++)
+      block(world, [4, top - k * rise, run], [0, (top - k * rise) / 2, edge - (k - 0.5) * run])
+    return { stand: top }
+  }
   if (need.kind === 'object') return { object: block(world, [0.2, 0.2, 0.2], [0.6, 1, 0], 2) }
   if (need.kind === 'weapon')
     return { object: block(world, [0.04, 0.06, 0.3], [0.5, 1.2, -0.3], 1) }
@@ -191,6 +201,13 @@ export async function staged(row: RagdollBehaviour) {
   const object = scene.find((s) => s.object)?.object
   const { ragdoll } = made(world, [0, stand, 0], { asset: (a) => withHands(personJoints(a)) })
   ragdoll.mode = 'active'
+  // Its bar where the row's point is: from the point under its pelvis a leg down (`pointOf`).
+  for (const need of row.needs) {
+    if (need.kind !== 'bar') continue
+    const [{ height, leg }, hip] = [ragdoll.measures, ragdoll.parts[0].position]
+    const at = [hip.x, hip.y - leg + need.up * height, hip.z - need.front * height]
+    block(world, [1.2, 0.03, 0.03], at)
+  }
   // Let go in the air, it is shown as it starts to fall.
   if (row.from !== 'falling') world.run(30)
   if (row.needs.some((need) => need.kind === 'weapon')) {
@@ -218,4 +235,36 @@ export async function staged(row: RagdollBehaviour) {
     world.run(Math.ceil(ragdollBehaviour('aim').within / STEP))
   }
   return { world, ragdoll, object }
+}
+
+/** A showing as it went: the ragdoll at its end, each part's capsule centre frame by frame, and
+ *  the frame it had fallen by (its last, if never). */
+export interface Seen {
+  readonly ragdoll: Ragdoll
+  readonly frames: Vector3[][]
+  readonly fell: number
+}
+/** What is done to a body before it is shown. */
+export type Hook = (ragdoll: Ragdoll) => void
+
+/** The row `id` staged and run for its `within`: shown with `params`, or — `null` — left alone
+ *  with the reflexes its showing sets; `first` done to the body before either. */
+export async function seen(
+  id: string,
+  params: RagdollPerformParams | null,
+  first?: Hook,
+): Promise<Seen> {
+  const row = ragdollBehaviour(id)
+  const { world, ragdoll, object } = await staged(row)
+  first?.(ragdoll)
+  if (params) ragdoll.show(id as RagdollBehaviourId, object ? { ...params, object } : params)
+  else ragdoll.reflexes = row.reflexes
+  const frames: Vector3[][] = []
+  let fell = -1
+  for (let f = 0; f < row.within / STEP; f++) {
+    world.run(1)
+    frames.push(ragdoll.asset.parts.map((_, k) => centreOf(ragdoll, k)))
+    if (fell < 0 && ragdoll.is('fallen')) fell = f
+  }
+  return { ragdoll, frames, fell: fell < 0 ? frames.length : fell }
 }

@@ -466,6 +466,13 @@ export const RAGDOLL_TUNING = {
     sag: legs(0.12, 0, 0.4),
     stoop: radians(0.3, 0, 1),
   },
+  /** `act('afloat')`: in water. Afloat, its limbs take the weightless body's posture
+   *  (`weightless`). */
+  water: {
+    /** What slows it, kg/m³: 1000 water, some 1700 mud — each part under the surface is slowed
+     *  as its side's area and the square of its speed through it. */
+    density: density(1000, 0, 20000),
+  },
 } as const satisfies Record<string, Record<string, RagdollTuningSpec>>
 
 /** A behaviour that holds tuning values (`RAGDOLL_TUNING`). */

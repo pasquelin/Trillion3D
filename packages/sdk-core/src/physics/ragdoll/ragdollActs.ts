@@ -213,6 +213,28 @@ export const RAGDOLL_ACTS = {
     takes: [],
     value: value('the scale of its parts’ friction', [0.2, 0, 10]),
   },
+  afloat: {
+    summary:
+      'Bears it up as water does — each part by the share of it under the surface, level through the point given — and slows what moves through it: more than half under, it floats, no balance and no landing.',
+    lasts: 'held',
+    takes: ['point'],
+    value: value(
+      'the weight of the water it displaces over its own: over 1 it floats up, under 1 it sinks',
+      [1.03, 0, 3],
+    ),
+  },
+  guard: {
+    summary:
+      'Holds its guard up toward a point, an object or a way, its forearms between its head and what comes: a block, a parry.',
+    lasts: 'held',
+    takes: ['way'],
+  },
+  clutch: {
+    summary:
+      'Brings its free hands to the front of a part of its own body — its chest with none named — and holds them there: its heart, its throat, a wound.',
+    lasts: 'held',
+    takes: ['part', 'side'],
+  },
 } as const satisfies Record<RagdollActName, RagdollActSpec>
 
 /** The names of the acts, in the module's order (`RAGDOLL_ACT`). */
