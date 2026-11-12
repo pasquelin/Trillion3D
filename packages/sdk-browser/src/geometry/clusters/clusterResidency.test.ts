@@ -10,6 +10,7 @@ import { createClusterState, shadowCasterCount } from './clusterState.ts'
 import { createClusterResidency } from './clusterResidency.ts'
 import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
 import { CLUSTER_INFO_BYTES, CLUSTER_INFO_WORDS } from '../dag/info/clusterInfoLayout.ts'
+import { WORLD_TIME } from '../../materials/graph/clocks.ts'
 
 const page = (url: string, more: Partial<PageRec>) =>
   ({ url, geometryPage: { url }, attributes: {}, material: {}, ...more }) as unknown as PageRec
@@ -25,6 +26,7 @@ test('a frosted blended page has its cluster record written and casts, a clear o
   let slot = 0
   const classes = createPresentClasses()
   const cardClasses = createPresentClasses()
+  const casterClocks = createPresentClasses()
   const clusters = createClusterState(PAGES, undefined, () => slot)
   const written: string[] = []
   const residency = createClusterResidency({
@@ -41,11 +43,14 @@ test('a frosted blended page has its cluster record written and casts, a clear o
     }),
     write: (rec) => {
       written.push(rec.url)
-      return { words: new Uint32Array(CLUSTER_INFO_WORDS), classKey: rec.url === 'pane' ? 1 : 0 }
+      const classKey = rec.url === 'pane' ? 1 : 0
+      // Every surface's raster outputs read the world's clock (`rasterClocksOf`).
+      return { words: new Uint32Array(CLUSTER_INFO_WORDS), classKey, clocks: WORLD_TIME }
     },
     classes,
     cardClasses,
     displacedClasses: createPresentClasses(),
+    casterClocks,
     onResidenceChange() {},
   })
   const touchAll = () => PAGES.forEach((_, i) => clusters.touchPage(i))
@@ -67,6 +72,11 @@ test('a frosted blended page has its cluster record written and casts, a clear o
   )
   assert.equal(clusters.candidateCount, 1, 'the cut draws the opaque page alone')
   assert.equal(shadowCasterCount(clusters), 2, 'the maps draw the frosted one too')
+  assert.deepEqual(
+    [...casterClocks.counts],
+    [[WORLD_TIME, 2]],
+    'the clocks their shadows move with: the opaque page’s and the frosted one’s, never the pane’s',
+  )
   // Their slot given back: none resident, none casting.
   slot = -1
   touchAll()
@@ -77,4 +87,5 @@ test('a frosted blended page has its cluster record written and casts, a clear o
   )
   assert.equal(shadowCasterCount(clusters), 0)
   assert.equal(classes.counts.size + cardClasses.counts.size, 0, 'their classes let go')
+  assert.equal(casterClocks.counts.size, 0, 'and the clocks of the casters that left the pool')
 })

@@ -37,9 +37,10 @@ lights with a whole cache, longest-waiting first, get a turn (`-1` all, `0` none
 Turns go once per scene frame, whatever the view count. A turn redraws its light only where what the
 map would draw changed since it was drawn (`vsm/distantWorld.ts`): the gate's scene or resources
 revision, a page or a texture tile landed, the pool's resolution bias, a deformation, the casts'
-diff asked, a change box, a cut not yet taken under the view's poses, a moving clock read by a graph
-output the shadow rasters evaluate (an offset, a cutout, a depth offset or a height, a frosted
-blended caster's as an opaque one's), an animation bank's crowd posed otherwise than by the image
+diff asked, a change box, a cut not yet taken under the view's poses, a moving clock read by a
+raster output of a resident caster's graph (an offset, a cutout, a depth offset or a height, a
+frosted blended caster's as an opaque one's; a caster that left the pool reads none), an animation
+bank's crowd posed otherwise than by the image
 before (a track playing or looping, a crowd switched to its rest pages or back; never a track
 finished, paused or stopped), the view's own revision and camera
 (each view against its own last plan, so two views drawn in turn rest), or the light's own bias and

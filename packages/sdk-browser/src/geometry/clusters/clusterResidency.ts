@@ -42,6 +42,7 @@ interface Records {
   classes: PresentClasses
   cardClasses: PresentClasses
   displacedClasses: PresentClasses
+  casterClocks: PresentClasses
   onResidenceChange: (rec: PageRec, page: number) => void
   pageOf: ReturnType<typeof createSparseInts>
   slotOf: ReturnType<typeof createSparseInts>
@@ -49,6 +50,7 @@ interface Records {
   classOf: ReturnType<typeof createSparseInts>
   cardClassOf: ReturnType<typeof createSparseInts>
   displacedOf: ReturnType<typeof createSparseInts>
+  casterClocksOf: ReturnType<typeof createSparseInts>
   bufferHeld: GPUBuffer | undefined
   epochHeld: number
   stage: ReturnType<typeof createInfoStage> | undefined
@@ -85,6 +87,9 @@ const ensure = (r: Records, n: number, page: number, rec: PageRec, offset: numbe
   const written = r.write(rec, offset)
   r.stage!.put(n, written.words)
   if (drawsIntoCards(rec)) noteWorn(r.cardClasses, r.cardClassOf, n, written.classKey)
+  // The clocks its shadow moves with, while the maps draw it: none for a record the cards alone draw.
+  const clocks = castsIntoMaps(rec) ? written.clocks : 0
+  noteWorn(r.casterClocks, r.casterClocksOf, n, clocks || -1)
   if (!rec.transparent) {
     noteWorn(r.classes, r.classOf, n, written.classKey)
     const flags = written.words[CLUSTER_INFO.at.flags]
@@ -109,6 +114,7 @@ const release = (r: Records, n: number) => {
   noteWorn(r.classes, r.classOf, n, -1)
   noteWorn(r.cardClasses, r.cardClassOf, n, -1)
   noteWorn(r.displacedClasses, r.displacedOf, n, -1)
+  noteWorn(r.casterClocks, r.casterClocksOf, n, -1)
   for (const map of [r.pageOf, r.slotOf, r.epochOf]) map.set(n, 0)
 }
 
@@ -134,6 +140,7 @@ const rebuild = (r: Records, target: InfoTarget) => {
     [r.classes, r.classOf],
     [r.cardClasses, r.cardClassOf],
     [r.displacedClasses, r.displacedOf],
+    [r.casterClocks, r.casterClocksOf],
   ] as const) {
     of.forEach((_, worn) => noteClass(classes, worn - 1, -1))
     of.clear()
@@ -218,6 +225,7 @@ const recordBytes = (r: Records) =>
   r.epochOf.byteLength +
   r.classOf.byteLength +
   r.displacedOf.byteLength +
+  r.casterClocksOf.byteLength +
   r.clusters.surfaces.hostBytes
 
 /**
@@ -239,6 +247,9 @@ const recordBytes = (r: Records) =>
  * of the cards shades, the blended clusters the cards draw among them (`drawsIntoCards`), and apart the
  * classes of those the tessellation takes — displaced, and none a line, a sprite or a voxel brick
  * (`UNTESSELLATED`) —, which shade through the displaced pipelines (`../../visibility/tessellation/prismFrame.ts`).
+ * Beside them, the clocks the raster outputs of the shadow casters' surfaces read (`casterClocks`, a
+ * tally of the masks of `InfoWritten.clocks` over the records the maps draw, `castsIntoMaps`): what a
+ * resident caster's shadow moves with, gone with its record.
  */
 export function createClusterResidency(options: {
   clusters: ClusterState
@@ -250,6 +261,7 @@ export function createClusterResidency(options: {
   classes: PresentClasses
   cardClasses: PresentClasses
   displacedClasses: PresentClasses
+  casterClocks: PresentClasses
   /** Called when a page enters residency, leaves it or moves in its slot. */
   onResidenceChange: (rec: PageRec, page: number) => void
 }) {
@@ -263,6 +275,7 @@ export function createClusterResidency(options: {
     classOf: createSparseInts(),
     cardClassOf: createSparseInts(),
     displacedOf: createSparseInts(),
+    casterClocksOf: createSparseInts(),
     bufferHeld: undefined,
     epochHeld: 0,
     stage: undefined,

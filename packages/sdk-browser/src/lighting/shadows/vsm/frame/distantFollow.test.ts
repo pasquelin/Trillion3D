@@ -2,17 +2,21 @@
 // writer of what such a map draws moves the world's stamp (`VsmWorldWatch.changedAt`) for the plan
 // that reads it, and a plan that reads the world as the last one did moves none. Red at the base,
 // where nothing read it and a distant light's turn drew it again on every frame of a still world.
+// The clocks it reads are the resident casters' (`casterClocks`): red where it read every program the
+// session ever held, and a caster removed or evicted kept a still view drawing for ever.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { material } from '../../../../../../sdk-core/src/world/material/index.ts'
 import type { GraphOutput } from '../../../../../../sdk-core/src/world/material/graph/outputs.ts'
+import { rasterClocksOf } from '../../../../materials/graph/graphRasters.ts'
+import { WORLD_TIME } from '../../../../materials/graph/clocks.ts'
 import {
-  graphRastersOf,
-  NO_RASTERS,
-  type GraphRasters,
-} from '../../../../materials/graph/graphRasters.ts'
-import type { GraphSurface } from '../../../../materials/graph/surfaceProgram.ts'
+  isProgram,
+  programOf,
+  type GraphSurface,
+} from '../../../../materials/graph/surfaceProgram.ts'
+import { createPresentClasses, noteClass } from '../../../../gpu/core/presentClasses.ts'
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import { VsmCacheManager } from '../cacheManager.ts'
 import { followDistantWorld } from './distantFollow.ts'
@@ -21,14 +25,20 @@ import { followDistantWorld } from './distantFollow.ts'
  *  pose changed at the image. */
 type Deformation = { frame: { revision: number }; tracks: { moved: boolean } }
 
-/** The graph outputs of a session whose one surface — `surface` — wears a graph whose `output`
- *  swings on the world's clock, or on the real one where `real`, its colour still. */
+/** The program of a surface — `surface` — wearing a graph whose `output` swings on the world's
+ *  clock, or on the real one where `real`, or, for `baseColor`, whose colour alone does. */
 function swinging(output: GraphOutput, surface: Omit<GraphSurface, 'graph'> = {}, real = false) {
   const g = material.graph('surface')
-  g.output('baseColor', g.constant(1, 0, 0))
   const swing = g.sine(g.time(undefined, real), 2)
-  g.output(output, output === 'worldPositionOffset' ? g.multiply(g.vertexNormal(), swing) : swing)
-  return graphRastersOf([{ graph: g, ...surface }])
+  const along = (vector: Parameters<typeof g.multiply>[0]) => g.multiply(vector, swing)
+  if (output === 'baseColor') g.output('baseColor', along(g.constant(1, 0, 0)))
+  else {
+    g.output('baseColor', g.constant(1, 0, 0))
+    g.output(output, output === 'worldPositionOffset' ? along(g.vertexNormal()) : swing)
+  }
+  const program = programOf({ graph: g, ...surface })
+  assert.ok(isProgram(program), 'the graph compiles')
+  return program
 }
 
 /** A still world as the read sees it, its parts each case moves: the gate, the clocks, what landed,
@@ -48,7 +58,10 @@ function stillWorld() {
       drawnTime: 1,
     },
     context: { worldClock: () => clock.now },
-    vis: { rasters: NO_RASTERS as GraphRasters, deformation: undefined as Deformation | undefined },
+    vis: {
+      casterClocks: createPresentClasses(),
+      deformation: undefined as Deformation | undefined,
+    },
     services: { residency: { arrivals: 0 } },
     lights: { changes },
     views: { active: { id: '' } },
@@ -109,25 +122,17 @@ test('a change that lasts moves the stamp at every plan it lasts; one read by th
   const { world, clock } = stillWorld()
   const { plan } = plans(world, new Float64Array(16))
   plan()
-  /** A surface whose graph `output` swings on a clock, every class of caster the shadow rasters
-   *  draw: the session's graph outputs hold it while `on`. */
-  const graph = (rasters: GraphRasters) => (on: boolean) =>
-    void (world.vis.rasters = on ? rasters : NO_RASTERS)
+  /** A resident caster whose surface wears a graph that moves its shadow with the clocks
+   *  `clocks`, in the pool's tally while `on` (`clusterResidency.ts`). */
+  const resident = (clocks: number) => (on: boolean) =>
+    noteClass(world.vis.casterClocks, clocks, on ? 1 : -1)
   const lasting: [string, (on: boolean) => void, boolean][] = [
     ['change boxes', (on) => void (world.lights.changes.boxes = on ? 1 : 0), false],
     ['a cut not taken under the poses', (on) => void (world.run.cutPosesHeld = !on), false],
-    ['an opaque offset', graph(swinging('worldPositionOffset')), true],
-    ['a cutout', graph(swinging('opacityMask')), true],
-    ['a depth offset', graph(swinging('pixelDepthOffset')), true],
-    ['a height a tessellated caster is displaced by', graph(swinging('displacement')), true],
+    ['a resident caster on the world clock', resident(WORLD_TIME), true],
     [
-      'a frosted blended offset',
-      graph(swinging('worldPositionOffset', { transparent: true, transmission: 1 })),
-      true,
-    ],
-    [
-      'a cutout on the real clock, which a pause leaves running',
-      graph(swinging('opacityMask', {}, true)),
+      'one on the real clock, which a pause leaves running',
+      resident(rasterClocksOf(swinging('opacityMask', {}, true))),
       false,
     ],
     // What the banked roots draw changed at the image (`createBankTracks().moved`), whatever the
@@ -149,6 +154,38 @@ test('a change that lasts moves the stamp at every plan it lasts; one read by th
     set(false)
     assert.deepEqual([...moving, paused, plan()], [true, true, !readsClock, false], name)
   }
+})
+
+test('a caster’s shadow moves with the clocks its raster outputs read, every class the maps draw, never with its colour’s', () => {
+  const classes: [string, ReturnType<typeof swinging>][] = [
+    ['an opaque offset', swinging('worldPositionOffset')],
+    ['a cutout', swinging('opacityMask')],
+    ['a depth offset', swinging('pixelDepthOffset')],
+    ['a height a tessellated caster is displaced by', swinging('displacement')],
+    [
+      'a frosted blended offset',
+      swinging('worldPositionOffset', { transparent: true, transmission: 1 }),
+    ],
+  ]
+  for (const [name, program] of classes) assert.equal(rasterClocksOf(program), WORLD_TIME, name)
+  const real = rasterClocksOf(swinging('opacityMask', {}, true))
+  assert.ok(real !== 0 && real !== WORLD_TIME, 'a cutout on the real clock, its own')
+  assert.equal(rasterClocksOf(swinging('baseColor')), 0, 'a colour moves no shadow')
+})
+
+test('a caster that leaves the pool — removed, evicted — takes its clock with it: a still view under a distant lamp rests; back, it moves again', () => {
+  const { world, clock } = stillWorld()
+  const { plan } = plans(world, new Float64Array(16))
+  plan()
+  const swaying = rasterClocksOf(swinging('worldPositionOffset'))
+  const images = (count: number) =>
+    Array.from({ length: count }, () => ((clock.now += 1 / 60), plan()))
+  noteClass(world.vis.casterClocks, swaying, 1)
+  const resident = images(2)
+  noteClass(world.vis.casterClocks, swaying, -1)
+  const left = images(3)
+  noteClass(world.vis.casterClocks, swaying, 1)
+  assert.deepEqual([...resident, ...left, ...images(1)], [true, true, false, false, false, true])
 })
 
 test("each view's plan reads its own camera and view revision: two still views drawn in turn move no stamp, a view's own change moves it once", () => {

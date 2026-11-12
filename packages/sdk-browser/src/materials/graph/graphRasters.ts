@@ -1,7 +1,8 @@
 import { pixelOf, type PixelProgram } from './pixelProgram.ts'
 import type { RasterProgram } from './outputProgram.ts'
-import { isProgram, programOf, type GraphSurface } from './surfaceProgram.ts'
+import { isProgram, programOf, type GraphSurface, type SurfaceProgram } from './surfaceProgram.ts'
 import { wpoOf } from './wpoProgram.ts'
+import { timeReadOf } from './clocks.ts'
 
 /**
  * THE GRAPH OUTPUTS THE RASTERS OF A SESSION EVALUATE: the programs they evaluate at a pixel — the
@@ -58,4 +59,21 @@ export function graphRastersOf(
   return pixelPrograms === held.pixelPrograms && offsets === held.offsets
     ? held
     : { pixelPrograms, offsets, textures: held.textures, closures }
+}
+
+/** The clocks each program's raster outputs read (`rasterClocksOf`), taken once a program. */
+const rasterClocks = new WeakMap<SurfaceProgram, number>()
+
+/** The clocks (`timeReadOf`) the raster outputs of `program` read — its cutout, depth offset and
+ *  height (`pixelOf`), its vertex offset (`wpoOf`, as a device that lets a vertex stage read the
+ *  atlas evaluates it) —, each by what that output alone reads: what moves the shadow of a surface
+ *  that wears it, never what its colour reads; 0 for none, or no program. */
+export function rasterClocksOf(program: SurfaceProgram | undefined) {
+  if (!program) return 0
+  let read = rasterClocks.get(program)
+  if (read === undefined) {
+    read = timeReadOf(pixelOf(program)?.uses) | timeReadOf(wpoOf(program)?.uses)
+    rasterClocks.set(program, read)
+  }
+  return read
 }
