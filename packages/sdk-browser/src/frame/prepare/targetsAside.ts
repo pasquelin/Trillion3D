@@ -7,7 +7,7 @@ import { makeVsmMask } from '../../lighting/shadows/vsm/frame/vsmFunding.ts'
 import { onView } from '../backend/state/viewSwitch.ts'
 import type { FrameSize } from '../backend/state/renderScale.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { buildTargets, targetAllocationOf } from './targets.ts'
+import { buildTargets, targetAllocationOf, translucencyPixelsOf } from './targets.ts'
 import { ensureTaaTargets } from '../../post/taa/prepare.ts'
 import { syncFeedbackTarget } from './feedbackVariant.ts'
 import { mainViewGpu } from '../backend/state/view.ts'
@@ -22,14 +22,16 @@ import {
   type TargetSet,
 } from './targetsSet.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { oitBytesFor, oitReadyFor } from '../../blend/oit/oitPass.ts'
 
 /*
  * Targets of another render size or other members at the display's size in place are made BESIDE
  * those in place (#831): the frames go on drawing in the old ones — no frame held for the device's
  * answer, no history restarted — and the next frame's entry swaps them in (`swapAsideTargets`),
  * the old ones freed then. Both live at once, which the device's ledger counts: a set that does not
- * fit beside the one in place is refused, and the targets are asked the held way
- * (`requestFrameTargets`). The way `setWebgpuMemoryBudgets` rebuilds the pools while the old live.
+ * fit beside the one in place is refused, said, and those in place stay drawn into while they hold
+ * all but the size (`requestFrameTargets`, #1576), else the targets are asked the held way. The way
+ * `setWebgpuMemoryBudgets` rebuilds the pools while the old live.
  */
 
 /** The drawn view's targets made aside, while it has some: its grant, asked aside. */
@@ -48,7 +50,8 @@ export const asidePending = (rt: WebgpuPagesRuntime) => {
 
 /** Whether the targets `asked`, `asked.requestedBytes` of them, are asked aside: the main view's
  *  targets in place at the same display size, which the visibility pass goes on drawing into
- *  (#816), nothing asked of them otherwise, the room for both. */
+ *  (#816), nothing asked of them otherwise, the room for both — and for the sorted translucency's
+ *  buffers of their extent, asked with them (`oitBytesFor`, #1576). */
 export function asksAside(rt: WebgpuPagesRuntime, asked: AskedTargets) {
   const { gpu, vis, views, capture } = rt
   return (
@@ -59,24 +62,45 @@ export function asksAside(rt: WebgpuPagesRuntime, asked: AskedTargets) {
     !!gpu.hdrTexture &&
     gpu.displaySize[0] === asked.width &&
     gpu.displaySize[1] === asked.height &&
-    asked.requestedBytes <= ledgerRoom(gpu.device)
+    asked.requestedBytes + oitBytesFor(rt, gpu.device!, translucencyPixelsOf(rt, asked)) <=
+      ledgerRoom(gpu.device)
   )
 }
 
 /** Asks the device for the targets `asked` beside those in place, the view's grant
  *  (`gpu.targetGrant`) meanwhile; their answer is read at the next frame's entry
- *  (`swapAsideTargets`), or by `requestFrameTargets` when refused. */
-export function makeTargetsAside(rt: WebgpuPagesRuntime, device: GPUDevice, asked: AskedTargets) {
-  const aside: AsideTargets = { ...asked, mode: 'aside', granted: false, dropped: false },
+ *  (`swapAsideTargets`), or by `requestFrameTargets` when refused. A refusal — the device's, a
+ *  throw — of a set no release dropped meanwhile is told to `refused` with the throw. */
+export function makeTargetsAside(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  asked: AskedTargets,
+  refused: (aside: AsideTargets, error?: unknown) => void,
+) {
+  const aside: AsideTargets = {
+      ...asked,
+      mode: 'aside',
+      granted: false,
+      dropped: false,
+      refused,
+    },
     view = rt.views.active
   const make = () =>
     ledgerTentative(device, () => onView(rt, view, () => buildAside(rt, device, aside)))
   const done = deviceMade(device, make).then(
-    (made) => void (aside.granted = !!made && !aside.dropped),
-    () => destroyAside(aside),
+    (made) => {
+      aside.granted = !!made && !aside.dropped
+      if (!made && !aside.dropped) refused(aside)
+    },
+    (error: unknown) => {
+      destroyAside(aside)
+      if (!aside.dropped) refused(aside, error)
+    },
   )
   const grant: TargetGrant = startGrant(done, aside)
   rt.gpu.targetGrant = grant
+  // The sorted translucency's buffers of their extent, asked with them: the swap waits for both.
+  oitReadyFor(rt, device, aside.set?.gpu.translucency, true)
   return grant.done
 }
 
@@ -107,13 +131,24 @@ const resizes = (rt: WebgpuPagesRuntime, aside: FrameSize) =>
 
 /**
  * At a frame's entry, before anything is drawn: the targets the device granted aside replace those
- * in place, which are freed — the frames before drew into them. The temporal history, the
- * display's, stays; a new render size restarts the occlusion history, whose pyramid is another. Returns whether they did: this frame is then drawn,
- * never held on a display colour the new targets never had (`holdWebgpuFrame`).
+ * in place, which are freed — the frames before drew into them —, once the sorted translucency's
+ * buffers serve them (`oitReadyFor`). The temporal history, the display's, stays; a new render
+ * size restarts the occlusion history, whose pyramid is another. Returns whether they did: this
+ * frame is then drawn, never held on a display colour the new targets never had
+ * (`holdWebgpuFrame`).
  */
 export function swapAsideTargets(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const aside = asideTargets(rt)
-  if (!aside?.granted || !aside.set) return false
+  if (!aside?.set || (aside.settled && !aside.granted)) return false
+  // The sorted translucency's buffers of the extent swapped in, asked with the set, kept for it till
+  // then, made first; refused, or fewer than the image sorts, the set is, and those in place stay
+  // (#1576): never swapped into an image that waits or sums fragments.
+  const oit = oitReadyFor(rt, device, aside.set.gpu.translucency)
+  if (oit === 'refused') {
+    destroyAside(aside)
+    aside.refused?.(aside)
+  }
+  if (!aside.granted || oit !== 'ready') return false
   rt.gpu.targetGrant = undefined
   const { vis, run } = rt,
     resized = resizes(rt, aside),

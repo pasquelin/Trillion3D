@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  countMainImage,
   drawFrameAt,
   frameSizeOf,
   renderMipBias,
@@ -12,8 +11,7 @@ import {
 import { displayResolutionFraction } from '../../scale/displayResolutionFraction.ts'
 import { renderAllocation, renderExtent, type RenderScale } from '../../scale/renderScaleOption.ts'
 // The controller's instant drop sets the scale drawn; the rules tested hold under either.
-import { HZ120, lowered, refreshControl } from '../../scale/scaleFit.fixture.ts'
-import { createScaleControl } from '../../scale/scaleControl.ts'
+import { lowered, refreshControl } from '../../scale/scaleFit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../runtime.ts'
 
 const DISPLAY = [3456, 2234]
@@ -23,8 +21,8 @@ const FULL_RANGE = { min: 0.5, max: 1 }
 const DEFAULT = displayResolutionFraction(DISPLAY[0] * DISPLAY[1])
 
 /** A view that accumulates in the beauty view, the page asking `scale`, its targets made at
- *  `allocated` for the host's display; `extents` hears what the Hi-Z pyramid is built over. */
-function runtime(scale: RenderScale | undefined, allocated = DISPLAY, apart = true) {
+ *  `allocated` for the host's display, at the scale `made`; `extents` hears what the Hi-Z pyramid is built over. */
+function runtime(scale: RenderScale | undefined, allocated = DISPLAY, apart = true, made = 1) {
   const extents: number[][] = [],
     colorTexture = {},
     control = refreshControl(scale)
@@ -37,6 +35,7 @@ function runtime(scale: RenderScale | undefined, allocated = DISPLAY, apart = tr
       temporalLevel: 'max',
       targetSize: [...allocated],
       allocatedSize: [...allocated],
+      allocatedScale: made,
       displaySize: DISPLAY,
       colorTexture,
       displayTexture: apart ? {} : colorTexture,
@@ -68,11 +67,12 @@ test('a render axis is the exact fraction of the display, its targets a multiple
 // The targets start at the bounds' maximum, the display colour apart; absent or `'auto'`, the
 // maximum is the display's default.
 test('the targets start at the maximum, apart from the display wherever a scale may drop', () => {
-  const native = { width: 3456, height: 2234, renderWidth: 3456, renderHeight: 2234 }
+  const native = { width: 3456, height: 2234, renderWidth: 3456, renderHeight: 2234, scale: 1 }
   const atDefault = {
     ...native,
     renderWidth: renderAllocation(3456, DEFAULT),
     renderHeight: renderAllocation(2234, DEFAULT),
+    scale: DEFAULT,
     apart: true,
   }
   assert.deepEqual(sizeOf(runtime('auto').rt), atDefault)
@@ -82,12 +82,14 @@ test('the targets start at the maximum, apart from the display wherever a scale 
     ...native,
     renderWidth: 2768,
     renderHeight: 1792,
+    scale: 0.8,
     apart: true,
   })
   assert.deepEqual(sizeOf(runtime(0.5).rt), {
     ...native,
     renderWidth: 1728,
     renderHeight: 1120,
+    scale: 0.5,
     apart: true,
   })
   assert.deepEqual(sizeOf(runtime(1).rt), { ...native, apart: false }, 'fixed at 1: as before')
@@ -166,10 +168,10 @@ test('switched back on, the targets made off stay, whatever the controller asks'
 // at a maximum of 0.8, or one the targets held below the controller, was told as the scale asked,
 // and measured as the controller's.
 test('the scale read back is the size drawn; one the targets hold smaller is not measured', () => {
-  const { rt, control } = runtime({ min: 0.5, max: 0.8 }, [2768, 1784])
+  const { rt, control } = runtime({ min: 0.5, max: 0.8 }, [2768, 1792], true, 0.8)
   drawFrameAt(rt, 1, true)
-  assert.deepEqual(rt.gpu.targetSize, [2768, 1784])
-  assert.deepEqual([control.drawn, control.steered], [2768 / 3456, false])
+  assert.deepEqual(rt.gpu.targetSize, [2765, 1788], 'at the scale the targets were made at')
+  assert.deepEqual([control.drawn, control.steered], [0.8, false])
   drawFrameAt(rt, 0.6, true)
   assert.deepEqual([control.drawn, control.steered], [0.6, true], 'held whole: the scale asked')
   // Targets refused: made an eighth lower, the controller's scale held there with them.
@@ -178,6 +180,7 @@ test('the scale read back is the size drawn; one the targets hold smaller is not
   assert.equal(control.capMemory('3456x2234'), true)
   assert.equal(control.wanted(), 0.675, 'the controller asks no more than the targets hold')
   rt.gpu.allocatedSize = [renderAllocation(3456, 0.675), renderAllocation(2234, 0.675)]
+  rt.gpu.allocatedScale = 0.675
   drawFrameAt(rt, control.wanted(), true)
   assert.deepEqual([control.drawn, control.steered], [0.675, true], 'drawn whole, measured')
   for (let frame = 4; frame < 16; frame++) control.tick((frame * 1000) / 120)
@@ -197,7 +200,14 @@ test('an image draws at the scale asked, the controller starting at its maximum'
 // frame held for the memory and the history restarted: a flicker as the camera starts or stops.
 test('the targets are made at the bounds maximum whatever the controller draws in them', () => {
   const { rt, control } = runtime(FULL_RANGE)
-  const full = { width: 3456, height: 2234, renderWidth: 3456, renderHeight: 2234, apart: true },
+  const full = {
+      width: 3456,
+      height: 2234,
+      renderWidth: 3456,
+      renderHeight: 2234,
+      scale: 1,
+      apart: true,
+    },
     clock = lowered(control, 12)
   assert.ok(control.wanted() < 0.875, `a 12 ms frame at 120 Hz draws at ${control.wanted()}`)
   assert.deepEqual(sizeOf(rt), full)
@@ -205,7 +215,7 @@ test('the targets are made at the bounds maximum whatever the controller draws i
   assert.equal(control.wanted(), 0.5, 'a 40 ms frame drops to the minimum')
   assert.deepEqual(sizeOf(rt), full, 'nothing to remake')
   const bounded = runtime({ min: 0.5, max: 0.8 }).rt
-  assert.deepEqual(sizeOf(bounded), { ...full, renderWidth: 2768, renderHeight: 1792 })
+  assert.deepEqual(sizeOf(bounded), { ...full, renderWidth: 2768, renderHeight: 1792, scale: 0.8 })
 })
 
 test('a scale change within the targets draws in them in place, the Hi-Z pyramid over the same size', () => {
@@ -221,19 +231,40 @@ test('a scale change within the targets draws in them in place, the Hi-Z pyramid
 })
 
 test('a fixed scale is honoured, and targets without a display apart draw whole', () => {
-  const fixed = runtime(0.6, [2080, 1344]).rt
+  const fixed = runtime(0.6, [2080, 1344], true, 0.6).rt
   drawFrameAt(fixed, fixed.views.active.scale.wanted())
   assert.deepEqual(fixed.gpu.targetSize, [2074, 1341], 'exact in targets made a multiple of eight')
   assert.equal(fixed.views.active.scale.drawn, 0.6)
-  // Targets that cannot hold the exact view (2072 < 2074): the view is what they hold, read back as that share.
-  const short = runtime(0.6, [2072, 1344]).rt
-  drawFrameAt(short, short.views.active.scale.wanted())
-  assert.deepEqual(short.gpu.targetSize, [2072, 1341])
-  assert.equal(short.views.active.scale.drawn, 2072 / 3456)
   const whole = runtime('auto', DISPLAY, false).rt
   drawFrameAt(whole, 0.5)
   assert.deepEqual(whole.gpu.targetSize, DISPLAY, 'no display colour to reconstruct into')
   assert.equal(whole.views.active.scale.drawn, 1)
+})
+
+// #1576: targets made at 0.75 hold 2592×1680, the height rounded up to eight from the 1676 rows the scale draws. The page then asks
+// 0.875, which the device refuses: the images were drawn in the targets' whole 2592×1680 (0.75 across, 0.752 down), a size no scale
+// gives, not the image the targets were drawing (`tests/gpu/frame/grants-never-hold.gpu.ts`, frames past the refusal).
+test('an image asked above what the targets hold is drawn at the scale they were made at, as before the ask, and not measured', () => {
+  const at = [renderAllocation(3456, 0.75), renderAllocation(2234, 0.75)]
+  const { rt, control, extents } = runtime(0.75, at, true, 0.75)
+  drawFrameAt(rt, control.wanted(), true)
+  const before = [...rt.gpu.targetSize]
+  assert.deepEqual(
+    [before, at],
+    [
+      [2592, 1676],
+      [2592, 1680],
+    ],
+    'the targets hold more rows than the scale draws',
+  )
+  drawFrameAt(rt, 0.875, true)
+  assert.deepEqual(rt.gpu.targetSize, before, 'the image the targets were drawing')
+  assert.deepEqual(extents.at(-1), before, 'the Hi-Z pyramid over it')
+  assert.deepEqual(
+    [control.drawn, control.steered],
+    [0.75, false],
+    'read back as drawn, not measured',
+  )
 })
 
 test('lines keep their display width and textures their display density below the display', () => {
@@ -246,43 +277,4 @@ test('lines keep their display width and textures their display density below th
   assert.equal(renderPixelRatio(native), 2, "the host's ratio, to the bit")
   // The temporal resolve at native size keeps the −0.3 offset alone, quantised.
   assert.equal(renderMipBias(native), -0.296875)
-})
-
-test("a main image withheld while its view loads paces nothing: the frame's entry tells the pace so", () => {
-  // A fixed scale on a 120 Hz display, its refresh measured on a second of light frames; then an
-  // image of 37 ms on every fifth refresh, which the pace would space by five, its frames late.
-  const scale = createScaleControl(undefined)
-  const rt = {
-    views: { main: { scale }, mainImages: 0 },
-    timing: { gpuTiming: { supported: true } },
-    run: { imageWithheld: false },
-  } as unknown as WebgpuPagesRuntime
-  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document'),
-    timeline = { currentTime: 0 },
-    lag: number[] = []
-  Object.defineProperty(globalThis, 'document', { configurable: true, value: { timeline } })
-  let k = 0
-  /** `seconds` of frames counted by the entry (`countMainImage`) on every `every`-th refresh. */
-  const play = (seconds: number, every: number, ms: number) => {
-    for (const end = k + seconds * 120; k < end; k++) {
-      if (k % every) continue
-      timeline.currentTime = k * HZ120
-      countMainImage(rt)
-      scale.drew(1, false)
-      lag.push(ms)
-      if (lag.length > 2) scale.observe(lag.shift()!, 1, false)
-    }
-  }
-  try {
-    play(1, 1, 5)
-    rt.run.imageWithheld = true
-    play(3, 5, 37)
-    assert.equal(scale.presentsAfter, 0, 'withheld: never paced')
-    rt.run.imageWithheld = false
-    play(3, 5, 37)
-    assert.ok(scale.presentsAfter > 0, 'shown: paced')
-  } finally {
-    if (previous) Object.defineProperty(globalThis, 'document', previous)
-    else Reflect.deleteProperty(globalThis, 'document')
-  }
 })

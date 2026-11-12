@@ -141,6 +141,8 @@ export function settledRt() {
       displaySize: [4, 4] as [number, number],
       targetSize: [4, 4] as [number, number],
       allocatedSize: [4, 4] as [number, number],
+      // Made at the display's size: an image with a display apart takes it (`renderedSize`).
+      allocatedScale: 1,
       deferred: undefined as Awaited<ReturnType<typeof createDeferredLighting>> | undefined,
       effects: undefined as WebgpuEffects | undefined,
       effectsRevision: 0,

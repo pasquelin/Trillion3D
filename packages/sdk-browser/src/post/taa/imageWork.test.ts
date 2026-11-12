@@ -22,6 +22,16 @@ const turns = async (count: number) => {
   for (let i = 0; i < count; i++) await new Promise((done) => setImmediate(done))
 }
 
+/** A frame drawn at its display's own 64×32. */
+const SIZE: FrameSize = {
+  width: 64,
+  height: 32,
+  renderWidth: 64,
+  renderHeight: 32,
+  scale: 1,
+  apart: false,
+}
+
 /** The programs of the shading rejection on the render texels a device made: its `STEP` 1. */
 const fineMade = (pipelines: GPUComputePipelineDescriptor[]) =>
   pipelines.filter(({ compute }) => compute.constants?.STEP === 1).length
@@ -82,8 +92,7 @@ async function afterStepOneAsked({ reduced, waves, refuses, view }: Run = {}) {
     drawn: [32, 16],
   }
   if (reduced) rt.gpu.translucency = translucency as never
-  const size: FrameSize = { width: 64, height: 32, renderWidth: 64, renderHeight: 32, apart: false }
-  ensureTaaTargets(rt, size)
+  ensureTaaTargets(rt, SIZE)
   // The images before: their programs made, the translucency's smaller ones of a history that
   // resurrects included (at its first frames to resurrect from).
   for (let i = 0; i < 8; i++) {
@@ -181,8 +190,7 @@ test("the first eight images at the step 1 are drawn at the pass's first eight j
   const temporal = await createTemporalAntialiasing(device, createVelocity(device))
   rt.gpu.temporal = temporal as never
   Object.assign(rt.context, { temporalThinGeometry: true })
-  const size: FrameSize = { width: 64, height: 32, renderWidth: 64, renderHeight: 32, apart: false }
-  ensureTaaTargets(rt, size)
+  ensureTaaTargets(rt, SIZE)
   assert.equal(temporal.shading.step, 1, 'the targets made at the step the image asks')
   await turns(5)
   const samples: number[] = []
@@ -206,14 +214,13 @@ test('the bytes a frame makes are counted at the step held, no swap told', async
   const temporal = await createTemporalAntialiasing(device, createVelocity(device))
   rt.gpu.temporal = temporal as never
   Object.assign(rt, { blendState: { filtersDisplay: false } })
-  const size: FrameSize = { width: 64, height: 32, renderWidth: 64, renderHeight: 32, apart: false }
-  ensureTaaTargets(rt, size)
+  ensureTaaTargets(rt, SIZE)
   await turns(5)
   // The step 1 asked, the targets holding the step 2: an image would tell the swap.
   Object.assign(rt.context, { temporalThinGeometry: true })
   const asked = programsAsked(device)
-  const shape = wantedShapeOf(rt, temporal, 'max', size.width, size.height)
-  assert.equal(frameMadeBytes(rt, size), taaTargetBytes(size, shape, 2), 'at the step held')
+  const shape = wantedShapeOf(rt, temporal, 'max', SIZE.width, SIZE.height)
+  assert.equal(frameMadeBytes(rt, SIZE), taaTargetBytes(SIZE, shape, 2), 'at the step held')
   assert.equal(programsAsked(device), asked, 'no program started')
   assert.equal(temporal.frame.swapPending, false, 'no swap to come written')
   temporal.dispose()

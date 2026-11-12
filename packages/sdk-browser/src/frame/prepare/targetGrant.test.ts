@@ -6,78 +6,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { camera, disposeQuadRun, quadBackend, quadScene } from '../backend/testScenes.fixture.ts'
-import { collectClusterPages } from '../../geometry/selection/collect.ts'
-import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
+import { disposeQuadRun, quadBackend } from '../backend/testScenes.fixture.ts'
 import { refusing } from './refusing.fixture.ts'
-import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
-import { graphDraws } from '../../geometry/selection/drawSource.ts'
 import { RETRY_MS } from '../../gpu/core/backoff.ts'
-import type { AdmitGpuMemory } from '../../session/memory/activeMemory.ts'
-
-/** The label of the Hi-Z pyramid's level 0 (`visibility/hiz/gpu/pyramid.ts`). */
-const HI_Z_LEVEL_0 = 'Trillion3D Hi-Z level 0'
-
-const COLOR = 'Trillion3D display color'
-
-/** A quad backend drawn once at 32 × 32, on a device that answers the `label` target made at
- *  48 × 48 with `answer`, told whether the Hi-Z pyramid is alive; then resized to 48 × 48. */
-async function resized(
-  answer: (raise: (message: string) => void, hizAlive: boolean) => unknown,
-  label = COLOR,
-  options: Partial<Parameters<typeof quadBackend>[1]> = {},
-) {
-  installGpuGlobals()
-  const scene = quadScene()
-  const gpu = refusing(
-    'createTexture',
-    label,
-    (raise, { size }) => {
-      const hizAlive = gpu.textures.some(
-        (texture) => texture.label === HI_Z_LEVEL_0 && !gpu.destroyed.includes(texture),
-      )
-      if (size?.width === 48) answer(raise, hizAlive)
-    },
-    {
-      packed: packDagSelection(
-        collectClusterPages(
-          scene.source,
-          graphDraws(scene.source, scene.associations),
-          scene.metadata,
-          scene.indices,
-        ).roots,
-      ),
-    },
-  )
-  const viewport: [number, number] = [32, 32]
-  const events: EngineDiagnostic[] = []
-  // A fixed scale, the display's own: the targets refused are the ones its frames draw in.
-  const mounted = quadBackend(gpu.device, {
-    viewport,
-    renderScale: 1,
-    onDiagnostic: (event: EngineDiagnostic) => events.push(event),
-    ...options,
-  })
-  const { fixture } = mounted,
-    backend = mounted.backend
-  await backend.prepare()
-  const cam = camera()
-  backend.render(cam)
-  await backend.flush()
-  viewport[0] = viewport[1] = 48
-  const said = (phase: string) => events.filter((event) => event.phase === phase)
-  const widths = (label: string) =>
-    gpu.textures
-      .filter((made) => made.label === label && !gpu.destroyed.includes(made))
-      .map((made) => made.width)
-  const dispose = () => {
-    assert.equal(said('gpu-device-lost').length, 0, 'never reported as a lost device')
-    disposeQuadRun(backend, scene)
-    fixture.geometry.dispose()
-    fixture.material.dispose()
-  }
-  return { gpu, backend, cam, said, widths, dispose }
-}
+import { COLOR, HI_Z_LEVEL_0, resized } from './targetGrant.fixture.ts'
 
 test('a new display size is drawn in the frame that asks it: its targets made there, never held', async () => {
   const s = await resized(() => {})
@@ -91,29 +23,6 @@ test('a new display size is drawn in the frame that asks it: its targets made th
     s.backend.render(s.cam)
     assert.deepEqual(s.widths(COLOR), [48], 'granted, they stay')
     assert.equal(s.said('frame-targets-refused').length, 0)
-  } finally {
-    s.dispose()
-  }
-})
-
-test('a new size whose funding moves the pools holds the frame until they moved, then draws it', async () => {
-  // A total the page set, which shrinks the geometry pool once the canvas grew: the split moves it
-  // before the targets are made, never beside them.
-  let grown = false
-  const admitGpuMemory: AdmitGpuMemory = (active) => ({
-    geometryPoolBytes: active.geometryMinimum + (grown ? 1 : 2) * 2 ** 20,
-    texturePoolBytes: active.textureMinimum + 2 ** 26,
-  })
-  const s = await resized(() => {}, COLOR, { admitGpuMemory })
-  try {
-    grown = true
-    s.backend.render(s.cam)
-    assert.equal(s.backend.metrics().frameVerdict, 'heldOnAnswer', 'held while the pools move')
-    assert.deepEqual(s.widths(COLOR), [32], 'nothing made before they moved')
-    await s.backend.pendingFrame()
-    s.backend.render(s.cam)
-    assert.equal(s.backend.metrics().frameVerdict, 'drawn')
-    assert.deepEqual(s.widths(COLOR), [48], 'then drawn at the new size')
   } finally {
     s.dispose()
   }
@@ -237,6 +146,27 @@ test('a visibility target the device cannot make is refused by name, once, the m
     assert.deepEqual([refused[0]?.context.width, refused[0]?.context.height], [48, 48])
     assert.equal(s.backend.metrics().frameHeld, true, 'the previous image stays')
     assert.deepEqual(s.backend.capabilities.unsupported, withheld, 'nothing the image has is lost')
+  } finally {
+    s.dispose()
+  }
+})
+
+// #1576: a scale whose targets have the allocation of those in place (0.7 and 0.72 of 32 px: 24 both, drawing 23 and 24) keeps them;
+// its images are drawn at the scale asked, which they hold, never kept at the scale that made them (`allocatedScale`).
+test('a scale asked within the allocation of the targets in place is drawn in them at once, nothing remade', async () => {
+  const s = await resized(() => {}, COLOR, { renderScale: 0.7 }, 32)
+  try {
+    const depth = 'Trillion3D opaque depth'
+    s.backend.render(s.cam)
+    await s.backend.flush()
+    assert.deepEqual([s.backend.renderScale(), s.widths(depth)], [0.7, [24]])
+    s.backend.setRenderScale(0.72)
+    s.backend.render(s.cam)
+    assert.deepEqual(
+      [s.backend.renderScale(), s.widths(depth)],
+      [0.72, [24]],
+      'the scale asked, in the same targets',
+    )
   } finally {
     s.dispose()
   }

@@ -80,6 +80,7 @@ export const TARGET_GPU_KEYS = [
   'surfaces',
   'targetSize',
   'allocatedSize',
+  'allocatedScale',
   'displaySize',
   'targetBytes',
   // The clouds' images are drawn at the render size, and go with the targets of that size.
