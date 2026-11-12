@@ -70,9 +70,9 @@ function readInputs(
 /**
  * Whether the classic sun of the cache entry `entry` is drawn whole this frame: a caster changed, or
  * an input differs from those it was last drawn whole under — the `camera`, the `viewport`, its far
- * shadow's `edge`, its resolution bias `levelBias`, the lights' epoch or the settings' revision —, or
- * no plan says what moved (`maps.moves` absent). A revision that is no number (a context whose
- * writes are not tracked) never stands. Nothing is allocated but an entry's record, once.
+ * shadow's `edge`, its resolution bias `levelBias`, the lights' epoch or the shadow settings'
+ * revision —, or no plan says what moved (`maps.moves` absent). Nothing is allocated but an entry's
+ * record, once.
  */
 export function classicSunMoved(
   entry: object,
