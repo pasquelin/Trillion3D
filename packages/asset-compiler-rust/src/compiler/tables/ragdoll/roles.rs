@@ -33,13 +33,15 @@ fn level(v: [f64; 3]) -> Option<[f64; 3]> {
     unit(sub(v, std::array::from_fn(|e| UP[e] * dot(v, UP))))
 }
 
-/// The facing the named sides give — the body's left, from its right parts to its left ones,
-/// turned a quarter about the up —, else the one its feet point to, else glTF's front.
+/// The facing the named sides give — the body's left, from its right parts' joints to its left
+/// ones', turned a quarter about the up: the skeleton's, never the skin's, so a staff held in one
+/// hand or a shield on one arm never turns the trunk's capsules nor the joints —, else the one its
+/// feet point to, else glTF's front.
 fn facing(bones: &[Bone], parts: &[Part], roles: &[Role]) -> [f64; 3] {
     let sided = |side: i8| -> Vec<[f64; 3]> {
         (parts.iter().zip(roles))
             .filter(|(part, role)| part.side == side && !role.central())
-            .map(|(part, _)| part.mean)
+            .map(|(part, _)| bones[part.bone].origin)
             .collect()
     };
     let (left, right) = (sided(-1), sided(1));
@@ -183,3 +185,6 @@ fn repeats(bones: &[Bone], parts: Vec<Part>, roles: &mut Vec<Role>, keep: bool) 
     *roles = kept_roles;
     kept
 }
+
+#[cfg(test)]
+mod tests;
