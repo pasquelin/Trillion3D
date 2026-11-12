@@ -83,6 +83,7 @@ void setGrab(Rig &rig, int s, const uint32_t *w, Vec3 right, bool both) {
   t.grabBody[s] = body;
   t.grab[s] = point;
   t.far[s] = false;
+  t.hover[s] = 0;
   if (!body.IsInvalid()) watching = true;
 }
 
@@ -208,12 +209,15 @@ void poseTargets(Rig &rig, float dt, Pose pose) {
   bool settled = shotLooks ? false : lookAt(rig, t.look, t.looks ? 1.0f : 0.0f, dt, pose);
   Vec3 up = t.aims ? upward() : Vec3::sZero();
   for (int s = 0; s < 2; ++s) {
-    // A bare hand asked where its other hand aims a weapon it supports holds that support.
-    if ((t.aims & handBit(s)) && !supportsAim(t, s)) settled = aimArm(rig, s, t.aim[s], up, dt, pose) && settled;
+    // A hand still reaching for its grip is not there yet — one stretched toward a point out of its
+    // reach that stands still goes no further once its arm is there (`grabStep`), till its body
+    // wakes (`grabMoves`) — and is its reach's, which sweeps its arm as an aim does: it aims once
+    // it grips, or once let go, from where its arm is then. A bare hand asked where its other hand
+    // aims a weapon it supports holds that support.
+    bool reaches = (t.grabs & handBit(s)) && !t.grip[s];
+    if (reaches) settled = settled && t.far[s] && pointStill(t, s);
+    else if ((t.aims & handBit(s)) && !supportsAim(t, s)) settled = aimArm(rig, s, t.aim[s], up, dt, pose) && settled;
     else t.aiming[s] = false;
-    // A hand still reaching for its grip is not there yet; one stretched toward a point out of its
-    // reach that stands still goes no further, till its body wakes (`grabMoves`).
-    if ((t.grabs & handBit(s)) && !t.grip[s] && !(t.far[s] && pointStill(t, s))) settled = false;
   }
   t.settled = settled;
 }
