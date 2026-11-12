@@ -19,7 +19,7 @@ import { followSubsurfaceProfiles } from '../../lighting/subsurface/litRows.ts'
 import { ensureBounce, syncBouncePlacements } from '../prepare/bounce.ts'
 import { followGlobalLighting } from '../prepare/globalLighting.ts'
 import { bounceHasLight, lampCount, litByLamps, litProbes, litView } from '../prepare/lit.ts'
-import { cutColdImage } from './imageCut.ts'
+import { cutAtFill, shadowsFill } from './imageCut.ts'
 import type { QueuedBounce } from '../backend/state/bounce.ts'
 import {
   createMarkSurface,
@@ -280,8 +280,8 @@ function encodeLightLists(
  * the parameters deferred resolve will reread. A scene with no declared light launches neither
  * shadows nor lists: it pays nothing but the probes rigged (`bounceHasLight`), and the unlit view outputs its raw albedo. Returns whether the
  * atmosphere was encoded. `prepared`: the transparents were prepared this image (`prepareBlend`), which the radiance cache's mark draws.
- * A cold image is cut before the distance fields and after them, the cards' capture and the shadow maps (`imageCut.ts`): the image goes
- * on in the frame's last part (`imagePart`).
+ * An image that fills is cut at its fills — after a global field composited whole, before and after shadow maps drawn from nothing
+ * (`imageCut.ts`) —: the image goes on in the frame's last part (`imagePart`).
  */
 export function encodeDirectLights(
   rt: WebgpuPagesRuntime,
@@ -296,12 +296,10 @@ export function encodeDirectLights(
     { store } = lights
   const active = lampCount(rt)
   lights.lightsActive = active
-  // A cold image's heavy stages each end its command buffer: the geometry, the fields, the cards and
-  // the shadow maps leave in parts of their own (`imageCut.ts`).
-  encoder = cutColdImage(rt, device, encoder)
-  // The meshes' distance fields and the global field, before any pass that reads them.
-  encodeDistanceFields(rt, device, encoder, cam, heldSkyLight(rt))
-  encoder = cutColdImage(rt, device, encoder)
+  // The meshes' distance fields and the global field, before any pass that reads them: a field
+  // composited whole, a fill, ends the image's part (`imageCut.ts`).
+  const whole = encodeDistanceFields(rt, device, encoder, cam, heldSkyLight(rt))
+  encoder = cutAtFill(rt, device, encoder, whole)
   fillDirectParams(rt, cam, store.environment)
   // The unlit view reads neither light lists nor a shadow map: it therefore encodes none of them.
   // The world's change boxes wait: the first lit frame's invalidation stales its pages.
@@ -316,12 +314,15 @@ export function encodeDirectLights(
   const air = encodeAir(rt, device, encoder, cam, viewProjection, inverseViewProjection)
   // The cards of the meshes captured into their atlas, for the rays that read it (`lighting/surfaceCache/frame.ts`).
   encodeSurfaceCache(rt, device, encoder, cam)
-  encoder = cutColdImage(rt, device, encoder)
+  // A plan that fills the shadow maps from nothing, read before they are encoded, has them drawn in a
+  // part of their own, cut on either side (`imageCut.ts`).
+  const filling = lit && shadowsFill(lights.vsm)
+  encoder = cutAtFill(rt, device, encoder, filling)
   // Shadow pages of this image, which the lighting below reads.
   // The sampled lighting's samples, before the maps' pages are marked, where the samples mark them (`marksPagesFromSamples`); nothing otherwise.
   if (lit) encodeSampledSamples(rt, encoder, directLightResources(rt))
   if (lit) encodeVsmFrame(rt, device, encoder, cam)
-  encoder = cutColdImage(rt, device, encoder)
+  encoder = cutAtFill(rt, device, encoder, filling)
   // The light of the cards' texels, which the rays of the bounce and of the reflections read, brought up to date by the lights just pushed.
   lightSurfaceCards(rt, device, encoder, cam, viewProjection)
   // The probes follow what lights the world now, the sky light's cube and the emissive surfaces, as the reference's do.

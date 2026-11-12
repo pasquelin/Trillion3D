@@ -1,7 +1,8 @@
-// A cold image cut at its heavy stages (`imageCut.ts`, `cutImage`): each part a command buffer of its
-// own, all submitted once the image is whole, in the order they were opened, one submit each; an
-// image that is not cold submits one command buffer, as it always did. Red at the base: `cutImage`,
-// `imagePart` and `cutColdImage` do not exist there.
+// An image cut at its fills (`imageCut.ts`, `cutImage`): each part a command buffer of its own, all
+// submitted once the image is whole, in the order they were opened, one submit each, and counted
+// (`FrameMetrics.imagesCut`, `imageCutParts`); an image that fills nothing — its view still loading
+// or not — submits one command buffer, as it always did. Red at the base: `cutAtFill`, `shadowsFill`
+// and the counts do not exist there, and a view still loading was cut at every point whatever it drew.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -10,13 +11,12 @@ import {
   abandonFrameEncoder,
   abandonPart,
   createImagePart,
-  cutImage,
   imagePart,
   openFrameEncoder,
   submitColorCopy,
 } from './encoder.ts'
 import { nothingOpen, submitting } from './encoder.fixture.ts'
-import { cutColdImage } from './imageCut.ts'
+import { cutAtFill, shadowsFill } from './imageCut.ts'
 
 /** A device whose encoders are named by the order they were made (`part 0`, `part 1`, …) and whose
  *  queue takes every submit but the attempts `refused` names (counted from 0), listing each it took
@@ -53,39 +53,53 @@ function openedFrame(device: GPUDevice) {
   return { rt, settled, first: openFrameEncoder(rt, device) }
 }
 
-test('an image that is not cold is one command buffer, one submit, as before', () => {
-  const { device, sent } = partsDevice()
-  const { rt, settled, first } = openedFrame(device)
-  // Every cut point of the image passes it by: no part is opened.
-  for (let point = 0; point < 4; point++) assert.equal(cutColdImage(rt, device, first), first)
-  assert.equal(imagePart(rt, first), first)
-  submitColorCopy(rt, device, imagePart(rt, first), 1, 1, true)
-  assert.deepEqual(sent, ['part 0'])
-  assert.deepEqual(settled, [true])
-  assert.equal(nothingOpen(device), true)
+/** The images the run counts cut, and their parts the queue took. */
+const counted = ({ run }: ReturnType<typeof submitting>) => [run.imagesCut, run.imageCutParts]
+
+/** An image cut at its three edges of a fill — after the field, before and after the shadow maps —,
+ *  each part marked by what it commits once submitted (`committed`). */
+function cutAtEveryFill(rt: ReturnType<typeof submitting>, device: GPUDevice) {
+  const committed: string[] = []
+  const first = rt.timing.frameEncoder!
+  commitOnSubmit(first, () => committed.push('geometry and field'))
+  const lists = cutAtFill(rt, device, first, true)
+  commitOnSubmit(lists, () => committed.push('lists and cards'))
+  const shadows = cutAtFill(rt, device, lists, true)
+  commitOnSubmit(shadows, () => committed.push('shadow maps'))
+  const last = cutAtFill(rt, device, shadows, true)
+  commitOnSubmit(last, () => committed.push('lighting'))
+  return { committed, parts: [first, lists, shadows, last], last }
+}
+
+test('an image that fills nothing is one command buffer, one submit, as before — its view still loading too', () => {
+  for (const imageWithheld of [false, true]) {
+    const { device, sent } = partsDevice()
+    const { rt, settled, first } = openedFrame(device)
+    Object.assign(rt.run, { imageWithheld })
+    // Every edge of a fill passes it by: no part is opened.
+    for (let edge = 0; edge < 3; edge++) assert.equal(cutAtFill(rt, device, first, false), first)
+    assert.equal(imagePart(rt, first), first)
+    submitColorCopy(rt, device, imagePart(rt, first), 1, 1, true)
+    assert.deepEqual(sent, ['part 0'])
+    assert.deepEqual(settled, [true])
+    assert.deepEqual(counted(rt), [0, 0], 'nothing cut')
+    assert.equal(nothingOpen(device), true)
+  }
 })
 
-test('a cold image leaves in its parts, one submit each, in the order they were opened, once it is whole', () => {
+test('an image cut at its fills leaves in its parts, one submit each, in the order they were opened, once it is whole', () => {
   const { device, sent } = partsDevice()
   const { rt, settled, first } = openedFrame(device)
-  const committed: string[] = []
-  commitOnSubmit(first, () => committed.push('geometry'))
-  // Withheld: the view still loads, every cut point cuts.
-  Object.assign(rt.run, { imageWithheld: true })
-  const fields = cutColdImage(rt, device, first)
-  commitOnSubmit(fields, () => committed.push('fields'))
-  const shadows = cutImage(rt, device, fields)
-  commitOnSubmit(shadows, () => committed.push('shadows'))
-  const last = cutImage(rt, device, shadows)
-  commitOnSubmit(last, () => committed.push('lighting'))
+  const { committed, parts, last } = cutAtEveryFill(rt, device)
   assert.equal(rt.timing.frameEncoder, last, 'the frame names its last part')
-  for (const part of [first, fields, shadows, last])
+  for (const part of parts)
     assert.equal(imagePart(rt, part), last, 'every part goes on in the last')
   assert.deepEqual(sent, [], 'nothing leaves before the image is whole')
   submitColorCopy(rt, device, imagePart(rt, first), 1, 1, true)
   assert.deepEqual(sent, ['part 0', 'part 1', 'part 2', 'part 3'])
-  assert.deepEqual(committed, ['geometry', 'fields', 'shadows', 'lighting'])
+  assert.deepEqual(committed, ['geometry and field', 'lists and cards', 'shadow maps', 'lighting'])
   assert.deepEqual(settled, [true], 'the selection of the first part left')
+  assert.deepEqual(counted(rt), [1, 4], 'one image cut, four parts')
   assert.equal(rt.timing.frameEncoder, undefined)
   assert.equal(nothingOpen(device), true)
 })
@@ -94,29 +108,24 @@ test('a part the queue does not take stops the image there: the parts after it n
   // The queue refuses the second submit alone: what it would take after is never asked.
   const { device, sent } = partsDevice([1])
   const { rt, settled, first } = openedFrame(device)
-  const committed: string[] = []
-  commitOnSubmit(first, () => committed.push('geometry'))
-  const second = cutImage(rt, device, first)
-  commitOnSubmit(second, () => committed.push('fields'))
-  const third = cutImage(rt, device, second)
-  commitOnSubmit(third, () => committed.push('shadows'))
-  const last = cutImage(rt, device, third)
-  commitOnSubmit(last, () => committed.push('lighting'))
+  const { committed } = cutAtEveryFill(rt, device)
   submitColorCopy(rt, device, imagePart(rt, first), 1, 1, true)
   assert.deepEqual(sent, ['part 0'])
-  assert.deepEqual(committed, ['geometry'], 'only the part the queue took commits')
+  assert.deepEqual(committed, ['geometry and field'], 'only the part the queue took commits')
   assert.deepEqual(settled, [false])
+  assert.deepEqual(counted(rt), [1, 1], 'the image counts the one part the queue took')
   assert.equal(rt.timing.frameEncoder, undefined)
   assert.equal(nothingOpen(device), true)
 })
 
-test('an image abandoned after its cuts drops every part: none leaves, none stays open', () => {
+test('an image abandoned after its cuts drops every part: none leaves, none stays open, none counts', () => {
   const { device, sent } = partsDevice()
-  const { rt, settled, first } = openedFrame(device)
-  cutImage(rt, device, cutImage(rt, device, first))
+  const { rt, settled } = openedFrame(device)
+  cutAtEveryFill(rt, device)
   abandonFrameEncoder(rt)
   assert.deepEqual(sent, [])
   assert.deepEqual(settled, [false])
+  assert.deepEqual(counted(rt), [0, 0])
   assert.equal(nothingOpen(device), true)
 })
 
@@ -124,9 +133,7 @@ test('an encoder that is not the frame’s is never cut', () => {
   const { device, sent } = partsDevice()
   const rt = submitting(device)
   const aside = createImagePart(rt, device)
-  assert.equal(cutImage(rt, device, aside), aside)
-  Object.assign(rt.run, { imageWithheld: true })
-  assert.equal(cutColdImage(rt, device, aside), aside)
+  assert.equal(cutAtFill(rt, device, aside, true), aside)
   assert.equal(rt.timing.frameEncoder, undefined)
   abandonPart(rt, aside)
   assert.deepEqual(sent, [])
@@ -136,56 +143,53 @@ test('an encoder that is not the frame’s is never cut', () => {
 /** A shadow plan that draws two maps. */
 const DRAWS = { overflow: false, projectionCount: 2 }
 
-/** Whether a frame is cut at a cut point (`cutColdImage`) in a world of the withheld image, the
- *  shadows' cache and the image's shadow plan (`null`: none yet, before the light lists make it). */
-function cutsIn(
-  withheld: boolean,
+/** Whether the shadow maps fill (`shadowsFill`) in a world of the shadows' cache and the image's
+ *  shadow plan (`null`: none yet, before the light lists make it); no cache, no shadow maps. */
+function fills(
   cache?: { cacheEnabled: boolean; prevFrame: object | null },
   plan: { overflow: boolean; projectionCount: number } | null = DRAWS,
 ) {
-  const { device } = partsDevice()
-  const rt = submitting(device)
-  Object.assign(rt.run, { imageWithheld: withheld })
-  Object.assign(rt.lights, { vsm: cache && { state: { cache }, plan: plan ?? undefined } })
-  const first = openFrameEncoder(rt, device)
-  const cut = cutColdImage(rt, device, first) !== first
-  abandonFrameEncoder(rt)
-  return cut
+  const vsm = cache && { state: { cache }, plan: plan ?? undefined }
+  return shadowsFill(vsm as unknown as Parameters<typeof shadowsFill>[0])
 }
 
-test('an image is cold while it is withheld, or while its shadow plan fills a cache that holds no frame', () => {
-  assert.equal(cutsIn(true), true, 'withheld: the view still loads')
-  assert.equal(cutsIn(false), false, 'no shadow maps')
+test('the shadow maps fill while their plan draws maps into a cache that holds no frame', () => {
+  assert.equal(fills(), false, 'no shadow maps')
   const empty = { cacheEnabled: true, prevFrame: null }
-  assert.equal(cutsIn(false, empty), true, 'the first fill of the shadow pages')
-  assert.equal(cutsIn(false, empty, null), false, 'before the image plans them')
+  assert.equal(fills(empty), true, 'the first fill of the shadow pages')
+  assert.equal(fills(empty, null), false, 'before the image plans them')
   const held = { cacheEnabled: true, prevFrame: { mapCount: 3, sunBase: 0 } }
-  assert.equal(cutsIn(false, held), false, 'a cache that holds a frame: settled')
+  assert.equal(fills(held), false, 'a cache holding a frame: a turning sun redraws its own maps')
   const off = { cacheEnabled: false, prevFrame: null }
-  assert.equal(cutsIn(false, off), false, 'no cache: every image alike')
+  assert.equal(fills(off), false, 'no cache: every image alike')
   const overflowed = { overflow: true, projectionCount: 2 }
-  assert.equal(cutsIn(false, empty, overflowed), false, 'an overflow keeps no frame')
+  assert.equal(fills(empty, overflowed), false, 'an overflow keeps no frame')
   const none = { overflow: false, projectionCount: 0 }
-  assert.equal(cutsIn(false, empty, none), false, 'a plan that draws no map')
+  assert.equal(fills(empty, none), false, 'a plan that draws no map')
 })
 
-test('a cold image is cut before the distance fields and after them, the cards and the shadow maps, and submitted from its last part', () => {
+test('a field composited whole ends its part, shadow maps that fill are cut on either side, and the image leaves from its last part', () => {
   const lights = readFileSync(new URL('./encodeLights.ts', import.meta.url), 'utf8')
   const direct = lights.slice(lights.indexOf('export function encodeDirectLights'))
   const at = (from: number, text: string) => direct.indexOf(text, from)
-  const cut = 'encoder = cutColdImage(rt, device, encoder)'
-  const before = at(0, cut),
-    fields = at(0, 'encodeDistanceFields('),
-    afterFields = at(fields, cut),
+  const filling = 'encoder = cutAtFill(rt, device, encoder, filling)'
+  const fields = at(0, 'const whole = encodeDistanceFields('),
+    afterFields = at(0, 'encoder = cutAtFill(rt, device, encoder, whole)'),
+    lists = at(0, 'encodeLightLists('),
     cards = at(0, 'encodeSurfaceCache('),
-    afterCards = at(cards, cut),
+    planRead = at(0, 'const filling = lit && shadowsFill(lights.vsm)'),
     shadows = at(0, 'encodeVsmFrame('),
-    afterShadows = at(shadows, cut),
+    before = at(planRead, filling),
+    after = at(shadows, filling),
     lit = at(0, 'lightSurfaceCards(')
-  assert.ok(before >= 0 && before < fields, 'the geometry leaves alone')
-  assert.ok(afterFields > fields && afterFields < cards, 'the fields leave alone')
-  assert.ok(afterCards > cards && afterCards < shadows, 'the cards leave with the air and lists')
-  assert.ok(afterShadows > shadows && afterShadows < lit, 'the shadow maps leave alone')
+  assert.ok(fields >= 0 && afterFields > fields, 'the field’s fill ends its part')
+  assert.ok(afterFields < lists, 'before the light lists')
+  assert.ok(planRead > lists && planRead > cards, 'the plan read once made, after the cards')
+  assert.ok(before > planRead && before < shadows, 'the part closes before the maps')
+  assert.ok(after > shadows && after < lit, 'and after them')
+  assert.equal(direct.split('cutAtFill(').length - 1, 3, 'no other cut')
+  const rule = readFileSync(new URL('./imageCut.ts', import.meta.url), 'utf8')
+  assert.doesNotMatch(rule, /imageWithheld/, 'the view’s state cuts nothing')
   const surface = readFileSync(new URL('./surfaceLighting.ts', import.meta.url), 'utf8')
   assert.match(
     surface,

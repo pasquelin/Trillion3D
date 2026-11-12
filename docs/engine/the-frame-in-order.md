@@ -1,6 +1,6 @@
 # The frame, in order
 
-One WebGPU image is one command buffer, encoded in this order — but for a cold image (below):
+One WebGPU image is one command buffer, encoded in this order — but for an image that fills (below):
 
 | Stage | Code |
 | - | - |
@@ -26,20 +26,24 @@ One WebGPU image is one command buffer, encoded in this order — but for a cold
 
 `src/frame/render/surfaceLighting.ts` encodes the stages from the light buffer on.
 
-## A cold image, cut at its heavy stages
+## An image that fills, cut at its fills
 
-A world's first images do at once what its later ones spread or never do again: the global distance
-field composited whole, the cards asked, every shadow page drawn from nothing. In one command buffer
-that work can run past what the system lets a command buffer hold the GPU — macOS ends it
-(`kIOGPUCommandBufferCallbackErrorImpactingInteractivity`) and the device is lost. An image is cold
-while it is withheld (the view still loading, nothing shown), and from its shadow plan on while that
-plan draws the virtual shadow maps into a cache that holds no frame yet (`src/frame/render/imageCut.ts`).
-A cold image is cut before the distance fields and after them, after the cards' capture and after the
-shadow maps (`encodeDirectLights`) — up to five command buffers, the shadow maps' first fill alone in
-one —, all encoded first, then submitted one by one in order with its last part (`cutImage`,
-`takeImage` in `src/frame/render/encoder.ts`). Every write the encode asked of the queue
-lands ahead of the first part, as ahead of the one buffer, and the commands run in the order they were
-encoded: the image is the same. A part the queue does not take stops the image there; an image
-abandoned drops all its parts. A settled world submits one command buffer an image, as before. The
+An image mostly redoes a bounded share of the world's work. A fill does at once what images
+otherwise spread or never do again: the global distance field composited whole (its first composite,
+its resources made anew, its settings changed, too many regions) or every shadow page drawn into a
+cache that holds no frame (its first fill, or the first after the cache began again). Added to the
+rest of the image in one command buffer, fills can run past what the system lets a command buffer
+hold the GPU — macOS ends it (`kIOGPUCommandBufferCallbackErrorImpactingInteractivity`) and the
+device is lost. A fill therefore ends its part: the image is cut after a field composited whole and
+before and after shadow maps drawn from nothing (`encodeDirectLights`, `src/frame/render/imageCut.ts`)
+— up to four command buffers, the shadows' fill alone in one —, all encoded first, then submitted
+one by one in order with its last part (`cutImage`, `takeImage` in `src/frame/render/encoder.ts`).
+Every write the encode asked of the queue lands ahead of the first part, as ahead of the one buffer,
+and the commands run in the order they were encoded: the image is the same. A part the queue does
+not take stops the image there; an image abandoned drops all its parts. The cut follows the work
+encoded, not the view's state: an image that fills nothing — a view still loading or not — is one
+command buffer, and a world that has composited its field and drawn its shadows once submits one an
+image, whatever its sun does (a sun that turns draws its own maps again, the cache keeping its
+frame). `FrameMetrics.imagesCut` and `imageCutParts` count the images cut and their parts. The
 reference splits a command list past a count of commands for the same reason
 (`D3D12.MaxCommandsPerCommandList`, "too many commands in a single command list can cause TDRs").

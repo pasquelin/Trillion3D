@@ -56,7 +56,7 @@ export function encodeEmptySurfaces(
     EMPTY.colorAttachments = surfaceColorAttachments(gpu.surfaces!)
     encoder.beginRenderPass(EMPTY).end()
     const presented = encodeSurfaceLighting(rt, device, encoder, cam)
-    // A cold image is submitted from its last part (`imageCut.ts`).
+    // An image cut at its fills is submitted from its last part (`imageCut.ts`).
     submitColorCopy(rt, device, imagePart(rt, encoder), height, width, presented)
   })
   // A captured scene that is due is drawn between this image and the next.

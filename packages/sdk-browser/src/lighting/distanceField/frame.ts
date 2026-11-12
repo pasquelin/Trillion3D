@@ -108,7 +108,9 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return (rt.distanceFields = state)
 }
 
-/** Encodes the distance fields' update for this image on `encoder`; `part` is the sky light the frame holds, if any. */
+/** Encodes the distance fields' update for this image on `encoder`; `part` is the sky light the frame holds, if any.
+ *  Returns whether the global field was composited whole, a fill the image's cut ends its part
+ *  after (`../../frame/render/imageCut.ts`). */
 export function encodeDistanceFields(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -116,9 +118,9 @@ export function encodeDistanceFields(
   cam: EngineCamera,
   part: SkyLightPart | undefined,
 ) {
-  if (rt.views.active !== rt.views.main) return
+  if (rt.views.active !== rt.views.main) return false
   const state = stateOf(rt, device)
-  if (!state) return
+  if (!state) return false
   const now = imageTimeMs(rt)
   const delta = imageStep(now, state.time)
   state.time = now
@@ -138,7 +140,7 @@ export function encodeDistanceFields(
       : DEFAULT_OCCLUSION_DISTANCE,
   ).global
   for (let k = 0; k < 3; k++) origin[k] = cam.eye[k] * DISTANCE_FIELD_UNITS_PER_METRE
-  state.scene.update(
+  return state.scene.update(
     encoder,
     {
       roots: rt.layout.selectionRoots,
