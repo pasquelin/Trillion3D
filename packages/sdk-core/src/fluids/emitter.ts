@@ -71,7 +71,9 @@ export interface ParticleSpawn extends ParticleBirth, ParticleOverLife, Particle
   translucencyPass?: TranslucencyPass
   /** A volume the particles die in. */
   killVolume?: ParticleKillVolume
-  /** When the effect is culled: past a distance, or out of the view (`ParticleCulling`). */
+  /** When the effect is culled: past a distance, or out of the view (`ParticleCulling`). Read when
+   *  the emitter is made and at each `update`: written into after, with no `update`, it changes
+   *  nothing. */
   cull?: ParticleCulling
   /** The share of its rate and bursts spawned at each level of the world's effects quality
    *  (`ParticleQualityShare`); all of it at every level by default. Read when the emitter is made
