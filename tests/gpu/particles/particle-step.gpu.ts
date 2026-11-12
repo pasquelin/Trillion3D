@@ -222,6 +222,21 @@ function script(spec: ParticleEmitterSpec, plan: Planned[]) {
   return { steps: { programs, capacity: spec.capacity, images }, slots }
 }
 
+/**
+ * What each word of a particle may differ by between the GPU and the processor running the same
+ * program in 32 bits, as the words hold them — a position from the pool's anchor, ten kilometres
+ * out, not from the world's origin —, where WGSL lets the GPU differ: `sin` and `cos` within 2^-11,
+ * a division within 2.5 units of the last place, `a·b + c` fused or not. A birth's direction is off
+ * by 4.9e-4 m/s at 1 m/s, which a drag of 0.2 sheds into 2.4e-3 m (x, z: 3e-3 m; 1e-3 m/s).
+ * Falling, the two velocities settle where a step's change rounds to nothing, half a unit of the
+ * last place of 49 m/s over k·dt apart, 1.9e-6 / 1.39e-3 = 1.4e-3 m/s (2e-3 m/s), 0.07 m over the
+ * 50 s of the fall; sums of 7 400 steps two places apart walk by √7 400 halves of the last place of
+ * 2 700 m, 0.01 m (y: 0.1 m). An age sums the same step from births a rounding apart (1e-4 s); a
+ * life, a size, a turn and a colour are drawn once, a few roundings each (1e-5). Red under a move
+ * of `pull * (dt * late)` short a step (`moveText`): 2.4e-4 m a step, 1.7 m over the fall.
+ */
+const BOUNDS = [3e-3, 0.1, 3e-3, 1e-4, 1e-3, 2e-3, 1e-3, 1e-5, ...new Array(8).fill(1e-5)]
+
 /** Runs `plan` on Dawn, every fold the same; each image's GPU slots against the processor's. */
 async function onDawn(spec: ParticleEmitterSpec, plan: Planned[]) {
   const { steps, slots } = script(spec, plan)
@@ -234,7 +249,7 @@ async function onDawn(spec: ParticleEmitterSpec, plan: Planned[]) {
     particles.forEach((value, word) => {
       const want = slots[at][word]
       assert.ok(
-        Math.abs(value - want) <= 1e-4 * Math.max(1, Math.abs(want)),
+        Math.abs(value - want) <= BOUNDS[word % PARTICLE_FLOATS],
         `image ${at}, word ${word}: ${value} vs ${want}`,
       )
     }),
