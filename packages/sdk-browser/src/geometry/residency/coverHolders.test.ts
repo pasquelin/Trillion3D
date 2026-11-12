@@ -32,8 +32,9 @@ test('byRank orders the list in place like a stable sort of a copy', () => {
 
 /** The order the places were sorted in before (`byRank`'s former step, kept here as the oracle):
  *  the built-in sort of a typed array of places, by rank then place. */
-const formerOrder = (ranks: readonly number[]) =>
-  [...Uint32Array.from(ranks, (_, place) => place).sort((a, b) => ranks[a] - ranks[b] || a - b)]
+const formerOrder = (ranks: readonly number[]) => [
+  ...Uint32Array.from(ranks, (_, place) => place).sort((a, b) => ranks[a] - ranks[b] || a - b),
+]
 
 test('byRank sorts thousands of pages as the built-in sort of their places did, with no built-in sort and no view of its own', () => {
   let seed = 11
