@@ -38,10 +38,11 @@ const NO_SEATS: ReadonlyMap<Mesh, Seat> = new Map()
 /** Whether `node` is a loaded model (`isLoadedModel`). */
 const isModel: (node: Object3D) => node is LoadedModel = isLoadedModel
 
-/** A change list with nothing moved, written or linked. */
 /** The copies a world holds hidden and the models it keeps drawn as they leave (`PoseState`). */
 type Holds = Partial<Pick<PoseState, 'held' | 'keeps'>>
 
+/** A change list with nothing moved, written or linked, holding hidden `held` and keeping drawn
+ *  what `keeps` names. */
 const newPoseState = (held: Set<Object3D>, keeps: PoseState['keeps']): PoseState => ({
   moved: new NodeMarks(),
   posedModels: new NodeMarks(),
