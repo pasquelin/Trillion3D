@@ -9,7 +9,8 @@ import { DEFAULT_PIXEL_ERROR } from '../../../../sdk-core/src/lod/policy.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { readScene, type FrameGateSources, type HostWrite } from './gateScene.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { stampViewCause, type WhyRecord } from '../../diagnostic/why/record.ts'
+import { stampCause, stampViewCause, type WhyRecord } from '../../diagnostic/why/record.ts'
+import { settingsRevision } from '../../../../sdk-core/src/contracts/settingRules.ts'
 
 /** THE FRAME GATE'S STATE AND ITS VIEW STEPS (`gateCore.ts`): the revisions, the drawn view's hold
  *  and frame entry; what it reads of the source graph is `gateScene.ts`. */
@@ -36,6 +37,8 @@ export type GateState = {
   /** The world's record of why each image was drawn, which every revision's origin stamps with
    *  its cause (`stampCause`, the view's own `stampViewCause`); absent, nothing is stamped. */
   why: WhyRecord | undefined
+  /** The revision of the settings the last frame entry read (`followSettings`), `NaN` before any. */
+  settings: number
 }
 
 /** The gate's state before its first frame. */
@@ -53,7 +56,29 @@ export function gateState(holdValues: number, why?: WhyRecord): GateState {
     reshaped: true,
     write: { reshaped: true, flipped: [] },
     why,
+    settings: NaN,
   }
+}
+
+/**
+ * A write of any setting the frame reads, at a still view too: every writer of the session's
+ * context — each family's, by its rules (`settingWriter`), and the named ones — moves the settings'
+ * revision where the value changed (`settingsWritten`, `settingsRevision`). Read once a frame entry,
+ * before the hold, a revision that moved since the last moves the resources' — every view's image
+ * is drawn again once, its own hold kept — and names `settingsWritten`. A family added to the table
+ * is covered as it is written; a write of the value held moves nothing, and a still view pays one
+ * compare. A context nothing tracks (an engine's host writing it in place) has no revision: none
+ * of its writes is told here.
+ */
+function followSettings(core: GateState, context: object) {
+  const revision = settingsRevision(context)
+  if (revision === core.settings || Number.isNaN(revision)) return
+  // The first reading has no image of the settings before it to draw again.
+  if (!Number.isNaN(core.settings)) {
+    core.revisions.resources++
+    stampCause(core.why, CAUSE.settingsWritten)
+  }
+  core.settings = revision
 }
 
 /** Switches this view's hold and revision; scene/resources remain shared across all views. */
@@ -108,8 +133,9 @@ export const held = ({ own, revisions }: GateState) => own.hold.stable && own.ho
  *
  * It reads the quality threshold (`pixelError`, `DEFAULT_PIXEL_ERROR` when the host names none),
  * the host camera — an orthographic one with the planes the context's settings and the viewport
- * name (`readCameraWorld`) —, the source graph and what to reread of it, and the aspect ratio the
- * image is drawn at when a second view renders aside at its own.
+ * name (`readCameraWorld`) —, the source graph and what to reread of it, the settings written since
+ * the last entry (`followSettings`), and the aspect ratio the image is drawn at when a second view
+ * renders aside at its own.
  */
 export function enterFrame(
   core: GateState,
@@ -127,5 +153,6 @@ export function enterFrame(
   core.pixelError = context.pixelError ?? DEFAULT_PIXEL_ERROR
   viewChanged(core, cam, viewport, core.pixelError)
   readScene(core, source, drawn)
+  followSettings(core, context)
   return held(core)
 }

@@ -46,7 +46,8 @@ const watches = new WeakMap<object, ReturnType<typeof settingsWatch<typeof SHADO
  * gate that turns every shadow on or off, the pool, the traces - is a change of the view, and the
  * revision that names it moves where it is read (`breakView`): a frame held on the settings
  * of the one before would never plan the set the new ones ask. The first reading moves it once. The maps' cache follows what its pages hold
- * on its own (`followCacheContent`).
+ * on its own (`followCacheContent`). A session's writes reach every view through the gate already (`followSettings`, which reads the
+ * revision its writers move); this watch reads the values, for a host that writes a context nothing tracks in place (an engine's own).
  */
 export function followShadowSettings(rt: WebgpuPagesRuntime) {
   let watch = watches.get(rt)
