@@ -82,7 +82,11 @@ visible-cluster list): the nearest wins, a tie goes to the greater identifier.
   (an opaque row's without reading the pixel first, as the reference's fixed-function write; a cutout row's
   after a read that lets a hidden fragment leave before its mask),
   then, once both passes' depths are down, the identifier of each fragment whose key is the pixel's, by
-  `atomicMax`; the export merges the rasters, nearer winning, a tie to the greater identifier.
+  `atomicMax`; the export merges the rasters, nearer winning, a tie to the greater identifier. The
+  identifier phase tests a key against the image's final depth, the pyramid's level 0 the last build
+  wrote (`rasterPasses`): the nearer of both rasters' depths, read through the cache where the plane
+  of keys, bound writable beside the identifiers, would take an atomic load; a fragment behind a
+  hardware surface leaves there before its mask, its identifier one the export would drop.
 
 Difference: fragments of different identifiers at the same depth from the hardware raster alone go to
 the later draw (depth test greater or equal). The host switch
