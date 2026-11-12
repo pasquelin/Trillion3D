@@ -103,8 +103,10 @@ export interface VisBuffer {
  *
  * Each phase first reads the pixel (`visPasses`) and skips a fragment that cannot change it — a
  * key not nearer than the one held, or not the final one — before its cutout is read: an
- * early-out, the maximum unchanged. The hardware raster does not write these planes there: it
- * draws once, with the hardware depth test, and the export merges both (`exportWgsl.ts`).
+ * early-out, the maximum unchanged. The software raster's depth phase reads first for a cutout row
+ * alone, an opaque row writing its key straight away (`rasterPixelWgsl`). The hardware raster does
+ * not write these planes there: it draws once, with the hardware depth test, and the export merges
+ * both (`exportWgsl.ts`).
  */
 const visWriteWide = (buffer: string, name = 'VIS_WRITE_WGSL(wide)') =>
   wgslBlock(
@@ -197,7 +199,12 @@ export const rasterPixelWgsl = (masks: MaskSet = NO_MASKS, wide = false) => {
 }
 
 /** The pixel stage with the test `keep` of a masked row; with `moves`, the depth a row's
- *  `pixelDepthOffset` moves the pixel to, in place of the plane's. */
+ *  `pixelDepthOffset` moves the pixel to, in place of the plane's. An opaque row's depth phase
+ *  writes its key without reading the pixel first (`cutout` false): the maximum keeps the nearer
+ *  key whatever the word holds, so the read could only spare a write that changes nothing, at the
+ *  price of a round trip the write then waits on — the reference's fixed-function write. A cutout
+ *  row reads first, to leave before its mask; the identifier phase always does, its test being the
+ *  write's condition. */
 const rasterPixelText = (keep: string, moves: boolean) => `
 fn writePixel(t:Tri,pixel:vec2i,c:vec3f,mode:u32){
  // The only frame bound of the whole raster: the box is already clamped to the last pixel of the
@@ -209,8 +216,9 @@ fn writePixel(t:Tri,pixel:vec2i,c:vec3f,mode:u32){
  var key=visKey(plane,page.depthBias);
  let offset=pixelOffset(vec2u(pixel));
  let ids=mode==${MODE_ID}u;
-${moves ? ` let moved=(page.flags&${FLAG_DEPTH_OFFSET}u)!=0u;\n` : ''} if(${moves ? '!moved&&' : ''}!visPasses(offset,key,ids)){return;}
- if((page.flags&${FLAG_MASK}u)!=0u){
+ let cutout=(page.flags&${FLAG_MASK}u)!=0u;
+${moves ? ` let moved=(page.flags&${FLAG_DEPTH_OFFSET}u)!=0u;\n` : ''} if(${moves ? '!moved&&' : ''}(ids||cutout)&&!visPasses(offset,key,ids)){return;}
+ if(cutout){
   let cut=triCutout(t,c);
   let tc=cut.at;let ddx=cut.ddx;let ddy=cut.ddy;
   if(!${keep}){return;}
