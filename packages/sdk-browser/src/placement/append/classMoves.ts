@@ -77,6 +77,16 @@ export function liveRoot(rt: WebgpuPagesRuntime, rows: PlacementRows) {
   return roots[rootRankOfRow(roots, rows, 0)] as ClusterRoot<PageRec> | undefined
 }
 
+/** `source`'s rows are read by blend items while the generation it draws in blends
+ *  (`PlacementRows.blended`), and by none once it draws in another class. */
+export function followBlendedRows(rt: WebgpuPagesRuntime, source: DrawSource) {
+  const rows = source.rows
+  if (!rows) return
+  const live = liveRoot(rt, rows)
+  if (live && rootBlends(live)) rows.blended = true
+  else delete rows.blended
+}
+
 /** The sources whose first join is on its way (`addWebgpuPlacements`): a write reaches them as it
  *  reaches those the session draws. Made at a session's first join. */
 const joining = new WeakMap<WebgpuPagesRuntime, Set<DrawSource>>()

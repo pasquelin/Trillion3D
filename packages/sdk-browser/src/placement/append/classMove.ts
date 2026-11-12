@@ -17,7 +17,9 @@
  * of meanwhile is moved no more (`ClassMove.left`). What the session refuses — the device, the
  * catalogue, the pass — leaves the old class drawn and is said by name on the engine's diagnostic
  * channel (`material-class-move`). A session no material moved holds nothing of it; a write walks
- * the sources once; a move costs its source's records.
+ * the sources once; a move costs its source's records once per class and blended surface: the
+ * move back draws the generation the source parked in that class again, no join
+ * (`classMoveParked.ts`).
  */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
@@ -31,6 +33,7 @@ import {
 import { shut } from '../growth/growthOf.ts'
 import { joinWebgpuSource, LET_GO } from './webgpuAppend.ts'
 import { blendRefusal } from '../../blend/growth.ts'
+import { takeParked } from './classMoveParked.ts'
 import {
   askAtLanding,
   classMovesOf,
@@ -82,6 +85,8 @@ function askClassMove(rt: WebgpuPagesRuntime, source: DrawSource) {
   if (drawsAsWanted(drawn, want)) return
   const refused = want.blend && blendRefusal(rt)
   if (refused) return tellClassKept(rt, source, refused)
+  // The move back: the generation it parked in that class drawn again, no join.
+  if (takeParked(rt, source, want)) return
   const move: ClassMove = { want, left: false, again: () => askClassMove(rt, source) }
   classMovesOf(rt).set(source, move)
   void joinGeneration(rt, rt.gpu.device, source, move)

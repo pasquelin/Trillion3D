@@ -6,30 +6,25 @@
  * no row's follow any more (`ClusterRoot.retired`), its items drawn no more, in that same step: the
  * image that follows draws the source once, in the class it asks, at the residency of the pages
  * both generations read. The rows' index is read again, and each source moved again where the last
- * write asks it. The tables keep the entries of a generation that left, parked, as they keep a
- * released source's (`webgpuRelease.ts`): a session's tables only grow.
+ * write asks it. A generation that left is kept by its source for the move back, which takes it
+ * again in place of a join (`classMoveParked.ts`): a source holds one per class and surface. The
+ * step is one walk of the items and of the roots joining, whatever the moves landing.
  */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
-import { rootBlends } from '../../geometry/selection/collectBlend.ts'
 import { forgetRowRoots, rootsOfRows } from '../update.ts'
-import { settleRoot } from '../hidden.ts'
-import { flipWorld } from '../webgpuPlacements.ts'
-import { noteKeyRecord } from '../../blend/keyRecords.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import {
   drawsAsWanted,
-  liveRoot,
+  followBlendedRows,
   pendingClassMoves,
   tellClassKept,
   wantOf,
   type ClassMove,
   type Generation,
 } from './classMoves.ts'
-
-/** A root and its rank among the roots the cut walks. */
-type Ranked = { root: ClusterRoot<PageRec>; rank: number }
+import { retire, type Leaving, type Ranked } from './classMoveParked.ts'
 
 /** A move whose generation lands: its source, its generation, whether that one is kept, and the
  *  roots it replaces then, read by row before it joins. */
@@ -53,10 +48,12 @@ export function landedClassMoves(
 ): Landing[] | undefined {
   const moves = pendingClassMoves(rt)
   if (!moves?.size) return undefined
-  let landed: Landing[] | undefined
+  let landed: Landing[] | undefined, joining: Set<object> | undefined
   for (const [source, move] of moves) {
     const generation = move.generation
-    if (!generation || !added.includes(generation.roots[0])) continue
+    if (!generation) continue
+    joining ??= new Set(added)
+    if (!joining.has(generation.roots[0])) continue
     moves.delete(source)
     const keeps =
       !move.left &&
@@ -68,34 +65,19 @@ export function landedClassMoves(
   return landed
 }
 
-/** The items of the blend pass standing on the views of `roots`. */
-function itemsOn(rt: WebgpuPagesRuntime, roots: readonly Ranked[]) {
-  const views = new Set<object>(roots.map(({ root }) => root.world))
-  let held = 0
-  for (const item of rt.blendState.blendGpu) if (views.has(item.matrix)) held++
+/** How many items of the blend pass stand on the views of each of `generations`: one walk of the
+ *  items for them all, none where no generation brought copies. */
+function itemsOn(rt: WebgpuPagesRuntime, generations: readonly (readonly Ranked[])[]) {
+  const of = new Map<object, number>()
+  generations.forEach((roots, k) => {
+    for (const { root } of roots) of.set(root.world, k)
+  })
+  const held = generations.map(() => 0)
+  for (const item of rt.blendState.blendGpu) {
+    const k = of.get(item.matrix)
+    if (k !== undefined) held[k]++
+  }
   return held
-}
-
-/** `ranked` leave for good: parked and read by no row (`ClusterRoot.retired`), their copies out of
- *  the table keyed by their views, their items drawn no more — their key records written again. */
-function retire(rt: WebgpuPagesRuntime, ranked: readonly Ranked[]) {
-  const flip = flipWorld(rt),
-    { blendState, setup, layout } = rt
-  const views = new Set<object>()
-  for (const { root, rank } of ranked) {
-    root.retired = true
-    settleRoot(root, rank, flip, false, layout.viewHidden)
-    if (rootBlends(root)) views.add(root.world)
-    setup.pagedBlendCopies.delete(root.world)
-  }
-  if (!views.size) return
-  const items = blendState.blendGpu
-  for (let rank = 0; rank < items.length; rank++) {
-    const item = items[rank]
-    if (item.retired || !views.has(item.matrix)) continue
-    item.retired = true
-    noteKeyRecord(blendState, rank)
-  }
 }
 
 /**
@@ -112,23 +94,26 @@ export function settleClassMoves(
   added: readonly ClusterRoot<PageRec>[],
   first: number,
 ) {
+  const rankOf = new Map(added.map((root, k) => [root, first + k]))
+  const fresh = landed.map(({ generation }) =>
+    generation.roots.map((root) => ({ root, rank: rankOf.get(root)! })),
+  )
+  const copied = landed.some(({ generation }) => generation.copies.length > 0)
+  const held = copied ? itemsOn(rt, fresh) : undefined
   const refused = new Set<ClassMove>()
-  for (const { source, move, generation, keeps, leaving } of landed) {
-    const at = first + added.indexOf(generation.roots[0])
-    const fresh = generation.roots.map((root, k) => ({ root, rank: at + k }))
+  const leave = landed.map(({ source, move, generation, keeps, leaving }, k): Leaving => {
     // An item per copy, or the old class stays: never half a move.
-    const taken = !generation.copies.length || itemsOn(rt, fresh) === generation.copies.length
+    const taken = !generation.copies.length || held![k] === generation.copies.length
     if (keeps && !taken) {
       tellClassKept(rt, source, 'the transparent pass did not take its items')
       refused.add(move)
     }
-    retire(rt, keeps && taken ? leaving : fresh)
-  }
+    if (keeps && taken) return { source, roots: leaving }
+    return { source: move.left ? undefined : source, roots: fresh[k] }
+  })
+  retire(rt, leave)
   forgetRowRoots(rt.layout.selectionRoots)
-  for (const { source } of landed) {
-    const live = source.rows && liveRoot(rt, source.rows)
-    if (source.rows && !(live && rootBlends(live))) delete source.rows.blended
-  }
+  for (const { source } of landed) followBlendedRows(rt, source)
   rt.run.gate.movedInPlace(CAUSE.materialChanged)
   for (const { move } of landed) if (!move.left && !refused.has(move)) move.again()
 }

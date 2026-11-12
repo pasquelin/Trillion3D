@@ -152,6 +152,8 @@ const PACKAGES = new URL('../../../../', import.meta.url).pathname
 const WRITES = [
   'sdk-browser/src/geometry/selection/rootWorld.ts root.worldAt',
   'sdk-browser/src/placement/hidden.ts root.parked',
+  'sdk-browser/src/placement/append/classMoveParked.ts root.retired',
+  'sdk-browser/src/placement/append/classMoveParked.ts root.retired',
   'sdk-browser/src/placement/hidden.ts entry.hidden',
   'sdk-browser/src/visibility/shader/castingMark.ts root.mark',
   'sdk-browser/src/lighting/shadows/casters/mobilityMoves.ts s.moving[rank]',
@@ -159,6 +161,9 @@ const WRITES = [
   'sdk-browser/src/lighting/shadows/casters/mobilityState.ts s.moving[rank]',
   'sdk-browser/src/lighting/shadows/casters/mobilityState.ts s.moving',
   // No root.
+  'sdk-browser/src/placement/append/classMoveParked.ts item.retired',
+  'sdk-browser/src/placement/append/classMoveParked.ts item.retired',
+  'sdk-browser/src/session/host/workerPool.ts pool.retired',
   'sdk-browser/src/deformation/frameRecords.ts r.moving',
   'sdk-browser/src/deformation/frame.ts r.moving[i]',
   'sdk-browser/src/frame/render/encodeCustomDepth.ts held.hidden',
@@ -201,7 +206,7 @@ const WRITES = [
 test('every write of a field the roots’ readers read is a home’s, or names no root', () => {
   // An assignment, a compound one or a step, of a field by its name, on anything; `==` and `=>` are no writes.
   const field =
-    /([\w$.[\]]*\.(?:worldAt|parked|hidden|mark|moving)(?:\[\w+\])?)\s*(?:=(?![=>])|\+\+|--|[-+*/|&^]=|\|\|=|&&=|\?\?=)/g
+    /([\w$.[\]]*\.(?:worldAt|parked|hidden|mark|moving|retired)(?:\[\w+\])?)\s*(?:=(?![=>])|\+\+|--|[-+*/|&^]=|\|\|=|&&=|\?\?=)/g
   const found: string[] = []
   for (const top of ['sdk-browser/src', 'sdk-core/src', 'math/src'])
     for (const path of sources(join(PACKAGES, top))) {
@@ -214,7 +219,7 @@ test('every write of a field the roots’ readers read is a home’s, or names n
 
 test('a write by a typed array’s own methods is a home’s, or names no root', () => {
   const method =
-    /([\w$.]*\.(?:worldAt|parked|hidden|mark|moving))\.(?:fill|set|copyWithin|sort|reverse)\(/g
+    /([\w$.]*\.(?:worldAt|parked|hidden|mark|moving|retired))\.(?:fill|set|copyWithin|sort|reverse)\(/g
   const found: string[] = []
   for (const top of ['sdk-browser/src', 'sdk-core/src', 'math/src'])
     for (const path of sources(join(PACKAGES, top)))

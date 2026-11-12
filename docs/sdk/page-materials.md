@@ -27,7 +27,9 @@ as `assignMaterial` does with a created material of another mode. Between opaque
 redrawn in place. Into or out of `'blend'` they join the blended pass, or leave it, as a model loaded
 after the session opened joins it: they keep drawing in their old pass until the new one has
 joined, no frame is held for it and none shows them missing or twice; the pass's programs compile
-meanwhile. The last write wins: `'blend'` then `'opaque'` before the first move landed leaves them
+meanwhile. Moved back to a class they were drawn in, they draw so from the next frame, nothing
+joined again: toggling a material holds one copy of its drawables per class, never one per write.
+The last write wins: `'blend'` then `'opaque'` before the first move landed leaves them
 opaque. `MATERIAL_CLASS_CHANGE` is raised first, nothing written, where a drawable cannot move: one
 no rows place (a node of a scene file opened without a world), or a session whose blend pass was
 refused. A move the device refuses while the drawables join keeps their old pass and is said on the
