@@ -86,6 +86,20 @@ export class Slots {
     return (Math.max(this.vectors.length, 1) + this.textureRows) * SLOT_BYTES
   }
 
+  /** The word of the first texture in the values, past the vector slots. */
+  private get firstTexture() {
+    return Math.max(this.vectors.length, 1) * 4
+  }
+
+  /** Whether the values `fill` wrote from word `offset` of `words` name slot `slot` of the colour
+   *  atlas: the word of one of its textures — a sparse volume's names a scene node, no slot. */
+  namesSlot(words: Uint32Array, offset: number, slot: number) {
+    const first = offset + this.firstTexture
+    for (let i = 0; i < this.textures.length; i++)
+      if (this.textures[i].source === undefined && words[first + i] === slot) return true
+    return false
+  }
+
   /**
    * Writes the values of `graph` into `out` at `offset`: each parameter its value (written by
    * name with `graph.set`, else its node's), each texture the slot `slotOf` gives it in the colour
@@ -107,7 +121,7 @@ export class Slots {
       floats.set(value.slice(0, 4), i * 4)
       if (value.length === 3 && !slot.scalar) floats[i * 4 + 3] = 1
     })
-    const first = Math.max(this.vectors.length, 1) * 4
+    const first = this.firstTexture
     const textures = this.current(graph)
     let next = 0
     for (const [i, slot] of this.textures.entries()) {

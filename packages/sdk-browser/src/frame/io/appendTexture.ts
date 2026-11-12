@@ -107,10 +107,12 @@ export const takeWebgpuTexture = (
   kind: 'color' | 'data',
 ) => appendNow(rt, texture, kind)
 
-/** `slot`, which another world's session holds resident, is the texture's in this session too: the
- *  material records that name slots are read again. */
+/** `slot`, which another world's session holds resident — or this one, for a record a write in
+ *  place holds (`releaseSlot`) —, is the texture's in this session: no hold gives it back now
+ *  (`MaterialTable.slotWorn`), and the material records that name slots are read again. */
 function takenSlot(rt: WebgpuPagesRuntime, texture: Texture, kind: 'color' | 'data', slot: number) {
   slotsOf(rt, kind).set(texture, slot)
+  rt.vis.materialTable.slotWorn(kind, slot)
   rt.vis.materialTable.forget()
   return slot
 }
@@ -209,8 +211,9 @@ function appendEntry(rt: WebgpuPagesRuntime, texture: Texture, a: Append) {
 
 /** A slot given back by the session — kept resident while another world's session holds it
  *  (`../../materials/virtual/streamer/residency.ts`), or while a record a write in place holds
- *  reads it through the rows worn, given back again once none does (`MaterialTable.keepSlot`) —:
- *  its places and source, retaining reusable pool capacity. */
+ *  reads it, given back again once none does unless the session took it again meanwhile
+ *  (`MaterialTable.keepSlot`, `takenSlot`) —: its places and source, retaining reusable pool
+ *  capacity. */
 export function releaseSlot(rt: WebgpuPagesRuntime, kind: 'color' | 'data', slot: number) {
   const streamer = rt.vis.textures
   if (!streamer || !rt.setup.texturePools) return

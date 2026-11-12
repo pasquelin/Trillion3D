@@ -7,6 +7,7 @@ import { emptySurfaceRow } from '../../geometry/rows/surfaceRow.ts'
 import { createDisplacementRecords } from './displacementRecord.ts'
 import type { GraphBlock } from './graphRecord.ts'
 import type { ClassKeys } from '../../visibility/passes/shadeCensus.ts'
+import type { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { createHolds } from './materialHold.ts'
 
 /**
@@ -29,6 +30,9 @@ export type MaterialEntry = {
    *  (`materialHold.ts`), which the hold waits on: made at the record's first hold, kept and
    *  refilled after. */
   waits: ClassKeys | undefined
+  /** What a source joining while the record is held waits on (`holdEnds`): made at the first
+   *  join that asks, settled as this hold ends, never as another's. */
+  ended: ReturnType<typeof createDeferred<void>> | undefined
 }
 
 /**
