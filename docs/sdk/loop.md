@@ -88,8 +88,8 @@ world.onFrame(({ metrics }) => {
 An image that fills — its global distance field composited whole, its shadow maps drawn into a
 cache that holds no frame of its view's (the first image of each view, a mirror's and a second
 pane's too) — leaves in parts, one submit each, so that no command buffer holds the GPU past the
-system's watchdog. `metrics.imagesCut` counts the images of the session's views submitted so since
-it opened, `metrics.imageCutParts` their parts: `imageCutParts - imagesCut` is the submits the cuts
+system's watchdog. `metrics.imagesCut` counts the images of the session's views submitted in parts
+since it opened, `metrics.imageCutParts` their parts: `imageCutParts - imagesCut` is the submits the cuts
 added. A world that has composited its field and drawn its shadows once in each of its views moves
 neither — but under a debug setting that composites the field whole at each clipmap's turn
 (`globalDistanceFieldPartialUpdates: false`, `globalDistanceFieldForceFullUpdate`,
