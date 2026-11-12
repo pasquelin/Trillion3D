@@ -283,11 +283,14 @@ function follow(p: MaterialRecords, layers: MaterialLayers) {
     else at++
   }
   const journal = (p.journal ??= surfaceJournals.open())
-  for (const mat of journal) {
-    const entry = p.entries.get(variantPlain(mat))
-    if (entry && p.seen.get(mat)?.version !== mat.version) refresh(p, mat, entry, layers)
+  // A journal that heard no write is not walked: a frame with nothing written makes no iterator.
+  if (journal.size) {
+    for (const mat of journal) {
+      const entry = p.entries.get(variantPlain(mat))
+      if (entry && p.seen.get(mat)?.version !== mat.version) refresh(p, mat, entry, layers)
+    }
+    journal.clear()
   }
-  journal.clear()
   if (p.forgotten) {
     p.forgotten = false
     for (const held of p.surfaces) {

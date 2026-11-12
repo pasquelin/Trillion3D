@@ -23,6 +23,7 @@ type Written = {
   before: number
   slow: number
   frames: Frame[]
+  after: number
   held: Frame[]
   apart: Apart
   sessions: number
@@ -41,10 +42,11 @@ const run = async (method: string) => {
 
 /** No frame held on an answer, the box drawn as it was in the frames no compile asked since the
  *  write can land in (`slow`) — a class compiling over them —, whichever frame the written class
- *  lands at after them, `after` of its pixels once the image settled, the session never opened
- *  again, and a fresh open's image. */
-function assertWritten({ before, slow, frames, held, apart, sessions }: Written, after: number) {
-  console.log(JSON.stringify({ before, frames }))
+ *  lands at after them, `wanted` of its pixels once the device's compiles landed and the image
+ *  settled, the session never opened again, and a fresh open's image. */
+function assertWritten(written: Written, wanted: number) {
+  const { before, slow, frames, after, held, apart, sessions } = written
+  console.log(JSON.stringify({ before, after, frames }))
   assert.ok(before > 0, 'the box is drawn before the write')
   assert.deepEqual(held, [], 'no frame held on an answer the device owes')
   const early = frames.slice(0, slow)
@@ -54,8 +56,8 @@ function assertWritten({ before, slow, frames, held, apart, sessions }: Written,
   )
   for (const { box } of early)
     assert.ok(Math.abs(box - before) <= before / 100, `drawn as it was while it compiles: ${box}`)
-  assert.equal(frames.at(-1)?.compiling, 0, 'every compile landed')
-  assert.ok(Math.abs(frames.at(-1)!.box - after) <= before / 100, `settled at ${after} pixels`)
+  assert.equal(frames.at(-1)?.compiling, 0, 'the queue let every compile go')
+  assert.ok(Math.abs(after - wanted) <= before / 100, `settled at ${wanted} pixels: ${after}`)
   assert.equal(sessions, 1, 'the session was never opened again')
   assertApart(apart)
 }
