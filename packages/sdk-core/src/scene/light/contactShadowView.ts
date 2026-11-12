@@ -19,14 +19,14 @@ export interface ContactShadowView {
    *  more; below 0, the lights' own. */
   contactShadowOverrideNonCastingIntensity: number
   /** How the rays are cast: 0 for the short stochastic ray each lit pixel casts, 1 for the
-   *  screen-space Bend march from each pixel toward the light. */
+   *  screen-space wavefront march from each pixel toward the light. */
   contactShadowMethod: number
-  /** How thick the surface a pixel stands for is taken to be when a Bend ray meets it. */
+  /** How thick the surface a pixel stands for is taken to be when a ray of the wavefront march meets it. */
   contactShadowBendSurfaceThickness: number
-  /** How many lights the Bend march serves in an image, from 1 to 16; the others cast the stochastic
+  /** How many lights the wavefront march serves in an image, from 1 to 16; the others cast the stochastic
    *  ray. */
   contactShadowBendMaxLights: number
-  /** How the Bend shadow's intensity is found: 0 by the hit surface's flag, 1 by its depth over a
+  /** How the wavefront shadow's intensity is found: 0 by the hit surface's flag, 1 by its depth over a
    *  fade, 2 the casting intensity everywhere. */
   contactShadowIntensityMode: number
   /** The depth, in centimetres, where the fade starts in intensity mode 1. */

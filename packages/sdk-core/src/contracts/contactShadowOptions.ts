@@ -26,11 +26,11 @@ import {
  * - `contactShadowOverrideNonCastingIntensity` (−1, any number): the same where the ray meets one
  *   that does not;
  * - `contactShadowMethod` (0): how the lights' rays are cast: 0 the short stochastic ray every lit pixel casts, 1 the screen-space
- *   shadow of a wavefront marched from each pixel toward the light (Bend), a texture of the light's own made before the lighting;
- * - `contactShadowBendSurfaceThickness` (0.005): how thick the surface a pixel stands for is taken to be when a Bend ray meets it;
- * - `contactShadowIntensityMode` (0): how the Bend shadow's intensity is found: 0 by the hit surface's `castContactShadow` flag, 1 by
+ *   shadow of a wavefront marched from each pixel toward the light, a texture of the light's own made before the lighting;
+ * - `contactShadowBendSurfaceThickness` (0.005): how thick the surface a pixel stands for is taken to be when a ray of the wavefront meets it;
+ * - `contactShadowIntensityMode` (0): how the wavefront shadow's intensity is found: 0 by the hit surface's `castContactShadow` flag, 1 by
  *   its depth, from the non-casting intensity to the casting one over a fade, 2 the casting intensity everywhere;
- * - `contactShadowBendMaxLights` (8, 1 to 16): how many lights the Bend march serves in an image, the suns first then the local lights nearest the eye;
+ * - `contactShadowBendMaxLights` (8, 1 to 16): how many lights the wavefront march serves in an image, the suns first then the local lights nearest the eye;
  *   the others cast their stochastic ray. Each costs a layer of the image's size (4 bytes a pixel);
  * - `contactShadowIntensityFadeStart` (1600) and `contactShadowIntensityFadeLength` (800): the depth (centimetres) where that fade
  *   begins and its length, read in mode 1.
@@ -66,30 +66,30 @@ export const CONTACT_SHADOW_RULES = /* @__PURE__ */ (() =>
       ANY_NUMBER,
     ),
     /** How the lights' contact shadows are cast: 0, the default, the short stochastic ray each lit
-     *  pixel casts toward the light; 1, the Bend screen-space shadow, a texture made before the
-     *  lighting by marching a wavefront of sixty-four pixels toward each light's place on the
+     *  pixel casts toward the light; 1, the screen-space wavefront shadow, a texture made before
+     *  the lighting by marching a wavefront of sixty-four pixels toward each light's place on the
      *  screen (about 60 steps, the first four able to shadow alone, the last eight fading). Takes a
      *  whole number from 0 to 1. @defaultValue 0 */
     contactShadowMethod: integer('contactShadowMethod', 0, [0, 1]),
-    /** How thick, from just above 0 to 1, the surface a pixel stands for is taken to be when a Bend
-     *  ray meets it, as a share of the depth left between the pixel and the far plane: 0.005 by
-     *  default. Takes a number from 0.00001 to 1. @defaultValue 0.005 */
+    /** How thick, from just above 0 to 1, the surface a pixel stands for is taken to be when a ray
+     *  of the wavefront shadow meets it, as a share of the depth left between the pixel and the far
+     *  plane: 0.005 by default. Takes a number from 0.00001 to 1. @defaultValue 0.005 */
     contactShadowBendSurfaceThickness: number(
       'contactShadowBendSurfaceThickness',
       0.005,
       [0.00001, 1],
     ),
-    /** How many lights the Bend screen-space shadow serves in an image, from 1 to 16: 8 by default.
-     *  Takes a whole number from 1 to 16. @defaultValue 8 */
+    /** How many lights the wavefront shadow serves in an image, from 1 to 16: 8 by default. Takes a
+     *  whole number from 1 to 16. @defaultValue 8 */
     contactShadowBendMaxLights: integer('contactShadowBendMaxLights', 8, [1, 16]),
-    /** How the Bend shadow's intensity is found: 0, the default, by the surface the ray hit
+    /** How the wavefront shadow's intensity is found: 0, the default, by the surface the ray hit
      *  (contactShadowCastingIntensity if its object casts contact shadows, else
      *  contactShadowNonCastingIntensity); 1, by the depth of the shadowed pixel, from the
      *  non-casting intensity to the casting one over contactShadowIntensityFadeLength from
      *  contactShadowIntensityFadeStart; 2, the casting intensity everywhere. Takes a whole number
      *  from 0 to 2. @defaultValue 0 */
     contactShadowIntensityMode: integer('contactShadowIntensityMode', 0, [0, 2]),
-    /** The depth, in centimetres, where the Bend shadow starts fading from the non-casting
+    /** The depth, in centimetres, where the wavefront shadow starts fading from the non-casting
      *  intensity to the casting one: 1600 (16 metres) by default. Takes a number from 0 to
      *  1000000000. @defaultValue 1600 */
     contactShadowIntensityFadeStart: number('contactShadowIntensityFadeStart', 1600, [0, 1e9]),
