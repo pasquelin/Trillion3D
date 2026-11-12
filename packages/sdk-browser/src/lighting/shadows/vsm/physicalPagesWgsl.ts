@@ -35,6 +35,7 @@ import { type VsmBindingSpec, vsmBindingsWgsl } from './resources.ts'
 import { vsmPerPageDispatchWgsl } from './perPageDispatch.ts'
 import { VSM_PER_PAGE_DISPATCH_WGSL, VSM_PER_PAGE_GROUP_XY } from './markingWgsl.ts'
 import { VSM_FREE_PAGES_WGSL, VSM_PAGE_LISTS_WGSL } from './freePagesWgsl.ts'
+import { VSM_EDGE_BOUNDS_WGSL } from './edgeBoundsWgsl.ts'
 import type { VsmLayout } from './layout.ts'
 import { type WgslDecl, wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
@@ -679,7 +680,6 @@ const SELECT_FILTERABLE = {
   specs: [
     { resource: 'filterableArgs', binding: 4, access: 'atomic' },
     { resource: 'filterablePages', binding: 5, access: 'read_write' },
-    { resource: 'projectionData', binding: 6 },
   ] as VsmBindingSpec[],
   deps: [VSM_PREFILTERED_WGSL, VSM_HANDLE_WGSL, VSM_PROJECTION_DATA_READ_WGSL],
   text: /* wgsl */ `
@@ -694,12 +694,25 @@ const SELECT_FILTERABLE = {
  }`,
 }
 
+/** The pages whose edge bounds the frame builds (`edgeBuild`): a page held by a map that is seen, its
+ *  slice 0 cleared, drawn or merged this frame (`VSM_META_DYNAMIC_DRAWN`, `VSM_META_STATIC_DRAWN`:
+ *  the clears and the raster's marks set them, the keep rule takes them off a page each frame), the
+ *  map a sun's — the edge test answers a sun's window alone (`trace/traceFilteredWgsl.ts`, `vsmPcfEdge`);
+ *  a page a sun's map is granted is cleared, so built, that frame —, listed after the pool's pages in
+ *  `pagesToClear` and counted in the build's arguments. */
+const SELECT_EDGES = /* wgsl */ `
+ if((flags&VSM_PAGE_WANTED)!=0u&&(flags&VSM_META_UNSEEN)==0u&&(flags&(VSM_META_DYNAMIC_DRAWN|VSM_META_STATIC_DRAWN))!=0u&&vsmProjectionData[vsmPoolPageInfo[poolIndex].mapId].lightKind==LIGHT_KIND_DIRECTIONAL){
+  let edgeAt=atomicAdd(&vsmClearArgs[VSM_EDGE_ARGS_WORD+1u],1u);
+  vsmPagesToClearStore(vsm.poolPages+edgeAt,poolIndex);
+ }`
+
 /**
  * Lists the pages whose static layer was drawn this frame, to merge it into the dynamic layer
  * (`clearArgs` and `pagesToClear` again, empty after the frame's clears): a page held by a map that
  * is seen, whose view is cached, with its static layer drawn or cleared (`VSM_META_STATIC_DRAWN`).
  * With the prefiltered distant shadow it also lists the pages the filters process
- * (`SELECT_FILTERABLE`).
+ * (`SELECT_FILTERABLE`), and, unless the maps are classic ones (no filtered read reads them), the
+ * pages whose edge bounds are built (`SELECT_EDGES`); either reads the maps' records.
  */
 function selectMerges(layout: VsmLayout): VsmPmKernel {
   const { specs, deps, text } = layout.prefilteredDistant
@@ -707,13 +720,13 @@ function selectMerges(layout: VsmLayout): VsmPmKernel {
     : { specs: [], deps: [], text: '' }
   const body = wgslBlock(
     'selectMerges',
-    [VSM_CONSTANTS_WGSL, ...deps],
+    [VSM_CONSTANTS_WGSL, VSM_EDGE_BOUNDS_WGSL, ...deps],
     `
 @compute @workgroup_size(VSM_GROUP_WIDTH)
 fn vsmSelectMerges(@builtin(global_invocation_id) id:vec3u){
  let poolIndex=id.x;
  if(poolIndex>=vsm.poolPages){return;}
- let flags=vsmPoolPageInfo[poolIndex].flags;${text}
+ let flags=vsmPoolPageInfo[poolIndex].flags;${text}${layout.classic ? '' : SELECT_EDGES}
  if((flags&VSM_PAGE_WANTED)!=0u&&(flags&VSM_META_UNSEEN)==0u&&(flags&VSM_META_VIEW_UNCACHED)==0u&&(flags&VSM_META_STATIC_DRAWN)!=0u){
   let slot=atomicAdd(&vsmClearArgs[1],1u);
   vsmPagesToClearStore(slot,poolIndex);
@@ -727,7 +740,9 @@ fn vsmSelectMerges(@builtin(global_invocation_id) id:vec3u){
     { resource: 'clearArgs', binding: 2, access: 'atomic' },
     { resource: 'pagesToClear', binding: 3, access: 'read_write' },
   ]
-  return vsmPmKernel(layout, 'SelectMerges', [...plain, ...specs], body)
+  const records: VsmBindingSpec[] =
+    layout.prefilteredDistant || !layout.classic ? [{ resource: 'projectionData', binding: 6 }] : []
+  return vsmPmKernel(layout, 'SelectMerges', [...plain, ...specs, ...records], body)
 }
 
 /** Merges the static layer of the listed pages into the dynamic one, one tile per group: the deeper
@@ -757,6 +772,45 @@ fn vsmMergePages(@builtin(local_invocation_id) tileThreadId:vec3u,@builtin(workg
 `,
   )
   return vsmPmKernel(layout, 'MergePages', specs, body)
+}
+
+/** Builds the edge bounds of the pages the selection listed (`SELECT_EDGES`, `VSM_EDGE_BOUNDS_WGSL`),
+ *  after the merge: a group a 32×32-texel tile of a listed page — sixteen a page, the clears'
+ *  (16, pages, 1) —, a thread a 4×4 tile of it, the greatest and the least word of slice 0 there. */
+function edgeBuild(layout: VsmLayout): VsmPmKernel {
+  const specs: VsmBindingSpec[] = [
+    { resource: 'uniforms', binding: 0 },
+    { resource: 'pagesToClear', binding: 1 },
+    { resource: 'pagePool', binding: 2, slices: 1 },
+    { resource: 'edgeBounds', binding: 3, access: 'read_write' },
+  ]
+  const body = wgslBlock(
+    'edgeBuild',
+    [TILE_WGSL, VSM_CONSTANTS_WGSL, VSM_EDGE_BOUNDS_WGSL],
+    `
+@compute @workgroup_size(8,8)
+fn vsmEdgeBuild(@builtin(local_invocation_id) local:vec3u,@builtin(workgroup_id) wid:vec3u){
+ let groupIndex=pmGroupIndex(wid);
+ let setup=pmTileOf(groupIndex,vsmPagesToClearLoad(vsm.poolPages+(groupIndex>>PM_LOG2_TILES)));
+ let tile=(setup.tileOrigin>>vec2u(VSM_EDGE_TILE_SHIFT))+local.xy;
+ let first=(setup.poolPage<<vec2u(VSM_LOG2_PAGE))+(tile<<vec2u(VSM_EDGE_TILE_SHIFT));
+ // A depth's word orders as the depth does (non-negative floats).
+ var nearest=0u;
+ var farthest=0xFFFFFFFFu;
+ for(var y=0u;y<4u;y++){
+  for(var x=0u;x<4u;x++){
+   let word=vsmPoolLoad(first+vec2u(x,y),0u);
+   nearest=max(nearest,word);
+   farthest=min(farthest,word);
+  }
+ }
+ let at=vsmEdgeWord(setup.poolPageIndex,tile);
+ vsmEdgeBoundsStore(at,VSM_EDGE_INFINITY-min(nearest,VSM_EDGE_INFINITY));
+ vsmEdgeBoundsStore(at+1u,select(farthest,VSM_EDGE_NO_FARTHEST,nearest>VSM_EDGE_INFINITY));
+}
+`,
+  )
+  return vsmPmKernel(layout, 'EdgeBuild', specs, body)
 }
 
 /** The status feedback → `res.feedback` = [VSM_FEEDBACK_POOL, free pages (i32), pressure bias (f32 bits)]. */
@@ -868,5 +922,6 @@ export function vsmPhysicalPageKernels(layout: VsmLayout, options: VsmPmKernelOp
     foldRasterMarks: foldRasterMarks(layout),
     selectMerges: selectMerges(layout),
     mergePages: mergePages(layout),
+    edgeBuild: edgeBuild(layout),
   }
 }

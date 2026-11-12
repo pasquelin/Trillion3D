@@ -64,6 +64,22 @@ export const heldEmpty = (segment: Segment) =>
 const timeCells = (segment: Segment, texts: string[]) =>
   heldEmpty(segment) ? texts.map((text) => `~~${text}~~`) : texts
 
+/** The segments that ran slow in a play, each with the gauge through it: replayed, or still slow;
+ *  none for a report older than them. */
+function slowText(report: BenchReport) {
+  const line = (one: BenchReport['replayed'][number]) =>
+    `- play ${one.play + 1}, ${one.segment}: ${ms(one.ms)} ms against the plays’ median ${ms(one.medianMs)} ms (${one.ratio.toFixed(2)}×); GPU use through it, the bench’s own frames included: ${one.gauge ? `${one.gauge.median} % median, ${one.gauge.max} % highest, ${one.gauge.n} readings` : 'unread'}`
+  const { replayed = [], slow = [] } = report
+  return [
+    ...(replayed.length
+      ? ['SLOW SEGMENTS, their play played again and replaced:', ...replayed.map(line), '']
+      : []),
+    ...(slow.length
+      ? ['STILL SLOW after the replays, not to be trusted:', ...slow.map(line), '']
+      : []),
+  ]
+}
+
 export function reportText(report: BenchReport, insights?: Insights) {
   const { bench } = report
   // A play the other programs kept the GPU busy around (`../machine/gpuBusy.ts`) is marked disturbed.
@@ -94,6 +110,7 @@ export function reportText(report: BenchReport, insights?: Insights) {
         'segment',
         'GPU ms (plays)',
         'fps at 120 Hz',
+        'booked sum ms',
         'engine GPU ms',
         'engine GPU idle ms',
         'main thread ms',
@@ -111,6 +128,7 @@ export function reportText(report: BenchReport, insights?: Insights) {
         ...timeCells(s, [
           range(s.gpuMs),
           perSecond(s.gpuMs?.median),
+          ms(s.sumMs?.median),
           ms(s.engineGpuMs?.median),
           ms(s.engineGpuIdleMs?.median),
           ms(s.cpuMs?.median),
@@ -131,9 +149,10 @@ export function reportText(report: BenchReport, insights?: Insights) {
       ]),
     ),
     '',
-    'GPU: every pass of the frame timed on the GPU by the bench, overlaps once. Engine GPU: the engine’s own timer. Engine GPU idle: the device’s idle before each image the engine sampled, from the image before it, at most (`FrameMetrics.gpuIdleMs`), beside the image’s time, never in it; `—` where the engine published none (no `timestamp-query`, no image sampled with the one before it), never a 0. Main thread: busy over the frame, long tasks after the image included — in Node it also holds Dawn waiting for the GPU, so read the engine’s own CPU in the function profile. Frame: the frame’s window, each frame waited for. Hitch: a frame twice the median.',
+    'GPU: the frame’s GPU time, the union of the spans of the passes stamped in the frame (a pass whose slot holds no stamp of its frame — it encoded nothing, or its timer was lost — is left out and listed under its segment), overlaps once. Booked sum: the passes’ booked times added (each segment’s detail sets them against the frame), which a stretch booked to no pass does not move. Engine GPU: the engine’s own timer. Engine GPU idle: the device’s idle before each image the engine sampled, from the image before it, at most (`FrameMetrics.gpuIdleMs`), beside the image’s time, never in it; `—` where the engine published none (no `timestamp-query`, no image sampled with the one before it), never a 0. Main thread: busy over the frame, long tasks after the image included — in Node it also holds Dawn waiting for the GPU, so read the engine’s own CPU in the function profile. Frame: the frame’s window, each frame waited for. Hitch: a frame twice the median.',
     'Held empty: the frames, per play, that drew nothing while the device still owed an answer (`FrameMetrics.heldOn`), each paced at the display’s period as a browser calls frames; a segment with any is marked HELD EMPTY and its times are struck through: not to be read. Programs asked: the pipelines the engine asked the device during the segment, per play (their labels in the segment’s detail).',
     '',
+    ...slowText(report),
     ...truthRefusals(report.segments),
     ...truthSection(report.segments),
     '## GPU by segment',

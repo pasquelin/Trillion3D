@@ -35,6 +35,8 @@ export type CutTablesAt = {
   shape?: FlagShape
   filter?: number
   visibleCap?: number
+  /** The rows waiting on their hand-over the camera's cut asks for (`asking.ts`). */
+  asking?: { readonly count: number }
 }
 
 /** A readback's requests as its reader holds them: typed lists read by their count. */
@@ -112,6 +114,8 @@ export function writeDagUniforms(
   // its filter's bits (`shader/viewFilterWgsl.ts`), 0 unless the view has them.
   target.set(uniforms.clipPlane, W('clipPlane'))
   ints[W('filterBase')] = uniforms.filter ? (at.filter ?? 0) : 0
+  // The rows waiting on their hand-over the camera asks for (`asking.ts`): none without a list.
+  ints[W('askCount')] = at.asking?.count ?? 0
   // A packing no placement of which names a distance tests none: the cut reads no distance word
   // (`shader/drawDistanceWgsl.ts`).
   if (!packed.drawDistance) ints[W('cullOff')] |= CULL_NO_DRAW_DISTANCES
@@ -271,15 +275,18 @@ function readTotals(ints: Uint32Array, result: SelectionResult) {
 
 /** `at`: where the readback's lists lie in it — the drawn list's header (`drawn`, 0 when there is
  *  none), the requests' priorities (`priorities`) and their page counts (`counts`), in words;
- *  `requestsOnly`, for who reads nothing else: no list of their pages is made. */
+ *  `requestsOnly`, for who reads nothing else: no list of their pages is made. `ints`: the words of
+ *  `bytes` from `byteOffset`, `byteLength` of them, where the caller reads them through a view of
+ *  its own already (a landing's, `../residency/descentRequests.ts`, `readbackSlot.ts`): none is made
+ *  then. The view is read within the call and kept by nothing. */
 export function parseDagOutput(
   bytes: ArrayBufferLike,
   byteOffset: number,
   byteLength: number,
   at: { drawn: number; priorities: number; counts: number; requestsOnly?: boolean },
   scratch: DagOutputScratch = createDagOutputScratch(),
+  ints = new Uint32Array(bytes, byteOffset, Math.floor(byteLength / 4)),
 ): SelectionResult {
-  const ints = new Uint32Array(bytes, byteOffset, Math.floor(byteLength / 4))
   const head = SELECTION_HEADER_WORDS,
     held = Math.max(0, (at.drawn || ints.length) - head)
   const { result, drawable, peaks } = scratch

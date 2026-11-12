@@ -28,8 +28,10 @@ import { DEFAULT_GPU_BUDGET, EFFECT_TARGET_BYTES } from '../memory/budget.fixtur
  *  each), its page list and arguments, and the projection records' 96 more bytes over both frames.
  *  Retaken when the full maps' ids began past the 8192 reserved for the maps of one page, with 1024 more map slots by default:
  *  1024 projection records over both frames, next-map records and per-page ids, 643 072 B.
+ *  Retaken when the pool kept the edge bounds of its pages (`edgeBoundsWgsl.ts`): two words a 4×4 texels, 33 554 432 B, and
+ *  16 B of their build's indirect arguments.
  *  The receiver cover is the default settings' (`coverMode` `'suns'`, `vsmCoverModeOf`); that of every map (`'all'`) is 23 592 600 B more. */
-const ONE_SUN_SHADOW_MAP_BYTES = 922_392_408
+const ONE_SUN_SHADOW_MAP_BYTES = 955_946_856
 
 const budget = (
   frame: Partial<FrameMetrics> | null,

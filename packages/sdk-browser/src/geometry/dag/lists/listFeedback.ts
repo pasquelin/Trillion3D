@@ -31,13 +31,17 @@ export const listOverflowMessage = ({ list, peak, cap, highWater, setting }: Lis
   `The cut's ${list} list overflowed: ${peak} / ${cap}, its high-water mark ${highWater}. ` +
   `Raise ${setting} to draw what it dropped.`
 
+/** The lists, in the order their overflows are said: listed once, not at each readback. */
+const LISTS = Object.keys(LIST_SETTINGS) as (keyof CutListCaps)[]
+
 /** The marks of one cut's lists, each readback's peaks noted against the caps in effect
  *  (`note`); `say` is told each overflow that raises its list's mark. */
 export function createListFeedback(say: (overflow: ListOverflow) => void) {
   const highWater: CutListCaps = { nodes: 0, candidates: 0, visible: 0 }
   return (peaks: ListPeaks, caps: CutListCaps) => {
-    for (const list of Object.keys(LIST_SETTINGS) as (keyof CutListCaps)[]) {
-      const peak = peaks[list],
+    for (let k = 0; k < LISTS.length; k++) {
+      const list = LISTS[k]!,
+        peak = peaks[list],
         cap = caps[list],
         risen = peak > cap && peak > highWater[list]
       highWater[list] = Math.max(highWater[list], peak)

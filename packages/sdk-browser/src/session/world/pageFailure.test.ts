@@ -27,7 +27,12 @@ const givenUp = (key: string) =>
 /** The world's wait over a session whose pages fail with `error`, the world holding `models`. */
 const waitFailing = (error: unknown, models: LoadedModel[]) => {
   const session = { awaitPages: () => Promise.reject(error) } as unknown as MeasuredWorld
-  const runtime = { drawable: async () => {}, ended: () => new Promise<void>(() => {}), models }
+  const runtime = {
+    drawable: async () => {},
+    handing: () => false,
+    ended: () => new Promise<void>(() => {}),
+    models,
+  }
   return awaitViewPages(runtime, () => session)
 }
 

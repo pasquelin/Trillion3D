@@ -78,8 +78,10 @@ test('a frame that tessellates seeds, splits six levels and dices in both modes 
   const kernels = frame()
   const levels = Array(6).fill(['tessPlan', 'tessSplit']).flat()
   const seeding = ['tessSeed', ...levels, 'tessVisibleArgs']
+  // The depth pass opens on the hardware depth's seed of the plane (`depthSeed.ts`), compiled by now.
   assert.deepEqual(kernels, [
     ...seeding,
+    'seedDepth',
     rasterEntry(MODE_DEPTH),
     'tessDice0',
     ...seeding,

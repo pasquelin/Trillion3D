@@ -6,8 +6,8 @@
 // follows the work it waits on: its resource cut — the next frame, as a mesh added is
 // (`joinNextFrame.test.ts`) —, and the pipelines of a class it brings compiled; frames are not
 // held meanwhile. Its row joins the session's cut in the change list of the frame that draws it
-// (`contents.ts`, `handOver`, `joinLanded`), drawn there with every page in its pool slot
-// (`../../placement/append/webgpuAppend.ts`, `webgpuSourceResident`); a page of a dynamic geometry
+// (`contents.ts`, `handOver`, `joinLanded`), drawn there: that image drew clusters of its row, every
+// page they come from resident (`engineWorldCore.fixture.ts`, `seatInImage`); a page of a dynamic geometry
 // whose bytes the session holds is handed them (`../../frame/io/catalogue.ts`, `takeHeldBytes`); a
 // class enters with its graph's cutouts and offsets in the session's rasters
 // (`../../placement/append/classGate.ts`). A value written in place that moves its rows into a class
@@ -16,6 +16,7 @@
 // The engine's own session over the mock device, its pipelines compiling over `COMPILE_FRAMES`.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
+import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -58,13 +59,16 @@ function graphPaint(scale: number, extra?: (graph: ReturnType<typeof material.gr
   return material.meshStandard({ graph })
 }
 
-/** Whether `seat`'s row draws: live, every page of it resident. */
-const drawsSeat = (world: World, { batch, row }: Seat) =>
-  batch.rows?.live[row] === 1 && !!world.runtime.explorer?.sourceResident?.(batch.rows, row)
+/** Whether the last image drew `seat`'s row: clusters of it, every page they come from resident
+ *  (`World.seatInImage`). */
+const drawsSeat = (world: World, seat: Seat) => world.seatInImage(seat)
 
-/** A world drawing one mesh of `shape` in a standard material, its device compiling from then on. */
+/** A world drawing one mesh of `shape` in a standard material, its device compiling from then on;
+ *  its camera 6 m back, the mesh in its view. */
 async function drawnMesh(t: TestContext, shape: Geometry) {
-  const world = engineWorld(t, undefined, { ...BACKEND, asyncPipelines: true })
+  const camera = new Camera('perspective')
+  camera.position.set(0, 0, 6)
+  const world = engineWorld(t, undefined, { ...BACKEND, asyncPipelines: true }, { camera })
   const mesh = object.mesh(shape, material.meshStandard())
   world.scene.add(mesh)
   await running(world, () => world.draws(mesh))

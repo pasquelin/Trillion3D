@@ -3,10 +3,13 @@
 // first image on, its last rewrite in the float pool the passes read. Where its pages joined the
 // session without their bytes, read before the host gave them (`Missing page`, refused for good):
 // the editor's terrain chunks, which joined dynamic or turned it mid-stroke, were never drawn again
-// (#1286). Frames are led as a page leads them, `FRAME_MS` apart, never waiting on the world; the
-// engine's own session over the mock device (`../engineWorld.fixture.ts`).
+// (#1286). Frames are led as a page leads them, `FRAME_MS` apart, never waiting on the world; a mesh
+// draws in a frame when its image drew clusters of its row, every page they come from resident
+// (`World.inImage`), the camera seeing every mesh. The engine's own session over the mock device
+// (`../engineWorld.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
@@ -22,6 +25,13 @@ const FRAMES = 40
 
 type World = ReturnType<typeof engineWorld>
 type Sheet = ReturnType<typeof geometry.plane>
+
+/** A world whose camera, 20 m back, sees every sheet the proofs place: from x = -2 to x = 12. */
+function seeing(t: Parameters<typeof engineWorld>[0]) {
+  const camera = new Camera('perspective')
+  camera.position.set(5, 0, 20)
+  return engineWorld(t, undefined, undefined, { camera })
+}
 
 /** A sheet of 31 × 31 vertices, `declared` dynamic or left for its rewrites to turn. */
 function sheet(declared: boolean) {
@@ -51,12 +61,12 @@ function pooled({ gpu }: World, plane: Sheet) {
 
 /** `world` opened on what its scene holds, frames drawn until every mesh of it draws. */
 async function running(world: World) {
-  const { runtime, scene, draws } = world
+  const { runtime, scene, inImage } = world
   const meshes = scene.children as Mesh[]
   for (let frame = 0; frame < FRAMES; frame++) {
     assert.ok(await runtime.drawable(), `a session runs: ${world.said.failed}`)
     runtime.render()
-    if (meshes.every(draws)) return
+    if (meshes.every(inImage)) return
     await new Promise((settle) => setTimeout(settle, FRAME_MS))
   }
   assert.fail('what it opened on draws')
@@ -75,7 +85,7 @@ async function led(world: World, meshes: Mesh[], step: (frame: number) => void, 
       runtime.beforeFrame()
       runtime.afterDraw(runtime.explorer!.render() as FrameMetrics)
     }
-    meshes.forEach((mesh, k) => drew[k].push(world.draws(mesh)))
+    meshes.forEach((mesh, k) => drew[k].push(world.inImage(mesh)))
     await new Promise((settle) => setTimeout(settle, FRAME_MS))
   }
   return drew
@@ -90,7 +100,7 @@ function drawnOnceJoined(drew: boolean[], what: string) {
 }
 
 test('a geometry declared dynamic draws once it joins a running world, before its first rewrite or rewritten every frame from its join on', async (t) => {
-  const world = engineWorld(t)
+  const world = seeing(t)
   world.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
   await running(world)
   const [still, stroked] = [sheet(true), sheet(true)]
@@ -107,7 +117,7 @@ test('a geometry declared dynamic draws once it joins a running world, before it
 })
 
 test('a geometry its rewrites turn dynamic draws throughout: drawn before its stroke, joined mid-stroke, or joined as it outgrows its box', async (t) => {
-  const world = engineWorld(t)
+  const world = seeing(t)
   const [turned, shared, outgrown] = [sheet(false), sheet(false), sheet(false)]
   const drawnFirst = [turned, shared, outgrown].map((plane) =>
     object.mesh(plane, material.meshStandard()),
@@ -138,7 +148,7 @@ test('a geometry its rewrites turn dynamic draws throughout: drawn before its st
 })
 
 test("a geometry declared dynamic joins a world opened on nothing, rewritten once while its cut is in flight, on the session's own loop", async (t) => {
-  const world = engineWorld(t)
+  const world = seeing(t)
   await running(world)
   const plane = sheet(true)
   const mesh = object.mesh(plane, material.meshStandard())

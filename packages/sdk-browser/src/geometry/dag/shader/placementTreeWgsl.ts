@@ -95,7 +95,7 @@ fn testCell(dst:u32,t:u32){
  if(outsideGroupDrawDistance(t,lo,hi)){return;}
  if(outsideGroupRootParent(t)){return;}
  if(outsideGroupClipPlane(t,lo,hi)){return;}
- if(${shape.cellOutside}(lo,hi)){atomicAdd(&out.frustumRejected,1u);return;}
+ if(${shape.cellOutside}){atomicAdd(&out.frustumRejected,1u);return;}
  let sight=boxSight(lo,hi,NO_INDEX);
  if(sight==BOX_OCCLUDED){postNode(treeEntry(t),0u,1u);}
  if(sight==BOX_SEEN){queueAppend(dst,treeEntry(t),1u,0u);}

@@ -5,6 +5,7 @@ import { rigTemporalAgain } from '../../post/taa/prepare.ts'
 import type { ShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import { createVisModule } from '../../visibility/passes/shaders.ts'
 import { cameraMasks } from '../../visibility/shader/maskSets.ts'
+import { maskMovesDepth } from '../../materials/graph/maskProgram.ts'
 import { visibilityWpo } from '../../visibility/shader/wpoSets.ts'
 import { isCancelled } from '../../session/engine/common.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -53,11 +54,12 @@ async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice, made: G
   try {
     while (made !== vis.rasters) {
       const held = vis.rasters
+      const masks = cameraMasks(held)
       const visModule = await createVisModule(
         device,
         rt.context?.diagnosticGpuVariant,
         rt.setup.clipping,
-        cameraMasks(held),
+        masks,
         visibilityWpo(held),
       )
       await prepareRasterPipelines(
@@ -65,6 +67,7 @@ async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice, made: G
         device,
         { visModule, visBindGroupLayout: vis.visBindGroupLayout! },
         rt.context?.diagnosticGpuVariant,
+        maskMovesDepth(masks),
       )
       if (held.offsets !== made.offsets) {
         await rigTemporalAgain(rt, device)

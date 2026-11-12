@@ -75,6 +75,8 @@ function descent(culled?: string) {
     postItem(index: number, w: number): void
   }>(DAG_SELECTION_SHADER, ['testRoot', 'testNode', 'testCell', 'postItem'], {
     ...{ FINITE_SENTINEL: 1e30, BOX_SEEN: 1, BOX_OCCLUDED: 2, deformReach: 0 },
+    // The running entry a shown row's, not one waiting on its hand-over (`askingWgsl.ts`).
+    ...{ askingRow: false, askedRoot: 0 },
     ...{ out: { frustumRejected: 0, postHidden: 0 }, atomicAdd: () => 0 },
     // A placement's root.
     ...{ filteredOut: culls('filter'), rootOf: () => 0, nodeAt: () => node, markOf: () => 0 },

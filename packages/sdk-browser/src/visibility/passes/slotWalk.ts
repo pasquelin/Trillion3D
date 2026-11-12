@@ -15,28 +15,44 @@ import { prepared } from '../../frame/backend/state/prepared.ts'
 import { presentClassKeys, type PresentClasses } from '../../gpu/core/presentClasses.ts'
 import { FEATURE_CLASS_KEYS } from '../shader/materialClass.ts'
 import { CLASS_FEATURE } from '../shader/classWords.ts'
+import { graphClassOf } from '../../materials/graph/surfaceClasses.ts'
 
 /** The kind of rows bin `bin` of a half holds (`BIN_KIND`). */
 const binKind = (bin: number) => Math.floor(bin / CULL_BINS) as BinKind
 
-/** Whether the scene holds a voxel cluster: a class of the resident clusters is a voxel's. The voxel
- *  slots are walked only then. */
-export function voxelsPresent(rt: WebgpuPagesRuntime) {
+/** What a feature's reading last found for a set of classes, and the listing it found it in. */
+type FeatureSeen = WeakMap<PresentClasses, { revision: number; present: boolean }>
+
+/** Whether a class of the resident clusters is one `wears` keeps: read again only when the classes
+ *  were listed anew, what was found kept in `seen`. */
+function classPresent(rt: WebgpuPagesRuntime, wears: (key: number) => boolean, seen: FeatureSeen) {
   const classes = rt.vis.presentClasses,
     keys = presentClassKeys(classes)
-  let seen = voxelsSeen.get(classes)
-  if (seen?.revision === classes.revision) return seen.present
+  let held = seen.get(classes)
+  if (held?.revision === classes.revision) return held.present
   let present = false
-  for (let i = 0; !present && i < keys.length; i++)
-    present = keys[i] < FEATURE_CLASS_KEYS && (keys[i] & CLASS_FEATURE.VOXEL) !== 0
-  if (!seen) voxelsSeen.set(classes, (seen = { revision: 0, present }))
-  seen.revision = classes.revision
-  seen.present = present
+  for (let i = 0; !present && i < keys.length; i++) present = wears(keys[i])
+  if (!held) seen.set(classes, (held = { revision: 0, present }))
+  held.revision = classes.revision
+  held.present = present
   return present
 }
+const voxelsSeen: FeatureSeen = new WeakMap(),
+  cutoutsSeen: FeatureSeen = new WeakMap()
+/** A voxel's class; a class whose rows may cut their pixels out (`FLAG_MASK`, which sets `HAS_MASK`
+ *  among its features: `materialClassKey`), a graph's read off the features its rows are worn on
+ *  (`GraphClass.features`): a graph whose surface masks nothing cuts nothing. */
+const voxelClass = (key: number) => key < FEATURE_CLASS_KEYS && (key & CLASS_FEATURE.VOXEL) !== 0,
+  cutoutClass = (key: number) =>
+    ((graphClassOf(key)?.features ?? key) & CLASS_FEATURE.HAS_MASK) !== 0
 
-/** What `voxelsPresent` last found for a set of classes, and the listing it found it in. */
-const voxelsSeen = new WeakMap<PresentClasses, { revision: number; present: boolean }>()
+/** Whether the scene holds a voxel cluster: a class of the resident clusters is a voxel's. The voxel
+ *  slots are walked only then. */
+export const voxelsPresent = (rt: WebgpuPagesRuntime) => classPresent(rt, voxelClass, voxelsSeen)
+
+/** Whether the scene holds a cutout cluster (`cutoutClass`): the software raster's plane of keys is
+ *  seeded with the hardware depth only then (`../raster/depthSeed.ts`). */
+export const cutoutsPresent = (rt: WebgpuPagesRuntime) => classPresent(rt, cutoutClass, cutoutsSeen)
 
 /** Whether bin `bin` of a half is walked: a voxel bin only while the scene holds a voxel cluster,
  *  and never the two-sided one, which no voxel cluster takes (`FLAG_BACK`); a software bin only by a
@@ -53,10 +69,10 @@ export type SlotWalk = { draws: number; complete: boolean }
 
 /**
  * Walks a half's slots (`rest` false the main pass's half, true the post pass's) into `encoder`:
- * each slot with a pipeline
- * is set its pipeline — `pipelineOf` of its raster pipeline and the kind of rows its bin holds,
- * or the one its caller set for every slot —, binds its group and draws its indirect command; a
- * slot with a pipeline whose group cannot be made yet leaves the walk incomplete. A coplanar layer
+ * each slot with a pipeline is set its pipeline — `pipelineOf` of its raster pipeline, the kind of
+ * rows its bin holds and whether it is of coplanar layer 0, or the one its caller set for every
+ * slot —, binds its group and draws its indirect command; a slot with a pipeline whose group cannot
+ * be made yet leaves the walk incomplete. A coplanar layer
  * is one more set of slots, drawn in the same order with the same pipelines: its clusters carry
  * their layer in their row (`page.depthBias`). The raster's halves (`recordSlots`) and the x-ray
  * pass (`./xray.ts`, `software` true: the software raster's rows too) walk them so.
@@ -66,7 +82,11 @@ export function walkSlots(
   device: GPUDevice,
   encoder: RenderCommands,
   rest: boolean,
-  pipelineOf?: (pipeline: GPURenderPipeline, kind: BinKind) => GPURenderPipeline,
+  pipelineOf?: (
+    pipeline: GPURenderPipeline,
+    kind: BinKind,
+    firstLayer: boolean,
+  ) => GPURenderPipeline,
   software = false,
 ): SlotWalk {
   const { vis } = rt,
@@ -90,7 +110,10 @@ export function walkSlots(
         walk.complete = false
         continue
       }
-      if (pipelineOf) encoder.setPipeline(pipelineOf(pipeline, binKind(bin)))
+      // Layer 0 holds only rows of no coplanar units, which need no depth of their own: `slotOf`
+      // caps a row's layer at the session's last, and a source's layers are granted before its
+      // pages draw (`grantDepthLayers`).
+      if (pipelineOf) encoder.setPipeline(pipelineOf(pipeline, binKind(bin), layer === 0))
       encoder.setBindGroup(0, group)
       encoder.drawIndirect(indirect, s * 16)
       walk.draws++

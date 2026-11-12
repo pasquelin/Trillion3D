@@ -64,7 +64,7 @@ function cut(
     const packed = packedWorldsToRenderOrigin(packDagSelection(group), group, uniforms.cameraWorld)
     // The cut rule's residency the host uploads, a flag a packed page at its share's record.
     const held = ruleResidency(packed, resident.subarray(first, first + packed.pageCount))
-    const result = evaluateDagSelectionKernel(packed, uniforms, held)
+    const result = evaluateDagSelectionKernel(packed, uniforms, [], held)
     const shift = (ids: readonly number[] | undefined) => (ids ?? []).map((id) => id + first)
     return { wanted: shift(result.pageIds), drawn: shift(result.drawablePageIds) }
   }

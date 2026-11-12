@@ -103,8 +103,10 @@ export interface VisBuffer {
  *
  * Each phase first reads the pixel (`visPasses`) and skips a fragment that cannot change it — a
  * key not nearer than the one held, or not the final one — before its cutout is read: an
- * early-out, the maximum unchanged. The hardware raster does not write these planes there: it
- * draws once, with the hardware depth test, and the export merges both (`exportWgsl.ts`).
+ * early-out, the maximum unchanged. The software raster's depth phase reads first for a cutout row
+ * alone, an opaque row writing its key straight away (`rasterPixelWgsl`). The hardware raster does
+ * not write these planes there: it draws once, with the hardware depth test, and the export merges
+ * both (`exportWgsl.ts`).
  */
 const visWriteWide = (buffer: string, name = 'VIS_WRITE_WGSL(wide)') =>
   wgslBlock(
@@ -161,6 +163,33 @@ export const visWorkDeclaration = (wide: boolean, binding: number, group = 0, bu
   }>>;`
 
 /**
+ * Whether a software fragment of key `key` at pixel `pixel` — `offset` in the planes — can still
+ * change it (`visPasses`), as the camera raster asks it. Without the 64-bit word the identifier
+ * phase reads the image's final depth in the pyramid's level 0 (`finalDepth`, `RASTER_FINAL_DEPTH`),
+ * not the plane of keys: no thread writes either in that phase, but the plane shares its buffer with
+ * the identifiers the phase writes, so it is bound writable and read by an atomic load, where level
+ * 0 is a texture read through the cache. Level 0 holds the nearer of both rasters' depths
+ * (`depthAt`: the image's last build of the pyramid wrote it before the phase), so a fragment behind
+ * a hardware surface leaves here too, before its mask, its identifier being one the export would
+ * drop for the hardware raster's (`exportWgsl.ts`); where the software key is the nearer or ties,
+ * level 0 is that key's float, equal to a fragment's key exactly where the plane was.
+ */
+const RASTER_PASSES_SPLIT = wgslFn(
+  'rasterPasses',
+  [],
+  `fn rasterPasses(offset:u32,pixel:vec2i,key:u32,ids:bool)->bool{
+ if(ids){return textureLoad(finalDepth,pixel,0).r==bitcast<f32>(key);}
+ return visPasses(offset,key,ids);
+}`,
+)
+/** The same with the 64-bit word, whose raster has no identifier phase: the write's own test. */
+const RASTER_PASSES_WIDE = wgslFn(
+  'rasterPasses',
+  [],
+  'fn rasterPasses(offset:u32,pixel:vec2i,key:u32,ids:bool)->bool{return visPasses(offset,key,ids);}',
+)
+
+/**
  * What a software-rastered pixel receives (`RASTER_TRI_WGSL`'s setup, `clusterWgsl.ts`'s loops):
  * covered when none of its three edge constants `c` is negative, at the depth of the triangle's
  * plane there; a masked row's cutout read at the perspective-correct weights — the edge constants
@@ -183,6 +212,7 @@ export const rasterPixelWgsl = (masks: MaskSet = NO_MASKS, wide = false) => {
       RASTER_TRI_WGSL,
       maskKeepWgsl(maskAlphaWgsl(false), masks),
       visWriteWgsl(wide),
+      wide ? RASTER_PASSES_WIDE : RASTER_PASSES_SPLIT,
       pixelOffset,
       visTriangle,
       ...(moves ? [OFFSET_DEPTH_WGSL] : []),
@@ -196,8 +226,19 @@ export const rasterPixelWgsl = (masks: MaskSet = NO_MASKS, wide = false) => {
   )
 }
 
+/** What a cut of the pixel stage keeps alive (`bench/dawn/passes/shaderCuts.ts`, `--dissect` on the
+ *  software raster's passes): a write no key reaches, so the work above the cut stays. The cuts tell
+ *  apart a covered pixel's setup (`covered`), its read of the pixel (`tested`), its cutout
+ *  (`kept`) and its write (the whole stage). */
+const CUT_KEEP = 'if(bitcast<f32>(key)<-1e30){visWrite(offset,key,0u,ids);}'
+
 /** The pixel stage with the test `keep` of a masked row; with `moves`, the depth a row's
- *  `pixelDepthOffset` moves the pixel to, in place of the plane's. */
+ *  `pixelDepthOffset` moves the pixel to, in place of the plane's. An opaque row's depth phase
+ *  writes its key without reading the pixel first (`cutout` false): the maximum keeps the nearer
+ *  key whatever the word holds, so the read could only spare a write that changes nothing, at the
+ *  price of a round trip the write then waits on — the reference's fixed-function write. A cutout
+ *  row reads first, to leave before its mask; the identifier phase always does, its test being the
+ *  write's condition. */
 const rasterPixelText = (keep: string, moves: boolean) => `
 fn writePixel(t:Tri,pixel:vec2i,c:vec3f,mode:u32){
  // The only frame bound of the whole raster: the box is already clamped to the last pixel of the
@@ -209,8 +250,11 @@ fn writePixel(t:Tri,pixel:vec2i,c:vec3f,mode:u32){
  var key=visKey(plane,page.depthBias);
  let offset=pixelOffset(vec2u(pixel));
  let ids=mode==${MODE_ID}u;
-${moves ? ` let moved=(page.flags&${FLAG_DEPTH_OFFSET}u)!=0u;\n` : ''} if(${moves ? '!moved&&' : ''}!visPasses(offset,key,ids)){return;}
- if((page.flags&${FLAG_MASK}u)!=0u){
+ let cutout=(page.flags&${FLAG_MASK}u)!=0u;
+ // @cut covered keep: ${CUT_KEEP}
+${moves ? ` let moved=(page.flags&${FLAG_DEPTH_OFFSET}u)!=0u;\n` : ''} if(${moves ? '!moved&&' : ''}(ids||cutout)&&!rasterPasses(offset,pixel,key,ids)){return;}
+ // @cut tested keep: ${CUT_KEEP}
+ if(cutout){
   let cut=triCutout(t,c);
   let tc=cut.at;let ddx=cut.ddx;let ddy=cut.ddy;
   if(!${keep}){return;}
@@ -225,6 +269,7 @@ ${
 `
     : ''
 } }
-${moves ? ' if(moved&&!visPasses(offset,key,ids)){return;}\n' : ''} visWrite(offset,key,page.packedBase|visTriangle(t.triangle),ids);
+ // @cut kept keep: ${CUT_KEEP}
+${moves ? ' if(moved&&!rasterPasses(offset,pixel,key,ids)){return;}\n' : ''} visWrite(offset,key,page.packedBase|visTriangle(t.triangle),ids);
 }
 `

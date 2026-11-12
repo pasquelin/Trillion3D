@@ -71,6 +71,7 @@ test('fifty placements of one primitive read their share’s residency on the GP
   const expected = evaluateDagSelectionKernel(
     model,
     uniforms,
+    [],
     ruleResidency(model, residentOf(model)),
   )
   console.log(JSON.stringify({ adapter, drawn: readings.map((r) => r.drawn.length) }))
