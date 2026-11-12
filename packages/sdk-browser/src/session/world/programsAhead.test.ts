@@ -16,7 +16,7 @@ import { light } from '../../../../sdk-core/src/world/light/light.ts'
 import { createWorldEffects } from '../../../../sdk-core/src/world/effect/defaultChain.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
-import { BEHIND, DESKTOP, ledFrames, ledgerOf } from './programsAhead.fixture.ts'
+import { BEHIND, COMPOSE, DESKTOP, ledFrames, ledgerOf } from './programsAhead.fixture.ts'
 
 /** The compositions that drop a test the frame answers false — the source drawn at the display's size,
  *  no colour fringe — (`droppingPipelines`, `../../lighting/deferred/compositions.ts`): started by the
@@ -27,9 +27,6 @@ const DROPPING = /_COMPOSE_\S* (@t3d:\d+ )?(draw|present|canvas)( at size)?( fri
 /** The programs a frame may ask: those behind the first image (`BEHIND`) and those that drop a test
  *  (`DROPPING`); every other is asked at prepare. */
 const askedByFrames = (name: string) => BEHIND.test(name) || DROPPING.test(name)
-
-/** The kernels that compose a moved parent's children (`../../placement/compose/gpuComposeFrame.ts`). */
-const COMPOSE = /^Trillion3D compose (roots|worlds) /
 
 test('a world drawn, moved, shown a transparent and stepped in scale asks no program after its first image', async (t) => {
   const camera = new Camera('perspective')
