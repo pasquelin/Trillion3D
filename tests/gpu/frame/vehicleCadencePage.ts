@@ -5,11 +5,12 @@
 // The display: a refresh every `REFRESH` ms of its own time; at each, the frames the page asked
 // for run at the refresh's timestamp (the document timeline the engine reads), unless the display
 // still queues `QUEUED` images. An image drawn is run on the GPU alone — the page waits for the
-// device's answer — and its GPU time, after the images before it, places it on the display: shown
-// at the first refresh after its work ends and after the image before it, one image a refresh at
-// most, as a compositor shows it. The GPU time is the engine's own timer's, timing every image: the
-// last image it timed, a frame or two back, the very time the cadence judges; the device's answer
-// comes later than the work ends, by the time its event takes to reach the page, which no display
+// device's answer — and its GPU time, after the work before it, places it on the display once the
+// engine took the canvas's texture for it, with its submit or at its slot (`watchCanvas`): shown at
+// the first refresh after that take and its work, one a refresh at most, as a compositor shows it
+// (`playImages`). The GPU time is the engine's own timer's, timing every image: the last image it
+// timed, a frame or two back, the very time the cadence judges; the device's answer comes later
+// than the work ends, by the time its event takes to reach the page, which no display
 // waits for. The display's time runs as the frames need, so a machine whose main thread is slow
 // plays the same display — from the world's first frame, every refresh the page reports counted
 // from it: before it, the world opens (an `auto` world decides its quality by the hardware
@@ -20,7 +21,7 @@ import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
-import { catchDevice, JUDGED, playDisplay, REFRESH, UNDER_WAY } from './playedDisplay.ts'
+import * as played from './playedDisplay.ts'
 // The engine's own source modules: the same instances the measured world runs, so the ledger of compiles in flight is the world's.
 import { heldCompiles } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { families } from '../../../packages/sdk-browser/src/session/host/families.ts'
@@ -63,11 +64,12 @@ export type CadenceFrame = {
   /** The car's place as the frame drew it. */
   at: [number, number, number]
   /** The GPU time the display placed the image by, ms (`timer`, else `answer`); the engine
-   *  timer's last reading when the frame was drawn, null before its first; and the time the
-   *  device took to answer the page. */
+   *  timer's last reading when the frame was drawn, null before its first; the time the
+   *  device took to answer the page; and the frame's CPU time (`FrameMetrics.cpuFrameMs`). */
   gpu: number
   timer: number | null
   answer: number
+  cpu: number
 }
 
 /** What the page reads: the frames drawn, the refreshes the world took to draw its first frame and
@@ -76,6 +78,7 @@ export type CadenceFrame = {
  *  time by. */
 export type CadenceReading = {
   frames: CadenceFrame[]
+  /** The refreshes the images no take showed were drawn at (`playImages`). */ dropped: number[]
   opening: number
   refreshes: number
   speed: number
@@ -95,9 +98,10 @@ const height = (x: number, z: number) => 0.4 * Math.sin(x / 13) * Math.sin(z / 1
 export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: number }) {
   return runOnDevice<CadenceReading>(async (_device, _events, result) => {
     const sdk = await measurementSdk()
-    const { caught, restore } = catchDevice()
-    const display = playDisplay()
+    const { caught, restore } = played.catchDevice()
+    const display = played.playDisplay()
     const canvas = proofCanvas(`vehicle-cadence-${pixelRatio}`)
+    const canvasTakes = played.watchCanvas(canvas)
     const world = sdk.createWorld(canvas, { physics: true, pixelRatio, renderScale: 1 })
     try {
       await world.ready
@@ -139,13 +143,13 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       car.drive({ throttle: 1, brake: 0, steer: 0, handbrake: false })
       // The chase camera, ahead of each frame: the pose this frame draws (`docs/SDK.md`, Loop).
       world.beforeFrame(() => {
+        canvasTakes.began = true
         world.camera.position.set(0, 2.5, 7).applyQuaternion(body.quaternion).add(body.position)
         world.camera.lookAt(body.position)
         world.invalidate()
       })
       /** The device the engine's ledgers are keyed by: the session's handle, not the world's device, none before a frame entered. */
       const engineDevice = () => runtime?.gpu.device ?? undefined
-      const frames: CadenceFrame[] = []
       /** The frame the last refresh drew, if it drew one. */
       const last: { frame?: Omit<CadenceFrame, 'shown' | 'gpu' | 'answer'> } = {}
       let timer: number | null = null
@@ -237,47 +241,43 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
           aim: Math.acos(Math.min(1, cos)),
           at: [position.x, position.y, position.z],
           timer,
+          cpu: metrics.cpuFrameMs,
         }
       })
-      const refreshes = Math.round((seconds * 1000) / REFRESH)
-      const shown: number[] = []
-      let free = 0,
-        drawnUnderWay = 0
+      const refreshes = Math.round((seconds * 1000) / played.REFRESH)
+      const images = played.playImages<Omit<CadenceFrame, 'shown'>>()
+      let drawnUnderWay = 0
       for (k = 0; k < (first.at ?? 0) + OPENING; k++) {
-        if (k - (first.at ?? k) >= refreshes && drawnUnderWay >= JUDGED) break
-        const time = k * REFRESH
-        const queued = shown.filter((at) => at > time + 1e-6).length
-        if (display.waiting && queued < QUEUED) {
+        if (k - (first.at ?? k) >= refreshes && drawnUnderWay >= played.JUDGED) break
+        if (display.waiting && images.queued(k) < QUEUED) {
           last.frame = undefined
           display.refresh(k)
-          const drawn = last.frame as Omit<CadenceFrame, 'shown' | 'gpu' | 'answer'> | undefined
-          if (drawn && caught.device) {
-            // The image's work alone on the GPU, then its time, after the images before it: shown
-            // at the first refresh after it ends, a refresh after the image before it at least.
+          const takes = canvasTakes.read(),
+            drawn = last.frame as Omit<CadenceFrame, 'shown' | 'gpu' | 'answer'> | undefined
+          if (!drawn || !caught.device) images.refresh(k, takes)
+          else {
+            // The image's work alone on the GPU, then its time: the display places it by it.
             const start = performance.now()
             await caught.device.queue.onSubmittedWorkDone()
             const answer = performance.now() - start
-            const gpu = drawn.timer ?? answer
-            free = Math.max(free, time) + gpu
-            const after = shown.length ? shown[shown.length - 1] / REFRESH + 1 : 0
-            const at = Math.max(Math.ceil(free / REFRESH - 1e-9), after) * REFRESH
-            shown.push(at)
-            frames.push({ ...drawn, shown: at / REFRESH - (first.at ?? 0), gpu, answer })
-            if (drawn.drawn >= UNDER_WAY) drawnUnderWay++
+            images.refresh(k, takes, { ...drawn, gpu: drawn.timer ?? answer, answer })
+            if (drawn.drawn >= played.UNDER_WAY) drawnUnderWay++
           }
         }
         // The engine's answers, the physics worker's ticks and the pages land between refreshes;
         // while the world opens, a refresh of the page's own time.
-        await new Promise((done) => setTimeout(done, first.at === undefined ? REFRESH : 0))
+        await new Promise((done) => setTimeout(done, first.at === undefined ? played.REFRESH : 0))
         if (world.physics.error) throw new Error(String(world.physics.error))
       }
-      if (first.at === undefined)
+      const opening = first.at
+      if (opening === undefined)
         throw new Error(`the world drew no frame in ${OPENING} refreshes of its opening`)
       why.close()
       time.close()
-      result.frames = frames
-      result.opening = first.at
-      result.refreshes = k - first.at
+      result.frames = images.shown.map(({ image, at }) => ({ ...image, shown: at - opening }))
+      result.dropped = images.dropped.map((image) => image.drawn)
+      result.opening = opening
+      result.refreshes = k - opening
       result.speed = car.speed
       result.timestampQuery = !!caught.device?.features.has('timestamp-query')
       result.timer = {
