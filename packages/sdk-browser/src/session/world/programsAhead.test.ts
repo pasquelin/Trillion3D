@@ -3,9 +3,10 @@
 // moves — is asked at prepare, or at the latest by the frame that draws the first image: a world
 // drawn, then moved, a transparent brought into view and its scale stepped, asks the device for no
 // program after its first image, and no frame after it is held empty. A subsystem that forgets its ask
-// at prepare, or asks by the view, turns this red, and its labels say which. The engine's own session
-// over the mock device (`engineWorld`), its pipelines read where they are asked
-// (`programsAhead.fixture.ts`).
+// at prepare, or asks by the view, turns this red, and its labels say which. A world opened on
+// nothing, shown, then given its first mesh holds no frame either: the kernels its first roots bind
+// were made ahead. The engine's own session over the mock device (`engineWorld`), its pipelines read
+// where they are asked (`programsAhead.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
@@ -17,6 +18,7 @@ import { createWorldEffects } from '../../../../sdk-core/src/world/effect/defaul
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { BEHIND, COMPOSE, DESKTOP, ledFrames, ledgerOf } from './programsAhead.fixture.ts'
+import { ROOT_BOXES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 /** The compositions that drop a test the frame answers false — the source drawn at the display's size,
  *  no colour fringe — (`droppingPipelines`, `../../lighting/deferred/compositions.ts`): started by the
@@ -99,5 +101,38 @@ test('a world drawn, moved, shown a transparent and stepped in scale asks no pro
     inFrames,
     [],
     'every other program is asked at prepare, the lit ones of its lights too',
+  )
+})
+
+test('a world opened on nothing, shown, then given its first mesh holds no frame: the kernels its first roots bind were made ahead, the mesh is drawn', async (t) => {
+  const camera = new Camera('perspective')
+  camera.position.set(2.2, 1.8, 3.2)
+  camera.lookAt(0, 0.4, 0)
+  const world = engineWorld(
+    t,
+    undefined,
+    { ...BACKEND, asyncPipelines: true, limits: DESKTOP },
+    { camera },
+  )
+  const { asked, at } = ledgerOf(t, world.gpu.device)
+  const { read, frame } = ledFrames(world, at, () => true)
+  while (read.first < 0 && at.frame < 120) await frame()
+  assert.ok(read.first >= 0, 'the first image, of nothing, is drawn')
+  for (let still = 0; still < 4; still++) await frame()
+  const cube = object.mesh(geometry.box(1, 1, 1), material.meshStandard({ color: '#3c8ce0' }))
+  cube.position.set(0, 0.5, 0)
+  await frame(() => world.scene.add(cube))
+  for (let step = 0; step < 60 && !world.draws(cube); step++) await frame()
+  assert.ok(world.draws(cube), 'the mesh is drawn')
+  assert.deepEqual([world.said.refused, world.said.failed], [[], []], 'nothing refused')
+  assert.deepEqual(
+    read.held.filter((held) => held > read.first),
+    [],
+    'no frame held after the first image',
+  )
+  assert.deepEqual(
+    asked.filter(({ name }) => name.startsWith(ROOT_BOXES_PASS)).map(({ frame }) => frame),
+    [-1],
+    'the root boxes kernel compiled once, before the first image',
   )
 })
