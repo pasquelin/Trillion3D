@@ -1,5 +1,6 @@
 import { deviceMade, startGrant } from '../../gpu/core/errorScope.ts'
 import { forgetCapturedImage } from '../backend/state/capture.ts'
+import { keepShownDisplay } from '../io/displayRead.ts'
 import { ledgerRoom, ledgerTentative } from '../../gpu/core/deviceLedger.ts'
 import { invalidateOccluderHistory } from '../io/drops.ts'
 import { makeVsmMask } from '../../lighting/shadows/vsm/frame/vsmFunding.ts'
@@ -117,6 +118,9 @@ export function swapAsideTargets(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis, run } = rt,
     resized = resizes(rt, aside),
     old: TargetSet = emptySet()
+  // Made at the display's size (`asksAside`): its display, holding the image the canvas shows, kept
+  // until a frame composes into the targets swapped in.
+  keepShownDisplay(rt, true)
   tradeSet(rt, old, aside.set)
   // The temporal pass's render-resolution targets follow the render size swapped in, its history
   // the display's, the same (`asksAside`).
@@ -127,7 +131,7 @@ export function swapAsideTargets(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // Hi-Z dropped meanwhile: the pyramid made for it goes too.
   if (aside.hiz) (vis.gpuHiz ? vis.gpuHiz.swap(aside.hiz) : aside.hiz)?.destroy()
   releaseSet(old.gpu, old.vis)
-  forgetCapturedImage(rt.capture, run.imageRevision)
+  forgetCapturedImage(rt.capture)
   // The shadows' mask is a frame target: made with them, as a grant makes it.
   makeVsmMask(rt, device)
   if (resized) {

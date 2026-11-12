@@ -1,31 +1,36 @@
 // A capture reads the image the page shows (`readbackImage`): targets made again — swapped in, or
 // made at once — that no frame composed into yet hold no image (`freshDisplay`), are never
-// presented, and are never read either: the image last read back before they came, which the
-// canvas keeps showing, answers for the image in place, as long as none was drawn since and it has
-// the display's size; a display a frame composed into is read. Before, a frame that took new
-// targets and composed nothing — its cut held while its tables are made again, a source joining —
-// had its capture read the new display's zeros: the class move proof's black image between the old
-// class and the new one, which no canvas showed.
+// presented, and are never read either: the display the targets before held, which the canvas
+// keeps showing, is kept at the display's size and read in their place (`keepShownDisplay`) — made
+// again twice at one image too —, until a frame that composed into the new ones is submitted
+// (`letShownDisplayGo`); at another display size none is kept, and nothing is read. Before, a read
+// of the new display's zeros answered where the image before had not been read back, or where the
+// targets were made again twice at one image: the class move proof's black image.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readbackImage } from './flush.ts'
-import { createWebgpuCaptureState, forgetCapturedImage } from '../backend/state/capture.ts'
+import { createWebgpuCaptureState } from '../backend/state/capture.ts'
+import { keepShownDisplay, letShownDisplayGo, shownDisplay } from '../io/displayRead.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 
 installGpuGlobals()
 
-/** A display one texel high and `width` wide, each texel `rgba`: what a read of it returns. */
-const display = (width: number, rgba: readonly number[]) => ({
-  pixels: Uint8Array.from({ length: width * 4 }, (_, at) => rgba[at % 4]),
-})
+/** A display one texel high and two wide, each texel `rgba`: what a read of it returns, and
+ *  whether it was destroyed. */
+function display(rgba: readonly number[]) {
+  const made = {
+    pixels: Uint8Array.from({ length: 8 }, (_, at) => rgba[at % 4]),
+    destroyed: false,
+    destroy: () => void (made.destroyed = true),
+  }
+  return made
+}
 type Display = ReturnType<typeof display>
 
-/** The two pixels the last read gave, at image 3: the green quad. */
-const shownPixels = () => display(2, [32, 255, 32, 255]).pixels
-
-/** A display no frame composed into: zeros. The red ground, which a frame composed. */
+/** A display no frame composed into: zeros. The green quad the canvas shows; the red ground. */
 const EMPTY = [0, 0, 0, 0]
+const SHOWN = [32, 255, 32, 255]
 const GROUND = [255, 32, 32, 255]
 
 /** A staging buffer of `size` bytes, as the capture ring asks one (`captureRead`): mapped at once,
@@ -64,42 +69,62 @@ function readingDevice() {
   return { device, read }
 }
 
-/** A session at image `revision` whose last read gave `shownPixels` at image 3, then whose targets
- *  went (`forgetCapturedImage`): its display in place `shown`, composed into by a frame or not. */
-function session(composed: boolean, shown: Display, revision = 3) {
-  const capture = createWebgpuCaptureState()
-  capture.capturedPixels = shownPixels()
-  capture.capturedRevision = 3
-  forgetCapturedImage(capture, 3)
-  const gpu = {
-    displaySize: [shown.pixels.length / 4, 1],
-    displayTexture: shown,
-    composedDisplay: composed ? shown : undefined,
-  }
-  const run = { imageRevision: revision, lost: false }
-  return { run, gpu, capture } as unknown as WebgpuPagesRuntime
+/** A session whose display `shown`, two pixels wide, a frame composed into, never read back. */
+function session(shown: Display) {
+  const gpu = { displaySize: [2, 1], displayTexture: shown, composedDisplay: shown }
+  const run = { imageRevision: 3, lost: false }
+  return { run, gpu, capture: createWebgpuCaptureState() } as unknown as WebgpuPagesRuntime
 }
 
-test('targets that hold no image yet are never read: the image the canvas keeps showing answers for the image in place', async () => {
-  const { device, read } = readingDevice()
-  const rt = session(false, display(2, EMPTY))
-  assert.deepEqual(await readbackImage(rt, device), shownPixels(), 'the image shown, not zeros')
-  assert.equal(read.copies, 0, 'the display holding no image was not read')
-  assert.equal(rt.capture.capturedRevision, 3, 'answered for the image in place')
-})
+/** The targets in place go for others, as their release does — at the display's size, or at
+ *  another (`sameSize`) —, the display made with them, `next`, holding no image. */
+function madeAgain(rt: WebgpuPagesRuntime, next: Display, sameSize = true) {
+  keepShownDisplay(rt, sameSize)
+  Object.assign(rt.gpu, { displayTexture: next, composedDisplay: undefined })
+}
 
-test('a display a frame composed into is read', async () => {
+test('targets made again at the display’s size are never read before a frame composed into them: the display before is, which the canvas shows', async () => {
   const { device, read } = readingDevice()
-  const ground = display(2, GROUND)
-  assert.deepEqual(await readbackImage(session(true, ground), device), ground.pixels)
+  const before = display(SHOWN)
+  const rt = session(before)
+  madeAgain(rt, display(EMPTY))
+  // A frame submitted that composed nothing: its cut held, say.
+  letShownDisplayGo(rt.gpu)
+  assert.equal(shownDisplay(rt), before)
+  assert.deepEqual(await readbackImage(rt, device), before.pixels, 'the image shown, not zeros')
   assert.equal(read.copies, 1)
+  assert.equal(before.destroyed, false, 'kept')
 })
 
-test('an image drawn since the targets came, or a display of another size, is no image they show: the display is read', async () => {
+test('targets made again twice at one image: the display holding it is still the one read', async () => {
+  const { device } = readingDevice()
+  const before = display(SHOWN)
+  const rt = session(before)
+  madeAgain(rt, display(EMPTY))
+  madeAgain(rt, display(EMPTY))
+  assert.deepEqual(await readbackImage(rt, device), before.pixels, 'the image shown, not zeros')
+})
+
+test('a frame composed into the new targets is read, never the image before; submitted, the display before goes', async () => {
+  const { device } = readingDevice()
+  const before = display(SHOWN),
+    drawn = display(GROUND)
+  const rt = session(before)
+  madeAgain(rt, drawn)
+  rt.gpu.composedDisplay = drawn as unknown as GPUTexture
+  assert.deepEqual(await readbackImage(rt, device), drawn.pixels, 'the image composed')
+  letShownDisplayGo(rt.gpu)
+  assert.equal(rt.gpu.shownDisplay, undefined)
+  assert.equal(before.destroyed, true, 'let go once the frame that composed was submitted')
+})
+
+test('targets made at another display size keep none: no image of that size to read until a frame composes one', () => {
   const { device, read } = readingDevice()
-  const drawn = display(2, GROUND),
-    wider = display(3, GROUND)
-  assert.deepEqual(await readbackImage(session(false, drawn, 4), device), drawn.pixels)
-  assert.deepEqual(await readbackImage(session(false, wider), device), wider.pixels)
-  assert.equal(read.copies, 2)
+  const before = display(SHOWN)
+  const rt = session(before)
+  madeAgain(rt, display(EMPTY))
+  madeAgain(rt, display(EMPTY), false)
+  assert.equal(before.destroyed, true, 'let go')
+  assert.equal(readbackImage(rt, device), undefined, 'nothing read')
+  assert.equal(read.copies, 0)
 })
