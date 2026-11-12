@@ -42,6 +42,24 @@ test('an A/B or a dissect is no business of the invoking checkout’s dirt, and 
   assert.doesNotThrow(() => benchOptions(['an-open-world-of-every-cost', '--ab', 'A', 'B']))
 })
 
+test('a setting flipped in one play refuses the flags it cannot honour, by name', () => {
+  const page = 'an-open-world-of-every-cost'
+  for (const flag of ['--rounds', '--least', '--repeat'])
+    for (const given of [[flag, '4'], [`${flag}=4`]])
+      assert.throws(
+        () => benchOptions([page, '--dirty', '--ab', 'bloom=0,1', ...given]),
+        new RegExp(`^Error: BENCH_AB: --ab <setting> .*${flag} would be ignored`),
+      )
+  assert.throws(
+    () => benchOptions([page, '--dirty', '--ab', 'bloom=0,1', '--rounds', '4', '--least', '1']),
+    /--rounds, --least would be ignored/,
+  )
+  assert.doesNotThrow(() => benchOptions([page, '--dirty', '--ab', 'bloom=0,1', '--ab-rounds', '3']))
+  assert.doesNotThrow(() =>
+    benchOptions([page, '--dirty', '--ab', 'A', 'B', '--rounds', '4', '--least', '1', '--repeat', '2']),
+  )
+})
+
 test('a truth run is one play at the display’s scale, written under its folder; reading and writing are two runs', () => {
   const page = 'an-open-world-of-every-cost'
   const truth = benchOptions([page, '--truth', '--repeat', '3', '--scale', '0.5', '--dirty'])
