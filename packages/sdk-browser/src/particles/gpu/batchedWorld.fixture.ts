@@ -1,8 +1,9 @@
 // The world the arenas' proofs run (`batched.test.ts`, `arenas.test.ts`, `skippedTime.test.ts`,
-// `stepAllocation.test.ts`): pools on the fake device, their step kernels replayed through the
-// shipped programs where it runs them (`fakeParticleStep.ts`), each image stepped and drawn; the
-// pools the batched step's proofs run, here and on a GPU (`batched-step.gpu.ts`); the bytes a pool
-// holds in its arena; and the entries of the last image's step words, a pool's found by its seed.
+// `drawPlace.test.ts`, the allocation proofs): pools on the fake device, their step kernels
+// replayed through the shipped programs where it runs them (`fakeParticleStep.ts`), each image
+// stepped and drawn; the pools the batched step's proofs run, here and on a GPU
+// (`batched-step.gpu.ts`); the bytes a pool holds in its arena; the entries of the last image's
+// step words, a pool's found by its seed; and the draws of its last draw pass.
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import {
@@ -15,6 +16,7 @@ import {
   type ParticleEmitterSpec,
 } from '../../../../sdk-core/src/fluids/emitter.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
+import { PARTICLE_DRAW_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
 import { ARENA_HEAD_BYTES, WINDOW_BYTES } from './stateWgsl.ts'
 import { PARTICLE_BYTES } from './arena.ts'
@@ -125,16 +127,27 @@ export function lastEntries(gpu: ReturnType<typeof fakeDevice>) {
   return new Uint32Array(writtenBytes(steps).slice().buffer).subarray(STEP.words)
 }
 
+/** The slot of `words` from word `at`, as unsigned integers and as floats. */
+function slotOf(words: Uint32Array, at: number) {
+  const uints = words.subarray(at, at + STEP.words)
+  return { uints, floats: new Float32Array(uints.buffer, uints.byteOffset, STEP.words) }
+}
+
 /** The entry of the last image's steps on `gpu` that steps the pool seeded `seed`: its words as
  *  unsigned integers and as floats. */
 export function entryOf(gpu: ReturnType<typeof fakeDevice>, seed: number) {
   const words = lastEntries(gpu)
   for (let at = 0; at + STEP.words <= words.length; at += STEP.words)
-    if (words[at + STEP.at.seed] === seed && words[at + STEP.at.capacity] > 0) {
-      const uints = words.subarray(at, at + STEP.words)
-      return { uints, floats: new Float32Array(uints.buffer, uints.byteOffset, STEP.words) }
-    }
+    if (words[at + STEP.at.seed] === seed && words[at + STEP.at.capacity] > 0)
+      return slotOf(words, at)
   return assert.fail(`pool ${seed} not stepped`)
+}
+
+/** The last slot of the last image's steps on `gpu` — a sort's, where one sorts —: its words as
+ *  unsigned integers and as floats. */
+export function lastSlotOf(gpu: ReturnType<typeof fakeDevice>) {
+  const words = lastEntries(gpu)
+  return slotOf(words, words.length - STEP.words)
 }
 
 /** Where the last image's steps on `gpu` step the pool seeded `seed`: its member and the first of
@@ -148,4 +161,22 @@ export function placedOf(gpu: ReturnType<typeof fakeDevice>, seed: number) {
 export function poolBytes(made: World, pool: ParticlePool) {
   const { member, base } = placedOf(made.gpu, pool.seed)
   return placeOf(made.state(), pool.capacity, member, base)
+}
+
+/** The commands of the last particle draw pass on `gpu`. */
+export const lastDrawCommands = (gpu: ReturnType<typeof fakeDevice>) =>
+  gpu.passes.filter(({ label }) => label === PARTICLE_DRAW_PASS).at(-1)!.commands
+
+/** Each draw of the last particle draw pass on `gpu`: the group set at 0 before it — the pool's
+ *  words at binding 0, its arena's state at 1 —, the buffer its arguments are read from and their
+ *  offset. */
+export function lastDraws(gpu: ReturnType<typeof fakeDevice>) {
+  const draws: { group: GPUBindGroupDescriptor; read: unknown; offset: number }[] = []
+  let group: GPUBindGroupDescriptor | undefined
+  for (const [name, args] of lastDrawCommands(gpu)) {
+    if (name === 'setBindGroup' && args[0] === 0) group = args[1] as GPUBindGroupDescriptor
+    if (name === 'drawIndirect')
+      draws.push({ group: group!, read: args[0], offset: args[1] as number })
+  }
+  return draws
 }

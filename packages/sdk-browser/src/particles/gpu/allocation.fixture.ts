@@ -22,6 +22,10 @@ export const SEEN: SeenView = {
   drawn: [8, 8],
 }
 
+/** Whether `a` and `b`, a word read back and the number it was written from, are within a
+ *  millionth: a word of 32 bits from a double. */
+export const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
+
 /** The seed of the pool the page counts. */
 export const COUNTED = 8
 const TRIANGLE = [0, 0, 0, 1, 0.5, 0, 0, 1, 0.25]
