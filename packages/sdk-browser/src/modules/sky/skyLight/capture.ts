@@ -24,16 +24,22 @@ function captureParts(
   failed: (error: unknown) => void,
   shape: AirShape,
   landed: () => void,
+  held?: () => boolean,
 ) {
-  const made = createSkyLightPipelines(device, failed, shape)
+  const made = createSkyLightPipelines(device, failed, shape, held)
   const stage = createFilterStage(device, made.pipelines)
   const listed = Object.values(made.pipelines)
+  const cubemap = createCubemapCapture(device, failed, stage, landed, held)
   return {
     made,
     stage,
     faces: createFaceDrawer(device, made),
-    cubemap: createCubemapCapture(device, failed, stage, landed),
+    cubemap,
     ready: () => listed.every(isReady),
+    /** Whether a program of the capture, started where nothing holds the frames for it (`held`
+     *  false: after the session's first image), still compiles: the view is drawn on until it lands
+     *  and the capture steps with it (`owed`). One asked holds the frames itself. */
+    compiling: () => !(held?.() ?? true) && (made.compiling() || cubemap.compiling()),
   }
 }
 
@@ -78,16 +84,20 @@ function encodeFrame(
  * `recapture` asks one. Nothing is wired into a frame: the owner calls `encode` once a frame,
  * before the passes that read the light, and reads the ready cube and the harmonics through `read`.
  * `landed` is told when a specified cubemap's or a captured scene's cube is made: a light the rays have not read. A
- * real-time capture's cubes follow the same sky, and say what moved by `owed`.
+ * real-time capture's cubes follow the same sky, and say what moved by `owed`. `held` says whether
+ * a program made now holds the frames — before the session's first image —; after it, one is
+ * started, the light keeps the cube it had, and the view is drawn on until it lands
+ * (`askedPipelines`); none given, every program holds them.
  */
 export function createSkyLightCapture(
   device: GPUDevice,
   failed: (error: unknown) => void,
   shape: AirShape,
   landed: () => void,
+  held?: () => boolean,
 ) {
-  const parts = captureParts(device, failed, shape, landed),
-    { made, stage, cubemap, ready } = parts
+  const parts = captureParts(device, failed, shape, landed, held),
+    { made, stage, cubemap, ready, compiling } = parts
   let state = newCaptureState()
   // What the faces were last handed of the backdrop, and what they read over it: another is a sky that moved.
   let pictured: SkyLightInputs['backdrop']
@@ -109,14 +119,16 @@ export function createSkyLightCapture(
     /** What the capture reads moved (a face of the sky meshes): `oweCubes`. */
     owe: () => oweCubes(state),
     /** Whether the ready cube may not show what the capture reads yet, while it steps — a real-time
-     *  one, or the backdrop's picture's cube made over the frames —: one that cannot owes no frame
-     *  until it does again. */
+     *  one, or the backdrop's picture's cube made over the frames — or while a program it was
+     *  started without holding the frames compiles (`compiling`): one that cannot step, refused,
+     *  owes no frame until it does again. */
     get owed() {
-      return (state.owed > 0 && stepped) || cubemap.owed
+      return (state.owed > 0 && stepped) || cubemap.owed || compiling()
     },
-    /** Asks the program the light of `part` reads the backdrop's picture with — a real-time
-     *  capture's face, a specified cubemap's copy —: the sky module shows one, whose picture is
-     *  still going up; none for a captured scene, which draws the image's own. */
+    /** Makes the program the light of `part` reads the backdrop's picture with — a real-time
+     *  capture's face, a specified cubemap's copy —, compiled while its picture goes up, held or
+     *  started as `held` says (`askedPipelines`): the sky module shows one; none for a captured
+     *  scene, which draws the image's own. */
     prepareBackdrop(part: SkyLightInputs['part']) {
       const source = skyLightSource(part)
       if (source === 'realTime') made.backdropSky.ask()

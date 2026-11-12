@@ -40,7 +40,7 @@ held whole on the device by the path a page's picture takes (`createTileScratch`
 `modules/sky/backdrop/picture.ts`), under its own label (`gpuAllocatedByLabel`), and drawn first in
 the sky pass — its first draw, in the pass itself, the feedback target written none; in a pass of its
 own ahead of it only in an image with no sky surface to draw, or while its program for the pass's
-targets compiles (`backdropInPass`, the one with a feedback target asked where it is first wanted)
+targets compiles (`backdropInPass`, the one with a feedback target started where it is first wanted, no frame held)
 (`encodeSkyPass.ts`) —, one triangle at the far
 plane tested against the scene's depth (`backdropDrawOf`), its ray the air's (`ndcRayStart`,
 `ndcRayDir`): the sky surfaces lie over it, the atmosphere skips its pixels (`skyDrawn`), the fog and
@@ -76,9 +76,13 @@ intensity carried by the light's colour from the frame it moves in (`skyLightCol
 restart and the bounce's big change of the lighting; another picture or turn lands (`skyEpoch`), a
 write of it does not. A captured scene draws it in its faces and is captured again for another picture
 alone, not as it turns, scales or plays (`captureSceneSchedule.ts`), as Unreal dirties a capture by the
-light's own setters only. Each program is asked where it is wanted and not before (`backdropSky`,
-`createCubemapPipelines`' copies): a world that sets a backdrop asks its light's as soon as the part
-appears (`prepareBackdrop`). A part holds its texture by its identity (`partsKey`, `Texture.id`): its
+light's own setters only. Each program is made where it is wanted and not before (`backdropSky`,
+`createCubemapPipelines`' copies), its light's as soon as the part appears (`prepareBackdrop`). Known
+ahead, made ahead; arrived later, swapped in: the backdrop's programs and the sky light's hold the
+frames only before the session's first image (`backdropPass`, `askedPipelines`' `held`); made after
+it, they are started, never a frame held — the image keeps the background and the light the cube it
+had, the view drawn on (`skyBackdropPending`, `SkyLightCapture.owed`) —, and the backdrop and its
+light appear from the frame their programs land. A part holds its texture by its identity (`partsKey`, `Texture.id`): its
 writes reach the frame by its version, and the world hears that texture's writes alone for a frame
 while the sky runs, the sky's start, update and stop owning the hearing (`createWorldModules`'s
 `pictured`, `textureJournals.hear`), which a disposal leaves heard. A picture barred — refused, or

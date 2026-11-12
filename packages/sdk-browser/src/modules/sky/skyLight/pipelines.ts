@@ -141,21 +141,24 @@ function filterStages(
 }
 
 /**
- * THE CAPTURE'S LAYOUTS AND PIPELINES, asked at once, off the frame (`PreparedPipeline.ask`): the
+ * THE CAPTURE'S LAYOUTS AND PIPELINES, compiled at once, off the frame — asked before the session's
+ * first image (`held`), started after it (`askedPipelines`) —: the
  * sky table the sky of the faces reads, the three face draws, the mips' downsample and the filter,
  * and the harmonics' two sums, the air's
  * programs written for `shape`; the clouds' tracing (the clouds part's own, `createCloudTracePass`) is asked
  * when first wanted, one for each key the capture traces with (`cloudTrace`). The cube is read by a
  * sampler that takes the nearest texel and the nearest level, which the face composition's cloud
- * read does not use; the captured cube's harmonics read it bilinearly.
+ * read does not use; the captured cube's harmonics read it bilinearly. `compiling`: whether one of
+ * them, those made when first wanted included, still compiles.
  */
 export function createSkyLightPipelines(
   device: GPUDevice,
   failed: (error: unknown) => void,
   shape: AirShape,
+  held?: () => boolean,
 ) {
   const layouts = skyLightLayouts(device, shape)
-  const { draw, compute } = askedPipelines(device, failed)
+  const { draw, compute, compiling } = askedPipelines(device, failed, held)
   const module = (label: string, code: string) => device.createShaderModule({ label, code })
   const traces = new Map<string, ReturnType<typeof createCloudTracePass>>()
   /** The tracing of each key object asked: a frame's readers hold one key, and join its text once. */
@@ -163,6 +166,7 @@ export function createSkyLightPipelines(
   return {
     layouts,
     shape,
+    compiling,
     /** The sky shaded by the opaque scene (`skyLightShadowFromOpaque`): compiled when first asked, the
      *  unshaded one drawing until it is. */
     skyShadowed: lazily(() =>

@@ -46,11 +46,19 @@ const backdropPipeline = oncePerDeviceKey((device: GPUDevice, feedback: boolean)
   })
 })
 
-/** The pass's program asked on `device`, alone or within a sky pass with no feedback target:
- *  compiled off the frame, before the first image draws, as soon as a backdrop appears, while its
- *  picture goes up. The one within a sky pass whose feedback target is bound is started where one is
- *  first drawn (`backdropInPass`). */
-export const prepareBackdropPass = (device: GPUDevice) => void backdropPipeline(device, false).ask()
+/** The pass's program on `device`, alone or within a sky pass with no feedback target, compiled off
+ *  the frame as soon as a backdrop appears, while its picture goes up: asked before the session's
+ *  first image (`held`) — known ahead, made ahead: the first image waits for it —, started after it,
+ *  no frame held: the image keeps the background it had until it lands (`followSkyBackdrop`). Its
+ *  state, compiled (`ready`) or compiling (`pending`). The one within a sky pass whose feedback target
+ *  is bound is started where one is first drawn (`backdropInPass`). */
+export function backdropPass(
+  device: GPUDevice,
+  held: boolean,
+): { readonly ready: boolean; readonly pending: boolean } {
+  const pipeline = backdropPipeline(device, false)
+  return held ? pipeline.ask() : pipeline.start()
+}
 
 /** Whether the backdrop's program within a sky pass of `feedback` is compiled, started where it is
  *  not, no frame waiting for it: until it lands, the backdrop is drawn in a pass of its own ahead of
