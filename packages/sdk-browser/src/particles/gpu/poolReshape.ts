@@ -15,14 +15,16 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { dispatchGrid } from '../../gpu/dispatch/grid.ts'
 import { particleGroups } from './particlesWgsl.ts'
 import { giveRows, type PoolState } from './poolModules.ts'
+import { queueWindow } from './poolBuffers.ts'
 import type { Arenas } from './arenas.ts'
-import { headAt, memberArgsAt } from './arena.ts'
+import { memberArgsAt } from './arena.ts'
 import { WINDOW_BYTES } from './stateWgsl.ts'
 import { REFRAME } from './reframeWgsl.ts'
 import type { StepSlots } from './stepSlots.ts'
 
-/** The words written for a window and its dispatch, and a column of a turn, kept: a reshape
- *  allocates nothing but the carry it asks. */
+/** The words written for a window and its dispatch (`writeWindow`, then copied by the queue at
+ *  `queueWindow`'s call), and a column of a turn (`writeRows`), kept: a reshape allocates nothing
+ *  but the carry it asks. */
 const head = new Uint32Array(WINDOW_BYTES / 4),
   groups = new Uint32Array(3),
   column = new Float64Array(3)
@@ -61,8 +63,7 @@ export function reshapeState(
     count = Math.min(was, now, ring.born)
   if (arenas.reshape(kept, was, now, ring.born, count)) giveRows(arena, kept)
   writeWindow(ring.born, count, now, kept.vertices)
-  device.queue.writeBuffer(kept.arena.state, headAt(kept.member), head)
-  device.queue.writeBuffer(kept.arena.args, memberArgsAt(kept.member), groups)
+  queueWindow(device, kept, head, groups)
   ring.cursor = ring.born % now
   kept.capacity = now
   for (const gone of [kept.sortWords, kept.sortList]) if (gone) retire(device, gone)

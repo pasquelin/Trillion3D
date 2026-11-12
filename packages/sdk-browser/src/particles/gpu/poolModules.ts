@@ -12,7 +12,7 @@ import { bakeCurves, curved, CURVE_FLOATS, CURVE_ROWS } from './curveTable.ts'
 import { meshTriangles, triangleCount } from './meshShape.ts'
 import type { DrawState } from './webgpuParticleDraw.ts'
 import { refreshCorners } from './meshDraw.ts'
-import { paramsAt, roomForRows, type Arena } from './arena.ts'
+import { paramsAt, roomForRows, rowAt, type Arena } from './arena.ts'
 import type { Range } from './arenaSpace.ts'
 
 /** A pool's GPU state: its draw's (`DrawState`, its place and ring among it), and what its step's
@@ -72,7 +72,7 @@ function refreshCurves(device: GPUDevice, kept: PoolState, pool: ParticlePool) {
   if (kept.curveRows)
     device.queue.writeBuffer(
       kept.arena.tables,
-      kept.curveRows.start * 16,
+      rowAt(kept.curveRows.start),
       bakeCurves(table, pool.spawn),
     )
 }
@@ -87,7 +87,7 @@ function refreshMesh(device: GPUDevice, kept: PoolState, pool: ParticlePool) {
   const made = mesh && meshTriangles(mesh)
   kept.meshRows = rowsOf(kept, kept.meshRows, made ? made.words.length / 4 : 0)
   if (!made) return 0
-  device.queue.writeBuffer(kept.arena.tables, kept.meshRows!.start * 16, made.words)
+  device.queue.writeBuffer(kept.arena.tables, rowAt(kept.meshRows!.start), made.words)
   return made.count
 }
 

@@ -1,10 +1,10 @@
 /**
  * The spawn a pool holds (`ParticlePool.spawn`), one shape whatever the page wrote: one literal
  * names every key of the spawn in one order, a key the page left out `undefined`, and the records
- * an image reads of it — the culling, the wind, the curl noise, the flipbook — are one shape each.
- * The renderer reads them at every image, every pool: V8 reads a field of objects of many shapes by
- * a generic load, which boxes a number held as a double, an allocation each read. The type checker
- * holds every literal whole (`satisfies`): an option added to the spawn cannot be left out of it.
+ * an image reads of it — the culling, the wind, the curl noise, the flipbook — are one shape each:
+ * the renderer reads them at every image, every pool (docs/engine/rules-across-files.md, "No
+ * garbage in a frame"). The type checker holds every literal whole (`satisfies`): an option added
+ * to the spawn cannot be left out of it.
  * Every record is copied: the spawn is read when the pool is made and at each `update`, never from a
  * record the page writes into after.
  */

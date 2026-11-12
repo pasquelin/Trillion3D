@@ -23,7 +23,7 @@ import { encodeSteps } from './stepEncode.ts'
 import { restarted } from './poolStep.ts'
 import { createPoolSorts } from './poolSort.ts'
 import { createStepPlanner, type SeenView } from './stepPlan.ts'
-import { arenaSlots, createArenas } from './arenas.ts'
+import { arenaSlots, createArenas, type Arenas } from './arenas.ts'
 import { createStepRecords } from './stepRecords.ts'
 import { layRounds, type LayoutScope, type RoundRun } from './roundLayout.ts'
 import { arenaGroups, depthGroup, WORDS_PAST } from './stepGroups.ts'
@@ -35,11 +35,13 @@ export type { SeenView } from './stepPlan.ts'
  *  draw, the pipelines, the image's records, words — their layout's scope (`lay`) — and rounds, its
  *  counts and sorts, the pass, the view the pools are culled against and the image's, the scene
  *  depth's group, the planner of a pool's steps (`stepPlan.ts`), whether one arena binds a pool, and
- *  the states whose particles the image re-expresses with their words' slots (`poolReshape.ts`). */
+ *  the states whose particles the image re-expresses with their words' slots (`poolReshape.ts`). Its
+ *  literal, and its layout's, name every field, `undefined` where none is yet: one shape
+ *  (docs/engine/rules-across-files.md, "No garbage in a frame"). */
 type ImageScope = {
   device: GPUDevice
   layouts: ReturnType<typeof stepLayouts>
-  arenas: ReturnType<typeof createArenas>
+  arenas: Arenas
   made: ReturnType<typeof createPoolStates<PoolState>>
   drawn: ReturnType<typeof createWebgpuParticleDraw>
   pipelines: ReturnType<typeof createStepPipelines>
@@ -190,7 +192,7 @@ function stepImage(
   const counting = counts.ready()
   scope.seen = seen
   if (seen) seeView(scope.view, seen)
-  const common = scope.pipelines.bound()
+  const common = scope.pipelines.common()
   for (let at = 0; at < pools.length; at++) {
     const pool = pools[at],
       kept = readyPool(scope, pool, made.peek(pool))

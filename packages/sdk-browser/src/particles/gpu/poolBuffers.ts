@@ -26,7 +26,8 @@ export function bindsState(
 }
 
 /** A window of no slot — a disc's vertices, no instance, its first slot 0 —, and the dispatch of no
- *  workgroup that steps it. */
+ *  workgroup that steps it; the window's vertices written by `writeEmptyWindow` before the queue
+ *  copies it. */
 const NO_WINDOW = Uint32Array.of(DISC_VERTICES, 0, 0, 0, 0, 0, 0, 0),
   NO_GROUPS = Uint32Array.of(0, 1, 1)
 
@@ -37,12 +38,24 @@ export function uncounted(pool: ParticlePool, kept: PoolState) {
   kept.epoch++
 }
 
+/** Writes by the queue `kept`'s window, `head` (`WINDOW_BYTES`), into its arena's state, and the
+ *  dispatch `groups` that steps it into its arena's arguments, ahead of the image's steps and
+ *  draw. */
+export function queueWindow(
+  device: GPUDevice,
+  kept: PoolState,
+  head: Uint32Array<ArrayBuffer>,
+  groups: Uint32Array<ArrayBuffer>,
+) {
+  device.queue.writeBuffer(kept.arena.state, headAt(kept.member), head)
+  device.queue.writeBuffer(kept.arena.args, memberArgsAt(kept.member), groups)
+}
+
 /** Writes `kept`'s window as one of no slot, by the queue: its vertices a particle — a mesh's
  *  corners, a disc's four — and no instance; and its dispatch as one of no workgroup. */
 function writeEmptyWindow(device: GPUDevice, kept: PoolState) {
   NO_WINDOW[0] = kept.vertices
-  device.queue.writeBuffer(kept.arena.state, headAt(kept.member), NO_WINDOW)
-  device.queue.writeBuffer(kept.arena.args, memberArgsAt(kept.member), NO_GROUPS)
+  queueWindow(device, kept, NO_WINDOW, NO_GROUPS)
 }
 
 /** Empties `pool`'s window, its state `kept`'s, by the queue, ahead of the image's steps and draw:
@@ -72,7 +85,7 @@ export const emptyBuffer = (device: GPUDevice) =>
  *  one of a disc's vertices and no instance, its draw's words, its ring at its start; a move of its
  *  frame still owed to particles it no longer holds settled (`ParticlePool.reframe`). Its modules
  *  are written by `refreshModules`. Every field is named here, in one order, a number one from the
- *  start: every state is one shape, which the image reads by a plain load. */
+ *  start: every state is one shape (docs/engine/rules-across-files.md, "No garbage in a frame"). */
 export function makeState(device: GPUDevice, arenas: Arenas, pool: ParticlePool) {
   const { arena, member, slots } = arenas.place(pool.capacity)!
   const kept = {

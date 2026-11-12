@@ -8,8 +8,9 @@
 import { MAX_STEP, type ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 
 /** Steps one pool takes in one image at the most: time asked ahead past them is taken by the next
- *  images (Niagara's seek, spread under its `MaxSimTime`). */
-const MOST_STEPS = 64
+ *  images (Niagara's seek, spread under its `MaxSimTime`). The rounds of an image's pass, too
+ *  (`stepRecords.ts`). */
+export const MOST_STEPS = 64
 
 /** One step: `count` births land from ring slot `first`, the first of them birth number `born`, then
  *  live ones move `dt` s; `from` is where the emitter stood at the world's previous frame for the

@@ -4,7 +4,7 @@
 // step reads the share at each image (`PoolRing.share`). The shares are checked here, at the image,
 // so the core adds nothing for them: a wrong one refuses its pool by name. A spawn's shares are read
 // once — the spawn is made anew at each change —: the share record is the page's, of the page's
-// shape, and a number read of records of many shapes is boxed, an allocation each image.
+// shape, never read at an image (docs/engine/rules-across-files.md, "No garbage in a frame").
 import type { ParticlePool, ResolvedSpawn } from '../../../../sdk-core/src/fluids/particles.ts'
 import { QUALITY_PRESETS } from '../../../../sdk-core/src/runtime/qualityNames.ts'
 import type { PoolRing } from './poolStep.ts'
@@ -42,7 +42,7 @@ function sharesOf(spawn: ResolvedSpawn) {
 
 /** Writes into `ring` the share of `pool`'s rate spawned at this image: none while the view culls
  *  it, else its share at the world's effects quality, all of it where it gives none; a wrong one,
- *  none. Written, not returned: a fraction handed out of a call is boxed. */
+ *  none. Written, not returned (docs/engine/rules-across-files.md, "No garbage in a frame"). */
 export function shareInto(ring: PoolRing, pool: ParticlePool) {
   const { spawn } = pool
   ring.share = 1

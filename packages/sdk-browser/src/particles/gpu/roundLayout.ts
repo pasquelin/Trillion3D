@@ -5,8 +5,7 @@
 import { particleGroups } from './particlesWgsl.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { poolClip } from '../drawWords.ts'
-import type { Arena } from './arena.ts'
-import { ARENA_MEMBERS } from './stateWgsl.ts'
+import { SET_ARGS_FIRST, type Arena } from './arena.ts'
 import { SET_HEAD, SIGHT, STEP } from './stepLayout.ts'
 import type { StepPipelines } from './particleStep.ts'
 import type { StepSlots } from './stepSlots.ts'
@@ -35,7 +34,7 @@ export type RoundRun = {
 }
 
 /** A set and a round not laid yet: every field named, a number one from the start — every run one
- *  shape. */
+ *  shape (docs/engine/rules-across-files.md, "No garbage in a frame"). */
 const newSet = () =>
   ({
     set: undefined,
@@ -161,7 +160,7 @@ function layEntries(
 }
 
 /** Writes set `s`'s head at word `base`: its first entry, its count, its starts and its dispatch's
- *  slot among the arena's (`setArgsAt`). */
+ *  slot among the arena's (`SET_ARGS_FIRST`). */
 function writeHead(
   target: StepTarget,
   base: number,
@@ -174,7 +173,7 @@ function writeHead(
   target.uints[base + at.first] = first
   target.uints[base + at.count] = count
   target.uints[base + at.starts] = starts
-  target.uints[base + at.args] = ARENA_MEMBERS + s
+  target.uints[base + at.args] = SET_ARGS_FIRST + s
 }
 
 /**
