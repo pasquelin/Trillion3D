@@ -59,16 +59,21 @@ export function firstOpening({ state }: WorldRuntimeParts, reopens: WorldReopens
 }
 
 /** What the world's scene still has on its way to its session: an opening, a pass of its
- *  resolution, a model joining it, a model loading; none when nothing is. */
+ *  resolution, a model joining it, a mesh's coarser levels being cut (`cuts.ts`, `refining`) —
+ *  drawn on its one level until they land, it is not the image the world will draw —, a model
+ *  loading; none when nothing is. */
 const onItsWay = (parts: WorldRuntimeParts, reopens: WorldReopens) =>
-  ahead(parts, reopens, () => parts.contents.joining ?? parts.inputs.flying?.())
+  ahead(parts, reopens, () => {
+    const { contents, inputs } = parts
+    return contents.joining ?? contents.cuts.refining ?? inputs.flying?.()
+  })
 
 /**
  * THE WORLD'S READINESS, which every wait for its image goes through (`world.awaitPages`, and
  * `capture` by it): settles on the session once it reflects every change made so far; null when
  * none can open — the world disposed, its opening failed. What is on its way is waited for first —
- * the opening, the scene's resolution, the joins, every model load in flight —, again while one
- * starts another. A world left with no session then is asked one, once a wait: a scene that holds
+ * the opening, the scene's resolution, the joins, the coarser levels of a mesh being cut, every
+ * model load in flight —, again while one starts another. A world left with no session then is asked one, once a wait: a scene that holds
  * nothing opens on its emptiness and draws its background and sky; an opening that fails is said
  * (`diagnostic.failed`) and ends the wait. Then what its frame waits for arrives — the families it
  * draws with, another wait drawing its images —, and `apply` — the frame's prologue, nothing
