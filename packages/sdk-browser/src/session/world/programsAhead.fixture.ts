@@ -18,6 +18,10 @@ import type { engineWorld } from './engineWorldCore.fixture.ts'
  */
 export const BEHIND = /^Trillion3D (surface cache|card capture|reflection radiance cache) /
 
+/** The kernels that compose a moved parent's children, by name
+ *  (`../../placement/compose/gpuComposeFrame.ts`, `composeKernels`). */
+export const COMPOSE = /^Trillion3D compose (roots|worlds) /
+
 /** A display frame's span. */
 const FRAME_MS = 16
 /** The verdicts of a frame whose image the display shows. */
