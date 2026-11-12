@@ -28,6 +28,7 @@ import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import type { CadenceFrame, CadenceReading } from './vehicleCadencePage.ts'
 import { JUDGED, REFRESH, UNDER_WAY } from './playedDisplay.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
+import { countBy } from '../../../packages/math/src/sequence/counts.ts'
 
 /** The share of the intervals and of the runs of them that must be even, and of the car's speeds
  *  that must not jump; and of the images a second the cost allows that must be shown. */
@@ -41,7 +42,7 @@ const RUN = 8
 /** How many times each value of `values` comes. */
 function tally(values: readonly number[]) {
   const counts = new Map<number, number>()
-  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1)
+  for (const value of values) countBy(counts, value, 1)
   return counts
 }
 
