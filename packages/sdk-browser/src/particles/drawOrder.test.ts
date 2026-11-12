@@ -1,5 +1,5 @@
 // The pools an image draws, by their sort priority then far to near, one effect's by its hint and its
-// emitters' order (`drawOrder.ts`), and a world
+// emitters' order, the list's slots past them let go (`drawOrder.ts`), and a world
 // pool's clip matrix and its inverse from its anchor (`drawWords.ts`, `poolClip`): the image's
 // inverse taken once, each pool's moved to its anchor, a local pool's clip from its own place.
 import test from 'node:test'
@@ -73,6 +73,34 @@ test('pools draw by priority, then far to near whatever order they come in, thos
       () => new ParticleEmitter({ capacity: 1, sortPriority } as never),
       /^Error: PARTICLE_LOOK/,
     )
+})
+
+test('an image of few pools after one of many lets go of the pools past its own, and writes no slot past those the last image held', () => {
+  const pools = Array.from({ length: 40 }, (_, i) => pool(i))
+  // The list the draw keeps from image to image, each slot it writes noted.
+  const list: ParticlePool[] = [],
+    wrote: number[] = []
+  const into = new Proxy(list, {
+    set(target, key, value) {
+      if (typeof key === 'string') wrote.push(Number(key))
+      return Reflect.set(target, key, value)
+    },
+  })
+  let last = 0
+  for (const count of [40, 3, 3, 7, 0, 12, 12]) {
+    wrote.length = 0
+    const n = drawOrder(pools.slice(0, count), [0, 0, 0], into)
+    assert.equal(n, count)
+    assert.equal(list.length, 40, `${count} pools: the length kept`)
+    assert.ok(
+      list.slice(n).every((p) => p === undefined),
+      `${count} pools: those past them let go`,
+    )
+    // Past the image's own pools, only the slots the last image held past them are written.
+    const past = wrote.filter((k) => k >= n).length
+    assert.equal(past, Math.max(0, last - n), `${count} pools: slots written past them`)
+    last = n
+  }
 })
 
 test('one effect’s pools draw by their hint then their emitter’s order, whatever order they were made in', () => {
