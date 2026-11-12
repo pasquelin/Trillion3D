@@ -14,7 +14,6 @@ import {
   PT_COPY_VEC_WGSL,
   PT_HIT_COPY_LOAD_WGSL,
   PT_HIT_KIND,
-  PT_HIT_LOAD_WGSL,
   PT_HIT_WGSL,
   PT_HIT_WORDS,
   ptHitBytes,
@@ -147,7 +146,6 @@ function hitsOf(paths: number) {
 test('a session that draws no copy keeps the record it ever had: 96 bytes a path, no word of a copy', () => {
   assert.deepEqual([PT_HIT_WORDS * 4, ptHitBytes(false), ptHitBytes(true)], [96, 96, 112])
   assert.doesNotMatch(wgslSource(PT_HIT_WGSL), /random|fadeOut|ptHitCopies/)
-  assert.doesNotMatch(wgslModule(PT_HIT_LOAD_WGSL), /random|fadeOut|ptHitCopies|ptCopyVec/)
 })
 
 test('a copy’s words ride past every path’s record, a vec4u a path, and a hit of no copy writes none', () => {
