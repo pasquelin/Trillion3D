@@ -61,11 +61,9 @@ export type BeforeFrameInfo = Pick<FrameInfo, 'delta' | 'realDelta' | 'time'>
  */
 export const NOT_DRAWN: Readonly<FrameMetrics> = Object.freeze({ ...UNMEASURED })
 
-/** The slots of `FramesState.mapped`: a step's seconds, the real ones written over by the world's
- *  (`WorldClock._worldSeconds`), and the world's time, written over the real seconds lived
- *  (`WorldClock._worldTime`). */
+/** The slot of `FramesState.mapped`: a step's seconds, the real ones written over by the world's
+ *  (`WorldClock._worldSeconds`). */
 const STEP = 0
-const TIME = 1
 
 /** Adds `hook` to `hooks`; returns the function that removes it. */
 function member<T>(hooks: Set<(info: T) => void>, hook: (info: T) => void) {
@@ -88,29 +86,23 @@ export function createWorldFrames(why?: WhyRecord, fixedStep?: number) {
     },
     /** The world's clock (`world.clock`, `WorldClock`): its pause and dilation. */
     worldClock: state.clock,
-    /** The world's time, in seconds (`WorldClock.time`): the real seconds the steps lived mapped by
-     *  the world's clock — the clock the clips and the controllers run on, so what reads its
-     *  difference between two images sees the seconds the world lived, never a pause or a hitch of
-     *  the loop, nor a second of a paused world. 0 before the first step. */
-    clock: () => state.clock.time,
-    /** The real seconds the steps lived since the world began: every interval they integrated,
-     *  each bounded after a pause of the loop; on a fixed time step, the steps taken times the step.
-     *  The image's own clock where it is the world's (`MeasuredWorldOptions.realClock`): it runs on
-     *  while the world's clock is paused. 0 before the first step. */
-    real: () => state.seconds,
+    /** The world's time, in seconds, in its slot `[0]` (`WorldClock.time`): the real seconds the
+     *  steps lived mapped by the world's clock — the clock the clips and the controllers run on, so
+     *  what reads its difference between two images sees the seconds the world lived, never a pause
+     *  or a hitch of the loop, nor a second of a paused world. 0 before the first step. Read only,
+     *  in place (`MeasuredWorldOptions.worldClock`); written at each step (`FramesState.time`). */
+    clock: state.time,
+    /** The real seconds the steps lived since the world began, in its slot `[0]`: every interval
+     *  they integrated, each bounded after a pause of the loop; on a fixed time step, the steps
+     *  taken times the step. The image's own clock where it is the world's
+     *  (`MeasuredWorldOptions.realClock`): it runs on while the world's clock is paused. 0 before
+     *  the first step. Read only, in place; written at each step (`FramesState.lived`). */
+    real: state.lived,
     /** The milliseconds a world's waits for stillness read (`quietNow`): on a fixed time step, its
      *  real ones (`real`), whatever its clock's pause and dilation — two runs of one sequence of
      *  frames take the same things as still at the same frames, a paused world's included —; none,
      *  the wall clock, for a world on it. */
-    quietClock: fixedStep === undefined ? undefined : () => state.seconds * 1000,
-    /** The world's seconds since the last step ahead of a frame (`WorldClock._worldSeconds`): its real
-     *  ones on the display's grid while it holds one (`frameGrid.ts`), bounded after a pause: what a
-     *  controller integrates; the step is taken now. A display frame stepped again advances
-     *  nothing — on a fixed time step, every step lives the step. */
-    advance: () => {
-      advance(state)
-      return state.mapped[STEP]
-    },
+    quietClock: fixedStep === undefined ? undefined : () => state.lived[0] * 1000,
     /**
      * Adds a function to run after every drawn frame.
      * @param hook - The function to run; it gets the frame's time and metrics.
@@ -141,16 +133,24 @@ type FramesState = {
   hooks: Set<(frame: FrameInfo) => void>
   early: Set<(frame: BeforeFrameInfo) => void>
   grid: ReturnType<typeof createFrameGrid>
-  /** The real seconds every step integrated so far (`createWorldFrames().real`). */
-  seconds: number
-  /** The seconds the frames hand their clock and read back (`STEP`, `TIME`): `advance` and
-   *  `worldTime` write the real ones in a slot, the clock writes the world's over them, and the
-   *  frames read them there. A number a call takes or returns is boxed wherever the optimiser does
-   *  not inline the call, one in a typed slot is not, so a frame allocates nothing through them
+  /** The real seconds every step integrated so far, in its slot `[0]`
+   *  (`createWorldFrames().real`). */
+  lived: Float64Array
+  /** The world's time at those real seconds, in its slot `[0]` (`createWorldFrames().clock`):
+   *  written by `advance` as the steps live them (`WorldClock._worldTime`), the one place it moves —
+   *  a pause, a resume or a dilation starts from the time the clock reads then (`WorldClock`), so
+   *  the slot holds the clock's `time` whenever it is read. The engine reads both slots at each
+   *  image in place (`MeasuredWorldOptions.worldClock`, `realClock`): a number a call returns is
+   *  boxed wherever the optimiser does not inline the call, one in a typed slot is not
    *  (`docs/engine/rules-across-files.md`, "No garbage in a frame"). */
+  time: Float64Array
+  /** The seconds a step hands its clock and reads back (`STEP`): `advance` writes the real ones
+   *  in the slot, the clock writes the world's over them, and the frames read them there, as they
+   *  read `time` — a frame allocates nothing through them. */
   mapped: Float64Array
-  /** The world seconds of the last step as `step` hands them to the physics, the controller, the
-   *  sequences, the clips and the early hooks. `box` held `null` first, so its field keeps a
+  /** The world seconds of the last step as `step` hands them to the physics, the controller (but
+   *  one on the real time the clock maps apart, `handedReal`), the sequences, the clips and the
+   *  early hooks. `box` held `null` first, so its field keeps a
    *  reference — the boxed store the same rules warn of, here on purpose —: the number written
    *  there is one box, read and handed as it is, where a number field is read unboxed and boxed
    *  again by each call that takes it. It is written only when the step lives other seconds than
@@ -158,6 +158,10 @@ type FramesState = {
    *  each frame spans one period, the steps repeat one number bit for bit and a frame hands it
    *  allocating nothing. */
   handed: { box: number | null; value: number }
+  /** The real seconds of the last step as `step` hands them to a controller on the real time while
+   *  the clock maps them to other seconds — a viewer's camera in a paused or dilated world —: one
+   *  box kept as `handed` keeps the world's, for the same reason. */
+  handedReal: { box: number | null; value: number }
   frame: number
   last: FrameMetrics | null
   pace: ReturnType<typeof createLoopPace>
@@ -181,13 +185,15 @@ type FramesState = {
  *  clock maps them to. */
 function framesState(why: WhyRecord | undefined, fixedStep: number | undefined) {
   const state: FramesState = {
-    clock: new WorldClock(() => state.seconds),
+    clock: new WorldClock(() => state.lived[0]),
     hooks: new Set(),
     early: new Set(),
     grid: createFrameGrid(),
-    seconds: 0,
-    mapped: new Float64Array(2),
+    lived: new Float64Array(1),
+    time: new Float64Array(1),
+    mapped: new Float64Array(1),
     handed: { box: null, value: Number.NaN },
+    handedReal: { box: null, value: Number.NaN },
     frame: 0,
     last: null,
     pace: createLoopPace(),
@@ -203,9 +209,11 @@ function framesState(why: WhyRecord | undefined, fixedStep: number | undefined) 
 
 /** The controllers integrate from one step to the next, so each frame's render time is lived: its
  *  real seconds (`steps.real`), and the world's its clock maps them to (`WorldClock._worldSeconds`),
- *  which it leaves in `mapped[STEP]`. */
+ *  which it leaves in `mapped[STEP]`; the real seconds lived and the world's time move on with them
+ *  (`lived`, `time`). A display frame stepped again advances nothing — on a fixed time step, every
+ *  step lives the step. */
 function advance(state: FramesState) {
-  const { grid, pace, steps, mapped } = state
+  const { grid, pace, steps, mapped, lived, time } = state
   grid.frame()
   // The first frame of all spans nothing; one after a pause, one running interval (`loopPace.ts`):
   // a held key, a cruising camera or a playing clip never leaps over the time the loop slept. On a
@@ -219,10 +227,12 @@ function advance(state: FramesState) {
   steps.since += seconds
   steps.real = seconds
   // On a fixed time step, the steps taken times the step: a count, never a sum that drifts.
-  if (state.fixedStep === undefined) state.seconds += seconds
-  else if (seconds > 0) state.seconds = (++state.fixedSteps * state.fixedStep) / 1000
+  if (state.fixedStep === undefined) lived[0] += seconds
+  else if (seconds > 0) lived[0] = (++state.fixedSteps * state.fixedStep) / 1000
   state.clock._worldSeconds(mapped, STEP)
   steps.world += mapped[STEP]
+  time[0] = lived[0]
+  state.clock._worldTime(time, 0)
 }
 
 /** The real seconds a step spans, written in `mapped[STEP]`: none for the first of all; after it,
@@ -238,20 +248,13 @@ function stepSeconds({ steps, fixedStep, grid, pace, mapped }: FramesState) {
   }
 }
 
-/** The world's time at the real seconds the steps lived, written in `mapped[TIME]`. */
-function worldTime({ clock, mapped, seconds }: FramesState) {
-  mapped[TIME] = seconds
-  clock._worldTime(mapped, TIME)
-}
-
 /** A frame is about to be drawn, `seconds` of the world's after the last, and the real ones of its
  *  step (`steps.real`): the early hooks run. */
 function prepare(state: FramesState, seconds: number) {
-  const { ahead, early, mapped } = state
+  const { ahead, early } = state
   ahead.delta = seconds
   ahead.realDelta = state.steps.real
-  worldTime(state)
-  ahead.time = mapped[TIME]
+  ahead.time = state.time[0]
   for (const hook of early) hook(ahead)
 }
 
@@ -277,18 +280,21 @@ function step(
   physics: Physics | null,
 ) {
   advance(state)
-  const { handed, steps } = state,
+  const { handed, handedReal, steps } = state,
     world = state.mapped[STEP]
   // The box its calls are handed, made again only when the step lives other seconds (`handed`).
   if (handed.value !== world) handed.box = handed.value = world
-  const seconds = handed.box!,
-    { real } = steps
+  const seconds = handed.box!
   physics?.time(seconds)
   const stepped = controls?.autoUpdate ? controls : null
   // A controller on the real time moves while the world is paused, at the real pace whatever its
-  // dilation (Unreal's `bTickEvenWhenPaused`, `bIgnoreTimeDilation`).
-  // Read only where the clock maps the step to other seconds: an untouched one never asks.
-  stepped?.update(real !== seconds && stepped.realTime ? real : seconds)
+  // dilation (Unreal's `bTickEvenWhenPaused`, `bIgnoreTimeDilation`), handed the real seconds' own
+  // kept box (`handedReal`). Read only where the clock maps the step to other seconds: an untouched
+  // one never asks.
+  if (stepped && steps.real !== world && stepped.realTime) {
+    if (handedReal.value !== steps.real) handedReal.box = handedReal.value = steps.real
+    stepped.update(handedReal.box!)
+  } else stepped?.update(seconds)
   const sequenced = advanceSequences(scene, seconds)
   // Paused, the clips and sequences are posed where they stand — a page's scrub shown —, and none
   // asks for the next frame: none moves.
@@ -305,7 +311,7 @@ function step(
  *  integrated — a frame drawn without a step takes one now — and the display's refresh the
  *  frame measured places the next on the grid. */
 function dispatch(state: FramesState, metrics: FrameMetrics) {
-  const { info, steps, pace, grid, mapped } = state
+  const { info, steps, pace, grid } = state
   if (!steps.taken) advance(state)
   info.delta = steps.world
   info.realDelta = steps.since
@@ -313,8 +319,7 @@ function dispatch(state: FramesState, metrics: FrameMetrics) {
   pace.ran()
   steps.taken = false
   steps.since = steps.world = 0
-  worldTime(state)
-  info.time = mapped[TIME]
+  info.time = state.time[0]
   info.frame = state.frame++
   info.metrics = state.last = metrics
   grid.refreshed(metrics.displayRefreshMs)
