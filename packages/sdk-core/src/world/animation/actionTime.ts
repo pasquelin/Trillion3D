@@ -69,9 +69,9 @@ export function moveAction(action: Action, ends = true, take = rootTakeOf(action
  * moving its clock, by the loop and the listeners `mode` says it had (`modeOf`) and the weight it
  * counted (its weight by its fade, `handed[COUNTED]`), the root motion of `take` taken: a clock's
  * move (`moveAction`), or one an update made while the rich update was on its way logged for it
- * (`Mixer._log`), walked once its clock stands elsewhere — a log's stretch may join many updates,
- * `joined` (`mixerLog.ts`'s `UPDATES`), each bounded to `MOST_LAPS` laps as a move is. Then closes
- * the windows of its clip open that do not hold the clock where the stretch leaves it
+ * (`Mixer._log`), walked once its clock stands elsewhere — a log's stretch may join many updates
+ * (`joined`, `mixerLog.ts`'s `UPDATES`) and walks `MOST_LAPS` laps for each, as a move walks them.
+ * Then closes the windows of its clip open that do not hold the clock where the stretch leaves it
  * (`leaveWindows`): all of them, told where a listener hears, for a move that tells nothing
  * (`tellsEvents`) — Unreal's diff of a frame's notify states.
  */
