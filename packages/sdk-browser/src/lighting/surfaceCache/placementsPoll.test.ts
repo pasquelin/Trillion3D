@@ -67,9 +67,11 @@ test('a surface written in place tells its placement what it wears now: glass ma
     [[false, false]],
     'the glass, translucent; the dark lamp too small to follow',
   )
+  const { version } = placements
   glass.transparent = false
   surfaceWritten(glass as unknown as PageSurface)
   assert.deepEqual(told(), [[true, false]], 'the glass made opaque')
+  assert.equal(placements.version, version, 'the same placements held')
   lamp.emissive = [1, 1, 1]
   surfaceWritten(lamp as unknown as PageSurface)
   assert.deepEqual(
@@ -80,6 +82,7 @@ test('a surface written in place tells its placement what it wears now: glass ma
     ],
     'the lamp lit, followed',
   )
+  assert.ok(placements.version > version, 'one more placement held: the version moved')
 })
 
 test('lighting channels are read again when their count moves, and only then', () => {
