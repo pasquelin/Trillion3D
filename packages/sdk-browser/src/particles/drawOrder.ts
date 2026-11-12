@@ -99,8 +99,8 @@ export function drawOrder(
     sortLowestFirst(into, n, emitterOrderOf)
     sortLowestFirst(into, n, sortOrderHintOf)
   }
-  // Each pool's squared distance to the eye, `distanceSqVector3`'s terms in its order, summed here:
-  // a number a call returns is boxed where V8 does not inline it.
+  // Each pool's squared distance to the eye, `distanceSqVector3`'s terms in its order, summed here,
+  // no number returned by a call (docs/engine/rules-across-files.md, "No garbage in a frame").
   const ex = eye[0],
     ey = eye[1],
     ez = eye[2]

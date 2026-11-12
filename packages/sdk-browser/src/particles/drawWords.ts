@@ -210,7 +210,7 @@ function inverseOf(viewProj: Vec) {
  *  matrices rewritten at each call, the draw's and a colliding step's (`gpu/collisionWgsl.ts`),
  *  from the image's matrix as `inverseOf` keeps it: every array read is a `Float64Array`. */
 export function poolClip(pool: ParticlePool, viewProj: Vec) {
-  const back = inverseOf(viewProj)
+  const viewInverse = inverseOf(viewProj)
   if (pool.space === 'local') {
     composeMatrix4(frame, pool.origin, pool.orientation, UNIT)
     multiplyMatrix4(clip, inverted, frame)
@@ -222,8 +222,8 @@ export function poolClip(pool: ParticlePool, viewProj: Vec) {
   const o = pool.anchor
   matrixAtRenderOrigin(clip, inverted, o)
   for (let c = 0; c < 16; c += 4) {
-    for (let r = 0; r < 3; r++) unclip[c + r] = back[c + r] - o[r] * back[c + 3]
-    unclip[c + 3] = back[c + 3]
+    for (let r = 0; r < 3; r++) unclip[c + r] = viewInverse[c + r] - o[r] * viewInverse[c + 3]
+    unclip[c + 3] = viewInverse[c + 3]
   }
   return sight
 }

@@ -92,9 +92,9 @@ export const FORCE_TEXT = {
  *  from it —, so a small drag under gravity, and none, move as exactly as a large one. The velocity
  *  moves by what pulls it less what the drag takes, `v' = v + (f·dt − v·k·dt)·shed/dt`: it settles
  *  at `f/k` however `shed/dt` rounds, and reads no exponential below `x = 0.1`. As `v·e^(−k·dt) +
- *  f·shed`, it settled `1/(k·dt)` times as far from `f/k` as the GPU's exponential is from the true
- *  one — WGSL lets it be three units of its last place off. Without drag, `x += (v + a·dt/2)·dt`,
- *  `v += a·dt`. */
+ *  f·shed`, it would settle `1/(k·dt)` times as far from `f/k` as the GPU's exponential is from the
+ *  true one — WGSL lets it be three units of its last place off. Without drag,
+ *  `x += (v + a·dt/2)·dt`, `v += a·dt`. */
 export const moveText = (drag: boolean) =>
   drag
     ? `let pull = a + params.resistance * s.wind;

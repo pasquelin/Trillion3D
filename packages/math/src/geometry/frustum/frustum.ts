@@ -49,9 +49,10 @@ export function frustumPlanesFromMatrix(out: Float32Array | Float64Array, m: Arr
  *  division by the normal's length — `length3`'s rule, read here from the array —, then four
  *  products; a normal of no length — a bound the matrix does not have — stores `(0, 0, 0, 1)`, the
  *  plane every point satisfies. Everything is computed in double precision before the store, so a
- *  single-precision output rounds only once. A frame's path hands no number to a call — V8 boxes
- *  one a call it does not inline takes or gives —: only the far branch of the length rule, for
- *  components below about 1e-146 or past about 1e154, calls `hypot3`. */
+ *  single-precision output rounds only once. No number is handed to a call
+ *  (docs/engine/rules-across-files.md, "No garbage in a frame"): a zero normal is known without
+ *  one, and only the far branch of the length rule, for components below about 1e-146 or past
+ *  about 1e154, calls `hypot3`. */
 function storeUnitPlane(
   out: Float32Array | Float64Array,
   at: number,
