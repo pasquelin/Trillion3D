@@ -202,7 +202,7 @@ fn depositLeaf(node:CullNode,w:u32){
  // Its pages' cluster records, which their residency is read at.
  let records=infoOf(first,w);
  ${asked(shape, `requestPage(first,node.pageCount,${shape.priority});`)}
- if(leafLoaded(records,node.pageCount)){candAppend(first,records,node.pageCount,w);}
+ if(leafLoaded(records,node.pageCount)){candAppend(first,${shape.views ? 'records,' : ''}node.pageCount,w);}
 }
 `
 

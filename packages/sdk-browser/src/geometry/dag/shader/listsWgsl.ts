@@ -121,10 +121,11 @@ ${
     ? `fn putEntry(s:u32,entry:u32,w:u32){let at=${E}u*(s+descentView*rootSlots());setFlag(at,entry);setFlag(at+1u,w);${viewFlag(shape, 'at+2u')}}`
     : 'fn putEntry(s:u32,entry:u32,w:u32){setFlag(2u*s,entry);setFlag(2u*s+1u,w);}'
 }
-/** \`count\` pages from \`first\` of placement \`w\` — their cluster records from \`records\` (\`infoOf\`) — on
- *  the candidates, behind the running pass's first (\`candFirst\`), within the budget they share with
- *  the clusters held for the post pass (\`cutMaxCandidateClusters\`): past it, they are neither tested
- *  nor drawn. */
+/** \`count\` pages from \`first\` of placement \`w\` on the candidates, behind the running pass's first
+ *  (\`candFirst\`), within the budget they share with the clusters held for the post pass
+ *  (\`cutMaxCandidateClusters\`): past it, they are neither tested nor drawn. A views descent lists
+ *  only the resident ones, read at their cluster records from \`records\` (\`infoOf\`); the camera's
+ *  lists them all, its wanted pass reading them. */
 ${
   shape.views
     ? `fn candAppend(first:u32,records:u32,count:u32,w:u32){
@@ -137,7 +138,7 @@ ${
  }
 }
 `
-    : `fn candAppend(first:u32,records:u32,count:u32,w:u32){
+    : `fn candAppend(first:u32,count:u32,w:u32){
  let kept=withinBudget(clusterTotalWord(),cutView.candCap,count);
  if(cutPass()==CUT_MAIN){atomicAdd(&work[mainClusterWord()],count);}
  listAppend(candCounter(),candGroups(),candBase(),2u,cutView.candCap,candFirst(),first,kept,w);
