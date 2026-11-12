@@ -64,7 +64,7 @@ for (const pixelRatio of [1, 3])
     const frames = under.filter((frame) => frame.timer !== null)
     assert.ok(
       frames.length >= JUDGED,
-      `'timestamp-query' granted: ${JUDGED} frames under way are judged, each placed by the engine's GPU timer, yet the world drew ${under.length} in ${result.refreshes} refreshes past its first frame, the timer read ${frames.length}: ${JSON.stringify(result.timer)}`,
+      `'timestamp-query' granted: ${JUDGED} frames under way are judged, each placed by the engine's GPU timer, yet the world drew ${under.length} in ${result.refreshes} refreshes past its first frame (after an opening of ${result.opening}), the timer read ${frames.length}: ${JSON.stringify(result.timer)}`,
     )
     assert.ok(result.speed! > 5, `driven: ${result.speed} m/s`)
     // Steady: one interval between the images shown.
