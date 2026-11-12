@@ -1,9 +1,10 @@
 /**
  * THE CLASS MOVES A SESSION HAS IN FLIGHT (`classMove.ts`): for each source joining again in
  * another class, the class and surface it was asked in, whether its source left meanwhile, and the
- * generation its join collected — what the step that lands it reads (`classMoveSettle.ts`). Kept
- * beside the session, never on it: a session no material ever moved holds none, and one look tells
- * so.
+ * generation its join collected — what the step that lands it reads (`classMoveSettle.ts`); and the
+ * sources a write reached while their first join was on its way, asked again once they joined
+ * (`askAtLanding`). Kept beside the session, never on it: a session no material ever moved holds
+ * no move, and one look tells so; one that joins sources holds the set of those on their way.
  */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
@@ -16,7 +17,7 @@ import { rootRankOfRow } from '../update.ts'
 
 /** The class a source asks: drawn blended or not, and the surface it wears — what a blended
  *  generation's copies are made with. */
-type ClassWant = { blend: boolean; surface: PageSurface }
+export type ClassWant = { blend: boolean; surface: PageSurface }
 
 /** What a class move's join collected: its roots, one per row of `rows`, and its copies. */
 export type Generation = {
@@ -74,6 +75,49 @@ export const drawsAsWanted = (root: ClusterRoot<PageRec>, asked: ClassWant | und
 export function liveRoot(rt: WebgpuPagesRuntime, rows: PlacementRows) {
   const roots = rt.layout.selectionRoots
   return roots[rootRankOfRow(roots, rows, 0)] as ClusterRoot<PageRec> | undefined
+}
+
+/** The sources whose first join is on its way (`addWebgpuPlacements`): a write reaches them as it
+ *  reaches those the session draws. Made at a session's first join. */
+const joining = new WeakMap<WebgpuPagesRuntime, Set<DrawSource>>()
+
+/** The sources of `rt` whose first join is on its way, the set made at the first. */
+export function joiningOf(rt: WebgpuPagesRuntime) {
+  let held = joining.get(rt)
+  if (!held) joining.set(rt, (held = new Set()))
+  return held
+}
+
+/** The sources of `rt` whose first join is on its way, none for a session no source joined. */
+export const sourcesJoining = (rt: WebgpuPagesRuntime): Iterable<DrawSource> =>
+  joining.get(rt) ?? []
+
+/** The sources a write reached before their roots joined — their records may be collected in the
+ *  class they wore before it —, each with the ask that moves it once they did. */
+const asks = new WeakMap<WebgpuPagesRuntime, Map<DrawSource, () => void>>()
+
+/** `source` is asked again (`ask`) in the step its roots join (`askLanded`). */
+export function askAtLanding(rt: WebgpuPagesRuntime, source: DrawSource, ask: () => void) {
+  let held = asks.get(rt)
+  if (!held) asks.set(rt, (held = new Map()))
+  held.set(source, ask)
+}
+
+/** `source` left, or its join was refused: no ask of it waits any more. */
+export const forgetLandingAsk = (rt: WebgpuPagesRuntime, source: DrawSource) =>
+  void asks.get(rt)?.delete(source)
+
+/** The step that joins roots (`../webgpuGrownCut.ts`): each source a write reached before its
+ *  roots joined, drawn now, is asked again where the last write wants it. None, in one look, while
+ *  no write met a join. */
+export function askLanded(rt: WebgpuPagesRuntime) {
+  const held = asks.get(rt)
+  if (!held?.size) return
+  for (const [source, ask] of held) {
+    if (!source.rows || !liveRoot(rt, source.rows)) continue
+    held.delete(source)
+    ask()
+  }
 }
 
 /** Says by name, on the engine's diagnostic channel, that `source` keeps the pass it draws in:
