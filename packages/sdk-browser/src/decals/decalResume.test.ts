@@ -46,9 +46,9 @@ const laid = (gpu: Awaited<ReturnType<typeof drawnQuad>>['gpu']) =>
 
 test('a paused world’s view settles under a decal on its time, and once resumed is drawn at each image while the time runs', async (t) => {
   // The world paused at 2 s from the start: its time stands.
-  let now = 2
+  const now = Float64Array.of(2)
   const { rt, gpu } = await drawnQuad({
-    worldClock: () => now,
+    worldClock: now,
     sceneDecals: pulsing(),
     renderScale: 1,
   })
@@ -58,18 +58,18 @@ test('a paused world’s view settles under a decal on its time, and once resume
   assert.equal(verdict, 'still', 'the paused view settled: no image drawn')
   assert.ok(laid(gpu), 'the decal was laid on the quad')
   assert.ok(!everyImageTerms(rt).includes('decals'), 'its decal asks nothing while the time stands')
-  now += 0.016
+  now[0] += 0.016
   assert.ok(everyImageTerms(rt).includes('decals'), 'resumed: its decal asks the view again')
   for (let k = 0; k < 3; k++) {
     assert.equal(await frame(rt), 'drawn', `image ${k} drawn while the time runs`)
-    now += 0.016
+    now[0] += 0.016
   }
 })
 
 test('a view drawn beside the main one, its decal out of sight, never makes the main one’s decal stand', async (t) => {
-  let now = 2
+  const now = Float64Array.of(2)
   const { rt, gpu } = await drawnQuad({
-    worldClock: () => now,
+    worldClock: now,
     sceneDecals: pulsing(),
     renderScale: 1,
   })
@@ -82,6 +82,6 @@ test('a view drawn beside the main one, its decal out of sight, never makes the 
   await flushWebgpuPages(rt)
   useWebgpuView(rt, rt.views.main)
   releaseWebgpuView(rt, side)
-  now += 0.016
+  now[0] += 0.016
   assert.ok(everyImageTerms(rt).includes('decals'), 'the main view’s decal asks it again')
 })

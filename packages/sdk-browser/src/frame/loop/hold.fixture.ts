@@ -167,7 +167,8 @@ export function settledRt() {
 /** The image the frame entry ends on (`../render/gpuCut.ts`): its number moves on, the world's time it was drawn at is stamped (`WebgpuRun.drawnTime`, none without a world), the frame is kept. */
 export function keptImage(rt: WebgpuPagesRuntime) {
   rt.run.frame++
-  rt.run.drawnTime = rt.context.worldClock?.() ?? Number.NaN
+  const clock = rt.context.worldClock
+  rt.run.drawnTime = clock ? clock[0] : Number.NaN
   keepWebgpuFrame(rt)
 }
 
