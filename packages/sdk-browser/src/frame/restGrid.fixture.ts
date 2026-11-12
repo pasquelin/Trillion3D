@@ -1,0 +1,198 @@
+// THE REST GRID'S SESSION: the engine's own frame entry on the kit's fake device, driven as a page's
+// world drives it at each tick of its loop — the main view's image (`webgpuPagesEngine`'s `render`:
+// the views it draws aside, then `renderWebgpuPages`), then every page view due (`renderWebgpuView`,
+// as `world.addView`'s `drawDue` does), then the flush and the device's answers. The session's
+// context is tracked as a session's is (`trackSettings`, every family's settings resolved at the
+// opening, `resolvedFamilies`), and every image is recorded with its view, its verdict and the
+// causes it names by the world's own record (`world.diagnostic.why`). A tick lives one fixed step of
+// the real clock, and of the world's while it runs: a world on a fixed time step (`worldImageClock`).
+import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
+import { trackSettings } from '../../../sdk-core/src/contracts/settingRules.ts'
+import { createSceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
+import type { SceneLight } from '../../../sdk-core/src/scene/light/contracts.ts'
+import { createSceneReflectionCaptureStore } from '../../../sdk-core/src/scene/reflectionCapture/store.ts'
+import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
+import { BACKEND } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { SHADOW_LIMITS, camera, packedOf } from './backend/testScenes.fixture.ts'
+import { createWebgpuPagesRuntime } from './backend/runtime.ts'
+import { webgpuPagesEngine } from './backend/pages.ts'
+import {
+  addWebgpuView,
+  removeWebgpuView,
+  renderWebgpuView,
+} from './backend/state/persistentView.ts'
+import { viewGpu, type WebgpuView } from './backend/state/view.ts'
+import type { PresentRect } from '../gpu/core/presentAt.ts'
+import { resolvedFamilies } from '../session/engine/familySettings.ts'
+import type { EngineContext } from '../session/engine/types.ts'
+import { canvasOf } from '../session/world/engineWorldCore.fixture.ts'
+import { createTextureCaches } from '../materials/texture/textureCaches.ts'
+import { createPageCache } from '../geometry/streaming/pageCache.ts'
+import { createWhyRecord } from '../diagnostic/why/record.ts'
+import { openWhy } from '../diagnostic/why/window.ts'
+import { taaForgettingImages } from '../post/taa/landing.ts'
+import { STOCHASTIC_SLOTS } from '../post/taa/frameState.ts'
+import { HOLD_WITHIN } from './loop/hold.fixture.ts'
+import type { GridScene } from './restGridScenes.fixture.ts'
+
+/** The seconds a tick lives: a 60 Hz display's frame. */
+const STEP_S = 1 / 60
+/** The device's answers a tick waits for after its flush: what a display frame's gap holds. */
+const ANSWER_TURNS = 3
+/** The main view's size, and a page view's rectangle of the main canvas: another size. */
+export const MAIN_SIZE: [number, number] = [32, 32]
+export const SIDE_RECT: PresentRect = { x: 4, y: 4, width: 16, height: 8 }
+
+/** A page view of the grid (`world.addView`): its camera, whether the world draws it at each tick
+ *  — a view the world leaves undrawn is parked by its frame cap —, and its record. */
+export interface GridSide {
+  view: WebgpuView
+  camera: Camera
+  drawn: boolean
+}
+
+/** How a grid opens: its lights, the settings it opens with beside every family's default, and the
+ *  device of a session already open on it (a second world on the device). */
+export interface GridOptions {
+  lights?: readonly SceneLight[]
+  settings?: Record<string, unknown>
+  device?: ReturnType<typeof fakeDevice>
+}
+
+/** The main camera: the scene's front view, every member in it. */
+export const mainCamera = () => camera()
+
+/** A page view's camera: beside the main one, the same scene in view. */
+export function sideCamera() {
+  const side = camera()
+  side.position.x += 0.5
+  side.updateMatrixWorld()
+  return side
+}
+
+/** A session of `scene` opened on the fake device, prepared, no image drawn yet; its world's clock
+ *  standing at 0 until a test runs it (`clock.runs`). */
+export async function openGrid(scene: GridScene, options: GridOptions = {}) {
+  installGpuGlobals()
+  const gpu =
+    options.device ?? fakeDevice({ ...BACKEND, packed: packedOf(scene), limits: SHADOW_LIMITS })
+  const lights = createSceneLightStore()
+  for (const light of options.lights ?? []) lights.add(light)
+  const clock = { world: 0, real: 0, runs: false }
+  const record = createWhyRecord()
+  const context = trackSettings({
+    ...resolvedFamilies(options.settings ?? {}),
+    textureCaches: createTextureCaches(createPageCache()),
+    ...{ source: scene.source, metadata: scene.metadata, indices: scene.indices },
+    ...{ draws: scene.draws, gpuDevice: gpu.device, maxResidentPages: 16 },
+    ...{ viewport: [...MAIN_SIZE] as [number, number], renderScale: 1 },
+    sceneLights: lights,
+    sceneReflectionCapture: createSceneReflectionCaptureStore(),
+    ...{ why: record, worldImageClock: true },
+    worldClock: () => clock.world,
+    realClock: () => clock.real,
+  }) as EngineContext
+  const rt = createWebgpuPagesRuntime(context)
+  const engine = webgpuPagesEngine(context, rt)
+  await engine.prepare()
+  const sides: GridSide[] = []
+  return {
+    scene,
+    gpu,
+    lights,
+    clock,
+    context,
+    rt,
+    engine,
+    why: openWhy(record),
+    sides,
+    camera: mainCamera(),
+  }
+}
+
+/** An open grid (`openGrid`). */
+export type Grid = Awaited<ReturnType<typeof openGrid>>
+
+/** A page view added to `grid` (`world.addView`) looking through `eye`: over `rect` of the main
+ *  canvas, or on a canvas of its own (64 × 64) with `canvas`; drawn at each tick unless `drawn` is
+ *  false. */
+export async function addSide(
+  grid: Grid,
+  { rect = SIDE_RECT, canvas = false, drawn = true, eye = sideCamera() } = {},
+) {
+  const where = canvas ? { canvas: canvasOf(grid.gpu.device) } : { rect }
+  const { view } = await addWebgpuView(grid.rt, { ...where, renderScale: 1 })
+  const side: GridSide = { view, camera: eye, drawn }
+  grid.sides.push(side)
+  return side
+}
+
+/** `side` taken out of `grid` (`WorldView.dispose`). */
+export async function removeSide(grid: Grid, side: GridSide) {
+  grid.sides.splice(grid.sides.indexOf(side), 1)
+  await removeWebgpuView(grid.rt, side.view)
+}
+
+/** The key a view's images are recorded under: its role and its index (`WhyImage`). */
+export const MAIN_KEY = 'main:0'
+export const sideKey = (index: number) => `pageView:${index}`
+
+/** The keys of the views `grid` draws at each tick: the main one, then each page view drawn. */
+export const drawnKeys = (grid: Grid) => [
+  MAIN_KEY,
+  ...grid.sides.flatMap((side, index) => (side.drawn ? [sideKey(index)] : [])),
+]
+
+/** One tick of the world: its clocks step, the main view's image, each page view due drawn at its
+ *  index, the flush, then the device's answers. Returns the images it recorded, every view's. */
+export async function tick(grid: Grid) {
+  const { clock } = grid
+  clock.real += STEP_S
+  if (clock.runs) clock.world += STEP_S
+  grid.engine.render(grid.camera)
+  grid.sides.forEach((side, index) => {
+    if (side.drawn) renderWebgpuView(grid.rt, side.view, side.camera, index)
+  })
+  await grid.engine.flush()
+  for (let turn = 0; turn < ANSWER_TURNS; turn++) await new Promise(setImmediate)
+  return grid.why.read()?.images ?? []
+}
+
+/** The images that make an image of `view` final after a change: its temporal history forgetting
+ *  the view before it (`taaForgettingImages`), a cycle of the noise and the final image on its
+ *  canonical phase (`STOCHASTIC_SLOTS`, the bound `drawFinalImage` holds an establishment to); one
+ *  image where it runs no temporal pass. */
+function temporalImages(grid: Grid, view: WebgpuView) {
+  const gpu = viewGpu(grid.rt, view),
+    frame = gpu.temporal?.frame
+  if (!frame) return 1
+  return taaForgettingImages(frame, gpu.targetSize[0], gpu.displaySize[0]) + STOCHASTIC_SLOTS + 1
+}
+
+/** The image that confirms a change once kept (`confirming`) and the cut read back one image after
+ *  the image that asked it. */
+const CONFIRM_IMAGES = 2
+/** The shadow maps' counts read back two images late, and a settle without counters waiting four
+ *  images after its last cause (`vsmSettle.ts`): what the maps take to say they rest. */
+const SHADOW_IMAGES = 4
+/** A distant lamp left stale by a change is drawn on its turn, one lamp a plan
+ *  (`shadowMaxDistantUpdatePerFrame` 1), uncached and then cached where it was made anew. */
+const DISTANT_IMAGES = 2
+
+/**
+ * K, the images a view of `grid` may draw after a change before it rests: the slowest view's
+ * temporal convergence (`temporalImages`), the confirming image and the late cut, the shadow
+ * counts, and each of the `distant` lamps' turns. Read after the change: a resize or a setting
+ * reshapes the history it counts.
+ */
+export function imagesToRest(grid: Grid, distant = 0) {
+  const views = [grid.rt.views.main, ...grid.sides.map((side) => side.view)]
+  const temporal = views.reduce((most, view) => Math.max(most, temporalImages(grid, view)), 0)
+  return temporal + CONFIRM_IMAGES + SHADOW_IMAGES + distant * DISTANT_IMAGES
+}
+
+/** The images a world may draw from its opening before it rests: the establishment the hold
+ *  fixture bounds a view's opening by (`HOLD_WITHIN`: its first images, a cycle of the noise, the
+ *  final image), then K (`imagesToRest`). */
+export const openingImages = (grid: Grid, distant = 0) => HOLD_WITHIN + imagesToRest(grid, distant)
