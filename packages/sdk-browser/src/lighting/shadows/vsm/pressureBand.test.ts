@@ -138,6 +138,27 @@ test('a page view the page stops asking after its asks raised the bias holds it 
   assert.deepEqual([movesFrom(held, GONE - 2), held.at(-1)], [0, peak], 'asked and held')
 })
 
+/** A page view asking little until frame 50, then asks that raise the bias, asked by the page from then on at `asked`'s frames
+ *  alone (`spiking`), beside the main view; the biases of the run. */
+function unevenly(asked: (frame: number) => boolean) {
+  const at = (frame: number) => frame < 50 || asked(frame)
+  const main: ModelView = { id: '', settle: '', asks: halving }
+  return run([main, { id: 'view1', settle: 'view1', asks: spiking(at), asked: at }]).biases
+}
+
+test('a page view asked on an uneven rhythm keeps its band: throttled by time (gaps 3, 3, 4) or at gaps 1, 2, its peak stands', () => {
+  const throttled = unevenly((frame) => [0, 3, 6].includes((frame - 50) % 10))
+  const alternating = unevenly((frame) => frame % 3 !== 0)
+  for (const [name, biases] of [
+    ['throttled', throttled],
+    ['gaps 1, 2', alternating],
+  ] as const) {
+    const peak = biases.at(-1)!
+    assert.ok(peak > 1.5, `${name}: raised to ${peak}`)
+    assert.equal(movesFrom(biases, 120), 0, `${name}: no move once raised`)
+  }
+})
+
 test('the larger view asks less, a real change: the bias falls to the coarsest view’s target, not the smaller view’s, and stays', () => {
   // From then on its asks halve at each level, as the targets' model reads them: it fits the
   // load's margin at log2(1.2 / 0.797) ≈ 0.59, overflows under ≈ 0.49.

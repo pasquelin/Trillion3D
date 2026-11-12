@@ -62,7 +62,6 @@ import { chainReady, type PreparedPipeline } from '../../../deferred/fullscreen.
 import { marksWater, viewMarkingOf } from './vsmFrontLayer.ts'
 import { vsmProjectionPipeline } from '../projection/projectionPipelines.ts'
 import { onePassMaskFormat } from '../projection/maskFormat.ts'
-import { onePassVariantsAhead } from './onePassAhead.ts'
 import {
   readShadowSetting,
   type ShadowValues,
@@ -244,8 +243,6 @@ function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: 
     )
       .prepare()
       .then(() => undefined),
-    // The one pass the per-light path falls back to, in the variants this session's features ask.
-    ...onePassVariantsAhead(rt, device, layout).map((compile) => compile.then(() => undefined)),
     ...(readShadowSetting(rt, 'shadowDenoise')
       ? prepareDenoise(device, [
           ...(readShadowSetting(rt, 'shadowDenoiseIterationsDirectional')

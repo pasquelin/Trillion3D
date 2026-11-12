@@ -51,6 +51,7 @@ import {
   vsmOcclusionContext,
 } from '../occlusion/occlusionPass.ts'
 import { waterDepthMarked } from '../../../../blend/water/waterTargets.ts'
+import type { OnePassVariant } from './vsmAskProjection.ts'
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import {
   markingFrontLayer,
@@ -83,6 +84,8 @@ export interface VsmFrameScratch {
   /** The opaque source and where its projection stores, their fields set each frame. */
   opaque: VsmProjectionSource
   target: VsmProjectionTarget
+  /** The one pass the last projection would bind (`projectsOnePass`), which the frame entries start ahead (`startOnePassVariants`). */
+  variant: OnePassVariant
   /** The marking's frame and its view of the engine's frame, their fields set each frame. */
   marking: VsmMarkingFrame
   markingView: VsmMarkingView
@@ -115,6 +118,7 @@ const frameScratch = (vsm: EngineVsm) =>
       lobes: undefined as never,
     },
     target: { suns: undefined as never, locals: undefined as never, localFormat: 'r32uint' },
+    variant: { format: 'r32uint', capsule: false, hair: false, suns: false },
     marking: {
       mapCount: 0,
       claimed: 0,

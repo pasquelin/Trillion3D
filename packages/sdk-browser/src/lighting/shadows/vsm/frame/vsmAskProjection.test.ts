@@ -2,8 +2,8 @@
 // when the pass encodes: only a scene with a shadowed local light on the per-light path asks it. What the
 // path needs is swapped in: the first image waits for it, a later image is drawn without it, and its
 // landing draws the view again — a lamp added in motion never leaves a frame without an image. With masks
-// of their own the frame projects in one pass while its lights cannot be drawn from them, and only where
-// the one pass it binds is compiled: a missing one is swapped in, no frame held for it.
+// of their own the frame projects in one pass while its lights cannot be drawn from them: the one pass it
+// binds where compiled, else that one swapped in, no frame held for it, and the plain one meanwhile.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -135,15 +135,21 @@ test('masks of their own: the frame projects in one pass until its lights can be
   assert.equal(projectsOnePass(rt, device, layout, PLAIN), true, 'the setting’s one pass')
 })
 
-test('masks of their own, the one pass the frame binds not compiled: none forced, it is swapped in with no frame held, forced once it landed; the suns’ pass read alone', async () => {
+test('masks of their own, the one pass the frame binds not compiled: it is swapped in with no frame held, the frame forced on the plain one meanwhile, its capsules and strands off; the suns’ pass read alone', async () => {
   const { device, rt, layout, p } = await ownMasks()
   const capsule = { ...PLAIN, capsule: true }
-  assert.equal(projectsOnePass(rt, device, layout, capsule), false, 'its capsule variant compiling')
+  assert.equal(projectsOnePass(rt, device, layout, capsule), true, 'forced on the plain one')
+  assert.equal(capsule.capsule, false, 'its capsules’ layers off while their variant compiles')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
   await pipelinesSettled(device)
   assert.equal(localsPipeline(p, PLAIN.format, 'gbuffer', true).pipeline.ready, true, 'swapped in')
-  assert.equal(projectsOnePass(rt, device, layout, capsule), true, 'landed: the one pass forced')
-  const suns = { ...capsule, suns: true }
+  const landed = { ...PLAIN, capsule: true }
+  assert.equal(projectsOnePass(rt, device, layout, landed), true, 'landed: its own one pass')
+  assert.equal(landed.capsule, true, 'with its capsules’ layers')
+  const hair = { ...PLAIN, hair: true }
+  assert.equal(projectsOnePass(rt, device, layout, hair), true, 'the strands’ one compiling')
+  assert.equal(hair.hair, false, 'the plain one, the strands’ shadow off meanwhile')
+  const suns = { ...PLAIN, suns: true }
   assert.equal(projectsOnePass(rt, device, layout, suns), false, 'the suns’ pass not compiled')
   assert.equal(sunsPipeline(p).ready, false, 'read, never asked here: the pass asks it')
 })

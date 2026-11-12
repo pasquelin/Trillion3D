@@ -134,7 +134,9 @@ const fitsSuns = (
       texture.depthOrArrayLayers >= sunLayers(suns)
 
 /** Whether the local lights' texture is what `needs` ask over `width` × `height`: on the one-pass path of the
- *  format `localLights` asks, exactly the size when `exact`, else at least it; on the per-light path none. */
+ *  format `localLights` asks, exactly the size when `exact`, else at least it; on the per-light path none — save the
+ *  plan's reserve (`exact`), which leaves one held in place: a frame of the window the one pass is forced in
+ *  (`projectsOnePass`) made it, the next keeps it, and the first frame that draws masks of their own retires it. */
 const fitsLocals = (
   mask: VsmMask,
   width: number,
@@ -143,7 +145,7 @@ const fitsLocals = (
   exact: boolean,
 ) => {
   const { locals } = mask
-  if (!needs.onePass) return !locals
+  if (!needs.onePass) return exact || !locals
   if (!locals || mask.localFormat !== onePassMaskFormat(needs.localLights)) return false
   return exact
     ? locals.width === width && locals.height === height
