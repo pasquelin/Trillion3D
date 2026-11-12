@@ -15,7 +15,9 @@ import { awaitsSlot, holdsImage } from './slot.ts'
 import { slottedQuad } from './slot.fixture.ts'
 
 /** The quad paced two ticks a slot, its image owed at refresh 2 and the frame drawn at refresh 1
- *  holding its submit (`slot.test.ts`): `sent`, the images on the device before it. */
+ *  holding its submit (`slot.test.ts`): `received`, what the device takes from then on, a submit
+ *  at a time — `canvas` where it puts an image on the canvas, `held` where it carries the held
+ *  frame's work. */
 async function holding() {
   const quad = await slottedQuad(2)
   quad.tick(0, false)
@@ -24,15 +26,29 @@ async function holding() {
   renderWebgpuPages(quad.rt, camera())
   assert.ok(holdsImage(quad.rt), 'the frame drawn at refresh 1 holds its submit')
   quad.takes.length = 0
-  return { ...quad, sent: quad.rt.run.gpuFramesInFlight }
+  const received: string[] = [],
+    part = quad.rt.run.owed!.part!,
+    finish = part.finish.bind(part),
+    { queue } = quad.rt.gpu.device!,
+    submit = queue.submit.bind(queue)
+  let held: GPUCommandBuffer | undefined,
+    taken = 0
+  part.finish = (descriptor?: GPUCommandBufferDescriptor) => (held = finish(descriptor))
+  queue.submit = (buffers: Iterable<GPUCommandBuffer>) => {
+    const list = Array.from(buffers),
+      what = [quad.takes.length > taken ? 'canvas' : '', held && list.includes(held) ? 'held' : '']
+    taken = quad.takes.length
+    if (what.join('')) received.push(what.filter(Boolean).join(' '))
+    submit(list)
+  }
+  return { ...quad, received }
 }
 
 test('a read of the display colour while a frame holds its submit sends it first, the image owed on the canvas before its work: the canvas never goes back', async () => {
-  const { rt, tick, takes, sent } = await holding()
+  const { rt, tick, received } = await holding()
   assert.equal(freshDisplay(rt), true)
   assert.ok(!holdsImage(rt), 'sent before the read')
-  assert.equal(rt.run.gpuFramesInFlight, sent + 1, 'its work on the device')
-  assert.deepEqual(takes, [sent], 'the owed image on the canvas ahead of it')
+  assert.deepEqual(received, ['canvas', 'held'], 'the owed image on the canvas, then its work')
   assert.deepEqual(tick(2, true), [], 'nothing owed at refresh 2 any more')
   assert.equal(tick(3, true).length, 1, 'its own image on the canvas at its slot, refresh 3')
 })
