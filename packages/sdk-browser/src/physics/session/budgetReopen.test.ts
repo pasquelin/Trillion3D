@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { MIB } from '../../../../math/src/constants.ts'
 import { CAST_WORDS, EVENT } from '../../../../sdk-core/src/physics/layout.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
+import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { eventsAt, resultWords } from '../protocol.ts'
@@ -98,6 +99,29 @@ test('a listening body taken out while it touches is told leave of each pair as 
     assert.deepEqual(heard.slice(2), ['enter true'], 'put back and met again: enter once')
     physics.handle.enabled = false
     assert.deepEqual(heard.slice(3), ['leave true 0'], 'the session’s end leaves the pair open now')
+  } finally {
+    world.restore()
+  }
+})
+
+test('a listening body taken out while the character’s capsule touches it is told leave of that pair naming the camera, as its enter did', async () => {
+  const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
+  try {
+    const { physics } = world
+    const a = crate(world)
+    const heard: string[] = []
+    const named = (other: unknown) => (other instanceof Camera ? 'camera' : String(other))
+    a.physics!.on('enter', ({ other }) => heard.push(`enter ${named(other)}`))
+    a.physics!.on('leave', ({ other }) => heard.push(`leave ${named(other)}`))
+    world.frame(1 / 60)
+    const session = physics.session()!
+    const words = new Uint32Array(resultWords(physics.budget))
+    // The character's inner capsule is the slot past the page's bodies (`SessionParts.touched`).
+    words.set([EVENT.begin, session.engineIdOf(a), physics.budget.bodies], eventsAt(physics.budget))
+    world.workers[0].onmessage({ data: { ...idleTick, buffer: words.buffer, events: 1 } })
+    world.scene.remove(a)
+    world.frame(1 / 60)
+    assert.deepEqual(heard, ['enter camera', 'leave camera'])
   } finally {
     world.restore()
   }
