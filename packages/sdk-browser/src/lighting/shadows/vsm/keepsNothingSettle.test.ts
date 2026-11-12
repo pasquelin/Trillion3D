@@ -266,3 +266,19 @@ test('two views drawn in turn, each with a distant lamp of its own, both rest af
   assert.deepEqual(two.settled, [true, true], 'both rest')
   assert.ok(two.drawnSince('a') && two.drawnSince('b'), 'each lamp drawn again, once')
 })
+
+test('three views, the main one drawing nothing and two page views drawn after it each with a distant lamp of its own: both rest after each change, the scene frame moving with every main image, held or drawn', () => {
+  // The main view is held: it plans nothing, its own lamp is planned by no view. Its image still
+  // counts a scene frame at each world frame (`countMainImage`, at the image's entry, before its
+  // hold); the page views (odd and even images) see `b` and `c` alone; the world changes twice.
+  const left = (image: number) => image % 2 === 1
+  const changes = (image: number) => image === 9 || image === 15
+  const three = stillView([lamp('b'), lamp('c')], {
+    shadows: { shadowDistantLightMode: 2 },
+    ...{ worldChanged: changes, images: 22, sceneAt: sceneOfTwo },
+    viewAt: (image) => (left(image) ? 'left' : 'right'),
+    unseen: (image) => (left(image) ? ['c'] : ['b']),
+  })
+  assert.deepEqual(three.settled, [true, true], 'both rest')
+  assert.ok(three.drawnSince('b') && three.drawnSince('c'), 'each lamp drawn since the last change')
+})
