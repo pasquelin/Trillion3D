@@ -6,6 +6,8 @@
 // session, as the material API writes it, then opaque again, then blended again; every image
 // between a write and the image that settles is read. The references: the first image, and a
 // session opened on the quad blended at 0.5. The passes each phase encodes are read off the device.
+// Last, a third session's first move, of a lit glass under the temporal pass, its translucency at
+// half the image: the images held while the volume, the smaller targets and their steps compile.
 import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
 import { Matrix4 } from '../../../packages/sdk-core/src/world/math/matrix4.ts'
 import {
@@ -45,18 +47,20 @@ const TRANSPARENT_PASSES = new Set([
   TRANSPARENTS_PASS,
 ])
 
-/** A red ground, and the green additive quad drawn by one row of a placed mesh, blended at
- *  `opacity`. */
-function quadScene(opacity?: number) {
-  const builder = batisseur()
-  const ground = G.basicSurface({ color: 0xff2020, side: G.DOUBLE_SIDE })
-  builder.place(ground, 'exact-clusters', 4, [0, 0, -2])
-  const surface = G.basicSurface({
+/** The green additive quad's surface, blended at `opacity`. */
+const additiveQuad = (opacity?: number) =>
+  G.basicSurface({
     color: 0x20ff20,
     side: G.DOUBLE_SIDE,
     blending: 'additive',
     ...(opacity === undefined ? {} : { transparent: true, opacity }),
   })
+
+/** A red ground, and a quad in `surface` drawn by one row of a placed mesh. */
+function quadScene(surface: PageSurface) {
+  const builder = batisseur()
+  const ground = G.basicSurface({ color: 0xff2020, side: G.DOUBLE_SIDE })
+  builder.place(ground, 'exact-clusters', 4, [0, 0, -2])
   const quad = builder.place(surface, 'exact-clusters', HALF)
   const scene = builder.fini()
   const link = scene.associations.get(quad) as RowLink
@@ -69,15 +73,16 @@ function quadScene(opacity?: number) {
   return { scene, surface }
 }
 
-/** The real engine on `scene`, at an exposure of one. */
+/** The real engine on `scene`, at an exposure of one, with `options`. */
 function fixedEngine(
   scene: ReturnType<typeof quadScene>['scene'],
   device: GPUDevice,
   events: unknown[],
+  options: Parameters<typeof engine>[3] = {},
 ) {
   const sceneLights = createSceneLightStore()
   sceneLights.setEnvironment({ exposure: 1 })
-  return engine(scene, device, (e) => events.push(e), { sceneLights })
+  return engine(scene, device, (e) => events.push(e), { sceneLights, ...options })
 }
 
 /** The labels of every render and compute pass `device` encodes from now on, until `restore`. */
@@ -95,10 +100,11 @@ function recordPasses(device: GPUDevice) {
   return { labels, restore: () => void (device.createCommandEncoder = create) }
 }
 
-/** One image drawn as a page draws it — no compile awaited —: its centre, the images held empty so
- *  far and by the answer each waited for, and the compiles asked since the first image, the last
- *  by its label. A held image's capture is the last one read back, or, where its targets were
- *  made again, theirs, which no image drew yet — the canvas keeps showing the last one presented. */
+/** One image drawn as a page draws it — no compile awaited —: its centre, the see-through meshes it
+ *  drew, the images held empty so far and by the answer each waited for, and the compiles asked
+ *  since the first image, the last by its label. A held image's capture is the last one read back,
+ *  or, where its targets were made again, theirs, which no image drew yet — the canvas keeps
+ *  showing the last one presented. */
 async function frame(backend: Engine, camera = cameraFace()) {
   backend.render(camera)
   backend.cpuFrameEnd()
@@ -107,6 +113,7 @@ async function frame(backend: Engine, camera = cameraFace()) {
   const metrics = backend.metrics()
   return {
     centre: colorAt(pixels, camera, 0, 0),
+    blended: metrics.transparentMeshes ?? 0,
     heldEmpty: metrics.imagesHeldEmpty ?? 0,
     byAnswer: metrics.heldEmptyByAnswer ?? {},
     asked: metrics.programsAskedLate ?? 0,
@@ -184,6 +191,42 @@ async function move(
   return { ...seen, others, heldOn, asked }
 }
 
+/** The first move of the lit glass `surface` into blend at 0.5, the images drawn until eight drew it
+ *  blended (`transparentMeshes`): how many did, the images held empty meanwhile by the answer each
+ *  waited for, and the compiles asked late, the last by its label. */
+async function firstLitMove(backend: Engine, surface: PageSurface) {
+  const alpha: AlphaChange = { surfaces: [surface], from: 'opaque', to: 'blend' }
+  const refused = backend.materialClassRefusal(alpha)
+  if (refused) throw new Error(`refused: ${refused}`)
+  const start = await frame(backend)
+  write(surface, { alphaMode: 'blend', opacity: 0.5 }, 'blend')
+  backend.refreshMaterials(true, alpha)
+  let last = start,
+    after = 0
+  for (let image = 0; image < 600 && after < 8; image++) {
+    last = await frame(backend)
+    if (last.blended > 0) after++
+  }
+  const asked = { count: last.asked - start.asked, last: last.lastAsked }
+  const heldEmpty = last.heldEmpty - start.heldEmpty
+  return { after, heldEmpty, heldOn: heldSince(start.byAnswer, last.byAnswer), asked }
+}
+
+/** A session opened on a lit glass, opaque, under the temporal pass, its translucency drawn at
+ *  half the image, a few images drawn, then its first move into blend (`firstLitMove`). */
+async function litReduced(device: GPUDevice, events: unknown[]) {
+  const lit = quadScene(G.standardSurface({ color: 0x20ff20, side: G.DOUBLE_SIDE }))
+  const options = { temporalAntialiasing: true, translucencyScreenPercentage: 50 }
+  const c = fixedEngine(lit.scene, device, events, options)
+  try {
+    await c.backend.prepare()
+    for (let image = 0; image < 4; image++) await frame(c.backend)
+    return await firstLitMove(c.backend, lit.surface)
+  } finally {
+    release(c.backend, c.canvas, lit.scene)
+  }
+}
+
 /** The moves of session `a` — into blend, out of it, into it again —, each settled image compared
  *  with its reference, and the transparents' passes encoded before any write, blended and opaque
  *  again. */
@@ -215,9 +258,9 @@ async function moves(
 
 async function sequence(device: GPUDevice, events: unknown[]) {
   const { labels, restore } = recordPasses(device)
-  const moving = quadScene()
+  const moving = quadScene(additiveQuad())
   const a = fixedEngine(moving.scene, device, events)
-  const opened = quadScene(0.5)
+  const opened = quadScene(additiveQuad(0.5))
   const b = fixedEngine(opened.scene, device, events)
   try {
     const camera = cameraFace()
@@ -241,6 +284,7 @@ async function sequence(device: GPUDevice, events: unknown[]) {
       blendedAgainFromOpened: compareImages(blendedAgain.settled, reference.settled)
         .differentPixels,
       transparentPasses: ran.passes,
+      litReducedFirstMove: await litReduced(device, events),
     }
   } finally {
     restore()

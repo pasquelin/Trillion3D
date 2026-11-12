@@ -14,7 +14,10 @@
 //    the first time and after the move back;
 //  - opaque again, it is the first image — the session compiled opaque —, to the bit, and the
 //    transparents encode what they encoded before any write: no compaction, order, front layer
-//    nor draw of their own, which blended they encode.
+//    nor draw of their own, which blended they encode;
+//  - a lit glass's first move, in a session under the temporal pass whose translucency is drawn at
+//    half the image, holds no image either: the translucency lighting volume's stages, the smaller
+//    targets' programs and the temporal steps that read them compile while the opaque glass draws.
 //
 //   node bench/dawn/proofs.ts tests/gpu/blend/class-move.gpu.ts
 import test from 'node:test'
@@ -49,6 +52,7 @@ interface Result extends PageProofResult {
     opaqueFromFirst: number
     blendedAgainFromOpened: number
     transparentPasses: { first: string[]; blended: string[]; opaque: string[] }
+    litReducedFirstMove: Pick<Moved, 'after' | 'heldEmpty' | 'heldOn' | 'asked'>
   }
 }
 
@@ -86,4 +90,8 @@ test('a material moved into and out of the blend pass in a running session draws
     `blended, the transparents encode no pass of their own: ${blended}`,
   )
   assert.deepEqual(opaque, first, 'opaque again, the transparents encode what they did before')
+  const lit = reading.litReducedFirstMove,
+    litWhy = `held on ${JSON.stringify(lit.heldOn)}, asked ${JSON.stringify(lit.asked)}`
+  assert.equal(lit.after, 8, `the lit glass at half size never drew blended, ${litWhy}`)
+  assert.equal(lit.heldEmpty, 0, `the lit glass at half size: an image held empty, ${litWhy}`)
 })
