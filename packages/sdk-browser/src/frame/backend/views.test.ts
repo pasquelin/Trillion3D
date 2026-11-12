@@ -17,6 +17,7 @@ import { releaseWebgpuView, useWebgpuView } from './state/viewSwitch.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { LIGHT_BUFFER_AT } from './state/lightBufferLayout.ts'
 import { FOG_VIEW_FLOATS, FOG_VIEW_SLOT } from '../../lighting/fog/viewSlots.ts'
+import { familyWriters } from '../../api/familyWriters.ts'
 
 /** What the main view holds in the runtime groups, by reference. */
 function heldBy(rt: Awaited<ReturnType<typeof drawnQuad>>['rt']) {
@@ -227,13 +228,28 @@ test('the fog starts at the view’s clip plane where the project switch is on: 
   ])
 })
 
-test('without the project switch a view’s plane reaches nothing, the fog’s slot included, whatever is set later', async () => {
+test('without the project switch a view’s plane reaches nothing, the fog’s slot included; the switch written later is refused by name', async () => {
   const { rt, cam, planes, draw } = await foggedQuad()
   cam.clipPlane = { base: [0, 0, 5], normal: [0, 0, 1] }
   await draw()
   assert.deepEqual(planes(), [], 'the plane is ignored')
-  // Read once, when the session opened: the setting written now changes nothing.
-  Object.assign(rt.context, { cutClipPlane: true })
+  // Decided when the world opened (`atOpen`): the session's setter refuses the write by name, once, the value left as it was.
+  const warnings: string[] = [],
+    warn = console.warn
+  console.warn = (text: string) => void warnings.push(text)
+  try {
+    const writers = familyWriters(rt.context, () => {}) as {
+      setCut(field: string, value: unknown): void
+    }
+    writers.setCut('cutClipPlane', true)
+    writers.setCut('cutClipPlane', true)
+  } finally {
+    console.warn = warn
+  }
+  assert.deepEqual(warnings, [
+    '[trillion3d] cutClipPlane: decided when the world opens; the write is refused, the value stays false',
+  ])
+  assert.equal(rt.context.cutClipPlane, undefined, 'the value left as it was')
   await draw()
   assert.deepEqual(planes(), [])
   assert.equal(rt.setup.clipping, undefined)
@@ -269,7 +285,7 @@ test('the project switch picks every program’s text once, when the session ope
     assert.ok(!off.code.includes(code), `${code} is not in a program without the switch`)
   for (const code of ['planeDistance(uni.clipPlane', 'fn clipPlaneOn()', 'in.clip<0.0'])
     assert.ok(on.code.includes(code), `${code} is in a program with it`)
-  // Read once: the setting written later changes nothing.
+  // Read once: even the context written behind the setters' back, which refuse it (above), changes nothing.
   Object.assign(off.rt.context, { cutClipPlane: true })
   assert.equal(off.rt.setup.clipping, undefined)
   // The way follows the device: the hardware's where it has `clip-distances`, none without the switch.

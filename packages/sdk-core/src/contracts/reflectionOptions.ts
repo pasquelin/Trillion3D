@@ -9,6 +9,7 @@ import {
 import {
   ANY_NUMBER,
   atLeast,
+  atOpen,
   INT32_RANGE,
   choiceSetting as choice,
   countSetting as count,
@@ -152,8 +153,8 @@ import {
  *
  * THE STATISTICS (`reflectionStatistics`, false): whether the trace counts its rays — where each ended, the steps of each march —
  * in counters read back a few images late (`ReflectionFrameMetrics`), a diagnostic that costs atomics and a readback every image.
- * Off, the kernels are compiled without the counting and nothing is read back. A switch of the kernels: read once, when the
- * session opens, as the translucent shadow switches are.
+ * Off, the kernels are compiled without the counting and nothing is read back. A switch of the kernels: decided when the
+ * world opens (`atOpen`), as the translucent shadow switches are; a write after the open is refused by name.
  *
  * THE FRONT LAYER of the transparents: the nearest transparent surface of a pixel is traced like an opaque one
  * (its own rays, history and filter) only where the level allows it and either the level asks for it or the
@@ -248,7 +249,7 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
     nonNegative('reflectionSkylightLeakingTintGreen', 1),
     nonNegative('reflectionSkylightLeakingTintBlue', 1),
     nonNegative('reflectionSkylightLeakingAverageAlbedo', 0.25),
-    flag('reflectionStatistics', false),
+    atOpen(flag('reflectionStatistics', false)),
     ...TRACED_TRANSLUCENCY_RULES,
     ...HIT_LIGHTING_RULES,
   ] as const))()

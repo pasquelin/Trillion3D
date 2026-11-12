@@ -1,10 +1,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { gpuCapsOf } from './gpuCaps.ts'
 import { CUT_RULES } from '../../../../sdk-core/src/contracts/cutOptions.ts'
-import {
-  readSetting,
-  type SettingOptions,
-} from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { readAtOpen, type SettingOptions } from '../../../../sdk-core/src/contracts/settingRules.ts'
 
 /**
  * THE CLIP DISTANCE OF A VIEW'S PLANE (`Camera.clipPlane`), written by every vertex stage that draws
@@ -45,12 +42,12 @@ const clippingOf = (device: GPUDevice): Clipping =>
   hasClipDistances(device) ? 'distance' : 'pixel'
 
 /** How the programs of a session cut at a view's plane: none while the project switch
- *  `cutClipPlane` its context holds is off, else the device's way. Read once, when the session opens
- *  (`../../frame/prepare/setup.ts`). */
+ *  `cutClipPlane` its context holds is off, else the device's way. Decided when the world opens
+ *  (`../../frame/prepare/setup.ts`, `readAtOpen`): a write after it is refused by name. */
 export const clippingFor = (
   context: SettingOptions<typeof CUT_RULES> & { readonly gpuDevice?: GPUDevice },
 ): Clipping | undefined =>
-  context.gpuDevice && readSetting(CUT_RULES, context, 'cutClipPlane')
+  context.gpuDevice && readAtOpen(CUT_RULES, context, 'cutClipPlane')
     ? clippingOf(context.gpuDevice)
     : undefined
 

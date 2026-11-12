@@ -25,7 +25,7 @@ import { REFLECTION_COUNTED_STORAGE } from '../../lighting/reflections/constants
 import { VOLUMETRIC_FOG_RULES } from '../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { REFLECTION_RULES } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
-import { readSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { readAtOpen } from '../../../../sdk-core/src/contracts/settingRules.ts'
 
 /** The corners of the widest cluster the format holds. */
 const CLUSTER_MAX_CORNERS = 3 * DAG_CLUSTER_TRIANGLES
@@ -34,38 +34,43 @@ export type WebgpuDiagnostics = WebgpuDiagnosticChannel & {
 }
 export type WebgpuPagesSetup = ReturnType<typeof createWebgpuPagesSetup>
 
-/** The project switches the session reads once, here: its programs are made with them. */
+/** The project switches the session reads once, here: its programs are made with them. Each is decided when the world opens (`atOpen`,
+ *  read by `readAtOpen`, which reads no other): a write of it after the open is refused by name, the value left as it was, for no
+ *  off-frame rebuild follows it. The clouds' shade on translucent surfaces is read so where the blend state is made (`../../blend/state.ts`);
+ *  the water's two (`singleLayerWaterShadersSupport…`) are decided when the world opens too, read where its programs and targets are made
+ *  (`../../blend/water/waterTargets.ts`), which the refusal keeps in step. */
 function projectSwitches(context: EngineContext) {
   return {
     /** How every program of the session cuts at a view's clip plane, none while the project switch
-     *  `cutClipPlane` is off: read once, here, as the reference's read-only switch is
+     *  `cutClipPlane` is off: decided here, as the reference's read-only switch is
      *  (`../../gpu/core/clipDistances.ts`). */
     clipping: clippingFor(context),
     /** Whether every program that lays the fog holds the local fog volumes' code, the project switch
-     *  `localFogVolumeSupport` (on by default): read once, here, as `clipping` is; off, no program holds
+     *  `localFogVolumeSupport` (on by default): decided here, as `clipping` is; off, no program holds
      *  any of it and no pass, buffer or block is made for the volumes (`../render/encodeLocalFog.ts`). */
-    localFog: readSetting(VOLUMETRIC_FOG_RULES, context, 'localFogVolumeSupport'),
+    localFog: readAtOpen(VOLUMETRIC_FOG_RULES, context, 'localFogVolumeSupport'),
     /** How the translucent surfaces read a light's shadow, the project switches
      *  `shadowTranslucentQuality` (0, one sample) and `shadowTranslucentLocalLights` (off, the sun's
-     *  shadow alone): read once, here, as `localFog` is; the translucent programs are made with them
+     *  shadow alone): decided here, as `localFog` is; the translucent programs are made with them
      *  (`../../blend/pipelines.ts`). */
     translucentShadow: {
-      quality: readSetting(SHADOW_RULES, context, 'shadowTranslucentQuality'),
-      localShadows: readSetting(SHADOW_RULES, context, 'shadowTranslucentLocalLights'),
-      /** The classic shadow maps (`shadowVirtualEnable` off): the translucent surfaces read every light by the classic filter, as the opaque ones' projection does. */
-      classic: !readSetting(SHADOW_RULES, context, 'shadowVirtualEnable'),
+      quality: readAtOpen(SHADOW_RULES, context, 'shadowTranslucentQuality'),
+      localShadows: readAtOpen(SHADOW_RULES, context, 'shadowTranslucentLocalLights'),
+      /** The classic shadow maps (`shadowVirtualEnable` off): the translucent surfaces read every light by the classic filter, as the opaque ones' projection does.
+       *  The maps follow the switch at each image; the translucent programs keep this verdict, which a write after the open says. */
+      classic: !readAtOpen(SHADOW_RULES, context, 'shadowVirtualEnable'),
     },
-    /** Whether the reflections' trace counts its rays, the project switch `reflectionStatistics` (off): read once, here, as
+    /** Whether the reflections' trace counts its rays, the project switch `reflectionStatistics` (off): decided here, as
      *  `translucentShadow` is, for the trace's kernels are compiled with the counting or without it
      *  (`../../lighting/reflections/reflectionPipelines.ts`), which need a storage buffer more than a device has to grant. */
     reflectionStatistics:
-      readSetting(REFLECTION_RULES, context, 'reflectionStatistics') &&
+      readAtOpen(REFLECTION_RULES, context, 'reflectionStatistics') &&
       (!context.gpuDevice ||
         grantsStageStorage(context.gpuDevice, 'compute', REFLECTION_COUNTED_STORAGE)),
     /** Whether the translucent surfaces light a rectangle light as a rectangle, the project switch
-     *  `translucentRectLights` (off, a point light at its centre): read once, here, as
+     *  `translucentRectLights` (off, a point light at its centre): decided here, as
      *  `translucentShadow` is (`../../blend/pipelines.ts`). */
-    translucentRectLights: readSetting(SHADOW_RULES, context, 'translucentRectLights'),
+    translucentRectLights: readAtOpen(SHADOW_RULES, context, 'translucentRectLights'),
     // The project switch `oitSortedPixels` is not read here: the programs follow it at each image (`worldVariant`, `followBlendWorld`).
   }
 }

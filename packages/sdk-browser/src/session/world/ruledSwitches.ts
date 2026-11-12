@@ -1,9 +1,12 @@
 import type { MeasuredWorld } from '../explorer.ts'
 import {
+  decidedAtOpen,
   resolveSetting,
   type SettingOptions,
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { writeAtOpen } from './atOpenWrites.ts'
 import {
+  memberOf,
   setterOf,
   SETTING_FAMILIES,
   type FamilyRules as Rules,
@@ -30,13 +33,16 @@ type Field<R extends Rules> = keyof R & string
  * - `apply` writes into the session just opened each setting the page changed since it was given
  *   its options;
  * - `setOne` writes the page's `option` of one field, `null` or `undefined` giving it back to the
- *   preset; `set` each the `options` name, one left out staying as it is.
+ *   preset; `set` each the `options` name, one left out staying as it is. While the world holds a
+ *   session (`watch`'s `holds`), a setting wholly decided when the world opens (`atOpen`) is refused
+ *   by name, its value left as the session read it (`writeAtOpen`, said once a world at `place`).
  * The registry is typed over every family at once; a family names its own fields alone.
  */
 function ruledSwitches<R extends Rules>(
   settings: WorldSettings,
   rules: R,
   write: (session: MeasuredWorld, field: Field<R>, value: never) => void,
+  place: string,
 ) {
   const fields = Object.keys(rules) as Field<R>[]
   const registry = settings as unknown as {
@@ -48,8 +54,20 @@ function ruledSwitches<R extends Rules>(
   /** The page's `option` of `field`, as its one resolver reads it (a level also takes a switch). */
   const pageSet = (field: Field<R>, option: SettingOptions<R>[Field<R>]) =>
     registry.set(field, resolveSetting(rules[field], option as never), 'page')
-  const setOne = (field: Field<R>, option: SettingOptions<R>[Field<R>]) =>
-    option == null ? registry.clear(field, 'page') : pageSet(field, option)
+  /** Whether the world holds a session, open or opening (`watch`): one that read its settings. A
+   *  switch decided in part goes on to the session, whose writer says the part (`familyWriters`). */
+  let holds = () => false
+  const setOne = (field: Field<R>, option: SettingOptions<R>[Field<R>]) => {
+    const rule = rules[field]
+    if (
+      holds() &&
+      decidedAtOpen(rule) === true &&
+      !writeAtOpen(settings, `${place}.${field}`, rule, option, registry.get(field))
+    )
+      return
+    if (option == null) registry.clear(field, 'page')
+    else pageSet(field, option)
+  }
   return {
     page(options: SettingOptions<R>) {
       for (const field of fields) if (options[field] != null) pageSet(field, options[field]!)
@@ -57,7 +75,12 @@ function ruledSwitches<R extends Rules>(
     get: <F extends Field<R>>(field: F) => registry.get(field) as R[F]['default'],
     values: () =>
       Object.fromEntries(fields.map((field) => [field, registry.get(field)])) as Values<R>,
-    watch(session: () => MeasuredWorld | null, invalidate: () => void) {
+    watch(
+      session: () => MeasuredWorld | null,
+      invalidate: () => void,
+      held: () => boolean = () => false,
+    ) {
+      holds = held
       for (const field of fields)
         registry.watch(field, (value) => {
           const opened = session()
@@ -129,6 +152,6 @@ export const worldFamilies = (
   Object.fromEntries(
     Object.entries(table).map(([name, family]) => [
       name,
-      ruledSwitches(settings, family.rules, writerOf(name)),
+      ruledSwitches(settings, family.rules, writerOf(name), `world.${memberOf(name, table)}`),
     ]),
   ) as unknown as WorldFamilies

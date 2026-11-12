@@ -24,9 +24,11 @@ import {
 } from '../../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
 import { renewSkyLightCubemap } from '../../../../sdk-core/src/modules/sky/skyLightCubemap.ts'
 
-/** What of the world's runtime the switches reach: its open session and a frame. */
+/** What of the world's runtime the switches reach: its open session, whether one is open or opening
+ *  (a setting decided when the world opens is then refused, `ruledSwitches`), and a frame. */
 interface SwitchedRuntime {
   readonly explorer: MeasuredWorld | null
+  readonly holdsSession?: boolean
   invalidate(): void
 }
 
@@ -307,7 +309,12 @@ export function worldSwitches(
     made,
   )
   watchSettings(settings, runtime, invalidate)
-  for (const family of Object.values(families)) family.watch(() => runtime().explorer, invalidate)
+  for (const family of Object.values(families))
+    family.watch(
+      () => runtime().explorer,
+      invalidate,
+      () => !!runtime().holdsSession,
+    )
   const base: WorldBase = {
     held,
     settings,
