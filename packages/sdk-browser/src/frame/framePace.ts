@@ -244,11 +244,14 @@ function repace(p: FramePace, period: number, gap: number) {
     coming = comingOf(p, period),
     to = turned(p, noise, period, held, most, late),
     by = delayOf(p) - to,
-    waits = by > 0 && gap < (by + 0.5) * period
+    waits = by > 0 && p.spacing < 2 && gap < (by + 0.5) * period
   within(p, waits ? delayOf(p) : to, coming, noise, period, held, most, late)
-  // A frame begun within the refreshes an earlier delay saves of the last would put its image on
-  // the canvas at the last one's tick or before it, that one never seen: the turn waits for the
-  // next frame, begun that many refreshes and one after this one at least, where it is judged again.
+  // Under two refreshes the frames are begun a refresh apart: one begun within the refreshes an
+  // earlier delay saves of the last would put its image on the canvas at the last one's tick or
+  // before it, that one never seen, so the turn waits for the next frame, begun that many refreshes
+  // and one after this one, where it is judged again. A slower schedule turns down after a fall of
+  // several refreshes, at once: the frame it would wait for would be as far apart as the delay it
+  // leaves, a pause at the slowest, which the pace never spaces.
   if (waits) p.ahead = Math.max(p.ahead, by + 1 - p.spacing)
 }
 
