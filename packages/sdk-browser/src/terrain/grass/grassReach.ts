@@ -1,7 +1,7 @@
 import {
   DISCARD_BAND,
   GROW_BAND,
-  setGrown,
+  letGoPiece,
   type FieldPiece,
   type GrassField,
 } from './grassPieces.ts'
@@ -67,8 +67,7 @@ export function letGo(field: GrassField) {
       field.cursor++
       continue
     }
-    piece.grown?.destroy()
-    setGrown(field, piece, undefined)
+    letGoPiece(field, piece)
   }
   const { growing } = field
   if (
