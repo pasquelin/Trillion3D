@@ -20,6 +20,7 @@ import { resolve } from 'node:path'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import type { GlassKind, GlassReading } from './glassPage.ts'
 import type { FrontReading } from './glassTraced.ts'
+import { aloneSplit } from './glassAlone.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import {
@@ -193,8 +194,9 @@ function aloneFit({ images, seesFloor }: GlassReading, { pixel }: Readers) {
  *  - `answered` near 0: the trace left the front surface untraced (`frame.front`, its tiles, `trace/trace.ts`);
  *  - `pane`, `base` or `alone` r near 0: the rays do not meet what they must (the march, its refusals, the scene stage);
  *  - those high, the image's near 0: the pane's fragment does not read the trace (`forwardFront`, `forward.ts`).
+ * And B alone's rays by what they meet (`split`, `glassAlone.ts`): which of them the trace loses.
  */
-function frontReading(reading: GlassReading, changes: Readers['changes']) {
+function frontReading(reading: GlassReading, { changes, pixel }: Readers) {
   const { front, images, seesPane, seesBase, seesFloor } = reading
   const { full, glowing, rebased, alone, again, aloneAgain } = front ?? {}
   if (!full || !glowing || !rebased || !alone || !again || !aloneAgain) return null
@@ -229,6 +231,7 @@ function frontReading(reading: GlassReading, changes: Readers['changes']) {
       aloneOf(none(alone.rgb), none(images.alone)),
       once(aloneOf(aloneAgain.rgb, images.aloneAgain)),
     ),
+    split: aloneSplit(seesFloor, [alone.rgb, images.alone], reading.size, { pixel, tracedAt }),
   }
 }
 
@@ -260,7 +263,7 @@ function checkGlass(result: Partial<GlassReading> & { error?: string; errors?: s
       pane: [seesPane.length, pane],
       base: [seesBase.length, base],
       alone: [seesFloor.length, alone],
-      front: frontReading(reading, readers.changes),
+      front: frontReading(reading, readers),
     }),
   )
   assert.ok(seesPane.length > 300 && seesBase.length > 100 && seesFloor.length > 100)
