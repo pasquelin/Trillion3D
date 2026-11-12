@@ -17,10 +17,10 @@ import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { animation } from '../../../packages/sdk-core/src/world/animation/family.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import { lamp, hopClip, paint, poseOf, writePose, type Pose } from './animatedCasterLamp.ts'
+import { against, matricesApart, readWorld, type WorldRead } from './animatedCasterReading.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import { settleBy } from '../world/proofWorld.ts'
 import { drawnPixels } from '../../kit/device/sceneImageProof.ts'
-import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 
 /** Frames the lamp moves. */
 const MOVE_FRAMES = 240
@@ -144,26 +144,29 @@ const frame = async (world: World) => {
   world.render()
 }
 
-/** The view held (`settleBy`, the proofs' own wait), then its pages resident and the image read: a lamp that is still turning static is no settled view. */
+/** The view held (`settleBy`, the proofs' own wait), then its pages resident and the image read with the calls the hold took:
+ *  a lamp that is still turning static is no settled view (its dynamic pages are drawn again each image, the maps unsettled). */
 async function settle(world: World) {
+  let calls = 0
   const held = await settleBy(sessionOf(world).gpuDevice, () => {
     world.render()
+    calls++
     return lastFrameOf(world)
   })
   if (!held) throw new Error("the view did not hold within the proofs' settle budget")
   await world.awaitPages()
-  return Uint8Array.from(await sessionOf(world).capture())
+  return { image: Uint8Array.from(await sessionOf(world).capture()), calls }
 }
 
 /** One case in a fresh world: `before` sets the lamp before the first frame, `drive` acts before
- *  each move frame, `observe` reads after it, `after` acts once the motion is over; the image is
+ *  each move frame, `observe` reads after it, `after` acts once the motion is over; the world is
  *  read once the view holds. */
 async function runCase(steps: {
   before?: (hero: Object3D) => void
   drive?: (hero: Object3D, frame: number) => void
   observe?: (hero: Object3D, frame: number) => void
   after?: (hero: Object3D) => void
-}) {
+}): Promise<WorldRead> {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'width:320px;height:180px;display:block'
   document.body.append(canvas)
@@ -176,30 +179,12 @@ async function runCase(steps: {
       steps.observe?.(hero, i)
     }
     steps.after?.(hero)
-    return await settle(world)
+    const { image, calls } = await settle(world)
+    return readWorld(image, canvas.width, hero, world.camera, calls)
   } finally {
     world.dispose()
     canvas.remove()
   }
-}
-
-/** A channel difference of up to this many levels is no difference: the images are 8-bit. */
-export const TOLERANCE = 3
-
-/** Counts the pixels of `image` that differ from `reference` by more than `TOLERANCE` levels. */
-function against(image: Uint8Array, reference: Uint8Array) {
-  const { maxChannelError } = compareImages(image, reference, { alpha: false })
-  let differing = 0
-  for (let i = 0; i < image.length; i += 4)
-    if (
-      Math.max(
-        Math.abs(image[i] - reference[i]),
-        Math.abs(image[i + 1] - reference[i + 1]),
-        Math.abs(image[i + 2] - reference[i + 2]),
-      ) > TOLERANCE
-    )
-      differing++
-  return { differing, maxChannelError }
 }
 
 export type Reading = {
@@ -210,10 +195,24 @@ export type Reading = {
   firstPose: Pose
   midPose: Pose
   /** Pixels of each image that differ from the fresh lamp's by more than `TOLERANCE` levels in a
-   *  channel, and the greatest channel difference. */
-  against: Record<'mixer' | 'script', { differing: number; maxChannelError: number }>
+   *  channel — all, on the lamp (either lamp covers them), off it with their box —, and the greatest channel difference. */
+  against: Record<'mixer' | 'script', ReturnType<typeof against>>
+  /** Each world as its view held: the lamp's pose, the words of its world matrices apart from the fresh lamp's (bit for bit),
+   *  the pixels it covers and the calls of `render` the hold took; the fresh lamp's matrices, a mesh each. */
+  atRead: Record<
+    'mixer' | 'script' | 'fresh',
+    { pose: Pose; matricesApart: number; covered: number; settleCalls: number }
+  > & { freshMatrices: number[][] }
   drawn: { mixer: number; script: number; fresh: number }
 }
+
+/** What a world's read prints of itself against the fresh one's. */
+const atReadOf = (read: WorldRead, fresh: WorldRead) => ({
+  pose: read.pose,
+  matricesApart: matricesApart(read, fresh),
+  covered: read.cover.reduce((n, c) => n + c, 0),
+  settleCalls: read.settleCalls,
+})
 
 export async function run(): Promise<Reading> {
   // 1. MIXER: the clip plays, each frame's pose is kept; then it stops where it stands.
@@ -241,10 +240,16 @@ export async function run(): Promise<Reading> {
     firstPose: trajectory[0],
     midPose: trajectory[trajectory.length >> 1],
     against: { mixer: against(viaMixer, fresh), script: against(viaScript, fresh) },
+    atRead: {
+      mixer: atReadOf(viaMixer, fresh),
+      script: atReadOf(viaScript, fresh),
+      fresh: atReadOf(fresh, fresh),
+      freshMatrices: fresh.matrices,
+    },
     drawn: {
-      mixer: drawnPixels(viaMixer),
-      script: drawnPixels(viaScript),
-      fresh: drawnPixels(fresh),
+      mixer: drawnPixels(viaMixer.image),
+      script: drawnPixels(viaScript.image),
+      fresh: drawnPixels(fresh.image),
     },
   }
 }
