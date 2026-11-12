@@ -26,16 +26,19 @@ const fitted = { slope: 0, spread: 0, residual: 0 }
 
 /**
  * The rise of the ring's GPU times, into `trend`, where four costs are filed at least, the
- * costliest left out (one spike reads no rise), read from where it began. Two fits are weighed: the
- * least-squares line through them all, and costs that held then rose — their mean before a cost,
- * from the fourth oldest to the fourth newest, and a line from it on, at the cost of least
- * residual. The second is read where it leaves less residual than the line by more than `SURE`²
- * times its own variance: the slope of its line, with the standard error that variance gives it —
- * a drift that begins at its steepest after costs that held reads its own slope from its fourth
- * cost, where the line through two seconds of costs, most of them before it, reads it some ten
- * times low and under its noise. Else the line's slope. The slope where it stands `SURE` standard
- * errors over none, else 0 — a cost that falls, sways about its mean or holds reads none —, and the
- * longest time between two costs filed, as long as the next may take to be known. Fewer costs keep
+ * costliest left out (one spike reads no rise), read from where it began. Three fits are weighed:
+ * the least-squares line through them all; costs that held then rose — their mean before a cost
+ * and a line from it on, the cost from the fourth oldest to the fourth newest —; and costs that
+ * held then held at another level — their mean before a cost and their mean from it on, to the
+ * second newest —, each split where it leaves the least residual. Where the rise leaves less than
+ * both others by more than `SURE`² times its own variance, the slope of its line is read, with the
+ * standard error that variance gives it: a drift that begins at its steepest after costs that held
+ * reads its own slope from its fourth cost, where the line through two seconds of costs, most of
+ * them before it, reads it some ten times low and under its noise; a step's first costs, their
+ * newest left out, never read as a line from the cost before it, which the costs to come would
+ * carry on. Else the line through them all. The slope where it stands `SURE` standard errors over
+ * none, else 0 — a cost that falls, sways about its mean or holds reads none —, and the longest
+ * time between two costs filed, as long as the next may take to be known. Fewer costs keep
  * `trend`: a ring a rise has just cut reads the rise before.
  */
 export function trendOf(costs: Ring, trend: Trend) {
@@ -54,9 +57,12 @@ export function trendOf(costs: Ring, trend: Trend) {
   const m = sums[COUNT],
     { slope, spread, residual } = line(0)
   let from = 0,
-    least = Infinity
-  for (let k = 3; k <= n - 4; k++) {
-    const split = flat(k) + line(k).residual
+    least = Infinity,
+    step = Infinity
+  for (let k = 3; k <= n - 2; k++) {
+    const before = flat(k)
+    step = Math.min(step, before + level(k))
+    const split = k <= n - 4 ? before + line(k).residual : Infinity
     if (split < least) {
       least = split
       from = k
@@ -64,7 +70,7 @@ export function trendOf(costs: Ring, trend: Trend) {
   }
   let rise = slope,
     error = Math.sqrt(residual / (m - 2) / spread)
-  if (from > 0 && residual - least > SURE * SURE * (least / (m - 4))) {
+  if (from > 0 && Math.min(residual, step) - least > SURE * SURE * (least / (m - 4))) {
     const after = line(from)
     rise = after.slope
     error = Math.sqrt(least / (m - 4) / after.spread)
@@ -116,11 +122,18 @@ function line(k: number) {
 /** What the mean of the costs before the `k`-th oldest leaves of their GPU times' spread: the sums
  *  of them all less those from the `k`-th on. */
 function flat(k: number) {
-  const s = k * MOMENTS,
-    n = sums[COUNT] - sums[s + COUNT],
-    y = sums[Y] - sums[s + Y]
-  return Math.max(0, sums[YY] - sums[s + YY] - (y * y) / n)
+  const s = k * MOMENTS
+  return about(sums[COUNT] - sums[s + COUNT], sums[Y] - sums[s + Y], sums[YY] - sums[s + YY])
 }
+
+/** What the mean of the costs from the `k`-th oldest on leaves of their GPU times' spread. */
+function level(k: number) {
+  const s = k * MOMENTS
+  return about(sums[s + COUNT], sums[s + Y], sums[s + YY])
+}
+
+/** What the mean of `n` GPU times leaves of their spread, their sum `y` and their squares' `yy`. */
+const about = (n: number, y: number, yy: number) => Math.max(0, yy - (y * y) / n)
 
 /**
  * `reading` carried by the rise `trend` to the last frame begun before the next cost is known —
