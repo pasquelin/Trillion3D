@@ -21,6 +21,7 @@ import {
   oitHeld,
 } from './oitResources.ts'
 import { askOit, prepareOit } from './oitPass.ts'
+import { sortsFoldedDepth, startDepthFold } from '../objectShadow/objectShadowDepthFold.ts'
 import { PIXELS, session, settle, started } from './oitResources.fixture.ts'
 
 installGpuGlobals()
@@ -89,25 +90,28 @@ test('turned on at a still view: asked at the frame entry, blended until the lan
 })
 
 for (const field of ['oitSortedPixels', 'oitSortedPixelsEnable'])
-  test(`${field} turned off: the next frame entry gives the view's buffers back, the layers drawn blended`, async () => {
-    const d = await sortingDevice()
-    const start = d.ledger.bytes
-    const { rt, context } = view(d)
-    askOit(rt, d.device)
-    await oitBuffersLanding(rt.gpu)
-    assert.ok(image(rt), 'sorting')
-    assert.ok(d.ledger.bytes > start, 'its buffers held')
-    context[field] = false
-    assert.equal(
-      prepareOit(rt, d.device, {} as GPUCommandEncoder, {} as never, false),
-      undefined,
-      'the layers drawn blended',
-    )
-    askOit(rt, d.device)
-    assert.equal(oitHeld(rt.gpu), false, 'nothing held')
-    destroyRetired(d.device)
-    assert.equal(d.ledger.bytes, start, 'the buffers given back')
-  })
+  // The frame's entry gives them back (`askOit`); so does the draw, for a view drawn inside another image, which asks nothing at an entry.
+  for (const by of ['frame entry', 'draw'])
+    test(`${field} turned off: the next ${by} gives the view's buffers back, the layers drawn blended`, async () => {
+      const d = await sortingDevice()
+      const start = d.ledger.bytes
+      const { rt, context } = view(d)
+      askOit(rt, d.device)
+      await oitBuffersLanding(rt.gpu)
+      assert.ok(image(rt), 'sorting')
+      assert.ok(d.ledger.bytes > start, 'its buffers held')
+      context[field] = false
+      if (by === 'draw')
+        assert.equal(
+          prepareOit(rt, d.device, {} as GPUCommandEncoder, {} as never, false),
+          undefined,
+          'the layers drawn blended',
+        )
+      else askOit(rt, d.device)
+      assert.equal(oitHeld(rt.gpu), false, 'nothing held')
+      destroyRetired(d.device)
+      assert.equal(d.ledger.bytes, start, 'the buffers given back')
+    })
 
 test('turned off then on while the first buffers are in flight: asked anew at once, the old answer lands on nothing — no cause, no grant taken —, the new one draws the view', async () => {
   const d = await sortingDevice()
@@ -173,6 +177,26 @@ test('two views: each gives back its own buffers at its own frame entry, the oth
   } finally {
     for (const rt of [main, side]) disposeOit(d.device, rt.gpu)
   }
+})
+
+test('the packed table keeps the depth rows for an image that sorts alone: none once the project switch is off', async () => {
+  const { device } = fakeDevice()
+  startDepthFold(device)
+  await pipelinesSettled(device)
+  const context: Record<string, unknown> = { oitSortedPixels: true }
+  const rt = {
+    context,
+    run: {},
+    blendState: { filtersDisplay: false },
+    vis: { blendPipelines: { oit: {} } },
+  } as never as WebgpuPagesRuntime
+  assert.equal(sortsFoldedDepth(rt, device), true, 'sorting: the rows kept')
+  context.oitSortedPixels = false
+  assert.equal(
+    sortsFoldedDepth(rt, device),
+    false,
+    'off: the programs in place collect, the image does not',
+  )
 })
 
 test('the fragments kept changed while the view sorts: its buffers given back, the layers blended until the new ones land, no frame held', async () => {
