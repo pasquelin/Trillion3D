@@ -53,7 +53,7 @@ function placedCorners(mesh: Mesh, read: ArrayLike<number>, frame: Float64Array)
 /** The triangles the triangle mesh `mesh` draws (`drawnGroups`), nine numbers each, in the frame
  *  `frame` (a matrix of sixteen) takes its positions to: what a guide of its faces draws, and what
  *  a pick on it meets (`./guidePick.ts`). */
-export function meshTriangles(mesh: Mesh, frame: Float64Array) {
+function meshTriangles(mesh: Mesh, frame: Float64Array) {
   return placedCorners(mesh, drawnGroups(mesh.geometry, 'triangles'), frame)
 }
 

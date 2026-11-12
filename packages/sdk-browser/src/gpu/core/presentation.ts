@@ -84,7 +84,7 @@ function canvasHold(
 /** What writes the image the canvas's own view shows into `into` — the display that holds it, at
  *  its size, and the rectangle of the canvas that view presents at —: false where none holds one.
  *  `into` is the presenter's record, made once: no ask allocates an answer. */
-export type CanvasKeeper = (into: CanvasImage) => boolean
+type CanvasKeeper = (into: CanvasImage) => boolean
 
 /** Unconfigures `context`, once no session follows on a kept canvas (`closeCanvasImage`). */
 function withdraw(canvas: HTMLCanvasElement, context: GPUCanvasContext) {
