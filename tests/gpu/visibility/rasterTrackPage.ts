@@ -10,13 +10,13 @@
 // them, a sheet whose graph pushes its depth through the nearest one; the own-depth proof's tie, the pushed sheet on a sheet of
 // its plane; and a coarse cutout sheet near the camera that the hardware raster draws. The depth buckets are spread over the
 // scene's few metres (the default span starts at ten: every sheet would share the first bucket). Each world is drawn until its cut
-// is at rest, then its targets are read back (`heldTargets`).
+// is at rest, then its targets and the cut its held image shows are read back (`heldTargets`).
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
-import { heldTargets, inWorld, raised } from './ownDepthPage.ts'
+import { heldTargets, inWorld, raised, type CutReading } from './ownDepthPage.ts'
 import { place, pushed, surface } from './ownDepthScene.ts'
 import type { TargetReading } from './readings.ts'
 
@@ -26,9 +26,11 @@ import type { TargetReading } from './readings.ts'
  *  not seeded with the hardware raster's depth (`unseeded`: the seed's kernel writes nothing). */
 export type RasterVariant = 'lot' | 'unordered' | 'readsOpaque' | 'atomicIds' | 'unseeded'
 
-/** What a world read: its targets; how many modules of the software raster its device made, how many rewrites took and the ones
- *  whose step's text a module lacked; how many times a compute pass set the hardware depth's seed; its errors. */
+/** What a world read: its targets and the cut its held image shows; how many modules of the software raster its device made, how
+ *  many rewrites took and the ones whose step's text a module lacked; how many times a compute pass set the hardware depth's seed;
+ *  its errors. */
 export type RasterReading = TargetReading & {
+  cut: CutReading
   modules: number
   rewritten: number
   missing: string[]
@@ -153,8 +155,8 @@ export async function shot(variant: RasterVariant): Promise<RasterReading> {
   try {
     return await inWorld(false, async (world) => {
       populateCutouts(world, variant === 'unordered')
-      const { ids, depth, visibility, size } = await heldTargets(world)
-      return { ids, depth, visibility, size, ...tally, errors: raised.slice(errors) }
+      const { ids, depth, visibility, size, cut } = await heldTargets(world)
+      return { ids, depth, visibility, size, cut, ...tally, errors: raised.slice(errors) }
     })
   } finally {
     rewriting = []
