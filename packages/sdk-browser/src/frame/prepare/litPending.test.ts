@@ -6,7 +6,8 @@ import { createDeferredLighting } from '../../lighting/deferred/deferred.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { holdToonProfile } from '../../lighting/toon/registry.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { settledRt, surface, view } from '../loop/hold.fixture.ts'
+import { settledRt } from '../loop/hold.fixture.ts'
+import { surface, view } from '../loop/deferredHarness.fixture.ts'
 import {
   bounceViewOf,
   directLightResources,

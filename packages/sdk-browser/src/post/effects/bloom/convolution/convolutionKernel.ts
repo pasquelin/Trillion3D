@@ -129,7 +129,8 @@ function transformKernel(
 
 /**
  * THE KERNEL'S TRANSFORM, made at the first image that draws a convolution and kept while nothing
- * it depends on moves (`bloomCacheKernel`; off, it is made again at every image, through the
+ * it depends on moves, made again where the frame that made it was dropped (`createSpectrumSlot`)
+ * (`bloomCacheKernel`; off, it is made again at every image, through the
  * textures and the buffer it kept): the kernel's picture uploaded for each rebuild and given back
  * with the rest of what the rebuild drew through (`prepareKernel`, then `transformKernel`, in one
  * compute pass of the frame's encoder). What the passes need of the kernel — its centre, the haze, the light that stays
@@ -154,7 +155,7 @@ export function createConvolutionKernel(device: GPUDevice) {
       if (cache && held) return slot.answer(false)
       const stats = held ? slot.stats : analyseKernel(image, plan.image[0], plan.support)
       if (!stats.lit) {
-        slot.keep(image, plan, undefined, stats, 0)
+        slot.keep(undefined, image, plan, undefined, stats, 0)
         return slot.answer(true)
       }
       writeKernelUniform(kernelUniform, plan, stats, image)
@@ -168,7 +169,7 @@ export function createConvolutionKernel(device: GPUDevice) {
       pass.end()
       if (cache) transients.release()
       else transients.end()
-      slot.keep(image, plan, buffer, stats, 1)
+      slot.keep(encoder, image, plan, buffer, stats, 1)
       return slot.answer(true)
     },
     /** Bytes of the kernel's transform and of the textures kept for the next rebuild. */

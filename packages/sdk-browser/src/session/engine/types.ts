@@ -182,7 +182,11 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  waited for. A session that cannot trace — opening, lost, disposed — answers `null`. */
   castRay(ray: Ray, filter?: RayFilter, bounds?: RayReach): Promise<EngineHit | null>
   /** Current GPU image, bottom-left origin, read back without stalling a frame: the one the last
-   *  flush read when it is still current. */
+   *  flush read when it is still current, else the image last submitted, a frame dropped since
+   *  included. Never an image no frame composed: targets made again at the canvas's size read the
+   *  image the canvas still shows until one is submitted; at another size, or before any image, one
+   *  is drawn first, `CAPTURE_NOT_READY` if it composes none, as while targets are asked the held
+   *  way. */
   capture(): Promise<Uint8Array>
   /** Stands the main view for a reference capture until its release (`../../frame/reference/referenceStand.ts`): render scale
    *  1, no temporal antialiasing, the hold asking no term owed to a clock, its draws forced, the exposure settled then

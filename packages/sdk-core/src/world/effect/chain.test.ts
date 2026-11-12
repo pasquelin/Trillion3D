@@ -158,7 +158,10 @@ test('motion blur takes its defaults — the reference’s but a lighter amount 
   // buffer's are: the per-object size option is gone.
   assert.equal('perObjectSize' in blur, false)
   assert.throws(() => (blur.amount = Number.NaN), /amount/)
-  assert.throws(() => (blur.cameraMotion = 1 as never), /cameraMotion.*true or false/)
+  assert.throws(
+    () => (blur.cameraMotion = 1 as never),
+    /^TypeError: motionBlur\.cameraMotion: must be a boolean, got 1$/,
+  )
   assert.equal(
     effect.motionBlur({ amount: null, max: undefined }).amount,
     0.05,

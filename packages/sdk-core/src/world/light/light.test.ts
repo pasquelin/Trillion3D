@@ -62,9 +62,9 @@ test('light factories preserve their kinds and explicit zero-valued parameters',
   for (const [kind, create] of Object.entries(light)) {
     assert.equal(create().kind, kind)
     assert.equal(create({ castShadow: true }).castShadow, true)
-    const zero = create({ position: [0, 0, 0], distance: 0, outerConeAngle: 0, intensity: 0 })
+    const zero = create({ position: [0, 0, 0], distance: 0, shadowBias: 0, intensity: 0 })
     assert.equal(zero.distance, 0)
-    assert.equal(zero.outerConeAngle, 0)
+    assert.equal(zero.shadowBias, 0)
     assert.equal(zero.intensity, 0)
     assert.deepEqual(zero.position.toArray(), [0, 0, 0])
   }

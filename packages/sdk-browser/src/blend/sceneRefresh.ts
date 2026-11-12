@@ -17,7 +17,8 @@ import type { BlendGpuItem } from './state.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { sameMatrixFloat32 } from '../../../math/src/matrix/matrixElements.ts'
 import { frontStageOf } from './frontStage.ts'
-import { wantsResponsive } from '../frame/prepare/responsiveTarget.ts'
+import { programsResponsive } from '../frame/prepare/responsiveTarget.ts'
+import { drawnBlendItems } from './drawnItems.ts'
 import { copyFadesOf } from '../frame/render/placementTables.ts'
 
 /**
@@ -68,13 +69,20 @@ export function refreshBlendScene(
   writeBlendRecords(rt, device.queue, buffer)
   refreshBlendPlan(blendState)
   // A blending or a responsiveness written on a surface starts its compile here, off the frame
-  // (`reach.ts`).
-  vis.blendPipelines?.reach({
+  // (`reach.ts`), for every item the pass holds (`programsResponsive`): the frames wait for it
+  // where an item is drawn; while none is — every one a class move retired —, none waits, as for a
+  // layer about to join (`prepare`), and the move back finds it made.
+  const programs = vis.blendPipelines
+  if (!programs) return
+  const widening = {
     variants: blendState.planVariants,
-    responsive: wantsResponsive(rt),
+    responsive: programsResponsive(rt),
+    refracts: false,
     chromatic: blendState.chromatic,
     filtered: blendState.filtersDisplay,
-  })
+  }
+  if (drawnBlendItems(blendState) > 0) programs.reach(widening)
+  else void programs.prepare(widening)
 }
 
 /** The copies' fade groups the records carry the words of: none while the session draws no copy, or

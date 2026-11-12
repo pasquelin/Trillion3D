@@ -14,6 +14,8 @@ import { disposeWebgpuPages } from '../io/metrics.ts'
 import { renderAllocation } from '../scale/renderScaleOption.ts'
 import { refusing } from './refusing.fixture.ts'
 import { frameTargetsAwaited } from './targetGrant.ts'
+import { asideTargets, swapAsideTargets } from './targetsAside.ts'
+import { shownDisplay } from '../io/displayRead.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { appendWebgpuTexture } from '../io/appendTexture.ts'
@@ -106,6 +108,28 @@ test('a scale change with targets in place is made aside: never held, old ones f
     assert.ok(s.live(HDR).some((texture) => (texture as unknown) === s.rt.gpu.hdrTexture))
     assert.equal(s.rt.gpu.temporal, temporal)
     assert.deepEqual(s.live(HISTORY), history, 'the same history, at the same display size')
+  } finally {
+    await s.dispose()
+  }
+})
+
+// The display in place holds the image the canvas shows: swapped out, it is kept and read in the
+// place of the display swapped in, which holds none until an image composed for it is submitted
+// (`displaySubmitted`); then it goes.
+test('the display swapped out is read until a frame composed into the targets swapped in is submitted, then goes', async () => {
+  const s = await session()
+  try {
+    const before = s.rt.gpu.displayTexture!
+    s.rt.views.main.scale.set({ min: 0.5, max: 0.75 })
+    renderWebgpuPages(s.rt, camera())
+    await asideTargets(s.rt)?.done
+    assert.equal(swapAsideTargets(s.rt, s.gpu.device), true, 'swapped in before any frame')
+    assert.notEqual(s.rt.gpu.displayTexture, before)
+    assert.equal(shownDisplay(s.rt), before, 'read in the place of the display that holds none')
+    assert.equal(s.gpu.destroyed.includes(before), false)
+    await s.frames(1)
+    assert.equal(s.rt.gpu.shownDisplay, undefined)
+    assert.ok(s.gpu.destroyed.includes(before), 'gone once a frame composed into the new ones')
   } finally {
     await s.dispose()
   }

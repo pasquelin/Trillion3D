@@ -32,17 +32,12 @@ export interface LightSourceParameters {
   sourceTexture?: Texture | null
 }
 
-/** `id` as a profile: a profile read — the one a read profile's id names, which the light then holds —, a profile's id, or none. */
-function profileOf(light: Light, id: unknown): string | LightProfile | undefined {
+/** `id` as a profile: a profile read — the one a read profile's id names, which the light then holds —, a profile's id, or none. Checked
+ *  already, by the check of the field (`LIGHT_PROFILE_RULES`: an id of at least one character). */
+function profileOf(id: unknown): string | LightProfile | undefined {
   if (id === null || id === undefined) return undefined
   if ((id as LightProfile).isLightProfile === true) return id as LightProfile
-  if (typeof id !== 'string' || !id)
-    throw new EngineError(
-      'INVALID_SCENE_LIGHT',
-      `${light.name || 'light'}: iesProfile expects a light profile or a profile id`,
-      { iesProfile: id },
-    )
-  return readProfile(id) ?? id
+  return readProfile(id as string) ?? (id as string)
 }
 
 function holdProfile(light: Light, id: string | LightProfile | undefined) {
@@ -85,7 +80,7 @@ export function hearPicture(light: Light, on: boolean) {
 
 /** Takes the profile, its switch and the picture `p` names. */
 export function takeSource(light: Light, p: LightSourceParameters) {
-  holdProfile(light, profileOf(light, p.iesProfile))
+  holdProfile(light, profileOf(p.iesProfile))
   useIesBrightness.take(light, p.useIesBrightness)
   holdPicture(light, p.sourceTexture)
 }
@@ -109,7 +104,7 @@ export const wornProfileId = (light: Light) => (idOf(PROFILES.get(light)) ?? nul
 /** `light` wears `profile`, a profile read or a profile's id, none for `null`, and the world hears it at once; the profile it wears
  *  written again — a read profile's id among them, which names it — changes nothing. */
 export function wearProfile(light: Light, profile: unknown) {
-  const worn = profileOf(light, profile)
+  const worn = profileOf(profile)
   if (worn === PROFILES.get(light)) return
   holdProfile(light, worn)
   lightChanged(light)

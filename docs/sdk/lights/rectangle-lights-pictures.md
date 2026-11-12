@@ -67,7 +67,9 @@ world.addLight({ id: 'box', kind: 'rect', position: [0, 3, 0], direction: [0, -1
 ```
 
 `transmission` (`false`): light shines through subsurface-profile surfaces it shadows; `movable`
-shadow-casting only. Non-boolean: `INVALID_SCENE_LIGHT`.
+shadow-casting only. Non-boolean: on a light, the `TypeError` of `Fields.set`
+(`light.transmission: must be a boolean, ...`), written or given to its maker; declared,
+`INVALID_SCENE_LIGHT`.
 
 ```js
 const lamp = light.point({
@@ -83,7 +85,9 @@ lamp.transmission = true // the profile surfaces it shadows glow where its light
 Declared: `addLight({ ..., mobility: 'movable', transmission: true })`.
 
 `mobility`: `'static'` (baked; no dynamic shadow), `'stationary'` (**default**; colour and intensity
-may change) or `'movable'`. Other: `INVALID_SCENE_LIGHT`. Read by the volumetric lightmap
+may change) or `'movable'`. Other: on a light, the `TypeError` of `Fields.set`
+(`light.mobility: must be one of ...`), written or given to its maker; declared,
+`INVALID_SCENE_LIGHT`. Read by the volumetric lightmap
 (`mobilityOf(light)`, `scene/light/fields.ts`).
 
 ```js
@@ -154,7 +158,9 @@ world.addLight({
 Forward light (volumetric fog, clouds' shade on translucent surfaces,
 [ENGINE.md](../../engine/transparent-surfaces.md#transparent-surfaces)) = the directional light of
 highest `forwardShadingPriority` (whole, at least `0`, default `0`); ties: greatest colour times
-intensity, then first added. Invalid or non-directional: `INVALID_SCENE_LIGHT`. The sky's sun part
+intensity, then first added. Invalid: on a light, the `TypeError` of `Fields.set`
+(`light.forwardShadingPriority: ...`), written or given to its maker; declared, invalid or
+non-directional: `INVALID_SCENE_LIGHT`. The sky's sun part
 takes it.
 
 ```js

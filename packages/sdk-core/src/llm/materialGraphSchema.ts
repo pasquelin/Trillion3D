@@ -15,7 +15,8 @@ export interface MaterialNodeSchema {
   readonly props: Readonly<Record<string, NodeProp>>
   /** Its outputs by rank, each the components it picks: `''` the whole value, else their letters
    *  (`'rgb'`, `'r'`); a constant's follow its width (one output for one number, else the whole
-   *  value then each component, and `'rgb'` for four). */
+   *  value then each component, and `'rgb'` for four); a vector parameter's are fixed, each read from
+   *  its slot of four — `channel` and `componentMask` refuse one past the numbers it holds. */
   readonly outputs: readonly string[]
   /** What it gives: the documentation of the call that adds it (`MaterialGraph`). */
   readonly description: string

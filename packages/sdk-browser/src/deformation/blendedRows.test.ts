@@ -88,3 +88,11 @@ test('rows written again name what the spans name now', () => {
   writeDeformedEntries(held, table, state, session)
   assert.equal(held.count, 0)
 })
+
+test('an item a class move retired takes no row: no pass draws it, so nothing deforms it', () => {
+  const held = createDeformedEntries()
+  const { table, state, session } = blended()
+  state.blendGpu[0].retired = true
+  writeDeformedEntries(held, table, state, session)
+  assert.equal(held.count, 0, 'the one item with results of its own retired: no row')
+})

@@ -1,9 +1,8 @@
 import { Material } from './material.ts'
 import type { MaterialParameters } from './materialParameters.ts'
-import { DEFAULT_IOR, DEFAULT_SHININESS } from './defaults.ts'
 import { MaterialGraph } from './graph/api.ts'
 import type { MaterialDomain } from '../../contracts/volumeMaterial.ts'
-import { POST_PROCESS_DEFAULTS, POST_PROCESS_MATERIAL_KIND } from './postProcessMaterial.ts'
+import { POST_PROCESS_MATERIAL_KIND } from './postProcessMaterial.ts'
 import { MaterialFunction } from './graph/functions.ts'
 import { ParameterCollection, type CollectionValue } from './graph/collections.ts'
 import { GraphInstance } from './graph/instance.ts'
@@ -11,30 +10,34 @@ import type { ParameterValue } from './graph/graph.ts'
 import { materialInstance, type MaterialInstance } from './materialInstance.ts'
 import { DECAL_MATERIAL_KIND } from './decalMaterial.ts'
 
-/** A member building one kind, with the values that kind starts from. */
-const kind =
-  (name: string, defaults: Partial<MaterialParameters> = {}) =>
-  (parameters?: MaterialParameters) =>
-    new Material(name, parameters, defaults)
+/** A member building materials of `kind`, each starting from the values of its kind
+ *  (`materialKinds.ts`, which the material reads). */
+const kind = (name: string) => (parameters?: MaterialParameters) => new Material(name, parameters)
 
 /**
  * The `material` family: the matter alone. Every kind is lit by the engine's one surface model;
  * a kind is the values it starts from, and the family its name gives it in that model — unlit,
  * diffuse, a view of normals, matcap or depth (`surfaceModel.ts`); the toon kind is a standard surface of the toon shading model.
+ * Each member checks the parameters it is given that are fields as a write by name checks them
+ * (`Fields.set`), and refuses one with its `TypeError` before it makes anything
+ * (`material.meshStandard({ roughness: NaN })`: `material.roughness: must be a finite number, got
+ * NaN`), as a typed write of the field is refused (`m.roughness = NaN`); a parameter of none
+ * (`undefined`, `null`) is the field's default for the kind (`Fields.defaultOf`). A copy
+ * (`clone`) takes what its material holds as it is.
  */
 export const material = {
   /** The usual material: a colour, how metallic it is and how rough it is. */
   meshStandard: kind('meshStandard'),
   /** The standard material plus glass, varnish and sheen. */
-  meshPhysical: kind('meshPhysical', { ior: DEFAULT_IOR, thickness: 0, transmission: 0 }),
+  meshPhysical: kind('meshPhysical'),
   /** A flat colour that ignores every light. */
   meshBasic: kind('meshBasic'),
   /** A shiny plastic look, with a bright spot where light bounces. */
-  meshPhong: kind('meshPhong', { shininess: DEFAULT_SHININESS }),
+  meshPhong: kind('meshPhong'),
   /** A matte look, like chalk or paper. */
   meshLambert: kind('meshLambert'),
   /** A cartoon look, lit in a few flat bands: the toon shading model, whose bands are the ramps of its `toonProfile`. */
-  meshToon: kind('meshToon', { shadingModel: 'toon' }),
+  meshToon: kind('meshToon'),
   /** Colours each point by the way its surface faces. */
   meshNormal: kind('meshNormal'),
   /** Lit by a picture of a lit ball instead of the scene's lights. */
@@ -43,15 +46,15 @@ export const material = {
    *  `camera.far`, a straight ramp between. */
   meshDepth: kind('meshDepth'),
   /** Draws each vertex as a dot. */
-  points: kind('points', { size: 1, sizeAttenuation: true }),
+  points: kind('points'),
   /** Draws lines in one colour. */
-  line: kind('line', { linewidth: 1 }),
+  line: kind('line'),
   /** Draws dashed lines: `dashSize` drawn, then `gapSize` left empty, along the line. */
-  lineDashed: kind('lineDashed', { linewidth: 1, dashSize: 3, gapSize: 1, scale: 1 }),
+  lineDashed: kind('lineDashed'),
   /** A flat picture that always faces the camera (`object.sprite`), see-through where its
    *  picture is, turned in the image by `rotation` and smaller with distance unless
    *  `sizeAttenuation` is false. */
-  sprite: kind('sprite', { rotation: 0, sizeAttenuation: true, transparent: true }),
+  sprite: kind('sprite'),
   /**
    * A material of the volume domain: its mesh is drawn as no surface; the box it fills (its
    * geometry's bounds, placed by its pose) is voxelised into the fog's volume, where it adds
@@ -59,7 +62,7 @@ export const material = {
    * `emissiveIntensity` of light, per metre. It needs the scene's fog to have a volume
    * (the sky module's `heightFog.volumetric`).
    */
-  volume: kind('volume', { albedo: 0xffffff, extinction: 0, emissiveOnly: false }),
+  volume: kind('volume'),
   /**
    * A material of the light function domain: what a light that wears it (`light.lightFunction`)
    * multiplies its colour by, at each point its projection maps to a coordinate of the material.
@@ -69,7 +72,7 @@ export const material = {
    * and no depth, so it is drawn once into an atlas slot. A mesh that wears it is drawn with the
    * default material, as the material a domain cannot draw falls back to.
    */
-  lightFunction: kind('lightFunction', { emissive: 0xffffff }),
+  lightFunction: kind('lightFunction'),
   /**
    * A material of the post-process domain: a graph evaluated at every pixel of the image by a full-screen pass, its
    * `emissive` output the colour the pixel takes (its `opacity` output the alpha, where `blendableOutputAlpha` is on).
@@ -79,7 +82,7 @@ export const material = {
    * `enableStencilTest` it draws only the pixels whose custom stencil passes `stencilCompare` against `stencilRefValue`.
    * A mesh that wears it is drawn with the default material.
    */
-  postProcess: kind(POST_PROCESS_MATERIAL_KIND, { ...POST_PROCESS_DEFAULTS }),
+  postProcess: kind(POST_PROCESS_MATERIAL_KIND),
   /**
    * A material of the decal domain (Unreal's deferred decal): its mesh draws no surface; the box of
    * its geometry, placed by its pose, is projected along its `-z` onto the opaque surfaces inside
@@ -90,7 +93,7 @@ export const material = {
    * already multiplied by the opacity and no normal. It costs only the pixels its box covers on
    * the screen, and nothing in a scene without one.
    */
-  deferredDecal: kind(DECAL_MATERIAL_KIND, { transparent: true }),
+  deferredDecal: kind(DECAL_MATERIAL_KIND),
   /**
    * A new, empty material graph for `domain` — `'surface'`, `'lightFunction'`, `'volume'`,
    * `'postProcess'` or `'deferredDecal'` —: nodes wired into the outputs the domain reads, compiled
@@ -127,7 +130,7 @@ export const material = {
   parameterCollection: (name: string, values?: Readonly<Record<string, CollectionValue>>) =>
     new ParameterCollection(name, values),
   /** Invisible, except where shadows fall on it. */
-  shadow: kind('shadow', { color: 0x000000, transparent: true, opacity: 0.5 }),
+  shadow: kind('shadow'),
   /**
    * A material that holds shader code for the page's own use. The engine runs no shader code a
    * page writes: a mesh wearing it is drawn with the default standard surface, and `scene.toJSON`

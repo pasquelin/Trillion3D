@@ -11,6 +11,7 @@ import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { filterPrograms } from '../filters/filterPrograms.ts'
 import { askExposurePrograms, meterPrograms } from './meterPrograms.ts'
 import { beginPreExposure } from './pre.ts'
+import { commitSubmitted } from '../../gpu/core/frameRetire.ts'
 
 /** A lit view as the exposure reads it: its settings over the defaults, its scene's exposure, the
  *  world's clock when it has one, the image clocks `takeGraphClocks` fills each image. */
@@ -39,23 +40,37 @@ export function viewOf(
   } as unknown as WebgpuPagesRuntime
 }
 
-/** One image of the view at wall time `wall` ms: the clocks taken as the frame takes them, the
- *  pre-exposure begun, the exposure encoded. */
-export function image(
+/** What an image of the view is drawn from: its size, the image metered and the scene's chain —
+ *  `null` for none, an image the meter measures nothing of. */
+export type ImageParts = { size?: number[]; view?: GPUTextureView; scene?: SceneChain | null }
+
+/** One image of the view at wall time `wall` ms encoded into `encoder`: the clocks taken as the
+ *  frame takes them, the pre-exposure begun, the exposure encoded. */
+export function encodedImage(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
+  encoder: GPUCommandEncoder,
   wall: number,
   {
     size = [1920, 1080],
     view = {} as GPUTextureView,
     scene = { need: () => undefined, view: () => ({}) } as unknown as SceneChain,
-  } = {},
+  }: ImageParts = {},
 ) {
-  const encoder = device.createCommandEncoder()
   takeGraphClocks(rt.run.graphClocks, rt.context.worldClock, wall)
-  const pre = beginPreExposure(rt)
+  const pre = beginPreExposure(rt, encoder)
   const settings = resolveSettings(EXPOSURE_RULES, rt.context)
-  encodeExposure(rt, device, encoder, scene, view, size, false, settings, pre)
+  encodeExposure(rt, device, encoder, scene ?? undefined, view, size, false, settings, pre)
+  return pre
+}
+
+/** One image of the view at wall time `wall` ms (`encodedImage`), submitted: what it encoded runs
+ *  and what it recorded is the meter's (`commitOnSubmit`). */
+export function image(rt: WebgpuPagesRuntime, device: GPUDevice, wall: number, parts?: ImageParts) {
+  const encoder = device.createCommandEncoder()
+  const pre = encodedImage(rt, device, encoder, wall, parts)
+  device.queue.submit([encoder.finish()])
+  commitSubmitted(encoder)
   return pre
 }
 
@@ -71,8 +86,10 @@ export function metersOf(buffers: { size: number; data: Uint8Array }[]) {
   }
 }
 
-export async function readyDevice() {
-  const made = fakeDevice()
+/** A fake device with the meter's programs and the filters it reads compiled; `deferred`, it runs
+ *  the commands of an encoder when it is submitted, none of one dropped. */
+export async function readyDevice({ deferred = false } = {}) {
+  const made = fakeDevice({ deferred })
   askExposurePrograms(made.device, true)
   const programs = meterPrograms(made.device)
   await Promise.all(

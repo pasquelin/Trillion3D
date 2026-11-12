@@ -13,8 +13,8 @@ test('mobility is unset by default, one of three values, and refuses any other',
     crate.mobility = value
     assert.equal(crate.mobility, value)
   }
-  assert.throws(() => (crate.mobility = 'fixed' as never), RangeError)
-  assert.throws(() => (crate.mobility = true as never), RangeError)
+  assert.throws(() => (crate.mobility = 'fixed' as never), TypeError)
+  assert.throws(() => (crate.mobility = true as never), TypeError)
   assert.equal(crate.mobility, 'movable', 'a refused value changes nothing')
   crate.mobility = undefined
   assert.equal(crate.mobility, undefined, 'unset gives back the object’s own')
