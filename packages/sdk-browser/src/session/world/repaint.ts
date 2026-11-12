@@ -11,6 +11,8 @@ import {
 import { Color } from '../../../../sdk-core/src/world/math/color.ts'
 import { Vector2 } from '../../../../sdk-core/src/world/math/vector2.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
+import type { ParameterValue } from '../../../../sdk-core/src/world/material/graph/graph.ts'
+import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import { GraphInstance } from '../../../../sdk-core/src/world/material/graph/instance.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { alphaModeOf } from '../../../../sdk-core/src/contracts/material.ts'
@@ -147,17 +149,28 @@ export function dropsGraphValues(into: Material, from: Material) {
   return true
 }
 
+/** A parameter's numbers, as opposed to a number or a texture. */
+const isVector = (value: unknown): value is readonly number[] =>
+  typeof value === 'object' && value !== null && !(value as Partial<Texture>).isTexture
+
+/** Whether a parameter value written holds what the entry holds: a number or a texture itself, a
+ *  vector by its numbers. A vector the entry holds as the page's own array — one the page may have
+ *  written in place — is never known to hold them: the entry keeps a copy once written. */
+const sameParameter = (held: ParameterValue | undefined, value: ParameterValue) =>
+  isVector(value) ? held !== value && isVector(held) && sameValues(held, value) : held === value
+
 /** The values written to the parameters of `from`'s graph, written to the graph `into` holds: its
  *  program is the same (`materialKey`), its numbers may not be; those `from`'s holds no more dropped
- *  from it, as `dropsGraphValues` found they can be. Whether one was written or dropped. */
+ *  from it, as `dropsGraphValues` found they can be. A value it holds already — a vector by its
+ *  numbers — is no write. Whether one was written or dropped. */
 export function writeGraphValues(into: Material, from: Material) {
   const target = into.graph
   let wrote = false
   if (!target) return wrote
   const source = from.graph?.values
   for (const [name, value] of source ?? [])
-    if (target.values.get(name) !== value) {
-      target.set(name, value)
+    if (!sameParameter(target.values.get(name), value)) {
+      target.set(name, isVector(value) ? Array.from(value) : value)
       wrote = true
     }
   if (target instanceof GraphInstance)
