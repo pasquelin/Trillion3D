@@ -2,7 +2,8 @@
 // once by name and left out, the rest growing on, no frame throwing — any other throw thrown on, no
 // variety told left out —; a new density, a drop and a dispose let every copy go at once, those
 // standing and the outgrown ones waiting, each destroyed once, copies the page destroyed itself
-// never again; a variety of no reach or no density has no piece.
+// never again — their piece grown again made anew, never written into them —; a variety of no
+// reach or no density has no piece.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadedModel, meshLinks } from '../../session/world/models/models.fixture.ts'
@@ -80,6 +81,25 @@ test('copies the page destroyed itself are let go with their piece, never destro
   paint(1)
   settle(step)
   assert.deepEqual([node.children.length, leftOut.length], [0, 1])
+})
+
+test('copies the page destroyed itself are made anew when their piece grows again, never written', () => {
+  const { node, step, paint } = narrow()
+  settle(step)
+  // The first component's copies, the nearest grown, destroyed by the page; then it is written.
+  const nearest = node.children[0] as ModelInstances
+  nearest.destroy()
+  paint(1)
+  settle(step)
+  const copies = node.children as ModelInstances[]
+  assert.equal(copies.length, 2, 'its piece grown again beside the other')
+  assert.deepEqual(
+    copies.map((one) => [one._alive, one.count]),
+    [
+      [true, 64],
+      [true, 64],
+    ],
+  )
 })
 
 /** A narrow field whose first piece, outgrown, waits for its successor, which no image draws yet;
