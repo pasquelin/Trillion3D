@@ -25,7 +25,7 @@ import {
   PROBE_PIXEL_BINDINGS,
   bindingTable,
 } from './screenProbeLayout.ts'
-import { spVectors } from './vectorsWgsl.ts'
+import { STILL_PAST_WGSL, spVectors } from './vectorsWgsl.ts'
 
 /** The rays' bindings: the probes' records and pixels, the last image's probes and their filtered radiance, the probes'
  *  coefficients of the pixels' directions, the ray words written, the cascades and the radiance cache's maps the far light is
@@ -57,14 +57,15 @@ const B = RAYS_BINDINGS.at
 /**
  * THE LIGHTING'S SHARE OF A PROBE'S DIRECTIONS: where the light is, the importance sampling's second half (`spLightLuminance`).
  * Its light comes from the last image, where there is one: the filtered radiance of the four probes round where the probe was
- * (`spHistoryLighting`: where its surface stood, by the camera's motion and its own (`spMotionOf`), none where that is off the last image, whose edge counts as in it; the last image's probes, those on its plane, `exp2(scale · (distance / depth)²)` over
+ * (`spHistoryLighting`: where its surface stood, by its own motion (`spMotionOf`) or, still, the camera's alone, the change of sub-pixel jitter between the two images
+ * taken out (`stillPast`), none where that is off the last image, whose edge counts as in it; the last image's probes, those on its plane, `exp2(scale · (distance / depth)²)` over
  * `importanceHistoryMinWeight`), the share the last image does not give — one minus a quarter of the probes that did — from the
  * radiance cache through the direction (`spCacheSample`, the cone of the probe's rays one texel of its octahedron); where the cache covers no
  * point of the probe or is not read, one. A direction's luminance is that light's.
  */
 const SP_LIGHTING = wgslBlock(
   'SP_LIGHTING',
-  [ndcToPixel, luminance],
+  [ndcToPixel, luminance, STILL_PAST_WGSL],
   `const SP_HISTORY_MIN_WEIGHT_PROBE:f32=${SCREEN_PROBE_CONSTANTS.importanceHistoryMinWeight};
 const SP_HISTORY_PLANE_SCALE:f32=${SCREEN_PROBE_CONSTANTS.depthWeightScale};
 @group(0) @binding(${B.historyInfo}) var historyInfo:texture_2d<f32>;
@@ -76,7 +77,7 @@ fn spHistoryLighting(P:vec3f,N:vec3f,depth:f32,pixel:vec2u,t:vec2u)->vec4f{
  let clip=reflectionView.radianceViewProj*vec4f(P,1.0);
  let size=reflectionView.radiance.xy;
  if(clip.w<=0.0){return out;}
- let px=ndcToPixel(spMotionOf(vec2i(pixel),P,clip.xy/clip.w).ndc,size);
+ let px=ndcToPixel(spMotionOf(vec2i(pixel),P,stillPast(clip)).ndc,size);
  if(any(px<vec2f(0.0))||any(px>size)){return out;}
  let at=(px-vec2f(0.5)-vec2f(spTileJitter(sp.mode.y)))/f32(sp.size.z);
  var radiance=vec3f(0.0);

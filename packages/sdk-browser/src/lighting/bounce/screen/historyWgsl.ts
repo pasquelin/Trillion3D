@@ -1,7 +1,7 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { ndcToPixel } from '../../../../../math/src/wgsl/projection.ts'
 import { SCREEN_PROBE_CONSTANTS } from '../../../../../sdk-core/src/bounce/screenProbeLevels.ts'
-import { spVectors } from './vectorsWgsl.ts'
+import { STILL_PAST_WGSL, spVectors } from './vectorsWgsl.ts'
 
 /**
  * THE BENT NORMAL as the screen probes keep it (`spBentPack`, `spBentUnpack`): the direction of the open sky a pixel sees times
@@ -90,7 +90,9 @@ fn spDeviceGap(kept:f32,expected:vec4f)->f32{
  * WHERE A POINT WAS IN THE LAST IMAGE, and what that image kept there (`depthIn`, at `depth`: the pixels' depths; `shadingIn`, at `shading`: their normals and frames,
  * `SP_SHADING_WGSL`). `spReproject` takes the surface of `pixel`, at the world point `P` of normal `N`, that has backface diffuse light
  * where `foliage`, to where it stood in the last lit image: the device
- * position the camera's motion and its own put it at (`spMotionOf`), the depth it is expected at that of `P` through the view-projection
+ * position its own motion put it at (`spMotionOf`) or, still, the pixel it is seen at where the camera's motion alone carries it, the change
+ * of sub-pixel jitter between the two images taken out (`stillPast`: a still view reads its history texel for texel, never resampled
+ * where the jitter moved it), the depth it is expected at that of `P` through the view-projection
  * that image was drawn with (`radianceViewProj`), turned from device depth to the view's depth as the depths the image kept are, and
  * names the four texels round it with the weight each deserves: bilinear, and nil where the texel's own depth is not the expected one within
  * the threshold — `sp.scene.y`, `sp.scene.w` for a pixel with backface diffuse light — of it times a share from a half to one and a half by `noise`,
@@ -102,7 +104,13 @@ fn spDeviceGap(kept:f32,expected:vec4f)->f32{
 export const spHistory = (shading: number, depth: number, vectors: number) =>
   wgslBlock(
     `spHistory(${shading}, ${depth}, ${vectors})`,
-    [spHistoryShading(shading), spHistoryDepth(depth), spVectors(vectors), ndcToPixel],
+    [
+      spHistoryShading(shading),
+      spHistoryDepth(depth),
+      spVectors(vectors),
+      STILL_PAST_WGSL,
+      ndcToPixel,
+    ],
     `const SP_HISTORY_MIN_WEIGHT:f32=${SCREEN_PROBE_CONSTANTS.historyMinWeight};
 /** The four texels of the last image round a point (\`texel\` the first, then +x, +y, both), their weights and their
  *  frames codes. */
@@ -112,7 +120,7 @@ fn spReproject(pixel:vec2u,P:vec3f,N:vec3f,foliage:bool,noise:f32)->SpHistory{
  var out=SpHistory(vec2i(0),vec4f(0.0),array<u32,4>());
  let size=reflectionView.radiance.xy;
  if(clip.w<=0.0||!spFlag(SP_FLAG_TEMPORAL)){return out;}
- let motion=spMotionOf(vec2i(pixel),P,clip.xy/clip.w);
+ let motion=spMotionOf(vec2i(pixel),P,stillPast(clip));
  // The depth the last image kept the point at: where it stood then (\`before\`, a moving surface's last place), its device depth
  // turned to the view's, as the depths the image kept are. A surface that did not move by itself stood where it is.
  let stood=spStoodClip(motion,P,clip);
