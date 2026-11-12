@@ -83,8 +83,8 @@ export function compareRounds(a: readonly BenchPlay[], b: readonly BenchPlay[], 
       const [numbersA, numbersB] = [of(a), of(b)]
       const [timesA, timesB] = [numbersA.map(roundMs), numbersB.map(roundMs)]
       // The rounds `compare` reads: a time on both sides.
-      const read = timesA.filter((time, k) => Number.isFinite(time) && Number.isFinite(timesB[k]))
-        .length
+      const both = (time: number, k: number) => Number.isFinite(time) && Number.isFinite(timesB[k])
+      const read = timesA.filter(both).length
       const held: [number, number] = [heldPlays(numbersA), heldPlays(numbersB)]
       try {
         return { name: segment.name, read, held, ...compare(timesA, timesB, least) }
