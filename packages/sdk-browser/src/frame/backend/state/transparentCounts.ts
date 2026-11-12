@@ -10,8 +10,8 @@ export const transparentCounts = ({
   run,
 }: Pick<WebgpuPagesRuntime, 'blendState' | 'run'>) => ({
   candidates: drawnBlendItems(blendState),
-  // The scene's list is the draw list (`visibleBlend`), every item of the session in it.
-  visibleMeshes: blendState.visibleBlend.length - blendState.retiredItems,
+  // The scene's list is the draw list (`visibleBlend`), every item of the session in it: those drawn.
+  visibleMeshes: drawnBlendItems(blendState),
   frustumRejected: run.blendFrustumRejected,
   drawCalls: run.blendDrawCalls,
   submittedTriangles: run.blendSubmittedTriangles,
