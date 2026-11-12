@@ -3,11 +3,12 @@
 // and kept a disposed world for as long; it ends with the world. A world refused as it is made
 // takes nothing: its share of the engine's one device (`sharedDevice.ts`) kept the device past the
 // last world's disposal, for good; its hearing of the families' refusals kept the world; an `auto`
-// world refused for a group's level ran the hardware benchmark all the same.
+// world refused for a group's level ran the hardware benchmark all the same; one refused for its
+// `'pawn'` controls had started its physics, whose session opened on a world nobody held.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
-import { familyRefusals } from '../host/families.ts'
+import { families, familyRefusals } from '../host/families.ts'
 import { createWorld } from './world.ts'
 
 /** A canvas in no document, and a page's device that is never lost: no session opens on them, as
@@ -101,4 +102,15 @@ test('a world refused as it is made holds nothing: refused before its device is 
     await turns()
     assert.equal(asked.adapters, adapters, 'the device asked anew: no world kept it')
   }
+})
+
+test("a world refused for its 'pawn' controls, none in hand before it exists, asks no device and starts no physics", async (t) => {
+  const asked = countedGpu(t)
+  // Its physics started, a session would open on a world nobody holds, never disposed.
+  const physics = t.mock.method(families.physics, 'load', () => new Promise(() => {}))
+  const make = () => createWorld(canvas(), { interactive: false, controls: 'pawn', physics: true })
+  assert.throws(make, { code: 'NO_PAWN' })
+  await turns()
+  assert.deepEqual(asked, { reads: 0, adapters: 0 }, 'refused before its device is asked')
+  assert.equal(physics.mock.callCount(), 0, 'and before its physics starts')
 })
