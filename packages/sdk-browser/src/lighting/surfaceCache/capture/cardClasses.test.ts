@@ -1,8 +1,8 @@
 // The capture of the cards shades once the twins of the classes it shades with landed — those its
 // views carry and every one the census counts —, each swapped in (`cardClassesCompiled`): asked
 // before the session's first image, which waits for them; started after it, no frame held, a
-// barrier waiting for them, their landing drawing the view again. Read again only once the class
-// set, the census or the views' classes moved.
+// barrier waiting for them, their landing drawing the view again. One the device refused counts as
+// landed. Read again only once the class set, the census or the views' classes moved.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cardClassesCompiled } from './cardClasses.ts'
@@ -45,6 +45,24 @@ test('before the first image the twins are asked: the image waits for them, as f
   assert.equal(pipelinesCompiling(device), true, 'the image waits for them')
   await land()
   assert.equal(landed(), true)
+})
+
+test('a twin the device refused counts as landed: the capture shades without it, never waits on it', async () => {
+  const { rt, device, land, cards } = await session([5, 9])
+  noteFirstImage(device)
+  const refused = {
+    ready: false,
+    pending: false,
+    ask: (): unknown => refused,
+    start: (): unknown => refused,
+    prepare: () => Promise.reject(new Error('refused')),
+  }
+  const of = cards.of.bind(cards)
+  cards.of = (key) => (key === 9 ? (refused as never) : of(key))
+  const landed = cardClassesCompiled(rt, device)
+  assert.equal(landed(), false, 'class 5 compiles')
+  await land()
+  assert.equal(landed(), true, 'class 9 refused: no wait on it')
 })
 
 test('a frame whose classes stand walks none; a class the census or the views count anew is waited on', async () => {
