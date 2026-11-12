@@ -127,6 +127,25 @@ export function createSunBlocks(sources: SunSources) {
       return true
     },
     reads,
+    ...lightEvents(hold, forward, tints, settle, reads),
+    /** The environment was set: the atmosphere follows where it is or was the sun's, the fog's sun
+     *  always. */
+    environmentChanged: settle,
+  }
+}
+
+/** A light the store added, changed or removed, as the sun's blocks follow it (`createSunBlocks`):
+ *  the lights held for the air (`hold`) and the forward readers' directional light (`forward`)
+ *  told, both blocks written again (`settle`) where a directional light changed or a light moved
+ *  into a tinted slot; each says whether a capture of the sky reads the light (`reads`). */
+function lightEvents(
+  hold: ReturnType<typeof createSunHold>,
+  forward: ReturnType<typeof createForwardHeader>,
+  tints: { readonly any: boolean },
+  settle: () => void,
+  reads: (id: string) => boolean,
+) {
+  return {
     /** A light was added, held in the store: whether a capture of the sky reads it (`reads`). */
     added(light: SceneLight) {
       hold.added(light)
@@ -159,8 +178,5 @@ export function createSunBlocks(sources: SunSources) {
       if (light.kind === 'directional' || tints.any) settle()
       return read
     },
-    /** The environment was set: the atmosphere follows where it is or was the sun's, the fog's sun
-     *  always. */
-    environmentChanged: settle,
   }
 }

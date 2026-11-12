@@ -23,6 +23,26 @@ function crate(world: Awaited<ReturnType<typeof liveOptions>>) {
   return mesh
 }
 
+/** Two crates made by a frame of `world`, `a` listening to its pairs with `b`, what it hears
+ *  written down (`heard`); `meet()` a tick in which `a`'s body, as it stands, begins to touch
+ *  `b`'s. */
+function listeningPair(world: Awaited<ReturnType<typeof liveOptions>>) {
+  const { physics } = world
+  const [a, b] = [crate(world), crate(world)]
+  const heard: string[] = []
+  a.physics!.on('enter', ({ other }) => heard.push(`enter ${other === b}`))
+  a.physics!.on('leave', ({ other, impulse }) => heard.push(`leave ${other === b} ${impulse}`))
+  world.frame(1 / 60)
+  const session = physics.session()!
+  const meet = () => {
+    const words = new Uint32Array(resultWords(physics.budget))
+    const pair = [EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)]
+    words.set(pair, eventsAt(physics.budget))
+    world.workers[0].onmessage({ data: { ...idleTick, buffer: words.buffer, events: 1 } })
+  }
+  return { a, heard, session, meet }
+}
+
 test('a session opened again on new envelopes takes on the steps asked of the paused world and the water’s time', async () => {
   const world = await liveOptions({ budget: { bodies: 8 } })
   try {
@@ -50,17 +70,8 @@ test('every contact pair a listener heard open is told leave before its session 
   const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
   try {
     const { physics } = world
-    const [a, b] = [crate(world), crate(world)]
-    const heard: string[] = []
-    a.physics!.on('enter', ({ other }) => heard.push(`enter ${other === b}`))
-    a.physics!.on('leave', ({ other, impulse }) => heard.push(`leave ${other === b} ${impulse}`))
-    world.frame(1 / 60)
-    const session = physics.session()!
-    const words = new Uint32Array(resultWords(physics.budget))
-    const at = eventsAt(physics.budget)
-    words.set([EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)], at)
-    const tick = { ...idleTick, buffer: words.buffer, events: 1 }
-    world.workers[0].onmessage({ data: tick })
+    const { heard, meet } = listeningPair(world)
+    meet()
     assert.deepEqual(heard, ['enter true'])
     physics.handle.budget.bodies = 16
     assert.deepEqual(heard, ['enter true', 'leave true 0'], 'left before the session ended')
@@ -75,19 +86,7 @@ test('a listening body taken out while it touches is told leave of each pair as 
   const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
   try {
     const { physics } = world
-    const [a, b] = [crate(world), crate(world)]
-    const heard: string[] = []
-    a.physics!.on('enter', ({ other }) => heard.push(`enter ${other === b}`))
-    a.physics!.on('leave', ({ other, impulse }) => heard.push(`leave ${other === b} ${impulse}`))
-    world.frame(1 / 60)
-    const session = physics.session()!
-    /** A tick in which `a`'s body, as it stands, begins to touch `b`'s. */
-    const meet = () => {
-      const words = new Uint32Array(resultWords(physics.budget))
-      const pair = [EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)]
-      words.set(pair, eventsAt(physics.budget))
-      world.workers[0].onmessage({ data: { ...idleTick, buffer: words.buffer, events: 1 } })
-    }
+    const { a, heard, session, meet } = listeningPair(world)
     meet()
     world.scene.remove(a)
     world.frame(1 / 60)

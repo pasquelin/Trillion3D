@@ -27,7 +27,7 @@ export interface PoolWorld {
 export type PoolAsks = (world: PoolWorld, bias: number, poolPages: number) => number
 
 /** The grid's scenes: a few pages of views 32 pixels wide, nothing of a pool of thousands. */
-export const FEW_PAGES: PoolAsks = () => 0
+const FEW_PAGES: PoolAsks = () => 0
 
 /** The share of the pool one view asks at its finest level: one view alone fits under the pool's
  *  default load (`shadowDynamicResolutionMaxPagePoolLoadFactor`, 0.85), two do not, and two a level
@@ -97,7 +97,7 @@ export function forgetLogs(gpu: GridDevice['gpu']) {
 
 /** The runs of moves of `biases` each in one direction: a rise then a hold is one, a rise, a fall
  *  and a rise again three; equal neighbours move nothing. */
-export function biasRuns(biases: readonly number[]) {
+function biasRuns(biases: readonly number[]) {
   let runs = 0,
     last = 0
   for (let k = 1; k < biases.length; k++) {

@@ -7,7 +7,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   createVsmViewSettles,
-  landVsmStats,
   noteVsmFrame,
   stampVsmStats,
   vsmArrived,
@@ -34,7 +33,7 @@ function settled(lodBias: number) {
   const copy = {} as GPUBuffer
   for (const frame of [1, 5]) noteVsmFrame(settle, frame, PLAN, 0, lodBias, true)
   stampVsmStats(settle, copy, 5)
-  landVsmStats(settle, copy, 0, 12)
+  settles.land(copy, 0, 12)
   return settles
 }
 
@@ -75,7 +74,7 @@ test("a bias the feedback moves past the last plan's is a cause until a plan rea
   const copy = {} as GPUBuffer
   noteVsmFrame(settle, 6, PLAN, 0, cache.pressureBias, true)
   stampVsmStats(settle, copy, 6)
-  landVsmStats(settle, copy, 0, 12)
+  settles.land(copy, 0, 12)
   assert.equal(vsmUnsettled(settle, true), false, 'its count landed with no page drawn')
   assert.equal(vsmArrived(settle, true), true)
   for (let frame = 7; frame <= 10; frame++)

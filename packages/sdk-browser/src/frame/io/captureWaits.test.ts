@@ -8,35 +8,19 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createWebgpuCaptureState } from '../backend/state/capture.ts'
 import { renderWebgpuPages } from '../render/render.ts'
 import { flushWebgpuPages } from '../render/flush.ts'
 import { captureAside } from './captureAside.ts'
-import { CAPTURES_IN_A_ROW, captureDrawing, waitOutCaptures } from './captureSlot.ts'
+import { captureDrawing, waitOutCaptures } from './captureSlot.ts'
 import { captureColorView } from './colorCapture.ts'
 import { captureImage } from './hostApi.ts'
 import { captureSurfaceView } from './surfaceCapture.ts'
+import { quadAsked } from './captureQuad.fixture.ts'
 
 const SIZE = { width: 16, height: 16 }
-
-/** The quad drawn, the views it is asked to draw again for a capture (`captureDue`) written down,
- *  every cause still handed to its gate. */
-async function quadAsked() {
-  const { rt } = await drawnQuad()
-  const due: number[] = []
-  const { gate } = rt.run
-  const changed = gate.resourcesChanged.bind(gate)
-  Object.assign(gate, {
-    resourcesChanged: (cause: number) => {
-      if (cause === CAUSE.captureDue) due.push(cause)
-      changed(cause)
-    },
-  })
-  return { rt, due }
-}
 
 /** A capture drawing aside on `rt` until `end` is called, its end written in `order`. */
 function holdCapture(rt: WebgpuPagesRuntime, order: string[] = []) {
@@ -159,8 +143,13 @@ test('a wait that a capture begun again at each image would hold for ever is ref
   let begun = 0
   const again = () => void ((capture.drawing = Promise.resolve()), begun++)
   again()
-  await assert.rejects(waitOutCaptures(capture, again), /^Error: CAPTURES_UNENDING/)
-  assert.equal(begun, CAPTURES_IN_A_ROW + 1, 'each waited out up to the bound, none past it')
+  // The refusal names the most a wait waits out in a row.
+  let most = Number.NaN
+  await assert.rejects(waitOutCaptures(capture, again), (error: Error) => {
+    most = Number(/^CAPTURES_UNENDING: (\d+) captures in a row/.exec(error.message)?.[1])
+    return most > 0
+  })
+  assert.equal(begun, most + 1, 'each waited out up to the bound, none past it')
 })
 
 test('a page capture asked while another draws aside waits for it, never refused, then draws its own', async () => {

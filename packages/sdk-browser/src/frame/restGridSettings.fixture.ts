@@ -36,6 +36,7 @@ import { animatedRow, changeRow, noOpRow, openedRow } from './restGridCases.fixt
 import { declaredOf, declaredRow, type Held } from './restGridDeclared.fixture.ts'
 import { gridTest } from './restGridRun.fixture.ts'
 import { MEMBERS, SUN, gridScene } from './restGridScenes.fixture.ts'
+import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 /** The test files the sweep is cut into, each a run of the table's settings in its order: about
  *  150 settings a part, some 45 ticks a setting, near a minute a part. */
@@ -176,7 +177,7 @@ async function familyBack(rows: GridRow[], grid: Grid, family: string, after: st
         settingSetter(grid.session.rules, family, field)(OPENING[field])
   }
   const opening: Held = (name) => OPENING[name]
-  const settle = Math.max(...fields.map((field) => declaredOf(family, field, opening).settle))
+  const settle = maxOf(fields.map((field) => declaredOf(family, field, opening).settle))
   const id = `${family} written back to the sweep's opening values after "${after}" left the world drawing`
   const body = async () => {
     const within = imagesToRest(grid) + settle + REST_MARGIN

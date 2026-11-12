@@ -21,7 +21,7 @@ import { rowOf, type Seen, type ViewSeen } from './restGridRows.fixture.ts'
 const isCapture = (key: string) => key.startsWith('aside:')
 
 /** R1: every view rests within `k` images, then stays still. */
-export function judgeRest(id: string, seen: Seen, k: number, rule = 'R1') {
+function judgeRest(id: string, seen: Seen, k: number, rule = 'R1') {
   const over = Object.values(seen.views).some((view) => view.drawn > k)
   const expected = `every view rests within ${k} images, then still for good`
   return rowOf(id, rule, expected, seen, {

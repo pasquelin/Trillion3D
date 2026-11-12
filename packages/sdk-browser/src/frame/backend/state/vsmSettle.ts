@@ -47,7 +47,7 @@ export interface VsmSettle {
   frame: number
 }
 
-export const createVsmSettle = (): VsmSettle => ({
+const createVsmSettle = (): VsmSettle => ({
   causeFrame: 0,
   arrivalFrame: 0,
   landedFrame: -1,
@@ -85,7 +85,7 @@ export function noteVsmFrame(
  *  (`VsmCacheManager.readPoolFeedback`): where the last plan used another, a cause and an arrival
  *  until a plan reads it, which that plan notes — else a view held before the feedback of its last
  *  frame landed would stay held at the old bias, the pages it was short of never asked. */
-export function noteVsmBias(settle: VsmSettle, lodBias: number) {
+function noteVsmBias(settle: VsmSettle, lodBias: number) {
   if (lodBias === settle.lodBias) return
   settle.causeFrame = Math.max(settle.causeFrame, settle.frame + 1)
   settle.arrivalFrame = Math.max(settle.arrivalFrame, settle.frame + 1)
@@ -93,7 +93,7 @@ export function noteVsmBias(settle: VsmSettle, lodBias: number) {
 
 /** Frame `frame` shadows no light and plans nothing (`shadowQuality` 0 with the set kept): a
  *  frame with no map, whose answer the plan's `noteVsmFrame` gives for a plan with none. */
-export function noteVsmIdleFrame(settle: VsmSettle, frame: number) {
+function noteVsmIdleFrame(settle: VsmSettle, frame: number) {
   settle.frame = frame
   noteNoMapFrame(settle, frame)
 }
@@ -113,12 +113,7 @@ export const stampVsmStats = (settle: VsmSettle, staging: GPUBuffer, frame: numb
  *  and `uncached` for maps drawn uncached (`VSM_COUNT_CLEARED_UNCACHED`), which only the version
  *  counts — a map that keeps nothing draws on every frame, and a map that keeps its pages draws
  *  them again, counted, the frame its maps turn cached, its uncached frame a cause already. */
-export function landVsmStats(
-  settle: VsmSettle,
-  staging: GPUBuffer,
-  rendered: number,
-  uncached = 0,
-) {
+function landVsmStats(settle: VsmSettle, staging: GPUBuffer, rendered: number, uncached = 0) {
   const frame = settle.stamps.get(staging) ?? -1
   settle.stamps.delete(staging)
   settle.renderedTotal += rendered + uncached

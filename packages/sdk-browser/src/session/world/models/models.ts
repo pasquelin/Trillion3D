@@ -252,14 +252,53 @@ export function createWorldModels(ranks: WorldRanks) {
   const placed = new WeakSet<LoadedModel>()
   /** The variants each placement is shown in (`dress`). */
   const dresses = new WeakMap<LoadedModel, ModelDress>()
-  /** The models' instances placed while their model's one cell was still to read (`joinCells`). */
-  const waiting = new Set<ModelInstances>()
   /** `model`'s record's draws, `model` placed. */
   const drawsOf = (model: LoadedModel) => {
     models.place(model)
     return held.get(model.record)!
   }
   const models = {
+    ...placementMethods(ranks, held, placed),
+    drawsOf: drawsOf as (model: LoadedModel) => ModelDraws,
+    /** `model`'s world roots: what the engine draws the world DAG from, one instance per placement
+     *  of its record, each at its placement's world — the same holds for every placement. */
+    rootsOf: (model: LoadedModel) => worldRootsOf(model, drawsOf(model)),
+    /** `model`'s graph brought up to date, and its rows — its placement's in each source — written
+     *  from it, shown as `shown` says and none its placement hides (`placementHides`); cost: the
+     *  meshes it draws, once for each move of the model or of one of its nodes, and the nodes it
+     *  built and a walk of its graph once one of those nodes was shown or hidden. `composes`,
+     *  asked once the graph is current, links the rows to the session's composition, true where
+     *  it took them: then no matrix is written, the composition gives it where it is read.
+     *  Without it, or refused, no session composes them: the rows are written whole, the pose the
+     *  session opens on or the one it draws until it composes them. */
+    pose(
+      model: LoadedModel,
+      shown: boolean,
+      composes?: (draws: ModelDraws, row: number) => boolean,
+    ): ModelDraws | undefined {
+      if (!placed.has(model)) return undefined
+      return writePose(held, model, shown, dresses.get(model), composes)
+    },
+    /** The writer of `model`'s copies shown as `shown` says, linked into `links` when given, and
+     *  its record's draws (`modelInstanceRows.ts`); nothing for one never placed. */
+    copies: (model: ModelInstances, shown: boolean, links?: PlacementLink[]) =>
+      placed.has(model) ? copiesWriter(held, dresses, model, shown, links) : undefined,
+    ...dressMethods(held, dresses, drawsOf),
+  }
+  return models
+}
+
+/** How a world's models give a placement its rows and take them back (`createWorldModels`): the
+ *  rows of a record's sources each placement holds (`placed`), and the models' instances placed
+ *  while their model's one cell was still to read, which wait for it (`joinCells`). */
+function placementMethods(
+  ranks: WorldRanks,
+  held: WeakMap<ModelRecord, RecordDraws>,
+  placed: WeakSet<LoadedModel>,
+) {
+  /** The models' instances placed while their model's one cell was still to read (`joinCells`). */
+  const waiting = new Set<ModelInstances>()
+  return {
     /**
      * Gives `model` its row in its record's sources — its rank among the record's placements
      * (`placementIndex`), the model its record was read for row 0 —, the sources made with the
@@ -301,33 +340,7 @@ export function createWorldModels(ranks: WorldRanks) {
       else for (const source of grownOf(draws)) source.write(row, null, false, false)
       return draws as ModelDraws
     },
-    drawsOf: drawsOf as (model: LoadedModel) => ModelDraws,
-    /** `model`'s world roots: what the engine draws the world DAG from, one instance per placement
-     *  of its record, each at its placement's world — the same holds for every placement. */
-    rootsOf: (model: LoadedModel) => worldRootsOf(model, drawsOf(model)),
-    /** `model`'s graph brought up to date, and its rows — its placement's in each source — written
-     *  from it, shown as `shown` says and none its placement hides (`placementHides`); cost: the
-     *  meshes it draws, once for each move of the model or of one of its nodes, and the nodes it
-     *  built and a walk of its graph once one of those nodes was shown or hidden. `composes`,
-     *  asked once the graph is current, links the rows to the session's composition, true where
-     *  it took them: then no matrix is written, the composition gives it where it is read.
-     *  Without it, or refused, no session composes them: the rows are written whole, the pose the
-     *  session opens on or the one it draws until it composes them. */
-    pose(
-      model: LoadedModel,
-      shown: boolean,
-      composes?: (draws: ModelDraws, row: number) => boolean,
-    ): ModelDraws | undefined {
-      if (!placed.has(model)) return undefined
-      return writePose(held, model, shown, dresses.get(model), composes)
-    },
-    /** The writer of `model`'s copies shown as `shown` says, linked into `links` when given, and
-     *  its record's draws (`modelInstanceRows.ts`); nothing for one never placed. */
-    copies: (model: ModelInstances, shown: boolean, links?: PlacementLink[]) =>
-      placed.has(model) ? copiesWriter(held, dresses, model, shown, links) : undefined,
-    ...dressMethods(held, dresses, drawsOf),
   }
-  return models
 }
 
 /** The writer of `model`'s copies, a placed model's instances, from its graph brought up to date,
