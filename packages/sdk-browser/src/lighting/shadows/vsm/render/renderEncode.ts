@@ -178,6 +178,9 @@ export interface RasterTables {
   cull0: GPUBindGroup
   bin0: GPUBindGroup
   raster1: GPUBindGroup
+  /** The pool raster's group 1 of a classic frame, over the atlas buffer `bias` (`classicRaster1`):
+   *  made the first classic frame of the set, again when the atlas buffer is. */
+  classic?: { bias: GPUBuffer; raster1: GPUBindGroup }
   /** The software half's group 1 (`renderSoftwareWgsl.ts`): over the pool's slice 0, and over its
    *  static slice where the set has one. */
   software: [all: GPUBindGroup, staticLayer?: GPUBindGroup]
@@ -734,12 +737,25 @@ function encodeOneViewPass(encoder: GPUCommandEncoder, work: VsmRasterWork, p: n
 function beginRaster(encoder: GPUCommandEncoder, work: VsmRasterWork) {
   const { ctx, scene, atlas } = work
   work.drawn = vsmRenderTiersDrawn(scene.tiers)
+  const { tables } = work.groups
   const biasBuffer = atlas ? atlas.buffer : ctx.noBias
-  work.poolBias = atlas ? poolRasterGroup(ctx, work.res, biasBuffer) : work.groups.tables.raster1
+  work.poolBias = atlas ? classicRaster1(ctx, work.res, tables, biasBuffer) : tables.raster1
   scene.tessellation?.bias(biasBuffer)
   work.atlasPasses =
-    atlas &&
-    beginAtlas(encoder, ctx.atlas!, work.res, atlas, ctx.buffers.sorted!, atlasTiers(work.drawn))
+    atlas && beginAtlas(encoder, ctx.atlas!, work.res, atlas, ctx.buffers, atlasTiers(work.drawn))
+}
+
+/** The pool raster's group 1 of a classic frame, its depth bias read from the atlas buffer `bias`:
+ *  held with the frame set's tables (`RasterTables.classic`), made again when the atlas buffer is. */
+function classicRaster1(
+  ctx: VsmRenderContext,
+  res: VsmResources,
+  tables: RasterTables,
+  bias: GPUBuffer,
+) {
+  if (tables.classic?.bias !== bias)
+    tables.classic = { bias, raster1: poolRasterGroup(ctx, res, bias) }
+  return tables.classic!.raster1
 }
 
 /**
@@ -760,7 +776,7 @@ function rasterCall(
     encodeRaster(encoder, label, tiers, drawn, ctx.target, scene.pageGroup, poolBias, args)
     return
   }
-  drawAtlas(encoder, atlasPasses, call, scene.pageGroup, args)
+  drawAtlas(encoder, atlasPasses, call, scene.pageGroup)
   if (work.twoPass) copyOutAtlas(encoder, atlasPasses, call)
   const voxels = poolTiers(drawn)
   if (voxels.length)

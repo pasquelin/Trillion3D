@@ -3,7 +3,8 @@
 // pool raster draws every row, as while the copies compile. Before, the atlas drew without a tier still compiling
 // (that tier's rows drawn by neither: a surface turned two-sided cast no shadow for the frames its atlas tier
 // compiled, and a still one that frame missed was cached without it) and without its sort (the draws reading the
-// last frame's arguments).
+// last frame's arguments). And a classic frame makes nothing: the atlas's passes are one object written again, its
+// groups and the pool raster's held until what they bind moves, its passes' descriptors made once a layer.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sunSet } from '../../vsm/traversal/traversal.fixture.ts'
@@ -24,16 +25,19 @@ const ATLAS = 'vsm.render.atlas.'
 /** The second sort's kernels, which every frame drawing into the atlas runs before its draws. */
 const SORT = [ATLAS_BIN_COUNT_ENTRY, ATLAS_BIN_OFFSETS_ENTRY, ATLAS_BIN_SCATTER_ENTRY]
 
-test('a classic frame whose atlas compiles draws every row by the pool raster', async () => {
+/** A sun's set on the fake device whose frames are classic ones of one tile, 128 texels a side (`grown`: 256, the same
+ *  buffer). `frame` draws one — its table holding a two-sided row or not — and answers the casters' pipelines it drew
+ *  with and whether it sorted; `settle` draws until every pipeline they ask is compiled, each frame that drew into the
+ *  atlas sorted first. */
+function classicSet() {
   const { fake, res, raster, lights } = sunSet()
-  const plan = planAtlas([{ mapId: 0, mip: 0, side: 128 }], 17, 1024)
-  const buffer = fake.device.createBuffer({
-    size: plan.words.byteLength,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
-  const atlas: AtlasFrame = { plan, buffer, mapCount: 17, cached: false }
-  /** One frame of a table holding a two-sided row or not: the casters' pipelines it drew with, and whether it sorted. */
-  const frame = (twoSided: boolean) => {
+  const planOf = (side: number) => planAtlas([{ mapId: 0, mip: 0, side }], 17, 1024)
+  const plan = planOf(128)
+  const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
+  const buffer = fake.device.createBuffer({ size: plan.words.byteLength, usage })
+  const small: AtlasFrame = { plan, buffer, mapCount: 17, cached: false }
+  const grown: AtlasFrame = { ...small, plan: planOf(256) }
+  const frame = (twoSided: boolean, atlas = small) => {
     fake.draws.splice(0)
     fake.dispatches.splice(0)
     const scene = { ...raster.scene, tiers: { twoSided, voxels: false } }
@@ -45,7 +49,6 @@ test('a classic frame whose atlas compiles draws every row by the pool raster', 
       sorted: SORT.every((entry) => entries.has(entry)),
     }
   }
-  /** Frames until every pipeline they ask is compiled, each that drew into the atlas sorted first. */
   const settle = async (twoSided: boolean) => {
     for (;;) {
       const { tiers, sorted } = frame(twoSided)
@@ -56,6 +59,11 @@ test('a classic frame whose atlas compiles draws every row by the pool raster', 
       await pending
     }
   }
+  return { fake, res, frame, settle, grown }
+}
+
+test('a classic frame whose atlas compiles draws every row by the pool raster', async () => {
+  const { fake, res, frame, settle } = classicSet()
   const pool = (tiers: readonly number[]) => tiers.map((t) => `vsm.render.raster${t}`)
   const inAtlas = (tiers: readonly number[]) => tiers.map((t) => `${ATLAS}raster.${t}`)
   const oneSided = vsmRenderTiersDrawn({ twoSided: false, voxels: false })
@@ -74,4 +82,34 @@ test('a classic frame whose atlas compiles draws every row by the pool raster', 
   assert.equal(res.render!.work!.atlasPasses, undefined)
   await settle(true)
   assert.deepEqual(frame(true).tiers, inAtlas(both), 'once compiled, the atlas draws both families')
+})
+
+test('a classic frame makes no group, no pass descriptor and no passes’ object', async () => {
+  const { fake, res, frame, settle, grown } = classicSet()
+  await settle(false)
+  const ctx = res.render!,
+    atlas = ctx.atlas!,
+    passes = atlas.passes!
+  const { groups } = passes
+  const poolBias = ctx.work!.poolBias
+  const descriptors = [...atlas.descriptors.clear, ...atlas.descriptors.first]
+  let made = 0
+  const make = fake.device.createBindGroup.bind(fake.device)
+  fake.device.createBindGroup = (descriptor) => {
+    if (descriptor.layout === ctx.raster.layout1 || descriptor.label?.startsWith(ATLAS)) made++
+    return make(descriptor)
+  }
+  frame(false)
+  frame(false)
+  assert.equal(made, 0, 'a group of the atlas or of the pool raster made at a frame')
+  assert.deepEqual([atlas.passes, ctx.work!.atlasPasses], [passes, passes], 'the atlas’s passes')
+  assert.equal(passes.groups, groups, 'its groups')
+  assert.equal(ctx.work!.poolBias, poolBias, 'the pool raster’s group over the atlas buffer')
+  const now = [...atlas.descriptors.clear, ...atlas.descriptors.first]
+  assert.ok(now.length > 0 && now.every((held, at) => held === descriptors[at]), 'its passes')
+  // A frame whose atlas grows: its texture made again, the groups over it too.
+  frame(false, grown)
+  assert.ok(made > 0, 'the groups over the grown texture')
+  assert.notEqual(passes.groups, groups)
+  assert.equal(atlas.passes, passes)
 })
