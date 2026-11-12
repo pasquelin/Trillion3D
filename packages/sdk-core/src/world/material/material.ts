@@ -212,9 +212,16 @@ export class Material {
     listen(this.subsurfaceColor, changed)
     for (const [key, value] of Object.entries({ ...defaults, ...parameters }))
       if (value !== undefined) this.assign(key, value)
-    // Every field written from here on is a change the meshes wearing it must see.
+    // Every field written from here on is a change the meshes wearing it must see; a number, a flag
+    // or a name written as the field holds it is none, and no wearer is told. An object — a colour,
+    // a texture, a graph — is told as ever: its contents may have been written in place.
     return new Proxy(this, {
       set(target, key, value) {
+        if (
+          (value === null || typeof value !== 'object') &&
+          Object.is(Reflect.get(target, key), value)
+        )
+          return true
         if (typeof key === 'string' && key !== 'version') target.assign(key, value)
         else Reflect.set(target, key, value)
         if (key !== 'version') changed()
