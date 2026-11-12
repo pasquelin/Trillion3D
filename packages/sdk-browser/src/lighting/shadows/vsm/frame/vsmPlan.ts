@@ -524,6 +524,8 @@ function planMaps(
     // Each view keeps its suns' clipmaps, centred on its own origin.
     viewId: rt.views.active.id,
   }
+  // A view parked asks the pool nothing: what its feedback said holds the bias no longer.
+  vsm.state.cache.followParked(rt.views.persistent)
   return planVirtualShadowFrame(
     vsm.state,
     list,

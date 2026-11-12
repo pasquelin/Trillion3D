@@ -134,6 +134,14 @@ export class VsmCacheManager {
     return entry
   }
 
+  /** The views of `views` parked (`WebgpuView.parked`: a planar reflection out of view, the custom
+   *  depth no object asks) ask the pool nothing for now: what their feedback said of their asks
+   *  goes, made anew at their next plan (`beginFrame`), and a feedback of theirs landing meanwhile
+   *  moves nothing. Read at each plan; their entries stay, kept as any view's. */
+  followParked(views: readonly { readonly id: string; readonly parked?: boolean }[]) {
+    for (const view of views) if (view.parked) this.asked.delete(view.id)
+  }
+
   /** `view` is no longer drawn: its entries go, their pages freed as any unreferenced map's, and
    *  what the pool's feedback said of its asks, a feedback of it landing later moving nothing. */
   dropView(view: string) {
@@ -266,9 +274,9 @@ export class VsmCacheManager {
    * a margin under it (`fit`, `VSM_PRESSURE_MARGIN`), never lower; it falls, after the calm frames,
    * toward the coarsest of the views' needs (`VsmViewAsks.need`): the pool is shared, the bias
    * serves the view that needs it most. A view's record lives as long as the view, refilled by its
-   * own feedbacks alone, whatever other views plan: a view held at rest, or drawn no more for now —
-   * a planar reflection parked —, keeps its need until it is drawn again or released (`dropView`),
-   * and no page age reads into it. A view whose last overflow
+   * own feedbacks alone, whatever other views plan: a view held at rest keeps its need until it is
+   * drawn again or released (`dropView`), and no page age reads into it; a view parked asks the
+   * pool nothing and holds no need until it plans again (`followParked`). A view whose last overflow
    * holds needs the bias that overflow raised the bias to, where it rested, until it asks a margin
    * less than measured before at one bias (`noteFit`); any other its target. So a view inside its
    * band bounds the fall where it rested, and stops none above it: another view's rise taken back,
