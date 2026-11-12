@@ -1,6 +1,6 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createFrameCap, skipsDisplayFrame } from '../cadence.ts'
-import { wantsCosts } from '../framePace.ts'
+import { presentsAfter, wantsCosts } from '../framePace.ts'
 import { createRefreshClock } from '../refreshClock.ts'
 import { renderScaleBounds, type RenderScale } from './renderScaleOption.ts'
 import { createTargetCap, currentDisplay, FALLBACK_REFRESH_MS, PERIOD } from './scaleTargets.ts'
@@ -78,7 +78,9 @@ const askedOf = (follow: { readonly asked: RenderScale | undefined }) => ({
  * edge scale (`edgeOf`); `vsm`, the shadow raster's (`vsmOf`);
  * `rules`, the heuristic's settings, written in place by the frame; `noteCpu(ms)`, the CPU time
  * of the engine's image just drawn; `pacing`, whether the frame pace wants the GPU times of the
- * images (`../framePace.ts`), which a fixed scale then samples.
+ * images (`../framePace.ts`), which a fixed scale then samples; `presentsAfter`, the refreshes
+ * after its start the loop's image waits to be put on the canvas, its slot's last where the pace
+ * spaces the frames (`../framePace.ts`, `../loop/hold.ts` `presentAtSlot`).
  */
 export function createScaleControl(option: RenderScale | undefined, maxFrameRate?: number) {
   const display = currentDisplay(),
@@ -134,6 +136,9 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
     skips: (now: number) => skipsDisplayFrame(cap, refresh, now),
     get pacing() {
       return wantsCosts(cap.pace)
+    },
+    get presentsAfter() {
+      return presentsAfter(cap.pace)
     },
     observe: observerOf(parts),
   })

@@ -6,8 +6,11 @@ second, third… one, each image shown as long, on the fewest ticks the frames' 
 more than a tenth of two seconds of frames late slow it, in one step, to the ticks the frames since
 the first late one fit; none late, it comes back as soon as the two seconds' mean cost fits fewer
 (the automatic swap interval of the reference's mobile frame pacer). Images withheld while the view
-loads pace nothing: the play is paced by its own cost from its first image. An `'auto'` render scale
-that can still lower its cost fits it to the tick first. `onFrame` is the per-frame hook.
+loads pace nothing: the play is paced by its own cost from its first image. A paced image goes on
+the canvas at the last tick of its slot, not as its work ends, so it is shown as its slot ends
+whether its work ends a tick early or within the slot — at most one tick later than it could be,
+never one early; an image whose work runs past its slot is shown as it ends. An `'auto'` render
+scale that can still lower its cost fits it to the tick first. `onFrame` is the per-frame hook.
 
 ```js
 // 1. The world leads; you give it work per frame.

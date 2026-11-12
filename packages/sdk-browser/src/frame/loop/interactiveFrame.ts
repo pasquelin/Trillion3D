@@ -4,6 +4,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameStart } from '../scheduling.ts'
 import { queueSubmits } from '../../gpu/core/sessionHandle.ts'
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
+import { presentAtSlot } from './hold.ts'
 
 /**
  * One of the interactive loop's first display frames: held — nothing drawn, the loop
@@ -42,14 +43,18 @@ const deviceSaturated = (rt: WebgpuPagesRuntime) => rt.run.gpuFramesInFlight >= 
 
 /**
  * Whether the interactive loop leaves out the display frame that began: while the device is
- * saturated (`deviceSaturated`), and under the frame cap (`ScaleControl.skips`,
+ * saturated (`deviceSaturated`), and under the frame cap and the pace (`ScaleControl.skips`,
  * `../cadence.ts`). Only the main view's loop frames: an explicit render, a capture or
- * another view always draws.
+ * another view always draws. Each such tick puts a paced image on the canvas at its slot
+ * (`presentAtSlot`).
  */
-export const skipsWebgpuFrame = (rt: WebgpuPagesRuntime) =>
-  rt.views.active === rt.views.main &&
-  !rt.capture.capturing &&
-  (deviceSaturated(rt) || rt.views.main.scale.skips(frameStart()))
+export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
+  if (rt.views.active !== rt.views.main || rt.capture.capturing) return false
+  const at = frameStart(),
+    skips = deviceSaturated(rt) || rt.views.main.scale.skips(at)
+  presentAtSlot(rt, at, skips)
+  return skips
+}
 
 /** Wait for feedback, never capture image pixels or bypass frame admission budgets. */
 export async function pendingWebgpuFrame(rt: WebgpuPagesRuntime) {

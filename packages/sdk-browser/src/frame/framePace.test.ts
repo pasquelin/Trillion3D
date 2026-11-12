@@ -170,6 +170,18 @@ test('a cost swaying 0.3 ms about the margin under three refreshes comes to them
   assert.deepEqual(new Set(begun.slice(third)), new Set([3]), 'and stays there')
 })
 
+test('paced at five, images of 3.8 to 4.1 refreshes are each shown at their slot, never one early', () => {
+  const control = createScaleControl(undefined)
+  // 31.7 and 34.2 ms in turn: 33.95 ms with the margin fit five refreshes; one image in two ends
+  // in the fourth, which its own submit would show there, four then six after the images around it.
+  let images = 0
+  const cost = () => (images++ % 2 ? 34.2 : 31.7)
+  const settled = run(control, 3, cost)
+  const steady = run(control, 2, cost, settled.at)
+  assert.deepEqual(cadence(steady.begun), new Set([5]))
+  assert.deepEqual(cadence(steady.shown), new Set([5]), 'each shown five refreshes after the last')
+})
+
 test('the pace wants the GPU times of the images while a frame comes late or it paces, else none', () => {
   const control = createScaleControl(undefined)
   let { at } = run(control, 1, () => 5)

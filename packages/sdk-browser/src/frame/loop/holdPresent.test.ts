@@ -3,7 +3,8 @@
 // canvas still shows whole encodes nothing, and a capture reads the display image, never the canvas.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { holdWebgpuFrame, keepWebgpuFrame } from './hold.ts'
+import { holdWebgpuFrame, keepWebgpuFrame, presentAtSlot } from './hold.ts'
+import { HZ120 } from '../scale/scaleFit.fixture.ts'
 import { drawFinalImage, settledRt } from './hold.fixture.ts'
 import { createGpuPresenter } from '../../gpu/core/presentation.ts'
 import { captureImage } from '../io/hostApi.ts'
@@ -186,4 +187,51 @@ test('S13: a capture copies the display image once, never presents nor takes the
   rt.run.imageRevision++
   assert.notEqual(await captureImage(rt, draw), pixels, 'a new image is read again')
   assert.deepEqual(spent(), [1, 0])
+})
+
+/** `presented()` on a measured 120 Hz refresh, the pace holding its images `after` refreshes. */
+async function paced(after: number) {
+  const parts = await presented(),
+    { scale } = parts.rt.views.main
+  Object.defineProperty(scale, 'refreshMs', { value: HZ120 })
+  const hold = (refreshes: number) =>
+    Object.defineProperty(scale, 'presentsAfter', { value: refreshes, configurable: true })
+  hold(after)
+  /** The loop draws an image at refresh `k`: canvas textures its own submit took. */
+  const draw = (k: number) => {
+    presentAtSlot(parts.rt, k * HZ120, false)
+    parts.presenter.forget()
+    parts.spent()
+    submitColorCopy(parts.rt, parts.device, parts.device.createCommandEncoder(), 4, 4)
+    return parts.spent()[1]
+  }
+  return { ...parts, hold, draw }
+}
+
+test('paced at five, the image goes on the canvas at the last tick of its slot, never with its own submit', async () => {
+  const { rt, spent, draw } = await paced(4)
+  assert.equal(draw(0), 0, 'its own submit takes no canvas texture')
+  for (let k = 1; k < 4; k++) {
+    presentAtSlot(rt, k * HZ120, true)
+    assert.deepEqual(spent(), [0, 0], `nothing at refresh ${k}`)
+  }
+  presentAtSlot(rt, 4 * HZ120, true)
+  assert.deepEqual(spent(), [1, 1], 'put on the canvas at refresh 4, the last of its slot')
+  presentAtSlot(rt, 4.5 * HZ120, true)
+  assert.deepEqual(spent(), [0, 0], 'once')
+  // The next image: its slot's last tick lost (a page hidden), it goes on the canvas before the
+  // image after it is drawn.
+  assert.equal(draw(5), 0)
+  presentAtSlot(rt, 12 * HZ120, false)
+  assert.deepEqual(spent(), [1, 1])
+})
+
+test('at every refresh, or under a view placed over the main canvas, the image leaves with its submit', async () => {
+  const { rt, hold, draw } = await paced(0)
+  assert.equal(draw(0), 1, 'at every refresh')
+  hold(4)
+  rt.views.persistent.push({ rect: { x: 0, y: 0, width: 1, height: 1 } } as WebgpuView)
+  assert.equal(draw(1), 1, 'its present taken over by the view placed on the main canvas')
+  rt.views.persistent.length = 0
+  assert.equal(draw(6), 0, 'paced again')
 })
