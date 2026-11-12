@@ -1,8 +1,8 @@
 // The cut of a session that draws copies of models' instances takes its variant that culls a copy at
 // its whole copy's centre once made, off the frame, over the placements' records the session names;
 // its group follows those records when a growth remakes them, and is made again for nothing else —
-// named the same records at every image, it makes nothing. A cut never named any keeps the text and
-// the layout it ran before copies.
+// named the same records at every image, it makes nothing; a cut let go while it is made never takes
+// it. A cut never named any runs the plain text and layout (`shader/copyCullIdentity.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { placementField } from './placement/placementTree.fixture.ts'
