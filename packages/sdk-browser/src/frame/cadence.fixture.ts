@@ -15,13 +15,17 @@ type At = { refresh: number; free: number; busy?: number }
 /** How the page runs: the display's refresh, ms; whether the image is drawn at the controller's
  *  scale (`steer`) or at 1, a fixed one; the main thread's ms a frame at refresh `k` holds; whether
  *  its images are withheld from the page while its view loads (`withheld`); the refresh from which
- *  a view is drawn beside the main one (`beside`, none by default). */
+ *  a view is drawn beside the main one (`beside`, none by default); whether its images go on the
+ *  canvas at their slot (`slotted`: no view placed over the main canvas), else each with its own
+ *  submit; the images whose cost the GPU times, one in `every`. */
 type Page = {
   period?: number
   steer?: boolean
   cpu?: (k: number) => number
   withheld?: boolean
   beside?: number
+  slotted?: boolean
+  every?: number
 }
 
 /**
@@ -44,8 +48,10 @@ export function run(
   seconds: number,
   gpu: (k: number, s: number) => number,
   at: At = { refresh: 0, free: 0 },
-  { period = HZ120, steer = false, cpu, withheld = false, beside = Infinity }: Page = {},
+  page: Page = {},
 ) {
+  const { period = HZ120, steer = false, cpu, withheld = false, beside = Infinity } = page,
+    { slotted = true, every = 1 } = page
   const shown: number[] = [],
     begun: number[] = [],
     sends: { sent: number; end: number }[] = [],
@@ -67,7 +73,7 @@ export function run(
     if (t < (at.busy ?? 0) - 1e-9) continue
     while (owed.length && owed[0].due <= k) put(k)
     const alone = k < beside
-    if (control.skips(t, true, alone)) continue
+    if (control.skips(t, slotted, alone)) continue
     if (sends.filter(({ sent, end }) => sent < t - 1e-9 && end > t + 1e-9).length >= QUEUED) {
       saturated++
       continue
@@ -88,11 +94,11 @@ export function run(
     sends.push({ sent, end: at.free })
     begun.push(t)
     // Shown as its work ends where its own submit takes the canvas; else rewritten at its tick (`put`).
-    if (control.presentsAfter > 0)
+    if (slotted && control.presentsAfter > 0)
       owed.push({ image: shown.length, due: k + control.presentsAfter })
     shown.push(Math.max(Math.ceil(at.free / period - 1e-9), k + 1) * period)
     control.drew(s, steer)
-    late.push([cost, s])
+    if ((begun.length - 1) % every === 0) late.push([cost, s])
     if (late.length > LAG) control.observe(...late.shift()!, steer)
   }
   // The images still owed go on the canvas at their tick, no work after them.
@@ -111,3 +117,11 @@ export const cadence = (times: number[]) => new Set(intervals(times))
 /** The images a second begun, or shown, at `times`, ms. */
 export const imagesPerSecond = (times: number[]) =>
   ((times.length - 1) * 1000) / (times[times.length - 1] - times[0])
+
+/** The refreshes of `period` ms each image of a run is shown after its frame began. */
+export const delaysOf = ({ begun, shown }: { begun: number[]; shown: number[] }, period = HZ120) =>
+  shown.map((when, i) => Math.round((when - begun[i]) / period))
+
+/** `low` and up to `width` more, spread evenly over the refreshes `k` (the golden ratio's
+ *  turns). */
+export const spread = (k: number, low: number, width: number) => low + width * ((k * 0.618034) % 1)
