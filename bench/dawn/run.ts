@@ -107,7 +107,10 @@ for (let replays = 0; replays < MAX_REPLAYS; replays++) {
   const slow = slowSegments(plays)
   const worst = worstPlay(slow)
   if (worst === null) break
-  appendAll(replayed, slow.filter((one) => one.play === worst))
+  appendAll(
+    replayed,
+    slow.filter((one) => one.play === worst),
+  )
   console.error(`[bench] play ${worst + 1} ran a segment slow: played again`)
   plays[worst] = await playOne(worst)
 }

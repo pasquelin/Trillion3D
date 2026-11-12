@@ -107,9 +107,7 @@ export function walkFrames(seed: number, capacity: number, frames: number) {
 export function recordsOf(changes: readonly number[]) {
   const records = Math.min(changes[0]!, (changes.length - CAST_HEADER_WORDS) / CAST_RECORD_WORDS)
   const at = (k: number) => CAST_HEADER_WORDS + k * CAST_RECORD_WORDS
-  return Array.from({ length: records }, (_, k) =>
-    changes.slice(at(k), at(k + 1)).join(' '),
-  ).sort()
+  return Array.from({ length: records }, (_, k) => changes.slice(at(k), at(k + 1)).join(' ')).sort()
 }
 
 /** The CPU beside the kernels: what the diff follows, the boxes the roots pass derived, the arrivals not told, each
@@ -148,7 +146,10 @@ function applyFrame(cpu: WalkCpu, frame: WalkFrame, kernels: readonly WalkKernel
     wrote ||= now.word !== was.word
   }
   if (frame.roots > cpu.roots)
-    noteMoved(cpu.derived, Array.from({ length: frame.roots - cpu.roots }, (_, k) => cpu.roots + k))
+    noteMoved(
+      cpu.derived,
+      Array.from({ length: frame.roots - cpu.roots }, (_, k) => cpu.roots + k),
+    )
   if (frame.count !== cpu.count) {
     for (const kernel of kernels) kernel.count(frame.count)
     noteWords(cpu.follow, Math.min(cpu.count, frame.count), Math.abs(frame.count - cpu.count))
