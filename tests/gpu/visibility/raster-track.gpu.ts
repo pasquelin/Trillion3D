@@ -1,14 +1,15 @@
 // The visibility raster's lots of the second FPS train (#1339, track A) leave the image as it was, on Chrome's path (no 64-bit
 // atomic maximum): the scene of `rasterTrackPage.ts` drawn as the lots draw it, then without each of their steps (`RasterVariant`),
-// and again as the lots draw it (the witness, which says what two worlds drawn alike share). Held: on every pixel the hardware
-// raster's identifiers and the visibility (both rasters merged) name the same triangles, under the renaming of rows the cull's atomic
-// appends make, and the scene's depth is the same word. A variant that gives a module back its text must have found the step's text
-// there (none missing, at least one rewrite taken), every world makes its own software raster's module, so no world draws with
-// another's, and every world's software raster wins pixels (`LEAST_SOFTWARE`): a world drawn by the hardware raster alone proves
-// nothing of the steps. The witness is held first, by the cut its held image shows and then by its pixels: two worlds drawn alike
-// that rest on other cuts — another level of a surface, which another raster then draws — say nothing of the steps, and the run
-// says so by name. Every world's counts and every comparison are printed before any is held, each comparison's parted pixels by
-// the rasters that won them in the two worlds (`compareReadings`).
+// and without them all at once (`before`: as the image was before the lots), and again as the lots draw it (the witness, which says
+// what two worlds drawn alike share). Held: on every pixel the hardware raster's identifiers and the visibility (both rasters
+// merged) name the same triangles, under the renaming of rows the cull's atomic appends make, and the scene's depth is the same
+// word. A variant that gives a module back its text must have found the step's text there (none missing, at least one rewrite
+// taken), every world makes its own software raster's module, so no world draws with another's, and every world's software raster
+// wins pixels (`LEAST_SOFTWARE`): a world drawn by the hardware raster alone proves nothing of the steps. The witness is held
+// first, by the cut its held image shows and then by its pixels: two worlds drawn alike that rest on other cuts — another level of
+// a surface, which another raster then draws — say nothing of the steps, and the run says so by name. Every world's counts and
+// every comparison are printed before any is held, each comparison's parted pixels by the rasters that won them in the two worlds
+// (`compareReadings`).
 //
 //   node bench/dawn/proofs.ts tests/gpu/visibility/raster-track.gpu.ts
 import test from 'node:test'
@@ -18,7 +19,7 @@ import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import type { RasterReading, RasterVariant } from './rasterTrackPage.ts'
 import { compareReadings, distinct, softwarePixels } from './readings.ts'
 
-/** The lots' world, then each variant, the witness among them. */
+/** The lots' world, then each variant, the witness among them, and the world without any step last. */
 const VARIANTS: RasterVariant[] = [
   'lot',
   'lot',
@@ -26,6 +27,7 @@ const VARIANTS: RasterVariant[] = [
   'readsOpaque',
   'atomicIds',
   'unseeded',
+  'before',
 ]
 /** Each world's name in what is printed and held: the second world drawn as the lots draw is the witness. */
 const NAMES = ['lot', 'witness', ...VARIANTS.slice(2)]
