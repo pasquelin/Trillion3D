@@ -158,6 +158,7 @@ test('streaming completion during image readback preserves the captured frame an
         if (!holding) return map(...args)
         mapped()
         await gate
+        return map(...args)
       }
     }
     return buffer
