@@ -86,3 +86,16 @@ test('a capture refused while the slot is held asks nothing itself: it waits, du
   assert.deepEqual(told, ['captured'])
   captures.dispose()
 })
+
+// The look that found the slot free starts the run in its own step (`reflectionCapturesSubmitted`),
+// and the drawing takes the slot at its call (`captureHdrViews`): an await between the two would
+// leave the slot free for another capture of the same submit.
+test('a run asks its host to draw in the step that starts it, before any await', async () => {
+  const { captures } = await capturesTold()
+  assert.equal(captures.due(run), true)
+  let asked = 0
+  const drawing = captures.run({ captureHdrViews: async () => void asked++ })
+  assert.equal(asked, 1, 'asked in the step of the look that found the slot free')
+  await drawing
+  captures.dispose()
+})
