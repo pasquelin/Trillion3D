@@ -263,7 +263,7 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
   askScreenProbes(rt, device)
   askExposure(rt, device)
   askFinish(rt, device, preparing)
-  askEffectPrograms(rt, device)
+  askEffectPrograms(rt, device, preparing)
   askEffectChain(rt, device, preparing)
   askVelocity(rt, device)
   askFusedVelocity(rt)
