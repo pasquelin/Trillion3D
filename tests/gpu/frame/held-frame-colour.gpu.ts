@@ -3,7 +3,8 @@
 // image is settled, then three held frames in a row follow. What the canvas holds is the display
 // image byte for byte (`capture()`, the engine's readback of it): presenting it neither encodes nor
 // tone-maps it a second time. And each held frame leaves both the canvas and the capture as the
-// complete frame left them: a held frame draws nothing of the scene and puts back nothing else.
+// complete frame left them: a held frame draws nothing of the scene and puts back nothing else. The
+// lit case again on a canvas that hands its texture as a browser does: the view rests there too.
 //
 // Then on a canvas that hands its texture as a browser does — a new one, cleared, each animation
 // frame (`browserCanvasPage.ts`) —, where a frame that takes it and draws nothing shows black, the
@@ -28,10 +29,15 @@ import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compare
 import { settle } from '../world/proofWorld.ts'
 import { FACING, FIXED_EXPOSURE, openFacingWorld } from './facingWorld.ts'
 import type { GlassPlay, Shown, SplitPlay } from './browserCanvasPage.ts'
+import type { FakeCanvas } from '../../../bench/dawn/page/canvas.ts'
 
-/** One case: the settled frame's canvas and capture, then each held frame's, and whether each
- *  of those frames was held. */
-async function heldCase(world: Awaited<ReturnType<typeof openFacingWorld>>, lit: boolean) {
+/** One case, `name`: the settled frame's canvas and capture, then each held frame's, and whether
+ *  each of those frames was held. */
+async function heldCase(
+  world: Awaited<ReturnType<typeof openFacingWorld>>,
+  lit: boolean,
+  name = lit ? 'lit' : 'unlit',
+) {
   if (lit) world.addLight(SUN)
   const settled = (await settle(world, FACING)) !== null
   const complete = {
@@ -49,17 +55,29 @@ async function heldCase(world: Awaited<ReturnType<typeof openFacingWorld>>, lit:
       capture: new Uint8Array(await world.capture()),
     })
   }
-  return { lit, settled, complete, held }
+  return { name, settled, complete, held }
 }
 
+/** The unlit and lit cases on the bench's canvas, then the lit one again on a canvas that hands
+ *  its texture as a browser does — a new one each animation frame (`freshTextureEachFrame`) —: a
+ *  still view comes to rest there too, its held frames taking none, the canvas showing the settled
+ *  image. */
 async function cases() {
+  const read: Awaited<ReturnType<typeof heldCase>>[] = []
   const world = await openFacingWorld('three-stack', FIXED_EXPOSURE)
   try {
-    const unlit = await heldCase(world, false)
-    return [unlit, await heldCase(world, true)]
+    read.push(await heldCase(world, false), await heldCase(world, true))
   } finally {
     world.dispose()
   }
+  const browserLike = await openFacingWorld('three-stack', FIXED_EXPOSURE)
+  ;(browserLike.canvas as unknown as FakeCanvas).freshTextureEachFrame = true
+  try {
+    read.push(await heldCase(browserLike, true, 'lit, browser-like canvas'))
+  } finally {
+    browserLike.dispose()
+  }
+  return read
 }
 
 /** Distinct RGBA values of an image: one value only would hide a re-encode. */
@@ -74,8 +92,7 @@ test('a held WebGPU frame shows the composed image unchanged, lit and unlit', as
   const errors: string[] = []
   const read = await runOnDawn(cases, null, errors)
   assert.deepEqual(errors, [])
-  for (const { lit, settled, complete, held } of read) {
-    const name = lit ? 'lit' : 'unlit'
+  for (const { name, settled, complete, held } of read) {
     console.log(
       JSON.stringify({
         name,
