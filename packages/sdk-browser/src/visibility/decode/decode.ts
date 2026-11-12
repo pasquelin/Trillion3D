@@ -3,6 +3,7 @@ import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { bufferEntries, computeBufferEntries } from '../../gpu/core/computeBindings.ts'
 import { groupWidth, groupWidthConstants } from '../../gpu/dispatch/grid.ts'
 import { heldGroup } from '../../gpu/bind/bindIdentity.ts'
+import { compiledOrSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { RASTER_PASSES, type RasterPass } from '../raster/contract.ts'
 import { decodeArgsAt } from './contract.ts'
 import { decodePlanSource, decodeSource } from './decodeWgsl.ts'
@@ -43,7 +44,9 @@ const PLAN_KINDS = [
   'storage',
 ] as const satisfies readonly GPUBufferBindingType[]
 
-/** The decode's stages, per pass, compiled off the thread; the copies' variant's with `copies`. */
+/** The decode's stages, per pass, prepared off the thread — the copies' variant's with `copies` —:
+ *  each pass's in the order they run, one list a pass made once (`chains`), and every one (`all`),
+ *  which a frame's reads walk, never make. */
 function createDecodeStages(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
@@ -66,13 +69,22 @@ function createDecodeStages(
     pipelines: GPUPipelineLayout,
     entry: string,
     pass: RasterPass,
-  ) => preparedComputeStage(device, pipelines, modules, entry, { PASS: pass, ...constants }).ask()
+  ) => preparedComputeStage(device, pipelines, modules, entry, { PASS: pass, ...constants })
   const stages = RASTER_PASSES.map((pass) => ({
     plan: stage(planModule, planPipelineLayout, 'decodePlan', pass),
     decode: stage(decodeModule, pipelineLayout, 'decode', pass),
     deformPlan: stage(planModule, planPipelineLayout, 'deformPlan', pass),
   }))
-  return stages
+  const chains = stages.map((s) => [s.plan, s.decode, s.deformPlan] as const)
+  const all = chains.flat()
+  // The plain decode is the one draw path: nothing draws the cut in its stead (`prepareDrawPath`),
+  // its binning neither clears nor fills the visibility buffer without it (`encodeBinning`), so the
+  // frames wait for it — the session's, made at prepare, before its first image; a later one on the
+  // device, the casters' or the cards', is the same pipelines (`pipelineCache.ts`), landed with it.
+  // The copies' variant has the plain decode drawing the copies in its stead (`decodeOf`): its
+  // owner swaps it in (`GpuDecode.compiled`).
+  if (!copies) for (const pipeline of all) pipeline.ask()
+  return { stages, chains, all }
 }
 
 /** The groups of the plan and of the decode, each made again when a buffer it names moved: the
@@ -128,18 +140,16 @@ function createDecodeGroups(
  * decode's are set in turn at index 0: the decode's dispatch reads its arguments from a buffer
  * only the plan's group binds. With `copies`, the variant of a session that draws copies of models'
  * instances (`decodeSource`), which binds the copies' fade groups (`DecodeInputs.fades`) too: a
- * session that draws none runs the decode of seven buffers.
+ * session that draws none runs the decode of seven buffers. The plain decode's stages are asked as
+ * they are made, the frames waiting for them — nothing draws the cut in their stead —; the copies'
+ * variant's are its owner's to swap in (`compiled`), the plain decode drawing the copies meanwhile.
  */
 export function createGpuDecode(device: GPUDevice, copies = false) {
   const kinds = KINDS.slice(0, copies ? KINDS.length : KINDS.length - 1)
   const layout = device.createBindGroupLayout({ entries: computeBufferEntries(kinds) })
   const planLayout = device.createBindGroupLayout({ entries: computeBufferEntries(PLAN_KINDS) })
-  const stages = createDecodeStages(device, layout, planLayout, copies)
-  // Each pass's stages in the order they run, one list a pass made once (`chain`), and every stage
-  // of the decode (`ready`): a frame's reads walk them, never make them.
-  const chains = stages.map((s) => [s.plan, s.decode, s.deformPlan] as const)
-  const all = chains.flat()
-  // A compiled pipeline stays compiled (`PreparedPipeline.ready`): once all are, the answer is kept.
+  const { stages, chains, all } = createDecodeStages(device, layout, planLayout, copies)
+  // A compiled pipeline stays compiled (`PreparedPipeline.ready`): once all are, that is kept.
   let compiledAll = false
   const { group, planGroup } = createDecodeGroups(device, layout, planLayout, kinds.length)
   return joined({
@@ -149,6 +159,17 @@ export function createGpuDecode(device: GPUDevice, copies = false) {
       if (compiledAll) return true
       for (let at = 0; at < all.length; at++) if (!all[at]!.ready) return false
       return (compiledAll = true)
+    },
+    /** Whether every stage is compiled, each that is not swapped in (`compiledOrSwapped`): asked
+     *  before the session's first image, which waits for it; started after it, no frame held — the
+     *  caller draws without it meanwhile, a page's read waits for it (`swapsSettled`) —, `gate` told
+     *  `cause` once it lands, each compile followed once. Once all are compiled, a read alone. */
+    compiled(gate: LandingGate, cause: number) {
+      if (compiledAll) return true
+      let landed = true
+      for (let at = 0; at < all.length; at++)
+        if (!compiledOrSwapped(device, all[at]!, gate, cause)) landed = false
+      return (compiledAll = landed)
     },
     /** The stages of `pass`'s decode, for `chainReady`: the same list at each frame. */
     chain: (pass: RasterPass) => chains[pass]!,
