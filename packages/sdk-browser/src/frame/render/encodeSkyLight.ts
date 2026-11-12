@@ -19,7 +19,10 @@ import { skyMeshesOf } from './encodeSkyMeshes.ts'
 import { capturePreExposure } from './skyLightFog.ts'
 import {
   makesCapture,
+  replaceCapture,
+  settleCaptures,
   skyLightColorScale,
+  skyLightReady,
   skyLightStateOf,
   type SkyLightState,
 } from './skyLightState.ts'
@@ -130,14 +133,12 @@ function inputsOf(rt: WebgpuPagesRuntime, state: SkyLightState): SkyLightInputs 
  *  shape of the air, so that its programs follow them — and the project switch of the local fog
  *  volumes (`localFogVolumeSupport`), also where the scene has no atmosphere. Its programs hold the
  *  frames only before the session's first image: made after it, they are started, no frame held
- *  (`askedPipelines`). */
+ *  (`askedPipelines`). The capture it replaces is read, its cube lighting the scene, until the new
+ *  one has a cube (`replaceCapture`, `settleCaptures`). */
 function captureOf(rt: WebgpuPagesRuntime, state: SkyLightState, device: GPUDevice) {
   const shape = airShapeOfRuntime(rt)
   const key = airShapeKey(shape)
-  if (state.capture && state.shape !== key) {
-    state.capture.dispose()
-    state.capture = undefined
-  }
+  if (state.capture && state.shape !== key) replaceCapture(state)
   state.shape = key
   return (state.capture ??= createSkyLightCapture(
     device,
@@ -177,6 +178,8 @@ export function encodeSkyCapture(
         rt.bounce.skyEpoch++
       }
     }
+    // A capture made again for another shape of the air: the last one let go once it has a cube.
+    settleCaptures(state)
   }
   writeSkyLightParams(rt, device)
 }
@@ -203,7 +206,7 @@ export function skyLightSubmitted(rt: WebgpuPagesRuntime) {
  */
 export function writeSkyLightParams(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const state = skyLightStateOf(rt)
-  const ready = state.capture?.read()
+  const ready = skyLightReady(state)
   if (!ready || !state.source) return
   const { skyLighting } = rt.views.active.overrides
   state.params ??= device.createBuffer({

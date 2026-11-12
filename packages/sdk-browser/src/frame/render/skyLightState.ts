@@ -43,6 +43,10 @@ export interface SkyLightSource {
 export interface SkyLightState {
   source?: SkyLightSource
   capture?: SkyLightCapture
+  /** The capture of the air's last shape, kept while the one made for its new shape has no cube:
+   *  its cube is read meanwhile (`skyLightReady`), and it is let go once the new one has one
+   *  (`replaceCapture`, `settleCaptures`). */
+  previous?: SkyLightCapture
   /** The shape of the air the capture's programs were written for. */
   shape?: string
   /** The fog the capture reads: the cubemap of the scene's, the sampler and the volume of none. */
@@ -102,11 +106,31 @@ export function setSkyLightSource(rt: WebgpuPagesRuntime, source: SkyLightSource
   if (lightOf(state.source) !== lightOf(source)) rt.bounce.skyEpoch++
   state.source = source
   holdSkyLight(rt, source?.part)
-  // No light: the capture and its textures are released, nothing of it is encoded again.
-  if (!source && state.capture) {
-    state.capture.dispose()
-    state.capture = state.shape = undefined
+  // No light: the captures and their textures are released, nothing of them is encoded again.
+  if (!source && (state.capture || state.previous)) {
+    state.capture?.dispose()
+    state.previous?.dispose()
+    state.capture = state.previous = state.shape = undefined
   }
+}
+
+/** The capture is made again for another shape of the air (`captureOf`): the one in place kept
+ *  where it has a cube — the light reads it until the new one has one (`settleCaptures`) —, else
+ *  let go; two writes in a row keep the last cube read, and let go of the capture between them. */
+export function replaceCapture(state: SkyLightState) {
+  const old = state.capture
+  state.capture = undefined
+  if (!old) return
+  if (!old.read()) return old.dispose()
+  state.previous?.dispose()
+  state.previous = old
+}
+
+/** The capture kept for the air's last shape let go once the one in place has a cube. */
+export function settleCaptures(state: SkyLightState) {
+  if (!state.previous || !state.capture?.read()) return
+  state.previous.dispose()
+  state.previous = undefined
 }
 
 /** Whether this image makes the capture: the main view's, which is drawn first each frame. A view drawn
@@ -127,15 +151,17 @@ export const skyCaptureOwed = (rt: WebgpuPagesRuntime) =>
  * nothing, once the harmonics land.
  */
 export function skyLightPending(rt: WebgpuPagesRuntime) {
-  const { source, capture } = skyLightStateOf(rt)
-  return !!source && skyLightSource(source.part) === 'realTime' && !capture?.read()
+  const state = skyLightStateOf(rt),
+    { source } = state
+  return !!source && skyLightSource(source.part) === 'realTime' && !skyLightReady(state)
 }
 
-/** What the capture has ready to read: its cube and harmonics, none while the light has no source or no
- *  cube is drawn. The view's uniform is not part of it: only a program that reads it asks for it
+/** What the capture has ready to read: its cube and harmonics — the last shape's (`previous`)
+ *  while the one made again has none —, none while the light has no source or no cube is drawn.
+ *  The view's uniform is not part of it: only a program that reads it asks for it
  *  (`skyLightReadOf`). */
 export const skyLightReady = (state: SkyLightState) =>
-  state.source ? state.capture?.read() : undefined
+  state.source ? (state.capture?.read() ?? state.previous?.read()) : undefined
 
 /**
  * What a program reads the sky light with this image (`SkyLightReadSet`): the capture's filtered
