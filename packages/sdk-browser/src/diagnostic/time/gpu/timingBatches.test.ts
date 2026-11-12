@@ -4,6 +4,7 @@ import { timedDevice } from './imageTimer.fixture.ts'
 import { createGpuTiming } from './timing.ts'
 import { VSM_PASS_PREFIX } from '../stage/passLabels.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import type { FakeBuffer } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { createVsmResources } from '../../../lighting/shadows/vsm/resources.ts'
 import { encodeVsmRender } from '../../../lighting/shadows/vsm/render/renderPass.ts'
 import { recordingRaster } from '../../../lighting/shadows/vsm/recordingRaster.fixture.ts'
@@ -15,7 +16,7 @@ import type { GpuTimingSample } from './types.ts'
 /** Fills, in each readback the image copied into, the timestamps its parts resolved: the one at index `k` is `(k + 1)` µs. */
 const fillReadbacks = (f: ReturnType<typeof timedDevice>) => {
   for (const { to, fromOffset, toOffset, size } of f.copies) {
-    const values = new BigUint64Array(to.getMappedRange(toOffset, size))
+    const values = new BigUint64Array((to as unknown as FakeBuffer).data.buffer, toOffset, size / 8)
     for (let j = 0; j < values.length; j++) values[j] = BigInt(fromOffset / 8 + j + 1) * 1000n
   }
 }
@@ -143,7 +144,7 @@ test('the raster at the most view passes is timed whole, as the passes are sized
   encoder.finish()
   const encoded = f.computePasses.length + f.passes.length
   assert.deepEqual([stats.passes, encoded], [VSM_MAX_VIEW_PASSES, 2 * VSM_MAX_VIEW_PASSES])
-  const values = new BigUint64Array(f.buffers[1].getMappedRange())
+  const values = new BigUint64Array(f.buffers[1].data.buffer)
   for (let k = 0; k < values.length; k++) values[k] = BigInt(k + 1) * 1000n
   timer.submitted(encoder, { frame: 1 })
   await timer.flush()

@@ -105,7 +105,7 @@ function streamer(budgetMs: number) {
       b.label?.startsWith('Trillion3D texture feedback readback'),
     )
     for (const buffer of readback)
-      new Uint32Array(buffer.getMappedRange()).set([5, 4, 3, 2, 1].slice(0, layout.entries))
+      new Uint32Array(buffer.data.buffer).set([5, 4, 3, 2, 1].slice(0, layout.entries))
     textures.feedback.submitted()
     await textures.settled()
   }
