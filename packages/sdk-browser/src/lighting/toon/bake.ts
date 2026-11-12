@@ -80,9 +80,7 @@ function pictureOf(device: GPUDevice, texture: Texture) {
 
 /** Where the image of `texture` stands (`PictureState`): raw texels of bytes in memory are decoded,
  *  half floats or floats failed — a pattern is a picture of bytes, they bake none. */
-export type ImageState = PictureState
-
-export function imageState(texture: Texture): ImageState {
+export function imageState(texture: Texture): PictureState {
   if (textureRgba(texture)) return 'decoded'
   return holdsFloats(texture) ? 'failed' : pictureState(texture.image)
 }
