@@ -4,39 +4,12 @@
 // or on the grid of 2×2 (off, the step 2): a fixed sequence of images — still, a pan, the tile
 // moved — each image's digest; the rejection the history update applies (`taa-rejection`) over a
 // slow pan of the still scene; and the passes a held view encodes. Nothing internal is read.
-import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
 import { Matrix4 } from '../../../packages/sdk-core/src/world/math/matrix4.ts'
-import {
-  batisseur,
-  cameraFace,
-  engine,
-  release,
-  toApiMatrix,
-} from '../../kit/device/sharedSceneProof.ts'
+import { cameraFace, engine, release, toApiMatrix } from '../../kit/device/sharedSceneProof.ts'
 import { HELD_WITHIN, image, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { recordPassLabels, runOnDevice } from '../../kit/device/deviceProof.ts'
 import { FNV1A_BASIS, fnv1aStep } from '../../../packages/math/src/scalar/textHash.ts'
-
-/** The tile's rotation, a third of a radian: its edges are oblique. */
-const TURN = 0.33
-
-/** The background and the red tile. */
-function scene() {
-  const builder = batisseur()
-  builder.place(G.basicSurface({ color: 0x1b3a5c }), 'exact-clusters', 4, [0, 0, -2]).name =
-    'background'
-  builder.place(G.basicSurface({ color: 0xff2020 }), 'exact-clusters', 0.6, [0, 0, 0], {
-    z: TURN,
-  }).name = 'tile'
-  return builder.fini()
-}
-
-/** `camera` slid to `x` without changing its optical axis. */
-function slide(camera: ReturnType<typeof cameraFace>, x: number) {
-  camera.position.set(x, 0, 3)
-  camera.lookAt(x, 0, 0)
-  camera.updateMatrixWorld(true)
-}
+import { TURN, scene, slide } from './temporalAntialiasingPage.ts'
 
 /** The 32-bit FNV-1a digest of `bytes` (`fnv1aStep`), in hexadecimal. */
 function digest(bytes: ArrayLike<number>) {
