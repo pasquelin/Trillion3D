@@ -79,9 +79,6 @@ export function createSessionRuntime(session: ExplorerSession, inputs: Inputs) {
     setHlodCell: (view: SessionState['hlodCell']) => {
       state.hlodCell = view
     },
-    setCapturingSurface: (value: boolean) => {
-      state.capturingSurface = value
-    },
   }
 }
 
