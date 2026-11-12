@@ -11,6 +11,7 @@
 use super::names::Role;
 use super::select::{mean_of, Part};
 use super::skinned::Bone;
+use super::twins::twins;
 use crate::compiler::args::RagdollSettings;
 use trillion3d_math::geometry::aabb::{aabb_of, diagonal};
 use trillion3d_math::vector::vec3::{cross, unit};
@@ -64,30 +65,41 @@ fn level(v: [f64; 3]) -> Option<[f64; 3]> {
     unit(flat(v))
 }
 
-/// The level way from the mean of the parts `from` picks to the mean of those `to` picks; none
-/// where either picks none, or the way is vertical.
+/// The level way from the mean of the points `at` gives of the parts `from` picks to the mean of
+/// those `to` picks, of `count` parts; none where either picks none, or the way is vertical.
 fn apart(
-    parts: &[Part],
-    roles: &[Role],
-    from: impl Fn(&Part, Role) -> bool,
-    to: impl Fn(&Part, Role) -> bool,
+    count: usize,
+    at: impl Fn(usize) -> [f64; 3],
+    from: impl Fn(usize) -> bool,
+    to: impl Fn(usize) -> bool,
 ) -> Option<[f64; 3]> {
-    let centre = |picks: &dyn Fn(&Part, Role) -> bool| {
-        let picked: Vec<[f64; 3]> = (parts.iter().zip(roles))
-            .filter(|&(part, &role)| picks(part, role))
-            .map(|(part, _)| part.mean)
-            .collect();
+    let centre = |picks: &dyn Fn(usize) -> bool| {
+        let picked: Vec<[f64; 3]> = (0..count).filter(|&i| picks(i)).map(&at).collect();
         (!picked.is_empty()).then(|| mean(picked.iter().copied()))
     };
     level(sub(centre(&to)?, centre(&from)?))
 }
 
-/// The facing the named sides give — the body's left, from its right parts to its left ones,
-/// turned a quarter about the up —, else the one its feet point to, else a creature's: from its
-/// hind legs and its tail toward its fore legs and its wings, else glTF's front.
+/// The facing the named sides give — the body's left, from its right twins' joints to its left
+/// twins' (`twins`), `other` parts left out, turned a quarter about the up —, else the one its feet
+/// point to, else a creature's: from its hind legs and its tail toward its fore legs and its
+/// wings, else the one its `other` twins give, else glTF's front. Joints, not the parts' vertices:
+/// a staff held out in one hand moves its hand's vertices, never its wrist.
 fn facing(bones: &[Bone], parts: &[Part], roles: &[Role]) -> [f64; 3] {
-    let sided = |side: i8| move |part: &Part, role: Role| part.side == side && !role.central();
-    if let Some(left) = apart(parts, roles, sided(1), sided(-1)) {
+    let (count, paired) = (parts.len(), twins(bones, parts, roles));
+    let joint = |at: usize| bones[parts[at].bone].origin;
+    let twin = |other: bool, side: i8| {
+        let paired = &paired;
+        move |at: usize| {
+            let role = roles[at];
+            paired[at]
+                && parts[at].side == side
+                && !role.central()
+                && (role == Role::Other) == other
+        }
+    };
+    let across = |other: bool| apart(count, joint, twin(other, 1), twin(other, -1));
+    if let Some(left) = across(false) {
         return cross(left, UP);
     }
     let toes = (parts.iter().zip(roles))
@@ -95,10 +107,11 @@ fn facing(bones: &[Bone], parts: &[Part], roles: &[Role]) -> [f64; 3] {
         .map(|(part, _)| sub(part.mean, bones[part.bone].origin));
     let toes: Vec<[f64; 3]> = toes.collect();
     let toward = (!toes.is_empty()).then(|| mean(toes.iter().copied()));
-    let back = |_: &Part, role: Role| matches!(role, Role::HindLeg | Role::Tail);
-    let ahead = |_: &Part, role: Role| matches!(role, Role::ForeLeg | Role::Wing);
+    let back = |at: usize| matches!(roles[at], Role::HindLeg | Role::Tail);
+    let ahead = |at: usize| matches!(roles[at], Role::ForeLeg | Role::Wing);
     (toward.and_then(level))
-        .or_else(|| apart(parts, roles, back, ahead))
+        .or_else(|| apart(count, |at| parts[at].mean, back, ahead))
+        .or_else(|| across(true).map(|left| cross(left, UP)))
         .unwrap_or(FRONT)
 }
 
@@ -256,3 +269,6 @@ fn repeats(bones: &[Bone], parts: Vec<Part>, roles: &mut Vec<Role>, keep: bool) 
     *roles = kept_roles;
     kept
 }
+
+#[cfg(test)]
+mod tests;
