@@ -4,8 +4,9 @@
 // position frame by frame, the pose is written once after the world opened at the lamp's rest, the
 // pose is set before the world's first frame — and after the same settle frames the four images must
 // be the same one, to the 8-bit rounding. A pixel that differs is a shadow held from a pose the lamp
-// has left. The page (`animatedCasterPage.ts`) prints the counts of differing pixels as JSON, and,
-// where any, where they lie and what each cut of the engine leaves of them (`residue`).
+// has left. The page (`animatedCasterPage.ts`) prints the counts of differing pixels as JSON, what
+// each world's hold drew for (`tails`), and, where any, where they lie and what drawing on past the
+// hold and each cut of the engine leave of them (`residue`, `animatedCasterResidue.ts`).
 //
 //   node bench/dawn/proofs.ts tests/gpu/vsm/animated-caster-trails.gpu.ts
 //   node --experimental-strip-types --test tests/gpu/vsm/animated-caster-trails.gpu.ts
