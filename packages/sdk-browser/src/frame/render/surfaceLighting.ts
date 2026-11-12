@@ -6,6 +6,7 @@ import { directTiles } from './directTiles.ts'
 import { encodeDirectLights } from './encodeLights.ts'
 import { imagePart } from './encoder.ts'
 import { encodeShadingFurnace } from '../../lighting/deferred/furnaceFrame.ts'
+import { viewUniformCopy } from '../../lighting/deferred/viewCopy.ts'
 import { encodeLightShapes } from '../../lighting/lightShape/frame.ts'
 import { prepareLocalFog } from './encodeLocalFog.ts'
 import { finishVsmFrame } from '../../lighting/shadows/vsm/frame/vsmFrameEnd.ts'
@@ -367,11 +368,15 @@ function composeImage(
   const atlas = !!presentation && atlasViewReady(rt)
   const shown = difference || atlas ? undefined : presentation
   run.gpuDrawCalls++
-  const writesDisplay = writesDisplayOf(rt, shown, filter)
+  // Where nothing reads the display colour, the canvas alone gets the image, read through the
+  // view's own copy of the view uniform: what it was composed from is kept, the view's own, and a
+  // held frame or a read composes it again (`freshDisplay`) — a view drawn since, placed on the
+  // canvas, a mirror's or a capture's, lights the shared lighting and writes its uniform.
+  const own = writesDisplayOf(rt, shown, filter) ? undefined : viewUniformCopy(gpu, device)
   gpu.composedDisplay = gpu.displayTexture
   // The linear image the materials in the place of the tone mapper read.
   noteToneSource(rt, composed?.color ?? gpu.hdrView!, !!accumulated)
-  const composer = gpu.deferred!.compose(
+  gpu.canvasOnly = gpu.deferred!.compose(
     encoder,
     gpu.displayView!,
     clear,
@@ -379,12 +384,8 @@ function composeImage(
     composed,
     asIs,
     source,
-    writesDisplay,
+    own,
   )
-  // What the canvas alone got, composed again by a held frame or a read with the composer it was
-  // composed with (`freshDisplay`): a view drawn since — a mirror's, a capture's — lights the
-  // lighting with a program of its own, or with none.
-  gpu.canvasOnly = writesDisplay ? undefined : { clear, composed, asIs, source, composer }
   if (filter) endDisplayFilter(rt, filter, encoder, accumulated?.filter, shown)
   // The chain's passes after tone mapping, over the display image whole: an outline's line.
   encodeOverlayEffects(rt, device, encoder, shown)
