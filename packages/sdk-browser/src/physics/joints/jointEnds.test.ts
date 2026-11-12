@@ -39,6 +39,7 @@ const fixed = (a: number, b: number): JointRecord => ({
   motor: { mode: MOTOR.off, target: 0, maxForce: 0, axis: 0 },
   breakForce: 0,
   breakTorque: 0,
+  apart: false,
   extra: [],
 })
 
