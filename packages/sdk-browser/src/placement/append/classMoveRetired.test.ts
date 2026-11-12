@@ -59,12 +59,13 @@ test('a session closed while a blended item is retired counts no transparent, no
 test('a blended generation parked has the deformed transparent clusters’ rows written again without it', async () => {
   const { rt } = await movingSession([rowSource(litGlass())])
   const [root] = rt.layout.selectionRoots
-  const rows = { stale: false }
+  const rows = { stale: false },
+    own = rt.vis.deformedEntries
   rt.vis.deformedEntries = rows as unknown as NonNullable<typeof rt.vis.deformedEntries>
   try {
     retire(rt, [{ roots: [{ root, rank: 0 }] }])
     assert.equal(rows.stale, true, 'written again without its items')
   } finally {
-    delete rt.vis.deformedEntries
+    rt.vis.deformedEntries = own
   }
 })
