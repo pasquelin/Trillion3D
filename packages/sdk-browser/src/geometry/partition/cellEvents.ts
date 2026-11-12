@@ -85,63 +85,95 @@ const actorNamed = (cell: number, chain: NonNullable<CellStates['chain']>): Name
   bounds: Array.from({ length: BOX_VALUES }, (_, k) => chain.bounds[BOX_VALUES * cell + k]),
 })
 
+/** What a placement told of its cells — its files and its actors, by cell —, the states its last
+ *  frame read, and what each kind of cell stays told by, made once: a frame that hears a listener
+ *  makes no function a cell. */
+type Events = {
+  placement: object
+  files: Map<number, Told>
+  actors: Map<number, Told>
+  now: CellStates | undefined
+  fileStays: (cell: number) => boolean
+  actorStays: (cell: number) => boolean
+}
+
+/** What no cell stays told by: a close. */
+const gone = () => false
+
+const say = (e: Events, tell: Tell, told: Told, state: StreamingCellState) =>
+  tell({ ...told.named, state }, e.placement)
+
+/** The cells of `told` that `still` keeps no more, told hidden if they were shown, and let go. */
+function leave(e: Events, tell: Tell, told: Map<number, Told>, still: (cell: number) => boolean) {
+  for (const [cell, one] of told) {
+    if (still(cell)) continue
+    if (one.shown) say(e, tell, one, 'hidden')
+    say(e, tell, one, 'unloaded')
+    told.delete(cell)
+  }
+}
+
+/** `cell` told loaded, what `named` names of it kept: its first word. */
+function enter(e: Events, tell: Tell, told: Map<number, Told>, cell: number, named: Named) {
+  const one = { named, shown: false }
+  told.set(cell, one)
+  say(e, tell, one, 'loaded')
+  return one
+}
+
+/** `one` told shown or hidden, as it moved. */
+function turn(e: Events, tell: Tell, one: Told, shown: boolean) {
+  if (one.shown === shown) return
+  one.shown = shown
+  say(e, tell, one, shown ? 'shown' : 'hidden')
+}
+
+/** The frame's word on each cell to `tell`, its states read from `states`: told loaded the first
+ *  time, then shown or hidden as it moved; let go once it is no more. */
+function frameEvents(e: Events, tell: Tell, states: CellStates) {
+  const { files, actors } = e,
+    { held, chain } = states
+  e.now = states
+  leave(e, tell, files, e.fileStays)
+  for (const cell of held.keys()) {
+    const one = files.get(cell) ?? enter(e, tell, files, cell, fileNamed(cell, states.record(cell)))
+    turn(e, tell, one, states.shown(cell))
+  }
+  leave(e, tell, actors, e.actorStays)
+  if (!chain) return
+  for (const cell of states.actors) {
+    if (!states.landed(cell)) continue
+    const one = actors.get(cell) ?? enter(e, tell, actors, cell, actorNamed(cell, chain))
+    turn(e, tell, one, states.draws(cell))
+  }
+}
+
 /** What a placement told of its cells, and its telling. */
 export function createCellEvents(placement: object) {
-  const files = new Map<number, Told>(),
-    actors = new Map<number, Told>()
-  const say = (tell: Tell, told: Told, state: StreamingCellState) =>
-    tell({ ...told.named, state }, placement)
-  /** The cells of `told` that `still` keeps no more, told hidden if they were shown, and let go. */
-  const leave = (tell: Tell, told: Map<number, Told>, still: (cell: number) => boolean) => {
-    for (const [cell, one] of told) {
-      if (still(cell)) continue
-      if (one.shown) say(tell, one, 'hidden')
-      say(tell, one, 'unloaded')
-      told.delete(cell)
-    }
+  const e: Events = {
+    placement,
+    files: new Map(),
+    actors: new Map(),
+    now: undefined,
+    fileStays: (cell) => e.now!.held.has(cell),
+    actorStays: (cell) => e.now!.actors.has(cell) && e.now!.landed(cell),
   }
-  /** `cell` as it is now: told loaded the first time, then shown or hidden as it moved. */
-  const follow = (
-    tell: Tell,
-    told: Map<number, Told>,
-    cell: number,
-    named: () => Named,
-    shown: boolean,
-  ) => {
-    let one = told.get(cell)
-    if (!one) {
-      told.set(cell, (one = { named: named(), shown: false }))
-      say(tell, one, 'loaded')
-    }
-    if (one.shown === shown) return
-    one.shown = shown
-    say(tell, one, shown ? 'shown' : 'hidden')
-  }
+  const { files, actors } = e
   return {
-    /** The frame's word on each cell to `tell`, its states read from `states`. */
-    frame(tell: Tell, states: CellStates) {
-      const { held, chain } = states
-      leave(tell, files, (cell) => held.has(cell))
-      for (const cell of held.keys())
-        follow(tell, files, cell, () => fileNamed(cell, states.record(cell)), states.shown(cell))
-      leave(tell, actors, (cell) => states.actors.has(cell) && states.landed(cell))
-      if (!chain) return
-      for (const cell of states.actors)
-        if (states.landed(cell))
-          follow(tell, actors, cell, () => actorNamed(cell, chain), states.draws(cell))
-    },
+    /** The frame's word on each cell to `tell`, its states read from `states` (`frameEvents`). */
+    frame: (tell: Tell, states: CellStates) => frameEvents(e, tell, states),
     /** Every cell told let go: hidden if it was shown, then unloaded. */
     close(tell: Tell) {
-      leave(tell, files, () => false)
-      leave(tell, actors, () => false)
+      leave(e, tell, files, gone)
+      leave(e, tell, actors, gone)
     },
     /** What was told said again to `tell` alone, as it stands: each cell loaded, then shown if it
      *  is — a listener added after the cells hears them as a listener there from the start did. */
     replay(tell: Tell) {
       for (const told of [files, actors])
         for (const one of told.values()) {
-          say(tell, one, 'loaded')
-          if (one.shown) say(tell, one, 'shown')
+          say(e, tell, one, 'loaded')
+          if (one.shown) say(e, tell, one, 'shown')
         }
     },
     /** No listener hears: what was told is forgotten. */
