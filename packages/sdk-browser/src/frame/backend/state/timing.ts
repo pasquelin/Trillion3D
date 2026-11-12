@@ -131,7 +131,7 @@ export interface WebgpuTimingState {
    * every pass it encodes lands in it, so the driver validates one buffer instead of two and the
    * enclosing GPU span has no host gap left to hold. The buffer the image drops must be settled, not
    * merely forgotten: the selection's readback copy would never run and its slot would stay mapped.
-   * A cold image alone is cut at its heavy stages (`../../render/imageCut.ts`): this names its last
+   * Only an image that fills is cut, at its fills (`../../render/imageCut.ts`): this names its last
    * part, the parts before it held to be submitted ahead of it (`cutImage`).
    */
   frameEncoder: GPUCommandEncoder | undefined

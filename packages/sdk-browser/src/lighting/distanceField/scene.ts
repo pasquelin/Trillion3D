@@ -39,15 +39,16 @@ export function createDistanceFieldScene(
     /** The meshes' fields the scene was made with. */
     meshes,
     field,
-    /** Brings the fields level with the frame and encodes their passes on `encoder`. */
+    /** Brings the fields level with the frame and encodes their passes on `encoder`: whether the
+     *  global field was composited whole (`globalField.ts`). */
     update(
       encoder: GPUCommandEncoder,
       frame: DistanceFieldFrame,
       settings: GlobalDistanceFieldSettings,
     ) {
-      if (!pipelines.ready) return
+      if (!pipelines.ready) return false
       const state = meshes.update(encoder, frame, settings)
-      field.update(encoder, state, { ...frame, occlusionDistance }, settings)
+      return field.update(encoder, state, { ...frame, occlusionDistance }, settings)
     },
     /** The farthest an occlusion cone reaches, centimetres: the sky light's occlusion distance, which
      *  its consumer sets before the frame's update. */
