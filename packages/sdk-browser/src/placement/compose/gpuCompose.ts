@@ -31,7 +31,7 @@
  */
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import type { PlacementRows } from '../rows/rows.ts'
+import type { PlacementOf, PlacementRows } from '../rows/rows.ts'
 import { rootRankOfRow } from '../update.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import {
@@ -141,6 +141,40 @@ export function composeItems(rt: WebgpuPagesRuntime, items: Parameters<typeof re
   const viewsOf = readerViews(items)
   for (const slot of state.readers.keys())
     readThroughViews(state.readers, slot, viewsOf, state, rt.layout.selectionRoots)
+}
+
+/**
+ * Another generation of a source reads the rows `leaving` read, which a class move parked for good
+ * (`../append/classMoveSettle.ts`, `../append/classMoveParked.ts`): each of those rows a parent
+ * composed follows it again — under the same parent, at the local it was linked at —, linked as
+ * an owner's link is (`composeWebgpuPlacements`) to the root its row reads now, and composed for
+ * its blend items when they read it; one composition a parent, its rows linked together. The root
+ * that left stays linked, parked. O(parents + rows) a move.
+ */
+export function handOverComposed(
+  rt: WebgpuPagesRuntime,
+  leaving: readonly { root: { placement?: PlacementOf }; rank: number }[],
+) {
+  const state = rt.compose
+  if (!state) return
+  // The parent of each slot, read once for the move.
+  const parents = new Map<number, object>()
+  for (const [parent, slot] of state.parentIds) parents.set(slot, parent)
+  const linked = new Map<object, { slot: number; links: PlacementLink[] }>()
+  for (const { root, rank } of leaving) {
+    const slot = rank < state.roots ? state.parentOf[rank] : NO_INDEX
+    const parent = slot === NO_INDEX ? undefined : parents.get(slot)
+    if (!parent || !root.placement) continue
+    const { rows, index } = root.placement
+    const local = state.localMats.slice(rank * MATRIX_VALUES, (rank + 1) * MATRIX_VALUES)
+    let held = linked.get(parent)
+    if (!held) linked.set(parent, (held = { slot, links: [] }))
+    held.links.push({ rows, index, local })
+  }
+  for (const [parent, { slot, links }] of linked) {
+    const world = state.worlds.slice(slot * MATRIX_VALUES, (slot + 1) * MATRIX_VALUES)
+    composeWebgpuPlacements(rt, parent, world, links, false)
+  }
 }
 
 /** The roots that joined the session (`adoptGrownCut`) take the rows they read from the readers:

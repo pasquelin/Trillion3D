@@ -71,11 +71,16 @@ A sky light with a specified cubemap (`realTimeCapture: false`, `sourceType: 'sp
 lit by data in the part: `cubemap`, `{ size, texels }`. `size`: texels across a face, 1 to 1024.
 `texels`: six faces in order +x, −x, +y, −y, +z, −z (looked up by scene direction, +y up), each row by
 row from top-left, three linear numbers ≥ 0 per texel (`6 · size² · 3` numbers; typed array or
-array). Data is not copied: do not write it after setting. `cubemapBlend`,
-`{ destination: { size, texels }, fraction }`, mixes source and destination by `fraction` (0 source,
-1 destination, beyond held to them); write the part again to move it. Saved worlds keep both (typed
-array saved as array of numbers). A malformed field is refused with `TypeError` naming it
-(`skyLight: cubemap.texels expects 72 numbers, six faces of 2² texels`).
+array). Data is not copied, and a cube is its `texels` array, a typed array or a plain one alike: a
+write of the sky holding the same array reads none of its numbers again, so a write of another field
+beside a large cube (the backdrop's `rotation`, a blend's `fraction`) costs the sky's settings, never
+the cube's size; numbers written into the array after it is set are not seen. To change a cube, give
+a new array. `cubemapBlend`, `{ destination: { size, texels }, fraction }`, mixes source and
+destination by `fraction` (0 source, 1 destination, beyond held to them); write the part again to
+move it. Saved worlds keep both: saved as arrays of numbers, read back as a `Float32Array` made once
+at the read, which every write of the sky after holds. The height fog's `cubemap` texels are read
+the same way. A malformed field is refused with `TypeError` naming it (`skyLight: cubemap.texels
+expects 72 numbers, six faces of 2² texels`).
 
 ```js
 const sky = new Float32Array(6 * 2 * 2 * 3).fill(0.4) // a 2×2 cube of one grey: the sky's radiance
@@ -104,8 +109,9 @@ inverse. A large cube is written over several images and used once all six faces
 The air holds two lights: a sun and a second (a moon, or second sun). Each directional light has
 `atmosphereSunIndex`, `0` default (`1` for the second); the brightest per index (`atmosphereSun` not
 `false`) is held, by the sun's rules. Sky, haze, sun disks and sky light take both; index 1 alone
-shines alone. Any other index is refused (`INVALID_SCENE_LIGHT`). Declared lights carry
-`SceneLight.atmosphereSunIndex` (directional only).
+shines alone. Any other index is refused: on a light, with the `TypeError` of `Fields.set`
+(`light.atmosphereSunIndex: ...`), whether written or given to its maker; on a declared light
+(`SceneLight.atmosphereSunIndex`, directional only) with `INVALID_SCENE_LIGHT`.
 
 ```js
 world.scene.sky = { atmosphere: true, sun: false } // the scene's own lights are the air's

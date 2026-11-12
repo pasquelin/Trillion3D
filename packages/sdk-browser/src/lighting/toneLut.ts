@@ -15,7 +15,13 @@ import {
 } from '../gpu/core/computeBindings.ts'
 import { preparedComputeStage } from '../gpu/core/computeStages.ts'
 import { ledgerAdmitted, ledgerRoom } from '../gpu/core/deviceLedger.ts'
-import { retire } from '../gpu/core/frameRetire.ts'
+import {
+  commitOnSubmit,
+  commitSubmitted,
+  isSettledEncoder,
+  retire,
+  submitCommands,
+} from '../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { texelBytesOf } from '../gpu/core/textureBytes.ts'
 import { uniformBlock } from '../gpu/core/uniformBlock.ts'
@@ -138,6 +144,8 @@ function bakeInto(
 }
 
 type Table = ReturnType<typeof makeTable>
+type TableKeeper = ReturnType<typeof tableKeeper>
+type BakedState = ReturnType<typeof bakedState>
 
 /**
  * The table a view keeps, at the size asked: kept while the size holds, else made again, the one it
@@ -181,23 +189,116 @@ function tableKeeper(device: GPUDevice, own: () => TableParts) {
   })
 }
 
-/** What the table was last baked from: the settings and the rank of the scene's display curve. */
+/** What a table was baked from: the settings and the rank of the scene's display curve, none before
+ *  a bake (`rank` -1). */
 function bakedFrom() {
-  const used = {} as ColorGradingValues
-  let usedRank = -1
+  const values = {} as ColorGradingValues
+  let rank = -1
   return joined({
-    get any() {
-      return usedRank >= 0
+    values,
+    get rank() {
+      return rank
     },
-    /** Whether the table differs from what `values` and the rank `rank` ask: none baked, a setting
-     *  moved, or the curve changed. */
-    moving: (values: ColorGradingValues, rank: number) =>
-      usedRank < 0 || rank !== usedRank || readingDiffers(COLOR_GRADING_RULES, used, values),
-    take(values: ColorGradingValues, rank: number) {
-      Object.assign(used, values)
-      usedRank = rank
+    /** Whether the table differs from what `asked` and the rank `askedRank` ask: none baked, a
+     *  setting moved, or the curve changed. */
+    moving: (asked: ColorGradingValues, askedRank: number) =>
+      rank < 0 || askedRank !== rank || readingDiffers(COLOR_GRADING_RULES, values, asked),
+    take(from: ColorGradingValues, fromRank: number) {
+      Object.assign(values, from)
+      rank = fromRank
     },
   })
+}
+
+/**
+ * What the table holds, as the images read it: what the last bake submitted baked (`baked`), and
+ * whether the table is still that (`intact`). A bake encoded sends its uniforms to the queue, which
+ * lands them whether its pass runs or not, and may make the texture again at another size: from then
+ * the table is what it baked for the passes encoded after it in its encoder (`staged`, while that
+ * encoder is open), what it baked once that encoder is submitted (`commitOnSubmit`), and nothing known
+ * once it is dropped (`dropped`) — the next image bakes again, whatever it asks, and an image composed
+ * again first has the last bake submitted baked back (`restore`). One bake is open at a time: the
+ * images of a session are encoded and settled one after the other.
+ */
+function bakedState() {
+  const baked = bakedFrom(),
+    staged = bakedFrom()
+  let intact = true,
+    open: GPUCommandEncoder | undefined
+  const commit = () => {
+    baked.take(staged.values, staged.rank)
+    intact = true
+    open = undefined
+  }
+  const pending = () => !!open && !isSettledEncoder(open)
+  return joined({
+    baked,
+    /** Whether the table, as the next pass encoded reads it, differs from what `values` and the rank
+     *  `rank` ask. */
+    moving: (values: ColorGradingValues, rank: number) =>
+      pending() ? staged.moving(values, rank) : !intact || baked.moving(values, rank),
+    /** Whether a bake was dropped since the last one submitted: the table holds nothing known. */
+    get dropped() {
+      return !intact && !pending()
+    },
+    /** Whether a bake was encoded at least once. */
+    get any() {
+      return !intact || baked.rank >= 0
+    },
+    /** A bake is about to be encoded: nothing is known of the table from now till it is submitted. */
+    begin: () => void (intact = false),
+    /** The table was baked for `values` and the rank `rank` into `encoder`. */
+    encoded(encoder: GPUCommandEncoder, values: ColorGradingValues, rank: number) {
+      staged.take(values, rank)
+      open = encoder
+      commitOnSubmit(encoder, commit)
+    },
+  })
+}
+
+/** The bakes of a table kept by `keeper`, each recorded in `state` (`bakedState`). */
+function tableBakes(
+  device: GPUDevice,
+  own: () => TableParts,
+  keeper: TableKeeper,
+  state: BakedState,
+) {
+  const bake = (
+    encoder: GPUCommandEncoder,
+    values: ColorGradingValues,
+    rank: number,
+    pipeline: GPUComputePipeline,
+  ) => {
+    state.begin()
+    const made = keeper.of(sideOf(device, values))
+    bakeInto(encoder, own(), made, { ...values, lutSize: made.size }, rank, pipeline)
+    state.encoded(encoder, values, rank)
+  }
+  return {
+    /** Bakes the table again into `encoder` when `moving` says it differs: its size taken from
+     *  `values`, the baking's uniform and the reading's written, the cube covered by one pass. */
+    encode(encoder: GPUCommandEncoder, values: ColorGradingValues, rank: number) {
+      if (!state.moving(values, rank)) return false
+      // Not compiled yet: nothing is taken as baked, the next frame bakes.
+      const pipeline = own().programs.stage.get()
+      if (!pipeline) return false
+      bake(encoder, values, rank, pipeline)
+      return true
+    },
+    /** Where a bake was dropped with its frame since the last one submitted, bakes again what that
+     *  one baked, at its size, in a command buffer of its own submitted now: an image composed again
+     *  (`../frame/io/displayRead.ts`) reads the table as the image last submitted read it — the
+     *  texture, its words and the reader's uniform. Nothing otherwise. */
+    restore() {
+      const { baked } = state
+      if (!state.dropped || baked.rank < 0) return
+      const pipeline = own().programs.stage.get()
+      if (!pipeline) return
+      const encoder = device.createCommandEncoder({ label: TONE_TABLE_PASS })
+      bake(encoder, baked.values, baked.rank, pipeline)
+      if (submitCommands(device, encoder)) commitSubmitted(encoder)
+    },
+  }
 }
 
 /**
@@ -206,17 +307,19 @@ function bakedFrom() {
  * the scene's display curve, the white balance, the colour grade, the correction and the display's
  * transfer in one read, which every pixel of the composition makes (`toneLutRead.ts`) in place of
  * the whole chain. It is baked again — one compute pass over the cube — only when a setting
- * (`ColorGradingValues`) or the rank of the scene's display curve differs from the last baked, and
- * its texture is made again when the size differs (`tableKeeper`). Everything but the object is made
+ * (`ColorGradingValues`) or the rank of the scene's display curve differs from the last bake
+ * submitted, or a bake was dropped with its frame since (`bakedState`), and its texture is made
+ * again when the size differs (`tableKeeper`). Everything but the object is made
  * at the first ask (`view`, `sampler`, `reading`, `encode`): a frame that shows no lit colour holds
  * none. `reading` is the uniform the reader takes the cube's size, shaper and scale from, written
  * when the table is baked.
  */
 export function createToneLut(device: GPUDevice) {
   let parts: TableParts | undefined
-  const baked = bakedFrom()
+  const state = bakedState()
   const own = () => (parts ??= tableParts(device))
   const keeper = tableKeeper(device, own)
+  const bakes = tableBakes(device, own, keeper, state)
   return joined({
     /** The table's texture view, made at the size last baked or the default. */
     view: () => keeper.of(keeper.table?.size ?? DEFAULT_SIZE).view,
@@ -246,23 +349,15 @@ export function createToneLut(device: GPUDevice) {
       return own().reading.buffer
     },
     /** `moving`: a view that rests is drawn again while the table is not what its settings ask. */
-    moving: baked.moving,
-    /** Whether the table was baked at least once: before that nothing waits on it. */
+    moving: state.moving,
+    /** Whether a bake was encoded at least once: before that nothing waits on the table. */
     get baked() {
-      return baked.any
+      return state.any
     },
-    /** Bakes the table again into `encoder` when `moving` says it differs: its size taken from
-     *  `values`, the baking's uniform and the reading's written, the cube covered by one pass. */
-    encode(encoder: GPUCommandEncoder, values: ColorGradingValues, rank: number) {
-      if (!baked.moving(values, rank)) return false
-      // Not compiled yet: nothing is taken as baked, the next frame bakes.
-      const pipeline = own().programs.stage.get()
-      if (!pipeline) return false
-      baked.take(values, rank)
-      const made = keeper.of(sideOf(device, values))
-      bakeInto(encoder, own(), made, { ...values, lutSize: made.size }, rank, pipeline)
-      return true
-    },
+    /** Bakes the table into an encoder where `moving` says it differs (`tableBakes`). */
+    encode: bakes.encode,
+    /** Bakes back what the last bake submitted baked where one was dropped since (`tableBakes`). */
+    restore: bakes.restore,
     dispose() {
       for (const held of [keeper.table?.texture, parts?.params.buffer, parts?.reading.buffer])
         held?.destroy()

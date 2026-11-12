@@ -1,4 +1,9 @@
-import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
+import {
+  createWorldNotices,
+  noticeGraph,
+  type WorldNotices,
+} from '../../diagnostic/world/worldNotices.ts'
+import { hearGraphs } from '../../materials/graph/graphSaid.ts'
 import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
 import { diagnosticRefusal } from '../../api/diagnosticApi.ts'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
@@ -44,6 +49,7 @@ export function worldDiagnostic(
     console.error('[trillion3d] An optional family did not load', cause)
   }
   familyRefusals.subscribe(refused)
+  const unhearGraphs = sayGraphsOn(notices)
   return {
     /** What the page holds: the view mode and the HLOD cell shown, read and written; the sessions
      *  opened and why the last one failed, read only. */
@@ -55,9 +61,10 @@ export function worldDiagnostic(
     /** The frame's time, the world's one record: every session the world opens files into it
      *  while a reader is open (`../../diagnostic/time/record.ts`). */
     time: state.time,
-    /** The world stopped: its notices close, and it hears no family refusal more. */
+    /** The world stopped: its notices close, and it hears no family nor graph refusal more. */
     close() {
       familyRefusals.unsubscribe(refused)
+      unhearGraphs()
       notices.close()
       for (const answer of state.awaiting ?? []) answer(null)
       state.awaiting = null
@@ -84,6 +91,13 @@ export function worldDiagnostic(
     },
   }
 }
+
+/** Says on `notices` what the engine says of the graphs the world draws — a refusal, or that one
+ *  compiles again (`../../materials/graph/graphSaid.ts`) —, the world keyed by its notices, which
+ *  its contents' table claims its copies under (`contents.ts`), until the function it gives is
+ *  called. */
+const sayGraphsOn = (notices: WorldNotices) =>
+  hearGraphs(notices, (said) => noticeGraph(notices, said))
 
 /** What a page's callback threw that the world went on through — a pawn's `onPossessed` or
  *  `onUnpossessed`, `world.controls`' dispose included —: named on the handle, an engine error as it

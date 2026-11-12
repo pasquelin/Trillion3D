@@ -1,7 +1,7 @@
 /**
  * The types of an object's fields by name (`Fields.set`: `byName.set(material, 'roughness', 0.4)`): read off the
- * table printed from the declarations (`fieldTables.ts`) as types alone, so the core holds no byte
- * of it — the fields family fetches the table with its code (`fieldsCode.ts`).
+ * table printed from the declarations (`fieldTables.ts`), which the one check of a value reads
+ * (`fieldCheck.ts`), whether a maker is given it or it is written by name.
  */
 import type { ColorInput } from '../math/color.ts'
 import type { Light } from '../light/light.ts'
@@ -50,20 +50,23 @@ export type FieldOwnerOf<T extends FieldTarget> = T extends unknown
 /** A field of `T` taken by name; one of any of them where `T` is several. */
 export type FieldName<T extends FieldOwner> = T extends FieldOwner ? keyof Kinds[T] & string : never
 /** What a field of kind `K` holds, as `get` gives it: a colour its linear `[r, g, b]`, a set of
- *  switches each of its names true or false. */
-type Held<K> = K extends 'color'
-  ? [number, number, number]
-  : K extends 'boolean'
-    ? boolean
-    : K extends 'number'
-      ? number
-      : K extends readonly (infer C)[]
-        ? C
-        : K extends { readonly numbers: number }
-          ? readonly number[]
-          : K extends { readonly switches: readonly (infer S extends string)[] }
-            ? { readonly [name in S]: boolean }
-            : string
+ *  switches each of its names true or false, a word or the object of a brand the word, a value or a
+ *  switch the value. */
+type Held<K> = K extends { readonly switchOr: infer V }
+  ? Held<V>
+  : K extends 'color'
+    ? [number, number, number]
+    : K extends 'boolean'
+      ? boolean
+      : K extends 'number'
+        ? number
+        : K extends readonly (infer C)[]
+          ? C
+          : K extends { readonly numbers: number }
+            ? readonly number[]
+            : K extends { readonly switches: readonly (infer S extends string)[] }
+              ? { readonly [name in S]: boolean }
+              : string
 /** `null` where field `N` of `T` may be unset. */
 type Unset<T extends FieldOwner, N> = N extends (typeof UNSET_FIELDS)[T][number] ? null : never
 /** What field `N` of `T` holds (`null` where it is unset); any field's where the name is read at run
@@ -73,11 +76,20 @@ export type FieldValue<T extends FieldOwner, N extends string> = T extends Field
     ? Held<Kinds[T][N]> | Unset<T, N>
     : boolean | number | string | readonly number[] | Readonly<Record<string, boolean>> | null
   : never
+/** What a field of kind `K` takes beside what it holds: the object of its brand (a light profile
+ *  read, for a light's `iesProfile`), the switch its rule reads beside its value. */
+type Beside<K> = K extends { readonly brand: infer B extends string }
+  ? { readonly [b in B]: true }
+  : K extends { readonly switchOr: unknown }
+    ? boolean
+    : never
 /** What field `N` of `T` takes: a colour any `ColorInput`, `null` unsetting a field that may be
- *  unset; a value read at run time, checked there, where the name is, or is none of `T`'s, one of
- *  several. */
+ *  unset, the object a word names (`Named`); a value read at run time, checked there, where the
+ *  name is, or is none of `T`'s, one of several. */
 export type FieldInput<T extends FieldOwner, N extends string> = T extends FieldOwner
   ? N extends keyof Kinds[T] & string
-    ? (Kinds[T][N] extends 'color' ? ColorInput : Held<Kinds[T][N]>) | Unset<T, N>
+    ? | (Kinds[T][N] extends 'color' ? ColorInput : Held<Kinds[T][N]>)
+      | Unset<T, N>
+      | Beside<Kinds[T][N]>
     : unknown
   : never

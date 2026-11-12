@@ -1,6 +1,7 @@
 import { Blendables } from './blendables.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
-import { refusal } from '../../contracts/nameMatch.ts'
+import { checkOptions, checkValue, defineStore, fieldKind, refuse } from '../fields/fieldCheck.ts'
+import type { FieldOwner } from '../fields/fieldTypes.ts'
 
 /**
  * Where a pass sits relative to the temporal pass and the display curve: on the lit image, before
@@ -25,6 +26,9 @@ export abstract class EffectPass {
   /** Where it runs: on the lit image before the temporal pass, on the image the pass resolved, before
    *  tone mapping, or over the display image after it. */
   abstract readonly stage: EffectStage
+  /** @internal The type its fields are taken by name as (`FIELD_KINDS`): `'Bloom'`,
+   *  `'DepthOfField'`… */
+  abstract readonly fieldType: Exclude<FieldOwner, 'Material' | 'Light' | 'Mesh'>
   /** @internal The chain that holds the pass, told when a setting changes; `null` outside one. */
   _chain: EffectChain | null = null
   /** True while the pass has nothing to draw — an outline of no object —: the engine passes it
@@ -36,16 +40,43 @@ export abstract class EffectPass {
   protected changed() {
     this._chain?._touch()
   }
+  /** The `options` it is made with, each field checked as a write by name checks it, with its very
+   *  error, before anything is made (`effect.bloom({ intensity: -1 })`: `bloom.intensity: must be a
+   *  finite number of at least 0, got -1`); a field of none left out, at its default
+   *  (`checkOptions`). */
+  protected checked<T extends object>(options: T): T {
+    return checkOptions(this.fieldType, options)
+  }
+  /** `fields`, written by its setters, each checked as a write by name checks it, with its very
+   *  error, and given as the check gives it (`checkValue`), refused where one holds none: a pass's
+   *  field is never unset — its maker's options alone leave one out, for its default —, as a write
+   *  by name refuses `null` (`Fields.set`). */
+  protected written<T extends object>(fields: T): T {
+    const type = this.fieldType,
+      named = fields as Record<string, unknown>
+    for (const field in named) {
+      const value = named[field]
+      const kind = fieldKind(type, field)
+      if (kind !== undefined) named[field] = checkValue(type, field, kind, value)
+      else if (value === null || value === undefined)
+        refuse(type, field, 'is never unset: write a value')
+    }
+    return fields
+  }
 }
 
-/** `fields`, written to a pass of `kind` by its setters, refused where one holds none: a pass's field
- *  is never unset — the `effect` family's options alone leave one out, for its default —, as a
- *  write by name refuses `null` (`Fields.set`). */
-export function written<T extends object>(kind: EffectKind, fields: T): T {
-  for (const field in fields)
-    if (fields[field] === null || fields[field] === undefined)
-      refusal(`${kind}.${field}`)('is never unset: write a value')
-  return fields
+/** Holds each of `fields` of a pass's prototype `proto` as its unchecked store (`defineStore`):
+ *  `put` given it alone, as its setter gives it once checked — what an animation whose keys were
+ *  checked when it was bound writes. */
+export function definePassStores<P>(
+  proto: object,
+  fields: readonly string[],
+  put: (this: P, fields: Record<string, unknown>) => void,
+) {
+  for (const field of fields)
+    defineStore(proto, field, function (this: P, value: unknown) {
+      put.call(this, { [field]: value })
+    })
 }
 
 /**

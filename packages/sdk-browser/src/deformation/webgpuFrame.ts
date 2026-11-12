@@ -25,7 +25,7 @@ function followReach(rt: WebgpuPagesRuntime, rank: number, reach: number, moved:
 /** The tracks of the animation banks this frame (`bankTracks.ts`): their table written from the
  *  clocks under the run-time settings, each banked root's state taken for the view `cam`, the rows
  *  of a root whose state changed pointed at what it reads now, and every banked root's reach
- *  followed. */
+ *  followed — those a class move parked left out (`BankedRoot.resting`). */
 function playTracks(rt: WebgpuPagesRuntime, deformation: SessionDeformation, cam: EngineCamera) {
   const { tracks } = deformation
   if (!tracks.count) return
@@ -34,9 +34,9 @@ function playTracks(rt: WebgpuPagesRuntime, deformation: SessionDeformation, cam
     readAnimationSetting(rt, 'animationBankInterpolation'),
   )
   tracks.play(cam, readAnimationSetting(rt, 'animationMinScreenSize'))
-  const { roots } = tracks
-  for (let k = 0; k < roots.length; k++) {
-    const { rank, root, flipped, reach, moved } = roots[k]
+  const { playing } = tracks
+  for (let k = 0; k < playing.length; k++) {
+    const { rank, root, flipped, reach, moved } = playing[k]
     if (flipped) {
       followRootBlocks(rt, root, rank)
       // Whether it deforms is what it reads: its shadow word is written again.
@@ -64,11 +64,12 @@ export function updateWebgpuDeformation(rt: WebgpuPagesRuntime, cam: EngineCamer
     frame = deformation.frame
   const moved = deformation.update(rt.run.frame)
   const ranks = deformation.recordRanks
-  // A session's records may run ahead of the roots its cut has drawn yet.
+  // A session's records may run ahead of the roots its cut has drawn yet; one a class move parked
+  // rests (`ClusterRoot.retired`): its reach is followed by no frame.
   for (let k = 0; k < ranks.length && ranks[k] < roots.length; k++) {
     const i = ranks[k],
       entry = deformation.entryOf(i)
-    if (deformation.tracks.plays(i)) continue
+    if (deformation.tracks.plays(i) || roots[i].retired) continue
     followReach(rt, i, frame.reach[entry], frame.dirty[entry] === 1)
     // A record that moved invalidates the root's shadows as a move does: cached as dynamic, static
     // again once it has not moved for the frames a move settles in.

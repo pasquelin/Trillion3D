@@ -10,10 +10,9 @@ import {
 import type { SurfaceCache } from '../../../../sdk-core/src/lighting/surfaceCache/state.ts'
 import { cardRootVisible, keyAt, keyOf } from '../distanceField/objectTable.ts'
 import { hardwareRayTracing } from '../rays/hardwareRayTracing.ts'
-import { rootsRevision, writtenRank } from '../../geometry/selection/rootsRevision.ts'
+import { writtenRank } from '../../geometry/selection/rootsRevision.ts'
 import { createWrittenItems } from '../../geometry/selection/writtenItems.ts'
-import { surfaceJournals } from '../../geometry/pages/surfaceWrites.ts'
-import type { PageSurface } from '../../geometry/pages/surface.ts'
+import { createReading, POLL_ALL, POLL_NONE } from './placementsReading.ts'
 import type { VisMaterial } from '../../visibility/materialType.ts'
 import { surfaceEmitsLight } from '../../materials/surface/surfaceEmission.ts'
 import type { TrackedRoot } from '../distanceField/objectTracker.ts'
@@ -108,6 +107,9 @@ interface PlacementState {
   nextId: number
   /** Moves when the placements the cache holds or the roots they stand for may have changed. */
   version: number
+  /** A root a placement stands for was retired by a class move since the roots were last read: the
+   *  next sync reads them again, the generation drawn now standing for it (`pollEntry`). */
+  stale: boolean
 }
 
 /** A number for each surface met, from 0. */
@@ -259,6 +261,8 @@ function resync(state: PlacementState, cache: SurfaceCache, roots: readonly Card
   state.version++
   const wanted = new Map<string, { root: CardRoot; cards: MeshCards; roots: CardRoot[] }>()
   for (const root of roots) {
+    // A generation a class move replaced stands at its live one's key: the live one places it.
+    if (root.retired) continue
     const own = cardsOf(state, root)
     if (!own) continue
     const key = keyOf(own, root)
@@ -299,6 +303,12 @@ function resync(state: PlacementState, cache: SurfaceCache, roots: readonly Card
   }
 }
 
+/** Whether a class move retired one of `roots` (`TrackedRoot.retired`). */
+function anyRetired(roots: readonly CardRoot[]) {
+  for (let at = 0; at < roots.length; at++) if (roots[at].retired) return true
+  return false
+}
+
 /** Brings the placement `entry` to the state of its roots: moved, shown or hidden, its object's
  *  lighting channels changed (`channelsOf`, by the placement), its material written — told again what
  *  it wears, which a write in place may change (its emission, its alpha mode), and its pages captured
@@ -311,6 +321,12 @@ function pollEntry(
   hardware: boolean,
   channelsOf: (rank: number) => number,
 ) {
+  // Retired by a class move: the generation drawn now stands for it at the next read, the cards
+  // kept meanwhile.
+  if (anyRetired(entry.roots)) {
+    state.stale = true
+    return
+  }
   const shown = shownOf(entry.roots, hardware)
   if (!shown) {
     if (entry.live) {
@@ -429,6 +445,7 @@ function emptyPlacementState(cards: readonly MeshCards[]): PlacementState {
     runtimeCards: false,
     nextId: 0,
     version: 0,
+    stale: false,
   }
 }
 
@@ -446,65 +463,32 @@ function distinctRanks(
   return ranks
 }
 
-/** What a sync polls: no placement, those of the roots written since the last poll, or all. */
-const POLL_NONE = 0,
-  POLL_WRITTEN = 1,
-  POLL_ALL = 2
+/** What a sync of the placements reads and lists them again with (`createCardPlacements`). */
+type Syncing = {
+  state: PlacementState
+  reading: ReturnType<typeof createReading>
+  polls: ReturnType<typeof createPolls>
+  rankOfRoot: ReturnType<typeof createRanker>
+}
 
-/**
- * What the placements last read, so that a sync does again only what may have changed: the roots' list, read as a
- * whole when it is another (`changed`), and the poll of the placements held, due when what it reads moved since
- * (`due`, then `polled`): the roots' worlds, flags and marks (`rootsRevision`), their objects' lighting channels (the
- * caller's count), how the rays are traced (`hardwareRayTracing`), and the surfaces they wear, by the journal of
- * their writes (`surfaceJournals`, opened at the first sync and closed by `dispose`). Where only roots were
- * written, the writes from `since` to `seen.roots`, less one, name the placements to poll.
- */
-function createReading() {
-  let list: readonly TrackedRoot[] | undefined
-  let count = -1
-  let shape = NaN
-  const polled = { roots: NaN, channels: NaN, hardware: false }
-  const seen = { roots: NaN, hardware: false }
-  let written: Set<PageSurface> | undefined
-  return {
-    seen,
-    /** The roots' revision the last poll was done at. */
-    since: () => polled.roots,
-    /** Whether `roots` at `epoch` is another list than the one last read; it is the one read from now. */
-    changed(roots: readonly TrackedRoot[], epoch: number) {
-      if (roots === list && roots.length === count && epoch === shape) return false
-      list = roots
-      count = roots.length
-      shape = epoch
-      return true
-    },
-    /** What must be polled: all where `reread`, the list was read again, or where the surfaces, the
-     *  channels or the rays moved; the placements of the roots written alone where only they moved. */
-    due(reread: boolean, channels: number) {
-      written ??= surfaceJournals.open()
-      seen.roots = rootsRevision()
-      seen.hardware = hardwareRayTracing()
-      if (
-        reread ||
-        written.size > 0 ||
-        channels !== polled.channels ||
-        seen.hardware !== polled.hardware
-      )
-        return POLL_ALL
-      return seen.roots !== polled.roots ? POLL_WRITTEN : POLL_NONE
-    },
-    /** The poll `due` asked for is done, at `channels`: read only then, so a poll that throws is taken again. */
-    polled(channels: number) {
-      written?.clear()
-      polled.roots = seen.roots
-      polled.channels = channels
-      polled.hardware = seen.hardware
-    },
-    dispose() {
-      if (written) surfaceJournals.close(written)
-      written = undefined
-    },
-  }
+/** The placements listed again from `roots` where a whole read is due — the roots or the scene's
+ *  shape moved (`reading`), the run-time cards switched, or a poll met a placement a class move
+ *  retired (`stale`) —, each ranked anew; whether they were. */
+function relist(
+  { state, reading, polls, rankOfRoot }: Syncing,
+  cache: SurfaceCache,
+  roots: readonly TrackedRoot[],
+  epoch: number,
+  runtimeCards: boolean,
+) {
+  const reread = reading.changed(roots, epoch) || runtimeCards !== state.runtimeCards || state.stale
+  if (!reread) return false
+  state.runtimeCards = runtimeCards
+  state.stale = false
+  resync(state, cache, roots)
+  for (const entry of state.held) entry.rank = rankOfRoot(entry.root, roots)
+  polls.stale(roots)
+  return true
 }
 
 /** What the number of a placement held in `state` names: its roots, those of them a capture draws, and their ranks
@@ -534,6 +518,7 @@ export function createCardPlacements(cards: readonly MeshCards[]) {
   const reading = createReading()
   const rankOfRoot = createRanker()
   const polls = createPolls(state, reading, rankOfRoot)
+  const syncing = { state, reading, polls, rankOfRoot }
 
   return joined(
     {
@@ -568,13 +553,7 @@ export function createCardPlacements(cards: readonly MeshCards[]) {
         runtimeCards: boolean,
         channelsRevision: number,
       ) {
-        const reread = reading.changed(roots, epoch) || runtimeCards !== state.runtimeCards
-        if (reread) {
-          state.runtimeCards = runtimeCards
-          resync(state, cache, roots)
-          for (const entry of state.held) entry.rank = rankOfRoot(entry.root, roots)
-          polls.stale(roots)
-        }
+        const reread = relist(syncing, cache, roots, epoch, runtimeCards)
         polls.due(cache, channelsOfRank, reread, channelsRevision)
       },
       /** Stops hearing the surfaces' writes: these placements are gone. */

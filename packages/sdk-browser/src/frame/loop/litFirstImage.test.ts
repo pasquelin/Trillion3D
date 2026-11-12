@@ -9,7 +9,8 @@ import { createWebgpuBlendPipelines } from '../../blend/pipelines.ts'
 import { litPrograms } from '../prepare/contractLight.ts'
 import { validated } from '../../gpu/core/errorScope.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { settledRt, surface, view } from './hold.fixture.ts'
+import { settledRt } from './hold.fixture.ts'
+import { surface, view } from './deferredHarness.fixture.ts'
 import { BLEND_SHADER, UNLIT_LIGHTING_SHADER } from '../../gpu/core/shaderTexts.fixture.ts'
 
 test('the lit program starts compiling with prepare, before the first frame asks for it', async () => {

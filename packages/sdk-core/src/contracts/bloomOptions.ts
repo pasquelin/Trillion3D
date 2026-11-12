@@ -150,26 +150,37 @@ const DEFAULT_LEVELS = Object.freeze(
  *   out of its range.
  */
 export function resolveBloom(options: BloomOptions = {}): ResolvedBloom {
-  const { levels = [] } = options
-  if (!Array.isArray(levels) || levels.length > BLOOM_LEVEL_COUNT)
-    return refusal('bloom')(`levels must list at most ${BLOOM_LEVEL_COUNT} levels`)
+  const levels = resolveBloomLevels(options.levels)
   const own = resolveSettings(BLOOM_PASS_RULES, options, 'bloom')
   const convolution = resolveBloomConvolution(options.convolution)
-  if (own.method === 'convolution' && !convolution.kernel)
-    return refusal('bloom')(
-      "method 'convolution' needs convolution.kernel, a picture { width, height, pixels } the host gives: the engine draws none",
-    )
+  refuseKernelless({ method: own.method, convolution })
   return Object.freeze({
     ...own,
-    levels: Object.freeze(
-      DEFAULT_LEVELS.map((level, at) =>
-        Object.freeze({
-          size: finiteAtLeast(levels[at]?.size ?? level.size, 0, `BLOOM_SIZE:${at}`),
-          tint: resolveTint(levels[at]?.tint, level.tint, `BLOOM_TINT:${at}`),
-        }),
-      ),
-    ),
+    levels,
     convolution,
     dirtMask: resolveBloomDirtMask(options.dirtMask),
   })
+}
+
+/** The six levels `levels` names, finest first: a level or a field left out is the default. */
+export function resolveBloomLevels(levels: readonly BloomLevelOptions[] = []) {
+  if (!Array.isArray(levels) || levels.length > BLOOM_LEVEL_COUNT)
+    return refusal('bloom')(`levels must list at most ${BLOOM_LEVEL_COUNT} levels`)
+  return Object.freeze(
+    DEFAULT_LEVELS.map((level, at) =>
+      Object.freeze({
+        size: finiteAtLeast(levels[at]?.size ?? level.size, 0, `BLOOM_SIZE:${at}`),
+        tint: resolveTint(levels[at]?.tint, level.tint, `BLOOM_TINT:${at}`),
+      }),
+    ),
+  )
+}
+
+/** Refuses a bloom whose method is a convolution with no kernel: the one rule across its fields,
+ *  read at its making and at each write of its method or its convolution. */
+export function refuseKernelless(bloom: Pick<ResolvedBloom, 'method' | 'convolution'>) {
+  if (bloom.method === 'convolution' && !bloom.convolution.kernel)
+    refusal('bloom')(
+      "method 'convolution' needs convolution.kernel, a picture { width, height, pixels } the host gives: the engine draws none",
+    )
 }

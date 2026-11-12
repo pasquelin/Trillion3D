@@ -70,6 +70,8 @@ function resync(
 ) {
   const wanted = new Map<string, { rank: number; root: TrackedRoot; field: MeshDistanceField }>()
   roots.forEach((root, rank) => {
+    // A generation a class move replaced stands at its live one's key: the live one places it.
+    if (root.retired) return
     for (const field of wantedOfRoot(root)) {
       const key = keyOf(field, root)
       if (!wanted.has(key)) wanted.set(key, { rank, root, field })
@@ -94,8 +96,9 @@ function resync(
   }
 }
 
-/** Polls placement `at`: false where its root is no longer the one that made it. A removal takes the
- *  last placement in its place, which a walk from last to first has polled already. */
+/** Polls placement `at`: false where its root is no longer the one that made it, or a class move
+ *  retired it — another root, the one drawn now, places it. A removal takes the last placement in
+ *  its place, which a walk from last to first has polled already. */
 function pollAt(
   table: ObjectTable,
   at: number,
@@ -105,7 +108,7 @@ function pollAt(
 ) {
   const entry = table.objects[at]
   const root = roots[entry.rank]
-  if (root !== entry.root) return false
+  if (root !== entry.root || root.retired) return false
   const mv = moving(entry.rank)
   if ((root.worldAt ?? 0) === entry.version && flagsLevel(root, entry) && mv === entry.moving)
     return true

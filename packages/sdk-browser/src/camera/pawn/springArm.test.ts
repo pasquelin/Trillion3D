@@ -9,7 +9,7 @@ import {
 } from '../../../../sdk-core/src/collision/springArmSettings.ts'
 import { SPRING_ARM_DEFAULTS } from '../../../../sdk-core/src/collision/springArmDefaults.ts'
 import type { ArmProbe } from '../../../../sdk-core/src/collision/characterSettings.ts'
-import type { Guides } from '../../guides/guideSet.ts'
+import { createGuideSet, guidesHeld, type Guides } from '../../guides/guideSet.ts'
 import { armUnder, mountAt } from './springArm.fixture.ts'
 
 /** Numbers rounded to the micrometre. */
@@ -115,6 +115,25 @@ test('a lagging arm sweeps from its origin, not from where the lag holds it, as 
   assert.deepEqual(round(out.position), round([4 + (lagged - 4) / 2, 0, 1]))
 })
 
+/** An arm of 1 m that lags, without substeps, and draws its lag markers through `guides`: placed at
+ *  the origin, then half a second on with the origin moved 1 m along x, so that it lags and draws
+ *  them. Its settings are `s`, for a test to write. */
+function laggingWithMarkers(guides: Guides) {
+  const s: SpringArmSettings = {
+    ...ARM_DEFAULTS,
+    ...{ armLength: 1, armLag: true, armLagSpeed: 1, armLagSubstepping: false },
+    armDrawLagMarkers: true,
+  }
+  const arm = armUnder(
+    s,
+    () => {},
+    () => guides,
+  )
+  arm.place(mountAt([0, 0, 0]), 0)
+  arm.place(mountAt([1, 0, 0]), 0.5)
+  return { s, arm }
+}
+
 test('the lag markers are drawn through the world’s guides while the arm lags, red once held', () => {
   const drawn: { kind: string; positions: number[]; color?: unknown }[] = []
   const shape = (kind: string, positions: ArrayLike<number>, color?: unknown) => {
@@ -132,18 +151,7 @@ test('the lag markers are drawn through the world’s guides while the arm lags,
     lines: ({ positions, color }: { positions: ArrayLike<number>; color: unknown }) =>
       shape('lines', positions, color),
   } as unknown as Guides
-  const s: SpringArmSettings = {
-    ...ARM_DEFAULTS,
-    ...{ armLength: 1, armLag: true, armLagSpeed: 1, armLagSubstepping: false },
-    armDrawLagMarkers: true,
-  }
-  const arm = armUnder(
-    s,
-    () => {},
-    () => guides,
-  )
-  arm.place(mountAt([0, 0, 0]), 0)
-  arm.place(mountAt([1, 0, 0]), 0.5)
+  const { s, arm } = laggingWithMarkers(guides)
   const line = () => drawn.find(({ kind }) => kind === 'lines')
   assert.deepEqual(
     drawn.map(({ kind }) => kind),
@@ -163,4 +171,17 @@ test('the lag markers are drawn through the world’s guides while the arm lags,
   assert.equal(drawn.length, 0, 'off, they leave the guides at the write')
   arm.place(mountAt([2, 0, 0]), 0.5)
   assert.equal(drawn.length, 0, 'and are not drawn again')
+})
+
+test('a page clearing its guides leaves the lag markers, the arm’s own to take away', () => {
+  const guides = createGuideSet()
+  const { s, arm } = laggingWithMarkers(guides)
+  assert.equal(guidesHeld(guides)?.size, 2, 'the dots and the line')
+  guides.clear()
+  assert.equal(guidesHeld(guides)?.size, 2, 'the page’s clear leaves the engine’s own')
+  arm.place(mountAt([2, 0, 0]), 0.5)
+  assert.equal(guidesHeld(guides)?.size, 2, 'drawn on at the next frame')
+  s.armDrawLagMarkers = false
+  arm.arm.heard()
+  assert.equal(guidesHeld(guides)?.size, 0, 'the arm takes them away')
 })

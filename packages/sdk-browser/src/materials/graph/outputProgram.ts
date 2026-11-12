@@ -2,6 +2,7 @@ import type { WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import type { GraphOutput } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
 import type { CompiledGraph } from './compile.ts'
 import { graphError } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
+import { sayRefusal } from './graphSaid.ts'
 import { refuseGraph } from './kept.ts'
 import { outputBlock, valuesBlock, valuesStruct } from './program.ts'
 import { singleSetOf, type Uses } from './state.ts'
@@ -109,18 +110,23 @@ function acceptedSet(
   return set
 }
 
+/** An output a raster cannot evaluate, kept with the program entries told of it: each that asks — a
+ *  world's copy of the material among them — says it, once (`sayRefusal`). */
+type Refused = { readonly error: unknown; readonly told: WeakSet<SurfaceProgram> }
+
 /**
  * THE PROGRAMS OF ONE RASTER OUTPUT, built once for each program of a surface graph and each answer
  * of the device (`ofProgram`):
  * restricted to `output`, or none for a program that does not wire it or whose output a raster
- * cannot evaluate (refused, named with the other refused graphs, `refuseGraph`). One registry for the
- * cutout (`maskProgram.ts`) and the offset (`wpoProgram.ts`).
+ * cannot evaluate — refused, named once with the other refused graphs (`refuseGraph`), and said of
+ * each program entry that asks, so to each world that draws the material (`Refused`). One registry
+ * for the cutout (`maskProgram.ts`) and the offset (`wpoProgram.ts`).
  */
 export function rasterRegistry(output: GraphOutput, rules: RasterRules) {
-  const built = new Map<string, RasterProgram | null>()
-  const make = (program: SurfaceProgram, textures: boolean): RasterProgram | undefined => {
+  const built = new Map<string, RasterProgram | Refused | null>()
+  const make = (program: SurfaceProgram, textures: boolean): RasterProgram | Refused | null => {
     const found = program.compiled.outputs.find((o) => o.name === output)
-    if (!found) return undefined
+    if (!found) return null
     try {
       const set = acceptedSet(output, rules, program, found.uses, textures)
       const key = (program.id | (program.kind === 'blend' ? BLEND_KEY : 0)) >>> 0
@@ -133,16 +139,20 @@ export function rasterRegistry(output: GraphOutput, rules: RasterRules) {
         suffix: rules.suffix(program),
       }
     } catch (error) {
-      refuseGraph(error)
-      return undefined
+      refuseGraph(error, program.graph, output)
+      return { error, told: new WeakSet([program]) }
     }
   }
   const ofProgram = (program: SurfaceProgram, textures = true): RasterProgram | undefined => {
     if (!rules.kinds.includes(program.kind)) return undefined
     const id = `${program.kind}:${program.id}:${textures}`
     let made = built.get(id)
-    if (made === undefined) built.set(id, (made = make(program, textures) ?? null))
-    return made ?? undefined
+    if (made === undefined) built.set(id, (made = make(program, textures)))
+    else if (made && 'told' in made && !made.told.has(program)) {
+      made.told.add(program)
+      sayRefusal(program.graph, made.error, output)
+    }
+    return made && !('told' in made) ? made : undefined
   }
   return {
     /** The output's program of `program`; `textures` says whether a vertex stage may read the colour

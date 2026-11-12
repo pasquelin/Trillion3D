@@ -1,7 +1,7 @@
 import type { ScreenReflection } from '../../../lighting/reflections/gpu.ts'
 import type { GpuPageCache } from '../../../geometry/pages/pool/pages.ts'
 import type { createGpuPresenter } from '../../../gpu/core/presentation.ts'
-import type { ComposeSource, createDeferredLighting } from '../../../lighting/deferred/deferred.ts'
+import type { createDeferredLighting } from '../../../lighting/deferred/deferred.ts'
 import type { ComposedImage } from '../../../lighting/deferred/program.ts'
 import type { OverlayFrame } from '../../../post/effects/webgpuKinds.ts'
 import type { SurfaceBuffer } from '../../../materials/surface/surfaceBuffer.ts'
@@ -36,25 +36,39 @@ import type { LightShaftsGpu } from '../../../modules/sky/lightShafts/frame.ts'
 import type { CloudViewGpu } from '../../../modules/sky/clouds/viewTargets.ts'
 import type { HairViewGpu } from '../../../hair/viewGpu.ts'
 
-/** GPU resources of the image: page cache, frame targets and presentation. */
-/** What an image composed onto the canvas alone was composed from (`composePass`'s arguments). */
-interface CanvasOnly {
+/** What an image composed onto the canvas alone was composed from (`composePass`'s arguments), its
+ *  own: the image it read — the lit image itself where nothing was composed from it —, its words
+ *  copied and its views named, never the view's scratch nor the lighting's binding, which the
+ *  view's next image rewrites (`../../io/displayRead.ts`, `composingOnCanvas`). */
+export interface CanvasOnly {
   clear: GPUColor
-  composed: ComposedImage | undefined
+  composed: ComposedImage
   asIs: boolean
-  source: ComposeSource
+  source: { drawn: number[]; shown: number[]; surface: number[] }
 }
+
+/** A record of what an image composed onto the canvas alone was composed from, none written yet. */
+const canvasOnlyRecord = (): CanvasOnly => ({
+  clear: { r: 0, g: 0, b: 0, a: 1 },
+  composed: { color: undefined as unknown as GPUTextureView },
+  asIs: false,
+  source: { drawn: [1, 1], shown: [1, 1], surface: [1, 1] },
+})
 
 /** The images the passes after the lighting hand on, each rewritten by every image of the view: an image
  *  allocates none. They name the view's own textures, so they are the view's, never a module's — a
- *  second world, or view, would write its views into the ones the first keeps (`canvasOnly`). */
+ *  second world, or view, would write its views into the ones the first keeps. `canvas`: the two
+ *  records of what an image composed onto the canvas alone was composed from, written in turn — one
+ *  the display's state names (`canvasOnly`), the other the image being encoded's. */
 export interface ImageScratch {
   composed: ComposedImage
   resolved: ComposedImage & { half?: GPUTextureView }
   late: ComposedImage & { half?: GPUTextureView }
   overlay: OverlayFrame
+  canvas: readonly [CanvasOnly, CanvasOnly]
 }
 
+/** GPU resources of the image: page cache, frame targets and presentation. */
 export interface WebgpuGpuState {
   /** The session's handle on the device (`gpu/core/deviceOwners.ts`), from `prepare`: everything
    *  the session creates goes through it, so that the labels name the session. */
@@ -71,14 +85,25 @@ export interface WebgpuGpuState {
    *  it (`../../prepare/targets.ts`). */
   displayTexture: GPUTexture | undefined
   displayView: GPUTextureView | undefined
-  /** Set where the last image was composed straight onto the canvas, the display texture not
-   *  written: what it was composed from, to compose it again into the display texture for a reader
-   *  (`../../io/displayRead.ts`). Undefined where the display texture holds the image; it goes
-   *  with the targets it names. */
+  /** Set where the last image submitted was composed straight onto the canvas, the display texture
+   *  not written: what it was composed from, to compose it again into the display texture for a
+   *  reader (`../../io/displayRead.ts`). Undefined where the display texture holds the image; it
+   *  goes with the targets it names. Written at the submit alone (`displaySubmitted`). */
   canvasOnly: CanvasOnly | undefined
-  /** The display texture an image was last composed for (`displayTexture` while it holds one):
-   *  targets just made hold none until a frame composes into them (`../../io/displayRead.ts`). */
+  /** The display texture the last image submitted was composed for (`displayTexture` while it
+   *  holds one): a fact of the display, written at the submit alone (`displaySubmitted`), which a
+   *  frame dropped leaves as it was; targets just made hold none until an image composed for them
+   *  is submitted (`../../io/displayRead.ts`). */
   composedDisplay: GPUTexture | undefined
+  /** The display the image being encoded is composed for, and what it is composed from where it
+   *  goes to the canvas alone: the display's state once that image is submitted (`composedDisplay`,
+   *  `canvasOnly`), nothing once it is dropped (`abandonFrameEncoder`). */
+  composingDisplay: GPUTexture | undefined
+  composingCanvas: CanvasOnly | undefined
+  /** The display the targets before held, kept while those in place hold no image: the one the
+   *  canvas shows, read in their place until a frame that composed into them is submitted
+   *  (`../../io/displayRead.ts`, `keepShownDisplay`). The view's own; none at another display size. */
+  shownDisplay: GPUTexture | undefined
   /** The images the passes after the lighting hand on (`ImageScratch`). */
   images: ImageScratch
   /** What transparents ask of virtual textures, one tile rank per pixel: a target, never a fragment-
@@ -217,6 +242,7 @@ export const createImageScratch = (): ImageScratch => ({
   resolved: {} as ImageScratch['resolved'],
   late: {} as ImageScratch['late'],
   overlay: {} as OverlayFrame,
+  canvas: [canvasOnlyRecord(), canvasOnlyRecord()],
 })
 
 export function createWebgpuGpuState(viewport: readonly [number, number]): WebgpuGpuState {
@@ -233,6 +259,9 @@ export function createWebgpuGpuState(viewport: readonly [number, number]): Webgp
     displayView: undefined,
     canvasOnly: undefined,
     composedDisplay: undefined,
+    composingDisplay: undefined,
+    composingCanvas: undefined,
+    shownDisplay: undefined,
     images: createImageScratch(),
     feedbackTexture: undefined,
     feedbackView: undefined,
