@@ -1,7 +1,7 @@
 // The pools an image draws, by their sort priority then far to near, one effect's by its hint and its
 // emitters' order (`drawOrder.ts`), and a world
 // pool's clip matrix and its inverse from its anchor (`drawWords.ts`, `poolClip`): the image's
-// inverse taken once, each pool's moved to its anchor.
+// inverse taken once, each pool's moved to its anchor, a local pool's clip from its own place.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ParticleEmitter, type ParticleSpawn } from '../../../sdk-core/src/fluids/emitter.ts'
@@ -107,9 +107,19 @@ test('one effect’s pools draw by their hint then their emitter’s order, what
 })
 
 test("a world pool's clip is the view's from its anchor, and its inverse the view's moved to it", () => {
+  // The first matrix of the file's draws, of NaN numbers: its inverse is NaN, as `invertMatrix4`'s.
+  const first = poolClip(pool(0), new Array(16).fill(Number.NaN))
+  assert.ok(first.unclip.every(Number.isNaN), `${first.unclip}`)
   const view = [1.2, 0.1, 0, 0, -0.2, 0.9, 0, 0, 0.05, 0.3, -1.001, -1, 3e3, -40, 5e3, 7e3]
+  const local = new ParticleEmitter({ capacity: 1, space: 'local', origin: [2.5, 0, 0] }).pool
   for (const viewProj of [view, view.map((x, i) => (i === 12 ? x + 1 : x))])
     for (const x of [0, 2.5, 1e4]) {
+      // A local pool reads the image's matrix first: its clip is the view's from its place, and
+      // the world pool's inverse is still the image's.
+      const moved = matrixAtRenderOrigin(new Float64Array(16), viewProj, [2.5, 0, 0])
+      poolClip(local, viewProj).clip.forEach((c, i) =>
+        assert.ok(Math.abs(c - moved[i]) <= 1e-9 * Math.max(1, Math.abs(moved[i])), `local ${i}`),
+      )
       const { clip, unclip } = poolClip(pool(x), viewProj)
       const at = matrixAtRenderOrigin(new Float64Array(16), viewProj, [x, 0, 0])
       assert.deepEqual([...clip], [...at])
