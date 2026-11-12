@@ -28,7 +28,7 @@ import {
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { settle } from '../world/proofWorld.ts'
 import { FACING, FIXED_EXPOSURE, openFacingWorld } from './facingWorld.ts'
-import type { GlassPlay, Shown, SplitPlay } from './browserCanvasPage.ts'
+import { TABLE_ANSWER, type GlassPlay, type Shown, type SplitPlay } from './browserCanvasPage.ts'
 import type { FakeCanvas } from '../../../bench/dawn/page/canvas.ts'
 
 /** One case, `name`: the settled frame's canvas and capture, then each held frame's, and whether
@@ -156,8 +156,7 @@ test('a frame dropped on the translucent object shadows’ table after it took a
       before,
       dropped,
       answered,
-      heldOnTable: frames.filter(({ heldOn }) => heldOn === 'translucent object shadow table')
-        .length,
+      heldOnTable: frames.filter(({ heldOn }) => heldOn === TABLE_ANSWER).length,
       frames: frames.map(({ verdict, heldOn, lit, differ }) => [verdict, heldOn, lit, differ]),
     }),
   )
