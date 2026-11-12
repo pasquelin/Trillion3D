@@ -68,6 +68,7 @@ export function createClusterSyncFor(rt: WebgpuPagesCore) {
     classes: rt.vis.presentClasses,
     cardClasses: rt.vis.cardClasses,
     displacedClasses: rt.vis.displacedClasses,
+    casterClocks: rt.vis.casterClocks,
     // Origin of the resource change: the page enters residency or leaves it.
     onResidenceChange: () => run.gate.resourcesChanged(CAUSE.pageResidence),
   })

@@ -67,6 +67,11 @@ export interface WebgpuVisState {
   /** The classes a capture of the cards shades: the present ones and those of the blended clusters the cards draw (`drawsIntoCards`). */
   cardClasses: PresentClasses
   displacedClasses: PresentClasses
+  /** The clocks the raster outputs of the resident casters' graphs read, as a tally of the masks
+   *  (`timeReadOf`) their clusters wear (`../../../geometry/clusters/clusterResidency.ts`,
+   *  `rasterClocksOf`): what the shadow maps draw of them moves with, read by the distant lights'
+   *  watch (`../../../lighting/shadows/vsm/frame/distantFollow.ts`). */
+  casterClocks: PresentClasses
   /** The clocks the graphs of the classes the last image drew read (`timeReadOf`), 0 for none: the image is drawn again where one
    *  moved (`clockMoves`), and the cards with it (`../../../materials/graph/surfaceClasses.ts`, `readsTime`). */
   graphsAnimated: number
@@ -190,6 +195,7 @@ export function createWebgpuVisState(): WebgpuVisState {
     presentClasses: createPresentClasses(),
     cardClasses: createPresentClasses(),
     displacedClasses: createPresentClasses(),
+    casterClocks: createPresentClasses(),
     graphsAnimated: 0,
     ...graphState(),
     shadeBins: undefined,
