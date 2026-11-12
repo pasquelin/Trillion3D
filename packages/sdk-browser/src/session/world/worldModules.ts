@@ -1,4 +1,4 @@
-import { createModuleManager } from '../../../../sdk-core/src/modules/manager.ts'
+import { createModuleManager, type ModuleHooks } from '../../../../sdk-core/src/modules/manager.ts'
 import type { ModuleOption, ModuleState } from '../../../../sdk-core/src/modules/descriptor.ts'
 import {
   checkSkyOption,
@@ -37,6 +37,14 @@ type Context = { world: StatsSource | undefined; panel: HTMLElement | undefined 
 const skyRun = (parts: ModuleState['parts']): SkyRun => {
   const resolved = resolveSky(parts, DEFAULT_SKY_QUALITY)
   return { resolved, lights: skyLights(resolved) }
+}
+
+/** The stats module's start and stop: a collector that watches the context's world, its panel shown
+ *  in the context's panel. */
+const STATS_HOOKS: ModuleHooks<Context, Run> = {
+  start: ({ world, panel }, parts) =>
+    startStats(world, { parts: statsParts(parts), parent: panel }),
+  stop: (run) => (run as StatsHandle).stop(),
 }
 
 /** Hears the backdrop's picture while the sky runs, `pictured` told at each of its writes, heard as
@@ -91,11 +99,7 @@ export function createWorldModules(host: {
         hearing.follow(Object.assign(run as SkyRun, skyRun(parts)))
       },
     },
-    stats: {
-      start: ({ world, panel }, parts) =>
-        startStats(world, { parts: statsParts(parts), parent: panel }),
-      stop: (run) => (run as StatsHandle).stop(),
-    },
+    stats: STATS_HOOKS,
   })
   const write = (source: RenderSettingSource, name: ModuleName, value: ModuleOption) => {
     manager.set(source, name, value)
