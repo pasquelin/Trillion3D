@@ -1,12 +1,12 @@
 import { SCENE_VS_OUT_WGSL } from './sceneEntry.ts'
 import { BLEND_BINDINGS } from '../gpu/bind/bindLayout.ts'
-import { BLEND_ITEM_WGSL } from './items.ts'
+import { BLEND_COPY_ITEM_WGSL, BLEND_ITEM_WGSL } from './items.ts'
 import { BLEND_VIEW_WGSL } from './viewLayout.ts'
 import { PAGE_INFO_STRUCT_WGSL, normalAtlasWgsl } from '../visibility/shader/pageWgsl.ts'
 import { PAGE_NORMAL_WGSL } from '../visibility/shader/pageGeometryWgsl.ts'
 import { LINE_CLIP_WGSL } from '../visibility/shader/lineWgsl.ts'
 import { SPRITE_WGSL } from '../visibility/shader/spriteWgsl.ts'
-import { wgslBlock, wgslFn } from '../../../math/src/wgsl/decl.ts'
+import { type WgslDecl, wgslBlock, wgslFn } from '../../../math/src/wgsl/decl.ts'
 import { LIGHTING_CHANNEL_COUNT } from '../../../sdk-core/src/contracts/lightingChannelsAbi.ts'
 import { LIGHTING_CHANNELS_WGSL } from '../lighting/lightingChannelsWgsl.ts'
 import { materialTableWgsl } from '../materials/table/materialWgsl.ts'
@@ -15,25 +15,35 @@ import { clippedStructText, type Clipping } from '../gpu/core/clipDistances.ts'
 import { SURFACE_MAP_FIELDS } from '../visibility/materialType.ts'
 import { MATERIAL_FLAG } from '../materials/table/materialLayout.ts'
 
-/** What every vertex stage of the runs binds and reads before its layout's own reads: the item
- *  records, and the material table their surfaces' records lie in. */
-export const VERTEX_READS_WGSL = wgslBlock(
-  'VERTEX_READS_WGSL',
-  [
-    BLEND_VIEW_WGSL,
-    BLEND_ITEM_WGSL,
-    materialTableWgsl(BLEND_BINDINGS.material),
-    normalAtlasWgsl(BLEND_BINDINGS.normals),
-    PAGE_INFO_STRUCT_WGSL,
-    PAGE_NORMAL_WGSL,
-  ],
-  `@group(0) @binding(${BLEND_BINDINGS.indices}) var<storage, read> indices:array<u32>;
+/** The fragment `name` of what every vertex stage of the runs binds and reads before its layout's
+ *  own reads: the item records, `item` declaring their record, and the material table their
+ *  surfaces' records lie in. */
+const vertexReads = (name: string, item: WgslDecl) =>
+  wgslBlock(
+    name,
+    [
+      BLEND_VIEW_WGSL,
+      item,
+      materialTableWgsl(BLEND_BINDINGS.material),
+      normalAtlasWgsl(BLEND_BINDINGS.normals),
+      PAGE_INFO_STRUCT_WGSL,
+      PAGE_NORMAL_WGSL,
+    ],
+    `@group(0) @binding(${BLEND_BINDINGS.indices}) var<storage, read> indices:array<u32>;
 @group(0) @binding(${BLEND_BINDINGS.positions}) var<storage, read> positions:array<f32>;
 @group(0) @binding(${BLEND_BINDINGS.uvs}) var<storage, read> uvs:array<f32>;
 @group(0) @binding(${BLEND_BINDINGS.uniform}) var<uniform> uni:BlendView;
 @group(0) @binding(${BLEND_BINDINGS.items}) var<storage,read> items:array<BlendItem>;
 `,
-)
+  )
+
+/** What every vertex stage of the runs binds and reads before its layout's own reads, over the item
+ *  records (`BLEND_ITEM_WGSL`). */
+export const VERTEX_READS_WGSL = vertexReads('VERTEX_READS_WGSL', BLEND_ITEM_WGSL)
+
+/** `VERTEX_READS_WGSL` over the copies' records (`BLEND_COPY_ITEM_WGSL`): the programs of a session
+ *  one of whose graphs reads what a copy of a model's instances carries. */
+export const VERTEX_READS_COPY_WGSL = vertexReads('VERTEX_READS_COPY_WGSL', BLEND_COPY_ITEM_WGSL)
 
 /** The instances, cluster spans and identities the stage reads, and its line and sprite rules. The buffer of
  *  the spans holds the identity words after them, four to an element, the entries being four fifths of its
@@ -107,9 +117,17 @@ export const BLEND_RESPONSIVE_WGSL = wgslBlock(
 }`,
 )
 
-/** The members of the stage's output, its UV and ids lanes those of the layout, then the program's
- *  extras (`vertexExtras.ts`), one location each past the thirteen every program has. */
-const vsOutMembers = (uv: string, ids: string, extras: readonly string[], ordered: boolean) => [
+/** The members of the stage's output, its UV and ids lanes those of the layout, the barycentric
+ *  weights with a fourth lane where the stage hands over what a copy carries (`copies`,
+ *  `copyLane.ts`), then the program's extras (`vertexExtras.ts`), one location each past the thirteen
+ *  every program has. */
+const vsOutMembers = (
+  uv: string,
+  ids: string,
+  extras: readonly string[],
+  ordered: boolean,
+  copies: boolean,
+) => [
   '@builtin(position) position:vec4f',
   '@location(0) color:vec4f',
   `@location(1) uv:${uv}`,
@@ -117,7 +135,7 @@ const vsOutMembers = (uv: string, ids: string, extras: readonly string[], ordere
   '@location(3) normal:vec4f',
   '@location(4) tangent:vec4f',
   '@location(5) bitangent:vec4f',
-  '@location(6) bary:vec3f',
+  `@location(6) bary:${copies ? 'vec4f' : 'vec3f'}`,
   `@location(7) @interpolate(flat) words:${ordered ? 'vec4u' : 'vec3u'}`,
   `@location(8) @interpolate(flat) ids:${ids}`,
   '@location(9) @interpolate(flat) maps:vec4u',
@@ -138,9 +156,10 @@ export const vsOutWgsl = (
   clipping?: Clipping,
   extras: readonly string[] = [],
   ordered = false,
+  copies = false,
 ) =>
   wgslBlock(
-    `vsOutWgsl(${uv}, ${ids}${clipping === 'distance' ? ', distance' : ''}${extras.length ? `, ${extras.join('+')}` : ''}${ordered ? ', ordered' : ''})`,
+    `vsOutWgsl(${uv}, ${ids}${clipping === 'distance' ? ', distance' : ''}${extras.length ? `, ${extras.join('+')}` : ''}${ordered ? ', ordered' : ''}${copies ? ', copies' : ''})`,
     [SCENE_VS_OUT_WGSL],
     `// What the vertex stage reads on the item's surface's record and the fragment stage re-reads
 // as-is: the six maps, their factors and the flags, constant over the call, therefore FLAT.
@@ -148,5 +167,5 @@ export const vsOutWgsl = (
 // the item's surface record, which a transmissive fragment reads its volume from (\`materialAt\`);
 // above that rank, the cull mode a doubtful triangle leaves to the fragment stage (facing.ts).
 // \`alphaAo\` carries, after the alpha test and the occlusion strength, a dashed line's dash and gap.
-struct VSOut{${vsOutMembers(uv, ids, extras, ordered).join(',')},}${clipping === 'distance' ? `\n${clippedStructText('VSOut', vsOutMembers(uv, ids, extras, ordered))}` : ''}`,
+struct VSOut{${vsOutMembers(uv, ids, extras, ordered, copies).join(',')},}${clipping === 'distance' ? `\n${clippedStructText('VSOut', vsOutMembers(uv, ids, extras, ordered, copies))}` : ''}`,
   )

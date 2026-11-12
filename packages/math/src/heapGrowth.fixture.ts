@@ -1,15 +1,17 @@
 import v8 from 'node:v8'
-import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
-import { summaryOf } from '../../../../math/src/scalar/quantile.ts'
-import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
+import { gcOf } from './collector.fixture.ts'
+import { summaryOf } from './scalar/quantile.ts'
+import { maxOf, minOf } from './sequence/lists.ts'
 
 /**
  * Bytes a run of a frame's code allocates, as the optimiser compiles it — the engine's measure of
- * a frame that makes no garbage, first the render-scale control's (`scaleControlAlloc*.test.ts`),
- * then every site a frame runs (`docs/engine/rules-across-files.md`). A test file imports it
- * first, in its own process, one kind of path a file: code optimised for one path (GPU times,
- * frame intervals), then run on another, is reoptimised, and the second shows that code's boxes
- * under a loaded machine, not its own path's.
+ * a frame that makes no garbage, first the render-scale control's
+ * (`sdk-browser/src/frame/scale/scaleControlAlloc*.test.ts`), then every site a frame runs
+ * (`docs/engine/rules-across-files.md`). Among the maths, whose tests import nothing outside the
+ * package (`check:cycles`): every package's tests read it here. A test file imports it first, in
+ * its own process, one kind of path a file: code optimised for one path (GPU times, frame
+ * intervals), then run on another, is reoptimised, and the second shows that code's boxes under a
+ * loaded machine, not its own path's.
  */
 // What the code creates, not what the optimiser may remove: escape analysis off, so an object
 // made and dropped within a step is still made. The code the engine settles on, the optimiser's:

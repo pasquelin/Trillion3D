@@ -9,9 +9,12 @@
 use super::*;
 
 pub(crate) mod bank;
+mod channels;
+mod events;
 mod frame;
 mod rate;
 mod sample;
+use channels::channels;
 
 /// The paths an animation channel may drive, as glTF names them: the first `POSE_PATHS` a node's
 /// pose — its translation, rotation and scale, in the order glTF composes them —, then its mesh's
@@ -59,15 +62,27 @@ struct Channel {
     values: Vec<f32>,
 }
 
+/// A clip as every reader takes it (`channels`): its channels that move a node, their last key
+/// (`played`), its length — glTF's, the last key of those and of each channel of no node but an
+/// animation pointer's (a clip of events alone) —, and each such channel of no node whose keys did
+/// not read, by its rank and why (`channels::tell_unread`).
+#[derive(Default)]
+struct Channels {
+    moving: Vec<Channel>,
+    played: f32,
+    last: f32,
+    unread: Vec<(usize, String)>,
+}
+
 /// A float as the shortest decimal that reads back to the same `f32`.
 pub(super) fn short(value: f32) -> Value {
     let text = value.to_string();
     json!(text.parse::<f64>().unwrap_or(f64::from(value)))
 }
 
-/// The floats accessor `id` holds, `name` naming it in a refusal.
+/// The floats accessor `id` holds, `name` naming it in a refusal, one of a value not finite too.
 pub(super) fn f32s(g: &Value, bin: &[u8], id: &Value, name: &str) -> Result<Vec<f32>> {
-    accessor(g, bin, required_index(Some(id), name)?, None)?.collect_f32()
+    accessor(g, bin, required_index(Some(id), name)?, None)?.collect_f32_of(name)
 }
 
 /// `values` written out as numbers, each its shortest decimal (`short`).
@@ -127,8 +142,15 @@ pub(super) fn skin_table(g: &Value, bin: &[u8]) -> Result<Vec<Value>> {
 
 /// Every animation of the document, each channel with the node it moves, the path it drives, its
 /// interpolation and its keys: times in seconds, then the values, `CUBICSPLINE` ones as the
-/// specification lays them — in-tangent, value, out-tangent per key.
-pub(super) fn animation_table(g: &Value, bin: &[u8]) -> Result<Vec<Value>> {
+/// specification lays them — in-tangent, value, out-tangent per key —, and its `"length"` where a
+/// channel of no node outlasts them (`channels.rs`, one whose keys do not read told in `ignored`);
+/// and its events by time, for one that has any (`events.rs`), each at its length at most, each
+/// its file lays out otherwise told in `ignored`.
+pub(super) fn animation_table(
+    g: &Value,
+    bin: &[u8],
+    ignored: &mut Vec<Value>,
+) -> Result<Vec<Value>> {
     let nodes = values(g, "nodes")?.len();
     let animations = g
         .get("animations")
@@ -136,79 +158,38 @@ pub(super) fn animation_table(g: &Value, bin: &[u8]) -> Result<Vec<Value>> {
         .into_iter()
         .flatten();
     animations
-        .map(|animation| {
-            let channels: Vec<Value> = (channels(g, bin, animation, nodes)?.iter())
+        .enumerate()
+        .map(|(rank, animation)| {
+            let read = channels(g, bin, animation, nodes)?;
+            channels::tell_unread(animation, rank, &read, ignored);
+            let tabled: Vec<Value> = (read.moving.iter())
                 .map(|channel| {
                     json!({"node": channel.node, "path": PATHS[channel.path],
                     "interpolation": channel.interpolation.name(),
                     "times": shorts(&channel.times), "values": shorts(&channel.values)})
                 })
                 .collect();
-            Ok(json!({"name": name_of(animation), "channels": channels}))
+            let mut clip = json!({"name": name_of(animation), "channels": tabled});
+            // The clip's length as the table writes a key (`short`) and the loader reads it
+            // (`clipsOf`), written as `"length"` where a channel of no node outlasts the rest.
+            let length = short(read.last).as_f64().unwrap_or(0.0);
+            if read.last > read.played {
+                clip["length"] = json!(length);
+            }
+            let events = events::clip_events(animation, rank, length, ignored);
+            if !events.is_empty() {
+                clip["events"] = Value::Array(events);
+            }
+            Ok(clip)
         })
         .collect()
 }
 
-/// The channels of `animation` that move a node of the document's `nodes`, in its order, each
-/// read once from its sampler (`clip_channel`): the one reading of a clip, the animation table's
-/// and the banks'.
-fn channels(g: &Value, bin: &[u8], animation: &Value, nodes: usize) -> Result<Vec<Channel>> {
-    let samplers = values(animation, "samplers")?;
-    let channels = values(animation, "channels")?.iter().filter_map(|channel| {
-        // A channel with no node drives something outside the node graph: nothing to play.
-        let target = channel.pointer("/target/node")?;
-        Some(clip_channel(g, bin, samplers, channel, target, nodes))
-    });
-    channels.collect()
-}
-
-fn clip_channel(
-    g: &Value,
-    bin: &[u8],
-    samplers: &[Value],
-    channel: &Value,
-    target: &Value,
-    nodes: usize,
-) -> Result<Channel> {
-    let path = channel
-        .pointer("/target/path")
-        .and_then(Value::as_str)
-        .unwrap_or("");
-    let Some(path) = PATHS.iter().position(|named| *named == path) else {
-        return Err(invalid(format!("animation path {path:?} is not a node's")));
-    };
-    let sampler = item(
-        samplers,
-        required_index(channel.get("sampler"), "channel.sampler")?,
-        "sampler",
-    )?;
-    let interpolation = sampler
-        .get("interpolation")
-        .and_then(Value::as_str)
-        .unwrap_or(INTERPOLATIONS[0].0);
-    let named = INTERPOLATIONS
-        .iter()
-        .find(|(name, _)| *name == interpolation);
-    let Some(&(_, interpolation)) = named else {
-        return Err(invalid(format!(
-            "interpolation {interpolation:?} is not glTF's"
-        )));
-    };
-    let times = f32s(g, bin, required(sampler, "input")?, "sampler.input")?;
-    let values = f32s(g, bin, required(sampler, "output")?, "sampler.output")?;
-    Ok(Channel {
-        node: bounded(target, "channel.target.node", nodes)?,
-        path,
-        interpolation,
-        times,
-        values,
-    })
-}
-
-fn required<'a>(owner: &'a Value, field: &str) -> Result<&'a Value> {
-    owner
-        .get(field)
-        .ok_or_else(|| invalid(format!("sampler.{field} is required")))
+/// A warning of the tables about `animation`, rank `rank` in its document: its `code`, the rank,
+/// and words naming the animation then telling `what` was left out (`events.rs`, `channels.rs`).
+fn animation_told(code: &str, animation: &Value, rank: usize, what: &str) -> Value {
+    let message = format!("animation {rank} ({:?}): {what}", name_of(animation));
+    json!({"code": code, "animation": rank, "message": message})
 }
 
 /// The nodes a channel of an animation targets, whatever it drives: their pose, or what hangs

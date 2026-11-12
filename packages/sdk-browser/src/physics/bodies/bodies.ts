@@ -119,18 +119,21 @@ function createBodyClaims(
     ledger.hold(id & BODY_INDEX, bytes, softVertices)
     return id
   }
-  /** A slot's body removed — `made`, it reached the module —, and the slot freed for the next. */
-  const release = (index: number, made = true) => {
-    if (made) writer.remove(index)
+  /** A slot's body removed — `made`, it reached the module; `wakes`, it leaves the world for good
+   *  and what rested on it is woken —, and the slot freed for the next. */
+  const release = (index: number, made = true, wakes = false) => {
+    if (made) writer.remove(index, wakes)
     slots.release(index)
     count.bodies--
     ledger.give(index)
     softMaps[index] = null
   }
-  const removeAt = (index: number) => {
+  /** The body of slot `index` taken out; `wakes`, for good — its mesh out of the scene or its
+   *  `physics` changed —, where one retired or a world closing only leaves the simulation. */
+  const removeAt = (index: number, wakes = false) => {
     const p = slots.physicsAt(index)
     if (!p) return
-    release(index)
+    release(index, true, wakes)
     if (p.decorative) count.decorative--
     p._detach()
   }
@@ -225,7 +228,7 @@ function reconcileBodies(
   root: Object3D,
   slots: BodySlots,
   held: { retired: WeakSet<Bodied['physics']>; waiting: Set<Object3D> },
-  edit: { removeAt: (index: number) => void; add: (mesh: Bodied) => void },
+  edit: { removeAt: (index: number, wakes?: boolean) => void; add: (mesh: Bodied) => void },
   changed: { stale: ReadonlySet<Object3D>; arrived?: readonly Object3D[] },
   refused: (error: unknown) => void,
 ) {
@@ -234,7 +237,8 @@ function reconcileBodies(
   const { stale, arrived } = changed
   for (let i = 0; i < meshes.length; i++) {
     const mesh = meshes[i]
-    if (mesh && (!mesh._link || mesh.physics !== physicsAt(i) || stale.has(mesh))) edit.removeAt(i)
+    if (mesh && (!mesh._link || mesh.physics !== physicsAt(i) || stale.has(mesh)))
+      edit.removeAt(i, true)
   }
   const add = (node: Object3D) => {
     // One that holds its body, asks none or was taken out waits for nothing.

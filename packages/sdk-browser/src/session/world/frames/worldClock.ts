@@ -23,6 +23,10 @@ export const WORLD_CLOCK_RULES = /* @__PURE__ */ (() =>
 const ruled = <T>(name: keyof typeof WORLD_CLOCK_RULES, value: T) =>
   memberSetting(WORLD_CLOCK_RULES, 'world.clock', name, value)
 
+/** The slot `time` reads in: the real seconds lived, then the world's time `_worldTime` writes over
+ *  them. */
+const READ = new Float64Array(1)
+
 /**
  * THE WORLD'S CLOCK (`world.clock`), Unreal's world time (`UWorld::TimeSeconds`): the seconds the
  * world lived, which its frames step every clocked part of it by — a material graph's `time` and
@@ -57,7 +61,9 @@ export class WorldClock {
    *  real second counted `timeDilation` times, none while `paused`. Read only; 0 before the
    *  first frame. @defaultValue 0 @unit seconds */
   get time() {
-    return this.#paused ? this.#base : this.#base + (this.#real() - this.#from) * this.#dilation
+    READ[0] = this.#real()
+    this._worldTime(READ, 0)
+    return READ[0]
   }
   /** Whether the world's time stands still (Unreal's `SetGamePaused`): no material graph's `time`,
    *  clip, sequence, particle, physics step, pawn's controller step or sound of the world moves — a
@@ -93,10 +99,18 @@ export class WorldClock {
   onChange(listener: (clock: WorldClock) => void) {
     return this.#changed.subscribe(listener)
   }
-  /** The world seconds a frame of `seconds` real ones lives: none while paused, else the seconds
-   *  times the dilation — the same seconds where it is 1. */
-  _worldSeconds(seconds: number) {
-    return this.#paused ? 0 : seconds * this.#dilation
+  /** The world seconds a frame of `seconds[at]` real ones lives, written over them: none while
+   *  paused, else the seconds times the dilation — the same seconds where it is 1. */
+  _worldSeconds(seconds: Float64Array, at: number) {
+    seconds[at] = this.#paused ? 0 : seconds[at] * this.#dilation
+  }
+  /** The world's time once its frames lived `lived[at]` real seconds, written over them (`time`).
+   *  The frames hand the one and read the other in their slot, as they do `_worldSeconds`'s: a
+   *  number a call takes or returns is boxed wherever the optimiser does not inline the call, one
+   *  in a typed slot is not, so a frame allocates nothing here (`docs/engine/rules-across-files.md`,
+   *  "No garbage in a frame"). */
+  _worldTime(lived: Float64Array, at: number) {
+    lived[at] = this.#paused ? this.#base : this.#base + (lived[at] - this.#from) * this.#dilation
   }
   /** Its listeners let go of: the world is disposed. */
   _dispose() {

@@ -83,6 +83,8 @@ export function createWorldContents(
     changed: members.changed,
     /** A node entered the scene (`SceneLink.entered`). */
     entered: members.entered,
+    /** Whether the session draws `model`: joined and shown (`ModelJoins.shown`). */
+    modelDrawn: (model: object) => state.joins.shown(model as LoadedModel),
     /** Settles once the batches and models handed to the session have been taken or refused. */
     get joining() {
       return joining(state)

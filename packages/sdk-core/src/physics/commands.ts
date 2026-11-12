@@ -13,6 +13,7 @@ import {
   MAX_FILTERS,
   OP,
   PART_WORDS,
+  REMOVE_WAKES,
   VIEW_WORDS,
 } from './layout.ts'
 import {
@@ -180,9 +181,10 @@ export class CommandWriter {
         values[at + j * width + i] = source ? source[(z + j) * side + x + i] : 0
     this.length = at + width * depth
   }
-  /** Removes a body. */
-  remove(index: number) {
-    this.op(OP.remove, index)
+  /** Removes a body; `wakes`, it leaves the world for good and what rested on it asleep is woken
+   *  (`REMOVE_WAKES`). */
+  remove(index: number, wakes = false) {
+    this.op(OP.remove, wakes ? index | REMOVE_WAKES : index)
   }
   /** Moves a body at once, velocity kept (`position.set` on a dynamic body). */
   teleport(index: number, position: ArrayLike<number>, quaternion: ArrayLike<number>) {

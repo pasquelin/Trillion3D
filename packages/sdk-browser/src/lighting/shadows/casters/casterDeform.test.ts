@@ -43,7 +43,7 @@ async function deformingSession() {
       ...{ concatPos: buffer(), concatNrm: normals, concatUv: buffer(), pageTable: buffer() },
       // The camera's work buffer, which its deformation reads its dispatch from.
       gpuBins: { workBuffer: buffer(GPUBufferUsage.INDIRECT) },
-      placementGpu: { buffer: buffer(), outputs: buffer() },
+      placementGpu: { buffer: buffer(), outputs: buffer(), fades: buffer() },
       deformation,
       deformationCode,
       deformationCompute: await deformationCode.createDeformationCompute(device),

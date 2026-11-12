@@ -33,6 +33,7 @@ mod soft;
 pub(crate) use soft::declared_soft;
 mod soft_record;
 mod stage;
+pub(crate) mod surface;
 #[cfg(test)]
 mod tests;
 mod voronoi;
@@ -45,9 +46,10 @@ pub(crate) use stage::stage_physics;
 /// The stage contract: its name and version, which enter `physics.json` and the cache key. Version
 /// 11 cuts its tiles along the culling hierarchy of group parts (`cut.rs`), whose subtrees own no
 /// one rank range: the tiles differ from a version-10 cook's. Version 12 reckons a soft volume's
-/// default pressure at the 9.8 m/s2 pull.
+/// default pressure at the 9.8 m/s2 pull. Version 13 stores each tile's surface, the triangles the
+/// page reads (`surface.rs`).
 pub const PHYSICS_COOK_STAGE: &str = "physics-cook";
-pub const PHYSICS_COOK_VERSION: u32 = 12;
+pub const PHYSICS_COOK_VERSION: u32 = 13;
 /// Version of `physics.json`, its own: a reader refuses any other.
 pub const PHYSICS_FORMAT_VERSION: u32 = 2;
 /// Version of a `physics.json` whose bodies carry pieces (`pieces.rs`): a reader of format 2 alone

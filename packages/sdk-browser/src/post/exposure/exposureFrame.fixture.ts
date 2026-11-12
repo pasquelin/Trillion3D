@@ -17,7 +17,7 @@ import { commitSubmitted } from '../../gpu/core/frameRetire.ts'
  *  world's clock when it has one, the image clocks `takeGraphClocks` fills each image. */
 export function viewOf(
   device: GPUDevice,
-  options: { exposure?: unknown; worldClock?: () => number; settings?: object } = {},
+  options: { exposure?: unknown; worldClock?: Float64Array; settings?: object } = {},
 ) {
   const { exposure = 'auto', worldClock, settings = {} } = options
   return {

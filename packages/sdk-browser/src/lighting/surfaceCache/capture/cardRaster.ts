@@ -492,6 +492,7 @@ function encodeCull(
   inputs.rootWorlds = s.worlds
   inputs.placements = s.placements.buffer
   inputs.outputs = s.placements.outputs
+  inputs.fades = s.placements.fades
   inputs.pages = b.pages
   inputs.work = b.decodeWork
   inputs.args = b.decodeArgs

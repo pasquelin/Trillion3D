@@ -12,7 +12,8 @@ import { wantsContractLighting } from '../prepare/lit.ts'
 
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { settledRt } from './hold.fixture.ts'
-import { deferredLightingHarness, surface, view } from './deferredHarness.fixture.ts'
+import { surface, view } from './deferredHarness.fixture.ts'
+import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
 installGpuGlobals()

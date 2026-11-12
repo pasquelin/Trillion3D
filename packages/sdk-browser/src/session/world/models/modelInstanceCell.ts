@@ -89,8 +89,10 @@ export function eachCellRow(
   if (!nodes) return
   const last = Math.min(to, rows.length / Math.max(1, nodes.length) - 1)
   for (let copy = Math.max(0, from); copy <= last; copy++)
-    for (let node = 0; node < nodes.length; node++)
-      for (const owner of nodes[node].owners) visit(owner, rows[copy * nodes.length + node])
+    for (let node = 0; node < nodes.length; node++) {
+      const { owners } = nodes[node]
+      for (let k = 0; k < owners.length; k++) visit(owners[k]!, rows[copy * nodes.length + node])
+    }
 }
 
 /** The graph node a row of `model`'s copies, lying at `at`, hangs from (`nodeRows.ts`,

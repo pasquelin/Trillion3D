@@ -1,4 +1,3 @@
-import { readySessionOf } from '../../session/world/session.ts'
 import { families } from '../../session/host/families.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import type { MaterialFunction } from '../../../../sdk-core/src/world/material/graph/functions.ts'
@@ -7,6 +6,12 @@ import type {
   GraphNodePreview,
   GraphNodePreviewOptions,
 } from '../../materials/graph/preview/previewRun.ts'
+import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
+import type { ModelCaptureOptions } from './modelCapture.ts'
+import { capturedRows } from './rows.ts'
+
+/** What `capture.model` frames a model's image by: its size and the direction it is seen along. */
+export type { ModelCaptureOptions } from './modelCapture.ts'
 
 /** The size of a capture, in pixels. */
 export type CaptureSize = {
@@ -24,39 +29,29 @@ export type CaptureSize = {
  * (`readySessionOf`, `world.awaitPages`): asked as the world opens, as a model loads or as its scene
  * changes, it draws them, never the image before them nor an empty one.
  */
-async function pixels(world: object, size: CaptureSize) {
-  const session = await readySessionOf(world)
-  const { width, height } = size
-  // What the frame waits for — a family the view draws with, still on its way — arrives first
-  // (`familyUse.ts`); then the scene's latest writes reach the session with a frame of the view,
-  // as the world draws it.
-  await session.frameWaits()
-  ;(world as { render?: () => void }).render?.()
+const pixels = (world: object, size: CaptureSize) =>
   // In reference mode, the reference image (`referenceCapture.ts`), drawn at the canvas's size:
   // another size is refused by name before any sample.
-  const bottomUp = session.reference
-    ? await session.capture(size)
-    : await session.captureView(width, height)
-  const data = new Uint8Array(width * height * 4)
-  for (let row = 0; row < height; row++)
-    data.set(
-      bottomUp.subarray((height - 1 - row) * width * 4, (height - row) * width * 4),
-      row * width * 4,
-    )
-  return { width, height, data }
-}
+  capturedRows(world, size.width, size.height, (session) =>
+    session.reference ? session.capture(size) : session.captureView(size.width, size.height),
+  )
 
 /** The `capture` family: an image of the view, taken aside. */
 export const capture = {
   /**
    * @param world - The world to capture.
    * @param size - The image's width and height.
+   * @throws `INVALID_CAPTURE` for a width or a height that is no whole number of pixels from 1, at
+   *   once, or that is past the widest texture the device makes (`maxTextureDimension2D`), or an
+   *   image read back through a buffer larger than the device makes (`maxBufferSize`), once the
+   *   world is drawn.
    */
   buffer: pixels,
   /**
    * The image encoded as `type` (PNG by default).
    * @param world - The world to capture.
    * @param p - The image's size, and PNG or JPEG.
+   * @throws `INVALID_CAPTURE` for a size `capture.buffer` refuses.
    */
   async surface(world: object, p: CaptureSize & { type?: 'image/png' | 'image/jpeg' }) {
     const { width, height, data } = await pixels(world, p)
@@ -65,6 +60,22 @@ export const capture = {
       .getContext('2d')!
       .putImageData(new ImageData(new Uint8ClampedArray(data.buffer), width, height), 0, 0)
     return page.convertToBlob({ type: p.type ?? 'image/png' })
+  },
+  /**
+   * An image of a compiled model alone, taken in the world that holds it without changing its view,
+   * as the reference's thumbnail of a mesh: its box's sphere framed by a camera of its own — a field
+   * of 30°, from the reference's thumbnail orbit or along `direction` —, lit as the world lights it,
+   * every other object left out of it and of its shadows, top row first. Its code is a family of
+   * its own (`modelCapture`), fetched by the first call.
+   * @param world - The world that holds the model.
+   * @param model - The model, shown in the world (a camera's `hidden` list keeps it out of the view).
+   * @param options - The width and height (256 a side) and the way the camera looks.
+   * @throws `INVALID_CAPTURE` for a size `capture.buffer` refuses, a direction that is not finite
+   *   or of no length, or a model with no box once the world is drawn.
+   */
+  async model(world: object, model: LoadedModel, options?: ModelCaptureOptions) {
+    const code = await families.modelCapture.load()
+    return code.captureModel(world, model, options)
   },
   /**
    * A preview of one node of a material graph or function, with no world: the node's value at each

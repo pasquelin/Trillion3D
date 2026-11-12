@@ -25,6 +25,8 @@ import {
 } from '../../geometry/dag/placement/placementTree.ts'
 import { generated, pair } from '../compose/composeDoubles.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { fromF64Words } from '../../../../math/src/float/bits.ts'
+import { PLACEMENT_FADE_SHIFT } from '../../geometry/dag/info/placementInfoLayout.ts'
 
 test('every leaf the GPU writes is the CPU formula’s, word for word', () => {
   const next = lcgRandom(41),
@@ -119,4 +121,45 @@ test('an instance’s leaf holds its group’s ball and error as its world carri
     assert.ok(leaf.error <= error * (1 + 2 ** -11), `placement ${w}: the error is not loose`)
   }
   assert.equal(dag.parentNode![0], dag.parentNode![1], 'one node holds the group both read')
+})
+
+test('in a session that draws copies that fade, such a copy’s leaf holds the point it is culled at as its world carries it; every other leaf is the one before copies, word for word', () => {
+  const next = lcgRandom(7),
+    roots = placementField(4, 6)
+  for (const [w, root] of roots.entries())
+    root.world = { elements: generated(next, [10, 1e3][w % 2]) }
+  const dag = packDagSelection(roots)
+  // Placement 5 a copy that fades, its whole copy's centre 40 up its own space, past its box;
+  // placement 6 a copy of no fade group, the same centre in its record: its box as it was.
+  const centre = [0, 40, 0]
+  const records = roots.map((_, w) => ({
+    customDepth: w === 5 ? 3 << PLACEMENT_FADE_SHIFT : 0x207,
+    wpoCentre: w === 5 || w === 6 ? centre : [0, 0, 0],
+  }))
+  const world = roots[5].world.elements
+  const point = [0, 1, 2].map(
+    (r) =>
+      world[r] * centre[0] + world[4 + r] * centre[1] + world[8 + r] * centre[2] + world[12 + r],
+  )
+  const doubles = (leaf: number[][]) => leaf.map(([high, low]) => fromF64Words(high, low))
+  for (const parented of [true, false]) {
+    const stride = leafStride(parented),
+      plain = leavesWritten(dag, roots, parented),
+      copies = leavesWritten(dag, roots, parented, records)
+    const leaf = (members: number[][], w: number) => members.slice(w * stride, (w + 1) * stride)
+    for (let w = 0; w < roots.length; w++)
+      if (w !== 5) assert.deepEqual(leaf(copies, w), leaf(plain, w), `placement ${w}`)
+    const was = doubles(leaf(plain, 5).slice(0, 6)),
+      held = doubles(leaf(copies, 5).slice(0, 6))
+    assert.ok(
+      [0, 1, 2].some((a) => point[a] < was[a] || point[a] > was[3 + a]),
+      'the point lies past the box',
+    )
+    for (let a = 0; a < 3; a++) {
+      const near = (x: number, y: number) => Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(y))
+      assert.ok(near(held[a], Math.min(was[a], point[a])), `axis ${a}: its low end holds the point`)
+      assert.ok(near(held[3 + a], Math.max(was[3 + a], point[a])), `axis ${a}: its high end too`)
+    }
+    assert.deepEqual(leaf(copies, 5).slice(6), leaf(plain, 5).slice(6), 'its ball as it was')
+  }
 })

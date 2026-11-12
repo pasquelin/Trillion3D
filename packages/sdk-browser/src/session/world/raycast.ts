@@ -27,6 +27,7 @@ import {
   type OverlapShape,
   type PhysicsRaycastOptions,
 } from '../../physics/raycast.ts'
+import type { RagdollPartControl } from '../../physics/ragdoll/ragdollTypes.ts'
 import type { PhysicsSession } from '../../physics/session/session.ts'
 
 /** A point of the canvas, in CSS pixels from its top-left corner: `event.offsetX`, `offsetY`. */
@@ -45,8 +46,9 @@ export interface RaycastOptions {
   objects?: readonly Object3D[]
   /** The objects passed by, with their subtrees, as `objects` names them; none by default. */
   skip?: readonly Object3D[]
-  /** The farthest a hit may lie along the ray, in world units, 0 or more (`INVALID_RAYCAST_REACH`
-   *  otherwise); unset, as far as the world draws. */
+  /** The farthest a hit may lie along the ray, in world units, a number of 0 or more
+   *  (`INVALID_RAYCAST_REACH` otherwise, as `world.raycastNow` reads its own); unset, as far as the
+   *  world draws. */
   reach?: number
   /** The `helper` marks are met too — a light's or a camera's helper —; passed by otherwise. */
   helpers?: boolean
@@ -55,7 +57,7 @@ export interface RaycastOptions {
   /** How near a line the ray must pass to hit it, in CSS pixels of the view it is cast through —
    *  the world's camera over its canvas or its rectangle (`world.viewport`) —, the same on the
    *  screen at every distance, as Unreal reads its hit proxies around the pointer: a line, a lamp
-   *  body's outline, taken a few pixels off. Added to `lineThreshold`, 0 or more
+   *  body's outline, taken a few pixels off. Added to `lineThreshold`, a number of 0 or more
    *  (`INVALID_RAYCAST_REACH` otherwise); a guide's own pixels (`guides`). @defaultValue 0 */
   linePixels?: number
   /** The guides (`world.guides`) are met too, as the view draws them: every one shown (`true`),
@@ -224,7 +226,7 @@ type WorldRaycast = {
       channel?: Pick<CollisionOptions, 'objectType' | 'responses'>
       objectTypes?: readonly (CollisionChannel | number)[]
     },
-  ): Promise<(Intersection & { material: number }) | null>
+  ): Promise<(Intersection & { material: number; part?: RagdollPartControl }) | null>
 }
 
 /** What a world's raycast reads of its world (`createWorldRaycast`): its main view, its physics,
@@ -250,7 +252,8 @@ function rayBounds(eye: Eye, given: RaycastOptions): RayReach {
     ['reach', reach ?? 0],
     ['linePixels', linePixels],
   ] as const)
-    if (!(value >= 0))
+    // A number: `'5' >= 0` holds, and a text would reach the engine as a distance.
+    if (!(typeof value === 'number' && value >= 0))
       throw new EngineError('INVALID_RAYCAST_REACH', `A raycast ${name} is 0 or more`, {
         [name]: value,
       })

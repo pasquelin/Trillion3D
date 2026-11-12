@@ -1,9 +1,6 @@
 // A node's walk visits as it did and makes no iterator (`traverse`, `traverseVisible`): measured as
 // the optimiser compiles it, escape analysis off, on a process of its own (imported first).
-import {
-  grown,
-  SAMPLES,
-} from '../../../../sdk-browser/src/frame/scale/scaleControlAlloc.fixture.ts'
+import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'

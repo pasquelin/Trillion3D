@@ -33,7 +33,7 @@ import {
   reader,
   tuned,
 } from './ragdollBehaviourBody.fixture.ts'
-import { capOf, offBar, offEnd, TOUCH } from './ragdollGrip.fixture.ts'
+import { capOf, LANDS, offBar, offEnd, sweepTime, TOUCH } from './ragdollGrip.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The bar: across the body, 0.35 m above its shoulders and 0.25 m ahead of them — 0.43 m from
@@ -139,17 +139,19 @@ async function grabbing(
 /** `frame` of a reader counted from the start of what `grabbing` samples. */
 const sampled = (frame: number | undefined) => (frame === undefined ? undefined : frame - SETTLE)
 
-test('a bar 0.43 m from the shoulders: both ends laid on it within 0.6 s, gripping then', async () => {
+// An arm swings to a bar at an arm's speed: there in a frame, it would strike what it reaches for.
+test('a bar 0.43 m from the shoulders: each end laid on it once its arm has swept there, 0.35 s after at most, gripping then', async () => {
   const { frames, run } = await grabbing({}, false)
-  const by = Math.round(0.6 / STEP)
-  for (const s of [0, 1]) {
-    const on = frames.findIndex((frame) => frame.bar[s] <= ON_BAR)
+  const sweeps = [0, 1].map((s) => sweepTime(frames[0].toward[s]))
+  for (const [s, sweep] of sweeps.entries()) {
+    const on = (frames.findIndex((frame) => frame.bar[s] <= ON_BAR) + 1) * STEP
     assert.ok(
-      on >= 0 && on < by,
-      `an end came within ${n(ON_BAR)} m of the bar's line at ${at(on < 0 ? undefined : on + 1)}`,
+      on >= sweep && on <= sweep + LANDS,
+      `an end came within ${n(ON_BAR)} m of the bar's line ${n(on)} s on (none: 0), its sweep ${n(sweep)} s`,
     )
   }
   const gripped = sampled(run.rose.get(S.gripping))
+  const by = Math.round((maxOf(sweeps) + LANDS) / STEP)
   assert.ok(gripped !== undefined && gripped <= by, `gripping from ${at(gripped)}`)
 })
 
