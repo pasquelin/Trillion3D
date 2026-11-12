@@ -14,14 +14,14 @@ import type { Capture, TruthRefusal } from '../truth/judge.ts'
 import { shotName } from '../truth/record.ts'
 import { truthEnvironment } from '../truth/settings.ts'
 import { warmUp } from '../capture/warmUp.ts'
-import { gpuBusy } from '../machine/gpuBusy.ts'
+import { gpuBusy, watchGpu } from '../machine/gpuBusy.ts'
 import { sessionFailure, worldFailure } from '../capture/sessionFailure.ts'
 import type { BenchOptions } from './options.ts'
 import { pageAddress, readPage, runPage } from '../page/page.ts'
 import { createPlayer } from './scenario.ts'
 import { VARIANT_SETTLE, applyVariant, baselineOf, readVariants, type Variant } from './variants.ts'
 import { runTrack } from './trackFrames.ts'
-import { benchPasses, passTotals } from '../passes/benchPasses.ts'
+import { benchPasses, droppedPasses, passTotals } from '../passes/benchPasses.ts'
 import { timerDoubts } from '../report/trust.ts'
 import { countsPerFrame, passTimes, roundNumbers, spread } from '../report/summary.ts'
 
@@ -178,6 +178,8 @@ export async function playScenario(options: BenchOptions, stem: string) {
     }
     // A parity path is drawn at its own rate, and its captures are taken among its frames.
     clock.step = track ? 1000 / track.fps : REFRESH_MS
+    // The gauge read through the segment (a slow slice with the GPU idle before it shows here).
+    const gauge = watchGpu()
     const played = track
       ? await runTrack(
           rig,
@@ -191,6 +193,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
       played?.frames ??
       (await runFrames(rig, clock, segment.frames, (i) => player.step(segment, i)))
     player.end(segment)
+    const busy = gauge.stop()
     if (census) console.error(`[bench] reflection census, ${label}: ${JSON.stringify(census)}`)
     const shots = (played?.shots ?? []).filter((shot) => shot !== null)
     // A capture the path asked for and the canvas could not give is no silent gap in the comparison;
@@ -206,10 +209,12 @@ export async function playScenario(options: BenchOptions, stem: string) {
     segments.push({
       name: label,
       measured: segment.measure !== false,
+      gauge: busy,
       numbers,
       passes: passTimes(frames),
       benchPasses: bench,
       passTotals: passTotals(frames),
+      dropped: droppedPasses(frames),
       doubts: timerDoubts({
         passes: bench,
         frame: numbers.gpuMs,

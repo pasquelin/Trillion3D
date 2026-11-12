@@ -86,9 +86,10 @@ test('a segment that held a frame empty is named HELD EMPTY in the table, its ti
   const text = reportText(report([segment('still', { pipelines: 2 }), segment('move', {})]))
   const held = row(text, 'still')
   assert.equal(held[0], 'still HELD EMPTY')
-  assert.deepEqual(held.slice(1, 8), [
+  assert.deepEqual(held.slice(1, 9), [
     '~~4.00 (3.00–5.00)~~',
     '~~120~~',
+    '~~—~~',
     '~~—~~',
     '~~—~~',
     '~~—~~',
@@ -122,4 +123,30 @@ test('a play merged from a run file older than the held and programs counts prin
     segmentDetail(merged).find((line) => line.startsWith('Programs asked')),
     'Programs asked (first play): not recorded.',
   )
+})
+
+test('the table prints the booked sum beside the frame time, the detail the passes left out of it, and the report the slow plays', () => {
+  const dropped = [{ label: 'motion blur', reason: 'no-work', frames: 2 }]
+  const measured = { ...segment('move', {}), sumMs: { median: 3.5 }, dropped } as unknown as Segment
+  const slow = {
+    play: 2,
+    segment: 'move',
+    ms: 9,
+    othersMs: 4,
+    ratio: 2.25,
+    gauge: { median: 3, max: 5, n: 20 },
+  }
+  const text = reportText({ ...report([measured]), replayed: [slow], slow: [] })
+  assert.deepEqual(row(text, 'move').slice(1, 4), ['4.00 (3.00–5.00)', '120', '3.50'])
+  assert.ok(
+    text.includes('- "motion blur": encoded nothing, 2 frames'),
+    'the pass the union left out',
+  )
+  assert.ok(
+    text.includes(
+      'SLOW SEGMENTS, their play played again and replaced:\n- play 3, move: 9.00 ms against the others’ 4.00 ms (2.25×); GPU gauge through it 3 % median, 5 % highest, 20 readings',
+    ),
+  )
+  assert.ok(!text.includes('STILL SLOW'), 'none still slow')
+  assert.ok(segmentDetail(segment('still', {})).includes('No pass left out of the frame time.'))
 })
