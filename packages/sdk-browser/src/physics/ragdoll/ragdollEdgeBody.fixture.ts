@@ -21,7 +21,7 @@ import type { Ragdoll } from './ragdollTypes.ts'
 
 /** The module's numbers (`ragdollBalance.cpp`, `ragdollReflexes.h`): the trunk's whole bend, rad;
  *  the fastest the arms' circling changes its rate, rad/s². */
-export const HIP_BEND = 0.5
+const HIP_BEND = 0.5
 export const WINDMILL_ACCEL = 40
 
 /** A body at an edge as its balance reads it (`edgeBody`). */
