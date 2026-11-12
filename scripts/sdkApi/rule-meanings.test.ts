@@ -16,7 +16,8 @@ import {
   withComments,
 } from './rule-comments.ts'
 import ts from 'typescript'
-import { besideTables, declarationOf, keyedBy } from './rule-pairings.ts'
+import { keyedBy } from './rule-pairings.ts'
+import { besideTables, declarationOf } from './rule-sources.ts'
 import {
   ANY_NUMBER,
   choiceSetting,
