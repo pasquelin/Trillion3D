@@ -1,4 +1,4 @@
-import { MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
+import { LINE_DEPTH_LAYER, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createSparseInts } from '../../geometry/cut/sparseInts.ts'
 import type { FlatFaces } from './flatFaces.ts'
@@ -28,9 +28,13 @@ export interface CoplanarSource {
   drawnOver(rank: number): boolean
 }
 
-/** What a flush did: the deepest layer a placement holds now, how many wanted one deeper than `MAX_DEPTH_LAYER`, how many
- *  faces it walked (`neighbours`) and how many placements it laid out in order (`findLayer`) — none of either for placements
- *  whose faces are alone in their planes. */
+/** The deepest layer a placement takes: the decode caps a cluster's layers at `MAX_DEPTH_LAYER`, and a line's own step
+ *  (`LINE_DEPTH_LAYER`) is left free above it, so that a line lying on the deepest face still draws over it. */
+export const DEEPEST_PLACED_LAYER = MAX_DEPTH_LAYER - LINE_DEPTH_LAYER
+
+/** What a flush did: the deepest layer a placement holds now, how many wanted one deeper than `DEEPEST_PLACED_LAYER`, how
+ *  many faces it walked (`neighbours`) and how many placements it laid out in order (`findLayer`) — none of either for
+ *  placements whose faces are alone in their planes. */
 export type CoplanarFlush = { deepest: number; clamped: number; walked: number; laid: number }
 
 /** Told of each placement whose layer changed. */
@@ -313,9 +317,9 @@ function findLayer(s: Detector, r: number, changed: Changed, out: CoplanarFlush)
     ranks.mark[MARK_WORDS * x + 5] = 1
   }
   let layer = below + 1
-  if (layer > MAX_DEPTH_LAYER) {
+  if (layer > DEEPEST_PLACED_LAYER) {
     out.clamped++
-    layer = MAX_DEPTH_LAYER
+    layer = DEEPEST_PLACED_LAYER
   }
   const moved = layer !== ranks.layer[r]
   if (moved) setLayer(s, r, layer, changed)
@@ -355,7 +359,7 @@ function flush(s: Detector, changed: Changed): CoplanarFlush {
   s.queue.open(s.ranks)
   for (let r = s.queue.pop(s.ranks); r >= 0; r = s.queue.pop(s.ranks)) findLayer(s, r, changed, out)
   s.queue.close()
-  for (let layer = MAX_DEPTH_LAYER; layer > 0 && !out.deepest; layer--)
+  for (let layer = DEEPEST_PLACED_LAYER; layer > 0 && !out.deepest; layer--)
     if (s.holding[layer] > 0) out.deepest = layer
   // The placements drawn over the faces take the deepest layer: each told when it moves.
   if (out.deepest !== s.overLayer) {
@@ -382,7 +386,8 @@ function flush(s: Detector, changed: Changed): CoplanarFlush {
  * the cells of each grid level its faces' boxes reach (`placedFaces.ts`) —, its work the faces of its planes and the placements
  * above it whose layer moves, never the whole plane: ten thousand crates on one floor cost a crate's moves its own cells. A face
  * alone in its plane — a crate tumbling in the air — costs one probe of the plane counts, no walk and no layout. Nothing
- * allocates once its tables hold the placements. A layer past `MAX_DEPTH_LAYER` is held there, and counted (`CoplanarFlush.clamped`).
+ * allocates once its tables hold the placements. A layer past `DEEPEST_PLACED_LAYER` is held there, and counted
+ * (`CoplanarFlush.clamped`): a line's own step stays free above it.
  */
 export function createCoplanarLayers(source: CoplanarSource) {
   const s = detectorOf(source)
@@ -450,7 +455,7 @@ function detectorOf(source: CoplanarSource): Detector {
     foundCount: 0,
     keys: new Uint32Array(16),
     cells: new Float64Array(6),
-    holding: new Int32Array(MAX_DEPTH_LAYER + 1),
+    holding: new Int32Array(DEEPEST_PLACED_LAYER + 1),
     overRanks: new Int32Array(8),
     overCount: 0,
     overLayer: 0,
