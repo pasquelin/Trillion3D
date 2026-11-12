@@ -141,6 +141,15 @@ test('a drift of ±20 % over 20 s turns the delay no more often than the cost cr
   )
 })
 
+test('a cost that falls never turns the delay later: 24 ms falling to 16 over 8 s at 120 Hz', () => {
+  // From 19 ms down to 17 the least spacing a refresh earlier climbs in steps the later delay's does
+  // not: the later shows 3 % more images there, a band of the cost a fall crosses into.
+  const fall = (k: number) => 24 - Math.min(8, Math.max(0, k * HZ120 - SETTLE_MS) / 1000)
+  const { ran } = played(fall, 9, fall, 0),
+    later = ran.afters.slice(1).filter((after, i) => after > ran.afters[i]).length
+  assert.equal(later, 0, `${later} turns later of ${turnsOf(ran.afters)}`)
+})
+
 test('a drift of ±20 % over 20 s timed one image in twelve and the next shows its images late only at a turn of the delay: 37 ms at 120 Hz', () => {
   // The costs filed a quarter to half a second apart while the cost moves up to 2.3 ms a second: a
   // schedule kept on the costs filed last, with no margin, shows images a refresh late at each rise.
