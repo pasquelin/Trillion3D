@@ -10,13 +10,15 @@
  *
  * It runs when the event the reference follows may have happened — a placement's world was written
  * (the roots pass wrote boxes), a placement's word was written, the roots grew — and never otherwise:
- * a still scene pays no thread. What it followed is
- * remembered when it is encoded, so a frame that never encodes it leaves the next one to.
+ * a still scene pays no thread. It walks the placements those writers listed (`castDiffList.ts`), as
+ * the reference walks the instances its updates name: one mover costs its own threads, never one a
+ * placement. What it followed is remembered when it is encoded, so a frame that never encodes it
+ * leaves the next one to.
  */
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import type { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
-import { composeGroup, heldGroup } from '../../../gpu/bind/bindIdentity.ts'
+import { composeGroup, heldGroup, type HeldGroup } from '../../../gpu/bind/bindIdentity.ts'
 import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { VSM_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
@@ -39,11 +41,19 @@ import {
 } from './castDiffWgsl.ts'
 import { uploadRootWords } from './rootWords.ts'
 import { sizedBuffer } from '../../../gpu/core/sizedBuffer.ts'
+import { passParams, writePassParams } from '../../../gpu/core/passParams.ts'
+import { sendWords } from '../../../placement/roots/rootListPass.ts'
+import { askCasts, castsWalked, takeCastWalk, walkSubmitted } from './castDiffList.ts'
+import { commitOnSubmit } from '../../../gpu/core/frameRetire.ts'
 
 const LABEL = `${VSM_PASS_PREFIX}castDiff`
 const DIFF_PASS: GPUComputePassDescriptor = { label: LABEL }
-/** The runs of the state per view an event owes: the one that sets its transitions, the one that clears them. */
-const STATE_RUNS = 2
+/** The bindings of the walk's parameters, of the diff's own and of the list it walks (`castDiffWgsl.ts`). */
+const WALK_BINDING = 0,
+  DIFF_BINDING = 7,
+  RANKS_BINDING = 8
+/** The list a walk of every placement binds: none of it is read. */
+const NO_RANKS = new Int32Array(0)
 
 /** The kernels, once a device, compiled off the thread: the diff, and the instances' state per view. */
 const kernel = autoKernel(LABEL, CAST_DIFF_WGSL, CAST_DIFF_ENTRY)
@@ -74,14 +84,15 @@ export interface CastDiffAsk {
   views: number
 }
 
-/** The diff on one device: its parameters, its group over the buffers it names, those buffers. */
-function createCastDiffGpu(device: GPUDevice) {
+/** The diff of `casts` on one device: its parameters, its group over the buffers it names, those
+ *  buffers, and what the submit of a walk's command buffer tells. */
+function createCastDiffGpu(device: GPUDevice, casts: CastChanges) {
   const params = device.createBuffer({
     label: `${LABEL}.params`,
     size: CAST_DIFF_PARAMS_BYTES,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
-  const named: GPUBufferBinding[] = Array.from({ length: 7 }, () => ({ buffer: params })),
+  const named: GPUBufferBinding[] = Array.from({ length: 9 }, () => ({ buffer: params })),
     held = heldGroup(),
     heldState = heldGroup()
   held.identity.entries[0] = sequentialEntries(named)
@@ -95,6 +106,10 @@ function createCastDiffGpu(device: GPUDevice) {
     words: new Uint32Array(CAST_DIFF_PARAMS_BYTES / 4),
     /** The arrivals the state per view reads (a bit a placement), grown with the bits set. */
     arrivals: undefined as GPUBuffer | undefined,
+    /** The walk's parameters and the placements it lists (`castDiffList.ts`). */
+    walk: passParams(`${LABEL}.walk`),
+    ranks: undefined as GPUBuffer | undefined,
+    submitted: () => walkSubmitted(casts),
   }
 }
 type CastDiffGpu = ReturnType<typeof createCastDiffGpu>
@@ -104,9 +119,13 @@ const gpus = new WeakMap<CastChanges, CastDiffGpu>()
 export function releaseCastDiff(casts: CastChanges | undefined) {
   const gpu = casts && gpus.get(casts)
   if (!casts || !gpu) return
-  gpu.params.destroy()
-  gpu.arrivals?.destroy()
+  destroyCastDiffGpu(gpu)
   gpus.delete(casts)
+}
+
+/** The buffers the diff made on its device. */
+function destroyCastDiffGpu(gpu: CastDiffGpu) {
+  for (const buffer of [gpu.params, gpu.arrivals, gpu.walk.buffer, gpu.ranks]) buffer?.destroy()
 }
 
 /**
@@ -130,21 +149,13 @@ export function followRoots(
   const casts = (lights.casts ??= createCastChanges(device))
   const fresh = ensureCastState(casts, device, roots)
   if (fresh) castStateMadeAnew(lights)
-  if (wrote) casts.owed = true
   // The event the reference follows, a primitive's transform updated: a world written since the diff
   // last ran — a host move, a parent's composition — has the roots pass derive boxes; a word written,
-  // or roots grown, is the other event.
-  const written = rt.rootBoxes?.written ?? 0
-  const diff =
-    fresh || casts.owed || casts.followedRoots !== roots || casts.followedWrites !== written
+  // or roots grown, is the other event. The state per view changes with the words (the deforming
+  // flag), and starts to track a view or a placement at its first run: it runs then, and once more to
+  // clear the transitions it set.
   const views = lights.vsm?.state.cache.viewCount ?? 1
-  // The state per view changes with the words (the deforming flag), and starts to track a view or a
-  // placement at its first run: it runs then, and once more to clear the transitions it set.
-  if (fresh || wrote || casts.stateFollowedRoots !== roots || casts.stateFollowedViews !== views) {
-    casts.stateOwed = STATE_RUNS
-    casts.stateFollowedRoots = roots
-    casts.stateFollowedViews = views
-  }
+  const diff = askCasts(casts, fresh, wrote, roots, rt.rootBoxes?.written ?? 0, views)
   // Every placement may append its two boxes; one whose state turned to dynamic, a box more.
   if (!fresh) reserveCasts(casts, device, (diff ? 3 : 1) * roots, roots)
   return { roots, quiet: fresh, diff, state: casts.stateOwed > 0, views }
@@ -171,7 +182,9 @@ function arrivalsBuffer(gpu: CastDiffGpu, mobility: ShadowMobility, some: boolea
   return buffer
 }
 
-/** The diff's GPU state for `device`, its parameters written and the buffers it reads named; whether placements arrived. */
+/** The diff's GPU state for `device`, its parameters written, the walk of `ranks` sent — every
+ *  placement for none — and the buffers it reads named: whether placements arrived, and the threads
+ *  the walk takes. */
 function stageCastDiff(
   device: GPUDevice,
   lights: WebgpuPagesRuntime['lights'],
@@ -183,40 +196,62 @@ function stageCastDiff(
     state,
     worlds,
   }: { boxes: GPUBuffer; words: GPUBuffer; state: GPUBuffer; worlds: GPUBuffer },
+  ranks: Int32Array<ArrayBuffer> | undefined,
 ) {
   let gpu = gpus.get(casts)
   if (gpu?.device !== device) {
-    gpu?.params.destroy()
-    gpu?.arrivals?.destroy()
-    gpus.set(casts, (gpu = createCastDiffGpu(device)))
+    if (gpu) destroyCastDiffGpu(gpu)
+    gpus.set(casts, (gpu = createCastDiffGpu(device, casts)))
   }
   // The placements that arrived, one array the state per view reads; the buffer is bound whatever.
   const { mobility } = lights
   const arrived = mobility.hasArrivals()
   const arrivals = arrivalsBuffer(gpu, mobility, arrived)
-  gpu.words[0] = ask.roots
-  gpu.words[1] = ask.quiet ? 1 : 0
-  gpu.words[2] = ask.views
-  gpu.words[3] = arrived ? 1 : 0
+  gpu.words[0] = ask.quiet ? 1 : 0
+  gpu.words[1] = ask.views
+  gpu.words[2] = arrived ? 1 : 0
   device.queue.writeBuffer(gpu.params, 0, gpu.words)
+  const listed = ranks ? ranks.length : ask.roots
+  gpu.ranks = sendWords(device, gpu.ranks, ranks ?? NO_RANKS, ranks ? listed : 0, `${LABEL}.ranks`)
+  writePassParams(device, gpu.walk, ask.roots, listed, ranks ? 0 : 1)
   const { named } = gpu
-  named[6].buffer = arrivals
+  named[WALK_BINDING].buffer = gpu.walk.buffer!
   named[1].buffer = boxes
   named[2].buffer = words
   named[3].buffer = state
   named[4].buffer = casts.buffer
   named[5].buffer = worlds
-  return { gpu, arrived }
+  named[6].buffer = arrivals
+  named[DIFF_BINDING].buffer = gpu.params
+  named[RANKS_BINDING].buffer = gpu.ranks
+  return { gpu, arrived, listed }
 }
 
-/** The diff over `ask.roots` placements, into `encoder`: its parameters written, its group over the
- *  boxes the roots pass derived, the words, its memory and the list. Nothing while its kernel
- *  compiles: the memory is then left as it is, and the next diff names what changed meanwhile. */
+/** `pipeline` over `held`'s group into `pass`, `groups` workgroups of the walk. */
+function dispatchWalk(
+  device: GPUDevice,
+  pass: GPUComputePassEncoder,
+  held: HeldGroup,
+  pipeline: GPUComputePipeline,
+  groups: number,
+) {
+  composeGroup(device, held, pipeline)
+  pass.setPipeline(pipeline)
+  pass.setBindGroup(0, held.group!)
+  dispatchRows(pass, groups)
+}
+
+/** The diff over the placements the frame lists (`takeCastWalk`), into `steps`, a run of `encoder`:
+ *  its parameters written, its group over the boxes the roots pass derived, the words, its memory
+ *  and the list; the walk pending until `encoder` is submitted. Nothing while its kernel compiles:
+ *  the memory and the lists are then left as they are, and the next diff names what changed
+ *  meanwhile. */
 export function encodeCastDiff(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   steps: ComputeRun,
   ask: CastDiffAsk,
+  encoder: GPUCommandEncoder,
 ) {
   const { lights, rootWorlds } = rt,
     casts = lights.casts
@@ -236,34 +271,24 @@ export function encodeCastDiff(
     void Promise.all([compiled.prepare(), stated.prepare()]).catch(() => {})
     return
   }
-  const { gpu, arrived } = stageCastDiff(device, rt.lights, casts, ask, {
-    boxes,
-    words,
-    state,
-    worlds,
-  })
-  const pass = steps.pass(DIFF_PASS)
-  const threads = ceilDiv(ask.roots, WORKGROUP_THREADS)
-  if (ask.diff) {
-    composeGroup(device, gpu.held, pipeline)
-    pass.setPipeline(pipeline)
-    pass.setBindGroup(0, gpu.held.group!)
-    dispatchRows(pass, threads)
-  }
-  if (ask.state) {
+  const ranks = takeCastWalk(casts, rt.rootBoxes?.derived, ask, lights.mobility.markArrivals)
+  const { gpu, arrived, listed } = stageCastDiff(
+    device,
+    lights,
+    casts,
+    ask,
+    { boxes, words, state, worlds },
+    ranks,
+  )
+  // A walk that lists no placement runs no thread: neither kernel has one to change.
+  if (listed) {
+    const pass = steps.pass(DIFF_PASS)
+    const groups = ceilDiv(listed, WORKGROUP_THREADS)
+    if (ask.diff) dispatchWalk(device, pass, gpu.held, pipeline, groups)
     // The state after the diff: it reads the words the diff remembers, not its results.
-    composeGroup(device, gpu.heldState, statePipeline)
-    pass.setPipeline(statePipeline)
-    pass.setBindGroup(0, gpu.heldState.group!)
-    dispatchRows(pass, threads)
+    if (ask.state) dispatchWalk(device, pass, gpu.heldState, statePipeline, groups)
   }
-  if (ask.state) {
-    casts.stateOwed--
-    if (arrived) lights.mobility.clearArrivals()
-  }
-  if (ask.diff) {
-    casts.followedRoots = ask.roots
-    casts.followedWrites = rt.rootBoxes?.written ?? 0
-    casts.owed = false
-  }
+  if (ask.state && arrived) lights.mobility.clearArrivals()
+  castsWalked(casts, ask, rt.rootBoxes?.written ?? 0)
+  commitOnSubmit(encoder, gpu.submitted)
 }

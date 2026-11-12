@@ -4,6 +4,7 @@ import {
   holdsPose,
   clearArrivals,
   hasArrivals,
+  markArrivals,
   parkRank,
   rearriveAll,
   sendArrivals,
@@ -18,6 +19,7 @@ import {
 } from './mobilityMoves.ts'
 import { writeRootWords } from './mobilityWrite.ts'
 import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
+import type { ChangedRuns } from '../../../geometry/residency/ranges.ts'
 import { MOBILITY_DEFORMS } from '../mobilityBits.ts'
 
 /** What the shadow mobility answers of its state: the placements that move and the counts and words written. */
@@ -88,6 +90,8 @@ function mobilityActions(s: ReturnType<typeof createMobilityState>) {
       return s.arrivals
     },
     hasArrivals: () => hasArrivals(s),
+    /** The placements of `arrivals` marked in `into` (`markArrivals`): what the diff walks of them. */
+    markArrivals: (into: ChangedRuns) => markArrivals(s, into),
     /** The words of the arrivals the buffer the diff reads does not hold, to `write` (`sendArrivals`). */
     sendArrivals: (
       whole: boolean,
@@ -120,7 +124,7 @@ function mobilityActions(s: ReturnType<typeof createMobilityState>) {
  * Its members: `moves(rank)`, whether placement `rank` has moved: the static layer does not hold
  * it; `cachedDynamic(rank)`, whether it is cached as dynamic: it has moved, or a deformation moves
  * its vertices (the sign of the boxes the CPU declares); `sized(rank)`, whether the poses are sized for it: none past the placements the state is sized for;
- * `count`, the placements it is sized for; `words`, one word a placement, room past them; `arrivals`, the placements that arrived since the diff last ran over them, a bit each, with `hasArrivals`, `sendArrivals` and `clearArrivals`; `holds`, `ensure`, `move`, `invalidate`, `follow`,
+ * `count`, the placements it is sized for; `words`, one word a placement, room past them; `arrivals`, the placements that arrived since the diff last ran over them, a bit each, with `hasArrivals`, `markArrivals`, `sendArrivals` and `clearArrivals`; `holds`, `ensure`, `move`, `invalidate`, `follow`,
  * `moveLead`, `settle`, `touch`, `park`, `rearrive` and `writeRoots`, those of
  * `mobilityState.ts`, `mobilityMoves.ts` and `mobilityWrite.ts`.
  */
