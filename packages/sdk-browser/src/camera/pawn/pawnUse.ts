@@ -8,5 +8,4 @@ export const pawnKind = (kind: WorldControls) => kind === 'character' || kind ==
  *  meanwhile (`session/frameFamilies.ts`); a round that failed is told once by the family itself, on
  *  the world's `diagnostic.error`, and neither held nor asked again here: the next is the page's,
  *  setting its controls again. */
-export const fetchPawns = (arrived: () => void) =>
-  void families.pawn.load().then(arrived, () => {})
+export const fetchPawns = (arrived: () => void) => void families.pawn.load().then(arrived, () => {})
