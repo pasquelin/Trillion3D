@@ -29,18 +29,29 @@ export function flush(from: number) {
   if (!holding) dispatch(from)
 }
 
-/** The slots `told` keeps once nothing is held: room for 4 096 calls, more than a frame of many
- *  mixers holds; a burst past it — a move of many laps, many listened actions at once — gives
- *  the room it took back once it was told. */
+/** The slots `told` keeps however few its dispatches hold: room for 4 096 calls. */
 const KEPT = 3 * 4096
+
+/** How much of the most slots the dispatches held (`told.held`) the next one still counts: eased
+ *  by a thousandth a dispatch, so that the room the dispatches of each frame need is kept from
+ *  frame to frame, and a burst's — a move of many laps — is given back some thousand dispatches
+ *  after it. */
+const EASE = 0.999
 
 /** Drops what `told` holds from `from` on, untold, its slots kept emptied: the end of a dispatch,
  *  and of an update a throw ended (`writeRich`), whose calls go with it as a dispatch's past the
- *  listener that threw do. Once nothing is held, the slots past `KEPT` are given back. */
+ *  listener that threw do. Once nothing is held, the room past four times what the dispatches held
+ *  lately (`EASE`) is given back down to twice that, `KEPT` at least: a frame that holds as much as
+ *  the last makes nothing. */
 export function drop(from: number) {
-  told.calls.fill(null, from, told.count)
+  const { calls } = told
+  calls.fill(null, from, told.count)
+  if (from === 0) {
+    told.held = Math.max(told.count, told.held * EASE)
+    if (calls.length > KEPT && calls.length > 4 * told.held)
+      calls.length = Math.max(KEPT, 2 * Math.ceil(told.held))
+  }
   told.count = from
-  if (from === 0 && told.calls.length > KEPT) told.calls.length = KEPT
 }
 
 /**
