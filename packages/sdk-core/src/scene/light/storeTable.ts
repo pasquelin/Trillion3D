@@ -37,7 +37,7 @@ import { NO_LIGHT_SHADOW_VIEW, type LightShadowView } from './shadowedBits.ts'
 import { contactShadowOfLight, sameLightContactShadow } from './lightContactShadow.ts'
 import { createLightRanks } from './lightRanks.ts'
 import { profileLaneOf, profileSliceOf } from './lightProfile.ts'
-import { createEnvironmentBlock } from './environmentBlock.ts'
+import { createEnvironmentBlock, skyEnvironmentMoved } from './environmentBlock.ts'
 
 /** What a light store holds: the packed table and its parts, the lights' records and the counters
  *  that tell a reader something changed. The functions below are its operations. */
@@ -65,7 +65,8 @@ export interface LightTable extends LightLanes {
   notTransport: number
   /** The epoch's bumps that wrote nothing a capture of the sky reads (`publish`): a light the sky
    *  reads none of (`SunBlocks.reads`) added, changed, removed, or given a slice, a function, a
-   *  profile or an atlas slot; the draw ranges folded with the view; the lighting view. */
+   *  profile or an atlas slot; an environment changed but for its fog and its air
+   *  (`skyEnvironmentMoved`); the draw ranges folded with the view; the lighting view. */
   notSky: number
   /** How many lights wear a light function: the atlas plans nothing at 0. */
   wearing: number
@@ -352,11 +353,12 @@ export function removeLight(table: LightTable, id: string) {
 /** Sets the environment; whether it changed. */
 export function setTableEnvironment(table: LightTable, next: SceneEnvironment) {
   // Same rule as `setLight`: an exposure reset as-is does not stale the frame.
+  const held = table.environment.current
   const change = table.environment.set(validateSceneEnvironment(next))
   if (change === 'same') return false
   if (change === 'untransported') table.notTransport++
   table.suns.environmentChanged()
-  table.epoch++
+  publish(table, skyEnvironmentMoved(held, table.environment.current!))
   return true
 }
 
