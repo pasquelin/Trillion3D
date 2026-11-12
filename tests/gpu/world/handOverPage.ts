@@ -1,13 +1,21 @@
 // Page of the hand-over proof (`hand-over.gpu.ts`): code-made balls a running world joins — eight
 // added in one frame to a world holding its floor, or one drawn and given another geometry, static
-// or dynamic —, each cut on its one level, then on its refined levels, joined hidden and handed
-// over (`packages/sdk-browser/src/session/world/seats.ts`). Each frame drawn as it comes, the
-// camera still, until every hand-over the case waits on fell inside the play; then the settled
-// image's red pixels. A generated scene.
+// or dynamic, the camera still or nudged by a hair at each frame —, each cut on its one level, then
+// on its refined levels, joined hidden and handed over
+// (`packages/sdk-browser/src/session/world/seats.ts`). Each frame drawn as it comes until every
+// hand-over the case waits on fell inside the play; then the settled image's red pixels, and the
+// pages the streaming was asked for whole sources (`prefetched`). A generated scene.
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
+import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { changed, frame, imageOf, open, type World } from './appendProof.ts'
 import { floor, PAINT, play, PLAY_AFTER, redOf } from './brushRewritePage.ts'
+
+/** The engine runtime of the world opened last: its residency's counters. */
+const runtime = keepWorldRuntime()
+
+/** The packed pages the world opened last asked for whole sources since it opened. */
+const prefetched = () => runtime()?.services.residency.counters.prefetched ?? -1
 
 /** A ball half a metre across, of about a thousand triangles: more than one cluster, refined. */
 const ball = (segments = 32) => geometry.sphere(0.5, segments, segments / 2)
@@ -41,11 +49,19 @@ export async function runBurst() {
   }
 }
 
-/** A red ball drawn, then given another — finer — ball, static then `dynamic`: a static one cut on
- *  its one level and on its refined levels, two hand-overs; a dynamic one, one. */
+/** A red ball drawn, then given another — finer — ball, static then `dynamic`, the camera still;
+ *  then static with the camera nudged by a hair at each frame (`turning`): a static one cut on its
+ *  one level and on its refined levels, two hand-overs; a dynamic one, one. Under a still camera a
+ *  row waits on the pages the camera asks of it, none prefetched; under one that left the view its
+ *  last readback was cut for, on every page of its source, the missing ones prefetched
+ *  (`webgpuSourceAsked` 'moved', `pagesOf`). */
 export async function runRegeometry() {
   const cases = []
-  for (const dynamic of [false, true]) {
+  for (const [dynamic, turning] of [
+    [false, false],
+    [true, false],
+    [false, true],
+  ] as const) {
     const { world, close } = open()
     try {
       await world.ready
@@ -56,12 +72,22 @@ export async function runRegeometry() {
       const digest = await frame(world)
       const next = ball(40)
       if (dynamic) next.usage = 'dynamic'
+      const asked = prefetched()
       const played = await play(world, [mesh], {
         least: PLAY_AFTER,
-        step: (at) => void (at === 0 && (mesh.geometry = next)),
+        step: (at) => {
+          if (at === 0) mesh.geometry = next
+          if (!turning) return
+          // A micrometre a frame, a quarter of a millimetre over the longest play, a pixel some 3 cm
+          // across the ball: the image keeps its pixels, every readback's view is one the camera left.
+          world.camera.position.x += 1e-6
+          world.camera.updateMatrixWorld(true)
+        },
         done: ([frames]) => frames.length >= (dynamic ? 1 : 2),
       })
-      cases.push({ dynamic, ...played, settled: await settledRed(world, digest) })
+      const pages = prefetched() - asked
+      const settled = await settledRed(world, digest)
+      cases.push({ dynamic, turning, ...played, prefetched: pages, settled })
     } finally {
       close()
     }

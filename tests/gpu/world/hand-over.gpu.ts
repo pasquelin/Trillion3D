@@ -25,7 +25,8 @@ const run = async (method: string) => {
     method,
   )
   assertSoundProof(result)
-  return result as PageProofResult & Played & { cases?: (Played & { dynamic: boolean })[] }
+  type Case = Played & { dynamic: boolean; turning: boolean; prefetched: number }
+  return result as PageProofResult & Played & { cases?: Case[] }
 }
 
 /**
@@ -65,10 +66,18 @@ test('eight balls added in one frame are drawn in every frame through their hand
   assertPlayed(t, await run('runBurst'), 'a burst of eight', 1)
 })
 
+/**
+ * A ball given another geometry, the camera still, is handed over on the pages the camera asks of
+ * its row; the camera moving, on every page of its source, those missing prefetched (`pagesOf`,
+ * `packages/sdk-browser/src/placement/append/webgpuAppend.ts`): a prefetch played on the device,
+ * which the moving case must make. The pages each case prefetched are printed.
+ */
 test('a ball given another geometry, static or dynamic, is drawn in every frame through its hand-overs', async (t) => {
   for (const played of (await run('runRegeometry')).cases!) {
-    const name = played.dynamic ? 'static to dynamic' : 'static to static'
+    const name = `static to ${played.dynamic ? 'dynamic' : 'static'}${played.turning ? ', the camera moving' : ''}`
+    t.diagnostic(`${name}: prefetched ${played.prefetched}`)
     // Drawn before the change: whole from its first frame on.
     assert.equal(assertPlayed(t, played, name, played.dynamic ? 1 : 2), 0, `${name}: frame 0`)
+    if (played.turning) assert.ok(played.prefetched > 0, `${name}: nothing prefetched`)
   }
 })
