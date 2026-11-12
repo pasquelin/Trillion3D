@@ -118,8 +118,12 @@ over the skinned vertices, then a few over the bones; the runtime reads it once,
    and the twist parts it goes on through (the next segment hangs from them), any other (the
    mannequin's, beside the next segment, its correctives and pads under it) held fast. Every
    angle is fdlibm's: the same bytes natively and in the compiler's WebAssembly module.
-6. **Masses** (`mass.rs`). A human body `h` metres tall — its human parts' extent along `+Y`, a
-   hat or a staff left out — weighs `mass × (h / 1.8)³` kilograms, shared by its segments as a
+6. **Masses** (`mass.rs`). A human body `h` metres tall weighs `mass × (h / 1.8)³` kilograms, its
+   height read from its skeleton, never its skin: the span from its shoulders' joints to its
+   ankles' (its knees' or hips' where a foot or a shank joined the segment above) over the share
+   of a human's height between them (Drillis and Contini: shoulder 0.818, hip 0.530, knee 0.285,
+   ankle 0.039), whatever its rest pose — so a hat, hair or a prop held, which the head or the
+   hand holds, never makes it heavier. It is shared by its segments as a
    human's is (Winter's table 4.1, after Dempster: head and neck 8.1 %, trunk 49.7 %, upper arm
    2.8 %, forearm 1.6 %, hand 0.6 %, thigh 10 %, shank 4.65 %, foot 1.45 %), a segment's share
    split between its parts by their capsules' volumes; a hand or a foot merged by its size into

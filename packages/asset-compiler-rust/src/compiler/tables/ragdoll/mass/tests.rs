@@ -39,24 +39,46 @@ const BODY: [(Role, i8); 13] = [
     (Role::Foot, 1),
 ];
 
-/// The masses of `BODY`'s parts 1.8 m tall, each a `CAPSULE`, then those of `others`, `other`
-/// parts reaching from and to the heights they name.
-fn weighed(others: &[(f64, f64)]) -> Vec<f64> {
-    let mut parts: Vec<Part> = BODY.iter().map(|_| part(0.0, 1.8)).collect();
+/// Where a human `tall` metres tall has the joint of a part of role `role` on side `side`: an
+/// upper arm's at the shoulder, a calf's at the knee, a foot's at the ankle (`SHOULDER`, `LEG`),
+/// any other's at mid-height.
+fn joint((role, side): (Role, i8), tall: f64) -> [f64; 3] {
+    let share = match role {
+        Role::UpperArm => SHOULDER,
+        Role::Calf => LEG[1].1,
+        Role::Foot => LEG[0].1,
+        _ => 0.5,
+    };
+    [f64::from(side) * 0.2, share * tall, 0.0]
+}
+
+/// The masses of `body`'s parts, their joints where a human `tall` metres tall has them, each a
+/// `CAPSULE`, its vertices from the ground to 1.8 m but those `worn` raises — by rank, the height
+/// they reach —, then those of `others`, `other` parts reaching from and to the heights they name.
+fn weighed(
+    (body, tall): (&[(Role, i8)], f64),
+    worn: &[(usize, f64)],
+    others: &[(f64, f64)],
+) -> Vec<f64> {
+    let mut parts: Vec<Part> = body.iter().map(|_| part(0.0, 1.8)).collect();
+    worn.iter().for_each(|&(at, high)| parts[at] = part(0.0, high));
     parts.extend(others.iter().map(|&(low, high)| part(low, high)));
-    let roles = (BODY.iter().map(|b| b.0)).chain(others.iter().map(|_| Role::Other));
+    let joints = (body.iter().map(|&b| joint(b, tall))).chain(others.iter().map(|_| [0.0; 3]));
+    let joints: Vec<[f64; 3]> = joints.collect();
+    let roles = (body.iter().map(|b| b.0)).chain(others.iter().map(|_| Role::Other));
     let roles: Vec<Role> = roles.collect();
-    let sides: Vec<i8> = (BODY.iter().map(|b| b.1))
+    let sides: Vec<i8> = (body.iter().map(|b| b.1))
         .chain(others.iter().map(|_| 0))
         .collect();
-    masses(&parts, &vec![CAPSULE; parts.len()], (&roles, &sides), 75.0)
+    let capsules = vec![CAPSULE; parts.len()];
+    masses((&parts, &joints), &capsules, (&roles, &sides), 75.0)
 }
 
 #[test]
 fn a_hand_merged_into_its_forearm_gives_it_its_share() {
     // The left forearm holds its hand: 1.6 % and 0.6 % of the body; the right one its own 1.6 %,
     // the trunk its 49.7 %, nothing spread.
-    let masses = weighed(&[]);
+    let masses = weighed((&BODY, 1.8), &[], &[]);
     let share = |at: usize| masses[at] / 75.0;
     let shares = [share(0), share(3), share(5), share(6)];
     let want = [0.497, 0.022, 0.016, 0.006];
@@ -68,7 +90,25 @@ fn a_hand_merged_into_its_forearm_gives_it_its_share() {
 
 #[test]
 fn a_hat_or_a_staff_never_makes_the_body_taller() {
-    // The body 1.8 m tall, a staff of its own to 2.4 m: 75 kg in all, the staff's share of them.
-    let total: f64 = weighed(&[(0.5, 2.4)]).iter().sum();
+    // The body 1.8 m tall: its head's vertices up a top hat to 2.2 m and its right hand's up a
+    // staff held to 2.4 m weigh it as bare; a staff of its own to 2.4 m, 75 kg in all, the staff's
+    // share of them.
+    let bare = weighed((&BODY, 1.8), &[], &[]);
+    assert_eq!(weighed((&BODY, 1.8), &[(1, 2.2), (6, 2.4)], &[]), bare);
+    let total: f64 = weighed((&BODY, 1.8), &[], &[(0.5, 2.4)]).iter().sum();
     assert!((total - 75.0).abs() < 1e-9, "{total} kg");
+}
+
+#[test]
+fn the_height_is_the_skeletons_to_the_knees_where_the_feet_joined_the_shanks() {
+    // A skeleton 1.6 m tall, its vertices still to 1.8 m: 75 × (1.6 / 1.8)³ kg, read from its
+    // shoulders to its ankles, or to its knees once its feet joined its shanks.
+    let want = 75.0 * (1.6f64 / 1.8).powi(3);
+    let footless: Vec<(Role, i8)> = (BODY.iter().copied())
+        .filter(|b| b.0 != Role::Foot)
+        .collect();
+    for body in [&BODY[..], &footless[..]] {
+        let total: f64 = weighed((body, 1.6), &[], &[]).iter().sum();
+        assert!((total - want).abs() < 1e-9, "{} parts: {total} kg", body.len());
+    }
 }

@@ -33,7 +33,7 @@
 //!    the bone, its limits a human's ranges of motion (`anatomy.rs`) placed from the body's frame,
 //!    the same for a T- or an A-pose; a twist part kept apart turns about its bone alone. Every
 //!    angle in fdlibm's arithmetic (`angles.rs`), the same bits native and in WebAssembly.
-//! 6. Masses (`mass.rs`): a human body `h` metres tall — its human parts' height — weighs
+//! 6. Masses (`mass.rs`): a human body `h` metres tall — read from its skeleton — weighs
 //!    `mass × h³ / 1.8³`, shared by its segments as a human's is; any other body its capsules'
 //!    volume at a human's density.
 //!

@@ -1,7 +1,7 @@
 //! The humanoid (`body.rs`) as a glTF document and its binary: a skinned mesh node, the rig's
 //! bones posed so their worlds stand where the humanoid's joints do, inverse bind matrices that
 //! bind the mesh where it stands, and the tubes as rings of twelve vertices.
-use super::body::{bones, segments, Bone, Rig};
+use super::body::{bones, segments, Bone, Rig, Tube};
 use super::mesh::{floats, push, tube, Mesh};
 use super::*;
 use crate::compiler::source::node_transform::world_matrices;
@@ -161,6 +161,12 @@ fn chained(bones: &mut [Bone]) {
 
 /// The humanoid as rig `rig` names and builds it.
 pub(crate) fn humanoid(rig: Rig) -> Humanoid {
+    humanoid_wearing(rig, &[])
+}
+
+/// The humanoid as rig `rig` names and builds it, wearing the tubes `worn` beside its own — a hat
+/// weighing on its head, a staff on a hand —, each weighing on the bone its key names.
+pub(super) fn humanoid_wearing(rig: Rig, worn: &[Tube]) -> Humanoid {
     let mut bones = bones();
     if rig == Rig::Numbered {
         chained(&mut bones);
@@ -175,7 +181,7 @@ pub(crate) fn humanoid(rig: Rig) -> Humanoid {
     order.sort();
     let rank = |key: &str| order.iter().position(|(_, k)| k == key).expect("a joint");
     let (mut mesh, mut tubes) = (Mesh::default(), Vec::new());
-    for (key, a, b, radii) in segments() {
+    for (key, a, b, radii) in segments().into_iter().chain(worn.iter().cloned()) {
         let owner = skeleton.owner(&key).expect("an owner");
         let above = skeleton.owner(&skeleton.bone(&owner).parent);
         let (points, rings) = tube(a, b, radii);

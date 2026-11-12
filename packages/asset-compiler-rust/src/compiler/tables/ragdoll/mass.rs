@@ -1,6 +1,7 @@
 //! Each part's mass, in kilograms. A human body — one whose parts the fit gave human roles — `h`
-//! metres tall (its human parts' vertices' extent along the model's up: a hat or a staff never
-//! makes it taller) weighs `mass × h³ / 1.8³` (75 kg at 1.8 m by default), shared by its segments
+//! metres tall weighs `mass × h³ / 1.8³` (75 kg at 1.8 m by default), its height read from its
+//! skeleton, never from its skin (`height`): so a hat, hair or a prop held, whose vertices the
+//! head or the hand holds, never makes it taller nor heavier. It is shared by its segments
 //! as a human's is (Winter, *Biomechanics and Motor Control of Human Movement*, 2009, table 4.1,
 //! after Dempster 1955): head and neck 8.1 %, trunk 49.7 %, upper arm 2.8 %, forearm 1.6 %, hand
 //! 0.6 %, thigh 10 %, shank 4.65 %, foot 1.45 %; a segment's share split by volume between its
@@ -15,9 +16,20 @@
 use super::capsule::Capsule;
 use super::names::Role;
 use super::select::Part;
+use trillion3d_math::vector::vecn::{length, mean, sub};
 
 /// The height, in metres, the job's `mass` is the mass of.
 const REFERENCE_HEIGHT: f64 = 1.8;
+/// Where a human's shoulder joint stands, a share of the height (Drillis and Contini 1966, after
+/// Winter's *Biomechanics and Motor Control of Human Movement*, 2009, fig. 4.1).
+const SHOULDER: f64 = 0.818;
+/// Where a leg's joints stand, a share of the height, the lowest first (Drillis and Contini, as
+/// `SHOULDER`): the ankle, the foot's joint; the knee, the shank's; the hip, the thigh's.
+const LEG: [(Role, f64); 3] = [
+    (Role::Foot, 0.039),
+    (Role::Calf, 0.285),
+    (Role::Thigh, 0.530),
+];
 /// The volume, in cubic metres, of a human of the job's `mass` at a human's density.
 const HUMAN_VOLUME: f64 = 0.075;
 /// Each human segment's share of the body's mass, by its rank (`segment`): Winter's table 4.1.
@@ -49,9 +61,38 @@ fn limb_end(k: u8) -> u8 {
     }
 }
 
-/// Each part's mass: `parts` with their `capsules`, `roles` and `sides`, the job's `mass`.
+/// The height of the human body whose `parts` of roles `roles` have their joints at `joints`, in
+/// the model: the span from its shoulders' joints — its upper arms', each segment's first part's —
+/// to its ankles', else its knees' or its hips' where its feet or its shanks joined the segment
+/// above, each side's mean taken, over the share of a human's height between them; whatever its
+/// rest pose, a T- or an A-pose, standing or lying. `REFERENCE_HEIGHT` for a body lacking them.
+fn height(parts: &[Part], joints: &[[f64; 3]], roles: &[Role]) -> f64 {
+    // The mean joint of the segments of role `role`, each at its first part.
+    let joint = |role: Role| {
+        let first = |at: &usize| parts[*at].parent.is_none_or(|p| roles[p] != role);
+        let found: Vec<[f64; 3]> = (0..parts.len())
+            .filter(|&at| roles[at] == role)
+            .filter(first)
+            .map(|at| joints[at])
+            .collect();
+        (!found.is_empty()).then(|| mean(found.iter().copied()))
+    };
+    let low = LEG.iter().find_map(|&(role, share)| Some((joint(role)?, share)));
+    let span = joint(Role::UpperArm).zip(low);
+    let h = span.map_or(0.0, |(top, (low, share))| {
+        length(sub(top, low)) / (SHOULDER - share)
+    });
+    if h > 0.0 {
+        h
+    } else {
+        REFERENCE_HEIGHT
+    }
+}
+
+/// Each part's mass: `parts` with their joints `joints` in the model, their `capsules`, `roles`
+/// and `sides`, the job's `mass`.
 pub(super) fn masses(
-    parts: &[Part],
+    (parts, joints): (&[Part], &[[f64; 3]]),
     capsules: &[Capsule],
     (roles, sides): (&[Role], &[i8]),
     mass: f64,
@@ -61,15 +102,7 @@ pub(super) fn masses(
     if roles.iter().all(|&r| r == Role::Other) {
         return volumes.iter().map(|v| v * mass / HUMAN_VOLUME).collect();
     }
-    let human = (parts.iter().zip(roles)).filter(|(_, &role)| role != Role::Other);
-    let heights = human.flat_map(|(part, _)| part.points.iter().map(|p| p[1]));
-    let span = (f64::INFINITY, f64::NEG_INFINITY);
-    let (low, high) = heights.fold(span, |(l, h), y| (l.min(y), h.max(y)));
-    let h = if high > low {
-        high - low
-    } else {
-        REFERENCE_HEIGHT
-    };
+    let h = height(parts, joints, roles);
     let body = mass * (h * h * h) / (REFERENCE_HEIGHT * REFERENCE_HEIGHT * REFERENCE_HEIGHT);
     let density = body / total;
     // Each segment — by its rank and side —, its share and the volume of its parts.
