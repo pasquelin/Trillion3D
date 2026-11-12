@@ -16,6 +16,7 @@ import {
 } from './classMove.fixture.ts'
 import { notDrawn } from '../hidden.ts'
 import { rootRankOfRow } from '../update.ts'
+import { drawnBlendItems } from '../../blend/drawnItems.ts'
 
 test('a source moved into blend draws blended from the image its records join, its opaque ones parked for good', async () => {
   const surface = surfaceOf()
@@ -51,6 +52,7 @@ test('a source moved out of blend leaves the blend pass: its item drawn no more,
   assert.deepEqual([after.live, after.blended, after.retired, after.items], [1, 0, 1, 0])
   assert.equal(notDrawn(item), true, 'its item drawn no more')
   assert.equal(source.rows!.blended, undefined, 'no item reads its row')
+  assert.equal(drawnBlendItems(rt.blendState), 0, 'the pass, which draws none, is prepared no more')
 })
 
 test('back and forth before the first move joined: the last write wins and nothing is left behind', async () => {

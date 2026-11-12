@@ -2,7 +2,8 @@
  * THE GENERATIONS A CLASS MOVE PARKED (`classMove.ts`), and the one home of `retired`. A generation
  * that leaves — the one its rows drew, or a new one the last write or the pass left out — is parked
  * for good and read by no row's follow any more (`ClusterRoot.retired`), its items drawn no more
- * (`BlendGpuItem.retired`), in one walk of the items for every generation of a step, each root's
+ * (`BlendGpuItem.retired`) and counted out of the pass's (`../../blend/drawnItems.ts`) — the pass
+ * off once none is left —, in one walk of the items for every generation of a step, each root's
  * write heard by the roots' readers (`rootWritten`). It is kept by its source: the move back takes
  * it again in place of a new join, between two images, as a parked row is taken back — a material
  * written blended and opaque again N times holds one generation per class and blended surface,
@@ -21,6 +22,7 @@ import { settleRoot } from '../hidden.ts'
 import { flipWorld, updateWebgpuPlacements } from '../webgpuPlacements.ts'
 import { handOverComposed } from '../compose/gpuCompose.ts'
 import { noteKeyRecord } from '../../blend/keyRecords.ts'
+import { drawnBlendItems, transparentPassOff } from '../../blend/drawnItems.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { drawsAsWanted, followBlendedRows, type ClassWant } from './classMoves.ts'
 
@@ -46,7 +48,9 @@ function parkedOf(rt: WebgpuPagesRuntime, source: DrawSource) {
 }
 
 /** The items of the blend pass standing on the views of the blended roots of each of `leaving`,
- *  drawn no more — their key records written again —, by generation: one walk of the items. */
+ *  drawn no more — their key records written again, the pass's drawn items counted down —, by
+ *  generation: one walk of the items. The last item it drew gone, the pass is turned off
+ *  (`transparentPassOff`). */
 function retireItems(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
   const owner = new Map<object, number>()
   leaving.forEach(({ roots }, k) => {
@@ -55,15 +59,18 @@ function retireItems(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
   const items = leaving.map((): number[] => [])
   if (!owner.size) return items
   const { blendState } = rt,
-    all = blendState.blendGpu
+    all = blendState.blendGpu,
+    drawn = drawnBlendItems(blendState)
   for (let rank = 0; rank < all.length; rank++) {
     const item = all[rank],
       k = owner.get(item.matrix)
     if (k === undefined || item.retired) continue
     item.retired = true
+    blendState.retiredItems++
     noteKeyRecord(blendState, rank)
     items[k].push(rank)
   }
+  if (drawn > 0 && drawnBlendItems(blendState) === 0) transparentPassOff(rt)
   return items
 }
 
@@ -93,7 +100,8 @@ export function retire(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
 }
 
 /** `generation` is drawn again: its roots read by its rows — parked or taken as each says, which
- *  the follow of its rows settles (`updateWebgpuPlacements`) —, its items drawn. */
+ *  the follow of its rows settles (`updateWebgpuPlacements`) —, its items drawn and counted among
+ *  the pass's. */
 function revive(rt: WebgpuPagesRuntime, { roots, items }: Parked) {
   for (const { root, rank } of roots) {
     root.retired = false
@@ -103,6 +111,7 @@ function revive(rt: WebgpuPagesRuntime, { roots, items }: Parked) {
   for (const rank of items) {
     const item = blendState.blendGpu[rank]
     item.retired = false
+    blendState.retiredItems--
     noteKeyRecord(blendState, rank)
   }
 }
