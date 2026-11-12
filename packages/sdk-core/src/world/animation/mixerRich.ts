@@ -400,7 +400,7 @@ function leaveWhereNow({ actions }: Log) {
 }
 
 /** The record after the group `head` heads in `log`: the next group's head, or the end of `log`. */
-export function groupEnd({ actions }: Log, head: number) {
+function groupEnd({ actions }: Log, head: number) {
   let end = head + 1
   while (end < actions.length && actions[end] !== null) end++
   return end

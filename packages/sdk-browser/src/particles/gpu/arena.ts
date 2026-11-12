@@ -19,7 +19,7 @@ export const PARTICLE_BYTES = PARTICLE_FLOATS * 4
 const ARGS_STRIDE = 16
 /** Bytes of an arena's dispatch arguments: each member's window's, then each set's of a round
  *  (`memberArgsAt`, `setArgsAt`). */
-export const ARGS_BYTES = 2 * ARENA_MEMBERS * ARGS_STRIDE
+const ARGS_BYTES = 2 * ARENA_MEMBERS * ARGS_STRIDE
 /** Bytes of a row of the arena's tables: one `vec4f`. */
 const ROW_BYTES = 16
 /** Partial windows before the members': each set's starts of a round, its total after them
