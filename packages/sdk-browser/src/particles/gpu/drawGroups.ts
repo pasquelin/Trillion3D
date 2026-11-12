@@ -34,9 +34,9 @@ export const drawLayout = (device: GPUDevice) => {
 }
 
 /** `kept`'s group on `layout`, made again only when the depth target, its picture, its list or its
- *  place changed (`kept.depth` forgotten), or its arena's buffers were made again
- *  (`Arena.generation`); `empty` bound where it has no list, an empty image where it has no
- *  picture. */
+ *  place changed (`kept.depth` forgotten), or its arena's buffers are not the ones it was made over
+ *  — grown, or another arena's (`Arena.generation`, a stamp no two arenas share) —; `empty` bound
+ *  where it has no list, an empty image where it has no picture. */
 export function drawGroup(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
