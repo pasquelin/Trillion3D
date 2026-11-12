@@ -94,8 +94,8 @@ test('a NaN or zero projection matrix yields NaN or infinite planes, without thr
   }
 })
 
-/** The planes of `m` into `out` as `length3` gives each its length — the form whose components were
- *  handed to it as numbers —: the raw planes in doubles, one division, then four products. */
+/** The planes of `m` into `out` as `length3` gives each its length — its components handed to it as
+ *  numbers —: the raw planes in doubles, one division, then four products. */
 function planesByLength3(out: Float32Array | Float64Array, m: ArrayLike<number>) {
   const raw = new Float64Array(24)
   clipPlanesFromMatrix(raw, m)

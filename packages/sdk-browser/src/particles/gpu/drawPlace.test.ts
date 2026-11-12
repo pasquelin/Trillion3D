@@ -15,7 +15,6 @@ import {
 } from '../../../../sdk-core/src/fluids/emitter.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
-import { PARTICLE_DRAW_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { drawModules } from './moduleSet.ts'
 import { particleDrawShader } from './particlesWgsl.ts'
@@ -23,8 +22,7 @@ import { structOf } from './stepRun.fixture.ts'
 import { drawScope } from './drawScope.fixture.ts'
 import { headAt } from './arena.ts'
 import { SORT_STEP, SORTED_HEAD } from './depthSortWgsl.ts'
-import { STEP } from './stepLayout.ts'
-import { busy, lastEntries, placedOf, world, type World } from './batchedWorld.fixture.ts'
+import { busy, lastDraws, lastSlotOf, placedOf, world, type World } from './batchedWorld.fixture.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 /** Two triangles: the leaving pool's mesh, twice the size, and the mesh pool's. */
@@ -40,30 +38,13 @@ const SPECS: ParticleEmitterSpec[] = [
 ]
 
 /** Each draw of `made`'s last image: the words its group binds (binding 0, the image's slot) as
- *  unsigned integers, and the buffer and offset its arguments are read from. */
-function drawsOf({ gpu }: World) {
-  const { commands } = gpu.passes.filter(({ label }) => label === PARTICLE_DRAW_PASS).at(-1)!
-  const draws: { words: Uint32Array; read: unknown; offset: number }[] = []
-  let group: GPUBindGroupDescriptor | undefined
-  for (const [name, args] of commands) {
-    if (name === 'setBindGroup' && args[0] === 0) group = args[1] as GPUBindGroupDescriptor
-    if (name !== 'drawIndirect') continue
-    const { buffer } = [...group!.entries][0].resource as GPUBufferBinding
+ *  unsigned integers, and the offset its arguments are read at. */
+const drawsOf = ({ gpu }: World) =>
+  lastDraws(gpu).map(({ group, offset }) => {
+    const { buffer } = [...group.entries][0].resource as GPUBufferBinding
     const { data } = buffer as unknown as { data: Uint8Array }
-    draws.push({
-      words: new Uint32Array(data.slice(0, DRAW_FLOATS * 4).buffer),
-      read: args[0],
-      offset: args[1] as number,
-    })
-  }
-  return draws
-}
-
-/** The sort's words of the last image, its one sorted pool's: the last slot of its words. */
-function sortWords(gpu: World['gpu']) {
-  const words = lastEntries(gpu)
-  return words.subarray(words.length - STEP.words)
-}
+    return { words: new Uint32Array(data.slice(0, DRAW_FLOATS * 4).buffer), offset }
+  })
 
 test('three pools of one arena past its first member, slot and row are each drawn from their own place', async () => {
   const made = world(SPECS)
@@ -98,7 +79,8 @@ test('three pools of one arena past its first member, slot and row are each draw
     [3, 6],
     'its corners past the three the leaving mesh held, its curve after them',
   )
-  const sort = sortWords(made.gpu)
+  // The sort's words, its one sorted pool's: the last slot of the image's.
+  const sort = lastSlotOf(made.gpu).uints
   assert.deepEqual([sort[SORT_STEP.at.member], sort[SORT_STEP.at.base]], [2, 128], 'its sort')
   const list = made.gpu.buffers.find(({ label }) => label?.endsWith(' sorted'))!
   const words = new Uint32Array((list as unknown as { data: Uint8Array }).data.slice().buffer)

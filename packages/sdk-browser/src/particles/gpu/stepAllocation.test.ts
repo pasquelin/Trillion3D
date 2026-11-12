@@ -17,8 +17,15 @@ import { PARTICLE_BYTES, slotAt } from './arena.ts'
 import { DEPTH_GROUP } from './collisionWgsl.ts'
 import { SIGHT, STEP } from './stepLayout.ts'
 import { SORT_STEP } from './depthSortWgsl.ts'
-import { busy, entryOf, lastEntries, world, type World } from './batchedWorld.fixture.ts'
-import { COUNTED, KINDS, landed, playCompany, SEEN, stubbed } from './allocation.fixture.ts'
+import {
+  busy,
+  entryOf,
+  lastEntries,
+  lastSlotOf,
+  world,
+  type World,
+} from './batchedWorld.fixture.ts'
+import { COUNTED, KINDS, landed, near, playCompany, SEEN, stubbed } from './allocation.fixture.ts'
 
 /** Arenas of 128 slots: two pools of 64 to one. */
 const TWO_A_ARENA = { maxStorageBufferBindingSize: ARENA_HEAD_BYTES + 128 * PARTICLE_BYTES }
@@ -29,15 +36,6 @@ const LOCAL: PoolShape = { capacity: 64, emitPerFrame: 64, space: 'local' },
 /** A whole image of a case on the fake device (`look`): the entry points its pass set, whether it
  *  bound the scene's depth, copied the counts out and cleared a room, and its device. */
 type Look = ReturnType<typeof look>
-const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
-
-/** The words of the last slot of the last image's steps — a sort's, where one sorts —, as floats
- *  and as unsigned integers. */
-function lastSlot(gpu: World['gpu']) {
-  const words = lastEntries(gpu),
-    uints = words.subarray(words.length - STEP.words)
-  return { uints, floats: new Float32Array(uints.buffer, uints.byteOffset, STEP.words) }
-}
 
 /** Whether a slot of the last image's words holds a sight (`SIGHT`) whose clip matrix's last
  *  column is `viewProj · (1.5, 2.25, −3, 1)`: the view moved to the colliding pool's anchor. */
@@ -58,7 +56,7 @@ function sighted(gpu: World['gpu']) {
  *  into its frame and its turn none — a world pool's is its emitter's —; the mesh shape's rows
  *  among the tables, past its corners'; the counted step's word. */
 const SORTS = ({ entries, gpu }: Look) => {
-  const { uints, floats } = lastSlot(gpu),
+  const { uints, floats } = lastSlotOf(gpu),
     at = SORT_STEP.at.forward
   return (
     entries.includes('sortRange') &&
