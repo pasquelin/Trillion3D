@@ -4,7 +4,8 @@
  * for good and read by no row's follow any more (`ClusterRoot.retired`), its items drawn no more
  * (`BlendGpuItem.retired`) and counted out of the pass's (`../../blend/drawnItems.ts`) — the pass
  * off once none is left —, in one walk of the items for every generation of a step, each root's
- * write heard by the roots' readers (`rootWritten`). It is kept by its source: the move back takes
+ * write heard by the roots' readers (`rootWritten`), each park and move back by the walks that skip
+ * what is retired (`WebgpuBlendState.retireRevision`). It is kept by its source: the move back takes
  * it again in place of a new join, between two images, as a parked row is taken back — a material
  * written blended and opaque again N times holds one generation per class and blended surface,
  * never N, and the tables, the catalogue and the transparent pass's walk stop growing with the
@@ -106,6 +107,7 @@ export function retire(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
       rt.vis.deformation?.retire(rank, true)
     }
   const generations = retireItems(rt, leaving)
+  rt.blendState.retireRevision++
   leaving.forEach(({ source, roots }, k) => {
     if (source) parkedOf(rt, source).push(generations[k])
     else dropBytes(roots)
@@ -130,6 +132,7 @@ function revive(rt: WebgpuPagesRuntime, { roots, items, readers }: Parked) {
     noteKeyRecord(blendState, rank)
   }
   countVolumeReaders(blendState, readers)
+  blendState.retireRevision++
 }
 
 /** Whether `generation` stands for every row the live `live` reads, at `source`'s rows, drawn as
