@@ -211,7 +211,7 @@ pub(super) fn table(bones: &[Bone], parts: &[Part], body: &Body, s: &RagdollSett
         .map(|at| lead(body.roles[at], child[at], toward[at], bone(at).turned(left)))
         .collect();
     let capsules = capsules(bones, parts, (&leads, &body.roles), s);
-    let masses = masses(parts, &capsules, (&body.roles, &body.sides), s);
+    let masses = masses((parts, bones), &capsules, (&body.roles, &body.sides), s);
     let twists: Vec<[f64; 3]> = (0..parts.len())
         .map(|at| bone(at).in_model(toward[at].unwrap_or(capsules[at].axis)))
         .collect();
