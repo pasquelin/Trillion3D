@@ -1,7 +1,7 @@
 // What the effect-chain tests share: the kit device's encoder and its passes, and a chain on it.
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { commandArgs, type FakePass } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
+import type { FakePass } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import type { FakeBuffer } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import type { EffectPass } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { createKindSettings } from './kindSettings.ts'
@@ -30,19 +30,9 @@ export const floatsOf = ({ data }: { data: Uint8Array }) =>
 /** The first target of `pass`: its view and its load. */
 export const viewOf = (pass: FakePass) => pass.colors[0]?.view
 
-/** One of `gpu`'s encoders, its render passes, and every descriptor and first group's offset array
- *  the chain handed it. */
+/** One of `gpu`'s encoders, and every render pass `gpu` records. */
 export function recorder(gpu: ReturnType<typeof fakeDevice>) {
-  const handed = () =>
-    new Set<unknown>([
-      ...gpu.passDescriptors,
-      ...gpu.passes.flatMap(({ commands }) =>
-        commandArgs(commands, 'setBindGroup')
-          .filter(([index]) => !index)
-          .map(([, , offsets]) => offsets),
-      ),
-    ])
-  return { encoder: gpu.device.createCommandEncoder(), passes: gpu.passes, handed }
+  return { encoder: gpu.device.createCommandEncoder(), passes: gpu.passes }
 }
 
 export const input = { input: true } as unknown as GPUTextureView

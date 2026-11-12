@@ -10,7 +10,7 @@ import {
 import { bundleMaker } from './fakeBundles.ts'
 import { WEBGPU_DEFAULT_LIMITS } from './limitRules.ts'
 import { asWebgpuDevice, type ErrorScope } from './fakeWebgpuDevice.ts'
-import { readDescriptors, refusing, texture, withGroups, writeTexels } from './fakeResources.ts'
+import { refusing, texture, withGroups, writeTexels } from './fakeResources.ts'
 import { fakeBuffers } from './fakeBuffers.ts'
 import { createFakeCommandEncoderFactory, type EncoderRecords } from './fakeEncoder.ts'
 import '../../../packages/sdk-browser/src/gpu/noise/blueNoise.fixture.ts'
@@ -160,8 +160,8 @@ export function fakeDevice(options: FakeDeviceOptions = {}) {
         layout: GPUTexelCopyBufferLayout,
         size: GPUExtent3D,
       ) {
-        const read = readDescriptors(destination, layout, size)
-        textureWrites.push({ ...read, data: copyOf(data), seq: seq++ })
+        // The device's own copies: the queue takes its arguments at the call (`validation.ts`).
+        textureWrites.push({ destination, layout, size, data: copyOf(data), seq: seq++ })
         writeTexels(destination, data, layout, size)
       },
       copyExternalImageToTexture: (_source: unknown, destination: GPUCopyExternalImageDestInfo) =>

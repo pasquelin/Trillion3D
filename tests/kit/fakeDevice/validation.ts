@@ -13,6 +13,7 @@ import type { Features } from './formats.ts'
 import { bytesOf } from './globals.ts'
 import { checkAttachment, checkTexture, checkView } from './textureRules.ts'
 import { buffers, known, remember, resolve, samplers, textures, views } from './kitMade.ts'
+import { descriptorTaker, taking } from './takenArgs.ts'
 
 /**
  * The validation the kit's device applies (`fakeDevice`, through `asWebgpuDevice`), in this one
@@ -20,6 +21,8 @@ import { buffers, known, remember, resolve, samplers, textures, views } from './
  * `bufferRules.ts`, `bindRules.ts`) before the device records it, and refused with an error naming
  * the rule where a real device would raise a validation error or be lost. What the kit makes is remembered (`kitMade.ts`), so a view,
  * a group or a copy is checked against the resources it names; a test's own object is not checked.
+ * Each check reads the arguments as the device took them: the take wraps it (`takenArgs.ts`) —
+ * `asWebgpuDevice`'s for a creation, this file's for the queue, an encoder and a view.
  */
 
 const validated = new WeakSet<object>()
@@ -31,6 +34,8 @@ type TextureAt = GPUTexelCopyTextureInfo
 type BufferAt = GPUTexelCopyBufferInfo
 type Extent = GPUExtent3DStrict
 type Bytes = GPUAllowSharedBufferSource
+/** A view's descriptor as the device takes it, before its check. */
+const takenView = descriptorTaker('createView')
 
 /** Replaces `owner[name]`, when it has one, by the same call checked first, the call's arguments
  *  typed by `check`; `after` is given what it made and what the check returned. */
@@ -50,7 +55,7 @@ function guard<A extends unknown[], C>(
   }
 }
 
-/** Checks every copy and attachment `encoder` takes. */
+/** Checks every copy and attachment `encoder` takes, on its arguments as the device took them. */
 function guardEncoder(encoder: Owner, features: Features) {
   // Both overloads read as one, `(from, to, size?)` and `(from, fromOffset, to, toOffset, size?)`:
   // a size the second leaves out reaches the rule unchecked.
@@ -104,6 +109,7 @@ function guardEncoder(encoder: Owner, features: Features) {
       if (info) checkAttachment(info, features)
     }
   })
+  taking(encoder)
 }
 
 /**
@@ -130,8 +136,9 @@ export function validating<T extends object>(device: T): T {
       const view = texture?.createView as Method | undefined
       if (typeof view !== 'function') return
       texture!.createView = (descriptor?: GPUTextureViewDescriptor) => {
-        const viewInfo = checkView(info, descriptor, features)
-        const result = (view as (d?: GPUTextureViewDescriptor) => object).call(texture, descriptor)
+        const taken = takenView(descriptor)
+        const viewInfo = checkView(info, taken, features)
+        const result = (view as (d?: GPUTextureViewDescriptor) => object).call(texture, taken)
         remember(views, result, viewInfo)
         return result
       }
@@ -185,6 +192,7 @@ export function validating<T extends object>(device: T): T {
       (_source: GPUCopyExternalImageSourceInfo, destination: GPUCopyExternalImageDestInfo) =>
         checkTextureWrite(known(textures, destination?.texture), true),
     )
+    taking(queue)
   }
   return device
 }

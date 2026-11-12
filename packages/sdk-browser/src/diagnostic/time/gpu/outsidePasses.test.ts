@@ -111,7 +111,7 @@ test('a pass carrying timestamps of its own keeps them and takes no pair', () =>
       timestampWrites = { querySet, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 },
       held = heldPairs(rt)
     device.createCommandEncoder({ label: 'own' }).beginComputePass({ timestampWrites }).end()
-    assert.equal(f.passDescriptors.at(-1)!.timestampWrites, timestampWrites)
+    assert.deepEqual(f.passDescriptors.at(-1)!.timestampWrites, timestampWrites)
     assert.equal(heldPairs(rt), held)
   })
   reader.close()
