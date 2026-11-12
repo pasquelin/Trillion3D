@@ -22,7 +22,7 @@ function steadyOf({ hz, gpu, cpu }: Load, settle = 6, seconds = 3) {
     steady,
     rate: imagesPerSecond(steady.begun),
     delays: new Set(delaysOf(steady, page.period)),
-    spaced: cadence(steady.begun),
+    spaced: new Set(intervals(steady.begun, page.period)),
     even: shown === intervals(steady.begun, page.period).join(),
   }
 }
