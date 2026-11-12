@@ -4,11 +4,14 @@
 // bound with that packed mask (`vsmShadowMask`) and no light drawn alone, until the per-light path landed and the frames draw
 // masks of their own again. A page
 // view the page stops asking leaves the pool's band at a plan past its rhythm (`followParked`, read by `planMaps`): a feedback of
-// it moves the bias no more; drawn again and held at rest, it is asked still and keeps its band.
+// it moves the bias no more; drawn again and held at rest, it is asked still and keeps its band. With the one pass, a translucent
+// object casting its shadow under a shadowed lamp: the frame names the capsules' layers' variant (`VsmFrameScratch.variant`) and the
+// projection binds those layers (`fillTarget`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { addSide, openGrid, tick, type Grid } from '../../../../frame/restGrid.fixture.ts'
 import { observe } from '../../../../frame/restGridRows.fixture.ts'
+import * as G from '../../../../scene/host/graph/graph.fixture.ts'
 import {
   FRONT_LAMP,
   MEMBERS,
@@ -85,4 +88,29 @@ test('a page view the page stops asking leaves the band at the next plan past it
     await observe(grid, () => (memberOf(grid.scene, 'caster').position.x -= 0.1))
     assert.equal(moves(), true, 'a view asked and held at rest keeps its band')
   })
+})
+
+/** A translucent pane over the caster, under the lamp, that casts its shadow (`transparentShadow`): a translucent object shadow. */
+const GLASS = {
+  name: 'glass',
+  corners: [-1, -1, 1, 1, -1, 1, 0, 1, 1],
+  surface: G.standardSurface({
+    ...{ color: 0x3060ff, transparent: true, opacity: 0.5, transparentShadow: true },
+  }),
+  blend: true,
+}
+
+test('the one pass under a shadowed lamp, a translucent object casting its shadow: the frame names the capsules’ layers’ variant and the projection binds those layers', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  t.mock.method(console, 'info', () => {})
+  const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), GLASS])
+  const grid = await openGrid(scene, { lights: [SUN, FRONT_LAMP] })
+  try {
+    await observe(grid, () => {})
+    const scratch = grid.rt.lights.vsm?.frameScratch
+    assert.equal(scratch?.variant.capsule, true, 'the variant over the capsules’ layers')
+    assert.ok(scratch?.target.capsule, 'the projection binds the layers its shadow is laid into')
+  } finally {
+    await grid.engine.dispose()
+  }
 })

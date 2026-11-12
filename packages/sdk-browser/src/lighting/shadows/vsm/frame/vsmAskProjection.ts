@@ -59,7 +59,8 @@ export interface OnePassVariant {
  * per-light projection's pipeline, with the strands' shadow where the variant's `hair`, not compiled, or the program the bind will pick
  * (`pickKeyOf`, read before the lighting binds) unable to draw them (`perLightDraws`, a pure read): a lit key changed, a lamp added.
  * The lighting's batched loop then reads their lanes of that mask, the image the one-pass setting draws. On that path it is forced
- * only where the frame's `variant` projects (`onePassReady`), so that the loop reads a mask this frame wrote. The per-light
+ * only where a one pass projects (`onePassReady`, which may turn `variant` to the plain one), so that the loop reads a mask this
+ * frame wrote. The per-light
  * projection is swapped in here as the per-light lights would (`PerLightFrame.ready`), which a frame projected in one pass never asks.
  */
 export function projectsOnePass(
@@ -79,10 +80,12 @@ export function projectsOnePass(
 }
 
 /**
- * Whether the one pass `variant` names projects this frame: its local lights' pipeline compiled — one that is not is swapped in
- * (`compiledOrSwapped`: the first image waits for it, a later one is drawn without it and its landing draws the view again), no frame
- * held for it — and the suns' compiled where the frame projects suns, read alone: the pass asks it whatever the path. The open makes
- * the variants it knows ahead (`onePassVariantsAhead`).
+ * Whether a one pass projects this frame. The one `variant` names, where its local lights' pipeline is compiled — one that is not is
+ * swapped in (`compiledOrSwapped`: the first image waits for it, a later one is drawn without it and its landing draws the view again),
+ * no frame held for it — and the suns' beside it, read alone (the pass asks it whatever the path). While the variant of the capsules'
+ * layers or of the strands' shadow compiles, the plain one, which the open makes with the set (`vsmProjectionPipeline`), and
+ * `variant` turned to it (`capsule` and `hair` off): the lamps are lit from the packed mask without those shadows for one compile,
+ * never dark. The frame entries start the variants the last projection named (`startOnePassVariants`).
  */
 function onePassReady(
   rt: WebgpuPagesRuntime,
@@ -92,6 +95,14 @@ function onePassReady(
 ) {
   const { pipeline } = localsPipeline(p, variant.format, 'gbuffer', variant.capsule, variant.hair)
   const locals = compiledOrSwapped(device, pipeline, rt.run.gate, CAUSE.litProgram)
-  if (!variant.suns) return locals
-  return locals && (variant.hair ? sunsHairPass(p).pipeline : sunsPipeline(p)).ready
+  if (locals && sunsReady(p, variant, variant.hair)) return true
+  if (!variant.capsule && !variant.hair) return false
+  if (!localsPipeline(p, variant.format).pipeline.ready || !sunsReady(p, variant, false))
+    return false
+  variant.capsule = variant.hair = false
+  return true
 }
+
+/** Whether the suns' pass of `variant` is compiled, with the strands' shadow where `hair`; none asked where it projects no sun. */
+const sunsReady = (p: Pipelines, variant: OnePassVariant, hair: boolean) =>
+  !variant.suns || (hair ? sunsHairPass(p).pipeline : sunsPipeline(p)).ready

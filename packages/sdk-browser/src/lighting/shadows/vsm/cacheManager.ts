@@ -39,6 +39,10 @@ type AskedView = {
   readonly every?: number
 }
 
+/** The main images a view's last ask may lag before it counts as no longer asked: twice its
+ *  rhythm, one image at least a gap. */
+const askedSlack = (view: AskedView) => 2 * Math.max(1, view.every ?? 1)
+
 /** The array-level cache manager (CPU part). */
 export class VsmCacheManager {
   readonly cacheEnabled: boolean
@@ -147,13 +151,15 @@ export class VsmCacheManager {
   /** The views of `views` that ask the pool nothing for now: parked (`WebgpuView.parked`: a planar
    *  reflection out of view, the custom depth no object asks), or no longer asked by the page — a
    *  persistent view whose last ask (`drawnBeside`, stamped drawn or held) lags the main images
-   *  (`mainImages`) past its own rhythm (`every`): a viewport hidden, a panel closed. A view asked
-   *  and held at rest is asked still. What their feedback said of their asks goes, made anew at
-   *  their next plan (`beginFrame`), and a feedback of theirs landing meanwhile moves nothing. Read
-   *  at each plan; their entries stay, kept as any view's. */
+   *  (`mainImages`) by more than twice its own rhythm (`every`, one at least: a view asked twice in
+   *  an image has a rhythm of none): a viewport hidden, a panel closed, within a bounded run of
+   *  images. A view asked and held at rest is asked still, and one whose asks are uneven — throttled
+   *  by time, its gaps 3, 3, 4 — stays within the slack. What their feedback said of their asks goes,
+   *  made anew at their next plan (`beginFrame`), and a feedback of theirs landing meanwhile moves
+   *  nothing. Read at each plan; their entries stay, kept as any view's. */
   followParked(views: readonly AskedView[], mainImages: number) {
     for (const view of views)
-      if (view.parked || mainImages - (view.drawnBeside ?? mainImages) > (view.every ?? 1))
+      if (view.parked || mainImages - (view.drawnBeside ?? mainImages) > askedSlack(view))
         this.asked.delete(view.id)
   }
 
