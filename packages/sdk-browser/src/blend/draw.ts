@@ -27,6 +27,8 @@ import { readFilmSetting } from '../../../sdk-core/src/contracts/filmOptions.ts'
 import { effectsShown } from '../post/effects/stagePlan.ts'
 import { applyHoldout, copyHoldoutStart, holdoutPassesReady } from './holdoutPasses.ts'
 import { directLightResources } from '../frame/prepare/contractLight.ts'
+import { compiledOrSwapped } from '../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../diagnostic/why/names.ts'
 import {
   allRuns,
   attached,
@@ -80,16 +82,21 @@ const notRectPicture = ({ binding }: GPUBindGroupEntry) =>
   binding !== BLEND_RECT_BINDINGS.atlas && binding !== BLEND_RECT_BINDINGS.sampler
 
 /** The pipelines of the program that lights the layers with the lights' key `key` (resolved when not
- *  given): the one that serves it once ready, else the one the pass drew with last, the layers lit
- *  without the code a new light needs while its program is swapped in (`askBlendReach`). Read
- *  without asking anything of the ledger, so no draw holds the next frame: the device its callers
- *  name is no longer read. */
+ *  given, the opaque resolve's: the key the frame's entry swaps in, `askBlendReach`): the one that
+ *  serves it once ready, else the one the pass drew with last, the layers lit without the code a new
+ *  light needs while the program of `key` is swapped in (`compiledOrSwapped`) — here as well, for a
+ *  key the entry did not ask (a capture made since it): its landing draws the view again. After the
+ *  first image no draw holds the next frame; a ready program is only read. */
 export function litBlendPipelines(
   rt: WebgpuPagesRuntime,
-  _device: GPUDevice,
+  device: GPUDevice,
   key?: Partial<ContractKey>,
 ) {
-  return rt.vis.blendPipelines!.lit(key ?? directLightResources(rt), rt.blendState.lobed)
+  const programs = rt.vis.blendPipelines!,
+    lights = key ?? directLightResources(rt),
+    lobed = rt.blendState.lobed
+  compiledOrSwapped(device, programs.litSwapped(lights, lobed), rt.run.gate, CAUSE.blendPipelines)
+  return programs.lit(lights, lobed)
 }
 
 /** The bind group every item shares in the image (group 0), made once per identity: the one a pass that draws

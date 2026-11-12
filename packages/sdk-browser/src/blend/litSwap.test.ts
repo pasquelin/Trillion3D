@@ -14,6 +14,8 @@ import {
   pipelinesCompiling,
 } from '../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
+import { litBlendPipelines } from './draw.ts'
+import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 
 /** The scene before: a sun casting its shadow, no local light shadowed. */
 const SUN = { ...FULL_CONTRACT, localless: true, lobeless: true }
@@ -49,7 +51,18 @@ async function translucentLayers(
     compiledOrSwapped(device, programs.swapped(key, false), gate, CAUSE.blendPipelines)
     return { held: pipelinesCompiling(device), drawnWith: programs.drawnWith(key, false) }
   }
-  return { device, programs, open, told, said, tick }
+  /** What a draw of the layers reads (`litBlendPipelines`): the pass's programs, their items' lobes, the frame gate. */
+  const rt = {
+    vis: {
+      blendPipelines: {
+        lit: (key: typeof SUN, lobed: boolean) => programs.drawnWith(key, lobed),
+        litSwapped: (key: typeof SUN, lobed: boolean) => programs.swapped(key, lobed),
+      },
+    },
+    blendState: { lobed: false },
+    run: { gate },
+  } as unknown as WebgpuPagesRuntime
+  return { device, programs, open, told, said, tick, rt }
 }
 
 test('a shadowed lamp added in motion after the first image: an image at every tick, lit by the program in place until the lamp’s lands, by it from the landing’s image on', async () => {
@@ -72,6 +85,23 @@ test('a shadowed lamp added in motion after the first image: an image at every t
   assert.equal(lamp.drawnWith, layers.programs.pick(LAMP, false), 'the one that serves its key')
   layers.tick(LAMP)
   assert.deepEqual(layers.told, [CAUSE.blendPipelines], 'landed: nothing more told')
+})
+
+test('a key the frame’s entry did not ask — a capture made since it — is swapped in by the draw: its landing draws the view again, once, and the view rests after', async () => {
+  const layers = await translucentLayers()
+  noteFirstImage(layers.device)
+  const draw = (key: typeof SUN) => litBlendPipelines(layers.rt, layers.device, key)
+  const before = draw(SUN)
+  assert.equal(draw(LAMP), before, 'drawn with the program in place')
+  assert.equal(pipelinesCompiling(layers.device), false, 'no frame held')
+  layers.open()
+  await settled()
+  assert.deepEqual(layers.told, [CAUSE.blendPipelines], 'the landing draws the view again, once')
+  const lamp = draw(LAMP)
+  assert.notEqual(lamp, before, 'from the landing’s image on: the program of the draw’s key')
+  assert.equal(lamp, layers.programs.pick(LAMP, false))
+  draw(LAMP)
+  assert.deepEqual(layers.told, [CAUSE.blendPipelines], 'landed: the view rests')
 })
 
 test('before the session’s first image, the frames wait for the program the lights’ key asks', async () => {
