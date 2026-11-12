@@ -148,6 +148,13 @@ export function oitCombineCompiled(device: GPUDevice, gate: LandingGate) {
   return compiled
 }
 
+/** The compile of a combination pipeline still compiling: what a barrier waits for (`oitLanding`); none once each landed or was refused. */
+export function oitCombineLanding(device: GPUDevice) {
+  const pipelines = oitCombinePipelines(device)
+  for (let k = 0; k < pipelines.length; k++) if (pipelines[k].pending) return pipelines[k].prepare()
+  return undefined
+}
+
 /** The combination's pipelines started with what no frame waits for (`startOitStages`), by index. */
 export function startOitCombine(device: GPUDevice) {
   const pipelines = oitCombinePipelines(device)
@@ -736,12 +743,19 @@ function refused(device: GPUDevice, own: OwnedOit, shape: Ask, nodes: number | u
   )
 }
 
+/** The grant of the first buffers of the view `flight` asks for, while the device answers it. */
+const firstGrant = (flight: Flight | undefined) =>
+  flight && !flight.dead ? grantPending(flight.grant) : undefined
+
 /** The sorted translucency's buffers `owner` waits for the device to grant while it holds none, for the frame loop to hold the frame on (`deviceAnswer`): asked before the
  *  session's first image alone (`Flight.awaited`). */
 export const oitBuffersAwaited = (owner: object) => {
   const flight = asks.get(owner)
-  return flight && !flight.dead && flight.awaited ? grantPending(flight.grant) : undefined
+  return flight?.awaited ? firstGrant(flight) : undefined
 }
+
+/** The first buffers of `owner` in flight, whether the frames wait for them or not: what a barrier waits for (`oitLanding`). */
+export const oitBuffersLanding = (owner: object) => firstGrant(asks.get(owner))
 
 /**
  * After the image's fragments are composed: the largest count of nodes the passes asked of the pool, kept in the head buffer by the combination, is

@@ -9,6 +9,7 @@ import { renderWebgpuPages } from './render.ts'
 import { freshDisplay } from '../io/displayRead.ts'
 import { settlePose } from '../../materials/virtual/converge.ts'
 import { deviceAnswer } from '../loop/deviceAnswer.ts'
+import { oitLanding } from '../../blend/oit/oitPass.ts'
 import { releaseHeld } from '../loop/slot.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { transparentCounts } from '../backend/state/transparentCounts.ts'
@@ -121,6 +122,12 @@ async function readBackImage(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
   }
 }
 
+/** What the barrier waits for, the pose drawn after each (`flushWebgpuPages`): what the device
+ *  answers for the frame (`deviceAnswer`) — the lit program is one: a drained pose is a lit pose —,
+ *  then what the sorted translucency swapped in after the first image, no frame held on it
+ *  (`oitLanding`): the image the barrier ends on holds the layers sorted. */
+const barrierAnswer = (rt: WebgpuPagesRuntime) => deviceAnswer(rt) ?? oitLanding(rt)
+
 /** Settles everything the last render left in flight: texture tiles, residency, timing, the GPU
  *  selection readback and the explicit image readback — skipped under `image: false`: a wait for
  *  pages takes no picture, and a view the world's loop keeps redrawing never holds one still. */
@@ -140,10 +147,10 @@ export async function flushWebgpuPages(rt: WebgpuPagesRuntime, options: { image?
     if (run.lastCamera && !capture.capturing && !run.lost) renderWebgpuPages(rt, run.lastCamera)
   }
   // A frame held on a device answer (`holdWebgpuFrame`) drew nothing, no cut to adopt below: the
-  // answer is waited for and the pose drawn, as `pendingWebgpuFrame` does. The lit program is one:
-  // a drained pose is a lit pose. A redraw may ask again (a view resized meanwhile); a
-  // refused grant stays settled, a failed compile is no longer awaited, so the loop ends.
-  for (let answer = deviceAnswer(rt); answer; answer = deviceAnswer(rt)) {
+  // answer is waited for and the pose drawn, as `pendingWebgpuFrame` does, then what an image
+  // swapped in (`barrierAnswer`). A redraw may ask again (a view resized meanwhile); a refused
+  // grant stays settled, a failed compile is no longer awaited, so the loop ends.
+  for (let answer = barrierAnswer(rt); answer; answer = barrierAnswer(rt)) {
     await answer
     redraw()
   }

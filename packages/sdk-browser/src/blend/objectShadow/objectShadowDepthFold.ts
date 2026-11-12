@@ -107,6 +107,12 @@ export const startDepthFold = (device: GPUDevice) => void stage(device).pipeline
 export const followDepthFold = (device: GPUDevice, gate: LandingGate) =>
   followLanding(stage(device).pipeline, gate, CAUSE.blendPipelines)
 
+/** The pass's compile while it compiles: what a barrier waits for (`oitLanding`). */
+export function depthFoldLanding(device: GPUDevice) {
+  const { pipeline } = stage(device)
+  return pipeline.pending ? pipeline.prepare() : undefined
+}
+
 /**
  * Whether this frame sorts its translucency with the depth in the table (`prepareOit` sorts under the same conditions): the table reserves the depth's rows for such a frame alone. The layers are
  * filtered (and not sorted) where the image opens the display layers (`opensDisplayFilter`, what `drawBlendPass` hands `prepareOit` as `filtered`): the layers are not open at the time the table is

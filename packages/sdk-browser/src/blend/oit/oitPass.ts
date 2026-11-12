@@ -2,6 +2,7 @@ import { layersDepth, layersSize } from '../reducedView.ts'
 import { foldOitDepth, foldedDepthPublished } from '../objectShadow/objectShadowSelf.ts'
 import { foldsDepth as readFoldsDepth } from '../../gpu/core/objectShadowRead.ts'
 import {
+  depthFoldLanding,
   depthFoldReady,
   followDepthFold,
   startDepthFold,
@@ -26,7 +27,9 @@ import {
   copyOitDemand,
   disposeOit,
   askOitBuffers,
+  oitBuffersLanding,
   oitBuffersOf,
+  oitCombineLanding,
   oitCombinePipelines,
   oitCombineCompiled,
   oitPassGroups,
@@ -73,6 +76,14 @@ const foldsDepth = (rt: WebgpuPagesRuntime) =>
 const oitAsked = (rt: WebgpuPagesRuntime) =>
   read(rt, 'oitSortedPixelsEnable') && (read(rt, 'oitPassType') & OIT_PASS_SEPARATE) !== 0
 
+/** Whether the image will sort, by what is known before its draw (`prepareOit`'s conditions): the setting, the stage that collects in the programs, a
+ *  layer among the items, the targets made. */
+const sorts = (rt: WebgpuPagesRuntime) =>
+  oitAsked(rt) &&
+  !!rt.vis.blendPipelines?.oit &&
+  rt.blendState.blendGpu.length > 0 &&
+  !!rt.gpu.translucency
+
 /**
  * By each frame entry, and by prepare once the first image's programs landed (`startProgramsAhead`): where the session's programs collect the layers a pixel sorts — the
  * project's switch (`oitSortedPixels`), read once at open —, the combination's pipelines, and the pass that folds the depth into the packed table where the device binds it
@@ -93,11 +104,30 @@ export function startOitStages(rt: WebgpuPagesRuntime, device: GPUDevice) {
  */
 export function askOit(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu } = rt
-  if (!oitAsked(rt) || !rt.vis.blendPipelines?.oit || !rt.blendState.blendGpu.length) return
-  if (!gpu.translucency || !oitCombineCompiled(device, rt.run.gate)) return
-  const [width, height] = gpu.translucency.extent
+  if (!sorts(rt) || !oitCombineCompiled(device, rt.run.gate)) return
+  const [width, height] = gpu.translucency!.extent
   if (width * height <= 1) return
   askOitBuffers(device, gpu, width * height, oitSampleCount(read(rt, 'oitMaxSampleCount')), rt)
+}
+
+const nothing = () => undefined
+/** A compile a barrier waits for, whose refusal fails no barrier: the image is then drawn as it was. */
+const landing = (compile: Promise<unknown> | undefined) => compile?.then(nothing, nothing)
+
+/**
+ * What the image's sorting still waits for that holds no frame — after the session's first image, its combination or the pass that folds the depth into
+ * the packed table compiling, the view's first buffers in flight —, where the image will sort (`sorts`): a barrier (`flushWebgpuPages`) waits for it and
+ * draws the pose again, so the image a `flush()` or an `awaitPages` ends on holds the layers sorted. None once each landed or was refused: the layers then
+ * stay blended, as the frames draw them.
+ */
+export function oitLanding(rt: WebgpuPagesRuntime) {
+  const device = rt.gpu.device
+  if (!device || !sorts(rt)) return undefined
+  return (
+    landing(oitCombineLanding(device)) ??
+    (foldsDepth(rt) ? landing(depthFoldLanding(device)) : undefined) ??
+    oitBuffersLanding(rt.gpu)
+  )
 }
 
 /**
