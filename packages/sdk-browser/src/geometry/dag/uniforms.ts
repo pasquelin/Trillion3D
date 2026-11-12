@@ -82,9 +82,9 @@ export const createDagOutputScratch = (): DagOutputScratch => ({
  * `viewWord`, the name the kernels read it by, so a field added to `viewLayout.ts` moves the host
  * and the shader together. The camera runs one view on buffers sized for one, whose queues hold
  * every node. `listCap` is the ranks its readout holds (`lists/listCap.ts`). `at`, the shape the
- * cut's `flags` is laid out for (`queueGrowth.ts`, `cutTablesAt`), the
- * packing's at the lists' default caps by default, and the word of `work` the filter's bits lie at
- * (`filter`, `viewFilterRegion.ts`): a view that has a filter names it in its block, the others 0.
+ * cut's `flags` is laid out for (`queueGrowth.ts`, `cutTablesAt`), the packing's at the lists'
+ * default caps by default, and the word of `work` the filter's bits lie at (`filter`,
+ * `viewFilterRegion.ts`): a view that has a filter names it in its block, the others 0.
  */
 export function writeDagUniforms(
   target: Float32Array,

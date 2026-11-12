@@ -29,14 +29,13 @@ export function rootCounts(s: ClusterStructureIndex) {
 }
 
 /**
- * Upward links of the culling hierarchy: each cluster's leaf node, and the node count. The DAG's
- * shape depends on no world matrix: they are computed once per primitive and shared by all of its
- * instances.
+ * Upward links of the culling hierarchy: each cluster's leaf node. The DAG's shape depends on no
+ * world matrix: they are computed once per primitive and shared by all of its instances.
  *
  * They lead a cluster to the leaf that holds it without sweeping the hierarchy: the level its
  * descent must reach once it is resident (`../dag/hierarchy.ts`, `pageDepths`).
  */
-export type CullingLinks = { nodeCount: number; leafOfPage: Int32Array }
+export type CullingLinks = { leafOfPage: Int32Array }
 
 export function cullingLinks(
   { nodes, stride }: { nodes: Float64Array; stride: number },
@@ -51,7 +50,7 @@ export function cullingLinks(
       pageCount = nodes[base + CULL_PAGE_COUNT]
     for (let i = 0; i < pageCount; i++) leafOfPage[firstPage + i] = node
   }
-  return { nodeCount, leafOfPage }
+  return { leafOfPage }
 }
 
 /** Links derived for a hierarchy collected without them, shared by its placements and by every

@@ -54,19 +54,21 @@ test('the placements of one page array read one state, held while one of its pag
     alone.readiness.apply(pageResidency(new Uint8Array(count).fill(resident)))
     return { pairs: pairs(alone, 0), bytes: alone.readiness.hostBytes }
   }
+  const all = single(1),
+    none = single(0)
   const placed = readinessOf(packDagSelection([root, root, root])),
     { readiness } = placed
   readiness.apply(pageResidency(new Uint8Array(count * 3)))
   assert.equal(readiness.heldShares, 0)
   readiness.apply(pageResidency(new Uint8Array(count * 3).fill(1)))
   assert.equal(readiness.heldShares, 1, 'one state for the three placements')
-  for (const w of [0, 1, 2]) assert.deepEqual(pairs(placed, count * w), single(1).pairs)
-  assert.equal(readiness.hostBytes, single(1).bytes, 'three placements hold what one does')
+  for (const w of [0, 1, 2]) assert.deepEqual(pairs(placed, count * w), all.pairs)
+  assert.equal(readiness.hostBytes, all.bytes, 'three placements hold what one does')
   // Its pages gone, the share reads the shared state again and holds nothing.
   readiness.apply(pageResidency(new Uint8Array(count * 3)))
   assert.equal(readiness.heldShares, 0)
   assert.equal(readiness.hostBytes, 0)
-  for (const w of [0, 1, 2]) assert.deepEqual(pairs(placed, count * w), single(0).pairs)
+  for (const w of [0, 1, 2]) assert.deepEqual(pairs(placed, count * w), none.pairs)
 })
 
 // The goal of the shares: the editor's foliage places one compiled model a million times, and the

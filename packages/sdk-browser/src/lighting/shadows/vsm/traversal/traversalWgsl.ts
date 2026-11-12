@@ -32,9 +32,9 @@
  *   mip (`vsmRenderLodAt` asks its parent's error to show). The error and the radius are taken at
  *   the placement's largest axis scale (`maxAxisScale`), as the cull and the camera's cut take them;
  * - a leaf not too coarse (`viewFloor`): a leaf none of whose clusters waits for a finer group
- *   (`leafClosed`, the child bits of all its pages), whose floor (`minError`) shows past the threshold even at
- *   the ball's largest edge scale, is dropped, as the reference's cluster cull drops it
- *   (`cutMinLodCulling` turns it off): no cluster of it is drawn in that mip;
+ *   (`leafClosed`, the child bits of all its pages), whose floor (`minError`) shows past the
+ *   threshold even at the ball's largest edge scale, is dropped, as the reference's cluster cull
+ *   drops it (`cutMinLodCulling` turns it off): no cluster of it is drawn in that mip;
  * - not hidden by the pyramid of the view's map (`boxSight`): while the previous frame's pyramid and
  *   tables are kept (`OCCLUSION_TWO_PASS` in the block), the node's box, where the previous image
  *   drew it, is tested against that pyramid at the view's mip (`vsmHiddenBefore`, in both layers of
@@ -367,7 +367,7 @@ fn vsmDescentNeeded(node:CullNode,w:u32)->bool{
 }`
 
 /** The view floor and the request priority. */
-const descentClosedText = `/** Whether the running entry's view drops the leaf \`node\` as too coarse (\`cutMinLodCulling\`): its
+const descentFloorText = `/** Whether the running entry's view drops the leaf \`node\` as too coarse (\`cutMinLodCulling\`): its
  *  floor (\`minError\`) shows even at the largest edge scale of its ball, \`far · t < focal · floor\`
  *  multiplied out as the reference's cluster cull has it — and no cluster of it waits for a finer
  *  group, its share's child bits read at its cluster records (\`leafClosed\`): a leaf one of whose
@@ -411,7 +411,7 @@ fn vsmDescentCellBall(lo:vec3f,hi:vec3f)->vec4f{
  *  page to draw under the box hides it. */`
 
 const descentBallText = (prefiltered: boolean) =>
-  /* wgsl */ `${descentGrowthText}\n${descentViewText(prefiltered)}\n${descentScalesText}\n${descentClosedText}\n${descentCellText}`
+  /* wgsl */ `${descentGrowthText}\n${descentViewText(prefiltered)}\n${descentScalesText}\n${descentFloorText}\n${descentCellText}`
 
 const descentHiddenText = /* wgsl */ `
 fn vsmDescentHidden(h:VsmHandle,pd:VsmProjectionData,box:VsmDescentBox,prev:vec3f,prevAxes:array<vec3f,3>)->bool{

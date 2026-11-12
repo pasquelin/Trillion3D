@@ -70,10 +70,11 @@ function sendShareBits(u: Upload, from: number) {
   const { readiness, packed } = u,
     end = readiness.shareCount
   if (from >= end) return
-  const records = readiness.shareBase(end - 1) + readiness.shareLinks(end - 1).pageCount
+  const start = readiness.shareBase(from),
+    records = readiness.shareBase(end - 1) + readiness.shareLinks(end - 1).pageCount
   // Shares of no page bring no word.
-  if (records <= readiness.shareBase(from)) return
-  const first = readiness.shareBase(from) >>> 5,
+  if (records <= start) return
+  const first = start >>> 5,
     last = (records - 1) >>> 5
   for (const { base } of u.sets)
     u.cold(
@@ -137,7 +138,9 @@ function applyResidency(u: Upload, next: PageResidency, changes?: ResidencyChang
  */
 export function createDagResidencyUpload(resources: { packed: PackedDag; cold: RangeTarget }) {
   const { packed, cold } = resources,
-    pageCount = packed.pageCount
+    pageCount = packed.pageCount,
+    // Both bit sets, which open the cold table.
+    bitWords = 2 * residentWords(pageCount)
   const readiness = createDagReadiness(packed)
   const { coldWords } = packed
   const u: Upload = {
@@ -155,9 +158,9 @@ export function createDagResidencyUpload(resources: { packed: PackedDag; cold: R
   }
   // Nothing is resident yet: both bit sets are written whole, once, from the readiness's state with
   // nothing resident. From then on only what moves is.
-  u.bits.fill(0, 0, 2 * residentWords(pageCount))
+  u.bits.fill(0, 0, bitWords)
   raiseBlankBits(u, 0)
-  cold(0, coldWords.buffer as ArrayBuffer, coldWords.byteOffset, 2 * residentWords(pageCount) * 4)
+  cold(0, coldWords.buffer as ArrayBuffer, coldWords.byteOffset, bitWords * 4)
   const apply = (next: PageResidency, changes?: ResidencyChanges) =>
     applyResidency(u, next, changes)
   const recordOf = (page: number) => infoOfPacked(packed.pageIndex, packed.infoShift, page)
