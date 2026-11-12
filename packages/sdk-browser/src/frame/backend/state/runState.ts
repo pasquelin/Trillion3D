@@ -33,6 +33,7 @@ function runCounters(
   | 'imagesCut'
   | 'imageCutParts'
   | 'diagnostic'
+  | 'shownDiagnostic'
   | 'meshEdges'
   | 'diagnosticPixelError'
   | 'lastCamera'
@@ -58,6 +59,7 @@ function runCounters(
     imagesCut: 0,
     imageCutParts: 0,
     diagnostic: 'beauty',
+    shownDiagnostic: 'beauty',
     meshEdges: null,
     diagnosticPixelError: 0,
     lastCamera: undefined,

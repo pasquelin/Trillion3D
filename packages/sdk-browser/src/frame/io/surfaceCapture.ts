@@ -21,6 +21,7 @@ import {
   renderForCapture,
 } from './captureAside.ts'
 import { captureSlotFreed, waitForSlot } from './captureSlot.ts'
+import { BEAUTY_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAPTURE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
@@ -183,7 +184,6 @@ export async function captureSurfaceView(
   // of the surface written into, not the one it declares for the host's canvas.
   const aspect = options.width / options.height
   const started = cpuNow()
-  const diagnostic = run.diagnostic
   let result: SurfaceCapture | undefined
   capture.captureAllocationBytes = reserve
   diag.engineDiagnostic('surface-capture-start', 'GPU capture from a second camera', {
@@ -192,9 +192,10 @@ export async function captureSurfaceView(
     allocationBytes: reserve,
   })
   try {
-    await captureAside(rt, options, async () => {
+    // Its view drawn as the scene is, whatever diagnostic view the world shows, nothing shared
+    // written: a mode the world sets meanwhile stands (`BEAUTY_OVERRIDES`).
+    const work = async () => {
       throwIfAborted()
-      run.diagnostic = 'beauty'
       await renderForCapture(rt, camera, aspect)
       await drawResidentCut(rt, camera, aspect, {
         admitted: () => requirePagesResident(rt),
@@ -207,7 +208,8 @@ export async function captureSurfaceView(
       if (run.lost) throw new Error('WEBGPU_LOST')
       // Kept before the drawing lets the slot go, never free between the two (`captureSlot.ts`).
       capture.surfaceCapture = result
-    })
+    }
+    await captureAside(rt, options, work, BEAUTY_OVERRIDES)
     // Closed or aborted as the drawing let its view go: refused, never a result handed disposed.
     throwIfAborted()
   } catch (error) {
@@ -215,8 +217,6 @@ export async function captureSurfaceView(
     capture.captureAllocationBytes = 0
     diag.diagnosticFailure('surface-capture-failed', error)
     throw error
-  } finally {
-    run.diagnostic = diagnostic
   }
   reportSurfaceReady(rt, options, reserve, started)
   return result!
