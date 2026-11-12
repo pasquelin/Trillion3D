@@ -50,7 +50,7 @@ export type Reading = {
 }
 
 /** Levels two worlds of one configuration may differ by from the frames' own noise, and the samples a reading keeps. */
-const NOISE_LEVELS = 3
+export const NOISE_LEVELS = 3
 const SAMPLES = 8
 /** A pixel that `open` (no shadow) draws brighter than this is in the spot's cone, the hemisphere light alone drawing the rest. */
 const CONE_LUMINANCE = 40

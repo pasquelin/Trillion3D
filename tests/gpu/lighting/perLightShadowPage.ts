@@ -1,8 +1,10 @@
 // A box that casts a hard shadow from one point spot onto a floor, on a real world runtime on Dawn, drawn
 // three ways in a fresh world each: with the light's shadow on and the one-pass projection (the default),
 // with it on and the per-light path (`shadowOnePassProjection: false`), and with it off (the floor lit
-// whole, to show where the shadow falls). The traces are one ray of a point source: a pixel's share is
-// 0 or 1, which both masks hold exactly (`perLightShadow.gpu.ts` derives the bound for the rest).
+// whole, to show where the shadow falls). A pixel's share is 0 or 1, which both masks hold exactly
+// (`per-light-shadow.gpu.ts` derives the bound for the rest): the source is a point (no `radius`), so
+// every ray of a pixel takes one path once nothing dithers its start (`HARD_SHARES`), and no mask
+// denoise averages an edge into a share between.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
@@ -38,6 +40,15 @@ async function openedDevice(world: ReturnType<typeof createWorld>) {
   throw new Error(`the world drew nothing after ${OPENING_FRAMES} frames`)
 }
 
+/** The settings that keep a pixel's share 0 or 1. A frame that nothing averages over time (this page's: no temporal
+ *  antialiasing, its sequences frozen) traces at least `VSM_UNFILTERED_RAYS` rays, each started at its own point of
+ *  the dither square across the light (`shadowSmrtTexelDitherScaleLocal`, `vsmTraceLight`): at an edge some meet the
+ *  box and some miss it, a share in eighths. The masks' denoise (`shadowDenoise`, on by default) filters every pixel
+ *  whose neighbourhood holds both 0 and 1 — an edge — into a share between, which the one-pass mask then rounds to
+ *  4 bits after each pass and the per-light mask to 8. Either share, the two paths differ by the one-pass mask's
+ *  rounding, not by the path. */
+const HARD_SHARES = { shadowDenoise: false, shadowSmrtTexelDitherScaleLocal: 0 }
+
 /** How a case draws the light's shadow. */
 type Case = {
   castShadow: boolean
@@ -59,6 +70,7 @@ async function image({ castShadow, shadowOnePassProjection, without }: Case, lab
     exposureApplyPhysicalCamera: false,
     shadowOnePassProjection,
     shadowRayCountLocal: 1,
+    ...HARD_SHARES,
     // Four fresh worlds are read before any holds: their images are compared on one phase of the noise.
     freezeTemporalSequences: true,
     ...without,
