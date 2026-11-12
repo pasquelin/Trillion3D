@@ -15,7 +15,7 @@ export function createExplorerSelectionApi(inputs: Inputs) {
       if (!Number.isFinite(value) || value < 0) throw new Error('Invalid pixelError')
       if (Object.is(context.pixelError, value)) return
       context.pixelError = value
-      settingsWritten()
+      settingsWritten(context)
     },
   }
 }

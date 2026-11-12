@@ -52,7 +52,7 @@ test('readingDiffers compares a stamped reading once until a write comes, a plai
   assert.equal(reads, 1)
   assert.equal(differ(now), false)
   assert.equal(reads, 1, 'the two readings agreed and no write came')
-  settingsWritten()
+  settingsWritten(mine)
   assert.equal(differ(now), false, 'a stamp no longer current: compared')
   assert.equal(reads, 2)
   resolveSettingsStamped(rules, mine as never, now as never)

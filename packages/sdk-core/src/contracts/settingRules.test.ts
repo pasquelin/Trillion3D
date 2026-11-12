@@ -238,7 +238,14 @@ test('a stamped reading reads a tracked context once until a write, and an untra
   resolveSettingsStamped(rules, mine, into)
   assert.equal(into.scale, 2)
   const revision = settingsRevision(mine)
-  settingsWritten()
+  const other = trackSettings({ scale: 2 } as { scale?: number })
+  settingsWritten(other)
+  assert.equal(
+    settingsRevision(mine),
+    revision,
+    'another context’s write: its revision alone moves',
+  )
+  settingsWritten(mine)
   assert.notEqual(settingsRevision(mine), revision)
   resolveSettingsStamped(rules, mine, into)
   assert.equal(into.scale, 3)

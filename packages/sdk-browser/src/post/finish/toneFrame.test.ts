@@ -64,7 +64,7 @@ test('a view holds the image it graded, whatever table another view baked since'
   assert.equal(toneMoving(rt), false, 'and drawn with it: held')
   rt.context = main
   ;(main as unknown as Record<string, number>).whiteTemperature = 6000
-  settingsWritten()
+  settingsWritten(main)
   assert.equal(toneMoving(rt), true, 'its own grade moved: drawn again')
 })
 
