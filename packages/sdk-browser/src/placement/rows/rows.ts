@@ -103,7 +103,9 @@ export type PlacementRows = {
    *  until a copy is written; kept by a growth, cleared where a copy is parked. */
   instanceData?: Float32Array
   /** The rows whose copy's data changed since their placement's record was made from them: each
-   *  marks its record once its root follows it (`webgpuPlacements.ts`), no other row. */
+   *  marks its record once its root follows it (`webgpuPlacements.ts`), no other row. A row no root
+   *  reads yet — parked, left out by the density, its cell not resident — keeps its note until one
+   *  does: at most one a row, and a followed root pays one look-up for it. */
   instanceMoved?: Set<number>
 }
 
