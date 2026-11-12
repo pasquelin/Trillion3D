@@ -31,15 +31,22 @@ type Inputs = {
   onDispose?: (release: () => void) => void
 }
 
-/** The engine refuses by name a class `alpha` moves to that its drawables cannot join. */
+/** The engine refuses by name a class `alpha` moves to that its drawables cannot join — or, for a
+ *  blended drawable given another blended surface, which its forward copies wear, no class move at
+ *  all, the surface it cannot take. */
 function refuseClass(engine: Engine, id: string, alpha: AlphaChange) {
   const why = engine.materialClassRefusal(alpha)
+  const what =
+    alpha.from === alpha.to
+      ? `give its ${alpha.to} drawables material ${id}`
+      : `move material ${id} from ${alpha.from} to ${alpha.to}`
   if (why)
-    throw new EngineError(
-      'MATERIAL_CLASS_CHANGE',
-      `${engine.id} cannot move material ${id} from ${alpha.from} to ${alpha.to}: ${why}`,
-      { id, from: alpha.from, to: alpha.to, engine: engine.id },
-    )
+    throw new EngineError('MATERIAL_CLASS_CHANGE', `${engine.id} cannot ${what}: ${why}`, {
+      id,
+      from: alpha.from,
+      to: alpha.to,
+      engine: engine.id,
+    })
 }
 
 /** Whether `held` lists the sources `now` does, in its order. */
