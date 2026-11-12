@@ -19,7 +19,7 @@ test('a buffer maps after its submit, is read in place and returns to the ring',
   assert.equal(ring.take(), undefined, 'both in flight: nothing this frame')
   await settled()
   assert.equal(seen.length, 2)
-  assert.equal(seen[0]!.byteLength, 16, 'the range the ring mapped')
+  assert.equal(seen[0]!.byteLength, 0, 'read in place: the mapped range itself, detached at unmap')
   assert.ok(ring.take(), 'a mapped buffer is free again')
   assert.equal(buffers.length, 2, 'two buffers made in all')
 })
