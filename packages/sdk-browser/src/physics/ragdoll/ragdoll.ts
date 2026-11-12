@@ -395,17 +395,18 @@ export class RagdollHandle implements Ragdoll {
    *  by the simulation, each hand's grip that fell is marked opened on its reach
    *  (`ReachControl.opened`): the module let go of it. A status cleared on the page — given back to
    *  the animation, let go of for good — opens no grip: its grabs are asked anew as they stand.
-   *  `'animated'`, its status is none, whatever its bodies told before the module took the mode:
-   *  cleared so on the page, it opens no grip either. */
-  _told(told: number, reported = true) {
-    const animated = this.#mode === 'animated'
-    const status = animated ? 0 : told
+   *  `'animated'` on the page, a record its bodies wrote before the module took the mode changes
+   *  nothing: what they told before is kept, read as none and told no more, until the frame that
+   *  sends `'animated'` clears it (`frameMade`) or a mode set back first reads it on — a bit that
+   *  rose meanwhile is told by the next record then, never once `'animated'` is sent. */
+  _told(status: number, reported = true) {
+    if (reported && this.#mode === 'animated') return
     const was = this._status,
       rose = status & ~was
     this._status = status
     for (let i = 0; i < TOLD.length; i++) if (rose & TOLD[i][0]) this._emit(TOLD[i][1])
-    if (status & RESTING && !(was & RESTING) && this.#mode !== 'animated') this._emit('settled')
-    if (reported && !animated) this._reach.opened(was & ~status, rose)
+    if (status & RESTING && !(was & RESTING)) this._emit('settled')
+    if (reported) this._reach.opened(was & ~status, rose)
     const grips = (status & RAGDOLL_STATUS.gripping) !== 0
     // Its new bodies grip, or reach for nothing: the grip a remake held is told as it stands.
     if (grips || !(status & RAGDOLL_STATUS.reaching)) this._regrip = false
