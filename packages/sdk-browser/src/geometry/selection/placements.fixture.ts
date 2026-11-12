@@ -2,7 +2,8 @@ import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
 import type { PageLocations, PlacementIndex, Placements } from './placements.ts'
 
-/** Every index of an empty list reads 0: a page of the single identity root. */
+/** Every index of an empty list reads 0: a page of the single identity root, a bucket starting at
+ *  it. */
 const zeros = () =>
   new Proxy<number[]>([], { get: (_t, p) => (typeof p === 'symbol' ? undefined : 0) })
 
@@ -26,14 +27,17 @@ type Identity = Placements & PageLocations
  * One root at the identity, and the location of every page: what a test page of the identity root
  * is placed by. It is both a `Placements` — an array of one root — and a `PageLocations` whose
  * `roots` names itself and whose every packed rank maps to that root, so a test can hand
- * it to either reader.
+ * it to either reader. Its index has no bound on the ranks, so no finite table of buckets covers
+ * them: it hands the lookup one whose every bucket starts at the root (`rootOfPacked`).
  */
 export const identityRoots = (): Identity => {
   const roots = [{ world: new Matrix4() as MatrixElements }] as unknown as Identity
-  Object.assign(roots, {
-    packed: zeros(),
-    placement: { baseOfRoot: Int32Array.of(0), packedCount: 1 },
-  })
+  const placement: PlacementIndex = {
+    baseOfRoot: Int32Array.of(0),
+    packedCount: Infinity,
+    bucketRoot: zeros() as unknown as Int32Array,
+  }
+  Object.assign(roots, { packed: zeros(), placement })
   ;(roots as { roots: Placements }).roots = roots
   return roots
 }
