@@ -56,6 +56,20 @@ test('after an overload the bias falls to none in at most one move a quantum, 33
   }
 })
 
+test('a target within a quantum of the bias moves nothing: it is taken silently, no view woken', () => {
+  const cache = new VsmCacheManager()
+  cache.frameStamp = 1
+  const risen = cache.readPoolFeedback(-VSM_POOL_PAGES, 0)
+  // At the overflow's own bias the asks dropped: a real change, the band lets the bias fall.
+  cache.frameStamp = 2
+  cache.readPoolFeedback(VSM_POOL_PAGES / 2, 0)
+  // Past the calm frames, a frame drawn at the bias whose asks put the target a fiftieth of a level
+  // under it (`fit` × 2^-0.02, `fit` the load's margin, 0.85 × 15/16).
+  cache.frameStamp = 3 + VSM_PRESSURE_CALM_FRAMES
+  const free = Math.round(VSM_POOL_PAGES * (1 - 0.796875 * 2 ** -0.02))
+  assert.equal(cache.readPoolFeedback(free, risen), risen)
+})
+
 test('a bias left under 2^-54 — a limit set there — is none', () => {
   const cache = new VsmCacheManager()
   cache.shadows = { ...VSM_DEFAULT_SHADOWS, shadowDynamicResolutionMaxResolutionLodBias: 2 ** -60 }
