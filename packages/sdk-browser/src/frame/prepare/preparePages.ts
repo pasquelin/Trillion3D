@@ -19,6 +19,7 @@ import {
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { deformationAhead } from '../../deformation/prepare.ts'
 import { deformsAny } from '../../deformation/session.ts'
+import { mainCanvasImage } from '../io/displayRead.ts'
 
 /** Builds every GPU resource an image needs, once; `gpuDevice` is then kept as `gpu.device`. A
  *  backend closed or a device lost starts no further step; the teardown releases what steps built. */
@@ -77,6 +78,8 @@ function preparePresenter(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
   const { gpu, context, diag, capabilities } = rt
   const surface = context.gpuCanvas ?? globalThis.document?.createElement('canvas')
   gpu.presenter = surface && createGpuPresenter(gpuDevice, surface)
+  // A view placed on this canvas that takes its texture first in a task puts this image back first.
+  gpu.presenter?.keepWith(() => mainCanvasImage(rt))
   if (gpu.presenter) grantCapability(capabilities, 'direct WebGPU present')
   diag.engineDiagnostic('gpu-presentation', 'GPU presentation initialised', {
     mode: context.gpuCanvas ? 'direct-canvas' : gpu.presenter ? 'offscreen-canvas' : 'texture-only',

@@ -14,6 +14,7 @@ import { createGpuPresenter } from '../../gpu/core/presentation.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { abandonFrameEncoder } from './encoder.ts'
+import { mainCanvasImage } from '../io/displayRead.ts'
 
 /** A display image's usage, as the engine's targets have it: drawn, sampled, copied out. */
 const display = () =>
@@ -88,6 +89,27 @@ test('a frame dropped after it took its canvas texture, no display holding an im
   const { presenter, image, dropped } = await shown(false)
   dropped()
   assert.equal(presenter.holds(image, 4, 4), false, 'what a dropped frame drew is not the canvas’s')
+})
+
+// A view placed on the main canvas (a split view) draws in a task where the main view took no
+// texture — held on an answer —: the texture it takes is this task's first, blank. Before, it drew
+// nothing into it, and the canvas was black for that task.
+test('a view placed on the canvas that takes its texture first in a task puts the image the canvas showed back before its rectangle; a second one draws its rectangle alone', async () => {
+  const { rt, device, presenter, image, taken, drawnInto } = await shown()
+  presenter.keepWith(() => mainCanvasImage(rt))
+  const placed = device.createTexture({ size: [2, 2], format: 'rgba8unorm', usage: display() })
+  const at = (x: number) => ({ x, y: 0, width: 2, height: 2 })
+  presenter.present(device.createCommandEncoder(), placed, 2, 2, at(0))
+  assert.equal(taken.length, 2, 'this task’s texture, taken by the placed view')
+  assert.deepEqual(
+    drawnInto().map(({ colors }) => colors[0]!.loadOp),
+    ['clear', 'load'],
+    'the image the canvas showed, whole, then the rectangle over it',
+  )
+  presenter.present(device.createCommandEncoder(), placed, 2, 2, at(2))
+  assert.equal(drawnInto().length, 3, 'a second view in the same task: its rectangle alone')
+  presenter.submitted()
+  assert.equal(presenter.holds(image, 4, 4), false, 'views drawn over it: no one image whole')
 })
 
 test('a frame dropped before it took its canvas texture leaves the canvas as it was: nothing taken, the image held', async () => {

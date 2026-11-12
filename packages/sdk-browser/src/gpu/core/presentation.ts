@@ -107,6 +107,7 @@ function canvasRecord(canvas: HTMLCanvasElement) {
     /** An image was submitted: what it drew on the canvas is what the canvas holds; one that drew
      *  nothing there but wrote the display it showed (`written`) leaves it holding no image known. */
     submitted(written?: GPUTexture) {
+      const rewritten = !drawn.image && !!written && written === held.image
       if (drawn.image) {
         held.image = drawn.image
         held.width = drawn.width
@@ -114,7 +115,8 @@ function canvasRecord(canvas: HTMLCanvasElement) {
         held.inRect = drawn.inRect
         Object.assign(held.rect, drawn.rect)
         unwritten = undefined
-      } else if (over || (written && written === held.image)) held.image = undefined
+      }
+      if (over || rewritten) held.image = undefined
       undrawn()
     },
     /** The image being encoded was dropped: what the canvas holds stays as it was; the texture it
@@ -147,7 +149,8 @@ function canvasHold(
   format: GPUTextureFormat,
 ) {
   let configured = false,
-    shown: GPUTexture | undefined
+    shown: GPUTexture | undefined,
+    keeper: CanvasKeeper | undefined
   const record = canvasRecord(canvas)
   const configure = () => {
     if (configured) return
@@ -173,6 +176,16 @@ function canvasHold(
       record.taken(shown)
       return shown.createView()
     },
+    /** What gives back the image the canvas's own view shows (`keepWith`). */
+    get keeper() {
+      return keeper
+    },
+    keepWith: (keep: CanvasKeeper) => void (keeper = keep),
+    /** `texture`, taken by a view placed on the canvas, is the canvas's this task (`taken`). */
+    adopt(texture: GPUTexture) {
+      shown = texture
+      record.taken(texture)
+    },
     /** Nothing shown any more. */
     release() {
       shown = undefined
@@ -180,6 +193,10 @@ function canvasHold(
     },
   })
 }
+
+/** What gives back the image the canvas's own view shows — the display that holds it, composed
+ *  again where it went to the canvas alone, at its size —, none where none holds one. */
+export type CanvasKeeper = () => { image: GPUTexture; width: number; height: number } | undefined
 
 /** Unconfigures `context`, once no session follows on a kept canvas (`closeCanvasImage`). */
 function withdraw(canvas: HTMLCanvasElement, context: GPUCanvasContext) {
@@ -216,6 +233,25 @@ export function createGpuPresenter(device: GPUDevice, canvas: HTMLCanvasElement)
   }
 }
 
+/** The image the canvas's own view shows (`keepWith`) drawn whole into `texture`, a texture a view
+ *  placed on the canvas took first this task, with `encoder` — the placed view's own, its
+ *  rectangle drawn after it in the same command buffer, no submit more —: the texture is the
+ *  canvas's from then on (`adopt`), and holds that image once submitted. False where there is none
+ *  to put back, or the program compiles. */
+function keepInto(
+  hold: ReturnType<typeof canvasHold>,
+  program: ReturnType<typeof createPresent>,
+  encoder: GPUCommandEncoder,
+  texture: GPUTexture,
+) {
+  const kept = hold.keeper?.()
+  if (!kept || !program.ready()) return false
+  hold.adopt(texture)
+  program.whole(encoder, texture.createView(), kept.image)
+  hold.composed(kept.image, kept.width, kept.height)
+  return true
+}
+
 /** What presents an image on `hold`'s canvas with `program`: over the whole canvas, sized to it;
  *  at `at`, a persistent view's rectangle of the canvas, which keeps its size and what else it
  *  shows this frame, inside `frame` filled black where its camera keeps its own shape — or the
@@ -250,13 +286,15 @@ const presentOn =
       return true
     }
     if (at) {
-      // Not this frame's whole image (its targets still asked, say): the canvas keeps the
-      // last frame it showed, never a blank one with this view alone on it. Either way the
-      // canvas no longer holds one image whole once this image is submitted.
+      // The canvas no longer holds one image whole once this image is submitted.
       hold.drawnOver()
       if (!hold.configured) return false
+      // Within a task the canvas hands one texture: one other than the last taken is this task's
+      // first, blank — the canvas's own view took none (held on an answer, say) —: the image it
+      // shows is put back first, in this encoder (`keepInto`), never a blank canvas with this
+      // view alone on it; none to put back, this view draws nothing on it.
       const current = context.getCurrentTexture()
-      if (current === hold.shown)
+      if (current === hold.shown || keepInto(hold, program, encoder, current))
         program.at(encoder, current.createView(), image, at, canvas, false, frame)
       return true
     }
@@ -287,6 +325,9 @@ function presenterOf(
     submitted: hold.submitted,
     /** The image encoded was dropped: the canvas's texture it took and never wrote, if any. */
     dropped: hold.dropped,
+    /** What gives back the image the canvas's own view shows, for a view placed on the canvas
+     *  that takes its texture first in a task (`keepInto`): the session's, set once. */
+    keepWith: hold.keepWith,
     /** Compiles off the frame what presents a view placed at a rectangle of the canvas: asked
      *  when the first one is added, before it presents. */
     preparePlaced: program.prepare,
