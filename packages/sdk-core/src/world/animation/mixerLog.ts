@@ -68,9 +68,9 @@ type Told = Action | Entering | ClipEvent | Action['onEventEnd'] | string | numb
  *  (`UAnimInstance::DispatchQueuedAnimEvents`): the first `count` of `calls`, three a call
  *  (`tell`, `tellEntered`). The slots past `count` are kept, emptied, so that an update that tells
  *  makes nothing once `calls` has room for the most one held — a list's length set back to 0 would
- *  give its room up —; only the room a burst took past the most a frame holds is given back, once
- *  it was told (`drop`). */
-export const told = { calls: [] as Told[], count: 0 }
+ *  give its room up —; only the room a burst took past what the dispatches hold lately (`held`,
+ *  slots, eased down a dispatch at a time) is given back, once it was told (`drop`). */
+export const told = { calls: [] as Told[], count: 0, held: 0 }
 export const LAP = 0,
   END = 1,
   ENTER = 2
