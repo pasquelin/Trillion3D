@@ -10,6 +10,7 @@ import {
   slide,
   spansSample,
   WORK,
+  type Reading,
 } from './framePaceWindow.ts'
 
 /** What a frame's cost is given beside its own work to be shown on time, ms (`FRAME_MARGIN`). */
@@ -50,10 +51,11 @@ const ROUNDING_MS = 0.0005
  * after its frame began (`late`), and a frame begun before the last image went on the canvas —
  * after a short interval — encodes at once and holds its submit till that present, the next tick
  * (`loop/slot.ts`): its work never ahead of the last image's present, its CPU time spent while it
- * waits. That holds where the main view's image is the only one the loop draws (`alone`), its CPU
- * time and the margin fit a refresh, and it saves a margin at least over the whole spacing; else
- * the whole refreshes the cost fits. Each pattern is a whole spacing's at worst: never fewer
- * images, each shown a fixed number of refreshes after its frame began.
+ * waits. That holds where the main view's image is the only one the loop draws (`alone`) and it
+ * saves a margin at least over the whole spacing; else the whole refreshes the cost fits, its
+ * images a refresh later too where a frame begun on an idle device ends past them (`whole`). Each
+ * pattern is a whole spacing's at worst: never fewer images, each shown a fixed number of
+ * refreshes after its frame began, which turns only past a margin (`stay`).
  *
  * Over the last `SAMPLE_MS` of drawn frames (`framePaceWindow.ts`): each frame's GPU time and the
  * CPU time of the engine's image — the two overlap, frame n+1 encoded while the GPU runs frame n
@@ -134,16 +136,14 @@ export function resetPace(p: FramePace) {
 
 /** Whether the loop's images go on the canvas at their slot and whether the main view's is the only
  *  image it draws, read at each tick (`slotted`, `alone`): a spacing that held its frames' submits
- *  without both goes to the whole refreshes above it. */
+ *  without both goes to the whole refreshes above it, its images still a refresh later — the
+ *  same delay, its present on the next frame's tick, no submit held (`whole`). */
 export function slotPace(p: FramePace, slotted: boolean, alone: boolean) {
   if (p.slotted === slotted && p.alone === alone) return
   p.slotted = slotted
   p.alone = alone
   p.ahead = 0
-  if (p.late && !(slotted && alone)) {
-    p.spacing = Math.ceil(p.spacing)
-    p.late = false
-  }
+  if (p.late && !(slotted && alone)) p.spacing = Math.ceil(p.spacing)
   p.interval = nextInterval(p)
 }
 
@@ -185,28 +185,54 @@ const chosen = { late: false }
  * back has paid any wait. Within `(n, n + 1)` a longer spacing waits less: the least is a bound.
  *
  * Where no such spacing is under `n + 1`, the images a refresh later (`chosen.late`), the main
- * view's alone on its slotted canvas, its CPU time and the margin within a refresh: each image ends
- * within `n + 2` refreshes of its frame's start, a frame after a short interval sending its work a
- * refresh on (`loop/slot.ts`). A frame after a long interval leaves `(n + 2)·period − cpu − gpu`
- * on an idle device, one after a short one `period` (its CPU time spent while it waits), and the
- * intervals after each are bounded as above: the lesser slack holds both. Taken where it saves a
- * margin at least over the whole `n + 1` refreshes.
+ * view's alone on its slotted canvas: each image ends within `n + 2` refreshes of its frame's
+ * start, a frame after a short interval sending its work at the next tick or as its CPU time ends,
+ * the later (`loop/slot.ts`). A frame after a long interval leaves `(n + 2)·period − cpu − gpu` on
+ * an idle device, one after a short one `2·period − max(period, cpu)`, and the intervals after each
+ * are bounded as above: the lesser slack holds both. Taken where it saves a margin at least over
+ * the whole `n + 1` refreshes — any saving once the images are a refresh later already. Else the
+ * whole refreshes the costs fit (`whole`).
+ *
+ * The delay is chosen with the spacing and keeps to it: leaving the later present asks a margin
+ * more (`stay`), so a cost about its bound never turns the images' delay to and fro.
  */
-function spacingFor({ reading, slotted, alone }: FramePace, period: number, margin: number) {
-  const { work, gpu, cpu } = reading,
-    least = (work + margin - ROUNDING_MS) / period
+function spacingFor(p: FramePace, period: number, margin: number) {
+  const { work, gpu, cpu } = p.reading,
+    least = (work + margin - ROUNDING_MS) / period,
+    stay = p.late ? FRAME_MARGIN_MS : 0,
+    n = Math.ceil(least) - 1
   chosen.late = false
   if (least <= 1) return 1
-  const n = Math.floor(least)
-  if (least === n) return n
-  if (cpu + margin > n * period) return n + 1
-  const shown = leastFrom(least, gpu, (n + 1) * period - cpu - gpu - margin, period)
-  if (shown < n + 1 || !(slotted && alone) || cpu + margin > period) return Math.min(shown, n + 1)
-  const slack = Math.min(period, (n + 2) * period - cpu - gpu) - margin,
-    late = leastFrom(least, gpu, slack, period)
-  if (late > n + 1 - FRAME_MARGIN_MS / period) return n + 1
-  chosen.late = true
-  return late
+  if (least < n + 1 && cpu + margin <= n * period) {
+    const shown = leastFrom(least, gpu, (n + 1) * period - cpu - gpu - margin - stay, period)
+    if (shown < n + 1) return shown
+    const slack = Math.min(2 * period - Math.max(period, cpu), (n + 2) * period - cpu - gpu),
+      held = leastFrom(least, gpu, slack - margin, period)
+    if (p.slotted && p.alone && held <= n + 1 - (p.late ? 0 : FRAME_MARGIN_MS / period)) {
+      chosen.late = true
+      return held
+    }
+  }
+  return whole(n + 1, p.reading, period, margin, stay)
+}
+
+/**
+ * The least whole spacing from `w` on whose interval holds the CPU time and `margin`, and the
+ * refreshes its images are shown after (`chosen.late`): `w` where a frame begun on an idle device
+ * ends its CPU and GPU times, the margin and `stay` within them; else `w + 1`, a refresh later, its
+ * present on the next frame's tick, no submit held, where it ends within those with the margin. A
+ * fixed delay at a whole spacing: never `w` for some images and `w + 1` for others, as a cost
+ * about `w` refreshes would show them as their work ends.
+ */
+function whole(w: number, { gpu, cpu }: Reading, period: number, margin: number, stay: number) {
+  for (; ; w++) {
+    if (cpu + margin > w * period) continue
+    if (cpu + gpu + margin + stay <= w * period) return w
+    if (cpu + gpu + margin <= (w + 1) * period) {
+      chosen.late = true
+      return w
+    }
+  }
 }
 
 /** The least spacing from `least` at which no frame's work waits past `slack` ms for the frames
@@ -232,7 +258,7 @@ function repace(p: FramePace, period: number) {
     // Slower, the frames are judged anew: those late at the faster pace would slow it again.
     clearRing(frames)
     const asked = spacingFor(p, period, FRAME_MARGIN_MS)
-    setSpacing(p, Math.min(Math.max(asked, Math.floor(p.spacing) + 1), most), asked)
+    setSpacing(p, Math.min(Math.max(asked, Math.floor(p.spacing) + 1), most), asked, period)
     return
   }
   measure(costs, 0, reading)
@@ -240,14 +266,21 @@ function repace(p: FramePace, period: number) {
     fitLate = chosen.late,
     next = Math.min(fit, most),
     faster = next < p.spacing && late === 0,
-    slower = next > p.spacing && spacingFor(p, period, 0) > p.spacing
+    slower = next > p.spacing && spacingFor(p, period, 0) > p.spacing,
+    // The same spacing, its images turned a refresh later or back as its costs fit (`stay`).
+    turns = next === p.spacing && next === fit && fitLate !== p.late
   chosen.late = fitLate
-  if (faster || slower) setSpacing(p, next, fit)
+  if (faster || slower || turns) setSpacing(p, next, fit, period)
 }
 
-/** The spacing `next`, its images a refresh later where it is the spacing the costs fit, `fit`,
- *  and that one puts them so (`chosen`). */
-function setSpacing(p: FramePace, next: number, fit: number) {
+/** The spacing `next`: its images a refresh later as the costs fit it (`chosen`) where it is the
+ *  spacing they fit, `fit`; else — a whole spacing the late frames ask, one held at `most` — where
+ *  a frame begun on an idle device ends past its whole refreshes and the margin (`whole`). */
+function setSpacing(p: FramePace, next: number, fit: number, period: number) {
+  const { cpu, gpu } = p.reading
+  p.late =
+    next === fit
+      ? chosen.late
+      : Number.isInteger(next) && cpu + gpu + FRAME_MARGIN_MS > next * period
   p.spacing = next
-  p.late = chosen.late && next === fit
 }
