@@ -52,6 +52,10 @@ export interface CloudViewFrame {
   readonly part: CloudPart
   readonly setup: CloudSetup
   readonly key: CloudTraceKey
+  /** The haze laid by a pass of its own, and the corners the empty-space table reads: what the
+   *  programs the image draws with were made for (`CloudDrawn`). */
+  readonly hazed: boolean
+  readonly corners: boolean
   readonly plan: CloudFramePlan
   readonly image: CloudTraceImage
   /** The eye, and the camera's matrices without the temporal jitter. */

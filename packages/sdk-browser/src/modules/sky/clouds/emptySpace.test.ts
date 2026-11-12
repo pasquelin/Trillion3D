@@ -12,6 +12,7 @@ import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { cloudSetupOf } from './cloudModes.ts'
 import { emptySpaceProgram } from './emptySpaceWgsl.ts'
 import { CLOUD_MATERIAL_EMPTY_SPACE_WGSL } from './materialWgsl.ts'
+import { cloudHazeInSecondPass } from './traceOptions.ts'
 import { advanceCloudView, createCloudViewState } from './reconstruct.ts'
 import {
   cloudTraceExtraEntries,
@@ -187,6 +188,8 @@ function traced(key: CloudTraceKey) {
     part,
     setup,
     key,
+    hazed: cloudHazeInSecondPass(quality, true),
+    corners: quality.cloudEmptySpaceSkippingCorners,
     plan: advanceCloudView(createCloudViewState(), view, view, true, setup),
     image: {
       inverseView: new Float32Array(16),
@@ -275,9 +278,7 @@ test('with the table not asked, no pass, no table', () => {
 
 test('a frame waits for the table’s pass to compile only when it asks for the table', () => {
   const asked: string[] = []
-  const ready = (name: string, ok = true) => ({
-    pipeline: { ask: () => (asked.push(name), { ready: ok }) },
-  })
+  const ready = (name: string, ok = true) => (asked.push(name), { pipeline: { ready: ok } })
   const programs = {
     trace: () => ready('trace'),
     compose: () => ready('compose'),
@@ -286,7 +287,7 @@ test('a frame waits for the table’s pass to compile only when it asks for the 
   // A direct trace: the scene's depth read as it is, nothing reconstructed.
   const setup = cloudSetupOf({ ...QUALITY, cloudRenderTarget: false })
   assert.equal(cloudProgramsReady(programs, setup, ON, false, true), false)
-  assert.ok(asked.includes('empty space true'), 'asked of the device, with the corners option')
+  assert.ok(asked.includes('empty space true'), 'wanted, with the corners option')
   asked.length = 0
   assert.equal(cloudProgramsReady(programs, setup, { ...ON, emptySpace: false }, false, true), true)
   assert.ok(!asked.some((name) => name.startsWith('empty space')))
