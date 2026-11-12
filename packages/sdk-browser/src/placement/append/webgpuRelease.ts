@@ -8,7 +8,8 @@
  * pages (`../../geometry/residency/pinUpdater.ts`): no view draws them again —, the streamer's
  * catalogue with their cached bytes (`EngineContext.forgetPages`), and its records their index
  * bytes; each request is then dropped as an eviction drops it (`dropPage`). Its roots keep their
- * ranks, parked: the cut's tables only grow (`../webgpuGrownCut.ts`), as a parked row's do.
+ * ranks, parked for good as a generation a class move left is (`retire`): the cut's tables only grow
+ * (`../webgpuGrownCut.ts`), as a parked row's do, and its blend items leave the transparent pass.
  */
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
@@ -21,11 +22,11 @@ import { rootsOfRows } from '../update.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { shut } from '../growth/growthOf.ts'
 import { forgetLandingAsk, pendingClassMoves } from './classMoves.ts'
-import { releaseParked } from './classMoveParked.ts'
+import { releaseParked, retire, type Ranked } from './classMoveParked.ts'
 
-/** The roots that read a row of `source`, one per row a root reads. */
-const rootsOf = (rt: WebgpuPagesRuntime, { rows }: DrawSource) =>
-  rows ? rootsOfRows(rt.layout.selectionRoots, rows).map(({ root }) => root) : []
+/** The roots that read a row of `source`, one per row a root reads, with their ranks. */
+const rootsOf = (rt: WebgpuPagesRuntime, { rows }: DrawSource): Ranked[] =>
+  rows ? rootsOfRows(rt.layout.selectionRoots, rows).map(({ root, rank }) => ({ root, rank })) : []
 
 /** The pages `roots` read, each once: their placements share their records. */
 function recordsOf(roots: readonly ClusterRoot<PageRec>[]) {
@@ -70,8 +71,12 @@ export function releaseWebgpuPlacements(rt: WebgpuPagesRuntime, source: DrawSour
   forgetLandingAsk(rt, source)
   // The generations a class move parked let go of their pages' bytes with it.
   releaseParked(rt, source)
-  const roots = rootsOf(rt, source)
+  const ranked = rootsOf(rt, source),
+    roots = ranked.map(({ root }) => root)
   if (!roots.length) return
+  // Parked for good, as a generation a class move left is: its blend items drawn and counted by
+  // the transparent pass no more — the pass off with the last —, nothing walked of it each frame.
+  retire(rt, [{ roots: ranked }])
   uncover(rt, roots)
   const records = recordsOf(roots),
     requests = new Set<string>(),
