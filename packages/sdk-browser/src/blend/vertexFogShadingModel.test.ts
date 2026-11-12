@@ -21,7 +21,12 @@ import {
   MATERIAL_RECORD,
   MATERIAL_RECORD_WORDS,
 } from '../materials/table/materialLayout.ts'
-import { GRAPH_SHADING_MODELS } from '../../../sdk-core/src/world/material/graph/outputs.ts'
+import {
+  GRAPH_SHADING_MODELS,
+  WATER_OUTPUTS,
+} from '../../../sdk-core/src/world/material/graph/outputs.ts'
+import type { SurfaceProgram } from '../materials/graph/surfaceProgram.ts'
+import { GRAPH_FLAG } from './graphWgsl.ts'
 import { blendShader } from './shader.ts'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
@@ -33,7 +38,7 @@ import {
   FLAG_DIAGNOSTIC_VIEW,
   FLAG_LIT,
 } from '../visibility/types.ts'
-import { blendFrontLit, blendReflects, blendFrontShader } from './frontStageWgsl.ts'
+import { blendFrontLit, blendReflects, blendFrontShader, ownLayerText } from './frontStageWgsl.ts'
 
 test('the vertex stage carries the shading model to the fragments: the unlit one clears the lit flag, a hair reflects nothing', () => {
   for (const code of [blendShader({}), blendShader({}, { translucencyVolume: true })]) {
@@ -125,7 +130,11 @@ test('a layer its own stage lights — a transmissive one, the single-layer wate
     assert.equal(run.frontReflects(flags, own), own, `reflects, own ${own}`)
     assert.equal(run.frontLit(flags, own), own, `lit, own ${own}`)
   }
-  // A thin layer is its own (the water too, where a program of the module wears it), and the stage hands the test its answer.
+  // A thin layer is its own, the water too where a program of the module wires its outputs (`waterOf`), and the stage hands the
+  // test its answer.
+  const water = { compiled: { functions: { [WATER_OUTPUTS[0]]: {} } } } as unknown as SurfaceProgram
+  assert.equal(ownLayerText([]), 'thin')
+  assert.equal(ownLayerText([water]), `thin||(g.graph.flags&${GRAPH_FLAG.water}u)!=0u`)
   const front = blendFrontShader(1)
   assert.match(front, /let own=thin;\n let covers=own\|\|blendAlpha\(in,base\)>=/)
   assert.match(front, /let reflects=frontReflects\(in\.ids\.y,own\);/)
