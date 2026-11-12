@@ -10,7 +10,7 @@
 // `--islands brick` lays every wall out one texture island per brick instead: every position is
 // a seam corner, each of its copies kept with its own coordinates through every merge.
 //
-// It writes `.measure/assets/facade-<seed>/` (`facade-<seed>-bricks/` under `--islands brick`:
+// It writes `.mesure/assets/facade-<seed>/` (`facade-<seed>-bricks/` under `--islands brick`:
 // glTF, binary and PNG), which
 // `node bench/runner/assets/assets.ts --only facade-<seed>` then compiles like any other scene.
 // =====================================================================================
