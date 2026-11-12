@@ -9,22 +9,26 @@ import type { WebgpuPagesCore } from '../../frame/backend/runtime.ts'
 import type { CutTables } from '../../geometry/dag/cut/cutReaders.ts'
 import {
   createRayRecords,
+  RECORD_DEPTH_SHIFT,
   RECORD_DRAWABLE,
   RECORD_LINE,
   RECORD_NO_AREA,
   RECORD_WORDS,
 } from './rayRecords.ts'
+import { depthLayerUnits, LINE_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 
-/** Two placements of one cluster each, the second a line's: their records 3 and 5, no cluster drawn. */
+/** Two placements of one cluster each, the second a line's, one coplanar layer over the faces it
+ *  lies on: their records 3 and 5, no cluster drawn. */
 function rig() {
   const slots = new Map<string, number>()
-  const record = (url: string, lineWidth = 0) => ({
+  const record = (url: string, lineWidth = 0, depthLayer = 0) => ({
     url,
+    depthLayer,
     attributes: {},
     geometryPage: { url, vertexCount: 3, indexCount: 3, flags: 0, bytes: 64 },
     material: { version: 0, lineWidth },
   })
-  const recs = [record('a'), record('b', 2)]
+  const recs = [record('a'), record('b', 2, LINE_DEPTH_LAYER)]
   const rt = {
     layout: {
       recordOf: (page: number) => recs[page],
@@ -81,4 +85,15 @@ test("a record's slot is the cache's, read when the log names its page", () => {
   assert.equal(records.words[3 * RECORD_WORDS], 81, 'the slot the cache holds now, plus one')
   assert.ok(flags(records.words, 3) & RECORD_DRAWABLE, 'still in the pool, tested')
   assert.deepEqual([...records.takeDirty()], [3])
+})
+
+test("a record carries its cluster's own coplanar layer as the rasters lift its depth: a line's over the faces it lies on", () => {
+  const { records, tables, slots } = rig()
+  slots.set('a', 40)
+  slots.set('b', 41)
+  records.sync(tables)
+  const units = (r: number) => flags(records.words, r) >>> RECORD_DEPTH_SHIFT
+  assert.equal(units(5), depthLayerUnits(LINE_DEPTH_LAYER), 'the line, its layer’s depth units')
+  assert.equal(units(3), 0, 'a face of layer 0, none')
+  assert.ok(flags(records.words, 5) & RECORD_DRAWABLE, 'the flags under them kept')
 })
