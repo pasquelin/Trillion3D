@@ -49,7 +49,7 @@ export type SplitPlay = { held: boolean; frames: SplitFrame[] }
 /** The glass world's canvas, CSS pixels, one image pixel each. */
 const SIZE = { width: 192, height: 144 }
 /** The answer the frames after the dropped image are held on (`DEVICE_ANSWERS`). */
-const TABLE_ANSWER = 'translucent object shadow table'
+export const TABLE_ANSWER = 'translucent object shadow table'
 /** The table the device makes for the records of the glass's shadow, under its session's tag. */
 const TABLE_LABEL = /^Trillion3D translucent object shadow packed table( ?@t3d:\d+)?$/
 /** Frames the glass play lasts at most, and those it goes on for once none is held on the table. */
