@@ -154,8 +154,9 @@ type FramesState = {
    *  reference — the boxed store the same rules warn of, here on purpose —: the number written
    *  there is one box, read and handed as it is, where a number field is read unboxed and boxed
    *  again by each call that takes it. It is written only when the step lives other seconds than
-   *  `value`, its number, compared in place: never on a fixed time step nor on the display's grid,
-   *  whose steps repeat one number bit for bit — a frame hands them allocating nothing. */
+   *  `value`, its number, compared in place: on a fixed time step, or on the display's grid while
+   *  each frame spans one period, the steps repeat one number bit for bit and a frame hands it
+   *  allocating nothing. */
   handed: { box: number | null; value: number }
   frame: number
   last: FrameMetrics | null
