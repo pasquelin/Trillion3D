@@ -21,7 +21,7 @@ import type { CadenceReading } from './vehicleCadencePage.ts'
 import { REFRESH } from './playedDisplay.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
-/** The display time the car takes to get under way, refreshes of 120 Hz: two seconds. */
+/** The display time the car takes to get under way from the world's first frame, refreshes of 120 Hz: two seconds. */
 const UNDER_WAY = 240
 /** The share of the images that must keep the one interval, and the world's step its time. */
 const STEADY = 0.95
@@ -64,6 +64,7 @@ for (const pixelRatio of [1, 3])
     console.log(
       JSON.stringify({
         pixelRatio,
+        opening: result.opening,
         intervals: Object.fromEntries(counts),
         answerMs: quantileOf(
           frames.map((frame) => frame.answer),
