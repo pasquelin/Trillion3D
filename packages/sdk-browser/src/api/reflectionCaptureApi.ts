@@ -26,13 +26,15 @@ export function createExplorerReflectionCaptureApi(
     setReflectionCaptureObject: api.set,
     /** Removes a capture. */
     removeReflectionCapture: api.remove,
-    /** Asks every capture to be drawn again at the next images: after the scene changed. The ask
-     *  draws the views once, as a change of the store does, whose look reads it and starts the
-     *  captures: a still view is captured again, its reflection then drawn once with the new cubes. */
+    /** Asks every capture to be drawn again at the next images: after the scene changed. Where the
+     *  store holds one, the ask draws the main view once (`recaptureReflections`), whose look reads
+     *  it and starts the captures: a still view is captured again, its reflection then drawn once
+     *  with the new cubes. */
     recaptureReflectionCaptures() {
       inputs.check()
-      requiredStore(inputs.store, 'reflection capture').recapture()
-      inputs.engine.refreshFogVolumes()
+      const store = requiredStore(inputs.store, 'reflection capture')
+      store.recapture()
+      if (store.count > 0) inputs.engine.recaptureReflections()
     },
   }
 }

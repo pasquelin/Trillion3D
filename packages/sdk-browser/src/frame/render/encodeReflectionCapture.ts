@@ -3,6 +3,7 @@ import { readReflectionCaptureSettings } from '../../../../sdk-core/src/contract
 import { createReflectionCaptures } from '../../lighting/reflectionCapture/capture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { breakHeldFrame } from '../backend/state/view.ts'
 import { captureSlotFree, drawnBy } from '../io/captureSlot.ts'
 import { heldReflectionCaptures, reflectionCaptureHosts } from './reflectionCaptureState.ts'
 import { skyLightStateOf } from './skyLightState.ts'
@@ -73,6 +74,14 @@ export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
     settings,
     skyDistance: skyDistanceOf(rt),
   })
+}
+
+/** The page asked the reflection captures again (`recaptureReflectionCaptures`): the main view
+ *  alone draws once, its hold broken, whose image's look reads the ask and starts them; their
+ *  landing draws the views with the new cubes (`captured`). No scene or resource revision moves,
+ *  no history is dropped. */
+export function recaptureReflections(rt: WebgpuPagesRuntime) {
+  breakHeldFrame(rt, rt.views.main, CAUSE.reflectionRecapture)
 }
 
 /** The first reflection capture due drawn, in the step that finds the slot free, under way till
