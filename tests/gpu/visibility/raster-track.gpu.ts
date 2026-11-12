@@ -3,8 +3,9 @@
 // and again as the lots draw it (the witness, which says what two worlds drawn alike share). Held: on every pixel the hardware
 // raster's identifiers and the visibility (both rasters merged) name the same triangles, under the renaming of rows the cull's atomic
 // appends make, and the scene's depth is the same word. A variant that gives a module back its text must have found the step's text
-// there (none missing, at least one rewrite taken), and every world makes its own software raster's module, so no world draws with
-// another's.
+// there (none missing, at least one rewrite taken), every world makes its own software raster's module, so no world draws with
+// another's, and every world's software raster wins pixels (`LEAST_SOFTWARE`): a world drawn by the hardware raster alone proves
+// nothing of the steps.
 //
 //   node bench/dawn/proofs.ts tests/gpu/visibility/raster-track.gpu.ts
 import test from 'node:test'
@@ -34,7 +35,8 @@ const trackPage = async () =>
     'visibilityRasterTrack',
   )) as typeof import('./rasterTrackPage.ts')
 
-/** Asserts that `reading` opened as its variant asks: no error, a module of its own, every rewrite found. */
+/** Asserts that `reading` opened as its variant asks: no error, a module of its own, every rewrite found, and the software raster
+ *  drew it. */
 function opened(reading: RasterReading, variant: RasterVariant) {
   assert.deepEqual(reading.errors, [], `${variant}: the device raised errors`)
   assert.ok(reading.modules > 0, `${variant}: no software raster module of its own`)
@@ -42,6 +44,8 @@ function opened(reading: RasterReading, variant: RasterVariant) {
   // The scene's cutouts open the hardware depth's seed (`cutoutsPresent`): every world runs it.
   assert.ok(reading.seeds > 0, `${variant}: no image seeded the plane`)
   if (!SETTINGS.includes(variant)) assert.ok(reading.rewritten > 0, `${variant}: none rewritten`)
+  const software = softwarePixels(reading)
+  assert.ok(software >= LEAST_SOFTWARE, `${variant}: ${software} software pixels`)
 }
 
 test('the raster track’s steps leave the identifiers and the depth of every pixel as they were', async () => {
@@ -51,7 +55,6 @@ test('the raster track’s steps leave the identifiers and the depth of every pi
   assert.deepEqual(errors, [])
   readings.forEach((reading, k) => opened(reading, VARIANTS[k]))
   const [lot] = readings
-  assert.ok(softwarePixels(lot) >= LEAST_SOFTWARE, `${softwarePixels(lot)} software pixels`)
   readings.slice(1).forEach((reading, k) => {
     const variant = VARIANTS[k + 1]
     const { ids, visibility, depth } = compareReadings(lot, reading)
