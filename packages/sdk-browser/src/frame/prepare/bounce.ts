@@ -2,6 +2,7 @@ import { bounceRigOwed } from './lit.ts'
 import { BOUNCE_SETTINGS } from '../../../../sdk-core/src/bounce/contracts.ts'
 import { createGpuBounceProbes } from '../../lighting/bounce/probes/probes.ts'
 import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
+import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
 import { restartIrradianceField } from '../../lighting/bounce/irradianceField/cache.ts'
 import { restartTranslucencyCache } from '../../lighting/translucencyGi/cache.ts'
 import { grantCapability } from '../io/drops.ts'
@@ -76,6 +77,7 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
     { boxes: () => selection.placementBoxes() },
     () => lights.buffer!,
     () => screenProbeSettingsOf(rt),
+    { phase: () => lightingPhase(rt) },
   )
     .then((probes) => {
       if (rt.gpu.device !== device) {

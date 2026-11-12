@@ -118,6 +118,9 @@ export function createProbeEncoder(
   lights: () => GPUBuffer,
   /** The screen probes' settings, which the radiance cache follows: read at each image. */
   settings: () => ScreenProbeSettings,
+  /** The image's noise phase, which the rays, the marks and the cache's dither turn on (`ProbeOptions.phase`): the pool's own image
+   *  count where none is named. */
+  phase?: () => number,
 ) {
   const { cascades, pool } = parts
   let frame = 0
@@ -159,6 +162,7 @@ export function createProbeEncoder(
       fillWork(work, now.cache)
       parts.uniform.write(
         frame,
+        phase ? phase() : frame,
         viewpoint,
         now.values.screenProbeMaxTraceDistance,
         now.cache.minTraceScale,
