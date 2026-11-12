@@ -58,7 +58,7 @@ export function encodeSkyMeshFace(rt: WebgpuPagesRuntime, device: GPUDevice, cam
   rt.run.noOccluderHistory = false
   withRenderEncoder(rt, device, (encoder) => {
     // The pre-exposure of one the cube layer is kept at (`SkyMeshes.drawFace` multiplies it by the capture's), the tiles none.
-    fillDirectParams(rt, cam, lights.store.environment)
+    fillDirectParams(rt, cam, lights.store.environment, encoder)
     const state = drawSkySurfaces(
       rt,
       device,

@@ -57,7 +57,7 @@ export function encodedImage(
   }: ImageParts = {},
 ) {
   takeGraphClocks(rt.run.graphClocks, rt.context.worldClock, wall)
-  const pre = beginPreExposure(rt)
+  const pre = beginPreExposure(rt, encoder)
   const settings = resolveSettings(EXPOSURE_RULES, rt.context)
   encodeExposure(rt, device, encoder, scene, view, size, false, settings, pre)
   return pre
