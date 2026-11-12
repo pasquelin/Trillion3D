@@ -170,7 +170,7 @@ test('a capture leaves the main view’s targets, TAA and Hi-Z history intact', 
 test('a capture draws under an identity of its own: its shadow cache entries are not the main view’s, and leave with it', async () => {
   const { rt } = await drawnQuad()
   const cache = new VsmCacheManager()
-  rt.lights.vsm = { state: { cache } } as never
+  rt.lights.vsm = { state: { cache }, settles: { drop() {} } } as never
   // The main view's clipmap entry of a sun, under the identity '' it is drawn with.
   const mainEntry = cache.lightEntryFor('sun', 4, rt.views.main.id)
   let during: string | undefined

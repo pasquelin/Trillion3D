@@ -27,6 +27,7 @@ import {
   viewGpu,
   type WebgpuView,
 } from './view.ts'
+import { settleKeyOf } from './vsmSettle.ts'
 
 /**
  * The one place a view is switched: every reader goes through the runtime groups, and they hold
@@ -138,5 +139,9 @@ export function releaseWebgpuView(rt: WebgpuPagesRuntime, view: WebgpuView) {
   view.run.asideCut = undefined
   // The shadow cache entries it kept under its identity (`WebgpuView.id`; the main view's, '', stay).
   if (view.id) rt.lights.vsm?.state.cache.dropView(view.id)
+  // Its own shadow settle (a page view's, a capture's), made at its first read whether a plan ran or
+  // not; the main view's, which the engine's views drawn for its image share, stays.
+  const settle = settleKeyOf(view)
+  if (settle) rt.lights.vsm?.settles.drop(settle)
   rt.services.releaseView(view)
 }
