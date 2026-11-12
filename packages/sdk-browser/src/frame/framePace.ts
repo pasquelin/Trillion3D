@@ -1,11 +1,11 @@
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import { PAUSE_MS } from './refreshClock.ts'
 
-/** The span of drawn frames the pace is judged over, ms: `FRAME_DURATION_SAMPLE_SECONDS` of
- *  Swappy, the frame pacer the reference ships for its Android RHIs
- *  (`ThirdParty/GoogleGameSDK/gamesdk/games-frame-pacing/common/SwappyCommon.h`). */
+/** The span of drawn frames the pace is judged over, ms: `FRAME_DURATION_SAMPLE_SECONDS` of the
+ *  frame pacer the reference ships for its mobile RHIs. */
 const SAMPLE_MS = 2000
-/** What a frame's cost is given beside its own work to be shown on time, ms (`FRAME_MARGIN`). */
+/** What a frame's cost is given beside its own work to be shown on time, ms (`FRAME_MARGIN`):
+ *  counted once, in the cost (`paceCost`), never again in a threshold. */
 const FRAME_MARGIN_MS = 1
 /** The share of the window's frames shown late past which the pace slows (`FRAME_DROP_THRESHOLD`). */
 const LATE_SHARE = 0.1
@@ -43,35 +43,52 @@ function drop(ring: Ring) {
 }
 
 /** The entries before `now − SAMPLE_MS` go, but the newest of them: the window spans the sample
- *  time once it has lived it, as Swappy's (`FrameDurations::add`). */
+ *  time once it has lived it, as the reference's pacer's (`FrameDurations::add`). */
 function slide(ring: Ring, now: number) {
   while (ring.count >= 2 && now - ring.at[(ring.first + 1) % CAPACITY] > SAMPLE_MS) drop(ring)
 }
 
-const newest = (ring: Ring) => ring.at[(ring.first + ring.count - 1) % CAPACITY]
+/** The ring's `k`-th entry from its oldest. */
+const slot = (ring: Ring, k: number) => (ring.first + k) % CAPACITY
+const newest = (ring: Ring) => ring.at[slot(ring, ring.count - 1)]
 
 /**
- * THE LOOP'S AUTOMATIC FRAME PACE, Swappy's automatic swap interval
- * (`SwappyCommon::updateSwapInterval`). The reference presents on a whole number of refreshes its
- * game names (`rhi.SyncInterval`, `FPlatformRHIFramePacer::SetFramePace`) and turns Swappy's choice
- * off for it; a page names no pace beside its cap, so the engine takes Swappy's: the fewest
- * refreshes a drawn frame spans by what the frames cost, so that a scene the device cannot draw on
- * every refresh is drawn on every `interval`-th one, each image shown for the same time, rather
- * than as fast as the device takes them — two images begun a refresh apart and shown three apart,
- * the world's time stepping by one refresh and then by several: the motion jerks. One frame a pace
- * is also one frame on the device: the next is begun once the last can be shown, never queued
- * behind it.
+ * THE LOOP'S AUTOMATIC FRAME PACE, the automatic swap interval of the frame pacer the reference
+ * ships for its mobile RHIs (`updateSwapInterval`). The reference presents on a whole number of
+ * refreshes its game names (`rhi.SyncInterval`, `FPlatformRHIFramePacer::SetFramePace`) and turns
+ * that pacer's own choice off for it; a page names no pace beside its cap, so the engine takes the
+ * pacer's: the fewest refreshes a drawn frame spans by what the frames cost, so that a scene the
+ * device cannot draw on every refresh is drawn on every `interval`-th one, each image shown for the
+ * same time, rather than as fast as the device takes them — two images begun a refresh apart and
+ * shown three apart, the world's time stepping by one refresh and then by several: the motion
+ * jerks. One frame a pace is also one frame on the device: the next is begun once the last can be
+ * shown, never queued behind it.
  *
  * Over the last `SAMPLE_MS` of drawn frames: each frame's cost, the larger of its GPU time and the
  * CPU time of the engine's image — the two overlap, frame n+1 encoded while the GPU runs frame n
- * (`schedule/frameScheduler.ts`) — plus `FRAME_MARGIN_MS`; and each frame begun later than the
- * interval in force by half a refresh or more, a late frame. Once the window spans the sample time:
- * more than `LATE_SHARE` of its frames late, the pace slows to the interval the mean cost fits, one
- * refresh slower at least, while the interval is not past `SLOWEST_MS`; none late and the mean cost
- * within one refresh less, `FRAME_MARGIN_MS` spare, it goes back to the interval the cost fits.
- * Each change starts the window again.
+ * (`schedule/frameScheduler.ts`) —, plus `FRAME_MARGIN_MS`; and each frame begun later than the
+ * interval in force by half a refresh or more, a late frame. A cost fits `n` refreshes of `p` ms
+ * where it is at most `n·p` (`refreshesFor`), the margin in it. Once the window spans the sample
+ * time, at interval `n`:
  *
- * Without a GPU time there is no cost to judge: the pace stays at every refresh (`resetPace`).
+ * - slower: more than `LATE_SHARE` of its frames late, to the interval the cost of the frames since
+ *   the first late one fits (`costSince`), `n + 1` at least, while `n` refreshes are not past
+ *   `SLOWEST_MS`;
+ * - faster: no frame late and the window's mean cost fitting fewer refreshes, to those — judged
+ *   again at each frame, so a cost that falls is followed as the mean falls, never past it.
+ *
+ * The hysteresis is the margin and the lateness: at `n`, a mean cost over `(n − 1)·p − margin` holds
+ * `n`, and a frame comes late only once the device still runs the image before the last at a slot.
+ * No cost is held above what it fits: a cost that fits `m < n` with the margin ends every frame a
+ * refresh and the margin before its slot at `n`, so none is late, and its mean fits `m` — one
+ * window after it settled the pace is at `m`. A cost a tenth of a refresh past `n` refreshes makes
+ * more than `LATE_SHARE` of the frames late (each late one gives the device a refresh back) and is
+ * followed in one step, to the interval the costs since the lateness fit.
+ *
+ * A slowing starts the frames again (lateness is judged against the interval in force); the costs,
+ * the frames' own whatever the interval, stay. An image the page does not see — withheld while the
+ * view loads (`../loop/firstImage.ts`) — paces nothing: the window starts again at the first shown
+ * (`resetPace`). Without a GPU time there is no cost to judge: the pace stays at every refresh.
  * State in fields and typed arrays: a frame makes no object.
  */
 export function createFramePace() {
@@ -91,18 +108,14 @@ export type FramePace = ReturnType<typeof createFramePace>
 export const wantsCosts = (p: FramePace) => p.interval > 1 || p.frames.sum > 0
 
 /** The pace back at every refresh, nothing measured: another display, another frame cap, a GPU
- *  timer gone silent. */
+ *  timer gone silent, an image withheld from the page. */
 export function resetPace(p: FramePace) {
   p.interval = 1
-  clearWindow(p)
-}
-
-const clearRing = (ring: Ring) => void (ring.first = ring.count = ring.sum = 0)
-
-function clearWindow(p: FramePace) {
   clearRing(p.frames)
   clearRing(p.costs)
 }
+
+const clearRing = (ring: Ring) => void (ring.first = ring.count = ring.sum = 0)
 
 /** The fewest refreshes of `period` ms a frame of `ms` fits in, one at least
  *  (`calculateSwapInterval`): a frame `ROUNDING_MS` past a whole number of them fits it. */
@@ -127,18 +140,34 @@ export function paceFrame(p: FramePace, now: number, gap: number, period: number
   repace(p, period)
 }
 
-/** The pace judged on a window that spans the sample time and holds a cost. */
+/** When the first late frame of `frames` was drawn, ms: read where one is. */
+function firstLate(frames: Ring) {
+  let k = 0
+  while (!frames.value[slot(frames, k)]) k++
+  return frames.at[slot(frames, k)]
+}
+
+/** The mean of the costs filed from `from` ms on, the newest at least: what the frames cost since
+ *  the first late one, the cost the lateness shows. Read at a slowing alone. */
+function costSince(costs: Ring, from: number) {
+  let k = costs.count - 1,
+    sum = costs.value[slot(costs, k)]
+  while (k > 0 && costs.at[slot(costs, k - 1)] >= from) sum += costs.value[slot(costs, --k)]
+  return sum / (costs.count - k)
+}
+
+/** The pace judged on a window that spans the sample time and holds a cost (`createFramePace`). */
 function repace(p: FramePace, period: number) {
   const { frames, costs } = p
   if (!costs.count || newest(frames) - frames.at[frames.first] < SAMPLE_MS) return
-  const cost = costs.sum / costs.count,
-    fits = refreshesFor(cost, period),
-    late = frames.sum
+  const late = frames.sum
   let next = p.interval
   if (late > LATE_SHARE * frames.count) {
-    if (period * p.interval <= SLOWEST_MS + FRAME_MARGIN_MS) next = Math.max(fits, p.interval + 1)
-  } else if (late === 0 && cost < period * (p.interval - 1) - FRAME_MARGIN_MS) next = fits
+    if (period * p.interval <= SLOWEST_MS + FRAME_MARGIN_MS)
+      next = Math.max(refreshesFor(costSince(costs, firstLate(frames)), period), p.interval + 1)
+  } else if (late === 0) next = Math.min(p.interval, refreshesFor(costs.sum / costs.count, period))
   if (next === p.interval) return
+  // Slower, the frames are judged anew: those late at the faster pace would slow it again.
+  if (next > p.interval) clearRing(frames)
   p.interval = next
-  clearWindow(p)
 }

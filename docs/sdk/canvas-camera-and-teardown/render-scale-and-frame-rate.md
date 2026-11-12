@@ -58,10 +58,13 @@ cap (12: every 5th refresh at 60 Hz, every 10th at 120 Hz), so each image shows 
 refreshes between draw and count nothing, and `'auto'` render scale fits each image to the time the
 cap gives. A write applies from next frame; a multi-world page caps out-of-focus worlds.
 
-The frames' cost spaces them too, past the cap (`framePace.ts`, the reference's Swappy automatic
-swap interval): when more than a tenth of two seconds of frames come late, the loop draws on every
-n-th refresh, n the fewest the frames' mean cost — the larger of the image's GPU time and the
-engine's CPU time, plus 1 ms — fits, one more than before at least; two seconds none late, the cost
-a refresh and 1 ms under the interval, it goes back. A scene the GPU draws in 22 ms at 120 Hz is
-drawn on every third refresh, never one, then three apart. `'auto'` render scale, while it can lower
-its cost, fits the cap's interval itself and is never paced; without GPU timestamps nothing is.
+The frames' cost spaces them too, past the cap (`framePace.ts`, the automatic swap interval of the
+reference's mobile frame pacer): when more than a tenth of two seconds of frames come late, the loop
+draws on every n-th refresh, n the fewest the cost of the frames since the first late one — the
+larger of the image's GPU time and the engine's CPU time, plus 1 ms — fits, one more than before at
+least; none late, it comes back as soon as the two seconds' mean cost fits fewer refreshes, so a
+cost is paced at the fewest refreshes it fits within two seconds of settling. A scene the GPU draws
+in 22 ms at 120 Hz is drawn on every third refresh, never one, then three apart; one of 31.84 ms on
+every fourth (30 a second). Images withheld while the view loads pace nothing. `'auto'` render
+scale, while it can lower its cost, fits the cap's interval itself and is never paced; without GPU
+timestamps nothing is.
