@@ -1,6 +1,7 @@
 // The collector's proofs that a value is let go of and of what a path run each frame allocates, one
 // helper each, whatever the package; the collector itself (`gcOf`) read in the maths, whose tests
 // import nothing outside the package, and handed on from here.
+import { PerformanceObserver } from 'node:perf_hooks'
 import { getHeapStatistics } from 'node:v8'
 import { gcOf } from '../../../math/src/collector.fixture.ts'
 
@@ -39,4 +40,27 @@ export function leastHeapGrowth(run: () => void, measured = 10_000, warm = 20_00
     least = Math.min(least, getHeapStatistics().used_heap_size - before)
   }
   return least
+}
+
+/** The bytes the heap grew by over `frames` runs of `frame`, and the collections that started while
+ *  they ran. The garbage before is collected first: a collection left due, or one the heap's own
+ *  idle work starts while the observer waits, is no allocation of the frames. */
+export async function allocatedOver(frame: () => void, frames: number) {
+  gcOf()()
+  let collections = 0,
+    start = Infinity,
+    end = -Infinity
+  const observer = new PerformanceObserver((list) => {
+    for (const entry of list.getEntries())
+      if (entry.startTime >= start && entry.startTime <= end) collections++
+  })
+  observer.observe({ entryTypes: ['gc'] })
+  const before = process.memoryUsage().heapUsed
+  start = performance.now()
+  for (let k = 0; k < frames; k++) frame()
+  end = performance.now()
+  const grown = process.memoryUsage().heapUsed - before
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  observer.disconnect()
+  return { grown, collections }
 }

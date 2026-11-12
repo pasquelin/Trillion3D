@@ -11,7 +11,7 @@ import { compiledModel } from '../../session/world/models/compiledModel.fixture.
 import { createTileStreamer } from '../tiles/tiles.ts'
 import { makeRagdoll } from './ragdollCode.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { heard } from './ragdollReflexes.fixture.ts'
+import { assertStandsActive } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 /** How high the figure's floor stands above the world's ground. */
@@ -55,11 +55,5 @@ test('a compiled skinned figure made limp falls onto its floor within 2 s', asyn
 
 test('a compiled skinned figure made active stands: no balance lost in 2 s without a hit', async (t) => {
   const { world, ragdoll } = await figureWorld(t)
-  const standing = ragdoll.parts[0].position.y
-  ragdoll.mode = 'active'
-  const told = heard(ragdoll)
-  world.run(120)
-  assert.ok(!told.includes('lostBalance') && !ragdoll.fallen, `it stands (${told})`)
-  const pelvis = ragdoll.parts[0].position.y
-  assert.ok(pelvis > standing - 0.1, `its pelvis where it stood (${pelvis.toFixed(3)} m)`)
+  assertStandsActive(world, ragdoll)
 })

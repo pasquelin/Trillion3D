@@ -9,6 +9,7 @@ import {
   census,
   imagesUntil,
   movingSession,
+  retiresHeard,
   rowSource,
   still,
   surfaceOf,
@@ -66,13 +67,7 @@ test('the last item the pass drew moved out of blend turns the pass off, and the
 test('a generation parked has its deformation record written by no frame, and the one drawn again its own, cold', async () => {
   const surface = surfaceOf()
   const { rt } = await movingSession([rowSource(surface)])
-  const deformation = rt.vis.deformation!,
-    retire = deformation.retire
-  const told: [number, boolean][] = []
-  deformation.retire = (rank: number, retired: boolean) => {
-    told.push([rank, retired])
-    retire(rank, retired)
-  }
+  const { told, restore } = retiresHeard(rt)
   try {
     writeMode(rt, [surface], 'blend', 0.5)
     await imagesUntil(rt, () => still(rt))
@@ -87,7 +82,7 @@ test('a generation parked has its deformation record written by no frame, and th
       'the move back: the blended one rests, the opened one is written again',
     )
   } finally {
-    deformation.retire = retire
+    restore()
   }
 })
 

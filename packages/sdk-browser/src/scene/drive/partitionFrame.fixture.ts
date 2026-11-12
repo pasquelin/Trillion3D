@@ -67,6 +67,18 @@ export function streamer(files: ReadonlyMap<string, Uint8Array> = new Map()) {
   return { port, asked }
 }
 
+/** A streamer whose reads never land and that lists each url it is told to let go (`unpin`): whether
+ *  each is let go is all a proof reads. */
+export function pendingStreamer() {
+  const unpinned: string[] = []
+  const port = {
+    ...streamer().port,
+    readBytes: () => new Promise(() => {}),
+    unpin: (url: string) => void unpinned.push(url),
+  } as ReturnType<typeof streamer>['port']
+  return { port, unpinned }
+}
+
 /** A frame over `partitions`, followed as a session follows those it opened with
  *  (`frame/schedule/sessionFrame.ts`). */
 export function frameOn(

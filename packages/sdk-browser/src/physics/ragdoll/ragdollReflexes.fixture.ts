@@ -207,3 +207,33 @@ export function foldPoses(ragdolls: readonly Ragdoll[], hash: number) {
     }
   return hash
 }
+
+/** The digest, in hexadecimal, of the scene `a` and `b` (both of no reflex) live: they settle, turn
+ *  active, `b` held at half, both hit, then `b` let go limp, 200 frames folded by `foldPoses`. */
+export function plainActiveDigest(world: World, a: Ragdoll, b: Ragdoll) {
+  world.run(2)
+  a.mode = b.mode = 'active'
+  b.hold = 0.5
+  world.run(30)
+  a.hit(a.part('lowerArm', -1).position, { x: 0, y: 0, z: -20 })
+  b.hit(b.part('chest').position, { x: 30, y: 0, z: 0 })
+  let hash = FNV_SEED
+  for (let f = 0; f < 200; f++) {
+    world.run(1)
+    if (f === 100) b.fall()
+    hash = foldPoses([a, b], hash)
+  }
+  return hash.toString(16)
+}
+
+/** `ragdoll` made active stands 2 s with no hit: it loses no balance and its pelvis stays where it
+ *  stood. */
+export function assertStandsActive(world: World, ragdoll: Ragdoll) {
+  const standing = ragdoll.parts[0].position.y
+  ragdoll.mode = 'active'
+  const told = heard(ragdoll)
+  world.run(120)
+  assert.ok(!told.includes('lostBalance') && !ragdoll.fallen, `it stands (${told})`)
+  const pelvis = ragdoll.parts[0].position.y
+  assert.ok(pelvis > standing - 0.1, `its pelvis where it stood (${pelvis.toFixed(3)} m)`)
+}

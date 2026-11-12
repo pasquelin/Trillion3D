@@ -9,7 +9,7 @@ import { ragdollWorld } from './ragdoll.fixture.ts'
 import { centreOf, made, minus, STEP, type World } from './ragdollBehaviour.fixture.ts'
 import { setMotion } from './ragdollBehaviourBody.fixture.ts'
 import { even } from './ragdollBehaviourShot.fixture.ts'
-import { FNV_SEED, foldPoses, massCentre, NO_REFLEXES } from './ragdollReflexes.fixture.ts'
+import { massCentre, NO_REFLEXES, plainActiveDigest } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 
@@ -88,17 +88,6 @@ test("the defaults written (0.05, 0.05, 0, 0) drive a ragdoll bit for bit as bef
     r.reflexes = NO_REFLEXES
     r.damping = { linear: 0.05, angular: 0.05, tumble: 0, tumbleAbove: 0 }
   }
-  world.run(2)
-  a.mode = b.mode = 'active'
-  b.hold = 0.5
-  world.run(30)
-  a.hit(a.part('lowerArm', -1).position, { x: 0, y: 0, z: -20 })
-  b.hit(b.part('chest').position, { x: 30, y: 0, z: 0 })
-  let hash = FNV_SEED
-  for (let f = 0; f < 200; f++) {
-    world.run(1)
-    if (f === 100) b.fall()
-    hash = foldPoses([a, b], hash)
-  }
-  assert.equal(hash.toString(16), 'ea1c6066')
+  const hash = plainActiveDigest(world, a, b)
+  assert.equal(hash, 'ea1c6066')
 })

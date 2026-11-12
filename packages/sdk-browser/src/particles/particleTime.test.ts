@@ -14,9 +14,8 @@ import { createWebgpuParticles } from './gpu/webgpuParticles.ts'
 import { PARTICLES_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { anyDrawn } from './drawOrder.ts'
 import { anyMoving } from './gpu/poolStates.ts'
-import { createParticleSet } from './emitterSet.ts'
+import { particleSetOf } from './particleSet.fixture.ts'
 import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
-import { WorldClock } from '../session/world/frames/worldClock.ts'
 
 /** A stepper on the fake device, its pipelines landed; `frame` steps `pools`, returning the
  *  dispatches, the buffers the queue wrote by label, and the pass's log. */
@@ -114,14 +113,7 @@ test('a paused pool is drawn as it stands and lets the image be held', () => {
 })
 
 test('the doc’s follow-an-actor line places the emitter at its actor: a vector, or any array of numbers', () => {
-  const pools: ParticlePool[] = []
-  const set = createParticleSet(pools, {
-    quality: { get: () => 'max' },
-    clock: new WorldClock(() => 0),
-    beforeFrame: () => () => {},
-    onFrame: () => () => {},
-    invalidate: () => {},
-  })
+  const { pools, set } = particleSetOf()
   const fire = set.add({ capacity: 8, rate: 120 })
   const [pool] = pools
   const actor = new Object3D()
@@ -145,15 +137,8 @@ test('the doc’s follow-an-actor line places the emitter at its actor: a vector
 })
 
 test('the handle’s advance and restart ask the next image; a second dispose does nothing more', () => {
-  const pools: ParticlePool[] = []
   let asked = 0
-  const set = createParticleSet(pools, {
-    quality: { get: () => 'max' },
-    clock: new WorldClock(() => 0),
-    beforeFrame: () => () => {},
-    onFrame: () => () => {},
-    invalidate: () => asked++,
-  })
+  const { pools, set } = particleSetOf(() => asked++)
   const handle = set.add({ capacity: 8, warmup: 1 })
   const [pool] = pools
   asked = 0

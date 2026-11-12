@@ -10,6 +10,7 @@ import {
   standIn,
   streamer,
   frameOn,
+  pendingStreamer,
 } from './partitionFrame.fixture.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import type { PartitionCells } from '../../geometry/partition/cells.ts'
@@ -185,13 +186,7 @@ test('a cell left while the step runs is not stepped; one left then followed aga
 })
 
 test('a cell left keeps the reads of those still followed, between steps or inside one', () => {
-  const unpinned: string[] = []
-  // Reads that never land: whether each is let go is all the proof reads.
-  const port = {
-    ...streamer().port,
-    readBytes: () => new Promise(() => {}),
-    unpin: (url: string) => void unpinned.push(url),
-  } as ReturnType<typeof streamer>['port']
+  const { port, unpinned } = pendingStreamer()
   const frame = frameRef()
   const asking = (url: string, onFrame = () => {}) =>
     standIn({

@@ -4,23 +4,14 @@
 // and whether the streaming is complete is asked of the frame's own key (`streamingUpdate.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import { between, cellUrl, io, noBudget, settled, sizedWhole, world } from './cells.fixture.ts'
 import { rowCell } from './rowCells.ts'
-import type { PartitionFeed, SourceRecord } from './sourceFeed.ts'
+import { sourceAt } from './sourceAt.fixture.ts'
+import type { PartitionFeed } from './sourceFeed.ts'
 
-/** A page's source at `(x, 0, 0)` asking the cells `targetState`, streaming every grid. */
-function sourceAt(x: number, targetState: SourceRecord['targetState']): SourceRecord {
-  const object = new Object3D()
-  object.position.set(x, 0, 0)
-  return {
-    ...{ object, enabled: true, priority: 128, targetState },
-    ...{ targetGrids: [], targetBehavior: 'include', shapes: [] },
-  }
-}
 const ORIGIN = [0, 0, 0],
   AHEAD = [0, 0, -1]
 const refused = () => false

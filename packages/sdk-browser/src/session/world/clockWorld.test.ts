@@ -2,36 +2,17 @@
 // its frames are still drawn as its camera moves, while its time, its clip and its particles stand;
 // its physics hears each pause and resume; resumed, they go on from where they stood. A headless
 // world ticks the same clock.
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { animation } from '../../../../sdk-core/src/world/animation/family.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
-import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { headless } from '../../api/headlessFamily.ts'
-import { canvasOf } from './engineWorld.fixture.ts'
 import { worldPartsOf } from './session.ts'
-import { createWorld, type World } from './world.ts'
-
-/** Each frame lives 10 ms of real time. */
-const STEP_MS = 10
-
-/** A world that draws: `createWorld` on a mock device, its page leading it, disposed after `t`. */
-function drawingWorld(t: TestContext) {
-  t.mock.method(console, 'error', () => {})
-  t.mock.method(console, 'warn', () => {})
-  installGpuGlobals()
-  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
-  const gpu = fakeDevice(BACKEND)
-  const options = { interactive: false, device: gpu.device, fixedTimeStep: STEP_MS }
-  const world = createWorld(canvasOf(gpu.device), options)
-  t.after(() => world.dispose())
-  return world
-}
+import type { World } from './world.ts'
+import { drawingWorld, framed, STEP_MS } from './drawingWorld.fixture.ts'
 
 /** `world`'s scene given a box sliding a metre a second on a clip; each frame's time, verdict and
  *  the box's place, as its hooks hear them. */
@@ -50,14 +31,6 @@ function scripted(world: World) {
     log.push({ time, verdict: metrics.frameVerdict ?? null, x: box.position.x }),
   )
   return log
-}
-
-/** One frame asked of `world`, waited for until its hooks heard it. */
-async function framed(world: World, log: unknown[]) {
-  const heard = log.length
-  world.render()
-  for (let turn = 0; log.length === heard && turn < 500; turn++) await new Promise(setImmediate)
-  assert.ok(log.length > heard, 'the frame was lived')
 }
 
 test('a paused world still draws as its camera moves, its time and clip standing', async (t) => {

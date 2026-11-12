@@ -27,7 +27,7 @@ import {
 } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import { cameraFace, release } from '../../kit/device/sharedSceneProof.ts'
 import { colorAt, HELD_WITHIN, untilHeld } from '../../kit/device/sceneImageProof.ts'
-import { runOnDevice } from '../../kit/device/deviceProof.ts'
+import { recordPassLabels, runOnDevice } from '../../kit/device/deviceProof.ts'
 import { compilesDeadline } from '../../kit/device/frame.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { fixedEngine, frame, HALF, heldSince, quadScene } from './classMoveScene.ts'
@@ -50,21 +50,6 @@ const additiveQuad = (opacity?: number) =>
     blending: 'additive',
     ...(opacity === undefined ? {} : { transparent: true, opacity }),
   })
-
-/** The labels of every render and compute pass `device` encodes from now on, until `restore`. */
-function recordPasses(device: GPUDevice) {
-  const labels = new Set<string>()
-  const create = device.createCommandEncoder.bind(device)
-  device.createCommandEncoder = (descriptor) => {
-    const encoder = create(descriptor),
-      render = encoder.beginRenderPass.bind(encoder),
-      compute = encoder.beginComputePass.bind(encoder)
-    encoder.beginRenderPass = (pass) => (labels.add(pass.label ?? ''), render(pass))
-    encoder.beginComputePass = (pass) => (labels.add(pass?.label ?? ''), compute(pass))
-    return encoder
-  }
-  return { labels, restore: () => void (device.createCommandEncoder = create) }
-}
 
 /** The passes of the transparents `labels` hears over images drawn under a camera sliding a
  *  hair each image — none held, each encoded —, sorted. */
@@ -208,7 +193,7 @@ async function moves(
 }
 
 async function sequence(device: GPUDevice, events: unknown[]) {
-  const { labels, restore } = recordPasses(device)
+  const { labels, restore } = recordPassLabels(device)
   const moving = quadScene(additiveQuad())
   const a = fixedEngine(moving.scene, device, events)
   const opened = quadScene(additiveQuad(0.5))
