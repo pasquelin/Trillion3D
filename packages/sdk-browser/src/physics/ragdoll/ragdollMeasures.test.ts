@@ -104,6 +104,18 @@ test('read before its make, then its root scaled: read again before the make, it
   near(ragdoll.measures.height, 3.6, 'scaled 2 before its make')
 })
 
+test('where its soles stand from its root part: under it, and their front ahead of it along its front (no module)', () => {
+  const { ragdoll } = ragdollPage().place()
+  // Its root's place 1 up, its calves' capsules ending 0.05 above the ground under it.
+  near(ragdoll.measures.stand, 0.95, 'its root over its soles')
+  // No foot: its calves' fronts, their radius ahead of its pelvis along its front (-z).
+  near(ragdoll.measures.toe, 0.05, 'the front of its soles')
+  // One leg and no pair of hips or shoulders: no front to reach along.
+  const lone = measureBody(body())
+  near(lone.stand, 1, 'its pelvis 1 over its sole')
+  near(lone.toe, 0, 'no front')
+})
+
 test('the humanoid on feet is measured down to the soles of its feet, as its fixture says', () => {
   const { ragdoll, asset } = ragdollPage().place()
   ragdoll.setAsset(withFeet(asset))

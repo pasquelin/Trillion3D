@@ -26,7 +26,7 @@ test('no body listens: no pair listed, whatever the events', () => {
   const [a, b] = [bodyOf(1), bodyOf(2)]
   const touching: Touching = new Map()
   const meshOf = (id: number) => (id === 1 ? a.mesh : id === 2 ? b.mesh : null)
-  const parts = { meshOf, objectOf: () => null, touching }
+  const parts = { meshOf, objectOf: () => null, partOf: () => null, struck: () => {}, touching }
   for (let n = 0; n < 100; n++) {
     emitContacts(words([EVENT.begin, 1, 2]), 0, 1, parts)
     emitContacts(words([EVENT.end, 1, 2]), 0, 1, parts)
@@ -41,7 +41,12 @@ test('a listening body’s pairs open and close with its events, each told leave
   a.physics.on('leave', ({ other }) => a.heard.push(`leave ${String(other)}`))
   const touching: Touching = new Map()
   const meshes = [null, a.mesh, b.mesh, c.mesh]
-  const parts = { meshOf: (id: number) => meshes[id], objectOf: (id: number) => id, touching }
+  const parts = {
+    meshOf: (id: number) => meshes[id],
+    objectOf: (id: number) => id,
+    partOf: () => null,
+    touching,
+  }
   emitContacts(words([EVENT.begin, 1, 2], [EVENT.begin, 3, 1]), 0, 2, parts as never)
   assert.deepEqual([...touching.get(a.mesh)!], [2, 3])
   assert.equal(touching.has(b.mesh), false, 'b listens to nothing')
@@ -51,4 +56,25 @@ test('a listening body’s pairs open and close with its events, each told leave
   leaveAll(parts as never)
   assert.deepEqual(a.heard, ['enter', 'enter', 'leave 2', 'leave 3'])
   assert.equal(touching.size, 0)
+})
+
+test('a pair that passes through each other is told enter and leave, never contact; a touch is told contact; a blow goes to its ragdoll, no body', () => {
+  const [a, b] = [bodyOf(1), bodyOf(2)]
+  for (const name of ['enter', 'contact', 'leave'] as const) a.physics.on(name, () => a.heard.push(name))
+  const struck: [number, unknown][] = []
+  const parts = {
+    meshOf: (id: number) => (id === 1 ? a.mesh : id === 2 ? b.mesh : null),
+    objectOf: (id: number) => id,
+    partOf: () => null,
+    struck: (part: number, by: unknown) => struck.push([part, by]),
+    touching: new Map(),
+  }
+  // Their channels overlap (or one is a sensor): the module's enter is an overlap.
+  emitContacts(words([EVENT.overlap, 1, 2], [EVENT.end, 1, 2]), 0, 2, parts as never)
+  assert.deepEqual(a.heard, ['enter', 'leave'], 'passed through: no contact')
+  emitContacts(words([EVENT.begin, 1, 2]), 0, 1, parts as never)
+  assert.deepEqual(a.heard.slice(2), ['enter', 'contact'], 'a real touch')
+  emitContacts(words([EVENT.struck, 1, 2]), 0, 1, parts as never)
+  assert.deepEqual(struck, [[1, 2]], "the part's ragdoll told the blow and what struck")
+  assert.equal(a.heard.length, 4, 'no body hears a blow')
 })

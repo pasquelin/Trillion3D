@@ -16,78 +16,41 @@ namespace trillion {
 
 namespace {
 
-/// Each joint up from the struck one twitches this share of the one below, the other way; the
-/// twitch is over past this many times its peak's time; its joints' muscle at the peak, this much
-/// more than the page's.
-constexpr float SNAP_FADE = 0.6f, SNAP_OVER = 6.0f, SNAP_TONE = 2.0f;
-/// The share of the turn of the bullet's moment the ground lends the body through a foot on it.
-constexpr float SPIN_FOOTED = 0.5f;
-/// Standing, the spin is given over this many times `SPIN_TIME` — all but a fiftieth of it —; its
-/// stance then turns back to the animation's heading (`shot.turnBack`).
+/// The twitch is over past this many times its peak's time (`shot.snapTime`): its pulse x·e^(1−x)
+/// is then under a fiftieth of its peak.
+constexpr float SNAP_OVER = 6.0f;
+/// Standing, the spin is given over this many times `shot.spinTime` — all but a fiftieth of it —;
+/// its stance then turns back to the animation's heading (`shot.turnBack`).
 constexpr float SPIN_OVER = 4.0f;
-/// Doubling over: the seconds it takes to come, the share of its time it then fades over, and how
-/// far the pelvis sinks at guts 1, in leg lengths.
-constexpr float GUTS_ONSET = 0.15f, GUTS_FADE = 0.3f, GUTS_SINK = 0.08f;
-/// A bullet from in front: the cosine between the way to the shooter and the body's front.
-constexpr float FRONT_SHOT = 0.3f;
-/// How far the head looks toward the shooter, metres.
+/// How far the head looks toward the shooter, metres: a point along the way the bullet came, far
+/// enough that the look's own lead toward it is none.
 constexpr float SHOOTER_FAR = 10.0f;
-/// The arms' reaction: the seconds it takes to come and to go, and the seconds before a fall's
-/// impact over which it yields to the brace.
-constexpr float ARMS_IN = 0.2f, ARMS_OUT = 0.3f, ARMS_YIELD = 0.3f;
-/// The arm's muscle with its hand on the wound, a multiple of the page's: a joint's spring is as
-/// stiff as the module's 60 Hz step resolves from 4 on, what holds the arm there by itself where
-/// no hold carries its weight — falling, on its knees —; a wound this share of the trunk's radius
-/// behind its middle is on its back.
-constexpr float WOUND_TONE = 4.0f, BACK_DEPTH = 0.5f;
-/// The arms held out for the fall: their shoulders' and elbows' muscle, multiples of the page's;
-/// below this speed across up, m/s, the body is not yet on its way down and they go out the way
-/// the bullet pushes it.
-constexpr float OUT_ARM = 2.5f, OUT_ELBOW = 1.0f, OUT_SPEED = 0.3f;
-/// Kneeling: the legs' and the trunk's muscle, a multiple of the page's: the stiffest spring the
-/// module's 60 Hz step resolves, from 4 on — a spring's frequency is over the two parts it joins
-/// alone, and on its knees a knee, a hip and the spine carry the whole body above them —; how far
-/// ahead of upright the thighs swing as the knees go forward, radians.
-constexpr float KNEEL_TONE = 4.0f, KNEEL_AHEAD = 0.35f;
-/// How far it has sagged forward as its time on its knees ends at least, radians; the share of a
-/// gut shot's fold its trunk's line from pelvis to chest turns by, the spine bending along its
-/// length.
-constexpr float KNEEL_SAG = 0.15f, FOLD_SEEN = 0.5f;
-/// The ground's push that brings its hips over its knees: a spring's rate, Hz, and the most it
-/// gives, a share of the body's weight — what feet push with before they slip.
-constexpr float KNEEL_PUSH_HZ = 1.5f, KNEEL_PUSH = 0.4f;
-/// The trunk's tilt past which it falls on (cos 60°); landed: its knees within this many shin
-/// radii of the ground, its pelvis slower than this, m/s; and the seconds it is given past its
-/// fold to land, and limp on its knees to tip over.
-constexpr float KNEEL_TILT = 0.5f, KNEEL_KNEE = 2.5f, KNEEL_LANDED = 0.5f, KNEEL_LATE = 0.8f;
 
 /// Turns the aims of part `i` and of every part hanging from it by `turn`, a turn of the world,
 /// about `pivot`.
 void turnAims(Rig &rig, int i, Vec3 pivot, Quat turn) {
   std::vector<RagdollPartState> &parts = rig.parts;
   for (int j = i; j < int(parts.size()); ++j) {
-    int k = j;
-    while (k > i) k = parts[k].parent;
-    if (k != i) continue;
+    if (!hangsFrom(parts, j, i)) continue;
     parts[j].aim = pivot + turn * (parts[j].aim - pivot);
     parts[j].aimTurn = (turn * parts[j].aimTurn).Normalized();
   }
 }
 
 /// Twitches part `i`'s joint by `angle` about the axis across the bullet and its limb — the body
-/// folds about the wound —, its muscle raised by the twitch's `pulse`: falling, by its motor's
+/// folds about the wound —, its muscle raised to `muscle` of the page's: falling, by its motor's
 /// target; standing, by its aim and those hanging from it.
-void twitch(Rig &rig, int i, float angle, float pulse, Pose pose) {
+void twitch(Rig &rig, int i, float angle, float muscle, Pose pose) {
   Reflexes &r = rig.reflexes;
   RagdollPartState &part = rig.parts[i];
-  Vec3 limb = (pose == Pose::Aimed ? part.aimTurn : part.nowTurn) * (part.tip - part.joint);
+  Vec3 limb = turnAs(part, pose) * (part.tip - part.joint);
   Vec3 axis = limb.Cross(r.shot.from).NormalizedOr(r.shot.from.GetNormalizedPerpendicular());
   if (pose == Pose::Loose) bendLoose(rig, part, axis, angle);
   else {
     turnAims(rig, i, aimedAt(part, part.joint), Quat::sRotation(axis, angle));
     r.reposed = true;
   }
-  part.driveMuscle = std::max(part.driveMuscle, part.muscle * (1 + SNAP_TONE * pulse));
+  tone(part, muscle);
 }
 
 /// The first part of the spine hanging from `root`: its trunk's first joint (-1: none).
@@ -98,32 +61,31 @@ int spineFrom(const Rig &rig, int root) {
 }
 
 /// The snap: a twitch of the joints from the struck part up to the root, the struck one's by
-/// `SNAP_ANGLE`·snap at its peak, each next one `SNAP_FADE` of the one below, the other way; the
-/// root struck, its trunk's first joint's alone (`Shot::twitchFrom`). It peaks `SNAP_TIME` after
-/// the bullet and dies away; a planted leg, carrying the body, keeps still.
+/// `shot.snapAngle`·snap at its peak, each next one `shot.snapFade` of the one below, the other
+/// way, its muscle `shot.snapTone` more than the page's at the peak; the root struck, its trunk's
+/// first joint's alone (`Shot::twitchFrom`). It peaks `shot.snapTime` after the bullet and dies
+/// away; a planted leg, carrying the body, keeps still.
 void poseSnap(Rig &rig, Pose pose) {
   const Reflexes &r = rig.reflexes;
   const Shot &shot = r.shot;
   float x = shot.time / rig.tuned[TUNE_SHOT_SNAP_TIME];
   if (shot.snap <= 0 || x > SNAP_OVER || shot.twitchFrom < 0) return;
   float pulse = x * std::exp(1 - x), angle = rig.tuned[TUNE_SHOT_SNAP_ANGLE] * shot.snap * pulse;
-  for (int i = shot.twitchFrom; rig.parts[i].parent >= 0; i = rig.parts[i].parent, angle *= -SNAP_FADE) {
-    bool carrying = false;
-    for (const Leg &leg : r.legs) carrying = carrying || (leg.planted && (i == leg.thigh || i == leg.calf || i == leg.foot));
-    if (!carrying) twitch(rig, i, angle, pulse, pose);
+  float fade = rig.tuned[TUNE_SHOT_SNAP_FADE], muscle = 1 + rig.tuned[TUNE_SHOT_SNAP_TONE] * pulse;
+  for (int i = shot.twitchFrom; rig.parts[i].parent >= 0; i = rig.parts[i].parent, angle *= -fade) {
+    int leg = rig.parts[i].leg;
+    if (leg < 0 || !r.legs[leg].planted) twitch(rig, i, angle, muscle, pose);
   }
 }
 
 /// Whether `leg`'s sole stands on the ground: planted by the balance; standing on its holds, as
 /// the animation holds it (`standsOn`); or found there — the lowest end of its foot, else of its
-/// shin, within `PLANT_GAP` over what the ragdoll collides with.
+/// shin, within `body.touchGap` over what the ragdoll collides with.
 bool soleDown(const Rig &rig, const Leg &leg, Vec3 up) {
   if (leg.planted) return true;
   if (leg.calf < 0) return false;
   if (rig.reflexes.phase == Phase::Standing && standsOn(rig, leg, up)) return true;
-  const RagdollPartState &sole = rig.parts[soleOf(leg)];
-  Vec3 a = nowAt(sole, sole.endA), b = nowAt(sole, sole.endB), low = a.Dot(up) < b.Dot(up) ? a : b;
-  return castScene(rig, low, up * -(sole.radius + PLANT_GAP)) >= 0;
+  return groundUnder(rig, leg, up);
 }
 
 /// Whether a foot of `rig` stands on the ground.
@@ -133,13 +95,14 @@ bool footDown(const Rig &rig, Vec3 up) {
 
 /// The turn about up, rad/s, the bullet's `impulse` at `point` gives the body were it one piece:
 /// its moment about the centre over the body's inertia about up there — each part's mass at its
-/// distance across up, and its own body's turning about up.
+/// distance across up, and its own body's turning about up; a part torn off is none of it.
 float spinOf(const Rig &rig, Vec3 point, Vec3 impulse, Vec3 up) {
   const Reflexes &r = rig.reflexes;
   const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
   float inertia = 0;
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     const RagdollPartState &part = rig.parts[i];
+    if (part.torn) continue;
     inertia += flat(part.nowCentre - r.own, up).LengthSq() * part.mass;
     BodyLockRead lock(locks, rig.ragdoll->GetBodyID(int(i)));
     if (!lock.Succeeded() || !lock.GetBody().IsDynamic()) continue;
@@ -151,20 +114,6 @@ float spinOf(const Rig &rig, Vec3 point, Vec3 impulse, Vec3 up) {
       if (inverse[k] > 0) inertia += axis[k] * axis[k] / inverse[k];
   }
   return inertia > 1e-6f ? (point - r.own).Cross(impulse).Dot(up) / inertia : 0.0f;
-}
-
-/// Turns the whole body `by` rad/s about up through its centre, every simulated part but the
-/// soles it stands on.
-void spinBody(Rig &rig, float by, Vec3 up) {
-  const Reflexes &r = rig.reflexes;
-  BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
-  for (size_t i = 0; i < rig.parts.size(); ++i) {
-    const RagdollPartState &part = rig.parts[i];
-    bool sole = false;
-    for (const Leg &leg : r.legs) sole = sole || (leg.planted && int(i) == soleOf(leg));
-    if (sole || part.driveKinematic) continue;
-    bodies.AddLinearAndAngularVelocity(rig.ragdoll->GetBodyID(int(i)), (up * by).Cross(part.nowCentre - r.own), up * by);
-  }
 }
 
 /// Makes simulated at once the parts of `rig` its drive lets go of — every one limp, those the
@@ -193,30 +142,30 @@ bool asksReaction(const uint32_t *w) {
 /// The arm whose hand goes to a wound on part `struck` at `wound`: the other arm for one on an
 /// arm, else the one on its side; a hand not free (`handFree`: a weapon, a grip, a grab, a joint
 /// the page made) yields to the other; -1 none. None reaches a wound on the back of the trunk —
-/// behind its middle by more than `BACK_DEPTH` of its radius —, out of a hand's reach from the
+/// behind its middle by more than `shot.backDepth` of its radius —, out of a hand's reach from the
 /// front: the snap arches the body over it.
 int woundHand(const Rig &rig, int struck, Vec3 wound) {
   const Reflexes &r = rig.reflexes;
   const RagdollPartState &part = rig.parts[struck];
-  float behind = -(wound - part.nowCentre).Dot(rig.parts[r.pelvis].nowTurn * r.front);
-  if (part.role <= ROLE_CHEST && behind > BACK_DEPTH * part.radius) return -1;
-  auto has = [&](const Arm &arm) { return struck == arm.upper || struck == arm.lower || struck == arm.hand; };
-  auto free = [&](int s) { return !has(r.arms[s]) && handFree(rig, s); };
+  float behind = -(wound - part.nowCentre).Dot(frontAs(rig, Pose::Loose));
+  if (ofTrunk(part) && behind > rig.tuned[TUNE_SHOT_BACK_DEPTH] * part.radius) return -1;
+  auto free = [&](int s) { return !ofArm(r.arms[s], struck) && handFree(rig, s); };
   int near = (wound - r.own).Dot(rightNow(rig)) > 0 ? 1 : 0;
-  if (has(r.arms[near])) near = 1 - near;
+  if (ofArm(r.arms[near], struck)) near = 1 - near;
   return free(near) ? near : free(1 - near) ? 1 - near : -1;
 }
 
 /// The share of their reaction the shot's arms take `since` seconds past the body's reaction:
-/// coming in over `ARMS_IN`, going over the last `ARMS_OUT` of `HOLD_WOUND`. Falling, they yield
-/// to the brace as the impact comes, gone once a hand is down; on its knees there is none.
+/// coming in over `shot.armsIn`, going over the last `shot.armsOut` of `shot.holdWound`. Falling,
+/// they yield to the brace over the last `shot.armsYield` before the impact, gone once a hand is
+/// down; on its knees there is none.
 float armsWeight(const Rig &rig, float since, Pose pose) {
   const Reflexes &r = rig.reflexes;
-  float hold = rig.tuned[TUNE_SHOT_HOLD_WOUND];
-  float weight = smooth(since / ARMS_IN) * (1 - smooth((since - (hold - ARMS_OUT)) / ARMS_OUT));
-  if (pose == Pose::Aimed || r.brace <= 0 || r.shot.kneel >= 0) return weight;
+  float hold = rig.tuned[TUNE_SHOT_HOLD_WOUND], in = rig.tuned[TUNE_SHOT_ARMS_IN], out = rig.tuned[TUNE_SHOT_ARMS_OUT];
+  float weight = smooth(since / in) * (1 - smooth((since - (hold - out)) / out));
+  if (pose == Pose::Aimed || r.inFall.brace <= 0 || r.shot.kneel >= 0) return weight;
   if (r.bits & RAGDOLL_STATUS_BRACED) return 0;
-  return r.impactTime >= 0 ? weight * smooth(r.impactTime / ARMS_YIELD) : weight;
+  return r.impactTime >= 0 ? weight * smooth(r.impactTime / rig.tuned[TUNE_SHOT_ARMS_YIELD]) : weight;
 }
 
 /// Poses `arm` by `posing` — what a reaction asks of it —, brought in by `weight` from how it was
@@ -252,36 +201,38 @@ void reachWound(Rig &rig, int s, Vec3 wound, float weight, Vec3 up, Pose pose) {
   const Reflexes &r = rig.reflexes;
   const Arm &arm = r.arms[s];
   if (arm.lower < 0) return;
-  const RagdollPartState &pelvis = rig.parts[r.pelvis];
-  Quat turn = pose == Pose::Aimed ? pelvis.aimTurn : pelvis.nowTurn;
-  Vec3 pole = turn * (r.right * (s ? 1.0f : -1.0f) + r.front) - up;
+  Vec3 pole = rightAs(rig, pose) * signOf(s) + frontAs(rig, pose) - up;
+  // As stiff as the world's step resolves a joint's spring (`shot.woundTone`): what holds the arm
+  // there by itself where no hold carries its weight — falling, on its knees.
+  float muscle = rig.tuned[TUNE_SHOT_WOUND_TONE] / world().fixedStep, farthest = rig.tuned[TUNE_AIM_FARTHEST];
   blendArm(rig, arm, weight, [&] {
     Vec3 shoulder = shoulderOf(rig, arm, pose);
     Vec3 goal = wound - (wound - shoulder).NormalizedOr(Vec3::sAxisY()) * arm.handLength;
-    armFrom(rig, arm, shoulder, goal, pole, pose);
-    toneArm(rig, arm, WOUND_TONE, WOUND_TONE);
+    armFrom(rig, arm, shoulder, goal, pole, pose, farthest);
+    toneArm(rig, arm, muscle, muscle);
   });
 }
 
 namespace {
 
 /// Holds both arms out, by `weight`, toward where the shot body falls: from each shoulder at arm's
-/// length along its way across `up` — the bullet's push while it is not yet on its way — and down,
-/// elbows out and back. A hand not free (`handFree`) keeps to what holds it.
+/// length along its way across `up` — the bullet's push while it is slower across up than
+/// `shot.outSpeed`, not yet on its way — and down, elbows out and back, its shoulders and elbows
+/// at `shot.outArm` and `shot.outElbow` of the page's muscle. A hand not free (`handFree`) keeps to
+/// what holds it.
 void armsOut(Rig &rig, float weight, Vec3 up, Pose pose) {
   Reflexes &r = rig.reflexes;
-  const RagdollPartState &pelvis = rig.parts[r.pelvis];
-  Quat turn = pose == Pose::Aimed ? pelvis.aimTurn : pelvis.nowTurn;
-  Vec3 right = turn * r.right, front = turn * r.front, along = flat(r.velocity, up);
-  if (along.Length() < OUT_SPEED) along = flat(-r.shot.from, up);
+  Vec3 right = rightAs(rig, pose), front = frontAs(rig, pose), along = flat(r.velocity, up);
+  if (along.Length() < rig.tuned[TUNE_SHOT_OUT_SPEED]) along = flat(-r.shot.from, up);
   Vec3 fallWay = (along.NormalizedOr(flat(front, up)) - up).NormalizedOr(-up);
+  float shoulders = rig.tuned[TUNE_SHOT_OUT_ARM], elbows = rig.tuned[TUNE_SHOT_OUT_ELBOW], farthest = rig.tuned[TUNE_AIM_FARTHEST];
   for (int s = 0; s < 2; ++s) {
     const Arm &arm = r.arms[s];
     if (!handFree(rig, s)) continue;
     blendArm(rig, arm, weight, [&] {
-      Vec3 shoulder = shoulderOf(rig, arm, pose), goal = shoulder + fallWay * (arm.upperLength + arm.lowerLength);
-      armFrom(rig, arm, shoulder, goal, right * (s ? 1.0f : -1.0f) - front, pose);
-      toneArm(rig, arm, OUT_ARM, OUT_ELBOW);
+      Vec3 shoulder = shoulderOf(rig, arm, pose), goal = shoulder + fallWay * armOf(arm);
+      armFrom(rig, arm, shoulder, goal, right * signOf(s) - front, pose, farthest);
+      toneArm(rig, arm, shoulders, elbows);
     });
   }
 }
@@ -289,18 +240,12 @@ void armsOut(Rig &rig, float weight, Vec3 up, Pose pose) {
 /// Bends a falling body's spine forward by the fold a gut shot asks (`Reflexes::fold`), shared
 /// among its joints.
 void foldSpine(Rig &rig, Vec3 up) {
-  Reflexes &r = rig.reflexes;
-  Vec3 front = rig.parts[r.pelvis].nowTurn * r.front, over = up.Cross(front).NormalizedOr(Vec3::sAxisX());
-  int spine = 0;
-  for (const RagdollPartState &part : rig.parts) spine += part.role == ROLE_SPINE || part.role == ROLE_CHEST;
-  float each = r.fold / float(spine);
-  for (RagdollPartState &part : rig.parts)
-    if (part.parent >= 0 && (part.role == ROLE_SPINE || part.role == ROLE_CHEST)) bendLoose(rig, part, over, each);
+  bendTrunk(rig, up.Cross(frontAs(rig, Pose::Loose)).NormalizedOr(Vec3::sAxisX()), rig.reflexes.fold);
 }
 
 /// How long the shot's reactions that are on last past the body's reaction, seconds: its snap's
 /// twitch, its doubling over, its look to the wound then the shooter, its arms, and the wait
-/// before its knees give.
+/// before its knees give. Its wounds keep their own clock (`Shot::woundTime`).
 float shotLasts(const Rig &rig) {
   const Reflexes &r = rig.reflexes;
   const Shot &shot = r.shot;
@@ -312,16 +257,57 @@ float shotLasts(const Rig &rig) {
                    shot.knees > 0 && !shot.knelt ? rig.tuned[TUNE_SHOT_KNEES_AFTER] : 0.0f});
 }
 
+/// Whether a bullet meets bone in a part of `role`: the pelvis, the chest, a shoulder (its upper
+/// arm), the neck, the head — flesh in the belly and a limb's muscle (`bullet.bone`).
+bool bony(uint32_t role) {
+  return role == ROLE_PELVIS || role == ROLE_CHEST || role == ROLE_UPPER_ARM || role == ROLE_NECK || role == ROLE_HEAD;
+}
+
+/// What is left of a wound `time` seconds after its shot: whole for `bullet.weak`, then back to none
+/// over `bullet.recover`.
+float woundAt(const Rig &rig, float time) {
+  return 1 - Clamp((time - rig.tuned[TUNE_BULLET_WEAK]) / rig.tuned[TUNE_BULLET_RECOVER], 0.0f, 1.0f);
+}
+
+/// `hit` added to `was`, both shares of what a body holds, as `bullet.adds` asks: the larger of the
+/// two at 0, `was` and `hit` of what it left whole at 1.
+float added(const Rig &rig, float was, float hit) {
+  float larger = std::max(was, hit);
+  return larger + rig.tuned[TUNE_BULLET_ADDS] * (was + (1 - was) * hit - larger);
+}
+
+/// The wounds of a bullet on part `struck` — `bullet.give` on it and on all hanging from it, a
+/// bone's `bone` times less — and its wear on the whole body (`bullet.wear`), each added to what
+/// the shot `before` left of its own (`added`), their clock started anew (`Shot::woundTime`). A
+/// bullet that wounds nothing, on a body no wound is left on, writes none.
+void woundBy(Rig &rig, const Shot &before, int struck, float bone) {
+  Shot &shot = rig.reflexes.shot;
+  float left = woundLeft(rig, before), give = rig.tuned[TUNE_BULLET_GIVE] / bone, wear = rig.tuned[TUNE_BULLET_WEAR];
+  shot.wounded = false;
+  shot.woundTime = -1;
+  if (give <= 0 && wear <= 0 && left <= 0) return;
+  shot.worn = added(rig, before.worn * left, wear);
+  bool wounded = shot.worn > 0;
+  std::vector<RagdollPartState> &parts = rig.parts;
+  for (int j = 0; j < int(parts.size()); ++j) {
+    parts[j].wound = added(rig, parts[j].wound * left, hangsFrom(parts, j, struck) ? give : 0.0f);
+    wounded = wounded || parts[j].wound > 0;
+  }
+  shot.wounded = wounded;
+  if (wounded) shot.woundTime = 0;
+}
+
 /// The height of the ground under `rig`'s lower sole — which the animation may hold over it —: cast
 /// down from its capsule's lower end as far as a sole stands over the ground (`standsOn`, four of
-/// its radii); none met, the sole's own lowest point.
-float groundUnder(const Rig &rig, Vec3 up) {
+/// its radii), what it met in `under`; none met, the sole's own lowest point, and nothing under it.
+float groundUnder(const Rig &rig, Vec3 up, Met &under) {
   const Reflexes &r = rig.reflexes;
   const RagdollPartState &a = rig.parts[soleOf(r.legs[0])], &b = rig.parts[soleOf(r.legs[1])];
-  const RagdollPartState &sole = lowest(a, a.now, a.nowTurn, up) < lowest(b, b.now, b.nowTurn, up) ? a : b;
+  const RagdollPartState &sole = lowestNow(a, up) < lowestNow(b, up) ? a : b;
   Vec3 one = nowAt(sole, sole.endA), other = nowAt(sole, sole.endB);
   Vec3 from = (one.Dot(up) < other.Dot(up) ? one : other) + up * sole.radius;
-  float reach = 4 * sole.radius, met = castScene(rig, from, up * -reach);
+  under = Met{};
+  float reach = 4 * sole.radius, met = castScene(rig, from, up * -reach, &under, up);
   return met >= 0 ? from.Dot(up) - met * reach : from.Dot(up) - 2 * sole.radius;
 }
 
@@ -342,14 +328,15 @@ Vec3 trunkWay(const Rig &rig) {
 }
 
 /// Folds a kneeling body's legs `fold` of the way from standing to on its knees: its shins turned
-/// back to the ground about its feet, its thighs swung ahead as its knees go forward, then over
-/// its knees, leaned back `KNEEL_SIT`. Each joint's target is set from the turn its parent is
-/// wanted at — a hip's from its parent turned by `upright`, a knee's from its thigh's —, so its
-/// hips and knees hold its trunk up against its thighs, its shins and the ground under them, at
-/// `tone` of the page's muscle. Returns how far behind its knees its hips then stand.
+/// back to the ground about its feet — a quarter turn —, its thighs swung `shot.kneelAhead` ahead
+/// at the fold's middle as its knees go forward, then over its knees, leaned back
+/// `shot.kneelSit`. Each joint's target is set from the turn its parent is wanted at — a hip's
+/// from its parent turned by `upright`, a knee's from its thigh's —, so its hips and knees hold its
+/// trunk up against its thighs, its shins and the ground under them, at `tone` of the page's
+/// muscle. Returns how far behind its knees its hips then stand.
 float foldLegs(Rig &rig, float fold, Quat upright, Vec3 front, Vec3 up, float tone) {
   Reflexes &r = rig.reflexes;
-  float shin = fold * 0.5f * JPH_PI, thigh = std::sin(JPH_PI * fold) * KNEEL_AHEAD + fold * rig.tuned[TUNE_SHOT_KNEEL_SIT];
+  float shin = fold * 0.5f * JPH_PI, thigh = std::sin(JPH_PI * fold) * rig.tuned[TUNE_SHOT_KNEEL_AHEAD] + fold * rig.tuned[TUNE_SHOT_KNEEL_SIT];
   Vec3 shinWay = -up * std::cos(shin) - front * std::sin(shin), thighWay = -up * std::cos(thigh) + front * std::sin(thigh);
   for (const Leg &leg : r.legs) {
     RagdollPartState &upper = rig.parts[leg.thigh], &lower = rig.parts[leg.calf];
@@ -368,12 +355,13 @@ float foldLegs(Rig &rig, float fold, Quat upright, Vec3 front, Vec3 up, float to
 }
 
 /// Whether a kneeling body bears on the ground at height `ground`: a sole, or a knee, within
-/// `PLANT_GAP` of it.
+/// `body.touchGap` of it.
 bool bears(const Rig &rig, float ground, Vec3 up) {
-  if (feetHeight(rig, up) - ground < PLANT_GAP) return true;
+  float touch = rig.tuned[TUNE_BODY_TOUCH_GAP];
+  if (feetHeight(rig, up) - ground < touch) return true;
   for (const Leg &leg : rig.reflexes.legs) {
     const RagdollPartState &thigh = rig.parts[leg.thigh];
-    if (nowAt(thigh, thigh.tip).Dot(up) - rig.parts[leg.calf].radius - ground < PLANT_GAP) return true;
+    if (nowAt(thigh, thigh.tip).Dot(up) - rig.parts[leg.calf].radius - ground < touch) return true;
   }
   return false;
 }
@@ -381,44 +369,41 @@ bool bears(const Rig &rig, float ground, Vec3 up) {
 /// The ground's push on a kneeling body, through its feet then its knees: its hips sped toward
 /// where they stand `back` behind its knees along `front` once down — its shins flat back from its
 /// knees to where their lower ends stand, the knees a shin's length ahead of them —, by a spring of
-/// `KNEEL_PUSH_HZ` critically damped, no more than `KNEEL_PUSH` of its weight — every part above
-/// its thighs moved with them, each thigh turned about its knee, its shins and feet given none.
-/// Its weight comes forward as its knees do, from the fold's start — what its feet push with moves
-/// it no faster —, and stays there as its knees lift off the ground. Hips on thighs turning about
-/// their knees move across the thighs alone: what goes along them would drive the knees over the
-/// ground.
-void pushHips(Rig &rig, float back, Vec3 front, Vec3 up, float dt) {
+/// `shot.kneelPushHz` critically damped, no more than `shot.kneelPush` of its weight — every part
+/// above its thighs moved with them, each thigh turned about its knee, its shins and feet given
+/// none, nor the parts torn off it. Its weight comes forward as its knees do, from the fold's
+/// start — what its feet push with moves it no faster —, and stays there as its knees lift off the
+/// ground. Hips on thighs turning about their knees move across the thighs alone: what goes along
+/// them would drive the knees over the ground. A force through what it kneels on (`PushOff`), no
+/// speed written: that ground — one that gives (`Shot::under`) — pushed back as hard under its knees.
+void pushHips(Rig &rig, float back, Vec3 front, Vec3 up) {
   const Reflexes &r = rig.reflexes;
   const RagdollPartState &left = rig.parts[r.legs[0].thigh], &right = rig.parts[r.legs[1].thigh];
   Vec3 kneeL = nowAt(left, left.tip), kneeR = nowAt(right, right.tip);
   Vec3 hipL = nowAt(left, left.joint), hipR = nowAt(right, right.joint);
   Vec3 ankles = (ankleNow(rig, r.legs[0]) + ankleNow(rig, r.legs[1])) * 0.5f, hips = (hipL + hipR) * 0.5f;
   Vec3 down = ankles + front * (0.5f * (r.legs[0].lower + r.legs[1].lower) - back);
-  float omega = 2 * JPH_PI * KNEEL_PUSH_HZ, most = KNEEL_PUSH * world().system->GetGravity().Length();
-  Vec3 push = flat(down - hips, up) * (omega * omega) - flat(rig.parts[r.pelvis].speed, up) * (2 * omega);
-  if (float asked = push.Length(); asked > most) push *= most / asked;
+  float omega = 2 * JPH_PI * rig.tuned[TUNE_SHOT_KNEEL_PUSH_HZ], most = rig.tuned[TUNE_SHOT_KNEEL_PUSH] * pullOn(rig);
+  Vec3 accel = flat(down - hips, up) * (omega * omega) - flat(rig.parts[r.pelvis].speed, up) * (2 * omega);
+  if (float asked = accel.Length(); asked > most) accel *= most / asked;
   Vec3 thighs = ((hipL - kneeL).NormalizedOr(up) + (hipR - kneeR).NormalizedOr(up)).NormalizedOr(up);
-  Vec3 change = push * dt;
-  change -= thighs * change.Dot(thighs);
-  BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
+  accel -= thighs * accel.Dot(thighs);
+  PushOff push(rig);
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     const RagdollPartState &part = rig.parts[i];
-    bool shin = false, thigh = false;
-    for (const Leg &leg : r.legs) {
-      shin = shin || int(i) == leg.calf || int(i) == leg.foot;
-      thigh = thigh || int(i) == leg.thigh;
-    }
-    if (shin || part.driveKinematic) continue;
-    BodyID id = rig.ragdoll->GetBodyID(int(i));
+    bool thigh = part.leg >= 0 && int(i) == r.legs[part.leg].thigh;
+    if (part.leg >= 0 && !thigh) continue;
     if (!thigh) {
-      bodies.AddLinearVelocity(id, change);
+      push.give(int(i), accel);
       continue;
     }
     // Its hip end moves with the hips, its knee end not at all.
     Vec3 knee = nowAt(part, part.tip), along = nowAt(part, part.joint) - knee;
-    Vec3 turn = along.Cross(change) / std::max(along.LengthSq(), 1e-6f);
-    bodies.AddLinearAndAngularVelocity(id, turn.Cross(part.nowCentre - knee), turn);
+    Vec3 turn = along.Cross(accel) / std::max(along.LengthSq(), 1e-6f);
+    push.give(int(i), turn.Cross(part.nowCentre - knee), turn);
   }
+  Vec3 knees = (kneeL + kneeR) * 0.5f;
+  push.back(r.shot.under, knees + up * (r.shot.ground - knees.Dot(up)));
 }
 
 /// The shot's look, `since` seconds past the body's reaction: the head to `wound`, unless the wound
@@ -435,7 +420,7 @@ void lookShot(Rig &rig, Vec3 wound, float since, float dt, Pose pose) {
     lookAt(rig, point, shot.look, dt, pose);
     return;
   }
-  Vec3 eye = pose == Pose::Aimed ? aimedAt(head, head.centre) : head.nowCentre;
+  Vec3 eye = centreAs(head, pose);
   Vec3 page = (r.targets.look - eye).NormalizedOr(Vec3::sZero()), own = (point - eye).NormalizedOr(page);
   lookAt(rig, eye + (page + (own - page) * shot.look).NormalizedOr(own), 1.0f, dt, pose);
 }
@@ -451,7 +436,8 @@ void takeShot(Rig &rig, const uint32_t *w) {
   // their motion at the next step.
   bool simulated = rig.mode == RAGDOLL_LIMP || (rig.mode == RAGDOLL_ACTIVE && !rig.parts[struck].kinematic);
   if (impulse.IsNearZero(1e-12f) || !simulated) return;
-  bool reacts = asksReaction(w);
+  // A part torn off is the body's no more (`ragdollTear.cpp`): a bullet in it pushes it alone.
+  bool reacts = asksReaction(w) && !rig.parts[struck].torn;
   freeParts(rig, reacts);
   BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
   BodyID body = rig.ragdoll->GetBodyID(struck);
@@ -485,16 +471,51 @@ void takeShot(Rig &rig, const uint32_t *w) {
   for (uint32_t k = 0; k < 5; ++k) *strengths[k] = Clamp(f32(w + 9 + k), 0.0f, 1.0f);
   if (shot.kneel >= 0) shot.knees = std::max(shot.knees, before.knees);
   shot.arms = std::min(w[14], uint32_t(SHOT_ARMS_AIM));
-  Vec3 front = rig.parts[r.pelvis].nowTurn * r.front;
-  shot.gut = (part.role == ROLE_PELVIS || part.role == ROLE_SPINE) && shot.from.Dot(front) > FRONT_SHOT;
+  float ahead = shot.from.Dot(frontAs(rig, Pose::Loose));
+  shot.gut = (part.role == ROLE_PELVIS || part.role == ROLE_SPINE) && ahead > rig.tuned[TUNE_SHOT_FRONT_SHOT];
   shot.hand = woundHand(rig, struck, point);
-  // The ground lends the body its turn through a foot on it; in the air, the bullet's own push
-  // alone turns it.
-  float most = rig.tuned[TUNE_SHOT_SPIN_MOST];
-  float spin = shot.spin > 0 && footDown(rig, up) ? SPIN_FOOTED * rig.tuned[TUNE_SHOT_SPIN_GAIN] * shot.spin * spinOf(rig, point, impulse, up) : 0.0f;
+  // A bone stops it harder than flesh (`bullet.bone`): its muscles' jerk the more, its wound the
+  // less — its push and the turn it gives are the bullet's own, whatever stops it.
+  float bone = bony(part.role) ? rig.tuned[TUNE_BULLET_BONE] : 1.0f;
+  shot.snap *= bone;
+  woundBy(rig, before, struck, bone);
+  // Startled (`bullet.flinch`), it flinches from where the bullet came as `act('flinch')` does, that
+  // strongly: its guard up toward it, its trunk bent away, its knees dipped, over `flinch.time`.
+  if (float startle = rig.tuned[TUNE_BULLET_FLINCH]; startle > 0) {
+    Act flinch;
+    flinch.flags = ACT_FLAG_ON | ACT_FLAG_POINT;
+    flinch.at = point + shot.from * SHOOTER_FAR;
+    flinch.weight = startle;
+    startAct(rig, ACT_FLINCH, flinch);
+  }
+  // Standing, the ground lends the body its turn through a foot on it — its stance turns, its holds
+  // carry it round (`shotStep`); off its feet — falling, kneeling, lying, in the air —, the bullet's
+  // own push alone turns it, and a foot that meets the ground, by its own friction.
+  float most = rig.tuned[TUNE_SHOT_SPIN_MOST], lent = rig.tuned[TUNE_SHOT_SPIN_FOOTED] * rig.tuned[TUNE_SHOT_SPIN_GAIN];
+  bool stands = shot.spin > 0 && r.phase == Phase::Standing && footDown(rig, up);
+  float spin = stands ? lent * shot.spin * spinOf(rig, point, impulse, up) : 0.0f;
   shot.spinLeft = Clamp(spin, -most, most);
   noteRagdollHit(part.slot, impulse);
   wakeRig(rig);
+}
+
+float woundLeft(const Rig &rig, const Shot &shot) {
+  return shot.woundTime >= 0 && shot.wounded ? woundAt(rig, shot.woundTime) : 0.0f;
+}
+
+void woundOnStump(Rig &rig) {
+  Shot &shot = rig.reflexes.shot;
+  if (shot.time < 0 || !rig.parts[size_t(shot.part)].torn) return;
+  // The first part torn off on the way up from the wound — the root is never torn —, and the one it
+  // hung from: the joint between them, where both stood at the tear, is the stump's wound.
+  int cut = shot.part;
+  while (rig.parts[size_t(rig.parts[size_t(cut)].parent)].torn) cut = rig.parts[size_t(cut)].parent;
+  const RagdollPartState &off = rig.parts[size_t(cut)], &stump = rig.parts[size_t(off.parent)];
+  Vec3 at = nowAt(off, off.joint);
+  shot.part = off.parent;
+  shot.twitchFrom = stump.parent < 0 ? spineFrom(rig, shot.part) : shot.part;
+  shot.wound = stump.nowTurn.Conjugated() * (at - stump.now);
+  shot.hand = woundHand(rig, shot.part, at);
 }
 
 void shotStep(Rig &rig, float dt) {
@@ -504,29 +525,32 @@ void shotStep(Rig &rig, float dt) {
   float spinTime = rig.tuned[TUNE_SHOT_SPIN_TIME];
   bool standing = r.phase == Phase::Standing;
   // Standing, the spin given, its stance turns back to the animation's heading no faster than a
-  // body turns on its feet (`shot.turnBack`); off its feet, no stance is turned.
-  if (!standing) shot.turned = 0;
+  // body turns on its feet (`shot.turnBack`); off its feet, no stance is turned and nothing lends it
+  // more.
+  if (!standing) shot.turned = shot.spinLeft = 0;
   else if (shot.time > SPIN_OVER * spinTime) {
     float back = rig.tuned[TUNE_SHOT_TURN_BACK] * dt;
     shot.spinLeft = 0;
     shot.turned -= Clamp(shot.turned, -back, back);
   }
+  // Standing, its holds would take a turn of its bodies back within a twentieth of a second: its
+  // stance turns about its pelvis (`aimTrunk`), its balance on or off, as fast as the spin still to
+  // give, its head and arms posed within it, its planted feet where they stand, and the holds carry
+  // the body round.
   if (shot.spinLeft != 0) {
-    float give = shot.spinLeft * std::min(1.0f, dt / spinTime);
-    // Standing, its holds would take a turn of its bodies back within a twentieth of a second: its
-    // stance turns about its pelvis (`aimTrunk`), its balance on or off, as fast as the spin still to
-    // give, its head and arms posed within it, its planted feet where they stand, and the holds
-    // carry the body round.
-    if (standing) shot.turned += shot.spinLeft * dt;
-    else spinBody(rig, give, upward());
+    float give = shot.spinLeft * stepShare(spinTime, dt);
+    shot.turned += shot.spinLeft * dt;
     shot.spinLeft = std::abs(shot.spinLeft - give) < 1e-3f ? 0.0f : shot.spinLeft - give;
   }
+  // Doubling over: it comes over `shot.gutsOnset`, fades over the last `shot.gutsFade` of its
+  // time, and sinks the pelvis `shot.gutsSink` of a leg at guts 1.
   float span = rig.tuned[TUNE_SHOT_GUTS_TIME];
   if (shot.gut && shot.guts > 0 && shot.time < span) {
-    float fade = 1 - smooth((shot.time - (1 - GUTS_FADE) * span) / (GUTS_FADE * span));
-    float bent = shot.guts * smooth(shot.time / GUTS_ONSET) * fade;
+    float fading = rig.tuned[TUNE_SHOT_GUTS_FADE];
+    float fade = 1 - smooth((shot.time - (1 - fading) * span) / (fading * span));
+    float bent = shot.guts * smooth(shot.time / rig.tuned[TUNE_SHOT_GUTS_ONSET]) * fade;
     r.fold = rig.tuned[TUNE_SHOT_GUTS_BEND] * bent;
-    r.crouch = GUTS_SINK * (r.legs[0].upper + r.legs[0].lower) * bent;
+    r.crouch = rig.tuned[TUNE_SHOT_GUTS_SINK] * (r.legs[0].upper + r.legs[0].lower) * bent;
   }
   // Its knees give once it has stood long enough, if its balance was not lost before.
   if (shot.knees > 0 && shot.kneel < 0 && !shot.knelt && r.phase == Phase::Standing && shot.time >= rig.tuned[TUNE_SHOT_KNEES_AFTER])
@@ -546,7 +570,7 @@ void poseShot(Rig &rig, float dt, Pose pose) {
   float since = shot.time - reactionOf(rig);
   // Where the wound is aimed, standing: what the hand reaches for is where the body is going.
   const RagdollPartState &struck = rig.parts[shot.part];
-  Vec3 wound = pose == Pose::Aimed ? aimedAt(struck, shot.wound) : nowAt(struck, shot.wound);
+  Vec3 wound = posedAt(struck, shot.wound, pose);
   // From the body's reaction on, the head turns as the shot's look asks; till then it keeps to the
   // page's look (`poseTargets`).
   if (shot.look > 0 && r.head >= 0 && since >= 0) lookShot(rig, wound, since, dt, pose);
@@ -554,7 +578,7 @@ void poseShot(Rig &rig, float dt, Pose pose) {
   if (pose == Pose::Loose && r.fold > 0) foldSpine(rig, up);
   float weight = armsWeight(rig, since, pose);
   if (weight <= 0) return;
-  if (shot.arms == SHOT_ARMS_WINDMILL) return windmillArms(rig, weight, dt, pose);
+  if (shot.arms == SHOT_ARMS_WINDMILL) return windmillArms(rig, weight, dt, pose, up);
   if (shot.arms == SHOT_ARMS_BRACE) return armsOut(rig, weight, up, pose);
   if (shot.arms != SHOT_ARMS_WOUND || shot.hand < 0) return;
   // A hand on the wound; both on a belly's.
@@ -575,7 +599,7 @@ bool beginKneel(Rig &rig) {
     return false;
   }
   shot.kneelFront = flat(rig.parts[r.pelvis].nowTurn * r.front, up).NormalizedOr(Vec3::sAxisZ());
-  shot.ground = groundUnder(rig, up);
+  shot.ground = groundUnder(rig, up, shot.under);
   shot.kneel = 0;
   shot.held = -1;
   return true;
@@ -585,37 +609,45 @@ bool kneel(Rig &rig, float dt) {
   Reflexes &r = rig.reflexes;
   Shot &shot = r.shot;
   if (shot.kneel < 0) return false;
-  // Let go of — limp, or taken back by the animation —, it kneels no more.
-  if (rig.mode != RAGDOLL_ACTIVE) return (endKneel(r), false);
+  // Let go of — limp, or taken back by the animation —, or a leg torn off under it
+  // (`ragdollTear.cpp`), it kneels no more: on one leg it falls on.
+  if (rig.mode != RAGDOLL_ACTIVE || !twoLegs(rig)) return (endKneel(r), false);
   shot.kneel += dt;
   if (shot.held >= 0) shot.held += dt;
   Vec3 up = upward(), front = shot.kneelFront, trunk = trunkWay(rig);
   float folding = rig.tuned[TUNE_SHOT_KNEEL_FOLD], stay = rig.tuned[TUNE_SHOT_KNEEL_TIME] * shot.knees;
-  // It falls on once its trunk has tipped too far to hold, or its knees never came down, or it
-  // has lain limp on them long enough.
-  bool late = shot.held < 0 ? shot.kneel > folding + KNEEL_LATE : shot.held > stay + KNEEL_LATE;
-  if (late || trunk.Dot(up) < KNEEL_TILT) return (endKneel(r), false);
+  // It falls on once its trunk has tipped past `shot.kneelTilt` (a cosine) to hold, or its knees
+  // never came down, or it has lain limp on them long enough: `shot.kneelLate` past each.
+  float late = rig.tuned[TUNE_SHOT_KNEEL_LATE];
+  bool over = shot.held < 0 ? shot.kneel > folding + late : shot.held > stay + late;
+  if (over || trunk.Dot(up) < rig.tuned[TUNE_SHOT_KNEEL_TILT]) return (endKneel(r), false);
   // Its time on its knees up, it goes limp there and tips over.
   if (shot.held > stay) {
     for (RagdollPartState &part : rig.parts) part.driveMuscle = 0;
     shot.limp = true;
     return true;
   }
-  // Its hips hold its trunk up, stooped — the more as a gut shot folds it —; through its time
-  // there it sags forward. Its muscles hold it firm till they let go: weaker, the springs of its
-  // knees, hips and spine would buckle under the body they carry.
+  // Its hips hold its trunk up, stooped — the more as a gut shot folds it, its trunk's line from
+  // pelvis to chest turned by `shot.foldSeen` of the fold, the spine bending along its length —;
+  // through its time there it sags forward, `shot.kneelSag` at least as it ends. Its muscles hold
+  // it firm till they let go, as stiff as the world's step resolves a joint's spring
+  // (`shot.kneelTone`): a spring's rate is over the two parts it joins alone, and on its knees a
+  // knee, a hip and the spine carry the whole body above them — weaker, they would buckle.
   float spent = shot.held > 0 && stay > 0 ? shot.held / stay : 0.0f, stoop = rig.tuned[TUNE_SHOT_KNEEL_STOOP];
-  stoop += (std::max(2 * stoop, KNEEL_SAG) - stoop) * spent + FOLD_SEEN * r.fold;
+  stoop += (std::max(2 * stoop, rig.tuned[TUNE_SHOT_KNEEL_SAG]) - stoop) * spent + rig.tuned[TUNE_SHOT_FOLD_SEEN] * r.fold;
   Vec3 lean = up * std::cos(stoop) + front * std::sin(stoop);
-  float back = foldLegs(rig, smooth(shot.kneel / folding), Quat::sFromTo(trunk, lean), front, up, KNEEL_TONE);
+  float firm = rig.tuned[TUNE_SHOT_KNEEL_TONE] / world().fixedStep;
+  float back = foldLegs(rig, smooth(shot.kneel / folding), Quat::sFromTo(trunk, lean), front, up, firm);
   for (RagdollPartState &part : rig.parts)
-    if (part.role <= ROLE_HEAD) part.driveMuscle = std::max(part.driveMuscle, part.muscle * KNEEL_TONE);
+    if (part.role <= ROLE_HEAD) tone(part, firm);
   // The ground pushes through what bears on it.
-  if (bears(rig, shot.ground, up)) pushHips(rig, back, front, up, dt);
-  // Landed: both knees down, its drop over.
+  if (bears(rig, shot.ground, up)) pushHips(rig, back, front, up);
+  // Landed: both knees down — within `shot.kneelKnee` shin radii of the ground —, its pelvis
+  // slower than `shot.kneelLanded` along up: its drop over.
   const RagdollPartState &left = rig.parts[r.legs[0].thigh], &right = rig.parts[r.legs[1].thigh];
   float knee = std::max(nowAt(left, left.tip).Dot(up), nowAt(right, right.tip).Dot(up)) - shot.ground;
-  if (shot.held < 0 && knee < KNEEL_KNEE * rig.parts[r.legs[0].calf].radius && std::abs(rig.parts[r.pelvis].speed.Dot(up)) < KNEEL_LANDED) {
+  float near = rig.tuned[TUNE_SHOT_KNEEL_KNEE] * rig.parts[r.legs[0].calf].radius;
+  if (shot.held < 0 && knee < near && std::abs(rig.parts[r.pelvis].speed.Dot(up)) < rig.tuned[TUNE_SHOT_KNEEL_LANDED]) {
     shot.held = 0;
     r.bits |= RAGDOLL_STATUS_KNEELING;
   }

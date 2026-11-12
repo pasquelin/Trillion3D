@@ -97,7 +97,7 @@ const COUNTS = {
   ...atTable('RAGDOLL_AT_', ragdoll.RAGDOLL_PART_AT),
   RAGDOLL_DRIVE_WORDS: ragdoll.RAGDOLL_DRIVE_WORDS,
   ...atTable('RAGDOLL_REFLEX_', ragdoll.RAGDOLL_REFLEX),
-  RAGDOLL_DAMPING: ragdoll.RAGDOLL_DAMPING,
+  RAGDOLL_DAMPING: ragdoll.RAGDOLL_DAMPING_AT,
   RAGDOLL_DRIVE_PART_WORDS: ragdoll.RAGDOLL_DRIVE_PART_WORDS,
   RAGDOLL_POSE_WORDS: ragdoll.RAGDOLL_POSE_WORDS,
   PART_POSE_WORDS: ragdoll.PART_POSE_WORDS,
@@ -109,6 +109,8 @@ const COUNTS = {
   RAGDOLL_LIMITS_WORDS: ragdoll.RAGDOLL_LIMITS_WORDS,
   RAGDOLL_LIMITS_PART_WORDS: ragdoll.RAGDOLL_LIMITS_PART_WORDS,
   RAGDOLL_ACT_WORDS: ragdoll.RAGDOLL_ACT_WORDS,
+  RAGDOLL_JOINT_POSE_WORDS: ragdoll.RAGDOLL_JOINT_POSE_WORDS,
+  RAGDOLL_COLLISION_WORDS: ragdoll.RAGDOLL_COLLISION_WORDS,
 }
 
 /** A tuning value's name in the module: `TUNE_`, its group and its name in capitals. */
@@ -175,6 +177,9 @@ enum RagdollTarget : uint32_t { ${named(ragdoll.RAGDOLL_TARGET, 'RAGDOLL_TARGET_
 enum RagdollHand : uint32_t { ${named(ragdoll.RAGDOLL_HAND, 'RAGDOLL_HAND_').join(', ')} };
 enum RagdollShotArms : uint32_t { ${named(ragdoll.RAGDOLL_SHOT_ARMS, 'SHOT_ARMS_').join(', ')} };
 
+/// The bits of a RAGDOLL_COLLISION's flags (ragdollLayout.ts RAGDOLL_COLLISION_FLAG).
+enum RagdollCollisionFlag : uint32_t { ${named(ragdoll.RAGDOLL_COLLISION_FLAG, 'RAGDOLL_COLLISION_').join(', ')} };
+
 /// What a ragdoll is asked to do beyond its reflexes (ragdollLayout.ts RAGDOLL_ACT), by number,
 /// and the bits of an act's flags (RAGDOLL_ACT_FLAG).
 enum RagdollAct : uint32_t { ${named(ragdoll.RAGDOLL_ACT, 'ACT_').join(', ')}, ACT_COUNT };
@@ -186,7 +191,8 @@ enum RagdollActFlag : uint32_t { ${named(ragdoll.RAGDOLL_ACT_FLAG, 'ACT_FLAG_').
 enum RagdollTune : uint32_t { ${TUNES.join(', ')}, TUNE_COUNT };
 constexpr float TUNE_DEFAULT[TUNE_COUNT] = { ${TUNE_DEFAULTS.join(', ')} };
 
-/// Event types: a pair of bodies started touching, or stopped (layout.ts EVENT).
+/// Event types: a pair of bodies started touching, or stopped; a pair that passes through each
+/// other started overlapping; a ragdoll's part struck by a body (layout.ts EVENT).
 enum EventType : uint32_t { ${named(layout.EVENT, 'EVENT_').join(', ')} };
 
 /// Set on a pose record's index word when the body fell asleep during the step (layout.ts).
@@ -226,10 +232,6 @@ constexpr float STANDARD_GRAVITY = ${float(GRAVITY_PRESETS.earth)}f;
 /// step (soft.ts SOFT_MAX_SWELL, SOFT_SUBSTEPS, \`heldPressure\`).
 constexpr float SOFT_MAX_SWELL = ${float(SOFT_MAX_SWELL)}f;
 constexpr uint32_t SOFT_SUBSTEPS = ${SOFT_SUBSTEPS};
-/// Metres a ragdoll's root target is carried — by one pose, or from the ragdoll it is made again
-/// after — past which its bodies are put on the animation at once (ragdollLayout.ts
-/// RAGDOLL_TELEPORT).
-constexpr float RAGDOLL_TELEPORT = ${float(ragdoll.RAGDOLL_TELEPORT)}f;
 
 }  // namespace trillion
 `

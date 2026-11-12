@@ -48,6 +48,7 @@ import { physicsCookRulesRust } from './shared-rules/physicsCook.ts'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { pageEncoderAbiTs, pageFormatTs, runtimeCutAbiTs } from './shared-rules/pageFormat.ts'
 import { ragdollAbiRust } from './shared-rules/ragdoll.ts'
+import { ragdollTuningDocsTs } from './shared-rules/ragdollTuningDocs.ts'
 import { rayTracingAbiRust } from './shared-rules/rayTracing.ts'
 import { waveModelHeader, waveTermsWgsl } from './shared-rules/waves.ts'
 
@@ -95,6 +96,7 @@ const outputs: Record<string, () => string> = {
   'packages/sdk-browser/src/session/host/familyLoadFailedId.ts': familyLoadFailedId,
   'packages/sdk-core/src/llm/materialNodeDescriptions.ts': materialNodeDescriptionsTs,
   'packages/sdk-core/src/llm/objectDefaultsSchema.ts': objectDefaultsTs,
+  'packages/sdk-core/src/llm/ragdollTuningDocs.ts': ragdollTuningDocsTs,
   'packages/sdk-core/src/world/fields/fieldTables.ts': fieldTablesTs,
   'packages/sdk-core/src/world/fields/worldOptionTables.ts': worldOptionTablesTs,
 }

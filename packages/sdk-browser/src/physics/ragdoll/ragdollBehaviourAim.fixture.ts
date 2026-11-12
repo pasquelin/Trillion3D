@@ -8,37 +8,35 @@ import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ra
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
   angleOf,
   block,
   centreOf,
-  made,
   minus,
-  personJoints,
   pointOf,
   STEP,
   tipOf,
   turnAbout,
   UP,
-  withHands,
+  withPerson,
 } from './ragdollBehaviour.fixture.ts'
 import {
   DEG,
   jointOf,
-  massCentreOf,
   placed,
   rankOf,
-  reader,
   tuned,
   turnBetween,
   type BodyPose,
 } from './ragdollBehaviourBody.fixture.ts'
+import { SETTLE } from './ragdollBehaviourBodies.fixture.ts'
+import { massOf } from './ragdollBehaviourObjects.fixture.ts'
+import { standingBody } from './ragdollBehaviourShot.fixture.ts'
+import { massCentre } from './ragdollReflexes.fixture.ts'
 
-/** How far the points are from the eyes, m; seconds it aims; frames it stands first. */
+/** How far the points are from the eyes, m; seconds it aims. */
 export const FAR = 5
 const AIM = 3
-const SETTLE = 30
 export const SPEED = tuned('aim.speed')
 /** Seconds the arm's sweep takes to come up to its speed and to slow from it (`aim.rise`), and
  *  seconds after it the aim is held to be there: a hold's own lag. */
@@ -102,13 +100,8 @@ export const settledAfter = (sweep: number) => Math.round((sweep / SPEED + RISE 
 /** The humanoid with a person's joints and hands standing on its balance `SETTLE` frames: its
  *  world, ragdoll and reader, and the meshes the reader follows. */
 export async function aimBody() {
-  const world = await ragdollWorld()
-  const { ragdoll, id } = made(world, [0, 0, 0], { asset: (a) => withHands(personJoints(a)) })
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
   const meshes: Mesh[] = []
-  const run = reader(world, id, meshes)
-  run.run(SETTLE)
+  const { world, ragdoll, run } = await standingBody({ asset: withPerson, meshes, settle: SETTLE })
   return { world, ragdoll, run, meshes }
 }
 export type AimBody = Awaited<ReturnType<typeof aimBody>>
@@ -166,10 +159,10 @@ export async function aiming(way: Vector3, gun: Gun | null = null, drift = 0, si
   ]
   const [shoulder, forearm] = [rankOf(ragdoll, 'upperArm', 1), rankOf(ragdoll, 'lowerArm', 1)]
   const held = gun && armed(body, 1, gun)
-  const mass = ragdoll.asset.parts.reduce((sum, part) => sum + part.mass, 0)
+  const mass = massOf(ragdoll)
   const centre = () => {
     const pose = held === null ? undefined : run.poses[held]
-    const sum = massCentreOf(ragdoll).multiplyScalar(mass)
+    const sum = massCentre(ragdoll).multiplyScalar(mass)
     if (!gun || !pose) return sum.multiplyScalar(1 / mass)
     return sum.addScaledVector(pose.position, gun.mass).multiplyScalar(1 / (mass + gun.mass))
   }
@@ -198,7 +191,7 @@ export async function aiming(way: Vector3, gun: Gun | null = null, drift = 0, si
       bend: angleOf(minus(wrist, jointOf(ragdoll, forearm)), minus(tip, wrist)),
       sweep: angleOf(now, before) / STEP,
       out: wrist.distanceTo(jointOf(ragdoll, shoulder)),
-      spin: turnBetween(turn, ragdoll.parts[hand].quaternion) / STEP,
+      spin: turnBetween(turn.elements, ragdoll.parts[hand].quaternion.elements) / STEP,
       drift: Math.hypot(moved.x, moved.z),
     }
     const pose = held === null ? undefined : run.poses[held]
@@ -225,8 +218,7 @@ const WATCHED = 60
 export function restCost({ world, run }: Pick<AimBody, 'world' | 'run'>) {
   const reflexes = world.jolt.raw.exports.jolt_reflex_visits as () => number,
     drives = world.jolt.raw.exports.jolt_drive_visits as () => number
-  for (let f = 0; f < Math.round(REST_WITHIN / STEP) && !run.has(S.asleep); f++) run.run(1)
-  const slept = run.has(S.asleep)
+  const slept = run.until(() => run.has(S.asleep), REST_WITHIN)
   const [r, d] = [reflexes(), drives()]
   run.run(WATCHED)
   return { slept, reflexes: reflexes() - r, drives: drives() - d, watched: WATCHED }

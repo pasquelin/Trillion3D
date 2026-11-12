@@ -10,21 +10,25 @@ import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { angleOf, block, minus, pointOf, STEP, tipOf, tune } from './ragdollBehaviour.fixture.ts'
-import { at, jointOf, n, rankOf, tuned } from './ragdollBehaviourBody.fixture.ts'
-import { after, BULLET, fire, shotBody, type ShotBody } from './ragdollBehaviourShot.fixture.ts'
-import { LANDS, sweepTime } from './ragdollGrip.fixture.ts'
+import { at, frames, jointOf, n, rankOf, tuned } from './ragdollBehaviourBody.fixture.ts'
+import {
+  after,
+  CHEST_FRONT,
+  CHEST_RIGHT,
+  fire,
+  FROM_BEHIND,
+  FROM_FRONT,
+  shotBody,
+  type StandingBody,
+} from './ragdollBehaviourShot.fixture.ts'
+import { GRIP_BAR, LANDS, sweepTime } from './ragdollGrip.fixture.ts'
 
 const REACTION = tuned('body.reaction')
-/** The chest's front, its right front and its back, in its bone's frame. */
-const CHEST_FRONT = [0, 0.15, -0.13]
-const CHEST_RIGHT = [0.08, 0.15, -0.1]
+/** The chest's back, in its bone's frame. */
 const CHEST_BACK = [0, 0.15, 0.12]
-/** A bullet from in front, and from behind. */
-const FROM_FRONT = [0, 0, BULLET]
-const FROM_BEHIND = [0, 0, -BULLET]
 
 /** `body`'s forearms' tips in its chest's frame now, left then right. */
-function tipsInChest(body: ShotBody) {
+function tipsInChest(body: StandingBody) {
   const { ragdoll } = body
   const chest = ragdoll.parts[rankOf(ragdoll, 'chest')]
   const turn = chest.quaternion.clone().invert()
@@ -50,20 +54,20 @@ test("arms 'wound': the hand comes to the wound and leaves it smoothly — its f
   const travel = tipOf(ragdoll, lower).distanceTo(pointOf(ragdoll, chest, CHEST_RIGHT))
   fire(body, chest, CHEST_RIGHT, FROM_FRONT, {}, 'wound')
   const tips: Vector3[] = []
-  after(body, Math.round((REACTION + HOLD + ARMS_OUT) / STEP), () =>
+  after(body, frames(REACTION + HOLD + ARMS_OUT), () =>
     tips.push(tipOf(ragdoll, lower)),
   )
   // A smooth step 3s² − 2s³ over `ARMS_IN` changes its speed by at most 6·path/ARMS_IN² a second,
   // `path` the way its tip goes as the blend brings it in — an arc, the arm swinging round to the
   // chest, longer than the straight way —: twice that in one step is the bound.
-  const [from, to] = [REACTION, REACTION + ARMS_IN + ARMS_SETTLE].map((s) => Math.round(s / STEP))
+  const [from, to] = [REACTION, REACTION + ARMS_IN + ARMS_SETTLE].map(frames)
   let path = 0
   for (let f = from; f < to; f++) path += tips[f].distanceTo(tips[f - 1])
   const bound = (2 * 6 * path * STEP) / ARMS_IN ** 2
   const speed = (f: number) => minus(tips[f], tips[f - 1]).multiplyScalar(1 / STEP)
   let worst = 0,
     when = 0
-  for (let f = Math.max(2, Math.round(REACTION / STEP)); f < tips.length; f++) {
+  for (let f = Math.max(2, frames(REACTION)); f < tips.length; f++) {
     const jump = speed(f).distanceTo(speed(f - 1))
     if (jump > worst) [worst, when] = [jump, f + 1]
   }
@@ -82,7 +86,7 @@ test("arms 'windmill': until body.reaction its arms are a bare shot's, within 2 
   fire(shot, chest, CHEST_FRONT, FROM_FRONT, {}, 'windmill')
   fire(bare, chest, CHEST_FRONT, FROM_FRONT, {})
   let most = 0
-  for (let f = 0; f < Math.round(REACTION / STEP); f++) {
+  for (let f = 0; f < frames(REACTION); f++) {
     after(shot, 1)
     after(bare, 1)
     for (const side of [-1, 1] as const) {
@@ -103,7 +107,7 @@ test("arms 'wound', shot in the back of the chest from behind: no hand goes to i
   const rest = tipsInChest(body)
   fire(body, rankOf(body.ragdoll, 'chest'), CHEST_BACK, FROM_BEHIND, {}, 'wound')
   let most = 0
-  after(body, Math.round((REACTION + BACK_WATCHED) / STEP), () => {
+  after(body, frames(REACTION + BACK_WATCHED), () => {
     for (const [s, tip] of tipsInChest(body).entries())
       most = Math.max(most, tip.distanceTo(rest[s]))
   })
@@ -119,7 +123,7 @@ test("arms 'brace', shot in the chest from in front: by body.reaction + 0.4 s bo
   const body = await shotBody()
   const { ragdoll } = body
   fire(body, rankOf(ragdoll, 'chest'), CHEST_FRONT, FROM_FRONT, {}, 'brace')
-  after(body, Math.round((REACTION + OUT_READ) / STEP))
+  after(body, frames(REACTION + OUT_READ))
   const way = new Vector3(FROM_FRONT[0], FROM_FRONT[1], FROM_FRONT[2]).normalize()
   for (const side of [-1, 1] as const) {
     const shoulder = jointOf(ragdoll, rankOf(ragdoll, 'upperArm', side))
@@ -129,8 +133,6 @@ test("arms 'brace', shot in the chest from in front: by body.reaction + 0.4 s bo
   }
 })
 
-/** The bar the right hand reaches for: 0.47 m from its shoulder, above and ahead, 3 cm thick. */
-const BAR = new Vector3(0, 1.9, -0.25)
 /** When after body.reaction the left hand is read on the wound, s, and how near it then, metres.
  *  The right hand grips the bar once its arm has swept there and landed (`sweepTime`, `LANDS`),
  *  `KNOCKED` s later at most: the bullet carries its shoulder 0.06 m back from the bar, out of its
@@ -142,21 +144,21 @@ const KNOCKED = 0.5
 test("arms 'wound', the right hand reaching for a bar as the bullet lands: it grips on time, and the left hand takes the wound", async () => {
   const body = await shotBody()
   const { ragdoll } = body
-  block(body.world, [0.4, 0.03, 0.03], BAR.toArray())
+  block(body.world, [0.4, 0.03, 0.03], GRIP_BAR.toArray())
   const shoulder = jointOf(ragdoll, rankOf(ragdoll, 'upperArm', 1))
   const tip = tipOf(ragdoll, rankOf(ragdoll, 'lowerArm', 1))
-  const by = sweepTime(angleOf(minus(tip, shoulder), minus(BAR, shoulder))) + LANDS + KNOCKED
-  ragdoll.grab(BAR, { hands: 1 })
+  const by = sweepTime(angleOf(minus(tip, shoulder), minus(GRIP_BAR, shoulder))) + LANDS + KNOCKED
+  ragdoll.grab(GRIP_BAR, { hands: 1 })
   const grabbed = body.run.frame
   after(body, 1)
   const chest = rankOf(ragdoll, 'chest')
   fire(body, chest, CHEST_RIGHT, FROM_FRONT, {}, 'wound')
-  after(body, Math.round((REACTION + WOUND_READ) / STEP))
+  after(body, frames(REACTION + WOUND_READ))
   const left = tipOf(ragdoll, rankOf(ragdoll, 'lowerArm', -1)).distanceTo(
     pointOf(ragdoll, chest, CHEST_RIGHT),
   )
   assert.ok(left <= ON_WOUND, `its left hand ${n(left)} m from the wound`)
-  after(body, Math.max(0, Math.round(by / STEP) - (body.run.frame - grabbed)))
+  after(body, Math.max(0, frames(by) - (body.run.frame - grabbed)))
   const gripped = body.run.rose.get(S.gripping)
   assert.ok(
     gripped !== undefined && (gripped - grabbed) * STEP <= by,
@@ -183,7 +185,7 @@ async function carrying(arms: 'wound' | 'none') {
   after(body, 1)
   const chest = rankOf(ragdoll, 'chest')
   fire(body, chest, CHEST_RIGHT, FROM_FRONT, {}, arms)
-  after(body, Math.round((REACTION + WOUND_READ) / STEP))
+  after(body, frames(REACTION + WOUND_READ))
   const left = tipOf(ragdoll, rankOf(ragdoll, 'lowerArm', -1)).distanceTo(
     pointOf(ragdoll, chest, CHEST_RIGHT),
   )

@@ -6,11 +6,20 @@
  * elbow's and its wrist's to its hand's tip, its height from its lowest capsule to the top of its
  * head. A leg with no foot ends at its calf's sole, an arm with no hand at its forearm's tip. A
  * limb the body lacks — no thigh with a calf, no upper arm with a forearm — is a person's share of
- * its height (`RAGDOLL_PROPORTIONS`), and a body with no head is as tall as its capsules. Once a
- * make: nothing here runs per frame.
+ * its height (`RAGDOLL_PROPORTIONS`), and a body with no head is as tall as its capsules. Where its
+ * soles stand from its root part — under it (`stand`), ahead of it along its front (`toe`) — is
+ * read from the same rest, and so are the pairs of its parts its make keeps apart (`pairsApart`).
+ * Once a make: nothing here runs per frame.
  */
 import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
-import { distanceVector3, dotVector3 } from '../../../../math/src/vector/vector.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
+import {
+  crossVector3,
+  distanceVector3,
+  dotVector3,
+  normalizeVector3OrZero,
+  subVector3,
+} from '../../../../math/src/vector/vector.ts'
 import type {
   RagdollAsset,
   RagdollPart,
@@ -18,7 +27,7 @@ import type {
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   RAGDOLL_PROPORTIONS,
-  type RagdollMeasures,
+  type RagdollBodyMeasures,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import type { Frame } from './ragdollFrames.ts'
 
@@ -34,15 +43,18 @@ interface Body {
   readonly up: ArrayLike<number>
 }
 
+/** A body's parts at rest, its up left out: what its capsules are placed by. */
+type AtRest = Pick<Body, 'parts' | 'rest' | 'scale'>
+
 /** `local`, in part `k`'s bone frame without its scale, where it stands in the rest frames. */
-function placed({ rest, scale }: Body, k: number, local: readonly number[]): Vec {
+function placed({ rest, scale }: AtRest, k: number, local: readonly number[]): Vec {
   const { p, q } = rest[k]
   rotateByQuaternion(turned, q, local[0] * scale, local[1] * scale, local[2] * scale)
   return [p[0] + turned[0], p[1] + turned[1], p[2] + turned[2]]
 }
 
 /** Part `k`'s capsule at rest: the centres of its two caps, and its radius. */
-function capsuleOf(body: Body, k: number) {
+function capsuleOf(body: AtRest, k: number) {
   const part = body.parts[k],
     centre = placed(body, k, part.center)
   rotateByQuaternion(turned, part.rotation, 0, part.halfHeight * body.scale, 0)
@@ -116,8 +128,100 @@ function armLength(body: Body, arm: readonly number[]) {
   return jointed(body, arm) + tip
 }
 
-/** The measures of `body` at rest, metres (`RagdollMeasures`). */
-export function measureBody(body: Body): RagdollMeasures {
+/** The body's front at rest, a unit way: its up across the line from its left thigh to its right
+ *  one — its upper arms', with no thighs —; `null` with neither pair. */
+function frontOf(body: Body): Vec | null {
+  const front: Vec = [0, 0, 0]
+  for (const role of ['thigh', 'upperArm'] as const) {
+    const left = body.parts.findIndex((part) => part.role === role && part.side === -1),
+      right = body.parts.findIndex((part) => part.role === role && part.side === 1)
+    if (left < 0 || right < 0) continue
+    crossVector3(front, body.up, subVector3(front, body.rest[right].p, body.rest[left].p))
+    normalizeVector3OrZero(front, front, 1e-12)
+    return front
+  }
+  return null
+}
+
+/** How far ahead of the root part's origin, along `front`, the front of the soles reaches at
+ *  rest: its feet's capsules, its calves' with no foot; 0 with neither, or no front. */
+function toeOf(body: Body, front: Vec | null) {
+  const { parts } = body
+  if (!front) return 0
+  const sole = parts.some((part) => part.role === 'foot') ? 'foot' : 'calf'
+  const from = dotVector3(body.rest[0].p, front)
+  let toe = 0
+  parts.forEach((part, k) => {
+    if (part.role !== sole) return
+    const { ends, radius } = capsuleOf(body, k)
+    toe = Math.max(toe, Math.max(dotVector3(ends[0], front), dotVector3(ends[1], front)) + radius - from)
+  })
+  return toe
+}
+
+/** Scratch of `segmentsDistance2`: the two segments' ways, and from the second's start to the
+ *  first's. */
+const way1: Vec = [0, 0, 0],
+  way2: Vec = [0, 0, 0],
+  apart: Vec = [0, 0, 0]
+/** A segment's squared length under which it is a point, m². */
+const POINT = 1e-12
+
+/** The squared distance between the segments from `p1` to `q1` and from `p2` to `q2`, m²: between
+ *  their closest points, each within its segment's ends — a segment of no length a point. */
+function segmentsDistance2(p1: Vec, q1: Vec, p2: Vec, q2: Vec) {
+  subVector3(way1, q1, p1)
+  subVector3(way2, q2, p2)
+  subVector3(apart, p1, p2)
+  const a = dotVector3(way1, way1),
+    e = dotVector3(way2, way2),
+    f = dotVector3(way2, apart),
+    c = dotVector3(way1, apart),
+    b = dotVector3(way1, way2)
+  let s = 0,
+    t = 0
+  if (a <= POINT && e > POINT) t = clamp(f / e, 0, 1)
+  else if (a > POINT && e <= POINT) s = clamp(-c / a, 0, 1)
+  else if (a > POINT) {
+    // The closest points of their lines, each brought back within its segment in turn.
+    const across = a * e - b * b
+    s = across > 0 ? clamp((b * f - c * e) / across, 0, 1) : 0
+    t = (b * s + f) / e
+    if (t < 0 || t > 1) {
+      t = clamp(t, 0, 1)
+      s = clamp((b * t - c) / a, 0, 1)
+    }
+  }
+  let sum = 0
+  for (let i = 0; i < 3; i++) {
+    const gap = p1[i] + way1[i] * s - (p2[i] + way2[i] * t)
+    sum += gap * gap
+  }
+  return sum
+}
+
+/**
+ * The pairs of `body`'s parts its make keeps from meeting each other (`Ragdoll.partsApart`), by
+ * rank, the lower first: each part and its parent, and each two whose capsules touch or overlap at
+ * rest — Jolt's `DisableParentChildCollisions` over the rest pose, as the module makes the ragdoll
+ * (`ragdoll.cpp` `settle`), to its tolerance on a pair that just touches.
+ */
+export function pairsApart(body: AtRest) {
+  const { parts } = body
+  const capsules = parts.map((_, k) => capsuleOf(body, k))
+  const pairs: [number, number][] = []
+  for (let a = 0; a < parts.length; a++)
+    for (let b = a + 1; b < parts.length; b++) {
+      const [one, other] = [capsules[a], capsules[b]]
+      const reach = one.radius + other.radius
+      const jointed = parts[b].parent === a || parts[a].parent === b
+      if (jointed || segmentsDistance2(...one.ends, ...other.ends) <= reach * reach) pairs.push([a, b])
+    }
+  return pairs
+}
+
+/** The measures of `body` at rest, metres (`RagdollBodyMeasures`). */
+export function measureBody(body: Body): RagdollBodyMeasures {
   const { parts } = body
   let top = -Infinity,
     head = -Infinity,
@@ -135,5 +239,7 @@ export function measureBody(body: Body): RagdollMeasures {
     height,
     leg: mean(legs, RAGDOLL_PROPORTIONS.leg * height),
     arm: mean(arms, RAGDOLL_PROPORTIONS.arm * height),
+    stand: dotVector3(body.rest[0].p, body.up) - low,
+    toe: toeOf(body, frontOf(body)),
   }
 }
