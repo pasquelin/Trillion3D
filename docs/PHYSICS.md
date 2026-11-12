@@ -156,11 +156,13 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
   the model for its cooked or ragdoll bodies (`contactsNamed.test.ts`) —, impulse estimate, point;
   merged in body pair key order (`contactThreads.test.ts`). A body that leaves the simulation —
   taken out of the scene, its `physics` replaced, its shape or matter changed, made again at a new
-  scale, retired asleep, refused, diverged — hears `leave` of each pair it touches at once, in the
-  call that removes its body, before it goes: impulse 0, point at the origin, the other side
-  named as it is then; the other side hears its own `leave` at the next tick, as before. Put back
-  and met again, it hears `enter` once; the session's end tells it nothing more of those pairs
-  (`budgetReopen.test.ts`). Every event of a body goes to the `physics` it was made with — the one
+  scale, retired asleep, refused, diverged — hears `leave` of each pair it touched: impulse 0,
+  point at the origin, the other side named as its body went. It is told once the work that let
+  the body go is done — at the end of that frame, at the next tick before its events, or as the
+  session ends —, never inside the scene's walk or the page's own write (a rescale), so a handler
+  may change the scene, read at the next frame, or end the session. The other side hears its own
+  `leave` at the next tick, as before. Put back and met again, it hears `leave` then `enter` once;
+  the session's end tells it nothing more of those pairs (`budgetReopen.test.ts`). Every event of a body goes to the `physics` it was made with — the one
   that heard `enter` —, whatever its mesh holds since: `physics` cleared or replaced, even in its
   own `enter` handler, those handlers hear the rest of that tick and its `leave`, and the tick and
   the frame go on whole (`contactsLeft.test.ts`).
