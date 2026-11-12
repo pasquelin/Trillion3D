@@ -37,7 +37,7 @@ const drawsSeat = (world: World, { batch, row }: Seat) =>
 const colourOf = ({ batch }: Seat) => batch.entry.material.color.getHex()
 
 test('a value written into a material others share is drawn in the image of the next frame, the mesh in every image, past the room of the cut too', async (t) => {
-  const world = engineWorld(t, undefined, BACKEND, { clock: () => 0 })
+  const world = engineWorld(t, undefined, BACKEND, { clock: new Float64Array(1) })
   const meshes = Array.from({ length: MESHES }, (_, k) => {
     const mesh = object.mesh(geometry.box(1, 1, 1), material.meshStandard({ color: GREY }))
     mesh.position.x = 2 * k

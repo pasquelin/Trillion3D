@@ -26,17 +26,18 @@ export const FRAME_MS = 16
  *  its rest asks read again is named (`rereads`, `sheet`). */
 export function dynamicOn(t: TestContext, wall = false) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  let clock = 0
-  if (wall) t.mock.method(performance, 'now', () => clock)
+  // The milliseconds the test moves, in place as a world's frames write theirs.
+  const clock = new Float64Array(1)
+  if (wall) t.mock.method(performance, 'now', () => clock[0])
   const rereads: string[] = [],
     counts = { cuts: 0 }
-  const dynamic = createWorldDynamic(undefined, counts, wall ? undefined : () => clock)
+  const dynamic = createWorldDynamic(undefined, counts, wall ? undefined : clock)
   // Each frame ends as a task does: the promises its timers settled have run before the next one —
   // unless `held`, which keeps every promise where it stands.
   const frame = async (taken = true, held = false) => {
     dynamic.upload(1 << 30, { weigh: () => 0, write: () => taken, renewed: () => false })
     dynamic.drew({})
-    clock += FRAME_MS
+    clock[0] += FRAME_MS
     t.mock.timers.tick(FRAME_MS)
     if (!held) await Promise.resolve()
   }
@@ -45,7 +46,7 @@ export function dynamicOn(t: TestContext, wall = false) {
   }
   const idle = async (ms: number) => {
     for (let spent = 0; spent < ms; spent += FRAME_MS) {
-      if (wall) clock += FRAME_MS
+      if (wall) clock[0] += FRAME_MS
       t.mock.timers.tick(FRAME_MS)
       await Promise.resolve()
     }

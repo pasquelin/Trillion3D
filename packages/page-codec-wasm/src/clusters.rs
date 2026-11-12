@@ -5,7 +5,9 @@
 //! graph (`partition_triangles`, by `partition.rs`): two triangles that run one edge between the
 //! same two positions in opposite directions share it, at a heavy cost, and a triangle of a small
 //! island also links its nearest triangles of other islands, at a cost of one, so the parts stay
-//! compact across the gaps of a mesh in pieces. Parts of `max - 4` to `max` triangles, each a
+//! compact across the gaps of a mesh in pieces; a source's triangle of no area, two corners on one
+//! position, shares no edge (`links.rs`) and is kept, its part reached by those links alone, its
+//! corners written in place later free to spread it. Parts of `max - 4` to `max` triangles, each a
 //! patch of the surface whatever the index order, its triangles in the partition's order. The
 //! vertex cap is no part of that cut: at encode, every cluster's triangles are laid in strips
 //! (`strip.rs`), and a cluster whose strips name more vertices than the cap is halved there.
@@ -95,9 +97,9 @@ pub fn cluster(positions: &[f32], indices: &[u32], caps: Caps, keep_order: bool)
 /// (`Partitioner`), each part's triangles in the partition's order, the parts in that order. A
 /// triangle is joined, at `SHARED_EDGE_COST`, to the triangle of each edge linked to one of its
 /// edges in order (`links.rs`, the way `linking` names): edges that run between the same two
-/// positions in opposite directions; a triangle of a small island links its nearest triangles of
-/// other islands at `LOCALITY_COST` (`Partitioner::locality_links`, by the centres of the
-/// triangles within `bounds`). The halves of a large cut run on `fork`. A re-split of at most
+/// positions in opposite directions, none for a source's triangle of no area; a triangle of a
+/// small island links its nearest triangles of other islands at `LOCALITY_COST`
+/// (`Partitioner::locality_links`, by the centres of the triangles within `bounds`). The halves of a large cut run on `fork`. A re-split of at most
 /// `max` triangles is one part as it is; a source's, however small, is one part in the Morton
 /// order of its triangles' centres, ties by rank.
 ///

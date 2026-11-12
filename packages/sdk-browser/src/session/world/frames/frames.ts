@@ -98,11 +98,12 @@ export function createWorldFrames(why?: WhyRecord, fixedStep?: number) {
      *  (`MeasuredWorldOptions.realClock`): it runs on while the world's clock is paused. 0 before
      *  the first step. Read only, in place; written at each step (`FramesState.lived`). */
     real: state.lived,
-    /** The milliseconds a world's waits for stillness read (`quietNow`): on a fixed time step, its
-     *  real ones (`real`), whatever its clock's pause and dilation — two runs of one sequence of
-     *  frames take the same things as still at the same frames, a paused world's included —; none,
-     *  the wall clock, for a world on it. */
-    quietClock: fixedStep === undefined ? undefined : () => state.lived[0] * 1000,
+    /** The milliseconds a world's waits for stillness read (`quietNow`), in its slot `[0]`: on a
+     *  fixed time step, its real ones (`real`), whatever its clock's pause and dilation — two runs of
+     *  one sequence of frames take the same things as still at the same frames, a paused world's
+     *  included —; none, the wall clock, for a world on it. Read only, in place, every frame
+     *  (`assemblies/`); written at each step (`FramesState.quiet`). */
+    quietClock: fixedStep === undefined ? undefined : state.quiet,
     /**
      * Adds a function to run after every drawn frame.
      * @param hook - The function to run; it gets the frame's time and metrics.
@@ -136,6 +137,10 @@ type FramesState = {
   /** The real seconds every step integrated so far, in its slot `[0]`
    *  (`createWorldFrames().real`). */
   lived: Float64Array
+  /** Those real seconds in milliseconds, in its slot `[0]`, on a fixed time step alone
+   *  (`createWorldFrames().quietClock`): what the waits for stillness read every frame, in place
+   *  as `time` is read. */
+  quiet: Float64Array
   /** The world's time at those real seconds, in its slot `[0]` (`createWorldFrames().clock`):
    *  written by `advance` as the steps live them (`WorldClock._worldTime`), the one place it moves —
    *  a pause, a resume or a dilation starts from the time the clock reads then (`WorldClock`), so
@@ -190,6 +195,7 @@ function framesState(why: WhyRecord | undefined, fixedStep: number | undefined) 
     early: new Set(),
     grid: createFrameGrid(),
     lived: new Float64Array(1),
+    quiet: new Float64Array(1),
     time: new Float64Array(1),
     mapped: new Float64Array(1),
     handed: { box: null, value: Number.NaN },
@@ -228,7 +234,10 @@ function advance(state: FramesState) {
   steps.real = seconds
   // On a fixed time step, the steps taken times the step: a count, never a sum that drifts.
   if (state.fixedStep === undefined) lived[0] += seconds
-  else if (seconds > 0) lived[0] = (++state.fixedSteps * state.fixedStep) / 1000
+  else if (seconds > 0) {
+    lived[0] = (++state.fixedSteps * state.fixedStep) / 1000
+    state.quiet[0] = lived[0] * 1000
+  }
   state.clock._worldSeconds(mapped, STEP)
   steps.world += mapped[STEP]
   time[0] = lived[0]

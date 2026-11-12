@@ -10,6 +10,8 @@ import { createWorldDynamic } from './dynamic.ts'
 import type { Cut } from '../cuts.ts'
 import { dynamicWorld } from './dynamic.fixture.ts'
 import { memoryCutStore, withCutStore } from '../../../geometry/runtime/cutStore.fixture.ts'
+import { Box3 } from '../../../../../sdk-core/src/world/math/box3.ts'
+import { Vector3 } from '../../../../../sdk-core/src/world/math/vector3.ts'
 
 test('a geometry rewritten 300 frames is never cut again nor reopened, and uploads its changed bytes alone', async () => {
   const world = dynamicWorld()
@@ -222,3 +224,33 @@ test('vertices that leave the held box serve the same pages in a larger one, not
   assert.ok(grown.dynamic!.box[5] >= 40, 'in a box that holds the vertex')
   assert.equal(grown.dynamic!.cut, made[0].dynamic!.cut, 'the same pages')
 })
+
+// A geometry added before its page wrote its lists, every vertex at one point: its triangles have
+// no area, and their cut — once never back, each of their edges linked to every other (#1286) —
+// holds them by their rank alone. The rewrite that spreads them, within the box the page declared
+// or past its own, cuts them anew where they lie, once; both cuts draw every triangle.
+for (const declared of [false, true]) {
+  const within = declared ? ', within the box it declares' : ''
+  test(`a dynamic geometry added at one point is cut anew once written${within}`, async () => {
+    const counts = { cuts: 0 }
+    const plane = geometry.plane(1, 1, 12, 12)
+    if (declared) plane.maxBounds = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1))
+    const position = plane.attributes.position
+    const written = Float32Array.from(position.array)
+    position.array.fill(0)
+    const read = reader(createWorldDynamic(undefined, counts), plane)
+    const collapsed = (await read())!
+    position.array.set(written)
+    position.needsUpdate = true
+    const spread = (await read())!
+    assert.equal(counts.cuts, 2, 'cut at first sight, then once spread')
+    assert.notEqual(spread.dynamic!.cut, collapsed.dynamic!.cut, 'pages of its own')
+    // A page counts its triangles' corners, three a triangle.
+    const drawn = (cut: Cut) =>
+      cut.dynamic!.cut.pages.reduce((sum, page) => sum + page.count / 3, 0)
+    assert.deepEqual([drawn(collapsed), drawn(spread)], [288, 288], 'every triangle, both times')
+    rewrite(plane, 5, 0.01)
+    assert.equal(await read(), spread, 'read in place since: cut no more')
+    assert.equal(counts.cuts, 2)
+  })
+}

@@ -2,8 +2,9 @@
 // once by name and left out, the rest growing on, no frame throwing — any other throw thrown on, no
 // variety told left out —; a new density, a drop and a dispose let every copy go at once, those
 // standing and the outgrown ones waiting, each destroyed once, copies the page destroyed itself
-// never again and never counted — their piece grown again made anew, never written into them —; a
-// variety of no reach or no density has no piece.
+// never again and never counted — their piece grown again made anew, never written into them, the
+// outgrown ones waiting for them let go at once —; a variety of no reach or no density has no
+// piece.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadedModel, meshLinks } from '../../session/world/models/models.fixture.ts'
@@ -166,6 +167,14 @@ test('a new density lets the waiting copies go at once with the standing ones, t
     (node.children as ModelInstances[]).map((copies) => copies.count),
     [16, 16],
   )
+})
+
+test('outgrown copies whose successors the page destroyed itself are let go at the next frame, never waited for', () => {
+  const { field, frame } = waiting()
+  const [{ piece, copies: old }] = field.leaving
+  piece.grown!.destroy()
+  frame()
+  assert.deepEqual([old._alive, field.leaving.length], [false, 0], 'no frame of 120 waited')
 })
 
 test('a variety of no end cull distance or no density has no piece, and grows nothing', () => {

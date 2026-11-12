@@ -33,9 +33,10 @@ export type Parts = AssemblyHooks & {
   writeOwner: (owner: Mesh) => void
   hold: (cut: Cut, held: boolean) => void
   release: (cut: Cut) => void
-  /** The world's clock, in milliseconds, for a world on a fixed time step (`WorldOptions.fixedTimeStep`,
-   *  `frames/frames.ts`): what the assemblies wait on; unset, the wall clock. */
-  clock?: () => number
+  /** The world's clock, in milliseconds in its slot `[0]`, for a world on a fixed time step
+   *  (`WorldOptions.fixedTimeStep`, `frames/frames.ts`): what the assemblies wait on, read in place
+   *  every frame; unset, the wall clock. */
+  clock?: Float64Array
 }
 
 /** What the assemblies hold: the groups and their placements, the merged meshes, and what waits;
