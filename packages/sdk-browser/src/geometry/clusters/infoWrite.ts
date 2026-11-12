@@ -15,6 +15,7 @@ import {
   FLAG_MASK,
 } from '../../visibility/types.ts'
 import { displacementProgramOf } from '../../materials/graph/displacementProgram.ts'
+import { rasterClocksOf } from '../../materials/graph/graphRasters.ts'
 import {
   displacementRange,
   displacementReach,
@@ -44,9 +45,10 @@ export type InfoResources = MaterialLayers & {
   materialTable: Pick<MaterialTable, 'surface'>
 }
 
-/** What a record write hands back: the words, which the next write overwrites, and the resolve
- *  class the cluster wears. */
-export type InfoWritten = { words: Uint32Array; classKey: number }
+/** What a record write hands back: the words, which the next write overwrites, the resolve class
+ *  the cluster wears, and the clocks its surface's raster outputs read (`rasterClocksOf`): what its
+ *  shadow moves with. */
+export type InfoWritten = { words: Uint32Array; classKey: number; clocks: number }
 
 /**
  * The writer of cluster records (`../dag/info/clusterInfoLayout.ts`): the words of one cluster
@@ -60,7 +62,7 @@ export function createInfoWriter(resources: InfoResources) {
     words = new Uint32Array(CLUSTER_INFO_WORDS),
     floats = new Float32Array(words.buffer)
   const at = CLUSTER_INFO.at
-  const written: InfoWritten = { words, classKey: 0 }
+  const written: InfoWritten = { words, classKey: 0, clocks: 0 }
   return (rec: PageRec, offsetWords: number): InfoWritten => {
     const indexCount = rowIndexCount(rec),
       mat = rec.material,
@@ -104,6 +106,7 @@ export function createInfoWriter(resources: InfoResources) {
       floats[at.displacementFadeOut] = fadeOutPixels(displaced)
     }
     written.classKey = maps.classKey
+    written.clocks = rasterClocksOf(surface.row.graph)
     return written
   }
 }

@@ -1,8 +1,7 @@
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { landedSoFar } from '../../../surfaceCache/surfacesChanged.ts'
-import { clockMoves, clocksReadBy } from '../../../../materials/graph/clocks.ts'
-import type { GraphRasters } from '../../../../materials/graph/graphRasters.ts'
-import type { RasterProgram } from '../../../../materials/graph/outputProgram.ts'
+import { clockMoves } from '../../../../materials/graph/clocks.ts'
+import { presentClassKeys, type PresentClasses } from '../../../../gpu/core/presentClasses.ts'
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import type { VsmCacheManager } from '../cacheManager.ts'
 
@@ -11,22 +10,14 @@ import type { VsmCacheManager } from '../cacheManager.ts'
 const shared = [0, 0, 0, 0, 0]
 const own: number[] = []
 
-/** The clocks each set of graph outputs reads (`castersClocks`), taken once a set. */
-const clocksOf = new WeakMap<GraphRasters, number>()
-const usesOf = (program: RasterProgram) => program.uses
-
-/** The clocks (`timeReadOf`) the graph outputs the shadow rasters are made from read — the session's
- *  `WebgpuVisState.rasters`, every module that draws a caster into the maps holds those and only
- *  those: the cutouts, depth offsets and heights (`pixelPrograms`) and the vertex offsets
- *  (`offsets`) of every surface its casters wear, opaque, masked, frosted blended, displaced or
- *  tessellated —, each by what that output alone reads (`RasterProgram.uses`), never what a colour
- *  reads. */
-function castersClocks(rasters: GraphRasters) {
-  let read = clocksOf.get(rasters)
-  if (read === undefined) {
-    read = clocksReadBy(rasters.pixelPrograms, usesOf) | clocksReadBy(rasters.offsets, usesOf)
-    clocksOf.set(rasters, read)
-  }
+/** The clocks (`timeReadOf`) the resident casters' shadows move with: the masks the tally
+ *  `WebgpuVisState.casterClocks` holds now, one a cluster record the maps draw — opaque, masked,
+ *  frosted blended, displaced or tessellated —, each the clocks its surface's raster outputs read
+ *  (`rasterClocksOf`: cutout, depth offset, height, vertex offset; never its colour). A caster that
+ *  leaves the pool, removed or evicted, leaves the tally with its record. */
+function castersClocks(tally: PresentClasses) {
+  let read = 0
+  for (const clocks of presentClassKeys(tally)) read |= clocks
   return read
 }
 
@@ -44,7 +35,7 @@ function castersClocks(rasters: GraphRasters) {
  *  - Beside them, `moved`: the casts' diff asked (`diff`: a placement's world or word written —
  *    a parent composed on the GPU, a caster hidden —, the roots grown), the world's change boxes (a
  *    cell switched to its HLOD), a cut not yet taken under the view's poses, a clock that moved
- *    which a graph output the shadow rasters evaluate reads (`castersClocks`: an offset, a cutout,
+ *    which a raster output of a resident caster's graph reads (`castersClocks`: an offset, a cutout,
  *    a depth offset or a height that animates), what the animation banks' roots draw changed at
  *    this image (`createBankTracks().moved`: skinned crowds the GPU poses — a track playing or
  *    looping, a root switched to another, never one finished, paused or stopped).
@@ -73,7 +64,7 @@ export function followDistantWorld(
     !!diff?.diff ||
     lights.changes.count() > 0 ||
     !run.cutPosesHeld ||
-    clockMoves(rt, castersClocks(vis.rasters)) ||
+    clockMoves(rt, castersClocks(vis.casterClocks)) ||
     !!vis.deformation?.tracks.moved
   cache.world.note(cache.frameStamp + 1, shared, rt.views.active.id, own, moved)
 }
