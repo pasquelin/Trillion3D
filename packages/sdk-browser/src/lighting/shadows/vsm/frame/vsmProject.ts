@@ -63,7 +63,6 @@ import { objectShadowContributor } from './vsmObjectShadow.ts'
 import { contributorsHoldKey, contributorsLocal, type MaskContributor } from './maskContributors.ts'
 import { encodeHairSurfaceShadow } from '../../../../hair/surfaceShadowPass.ts'
 import { beginPerLightFrame } from '../projection/perLightPass.ts'
-import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import { followVsmDescentPeak, noteVsmRequestSet } from '../traversal/requests.ts'
 import {
   shadowPageComputeGroup,
@@ -107,8 +106,6 @@ import { bindCasterInputs, casterDecode, ensureCasterFeed } from '../../casters/
 import { cutListCaps, limitedCaps } from '../../../../geometry/dag/lists/cutListCaps.ts'
 import { storageBufferCap } from '../../../../session/memory/pools.ts'
 import { VSM_RENDER_RECORD_BYTES, vsmRecordCapacity } from '../constants.ts'
-import { listOverflowMessage } from '../../../../geometry/dag/lists/listFeedback.ts'
-import type { CutListCaps } from '../../../../geometry/dag/lists/cutListCaps.ts'
 
 /** What a frame's VSM steps read: the engine, the device, the encoder, the camera, the projection
  *  the raster drew this image with (the TAA jitter in it, `taaRenderProjection`: the depth the
@@ -239,27 +236,11 @@ export function encodeVsmRaster(f: VsmFrame, lights: readonly VsmBoundLight[]) {
   const stats = encodeVsmRender(encoder, vsm.res, frame, scene)
   vsm.stats.render = stats
   if (stats?.roomLimited) sayRoomLimited(rt, vsm, stats.passes === 0 && !stats.empty)
-  followDescentPeak(rt, vsm, casters.tables.descent.caps)
+  // The descent asked past its budget: its pages drawn again, a mark past the caps said.
+  const { peak } = held
+  followVsmDescentPeak(vsm.res, casters.tables.descent.caps, peak.redraw, peak.say)
   // No list within the budget's room: no page drawn, none kept as cached.
   if (stats?.passes === 0 && !stats.empty) vsm.renderedPlan = undefined
-}
-
-/** The shadow views' descent asked past its budget (`followVsmDescentPeak`): every light's pages drawn
- *  again under the budget its mark raised, a mark past the cut's caps `caps` said as the cut's lists say theirs. */
-function followDescentPeak(rt: WebgpuPagesRuntime, vsm: EngineVsm, caps: CutListCaps) {
-  followVsmDescentPeak(
-    vsm.res,
-    caps,
-    () => {
-      vsm.state.cache.invalidate()
-      rt.run.gate.resourcesChanged(CAUSE.shadowNodes)
-    },
-    (overflow) =>
-      rt.diag.engineDiagnostic('gpu-cut-lists', listOverflowMessage(overflow), {
-        kind: 'warning',
-        ...overflow,
-      }),
-  )
 }
 
 const classicSuns: ClassicSun[] = []
