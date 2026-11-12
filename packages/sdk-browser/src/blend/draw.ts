@@ -13,7 +13,8 @@ import { modulatesScene } from '../materials/surface/materialBlending.ts'
 import { noTransmissiveInView } from './expand/expansionFrame.ts'
 import { DISPLAY_MASK_GROUP, type DisplayFilter } from './display/displayFilter.ts'
 import { BLEND_RECT_BINDINGS } from '../gpu/bind/bindLayout.ts'
-import { blendGroupLayouts, blendLayoutsFor } from './groupLayouts.ts'
+import { blendLayoutsFor } from './groupLayouts.ts'
+import { grantsRectPictures } from '../gpu/core/rectPictures.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { activeResponsive } from '../frame/prepare/responsiveTarget.ts'
 import { holdoutPassOn } from '../frame/prepare/alphaHoldout.ts'
@@ -97,7 +98,8 @@ export function litBlendPipelines(
  *  the blend's programs without its runs — the water's composite — binds. */
 export function sharedBlendGroup(rt: WebgpuPagesRuntime, device: GPUDevice, filtered = false) {
   const { identity, sharedGroups, filteredGroups } = blendGroupsOf(rt)
-  return filtered && !blendGroupLayouts(device).pictures
+  // The filtered layout is another where it holds no pictures (`blendGroupLayouts`).
+  return filtered && !grantsRectPictures(device)
     ? (filteredGroups[identity.slot] ??= filteredBlendGroup(rt, device))
     : (sharedGroups[identity.slot] ??= blendBindGroup(rt, device))
 }
