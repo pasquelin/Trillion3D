@@ -70,7 +70,7 @@ export interface SessionParts {
    *  instead when the session ends first. */
   casts: Map<number, { answer: (hits: Uint32Array) => void; refuse: (error: EngineError) => void }>
   /** The contact pairs open, by listening body (`emitContacts`), left when the session ends; a
-   *  body's dropped as its body leaves (`bodies.touching`). */
+   *  body's left as its body leaves (`bodies.touching`, `leaveOf`). */
   touching: Touching
   character: ReturnType<typeof createCharacterPort>
   /** Its ragdolls, once the ragdoll family has loaded and the scene was reconciled since

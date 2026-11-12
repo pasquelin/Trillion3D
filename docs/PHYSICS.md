@@ -154,7 +154,13 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
   (`restingPushes.test.ts`).
 - **Events.** `on('contact' | 'enter' | 'leave')` gives other object — as a scene query names it:
   the model for its cooked or ragdoll bodies (`contactsNamed.test.ts`) —, impulse estimate, point;
-  merged in body pair key order (`contactThreads.test.ts`).
+  merged in body pair key order (`contactThreads.test.ts`). A body that leaves the simulation —
+  taken out of the scene, its `physics` replaced, its shape or matter changed, made again at a new
+  scale, retired asleep, refused, diverged — hears `leave` of each pair it touches at once, in the
+  call that removes its body, before it goes: impulse 0, point at the origin, the other side
+  named as it is then; the other side hears its own `leave` at the next tick, as before. Put back
+  and met again, it hears `enter` once; the session's end tells it nothing more of those pairs
+  (`budgetReopen.test.ts`).
 
 ## Collision channels and responses
 

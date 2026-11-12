@@ -9,7 +9,7 @@ import { createSessionHost } from './sessionHost.ts'
 import { createPendingPushes } from './sessionPushes.ts'
 import type { SessionState } from './sessionLink.ts'
 import type { Pace } from '../step/stepClock.ts'
-import type { WantedPhysics } from './sessionParts.ts'
+import type { SessionParts, WantedPhysics } from './sessionParts.ts'
 
 /** The drawn poses, the simulated bodies and their joints, and the forces the page applied, for the
  *  next frame: a body the host reports changed goes to `stale`, and the scene is reconciled before
@@ -24,10 +24,12 @@ export function createSessionBodies(
     stale: Set<Object3D>
     s: SessionState
     invalidate: () => void
+    /** The character's capsule, whose contacts name its eye (`SessionParts.touched`). */
+    touched: SessionParts['touched']
   },
   wanted: WantedPhysics,
 ) {
-  const { writer, budget, root, pace, stale, s, invalidate, retired } = parts
+  const { writer, budget, root, pace, stale, s, invalidate, retired, touched } = parts
   const pushes = createPendingPushes()
   const host = createSessionHost(
     writer,
@@ -40,7 +42,7 @@ export function createSessionBodies(
     pushes,
   )
   const poses = createPhysicsPoses(budget.bodies, root, pace)
-  const bodies = createPhysicsBodies(writer, budget, host, root, poses.state, pace, retired)
+  const bodies = createPhysicsBodies(writer, budget, host, root, poses.state, pace, retired, touched)
   const joints = createPhysicsJoints(writer, bodies, invalidate)
   /** A body leaving takes its joints and vehicles; out for good (asleep, diverged), they break. */
   const retire = (index: number, forGood = false) => {

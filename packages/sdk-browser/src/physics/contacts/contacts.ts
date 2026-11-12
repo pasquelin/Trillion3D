@@ -4,9 +4,9 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import type { Bodied } from '../bodies/bodied.ts'
 
 /** The pairs each listening body touches, by the engine id of the other side: those its handlers
- *  heard `enter` of and no `leave` yet, each told `leave` when its session ends (`leaveAll`). A
- *  body none listens to is never listed; one that touched, until its body leaves the session
- *  (`createPhysicsBodies`' `removeAt`) or the session ends, with none open. */
+ *  heard `enter` of and no `leave` yet, each told `leave` when its body leaves the session
+ *  (`leaveOf`, as `createPhysicsBodies` releases its slot) or the session ends (`leaveAll`). A
+ *  body none listens to is never listed; one that touched, until then, with none open. */
 export type Touching = Map<Bodied, Set<number>>
 
 /** Lists `self`'s pair with `other` as `name` opens or closes it: a body's set kept, empty, while
@@ -42,18 +42,25 @@ type ContactParts = {
   touching: Touching
 }
 
-/** Every pair still open told `leave` — at rest, no impulse, as the module's own leave —, before
- *  its session ends: a session opened again on new envelopes tells `enter` again of each pair it
- *  finds, so the handlers hear each pair open and close in turn, never twice open. */
-export function leaveAll({ objectOf, touching }: Pick<ContactParts, 'objectOf' | 'touching'>) {
-  for (const [self, others] of touching)
-    for (const other of others)
-      self.physics._emit('leave', {
-        other: objectOf(other),
-        impulse: 0,
-        point: { x: 0, y: 0, z: 0 },
-      })
-  touching.clear()
+/** Each pair `self` still has open told `leave` — at rest, no impulse, as the module's own
+ *  leave —, its list let go of: its body leaves the session, and the module's own leaves will name
+ *  an engine id that names no mesh. Put back and met again, it hears `enter` once. */
+export function leaveOf(
+  self: Bodied,
+  { objectOf, touching }: Pick<ContactParts, 'objectOf' | 'touching'>,
+) {
+  const others = touching.get(self)
+  if (!others) return
+  touching.delete(self)
+  for (const other of others)
+    self.physics._emit('leave', { other: objectOf(other), impulse: 0, point: { x: 0, y: 0, z: 0 } })
+}
+
+/** Every pair still open told `leave` (`leaveOf`) before its session ends: a session opened again
+ *  on new envelopes tells `enter` again of each pair it finds, so the handlers hear each pair open
+ *  and close in turn, never twice open. */
+export function leaveAll(c: Pick<ContactParts, 'objectOf' | 'touching'>) {
+  for (const self of c.touching.keys()) leaveOf(self, c)
 }
 
 /**

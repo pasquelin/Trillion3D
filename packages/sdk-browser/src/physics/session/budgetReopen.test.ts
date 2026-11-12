@@ -70,24 +70,34 @@ test('every contact pair a listener heard open is told leave before its session 
   }
 })
 
-test('a listening body that left the session is let go of with its pairs: told no leave when the session ends', async () => {
+test('a listening body taken out while it touches is told leave of each pair as its body goes, none at the session’s end; put back and met again, enter once', async () => {
   const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
   try {
     const { physics } = world
     const [a, b] = [crate(world), crate(world)]
     const heard: string[] = []
-    a.physics!.on('enter', () => heard.push('enter'))
-    a.physics!.on('leave', () => heard.push('leave'))
+    a.physics!.on('enter', ({ other }) => heard.push(`enter ${other === b}`))
+    a.physics!.on('leave', ({ other, impulse }) => heard.push(`leave ${other === b} ${impulse}`))
     world.frame(1 / 60)
     const session = physics.session()!
-    const words = new Uint32Array(resultWords(physics.budget))
-    words.set([EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)], eventsAt(physics.budget))
-    world.workers[0].onmessage({ data: { ...idleTick, buffer: words.buffer, events: 1 } })
+    /** A tick in which `a`'s body, as it stands, begins to touch `b`'s. */
+    const meet = () => {
+      const words = new Uint32Array(resultWords(physics.budget))
+      const pair = [EVENT.begin, session.engineIdOf(a), session.engineIdOf(b)]
+      words.set(pair, eventsAt(physics.budget))
+      world.workers[0].onmessage({ data: { ...idleTick, buffer: words.buffer, events: 1 } })
+    }
+    meet()
     world.scene.remove(a)
     world.frame(1 / 60)
     assert.equal(session.engineIdOf(a), -1, 'its body left')
+    assert.deepEqual(heard, ['enter true', 'leave true 0'], 'its pair left with its body')
+    world.scene.add(a)
+    world.frame(1 / 60)
+    meet()
+    assert.deepEqual(heard.slice(2), ['enter true'], 'put back and met again: enter once')
     physics.handle.enabled = false
-    assert.deepEqual(heard, ['enter'], 'its pairs went with its body, none kept for the end')
+    assert.deepEqual(heard.slice(3), ['leave true 0'], 'the session’s end leaves the pair open now')
   } finally {
     world.restore()
   }
