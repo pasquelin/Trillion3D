@@ -5,7 +5,9 @@
 // `shadowForceInvalidateDirectional`, `shadowCache` off — red at 507fb06799's parent for the
 // first-person, prefiltered and forced cases: such a map, drawn uncached on every frame, was a cause
 // of the maps' settle on every frame. Under a distant spot (`shadowDistantLightMode` 2) — red before
-// the distant turn's cure: its turn in the schedule drew it again on every frame. Then that spot's box
+// the distant turn's cure: its turn in the schedule drew it again on every frame —, and that spot with
+// a second view drawn beside (`world.addView`) — red before each view's own revision was read apart:
+// the two views' revisions flipped one word at every plan. Then that spot's box
 // moves: the world holds again, and its image is a fresh world's of the box where it moved to — the
 // moved box's shadow drawn anew, never the one its last turn left — beyond the noise of two worlds of
 // one pose, while it differs from the image before the move.
@@ -20,7 +22,7 @@ import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
  *  (`../lighting/perLightShadowReading.ts` `NOISE_LEVELS`, 3, and one). */
 const BOUND_LEVELS = 4
 
-test('a still world whose maps draw on without anything moving is held: a first-person stand-in, the prefiltered distant shadow, the forced invalidation, the cache off, a distant spot', async () => {
+test('a still world whose maps draw on without anything moving is held: a first-person stand-in, the prefiltered distant shadow, the forced invalidation, the cache off, a distant spot, with a second view too', async () => {
   const page = (await loadPage(
     resolve(import.meta.dirname, 'keepsNothingHoldPage.ts'),
     'keepsNothingHold',

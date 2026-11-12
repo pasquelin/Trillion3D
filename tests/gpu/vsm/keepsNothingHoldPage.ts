@@ -4,8 +4,9 @@
 // clipmap, drawn uncached on every frame), the prefiltered distant shadow, the sun's maps invalidated
 // on every frame, the shadow cache off — such a map's draw is its own image's, no cause of the maps'
 // settle (`VsmLightCache.keepsNothing`). Under a distant spot (`shadowDistantLightMode` 2: its map one
-// page, drawn again on its turn in a schedule): a still world's turn draws nothing (`distantWorld.ts`).
-// Each must be held. The page reports, a case each, whether the view held within the proofs' settle
+// page, drawn again on its turn in a schedule): a still world's turn draws nothing (`distantWorld.ts`),
+// and so it does where a second view is drawn in turn with the main one, each read against its own
+// last plan. Each must be held. The page reports, a case each, whether the view held within the proofs' settle
 // budget, the images drawn before, why the last of them was drawn and the maps the frame planned;
 // then the spot's world once its box moved, against a fresh world of the box where it moved to.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
@@ -47,6 +48,7 @@ export const CASES = {
   sunForced: { settings: { shadowForceInvalidateDirectional: true }, lamp: 'sun', standIn: false },
   cacheOff: { settings: { shadowCache: false }, lamp: 'sun', standIn: false },
   distantSpot: { settings: DISTANT, lamp: 'spot', standIn: false },
+  distantTwoViews: { settings: DISTANT, lamp: 'spot', standIn: false },
 } as const
 export type CaseName = keyof typeof CASES
 type World = ReturnType<typeof createWorld>
@@ -158,16 +160,35 @@ async function holding(world: World, device: GPUDevice): Promise<HoldReading> {
   return { held: held !== null, drawn, lastBecause, maps }
 }
 
-/** One case in a fresh world, drawn until its view holds or the proofs' settle budget is spent. */
+/** A second view of the scene beside the main one (`world.addView`), in a canvas of its own and
+ *  through a camera of its own, from the other side: drawn in turn with the main view, each with its
+ *  own view revision. What takes its canvas away. */
+function addSideView(world: World) {
+  const canvas = document.createElement('canvas')
+  canvas.style.cssText = 'width:160px;height:90px;display:block'
+  document.body.append(canvas)
+  const camera = world.camera.clone()
+  camera.position.set(-4, 3.5, 6)
+  camera.lookAt(0, 0.3, 0)
+  camera.updateMatrixWorld(true)
+  world.addView({ canvas, camera, renderScale: 1, temporalAntialiasing: false })
+  return () => canvas.remove()
+}
+
+/** One case in a fresh world, drawn until its view holds or the proofs' settle budget is spent;
+ *  `distantTwoViews` draws a second view beside (`addSideView`). */
 async function holdOf(name: CaseName): Promise<HoldReading> {
   const { settings, lamp, standIn } = CASES[name]
   const { world, close } = openWorld(settings)
+  let side = () => {}
   try {
     await world.ready
     furnish(world, lamp, standIn)
+    if (name === 'distantTwoViews') side = addSideView(world)
     return await holding(world, await openedDevice(world))
   } finally {
     close()
+    side()
   }
 }
 
