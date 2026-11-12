@@ -17,11 +17,12 @@ import { TREE_REFIT_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { BACKEND } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
+import { commandArgs } from '../../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import { heldCompiles, pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
 import { hostStretches } from '../hostStretches.fixture.ts'
 import { armed } from '../../../frame/loop/framePipelines.fixture.ts'
 import { startProgramsAhead } from '../../../frame/loop/framePipelines.ts'
-import { DAG_COPIES_BINDING } from '../shader/bindings.ts'
+import { cutRecordsBound } from '../shader/copyCull.fixture.ts'
 
 /** A field of `side`² placements cut on a mock device, its tree followed by the run itself
  *  (`createDagRuntime`) over a writer of leaves that records what each fit names — `ready` once
@@ -229,17 +230,38 @@ test('a tree has its refit compiled once `startProgramsAhead` ran, never at its 
   )
 })
 
-test('leaves that come to hold the copies’ cull points are all written again in one fit, and the cut takes its variant for copies only once they are', async () => {
-  const copies = { now: false }
-  const { selection, cut, named, gpu } = await followed(8, { now: true }, false, copies)
+/** The cut's variant for copies asked over records of its own, its making let land; and whether a
+ *  pass of the cuts so far set a cut's group over them: the variant ran. Its making makes such a
+ *  group already, which runs once taken. */
+async function askedCopies({ selection, gpu }: Awaited<ReturnType<typeof followed>>) {
   const records = { label: 'records' } as unknown as GPUBuffer
-  const bound = () =>
-    gpu.bindGroups.some(({ entries }) =>
-      [...entries].some(({ binding }) => binding === DAG_COPIES_BINDING),
-    )
   selection.drawCopies(records)
   for (let k = 0; k < 50; k++) await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(bound(), false, 'made, held: the groups hold no copy’s cull point yet')
+  const ran = () =>
+    cutRecordsBound(
+      gpu.computePasses.flatMap(({ commands }) =>
+        commandArgs(commands, 'setBindGroup').map(([, group]) => group as GPUBindGroupDescriptor),
+      ),
+    ).includes(records)
+  return { records, ran }
+}
+
+test('a cut whose placements take no tree runs its variant for copies once made: no group waits for a cull point', async () => {
+  const field = await followed(8)
+  assert.equal(field.packed.placementTree, undefined, 'one group would hold its 64 placements')
+  const { ran } = await askedCopies(field)
+  field.cut()
+  assert.equal(ran(), true)
+})
+
+test('leaves that come to hold the copies’ cull points are all written again in one fit, and the cut takes its variant for copies only once they are', async () => {
+  const copies = { now: false }
+  const field = await followed(40, { now: true }, false, copies)
+  const { selection, cut, named, packed } = field
+  assert.ok(packed.placementTree, 'its placements take a tree')
+  const { records, ran } = await askedCopies(field)
+  cut()
+  assert.equal(ran(), false, 'made, held: the groups hold no copy’s cull point yet')
   copies.now = true
   cut()
   assert.deepEqual(
@@ -248,8 +270,8 @@ test('leaves that come to hold the copies’ cull points are all written again i
     'every leaf written again, with the cull points',
   )
   selection.drawCopies(records)
-  assert.equal(bound(), true, 'the variant runs from the next image')
   const fits = named.length
   cut()
+  assert.equal(ran(), true, 'the variant runs from the next image')
   assert.equal(named.length, fits, 'one whole fit, then none while nothing moves')
 })

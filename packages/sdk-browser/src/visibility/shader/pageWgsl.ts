@@ -18,7 +18,7 @@ import {
   maskReadsCopyWgsl,
 } from './maskGraphWgsl.ts'
 import type { MaskAlphaDecl } from '../../materials/virtual/wgsl.ts'
-import { GRAPH_INSTANCE_WGSL, INSTANCE_FADE_WGSL } from '../../materials/graph/program.ts'
+import { GRAPH_INSTANCE_WGSL, INSTANCE_FADE_WGSL } from '../../materials/graph/instanceWgsl.ts'
 
 /**
  * Geometry of a page as the GPU reads it: the description of a cluster, the uniform of its draw

@@ -3,6 +3,7 @@
 // JavaScript (`shaderRun`): the camera's cut, the sun's casters and the scene trace's culling, each
 // over the words its host binds; and the fade a graph reads of it (`mgInstanceFadeOut`).
 import { dagSelectionShader } from './shader.ts'
+import { DAG_BINDING, DAG_COPIES_BINDING } from './bindings.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { f32Bits } from '../../../../../math/src/float/bits.ts'
@@ -22,7 +23,7 @@ import {
   SCENE_CULL_MODE,
   sceneCullWgsl,
 } from '../../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
-import { INSTANCE_FADE_WGSL } from '../../../materials/graph/program.ts'
+import { INSTANCE_FADE_WGSL } from '../../../materials/graph/instanceWgsl.ts'
 import { fadeGroupOf, fadeTable } from '../../../session/world/models/copyFades.ts'
 import type { ModelInstances } from '../../../session/world/models/modelInstances.ts'
 
@@ -184,3 +185,22 @@ export const fadedOut = (word: number, at: number[]) =>
     ['mgInstanceFadeOut'],
     {},
   ).mgInstanceFadeOut(word, at, [0, 0, 0])
+
+/** Whether `layout` declares every table of the cut's group (`DAG_BINDING`); one a pipeline made
+ *  for itself (`'auto'`) declares none. */
+const declaresCut = (layout: GPUBindGroupLayout) => {
+  const { entries = [] } = layout as unknown as Partial<GPUBindGroupLayoutDescriptor>
+  const declared = new Set(Array.from(entries, ({ binding }) => binding))
+  return Object.values(DAG_BINDING).every((binding) => declared.has(binding))
+}
+
+/** The records each group of a cut the device made binds at the copies' binding, in order: the
+ *  groups over a layout of the cut alone (`declaresCut`), as any other pass may bind at that number. */
+export const cutRecordsBound = (groups: readonly GPUBindGroupDescriptor[]) =>
+  groups
+    .filter(({ layout }) => declaresCut(layout))
+    .flatMap(({ entries }) =>
+      Array.from(entries)
+        .filter(({ binding }) => binding === DAG_COPIES_BINDING)
+        .map(({ resource }) => (resource as GPUBufferBinding).buffer),
+    )

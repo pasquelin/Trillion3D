@@ -1,5 +1,5 @@
 import { wgslFn } from '../../../../../math/src/wgsl/decl.ts'
-import { INSTANCE_FADE_WGSL } from '../../../materials/graph/program.ts'
+import { INSTANCE_FADE_WGSL } from '../../../materials/graph/instanceWgsl.ts'
 import { TRACED_MATERIAL_WORDS } from '../../reflections/translucency/materialWords.ts'
 
 /** The words a placement takes in the scene trace's table past the placements' material words, where the session draws copies of
