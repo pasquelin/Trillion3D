@@ -1,7 +1,8 @@
 // A material written into and out of the blend pass again and again in a running session
 // (`classMoveParked.ts`): the move back draws the generation the source parked in that class again,
-// in the write itself, no join; toggles hold one generation per class, never one per write; the
-// source let go, the generations it parked let go of their pages' bytes.
+// in the write itself, no join — unless the source's rows grew since it parked it, which a join
+// then covers —; toggles hold one generation per class, never one per write; the source let go,
+// the generations it parked let go of their pages' bytes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -14,6 +15,11 @@ import {
   writeMode,
 } from './classMove.fixture.ts'
 import { notDrawn } from '../hidden.ts'
+import { rootRankOfRow } from '../update.ts'
+import { growPlacementRows } from '../rows/rows.ts'
+import { webgpuPlacementApi } from '../growth/webgpuGrowth.ts'
+import { drawSourceOf } from '../../geometry/selection/drawSource.ts'
+import { rootBlends } from '../../geometry/selection/collectBlend.ts'
 import { releaseWebgpuPlacements } from './webgpuRelease.ts'
 import { drawnBlendItems } from '../../blend/drawnItems.ts'
 
@@ -98,6 +104,34 @@ test('toggled blended and opaque four times, a source holds one generation per c
   assert.deepEqual([after.live, after.blended, after.retired, after.items], [1, 0, 1, 0])
   assert.equal(after.records, before.records * 2, 'two generations, whatever the writes')
   assert.equal(rt.blendState.blendGpu.length, 1, 'one item made, the transparent table as long')
+})
+
+test('a generation parked before its rows grew is not taken back short of the new rows: the move back draws every row in its class', async () => {
+  const surface = surfaceOf()
+  const source = rowSource(surface)
+  const { rt } = await movingSession([source])
+  writeMode(rt, [surface], 'blend', 0.5)
+  await imagesUntil(rt, () => still(rt))
+  // The opened generation parked on one row; the rows grow by a second, live, as an owner grows them.
+  const rows = source.rows!,
+    grown = growPlacementRows(rows, 2)
+  grown.matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 1], 16)
+  grown.live[1] = 1
+  webgpuPlacementApi(rt).growPlacements(rows, grown)
+  drawSourceOf(source.node!, { meshes: 7, primitives: 0, placements: grown })
+  await imagesUntil(rt, () => still(rt))
+  const drawn = (row: number) => {
+    const roots = rt.layout.selectionRoots
+    return roots[rootRankOfRow(roots, grown, row)]
+  }
+  assert.ok(drawn(1) && rootBlends(drawn(1)!), 'the new row drawn blended')
+  assert.equal(writeMode(rt, [surface], 'opaque'), undefined, 'taken')
+  await imagesUntil(rt, () => still(rt))
+  for (const row of [0, 1]) {
+    const root = drawn(row)
+    assert.ok(root && !root.retired && !rootBlends(root), `row ${row} drawn opaque`)
+  }
+  assert.equal(census(rt).live, grown.capacity, 'a live root a row, none short')
 })
 
 test('a source let go after its move landed lets go of the bytes the generation it parked held', async () => {
