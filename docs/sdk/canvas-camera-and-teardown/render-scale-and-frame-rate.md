@@ -74,12 +74,16 @@ so an image goes on the canvas before the next frame's work. Two delays hold a s
   work at that present, the next tick or its CPU time's end (`loop/slot.ts`) — where the main view
   is the only view the loop draws. One frame holds at most, never a second refresh.
 
-The pace takes the least spacing either delay holds, the later one only where it saves 1 ms of
-interval at least (`framePaceLaw.ts`), and keeps it while it holds with no margin: the delay turns
-only past that 1-ms band, never to and fro as a cost sways about a bound. The costs are read over
-two seconds without the costliest of them — one heavy image, a page landing, a collection pause
-moves no schedule —, the GPU and CPU times high and the spread of a run of frames as its root. A
-loop on time at every refresh is never slowed on its costs. When more than a tenth of two seconds
+The pace takes the least spacing either delay holds, the later one only where it shows 3 % more
+images at least, whatever the display's rate (`framePaceLaw.ts`), and keeps it while it holds with
+no margin: the delay turns only past the 1-ms band of the margin, never to and fro as a cost sways
+about a bound. The costs are read over two seconds without the costliest of them — one heavy image,
+a page landing, a collection pause moves no schedule —, the GPU and CPU times high and the spread
+of a run of frames as its root: a cost that rises is followed within two of its samples, one that
+falls once the costlier ones have left the two seconds. The CPU time's mean must hold the short
+interval — past it the main thread falls behind for good —; its spread past it begins the frame
+after that interval late, which its slot must hold. A loop on time at every refresh is never
+slowed on its costs. When more than a tenth of two seconds
 of frames come late, the spacing grows in one step to what the frames since the first late one
 hold, the next whole refresh where they hold the one in force; none late, it comes back as soon
 as the window holds a better schedule — never a pause apart, every paced frame judged. Images
@@ -88,13 +92,15 @@ fits the cap's interval itself and is never paced; without GPU timestamps nothin
 
 The CPU lead's bound: a frame begun on an idle device ends its CPU time `c` and its GPU time `g`
 on; the next, begun a short interval `n = floor(s)` later and holding its submit, waits for it.
-Where `c + 2g + 1 ms > 2·(n + 1)` refreshes, or the CPU time passes the short interval, no
+Where `c + 2g + 1 ms > 2·(n + 1)` refreshes, or the CPU time's mean passes the short interval, no
 fraction holds, and the pace takes the whole `ceil(s)` refreshes, each image a refresh later:
 14 ms at 120 Hz behind 6 ms of CPU shows 60 a second (95 % of the cost's rate would be 63.3; 90 %,
-60, holds). Spacings under `0.9·ceil(s)` there fall under 90 % (13.5 ms at 120 Hz behind 6: 60
-for 62.1). A light scene at 120 Hz behind 7.2 ms ± 1.5 of CPU (8.9 ms of GPU) reads its CPU time
-high past a refresh: every other refresh, 60 a second, each image three refreshes on. A loop that
-keeps up at every refresh stays unpaced (8.3 ms of GPU behind 6 ± 1: 120 a second, two on).
+60, holds). A bound row falls 5 % under 90 % of the cost's rate at most (13.5 ms at 120 Hz behind
+6: 60 for 62.1, 3 % under); lower is a defect of the pace, not a bound. A light scene at 120 Hz
+behind 7.2 ms ± 1.5 of CPU (8.9 ms of GPU) holds its frames' submits at 1.18 refreshes, 101 a
+second, each image three on: the script read high, 8.7 ms, begins the frame after a refresh
+0.35 ms late. A loop that keeps up at every refresh stays unpaced (8.3 ms of GPU behind 6 ± 1:
+120 a second, two on).
 
 Images a second by GPU cost behind a CPU lead of 0 and of 6 ms, the delay in brackets; the whole
 pace of 81d82375cd showed 60, 30, 30, 30, 30, 20, 20, 20, 15 at 60 Hz and 60, 40, 40, 30, 30, 24,

@@ -7,9 +7,10 @@ order (2.25 ticks: 2, 2, 2, 3), each image shown a fixed number of ticks after i
 The pace takes the least spacing whose every image is shown on time at one delay: `ceil(s)` ticks
 on, or a tick later — at the next frame's tick for a whole spacing; for a fraction, a frame begun
 before the last image went on the canvas holding its work till that present, while the main view
-is the only view drawn — where that saves 1 ms of interval at least. It keeps it while it holds
+is the only view drawn — where that shows 3 % more images at least. It keeps it while it holds
 with no margin, so the delay turns only past a 1-ms band, never to and fro. Its costs are read
-without the costliest of two seconds: one heavy image moves nothing. A loop on time at every tick
+without the costliest of two seconds: one heavy image moves nothing; a rise is followed within two
+samples, a fall once the costlier ones leave the two seconds. A loop on time at every tick
 is never slowed on its costs; more than a tenth of two seconds of frames late slow it, in one step,
 to what the frames since the first late one hold, a whole tick at least where they hold the
 spacing in force, never a pause apart; none late, it comes back as soon as the window holds a

@@ -8,6 +8,9 @@ import type { Reading } from './framePaceWindow.ts'
 export const FRAME_MARGIN_MS = 1
 /** A cost this far past a whole number of refreshes still fits it, ms (`REFRESH_RATE_MARGIN`). */
 const ROUNDING_MS = 0.0005
+/** The images a second a later delay must show over an earlier one, both holding, to be taken: a
+ *  refresh of latency for 3 % more, whatever the display's rate. */
+const LATER_GAIN = 1.03
 
 /** Frames begun `spacing` refreshes apart on average, each image shown `ceil(spacing)` refreshes
  *  after its frame began, or a refresh later (`late`). */
@@ -57,9 +60,12 @@ function heldFrom(spacing: number, r: Reading, slack: number, n: number, period:
  *   interval holds the script. A loop whose images go with their frames (`slotted` false) has only
  *   `delay` itself.
  * - `held`: in `(delay − 2, delay − 1)`, a frame begun before the last image went on the canvas
- *   holding its submit till that present, the next tick (`loop/slot.ts`): its work starts a
- *   refresh after its begin or as its script ends, the later, and that present waits for the
- *   script past a refresh, within two.
+ *   holding its submit till that present, the next tick (`loop/slot.ts`): its work and that
+ *   present go at that tick or as its script ends, the later, within two refreshes.
+ *
+ * THE SCRIPT'S BOUND: its mean within the interval (`fits`) — past it the main thread falls behind
+ * for good. Its spread is a late start: a frame after an interval its script read high passes
+ * begins that much late (`lateBy`), counted in its slack at the delay judged.
  */
 function leastIn(
   delay: number,
@@ -69,28 +75,50 @@ function leastIn(
   margin: number,
   slotted: boolean,
 ) {
-  const n = delay - (held ? 2 : 1),
-    least = Math.max(1, (r.work + margin - ROUNDING_MS) / period),
-    slack = delay * period - r.cpu - r.gpu - margin
-  if (held) {
-    const script = r.cpu - ROUNDING_MS
-    if (n < 1 || !slotted || script > n * period || script + margin > 2 * period) return Infinity
-    const short = delay * period - Math.max(period, r.cpu) - r.gpu - margin,
-      s = heldFrom(windowsFrom(Math.max(least, n), r, slack, period), r, short, n, period)
-    return s > n && s < n + 1 ? s : Infinity
+  const least = Math.max(1, (r.work + margin - ROUNDING_MS) / period)
+  if (held) return heldIn(delay, least, r, period, margin, slotted)
+  const n = delay - 1
+  if (slotted && fits(r, n, period)) {
+    const slack = delay * period - lateBy(r, n, period) - r.cpu - r.gpu - margin,
+      s = windowsFrom(Math.max(least, n), r, slack, period)
+    if (s < delay) return s
   }
-  const s = slotted ? windowsFrom(Math.max(least, n), r, slack, period) : Infinity
-  if (s < delay && r.cpu - ROUNDING_MS <= Math.max(1, n) * period) return s
-  // A script past the short interval: the whole spacing, every interval its length.
-  const whole = windowsFrom(Math.max(least, delay), r, slack, period)
-  return whole <= delay && r.cpu - ROUNDING_MS <= delay * period ? delay : Infinity
+  // The whole spacing `delay`, every interval its length.
+  if (!fits(r, delay, period)) return Infinity
+  const slack = delay * period - lateBy(r, delay, period) - r.cpu - r.gpu - margin
+  return windowsFrom(Math.max(least, delay), r, slack, period) <= delay ? delay : Infinity
+}
+
+/** Whether the script's mean holds an interval of `k` refreshes. */
+const fits = (r: Reading, k: number, period: number) =>
+  k >= 1 && r.cpuMean - ROUNDING_MS <= k * period
+
+/** How late a frame begins after an interval of `k` refreshes its script read high passes. */
+const lateBy = (r: Reading, k: number, period: number) => Math.max(0, r.cpu - k * period)
+
+/** `leastIn`'s held fraction in `(delay − 2, delay − 1)`. */
+function heldIn(
+  delay: number,
+  least: number,
+  r: Reading,
+  period: number,
+  margin: number,
+  slotted: boolean,
+) {
+  const n = delay - 2
+  if (!slotted || !fits(r, n, period)) return Infinity
+  const start = Math.max(period, lateBy(r, n, period) + r.cpu)
+  if (start + margin > 2 * period) return Infinity
+  const long = delay * period - lateBy(r, n + 1, period) - r.cpu - r.gpu - margin,
+    short = delay * period - start - r.gpu - margin,
+    s = heldFrom(windowsFrom(Math.max(least, n), r, long, period), r, short, n, period)
+  return s > n && s < n + 1 ? s : Infinity
 }
 
 /**
  * The schedule the pace's `reading` is shown on time at with `margin` to spare, into `out`: the
- * least spacing, a later delay taken only where it saves the margin — a spacing a margin's
- * fraction of a refresh shorter at least, `margin / period` —, as `better` judges a change; none
- * (Infinity) within `most`. `held`: a frame may hold its submit.
+ * least spacing, a later delay taken only where it shows `LATER_GAIN` more images, as `better`
+ * judges a change; none (Infinity) within `most`. `held`: a frame may hold its submit.
  */
 export function choose(
   r: Reading,
@@ -101,7 +129,6 @@ export function choose(
   most: number,
   out: Schedule,
 ) {
-  const t = margin / period
   out.spacing = Infinity
   out.late = false
   let chosen = 0
@@ -110,13 +137,13 @@ export function choose(
       leastIn(delay, false, r, period, margin, slotted),
       held ? leastIn(delay, true, r, period, margin, slotted) : Infinity,
     )
-    if (s <= most && (!chosen || s <= out.spacing - t)) {
+    if (s <= most && (!chosen || s * LATER_GAIN <= out.spacing)) {
       out.spacing = s
       out.late = Math.ceil(s) < delay
       chosen = delay
     }
-    // A later delay's spacing is past `delay − 1`: none saves the margin any more.
-    if (chosen && delay - 1 >= out.spacing - t) break
+    // A later delay's spacing is past `delay − 1`: none shows enough more images any more.
+    if (chosen && (delay - 1) * LATER_GAIN >= out.spacing) break
   }
   return out
 }
@@ -129,11 +156,13 @@ export function holds(now: Schedule, r: Reading, period: number, slotted: boolea
   return leastIn(delayOf(now), inHeld, r, period, 0, slotted) <= now.spacing + 1e-9
 }
 
-/** Whether `next` is a better schedule than `now`, judged at a margin of `t` refreshes: at one
- *  delay, more images; a later delay, a margin's worth more at least; an earlier one, unless it
- *  shows a margin's worth fewer. Never both ways: no schedule turns to another and back. */
-export function better(next: Schedule, now: Schedule, t: number) {
+/** Whether `next` is a better schedule than `now`: at one delay, more images; a later delay,
+ *  `LATER_GAIN` more at least; an earlier one, unless `now` shows that many more. Never both
+ *  ways: no schedule turns to another and back. */
+export function better(next: Schedule, now: Schedule) {
   const turn = delayOf(next) - delayOf(now)
   if (turn === 0) return next.spacing < now.spacing - 1e-9
-  return turn > 0 ? next.spacing <= now.spacing - t : next.spacing < now.spacing + t
+  return turn > 0
+    ? next.spacing * LATER_GAIN <= now.spacing
+    : next.spacing < now.spacing * LATER_GAIN
 }

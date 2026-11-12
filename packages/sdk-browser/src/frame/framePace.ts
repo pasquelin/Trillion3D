@@ -88,7 +88,7 @@ export function createFramePace() {
     frames: createRing(),
     costs: createRing(),
     /** The costs as `measure` last read them, ms. */
-    reading: { work: 0, gpuMean: 0, gpu: 0, cpu: 0 },
+    reading: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0 },
     /** The schedule the reading holds (`choose`), filled in place. */
     fit: { spacing: 1, late: false } as Schedule,
   }
@@ -181,7 +181,7 @@ function repace(p: FramePace, period: number) {
     // A loop on time at every refresh is never slowed on its costs alone.
     if (p.spacing === 1 && !p.late && late === 0 && !(fit.spacing <= 1)) return
     take(p, fit, most, period)
-  } else if (late === 0 && better(fit, p, FRAME_MARGIN_MS / period)) take(p, fit, most, period)
+  } else if (late === 0 && better(fit, p)) take(p, fit, most, period)
 }
 
 /** The schedule `fit` taken, the whole spacing `most` where none holds within it. */
