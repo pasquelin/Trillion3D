@@ -8,21 +8,17 @@ import { FIELD_KINDS } from '../fields/fieldTables.ts'
 import { OBJECT_DEFAULTS_SCHEMA } from '../../llm/objectDefaultsSchema.ts'
 
 test('physical material records retain independent linear channels and supplied surface parameters', () => {
-  const material = new Material(
-    'meshStandard',
-    {
-      color: [0.2, 0.4, 0.6],
-      emissive: [1, 0.5, 0.25],
-      emissiveIntensity: 2,
-      opacity: 0.3,
-      metalness: 0.7,
-      roughness: 0.8,
-      side: 'double',
-      alphaTest: 0.1,
-      transparent: true,
-    },
-    { roughness: 0.2 },
-  )
+  const material = new Material('meshStandard', {
+    color: [0.2, 0.4, 0.6],
+    emissive: [1, 0.5, 0.25],
+    emissiveIntensity: 2,
+    opacity: 0.3,
+    metalness: 0.7,
+    roughness: 0.8,
+    side: 'double',
+    alphaTest: 0.1,
+    transparent: true,
+  })
   assert.deepEqual(material.surface(), {
     baseColor: [0.2, 0.4, 0.6],
     emissive: [2, 1, 0.5],
@@ -232,9 +228,9 @@ test('a parameter of none is the field’s default for its kind, whatever the fi
     [made.roughness, made.color.toArray(), made.side, made.physics, made.ior],
     [1, [1, 1, 1], 'front', undefined, undefined],
   )
-  const volume = new Material('volume', { albedo: null } as never, { albedo: 0xffffff })
+  const volume = new Material('volume', { albedo: null } as never)
   assert.deepEqual((volume.albedo as Color).toArray(), [1, 1, 1], 'the value its kind starts from')
-  const phong = new Material('meshPhong', { shininess: undefined }, { shininess: 30 })
+  const phong = new Material('meshPhong', { shininess: undefined })
   assert.equal(phong.shininess, 30, 'none erases no start')
 })
 
@@ -256,7 +252,7 @@ test('a typed write is checked as a write by name, a copy never: what a material
   assert.deepEqual(made.color.toArray(), [1, 0, 0], 'a colour read once, into its own')
   assert.throws(() => (made.roughness = Number.NaN), /^TypeError: material\.roughness: must be/)
   assert.throws(() => (made.color = null as never), /^TypeError: material\.color: is never unset/)
-  made.color = 'blue'
+  made.color.set('blue')
   assert.deepEqual([made.roughness, made.color.toArray()], [1, [0, 0, 1]], 'refusals kept nothing')
   // Held past the check, written straight into it: its copy takes it as it is.
   Object.defineProperty(made, 'side', { value: 'Front', enumerable: true, writable: true })
