@@ -128,7 +128,9 @@ function inputsOf(rt: WebgpuPagesRuntime, state: SkyLightState): SkyLightInputs 
 
 /** The capture over the air of the current shape: made again when the quality settings made another
  *  shape of the air, so that its programs follow them — and the project switch of the local fog
- *  volumes (`localFogVolumeSupport`), also where the scene has no atmosphere. */
+ *  volumes (`localFogVolumeSupport`), also where the scene has no atmosphere. Its programs hold the
+ *  frames only before the session's first image (`initialLoad`): made after it, they are started,
+ *  the light keeping the cube it had until they land (`askedPipelines`). */
 function captureOf(rt: WebgpuPagesRuntime, state: SkyLightState, device: GPUDevice) {
   const shape = airShapeOfRuntime(rt)
   const key = airShapeKey(shape)
@@ -146,6 +148,7 @@ function captureOf(rt: WebgpuPagesRuntime, state: SkyLightState, device: GPUDevi
       rt.bounce.skyEpoch++
       rt.run.gate.resourcesChanged(CAUSE.skyCubeLanded)
     },
+    () => rt.run.initialLoad,
   ))
 }
 

@@ -13,8 +13,8 @@ import {
   backdropHolds,
   drawBackdrop,
   encodeBackdropPass,
-  prepareBackdropPass,
   backdropInPass,
+  backdropPass,
   type BackdropDraw,
 } from './pass.ts'
 import { BACKDROP_LAYOUT } from './backdropWgsl.ts'
@@ -90,7 +90,7 @@ test('within the sky pass it is drawn by the program of its targets, the feedbac
     draw() {},
   } as unknown as GPURenderPassEncoder
   assert.equal(drawBackdrop(device, holds, pass, draw(1), true), false, 'its program compiling')
-  prepareBackdropPass(device)
+  backdropPass(device, true)
   await land()
   assert.equal(drawBackdrop(device, holds, pass, draw(1), true), true)
   assert.equal(drawBackdrop(device, holds, pass, draw(1), false), true)
@@ -101,10 +101,10 @@ test('within the sky pass it is drawn by the program of its targets, the feedbac
 
 // The pass of its own draws the backdrop while the program within the sky pass compiles: no frame is
 // held for it (`pipelinesCompiling`), the image swaps to it once it landed.
-test('the program within a sky pass whose feedback target is bound is started where one first draws it, no frame held, the one alone asked at prepare', async () => {
+test('the program within a sky pass whose feedback target is bound is started where one first draws it, no frame held, the one alone asked before the first image', async () => {
   const { device, land } = gatedDevice(BACKEND)
-  prepareBackdropPass(device)
-  assert.equal(pipelinesCompiling(device), true, 'alone: prepare waits for it')
+  backdropPass(device, true)
+  assert.equal(pipelinesCompiling(device), true, 'alone, before the first image: prepare waits for it')
   await land()
   assert.equal(backdropInPass(device, false), true, 'alone, or in a sky pass with no feedback')
   assert.equal(backdropInPass(device, true), false, 'with feedback: started now, compiling')
@@ -134,4 +134,15 @@ test('a draw of the backdrop allocates nothing', async () => {
     encodeBackdropPass(device, holds, encoder, view, TARGET, TARGET)
   })
   assert.ok(least < 50_000, `${least} bytes over ten thousand draws`)
+})
+
+// After the session's first image the pass's program alone is started too, never asked: a backdrop
+// that appears then holds no frame.
+test('the program alone, asked after the first image, is started: no frame waits for it', async () => {
+  const { device, land } = gatedDevice(BACKEND)
+  const pass = backdropPass(device, false)
+  assert.deepEqual([pass.ready, pass.pending], [false, true], 'compiling')
+  assert.equal(pipelinesCompiling(device), false, 'no frame held for it')
+  await land()
+  assert.equal(backdropPass(device, false).ready, true)
 })
