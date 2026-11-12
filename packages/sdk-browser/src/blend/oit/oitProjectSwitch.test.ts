@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
+import { quadScene } from '../../frame/backend/testScenes.fixture.ts'
 import { flushWebgpuPages } from '../../frame/render/flush.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { blendWorldLanding } from '../growth.ts'
@@ -13,6 +14,14 @@ import { gateCompiles } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 /** The kit's device, binding the ten storage buffers a fragment stage the sorting asks (`grantsOit`). */
 const GRANTS = { ...BACKEND, limits: { ...BACKEND.limits, maxStorageBuffersPerShaderStage: 10 } }
+/** The blend-only quad: one translucent layer, which the sorting collects (as `persistentView.test.ts` makes it). */
+function paneScene() {
+  const scene = quadScene()
+  scene.metadata.primitives[0].pass = 'clustered-blend'
+  scene.material.transparent = true
+  scene.material.opacity = 0.5
+  return scene
+}
 
 test('the project switch written while the session runs builds the programs again with the stage that collects, those in place drawing meanwhile, and draws the view again once they land; turned off, without it', async () => {
   const { rt } = await drawnQuad({}, undefined, GRANTS)
@@ -52,18 +61,31 @@ test('programs built for another cause while the switch waits — a grant, a fee
 })
 
 test('a barrier after the switch is written waits for the programs built for it: held while they compile, ended with them in place', async () => {
-  // A device with the async compiles a browser's has, as the session opens: its handle forwards only
-  // the creates the device had then (`sessionHandle.ts`) — without them, every compile is made at the
-  // call, which no gate holds.
-  const { rt, gpu } = await drawnQuad({}, undefined, { ...GRANTS, asyncPipelines: true })
-  // The compiles from here on land when the test says: the programs built for the switch are held.
-  const { compiled, land } = gateCompiles(gpu.device)
+  // A translucent pane, whose blend mode the programs built for the switch compile — a scene of opaque
+  // surfaces alone reaches no blend pipeline, and those programs land with nothing compiled —, on a
+  // device with the async compiles a browser's has as the session opens: its handle forwards only the
+  // creates the device had then (`sessionHandle.ts`); without them every compile is made at the call,
+  // which no gate holds.
+  const { rt, gpu } = await drawnQuad({}, paneScene(), { ...GRANTS, asyncPipelines: true })
+  const opened = rt.vis.blendPipelines
+  assert.ok(opened, 'the pane’s programs')
+  assert.equal(rt.blendState.blendGpu.length, 1, 'one translucent layer')
+  assert.equal(opened.oit, undefined, 'opened without the switch: no stage that collects')
+  // The compiles from here on land when the test says; the blend programs' own are named.
+  const { land } = gateCompiles(gpu.device)
+  const blendCompiles: string[] = []
+  const gated = gpu.device.createRenderPipelineAsync.bind(gpu.device)
+  gpu.device.createRenderPipelineAsync = (descriptor) => {
+    const label = String(descriptor.fragment?.module.label ?? descriptor.vertex.module.label)
+    if (label.startsWith('BLEND')) blendCompiles.push(label)
+    return gated(descriptor)
+  }
   Object.assign(rt.context, { oitSortedPixels: true })
   let atEnd: unknown = 'not ended'
   const flushed = flushWebgpuPages(rt).then(() => void (atEnd = rt.vis.blendPipelines?.oit))
   for (let turn = 0; turn < 10; turn++) await new Promise((next) => setImmediate(next))
-  assert.ok(compiled.async > 0, 'the programs built for the switch are compiled through the gate')
-  assert.equal(rt.vis.blendPipelines?.oit, undefined, 'held: the programs in place draw meanwhile')
+  assert.ok(blendCompiles.length > 0, 'the programs built for the switch compile through the gate')
+  assert.equal(rt.vis.blendPipelines, opened, 'held: the programs in place draw meanwhile')
   assert.equal(atEnd, 'not ended', 'held while the programs compile')
   for (let tries = 0; tries < 20 && atEnd === 'not ended'; tries++) await land()
   await flushed
