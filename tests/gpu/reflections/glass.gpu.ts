@@ -10,8 +10,7 @@
 //
 // Each claim is read against its noise, what two opens of one scene differ by (`againstNoise`): a scene
 // whose change that noise would hide fails on it first, so a claim that fails past it is the engine's.
-// Each kind's line prints beside them what the reflections' front layer held (`front`, `frontReading`):
-// which stage loses a pane's reflection where a claim fails.
+// Each kind's line prints what the front layer held (`front`, `frontReading`): where a reflection is lost.
 //
 //   node bench/dawn/proofs.ts tests/gpu/reflections/glass.gpu.ts
 import test from 'node:test'
@@ -219,6 +218,7 @@ function frontReading(reading: GlassReading, { changes, pixel }: Readers) {
   )
   return {
     sizes: full.sizes,
+    census: [full.census, alone.census],
     reflecting: [share(sees, reflects(full)), share(seesFloor, reflects(alone))],
     answered: [share(sees, lit(full)), share(seesFloor, lit(alone))],
     pane: againstNoise(
