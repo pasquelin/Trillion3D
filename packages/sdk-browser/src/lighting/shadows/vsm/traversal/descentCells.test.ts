@@ -2,8 +2,8 @@
 // its members (`traversalWgsl.ts`, `vsmDescentCellDraws`): the cell's box asks the pages of each layer
 // one of its members may draw into, by its class (`vsmDescentMemberClass`, a group's the union of its
 // members', a cell's of its groups'), as the reference tests a chunk of its instance hierarchy
-// against the view's uncached pages, its static chunks apart (`NaniteInstanceHierarchyCulling.usf`,
-// 118-125 and 184-199). The box of a member lies in its cell's, and the page test only keeps more of a
+// against the view's uncached pages, its static chunks apart. The box of a member lies in its cell's,
+// and the page test only keeps more of a
 // larger box (`descentDrawn.test.ts`): here the cell's box is the member's, and what is proved is the
 // class — a member the levels keep is never in a cell this rejects.
 
