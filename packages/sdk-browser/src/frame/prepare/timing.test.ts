@@ -67,7 +67,11 @@ async function observed(
   const encoder = timing.createEncoder(1)
   pairs.forEach((_, i) => encoder.beginComputePass({ label: labels[i] ?? 'pass' }).end())
   encoder.finish()
-  plant(f.buffers[1], 0, pairs.flatMap(([begin, end]) => [begin * MS, end * MS]))
+  plant(
+    f.buffers[1],
+    0,
+    pairs.flatMap(([begin, end]) => [begin * MS, end * MS]),
+  )
   timing.submitted(encoder, { frame: 1, renderScale: 1 })
   await timing.flush()
   timing.dispose()

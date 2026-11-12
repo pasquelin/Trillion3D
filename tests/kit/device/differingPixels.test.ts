@@ -39,6 +39,9 @@ test('the pixels past the threshold are visited in reading order, ranked, and bo
 
 test('no pixel past the threshold: no box, no visit', () => {
   let visits = 0
-  assert.equal(locateDiffering(image(), image(), WIDTH, 0, () => visits++), null)
+  assert.equal(
+    locateDiffering(image(), image(), WIDTH, 0, () => visits++),
+    null,
+  )
   assert.equal(visits, 0)
 })

@@ -26,7 +26,11 @@ function timed() {
       if (encoded === 'indirect') record.indirect = 1
       else record.calls = encoded
     })
-    stamp(window.set, 0, ms.map((at) => BigInt(at) * 1_000_000n))
+    stamp(
+      window.set,
+      0,
+      ms.map((at) => BigInt(at) * 1_000_000n),
+    )
     return (await timer.close())!
   }
   return { device, timer, frame }
