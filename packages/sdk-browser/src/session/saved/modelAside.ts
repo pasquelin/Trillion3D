@@ -7,6 +7,7 @@ import {
   type LoadedModel,
   type ModelRecord,
 } from '../world/models/loadedModel.ts'
+import { boneRank } from '../world/models/modelSkeleton.ts'
 import { log } from '../../diagnostic/events/log.ts'
 
 /** A node set aside, as a saved scene keeps it: its rank in its file, and its name there (`''`
@@ -22,12 +23,14 @@ export const savedAside = (model: LoadedModel): SavedAside[] =>
   nodesWithoutCollision(model).map((rank) => ({ rank, name: nameAt(model.record, rank) }))
 
 /** The node `entry` names in `model`'s file: its rank where that node bears its name, else the
- *  first by rank of that name; `-1` for an entry that is no such pair, or a name none bears. */
+ *  first by rank of that name (`boneRank`: the ranks a partition's cells place, which the file's
+ *  nodes hold no node at, passed over); `-1` for an entry that is no such pair, or a name none
+ *  bears. */
 function rankOf(model: LoadedModel, entry: unknown) {
   const { rank, name } = (entry ?? {}) as Partial<SavedAside>
   if (!Number.isInteger(rank) || rank! < 0 || typeof name !== 'string') return -1
   if (nameAt(model.record, rank!) === name) return rank!
-  return name ? (model.record.scene.nodes ?? []).findIndex((node) => node.name === name) : -1
+  return name ? boneRank(model.record, name) : -1
 }
 
 /** Sets aside in `model` each node `entries` names (`rankOf`); one that does not read — no such
