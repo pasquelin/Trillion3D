@@ -7,7 +7,7 @@ import { quantileOf } from '../../../packages/math/src/scalar/quantile.ts'
 import { countBy } from '../../../packages/math/src/sequence/counts.ts'
 
 /** How many times slower than the other plays' median a segment is called slow. */
-export const SLOW_RATIO = 1.5
+const SLOW_RATIO = 1.5
 
 /** What the flag needs of a play: its measured segments' frame p50, and the gauge through each. */
 export type SlowCandidate = {
