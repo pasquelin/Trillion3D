@@ -35,7 +35,7 @@ export type GuidePicked = {
   foreground: boolean
 }
 
-/** The guides of the layer a pick walks; the best met yet. */
+/** The guides of the layer a pick walks, while it walks them (`pickLayer`); the best met yet. */
 const walked: HeldEntry[] = []
 const best = {
   entry: undefined as HeldEntry | undefined,
@@ -212,7 +212,8 @@ function picked(ray: Ray, foreground: boolean, underPointer: boolean): GuidePick
   return { entry, piece, index, point, distance: t, foreground }
 }
 
-/** The guide of one layer a pick takes: under the pointer first, else within the tolerance. */
+/** The guide of one layer a pick takes: under the pointer first, else within the tolerance; the
+ *  guides walked let go of once read — a guide removed or a world gone is no pick's to keep. */
 function pickLayer(
   held: ReadonlySet<HeldEntry>,
   ray: Ray,
@@ -223,9 +224,10 @@ function pickLayer(
 ) {
   if (!walk(held, ask, view.camera, foreground)) return null
   under(view, slope, ray, ask.far)
-  if (best.entry) return picked(ray, foreground, true)
-  if (ask.tolerance > 0) nearest(view, slope, ray, ask)
-  return picked(ray, foreground, false)
+  const underPointer = best.entry !== undefined
+  if (!underPointer && ask.tolerance > 0) nearest(view, slope, ray, ask)
+  walked.length = 0
+  return picked(ray, foreground, underPointer)
 }
 
 /**
