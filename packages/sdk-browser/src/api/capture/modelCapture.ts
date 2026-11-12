@@ -21,7 +21,8 @@ export interface ModelCaptureOptions {
   width?: number
   height?: number
   /** The way the camera looks, in the world: by default the reference's thumbnail orbit, 11.25°
-   *  from above and 22.5° from the side of the model's front (−z). Need not be unit. */
+   *  from above and 22.5° from the side of the model's front (−z). Need not be unit; finite, of a
+   *  length above 0. */
   direction?: { x: number; y: number; z: number }
 }
 
@@ -40,15 +41,27 @@ const ORBIT = [
 /** Scratch: a model's sphere. */
 const sphere = [0, 0, 0, 0]
 
+/** `direction` made unit, checked at the door (`INVALID_CAPTURE` unless finite and of a length
+ *  above 0); none, the reference's orbit. */
+function unitDirection(direction: ModelCaptureOptions['direction']) {
+  if (!direction) return ORBIT
+  const { x, y, z } = direction,
+    length = length3(x, y, z)
+  if (!(length > 0 && Number.isFinite(length)))
+    throw new EngineError('INVALID_CAPTURE', 'a direction has a finite length above 0', {
+      direction,
+    })
+  return [x / length, y / length, z / length]
+}
+
 /**
  * The camera a model's image is taken by: its sphere — its box placed in the world
  * (`placedSphere`) — 1.15 times as wide framed by the one framing of a sphere (`framingFromBounds`:
  * whole in the narrower side of a field of 30°, its near and far planes about it), looking along
- * `direction` at its centre, as the reference frames a thumbnail; showing the model alone
- * (`Camera.showOnly`). Refused by name (`INVALID_CAPTURE`): a model with no box, a direction of no
- * length.
+ * the unit `direction` at its centre, as the reference frames a thumbnail; showing the model alone
+ * (`Camera.showOnly`). Refused by name (`INVALID_CAPTURE`): a model with no box.
  */
-export function framingCamera(model: Boxed, aspect: number, direction = ORBIT) {
+export function framingCamera(model: Boxed, aspect: number, direction: readonly number[] = ORBIT) {
   const { min, max } = model.bounds
   const [x, y, z, radius] = placedSphere(sphere, model.matrixWorld.elements, [
     min.x,
@@ -58,15 +71,12 @@ export function framingCamera(model: Boxed, aspect: number, direction = ORBIT) {
     max.y,
     max.z,
   ])
-  const length = length3(direction[0], direction[1], direction[2])
   if (!(radius! > 0) || !Number.isFinite(radius))
     throw new EngineError('INVALID_CAPTURE', 'the model has no box to frame', { radius })
-  if (!(length > 0) || !Number.isFinite(length))
-    throw new EngineError('INVALID_CAPTURE', 'a direction has a length', { direction })
   const framing = framingFromBounds(THUMBNAIL_MARGIN * radius!, aspect, THUMBNAIL_FOV),
     distance = length3(...framing.offset)
   const centre = [x!, y!, z!]
-  const eye = centre.map((at, a) => at - (direction[a]! / length) * distance)
+  const eye = centre.map((at, a) => at - direction[a]! * distance)
   const camera = new Camera('perspective', {
     fov: THUMBNAIL_FOV,
     aspect,
@@ -87,14 +97,20 @@ export function framingCamera(model: Boxed, aspect: number, direction = ORBIT) {
  * An image of `model` alone, taken in the world that holds it without changing its view
  * (`capture.model`, the reference's thumbnail of a mesh): drawn offscreen by a camera of its own
  * (`framingCamera`), lit as the world lights it — its sun, its sky, its probes —, every other object
- * left out of the image and of its shadows; top row first. The world's view, its canvas and its
- * history are untouched. A model the world does not show (`visible`, a camera's `hidden` list
- * apart) draws nothing: a page keeps a model out of its own view by its camera's `hidden` list.
+ * left out of the image and of its shadows; top row first. Its direction and its size are checked
+ * at once (`unitDirection`, `capturedRows`); the camera is framed once the world drew what it will
+ * draw, at the pose the model is drawn at: a model loading has its box then, one just added or
+ * moved its world. The world's view, its canvas and its history are untouched. A model the world
+ * does not show (`visible`, a camera's `hidden` list apart) draws nothing: a page keeps a model out
+ * of its own view by its camera's `hidden` list.
  */
 export function captureModel(world: object, model: Boxed, options: ModelCaptureOptions = {}) {
   const width = options.width ?? 256,
     height = options.height ?? width
-  const d = options.direction
-  const camera = framingCamera(model, width / height, d && [d.x, d.y, d.z])
-  return capturedRows(world, width, height, (session) => session.captureView(width, height, camera))
+  const direction = unitDirection(options.direction)
+  return capturedRows(world, width, height, (session) => {
+    model.updateWorldMatrix(true, false)
+    const camera = framingCamera(model, width / height, direction)
+    return session.captureView(width, height, camera)
+  })
 }

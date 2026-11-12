@@ -14,8 +14,12 @@ reference's thumbnail orbit (11.25° from above, 22.5° from the side of the mod
 shows the model alone (`Camera.showOnly`): lit as the world lights it, every other object left out of
 the image and of its shadows; 256 pixels a side by default, top row first. A model the world does not
 show draws nothing: a page keeps a palette's model out of its own view by its camera's `hidden` list.
-A model with no box or a direction of no length is refused (`INVALID_CAPTURE`). Its code is a family
-of its own (`modelCapture`), fetched by the first call.
+The camera is framed once the world drew what it will draw, at the pose the model is drawn at: a
+model still loading, just added or moved meanwhile is framed where it then stands. A direction that
+is not finite or of no length, and a width or a height that is no whole number of pixels from 1, are
+refused at once (`INVALID_CAPTURE`, as is a size so for `capture.buffer`); a model with no box once
+the world is drawn is refused too. Its code is a family of its own (`modelCapture`), fetched by the
+first call.
 
 Deterministic image: `world.camera.set(pose)`, then `await capture.buffer(...)`. `awaitPages()`
 rejects a requested URL that failed to load (a background load is retried three times at most); it

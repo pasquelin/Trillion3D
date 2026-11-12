@@ -3,7 +3,9 @@
 // reference frames a thumbnail — a field of 30°, the sphere 1.15 times as wide whole in the narrower
 // side, by the one framing of a sphere (`framingFromBounds`), its planes about it at any size —,
 // from the reference's orbit or along a direction asked, showing the model alone; drawn by the
-// session's capture of a view aside, the world's own camera untouched; the image top row first.
+// session's capture of a view aside, the world's own camera untouched; the image top row first; the
+// camera framed at the pose the model is drawn at, once the world drew what it will; a direction or
+// a size it cannot take refused by name at once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -78,7 +80,6 @@ test('by default it looks from the reference orbit: from above and from the side
       -Math.cos(pitch) * Math.cos(side),
     ]),
   )
-  assert.throws(() => framingCamera(boxed(), 1, [0, 0, 0]), { code: 'INVALID_CAPTURE' })
   const empty = Object.assign(new Object3D(), { bounds: new Box3() })
   assert.throws(() => framingCamera(empty, 1), { code: 'INVALID_CAPTURE' })
 })
@@ -114,5 +115,52 @@ test('capture.model draws its camera aside, the world’s own untouched, the ima
   assert.deepEqual(asked[0]!.size, { width: 4, height: 2 })
   assert.deepEqual(asked[0]!.camera.showOnly, [model])
   assert.equal(asked[0]!.camera.aspect, 2)
+  dispose()
+})
+
+/** A world whose session's capture of a view aside records the camera it is given; `pages` runs
+ *  while the world waits for what it will draw. */
+function capturing(pages: () => void = () => {}) {
+  const { session } = sessionStandIn()
+  const asked: Camera[] = []
+  Object.assign(session, {
+    awaitPages: async () => pages(),
+    captureView: async (width: number, height: number, camera: Camera) => (
+      asked.push(camera),
+      new Uint8Array(width * height * 4)
+    ),
+  })
+  return { asked, ...captureWorld((async () => session) as unknown as Open) }
+}
+
+test('capture.model frames the model at the pose it is drawn at, once the world drew what it will', async () => {
+  // A model whose box is still to come, moved while the world opens, its world not composed yet.
+  const model = Object.assign(new Object3D(), { bounds: new Box3() })
+  const { world, asked, dispose } = capturing(() => {
+    model.bounds.set(new Vector3(-1, 0, -1), new Vector3(1, 2, 1))
+    model.position.set(7, 0, 0)
+  })
+  const direction = { x: 0, y: 0, z: -1 }
+  await capture.model(world, model as unknown as LoadedModel, { width: 2, height: 2, direction })
+  const { eye } = poseOf(asked[0]!)
+  assert.ok(near(eye.slice(0, 2), [7, 1]), `framed at its pose then: ${eye}`)
+  dispose()
+})
+
+test('capture.model refuses a direction or a size it cannot take, by name, before anything is drawn', async () => {
+  const { world, asked, dispose } = capturing()
+  const model = boxed() as unknown as LoadedModel
+  const refused = { code: 'INVALID_CAPTURE' }
+  const directions = [
+    { x: 0, y: 0, z: 0 },
+    { x: NaN, y: 0, z: 1 },
+    { x: Infinity, y: 0, z: 0 },
+  ]
+  for (const direction of directions)
+    await assert.rejects(capture.model(world, model, { direction }), refused)
+  for (const size of [{ width: 0 }, { width: -4 }, { width: 2.5 }, { width: 4, height: NaN }])
+    await assert.rejects(capture.model(world, model, size), refused, JSON.stringify(size))
+  await assert.rejects(capture.buffer(world, { width: 0, height: 4 }), refused)
+  assert.equal(asked.length, 0, 'nothing drawn')
   dispose()
 })
