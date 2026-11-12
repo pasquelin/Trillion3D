@@ -121,9 +121,10 @@ test('a clip binds under the root of the mixer that plays it, as that mixer bind
   // The mixer's root not written — a subtree below it exported —: its track is not the subtree's.
   const under = await scene.exportGlb(b.children[0], { animations: [{ clip: lift, root: b }] })
   assert.deepEqual(told(under.skipped), [['lift', 'animation-track', '.position']])
-  // Its length held on the subtree's top instead, written by its parts under b's place.
+  // Its length kept on a channel of no node, which moves nothing: the subtree's top stays written
+  // at b's place, as no clip moves it.
   const held = readGlb(under.glb).json
-  assert.deepEqual(held.animations![0].channels[0].target, { node: 1, path: 'translation' })
+  assert.deepEqual(held.animations![0].channels[0].target, { path: 'translation' })
   assert.deepEqual(held.nodes![0].matrix?.slice(12, 15), [5, 0, 0])
 })
 
