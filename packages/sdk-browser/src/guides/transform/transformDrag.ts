@@ -97,8 +97,7 @@ function createViewArea(host: TransformHost) {
  *  point in it. One record a control, rewritten at each pick. */
 function pickView(host: TransformHost, area: ReturnType<typeof createViewArea>) {
   const view: PickView = { camera: host.camera, aspect: 1, width: 0, height: 0, x: 0, y: 0 }
-  return (point: CanvasPoint) =>
-    readPickView(view, host.camera, host.canvas, area.picture(), point)
+  return (point: CanvasPoint) => readPickView(view, host.camera, host.canvas, area.picture(), point)
 }
 
 /** What the pointer reads of the handles in the host's view: where it is read (`createViewArea`),

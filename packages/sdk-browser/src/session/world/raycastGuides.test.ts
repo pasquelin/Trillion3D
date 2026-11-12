@@ -125,5 +125,9 @@ test('a canvas point is read in the view asked, through its camera over its rect
   const view = { camera: side, canvas, viewport } as unknown as WorldView
   const raycast = castOver(canvas, guides)
   assert.equal(guideOf(await raycast({ x: 300, y: 200 }, { guides: true })), undefined, 'main view')
-  assert.equal(guideOf(await raycast({ x: 300, y: 200 }, { guides: true, view })), line, 'its centre')
+  assert.equal(
+    guideOf(await raycast({ x: 300, y: 200 }, { guides: true, view })),
+    line,
+    'its centre',
+  )
 })

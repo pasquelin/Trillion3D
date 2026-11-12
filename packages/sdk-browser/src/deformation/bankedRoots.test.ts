@@ -24,7 +24,11 @@ test('a banked root a class move parked is played by no frame, and drawn again r
   assert.deepEqual(tracks.playing, [], 'parked: no frame walks it')
   tracks.play(cam, 0)
   tracks.rest(0, false)
-  assert.deepEqual(tracks.playing.map(({ rank }) => rank), [0], 'drawn again: played')
+  assert.deepEqual(
+    tracks.playing.map(({ rank }) => rank),
+    [0],
+    'drawn again: played',
+  )
   tracks.play(cam, 0)
   assert.equal(root.flipped, true, 'drawn again: its state read anew, its rows pointed again')
   assert.equal(root.moved, true, 'its shadows drawn again')

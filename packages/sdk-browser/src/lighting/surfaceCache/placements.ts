@@ -407,8 +407,7 @@ function relist(
   epoch: number,
   runtimeCards: boolean,
 ) {
-  const reread =
-    reading.changed(roots, epoch) || runtimeCards !== state.runtimeCards || state.stale
+  const reread = reading.changed(roots, epoch) || runtimeCards !== state.runtimeCards || state.stale
   if (!reread) return false
   state.runtimeCards = runtimeCards
   state.stale = false
