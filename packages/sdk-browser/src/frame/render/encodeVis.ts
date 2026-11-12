@@ -69,7 +69,8 @@ export function encodeVis(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Engine
     vis.voxelSteps?.encodeCopy(encoder, run.frame)
     const presented = encodeSurfaceLighting(rt, device, encoder, cam)
     // The translucent object shadows' packed table the records need is asked at the publication, once the shadow maps know their rows: the image that found it too small drew its
-    // layers with stand-ins, so it is dropped unsubmitted (the previous image stays shown) and the next frames are held on the device's answer (`deviceAnswer`).
+    // layers with stand-ins, so it is dropped unsubmitted (the previous image stays shown, the shadow maps' cache forgets the frame it planned: `finishVsmFrame`) and the
+    // next frames are held on the device's answer (`deviceAnswer`).
     if (objectShadowTableAwaited(rt)) return abandonFrameEncoder(rt)
     // An image cut at its fills is submitted from its last part, the parts it was cut into ahead of it (`imageCut.ts`).
     submitColorCopy(rt, device, imagePart(rt, encoder), height, width, presented)
