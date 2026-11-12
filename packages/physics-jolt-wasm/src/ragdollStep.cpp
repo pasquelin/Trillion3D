@@ -35,9 +35,10 @@ Vec3 onGround(const Rig &rig, const Leg &leg, Vec3 ankle, Vec3 up, bool &found) 
   return under > 0 ? ankle + up * (over + clear - (drop + over) * under) : ankle;
 }
 
-/// Where a step of `leg` would put its ankle to catch `xi`, at the animation's height: its place
-/// under the animated pose, carried from the animation's centre to `xi`, held within its hip's
-/// reach (`reached` false: `xi` asks for more).
+/// Where a step of `leg` would put its ankle to catch `xi`, at the animation's height over the
+/// level its feet stand at (`Reflexes::level`): its place under the animated pose, carried from
+/// the animation's centre to `xi`, held within its hip's reach (`reached` false: `xi` asks for
+/// more).
 Vec3 placed(const Rig &rig, const Leg &leg, Vec3 xi, const Pendulum &at, bool &reached) {
   Vec3 ankle = ankleClip(rig, leg), up = at.up;
   Vec3 to = xi + flat(ankle - at.clipCentre, up);
@@ -45,7 +46,7 @@ Vec3 placed(const Rig &rig, const Leg &leg, Vec3 xi, const Pendulum &at, bool &r
   float reach = rig.tuned[TUNE_STEP_REACH] * rig.reflexes.balance * (leg.upper + leg.lower);
   reached = out.Length() <= reach;
   if (!reached) to = hip + out.NormalizedOr(Vec3::sZero()) * reach;
-  return to + up * ankle.Dot(up);
+  return to + up * (ankle.Dot(up) + rig.reflexes.level);
 }
 
 /// Whether ground level with the foot `leg`'s body stands on is under its sole's far end, `ahead`
@@ -188,8 +189,9 @@ float outside(const Polygon &poly, Vec3 p, Vec3 up, Vec3 &nearest) {
 
 uint32_t standsOn(const Rig &rig, const Leg &leg, Vec3 up, float *gap) {
   const RagdollPartState &sole = rig.parts[soleOf(leg)];
-  // Where its lowest point stood: as planted (`Leg::plantLow`), else as the animation holds it.
-  float stood = leg.planted ? leg.plantLow : lowest(sole, sole.at, sole.atTurn, up);
+  // Where its lowest point stood: as planted (`Leg::plantLow`), else as the animation holds it,
+  // at the level its feet last stood (`Reflexes::level`).
+  float stood = leg.planted ? leg.plantLow : lowest(sole, sole.at, sole.atTurn, up) + rig.reflexes.level;
   // Its capsule's ends now: the lower one, less its radius, is its lowest point.
   Vec3 ends[] = {nowAt(sole, sole.endA), nowAt(sole, sole.endB)};
   float low = std::min(ends[0].Dot(up), ends[1].Dot(up)), reach = 4 * sole.radius;
