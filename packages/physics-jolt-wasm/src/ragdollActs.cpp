@@ -31,9 +31,10 @@ constexpr uint32_t MOVING = bit(ACT_FORCE_LEAN) | bit(ACT_PEDAL) | bit(ACT_CIRCL
 /// The pulls, each with a rope — and one more for its part's twin.
 constexpr uint32_t PULLS = bit(ACT_YANK) | bit(ACT_DRAG) | bit(ACT_LIFT);
 
-/// A rope along a way ends this far off, metres; its spring, Hz, critically damped: soft enough to
-/// be solved with the body's joints, a hanging body sagging some 7 mm on it. The share of its most
-/// pull below it over which the reel slows to a stop.
+/// A rope along a way ends this far off, metres; its spring, Hz, critically damped, as the whole
+/// body's mass on it has it — whatever part it is tied to —: soft enough to be solved with the
+/// body's joints, a hanging body sagging some 7 mm on it. The share of its most pull below it
+/// over which the reel slows to a stop.
 constexpr float ROPE_FAR = 100.0f, ROPE_HZ = 6.0f, ROPE_EASE = 0.25f;
 /// The fastest a rolling body's trunk is brought to its rate, rad/s².
 constexpr float ROLL_ACCEL = 20.0f;
@@ -294,9 +295,20 @@ void dropRopes(Acts &a, uint32_t kind) {
   dropRope(a, ropeOf(kind) + 1);
 }
 
+/// Where a rope on part `on` is tied, in the world: where one is put on a limb — the wrist of a
+/// hand or a forearm, the ankle of a foot or a calf —, else the part's centre.
+Vec3 tieOf(const Rig &rig, int on) {
+  const Reflexes &r = rig.reflexes;
+  for (const Arm &arm : r.arms)
+    if (arm.lower >= 0 && (on == arm.lower || on == arm.hand)) return nowAt(rig.parts[arm.lower], rig.parts[arm.lower].tip);
+  for (const Leg &leg : r.legs)
+    if (leg.calf >= 0 && (on == leg.calf || on == leg.foot)) return ankleNow(rig, leg);
+  return rig.parts[on].nowCentre;
+}
+
 /// Reels the ropes of pull `kind` in by a step of `dt` — its part's, and its twin's when asked —:
-/// each made, from where its part stands, to the act's point — far along its way; a lift with
-/// neither, `pull.lift` above —, then shortened at its speed while it bears less than its most
+/// each made, from where it is tied on its part (`tieOf`), to the act's point — far along its way;
+/// a lift with neither, `pull.lift` above —, then shortened at its speed while it bears less than its most
 /// (`pull.force`), slowing to a stop as it nears it.
 void reel(Rig &rig, uint32_t kind, const Act &act, float w, float dt) {
   Reflexes &r = rig.reflexes;
@@ -308,21 +320,23 @@ void reel(Rig &rig, uint32_t kind, const Act &act, float w, float dt) {
       dropRope(a, n);
       continue;
     }
-    const RagdollPartState &part = rig.parts[on];
     BodyID id = rig.ragdoll->GetBodyID(on);
     if (!a.rope[n]) {
       // With neither a point nor a way, a lift goes up by `pull.lift`; another pull has no rope.
-      Vec3 way = act.at.NormalizedOr(Vec3::sZero()), end = part.nowCentre + way * ROPE_FAR;
-      if (kind == ACT_LIFT && way.IsNearZero()) end = part.nowCentre + upward() * rig.tuned[TUNE_PULL_LIFT];
+      Vec3 tie = tieOf(rig, on), way = act.at.NormalizedOr(Vec3::sZero()), end = tie + way * ROPE_FAR;
+      if (kind == ACT_LIFT && way.IsNearZero()) end = tie + upward() * rig.tuned[TUNE_PULL_LIFT];
       Body *body = world().system->GetBodyLockInterfaceNoLock().TryGetBody(id);
-      if (!body || (pointed(act) ? !pointOf(act, end) : end == part.nowCentre)) continue;
+      if (!body || (pointed(act) ? !pointOf(act, end) : end == tie)) continue;
       DistanceConstraintSettings settings;
       settings.mSpace = EConstraintSpace::WorldSpace;
       settings.mPoint1 = RVec3(end);
-      settings.mPoint2 = RVec3(part.nowCentre);
+      settings.mPoint2 = RVec3(tie);
       settings.mMinDistance = 0;
-      settings.mMaxDistance = a.ropeLength[n] = (end - part.nowCentre).Length();
-      settings.mLimitsSpringSettings = SpringSettings(ESpringMode::FrequencyAndDamping, ROPE_HZ, 1.0f);
+      settings.mMaxDistance = a.ropeLength[n] = (end - tie).Length();
+      // Its spring is the whole body's on it: sized by the part it is tied to — a hand, a few
+      // hundred grams —, a hanging body would stretch it by half a metre.
+      float rate = 2 * JPH_PI * ROPE_HZ;
+      settings.mLimitsSpringSettings = SpringSettings(ESpringMode::StiffnessAndDamping, r.mass * rate * rate, 2 * r.mass * rate);
       settings.mConstraintPriority = HOLD_PRIORITY;
       a.rope[n] = settings.Create(Body::sFixedToWorld, *body);
       world().system->AddConstraint(a.rope[n]);
@@ -974,6 +988,7 @@ uint32_t actStatus(const Rig &rig) {
   if (a.live & ~QUIET) bits |= RAGDOLL_STATUS_ACTING;
   if (a.floats) bits |= RAGDOLL_STATUS_FLOATING;
   else if (r.phase == Phase::Falling && (a.borne || hangs(rig))) bits |= RAGDOLL_STATUS_HANGING;
+  if (std::any_of(std::begin(a.rope), std::end(a.rope), [](const auto &rope) { return rope != nullptr; })) bits |= RAGDOLL_STATUS_PULLED;
   return bits;
 }
 

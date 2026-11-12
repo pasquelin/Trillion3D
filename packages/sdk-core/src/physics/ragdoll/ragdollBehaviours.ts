@@ -55,7 +55,8 @@ export type RagdollFamily = (typeof RAGDOLL_FAMILIES)[number]
  *  to catch it; held back at a drop's edge; its balance lost; a hand braced on the ground, until
  *  it lies; down on its knees; going over a wall; fallen; lying on its front; every part at rest;
  *  a hand gripping; an act at work (`Ragdoll.act`); floating, nothing weighing on it; hanging by
- *  the part that lifts it. Several hold at once. */
+ *  the part that lifts it; pulled, a rope of a yank, a drag or a lift holding a part of it.
+ *  Several hold at once. */
 export const RAGDOLL_STATES = [
   'standing',
   'stumbling',
@@ -71,6 +72,7 @@ export const RAGDOLL_STATES = [
   'acting',
   'floating',
   'hanging',
+  'pulled',
 ] as const
 /** A state a ragdoll is in (`RAGDOLL_STATES`). */
 export type RagdollState = (typeof RAGDOLL_STATES)[number]
