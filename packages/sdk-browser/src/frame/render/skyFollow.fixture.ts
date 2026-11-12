@@ -17,6 +17,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { applySkyToRuntime, followSkyModule } from './encodeCloudsSky.ts'
 import { skyLightStateOf } from './skyLightState.ts'
+import { createFrameGateCore } from '../gate/gateCore.ts'
 
 /** The sky module's word with the parts `option` names, resolved. */
 export const word = (option: ModuleParts) =>
@@ -25,10 +26,12 @@ export const word = (option: ModuleParts) =>
     DEFAULT_SKY_QUALITY,
   )
 
-/** A runtime that holds the session's settings (`context`), an image counter and the image's clocks, over no device. */
+/** A runtime that holds the session's settings (`context`), an image counter and the image's clocks,
+ *  its frame gate and its shown image's read, over no device. */
 export const runtime = (context: SkyQualityOptions) =>
   ({
-    run: { frame: 1, graphClocks: { time: 0, realTime: 0 } },
+    run: { frame: 1, graphClocks: { time: 0, realTime: 0 }, gate: createFrameGateCore(1) },
+    capture: { capturedRevision: 0 },
     setup: { localFog: true },
     context,
     gpu: {},

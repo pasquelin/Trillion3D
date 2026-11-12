@@ -275,7 +275,7 @@ export function createFlight() {
   }
 }
 
-export type Flight = ReturnType<typeof createFlight>
+type Flight = ReturnType<typeof createFlight>
 
 /** A main image the device took, due on the display at `due` ms. */
 export function flightSent(f: Flight, due: number) {

@@ -26,6 +26,7 @@ import { skyLightInScene } from './skyModuleSources.ts'
 import { holdSkyLight } from './skyLightHeld.ts'
 import { skyLightReadOf, type SkyLightSource } from './skyLightState.ts'
 import { type CaptureClouds, WHITE, noiseOf, captureCloudsOf } from './captureCloudsState.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * THE SKY MODULE IN THE BACKEND: the word the world gives the engine of its sky (`applySky`), kept
@@ -105,7 +106,9 @@ export function disposeSkyModule(rt: WebgpuPagesRuntime) {
 /**
  * The world's sky for the engine (`Engine.applySky`): the module's resolved parts, none when the
  * module is off, and the engine `scene` that draws the scene aside for a captured sky light. Takes
- * effect at the next frame.
+ * effect at the next frame, which a still view draws: the image held and its read are of the sky
+ * before (`skyModule`). The word held already — the module's parts are a new object only once they
+ * changed — is none: the lights written again hand it again, and nothing of the sky moves.
  */
 export function applySkyToRuntime(
   rt: WebgpuPagesRuntime,
@@ -113,9 +116,11 @@ export function applySkyToRuntime(
   scene: SceneCaptureHost,
 ) {
   let state = states.get(rt)
+  // Never given a sky and given none, or given the word it holds: nothing to follow or release.
+  if (state?.given === sky) return
+  rt.capture.capturedRevision = -1
+  rt.run.gate.resourcesChanged(CAUSE.skyModule)
   if (!state) {
-    // Never given a sky, and given none: nothing to hold, nothing to release.
-    if (!sky) return
     states.set(
       rt,
       (state = {
