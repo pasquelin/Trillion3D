@@ -3,11 +3,13 @@
 // under the view in place (`webgpuSourceAsked`): the pages its view asks, never every page of its
 // primitive, none prefetched — at once, as always, where every page is resident —;
 // the budget holding the cut coarser hands it over at once; a view the camera left since says so;
-// a page given up for good is waited on by none. A row let go before its hand-over leaves the list:
-// taken again, it waits for a readback cut after it entered anew.
+// a page given up for good is waited on by none. A row let go before its hand-over leaves the list —
+// the engine's own call (`backendSetters`) drops it —: taken again, it waits for a readback cut
+// after it entered anew.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { webgpuSourceAsked, webgpuSourceLetGo } from './webgpuAppend.ts'
+import { backendSetters } from '../../frame/backend/backendApi.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { PlacementRows } from '../rows/rows.ts'
 import type { GpuCut } from '../../gpu/core/selection.ts'
@@ -141,6 +143,17 @@ test('a row let go and taken again waits for a readback cut after it entered ane
   )
   stampAsked(adopted, 2)
   assert.equal(ask(), 'asked')
+})
+
+test('the engine’s own call drops a listed row let go before its hand-over', () => {
+  const device = { queue: { writeBuffer() {} } } as unknown as GPUDevice
+  const list = createAskingRows(device, {} as GPUBuffer, 0)
+  const { ask, rt, rows, state } = waiting(list)
+  state.resident = new Set([20, 21])
+  ask()
+  assert.equal(list.count, 1, 'listed')
+  backendSetters(rt).sourceLetGo(rows, 0)
+  assert.equal(list.count, 0, 'dropped: the camera’s cut walks it no more')
 })
 
 test('a readback cut under a view the camera has left since says so', () => {
