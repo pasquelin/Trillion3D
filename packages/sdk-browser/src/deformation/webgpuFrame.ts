@@ -7,6 +7,10 @@ import { holdReach } from './halfFloat.ts'
 import { updateWavePages } from './wavePages.ts'
 import { followRootBlocks } from './outputs.ts'
 import type { SessionDeformation } from './session.ts'
+import type { BankVoter } from './bankTracks.ts'
+import type { SelectionUniforms } from '../gpu/core/selection.ts'
+import { castersFilter } from '../frame/render/cutViewSet.ts'
+import { hasBit } from '../../../math/src/scalar/bits.ts'
 
 /** The animation's setting `field` the session holds (`animationOptions.ts`), by its one
  *  resolver, read at each frame. */
@@ -22,36 +26,64 @@ function followReach(rt: WebgpuPagesRuntime, rank: number, reach: number, moved:
   if (moved || grew) noteDeformed(rt, rank, Math.max(before, reach) * worldStretch(root))
 }
 
-/** The cameras a banked root's state is decided for (`createBankTracks().play`), rewritten each
- *  image: the drawn view's `cam` — a capture's too, for its own image — and the last camera of every
- *  view kept on screen, the main one and each persistent one that draws (not `parked`). Each view's
- *  camera is its own (`WebgpuView.cam`, the gate's while it is drawn). */
-const voters: EngineCamera[] = []
+/** The views a banked root's state is decided for (`createBankTracks().play`), rewritten each image
+ *  — a view votes for the roots it draws, and only for those —: the drawn view, through `cam` (a
+ *  capture's too, for its own image), and the last of every view kept on screen, the main one and
+ *  each persistent one that draws (not `parked`). Each vote holds the view's eye, its screen multiple
+ *  squared, and the roots its cut leaves out by its lists (`castersFilter`: a face of the sky
+ *  meshes' capture keeps the sky's nodes alone, the custom depth's view the objects that ask for it),
+ *  read where the view keeps its cut (`selectionUniforms`: the gate's while it is drawn). */
+const voters: BankVoter[] = []
+let votes = 0
+
+/** The next vote: the view through `cam`, whose cut's uniforms are `uniforms`. */
+function vote(cam: EngineCamera, uniforms: SelectionUniforms | undefined) {
+  const voter = (voters[votes++] ??= { eye: cam.eye, multiple2: 0, hidden: undefined })
+  const p = cam.projection,
+    multiple = Math.max(p[0], p[5])
+  voter.eye = cam.eye
+  voter.multiple2 = multiple * multiple
+  voter.hidden = uniforms && castersFilter(uniforms)
+}
+
 function votersOf(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   const { main, persistent } = rt.views
-  voters.length = 0
-  voters.push(cam)
-  if (main.cam !== cam) voters.push(main.cam)
+  votes = 0
+  vote(cam, rt.run.selectionUniforms)
+  if (main.cam !== cam) vote(main.cam, main.run.selectionUniforms)
   for (let k = 0; k < persistent.length; k++) {
     const view = persistent[k]
-    if (!view.parked && view.cam !== cam) voters.push(view.cam)
+    if (!view.parked && view.cam !== cam) vote(view.cam, view.run.selectionUniforms)
   }
+  voters.length = votes
   return voters
 }
 
+/** Whether the view of the vote `drawn` draws none of the banked `roots`: a face of the sky
+ *  meshes' capture, a view kept to other objects. */
+function drawsNone(drawn: BankVoter, roots: readonly { rank: number }[]) {
+  const { hidden } = drawn
+  if (!hidden) return false
+  for (let k = 0; k < roots.length; k++) if (!hasBit(hidden, roots[k].rank)) return false
+  return true
+}
+
 /** The tracks of the animation banks this frame (`bankTracks.ts`): their table written from the
- *  clocks under the run-time settings, each banked root's state taken for the views on screen
- *  (`votersOf`) — the finest any asks, so that two views on either side of a root's screen size do
- *  not switch it at each image —, the rows of a root whose state changed pointed at what it reads
- *  now, and every banked root's reach followed. */
+ *  clocks under the run-time settings, each banked root's state taken for the views on screen that
+ *  draw it (`votersOf`) — the finest any asks, so that two views on either side of a root's screen
+ *  size do not switch it at each image —, the rows of a root whose state changed pointed at what it
+ *  reads now, and every banked root's reach followed. An image whose view draws no banked root plays
+ *  nothing: the next image that draws one takes what changed since. */
 function playTracks(rt: WebgpuPagesRuntime, deformation: SessionDeformation, cam: EngineCamera) {
   const { tracks } = deformation
   if (!tracks.count) return
+  const views = votersOf(rt, cam)
+  if (drawsNone(views[0], tracks.roots)) return
   tracks.write(
     readAnimationSetting(rt, 'animationBankTimeScale'),
     readAnimationSetting(rt, 'animationBankInterpolation'),
   )
-  tracks.play(votersOf(rt, cam), readAnimationSetting(rt, 'animationMinScreenSize'))
+  tracks.play(views, readAnimationSetting(rt, 'animationMinScreenSize'))
   const { roots } = tracks
   for (let k = 0; k < roots.length; k++) {
     const { rank, root, flipped, reach, moved } = roots[k]

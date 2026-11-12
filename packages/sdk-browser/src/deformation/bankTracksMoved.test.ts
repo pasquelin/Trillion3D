@@ -17,17 +17,14 @@ import {
   type DecodedBanks,
 } from '../../../sdk-core/src/scene/core/animationBanks.ts'
 import { object } from '../../../sdk-core/src/world/object/index.ts'
-import type { EngineCamera } from '../camera/engineCamera.ts'
 import type { ClusterRoot, PageRec } from '../geometry/selection/types.ts'
 import { IDENTITY_WORLD } from '../session/host/matrixElements.ts'
-import { createBankTracks } from './bankTracks.ts'
+import { createBankTracks, type BankVoter } from './bankTracks.ts'
 import { createDeformationFrame } from './frame.ts'
 
-/** A view from 5 units away: a root under a screen size of 1000 rests there (`animates`). */
-const CAM = {
-  projection: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-  eye: [0, 0, 5],
-} as unknown as EngineCamera
+/** The one view, from 5 units away under no projection's scale, drawing every root: a root under a
+ *  screen size of 1000 rests there (`animates`). */
+const VOTERS: BankVoter[] = [{ eye: [0, 0, 5], multiple2: 1, hidden: undefined }]
 
 /** One root playing the one track of a bank — a second long at 24 keys a second, looping where
  *  `looping` —, its clock owned under a scene of its own; the root reads the track where `read`
@@ -66,7 +63,7 @@ function crowd(looping: boolean, read = true) {
   const image = (...steps: number[]) => {
     for (const seconds of steps) advanceBankClocks(scene, seconds)
     tracks.write(settings.scale, settings.blend)
-    tracks.play([CAM], settings.minScreenSize)
+    tracks.play(VOTERS, settings.minScreenSize)
     return tracks.moved
   }
   return { image, owner, mesh, settings, track }
