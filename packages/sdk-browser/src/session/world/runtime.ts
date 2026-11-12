@@ -104,7 +104,7 @@ function watchDrawn(inputs: WorldRuntimeInputs, state: WorldRuntimeParts['state'
 
 /** What a world of `contents` draws now: the resource each mesh is drawn from (`drawnFrom.ts`),
  *  what it draws still though its scene lost it (`contents.ts`), and whether a loaded model joined
- *  the session and is shown (`ModelJoins.drawn`). */
+ *  the session and is shown (`ModelJoins.shown`). */
 const drawnOf = (contents: WorldRuntimeParts['contents']) => ({
   drawnFrom: (mesh: Mesh) => drawnFrom(contents.seats, mesh),
   leftBehind: contents.leftBehind,
