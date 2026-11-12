@@ -2,13 +2,17 @@
 // over black; from then on every pipeline its device is asked compiles over `SLOW` frames, as a slow
 // browser compiles; then a value of its material is written in place that moves its rows into a
 // class the session has not compiled. Each frame is drawn as a page draws it, at its animation
-// frame, and read for its verdict and the box's pixels; once the image settled, it is compared
-// with a world opened on the material as written. A generated scene.
+// frame, and read for its verdict and the box's pixels. Once the queue let every compile go, the
+// device compiles them for as long as it takes — seconds for a class nothing compiled before, on
+// some devices —: the image is read once the compiles in flight on the device landed
+// (`pipelinesSettled`) and the frames after them settled, then compared with a world opened on the
+// material as written. A generated scene.
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { HELD_EMPTY_VERDICTS } from '../../../packages/sdk-core/src/contracts/metrics.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
+import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import {
   apartOfImages,
@@ -45,18 +49,21 @@ function boxPixels({ body, w, h }: Image) {
 const boxed = (world: World, paint: Paint) =>
   world.scene.add(object.mesh(geometry.box(1.2, 1.2, 1.2), paint))
 
-/** Every pipeline `device` is asked from now on compiles over `SLOW` frames: `frame` lands, at a
- *  frame's entry, those asked that many frames before; `pending` counts those still compiling. */
+/** Every pipeline `device` is asked from now on compiles over `SLOW` frames, until `release`:
+ *  `frame` lets go, at a frame's entry, those asked that many frames before, which the device then
+ *  compiles; `pending` counts those the queue still holds. */
 function slowCompiles(device: GPUDevice) {
   const waiting: { due: number; land: () => void }[] = []
-  const clock = { frame: 0 }
+  const clock = { frame: 0, released: false }
   const target = device as unknown as Record<string, (descriptor: never) => Promise<unknown>>
   for (const name of ['createComputePipelineAsync', 'createRenderPipelineAsync']) {
     const make = target[name].bind(device)
     target[name] = (descriptor: never) =>
-      new Promise<void>((land) => void waiting.push({ due: clock.frame + SLOW, land })).then(() =>
-        make(descriptor),
-      )
+      clock.released
+        ? make(descriptor)
+        : new Promise<void>((land) => void waiting.push({ due: clock.frame + SLOW, land })).then(
+            () => make(descriptor),
+          )
   }
   return {
     get pending() {
@@ -66,6 +73,11 @@ function slowCompiles(device: GPUDevice) {
       clock.frame = frame
       for (let at = waiting.length - 1; at >= 0; at--)
         if (waiting[at].due <= frame) waiting.splice(at, 1)[0].land()
+    },
+    /** Every compile the queue holds is let go, and those asked from now on go at once. */
+    release() {
+      clock.released = true
+      for (const { land } of waiting.splice(0)) land()
     },
   }
 }
@@ -78,8 +90,9 @@ const openedOn = async (paint: Paint) =>
  * A box worn with `make()`'s material drawn and settled, then `write` made to that material in
  * place on a device whose compiles are slow: the box's pixels before, the frames none asked from
  * the write on lands in (`SLOW`), each frame's verdict, the answer it was held on, the box's pixels
- * and the compiles in flight, the sessions opened, and how far the settled image lies from a world
- * opened on the material as written.
+ * and the compiles the queue still held, the box's pixels once the device's compiles landed and the
+ * image settled (`after`), the sessions opened, and how far that image lies from a world opened on
+ * the material as written.
  */
 async function written(make: () => Paint, write: (paint: Paint) => void) {
   const { world, canvas, ready } = flatWorld('#000000')
@@ -101,13 +114,18 @@ async function written(make: () => Paint, write: (paint: Paint) => void) {
       const box = boxPixels(await imageOf(world))
       frames.push({ verdict, heldOn: metrics?.heldOn ?? null, box, compiling: slow.pending })
     }
-    slow.frame(Infinity)
+    slow.release()
+    // The queue let each compile go: the device's own, which the hold waits on, landed — the
+    // engine's ledger (`pipelinesSettled`) —, then the image settled over the frames after them.
+    await pipelinesSettled(sessionOf(world).gpuDevice)
+    await changed(world, '', LOOK)
     const settled = await imageOf(world)
     const fresh = make()
     write(fresh)
     const apart = apartOfImages(settled, await openedOn(fresh))
     const held = frames.filter(({ verdict }) => HELD_EMPTY_VERDICTS.has(verdict as never))
-    return { before, slow: SLOW, frames, held, apart, sessions: world.diagnostic.sessions }
+    const after = boxPixels(settled)
+    return { before, slow: SLOW, frames, after, held, apart, sessions: world.diagnostic.sessions }
   } finally {
     world.dispose()
     canvas.remove()
