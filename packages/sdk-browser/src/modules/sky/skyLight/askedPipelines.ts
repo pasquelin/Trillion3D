@@ -59,10 +59,21 @@ export function askedPipelines(
       )
     },
     compiled,
-    /** Whether a pipeline started here still compiles, none refused counted (a refused one would
-     *  keep the view drawn for a cube that never comes). One asked holds the frames itself. */
-    compiling: () => started.some((pipeline) => pipeline.pending),
+    /** Whether a pipeline started here still compiles (`stillCompiling`). */
+    compiling: () => stillCompiling(started),
   }
+}
+
+/** Whether a pipeline of `started` still compiles, those landed or refused let go of the list — a
+ *  refused one would keep the view drawn for a cube that never comes, one asked holds the frames
+ *  itself —: a still view, whose started pipelines all landed, walks none and makes nothing (the
+ *  every-image terms read it, `skyCaptureOwed`). */
+function stillCompiling(started: PreparedPipeline<unknown>[]) {
+  let kept = 0
+  for (let k = 0; k < started.length; k++)
+    if (started[k]!.pending) started[kept++] = started[k]!
+  started.length = kept
+  return kept > 0
 }
 
 /** A pipeline made when first wanted (`ask`), and asked then: nothing is compiled for a pass a
