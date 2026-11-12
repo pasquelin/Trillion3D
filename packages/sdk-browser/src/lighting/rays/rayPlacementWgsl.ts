@@ -42,11 +42,14 @@ const DAG_STEPS = 4096,
  * (`rayQueryBindingsWgsl`), the geometry pool's words, the float pool and the placements' records:
  * four storage buffers and four sampled textures, whatever the world's size — one dispatch a batch.
  *
- * A placement's coplanar layer (`placementLayer` of its switches, `../../placement/coplanar/`) takes the
- * distance of its hits down by `rqLift`: one layer, 16 units of 2⁻²³ of it, as the rasters lift its
- * depth by 16 last bits — two surfaces of one plane are met at one distance to rounding, and the one
- * the image shows is the one a ray names. A walk compares those lifted distances; the answer gives
- * the hit's own (`rqAnswer`).
+ * A hit's distance is taken down by `rqLift` as the rasters lift its depth: its cluster's own
+ * coplanar layer — a line's over the faces it lies on, the compiler's stacked surfaces — in the
+ * depth units its record carries (`RECORD_DEPTH_SHIFT`), its placement's layer (`placementLayer` of
+ * its switches, `../../placement/coplanar/`) added, the sum capped at the deepest layer as the
+ * decode caps it (`page.depthBias`); a unit is 2⁻²³ of the distance as it is a last bit of the
+ * depth. Two surfaces of one plane are met at one distance to rounding, and the one the image shows
+ * is the one a ray names. A walk compares those lifted distances; the hit keeps its lift, and the
+ * answer gives its own distance (`rqAnswer`).
  */
 const RAY_TABLES_WGSL = wgslBlock(
   'RAY_TABLES_WGSL',
@@ -59,10 +62,12 @@ const RAY_TABLES_WGSL = wgslBlock(
   `@group(1) @binding(2) var<storage,read> indices:array<u32>;
 @group(1) @binding(3) var<storage,read> positions:array<f32>;
 @group(1) @binding(4) var<storage,read> rqPlacements:array<PlacementInfo>;
-/** What placement \`w\`'s coplanar layer multiplies the distance of its hits by: 1 on layer 0. */
-fn rqLift(w:u32)->f32{
- if(w>=arrayLength(&rqPlacements)){return 1.0;}
- return 1.0-f32(min(placementLayer(rqPlacements[w].switches),${MAX_DEPTH_LAYER}u)*${DEPTH_LAYER_BIAS_UNITS}u)*${2 ** -23};
+/** What a hit of placement \`w\` on a cluster its own layer lifts by \`units\` multiplies its distance by:
+ *  the placement's layer added, the sum capped at the deepest layer, as the decode sums them — 1 on layer 0. */
+fn rqLift(w:u32,units:u32)->f32{
+ var layer=0u;
+ if(w<arrayLength(&rqPlacements)){layer=placementLayer(rqPlacements[w].switches);}
+ return 1.0-f32(min(units+layer*${DEPTH_LAYER_BIAS_UNITS}u,${MAX_DEPTH_LAYER * DEPTH_LAYER_BIAS_UNITS}u))*${2 ** -23};
 }`,
 )
 
@@ -177,7 +182,7 @@ ${wideTraversal({
   name: 'rqDag',
   params: ',root:u32,pageBase:u32,shift:u32,reach:f32,lineReach:f32,lineSlope:f32,w:u32',
   returns: 'RqHit',
-  start: 'var best=RqHit(limit,0u,0u,0u,vec3f(0.0),false);',
+  start: 'var best=RqHit(limit,1.0,0u,0u,0u,vec3f(0.0),false);',
   empty: '',
   root: 'root',
   steps: 'RQ_DAG_STEPS',
@@ -216,7 +221,7 @@ fn rqEnter(w:u32,ray:RqRay,best:RqHit)->RqHit{
  let lineReach=ray.lineReach*length(entry.direction);
  let pageBase=framesWord(w,RQ_PAGE_BASE_WORD);
  let shift=framesWord(w,RQ_SHIFT_WORD);
- var hit=RqHit(best.distance,0u,0u,0u,vec3f(0.0),false);
+ var hit=RqHit(best.distance,1.0,0u,0u,0u,vec3f(0.0),false);
  if(nodesWord(entry.root,RQ_CHILD_COUNT)!=0u){hit=rqDag(entry.origin,entry.direction,best.distance,entry.root,pageBase,shift,markReach(entry.mark),lineReach,ray.lineSlope,w);}
  else{
   let first=pageBase+nodesWord(entry.root,RQ_FIRST_PAGE);

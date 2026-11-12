@@ -4,11 +4,15 @@
 // made of the records the frame's decode wrote alone; the trace
 // reads the cut's nodes, frame words, worlds and placement tree in the culling's record tables, at
 // the culling's bindings, beside four storage buffers of its own whatever the world's size (the query, the geometry
-// pool's words, the float pool, the placements' records).
+// pool's words, the float pool, the placements' records); of two surfaces of one plane, a ray names the one the image
+// shows, its cluster's own coplanar layer added to its placement's as the rasters add them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { RAY_QUERY_WGSL } from './rayQueryWgsl.ts'
+import { depthLayerUnits, LINE_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
+import { PLACEMENT_LAYER_SHIFT } from '../../geometry/dag/info/placementInfoLayout.ts'
+import { RECORD_DEPTH_SHIFT, RECORD_DRAWABLE, RECORD_LINE } from './rayRecords.ts'
 import { dagBindingOf } from '../../geometry/dag/shader/bindings.fixture.ts'
 import { FILTER_INCLUDE, RAY_RECORD, writeRay } from './rayRecord.ts'
 import { DEFORM_INDEX_SHADER, DEFORM_SLOT_WORDS } from './deformIndexWgsl.ts'
@@ -121,4 +125,39 @@ test('a ray carries the cone a pointer’s pixels open, read as written; a node�
   const grow = 0.5 + 0.1 * Math.sqrt(10)
   assert.ok(Math.abs(box.low[0]! - (1 - grow)) < 1e-6 && Math.abs(box.high[1]! - (1 + grow)) < 1e-6)
   // The world tree's cells by the same rule: `rayQueryWalk.test.ts`.
+})
+
+test('of a face and a line drawn over it in one plane, a ray names the line whichever it meets first', () => {
+  // Two placements on the deepest layer held, 1: a face's cluster, and a line's, whose record carries
+  // its own layer (`LINE_DEPTH_LAYER`) — the rasters draw it one layer over the face. Both are met 8
+  // along, as two surfaces of one plane are to rounding.
+  const lineUnits = depthLayerUnits(LINE_DEPTH_LAYER)
+  const lineFlags = RECORD_DRAWABLE | RECORD_LINE | (lineUnits << RECORD_DEPTH_SHIFT)
+  const placed = { switches: 1 << PLACEMENT_LAYER_SHIFT }
+  type Hit = { distance: number; lift: number; placement: number; found: boolean }
+  const { rqPage } = shaderRun<{ rqPage(...args: unknown[]): Hit }>(RAY_QUERY_WGSL, ['rqPage'], {
+    params: { recordWord: 0 },
+    // Record 0 the face's, record 1 the line's: each in the pool, one quad.
+    query: [1, RECORD_DRAWABLE, 0, 3, 1, lineFlags >>> 0, 0, 3],
+    rqPlacements: [placed, placed],
+    deformedOf: () => [0, 0],
+    pageHeaderFor: () => ({}),
+    pageTriangle: () => 0,
+    pageTrianglePositions: () => [
+      [0, 0, 0],
+      [1, 0, 0],
+      [0, 1, 0],
+    ],
+    rayTriangleDistance: () => 8,
+    raySegmentDistance: () => 8,
+    faceNormal: () => [0, 0, 1],
+  })
+  const none: Hit = { distance: 50, lift: 1, placement: 0, found: false }
+  // Placement `w`'s one cluster — page and record `w` — met after `best`.
+  const meet = (w: number, best: Hit) => rqPage([0, 0, 5], [0, 0, -1], 0.5, 0, w, w, w, best)
+  for (const first of [0, 1]) {
+    const hit = meet(1 - first, meet(first, none))
+    assert.equal(hit.placement, 1, `the line, the ${first ? 'line' : 'face'} met first`)
+    assert.equal(hit.distance / hit.lift, 8, 'its own distance answered')
+  }
 })
