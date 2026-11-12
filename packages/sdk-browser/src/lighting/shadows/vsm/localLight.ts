@@ -237,13 +237,29 @@ function writeLocalShape(light: VsmLocalLightInput, radius: number, outerCone: n
   shape[LOCAL_SHAPE_AT.sourceLength] = light.sourceLength ?? 0
 }
 
+/** The light's record noted, its resolution bias `levelBias` and its `flags`
+ *  (`VsmLightCache.noteRecord`), and its turn in the distant lights' schedule taken where `turn`
+ *  (`scheduleDistantUpdates`): drawn again, its pages not carried (`VsmMapCache.update`), only
+ *  where what it would draw changed since it was drawn — the world (`VsmWorldWatch`), its record —:
+ *  a still world's turn draws nothing (`VsmLightCache.drawnSince`). */
+function takeTurn(
+  cache: VsmCacheManager,
+  entry: VsmLightCache,
+  turn: boolean,
+  levelBias: number,
+  flags: number,
+) {
+  entry.noteRecord(levelBias, flags, cache.frameStamp)
+  if (turn && !entry.drawnSince(cache.world.changedAt)) entry.invalidate()
+}
+
 /**
  * Sets up a local light's shadow: finds/updates the light's cache entry, computes the finest mip level, and
  * refreshes the cached projection data of each of its maps. The setup returned is the one the
  * entry keeps (`VsmLightCache.localSetup`): the next frame of the same light rewrites it. Its
  * resolution bias and its coarse pages are the settings' (`maps`); a distant light
- * (`vsmDistantOf`) takes the last mip alone, and is drawn again only on its turn
- * (`scheduleDistantUpdates`) or where its key changed.
+ * (`vsmDistantOf`) takes the last mip alone, and is drawn again only where its key changed or on its
+ * turn (`scheduleDistantUpdates`) where what it would draw changed since (`takeTurn`).
  */
 export function addVsmLocalLightShadow(
   cache: VsmCacheManager,
@@ -291,10 +307,8 @@ export function addVsmLocalLightShadow(
     uncached,
     shadows.shadowUseReceiverMaskLocal,
   )
-  // Its turn in the schedule: drawn again, its pages not carried (`VsmMapCache.update`).
-  if (distant && cacheEntry.scheduledFrame === frame) cacheEntry.invalidate()
-
   const flags = localFlags(cacheEntry, shadows.shadowMarkCoarsePagesLocal, distant)
+  takeTurn(cache, cacheEntry, distant && cacheEntry.scheduledFrame === frame, localLevelBias, flags)
   mapFields.radius = radius
   mapFields.levelBias = localLevelBias
   mapFields.flags = flags

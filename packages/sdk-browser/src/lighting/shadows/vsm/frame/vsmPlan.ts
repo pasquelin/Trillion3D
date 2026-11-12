@@ -72,6 +72,7 @@ import { growEngineVsm } from './vsmRegrow.ts'
 import { vsmFirstSetLayout, vsmReserveSetLayout } from './vsmBeside.ts'
 import { lightDrawViewOf, type LightDrawView } from '../../../lightDrawRange.ts'
 import { castDiffStages, followRoots, prepareCastDiff } from '../../casters/castDiff.ts'
+import { followDistantWorld } from './distantFollow.ts'
 import { prepareCasterDecode } from '../../casters/casterFeed.ts'
 
 const seenPlanes = new Float64Array(FRUSTUM_PLANE_VALUES)
@@ -631,6 +632,8 @@ export function planVsmFrame(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Eng
   shadowsFollowCells(rt)
   // The placements that moved, came or went: the diff of their boxes, encoded before the stale.
   const diff = followRoots(rt, device, state.maps.shadows)
+  // What the distant lights' maps are drawn from, read before the plan's stamp moves.
+  followDistantWorld(rt, state.cache, cam.viewProjection, diff)
   // Read once the placements' words are written (`followRoots`): this frame's world-space stand-ins.
   if (state.maps.firstPerson) state.maps.firstPerson.active = vsmFirstPersonActive(rt)
   // The invalidation: the world's change boxes and the diff's shadow changes against the PREVIOUS

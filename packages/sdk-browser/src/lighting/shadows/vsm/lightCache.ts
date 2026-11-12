@@ -219,6 +219,25 @@ export class VsmLightCache {
   markScheduled(frame: number) {
     this.scheduledFrame = frame
   }
+  /** The plan stamp its record last changed at (`noteRecord`), and the record as then. */
+  private recordChangedAt = 0
+  private recordBias = Number.NaN
+  private recordFlags = -1
+  /** The plan of stamp `frameStamp` writes its maps' records with the resolution bias `levelBias`
+   *  (a moving light's falls frame after frame) and the flags `flags`: where either differs from the
+   *  last plan's, the record changed then. */
+  noteRecord(levelBias: number, flags: number, frameStamp: number) {
+    if (levelBias === this.recordBias && flags === this.recordFlags) return
+    this.recordBias = levelBias
+    this.recordFlags = flags
+    this.recordChangedAt = frameStamp
+  }
+  /** Whether it was drawn since the world last changed, at the plan stamp `worldChangedAt`
+   *  (`VsmWorldWatch.changedAt`), and since its own record did: drawn again, it would draw the same
+   *  pages. */
+  drawnSince(worldChangedAt: number) {
+    return this.renderedFrame >= Math.max(worldChangedAt, this.recordChangedAt)
+  }
   /** The collector's filter: an entry that may hold cached pages to invalidate — neither fully
    *  cached, uncached nor invalidated, and given an id. */
   mayHoldCachedPages() {
