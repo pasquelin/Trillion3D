@@ -8,6 +8,8 @@ import { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
 import { delaysOf, run, turnsOf } from './cadence.fixture.ts'
 import { createFramePace, paceCost, paceFrame, presentsAfter } from './framePace.ts'
+import { allowed, SHARE_C } from './paceGridRule.fixture.ts'
+import { FALL_MS, FOLLOW_MS } from './paceGridTable.fixture.ts'
 
 test('a better schedule at another delay is taken once the costlier costs left the window, within 2.5 s: 30-ms costs falling to 5 ms at 120 Hz', () => {
   // On the pace alone, every cost filed as its frame is drawn: late at every refresh till slowed
@@ -137,6 +139,40 @@ test('a drift of ±20 % over 20 s timed one image in twelve and the next shows i
     crossings = crossingsOf(ran.begun, cost)
   assert.ok(changes <= crossings, `${changes} changes of delay, ${crossings} crossings`)
   assert.ok(turnsOf(ran.afters) <= crossings, `${turnsOf(ran.afters)} turns`)
+})
+
+/** The least share, over the two-second windows of `ran` from `FOLLOW_MS` into the drift, of the
+ *  images a second the costliest frame begun in the window or the `FALL_MS` before it allows: rule
+ *  (c) as the pace grid judges a drift. */
+function worstShare(ran: { begun: number[]; shown: number[] }, cost: (k: number) => number) {
+  let worst = Infinity
+  for (let from = SETTLE_MS + FOLLOW_MS; from + 2000 <= SETTLE_MS + 20000; from += 1000) {
+    let costliest = 0,
+      first = -1,
+      last = -1
+    for (let i = 0; i < ran.begun.length; i++) {
+      const at = ran.begun[i]
+      if (at >= from - FALL_MS && at < from + 2000)
+        costliest = Math.max(costliest, cost(Math.round(at / HZ120)))
+      if (at < from || at >= from + 2000) continue
+      if (first < 0) first = i
+      last = i
+    }
+    const rate = ((last - first) * 1000) / (ran.shown[last] - ran.shown[first])
+    worst = Math.min(worst, rate / allowed(1000 / HZ120, costliest))
+  }
+  return worst
+}
+
+test('a drift of ±20 % over 20 s timed one image in twelve and the next shows in every two seconds 95 % of the images its costliest frame allows: 20 and 37 ms at 120 Hz', () => {
+  // The noise of costs filed half a second apart passes the far edge of a delay's fraction before
+  // the cost does: 37 ms rises to 44.4, 0.9 ms under the edge of the fraction shown six refreshes
+  // on. The fraction is kept while the delay waits within its band, never the whole six refreshes.
+  for (const base of [20, 37]) {
+    const cost = drift(base),
+      share = worstShare(played(cost, 20, cost, 0, 12).ran, cost)
+    assert.ok(share >= SHARE_C, `${base} ms: ${share.toFixed(3)} of its images`)
+  }
 })
 
 test('a cost swaying 5 % about a bound from image to image never turns the delay: 24 ms at 120 Hz', () => {
