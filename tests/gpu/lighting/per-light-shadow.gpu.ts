@@ -33,7 +33,8 @@ test('a shadowed spot lit by its own draw is the image the one-pass projection d
   const read = await runOnDawn(page.run, undefined, pageErrors)
   console.log(JSON.stringify(read))
   assert.deepEqual([...(read.errors ?? []), ...pageErrors], [])
-  // The shadow is there on both paths, and it is the same size.
+  // The shadow is there on both paths, and no pixel lies in one path's shadow alone: darkened past the threshold by one, left lit by
+  // the other (`darkenedApartOf`). A pixel both darken, on either side of the threshold, is the light's term, held below.
   assert.ok(
     read.darkened.onePass > 200,
     `the one-pass shadow darkens pixels: ${read.darkened.onePass}`,
@@ -43,8 +44,8 @@ test('a shadowed spot lit by its own draw is the image the one-pass projection d
     `the per-light shadow darkens pixels: ${read.darkened.perLight}`,
   )
   assert.equal(
-    read.darkened.perLight,
-    read.darkened.onePass,
+    read.darkenedApart.count,
+    0,
     `pixels darkened by one path alone: ${JSON.stringify(read.darkenedApart)}`,
   )
   assert.ok(
