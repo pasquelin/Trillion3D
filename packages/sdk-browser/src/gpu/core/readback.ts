@@ -5,6 +5,11 @@ import { texelBytesOf } from './textureBytes.ts'
 /** Bytes of a captured texel: an RGBA8 image's, as an `r32float` target's. */
 const CAPTURE_TEXEL_BYTES = texelBytesOf('rgba8unorm')
 
+/** Bytes of the buffer an image of `width × height` is read back through (`readGpuImage`), each
+ *  row padded to WebGPU's 256-byte row alignment (`copyRowBytes`): at a height of 1, a row's. */
+export const captureBytes = (width: number, height: number) =>
+  copyRowBytes(width, CAPTURE_TEXEL_BYTES) * height
+
 /**
  * The readbacks the proof tools and an explicit capture do, and that no frame does.
  *
@@ -63,11 +68,11 @@ export async function readGpuImage(
   { mipLevel = 0, topDown = false }: ReadImageOptions = {},
 ) {
   signal?.throwIfAborted()
-  const bytesPerRow = copyRowBytes(width, CAPTURE_TEXEL_BYTES),
+  const bytesPerRow = captureBytes(width, 1),
     row = width * CAPTURE_TEXEL_BYTES
   return captureRead(
     device,
-    bytesPerRow * height,
+    captureBytes(width, height),
     'Trillion3D explicit capture',
     (encoder, buffer) =>
       encoder.copyTextureToBuffer(
