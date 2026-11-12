@@ -126,3 +126,40 @@ test('a body number JSON cannot hold is refused by name, never saved as another 
   const endless = new ObjectPhysics({ type: 'dynamic', damping: { linear: Infinity } })
   assert.throws(() => savedPhysics(endless), refused)
 })
+
+// Realism: a scene saved by a page that declared a hull it called `convex` — which the engine once
+// made a hull unsaid —, and a group's body written by hand with no shape.
+test('a saved body its node refuses — a shape of a type the engine makes none of, a group’s body of no shape — is said naming the node and left out: the scene opens, those nodes bodiless, the rest as saved', async (t) => {
+  const warned = t.mock.method(console, 'warn', () => {})
+  const scene = noModel()
+  for (const name of ['crate', 'ball']) {
+    const mesh = object.mesh(geometry.box(1, 1, 1))
+    mesh.name = name
+    mesh.physics = 'dynamic'
+    scene.add(mesh)
+  }
+  const raft = object.group()
+  raft.name = 'raft'
+  scene.add(raft)
+  const json = JSON.parse(JSON.stringify(scene.toJSON()))
+  json.children[0].physics = { type: 'dynamic', shape: { type: 'convex' } }
+  json.children[2].physics = { type: 'dynamic' }
+  const again = noModel()
+  await again.fromJSON(json)
+  const names = again.children.map((node) => node.name)
+  assert.deepEqual(names, ['crate', 'ball', 'raft'], 'every node read')
+  const [crate, ball] = again.children as Mesh[]
+  assert.equal(crate.physics, null, 'the shape of no type left out')
+  assert.equal(ball.physics?.type, 'dynamic', 'the rest as saved')
+  assert.equal((again.children[2] as Group).physics, null, 'the group’s body of no shape left out')
+  type Said = { node: string; physics: unknown }
+  const said = warned.mock.calls
+    .filter((call) => String(call.arguments[0]).includes('body does not read'))
+    .map((call) => call.arguments[1] as Said)
+  assert.deepEqual(
+    said.map(({ node }) => node),
+    ['crate', 'raft'],
+    'each said once, naming its node',
+  )
+  assert.deepEqual(said[0].physics, json.children[0].physics, 'and what it declared')
+})

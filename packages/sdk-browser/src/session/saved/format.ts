@@ -215,7 +215,8 @@ export interface SavedNode extends SavedPose, OffsetSwitchValues {
   model?: { url: string; collision?: false; noCollision?: SavedAside[] }
   /** The node's body, as its `physics` declares it: a mesh's, a group's — any node the simulation
    *  makes one of, written and read by one rule. A reader before groups held bodies drops a
-   *  group's; absent, none. */
+   *  group's; one the node's `physics` refuses is reported and left out, the node read bodiless
+   *  (`readBody`); absent, none. */
   physics?: PhysicsOption
   /** A terrain, as what makes it again. */
   terrain?: SavedTerrain

@@ -13,6 +13,7 @@ import { Light } from '../../../../sdk-core/src/world/light/light.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Color } from '../../../../sdk-core/src/world/math/color.ts'
+import { log } from '../../diagnostic/events/log.ts'
 import { isHelper } from '../world/helperMark.ts'
 import type { LoadedModel } from '../world/models/loadedModel.ts'
 import { worldOfScene } from '../world/session.ts'
@@ -201,11 +202,19 @@ function readMesh(
 }
 
 /** Gives `o` the body its saved node declares, through its own `physics` — a mesh's, a group's,
- *  whichever node holds one —, once it wears its name, which a refusal names. A node that holds
- *  none (a light, a bare node) is given none. */
+ *  whichever node holds one —, once it wears its name. One its setter refuses — a shape of a type
+ *  the engine makes none of, a group's body of no shape — is reported naming the node, what it
+ *  declared and why, and left out: the node is kept bodiless and the scene read on, as a model's
+ *  node set aside that does not read (`readAside`). A node that holds none (a light, a bare node)
+ *  is given none. */
 function readBody(o: Object3D, physics: SavedNode['physics']) {
   const holder = o as { physics?: PhysicsOption | null }
-  if (physics && 'physics' in holder) holder.physics = physics
+  if (!physics || !('physics' in holder)) return
+  try {
+    holder.physics = physics
+  } catch (error) {
+    log.warn('scene: a node’s body does not read, left out', { node: o.name, physics, error })
+  }
 }
 
 /** A model or a terrain that could not be read leaves the scene as it was: every load still running
@@ -263,7 +272,8 @@ function nameBodies(tops: readonly SavedNode[], built: ReadonlyMap<SavedNode, Ob
  * excepted: every node, shape, material and light built again through the families, each loaded
  * model loaded again from its address, siblings in their order. `camera`, when given, is put where
  * the scene was saved from. Another format or version, or a model that cannot be loaded, is
- * refused by name and the scene is left as it was.
+ * refused by name and the scene is left as it was; a node's body that does not read is reported
+ * and left out, the node and the rest read (`readBody`).
  */
 export async function readScene(scene: Target, json: unknown, camera?: Camera) {
   assertSavedScene(json)
