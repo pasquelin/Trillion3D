@@ -1,5 +1,7 @@
 // The reach of the requests (`requestReach.ts`) when a coarse streaming page no cover holds is
-// missing: its work follows the requests' closure, never the primitive's DAG below it.
+// missing: its work follows the requests' closure, never the primitive's DAG below it. Work is
+// counted — the reads of what the options hand the requests, the requests walked —, never timed:
+// a figure of the wall clock follows the machine's load, not the code.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PageRec, ClusterRoot } from '../selection/types.ts'
@@ -14,7 +16,8 @@ import { createPageRequests } from './pageRequests.ts'
 import { referenceRequests } from './pageRequests.fixture.ts'
 
 /** A DAG of `leaves` leaves, one placement, streaming pages of eight ranks running, its coarsest
- *  level the cover; the catalogue keys its reads count (`calls`). */
+ *  level the cover; the catalogue keys its reads count (`keys`), and every read of its options
+ *  (`all`): keys, covers, streaming pages, parents, ranks. */
 function world(leaves: number) {
   const dag = ruleDag(leaves)
   const top = maxOf(dag.pages.map((page) => page.level))
@@ -35,35 +38,29 @@ function world(leaves: number) {
   const rankOf = (rec: PageRec) => firstRank.get(rec) ?? -1
   const cover = new Uint8Array(tracking.keyCount)
   for (const rec of records) if (rec.level === top) cover[tracking.keyOf(rec)] = 1
-  const read = { calls: 0 }
+  const read = { keys: 0, all: 0 }
+  const counted =
+    <A extends unknown[], R>(f: (...args: A) => R) =>
+    (...args: A) => (read.all++, f(...args))
+  const { units } = tracking
   const options = () => ({
-    ...{ packedPages: records, units: tracking.units, coverHolders: cover, rankOf, roots },
-    keyOf: (rec: PageRec) => (read.calls++, tracking.keyOf(rec)),
-    parents: createUnitParents(createPageParents(roots, placement, rankOf), tracking),
-    ...{ covers: (key: number) => cover[key] > 0, keyCount: () => tracking.keyCount },
+    ...{ packedPages: records, coverHolders: cover, rankOf: counted(rankOf), roots },
+    units: Object.assign(Object.create(units) as typeof units, {
+      of: counted(units.of.bind(units)),
+      keys: counted(units.keys.bind(units)),
+      records: counted(units.records.bind(units)),
+    }),
+    keyOf: counted((rec: PageRec) => (read.keys++, tracking.keyOf(rec))),
+    parents: counted(createUnitParents(createPageParents(roots, placement, rankOf), tracking)),
+    ...{ covers: counted((key: number) => cover[key] > 0), keyCount: () => tracking.keyCount },
     ...{ followCover() {}, placement, closure: createGroupClosure(roots, placement, records) },
   })
   return { records, tracking, options, read }
 }
 
-/** The fastest of fifteen batches' mean ms of each of `runs`, `times` runs a batch, the runs'
- *  batches taken in turn: a machine's load or a collection the world's making left to do only
- *  slows the batches it lands in, so the fastest is the work's own time, and each run meets the
- *  same load. */
-function fastestMs(runs: readonly (() => void)[], times: number) {
-  const fastest = runs.map(() => Infinity)
-  for (let batch = 0; batch < 15; batch++)
-    runs.forEach((run, at) => {
-      const start = performance.now()
-      for (let i = 0; i < times; i++) run()
-      fastest[at] = Math.min(fastest[at], (performance.now() - start) / times)
-    })
-  return fastest
-}
-
 /** One leaf group in `spread` asked, across the whole DAG; missing, a streaming page of the coarsest
- *  level of 64 pages, a few of the leaves under it: the keys `prioritize` reads, and `times()` its
- *  time and the time of the table rebuilt from the whole cut. */
+ *  level of 64 pages, a few of the leaves under it: the keys `prioritize` reads, all its reads of
+ *  the options, and the reads the table rebuilt from the whole cut makes taking that cut. */
 function reach(leaves: number, spread: number) {
   const w = world(leaves),
     requests = createPageRequests(w.options())
@@ -93,27 +90,21 @@ function reach(leaves: number, spread: number) {
   const coarse = w.tracking.units.of(w.tracking.keyOf(atLevel(level)[16]))
   const missing = (unit: number) => unit === coarse
   requests.prioritize(missing)
-  w.read.calls = 0
+  w.read.keys = w.read.all = 0
   requests.prioritize(missing)
-  const reads = w.read.calls,
+  const reads = w.read.keys,
+    readsAll = w.read.all,
     walked = requests.counters.walkedRequests
   const rebuilt = referenceRequests(w.options())
+  w.read.all = 0
+  rebuilt.take([cut])
   return {
-    reads,
-    walked,
-    asked: asked.length,
-    requested: requests.count,
-    times: () => {
-      const [ms, rebuildMs] = fastestMs(
-        [() => requests.prioritize(missing), () => rebuilt.take([cut])],
-        20,
-      )
-      return { ms, rebuildMs }
-    },
+    ...{ reads, readsAll, walked, asked: asked.length, requested: requests.count },
+    rebuilt: w.read.all,
   }
 }
 
-test('a missing coarse streaming page is reached through the requests’ closure alone: work and time follow the requests, not the DAG below it', () => {
+test('a missing coarse streaming page is reached through the requests’ closure alone: its work follows the requests, not the DAG below it, and is less than the rebuilt table’s', () => {
   const small = reach(512, 2),
     large = reach(32768, 128)
   assert.ok(
@@ -126,9 +117,8 @@ test('a missing coarse streaming page is reached through the requests’ closure
     perPage(large) <= perPage(small) * 1.5,
     `keys read: ${small.reads} for ${small.requested} streaming pages → ${large.reads} for ${large.requested}`,
   )
-  const { ms, rebuildMs } = large.times()
   assert.ok(
-    ms <= rebuildMs,
-    `prioritize ${ms.toFixed(4)} ms, the rebuild ${rebuildMs.toFixed(4)} ms`,
+    large.readsAll <= large.rebuilt,
+    `prioritize reads the options ${large.readsAll} times, the table rebuilt from the whole cut ${large.rebuilt}`,
   )
 })
