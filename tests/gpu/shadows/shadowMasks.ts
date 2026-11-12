@@ -1,15 +1,17 @@
 // The shadow masks an engine's last frame left, word for word: the suns' and the one-pass projection's local lights', read by
-// a kernel (the masks hold no copy). What the classic atlas proof counts its rays in (`classicAtlasPage.ts`) and what the
-// animated caster proof compares between its worlds (`../vsm/animatedCasterPage.ts`).
+// a kernel (the masks hold no copy). What the classic atlas proof counts its rays in (`classicAtlasPage.ts`), what the
+// animated caster proof compares between its worlds (`../vsm/animatedCasterPage.ts`) and what the edge proof reads of each
+// scene (`../lighting/shadowEdgePage.ts`).
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import type { Masks } from './classicAtlasRays.ts'
 
-const CHANNELS = { r32uint: 1, rg32uint: 2, rgba32uint: 4 } as const
+/** The words a texel of the local lights' mask holds, by its format. */
+export const MASK_CHANNELS = { r32uint: 1, rg32uint: 2, rgba32uint: 4 } as const
 
 /** The words of every texel of `texture`'s first layer, `channels` a texel, read by a kernel (the masks hold no copy). */
-async function maskWords(
+export async function maskWords(
   device: GPUDevice,
   texture: GPUTexture,
   kind: 'f32' | 'u32',
@@ -39,7 +41,7 @@ export async function masksOf(
 ): Promise<Masks> {
   const mask = runtime?.lights.vsm?.mask
   if (!mask?.locals) throw new Error('no local lights’ mask: the lamps drew no shadow')
-  const channels = CHANNELS[mask.localFormat]
+  const channels = MASK_CHANNELS[mask.localFormat]
   const [suns, locals] = [
     await maskWords(device, mask.suns, 'f32', 1),
     await maskWords(device, mask.locals, 'u32', channels),
