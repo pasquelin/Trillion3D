@@ -14,6 +14,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import { forgetRowRoots, rootsOfRows } from '../update.ts'
+import { handOverComposed } from '../compose/gpuCompose.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import {
   drawsAsWanted,
@@ -114,6 +115,10 @@ export function settleClassMoves(
   retire(rt, leave)
   forgetRowRoots(rt.layout.selectionRoots)
   for (const { source } of landed) followBlendedRows(rt, source)
+  // The rows a parent composes follow it in the generation drawn now, where the new one is kept.
+  leave.forEach(({ roots }, k) => {
+    if (roots !== fresh[k]) handOverComposed(rt, roots)
+  })
   rt.run.gate.movedInPlace(CAUSE.materialChanged)
   for (const { move } of landed) if (!move.left && !refused.has(move)) move.again()
 }

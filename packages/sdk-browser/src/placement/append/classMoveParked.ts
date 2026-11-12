@@ -19,6 +19,7 @@ import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
 import { forgetRowRoots, rootsOfRows } from '../update.ts'
 import { settleRoot } from '../hidden.ts'
 import { flipWorld, updateWebgpuPlacements } from '../webgpuPlacements.ts'
+import { handOverComposed } from '../compose/gpuCompose.ts'
 import { noteKeyRecord } from '../../blend/keyRecords.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { drawsAsWanted, followBlendedRows, type ClassWant } from './classMoves.ts'
@@ -138,6 +139,8 @@ export function takeParked(rt: WebgpuPagesRuntime, source: DrawSource, want: Cla
   forgetRowRoots(rt.layout.selectionRoots)
   updateWebgpuPlacements(rt, rows, 0, rows.capacity - 1)
   followBlendedRows(rt, source)
+  // The rows a parent composes follow it in the generation drawn again, at their local now.
+  handOverComposed(rt, live)
   rt.run.gate.movedInPlace(CAUSE.materialChanged)
   return true
 }
