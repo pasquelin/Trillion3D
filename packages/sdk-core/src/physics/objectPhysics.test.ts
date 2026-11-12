@@ -101,7 +101,7 @@ test('a shape or a compound’s part given as no { type } object, or a compound 
   assert.throws(() => new ObjectPhysics({ shape: listed }), told(/part is .*: not "sphere"\.$/))
 })
 
-test('a shape taken writes out no list of the types it is checked against: only a refusal does', (t) => {
+test('a shape taken writes out no list of the types it is checked against: only a refusal does', () => {
   const shape: PhysicsShape = {
     type: 'compound',
     parts: [
@@ -109,10 +109,18 @@ test('a shape taken writes out no list of the types it is checked against: only 
       { type: 'sphere', radius: 1 },
     ],
   }
-  const joined = t.mock.method(Array.prototype, 'join')
-  const taken = checkedShape(shape),
-    joins = joined.mock.callCount()
-  joined.mock.restore()
+  const join = Array.prototype.join
+  let joins = 0
+  Array.prototype.join = function (this: unknown[], separator?: string): string {
+    joins += 1
+    return join.call(this, separator)
+  }
+  let taken: unknown
+  try {
+    taken = checkedShape(shape)
+  } finally {
+    Array.prototype.join = join
+  }
   assert.equal(taken, shape)
   assert.equal(joins, 0)
 })
