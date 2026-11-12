@@ -13,15 +13,14 @@ live windows one after the other in workgroups (`planWgsl.ts`, from the windows 
 wrote, on the GPU), then each set's windows step in one dispatch — its workgroups the plan's, read
 by the GPU —, then each set's births in one, then one `bound` folds every pool's into the window the
 draw reads its indirect arguments from: four dispatches a round for an arena of one set, whatever
-its pools. A birth
-is drawn on the GPU (`particles/gpu/spawnWgsl.ts`): the engine's integer hash (`mixWord`) of its
-birth number and the pool's seed gives every draw — its place in the shape (a mesh's triangle picked
-by area through an alias table, `meshShape.ts`), its cone and outward speed, its lifetime and look —,
-and a moving emitter's births are spread along the way it went, each moving what is left of the
-step. A live particle then moves exactly under its acceleration and, where its emitter has one, a
-linear drag toward the wind's velocity (the exponential integrated in closed form), the curl of three
-gradient noises, an attractor's pull, a vortex's turn and pull, its speed over life, and dies in a
-kill volume (`particles/gpu/forcesWgsl.ts`).
+its pools. A birth is drawn on the GPU (`particles/gpu/spawnWgsl.ts`): the engine's integer hash
+(`mixWord`) of its birth number and the pool's seed gives every draw — its place in the shape (a
+mesh's triangle picked by area through an alias table, `meshShape.ts`), its cone and outward speed,
+its lifetime and look —, and a moving emitter's births are spread along the way it went, each
+moving what is left of the step. A live particle then moves exactly under its acceleration and,
+where its emitter has one, a linear drag toward the wind's velocity (the exponential integrated in
+closed form), the curl of three gradient noises, an attractor's pull, a vortex's turn and pull, its
+speed over life, and dies in a kill volume (`particles/gpu/forcesWgsl.ts`).
 
 The processor counts what the page asks of a pool — bursts, the world's time times the pool's
 `timeScale`, time asked ahead (`advance`, `warmup`), restarts — and the renderer turns it into the
@@ -59,20 +58,20 @@ writes on each pool at its frames (`ParticlePool.effects`), the shares checked a
 core adds nothing for them. A pool the page counts (`handle.alive`) is counted by its last step of
 the image as it steps, each workgroup adding its live slots into the pool's word of one counts
 buffer, no dispatch of its own (`particles/gpu/poolCount.ts`), the words cleared ahead of the pass
-and copied after it into a staging buffer
-of the engine's readback ring, mapped once the image is submitted: no image waits, and a count
-taken before a restart is dropped.
+and copied after it into a staging buffer of the engine's readback ring, mapped once the image is
+submitted: no image waits, and a count taken before a restart is dropped.
 
 A pool with a `collision` collides with the image's opaque depth as Unreal's GPU particles do
 (`particles/gpu/collisionWgsl.ts`, `ParticleSimulationShader.usf`'s `CollideWithDepthBuffer`). The
 step runs once the opaque scene is drawn, before the transparents; its program binds the depth in a
 second group, beside its set's sights, each pool's the view's clip matrix from its frame and its
-inverse (`poolClip`, the draw's). The depth is read one radius ahead along the move, compared along the view
-within `depthBounds`, as are its right and lower neighbours (a silhouette's edge is no plane, the sky
-lies past every bound); the plane through the three points, facing the view, is met by the sphere
-within the step as Unreal solves it — times of the front and back of the sphere —, the velocity
-reflected at the restitution and the friction, the particle moved to the contact then on, killed
-there for `'kill'`; one crossing from behind dies. Until an image has a depth, the pool waits.
+inverse (`poolClip`, the draw's). The depth is read one radius ahead along the move, compared
+along the view within `depthBounds`, as are its right and lower neighbours (a silhouette's edge is
+no plane, the sky lies past every bound); the plane through the three points, facing the view, is
+met by the sphere within the step as Unreal solves it — times of the front and back of the
+sphere —, the velocity reflected at the restitution and the friction, the particle moved to the
+contact then on, killed there for `'kill'`; one crossing from behind dies. Until an image has a
+depth, the pool waits.
 
 The step and the draw are compiled for the modules an emitter uses (`particles/gpu/moduleSet.ts`),
 once a set of modules, every emitter of that set sharing them: a module no emitter uses is in no
@@ -81,9 +80,9 @@ its member of its arena's, the curves baked into a table of 128 samples (`curveT
 bakes its curves) and a mesh's triangles, each in rows of its arena's tables taken the first time
 and given back once unused; an image writes the step's words alone, and makes nothing.
 
-One instanced draw a pool — its window its member's of its arena's state, its slots from its first —
-puts its particles over the lit image after the transparents (`particles/gpu/webgpuParticleDraw.ts`),
-or over the display colour of an image drawn without the
+One instanced draw a pool — its window its member's of its arena's state, its slots from its
+first — puts its particles over the lit image after the transparents
+(`particles/gpu/webgpuParticleDraw.ts`), or over the display colour of an image drawn without the
 visibility buffer; it fades each disc on the opaque depth, never hard-edged: by the difference of the
 two depths along the view, over the pool's `softness`. A disc lies across the view, its axes the
 camera's right and up, and turns by its rotation and spin; its size and colour are its own at birth,
@@ -114,9 +113,9 @@ line from the particle before it to the one after and the view's axis, its half 
 size; a picture's U runs along it by segment from the newest or by age, its V across. A mesh a
 particle (`particles/gpu/meshDrawWgsl.ts`, `meshDraw.ts`, Niagara's mesh renderer) is one instanced
 draw of the mesh's corners, three a triangle, read by the vertex index from rows of its arena's
-tables uploaded once a mesh: its window's head — and its sorted list's — holds those corners for a disc's four, so the draw
-takes its window as instances with no dispatch of its own. Each corner is scaled by the particle's
-size, its height by its aspect, and turned: about an axis its birth number draws by its rotation and
-spin, or from x onto its velocity then about it; its triangles a list, the faces turned away culled.
-A world-space pool is drawn from its anchor, a local-space pool from its emitter's place and turn
-now, the view's axes and clip plane turned into its frame.
+tables uploaded once a mesh: its window's head — and its sorted list's — holds those corners for a
+disc's four, so the draw takes its window as instances with no dispatch of its own. Each corner is
+scaled by the particle's size, its height by its aspect, and turned: about an axis its birth number
+draws by its rotation and spin, or from x onto its velocity then about it; its triangles a list,
+the faces turned away culled. A world-space pool is drawn from its anchor, a local-space pool from
+its emitter's place and turn now, the view's axes and clip plane turned into its frame.
