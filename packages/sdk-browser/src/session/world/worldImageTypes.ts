@@ -119,7 +119,8 @@ export interface WorldImageSettings extends WorldPathTracingSettings {
   get lightShape(): FamilyValues<'lightShape'>
   set lightShape(options: LightShapeOptions)
   /** The per-pixel sorted translucency settings, each by its field (`WorldOptions`), resolved over the page and the quality preset:
-   *  `oitSortedPixels` (false) — the project switch, read when the session opens, that lets the `normal` and `additive` layers be collected per pixel —,
+   *  `oitSortedPixels` (false) — the project switch that lets the `normal` and `additive` layers be collected per pixel; written after the open, the layers are drawn
+   *  blended until the programs, the combination and the buffers it asks have landed, then sorted, and blended at once when it is turned off —,
    *  `oitSortedPixelsEnable` (true), `oitPassType` (3), `oitMaxSampleCount` (4, from 1 to 16), `oitMethod` (1: multi-layer alpha blending; 0: k-buffer, a name the debug text shows: the fragments are kept the same way),
    *  `oitTransmittanceThreshold` (0.05), `oitDebug` (0) with `oitDebugCursorX` and `oitDebugCursorY` (-1, the pixel whose samples are written).
    *  Written, the settings named apply from the next frame over the preset — one `null` gives it back to it, one left out stays —;

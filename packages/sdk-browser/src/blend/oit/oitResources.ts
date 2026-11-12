@@ -9,7 +9,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
-import { grantsStageStorage } from '../../gpu/core/stageStorage.ts'
+import { grantsStageStorage, stageStorageGranted } from '../../gpu/core/stageStorage.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { ownedReadbacks } from '../../gpu/core/ownedReadback.ts'
 import { dualSource } from '../stagePipelines.ts'
@@ -60,6 +60,20 @@ export const grantsOit = (device: Pick<GPUDevice, 'limits'>) =>
 /** Whether the programs of a session hold the stage that collects the layers a pixel sorts: `wanted` (the project switch `oitSortedPixels`, and no diagnostic variant where the caller has one), on a device that grants the buffer. The one answer the programs, their layouts and the groups drawn on them ask. */
 export const oitProgramsWanted = (wanted: boolean, device: Pick<GPUDevice, 'limits'> | undefined) =>
   wanted && !!device && grantsOit(device)
+
+/** What the world asks of the programs for the project switch `wanted` on `device` (`oitProgramsWanted`), at the open or written since: a switch
+ *  on that the device cannot honour — its fragment stage binds fewer storage buffers than the collect asks — is said once per device, by name,
+ *  the layers staying blended in drawing order. */
+export function oitProgramsAsked(wanted: boolean, device: GPUDevice | undefined) {
+  const granted = oitProgramsWanted(wanted, device)
+  if (wanted && device && !granted)
+    sayOnce(
+      device,
+      'device',
+      `oitSortedPixels asks ${OIT_STORAGE_BUFFERS} storage buffers a fragment stage and the device binds ${stageStorageGranted(device, 'fragment')}: the layers stay blended in drawing order`,
+    )
+  return granted
+}
 
 /** The parameters are read from a uniform buffer of the pass's own (`createUniformPool`: one per pass of an encoder, given back when the encoder is submitted or dropped). */
 const PARAMS_BINDING = { minBindingSize: OIT_PARAMS.words * 4 }
@@ -205,7 +219,7 @@ interface Grant {
   readonly fitting: number
   destroy(): void
 }
-/** The ask of a view in flight, one at a time: `dead` once the view was given back (`disposeOit`), the grant landing is then destroyed and counts for nothing; `grant` the grant of buffers made whole where the view holds none — `awaited`: the frames
+/** The ask of a view in flight, one at a time: `dead` once the view was given back (`disposeOit`), which forgets it — the view's next ask is its own —, the grant landing is then destroyed and counts for nothing; `grant` the grant of buffers made whole where the view holds none — `awaited`: the frames
  *  wait for it, asked before the session drawing on the device showed its first image (`firstImageShown`); after it no frame waits, the layers drawn blended until the grant lands. */
 interface Flight {
   dead: boolean
@@ -348,7 +362,11 @@ interface OitHost {
 }
 
 /** The warnings of a device, each said once. */
-const said = { samples: new WeakSet<GPUDevice>(), memory: new WeakSet<GPUDevice>() }
+const said = {
+  samples: new WeakSet<GPUDevice>(),
+  memory: new WeakSet<GPUDevice>(),
+  device: new WeakSet<GPUDevice>(),
+}
 function sayOnce(device: GPUDevice, kind: keyof typeof said, text: string) {
   if (said[kind].has(device)) return
   said[kind].add(device)
@@ -805,13 +823,21 @@ function releaseBuffers(device: GPUDevice, owner: object) {
   held.delete(owner)
 }
 
+/** Whether the view drawn with `gpu` holds anything of the sorting — buffers, an ask in flight, the demand it counted —: what a view that stopped
+ *  sorting gives back (`disposeOit`), one lookup where it holds nothing. */
+export const oitHeld = (gpu: ViewGpu) => demands.peek(viewKey(gpu)) !== undefined
+
 /** Gives the buffers of the view drawn with `gpu`, the demand it counted and its parameters back: with its targets (`releaseTargets`), its
- *  release included, or the switch turned off; another view's stay. */
+ *  release included, or the sorting turned off; another view's stay. An ask in flight is forgotten (`Flight.dead`): the sorting turned on again
+ *  asks anew at once, and the old answer, landing on a view that no longer waits for it, is destroyed. */
 export function disposeOit(device: GPUDevice, gpu: ViewGpu) {
   const owner = viewKey(gpu)
   releaseBuffers(device, owner)
   const flight = asks.get(owner)
-  if (flight) flight.dead = true
+  if (flight) {
+    flight.dead = true
+    asks.delete(owner)
+  }
   const own = demands.dispose(owner)
   if (own) {
     own.granted?.destroy()

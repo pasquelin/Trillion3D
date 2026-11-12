@@ -445,7 +445,7 @@ const SHADING_SETTING_TOOLS: Trillion3dTool[] = [
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_order_independent_translucency',
-    'Changes from the next frame how the normal and additive translucent layers are sorted per pixel (off by default; the project switch oitSortedPixels is read when the session opens): the run-time switch, the passes sorted, the fragments a pixel keeps (1 to 16, 4 by default), the method name the debug shows (1 multi-layer alpha blending, 0 k-buffer; the fragments are kept the same way), the transmittance under which a fragment behind the last one stored is dropped, and the figures of one pixel written over the image.',
+    'Changes from the next frame how the normal and additive translucent layers are sorted per pixel (off by default; the project switch oitSortedPixels, the layers drawn blended until what it asks is ready): the run-time switch, the passes sorted, the fragments a pixel keeps (1 to 16, 4 by default), the method name the debug shows (1 multi-layer alpha blending, 0 k-buffer; the fragments are kept the same way), the transmittance under which a fragment behind the last one stored is dropped, and the figures of one pixel written over the image.',
     ORDER_INDEPENDENT_TRANSLUCENCY_RULES,
   ),
   /* @__PURE__ */ settingTool(

@@ -20,7 +20,7 @@ export type FeedbackAside = {
   feedback: boolean
   emissiveAo: boolean
   transmits: boolean
-  /** The variant of the blend programs it holds (`variantNow`): the water's cut for the world's exclusion volumes and the verdict of the programs in place when it was asked for the object shadow (`followBlendWorld`). */
+  /** The variant of the blend programs it holds (`variantNow`): the water's cut for the world's exclusion volumes and the verdicts of the programs in place when it was asked for the object shadow and the sorting (`followBlendWorld`). */
   world: BlendVariant
   set?: FeedbackPipelines
 }
@@ -28,10 +28,12 @@ export type FeedbackAside = {
 /** Whether the blend pipelines in place hold the transmissive stages (`TransmitPipelines`). */
 const transmitsNow = (rt: WebgpuPagesRuntime) => !!rt.vis.blendPipelines?.transmission
 
-/** The variant the blend pipelines in place stand for: the water's cut as the world asks it, the object shadow read as they were made (none where there are none). */
+/** The variant the blend pipelines in place stand for: the water's cut as the world asks it, the object shadow read and the sorting stage as they were
+ *  made (none where there are none). */
 const variantNow = (rt: WebgpuPagesRuntime): BlendVariant => ({
   exclusion: worldVariant(rt).exclusion,
   objectShadow: !!rt.vis.blendPipelines?.world.objectShadow,
+  oit: !!rt.vis.blendPipelines?.world.oit,
 })
 
 /**
