@@ -194,6 +194,15 @@ test('the first move into the blend pass holds no image: the old class is drawn 
   askedFirst(moved, 'Trillion3D translucency compose')
 })
 
+// A layer kept out of the fog: the blend programs in place, which lay no fog per vertex, draw it as
+// they are, none built again, so the front stage it binds is compiled by its join alone
+// (`prepareJoiningStages`).
+test('the first move into the blend pass of a layer the programs in place draw as they are holds no image: its join compiles the front stage itself', async () => {
+  const unfogged = { color: 0x00ff00, side: G.DOUBLE_SIDE, fog: false }
+  const moved = await firstMove(G.basicSurface(unfogged))
+  among('compiled before the swap', moved.landed, 'Trillion3D front stage')
+})
+
 test('the first move into the blend pass of a session whose translucency is drawn smaller than the image holds no image: the programs of the smaller targets, and the temporal steps that read them, are compiled before they are made', async () => {
   const moved = await firstMove(surfaceOf(), { translucencyScreenPercentage: 50 })
   askedFirst(

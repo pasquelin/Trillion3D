@@ -2,9 +2,9 @@
 // with every item a class move retired, no scope is widened and no frame held for a program no item
 // draws with, as in a session that never held a blend — the program of the frame's lights and the
 // stages ahead of the pass are started, no frame waiting, for the move back to find them made —;
-// with one drawn, the frame waits for it. The programs stay compiled for the responsiveness of the
-// retired items, which the move back draws. The counts the pass publishes are those of the items it
-// draws.
+// with one drawn, the frame waits for it, and for the sorted translucency's buffers. The programs
+// stay compiled for the responsiveness of the retired items, which the move back draws. The counts
+// the pass publishes are those of the items it draws.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -14,6 +14,8 @@ import { transparentCounts } from '../frame/backend/state/transparentCounts.ts'
 import { programsResponsive, wantsResponsive } from '../frame/prepare/responsiveTarget.ts'
 import { startFrontStages } from './frontPass.ts'
 import { startObjectShadowStage } from './objectShadow/objectShadowDraw.ts'
+import { askOit } from './oit/oitPass.ts'
+import { disposeOit, oitBuffersAwaited, oitCombinePipelines } from './oit/oitResources.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 
 test('every item retired, a new light key holds no frame and widens no scope, its program started for the move back; drawn, the frame waits for it', () => {
@@ -46,6 +48,27 @@ test('every item retired, a new light key holds no frame and widens no scope, it
   askBlendReach(rt)
   assert.equal(pipelinesCompiling(device), true, 'drawn: the frame waits for the program')
   assert.equal(reached.length, 1, 'and the scope follows the frame')
+})
+
+test('every item retired, a frame entry asks no sorted translucency buffer, no frame waiting on the device; one drawn, it asks them', async () => {
+  const { device } = fakeDevice()
+  for (const pipeline of oitCombinePipelines(device)) await pipeline.prepare()
+  const gpu = { translucency: { extent: [64, 32] } }
+  const rt = {
+    context: {},
+    vis: { blendPipelines: { oit: {} } },
+    blendState: { blendGpu: [{}], retiredItems: 1 },
+    gpu,
+    diag: { engineDiagnostic: () => {} },
+  } as unknown as WebgpuPagesRuntime
+  askOit(rt, device)
+  assert.equal(oitBuffersAwaited(gpu), undefined, 'none asked for a pass that draws nothing')
+  rt.blendState.retiredItems = 0
+  askOit(rt, device)
+  const asked = oitBuffersAwaited(gpu)
+  assert.ok(asked, 'one drawn: asked, the frame waiting for them')
+  await asked
+  disposeOit(device, gpu)
 })
 
 test('the pass counts the surfaces it draws, none a class move retired', () => {
