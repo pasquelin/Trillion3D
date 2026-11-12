@@ -134,19 +134,19 @@ fn temporalWindow(local:vec2u,centre:vec3f)->TemporalWindow{
 }
 /** How far, in device position, the surface of the pixel \`coord\` moves by itself beyond the camera's
  *  motion, from the vector the velocity stage drew (\`temporalVectors\`): where the camera alone puts the
- *  surface's point in the last image less where the vector says it stood (\`surfacePast\`) — what a
- *  history is carried by in the last image where the pixel is dynamic. Both are compared without the
- *  jitter of either view-projection (\`ReflectionView.jitter\`), as the vectors are drawn: \`camera\`, the
- *  point's position through the last, jittered, view-projection. Zero for a pixel that moves by the
- *  camera alone, and for the transparents' front surface, which has no vector. */
-fn temporalOwnMotion(coord:vec2i,camera:vec2f)->vec2f{
+ *  surface's point in the last image (\`stillPast\` of \`camera\`, the point's clip position through the last
+ *  view-projection) less where the vector says it stood (\`surfacePast\`: the pixel's centre less the vector) —
+ *  what a history is carried by in the last image where the pixel is dynamic. Both lie where the history is
+ *  read (\`temporalHistory\`), the change of jitter between the two images taken out by the one function every
+ *  reprojection shares: the vectors, drawn without a jitter, carry the pixel's centre there, so the difference
+ *  holds none. Zero for a pixel that moves by the camera alone, and for the transparents' front surface,
+ *  which has no vector. */
+fn temporalOwnMotion(coord:vec2i,camera:vec4f)->vec2f{
  if(REFLECTION_LAYER!=0u){return vec2f(0.0);}
  let last=vec2i(textureDimensions(temporalVectors))-vec2i(1);
  let word=textureLoad(temporalVectors,clamp(coord,vec2i(0),last),0).r;
- let jitter=reflectionView.jitter;
- let here=pixelToNdc(vec2f(coord)+vec2f(0.5),vec2f(reflectionViewport()))-jitter.xy;
- let still=camera-jitter.zw;
- return still-surfacePast(word,here,still);
+ let still=stillPast(camera);
+ return still-surfacePast(word,pixelToNdc(vec2f(coord)+vec2f(0.5),vec2f(reflectionViewport())),still);
 }
 /** How far, in device depth, the surface of the pixel \`coord\` moves by itself beyond the camera's motion: the depth step the velocity stage
  *  drew in its flags word (\`depthStepOf\`) less the depth the camera alone takes off the surface, \`nowZ\` its device depth in this image
@@ -223,7 +223,7 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
   let noise=interleavedGradientNoise(vec2f(coord),f32(reflectionView.temporal.y));
   let camera=reflectionView.radianceViewProj*vec4f(P,1.0);
   let now=reflectionView.viewProj*vec4f(P,1.0);
-  let own=select(vec3f(0.0),vec3f(temporalOwnMotion(coord,camera.xy/camera.w),temporalOwnDepth(coord,now.z/now.w,camera.z/camera.w)),camera.w>0.0&&now.w>0.0);
+  let own=select(vec3f(0.0),vec3f(temporalOwnMotion(coord,camera),temporalOwnDepth(coord,now.z/now.w,camera.z/camera.w)),camera.w>0.0&&now.w>0.0);
   var fromHit=TemporalHistory(vec3f(0.0),0.0,0.0,false);
   // The dominant-direction factor of the lobe it traces, r its roughness: s·(√s + r), s = 1 − r
   // (Lagarde & de Rousiers 2014).
