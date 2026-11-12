@@ -1,9 +1,24 @@
-import type { PhysicsShape } from './options.ts'
+import type { PhysicsPrimitive, PhysicsShape } from './options.ts'
 
-/** The exact primitives: a body's own shape, or a compound's part. */
-const PRIMITIVES: readonly string[] = ['box', 'sphere', 'capsule', 'cylinder']
-/** Every shape a body may declare (`PhysicsShape`). */
-const SHAPES: readonly string[] = [...PRIMITIVES, 'compound', 'heightField', 'hull', 'triangles']
+/** The exact primitives, every type `PhysicsPrimitive` names: a body's own shape, or a compound's
+ *  part. */
+const PRIMITIVE_TYPES = {
+  box: 0,
+  sphere: 0,
+  capsule: 0,
+  cylinder: 0,
+} satisfies Record<PhysicsPrimitive['type'], 0>
+/** Every shape a body may declare, every type `PhysicsShape` names: one added there and not here
+ *  fails the type check, never a page's write. */
+const SHAPE_TYPES = {
+  ...PRIMITIVE_TYPES,
+  compound: 0,
+  heightField: 0,
+  hull: 0,
+  triangles: 0,
+} satisfies Record<PhysicsShape['type'], 0>
+const PRIMITIVES: readonly string[] = Object.keys(PRIMITIVE_TYPES)
+const SHAPES: readonly string[] = Object.keys(SHAPE_TYPES)
 
 /**
  * `shape` as a body declares it, checked where the body is made (`ObjectPhysics`): a type of shape
