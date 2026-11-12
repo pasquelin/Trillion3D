@@ -179,82 +179,86 @@ function put(state: DiagnosticState, session: MeasuredWorld, name: string) {
 
 /** `world.diagnostic` as the page reads and writes it. */
 function diagnosticHandle(state: DiagnosticState) {
-  return joined(
-    {
-      /** The view mode: `'beauty'` for the normal image, or a mode that shows how the engine works. */
-      get mode() {
-        return state.mode
-      },
-      set mode(next: string) {
-        const refusal = diagnosticRefusal(next)
-        if (refusal) {
-          warn(state, refusal)
-          return
-        }
-        const session = state.explorer()
-        if (!session || put(state, session, next)) state.mode = next
-      },
-      /** The edges of every triangle the image shows, laid over whatever view the mode draws —
-       *  the lit image with its wireframe, as the reference's `MeshEdges` —: `true` in each
-       *  surface's colour, `{ color, opacity }`, or `false` / `null` for none (the default), from
-       *  the next frame; read back as the engine draws them (`MeshEdges`). Kept for every session
-       *  the world opens; an opacity out of 0 to 1 is refused with a `TypeError`, nothing changed.
-       *  Off, no pass is made, compiled or encoded. */
-      get meshEdges(): MeshEdges | null {
-        return state.meshEdges
-      },
-      set meshEdges(edges: MeshEdgesOptions | boolean | null) {
-        state.meshEdges = resolveMeshEdges(edges)
-        state.explorer()?.setMeshEdges(state.meshEdges)
-        state.invalidate()
-      },
-      /** The page's debug mode (`WorldOptions.debug`): the frames are filed into the CPU step
-       *  profile and the frame report only in it, from the next frame. */
-      get debug() {
-        return debugMode()
-      },
-      set debug(on: boolean) {
-        setDebugMode(on)
-      },
-      /** Whether the main view's cut is held at the camera it had when frozen: the image follows
-       *  the camera, the cut — its levels, its HLOD, its
-       *  frustum, its occlusion, its requests — does not (`../../frame/render/cutFreeze.ts`);
-       *  the `xray` view then shows from aside what it submitted. Kept for every session the world
-       *  opens. */
-      get freeze() {
-        return state.freeze
-      },
-      set freeze(frozen: boolean) {
-        state.freeze = frozen
-        state.explorer()?.freezeCut(frozen)
-        state.invalidate()
-      },
-      /** What the main view's next image computes, and where, in world metres: its cut's clusters
-       *  by level and state, the shadow pages each light maps, the reflections' rays, the lights
-       *  and both frustums (`FrameInspection`). Read once, after the next image, which it asks
-       *  for — asked before the world's session opened, the first image it draws; `null` once the
-       *  session closed or the world was disposed before. Nothing is kept or copied by any frame
-       *  until asked. */
-      inspect(): Promise<FrameInspection | null> {
-        const session = state.explorer()
-        const { awaiting } = state
-        const read = session
-          ? session.inspectFrame()
-          : awaiting
-            ? new Promise<FrameInspection | null>((answer) => awaiting.push(answer))
-            : Promise.resolve(null)
-        state.invalidate()
-        return read
-      },
-      /** The reader of why each image was drawn or held: `world.diagnostic.why.open()`. */
-      why: whyHandle(state.why),
-      /** The reader of what each frame cost and why its interval is what it is:
-       *  `world.diagnostic.time.open()`. */
-      time: timeHandle(state.time),
-    },
-    diagnosticReads(state),
-  )
+  return joined(diagnosticViewHandle(state), diagnosticFrameHandle(state), diagnosticReads(state))
 }
+
+/** `world.diagnostic`'s members that choose what the image shows: its mode, its mesh edges, the debug mode. */
+const diagnosticViewHandle = (state: DiagnosticState) => ({
+  /** The view mode: `'beauty'` for the normal image, or a mode that shows how the engine works. */
+  get mode() {
+    return state.mode
+  },
+  set mode(next: string) {
+    const refusal = diagnosticRefusal(next)
+    if (refusal) {
+      warn(state, refusal)
+      return
+    }
+    const session = state.explorer()
+    if (!session || put(state, session, next)) state.mode = next
+  },
+  /** The edges of every triangle the image shows, laid over whatever view the mode draws —
+   *  the lit image with its wireframe, as the reference's `MeshEdges` —: `true` in each
+   *  surface's colour, `{ color, opacity }`, or `false` / `null` for none (the default), from
+   *  the next frame; read back as the engine draws them (`MeshEdges`). Kept for every session
+   *  the world opens; an opacity out of 0 to 1 is refused with a `TypeError`, nothing changed.
+   *  Off, no pass is made, compiled or encoded. */
+  get meshEdges(): MeshEdges | null {
+    return state.meshEdges
+  },
+  set meshEdges(edges: MeshEdgesOptions | boolean | null) {
+    state.meshEdges = resolveMeshEdges(edges)
+    state.explorer()?.setMeshEdges(state.meshEdges)
+    state.invalidate()
+  },
+  /** The page's debug mode (`WorldOptions.debug`): the frames are filed into the CPU step
+   *  profile and the frame report only in it, from the next frame. */
+  get debug() {
+    return debugMode()
+  },
+  set debug(on: boolean) {
+    setDebugMode(on)
+  },
+})
+
+/** `world.diagnostic`'s members that hold or read the frame: the frozen cut, the inspection, the readers of why and time. */
+const diagnosticFrameHandle = (state: DiagnosticState) => ({
+  /** Whether the main view's cut is held at the camera it had when frozen: the image follows
+   *  the camera, the cut — its levels, its HLOD, its
+   *  frustum, its occlusion, its requests — does not (`../../frame/render/cutFreeze.ts`);
+   *  the `xray` view then shows from aside what it submitted. Kept for every session the world
+   *  opens. */
+  get freeze() {
+    return state.freeze
+  },
+  set freeze(frozen: boolean) {
+    state.freeze = frozen
+    state.explorer()?.freezeCut(frozen)
+    state.invalidate()
+  },
+  /** What the main view's next image computes, and where, in world metres: its cut's clusters
+   *  by level and state, the shadow pages each light maps, the reflections' rays, the lights
+   *  and both frustums (`FrameInspection`). Read once, after the next image, which it asks
+   *  for — asked before the world's session opened, the first image it draws; `null` once the
+   *  session closed or the world was disposed before. Nothing is kept or copied by any frame
+   *  until asked. */
+  inspect(): Promise<FrameInspection | null> {
+    const session = state.explorer()
+    const { awaiting } = state
+    const read = session
+      ? session.inspectFrame()
+      : awaiting
+        ? new Promise<FrameInspection | null>((answer) => awaiting.push(answer))
+        : Promise.resolve(null)
+    state.invalidate()
+    return read
+  },
+  /** The reader of why each image was drawn or held: `world.diagnostic.why.open()`. */
+  why: whyHandle(state.why),
+  /** The reader of what each frame cost and why its interval is what it is:
+   *  `world.diagnostic.time.open()`. */
+  time: timeHandle(state.time),
+})
 
 /** `world.diagnostic`'s view of one HLOD cell (`../../geometry/hlod/hlodSolo.ts`). */
 const hlodCellHandle = (state: DiagnosticState) => ({
