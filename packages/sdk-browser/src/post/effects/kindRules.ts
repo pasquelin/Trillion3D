@@ -52,8 +52,14 @@ interface KindRules<K extends EffectKind> {
    *  own then drawing. */
   readonly idle?: (pass: EffectPassOf<K>, values: ValuesOf<K>) => boolean
   /** Asks the programs a pass of the kind that draws needs beyond its own compile (`askEffectPrograms`):
-   *  of `device`, off the frame, the frames held until they landed. */
-  readonly ask?: (pass: EffectPassOf<K>, device: GPUDevice, rt: WebgpuPagesRuntime) => void
+   *  of `device`, off the frame, the frames held until they landed where `held` (prepare's), else
+   *  started, the image drawn without what they give until they land (`arriving`). */
+  readonly ask?: (
+    pass: EffectPassOf<K>,
+    device: GPUDevice,
+    rt: WebgpuPagesRuntime,
+    held: boolean,
+  ) => void
   /** Whether a pass of the kind reads the motion the velocity stage measures. */
   readonly motion?: boolean
 }

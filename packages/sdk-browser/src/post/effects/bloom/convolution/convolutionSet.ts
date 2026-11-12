@@ -4,7 +4,6 @@ import { createWebgpuBindIdentity } from '../../../../gpu/bind/bindIdentity.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { namedGroup } from '../../../../gpu/core/computeBindings.ts'
 import { dispatchOn } from '../../../../gpu/core/computeStages.ts'
-import { chainReady } from '../../../../lighting/deferred/fullscreen.ts'
 import { sameValues } from '../../../../../../math/src/matrix/matrixElements.ts'
 import { uniformBlock, type UniformBlock } from '../../../../gpu/core/uniformBlock.ts'
 import { BLOOM_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
@@ -15,6 +14,7 @@ import { CONVOLUTION_INPUT, CONVOLUTION_INPUT_BYTES, INPUT_BINDINGS } from './in
 import {
   convolutionLimits,
   convolutionPrograms,
+  startConvolution,
   transformLineOf,
   type ConvolutionTransform,
 } from './convolutionPrograms.ts'
@@ -264,16 +264,12 @@ export function createConvolution(device: GPUDevice, targets: ConvolutionTargets
     ): ConvolutionGlow | undefined {
       const conv = bloom.convolution
       const plan = planFor(post.scene.imageSize, settings.bloomScreenPercentage, conv)
-      // The transform's programs for this plan's line: asked at the first sight of a size, the frames held
-      // on them and the kind's `arriving` told. The kernel's, the input's and the transform's run
-      // whole or not at all, nothing drawn meanwhile: a kernel made by a missing program would be kept.
-      const line = programs.transforms.of(transformLineOf(plan))
-      const chain = [
-        ...Object.values(programs.kernel),
-        programs.input,
-        ...Object.values(line.stages),
-      ]
-      if (!chainReady(...chain)) return undefined
+      // The transform's programs for this plan's line: started at the first sight of a size, no
+      // frame held on them, the kind's `arriving` told. The kernel's, the input's and the
+      // transform's run whole or not at all, no glow drawn meanwhile: a kernel made by a missing
+      // program would be kept.
+      const line = programs.transforms.of(transformLineOf(plan), false)
+      if (!startConvolution(device, programs, line)) return undefined
       // The method requires the kernel (`resolveBloom`).
       const spectrum = kernel.ensure(encoder, plan, conv.kernel!, settings.bloomCacheKernel)
       if (!spectrum.buffer) return undefined

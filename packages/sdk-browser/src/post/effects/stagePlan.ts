@@ -42,20 +42,22 @@ const asking: EffectPass[] = []
 
 /** Asks, off the frame, the programs each pass of the chain that draws needs beyond its kind's own
  *  compile (`KIND_RULES[kind].ask`): nothing for a view whose image the finishing leaves as it is, nor
- *  for a chain whose passes draw nothing. */
-export function askEffectPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (finishWanted(rt)) askChainPrograms(rt, device)
+ *  for a chain whose passes draw nothing. `held` at prepare: the first image waits for them; after
+ *  it, a pass the world added starts them, the image drawn without what they give until they land. */
+export function askEffectPrograms(rt: WebgpuPagesRuntime, device: GPUDevice, held = true) {
+  if (finishWanted(rt)) askChainPrograms(rt, device, held)
 }
 
-/** The programs of the chain's passes that draw, lit or not yet (`askGlobalPasses`). */
-export function askChainPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
+/** The programs of the chain's passes that draw, lit or not yet (`askGlobalPasses`), the frames
+ *  waiting for them where `held`. */
+export function askChainPrograms(rt: WebgpuPagesRuntime, device: GPUDevice, held = true) {
   const chain = rt.context.effects
   if (!chain) return
   for (const pass of rt.gpu.kindSettings.drawn(chain.passes, rt.context, asking))
     (
       KIND_RULES[pass.kind].ask as
-        ((pass: EffectPass, ...rest: [GPUDevice, typeof rt]) => void) | undefined
-    )?.(pass, device, rt)
+        ((pass: EffectPass, ...rest: [GPUDevice, typeof rt, boolean]) => void) | undefined
+    )?.(pass, device, rt, held)
 }
 
 /** Whether the image can show the chain's passes on the lit and the resolved image: a finished one
