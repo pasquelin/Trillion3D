@@ -39,8 +39,8 @@ const bendOf = (body: ShotBody) =>
     wayOf(body.ragdoll, rankOf(body.ragdoll, 'chest'), [0, 1, 0]),
     new Vector3(-1, 0, 0),
   )
-/** `body`'s status frames counted from the shot: the reader's less the frames before it. */
-const since = (body: ShotBody, frame: number | undefined, shot: number) =>
+/** A status frame counted from the shot: the reader's less the frames before it. */
+const since = (frame: number | undefined, shot: number) =>
   frame === undefined ? undefined : frame - shot
 
 /** Shot from `impulse`'s way on part `role` at `local` with `reactions`, run `seconds`: frame by
@@ -88,7 +88,7 @@ test('guts: shot in the belly from in front, it doubles over shot.gutsBend withi
   )
   assert.ok(
     !body.run.rose.has(S.lost),
-    `its balance lost ${at(since(body, body.run.rose.get(S.lost), shot))} after the shot`,
+    `its balance lost ${at(since(body.run.rose.get(S.lost), shot))} after the shot`,
   )
 })
 
@@ -140,8 +140,8 @@ async function kneeling(knees: number, impulse = BULLET, seconds = 5) {
       fallen: body.run.has(S.fallen),
     })
   })
-  const rose = (bit: number) => since(body, body.run.rose.get(bit), shot)
-  return { body, frames, rose, fell: (bit: number) => since(body, body.run.fell.get(bit), shot) }
+  const rose = (bit: number) => since(body.run.rose.get(bit), shot)
+  return { body, frames, rose, fell: (bit: number) => since(body.run.fell.get(bit), shot) }
 }
 
 test('knees: shot in the chest, it stands shot.kneesAfter, sinks to its knees, kneels upright, then falls on', async () => {
@@ -226,7 +226,7 @@ test("arms 'wound': the hand of its side presses the chest's wound 0.6 s after b
   assert.ok(left > 0.15, `after shot.holdWound its right hand still ${n(left)} m from the wound`)
   assert.ok(
     !body.run.rose.has(S.lost),
-    `its balance lost ${at(since(body, body.run.rose.get(S.lost), shot))} after the shot`,
+    `its balance lost ${at(since(body.run.rose.get(S.lost), shot))} after the shot`,
   )
 })
 
