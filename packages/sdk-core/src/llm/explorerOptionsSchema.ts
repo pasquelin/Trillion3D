@@ -13,6 +13,7 @@ import {
 import {
   rasterProperties,
   settingRuleProperties,
+  foliageProperties,
   streamingProperties,
 } from './settingProperties.ts'
 
@@ -120,6 +121,7 @@ const QUALITY_OPTIONS = /* @__PURE__ */ (() =>
     },
     ...rasterProperties(),
     ...settingRuleProperties(),
+    ...foliageProperties(),
     bounce: {
       type: 'boolean',
       default: explorerSwitchDefault('bounce'),

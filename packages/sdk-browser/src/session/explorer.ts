@@ -57,8 +57,8 @@ function referenceExplorer(
   const capture = sessionReference(runtime, reference)
   const { captureView, captureSurfaceView } = explorer
   explorer.capture = capture
-  explorer.captureView = (width, height) =>
-    refusedWhileDrawing(capture, () => captureView(width, height))
+  explorer.captureView = (width, height, view) =>
+    refusedWhileDrawing(capture, () => captureView(width, height, view))
   explorer.captureSurfaceView = (pose, size) =>
     refusedWhileDrawing(capture, () => captureSurfaceView(pose, size))
 }

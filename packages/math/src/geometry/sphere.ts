@@ -1,5 +1,5 @@
-import { boundsAreEmpty, boundsDiagonal, boxCenter } from './box.ts'
-import { length3, plainLength3 } from '../vector/vector.ts'
+import { boundsAreEmpty, boundsDiagonal, boxCenter, boxRadius } from './box.ts'
+import { largestAxisScale, length3, plainLength3, transformPointRow } from '../vector/vector.ts'
 
 /**
  * Bounding sphere of a box, written flat: centre `x, y, z` then radius, from `o`.
@@ -22,6 +22,20 @@ export function sphereFromBounds(
   if (boundsAreEmpty(minX, minY, minZ, maxX, maxY, maxZ)) return adopt(out, o, 0, 0, 0, -1)
   boxCenter(out, o, minX, minY, minZ, maxX, maxY, maxZ)
   out[o + 3] = boundsDiagonal(minX, minY, minZ, maxX, maxY, maxZ) * 0.5
+}
+
+/**
+ * The sphere about the box `box` (min x, y, z, then max) that the column-major matrix `m` places,
+ * into `out` (centre, then radius): its midpoint carried by `m`, its half diagonal at the longest of
+ * `m`'s three axes — a sphere that holds the placed box whatever `m` turns it by.
+ */
+export function placedSphere(out: number[], m: ArrayLike<number>, box: ArrayLike<number>) {
+  const x = 0.5 * (box[0]! + box[3]!),
+    y = 0.5 * (box[1]! + box[4]!),
+    z = 0.5 * (box[2]! + box[5]!)
+  for (let a = 0; a < 3; a++) out[a] = transformPointRow(m, a, x, y, z)
+  out[3] = boxRadius(box) * largestAxisScale(m)
+  return out
 }
 
 /** Stores the sphere `(x, y, z, radius)` at `into[at]`: the union's result when one side wins. */

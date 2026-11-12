@@ -22,6 +22,7 @@ import { breakHeldFrame } from '../../../../frame/backend/state/view.ts'
 import { noDofBias } from '../dofBias.ts'
 import type { VsmMapSettings } from '../mapSettings.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
+import { vsmNinthStorage } from '../resources.ts'
 
 /**
  * The draw distances the casters take (`VsmRenderScene.drawDistance`): the view's factor, the
@@ -90,3 +91,17 @@ export const sunCascadesOf = (
   light.kind === 'directional'
     ? sunCascades(shadowOfLight(light), near, shadows, hasDistanceFields(rt))
     : NO_CASCADES
+
+/**
+ * The placements' records the casters' candidates bind in a session that draws copies of models'
+ * instances that fade (`VsmRenderScene.copies`), whose candidates then measure such a copy at its
+ * whole copy's centre: none in a session that draws none, nor on a device that grants a shader stage
+ * no ninth storage buffer (`vsmNinthStorage`) — the candidates' text for copies binds nine —, whose
+ * casters measure each mesh of such a copy at its own point, as a session of no copy does, while the
+ * camera's cut culls the copy whole: there, past the band where the copy fades, a mesh's shadow may
+ * go a little before or after the copy, never the copy itself.
+ */
+export const vsmCandidatesCopies = (
+  device: Pick<GPUDevice, 'limits'>,
+  vis: { readonly fadesCopies: boolean; readonly placementGpu?: { readonly buffer: GPUBuffer } },
+) => (vis.fadesCopies && vsmNinthStorage(device) ? vis.placementGpu?.buffer : undefined)

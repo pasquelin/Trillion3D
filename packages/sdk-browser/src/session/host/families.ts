@@ -33,6 +33,8 @@ export const families = {
   animationGraph: family('animation graph', () => import('../../animation/graphCode.ts')),
   /** The terrain: its components, levels, stitched sides, writes and streaming (`terrain.create`). */
   terrain: family('terrain', () => import('../../terrain/terrainCode.ts')),
+  /** A terrain's grass (`terrain.grass`): laid out, grown and let go by the views' eyes. */
+  terrainGrass: family('terrain grass', () => import('../../terrain/grass/grassCode.ts')),
   /** The particle steps and draws. */
   particles: family('particles', () => import('../../particles/particleCode.ts')),
   /** WebGPU transmission: the stages every transmissive surface draws through, and its distortion. */
@@ -127,6 +129,13 @@ export const families = {
     'model arrival',
     () => import('../../session/world/models/modelArrivalCode.ts'),
   ),
+  /** A compiled model's collision surface on the page (`../../foliage/surfaceCode.ts`): read and
+   *  held by `model.surface()`, which fetches it, and queried at once by `world.raycastNow` and
+   *  `world.overlapNow`, which read the surfaces held, none before it arrived. */
+  modelSurface: family('model surface', () => import('../../foliage/surfaceCode.ts')),
+  /** A compiled model's image taken in its world (`../../api/capture/modelCapture.ts`), behind
+   *  `capture.model`, fetched by the first of them. */
+  modelCapture: family('model capture', () => import('../../api/capture/modelCapture.ts')),
   /** The model compiler's run in the page (`../../compiler/pageCompile.ts`), behind
    *  `prepareInBrowser`, `listNodesInBrowser` and a ragdoll's fit (`ragdoll.refit`,
    *  `ragdoll.fitPart`), fetched by the first compilation. */

@@ -91,7 +91,7 @@ export function solesOf(ragdoll: Ragdoll) {
 
 /** How high over the ground a sole is up — a step on its way —, and how near the ground it is
  *  down again, metres. */
-export const LIFT = 0.02
+const LIFT = 0.02
 const TOUCH = 0.01
 
 /** A sole's step: its part's rank, the frames it went up and came back down (none: still up),

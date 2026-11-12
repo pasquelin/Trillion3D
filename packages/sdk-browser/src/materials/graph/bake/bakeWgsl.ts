@@ -5,8 +5,9 @@ import {
   GRAPH_OUTPUTS,
   type GraphOutput,
 } from '../../../../../sdk-core/src/world/material/graph/outputs.ts'
-import { NOISE_WGSL } from '../noiseWgsl.ts'
+import { NOISE_WGSL, VECTOR_NOISE_WGSL } from '../noiseWgsl.ts'
 import { GRAPH_CONTEXT, NEIGHBOURS_WGSL, sampleLevelWgsl } from '../program.ts'
+import { GRAPH_INSTANCE_WGSL } from '../instanceWgsl.ts'
 
 /**
  * WHAT THE HLOD BAKE READS A GRAPH THROUGH, written once here and printed whole into the compiler's
@@ -25,7 +26,9 @@ import { GRAPH_CONTEXT, NEIGHBOURS_WGSL, sampleLevelWgsl } from '../program.ts'
  * `ViewOrigin`, zero) and the view direction the vertex normal
  * (`FExportMaterialCompiler::CameraVector` returns the vertex normal) — the context's
  * `viewForward` the normal turned back, which the camera vector reads first —, the pixel normal the
- * vertex normal (`PixelNormalWS`), the object's position the world's origin. The bake's own WGSL
+ * vertex normal (`PixelNormalWS`), the object's position the world's origin, what a copy of a
+ * model's instances carries none — a random number of 0 and no fade (`GRAPH_INSTANCE_WGSL` at its
+ * zeros), as Unreal's bake renders a mesh that is no instance. The bake's own WGSL
  * supplies three functions these call: `graph_texture` and
  * `graph_texture_size`, a texture slot of the graph read over a footprint and its finest level's
  * size, and `bake_word`, a record of the graph's values.
@@ -109,14 +112,17 @@ fn colorSample(slot:u32,uv:vec2f,dx:vec2f,dy:vec2f,sampled:bool)->vec4f{return g
 )
 
 /** Every declaration a graph compiled for the bake reads beside its own block, written once in the
- *  bake's program: the context, the neighbours a footprint is found at, the colour read, the read
- *  of a level, the noise, and the point, the outputs and the context the bake gives. */
+ *  bake's program: the context, what a copy carries (none), the neighbours a footprint is found at,
+ *  the colour read, the read of a level, the noise and the vector noise, and the point, the outputs
+ *  and the context the bake gives. */
 export const BAKE_PRELUDE = [
   GRAPH_CONTEXT,
+  GRAPH_INSTANCE_WGSL,
   NEIGHBOURS_WGSL,
   BAKE_SAMPLE_WGSL,
   sampleLevelWgsl(BAKE_SAMPLE_WGSL),
   NOISE_WGSL,
+  VECTOR_NOISE_WGSL,
   BAKE_POINT,
   BAKE_SHADE,
   BAKE_DEFAULT,

@@ -5,7 +5,7 @@
 // declarations in, takes new digests.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { textsDigest } from '../gpu/core/textsDigest.fixture.ts'
 import { blendVertexWgsl } from './vertexWgsl.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { blendShader } from './shader.ts'
@@ -182,18 +182,18 @@ const KEYS = Array.from(
     Object.fromEntries(CUTS.map((cut, k) => [cut, (bits & (1 << k)) !== 0])) as ContractKey,
 )
 
-const digest = (texts: string[]) => {
-  const hash = createHash('sha256')
-  for (const text of texts) hash.update(text).update('\0')
-  return hash.digest('hex')
-}
-
+// The texts are those of a program that reads no word of a copy of a model's instances: the page
+// record leaves a copy's words unnamed in its padding (`PAGE_INFO_STRUCT_WGSL`), and no lane, no word
+// of the item record past its 28, no context field of a copy enters them.
 test('the blend vertex stage text is pinned, lobed and lobeless', () => {
-  assert.equal(digest([true, false].map((lobes) => wgslModule(blendVertexWgsl(lobes)))), VERTEX)
+  assert.equal(
+    textsDigest([true, false].map((lobes) => wgslModule(blendVertexWgsl(lobes)))),
+    VERTEX,
+  )
 })
 
 test('the blend module text is pinned under every contract key', () => {
-  assert.equal(digest(KEYS.map((key) => blendShader(key))), BLEND)
+  assert.equal(textsDigest(KEYS.map((key) => blendShader(key))), BLEND)
 })
 
 // Retaken when the texture sets a map reads grew to four (the record's two-bit `channels`).

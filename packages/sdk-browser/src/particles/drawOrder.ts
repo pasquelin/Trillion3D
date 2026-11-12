@@ -3,7 +3,6 @@
 // the pools of one place — one effect's — by their sort order hint then their emitter's order, as
 // Niagara draws a system's renderers; nothing sorted within a pool (a sorted pool sorts itself,
 // `gpu/poolSort.ts`).
-import { distanceSqVector3 } from '../../../math/src/vector/vector.ts'
 import type { ParticlePool } from '../../../sdk-core/src/fluids/particles.ts'
 import { translucencyPassBit } from '../blend/translucencyPasses.ts'
 
@@ -23,7 +22,7 @@ const drawsPool = (pool: ParticlePool, passes?: number) =>
 
 /** Whether one of `pools` draws (`drawsPool`). */
 export function anyDrawn(pools: readonly ParticlePool[], passes?: number) {
-  for (const pool of pools) if (drawsPool(pool, passes)) return true
+  for (let at = 0; at < pools.length; at++) if (drawsPool(pools[at], passes)) return true
   return false
 }
 
@@ -56,28 +55,29 @@ function sortLargestFirst(items: ParticlePool[], n: number) {
   return from
 }
 
-/** Sorts the first `n` of `into` by their `keys`, the largest first (`sortLargestFirst`), in place. */
+/** Sorts the first `n` of `into` by their `keys`, the largest first (`sortLargestFirst`), in place:
+ *  each key written negated sorts them the lowest first, those of one key kept in their order. */
 function sortInPlace(into: ParticlePool[], n: number) {
   const sorted = sortLargestFirst(into, n)
   for (let k = 0; sorted !== into && k < n; k++) into[k] = sorted[k]
 }
 
-/** Sorts the first `n` of `into` by `key`, the lowest first, those of one key kept in their order
- *  (`sortInPlace`). */
-function sortLowestFirst(into: ParticlePool[], n: number, key: (pool: ParticlePool) => number) {
-  for (let k = 0; k < n; k++) keys[k] = -key(into[k])
-  sortInPlace(into, n)
+/** Lets go of the pools past the first `n` of `into` that a former image left there: each image
+ *  leaves the slots past its own count empty, so those pools end at the first empty slot. The walk
+ *  is as long as the slots it frees, never as long as the list once grew. */
+function letGoPast(into: ParticlePool[], n: number) {
+  const held = into as (ParticlePool | undefined)[]
+  for (let k = n; k < held.length && held[k] !== undefined; k++) held[k] = undefined
 }
 
-const emitterOrderOf = (pool: ParticlePool) => pool.spawn.emitterOrder ?? 0,
-  sortOrderHintOf = (pool: ParticlePool) => pool.spawn.sortOrderHint ?? 0,
-  sortPriorityOf = (pool: ParticlePool) => pool.spawn.sortPriority ?? 0
-
-/** The pools that draw (`drawsPool`), in `into`, by their sort priority — the lower behind —, then
+/** The pools that draw (`drawsPool`), the first of `into` — their count returned, the pools past
+ *  them let go (`letGoPast`), its length kept —, by their sort priority — the lower behind —, then
  *  far to near from `eye` by origin: one emitter's smoke over the one behind it; those of one place
  *  — one effect's — by their sort order hint, then their emitter's order, the lower first, then in
  *  the order they came. Each key a stable sort of its own, the least first, each of the three but
- *  the distance taken only where a pool sets it: nothing sorted within a pool, nothing allocated. */
+ *  the distance taken only where a pool sets it, its field read in the loop that writes the keys:
+ *  nothing sorted within a pool, nothing allocated (docs/engine/rules-across-files.md, "No garbage
+ *  in a frame"). */
 export function drawOrder(
   pools: readonly ParticlePool[],
   eye: Vec,
@@ -87,24 +87,41 @@ export function drawOrder(
   let n = 0,
     prioritized = false,
     ordered = false
-  for (const pool of pools) {
+  for (let at = 0; at < pools.length; at++) {
+    const pool = pools[at]
     if (!drawsPool(pool, passes)) continue
     const { sortPriority, sortOrderHint, emitterOrder } = pool.spawn
     if (sortPriority) prioritized = true
     if (sortOrderHint || emitterOrder) ordered = true
     into[n++] = pool
   }
-  into.length = n
+  letGoPast(into, n)
   if (ordered) {
-    sortLowestFirst(into, n, emitterOrderOf)
-    sortLowestFirst(into, n, sortOrderHintOf)
+    for (let k = 0; k < n; k++) keys[k] = -(into[k].spawn.emitterOrder ?? 0)
+    sortInPlace(into, n)
+    for (let k = 0; k < n; k++) keys[k] = -(into[k].spawn.sortOrderHint ?? 0)
+    sortInPlace(into, n)
   }
-  for (let k = 0; k < n; k++) keys[k] = distanceSqVector3(into[k].origin, eye)
+  // Each pool's squared distance to the eye, `distanceSqVector3`'s terms in its order, summed here,
+  // no number returned by a call (docs/engine/rules-across-files.md, "No garbage in a frame").
+  const ex = eye[0],
+    ey = eye[1],
+    ez = eye[2]
+  for (let k = 0; k < n; k++) {
+    const o = into[k].origin,
+      dx = o[0] - ex,
+      dy = o[1] - ey,
+      dz = o[2] - ez
+    keys[k] = dx * dx + dy * dy + dz * dz
+  }
   sortInPlace(into, n)
   // Sorted again, stably, by their priorities, the lowest first, where one is not 0: those of one
   // priority stay far to near. An image of none pays nothing for them.
-  if (prioritized) sortLowestFirst(into, n, sortPriorityOf)
+  if (prioritized) {
+    for (let k = 0; k < n; k++) keys[k] = -(into[k].spawn.sortPriority ?? 0)
+    sortInPlace(into, n)
+  }
   // The spare list lets go of the pools it held, its length kept.
   ;(spare as unknown[]).fill(undefined, 0, n)
-  return into
+  return n
 }

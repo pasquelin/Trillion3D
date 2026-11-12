@@ -15,9 +15,13 @@ import { installRich } from '../../../../../sdk-core/src/world/animation/mixerRi
 test('a frame after a pause spans one interval the loop ran, a late one its own', (t) => {
   let now = 1000
   t.mock.method(performance, 'now', () => now)
-  const frames = createWorldFrames()
+  const frames = createWorldFrames(),
+    scene = new Object3D()
   const deltas: number[] = []
   frames.add((frame) => deltas.push(frame.delta))
+  // What a step lived, as its early hooks are told it.
+  let stepped = Number.NaN
+  frames.before(({ delta }) => void (stepped = delta))
   for (const at of [1500, 1516, 1532]) {
     now = at
     frames.dispatch({ ...NOT_DRAWN })
@@ -25,9 +29,10 @@ test('a frame after a pause spans one interval the loop ran, a late one its own'
   // The first frame spans nothing; the running loop's own interval is kept as measured.
   assert.deepEqual(deltas, [0, 0.016, 0.016])
   now = 6532 // Five seconds of a still scene, or of a hidden tab.
-  frames.advance()
+  frames.step(null, scene)
   now = 11532
-  assert.equal(frames.advance(), 0.016)
+  frames.step(null, scene)
+  assert.equal(stepped, 0.016)
   frames.dispatch({ ...NOT_DRAWN })
   // The frame drawn is told what both steps since the last one integrated, each bounded.
   assert.equal(deltas.at(-1), 0.032)
@@ -40,35 +45,37 @@ test('a frame after a pause spans one interval the loop ran, a late one its own'
 test('the world clock sums the seconds the steps integrated: a pause of the loop is one interval', (t) => {
   let now = 1000
   t.mock.method(performance, 'now', () => now)
-  const frames = createWorldFrames()
-  assert.equal(frames.clock(), 0, 'nothing integrated before the first step')
+  const frames = createWorldFrames(),
+    scene = new Object3D()
+  assert.equal(frames.clock[0], 0, 'nothing integrated before the first step')
   for (const at of [1000, 1016, 1032]) {
     now = at
-    frames.advance()
+    frames.step(null, scene)
     frames.dispatch({ ...NOT_DRAWN })
   }
-  assert.equal(frames.clock(), 0.032)
+  assert.equal(frames.clock[0], 0.032)
   // Five seconds the loop slept — a hidden tab, a still scene — are one running interval of the
   // world's time, not five seconds: what adapts on the clock never jumps over them.
   now = 6032
-  frames.advance()
-  assert.equal(frames.clock(), 0.048)
+  frames.step(null, scene)
+  assert.equal(frames.clock[0], 0.048)
   // A step read again within the display frame advances nothing.
-  frames.advance()
-  assert.equal(frames.clock(), 0.048)
+  frames.step(null, scene)
+  assert.equal(frames.clock[0], 0.048)
 })
 
 test('a world on a fixed time step lives the step each frame, whatever the wall clock', (t) => {
   let now = 1000
   t.mock.method(performance, 'now', () => now)
-  const frames = createWorldFrames(undefined, 20)
+  const frames = createWorldFrames(undefined, 20),
+    scene = new Object3D()
   const seen: number[][] = []
   frames.add((frame) => seen.push([frame.delta, frame.time]))
   // A loop that runs late, a pause of five seconds, two frames in one display frame: each frame
   // lives the step all the same.
   for (const at of [1000, 1016, 1100, 6100, 6100]) {
     now = at
-    frames.advance()
+    frames.step(null, scene)
     frames.dispatch({ ...NOT_DRAWN })
   }
   assert.deepEqual(seen, [
@@ -81,8 +88,8 @@ test('a world on a fixed time step lives the step each frame, whatever the wall 
   // The time is the steps counted times the step, never a sum that drifts: an hour of sixtieths is
   // an hour, within the step's own rounding.
   const sixtieths = createWorldFrames(undefined, 1000 / 60)
-  for (let frame = 0; frame <= 60 * 3600; frame++) sixtieths.advance()
-  assert.ok(Math.abs(sixtieths.clock() - 3600) < 1e-9, `${sixtieths.clock()}`)
+  for (let frame = 0; frame <= 60 * 3600; frame++) sixtieths.step(null, scene)
+  assert.ok(Math.abs(sixtieths.clock[0] - 3600) < 1e-9, `${sixtieths.clock[0]}`)
 })
 
 test('a fixed time step is a finite number of milliseconds above zero', () => {
@@ -96,9 +103,10 @@ test('the controllers integrate from step to step, the render time included', (t
   t.mock.method(performance, 'now', () => now)
   const frames = createWorldFrames()
   const stepped: number[] = []
+  const controls = { autoUpdate: true, update: (delta: number) => void stepped.push(delta) }
   for (const at of [1000, 1016, 1032]) {
     now = at
-    stepped.push(frames.advance())
+    frames.step(controls, new Object3D())
     now = at + 5 // The frame renders for 5 ms before it is dispatched.
     frames.dispatch({ ...NOT_DRAWN })
   }

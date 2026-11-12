@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ParticleEmitter, type ParticleEmitterSpec } from './emitter.ts'
+import type { ParticleFlipbook, ParticleWind } from './particleModules.ts'
 import { MAX_STEP } from './particles.ts'
+import { leastHeapGrowth } from '../runtime/collect.fixture.ts'
 
 const poolOf = (spec: ParticleEmitterSpec) => new ParticleEmitter(spec).pool
 
@@ -175,4 +177,107 @@ test('the blend, the size, the softness and the pass are resolved, and changed i
     [pool.spawn.blend, pool.spawn.softness, pool.spawn.acceleration],
     ['premultiplied', 2, [0, 0, 0]],
   )
+})
+
+/** Pools whose pages wrote six sets of options, each in its own order, their numbers fractions. */
+const MIXED: ParticleEmitterSpec[] = [
+  { capacity: 64, rate: 600, lifetime: 0.5 },
+  { lifetime: [0.25, 0.75], capacity: 8, drag: 2, timeScale: 0.75 },
+  { capacity: 16, rate: 30.5, wind: { velocity: [1, 0, 0.5] }, size: 0.2 },
+  { curlNoise: { strength: 3, frequency: 0.5 }, capacity: 32, sort: 'viewDepth', lifetime: 1.5 },
+  { capacity: 12, warmup: 0.25, cull: { distance: 40.5 }, fade: [1, 1, 1, 0] },
+  { capacity: 24, inheritVelocity: 0.5, rate: 12.5, stretch: 0.25, lifetime: 2.5 },
+]
+
+test('a pool’s spawn is one shape whatever the page wrote: an image of pools of other options allocates nothing', () => {
+  const pools = MIXED.map((spec) => new ParticleEmitter(spec).pool)
+  const keys = new Set(pools.map(({ spawn }) => Object.keys(spawn).join()))
+  assert.equal(keys.size, 1, 'one set of keys, in one order')
+  const [, , windy, curled, culled] = pools
+  assert.deepEqual(
+    [windy.spawn.wind, curled.spawn.curlNoise, culled.spawn.cull].map((r) => Object.keys(r!)),
+    [
+      ['velocity', 'resistance'],
+      ['strength', 'frequency', 'pan', 'seed'],
+      ['distance', 'radius', 'outsideView', 'reaction'],
+    ],
+    'the records an image reads, one shape each',
+  )
+  // What a world's frame and the renderer read of each pool at every image: its time, whether it
+  // moves, its births.
+  const image = () => {
+    for (let at = 0; at < pools.length; at++) {
+      const pool = pools[at]
+      pool.advance(1 / 60)
+      pool.staged = pool.pending = 0
+      pool.birth(1)
+    }
+  }
+  const least = leastHeapGrowth(image)
+  assert.ok(least < 50_000, `${least} bytes over ten thousand images`)
+})
+
+test('a quality share is read when the emitter is made and at each update: written into after, it changes nothing', () => {
+  const shares = { max: 0.5 }
+  const emitter = new ParticleEmitter({ capacity: 100, qualityShare: shares }),
+    { pool } = emitter
+  const burst = () => ((pool.staged = 0), emitter.burst(10), pool.staged)
+  assert.equal(burst(), 5)
+  shares.max = 0.25
+  assert.equal(burst(), 5, 'written into, no update: the share it was made with')
+  emitter.update({ qualityShare: shares })
+  assert.equal(burst(), 2, 'given again by an update: the share follows')
+})
+
+test('a culling, a wind, a curl noise and a flipbook are read when made and at each update: written into after, they change nothing', () => {
+  const cull = { distance: 10 },
+    wind: ParticleWind = { velocity: [1, 0, 0] },
+    curlNoise = { strength: 2 },
+    flipbook: ParticleFlipbook = { image: { width: 4, height: 4 }, rate: 10 }
+  const emitter = new ParticleEmitter({ capacity: 4, cull, wind, curlNoise, flipbook })
+  const seen = () => {
+    const { spawn } = emitter.pool
+    return [
+      spawn.cull?.distance,
+      spawn.wind?.velocity?.[0],
+      spawn.curlNoise?.strength,
+      spawn.flipbook?.rate,
+    ]
+  }
+  assert.deepEqual(seen(), [10, 1, 2, 10])
+  cull.distance = 20
+  wind.velocity = [3, 0, 0]
+  curlNoise.strength = 4
+  flipbook.rate = 30
+  assert.deepEqual(seen(), [10, 1, 2, 10], 'written into, no update: as made')
+  emitter.update({ cull, wind, curlNoise, flipbook })
+  assert.deepEqual(seen(), [20, 3, 4, 30], 'given again by an update: followed')
+})
+
+test('an array the page writes into after the pool read it changes nothing until an update', () => {
+  const velocity: [number, number, number] = [1, 0, 0],
+    pan: [number, number, number] = [0.5, 0, 0],
+    grid: [number, number] = [2, 2],
+    startFrame: [number, number] = [0, 1],
+    acceleration: [number, number, number] = [0, -2, 0],
+    fade: [number, number, number, number] = [1, 1, 1, 0]
+  const image = { width: 4, height: 4 }
+  const spec = {
+    ...{ capacity: 4, acceleration, fade, wind: { velocity } },
+    ...{ curlNoise: { strength: 1, pan }, flipbook: { image, grid, startFrame } },
+  }
+  const emitter = new ParticleEmitter(spec)
+  const seen = () => {
+    const { spawn } = emitter.pool,
+      start = spawn.flipbook?.startFrame as readonly number[]
+    return [
+      ...[spawn.wind?.velocity?.[0], spawn.curlNoise?.pan?.[0], spawn.flipbook?.grid?.[0]],
+      ...[start[1], spawn.acceleration[1], spawn.fade?.[3]],
+    ]
+  }
+  assert.deepEqual(seen(), [1, 0.5, 2, 1, -2, 0])
+  ;[velocity[0], pan[0], grid[0], startFrame[1], acceleration[1], fade[3]] = [3, 0.25, 4, 2, -5, 1]
+  assert.deepEqual(seen(), [1, 0.5, 2, 1, -2, 0], 'written into, no update: as read')
+  emitter.update(spec)
+  assert.deepEqual(seen(), [3, 0.25, 4, 2, -5, 1], 'given again by an update: followed')
 })

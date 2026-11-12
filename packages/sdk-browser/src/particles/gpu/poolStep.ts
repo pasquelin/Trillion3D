@@ -8,8 +8,9 @@
 import { MAX_STEP, type ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 
 /** Steps one pool takes in one image at the most: time asked ahead past them is taken by the next
- *  images (Niagara's seek, spread under its `MaxSimTime`). */
-const MOST_STEPS = 64
+ *  images (Niagara's seek, spread under its `MaxSimTime`). The rounds of an image's pass, too
+ *  (`stepRecords.ts`). */
+export const MOST_STEPS = 64
 
 /** One step: `count` births land from ring slot `first`, the first of them birth number `born`, then
  *  live ones move `dt` s; `from` is where the emitter stood at the world's previous frame for the
@@ -138,9 +139,11 @@ function skipDead(pool: ParticlePool, ring: PoolRing, step: ParticleStep) {
  *  emptied first, time skipped ahead. */
 export type PoolSteps = { taken: number; emptied: boolean }
 
-/** A step's time within a rounding of `MAX_STEP` is taken whole: a time cut in steps leaves no
- *  sliver of a step behind. */
-const WHOLE_STEP = MAX_STEP * (1 + 1e-9)
+/** `MAX_STEP`, then a step's time within a rounding of it, taken whole: a time cut in steps leaves
+ *  no sliver of a step behind. Read from this array as doubles: an imported number is a heap
+ *  object, and a choice between it and a time computed here boxes the time, an allocation each
+ *  step. */
+const BOUNDS = Float64Array.of(MAX_STEP, MAX_STEP * (1 + 1e-9))
 
 /**
  * `pool`'s steps of this image, each taken into `step` and handed to `took` before the next: its
@@ -156,15 +159,17 @@ export function planSteps(
   took: (step: Readonly<ParticleStep>) => void,
   out: PoolSteps,
 ) {
-  step.dt = Math.min(pool.pending, MAX_STEP) + pool.ahead
+  const most = BOUNDS[0],
+    whole = BOUNDS[1]
+  step.dt = Math.min(pool.pending, most) + pool.ahead
   pool.pending = pool.ahead = 0
   step.from.set(pool.stood)
   // Only time asked ahead can outlast the particles: the skip's time handed in `step.dt`.
-  out.emptied = step.dt > MAX_STEP && skipDead(pool, ring, step)
+  out.emptied = step.dt > most && skipDead(pool, ring, step)
   let left = step.dt,
     taken = 0
   while ((left > 0 || (taken === 0 && pool.staged > 0)) && taken < MOST_STEPS) {
-    step.dt = left <= WHOLE_STEP ? left : MAX_STEP
+    step.dt = left <= whole ? left : most
     left -= step.dt
     took(takeStep(pool, ring, step))
     // The image's next steps stand where the emitter stands.

@@ -6,6 +6,7 @@ import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
 import { SHADOWLESS_ROOT } from '../../../visibility/shader/castingMark.ts'
 import { placementIndex, placementRows } from './loadedModel.ts'
 import type { ModelInstances } from './modelInstances.ts'
+import type { CopyData } from './copyData.ts'
 import type { ModelMeshSource } from './modelMeshSource.ts'
 import type { ModelDraws, RecordDraws } from './models.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
@@ -19,11 +20,17 @@ import { families } from '../../host/families.ts'
  * placement's row is under the object's world (`ModelMeshSource.write`) —, live while the object
  * is shown and the mesh is none it hides of its graph (`placementHides`: a node of its own hidden,
  * or one its file hides), its source the one the object's material dresses it in, and the copy
- * among the `count` drawn, each row drawing the object the instances draw of the mesh
+ * among the `count` drawn — and, the object scaling with the foliage's density
+ * (`enableDensityScaling`), its random number not above it —, each row drawing the object the
+ * instances draw of the mesh
  * (`placedRowOf`: its switches the object's where the mesh leaves one at its default); casting as
  * that object says, none while the object's `castShadow` is `false`; drawn within the object's
- * `maxDrawDistance`, else the mesh's own, tested per copy. The world DAG's pose row of the copy is
- * the object's world times the copy's matrix.
+ * `maxDrawDistance`, else the mesh's own, tested per copy; carrying the copy's random number,
+ * its object's fade group, from its `instanceStartCullDistance` to its `maxDrawDistance`, none
+ * without one, and the centre of the whole copy's box in the mesh's frame, which every mesh of the
+ * copy measures its fade to (`PlacementRows.instanceData`, the copies' family's `copyData.ts`, whose arrival
+ * writes every copy again). The world DAG's pose row of the copy is the object's world times the
+ * copy's matrix.
  *
  * A model its compile partitioned whole into one cell draws that cell at every copy, each node of
  * it a row of its mesh the copy took, written with the copy's own by the copies' family, fetched
@@ -78,11 +85,23 @@ function sourceRows(
 const drawnEndAfter = (end: number, count: number, from: number, last: number) =>
   from <= count && last >= end - 1 ? count : clampLowWins(last + 1, end, count)
 
+/** What a write of `model`'s copies gives each — its random number, its object's fade group, whether
+ *  the foliage's density draws it, the centre of the whole copy (`copyData`) —: the copies'
+ *  family's, none before it arrived. */
+const copyDataOf = (model: ModelInstances) =>
+  families.modelCopies.arrived ? families.modelCopies.get()?.copyData(model) : undefined
+
+/** Whether copy `at` of a write is drawn: among the `count`, and kept at its world's foliage density
+ *  where the copies' data is in (`CopyData.kept`), every copy before; the rule a query of the
+ *  copies' surface meets them by (`../../../foliage/copyIndex.ts`). */
+export const copyDrawn = (at: number, count: number, data: Pick<CopyData, 'kept'> | undefined) =>
+  at < count && (data?.kept(at) ?? true)
+
 /**
  * The writer of `model`'s copies in every source of `draws`, shown as `shown` says, each source
  * shown or parked as `shows` says of it (the material the object wears), what the object hides and
- * the sources' facts read once: `write(from, to)` writes copies `from` to `to` that may be drawn
- * and returns the last written. With `links`, each copy's rows are linked there at their locals —
+ * the sources' facts read once: `write(from, to)` writes copies `from` to `to` that may be drawn and
+ * returns the last written. With `links`, each copy's rows are linked there at their locals —
  * `S` products a copy, `S` the sources —, their matrices left to the session; otherwise written,
  * `2·S` products, one more for the world DAG's pose.
  */
@@ -93,6 +112,7 @@ export function instanceRowsWriter(
   shows: (source: ModelMeshSource) => boolean,
   links?: PlacementLink[],
 ) {
+  const data = copyDataOf(model)
   const first = placementIndex(model),
     count = model.count,
     { array: matrices, count: capacity } = model.instanceMatrix,
@@ -101,6 +121,9 @@ export function instanceRowsWriter(
   const sources = draws.rowed.map((source) =>
     sourceRows(source, model, hides, shown, shows(source)),
   )
+  // The centre of the whole copy in each mesh's frame, found once a write: every mesh of a copy
+  // fades as one.
+  const centres = data && sources.map(({ local }) => data.centreIn(local))
   const cell = families.modelCopies.get()?.cellRowsWriter(model, hides, shown, links)
   const pose = draws.world
   return (asked: number, to: number) => {
@@ -115,8 +138,9 @@ export function instanceRowsWriter(
       copyMatrix4(copy, matrices, 0, at * MATRIX_VALUES)
       if (pose && !links) multiplyMatrix4(placed, world, copy)
       const row = first + at,
-        drawn = at < count
-      for (const source of sources) {
+        drawn = copyDrawn(at, count, data)
+      for (let s = 0; s < sources.length; s++) {
+        const source = sources[s]!
         const local = block ? block.subarray(held, (held += 16)) : meshLocal
         multiplyMatrix4(local, copy, source.local as Float64Array)
         if (links) links.push({ rows: source.rows, index: row, local })
@@ -124,8 +148,9 @@ export function instanceRowsWriter(
         source.source.draw(row, source.object)
         writePlacementRow(source.rows, row, matrix, source.live && drawn, source.casting)
         seatMaxDrawDistance(source.rows, row, source.max, true)
+        if (data) data.seat(source.rows, row, at, centres![s]!)
       }
-      if (cell) held = cell.write(at, copy, world, drawn, block, held)
+      if (cell) held = cell.write(at, copy, world, drawn, block, held, data)
       if (!pose) continue
       const own = matrices.subarray(at * MATRIX_VALUES, (at + 1) * MATRIX_VALUES)
       if (links) links.push({ rows: pose.rows, index: row, local: own })
@@ -141,8 +166,11 @@ export function instanceRowsWriter(
 export function parkInstanceRows(draws: InstanceDraws, model: ModelInstances) {
   const first = placementIndex(model),
     end = first + placementRows(model)
-  for (const source of draws.rowed) source.forget(first, end)
+  for (let s = 0; s < draws.rowed.length; s++) draws.rowed[s]!.forget(first, end)
   draws.world?.rows.live.fill(0, first, end)
-  families.modelCopies.get()?.giveCellRows(model)
+  const copies = families.modelCopies.get()
+  // What its copies carried is cleared before the rows it took of its model's one cell go back.
+  copies?.forgetCopies(model, draws)
+  copies?.giveCellRows(model)
   drawnEnds.delete(model)
 }

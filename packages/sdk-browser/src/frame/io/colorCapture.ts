@@ -1,4 +1,5 @@
-import { readGpuImage } from '../../gpu/core/readback.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { captureBytes, readGpuImage } from '../../gpu/core/readback.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import {
   assertCaptureReady,
@@ -12,10 +13,35 @@ import {
 } from './captureAside.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
+/** `size` refused by name (`INVALID_CAPTURE`) where it is wider or taller than a texture `device`
+ *  makes (`maxTextureDimension2D`), or where the buffer it is read back through (`captureBytes`,
+ *  its rows padded) is larger than one the device makes (`maxBufferSize`): before a view is made
+ *  or anything drawn, never a raw validation error of the device. */
+function checkedDeviceSize(
+  device: GPUDevice,
+  { width, height }: { width: number; height: number },
+) {
+  const { maxTextureDimension2D: side, maxBufferSize } = device.limits
+  if (width > side || height > side)
+    throw new EngineError('INVALID_CAPTURE', `A capture is at most ${side} pixels a side here`, {
+      width,
+      height,
+      side,
+    })
+  const bytes = captureBytes(width, height)
+  if (bytes > maxBufferSize)
+    throw new EngineError(
+      'INVALID_CAPTURE',
+      `A capture is read back through at most ${maxBufferSize} bytes here`,
+      { width, height, bytes, maxBufferSize },
+    )
+}
+
 /**
  * The composed image of `camera` at `width × height`, drawn aside in a view of its own
  * (`captureAside`) — never presented, so the page's canvas neither resizes nor shows it — and read
- * back bottom row first. The main view's targets and history are left as they were. The view draws
+ * back bottom row first; a size past what the device makes refused by name first
+ * (`checkedDeviceSize`). The main view's targets and history are left as they were. The view draws
  * `cutViewCaptureDelay` images (`captureImages`), the first being the one that finds the cut whole
  * (`drawResidentCut`), its temporal antialiasing accumulating them (`startCaptureAccumulation`,
  * `drawCaptureImages`), and the last is read; the effect chain, motion blur among it, is not drawn in
@@ -29,6 +55,7 @@ export async function captureColorView(
   const { gpu, context } = rt,
     { device: gpuDevice } = assertCaptureReady(rt),
     images = captureImages(rt)
+  checkedDeviceSize(gpuDevice, size)
   return captureAside(rt, size, async () => {
     const aspect = size.width / size.height
     await renderForCapture(rt, camera, aspect)

@@ -16,6 +16,10 @@ export type TerrainSamples = {
   /** How many quads are holes: none, and no quad's holes are read. */
   holeCount: number
   readonly present: Uint8Array
+  /** The writes of heights, weights or holes each component's samples were met by, and of them all:
+   *  what grass grown over a component reads to grow it again (`grass/grassField.ts`). */
+  readonly revisions: Uint32Array
+  revision: number
   readonly layers: readonly TerrainLayer[]
   readonly weights: Uint8Array
   /** The least sum of its four samples' weights by which each layer dominates a quad
@@ -49,6 +53,8 @@ export function terrainSamples(
     holes: new Uint8Array((grid.samplesX - 1) * (grid.samplesZ - 1)),
     holeCount: 0,
     present: new Uint8Array(grid.componentsX * grid.componentsZ).fill(1),
+    revisions: new Uint32Array(grid.componentsX * grid.componentsZ),
+    revision: 0,
   }
 }
 

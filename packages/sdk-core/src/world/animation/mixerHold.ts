@@ -4,7 +4,8 @@
 // downstream moves. Decided again each frame from the current view; any change of the actions'
 // state, of the rig's parent or of the scene's structure writes the true pose.
 import type { Object3D } from '../object/object3d.ts'
-import { clipTimeOf, type Clip } from './clip.ts'
+import { placeInClip, type Clip } from './clip.ts'
+import { CLIP_AT, GOAL, handed } from './handOver.ts'
 import type { Action, Mixer } from './mixer.ts'
 import { rigReach, type RigReach } from './rigLevers.ts'
 import { BLEND_SIN, holdTables, type HoldTable } from './poseHold.ts'
@@ -37,30 +38,36 @@ export function viewScene(scene: Object3D, view: (() => HoldView | null) | null)
   else views.delete(scene)
 }
 
-/** While `advanceMixers` walks a frame, each scene's view read once (`holdWalk`). */
-let walking = false
-const seen = new Map<Object3D, HoldView | null>()
-/** Starts or ends a frame's walk of the mixers: inside, a scene's view is read once. An empty
- *  record is left as it is: V8 makes a `Map` a new table at each `clear`, a frame's garbage for a
- *  world with no mixer. */
+/** While `advanceMixers` walks a frame (`walking`), each scene's view read once (`holdWalk`): the
+ *  walk's number, and each scene's view with the walk it was read in, the record written over
+ *  from frame to frame — V8 makes a `Map` a new table at each `clear`, a frame's garbage for a
+ *  world whose mixers play. */
+let walking = false,
+  walk = 0
+const seen = new WeakMap<Object3D, { walk: number; view: HoldView | null }>()
+/** Starts or ends a frame's walk of the mixers: inside, a scene's view is read once. */
 export function holdWalk(on: boolean) {
   walking = on
-  if (seen.size) seen.clear()
+  // A small integer, never boxed, however long the world runs.
+  if (on) walk = (walk + 1) & 0x3fffffff
 }
 
 /** The view registered for the scene `root` hangs under. */
 function viewOf(root: Object3D) {
   let top = root
   while (top.parent) top = top.parent
-  let view = walking ? seen.get(top) : undefined
-  if (view === undefined) {
-    view = views.get(top)?.() ?? null
-    if (walking) seen.set(top, view)
-  }
+  if (!walking) return views.get(top)?.() ?? null
+  const read = seen.get(top)
+  if (read?.walk === walk) return read.view
+  const view = views.get(top)?.() ?? null
+  if (read) {
+    read.walk = walk
+    read.view = view
+  } else seen.set(top, { walk, view })
   return view
 }
 
-/** Where each action's pose stands in its table (`HoldTable`): its lap (`lapOf`), the integrals at
+/** Where each action's pose stands in its table (`HoldTable`): its lap (`placeOf`), the integrals at
  *  its clip time, and the interval it was found in, where the next read starts. */
 type Placement = {
   lap: number[]
@@ -124,7 +131,7 @@ const WAITS = 30
  * playing action then advanced by `seconds`, as `advance` would, and nothing else done. Else
  * `WRITE`, or `UNRECORDED`.
  */
-export function holdFrame(mixer: Mixer, actions: ReadonlySet<Action>, seconds: number) {
+export function holdFrame(mixer: Mixer, actions: readonly Action[], seconds: number) {
   const hold = holds.get(mixer)
   if (hold && hold.wait > 0) {
     hold.wait--
@@ -141,13 +148,17 @@ export function holdFrame(mixer: Mixer, actions: ReadonlySet<Action>, seconds: n
   if (!tables || !(hold.count > 0)) return WRITE
   if (!hold.placed) placeWritten(hold, tables)
   hold.steady = true
-  const pixels = lag(hold, tables, root, view, hold.at, seconds, hold.next)
+  lag(hold, tables, root, view, hold.at, seconds, hold.next)
+  const pixels = drift.pixels
   hold.ready = pixels !== FAR
   if (pixels < MOST_PIXELS) {
     hold.steady = hold.ready = false
     for (let i = 0; i < hold.count; i++) {
-      const played = hold.played[i]
-      played.time = played.action.time += seconds * played.action.timeScale
+      const played = hold.played[i],
+        action = played.action
+      // Its clock moved in place (`Action._timeTo`, `handOver.ts`).
+      played.time = handed[GOAL] = action._time + seconds * action._timeScale
+      action._timeTo()
     }
     hold.held++
     return HELD
@@ -160,15 +171,18 @@ export function holdFrame(mixer: Mixer, actions: ReadonlySet<Action>, seconds: n
 }
 
 /** Records `mixer`'s state after an update that wrote its pose. */
-export function holdWritten(mixer: Mixer, actions: ReadonlySet<Action>) {
+export function holdWritten(mixer: Mixer, actions: readonly Action[]) {
   let hold = holds.get(mixer)
   if (!hold) holds.set(mixer, (hold = empty()))
   // A steady frame's actions are the ones recorded, each advanced to where `next` read it.
   let still = hold.steady
   for (let i = 0; still && i < hold.count; i++) still = hold.played[i].action.playingNow
   if (still) {
-    for (let i = 0; i < hold.count; i++) hold.played[i].time = hold.played[i].action.time
-    ;[hold.at, hold.next] = [hold.next, hold.at]
+    for (let i = 0; i < hold.count; i++) hold.played[i].time = hold.played[i].action._time
+    // Swapped by hand: an array written to swap them is one made each steady frame.
+    const at = hold.at
+    hold.at = hold.next
+    hold.next = at
     hold.placed = hold.ready
     hold.steady = hold.ready = false
     hold.held = 0
@@ -176,11 +190,13 @@ export function holdWritten(mixer: Mixer, actions: ReadonlySet<Action>) {
   }
   let count = 0,
     same = true
-  for (const action of actions.values()) {
+  for (let k = 0; k < actions.length; k++) {
+    const action = actions[k]
     if (!action.playingNow) continue
     const i = count++
     const was = hold.played[i]
-    same &&= was?.action === action && was.weight === action.weight && was.mode === action.blendMode
+    same &&=
+      was?.action === action && was.weight === action._weight && was.mode === action.blendMode
     const now = (hold.played[i] ??= {
       action,
       weight: 0,
@@ -190,11 +206,11 @@ export function holdWritten(mixer: Mixer, actions: ReadonlySet<Action>) {
       time: 0,
     })
     now.action = action
-    now.weight = action.weight
-    now.scale = action.timeScale
+    now.weight = action._weight
+    now.scale = action._timeScale
     now.loop = action.loop
     now.mode = action.blendMode
-    now.time = action.time
+    now.time = action._time
   }
   const parent = mixer.root.parent
   if (parent !== hold.parent || !editsLeaveRig(hold, mixer.root)) hold.reach = null
@@ -235,19 +251,20 @@ function empty(): Hold {
 }
 
 /** Whether `actions` play as at the last update, and the rig stands where it did. */
-function unchanged(hold: Hold, actions: ReadonlySet<Action>, root: Object3D) {
+function unchanged(hold: Hold, actions: readonly Action[], root: Object3D) {
   let n = 0
-  for (const a of actions.values()) {
+  for (let k = 0; k < actions.length; k++) {
+    const a = actions[k]
     if (!a.playingNow) continue
     const was = hold.played[n]
     if (
       n >= hold.count ||
       was.action !== a ||
-      a.weight !== was.weight ||
-      a.timeScale !== was.scale ||
+      a._weight !== was.weight ||
+      a._timeScale !== was.scale ||
       a.loop !== was.loop ||
       a.blendMode !== was.mode ||
-      a.time !== was.time
+      a._time !== was.time
     )
       return false
     n++
@@ -315,17 +332,23 @@ function tablesOf(hold: Hold, root: Object3D) {
   )
 }
 
-/** Where `action`, `time` seconds in, stands: its lap (`floor(time / d)`, each lap played one way)
- *  and its clip time, the one the live pose reads (`clipTimeOf`). */
-function lapOf(action: Action, time: number) {
+/** Where `action`, `place.at` seconds in, stands, written into `place`: its lap (`floor(time /
+ *  d)`, each lap played one way) and its clip time, the one the live pose reads (`placeInClip`) —
+ *  each number handed in the record (`handOver.ts`). */
+function placeOf(action: Action) {
+  const time = place.at
   place.lap = Math.floor(time / (action.clip.duration || 1))
-  place.at = clipTimeOf(action.clip, action.loop, time)
+  handed[CLIP_AT] = time
+  placeInClip(action.clip, action.loop)
+  place.at = handed[CLIP_AT]
 }
 const place = { lap: 0, at: 0 }
 
-/** Reads `table` at clip time `t` into `into`'s entry `i`, from the interval it last stood in. */
-function readAt(table: HoldTable, t: number, into: Placement, i: number) {
-  const { times } = table,
+/** Reads `table` at clip time `place.at` into `into`'s entry `i`, from the interval it last stood
+ *  in. */
+function readAt(table: HoldTable, into: Placement, i: number) {
+  const t = place.at,
+    { times } = table,
     last = times.length - 1
   let j = into.hint[i] ?? 0
   if (!(j <= last && times[j] <= t && (j === last || t < times[j + 1]))) {
@@ -342,9 +365,10 @@ function readAt(table: HoldTable, t: number, into: Placement, i: number) {
 /** Reads where the pose last written stands in `tables`. */
 function placeWritten(hold: Hold, tables: HoldTable[]) {
   for (let i = 0; i < hold.count; i++) {
-    lapOf(hold.played[i].action, hold.played[i].time)
+    place.at = hold.played[i].time
+    placeOf(hold.played[i].action)
     hold.at.lap[i] = place.lap
-    readAt(tables[i], place.at, hold.at, i)
+    readAt(tables[i], hold.at, i)
   }
   hold.placed = true
 }
@@ -353,16 +377,16 @@ function placeWritten(hold: Hold, tables: HoldTable[]) {
 const FAR = Infinity
 
 /** What `lag` reads of the drift between two clip times, before any view: the most a point of the
- *  rig moved, its blended rotation's `x` grown, whether a value leaps, whether an action left the
- *  lap of the pose kept. */
-type Drift = { moved: number; turned: number; leaped: boolean; far: boolean }
-const drift: Drift = { moved: 0, turned: 0, leaped: false, far: false }
+ *  rig moved, its blended rotation's `x` grown, whether a value leaps; and the pixels it found
+ *  (`pixels`, `handOver.ts`). */
+type Drift = { moved: number; turned: number; leaped: boolean; pixels: number }
+const drift: Drift = { moved: 0, turned: 0, leaped: false, pixels: 0 }
 
 /**
- * The most pixels a point of the rig is drawn from its true pose at `view` when the pose standing
- * at `from` is kept until each action's time `to` seconds on, read into `out`:
- * `FAR` when an action leaves the lap of `from`, `Infinity` when a value leaps between them or a
- * blended rotation leaves its linear bound. The drift it read stays in `drift`.
+ * Writes into `drift.pixels` the most pixels a point of the rig is drawn from its true pose at
+ * `view` when the pose standing at `from` is kept until each action's time `to` seconds on, read
+ * into `out`: `FAR` when an action leaves the lap of `from`, `Number.MAX_VALUE` when a value leaps
+ * between them or a blended rotation leaves its linear bound. The drift it read stays in `drift`.
  */
 function lag(
   hold: Hold,
@@ -374,29 +398,29 @@ function lag(
   out: Placement,
 ) {
   drift.moved = drift.turned = 0
-  drift.leaped = drift.far = false
+  drift.leaped = false
   for (let i = 0; i < hold.count; i++) {
     const action = hold.played[i].action
-    lapOf(action, action.time + to * action.timeScale)
+    place.at = action._time + to * action._timeScale
+    placeOf(action)
     if (place.lap !== from.lap[i]) {
-      drift.far = true
-      return FAR
+      drift.pixels = FAR
+      return
     }
     out.lap[i] = place.lap
     out.hint[i] = from.hint[i]
-    readAt(tables[i], place.at, out, i)
+    readAt(tables[i], out, i)
     drift.leaped ||= out.leaps[i] !== from.leaps[i]
     drift.moved += Math.abs(out.moved[i] - from.moved[i])
     drift.turned += Math.abs(out.turned[i] - from.turned[i])
   }
-  return pixelsOfDrift(hold, root, view)
+  pixelsOfDrift(hold, root, view)
 }
 
-/** The pixels `view` draws the drift in `drift` at. */
+/** Writes into `drift.pixels` the pixels `view` draws the drift in `drift` at. */
 function pixelsOfDrift(hold: Hold, root: Object3D, view: HoldView) {
-  if (drift.far) return FAR
-  if (drift.leaped || !(drift.turned <= BLEND_SIN)) return Number.MAX_VALUE
-  return pixelsOf(drift.moved, root, hold.reach!.radius, view)
+  if (drift.leaped || !(drift.turned <= BLEND_SIN)) drift.pixels = Number.MAX_VALUE
+  else pixelsOf(hold, root, view)
 }
 
 /** The nine entries of a world matrix's linear part, the only ones `maxStretch` reads. */
@@ -404,8 +428,9 @@ const LINEAR_ENTRIES = [0, 1, 2, 4, 5, 6, 8, 9, 10]
 /** Per parent, the linear entries its stretch was last taken from and that stretch. */
 const parentStretches = new WeakMap<Object3D, { linear: Float64Array; stretch: number }>()
 
-/** `maxStretch` of `parent`'s world, taken again only when one of its linear entries changed
- *  (`Object.is`: the same bits give the same stretch). */
+/** `maxStretch` of `parent`'s world in its record's `stretch`, taken again only when one of its
+ *  linear entries changed (`Object.is`: the same bits give the same stretch): the record, never
+ *  the number, handed back. */
 function parentStretch(parent: Object3D) {
   const m = parent.matrixWorld.elements
   let memo = parentStretches.get(parent)
@@ -413,34 +438,39 @@ function parentStretch(parent: Object3D) {
     let same = true
     for (let k = 0; same && k < LINEAR_ENTRIES.length; k++)
       same = Object.is(memo.linear[k], m[LINEAR_ENTRIES[k]])
-    if (same) return memo.stretch
+    if (same) return memo
   } else parentStretches.set(parent, (memo = { linear: new Float64Array(9), stretch: 0 }))
   for (let k = 0; k < LINEAR_ENTRIES.length; k++) memo.linear[k] = m[LINEAR_ENTRIES[k]]
-  return (memo.stretch = maxStretch(m))
+  memo.stretch = maxStretch(m)
+  return memo
 }
 
-/** `moved` metres, in the frame of `root`'s parent, as pixels at `view` (`screenErrorBound`, the
- *  cluster cut's certified bound): anywhere in the ball of `radius` about `root`'s origin as the
- *  last frame placed it, the parent stretching lengths by its largest singular value (`maxStretch`,
- *  the stretch the cut projects through). */
-function pixelsOf(moved: number, root: Object3D, radius: number, view: HoldView) {
-  if (!(moved > 0)) return moved === 0 ? 0 : Number.MAX_VALUE
+/** Writes into `drift.pixels` the `drift.moved` metres, in the frame of `root`'s parent, as pixels
+ *  at `view` (`screenErrorBound`, the cluster cut's certified bound): anywhere in the ball of the
+ *  rig's radius (`hold.reach`) about `root`'s origin as the last frame placed it, the parent
+ *  stretching lengths by its largest singular value (`maxStretch`, the stretch the cut projects
+ *  through). The bound and the vector products are other modules', which take and give numbers. */
+function pixelsOf(hold: Hold, root: Object3D, view: HoldView) {
+  const moved = drift.moved
+  if (!(moved > 0)) {
+    drift.pixels = moved === 0 ? 0 : Number.MAX_VALUE
+    return
+  }
   const m = root.matrixWorld.elements
   const x = m[12] - view.eye[0],
     y = m[13] - view.eye[1],
     z = m[14] - view.eye[2],
     depth = dotVector3Xyz(view.forward, x, y, z),
     lateral = Math.sqrt(Math.max(0, dotScalar3(x, y, z, x, y, z) - depth * depth))
-  const stretch = root.parent ? parentStretch(root.parent) : 1
   const pixels = screenErrorBound(
     moved,
-    stretch,
+    root.parent ? parentStretch(root.parent).stretch : 1,
     lateral,
     depth,
-    radius,
+    hold.reach!.radius,
     view.focal,
     view.near,
     view.perspective,
   )
-  return pixels < Infinity ? pixels : Number.MAX_VALUE
+  drift.pixels = pixels < Infinity ? pixels : Number.MAX_VALUE
 }

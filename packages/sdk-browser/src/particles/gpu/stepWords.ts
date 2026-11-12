@@ -1,8 +1,10 @@
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
-import { STEP } from './stepLayout.ts'
+import { SIGHT, STEP } from './stepLayout.ts'
 import { CURL_PERIOD } from './forcesWgsl.ts'
 import type { ParticleStep } from './poolStep.ts'
 import { turnedBack } from '../drawWords.ts'
+import { partialsAt } from './arena.ts'
+import type { PoolState } from './poolModules.ts'
 
 const at = STEP.at
 const turned = new Float64Array(3)
@@ -22,19 +24,19 @@ function vector(floats: Float32Array, pool: ParticlePool, v: readonly number[], 
     for (let c = 0; c < 3; c++) floats[to + c] = v[c]
     return
   }
-  floats.set(turnedBack(turned, pool.orientation, v[0], v[1], v[2]), to)
+  floats.set(turnedBack(turned, pool.orientation, v), to)
 }
 
 /**
- * The step uniform, the WGSL `Step` (`stepLayout.ts`), of one of `pool`'s steps, written into
+ * The step's words, the WGSL `Step` (`stepLayout.ts`), of one of `pool`'s steps, written into
  * `target` from word `base`, nothing allocated: the ring's births and the time; for a world-space
  * pool, where the emitter stood and stands from the pool's anchor, its turn, the share of its
  * velocity over the frame (`ParticlePool.span`) a newborn takes, the acceleration and the wind as
  * they are; for a local-space pool, the
  * emitter at zero, unturned, inheriting nothing, the acceleration and the wind turned into its
  * frame; and the curl noise's drift by the step's clock, in lattice cells, wrapped by the lattice's
- * period. `groups`, the births' workgroups `bound` folds; `sight`, a colliding pool's view, and
- * `drawn`, the size its image is drawn in at the top left of the scene's depth.
+ * period. `groups`, the births' workgroups `bound` folds; `drawn`, the size a colliding pool's image
+ * is drawn in at the top left of the scene's depth.
  */
 export function writeStepWords(
   target: StepTarget,
@@ -42,7 +44,6 @@ export function writeStepWords(
   pool: ParticlePool,
   step: Readonly<ParticleStep>,
   groups: number,
-  sight?: PoolSight,
   drawn?: ArrayLike<number>,
 ) {
   const { floats, uints } = target,
@@ -67,9 +68,24 @@ export function writeStepWords(
   }
   floats.set(world ? pool.orientation : UNTURNED, base + at.orientation)
   vector(floats, pool, spawn.wind?.velocity ?? EAST, base + at.wind)
-  if (!sight || !drawn) return
-  floats.set(sight.clip, base + at.clip)
-  floats.set(sight.unclip, base + at.unclip)
+  if (!drawn) return
   floats[base + at.drawnWidth] = drawn[0]
   floats[base + at.drawnHeight] = drawn[1]
+}
+
+/** Writes where `kept`'s pool lies in its arena into its step's words at word `base` of `target`:
+ *  its member, the first of its slots and of its partial windows, the first rows of its curves and
+ *  of its mesh shape among the tables (0 for none: nothing reads them). */
+export function writePlaceWords({ uints }: StepTarget, base: number, kept: PoolState) {
+  uints[base + at.member] = kept.member
+  uints[base + at.base] = kept.slots.start
+  uints[base + at.partials] = partialsAt(kept.slots.start)
+  uints[base + at.curves] = kept.curveRows?.start ?? 0
+  uints[base + at.mesh] = kept.meshRows?.start ?? 0
+}
+
+/** Writes a colliding pool's view (`SIGHT`) into `target` from word `base`. */
+export function writeSight({ floats }: StepTarget, base: number, sight: PoolSight) {
+  floats.set(sight.clip, base + SIGHT.at.clip)
+  floats.set(sight.unclip, base + SIGHT.at.unclip)
 }

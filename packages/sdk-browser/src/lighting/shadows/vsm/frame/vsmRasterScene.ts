@@ -9,7 +9,7 @@ import type { VsmRenderScene } from '../render/renderPass.ts'
 import type { EngineVsm } from './engineVsm.ts'
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { readRasterSetting } from '../../../../../../sdk-core/src/contracts/rasterOptions.ts'
-import { casterDrawDistance } from './vsmFarShadow.ts'
+import { casterDrawDistance, vsmCandidatesCopies } from './vsmFarShadow.ts'
 import { shadowSelectionPixelError } from './shadowLodScale.ts'
 import { encodeCasterDecode, type CasterFeed } from '../../casters/casterFeed.ts'
 import { castersFilter } from '../../../../frame/render/cutViewSet.ts'
@@ -74,6 +74,8 @@ export function vsmRasterScene(
     world: castersWorld(rt, cut, tables),
     // The draw distances the objects name: an object out of its own casts nothing.
     drawDistance: casterDrawDistance(rt, cut),
+    // A copy that fades casts within its draw distance from its whole copy's centre, as it is drawn.
+    copies: rt.gpu.device && vsmCandidatesCopies(rt.gpu.device, rt.vis),
     ...rasterSettings(rt),
   }
 }

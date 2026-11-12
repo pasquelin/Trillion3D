@@ -99,7 +99,7 @@ test('a sequence made again and again on one model, each disposed, leaves its mi
     sequence.seek(1)
     const write = richUpdate.write!
     richUpdate.write = (on, actions, ...rest) => (
-      walked.add(actions.size),
+      walked.add(actions.length),
       write(on, actions, ...rest)
     )
     mixer.update(0)

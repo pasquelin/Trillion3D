@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { grown, SAMPLES } from './scaleControlAlloc.fixture.ts'
+import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
 import { createScaleControl } from './scaleControl.ts'
 import { createRefreshClock } from '../refreshClock.ts'
 

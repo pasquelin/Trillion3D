@@ -29,11 +29,15 @@ export const SCENE_TABLES_FILE = 'scene-tables.json'
  *  carries no `lights`: `lights.json` is the one reading of a lamp, 9 names the table rank of each
  *  flattened material the world's HLOD actors wear (`hlodMaterials`), 10 adds to the partition's root
  *  the box around what its cells hold (`TablePartitionRoot.content`), 11 the ragdoll fitted to the
- *  model's skin (`ragdoll`). */
-const SCENE_TABLES_VERSION = 11
-/** The versions before it, read too: nothing else changed. A model 10 wrote has no ragdoll, one 9
- *  wrote keeps the box around its cells' bounds, until it is compiled again. */
-const SCENE_TABLES_READ = [SCENE_TABLES_VERSION, 10, 9] as const
+ *  model's skin (`ragdoll`), 12 a clip's events and, for one of events alone, its length
+ *  (`TableAnimation.events`, `TableAnimation.length`). */
+const SCENE_TABLES_VERSION = 12
+/** The versions before it, read too: nothing else changed. A model 11 wrote has clips with no
+ *  event, one 10 wrote no ragdoll, one 9 wrote keeps the box around its cells' bounds, until it is
+ *  compiled again. */
+const SCENE_TABLES_READ = [SCENE_TABLES_VERSION, 11, 10, 9] as const
+/** The first version that always names the ragdoll fitted to the model's skin (`ragdoll`). */
+const SCENE_TABLES_RAGDOLL = 11
 /** The version whose partition root names no box of what its cells hold. */
 const SCENE_TABLES_UNBOXED = 9
 /** The version of the node table this runtime reads: every node but those a cell places, with its
@@ -200,8 +204,9 @@ export function assertSceneTables(value: unknown): SceneTablesFile {
   ] as const
   const missing = tabled.filter((field) => !Array.isArray(tables[field]))
   const laidOut = !!tables.document && typeof tables.document === 'object'
-  // Tables of this version always name the ragdoll, `null` for none; older ones never do.
-  const ragdolled = tables.version !== SCENE_TABLES_VERSION || 'ragdoll' in tables
+  // Tables from version 11 on always name the ragdoll, `null` for none; older ones never do.
+  const named = tables.version >= SCENE_TABLES_RAGDOLL,
+    ragdolled = !named || 'ragdoll' in tables
   if (missing.length || !tables.scene || !laidOut || !ragdolled)
     throw new EngineError('INVALID_SCENE_TABLES', 'scene tables miss a table', {
       missing: [
@@ -211,7 +216,7 @@ export function assertSceneTables(value: unknown): SceneTablesFile {
         ...(ragdolled ? [] : ['ragdoll']),
       ],
     })
-  tables.ragdoll = readTableRagdoll(tables.version === SCENE_TABLES_VERSION ? tables.ragdoll : null)
+  tables.ragdoll = readTableRagdoll(named ? tables.ragdoll : null)
   tables.partition = assertTablePartition(tables.partition)
   if (tables.partition && tables.version !== SCENE_TABLES_UNBOXED && !tables.partition.content)
     throw new EngineError(
