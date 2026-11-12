@@ -22,7 +22,8 @@ export function runtimeKeepingEngine() {
 }
 
 /** The runtime of the world the page opened last by `createWorld`, whose session builds its engine from the renderer
- *  family's page raster: the family's factory wrapped, from now on, to keep the runtime it makes. */
+ *  family's page raster: the family's factory wrapped, from now on, to keep the runtime it makes — or the one a
+ *  wrapper laid over it hands it, so keepers laid one over another keep the runtime the engine draws with. */
 export function keepWorldRuntime() {
   let kept: WebgpuPagesRuntime | undefined
   const family = families.webgpu
@@ -32,10 +33,10 @@ export function keepWorldRuntime() {
     return (
       code && {
         ...code,
-        webgpuPagesEngine: ((context: never) =>
+        webgpuPagesEngine: ((context: never, runtime?: WebgpuPagesRuntime) =>
           code.webgpuPagesEngine(
             context,
-            (kept = createWebgpuPagesRuntime(context)),
+            (kept = runtime ?? createWebgpuPagesRuntime(context)),
           )) as typeof code.webgpuPagesEngine,
       }
     )
