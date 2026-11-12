@@ -49,7 +49,7 @@ export function timer(sampleEveryFrames = 1) {
   return { f, timing, samples, image }
 }
 
-/** A session on a timed device (one without timestamp queries unless `supported`), its world's
+/** A session on a timed device (without timestamp queries when `supported` is false), its world's
  *  record of the frame's time in its context (`time`, a record of its own by default), its timer
  *  prepared through the session's handle (`prepareGpuTiming`; the device itself, no handle, with
  *  `bare`): no trace, no stage profile, no listened channel; a fixed render scale unless `auto`.
