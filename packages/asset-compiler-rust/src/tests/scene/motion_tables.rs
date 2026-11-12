@@ -5,7 +5,13 @@ use super::*;
 use crate::tests::scene::scene_tables::tables_of;
 
 /// Appends `values` to the fixture's binary as one view and one accessor of `kind`.
-fn push(gltf: &mut Value, bin: &mut Vec<u8>, values: &[f32], kind: &str, count: usize) -> usize {
+pub(in crate::tests) fn push(
+    gltf: &mut Value,
+    bin: &mut Vec<u8>,
+    values: &[f32],
+    kind: &str,
+    count: usize,
+) -> usize {
     let offset = bin.len();
     for value in values {
         bin.extend_from_slice(&value.to_le_bytes());
@@ -106,15 +112,27 @@ fn a_skinned_morphed_animated_primitive_is_paged_and_its_motion_tabled() {
     fs::remove_dir_all(root).expect("cleanup");
 }
 
+/// The table of a clip's events both sides read, the compiler here and the glTF export
+/// (`gltfAnimationEvents.test.ts`): each entry, why one is left out, the tables' list, the
+/// export's.
+pub(in crate::tests) fn clip_events_table() -> Value {
+    serde_json::from_str(include_str!(
+        "../../../../../tests/fixtures/clip-events/inputs.json"
+    ))
+    .expect("the clip events' table")
+}
+
 // Behaviour: a clip's events, as its animation's `extras.events` lays them (Unreal's notifies: a
 // name, a time, a duration for a notify state), reach the scene tables by time, a window's
-// duration kept and a zero one dropped, one past the clip's last key moved onto it (Unreal's
-// `ClampNotifiesAtEndOfSequence`); one laid out otherwise is left out and told on the tables'
-// event, the clip, its other events and the job going on; a clip with none carries no list. A
-// `null` list or duration is none, as every value the compiler reads (`present`), and an event at
-// −0 is one at 0, in the file's order among them.
+// duration kept and a zero or `null` one dropped, one past the clip's last key moved onto it
+// (Unreal's `ClampNotifiesAtEndOfSequence`), an event at −0 one at 0 in the file's order; one laid
+// out otherwise — a name that is no text or none, a time that is no number of 0 s or more, a
+// duration that is none, an entry that is no object — is left out and told on the tables' event,
+// the clip, its other events and the job going on: each entry of the table the export reads too.
+// A clip with none carries no list, nor one whose list is no list (told) or `null` (untold).
 #[test]
 fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() {
+    let table = clip_events_table();
     let (root, mut options) = fixture();
     options.scope = "full".into();
     let mut bin = fs::read(options.source.join("mesh.bin")).expect("read bin");
@@ -136,20 +154,13 @@ fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() 
             "channels": [{"sampler": 0, "target": {"node": 2, "path": "translation"}}],
             "extras": extras})
     };
-    let events = json!([
-        {"name": "foot_right", "time": 0.75},
-        {"name": "swing", "time": 0.5, "duration": 0.25},
-        {"name": "foot_left", "time": 0.25, "duration": 0},
-        {"name": "", "time": 0.1},
-        {"name": "late", "time": -1},
-        {"name": "long", "time": 0.5, "duration": "forever"},
-        {"name": "mark", "time": 0.5},
-        {"name": "land", "time": 1.5},
-        {"name": "late", "time": 2, "duration": 0.5},
-        {"name": "first", "time": 0},
-        {"name": "nought", "time": -0.0},
-        {"name": "step", "time": 0.5, "duration": null}
-    ]);
+    let inputs = table["inputs"].as_array().expect("inputs");
+    let events: Vec<Value> = inputs.iter().map(|row| row["event"].clone()).collect();
+    assert_eq!(
+        table["length"],
+        json!(1.2),
+        "the clip's length the table is written for"
+    );
     gltf["animations"] = json!([
         clip("walk", json!({"events": events})),
         clip("idle", json!({})),
@@ -167,55 +178,43 @@ fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() 
     let directory = options.key_directory(result["key"].as_str().expect("key"));
     let tables = read_json(&directory.join("scene-tables.json"));
     assert_eq!(tables["version"], json!(12), "the tables that carry events");
-    assert_eq!(
-        tables["animations"][0]["events"],
-        json!([
-            {"name": "first", "time": 0.0},
-            {"name": "nought", "time": 0.0},
-            {"name": "foot_left", "time": 0.25},
-            {"name": "swing", "time": 0.5, "duration": 0.25},
-            {"name": "mark", "time": 0.5},
-            {"name": "step", "time": 0.5},
-            {"name": "foot_right", "time": 0.75},
-            {"name": "land", "time": 1.2},
-            {"name": "late", "time": 1.2, "duration": 0.5}
-        ]),
-        "by time, the file's order at one time — −0 as 0 —, a window's duration kept, a zero or \
-         null one dropped, one past the last key at it"
-    );
-    let nought = tables["animations"][0]["events"][1]["time"].as_f64();
+    let walk = &tables["animations"][0]["events"];
+    assert_eq!(walk, &table["tables"], "the table's list, in its order");
+    let nought = (walk.as_array().expect("events").iter())
+        .find(|event| event["name"] == "nought")
+        .and_then(|event| event["time"].as_f64());
     assert_eq!(
         nought.map(f64::is_sign_positive),
         Some(true),
         "−0 written 0"
     );
-    assert!(
-        tables["animations"][1].get("events").is_none(),
-        "a clip with none"
-    );
-    assert!(
-        tables["animations"][2].get("events").is_none(),
-        "a list that is none"
-    );
-    assert!(
-        tables["animations"][3].get("events").is_none(),
-        "a null list, none and untold"
-    );
+    for (rank, why) in [
+        (1, "a clip with none"),
+        (2, "a list that is none"),
+        (3, "a null list"),
+    ] {
+        assert!(tables["animations"][rank].get("events").is_none(), "{why}");
+    }
     let told = told.into_inner().expect("told");
     let warnings = (told.iter())
         .flat_map(|event| event["warnings"].as_array().into_iter().flatten())
         .filter(|warning| warning["code"] == "ANIMATION_EVENT_IGNORED")
         .map(|warning| warning["message"].clone())
         .collect::<Vec<_>>();
-    let walk = "animation 0 (\"walk\"): extras.events";
+    let mut expected: Vec<Value> = (inputs.iter().enumerate())
+        .filter_map(|(at, row)| {
+            let why = row["told"].as_str()?;
+            Some(json!(format!(
+                "animation 0 (\"walk\"): extras.events[{at}] {why}: left out"
+            )))
+        })
+        .collect();
+    expected.push(json!(
+        "animation 2 (\"run\"): extras.events is not a list: left out"
+    ));
     assert_eq!(
-        warnings,
-        [
-            format!("{walk}[3] has no name: left out"),
-            format!("{walk}[4] has no time of 0 s or more: left out"),
-            format!("{walk}[5] has a duration other than 0 s or more: left out"),
-            "animation 2 (\"run\"): extras.events is not a list: left out".to_string(),
-        ]
+        warnings, expected,
+        "each entry left out told, the null list untold"
     );
     fs::remove_dir_all(root).expect("cleanup");
 }

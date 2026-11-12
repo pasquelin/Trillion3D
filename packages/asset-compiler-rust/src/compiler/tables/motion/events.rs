@@ -5,8 +5,8 @@
 //! (`"events"`), only for a clip that has one; one at or past the clip's end is moved onto it, as
 //! Unreal's `UAnimSequenceBase::ClampNotifiesAtEndOfSequence` does. An event laid out otherwise is
 //! left out and told (`ANIMATION_EVENT_IGNORED`): the clip, its other events and the job go on.
-//! A clip of events alone keeps its length on a channel of no node, which the tables read its
-//! length off and play not (`super::channels`).
+//! A clip of events alone keeps its length on a channel of no node nor extension, which the tables
+//! read its length off and play not (`channels.rs`).
 use super::*;
 use crate::compiler::args::name_match::present;
 
@@ -16,7 +16,9 @@ const EVENTS_EXTRA: &str = "events";
 /// The events of `animation`, rank `rank` in its document, by time — those of one time in the
 /// file's order —, each `{"name", "time"}` at the clip's `length` at most, with `"duration"` for a
 /// window; each one the file lays out otherwise is left out, and told in `ignored`. A list or a
-/// duration of `null` is none (`present`), as the compiler reads every value left out.
+/// duration of `null` is none (`present`), as the compiler reads every value left out. A clip of no
+/// length — its keys all at 0 — plays no clock, so no event of it would ever be told: its list is
+/// left out and told.
 pub(super) fn clip_events(
     animation: &Value,
     rank: usize,
@@ -30,6 +32,10 @@ pub(super) fn clip_events(
         ignored.push(told(animation, rank, None, "is not a list"));
         return Vec::new();
     };
+    if !(length > 0.0) && !listed.is_empty() {
+        ignored.push(told(animation, rank, None, "lies on a clip of no length"));
+        return Vec::new();
+    }
     let mut events: Vec<(f64, Value)> = Vec::with_capacity(listed.len());
     for (at, event) in listed.iter().enumerate() {
         match clip_event(event, length) {
