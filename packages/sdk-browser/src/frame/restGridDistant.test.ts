@@ -111,7 +111,9 @@ async function twoLampRows(rows: GridRow[]) {
       [sideKey(0)],
     )
     const aside = () => captureColorView(grid.rt, sideCamera(), { width: 16, height: 16 })
-    await changeRow(rows, grid, `${name}: a capture drawn aside`, aside, ['aside:-1'], 2)
+    await changeRow(rows, grid, `${name}: a capture drawn aside`, aside, ['aside:-1'], {
+      distant: 2,
+    })
   } finally {
     await grid.engine.dispose()
   }
