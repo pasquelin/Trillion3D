@@ -409,19 +409,49 @@ function placementRecords(
   return worldRanks
 }
 
-/** The table from a placement to its record, in `table` after what the file sizes, with room for `shape.placements`
- *  placements, then the cells' words: `sync` brings them level with the cut's roots and its world, `placements` is the count
- *  it was last written for. The material words of the placements and of the HLOD actors (`file.actorRanks`) are written with it,
- *  and the placements' copy words where the table holds them. */
-function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, shape: TableShape) {
-  const { placementWord, cellsWord, cullWord, worldWord, materialWord, actorWord, copyWord } =
-    tableAt(file, shape)
-  const writeCells = cellWordsWriter(device, table, cellsWord, shape)
+/** What the any-hit test and the path tracer read beside each placement, written into `table` from the words `at` names: the
+ *  material words of the placements and of the HLOD actors (`file.actorRanks`), and the placements' copy words where the table
+ *  holds them; with the revision of what they wrote, a number no other table has had, taken again when a word of them changes or
+ *  the placements the rays meet changed otherwise (`moved`). */
+function cutoutWriters(
+  device: GPUDevice,
+  file: RayTracing,
+  table: GPUBuffer,
+  shape: TableShape,
+  at: { readonly materialWord: number; readonly actorWord: number; readonly copyWord: number },
+) {
   let revision = ++cutoutEpoch
   const bump = () => (revision = ++cutoutEpoch)
-  const placementMaterials = materialsWriter(device, table, materialWord, bump),
-    actorMaterials = materialsWriter(device, table, actorWord, bump),
-    copies = copiesWriter(device, table, copyWord, shape.copies, bump)
+  const placementMaterials = materialsWriter(device, table, at.materialWord, bump),
+    actorMaterials = materialsWriter(device, table, at.actorWord, bump),
+    copies = copiesWriter(device, table, at.copyWord, shape.copies, bump)
+  return {
+    get revision() {
+      return revision
+    },
+    moved: bump,
+    /** The words of `roots` (at most the table's room), of the HLOD `actors` and the roots' copy words written where they moved. */
+    write<Root extends TracedRoot, Actor extends TracedRoot = Root>(
+      roots: readonly Root[],
+      maskOf: TracedMaskReader<Root | Actor> | undefined,
+      actors: readonly Actor[],
+      copiesOf: TracedCopyReader<Root> | undefined,
+    ) {
+      if (roots.length <= shape.placements) placementMaterials.write(roots, roots.length, maskOf)
+      copies(roots, copiesOf)
+      if (file.actorRanks > 0) actorMaterials.write(actors, file.actorRanks, maskOf)
+    },
+  }
+}
+
+/** The table from a placement to its record, in `table` after what the file sizes, with room for `shape.placements`
+ *  placements, then the cells' words: `sync` brings them level with the cut's roots and its world, `placements` is the count
+ *  it was last written for. What the rays read beside each placement is written with it (`cutoutWriters`). */
+function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, shape: TableShape) {
+  const words = tableAt(file, shape)
+  const { placementWord, cellsWord, cullWord, worldWord, materialWord } = words
+  const writeCells = cellWordsWriter(device, table, cellsWord, shape)
+  const cutouts = cutoutWriters(device, file, table, shape, words)
   let synced = 0,
     worlds = 0,
     scratch = new Uint32Array(0),
@@ -434,10 +464,10 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
     materialWord,
     /** The revision of the cutouts of the placements' and of the actors' materials, and of the placements' copy words: a number no other table has had, taken again when they change. */
     get revision() {
-      return revision
+      return cutouts.revision
     },
     /** The revision taken again: the placements the rays meet changed otherwise (`encodeSceneCull`'s `swapped`). */
-    moved: bump,
+    moved: cutouts.moved,
     get placements() {
       return synced
     },
@@ -454,9 +484,7 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
       copiesOf?: TracedCopyReader<Root>,
     ) {
       writeCells(world, roots, cacheRoots)
-      if (roots.length <= shape.placements) placementMaterials.write(roots, roots.length, maskOf)
-      copies(roots, copiesOf)
-      if (file.actorRanks > 0) actorMaterials.write(actors, file.actorRanks, maskOf)
+      cutouts.write(roots, maskOf, actors, copiesOf)
       // The cut's roots only ever grow by appending, each with its mesh and primitive fixed: the list and its length name the table.
       if (roots === lastRoots && roots.length === synced) return
       if (roots.length > shape.placements)
