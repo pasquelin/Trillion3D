@@ -37,13 +37,17 @@ export const casterDrawDistance = (
  *  `frame/gate/gateState.ts`); the maps' cache follows what its pages hold on its own
  *  (`followCacheContent`). */
 const shadows = {} as ShadowValues
-const mapSettings = { shadows, frame: 0, dof: noDofBias(), firstPerson: { active: false } }
+const mapSettings = {
+  ...{ shadows, frame: 0, sceneFrame: 0 },
+  ...{ dof: noDofBias(), firstPerson: { active: false } },
+}
 
 /** The shadow settings the session holds and the scene frame, as the maps' setup reads them
  *  (`VsmMapSettings`): the one object, rewritten by each call. */
 export function vsmMapSettings(rt: WebgpuPagesRuntime): VsmMapSettings {
   resolveSettingsStamped(SHADOW_RULES, rt.context, shadows)
   mapSettings.frame = rt.run.frame
+  mapSettings.sceneFrame = rt.views.mainImages
   return mapSettings
 }
 
