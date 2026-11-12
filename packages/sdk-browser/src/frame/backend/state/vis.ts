@@ -205,6 +205,22 @@ const graphState = () => ({
   rootOffsets: createRootOffsets(),
 })
 
+/** What the decode of the visible clusters holds, none made yet (`WebgpuVisState.binStages` and the
+ *  eight after it): the bins' stages and the bins, the decode and its variant for copies with what
+ *  chooses it — no copy drawn, none moved —, the measure of the clusters' edges and the placements'
+ *  records. */
+const decodeState = () => ({
+  binStages: undefined,
+  gpuBins: undefined,
+  gpuDecode: undefined,
+  gpuCopyDecode: undefined,
+  drawsCopies: false,
+  fadesCopies: false,
+  copyMoves: createCopyMoves(),
+  clusterMeasure: undefined,
+  placementGpu: undefined,
+})
+
 export function createWebgpuVisState(): WebgpuVisState {
   return {
     asIsShown: false,
@@ -235,15 +251,7 @@ export function createWebgpuVisState(): WebgpuVisState {
     zeroRows: undefined,
     blendBindGroupLayout: undefined,
     blendPipelines: undefined,
-    binStages: undefined,
-    gpuBins: undefined,
-    gpuDecode: undefined,
-    gpuCopyDecode: undefined,
-    drawsCopies: false,
-    fadesCopies: false,
-    copyMoves: createCopyMoves(),
-    clusterMeasure: undefined,
-    placementGpu: undefined,
+    ...decodeState(),
     shadeModule: undefined,
     shadeBindGroupLayout: undefined,
     shadeBindGroup: undefined,
