@@ -58,15 +58,25 @@ export function fileWithPlayer(
 
 /** What every sound starts with: the fields the voice reads, by name. */
 const HEARD = {
+  /** Whether the sound starts as soon as it enters a world. */
   autoplay: true,
+  /** Whether it plays again from its start once at its end. */
   loop: false,
+  /** Its level's multiplier, a finite number of 0 or more. */
   volume: 1,
+  /** Its speed's and pitch's multiplier, a finite number of 0 or more. */
   pitch: 1,
+  /** Whether it is held where it stands in its buffer. */
   paused: false,
+  /** Whether it plays through the world's pause and at the world's pace. */
   ui: false,
+  /** How much it matters when more sounds play than the world's voices, 0 to 100. */
   priority: 1,
+  /** How strongly its pitch follows the Doppler effect, 0 or more. */
   doppler: 0,
+  /** The class its level and pitch are mixed by, '' for none. */
   soundClass: '',
+  /** Seconds between two checks of what blocks its line to the listener, 0 or more. */
   occlusionInterval: 0.1,
 }
 /** The fields a sound reads as it plays, each with its type: `SoundOptions` gives them. */
@@ -95,7 +105,9 @@ function checked(name: keyof SoundFields, value: unknown) {
 
 /** The fields a sound is made with (`object.sound`); each one left out keeps its default. */
 export type SoundOptions = Partial<SoundFields> & {
+  /** How it fades, turns and muffles round the listener; `null` plays it at its level everywhere. */
   attenuation?: SoundAttenuation | null
+  /** The concurrency group it plays in; `null` for no limit but the world's. */
   concurrency?: SoundConcurrency | null
 }
 

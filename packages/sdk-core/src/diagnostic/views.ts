@@ -1,14 +1,23 @@
 /** The diagnostic views of the heterogeneous volumes' voxel grids, each by the debug mode (1 to 9, `heterogeneousVolumesDebug`) that finds the
  *  transmittance through the grids the way it names: they replace the volumes' image while the grids are built (`heterogeneousVolumesShadowsPipeline` 1). */
 export const HETEROGENEOUS_VOLUME_GRID_VIEWS = {
+  /** The debug mode 1: the transmittance walked cell by cell through the voxel grids. */
   'heterogeneous-volumes-dda-marching': 1,
+  /** The debug mode 2: the transmittance by samples, a voxel apart, along each ray. */
   'heterogeneous-volumes-sample-marching': 2,
+  /** The debug mode 3: the samples' transmittance, each with the majorant of its cell. */
   'heterogeneous-volumes-sample-majorant': 3,
+  /** The debug mode 4: the samples' transmittance, each with the grid's greatest majorant. */
   'heterogeneous-volumes-sample-max-majorant': 4,
+  /** The debug mode 5: the samples' transmittance, the majorant grid's cells walked in turn. */
   'heterogeneous-volumes-sample-majorant-dda': 5,
+  /** The debug mode 6: the transmittance by spectral weighted delta tracking. */
   'heterogeneous-volumes-delta-tracking': 6,
+  /** The debug mode 7: the transmittance by ratio tracking. */
   'heterogeneous-volumes-ratio-tracking': 7,
+  /** The debug mode 8: the transmittance by spectral ratio tracking. */
   'heterogeneous-volumes-spectral-ratio-tracking': 8,
+  /** The debug mode 9: the transmittance by delta tracking, the majorant grid's cells walked. */
   'heterogeneous-volumes-tracking-majorant-dda': 9,
 } as const
 /** The name of a view of the heterogeneous volumes' voxel grids (`HETEROGENEOUS_VOLUME_GRID_VIEWS`),
@@ -16,15 +25,25 @@ export const HETEROGENEOUS_VOLUME_GRID_VIEWS = {
 export type HeterogeneousVolumeGridView = keyof typeof HETEROGENEOUS_VOLUME_GRID_VIEWS
 /** The virtual shadow map views drawn from the last ray of each pixel, each by the mode id (a bit) the projection writes it with. */
 export const VIRTUAL_SHADOW_MAP_VIEWS = {
+  /** The share of light reaching each surface, as the bit 1 of the mode id. */
   'virtual-shadow-map-shadow-factor': 1,
+  /** The clipmap or mip level each ray read, as the bit 2 of the mode id. */
   'virtual-shadow-map-clipmap-or-mip': 2,
+  /** The virtual page each pixel reads, as the bit 4 of the mode id. */
   'virtual-shadow-map-virtual-page': 4,
+  /** Whether the page each pixel reads is kept from the last image, as the bit 8. */
   'virtual-shadow-map-cached-page': 8,
+  /** The rays traced for each pixel against the most, as the bit 16 of the mode id. */
   'virtual-shadow-map-ray-count': 16,
+  /** The distance to the occluder each pixel meets, as the bit 64 of the mode id. */
   'virtual-shadow-map-general-debug': 64,
+  /** The page each pixel reads where its static layer was drawn, as the bit 128. */
   'virtual-shadow-map-dirty-page': 128,
+  /** The page each pixel reads where its static layer was invalidated, as the bit 256. */
   'virtual-shadow-map-gpu-invalidated-page': 256,
+  /** The page each pixel reads where its static layer was merged, as the bit 512. */
   'virtual-shadow-map-merged-page': 512,
+  /** How many times the shadow raster drew the texel each pixel reads, as the bit 1024. */
   'virtual-shadow-map-overdraw': 1024,
 } as const
 /** The name of a view the shadow projection draws (`VIRTUAL_SHADOW_MAP_VIEWS`), as `world.diagnostic.mode` takes it. */

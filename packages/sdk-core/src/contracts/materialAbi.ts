@@ -81,8 +81,11 @@ export const MATERIAL_SETTINGS = ['responsive', SKY_EXTRA, GRAPH_SETTING] as con
 /** One material's settings as the compiler reads them: the responsive level as its name, the sky
  *  property as a boolean, the graph as its translation. */
 export type MaterialSettingsWire = {
+  /** The responsive level, by name, when the material names one. */
   responsive?: ResponsiveLevel
+  /** Whether the material is a sky material (`SKY_EXTRA`). */
   sky?: boolean
+  /** The graph the material is drawn by, translated for the compiler, when it names one. */
   graph?: GraphBakeWire
 }
 
@@ -114,8 +117,12 @@ export const DEFAULT_DISPLACEMENT_FADE_END = 1
  *  the material is not displaced. The map is a table slot (`TableTextureSlot`); `fade` is `null`
  *  for a displacement that never fades. */
 export type DisplacementWire = {
+  /** How far the height 1 lies from the center along the normal, in scene units, 0 or more. */
   magnitude: number
+  /** The height that stays on the surface, from 0 to 1. */
   center: number
+  /** How the displacement fades with distance, as the on-screen pixel range it fades over; `null`
+   *  where it never fades. */
   fade: { start: number; end: number } | null
   /** How many units of the object's space one unit of each of its eight texture-coordinate
    *  sets covers, measured over the triangles that wear the material (the compiler's

@@ -78,18 +78,28 @@ export interface BloomOptions {
 }
 /** A level as the engine reads it: every field set. */
 export interface ResolvedBloomLevel {
+  /** The blur's diameter, in percent of the level's width before `sizeScale`; 0 leaves it out. */
   readonly size: number
+  /** The level's share of the glow, per channel. */
   readonly tint: readonly [number, number, number]
 }
 /** The bloom as the engine reads it: every field set. */
 export interface ResolvedBloom {
+  /** The way the glow is made: `'gaussian'` or `'convolution'`. */
   readonly method: BloomMethod
+  /** The multiplier of the whole glow; 0 is off. */
   readonly intensity: number
+  /** The multiplier of the Gaussian glow alone, 1 by default. */
   readonly gaussianIntensity: number
+  /** The luminance past which a pixel glows; −1 lets every pixel glow. */
   readonly threshold: number
+  /** The multiplier of every level's `size`. */
   readonly sizeScale: number
+  /** The six levels, from the finest to the widest. */
   readonly levels: readonly ResolvedBloomLevel[]
+  /** The convolution's settings, read when `method` is `'convolution'`. */
   readonly convolution: ResolvedBloomConvolution
+  /** The dirt mask that modulates the glow, none by default. */
   readonly dirtMask: ResolvedBloomDirtMask
 }
 

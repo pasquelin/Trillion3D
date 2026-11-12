@@ -69,67 +69,85 @@ const engineEight = (response: CollisionResponse) =>
 
 /** The engine's collision profiles. Every channel not named answers `block`. */
 export const COLLISION_PROFILES = {
+  /** A static body in no simulation or query; visibility and camera traces ignore it. */
   NoCollision: {
     enabled: 'noCollision',
     objectType: 'worldStatic',
     responses: { visibility: 'ignore', camera: 'ignore' },
   },
+  /** A static body that blocks every channel, in the simulation and in the queries. */
   BlockAll: { enabled: 'queryAndPhysics', objectType: 'worldStatic' },
+  /** A static query-only volume that overlaps every engine channel and blocks none. */
   OverlapAll: {
     enabled: 'queryOnly',
     objectType: 'worldStatic',
     responses: engineEight('overlap'),
   },
+  /** A dynamic body that blocks every channel, in the simulation and in the queries. */
   BlockAllDynamic: { enabled: 'queryAndPhysics', objectType: 'worldDynamic' },
+  /** A dynamic query-only volume that overlaps every engine channel and blocks none. */
   OverlapAllDynamic: {
     enabled: 'queryOnly',
     objectType: 'worldDynamic',
     responses: engineEight('overlap'),
   },
+  /** A dynamic query-only volume that ignores pawns and vehicles, and blocks the rest. */
   IgnoreOnlyPawn: {
     enabled: 'queryOnly',
     objectType: 'worldDynamic',
     responses: { pawn: 'ignore', vehicle: 'ignore' },
   },
+  /** A dynamic query-only volume that overlaps pawns and vehicles and ignores cameras. */
   OverlapOnlyPawn: {
     enabled: 'queryOnly',
     objectType: 'worldDynamic',
     responses: { pawn: 'overlap', vehicle: 'overlap', camera: 'ignore' },
   },
+  /** A pawn body, in the simulation and the queries, that ignores visibility traces. */
   Pawn: { enabled: 'queryAndPhysics', objectType: 'pawn', responses: { visibility: 'ignore' } },
+  /** A query-only pawn body that ignores the engine channels but blocks the static world. */
   Spectator: {
     enabled: 'queryOnly',
     objectType: 'pawn',
     responses: { ...engineEight('ignore'), worldStatic: 'block' },
   },
+  /** A query-only pawn body that ignores pawns, vehicles and visibility traces. */
   CharacterMesh: {
     enabled: 'queryOnly',
     objectType: 'pawn',
     responses: { pawn: 'ignore', vehicle: 'ignore', visibility: 'ignore' },
   },
+  /** A dynamic physics body, in the simulation and the queries, that blocks every channel. */
   PhysicsActor: { enabled: 'queryAndPhysics', objectType: 'physicsBody' },
+  /** A destructible body, in the simulation and the queries, that blocks every channel. */
   Destructible: { enabled: 'queryAndPhysics', objectType: 'destructible' },
+  /** A static wall, in the simulation and the queries, that visibility traces pass through. */
   InvisibleWall: {
     enabled: 'queryAndPhysics',
     objectType: 'worldStatic',
     responses: { visibility: 'ignore' },
   },
+  /** A dynamic wall, in the simulation and the queries, that visibility traces pass through. */
   InvisibleWallDynamic: {
     enabled: 'queryAndPhysics',
     objectType: 'worldDynamic',
     responses: { visibility: 'ignore' },
   },
+  /** A dynamic query-only trigger that overlaps the engine channels and ignores visibility. */
   Trigger: {
     enabled: 'queryOnly',
     objectType: 'worldDynamic',
     responses: { ...engineEight('overlap'), visibility: 'ignore' },
   },
+  /** A ragdoll's physics body, in the simulation and the queries, ignoring pawns and visibility. */
   Ragdoll: {
     enabled: 'queryAndPhysics',
     objectType: 'physicsBody',
     responses: { pawn: 'ignore', visibility: 'ignore' },
   },
+  /** A vehicle body, in the simulation and the queries, that blocks every channel. */
   Vehicle: { enabled: 'queryAndPhysics', objectType: 'vehicle' },
+  /** A dynamic query-only interface volume that overlaps the engine channels, blocks visibility. */
   UI: {
     enabled: 'queryOnly',
     objectType: 'worldDynamic',

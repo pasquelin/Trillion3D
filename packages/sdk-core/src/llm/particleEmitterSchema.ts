@@ -329,5 +329,6 @@ const PARTICLE_UNITS: UnitTable = {
  *  (`PARTICLE_UNITS`). */
 export const PARTICLE_EMITTER_SCHEMA = {
   ...EMITTER,
+  /** The emitter's fields, each number carrying the unit `PARTICLE_UNITS` gives it. */
   properties: withUnits(EMITTER.properties, PARTICLE_UNITS),
 }

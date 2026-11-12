@@ -35,7 +35,9 @@ export interface BloomDirtMaskOptions extends SettingOptions<typeof BLOOM_DIRT_R
 
 /** The dirt mask as the engine reads it: every field set. */
 export interface ResolvedBloomDirtMask extends SettingValues<typeof BLOOM_DIRT_RULES> {
+  /** The picture the dirt is read from; `undefined` when none is set. */
   readonly image: BloomDirtImage | undefined
+  /** The colour of the dirt, per channel: a grey 0.5 by default. */
   readonly tint: readonly [number, number, number]
 }
 

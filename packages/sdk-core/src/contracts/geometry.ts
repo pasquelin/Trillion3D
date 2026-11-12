@@ -189,9 +189,14 @@ export interface ClusterManifest {
  *  relative to the manifest, its version (`ANIMATION_BANKS_VERSION`), its length and digest, and
  *  how many items — tracks — it holds. */
 export interface AnimationBanksDescriptor {
+  /** The file's address, relative to the manifest. */
   url: string
+  /** The file's version, `ANIMATION_BANKS_VERSION`. */
   version: number
+  /** The file's length in bytes. */
   bytes: number
+  /** The SHA-256 digest of the file. */
   sha256: string
+  /** How many items, tracks, the file holds. */
   items: number
 }

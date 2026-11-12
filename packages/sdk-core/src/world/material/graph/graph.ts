@@ -20,23 +20,32 @@ import type { FunctionData } from './functions.ts'
 
 /** A wire's source: the output `output` of the node `node`. */
 export interface Pin {
+  /** The rank of the source node: its `GraphNode.id`. */
   readonly node: number
+  /** Which output of that node, by its index. */
   readonly output: number
 }
 
 /** A node as a graph holds and saves it: its rank, its kind, its properties and its input wires. */
 export interface GraphNode {
+  /** The node's rank in the graph, which the wires of other nodes refer to. */
   readonly id: number
+  /** The node's kind, which names what it computes. */
   readonly kind: NodeKind
+  /** The node's own settings, by name. */
   readonly props: Record<string, NodeProp>
+  /** The wire feeding each input, by input name. */
   readonly inputs: Record<string, Pin>
 }
 
 /** A graph as a saved world holds it. A texture is not stored: a graph that holds one refuses to
  *  be saved, as a material that holds one does. */
 export interface GraphData {
+  /** The domain the material is for, which sets what its outputs may be. */
   readonly domain: MaterialDomain
+  /** Every node of the graph. */
   readonly nodes: readonly GraphNode[]
+  /** The wire feeding each output of the graph, by output name. */
   readonly outputs: Partial<Record<GraphOutput, Pin>>
   /** The numbers written to parameters by name (`set`). */
   readonly values?: Record<string, number | readonly number[]>

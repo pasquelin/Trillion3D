@@ -55,12 +55,19 @@ export const RAGDOLL_SETTINGS = /* @__PURE__ */ ruleFields(RAGDOLL_RULES)
 
 /** The ragdoll's settings as the compiler reads them, each left out when not named. */
 export type RagdollWire = {
+  /** The size, in metres, under which a bone's vertices join its parent's; 0.07 by default. */
   minBoneSize?: number
+  /** The size, in metres, under which a bone is passed over; 0.000001 by default. */
   minWeldSize?: number
+  /** The fewest vertices a part holds; 8 by default. */
   minVertices?: number
+  /** Which bones a vertex counts for: `dominant` (its largest weight) or `any`; `dominant`. */
   vertexWeight?: (typeof RAGDOLL_VERTEX_WEIGHTS)[number]
+  /** Whether every bone with a vertex makes a part, none joined; `false` by default. */
   bodyForAll?: boolean
+  /** The share of a part's vertices its capsule's radius reaches, from 0.5 to 1; 0.9 by default. */
   radiusPercentile?: number
+  /** The mass, in kilograms, of a body 1.8 metres tall; 75 by default. */
   mass?: number
 }
 
