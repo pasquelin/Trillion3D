@@ -1,9 +1,9 @@
 // What a terrain's grass is told, checked before anything grows: the reference's grass variety's
 // defaults (`FGrassVariety`: 400 copies a 100 m², a jittered grid, 100 m cull distances, every
 // weight, uniform scale 1, turned and aligned, shadowed), its layer by name or rank, and every field
-// out of its range refused by name; a model that cannot be copied refused as `object.instances`
-// refuses it. Each write of heights, weights or holes counts one more on the components it meets,
-// what grown grass reads to grow again.
+// out of its range or of another kind refused by name; a model that cannot be copied refused as
+// `object.instances` refuses it. Each write of heights, weights or holes counts one more on the
+// components it meets, what grown grass reads to grow again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadedModel, meshLinks } from '../../session/world/models/models.fixture.ts'
@@ -53,6 +53,36 @@ test('a field out of its range is refused by name, before anything grows', () =>
   assert.throws(() => checkedGrass({ layer: 0, varieties: [{ model: streamed }] }, LAYERS), {
     code: 'INVALID_INSTANCES',
   })
+})
+
+test('a field of another kind is refused by name before it is read, never taken for another', () => {
+  const { loaded } = loadedModel(meshLinks(1))
+  /** Refused as the grass's, its details naming `key`. */
+  const named = (key: string) => (error: { code?: string; details?: object }) =>
+    error.code === 'INVALID_GRASS' && Object.keys(error.details ?? {}).includes(key)
+  for (const [key, value] of [
+    ['scaleX', 5],
+    ['scaleY', [1]],
+    ['scaleZ', [1, 2, 3]],
+    ['allowedDensityRange', {}],
+    ['allowedDensityRange', true],
+    ['useGrid', 'no'],
+    ['randomRotation', 0],
+    ['alignToSurface', 1],
+    ['castShadow', 'yes'],
+  ] as const) {
+    const varieties = [{ model: loaded, [key]: value }] as never
+    assert.throws(() => checkedGrass({ layer: 0, varieties }, LAYERS), named(key), `${key}`)
+  }
+  const grass = (options: object) => () =>
+    checkedGrass({ layer: 0, varieties: [], ...options } as never, LAYERS)
+  assert.throws(grass({ name: 7 }), named('name'))
+  assert.throws(grass({ enableDensityScaling: 'yes' }), named('enableDensityScaling'))
+  // A range is the grass's own: the page's list written later changes nothing.
+  const scaleX: [number, number] = [1, 2]
+  const held = checkedGrass({ layer: 0, varieties: [{ model: loaded, scaleX }] }, LAYERS)
+  scaleX[1] = 9
+  assert.deepEqual(held.varieties[0]!.scaleX, [1, 2])
 })
 
 test('a write counts one more on each component whose samples it meets, a border its neighbours’', () => {
