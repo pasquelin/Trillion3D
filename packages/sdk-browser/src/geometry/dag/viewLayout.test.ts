@@ -83,6 +83,8 @@ test('every field starts where WGSL puts it, by its own alignment', () => {
     ['depthBuckets', 124],
     ['bucketMinZ', 125],
     ['bucketMaxZ', 126],
+    // The rows the camera's cut asks for and never draws (`asking.ts`), in the word left behind.
+    ['askCount', 127],
   ]
   for (const [field, word] of asWritten) assert.equal(viewWord(field), word, field)
 })
@@ -110,7 +112,8 @@ test('the struct the kernels bind is the one the table describes, in order', () 
       'treeTop:u32,cellBase:u32,worldLinks:u32,' +
       'spareA:u32,spareB:u32,candCap:u32,viewDistanceScale:f32,primitiveDistanceScale:f32,' +
       'eye:array<vec4u,2>,clipPlane:vec4f,filterBase:u32,' +
-      'hardwareEdge:f32,softwareRaster:u32,tessellation:u32,depthBuckets:u32,bucketMinZ:f32,bucketMaxZ:f32,}',
+      'hardwareEdge:f32,softwareRaster:u32,tessellation:u32,depthBuckets:u32,bucketMinZ:f32,bucketMaxZ:f32,' +
+      'askCount:u32,}',
   )
   // And the shipped shader carries that exact struct, not a copy of it.
   assert.ok(DAG_SELECTION_SHADER.includes(VIEW_UNIFORM_STRUCT))

@@ -152,6 +152,9 @@ function placementRoot(packed: Descended, w: number, covers: Covers) {
  * `levels`: the levels the cut dispatches (`levelsDispatched`, `../encode.ts`): an entry deposited
  * at a later level is never read, as on the device, and its node keeps no verdict.
  *
+ * `asking`: the rows waiting on their hand-over the camera's cut walks (`../shader/askingWgsl.ts`),
+ * a placement then its root node each, their roots named in `packed` (`evaluateDagSelectionKernel`).
+ *
  * Split from `oracle.fixture.ts`: it is a whole step, it has its own WGSL mirror.
  */
 export function dagOracleDescent(
@@ -159,6 +162,7 @@ export function dagOracleDescent(
   frames: DagViewFrames,
   covers: Covers = () => false,
   levels = Infinity,
+  asking: readonly number[] = [],
   childReady?: ArrayLike<number>,
 ) {
   const nodeInts = new Uint32Array(packed.nodes.buffer),
@@ -170,12 +174,15 @@ export function dagOracleDescent(
   const opened = tree ? always : packed.rootNodes.keys()
   for (const w of opened)
     if (placementRoot(packed, w, covers) >= 0) frontier.push(packed.rootNodes[w], w, 0)
+  // The rows waiting on their hand-over, behind them (`openAsked`): among the placements' roots
+  // without a tree — `packed` names theirs —, behind its entries with one.
+  if (tree) for (let k = 0; k < asking.length; k += 2) frontier.push(asking[k + 1], asking[k], 0)
   const top = tree?.levels[0]
   for (let c = 0; c < (top?.count ?? 0); c++) frontier.push(tree!.cellBase + top!.base + c, 0, 0)
   // The entries each level's queue holds, as the kernel counts them: queue 0 a slot a root (a
-  // placement's without a tree, the top nodes and the world DAG's with one).
+  // placement's without a tree, the top nodes and the world DAG's with one), then the rows asking.
   const work = {
-    levels: [tree ? (top?.count ?? 0) + always.length : packed.worldCount],
+    levels: [(tree ? (top?.count ?? 0) + always.length : packed.worldCount) + asking.length / 2],
   }
   while (frontier.length) {
     const level = frontier.pop() as number

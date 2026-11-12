@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { COUNTS, type Counts } from '../machine/device.ts'
 import type { FrameRecord } from '../capture/frames.ts'
 import { emptyWork } from '../passes/passWorkHooks.ts'
-import { benchPasses } from '../passes/benchPasses.ts'
+import { benchPasses, droppedPasses, passTotals } from '../passes/benchPasses.ts'
 import { countsPerFrame, passKey, passTimes, roundNumbers, spread } from './summary.ts'
 import { heldCell, heldEmpty, heldOf, heldText, programsOf } from './reportText.ts'
 
@@ -23,6 +23,7 @@ const frame = (gpuMs: number, sample: FrameRecord['sample'] = null): FrameRecord
         gapMs: 0,
         beginMs: 0,
         state: 'ok',
+        dropped: null,
         work: emptyWork(),
       },
     ],
@@ -148,6 +149,28 @@ test('a segment counts its frames held empty by answer, flags them, and lists th
   assert.deepEqual(programsOf(segment(undefined as never)), [], 'a run file older: no play')
 })
 
+test('a segment lists the passes its union left out, by label and reason, and sums the passes', () => {
+  const left = (reason: 'no-work' | 'no-stamp'): FrameRecord => {
+    const one = frame(10)
+    one.gpu!.passes.push({
+      ...one.gpu!.passes[0],
+      label: 'Trillion3D motion blur',
+      kind: 'compute',
+      ms: 0,
+      spanMs: 0,
+      dropped: reason,
+    })
+    return one
+  }
+  const frames = [left('no-work'), left('no-work'), frame(10), left('no-stamp')]
+  assert.deepEqual(droppedPasses(frames), [
+    { label: 'motion blur', reason: 'no-work', frames: 2 },
+    { label: 'motion blur', reason: 'no-stamp', frames: 1 },
+  ])
+  // The booked times added, which the report prints beside the frame time (`sumMs`).
+  assert.equal(passTotals(frames)?.bookedMs, 10)
+})
+
 test('the bench timer reads every pass of each frame by label, its batches as one, absent ones as zero', () => {
   const passes = benchPasses([
     frame(4),
@@ -163,6 +186,7 @@ test('the bench timer reads every pass of each frame by label, its batches as on
             gapMs: 0,
             beginMs: 0,
             state: 'ok',
+            dropped: null,
             work: { ...emptyWork(), invocations: 100, boundBytes: 1000 },
           },
           {
@@ -173,6 +197,7 @@ test('the bench timer reads every pass of each frame by label, its batches as on
             gapMs: 0.5,
             beginMs: 2,
             state: 'ok',
+            dropped: null,
             work: { ...emptyWork(), invocations: 100, boundBytes: 1000 },
           },
         ],

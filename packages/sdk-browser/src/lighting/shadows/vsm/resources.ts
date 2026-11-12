@@ -123,8 +123,12 @@ export interface VsmResources {
   perPageIds: GPUBuffer
   /** 2·poolPages + 1 words per list. */
   pagesToClear: GPUBuffer
-  /** Indirect dispatch args: 1D, in the clears' (16, pages, 1) form. */
+  /** Indirect dispatch args, two sets in the clears' (16, pages, 1) form: the clears' and the merge's, then
+   *  the edge bounds' build. */
   clearArgs: GPUBuffer
+  /** The nearest and the farthest depth of every 4×4 texels of slice 0, two words a tile
+   *  (`edgeBoundsWgsl.ts`): none for classic maps. */
+  edgeBounds: GPUBuffer
   /** Whether the cache data is available: prev buffers hold a frame extracted with caching on
    *  (`keepVsmFrame`). */
   prevFrameKept: boolean
@@ -300,6 +304,7 @@ export function createVsmResources(device: GPUDevice, options: VsmResourceOption
     perPageIds,
     pagesToClear: buffer('pagesToClear', once.pagesToClear),
     clearArgs: buffer('clearArgs', once.clearArgs, indirect),
+    edgeBounds: buffer('edgeBounds', once.edgeBounds),
     prevFrameKept: false,
     filterable: history && createFilterable(device, layout, history, buffer),
     swapFrames() {
@@ -416,6 +421,7 @@ type VsmBindingResource =
   | 'perPageIds'
   | 'pagesToClear'
   | 'clearArgs'
+  | 'edgeBounds'
   | FilterableResource
 
 export interface VsmBindingSpec {
@@ -470,6 +476,7 @@ const U32_TABLES = new Set<VsmBindingResource>([
   'perPageIds',
   'pagesToClear',
   'clearArgs',
+  'edgeBounds',
   ...FILTERABLE_RESOURCES,
 ])
 

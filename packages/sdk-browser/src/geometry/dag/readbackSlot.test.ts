@@ -7,7 +7,8 @@ import assert from 'node:assert/strict'
 import { readDagSlot } from './readbackSlot.ts'
 import { createDagOutputScratch } from './uniforms.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { PEAK_CANDIDATES, PEAK_NODES } from './readoutWords.ts'
+import { PEAK_CANDIDATES, PEAK_NODES, SELECTION_HEADER_WORDS } from './readoutWords.ts'
+import { OUT_COUNT } from './layout.ts'
 import { createListFeedback, type ListOverflow } from './lists/listFeedback.ts'
 
 const caps = { nodes: 16, candidates: 64, visible: 32 }
@@ -33,7 +34,7 @@ test('a cut past a cap is read as any, its overflow said once a high-water mark'
         countWordOffset: 12,
         scratch: createDagOutputScratch(),
       },
-      { feedback, caps },
+      { listFeedback: feedback, listCaps: caps },
     )
   assert.ok(read(asking(20, 10)).parsed?.drawablePageIds, 'past a cap, read as any')
   assert.deepEqual(
@@ -50,4 +51,33 @@ test('a cut past a cap is read as any, its overflow said once a high-water mark'
       ['candidates', 100],
     ],
   )
+})
+
+test('a read hands back one record, written with each readback’s demand and drawn list', () => {
+  installGpuGlobals()
+  const feedback = createListFeedback(() => {})
+  const scratch = createDagOutputScratch()
+  /** A readout of 24 words whose requests' counter is `requests` and whose drawn list, its header at
+   *  word 12, holds `kept` ids from 40 in decreasing order. */
+  const readout = (requests: number, kept: number) => {
+    const words = new Uint32Array(24)
+    words[OUT_COUNT] = requests
+    words[12] = kept
+    for (let k = 0; k < kept; k++) words[12 + SELECTION_HEADER_WORDS + k] = 40 + kept - k
+    return words.buffer
+  }
+  const read = (range: ArrayBuffer) =>
+    readDagSlot(
+      range,
+      { bytes: 96, drawnWordOffset: 12, priorityWordOffset: 8, countWordOffset: 8, scratch },
+      { listFeedback: feedback, listCaps: caps },
+    )
+  const first = read(readout(5, 3))
+  assert.deepEqual([first.demand, first.parsed.drawablePageIds], [5, [41, 42, 43]])
+  const second = read(readout(1, 2))
+  assert.equal(second, first, 'one record')
+  assert.deepEqual([second.demand, second.parsed.drawablePageIds], [2, [41, 42]])
+  const third = read(readout(0, 0))
+  assert.equal(third, first)
+  assert.deepEqual([third.demand, third.parsed.drawablePageIds], [0, []])
 })

@@ -209,8 +209,10 @@ function walkPriorities(
 
 /** What the requests count, each update (#1563): the requests whose walk reaches a streaming page
  *  neither started nor resident (`walkedRequests`), the streaming pages the update walked — those
- *  kept requested, when one moved, and those the priorities noted (`walkedUnits`). */
-type RequestCounters = { walkedRequests: number; walkedUnits: number }
+ *  kept requested, when one moved, and those the priorities noted (`walkedUnits`) —, and the packed
+ *  pages the prefetches asked for since the residency was made (`prefetched`): every page of a source
+ *  an owner waits on whole (`../../placement/append/webgpuAppend.ts`), none a view asked for. */
+type RequestCounters = { walkedRequests: number; walkedUnits: number; prefetched: number }
 
 type RequestOptions = Streaming &
   Omit<KeptOptions, 'closure'> &
@@ -235,7 +237,7 @@ function requestsState(options: RequestOptions) {
     prefetches: [] as Prefetch[],
     asking: [] as (readonly number[])[],
     lists: [] as RequestList[],
-    counters: { walkedRequests: 0, walkedUnits: 0 } as RequestCounters,
+    counters: { walkedRequests: 0, walkedUnits: 0, prefetched: 0 } as RequestCounters,
   }
 }
 
@@ -270,6 +272,7 @@ function askPrefetch(r: Requests, pages: readonly number[], updates: number, pri
     priority === undefined ? undefined : clamp(Math.floor(priority), 1, REQUEST_PRIORITY_MAX)
   const ask = { pages, left, ranks: new Uint32Array(pages.length), priority: given }
   r.prefetches.push(ask)
+  r.counters.prefetched += pages.length
   return ask as { readonly left: number }
 }
 

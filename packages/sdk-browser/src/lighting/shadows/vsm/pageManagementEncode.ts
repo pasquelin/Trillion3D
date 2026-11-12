@@ -44,12 +44,14 @@ import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { writeChangedSlots } from '../../../gpu/core/writeChanged.ts'
 import { VSM_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
 import { keepOcclusionFrame } from './occlusion/occlusionPass.ts'
+import { VSM_EDGE_ARGS_WORD } from './edgeBoundsWgsl.ts'
 import { keepVsmThrottle } from './throttle.ts'
 import {
   SLOT_ADDRESSES,
   SLOT_APPEND_AVAILABLE,
   SLOT_APPEND_EMPTY,
   SLOT_MAIN,
+  ARGS_INIT_BYTES,
   vsmPageManagementContext,
   type KernelName,
   type Pipe,
@@ -218,16 +220,17 @@ function appendPages(
   run(ctx, res, pass, 'appendCounts', slot, 1)
 }
 
-/** The clears' indirect dispatch arguments set to their empty form, 1D, (16, pages, 1), before the
- *  pass that lists the pages to merge (the one that lists the pages to clear resets them in its
- *  pass: `resetClearArgs`). */
+/** The clears' indirect dispatch arguments set to their empty form, (16, pages, 1), both sets, before
+ *  the pass that lists the pages to merge and the pages whose edge bounds are built (the one that lists
+ *  the pages to clear resets the first set in its pass: `resetClearArgs`). */
 export function resetVsmClearArgs(
   encoder: GPUCommandEncoder,
   res: VsmResources,
   frame: VsmPageManagementFrame,
 ) {
   if (frame.mapCount === 0) return
-  encoder.copyBufferToBuffer(vsmPageManagementContext(res, frame).argsInit, 0, res.clearArgs, 0, 16)
+  const { argsInit } = vsmPageManagementContext(res, frame)
+  encoder.copyBufferToBuffer(argsInit, 0, res.clearArgs, 0, ARGS_INIT_BYTES)
 }
 
 /** The prefiltered distant shadow's buffers made ready for the frame's filters, before the pass that
@@ -250,7 +253,8 @@ export function resetVsmFilterable(
 
 /** After the render, after `resetVsmClearArgs` (the clears' list and arguments, empty again, list the
  *  pages to merge): fold the raster's dirty flags into the pages' metadata, then merge the static
- *  layer of the pages that drew it into their dynamic layer. */
+ *  layer of the pages that drew it into their dynamic layer, then build the edge bounds of every page
+ *  the frame cleared, drew or merged (`edgeBoundsWgsl.ts`): none in a frame that wrote no page. */
 export function encodeVsmAfterRaster(
   steps: ComputeRun,
   res: VsmResources,
@@ -264,6 +268,9 @@ export function encodeVsmAfterRaster(
   run(ctx, res, pass, 'selectMerges', SLOT_MAIN)
   if (bind(ctx, res, pass, 'mergePages', SLOT_MAIN))
     pass.dispatchWorkgroupsIndirect(res.clearArgs, 0)
+  // Slice 0 is whole now: its bounds, which the projection reads, follow it.
+  if (!res.layout.classic && bind(ctx, res, pass, 'edgeBuild', SLOT_MAIN))
+    pass.dispatchWorkgroupsIndirect(res.clearArgs, 4 * VSM_EDGE_ARGS_WORD)
   // The prefiltered distant shadow's filters, in a frame with a map that holds it.
   if (res.filterable?.active) encodeVsmFilterable(steps, res, res.filterable, ctx)
 }

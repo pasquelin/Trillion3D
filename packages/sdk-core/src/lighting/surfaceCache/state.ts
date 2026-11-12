@@ -2,8 +2,11 @@ import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
 import type { SurfaceCacheSettings } from '../../contracts/surfaceCacheOptions.ts'
 import { createCardSharing, type CardSharing } from './cardSharing.ts'
 import type { Card, MeshCards, MeshCardsInstance } from './cardTypes.ts'
+import { createEyeTravel, type EyeTravel } from './eyeTravel.ts'
 import { createKeyedHeap, type KeyedHeap } from './keyedHeap.ts'
 import { createPageAllocator, type PageAllocator } from './pageAllocator.ts'
+import { createCulling, type PlacementCulling } from './placementTable.ts'
+import { createLaw, type MeshCardsLaw } from './planMemo.ts'
 import { createSpanArray, type SpanArray } from './spanArray.ts'
 
 /**
@@ -100,9 +103,14 @@ export const LOCKED_MIP = 0xffff
 /** Whether `request` asks for the whole coarsest mip of its card. */
 export const isLockedMip = (request: SurfaceRequest) => request.localPage === LOCKED_MIP
 
+/** A request whose numbers are written again each time its card is asked (`MeshCardsInstance.lawRequests`). */
+export type HeldRequest = { -readonly [K in keyof SurfaceRequest]: SurfaceRequest[K] }
+
 /** A placement of a mesh that has cards: what the scene knows of it. */
 export interface Placement {
   readonly id: number
+  /** Its place in the order the cache's placements were made in (`SurfaceCache.placements`): the cull's order. */
+  readonly order: number
   /** Its matrix, metres, by column. */
   readonly world: Float64Array
   readonly mesh: MeshCards
@@ -133,6 +141,12 @@ interface SurfaceCacheStats {
   meshCardsToAdd: number
   lockedCardsToUpdate: number
   hiResPagesToAdd: number
+  /** The placements the image judged against the eyes (`cullPlacements`), and the cards it asked the law about
+   *  (`planRequests`): those whose answers the eyes' travel or a change may have moved; the answers its watches read
+   *  to find them, one by one (`createWatch`), none on an image that walks them all. */
+  placementsCulled: number
+  cardsAsked: number
+  answersRead: number
   /** The texels the cards the law keeps would take in the atlas at the levels it asks. */
   desiredTexels: number
   /** The scene operations of the last image, for the debug table: the count of the placements that wanted mesh cards (`addOps`) or lost them (`removeOps`), then the ids of the first few. */
@@ -197,9 +211,12 @@ export interface SurfaceCache {
    *  (the clock of the pages' last reads). */
   frame: number
   feedbackFrame: number
-  /** The law's limits as last seen, and their stamp, moved when one of them changes (`limitsStamp`). */
-  lawLimits: Float64Array
-  lawStamp: number
+  /** The number the next placement made takes (`Placement.order`). */
+  placementsMade: number
+  /** The eyes' odometer (`eyeTravel.ts`), and what the cull and the law keep of their answers under it. */
+  readonly travel: EyeTravel
+  readonly culling: PlacementCulling
+  readonly law: MeshCardsLaw
   readonly changes: SurfaceCacheChanges
   readonly stats: SurfaceCacheStats
 }
@@ -226,8 +243,10 @@ export function createSurfaceCache(settings: SurfaceCacheSettings): SurfaceCache
     allowDownsampleFromSelf: false,
     frame: 1,
     feedbackFrame: 0,
-    lawLimits: new Float64Array(6).fill(Number.NaN),
-    lawStamp: 0,
+    placementsMade: 0,
+    travel: createEyeTravel(),
+    culling: createCulling(),
+    law: createLaw(),
     changes: {
       cards: createMarkedList(),
       meshCards: createMarkedList(),
@@ -239,6 +258,9 @@ export function createSurfaceCache(settings: SurfaceCacheSettings): SurfaceCache
       meshCardsToAdd: 0,
       lockedCardsToUpdate: 0,
       hiResPagesToAdd: 0,
+      placementsCulled: 0,
+      cardsAsked: 0,
+      answersRead: 0,
       desiredTexels: 0,
       addOps: new Uint32Array(SCENE_OPS_WORDS),
       removeOps: new Uint32Array(SCENE_OPS_WORDS),

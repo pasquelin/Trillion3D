@@ -116,8 +116,13 @@ test('shared records select, draw and count exactly what unshared ones do', () =
       packedWorldsToRenderOrigin(shared, roots, uniforms.cameraWorld)
       packedWorldsToRenderOrigin(alone, roots, uniforms.cameraWorld)
       for (const mask of [undefined, resident]) {
-        const a = evaluateDagSelectionKernel(shared, uniforms, mask && ruleResidency(shared, mask)),
-          b = evaluateDagSelectionKernel(alone, uniforms, mask && ruleResidency(alone, mask))
+        const a = evaluateDagSelectionKernel(
+            shared,
+            uniforms,
+            [],
+            mask && ruleResidency(shared, mask),
+          ),
+          b = evaluateDagSelectionKernel(alone, uniforms, [], mask && ruleResidency(alone, mask))
         assert.deepEqual(a, b, `(${x}, ${z}) at ${threshold} px`)
         kept += a.pageIds.length
       }

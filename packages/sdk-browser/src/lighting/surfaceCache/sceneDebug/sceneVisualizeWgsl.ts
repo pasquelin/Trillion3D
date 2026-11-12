@@ -194,7 +194,7 @@ fn sceneFar(level:u32,P:vec3f,d:vec3f,spread:f32)->vec3f{
  var travelled=reach;
  var escaped=true;
  if(gdfView.clipmaps!=0u&&reach>scene.trace.x){
-  let noise=interleavedGradientNoise(floor(pixel),f32(bounce.frame.z%8u));
+  let noise=interleavedGradientNoise(floor(pixel),f32(bounce.frame.x%8u));
   let start=eye*f32(BOUNCE_CM);
   let marched=gdfTraceRay(start,d,scene.trace.x,reach,mix(0.8,1.0,noise),false,false,vec2u(0u),0.0);
   if(marched.hitTime>=0.0){

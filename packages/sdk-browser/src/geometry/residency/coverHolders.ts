@@ -3,31 +3,43 @@ import type { PageRec } from '../selection/types.ts'
 import { createDenseKeySet } from '../cut/adoption/denseKeys.ts'
 import type { createKeyUnion } from '../cut/adoption/keyUnion.ts'
 import { createSparseInts } from '../cut/sparseInts.ts'
+import { sortStable } from '../../../../math/src/sequence/stableSort.ts'
 
 type Union = ReturnType<typeof createKeyUnion>
 
-/** Each listed page's rank and its place in the list (`byRank`), grown as the lists do: one rank
- *  read a page, never two a comparison. */
+/** Each listed page's rank, its place in the list, and the merges' scratch of places (`byRank`),
+ *  grown as the lists do: one rank read a page, never two a comparison. */
 let rankScratch = new Float64Array(64),
-  orderScratch = new Uint32Array(64)
+  orderScratch = new Uint32Array(64),
+  orderSpare = new Uint32Array(64)
+
+/** Two places by the ranks of their pages, the lower first: ties are left to the sort, which is
+ *  stable. A rank is never NaN (the cover's are held to `Number.MAX_VALUE`, the queue's are
+ *  whole), so this is one total order with the places, and any stable sort gives the same one. */
+const lowerRank = (a: number, b: number) => rankScratch[a] - rankScratch[b]
 
 /** Sorts `pages` in place by `rank`, the lowest first, ties in their order, and returns it: the
  *  cover's pages a later holder brought (`missing`), the pages the host fetches
- *  (`../cut/adoption/pending.ts`). Nothing is allocated past the scratch: the order is sorted in
- *  `orderScratch`, then applied to `pages` cycle by cycle. */
+ *  (`../cut/adoption/pending.ts`), every image the pool takes a page on. The places are sorted by
+ *  the engine's stable sort (`sortStable`), its comparisons plain calls, through a scratch held
+ *  here — the built-in sort of a typed array calls its comparison from native code and makes its
+ *  work arrays and a view at every call —, then applied to `pages` cycle by cycle: nothing is
+ *  allocated past the scratch. */
 export function byRank(pages: PageRec[], rank: (page: PageRec) => number) {
   const n = pages.length
   if (rankScratch.length < n) {
     rankScratch = new Float64Array(2 * n)
     orderScratch = new Uint32Array(2 * n)
+    orderSpare = new Uint32Array(2 * n)
   }
   const ranks = rankScratch
   for (let i = 0; i < n; i++) {
     ranks[i] = rank(pages[i])
     orderScratch[i] = i
   }
+  sortStable(orderScratch, n, lowerRank, orderSpare)
   // `order[k]` is where the page that belongs at `k` stands now.
-  const order = orderScratch.subarray(0, n).sort((a, b) => ranks[a] - ranks[b] || a - b)
+  const order = orderScratch
   for (let k = 0; k < n; k++) {
     if (order[k] === k) continue
     const first = pages[k]

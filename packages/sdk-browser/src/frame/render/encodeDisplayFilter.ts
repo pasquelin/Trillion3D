@@ -2,6 +2,7 @@ import { createDisplayFilter, type DisplayFilter } from '../../blend/display/dis
 import type { WebgpuGpuState } from '../backend/state/gpu.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { keepsBeautyChain } from '../../visibility/shader/shadeMode.ts'
+import { replacesStages } from '../../diagnostic/experiments/gpuVariant.ts'
 
 /** Releases the display layers, the bytes they counted and their temporal history. */
 function dropDisplayFilter(gpu: WebgpuGpuState) {
@@ -18,7 +19,7 @@ function dropDisplayFilter(gpu: WebgpuGpuState) {
 export const opensDisplayFilter = ({ blendState, run, context, vis }: WebgpuPagesRuntime) =>
   blendState.filtersDisplay &&
   keepsBeautyChain(run.diagnostic) &&
-  !context.diagnosticGpuVariant &&
+  !replacesStages(context.diagnosticGpuVariant) &&
   !!vis.blendPipelines
 
 /** Opens the display layers (`../../blend/display/displayFilter.ts`) of an image that does

@@ -119,6 +119,20 @@ function sourceJoins(check: () => void, engine: Engine) {
     sourcePages:
       engine.sourcePages &&
       ((rows: PlacementRows, row: number) => (check(), engine.sourcePages!(rows, row))),
+    /** How a row a mesh waits on its hand-over to draws under the camera's last readback
+     *  (`Engine.sourceAsked`). */
+    sourceAsked:
+      engine.sourceAsked &&
+      ((rows: PlacementRows, row: number) => (check(), engine.sourceAsked!(rows, row))),
+    /** A row a mesh waited on its hand-over to, let go before it: the camera's cut walks it no more
+     *  (`Engine.sourceLetGo`). */
+    sourceLetGo:
+      engine.sourceLetGo &&
+      ((rows: PlacementRows, row: number) => (check(), engine.sourceLetGo!(rows, row))),
+    /** The packed pages a source joined in place draws from (`Engine.sourceSpan`). */
+    sourceSpan:
+      engine.sourceSpan &&
+      ((rows: PlacementRows, row: number) => (check(), engine.sourceSpan!(rows, row))),
     /** The sources whose join landed join the cut now (`Engine.joinLanded`). */
     joinLanded: () => (check(), engine.joinLanded?.()),
     /** The caches a joining model's textures come from (`Engine.addTextureCaches`). */

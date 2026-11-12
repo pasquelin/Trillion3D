@@ -59,6 +59,7 @@ export function kernelUrls(
   const result = evaluateDagSelectionKernel(
     dag,
     kernelUniforms(dag, roots, camera, pixelError),
+    [],
     resident && ruleResidency(dag, resident),
   )
   return { result, urls: (result.drawablePageIds ?? []).map((id) => dag.pageUrlOf(id)).sort() }

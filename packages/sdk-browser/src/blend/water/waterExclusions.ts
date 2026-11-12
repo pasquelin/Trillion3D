@@ -4,15 +4,15 @@ import {
   waterExclusionVolumesOf,
   type WaterExclusionVolume,
 } from '../../../../sdk-core/src/world/object/waterExclusionVolume.ts'
-import { writeChanged } from '../../gpu/core/writeChanged.ts'
-import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
 import { blendNodeOf } from '../../placement/hidden.ts'
 import {
   WATER_EXCLUSION_BINDING,
   WaterExclusionTable,
+  heldTable,
+  sendTable,
   waterTableLayout,
 } from './waterExclusionTable.ts'
-import { waterGroup, waterTargetsOf, type WaterTargets } from './waterTargets.ts'
+import { waterShadeGroup, waterTargetsOf, type WaterTargets } from './waterTargets.ts'
 
 /** What an image holds of the exclusion volumes: the volumes of the worlds its water bodies belong to, and the ranks of the water items
  *  each node carries (`blendState.waterRanks`). */
@@ -62,9 +62,9 @@ export function waterExclusionVolumes(rt: WebgpuPagesRuntime) {
 const tables = new WeakMap<WaterTargets, WaterExclusionTable>()
 
 /**
- * The groups of the water for the variant with exclusion volumes: the table is packed from the volumes of the image's worlds, written
- * to its buffer when it was repacked (the words that differ only: `writeChanged`), and the groups name it. The shading group is also the
- * depth pass's.
+ * The groups of the water for the variant with exclusion volumes: the table is packed from the volumes of the image's worlds, sent to
+ * its texture when it was repacked (the texels that differ only: `sendTable`), and the groups name the texture's view: the shading's, and
+ * the table's alone, which the depth pass binds (the composite reads no table).
  */
 export function waterExclusionsOf(
   rt: WebgpuPagesRuntime,
@@ -75,26 +75,26 @@ export function waterExclusionsOf(
   let table = tables.get(targets)
   if (!table) tables.set(targets, (table = new WaterExclusionTable()))
   const repacked = table.pack(volumes, (body) => ranks.get(body) ?? none, plan)
-  const buffer = sizedBuffer(
+  // Made zero with the table, whose words are zero until packed: it is sent them whenever they are packed.
+  const exclusion: NonNullable<WaterTargets['exclusion']> = (targets.exclusion ??= heldTable(
     device,
-    targets.exclusion?.buffer,
-    table.length * 4,
-    GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    'Trillion3D water exclusion volumes',
-  )
-  // A buffer made anew (the table outgrew it) is named by groups made anew, and holds nothing yet.
-  const grown = buffer !== targets.exclusion?.buffer
-  if (grown) targets.exclusion = { buffer, shade: waterGroup(device, targets, false, buffer) }
-  if (repacked || grown) writeChanged(device, buffer, table.words, 0, table.length)
-  const exclusion = targets.exclusion!
+    table,
+  ))
+  if (repacked) sendTable(exclusion, table)
+  // A texture made or grown (the table outgrew it) is a view named by groups made anew.
+  const { view } = exclusion.records
+  if (exclusion.view !== view) {
+    exclusion.view = view
+    exclusion.shade = waterShadeGroup(device, targets, view)
+    exclusion.table = undefined
+  }
   return {
     table: (exclusion.table ??= device.createBindGroup({
       label: 'Trillion3D water exclusion volumes',
       layout: waterTableLayout(device),
-      entries: [{ binding: WATER_EXCLUSION_BINDING, resource: { buffer } }],
+      entries: [{ binding: WATER_EXCLUSION_BINDING, resource: view }],
     })),
-    shade: exclusion.shade,
-    composite: (exclusion.composite ??= waterGroup(device, targets, true, exclusion.buffer)),
+    shade: exclusion.shade!,
   }
 }
 

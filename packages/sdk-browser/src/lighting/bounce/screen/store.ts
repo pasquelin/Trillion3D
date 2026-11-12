@@ -92,6 +92,9 @@ interface ShapeOf {
 export interface ScreenProbeStore {
   /** Why the probes could not be made, when they could not. */
   reason: string | null
+  /** Whether an image was drawn without the probes since kernels were last asked, because they were compiling (`placeScreenProbes`):
+   *  their landing then tells the store's hearer (`createScreenProbeStore`'s `landed`), so that a view at rest draws its real image. */
+  drawnWithout: boolean
   /** What the last image counted (`BounceFrameMetrics.screen`), none while none was drawn. */
   metrics: ScreenProbeFrameMetrics | undefined
   /** The settings `options` hold, read again at each image and resolved only where a value moved. */
@@ -263,8 +266,29 @@ function sceneKernels(
   }
 }
 
-/** A store with no kernel and no settings read. */
-export function createScreenProbeStore(): ScreenProbeStore {
+/** What kernels asked of a device answer to (`askerOf`). */
+type Asker = { owned(): boolean; landed(): void }
+
+/** What kernels asked of `device` answer to: whether it still owns `store` (`ownerOf`), and their landing, told to `landed` once
+ *  where an image was drawn without them meanwhile (`ScreenProbeStore.drawnWithout`). */
+const askerOf = (
+  store: ScreenProbeStore,
+  device: GPUDevice,
+  ownerOf: () => GPUDevice | undefined,
+  landed: () => void,
+): Asker => ({
+  owned: () => ownerOf() === device,
+  landed() {
+    if (ownerOf() !== device || !store.drawnWithout) return
+    store.drawnWithout = false
+    landed()
+  },
+})
+
+/** A store with no kernel and no settings read. `landed` is told when kernels it asked off the frame land on the device that owns it
+ *  after an image was drawn without them (`drawnWithout`): what that image showed was the sky light's stand-in, and nothing else moves
+ *  for it, so the hearer moves a revision and a view at rest draws again (`settingsOf.ts`, `screenProbeStoreOf`). */
+export function createScreenProbeStore(landed: () => void = () => {}): ScreenProbeStore {
   let owner: GPUDevice | undefined
   const caches = createKernelCaches()
   const { kernels, sets } = caches
@@ -278,9 +302,11 @@ export function createScreenProbeStore(): ScreenProbeStore {
     shapes.reset()
     store.reason = null
   }
+  const askedBy = (device: GPUDevice) => askerOf(store, device, () => owner, landed)
   const stands = createStandIns()
   const store: ScreenProbeStore = {
     reason: null,
+    drawnWithout: false,
     metrics: undefined,
     inputs: undefined,
     read: createSettingsReader(),
@@ -289,7 +315,7 @@ export function createScreenProbeStore(): ScreenProbeStore {
       const asked = lightShapeOf(shapeOf(wanted), light, overflow)
       const set = sets.get(asked.key)
       if (set) return set
-      return assemble(store, device, kernels, sets, asked, () => owner === device)
+      return assemble(store, device, kernels, sets, asked, askedBy(device))
     },
     meshes: newMeshStageState(),
     ...sceneKernels(own, shapeOf, caches),
@@ -298,8 +324,11 @@ export function createScreenProbeStore(): ScreenProbeStore {
       const source = occlusionSource(shapeOf(wanted).shape)
       const key = `occlusion|${source.key}`
       if (!kernels.has(key))
-        startKernels(store, device, kernels, [['occlusion', source]], () => owner === device)
-      return kernels.get(key)?.kernel as Kernel<'occlusion'> | undefined
+        startKernels(store, device, kernels, [['occlusion', source]], askedBy(device))
+      const kernel = kernels.get(key)?.kernel as Kernel<'occlusion'> | undefined
+      // The image asks it to draw: without it, it draws none of the occlusion.
+      if (!kernel) store.drawnWithout = true
+      return kernel
     },
     fieldOcclusion: undefined,
     noVectors: stands.vectors,
@@ -326,7 +355,7 @@ function assemble(
   kernels: Map<string, KernelEntry>,
   sets: Map<string, ScreenProbeKernels>,
   asked: ShapeOf,
-  owned: () => boolean,
+  asker: Asker,
 ) {
   const sources = (asked.sources ??= Object.entries(
     screenProbeSources(
@@ -339,7 +368,7 @@ function assemble(
     ),
   ) as [string, KernelSource<string>][])
   const missing = sources.filter(([name, source]) => !kernels.has(`${name}|${source.key}`))
-  if (missing.length) startKernels(store, device, kernels, missing, owned)
+  if (missing.length) startKernels(store, device, kernels, missing, asker)
   const made: Record<string, Kernel<string>> = {}
   for (const [name, source] of sources) {
     const kernel = kernels.get(`${name}|${source.key}`)?.kernel
@@ -368,13 +397,14 @@ function assemble(
   return set
 }
 
-/** Asks `device` for the `missing` kernels together, their entries held until they land; a refusal is the store's reason. */
+/** Asks `device` for the `missing` kernels together, their entries held until they land, which the store's hearer is told
+ *  (`Asker.landed`); a refusal is the store's reason. */
 function startKernels(
   store: ScreenProbeStore,
   device: GPUDevice,
   kernels: Map<string, KernelEntry>,
   missing: readonly (readonly [string, KernelSource<string>])[],
-  owned: () => boolean,
+  { owned, landed }: Asker,
 ) {
   const entries = missing.map(([name, source]) => {
     const entry: KernelEntry = {}
@@ -390,6 +420,7 @@ function startKernels(
     ({ value, refused }) => {
       if (!value) return refuse(refused ?? 'the device refused the screen probes')
       for (const [at, [name]] of missing.entries()) entries[at].kernel = value[name]
+      landed()
     },
     (error: unknown) => refuse(String(error)),
   )

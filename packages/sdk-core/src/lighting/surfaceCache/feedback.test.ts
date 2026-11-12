@@ -10,9 +10,10 @@ import {
   type Feedback,
 } from './feedback.ts'
 import { meshCardsFromBounds } from './boundsCards.ts'
+import { mipDesc, pagesAlong } from './cardResolution.ts'
 import { processRequests } from './captures.ts'
 import { setPlacement } from './placements.ts'
-import { createSurfaceCache, type SurfaceCache, type SurfaceRequest } from './state.ts'
+import { createSurfaceCache, type HeldRequest, type SurfaceCache } from './state.ts'
 import { updateSurfaceCache } from './update.ts'
 import { confirmPages } from './virtualSurface.ts'
 
@@ -44,6 +45,26 @@ test('the sequence repeats with the tile’s square, and a tile of a pixel has o
       [0, 0],
     ],
   )
+})
+
+test('a reported page is placed in the pages its mip has along each axis: one up to the level of a page, twice as many each level past it', () => {
+  assert.deepEqual(
+    [3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((level) => pagesAlong(level, 0)),
+    [1, 1, 1, 1, 1, 2, 4, 8, 16, 16],
+  )
+  assert.deepEqual(
+    [0, 1, 3, 9].map((bias) => pagesAlong(11, bias)),
+    [16, 8, 2, 1],
+  )
+  for (let level = 3; level <= 11; level++)
+    for (let biasX = 0; biasX < 9; biasX++)
+      for (let biasY = 0; biasY < 9; biasY++) {
+        const { sizeInPagesX, sizeInPagesY } = mipDesc(level, biasX, biasY)
+        assert.deepEqual(
+          [pagesAlong(level, biasX), pagesAlong(level, biasY)],
+          [sizeInPagesX, sizeInPagesY],
+        )
+      }
 })
 
 test('the feedback’s buffer is made while the setting is on, and not while the cache is frozen', () => {
@@ -92,15 +113,15 @@ function report(
   words[0] = 1
   words[2] = (cardIndex | (resLevel << 24)) >>> 0
   words[3] = (column | (hits << 16)) >>> 0
-  const requests: SurfaceRequest[] = []
-  feedbackRequests(
+  const requests: HeldRequest[] = []
+  const count = feedbackRequests(
     cache,
     { words, capacity: 3, bufferSize: 1024 } satisfies Feedback,
     [[0, 0, 0]],
     requests,
     new Int32Array(64),
   )
-  return requests
+  return requests.slice(0, count)
 }
 
 test('a single report keeps a mapped page, though it takes more to ask for one: a page read by few rays does not leave and come back for ever', () => {

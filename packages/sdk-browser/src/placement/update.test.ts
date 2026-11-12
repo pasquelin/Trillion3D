@@ -102,6 +102,7 @@ test('a row seated on another mesh is another primitive: the follower hears it, 
     followPlacementRows(roots as never, rows, 0, BOXES.length - 1, undefined, undefined, follow)
   const settle = () => {
     mobility.writeRoots(() => {}, { castFlags: () => 0 })
+    mobility.carryArrivals()
     mobility.clearArrivals()
   }
   rows.sources = [first, second, first]

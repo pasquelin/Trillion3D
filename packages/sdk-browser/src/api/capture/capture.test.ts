@@ -48,10 +48,11 @@ test('a capture taken as a shape joins a fresh world waits for its session and t
   const { data } = await capture.buffer(world, { width: 2, height: 2 })
   assert.deepEqual(steps, ['opened', 'pages', 'captured 2×2'])
   assert.deepEqual([data[0], data.at(-1)], [2, 1], 'the top row first')
-  // A shape added, no frame drawn since: the capture reads it joined, never the image before it.
+  // A shape added, no frame drawn since: the capture reads it joined, never the image before it —
+  // on its one level, then on its coarser levels, the image the world will draw (`cuts.ts`).
   scene.add(object.mesh(geometry.sphere()))
   await capture.surface(world, { width: 2, height: 2 }).catch(() => {}) // no 2D canvas in Node
-  assert.deepEqual(steps.slice(3), ['joined', 'pages', 'captured 2×2'])
+  assert.deepEqual(steps.slice(3), ['joined', 'joined', 'pages', 'captured 2×2'])
   dispose()
 })
 

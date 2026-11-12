@@ -35,6 +35,9 @@ let plane = [0, 0]
 const over = (code: string, name: string, depth: (x: number, y: number) => number, word = MAPPED) =>
   shaderRun<Record<string, (...args: unknown[]) => Result>>(code, [name], {
     ...K,
+    vsm: { poolRowShift: LAYOUT.poolRowShift },
+    // No edge bounds built: every window is the taps' (`edgeTest.test.ts` proves the bounds' answers).
+    vsmEdgeBoundsLoad: () => 0,
     vsmProjectionData: [record],
     vsmTableEntryOf: () => 0,
     vsmTableWord: () => word,
@@ -47,7 +50,7 @@ const sun = (depth: (x: number, y: number) => number, word = MAPPED) => {
     plane = slope
     // Its level asked is another than the one that maps it: the window reads its own pages.
     const m = { handle: { id: 0 }, level: { id: 1 }, pInMap: [0, 0, 0] }
-    return run.vsmSunFiltered!(m, [u / TEXELS, v / TEXELS, z], [0, 0, 1])
+    return run.vsmSunFiltered!(m, [u / TEXELS, v / TEXELS, z], [0, 0, 1], true)
   }
 }
 const Y = 20.5
@@ -115,6 +118,7 @@ test('a local light’s read is the same filter on its map, none where no page m
         0,
         [0, 0, 1],
         -1,
+        true,
       )
     }
   }
@@ -133,5 +137,5 @@ test('a texel past a local map’s edge reads the edge’s: a cube face’s seam
   // occluder, the whole window shadowed.
   const u = (TEXELS - 0.6) / TEXELS
   const m = { handle: { id: 0 }, pInMap: [u, Y / TEXELS, 0.5], mapPoint: [u, Y / TEXELS, 0.5, 1] }
-  assert.equal(run.vsmLocalFiltered!(m, 0, [0, 0, 1], -1).shadowFactor, 0)
+  assert.equal(run.vsmLocalFiltered!(m, 0, [0, 0, 1], -1, true).shadowFactor, 0)
 })

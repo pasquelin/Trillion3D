@@ -42,6 +42,14 @@ export interface SurfaceCacheFrameMetrics {
   hiResPagesToAdd: number
   /** The texels the cards the cache's law keeps would take in the atlas. */
   desiredTexels: number
+  /** What the image walked: the placements it polled against their roots, those it judged against the eyes, and
+   *  the cards it asked the law about — those a write, a change or the eyes' travel may have moved, none on a still
+   *  view of a still world —; the answers held under the eyes' travel it read one by one to find them, those the
+   *  eyes passed and those beside them, none where it walked them all. */
+  placementsPolled: number
+  placementsCulled: number
+  cardsAsked: number
+  answersRead: number
   /** Whether a raster of the cards' views is plugged in: without one no page is captured. */
   raster: boolean
   /** Why the cache is off, none while it runs: the memory budget left no room for its atlases, a

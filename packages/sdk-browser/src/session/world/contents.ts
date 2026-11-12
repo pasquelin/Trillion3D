@@ -5,7 +5,7 @@ import { createWorldCuts, type Cut } from './cuts.ts'
 import { firstMaterial } from '../../../../sdk-core/src/contracts/material.ts'
 import { createWorldMaterials, type MaterialEntry } from './materials/materials.ts'
 import { claimGraph } from '../../materials/graph/graphSaid.ts'
-import { createWorldBatches } from './batches.ts'
+import { createWorldBatches, type Seat } from './batches.ts'
 import { createWorldRanks } from './ranks.ts'
 import { createWorldModels } from './models/models.ts'
 import { createWorldPoses } from './poses/poses.ts'
@@ -116,6 +116,10 @@ function contentsTables(state: ContentsState) {
     instances: poses.instances,
     /** The row each seated mesh holds. */
     seats: batches.seats,
+    /** The meshes moving to a row that waits on its pages, and whether one still does: what a wait
+     *  for the world's image waits for (`readiness.ts`, `handingOf`). */
+    handing: batches.handing,
+    waitsOnHandOver: batches.waitsOnHandOver,
     poses,
     /** The meshes wearing a volume material: no surface of theirs is drawn. */
     volumes: members.volumes,
@@ -201,6 +205,9 @@ type ContentsState = {
   /** The models destroyed that the world still draws: let go with the change set that takes them
    *  away (`letModelGo`) — at once, or once what it brought draws. */
   destroyed: Set<LoadedModel>
+  /** The rows meshes moved to and let go before their hand-over (`seats.ts`, `letGo`), told the
+   *  session at its next hand-over step (`tellLetGone`). */
+  letGone: Seat[]
 }
 
 /** The loaded models a world lists, each watched for its destroy — its own or a node's above it:
@@ -245,9 +252,16 @@ function leftBehind({ leavings, went }: ContentsState) {
 }
 
 /** The batches of a world's contents, worn as its materials make their surfaces; a join that
- *  settles with meshes waiting in its batch asks the seat pass that grows its rows (`hooks.wake`). */
+ *  settles with meshes waiting in its batch asks the seat pass that grows its rows (`hooks.wake`);
+ *  the row a mesh moves to is written at its pose as it is taken, hidden until its hand-over, and
+ *  noted in `letGone` as it is let go before it, for the session's next hand-over step. */
 function worldBatches(
-  { poses, materials, ranks }: Pick<ContentsState, 'poses' | 'materials' | 'ranks'>,
+  {
+    poses,
+    materials,
+    ranks,
+    letGone,
+  }: Pick<ContentsState, 'poses' | 'materials' | 'ranks' | 'letGone'>,
   refused: (what: string, reason: string) => void,
   hooks: AssemblyHooks,
 ) {
@@ -257,6 +271,11 @@ function worldBatches(
     ranks,
     refused,
     () => hooks.wake?.(true),
+    (mesh, seat) => {
+      mesh.updateWorldMatrix(true, false)
+      poses.writeHidden(mesh, seat)
+    },
+    (seat) => void letGone.push(seat),
   )
 }
 
@@ -271,7 +290,12 @@ function newContentsState(
   const cuts = createWorldCuts(notices, clock),
     materials = materialsTelling(notices),
     hidden = new Set<Object3D>(),
-    poses = createWorldPoses({ held: hidden, keeps: (model) => stays(state, model) })
+    poses = createWorldPoses({
+      held: hidden,
+      keeps: (model) => stays(state, model),
+      // The rows a mesh moves to follow it with the one it is drawn from, hidden.
+      movesOf: (mesh) => batches.movesOf(mesh),
+    })
   const ranks = createWorldRanks()
   const refused = (what: string, reason: string) => noticeRefused(notices, what, reason)
   const worldModels = createWorldModels(ranks)
@@ -282,7 +306,8 @@ function newContentsState(
     write: (model) => poses.writeModel(worldModels, model, rootedUnder(model, scene, true)),
     notDrawn: (what, reason) => noticeOverrideNotDrawn(notices, what, reason),
   })
-  const batches = worldBatches({ poses, materials, ranks }, refused, hooks)
+  const letGone: Seat[] = []
+  const batches = worldBatches({ poses, materials, ranks, letGone }, refused, hooks)
   const state: ContentsState = {
     // A merged cell's mesh stands in no scene: it is shown wherever it is seated once live (`shownIn`).
     assemblies: createWorldAssemblies({
@@ -295,7 +320,7 @@ function newContentsState(
       clock,
       ...hooks,
     }),
-    ...{ scene, notices, cuts, materials, poses, ranks },
+    ...{ scene, notices, cuts, materials, poses, ranks, letGone },
     models: worldModels,
     batches,
     members: createWorldMembers(scene, (model) => (watch.listed(model), dressing.restyle(model))),
@@ -312,12 +337,16 @@ function newContentsState(
     ...{ leavings: [], hidden, came: new Set(), went: new Set(), destroyed: new Set(), lit: false },
   }
   watch.bind(state)
-  // A resource that took its roots once its meshes were seated: they join their assemblies.
-  cuts.rooted = (mesh) => {
-    const seat = batches.seats.get(mesh)
+  followRooted(state)
+  return state
+}
+
+/** A resource that took its roots once its meshes were seated: they join their assemblies. */
+function followRooted(state: ContentsState) {
+  state.cuts.rooted = (mesh) => {
+    const seat = state.batches.seats.get(mesh)
     if (seat) state.assemblies.seated(mesh, seat.batch)
   }
-  return state
 }
 
 /** `node` moved, hid, showed or changed how it casts: its rows are written again before the next
@@ -473,8 +502,8 @@ function joinNew(state: ContentsState, grow?: ModelSession) {
 }
 
 /**
- * Each mesh given another batch is handed over to its new row once `session` draws it with every
- * page resident (`handMovesOver`), the meshes that left with others entering go once those draw
+ * Each mesh given another batch is handed over to its new row once `session` draws it with the
+ * pages the camera asks of it resident (`handMovesOver`), the meshes that left with others entering go once those draw
  * (`letLeaversGo`), and the batches the hand-overs emptied leave it (`letGoEmptied`). What joined
  * the session since its last image joins its cut first, as that image's entry would join it
  * (`PlacementGrowth.joinLanded`): a row is handed over in the image that follows its join. True
@@ -489,6 +518,9 @@ function handOver(state: ContentsState, session?: ModelSession) {
     state.watch.asked()
   }
   if (state.came.size || state.went.size) applyChanges(state, session)
+  // The rows let go since leave the camera's ask list before any row is asked for: one a mesh took
+  // again is asked for anew.
+  tellLetGone(state, session)
   // Counted on its frames' clock while a mesh, a dress or a change set waits (`stepSpan`): read
   // then alone.
   const waiting = state.batches.moving || state.dressing.waiting || state.leavings.length > 0
@@ -499,6 +531,8 @@ function handOver(state: ContentsState, session?: ModelSession) {
   const moving = state.batches.moving && handMovesOver(state, dt, session)
   // A change set waits on what it brought, warmed a few frames at most once all of it draws.
   const leaving = state.leavings.length > 0 && letLeaversGo(state, dt, session)
+  // Those the hand-overs and the leavers let go, before any source of theirs is.
+  tellLetGone(state, session)
   if (leaving || state.hidden.size) holdCopies(state)
   // A session that cannot let go of a source keeps them all until the next opening (`plan`).
   if (session?.releasePlacements && state.batches.emptied) letGoEmptied(state, session)
@@ -506,6 +540,22 @@ function handOver(state: ContentsState, session?: ModelSession) {
   const dressing = state.dressing.handOver(session, dt)
   state.handed = moving || dressing || leaving ? t : undefined
   return dressing || moving || leaving
+}
+
+/** The rows meshes moved to and let go before their hand-over (`letGone`) leave the camera's ask
+ *  list (`EngineSceneUpdates.sourceLetGo`): its cut walks them for no page any more, and a mesh that
+ *  takes one again is asked for anew. A step with no session tells none; a session opened since
+ *  lists none of the rows the last one let go, and is told of them as of any row it never listed.
+ *  None let go: nothing read. */
+function tellLetGone({ letGone }: ContentsState, session?: ModelSession) {
+  if (!letGone.length) return
+  const told = session?.sourceLetGo
+  if (told)
+    for (let k = 0; k < letGone.length; k++) {
+      const { batch, row } = letGone[k]
+      if (batch.rows) told(batch.rows, row)
+    }
+  letGone.length = 0
 }
 
 /** The meshes and models that left with others entering, let go in this write once those draw
@@ -634,8 +684,8 @@ function letGoEmptied(state: ContentsState, session: ModelSession) {
 }
 
 /**
- * Each mesh given another batch is handed over to its new row once `session` draws it with every
- * page resident (`seats.ts`, `handOver`): its new row written shown and the one it leaves parked in
+ * Each mesh given another batch is handed over to its new row once `session` draws it with the
+ * pages the camera asks of it resident (`seats.ts`, `handOver`): its new row written shown and the one it leaves parked in
  * the same write, its assemblies told the batch it now draws from, while one moves
  * (`batches.moving`). Counted on its frames' clock, `dt` since its last step (`stepSpan`). True
  * while one waits on a frame.
@@ -643,7 +693,9 @@ function letGoEmptied(state: ContentsState, session: ModelSession) {
 function handMovesOver(state: ContentsState, dt: number, session?: ModelSession) {
   const { batches } = state
   const moved: Mesh[] = []
-  const waiting = batches.handOver((mesh) => moved.push(mesh), session?.sourceResident, dt)
+  const pages = session?.sourceResident,
+    asked = session?.sourceAsked
+  const waiting = batches.handOver((mesh) => moved.push(mesh), pages, dt, asked)
   // The seats it held are no parent's links any more (`PoseComposer.epoch`).
   if (moved.length) state.seatEpoch++
   for (const mesh of moved) {

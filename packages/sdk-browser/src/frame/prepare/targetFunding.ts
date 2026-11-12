@@ -17,6 +17,7 @@ import { viewPassBytes, viewTargetBytes } from '../backend/state/gpu.ts'
 import { cutLedgerBytes } from '../../geometry/dag/cut/cutBuffers.ts'
 import { keepsBeautyChain } from '../../visibility/shader/shadeMode.ts'
 import { taaWanted } from '../backend/state/gpu.ts'
+import { replacesStages } from '../../diagnostic/experiments/gpuVariant.ts'
 
 /** Admit proposed targets before makeTargets creates any resource. Pool floors use
  * the same constructors as normal residency, so root coverage and texture tails
@@ -46,7 +47,7 @@ function frameMadeBytes(rt: WebgpuPagesRuntime, size: FrameSize) {
     filters =
       rt.blendState.filtersDisplay &&
       keepsBeautyChain(rt.run.diagnostic) &&
-      !rt.context.diagnosticGpuVariant
+      !replacesStages(rt.context.diagnosticGpuVariant)
   const temporal = gpu.temporal
   const history = !!temporal && taaWanted(gpu)
   const shape = history
