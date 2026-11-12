@@ -1,5 +1,6 @@
-// How busy the GPU is with other programs, read before a bench measures: the GPU is shared, and a
-// window server, a terminal or a page drawing elsewhere takes time the bench would count as its own.
+// How busy the GPU is with other programs, read before and after a play, while the bench draws
+// nothing: the GPU is shared, and a window server, a terminal or a page drawing elsewhere takes time
+// the bench would count as its own. Through a segment the same gauge reads the bench's frames too.
 import { execFile, execFileSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { stats } from '../../core/chrono.ts'
@@ -45,8 +46,10 @@ export async function gpuBusy(samples = 8, everyMs = 250) {
 }
 
 /** The gauge read every `everyMs` while the caller works, without stopping its event loop: `stop()`
- *  gives the readings' median, highest and count (`null` for none). A segment's reading says
- *  whether the GPU was busy with others, or idle, while the segment ran. */
+ *  gives the readings' median, highest and count (`null` for none). Through a segment it reads the
+ *  whole device's use, the bench's own frames included: how busy the GPU was, not by whom. The
+ *  bench cannot take its own share out: the figure is the accelerator's, its averaging its own,
+ *  and the bench times only the passes it wraps in a frame, never its own commands. */
 export function watchGpu(everyMs = 500) {
   const read: number[] = []
   const take = () =>

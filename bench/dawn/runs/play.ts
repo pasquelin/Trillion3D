@@ -178,7 +178,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
     }
     // A parity path is drawn at its own rate, and its captures are taken among its frames.
     clock.step = track ? 1000 / track.fps : REFRESH_MS
-    // The gauge read through the segment (a slow slice with the GPU idle before it shows here).
+    // The device's GPU use read through the segment, the bench's own frames included (`watchGpu`).
     const gauge = watchGpu()
     const played = track
       ? await runTrack(
