@@ -3,7 +3,7 @@ import { readReflectionCaptureSettings } from '../../../../sdk-core/src/contract
 import { createReflectionCaptures } from '../../lighting/reflectionCapture/capture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { captureSlotFree } from '../io/captureSlot.ts'
+import { captureSlotFree, drawnBy } from '../io/captureSlot.ts'
 import { heldReflectionCaptures, reflectionCaptureHosts } from './reflectionCaptureState.ts'
 import { skyLightStateOf } from './skyLightState.ts'
 
@@ -75,10 +75,11 @@ export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
   })
 }
 
-/** The first reflection capture due drawn, in the step that finds the slot free; one due while
- *  another capture holds the slot waits for it, told as it lets go (`captureSlotFree`). */
+/** The first reflection capture due drawn, in the step that finds the slot free, under way till
+ *  its run applied it (`drawnBy`); one due while another capture holds the slot waits for it, told
+ *  as it lets go (`captureSlotFree`). */
 export function startReflectionCapture(rt: WebgpuPagesRuntime) {
   const captures = heldReflectionCaptures.get(rt),
     host = reflectionCaptureHosts.get(rt)
-  if (captures && host && captureSlotFree(rt)) void captures.run(host)
+  if (captures && host && captureSlotFree(rt)) drawnBy(rt.capture, captures.run(host))
 }

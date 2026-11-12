@@ -15,7 +15,7 @@ import type { SceneCaptureHost } from '../../modules/sky/skyLight/captureScene.t
 import { SKY_LIGHT_READ_WORDS, writeSkyLightRead } from '../../modules/sky/skyLight/read.ts'
 import { skyLightDiffuseTraced } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { captureSlotFree } from '../io/captureSlot.ts'
+import { captureSlotFree, drawnBy } from '../io/captureSlot.ts'
 import { skyOcclusionUse } from '../../lighting/distanceField/ao/state.ts'
 import { airRequests, airShapeOfRuntime, atmosphereDeclared } from './airState.ts'
 import { previousMapsOf } from './encodeAtmosphere.ts'
@@ -245,7 +245,8 @@ function startDue(rt: WebgpuPagesRuntime, due: Due) {
   due.reflections = false
   due.sky = due.host = due.input = undefined
   if (reflections) startReflectionCapture(rt)
-  if (sky && host && input && captureSlotFree(rt)) void sky.captureScene(host, input)
+  if (sky && host && input && captureSlotFree(rt))
+    drawnBy(rt.capture, sky.captureScene(host, input))
 }
 
 /**

@@ -17,6 +17,7 @@ import { captureAside } from './captureAside.ts'
 import { captureHdrViews, type HdrViewsJob } from './hdrCapture.ts'
 import { captureSlotFree, captureSlotTaken } from './captureSlot.ts'
 import { captureSurfaceView } from './surfaceCapture.ts'
+import { stampMainImage } from '../prepare/timing.ts'
 
 /** The quad drawn, the views it is asked to draw again for a capture due (`captureDue`) written
  *  down, every cause still handed to its gate. */
@@ -77,6 +78,21 @@ test('an engine capture asked before the surface rewrite landed is refused at it
   assert.equal(captureSlotTaken(rt.capture), true, 'landed: the slot taken at the call')
   await drawing
   assert.equal(captureSlotTaken(rt.capture), false)
+})
+
+test('an engine capture asked in the frame a capture drew no image in is refused at its call, no slot taken; the next frame asks it again', async () => {
+  const { rt } = await quadAsked()
+  await surfaceRewritePipeline(rt.gpu.device!).prepare()
+  // As a capture that drew no image for a camera leaves the engine (`hdrCapture.ts`).
+  rt.capture.undrawnAt = rt.timing.mainImage
+  const again = captureHdrViews(rt, ROUGH)
+  assert.equal(captureSlotTaken(rt.capture), false, 'no slot taken: a wait’s image starts nothing')
+  await assert.rejects(again, /^Error: CAPTURE_NOT_READY: no frame since/, 'asked again later')
+  // The next frame (`drawFrame`).
+  stampMainImage(rt)
+  const drawing = captureHdrViews(rt, ROUGH)
+  assert.equal(captureSlotTaken(rt.capture), true, 'that frame’s look takes the slot')
+  await drawing
 })
 
 test('a capture drawn aside holds the slot while it draws and lets it go as it ends, done or refused, drawing the views once for an engine capture that waited', async () => {
