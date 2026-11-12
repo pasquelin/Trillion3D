@@ -42,10 +42,11 @@ async function image(rt: WebgpuPagesRuntime) {
   await flushWebgpuPages(rt)
 }
 
-/** The compiles the test holds back, by their module's label: the front stages, and the programs of
- *  the translucency targets — their compositions, the smaller layers' depth, responsiveness,
- *  feedback and upsample, the late composition. */
-const HELD_BACK = /front stage|translucency (compose|upsample|depth|responsive|feedback|late)/
+/** The compiles the test holds back, by their module's label: the front stages, the programs of the
+ *  translucency targets — their compositions, the smaller layers' depth, responsiveness, feedback
+ *  and upsample, the late composition —, and the temporal pass's steps that read smaller layers. */
+const HELD_BACK =
+  /front stage|translucency (compose|upsample|depth|responsive|feedback|late)|^TAA_\w+ reduced$/
 
 /** The entry of the blend programs' responsiveness pass, whose compiles the test holds back too. */
 const RESPONSIVE_PASS = 'fsBlendResponsive'
@@ -158,9 +159,14 @@ test('the first move into the blend pass holds no image: the old class is drawn 
   landedBefore(landed, 'Trillion3D front stage', 'Trillion3D translucency compose')
 })
 
-test('the first move into the blend pass of a session whose translucency is drawn smaller than the image holds no image: the programs of the smaller targets are compiled before they are made', async () => {
+test('the first move into the blend pass of a session whose translucency is drawn smaller than the image holds no image: the programs of the smaller targets, and the temporal steps that read them, are compiled before they are made', async () => {
   const landed = await firstMove(surfaceOf(), { translucencyScreenPercentage: 50 })
-  landedBefore(landed, 'Trillion3D translucency upsample', 'Trillion3D translucency depth')
+  landedBefore(
+    landed,
+    'Trillion3D translucency upsample',
+    'Trillion3D translucency depth',
+    'TAA_REJECT_SHADING reduced',
+  )
 })
 
 test('the first move into the blend pass of a layer drawn after the motion blur holds no image: the late composition is compiled before the targets add its set', async () => {
