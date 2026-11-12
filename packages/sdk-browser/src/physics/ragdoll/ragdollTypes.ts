@@ -21,7 +21,6 @@ import type {
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 import type {
   RagdollMeasures,
-  RagdollTuningGroup,
   RagdollTuningPatch,
   RagdollTuningValues,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
@@ -112,7 +111,7 @@ export interface RagdollDamping {
 /** A ragdoll's tuning as it reads (`Ragdoll.tuning`): every value of `RAGDOLL_TUNING`, by
  *  behaviour then by name, in its unit, read only. */
 export type RagdollTuning = {
-  readonly [G in RagdollTuningGroup]: Readonly<RagdollTuningValues[G]>
+  readonly [G in keyof RagdollTuningValues]: Readonly<RagdollTuningValues[G]>
 }
 
 /** What a bullet makes a body do (`Ragdoll.shot`), each from 0 (off) to 1: a shot's
