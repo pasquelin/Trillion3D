@@ -54,12 +54,12 @@ test('an arena’s room hands each take the first fit, no two ranges over one un
         units = alignUp(size, align),
         want = firstFit(live, units),
         got = space.take(size)
-      assert.deepEqual(got, { start: want, size: units }, what)
+      assert.deepEqual([got.start, got.size], [want, units], what)
       for (let unit = got.start; unit < got.start + got.size; unit++) {
-        assert.ok(!(space.fresh && held[unit]), `${what}: told never held, unit ${unit} was`)
+        assert.ok(!(got.fresh && held[unit]), `${what}: told never held, unit ${unit} was`)
         held[unit] = true
       }
-      fresh += +space.fresh
+      fresh += +got.fresh
       return got
     }
     let moved = 0,

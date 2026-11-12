@@ -245,7 +245,7 @@ export function createArenas(device: GPUDevice, most: number) {
     place(capacity: number) {
       if (slotsOf(capacity) > most) return undefined
       const made = placed(held, capacity)
-      if (!made.arena.slots.fresh) ask(held.clears, made)
+      if (!made.slots.fresh) ask(held.clears, made)
       return made
     },
     leave: ({ arena, member, slots }: Placement) => vacate(held, arena, member, slots),
