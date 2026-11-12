@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { material } from '../index.ts'
 import { Texture } from '../../texture/texture.ts'
 import { parameterValue } from './parameterValue.ts'
+import { GraphInstance, heldCopy } from './instance.ts'
 
 test('a parameter nobody wrote reads its node’s default, of every kind; a name no node holds reads none', () => {
   const g = material.graph('surface')
@@ -57,4 +58,16 @@ test('an instance reads its own value, else its parents’, else the default, at
   grandchild.graph!.unset('roughness')
   child.graph!.unset('roughness')
   assert.equal(parameterValue(grandchild.graph!, 'roughness'), 0.3)
+})
+
+test('a copy holds its vectors in arrays of its own, an instance’s held copy too: the page’s array written in place reaches neither', () => {
+  const g = material.graph('surface')
+  g.output('baseColor', g.vectorParameter('tint', [1, 1, 1, 1]))
+  const tint = [1, 0, 0, 1]
+  g.set('tint', tint)
+  const copy = g.clone()
+  const held = heldCopy(new GraphInstance(g, { tint }))
+  tint[0] = 0
+  assert.deepEqual(copy.values.get('tint'), [1, 0, 0, 1], 'the numbers it was copied with')
+  assert.deepEqual(held.values.get('tint'), [1, 0, 0, 1], 'the instance’s, as it was held')
 })
