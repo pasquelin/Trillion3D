@@ -87,9 +87,9 @@ test('a capture refused while the slot is held asks nothing itself: it waits, du
   captures.dispose()
 })
 
-// The look that found the slot free starts the run in its own step (`reflectionCapturesSubmitted`),
-// and the drawing takes the slot at its call (`captureHdrViews`): an await between the two would
-// leave the slot free for another capture of the same submit.
+// The start that found the slot free runs it in its own step (`startReflectionCapture`), and the
+// drawing takes the slot at its call (`captureHdrViews`): an await between the two would leave the
+// slot free for another capture started with it.
 test('a run asks its host to draw in the step that starts it, before any await', async () => {
   const { captures } = await capturesTold()
   assert.equal(captures.due(run), true)
