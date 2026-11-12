@@ -41,7 +41,10 @@ export const SKY_UNITS = {
     startDistance: 'metres',
     cutoffDistance: 'metres',
     directional: { startDistance: 'metres' },
+    secondLayer: { heightShift: 'metres' },
     horizontalLimit: 'metres',
+    cubemap: { turn: 'degrees', sharpFrom: 'metres', averageUntil: 'metres' },
+    volumetric: { reach: 'metres', startAt: 'metres', fadeInLength: 'metres' },
   },
   clouds: {
     baseAltitudeKm: 'kilometres',
