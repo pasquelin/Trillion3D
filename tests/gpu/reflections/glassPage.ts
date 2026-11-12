@@ -3,8 +3,9 @@
 // polished half-transparent metals, the floor and the bases unlit colours. Pane A stands on the left
 // and looks to the right, pane B on the right, farther, and looks back at it. A ray reflected by A
 // leaves toward B: it meets B's pane above its foot and B's base at it. The page renders the scene
-// with both of B's parts, with B's pane alone, without B at all, with B alone and with no pane, and
-// tells where on the image the exact mirror rays of the panes' pixels meet what they meet.
+// whole, with B's pane glowing, with B's base another colour, with B alone and with neither pane —
+// the whole scene and B alone twice each, what two opens of one scene differ by —, and tells where on
+// the image the exact mirror rays of the panes' pixels meet what they meet.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
 import { batisseur } from '../../kit/device/sharedSceneProof.ts'
@@ -36,35 +37,51 @@ const BASE_B = { at: [2.6, 0.01, -4.6] as Vec3, half: 1.6, color: 0x20c040 }
 const FLOOR = 0x808890
 /** The colour of B's pane; A's is white. */
 const PANE_B = 0xffc0c0
+/** What B's pane emits in the scene that changes it (`glowing`): the same on every pixel of the pane and far above the noise of two
+ *  opens, as the base's new colour is, its three channels apart. Its colour would not do: B, a mirror whose side A sees the sun does
+ *  not light, changes by it only what it reflects — the unlit floor behind A where the screen holds it, the environment (no sky light
+ *  here: black) where A's pane hides that floor —, a change some twentieth of the base's and patchy, which a ray's footprint a pixel
+ *  off loses. */
+const GLOW = 0xff8000
+/** The metalness of a transmissive pane: a metal transmits nothing (`layerCover`, glTF's rule), so a metal transmissive pane is
+ *  an opaque mirror — nothing behind it shown, its volume never crossed. Three tenths: it shows what lies behind it at seven
+ *  tenths of its tint and reflects at three tenths of its colour. */
+const TRANSMISSIVE_METAL = 0.3
 
-/** What stands in a scene: B's pane and its colour, B's base and its colour, and pane A. */
-type Parts = { pane: boolean; base: boolean; a?: boolean; paneColor?: number; baseColor?: number }
+/** What stands in a scene: B's pane and whether it glows, B's base and its colour, and pane A. */
+type Parts = { pane: boolean; base: boolean; a?: boolean; glow?: boolean; baseColor?: number }
 
 /** The kinds of transparent surface the chain meets: a blended pane, a transmissive one, and the
  *  engine's water (a transmissive one that carries a volume). Each is a half-transparent polished
- *  metal, so that what it reflects is what the proof reads. A material made in code is lit as a
+ *  surface that mirrors, so that what it reflects is what the proof reads: the blended one a metal at half
+ *  opacity, the transmissive ones part metal (`TRANSMISSIVE_METAL`). A material made in code is lit as a
  *  medium by default, which reflects nothing (`DEFAULT_TRANSLUCENCY_LIGHTING`): the blended pane
  *  names the forward lighting, as a page's glass does; the transmissive ones keep the default, which
  *  their own stage does not read (`ownLayerText`). */
 export type GlassKind = 'blend' | 'transmission' | 'water'
 
-const glass = (color: number, kind: GlassKind) => {
+const glass = (color: number, kind: GlassKind, glow: boolean) => {
   const surface = {
-    ...{ color, metalness: 1, roughness: 0.04, transparent: true },
+    ...{ color, roughness: 0.04, transparent: true },
+    ...(glow ? { emissive: GLOW } : {}),
     side: G.DOUBLE_SIDE,
   }
   if (kind === 'blend')
-    return G.standardSurface({ ...surface, opacity: 0.5, translucencyLighting: 'forward' })
+    return G.standardSurface({
+      ...surface,
+      ...{ metalness: 1, opacity: 0.5, translucencyLighting: 'forward' },
+    })
   const water = kind === 'water'
   return G.physicalSurface({
     ...surface,
-    ...{ transmission: 0.5, ior: 1, thickness: water ? 2 : 0, opacity: 1 },
+    ...{ metalness: TRANSMISSIVE_METAL, transmission: 1, ior: 1 },
+    ...{ thickness: water ? 2 : 0, opacity: 1 },
     ...(water ? { attenuationColor: 0xb0d8d0, attenuationDistance: 20 } : {}),
   })
 }
 
 function scene(
-  { pane, base, a = true, paneColor = PANE_B, baseColor = BASE_B.color }: Parts,
+  { pane, base, a = true, glow = false, baseColor = BASE_B.color }: Parts,
   kind: GlassKind,
 ) {
   const builder = batisseur()
@@ -73,8 +90,8 @@ function scene(
   builder.place(flat(BASE_A.color), 'exact-clusters', BASE_A.half, BASE_A.at, { x: -HALF_PI })
   if (base)
     builder.place(flat(baseColor), 'exact-clusters', BASE_B.half, BASE_B.at, { x: -HALF_PI })
-  if (a) builder.place(glass(0xffffff, kind), 'clustered-blend', A.half, A.at, { y: A.yaw })
-  if (pane) builder.place(glass(paneColor, kind), 'clustered-blend', B.half, B.at, { y: B.yaw })
+  if (a) builder.place(glass(0xffffff, kind, false), 'clustered-blend', A.half, A.at, { y: A.yaw })
+  if (pane) builder.place(glass(PANE_B, kind, glow), 'clustered-blend', B.half, B.at, { y: B.yaw })
   return builder.fini()
 }
 
@@ -92,6 +109,12 @@ async function imageOf(device: GPUDevice, events: unknown[], parts: Parts, kind:
   followFront(device)
   const { backend, release } = await sunlitEngine(scene(parts, kind), device, events, {
     viewport: [WIDTH, HEIGHT],
+    // An exposure of one and neutral local contrasts, as the glass-over-opaque proof's (`../blend/glassOverOpaquePage.ts`): the
+    // proof reads light, and the scenes it compares differ — the automatic exposure would show each at its own mean, and the local
+    // one would spread B's change over the pixels around it.
+    environment: { exposure: 1 },
+    localExposureHighlightContrast: 1,
+    localExposureShadowContrast: 1,
     // A transparent surface reads the environment alone unless its front layer is traced (`forward.ts`): `reflectionFrontLayer` (on by default, named here), at a level that allows
     // it (`ultra`, named so that no quality preset lowers it), and a ray meets a pane only where the trace layers hold the nearest transparent surface (`hizFoldTransparents`, off
     // by default): the chain this proof asks for needs all three.
@@ -108,8 +131,9 @@ async function imageOf(device: GPUDevice, events: unknown[], parts: Parts, kind:
   }
 }
 
-/** The scenes the page draws (`run`): both of B's parts, B's pane tinted, its base another colour, B alone, no pane. */
-type ImageName = 'full' | 'tinted' | 'rebased' | 'alone' | 'bare'
+/** The scenes the page draws (`run`): both of B's parts, B's pane glowing, its base another colour, B alone, no pane; the first
+ *  and B alone opened again (`again`, `aloneAgain`), whose difference from the first open is the noise each claim is read against. */
+type ImageName = 'full' | 'glowing' | 'rebased' | 'alone' | 'bare' | 'again' | 'aloneAgain'
 
 /** What the page reports: the held images, and for the pixels of a pane that see something (pairs
  *  of the pixel and the pixel where its exact mirror ray meets what it sees, in the open): A's
@@ -129,18 +153,20 @@ export type GlassReading = {
 
 export const run = (kind: GlassKind) =>
   runOnDevice<GlassReading>(async (device, events, result) => {
-    const scenes = {
+    const scenes: Record<ImageName, Parts> = {
       full: { pane: true, base: true },
-      tinted: { pane: true, base: true, paneColor: 0xc0d0ff },
+      glowing: { pane: true, base: true, glow: true },
       rebased: { pane: true, base: true, baseColor: 0xc03030 },
       alone: { pane: true, base: true, a: false },
       bare: { pane: false, base: true, a: false },
+      again: { pane: true, base: true },
+      aloneAgain: { pane: true, base: true, a: false },
     }
     result.size = [WIDTH, HEIGHT]
     result.held = []
     result.images = {} as GlassReading['images']
     result.front = {}
-    for (const [name, parts] of Object.entries(scenes) as [keyof typeof scenes, Parts][]) {
+    for (const [name, parts] of Object.entries(scenes) as [ImageName, Parts][]) {
       const { held, pixels, front } = await imageOf(device, events, parts, kind)
       result.held.push(held)
       result.images[name] = pixels

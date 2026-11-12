@@ -8,8 +8,10 @@
 //    without it follows what the ray meets, and no streak of its own pixels runs along it;
 //  - B's base, an opaque surface behind the glass, is drawn, never culled by the glass in front.
 //
-// Each kind's line prints beside them what the reflections' front layer held (`front`, `frontReading`): which
-// stage loses a pane's reflection where a claim fails.
+// Each claim is read against its noise, what two opens of one scene differ by (`againstNoise`): a scene
+// whose change that noise would hide fails on it first, so a claim that fails past it is the engine's.
+// Each kind's line prints beside them what the reflections' front layer held (`front`, `frontReading`):
+// which stage loses a pane's reflection where a claim fails.
 //
 //   node bench/dawn/proofs.ts tests/gpu/reflections/glass.gpu.ts
 import test from 'node:test'
@@ -25,7 +27,12 @@ import {
   SURFACE_MODEL_MASK,
 } from '../../../packages/sdk-browser/src/materials/surface/surfaceModelWord.ts'
 
-/** The Pearson correlation of two series, and the mean magnitude of the first. */
+/** What each claim asks: the correlation of a change at the panes' pixels with the change where their rays meet, the share of B's
+ *  image what lies behind it and what its ray meets explain — and what the noise of two opens must leave a claim before it is read. */
+const FOLLOWS = 0.9
+
+/** The Pearson correlation of two series, the mean magnitude of the first, and its gain on the second (the slope of the first
+ *  against it): a pane that shows what its ray meets at the scale the base shows it has the base's gain. */
 function correlate(x: number[], y: number[]) {
   const n = x.length
   const [mx, my] = [mean(x), mean(y)]
@@ -40,8 +47,15 @@ function correlate(x: number[], y: number[]) {
   return {
     r: sxy / Math.sqrt(sxx * syy || 1),
     mean: mean(x.map(Math.abs)),
+    gain: sxy / (syy || 1),
   }
 }
+
+/** The variance of a series about its mean `m`. */
+const variance = (x: number[], m = mean(x)) => mean(x.map((v) => (v - m) ** 2))
+
+/** The share of a reading's variance (`signal`) its noise's variance (`noise`) leaves, at least zero. */
+const kept = (signal: number, noise: number) => Math.max(0, 1 - noise / (signal || 1))
 
 /** The share of the variance of `y` that `a·u + b·v + c` explains, by least squares (R²). */
 function explained(y: number[], u: number[], v: number[]) {
@@ -71,69 +85,42 @@ function explained(y: number[], u: number[], v: number[]) {
   return 1 - residual / (total || 1)
 }
 
+/** What a claim correlates: a change at the pairs' pixels (`here`) and where each one's ray meets (`there`), three channels a pixel. */
+type Changes = { here: number[]; there: number[] }
+
+/**
+ * A claim's correlation (`correlate` of `signal`) beside the noise of two opens of one scene (`noise`: the same reading between the
+ * scene and itself opened again): the noise's mean magnitude at the pixels read (`floor`), and the correlation it leaves the claim
+ * at most (`ceiling`) — two copies of one signal, each with a noise of its own, correlate by the square root of the shares of their
+ * variances the noise leaves, multiplied. The change at the panes' pixels is the one read there, or, with `gain`, the change where
+ * the rays meet at that gain plus the noise: the pane's change as A shows the base's, so that a reflection the engine loses is not
+ * taken for a change too weak for its noise.
+ */
+function againstNoise(signal: Changes, noise: Changes, gain?: number) {
+  const [there, still] = [variance(signal.there), variance(noise.here)]
+  const here = gain === undefined ? variance(signal.here) : gain ** 2 * there + still
+  return {
+    ...correlate(signal.here, signal.there),
+    floor: mean(noise.here.map(Math.abs)),
+    ceiling: Math.sqrt(kept(here, still) * kept(there, variance(noise.there))),
+  }
+}
+
+/** One image's noise, from what two opens of it differ by: that difference carries a noise twice over, its variance doubled. */
+const once = ({ here, there }: Changes): Changes => ({
+  here: here.map((v) => v * Math.SQRT1_2),
+  there: there.map((v) => v * Math.SQRT1_2),
+})
+
 /** The half-side of the square of pixels a ray's footprint reads, around the pixel it meets. */
 const SOFT = 1
-
-/** `checkGlass`'s correlation of a change at the pixels of pairs with the change where their rays meet. */
-type Follows = (
-  pairs: [number, number][],
-  near: [number[], number[]],
-  then: [number[], number[]],
-  read: (values: number[], p: number) => number[],
-) => { r: number; mean: number }
 
 /** A pixel's radiance in the front layer's traced texture (`glassTraced.ts`), three channels a pixel. */
 const tracedAt = (rgb: number[], p: number) => [rgb[p * 3], rgb[p * 3 + 1], rgb[p * 3 + 2]]
 
-/**
- * Where a pane's reflection is lost, read in the front layer (`glassTraced.ts`), null where the engine made none: of A's
- * pixels that see B (the full scene) and of B's that see the floor (B alone), the share the front pass wrote as a surface
- * that reflects (`reflecting`, the physical model's flag) and the share the trace answered with light (`answered`); whether
- * the trace's radiance at A follows B's pane and base (`pane`, `base`) and B's follows what its ray meets (`alone`), as the
- * image's own readings do. The first reading far from one names the stage:
- *  - `reflecting` near 0: the front pass never wrote the pane as reflecting (`fsFront`, `blend/frontStageWgsl.ts`);
- *  - `answered` near 0: the trace left the front surface untraced (`frame.front`, its tiles, `trace/trace.ts`);
- *  - `pane`, `base` or `alone` r near 0: the rays do not meet what they must (the march, its refusals, the scene stage);
- *  - those high, the image's near 0: the pane's fragment does not read the trace (`forwardFront`, `forward.ts`).
- */
-function frontReading(reading: GlassReading, follows: Follows) {
-  const { front, images, seesPane, seesBase, seesFloor } = reading
-  const { full, tinted, rebased, alone } = front ?? {}
-  if (!full || !tinted || !rebased || !alone) return null
-  const share = (pairs: [number, number][], test: (p: number) => boolean) =>
-    pairs.filter(([p]) => test(p)).length / Math.max(pairs.length, 1)
-  const reflects = (f: FrontReading) => (p: number) =>
-    (f.flags[p] & SURFACE_MODEL_MASK) === MODEL_FLAG.physical
-  const lit = (f: FrontReading) => (p: number) => maxOf(tracedAt(f.rgb, p)) > 0
-  const sees = [...seesPane, ...seesBase]
-  // B's traced radiance against the image where its ray meets the floor: each read less nothing.
-  const none = (values: number[]) => values.map(() => 0)
-  return {
-    sizes: full.sizes,
-    reflecting: [share(sees, reflects(full)), share(seesFloor, reflects(alone))],
-    answered: [share(sees, lit(full)), share(seesFloor, lit(alone))],
-    pane: follows(seesPane, [full.rgb, tinted.rgb], [images.full, images.tinted], tracedAt),
-    base: follows(seesBase, [full.rgb, rebased.rgb], [images.full, images.rebased], tracedAt),
-    alone: follows(
-      seesFloor,
-      [alone.rgb, none(alone.rgb)],
-      [images.alone, none(images.alone)],
-      tracedAt,
-    ),
-  }
-}
-
-/** The kinds of transparent surface the one chain meets: each is a pane the others reflect. */
-const KINDS: GlassKind[] = ['blend', 'transmission', 'water']
-
-/** The reading of one kind's page, checked: every image held, then the three claims above. */
-function checkGlass(result: Partial<GlassReading> & { error?: string; errors?: string[] }) {
-  assert.equal(result.error, undefined, result.error)
-  assert.deepEqual(result.errors, [])
-  assert.deepEqual(result.held, [true, true, true, true, true], 'every image is held')
-  // With no error, the page filled every field.
-  const { images, seesPane, seesBase, seesFloor, behindPane, size } = result as GlassReading
-  /** A pixel's channels, the mean of the `2 · soft + 1` square around it (a ray's footprint). */
+/** How the claims read the images of `size`: a pixel's channels (`pixel`, the mean of the `2 · soft + 1` square around it: a ray's
+ *  footprint), and what two images differ by at the pixels of pairs and where their rays meet (`changes`). */
+function readersOf(size: [number, number]) {
   const pixel = (image: number[], p: number, soft = 0) => {
     const sum = [0, 0, 0]
     let count = 0
@@ -147,14 +134,14 @@ function checkGlass(result: Partial<GlassReading> & { error?: string; errors?: s
       }
     return sum.map((value) => value / count)
   }
-  /** The correlation of what `near` differs from `far` at the pixels of `pairs` (each read by `read`: an image's
-   *  channels, or the front layer's traced radiance), with what `then` differs from `now` at the pixel each one's ray meets. */
-  const follows = (
+  /** What `near` differs from `far` at the pixels of `pairs` (each read by `read`: an image's channels, or the front layer's traced
+   *  radiance), beside what `then` differs from `now` at the pixel each one's ray meets. */
+  const changes = (
     pairs: [number, number][],
     [near, far]: [number[], number[]],
     [then, now]: [number[], number[]],
     read: (values: number[], p: number) => number[] = pixel,
-  ) => {
+  ): Changes => {
     const here: number[] = [],
       there: number[] = []
     for (const [p, h] of pairs) {
@@ -167,42 +154,131 @@ function checkGlass(result: Partial<GlassReading> & { error?: string; errors?: s
         there.push(c[k] - d[k])
       }
     }
-    return correlate(here, there)
+    return { here, there }
   }
-  // The same scene with B's pane another colour, then with B's base another: what A shows of each
-  // changes as each changes where A's ray meets it.
-  const pane = follows(seesPane, [images.full, images.tinted], [images.full, images.tinted])
-  const base = follows(seesBase, [images.full, images.rebased], [images.full, images.rebased])
-  // B alone: what a pixel shows is what lies behind it and what its ray meets — the floor and the
-  // bases, which lie in the image where the ray lands: any streak of its own pixels breaks the fit.
+  return { pixel, changes }
+}
+type Readers = ReturnType<typeof readersOf>
+
+/**
+ * B alone: what a pixel shows is what lies behind it and what its ray meets — the floor and the bases, which lie in the image where
+ * the ray lands: any streak of its own pixels breaks the fit. The least share of a channel's variance the fit explains (`fit`), and
+ * the least the noise of B alone's two opens leaves (`ceiling`).
+ */
+function aloneFit({ images, seesFloor }: GlassReading, { pixel }: Readers) {
   const channels = [0, 1, 2].map((k) => {
     const shown: number[] = [],
       behind: number[] = [],
-      met: number[] = []
+      met: number[] = [],
+      noise: number[] = []
     for (const [p, h] of seesFloor) {
-      shown.push(pixel(images.alone, p)[k])
+      const value = pixel(images.alone, p)[k]
+      shown.push(value)
       behind.push(pixel(images.bare, p)[k])
       met.push(pixel(images.alone, h, SOFT)[k])
+      noise.push((value - pixel(images.aloneAgain, p)[k]) * Math.SQRT1_2) // one open's (`once`)
     }
-    return explained(shown, behind, met)
+    return { fit: explained(shown, behind, met), ceiling: kept(variance(shown), variance(noise)) }
   })
-  const alone = minOf(channels)
+  return { fit: minOf(channels.map((c) => c.fit)), ceiling: minOf(channels.map((c) => c.ceiling)) }
+}
+
+/**
+ * Where a pane's reflection is lost, read in the front layer (`glassTraced.ts`), null where the engine made none: of A's
+ * pixels that see B (the full scene) and of B's that see the floor (B alone), the share the front pass wrote as a surface
+ * that reflects (`reflecting`, the physical model's flag) and the share the trace answered with light (`answered`); whether
+ * the trace's radiance at A follows B's pane and base (`pane`, `base`) and B's follows what its ray meets (`alone`), as the
+ * image's own readings do, each against its noise (`againstNoise`). The first reading far from one names the stage:
+ *  - `reflecting` near 0: the front pass never wrote the pane as reflecting (`fsFront`, `blend/frontStageWgsl.ts`);
+ *  - `answered` near 0: the trace left the front surface untraced (`frame.front`, its tiles, `trace/trace.ts`);
+ *  - `pane`, `base` or `alone` r near 0: the rays do not meet what they must (the march, its refusals, the scene stage);
+ *  - those high, the image's near 0: the pane's fragment does not read the trace (`forwardFront`, `forward.ts`).
+ */
+function frontReading(reading: GlassReading, changes: Readers['changes']) {
+  const { front, images, seesPane, seesBase, seesFloor } = reading
+  const { full, glowing, rebased, alone, again, aloneAgain } = front ?? {}
+  if (!full || !glowing || !rebased || !alone || !again || !aloneAgain) return null
+  const share = (pairs: [number, number][], test: (p: number) => boolean) =>
+    pairs.filter(([p]) => test(p)).length / Math.max(pairs.length, 1)
+  const reflects = (f: FrontReading) => (p: number) =>
+    (f.flags[p] & SURFACE_MODEL_MASK) === MODEL_FLAG.physical
+  const lit = (f: FrontReading) => (p: number) => maxOf(tracedAt(f.rgb, p)) > 0
+  const sees = [...seesPane, ...seesBase]
+  // The traced radiance at A against the image, both between the full scene and `other` (`traced`, `image`).
+  const between = (pairs: [number, number][], traced: FrontReading, image: number[]) =>
+    changes(pairs, [full.rgb, traced.rgb], [images.full, image], tracedAt)
+  // B's traced radiance against the image where its ray meets the floor: each read less nothing, its noise one open's.
+  const none = (values: number[]) => values.map(() => 0)
+  const aloneOf = (other: number[], image: number[]) =>
+    changes(seesFloor, [alone.rgb, other], [images.alone, image], tracedAt)
+  const base = againstNoise(
+    between(seesBase, rebased, images.rebased),
+    between(seesBase, again, images.again),
+  )
+  return {
+    sizes: full.sizes,
+    reflecting: [share(sees, reflects(full)), share(seesFloor, reflects(alone))],
+    answered: [share(sees, lit(full)), share(seesFloor, lit(alone))],
+    pane: againstNoise(
+      between(seesPane, glowing, images.glowing),
+      between(seesPane, again, images.again),
+      base.gain,
+    ),
+    base,
+    alone: againstNoise(
+      aloneOf(none(alone.rgb), none(images.alone)),
+      once(aloneOf(aloneAgain.rgb, images.aloneAgain)),
+    ),
+  }
+}
+
+/** The kinds of transparent surface the one chain meets: each is a pane the others reflect. */
+const KINDS: GlassKind[] = ['blend', 'transmission', 'water']
+
+/** The reading of one kind's page, checked: every image held, then the three claims above, each after its noise. */
+function checkGlass(result: Partial<GlassReading> & { error?: string; errors?: string[] }) {
+  assert.equal(result.error, undefined, result.error)
+  assert.deepEqual(result.errors, [])
+  assert.deepEqual(result.held, [true, true, true, true, true, true, true], 'every image is held')
+  // With no error, the page filled every field.
+  const reading = result as GlassReading
+  const readers = readersOf(reading.size)
+  const { images, seesPane, seesBase, seesFloor, behindPane } = reading
+  // The same scene with B's pane glowing, then with B's base another colour: what A shows of each changes as each changes where
+  // A's ray meets it; the noise of each, the same reading between the scene and itself opened again.
+  const between = (pairs: [number, number][], other: number[]) =>
+    readers.changes(pairs, [images.full, other], [images.full, other])
+  const base = againstNoise(between(seesBase, images.rebased), between(seesBase, images.again))
+  const pane = againstNoise(
+    between(seesPane, images.glowing),
+    between(seesPane, images.again),
+    base.gain,
+  )
+  const alone = aloneFit(reading, readers)
   console.log(
     JSON.stringify({
       pane: [seesPane.length, pane],
       base: [seesBase.length, base],
       alone: [seesFloor.length, alone],
-      front: frontReading(result as GlassReading, follows),
+      front: frontReading(reading, readers.changes),
     }),
   )
   assert.ok(seesPane.length > 300 && seesBase.length > 100 && seesFloor.length > 100)
   assert.ok(pane.mean > 1 && base.mean > 1, `B changes what A shows: ${pane.mean}, ${base.mean}`)
-  assert.ok(pane.r > 0.9, `A follows B's pane as composited: ${pane.r}`)
-  assert.ok(base.r > 0.9, `A follows B's base as composited: ${base.r}`)
-  assert.ok(alone > 0.9, `B alone shows what lies behind it and what its ray meets: ${alone}`)
+  // Each claim after its scene: a change the noise of two opens would hide proves nothing, either way. The base's first, whose
+  // gain the pane's scene is read at.
+  const claims = [
+    ['base', base.ceiling, base.r, "A follows B's base as composited"],
+    ['pane', pane.ceiling, pane.r, "A follows B's pane as composited"],
+    ['alone', alone.ceiling, alone.fit, 'B alone shows what lies behind it and what its ray meets'],
+  ] as const
+  for (const [name, ceiling, value, claim] of claims) {
+    assert.ok(ceiling > FOLLOWS, `the ${name}'s scene stands above its noise: ${ceiling} at most`)
+    assert.ok(value > FOLLOWS, `${claim}: ${value} of ${ceiling}`)
+  }
   // B's base behind B's pane: drawn, green over the grey floor.
   const green = behindPane.filter((p) => {
-    const [r, g, b] = pixel(images.full, p)
+    const [r, g, b] = readers.pixel(images.full, p)
     return g > r + 20 && g > b + 20
   })
   assert.ok(behindPane.length > 100)
