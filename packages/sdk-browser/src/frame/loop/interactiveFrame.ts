@@ -25,11 +25,10 @@ function measureWebgpuFrame(rt: WebgpuPagesRuntime) {
 /**
  * Whether the engine holds the interactive loop's frame that began, drawing nothing: while a capture
  * of its own draws aside — a sky light's captured scene, a reflection capture (`captureHdrViews`) —,
- * whose images an image of the loop would interleave with and find refused
- * (`SURFACE_CAPTURE_BUSY`), the loop asking its next frame and drawing again once the capture gave
- * the view back, as the reference's captures run between frames and stop none; and while the
- * display is measured (`measureWebgpuFrame`). Only the loop's frames: an explicit render is refused
- * during a capture, by name.
+ * whose images an image of the loop would interleave with, the loop asking its next frame and
+ * drawing again once the capture gave the view back, as the reference's captures run between frames
+ * and stop none; and while the display is measured (`measureWebgpuFrame`). Only the loop's frames:
+ * an explicit render meanwhile draws nothing and is owed, never refused (`captureDrawing`).
  */
 export const holdsWebgpuFrame = (rt: WebgpuPagesRuntime) =>
   rt.capture.capturing || measureWebgpuFrame(rt)
