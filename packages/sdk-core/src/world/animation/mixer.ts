@@ -41,7 +41,7 @@ import {
   told,
   walksClip,
 } from './mixerLog.ts'
-import { drop, flush, hold } from './actionTell.ts'
+import { drop, easeTold, flush, hold } from './actionTell.ts'
 import { Vector3 } from '../math/vector3.ts'
 import { Quaternion } from '../math/quaternion.ts'
 
@@ -69,7 +69,7 @@ function dropPlaying(mixer: Mixer) {
 
 /** The mixers `advanceMixers` walks this frame, copied first — an update may stop its own mixer —:
  *  the first `walked` of them, the slots past them kept, emptied — a list's length set back gives
- *  its room up, which the next frame would make again. */
+ *  its room up, which the next frame would make again. `walked` is 0 while no walk is under way. */
 const advancing: (Mixer | undefined)[] = []
 let walked = 0
 
@@ -647,7 +647,11 @@ export class Mixer {
    *  Whether a clock, a fade or a driver still moves: a mixer whose actions all stand still asks
    *  no frame. */
   update(seconds: number): boolean {
-    return stepMixer(this, seconds, false)
+    const moving = stepMixer(this, seconds, false)
+    // A page's own update ends a frame of the listeners' calls; inside a world's walk
+    // (`advanceMixers`), the walk ends one, however many mixers it updates.
+    if (walked === 0) easeTold()
+    return moving
   }
   /**
    * Poses every playing action at `time` on the mixer's own timeline — its clip read at
@@ -883,7 +887,11 @@ export function advanceMixers(scene: Object3D, seconds: number) {
     // Its slots emptied — a mixer let go is not held there — and kept for the next frame.
     advancing.fill(undefined, from, walked)
     walked = from
-    if (outer) holdWalk(false)
+    if (outer) {
+      holdWalk(false)
+      // Ends one frame of the listeners' calls, however many dispatches its updates made.
+      easeTold()
+    }
   }
   return active
 }

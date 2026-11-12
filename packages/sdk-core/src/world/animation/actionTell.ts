@@ -29,29 +29,34 @@ export function flush(from: number) {
   if (!holding) dispatch(from)
 }
 
-/** The slots `told` keeps however few its dispatches hold: room for 4 096 calls. */
+/** The slots `told` keeps however few its frames hold: room for 4 096 calls. */
 const KEPT = 3 * 4096
 
-/** How much of the most slots the dispatches held (`told.held`) the next one still counts: eased
- *  by a thousandth a dispatch, so that the room the dispatches of each frame need is kept from
- *  frame to frame, and a burst's — a move of many laps — is given back some thousand dispatches
- *  after it. */
+/** How much of the most slots the frames held (`told.held`) the next frame still counts: eased by
+ *  a thousandth a frame (`easeTold`), not a dispatch — a world's frame makes one for each mixer it
+ *  updates —, so that the room each frame needs is kept from frame to frame, and a burst's — a
+ *  move of many laps — is given back some thousand frames after it. */
 const EASE = 0.999
 
 /** Drops what `told` holds from `from` on, untold, its slots kept emptied: the end of a dispatch,
  *  and of an update a throw ended (`writeRich`), whose calls go with it as a dispatch's past the
- *  listener that threw do. Once nothing is held, the room past four times what the dispatches held
- *  lately (`EASE`) is given back down to twice that, `KEPT` at least: a frame that holds as much as
- *  the last makes nothing. */
+ *  listener that threw do. The most slots this frame held (`told.held`) counts what it drops. */
 export function drop(from: number) {
-  const { calls } = told
-  calls.fill(null, from, told.count)
-  if (from === 0) {
-    told.held = Math.max(told.count, told.held * EASE)
-    if (calls.length > KEPT && calls.length > 4 * told.held)
-      calls.length = Math.max(KEPT, 2 * Math.ceil(told.held))
-  }
+  told.calls.fill(null, from, told.count)
+  told.held = Math.max(told.held, told.count)
   told.count = from
+}
+
+/** Ends a frame of the listeners' calls: a world's walk of its mixers (`advanceMixers`), or a
+ *  page's own update outside one (`Mixer.update`). Once nothing is held, the room past four times
+ *  the most the frames held lately (`told.held`) is given back down to twice that, `KEPT` at
+ *  least: a frame that holds as much as the last makes nothing. That most then counts a thousandth
+ *  less (`EASE`). */
+export function easeTold() {
+  const { calls } = told
+  if (told.count === 0 && calls.length > KEPT && calls.length > 4 * told.held)
+    calls.length = Math.max(KEPT, 2 * Math.ceil(told.held))
+  told.held *= EASE
 }
 
 /**
