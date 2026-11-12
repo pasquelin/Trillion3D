@@ -3,7 +3,8 @@
  * the session reads by rank — the cut's roots, the packed catalogue, the per-page cluster arrays, the
  * placement worlds and records, the temporal pass's previous poses, the shadow mobility, the root
  * boxes —, the cut made over them replaces the running one — or the running one took them in
- * place —, and the new placement rows follow their owner's writes.
+ * place —, a generation a class move brought replaces the one its rows drew
+ * (`append/classMoveSettle.ts`), and the new placement rows follow their owner's writes.
  */
 import { blendedPagesOf } from '../frame/prepare/layout.ts'
 import { postPackedBases } from '../geometry/selection/placements.ts'
@@ -24,6 +25,7 @@ import { announceGrowth, replayMoves, type GrownRoots } from './growth/growthAnn
 import { joinDeformation, placeDeformation } from '../deformation/growth.ts'
 import { followPlacementMobility } from '../frame/render/followMobility.ts'
 import { replayRewrites } from '../frame/render/movedGeometry.ts'
+import { landedClassMoves, settleClassMoves } from './append/classMoveSettle.ts'
 
 /**
  * The roots that joined since the last image join the cut, between two images: a cut made beside
@@ -65,6 +67,8 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
   const added = growth.roots.splice(0),
     first = packedPages.length,
     firstRank = selectionRoots.length
+  // A class move's generation among them replaces the one its rows draw, read before they join.
+  const landed = landedClassMoves(rt, added)
   joinRoots(rt, added)
   for (const root of added) layout.blendedPageCount += blendedPagesOf(root)
   clusters.addPages(first)
@@ -88,6 +92,8 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
   // A world DAG among them is the session's (`append/webgpuAppendWorld.ts`): the roots its held cells add
   // follow the cells, as at the open.
   if (added.some(isWorldRoot)) coverHeldRoots(rt, rt.services.residencySets)
+  // The generations they replace leave in this very step, before any row follows again.
+  if (landed) settleClassMoves(rt, landed, added, firstRank)
   // The new rows as their owner wrote them meanwhile: parked or taken, posed, casting or not.
   for (const root of added)
     if (root.placement)

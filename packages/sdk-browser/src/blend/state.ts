@@ -46,6 +46,9 @@ export type BlendGpuItem = {
   /** True while the host hides the source mesh or one of its ancestors: skipped as a parked
    *  row's item is (`placement/hidden.ts`). */
   hidden?: boolean
+  /** True on the item of a generation a class move replaced: skipped for good, whatever its row
+   *  says (`placement/append/classMoveSettle.ts`). */
+  retired?: boolean
   drawSource?: DrawSource
   sourceGeometry: Geometry
   /** Its local box, six bounds flat: what its pages lie in (`BlendCopy.localBox`), read

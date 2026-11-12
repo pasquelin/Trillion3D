@@ -1,0 +1,115 @@
+// What the proofs of a class move share (`classMove.ts`): a session opened on nothing, on the mock
+// device, that sources placed by rows join as a world's do; a write of their surfaces' mode as the
+// material API writes it, asked of the refusal first; the images drawn until every move landed; and
+// a census of what the session draws and holds.
+import assert from 'node:assert/strict'
+import * as G from '../../scene/host/graph/graph.fixture.ts'
+import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
+import { camera, quadScene } from '../../frame/backend/testScenes.fixture.ts'
+import { QUAD_MANIFEST, triangleGeometry } from '../../session/engine/pagesEngineScenes.fixture.ts'
+import { renderWebgpuPages } from '../../frame/render/render.ts'
+import { flushWebgpuPages } from '../../frame/render/flush.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { createPlacementRows } from '../rows/rows.ts'
+import { drawSourceOf, type DrawSource } from '../../geometry/selection/drawSource.ts'
+import type { PageSurface } from '../../geometry/pages/surface.ts'
+import { rootBlends } from '../../geometry/selection/collectBlend.ts'
+import { addWebgpuPlacements } from './webgpuAppend.ts'
+import { primitive } from './appendSession.fixture.ts'
+import { pendingClassMoves } from './classMoves.ts'
+import { notDrawn } from '../hidden.ts'
+import { write } from '../../api/materialValues.ts'
+import { alphaModeOf, type AlphaMode } from '../../../../sdk-core/src/contracts/material.ts'
+import {
+  refreshWebgpuMaterials,
+  webgpuMaterialClassRefusal,
+} from '../../frame/io/refreshMaterials.ts'
+
+/** A source of one triangle wearing `surface`, drawn by one live row, at mesh rank 7. */
+export function rowSource(surface: PageSurface) {
+  const rows = createPlacementRows(1)
+  rows.matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  rows.live[0] = 1
+  return drawSourceOf(G.mesh(triangleGeometry(), surface), {
+    meshes: 7,
+    primitives: 0,
+    placements: rows,
+  })
+}
+
+/** An opaque green surface, or one blended at `opacity`. */
+export const surfaceOf = (opacity?: number) =>
+  G.basicSurface({
+    color: 0x00ff00,
+    side: G.DOUBLE_SIDE,
+    ...(opacity === undefined ? {} : { transparent: true, opacity }),
+  })
+
+/** Images drawn, each entry joining what landed, until `done` holds or `most` were drawn. */
+export async function imagesUntil(rt: WebgpuPagesRuntime, done: () => boolean, most = 40) {
+  for (let image = 0; image < most && !done(); image++) {
+    renderWebgpuPages(rt, camera())
+    await rt.growth?.making
+    await flushWebgpuPages(rt)
+  }
+  assert.ok(done(), 'what the session was handed landed')
+}
+
+/** No move in flight, no root waiting to join. */
+export const still = (rt: WebgpuPagesRuntime) =>
+  !pendingClassMoves(rt)?.size && !rt.growth?.roots.length && !rt.growth?.copies.length
+
+/** A session opened on nothing that `sources` joined, each drawn by its row. One primitive for
+ *  them all, as one resource's batches share one. */
+export async function movingSession(sources: readonly DrawSource[]) {
+  const { rt, events } = await drawnQuad({ maxResidentPages: 64 }, {
+    ...quadScene(),
+    source: new Group(),
+    pages: [],
+    metadata: { ...QUAD_MANIFEST, primitives: [] },
+    indices: new Map([['held', new Uint32Array([0, 1, 2])]]),
+    associations: new Map(),
+    draws: [],
+  } as unknown as ReturnType<typeof quadScene>)
+  const drawn = primitive(7, 'held')
+  for (const source of sources)
+    assert.equal(await addWebgpuPlacements(rt, source, drawn), undefined, 'joined')
+  await imagesUntil(rt, () => rt.layout.selectionRoots.length === sources.length && still(rt))
+  return { rt, events }
+}
+
+/** `mode` written on `surfaces` as the material API writes it (`../../api/materialApi.ts`):
+ *  the session's refusal asked first, nothing written when it refuses; else written, and the
+ *  session told. The refusal, if any. */
+export function writeMode(
+  rt: WebgpuPagesRuntime,
+  surfaces: readonly PageSurface[],
+  mode: AlphaMode,
+  opacity = 1,
+) {
+  const alpha = { surfaces, from: alphaModeOf(surfaces[0]), to: mode }
+  const refused = webgpuMaterialClassRefusal(rt, alpha)
+  if (refused) return refused
+  for (const surface of surfaces) write(surface, { alphaMode: mode, opacity }, mode)
+  refreshWebgpuMaterials(rt, true, alpha)
+  return undefined
+}
+
+/** What the session draws and holds: its live roots, those drawn blended, those a move retired,
+ *  the blend items drawn, the records, the transparent table's entries, the copies held by view,
+ *  and the moves in flight. */
+export function census(rt: WebgpuPagesRuntime) {
+  const roots = rt.layout.selectionRoots,
+    live = roots.filter((root) => !root.retired)
+  return {
+    live: live.length,
+    blended: live.filter(rootBlends).length,
+    retired: roots.length - live.length,
+    items: rt.blendState.blendGpu.filter((item) => !notDrawn(item)).length,
+    records: rt.setup.allPages.length,
+    entries: rt.blendState.table?.length ?? 0,
+    copies: rt.setup.pagedBlendCopies.size,
+    moves: pendingClassMoves(rt)?.size ?? 0,
+  }
+}

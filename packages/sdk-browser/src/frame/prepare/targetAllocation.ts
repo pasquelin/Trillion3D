@@ -34,9 +34,10 @@ const DISPLAY_BYTES = texelBytesOf(DISPLAY_FORMAT)
 
 /**
  * Whether the scene has blends — transmissive ones included —, which the front pass draws into the transparents'
- * front layer (`createFrontLayer`'s `blends`): laid out when the session opens, none enters or leaves it
- * (`webgpuMaterialClassRefusal`). Any other scene keeps a texel of its target and nothing else, and
- * draws what it drew before.
+ * front layer (`createFrontLayer`'s `blends`): laid out when the session opens, or granted to the first
+ * copies a session gains — a blended source that joins, a drawable moved into the blended pass —
+ * (`frontGranted`, `../../blend/growth.ts`), and kept then. Any other scene keeps a texel of its target
+ * and nothing else, and draws what it drew before.
  */
 export const sceneBlends = (rt: Pick<WebgpuPagesRuntime, 'blendState'>) =>
   rt.blendState.blendGpu.length > 0 || !!rt.blendState.frontGranted

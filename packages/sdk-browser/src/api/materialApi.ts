@@ -31,7 +31,7 @@ type Inputs = {
   onDispose?: (release: () => void) => void
 }
 
-/** The engine refuses by name a class `alpha` moves to that it lays out at open. */
+/** The engine refuses by name a class `alpha` moves to that its drawables cannot join. */
 function refuseClass(engine: Engine, id: string, alpha: AlphaChange) {
   const why = engine.materialClassRefusal(alpha)
   if (why)
@@ -184,8 +184,10 @@ function assignMaterial(writes: Writes, primitive: string, id: string) {
  * it writes every surface the scene built from that entry — one per geometry variant — in place,
  * and the engine reads them again at the next frame (`refreshMaterials`), no second upload path
  * and no new GPU memory. Moved to another draw class, opaque, masked or blended, its drawables go
- * where the open would put them (#846); an engine that lays that class out at open refuses it by
- * name (`MATERIAL_CLASS_CHANGE`), before any write. A page creates materials too (#847), each a
+ * where the open would put them (#846): into or out of the blended pass, they join the session
+ * again in their new class, drawn in the old one until they have; an engine they cannot join —
+ * a drawable no rows place, a blend pass the session was refused — refuses it by name
+ * (`MATERIAL_CLASS_CHANGE`), before any write. A page creates materials too (#847), each a
  * host surface of its own, set and read as a scene material is, that a drawable is given to wear
  * (`assignMaterial`).
  */

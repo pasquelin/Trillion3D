@@ -14,7 +14,8 @@
  * geometries, the stage's code loaded when the session had none (`deformation/growth.ts`). The
  * coplanar layers its pages stack are granted the slots of their own
  * (`frame/prepare/layerGrowth.ts`). Refused, by name, where the catalogue, the pool or the
- * pass cannot hold it (`catalogueRefusal`, `blendRefusal`).
+ * pass cannot hold it (`catalogueRefusal`, `blendRefusal`). The same join takes a source the
+ * session draws again, in the class a material moved it to (`joinWebgpuSource`, `classMove.ts`).
  */
 import { REQUEST_PRIORITY_MIN } from '../../geometry/dag/request/request.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
@@ -64,20 +65,39 @@ export async function appendSurfaceTextures(rt: WebgpuPagesRuntime, surface: Pag
  *  join answer `CLOSED`, the one value a join reports a close by (`refusalOf`), never a throw. */
 export const closed = (rt: WebgpuPagesRuntime) => rt.signal.aborted || shut(rt)
 
+/** What a join answers for a source no rows place: its roots are one per row. */
+export const NO_ROWS = 'a source drawn by no rows'
+
+/** What the join of a class move answers once a later write overtook it, or its source left,
+ *  before the catalogue took its pages: nothing of it joined (`classMove.ts`). */
+export const LET_GO = 'a later write overtook the class move before it joined'
+
+/** What a class move hands the join of its source's new generation (`classMove.ts`): whether a
+ *  later write overtook it — asked after each wait until the catalogue takes its pages —, and what
+ *  the join collected, once it did. */
+type JoinWatch = {
+  overtaken(): boolean
+  collected(into: Collected, copies: readonly BlendCopy[]): void
+}
+
 /**
  * The end of every join, once nothing refused what `into` collected: the catalogue ranks its pages
  * (`growCatalogue`), the pool is laid out for them, the cover holds what an open's would and loads
  * it, and its roots wait beside those a growth brings, `copies` with them (`joinGrownRoots`), in a
- * cut's room. `undefined` once they wait, else the refusal by name.
+ * cut's room. `undefined` once they wait, else the refusal by name; `LET_GO` where `overtaken`
+ * says, while its programs compiled, that a later write overtook it.
  */
 export async function joinCatalogued(
   rt: WebgpuPagesRuntime,
   into: Collected,
   copies: readonly BlendCopy[],
+  overtaken?: () => boolean,
 ) {
   // The object enters the scene once the pipelines of its classes are compiled, the image's and the cards' (`classGate.ts`): none of the tables knows it before.
   await objectClassesCompiled(rt, into.allPages)
   if (closed(rt)) return CLOSED
+  // The last wait before the catalogue takes its pages: from here on, it lands.
+  if (overtaken?.()) return LET_GO
   const { grown, cover } = growCatalogue(rt, into)
   if (!(await growWebgpuPagePool(rt, grown))) return 'the device refused the size of the page pool'
   if (closed(rt)) return CLOSED
@@ -110,45 +130,65 @@ export async function addWebgpuPlacements(
 ): Promise<string | undefined> {
   const { gpu, setup, context } = rt
   if (shut(rt) || !gpu.device) return CLOSED
-  if (!source.rows) return 'a source drawn by no rows'
-  const { collector } = setup
+  if (!source.rows) return NO_ROWS
   // The primitive the session holds under the source's ranks is the one the source draws: the
   // manifest's entry shares its pages. One it does not hold joins the manifest.
   const ranks = { meshes: source.mesh, primitives: source.primitives }
-  const held = collector.primitiveOf(ranks)
+  const held = setup.collector.primitiveOf(ranks)
   if (held && held.pages !== primitive.pages)
     return 'a primitive of the same ranks drawn from other pages'
-  const surface = sourceSurface(source)
-  const blend = pagesBlend(primitive, surface) && blendRefusal(rt)
+  const blend = pagesBlend(primitive, sourceSurface(source)) && blendRefusal(rt)
   if (blend) return blend
   if (!held) {
     // Pushed on the manifest array the collector's finder indexes: found at its next look.
     context.metadata.primitives.push(primitive)
     context.admitPages?.(primitivePages(primitive))
   }
-  await appendSurfaceTextures(rt, surface)
-  if (closed(rt)) return CLOSED
-  const into = collectedSink()
-  collector.add(source, into)
-  const full = catalogueRefusal(rt, into.allPages)
-  if (full) return full
-  // The coplanar layers its pages stack, which the session draws in sets of slots of their own.
-  if (!(await grantDepthLayers(rt, gpu.device, into.allPages)))
-    return 'the device refused the slots of its coplanar layers'
-  if (closed(rt)) return CLOSED
-  // The copies it draws blended or transmissive, ordered as the open orders them.
-  const copies = pagedBlendCopiesOf(into.roots, setup.pagedBlendCopies).sort(byRenderOrder)
-  if (!(await prepareBlendGrowth(rt, gpu.device, copies, into.allPages)))
-    return 'the device refused the transparent pass'
-  if (closed(rt)) return CLOSED
-  // The deformation stage, and the float geometries its pages read, for what moves or is rewritten.
-  if (!(await prepareDeformationGrowth(rt, gpu.device, into.roots, into.allPages)))
-    return 'the deformation stage or the float pool was refused'
-  if (closed(rt)) return CLOSED
-  const refused = await joinCatalogued(rt, into, copies)
+  const refused = await joinWebgpuSource(rt, gpu.device, source)
   // Among what the session draws: its materials are in the scene's table from now on.
   if (!refused) context.draws.push(source)
   return refused
+}
+
+/**
+ * `source`'s records — at its rows, in the surface it wears now — join the session on `device`,
+ * whose manifest holds its primitive: its surface's textures into the atlas, its records collected,
+ * ranked and laid out, its copies, the programs of its classes and its deformation made before its
+ * roots wait to join (`joinCatalogued`). The join of a source that comes (`addWebgpuPlacements`),
+ * and of a new generation of one the session draws, in the class a material moved it to
+ * (`classMove.ts`), whose `watch` hears what it collected and lets it go, before the catalogue
+ * takes it, once a later write overtook it (`LET_GO`).
+ */
+export async function joinWebgpuSource(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  source: DrawSource,
+  watch?: JoinWatch,
+) {
+  const { setup } = rt
+  const ended = () => (closed(rt) ? CLOSED : watch?.overtaken() ? LET_GO : undefined)
+  await appendSurfaceTextures(rt, sourceSurface(source))
+  let end = ended()
+  if (end) return end
+  const into = collectedSink()
+  setup.collector.add(source, into)
+  const full = catalogueRefusal(rt, into.allPages)
+  if (full) return full
+  // The coplanar layers its pages stack, which the session draws in sets of slots of their own.
+  if (!(await grantDepthLayers(rt, device, into.allPages)))
+    return 'the device refused the slots of its coplanar layers'
+  if ((end = ended())) return end
+  // The copies it draws blended or transmissive, ordered as the open orders them.
+  const copies = pagedBlendCopiesOf(into.roots, setup.pagedBlendCopies).sort(byRenderOrder)
+  watch?.collected(into, copies)
+  if (!(await prepareBlendGrowth(rt, device, copies, into.allPages)))
+    return 'the device refused the transparent pass'
+  if ((end = ended())) return end
+  // The deformation stage, and the float geometries its pages read, for what moves or is rewritten.
+  if (!(await prepareDeformationGrowth(rt, device, into.roots, into.allPages)))
+    return 'the deformation stage or the float pool was refused'
+  if ((end = ended())) return end
+  return joinCatalogued(rt, into, copies, watch && (() => watch.overtaken()))
 }
 
 /** A model's manifest was read for a world whose session runs: what its content will need is asked
