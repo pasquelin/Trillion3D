@@ -43,12 +43,13 @@ const trackPage = async () =>
   )) as typeof import('./rasterTrackPage.ts')
 
 /** What world `k` drew: the pixels its software raster won, its hardware raster's distinct identifiers, the cut its held image
- *  shows, its rewrites and the passes that set its seed. */
+ *  shows and what decided it (`restTerms.ts`), its rewrites and the passes that set its seed. */
 const drawn = (reading: RasterReading, k: number) => ({
   world: NAMES[k],
   softwarePixels: softwarePixels(reading),
   distinctHardwareIds: distinct(reading.ids),
   cut: reading.cut,
+  rest: reading.rest,
   rewritten: reading.rewritten,
   seeds: reading.seeds,
 })
