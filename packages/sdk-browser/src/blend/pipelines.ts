@@ -27,7 +27,12 @@ import {
   variantOfBlend,
   waterRank,
 } from './plan/planCull.ts'
-import { blendLayoutsFor, holdsShadowEdges, type blendGroupLayouts } from './groupLayouts.ts'
+import {
+  blendLayoutEntriesOf,
+  blendLayoutsFor,
+  holdsShadowEdges,
+  type blendGroupLayouts,
+} from './groupLayouts.ts'
 import { BLEND_SHADOW_EDGES_BINDING } from '../gpu/bind/bindLayout.ts'
 import { foldsDepth, type ObjectShadowAtlasRead } from '../gpu/core/objectShadowRead.ts'
 import { createRoutedPipelines } from './routedPipelines.ts'
@@ -57,7 +62,7 @@ import { createOitPipelines } from './oit/oitPipelines.ts'
 import { oitProgramsWanted } from './oit/oitResources.ts'
 import { createSkyFacePipelines } from './skyFace.ts'
 import { waterWgsl } from './water/waterStageWgsl.ts'
-import { createWaterPipelines } from './water/waterPipelines.ts'
+import { createWaterPipelines, waterDrawable } from './water/waterPipelines.ts'
 import { createForwardVariants, type ForwardLit } from '../lighting/deferred/forwardVariants.ts'
 import { variantLabel, type ContractKey } from '../lighting/deferred/contractCuts.ts'
 import { graphProgramsOf } from './graphWgsl.ts'
@@ -347,6 +352,18 @@ type BlendProgramBase = Pick<
   | 'programs'
 >
 
+/** Whether the programs of `base` draw single-layer water: a surface of `items` is water and the device holds the water's passes,
+ *  counted over the blend layout the programs are made on before any is made (`waterDrawable`); else the rest is drawn without it. */
+function waterOfPrograms(
+  base: BlendProgramBase,
+  items: readonly BlendedSurface[],
+  world: BlendVariant,
+) {
+  if (!items.some((item) => item.surface.water === true)) return false
+  const blend = blendLayoutEntriesOf(base.layout)
+  return !blend || waterDrawable(base.device, blend, world.exclusion)
+}
+
 /** The setup every program of a pass is compiled with, from the pass's `base`, its `items` and
  *  its `options`. */
 function blendProgramSetup(
@@ -375,7 +392,7 @@ function blendProgramSetup(
     reach: reachOf(items, base.responsive, base.variant),
     graphs,
     oit: oitProgramsWanted(oit && !base.variant, base.device),
-    water: items.some((item) => item.surface.water === true),
+    water: waterOfPrograms(base, items, world),
     waterSeparate,
     world,
     offsets,

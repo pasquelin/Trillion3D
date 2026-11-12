@@ -12,7 +12,7 @@ import {
   sendTable,
   waterTableLayout,
 } from './waterExclusionTable.ts'
-import { waterGroup, waterTargetsOf, type WaterTargets } from './waterTargets.ts'
+import { waterShadeGroup, waterTargetsOf, type WaterTargets } from './waterTargets.ts'
 
 /** What an image holds of the exclusion volumes: the volumes of the worlds its water bodies belong to, and the ranks of the water items
  *  each node carries (`blendState.waterRanks`). */
@@ -63,8 +63,8 @@ const tables = new WeakMap<WaterTargets, WaterExclusionTable>()
 
 /**
  * The groups of the water for the variant with exclusion volumes: the table is packed from the volumes of the image's worlds, sent to
- * its texture when it was repacked (the texels that differ only: `sendTable`), and the groups name the texture's view. The shading group
- * is also the depth pass's.
+ * its texture when it was repacked (the texels that differ only: `sendTable`), and the groups name the texture's view: the shading's, and
+ * the table's alone, which the depth pass binds (the composite reads no table).
  */
 export function waterExclusionsOf(
   rt: WebgpuPagesRuntime,
@@ -85,8 +85,8 @@ export function waterExclusionsOf(
   const { view } = exclusion.records
   if (exclusion.view !== view) {
     exclusion.view = view
-    exclusion.shade = waterGroup(device, targets, false, view)
-    exclusion.composite = exclusion.table = undefined
+    exclusion.shade = waterShadeGroup(device, targets, view)
+    exclusion.table = undefined
   }
   return {
     table: (exclusion.table ??= device.createBindGroup({
@@ -95,7 +95,6 @@ export function waterExclusionsOf(
       entries: [{ binding: WATER_EXCLUSION_BINDING, resource: view }],
     })),
     shade: exclusion.shade!,
-    composite: (exclusion.composite ??= waterGroup(device, targets, true, view)),
   }
 }
 

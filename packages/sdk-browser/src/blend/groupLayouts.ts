@@ -27,6 +27,13 @@ const EDGE_LAYOUTS = new WeakSet<GPUBindGroupLayout>()
 export const holdsShadowEdges = (layout: GPUBindGroupLayout | undefined) =>
   !!layout && EDGE_LAYOUTS.has(layout)
 
+/** The entries each blend group layout was made of. */
+const LAYOUT_ENTRIES = new WeakMap<GPUBindGroupLayout, readonly GPUBindGroupLayoutEntry[]>()
+
+/** The entries the blend group layout `layout` was made of (`blendLayoutOf`): what a pass that binds part of the group keeps of them, and
+ *  what a stage over it is counted by before it is made (`../gpu/core/stageFit.ts`). None for a layout made elsewhere. */
+export const blendLayoutEntriesOf = (layout: GPUBindGroupLayout) => LAYOUT_ENTRIES.get(layout)
+
 /** The blend group's layout on `device`, with the rectangle lights' `pictures`, the object shadow `read` and the edge bounds `edges`. */
 function blendLayoutOf(
   device: GPUDevice,
@@ -35,9 +42,9 @@ function blendLayoutOf(
   edges: boolean,
 ) {
   const vertexTextures = grantsVertexTextures(device)
-  const layout = device.createBindGroupLayout({
-    entries: blendLayoutEntries(BLEND_VIEW_SIZE, vertexTextures, pictures, read, edges),
-  })
+  const entries = blendLayoutEntries(BLEND_VIEW_SIZE, vertexTextures, pictures, read, edges)
+  const layout = device.createBindGroupLayout({ entries })
+  LAYOUT_ENTRIES.set(layout, entries)
   if (edges) EDGE_LAYOUTS.add(layout)
   return layout
 }

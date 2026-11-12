@@ -4,7 +4,6 @@ import { probeExplorerCapabilities } from './capabilityProbe.ts'
 import { grantedGpuFeatures } from '../gpu/core/gpuCaps.ts'
 import { requestExplorerDevice } from './gpuDevice.ts'
 import type { ExplorerSession } from './session.ts'
-import { WEBGPU_REQUIRED_LIMITS } from './engine/common.ts'
 
 /** An adapter offering `offered`; its device grants exactly what was asked. */
 function adapterOffering(offered: string[], limits: Record<string, number> = {}) {
@@ -65,22 +64,17 @@ test("the device asks the adapter's own colour bytes per sample, above or at Web
   }
 })
 
-// Every stage binds at most WebGPU's guaranteed 16 sampled textures (`gpu/core/stageLimits.test.ts`):
-// the device asks no more, from an adapter that offers more as from one that offers the default.
-test("the device asks the sampled textures a stage binds: 26 where the adapter offers them (the blends read the rectangle lights' pictures, the forward programs reflect the scene, the sorted translucency collects depth and the blends read their object shadow), else its 16", async () => {
-  const need = WEBGPU_REQUIRED_LIMITS.maxSampledTexturesPerShaderStage
-  assert.equal(
-    need,
-    26,
-    "the guaranteed 16, the blends' pictures, the forward reflection's six, the sorted translucency's collect depth and the object shadow's two",
-  )
-  for (const offered of [48, 26, 23, 17, 16]) {
+// The stages past WebGPU's guaranteed 16 sampled textures are granted their optional readers by the device (`BLEND_TEXTURE_FEATURES`)
+// and the water's passes are counted against it (`blend/water/waterFit.test.ts`): the device asks all its adapter offers. An ask of 26
+// left a device of 48 short of the water's shading (29, 30 with an exclusion volume), which it refused and was lost with.
+test('the device asks every sampled texture a stage its adapter offers', async () => {
+  for (const offered of [48, 30, 26, 23, 17, 16]) {
     const { adapter, limitsAsked } = adapterOffering([], {
       maxSampledTexturesPerShaderStage: offered,
       maxTextureDimension2D: 16384,
     })
     await requestExplorerDevice(adapter, [])
-    assert.equal(limitsAsked[0].maxSampledTexturesPerShaderStage, Math.min(offered, 26))
+    assert.equal(limitsAsked[0].maxSampledTexturesPerShaderStage, offered)
     assert.equal(limitsAsked[0].maxTextureDimension2D, 16384, 'an uncapped limit: all offered')
   }
 })

@@ -84,7 +84,8 @@ test('every pipeline drawn over a layout holding the bounds fits the device that
       // water's and the front's cut stage in a world that holds an exclusion volume (`waterPipelines.ts`, `frontStage.ts`:
       // its table a texture, no storage buffer past the blend's), the sorted layers' collect (`oitPipelines.ts`).
       const after = [
-        [...reflectedGroups(device), waterGroupLayout(device, true)],
+        [...reflectedGroups(device), waterGroupLayout(device, 'shade', true)],
+        [...reflectedGroups(device), waterGroupLayout(device, 'composite')],
         [emptyLayout(device), waterTableLayout(device)],
         ...(sorts ? [[...reflectedGroups(device), oitLayouts(device).collect]] : []),
       ]

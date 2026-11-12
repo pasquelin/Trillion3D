@@ -5,7 +5,7 @@ import { blendTextureBudget } from './stageStorage.ts'
  * every read binds the packed table (one `rgba32uint` texture, the item table, the records and, where the atlas is not sampled, the atlas rectangles as
  * packed halves) in both stages of the blends, one sampled texture of the fragment stage; the native read binds the subjects' atlas (one 2D array of two
  * Fourier layers) besides, a second. The widest fragment stage (the display-filtered blends with the rectangle lights' pictures and the reflection group)
- * already binds twenty-three; the session asks for twenty-six where its adapter offers them, with the sorted translucency's depth texture
+ * already binds twenty-three, twenty-four with the sorted translucency's depth texture; the session asks all its adapter offers
  * (`WEBGPU_REQUIRED_LIMITS`). A device that grants one fewer reads the atlas from the packed table (a pass copies the subjects' rectangles into it, the same
  * texels, the filter done by hand); a device that grants none to spare (the sixteen WebGPU guarantees, the widest stage's own count) folds a second texture into
  * the packed table: the light profiles' atlas, which the blends then read from it (`'folded'`, the same texels and bilinear weights, one sampled texture freed for the table).
