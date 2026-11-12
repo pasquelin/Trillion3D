@@ -28,8 +28,10 @@ given back.
   reference holds `12` a fragment, `48`), plus a pool of `24` bytes a node that starts at one node for eight pixels (`3` bytes a pixel, so
   about `119` bytes a pixel, `247` MB at 1920 x 1080) and grows with the demand. They are two storage buffers (the slots are split between
   them so that each stays under the device's binding limit); the fragment stage must bind ten storage buffers (`maxStorageBuffersInFragmentStage`
-  where listed, else the shared limit). A device granting fewer, an image with display layers (`displayFilter`), or buffers that cannot be
-  allocated even split keeps drawing-order blending. A smaller drawing size of the layers (`translucencyScreenPercentage`) keeps the buffers.
+  where listed, else the shared limit), and sampled textures for the collect's depth beside the blends' own: WebGPU's sixteen are not
+  enough, unless the translucent object shadows fold that depth into their packed table (`translucentObjectShadows`). A device granting fewer,
+  at the open or when the switch is written, is asked nothing and says so once. So is an image with display layers (`displayFilter`), or
+  buffers that cannot be allocated even split: drawing-order blending is kept. A smaller drawing size of the layers (`translucencyScreenPercentage`) keeps the buffers.
 
 Differences from the reference (which sorts under a raster-ordered view WebGPU lacks):
 

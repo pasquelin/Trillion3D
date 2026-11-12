@@ -292,7 +292,7 @@ export async function createWebgpuBlendPipelines(
   const layouts = blendLayoutsFor(
     device,
     options.world?.objectShadow ?? false,
-    oitProgramsWanted(!!options.world?.oit, device),
+    oitProgramsWanted(!!options.world?.oit, device, options.world?.objectShadow),
   )
   const blendBindGroupLayout = sharedLayout ?? layouts.full
   // The transmissive stages exist for a scene that transmits, outside any diagnostic variant:
@@ -369,7 +369,7 @@ function blendProgramSetup(
     ...base,
     reach: reachOf(items, base.responsive, base.variant),
     graphs,
-    oit: oitProgramsWanted(!!world.oit && !base.variant, base.device),
+    oit: oitProgramsWanted(!!world.oit && !base.variant, base.device, world.objectShadow),
     water: items.some((item) => item.surface.water === true),
     waterSeparate,
     world,
