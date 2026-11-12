@@ -241,7 +241,10 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
 })
 
 /** The options of a kind of vehicle that it never reads, each with why. */
-export type VehicleUnreadOptions = Readonly<Partial<Record<keyof VehicleSpec, string>>>
+export type VehicleUnreadOptions = {
+  // Over the spec's own keys, never a `Record` of them: each keeps its comment in `VehicleSpec`.
+  readonly [K in keyof VehicleSpec]?: string
+}
 
 /**
  * The options each kind of vehicle never reads (`vehicleSettings.cpp`), and why: what a form leaves
@@ -249,23 +252,24 @@ export type VehicleUnreadOptions = Readonly<Partial<Record<keyof VehicleSpec, st
  * kind given one of its own refuses it by name (`RangeError` from `vehicle.*`), never made with the
  * option silently dropped.
  */
-export const VEHICLE_UNREAD_OPTIONS: Readonly<Record<keyof VehicleSpecs, VehicleUnreadOptions>> =
-  Object.freeze({
-    car: Object.freeze({
-      trackTurn: 'it has no tracks',
-      maxLean: 'it does not lean',
-    }),
-    motorcycle: Object.freeze({
-      drive: 'its rear wheel drives',
-      trackTurn: 'it has no tracks',
-      antiRoll: 'its two wheels are in line, on no shared axle',
-    }),
-    tracked: Object.freeze({
-      clutch: 'its engine drives its tracks',
-      drive: 'the rearmost wheel of each track drives',
-      turnRadius: 'it has no steered wheels, it steers by its tracks',
-      maxSteerAngle: 'it has no steered wheels, it steers by its tracks',
-      antiRoll: 'its wheels carry no anti-roll bars',
-      maxLean: 'it does not lean',
-    }),
-  })
+export const VEHICLE_UNREAD_OPTIONS: {
+  readonly [K in keyof VehicleSpecs]-?: VehicleUnreadOptions
+} = Object.freeze({
+  car: Object.freeze({
+    trackTurn: 'it has no tracks',
+    maxLean: 'it does not lean',
+  }),
+  motorcycle: Object.freeze({
+    drive: 'its rear wheel drives',
+    trackTurn: 'it has no tracks',
+    antiRoll: 'its two wheels are in line, on no shared axle',
+  }),
+  tracked: Object.freeze({
+    clutch: 'its engine drives its tracks',
+    drive: 'the rearmost wheel of each track drives',
+    turnRadius: 'it has no steered wheels, it steers by its tracks',
+    maxSteerAngle: 'it has no steered wheels, it steers by its tracks',
+    antiRoll: 'its wheels carry no anti-roll bars',
+    maxLean: 'it does not lean',
+  }),
+})
