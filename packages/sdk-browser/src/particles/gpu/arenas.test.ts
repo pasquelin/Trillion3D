@@ -1,33 +1,20 @@
 // Pools reshaped in their arenas (#1286, `arenas.ts`, `poolReshape.ts`): a pool grown past its room
 // takes another of its arena — or of another arena where its own cannot grow so far —, its newest
 // live particles carried there, every pool beside it stepped as it would be alone, bit for bit;
-// two pools reshaped in one image, one taking the room the other left, keep theirs; and a pool given
-// back leaves its member and its room to the next, which finds them cleared.
+// two pools reshaped in one image, one taking the room the other left, keep theirs; a pool given
+// back leaves its member and its room to the next, which finds them cleared, where a room no pool
+// held is left as its buffer was made; and a member given back is taken again lowest first.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
-import { STEP } from './stepLayout.ts'
 import { ARENA_HEAD_BYTES } from './stateWgsl.ts'
-import { PARTICLE_BYTES, slotAt } from './arena.ts'
-import {
-  busy,
-  instancesOf,
-  lastEntries,
-  placeOf,
-  world,
-  type World,
-} from './batchedWorld.fixture.ts'
+import { createArena, giveMember, PARTICLE_BYTES, slotAt, takeMember } from './arena.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { busy, instancesOf, placedOf, placeOf, world, type World } from './batchedWorld.fixture.ts'
 
-/** Where the last image's words step `pool`: its member and the first of its slots, read from the
- *  entry its seed and capacity name. */
-function placed({ gpu }: World, pool: ParticlePool) {
-  const uints = lastEntries(gpu)
-  for (let at = 0; at + STEP.words <= uints.length; at += STEP.words)
-    if (uints[at + STEP.at.seed] === pool.seed && uints[at + STEP.at.capacity] === pool.capacity)
-      return { member: uints[at + STEP.at.member], base: uints[at + STEP.at.base] }
-  return assert.fail(`pool ${pool.seed} not stepped`)
-}
+/** Where the last image's words step `pool`: its member and the first of its slots. */
+const placed = ({ gpu }: World, pool: ParticlePool) => placedOf(gpu, pool.seed)
 
 /** `pool`'s window and slots in `bytes` where the last image stepped it in `made`. */
 const bytesOf = (made: World, bytes: Uint8Array, pool: ParticlePool) => {
@@ -97,6 +84,11 @@ test('a pool given back in the middle of an arena leaves its member and room to 
   const [first, gone, third, next] = together.pools
   for (let i = 0; i < 4; i++, await tick()) together.frame(0, [first, gone, third])
   for (let image = 0; image < 12; image++) together.frame(0, [first, gone, third])
+  assert.deepEqual(
+    together.gpu.clears.filter(({ buffer }) => buffer.label?.endsWith(' arena state')),
+    [],
+    'rooms no pool held: left as made, no clear',
+  )
   assert.deepEqual(placed(together, gone), { member: 1, base: 64 })
   together.frame(0, [first, third])
   const clears = together.gpu.clears.length
@@ -129,4 +121,16 @@ test('a pool grown past what its arena binds moves to another, its modules writt
   assert.deepEqual(placed(together, together.pools[0]), { member: 0, base: 0 })
   same(together, moved, together.pools[0], alone[0], 'the moved pool')
   same(together, held, together.pools[1], alone[1], 'the pool left')
+})
+
+test('members given back are taken again lowest first, whatever order they came back in', () => {
+  const arena = createArena(fakeDevice().device, 64, 1024)
+  const taken = [0, 1, 2, 3, 4].map(() => takeMember(arena))
+  assert.deepEqual(taken, [0, 1, 2, 3, 4])
+  for (const member of [3, 1, 4, 0]) giveMember(arena, member)
+  assert.deepEqual(
+    [0, 1, 2, 3, 4].map(() => takeMember(arena)),
+    [0, 1, 3, 4, 5],
+    'the given back lowest first, then a new one',
+  )
 })
