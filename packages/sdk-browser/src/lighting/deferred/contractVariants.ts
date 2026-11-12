@@ -164,8 +164,17 @@ class LitVariantTable<P> {
   }
   /** The best program ready to light a frame that asks for this one, if any — the asked bounce
    *  first, else without —: each step serves more scenes than the one before, the last the one
-   *  with every code path. */
+   *  with every code path; for a narrow frame the narrow programs, then the wide ones, which walk
+   *  the same lists over a light array of any length (the wide twin a narrow program compiles
+   *  beside it lights a narrow scene whose light comes to take a shadow, never the unlit view). */
   lending(bounce: boolean, narrow: boolean, set: number) {
+    return (
+      this.lendingOf(bounce, narrow, set) ??
+      (narrow ? this.lendingOf(bounce, false, set) : undefined)
+    )
+  }
+  /** The best program of one width ready to serve a frame of cuts `set` (`lending`). */
+  private lendingOf(bounce: boolean, narrow: boolean, set: number) {
     for (const own of servingOf(set)) {
       const slot = this.variants[slotOf(narrow, own)]
       const program = slot[+bounce].program ?? slot[0].program
