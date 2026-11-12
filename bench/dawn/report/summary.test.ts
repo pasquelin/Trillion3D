@@ -90,6 +90,12 @@ test('a segment counts the frames over twice its median as hitches', () => {
   const round = roundNumbers([frame(10), frame(10), frame(11), frame(40)])
   assert.equal(round.gpuMs?.median, 10)
   assert.deepEqual(round.hitchFrames, [3])
+  const made = { pipelinesMade: 0, buffersMade: 0, bufferBytesMade: 0, texturesMade: 0 }
+  assert.deepEqual(
+    round.hitches,
+    [{ frame: 3, wallMs: 40, cpuMs: 2, gpuMs: 40, ...made, writtenBytes: 0, submits: 1 }],
+    'the hitch with what it made and sent',
+  )
   assert.equal(round.heldFrom, null)
   assert.equal(roundNumbers([frame(10), { ...frame(10), drawn: false }]).heldFrom, 1)
   assert.equal(round.worstGpuMs, 40)

@@ -133,17 +133,13 @@ function notWholeOf(drawn: readonly FrameRecord[]) {
 }
 export type NotWholeFrames = ReturnType<typeof notWholeOf>
 
-/** One segment's frame numbers. GPU: the union of every pass on the bench's timer, over the frames
- *  read whole. CPU: the main thread's busy time over each frame's window. A hitch: a frame whose
- *  window lasted twice the segment's median. */
-export function roundNumbers(frames: readonly FrameRecord[]) {
+/** The drawn frames of `frames` whose window lasted twice the median of the drawn ones', each by
+ *  its rank with what it made or sent — a pipeline compiled, memory made, bytes uploaded — that
+ *  the other frames did not. */
+function hitchesOf(frames: readonly FrameRecord[]) {
   const drawn = frames.filter((frame) => frame.drawn)
-  const complete = drawn.filter((frame) => frame.gpu?.notWhole === null)
-  const gpu = complete.map((frame) => frame.gpu!.unionMs)
   const wall = spread(drawn.map((frame) => frame.wallMs))?.median ?? Infinity
-  /** The frames whose window lasted twice the median, each with what it made or sent — a
-   *  pipeline compiled, memory made, bytes uploaded — that the other frames did not. */
-  const hitches = frames.flatMap((frame, i) =>
+  return frames.flatMap((frame, i) =>
     frame.drawn && frame.wallMs > 2 * wall
       ? [
           {
@@ -161,6 +157,16 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
         ]
       : [],
   )
+}
+
+/** One segment's frame numbers. GPU: the union of every pass on the bench's timer, over the frames
+ *  read whole. CPU: the main thread's busy time over each frame's window. A hitch: a frame whose
+ *  window lasted twice the segment's median (`hitchesOf`). */
+export function roundNumbers(frames: readonly FrameRecord[]) {
+  const drawn = frames.filter((frame) => frame.drawn)
+  const complete = drawn.filter((frame) => frame.gpu?.notWhole === null)
+  const gpu = complete.map((frame) => frame.gpu!.unionMs)
+  const hitches = hitchesOf(frames)
   const lastDrawn = frames.findLastIndex((frame) => frame.drawn)
   return {
     frames: frames.length,
