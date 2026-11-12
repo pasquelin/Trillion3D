@@ -22,6 +22,7 @@ import { BLUE_NOISE_FORMAT } from '../../gpu/noise/blueNoiseTextures.ts'
 import { SMALL_BINDINGS, atlasLayoutEntries } from '../../gpu/bind/bindLayout.ts'
 import { createRasterBindings } from './bindings.ts'
 import { createRasterExport } from './export.ts'
+import { createDepthSeed } from './depthSeed.ts'
 import type { GpuRasterInput } from './types.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { pendingBuffers, type PendingGrowth } from '../../gpu/core/tableGrowth.ts'
@@ -74,6 +75,7 @@ export function createGpuRaster(
   const bindings = createRasterBindings(device, layouts, work, () => r.lists, wide)
   const r: Raster = {
     ...{ work, lists, capacity, targetBytes, wide, ...pipelines },
+    seed: wide ? undefined : createDepthSeed(device, work, width, height),
     exported: createRasterExport(device, work, width, height, hardware?.view),
     bindings,
     group: undefined,
@@ -124,10 +126,11 @@ function rasterEncoders(
       pass: RasterPass,
       steps: BinningSteps,
     ) => encodeBinning(r, encoder, input, pass, steps),
-    /** The software depth of `pass`'s list, after its hardware slots': steps of the run `steps`.
-     *  Returns the number of compute dispatches encoded. */
-    encodeDepth: (steps: ComputeRun, pass: RasterPass) =>
-      encodeMode(r, steps, pass === RASTER_PASS_MAIN ? MAIN_ONLY : POST_ONLY, MODE_DEPTH),
+    /** The software depth of `pass`'s list, after its hardware slots' — on a device without the
+     *  64-bit word their depth seeded into the plane first (`./depthSeed.ts`), from the image
+     *  `input` —: steps of the run `steps`. Returns the number of compute dispatches encoded. */
+    encodeDepth: (steps: ComputeRun, pass: RasterPass, input: GpuRasterInput) =>
+      encodeMode(r, steps, pass === RASTER_PASS_MAIN ? MAIN_ONLY : POST_ONLY, MODE_DEPTH, input),
     /** The depth both rasters wrote so far, exported into the pyramid's level zero in a dispatch of
      *  its own: for a build that reads level zero (the primed pyramid's); the image's own build
      *  reads the buffer itself (`GpuHiz.encodeFromWork`). Returns the dispatches encoded. */
@@ -236,6 +239,8 @@ const binningRun = new ComputeRun()
 
 type Raster = Omit<ReturnType<typeof rasterPipelines>, 'layouts'> & {
   work: GPUBuffer
+  /** The hardware depth's seed of the plane of keys, on a device without the 64-bit word. */
+  seed: ReturnType<typeof createDepthSeed> | undefined
   lists: GPUBuffer
   capacity: number
   targetBytes: number
@@ -344,9 +349,17 @@ function rasterPipelinesOf(device: GPUDevice, rasters: GraphRasters) {
 /** The indirect dispatch of the software raster of a mode for each of `passes`, in a single compute
  *  pass: two consecutive passes already see each other's writes, so every cluster of both passes
  *  has written its depth before any chooses an identifier — one chosen before a cluster wrote its
- *  depth would name a losing triangle. */
-function encodeMode(r: Raster, steps: ComputeRun, passes: readonly RasterPass[], mode: number) {
+ *  depth would name a losing triangle. A depth pass first seeds the plane with the hardware half's
+ *  depth of the image `input`, where the raster has a seed. */
+function encodeMode(
+  r: Raster,
+  steps: ComputeRun,
+  passes: readonly RasterPass[],
+  mode: number,
+  input?: GpuRasterInput,
+) {
   const compute = steps.pass(MODE_PASSES[mode]![passes[0]!]!)
+  const seeded = input && r.seed ? r.seed.encode(compute, input) : 0
   compute.setBindGroup(0, r.group!)
   for (const pass of passes) {
     const pipeline = r.raster[pass]![mode]!.get()
@@ -356,7 +369,7 @@ function encodeMode(r: Raster, steps: ComputeRun, passes: readonly RasterPass[],
   }
   // The displaced surfaces' micro-triangles, after the clusters: the dicing binds its own group.
   if (r.tessellating) for (const pass of passes) r.tessellation!.encodeDice(compute, pass, mode)
-  return passes.length * (1 + (r.tessellating ? 1 : 0))
+  return seeded + passes.length * (1 + (r.tessellating ? 1 : 0))
 }
 
 /** The compute dispatches a pass's binning encodes: the decode's plan, the decode and the plan of the
