@@ -11,8 +11,8 @@ import { FRAME_COUNTERS } from './floorWgsl.ts'
  * empty list costs the descent one compare.
  */
 
-/** The tag on the placement word of a descent entry whose placement waits on its hand-over: past
- *  every placement index, which never reaches it. */
+/** @internal The tag on the placement word of a descent entry whose placement waits on its hand-over: past
+ *  every placement index, which never reaches it. Read by askingRows.test.ts. */
 export const ASK_ROW = 0x80000000
 
 export const DAG_ASKING_WGSL = wgslBlock(

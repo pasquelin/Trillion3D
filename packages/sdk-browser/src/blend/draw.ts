@@ -91,8 +91,8 @@ export function litBlendPipelines(
   return pipelines
 }
 
-/** The bind group every item shares in the image (group 0), made once per identity: the one a pass that draws
- *  the blend's programs without its runs — the water's composite — binds. */
+/** @internal The bind group every item shares in the image (group 0), made once per identity: the one the runs are
+ *  drawn with where their pass names no group of its own (`drawBlendRuns`, `group`). Read by vsmConsumers.test.ts. */
 export function sharedBlendGroup(rt: WebgpuPagesRuntime, device: GPUDevice, filtered = false) {
   const { identity, sharedGroups, filteredGroups } = blendGroupsOf(rt)
   // The filtered layout is another where it holds no pictures (`blendGroupLayouts`).
