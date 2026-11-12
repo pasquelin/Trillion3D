@@ -22,12 +22,16 @@ wall.renderOrder = 1 // now the wall shows over the poster
   only shares an edge with the other does not).
 - Of two that fight, the greater `renderOrder` shows; equal orders, the one placed later — added to
   the scene later, or seated anew on another object. A move does not change who was placed first.
-- A face over a face over a face goes up a step each: a poster on a poster on a wall. Fifteen steps
-  at most (`MAX_DEPTH_LAYER`); a pile deeper shares the last step, and the engine says so once a
-  session through its diagnostics (`coplanar-layers-clamped`, a warning).
+- A face over a face over a face goes up a step each: a poster on a poster on a wall. Fourteen steps
+  at most (`DEEPEST_PLACED_LAYER`), one under the fifteen a surface is drawn on at most
+  (`MAX_DEPTH_LAYER`), so that a line keeps a step over the last; a pile deeper shares the last
+  step, and the engine says so once a session through its diagnostics (`coplanar-layers-clamped`,
+  a warning).
 - A line — a guide, a debug line, a wireframe — shows over every face it lies on, a step above it
-  whatever that face's step below the last: it takes the deepest step an object holds, and its own
-  one more. Where no object is stacked, it draws exactly as before.
+  whatever that face's step: it takes the deepest step a face is drawn on — an object's, or the one
+  the compiler stacked a model's own surfaces to, a decal compiled onto a wall — and its own one
+  more. Where nothing is stacked, it draws exactly as before; over a compiled stack of fifteen steps,
+  its top is drawn level with the line.
 - `renderOrder` changes nothing else for an opaque object; among see-through things and decals it
   still orders what is laid last over a pixel.
 
