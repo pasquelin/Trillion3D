@@ -79,13 +79,27 @@ test('a move overtaken once its records joined lands left out: the old class dra
   const source = rowSource(surface)
   const { rt } = await movingSession([source])
   const before = census(rt)
-  writeMode(rt, [surface], 'blend', 0.5)
-  // No image drawn: its join runs until its roots wait to join, past the catalogue.
-  for (let turn = 0; turn < 200 && !rt.growth?.roots.length; turn++)
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  assert.ok(rt.growth?.roots.length, 'the blended generation waits to join')
-  writeMode(rt, [surface], 'opaque')
-  await imagesUntil(rt, () => still(rt))
+  const deformation = rt.vis.deformation!,
+    retire = deformation.retire
+  const told: [number, boolean][] = []
+  deformation.retire = (rank: number, retired: boolean) => {
+    told.push([rank, retired])
+    retire(rank, retired)
+  }
+  try {
+    writeMode(rt, [surface], 'blend', 0.5)
+    // No image drawn: its join runs until its roots wait to join, past the catalogue.
+    for (let turn = 0; turn < 200 && !rt.growth?.roots.length; turn++)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    assert.ok(rt.growth?.roots.length, 'the blended generation waits to join')
+    writeMode(rt, [surface], 'opaque')
+    await imagesUntil(rt, () => still(rt))
+  } finally {
+    deformation.retire = retire
+  }
+  // The landed generation alone rests: the opened one, drawn throughout, is never parked and
+  // written again cold — an animated drawable would lose its last pose.
+  assert.deepEqual(told, [[1, true]], 'only the generation left out rests')
   const after = census(rt)
   assert.deepEqual([after.live, after.blended, after.retired, after.items], [1, 0, 1, 0])
   assert.equal(after.records, before.records * 2, 'its records kept, parked: the tables only grow')
