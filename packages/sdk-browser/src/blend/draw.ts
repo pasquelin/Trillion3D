@@ -17,7 +17,6 @@ import { blendGroupLayouts, blendLayoutsFor } from './groupLayouts.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { activeResponsive } from '../frame/prepare/responsiveTarget.ts'
 import { holdoutPassOn } from '../frame/prepare/alphaHoldout.ts'
-import { track } from '../lighting/deferred/compileLedger.ts'
 import { holdoutTargetOf } from './holdout.ts'
 import { encodeOit, prepareOit } from './oit/oitPass.ts'
 import { oitProgramsWanted } from './oit/oitResources.ts'
@@ -77,20 +76,16 @@ const notRectPicture = ({ binding }: GPUBindGroupEntry) =>
   binding !== BLEND_RECT_BINDINGS.atlas && binding !== BLEND_RECT_BINDINGS.sampler
 
 /** The pipelines of the program that lights the layers with the lights' key `key` (resolved when not
- *  given): none while the program that serves it compiles — no layer is drawn with one lacking the
- *  code the lights need —, the frame then held for it, if `askBlendReach` did not already. */
+ *  given): the one that serves it once ready, else the one the pass drew with last, the layers lit
+ *  without the code a new light needs while its program is swapped in (`askBlendReach`). Read
+ *  without asking anything of the ledger, so no draw holds the next frame: the device its callers
+ *  name is no longer read. */
 export function litBlendPipelines(
   rt: WebgpuPagesRuntime,
-  device: GPUDevice,
+  _device: GPUDevice,
   key?: Partial<ContractKey>,
 ) {
-  const { blendPipelines } = rt.vis,
-    lights = key ?? directLightResources(rt),
-    lobed = rt.blendState.lobed
-  const pipelines = blendPipelines!.lit(lights, lobed)
-  if (!pipelines)
-    track(device, blendPipelines!.litAwaited(lights, lobed), true, 'blend lit program')
-  return pipelines
+  return rt.vis.blendPipelines!.lit(key ?? directLightResources(rt), rt.blendState.lobed)
 }
 
 /** The bind group every item shares in the image (group 0), made once per identity: the one a pass that draws
@@ -221,7 +216,6 @@ export function drawBlendPass(
   // Lit with the code the frame's lights need, on the opaque resolve's key (`pipelines.ts`), and
   // with lobe code while an item's surface carries a lobe (`physicalWgsl.ts`).
   const pipelines = litBlendPipelines(rt, device, key)
-  if (!pipelines) return false
   if (filter) drawDisplayMask(rt, device, encoder, filter, pipelines.mask)
   // The passes that follow draw at the layers' size, the smaller one where the targets are (`selectReduced`).
   const target = layersTarget(gpu)
@@ -412,7 +406,6 @@ export function encodeHoldout(
   // its alpha, `particles` lay nothing) while a pass of it compiles.
   if (!holdoutPassesReady(device)) return 0
   const pipelines = litBlendPipelines(rt, device, key)
-  if (!pipelines) return 0
   const held = holdoutTargetOf(device, targets)
   copyHoldoutStart(device, encoder, gpu.hdrView, held, gpu.targetSize)
   holdoutColour.view = held

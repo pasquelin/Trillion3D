@@ -15,6 +15,7 @@ import { blendTargets } from './blendTargets.ts'
 import type { BlendGpuItem } from './state.ts'
 import type { ReachedBy } from './reach.ts'
 import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
+import type { SwappedProgram } from '../lighting/deferred/forwardVariants.ts'
 import type { TranslucentMaterialShadow } from '../lighting/direct/shadowWgsl.ts'
 import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
 import {
@@ -264,9 +265,11 @@ export interface BlendModePipelines extends RankedPipelines {
    *  program built again (`grantGraphs`). */
   readonly translucentShadow?: TranslucentMaterialShadow
   /** The pipelines of the program a frame of the lights' key `key` is lit with, its items `lobed`
-   *  or not (`createForwardVariants`); none while the program that serves it compiles: the pass is
-   *  skipped, the frame held for it (`litAwaited`). */
-  lit(key: Partial<ContractKey>, lobed: boolean): BlendModePipelines | undefined
+   *  or not (`createForwardVariants`'s `drawnWith`): the one that serves it once ready, else the one
+   *  the pass drew with last, while the one that serves it is swapped in (`litSwapped`). Never none. */
+  lit(key: Partial<ContractKey>, lobed: boolean): BlendModePipelines
+  /** The program of `key` as a program swapped in (`compiledOrSwapped`, asked by `askBlendReach`). */
+  litSwapped(key: Partial<ContractKey>, lobed: boolean): SwappedProgram
   /** Widens the scope this program is made for by `next` and compiles what it reaches, off the frame and with no frame waiting (`blendCatchUp.prepare`). A layer
    *  joining the session has it all before it does (`prepareBlendGrowth`). */
   prepare(next: ReachedBy): Promise<unknown>

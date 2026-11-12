@@ -111,7 +111,7 @@ export function openWaterFrame(
     return undefined
   }
   const { gpu, blendState } = rt
-  const pipelines = litBlendPipelines(rt, device, key)?.water
+  const pipelines = litBlendPipelines(rt, device, key).water
   if (!pipelines || !gpu.hdrView || !gpu.depthView || !gpu.depthTexture || !blendState.argsBuffer) {
     releaseFieldWaterMask(gpu)
     return undefined
