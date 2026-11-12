@@ -40,15 +40,19 @@ import {
  *   `rayTracedShadowsSamplesPerPixel` overrides it from 0).
  */
 export const LIGHT_CONTACT_SHADOW_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegative('contactShadowLength', 0),
-    flag('contactShadowLengthInWorldSpace', false),
-    number('contactShadowCastingIntensity', 1, [0, 1]),
-    number('contactShadowNonCastingIntensity', 0, [0, 1]),
-    nonNegative('indirectLightingIntensity', 1),
-    choice('castRayTracedShadow', 'useProjectSetting', CAST_RAY_TRACED_SHADOW_CHOICES),
-    integer('rayTracedShadowSamplesPerPixel', 1, [1, INT32_MAX]),
-  ] as const))()
+  rulesOf({
+    contactShadowLength: nonNegative('contactShadowLength', 0),
+    contactShadowLengthInWorldSpace: flag('contactShadowLengthInWorldSpace', false),
+    contactShadowCastingIntensity: number('contactShadowCastingIntensity', 1, [0, 1]),
+    contactShadowNonCastingIntensity: number('contactShadowNonCastingIntensity', 0, [0, 1]),
+    indirectLightingIntensity: nonNegative('indirectLightingIntensity', 1),
+    castRayTracedShadow: choice(
+      'castRayTracedShadow',
+      'useProjectSetting',
+      CAST_RAY_TRACED_SHADOW_CHOICES,
+    ),
+    rayTracedShadowSamplesPerPixel: integer('rayTracedShadowSamplesPerPixel', 1, [1, INT32_MAX]),
+  }))()
 
 /** The field of one contact shadow setting of a light. */
 export type LightContactShadowField = keyof typeof LIGHT_CONTACT_SHADOW_RULES

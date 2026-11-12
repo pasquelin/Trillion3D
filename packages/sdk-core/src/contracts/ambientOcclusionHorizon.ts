@@ -49,24 +49,22 @@ export type AmbientOcclusionMethod = (typeof AMBIENT_OCCLUSION_METHODS)[number]
  * - `ambientOcclusionHorizonBlend` (0.1), from 0: the share of this image the temporal filter takes, the rest the history's.
  */
 export const AMBIENT_OCCLUSION_HORIZON_RULES = /* @__PURE__ */ (() =>
-  [
-    choice('ambientOcclusionMethod', 'disc', AMBIENT_OCCLUSION_METHODS),
-    flag('ambientOcclusionHorizonNormals', false),
-    number('ambientOcclusionHorizonFilterWidth', 5, ANY_NUMBER),
-    number('ambientOcclusionHorizonThickness', 0.5, ANY_NUMBER),
-    nonNegative('ambientOcclusionHorizonRadius', 200 / CM),
-    number('ambientOcclusionHorizonAngles', 2, [1, 16]),
-    flag('ambientOcclusionHorizonPauseJitter', false),
-    flag('ambientOcclusionHorizonDownsample', false),
-    flag('ambientOcclusionHorizonTemporal', true),
-    flag('ambientOcclusionHorizonSpatial', true),
-    nonNegative('ambientOcclusionHorizonBlend', 0.1),
-  ] as const)()
+  rulesOf({
+    ambientOcclusionMethod: choice('ambientOcclusionMethod', 'disc', AMBIENT_OCCLUSION_METHODS),
+    ambientOcclusionHorizonNormals: flag('ambientOcclusionHorizonNormals', false),
+    ambientOcclusionHorizonFilterWidth: number('ambientOcclusionHorizonFilterWidth', 5, ANY_NUMBER),
+    ambientOcclusionHorizonThickness: number('ambientOcclusionHorizonThickness', 0.5, ANY_NUMBER),
+    ambientOcclusionHorizonRadius: nonNegative('ambientOcclusionHorizonRadius', 200 / CM),
+    ambientOcclusionHorizonAngles: number('ambientOcclusionHorizonAngles', 2, [1, 16]),
+    ambientOcclusionHorizonPauseJitter: flag('ambientOcclusionHorizonPauseJitter', false),
+    ambientOcclusionHorizonDownsample: flag('ambientOcclusionHorizonDownsample', false),
+    ambientOcclusionHorizonTemporal: flag('ambientOcclusionHorizonTemporal', true),
+    ambientOcclusionHorizonSpatial: flag('ambientOcclusionHorizonSpatial', true),
+    ambientOcclusionHorizonBlend: nonNegative('ambientOcclusionHorizonBlend', 0.1),
+  }))()
 
 /** The values of those settings, every one set. */
-export type AmbientOcclusionHorizonValues = SettingValues<
-  ReturnType<typeof rulesOf<typeof AMBIENT_OCCLUSION_HORIZON_RULES>>
->
+export type AmbientOcclusionHorizonValues = SettingValues<typeof AMBIENT_OCCLUSION_HORIZON_RULES>
 
 /** What the horizon search reads of the settings, its lengths in the centimetres the search works in. */
 export interface HorizonSettings {

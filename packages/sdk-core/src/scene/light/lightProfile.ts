@@ -15,7 +15,12 @@ import { validateRuledNumber } from './ruledFields.ts'
 /** The rules of a profile's numbers with fixed bounds (`lightNumberRules.ts`): its scale, of at
  *  least 0. */
 export const LIGHT_PROFILE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([nonNegativeSetting('iesBrightnessScale', LIGHT_PROFILE_DEFAULTS.brightnessScale)]))()
+  rulesOf({
+    iesBrightnessScale: nonNegativeSetting(
+      'iesBrightnessScale',
+      LIGHT_PROFILE_DEFAULTS.brightnessScale,
+    ),
+  }))()
 
 /** The fields a light has only beside an `iesProfile`. */
 const BESIDE_PROFILE = ['useIesBrightness', 'iesBrightnessScale', 'iesBrightness'] as const

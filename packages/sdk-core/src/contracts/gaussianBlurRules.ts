@@ -29,11 +29,11 @@ import {
  *   over the reads its uniform holds, so 1 and 2 are the same.
  */
 export const GAUSSIAN_BLUR_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegative('gaussianFastBlurThreshold', 100),
-    nonNegative('gaussianSampleScale', 1),
-    integer('gaussianLoopMode', 0, [0, 2]),
-  ] as const))()
+  rulesOf({
+    gaussianFastBlurThreshold: nonNegative('gaussianFastBlurThreshold', 100),
+    gaussianSampleScale: nonNegative('gaussianSampleScale', 1),
+    gaussianLoopMode: integer('gaussianLoopMode', 0, [0, 2]),
+  }))()
 /** The field of one setting of how the Gaussian blur is drawn. */
 export type GaussianBlurField = keyof typeof GAUSSIAN_BLUR_RULES
 /** The settings of how the blur is drawn as a host writes them, by their fields: each its value, or

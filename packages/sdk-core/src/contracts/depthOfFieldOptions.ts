@@ -55,25 +55,25 @@ import { refusal } from './nameMatch.ts'
  *    aperture and half a centimetre; a length of 0 is no barrel.
  *  The three matte box flags are `matteBox`. */
 export const DEPTH_OF_FIELD_VOLUME_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('enabled', true),
-    number('focusDistance', 0, atLeast(0)),
-    number('aperture', 4, [1, 32]),
-    number('minAperture', 1.2, [0, 32]),
-    integer('bladeCount', 5, [4, 16]),
-    number('sensorWidth', 24.576, atLeast(0.1)),
-    number('squeezeFactor', 1, [0.1, 10]),
-    nonNegative('aspectRatioScalar', 1),
-    number('depthBlurAmount', 1, [0.000001, 100]),
-    nonNegative('depthBlurRadius', 0),
-    number('petzvalBokeh', 0, [-10, 10]),
-    number('petzvalFalloff', 1, [0, 100]),
-    number('petzvalExclusionBoxWidth', 0, [0, 1]),
-    number('petzvalExclusionBoxHeight', 0, [0, 1]),
-    number('petzvalExclusionRadius', 0, [0, 1]),
-    nonNegative('barrelRadius', 5),
-    nonNegative('barrelLength', 0),
-  ] as const))()
+  rulesOf({
+    enabled: flag('enabled', true),
+    focusDistance: number('focusDistance', 0, atLeast(0)),
+    aperture: number('aperture', 4, [1, 32]),
+    minAperture: number('minAperture', 1.2, [0, 32]),
+    bladeCount: integer('bladeCount', 5, [4, 16]),
+    sensorWidth: number('sensorWidth', 24.576, atLeast(0.1)),
+    squeezeFactor: number('squeezeFactor', 1, [0.1, 10]),
+    aspectRatioScalar: nonNegative('aspectRatioScalar', 1),
+    depthBlurAmount: number('depthBlurAmount', 1, [0.000001, 100]),
+    depthBlurRadius: nonNegative('depthBlurRadius', 0),
+    petzvalBokeh: number('petzvalBokeh', 0, [-10, 10]),
+    petzvalFalloff: number('petzvalFalloff', 1, [0, 100]),
+    petzvalExclusionBoxWidth: number('petzvalExclusionBoxWidth', 0, [0, 1]),
+    petzvalExclusionBoxHeight: number('petzvalExclusionBoxHeight', 0, [0, 1]),
+    petzvalExclusionRadius: number('petzvalExclusionRadius', 0, [0, 1]),
+    barrelRadius: nonNegative('barrelRadius', 5),
+    barrelLength: nonNegative('barrelLength', 0),
+  }))()
 
 /** The swirl's exclusion box as the pass's member writes it (`DepthOfField.petzvalExclusionBox`):
  *  `[width, height]`, each a share of the image's, its default and its range those of the box's

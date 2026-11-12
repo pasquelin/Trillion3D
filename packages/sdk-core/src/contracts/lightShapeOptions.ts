@@ -23,13 +23,17 @@ import { clamp } from '../../../math/src/scalar/reals.ts'
  * The three that take any number are held to their ranges where they are read.
  */
 export const LIGHT_SHAPE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('visualizeLightShape', false),
-    number('visualizeLightShapeFadeDuration', 0.5, ANY_NUMBER),
-    number('visualizeLightShapeMaxDelayDistance', 4000, ANY_NUMBER),
-    number('visualizeLightShapeMaxDelay', 2.5, ANY_NUMBER),
-    number('visualizeLightShapeMaxOpacity', 0.1, ANY_NUMBER),
-  ] as const))()
+  rulesOf({
+    visualizeLightShape: flag('visualizeLightShape', false),
+    visualizeLightShapeFadeDuration: number('visualizeLightShapeFadeDuration', 0.5, ANY_NUMBER),
+    visualizeLightShapeMaxDelayDistance: number(
+      'visualizeLightShapeMaxDelayDistance',
+      4000,
+      ANY_NUMBER,
+    ),
+    visualizeLightShapeMaxDelay: number('visualizeLightShapeMaxDelay', 2.5, ANY_NUMBER),
+    visualizeLightShapeMaxOpacity: number('visualizeLightShapeMaxOpacity', 0.1, ANY_NUMBER),
+  }))()
 
 /** The field of one setting of the light shapes' visualization. */
 export type LightShapeField = keyof typeof LIGHT_SHAPE_RULES

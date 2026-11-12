@@ -54,10 +54,17 @@ export const DISPLACEMENT_EDGE_SPLITS = ['seams', 'always-duplicate'] as const
 
 /** The settings of the baked displacement but its maps, which are a list of objects. */
 export const DISPLACEMENT_BAKE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    integerSetting('displacementUvChannel', 0, [0, MAX_DISPLACEMENT_UV_CHANNEL]),
-    choiceSetting('displacementEdgeSplit', 'seams', DISPLACEMENT_EDGE_SPLITS),
-  ]))()
+  rulesOf({
+    displacementUvChannel: integerSetting('displacementUvChannel', 0, [
+      0,
+      MAX_DISPLACEMENT_UV_CHANNEL,
+    ]),
+    displacementEdgeSplit: choiceSetting(
+      'displacementEdgeSplit',
+      'seams',
+      DISPLACEMENT_EDGE_SPLITS,
+    ),
+  }))()
 
 /** The settings of the baked displacement, in order. */
 export const DISPLACEMENT_BAKE_SETTINGS = /* @__PURE__ */ (() =>

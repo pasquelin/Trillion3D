@@ -37,25 +37,25 @@ const DEFAULT_DEPTH_BUCKETS_MAX_Z = 1000
  *  zero — so that a hidden cutout pixel leaves before its texture is read; as the reference does,
  *  it orders only where the scene holds voxels. */
 export const RASTER_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('softwareRaster', DEFAULT_SOFTWARE_RASTER),
-    positive(
+  rulesOf({
+    softwareRaster: flag('softwareRaster', DEFAULT_SOFTWARE_RASTER),
+    hardwareRasterEdgePixels: positive(
       'hardwareRasterEdgePixels',
       DEFAULT_HARDWARE_RASTER_EDGE_PIXELS,
       'a finite number of pixels above zero',
     ),
-    flag('depthBucketing', DEFAULT_DEPTH_BUCKETING),
-    positive(
+    depthBucketing: flag('depthBucketing', DEFAULT_DEPTH_BUCKETING),
+    depthBucketsMinZ: positive(
       'depthBucketsMinZ',
       DEFAULT_DEPTH_BUCKETS_MIN_Z,
       'a finite number of metres above zero',
     ),
-    positive(
+    depthBucketsMaxZ: positive(
       'depthBucketsMaxZ',
       DEFAULT_DEPTH_BUCKETS_MAX_Z,
       'a finite number of metres above zero',
     ),
-  ] as const))()
+  }))()
 /** The raster setting `field` of a runtime's context (`contextReader`): its default where the
  *  context holds none. */
 export const readRasterSetting = /* @__PURE__ */ contextReader(RASTER_RULES)

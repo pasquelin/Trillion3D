@@ -74,12 +74,15 @@ test('a distance takes metres, true for its default and false for none, and refu
     () => resolveSetting(nonNegativeSetting('scale', 1), true as never),
     /scale: must be/,
   )
-  const rules = rulesOf([reach] as const)
+  const rules = rulesOf({ reach })
   assert.deepEqual(resolveSettings(rules, { reach: false }), { reach: 0 })
 })
 
 test('two readings of a family differ where one of its settings does', () => {
-  const rules = rulesOf([countSetting('frames', 5, 0), nonNegativeSetting('scale', 1)] as const)
+  const rules = rulesOf({
+    frames: countSetting('frames', 5, 0),
+    scale: nonNegativeSetting('scale', 1),
+  })
   const used = resolveSettings(rules, { scale: 2 })
   assert.equal(settingsDiffer(rules, used, resolveSettings(rules, { scale: 2 })), false)
   assert.equal(settingsDiffer(rules, used, resolveSettings(rules, { scale: 3 })), true)
@@ -111,7 +114,7 @@ test('a vector takes finite numbers of its default length, and two readings comp
   assert.deepEqual(resolveSetting(colour, [1, 0, 0]), [1, 0, 0])
   assert.throws(() => resolveSetting(colour, [1, 0]), /an array of 3 finite numbers, got 1,0/)
   assert.throws(() => resolveSetting(colour, [1, 0, Infinity]), /an array of 3 finite numbers/)
-  const rules = rulesOf([colour] as const)
+  const rules = rulesOf({ colour })
   const used = resolveSettings(rules, { colour: [1, 0, 0] })
   assert.equal(settingsDiffer(rules, used, resolveSettings(rules, { colour: [1, 0, 0] })), false)
   assert.equal(settingsDiffer(rules, used, resolveSettings(rules, { colour: [1, 0, 1] })), true)
@@ -153,7 +156,10 @@ test('a level rule — a choice whose first name is off — also takes true for 
 })
 
 test('a watch of a family reads it into one object and says whether any setting moved since the last reading that moved', () => {
-  const rules = rulesOf([countSetting('frames', 5, 0), nonNegativeSetting('scale', 1)] as const)
+  const rules = rulesOf({
+    frames: countSetting('frames', 5, 0),
+    scale: nonNegativeSetting('scale', 1),
+  })
   const watch = settingsWatch(rules)
   const first = watch.read({})
   assert.deepEqual([watch.moved, first.frames, first.scale], [true, 5, 1])
@@ -229,7 +235,7 @@ test('the fog volume’s numbers take what the engines that fixed them let them 
 })
 
 test('a stamped reading reads a tracked context once until a write, and an untracked one every time', () => {
-  const rules = rulesOf([nonNegativeSetting('scale', 1)] as const)
+  const rules = rulesOf({ scale: nonNegativeSetting('scale', 1) })
   const into = { scale: 0 }
   const mine = trackSettings({ scale: 2 } as { scale?: number })
   resolveSettingsStamped(rules, mine, into)
@@ -251,7 +257,7 @@ test('a stamped reading reads a tracked context once until a write, and an untra
 })
 
 test('two contexts sharing one reading object are each read right when they alternate, tracked or not', () => {
-  const rules = rulesOf([nonNegativeSetting('scale', 1)] as const)
+  const rules = rulesOf({ scale: nonNegativeSetting('scale', 1) })
   const into = { scale: 0 }
   const one = trackSettings({ scale: 1 } as { scale?: number }),
     two = trackSettings({ scale: 2 } as { scale?: number }),

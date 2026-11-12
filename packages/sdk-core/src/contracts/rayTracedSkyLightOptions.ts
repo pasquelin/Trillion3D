@@ -8,6 +8,7 @@ import {
   INT32_MAX,
   nonNegativeSetting as nonNegative,
   numberSetting as number,
+  rulesOf,
 } from './settingRules.ts'
 
 /**
@@ -36,28 +37,56 @@ import {
  *   the resolution), only where the denoiser is on.
  */
 export const RAY_TRACED_SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
-  [
-    flag('rayTracedSkyLight', false),
-    gatedFlag('rayTracedSkyLightAllowed', true, 'rayTracingEnable'),
-    integer('rayTracedSkyLightSamplesPerPixel', -1, [-1, INT32_MAX]),
-    nonNegative('rayTracedSkyLightMaxRayDistance', 1.0e7),
-    nonNegative('rayTracedSkyLightMaxShadowThickness', 1.0e3),
-    flag('rayTracedSkyLightDenoiser', true),
-    integer('rayTracedSkyLightDenoiserReconstructionSamples', 16, [1, 56]),
-    integer('rayTracedSkyLightDenoiserPreConvolution', 1, [0, 4]),
-    flag('rayTracedSkyLightDenoiserTemporalAccumulation', true),
-    integer('rayTracedSkyLightDenoiserHistoryConvolutionSamples', 1, [1, 56]),
-    number('rayTracedSkyLightDenoiserHistoryConvolutionKernelSpreadFactor', 3, [0, 64]),
-    flag('rayTracedSkyLightTwoSidedGeometry', true),
-    flag('rayTracedSkyLightMaterials', true),
-    flag('rayTracedSkyLightDecoupleSampleGeneration', true),
-    flag('rayTracedSkyLightHairVoxel', true),
-    nonNegative('rayTracedSkyLightHairOcclusionThreshold', 1),
-    number('rayTracedSkyLightScreenPercentage', 100, atLeast(0)),
-  ] as const)()
+  rulesOf({
+    rayTracedSkyLight: flag('rayTracedSkyLight', false),
+    rayTracedSkyLightAllowed: gatedFlag('rayTracedSkyLightAllowed', true, 'rayTracingEnable'),
+    rayTracedSkyLightSamplesPerPixel: integer('rayTracedSkyLightSamplesPerPixel', -1, [
+      -1,
+      INT32_MAX,
+    ]),
+    rayTracedSkyLightMaxRayDistance: nonNegative('rayTracedSkyLightMaxRayDistance', 1.0e7),
+    rayTracedSkyLightMaxShadowThickness: nonNegative('rayTracedSkyLightMaxShadowThickness', 1.0e3),
+    rayTracedSkyLightDenoiser: flag('rayTracedSkyLightDenoiser', true),
+    rayTracedSkyLightDenoiserReconstructionSamples: integer(
+      'rayTracedSkyLightDenoiserReconstructionSamples',
+      16,
+      [1, 56],
+    ),
+    rayTracedSkyLightDenoiserPreConvolution: integer(
+      'rayTracedSkyLightDenoiserPreConvolution',
+      1,
+      [0, 4],
+    ),
+    rayTracedSkyLightDenoiserTemporalAccumulation: flag(
+      'rayTracedSkyLightDenoiserTemporalAccumulation',
+      true,
+    ),
+    rayTracedSkyLightDenoiserHistoryConvolutionSamples: integer(
+      'rayTracedSkyLightDenoiserHistoryConvolutionSamples',
+      1,
+      [1, 56],
+    ),
+    rayTracedSkyLightDenoiserHistoryConvolutionKernelSpreadFactor: number(
+      'rayTracedSkyLightDenoiserHistoryConvolutionKernelSpreadFactor',
+      3,
+      [0, 64],
+    ),
+    rayTracedSkyLightTwoSidedGeometry: flag('rayTracedSkyLightTwoSidedGeometry', true),
+    rayTracedSkyLightMaterials: flag('rayTracedSkyLightMaterials', true),
+    rayTracedSkyLightDecoupleSampleGeneration: flag(
+      'rayTracedSkyLightDecoupleSampleGeneration',
+      true,
+    ),
+    rayTracedSkyLightHairVoxel: flag('rayTracedSkyLightHairVoxel', true),
+    rayTracedSkyLightHairOcclusionThreshold: nonNegative(
+      'rayTracedSkyLightHairOcclusionThreshold',
+      1,
+    ),
+    rayTracedSkyLightScreenPercentage: number('rayTracedSkyLightScreenPercentage', 100, atLeast(0)),
+  }))()
 
 /** The ray-traced sky light's view settings, by field. */
-export type RayTracedSkyLightField = (typeof RAY_TRACED_SKY_LIGHT_RULES)[number]['field']
+export type RayTracedSkyLightField = keyof typeof RAY_TRACED_SKY_LIGHT_RULES
 
 /** The values of the settings above the traced sky light reads. */
 export interface RayTracedSkyLightSettings {

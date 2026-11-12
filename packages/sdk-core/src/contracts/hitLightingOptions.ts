@@ -2,7 +2,7 @@ import {
   choiceSetting as choice,
   flagSetting as flag,
   integerSetting as integer,
-  type SettingRule,
+  rulesOf,
 } from './settingRules.ts'
 
 /**
@@ -52,31 +52,64 @@ const LIGHT_GRID_MAX_RESOLUTION = 2048
 const LIGHT_GRID_MAX_COUNT = 65536
 
 /** The hit lighting's settings by field, each with the reference's default. */
-export const HIT_LIGHTING_RULES = [
-  flag('reflectionHardwareRayTracingHitLighting', false),
-  flag('reflectionHardwareRayTracingBucketMaterials', true),
-  choice('hardwareRayTracingLightingMode', 'surfaceCache', HIT_LIGHTING_MODES),
-  flag('hardwareRayTracingHitLightingAllowed', true),
-  flag('hardwareRayTracingHitLightingDirectLighting', true),
-  choice('hardwareRayTracingHitLightingShadowMode', 'soft', HIT_LIGHTING_SHADOW_MODES),
-  choice('hardwareRayTracingHitLightingSkylight', 'standalone', HIT_LIGHTING_SKYLIGHT_MODES),
-  flag('hardwareRayTracingHitLightingReflectionCaptures', false),
-  flag('hardwareRayTracingHitLightingForceOpaque', false),
-  choice(
+export const HIT_LIGHTING_RULES = /* @__PURE__ */ rulesOf({
+  reflectionHardwareRayTracingHitLighting: flag('reflectionHardwareRayTracingHitLighting', false),
+  reflectionHardwareRayTracingBucketMaterials: flag(
+    'reflectionHardwareRayTracingBucketMaterials',
+    true,
+  ),
+  hardwareRayTracingLightingMode: choice(
+    'hardwareRayTracingLightingMode',
+    'surfaceCache',
+    HIT_LIGHTING_MODES,
+  ),
+  hardwareRayTracingHitLightingAllowed: flag('hardwareRayTracingHitLightingAllowed', true),
+  hardwareRayTracingHitLightingDirectLighting: flag(
+    'hardwareRayTracingHitLightingDirectLighting',
+    true,
+  ),
+  hardwareRayTracingHitLightingShadowMode: choice(
+    'hardwareRayTracingHitLightingShadowMode',
+    'soft',
+    HIT_LIGHTING_SHADOW_MODES,
+  ),
+  hardwareRayTracingHitLightingSkylight: choice(
+    'hardwareRayTracingHitLightingSkylight',
+    'standalone',
+    HIT_LIGHTING_SKYLIGHT_MODES,
+  ),
+  hardwareRayTracingHitLightingReflectionCaptures: flag(
+    'hardwareRayTracingHitLightingReflectionCaptures',
+    false,
+  ),
+  hardwareRayTracingHitLightingForceOpaque: flag('hardwareRayTracingHitLightingForceOpaque', false),
+  hardwareRayTracingHitLightingShadowTranslucencyMode: choice(
     'hardwareRayTracingHitLightingShadowTranslucencyMode',
     'masked',
     HIT_LIGHTING_TRANSLUCENCY_MODES,
   ),
-  integer('reflectionMaxBounces', 1, [1, HIT_LIGHTING_MAX_BOUNCES]),
-  flag('reflectionRayTracedTranslucentRefractions', true),
-  integer('reflectionMaxRefractionBounces', 0, [0, HIT_LIGHTING_MAX_BOUNCES - 1]),
-  integer('rayTracingLightGridResolution', 256, [1, LIGHT_GRID_MAX_RESOLUTION]),
-  integer('rayTracingLightGridMaxCount', 128, [1, LIGHT_GRID_MAX_COUNT]),
-  integer('rayTracingLightGridAxis', -1, [-1, 3]),
-] as const satisfies readonly SettingRule[]
+  reflectionMaxBounces: integer('reflectionMaxBounces', 1, [1, HIT_LIGHTING_MAX_BOUNCES]),
+  reflectionRayTracedTranslucentRefractions: flag(
+    'reflectionRayTracedTranslucentRefractions',
+    true,
+  ),
+  reflectionMaxRefractionBounces: integer('reflectionMaxRefractionBounces', 0, [
+    0,
+    HIT_LIGHTING_MAX_BOUNCES - 1,
+  ]),
+  rayTracingLightGridResolution: integer('rayTracingLightGridResolution', 256, [
+    1,
+    LIGHT_GRID_MAX_RESOLUTION,
+  ]),
+  rayTracingLightGridMaxCount: integer('rayTracingLightGridMaxCount', 128, [
+    1,
+    LIGHT_GRID_MAX_COUNT,
+  ]),
+  rayTracingLightGridAxis: integer('rayTracingLightGridAxis', -1, [-1, 3]),
+})
 
 /** The fields of `HIT_LIGHTING_RULES`. */
-export type HitLightingField = (typeof HIT_LIGHTING_RULES)[number]['field']
+export type HitLightingField = keyof typeof HIT_LIGHTING_RULES
 
 /** The values of the settings above, as the reflections' resolved values hold them. */
 export interface HitLightingValues {

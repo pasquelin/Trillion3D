@@ -46,12 +46,12 @@ export interface WorldPhysicsOptions {
  *  below and published with the options and the running physics' fields
  *  (`OBJECT_DEFAULTS_SCHEMA.fields.WorldPhysicsOptions`, `PhysicsFields`). */
 export const WORLD_PHYSICS_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    positiveSetting('step', PHYSICS_STEP),
-    nonNegativeSetting('restitutionThreshold', DEFAULT_RESTITUTION_THRESHOLD),
-    nonNegativeSetting('timeScale', 1),
-    positiveSetting('simulationRange', 2000),
-  ]))()
+  rulesOf({
+    step: positiveSetting('step', PHYSICS_STEP),
+    restitutionThreshold: nonNegativeSetting('restitutionThreshold', DEFAULT_RESTITUTION_THRESHOLD),
+    timeScale: nonNegativeSetting('timeScale', 1),
+    simulationRange: positiveSetting('simulationRange', 2000),
+  }))()
 
 /** `value` as the `name` option, refused where its rule (`WORLD_PHYSICS_RULES`) does not take it. */
 function ruled(name: keyof typeof WORLD_PHYSICS_RULES, value: number) {

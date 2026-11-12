@@ -38,24 +38,27 @@ export type ShadeBinningMode = (typeof SHADE_BINNING_MODES)[number]
  *  stages by difference. The three take any number and are held to their ranges where read
  *  (`NORMAL_CURVATURE_RANGES`, `normalCurvatureClamped`), as the engines that fixed them clamp what they read. */
 export const SHADING_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    choice('shadeBinningMode', 'auto', SHADE_BINNING_MODES),
-    flag('irisNormal', false),
-    flag('clearCoatNormal', false),
-    flag('shadingRoughDiffuse', true),
-    flag('shadingAccurate', true),
-    flag('shadingFurnaceTest', false),
-    flag('shadingFurnaceTestEnableForProject', false),
-    integer('shadingFurnaceTestSampleCount', 64, [16, 2048]),
-    flag('toonUnifiedDiffuse', false),
-    flag('toonReflectionQuantization', false),
-    integer('toonProfileResolution', TOON_PROFILE_RESOLUTION, [TOON_PROFILE_RESOLUTION, 512]),
-    flag('gpuTimingDetail', false),
-    integer('gpuShadeStage', 0, [0, 7]),
-    number('normalCurvatureScale', 1, ANY_NUMBER),
-    number('normalCurvatureBias', 0, ANY_NUMBER),
-    number('normalCurvatureExponent', 0.333, ANY_NUMBER),
-  ] as const))()
+  rulesOf({
+    shadeBinningMode: choice('shadeBinningMode', 'auto', SHADE_BINNING_MODES),
+    irisNormal: flag('irisNormal', false),
+    clearCoatNormal: flag('clearCoatNormal', false),
+    shadingRoughDiffuse: flag('shadingRoughDiffuse', true),
+    shadingAccurate: flag('shadingAccurate', true),
+    shadingFurnaceTest: flag('shadingFurnaceTest', false),
+    shadingFurnaceTestEnableForProject: flag('shadingFurnaceTestEnableForProject', false),
+    shadingFurnaceTestSampleCount: integer('shadingFurnaceTestSampleCount', 64, [16, 2048]),
+    toonUnifiedDiffuse: flag('toonUnifiedDiffuse', false),
+    toonReflectionQuantization: flag('toonReflectionQuantization', false),
+    toonProfileResolution: integer('toonProfileResolution', TOON_PROFILE_RESOLUTION, [
+      TOON_PROFILE_RESOLUTION,
+      512,
+    ]),
+    gpuTimingDetail: flag('gpuTimingDetail', false),
+    gpuShadeStage: integer('gpuShadeStage', 0, [0, 7]),
+    normalCurvatureScale: number('normalCurvatureScale', 1, ANY_NUMBER),
+    normalCurvatureBias: number('normalCurvatureBias', 0, ANY_NUMBER),
+    normalCurvatureExponent: number('normalCurvatureExponent', 0.333, ANY_NUMBER),
+  }))()
 /** The shading setting `field` of a runtime's context (`contextReader`): its default where the
  *  context holds none. */
 export const readShadingSetting = /* @__PURE__ */ contextReader(SHADING_RULES)

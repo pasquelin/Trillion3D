@@ -24,11 +24,11 @@ export const CLOSURES_MAX = 8
  * Run-time settings, as `./settingRules.ts` says.
  */
 export const CLOSURE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    integer('closuresPerPixel', 4, [1, CLOSURES_MAX]),
-    flag('closureCountFromMaterial', true),
-    flag('stochasticClosureLighting', false),
-  ] as const))()
+  rulesOf({
+    closuresPerPixel: integer('closuresPerPixel', 4, [1, CLOSURES_MAX]),
+    closureCountFromMaterial: flag('closureCountFromMaterial', true),
+    stochasticClosureLighting: flag('stochasticClosureLighting', false),
+  }))()
 
 /** The fields of the closure settings. */
 export type ClosureField = keyof typeof CLOSURE_RULES

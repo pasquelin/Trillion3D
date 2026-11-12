@@ -20,14 +20,20 @@ export const LIGHT_FUNCTION_DEFAULTS = {
 /** The rules of a light function's numbers (`lightNumberRules.ts`): a fade distance above 0, a
  *  disabled brightness and a rectangle's cone angle of at least 0. */
 export const LIGHT_FUNCTION_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    positiveSetting('lightFunctionFadeDistance', LIGHT_FUNCTION_DEFAULTS.fadeDistance),
-    nonNegativeSetting(
+  rulesOf({
+    lightFunctionFadeDistance: positiveSetting(
+      'lightFunctionFadeDistance',
+      LIGHT_FUNCTION_DEFAULTS.fadeDistance,
+    ),
+    lightFunctionDisabledBrightness: nonNegativeSetting(
       'lightFunctionDisabledBrightness',
       LIGHT_FUNCTION_DEFAULTS.disabledBrightness,
     ),
-    nonNegativeSetting('lightFunctionConeAngle', LIGHT_FUNCTION_DEFAULTS.coneAngle),
-  ]))()
+    lightFunctionConeAngle: nonNegativeSetting(
+      'lightFunctionConeAngle',
+      LIGHT_FUNCTION_DEFAULTS.coneAngle,
+    ),
+  }))()
 
 /** The widest cone, in degrees, a rectangle's light function opens: the reference clamps to it. */
 const LIGHT_FUNCTION_CONE_LIMIT = 89

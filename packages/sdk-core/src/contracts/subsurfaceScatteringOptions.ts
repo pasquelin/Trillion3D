@@ -68,26 +68,33 @@ import {
  *   the profile map).
  */
 export const SUBSURFACE_SCATTERING_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('subsurfaceScattering', true),
-    number('subsurfaceScale', 1, atLeast(0)),
-    flag('subsurfaceHalfResolution', false),
-    flag('subsurfaceHalfResolutionSeparable', true),
-    integer('subsurfaceRecombineQuality', 1, [-1, 1]),
-    flag('subsurfaceFilter', true),
-    integer('subsurfaceSampleSet', 2, [0, 2]),
-    integer('subsurfaceCheckerboard', 2, [0, 2]),
-    flag('subsurfaceCheckerboardNeighborValidation', false),
-    integer('subsurfaceBurleyQuality', 1, [0, 1]),
-    integer('subsurfaceBurleySamples', 0, atLeast(0)),
-    flag('subsurfaceBurleyProfileIdCache', true),
-    integer('subsurfaceBurleyBilateralKernel', 1, [0, 1]),
-    integer('subsurfaceBurleyMipsMinTileCount', 4000, atLeast(0)),
-    number('subsurfaceSubpixelThreshold', 1, atLeast(0)),
-    integer('subsurfaceSamplingChannel', 1, [0, 1]),
-    number('subsurfaceColorTransmittanceDistance', 0.15, [0.05, 1]),
-    flag('subsurfaceDebugPixel', false),
-  ] as const))()
+  rulesOf({
+    subsurfaceScattering: flag('subsurfaceScattering', true),
+    subsurfaceScale: number('subsurfaceScale', 1, atLeast(0)),
+    subsurfaceHalfResolution: flag('subsurfaceHalfResolution', false),
+    subsurfaceHalfResolutionSeparable: flag('subsurfaceHalfResolutionSeparable', true),
+    subsurfaceRecombineQuality: integer('subsurfaceRecombineQuality', 1, [-1, 1]),
+    subsurfaceFilter: flag('subsurfaceFilter', true),
+    subsurfaceSampleSet: integer('subsurfaceSampleSet', 2, [0, 2]),
+    subsurfaceCheckerboard: integer('subsurfaceCheckerboard', 2, [0, 2]),
+    subsurfaceCheckerboardNeighborValidation: flag(
+      'subsurfaceCheckerboardNeighborValidation',
+      false,
+    ),
+    subsurfaceBurleyQuality: integer('subsurfaceBurleyQuality', 1, [0, 1]),
+    subsurfaceBurleySamples: integer('subsurfaceBurleySamples', 0, atLeast(0)),
+    subsurfaceBurleyProfileIdCache: flag('subsurfaceBurleyProfileIdCache', true),
+    subsurfaceBurleyBilateralKernel: integer('subsurfaceBurleyBilateralKernel', 1, [0, 1]),
+    subsurfaceBurleyMipsMinTileCount: integer('subsurfaceBurleyMipsMinTileCount', 4000, atLeast(0)),
+    subsurfaceSubpixelThreshold: number('subsurfaceSubpixelThreshold', 1, atLeast(0)),
+    subsurfaceSamplingChannel: integer('subsurfaceSamplingChannel', 1, [0, 1]),
+    subsurfaceColorTransmittanceDistance: number(
+      'subsurfaceColorTransmittanceDistance',
+      0.15,
+      [0.05, 1],
+    ),
+    subsurfaceDebugPixel: flag('subsurfaceDebugPixel', false),
+  }))()
 /** The field of one setting of the subsurface scattering. */
 export type SubsurfaceScatteringField = keyof typeof SUBSURFACE_SCATTERING_RULES
 /** The settings as a host writes them, by their fields: each its value, or nothing for its default. */

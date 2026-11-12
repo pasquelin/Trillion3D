@@ -116,47 +116,82 @@ export const THIN_GEOMETRY_SHADING_RANGES = ['foliage', 'foliageAndHair', 'all',
  *  neither draws; `'high'` has the chain's pass draw it alone, four filtered samples of the 4 × 4
  *  pixels around a texel. */
 export const TEMPORAL_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    choice('temporalResurrection', 'level', FOLLOWS_LEVEL),
-    choice('temporalReprojectionField', 'level', FOLLOWS_LEVEL),
-    choice('temporalShadingRejectionFlickering', 'level', FOLLOWS_LEVEL),
-    choice('temporalShadingRejectionMode', 'stability', SHADING_REJECTION_MODES),
-    flag('temporalThinGeometry', false),
-    count('temporalResurrectionFrames', 2, 1),
-    count('temporalResurrectionInterval', 31, 1),
-    nonNegative('temporalReprojectionFieldSpeed', 0.125),
-    flag('temporalWaveOps', true),
-    integer('temporalWaveSize', 0, [0, 64]),
-    flag('temporalHalfPrecision', true),
-    flag('temporalHistoryPacked', true),
-    number('temporalHistorySampleCount', 16, [8, 32]),
-    nonNegative('temporalShadingRejectionSampleCount', 2),
-    nonNegative('temporalVelocityWeightClampingSampleCount', 4),
-    positive(
+  rulesOf({
+    temporalResurrection: choice('temporalResurrection', 'level', FOLLOWS_LEVEL),
+    temporalReprojectionField: choice('temporalReprojectionField', 'level', FOLLOWS_LEVEL),
+    temporalShadingRejectionFlickering: choice(
+      'temporalShadingRejectionFlickering',
+      'level',
+      FOLLOWS_LEVEL,
+    ),
+    temporalShadingRejectionMode: choice(
+      'temporalShadingRejectionMode',
+      'stability',
+      SHADING_REJECTION_MODES,
+    ),
+    temporalThinGeometry: flag('temporalThinGeometry', false),
+    temporalResurrectionFrames: count('temporalResurrectionFrames', 2, 1),
+    temporalResurrectionInterval: count('temporalResurrectionInterval', 31, 1),
+    temporalReprojectionFieldSpeed: nonNegative('temporalReprojectionFieldSpeed', 0.125),
+    temporalWaveOps: flag('temporalWaveOps', true),
+    temporalWaveSize: integer('temporalWaveSize', 0, [0, 64]),
+    temporalHalfPrecision: flag('temporalHalfPrecision', true),
+    temporalHistoryPacked: flag('temporalHistoryPacked', true),
+    temporalHistorySampleCount: number('temporalHistorySampleCount', 16, [8, 32]),
+    temporalShadingRejectionSampleCount: nonNegative('temporalShadingRejectionSampleCount', 2),
+    temporalVelocityWeightClampingSampleCount: nonNegative(
+      'temporalVelocityWeightClampingSampleCount',
+      4,
+    ),
+    temporalVelocityWeightClampingPixelSpeed: positive(
       'temporalVelocityWeightClampingPixelSpeed',
       1,
       'a finite number of half display pixels an image above 0',
     ),
-    nonNegative('temporalFlickeringPeriod', 2),
-    flag('temporalFlickeringAdjustToFrameRate', true),
-    positive('temporalFlickeringFrameRateCap', 60, 'a finite number of hertz above 0'),
-    positive(
+    temporalFlickeringPeriod: nonNegative('temporalFlickeringPeriod', 2),
+    temporalFlickeringAdjustToFrameRate: flag('temporalFlickeringAdjustToFrameRate', true),
+    temporalFlickeringFrameRateCap: positive(
+      'temporalFlickeringFrameRateCap',
+      60,
+      'a finite number of hertz above 0',
+    ),
+    temporalFlickeringMaxParallaxVelocity: positive(
       'temporalFlickeringMaxParallaxVelocity',
       10,
       'a finite number of 1080p pixels an image above 0',
     ),
-    number('temporalShadingExposureOffset', 0, [-20, 20]),
-    nonNegative('temporalThinGeometryErrorMultiplier', 200),
-    number('temporalThinGeometryMinKeepLineContrast', 0.3, [0, 1]),
-    number('temporalThinGeometryLineFadeRate', 0.1, [0, 1]),
-    number('temporalThinGeometryLineFadeRateInsideRegion', 0.03, [0, 1]),
-    number('temporalThinGeometryLineWeight', 0.6, [0, 1]),
-    number('temporalThinGeometryMaxRelaxationWeight', 0.037, [0, 1]),
-    number('temporalThinGeometryRejectTranslucency', 0.6, [0, 1]),
-    choice('temporalThinGeometryShadingRange', 'varying', THIN_GEOMETRY_SHADING_RANGES),
-    flag('temporalThinGeometryAntiFlickering', true),
-    choice('temporalDownsampleQuality', 'low', ['low', 'high']),
-  ] as const))()
+    temporalShadingExposureOffset: number('temporalShadingExposureOffset', 0, [-20, 20]),
+    temporalThinGeometryErrorMultiplier: nonNegative('temporalThinGeometryErrorMultiplier', 200),
+    temporalThinGeometryMinKeepLineContrast: number(
+      'temporalThinGeometryMinKeepLineContrast',
+      0.3,
+      [0, 1],
+    ),
+    temporalThinGeometryLineFadeRate: number('temporalThinGeometryLineFadeRate', 0.1, [0, 1]),
+    temporalThinGeometryLineFadeRateInsideRegion: number(
+      'temporalThinGeometryLineFadeRateInsideRegion',
+      0.03,
+      [0, 1],
+    ),
+    temporalThinGeometryLineWeight: number('temporalThinGeometryLineWeight', 0.6, [0, 1]),
+    temporalThinGeometryMaxRelaxationWeight: number(
+      'temporalThinGeometryMaxRelaxationWeight',
+      0.037,
+      [0, 1],
+    ),
+    temporalThinGeometryRejectTranslucency: number(
+      'temporalThinGeometryRejectTranslucency',
+      0.6,
+      [0, 1],
+    ),
+    temporalThinGeometryShadingRange: choice(
+      'temporalThinGeometryShadingRange',
+      'varying',
+      THIN_GEOMETRY_SHADING_RANGES,
+    ),
+    temporalThinGeometryAntiFlickering: flag('temporalThinGeometryAntiFlickering', true),
+    temporalDownsampleQuality: choice('temporalDownsampleQuality', 'low', ['low', 'high']),
+  }))()
 /** The temporal pass setting `field` of a runtime's context (`contextReader`): its default where the
  *  context holds none. */
 export const readTemporalSetting = /* @__PURE__ */ contextReader(TEMPORAL_RULES)

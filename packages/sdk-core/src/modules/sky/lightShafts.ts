@@ -44,17 +44,17 @@ export const LIGHT_SHAFT_LIGHT_DISTANCE = 87960930222.08
  * None of them is limited; the shader takes the inverse of the depth range.
  */
 export const LIGHT_SHAFT_LIGHT_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('shaftOcclusion', false),
-    number('shaftOcclusionDarkness', 0.05, ANY),
-    number('shaftOcclusionDepthRange', 1000, ANY),
-    vector('shaftOverrideDirection', [0, 0, 0]),
-    flag('shaftBloom', false),
-    number('shaftBloomScale', 0.2, ANY),
-    number('shaftBloomThreshold', 0, ANY),
-    number('shaftBloomMaxBrightness', 100, ANY),
-    colour('shaftBloomTint', [1, 1, 1]),
-  ] as const))()
+  rulesOf({
+    shaftOcclusion: flag('shaftOcclusion', false),
+    shaftOcclusionDarkness: number('shaftOcclusionDarkness', 0.05, ANY),
+    shaftOcclusionDepthRange: number('shaftOcclusionDepthRange', 1000, ANY),
+    shaftOverrideDirection: vector('shaftOverrideDirection', [0, 0, 0]),
+    shaftBloom: flag('shaftBloom', false),
+    shaftBloomScale: number('shaftBloomScale', 0.2, ANY),
+    shaftBloomThreshold: number('shaftBloomThreshold', 0, ANY),
+    shaftBloomMaxBrightness: number('shaftBloomMaxBrightness', 100, ANY),
+    shaftBloomTint: colour('shaftBloomTint', [1, 1, 1]),
+  }))()
 
 export type LightShaftLight = SettingValues<typeof LIGHT_SHAFT_LIGHT_RULES>
 

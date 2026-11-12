@@ -49,30 +49,30 @@ const TRACING_MODES = ['layerEntry', 'eye'] as const
  * - `alphaHole` (false): the clouds hold their light out, drawing black and laying their coverage on the image's alpha, where the alpha holdout is in effect (`../../contracts/filmOptions.ts`); `inMainView` (true), `inSkyCapture` (true).
  */
 export const CLOUD_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    number('baseAltitudeKm', 5, ANY),
-    number('thicknessKm', 10, atLeast(0.1)),
-    number('farthestEntryKm', 350, atLeast(1)),
-    nonNegative('nearestStartKm', 0),
-    choice('marchLengthFrom', 'layerEntry', TRACING_MODES),
-    number('marchLengthKm', 50, atLeast(0.1)),
-    number('planetRadiusKm', 6360, [0.1, 10000]),
-    colour('groundAlbedo', [0.4019778, 0.4019778, 0.4019778]),
-    flag('sunTintPerSample', false),
-    number('viewSamplesScale', 1, atLeast(0.05)),
-    number('reflectionSamplesScale', 1, atLeast(0.05)),
-    number('shadowSamplesScale', 1, atLeast(0.05)),
-    number('reflectionShadowSamplesScale', 1, atLeast(0.05)),
-    number('shadowRayLengthKm', 15, atLeast(0.01)),
-    number('opaqueBelow', 0.005, [0, 1]),
-    nonNegative('hazeRayleighStartKm', 0),
-    nonNegative('hazeRayleighFadeKm', 0),
-    nonNegative('hazeMieStartKm', 0),
-    nonNegative('hazeMieFadeKm', 0),
-    flag('alphaHole', false),
-    flag('inMainView', true),
-    flag('inSkyCapture', true),
-  ] as const))()
+  rulesOf({
+    baseAltitudeKm: number('baseAltitudeKm', 5, ANY),
+    thicknessKm: number('thicknessKm', 10, atLeast(0.1)),
+    farthestEntryKm: number('farthestEntryKm', 350, atLeast(1)),
+    nearestStartKm: nonNegative('nearestStartKm', 0),
+    marchLengthFrom: choice('marchLengthFrom', 'layerEntry', TRACING_MODES),
+    marchLengthKm: number('marchLengthKm', 50, atLeast(0.1)),
+    planetRadiusKm: number('planetRadiusKm', 6360, [0.1, 10000]),
+    groundAlbedo: colour('groundAlbedo', [0.4019778, 0.4019778, 0.4019778]),
+    sunTintPerSample: flag('sunTintPerSample', false),
+    viewSamplesScale: number('viewSamplesScale', 1, atLeast(0.05)),
+    reflectionSamplesScale: number('reflectionSamplesScale', 1, atLeast(0.05)),
+    shadowSamplesScale: number('shadowSamplesScale', 1, atLeast(0.05)),
+    reflectionShadowSamplesScale: number('reflectionShadowSamplesScale', 1, atLeast(0.05)),
+    shadowRayLengthKm: number('shadowRayLengthKm', 15, atLeast(0.01)),
+    opaqueBelow: number('opaqueBelow', 0.005, [0, 1]),
+    hazeRayleighStartKm: nonNegative('hazeRayleighStartKm', 0),
+    hazeRayleighFadeKm: nonNegative('hazeRayleighFadeKm', 0),
+    hazeMieStartKm: nonNegative('hazeMieStartKm', 0),
+    hazeMieFadeKm: nonNegative('hazeMieFadeKm', 0),
+    alphaHole: flag('alphaHole', false),
+    inMainView: flag('inMainView', true),
+    inSkyCapture: flag('inSkyCapture', true),
+  }))()
 
 /** The samples of a view ray and of a shadow ray at a scale of 1. */
 const VIEW_SAMPLES = 96

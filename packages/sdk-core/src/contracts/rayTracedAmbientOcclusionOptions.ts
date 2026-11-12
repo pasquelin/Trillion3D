@@ -43,33 +43,69 @@ const RAY_TRACED_AO_MODES = ['auto', 'off', 'on'] as const
 
 /** The rules of the ray-traced occlusion, each with the reference's default. */
 export const RAY_TRACED_AMBIENT_OCCLUSION_RULES = /* @__PURE__ */ (() =>
-  [
-    choice('rayTracedAmbientOcclusion', 'auto', RAY_TRACED_AO_MODES),
-    gatedFlag('rayTracedAmbientOcclusionAllowed', true, 'rayTracingEnable'),
-    flag('rayTracedAmbientOcclusionEnabled', false),
-    integer('rayTracedAmbientOcclusionSamplesPerPixel', -1, [-1, INT32_MAX]),
-    integer('rayTracedAmbientOcclusionPostProcessSamplesPerPixel', 1, [1, 65536]),
-    number('rayTracedAmbientOcclusionRadius', 200 / CM, [0, 10000 / CM]),
-    number('rayTracedAmbientOcclusionIntensity', 1, [0, 1]),
-    flag('rayTracedAmbientOcclusionTwoSidedGeometry', false),
-    flag('rayTracedAmbientOcclusionMaterials', false),
-    flag('rayTracedAmbientOcclusionDenoiser', true),
-    integer('rayTracedAmbientOcclusionDenoiserReconstructionSamples', 16, [1, 56]),
-    integer('rayTracedAmbientOcclusionDenoiserPreConvolution', 2, [0, 4]),
-    number('rayTracedAmbientOcclusionDenoiserKernelSpreadFactor', 4, [0, 64]),
-    flag('rayTracedAmbientOcclusionDenoiserTemporalAccumulation', true),
-    integer('rayTracedAmbientOcclusionDenoiserHistoryConvolutionSamples', 1, [1, 56]),
-    number('rayTracedAmbientOcclusionDenoiserHistoryConvolutionKernelSpreadFactor', 7, [0, 64]),
-  ] as const)()
-
-/** The same rules by their field. */
-export const RAY_TRACED_AMBIENT_OCCLUSION_FIELD_RULES = /* @__PURE__ */ rulesOf(
-  RAY_TRACED_AMBIENT_OCCLUSION_RULES,
-)
+  rulesOf({
+    rayTracedAmbientOcclusion: choice('rayTracedAmbientOcclusion', 'auto', RAY_TRACED_AO_MODES),
+    rayTracedAmbientOcclusionAllowed: gatedFlag(
+      'rayTracedAmbientOcclusionAllowed',
+      true,
+      'rayTracingEnable',
+    ),
+    rayTracedAmbientOcclusionEnabled: flag('rayTracedAmbientOcclusionEnabled', false),
+    rayTracedAmbientOcclusionSamplesPerPixel: integer(
+      'rayTracedAmbientOcclusionSamplesPerPixel',
+      -1,
+      [-1, INT32_MAX],
+    ),
+    rayTracedAmbientOcclusionPostProcessSamplesPerPixel: integer(
+      'rayTracedAmbientOcclusionPostProcessSamplesPerPixel',
+      1,
+      [1, 65536],
+    ),
+    rayTracedAmbientOcclusionRadius: number('rayTracedAmbientOcclusionRadius', 200 / CM, [
+      0,
+      10000 / CM,
+    ]),
+    rayTracedAmbientOcclusionIntensity: number('rayTracedAmbientOcclusionIntensity', 1, [0, 1]),
+    rayTracedAmbientOcclusionTwoSidedGeometry: flag(
+      'rayTracedAmbientOcclusionTwoSidedGeometry',
+      false,
+    ),
+    rayTracedAmbientOcclusionMaterials: flag('rayTracedAmbientOcclusionMaterials', false),
+    rayTracedAmbientOcclusionDenoiser: flag('rayTracedAmbientOcclusionDenoiser', true),
+    rayTracedAmbientOcclusionDenoiserReconstructionSamples: integer(
+      'rayTracedAmbientOcclusionDenoiserReconstructionSamples',
+      16,
+      [1, 56],
+    ),
+    rayTracedAmbientOcclusionDenoiserPreConvolution: integer(
+      'rayTracedAmbientOcclusionDenoiserPreConvolution',
+      2,
+      [0, 4],
+    ),
+    rayTracedAmbientOcclusionDenoiserKernelSpreadFactor: number(
+      'rayTracedAmbientOcclusionDenoiserKernelSpreadFactor',
+      4,
+      [0, 64],
+    ),
+    rayTracedAmbientOcclusionDenoiserTemporalAccumulation: flag(
+      'rayTracedAmbientOcclusionDenoiserTemporalAccumulation',
+      true,
+    ),
+    rayTracedAmbientOcclusionDenoiserHistoryConvolutionSamples: integer(
+      'rayTracedAmbientOcclusionDenoiserHistoryConvolutionSamples',
+      1,
+      [1, 56],
+    ),
+    rayTracedAmbientOcclusionDenoiserHistoryConvolutionKernelSpreadFactor: number(
+      'rayTracedAmbientOcclusionDenoiserHistoryConvolutionKernelSpreadFactor',
+      7,
+      [0, 64],
+    ),
+  }))()
 
 /** The values of those settings, every one set. */
 export type RayTracedAmbientOcclusionValues = SettingValues<
-  ReturnType<typeof rulesOf<typeof RAY_TRACED_AMBIENT_OCCLUSION_RULES>>
+  typeof RAY_TRACED_AMBIENT_OCCLUSION_RULES
 >
 
 /** What the ray-traced occlusion's pass reads of the settings. */
