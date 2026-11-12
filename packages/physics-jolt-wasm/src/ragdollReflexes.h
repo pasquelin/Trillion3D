@@ -4,7 +4,8 @@
 // Unreal has no such thing; its PhysicalAnimation component is the drive they write into
 // (`ragdollDrive.cpp`). Every value below is declared, or derived from the rig: its masses, its
 // legs' and arms' lengths, its pendulum's height. Deterministic: the same commands and step give
-// the same drive, bit for bit; nothing allocates past the make.
+// the same drive, bit for bit; nothing allocates past the make but a hand closing on a grip — its
+// joint, and its place among what the rig carries (`ragdollGrab.cpp` grip).
 //
 // CONTROL LAWS (c the centre of mass, v its velocity, g gravity, up against it, flat() the part of
 // a vector across up, h the centre's height over the feet, ω = √(|g| / h)):
