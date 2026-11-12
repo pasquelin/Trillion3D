@@ -1,7 +1,6 @@
 import type { AtmosphereSunIndex, LightMobility } from '../../scene/light/contracts.ts'
 import type { LightUnits } from '../../scene/light/lightUnits.ts'
 import type { LightParameters } from './lightParameters.ts'
-import { validateAtmosphereSunIndex } from '../../scene/light/validate.ts'
 import { Object3D } from '../object/object3d.ts'
 import { Color } from '../math/color.ts'
 import { Vector3, readVec3 } from '../math/vector3.ts'
@@ -42,8 +41,15 @@ import {
 import type { Texture } from '../texture/texture.ts'
 import type { LightProfile } from './lightProfile.ts'
 import type { LightingChannels } from '../../contracts/lightingChannelsAbi.ts'
+import { checkerOf, checkOptions, defineStore, storeOf } from '../fields/fieldCheck.ts'
 
 export type { LightParameters }
+
+/** The checks of the fields a light's own accessors below hold, each kind read once
+ *  (`fieldCheck.ts`). */
+const checkProfile = checkerOf('Light', 'iesProfile'),
+  checkSunIndex = checkerOf('Light', 'atmosphereSunIndex'),
+  checkFogShadow = checkerOf('Light', 'shadowsFog')
 
 /** The kinds placed by a direction: a sky's is its position seen from the origin. */
 const AIMED = new Set(['directional', 'spot', 'hemisphere'])
@@ -93,8 +99,8 @@ export class Light extends Object3D {
    *  @defaultValue 5000 */
   declare intensity: number
   /** The unit a point, spot or rectangle light's `intensity` is written in (`LIGHT_UNITS`):
-   *  `'unitless'` by default; any other value is refused (`INVALID_SCENE_LIGHT`). A write reaches
-   *  the world at once and keeps the number: the light's strength changes with it.
+   *  `'unitless'` by default; any other value is refused with the `TypeError` of `Fields.set`, the
+   *  light unchanged. A write reaches the world at once and keeps the number: the light's strength changes with it.
    *  @defaultValue "unitless" */
   declare intensityUnits: LightUnits
   /** How far a point or spot light reaches; 0, the default, means no limit. @defaultValue 0 */
@@ -161,7 +167,7 @@ export class Light extends Object3D {
   /** Directional only: the light's priority for the one directional light the forward readers take
    *  — the translucent surfaces' cloud shade, the volumetric fog (`SceneLight.forwardShadingPriority`):
    *  a whole number of at least 0, the highest chosen, equals going to the brightest; 0 by default.
-   *  A write reaches the world at once; any other value is refused (`INVALID_SCENE_LIGHT`).
+   *  A write reaches the world at once; any other value is refused with the `TypeError` of `Fields.set`.
    *  @defaultValue 0 */
   declare forwardShadingPriority: number
   /** Whether the light's colour is multiplied by the colour of a black body at `temperatureKelvin`;
@@ -211,12 +217,13 @@ export class Light extends Object3D {
    *  profile a page read from an IES file (`loader.lightProfile`), as Unreal's IES Texture, or the id of one a cache holds
    *  (`SceneLight.iesProfile`: an imported light's is the profile file its cache holds); read, the id of the one it wears, a profile
    *  read's own (`LightProfile.id`). A read profile's id written to any lamp makes it wear that profile, which the lamp then holds as
-   *  Unreal's light holds its texture; `null` for none. @defaultValue null */
+   *  Unreal's light holds its texture; `null` for none. An id of no character is refused with the `TypeError` of `Fields.set`,
+   *  written or given to its maker. @defaultValue null */
   get iesProfile(): string | null {
     return wornProfileId(this)
   }
   set iesProfile(profile: string | LightProfile | null) {
-    wearProfile(this, profile)
+    wearProfile(this, checkProfile(profile))
   }
   /** Beside an `iesProfile`: whether the light's intensity is its profile's brightness (`iesBrightness`) times `iesBrightnessScale`, in
    *  its unit, in place of `intensity` (`SceneLight.useIesBrightness`). @defaultValue false */
@@ -239,7 +246,14 @@ export class Light extends Object3D {
   declare readonly type: string
   /** What its colours and its target's place call while it is in a world; made on its first entry. */
   declare private _heard?: () => void
-  constructor(kind: string, p: LightParameters = {}) {
+  /**
+   * @param kind - The kind it is made as: `'point'`, `'spot'`, `'directional'`…
+   * @param parameters - Its values by name, each field checked as a write by name checks it, with
+   *   its very error, before anything is made, not even the node's slot; one of none (`undefined`,
+   *   `null`) left out, at its default.
+   */
+  constructor(kind: string, parameters: LightParameters = {}) {
+    const p = checkOptions('Light', parameters)
     super()
     this.kind = kind
     this.type = `${kind}Light`
@@ -264,18 +278,20 @@ export class Light extends Object3D {
     atmosphereSun.take(this, p.atmosphereSun)
     castTranslucentShadows.take(this, p.castTranslucentShadows)
     lightMobility.take(this, p.mobility)
-    if (p.lightingChannels) this.lightingChannels = p.lightingChannels
+    // Checked with every option above (`checkOptions`): held through the fields' stores.
+    if (p.lightingChannels)
+      storeOf(this, 'lightingChannels')!.call(this, p.lightingChannels as never)
     if (p.atmosphereSunIndex !== undefined) this.setSunIndex(p.atmosphereSunIndex)
     if (p.position) this.position.set(...readVec3(p.position))
     else if (AIMED.has(kind)) this.position.set(0, 1, 0)
     if (p.sh) this.sh = Array.from(p.sh)
     if (p.target) this.target.position.set(...readVec3(p.target))
-    this.castShadow = p.castShadow ?? true
+    storeOf(this, 'castShadow')!.call(this, (p.castShadow ?? true) as never)
   }
   /** How the light is meant to move and be lit: `'static'` (baked, it casts no dynamic shadow),
    *  `'stationary'` (it does not move; its colour and intensity may change) or `'movable'` (fully
-   *  dynamic); `'stationary'` by default, every kind's. Any other value is refused
-   *  (`INVALID_SCENE_LIGHT`). A write reaches the world at once. @defaultValue "stationary" */
+   *  dynamic); `'stationary'` by default, every kind's. Any other value is refused with the
+   *  `TypeError` of `Fields.set`. A write reaches the world at once. @defaultValue "stationary" */
   declare mobility: LightMobility
   /** Whether a directional light may be the sun of the sky module's atmosphere (`scene.sky`): of
    *  the lights that may, the brightest is; `true` by default. A write reaches the world at once.
@@ -287,13 +303,13 @@ export class Light extends Object3D {
   declare castTranslucentShadows: boolean
   /** Which of the atmosphere's two lights this directional light may be, 0 or 1 (a sun and a moon,
    *  or two suns): of the lights that may be one, the brightest is held for each index; 0 by
-   *  default. Any other value is refused (`INVALID_SCENE_LIGHT`). A write reaches the world at
-   *  once. @defaultValue 0 */
+   *  default. Any other value is refused with the `TypeError` of `Fields.set`. A write reaches the
+   *  world at once. @defaultValue 0 */
   get atmosphereSunIndex(): AtmosphereSunIndex {
     return SUN_INDEX.get(this) ?? 0
   }
   set atmosphereSunIndex(value: AtmosphereSunIndex) {
-    this.setSunIndex(value)
+    this.setSunIndex(checkSunIndex(value) as AtmosphereSunIndex)
     lightChanged(this)
   }
   /** Directional only: the colour the sun's disk in the sky is multiplied by, linear; white by
@@ -307,16 +323,34 @@ export class Light extends Object3D {
     return FOG_SHADOW.get(this) ?? this.kind === 'directional'
   }
   set shadowsFog(value: boolean) {
-    this.setFogShadow(value)
+    this.setFogShadow(checkFogShadow(value) as boolean)
     lightChanged(this)
   }
+  /** Holds `value`, checked already: by its accessor, by its maker (`fieldCheck.ts`), by the light
+   *  it is copied from or when its animation was bound. */
   private setFogShadow(value: boolean) {
     if (value === (this.kind === 'directional')) FOG_SHADOW.delete(this)
     else FOG_SHADOW.set(this, value)
   }
+  /** Holds `value`, checked already. */
   private setSunIndex(value: AtmosphereSunIndex) {
-    if (validateAtmosphereSunIndex(value, this.name || 'light') === 0) SUN_INDEX.delete(this)
+    if (value === 0) SUN_INDEX.delete(this)
     else SUN_INDEX.set(this, value)
+  }
+  // The unchecked stores of the fields its own accessors above hold (`defineStore`).
+  static {
+    const proto = Light.prototype
+    defineStore(proto, 'iesProfile', function (this: Light, profile: string | LightProfile | null) {
+      wearProfile(this, profile)
+    })
+    defineStore(proto, 'atmosphereSunIndex', function (this: Light, value: AtmosphereSunIndex) {
+      this.setSunIndex(value)
+      lightChanged(this)
+    })
+    defineStore(proto, 'shadowsFog', function (this: Light, value: boolean) {
+      this.setFogShadow(value)
+      lightChanged(this)
+    })
   }
   /** Only a light in a world hears its colours and its target's place: out of one, they hold no
    *  reference to it, and a write reaches nothing. */
@@ -397,7 +431,11 @@ defineWritable(Light.prototype, NUMBERS, (light) => light._values)
 
 /** A member building one kind of light. */
 const kind = (name: string) => (p?: LightParameters) => new Light(name, p)
-/** The `light` family: each kind placed as a node of the scene. */
+/** The `light` family: each kind placed as a node of the scene. Each member checks the options it
+ *  is given as a write by name checks them (`Fields.set`), and refuses one with its `TypeError`
+ *  before it makes anything (`light.spot({ outerConeAngle: -1 })`: `light.outerConeAngle: must be a
+ *  finite number above 0, got -1`), as a typed write of the field is refused
+ *  (`spot.outerConeAngle = -1`); an option of none is its default. */
 export const light = {
   /** A light that reaches everything evenly, from no direction. */
   ambient: kind('ambient'),

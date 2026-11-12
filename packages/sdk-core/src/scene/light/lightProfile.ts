@@ -9,13 +9,17 @@ import {
   useIesBrightnessOf,
   iesBrightnessScaleOf,
 } from './iesBrightness.ts'
-import { nonNegativeSetting, rulesOf } from '../../contracts/settingRules.ts'
+import { nameSetting, nonNegativeSetting, rulesOf } from '../../contracts/settingRules.ts'
 import { validateRuledNumber } from './ruledFields.ts'
 
-/** The rules of a profile's numbers with fixed bounds (`lightNumberRules.ts`): its scale, of at
- *  least 0. */
+/** The rules of a profile's fields with fixed bounds (`lightNumberRules.ts`): its scale, of at
+ *  least 0, and the id a light names it by, a string of at least one character — what a write of it
+ *  by name, a typed one and its maker refuse alike, with the `TypeError` of `Fields.set`. */
 export const LIGHT_PROFILE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([nonNegativeSetting('iesBrightnessScale', LIGHT_PROFILE_DEFAULTS.brightnessScale)]))()
+  rulesOf([
+    nonNegativeSetting('iesBrightnessScale', LIGHT_PROFILE_DEFAULTS.brightnessScale),
+    nameSetting('iesProfile'),
+  ]))()
 
 /** The fields a light has only beside an `iesProfile`. */
 const BESIDE_PROFILE = ['useIesBrightness', 'iesBrightnessScale', 'iesBrightness'] as const

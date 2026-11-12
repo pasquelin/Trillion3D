@@ -4,6 +4,7 @@ import {
   normalizeQuaternion,
 } from '../../../../math/src/quaternion/quaternion.ts'
 import { POSITION_VALUES, QUATERNION_VALUES } from '../../../../math/src/batch/strides.ts'
+import { storeOf, type Store } from '../fields/fieldCheck.ts'
 
 /** The width of each pose value of a node, by its field: a scale has a position's. */
 const POSE_WIDTHS = {
@@ -66,6 +67,9 @@ export class Blend {
    *  the mixer sets straight from its samples, without this blend's sums (`mixer.ts`). */
   readonly pose: boolean
   /** How many numbers the property holds. */ readonly size: number
+  /** A number's unchecked store (`storeOf`), its keys checked when the track was bound
+   *  (`Action.bindingOf`); none where the property is a plain value or not a number. */
+  private readonly store: Store | undefined
   constructor(owner: Record<string, unknown>, field: string, rotation: boolean, size: number) {
     this.owner = owner
     this.field = field
@@ -79,6 +83,7 @@ export class Blend {
       size === POSE_WIDTHS[field as keyof typeof POSE_WIDTHS]
     const held = owner[field] as Held | number | number[],
       under = drawnOver.get(owner)?.(field)
+    this.store = typeof held === 'number' ? storeOf(owner, field) : undefined
     if (under) for (let c = 0; c < size; c++) this.rest[c] = under[c]
     else if (typeof held === 'number') this.rest[0] = held
     else if (Array.isArray(held)) this.rest.set(held.slice(0, size))
@@ -155,8 +160,11 @@ export class Blend {
   /** Sets the property to `out`. */
   private publish(out: Float64Array) {
     const held = this.owner[this.field] as Held | number | number[]
-    if (typeof held === 'number') this.owner[this.field] = out[0]
-    else if (Array.isArray(held)) for (let c = 0; c < out.length; c++) held[c] = out[c]
+    if (typeof held === 'number') {
+      // Through its store, never its checked accessor: the keys were checked when bound.
+      if (this.store) this.store.call(this.owner, out[0] as never)
+      else this.owner[this.field] = out[0]
+    } else if (Array.isArray(held)) for (let c = 0; c < out.length; c++) held[c] = out[c]
     else if (held.setRGB) held.setRGB(out[0], out[1], out[2])
     // Each number passed by name: spreading a typed array walks its iterator.
     else if (!held.set) return

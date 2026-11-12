@@ -104,8 +104,9 @@ inverse. A large cube is written over several images and used once all six faces
 The air holds two lights: a sun and a second (a moon, or second sun). Each directional light has
 `atmosphereSunIndex`, `0` default (`1` for the second); the brightest per index (`atmosphereSun` not
 `false`) is held, by the sun's rules. Sky, haze, sun disks and sky light take both; index 1 alone
-shines alone. Any other index is refused (`INVALID_SCENE_LIGHT`). Declared lights carry
-`SceneLight.atmosphereSunIndex` (directional only).
+shines alone. Any other index is refused: on a light, with the `TypeError` of `Fields.set`
+(`light.atmosphereSunIndex: ...`), whether written or given to its maker; on a declared light
+(`SceneLight.atmosphereSunIndex`, directional only) with `INVALID_SCENE_LIGHT`.
 
 ```js
 world.scene.sky = { atmosphere: true, sun: false } // the scene's own lights are the air's

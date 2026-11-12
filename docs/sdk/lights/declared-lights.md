@@ -122,8 +122,10 @@ file its cache holds) or a profile a page read from an IES file, `await loader.l
 bytes)`, as an Unreal light takes an IES Texture: read by the compiler's own rules in a family fetched
 by the first file (no parser in the engine's core), it carries its own brightness. Read, `iesProfile`
 is the id of the profile worn; a read profile's id written to any lamp makes that lamp wear the profile
-itself, which it then holds, as Unreal's light holds its texture. The atlas holds a profile while a
-shown lamp wears it.
+itself, which it then holds, as Unreal's light holds its texture. An id of no character (`''`), or
+anything but an id or a profile read, is refused with the `TypeError` of `Fields.set`
+(`light.iesProfile: must be ...`), whether written, written by name or given to the maker. The atlas
+holds a profile while a shown lamp wears it.
 
 ```js
 const lamp = light.spot({ intensity: 800, distance: 10 })
