@@ -4,11 +4,16 @@
 // (`ruleSchema(rules.x, '…')`, the compiler's schemas); an entry naming another table's entry
 // (`intensity: SKY_LIGHT_RULES.intensity`) pairs as that one, and a renamed table — an object of
 // the tables' files whose every property names an entry (`WORLD_STREAMING_SETTINGS`) — mirrors
-// the entries it names. What is read at run time is said as a reading (`rule-meanings.ts` reads
-// it), each constant its module does not export listed so the reader can expose it.
+// the entries it names. Where no meaning pairs a rule, the kit may publish it as a field of one
+// of its objects (`object-fields.ts`, `OBJECT_DECLARATIONS`), its rule the one that object's maker
+// holds the field to (`objectMakers.ts`): that declaration's comment is the rule's sentence, and
+// `declarationOf` says where it is written. What is read at run time is said as a reading
+// (`rule-meanings.ts` reads it), each constant its module does not export listed so the reader
+// can expose it.
 import { join, relative } from 'node:path'
 import ts from 'typescript'
 import { REPOSITORY_ROOT, repositoryFiles } from '../git/repository-files.ts'
+import { MATERIAL_PARAMETERS, OBJECT_DECLARATIONS } from './object-fields.ts'
 import { ruleTables } from './rule-tables.ts'
 
 const LLM = /^packages\/sdk-core\/src\/llm\/[^/]+\.ts$/
@@ -82,11 +87,19 @@ function targetOf(property: ts.Symbol): string | null {
   return entries.has(key) ? key : null
 }
 
+/** The declarations of the objects the kit publishes, by their type's name: each of
+ *  `OBJECT_DECLARATIONS`, and a material's parameters. */
+const DECLARED: Readonly<Record<string, string>> = {
+  ...OBJECT_DECLARATIONS,
+  [MATERIAL_PARAMETERS.name]: MATERIAL_PARAMETERS.file,
+}
+
 const program = ts.createProgram(
   [
     ...new Set([
       ...tables.map((table) => table.file),
       ...(repositoryFiles() ?? []).filter((f) => LLM.test(f)),
+      ...Object.values(DECLARED),
     ]),
   ]
     .filter((file) => !/\.(test|fixture)\.ts$/.test(file))
@@ -286,3 +299,49 @@ for (const [key, { node }] of entries)
     const named = namedEntry(node.initializer)
     if (named && mirrors.has(named)) mirrors.set(key, mirrors.get(named)!)
   }
+
+/** Each table a module's top level names, as a reading, by `file#name`: what the rule objects the
+ *  kit's makers hold are told apart by. */
+export const tableReadings = new Map<string, Reading>()
+for (const table of tables) {
+  const name = table.name
+  const top = table.source.statements.some(
+    (statement) =>
+      ts.isVariableStatement(statement) &&
+      statement.declarationList.declarations.some(
+        (one) => ts.isIdentifier(one.name) && one.name.text === name,
+      ),
+  )
+  if (!name || !top) continue
+  if (!table.exported) exposed.set(table.file, (exposed.get(table.file) ?? new Set()).add(name))
+  tableReadings.set(`${table.file}#${name}`, { kind: 'constant', file: table.file, name })
+}
+
+/** Where the member `path` of the published type `type` is declared — `budget`, then `bodies` for a
+ *  member of a set of named numbers —, as `file:line`; none where no declaration of its own writes
+ *  it, as a member a table's entry gives (the mirror, never a source). */
+export function declarationOf(type: string, path: readonly string[]): string | null {
+  const source = program.getSourceFile(join(REPOSITORY_ROOT, DECLARED[type]!))!
+  let named: ts.Node | undefined
+  const visit = (node: ts.Node) => {
+    const declares =
+      ts.isClassDeclaration(node) ||
+      ts.isInterfaceDeclaration(node) ||
+      ts.isTypeAliasDeclaration(node)
+    if (declares && node.name?.text === type) named = node.name
+    else if (!named) ts.forEachChild(node, visit)
+  }
+  visit(source)
+  let held = named && checker.getTypeAtLocation(named)
+  let symbol: ts.Symbol | undefined
+  for (const key of path) {
+    symbol = held && checker.getPropertyOfType(checker.getNonNullableType(held), key)
+    held = symbol && checker.getTypeOfSymbol(symbol)
+  }
+  const declaration = symbol?.valueDeclaration ?? symbol?.declarations?.[0]
+  if (!declaration) return null
+  const file = rel(declaration.getSourceFile().fileName)
+  if (entries.has(`${file}:${declaration.getStart()}`)) return null
+  const { line } = declaration.getSourceFile().getLineAndCharacterOfPosition(declaration.getStart())
+  return `${file}:${line + 1}`
+}

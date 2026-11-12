@@ -48,6 +48,18 @@ export function commentText(meaning: string, rule: SettingRule): string {
   return `${sentence}${takes ? ` Takes ${takes}.` : ''} @defaultValue ${defaultText(rule.default)}`
 }
 
+/** The sentences of a rule the kit publishes as several fields — an option and the running
+ *  handle's member —, each `{ at: 'file:line', description }`: the one declared in `file`, the
+ *  rule's own, where exactly one is, else every distinct one; an empty comment says nothing. */
+export function declaredSentences(
+  fields: readonly { readonly at: string; readonly description: string }[],
+  file: string,
+): string[] {
+  const said = fields.filter(({ description }) => description)
+  const own = said.filter(({ at }) => at.startsWith(`${file}:`))
+  return [...new Set((own.length === 1 ? own : said).map(({ description }) => description))]
+}
+
 /** `text` as a block comment at `indent`: one line where it fits, else wrapped at the width, the
  *  lines after the first led by ` *  `. */
 export function commentLines(text: string, indent: string): string[] {
