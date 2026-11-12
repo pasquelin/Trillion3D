@@ -164,23 +164,37 @@ test('a pool refused by a failure that is no refusal leaves no head buffer behin
   }
 })
 
-test('a view given back during its ask destroys what lands, counts no refusal, says nothing, and is not asked twice', async () => {
+test('a view given back during its ask destroys that set at once, its answer landing on nothing — no refusal, no warning —; asked again at once, it asks anew, one set held', async () => {
   const s = session(Infinity)
   try {
     const heads = headsOf(s)
     const encoder = s.encode()
     assert.equal(oitBuffersOf(s.gpu.device, s.owner, encoder, PIXELS, SAMPLES, s.host), undefined)
+    assert.equal(heads.made(), 1)
     disposeOit(s.gpu.device, s.owner)
-    // The view asks again at once: the ask in flight is waited for, no second one is made.
+    assert.equal(
+      heads.destroyed(),
+      1,
+      'the set of the ask given back destroyed at once, not at its landing',
+    )
+    // The view asks again at once: an ask of its own, which the frames wait for before the session's first image.
     const again = s.encode()
     assert.equal(oitBuffersOf(s.gpu.device, s.owner, again, PIXELS, SAMPLES, s.host), undefined)
-    assert.equal(oitBuffersAwaited(s.owner), undefined)
-    assert.equal(heads.made(), 1)
+    assert.ok(oitBuffersAwaited(s.owner), 'the new ask awaited before the first image')
+    assert.equal(heads.made() - heads.destroyed(), 1, 'one set held, never two')
     await settle()
-    assert.equal(heads.destroyed(), 1)
-    assert.equal(s.warnings.length, 0)
+    assert.equal(
+      heads.destroyed(),
+      1,
+      'the old answer lands on nothing: nothing more destroyed, nothing taken',
+    )
     dropSubmitted(encoder)
     dropSubmitted(again)
+    assert.ok(
+      oitBuffersOf(s.gpu.device, s.owner, s.encode(), PIXELS, SAMPLES, s.host),
+      'the next image takes the new ask’s grant',
+    )
+    assert.equal(s.warnings.length, 0)
   } finally {
     s.finish()
   }
