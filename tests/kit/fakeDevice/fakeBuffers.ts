@@ -41,16 +41,40 @@ export const boundWords = (entries: readonly BoundBuffer[], binding: number) =>
  *  `MAP_WRITE` mapping, or the creation's), and the ranges `getMappedRange` handed out of it. */
 type Mapping = { from: number; to: number; writes: boolean; handed: [number, ArrayBuffer][] }
 
+/** WebGPU's refusal of a mapping or of a mapped range, `why` its message. */
+const refused = (why: string) => new DOMException(why, 'OperationError')
+
+/** Why WebGPU refuses the range of `size` bytes at `offset` that a mapping (`mapAsync`) or a mapped
+ *  range (`getMappedRange`) asks within `[from, to)`: an offset no multiple of 8, a size no multiple
+ *  of 4, a byte outside; none where it takes it. */
+function misplaced(offset: number, size: number, [from, to]: [number, number]) {
+  if (offset % 8) return `offset ${offset} is not a multiple of 8`
+  if (size % 4) return `size ${size} is not a multiple of 4`
+  if (offset < from || offset + size > to) return `${offset}+${size} outside ${from}..${to}`
+  return undefined
+}
+
+/** Why WebGPU refuses the range of `size` bytes at `offset` over the ranges `handed` already: one
+ *  overlaps it; none where none does. */
+const overlapping = (handed: Mapping['handed'], offset: number, size: number) =>
+  handed.some(([at, range]) => offset < at + range.byteLength && at < offset + size)
+    ? `${offset}+${size} overlaps a range handed`
+    : undefined
+
 /**
  * The buffers of `fakeDevice()`, which map as on a real device: mapping a destroyed buffer is a
  * validation error on the device (`OperationError`, counted by `destroyedMaps`); a mapping the
- * destruction cuts short rejects with `AbortError`. A buffer is mapped once its mapping lands
- * (`mapAsync(mode, offset, size)`), or at its creation (`mappedAtCreation`): `getMappedRange` hands
- * a copy of the bytes it asks, which must lie in the mapped range (`OperationError` otherwise), and
- * `unmap` writes back what a write mapping wrote there, then detaches every range handed, as a
- * device does: a reader that kept one reads nothing. A buffer not mapped hands its whole store, in
- * place: the fake's writers fill it so before a flush. Every mapping settles with `mapping`; `failMap` refuses every one but the
- * explicit capture's. A destroyed buffer is the one `destroyed` lists.
+ * destruction cuts short rejects with `AbortError`; a mapping at an offset no multiple of 8, of a
+ * size no multiple of 4 or past the buffer rejects with `OperationError`. A buffer is mapped once
+ * its mapping lands (`mapAsync(mode, offset, size)`), or at its creation (`mappedAtCreation`):
+ * `getMappedRange` hands a copy of the bytes it asks, and throws `OperationError` as a device does
+ * where the buffer is not mapped, or the range has an offset no multiple of 8, a size no multiple of
+ * 4, a byte outside the mapped range or one of a range already handed (`misplaced`,
+ * `overlapping`). `unmap` writes back what a write mapping wrote there, then detaches every range
+ * handed, as a device does: a reader that kept one reads nothing. A test lays a result the device
+ * would have copied into a buffer in its store (`FakeBuffer.data`). Every mapping settles with
+ * `mapping`; `failMap` refuses every one but the explicit capture's. A destroyed buffer is the one
+ * `destroyed` lists.
  */
 export function fakeBuffers(
   destroyed: Array<{ label?: string }>,
@@ -72,20 +96,25 @@ export function fakeBuffers(
       mapAsync: async (mode = GPUMapMode.READ, offset = 0, size?: number) => {
         if (gone(buffer)) {
           destroyedMaps++
-          throw new DOMException('destroyed', 'OperationError')
+          throw refused('destroyed')
         }
+        const length = size ?? Math.max(0, buffer.size - offset)
+        const why = misplaced(offset, length, [0, buffer.size])
+        if (why) throw refused(why)
         if (failMap && buffer.label !== 'Trillion3D explicit capture') throw new Error('MAP_FAILED')
         await mapping
         if (gone(buffer)) throw new DOMException('destroyed while mapping', 'AbortError')
-        const to = offset + (size ?? buffer.size - offset)
-        mapped = { from: offset, to, writes: (mode & GPUMapMode.WRITE) !== 0, handed: [] }
+        const writes = (mode & GPUMapMode.WRITE) !== 0
+        mapped = { from: offset, to: offset + length, writes, handed: [] }
       },
       getMappedRange: (offset = 0, size?: number) => {
-        if (!mapped) return buffer.data.buffer as ArrayBuffer
-        const end = offset + (size ?? buffer.size - offset)
-        if (offset < mapped.from || end > mapped.to)
-          throw new DOMException('range outside the mapped range', 'OperationError')
-        const range = buffer.data.slice(offset, end).buffer
+        if (!mapped) throw refused('the buffer is not mapped')
+        const length = size ?? Math.max(0, buffer.size - offset)
+        const why =
+          misplaced(offset, length, [mapped.from, mapped.to]) ??
+          overlapping(mapped.handed, offset, length)
+        if (why) throw refused(why)
+        const range = buffer.data.slice(offset, offset + length).buffer
         mapped.handed.push([offset, range])
         return range
       },
