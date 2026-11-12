@@ -56,9 +56,12 @@ export const heldCell = (byAnswer: Readonly<Record<string, number>> | undefined)
 export const programsOf = (segment: Segment): readonly (readonly string[] | undefined)[] =>
   segment.programsAsked ?? []
 
-/** Whether any play of a segment held a frame empty: its times are not to be read. */
-export const heldEmpty = (segment: Segment) =>
-  heldOf(segment).some((byAnswer) => !!byAnswer && Object.keys(byAnswer).length > 0)
+/** Whether a play held a frame empty (`heldEmpty`, by answer): its times are not to be read. */
+export const heldAny = (byAnswer: Readonly<Record<string, number>> | undefined) =>
+  !!byAnswer && Object.keys(byAnswer).length > 0
+
+/** Whether any play of a segment held a frame empty (`heldAny`). */
+export const heldEmpty = (segment: Segment) => heldOf(segment).some(heldAny)
 
 /** The times of `segment`, struck through when it held a frame empty (`heldEmpty`). */
 const timeCells = (segment: Segment, texts: string[]) =>
