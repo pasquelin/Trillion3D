@@ -83,6 +83,7 @@ function skeletonLines(model: LoadedModel, color: ColorInput = 0x00ffff) {
   const bones = boneMarks(model, color)
   const inverse = new Matrix4()
   const [a, b, along] = [new Vector3(), new Vector3(), new Vector3()]
+  const turn = new Quaternion()
   const local = (node: Object3D, out: Vector3) =>
     out.setFromMatrixPosition(node.matrixWorld).applyMatrix4(inverse)
   const group = following(
@@ -98,11 +99,15 @@ function skeletonLines(model: LoadedModel, color: ColorInput = 0x00ffff) {
     for (const { from, to, mark } of bones) {
       along.subVectors(local(to, b), local(from, a))
       const length = along.length()
-      mark.visible = length > SHORTEST
-      if (!mark.visible) continue
-      mark.position.copy(a)
-      mark.quaternion.setFromUnitVectors(AXIS, along.divideScalar(length))
-      mark.scale.set(1, 1, length)
+      // Each value written only where it changed: a still pose writes nothing.
+      const shown = length > SHORTEST
+      if (mark.visible !== shown) mark.visible = shown
+      if (!shown) continue
+      const { position: at, quaternion, scale } = mark
+      if (at.x !== a.x || at.y !== a.y || at.z !== a.z) at.copy(a)
+      turn.setFromUnitVectors(AXIS, along.divideScalar(length))
+      if (!quaternion.equals(turn)) quaternion.copy(turn)
+      if (scale.x !== 1 || scale.y !== 1 || scale.z !== length) scale.set(1, 1, length)
     }
   }
   group.update()

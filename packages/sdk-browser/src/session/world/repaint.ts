@@ -4,7 +4,10 @@
  * (`materials/materials.ts`).
  */
 import {
+  heldParameters,
+  HOLD,
   MATERIAL_BOOKKEEPING,
+  materialParameters,
   ownCopy,
   type Material,
 } from '../../../../sdk-core/src/world/material/material.ts'
@@ -96,16 +99,16 @@ function valueKey(value: unknown, pictures = true, values = true): string {
 /** The material's parameters as one string, by name; `values` false leaves the value fields out,
  *  which is what two materials must share for one to be repainted into the other's entry;
  *  `pictures` false leaves out what its textures' pictures are at. Its name draws nothing and is
- *  left out: an instance that writes nothing over its parent but a name is its parent's entry. */
+ *  left out: an instance that writes nothing over its parent but a name is its parent's entry; so is
+ *  a field it leaves unset, which every material holds from the start. */
 export function materialKey(material: Material, values = true, pictures = true) {
-  const fields = Object.keys(material)
-    .filter(
-      (name) =>
-        !MATERIAL_BOOKKEEPING.has(name) && name !== 'name' && (values || !isValue(material, name)),
-    )
+  const names = ['kind']
+  for (const [name] of heldParameters(material))
+    if (name !== 'name' && (values || !isValue(material, name))) names.push(name)
+  return names
     .sort()
     .map((name) => `${name}=${valueKey(material[name], pictures, values)}`)
-  return fields.join(';')
+    .join(';')
 }
 
 /** Writes `material`'s values into its sole entry, when nothing but values changed: opaque or
@@ -116,18 +119,29 @@ function repaintValues({ sources }: MaterialsState, material: Material, entry: M
   if (only?.size !== 1 || !only.has(material)) return false
   if (materialKey(material, false) !== materialKey(entry.material, false)) return false
   if (!dropsGraphValues(entry.material, material)) return false
+  const into = entry.material
+  const hold = into[HOLD]
+  let held = false
   // Only the fields the material holds: a kind never gains a field it does not declare.
-  for (const field of Object.keys(material)) {
+  for (const [field, value] of materialParameters(material)) {
     if (!isValue(material, field)) continue
-    const value = material[field],
-      into = entry.material[field]
+    const was = into[field]
+    // A field both leave unset, which every material has from the start, is no write; nor is one
+    // the entry holds already.
+    if ((value == null && was == null) || value === was) continue
     // A colour or a vector the entry does not hold yet — a specular written after it was made — is
     // a copy: the entry never shares what the page writes in place.
-    if (value instanceof Color && into instanceof Color) into.copy(value)
-    else if (value instanceof Vector2 && into instanceof Vector2) into.copy(value)
-    else entry.material[field] = ownCopy(value)
+    if (value instanceof Color && was instanceof Color) was.copy(value)
+    else if (value instanceof Vector2 && was instanceof Vector2) was.copy(value)
+    // Held as a copy holds it (`HOLD`), its wearers told once below: what the material holds was
+    // checked when it was written.
+    else {
+      hold.call(into, field, ownCopy(value), false)
+      held = true
+    }
   }
-  writeGraphValues(entry.material, material)
+  if (held) into.needsUpdate = true
+  writeGraphValues(into, material)
   return true
 }
 

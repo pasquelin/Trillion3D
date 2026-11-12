@@ -2,12 +2,18 @@
 // Unreal's header tool writes a class's reflection from its declarations: each written field a form
 // draws, read from the declarations (`../../sdkApi/object-fields.ts`) with its kind — a colour, a
 // switch, a number, a word, the names it takes, so many numbers or a set's switches — and whether
-// the object may leave it unset; a material's are its own then its kinds' parameters
-// (`MaterialParameters`: a physical one's `ior`), an effect pass's its members'. Printed into
-// `packages/sdk-core/src/world/fields/fieldTables.ts`, the table the fields family refuses a name
-// or a value by, fetched with it, never in the CDN core. The LLM kit's schema of the objects'
-// fields (`objectDefaults.ts`) is read the same way, and its test holds the two to one another.
+// the object may leave it unset, and the object a word names that its member takes too; a
+// material's are its own then its kinds' parameters (`MaterialParameters`: a physical one's `ior`),
+// an effect pass's its members'. Printed into `packages/sdk-core/src/world/fields/fieldTables.ts`,
+// the table a value is checked by (`fieldCheck.ts`) — given to a maker, in the CDN core, or written
+// by name — and the fields family refuses a name by. The LLM kit's schema of the objects' fields
+// (`objectDefaults.ts`) is read the same way, and its test holds the two to one another.
 import { MATERIAL_BOOKKEEPING } from '../../../packages/sdk-core/src/world/material/material.ts'
+import {
+  FIELD_RANGES,
+  mergedRules,
+} from '../../../packages/sdk-core/src/world/fields/fieldRanges.ts'
+import type { SettingRule } from '../../../packages/sdk-core/src/contracts/settingRules.ts'
 import {
   MATERIAL_PARAMETERS,
   OBJECT_DECLARATIONS,
@@ -41,10 +47,24 @@ export function materialDrawn(declared = objectFields().Material): DrawnField[] 
   return [...own, ...materialParameterFields().filter(({ name }) => !named.has(name))]
 }
 
-/** The fields of `type` taken by name: those a form draws and a page writes, never one only read. */
+/** Whether `rule` takes a switch beside its values: a level's (`'off'` its first name, `true` its
+ *  default level, `false` `'off'`) or a distance's (`true` its default, `false` none). */
+const takesSwitch = (rule: SettingRule) =>
+  (rule.kind === 'choice' && rule.choices[0] === 'off') ||
+  (rule.kind === 'float' && rule.distance === true)
+
+/** The fields of `type` taken by name: those a form draws and a page writes, never one only read,
+ *  each that takes a switch beside its value, as the rule a write is held to reads one, so marked
+ *  (`switchOr`). */
 export function namedFields(type: NamedType): DrawnField[] {
   const drawn = type === 'Material' ? materialDrawn() : objectFields()[type]
-  return drawn.filter(({ readOnly }) => !readOnly)
+  const rules = mergedRules(FIELD_RANGES[type])
+  return drawn
+    .filter(({ readOnly }) => !readOnly)
+    .map((field) => {
+      const rule = rules[field.name]
+      return rule && takesSwitch(rule) ? { ...field, switchOr: true } : field
+    })
 }
 
 /** One type's table: each field's kind, the names a word takes or a list's length, a line each. */
@@ -67,8 +87,8 @@ const memberOptions = () =>
     ),
   )
 
-/** The module of the tables: each type's fields with their kinds, then those it may leave unset,
- *  then the world options read once. */
+/** The module of the tables: each type's fields with their kinds, then those it may leave unset:
+ *  what the one check of a value reads, in the CDN core. */
 export function fieldTablesTs() {
   const fields = Object.fromEntries(NAMED_TYPES.map((type) => [type, namedFields(type)]))
   const kinds = NAMED_TYPES.map((type) => `  ${type}: {\n${table(fields[type]!).join('\n')}\n  },`)
@@ -80,7 +100,6 @@ export function fieldTablesTs() {
     [
       ...NAMED_TYPES.map((type) => OBJECT_DECLARATIONS[type]),
       MATERIAL_PARAMETERS.file,
-      'packages/sdk-core/src/llm/worldOptionPlaces.ts',
       'scripts/build/shared-rules/fieldTables.ts',
     ],
     '//',
@@ -93,10 +112,12 @@ export function fieldTablesTs() {
  * The fields each type takes by name (\`Fields.set\` and \`Fields.get\`) — a material, a light, a
  * mesh, an effect pass —, read from its declarations: each its kind — \`'color'\`, \`'boolean'\`,
  * \`'number'\`, \`'string'\` —, the names a word takes, \`{ numbers }\`, a list of so many
- * numbers, or \`{ switches }\`, an object of those switches, each true or false; a material's
- * own, then its kinds' parameters. The LLM kit publishes the same fields
- * (\`OBJECT_DEFAULTS_SCHEMA.fields\`). Read by the fields family alone (\`fieldsCode.ts\`): the
- * core names them as types, never as values.
+ * numbers, \`{ switches }\`, an object of those switches, each true or false, \`{ brand }\`, a
+ * word or the object of that brand its setter takes too (a light profile read), or
+ * \`{ switchOr }\`, a value or a switch its rule reads (\`true\` its default, \`false\` none); a
+ * material's own, then its kinds' parameters. The LLM kit publishes the same fields
+ * (\`OBJECT_DEFAULTS_SCHEMA.fields\`). The one check of a value (\`fieldCheck.ts\`) reads it,
+ * whether a maker is given it (\`light.spot({ ... })\`) or it is written by name (\`Fields.set\`).
  */
 export const FIELD_KINDS = {
 ${kinds.join('\n')}
@@ -108,6 +129,17 @@ ${kinds.join('\n')}
 export const UNSET_FIELDS = {
 ${unset.join('\n')}
 } as const
+`
+}
+
+/** The module of the world options \`Fields.settings\` refuses by name — those read once, those a
+ *  world member writes —, of its own: the fields family's alone, never in the CDN core with the
+ *  tables of the objects' fields. */
+export function worldOptionTablesTs() {
+  return `${header(
+    ['packages/sdk-core/src/llm/worldOptionPlaces.ts', 'scripts/build/shared-rules/fieldTables.ts'],
+    '//',
+  )}
 
 /** The world options read once, when the world is made (\`WORLD_OPTION_PLACES\`' \`readOnce\`):
  *  \`createWorld\`'s, which \`Fields.settings\` refuses by name on a live world. */
