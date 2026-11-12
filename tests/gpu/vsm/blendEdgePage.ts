@@ -12,7 +12,10 @@ import {
   edgeProofText,
   type EdgeProof,
 } from '../../../packages/sdk-browser/src/lighting/shadows/vsm/trace/edgeProof.fixture.ts'
-import { grantsShadowEdges } from '../../../packages/sdk-browser/src/blend/groupLayouts.ts'
+import {
+  blendLayoutsFor,
+  holdsShadowEdges,
+} from '../../../packages/sdk-browser/src/blend/groupLayouts.ts'
 
 type Shot = { held: boolean; pixels: number[]; granted: boolean }
 
@@ -24,7 +27,7 @@ export type EdgeShots = Record<EdgeShot, Partial<Shot> & { adapter?: string; err
 }
 
 /** The blended receiver drawn on `device`, the blends' programs — those that trace a fragment (`vsmTraceFactor`) — under
- *  `mode`; whether the device grants them the edge bounds (`grantsShadowEdges`). */
+ *  `mode`; whether the layouts made hold the edge bounds (`holdsShadowEdges`). */
 async function shot(device: GPUDevice, events: unknown[], mode: EdgeProof): Promise<Shot> {
   const made = GPUDevice.prototype.createShaderModule
   GPUDevice.prototype.createShaderModule = function (descriptor) {
@@ -48,7 +51,7 @@ async function shot(device: GPUDevice, events: unknown[], mode: EdgeProof): Prom
   try {
     await backend.prepare()
     const { settled: held, rendered } = await untilHeld(backend, penumbraCamera())
-    const granted = grantsShadowEdges(device, false)
+    const granted = holdsShadowEdges(blendLayoutsFor(device, false, false).full)
     return { held: held !== null, pixels: held ?? rendered ?? [], granted }
   } finally {
     release(backend, canvas, prepared)
