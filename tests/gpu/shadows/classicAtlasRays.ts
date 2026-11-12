@@ -12,9 +12,10 @@
 // - The suns' mask holds the share, 1 lit.
 // - The local lights' mask holds four bits a lamp, 15 lit, in the order the pixel's cell lists them. Both lamps reach every
 //   pixel read for them, so its first two lanes hold both shares, in either order, and the others nothing.
+import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import type { Camera } from '../../../packages/sdk-core/src/world/camera/camera.ts'
 
-export type Vec3 = readonly [number, number, number]
+type Vec3 = readonly [number, number, number]
 /** A square caster: its centre, its height over the wall, its half side. */
 export type Caster = {
   readonly x: number
@@ -37,7 +38,7 @@ export type Masks = {
 }
 
 /** The distance, in metres on the wall, a read pixel keeps from every shadow's edge and a caster's silhouette. */
-export const MARGIN = 0.1
+const MARGIN = 0.1
 /** A point lamp's pixel this close to a seam of its cube, as a share of its largest axis, is not read. */
 const SEAM = 0.08
 /** The radians a read pixel keeps inside the spot's cone. */
@@ -109,7 +110,7 @@ function faceAt(x: number, y: number, at: Vec3) {
 function inCone(x: number, y: number, { at, axis, cone }: ProofLights['spot']) {
   const d = [x - at[0], y - at[1], -at[2]] as const
   const along = d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2]
-  return Math.acos(along / (Math.hypot(...d) * Math.hypot(...axis))) <= cone - CONE_MARGIN
+  return Math.acos(along / (length3(...d) * length3(...axis))) <= cone - CONE_MARGIN
 }
 
 /** Whether pixel `i`'s first two lanes hold the shares of `answers`, in either order, and its others nothing. */
