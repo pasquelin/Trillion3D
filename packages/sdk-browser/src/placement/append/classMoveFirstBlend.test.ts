@@ -38,8 +38,14 @@ async function image(rt: WebgpuPagesRuntime) {
   await flushWebgpuPages(rt)
 }
 
+/** Whether a pipeline of the module `label` compiles only when the test lets it: the front stages
+ *  and the translucency's compositions. */
+const gated = (label = '') =>
+  label.includes('front stage') || label.includes('translucency compose')
+
 /** `surface`'s drawable moved into the blend pass of a session opened opaque with `options`, its
- *  front stage compiling until the test lets it: no image held before the swap nor at it. */
+ *  front stage and the compositions of its translucency targets compiling until the test lets them:
+ *  no image held before the swap nor at it. */
 async function firstMove(surface: PageSurface, options: Partial<EngineContext> = {}) {
   const source = rowSource(surface)
   // A view whose depth pyramid folds the transparents in: the front pass runs once one is drawn.
@@ -48,11 +54,11 @@ async function firstMove(surface: PageSurface, options: Partial<EngineContext> =
     { hizFoldTransparents: true, ...options },
     { ...BACKEND, asyncPipelines: true },
   )
-  // From now on the front stages compile when the test lets them; every other pipeline as asked.
+  // From now on those compile when the test lets them (`gated`); every other pipeline as asked.
   const late: (() => void)[] = []
   const compile = gpu.device.createRenderPipelineAsync.bind(gpu.device)
   gpu.device.createRenderPipelineAsync = (descriptor) =>
-    descriptor.fragment?.module.label?.includes('front stage')
+    gated(descriptor.fragment?.module.label)
       ? new Promise<GPURenderPipeline>((made) => late.push(() => made(compile(descriptor))))
       : compile(descriptor)
   const held = heldOnPipelines(rt)
